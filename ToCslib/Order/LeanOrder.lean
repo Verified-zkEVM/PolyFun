@@ -15,19 +15,19 @@ public import Mathlib.Order.CompleteBooleanAlgebra
 Core's weakest-precondition stack states assertions over `Lean.Order.CompleteLattice`, a
 lattice class whose order is a bare relation `⊑` and whose suprema are indexed by predicates,
 while Mathlib's program-logic carriers (`Prop`, `ℝ≥0∞`, function lattices) come with Mathlib's
-`CompleteLattice`. The pinned Mathlib has no bridge between the two hierarchies; this file
-supplies it. The instances are low priority so that core's own instances on `Prop` and on
-function types win where both apply; they agree with these definitionally on the order relation,
-and `Lean.Order.CompleteLattice` carries no further data, so the two routes to a lattice
-structure on the same type are propositionally interchangeable.
+`CompleteLattice`. The bridge uses Mathlib's `≤` for the relation and `sSup` for the supremum
+of the set defined by a predicate. Its instances have low priority so that core's instances on
+`Prop` and on function types win where both apply. The two routes agree definitionally on the
+order relation. Since `Lean.Order.CompleteLattice` carries no further data, the resulting
+lattice structures are propositionally equal.
 
 The file also reverses core's order on Mathlib's `OrderDual`: `⊑` on `αᵒᵈ` is `⊑` on `α` read
 backwards, and the supremum of a predicate is its infimum in `α`. On a Mathlib lattice this agrees,
 at instance transparency, with the bridge of Mathlib's own dual order.
 
-On a bridged carrier, core's lattice operations are Mathlib's. The transfer lemmas of the namespace
-`LeanOrder` (`LeanOrder.top_eq_top`, `LeanOrder.meet_eq_inf`, …) rewrite each into Mathlib's
-spelling, and `simp` uses them.
+The transfer lemmas in `LeanOrder` let proofs use Mathlib's lattice lemmas on assertions written
+in core's notation. For example, `simp` rewrites core's binary meet to `⊓` on a bridged
+complete lattice and its Heyting implication to `⇨` on a frame.
 -/
 
 public section
@@ -90,9 +90,11 @@ end Lean.Order
 /-! ## Lattice operations across the bridge
 
 `Std.Internal.Order` defines core's `top`, `meet`, `join`, `iInf`, `iSup`, `himp`, and `⌜·⌝` from
-predicate-indexed suprema, and `bot` as the supremum of the empty chain. On a carrier whose
-`Lean.Order.CompleteLattice` is the bridge above, they are Mathlib's `⊤`, `⊓`, `⊔`, `⨅`, `⨆`, `⇨`,
-`if p then ⊤ else ⊥`, and `⊥`.
+predicate-indexed suprema, and `bot` as the supremum of the empty chain. On a bridged complete
+lattice, `simp` rewrites the bounds, meets, joins, indexed infima and indexed suprema to
+Mathlib's operations. On a frame it also rewrites `Lean.Order.himp x y` to `x ⇨ y`.
+For a decidable proposition `p`, use `LeanOrder.ofProp_eq_ite` to rewrite `⌜p⌝` to
+`if p then ⊤ else ⊥`.
 
 The transfer lemmas live in the namespace `LeanOrder`, outside `Lean.Order`. A declaration in
 `Lean.Order`, or in a namespace below it, is elaborated with `Lean.Order` open. That activates
