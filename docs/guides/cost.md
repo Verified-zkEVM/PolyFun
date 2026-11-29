@@ -238,6 +238,7 @@ only on `S` (`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr
 
 **Loops** (`PolyFun/PFunctor/Free/Cost/Loops.lean`). `forM`, `mapM`, `foldlM` and `forIn` stay
 within the sum of their per-iteration budgets, or `xs.length • B` for a uniform budget `B`.
+`Fin.mOfFn` stays within the sum of its members' budgets (`isChargeBound_mOfFn`).
 `cost_forM_le` and `cost_forIn_le` are the value forms.
 
 ## Lenses and handlers
