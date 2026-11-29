@@ -1,5 +1,6 @@
 #!/usr/bin/env -S uv run --no-project --python 3.12 python
-"""Tests for the advisory writing checker, `scripts/check-writing.py`."""
+"""Tests for the advisory writing checker, `scripts/check-writing.py`, and for
+`scripts/polyfun_scripts.py`, which runs it for projects that depend on PolyFun."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from contextlib import ExitStack
 import errno
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -32,6 +34,7 @@ def load(name: str, filename: str):
 sys.path.insert(0, str(SCRIPTS))
 WRITING = load("check_writing", "check-writing.py")
 WRITING.configure(SCRIPTS.parent)
+DOWNSTREAM = load("polyfun_scripts", "polyfun_scripts.py")
 # Tests that print GitHub output must not append to the job summary of the CI step that runs them.
 os.environ.pop("GITHUB_STEP_SUMMARY", None)
 
@@ -115,6 +118,54 @@ class SettingsTests(unittest.TestCase):
                                     text=True, check=False)
         self.assertEqual(result.returncode, 2)
         self.assertIn("unknown settings: colour", result.stderr)
+
+
+class DownstreamTests(unittest.TestCase):
+    """`polyfun_scripts.py` runs the checker for a project that pins PolyFun."""
+
+    def project(self, rev: str) -> Path:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / "lake-manifest.json").write_text(json.dumps({
+            "packagesDir": ".lake/packages",
+            "packages": [{"name": "PolyFun", "rev": rev}]}))
+        (root / "scripts").mkdir()
+        (root / "scripts" / "check-writing.toml").write_text(
+            'vocabulary = "words.md"\nhistory_scope = \'^notes/\'\n')
+        (root / "words.md").write_text("## Words To Avoid\n\n| Avoid | Use |\n| - | - |\n"
+                                       "| frobnicate | change |\n")
+        return root
+
+    def head(self) -> str:
+        return subprocess.run(["git", "-C", str(SCRIPTS.parent), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_the_pinned_revision_loads_with_the_project_settings(self) -> None:
+        root = self.project(self.head())
+        with mock.patch.dict(sys.modules):
+            sys.modules.pop("check_writing", None)
+            checker = DOWNSTREAM.writing_checker(root)
+            self.assertIsNot(checker, WRITING)
+            self.assertEqual(checker.VOCABULARY, root / "words.md")
+            self.assertEqual(checker.HISTORY_SCOPE.pattern, "^notes/")
+
+    def test_another_revision_is_an_error(self) -> None:
+        with self.assertRaisesRegex(DOWNSTREAM.PinError, "pins 0{40}. Run `lake env true`"):
+            DOWNSTREAM.check_pin(self.project("0" * 40))
+        root = self.project("x")
+        (root / "lake-manifest.json").write_text('{"packages": []}')
+        with self.assertRaisesRegex(DOWNSTREAM.PinError, "pins no PolyFun revision"):
+            DOWNSTREAM.check_pin(root)
+
+    def test_run_reports_errors_as_status_two(self) -> None:
+        def fail() -> int:
+            raise DOWNSTREAM.PinError("stale")
+        with mock.patch("sys.stderr", io.StringIO()) as error:
+            with self.assertRaises(SystemExit) as result:
+                DOWNSTREAM.run(fail)
+        self.assertEqual(result.exception.code, 2)
+        self.assertIn("stale", error.getvalue())
 
 
 class WritingRuleTests(unittest.TestCase):
