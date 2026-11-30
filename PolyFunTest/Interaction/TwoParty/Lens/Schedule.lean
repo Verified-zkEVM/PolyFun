@@ -41,6 +41,12 @@ abbrev pureObserver : Counterpart L Trace send (fun _ => Unit) := by
   change Trace (Bool → Trace Unit)
   exact pure (fun _ => pure ())
 
+/-- `runWith_pure` rewrites a run on a protocol written with the constructor `FreeM.pure`. -/
+example (order : Schedule) (p : Trace Nat) (c : Trace Unit) :
+    runWith (l := L) (m := Trace) (OutP := fun _ => Nat) (OutC := fun _ => Unit) order done p c =
+      order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) := by
+  rw [runWith_pure]
+
 example : (runWith .focalFirst send sender effectfulObserver).run [] =
     (⟨⟨true, ⟨⟩⟩, 7, ()⟩, ["send", "observe", "focal end"]) := by
   simp only [runWith_node, done, FreeM.pure_eq_pure, runWith_done]
