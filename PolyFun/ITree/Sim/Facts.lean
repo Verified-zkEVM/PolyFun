@@ -1138,10 +1138,7 @@ theorem simulate_ofLens {E : PFunctor.{uEA, uEB}}
       exact Or.inl ⟨c PUnit.unit, rfl, rfl⟩
   | query a =>
       obtain rfl := eq_query_of_dest ht
-      rw [simulate_query_eq_bind,
-          show (Handler.ofLens φ) a =
-            query (φ.toFunA a) (fun b => pure (φ.toFunB a b)) from rfl,
-          bind_query] at hxx'
+      rw [simulate_query_eq_bind, Handler.ofLens_apply, bind_query] at hxx'
       simp only [bind_pure_left] at hxx'
       rw [mapSpec_query]
       refine ⟨query (φ.toFunA a)
@@ -1160,7 +1157,7 @@ theorem Handler.ofLens_comp_apply {E : PFunctor.{uEA, uEB}}
     (ψ : PFunctor.Lens F G) (a : E.A) :
     WeakBisim ((Handler.ofLens ψ).comp (Handler.ofLens φ) a)
       (Handler.ofLens (ψ ∘ₗ φ) a) := by
-  simpa only [Handler.comp_apply, Handler.ofLens, mapSpec_query, mapSpec_pure,
+  simpa only [Handler.comp_apply, Handler.ofLens_apply, mapSpec_query, mapSpec_pure,
     PFunctor.Lens.comp, Function.comp_apply] using
     (simulate_ofLens ψ (Handler.ofLens φ a))
 

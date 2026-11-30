@@ -46,16 +46,18 @@ inductive Event where
   deriving DecidableEq, Repr
 
 /-- A read-only row source with explicit audit output. -/
+@[simps]
 def rowsHandler : Handler (StateM (List Event)) Rows where
   toFun index := do
-  modify (· ++ [.row index])
-  return ["Ada", "Grace"][index]?.getD "missing"
+    modify (· ++ [.row index])
+    return ["Ada", "Grace"][index]?.getD "missing"
 
 /-- A separate source; no row state or row operations are available here. -/
+@[simps]
 def limitHandler : Handler (StateM (List Event)) Limit where
   toFun _ := do
-  modify (· ++ [.limit])
-  return 5
+    modify (· ++ [.limit])
+    return 5
 
 /-- Existing lenses inject component syntax into a larger application interface. -/
 def sequential : FreeM (Rows + Limit) (String × Nat) := do

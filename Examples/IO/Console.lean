@@ -110,6 +110,7 @@ structure ConsoleMemory where
   deriving Inhabited, Repr
 
 /-- Deterministic interpretation of the same console used by the executable. -/
+@[simps -isSimp]
 def consoleMemoryHandler : PFunctor.Handler (StateM ConsoleMemory) Console where
   toFun
   | .write message => modify fun state ↦ { state with output := state.output.push message }
@@ -122,6 +123,7 @@ def consoleMemoryHandler : PFunctor.Handler (StateM ConsoleMemory) Console where
       pure (some value)
 
 /-- Interpret through explicit streams; acquiring ambient streams is a separate IO boundary. -/
+@[simps -isSimp]
 def consoleIOHandler (stdin stdout : IO.FS.Stream) : PFunctor.Handler IO Console where
   toFun
   | .write text => do

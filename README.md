@@ -123,6 +123,7 @@ def twoRequests : PFunctor.FreeM Request (Nat × Nat) := do
   return (first, second)
 
 /-- This handler answers a request by incrementing it. -/
+@[simps]
 def increment : PFunctor.Handler Id Request where
   toFun n := n + 1
 

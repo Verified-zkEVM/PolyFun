@@ -62,6 +62,7 @@ theorem proposed_run_safe (handler : Handler Id Proposal)
     ((FreeM.lift (P := Proposal) maximum).liftM handler).run ≤ maximum := compliant maximum
 
 /-- One deliberately noncompliant handler; checking still protects the result. -/
+@[simps]
 def oversized : Handler Id Proposal where
   toFun maximum := maximum + 7
 

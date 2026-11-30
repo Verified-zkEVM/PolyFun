@@ -7,14 +7,17 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Handler
+public import PolyFunTest.Lint.HandlerApplyFixtures
 public meta import PolyFun.Lint.HandlerApply
 
 /-!
 # The application-lemma linter
 
-Each definition below is checked by the linter `handlerApply`. A handler built by the constructor
-with no equation, or a reducible one, is reported. A handler with a generated or hand-written
-equation, a combinator, and a function are not.
+Each definition below, and each fixture in `PolyFunTest.Lint.HandlerApplyFixtures`, is checked by
+the linter `handlerApply`. A handler built by the constructor with no application lemma, or a
+reducible one, is reported. A handler with a generated or hand-written application lemma, a
+combinator, and a function are not. The fixtures are checked from another module, as `runLinter`
+checks a library, and one of them gets its `simp` lemma from this module.
 -/
 
 @[expose] public section
@@ -70,5 +73,36 @@ run_meta do
     let verdict := if r.isSome then "reported" else "accepted"
     out := out ++ m!"{n.getString!}: {verdict}\n"
   logInfo out
+
+namespace Fixtures
+
+open PFunctor.HandlerApplyFixtures
+
+/-- An application lemma for a fixture, stated outside the fixture's module. -/
+@[simp] theorem elsewhere_apply (a : ℕ) : elsewhere a = a := rfl
+
+/--
+info: missing: reported
+tagged: accepted
+selfEq: reported
+shift: reported
+coerced: reported
+counting: accepted
+elsewhere: accepted
+family: reported
+recursive: accepted
+boxed: accepted
+-/
+#guard_msgs in
+run_meta do
+  let mut out : MessageData := ""
+  for n in [`missing, `tagged, `selfEq, `shift, `coerced, `counting, `elsewhere, `family,
+      `recursive, `boxed] do
+    let r ← PolyFun.Lint.handlerApply.test (`PFunctor.HandlerApplyFixtures ++ n)
+    let verdict := if r.isSome then "reported" else "accepted"
+    out := out ++ m!"{n.getString!}: {verdict}\n"
+  logInfo out
+
+end Fixtures
 
 end PFunctor.HandlerApplyTest

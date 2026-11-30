@@ -7,6 +7,7 @@ module
 
 public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.Lens.Basic
+public meta import PolyFun.Lint.HandlerApply
 
 /-!
 # Monadic Handlers for Polynomial Functors

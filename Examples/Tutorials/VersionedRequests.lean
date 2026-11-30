@@ -52,6 +52,7 @@ def transition (cell : Cell) : (request : Request) → Store.B request × Cell
     if cell.version = expected then (true, ⟨cell.version + 1, value⟩) else (false, cell)
 
 /-- StateT is just one interpretation of the pure service transition. -/
+@[simps]
 def service : Handler (StateM Cell) Store where
   toFun request cell := transition cell request
 

@@ -73,6 +73,7 @@ arity map.
 
 There are no extra silent steps and no extra queries: this is the canonical
 "event-renaming" handler. -/
+@[simps]
 def ofLens (φ : PFunctor.Lens E F) : Handler E F where
   toFun a := query (φ.toFunA a) (fun b => pure (φ.toFunB a b))
 

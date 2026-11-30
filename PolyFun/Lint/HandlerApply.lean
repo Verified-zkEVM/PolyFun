@@ -19,6 +19,13 @@ at every occurrence. The environment linter `handlerApply` reports such a defini
 application lemma (`@[simps]` generates one) and when it is reducible, since `simp` unfolds
 reducible definitions without consulting their lemmas. `handlerApplyFor` is the check for other
 one-field function structures, so a library that wraps handlers can register its own.
+
+An application lemma is an equation whose left side applies the handler to a position, such as the
+`foo_apply` that `@[simps]` generates or a hand-written `(foo a).run s = …`. An equation for the
+handler itself (`foo = ⟨…⟩`) or for a whole program it runs does not count. A definition is checked
+when its value, under its parameters, is the constructor applied to its field; one that branches or
+recurses before reaching the constructor is not. `PolyFun.PFunctor.Handler` imports this module, so
+the check runs on every linted root that uses handlers.
 -/
 
 public meta section
@@ -39,29 +46,37 @@ private def constructed? (structures : List (Name × Name)) (declName : Name) :
     if body.getAppNumArgs < ctor.numParams + ctor.numFields then return none
     return structures.lookup ctor.induct
 
-/-- Whether the conclusion of `type` is an equation whose left side applies `declName` or is an
-instance of it. -/
-private def isApplicationEquation (declName proj : Name) (type : Expr) : Bool :=
+/-- Whether the conclusion of `type` is an equation whose left side applies `declName` to a
+position: it contains `proj (declName …) a …`, where `proj` takes `numParams` structure parameters.
+An equation for `declName` itself, or one that mentions `⇑(declName …)` without applying it, is not
+an application lemma. -/
+private def isApplicationEquation (declName proj : Name) (numParams : Nat) (type : Expr) : Bool :=
   match type.getForallBody.eq? with
-  | some (_, lhs, _) => lhs.getAppFn.isConstOf declName || (lhs.find? fun e =>
-      e.isAppOf proj && e.getAppArgs.any (·.getAppFn.isConstOf declName)).isSome
+  | some (_, lhs, _) => (lhs.find? fun e =>
+      e.isAppOf proj && e.getAppNumArgs > numParams + 1 &&
+        (e.getArg! numParams).getAppFn.isConstOf declName).isSome
   | none => false
 
 /-- Whether `declName` has an application lemma: a stated theorem of its own module or a `simp`
-lemma whose left side applies it. Equation lemmas that Lean derives from the definition do not
-count. -/
+lemma whose left side applies it to a position. Equation lemmas that Lean derives from the
+definition do not count. -/
 private def hasApplicationLemma (declName proj : Name) : MetaM Bool := do
   let env ← getEnv
+  let some info := env.getProjectionFnInfo? proj | return false
+  let isLemma (name : Name) (type : Expr) : Bool :=
+    !isReservedName env name && isApplicationEquation declName proj info.numParams type
   match env.getModuleIdxFor? declName with
   | some idx =>
     for n in env.header.moduleData[idx.toNat]!.constNames do
-      if let some (.thmInfo thm) := env.find? n then
-        if !isReservedName env n && isApplicationEquation declName proj thm.type then return true
+      -- A theorem imported into a module appears there as an axiom.
+      match env.find? n with
+      | some (.thmInfo thm) => if isLemma thm.name thm.type then return true
+      | some (.axiomInfo ax) => if isLemma ax.name ax.type then return true
+      | _ => pure ()
   | none =>
     let found := env.constants.foldStage2 (fun found _ info =>
       match info with
-      | .thmInfo thm => found || (!isReservedName env thm.name &&
-          isApplicationEquation declName proj thm.type)
+      | .thmInfo thm => found || isLemma thm.name thm.type
       | _ => found) false
     if found then return true
   let c ← mkConstWithFreshMVarLevels declName
@@ -70,7 +85,8 @@ private def hasApplicationLemma (declName proj : Name) : MetaM Bool := do
   let (ts, _, _) ← forallMetaTelescopeReducing (← inferType e)
   let some t := ts[0]? | return false
   for thm in ← (← getSimpTheorems).post.getUnify (mkApp e t) do
-    if isApplicationEquation declName proj (← inferType (← thm.getValue)) then return true
+    if isApplicationEquation declName proj info.numParams (← inferType (← thm.getValue)) then
+      return true
   return false
 
 /-- The check for definitions built by the constructor of a structure in `structures`, given as

@@ -63,14 +63,15 @@ def publishArtifacts {rules : Rules} {metadata : Metadata} (directory : FilePath
   checkExport destination payload
 
 /-- Execute the polynomial operations through real Lean IO. -/
+@[simps -isSimp]
 def ioHandler (config : Configuration) (directory : FilePath) :
     PFunctor.Handler IO (Effects config) where
   toFun effect := match effect with
-  | .read state => attempt (Terminal.readAction state)
-  | .judge request => attempt (Terminal.judgment request)
-  | .tell text => attempt (Terminal.print (text ++ "\n"))
-  | .persist journal => attempt (persistJournal directory (snapshot config journal))
-  | .publish journal payload => attempt (publishArtifacts directory journal payload)
+    | .read state => attempt (Terminal.readAction state)
+    | .judge request => attempt (Terminal.judgment request)
+    | .tell text => attempt (Terminal.print (text ++ "\n"))
+    | .persist journal => attempt (persistJournal directory (snapshot config journal))
+    | .publish journal payload => attempt (publishArtifacts directory journal payload)
 
 /-- Hold a separate lock inode while the journal name is atomically replaced. -/
 def withWriter {α : Type} (directory : FilePath) (action : IO α) : IO α :=
