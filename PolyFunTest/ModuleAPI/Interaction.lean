@@ -125,6 +125,27 @@ example (m : Type → Type) (spec : TypeTree.{0})
         (fun owner => Multiparty.Broadcast.view owner true) Out :=
   Multiparty.Broadcast.strategyOver_syntaxOver m true spec owners Out
 
+/-- A pick and an observer become node objects and are recovered by `simp`. -/
+example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
+    (observe : (x : X) → Id (Cont x)) :
+    Multiparty.Broadcast.pickOf (Multiparty.Broadcast.ofPick (owner := true) rfl pick) = pick ∧
+      Multiparty.Broadcast.observeOf Bool.false_ne_true
+        (Multiparty.Broadcast.ofObserve (owner := true) Bool.false_ne_true observe) = observe := by
+  simp
+
+/-- One step of the law on the parties' shares plays the sampler's move, and every party
+continues with its share below it. -/
+example {X : Type} (rest : X → TypeTree.{0})
+    (owners : ∀ x, Multiparty.Broadcast.PartyDecoration Bool (rest x)) (x : X)
+    (sampler : ∀ x, TypeTree.Sampler Id (rest x)) {Result : Type}
+    (k : (y : X) → ((p : Bool) →
+      StrategyOver (Multiparty.Broadcast.syntaxOver Id) p (rest y) (owners y) fun _ => PUnit) →
+        Id Result) :
+    Multiparty.Broadcast.deterministic.interact (γ := true)
+        (fun p => Multiparty.Broadcast.project p (.node X rest) ⟨true, owners⟩ ⟨x, sampler⟩) k =
+      k x fun p => Multiparty.Broadcast.project p (rest x) (owners x) (sampler x) :=
+  Multiparty.Broadcast.deterministic_interact_project true rest owners x sampler k
+
 /-! ## Temporal and fairness laws -/
 
 example {P : Nat → Prop} :

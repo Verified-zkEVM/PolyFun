@@ -79,11 +79,8 @@ theorem strategyOver_syntaxOver (m : Type u → Type u) (me : Party) :
     StrategyOver (syntaxOver m) me spec owners Out =
       Broadcast.Strategy m spec owners (fun owner => view owner me) Out
   | .done, _, _ => rfl
-  | .node X rest, ⟨owner, owners⟩, Out => by
-    change ViewMode.Action (view owner me) m _ = ViewMode.Action (view owner me) m _
-    congr 1
-    funext x
-    exact strategyOver_syntaxOver m me (rest x) (owners x) _
+  | .node _ rest, ⟨owner, owners⟩, _ => congrArg (ViewMode.Action (view owner me) m)
+    (funext fun x => strategyOver_syntaxOver m me (rest x) (owners x) _)
 
 /-- The owner's node object is a pick. -/
 def pickOf {m : Type u → Type u} {X : Type u} {owner : Party} {Cont : X → Type u}
@@ -95,6 +92,30 @@ def observeOf {m : Type u → Type u} {X : Type u} {owner me : Party} (h : me �
     {Cont : X → Type u} (node : (syntaxOver (Party := Party) m).Node me X owner Cont) :
     (x : X) → m (Cont x) :=
   cast (congrArg (fun view => ViewMode.Action view m Cont) (view_of_ne h)) node
+
+/-- A pick is the node object of the node's owner. -/
+def ofPick {m : Type u → Type u} {X : Type u} {owner me : Party} (h : me = owner)
+    {Cont : X → Type u} (pick : m ((x : X) × Cont x)) :
+    (syntaxOver (Party := Party) m).Node me X owner Cont :=
+  cast (congrArg (fun view => ViewMode.Action view m Cont) (view_of_eq h)).symm pick
+
+/-- An observer is the node object of every party other than the node's owner. -/
+def ofObserve {m : Type u → Type u} {X : Type u} {owner me : Party} (h : me ≠ owner)
+    {Cont : X → Type u} (observe : (x : X) → m (Cont x)) :
+    (syntaxOver (Party := Party) m).Node me X owner Cont :=
+  cast (congrArg (fun view => ViewMode.Action view m Cont) (view_of_ne h)).symm observe
+
+@[simp]
+theorem pickOf_ofPick {m : Type u → Type u} {X : Type u} {owner : Party} {Cont : X → Type u}
+    (pick : m ((x : X) × Cont x)) :
+    pickOf (ofPick (Party := Party) (owner := owner) rfl pick) = pick :=
+  eq_of_heq ((cast_heq _ _).trans (cast_heq _ _))
+
+@[simp]
+theorem observeOf_ofObserve {m : Type u → Type u} {X : Type u} {owner me : Party}
+    (h : me ≠ owner) {Cont : X → Type u} (observe : (x : X) → m (Cont x)) :
+    observeOf h (ofObserve h observe) = observe :=
+  eq_of_heq ((cast_heq _ _).trans (cast_heq _ _))
 
 /-- The deterministic broadcast law: the owner's pick is the move, and every other party
 follows it. -/
@@ -126,61 +147,50 @@ it at each node the party owns, and the sampler's continuation after every move 
 def project (me : Party) : (spec : TypeTree.{u}) → (owners : PartyDecoration Party spec) →
     TypeTree.Sampler Id spec → StrategyOver (syntaxOver Id) me spec owners fun _ => PUnit
   | .done, _, _ => ⟨⟩
-  | .node X rest, ⟨owner, owners⟩, ⟨x, sampler⟩ =>
-      if h : me = owner then
-        cast (congrArg (fun view => ViewMode.Action view Id
-            fun y => StrategyOver (syntaxOver Id) me (rest y) (owners y) fun _ => PUnit)
-            (view_of_eq h)).symm
-          (⟨x, project me (rest x) (owners x) (sampler x)⟩ :
-            (y : X) × StrategyOver (syntaxOver Id) me (rest y) (owners y) fun _ => PUnit)
-      else
-        cast (congrArg (fun view => ViewMode.Action view Id
-            fun y => StrategyOver (syntaxOver Id) me (rest y) (owners y) fun _ => PUnit)
-            (view_of_ne h)).symm
-          (fun y => project me (rest y) (owners y) (sampler y))
+  | .node _ rest, ⟨owner, owners⟩, ⟨x, sampler⟩ =>
+      if h : me = owner then ofPick h ⟨x, project me (rest x) (owners x) (sampler x)⟩
+      else ofObserve h fun y => project me (rest y) (owners y) (sampler y)
 
 private theorem pickOf_project (owner : Party) {X : Type u} (rest : X → TypeTree.{u})
     (owners : ∀ x, PartyDecoration Party (rest x)) (x : X)
     (sampler : ∀ x, TypeTree.Sampler Id (rest x)) :
     pickOf (project owner (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) =
       ⟨x, project owner (rest x) (owners x) (sampler x)⟩ := by
-  rw [project, dite_eq_left_of_eq_true (eq_self owner), pickOf]
-  exact eq_of_heq ((cast_heq _ _).trans (cast_heq _ _))
+  rw [project, dite_eq_left_of_eq_true (eq_self owner), pickOf_ofPick]
 
 private theorem observeOf_project {owner me : Party} (h : me ≠ owner) {X : Type u}
     (rest : X → TypeTree.{u}) (owners : ∀ x, PartyDecoration Party (rest x)) (x : X)
     (sampler : ∀ x, TypeTree.Sampler Id (rest x)) :
     observeOf h (project me (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) =
       fun y => project me (rest y) (owners y) (sampler y) := by
-  rw [project, dite_eq_right_of_eq_false (eq_false h), observeOf]
-  exact eq_of_heq ((cast_heq _ _).trans (cast_heq _ _))
+  rw [project, dite_eq_right_of_eq_false (eq_false h), observeOf_ofObserve]
+
+/-- One step of `deterministic` on the parties' shares plays the sampler's move, and every
+party continues with its share of the subtree below that move. -/
+theorem deterministic_interact_project {X : Type u} (owner : Party) (rest : X → TypeTree.{u})
+    (owners : ∀ x, PartyDecoration Party (rest x)) (x : X)
+    (sampler : ∀ x, TypeTree.Sampler Id (rest x)) {Result : Type (max u v)}
+    (k : (y : X) → ((p : Party) →
+      StrategyOver (syntaxOver Id) p (rest y) (owners y) fun _ => PUnit) → Id Result) :
+    deterministic.interact (γ := owner)
+        (fun p => project p (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) k =
+      k x fun p => project p (rest x) (owners x) (sampler x) := by
+  rw [deterministic_interact, pickOf_project]
+  refine congrArg (k x) (funext fun p => ?_)
+  by_cases h : p = owner
+  · subst h
+    simp
+  · simp only [h, ↓reduceDIte, observeOf_project h]
 
 /-- Running every party's share of a deterministic sampler reproduces the sampler's path. -/
-theorem run_project (spec : TypeTree.{u}) (owners : PartyDecoration Party spec)
-    (sampler : TypeTree.Sampler Id spec) :
+theorem run_project : (spec : TypeTree.{u}) → (owners : PartyDecoration Party spec) →
+    (sampler : TypeTree.Sampler Id spec) →
     (Id.run (InteractionOver.run owners (fun p => project p spec owners sampler)
-      (fun _ _ => PUnit.unit) deterministic)).1 = Id.run (TypeTree.samplePath spec sampler) := by
-  induction spec with
-  | done => rfl
-  | node X rest ih =>
-    obtain ⟨owner, owners⟩ := owners
-    obtain ⟨x, sampler⟩ := sampler
-    rw [TypeTree.samplePath_id_node]
-    rw [InteractionOver.run_liftBind]
-    simp only [deterministic]
-    rw [pickOf_project]
-    have hnext : (fun p => if h : p = owner then
-          cast (congrArg (fun q => StrategyOver (syntaxOver Id) q (rest x) (owners x)
-            fun _ => PUnit) h.symm) (project owner (rest x) (owners x) (sampler x))
-        else observeOf h (project p (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) x) =
-        fun p => project p (rest x) (owners x) (sampler x) := by
-      funext p
-      by_cases h : p = owner
-      · subst h
-        rw [dite_eq_left_of_eq_true (eq_self p), cast_eq]
-      · rw [dite_eq_right_of_eq_false (eq_false h), observeOf_project h]
-    simp only [hnext]
-    exact congrArg (Sigma.mk x) (ih x (owners x) (sampler x))
+      (fun _ _ => PUnit.unit) deterministic)).1 = Id.run (TypeTree.samplePath spec sampler)
+  | .done, _, _ => rfl
+  | .node X rest, ⟨owner, owners⟩, ⟨x, sampler⟩ => by
+    rw [TypeTree.samplePath_id_node, InteractionOver.run_liftBind, deterministic_interact_project]
+    exact congrArg (Sigma.mk x) (run_project (rest x) (owners x) (sampler x))
 
 end Broadcast
 end Multiparty
