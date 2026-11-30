@@ -205,15 +205,18 @@ statements transfer without rewriting. `toWPMonadDemonic_triple_iff` identifies
 judgments recurse structurally (`allOutputs_liftBind` and friends) and agree with
 the demonic/angelic `wpFold` (`wpFold_demonic_iff_allOutputs`).
 
-`StateT` and `ReaderT` do carry core's canonical support — the union over initial
-states — so the elimination theory applies to them, but they are deliberately
-*not* `ExactMonadAttach`: possible outputs do not compose along `bind` when the
-flattened premises choose unrelated initial indices. For `StateT`, the continuation
-may observe a state the prefix never produced; for `ReaderT`, the two premises may use
-different environments. The test suite pins both failures. Reason per run instead, via
-`StateT.supportFrom` and `ReaderT.supportAt`. Oracle- and state-relative supports belong at the
-specification layer (`PFunctor/Free/WP.lean`), which indexes the notion by a
-per-operation answer assignment.
+For a stateful computation `x`, `StateT.supportFrom s x` contains the reachable pairs
+`(a, s')` of return value and final state. A value `a` belongs to ordinary support exactly when such a pair
+occurs from some initial state (`StateT.mem_support_iff_exists_supportFrom`). For a reader,
+`ReaderT.supportAt r x` already contains values, so taking the union over environments gives
+ordinary support (`ReaderT.mem_support_iff_exists_supportAt`).
+
+Use the indexed supports to compose runs. With exact support in a lawful base monad,
+`StateT.supportFrom_bind` starts each continuation in the state the prefix produced, and
+`ReaderT.supportAt_bind` uses the same environment twice. Ordinary support forgets those
+indices, so separate membership proofs can describe incompatible runs. This prevents a general
+`ExactMonadAttach` instance for either transformer. For a free program whose answers are
+restricted by a per-operation predicate, use `PFunctor.FreeM.reachableUnder`.
 
 The unary support readings, the relational `Prop` algebras, and the relational transformer
 lifts are explicit named definitions, not unrestricted global instances. This keeps
@@ -235,8 +238,8 @@ local instance : Anchored m₁ m₂ Prop := MonadAttach.anchored_mAlgRelOrderedP
 Use the `Angelic` definitions with the same pattern when existential support is
 the intended observation. PolyFun's measure companions supply a coupling algebra,
 `ExpectationWP.couplingAlgebra`, as another named definition to install the same way; see
-[probability](probability.md). `ReaderT` itself is not `ExactMonadAttach`; its named
-relational lifts instead reason at explicit left/right environments.
+[probability](probability.md). The two-sided relational lift for `ReaderT` takes an environment
+for each computation, just as `supportAt` takes the environment for one run.
 
 ## Support: which interface is canonical
 

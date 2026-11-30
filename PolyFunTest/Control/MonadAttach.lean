@@ -174,9 +174,9 @@ end BaseSupports
 
 section StatefulCounterexamples
 
-/-! `StateT σ m` has a canonical `MonadAttach` instance — the union over initial states — so
-`support` is defined and the elimination theory applies. It is not `ExactMonadAttach`: both
-introduction rules fail, as the two examples below witness. Reason per run instead. -/
+/-! Ordinary `StateT` support contains the values returned from some initial state, with the
+final state projected away. The examples below show why the two `ExactMonadAttach` introduction
+rules can fail for this support. -/
 
 /-- Possible outputs do *not* compose along `bind` for `StateT`: the continuation may
 observe a state the prefix never produced. -/

@@ -8,14 +8,16 @@ module
 public import PolyFun.Control.Monad.Support.Instances
 
 /-!
-# Exact Support: Indexed Support of Stateful Monads
+# Per-run support for `StateT` and `ReaderT`
 
-`StateT` and `ReaderT` carry core's canonical support, existentially quantified over the initial
-state or environment, and are deliberately not `ExactMonadAttach`: possible outputs do not
-compose along `bind` when the flattened premises choose unrelated initial indices. This file
-reasons per run instead: `StateT.supportFrom s x` and `ReaderT.supportAt r x`, their exact
-`pure` / `bind` / `map` laws, and the indexed judgments `⊨ₐ[s]` / `⊨ₛ[s]` / `⊭[s]` with their
-bridges to the flattened judgments.
+`StateT.supportFrom s x` records the pairs of returned values and final states reachable from
+`s`. `ReaderT.supportAt r x` records the values reachable in environment `r`. For a lawful
+base monad `m` with `ExactMonadAttach m`, these supports have exact `pure`, `bind` and `map` laws.
+
+For state-dependent postconditions, the judgments `⊨ₐ[s]`, `⊨ₛ[s]` and `⊭[s]` quantify over
+the pairs returned from `s`. For a postcondition on the value alone,
+`StateT.allOutputs_iff_forall_allOutputsFrom` relates the ordinary all-outputs judgment to
+the indexed judgment at every initial state.
 -/
 
 @[expose] public section
@@ -30,12 +32,11 @@ section Indexed
 
 variable [MonadAttach m]
 
-/-! ### Stateful monads
+/-! ### Ordinary support
 
-`StateT` and `ReaderT` do have core `MonadAttach` instances, existentially quantified over
-the initial state or environment, and those supports are canonical. They are *not*
-`ExactMonadAttach`: possible outputs do not compose along `bind`, because its flattened
-premises may be witnessed at different initial indices. Reason per run instead. -/
+Core's attachment instances give both transformers a support on returned values. A value is
+possible if some run can return it. For `StateT`, membership also quantifies over the final
+state paired with that value. -/
 
 theorem mem_support_stateT_iff [Monad m] {σ : Type u} {x : StateT σ m α} {a : α} :
     a ∈ support x ↔ ∃ s s', (a, s') ∈ support (x.run s) :=
@@ -55,17 +56,14 @@ theorem mem_support_of_run_readerT [Monad m] {ρ : Type u} {x : ReaderT ρ m α}
 
 /-! #### Indexed support
 
-The flattened support above is canonical but coarse: it quantifies the initial state
-existentially, and independently on each side of a `bind`, which is exactly why
-`ExactMonadAttach` fails. Indexing repairs that. `supportFrom s x` is the set of
-result/final-state pairs reachable *from `s`*, and its bind law is exact — the
-continuation is only ever run from states the prefix actually produced — needing no
-exactness on the transformer, because nothing is flattened away.
+Separate membership proofs for a prefix and its continuation can use different initial states.
+In `StateT Bool Id`, for example, `false` belongs to the ordinary support of `get`. After
+`set true`, the same `get` can return only `true`.
+The indexed bind rule starts the continuation in the final state that the prefix produced.
+For `ReaderT`, the same environment is used on both sides.
 
-This is the same move the probabilistic semantics makes for the same transformer:
-state-indexed computations denote a `Kernel σ (α × σ)` rather than a measure, because
-there is no canonical initial state to integrate over. Kernels are to measures as
-indexed support is to support. -/
+The probabilistic analogue is `PFunctor.FreeM.runKernel`. Its kernel assigns each initial state a
+measure on (value, final state) pairs. This keeps the choice of initial state explicit. -/
 
 /-- The result/final-state pairs reachable by running `x` from the initial state `s`. -/
 def StateT.supportFrom {σ : Type u} (s : σ) (x : StateT σ m α) : Set (α × σ) :=
@@ -83,13 +81,14 @@ theorem ReaderT.mem_supportAt_iff {ρ : Type u} {r : ρ} {x : ReaderT ρ m α} {
     a ∈ ReaderT.supportAt r x ↔ a ∈ support (x.run r) :=
   Iff.rfl
 
-/-- The flattened support is the union of the indexed ones. Recovers
-`mem_support_stateT_iff` and pins that indexing loses nothing. -/
+/-- Project the pairs in each `StateT.supportFrom s x` to their returned values and take the
+union over initial states `s` to recover `support x`. -/
 theorem StateT.mem_support_iff_exists_supportFrom [Monad m] {σ : Type u}
     {x : StateT σ m α} {a : α} :
     a ∈ support x ↔ ∃ s s', (a, s') ∈ StateT.supportFrom s x :=
   Iff.rfl
 
+/-- The ordinary support is the union of `ReaderT.supportAt r x` over environments `r`. -/
 theorem ReaderT.mem_support_iff_exists_supportAt [Monad m] {ρ : Type u}
     {x : ReaderT ρ m α} {a : α} :
     a ∈ support x ↔ ∃ r, a ∈ ReaderT.supportAt r x :=
@@ -109,11 +108,9 @@ theorem ReaderT.supportAt_pure {ρ : Type u} (r : ρ) (a : α) :
     ReaderT.supportAt r (pure a : ReaderT ρ m α) = {a} := by
   rw [ReaderT.supportAt, ReaderT.run_pure, support_pure]
 
-/-- **The exact bind law.** Unlike the flattened `support`, this composes: the
-continuation is run only from states the prefix actually produces, so no witness is
-chosen independently on the two sides. Needs only `[ExactMonadAttach m]` on the base
-monad — `StateT σ m` itself is deliberately not `ExactMonadAttach`, and does not need
-to be. -/
+/-- Each reachable pair `(a, s')` supplies both arguments for the rest of the run. The
+continuation `f a` starts in `s'`. Taking the union of its outcomes gives the exact bind law
+from exact support in the base monad. -/
 @[simp]
 theorem StateT.supportFrom_bind {σ : Type u} (s : σ) (x : StateT σ m α)
     (f : α → StateT σ m β) :
@@ -237,9 +234,8 @@ theorem StateT.allOutputs_of_allOutputsFrom [Monad m] {σ : Type u} {p : α → 
     (h : ∀ s, StateT.AllOutputsFrom s (fun a _ => p a) x) : AllOutputs p x :=
   fun _ ⟨s, s', hs⟩ => h s (_, s') hs
 
-/-- A flattened value-only guarantee holds at every initial state. Flattening loses the
-ability to mention the final state, but it loses nothing for postconditions on values
-alone. -/
+/-- If every possible return satisfies `p`, then the value in each outcome reachable from a
+given initial state `s` satisfies `p`. -/
 theorem StateT.allOutputsFrom_of_allOutputs [Monad m] {σ : Type u} {p : α → Prop} {x : StateT σ m α}
     (h : AllOutputs p x) (s : σ) : StateT.AllOutputsFrom s (fun a _ => p a) x :=
   fun q hq => h q.1 ⟨s, q.2, hq⟩
