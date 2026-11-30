@@ -49,6 +49,13 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
 
+/-- A deterministic sampler plays its move at a node and continues below it. -/
+example {X : Type u} (rest : X → TypeTree.{u}) (x : X)
+    (samplerRest : ∀ x, TypeTree.Sampler Id (rest x)) :
+    Id.run (TypeTree.samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
+      ⟨x, Id.run (TypeTree.samplePath (rest x) (samplerRest x))⟩ :=
+  TypeTree.samplePath_id_node rest x samplerRest
+
 /-! ## Generic runner equations -/
 
 /-- A finished protocol runs to the empty path and collects every agent's output. -/
