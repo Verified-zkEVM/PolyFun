@@ -75,7 +75,7 @@ example : run challengeTree challengeProver (challengeCounterpart true) =
       (OutP := fun _ => Nat) (OutC := fun _ => Bool) (pure 7) (pure true)
     pure (⟨challengePath true, r.2⟩ :
       (tr : PathAlong protocolLens challengeTree) × ChallengeOutput tr × Bool)) = _
-  simp only [FreeM.pure_eq_pure, run_done]
+  rw [run_pure]
   rfl
 
 /-- Replay follows a recorded challenge although its sampler has no result. -/
