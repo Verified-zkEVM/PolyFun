@@ -138,8 +138,8 @@ Used in: `PolyFun/ITree/Basic.lean`, `PolyFun/ITree/Bisim/Defs.lean`,
 
 Martín Escardó and Paulo Oliva.
 *Higher-order games with dependent types*.
-*Theoretical Computer Science* 974 (2023), 114133.
-DOI: <https://doi.org/10.1016/j.tcs.2023.114133>
+*Theoretical Computer Science* 974 (2023), 114111.
+DOI: <https://doi.org/10.1016/j.tcs.2023.114111>
 
 Games as type trees; selection-functor games; dependent moves and
 strategies.
