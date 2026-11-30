@@ -9,6 +9,7 @@ module
 import PolyFun.Interaction.Basic.Interaction
 import PolyFun.Interaction.Basic.Sampler
 import PolyFun.Interaction.Concurrent.Fairness
+import PolyFun.Interaction.Multiparty.BroadcastExecution
 import PolyFun.Interaction.Multiparty.Observation
 import PolyFun.Interaction.Open.OpenProcess
 import PolyFun.Interaction.Open.OpenProcessInterleave
@@ -92,6 +93,37 @@ example {P Q : PFunctor.{u, v}} {l : PFunctor.Lens P Q} {Agent : Type a} {Γ : P
             (fun path out => collect ⟨d, path⟩ out) I
           pure ⟨⟨d, path⟩, out⟩) :=
   InteractionOver.run_liftBind γ ctxs profile collect I
+
+/-! ## Broadcast execution -/
+
+/-- Parties in `Type` run a tree whose moves live in `Type 1`, and the run reproduces the
+sampled path. -/
+example (spec : TypeTree.{1}) (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
+/-- Parties in `Type 1` run a tree whose moves live in `Type`; the law runs in
+`Id` at the larger universe. -/
+example (spec : TypeTree.{0}) (owners : Multiparty.Broadcast.PartyDecoration (ULift.{1} Bool) spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
+/-- A party's endpoint type under `syntaxOver` is its `Broadcast.Strategy` endpoint type. -/
+example (m : Type → Type) (spec : TypeTree.{0})
+    (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (Out : PFunctor.FreeM.Path spec → Type) :
+    StrategyOver (Multiparty.Broadcast.syntaxOver m) true spec owners Out =
+      Multiparty.Broadcast.Strategy m spec owners
+        (fun owner => Multiparty.Broadcast.view owner true) Out :=
+  Multiparty.Broadcast.strategyOver_syntaxOver m true spec owners Out
 
 /-! ## Temporal and fairness laws -/
 

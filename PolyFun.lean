@@ -236,6 +236,7 @@ public import PolyFun.Interaction.Execution.RequestNetwork.Serial
 public import PolyFun.Interaction.Execution.RequestNetwork.Transport
 public import PolyFun.Interaction.Interface
 public import PolyFun.Interaction.Multiparty.Broadcast
+public import PolyFun.Interaction.Multiparty.BroadcastExecution
 public import PolyFun.Interaction.Multiparty.Core
 public import PolyFun.Interaction.Multiparty.Directed
 public import PolyFun.Interaction.Multiparty.Measure
