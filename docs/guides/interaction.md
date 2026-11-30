@@ -211,6 +211,15 @@ The substrate is `PFunctor.FreeM.Displayed` /
 `m`. `Strategy.run` executes it against a counterpart to produce a
 `Path`. `Strategy.mapOutput` is functorial over the output family.
 
+A `Strategy` holds a continuation only for the move it picks. A `Sampler Id spec`
+(`Basic/Sampler.lean`) instead chooses a move at every node, including nodes that the
+play never reaches, and `samplePath` plays it. The
+[sequential-games tutorial](../../Examples/Tutorials/SequentialGames.lean) treats such
+samplers as strategy profiles of a game whose nodes `Broadcast.PartyDecoration` assigns to
+players. It states Nash and subgame-perfect equilibrium, with subgames given by
+`PFunctor.FreeM.Cursor`, and proves that backward induction with maximizing selection
+functions is subgame perfect.
+
 ## Sequential composition
 
 Three ways to compose type trees sequentially, each suited to a different
