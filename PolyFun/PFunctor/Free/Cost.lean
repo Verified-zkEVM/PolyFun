@@ -526,7 +526,8 @@ theorem IsChargeBound.mapLens (l : Lens P Q) {x : FreeM P α} {c : Q.A → ω}
     rw [FreeM.mapLens_liftBind, isChargeBound_liftBind_iff]
     exact ⟨h.1, fun d => ih _ (h.2 _)⟩
 
-/-- When every answer of the target is reached by the lens, the bounds agree. -/
+/-- The charge bounds agree if, at each source call, every source answer comes from a target
+answer under `l.toFunB`. -/
 theorem isChargeBound_mapLens_iff (l : Lens P Q) (hl : ∀ a, Function.Surjective (l.toFunB a))
     {x : FreeM P α} {c : Q.A → ω} :
     IsChargeBound (x.mapLens l) c B s ↔ IsChargeBound x (c ∘ l.toFunA) B s := by

@@ -11,10 +11,9 @@ public import PolyFun.PFunctor.Free.Path.Execution
 /-!
 # Roll bounds for completed paths through free polynomial programs
 
-This file connects the syntactic length of a completed typed path to the
-branchwise total-roll bound on its source program. The result is entirely
-structural: a certificate that every branch performs at most `bound` rolls
-also bounds the length of every path through that program.
+A total roll bound bounds the length of each completed path. The converse can fail at a call
+with no answers. That call consumes one unit of budget, even though no completed path passes
+through it.
 -/
 
 public section

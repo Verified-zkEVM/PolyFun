@@ -10,26 +10,18 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Roll Bounds for the Free Monad of a Polynomial Functor
 
-We define `PFunctor.FreeM.IsRollBound oa budget canRoll cost`, a generalized
-predicate that bounds the number of `roll` constructors a term `oa : FreeM P α`
-unfolds, parameterized by:
-- `B` — the budget type
-- `budget : B` — the initial budget
-- `canRoll : P.A → B → Prop` — whether a `roll` at position `a` is allowed under
-  budget `b`
-- `cost : P.A → B → B` — how the budget is updated after a `roll` at `a`
+`IsRollBound x budget canRoll cost` checks a budget at each operation in a free program.
+At `liftBind a r` the current budget `b` must admit the call (`canRoll a b`), and each
+continuation `r y` must satisfy the bound at the updated budget `cost a b`. A `pure` leaf
+accepts any budget. The budget type and update are arbitrary. `IsTotalRollBound x n`
+counts calls by spending one unit of a natural-number budget at each operation.
 
-The definition is structural via `FreeM.rec`: `pure` satisfies any bound,
-and `liftBind a r` satisfies the bound when `canRoll a b` holds and each
-continuation `r y` satisfies the bound at `cost a b`.
+A lens transports a bound to the relabelled program (`IsRollBound.mapLens`). Each target
+answer selects a source continuation. If every source answer can be selected this way,
+a bound on the relabelled program also bounds the source (`isRollBound_mapLens_iff`).
 
-A lens relabels a bounded program into a bounded program (`IsRollBound.mapLens`), and the two
-bounds agree when the lens reaches every answer (`isRollBound_mapLens_iff`).
-
-`OracleComp.IsQueryBound` (in `VCVio/OracleComp/QueryTracking/QueryBound.lean`)
-is the specialization of this predicate to `FreeM (spec.toPFunctor)` and is
-equal to `IsRollBound` definitionally; the bridge lemma in `QueryBound.lean`
-witnesses the equivalence by `Iff.rfl`.
+VCVio specializes this predicate to oracle computations. Its
+`OracleComp.isQueryBound_iff_isRollBound` holds by definitional equality.
 
 Bounds on one program combine into product and family budgets (`IsRollBound.prod`,
 `IsRollBound.pi`). Bounds compose under `FreeM.bind` (`isRollBound_bind`, `isTotalRollBound_bind`)
@@ -37,9 +29,9 @@ and under the binds of the error-handling transformers `ExceptT ε (FreeM P)` an
 `OptionT (FreeM P)`, whose early exits perform no roll (`isTotalRollBound_exceptT_bind`,
 `isTotalRollBound_optionT_bind`).
 
-`ProgramProgress` is the complementary liveness predicate: every reachable query
-has at least one typed answer, so a roll bound stated by universal quantification
-over answers is never satisfied vacuously.
+`ProgramProgress` requires every reachable query to have an answer. At a query with an empty
+answer type, the roll bound still checks admission for the query itself. Only the condition on
+its continuations is vacuous.
 -/
 
 @[expose] public section
@@ -50,10 +42,8 @@ namespace PFunctor.FreeM
 
 variable {P : PFunctor.{uA, uB}} {α β : Type v} {B : Type*}
 
-/-- Generalized roll bound on `FreeM P` parameterized by a budget type `B`,
-a validity check `canRoll`, and a cost function `cost`. `pure` satisfies any
-bound; `roll a r` satisfies the bound when `canRoll a b` holds and every
-continuation satisfies the bound at `cost a b`. -/
+/-- Every call `a` in the program satisfies `canRoll a b` at its current budget `b`, and
+each answer continues with budget `cost a b`. A leaf accepts any budget. -/
 def IsRollBound (oa : FreeM P α) (budget : B)
     (canRoll : P.A → B → Prop) (cost : P.A → B → B) : Prop :=
   FreeM.rec (motive := fun _ => B → Prop)
@@ -326,8 +316,9 @@ lemma IsRollBound.mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) {oa : Fre
       rw [FreeM.mapLens_liftBind, isRollBound_liftBind_iff]
       exact ⟨h.1, fun d => ih _ (h.2 _)⟩
 
-/-- When the lens reaches every answer of the target, the bound on the relabelled program is the
-bound on the original. -/
+/-- If each source answer at `a` is the image of a target answer under `l.toFunB a`, the
+relabelled program checks every source continuation. Its bound is then equivalent to the
+source bound with admission and update pulled back along `l.toFunA`. -/
 theorem isRollBound_mapLens_iff {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (hl : ∀ a, Function.Surjective (l.toFunB a)) {oa : FreeM P α} {b : B}
     {canRoll : Q.A → B → Prop} {cost : Q.A → B → B} :
@@ -341,9 +332,9 @@ theorem isRollBound_mapLens_iff {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
       obtain ⟨d, rfl⟩ := hl a y
       exact (ih _).1 (h d)
 
-/-- Interface transport along a lens preserves total roll bounds. A lens relabels positions and
-reindexes directions, leaving the branching structure, and hence the number of rolls along each
-branch, untouched. -/
+/-- A total roll bound also holds after relabelling. Each target call takes one source step,
+and its answer selects a source branch. A lens can omit branches, so the relabelled program
+can satisfy a smaller bound. -/
 lemma isTotalRollBound_mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (oa : FreeM P α) {n : ℕ} (h : oa.IsTotalRollBound n) :
     (oa.mapLens l).IsTotalRollBound n :=
@@ -445,10 +436,8 @@ end Transformers
 
 /-! ### Program progress -/
 
-/-- Every query in a finite free program has at least one typed answer, and the
-same holds recursively on every answer branch. This is separate from a
-branchwise roll bound: universal branch obligations such as `IsTotalRollBound`
-are vacuous at a query whose answer type is empty. -/
+/-- Every reachable query has at least one typed answer, recursively along every answer
+branch. A query with no answers fails this condition even if the budget admits the call. -/
 def ProgramProgress : FreeM P α → Prop
   | .pure _ => True
   | .liftBind a r => Nonempty (P.B a) ∧ ∀ y, ProgramProgress (r y)
