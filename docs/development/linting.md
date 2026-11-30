@@ -35,6 +35,12 @@ The checks serve different purposes:
 
 - Build-time linters include Mathlib's standard set and core's `checkUnivs`.
   `--wfail` makes their warnings fail the build.
+- `handlerApply` (`PolyFun/Lint/HandlerApply.lean`) reports handlers built by the constructor that
+  have no application lemma, an equation whose left side applies the handler to a position, or
+  that are reducible. Tag a handler defined with `where toFun` with `@[simps]`; use
+  `@[simps -isSimp]` when the equation competes with a preferred lemma, and state a `.run` form by
+  hand when the handler's answers are written with their state applied. `PFunctor.Handler` imports
+  the linter, so it runs on every root below that uses handlers.
 - The environment linters use Batteries' runner over the production roots and tutorial modules
   listed in `lintDriverArgs`, one root per process (below). `--trace` shows which checks actually
   run.

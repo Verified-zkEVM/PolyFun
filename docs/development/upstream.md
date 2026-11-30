@@ -56,6 +56,16 @@ The implementation and its cardinality theorem use only Mathlib.
   postcondition taken last, so that `wpFold Φ x` is the predicate transformer of
   `x`. `wpFold_eq_foldFreeM` states the agreement, so CSLib's fold laws apply to
   it.
+- **Handlers and bundled functions:** `Handler m P` is a structure with one field that coerces to
+  its answer function through `CoeFun`, with the projection `toFun` registered as the coercion.
+  Mathlib's bundled morphisms coerce through `DFunLike` instead, whose coercion takes the domain
+  and the answer family as arguments: here `P.A` and `P.B`. At a concrete interface such as
+  `A y^ B` or `P + Q`, `simp` reduces those arguments before it consults its index, as in the
+  `no_index` row below, so an application lemma stated for a variable interface does not fire.
+  Marking the domain `no_index` repairs `simp`, but `(mk f) a = f a` then no longer holds by
+  `with_reducible rfl`. Mathlib's `PiLp` and `PFunctor` also coerce through a projection. Verdict:
+  retain, with Mathlib's bundled-morphism pattern otherwise (`@[simps]` application lemmas, `@[ext]`,
+  `coe_injective`); reconsider if `DFunLike` gains a coercion that is not indexed by its domain.
 - **Co-import:** neither PolyFun nor `ToCslib` redeclares a CSLib name, so
   `import Cslib` elaborates together with `import PolyFun`, `import ToCslib`
   and `import ComplexityBackends`. The ordinary-import canary
