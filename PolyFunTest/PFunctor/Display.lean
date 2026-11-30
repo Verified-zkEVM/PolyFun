@@ -42,12 +42,12 @@ example :
       ⟨.unit, fun _ _ => contract.leaf (fun _ : Nat => PUnit.{1}) 8 .unit⟩ :=
   rfl
 
-def identityHandler : Handler contract contract ⟨fun a => FreeM.lift a⟩ :=
+def identityHandler : Handler contract contract (PFunctor.Handler.id _) :=
   Handler.id contract
 
 example :
     contract.liftM contract oneStep oneStepData
-      ⟨fun a => FreeM.lift a⟩ identityHandler = oneStepData :=
+      (PFunctor.Handler.id _) identityHandler = oneStepData :=
   rfl
 
 /-! The following example is deliberately non-constant in every local index:
@@ -235,7 +235,7 @@ example :
     dependentContract.transport (fun _ : Nat => Nat)
         (FreeM.liftM_lift_eq_self dependentTree)
         (dependentContract.liftM dependentContract dependentTree dependentTreeData
-          ⟨fun a => FreeM.lift a⟩ (Handler.id dependentContract)) =
+          (PFunctor.Handler.id _) (Handler.id dependentContract)) =
       dependentTreeData :=
   dependentContract.liftM_id dependentTree dependentTreeData
 
@@ -245,14 +245,14 @@ example :
           (fun a => FreeM.lift a))
         (dependentContract.liftM dependentContract dependentTree
           (dependentContract.liftM dependentContract dependentTree dependentTreeData
-            ⟨fun a => FreeM.lift a⟩ (Handler.id dependentContract))
-          ⟨fun a => FreeM.lift a⟩ (Handler.id dependentContract)) =
+            (PFunctor.Handler.id _) (Handler.id dependentContract))
+          (PFunctor.Handler.id _) (Handler.id dependentContract)) =
       dependentContract.liftM dependentContract dependentTree dependentTreeData
         ⟨fun a => (FreeM.lift a).liftM fun a => FreeM.lift a⟩
         ((Handler.id dependentContract).comp (Handler.id dependentContract)) :=
   dependentContract.liftM_comp dependentContract dependentContract
-    dependentTree dependentTreeData ⟨fun a => FreeM.lift a⟩
-      (Handler.id dependentContract) ⟨fun a => FreeM.lift a⟩
+    dependentTree dependentTreeData (PFunctor.Handler.id _)
+      (Handler.id dependentContract) (PFunctor.Handler.id _)
       (Handler.id dependentContract)
 
 /-! A three-interface canary for handler composition order.  The first
@@ -301,7 +301,7 @@ def secondDisplayedHandler : Handler middleDisplay targetDisplay secondProgram :
 
 def composedDisplayedHandler :
     Handler sourceDisplay targetDisplay
-      ⟨fun a => (firstProgram a).liftM secondProgram⟩ :=
+      (PFunctor.Handler.comp secondProgram firstProgram) :=
   secondDisplayedHandler.comp firstDisplayedHandler
 
 example :

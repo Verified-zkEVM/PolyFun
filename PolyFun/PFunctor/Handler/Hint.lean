@@ -85,13 +85,15 @@ theorem exists_preservesSettled_iff (source : T → Handler Option P) (hint : T 
     rw [he] at hs
     exact Option.some.inj (hs.symm.trans (hd t' a b' hb'))
   · intro consistent
-    refine (fun ⟨d, hd⟩ => ⟨fun h => ⟨d h⟩, hd⟩ : (∃ decode, Valid _ _ decode) → _)
-      ((exists_valid_iff (fun t a c => ∀ b, source t a = some b → c = some b) hint).2 ?_)
-    intro s a
-    by_cases available : ∃ b, ∃ t, hint t = s ∧ source t a = some b
-    · obtain ⟨b, t, ht, hb⟩ := available
-      exact ⟨some b, fun t' ht' b' hb' => congrArg some
-        (consistent t t' (ht.trans ht'.symm) a b b' hb hb')⟩
-    · exact ⟨none, fun t ht b hb => (available ⟨b, t, ht, hb⟩).elim⟩
+    obtain ⟨d, hd⟩ : ∃ decode,
+        Valid (fun t a c => ∀ b, source t a = some b → c = some b) hint decode := by
+      apply (exists_valid_iff _ _).2
+      intro s a
+      by_cases available : ∃ b, ∃ t, hint t = s ∧ source t a = some b
+      · obtain ⟨b, t, ht, hb⟩ := available
+        exact ⟨some b, fun t' ht' b' hb' => congrArg some
+          (consistent t t' (ht.trans ht'.symm) a b b' hb hb')⟩
+      · exact ⟨none, fun t ht b hb => (available ⟨b, t, ht, hb⟩).elim⟩
+    exact ⟨fun h => ⟨d h⟩, hd⟩
 
 end PFunctor.Handler.Hint

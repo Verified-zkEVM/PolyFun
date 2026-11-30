@@ -34,8 +34,8 @@ def decrement (n : Nat) : Fin (n + 1) := ⟨n - 1, by omega⟩
 /-- Count actual handler invocations independently of the machine state. -/
 def counting : Handler (StateM Nat) signature where
   toFun n := do
-  modify (· + 1)
-  return decrement n
+    modify (· + 1)
+    return decrement n
 
 /-- Check pause, resume, empty-interface return, and failure without simulated IO. -/
 def checkChunks : IO Unit := do

@@ -41,8 +41,8 @@ abbrev Coin : PFunctor := ⟨Unit, fun _ => Bool⟩
 /-- Implement each call by two calls, returning the second answer. -/
 def doubled : Handler (FreeM Coin) Coin where
   toFun _ := do
-  let _ ← FreeM.lift (P := Coin) ()
-  FreeM.lift (P := Coin) ()
+    let _ ← FreeM.lift (P := Coin) ()
+    FreeM.lift (P := Coin) ()
 
 example : doubled.WithinCharge (fun _ => (1 : ℕ)) (fun _ => 2) := fun _ => by
   cost_bound [doubled]
@@ -78,8 +78,8 @@ example {α : Type} (x : FreeM Coin α) (n : ℕ) (hx : x.IsChargeBound (fun _ =
 /-- A counting handler: each call increments a counter and makes two calls. -/
 def counted : Handler (StateT ℕ (FreeM Coin)) Coin where
   toFun a := do
-  modify (· + 1)
-  StateT.lift (doubled a)
+    modify (· + 1)
+    StateT.lift (doubled a)
 
 example {α : Type} (x : FreeM Coin α) (n : ℕ) (hx : x.IsChargeBound (fun _ => 2) n) (k : ℕ) :
     ((x.liftM counted).run k).IsChargeBound (fun _ => 1) n :=

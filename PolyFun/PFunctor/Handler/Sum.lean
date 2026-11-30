@@ -17,13 +17,14 @@ positions to `g`; `Handler.sumLift` first lifts each handler into a shared targe
 Interpreting a free program through a sum handler routes each request by its summand: a
 program over `P`, relabelled into `P + Q` along `Lens.inl`, is interpreted by the left handler
 alone (`liftM_sum_mapLens_inl`), and symmetrically on the right. The general fact behind these
-laws is `FreeM.liftM_mapLens` for lawful monads, with `sum_comapLens_inl`: pulling a sum handler
+laws is `Handler.liftM_mapLens` for lawful monads, with `sum_comapLens_inl`: pulling a sum handler
 back along an injection gives that component. Coproduct injections retain the response
 unchanged, so their specialized laws need only `Monad`. Changing the target monad acts on
 each component handler (`mapTarget_sum`).
 
-`f + g` is notation for `Handler.sum f g`. `Handler` is a structure, so the instance is keyed on
-it and leaves the pointwise addition of plain functions alone. At an expected function type the
+`f + g` is notation for `Handler.sum f g`, and `simp` rewrites it to `sum` (`add_def`). `Handler`
+is a structure, so the instance is keyed on it and leaves the pointwise addition of plain functions
+alone. At an expected function type the
 elaborator coerces the summands first, so there `f + g` is the pointwise sum of their answers.
 -/
 
@@ -43,16 +44,17 @@ def sum (f : Handler m P) (g : Handler m Q) : Handler m (P + Q : PFunctor.{max u
   | .inl a => f a
   | .inr b => g b
 
-instance : HAdd (Handler m P) (Handler m Q) (Handler m (P + Q : PFunctor.{max uA₁ uA₂, u})) where
+instance instHAdd :
+    HAdd (Handler m P) (Handler m Q) (Handler m (P + Q : PFunctor.{max uA₁ uA₂, u})) where
   hAdd := sum
 
-/-- `f + g` is the sum handler. -/
-theorem add_def (f : Handler m P) (g : Handler m Q) : f + g = sum f g := rfl
+/-- `f + g` is the sum handler. `simp` rewrites it to `sum f g`, whose lemmas then apply. -/
+@[simp] theorem add_def (f : Handler m P) (g : Handler m Q) : f + g = sum f g := rfl
 
-@[simp, grind =] theorem add_inl (f : Handler m P) (g : Handler m Q) (a : P.A) :
+@[grind =] theorem add_inl (f : Handler m P) (g : Handler m Q) (a : P.A) :
     (f + g) (.inl a) = f a := rfl
 
-@[simp, grind =] theorem add_inr (f : Handler m P) (g : Handler m Q) (b : Q.A) :
+@[grind =] theorem add_inr (f : Handler m P) (g : Handler m Q) (b : Q.A) :
     (f + g) (.inr b) = g b := rfl
 
 /-- The sum handler answers a left position with the left handler. -/

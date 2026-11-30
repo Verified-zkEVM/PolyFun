@@ -54,12 +54,20 @@ on `sigma`; prefer it to the anonymous constructor. Apply the projections as
 Other composite positions and directions that are genuine sigma types use the
 ordinary sigma API.
 
+A handler `Handler m P` is a structure with one field, `toFun : (a : P.A) → m (P.B a)`. It applies
+like a function, `h a`, through a coercion that is the projection itself; a function does not
+coerce to a handler, so a handler is built with `⟨f⟩` or `where toFun a := …`, and
+`Handler.equivFun` is the equivalence with functions. Equalities of handlers use `ext`. A handler
+built by the constructor is used through its application equation, which `@[simps]` generates, and
+the linter `handlerApply` reports one that has none (see
+[linting](../development/linting.md)).
+
 Handlers combine along the same constructions: `Handler.sigma` answers an
 indexed sum member by member, and `Handler.sum` (in
 [`Handler/Sum.lean`](../../PolyFun/PFunctor/Handler/Sum.lean)) routes a binary
-sum `P + Q` to one of two handlers. A handler is pulled back along a lens by
+sum `P + Q` to one of two handlers; `f + g` is notation for it. A handler is pulled back along a lens by
 `Handler.comapLens`: a request is answered at its translation, and the answer is
-translated back. `FreeM.liftM_mapLens` says that interpreting a program
+translated back. `Handler.liftM_mapLens` says that interpreting a program
 relabelled along a lens is interpreting the original program through the
 pulled-back handler, and `FreeM.liftMHom_comp_mapLensHom` bundles it with the
 monad morphism `FreeM.mapLensHom`. A sum handler pulled back along `Lens.inl` is

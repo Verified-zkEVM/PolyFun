@@ -23,7 +23,7 @@ A handler is contravariant in its interface and covariant in its target. `Handle
 pulls a handler back along a lens: a request of the source interface is answered by the
 handler at the translated request, with the answer translated back by the lens. `mapTarget`
 changes the target. Interpreting a program relabelled along a lens is interpreting the original
-program through the pulled-back handler (`FreeM.liftM_mapLens`).
+program through the pulled-back handler (`Handler.liftM_mapLens`).
 -/
 
 @[expose] public section
@@ -49,7 +49,7 @@ variable {m : Type u → Type v} {q : PFunctor.{uA, u}}
 /-- A handler applies like the function of its answers. The coercion is the projection itself, so
 `h a` is indexed by the interface `q` alone. A `DFunLike` instance would also index it by the domain
 `q.A` and by the answer family, which `simp` does not match at a literal interface. -/
-instance : CoeFun (Handler m q) (fun _ => (a : q.A) → m (q.B a)) where
+instance instCoeFun : CoeFun (Handler m q) (fun _ => (a : q.A) → m (q.B a)) where
   coe := toFun
 
 run_meta Lean.Meta.registerCoercion ``toFun (some { numArgs := 3, coercee := 2, type := .coeFun })
@@ -65,20 +65,24 @@ initialize_simps_projections Handler (toFun → apply)
 @[simp] theorem mk_apply (f : (a : q.A) → m (q.B a)) (a : q.A) :
     (mk f : Handler m q) a = f a := rfl
 
-theorem toFun_injective : Function.Injective (toFun : Handler m q → _) :=
+theorem coe_injective : Function.Injective (toFun : Handler m q → _) :=
   fun _ _ h => Handler.ext (congrFun h)
 
-@[simp] theorem toFun_inj {f g : Handler m q} : f.toFun = g.toFun ↔ f = g :=
-  toFun_injective.eq_iff
+@[simp] theorem coe_inj {f g : Handler m q} : ⇑f = ⇑g ↔ f = g :=
+  coe_injective.eq_iff
 
 protected theorem congr_fun {f g : Handler m q} (h : f = g) (a : q.A) : f a = g a := h ▸ rfl
 
 /-- A handler is the same data as its answer function. -/
-@[simps] def equivFun : Handler m q ≃ ((a : q.A) → m (q.B a)) where
+def equivFun : Handler m q ≃ ((a : q.A) → m (q.B a)) where
   toFun h := h
   invFun f := ⟨f⟩
   left_inv _ := rfl
   right_inv _ := rfl
+
+@[simp] theorem equivFun_apply (h : Handler m q) : equivFun h = ⇑h := rfl
+
+@[simp] theorem equivFun_symm_apply (f : (a : q.A) → m (q.B a)) : equivFun.symm f = ⟨f⟩ := rfl
 
 end Coercion
 

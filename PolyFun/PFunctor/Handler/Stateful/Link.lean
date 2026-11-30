@@ -147,7 +147,7 @@ theorem reindex_eq_link [Monad m] [LawfulMonad m] (impl : Handler (FreeM M) E)
       stateCongr (_root_.Equiv.punitProd S) ((lift (S := PUnit.{u + 1}) impl).link h) := by
   ext q : 1
   refine StateT.ext fun s => ?_
-  simp only [stateCongr_apply_run, _root_.Equiv.punitProd_symm_apply, link_apply_run, lift,
+  simp only [stateCongr_apply_run, _root_.Equiv.punitProd_symm_apply, link_apply_run, lift_apply,
     StateT.run_lift, reindex_apply, bind_pure_comp, run_map, Functor.map_map]
   exact (id_map _).symm
 

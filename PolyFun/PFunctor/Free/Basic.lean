@@ -8,7 +8,6 @@ module
 public import Cslib.Foundations.Data.PFunctor.Free.W
 public import PolyFun.Control.Monad.Hom
 public import PolyFun.PFunctor.Basic
-public import PolyFun.PFunctor.Handler
 public import PolyFun.PFunctor.Lens.Basic
 public import ToCslib.Data.PFunctor.Free.Basic
 

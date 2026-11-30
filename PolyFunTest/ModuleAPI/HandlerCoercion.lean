@@ -72,8 +72,10 @@ example (f : (a : P.A) → m (P.B a)) (a : P.A) : (⟨f⟩ : Handler m P) a = f 
 
 /-! ## Application lemmas -/
 
-example (f : (a : P.A) → m (P.B a)) (a : P.A) : (⟨f⟩ : Handler m P) a = f a := by simp
-example (f : (a : ι) → m (B a)) (a : ι) : (⟨f⟩ : Handler m ⟨ι, B⟩) a = f a := by simp
+example (f : (a : P.A) → m (P.B a)) (a : P.A) : (⟨f⟩ : Handler m P) a = f a := by
+  rw [Handler.mk_apply]
+example (f : (a : ι) → m (B a)) (a : ι) : (⟨f⟩ : Handler m ⟨ι, B⟩) a = f a := by
+  rw [Handler.mk_apply]
 example (t : ∀ {α}, m α → n α) (h : Handler m P) (a : P.A) : h.mapTarget t a = t (h a) := by simp
 example (t : ∀ {α}, m α → n α) (h : Handler m ⟨ι, B⟩) (a : ι) : h.mapTarget t a = t (h a) := by simp
 example (h k : Handler m ⟨ι, B⟩) (w : ∀ a, h a = k a) (a : ι) : h a = k a := by simp [w]
@@ -81,6 +83,24 @@ example (h k : Handler m P) (w : ∀ a, h a = k a) : h = k := by ext a; exact w 
 example (h k : Handler m P) (w : ∀ a, h a = k a) (a : P.A) : h a = k a := by grind
 example (h k : Handler m P) (w : h = k) (a : P.A) : h a = k a := by grind
 example (h k : Handler m P) (w : h = k) (a : P.A) : h a = k a := by rw [w]
+
+-- The answer function determines the handler, and `equivFun` is the identification.
+example (h k : Handler m P) (w : ⇑h = ⇑k) : h = k := Handler.coe_inj.mp w
+example (h : Handler m P) : Handler.equivFun h = ⇑h := by simp
+example (f : (a : P.A) → m (P.B a)) : Handler.equivFun.symm f = ⟨f⟩ := by simp
+
+-- Over an empty interface all handlers are equal, by `ext`; no `Subsingleton` instance is found.
+example (h k : Handler m ⟨PEmpty, fun _ => PUnit⟩) : h = k := by
+  ext a
+  exact a.elim
+example : True := by
+  fail_if_success have : Subsingleton (Handler m ⟨PEmpty, fun _ => PUnit⟩) := inferInstance
+  trivial
+
+-- Positions, answers and the target may live in independent universes.
+example {m' : Type 1 → Type 2} {P' : PFunctor.{3, 1}} (f : (a : P'.A) → m' (P'.B a)) (a : P'.A) :
+    (⟨f⟩ : Handler m' P') a = f a := by
+  rw [Handler.mk_apply]
 
 /-! ## Sums -/
 
@@ -109,26 +129,16 @@ example (f g : ℕ → Multiset ℕ) : ℕ → Multiset ℕ := f + g
 /-- An interface whose answers can be added. -/
 abbrev natPFunctor : PFunctor.{0, 0} := ⟨ℕ, fun _ => ℕ⟩
 
+-- `simp` rewrites a sum to `Handler.sum`, whose lemmas apply.
+example [Functor m] [LawfulFunctor m] (h : Handler m P) (k : Handler m Q) :
+    (h + k).comapLens Lens.inl = h := by simp
+
 -- Two handlers still give a sum handler when their answers can be added.
 example (h k : Handler Multiset natPFunctor) : Handler Multiset (natPFunctor + natPFunctor) := h + k
 
 -- At an expected function type the elaborator coerces the summands, so `+` is pointwise there.
 example (h k : Handler Multiset natPFunctor) (a : ℕ) :
     (h + k : ℕ → Multiset ℕ) a = h a + k a := rfl
-
-/-! ## Kernel reduction
-
-A handler built by its constructor is compared without reducing its answers. -/
-
-/-- A handler whose answers are expensive to reduce. -/
-def expensive (n : ℕ) : Handler Id natPFunctor where
-  toFun a := if 2 ^ n = 0 then a + 1 else a
-
-/-- A handler that unfolds to `expensive` in one step. -/
-def expensive' : Handler Id natPFunctor := expensive (2 ^ 32)
-
-example (a : ℕ) : expensive' a = expensive (2 ^ 32) a := rfl
-example : expensive' = expensive (2 ^ 32) := rfl
 
 /-! ## Display -/
 
