@@ -202,4 +202,15 @@ example : trueLeaf.IsTerminal ↔
     ∃ terminal : Cursor.Terminal program, terminal.cursor = trueLeaf :=
   Cursor.isTerminal_iff_exists_terminal trueLeaf
 
+/-- The two eliminators enumerate the cursors of a one-command program. -/
+example (index : Fin 2) : ∀ cursor : Cursor (afterIndex index), cursor.length ≤ 1 := by
+  refine Cursor.forall_liftBind_iff.2
+    ⟨(Cursor.length_root _).trans_le (Nat.zero_le 1), fun _ tail => ?_⟩
+  revert tail
+  exact Cursor.forall_pure_iff.2 (by simp)
+
+/-- The descent clause is needed: the root alone has length zero, but not every cursor. -/
+example : ¬ ∀ cursor : Cursor program, cursor.length = 0 := fun h =>
+  absurd ((Cursor.forall_liftBind_iff.1 h).2 true (Cursor.root _)) (by simp)
+
 end PFunctor.FreeM.CursorExamples

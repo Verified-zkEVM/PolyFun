@@ -30,7 +30,7 @@ resulting endpoint types.
 
 public section
 
-universe u
+universe u v
 
 namespace Interaction
 namespace Multiparty
@@ -44,7 +44,7 @@ The intended semantics are broadcast / public-path:
 the labeled party chooses the next move, and every other participant observes
 that same move and continues along the corresponding branch.
 -/
-abbrev PartyDecoration (Party : Type u) (spec : TypeTree.{u}) : Type u :=
+abbrev PartyDecoration (Party : Type v) (spec : TypeTree.{u}) : Type (max u v) :=
   PFunctor.FreeM.Displayed.Decoration (P := TypeTree.basePFunctor) (α := PUnit.{u+1})
     (fun _ => Party) spec
 
@@ -64,7 +64,7 @@ But the definition itself is intentionally more general: it exposes the full
 -/
 abbrev Strategy
     (m : Type u → Type u)
-    {Party : Type u}
+    {Party : Type v}
     (spec : TypeTree) (parties : PartyDecoration Party spec)
     (resolve : ∀ {X : Type u}, Party → ViewMode X)
     (Output : PFunctor.FreeM.Path spec → Type u) :=

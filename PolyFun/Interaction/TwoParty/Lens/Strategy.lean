@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The runner equations unfold the generic runner, which has no public constructor equations.
-import all PolyFun.Interaction.Basic.Interaction
 public import PolyFun.Interaction.TwoParty.Lens.Syntax
 
 /-!
@@ -153,7 +151,7 @@ variable {l} {m : Type u → Type u}
     (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
     runWith (l := l) order (Pure.pure (f := FreeM P) PUnit.unit) p c =
       order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) := by
-  simp [runWith, InteractionOver.run, participantProfile, collectParticipantOutputs]
+  simp [runWith, InteractionOver.run_pure, participantProfile, collectParticipantOutputs]
 
 /-- The node equation retains the generic interaction law and the runtime move. -/
 theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
@@ -170,7 +168,7 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
           let ⟨tr, outP, outC⟩ ← runWith order (rest (l.toFunB a x))
             (cont .focal) (cont .counterpart)
           pure ⟨⟨x, tr⟩, outP, outC⟩) := by
-  cases order <;> simp only [runWith, InteractionOver.run, contexts, interaction]
+  cases order <;> simp only [runWith, InteractionOver.run_liftBind, contexts, interaction]
   all_goals
     simp only [step_bind]
     congr 1

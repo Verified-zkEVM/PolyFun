@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- import all: unfolds `InteractionOver.run`
-import all PolyFun.Interaction.Basic.Interaction
 -- import all: unfolds `monadic`, `syntaxOver`
 import all PolyFun.Interaction.Basic.Ownership
 -- import all: unfolds `StrategyOver`, `mapOutput`, `map`, `mapContext`
