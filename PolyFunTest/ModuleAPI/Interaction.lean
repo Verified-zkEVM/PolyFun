@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+import PolyFun.Interaction.Basic.Interaction
 import PolyFun.Interaction.Basic.Sampler
 import PolyFun.Interaction.Concurrent.Fairness
 import PolyFun.Interaction.Multiparty.Observation
@@ -31,7 +32,7 @@ ordinary imports. They mirror downstream uses that otherwise tend to reach for
 
 @[expose] public section
 
-universe u v w w'
+universe u v w w' a t
 
 namespace PolyFunTest.ModuleAPI.Interaction
 
@@ -47,6 +48,43 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       let path ← TypeTree.samplePath (rest x) (samplerRest x)
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
+
+/-! ## Generic runner equations -/
+
+/-- A finished protocol runs to the empty path and collects every agent's output. -/
+example {m : Type u → Type u} [Monad m] {Agent : Type u} {Γ : TypeTree.Node.Context.{u, w}}
+    {syn : SyntaxOver (PFunctor.Lens.id TypeTree.basePFunctor) Agent Γ}
+    (I : InteractionOver (PFunctor.Lens.id TypeTree.basePFunctor) Agent Γ syn m)
+    (ctxs : PFunctor.FreeM.Displayed.Decoration Γ TypeTree.done)
+    (profile : (agent : Agent) →
+      StrategyOver syn agent TypeTree.done ctxs fun _ => PUnit.{u + 1}) :
+    InteractionOver.run ctxs profile (fun _ _ => PUnit.unit) I = pure ⟨⟨⟩, PUnit.unit⟩ :=
+  InteractionOver.run_pure _ ctxs profile _ I
+
+/-- At a node, the runner applies the one-step law and continues below the chosen direction. -/
+example {P Q : PFunctor.{u, v}} {l : PFunctor.Lens P Q} {Agent : Type a} {Γ : P.A → Type w'}
+    {syn : SyntaxOver l Agent Γ} {α : Type t}
+    {m : Type (max v a w) → Type (max v a w)} [Monad m] (I : InteractionOver l Agent Γ syn m)
+    {pos : P.A} {rest : P.B pos → PFunctor.FreeM P α} (γ : Γ pos)
+    (ctxs : (b : P.B pos) → PFunctor.FreeM.Displayed.Decoration Γ (rest b))
+    {Out : Agent → PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type w}
+    {Result : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type (max a w)}
+    (profile : (agent : Agent) →
+      StrategyOver syn agent (PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ (Out agent))
+    (collect : (path : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest)) →
+      ((agent : Agent) → Out agent path) → Result path) :
+    InteractionOver.run (spec := PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ profile collect I =
+      I.interact (γ := γ)
+        (Cont := fun agent d => StrategyOver syn agent (rest (l.toFunB pos d))
+          (ctxs (l.toFunB pos d)) fun path => Out agent ⟨d, path⟩)
+        (fun agent => profile agent)
+        (fun d conts => do
+          let ⟨path, out⟩ ← InteractionOver.run (ctxs := ctxs (l.toFunB pos d))
+            (Out := fun agent path => Out agent ⟨d, path⟩)
+            (Result := fun path => Result ⟨d, path⟩) conts
+            (fun path out => collect ⟨d, path⟩ out) I
+          pure ⟨⟨d, path⟩, out⟩) :=
+  InteractionOver.run_liftBind γ ctxs profile collect I
 
 /-! ## Temporal and fairness laws -/
 
