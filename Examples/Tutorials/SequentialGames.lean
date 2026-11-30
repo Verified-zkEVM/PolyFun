@@ -65,10 +65,11 @@ def play (spec : TypeTree.{u}) (σ : Profile spec) : TypeTree.Path spec :=
 theorem play_done (σ : Profile TypeTree.done.{u}) : play .done σ = ⟨⟩ :=
   rfl
 
-theorem play_node {X : Type u} (rest : X → TypeTree.{u}) (x : X)
-    (σs : ∀ x, Profile (rest x)) :
-    play (.node X rest) ⟨x, σs⟩ = ⟨x, play (rest x) (σs x)⟩ :=
-  TypeTree.samplePath_id_node rest x σs
+/-- At a node, the play follows the profile's move there and continues below it. The profile
+is a variable so that `simp only [play_node]` also rewrites plays of explicit pairs. -/
+theorem play_node {X : Type u} (rest : X → TypeTree.{u}) (σ : Profile (.node X rest)) :
+    play (.node X rest) σ = ⟨σ.1, play (rest σ.1) (σ.2 σ.1)⟩ :=
+  TypeTree.samplePath_id_node rest σ.1 σ.2
 
 /-- `AgreesOff i spec owners σ τ` holds when `τ` differs from `σ` only at nodes that
 `owners` assigns to `i`. -/
@@ -97,6 +98,60 @@ theorem SubgamePerfect.nash [LE α] {spec : TypeTree.{u}} {owners : PartyDecorat
     {pay : TypeTree.Path spec → Party → α} {σ : Profile spec}
     (h : SubgamePerfect owners pay σ) : Nash owners pay σ :=
   h (FreeM.Cursor.root spec)
+
+/-- Every profile agrees with itself off every player's nodes. -/
+theorem agreesOff_refl (i : Party) : (spec : TypeTree.{u}) → (owners : PartyDecoration Party spec) →
+    (σ : Profile spec) → AgreesOff i spec owners σ σ
+  | .done, _, _ => trivial
+  | .node _ rest, ⟨_, owners⟩, ⟨_, σs⟩ =>
+      ⟨fun _ => rfl, fun z => agreesOff_refl i (rest z) (owners z) (σs z)⟩
+
+/-- In a game with no moves, any two profiles agree off every player's nodes. -/
+@[simp]
+theorem agreesOff_done (i : Party) (owners : PartyDecoration Party TypeTree.done.{u})
+    (σ τ : Profile TypeTree.done.{u}) : AgreesOff i .done owners σ τ :=
+  trivial
+
+/-- At a node, a profile is a Nash equilibrium exactly when two conditions hold. No first
+move, with any deviation of the owner below it, is better for the owner, and the profile
+below the chosen move is a Nash equilibrium of that subtree. -/
+theorem nash_node_iff [LE α] {X : Type u} {rest : X → TypeTree.{u}}
+    {owners : PartyDecoration Party (.node X rest)}
+    {pay : TypeTree.Path (.node X rest) → Party → α} {σ : Profile (.node X rest)} :
+    Nash owners pay σ ↔
+      (∀ y τ, AgreesOff owners.1 (rest y) (owners.2 y) (σ.2 y) τ →
+        pay ⟨y, play (rest y) τ⟩ owners.1 ≤ pay ⟨σ.1, play (rest σ.1) (σ.2 σ.1)⟩ owners.1) ∧
+      Nash (owners.2 σ.1) (fun p => pay ⟨σ.1, p⟩) (σ.2 σ.1) := by
+  obtain ⟨j, owners⟩ := owners
+  obtain ⟨x, σs⟩ := σ
+  classical
+  have deviate (i : Party) (y : X) (τ : Profile (rest y))
+      (hτ : AgreesOff i (rest y) (owners y) (σs y) τ) (z : X) :
+      AgreesOff i (rest z) (owners z) (σs z) (Function.update σs y τ z) := by
+    by_cases hz : z = y
+    · subst hz
+      rwa [Function.update_self]
+    · rw [Function.update_of_ne hz]
+      exact agreesOff_refl i (rest z) (owners z) (σs z)
+  refine ⟨fun h => ⟨fun y τ hτ => ?_, fun i τ hτ => ?_⟩, ?_⟩
+  · have := h j ⟨y, Function.update σs y τ⟩ ⟨fun hj => absurd rfl hj, deviate j y τ hτ⟩
+    simpa only [play_node, Function.update_self] using this
+  · have := h i ⟨x, Function.update σs x τ⟩ ⟨fun _ => rfl, deviate i x τ hτ⟩
+    simpa only [play_node, Function.update_self] using this
+  · rintro ⟨hj, hx⟩ i ⟨y, τs⟩ ⟨hroot, hrest⟩
+    simp only [play_node]
+    by_cases hij : j = i
+    · subst hij
+      exact hj y (τs y) (hrest y)
+    · obtain rfl := hroot hij
+      exact hx i (τs x) (hrest x)
+
+/-- In a game with no moves every profile is a Nash equilibrium. -/
+@[simp]
+theorem nash_done [Preorder α] (owners : PartyDecoration Party TypeTree.done.{u})
+    (pay : TypeTree.Path TypeTree.done.{u} → Party → α) (σ : Profile TypeTree.done.{u}) :
+    Nash owners pay σ :=
+  fun _ _ _ => le_rfl
 
 /-- In a game with no moves every profile is subgame perfect. -/
 theorem subgamePerfect_done [Preorder α] (owners : PartyDecoration Party TypeTree.done.{u})
@@ -147,13 +202,17 @@ def backward : (spec : TypeTree.{u}) → PartyDecoration Party spec →
       let sub := fun x => backward (rest x) (owners x) (fun p => pay ⟨x, p⟩) (ss x)
       ⟨s (fun x => pay ⟨x, play (rest x) (sub x)⟩ j), sub⟩
 
-theorem backward_node {X : Type u} (rest : X → TypeTree.{u}) (j : Party)
-    (owners : ∀ x, PartyDecoration Party (rest x)) (pay : TypeTree.Path (.node X rest) → Party → α)
-    (s : (X → α) → X) (ss : ∀ x, Selection α (rest x)) :
-    backward (.node X rest) ⟨j, owners⟩ pay ⟨s, ss⟩ =
-      ⟨s (fun x =>
-          pay ⟨x, play (rest x) (backward (rest x) (owners x) (fun p => pay ⟨x, p⟩) (ss x))⟩ j),
-        fun x => backward (rest x) (owners x) (fun p => pay ⟨x, p⟩) (ss x)⟩ := by
+/-- At a node, backward induction solves the subtrees and applies the node's selection
+function to the owner's payoffs. -/
+theorem backward_node {X : Type u} (rest : X → TypeTree.{u})
+    (owners : PartyDecoration Party (.node X rest)) (pay : TypeTree.Path (.node X rest) → Party → α)
+    (sel : Selection α (.node X rest)) :
+    backward (.node X rest) owners pay sel =
+      ⟨sel.1 (fun x => pay ⟨x, play (rest x)
+          (backward (rest x) (owners.2 x) (fun p => pay ⟨x, p⟩) (sel.2 x))⟩ owners.1),
+        fun x => backward (rest x) (owners.2 x) (fun p => pay ⟨x, p⟩) (sel.2 x)⟩ := by
+  obtain ⟨_, _⟩ := owners
+  obtain ⟨_, _⟩ := sel
   rw [backward]
 
 /-- Maximizing selection functions make backward induction subgame perfect. -/
@@ -168,16 +227,10 @@ theorem subgamePerfect_backward [Preorder α] (spec : TypeTree.{u})
     obtain ⟨s, ss⟩ := sel
     obtain ⟨hs, hss⟩ := hsel
     have hsub x := ih x (owners x) (fun p => pay ⟨x, p⟩) (ss x) (hss x)
-    refine subgamePerfect_node_iff.2 ⟨?_, hsub⟩
-    rintro i ⟨y, τs⟩ ⟨hroot, hrest⟩
-    have hy := (hsub y).nash i (τs y) (hrest y)
-    rw [backward_node, play_node, play_node]
-    by_cases hij : j = i
-    · subst hij
-      exact hy.trans (hs (fun x =>
-        pay ⟨x, play (rest x) (backward (rest x) (owners x) (fun p => pay ⟨x, p⟩) (ss x))⟩ j) y)
-    · obtain rfl := hroot hij
-      exact hy
+    rw [backward_node, subgamePerfect_node_iff, nash_node_iff]
+    refine ⟨⟨fun y τ hτ => ((hsub y).nash j τ hτ).trans ?_, (hsub _).nash⟩, hsub⟩
+    exact hs (fun x =>
+      pay ⟨x, play (rest x) (backward (rest x) (owners x) (fun p => pay ⟨x, p⟩) (ss x))⟩ j) y
 
 /-- Finite nonempty move types admit a maximizing selection function at every node. The
 proof uses that each move type is finite and nonempty, not its `Fintype` enumeration. -/
@@ -223,17 +276,8 @@ theorem nash_single_iff [Preorder α] {X : Type u} (j : Party)
     (σs : ∀ _ : X, Profile TypeTree.done) :
     Nash (spec := .node X fun _ => .done) ⟨j, owners⟩ pay ⟨x, σs⟩ ↔
       ∀ y, pay ⟨y, ⟨⟩⟩ j ≤ pay ⟨x, ⟨⟩⟩ j := by
-  constructor
-  · intro h y
-    have hy := h j ⟨y, σs⟩ ⟨fun hj => absurd rfl hj, fun _ => trivial⟩
-    rwa [play_node, play_node] at hy
-  · rintro h i ⟨y, _⟩ ⟨hroot, -⟩
-    rw [play_node, play_node]
-    by_cases hij : j = i
-    · subst hij
-      exact h y
-    · obtain rfl := hroot hij
-      exact le_rfl
+  rw [nash_node_iff]
+  exact ⟨fun h y => h.1 y ⟨⟩ trivial, fun h => ⟨fun y _ _ => h y, fun _ _ _ => le_rfl⟩⟩
 
 /-! ## Two-stage games -/
 
@@ -267,7 +311,7 @@ def profileEquiv (A : Type u) (B : A → Type u) :
 
 theorem play_ofPair {A : Type u} {B : A → Type u} (a : A) (r : (a : A) → B a) :
     play (twoStage A B) (ofPair a r) = ⟨a, r a, ⟨⟩⟩ := by
-  rw [ofPair, play_node, play_node, play_done]
+  simp only [ofPair, play_node, play_done]
 
 /-- A two-stage profile is a Nash equilibrium exactly when no other offer is better for the
 proposer against the reply policy, and no other reply to the offer made is better for the
@@ -277,29 +321,14 @@ theorem nash_twoStage_iff [LE α] {A : Type u} {B : A → Type u}
     Nash (twoStageOwners A B) pay (ofPair a r) ↔
       (∀ a', pay ⟨a', r a', ⟨⟩⟩ .proposer ≤ pay ⟨a, r a, ⟨⟩⟩ .proposer) ∧
         ∀ b, pay ⟨a, b, ⟨⟩⟩ .responder ≤ pay ⟨a, r a, ⟨⟩⟩ .responder := by
-  classical
-  constructor
-  · intro h
-    refine ⟨fun a' => ?_, fun b => ?_⟩
-    · simpa only [play_ofPair] using h .proposer (ofPair a' r)
-        ⟨fun h => absurd rfl h, fun _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩
-    · simpa only [play_ofPair, Function.update_self] using h .responder
-        (ofPair a (Function.update r a b))
-        ⟨fun _ => rfl, fun _ => ⟨fun h => absurd rfl h, fun _ => trivial⟩⟩
-  · rintro ⟨hp, hr⟩ i ⟨y, τs⟩ ⟨hroot, hrest⟩
-    rw [play_ofPair, play_node]
-    have hy := hrest y
-    generalize τs y = τy at hy ⊢
-    obtain ⟨b, _⟩ := τy
-    obtain ⟨hb, -⟩ := hy
-    rw [play_node]
-    cases i with
-    | proposer =>
-      obtain rfl := hb nofun
-      exact hp y
-    | responder =>
-      obtain rfl := hroot nofun
-      exact hr b
+  simp only [ofPair, twoStageOwners, nash_node_iff, play_node, play_done]
+  refine ⟨fun ⟨hp, hr, _⟩ => ⟨fun a' => ?_, fun b => hr b ⟨⟩ trivial⟩,
+    fun ⟨hp, hr⟩ => ⟨fun a' ⟨b, _⟩ ⟨hb, _⟩ => ?_, fun b _ _ => hr b, fun i _ _ => ?_⟩⟩
+  · exact hp a' ⟨r a', fun _ => ⟨⟩⟩ ⟨fun _ => rfl, fun _ => trivial⟩
+  · obtain rfl := hb nofun
+    exact hp a'
+  · cases i
+    exacts [hp a, hr (r a)]
 
 /-- A two-stage profile is subgame perfect exactly when two conditions hold. The offer is
 optimal for the proposer against the reply policy, and the policy gives a best reply to every
@@ -309,16 +338,11 @@ theorem subgamePerfect_twoStage_iff [Preorder α] {A : Type u} {B : A → Type u
     SubgamePerfect (twoStageOwners A B) pay (ofPair a r) ↔
       (∀ a', pay ⟨a', r a', ⟨⟩⟩ .proposer ≤ pay ⟨a, r a, ⟨⟩⟩ .proposer) ∧
         ∀ a' b, pay ⟨a', b, ⟨⟩⟩ .responder ≤ pay ⟨a', r a', ⟨⟩⟩ .responder := by
-  have below (a' : A) :
-      SubgamePerfect (spec := .node (B a') fun _ => .done) ⟨.responder, fun _ => ⟨⟩⟩
-          (fun p => pay ⟨a', p⟩) ⟨r a', fun _ => ⟨⟩⟩ ↔
-        ∀ b, pay ⟨a', b, ⟨⟩⟩ .responder ≤ pay ⟨a', r a', ⟨⟩⟩ .responder := by
-    rw [subgamePerfect_node_iff, nash_single_iff]
-    exact and_iff_left fun _ => subgamePerfect_done _ _ _
   rw [subgamePerfect_node_iff, nash_twoStage_iff]
-  simp only [ofPair, twoStageOwners] at below ⊢
-  simp only [below]
-  exact ⟨fun ⟨⟨hp, _⟩, hr⟩ => ⟨hp, hr⟩, fun ⟨hp, hr⟩ => ⟨⟨hp, hr a⟩, hr⟩⟩
+  simp only [ofPair, twoStageOwners, subgamePerfect_node_iff, nash_node_iff, play_done,
+    agreesOff_done, nash_done, subgamePerfect_done, true_implies, implies_true, and_true]
+  exact ⟨fun ⟨⟨hp, _⟩, hr⟩ => ⟨hp, fun a' b => hr a' b ⟨⟩⟩,
+    fun ⟨hp, hr⟩ => ⟨⟨hp, hr a⟩, fun a' b _ => hr a' b⟩⟩
 
 /-- In a game with one move, backward induction applies the selection function to the
 owner's payoff. -/
@@ -337,15 +361,7 @@ theorem backward_twoStage {A : Type u} {B : A → Type u}
     backward (twoStage A B) (twoStageOwners A B) pay ⟨s, fun a => ⟨ss a, fun _ => ⟨⟩⟩⟩ =
       ofPair (s fun a => pay ⟨a, ss a (fun b => pay ⟨a, b, ⟨⟩⟩ .responder), ⟨⟩⟩ .proposer)
         (fun a => ss a fun b => pay ⟨a, b, ⟨⟩⟩ .responder) := by
-  have below (a : A) :
-      backward (.node (B a) fun _ => .done) ⟨.responder, fun _ => ⟨⟩⟩ (fun p => pay ⟨a, p⟩)
-          ⟨ss a, fun _ => ⟨⟩⟩ =
-        ⟨ss a fun b => pay ⟨a, b, ⟨⟩⟩ .responder, fun _ => ⟨⟩⟩ :=
-    backward_single _ _ _
-  rw [twoStageOwners, backward_node, ofPair]
-  congr 2
-  funext a
-  rw [below, play_node]
+  simp only [twoStageOwners, backward_node, play_node, ofPair]
   rfl
 
 /-! ## Splitting four coins
