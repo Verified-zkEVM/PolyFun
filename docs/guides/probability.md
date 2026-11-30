@@ -270,11 +270,11 @@ relates kernel comparison to function factorization for deterministic experiment
   `EvalDistSemantics m` interprets each computation `mx : m α` as a subprobability measure
   `evalDist mx` on its successful outputs, in every measurable structure on `α`. Under lawful
   semantics the missing mass is the probability of failure or divergence. Without the bind law it
-  can also include mass lost at a continuation that is not measurable. Three `Prop` mixins state
-  laws:
-  `LawfulPureEvalDistSemantics` sends `pure` to a Dirac measure, `LawfulEvalDistSemantics` sends a
-  bind with a measurable continuation to the Giry bind, and `LawfulFailureEvalDistSemantics` sends
-  `failure` to zero. A fourth, `LosslessEvalDistSemantics`, states that every computation denotes a
+  can also include mass lost by the free-program fold at a continuation whose law is not almost
+  everywhere measurable. Four `Prop` mixins describe the laws of a semantics.
+  `LawfulPureEvalDistSemantics` sends `pure` to a Dirac measure, `LawfulEvalDistSemantics` sends
+  a bind with a measurable continuation to the Giry bind, and `LawfulFailureEvalDistSemantics`
+  sends `failure` to zero. `LosslessEvalDistSemantics` states that every computation denotes a
   probability measure. Over a discrete source the laws need no measurability proofs
   (`evalDist_bind_of_discrete`, `evalDist_map_of_discrete`), and two independent draws denote the
   product measure (`evalDist_pair`).
@@ -324,11 +324,13 @@ relates kernel comparison to function factorization for deterministic experiment
   `s = Set.univ`. The predicate names no sampler. On a finite type one output measure establishes
   it (`IsUniformOn.of_evalDist_eq`). Under lawful semantics, a map injective on `s` gives a uniform
   draw from the image (`IsUniformOn.map_of_injOn`), so a bijection keeps a draw uniform
-  (`IsUniform.map_of_bijective`). A uniform draw from a finite nonempty set never fails
-  (`IsUniformOn.prFail_eq_zero`). Two independent uniform draws are a uniform pair
-  (`IsUniform.pair`). Two uniform draws from one set are equal in distribution
-  (`IsUniformOn.evalDistEq`), and equality in distribution preserves uniformity
-  (`EvalDistEq.isUniformOn_iff`). Events of a uniform draw are counting statements
+  (`IsUniform.map_of_bijective`). A uniform draw from a finite nonempty set has failure probability
+  zero. For an empty or infinite set, `uniformOn` is the zero measure and the failure probability
+  is one (`IsUniformOn.prFail_eq_zero`, `IsUniformOn.prFail_eq_one`). Two independent uniform
+  draws from finite types are uniform on their product (`IsUniform.pair`). Two uniform draws from one
+  set are equal in distribution (`IsUniformOn.evalDistEq`), and equality in distribution preserves
+  uniformity (`EvalDistEq.isUniformOn_iff`). Events of a uniform draw from a finite set are
+  counting statements
   (`IsUniformOn.prEvent_eq`, `IsUniform.prEvent_eq` and the `prEvent_eq_singleton`,
   `prEvent_eq_zero_iff`, `prEvent_pos_iff` and `prEvent_eq_one_iff` forms). A bijection onto a
   second uniform draw transports events (`IsUniform.prEvent_comp_of_bijective`) and continuations
@@ -349,8 +351,10 @@ relates kernel comparison to function factorization for deterministic experiment
   `SemanticsVia m` selects a semantics as data instead of as an instance. It interprets `m` in an
   internal monad by a monad morphism, and then observes each internal computation as a
   subprobability measure. The observation need not preserve bind, so it may fix an initial state
-  or an environment. `SemanticsVia.ofEvalDistSemantics`, `SemanticsVia.optionT` and
-  `SemanticsVia.exceptT` bundle the instances above.
+  or an environment. `sem.prFail mx` is the mass missing under the selected observation. When
+  `SemanticsVia.ofEvalDistSemantics` bundles a lawful semantics, this agrees with failure
+  probability after output erasure (`SemanticsVia.ofEvalDistSemantics_prFail`).
+  `SemanticsVia.optionT` and `SemanticsVia.exceptT` bundle the transformer observations above.
 - **Couplings**
   ([`Measure/Coupling`](../../ToCslib/MeasureTheory/Measure/Coupling.lean),
   [`Measure/Coupling/Bind`](../../ToCslib/MeasureTheory/Measure/Coupling/Bind.lean)).

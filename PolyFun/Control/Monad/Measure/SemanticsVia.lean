@@ -18,8 +18,11 @@ measure-valued observer, with the observer's measurable-space choice explicit an
 subprobability mass certified. Observation need not preserve bind: a fixed environment, initial
 state, or output projection may hide internal effects at the observation boundary.
 
-The bundles select interpretations as data, without choosing a global semantics instance.
-Optional and exceptional observations retain unsuccessful runs as missing successful-output mass.
+The bundle selects an interpretation as data. Its `SemanticsVia.prFail` measures the mass
+missing from the selected observation. For example, the exceptional observer counts mass on
+`Except.error` as missing, even though the error is visible in the run measure. Bundling a
+lawful monad and measure semantics gives the ordinary `prFail`
+(`SemanticsVia.ofEvalDistSemantics_prFail`).
 -/
 
 public section
@@ -70,7 +73,7 @@ instance evalDist.instIsSubprobabilityMeasure (sem : SemanticsVia m)
     [MeasurableSpace α] (mx : m α) : IsSubprobabilityMeasure (sem.evalDist mx) :=
   ⟨sem.evalDist_apply_univ_le_one mx⟩
 
-/-- Failure probability is the mass missing from the successful-output measure. -/
+/-- The mass missing from this bundle's observation of `mx` in the chosen output space. -/
 @[expose]
 noncomputable def prFail (sem : SemanticsVia m) [MeasurableSpace α]
     (mx : m α) : ENNReal :=

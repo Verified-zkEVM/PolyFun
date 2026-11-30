@@ -462,8 +462,9 @@ theorem prEvent_const_of_not
 
 /-! ## Failure
 
-`prFail mx` is the mass the successful-output measure of `mx` is missing: the probability that
-`mx` fails or does not terminate. It needs no measurable structure on the outputs. -/
+To observe whether `mx` returns, `prFail` maps every result to `PUnit.unit` and measures the
+missing mass there. This needs no measurable space on the original outputs. Under lawful
+semantics, `prFail_eq_defect` recovers the same mass from the original output measure. -/
 
 section prFail
 
@@ -520,9 +521,8 @@ section prFailEvent
 variable {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
   [LawfulEvalDistSemantics m] {α : Type}
 
-/-- Under lawful semantics, the failure probability is one minus the probability of the event
-`True`. The definition of `prFail` is the defect of the output measure at `PUnit`; the name
-`prFail_def` is VCVio's, for this characterization. -/
+/-- Under lawful semantics, failure probability is one minus the probability of returning a
+value satisfying the constant predicate `True`. -/
 theorem prFail_def (mx : m α) : prFail mx = 1 - prEvent ((fun _ ↦ True) <$> mx) := by
   let : MeasurableSpace α := ⊤
   rw [prFail_eq_one_sub_evalDist_univ, prEvent_true_eq_evalDist_apply_univ]
