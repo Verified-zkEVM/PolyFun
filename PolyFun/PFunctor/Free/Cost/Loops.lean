@@ -7,12 +7,15 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Cost.Value
+public import ToCslib.Data.Fin.MOfFn
 
 /-!
 # Charge bounds of loops
 
 A loop over a list whose body stays within a budget per iteration stays within the sum of those
 budgets (`isChargeBound_forM`, `isChargeBound_mapM`), or `xs.length • B` for a uniform budget `B`.
+A `Fin`-indexed family run in order by `Fin.mOfFn` stays within the sum of its members' budgets
+(`isChargeBound_mOfFn`).
 The uniform form is the one for `List.foldlM` and `List.forIn`, whose bodies depend on the
 accumulated state. These are the forms that `for` loops in `do` blocks elaborate to. For worst-case
 costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn` uniformly.
@@ -61,6 +64,19 @@ theorem isChargeBound_mapM {xs : List γ} {f : γ → FreeM P β} {B : γ → ω
     refine (h a List.mem_cons_self).bind fun _ => ?_
     rw [LawfulMonad.bind_pure_comp, isChargeBound_map_iff']
     exact ih fun b hb => h b (List.mem_cons_of_mem a hb)
+
+/-- A `Fin`-indexed family run in index order by `Fin.mOfFn` stays within the sum of the budgets
+of its members. -/
+theorem isChargeBound_mOfFn {n : ℕ} {f : Fin n → FreeM P β} {B : Fin n → ω}
+    (h : ∀ i, IsChargeBound (f i) c (B i)) :
+    IsChargeBound (Fin.mOfFn n f) c (List.ofFn B).sum := by
+  induction n with
+  | zero => exact isChargeBound_pure _
+  | succ n ih =>
+    rw [Fin.mOfFn_succ, List.ofFn_succ, List.sum_cons]
+    refine (h 0).bind fun _ => ?_
+    rw [LawfulMonad.bind_pure_comp, isChargeBound_map_iff']
+    exact ih fun i => h i.succ
 
 /-- A `foldlM` loop whose step stays within `B` from every accumulator stays within
 `xs.length • B`. -/

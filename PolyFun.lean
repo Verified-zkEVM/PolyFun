@@ -373,6 +373,7 @@ public import PolyFun.PFunctor.Free.Basic
 public import PolyFun.PFunctor.Free.Code
 public import PolyFun.PFunctor.Free.CodeRel
 public import PolyFun.PFunctor.Free.Cost
+public import PolyFun.PFunctor.Free.Cost.Count
 public import PolyFun.PFunctor.Free.Cost.Loops
 public import PolyFun.PFunctor.Free.Cost.Measured
 public import PolyFun.PFunctor.Free.Cost.Support
@@ -495,6 +496,8 @@ public import PolyFun.PFunctor.Resumption.Domain
 public import PolyFun.PFunctor.Resumption.DomainLaws
 public import PolyFun.PFunctor.Resumption.DomainTruncate
 public import PolyFun.PFunctor.Resumption.Empty
+public import PolyFun.PFunctor.Resumption.Measure.ExpectedCharge
+public import PolyFun.PFunctor.Resumption.Measure.Retry
 public import PolyFun.PFunctor.Resumption.Truncate
 public import PolyFun.PFunctor.Resumption.WellFounded
 public import PolyFun.PFunctor.Slice
