@@ -21,6 +21,7 @@ Checks for `PolyFun.PFunctor.Free.Cost.Value` and its companions:
 * a call with no answers is charged by the worst-case cost;
 * `q` hash queries in a loop and one group operation have the per-kind budget
   `q • hash + group`;
+* `q` hash queries run as a `Fin q`-indexed family have the budget `q • hash`;
 * the cost of a handler's implementation is computed by `cost_bound`;
 * sequencing needs the continuation's budget only on reachable results;
 * charges that agree on the calls a program makes give the same bound.
@@ -112,6 +113,13 @@ theorem adv_isChargeBound (q : ℕ) :
       (c := kind) (B := kind Op.hash) fun _ _ => by simp [hashOnce]
     simpa using h
   · simp
+
+/-- `q` hash queries run as a `Fin q`-indexed family. -/
+theorem mOfFn_hashOnce_isChargeBound (q : ℕ) :
+    (Fin.mOfFn q fun _ => hashOnce).IsChargeBound kind (q • kind Op.hash) := by
+  have h := isChargeBound_mOfFn (f := fun _ : Fin q => hashOnce) (c := kind)
+    (B := fun _ => kind Op.hash) fun _ => by simp [hashOnce]
+  simpa using h
 
 /-! ## Handler costs -/
 

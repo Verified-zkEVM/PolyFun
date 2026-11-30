@@ -1,0 +1,15 @@
+# Settings for `scripts/check-writing.py`. Its docstring explains each key.
+
+vocabulary = "docs/development/writing-vocabulary.md"
+
+# Fixtures hold test data and generated program output, not maintained prose.
+excluded_prefixes = [".lake/", "scripts/PolyFunAxiomSweepTestFixtures/", "Examples/Parliament/Fixtures/"]
+
+# Generated umbrella modules contain only imports.
+excluded_files = ["PolyFun.lean", "ToCslib.lean", "ComplexityBackends.lean", "Examples/Parliament.lean"]
+
+# History words count in the library reference text: the documentation and the Lean sources.
+history_scope = '^docs/|\.lean$'
+
+# An ordered list item is a step of a procedure.
+procedural_ordered_items = true

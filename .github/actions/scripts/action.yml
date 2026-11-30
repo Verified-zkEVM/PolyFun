@@ -1,0 +1,33 @@
+name: PolyFun scripts
+description: >-
+  For a project that depends on PolyFun: check out the scripts directory of the PolyFun revision
+  that the project's lake-manifest.json pins, where Lake puts PolyFun. The project can then run
+  PolyFun's writing checker and Lean comment scanner without a Lean toolchain. Run this action
+  after the project's own checkout. scripts/polyfun_scripts.py explains how a project loads the
+  scripts.
+
+runs:
+  using: composite
+  steps:
+    - name: Read the PolyFun pin
+      id: pin
+      shell: bash
+      run: |
+        python3 - >> "$GITHUB_OUTPUT" <<'PY'
+        import json
+        manifest = json.load(open("lake-manifest.json", encoding="utf-8"))
+        package = next(item for item in manifest["packages"] if item["name"] == "PolyFun")
+        repository = package["url"].removeprefix("https://github.com/").removesuffix(".git")
+        print(f"repository={repository}")
+        print(f"rev={package['rev']}")
+        print(f"path={manifest.get('packagesDir', '.lake/packages')}/PolyFun")
+        PY
+
+    - name: Check out PolyFun's scripts
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: ${{ steps.pin.outputs.repository }}
+        ref: ${{ steps.pin.outputs.rev }}
+        path: ${{ steps.pin.outputs.path }}
+        sparse-checkout: scripts
+        persist-credentials: false
