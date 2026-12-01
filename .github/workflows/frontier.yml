@@ -1,9 +1,5 @@
 name: Frontier
 
-# Builds PolyFunFrontier, the nested package that adds cslib-frontier (PolyFunFrontier/README.md).
-# It runs on cslib-frontier's toolchain and pins. Its CI is a separate workflow: a cslib-frontier change that breaks it never blocks PolyFun's own checks.
-# Make `Frontier` a required check only for pull requests that touch PolyFunFrontier/.
-
 on:
   push:
     branches: ["main"]
@@ -17,27 +13,47 @@ on:
       - "scripts/PolyFunAxiomSweep.lean"
       - ".github/workflows/frontier.yml"
   pull_request:
-    paths:
-      - "PolyFunFrontier/**"
-      - "PolyFun/**"
-      - "ToCslib/**"
-      - "lakefile.toml"
-      - "lake-manifest.json"
-      - "lean-toolchain"
-      - "scripts/PolyFunAxiomSweep.lean"
-      - ".github/workflows/frontier.yml"
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+
 jobs:
-  frontier:
-    name: Frontier
+  changes:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    outputs:
+      prose: ${{ steps.changes.outputs.prose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: Identify prose-only pull requests
+        id: changes
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Compare the merge result to its base parent, including both paths of renames.
+          changed=0
+          git diff --quiet --no-renames HEAD^1 HEAD || changed=$?
+          if [[ "$changed" == 1 && $(git rev-parse HEAD^2) == "$PR_HEAD" ]] &&
+             git diff --quiet --no-renames HEAD^1 HEAD -- . \
+               ':(top,exclude,literal)README.md' ':(top,exclude,literal)CONTRIBUTING.md' \
+               ':(top,exclude,glob)docs/**/*.md'; then
+            echo 'prose=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build PolyFunFrontier
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose != 'true' }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: PolyFunFrontier
@@ -88,3 +104,21 @@ jobs:
             PolyFunFrontier/.lake/packages
             !PolyFunFrontier/.lake/packages/**/*.setup.json
           key: frontier-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('PolyFunFrontier/lean-toolchain', 'PolyFunFrontier/lake-manifest.json') }}
+
+  frontier:
+    name: Frontier
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Frontier result
+        env:
+          PROSE: ${{ needs.changes.outputs.prose }}
+          CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          if [[ "$CHANGES" == success && "$PROSE" == true ]]; then
+            [[ "$BUILD" == skipped ]]
+          else
+            [[ "$BUILD" == success ]]
+          fi
