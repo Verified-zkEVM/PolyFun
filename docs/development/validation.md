@@ -46,6 +46,10 @@ in source text. VCVio and ArkLib run the same checker from their copy of PolyFun
 The import machinery overrides it for every declaration it adds
 ([importing typed syntax](../guides/ipfunctor.md#importing-typed-syntax)).
 
+Downstream packages can run the pinned executable with one `--root MODULE` for each
+production umbrella. With `--check`, exit status 1 identifies axiom or sorry debt and
+status 2 identifies a command, import, or I/O error. A successful check returns 0.
+
 The report written with `lake exe polyfun-axiomsweep --out FILE` also carries
 `sorryGraph`. It lists every declaration in the `sorryAx` closure, internal
 auxiliaries included. Each entry gives the kind, the elaborated statement, whether

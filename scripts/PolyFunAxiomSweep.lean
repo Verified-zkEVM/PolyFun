@@ -8,9 +8,9 @@ import Lean
 /-!
 # Axiom sweep: whole-library kernel-level axiom and `sorry` accounting
 
-Walks the compiled environment (the same data the kernel checked) and computes, for every
-declaration in `PolyFun.*` modules, the set of axioms its statement and proof ultimately
-depend on — the same information as `#print axioms`, for the whole library at once.
+For each declaration under the selected module roots, the sweep computes the axioms its
+type and value depend on. It follows dependencies through the compiled environment,
+including cycles among mutually defined declarations. The default root is `PolyFun`.
 
 Because this reads elaborated `.olean` data rather than source text, it sees exactly what
 the kernel accepted: private declarations and instances are reported, compiler-generated
@@ -192,7 +192,7 @@ def isReportable (n : Name) : Bool :=
 
 /-- Enumerate the reportable declarations of every module under one of `roots` and
 compute their axiom closures. -/
-def buildEntries (roots : Array Name) : CoreM (Array Entry × Nat × Array SorryDependency) := do
+def buildEntries (roots : Array Name) (includeGraph : Bool) : CoreM (Array Entry × Nat × Array SorryDependency) := do
   let env ← getEnv
   let mut targets : Array (Name × Name) := #[]
   let mut seen : Std.HashSet Name := {}
@@ -221,18 +221,19 @@ def buildEntries (roots : Array Name) : CoreM (Array Entry × Nat × Array Sorry
       line := line
       axioms := dedupSort ((memo[c]?.getD #[]).map (normalizeAxiomName ·.toString)) }
   let mut graph : Array SorryDependency := #[]
-  for c in order do
-    if c == ``sorryAx || !(memo[c]?.getD #[]).contains ``sorryAx then continue
-    let some ci := env.find? c | continue
-    let deps := ci.getUsedConstantsAsSet.toList.toArray
-    let type ← Meta.MetaM.run' (Meta.ppExpr ci.type)
-    graph := graph.push {
-      name := c.toString
-      kind := kindOf ci
-      type := type.pretty
-      direct := deps.contains ``sorryAx
-      dependencies := dedupSort ((deps.filter fun d => d != ``sorryAx &&
-        (memo[d]?.getD #[]).contains ``sorryAx).map (·.toString)) }
+  if includeGraph then
+    for c in order do
+      if c == ``sorryAx || !(memo[c]?.getD #[]).contains ``sorryAx then continue
+      let some ci := env.find? c | continue
+      let deps := ci.getUsedConstantsAsSet.toList.toArray
+      let type ← Meta.MetaM.run' (Meta.ppExpr ci.type)
+      graph := graph.push {
+        name := c.toString
+        kind := kindOf ci
+        type := type.pretty
+        direct := deps.contains ``sorryAx
+        dependencies := dedupSort ((deps.filter fun d => d != ``sorryAx &&
+          (memo[d]?.getD #[]).contains ``sorryAx).map (·.toString)) }
   return (entries.qsort (fun a b => a.name < b.name), moduleCount,
     graph.qsort (fun a b => a.name < b.name))
 
@@ -287,7 +288,7 @@ def parseArgs : List String → Config → Except String Config
 end AxiomSweep
 
 open AxiomSweep in
-unsafe def main (args : List String) : IO UInt32 := do
+private unsafe def runSweep (args : List String) : IO UInt32 := do
   let cfg ← match parseArgs args {} with
     | .ok cfg => pure cfg
     | .error e => IO.eprintln e; return 2
@@ -302,7 +303,7 @@ unsafe def main (args : List String) : IO UInt32 := do
         (roots must be importable modules — glob-based libs without an umbrella \
         module cannot be swept by library name)"
       return (2 : UInt32)
-  let ((entries, moduleCount, sorryGraph), _) ← (buildEntries roots).toIO
+  let ((entries, moduleCount, sorryGraph), _) ← (buildEntries roots cfg.out?.isSome).toIO
     { fileName := "<axiomsweep>", fileMap := default } { env }
   let cur := taintOf entries
   let distinctNonstd := cur.nonstandard.foldl (init := (#[] : Array String)) fun acc e =>
@@ -323,3 +324,11 @@ unsafe def main (args : List String) : IO UInt32 := do
   if cfg.check then
     return (← runCheck cur)
   return 0
+
+/-- Exit status 1 denotes axiom debt. Import, argument, and I/O errors return 2. -/
+unsafe def main (args : List String) : IO UInt32 := do
+  try
+    runSweep args
+  catch e =>
+    IO.eprintln s!"axiomsweep: {e}"
+    return 2
