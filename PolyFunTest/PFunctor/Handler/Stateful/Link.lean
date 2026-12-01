@@ -110,4 +110,26 @@ example : ticker.reindex twice =
 example : twoQueries.liftM (Handler.ofLens (Lens.id counter)) = twoQueries.mapLens (Lens.id _) :=
   Handler.liftM_ofLens _ _
 
+/-! ### Naturality of linking -/
+
+/-- A nontrivial relabelling of the offset state. -/
+def relabel : Nat ≃ Nat := Equiv.swap 0 5
+
+/-- The transported package reads its state through `relabel`: from the stored state `5` it
+uses offset `0`. -/
+example : ((stateCongr relabel offset).link ticker).run (FreeM.lift ()) (5, 0) =
+    some (0, (10, 1)) := by decide
+
+/-- From the stored state `0` it uses offset `5`, so the transport is observable. -/
+example : ((stateCongr relabel offset).link ticker).run (FreeM.lift ()) (0, 0) =
+    some (5, (15, 1)) := by decide
+
+example : (stateCongr relabel offset).link ticker =
+    stateCongr (relabel.prodCongr (Equiv.refl Nat)) (offset.link ticker) :=
+  stateCongr_link relabel offset ticker
+
+example : offset.link (ticker.reindex (Handler.ofLens (Lens.id counter))) =
+    (offset.mapLens (Lens.id counter)).link ticker :=
+  link_reindex_ofLens (Lens.id counter) offset ticker
+
 end PolyFunTest.PFunctor.Handler.Stateful.Link

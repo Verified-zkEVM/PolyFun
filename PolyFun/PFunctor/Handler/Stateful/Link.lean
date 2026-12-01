@@ -31,6 +31,8 @@ The laws are:
 * the identity package on both sides, up to the unit equivalences (`link_lift_id`,
   `lift_id_link`), and `Stateful.reindex` as linking a stateless package in front
   (`reindex_eq_link`);
+* naturality of `link` in the outer state (`stateCongr_link`) and in a lens on the imports
+  (`link_reindex_ofLens`);
 * interchange of `link` with parallel composition, up to `Equiv.prodProdProdComm`. This
   holds both into a sum of inner handlers in any monad (`sumMap_link_sum`) and into another
   parallel package (`sumMap_link_sumMap`).
@@ -151,6 +153,18 @@ theorem reindex_eq_link [Monad m] [LawfulMonad m] (impl : Handler (FreeM M) E)
     StateT.run_lift, reindex_apply, bind_pure_comp, run_map, Functor.map_map]
   exact (id_map _).symm
 
+/-- Transporting the outer state along an equivalence commutes with linking. -/
+theorem stateCongr_link [Monad m] [LawfulMonad m] (e : S ≃ T) (outer : Stateful (FreeM M) S E)
+    (inner : Stateful m U M) :
+    (stateCongr e outer).link inner =
+      stateCongr (e.prodCongr (_root_.Equiv.refl U)) (outer.link inner) := by
+  ext q : 1
+  refine StateT.ext fun ⟨s, u⟩ => ?_
+  simp only [link_apply_run, stateCongr_apply_run, run_map, Functor.map_map,
+    _root_.Equiv.prodCongr_symm, _root_.Equiv.prodCongr_apply, Prod.map_apply,
+    _root_.Equiv.refl_symm, _root_.Equiv.refl_apply]
+  rfl
+
 /-! ### Relabelling imports -/
 
 /-- Relabel the imports of a package along a lens: each answer program is transported by
@@ -183,6 +197,15 @@ theorem mapLens_link (l : Lens I J) (outer : Stateful (FreeM M) S E)
   ext q : 1
   refine StateT.ext fun ⟨s, t⟩ => ?_
   simp only [mapLens_apply_run, link_apply_run, run_mapLens, FreeM.mapLens_map]
+
+/-- Linking into a handler reindexed along a lens is linking the package whose imports are
+relabelled along that lens. -/
+theorem link_reindex_ofLens [Monad m] [LawfulMonad m] (l : Lens I J)
+    (outer : Stateful (FreeM I) S E) (inner : Stateful m U J) :
+    outer.link (inner.reindex (Handler.ofLens l)) = (outer.mapLens l).link inner := by
+  ext q : 1
+  refine StateT.ext fun ⟨s, u⟩ => ?_
+  rw [link_apply_run, link_apply_run, mapLens_apply_run, run_reindex, Handler.liftM_ofLens]
 
 /-! ### Parallel composition -/
 
