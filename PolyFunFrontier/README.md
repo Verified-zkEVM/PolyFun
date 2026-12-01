@@ -54,7 +54,7 @@ modules it imports compile on those pins. Warnings are errors in PolyFunFrontier
 ```bash
 cd PolyFunFrontier
 lake exe cache get                          # Mathlib's cache; CSLib and cslib-frontier build from source
-python3 scripts/check-pins.py               # toolchain, CSLib and Mathlib equal cslib-frontier's
+python3 scripts/check-pins.py               # Python 3.11 or newer
 lake build PolyFunFrontier PolyFunFrontierTest
 lake exe polyfun-axiomsweep --root PolyFunFrontier --check   # PolyFun's zero-debt gate
 ```
@@ -71,7 +71,8 @@ re-checking them in the kernel.
 
 cslib-frontier publishes no tags, so it is pinned by full commit, and the CSLib and Mathlib pins
 must equal the ones that commit records. `scripts/bump.sh <commit>` moves all of them and the
-toolchain together, updates only those packages, and runs `scripts/check-pins.py`.
+toolchain together and updates only those packages. The pin check verifies the local PolyFun
+parent and the source and revision of every Git dependency in cslib-frontier’s lockfile.
 
 If a bump or a PolyFun change breaks this package, first look for a change that compiles on both
 toolchains. Otherwise keep the last commit that builds until PolyFun's next toolchain bump.

@@ -87,7 +87,9 @@ jobs:
         run: lake exe cache get
 
       - name: Check the pins against cslib-frontier
-        run: python3 scripts/check-pins.py
+        run: |
+          python3 scripts/check-pins.py
+          python3 scripts/test-pins.py
 
       - name: Build
         run: lake build PolyFunFrontier PolyFunFrontierTest
