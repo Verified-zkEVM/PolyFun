@@ -1,13 +1,16 @@
 """Run PolyFun's shared Python scripts from a project that depends on PolyFun.
 
-VCVio and ArkLib run PolyFun's writing checker (`check-writing.py`) and Lean comment scanner
-(`lean_lexer.py`) from their copy of PolyFun, which Lake checks out under
-`.lake/packages/PolyFun` at the revision that their `lake-manifest.json` pins. `lake build`
-and `lake env true` fetch that copy. In CI, the action in `.github/actions/scripts` checks out
-only PolyFun's `scripts` directory there, so the scripts need no Lean toolchain.
+VCVio and ArkLib run PolyFun's writing checker (`check-writing.py`), kernel-bypass checker
+(`check-kernel-bypass.py`) and Lean comment scanner (`lean_lexer.py`) from their copy of
+PolyFun, which Lake checks out under `.lake/packages/PolyFun` at the revision that their
+`lake-manifest.json` pins. `lake build` and `lake env true` fetch that copy. In CI, the action
+in `.github/actions/scripts` checks out only PolyFun's `scripts` directory there, so the scripts
+need no Lean toolchain.
 
 A project puts this directory on `sys.path` and calls `writing_checker(root)`, which checks that
-the copy is at the pinned revision and reads the project's `scripts/check-writing.toml`.
+the copy is at the pinned revision and reads the project's `scripts/check-writing.toml`. For the
+kernel-bypass checker it calls `kernel_bypass_checker(root)`, which checks the pin in the same
+way, and then the returned module's `main(argv, root)`.
 """
 
 from __future__ import annotations
@@ -51,20 +54,35 @@ def check_pin(root: Path) -> None:
                        f"{rev}. {FETCH}")
 
 
+def load(root: Path, name: str, filename: str) -> tuple[ModuleType, bool]:
+    """Load `filename` from this directory as module `name`, after checking that this copy of
+    PolyFun is at the revision that the project at `root` pins. Also return whether this call
+    loaded it, rather than an earlier one."""
+    module = sys.modules.get(name)
+    if module is not None:
+        return module, False
+    check_pin(root)
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / filename)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module, True
+
+
 def writing_checker(root: Path) -> ModuleType:
     """Load the writing checker with the settings of the project at `root`."""
-    module = sys.modules.get("check_writing")
-    if module is None:
-        check_pin(root)
-        if str(SCRIPTS) not in sys.path:
-            sys.path.insert(0, str(SCRIPTS))
-        spec = importlib.util.spec_from_file_location("check_writing", SCRIPTS / "check-writing.py")
-        assert spec and spec.loader
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["check_writing"] = module
-        spec.loader.exec_module(module)
+    module, loaded = load(root, "check_writing", "check-writing.py")
+    if loaded:
         module.configure(root)
     return module
+
+
+def kernel_bypass_checker(root: Path) -> ModuleType:
+    """Load the kernel-bypass checker for the project at `root`."""
+    return load(root, "check_kernel_bypass", "check-kernel-bypass.py")[0]
 
 
 def run(main: Callable[[], int]) -> None:

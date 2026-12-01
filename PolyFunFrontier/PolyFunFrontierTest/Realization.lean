@@ -29,16 +29,18 @@ abbrev Coin := monomial Unit Bool
 
 @[expose] def flip : Coin.FreeM Bool := FreeM.lift ()
 
-noncomputable def fair : Handler Cslib.ProbComp Coin := fun _ => Cslib.ProbComp.uniform Bool
+noncomputable def fair : Handler Cslib.ProbComp Coin where
+  toFun _ := Cslib.ProbComp.uniform Bool
 
 /-- Read the next bit of a concrete tape, with false as the exhausted-tape default. -/
-@[expose] def readBit : Handler (StateM (List Bool)) Coin :=
-  fun _ tape => (tape.headD false, tape.tail)
+@[expose] def readBit : Handler (StateM (List Bool)) Coin where
+  toFun _ tape := (tape.headD false, tape.tail)
 
 /-- Implement one request by consuming two target bits and returning the second. -/
-@[expose] def secondBit : Handler (FreeM Coin) Coin := fun _ => do
-  let _ ← flip
-  flip
+@[expose] def secondBit : Handler (FreeM Coin) Coin where
+  toFun _ := do
+    let _ ← flip
+    flip
 
 /-- A single open program branches on its first answer and may ask for another. -/
 @[expose] def consecutive : Coin.FreeM Bool := do
