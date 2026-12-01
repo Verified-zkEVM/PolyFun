@@ -114,7 +114,7 @@ not repeat that option per file. Lean, Mathlib and CSLib versions stay in sync.
 
 Do not add `sorry`, `admit`, or non-standard axioms to finished work. Use `stop`
 only when explicitly preserving partial proof work during a refactor. The axiom
-baseline must stay empty, and update mode refuses to record taint.
+sweep has no baseline or allowlist.
 
 Do not disable linters to suppress errors, locally or globally. The narrow
 exception is declaration-scoped `set_option linter.checkUnivs false in` for
