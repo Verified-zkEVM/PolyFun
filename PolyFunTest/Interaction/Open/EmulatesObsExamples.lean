@@ -8,6 +8,8 @@ module
 
 public import PolyFun.Interaction.Open.EmulatesObs
 public import PolyFun.Interaction.Open.Emulates
+public import PolyFun.Interaction.Open.EmulatesObsIndist
+public import PolyFun.Interaction.Open.Converter
 
 /-!
 # Quantitative emulation at a test boundary: regressions
@@ -20,6 +22,10 @@ separates `true` from `false` and identifies composites with the same verdict.
 `blindTheory` is the same theory, except that closing a system discards it. Every closed-system
 observation then identifies all systems, so `Emulates` at `Observation.eq` holds for every pair,
 while a test at a boundary still separates `true` from `false`.
+
+Read through `Indist.ofEmulatesObs`, test-boundary emulation is a graded indistinguishability,
+so the converter theorems apply to it: the dummy-adversary step transports a converter
+emulation to every adversary, and a converter cannot make `false` emulate `true`.
 -/
 
 @[expose] public section
@@ -123,5 +129,31 @@ example : Emulates (T := blindTheory) (Δ := PortBoundary.empty) true false
 example : ¬ EmulatesObs (T := blindTheory) (Ω := PortBoundary.empty) D id 0
     (Δ := PortBoundary.empty) true false := fun h =>
   absurd (ObsDist.discrete_le_zero.mp (h true)) (by decide)
+
+/-! ### Converter emulation at a test boundary -/
+
+/-- Test-boundary emulation in `andTheory`, as a graded indistinguishability. -/
+noncomputable abbrev I : Indist andTheory ℝ≥0∞ :=
+  Indist.ofEmulatesObs (Ω := PortBoundary.empty) D id
+
+/-- The dummy-adversary step at a test boundary: a converter emulation gives, for every
+adversary `A`, the simulator `andTheory.wire S A`. -/
+example (ideal S A : Bool) :
+    ConvEmulatesVia I 0 (Δ := PortBoundary.empty) (B := PortBoundary.empty)
+      (B' := PortBoundary.empty) (andTheory.wire (Δ₁ := PortBoundary.empty)
+        (Γ := PortBoundary.empty) (Δ₂ := PortBoundary.empty)
+        (andTheory.wire (Δ₁ := PortBoundary.empty) (Γ := PortBoundary.empty)
+          (Δ₂ := PortBoundary.empty) ideal S) A)
+      ideal (andTheory.wire (Δ₁ := PortBoundary.swap PortBoundary.empty)
+        (Γ := PortBoundary.empty) (Δ₂ := PortBoundary.empty) S A) :=
+  ConvEmulatesVia.wire_adversary (I := I) (Indist.refl _ _) A
+
+/-- No converter makes the ideal verdict `false` emulate the real verdict `true`: attaching a
+converter can only conjoin, and the test `true` separates the runs. -/
+example : ¬ ConvEmulates I 0 (Δ := PortBoundary.empty) (B := PortBoundary.empty)
+    (B' := PortBoundary.empty) true false := by
+  rintro ⟨S, h⟩
+  cases S <;>
+    exact absurd (ObsDist.discrete_le_zero.mp (Indist.ofEmulatesObs_rel.mp h true)) (by decide)
 
 end Interaction.Open.EmulatesObsExamples
