@@ -26,8 +26,9 @@ from `ToCslib.Order.AddSupDistrib`, and in `ℝ≥0∞` from `ToCslib.Data.ENNRe
 `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound on the cost in `ℕ∞`.
 A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : ℕ∞)) x`.
 
-Costs transport along lenses (`cost_mapLens_le`, with equality when the lens reaches every answer)
-and through free handlers, where each call is charged the worst case of its implementation
+Relabelling along a lens can only lower the worst-case cost (`cost_mapLens_le`). Equality holds
+when every source answer is the image of a target answer (`cost_mapLens_of_surjective`).
+Under a free handler, each call is charged the worst-case cost of its implementation
 (`handlerCost`, `cost_liftM_le`). `PolyFun.PFunctor.Free.WP.Cost` adds invariance under the
 relational lift of a code (`FreeRel.cost_eq`).
 -/
@@ -514,7 +515,8 @@ section CostTransfer
 
 variable [AddMonoid ω] [CompleteLattice ω]
 
-/-- When every answer of the target is reached by the lens, relabelling preserves the cost. -/
+/-- Relabelling preserves the cost with leaf charges `k` if every source answer at each call
+is the image of a target answer under `l.toFunB`. -/
 theorem costWith_mapLens_of_surjective {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (hl : ∀ a, Function.Surjective (l.toFunB a)) (c : Q.A → ω) (x : FreeM P α) (k : α → ω) :
     costWith c (x.mapLens l) k = costWith (c ∘ l.toFunA) x k := by

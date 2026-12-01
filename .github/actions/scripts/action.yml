@@ -2,9 +2,9 @@ name: PolyFun scripts
 description: >-
   For a project that depends on PolyFun: check out the scripts directory of the PolyFun revision
   that the project's lake-manifest.json pins, where Lake puts PolyFun. The project can then run
-  PolyFun's writing checker and Lean comment scanner without a Lean toolchain. Run this action
-  after the project's own checkout. scripts/polyfun_scripts.py explains how a project loads the
-  scripts.
+  PolyFun's writing checker, kernel-bypass checker and Lean comment scanner without a Lean
+  toolchain. Run this action after the project's own checkout. scripts/polyfun_scripts.py
+  explains how a project loads the scripts.
 
 runs:
   using: composite

@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The runner equations unfold the generic runner, which has no public constructor equations.
-import all PolyFun.Interaction.Basic.Interaction
 public import PolyFun.Interaction.TwoParty.Lens.Syntax
 
 /-!
@@ -153,7 +151,20 @@ variable {l} {m : Type u → Type u}
     (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
     runWith (l := l) order (Pure.pure (f := FreeM P) PUnit.unit) p c =
       order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) := by
-  simp [runWith, InteractionOver.run, participantProfile, collectParticipantOutputs]
+  simp [runWith, InteractionOver.run_pure, participantProfile, collectParticipantOutputs]
+
+/-- `runWith_done` stated at the constructor `FreeM.pure` instead of the monadic `pure`.
+
+Recursion on a protocol, and any protocol written as `.pure ⟨⟩`, reaches the constructor form.
+`rw [runWith_done]` does not match it, because the two terms agree only after unfolding
+`Pure.pure`. Use this lemma to rewrite at the constructor. It is not `@[simp]`: the simp normal
+form is the monadic `pure`, since `FreeM.pure_eq_pure` rewrites the constructor to it. -/
+theorem runWith_pure [Monad m] [LawfulMonad m] (order : Schedule)
+    {OutP OutC : PathAlong l (FreeM.pure PUnit.unit : FreeM P PUnit) → Type u}
+    (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
+    runWith (l := l) order (FreeM.pure PUnit.unit) p c =
+      order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) :=
+  runWith_done order p c
 
 /-- The node equation retains the generic interaction law and the runtime move. -/
 theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
@@ -170,7 +181,7 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
           let ⟨tr, outP, outC⟩ ← runWith order (rest (l.toFunB a x))
             (cont .focal) (cont .counterpart)
           pure ⟨⟨x, tr⟩, outP, outC⟩) := by
-  cases order <;> simp only [runWith, InteractionOver.run, contexts, interaction]
+  cases order <;> simp only [runWith, InteractionOver.run_liftBind, contexts, interaction]
   all_goals
     simp only [step_bind]
     congr 1
@@ -184,6 +195,14 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
     (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
     run (l := l) (Pure.pure (f := FreeM P) PUnit.unit) p c =
       (do let a ← p; let b ← c; pure ⟨⟨⟩, a, b⟩) := runWith_done .focalFirst p c
+
+/-- `run_done` stated at the constructor `FreeM.pure`. See `runWith_pure` for why both forms
+exist. -/
+theorem run_pure [Monad m] [LawfulMonad m]
+    {OutP OutC : PathAlong l (FreeM.pure PUnit.unit : FreeM P PUnit) → Type u}
+    (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
+    run (l := l) (FreeM.pure PUnit.unit) p c =
+      (do let a ← p; let b ← c; pure ⟨⟨⟩, a, b⟩) := run_done p c
 
 /-- Execute a node's two slots and continue along the runtime move. -/
 theorem run_node [Monad m] [LawfulMonad m]

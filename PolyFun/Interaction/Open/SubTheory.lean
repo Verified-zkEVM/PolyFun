@@ -155,8 +155,8 @@ every boundary.
 These are the wires of a string diagram rather than machines in it, so any
 class of systems meant to be closed under rewiring must contain them. It is a
 class, and separate from `SubTheory`, because a theory need not have the
-structure at all: `openTheory` has neither `OpenTheory.HasUnit` nor
-`OpenTheory.HasIdWire` registered.
+structure at all: the class takes `OpenTheory.HasUnit` and
+`OpenTheory.HasIdWire` as arguments, and a theory supplies them separately.
 -/
 class IsStructural {T : OpenTheory.{u}} [OpenTheory.HasUnit T] [OpenTheory.HasIdWire T]
     (D : SubTheory T) : Prop where

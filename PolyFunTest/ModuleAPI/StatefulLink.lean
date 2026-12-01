@@ -19,7 +19,7 @@ interface has its own position universe.
 
 @[expose] public section
 
-universe u v uE uE₁ uE₂ uM uM₁ uM₂ uI uI₁ uI₂
+universe u v uE uE₁ uE₂ uM uM₁ uM₂ uI uI₁ uI₂ uJ
 
 namespace PolyFunTest.ModuleAPI.StatefulLink
 
@@ -27,6 +27,7 @@ open _root_.PFunctor Handler.Stateful
 
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] {S T U S₁ S₂ T₁ T₂ : Type u}
 variable {E : PFunctor.{uE, u}} {M : PFunctor.{uM, u}} {I : PFunctor.{uI, u}}
+variable {J : PFunctor.{uJ, u}}
 variable {E₁ : PFunctor.{uE₁, u}} {E₂ : PFunctor.{uE₂, u}}
 variable {M₁ : PFunctor.{uM₁, u}} {M₂ : PFunctor.{uM₂, u}}
 variable {I₁ : PFunctor.{uI₁, u}} {I₂ : PFunctor.{uI₂, u}}
@@ -69,5 +70,14 @@ example (impl : Handler (FreeM M) E) (h : Handler.Stateful m S M) :
 example (l : Lens E M) {α : Type u} (x : FreeM E α) :
     x.liftM (Handler.ofLens l) = x.mapLens l :=
   Handler.liftM_ofLens l x
+
+example (e : S ≃ T) (outer : Handler.Stateful (FreeM M) S E) (inner : Handler.Stateful m U M) :
+    (stateCongr e outer).link inner =
+      stateCongr (e.prodCongr (Equiv.refl U)) (outer.link inner) :=
+  stateCongr_link e outer inner
+
+example (l : Lens I J) (outer : Handler.Stateful (FreeM I) S E) (inner : Handler.Stateful m U J) :
+    outer.link (inner.reindex (Handler.ofLens l)) = (outer.mapLens l).link inner :=
+  link_reindex_ofLens l outer inner
 
 end PolyFunTest.ModuleAPI.StatefulLink

@@ -12,32 +12,29 @@ public import ToCslib.MeasureTheory.Measure.Coupling
 /-!
 # Measure-theoretic relational program logic
 
-This module states relational semantics directly over couplings of Mathlib measures.
-`ExpectationWP.CouplingPost μ ν R` asks for a coupling of `μ` and `ν` under which `R` holds almost
-everywhere, and `ExpectationWP.RelWP mx my R` asks this of the output measures of two computations,
-possibly in different monads. An almost-everywhere postcondition suits continuous distributions:
-it does not mistake a zero-mass singleton for an impossible output.
+`ExpectationWP.RelWP mx my R` asks for a coupling of the successful-output measures of two
+computations, possibly in different monads. The relation `R` must hold almost everywhere under
+the joint measure (`ExpectationWP.CouplingPost`). This also expresses relations between
+continuous outputs, where each individual pair can have mass zero.
 
-`ExpectationWP.eRelWP` is the quantitative counterpart. It takes a supremum over measure couplings
-and integrates the post-expectation with `lintegral`. Neither definition depends on a finite
-distribution, countable support, or point probabilities. This module gives witness constructors,
-reflexivity, monotonicity, and pushforwards along measurable maps. The sequential rules are in
-`PolyFun.Control.Monad.Measure.Relational.Bind`.
+Both marginals have the total mass of the joint measure. Thus even the postcondition `True`
+requires equal successful-output masses, and for `True` this condition suffices
+(`ExpectationWP.relWP_true_iff`). The quantitative judgment `ExpectationWP.eRelWP` takes the
+supremum of the lower integrals of a reward over all couplings. When the masses differ there
+are no couplings, so this supremum is zero for every reward.
 
 ## Equality couplings
 
-A coupling concentrated on the diagonal has equal marginals, whether or not the diagonal is a
-measurable set (`ExpectationWP.CouplingPost.eq`). In the discrete structure on the outputs, a
-diagonal coupling of two output measures therefore gives equality in distribution
-(`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`). The converse needs a diagonal coupling to
-exist, which holds when the diagonal is measurable (`EvalDistEq.relWP_eq`) or the output measure is
-concentrated on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_countable`).
+An almost-sure equality under a coupling makes its marginals equal in the chosen measurable
+space (`ExpectationWP.CouplingPost.eq`). For lawful semantics, proving this in the discrete
+structure gives equality in distribution (`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`).
+Conversely, for computations equal in distribution, the diagonal coupling witnesses `RelWP`
+when the diagonal is measurable (`EvalDistEq.relWP_eq`), or when singletons are measurable and
+the common law concentrates on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_countable`).
 
-## Namespace
-
-The coupling predicates live in the `ExpectationWP` namespace that VCVio uses for them, so VCVio
-imports them without renaming. They are distinct from the `MAlgRelOrdered.RelWP` of an abstract
-relational algebra. `ExpectationWP.couplingAlgebra` presents `RelWP` as such an algebra.
+The sequential rules are in `PolyFun.Control.Monad.Measure.Relational.Bind`.
+`ExpectationWP.couplingAlgebra` gives the abstract `MAlgRelOrdered.RelWP` the coupling
+interpretation for monads with lawful, countably concentrated semantics.
 -/
 
 @[expose] public section
@@ -58,13 +55,14 @@ variable [MeasurableSpace α] [MeasurableSpace β]
 def CouplingPost (μ : Measure α) (ν : Measure β) (R : α → β → Prop) : Prop :=
   ∃ c : Measure.Coupling μ ν, ∀ᵐ z ∂c.joint, R z.1 z.2
 
-/-- Measure-theoretic relational weakest precondition for two denoted computations. -/
+/-- Some coupling of the two successful-output measures satisfies `R` almost everywhere. -/
 def RelWP {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [EvalDistSemantics m₁] [EvalDistSemantics m₂]
     (mx : m₁ α) (my : m₂ β) (R : α → β → Prop) : Prop :=
   CouplingPost (evalDist mx) (evalDist my) R
 
-/-- Quantitative relational WP: best coupled expectation of `g`. -/
+/-- The supremum of the lower integral of `g` over couplings of the two successful-output
+measures. An empty family of couplings gives zero. -/
 noncomputable def eRelWP {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [EvalDistSemantics m₁] [EvalDistSemantics m₂]
     (mx : m₁ α) (my : m₂ β) (g : α → β → ℝ≥0∞) : ℝ≥0∞ :=
@@ -94,7 +92,7 @@ theorem eRelWP_mono {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
   refine iSup_mono fun c => ?_
   exact lintegral_mono fun z => hgh z.1 z.2
 
-/-- A concrete measure coupling provides a falsifiable lower bound on the quantitative WP. -/
+/-- Integrating the reward under any one coupling gives a lower bound on `eRelWP`. -/
 theorem le_eRelWP_of_isCoupling {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [EvalDistSemantics m₁] [EvalDistSemantics m₂]
     (mx : m₁ α) (my : m₂ β) (g : α → β → ℝ≥0∞)
@@ -120,7 +118,7 @@ theorem le_eRelWP_pure_pure
   rw [lintegral_dirac' (a, b) hg] at h
   exact h
 
-/-- Pure computations satisfy every relation true of their returned pair. -/
+/-- Pure computations satisfy a measurable relation that holds at their returned pair. -/
 theorem relWP_pure_pure
     {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [Monad m₁] [Monad m₂] [EvalDistSemantics m₁] [EvalDistSemantics m₂]
@@ -132,7 +130,7 @@ theorem relWP_pure_pure
   refine ⟨Measure.Coupling.dirac a b, ?_⟩
   exact (ae_dirac_iff hMeasurable).2 hR
 
-/-- The diagonal measure witnesses reflexivity of coupling semantics. -/
+/-- When the diagonal is measurable, the diagonal coupling witnesses almost-sure equality. -/
 theorem couplingPost_refl [MeasurableEq α] (μ : Measure α) : CouplingPost μ μ (· = ·) := by
   refine ⟨Measure.Coupling.refl μ, ?_⟩
   exact (ae_map_iff (μ := μ) (measurable_id.prodMk measurable_id).aemeasurable
@@ -151,7 +149,7 @@ theorem couplingPost_refl_of_ae_mem_countable [MeasurableSingletonClass α]
   exact ((ae_map_iff (μ := μ) (measurable_id.prodMk measurable_id).aemeasurable
     hevent).2 (hμ.mono fun _ ha ↦ ⟨⟨ha, ha⟩, rfl⟩)).mono fun _ h ↦ h.2
 
-/-- Every computation is related to itself by equality. -/
+/-- With a measurable diagonal, a computation is related to itself by equality. -/
 theorem relWP_refl {m : Type u → Type w₁} [EvalDistSemantics m] [MeasurableEq α] (mx : m α) :
     RelWP mx mx (· = ·) :=
   couplingPost_refl (evalDist mx)
@@ -219,7 +217,8 @@ theorem eRelWP_pure_pure [MeasurableSingletonClass α] [MeasurableSingletonClass
       (fun c : Measure.Coupling (Measure.dirac a) (Measure.dirac b) ↦
         ∫⁻ z, g z.1 z.2 ∂c.joint) (Measure.Coupling.dirac a b)
 
-/-- Pure computations satisfy exactly the relation on their returned values. -/
+/-- With measurable singletons, two pure computations satisfy `R` exactly when their
+returned values do. -/
 @[simp]
 theorem relWP_pure_pure_iff [MeasurableSingletonClass α] [MeasurableSingletonClass β]
     {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}

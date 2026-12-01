@@ -24,18 +24,10 @@ expect_status() {
   fi
 }
 
-EMPTY_BASELINE="$FIXTURE_TMP/empty.json"
-NONEMPTY_BASELINE="$FIXTURE_TMP/nonempty.json"
-INVALID_BASELINE="$FIXTURE_TMP/invalid.json"
-MISSING_BASELINE="$FIXTURE_TMP/missing.json"
 CLEAN_REPORT="$FIXTURE_TMP/clean.json"
 TAINTED_REPORT="$FIXTURE_TMP/tainted.json"
 TAINTED_REPORT_2="$FIXTURE_TMP/tainted-2.json"
 UNIMPORTED_REPORT="$FIXTURE_TMP/unimported.json"
-
-printf '{"sorry": [], "nonstandard": []}\n' >"$EMPTY_BASELINE"
-printf '{"sorry": ["preauthorized.future"], "nonstandard": []}\n' >"$NONEMPTY_BASELINE"
-printf '{not-json}\n' >"$INVALID_BASELINE"
 
 lake build PolyFunAxiomSweepTestFixtures
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --out "$CLEAN_REPORT"
@@ -104,38 +96,22 @@ assert "sorryAx" in unimported_entries[hidden]["axioms"]
 PY
 
 expect_status 0 clean-check \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --check --baseline "$EMPTY_BASELINE"
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --check
 expect_status 1 tainted-check \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted \
-    --check --baseline "$EMPTY_BASELINE"
-expect_status 2 preauthorized-taint \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted \
-    --check --baseline "$NONEMPTY_BASELINE"
-expect_status 2 stale-debt \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --check --baseline "$NONEMPTY_BASELINE"
-expect_status 2 missing-baseline \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --check --baseline "$MISSING_BASELINE"
-expect_status 2 invalid-baseline \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --check --baseline "$INVALID_BASELINE"
-expect_status 2 conflicting-flags \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --check --update-baseline --baseline "$EMPTY_BASELINE"
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --check
 
-cp "$NONEMPTY_BASELINE" "$FIXTURE_TMP/shrink.json"
-expect_status 0 shrink-baseline \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
-    --update-baseline --baseline "$FIXTURE_TMP/shrink.json"
-cmp "$EMPTY_BASELINE" "$FIXTURE_TMP/shrink.json"
+# The baseline flags are gone: no file can allowlist taint.
+expect_status 2 retired-baseline-flag \
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --check --baseline x.json
+expect_status 2 retired-update-flag \
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --update-baseline
 
-cp "$EMPTY_BASELINE" "$FIXTURE_TMP/growth.json"
-cp "$FIXTURE_TMP/growth.json" "$FIXTURE_TMP/growth-before.json"
-expect_status 1 reject-baseline-growth \
-  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted \
-    --update-baseline --baseline "$FIXTURE_TMP/growth.json"
-cmp "$FIXTURE_TMP/growth-before.json" "$FIXTURE_TMP/growth.json"
+expect_status 2 missing-root \
+  lake exe polyfun-axiomsweep --root NoSuchModule --check
+expect_status 2 unwritable-report \
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
+    --out "$FIXTURE_TMP/no-such-dir/report.json"
+grep -q 'MutualRight' "$FIXTURE_TMP/tainted-check.log"
+grep -q 'directSorry' "$FIXTURE_TMP/tainted-check.log"
 
 echo "✓ Axiom sweep executable fixture matrix passed."

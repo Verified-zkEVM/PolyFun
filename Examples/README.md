@@ -25,6 +25,7 @@ lake env lean Examples/Tutorials/Requests.lean
 | [Reviewable workflows](Tutorials/ReviewableWorkflows.lean) | Edit approval, source metadata, dependent certificates, and cursor navigation |
 | [Fair work queues](Tutorials/FairWorkQueues.lean) | Fair service drains finite backlogs; valid executions can still starve |
 | [Bounded controller](Tutorials/BoundedController.lean) | Two worker slots, finite-state realizability, and equivalent representations |
+| [Sequential games](Tutorials/SequentialGames.lean) | Strategy profiles as deterministic samplers, Nash and subgame-perfect equilibrium over cursors, backward induction and Kuhn's theorem, and a four-coin bargaining game |
 | [Lazy languages](Tutorials/LazyLanguages.lean) | Divergence, errors and lazy data kept apart, recursion as a least fixed point, lazy sequences of static length, recursive streams solved by productivity, decoding to native data through a fold, and domains computed from polymorphic types |
 
 Use ordinary imports such as `import Examples.Tutorials.Requests`.

@@ -12,8 +12,11 @@ public import ToCslib.MeasureTheory.Measure.Subprobability
 # Measure-valued evaluation and its composition laws
 
 `EvalDistSemantics m` interprets each computation `mx : m α` as a subprobability measure
-`evalDist mx` on its successful outputs. The mass that the measure is missing is the probability
-that `mx` fails or does not terminate.
+`evalDist mx` on its successful outputs in a chosen measurable space. Under lawful monad and
+measure semantics, its missing mass equals the failure probability `prFail mx`
+(`prFail_eq_defect`). For a free program, the output measure can also lose mass when a
+continuation law is not almost everywhere measurable. Erasing the returned value can then
+restore mass, which is why `prFail` observes only whether the computation returns.
 
 `LawfulPureEvalDistSemantics` supplies the Dirac equation independently of bind, while
 `LawfulEvalDistSemantics` adds the measurable-bind equation. Measurable spaces and

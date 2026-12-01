@@ -33,9 +33,9 @@ The tutorial consumes the public `OpSpec` and `FreeM.wpFold` APIs, without core'
 | `PolyFun/Control/Monad/Algebra/Relational.lean` | `MAlgRelOrdered m₁ m₂ l`: relational `rwp`/`RelWP`/`Triple`, asynchronous one-sided bind rules, structural pure rules, explicit named `StateT`/`ReaderT` side lifts, the honest `rwpExc`, and the `StrictBind` / `Anchored` subclasses (Maillard et al. POPL 2020 shapes; `Anchored` ties `rwp` to core's `wp` of each side at `pure`) |
 | `PolyFun/Control/Monad/Algebra/Relational/Support.lean` | Named demonic and angelic exact-support relational algebras; support characterizations; matching `StrictBind` witnesses and `Anchored` witnesses over `toWPMonadDemonic`/`toWPMonadAngelic` |
 | `PolyFun/Control/Monad/Support.lean` | `ExactMonadAttach m`: additional pure/bind composition laws for `MonadAttach.CanReturn`; `MonadAttach.support`; the `AllOutputs`/`SomeOutput`/`NoOutput` judgments and scoped `⊨ₐ`/`⊨ₛ`/`⊭` notation with their `pure`/`bind` laws |
-| `PolyFun/Control/Monad/Support/Instances.lean` | The `MonadLiftT m SetM` shim, transport along lawful lifts, `MonadAttach` and its lawfulness instances for `SetM` and Mathlib's `WriterT`, a single-universe alias of core's `MonadAttach (ExceptT ε m)`, the exactness instances for `Id`, `Option`, `Except`, `SetM`, `OptionT`, `ExceptT`, and `WriterT`, and per-monad `CanReturn` unfoldings |
+| `PolyFun/Control/Monad/Support/Instances.lean` | Concrete support for base monads and transformers, the support lift into `SetM`, and transport of judgments along lawful lifts |
 | `PolyFun/Control/Monad/Support/Indexed.lean` | Per-run support of `StateT`/`ReaderT` (`supportFrom`, `supportAt`) with exact laws and the indexed judgments `⊨ₐ[s]`/`⊨ₛ[s]`/`⊭[s]` |
-| `PolyFun/Control/Monad/Support/Structural.lean` | The rest of the `do` fragment for `CanReturn` and the judgments: `<*`, `*>`, `if`, `if h :`, `Option.elim`, `Sum.elim`, `<$>`, `<*>` |
+| `PolyFun/Control/Monad/Support/Structural.lean` | Branch rules for conditionals and option and sum eliminators, and exact support rules for mapping and applicative sequencing |
 | `PolyFun/Control/Monad/Support/Loops.lean` | Invariant rules for `forIn'`/`forIn`/`foldlM`/`forM` over lists and `PureForIn` containers, for `AllOutputs` (from core's `Spec.*` and `Spec.forM_list` under the demonic reading) and `SomeOutput` (angelic) |
 | `PolyFun/Control/Monad/Support/Charged.lean` | `MonadAttach.chargedFoldlM`: a `List.foldlM` that also accumulates a state-dependent charge per event; induction over its possible results (`chargedFoldlM_induction`) and the potential method (`chargedFoldlM_le`), with a matching lower bound and constant-charge count |
 | `PolyFun/PFunctor/Free/Support.lean` | `MonadAttach`/`ExactMonadAttach` for `FreeM P` with the inductive return predicate `FreeM.CanReturn` and a computable, axiom-free `attach`; structural equations as theorems, so neither the kernel nor the elaborator evaluates a program to compare memberships in its support; coherence with `Free/Path.lean` (`support_eq_range_output`) and with the powerset fold (`support_eq_liftM_univ`) |
@@ -205,15 +205,24 @@ statements transfer without rewriting. `toWPMonadDemonic_triple_iff` identifies
 judgments recurse structurally (`allOutputs_liftBind` and friends) and agree with
 the demonic/angelic `wpFold` (`wpFold_demonic_iff_allOutputs`).
 
-`StateT` and `ReaderT` do carry core's canonical support — the union over initial
-states — so the elimination theory applies to them, but they are deliberately
-*not* `ExactMonadAttach`: possible outputs do not compose along `bind` when the
-flattened premises choose unrelated initial indices. For `StateT`, the continuation
-may observe a state the prefix never produced; for `ReaderT`, the two premises may use
-different environments. The test suite pins both failures. Reason per run instead, via
-`StateT.supportFrom` and `ReaderT.supportAt`. Oracle- and state-relative supports belong at the
-specification layer (`PFunctor/Free/WP.lean`), which indexes the notion by a
-per-operation answer assignment.
+For `NoOutput` on an option or sum eliminator, use `simp [noOutput_iff_allOutputs_not]`
+to apply the `AllOutputs` branch rule. The same rewrite works for applicative sequencing
+when the monad has exact support. For example, `x <* y` can return a value of `x` only
+if `y` can return something. If `y` has empty support, every `NoOutput` judgment on
+`x <* y` holds.
+
+For a stateful computation `x`, `StateT.supportFrom s x` contains the reachable pairs
+`(a, s')` of return value and final state. A value `a` belongs to ordinary support exactly when such a pair
+occurs from some initial state (`StateT.mem_support_iff_exists_supportFrom`). For a reader,
+`ReaderT.supportAt r x` already contains values, so taking the union over environments gives
+ordinary support (`ReaderT.mem_support_iff_exists_supportAt`).
+
+Use the indexed supports to compose runs. With exact support in a lawful base monad,
+`StateT.supportFrom_bind` starts each continuation in the state the prefix produced, and
+`ReaderT.supportAt_bind` uses the same environment twice. Ordinary support forgets those
+indices, so separate membership proofs can describe incompatible runs. This prevents a general
+`ExactMonadAttach` instance for either transformer. For a free program whose answers are
+restricted by a per-operation predicate, use `PFunctor.FreeM.reachableUnder`.
 
 The unary support readings, the relational `Prop` algebras, and the relational transformer
 lifts are explicit named definitions, not unrestricted global instances. This keeps
@@ -235,22 +244,23 @@ local instance : Anchored m₁ m₂ Prop := MonadAttach.anchored_mAlgRelOrderedP
 Use the `Angelic` definitions with the same pattern when existential support is
 the intended observation. PolyFun's measure companions supply a coupling algebra,
 `ExpectationWP.couplingAlgebra`, as another named definition to install the same way; see
-[probability](probability.md). `ReaderT` itself is not `ExactMonadAttach`; its named
-relational lifts instead reason at explicit left/right environments.
+[probability](probability.md). The two-sided relational lift for `ReaderT` takes an environment
+for each computation, just as `supportAt` takes the environment for one run.
 
 ## Support: which interface is canonical
 
-`MonadAttach` is the canonical interface for reachability: it is core's, it carries a
-lawfulness hierarchy, and core supplies the transformer instances. The
-`MonadLiftT m SetM` presentation (`MonadAttach.toMonadLiftT`, deliberately not an
-instance) is a **compatibility shim for downstream code phrased as a lift into `SetM`**,
-not the recommended API.
+Use `MonadAttach` to state reachability. Core supplies its lawfulness hierarchy and
+transformer instances. For an API that expects a lift into Mathlib's powerset monad,
+`letI := MonadAttach.toMonadLiftT m` makes `liftM x : SetM α` compute `support x`.
+Over a lawful monad with exact support, `MonadAttach.toLawfulMonadLiftT` supplies the
+proof that this lift preserves `pure` and `bind`.
 
-`SetM` is a good *carrier*: `support` takes values in `Set α`, and
-`PFunctor.FreeM.support_eq_liftM_univ` is a genuine fold into `SetM` as a monad. Only the
-lift as an interface is discouraged. This is a convention of this project, **not** an
-upstream deprecation: Mathlib does not deprecate `SetM`, and no boundary check enforces
-the convention.
+For an arbitrary lawful monad lift between monads with lawful attachment,
+`MonadAttach.support_liftM_subset` gives inclusion in the source support. A proof that
+every source output satisfies a predicate therefore applies to the lifted computation.
+To transfer an existence claim in that direction, establish that the lift retains a
+witness. For a free program the all-responses fold into `SetM` retains every output,
+by `PFunctor.FreeM.support_eq_liftM_univ`.
 
 ## Coverage of the `do` fragment
 

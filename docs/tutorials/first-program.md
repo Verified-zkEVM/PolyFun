@@ -30,7 +30,8 @@ either request.
 
 `increment` is a `PFunctor.Handler Id Request`. A handler supplies an answer
 computation for each request. `Id` means no additional effects: answering `n`
-simply gives `n + 1`. `twoRequests.liftM increment` extends that rule to the
+simply gives `n + 1`. `@[simps]` states that answer as the lemma `increment_apply`, which proofs
+use instead of unfolding `increment`. `twoRequests.liftM increment` extends that rule to the
 whole tree:
 
 ```text

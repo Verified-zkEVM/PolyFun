@@ -36,9 +36,19 @@ Monotonicity of `SecurelyEmulates` under `par` and `wire` is *not* provable in
 this context-transformer form: moving a simulator across a parallel
 composition requires representing it as an open system and bending its wires
 through compact-closed structure, which the concrete process model does not
-strictly possess.  A structural-simulator variant (the simulator as a
-`T.Obj` applied by `wire`) is the faithful rendering of the paper's
-morphism-level simulators and remains future work.
+strictly possess.
+
+`PolyFun.Interaction.Open.Converter` gives the structural-simulator variant,
+converter emulation, in which the simulator is a `T.Obj` wired onto the ideal
+system's backdoor. With equal real and ideal backdoors, at an observation that
+respects factorization, it implies `SecurelyEmulates` with simulator
+`T.wireContextLeft S` (`ConvEmulates.securelyEmulates`). The converse fails, because the simulator
+of `SecurelyEmulates` may depend on the whole closing context:
+`SecurelyEmulates.of_forall_exists_rel` shows that every system securely
+emulates `ideal` once contexts can reproduce every closed system against
+`ideal`. `PolyFunTest/Interaction/Open/ConverterExamples.lean`
+gives a compact closed theory where `SecurelyEmulates` holds and converter
+emulation fails.
 
 Naming: `SecurelyEmulates` follows the paper's "secure emulation".  The word
 "realizes" is deliberately avoided: in PolyFun, realizability refers to the
@@ -98,6 +108,15 @@ theorem congr_right {real ideal ideal' : T.Obj Δ} (h : Emulates ideal ideal' Ob
     SecurelyEmulates real ideal' Obs := by
   obtain ⟨f, hf⟩ := hsec
   exact ⟨f, fun K => Obs.equiv.trans (hf K) (h.compare (f K))⟩
+
+/-- If every closed system is `Obs`-related to some closure of `ideal`, then every open
+system securely emulates `ideal`. The simulator replaces each context `K` by a context whose
+closure against `ideal` reproduces `T.close real K`. In such a theory the judgment says
+nothing about `real`. -/
+theorem of_forall_exists_rel {ideal : T.Obj Δ}
+    (h : ∀ c : T.Closed, ∃ K : T.Plug Δ, Obs.rel c (T.close ideal K)) (real : T.Obj Δ) :
+    SecurelyEmulates real ideal Obs :=
+  ⟨fun K => (h (T.close real K)).choose, fun K => (h (T.close real K)).choose_spec⟩
 
 end SecurelyEmulates
 

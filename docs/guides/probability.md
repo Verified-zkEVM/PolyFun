@@ -270,11 +270,11 @@ relates kernel comparison to function factorization for deterministic experiment
   `EvalDistSemantics m` interprets each computation `mx : m α` as a subprobability measure
   `evalDist mx` on its successful outputs, in every measurable structure on `α`. Under lawful
   semantics the missing mass is the probability of failure or divergence. Without the bind law it
-  can also include mass lost at a continuation that is not measurable. Three `Prop` mixins state
-  laws:
-  `LawfulPureEvalDistSemantics` sends `pure` to a Dirac measure, `LawfulEvalDistSemantics` sends a
-  bind with a measurable continuation to the Giry bind, and `LawfulFailureEvalDistSemantics` sends
-  `failure` to zero. A fourth, `LosslessEvalDistSemantics`, states that every computation denotes a
+  can also include mass lost by the free-program fold at a continuation whose law is not almost
+  everywhere measurable. Four `Prop` mixins describe the laws of a semantics.
+  `LawfulPureEvalDistSemantics` sends `pure` to a Dirac measure, `LawfulEvalDistSemantics` sends
+  a bind with a measurable continuation to the Giry bind, and `LawfulFailureEvalDistSemantics`
+  sends `failure` to zero. `LosslessEvalDistSemantics` states that every computation denotes a
   probability measure. Over a discrete source the laws need no measurability proofs
   (`evalDist_bind_of_discrete`, `evalDist_map_of_discrete`), and two independent draws denote the
   product measure (`evalDist_pair`).
@@ -324,11 +324,13 @@ relates kernel comparison to function factorization for deterministic experiment
   `s = Set.univ`. The predicate names no sampler. On a finite type one output measure establishes
   it (`IsUniformOn.of_evalDist_eq`). Under lawful semantics, a map injective on `s` gives a uniform
   draw from the image (`IsUniformOn.map_of_injOn`), so a bijection keeps a draw uniform
-  (`IsUniform.map_of_bijective`). A uniform draw from a finite nonempty set never fails
-  (`IsUniformOn.prFail_eq_zero`). Two independent uniform draws are a uniform pair
-  (`IsUniform.pair`). Two uniform draws from one set are equal in distribution
-  (`IsUniformOn.evalDistEq`), and equality in distribution preserves uniformity
-  (`EvalDistEq.isUniformOn_iff`). Events of a uniform draw are counting statements
+  (`IsUniform.map_of_bijective`). A uniform draw from a finite nonempty set has failure probability
+  zero. For an empty or infinite set, `uniformOn` is the zero measure and the failure probability
+  is one (`IsUniformOn.prFail_eq_zero`, `IsUniformOn.prFail_eq_one`). Two independent uniform
+  draws from finite types are uniform on their product (`IsUniform.pair`). Two uniform draws from one
+  set are equal in distribution (`IsUniformOn.evalDistEq`), and equality in distribution preserves
+  uniformity (`EvalDistEq.isUniformOn_iff`). Events of a uniform draw from a finite set are
+  counting statements
   (`IsUniformOn.prEvent_eq`, `IsUniform.prEvent_eq` and the `prEvent_eq_singleton`,
   `prEvent_eq_zero_iff`, `prEvent_pos_iff` and `prEvent_eq_one_iff` forms). A bijection onto a
   second uniform draw transports events (`IsUniform.prEvent_comp_of_bijective`) and continuations
@@ -349,16 +351,18 @@ relates kernel comparison to function factorization for deterministic experiment
   `SemanticsVia m` selects a semantics as data instead of as an instance. It interprets `m` in an
   internal monad by a monad morphism, and then observes each internal computation as a
   subprobability measure. The observation need not preserve bind, so it may fix an initial state
-  or an environment. `SemanticsVia.ofEvalDistSemantics`, `SemanticsVia.optionT` and
-  `SemanticsVia.exceptT` bundle the instances above.
+  or an environment. `sem.prFail mx` is the mass missing under the selected observation. When
+  `SemanticsVia.ofEvalDistSemantics` bundles a lawful semantics, this agrees with failure
+  probability after output erasure (`SemanticsVia.ofEvalDistSemantics_prFail`).
+  `SemanticsVia.optionT` and `SemanticsVia.exceptT` bundle the transformer observations above.
 - **Couplings**
   ([`Measure/Coupling`](../../ToCslib/MeasureTheory/Measure/Coupling.lean),
   [`Measure/Coupling/Bind`](../../ToCslib/MeasureTheory/Measure/Coupling/Bind.lean)).
-  Mathlib has no couplings. `Measure.IsCoupling c μ ν` states that the joint measure `c` has
+  `Measure.IsCoupling c μ ν` states that the joint measure `c` has
   marginals `μ` and `ν`, and `Measure.Coupling μ ν` bundles such a measure. The constructors are
   the diagonal, the graph of a measurable map, Dirac pairs, the swap and pushforwards. Finite
-  measures of the same total mass are coupled by their normalized product
-  (`IsCoupling.smul_prod`), and only such measures have a coupling. A coupling concentrated on the
+  measures of equal total mass have a normalized product coupling (`IsCoupling.smul_prod`).
+  Every coupling has the same total mass as each of its marginals. A coupling concentrated on the
   graph of a measurable map is that map's graph coupling (`IsCoupling.joint_eq_map_of_ae_eq`), and
   composes with any coupling of its first marginal (`IsCoupling.trans_of_ae_eq`). Couplings of
   arbitrary relations do not compose in these modules. `IsCoupling.bind` composes a coupling with a
@@ -367,26 +371,39 @@ relates kernel comparison to function factorization for deterministic experiment
   ([`Monad/Measure/Relational`](../../PolyFun/Control/Monad/Measure/Relational.lean),
   [`Monad/Measure/Relational/Bind`](../../PolyFun/Control/Monad/Measure/Relational/Bind.lean),
   [`Monad/Measure/Relational/Deterministic`](../../PolyFun/Control/Monad/Measure/Relational/Deterministic.lean)).
-  `ExpectationWP.CouplingPost μ ν R` states that some coupling of `μ` and `ν` satisfies `R` almost
-  everywhere, and `ExpectationWP.RelWP mx my R` states it of two output measures, possibly in
-  different monads. `ExpectationWP.eRelWP` is the best coupled expectation of a post-expectation.
-  A coupling concentrated on the diagonal has equal marginals even when the diagonal is not
-  measurable, so in a discrete structure an equality coupling gives equality in distribution
-  (`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`). The converse needs a measurable diagonal
-  (`EvalDistEq.relWP_eq`) or countable concentration
-  (`EvalDistEq.relWP_eq_of_ae_mem_countable`). The bind rules take an explicit measurable family of
-  conditional couplings, or pointwise witnesses when the marginals concentrate on countable sets
-  (`CouplingPost.bind_of_countable`).
+  `ExpectationWP.CouplingPost μ ν R` asks for a coupling under which `R` holds almost everywhere.
+  `ExpectationWP.RelWP mx my R` applies this to the successful outputs of two computations,
+  possibly in different monads. For `Option ℕ`, two `some` values satisfy exactly the relation on
+  their contents. Two `none` values satisfy every relation, even `False`, because the zero joint
+  measure witnesses it. A `none` and a `some` have different total masses, so even `True` fails
+  (`relWP_true_iff`). In that case the quantitative judgment `ExpectationWP.eRelWP` is zero for
+  every reward because it takes the supremum over an empty family of couplings.
+
+  An equality coupling gives equal output measures. For lawful semantics, an equality coupling
+  in the discrete structure proves equality in distribution (`EvalDistEq.of_relWP_eq`).
+  In the other direction, use `EvalDistEq.relWP_eq` for a measurable diagonal or
+  `EvalDistEq.relWP_eq_of_ae_mem_countable` for a countably concentrated output measure with
+  measurable singletons.
+
+  To couple two binds, use `relWP_bind` with a measurable family of conditional couplings. If
+  you have chosen the initial coupling, `relWP_bind_of_aemeasurable` allows the family to be
+  almost everywhere measurable under its joint measure. Both rules require measurable continuation laws on each
+  side and a measurable final relation.
 - **Countable support and the coupling algebra**
   ([`Monad/Measure/Countable`](../../PolyFun/Control/Monad/Measure/Countable.lean),
   [`Monad/Measure/Relational/Algebra`](../../PolyFun/Control/Monad/Measure/Relational/Algebra.lean)).
-  `CountableEvalDist m` states that every output measure is concentrated on a countable set. `Id`,
-  `Option`, `Except ε`, and free programs over countable discrete answers satisfy it. Under it, a
-  pointwise relational judgment composes by bind with no measurability obligation
-  (`relWP_bind_of_countableEvalDist`), and equality in distribution is the equality coupling
-  (`evalDistEq_iff_relWP_eq`). `ExpectationWP.couplingAlgebra m₁ m₂` presents `RelWP`, read in the
-  discrete structures, as a `MAlgRelOrdered m₁ m₂ Prop`, so PolyFun's relational triple rules apply
-  to coupling judgments. It is a definition, not an instance, and its outputs live in `Type`.
+  `CountableEvalDist m` says that in spaces with measurable singletons, each computation's law
+  concentrates on a countable set. The set may depend on the computation. `Id`, `Option`,
+  `Except ε`, and free programs over countable discrete answers have this property.
+
+  When both monads have lawful, countably concentrated semantics, use
+  `relWP_bind_of_countableEvalDist` with discrete intermediate spaces and measurable singletons
+  in the final spaces. It suffices to couple the intermediate results so that their continuations
+  satisfy the desired relation almost everywhere. The rule chooses the conditional couplings.
+  To use the generic relational triple rules, install `ExpectationWP.couplingAlgebra m₁ m₂`
+  as a local instance. It chooses discrete spaces for all outputs in `Type`. In discrete spaces,
+  `evalDistEq_iff_relWP_eq` identifies equality in distribution with an equality coupling using
+  just the left monad’s countable concentration.
 - **Correspondences**
   ([`Semantics/Measure`](../../PolyFun/Control/Semantics/Measure.lean)).
   A correspondence `f : Control.Semantics.Correspondence input output` agrees with its native
