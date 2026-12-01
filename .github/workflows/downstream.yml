@@ -1,0 +1,36 @@
+name: Downstream compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Dependency to test (PolyFun in VCVio, or VCVio in ArkLib)
+        type: choice
+        options: [PolyFun, VCVio]
+        required: true
+      candidate:
+        description: Full commit of the dependency
+        required: true
+      consumer:
+        description: Full commit of the consumer
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    uses: ./.github/workflows/downstream-build.yml
+    with:
+      provider: ${{ inputs.provider }}
+      candidate: ${{ inputs.candidate }}
+      consumer: ${{ inputs.consumer }}
+      original: false
+  original:
+    needs: candidate
+    if: failure() && needs.candidate.result == 'failure'
+    uses: ./.github/workflows/downstream-build.yml
+    with:
+      provider: ${{ inputs.provider }}
+      candidate: ${{ inputs.candidate }}
+      consumer: ${{ inputs.consumer }}
+      original: true
