@@ -68,7 +68,7 @@ namespace Trace
 Construct the finished trace of a concurrent spec that is known to be
 quiescent.
 -/
-def doneOfNotLive {S : Spec} (h : S.isLive = false) : Trace S :=
+def doneOfNotLive {S : Spec} (h : ¬ S.IsLive) : Trace S :=
   .done (isEmpty_of_not_live h)
 
 /-- The number of frontier events in a finite concurrent trace. -/

@@ -60,33 +60,13 @@ abbrev scheduler? {Party : Type u} {S : Spec} (control : Control Party S) : Opti
   Control.scheduler? control
 
 /--
-If a concurrent control tree is not live, then its frontier type is empty.
-
-This packages the fact that `Control.isLive` is the control-side decision
-procedure for whether a concurrent spec still exposes any enabled frontier
-event.
+If a concurrent control tree is not live, then its frontier type is empty: the
+tree is live exactly when its spec is (`Control.isLive_iff`), and a spec that is
+not live has no frontier event (`isEmpty_of_not_live`).
 -/
-private theorem isEmpty_front_of_isLive_eq_false {Party : Type u} :
-    {S : Spec} → (control : Control Party S) → control.isLive = false → IsEmpty (Front S)
-  | .done, .done, _ => ⟨fun event => nomatch event⟩
-  | .node _ _, .node _ _, h => by cases h
-  | .par _ _, .par _ leftControl rightControl, h => by
-      match hLeft : leftControl.isLive with
-      | true =>
-          match hRight : rightControl.isLive with
-          | true => simp [Control.isLive, hLeft, hRight] at h
-          | false => simp [Control.isLive, hLeft, hRight] at h
-      | false =>
-          match hRight : rightControl.isLive with
-          | true => simp [Control.isLive, hLeft, hRight] at h
-          | false =>
-              let leftEmpty : IsEmpty (Front _) :=
-                isEmpty_front_of_isLive_eq_false leftControl hLeft
-              let rightEmpty : IsEmpty (Front _) :=
-                isEmpty_front_of_isLive_eq_false rightControl hRight
-              exact ⟨fun
-                | .left event => leftEmpty.false event
-                | .right event => rightEmpty.false event⟩
+private theorem isEmpty_front_of_not_isLive {Party : Type u} {S : Spec}
+    (control : Control Party S) (h : ¬ control.IsLive) : IsEmpty (Front S) :=
+  ⟨isEmpty_of_not_live ((Control.isLive_iff control).not.mp h)⟩
 
 /--
 Lift a local view on the left frontier into the full frontier of a parallel
@@ -147,22 +127,19 @@ def view {Party : Type u} [DecidableEq Party] (me : Party) :
       if me = owner then .pick else Profile.frontierView me profile
   | .par left right, .par scheduler leftControl rightControl,
       profile@(.par leftProfile rightProfile) =>
-      match hLeft : leftControl.isLive with
-      | true =>
-          match hRight : rightControl.isLive with
-          | true =>
-              if me = scheduler then .pick else Profile.frontierView me profile
-          | false =>
-              let rightEmpty : IsEmpty (Front right) :=
-                isEmpty_front_of_isLive_eq_false rightControl hRight
-              liftLeftView rightEmpty (view me leftControl leftProfile)
-      | false =>
-          match rightControl.isLive with
-          | true =>
-              let leftEmpty : IsEmpty (Front left) :=
-                isEmpty_front_of_isLive_eq_false leftControl hLeft
-              liftRightView leftEmpty (view me rightControl rightProfile)
-          | false => .hidden
+      if hLeft : leftControl.IsLive then
+        if hRight : rightControl.IsLive then
+          if me = scheduler then .pick else Profile.frontierView me profile
+        else
+          let rightEmpty : IsEmpty (Front right) :=
+            isEmpty_front_of_not_isLive rightControl hRight
+          liftLeftView rightEmpty (view me leftControl leftProfile)
+      else
+        if rightControl.IsLive then
+          let leftEmpty : IsEmpty (Front left) :=
+            isEmpty_front_of_not_isLive leftControl hLeft
+          liftRightView leftEmpty (view me rightControl rightProfile)
+        else .hidden
 
 /--
 `ObsType me control profile` is the type of the current local observation

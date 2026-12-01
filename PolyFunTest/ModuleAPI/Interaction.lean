@@ -8,6 +8,7 @@ module
 
 import PolyFun.Interaction.Basic.Interaction
 import PolyFun.Interaction.Basic.Sampler
+import PolyFun.Interaction.Concurrent.Control
 import PolyFun.Interaction.Concurrent.Fairness
 import PolyFun.Interaction.Multiparty.BroadcastExecution
 import PolyFun.Interaction.Multiparty.Observation
@@ -145,6 +146,21 @@ example {X : Type} (rest : X → TypeTree.{0})
         (fun p => Multiparty.Broadcast.project p (.node X rest) ⟨true, owners⟩ ⟨x, sampler⟩) k =
       k x fun p => Multiparty.Broadcast.project p (rest x) (owners x) (sampler x) :=
   Multiparty.Broadcast.deterministic_interact_project true rest owners x sampler k
+
+/-! ## Concurrent liveness -/
+
+example : ¬ (Concurrent.Spec.par .done .done).IsLive := by decide
+
+example : (Concurrent.Spec.par .done (.node Bool fun _ => .done)).IsLive := by decide
+
+example :
+    (Concurrent.Control.node (Party := Unit) (rest := fun _ : Bool => .done) ()
+      fun _ => .done).IsLive := by
+  decide
+
+example {Party : Type} {S : Concurrent.Spec} (control : Concurrent.Control Party S) :
+    control.IsLive ↔ S.IsLive :=
+  Concurrent.Control.isLive_iff control
 
 /-! ## Temporal and fairness laws -/
 
