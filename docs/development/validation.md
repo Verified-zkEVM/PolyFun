@@ -139,9 +139,8 @@ the source and its result proofs.
   explains why.
 - [Frontier](../../.github/workflows/frontier.yml): builds the nested `PolyFunFrontier`
   package on cslib-frontier's toolchain, checks its pins against cslib-frontier's
-  (`PolyFunFrontier/scripts/check-pins.py`) and runs the axiom sweep over it. It runs when
-  `PolyFunFrontier/` or PolyFun's library changes, as a separate workflow, so a cslib-frontier
-  change never blocks PolyFun's own checks.
+  (`PolyFunFrontier/scripts/check-pins.py`) and runs the axiom sweep over it. Every merge queue candidate runs the full check. On a PR, the job skips
+  the build when only the root README, CONTRIBUTING, or Markdown under `docs/` changes.
 - [Writing](../../.github/workflows/writing.yml): tests for the writing checker,
   and [writing suggestions](write-technical-prose.md#use-the-checker) for the
   changed prose and the PR description. The suggestions are warnings and do not
