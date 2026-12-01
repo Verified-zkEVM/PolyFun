@@ -4,6 +4,7 @@
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tomllib
 
@@ -39,11 +40,18 @@ def check(package):
     if errors:
         return errors
     checkout = package / manifest["packagesDir"] / "cslib-frontier"
-    return peer_errors(locked, "cslib-frontier", checkout, (package / "lean-toolchain").read_text().strip())
+    if not checkout.is_dir():
+        raise FileNotFoundError(f"missing checkout {checkout}")
+    toolchain = (package / "lean-toolchain").read_text().strip()
+    return peer_errors(locked, "cslib-frontier", checkout, toolchain)
 
 
 if __name__ == "__main__":
-    errors = check(PACKAGE)
+    try:
+        errors = check(PACKAGE)
+    except (FileNotFoundError, subprocess.CalledProcessError) as error:
+        print(f"{error}. Run `lake exe cache get` inside PolyFunFrontier.", file=sys.stderr)
+        sys.exit(2)
     if errors:
         sys.exit("\n".join(errors))
     print("PolyFunFrontier pins match cslib-frontier")
