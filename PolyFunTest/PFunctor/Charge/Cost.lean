@@ -22,6 +22,7 @@ Checks for `PolyFun.PFunctor.Free.Cost.Value` and its companions:
 * `q` hash queries in a loop and one group operation have the per-kind budget
   `q • hash + group`;
 * `q` hash queries run as a `Fin q`-indexed family have the budget `q • hash`;
+* bounds on two charges combine into a bound on a weighted sum of the charges;
 * the cost of a handler's implementation is computed by `cost_bound`;
 * sequencing needs the continuation's budget only on reachable results;
 * charges that agree on the calls a program makes give the same bound.
@@ -167,6 +168,12 @@ example : prog.MayCall true ∧ prog.CallsIn {a | prog.MayCall a} :=
 
 example (x : FreeM Two PUnit) : x.CallsIn {true} ↔ ∀ a, x.MayCall a → a = true :=
   callsIn_iff_forall_mayCall x
+
+/-- A count of one per call and a weight of two per call combine into a weighted count. -/
+example (x : FreeM Two PUnit) (h₁ : x.IsChargeBound (fun _ => (1 : ℕ)) 3)
+    (h₂ : x.IsChargeBound (fun _ => (2 : ℕ)) 6) :
+    x.IsChargeBound (fun _ => 1 + 5 • 2) (3 + 5 • 6) := by
+  simpa using h₁.add (h₂.nsmul 5)
 
 /-! ## Restricted answers -/
 

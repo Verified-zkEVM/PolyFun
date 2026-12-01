@@ -492,6 +492,27 @@ theorem IsChargeBound.sum {x : FreeM P α} {c : P.A → ι → ω} {B s : ι →
     · rw [hsum]; exact Finset.sum_le_sum fun i _ => h.1 i
     · rw [hsum]; exact ih b (h.2 b)
 
+/-- Bounds on two charges add to a bound on their sum. -/
+theorem IsChargeBound.add {x : FreeM P α} {c₁ c₂ : P.A → ω} {B₁ B₂ s₁ s₂ : ω}
+    (h₁ : IsChargeBound x c₁ B₁ s₁) (h₂ : IsChargeBound x c₂ B₂ s₂) :
+    IsChargeBound x (fun a => c₁ a + c₂ a) (B₁ + B₂) (s₁ + s₂) := by
+  let plus : ω × ω →+o ω :=
+    { toFun := fun p => p.1 + p.2
+      map_zero' := add_zero 0
+      map_add' := fun p q => add_add_add_comm p.1 q.1 p.2 q.2
+      monotone' := fun _ _ h => add_le_add (Prod.le_def.1 h).1 (Prod.le_def.1 h).2 }
+  exact (isChargeBound_prod_iff.2 ⟨h₁, h₂⟩).map plus
+
+/-- A bound on a charge scales to a bound on a multiple of the charge. -/
+theorem IsChargeBound.nsmul {x : FreeM P α} {c : P.A → ω} {B s : ω} (h : IsChargeBound x c B s)
+    (n : ℕ) : IsChargeBound x (fun a => n • c a) (n • B) (n • s) := by
+  let scale : ω →+o ω :=
+    { toFun := fun m => n • m
+      map_zero' := nsmul_zero n
+      map_add' := fun a b => nsmul_add a b n
+      monotone' := fun _ _ h => nsmul_le_nsmul_right h n }
+  exact h.map scale
+
 end Sum
 
 /-- Per-index budgets with unit charges are the subtractive per-index roll bound: a call at `a`
