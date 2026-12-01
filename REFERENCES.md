@@ -213,7 +213,8 @@ instantiation contract tracked in `docs/guides/open-systems.md`; probability and
 efficiency remain downstream obligations.
 
 Used in: `docs/guides/open-systems.md`, `PolyFun/Interaction/Open/GlobalSubroutine.lean`,
-`PolyFun/Interaction/Open/SecureEmulation.lean`.
+`PolyFun/Interaction/Open/SecureEmulation.lean`, `PolyFun/Interaction/Open/Indist.lean`,
+`PolyFun/Interaction/Open/Converter.lean`.
 
 ### Can20 — Canetti, *Universally Composable Security*
 
@@ -316,6 +317,38 @@ An axiomatic comparison between UC and robust compilation, including explicit
 interface and composition requirements and mechanized symbolic case studies.
 
 Used in: `docs/guides/open-systems.md`.
+
+### MR11 — Maurer and Renner, *Abstract Cryptography*
+
+Ueli Maurer and Renato Renner.
+*Abstract Cryptography*.
+Innovations in Computer Science (ICS 2011), Tsinghua University Press,
+pp. 1–21, 2011. URL: <https://crypto.ethz.ch/publications/files/MauRen11.pdf>.
+
+Constructive cryptography: a protocol constructs a resource from another when a
+converter attached to the ideal resource's adversary interface makes it
+indistinguishable from the real one. Converter emulation in
+`PolyFun/Interaction/Open/Converter.lean` has this shape over an abstract
+indistinguishability; the security notions remain downstream.
+
+Used in: `PolyFun/Interaction/Open/Converter.lean`, `docs/guides/open-systems.md`.
+
+### JSV96 — Joyal, Street, Verity, *Traced monoidal categories*
+
+André Joyal, Ross Street, and Dominic Verity.
+*Traced monoidal categories*.
+*Mathematical Proceedings of the Cambridge Philosophical Society* 119(3),
+pp. 447–468, 1996. DOI: <https://doi.org/10.1017/S0305004100074338>.
+
+The axioms of a trace on a symmetric monoidal category: naturality, dinaturality,
+vanishing, superposing and yanking. `OpenTheory.IsTraced` states some
+boundary-indexed analogues for `wire` and is not claimed to be a trace in this
+sense. In a traced category these axioms give the counterpart of the
+`par`/`wire` interchange law that parallel composition of converter emulations
+needs and that the `OpenTheory` ladder does not state.
+
+Used in: `PolyFun/Interaction/Open/OpenTheory.lean`,
+`PolyFun/Interaction/Open/Converter.lean`.
 
 ### FGMPS07 — Foster, Greenwald, Moore, Pierce, Schmitt, *Combinators for bidirectional tree transformations*
 
