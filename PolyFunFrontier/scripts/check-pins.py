@@ -1,81 +1,49 @@
 #!/usr/bin/env python3
-"""Check that PolyFunFrontier's pins agree with the cslib-frontier commit it requires.
-
-cslib-frontier publishes no tags and pins CSLib by commit, with Mathlib coming through CSLib. A
-package that requires it must use the same Lean toolchain and the same CSLib and Mathlib commits,
-or Lake builds cslib-frontier against versions it was never checked with. This script compares,
-offline, after `lake update` or `lake exe cache get` has materialized the dependencies:
-
-* `lakefile.toml` revisions against `lake-manifest.json` (no drift between the two files);
-* `lean-toolchain` against cslib-frontier's at the pinned commit;
-* every package both manifests list (CSLib, Mathlib and Mathlib's own dependencies) against
-  cslib-frontier's manifest.
-
-Run from anywhere: paths are resolved from this file's location.
-"""
+"""Check PolyFunFrontier's local parent, Git revisions and toolchain (Python 3.11+)."""
 
 import json
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
+import tomllib
 
-PACKAGE = Path(__file__).resolve().parent.parent
-FRONTIER = PACKAGE / ".lake" / "packages" / "cslib-frontier"
-PINNED = ("cslib-frontier", "cslib", "mathlib")
-# Packages this one owns and cslib-frontier does not list.
-OWN = {"PolyFun", "cslib-frontier"}
+from frontier_pins import entries, peer_errors
 
 
-def lakefile_revs(text):
-    revs = {}
-    for block in re.split(r"^\[\[require\]\]\s*$", text, flags=re.M)[1:]:
-        name = re.search(r'^name\s*=\s*"([^"]+)"', block, flags=re.M)
-        rev = re.search(r'^rev\s*=\s*"([^"]+)"', block, flags=re.M)
-        if name and rev:
-            revs[name.group(1)] = rev.group(1)
-    return revs
+PACKAGE = Path(__file__).resolve().parents[1]
+SOURCES = {
+    "cslib-frontier": "https://github.com/cslib-community/cslib-frontier",
+    "cslib": "https://github.com/leanprover/cslib",
+    "mathlib": "https://github.com/leanprover-community/mathlib4",
+}
 
 
-def manifest_revs(path):
-    # Lake writes names that are not Lean identifiers escaped, as in `«cslib-frontier»`.
-    data = json.loads(path.read_text())
-    return {p["name"].strip("«»"): p.get("rev") for p in data["packages"]}
-
-
-def main():
+def check(package):
+    config = tomllib.loads((package / "lakefile.toml").read_text())
+    declared = {r["name"]: r for r in config["require"]}
+    manifest = json.loads((package / "lake-manifest.json").read_text())
+    locked = entries(manifest)
+    parent = locked.get("PolyFun", {})
     errors = []
-    if not FRONTIER.is_dir():
-        print(f"error: {FRONTIER} is missing; run `lake update` or `lake exe cache get` first.",
-              file=sys.stderr)
-        return 2
-
-    declared = lakefile_revs((PACKAGE / "lakefile.toml").read_text())
-    ours = manifest_revs(PACKAGE / "lake-manifest.json")
-    theirs = manifest_revs(FRONTIER / "lake-manifest.json")
-
-    for name in PINNED:
-        if declared.get(name) != ours.get(name):
-            errors.append(f"lakefile.toml pins {name} at {declared.get(name)}, "
-                          f"but lake-manifest.json records {ours.get(name)}")
-
-    toolchain = (PACKAGE / "lean-toolchain").read_text().strip()
-    frontier_toolchain = (FRONTIER / "lean-toolchain").read_text().strip()
-    if toolchain != frontier_toolchain:
-        errors.append(f"lean-toolchain is {toolchain}, cslib-frontier's is {frontier_toolchain}")
-
-    for name in sorted((set(ours) & set(theirs)) - OWN):
-        if ours[name] != theirs[name]:
-            errors.append(f"{name} is at {ours[name]}, cslib-frontier's manifest has {theirs[name]}")
-
+    if (declared.get("PolyFun", {}).get("path") != ".."
+            or parent.get("type") != "path" or parent.get("dir") != ".."):
+        errors.append("PolyFun must resolve to the enclosing package at ..")
+    for name, url in SOURCES.items():
+        req = declared.get(name, {})
+        entry = locked.get(name, {})
+        rev = req.get("rev", "")
+        if (not re.fullmatch(r"[0-9a-f]{40}", rev) or req.get("git") != url
+                or entry.get("type") != "git" or entry.get("url") != url or entry.get("subDir")
+                or entry.get("rev") != rev or entry.get("inputRev") != rev):
+            errors.append(f"{name} must resolve from {url} at its declared full revision")
     if errors:
-        for e in errors:
-            print(f"error: {e}", file=sys.stderr)
-        print("Move the pins together with scripts/bump.sh <cslib-frontier commit>.", file=sys.stderr)
-        return 1
-    print(f"✓ PolyFunFrontier pins agree with cslib-frontier {ours['cslib-frontier'][:12]} "
-          f"({toolchain}, {len(set(ours) & set(theirs) - OWN)} shared packages)")
-    return 0
+        return errors
+    checkout = package / manifest["packagesDir"] / "cslib-frontier"
+    return peer_errors(locked, "cslib-frontier", checkout, (package / "lean-toolchain").read_text().strip())
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    errors = check(PACKAGE)
+    if errors:
+        sys.exit("\n".join(errors))
+    print("PolyFunFrontier pins match cslib-frontier")
