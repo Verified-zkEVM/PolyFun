@@ -106,4 +106,12 @@ expect_status 2 retired-baseline-flag \
 expect_status 2 retired-update-flag \
   lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --update-baseline
 
+expect_status 2 missing-root \
+  lake exe polyfun-axiomsweep --root NoSuchModule --check
+expect_status 2 unwritable-report \
+  lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
+    --out "$FIXTURE_TMP/no-such-dir/report.json"
+grep -q 'MutualRight' "$FIXTURE_TMP/tainted-check.log"
+grep -q 'directSorry' "$FIXTURE_TMP/tainted-check.log"
+
 echo "✓ Axiom sweep executable fixture matrix passed."
