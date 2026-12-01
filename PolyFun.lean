@@ -244,6 +244,8 @@ public import PolyFun.Interaction.Multiparty.Observation
 public import PolyFun.Interaction.Multiparty.ObservationProfile
 public import PolyFun.Interaction.Multiparty.Profile
 public import PolyFun.Interaction.Open.ActivationObservation
+public import PolyFun.Interaction.Open.Categorical.Backdoor
+public import PolyFun.Interaction.Open.Categorical.SecureEmulation
 public import PolyFun.Interaction.Open.Converter
 public import PolyFun.Interaction.Open.CorruptionModel
 public import PolyFun.Interaction.Open.Emulates
