@@ -4,22 +4,17 @@ on:
   push:
     branches: [main]
 
-concurrency:
-  group: github-pages
-  cancel-in-progress: true
-
 permissions:
   contents: read
-  id-token: write
-  pages: write
 
 jobs:
   docs:
-    name: Build and publish API docs
+    name: Build API docs
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: https://verified-zkevm.github.io/PolyFun/docs/
+    # A newer push to `main` supersedes a build in progress.
+    concurrency:
+      group: api-docs-build
+      cancel-in-progress: true
     steps:
       # Each Lake worker thread reserves a 1 GiB stack. On Ubuntu 26.04 adjacent stacks merge into
       # one mapping, which reached 73 GiB here. The default overcommit policy refuses to fork a
@@ -44,8 +39,56 @@ jobs:
             PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain
             --log-level=warning
 
-      - name: Build and publish documentation
-        id: docs
+      # The action copies the generated docs to `<homepage>/docs`. Without a Jekyll build
+      # (`build-page: false`) it would publish the whole `homepage` folder, so `homepage` names a
+      # staging folder rather than the Markdown guides in `docs/`. It builds the API docs only on
+      # `push` events.
+      - name: Build documentation
         uses: leanprover-community/docgen-action@10db47458f91456d87804787d3dfcd914b9a19e3 # main, 2026-08-08
         with:
           build-page: false
+          deploy: false
+          homepage: site
+
+      - name: Add the site root page
+        run: |
+          cat > site/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <title>PolyFun API reference</title>
+          <meta http-equiv="refresh" content="0; url=docs/">
+          <link rel="canonical" href="docs/">
+          </head>
+          <body>
+          <p><a href="docs/">PolyFun API reference</a></p>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  # Deploying in its own job gives GitHub time to list the uploaded artifact: a deploy started
+  # within a second of the upload, in the same job, sometimes found none (actions/deploy-pages#451).
+  # A failed deploy can also be rerun without rebuilding.
+  deploy:
+    name: Deploy API docs
+    needs: docs
+    runs-on: ubuntu-latest
+    # Deploys run in order and are never cancelled midway.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      pages: write
+    environment:
+      name: github-pages
+      url: https://verified-zkevm.github.io/PolyFun/docs/
+    steps:
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
