@@ -26,11 +26,13 @@ Coalgebra morphisms (`Coalg.Hom`) are the functional instances of this notion:
 `isSimulation_graph` shows the graph of a map commuting with the structure maps
 is a simulation, so morphisms preserve behaviour (`behavior_coalgHom`). The
 lax, existential counterpart between bare systems — matching concrete steps by
-a `StepRel` — is `DynSystem.ForwardSimulation` in
-`PolyFun/PFunctor/Dynamical/Refinement.lean`. The optional verification layer is
-`SafetySpec` / `SafetyRefinement`, which adds initial-state, assumption, and
-safety obligations. `ForwardSimulation.ofIsSimulation` embeds a synchronized
-simulation at the relation `StepRel.sync`.
+a `StepRel` — is the predicate `DynSystem.IsForwardSimulation` in
+`PolyFun/PFunctor/Dynamical/Refinement.lean`, bundled with its relation as
+`DynSystem.ForwardSimulation`. The optional verification layer is
+`SafetySpec` / `IsSafetyRefinement` / `SafetyRefinement`, which adds
+initial-state, assumption, and safety obligations.
+`IsSimulation.isForwardSimulation` shows that a synchronized simulation is a
+forward simulation at the relation `StepRel.sync`.
 -/
 
 @[expose] public section

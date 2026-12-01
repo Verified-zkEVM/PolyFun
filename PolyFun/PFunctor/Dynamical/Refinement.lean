@@ -11,22 +11,37 @@ public import PolyFun.PFunctor.Dynamical.Simulation
 /-!
 # Forward simulation and safety refinement between dynamical systems
 
-This file separates operational trace simulation from verification policy:
+This file separates operational trace simulation from verification policy. Each
+notion is a `Prop` predicate on a state relation, in the style of CSLib's
+`Cslib.LTS.IsSimulation`. Where the relation is used as data, to translate
+runs, a structure stores it with the predicate's conditions:
+`ForwardSimulation` holds a proof of `IsForwardSimulation`, and
+`SafetyRefinement` holds the four obligations of `IsSafetyRefinement` as
+separate fields.
 
-* `DynSystem.ForwardSimulation impl spec matchStep` contains only a state
-  relation and step preservation between bare dynamical systems.
+* `DynSystem.IsForwardSimulation impl spec matchStep R` says that `R` relates
+  states so that every implementation step is matched by a specification step
+  satisfying `matchStep`, with related successor states. `refl`, `comp` and
+  `weakenMatch` hold at this level.
+* `DynSystem.ForwardSimulation impl spec matchStep` bundles a state relation
+  `StateRel` with that property (`step`).
 * `ForwardSimulation.mapRun` is the induced translation of implementation runs
   into matching specification runs, with `stateRel_mapRun` / `match_mapRun` /
   `relUpTo_mapRun` / `rel_mapRun`.
-* `DynSystem.SafetyRefinement impl spec matchStep` extends that operational core
-  with initial-state coverage, assumption preservation, and safety reflection.
+* `DynSystem.IsSafetyRefinement impl spec matchStep R` adds to the forward
+  simulation property the initial-state coverage (`RelatesInitial`), assumption
+  preservation (`PreservesStatePred`) and safety reflection
+  (`ReflectsStatePred`) of `R`. `DynSystem.SafetyRefinement` stores a relation
+  with these four obligations; `SafetyRefinement.isSafetyRefinement` and
+  `SafetyRefinement.ofIsSafetyRefinement` convert between the two forms.
 * `ReverseSafetyRefinement` / `MutualSafetyRefinement` — the reversed and
-  two-way packagings, with reflexivity, symmetry, and transitivity operations.
+  two-way packagings, with reflexivity, symmetry, and transitivity operations,
+  and their predicates `IsReverseSafetyRefinement` / `IsMutualSafetyRefinement`.
   `weakenMatch` changes only the required endpoint step relation.
-* `ForwardSimulation.ofIsSimulation` — a step-synchronized simulation
+* `IsSimulation.isForwardSimulation` — a step-synchronized simulation
   (`DynSystem.IsSimulation`, the tight notion with the coinductive
   `behavior`-equality payoff) is a forward simulation at the synchronized step
-  relation `StepRel.sync`.
+  relation `StepRel.sync`. `ForwardSimulation.ofIsSimulation` bundles it.
 
 Instantiating the interface polynomial recovers the refinement layers of the
 concrete system notions built on `DynSystem`, such as concurrent processes.
@@ -43,13 +58,91 @@ namespace DynSystem
 variable {SImpl : Type u₁} {SSpec : Type u₂}
   {p : PFunctor.{uA, uB}} {q : PFunctor.{uA₂, uB₂}}
 
+/-! ## Relation-level obligations -/
+
+/-- Initial-state coverage along a relation: every implementation state
+selected by `initialImpl` is related by `R` to a specification state selected
+by `initialSpec`. -/
+def RelatesInitial (R : SImpl → SSpec → Prop)
+    (initialImpl : SImpl → Prop) (initialSpec : SSpec → Prop) : Prop :=
+  ∀ stImpl, initialImpl stImpl → ∃ stSpec, initialSpec stSpec ∧ R stImpl stSpec
+
+/-- Covariant preservation of state predicates along a relation. -/
+def PreservesStatePred (R : SImpl → SSpec → Prop)
+    (predImpl : SImpl → Prop) (predSpec : SSpec → Prop) : Prop :=
+  ∀ {stImpl stSpec}, R stImpl stSpec → predImpl stImpl → predSpec stSpec
+
+/-- Contravariant reflection of state predicates along a relation. -/
+def ReflectsStatePred (R : SImpl → SSpec → Prop)
+    (predImpl : SImpl → Prop) (predSpec : SSpec → Prop) : Prop :=
+  ∀ {stImpl stSpec}, R stImpl stSpec → predSpec stSpec → predImpl stImpl
+
 /-! ## Operational forward simulation -/
 
-/-- A trace-theoretic forward simulation between bare dynamical systems.
+/-- `IsForwardSimulation impl spec matchStep R`: the relation `R` is a
+trace-theoretic forward simulation between bare dynamical systems.
 
 Related implementation states can match every concrete implementation step by
-some related specification step, preserving both `matchStep` and the state
-relation. Initial states and semantic predicates are deliberately separate. -/
+some specification step that satisfies `matchStep` and leads to related
+states. This is the dynamical-system form of CSLib's `Cslib.LTS.IsSimulation`,
+with `matchStep` in place of label equality. Initial states and semantic
+predicates are deliberately separate; `IsSafetyRefinement` adds them. -/
+def IsForwardSimulation (impl : DynSystem SImpl p) (spec : DynSystem SSpec q)
+    (matchStep : StepRel impl spec) (R : SImpl → SSpec → Prop) : Prop :=
+  ∀ ⦃stImpl stSpec⦄, R stImpl stSpec →
+    ∀ dImpl : p.B (impl.expose stImpl),
+      ∃ dSpec : q.B (spec.expose stSpec),
+        matchStep ⟨stImpl, dImpl⟩ ⟨stSpec, dSpec⟩ ∧
+          R (impl.update stImpl dImpl) (spec.update stSpec dSpec)
+
+namespace IsForwardSimulation
+
+variable {impl : DynSystem SImpl p} {spec : DynSystem SSpec q}
+
+/-- Equality is a forward simulation of `system` by itself, provided that
+`matchStep` relates each concrete step to itself. -/
+protected theorem refl {S : Type u} (system : DynSystem S p)
+    (matchStep : StepRel system system := ⊤)
+    (hmatch : ∀ step : system.Step, matchStep step step) :
+    IsForwardSimulation system system matchStep Eq := by
+  rintro st _ rfl d
+  exact ⟨d, hmatch ⟨st, d⟩, rfl⟩
+
+/-- Weaken the required step relation of a forward simulation. The state
+relation is unchanged. -/
+theorem weakenMatch {matchStrong matchWeak : StepRel impl spec}
+    {R : SImpl → SSpec → Prop}
+    (h : IsForwardSimulation impl spec matchStrong R)
+    (hmatch : ∀ stepImpl stepSpec, matchStrong stepImpl stepSpec →
+      matchWeak stepImpl stepSpec) :
+    IsForwardSimulation impl spec matchWeak R := by
+  intro stImpl stSpec hrel dImpl
+  obtain ⟨dSpec, hstep, hnext⟩ := h hrel dImpl
+  exact ⟨dSpec, hmatch _ _ hstep, hnext⟩
+
+/-- Forward simulations compose through the relational composite of their state
+relations, at the relational composite of their step relations. -/
+protected theorem comp {STarget : Type u₃} {r : PFunctor.{uA₃, uB₃}}
+    {middle : DynSystem SSpec q} {target : DynSystem STarget r}
+    {matchFirst : StepRel impl middle}
+    {matchSecond : StepRel middle target}
+    {RFirst : SImpl → SSpec → Prop} {RSecond : SSpec → STarget → Prop}
+    (second : IsForwardSimulation middle target matchSecond RSecond)
+    (first : IsForwardSimulation impl middle matchFirst RFirst) :
+    IsForwardSimulation impl target (StepRel.comp matchFirst matchSecond)
+      (Relation.Comp RFirst RSecond) := by
+  rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ dImpl
+  obtain ⟨dMiddle, hMatchFirst, hFirst'⟩ := first hFirst dImpl
+  obtain ⟨dTarget, hMatchSecond, hSecond'⟩ := second hSecond dMiddle
+  exact ⟨dTarget, ⟨⟨stMiddle, dMiddle⟩, hMatchFirst, hMatchSecond⟩,
+    ⟨middle.update stMiddle dMiddle, hFirst', hSecond'⟩⟩
+
+end IsForwardSimulation
+
+/-- A forward simulation bundled with its state relation: the data that
+`ForwardSimulation.mapRun` uses to translate implementation runs into matching
+specification runs. The predicate on a given relation is
+`IsForwardSimulation`. -/
 -- The state universes (`u₁`, `u₂`) and the interface universes are independent.
 structure ForwardSimulation (impl : DynSystem SImpl p) (spec : DynSystem SSpec q)
     (matchStep : StepRel impl spec := ⊤) where
@@ -57,12 +150,7 @@ structure ForwardSimulation (impl : DynSystem SImpl p) (spec : DynSystem SSpec q
   StateRel : SImpl → SSpec → Prop
   /-- Every implementation step has a matching specification step that
   preserves the state relation. -/
-  step :
-    ∀ {stImpl stSpec}, StateRel stImpl stSpec →
-      ∀ dImpl : p.B (impl.expose stImpl),
-        ∃ dSpec : q.B (spec.expose stSpec),
-          matchStep ⟨stImpl, dImpl⟩ ⟨stSpec, dSpec⟩ ∧
-            StateRel (impl.update stImpl dImpl) (spec.update stSpec dSpec)
+  step : IsForwardSimulation impl spec matchStep StateRel
 
 namespace ForwardSimulation
 
@@ -71,51 +159,161 @@ variable {impl : DynSystem SImpl p} {spec : DynSystem SSpec q}
 
 /-- Initial-state coverage by a forward simulation: every implementation state
 selected by `initialImpl` is related to a specification state selected by
-`initialSpec`. -/
+`initialSpec`. This is `DynSystem.RelatesInitial` at `sim.StateRel`. -/
+@[deprecated DynSystem.RelatesInitial +typeChanged (since := "2026-12-01")]
 def RelatesInitial (sim : ForwardSimulation impl spec matchStep)
     (initialImpl : SImpl → Prop) (initialSpec : SSpec → Prop) : Prop :=
-  ∀ stImpl, initialImpl stImpl →
-    ∃ stSpec, initialSpec stSpec ∧ sim.StateRel stImpl stSpec
+  DynSystem.RelatesInitial sim.StateRel initialImpl initialSpec
 
-/-- Covariant preservation of state predicates along the simulation relation. -/
+/-- Covariant preservation of state predicates along the simulation relation:
+`DynSystem.PreservesStatePred` at `sim.StateRel`. -/
+@[deprecated DynSystem.PreservesStatePred +typeChanged (since := "2026-12-01")]
 def PreservesStatePred (sim : ForwardSimulation impl spec matchStep)
     (predImpl : SImpl → Prop) (predSpec : SSpec → Prop) : Prop :=
-  ∀ {stImpl stSpec}, sim.StateRel stImpl stSpec → predImpl stImpl → predSpec stSpec
+  DynSystem.PreservesStatePred sim.StateRel predImpl predSpec
 
-/-- Contravariant reflection of state predicates along the simulation relation. -/
+/-- Contravariant reflection of state predicates along the simulation relation:
+`DynSystem.ReflectsStatePred` at `sim.StateRel`. -/
+@[deprecated DynSystem.ReflectsStatePred +typeChanged (since := "2026-12-01")]
 def ReflectsStatePred (sim : ForwardSimulation impl spec matchStep)
     (predImpl : SImpl → Prop) (predSpec : SSpec → Prop) : Prop :=
-  ∀ {stImpl stSpec}, sim.StateRel stImpl stSpec → predSpec stSpec → predImpl stImpl
+  DynSystem.ReflectsStatePred sim.StateRel predImpl predSpec
 
 end ForwardSimulation
 
-/-- `SafetyRefinement impl spec matchStep` is a forward simulation from the
-implementation system `impl` to the specification system `spec`:
+/-! ## Safety refinement -/
+
+/-- `IsSafetyRefinement impl spec matchStep R`: the relation `R` is a forward
+simulation from the implementation system `impl` to the specification system
+`spec`, and
 
 * every initial implementation state is related to some initial specification
   state;
 * assumptions are preserved from implementation to specification;
-* every implementation direction can be matched by some specification
-  direction satisfying `matchStep`;
 * related safe specification states imply safe implementation states.
 
 The parameter `matchStep` determines what behavioral information the
 simulation preserves at each step: choosing different `StepRel`s recovers
 event-preserving, ticket-preserving, or observation-preserving refinements. -/
 -- The state universes (`u₁`, `u₂`) and the interface universes are independent.
+structure IsSafetyRefinement (impl : SafetySpec.{u₁} p) (spec : SafetySpec.{u₂} q)
+    (matchStep : StepRel impl.toDynSystem spec.toDynSystem)
+    (R : impl.State → spec.State → Prop) : Prop where
+  /-- Every implementation direction can be matched by some specification
+  direction satisfying `matchStep`, preserving `R`. -/
+  step : IsForwardSimulation impl.toDynSystem spec.toDynSystem matchStep R
+  /-- Every initial implementation state is related to an initial
+  specification state. -/
+  init : RelatesInitial R impl.Init spec.Init
+  /-- Ambient assumptions transfer from related implementation states to
+  specification states. -/
+  assumptions : PreservesStatePred R impl.Assumptions spec.Assumptions
+  /-- Safety reflects from related specification states to implementation
+  states. -/
+  safe : ReflectsStatePred R impl.Safe spec.Safe
+
+namespace IsSafetyRefinement
+
+variable {impl : SafetySpec.{u₁} p} {spec : SafetySpec.{u₂} q}
+
+/-- Equality is a safety refinement of `system` by itself, provided that
+`matchStep` relates each concrete step to itself. -/
+protected theorem refl (system : SafetySpec.{u} p)
+    (matchStep : StepRel system.toDynSystem system.toDynSystem := ⊤)
+    (hmatch : ∀ step : system.toDynSystem.Step, matchStep step step) :
+    IsSafetyRefinement system system matchStep Eq where
+  step := IsForwardSimulation.refl system.toDynSystem matchStep hmatch
+  init st hst := ⟨st, hst, rfl⟩
+  assumptions
+    | rfl, h => h
+  safe
+    | rfl, h => h
+
+/-- Weaken the required step relation of a safety refinement. The state
+relation and the verification-policy obligations are unchanged. -/
+theorem weakenMatch
+    {matchStrong matchWeak : StepRel impl.toDynSystem spec.toDynSystem}
+    {R : impl.State → spec.State → Prop}
+    (h : IsSafetyRefinement impl spec matchStrong R)
+    (hmatch : ∀ stepImpl stepSpec, matchStrong stepImpl stepSpec →
+      matchWeak stepImpl stepSpec) :
+    IsSafetyRefinement impl spec matchWeak R where
+  step := h.step.weakenMatch hmatch
+  init := h.init
+  assumptions := h.assumptions
+  safe := h.safe
+
+/-- Safety refinements compose through the relational composite of their state
+relations, at the relational composite of their step relations. -/
+protected theorem comp {r : PFunctor.{uA₃, uB₃}} {middle : SafetySpec.{u₂} q}
+    {target : SafetySpec.{u₃} r}
+    {matchFirst : StepRel impl.toDynSystem middle.toDynSystem}
+    {matchSecond : StepRel middle.toDynSystem target.toDynSystem}
+    {RFirst : impl.State → middle.State → Prop}
+    {RSecond : middle.State → target.State → Prop}
+    (second : IsSafetyRefinement middle target matchSecond RSecond)
+    (first : IsSafetyRefinement impl middle matchFirst RFirst) :
+    IsSafetyRefinement impl target (StepRel.comp matchFirst matchSecond)
+      (Relation.Comp RFirst RSecond) where
+  step := second.step.comp first.step
+  init stImpl hinit := by
+    obtain ⟨stMiddle, hMiddleInit, hFirst⟩ := first.init stImpl hinit
+    obtain ⟨stTarget, hTargetInit, hSecond⟩ := second.init stMiddle hMiddleInit
+    exact ⟨stTarget, hTargetInit, stMiddle, hFirst, hSecond⟩
+  assumptions := by
+    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hAssumptions
+    exact second.assumptions hSecond (first.assumptions hFirst hAssumptions)
+  safe := by
+    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hSafe
+    exact first.safe hFirst (second.safe hSecond hSafe)
+
+end IsSafetyRefinement
+
+/-- `SafetyRefinement impl spec matchStep` bundles a state relation `StateRel`
+with the four obligations of `IsSafetyRefinement`, stored as separate fields. It
+extends the forward simulation, whose `step` field is the first obligation,
+with initial-state coverage, assumption preservation, and safety reflection
+along `StateRel`.
+
+`SafetyRefinement.isSafetyRefinement` reassembles the fields into the
+predicate, and `SafetyRefinement.ofIsSafetyRefinement` builds a safety
+refinement from a proof of it. -/
+-- The state universes (`u₁`, `u₂`) and the interface universes are independent.
 structure SafetyRefinement (impl : SafetySpec.{u₁} p) (spec : SafetySpec.{u₂} q)
     (matchStep : StepRel impl.toDynSystem spec.toDynSystem := ⊤)
     extends ForwardSimulation impl.toDynSystem spec.toDynSystem matchStep where
   /-- Every initial implementation state is related to an initial
   specification state. -/
-  init : toForwardSimulation.RelatesInitial impl.Init spec.Init
+  init : RelatesInitial StateRel impl.Init spec.Init
   /-- Ambient assumptions transfer from related implementation states to
   specification states. -/
-  assumptions :
-    toForwardSimulation.PreservesStatePred impl.Assumptions spec.Assumptions
+  assumptions : PreservesStatePred StateRel impl.Assumptions spec.Assumptions
   /-- Safety reflects from related specification states to implementation
   states. -/
-  safe : toForwardSimulation.ReflectsStatePred impl.Safe spec.Safe
+  safe : ReflectsStatePred StateRel impl.Safe spec.Safe
+
+namespace SafetyRefinement
+
+variable {impl : SafetySpec.{u₁} p} {spec : SafetySpec.{u₂} q}
+  {matchStep : StepRel impl.toDynSystem spec.toDynSystem}
+
+/-- The state relation of a safety refinement satisfies `IsSafetyRefinement`. -/
+theorem isSafetyRefinement (sim : SafetyRefinement impl spec matchStep) :
+    IsSafetyRefinement impl spec matchStep sim.StateRel :=
+  ⟨sim.step, sim.init, sim.assumptions, sim.safe⟩
+
+/-- The safety refinement with state relation `R`, built from a proof that `R`
+satisfies `IsSafetyRefinement`. -/
+def ofIsSafetyRefinement {R : impl.State → spec.State → Prop}
+    (h : IsSafetyRefinement impl spec matchStep R) :
+    SafetyRefinement impl spec matchStep where
+  StateRel := R
+  step := h.step
+  init := h.init
+  assumptions := h.assumptions
+  safe := h.safe
+
+end SafetyRefinement
 
 namespace ForwardSimulation
 
@@ -129,9 +327,8 @@ def refl {S : Type u} (system : DynSystem S p)
     (matchStep : StepRel system system := ⊤)
     (hmatch : ∀ step : system.Step, matchStep step step) :
     ForwardSimulation system system matchStep where
-  StateRel st₁ st₂ := st₁ = st₂
-  step
-    | rfl, d => ⟨d, hmatch ⟨_, d⟩, rfl⟩
+  StateRel := Eq
+  step := IsForwardSimulation.refl system matchStep hmatch
 
 /-- The identity simulation using the permissive step relation. -/
 def reflTop {S : Type u} (system : DynSystem S p) : ForwardSimulation system system ⊤ :=
@@ -146,12 +343,11 @@ def weakenMatch
       matchWeak stepImpl stepSpec) :
     ForwardSimulation impl spec matchWeak where
   StateRel := sim.StateRel
-  step hrel dImpl := by
-    obtain ⟨dSpec, hstep, hnext⟩ := sim.step hrel dImpl
-    exact ⟨dSpec, hmatch _ _ hstep, hnext⟩
+  step := sim.step.weakenMatch hmatch
 
-/-- Composition of forward simulations. The intermediate state retained by the
-composite relation is the witness needed to compose the two step simulations. -/
+/-- Composition of forward simulations. The composite state relation is the
+relational composite `Relation.Comp first.StateRel second.StateRel`, whose
+intermediate state is the witness needed to compose the two step simulations. -/
 def comp {STarget : Type u₃} {r : PFunctor.{uA₃, uB₃}}
     {middle : DynSystem SSpec q} {target : DynSystem STarget r}
     {matchFirst : StepRel impl middle}
@@ -159,14 +355,8 @@ def comp {STarget : Type u₃} {r : PFunctor.{uA₃, uB₃}}
     (second : ForwardSimulation middle target matchSecond)
     (first : ForwardSimulation impl middle matchFirst) :
     ForwardSimulation impl target (StepRel.comp matchFirst matchSecond) where
-  StateRel stImpl stTarget :=
-    ∃ stMiddle, first.StateRel stImpl stMiddle ∧ second.StateRel stMiddle stTarget
-  step := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ dImpl
-    obtain ⟨dMiddle, hMatchFirst, hFirst'⟩ := first.step hFirst dImpl
-    obtain ⟨dTarget, hMatchSecond, hSecond'⟩ := second.step hSecond dMiddle
-    exact ⟨dTarget, ⟨⟨stMiddle, dMiddle⟩, hMatchFirst, hMatchSecond⟩,
-      ⟨middle.update stMiddle dMiddle, hFirst', hSecond'⟩⟩
+  StateRel := Relation.Comp first.StateRel second.StateRel
+  step := second.step.comp first.step
 
 /-- Choose the matching specification direction for one implementation
 direction: the specification-side step selected by the simulation for the
@@ -322,13 +512,8 @@ concrete step to itself. -/
 def refl (system : SafetySpec.{u} p)
     (matchStep : StepRel system.toDynSystem system.toDynSystem := ⊤)
     (hmatch : ∀ step : system.toDynSystem.Step, matchStep step step) :
-    SafetyRefinement system system matchStep where
-  toForwardSimulation := ForwardSimulation.refl system.toDynSystem matchStep hmatch
-  init st hst := ⟨st, hst, rfl⟩
-  assumptions
-    | rfl, h => h
-  safe
-    | rfl, h => h
+    SafetyRefinement system system matchStep :=
+  ofIsSafetyRefinement (IsSafetyRefinement.refl system matchStep hmatch)
 
 /-- The identity safety refinement using the permissive step relation. -/
 def reflTop (system : SafetySpec.{u} p) : SafetyRefinement system system ⊤ :=
@@ -341,32 +526,19 @@ def weakenMatch
     (sim : SafetyRefinement impl spec matchStrong)
     (hmatch : ∀ stepImpl stepSpec, matchStrong stepImpl stepSpec →
       matchWeak stepImpl stepSpec) :
-    SafetyRefinement impl spec matchWeak where
-  toForwardSimulation := sim.toForwardSimulation.weakenMatch hmatch
-  init := sim.init
-  assumptions := sim.assumptions
-  safe := sim.safe
+    SafetyRefinement impl spec matchWeak :=
+  ofIsSafetyRefinement (sim.isSafetyRefinement.weakenMatch hmatch)
 
 /-- Composition of safety refinements, using ordinary relational composition
-on their concrete-step relations. -/
+on their state relations and on their concrete-step relations. -/
 def comp {r : PFunctor.{uA₃, uB₃}} {middle : SafetySpec.{u₂} q}
     {target : SafetySpec.{u₃} r}
     {matchFirst : StepRel impl.toDynSystem middle.toDynSystem}
     {matchSecond : StepRel middle.toDynSystem target.toDynSystem}
     (second : SafetyRefinement middle target matchSecond)
     (first : SafetyRefinement impl middle matchFirst) :
-    SafetyRefinement impl target (StepRel.comp matchFirst matchSecond) where
-  toForwardSimulation := second.toForwardSimulation.comp first.toForwardSimulation
-  init stImpl hinit := by
-    obtain ⟨stMiddle, hMiddleInit, hFirst⟩ := first.init stImpl hinit
-    obtain ⟨stTarget, hTargetInit, hSecond⟩ := second.init stMiddle hMiddleInit
-    exact ⟨stTarget, hTargetInit, stMiddle, hFirst, hSecond⟩
-  assumptions := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hAssumptions
-    exact second.assumptions hSecond (first.assumptions hFirst hAssumptions)
-  safe := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hSafe
-    exact first.safe hFirst (second.safe hSecond hSafe)
+    SafetyRefinement impl target (StepRel.comp matchFirst matchSecond) :=
+  ofIsSafetyRefinement (second.isSafetyRefinement.comp first.isSafetyRefinement)
 
 /-! Forwarding abbreviations preserve the existing dot-notation while making
 the operational ownership of the run-translation API explicit. -/
@@ -517,6 +689,99 @@ abbrev ReverseSafetyRefinement (impl : SafetySpec.{u₁} p) (spec : SafetySpec.{
     (matchStep : StepRel impl.toDynSystem spec.toDynSystem := ⊤) :=
   SafetyRefinement spec impl (StepRel.reverse matchStep)
 
+/-- `IsReverseSafetyRefinement impl spec matchStep R`: the relation `R` from
+`spec` states to `impl` states is a safety refinement from `spec` to `impl`,
+with the step-matching relation reversed. It is the predicate form of
+`ReverseSafetyRefinement`. -/
+abbrev IsReverseSafetyRefinement (impl : SafetySpec.{u₁} p) (spec : SafetySpec.{u₂} q)
+    (matchStep : StepRel impl.toDynSystem spec.toDynSystem)
+    (R : spec.State → impl.State → Prop) : Prop :=
+  IsSafetyRefinement spec impl (StepRel.reverse matchStep) R
+
+/-- `IsMutualSafetyRefinement left right matchForth matchBack RForth RBack`:
+`RForth` is a safety refinement from `left` to `right` under `matchForth`, and
+`RBack` is one from `right` to `left` under `matchBack`. The two relations are
+independent, so this is mutual refinement, not a coalgebraic bisimulation. -/
+-- The state universes and the interface universes are independent.
+structure IsMutualSafetyRefinement (left : SafetySpec.{u₁} p) (right : SafetySpec.{u₂} q)
+    (matchForth : StepRel left.toDynSystem right.toDynSystem)
+    (matchBack : StepRel right.toDynSystem left.toDynSystem)
+    (RForth : left.State → right.State → Prop)
+    (RBack : right.State → left.State → Prop) : Prop where
+  /-- `RForth` is a safety refinement from `left` to `right` under `matchForth`. -/
+  forth : IsSafetyRefinement left right matchForth RForth
+  /-- `RBack` is a safety refinement from `right` to `left` under `matchBack`. -/
+  back : IsSafetyRefinement right left matchBack RBack
+
+namespace IsMutualSafetyRefinement
+
+variable {left : SafetySpec.{u₁} p} {right : SafetySpec.{u₂} q}
+  {matchForth : StepRel left.toDynSystem right.toDynSystem}
+  {matchBack : StepRel right.toDynSystem left.toDynSystem}
+  {RForth : left.State → right.State → Prop} {RBack : right.State → left.State → Prop}
+
+/-- Swap the two sides of a mutual safety refinement. -/
+protected theorem symm
+    (h : IsMutualSafetyRefinement left right matchForth matchBack RForth RBack) :
+    IsMutualSafetyRefinement right left matchBack matchForth RBack RForth :=
+  ⟨h.back, h.forth⟩
+
+/-- Weaken the required forward and backward step relations. Both state
+relations and their verification-policy obligations are unchanged. -/
+theorem weakenMatch
+    {matchForthWeak : StepRel left.toDynSystem right.toDynSystem}
+    {matchBackWeak : StepRel right.toDynSystem left.toDynSystem}
+    (h : IsMutualSafetyRefinement left right matchForth matchBack RForth RBack)
+    (hForth : ∀ stepLeft stepRight, matchForth stepLeft stepRight →
+      matchForthWeak stepLeft stepRight)
+    (hBack : ∀ stepRight stepLeft, matchBack stepRight stepLeft →
+      matchBackWeak stepRight stepLeft) :
+    IsMutualSafetyRefinement left right matchForthWeak matchBackWeak RForth RBack :=
+  ⟨h.forth.weakenMatch hForth, h.back.weakenMatch hBack⟩
+
+/-- Equality in both directions is a mutual safety refinement of `system` by
+itself, provided that both step relations relate every direction to itself. -/
+protected theorem refl (system : SafetySpec.{u} p)
+    (matchForth : StepRel system.toDynSystem system.toDynSystem := ⊤)
+    (matchBack : StepRel system.toDynSystem system.toDynSystem :=
+      StepRel.reverse matchForth)
+    (hForth : ∀ step : system.toDynSystem.Step, matchForth step step)
+    (hBack : ∀ step : system.toDynSystem.Step, matchBack step step) :
+    IsMutualSafetyRefinement system system matchForth matchBack Eq Eq :=
+  ⟨.refl system matchForth hForth, .refl system matchBack hBack⟩
+
+/-- Compose mutual safety refinements through the relational composites of
+their state relations. The composed forward and backward step relations must
+imply the relations required by the endpoints. -/
+protected theorem trans {r : PFunctor.{uA₃, uB₃}}
+    {middle : SafetySpec.{u₂} q} {target : SafetySpec.{u₃} r}
+    {matchLeftMiddle : StepRel left.toDynSystem middle.toDynSystem}
+    {matchMiddleLeft : StepRel middle.toDynSystem left.toDynSystem}
+    {matchMiddleTarget : StepRel middle.toDynSystem target.toDynSystem}
+    {matchTargetMiddle : StepRel target.toDynSystem middle.toDynSystem}
+    {matchLeftTarget : StepRel left.toDynSystem target.toDynSystem}
+    {matchTargetLeft : StepRel target.toDynSystem left.toDynSystem}
+    {RLeftMiddle : left.State → middle.State → Prop}
+    {RMiddleLeft : middle.State → left.State → Prop}
+    {RMiddleTarget : middle.State → target.State → Prop}
+    {RTargetMiddle : target.State → middle.State → Prop}
+    (first : IsMutualSafetyRefinement left middle matchLeftMiddle matchMiddleLeft
+      RLeftMiddle RMiddleLeft)
+    (second : IsMutualSafetyRefinement middle target matchMiddleTarget matchTargetMiddle
+      RMiddleTarget RTargetMiddle)
+    (hForth : ∀ stepLeft stepTarget,
+      StepRel.comp matchLeftMiddle matchMiddleTarget stepLeft stepTarget →
+        matchLeftTarget stepLeft stepTarget)
+    (hBack : ∀ stepTarget stepLeft,
+      StepRel.comp matchTargetMiddle matchMiddleLeft stepTarget stepLeft →
+        matchTargetLeft stepTarget stepLeft) :
+    IsMutualSafetyRefinement left target matchLeftTarget matchTargetLeft
+      (Relation.Comp RLeftMiddle RMiddleTarget) (Relation.Comp RTargetMiddle RMiddleLeft) :=
+  ⟨(second.forth.comp first.forth).weakenMatch hForth,
+    (first.back.comp second.back).weakenMatch hBack⟩
+
+end IsMutualSafetyRefinement
+
 /-- `MutualSafetyRefinement left right matchForth matchBack` packages one forward
 simulation in each direction between `left` and `right`. By default, the
 backward step-matching relation is the reversal of the forward one.
@@ -539,6 +804,23 @@ namespace MutualSafetyRefinement
 variable {left : SafetySpec.{u₁} p} {right : SafetySpec.{u₂} q}
   {matchForth : StepRel left.toDynSystem right.toDynSystem}
   {matchBack : StepRel right.toDynSystem left.toDynSystem}
+
+/-- The two state relations of a mutual safety refinement satisfy
+`IsMutualSafetyRefinement`. -/
+theorem isMutualSafetyRefinement
+    (both : MutualSafetyRefinement left right matchForth matchBack) :
+    IsMutualSafetyRefinement left right matchForth matchBack
+      both.forth.StateRel both.back.StateRel :=
+  ⟨both.forth.isSafetyRefinement, both.back.isSafetyRefinement⟩
+
+/-- The mutual safety refinement with state relations `RForth` and `RBack`,
+built from a proof that they satisfy `IsMutualSafetyRefinement`. -/
+def ofIsMutualSafetyRefinement
+    {RForth : left.State → right.State → Prop} {RBack : right.State → left.State → Prop}
+    (h : IsMutualSafetyRefinement left right matchForth matchBack RForth RBack) :
+    MutualSafetyRefinement left right matchForth matchBack where
+  forth := SafetyRefinement.ofIsSafetyRefinement h.forth
+  back := SafetyRefinement.ofIsSafetyRefinement h.back
 
 /-- Swap the two sides of a mutual safety refinement. -/
 def symm (both : MutualSafetyRefinement left right matchForth matchBack) :
@@ -602,17 +884,39 @@ end MutualSafetyRefinement
 
 /-! ## Step-synchronized simulations as forward simulations -/
 
+/-- A synchronized same-interface simulation is a forward simulation at
+`StepRel.sync`. The converse fails: a forward simulation at `StepRel.sync` may
+relate states that expose different positions, provided neither position has a
+direction. -/
+theorem IsSimulation.isForwardSimulation
+    {D₁ : DynSystem SImpl p} {D₂ : DynSystem SSpec p}
+    {R : SImpl → SSpec → Prop}
+    (hsim : IsSimulation D₁ D₂ R) :
+    IsForwardSimulation D₁ D₂ (StepRel.sync D₁ D₂) R := fun _ _ h d₁ =>
+  ⟨hsim.expose_eq h ▸ d₁, ⟨hsim.expose_eq h, (eqRec_heq _ _).symm⟩,
+    hsim.update_rel h d₁⟩
+
+/-- A synchronized simulation that relates initial states, preserves
+assumptions, and reflects safety is a safety refinement at `StepRel.sync`. -/
+theorem IsSimulation.isSafetyRefinement
+    {S₁ : SafetySpec.{u₁} p} {S₂ : SafetySpec.{u₂} p}
+    {R : S₁.State → S₂.State → Prop}
+    (hsim : IsSimulation S₁.toDynSystem S₂.toDynSystem R)
+    (hinit : RelatesInitial R S₁.Init S₂.Init)
+    (hassumptions : PreservesStatePred R S₁.Assumptions S₂.Assumptions)
+    (hsafe : ReflectsStatePred R S₁.Safe S₂.Safe) :
+    IsSafetyRefinement S₁ S₂ (StepRel.sync S₁.toDynSystem S₂.toDynSystem) R :=
+  ⟨hsim.isForwardSimulation, hinit, hassumptions, hsafe⟩
+
 /-- A synchronized same-interface simulation induces an operational forward
-simulation at `StepRel.sync`. -/
+simulation at `StepRel.sync`, with state relation `R`. -/
 def ForwardSimulation.ofIsSimulation
     {D₁ : DynSystem SImpl p} {D₂ : DynSystem SSpec p}
     {R : SImpl → SSpec → Prop}
     (hsim : IsSimulation D₁ D₂ R) :
     ForwardSimulation D₁ D₂ (StepRel.sync D₁ D₂) where
   StateRel := R
-  step h d₁ :=
-    ⟨hsim.expose_eq h ▸ d₁, ⟨hsim.expose_eq h, (eqRec_heq _ _).symm⟩,
-      hsim.update_rel h d₁⟩
+  step := hsim.isForwardSimulation
 
 /-- Lift a synchronized simulation to a safety refinement by supplying the
 three verification-policy preservation properties separately. -/
@@ -624,11 +928,8 @@ def SafetyRefinement.ofIsSimulation
     (hassumptions : ∀ {st₁ st₂}, R st₁ st₂ →
       S₁.Assumptions st₁ → S₂.Assumptions st₂)
     (hsafe : ∀ {st₁ st₂}, R st₁ st₂ → S₂.Safe st₂ → S₁.Safe st₁) :
-    SafetyRefinement S₁ S₂ (StepRel.sync S₁.toDynSystem S₂.toDynSystem) where
-  toForwardSimulation := ForwardSimulation.ofIsSimulation hsim
-  init := hinit
-  assumptions := hassumptions
-  safe := hsafe
+    SafetyRefinement S₁ S₂ (StepRel.sync S₁.toDynSystem S₂.toDynSystem) :=
+  SafetyRefinement.ofIsSafetyRefinement (hsim.isSafetyRefinement hinit hassumptions hsafe)
 
 end DynSystem
 

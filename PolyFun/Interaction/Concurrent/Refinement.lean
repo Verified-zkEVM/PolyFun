@@ -20,7 +20,11 @@ The process-level refinement notion for the dynamic concurrent core:
 generic dynamical-system forward simulation
 `PFunctor.DynSystem.SafetyRefinement` at the step polynomial, with the
 step-matching relation ranging over complete step paths
-(`ProcessOver.StepRel`).
+(`ProcessOver.StepRel`). `Refinement.IsSafetyRefinement` is its `Prop`
+predicate on a relation between process states, the generic
+`PFunctor.DynSystem.IsSafetyRefinement`; the generic
+`SafetyRefinement.isSafetyRefinement` and `SafetyRefinement.ofIsSafetyRefinement`
+convert between the two forms.
 
 It captures the usual implementation/specification picture:
 
@@ -79,6 +83,21 @@ abbrev SafetyRefinement
       ProcessOver.StepRel impl.toProcess spec.toProcess :=
         ⊤) :=
   PFunctor.DynSystem.SafetyRefinement impl spec matchStep
+
+/--
+`IsSafetyRefinement impl spec matchStep R`: the relation `R` between
+implementation and specification process states satisfies the obligations of
+`SafetyRefinement impl spec matchStep`. It is the generic
+`PFunctor.DynSystem.IsSafetyRefinement` at the step polynomial.
+-/
+abbrev IsSafetyRefinement
+    {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}
+    {Δ : Interaction.TypeTree.Node.Context.{w, w₃}}
+    (impl : ProcessOver.SafetySpec Γ)
+    (spec : ProcessOver.SafetySpec Δ)
+    (matchStep : ProcessOver.StepRel impl.toProcess spec.toProcess)
+    (R : impl.Proc → spec.Proc → Prop) : Prop :=
+  PFunctor.DynSystem.IsSafetyRefinement impl spec matchStep R
 
 namespace SafetyRefinement
 

@@ -94,7 +94,12 @@ so it is the clearest upstream contribution candidate. See
 `p`-coalgebra. `DynSystem.ObsEq` is equality of those behaviour trees.
 `DynSystem.IsSimulation` is the synchronized, polynomial-specific relation:
 related states expose the same position and remain related after every
-direction.
+direction. `DynSystem.IsForwardSimulation impl spec matchStep R` is the lax
+form, in the shape of cslib's `IsSimulation`. Each implementation step is
+matched by some specification step related by `matchStep`, a relation on
+concrete steps that takes the place of label equality.
+`IsSimulation.isForwardSimulation` embeds the synchronized notion at
+`StepRel.sync`.
 
 `Dynamical/Bisimulation.lean` supplies an adapter:
 
