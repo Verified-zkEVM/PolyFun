@@ -500,7 +500,7 @@ def loopSim :
   StateRel _ _ := True
   init p hp := ⟨p, hp, trivial⟩
   assumptions _ _ := trivial
-  step _
+  step _ _ _
     | ⟨b, tail⟩ => ⟨⟨b, tail⟩, rfl, trivial⟩
   safe _ _ := trivial
 
@@ -517,7 +517,7 @@ def loopObsSimBob :
   StateRel _ _ := True
   init p hp := ⟨p, hp, trivial⟩
   assumptions _ _ := trivial
-  step _
+  step _ _ _
     | ⟨b, tail⟩ => ⟨⟨b, tail⟩, rfl, trivial⟩
   safe _ _ := trivial
 
@@ -543,6 +543,25 @@ def loopObsMutualBob :
       (Observation.Process.StepRel.byObservation Party.bob) where
   forth := loopObsSimBob
   back := loopObsSimBob
+
+/-! The process-level predicates hold of the bundled relations. -/
+
+example :
+    Refinement.IsSafetyRefinement loopSystem loopSystem
+      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
+      (fun _ _ => True) :=
+  loopSim.isSafetyRefinement
+
+example :
+    Refinement.IsReverseSafetyRefinement loopSystem loopSystem ⊤ (fun _ _ => True) :=
+  loopSim.isSafetyRefinement.weakenMatch fun _ _ _ => trivial
+
+example :
+    Refinement.IsMutualSafetyRefinement loopSystem loopSystem
+      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
+      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
+      (fun _ _ => True) (fun _ _ => True) :=
+  loopTicketMutual.isMutualSafetyRefinement
 
 /-! The standard two-way comparisons expose actual equivalence operations. -/
 

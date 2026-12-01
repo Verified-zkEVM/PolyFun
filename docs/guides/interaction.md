@@ -631,8 +631,13 @@ at the step polynomial, with `mapRun` and the transport lemmas supplied by
 `PolyFun/PFunctor/Dynamical/Refinement.lean`. `MutualSafetyRefinement.lean` and
 `ReverseSafetyRefinement` (likewise the `DynSystem` notions) package the reverse
 and two-way forms. These use independent relations in each direction and are
-not coalgebraic bisimulations. Named two-way comparisons in `Equivalence.lean`
-specialize to controller, trace, and observational matching.
+not coalgebraic bisimulations. Each notion is also a `Prop` predicate on its
+state relations (`IsSafetyRefinement`, `IsReverseSafetyRefinement`,
+`IsMutualSafetyRefinement`). The structures store each relation with the
+obligations of `IsSafetyRefinement` as separate fields, because `mapRun` uses
+the relation as data; `isSafetyRefinement` and `ofIsSafetyRefinement` convert
+between the forms. Named two-way comparisons in
+`Equivalence.lean` specialize to controller, trace, and observational matching.
 
 ## Interfaces, execution, and open systems
 

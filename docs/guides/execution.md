@@ -23,6 +23,7 @@ proves that a second input list can be run from the first list's final state.
 | Pause and resume a finite query budget | `Chunk`, `unrollChunk`, `runChunk`, `startChunk`, `continueChunk` | `PolyFun.PFunctor.Dynamical.DynComputation.Resumable` |
 | Run successive chunks through Lean IO | `DynComputation.runIO` | `PolyFun.PFunctor.Dynamical.DynComputation.IO` |
 | Prove safety or simulation | `SafetySpec`, `IsSimulation` | `PolyFun.PFunctor.Dynamical.Safety`, `PolyFun.PFunctor.Dynamical.Simulation` |
+| Refine one system by another and translate its runs | `IsForwardSimulation`, `IsSafetyRefinement`, `ForwardSimulation.mapRun` | `PolyFun.PFunctor.Dynamical.Refinement` |
 
 ## Two kinds of state
 

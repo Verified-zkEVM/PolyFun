@@ -28,10 +28,11 @@ The construction is deliberately simple:
   way, provided the chosen fairness assumptions also transfer.
 
 The packagings themselves — `ReverseSafetyRefinement`,
-`MutualSafetyRefinement`, and their `refl` / `symm` / `trans` operations — are
-the generic dynamical-system notions at the step polynomial. This file adds
-fairness-aware safety-transport theorems phrased through
-`ProcessOver.SafetySpec.Satisfies`.
+`MutualSafetyRefinement`, their `Prop` predicates `IsReverseSafetyRefinement`
+and `IsMutualSafetyRefinement` on state relations, and their `refl` / `symm` /
+`trans` operations — are the generic dynamical-system notions at the step
+polynomial. This file adds fairness-aware safety-transport theorems phrased
+through `ProcessOver.SafetySpec.Satisfies`.
 -/
 
 public section
@@ -58,6 +59,19 @@ abbrev ReverseSafetyRefinement
   PFunctor.DynSystem.ReverseSafetyRefinement impl spec matchStep
 
 /--
+`IsReverseSafetyRefinement impl spec matchStep R`: the relation `R` from
+specification to implementation process states is a safety refinement from
+`spec` to `impl`, with the path-matching relation reversed. It is the generic
+`PFunctor.DynSystem.IsReverseSafetyRefinement` at the step polynomial.
+-/
+abbrev IsReverseSafetyRefinement
+    {Γ : Interaction.TypeTree.Node.Context.{w, w₂}} {Δ : Interaction.TypeTree.Node.Context.{w, w₃}}
+    (impl : ProcessOver.SafetySpec Γ) (spec : ProcessOver.SafetySpec Δ)
+    (matchStep : ProcessOver.StepRel impl.toProcess spec.toProcess)
+    (R : spec.Proc → impl.Proc → Prop) : Prop :=
+  PFunctor.DynSystem.IsReverseSafetyRefinement impl spec matchStep R
+
+/--
 `MutualSafetyRefinement left right matchForth matchBack` packages one safety
 refinement in each direction between `left` and `right`.
 
@@ -75,6 +89,20 @@ abbrev MutualSafetyRefinement
     (matchBack : ProcessOver.StepRel right.toProcess left.toProcess :=
       ProcessOver.StepRel.reverse matchForth) :=
   PFunctor.DynSystem.MutualSafetyRefinement left right matchForth matchBack
+
+/--
+`IsMutualSafetyRefinement left right matchForth matchBack RForth RBack`:
+`RForth` is a safety refinement from `left` to `right` under `matchForth`, and
+`RBack` is one from `right` to `left` under `matchBack`. It is the generic
+`PFunctor.DynSystem.IsMutualSafetyRefinement` at the step polynomial.
+-/
+abbrev IsMutualSafetyRefinement
+    {Γ : Interaction.TypeTree.Node.Context.{w, w₂}} {Δ : Interaction.TypeTree.Node.Context.{w, w₃}}
+    (left : ProcessOver.SafetySpec Γ) (right : ProcessOver.SafetySpec Δ)
+    (matchForth : ProcessOver.StepRel left.toProcess right.toProcess)
+    (matchBack : ProcessOver.StepRel right.toProcess left.toProcess)
+    (RForth : left.Proc → right.Proc → Prop) (RBack : right.Proc → left.Proc → Prop) : Prop :=
+  PFunctor.DynSystem.IsMutualSafetyRefinement left right matchForth matchBack RForth RBack
 
 namespace MutualSafetyRefinement
 
