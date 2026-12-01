@@ -214,7 +214,42 @@ efficiency remain downstream obligations.
 
 Used in: `docs/guides/open-systems.md`, `PolyFun/Interaction/Open/GlobalSubroutine.lean`,
 `PolyFun/Interaction/Open/SecureEmulation.lean`, `PolyFun/Interaction/Open/Indist.lean`,
-`PolyFun/Interaction/Open/Converter.lean`.
+`PolyFun/Interaction/Open/Converter.lean`,
+`PolyFun/Interaction/Open/Categorical/Backdoor.lean`,
+`PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
+
+### BK22 — Broadbent and Karvonen, *Categorical composable cryptography*
+
+Anne Broadbent and Martti Karvonen.
+*Categorical Composable Cryptography*.
+Foundations of Software Science and Computation Structures (FoSSaCS),
+LNCS 13242, pp. 161–183, 2022.
+DOI: <https://doi.org/10.1007/978-3-030-99253-8_9>; arXiv:2105.05949.
+Extended version: *Categorical composable cryptography: extended version*,
+*Logical Methods in Computer Science* 19(4), article 30, 2023.
+DOI: <https://doi.org/10.46298/lmcs-19(4:30)2023>; arXiv:2208.13232.
+
+Formalizes the simulation paradigm of cryptography in category theory: protocols secure against
+abstract attacks form a symmetric monoidal category, an abstract model of composable security
+definitions. FKKKW26 continues this program for UC, though neither theory is an instance of the
+other.
+
+Used in: `PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
+
+### CGHR21 — Capucci, Gavranović, Hedges, Rischel, *Towards foundations of categorical cybernetics*
+
+Matteo Capucci, Bruno Gavranović, Jules Hedges, and Eigil Fjeldgren Rischel.
+*Towards Foundations of Categorical Cybernetics*.
+Applied Category Theory (ACT 2021), EPTCS 372, pp. 235–248, 2022.
+DOI: <https://doi.org/10.4204/EPTCS.372.17>; arXiv:2105.06332.
+
+Defines the bicategories `Para` of parametrised and `CoPara` of coparametrised morphisms
+(Remark 4): a coparametrised morphism `X → Y` is an object `M` and a morphism `X → M ⊗ Y`, and
+a 2-cell post-composes with a map of coparameters. Backdoored morphisms are coparametrised
+morphisms, with the coparameter on the right.
+
+Used in: `PolyFun/Interaction/Open/Categorical/Backdoor.lean`,
+`PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
 
 ### Can20 — Canetti, *Universally Composable Security*
 
