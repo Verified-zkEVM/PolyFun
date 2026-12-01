@@ -15,7 +15,6 @@ on:
       - "lake-manifest.json"
       - "lean-toolchain"
       - "scripts/PolyFunAxiomSweep.lean"
-      - "scripts/axiom_baseline.json"
       - ".github/workflows/frontier.yml"
   pull_request:
     paths:
@@ -26,7 +25,6 @@ on:
       - "lake-manifest.json"
       - "lean-toolchain"
       - "scripts/PolyFunAxiomSweep.lean"
-      - "scripts/axiom_baseline.json"
       - ".github/workflows/frontier.yml"
   workflow_dispatch:
 
@@ -80,8 +78,7 @@ jobs:
 
       - name: Enforce zero axiom and sorry debt
         run: >-
-          lake exe polyfun-axiomsweep --root PolyFunFrontier
-          --baseline ../scripts/axiom_baseline.json --check
+          lake exe polyfun-axiomsweep --root PolyFunFrontier --check
 
       - name: Save dependency cache
         if: success() && github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'

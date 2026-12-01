@@ -18,6 +18,7 @@ Usage: ./scripts/validate.sh [--lint] [--test] [--axioms]
 Default checks:
   - lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
   - ./scripts/check-modules.sh
+  - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/check-imports.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 
@@ -57,6 +58,13 @@ lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliament
 echo ""
 echo "# Checking module scopes"
 ./scripts/check-modules.sh
+
+echo ""
+echo "# Checking for kernel-check bypasses"
+uv run --no-project --python 3.12 python ./scripts/test-kernel-bypass.py
+# The test checks that `kernel_rfl` checks its proof even with `debug.skipKernelTC` set.
+uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py \
+  --allow PolyFunTest/Logic/KernelRfl.lean
 
 echo ""
 echo "# Checking umbrella imports"
