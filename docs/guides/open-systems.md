@@ -142,6 +142,27 @@ is `Observation.ofCongruence`, while `Observation.scheduledSampler` forgets
 mass and can relate distinct classes. These quotients add no probabilistic
 or cryptographic adequacy claim.
 
+## Quantitative Emulation At A Test Boundary
+
+[`EmulatesObs`](../../PolyFun/Interaction/Open/EmulatesObs.lean) grades emulation by a distance
+and observes at a boundary `Ω` rather than on closed systems. A test of a system on `Δ` is a
+system on `Δ.swap ⊗ Ω`; the run is `T.seq W K`, and an observation map with an extended
+pseudometric `ObsDist` compares runs. `EmulatesObs D obs ε real ideal` bounds that distance by
+`ε` for every test. It is reflexive at `0`, symmetric, satisfies the triangle inequality with
+the bounds added, and is closed under sequential composition in every traced theory. Closure
+under `map`, `par` and `wire` takes `OpenTheory.TestFactorization T Ω`, and the composition
+theorems add the bounds.
+
+Observing at a boundary matters when closed systems carry no information. In an open theory
+whose closed systems form a single element, which can happen for an open theory built from the
+Int construction on a traced category, every `Observation` identifies all systems, so `Emulates`
+holds for every pair. A one-bit test
+boundary still separates them; `PolyFunTest/Interaction/Open/EmulatesObsExamples.lean` checks
+this on a small theory.
+
+The module is ported from CatCrypt-core (`CatCryptCore/Crypto/OpenTheoryObs.lean`), with its MIT
+notice in `LICENSES/CatCrypt-MIT.txt`.
+
 ## Reactive Execution And Exact Behavior
 
 [`ReactiveProcess`](../../PolyFun/Interaction/Execution/ReactiveProcess.lean) expresses local effects,
