@@ -365,6 +365,17 @@ theorem isChargeBound_iff_isRollBound (x : FreeM P α) (c : P.A → ω) (B s : �
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b => (h.2 b).2⟩,
       fun h => ⟨h.2.1, fun b => ⟨h.2.1, h.2.2 b⟩⟩⟩
 
+/-- In a canonically ordered cost type, a program within budget has spent at most its budget. -/
+theorem IsChargeBound.spent_le {x : FreeM P α} (h : IsChargeBound x c B s) : s ≤ B :=
+  ((isChargeBound_iff_isRollBound x c B s).1 h).1
+
+/-- **A bound on a sequence bounds its first part.** -/
+theorem IsChargeBound.of_bind_left {γ : Type v'} {x : FreeM P α} {f : α → FreeM P γ}
+    (h : IsChargeBound (FreeM.bind x f) c B s) : IsChargeBound x c B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact IsChargeBound.spent_le (x := f a) h
+  | liftBind a r ih => exact ⟨h.1, fun b => ih b (h.2 b)⟩
+
 end CanonicalBound
 
 /-! ### Natural-number budgets -/

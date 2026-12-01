@@ -24,6 +24,7 @@ Checks for `PolyFun.PFunctor.Free.Cost.Value` and its companions:
 * `q` hash queries run as a `Fin q`-indexed family have the budget `q • hash`;
 * the cost of a handler's implementation is computed by `cost_bound`;
 * sequencing needs the continuation's budget only on reachable results;
+* a bound on a sequence bounds its first part, and its continuation at each reachable result;
 * charges that agree on the calls a program makes give the same bound.
 -/
 
@@ -151,6 +152,23 @@ example : (FreeM.bind (pure 0 : FreeM Coin ℕ) pricey).IsChargeBound (fun _ => 
       obtain rfl : a = 0 := FreeM.canReturn_pure_iff.mp ha
       cost_bound [pricey]
   simpa using this
+
+/-- A bound on a sequence splits into bounds on its first part and on its continuation at a
+reachable result. -/
+example (h : (FreeM.bind (pure 0 : FreeM Coin ℕ) pricey).IsChargeBound (fun _ => (1 : ℕ)) 1) :
+    (pure 0 : FreeM Coin ℕ).IsChargeBound (fun _ => (1 : ℕ)) 1 ∧
+      (pricey 0).IsChargeBound (fun _ => (1 : ℕ)) 1 :=
+  ⟨h.of_bind_left, h.of_bind_right_of_mem_support (FreeM.CanReturn.pure 0)⟩
+
+/-- After a flip, both answers are reachable, so each continuation inherits the bound. -/
+example (f : Bool → FreeM Coin Bool)
+    (h : (FreeM.bind (FreeM.lift (P := Coin) ()) f).IsChargeBound (fun _ => (1 : ℕ)) 2) (b : Bool) :
+    (f b).IsChargeBound (fun _ => (1 : ℕ)) 2 :=
+  h.of_bind_right_of_mem_support (by simp [FreeM.support_lift])
+
+/-- The amount spent never exceeds the budget. -/
+example (x : FreeM Coin Bool) (B s : ℕ) (h : x.IsChargeBound (fun _ => 1) B s) : s ≤ B :=
+  h.spent_le
 
 /-- Two operations with a single answer each. -/
 abbrev Two : PFunctor := ⟨Bool, fun _ => PUnit⟩

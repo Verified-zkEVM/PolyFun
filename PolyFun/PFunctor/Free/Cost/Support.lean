@@ -14,7 +14,8 @@ public import PolyFun.PFunctor.Free.Cost.Value
 Sequencing laws need the continuation only where `x` can return.
 `IsChargeBound.bind_of_le_support` and `IsChargeBound.bind_support` take the continuation bound on
 the support `support x`, and `costWith_le_cost_add_support` / `cost_bind_le_support` restrict the
-worst-case cost of the continuation the same way.
+worst-case cost of the continuation the same way. Conversely, a bound on `x >>= f` bounds the
+continuation at every result `x` can return (`IsChargeBound.of_bind_right_of_mem_support`).
 
 `x.CallsIn S` says that every call of `x` is at a position in `S`. Under it, charges and handlers
 matter only on `S`:
@@ -98,6 +99,26 @@ theorem IsChargeBound.bind_support {β : Type v'}
   exact this.mono (by gcongr)
 
 end CanonicalBound
+
+section Split
+
+variable [AddMonoid ω] [Preorder ω] [AddRightMono ω] [CanonicallyOrderedAdd ω] {c : P.A → ω}
+  {s : ω}
+
+/-- **A bound on a sequence bounds its continuation** at every result that the first part can
+return, from the amount spent before the sequence. -/
+theorem IsChargeBound.of_bind_right_of_mem_support {β : Type v'} {x : FreeM P α}
+    {f : α → FreeM P β} {B : ω} (h : IsChargeBound (FreeM.bind x f) c B s) {a : α}
+    (ha : a ∈ support x) : IsChargeBound (f a) c B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure y =>
+    obtain rfl := canReturn_pure_iff.1 ha
+    exact h
+  | liftBind o r ih =>
+    obtain ⟨b, hb⟩ := mem_support_liftBind.1 ha
+    exact (ih b (h.2 b) hb).mono_spent le_self_add
+
+end Split
 
 section Cost
 
