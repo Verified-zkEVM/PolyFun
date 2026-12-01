@@ -248,6 +248,7 @@ public import PolyFun.Interaction.Open.Converter
 public import PolyFun.Interaction.Open.CorruptionModel
 public import PolyFun.Interaction.Open.Emulates
 public import PolyFun.Interaction.Open.EmulatesObs
+public import PolyFun.Interaction.Open.EmulatesObsIndist
 public import PolyFun.Interaction.Open.EmulatesQuotient
 public import PolyFun.Interaction.Open.EmulatesWithin
 public import PolyFun.Interaction.Open.EnvAction

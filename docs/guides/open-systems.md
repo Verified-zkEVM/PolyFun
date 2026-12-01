@@ -194,6 +194,11 @@ this on a small theory.
 The module is ported from CatCrypt-core (`CatCryptCore/Crypto/OpenTheoryObs.lean`), with its MIT
 notice in `LICENSES/CatCrypt-MIT.txt`.
 
+[`Indist.ofEmulatesObs`](../../PolyFun/Interaction/Open/EmulatesObsIndist.lean) reads test-boundary
+emulation as an `Indist T ℝ≥0∞`. It is map-closed under `TestFactorization`, and par- and
+wire-closed in monoidal and traced theories, so the theorems of
+[converter emulation](#converter-emulation) apply to it at a grade `ε`.
+
 ## Reactive Execution And Exact Behavior
 
 [`ReactiveProcess`](../../PolyFun/Interaction/Execution/ReactiveProcess.lean) expresses local effects,
