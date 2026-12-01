@@ -20,9 +20,9 @@ step of a given price is recorded. A value of a function type is a Kleisli arrow
 
 Steps are priced as in the weak call-by-value λ-calculus L of Forster, Kunze and Roth [FKR20]:
 an application, a `letE` (priced as the β-redex `(λx. b) e`), a `seq`, a branch of `case` and
-each iteration of `iter` cost one step of price `Price.step`; a primitive operation `p` at the argument `v` costs
-`Price.prim p v`, which carries a logarithmic price of arithmetic on `ℕ` when `ℕ` is a ground
-type. Variables, literals, abstractions, pairs, projections and injections are free.
+each iteration of `iter` cost one step of price `Price.step`; a primitive operation `p` at the
+argument `v` costs `Price.prim p v`, which carries a logarithmic price of arithmetic on `ℕ` when
+`ℕ` is a ground type. Variables, literals, abstractions, pairs, projections and injections are free.
 
 The two instances are:
 
