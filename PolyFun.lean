@@ -246,6 +246,7 @@ public import PolyFun.Interaction.Multiparty.Profile
 public import PolyFun.Interaction.Open.ActivationObservation
 public import PolyFun.Interaction.Open.CorruptionModel
 public import PolyFun.Interaction.Open.Emulates
+public import PolyFun.Interaction.Open.EmulatesObs
 public import PolyFun.Interaction.Open.EmulatesQuotient
 public import PolyFun.Interaction.Open.EmulatesWithin
 public import PolyFun.Interaction.Open.EnvAction
