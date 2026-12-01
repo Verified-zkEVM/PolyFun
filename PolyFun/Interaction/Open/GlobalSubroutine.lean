@@ -31,7 +31,9 @@ The existing wire composition suite proves outer composition for the stronger
 `EmulatesWithGlobal` premise. This is a useful structural analogue of the
 static-system UCGS theorem, but it is not Theorem III.14: moving an arbitrary
 context-transformer simulator across `wire` requires a structural simulator
-representation that PolyFun does not yet have.
+representation. `ConvEmulatesWithGlobal.wire_outer` in
+`PolyFun.Interaction.Open.Converter` proves the shape of Theorem III.14 for
+converter emulation, where the simulator is an open system on the backdoor.
 
 Relativized variants restrict the closing contexts to a `SubTheory` and
 additionally require the wired-in systems to be allowed, mirroring

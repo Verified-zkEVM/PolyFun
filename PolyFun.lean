@@ -244,6 +244,7 @@ public import PolyFun.Interaction.Multiparty.Observation
 public import PolyFun.Interaction.Multiparty.ObservationProfile
 public import PolyFun.Interaction.Multiparty.Profile
 public import PolyFun.Interaction.Open.ActivationObservation
+public import PolyFun.Interaction.Open.Converter
 public import PolyFun.Interaction.Open.CorruptionModel
 public import PolyFun.Interaction.Open.Emulates
 public import PolyFun.Interaction.Open.EmulatesObs
@@ -252,6 +253,7 @@ public import PolyFun.Interaction.Open.EmulatesWithin
 public import PolyFun.Interaction.Open.EnvAction
 public import PolyFun.Interaction.Open.EnvOpenProcess
 public import PolyFun.Interaction.Open.GlobalSubroutine
+public import PolyFun.Interaction.Open.Indist
 public import PolyFun.Interaction.Open.Leakage
 public import PolyFun.Interaction.Open.MomentaryCorruption
 public import PolyFun.Interaction.Open.Notation
