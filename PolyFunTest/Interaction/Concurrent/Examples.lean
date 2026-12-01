@@ -165,6 +165,16 @@ example :
 def afterDelivery : Control Party (.par .done ack) :=
   Control.residual inFlightControl (.left (.move (7, true)))
 
+/-! Liveness is decidable: a quiescent `par` is not live, while a residual with one live side is. -/
+
+example : inFlight.IsLive := by decide
+
+example : ¬ (Spec.par .done .done).IsLive := by decide
+
+example : afterDelivery.IsLive := by decide
+
+example : ¬ (Control.residual afterDelivery (.right (.move false))).IsLive := by decide
+
 example : Control.scheduler? afterDelivery = none := rfl
 
 example : Control.current? afterDelivery = some .bob := rfl
@@ -212,7 +222,7 @@ example :
 remaining acknowledgement second. -/
 def deliveryThenAck : Trace inFlight :=
   .step (.left (.move (7, true)))
-    (.step (.right (.move false)) (Trace.doneOfNotLive rfl))
+    (.step (.right (.move false)) (Trace.doneOfNotLive (by decide)))
 
 /-- The dynamic process compiled from the structural tree frontend. -/
 def inFlightProcess : Process (Tree.State Party) Party :=
@@ -256,7 +266,7 @@ example :
 the delivery event. -/
 def ackThenDelivery : Trace inFlight :=
   .step (.right (.move true))
-    (.step (.left (.move (9, false))) (Trace.doneOfNotLive rfl))
+    (.step (.left (.move (9, false))) (Trace.doneOfNotLive (by decide)))
 
 def afterAck : Control Party (.par delivery .done) :=
   Control.residual inFlightControl (.right (.move true))
@@ -295,19 +305,20 @@ def ackEvent : Front inFlight :=
 def leftThenRight : Trace inFlight :=
   .step deliveryEvent
     (.step (Independent.afterLeft (Independent.left_right (.move (4, true)) (.move false)))
-      (Trace.doneOfNotLive rfl))
+      (Trace.doneOfNotLive (by decide)))
 
 def rightThenLeft : Trace inFlight :=
   .step ackEvent
     (.step (Independent.afterRight (Independent.left_right (.move (4, true)) (.move false)))
-      (Trace.doneOfNotLive rfl))
+      (Trace.doneOfNotLive (by decide)))
 
 example : Trace.Equiv leftThenRight rightThenLeft :=
-  .swap (Independent.left_right (.move (4, true)) (.move false)) (Trace.doneOfNotLive rfl)
+  .swap (Independent.left_right (.move (4, true)) (.move false)) (Trace.doneOfNotLive (by decide))
 
 example :
     Trace.Equiv.length_eq
-      (.swap (Independent.left_right (.move (4, true)) (.move false)) (Trace.doneOfNotLive rfl) :
+      (.swap (Independent.left_right (.move (4, true)) (.move false))
+          (Trace.doneOfNotLive (by decide)) :
         Trace.Equiv leftThenRight rightThenLeft) = rfl := rfl
 
 /-- When both sides of a live `par` are available, prefer the left branch. -/
@@ -317,7 +328,7 @@ def preferLeft : Process.StepPolicy inFlightProcess :=
     | ⟨.par _ _, .par _ leftControl rightControl, _⟩ =>
         match tr with
         | ⟨event, _⟩ =>
-            match leftControl.isLive, rightControl.isLive, event with
+            match decide leftControl.IsLive, decide rightControl.IsLive, event with
             | true, true, .left _ => true
             | true, true, .right _ => false
             | _, _, _ => true
@@ -330,7 +341,7 @@ def preferRight : Process.StepPolicy inFlightProcess :=
     | ⟨.par _ _, .par _ leftControl rightControl, _⟩ =>
         match tr with
         | ⟨event, _⟩ =>
-            match leftControl.isLive, rightControl.isLive, event with
+            match decide leftControl.IsLive, decide rightControl.IsLive, event with
             | true, true, .left _ => false
             | true, true, .right _ => true
             | _, _, _ => true

@@ -84,14 +84,14 @@ def residual : {S : Spec} → Front S → Spec
 /--
 If a concurrent spec is not live, then its frontier type is empty.
 
-This packages the structural fact that `Spec.isLive` exactly decides whether a
+This packages the structural fact that `Spec.IsLive` holds exactly when a
 concurrent spec still exposes enabled frontier events.
 -/
-theorem isEmpty_of_not_live : {S : Spec} → S.isLive = false → Front S → False
+theorem isEmpty_of_not_live : {S : Spec} → ¬ S.IsLive → Front S → False
   | .done, _, event => nomatch event
-  | .node _ _, h, _ => by cases h
+  | .node _ _, h, _ => (h trivial).elim
   | .par left right, h, event => by
-      simp only [Spec.isLive_par, Bool.or_eq_false_iff] at h
+      simp only [Spec.isLive_par, not_or] at h
       exact match event with
         | .left event => isEmpty_of_not_live h.1 event
         | .right event => isEmpty_of_not_live h.2 event

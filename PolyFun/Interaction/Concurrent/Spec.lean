@@ -73,8 +73,8 @@ inductive Spec : Type (u + 1) where
 namespace Spec
 
 /--
-`isLive S` decides whether the concurrent spec `S` still exposes any enabled
-frontier event.
+`S.IsLive` holds when the concurrent spec `S` still exposes an enabled frontier
+event.
 
 This is the structural liveness test for the concurrent source syntax:
 * `done` is not live;
@@ -83,13 +83,27 @@ This is the structural liveness test for the concurrent source syntax:
 
 Unlike syntactic equality with `.done`, this detects quiescent residuals such
 as `.par .done .done`, which expose no frontier events even though they are not
-literally the terminal constructor.
+literally the terminal constructor. Liveness is decidable
+(`Spec.instDecidablePredIsLive`).
 -/
 @[expose]
-def isLive : Concurrent.Spec → Bool
-  | .done => false
-  | .node _ _ => true
-  | .par left right => left.isLive || right.isLive
+def IsLive : Concurrent.Spec → Prop
+  | .done => False
+  | .node _ _ => True
+  | .par left right => left.IsLive ∨ right.IsLive
+
+/-- Liveness is decided by structural recursion on the spec. -/
+instance instDecidablePredIsLive : DecidablePred IsLive
+  | .done => .isFalse not_false
+  | .node _ _ => .isTrue trivial
+  | .par left right =>
+      haveI := instDecidablePredIsLive left
+      haveI := instDecidablePredIsLive right
+      inferInstanceAs (Decidable (left.IsLive ∨ right.IsLive))
+
+/-- The liveness test as a Boolean. -/
+@[expose, deprecated IsLive +typeChanged (since := "2026-12-01")]
+def isLive (S : Concurrent.Spec) : Bool := decide S.IsLive
 
 /--
 Embed a sequential `Interaction.TypeTree` into the concurrent syntax as the
@@ -111,16 +125,16 @@ theorem ofSequential_node (Moves : Type u) (rest : Moves → Interaction.TypeTre
     ofSequential (@PFunctor.FreeM.lift Interaction.TypeTree.basePFunctor Moves >>= rest) =
       .node Moves (fun x => ofSequential (rest x)) := rfl
 
-@[simp, grind =]
-theorem isLive_done : isLive .done = false := rfl
+@[simp, grind .]
+theorem not_isLive_done : ¬ IsLive .done := not_false
 
-@[simp, grind =]
+@[simp, grind .]
 theorem isLive_node (Moves : Type u) (rest : Moves → Concurrent.Spec) :
-    isLive (.node Moves rest) = true := rfl
+    IsLive (.node Moves rest) := trivial
 
 @[simp, grind =]
 theorem isLive_par (left right : Concurrent.Spec) :
-    isLive (.par left right) = (left.isLive || right.isLive) := rfl
+    IsLive (.par left right) ↔ left.IsLive ∨ right.IsLive := Iff.rfl
 
 end Spec
 end Concurrent
