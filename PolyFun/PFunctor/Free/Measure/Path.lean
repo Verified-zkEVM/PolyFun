@@ -13,15 +13,14 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Map
 /-!
 # Measure semantics of typed interaction paths
 
-Every `FreeM` program is a fully syntactic tree of typed interactions. PolyFun's `withPath`
-instrumentation retains the dependent root-to-leaf path selected by the answers, while
-`withPathLength` projects that syntax to a plain natural number before any probability semantics
-is chosen.
+`withPath` records the root-to-leaf path selected by the answers to a program's queries.
+`pathMeasure` interprets this program in a measurable space chosen by the caller. To count
+queries, `queryCountMeasure` uses `withPathLength` to return the length before interpreting
+the program, so it needs a measurable space only on the answers and on `ℕ`.
 
-This module denotes those instrumented programs directly as Mathlib measures. The canonical
-complexity observer is `queryCountMeasure : Measure ℕ`, which needs no measurable-space choice
-for the dependent path type. A full `pathMeasure` remains available when a caller supplies that
-choice explicitly; no global measurable-space instance on paths is installed.
+When the answer spaces are discrete, both measures have total mass one. In this setting a
+measurable path length recovers the query-count measure by pushforward, and a measurable
+output map recovers the program's output measure.
 -/
 
 @[expose] public section
@@ -44,10 +43,8 @@ noncomputable def pathMeasure (program : FreeM P α)
     [MeasurableSpace (Path program)] : Measure (Path program) :=
   denote (withPath program)
 
-/-- The distribution of the number of interactions on a completed typed path.
-
-The length projection happens in syntax, before denotation, so this canonical observer does not
-need a measurable-space instance on `Path program`. -/
+/-- The measure on query counts obtained by returning the length of each completed path.
+Counting before denotation makes this independent of a measurable space on `Path program`. -/
 noncomputable def queryCountMeasure (program : FreeM P α) : Measure ℕ :=
   denote (withPathLength program)
 
@@ -65,22 +62,36 @@ noncomputable def expectedQueryCount (program : FreeM P α) : ℝ≥0∞ :=
 
 /-! ## Marginals and projections -/
 
-/-- Pushing the full path measure through path length gives the canonical query-count measure. -/
+/-- If path length is measurable, its distribution under the path measure is the query-count
+measure. -/
+theorem map_length_pathMeasure_of_measurable (program : FreeM P α)
+    [MeasurableSpace (Path program)] (h : Measurable (Path.length program)) :
+    (pathMeasure program).map (Path.length program) = queryCountMeasure program :=
+  (denote_map_of_measurable (withPath program) (Path.length program) h).symm
+
+/-- On a discrete path space, pushing the path measure through length gives the query-count
+measure. -/
 theorem map_length_pathMeasure (program : FreeM P α)
     [MeasurableSpace (Path program)] [DiscreteMeasurableSpace (Path program)] :
-    (pathMeasure program).map (Path.length program) = queryCountMeasure program := by
-  rw [pathMeasure, queryCountMeasure, withPathLength, denote_map_of_discrete]
+    (pathMeasure program).map (Path.length program) = queryCountMeasure program :=
+  map_length_pathMeasure_of_measurable program Measurable.of_discrete
 
-/-- Forgetting the path while retaining its selected leaf recovers the program denotation. -/
+/-- If the selected leaf's output is a measurable function of the path, its distribution under
+the path measure is the program denotation. -/
+theorem map_output_pathMeasure_of_measurable [MeasurableSpace α] (program : FreeM P α)
+    [MeasurableSpace (Path program)] (h : Measurable (output program)) :
+    (pathMeasure program).map (output program) = denote program := by
+  calc
+    _ = denote (FreeM.map (output program) (withPath program)) :=
+      (denote_map_of_measurable (withPath program) (output program) h).symm
+    _ = denote program := congrArg denote (map_output_withPath program)
+
+/-- On a discrete path space, reading the output at the selected leaf recovers the program
+denotation. -/
 theorem map_output_pathMeasure [MeasurableSpace α] (program : FreeM P α)
     [MeasurableSpace (Path program)] [DiscreteMeasurableSpace (Path program)] :
-    (pathMeasure program).map (output program) = denote program := by
-  unfold pathMeasure
-  calc
-    (denote (withPath program)).map (output program) =
-        denote (FreeM.map (output program) (withPath program)) :=
-      (denote_map_of_discrete (withPath program) (output program)).symm
-    _ = denote program := congrArg denote (map_output_withPath program)
+    (pathMeasure program).map (output program) = denote program :=
+  map_output_pathMeasure_of_measurable program Measurable.of_discrete
 
 /-! ## Exact and worst-case path lengths -/
 

@@ -261,8 +261,15 @@ relates kernel comparison to function factorization for deterministic experiment
   two sets can differ.
 - **Path measures**
   ([`Free/Measure/Path`](../../PolyFun/PFunctor/Free/Measure/Path.lean)).
-  `pathMeasure` is the measure on completed paths, and `expectedQueryCount` is the expected path
-  length, bounded by a total roll bound (`expectedQueryCount_le_of_isTotalRollBound`).
+  Use `queryCountMeasure` when only the number of queries matters. A single coin flip has two
+  answer paths, both of length one. `withPathLength` returns the count before denotation, so
+  measuring it requires no choice of measurable space on paths. Its mean, `expectedQueryCount`,
+  is at most any total roll bound when the answer spaces are discrete
+  (`expectedQueryCount_le_of_isTotalRollBound`).
+  To measure events on completed paths, choose a measurable space on paths and use `pathMeasure`.
+  Over discrete answer spaces, both measures have mass one. A measurable length map recovers
+  the query-count measure (`map_length_pathMeasure_of_measurable`), and a measurable output
+  map recovers the program denotation (`map_output_pathMeasure_of_measurable`).
 - **Measure semantics of monads**
   ([`Monad/Measure`](../../PolyFun/Control/Monad/Measure.lean),
   [`Monad/Measure/Failure`](../../PolyFun/Control/Monad/Measure/Failure.lean),
