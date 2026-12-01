@@ -301,7 +301,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
   (`isChargeBound_comp_iff`, `isChargeBound_natCast_iff`).
 - Pairs and families split componentwise (`isChargeBound_prod_iff`, `isChargeBound_pi_iff`), a
   family sums to a total (`IsChargeBound.sum`), and a bound holds in every coordinate of a constant
-  family (`IsChargeBound.const`). Per-index unit budgets are the subtractive per-index roll bound
+  family (`IsChargeBound.const`). Bounds on two charges add (`IsChargeBound.add`) and scale
+  (`IsChargeBound.nsmul`). Per-index unit budgets are the subtractive per-index roll bound
   (`isChargeBound_single_iff_isRollBound`).
 
 **Loops** (`PolyFun/PFunctor/Free/Cost/Loops.lean`). `forM`, `mapM`, `foldlM` and `forIn` stay
