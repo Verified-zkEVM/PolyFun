@@ -278,11 +278,15 @@ laws on a composite, coarse orders, per-kind counts and the family bound.
 ignored, such as a tick, merges into what follows when it has an answer
 (`isChargeBound_liftBind_const_iff`). `IsChargeBound.bind` adds budgets, `cost_bind_le` adds costs,
 and `IsChargeBound.bind_of_le` lets the continuation start from any amount within a bound.
+Conversely, a bound on `x >>= f` bounds `x` (`IsChargeBound.of_bind_left`), and in a canonically
+ordered cost type the amount spent stays within the budget (`IsChargeBound.spent_le`).
 
 **Reachable results** (`PolyFun/PFunctor/Free/Cost/Support.lean`). The continuation's budget is
 needed only where `x` can return: `IsChargeBound.bind_support` and `cost_bind_le_support` take it
-on the support `support x`. `x.CallsIn S` says every call of `x` is in `S`; then charges and handlers matter
-only on `S` (`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr_of_callsIn`).
+on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at each such `a`
+(`IsChargeBound.of_bind_right_of_mem_support`).
+`x.CallsIn S` says every call of `x` is in `S`; then charges and handlers matter only on `S`
+(`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr_of_callsIn`).
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
