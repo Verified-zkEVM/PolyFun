@@ -14,8 +14,9 @@ import Examples.Tutorials.InteractionTrees
 import Examples.Tutorials.ParallelReports
 import Examples.Tutorials.VersionedRequests
 import Examples.Tutorials.UpdatePolicies
-import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
+import PolyFun.PFunctor.Free.Measure.FiniteKernel
 import PolyFun.PFunctor.Handler.Sum
+import PolyFun.PFunctor.Resumption.Measure.Retry
 import Examples.Tutorials.ScopedPrograms
 import Examples.Tutorials.ScopedExecution
 import Examples.Tutorials.ScopedFamily
@@ -172,10 +173,13 @@ example (tr : PathAlong ownership protocol)
         (projectPathAlong ownership (suffix (projectPathAlong ownership protocol tr)) tail) :=
   PathAlong.projectPathAlong_append ownership protocol suffix tr tail
 
--- The output map consumes only a functor, even across the package boundary.
-example {m : Type → Type} [Functor m] (p : PublicCoinCounterpart ownership m protocol
+-- Replay and output mapping work for an arbitrary challenge effect.
+example {m : Type → Type} (p : PublicCoinCounterpart ownership m protocol
     (fun _ => Nat)) : PublicCoinCounterpart ownership m protocol (fun _ => Bool) :=
   PublicCoinCounterpart.mapOutput (fun _ n => n == 7) p
+
+example {m : Type → Type} (p : PublicCoinCounterpart ownership m protocol (fun _ => Nat))
+    (tr : PathAlong ownership protocol) : Nat := PublicCoinCounterpart.replay p tr
 
 example : TwoParty.Role.swap .sender = .receiver := TwoParty.Role.swap_sender
 
@@ -207,7 +211,8 @@ open scoped ENNReal
 
 private abbrev Tick : PFunctor.{0, 0} := ⟨Unit, fun _ => Unit⟩
 
-private def cached : Handler.Stateful (FreeM Tick) Bool Tick := fun _ => StateT.mk fun warm =>
+private def cached : Handler.Stateful (FreeM Tick) Bool Tick where
+  toFun _ := StateT.mk fun warm =>
   if warm then pure ((), true) else FreeM.liftBind () (fun _ => pure ((), true))
 
 private noncomputable def law (_ : Tick.A) : Measure Unit := Measure.dirac ()
@@ -237,3 +242,71 @@ example {α : Type} (client : FreeM Tick α) (reward : α → Bool → ℝ≥0�
   cases warm <;> simp [price]
 
 end StatefulCostConsumer
+
+namespace FiniteExpectedCostConsumer
+
+open MeasureTheory PFunctor
+open scoped ENNReal
+
+private abbrev Mixed : PFunctor.{0, 0} := ⟨Bool, fun | true => Bool | false => ℕ⟩
+
+local instance : ∀ a, MeasurableSpace (Mixed.B a)
+  | true => ⊤
+  | false => ⊥
+
+/-- The finite request can be expanded even when the other request has infinitely many
+answers and only the trivial measurable sets. -/
+example (K : KernelHandler Mixed Unit) (c : Bool → Unit → ℝ≥0∞) (k : Bool → Unit → ℝ≥0∞) :
+    OpSpec.statefulExpectedCharge K c true k () =
+      c true () + ∑ z : Bool × Unit, k z.1 z.2 * K true () {z} :=
+  OpSpec.statefulExpectedCharge_eq_sum (P := Mixed) K c true k ()
+
+/-- The same interface supports cost calculations on requests with infinitely many answers. -/
+example (K : KernelHandler Mixed Unit) (c : Bool → Unit → ℝ≥0∞) (k : ℕ → Unit → ℝ≥0∞) :
+    FreeM.wpFold (OpSpec.statefulExpectedCharge K c) (FreeM.lift false) k () =
+      c false () + ∫⁻ z, k z.1 z.2 ∂K false () := by
+  simp only [expected_cost]
+
+end FiniteExpectedCostConsumer
+
+namespace ResumptionChargeConsumer
+
+open PFunctor Resumption
+open scoped ENNReal
+
+-- A finite setup can use the budget of each possible service as its terminal payoff,
+-- even when the service itself runs forever.
+example {P : PFunctor} {S α β : Type*} [MeasurableSpace S]
+    [∀ a, MeasurableSpace (P.B a)] [∀ a, Countable (P.B a)]
+    [∀ a, MeasurableSingletonClass (P.B a)]
+    (replies : KernelHandler P S) (price : P.A → S → ℝ≥0∞)
+    (hprice : ∀ a, Measurable (price a))
+    (setup : FreeM P α) (serve : α → Resumption P β)
+    (reward : β → S → ℝ≥0∞) (hreward : ∀ y, Measurable (reward y))
+    (budget : α → S → ℝ≥0∞)
+    (hbudget : ∀ x, expectedCharge replies price (serve x) reward ≤ budget x) :
+    expectedCharge replies price (bind (FreeM.toResumption setup) serve) reward ≤
+      FreeM.wpFold (OpSpec.statefulExpectedCharge replies price) setup budget := by
+  rw [expectedCharge_bind replies price hprice _ _ reward hreward,
+    expectedCharge_toResumption replies price hprice setup _
+      (fun x => measurable_expectedCharge replies price hprice (serve x) reward hreward)]
+  exact FreeM.wpFold_mono (OpSpec.statefulExpectedCharge_mono replies price) setup hbudget
+
+/-- A service with per-attempt price at most `C` and a conditional chance of success at least
+`p` can charge a retrying client at most `C / p` in expectation. -/
+example {S : Type*} [MeasurableSpace S] (K : ProbabilityTheory.Kernel S (Bool × S))
+    [ProbabilityTheory.IsSubprobabilityKernel K] (c : S → ℝ≥0∞) (I : S → Prop) (p C : ℝ≥0∞)
+    (hI : Retry.Preserves K I) (hsucc : ∀ s, I s → p ≤ K s {z | z.1 = true})
+    (hc : ∀ s, I s → c s ≤ C) (s : S) (hs : I s) :
+    expectedCharge (fun _ => K) (fun _ => c) Retry.tree (fun _ _ => 0) s ≤ C / p :=
+  Retry.expectedCharge_tree_le_div hI hsucc hc s hs
+
+/-- An aborting service can bound its expected bill directly from its retry mass. -/
+example {S : Type*} [MeasurableSpace S] (K : ProbabilityTheory.Kernel S (Bool × S))
+    (c : S → ℝ≥0∞) (I : S → Prop) (p C : ℝ≥0∞) (hp : p ≤ 1) (hI : Retry.Preserves K I)
+    (hretry : ∀ s, I s → K s {z | z.1 = false} ≤ 1 - p) (hc : ∀ s, I s → c s ≤ C)
+    (s : S) (hs : I s) :
+    expectedCharge (fun _ => K) (fun _ => c) Retry.tree (fun _ _ => 0) s ≤ C / p :=
+  Retry.expectedCharge_tree_le_div_of_retry_mass_le hI hp hretry hc s hs
+
+end ResumptionChargeConsumer

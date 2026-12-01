@@ -49,21 +49,62 @@ the activation-equivalence factorization theorems in
 | Paper surface | PolyFun surface | Status |
 | --- | --- | --- |
 | symmetric monoidal category `C` of interactive systems | `OpenTheory`, with `par`, `wire`, and a granular lawfulness ladder | Candidate model of the stated boundary equations; no Mathlib categorical equivalence is asserted. The free syntax models satisfy the strict laws, while `openTheory` is only `IsLawful` strictly and satisfies the monoidal, traced, and compact-closed laws up to `OpenProcessActivationEquiv`. `HasPlugFactorization` isolates the five factorization equalities the composition theorems consume without requiring unit or identity-wire operations. No strict or sampler-aware factorization instance for the process model follows from activation equivalence. The quotient by activation equivalence satisfies the strict `HasPlugWireFactor` class; this is equality of coarse activation classes, with no additional observation adequacy claim. The sampler-coherence layer proves `par_assoc`, `par_comm`, `wire_comm`, and the plug laws under explicit scheduler-transport hypotheses |
-| backdoor category `C_bd` | adversarial ports can be represented by ordinary typed boundary components | Representation strategy only; no equivalence with the paper's backdoor construction or quotient is proved |
+| backdoor category `C_bd` | adversarial ports can be represented by ordinary typed boundary components | Representation strategy only. The construction and its quotient are formalized over a monoidal category in the categorical-core rows below; no translation between them and open systems is proved |
 | nested `D_real ⊆ D_bd` | ordered `SubTheory` values | Structural carrier plus `realizableSubTheory` / `generatedRealizableSubTheory`; corruption and concrete efficiency still require explicit instances |
 | corruption restriction defining `D_real` | `CorruptionModel`, `MomentaryCorruption` | Vocabulary only; no bridge to `SubTheory.mem` |
 | resources/states | open objects closed against contexts | Conceptual correspondence; no translation theorem to the paper's state category |
-| Definition III.3 equivalence closed by composition | `Observation` plus `RespectsPlugComm` and `RespectsFactorization` | Structural interface implemented; in-repo constructors are equality, coarse activation equivalence, and conditional sampled-path equivalence. A packet/action-aware or execution-distribution security observation remains open |
-| Definition III.4 secure emulation | `UCSecure`, `UCSecureWithin`, `SecurelyEmulates`, `SecurelyEmulatesWithin` | Context-transformer formulation implemented; no equivalence with the paper's resource/backdoor category or structural simulator morphisms is proved. `Emulates` is the stronger symmetric special case with the identity transformer |
-| Theorems III.11--III.12 composition | `Emulates{,Within}.{par,wire,plug}_compose` | Composition is proved only for the stronger symmetric `Emulates` relation. Transporting an existential simulator needs a structural simulator representation and remains open |
-| Theorem III.7 and Lemma IV.3 dummy/mux | no generic dummy/mux theorem | Open. Cancelling a strict identity wire is only a compact-closed equality and is not dummy-adversary completeness; a concrete mux/demux and structural secure-emulation layer are still missing |
-| Theorem III.14 global subroutines | `OpenTheory.withGlobal`, `SecurelyEmulatesWithGlobal`, `EmulatesWithGlobal{,Within}` | The definition-level context-transformer counterpart is present. Outer composition is proved only for the stronger symmetric `EmulatesWithGlobal` premise, so the secure UCGS theorem remains open |
+| Definition III.3 equivalence closed by composition | `Observation` plus `RespectsPlugComm` and `RespectsFactorization`; graded form `Indist` with `Indist.IsMapClosed`, `IsParClosed` and `IsWireClosed` | Structural interface implemented; in-repo constructors are equality, coarse activation equivalence, and conditional sampled-path equivalence. A packet/action-aware or execution-distribution security observation remains open. `Indist` grades the relation: reflexive at `0`, symmetric, grades adding along chains, and closure keeping the grade; `Indist.par_compose` and `Indist.wire_compose` give the paper's two-sided form. `Indist.ofObservation` makes contextual emulation at any observation that respects factorization an instance. PolyFun proves no graded instance from a semantics; the counting test `distIndist` checks that a distance bound fits the structure |
+| Definition III.4 secure emulation | `ConvEmulates`, `ConvEmulatesVia`, `SecureEmulation`; context-transformer forms `UCSecure`, `UCSecureWithin`, `SecurelyEmulates`, `SecurelyEmulatesWithin` | Converter formulation implemented between two resources: the simulator is an open system wired onto the ideal backdoor, and `SecureEmulation` has the paper's order, for every adversary some simulator. It is stated for two systems rather than for a protocol morphism between resources, and no equivalence with the paper's backdoor category is proved. At an observation that respects factorization, converter emulation with equal backdoors is `UCSecure` over the converter simulator space (`convEmulates_ofObservation_iff_ucSecure`) and implies `SecurelyEmulates`; the converse fails (see [converter emulation](#converter-emulation)). `Emulates` is the stronger symmetric special case with the identity transformer |
+| Theorems III.11--III.12 composition | `ConvEmulatesVia.{trans,wire_context}`; `Emulates{,Within}.{par,wire,plug}_compose` | Sequential composition is proved for converter emulation: `ConvEmulatesVia.wire_context` keeps the converter when a context is wired onto the honest boundary (Theorem III.12 for a protocol whose own backdoor stays on its honest side), and `ConvEmulatesVia.trans` composes converters with grades adding. Parallel composition of converter emulations, and moving a protocol's own backdoor into the adversary boundary, use equations that move a boundary map mixing the two outer sides of a `wire` inside it (an interchange law between `par` and `wire`, and an associator law). The ladder does not state them, so both remain open; [Converter](../../PolyFun/Interaction/Open/Converter.lean) records the equations. `Emulates` composes in parallel and by wiring. Over a monoidal category, Theorem III.12 is proved in the categorical-core rows below |
+| Theorem III.7 and Lemma IV.3 dummy/mux | `ConvEmulatesVia.wire_adversary`, `ConvEmulatesVia.of_dummy`, `convEmulates_iff_secureEmulation` | Theorem III.7 is proved for converter emulation: the converter `S` gives the simulator `T.wire S A` in an `IsTraced` theory with a wire-closed `Indist`. The converse, through the dummy adversary `idWire B`, needs `IsCompactClosed`, so the two judgments coincide in compact closed theories. A test shows that wire closure is needed. Lemma IV.3 is open: there is no concrete mux/demux. Over a monoidal category, Theorem III.7 is also proved in the categorical-core rows below |
+| Theorem III.14 global subroutines | `ConvEmulatesWithGlobal`, `ConvEmulatesWithGlobal.wire_outer`; `OpenTheory.withGlobal`, `SecurelyEmulatesWithGlobal`, `EmulatesWithGlobal{,Within}` | The shape of the theorem is proved for converter emulation. The global resource, with the routing that keeps the protocol's honest face exposed, is a context on the honest boundary; an outer protocol on its world-facing boundary keeps the converter. Building that context from a bare resource needs `par` with an identity wire and is not provided. For the context-transformer judgment, outer composition is proved only for the stronger symmetric `EmulatesWithGlobal` premise |
 | Section IV-C efficient networks | `OpenProcess.StructuralBoundary`, `IsRealizabilityClosed` (four lens certificates), and realizability sub-theories | Structural bridge implemented with composite closure derived generically through the product-state combinator; concrete PPT certificates and network-collapse theorems remain open |
 | Theorem IV.6 ITM translation | generic `Party`; no identity frontend | Open; identities are a translation surface, not part of core `OpenTheory` semantics, so no `(sid, pid)` addressing is built in |
-| Appendix A emulation preorder and Grothendieck SMC | `SecurelyEmulates`, `securelyEmulatesPreorder`, `SecurelyEmulatesWithin` | A preorder is proved for PolyFun's context-transformer judgment, not the paper's resource preorder. Structural simulator morphisms, `par`/`wire` monotonicity, the resource translation, and Grothendieck packaging remain open |
+| Appendix A emulation preorder and Grothendieck SMC | `ConvEmulates.{refl,trans}`; `SecurelyEmulates`, `securelyEmulatesPreorder`, `SecurelyEmulatesWithin` | Converters are the structural simulator morphisms. Converter emulation is reflexive at grade `0` (converter `idWire B`) and transitive with grades adding (converter `T.wire S₂ S₁`), across systems with different backdoors; a preorder is also proved for the context-transformer judgment. `par` monotonicity, the resource translation, and Grothendieck packaging remain open |
+| Categorical core: `C_bd` and the identification (III.1) | `Categorical.BdHom`, `BdHom.Equiv`, `CoParaCell`, `BdCat` in [`Categorical/Backdoor.lean`](../../PolyFun/Interaction/Open/Categorical/Backdoor.lean) | Implemented over any Mathlib monoidal category: composition with backdoor `g.bd ⊗ f.bd`, the quotient category `BdCat`, coPara 2-cells with horizontal composition, and `BdHom.equiv_iff_nonempty_iso` (equivalence is an invertible 2-cell). The monoidal product on `C_bd`, which needs a braiding, is not formalized |
+| Categorical core: Definitions III.2–III.4 | `Categorical.StateIndist`, `SecureEmulation`, `IsSimulator`, `IsDummySimulator` in [`Categorical/SecureEmulation.lean`](../../PolyFun/Interaction/Open/Categorical/SecureEmulation.lean) | Implemented over any Mathlib monoidal category. The monoidal-product axiom of III.3 is derived (`StateIndist.rel_tensor`). Protocols range over every backdoored morphism; the `D_real ⊆ D_bd` restriction is left to the consumer |
+| Categorical core: Proposition III.6, Theorem III.7, Corollary III.9 | `IsSimulator.congr`, `SecureEmulation.congr`, `BdCat.SecureEmulation`, `IsDummySimulator.isSimulator`, `IsSimulator.isDummySimulator`, `IsDummySimulator.of_retraction` | Proved, with the transported and dummy simulators named in the statements |
+| Categorical core: Theorems III.11–III.12 | `IsDummySimulator.comp`, `isDummySimulator_id`, `IsDummySimulator.uc_composition`, `SecureEmulation.uc_composition` | Theorem III.12 and the sequential half of III.11 are proved. The parallel half of III.11, the symmetric monoidal category of resources, and Theorem III.14 remain open; they need the braiding |
 
 `Leakage` is deliberately absent from the `C_bd` row: snapshot leakage and an
 explicit adversarial output interface are not interchangeable constructions.
+
+The categorical-core rows state Section III over an arbitrary Mathlib monoidal category, separately
+from `OpenTheory`. No translation between open systems and backdoored morphisms is proved. A
+`StateIndist` instance for a concrete execution model is left to the consumer. In `Type` with
+equality, a simulator sees the state, so `StateIndist.eq` cannot express hiding
+([examples](../../PolyFunTest/Interaction/Open/Categorical/SecureEmulationExamples.lean)).
+
+## Converter Emulation
+
+[Converter](../../PolyFun/Interaction/Open/Converter.lean) states secure emulation with the
+simulator as an open system. A system `real : T.Obj (tensor Δ B)` exposes an honest boundary
+`Δ` and a backdoor `B`; an ideal system exposes `tensor Δ B'`. A converter
+`S : T.Obj (tensor (swap B') B)` is wired onto the ideal backdoor, and `ConvEmulates I ε real
+ideal` asks for one converter with `real` and `T.wire ideal S` related at grade `ε` by an
+[`Indist`](../../PolyFun/Interaction/Open/Indist.lean). The converter never sees `Δ`. This is
+also the shape of a construction in the constructive cryptography of
+[Maurer and Renner](../../REFERENCES.md#mr11--maurer-and-renner-abstract-cryptography).
+
+The context-transformer judgment `SecurelyEmulates` lets its simulator rewrite the whole
+closing context, so the simulator may depend on the environment. At an observation that
+respects factorization a converter `S` acts on contexts as `T.wireContextLeft S`, so
+converter emulation implies `SecurelyEmulates`. The converse fails.
+`SecurelyEmulates.of_forall_exists_rel` shows that every system securely emulates `ideal`
+once contexts can reproduce every closed system against `ideal`. The
+[converter examples](../../PolyFunTest/Interaction/Open/ConverterExamples.lean) take the counting
+theory, in which systems are numbers of atoms and every composition adds counts. It satisfies
+the whole strict ladder through `HasPlugWireFactor`. They observe counts only through whether
+they are at most one. There `0` securely emulates `1`: the simulator replaces a context `K`
+by `0` when `K` is at most one and keeps it otherwise. But `0` does not converter-emulate `1`
+at any grade. Under the context `1`, the real side closes to one atom and the ideal side,
+whatever the converter, to at least two. The observation is not a
+congruence for addition. Were it one, the context transformer's choice for the empty context
+would already be a converter that works for every context.
+
+In this model the separation comes from the simulator's dependence on the context, not from
+its access to `Δ`, because the counting theory ignores boundaries. The type of `S` rules out
+access to `Δ`; the free-model examples in the same file instantiate that type in `Expr.theory`.
 
 ## Corruption Bookkeeping And Observation
 
@@ -141,6 +182,32 @@ equality on the respective quotients. On the scheduled quotient, equality also r
 is `Observation.ofCongruence`, while `Observation.scheduledSampler` forgets
 mass and can relate distinct classes. These quotients add no probabilistic
 or cryptographic adequacy claim.
+
+## Quantitative Emulation At A Test Boundary
+
+[`EmulatesObs`](../../PolyFun/Interaction/Open/EmulatesObs.lean) grades emulation by a distance
+and observes at a boundary `Ω` rather than on closed systems. A test of a system on `Δ` is a
+system on `Δ.swap ⊗ Ω`; the run is `T.seq W K`, and an observation map with an extended
+pseudometric `ObsDist` compares runs. `EmulatesObs D obs ε real ideal` bounds that distance by
+`ε` for every test. It is reflexive at `0`, symmetric, satisfies the triangle inequality with
+the bounds added, and is closed under sequential composition in every traced theory. Closure
+under `map`, `par` and `wire` takes `OpenTheory.TestFactorization T Ω`, and the composition
+theorems add the bounds.
+
+Observing at a boundary matters when closed systems carry no information. In an open theory
+whose closed systems form a single element, which can happen for an open theory built from the
+Int construction on a traced category, every `Observation` identifies all systems, so `Emulates`
+holds for every pair. A one-bit test
+boundary still separates them; `PolyFunTest/Interaction/Open/EmulatesObsExamples.lean` checks
+this on a small theory.
+
+The module is ported from CatCrypt-core (`CatCryptCore/Crypto/OpenTheoryObs.lean`), with its MIT
+notice in `LICENSES/CatCrypt-MIT.txt`.
+
+[`Indist.ofEmulatesObs`](../../PolyFun/Interaction/Open/EmulatesObsIndist.lean) reads test-boundary
+emulation as an `Indist T ℝ≥0∞`. It is map-closed under `TestFactorization`, and par- and
+wire-closed in monoidal and traced theories, so the theorems of
+[converter emulation](#converter-emulation) apply to it at a grade `ε`.
 
 ## Reactive Execution And Exact Behavior
 

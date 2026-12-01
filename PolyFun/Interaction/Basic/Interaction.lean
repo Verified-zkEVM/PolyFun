@@ -141,6 +141,53 @@ def run
             I
           pure ⟨⟨d, path⟩, out⟩)
 
+/-- Running a finished protocol collects every agent's output at the empty path. -/
+theorem run_pure
+    {m : Type (max uB₂ a w) → Type (max uB₂ a w)} [Monad m] (x : α)
+    (ctxs : Decoration Γ (PFunctor.FreeM.pure x))
+    {Out : Agent → PFunctor.FreeM.PathAlong l (PFunctor.FreeM.pure x) → Type w}
+    {Result : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.pure x) → Type (max a w)}
+    (profile : (agent : Agent) → StrategyOver syn agent (PFunctor.FreeM.pure x) ctxs (Out agent))
+    (collect :
+      (path : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.pure x)) →
+        ((agent : Agent) → Out agent path) → Result path)
+    (I : InteractionOver l Agent Γ syn m) :
+    run ctxs profile collect I = pure ⟨⟨⟩, collect ⟨⟩ profile⟩ := by
+  rw [run]
+
+/-- At a node, the one-step law chooses a direction from every agent's local node object,
+and the run continues below that direction. -/
+theorem run_liftBind
+    {m : Type (max uB₂ a w) → Type (max uB₂ a w)} [Monad m]
+    {pos : P.A} {rest : P.B pos → PFunctor.FreeM P α} (γ : Γ pos)
+    (ctxs : (b : P.B pos) → Decoration Γ (rest b))
+    {Out : Agent → PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type w}
+    {Result : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type (max a w)}
+    (profile :
+      (agent : Agent) →
+        StrategyOver syn agent (PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ (Out agent))
+    (collect :
+      (path : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest)) →
+        ((agent : Agent) → Out agent path) → Result path)
+    (I : InteractionOver l Agent Γ syn m) :
+    run (spec := PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ profile collect I =
+      I.interact
+        (γ := γ)
+        (Cont := fun agent d =>
+          StrategyOver syn agent (rest (l.toFunB pos d)) (ctxs (l.toFunB pos d))
+            (fun path => Out agent ⟨d, path⟩))
+        (fun agent => profile agent)
+        (fun d conts => do
+          let ⟨path, out⟩ ← run
+            (ctxs := ctxs (l.toFunB pos d))
+            (Out := fun agent path => Out agent ⟨d, path⟩)
+            (Result := fun path => Result ⟨d, path⟩)
+            conts
+            (fun path out => collect ⟨d, path⟩ out)
+            I
+          pure ⟨⟨d, path⟩, out⟩) := by
+  rw [run]
+
 variable {Agent : Type u}
 variable {Γ : TypeTree.Node.Context}
 variable {syn : SyntaxOver (PFunctor.Lens.id TypeTree.basePFunctor) Agent Γ}

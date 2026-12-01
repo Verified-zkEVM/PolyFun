@@ -183,8 +183,8 @@ defaults to `0`.
 The bound is relative to an accounting boundary: it charges the calls of `x` and nothing else.
 The code between calls, the answers and the handler or machine that produces them are free at
 this layer, and are bounded one layer down (`docs/guides/cost.md`, "Accounting boundary"). Read as
-a resource contract, it needs a canonically ordered cost type: with negative prices, refund calls
-make any budget reachable. -/
+a resource contract, it needs a cost type in which adding a cost never decreases it: with negative
+prices, refund calls make any budget reachable ("Bounds as contracts" in the same guide). -/
 def IsChargeBound (x : FreeM P α) (c : P.A → ω) (B : ω) (spent : ω := 0) : Prop :=
   wpFold (OpSpec.budget c B) x (fun _ s => s ≤ B) spent
 
@@ -526,7 +526,8 @@ theorem IsChargeBound.mapLens (l : Lens P Q) {x : FreeM P α} {c : Q.A → ω}
     rw [FreeM.mapLens_liftBind, isChargeBound_liftBind_iff]
     exact ⟨h.1, fun d => ih _ (h.2 _)⟩
 
-/-- When every answer of the target is reached by the lens, the bounds agree. -/
+/-- The charge bounds agree if, at each source call, every source answer comes from a target
+answer under `l.toFunB`. -/
 theorem isChargeBound_mapLens_iff (l : Lens P Q) (hl : ∀ a, Function.Surjective (l.toFunB a))
     {x : FreeM P α} {c : Q.A → ω} :
     IsChargeBound (x.mapLens l) c B s ↔ IsChargeBound x (c ∘ l.toFunA) B s := by

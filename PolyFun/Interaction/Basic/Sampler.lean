@@ -108,6 +108,14 @@ theorem samplePath_node {m : Type w → Type w'} [Monad m]
       return ⟨x, tr⟩ := by
   rfl
 
+/-- A deterministic sampler plays its move at a node and continues below that move. -/
+theorem samplePath_id_node {X : Type w} (rest : X → TypeTree.{w}) (x : X)
+    (samplerRest : ∀ x, Sampler Id (rest x)) :
+    Id.run (samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
+      ⟨x, Id.run (samplePath (rest x) (samplerRest x))⟩ := by
+  rw [samplePath_node]
+  rfl
+
 /--
 Combine a scheduler sampler with two per-branch samplers into a sampler
 for the binary-choice interleaving tree

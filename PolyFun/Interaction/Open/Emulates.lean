@@ -239,8 +239,10 @@ theorems, which is why the theorems below take this class rather than
 `OpenTheory.HasPlugFactorization`.
 
 Deliberately *not* an extension of `OpenTheory.IsCompactClosed`: the concrete
-process model has neither a `HasUnit` nor a `HasIdWire` instance, and
-requiring them here would put the class out of its reach for no gain.
+process model registers `HasUnit` and `HasIdWire`, but it instantiates only
+`OpenTheory.IsLawful`: each binary composition adds a scheduler node, so the
+monoidal and compact-closed laws do not hold as equalities. Requiring them here
+would put the class out of its reach for no gain.
 -/
 class Observation.RespectsFactorization {T : OpenTheory.{u}} (Obs : Observation T) : Prop
     extends Obs.RespectsPlugComm where

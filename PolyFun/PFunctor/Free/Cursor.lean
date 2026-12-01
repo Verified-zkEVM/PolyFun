@@ -213,6 +213,25 @@ theorem residual_down {a : P.A} {next : P.B a → FreeM P α}
     (down answer tail).residual = tail.residual :=
   rfl
 
+/-- The only cursor into a leaf is the root. -/
+theorem forall_pure_iff {x : α} {p : Cursor (FreeM.pure (P := P) x) → Prop} :
+    (∀ cursor, p cursor) ↔ p (root _) := by
+  refine ⟨fun h => h _, fun hroot => ?_⟩
+  rintro ⟨residual, spine⟩
+  cases spine with
+  | root => exact hroot
+
+/-- Every cursor into a node is the root or descends through one answer. -/
+theorem forall_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
+    {p : Cursor (FreeM.liftBind a next) → Prop} :
+    (∀ cursor, p cursor) ↔ p (root _) ∧ ∀ answer (tail : Cursor (next answer)),
+      p (down answer tail) := by
+  refine ⟨fun h => ⟨h _, fun _ _ => h _⟩, ?_⟩
+  rintro ⟨hroot, hdown⟩ ⟨residual, spine⟩
+  cases spine with
+  | root => exact hroot
+  | down answer tail => exact hdown answer ⟨residual, tail⟩
+
 /-- Continue a cursor with another cursor rooted at its selected residual. -/
 def comp (cursor : Cursor program) (continuation : Cursor cursor.residual) :
     Cursor program :=

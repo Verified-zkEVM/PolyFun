@@ -20,8 +20,9 @@ the embedding `⌜p⌝` of a proposition. It also has the postconditions `pushOp
 vocabulary of the assertion carrier:
 
 * on `Prop`, into implication, the connectives and the quantifiers;
-* on a carrier whose lattice is Mathlib's, through the bridge `ToCslib.Order.LeanOrder`, into
-  Mathlib's `≤`, `⊤`, `⊥`, `⊓`, `⊔`, `⨅`, `⨆`, `⇨`, and `if p then ⊤ else ⊥` (for decidable `p`);
+* on a bridged Mathlib complete lattice, into `≤`, `⊤`, `⊥`, `⊓`, `⊔`, `⨅`, and `⨆`.
+  For decidable `p`, `wp_norm` also rewrites `⌜p⌝` to `if p then ⊤ else ⊥`.
+  On a Mathlib frame it rewrites core's Heyting implication to `⇨`.
 * on a function carrier, such as the state-passing assertions of `StateT`, into the operations
   applied pointwise;
 * on an order dual, as an upper-bound reading uses (`ExactWPMonad.dual`), into the reversed order

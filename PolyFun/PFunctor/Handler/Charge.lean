@@ -123,8 +123,8 @@ variable {m : Type uB → Type v} {ω : Type uB}
 
 /-- Instrument a handler with a charge: a call at `a` adds `c a` to the amount spent, kept as
 state, and then runs the handler. -/
-def withCharge [Functor m] [Add ω] (h : Handler m P) (c : P.A → ω) : Handler (StateT ω m) P :=
-  fun a s => (fun b => (b, s + c a)) <$> h a
+def withCharge [Functor m] [Add ω] (h : Handler m P) (c : P.A → ω) : Handler (StateT ω m) P where
+  toFun a s := (fun b => (b, s + c a)) <$> h a
 
 @[simp]
 theorem run_withCharge [Functor m] [Add ω] (h : Handler m P) (c : P.A → ω) (a : P.A) (s : ω) :
@@ -188,8 +188,8 @@ theorem support_run_liftM_id_withCharge [AddMonoid ω] (c : P.A → ω) {α : Ty
 /-- Instrument a handler with a charge in a writer: a call at `a` writes `c a`. The log lives in
 `Multiplicative ω`, so it accumulates the sum of the charges. -/
 def withChargeW [Functor m] (h : Handler m P) (c : P.A → ω) :
-    Handler (WriterT (Multiplicative ω) m) P :=
-  fun a => WriterT.mk ((fun b => (b, Multiplicative.ofAdd (c a))) <$> h a)
+    Handler (WriterT (Multiplicative ω) m) P where
+  toFun a := WriterT.mk ((fun b => (b, Multiplicative.ofAdd (c a))) <$> h a)
 
 @[simp]
 theorem run_withChargeW [Functor m] (h : Handler m P) (c : P.A → ω) (a : P.A) :
@@ -199,7 +199,7 @@ theorem run_withChargeW [Functor m] (h : Handler m P) (c : P.A → ω) (a : P.A)
 /-- Charging in a writer is writer tracing of the charge, logged before each call. -/
 theorem withChargeW_eq_withTraceBefore [Monad m] [LawfulMonad m] [AddMonoid ω] (h : Handler m P)
     (c : P.A → ω) : h.withChargeW c = h.withTraceBefore fun a => Multiplicative.ofAdd (c a) := by
-  funext a
+  ext a
   apply WriterT.ext
   simp [withTraceBefore_apply, run_withChargeW, MonadWriter.tell]
 
@@ -249,8 +249,15 @@ theorem support_run_liftM_id_withChargeW [AddMonoid ω] (c : P.A → ω) {α : T
 /-- Run a handler under a budget: a call at `a` that would bring the amount spent above `B`
 fails; any other call is charged and run. -/
 def withBudget [Monad m] [Add ω] [LE ω] [DecidableLE ω] (h : Handler m P) (c : P.A → ω)
-    (B : ω) : Handler (StateT ω (OptionT m)) P :=
-  fun a s => if s + c a ≤ B then OptionT.lift ((fun b => (b, s + c a)) <$> h a) else failure
+    (B : ω) : Handler (StateT ω (OptionT m)) P where
+  toFun a s := if s + c a ≤ B then OptionT.lift ((fun b => (b, s + c a)) <$> h a) else failure
+
+@[simp]
+theorem run_withBudget [Monad m] [Add ω] [LE ω] [DecidableLE ω] (h : Handler m P) (c : P.A → ω)
+    (B : ω) (a : P.A) (s : ω) :
+    (h.withBudget c B a).run s =
+      if s + c a ≤ B then OptionT.lift ((fun b => (b, s + c a)) <$> h a) else failure :=
+  rfl
 
 /-- A program within budget never meets the budget gate: running it under `withBudget` is running
 it under `withCharge`. -/
@@ -265,15 +272,22 @@ theorem run_liftM_withBudget_of_isChargeBound [Monad m] [LawfulMonad m] [Add ω]
       some <$> (h.withCharge c a >>= fun b => (r b).liftM (h.withCharge c)).run s
     have hs : s + c a ≤ B := hx.1
     simp only [StateT.run_bind, run_withCharge, bind_map_left, map_bind]
-    simp only [withBudget, StateT.run, hs, ite_true, OptionT.run_bind_lift, bind_map_left]
+    simp only [run_withBudget, hs, ite_true, OptionT.run_bind_lift, bind_map_left]
     exact bind_congr fun b => ih b (hx.2 b)
 
 /-- Run a handler under a budget with a fallback: a call at `a` that would bring the amount spent
 above `B` is answered by `fallback a` without being charged or run; any other call is charged and
 run. -/
 def withBudgetOr [Monad m] [Add ω] [LE ω] [DecidableLE ω] (h : Handler m P) (c : P.A → ω)
-    (B : ω) (fallback : (a : P.A) → P.B a) : Handler (StateT ω m) P :=
-  fun a s => if s + c a ≤ B then (fun b => (b, s + c a)) <$> h a else pure (fallback a, s)
+    (B : ω) (fallback : (a : P.A) → P.B a) : Handler (StateT ω m) P where
+  toFun a s := if s + c a ≤ B then (fun b => (b, s + c a)) <$> h a else pure (fallback a, s)
+
+@[simp]
+theorem run_withBudgetOr [Monad m] [Add ω] [LE ω] [DecidableLE ω] (h : Handler m P)
+    (c : P.A → ω) (B : ω) (fallback : (a : P.A) → P.B a) (a : P.A) (s : ω) :
+    (h.withBudgetOr c B fallback a).run s =
+      if s + c a ≤ B then (fun b => (b, s + c a)) <$> h a else pure (fallback a, s) :=
+  rfl
 
 /-- A program within budget never reaches the fallback: running it under `withBudgetOr` is running
 it under `withCharge`. -/
@@ -290,7 +304,7 @@ theorem run_liftM_withBudgetOr_of_isChargeBound [Monad m] [LawfulMonad m] [Add �
       (h.withCharge c a >>= fun b => (r b).liftM (h.withCharge c)).run s
     have hs : s + c a ≤ B := hx.1
     simp only [StateT.run_bind, run_withCharge]
-    simp only [withBudgetOr, StateT.run, hs, ite_true]
+    simp only [run_withBudgetOr, hs, ite_true]
     simp only [bind_map_left]
     exact bind_congr fun b => ih b (hx.2 b)
 

@@ -8,25 +8,27 @@ module
 public import PolyFun.Control.Monad.Support
 
 /-!
-# Structural Laws of Exact Support for the `do` Fragment
+# Support rules for branching and sequencing
 
-`PolyFun.Control.Monad.Support` keys the exact-support laws on `pure` and `bind` and pushes the
-set-valued `support` through `map`, `seq`, `ite`, and `dite`. `do`-notation elaborates to more
-than that: applicative sequencing `<*` / `*>`, `if` / `if h :`, and `match` on `Option` and `Sum`
-(elaborated through `Option.elim` / `Sum.elim`, or left as a `match` that `split` reduces to the
-same shapes). This file states each of those for the reachability predicate `CanReturn` and for
-the three judgments `AllOutputs` / `SomeOutput` / `NoOutput`, so that a goal about a `do` block
-decomposes without unfolding the judgments.
+A branch selects one computation, so its support rules need only `MonadAttach`.
+Conditionals have direct rules for `CanReturn`, `AllOutputs`, `SomeOutput`, and `NoOutput`.
+For `Option.elim` and `Sum.elim`, the rules describe which branch to check for each constructor.
+For a `NoOutput` goal on either eliminator, rewrite with `noOutput_iff_allOutputs_not` and use
+the corresponding `AllOutputs` rule. For a `match` expression, split on the scrutinee.
 
-### Automation contract
+The applicative rules use exact support in a lawful monad. In `x <* y`, each possible output
+of `x` survives exactly when `y` has some output. Dually, in `x *> y` each possible output
+of `y` requires some output of `x`. This explains the implication in `allOutputs_seqLeft`
+and the conjunction in `someOutput_seqLeft`. When `y` has empty support, every universal
+postcondition on `x <* y` holds vacuously.
 
-The `CanReturn` equations for `Option.elim` and `Sum.elim` are `@[simp, grind =]`, extending the
-`canReturn_pure_iff` / `bind_iff` / `map_iff` chain. Those for `ite` / `dite` and for `<*` / `*>`
-are `@[simp]` only: `grind` handles `if` by its own case splitting and refuses `ite` as a pattern
-head, and the second operand of `<*` / `*>` sits under the thunk `fun _ => y`, which a pattern
-cannot bind. The judgment-level rules are `@[simp]` only, following the root file's contract:
-they quantify over outputs, and letting `grind` instantiate quantifier characterizations
-saturates it.
+### Automation
+
+`simp` uses the branching and applicative rules in this file. The `CanReturn` rules for
+`Option.elim` and `Sum.elim` are also registered with `grind`. For conditionals, `grind` uses
+case splitting. In `<*` and `*>` the second operand sits under a thunk, outside the patterns
+these rules can index. The judgment rules use `simp` to avoid instantiating their output
+quantifiers during `grind` search.
 -/
 
 @[expose] public section

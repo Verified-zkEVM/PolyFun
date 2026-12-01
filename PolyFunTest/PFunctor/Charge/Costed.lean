@@ -47,15 +47,17 @@ theorem scale_apply (k n : ℕ) : scale k n = k * n :=
   rfl
 
 /-- Each hash query is two compression calls. -/
-def hashByCompress : Handler (FreeM Compress) Hash := fun _ => do
-  let _ ← FreeM.lift (P := Compress) ()
-  FreeM.lift (P := Compress) ()
+def hashByCompress : Handler (FreeM Compress) Hash where
+  toFun _ := do
+    let _ ← FreeM.lift (P := Compress) ()
+    FreeM.lift (P := Compress) ()
 
 /-- Each compression call is three steps. -/
-def compressBySteps : Handler (FreeM Step) Compress := fun _ => do
-  let _ ← FreeM.lift (P := Step) ()
-  let _ ← FreeM.lift (P := Step) ()
-  FreeM.lift (P := Step) ()
+def compressBySteps : Handler (FreeM Step) Compress where
+  toFun _ := do
+    let _ ← FreeM.lift (P := Step) ()
+    let _ ← FreeM.lift (P := Step) ()
+    FreeM.lift (P := Step) ()
 
 def hashLayer : Costed Hash Compress (fun _ => (1 : ℕ)) (fun _ => 1) where
   handler := hashByCompress
@@ -128,11 +130,12 @@ example (x : FreeM Hash Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q) :
 /-! ## Stateful packages -/
 
 /-- Each compression call is three steps; the package also counts compressions. -/
-def countingSteps : Stateful (FreeM Step) ℕ Compress := fun _ count => do
-  let _ ← FreeM.lift (P := Step) ()
-  let _ ← FreeM.lift (P := Step) ()
-  let b ← FreeM.lift (P := Step) ()
-  pure (b, count + 1)
+def countingSteps : Stateful (FreeM Step) ℕ Compress where
+  toFun _ count := do
+    let _ ← FreeM.lift (P := Step) ()
+    let _ ← FreeM.lift (P := Step) ()
+    let b ← FreeM.lift (P := Step) ()
+    pure (b, count + 1)
 
 theorem countingSteps_withinCharge :
     countingSteps.WithinCharge (fun _ => (1 : ℕ)) (fun _ => 3) := fun _ count => by

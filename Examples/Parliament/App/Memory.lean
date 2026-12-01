@@ -50,46 +50,47 @@ structure Memory where
   mismatchReadback : Bool := false
 
 /-- Interpret the same polynomial effects used by the real IO application. -/
-def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (Effects config) :=
-  fun effect => match effect with
-  | .read _ => do
-      let memory ← get
-      match memory.actions with
-      | [] => pure (Except.ok .quit)
-      | action :: rest => set { memory with actions := rest }; pure (Except.ok action)
-  | .judge _ => do
-      let memory ← get
-      match memory.rulings with
-      | [] => pure (Except.ok none)
-      | answer :: rest =>
-        set { memory with rulings := rest }
-        pure (Except.ok (some ⟨answer⟩))
-  | .tell message => do
-      let memory ← get
-      set { memory with messages := memory.messages ++ [message] }
-      pure (Except.ok ())
-  | .persist journal => do
-      let memory ← get
-      let count := memory.persistCount + 1
-      let fail := memory.failPersistAt == some count
-      set { memory with
-        persistCount := count,
-        journal := if !fail || memory.failAfterWrite then
-          some (encodeJson (snapshot config journal))
-          else memory.journal }
-      if fail then pure (Except.error "injected journal failure") else pure (Except.ok ())
-  | .publish journal payload => do
-      let memory ← get
-      let output : MemoryExport := ⟨journal.state.revision, payload.markdown, payload.json⟩
-      set { memory with publishCount := memory.publishCount + 1 }
-      if memory.failPublish then return Except.error "injected publication failure"
-      if memory.mismatchReadback then return Except.error "injected readback mismatch"
-      match memory.exports.find? (fun e => e.revision == output.revision) with
-      | some previous =>
-        if previous == output then pure (Except.ok ())
-        else pure (Except.error "immutable export conflict")
-      | none =>
-        modify fun m => { m with exports := m.exports ++ [output] }
+@[simps -isSimp]
+def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (Effects config) where
+  toFun effect := match effect with
+    | .read _ => do
+        let memory ← get
+        match memory.actions with
+        | [] => pure (Except.ok .quit)
+        | action :: rest => set { memory with actions := rest }; pure (Except.ok action)
+    | .judge _ => do
+        let memory ← get
+        match memory.rulings with
+        | [] => pure (Except.ok none)
+        | answer :: rest =>
+          set { memory with rulings := rest }
+          pure (Except.ok (some ⟨answer⟩))
+    | .tell message => do
+        let memory ← get
+        set { memory with messages := memory.messages ++ [message] }
         pure (Except.ok ())
+    | .persist journal => do
+        let memory ← get
+        let count := memory.persistCount + 1
+        let fail := memory.failPersistAt == some count
+        set { memory with
+          persistCount := count,
+          journal := if !fail || memory.failAfterWrite then
+            some (encodeJson (snapshot config journal))
+            else memory.journal }
+        if fail then pure (Except.error "injected journal failure") else pure (Except.ok ())
+    | .publish journal payload => do
+        let memory ← get
+        let output : MemoryExport := ⟨journal.state.revision, payload.markdown, payload.json⟩
+        set { memory with publishCount := memory.publishCount + 1 }
+        if memory.failPublish then return Except.error "injected publication failure"
+        if memory.mismatchReadback then return Except.error "injected readback mismatch"
+        match memory.exports.find? (fun e => e.revision == output.revision) with
+        | some previous =>
+          if previous == output then pure (Except.ok ())
+          else pure (Except.error "immutable export conflict")
+        | none =>
+          modify fun m => { m with exports := m.exports ++ [output] }
+          pure (Except.ok ())
 
 end Parliament.App

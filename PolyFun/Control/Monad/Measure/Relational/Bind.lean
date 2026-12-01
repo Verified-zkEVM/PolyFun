@@ -13,14 +13,22 @@ public import ToCslib.MeasureTheory.Measure.Coupling.Bind
 /-!
 # Sequential rules for measure-valued relational logic
 
-An initial relational judgment and a measurable conditional joint family compose by Giry bind
-(`ExpectationWP.CouplingPost.bind`, `ExpectationWP.relWP_bind`). The family is explicit data, so
-the rule does not silently assume a measurable choice from pointwise existential coupling
-witnesses. Initial states may themselves have arbitrary laws.
+To couple two binds, couple the intermediate results, then choose a joint law for the two
+continuations at each related pair. Giry bind integrates those joint laws against the initial
+coupling. Pointwise existence of the laws alone gives no measurable choice of them.
 
-When both marginals concentrate on countable sets of measurable singletons, pointwise conditional
-witnesses suffice (`ExpectationWP.CouplingPost.bind_of_countable`): the choice is made on a
-countable set, where every function is almost everywhere measurable.
+`ExpectationWP.relWP_bind` takes a measurable family of joint laws.
+`ExpectationWP.relWP_bind_of_aemeasurable` takes a particular initial coupling and allows
+the family to be almost everywhere measurable under it. Both rules require measurable
+continuation laws on each side and a measurable final relation.
+
+When the initial marginals concentrate on countable sets of measurable singletons,
+`ExpectationWP.CouplingPost.bind_of_countable` chooses joint laws on related pairs in the
+product of those sets. The choice is almost everywhere measurable because the initial coupling
+concentrates there. This rule still needs measurable continuation laws and a measurable final
+relation. If the continuations on each side also concentrate on a common countable set of
+measurable singletons, `ExpectationWP.CouplingPost.bind_of_countable_of_ae_mem` works for any
+final relation.
 -/
 
 public section
@@ -67,9 +75,9 @@ theorem relWP_bind {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
   rw [RelWP, evalDist_bind mx f hf, evalDist_bind my g hg]
   exact hinit.bind hf hg hj hS hstep
 
-/-- Sequential relational composition with a chosen initial witness only needs a conditional
-joint family measurable under that witness. Countable concentration sets discharge this
-obligation without assuming a discrete product measurable space. -/
+/-- For a chosen initial coupling, the conditional joint laws need only be almost everywhere
+measurable and satisfy the coupling and postcondition requirements almost everywhere under its
+joint measure. -/
 theorem relWP_bind_of_aemeasurable {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [Monad m₁] [Monad m₂] [EvalDistSemantics m₁] [EvalDistSemantics m₂]
     [LawfulEvalDistSemantics m₁] [LawfulEvalDistSemantics m₂]
@@ -120,8 +128,9 @@ theorem CouplingPost.bind_of_countable {γ : Type x} {δ : Type y}
     (hcontract.mono fun _ h ↦ h.1)⟩,
     Measure.ae_bind_of_ae_of_aemeasurable hj hS (hcontract.mono fun _ h ↦ h.2)⟩
 
-/-- Countable marginal concentration also permits arbitrary final relations: intersect the
-relation with its countable concentration set before applying measurable bind composition. -/
+/-- If the continuation laws from the initial concentration sets `s` and `t` concentrate on
+countable sets `p` and `q`, respectively, any final relation suffices. Its restriction to
+`p ×ˢ q` is measurable because singletons are measurable. -/
 theorem CouplingPost.bind_of_countable_of_ae_mem {γ : Type x} {δ : Type y}
     [MeasurableSpace γ] [MeasurableSpace δ]
     [MeasurableSingletonClass α] [MeasurableSingletonClass β]
