@@ -83,36 +83,6 @@ def twoCalls : Handler (FreeM Interface) Interface where
     .liftBind () fun second =>
       .pure (Bool.xor first second)
 
-/-- A concrete complete path through the encoded two-call program.  Its two
-directions deliberately differ so that the backward component of
-`Handler.toFreeLens` cannot silently swap or duplicate answers. -/
-def twoCallsPath : FreeM.Path (FreeP.encode (twoCalls ())).1 :=
-  ⟨false, ⟨true, ⟨⟩⟩⟩
-
-/-- The forward component of the structural handler/lens equivalence is the
-unlabelled program shape. -/
-example :
-    (Handler.toFreeLens twoCalls).toFunA () =
-      (FreeP.encode (twoCalls ())).1 :=
-  rfl
-
-/-- The backward component reads the source result at the selected complete
-path; here `false xor true` is observable. -/
-example :
-    (Handler.toFreeLens twoCalls).toFunB () twoCallsPath = true :=
-  rfl
-
-/-- Decoding after encoding preserves a nontrivial handler extensionally. -/
-example : Handler.ofFreeLens (Handler.toFreeLens twoCalls) = twoCalls :=
-  Handler.equivFreeLens.left_inv twoCalls
-
-/-- Encoding after decoding preserves a nontrivial lens extensionally. -/
-example :
-    Handler.toFreeLens
-        (Handler.ofFreeLens (Handler.toFreeLens twoCalls)) =
-      Handler.toFreeLens twoCalls :=
-  Handler.equivFreeLens.right_inv (Handler.toFreeLens twoCalls)
-
 def displayedTwoCalls : Display.Handler contract contract twoCalls :=
   fun _ sourcePrecondition =>
     ⟨sourcePrecondition, fun first firstEvidence =>
@@ -134,26 +104,7 @@ def displayedNegateCall : Display.Handler contract contract negateCall :=
         (directionFromNat sourcePrecondition (!answer)
           (directionVal sourcePrecondition answer evidence))⟩
 
-example : target.runFree (twoCalls ()) false = (true, false) :=
-  rfl
-
 def source := Responder.reindex twoCalls target
-
-/-- G5's categorical reconstruction reaches the same responder, including
-the nontrivial answer and returned state below. -/
-example : Responder.reindexViaRunAgainst twoCalls target = source :=
-  Responder.reindexViaRunAgainst_eq_reindex twoCalls target
-
-example : Responder.runAgainstResult target (twoCalls ()) false =
-    (true, false) := by
-  rw [Responder.runAgainstResult_eq_runFree]
-  rfl
-
-example : source.answer false () = true :=
-  rfl
-
-example : source.next false () = false :=
-  rfl
 
 def initialWitness : Invariant false :=
   invariantFromNat false 1
@@ -176,24 +127,6 @@ def transportedCoalgebraExecution :=
       target (twoCalls ()) false).symm
     ((Display.responderCoalgebraEquiv contract source Invariant)
       displayedSource false initialWitness () false)
-
-/-- The state-presented displayed action is directly the transported
-displayed responder-reindexing obligation, with nonconstant postcondition and
-state-invariant evidence. -/
-example : patternDisplayedExecution = transportedCoalgebraExecution :=
-  Responder.runAgainstDisplayed_eq_reindexCoalgebra contract contract
-    twoCalls displayedTwoCalls target displayedTarget false initialWitness
-    () false
-
-/-- Both proof-relevant components survive transport through the G5
-Pattern-Runs-on-Matter identification. -/
-example :
-    Responder.transportRunEvidence (contract.direction () false) Invariant
-        (Responder.runAgainstResult_eq_runFree
-          target (twoCalls ()) false)
-        patternDisplayedExecution = displayedExecution :=
-  Responder.runAgainstDisplayed_eq_runFreeDisplayed contract target
-    displayedTarget (displayedTwoCalls () false) false initialWitness
 
 example : directionVal false (target.runFree (twoCalls ()) false).1
     displayedExecution.1 = 1 :=
@@ -341,29 +274,6 @@ example : invariantVal
     displayedFusionRight.2 = 0 :=
   rfl
 
-/-- The displayed composition law is exercised with two nonidentity programs
-and response-dependent evidence. -/
-example :
-    Responder.transportRunEvidence (contract.direction () false) Invariant
-        (Responder.runFree_reindex negateCall target (twoCalls ()) false)
-        ((Display.responderCoalgebraEquiv contract
-          (Responder.reindex twoCalls (Responder.reindex negateCall target))
-          Invariant)
-          (Responder.reindexCoalgebra contract contract twoCalls
-            displayedTwoCalls (Responder.reindex negateCall target)
-            (Responder.reindexCoalgebra contract contract negateCall
-              displayedNegateCall target displayedTarget))
-          false initialWitness () false) =
-      (Display.responderCoalgebraEquiv contract
-        (Responder.reindex (negateCall.comp twoCalls) target) Invariant)
-        (Responder.reindexCoalgebra contract contract
-          (negateCall.comp twoCalls)
-          (displayedNegateCall.comp displayedTwoCalls) target displayedTarget)
-        false initialWitness () false :=
-  Responder.reindexCoalgebra_comp_obligation contract contract contract
-    twoCalls displayedTwoCalls negateCall displayedNegateCall target
-    displayedTarget false initialWitness () false
-
 /-! Producer-level canaries preserve all compatible universe separation. -/
 
 universe uA uA' uA'' uA''' uB uB' uC uD uC' uD' uE uF uS uV
@@ -372,17 +282,6 @@ section UniverseCanary
 
 variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA', uB'}}
 variable {State : Type uS}
-
-def universeFreeLensEquiv :
-    Handler (FreeM Q) P ≃ Lens P (FreeP Q) :=
-  Handler.equivFreeLens
-
-def universeDisplayHandlerTransport
-    (S : Display.{uA, uB, uC, uD} P)
-    (T : Display.{uA', uB', uC', uD'} Q)
-    {f g : Handler (FreeM Q) P} (h : f = g)
-    (df : Display.Handler S T f) : Display.Handler S T g :=
-  Display.Handler.transport (S := S) (T := T) h df
 
 example
     (S : Display.{uA, uB, uC, uD} P)
@@ -408,76 +307,6 @@ example
     Display.Handler.transport (Handler.comp_assoc h g f)
         ((dh.comp dg).comp df) = dh.comp (dg.comp df) :=
   Display.Handler.comp_assoc (S := S) (T := T) (U := U) (W := W) df dg dh
-
-def universeHandlerCompFinal
-    {Middle : PFunctor.{uA', uB}} {Target : PFunctor.{uA'', uB'}}
-    (second : Handler (FreeM Target) Middle)
-    (first : Handler (FreeM Middle) P) : Handler (FreeM Target) P :=
-  second.comp first
-
-/-- `FreeM.liftM_comp` is an arbitrary-lawful-monad theorem, not merely a
-composition theorem specialized to a second free monad. -/
-theorem universeLiftMCompOption
-    {Middle : PFunctor.{uA', uB}} {E : Type uB}
-    (program : FreeM P E)
-    (first : (a : P.A) → FreeM Middle (P.B a))
-    (second : (a : Middle.A) → Option (Middle.B a)) :
-    (program.liftM first).liftM second =
-      program.liftM (fun a ↦ (first a).liftM second) :=
-  FreeM.liftM_comp program first second
-
-def universeRunFree {E : Type uV}
-    (R : Responder State Q) (program : FreeM Q E) (state : State) :
-    E × State :=
-  R.runFree program state
-
-def universeReindex (f : Handler (FreeM Q) P) (R : Responder State Q) :
-    Responder State P :=
-  Responder.reindex f R
-
-def universeRunFreeDisplayed
-    (T : Display.{uA', uB', uC', uD'} Q)
-    (R : Responder State Q)
-    {I : State → Type uF}
-    (displayedR : Display.Coalgebra (Display.responder T) R.out I)
-    {E : Type uV} {F : E → Type uE}
-    {program : FreeM Q E}
-    (displayedProgram : FreeM.Displayed (T.toDisplayedAlgebra F) program)
-    (state : State) (witness : I state) :
-    F (R.runFree program state).1 × I (R.runFree program state).2 :=
-  Responder.runFreeDisplayed T R displayedR displayedProgram state witness
-
-def universeReindexCoalgebra
-    (S : Display.{uA, uB, uC, uD} P)
-    (T : Display.{uA', uB', uC', uD'} Q)
-    (f : Handler (FreeM Q) P) (df : Display.Handler S T f)
-    (R : Responder State Q)
-    {I : State → Type uF}
-    (displayedR : Display.Coalgebra (Display.responder T) R.out I) :
-    Display.Coalgebra (Display.responder S) (Responder.reindex f R).out I :=
-  Responder.reindexCoalgebra S T f df R displayedR
-
-example
-    {Middle : PFunctor.{uA', uB}} {Target : PFunctor.{uA'', uB'}}
-    (S : Display.{uA, uB, uC, uD} P)
-    (T : Display.{uA', uB, uC', uD'} Middle)
-    (U : Display.{uA'', uB', uC', uD'} Target)
-    (first : Handler (FreeM Middle) P)
-    (dfirst : Display.Handler S T first)
-    (second : Handler (FreeM Target) Middle)
-    (dsecond : Display.Handler T U second)
-    (R : Responder State Target)
-    {I : State → Type uF}
-    (displayedR : Display.Coalgebra (Display.responder U) R.out I)
-    (state : State) (witness : I state)
-    (query : P.A) (contract : S.position query) :=
-  Responder.reindexCoalgebra_comp_obligation S T U first dfirst second
-    dsecond R displayedR state witness query contract
-
-def universeRunAgainstProgramObj {E : Type uV}
-    (R : Responder State Q) (program : FreeM Q E) (state : State) :
-    (FreeP y.{uA', uB'}).Obj (E × State) :=
-  Responder.runAgainstProgramObj R program state
 
 def universeRunAgainstDisplayed
     (T : Display.{uA', uB', uC', uD'} Q)

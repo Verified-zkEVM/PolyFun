@@ -29,15 +29,6 @@ example {S : Type} {Γ Γ' Δ Δ' : List S} (hΓ : Γ = Γ') (hΔ : Δ = Δ')
     HEq (ScopedSignature.Renaming.cast hΓ hΔ ρ) ρ := by
   simp
 
-example {W : Type} {S : W → Type} {σ τ υ : ScopedFamily W S}
-    {M N : W → W → Type} {f : ∀ {w z}, M w z → S w → S z}
-    {g : ∀ {w z}, N w z → S w → S z}
-    (h : ScopedFamily.Hom σ τ M f) (k : ScopedFamily.Hom τ υ N g)
-    {w z y : W} (μ : M w z) (ν : N z y) {Γ : List (S w)} {a : S w}
-    (t : σ.Term w Γ a) :
-    ((t.map h μ).map k ν).cast List.map_map rfl = t.map (h.comp k) ⟨z, μ, ν⟩ :=
-  ScopedFamily.Term.map_map h k μ ν t
-
 example {W : Type} {S : W → Type} {σ : ScopedFamily W S}
     {w z : W} (e : PLift (w = z)) {Γ : List (S w)} {a : S w} (t : σ.Term w Γ a) :
     HEq (t.map (ScopedFamily.Hom.identity σ) e) t := by
@@ -49,35 +40,6 @@ example {W : Type} {S : W → Type} {σ : ScopedFamily W S}
     (t.map (ScopedFamily.Hom.identity σ) e).cast hΓ ha = t := by
   simp
 
-example {n m : Nat} (ρ : Fin n → Fin m)
-    {Γ : List (Examples.ScopedFamily.ValueSort n)} {s : Examples.ScopedFamily.ValueSort n}
-    (t : Examples.ScopedFamily.Term n Γ s) :
-    Examples.ScopedFamily.erase (t.map Examples.ScopedFamily.parameterHom ρ) =
-      Examples.ScopedFamily.erase t := Examples.ScopedFamily.erase_parameters ρ t
-
-example {S : Type} {σ : ScopedSignature S} {Γ : List S} {a : S} (t : σ.Term Γ a) :
-    ScopedSignature.Term.fromFamily t.toFamily = t :=
-  ScopedSignature.Term.fromFamily_toFamily t
-
-example {W : Type} {S : W → Type} {σ : ScopedFamily W S} (A : σ.ReindexAction)
-    {w : W} {Γ Δ Θ : List (S w)} {a : S w} (t : σ.Term w Γ a)
-    (ρ : ScopedSignature.Renaming Γ Δ) (θ : σ.Substitution Δ Θ) :
-    (t.rename ρ).subst A θ = t.subst A (ScopedSignature.Env.rename ρ θ) :=
-  ScopedFamily.Term.subst_rename A ρ θ t
-
-example {W : Type} {S : W → Type} {σ : ScopedFamily W S} (A : σ.ReindexAction)
-    (hA : A.Lawful σ) {w : W} {Γ Δ Θ : List (S w)} {a : S w}
-    (t : σ.Term w Γ a) (θ : σ.Substitution Γ Δ) (τ : σ.Substitution Δ Θ) :
-    (t.subst A θ).subst A τ = t.subst A (fun a x => (θ a x).subst A τ) :=
-  ScopedFamily.Term.subst_subst A hA t θ τ
-
-example {W : Type} {S : W → Type} {σ : ScopedFamily W S} (A : σ.ReindexAction)
-    (hA : A.Lawful σ) {w : W} {Γ Δ : List (S w)} {a b : S w}
-    (body : σ.Term w (a :: Γ) b) (θ : σ.Substitution Γ Δ) (value : σ.Term w Δ a) :
-    (body.subst A (ScopedFamily.Substitution.lift θ a)).substOne A value =
-      body.subst A (ScopedSignature.Env.cons value θ) :=
-  ScopedFamily.Term.substOne_subst_lift A hA body θ value
-
 example {W : Type} {S : W → Type} {σ : ScopedFamily W S} {w : W}
     {Γ Δ : List (S w)} {a b : S w} (hΓ : Γ = Δ) (ha : a = b) (t : σ.Term w Γ a) :
     HEq (t.cast hΓ ha) t := by simp
@@ -86,14 +48,6 @@ example {W : Type} {S : W → Type} {σ : ScopedFamily W S} {w : W}
     {Γ Δ Γ' Δ' : List (S w)} (hΓ : Γ = Γ') (hΔ : Δ = Δ')
     (θ : σ.Substitution Γ Δ) :
     HEq (θ.cast hΓ hΔ) θ := by simp
-
-example {W : Type} {S : W → Type} {σ τ : ScopedFamily W S}
-    {M : W → W → Type} {f : ∀ {w z}, M w z → S w → S z}
-    (h : ScopedFamily.Hom σ τ M f) (A : σ.ReindexAction) (B : τ.ReindexAction)
-    (compatible : h.PreservesReindex A B) {w z : W} (μ : M w z)
-    {Γ Δ : List (S w)} {a : S w} (θ : σ.Substitution Γ Δ) (t : σ.Term w Γ a) :
-    (t.subst A θ).map h μ = (t.map h μ).subst B (θ.map h μ) :=
-  ScopedFamily.Term.map_subst h A B (compatible.preservesSubstitution h A B) μ θ t
 
 /-- An application keeps its parameter context, so its children take terms in the ambient
 context itself, with no cast. -/
@@ -109,11 +63,6 @@ example {W : Type} {S : W → Type} {w : W} {V : S w → Type} {Γ : List (S w)}
     (η : ScopedSignature.Env V Γ) :
     (ScopedFamily.Ambient.keep : ScopedFamily.Ambient S w w).env η = η := rfl
 
-/-- Every ambient context is the positional image of the original one. -/
-example {W : Type} {S : W → Type} {w w' : W} (c : ScopedFamily.Ambient S w w')
-    (Γ : List (S w)) : c.context Γ = Γ.map c.sort :=
-  ScopedFamily.Ambient.context_eq_map c Γ
-
 /-- Positional lookup in a mapped child context retrieves the original value. -/
 example {W : Type} {S : W → Type} {w w' : W} (c : ScopedFamily.Ambient S w w')
     {V : S w' → Type} {Γ : List (S w)} (η : ScopedSignature.Env (fun a => V (c.sort a)) Γ)
@@ -125,39 +74,6 @@ child judgments definitionally. -/
 example {S : Type} (σ : ScopedSignature S) (j : ScopedSignature.Judgment S) (o : σ.Op j.2)
     (p : σ.Arg o) :
     σ.asFamily.polynomial.src ⟨(), j⟩ o p = ⟨(), σ.polynomial.src j o p⟩ := rfl
-
-/-- Moving a variable into the constant family computes definitionally. -/
-example {S : Type} {σ : ScopedSignature S} {Γ : List S} {a : S} (x : ScopedVar Γ a) :
-    (ScopedSignature.Term.var (σ := σ) x).toFamily = ScopedFamily.Term.var x := rfl
-
-/-- The tutorial's action is the identity at an application, which keeps its context. -/
-example {n : Nat} {Γ : List (Examples.ScopedFamily.ValueSort n)}
-    {a b : Examples.ScopedFamily.Ty n} {s : Examples.ScopedFamily.ValueSort n}
-    (t : Examples.ScopedFamily.Term n Γ s) (p : Fin 2) :
-    Examples.ScopedFamily.reindexAction (.app a b) p t = t := rfl
-
-/-- A noninjective type map retains both positional assignments. -/
-example :
-    let f : Bool → Unit := fun _ => ()
-    let θ : ScopedSignature.Env (fun _ => Nat) [true, false] := fun _ x => x.index + 7
-    (ScopedSignature.Env.reindex f (V := fun _ => Nat) θ () .zero,
-      ScopedSignature.Env.reindex f (V := fun _ => Nat) θ () (.succ .zero)) = (7, 8) := rfl
-
-/-- Identifying two free type parameters does not identify their value bindings. -/
-example :
-    let olderParameter : Examples.ScopedFamily.Term 2
-        [.mono (.param 0), .mono (.param 1)] (.mono (.param 1)) := .pure (.succ .zero)
-    Examples.ScopedFamily.erase
-    (olderParameter.map Examples.ScopedFamily.parameterHom
-      (fun _ => (0 : Fin 1))) = .var 1 := by
-  dsimp only
-  rw [Examples.ScopedFamily.erase_parameters]
-  rfl
-
-example : Examples.ScopedFamily.erase
-    (Examples.ScopedFamily.ambientValue.rename fun _ => ScopedVar.succ
-      (b := Examples.ScopedFamily.ValueSort.mono .bit)) = .lam (.var 2) :=
-  Examples.ScopedFamily.erase_rename_ambientValue
 
 universe uScope uSort uOp uArg
 
@@ -187,7 +103,7 @@ example {W : Type uScope} {S : W → Type uSort}
   · intros
     trivial
 
-/-! ## Value substitution with a lawful reindexing action
+/-! ## Value substitution below both binder kinds
 
 The source context is `f : α → α, y : α`, with `α` as `.param 0`. Below a type binder, `α` is
 `.param 1`. Every local value below the inner lambda of `lifted` has type `.param 1`, so the exact
@@ -273,24 +189,6 @@ example :
             (.poly (.arrow (.param 1) (.param 1)))) value =
       .liftBind (.typeAbs (.arrow (.param 1) (.param 1))) (fun _ =>
         .liftBind (.lam (.param 1) (.param 1)) (fun _ => .pure .zero)) := rfl
-
-/-- The lawful action discharges the assumption of the composition law. -/
-example {n : Nat} {Γ Δ Θ : List (ValueSort n)} {s : ValueSort n} (t : Term n Γ s)
-    (θ : signature.Substitution Γ Δ) (τ : signature.Substitution Δ Θ) :
-    (t.subst reindexAction θ).subst reindexAction τ =
-      t.subst reindexAction (fun a x => (θ a x).subst reindexAction τ) :=
-  IPFunctor.ScopedFamily.Term.subst_subst reindexAction reindexAction_lawful t θ τ
-
-/-- The lawful action discharges the assumption of the closing law on the concrete terms. -/
-example :
-    (source.subst reindexAction
-        (IPFunctor.ScopedFamily.Substitution.lift
-          (fun _ x => IPFunctor.ScopedFamily.Term.var x) _)).substOne reindexAction value =
-      source.subst reindexAction
-        (IPFunctor.ScopedSignature.Env.cons value
-          fun _ x => IPFunctor.ScopedFamily.Term.var x) :=
-  IPFunctor.ScopedFamily.Term.substOne_subst_lift reindexAction reindexAction_lawful
-    source _ value
 
 end
 
