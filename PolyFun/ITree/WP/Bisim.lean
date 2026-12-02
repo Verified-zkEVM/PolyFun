@@ -11,22 +11,28 @@ public import PolyFun.ITree.WP.Basic
 /-!
 # Weakest preconditions are invariant under weak bisimulation
 
-The total and partial readings of `PolyFun.ITree.WP.Basic` read a silent step as its continuation,
-so they cannot tell trees apart by their silent steps. They are invariant under finite stripping
-of silent steps (`ITree.TauSteps.wpTotal_eq`) and under weak bisimulation. The relational form
-compares trees with different return types: `t ≈[RR] s` and postconditions related along `RR`
-give `wp t post ≤ wp s post'` (`ITree.WeakBisimRel.wpTotal_le`, `ITree.WeakBisimRel.wpPartial_le`).
+The total and partial readings of `PolyFun.ITree.WP.Basic` read a silent step as its continuation.
+They therefore cannot tell trees apart by their silent steps. They are invariant under finite
+stripping of silent steps (`ITree.TauSteps.wpTotal_eq`) and under weak bisimulation. The
+relational form compares trees with different return types: `t ≈[RR] s` and postconditions
+related along `RR` give `wp t post ≤ wp s post'` (`ITree.WeakBisimRel.wpTotal_le`,
+`ITree.WeakBisimRel.wpPartial_le`).
 
 Silent divergence is respected. For a monotone `Φ`, a tree weakly bisimilar to `ITree.diverge`
 has the readings `⊥` and `⊤` of `ITree.diverge` (`ITree.WeakBisim.wpTotal_eq`,
 `ITree.WeakBisim.wpPartial_eq`). Every finite stripping of silent steps from `ITree.diverge` ends
 at `ITree.diverge` (`ITree.TauSteps.diverge_target_eq`).
 
-## Main results
+## Main statements
 
-* `ITree.TauSteps.wpTotal_eq`, `ITree.TauSteps.wpPartial_eq`.
-* `ITree.WeakBisimRel.wpTotal_le`, `ITree.WeakBisimRel.wpPartial_le`.
-* `ITree.WeakBisim.wpTotal_eq`, `ITree.WeakBisim.wpPartial_eq`.
+All of these assume a monotone `Φ`.
+
+* `ITree.TauSteps.wpTotal_eq`, `ITree.TauSteps.wpPartial_eq`: finitely many leading silent steps
+  do not change the readings.
+* `ITree.WeakBisimRel.wpTotal_le`, `ITree.WeakBisimRel.wpPartial_le`: the relational form, for
+  trees with different return types.
+* `ITree.WeakBisim.wpTotal_eq`, `ITree.WeakBisim.wpPartial_eq`: weakly bisimilar trees have the
+  same readings.
 -/
 
 @[expose] public section

@@ -13,19 +13,20 @@ public import PolyFun.ITree.Bisim.Bind
 
 `ITree.CanReturn t r` holds when some finite run of `t` returns `r`. Such a run is a path through
 silent steps, and through queries at any answers, that ends at the leaf `pure r`. A diverging run
-returns nothing, so `ITree.diverge` has no possible output (`ITree.not_canReturn_diverge`).
+returns nothing. In particular, `ITree.diverge` has no possible output
+(`ITree.not_canReturn_diverge`).
 
 `ITree.attach` refines every leaf with the proof that it is a possible output, by corecursion. With
-it, interaction trees carry `MonadAttach` and `ExactMonadAttach` instances. So the support judgments
-of `PolyFun.Control.Monad.Support` (`MonadAttach.AllOutputs`, `MonadAttach.SomeOutput`), and the
-readings built on them, apply to interaction trees.
+it, interaction trees carry `MonadAttach` and `ExactMonadAttach` instances. Through these
+instances, the support judgments of `PolyFun.Control.Monad.Support` (`MonadAttach.AllOutputs`,
+`MonadAttach.SomeOutput`), and the readings built on them, apply to interaction trees.
 
 ## Main definitions
 
 * `ITree.CanReturn`: the possible outputs of a tree.
 * `ITree.attach`: a tree whose leaves carry the proof that they are possible outputs.
 
-## Main results
+## Main statements
 
 * `ITree.canReturn_pure_iff`, `ITree.canReturn_step_iff`, `ITree.canReturn_query_iff`,
   `ITree.not_canReturn_diverge` and `ITree.canReturn_bind_iff`: the possible outputs of each

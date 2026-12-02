@@ -15,10 +15,28 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 /-!
 # Deterministic evaluators as trees and returning machines
 
-The tree exposes one silent step for each continuing transition. The machine
-exposes one unit query for every transition, including the terminal observation,
-so its chunk runner agrees exactly with `Control.Transition.run`. A completed
-result occupies a separate state and is observed without further fuel.
+A deterministic evaluator `Control.Transition S R` (defined in `PolyFun/Control/Transition.lean`)
+maps a state to either a result or a next state. This file presents such an evaluator in two
+other forms: as an interaction tree with no events, and as a resumable machine that runs in
+bounded chunks of fuel.
+
+The tree exposes one silent step for each continuing transition. The machine exposes one unit
+query for every transition, including the terminal observation. Its chunk runner therefore agrees
+exactly with `Control.Transition.run`. A completed result occupies a separate state and is
+observed without further fuel.
+
+## Main definitions
+
+* `Control.Transition.events`: the empty event signature.
+* `Control.Transition.tree`: the evaluator as an interaction tree of silent steps.
+* `Control.Transition.toMachine`: the evaluator as a machine that issues one unit query per
+  transition.
+* `Control.Transition.tickHandler`: the handler that answers each unit query.
+
+## Main statements
+
+* `Control.Transition.runChunk_toMachine`: running the machine for `fuel` steps gives the same
+  result or residual state as `Control.Transition.run`.
 -/
 
 public section
@@ -34,13 +52,17 @@ variable {S R : Type u}
 /-- The empty event signature of a pure deterministic evaluator. -/
 @[expose] def events : PFunctor.{0, 0} := ⟨Empty, Empty.elim⟩
 
-/-- Unbounded behavior, with no external requests and one silent continuing step. -/
+/-- The interaction tree of the evaluator `next` started at a state. The tree has no events:
+each continuing transition becomes one silent step, and a result becomes a return. -/
 @[expose] def tree (next : Transition S R) : S → ITree events R :=
   ITree.corec fun state => match next state with
     | .inl result => .mk (.pure result) PEmpty.elim
     | .inr state' => .mk .step (fun _ => state')
 
-/-- A unit query charges each transition, including the transition reporting a result. -/
+/-- The evaluator `next` as a resumable machine over the unit interface `PFunctor.y`. Its state
+is `R ⊕ S`: `Sum.inr` holds a running state and `Sum.inl` a completed result. Each transition
+issues one unit query, including the transition reporting a result. A fuel budget for the machine
+therefore counts transitions. -/
 @[expose] def toMachine (next : Transition S R) : DynComputation PFunctor.y.{u, u} S R :=
   DynComputation.ofStep (fun state : R ⊕ S => match state with
     | .inl result => .inl result
@@ -51,11 +73,14 @@ variable {S R : Type u}
   | .inl result => .done result
   | .inr state => .paused (.inr state)
 
-/-- Unit transitions have a unique answer and introduce no external effect. -/
+/-- The handler in the `Id` monad that answers every unit query with `PUnit.unit`. Running
+`Control.Transition.toMachine` with it performs no external effect. -/
 @[expose, simps] def tickHandler : Handler Id PFunctor.y.{u, u} where
   toFun _ := PUnit.unit
 
-/-- The machine runner preserves the exact transition result or residual at every budget. -/
+/-- At every fuel budget, running `Control.Transition.toMachine` with
+`Control.Transition.tickHandler` gives the same result or residual state as
+`Control.Transition.run`. -/
 theorem runChunk_toMachine (next : Transition S R) (fuel : Nat) (state : S) :
     (toMachine next).runChunk tickHandler fuel (.inr state) = toChunk (run next fuel state) := by
   induction fuel generalizing state with

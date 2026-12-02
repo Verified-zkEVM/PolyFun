@@ -10,46 +10,50 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Naturality lemmas for `ITree.simulate` and `ITree.mapSpec`
 
-The standard equational theory for the simulation operators:
+This file proves the equational theory of the simulation operators `ITree.simulate` and
+`ITree.mapSpec`, defined in `PolyFun/ITree/Sim/Defs.lean`. Because `ITree.simulate` inserts silent
+steps, most of its laws hold up to weak bisimulation. `ITree.mapSpec` inserts none, and its laws
+hold as equalities.
 
-* `simulate_pure`, `simulate_step`, `simulate_query` — one-step unfoldings
-  recording the action of `simulate` on each `Shape` constructor.
-* `simulate_weakBisimRel` — relational weak bisimulation is a congruence for
-  interpretation through a common handler.
-* `simulate_bind` — `simulate` distributes over `bind`.
-* `simulate_id` — interpreting via the trivial handler is (weakly) the
-  identity.
-* `Handler.id_comp_apply`, `Handler.comp_id_apply` — the trivial handler is
-  a pointwise weak identity for handler composition.
-* `simulate_comp`, `Handler.comp_assoc_apply` — sequential interpretation
-  agrees with composite interpretation and handler composition is pointwise
-  associative, both up to weak bisimulation.
-* `mapSpec_pure`, `mapSpec_step`, `mapSpec_query` — one-step unfoldings of
-  `mapSpec`.
-* `mapSpec_id`, `mapSpec_comp` — functoriality of `mapSpec` over the lens
-  category on `PFunctor`.
-* `mapSpec_bind`, `mapSpec_iter` — `mapSpec` is a monad morphism (it distributes
-  over `bind` and `iter`). Both proofs are by **strong bisimulation**
-  (`ITree.bisim`), in contrast to `simulate_bind` which only holds up to
-  weak bisim because `simulate` inserts τ-steps. The `iter` case is factored
-  through four small `dest_corec_iterStep_*` helpers that compute one `shape'`
-  step of `ITree.corec (iterStep body)` in each case for the head of
-  the input ITree.
-* `simulate_ofLens` — relating `simulate` and `mapSpec` on a renaming.
-* `Handler.ofLens_comp_apply` — pure-renaming handler composition agrees
-  pointwise with lens composition.
+## Main statements
 
-Each proof is built by coinduction on the shared `ITree` shape and combines
-one-step `ITree.corec` unfoldings with the bisimulation laws of
-`PolyFun.ITree.Bisim.Bind` (notably `bind_weakBisim_cont` and the bind
-unfoldings), so the resulting equations hold up to weak bisimulation.
+* `ITree.simulate_pure`, `ITree.simulate_step`, `ITree.simulate_query`: one-step unfoldings of
+  `ITree.simulate` on each kind of node. `ITree.simulate_step_eq` and
+  `ITree.simulate_query_eq_bind` give the exact forms with the inserted silent steps.
+* `ITree.simulate_weakBisimRel`: relational weak bisimulation is a congruence for simulation
+  through a common handler.
+* `ITree.simulate_bind`: `ITree.simulate` distributes over `bind`, up to weak bisimulation.
+* `ITree.simulate_id`: simulating through the identity handler gives a weakly bisimilar tree.
+* `ITree.Handler.id_comp_apply`, `ITree.Handler.comp_id_apply`: the identity handler is a
+  pointwise weak identity for handler composition.
+* `ITree.simulate_comp`, `ITree.Handler.comp_assoc_apply`: simulating twice agrees with
+  simulating through the composite handler, and handler composition is pointwise associative,
+  both up to weak bisimulation.
+* `ITree.mapSpec_pure`, `ITree.mapSpec_step`, `ITree.mapSpec_query`: one-step unfoldings of
+  `ITree.mapSpec`.
+* `ITree.mapSpec_id`, `ITree.mapSpec_comp`: `ITree.mapSpec` is functorial in the lens.
+* `ITree.mapSpec_bind`, `ITree.mapSpec_iter`: `ITree.mapSpec` is a monad morphism. It distributes
+  over `bind` and `iter` as equalities, while `ITree.simulate_bind` holds only up to weak
+  bisimulation.
+* `ITree.simulate_ofLens`: simulating through the handler of a lens is renaming along the lens,
+  up to weak bisimulation.
+* `ITree.Handler.ofLens_comp_apply`: composing renaming handlers agrees pointwise with composing
+  their lenses, up to weak bisimulation.
 
-The Handler/Sim layer and its weak simulation laws are fully
-universe-polymorphic: event-position, event-answer, and result universes are
-independent. In particular, `simulate_weakBisimRel` permits two independent
-result types, while the composition laws span three or four independently
-universe-polymorphic signatures. The strong equations retain the same
-universe separation as the definitions.
+## Implementation notes
+
+The weak laws are proved by coinduction on the shared `ITree` shape. Each proof combines one-step
+`ITree.corec` unfoldings with the bisimulation laws of `PolyFun.ITree.Bisim.Bind`, notably
+`ITree.bind_weakBisim_cont` and the bind unfoldings. `ITree.mapSpec_bind` and
+`ITree.mapSpec_iter` are proved by strong bisimulation (`ITree.bisim`). The `iter` case goes
+through four private helpers that compute one `ITree.shape'` step of
+`ITree.corec (ITree.iterStep body)` for each kind of head of the input tree.
+
+The handler and simulation laws are fully universe-polymorphic: event-position, event-answer and
+result universes are independent. In particular, `ITree.simulate_weakBisimRel` allows two
+independent result types, while the composition laws span three or four signatures with
+independent universes. The strong equations keep the same universe separation as the
+definitions.
 -/
 
 @[expose] public section

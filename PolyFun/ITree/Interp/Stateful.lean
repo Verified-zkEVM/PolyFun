@@ -13,10 +13,23 @@ public import PolyFun.ITree.Bisim.Bind
 /-!
 # Exact equations for stateful interaction-tree interpretation
 
-The existing `interp` iterator carries the source residual and private state as
-its loop state. Return, silent step and query equations expose this execution
-without assuming a lawful equality-based monad structure on interaction trees.
-Target operation and answer universes are independent of the caller universe.
+This file gives exact equations for `ITree.interp` (in `PolyFun/ITree/Interp/Defs.lean`) through a
+handler `h : PFunctor.Handler (StateT S (ITree Q)) P`. Such a handler answers each event of `P`
+with a computation over the target events `Q` that reads and updates a state of type `S`. Run
+from a state, the interpretation iterates over pairs of the remaining source tree and the current
+state. The equations for a leaf, a silent step and a query hold as equalities of interaction
+trees, without passing through the lawful-iteration equivalence. The operation and answer
+universes of the target `Q` are independent of the universe of the source and the state.
+
+## Main statements
+
+* `ITree.interp_run_eq_iter`: the run of the interpretation from a state is an `ITree.iter` over
+  pairs of source tree and state.
+* `ITree.interp_run_pure`: a leaf returns its value and the current state without an extra
+  silent step.
+* `ITree.interp_run_step`: a silent source step becomes one silent step.
+* `ITree.interp_run_query`: the handler runs once, then a silent step precedes the selected
+  continuation.
 -/
 
 public section
@@ -27,7 +40,7 @@ universe u uQA uQB
 variable {P : PFunctor.{u, u}} {Q : PFunctor.{uQA, uQB}} {S A : Type u}
   (h : PFunctor.Handler (StateT S (ITree Q)) P)
 
-/-- The interpretation loop returns the value and unchanged service state at a leaf. -/
+/-- The interpretation loop returns the value and unchanged state at a leaf. -/
 theorem stateBody_interpStep_pure (a : A) (s : S) :
     StateT.stateBody (interpStep h) (ITree.pure a, s) = ITree.pure (.inr (a, s)) := by
   simp [StateT.stateBody, ITree.map, bind_pure_left, pure_eq_pure]
@@ -44,11 +57,12 @@ theorem stateBody_interpStep_query (a : P.A) (next : P.B a → ITree P A) (s : S
   simp [StateT.stateBody, ITree.map, bind_assoc, bind_pure_left]
   rfl
 
-/-- Stateful interpretation is the existing iteration over paired residual and service state. -/
+/-- Stateful interpretation is the iteration over pairs of the remaining source tree and the
+state. -/
 theorem interp_run_eq_iter (tree : ITree P A) (s : S) :
     (interp h tree).run s = iter (StateT.stateBody (interpStep h)) (tree, s) := rfl
 
-/-- A return leaf produces its value and current service state without an extra guard. -/
+/-- A return leaf produces its value and current state without an extra guard. -/
 theorem interp_run_pure (a : A) (s : S) :
     (interp h (ITree.pure a)).run s = ITree.pure (a, s) := by
   rw [interp_run_eq_iter, iter_unfold, stateBody_interpStep_pure, bind_pure_left]

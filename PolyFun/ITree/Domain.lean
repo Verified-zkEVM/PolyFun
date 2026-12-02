@@ -13,9 +13,29 @@ public import PolyFun.PFunctor.Resumption.Domain
 /-!
 # Continuous interpretations insensitive to silent steps
 
-Visible queries use an arbitrary continuous algebra; silent steps use the
-identity algebra. Least fixed points interpret unbounded executions. Weak
-bisimulation preserves this interpretation, including silent divergence.
+This file interprets an interaction tree in an ω-complete partial order `D` with a bottom element.
+A leaf `pure v` means `ret v`. A visible query means the value of a continuous algebra
+(`PFunctor.Resumption.ContinuousAlgebra`, defined in `PolyFun/PFunctor/Resumption/Domain.lean`) on
+the meanings of its answer branches, and a silent step means the meaning of its continuation.
+Because the interpretation is the least solution of these equations, a run that never returns
+gets a meaning without any termination hypothesis. Silent divergence means `⊥`
+(`ITree.denote_diverge`, in `PolyFun/ITree/DomainLaws.lean`). Weak bisimulation preserves the
+interpretation, including silent divergence.
+
+## Main definitions
+
+* `ITree.ContinuousAlgebra.withTau`: extends a continuous algebra on `P` to `P + y` by reading
+  the silent event as its single continuation.
+* `ITree.domainStep`: one unfolding of the interpretation equations, as a continuous map.
+* `ITree.denote`: the least solution of the interpretation equations, computed through the
+  resumption-with-tau encoding of `PolyFun/ITree/ResumptionWithTau.lean`.
+
+## Main statements
+
+* `ITree.denote_eq_fix`: `ITree.denote` is the least fixed point of `ITree.domainStep`.
+* `ITree.denote_pure`, `ITree.denote_step`, `ITree.denote_query`: the one-step equations.
+* `ITree.denote_corec`: interpreting a corecursive tree agrees with solving its state equations.
+* `ITree.WeakBisim.denote_eq`: weakly bisimilar trees have the same interpretation.
 -/
 
 public section

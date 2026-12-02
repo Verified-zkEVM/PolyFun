@@ -9,32 +9,38 @@ public import PolyFun.ITree.Sim.Defs
 
 /-! # Recursive procedure helpers
 
-`ITree.mutualRec` and `ITree.fixRec` are the standard recursive procedure-call
-combinators built on top of the sum `D + E` of event signatures. The event
-`CallE α β` describes "one recursive call expecting an `α`-argument and
-returning a `β`-result"; it is the source signature passed to `fixRec`.
+This file defines recursive procedures on interaction trees. A body
+`body : ∀ a : D.A, ITree (D + E) (D.B a)` describes one layer of a possibly recursive procedure:
+it may make `D`-calls, which are recursive calls, or `E`-calls, which are external.
+`ITree.mutualRec body` answers each `D`-request by running the body and answering its recursive
+calls the same way, while every external `E`-event stays visible. The implementation is a single
+`ITree.corec` over `ITree (D + E)`. It replaces each recursive `D`-event by one silent `step`
+followed by `bind (body d) continuation`, and the silent step makes the corecursion productive.
 
-Semantically, a body `body : Handler D (D + E)` describes "one layer" of a
-potentially recursive procedure: it may emit `D`-calls (recursive) or
-`E`-calls (external). `mutualRec body` returns a `Handler D E` that folds
-the recursion away while leaving every external `E`-event intact. The
-implementation is a single `ITree.corec` over `ITree (D + E)`, with
-each recursive `D`-event replaced by one silent `step` followed by
-`bind (body d) continuation`. The silent step is what makes the corec
-productive.
+## Main definitions
 
-`D` and `E` may have independent event-position universes, and every final
-result universe is independent of the event signatures. Their direction
-universes remain equal because the sum `PFunctor.add` requires that genuine
-local constraint. In particular, `CallE α β` itself
-does have independent argument and result universes; `fixRec` only requires
-the external signature's direction universe to agree with that of `β` at the
-coproduct boundary.
+* `ITree.CallE`: the event signature of one recursive call, with argument type `α` and result
+  type `β`. It is the source signature of `ITree.fixRec`.
+* `ITree.interpMrec`: interprets a tree over `D + E` by splicing the body into each recursive
+  `D`-call.
+* `ITree.mutualRec`: answers a `D`-request by unfolding the body, which gives mutual recursion
+  (Rocq `mrec`).
+* `ITree.fixRec`: a single recursive procedure, the case `D = CallE α β` of `ITree.mutualRec`
+  (Rocq `rec`).
 
-Rocq references:
+## Implementation notes
 
-* `Interp/Recursion.v` — `mrec`, `rec`, `interp_mrec`, `calling'`.
-* `Core/CategoryOps.v` — the underlying KTree categorical structure.
+`D` and `E` may have independent event-position universes, and every final result universe is
+independent of the event signatures. Their direction universes must be equal because the sum
+`PFunctor.add` requires it. `CallE α β` itself has independent argument and result universes.
+`ITree.fixRec` only requires the direction universe of the external signature to agree with that
+of `β` at the sum.
+
+## References
+
+The Rocq Interaction Trees library defines `mrec`, `rec`, `interp_mrec` and `calling'` in
+`Interp/Recursion.v`, and the underlying categorical structure of KTrees in
+`Core/CategoryOps.v`.
 -/
 
 @[expose] public section
@@ -71,11 +77,11 @@ current state `u : ITree (D + E) α`.
 
 The four cases mirror the ITree shape constructors:
 
-* `.pure r` — emit `.pure r`.
-* `.step c` — pass the silent step through.
-* `.query (.inl d) c` — emit a silent `.step` whose continuation runs
-  `bind (body d) c`, i.e. splice in the recursive body.
-* `.query (.inr e) c` — emit `.query e` with the same continuation.
+* `.pure r`: emit `.pure r`.
+* `.step c`: pass the silent step through.
+* `.query (.inl d) c`: emit a silent `.step` whose continuation runs
+  `bind (body d) c`, which splices in the recursive body.
+* `.query (.inr e) c`: emit `.query e` with the same continuation.
 
 The `.step` inserted in the `.inl` case is what keeps the enclosing
 `ITree.corec` productive even in the presence of unbounded recursive

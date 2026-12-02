@@ -11,10 +11,27 @@ public import PolyFun.PFunctor.Free.Resumption
 /-!
 # Resumptions as the tau-free fragment of interaction trees
 
-Every `PFunctor.Resumption p β` embeds into `ITree p β` without inserting
-silent steps. Its exact image is the greatest invariant containing only pure
-and query nodes. This module gives both directions and packages the resulting
-equivalence with the tau-free subtype.
+A resumption `PFunctor.Resumption p β` is a possibly infinite tree of visible queries and return
+leaves, with no silent steps. Every resumption embeds into `ITree p β` without inserting silent
+steps. The image of the embedding is exactly the set of tau-free trees: the trees in which no
+silent step is reachable, defined as the greatest invariant that contains only pure and query
+nodes. This file gives the embedding, its inverse on tau-free trees, and the resulting
+equivalence.
+
+## Main definitions
+
+* `PFunctor.Resumption.toITree`: embeds a resumption as an interaction tree without silent steps.
+* `ITree.TauFree`: a tree is tau-free if no silent step is reachable from its root. It admits
+  infinite trees of visible queries.
+* `PFunctor.Resumption.ofTauFreeITree`: reads a tau-free tree back as a resumption.
+* `PFunctor.Resumption.equivTauFreeITree`: resumptions are equivalent to tau-free interaction
+  trees.
+
+## Main statements
+
+* `PFunctor.Resumption.toITree_tauFree`: the embedding of a resumption is tau-free.
+* `PFunctor.Resumption.toITree_bind`: the embedding commutes with `bind`.
+* `PFunctor.Resumption.toITree_injective`: the embedding is injective.
 -/
 
 @[expose] public section
@@ -145,6 +162,7 @@ the lift from `FreeM p`, it embeds finite programs as `FreeM.toITree`. -/
 instance : MonadLift (Resumption p) (_root_.ITree p) where
   monadLift := toITree
 
+/-- The tau-free embedding is a lawful monad lift: it preserves `pure` and `bind`. -/
 instance : LawfulMonadLift (Resumption p) (_root_.ITree p) where
   monadLift_pure := toITree_pure
   monadLift_bind := toITree_bind

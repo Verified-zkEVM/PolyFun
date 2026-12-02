@@ -13,12 +13,22 @@ public import PolyFun.ITree.Bisim.Iter
 /-!
 # Interpretation into interaction trees
 
-When the target monad is an interaction tree, `interp` is `simulate` by definition, so the strong
-computation equations and the weak-bisimulation laws of simulation transfer verbatim: the
-computation rules hold as equalities, interpretation respects weak bisimulation of the source,
-and interpreting through the identity handler or through a composite handler behaves as expected.
-The generic laws of `PolyFun.ITree.Interp.Laws` give the same facts up to the target's
-equivalence, which for an interaction tree is weak bisimulation; these are the sharper forms.
+When the target monad is an interaction tree, `ITree.interp` (in `PolyFun/ITree/Interp/Defs.lean`)
+is `ITree.simulate` by definition. The exact computation equations and the weak-bisimulation laws
+of simulation therefore hold for `ITree.interp` unchanged. The generic laws of
+`PolyFun.ITree.Interp.Laws` give the same facts up to the target's equivalence, which for an
+interaction tree is weak bisimulation. This file gives the sharper forms.
+
+## Main statements
+
+* `ITree.interp_pure_eq`, `ITree.interp_step_eq`, `ITree.interp_query_eq_bind`: the computation
+  rules, as equalities.
+* `ITree.interp_weakBisimRel`: interpretation respects weak bisimulation of the source tree.
+* `ITree.interp_id_weak`: interpreting through the identity handler gives a weakly bisimilar
+  tree.
+* `ITree.interp_comp_weak`: interpreting twice is interpreting through the composite handler, up
+  to weak bisimulation.
+* `ITree.interp_bind_weak`: interpretation distributes over `bind`, up to weak bisimulation.
 -/
 
 @[expose] public section

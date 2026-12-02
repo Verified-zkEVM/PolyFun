@@ -10,9 +10,16 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Laws for exception interpretation
 
-Exact computation rules for `ITree.interpExcept` and `ITree.runExcept`.
-The first exception terminates the interpretation as `Except.error`; external
-events and silent steps are preserved.
+This file proves exact computation rules for `ITree.interpExcept` and `ITree.runExcept`, defined
+in `PolyFun/ITree/Events/Exception.lean`. The first exception terminates the interpretation as
+`Except.error`. External events and silent steps are preserved.
+
+## Main statements
+
+* `ITree.interpExcept_pure`, `ITree.interpExcept_step`, `ITree.interpExcept_throw`,
+  `ITree.interpExcept_query_external`: the computation rule for each kind of node.
+* `ITree.interpExcept_bind`: exception interpretation is a monad morphism into the exception
+  transformer. An error from the first tree skips the continuation.
 -/
 
 @[expose] public section

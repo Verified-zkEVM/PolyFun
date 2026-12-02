@@ -10,14 +10,28 @@ public import PolyFun.ITree.Sim.Facts
 
 /-! # Laws for recursive ITree procedures
 
-Characteristic equations for `ITree.interpMrec`, `ITree.mutualRec`, and
-`ITree.fixRec`. The one-step equations are exact because `interpMrec` is a
-direct `ITree.corec`; recursive calls are guarded by one silent step and
+This file proves the characteristic equations for `ITree.interpMrec`, `ITree.mutualRec`, and
+`ITree.fixRec`, defined in `PolyFun/ITree/Rec.lean`. The one-step equations are exact because
+`ITree.interpMrec` is a direct `ITree.corec`. Recursive calls are guarded by one silent step, and
 external events remain visible.
 
-The algebraic laws follow `Interp/RecursionFacts.v` from the Rocq ITree
-library, adapted to PolyFun's polynomial event signatures and M-type
-implementation.
+The algebraic laws follow `Interp/RecursionFacts.v` from the Rocq ITree library, adapted to
+PolyFun's polynomial event signatures and M-type implementation.
+
+## Main definitions
+
+* `ITree.recursiveHandler`: the handler that answers recursive events with `ITree.mutualRec` and
+  forwards external events unchanged.
+
+## Main statements
+
+* `ITree.interpMrec_pure`, `ITree.interpMrec_step`, `ITree.interpMrec_query_recursive`,
+  `ITree.interpMrec_query_external`: the one-step equations.
+* `ITree.interpMrec_bind`: recursive interpretation commutes with `bind`, as an equality.
+* `ITree.mapSpec_interpMrec`: renaming external events before or after eliminating recursive
+  calls gives the same tree.
+* `ITree.mutualRec_eq_interpMrec`, `ITree.fixRec_eq_interpMrec`: `ITree.mutualRec` and
+  `ITree.fixRec` reduce to `ITree.interpMrec`.
 -/
 
 @[expose] public section

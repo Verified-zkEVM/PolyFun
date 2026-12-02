@@ -11,31 +11,38 @@ public import PolyFun.PFunctor.Lens.Basic
 
 /-! # Event handlers
 
-A *handler* `Handler E F` interprets each event of the source spec `E` as an
-interaction tree over the target spec `F`. Equivalently, a handler is a
-choice of `F`-program for every `E`-event. Handlers are the data of the
-fundamental ITree simulation operator `ITree.simulate` (see
-`PolyFun.ITree.Sim.Defs`).
+A handler `ITree.Handler E F` answers each event of the source signature `E` with an interaction
+tree over the target signature `F`. In other words, it chooses an `F`-program for every
+`E`-event. Handlers are the data that the simulation operator `ITree.simulate` (in
+`PolyFun/ITree/Sim/Defs.lean`) uses to run a tree over `E` as a tree over `F`.
 
-The position and direction universes of `E` and `F` are all independent:
-for `E : PFunctor.{uEA, uEB}` and `F : PFunctor.{uFA, uFB}`, handlers live in
+The position and direction universes of `E` and `F` are all independent: for
+`E : PFunctor.{uEA, uEB}` and `F : PFunctor.{uFA, uFB}`, handlers live in
 `Type (max uEA uEB uFA uFB)`.
 
-For pure event renaming (no extra silent steps and no extra queries),
-`ITree.mapSpec` consumes a `PFunctor.Lens`. A `Lens E F` carries a forward
-shape map `E.A → F.A` together with a backward arity map
-`∀ a, F.B (toFunA a) → E.B a`, which is precisely the data needed to relabel
-each `query` node of an interaction tree along an event-spec morphism.
+For pure event renaming (no extra silent steps and no extra queries), `ITree.mapSpec` takes a
+`PFunctor.Lens`. A `Lens E F` carries a forward map on positions `E.A → F.A` and a backward map
+on directions `∀ a, F.B (toFunA a) → E.B a`. These are exactly the data needed to relabel each
+`query` node of an interaction tree along a morphism of event signatures.
 
-## Naming
+## Main definitions
 
-| Rocq               | Lean                              |
-| ------------------ | --------------------------------- |
-| `E ~> itree F`     | `ITree.Handler E F`               |
-| `E ~> F`           | `PFunctor.Lens E F`               |
-| `handler E := ...` | `Handler.id`                      |
-| `case_ E F`        | `Handler.case_`                   |
-| handler composition | `Handler.comp` (in `Sim.Defs`)  |
+* `ITree.Handler`: a handler from events `E` to interaction trees over `F`.
+* `ITree.Handler.id`: the handler that answers each event by issuing the same event.
+* `ITree.Handler.ofLens`: the handler that renames each event along a lens.
+* `ITree.Handler.case_`: routes the events of a sum signature `E + F` to one of two handlers.
+
+## Implementation notes
+
+The names correspond to those of the Rocq library as follows:
+
+| Rocq                | Lean                                               |
+| ------------------- | -------------------------------------------------- |
+| `E ~> itree F`      | `ITree.Handler E F`                                |
+| `E ~> F`            | `PFunctor.Lens E F`                                |
+| `handler E := ...`  | `ITree.Handler.id`                                 |
+| `case_ E F`         | `ITree.Handler.case_`                              |
+| handler composition | `ITree.Handler.comp` (in `PolyFun/ITree/Sim/Defs.lean`) |
 -/
 
 @[expose] public section
@@ -44,11 +51,10 @@ universe uEA uEB uFA uFB uGA uGB
 
 namespace ITree
 
-/-- An event handler `Handler E F` is a polymorphic interpretation of every
-`E`-event as an `F`-program.
-
-Concretely, for each event name `a : E.A` we choose an interaction tree of
-type `ITree F (E.B a)` returning the answer expected by the source signature.
+/-- An event handler `Handler E F` answers each event `a : E.A` with an interaction tree
+`h a : ITree F (E.B a)` over the target events `F`, which returns the answer that the source
+signature expects. It is the general `PFunctor.Handler` with the monad `ITree F`, and it carries
+no state. Run it on a tree over `E` with `ITree.simulate`.
 
 This is the Lean version of Rocq's `Handler E F := E ~> itree F`. -/
 abbrev Handler (E : PFunctor.{uEA, uEB}) (F : PFunctor.{uFA, uFB}) :

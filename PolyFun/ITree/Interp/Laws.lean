@@ -12,11 +12,18 @@ public import PolyFun.ITree.Bisim.Bind
 /-!
 # Laws of interpretation
 
-The computation rules of `interp` in a lawful iterative monad, stated up to the monad's
+This file proves the computation rules of `ITree.interp`, defined in
+`PolyFun/ITree/Interp/Defs.lean`, in a lawful iterative monad. The rules hold up to the monad's
 iteration equivalence `LawfulMonadIter.Eqv`: leaves return, silent steps vanish, a query asks
 the handler and continues with the chosen branch, and a single event is answered by the
 handler. The statements use `Eqv` rather than equality because `iterM` may insert guards that
 the equivalence hides, as it does for interaction trees.
+
+## Main statements
+
+* `ITree.interp_pure`, `ITree.interp_step`, `ITree.interp_query`, `ITree.interp_lift`: the
+  computation rules for each kind of node and for a single event.
+* `ITree.interp_bind`: interpretation distributes over `bind`.
 -/
 
 @[expose] public section

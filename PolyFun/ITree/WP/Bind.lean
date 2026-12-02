@@ -25,7 +25,7 @@ Simulating events by a handler is sound for the readings. Reading each operation
 correctness of its handler bounds the correctness of the simulation
 (`ITree.wpTotal_le_wpTotal_simulate`, `ITree.wpPartial_simulate_le_wpPartial`).
 
-## Main results
+## Main statements
 
 * `ITree.wpTotal_bind'`, `ITree.wpPartial_bind'`, and their monadic forms.
 * `ITree.wpTotal_iter`, `ITree.wpPartial_iter`: one unfolding of a loop.

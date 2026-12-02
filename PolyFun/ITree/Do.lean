@@ -9,10 +9,13 @@ public import PolyFun.ITree.Bisim.Iter
 
 /-! # Productive `while` loops for interaction trees
 
-Lean elaborates `while` in a `do` block as iteration over `Lean.Loop`, selected
-through a `ForIn` instance. The generic `ForIn m Lean.Loop Unit` instance uses
-core `repeatM`, whose partial recursion need not expose an `ITree` constructor
-before continuing the loop.
+This file makes `while` loops in `do` blocks over `ITree F` run through `ITree.iter`, which guards
+every continued iteration by a silent step. It also gives an invariant rule for proving two
+such loops weakly bisimilar.
+
+Lean elaborates `while` in a `do` block as iteration over `Lean.Loop`, selected through a `ForIn`
+instance. The generic `ForIn m Lean.Loop Unit` instance uses core `repeatM`, whose partial
+recursion need not expose an `ITree` constructor before continuing the loop.
 
 Opening the `ITree` scope selects the instance in this file instead:
 
@@ -26,11 +29,24 @@ def count : ITree F Nat := do
   return n
 ```
 
-The specialized instance sends `ForInStep.yield` to the continuing branch of
-`ITree.iter` and `ForInStep.done` to its terminating branch. Consequently every
-continued iteration is guarded by the silent step inserted by `ITree.iter`.
-The instance is scoped because it deliberately changes the semantics selected
-for `while`; merely importing this module does not activate it.
+## Main definitions
+
+* `ITree.forInLoop`: the `Lean.Loop` protocol as an `ITree.iter` call. `ForInStep.yield` continues
+  the loop and `ForInStep.done` terminates it.
+* `ITree.instForInLoop`: the scoped `ForIn (ITree F) Lean.Loop Unit` instance built from
+  `ITree.forInLoop`.
+
+## Main statements
+
+* `ITree.forInLoop_eq_iter`: `ITree.forInLoop` unfolds to its `ITree.iter` call.
+* `ITree.forInLoop_weakBisim_of_invariant`: two loops from an initial state that satisfies an
+  invariant are weakly bisimilar if their bodies are weakly bisimilar at every state that
+  satisfies the invariant and re-establish it on each `yield`.
+
+## Implementation notes
+
+The instance is scoped because it changes the semantics selected for `while`. Importing this
+module alone does not activate it.
 -/
 
 @[expose] public section

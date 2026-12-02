@@ -9,18 +9,24 @@ public import PolyFun.ITree.Sim.Defs
 
 /-! # Exception events
 
-A standard event signature for computations that may raise exceptions. The
-polynomial functor `ExceptE ε` has a single event family `throw e` for
-`e : ε`, with answer type `PEmpty` (the throw never resumes).
+This file gives the standard event signature for computations that may raise exceptions, and an
+interpreter that turns raised exceptions into `Except.error` results. A tree over
+`ExceptE ε + E` raises exceptions of type `ε` and makes the other calls of `E`.
 
-`interpExcept` eliminates exception events from a tree over `ExceptE ε + E`.
-A thrown exception terminates as `Except.error`, while ordinary returns become
-`Except.ok` and external `E`-events remain visible. `runExcept` is its
-conventional runner alias.
+## Main definitions
 
-Rocq references:
+* `ITree.ExceptE`: the polynomial functor with one event `throw e` for each `e : ε` and answer
+  type `PEmpty`, because a thrown exception never resumes.
+* `ITree.ExceptE.throw`: the tree that throws `e`, at any return type.
+* `ITree.interpExcept`: eliminates exception events from a tree over `ExceptE ε + E`. The first
+  thrown exception terminates the tree as `Except.error`, ordinary returns become `Except.ok`,
+  and every external `E`-event remains visible.
+* `ITree.runExcept`: the conventional runner name for `ITree.interpExcept`.
 
-* `Events/Exception.v` — `exceptE`, `interp_except`.
+## References
+
+The Rocq Interaction Trees library defines `exceptE` and `interp_except` in
+`Events/Exception.v`.
 -/
 
 @[expose] public section

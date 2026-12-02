@@ -14,8 +14,8 @@ public import PolyFun.PFunctor.Free.WP
 
 A per-operation specification `Φ : OpSpec F l` says what one call to each operation guarantees.
 On a finite program, `PFunctor.FreeM.wpFold` folds it over the tree. An interaction tree may run
-forever, through infinitely many silent steps or queries, so a fold needs a fixed point, and there
-are two canonical ones:
+forever, through infinitely many silent steps or queries. A fold over it therefore needs a fixed
+point, and there are two canonical ones:
 
 * `ITree.wpTotal Φ t post`, the least fixed point, reads total correctness: every run must return,
   and divergence reads `⊥`.
@@ -25,7 +25,7 @@ are two canonical ones:
 Both solve the same one-step equations (`ITree.wpStepFun`). A leaf reads the postcondition, a
 silent step reads its continuation, and a query reads `Φ` applied to its continuations. Every
 solution lies between the two (`ITree.wpTotal_le_le_wpPartial`). The definitions are Mathlib's
-Knaster–Tarski formulas, so they need no hypothesis on `Φ`. The fixed-point equations need
+Knaster–Tarski formulas. They therefore need no hypothesis on `Φ`. The fixed-point equations need
 `Φ.Monotone`.
 
 ## Main definitions
@@ -34,7 +34,7 @@ Knaster–Tarski formulas, so they need no hypothesis on `Φ`. The fixed-point e
   tree, and `ITree.wpStep` as an order homomorphism.
 * `ITree.wpTotal`, `ITree.wpPartial`: the total and partial readings.
 
-## Main results
+## Main statements
 
 * `ITree.wpTotal_le_of_wpStepFun_le`, `ITree.le_wpPartial_of_le_wpStepFun`: induction and
   coinduction.

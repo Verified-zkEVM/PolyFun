@@ -17,15 +17,25 @@ public import PolyFun.Control.Monad.Iter
 `h : PFunctor.Handler m E`. The definition is Rocq's `interp` (`Interp/Interp.v`): iterate one node
 at a time with `MonadIter.iterM`, returning at a leaf, continuing past a silent step, and asking
 the handler at a query. Interpreting into another interaction tree is `ITree.simulate`, by
-definition (`interp_eq_simulate`); the point of the general form is that `StateT σ (ITree F)`,
-`OptionT (ITree F)`, or any other iterative monad is a target as well.
+definition (`ITree.interp_eq_simulate`). The general form also accepts `StateT σ (ITree F)`,
+`OptionT (ITree F)`, or any other iterative monad as the target.
+
+## Main definitions
+
+* `ITree.interpStep`: one loop step of the interpretation.
+* `ITree.interp`: interprets a tree in an iterative monad through a handler.
+* `ITree.liftHandler`: the handler that answers each event by the corresponding lifted tree. It
+  is the identity interpretation up to a monad lift, and it leaves some events uninterpreted.
+
+## Main statements
+
+* `ITree.interp_eq_simulate`: interpreting into an interaction tree is `ITree.simulate`.
+
+## Implementation notes
 
 The universe of the loop state forces one universe: `E : PFunctor.{u, u}`, `α : Type u`, and
-`m : Type u → Type v`. `simulate` keeps its independent universes and remains the interpreter to
-use when the target is an interaction tree at a different universe.
-
-`liftHandler` is the handler that runs each event as the corresponding lifted tree; it is the
-identity interpretation up to a monad lift, used to leave some events uninterpreted.
+`m : Type u → Type v`. `ITree.simulate` keeps its independent universes and remains the
+interpreter to use when the target is an interaction tree at a different universe.
 -/
 
 @[expose] public section
