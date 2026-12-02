@@ -11,23 +11,21 @@ public import PolyFun.PFunctor.Handler.Free
 /-!
 # Stateful monadic handlers
 
-`PFunctor.Handler.Stateful m S q` is the canonical effectful Mealy interface
-for a polynomial functor `q`: each query reads a state `S`, performs effects in
-`m`, and returns both a dependent answer and the next state. It is a transparent
-name for `Handler (StateT S m) q`, not a second machine representation.
+`PFunctor.Handler.Stateful m S q` abbreviates `Handler (StateT S m) q`. At a query
+`a : q.A`, the handler takes the current state and produces an `m (q.B a × S)`. Returning
+the pair in one computation keeps each answer with its own successor state. For example, a
+handler in `Option` can fail before producing either, and a branching handler can give each
+possible answer a different successor.
 
-The `run` operation interprets a finite `FreeM q` program through such a
-handler. Reindexing by a free handler composes a finite query implementation
-with an arbitrary effectful stateful handler; `run_reindex` is the corresponding
-fusion law.
+For pure steps, `Responder.equivStateful` packages the same data as a responder: at a given
+state its answers form a section of `q`, and its next-state function takes the chosen query.
+For general `m`, interpreting just the chosen query can perform effects. Collecting answers
+to all queries in advance would require additional structure on `m`.
 
-This interface does not turn `Responder` itself into a monadic dynamical
-system. A pure responder exposes a complete `Section q` before any query is
-selected and has separate pure `answer` and `next` maps. An arbitrary value of
-`m (q.B a × S)` cannot be split into those maps, and moving `m` through the
-dependent product of all query answers is not available for a general monad.
-Thus `Responder` is exactly the `m := Id` specialization; effectful consumers
-should use `Handler.Stateful` directly.
+`h.run x s` threads the state through the requests actually made by `x`. To run a program
+over another interface, `reindex` accepts an implementation of each source request as a free
+program of target requests. Those requests share the same handler state. The last state of
+one implementation becomes the initial state for the next (`run_reindex`).
 
 The primitive `run_pure` and `run_liftBind` equations need only `Monad m`.
 Equations that identify derived `FreeM` operations, including `run_lift`,
@@ -53,8 +51,9 @@ state. -/
 def lift (h : Handler m P) : Stateful m S P where
   toFun query := StateT.lift (h query)
 
-/-- Interpret a finite free program through a stateful handler from an explicit
-initial state. -/
+/-- Interpret a free program from `state`, returning its value and final handler state in `m`.
+At each request the answer selects the continuation and its paired state is passed to that
+continuation (`run_liftBind`). -/
 def run (h : Stateful m S P) {α : Type u}
     (program : FreeM P α) (state : S) : m (α × S) :=
   (program.liftM h).run state

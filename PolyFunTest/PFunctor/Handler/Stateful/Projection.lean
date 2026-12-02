@@ -16,6 +16,10 @@ Regression checks for `Handler.Stateful.IsProjection`. The decorated handler kee
 state component and answers from it; the answers agree with the base handler only on states
 satisfying the invariant, so the examples include a state outside the invariant on which the two
 runs differ.
+
+Two requests distinguish resetting a state component with `fixSnd` from forgetting it at
+the end of a run. A handler with a read-only limit exhibits the case where restoring the
+fixed component recovers the full computation, including failure.
 -/
 
 @[expose] public section
@@ -65,6 +69,13 @@ example : counting.run twoQueries 3 = some ((3, 4), 5) := rfl
 
 example : halving.run twoQueries (3, 6) = some ((3, 4), (5, 10)) := rfl
 
+/-- Resetting to six before the second request makes it return three again.
+Projecting the final state of the original run preserves its second answer, four. -/
+example :
+    (Handler.Stateful.fixSnd halving 6).run twoQueries 3 = some ((3, 3), 5) ∧
+    Prod.map id Prod.fst <$> halving.run twoQueries (3, 6) = some ((3, 4), 5) :=
+  ⟨rfl, rfl⟩
+
 /-- Outside the invariant the decorated handler answers differently, so the invariant is
 needed. -/
 example : halving.run twoQueries (3, 9) = some ((4, 5), (5, 13)) := rfl
@@ -72,5 +83,27 @@ example : halving.run twoQueries (3, 9) = some ((4, 5), (5, 13)) := rfl
 /-- Every handler projects onto itself along the identity. -/
 example : Handler.Stateful.IsProjection counting counting (fun _ => True) id :=
   Handler.Stateful.IsProjection.refl counting
+
+/-- Return the remaining quota and increment the count. A request at the limit fails. -/
+def limited : Handler.Stateful Option (Nat × Nat) counter where
+  toFun _ := fun (n, limit) =>
+    if n < limit then some (limit - n, (n + 1, limit)) else none
+
+/-- Fixing a read-only limit preserves every run, even though changing the limit changes
+both the answers and which requests can succeed. -/
+example {α : Type} (x : FreeM counter α) (n limit : Nat) :
+    Prod.map id (fun n' => (n', limit)) <$> (Handler.Stateful.fixSnd limited limit).run x n =
+      limited.run x (n, limit) := by
+  apply Handler.Stateful.run_fixSnd_of_snd_invariant
+  intro a n r hr
+  by_cases hn : n < limit
+  · have heq : r = (limit - n, (n + 1, limit)) := by
+      simpa [limited, StateT.run, hn] using hr
+    exact congrArg (fun p => p.2.2) heq
+  · simp [limited, StateT.run, hn] at hr
+
+example : (Handler.Stateful.fixSnd limited 5).run twoQueries 3 = some ((2, 1), 5) := rfl
+
+example : (Handler.Stateful.fixSnd limited 4).run twoQueries 3 = none := rfl
 
 end PolyFunTest.PFunctor.Handler.Stateful.Projection

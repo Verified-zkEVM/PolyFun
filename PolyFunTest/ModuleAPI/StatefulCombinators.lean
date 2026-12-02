@@ -62,9 +62,10 @@ example (x : FreeM counter Nat) (s : Nat) (log : List Nat) :
     Prod.map id Prod.fst <$> logged.run x (s, log) = tick.run x s :=
   Handler.Stateful.run_extend_map_fst tick _ x s log
 
-/-- `fixSnd` reads the auxiliary component at a fixed value and drops it. -/
-example : Id.run ((Handler.Stateful.fixSnd logged []).run (FreeM.lift (P := counter) ()) 2) =
-    (2, 3) := rfl
+/-- Any initial log gives the same handler after resetting. The log grows at every request
+but the counter never reads it. -/
+example (log : List Nat) : Handler.Stateful.fixSnd logged log = tick := by
+  simp [logged]
 
 /-- `flatten` reassociates a handler over a stateful base into one product state. -/
 def nested : Handler.Stateful (StateT Bool Id) Nat counter where

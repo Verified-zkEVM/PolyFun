@@ -7,7 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Control.Monad.Support
-public import PolyFun.PFunctor.Handler.Stateful
+public import PolyFun.PFunctor.Handler.Stateful.Combinators
 
 /-!
 # Projections of stateful handlers
@@ -19,13 +19,20 @@ states satisfying `inv`. From an `inv` state, every possible next state of a
 the step of `base` from the projected state. Possible results are read through
 `MonadAttach.support` in the base monad `m`.
 
-`IsProjection.run_eq` lifts the one-step condition to every finite program.
-`Stateful.run_map_eq_of_apply_map_eq` is the special case with the trivial
-invariant, which needs no `MonadAttach` structure.
+Use `IsProjection.run_eq` when a representation invariant justifies the state map. For
+example, a handler may answer from a redundant field `d` by returning `d / 2`. To project
+its state `(n, d)` to `n`, show that `d = 2 * n` holds initially, every possible successor
+preserves it, and each projected step agrees with the base handler. In an `Option` handler
+a failing step has no successors, but its projected computation must still agree on failure.
 
-A typical use adds bookkeeping to a handler, such as a log or a counter, and
-recovers the original handler by forgetting the bookkeeping. The invariant
-records how the bookkeeping relates to the original state.
+`IsProjection.fst_map_run_eq` forgets the final states on both sides. Its conclusion is an
+equality in the base monad, so a caller can substitute one value computation for the other.
+When the one-step equation holds everywhere, `Stateful.run_map_eq_of_apply_map_eq` needs
+only a lawful monad.
+
+`run_fixSnd_of_snd_invariant` handles a read-only parameter in the second component. Here the
+state map sends `s` to `(s, t₀)`. The caller can restore the full final state because each
+possible successor of a state with second component `t₀` still has second component `t₀`.
 -/
 
 public section
@@ -71,8 +78,8 @@ theorem run_eq [LawfulMonad m] [WeaklyLawfulMonadAttach m]
     exact bind_congr_of_forall_mem_support _ fun r hr =>
       run_eq h (k r.1) r.2 (h.preserves_inv a s hs r hr)
 
-/-- The value-only form of `run_eq`: from an `inv` state, `decorated` and `base`
-return the same values. -/
+/-- From an `inv` state, discarding both final states gives equal computations of the value in
+`m`. This retains the base effects, including failure or the order of results in a list. -/
 theorem fst_map_run_eq [LawfulMonad m] [WeaklyLawfulMonadAttach m]
     (h : IsProjection decorated base inv proj) {α : Type u} (x : FreeM P α) (s : S)
     (hs : inv s) :
@@ -94,6 +101,25 @@ theorem refl [LawfulMonad m] (h : Stateful m S P) :
   of_map_run fun a s => by simp [Prod.map_id]
 
 end IsProjection
+
+/-- If every possible step from `(s, t₀)` returns a state with second component `t₀`, then
+reinstating `t₀` at the end of a `fixSnd` run recovers the full run. A handler may read `t₀`
+to choose its answers. -/
+theorem run_fixSnd_of_snd_invariant [LawfulMonad m] [WeaklyLawfulMonadAttach m]
+    (h : Stateful m (S × T) P) (t₀ : T)
+    (hfixed : ∀ a s, ∀ r ∈ support ((h a).run (s, t₀)), r.2.2 = t₀)
+    {α : Type u} (x : FreeM P α) (s : S) :
+    Prod.map _root_.id (fun s' => (s', t₀)) <$> (fixSnd h t₀).run x s = h.run x (s, t₀) := by
+  refine run_map_eq_of_apply_map_eq (fixSnd h t₀) h (fun s' => (s', t₀)) ?_ x s
+  intro a s
+  rw [fixSnd_apply_run, Functor.map_map, ← bind_pure_comp]
+  calc
+    _ = ((h a).run (s, t₀) >>= pure) := by
+      apply bind_congr_of_forall_mem_support
+      rintro ⟨b, s', t'⟩ hr
+      obtain rfl := hfixed a s (b, s', t') hr
+      rfl
+    _ = _ := bind_pure _
 
 end Stateful
 end Handler
