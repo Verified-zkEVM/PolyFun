@@ -15,8 +15,8 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 # Charges on an interface
 
 A charge prices the calls of an interface `P` in a cost type `ω`: a call at position `a` costs
-`c a`. Throughout PolyFun a charge is the plain function `c : P.A → ω`; the cost of a program is a
-fold of its charge (`PolyFun.PFunctor.Free.Cost`).
+`c a`. A charge is the plain function `c : P.A → ω`. The worst-case cost of a program folds
+its charge over the program (`PFunctor.FreeM.cost` in `PolyFun/PFunctor/Free/Cost/Value.lean`).
 
 As a polynomial map, a charge is a lens into the constant polynomial `C ω`, whose positions are the
 prices and which has no directions to answer: `Lens.toConst c`, and every such lens has this form
@@ -28,10 +28,11 @@ A charge read off events instead of positions, `e : P.Idx → ω`, prices a call
 answer. `TraceList.charge e` extends it additively to the event traces of `PolyFun.PFunctor.Trace`.
 
 Some costs are not additive. `TraceList.freshCharge w K t` charges each position of `t` outside
-`K` once, however often it is called. It is the weighted count of distinct fresh queries, the cost
-of a cache that forwards each position once and answers repeated calls itself. It is subadditive
-under concatenation (`freshCharge_mul_le`), at most the additive charge (`freshCharge_le_charge`),
-and antitone in the set of known positions (`freshCharge_antitone`).
+`K` once, however often it is called. A cache that starts with answers at `K` incurs this
+charge if it forwards only the first call at each uncached position and stores that answer.
+For canonically ordered costs, the charge is subadditive under concatenation
+(`freshCharge_mul_le`), at most the additive charge (`freshCharge_le_charge`), and antitone in
+the set of known positions (`freshCharge_antitone`).
 
 ## Main definitions
 

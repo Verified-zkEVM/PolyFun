@@ -35,18 +35,21 @@ budgets graded by `Multiplicative ω`, it is a `GradedMonad`: `gbind` adds budge
 
 ## Main definitions
 
-- `PFunctor.FreeM.MeasuredProgram`: a function computed by a free program with priced
-  operations.
+- `PFunctor.FreeM.MeasuredProgram`: a program for each input view, with deterministic answers
+  and a price per operation.
 - `PFunctor.FreeM.MeasuredProgram.run`: run the program with the deterministic answers.
-- `PFunctor.FreeM.MeasuredProgram.CostAtMost`: every completed path costs at most `B`.
+- `PFunctor.FreeM.MeasuredProgram.CostAtMost`: every completed path for every view costs at
+  most `B`.
 - `PFunctor.FreeM.MeasuredProgram.comp`: run one measured program on the result of another.
 - `PFunctor.FreeM.BudgetedProgram`: a measured program that realizes `f`, with a budget.
-- `PFunctor.FreeM.Budgeted`: the free programs within a budget, a graded monad.
+- `PFunctor.FreeM.Budgeted`: free programs within a budget. Over a canonically ordered
+  additive monoid with monotone addition, they form a graded monad.
 
 ## Main statements
 
 - `PFunctor.FreeM.MeasuredProgram.run_comp`: the composite computes the composite function.
-- `PFunctor.FreeM.MeasuredProgram.CostAtMost.comp`: the budgets of a composite add.
+- `PFunctor.FreeM.MeasuredProgram.CostAtMost.comp`: with monotone addition, the inner budget
+  plus the outer budget bounds the composite.
 -/
 
 @[expose] public section
@@ -61,10 +64,11 @@ namespace PFunctor.FreeM
 the input, answered deterministically, with a price per operation.
 
 Only the operations are charged. The view, the answering function and the code between calls are
-free at this layer. In particular `ofFun f` realizes any `f` at cost `0`, and a statement of the
-form `∃ M, M.Realizes f ∧ M.CostAtMost B` holds with the witness `ofFun f` for every `B ≥ 0`.
-Cost statements therefore name the measured program, and the uncharged parts are bounded one
-layer down. -/
+free at this layer. If the input and result share a universe, `ofFun f` realizes `f` at cost `0`
+and meets any budget `B` with `0 ≤ B`. Thus an unrestricted claim that some measured program
+realizes `f` within `B` holds for every such `f`. A bound on a particular measured program
+describes the charges of that implementation. A model that charges the view, answers or code
+between calls must account for those parts separately. -/
 structure MeasuredProgram (Input : Type uI) (Result : Type u) (ω : Type w) where
   /-- What the program is allowed to depend on. -/
   View : Type u

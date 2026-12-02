@@ -39,14 +39,15 @@ condition on its continuations is vacuous.
 
 ## Main statements
 
-- `PFunctor.FreeM.isRollBound_bind`, `PFunctor.FreeM.isTotalRollBound_bind`: bounds compose
-  under bind. Total bounds add.
-- `PFunctor.FreeM.IsRollBound.prod`, `PFunctor.FreeM.IsRollBound.pi`: bounds on one program
-  combine into a bound with a product or family budget.
-- `PFunctor.FreeM.isRollBound_mapLens_iff`: a bound on a relabelled program is a bound on the
-  source when the lens reaches every source answer.
-- `PFunctor.FreeM.isTotalRollBound_exceptT_bind`, `PFunctor.FreeM.isTotalRollBound_optionT_bind`:
-  total bounds add under the binds of `ExceptT` and `OptionT`.
+- `PFunctor.FreeM.isRollBound_bind`: bounds compose under bind if combining budgets preserves
+  admission and commutes with the update.
+- `PFunctor.FreeM.isTotalRollBound_bind`: total bounds add under bind.
+- `PFunctor.FreeM.IsRollBound.prod`: combine two bounds into a product budget.
+- `PFunctor.FreeM.IsRollBound.pi`: combine a family of bounds into a family budget.
+- `PFunctor.FreeM.isRollBound_mapLens_iff`: relabelling preserves and reflects the bound with
+  the admission test and update pulled back to the source, if the lens reaches every source answer.
+- `PFunctor.FreeM.isTotalRollBound_exceptT_bind`: total bounds add under the bind of `ExceptT`.
+- `PFunctor.FreeM.isTotalRollBound_optionT_bind`: total bounds add under the bind of `OptionT`.
 -/
 
 @[expose] public section

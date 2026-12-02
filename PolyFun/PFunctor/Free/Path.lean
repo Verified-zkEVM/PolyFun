@@ -45,10 +45,12 @@ language semantics, the coinductive analogue is an interaction tree.
 ## Main statements
 
 - `PFunctor.FreeM.append_output_eq_bind`: grafting a suffix chosen by the leaf value is `>>=`.
-- `PFunctor.FreeM.append_assoc`: grafting is associative.
-- `PFunctor.FreeM.Path.split_append`, `PFunctor.FreeM.Path.append_split`: `Path.split` and
-  `Path.append` are inverse.
-- `PFunctor.FreeM.StoppingTree.fold_unique`: the fold out of a stopping tree is unique.
+- `PFunctor.FreeM.append_assoc`: grafting is associative after reindexing suffixes by
+  `PFunctor.FreeM.Path.append`.
+- `PFunctor.FreeM.Path.split_append`: splitting a joined path returns the two parts.
+- `PFunctor.FreeM.Path.append_split`: joining the two parts after splitting recovers the path.
+- `PFunctor.FreeM.StoppingTree.fold_unique`: any map satisfying both algebra equations agrees
+  pointwise with the fold.
 
 ## Implementation notes
 

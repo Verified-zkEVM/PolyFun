@@ -30,14 +30,18 @@ inequalities: a branch that ends at a call with no answer never reaches the next
 
 ## Main statements
 
-- `PFunctor.FreeM.isChargeBound_forM`, `PFunctor.FreeM.isChargeBound_mapM`: a loop over a list
-  stays within the sum of the budgets of its iterations.
-- `PFunctor.FreeM.isChargeBound_foldlM`, `PFunctor.FreeM.isChargeBound_forIn`: a loop with
-  state stays within `xs.length • B` for a uniform budget `B` per iteration.
-- `PFunctor.FreeM.isChargeBound_mOfFn`: a `Fin`-indexed family run in order stays within the sum
-  of its members' budgets.
-- `PFunctor.FreeM.cost_forM_le`, `PFunctor.FreeM.cost_forIn_le`: the sum bound and the uniform
-  bound for the worst-case cost.
+- `PFunctor.FreeM.isChargeBound_forM`: a list traversal stays within the sum of its iteration
+  budgets. A uniform budget `B` gives `xs.length • B` (`isChargeBound_forM_const`).
+- `PFunctor.FreeM.isChargeBound_mapM`: the same sum bounds a traversal that collects results.
+- `PFunctor.FreeM.isChargeBound_mOfFn`: a family run in index order by `Fin.mOfFn` stays within
+  the sum of its members' budgets.
+- `PFunctor.FreeM.isChargeBound_foldlM`: a list fold stays within `xs.length • B` when each
+  iteration stays within `B` from every accumulator.
+- `PFunctor.FreeM.isChargeBound_forIn`: the same uniform bound holds for `forIn` over a list.
+- `PFunctor.FreeM.cost_forM_le`: the worst-case cost of a traversal is at most the sum of its
+  iteration costs.
+- `PFunctor.FreeM.cost_forIn_le`: the worst-case cost of `forIn` is at most `xs.length • B`
+  when each iteration costs at most `B` from every accumulator.
 -/
 
 @[expose] public section

@@ -11,20 +11,19 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Codes for program-tree signatures
 
-A universe of codes, in the style of the descriptions of Chapman, Dagand, McBride and Morris
-[CDMM10], for the signatures of program-tree types read by
-`derive_free_sig` (`PolyFun.PFunctor.Free.DeriveSig`). A code is the data of a
-signature. It has two interpretations: the polynomial functor `PFunctor.Code.interp c` (its
-container interpretation), whose free monad `PFunctor.FreeM (Code.interp c)` is the type of
-program trees over `c`, and the relational lift `PFunctor.Code.Rel c R` of a relation `R` on
-results to a relation on program trees.
+A code describes the operations of a program-tree signature in the style of Chapman, Dagand,
+McBride and Morris [CDMM10]. The command `derive_free_sig` in
+`PolyFun/PFunctor/Free/DeriveSig.lean` can generate a code from an inductive program type.
+`PFunctor.Code.interp c` interprets a code as a polynomial functor whose free monad gives the
+program trees over `c`. The relational lift `PFunctor.Code.Rel c R` extends a relation `R` on
+results to these trees.
 
-An operation code `PFunctor.OpCode` is a telescope of non-recursive fields followed by the type of
-the directions of the operation: `field S D` binds a field of type `S` and continues with `D s`;
-`dir B` ends the telescope with the direction type `B`, which may depend on all fields bound before
-it. The direction is `PEmpty` for an operation without continuation, `PUnit` for a continuation
-`k : T α`, and `D` for a continuation `k : D → T α`. A code `PFunctor.Code` is the list of the
-operation codes of a signature.
+An operation code `PFunctor.OpCode` describes the non-recursive fields of one operation and
+its direction type. The constructor `field S D` binds a field value `s : S` and continues with
+`D s`. The constructor `dir B` ends the telescope with the direction type `B`, which may depend
+on every earlier field. The direction is `PEmpty` for an operation without continuation,
+`PUnit` for a continuation `k : T α`, and `D` for a continuation `k : D → T α`. A code
+`PFunctor.Code` is the list of the operation codes of a signature.
 
 ## Main definitions
 
@@ -45,10 +44,12 @@ operation codes of a signature.
 
 - `PFunctor.freeRel_eq_iff`: the lift of equality is equality.
 - `PFunctor.freeRel_graph_iff`: the lift of the graph of `f` is the graph of `FreeM.map f`.
-- `PFunctor.FreeRel.bind`: the lift commutes with bind. Related programs, continued by functions
-  that send related results to related programs, give related programs.
-- `PFunctor.FreeRel.mono`, `PFunctor.freeRel_pure_iff`, `PFunctor.freeRel_liftBind_iff`:
-  monotonicity in the relation, and inversion at leaves and nodes.
+- `PFunctor.FreeRel.bind`: binding related programs to continuations that preserve the relation
+  on results gives related programs.
+- `PFunctor.FreeRel.mono`: enlarging the relation on results enlarges the lifted relation.
+- `PFunctor.freeRel_pure_iff`: two return nodes are related exactly when their results are.
+- `PFunctor.freeRel_liftBind_iff`: two calls at the same position are related exactly when
+  their continuations are related at each answer.
 - `PFunctor.freeRel_flip_iff`: the lift of the converse relation is the converse of the lift.
 
 ## Implementation notes

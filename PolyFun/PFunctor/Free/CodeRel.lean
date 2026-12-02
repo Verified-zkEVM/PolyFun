@@ -13,8 +13,9 @@ public import PolyFun.PFunctor.Free.Code
 
 The heterogeneous lift `PFunctor.HFreeRel S R` relates the free monads of two polynomial
 functors `P` and `Q` along a signature relation `S : SigRel P Q`, which is a relation between
-positions and a relation between directions. Two nodes are related when their positions are
-related and their continuations are related at related directions. A relation `OpRel o₁ o₂`
+positions and a relation between directions at each pair of positions. Two return nodes are
+related when their results satisfy `R`. Two calls are related when their positions are related
+and their continuations are related at every pair of related directions. A relation `OpRel o₁ o₂`
 between two operation codes of the same shape relates their fields by relations `S₁ → S₂ → Prop`
 and their direction types by a relation. A relation `CodeRel c₁ c₂` between two codes relates
 their operations one by one, and gives the signature relation `CodeRel.toSigRel` between their

@@ -15,21 +15,20 @@ public import Mathlib.Tactic.NormNum
 
 `cost_bound [defs]` proves charge bounds and worst-case costs of concrete free programs by
 computation. It unfolds the given definitions and runs `simp` with the `do`-fragment equations of
-`PFunctor.FreeM.IsChargeBound` (`PolyFun.PFunctor.Free.Cost`) and of `PFunctor.FreeM.costWith`
-and `PFunctor.FreeM.cost` (`PolyFun.PFunctor.Free.Cost.Value`). Each call then contributes its
-charge, and each continuation is checked or maximized branch by branch. Suprema over finite answer
-types (`Fin n`, `Bool`, `Option`, sums) are unfolded into binary suprema. The remaining
-arithmetic goes to `norm_num` and then `omega`.
+`PFunctor.FreeM.IsChargeBound` (`PolyFun/PFunctor/Free/Cost.lean`) and of `PFunctor.FreeM.costWith`
+and `PFunctor.FreeM.cost` (`PolyFun/PFunctor/Free/Cost/Value.lean`). The equations charge each
+call and check or take the supremum over its continuations. The tactic simplifies suprema over
+`Fin n`, `Bool`, `Option`, sums and empty answer types. For example, it expands a supremum over
+`Fin n` with concrete `n` into binary joins and bottom. It then tries `norm_num` and `omega` on
+the remaining goals.
 
 ## Tactics
 
-- `cost_bound [defs]` targets these goals:
-  * `x.IsChargeBound c B` in any ordered additive monoid. Each call becomes an inequality
-    `s + c a ≤ B` on the amount spent. Natural-number and vector budgets therefore reduce to
-    linear arithmetic.
-  * `cost c x ≤ B` or `cost c x = v` in a complete lattice such as `ℕ∞`.
-
-  The tactic leaves the goals it cannot close, in simplified form, for further work.
+- `cost_bound [defs]` simplifies goals such as `x.IsChargeBound c B`, `cost c x ≤ B` and
+  `cost c x = v`. For a charge bound, each call generates an inequality `s + c a ≤ B`.
+  For example, it can reduce natural-number budgets to arithmetic and compute costs in
+  `ℕ∞`. The tactic leaves any remaining goals in simplified form. For vector budgets over
+  `ℕ`, `Pi.le_def` and `Pi.add_apply` expose the arithmetic in each component.
 -/
 
 public section

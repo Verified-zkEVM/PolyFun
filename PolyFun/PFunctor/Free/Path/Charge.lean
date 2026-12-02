@@ -19,14 +19,13 @@ cost of one run, once every answer is fixed. It is the additive valuation of the
 trace (`charge_eq_traceList_charge`).
 
 A structural bound bounds every completed path (`charge_le_of_isChargeBound`). The converse needs
-every reachable call to have an answer (`isChargeBound_of_forall_charge_le`, under
-`ProgramProgress`): a call with no answers ends no completed path, but `IsChargeBound` still
-charges it. The worst-case cost is at least the charge of every completed path
-(`charge_le_cost`), and under `ProgramProgress` it is their supremum (`cost_eq_iSup_charge`).
+a canonical order and an answer at every reachable call (`isChargeBound_of_forall_charge_le`,
+under `ProgramProgress`). A call with no answers contributes to `IsChargeBound` even though no
+completed path passes through it. The worst-case cost bounds each completed path's charge.
+With `ProgramProgress` and addition distributing over nonempty suprema, it is their supremum.
 
-The completed-path reading has its own calculus of binds, lenses and simulation. The calculus
-holds for any ordered cost type, including signed weights, for which a prefix may overspend a
-budget that every completed path respects.
+The bind, lens and substitution laws also apply to signed charges with monotone addition.
+A prefix may overspend a budget that every completed path respects.
 
 Charges that depend on the node rather than the operation are decorations: `Path.chargeDec`
 sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It generalizes
@@ -35,43 +34,47 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 ## Main definitions
 
 - `PFunctor.FreeM.Path.charge`: the total charge of the calls along a completed path.
-- `PFunctor.FreeM.Path.splitBind`, `PFunctor.FreeM.Path.joinBind`: split a path through
-  `x.bind f` into a path through `x` and a path through the continuation at its output, and join
-  the two back.
-- `PFunctor.FreeM.Path.Demand`: the calls along a path can each be answered by a completed path
-  through their implementation, with a given total target charge.
+- `PFunctor.FreeM.Path.splitBind`: split a path through a bind into a path through the first
+  program and a path through the continuation chosen by its output.
+- `PFunctor.FreeM.Path.joinBind`: join those two paths into a path through the bind.
+- `PFunctor.FreeM.Path.Demand`: each implementation can return the prescribed answer on a
+  completed path, with the sum of the implementation path charges equal to the target charge.
 - `PFunctor.FreeM.Path.chargeDec`: the total weight of the nodes along a completed path.
 - `PFunctor.FreeM.withPathCharge`: run a program and return the charge of the completed path it
   takes.
 
 ## Main statements
 
-- `PFunctor.FreeM.Path.charge_le_of_isChargeBound`: a structural bound bounds the charge of every
-  completed path.
-- `PFunctor.FreeM.Path.isChargeBound_of_forall_charge_le`: the converse, under `ProgramProgress`.
-- `PFunctor.FreeM.Path.charge_le_cost`, `PFunctor.FreeM.Path.cost_eq_iSup_charge`: the worst-case
-  cost is an upper bound of the path charges, and their supremum under `ProgramProgress`.
-- `PFunctor.FreeM.Path.splitBind_joinBind`, `PFunctor.FreeM.Path.joinBind_splitBind`:
-  `splitBind` and `joinBind` are inverse.
-- `PFunctor.FreeM.Path.charge_splitBind`, `PFunctor.FreeM.Path.charge_joinBind`: the charge
-  adds across a bind.
+- `PFunctor.FreeM.Path.charge_le_of_isChargeBound`: starting spend plus any completed path's
+  charge stays within the structural bound.
+- `PFunctor.FreeM.Path.isChargeBound_of_forall_charge_le`: the converse holds with a canonical
+  order and `ProgramProgress`.
+- `PFunctor.FreeM.Path.charge_le_cost`: the worst-case cost bounds each completed path's charge.
+- `PFunctor.FreeM.Path.cost_eq_iSup_charge`: with `ProgramProgress` and addition distributing
+  over nonempty suprema, the worst-case cost is the supremum of the completed path charges.
+- `PFunctor.FreeM.Path.splitBind_joinBind`: splitting a joined path recovers both parts.
+- `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
+- `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
+- `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
 - `PFunctor.FreeM.Path.ofHandler_bind`: a fixed selector's path through a bind joins its paths
   through the parts.
-- `PFunctor.FreeM.Path.charge_pullMapLens`, `PFunctor.FreeM.Path.charge_pullMap`: paths pull back
-  along lenses and leaf maps with the pulled-back charge.
-- `PFunctor.FreeM.Path.charge_mapLens_eq_map`: along a lens whose charges agree up to an
-  additive map, the charge is that map applied.
-- `PFunctor.FreeM.Path.exists_path_liftM`, `PFunctor.FreeM.Path.charge_liftM_le_of_forall`: a
-  path through a simulated program refines to a path through the source program with the same
-  output and at least its charge, when each implementation is within its call's charge on every
-  completed path.
-- `PFunctor.FreeM.Path.charge_liftM_le_of_forall_output`: the same refinement for bounds
-  restricted to an output predicate.
-- `PFunctor.FreeM.Path.exists_path_liftM_iff`: the paths through a simulated program are exactly
-  the paths through the source program together with a path through each call's implementation
-  returning the answer taken.
-- `PFunctor.FreeM.Path.forall_charge_le_iff_ofHandler`: with subsingleton answers there is
-  exactly one path, and the completed-path bound is the charge of that path.
+- `PFunctor.FreeM.Path.charge_pullMapLens`: a path's charge after relabelling equals the
+  pulled-back path's charge with prices pulled back along the lens.
+- `PFunctor.FreeM.Path.charge_pullMap`: mapping return values preserves path charges.
+- `PFunctor.FreeM.Path.charge_mapLens_eq_map`: if target prices are the additive map of source
+  prices at corresponding positions, the same map relates the charges of corresponding paths.
+- `PFunctor.FreeM.Path.exists_path_liftM`: a path after substitution has the same output and
+  no greater charge than some source path if every completed implementation path respects
+  its call's charge.
+- `PFunctor.FreeM.Path.charge_liftM_le_of_forall`: under the same premise on implementations,
+  a bound on source paths also bounds paths after substitution.
+- `PFunctor.FreeM.Path.charge_liftM_le_of_forall_output`: the bound transfers for paths whose
+  output satisfies a given predicate.
+- `PFunctor.FreeM.Path.exists_path_liftM_iff`: after substitution, a given output and charge
+  occur exactly when a source path has that output and satisfies `PFunctor.FreeM.Path.Demand`
+  at that charge.
+- `PFunctor.FreeM.Path.forall_charge_le_iff_ofHandler`: with subsingleton answer types and a
+  fixed answer selector, the bound on all completed paths reduces to the bound on its path.
 - `PFunctor.FreeM.Path.chargeDec_le_length_nsmul`: node weights at most `bound`
   (`Decoration.AllLE`) bound `chargeDec` by `length • bound`.
 -/

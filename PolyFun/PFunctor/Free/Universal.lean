@@ -27,8 +27,8 @@ leaf path.
 - `PFunctor.FreeP.foldLens`: extend a generator lens to a lens out of `FreeP P`.
 - `PFunctor.FreeP.extend`: the extension as a substitution-monoid homomorphism.
 - `PFunctor.FreeP.restrict`: restrict a homomorphism out of `substMonoid P` to the generators.
-- `PFunctor.FreeP.homEquiv`: homomorphisms out of `substMonoid P` are equivalent to lenses out of
-  `P`.
+- `PFunctor.FreeP.homEquiv`: homomorphisms from `substMonoid P` to `M` correspond to lenses from
+  `P` to `M.carrier`.
 
 ## Main statements
 

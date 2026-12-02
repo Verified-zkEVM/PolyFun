@@ -26,30 +26,36 @@ from `ToCslib.Order.AddSupDistrib`, and in `ℝ≥0∞` from `ToCslib.Data.ENNRe
 `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound on the cost in `ℕ∞`.
 A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : ℕ∞)) x`.
 
-Relabelling along a lens can only lower the worst-case cost (`cost_mapLens_le`). Equality holds
-when every source answer is the image of a target answer (`cost_mapLens_of_surjective`).
-Under a free handler, each call is charged the worst-case cost of its implementation
-(`handlerCost`, `cost_liftM_le`). `PolyFun.PFunctor.Free.WP.Cost` adds invariance under the
-relational lift of a code (`FreeRel.cost_eq`).
+With monotone addition, the relabelled program costs at most the source program with prices
+pulled back along the lens (`cost_mapLens_le`). Equality holds when every source answer is the
+image of a target answer (`cost_mapLens_of_surjective`).
+Charging each call its implementation's worst-case cost bounds the cost of the interpreted
+program (`handlerCost`, `cost_liftM_le`). `PolyFun/PFunctor/Free/WP/Cost.lean` proves cost
+invariance under the relational lift of a code (`PFunctor.FreeRel.cost_eq`).
 
 ## Main definitions
 
-- `PFunctor.OpSpec.charge`: the fold step that charges a call and takes the worst continuation.
-- `PFunctor.FreeM.costWith`, `PFunctor.FreeM.cost`: the worst-case cost, with and without a
-  charge at each leaf.
-- `PFunctor.FreeM.costUnder`: the worst-case cost over the allowed answers only.
+- `PFunctor.OpSpec.charge`: the fold step that adds the call's price to the supremum of the
+  continuation costs.
+- `PFunctor.FreeM.costWith`: the worst-case cost with an additional charge at each leaf.
+- `PFunctor.FreeM.cost`: the worst-case cost with zero at each leaf.
+- `PFunctor.FreeM.costUnder`: the worst-case cost with the supremum restricted to the allowed
+  answers. The fold still charges the call if there are no allowed answers.
 - `PFunctor.FreeM.handlerCost`: the worst-case cost of a handler's implementation of one call.
 
 ## Main statements
 
 - `PFunctor.FreeM.cost_bind`: the cost of a bind is the cost of the first program with the cost
   of the continuation charged at each leaf.
-- `PFunctor.FreeM.cost_le_of_isChargeBound`, `PFunctor.FreeM.isChargeBound_of_cost_le`: the
-  worst-case cost and the charge bound agree, where addition distributes over nonempty suprema.
-- `PFunctor.FreeM.isChargeBound_iff_cost_natCast_le`: a natural-number budget is a bound on the
-  cost in `ℕ∞`.
-- `PFunctor.FreeM.costWith_liftM_le`: under a free handler, each call costs at most the
-  worst-case cost of its implementation.
+- `PFunctor.FreeM.cost_le_of_isChargeBound`: if a program satisfies the charge bound, its
+  starting spend plus its worst-case cost stays within budget, provided addition distributes
+  over nonempty suprema.
+- `PFunctor.FreeM.isChargeBound_of_cost_le`: a bound on starting spend plus worst-case cost
+  implies the structural charge bound.
+- `PFunctor.FreeM.isChargeBound_iff_cost_natCast_le`: a natural-number charge bound is
+  equivalent to the cost with charges cast to `ℕ∞` being at most the budget.
+- `PFunctor.FreeM.costWith_liftM_le`: charging each source call its implementation's
+  worst-case cost bounds the cost of the interpreted program, with the same leaf charges.
 -/
 
 @[expose] public section
@@ -358,8 +364,9 @@ section Canonical
 variable [AddLeftMono ω] [AddRightMono ω] [CanonicallyOrderedAdd ω]
 
 /-- **From the value to the budget.** A bound on the worst-case cost is a structural charge
-bound. Together with `cost_le_of_isChargeBound`, it gives `isChargeBound_iff_cost_le`, which
-decides a budget by computing the worst-case cost. -/
+bound, with the same starting spend. With zero starting spend and addition distributing over
+nonempty suprema, `isChargeBound_iff_cost_le` gives the converse as well. For a concrete program,
+use the equivalence to rewrite the budget and simplify the resulting cost inequality. -/
 theorem isChargeBound_of_cost_le {x : FreeM P α} {B s : ω} (h : s + cost c x ≤ B) :
     IsChargeBound x c B s := by
   induction x using FreeM.rec generalizing s with

@@ -38,8 +38,9 @@ positions.
 
 - `PFunctor.FreeM.IsChargeBound.bind_support`: budgets add under bind when the continuation is
   bounded only at the results `x` can return.
-- `PFunctor.FreeM.IsChargeBound.of_bind_right_of_mem_support`: a bound on `x >>= f` bounds `f`
-  at every result of `x`.
+- `PFunctor.FreeM.IsChargeBound.of_bind_right_of_mem_support`: with a canonical order, a
+  bound on a bind also bounds the continuation at every reachable result, from the same
+  starting spend.
 - `PFunctor.FreeM.IsChargeBound.liftM_of_callsIn`: free-handler transfer that needs the step
   bounds only at the positions the program calls.
 -/

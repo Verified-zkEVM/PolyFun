@@ -9,16 +9,18 @@ public import PolyFun.PFunctor.Free.Basic
 public import PolyFun.PFunctor.Resumption
 
 /-!
-# Embedding finite free programs into resumptions
+# Embedding free programs into resumptions
 
-This file embeds the initial algebra `FreeM p β` into the final coalgebra `Resumption p β`: the
-embedding reads a well-founded tree as a possibly infinite tree. The embedding is injective, it
-is a monad morphism, and it is the `MonadLift (FreeM p) (Resumption p)` instance.
+This file embeds the initial algebra `FreeM p β` into the final coalgebra `Resumption p β`
+from `PolyFun/PFunctor/Resumption.lean`. The embedding reads a well-founded tree as a
+resumption, whose type also allows infinite trees. Each step is a call or a return. The
+embedding is injective and preserves returns and binds. At a fixed result universe it gives the
+monad homomorphism and the `MonadLift (FreeM p) (Resumption p)` instance.
 
 ## Main definitions
 
-- `PFunctor.FreeM.toResumption`: embed a finite free program into the corresponding tau-free
-  resumption.
+- `PFunctor.FreeM.toResumption`: embed a well-founded program by preserving its calls and
+  returns at every step.
 - `PFunctor.FreeM.toResumptionHom`: the embedding as a monad homomorphism.
 
 ## Main statements
@@ -40,7 +42,7 @@ namespace PFunctor.FreeM
 
 variable {p : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ}
 
-/-- Embed a finite free program into the corresponding tau-free resumption. -/
+/-- Embed a well-founded free program into a resumption by preserving its calls and returns. -/
 def toResumption : FreeM p α → Resumption p α
   | .pure value => Resumption.pure value
   | .liftBind position next =>
@@ -120,8 +122,7 @@ theorem dest_toResumption_liftBind (position : p.A)
       funext direction
       exact ih (lens.toFunB position direction)
 
-/-- The finite-program embedding is injective: regarding a well-founded tree
-as a possibly infinite tree loses no information. -/
+/-- Two free programs with equal resumption images are equal. -/
 theorem toResumption_injective : Function.Injective (toResumption (p := p) (α := α)) := by
   intro left
   induction left with
@@ -164,7 +165,7 @@ section MonadHom
 
 variable {p : PFunctor.{uA, uB}}
 
-/-- The finite-program embedding as a monad homomorphism. -/
+/-- The embedding of free programs as a monad homomorphism. -/
 def toResumptionHom : FreeM p →ᵐ Resumption p where
   toFun _ := toResumption
   toFun_pure' _ := rfl
@@ -173,7 +174,7 @@ def toResumptionHom : FreeM p →ᵐ Resumption p where
 @[simp] theorem toResumptionHom_apply (program : FreeM p α) :
     toResumptionHom program = toResumption program := rfl
 
-/-- The finite-program embedding is the canonical lift from `FreeM p` to `Resumption p`.
+/-- The embedding is the canonical lift from `FreeM p` to `Resumption p`.
 `Resumption p` is an abbreviation of an M-type, so the elaborator does not insert this lift on
 its own: write `liftM program`. Composed with the lift into `ITree p`, it does lift `FreeM p`
 programs into `ITree p` automatically. -/

@@ -15,8 +15,8 @@ public import PolyFun.PFunctor.Free.Code
 # The polynomial-functor signature of an inductive program type
 
 `derive_free_sig T` reads an inductive type `T p₁ ⋯ pₘ α` of program trees and defines the
-polynomial functor `T.Sig` of its operations, together with the equivalence between `T α` and
-the free monad `PFunctor.FreeM T.Sig α`.
+polynomial functor `T.Sig` of its operations. It also gives an equivalence between
+`T p₁ ⋯ pₘ α` and `PFunctor.FreeM (T.Sig p₁ ⋯ pₘ) α` in the default namespace.
 
 The type `T` has parameters `p₁ ⋯ pₘ α`, the last one the result type `α`, and no indices. The
 parameters `p₁ ⋯ pₘ` may have any binder info (explicit, implicit, strict implicit or instance
@@ -35,8 +35,8 @@ position among the fields. A constructor of another shape (a continuation of sev
 two continuations, a recursive occurrence under another type former) is refused with an error
 naming it.
 
-The command takes the options `(namespace := N)`, `(bind := f)` and `(code := true)`, each at
-most once and in any order:
+The command accepts `(namespace := N)`, `(bind := f)` and `(code := true)` in any order,
+at most once each. Omitting the code option or passing `(code := false)` skips code generation.
 
 ```
 derive_free_sig Prog
@@ -58,8 +58,9 @@ For `derive_free_sig T`, the command generates these names in the namespace `N` 
 - `N.Op.dir`: the direction type of an operation.
 - `N.Sig p₁ ⋯ pₘ : PFunctor`: the polynomial functor `⟨N.Op p₁ ⋯ pₘ, N.Op.dir⟩`.
 - `N.toFreeM`, `N.ofFreeM`, `N.equivFreeM : T p₁ ⋯ pₘ α ≃ PFunctor.FreeM (N.Sig p₁ ⋯ pₘ) α`.
-- `N.Sig.op`: the summand of one operation `op`. Its positions are the tuples `Σ' x₁ ⋯, τₙ` of
-  the fields, and its directions are those of `N.Op.op x₁ ⋯ xₙ`.
+- `N.Sig.op`: the summand of one operation `op`. Its positions are the fields: `PUnit` with no
+  field, the field type with one, and the tuples `Σ' x₁ ⋯, τₙ` with several. Its directions are
+  those of `N.Op.op x₁ ⋯ xₙ`.
 - `N.SigSum`: the sum `N.Sig.op₁ + (N.Sig.op₂ + ⋯)` of the summands, in PolyFun's coproduct of
   polynomial functors.
 - `N.sigEquivSum : PFunctor.Equiv (N.Sig p₁ ⋯ pₘ) (N.SigSum p₁ ⋯ pₘ)`.

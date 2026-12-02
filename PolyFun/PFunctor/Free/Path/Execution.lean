@@ -31,8 +31,8 @@ not depend on any interpretation of the polynomial.
 - `PFunctor.FreeM.Path.length_eq_length_trace`: the length of a path is the length of its trace.
 - `PFunctor.FreeM.Path.ofHandler_eq_of_agree_trace`: two handlers that agree on the operations
   one run visits select the same path.
-- `PFunctor.FreeM.output_ofHandler`: the output of the path a handler selects is the fold of the
-  program by that handler.
+- `PFunctor.FreeM.output_ofHandler`: reading the return value on the path selected by a
+  deterministic handler equals folding the program with that handler in `Id`.
 -/
 
 @[expose] public section

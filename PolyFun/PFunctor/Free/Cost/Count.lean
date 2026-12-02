@@ -13,25 +13,25 @@ public import Mathlib.Data.Finsupp.Weight
 /-!
 # Counting contracts
 
-This file defines counting cost types, whose costs are vectors of natural-number counts, and the
-counting contract of a measured program, which bounds the count of each kind of call.
+A counting cost type represents each cost by finitely supported natural-number counts.
+The counting contract of a measured program bounds the total count of each kind on each
+completed path.
 
-The contract `PFunctor.FreeM.MeasuredProgram.CostAtMost` of
-`PolyFun/PFunctor/Free/Cost/Measured.lean` is defined for any ordered cost type. Its laws
-therefore also cover signed, reversed and idempotent valuations. Such a valuation does not bound
-use. With a negative price, a
-refund call meets any budget. Under the reversed order, every program meets the budget `0`. With
-`max` as addition, a budget bounds only the largest price. With one count per kind over infinitely
-many kinds, a pointwise budget does not bound the total.
+The contract `PFunctor.FreeM.MeasuredProgram.CostAtMost` in
+`PolyFun/PFunctor/Free/Cost/Measured.lean` compares the sum of a path's charges to a budget.
+Its definition needs addition, zero and a comparison. A signed price can offset arbitrarily
+many calls if enough refund calls follow. With the reversed order on `ℕ`, every program
+satisfies the budget `0`. With `max` as addition and bottom as zero, a budget controls only
+the largest price. With one count per kind over infinitely many kinds, a pointwise budget
+need not bound the total.
 
-A counting cost type, `PFunctor.CountCost ω`, excludes these valuations. It gives an additive map
-`count` from `ω` into finitely supported natural-number counts, one count per kind. The map
-preserves and reflects the order of `ω`, which is a partial order. The map is therefore an order
-embedding (`CountCost.count_le_count_iff`, `CountCost.count_injective`). So `ω` has the addition and
-the order of a submonoid of natural-number counts. Instances cover `ℕ`, `K →₀ ℕ` for any `K`,
-`K → ℕ` for finite `K` (`nonempty_countCost_pi_iff`), and pairs of counting cost types. In a
-counting cost type, adding a cost never decreases it (`CountCost.le_self_add`). A sum of two costs
-is `0` only when both costs are `0` (`CountCost.add_eq_zero`). The total of a cost,
+`PFunctor.CountCost ω` gives an additive map `count` from `ω` into finitely supported
+natural-number counts, one count per kind. It is an order embedding because it preserves and
+reflects the partial order of `ω` (`CountCost.count_le_count_iff`, `CountCost.count_injective`).
+The image contains zero, is closed under addition and has the same order as `ω`. Instances
+cover `ℕ`, `K →₀ ℕ` for any `K`, `K → ℕ` for finite `K` (`nonempty_countCost_pi_iff`), and
+pairs of counting cost types. Adding a cost never decreases it (`CountCost.le_self_add`).
+A sum of two costs is `0` only when both costs are `0` (`CountCost.add_eq_zero`). The total,
 `CountCost.total`, is the `Finsupp.degree` of its counts. It is a natural number that is zero only
 at zero (`CountCost.total_eq_zero_iff`).
 
@@ -66,7 +66,7 @@ budgets bounds the calls of nonzero price on every completed path of every membe
 - `PFunctor.FreeM.Path.length_le_total`: with nonzero prices, a completed path within `B` makes
   at most `total B` calls.
 - `PFunctor.FreeM.MeasuredProgram.CountAtMost.length_le_total`: the same bound on every completed
-  path of a program that meets its counting contract.
+  path of a program that meets its counting contract and has nonzero prices.
 - `PFunctor.CountCost.nonempty_countCost_pi_iff`: `K → ℕ` is a counting cost type exactly when
   `K` is finite.
 -/

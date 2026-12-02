@@ -33,18 +33,21 @@ A cost analysis must bound those separately.
 - `PFunctor.FreeM.HandlerMachine.runPrefix`: run the machine for at most a given number of
   transitions.
 - `PFunctor.FreeM.HandlerMachine.denote`: the program over `Q` that a phase stands for.
-- `PFunctor.FreeM.HandlerMachine.Budget`: a fuel bound that lets a phase finish.
+- `PFunctor.FreeM.HandlerMachine.Budget`: a sufficient fuel bound derived from the remaining
+  caller and handler roll bounds.
 
 ## Main statements
 
 - `PFunctor.FreeM.HandlerMachine.runPrefix_resume`: running a prefix and then interpreting the
   phase where it stopped gives the program of the original phase.
-- `PFunctor.FreeM.HandlerMachine.runPrefix_transitions`: a run executes at most its fuel in
-  transitions.
-- `PFunctor.FreeM.HandlerMachine.runPrefix_complete`: `calls * (inner + 2)` transitions finish a
-  caller with at most `calls` calls whose handlers make at most `inner` queries each.
-- `PFunctor.FreeM.HandlerMachine.map_result_runPrefix`: the finished run is the substituted
-  program, with the same queries in the same order.
+- `PFunctor.FreeM.HandlerMachine.runPrefix_transitions`: the counters in each returned prefix
+  sum to at most the supplied fuel.
+- `PFunctor.FreeM.HandlerMachine.runPrefix_complete`: with `calls * (inner + 2)` fuel, every
+  returned prefix contains a caller that has returned, if the caller makes at most `calls`
+  calls and every handler makes at most `inner` queries.
+- `PFunctor.FreeM.HandlerMachine.map_result_runPrefix`: with that fuel and those bounds, reading
+  the result of each returned prefix gives the substituted program with its returns wrapped
+  in `some`.
 -/
 
 public section
@@ -98,7 +101,7 @@ caller continuation. -/
 /-- Run the machine from `phase` for at most `fuel` transitions. The result is a program over `Q`
 that makes the handler queries reached within the fuel and returns the `Prefix` where the run
 stopped. A caller that has returned stops the run. Each transition increments one of the two
-counters. -/
+counters on paths that return a prefix. A query with no answers has no such path. -/
 @[expose] def runPrefix (impl : (a : P.A) → FreeM Q (P.B a)) :
     ℕ → Phase P Q α → FreeM Q (Prefix P Q α)
   | 0, phase => pure ⟨phase, 0, 0⟩
@@ -148,8 +151,8 @@ theorem runPrefix_resume (impl : (a : P.A) → FreeM Q (P.B a))
               rw [bind_map_left]
               exact ih (.handler a (rest answer) next)
 
-/-- In every run of `runPrefix impl fuel phase`, the administrative transitions and the queries
-together number at most `fuel`. -/
+/-- For every prefix returned by `runPrefix impl fuel phase`, the sum of the administrative
+and query counters is at most `fuel`. -/
 theorem runPrefix_transitions (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) :
     AllOutputs (fun out => out.administrative + out.queries ≤ fuel)
@@ -184,12 +187,11 @@ theorem runPrefix_transitions (impl : (a : P.A) → FreeM Q (P.B a))
               change out.administrative + (out.queries + 1) ≤ fuel + 1
               omega
 
-/-- `Budget handlerLimit phase fuel` says that `fuel` covers the remaining transitions of
-`phase` when every handler makes at most `handlerLimit` queries. A caller with at most `n` calls
-(`IsTotalRollBound n`) needs `n * (handlerLimit + 2) ≤ fuel`: each call costs an entry, a
-return and at most `handlerLimit` queries. An active handler with at most `k` queries left,
-whose suspended caller makes at most `n` further calls, needs
-`n * (handlerLimit + 2) + k + 1 ≤ fuel`. -/
+/-- A sufficient fuel budget from total roll bounds (`IsTotalRollBound`). For a caller with
+bound `n`, the predicate requires `n * (handlerLimit + 2) ≤ fuel`, allowing entry, return and
+up to `handlerLimit` queries per call. In a handler phase, it uses a bound `k` for the active
+handler and a uniform bound `n` for the caller after any of its answers. It then requires
+`n * (handlerLimit + 2) + k + 1 ≤ fuel`, allowing `k` further queries and one return. -/
 @[expose] def Budget (handlerLimit : ℕ) : Phase P Q α → ℕ → Prop
   | .caller program, fuel =>
       ∃ n, program.IsTotalRollBound n ∧ n * (handlerLimit + 2) ≤ fuel
@@ -198,7 +200,8 @@ whose suspended caller makes at most `n` further calls, needs
         n * (handlerLimit + 2) + k + 1 ≤ fuel
 
 /-- If every handler makes at most `handlerLimit` queries and `Budget handlerLimit phase fuel`
-holds, every run of `runPrefix impl fuel phase` stops at a caller that has returned. -/
+holds, every prefix returned by `runPrefix impl fuel phase` contains a caller that has
+returned. -/
 theorem runPrefix_complete_of_budget (impl : (a : P.A) → FreeM Q (P.B a))
     (handlerLimit : ℕ) (himpl : ∀ a, (impl a).IsTotalRollBound handlerLimit)
     (fuel : ℕ) (phase : Phase P Q α) (hbudget : Budget handlerLimit phase fuel) :
@@ -253,8 +256,9 @@ theorem runPrefix_complete_of_budget (impl : (a : P.A) → FreeM Q (P.B a))
                   exact ih (.handler a (rest answer) next)
                     ⟨n, k, by simpa using hrest answer, hnext, by omega⟩
 
-/-- If the caller makes at most `calls` outer queries and every handler makes at most `inner`
-inner queries, `calls * (inner + 2)` transitions suffice, including entry and return dispatch. -/
+/-- If the caller makes at most `calls` calls and every handler makes at most `inner` queries,
+with `calls * (inner + 2)` fuel every returned prefix contains a caller that has returned. The
+fuel includes handler entry and return. -/
 theorem runPrefix_complete (impl : (a : P.A) → FreeM Q (P.B a))
     (program : FreeM P α) (calls inner : ℕ)
     (hprogram : program.IsTotalRollBound calls) (himpl : ∀ a, (impl a).IsTotalRollBound inner) :
@@ -262,9 +266,9 @@ theorem runPrefix_complete (impl : (a : P.A) → FreeM Q (P.B a))
       (runPrefix impl (calls * (inner + 2)) (.caller program)) :=
   runPrefix_complete_of_budget impl inner himpl _ _ ⟨calls, hprogram, le_rfl⟩
 
-/-- With the fuel of `runPrefix_complete`, reading the result of the final phase and dropping
-the counters gives ordinary handler substitution `program.liftM impl`. The equality is of
-programs over `Q`: it keeps the inner queries in their order, not only the returned value. -/
+/-- With the hypotheses and fuel of `runPrefix_complete`, applying `result` to each returned
+phase and discarding the counters gives `some <$> program.liftM impl`. This equality of programs
+over `Q` preserves the inner queries and their order. -/
 theorem map_result_runPrefix (impl : (a : P.A) → FreeM Q (P.B a))
     (program : FreeM P α) (calls inner : ℕ)
     (hprogram : program.IsTotalRollBound calls) (himpl : ∀ a, (impl a).IsTotalRollBound inner) :

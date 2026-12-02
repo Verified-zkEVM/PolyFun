@@ -20,8 +20,8 @@ purely syntactic and makes no uniformity, termination, or complexity claim.
 
 - `PFunctor.FreeM.sigmaInj`: inject one member of an indexed family into the free monad over the
   indexed coproduct, tagging its operations and returned values by its index.
-- `PFunctor.FreeM.packFamily`: package an indexed family of programs as one program family over
-  the indexed coproduct.
+- `PFunctor.FreeM.packFamily`: use the input tag to select the program, then tag its calls and
+  return value over the indexed coproduct.
 -/
 
 @[expose] public section

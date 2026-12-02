@@ -14,13 +14,13 @@ public import ToCslib.Data.PFunctor.Free.Basic
 /-!
 # Free monad of a polynomial functor
 
-A program `x : PFunctor.FreeM P α` is a finite tree. It either returns a value of type `α`, or it
-asks a question `a : P.A` and continues with one subtree for each answer `b : P.B a`. cslib
+A program `x : PFunctor.FreeM P α` is a well-founded tree. It either returns a value of type `α`
+or makes a call at `a : P.A` with one subtree for each answer `b : P.B a`. CSLib
 defines `PFunctor.FreeM`, its monad structure, and the fold `PFunctor.FreeM.liftM`, which runs a
-program by answering each question with a computation in a monad `m`. This file adds PolyFun's
-basic layer over it: the W-type presentation of programs with return values, a predicate on the
-root of a tree, relabelling along a lens, the monad homomorphisms of relabelling and of the fold,
-and the universal property and naturality of the fold.
+program by answering each call with a computation in a monad `m`. This file presents programs
+with return values as W-types and defines a root predicate and relabelling along a lens. It also
+bundles relabelling and the fold as monad homomorphisms and proves the fold's universal property
+and naturality.
 
 This module re-exports cslib's fold `PFunctor.FreeM.foldFreeM` and its laws, cslib's W-type
 equivalence `PFunctor.FreeM.equivWOfIsEmpty` for an empty leaf type, and the node equations that
@@ -31,13 +31,13 @@ equivalence `PFunctor.FreeM.equivWOfIsEmpty` for an empty leaf type, and the nod
 - `PFunctor.FreeM.equivWWithReturn`: `FreeM P α` is equivalent to the W-type of `P + C α`.
 - `PFunctor.FreeM.RootSatisfies`: a predicate on the root of a tree only.
 - `PFunctor.FreeM.mapLens`: relabel the questions and answers of a program along a lens.
-- `PFunctor.FreeM.mapLensHom`, `PFunctor.FreeM.liftMHom`: relabelling and the fold as monad
-  homomorphisms.
+- `PFunctor.FreeM.mapLensHom`: relabelling as a monad homomorphism.
+- `PFunctor.FreeM.liftMHom`: the fold into a lawful monad as a monad homomorphism.
 
 ## Main statements
 
-- `PFunctor.FreeM.liftMHom_unique`: the fold is the only monad homomorphism out of `FreeM P` that
-  agrees with a handler on single calls.
+- `PFunctor.FreeM.liftMHom_unique`: for a handler into a lawful monad, the fold is the unique
+  monad homomorphism out of `FreeM P` that agrees with the handler on single calls.
 - `PFunctor.FreeM.liftM_natural`: the fold commutes with a monad morphism of the target.
 - `PFunctor.FreeM.liftM_mapLens`: folding a relabelled program is folding with the handler pulled
   back along the lens.
@@ -255,9 +255,10 @@ protected def liftMHom' (s : NatHom P.Obj m) : FreeM P →ᵐ m where
 
 /-! ## Universal property and naturality of the fold
 
-`FreeM.liftM s` is the universal fold. It is the *unique* monad homomorphism out of `FreeM P` that
-extends a handler `s` (`liftMHom_unique`). It is also *natural* in the target monad: composing it
-with a monad morphism `φ : m →ᵐ n` gives the fold of the composed handler (`liftM_natural`,
+`FreeM.liftM s` is the universal fold. For a handler `s` into a lawful monad, it is the *unique*
+monad homomorphism out of `FreeM P` that extends `s` (`liftMHom_unique`). It is also *natural* in
+the target monad: composing it with a monad morphism `φ : m →ᵐ n` gives the fold of the composed
+handler (`liftM_natural`,
 `liftMHom_comp`). This is the freeness of `FreeM P`. A proof can use it to push a semantic monad
 morphism, for example a map from computations to their output distributions, through any fold at
 once, instead of proving the step by induction for each interpretation. -/

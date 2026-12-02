@@ -13,13 +13,14 @@ public import PolyFun.PFunctor.Parallel
 # Parallel composition of free polynomial programs
 
 `PFunctor.FreeM.parallel` executes two free programs in lockstep over the parallel sum `P ∥ Q`
-of their interfaces (`PolyFun/PFunctor/Parallel.lean`), whose operations are a call of one side
-or a joint call of both. If only one program requests an operation, it emits the
+of their interfaces. The parallel sum from `PolyFun/PFunctor/Parallel.lean` supports a call on
+either side or a joint call of both. If only one program requests an operation, it emits the
 corresponding one-sided operation of `P ∥ Q`. If both request operations, it emits a joint
-operation. This is the operational construction called `bothProg` by Aberlé [Abe26].
+operation. When both programs return, it returns the pair of results. This is the operational
+construction called `bothProg` by Aberlé [Abe26].
 
-This file contains only the operational layer, which does not depend on displays. The displayed
-lifts are in `PolyFun.PFunctor.Display.Parallel.Free`.
+The operational definitions are independent of displayed families. The displayed lifts are
+in `PolyFun/PFunctor/Display/Parallel/Free.lean`.
 
 The parallel sum acts on lenses (`PFunctor.Lens.parallelSumMap`), with structural lenses that
 make it symmetric monoidal, and `PFunctor.FreeM.parallel` respects its unit, symmetry and
