@@ -12,14 +12,28 @@ public import PolyFun.PFunctor.Parallel
 /-!
 # Parallel responders
 
-The product of two responder states answers the one-or-both interface.  A
-left-only query advances only the left state, a right-only query advances only
-the right state, and a joint query advances both.  Thus `Responder.parallel`
-is operationally different from the existing `DynSystem.tensor`, whose
-interface admits only simultaneous operations.
+Two responders with state types `State₁` and `State₂` combine into one responder on the product
+state. `Responder.parallel` answers the one-or-both interface `P ∥ Q`. A left-only query advances
+only the left state, a right-only query advances only the right state, and a joint query
+advances both. It therefore behaves differently from `DynSystem.tensor`, whose interface admits
+only simultaneous operations. `Responder.sum` answers the coproduct interface `P + Q`, where
+each query selects exactly one side.
 
-The proof-relevant coalgebra lift lives in the display-owned sibling module
-`PolyFun.PFunctor.Dynamical.Responder.Parallel.Display`.
+The displayed lift of `Responder.parallel` to proof-relevant responder coalgebras is in
+`PolyFun/PFunctor/Dynamical/Responder/Parallel/Display.lean`.
+
+## Main definitions
+
+* `PFunctor.Responder.sum`: the responder over `P + Q`, which leaves the unselected state
+  unchanged.
+* `PFunctor.Responder.parallel`: the responder over `P ∥ Q`.
+* `PFunctor.Responder.zero`: the unique responder over the zero interface.
+
+## Main statements
+
+* `PFunctor.Responder.parallel_answer_comm`, `PFunctor.Responder.parallel_answer_assoc`: the
+  answers of `parallel` commute and associate under the interface braiding and associator, with
+  matching laws for next states.
 -/
 
 @[expose] public section

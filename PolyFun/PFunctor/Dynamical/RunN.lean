@@ -11,22 +11,32 @@ public import PolyFun.PFunctor.Comonoid
 /-!
 # Two-step and `n`-step dynamical systems (`Run_n`)
 
-Niu–Spivak §6.2.2 / §7.1.5 assemble the multi-step behaviours of a
-`p`-dynamical system into composite systems over the composition powers of `p`.
+A `p`-dynamical system runs one step at a time. This file packs `n` successive steps into one
+step of a composite system over the composition power `p^{◃n}` (`PFunctor.compNth`), following
+Niu–Spivak [NS24], §6.2.2 and §7.1.5. One composite step exposes `n` successive `p`-positions
+and threads the answers through `n` updates. The construction is the generic core of a ladder
+of finite-run truncations, which a probabilistic run semantics can instantiate.
 
-The **two-step system** `Lens.speedup φ = (φ ◃ φ) ∘ₗ δ : DynSystem S (p ◃ p)`
-(Example 6.44) runs `φ` twice through one composite `p ◃ p`-step via the
-transition lens `δ = Lens.fixState`.
+The **two-step system** `Lens.speedup φ = (φ ◃ φ) ∘ₗ δ : DynSystem S (p ◃ p)` (Example 6.44)
+runs `φ` twice through one composite `p ◃ p`-step via the transition lens
+`δ = Lens.fixState`. The **`n`-step system** `Run_n(φ) = φ^{◁n} ∘ₗ δ^{(n)} : Sy^S ⇆ p^{◃n}`
+(§7.1.5) generalizes this to all `n`. Here `δ^{(n)}` is the `n`-fold comultiplication of the
+state comonoid on `S y^S` (`PFunctor.Comonoid.comulN` on `stateComonoid S`), and `φ^{◁n}` is
+the composition power of the interface lens (`Lens.compNthMap`).
 
-The **`n`-step system** `Run_n(φ) = φ^{◁n} ∘ₗ δ^{(n)} : Sy^S ⇆ p^{◃n}` (§7.1.5)
-generalises this to all `n`, where `δ^{(n)}` is the `n`-fold comultiplication of
-the state comonoid on `S y^S` (`PFunctor.Comonoid.comulN` on `stateComonoid S`)
-and `φ^{◁n}` is the composition power of the interface lens (`Lens.compNthMap`).
-`DynSystem.nStep` is that construction on bundled systems: one composite
-`p^{◃n}`-step exposes `n` successive `p`-positions and threads the answers through
-`n` updates. `nStep_two_eq_speedup` records that the `n = 2` case collapses to
-`Lens.speedup`. This is the generic core of a finite-run truncation ladder, which a
-probabilistic run semantics can instantiate.
+## Main definitions
+
+* `PFunctor.DynSystem.nStep`: the `n`-step system `Run_n(φ)` on bundled systems, with the same
+  state set as `φ`.
+
+## Main statements
+
+* `PFunctor.DynSystem.nStep_two_eq_speedup`: the case `n = 2` is `Lens.speedup` after the inner
+  unitor `p ◃ y ≅ p`.
+
+## References
+
+Niu–Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

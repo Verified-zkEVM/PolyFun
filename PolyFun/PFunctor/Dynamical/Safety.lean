@@ -10,22 +10,24 @@ public import PolyFun.PFunctor.Dynamical.Basic
 /-!
 # Labels, tickets, and verification predicates for dynamical systems
 
-Comparison-oriented metadata attached to the transitions of a `p`-dynamical
-system, kept out of `DynSystem` itself so the core dynamics stay minimal:
-
-* `DynSystem.EventMap` / `DynSystem.Labeled` — a stable external label for each
-  transition (state and direction), the observable step descriptions one wants
-  to preserve under refinement or compare across runs.
-* `DynSystem.TicketMap` / `DynSystem.Ticketed` — a stable obligation identifier
-  for each transition, the handles that fairness and liveness layers quantify
-  over instead of the state-dependent direction types themselves.
-* `DynSystem.SafetySpec` — a dynamical system together with an initial-state
-  predicate, ambient assumptions, and a safety predicate.
-Concrete steps and their relations live with the operational core in
+This file attaches comparison data to the transitions of a `p`-dynamical system: event labels,
+scheduling tickets, and the predicates of a safety-verification problem. The data stays out of
+`DynSystem` itself to keep the core dynamics minimal. Concrete steps and their relations are in
 `PolyFun.PFunctor.Dynamical.Basic` as `DynSystem.Step` and `DynSystem.StepRel`.
 
-Instantiating `p` recovers the corresponding bundles for the concrete system
-notions built on `DynSystem`, such as concurrent machines and processes.
+Instantiating `p` gives the corresponding bundles for the concrete system notions built on
+`DynSystem`, such as concurrent machines and processes.
+
+## Main definitions
+
+* `PFunctor.DynSystem.EventMap`, `PFunctor.DynSystem.Labeled`: a stable external label for each
+  transition (a state and a direction). Labels are the observable step descriptions to preserve
+  under refinement or to compare across runs.
+* `PFunctor.DynSystem.TicketMap`, `PFunctor.DynSystem.Ticketed`: a stable obligation identifier
+  for each transition. Fairness and liveness statements quantify over tickets instead of the
+  state-dependent direction types.
+* `PFunctor.DynSystem.SafetySpec`: a machine together with an initial-state predicate, ambient
+  assumptions on states, and a safety predicate on states.
 -/
 
 @[expose] public section
@@ -46,9 +48,9 @@ abbrev EventMap {S : Type u} (s : DynSystem S p) (Event : Type w) :=
 /-- A stable obligation identifier for each transition of a dynamical system.
 
 Unlike the direction itself, a ticket is meant to persist across different
-representations of the same scheduling obligation, so fairness and liveness
-layers quantify over tickets rather than over the direction type of one
-particular state. -/
+representations of the same scheduling obligation. Fairness and liveness
+layers therefore quantify over tickets rather than over the direction type of
+one particular state. -/
 abbrev TicketMap {S : Type u} (s : DynSystem S p) (Ticket : Type w) :=
   (st : S) → p.B (s.expose st) → Ticket
 
@@ -76,8 +78,8 @@ structure Ticketed (p : PFunctor.{uA, uB}) extends Machine.{u} p where
 /-- A safety-verification problem: dynamics together with initial states,
 ambient assumptions, and the state predicate to be established.
 
-These predicates are orthogonal to the dynamics themselves, so they are kept
-out of `DynSystem` and bundled only for verification-oriented statements. -/
+These predicates are independent of the dynamics. They stay out of `DynSystem`
+and are bundled only for verification statements. -/
 -- The system's state universe (`u`) and interface universes are independent.
 structure SafetySpec (p : PFunctor.{uA, uB}) extends Machine.{u} p where
   /-- The predicate characterizing the system's initial states. -/

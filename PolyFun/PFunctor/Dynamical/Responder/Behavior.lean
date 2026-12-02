@@ -13,26 +13,57 @@ public import PolyFun.PFunctor.Dynamical.Simulation
 /-!
 # State-free responder behavior
 
-An ordinary state-free responder behavior for `P` is the terminal
-coalgebra `M (P ⊸ y)`. Given a
-proof-relevant responder coalgebra, `Display.Coalgebra.toM` maps a state and
-its current witness into the greatest displayed fixed point over that ordinary
-behavior:
+The state-free behavior of a responder for `P` is an element of the terminal coalgebra
+`M (P ⊸ y)`: the tree that records the answers the responder gives along every sequence of
+queries, with the states forgotten. Each responder state `state` of `R` has the behavior
+`R.behavior state`.
+
+For a display `S` over `P`, which attaches precondition and postcondition data to queries and
+answers, a proof-relevant responder coalgebra preserves a witness on its states. Given such a
+coalgebra, `Display.Coalgebra.toM` maps a state and its current witness into the greatest
+displayed fixed point over the state's behavior:
 
 ```text
 Display.M (Display.responder S) (R.behavior state).
 ```
 
-The displayed fixed point is not a `Function.Fiber` of a forgetful M-map.
-There is only a covariant chart from the total responder display to the base
-responder polynomial: a bare query cannot supply the precondition witness
-needed by the displayed child.  `Display.M` retains that genuine branching
-instead of postulating a nonexistent lens.
+This file also reindexes state-free behaviors along free handlers, with and without the
+displayed data.
 
-Structural state-free reindexing keeps the source and target interface
-universes independent. Only its categorical composition laws retain the
-homogeneous source/intermediate response-universe constraint of
-`FreeM.liftM`.
+## Main definitions
+
+* `PFunctor.Display.Coalgebra.toM`: the state-free displayed behavior of a state and its
+  witness.
+* `PFunctor.Responder.terminal`: the responder whose states are state-free behaviors.
+* `PFunctor.Responder.respondDisplayed`: one displayed step of a displayed behavior, which takes
+  a query and a precondition witness to postcondition data and a displayed continuation.
+* `PFunctor.Responder.toDisplayedBehavior`: `Display.Coalgebra.toM` for a responder.
+* `PFunctor.Responder.reindexBehavior`, `PFunctor.Responder.reindexDisplayedBehavior`: reindex
+  a state-free behavior, or a displayed one, along a free handler `Handler (FreeM Q) P`.
+
+## Main statements
+
+* `PFunctor.Responder.behavior_eq_of_responderMap`: a map of responder states that preserves
+  answers and next states preserves behavior.
+* `PFunctor.Responder.respondDisplayed_bisim`: displayed behaviors related by an
+  observation-shaped bisimulation are equal.
+* `PFunctor.Responder.reindexBehavior_comp`, `PFunctor.Responder.reindexDisplayedBehavior_comp`:
+  reindexing is contravariantly functorial in the free handler.
+
+## Implementation notes
+
+The displayed fixed point is not a `Function.Fiber` of a forgetful M-map. There is only a
+covariant chart from the total responder display to the base responder polynomial: a bare query
+cannot supply the precondition witness that the displayed child needs. `Display.M` keeps that
+branching instead of assuming a lens that does not exist.
+
+Structural state-free reindexing keeps the source and target interface universes independent.
+Only its composition laws keep the constraint of `FreeM.liftM` that the source and intermediate
+response universes are equal.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

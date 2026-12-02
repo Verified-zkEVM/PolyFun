@@ -15,16 +15,27 @@ public import Mathlib.Computability.DFA
 A Moore machine `S y^ S ⇆ O y^ I` is a functional transition system together with an output map,
 and a `DeterministicAutomaton` adds a start state. This file identifies them with CSLib's `FLTS`,
 `Automata.DA` and `Automata.DA.FinAcc` and with Mathlib's `DFA`, so that the run, acceptance and
-language theory of those libraries applies:
+language theory of those libraries applies. Each bridge keeps the state, input and output
+universes independent.
 
-* `MooreMachine.toFLTS`, with `MooreMachine.run` as CSLib's multistep transition `FLTS.mtr`
-  (`run_eq_mtr`);
-* `DeterministicAutomaton.toDA`, whose infinite run is the stream-driven state
-  (`stateStream_eq_run_toDA`);
-* for Boolean output, `DeterministicAutomaton.toFinAcc` and `DeterministicAutomaton.toDFA`, which
-  accept exactly the words that `DeterministicAutomaton.Accepts` accepts.
+## Main definitions
 
-Each bridge keeps the state, input and output universes independent.
+* `PFunctor.MooreMachine.toFLTS`: the CSLib functional transition system of a Moore machine.
+* `PFunctor.DeterministicAutomaton.toDA`: the CSLib deterministic automaton, forgetting the
+  output.
+* `PFunctor.DeterministicAutomaton.toFinAcc`, `PFunctor.DeterministicAutomaton.toDFA`: for
+  Boolean output, the CSLib automaton on finite words and the Mathlib `DFA`, whose accepting
+  states are those with output `true`.
+
+## Main statements
+
+* `PFunctor.MooreMachine.run_eq_mtr`: `MooreMachine.run` is CSLib's multistep transition
+  `FLTS.mtr`.
+* `PFunctor.DeterministicAutomaton.stateStream_eq_run_toDA`: the infinite run of `toDA` is the
+  stream-driven state.
+* `PFunctor.DeterministicAutomaton.accepts_toFinAcc_iff`,
+  `PFunctor.DeterministicAutomaton.mem_accepts_toDFA`: both automata accept exactly the words
+  that `DeterministicAutomaton.Accepts` accepts.
 -/
 
 @[expose] public section

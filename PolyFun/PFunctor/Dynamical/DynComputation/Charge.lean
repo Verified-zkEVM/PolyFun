@@ -13,17 +13,34 @@ public import PolyFun.PFunctor.Resumption.Charge
 # Charges on dynamical computations
 
 A dynamical computation `M` steps from a state either to a result or to a call with one successor
-state per answer. Its charge bound from a state is the safety reading on the finite unrollings
-`M.unroll k state`, which are free programs: every unrolling stays within budget.
+state per answer. A *charge* `c : p.A → ω` prices each call by its position. The charge bound
+`M.IsChargeBound c B state` says that every finite unrolling `M.unroll k state`, a free program,
+stays within the budget `B` under `c`. As for free programs, a call is charged when it is made:
+a call whose answer type is empty is still charged.
 
 Every model that presents itself as a dynamical computation inherits this notion together with the
 `FreeM` laws: free programs (`ofFreeM`), resumptions (`ofResumption`), and interaction trees with
-their silent steps as calls. The bound is the resumption bound of the behaviour
-(`isChargeBound_iff_behavior`), agrees with the program's bound on any machine implementing it
-(`Implements.isChargeBound_init_iff`, with `isChargeBound_ofFreeM_iff` for `ofFreeM`), relabels
-along lenses (`IsChargeBound.wrap`), and ignores the result type
-(`isChargeBound_mapResult_iff`). `ImplementsWithinCharge` is bounded implementation with a charge
-in place of a call count.
+their silent steps as calls.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.IsChargeBound`: every finite unrolling stays within budget.
+* `PFunctor.DynSystem.DynComputation.cost`: the worst-case cost, the supremum over unrollings.
+* `PFunctor.DynSystem.DynComputation.ImplementsWithinCharge`: implementation of a program family
+  whose programs all stay within one budget. It is bounded implementation with a charge in place
+  of a call count.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.isChargeBound_iff_behavior`: the bound is the resumption
+  bound of the behaviour.
+* `PFunctor.DynSystem.DynComputation.Implements.isChargeBound_init_iff`: on a machine
+  implementing a program, the bound agrees with the program's bound
+  (`isChargeBound_ofFreeM_iff` for `ofFreeM`).
+* `PFunctor.DynSystem.DynComputation.IsChargeBound.wrap`: bounds relabel along lenses.
+* `PFunctor.DynSystem.DynComputation.isChargeBound_mapResult_iff`: the bound ignores the result.
+* `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: bounded
+  implementation is the unit-charge case.
 -/
 
 @[expose] public section
@@ -35,7 +52,8 @@ namespace PFunctor.DynSystem.DynComputation
 variable {p : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ} {γ : Type uγ} {ω : Type w}
 
 /-- Every finite unrolling of `M` from `state` stays within budget `B`, with `spent` already
-spent. -/
+spent. Each call at a position `a` costs `c a` when it is made: a call whose answer type is
+empty is still charged (`FreeM.IsChargeBound`). -/
 def IsChargeBound [Add ω] [LE ω] [Zero ω] (M : DynComputation.{u} p α β) (c : p.A → ω) (B : ω)
     (state : M.State) (spent : ω := 0) : Prop :=
   ∀ k, (M.unroll k state).IsChargeBound c B spent

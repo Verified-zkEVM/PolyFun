@@ -12,22 +12,29 @@ public import PolyFun.PFunctor.M
 /-!
 # Trajectories of dynamical systems
 
-The infinite behaviour of a `p`-dynamical system, started from a state, is a
-cofree-`p` tree whose node label is the currently exposed position and whose
-`p`-indexed children are the trajectories from each successor state. This is the
-cofree comonad `CofreeC p p.A` (the "matter" that the system's "pattern" runs
-on, in the Niu–Spivak slogan).
+The infinite behavior of a `p`-dynamical system started from a state is a cofree-`p` tree. Its
+node label is the exposed position, and its `p`-indexed children are the trajectories from each
+successor state. This tree lives in the cofree comonad `CofreeC p p.A`. The plain
+terminal-coalgebra semantics sends each state to its behavior tree in `M p`, and equality of
+behavior trees is observational equivalence of states. The two semantics carry the same
+information.
 
-* `DynSystem.trajectory` — the behaviour tree from a starting state.
-* `DynSystem.head_trajectory` / `DynSystem.tail_trajectory` — its one-step
-  unfolding (exposed position and successor trajectories).
-* `DynSystem.behavior` — the plain terminal-coalgebra semantics: the unique
-  coalgebra homomorphism into `M p`, with the universal property
-  `DynSystem.behavior_unique` and the induced observational equivalence
-  `DynSystem.ObsEq`.
-* `M.selfLabel` / `DynSystem.trajectory_eq_selfLabel_behavior` — `trajectory`
-  is `behavior` relabeled so each node carries its own position, so the two
-  semantics have the same information.
+## Main definitions
+
+* `PFunctor.DynSystem.trajectory`: the behavior tree in `CofreeC p p.A` from a starting state.
+  `DynSystem.head_trajectory` and `DynSystem.tail_trajectory` give its one-step unfolding.
+* `PFunctor.DynSystem.behavior`: the unique coalgebra homomorphism into `M p`.
+* `PFunctor.DynSystem.ObsEq`: observational equivalence, meaning equal behavior trees.
+* `PFunctor.M.selfLabel`: relabel a tree in `M p` so each node carries its own position.
+* `PFunctor.CofreeC.next`: the unique successor of a node in a `y`-cofree tree.
+
+## Main statements
+
+* `PFunctor.DynSystem.behavior_unique`: the universal property of `behavior`.
+* `PFunctor.DynSystem.trajectory_eq_selfLabel_behavior`: `trajectory` is `behavior` relabeled
+  by `M.selfLabel`.
+* `PFunctor.DynSystem.next_iterate_trajectory`: `n` steps along the trajectory of a closed
+  system reach the trajectory from its `n`-th iterated state.
 -/
 
 @[expose] public section
@@ -52,7 +59,7 @@ namespace DynSystem
 
 variable {S : Type u} {p : PFunctor.{uA, uB}}
 
-/-- The behaviour tree of a `p`-system started from `st`: a cofree-`p` tree whose
+/-- The behavior tree of a `p`-system started from `st`: a cofree-`p` tree whose
 head label is the exposed position and whose `p.B`-indexed children are the
 trajectories from each successor state. -/
 def trajectory (s : DynSystem S p) (st : S) : CofreeC p p.A :=

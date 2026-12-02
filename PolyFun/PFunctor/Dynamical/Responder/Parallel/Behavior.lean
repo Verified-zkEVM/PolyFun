@@ -12,12 +12,24 @@ public import PolyFun.PFunctor.Dynamical.Responder.Parallel.Display
 /-!
 # State-free parallel responder behavior
 
-Parallel state-free behavior is obtained canonically by running the parallel
-product of the two terminal responders from the pair of input behaviors.
-Displayed parallel behavior is the corresponding terminal semantics of
-`Responder.parallelCoalgebra`.  This presentation makes the one-sided
-state-freezing behavior explicit; the construction is not merely the lax
-tensor map on cofree polynomials.
+The parallel composition of two state-free responder behaviors runs the parallel product of the
+two terminal responders (`Responder.parallel` of two copies of `Responder.terminal`) from the
+pair of behaviors. The coproduct composition is built the same way from `Responder.sum`. The
+displayed parallel composition is the terminal semantics of `Responder.parallelCoalgebra`. This
+presentation makes explicit that a one-sided query leaves the other behavior unchanged. The
+construction is not just the lax tensor map on cofree polynomials.
+
+## Main definitions
+
+* `PFunctor.Responder.sumBehavior`, `PFunctor.Responder.parallelBehavior`: the coproduct and
+  parallel compositions of state-free behaviors.
+* `PFunctor.Responder.sumDisplayedBehavior`, `PFunctor.Responder.parallelDisplayedBehavior`:
+  the same compositions of displayed state-free behaviors.
+
+## Main statements
+
+* `PFunctor.Responder.sum_behavior`, `PFunctor.Responder.parallel_behavior`: the behavior of
+  `Responder.sum` and of `Responder.parallel` is the composition of the component behaviors.
 -/
 
 @[expose] public section
@@ -234,8 +246,8 @@ theorem parallelBehavior_child_both
 /-! ## Canonical proof-relevant terminal presentations -/
 
 /-- The displayed coproduct coalgebra on the canonical state-free responder
-presentations. Naming this recurring presentation keeps the public behavior
-API independent of its expanded terminal-state implementation. -/
+presentations. The name lets statements about displayed behaviors use this
+coalgebra without spelling out its terminal states. -/
 def terminalSumCoalgebra
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
     (T : Display.{uA₂, uB, uC₂, uD₂} Q) :=

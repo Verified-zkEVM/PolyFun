@@ -14,14 +14,19 @@ public import PolyFun.PFunctor.Dynamical.Trajectory
 Closing a Moore machine on itself with a feedback map `f : O → I`
 (`MooreMachine.feedback`) yields an autonomous closed system that runs forever. Its
 observable behaviour is the ℕ-indexed stream of outputs read off the iterated states.
-This file ties the `feedback` combinator (the "pattern") to the `iterate` /
-`trajectory` of the resulting closed system (the "matter" it runs on, in the
-Niu–Spivak slogan).
+This file relates the `feedback` combinator to the `iterate` and `trajectory` of the
+resulting closed system.
 
-* `MooreMachine.feedbackStep` — the closed-loop transition, equal to
+## Main definitions
+
+* `PFunctor.MooreMachine.feedbackStep`: the closed-loop transition, equal to
   `(feedback f m).step` by `feedback_step`.
-* `MooreMachine.feedbackStream` — the output stream of the closed-loop system.
-* `MooreMachine.next_iterate_feedback` — its trajectory spine is the state iterate.
+* `PFunctor.MooreMachine.feedbackStream`: the output stream of the closed-loop system.
+
+## Main statements
+
+* `PFunctor.MooreMachine.next_iterate_feedback`: `n` steps down the closed-loop trajectory from
+  `st` (each step is `CofreeC.next`) reach the trajectory from the `n`-th iterated state.
 -/
 
 @[expose] public section
@@ -56,7 +61,7 @@ theorem feedbackStream_succ (f : O → I) (m : MooreMachine S O I) (st : S) (n :
   rfl
 
 /-- The trajectory spine of the closed-loop system is the iterate of its states:
-the closed system's "matter" is exactly its state stream. -/
+`n` steps down the trajectory from `st` reach the trajectory from the `n`-th iterated state. -/
 theorem next_iterate_feedback (f : O → I) (m : MooreMachine S O I) (st : S) (n : ℕ) :
     (CofreeC.next)^[n] (DynSystem.trajectory (feedback f m) st)
       = DynSystem.trajectory (feedback f m) ((feedback f m).iterate st n) :=

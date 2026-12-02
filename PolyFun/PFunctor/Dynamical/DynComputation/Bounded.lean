@@ -13,19 +13,50 @@ public import PolyFun.PFunctor.Handler.Free
 /-!
 # Bounded execution of returning dynamical computations
 
-This module gives `DynComputation` its executable bounded semantics. A terminal
-view returns without consuming fuel, while each visible query consumes exactly
-one unit. The resulting bounded-depth `FreeM` program agrees with canonical resumption
-truncation, so the operational definitions inherit an exact semantic
-factorization theorem.
+This file runs a `DynComputation` for a bounded number of queries. `DynComputation.unroll k`
+turns the computation into a free program of depth at most `k` that returns `some value` when
+the computation returns and `none` when the fuel runs out at a query. A returning state uses no
+fuel, and each visible query uses exactly one unit. The unrolled program is the canonical
+truncation of the computation's `Resumption` semantics (`unroll_eq_truncate`). Facts about the
+executable runs therefore transfer to the semantics.
 
-`ResolvesIn k state` is the branchwise proposition that every execution from
-`state` returns within `k` visible queries. Its converse factorization theorem
-uses explicit classical choice: the proposition supplies one well-founded residual
-program for every dependent direction, and these witnesses must be assembled
-into a single `FreeM` continuation. Recursive executable and resource laws add
-no choice. Semantic equalities through the established M-type/resumption
-bridges inherit their existing `Classical.choice` footprint.
+`ResolvesIn k state` says that every execution from `state` returns within `k` visible queries.
+`ImplementsWithin program k` says that the `k`-query run from every input is the program
+`program input` with its results wrapped in `some`. Equivalently, the computation implements
+`program` and resolves within `k` queries from every initial state. `runWith` interprets a
+bounded run through a monadic handler.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.unroll`, `PFunctor.DynSystem.DynComputation.run`: the
+  bounded free program from a state, and from the initial state for an input.
+* `PFunctor.DynSystem.DynComputation.ResolvesIn`: every branch returns within `k` queries.
+* `PFunctor.DynSystem.DynComputation.ImplementsWithin`: implementation within the query budget
+  `k`.
+* `PFunctor.DynSystem.DynComputation.runWith`, `PFunctor.DynSystem.DynComputation.runWithInput`:
+  a bounded run interpreted through a handler `Handler m q`.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.unroll_eq_truncate`: unrolling is resumption truncation.
+* `PFunctor.DynSystem.DynComputation.resolvesIn_iff_exists_unroll_eq_map_some`: a state resolves
+  within `k` exactly when its `k`-query unrolling has no `none` leaf.
+* `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implements_and_resolvesIn`: bounded
+  implementation is implementation plus resolution within `k` from every initial state.
+* `PFunctor.DynSystem.DynComputation.ImplementsWithin.seqComp`: bounded implementations compose
+  sequentially, and their budgets add.
+* `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with a stateful handler in
+  `StateT σ m`, one unit of fuel at a query state runs the handler on that query, then continues
+  from the answer's next state with the handler's updated state.
+
+## Implementation notes
+
+The converse direction of `resolvesIn_iff_exists_unroll_eq_map_some` uses classical choice:
+`ResolvesIn` gives one well-founded residual program for every dependent direction, and these
+witnesses must be assembled into a single `FreeM` continuation. The recursive executable and
+resource laws add no choice of their own. Equalities with the coinductive semantics, such as
+`unroll_eq_truncate`, go through the M-type and resumption constructions and use
+`Classical.choice` as those constructions do.
 -/
 
 @[expose] public section

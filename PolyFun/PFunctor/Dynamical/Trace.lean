@@ -12,10 +12,20 @@ public import PolyFun.PFunctor.Dynamical.Run
 
 `DynSystem.Labeled.Trace m s events t` says that some finite orbit of the labeled system `m`
 from `s` ends at `t` and emits exactly `events`. It is the labeled counterpart of
-`DynSystem.ReachableIn`:
-* `Trace.nil` is the empty trace;
-* `Trace.append` concatenates traces at a shared state, through `Prefix.append`;
-* `Trace.reachableIn` forgets the events and keeps the trace's length.
+`DynSystem.ReachableIn`, and lets statements about a labeled system speak of the event
+sequences it can produce.
+
+## Main definitions
+
+* `PFunctor.DynSystem.Labeled.Trace`: a finite orbit from `s` to `t` with event trace `events`.
+
+## Main statements
+
+* `PFunctor.DynSystem.Labeled.Trace.nil`: the empty trace stays at its state.
+* `PFunctor.DynSystem.Labeled.Trace.append`: traces concatenate at a shared state, through
+  `Prefix.append`.
+* `PFunctor.DynSystem.Labeled.Trace.reachableIn`: a trace gives reachability in as many steps as
+  it has events.
 -/
 
 @[expose] public section

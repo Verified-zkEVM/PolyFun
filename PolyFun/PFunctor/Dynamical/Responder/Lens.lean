@@ -12,9 +12,23 @@ public import PolyFun.PFunctor.Dynamical.Responder.Presentation
 /-!
 # Reindexing state-free responder behavior by polynomial lenses
 
-Polynomial lenses embed as one-operation free handlers. This module specializes
-ordinary and displayed state-free handler reindexing to that one-step layer,
-with exact postcondition and continuation equations.
+A polynomial lens `f : Lens P Q` is a free handler that answers each `P`-query with exactly one
+`Q`-query (`Handler.ofLens`). This file specializes the reindexing of state-free responder
+behaviors along free handlers, ordinary and displayed, to such one-step handlers, with exact
+equations for the postcondition and the continuation.
+
+## Main definitions
+
+* `PFunctor.Responder.mapBehavior`: reindex a state-free behavior along a lens.
+* `PFunctor.Responder.mapDisplayedBehavior`: reindex a displayed state-free behavior along a
+  displayed lens.
+
+## Main statements
+
+* `PFunctor.Responder.mapBehavior_comp`, `PFunctor.Responder.mapDisplayedBehavior_comp`:
+  reindexing respects lens composition.
+* `PFunctor.Responder.runFreeDisplayed_ofLens`: the displayed handler of a displayed lens makes
+  one query and maps its postcondition evidence back through the lens.
 -/
 
 @[expose] public section

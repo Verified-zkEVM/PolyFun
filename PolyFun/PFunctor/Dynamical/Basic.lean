@@ -11,29 +11,44 @@ public import PolyFun.PFunctor.Lens.Basic
 /-!
 # Dynamical systems as dependent lenses
 
-Following Niu–Spivak, *Polynomial Functors: A Mathematical Theory of Interaction*
-(Chapter 4), a **`p`-dynamical system with states `S`** *is* a dependent lens out
-of the self-state y^ polynomial: `DynSystem S p` is definitionally
-`Lens (selfMonomial S) p`, so the entire `PFunctor.Lens` combinator library
-applies to dynamical systems on the nose — wrapping a system along a wiring lens
-is literally lens composition. The lens's position map is the system's `expose`
-(what the system reads off its state, valued in the positions `p.A`) and its
-direction map is `update` (how an incoming direction `p.B (expose s)` evolves the
-state); both are provided as definitional accessors under the dynamical names.
-Equivalently, repackaging `expose` / `update` as `out : S → p.Obj S`
-(`DynSystem.out`) exhibits a dynamical system as an F-coalgebra of the extension
-functor of `p`, via `DynSystem.coalg`: dynamical systems are the
-coalgebras of polynomial functors.
+A `p`-dynamical system with states `S` is a machine that exposes a position of the interface `p`
+at each state and moves to a next state when it receives a direction at that position. Following
+Niu and Spivak (Chapter 4), PolyFun defines it as a dependent lens from the state monomial
+`selfMonomial S` (the polynomial `S y^ S`) to `p`. `DynSystem S p` is an abbreviation of
+`Lens (selfMonomial S) p`. Every `PFunctor.Lens` combinator and lemma therefore applies to
+dynamical systems directly: wrapping a system along a lens is lens composition. The lens's
+position map is the system's `expose`, valued in the positions `p.A`, and its direction map is
+`update`, which takes a direction `p.B (expose s)` to the next state. Packaged as
+`out : S → p.Obj S`, a dynamical system is a coalgebra of the extension functor of `p`
+(`DynSystem.coalg`).
 
-* `PFunctor.DynSystem S p` — a `p`-dynamical system with state set `S`, i.e. a
-  lens `selfMonomial S ⟹ p`.
-* `PFunctor.MooreMachine S O I` — the special case over the interface `O y^ I`
-  (output set `O`, input set `I`), recovering classical Moore machines.
-* `PFunctor.DeterministicAutomaton O I` — a Moore machine with a distinguished start state.
+The file also defines the concrete steps of a system and relations between the steps of two
+systems, which state how the steps of two runs must match. Moore machines,
+deterministic automata and closed systems are the special cases over a monomial interface
+`O y^ I` and over `y`.
 
-The combinators that build new systems from old (parallel product, wrappers,
-wiring diagrams) live in `PolyFun.PFunctor.Dynamical.Combinators`; running a
-system lives in `PolyFun.PFunctor.Dynamical.Run` and `…Dynamical.Trajectory`.
+## Main definitions
+
+* `PFunctor.DynSystem`: a `p`-dynamical system with state type `S`.
+* `PFunctor.DynSystem.expose`, `PFunctor.DynSystem.update`: the position exposed at a state, and
+  the next state for a direction at that position.
+* `PFunctor.DynSystem.coalg`: the system as a coalgebra of `p.Obj`.
+* `PFunctor.DynSystem.Step`: a source state together with one direction available there.
+* `PFunctor.DynSystem.StepRel`: a relation between the steps of two systems, with identity,
+  composition, reversal and the synchronized relation `PFunctor.DynSystem.StepRel.sync`.
+* `PFunctor.DynSystem.Machine`: a dynamical system with its state type bundled.
+* `PFunctor.MooreMachine`: a system over `O y^ I`, with output map and transition function.
+* `PFunctor.DeterministicAutomaton`: a Moore machine with a start state.
+* `PFunctor.Closed`, `PFunctor.Closed.iterate`: a system over `y`, and its state after `n` steps.
+
+The combinators that build systems out of other systems (parallel product, wrappers, wiring
+diagrams) are in `PolyFun/PFunctor/Dynamical/Combinators.lean`. Runs are in
+`PolyFun/PFunctor/Dynamical/Run.lean`, and behaviour trees in
+`PolyFun/PFunctor/Dynamical/Trajectory.lean`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -45,14 +60,13 @@ namespace PFunctor
 /-- A **`p`-dynamical system with states `S`** (Niu–Spivak §4.2, Def 4.18): a dependent
 lens `selfMonomial S ⟹ p`. Under the dynamical accessors this is
 
-* `expose : S → p.A` — the position the system currently presents (the lens's
+* `expose : S → p.A`: the position the system presents at a state (the lens's
   position map `toFunA`), and
-* `update : (s : S) → p.B (expose s) → S` — the next state, given a direction at
+* `update : (s : S) → p.B (expose s) → S`: the next state, given a direction at
   the exposed position (the lens's direction map `toFunB`).
 
-The identification is definitional — "a dynamical system *is* a lens" — so lens
-combinators, lens equalities, and the lens composition `∘ₗ` apply to
-dynamical systems directly. -/
+Because the identification is definitional, lens combinators, lens equalities, and
+the lens composition `∘ₗ` apply to dynamical systems directly. -/
 abbrev DynSystem (S : Type u) (p : PFunctor.{uA, uB}) : Type _ :=
   Lens (selfMonomial S) p
 

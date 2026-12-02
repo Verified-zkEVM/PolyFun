@@ -12,11 +12,24 @@ public import PolyFun.PFunctor.Free.Fold
 /-!
 # Bounded realizations of finite free-monad folds
 
-Many finite interactive programs repeatedly ask the same typed query, fold each
-answer into an accumulator, and return a final readout. `FreeM.foldr` packages
-that syntax; this file supplies the corresponding countdown-state
-`DynComputation` and its bounded-implementation theorem. It is generic in the
-polynomial functor and contains no oracle, probability, or complexity policy.
+Many finite interactive programs ask the same query a fixed number of times, fold each answer
+into an accumulator, and return a final readout. `FreeM.foldr` writes such a program as a free
+program. This file gives the matching `DynComputation`, whose state is a countdown of the
+remaining rounds paired with the accumulator, and proves that it implements the fold within
+`rounds` queries. The construction works for any polynomial functor and makes no assumption
+about what the queries mean.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.boundedFold`: the countdown-state machine for a fixed-query
+  `FreeM.foldr`.
+
+## Main statements
+
+* `PFunctor.FreeM.isTotalRollBound_foldr`: a fixed-query fold makes at most `rounds` queries on
+  every branch.
+* `PFunctor.DynSystem.DynComputation.implementsWithin_boundedFold`: the machine implements the
+  fold program within `rounds` queries.
 -/
 
 @[expose] public section

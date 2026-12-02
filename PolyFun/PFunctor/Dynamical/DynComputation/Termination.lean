@@ -11,11 +11,31 @@ public import PolyFun.PFunctor.Resumption.WellFounded
 /-!
 # Qualitative termination of returning dynamical computations
 
-This module separates branchwise well-founded termination from termination
-within a uniform natural-number query budget. Accessibility of the visible
-query-child relation is strong enough to extract a well-founded `FreeM` program,
-including for infinitely branching programs whose branch depths have no
-uniform bound.
+`DynComputation.TerminatesFrom M state` says that every branch from `state` makes only finitely
+many visible queries. It is accessibility of the relation from a state to the states after one
+query (`DynComputation.QueryChild`). Unlike `ResolvesIn k`, it asks for no bound shared by all
+branches: an infinitely branching computation can terminate with branch depths that have no
+uniform bound. Accessibility is strong enough to extract a well-founded `FreeM` program that the
+computation implements.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.QueryChild`: the states one visible query below a state.
+* `PFunctor.DynSystem.DynComputation.TerminatesFrom`: accessibility for `QueryChild`.
+* `PFunctor.DynSystem.DynComputation.toFreeMFrom`, `PFunctor.DynSystem.DynComputation.toFreeM`:
+  the free program extracted from a terminating state, and the program family from terminating
+  initial states.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.terminatesFrom_iff_wellFounded_behavior`: a state
+  terminates exactly when its `Resumption` behavior is well-founded.
+* `PFunctor.DynSystem.DynComputation.terminatesFrom_init_iff_exists_implements`: a computation
+  terminates from every initial state exactly when it implements some free-program family.
+* `PFunctor.DynSystem.DynComputation.ResolvesIn.terminatesFrom`: a uniform query bound implies
+  termination.
+* `PFunctor.DynSystem.DynComputation.toFreeM_seqComp`: extraction turns sequential composition
+  into `FreeM.bind`.
 -/
 
 @[expose] public section
@@ -170,7 +190,7 @@ theorem toFreeM_proof_irrel (M : DynComputation.{u} p α β)
 /-! ## Exact well-founded semantics -/
 
 /-- Extraction preserves the computation's exact state behavior. The proof
-uses the established M-type equality principle but performs no branchwise
+uses the M-type equality principle but performs no branchwise
 witness choice. -/
 theorem behavior_eq_toResumption_toFreeMFrom
     (M : DynComputation.{u} p α β) (state : M.State)
