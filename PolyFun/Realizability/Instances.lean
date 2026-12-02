@@ -14,44 +14,56 @@ public import Mathlib.Data.Fintype.Sum
 /-!
 # Concrete step classes
 
-Four instantiations of `PFunctor.StepClass`, in increasing order of content.
+This file gives four instantiations of `PFunctor.StepClass`, in increasing order of content,
+and checks that realizability is not vacuous. With every function admissible, realizability
+collapses to plain implementability, which `DynSystem.isRealizableBy_unconstrained` (for
+arbitrary dynamical systems) and `DynSystem.DynComputation.isRealizableBy_unconstrained` (for
+returning program families) confirm is never a real restriction. Realizability in the finite
+class is *finite-state realizability*, the notion Church's synthesis problem asks about and
+which Pnueli and Rosner made precise.
 
-* `StepClass.unconstrained` — every type is representable and every function
-  admissible. Realizability collapses to plain implementability, which the two
-  non-vacuity checks confirm is never a real restriction:
-  `DynSystem.isRealizableBy_unconstrained` for arbitrary dynamical systems and
-  `DynSystem.DynComputation.isRealizableBy_unconstrained` for returning program
-  families.
-* `StepClass.finite` — a type is representable when it is finite. Realizability in
-  this class is *finite-state realizability*, the notion Church's synthesis
-  problem asks about and which Pnueli and Rosner (1989) made precise; see
-  `REFERENCES.md`.
-* `StepClass.computable` — Mathlib's `Primcodable` representations and
-  `Computable` functions: machines whose transition functions are computable.
-* `StepClass.ofWordClass` — the bridge from an externally defined class of *word*
+## Main definitions
+
+* `PFunctor.StepClass.unconstrained`: every type is representable and every function
+  admissible.
+* `PFunctor.StepClass.finite`: a type is representable when it is finite.
+* `PFunctor.StepClass.computable`: Mathlib's `Primcodable` representations and
+  `Computable` functions, that is, machines whose transition functions are computable.
+* `PFunctor.StepClass.ofWordClass`: the bridge from an externally defined class of *word*
   functions `W → W`. Complexity classes in the wild are almost always presented
   this way, on one concrete function type such as `List Bool → List Bool`, with no
   encoding-generic predicate.
+* `PFunctor.StepClass.WordClass`: the word-level data that makes a word class a distributive
+  step class, with `PFunctor.StepClass.WordClass.toStepClass` the resulting step class.
+* `PFunctor.DynSystem.DynComputation.IsFiniteStateRealizable`: realizability at
+  `StepClass.finite`.
+
+## Main statements
+
+* `PFunctor.DynSystem.isRealizableBy_unconstrained`: every dynamical system is realizable in
+  the unconstrained class.
+* `PFunctor.DynSystem.DynComputation.isRealizableBy_unconstrained`: every well-founded program
+  family is realizable in the unconstrained class.
+
+## Implementation notes
 
 The first three classes carry all four mixins as instances: `HasProd`, `HasSum`,
 `HasOption`, and `IsDistributive`. For `ofWordClass` the instances are on
 `WordClass.toStepClass`, which bundles the word-level data they need (see below).
 For `unconstrained` and `finite` every obligation is trivial.
 For `computable` they are short, because Mathlib's `Computable.sumCasesOn` and
-`Computable.option_map` are already stated in *contextual* form — branches
-`α → β → σ` with `α` the ambient context — which is exactly distributivity.
-
-## What a word class has to supply
+`Computable.option_map` are already stated in *contextual* form (branches
+`α → β → σ` with `α` the ambient context), which is exactly distributivity.
 
 None of the four mixins is automatic for a monomorphic word class. Bundle the
 required data as a `WordClass`: identity and composition closure, a `WordPairing`
 codec, a `WordTagging` scheme with a distinguished word, and a `WordDistrib`
 rearrangement moving a tag past a pairing. `WordClass.toStepClass` then carries all
-four mixins as instances, so a client never names them.
+four mixins as instances, and a client never names them.
 
 `WordDistrib` is forced by the mathematics rather than by this presentation:
-`WordTagging.elim` hands each branch only the untagged payload, so its branches
-cannot see the surrounding context and a tag cannot be moved past a pairing using
+`WordTagging.elim` hands each branch only the untagged payload. Its branches therefore
+cannot see the surrounding context, and a tag cannot be moved past a pairing using
 `elim` alone.
 
 What this costs a real client: `Cslib.Turing.SingleTapeTM.PolyTimeComputable` (cslib) supplies
@@ -61,6 +73,10 @@ on cslib-frontier. cslib's `PolyTimeComputable` is `Type`-valued, and its `comp`
 second machine's time bound by a monotone one itself (`PolyTimeComputable.withMonotoneBound`).
 Hence `Mem f := Nonempty (PolyTimeComputable f)` is closed under `PolyTimeComputable.id` and
 `PolyTimeComputable.comp` with no further hypothesis.
+
+## References
+
+Pnueli and Rosner [PR89]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -268,8 +284,8 @@ instance : (computable.{max s t}).HasULiftProd.{s, t} where
     let : Primcodable (ULift.{t} (A × B)) := Primcodable.ofEquiv _ e
     exact (Primrec.of_equiv (e := e)).to_comp
 
-/-- Mathlib's sum eliminator is already stated in *contextual* form — its branches
-are `α → β → σ` with `α` the ambient context — which is exactly distributivity. -/
+/-- Mathlib's sum eliminator is already stated in *contextual* form: its branches
+are `α → β → σ` with `α` the ambient context, which is exactly distributivity. -/
 instance : (computable.{u}).IsDistributive where
   distrib_mem {A B I} a b i := by
     let : Primcodable A := a
@@ -586,7 +602,7 @@ def Boundary.unconstrained (p : PFunctor.{u, u}) (α β : Type u) :
 
 /-- Non-vacuity of the whole layer: with no constraint on the step maps,
 realizability is exactly plain implementability, and every well-founded program
-family is realized — by the canonical machine whose states are the residual
+family is realized, by the canonical machine whose states are the residual
 programs.
 
 Any *failure* of realizability is therefore attributable to the step class, never

@@ -9,7 +9,7 @@ module
 public import PolyFun.IPFunctor.Free.Bound.Reindex
 
 /-!
-# Transporting State-Indexed Free Trees Along Lenses
+# Transporting state-indexed free trees along lenses
 
 `IPFunctor.IFreeM.mapLens l` transports a tree over `P` to a tree over `Q` along a lens
 `l : Lens P Q`: each shape is relabelled forward by `l.toFunA`, and each response is read back by
@@ -21,6 +21,19 @@ Along a coproduct injection the source-index law is `rfl`. `mapLens` along `Lens
 over a summand injectively into programs over the sum (`mapLens_inl_injective`), and leaves
 their roll bounds unchanged (`isRollBound_mapLens_inl_iff`). Along an arbitrary lens, a roll bound
 whose check and cost are read through `l.toFunA` transports forward (`IsRollBound.mapLens`).
+
+## Main definitions
+
+* `IPFunctor.IFreeM.mapLens`: transport a tree along a lens.
+
+## Main statements
+
+* `IPFunctor.IFreeM.IsRollBound.mapLens`, `IPFunctor.IFreeM.IsChargeBound.mapLens`,
+  `IPFunctor.IFreeM.IsTotalRollBound.mapLens`: bounds transport forward along a lens.
+* `IPFunctor.IFreeM.mapLens_inl_injective`, `IPFunctor.IFreeM.mapLens_inr_injective`: programs
+  over a summand embed injectively into programs over the sum.
+* `IPFunctor.IFreeM.isRollBound_mapLens_inl_iff`, `IPFunctor.IFreeM.isRollBound_mapLens_inr_iff`:
+  the embedding into the sum keeps roll bounds.
 -/
 
 public section

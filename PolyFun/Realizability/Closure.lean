@@ -13,40 +13,48 @@ public import PolyFun.Realizability.Basic
 Realizability is closed under the operations that leave a machine's dynamics
 intact or reindex them by an admissible map, and it transports along refinements
 of the ambient step class. Each theorem asks of the class exactly the structure
-its construction consumes:
+its construction consumes. Budget monotonicity and the bridge from the bounded to the
+unbounded predicate are in `PolyFun.Realizability.Basic`.
 
-* `isRealizableBy_ofFn` — an immediately returning program, realized by the
-  one-step machine whose states are its own results. Needs the returning map to
-  be admissible.
-* `IsRealizableBy.precomp` / `IsRealizableWithin.precomp` — input
-  precomposition, realized by `setInit`. The machine, its state representation,
-  and both of its remaining step maps are untouched, so only the initialization
-  obligation changes.
-* `IsRealizableBy.mapResult` / `IsRealizableWithin.mapResult` — postcomposition
-  on results, realized by `mapResult`. The readout gains a `Sum.map` and the
-  transition is unchanged.
-* `IsRealizableBy.seqComp` / `IsRealizableWithin.seqComp` — **closure under
-  `FreeM.bind`**, realized by `seqComp`. The state is the coproduct of the two
-  phases' states, and budgets add. Needs `IsDistributive`.
-* `IsRealizableBy.wrap` / `IsRealizableWithin.wrap` — interface transport along a
-  lens, realized by `wrap`. Needs the lens to be `Lens.IsAdmissible`.
-* `IsRealizableBy.mono` / `IsRealizableWithin.mono'` — transport along a
+## Main definitions
+
+* `PFunctor.Lens.IsAdmissible`: the position map and the flattened answer pullback of a lens
+  are `C`-morphisms.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.isRealizableBy_ofFn`: an immediately returning program,
+  realized by the one-step machine whose states are its own results. Needs the returning map to be
+  admissible.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy.precomp` and
+  `PFunctor.DynSystem.DynComputation.IsRealizableWithin.precomp`: input precomposition, realized by
+  `setInit`. The machine, its state representation, and both of its remaining step maps are
+  untouched. Only the initialization obligation changes.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy.mapResult` and
+  `PFunctor.DynSystem.DynComputation.IsRealizableWithin.mapResult`: postcomposition on results,
+  realized by `mapResult`. The readout gains a `Sum.map` and the transition is unchanged.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy.seqComp` and
+  `PFunctor.DynSystem.DynComputation.IsRealizableWithin.seqComp`: **closure under `FreeM.bind`**,
+  realized by `seqComp`. The state is the coproduct of the two phases' states, and budgets add.
+  Needs `IsDistributive`.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy.wrap` and
+  `PFunctor.DynSystem.DynComputation.IsRealizableWithin.wrap`: interface transport along a lens,
+  realized by `wrap`. Needs the lens to be `Lens.IsAdmissible`.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy.mono` and
+  `PFunctor.DynSystem.DynComputation.IsRealizableWithin.mono'`: transport along a
   `StepClass.Refines`.
 
-Budget monotonicity and the bridge from the bounded to the unbounded predicate
-live in `PolyFun.Realizability.Basic`.
-
-## Where the structure is spent
+## Implementation notes
 
 Distributivity is consumed in exactly one place, and only twice: the composite
 `update?` of a sequential composition splits on the state summand, and then on the
 first phase's readout, each time retaining the answer index. The *readout* side of
-the same composition needs no products at all — only `comp_mem`, `elim_mem`, and
+the same composition needs no products at all, only `comp_mem`, `elim_mem`, and
 `inr_mem`.
 
 None of this needs a decidable-equality test on interface positions, and that is a
 consequence of `update?` being partial: each phase's own transition already returns
-`none` on an answer it is not waiting for, so the composite inherits the tag test
+`none` on an answer it is not waiting for. The composite therefore inherits the tag test
 rather than performing it. With the total `updateFlat` no uniform equation holds and
 an equality-test axiom would be forced; see `PolyFun.Realizability.Machine`.
 
@@ -95,8 +103,8 @@ theorem isRealizableBy_pure {value : β}
 /-! ## Input precomposition -/
 
 /-- Input precomposition along an admissible map. The realizing machine is the
-original one with a new initialization, so its readout and transition maps — and
-hence their admissibility proofs — are shared definitionally. -/
+original one with its initialization precomposed with `f`. Its readout and transition maps, and
+hence their admissibility proofs, are shared definitionally. -/
 theorem IsRealizableBy.precomp {γ : Type u} {inputRep : C.Str γ} {f : γ → α}
     (h : IsRealizableBy C bd program) (hf : C.Hom inputRep bd.input f) :
     IsRealizableBy C (bd.withInput inputRep) fun input => program (f input) := by
@@ -170,7 +178,7 @@ variable [D : C.IsDistributive] {γ : Type u} {outRep : C.Str γ}
 /-- The admissible realization of a sequential composition.
 
 The state is the coproduct of the two phases' states. The readout needs only
-`comp_mem`, `elim_mem`, and `inr_mem` — no products at all. The partial transition
+`comp_mem`, `elim_mem`, and `inr_mem`, and no products. The partial transition
 is where distributivity enters, twice: once to split on the state summand, once to
 split on the first phase's readout while retaining the answer index. -/
 private def seqCompRealization (R₁ : Realization C bd)
@@ -243,7 +251,7 @@ the second compose into a realization of their sequential composition.
 
 The middle boundary is `bd.mid outRep`: the second phase reads the first's results
 and shares its interface. Distributivity is what the composite transition needs,
-and only there — the readout side needs no products at all. -/
+and only there: the readout side needs no products at all. -/
 theorem IsRealizableBy.seqComp (h₁ : IsRealizableBy C bd program₁)
     (h₂ : IsRealizableBy C (bd.mid outRep) program₂) :
     IsRealizableBy C (bd.withOut outRep)
@@ -283,8 +291,8 @@ lens, so it is `Lens.pullHeadIdx` and only its admissibility is a hypothesis.
 
 Unlike `Lens.IsCartesian` this has no `.id` and no `.comp`, and that is not an
 oversight. `pullHeadIdx` compares the incoming answer's tag against the position
-the lens exposes, so even the *identity* lens's pullback performs a decidable
-equality test on positions — which is exactly the operation the rest of this layer
+the lens exposes. Even the *identity* lens's pullback therefore performs a decidable
+equality test on positions, and that is exactly the operation the rest of this layer
 is designed not to require of a step class. Admissibility of a lens is therefore a
 genuine hypothesis about the class, satisfiable by every realistic one but not
 derivable from the mixins. That is also why `seqComp` needs no such hypothesis:

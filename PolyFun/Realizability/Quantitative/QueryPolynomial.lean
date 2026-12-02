@@ -14,9 +14,17 @@ import Mathlib.Algebra.Polynomial.Roots
 # Ordinary polynomial bounds on conforming executions
 
 Polynomial response moduli turn second-order run certificates into ordinary bounds on visible
-queries and backend work. The resulting bounds apply to every conforming finite prefix.
-`FirstOrderPolynomial.toNatPolynomial_ofNatPolynomial` shows that the substitution inverts the
-translation of a Mathlib polynomial into first-order syntax.
+queries and backend work. The certificates are `PolynomialRunBound`, defined in
+`PolyFun/Realizability/Quantitative/Resource.lean`. The resulting bounds apply to every conforming
+finite prefix. `FirstOrderPolynomial.toNatPolynomial_ofNatPolynomial` shows that the substitution
+inverts the translation of a Mathlib polynomial into first-order syntax.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.PolynomialRunBound.exists_natPolynomial_queries`: under
+  polynomial response moduli, an ordinary polynomial in the input size bounds the visible queries.
+* `PFunctor.DynSystem.DynComputation.PolynomialRunBound.exists_natPolynomial_executionWork`: one
+  ordinary polynomial bounds the work of every conforming execution prefix.
 -/
 
 public section

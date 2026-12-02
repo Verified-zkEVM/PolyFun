@@ -18,14 +18,22 @@ superpolynomial threshold `t n` number fewer than `2 ^ |D n|`. The argument is t
 cover the realizable predicates at size `t n` by finitely many functions, diagonalize against the
 cover, and note that every polynomial bound is eventually below `t n`.
 
-Only a `DescriptionMeasure` enters; cost, time, and categorical structure play no role. The
-faithfulness of every codomain representation is a hypothesis, so a measure that is only
-inhabited under an unsatisfiable predicate cannot feed the separation.
-`exists_not_realizableLE_poly` takes an arbitrary threshold; the corollary fixes `2 ^ (n / 4)`, at
-which every natural-number polynomial is eventually bounded, leaving the backend only its
-description count to prove. The conclusion rules out a realizer family that is polynomially
-description-bounded only *eventually*, not merely one bounded at every `n`: a bound that holds
-cofinitely is the honest reading, since any finite prefix can be absorbed into the measure.
+Only a `DescriptionMeasure`, defined in `PolyFun/Realizability/Quantitative/Description.lean`,
+enters. Cost, time, and categorical structure play no role. The faithfulness of every codomain
+representation is a hypothesis. A measure that is only inhabited under an unsatisfiable predicate
+therefore cannot feed the separation. `exists_not_realizableLE_poly` takes an arbitrary threshold.
+The corollary fixes `2 ^ (n / 4)`, at which every natural-number polynomial is eventually bounded,
+and leaves the backend only its description count to prove. The conclusion rules out a realizer
+family that is polynomially description-bounded only *eventually*, not merely one bounded at every
+`n`: a bound that holds cofinitely is the honest reading, since any finite prefix can be absorbed
+into the measure.
+
+## Main statements
+
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.exists_not_realizableLE_poly`: the counting
+  separation at an arbitrary superpolynomial threshold.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.exists_not_realizableLE_poly_of_card_lt`:
+  the counting separation at the threshold `2 ^ (n / 4)`.
 -/
 
 public section

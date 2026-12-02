@@ -32,43 +32,59 @@ transitions, and resource-constrained classes restrict the local transition maps
 A polynomial-time adversary model additionally needs quantitative run bounds,
 fixed encodings, and backend adequacy supplied by a concrete interpretation.
 
-## The boundary is a parameter, never an existential
+## Main definitions
 
-`Boundary` collects the representations of the input type, the result type, and
-the interface. It is always a *parameter* of a realizability statement. A
-statement that existentially chooses `bd` can hide computation in its boundary
-encoding, weakening the intended admissibility claim. Fixing the boundary keeps
-that representation visible. The realization chooses its own internal state
-representation, subject to the admissibility requirements on its step maps.
+* `PFunctor.DynSystem.DynComputation.Boundary`: the fixed representations of the input type,
+  the result type, and the interface.
+* `PFunctor.DynSystem.DynComputation.InterfaceBoundary`: the interface part of a boundary.
+* `PFunctor.DynSystem.DynComputation.Realization`: a machine whose three step maps are
+  `C`-admissible.
+* `PFunctor.DynSystem.DynComputation.IsRealizableBy`: some admissible machine implements the
+  program.
+* `PFunctor.DynSystem.DynComputation.IsRealizableWithin`: some admissible machine implements the
+  program and answers every branch within `k` visible queries.
 
-## Universe discipline
+## Main statements
 
-`StepClass.Str` speaks about types in a single universe, so this layer is stated
+* `PFunctor.DynSystem.DynComputation.IsRealizableWithin.isTotalRollBound`: a bounded
+  realization shows that the program itself makes at most `k` queries on every branch.
+* `PFunctor.DynSystem.DynComputation.IsRealizableWithin.mono`: bounded realizability is
+  monotone in the query budget.
+
+## Implementation notes
+
+The boundary is a parameter, never an existential. `Boundary` collects the representations of
+the input type, the result type, and the interface. It is always a *parameter* of a
+realizability statement. A statement that existentially chooses `bd` can hide computation in its
+boundary encoding, weakening the intended admissibility claim. Fixing the boundary keeps that
+representation visible. The realization chooses its own internal state representation, subject
+to the admissibility requirements on its step maps.
+
+`StepClass.Str` speaks about types in a single universe. This layer is therefore stated
 at `p : PFunctor.{u, u}` with `α β : Type u` and hence `State : Type u`. Then
 `p.A`, `p.Idx`, `β ⊕ p.A`, and `State × p.Idx` all live in `Type u`. The
 underlying `DynComputation` API remains fully universe-polymorphic; only the
 realizability predicates are pinned.
 
-## Provenance
+The word *realization* rather than *implementation* is deliberate: Aberlé [Abe26] uses
+"implementation" for the free-monad Kleisli morphism, that is, for the program side.
+
+## References
 
 This is a `C`-relative *realization* condition in the sense of classical
-(co)algebraic realization theory (Arbib–Manes 1974; Adámek–Milius–Moss–Sousa
-2013) and of finite-state realizability in reactive synthesis (Pnueli–Rosner
-1989), transported to the free-monad-over-a-polynomial-functor setting of
-Libkind–Spivak 2025 and Aberlé 2026, with the resource bound imposed as an
+(co)algebraic realization theory (Arbib and Manes [AM74]; Adámek, Milius, Moss and Sousa
+[AMMS13]) and of finite-state realizability in reactive synthesis (Pnueli and Rosner
+[PR89]). It is transported to the free-monad-over-a-polynomial-functor setting of
+Libkind and Spivak [LS25] and Aberlé [Abe26]. The resource bound is imposed as an
 admissibility predicate on the structure maps rather than as a Blum-style
-measure on runs (Blum 1967).
+measure on runs (Blum [Blum67]).
 
 Two identifications make the shape of the definition inevitable. A `p`-coalgebra
-on `S` *is* a way of running every `FreeM p` program in `S` (Uustalu 2015:
-stateful runners are comodels, hence coalgebras), so a realization has nowhere
-else to live. And the known special case at the class "given by a finite `FreeM`
+on `S` *is* a way of running every `FreeM p` program in `S` (Uustalu [Uus15]:
+stateful runners are comodels, hence coalgebras), and a realization has nowhere
+else to live. The known special case at the class "given by a finite `FreeM`
 term" is the alternating `νX.μY.` representation of stream processors
-(Ghani–Hancock–Pattinson 2009).
-
-The word *realization* rather than *implementation* is deliberate: Aberlé uses
-"implementation" for the free-monad Kleisli morphism, that is, for the program
-side. See `REFERENCES.md`.
+(Ghani, Hancock and Pattinson [GHP09]). See `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -87,7 +103,7 @@ variable {p : PFunctor.{u, u}} {α β : Type u}
 input type, the returned-value type, and the interface's query positions and
 index space.
 
-The positions and the index space are supplied independently — nothing derives
+The positions and the index space are supplied independently. Nothing derives
 one from the other, since a class need not represent dependent sums. -/
 structure Boundary (C : StepClass.{u, v}) (p : PFunctor.{u, u}) (α β : Type u) :
     Type v where
@@ -264,7 +280,7 @@ end Boundary
 and results `β`.
 
 The data is a returning dynamical computation together with a representation of
-its hidden state — chosen freely by the realization — and proofs that its three
+its hidden state, chosen freely by the realization, and proofs that its three
 first-order step maps are `C`-morphisms:
 
 * `init : α → State` starts the machine. Constraining it is what forbids

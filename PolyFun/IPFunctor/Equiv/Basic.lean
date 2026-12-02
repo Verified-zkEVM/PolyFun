@@ -9,7 +9,7 @@ public import PolyFun.IPFunctor.Chart.Basic
 public import PolyFun.IPFunctor.Lens.Basic
 
 /-!
-# Structural Equivalences Between Indexed Polynomial Functors
+# Structural equivalences between indexed polynomial functors
 
 This file defines `IPFunctor.Equiv P Q`, the structural equivalence between two indexed
 polynomial functors `P Q : IPFunctor I J`: a fiberwise equivalence of `A`-types, a fiberwise
@@ -22,6 +22,16 @@ non-indexed version, it is strictly stronger than lens or chart equivalence.
 Every structural equivalence has canonical images in the indexed lens and chart
 categories, exposed by `IPFunctor.Equiv.toLensEquiv` and
 `IPFunctor.Equiv.toChartEquiv`.
+
+## Main definitions
+
+* `IPFunctor.Equiv`: a structural equivalence (`≃ₚ`), with `IPFunctor.Equiv.refl`,
+  `IPFunctor.Equiv.symm` and `IPFunctor.Equiv.trans`.
+* `IPFunctor.Equiv.toLens`, `IPFunctor.Equiv.toLensEquiv`: the image in the lens category.
+* `IPFunctor.Equiv.toChart`, `IPFunctor.Equiv.toChartEquiv`: the image in the chart category.
+* `IPFunctor.compX`, `IPFunctor.XComp`: `IPFunctor.X` is a right and left identity for
+  composition, up to `≃ₚ`.
+* `IPFunctor.compAssoc`: composition is associative up to `≃ₚ`.
 -/
 
 @[expose] public section
@@ -318,9 +328,9 @@ end Equiv
 
 /-! ## Composition laws
 
-`IPFunctor.X` (defined in `IPFunctor.Basic`) is the categorical identity for `IPFunctor.comp`
-on `IPFunctor.Endo I`. Like the non-indexed `PFunctor` story, the left/right identity and
-associativity laws hold up to `IPFunctor.Equiv` (i.e. `≃ₚ`) rather than definitional
+`IPFunctor.X` (defined in `PolyFun/IPFunctor/Basic.lean`) is the categorical identity for
+`IPFunctor.comp` on `IPFunctor.Endo I`. As for `PFunctor`, the left/right identity and
+associativity laws hold up to `IPFunctor.Equiv` (`≃ₚ`) rather than definitional
 equality, because the comp construction reshuffles Σ/Π factors. The extra `src_eq`
 obligation closes by `rfl` in each case, since `X.src i _ _ = i` and the position /
 response equivalences are direct projections. -/

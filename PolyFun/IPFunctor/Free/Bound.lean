@@ -10,21 +10,23 @@ public import PolyFun.IPFunctor.Free.Indexed
 public import PolyFun.PFunctor.Bound
 
 /-!
-# Roll Bounds for the State-Indexed Free Monad
+# Roll bounds for the state-indexed free monad
 
 `IPFunctor.IFreeM.IsRollBound x budget canRoll cost` is the state-indexed analogue of
 `PFunctor.FreeM.IsRollBound`. It bounds the `liftBind` constructors that a tree
 `x : IFreeM P X s` unfolds along every branch, and is parameterized by:
-- `B` — the budget type, which does not depend on the state;
-- `budget : B` — the initial budget;
-- `canRoll : (s : I) → P.A s → B → Prop` — whether a `liftBind` at shape `a : P.A s` is allowed
+- `B`: the budget type, which does not depend on the state;
+- `budget : B`: the initial budget;
+- `canRoll : (s : I) → P.A s → B → Prop`: whether a `liftBind` at shape `a : P.A s` is allowed
   under budget `b`;
-- `cost : (s : I) → P.A s → B → B` — how the budget is updated after that `liftBind`.
+- `cost : (s : I) → P.A s → B → B`: how the budget is updated after that `liftBind`.
 
 `pure` satisfies any bound, and `liftBind a r` at state `s` satisfies the bound when
 `canRoll s a b` holds and each continuation `r y` satisfies the bound at `cost s a b`. The bound
 is the plain `PFunctor.FreeM.IsRollBound` of the Σ-bundled erasure `IFreeM.toSigmaFreeM`, whose
-positions carry the state (`isRollBound_toSigmaFreeM_iff`).
+positions carry the state (`isRollBound_toSigmaFreeM_iff`). A `liftBind` whose response type
+is empty still has to pass `canRoll`: the bound counts the call itself, not only the calls on
+completed branches.
 
 Two specializations have natural-number budgets that add under `IFreeM.bind`, including binds
 whose continuation changes the universe of the leaf family:
@@ -36,6 +38,24 @@ whose continuation changes the universe of the leaf family:
 `FreeM` and `FreeM₂` inherit the predicates through their defining `IFreeM` trees; the
 abbreviations `FreeM.IsRollBound`, `FreeM₂.IsRollBound` and their specializations provide dot
 notation on those types.
+
+## Main definitions
+
+* `IPFunctor.IFreeM.IsRollBound`: the generalized roll bound with a state-dependent check and
+  cost.
+* `IPFunctor.IFreeM.IsChargeBound`: the charges of the rolled shapes add up to at most `n`.
+* `IPFunctor.IFreeM.IsTotalRollBound`: every branch rolls at most `n` times.
+* `IPFunctor.FreeM.IsRollBound`, `IPFunctor.FreeM₂.IsRollBound` and their charge and total
+  variants: the same predicates on `FreeM` and `FreeM₂` programs.
+
+## Main statements
+
+* `IPFunctor.IFreeM.isRollBound_toSigmaFreeM_iff`: the indexed roll bound is the plain roll bound
+  of the Σ-bundled erasure.
+* `IPFunctor.IFreeM.isRollBound_bind`, `IPFunctor.IFreeM.isChargeBound_bind`,
+  `IPFunctor.IFreeM.isTotalRollBound_bind`: bounds compose under `IFreeM.bind`.
+* `IPFunctor.IFreeM.isTotalRollBound_iff_isChargeBound`: the total roll bound is the unit charge
+  bound.
 -/
 
 public section
@@ -90,8 +110,8 @@ lemma isRollBound_congr {x : IFreeM P X s} {b : B}
 
 /-- Project an `IsRollBound` along a budget projection `proj : B → B'`, as
 `PFunctor.FreeM.IsRollBound.proj`:
-* `h_can` — a step allowed in the source is allowed in the projection;
-* `h_cost` — the projection commutes with the cost step on the allowed branch. -/
+* `h_can`: a step allowed in the source is allowed in the projection;
+* `h_cost`: the projection commutes with the cost step on the allowed branch. -/
 lemma IsRollBound.proj {B' : Type*} (proj : B → B') {x : IFreeM P X s} {b : B}
     {canRoll' : (s : I) → P.A s → B' → Prop} {cost' : (s : I) → P.A s → B' → B'}
     (h_can : ∀ s a b', canRoll s a b' → canRoll' s a (proj b'))
@@ -120,8 +140,8 @@ lemma IsRollBound.mono_canRoll {canRoll' : (s : I) → P.A s → B → Prop}
 /-- Generic bind composition for `IsRollBound`, as `PFunctor.FreeM.isRollBound_bind`. The
 continuation's leaf family may live in another universe. The side conditions are universally
 quantified so they survive recursion:
-* `h_can` — extending a validated budget on either side via `combine` keeps the roll valid;
-* `h_cost` — `cost` distributes left and right over `combine` on validated budgets. -/
+* `h_can`: extending a validated budget on either side via `combine` keeps the roll valid;
+* `h_cost`: `cost` distributes left and right over `combine` on validated budgets. -/
 lemma isRollBound_bind {Y : I → Type w} {x : IFreeM P X s} {g : ∀ s', X s' → IFreeM P Y s'}
     (combine : B → B → B) {b₁ b₂ : B}
     (h_can : ∀ s a b₁' b₂' b, canRoll s a b →
@@ -150,7 +170,7 @@ theorem isRollBound_toSigmaFreeM_iff (x : IFreeM P X s) (b : B) :
 
 /-- A charge bound: along every branch of `x`, the charges `c s a` of the rolled shapes add up
 to at most `n`. A roll at `a : P.A s` is allowed when `c s a` fits in the remaining budget, which
-then decreases by `c s a`. -/
+then decreases by `c s a`. A roll whose response type is empty is still charged. -/
 @[expose] def IsChargeBound (x : IFreeM P X s) (c : (s : I) → P.A s → ℕ) (n : ℕ) : Prop :=
   IsRollBound x n (fun s a b => c s a ≤ b) (fun s a b => b - c s a)
 

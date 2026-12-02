@@ -12,25 +12,29 @@ public import PolyFun.IPFunctor.Free.Traversal
 /-!
 # Resource bounds under traversals
 
-A traversal chooses each target constructor from the source constructor and the current
-traversal state, and that state changes along every branch. The target check and cost therefore
-cannot be read through a fixed function of the source index and shape, as in
-`IFreeM.IsRollBound.reindex`. The transport laws here instead relate source and target budgets
-by a relation that may depend on the traversal state, and ask the constructor-local conditions
-at every state.
+This file relates the roll and charge bounds of `PolyFun/IPFunctor/Free/Bound.lean` across
+`IFreeM.traverse`, defined in `PolyFun/IPFunctor/Free/Traversal.lean`. A traversal chooses each
+target constructor from the source constructor and the current traversal state, and that state
+changes along every branch. The target check and cost therefore cannot be read through a fixed
+function of the source index and shape, as in `IFreeM.IsRollBound.reindex`. The transport laws
+here instead relate source and target budgets by a relation that may depend on the traversal
+state, and ask the constructor-local conditions at every state.
 
-* `IsRollBound.traverse`: related budgets stay related through each translated constructor,
-  and every translated leaf is bounded at the related target budget.
-* `IsRollBound.of_traverse`: when every response map is surjective, a target bound reflects
-  to the source; translated leaves impose no condition.
-* `IsRollBound.of_traverse_of_exists`: reflection only needs a compatible preimage of each
-  source response at related budgets where the translated roll is allowed.
+## Main statements
 
-For charge bounds, `IsChargeBound.traverse` allows translated constructors that cost at most
-their source constructors and translated leaves bounded by a common `m`, and adds `m` to the
-budget; `IsChargeBound.of_traverse` reflects bounds when each source constructor costs at most
-its translation; `isChargeBound_traverse_iff` combines them for equal charges and leaves of
-zero cost, such as pure leaves.
+* `IPFunctor.IFreeM.IsRollBound.traverse`: related budgets stay related through each
+  translated constructor, and every translated leaf is bounded at the related target budget.
+* `IPFunctor.IFreeM.IsRollBound.of_traverse`: when every response map is surjective, a target
+  bound reflects to the source; translated leaves impose no condition.
+* `IPFunctor.IFreeM.IsRollBound.of_traverse_of_exists`: reflection only needs a compatible
+  preimage of each source response at related budgets where the translated roll is allowed.
+* `IPFunctor.IFreeM.IsChargeBound.traverse`: translated constructors that cost at most their
+  source constructors, and translated leaves bounded by a common `m`, keep a charge bound with
+  `m` added to the budget.
+* `IPFunctor.IFreeM.IsChargeBound.of_traverse`: a charge bound reflects to the source when each
+  source constructor costs at most its translation.
+* `IPFunctor.IFreeM.isChargeBound_traverse_iff`: both directions together, for equal charges
+  and leaves of zero cost, such as pure leaves.
 -/
 
 public section
@@ -47,9 +51,9 @@ variable {I : Type uI} {J : Type uJ} {P : Endo.{uI, uA, uB} I} {Q : Endo.{uJ, uC
 
 /-- A traversal preserves a roll bound along a budget relation `R`, which may read the
 traversal state:
-* `h_can` — at related budgets, a source roll allowed by `canRoll` has an allowed translation;
-* `h_cost` — after an allowed source roll, the updated budgets are related at every next state;
-* `h_leaf` — every translated leaf is bounded at any target budget related to a source one. -/
+* `h_can`: at related budgets, a source roll allowed by `canRoll` has an allowed translation;
+* `h_cost`: after an allowed source roll, the updated budgets are related at every next state;
+* `h_leaf`: every translated leaf is bounded at any target budget related to a source one. -/
 theorem IsRollBound.traverse (f : Traversal P Q S)
     (leaf : ∀ {i j}, S i j → X i → IFreeM Q Y j)
     (R : ∀ {i j}, S i j → B → B' → Prop)
@@ -93,8 +97,8 @@ theorem IsRollBound.of_traverse_of_exists (f : Traversal P Q S)
 
 /-- A traversal whose response maps are all surjective reflects a roll bound along a budget
 relation `R` from target to source budgets, which may read the traversal state:
-* `h_can` — at related budgets, an allowed translated roll comes from an allowed source roll;
-* `h_cost` — after an allowed translated roll, the updated budgets are related at every next
+* `h_can`: at related budgets, an allowed translated roll comes from an allowed source roll;
+* `h_cost`: after an allowed translated roll, the updated budgets are related at every next
   state.
 
 Translated leaves impose no condition, since source leaves satisfy every bound. -/

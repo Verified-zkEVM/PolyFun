@@ -9,7 +9,7 @@ public import PolyFun.Control.Monad.Indexed
 public import PolyFun.IPFunctor.Free.Basic
 
 /-!
-# Two-Index Free Monad on an `IPFunctor.Endo` — the `IndexedMonad` Variant
+# Two-index free monad on an `IPFunctor.Endo`
 
 `IPFunctor.FreeM₂ P s t α` is the *terminal-state-marker* specialization of the primitive
 [`IPFunctor.IFreeM`](Family.lean):
@@ -18,10 +18,10 @@ public import PolyFun.IPFunctor.Free.Basic
 FreeM₂ P s t α := IFreeM P (fun u => PSigma (fun _ : u = t => α)) s
 ```
 
-A leaf at state `u` carries a proof `u = t` and a value of type `α`, so the type forces every
-leaf of a `FreeM₂ P s t α` tree to sit at state `t`. Consequently `FreeM₂.bind` chains pre-
-and post-indices positionally, and the type carries a `LawfulIndexedMonad I (FreeM₂ P)`
-instance.
+A leaf at state `u` carries a proof `u = t` and a value of type `α`. The type therefore forces
+every leaf of a `FreeM₂ P s t α` tree to sit at state `t`: a tree is a program that starts in
+state `s` and always ends in state `t`. Consequently `FreeM₂.bind` chains pre- and post-indices
+positionally, and the type carries a `LawfulIndexedMonad I (FreeM₂ P)` instance.
 
 `FreeM₂.bind` and `FreeM₂.map` allow independent input and output value universes.
 Their laws use these operations directly; the typeclass instances use one value universe.
@@ -30,11 +30,25 @@ Their laws use these operations directly; the typeclass instances use one value 
 `FreeM P s α` tree whose leaves are uniformly at state `t`. The forgetful coercion `toFreeM`
 makes this explicit by discarding the equality witness.
 
-## Limitations
+## Main definitions
+
+* `IPFunctor.FreeM₂`: the free monad whose leaves all end at one state.
+* `IPFunctor.FreeM₂.pure`, `IPFunctor.FreeM₂.liftBind`: the constructors.
+* `IPFunctor.FreeM₂.bind`: bind that chains the pre- and post-states.
+* `IPFunctor.FreeM₂.map`: apply a function to the return value.
+* `IPFunctor.FreeM₂.toFreeM`: the forgetful map to `IPFunctor.FreeM`.
+* `IPFunctor.FreeM₂.mapM`: interpret a program in a monad, given a handler for the commands.
+
+## Main statements
+
+* `IPFunctor.FreeM₂.inductionOn`: induction with a motive indexed by both states.
+* The `LawfulIndexedMonad I (FreeM₂ P)` instance: the indexed monad laws.
+
+## Implementation notes
 
 There is no general `liftObj : P.Obj α s → FreeM₂ P s t α` because `liftObj`'s post-state varies
-with the response (`P.src s a b`); `FreeM₂` instead requires a statically chosen post-state.
-Where this matters, use `FreeM` and `FreeM.liftObj` directly, then convert if/when the post-state
+with the response (`P.src s a b`), while `FreeM₂` requires a statically chosen post-state.
+Where this matters, use `FreeM` and `FreeM.liftObj` directly, then convert once the post-state
 is known to be uniform.
 -/
 
@@ -50,9 +64,9 @@ variable {I : Type uI}
 specialization of [`IPFunctor.IFreeM`](Family.lean). A leaf at state `u` carries a proof
 `u = t` (so all leaves sit at `t`) and a value of type `α`.
 
-Defined as a plain `def` (not `@[reducible]`) so the `do`-notation elaborator's
-reducible-transparency `whnf` does not unfold the head — keeping `IPFunctor.FreeM₂` visible as
-the dispatch handle. Default-transparency unfolding to `IFreeM P (fun u => PSigma _ α) s`
+It is a plain `def` (not `@[reducible]`): the `do`-notation elaborator's `whnf` at reducible
+transparency then does not unfold the head, and the elaborator recognizes `IPFunctor.FreeM₂` by
+its head. Default-transparency unfolding to `IFreeM P (fun u => PSigma _ α) s`
 still goes through for the equation-lemma `rfl` proofs in this file. -/
 def FreeM₂ (P : Endo.{uI, uA, uB} I) (s t : I) (α : Type v) :
     Type (max uI uA uB v) :=

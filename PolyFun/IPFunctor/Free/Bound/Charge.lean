@@ -17,8 +17,20 @@ state of each call (`toSigmaFreeM`). Charges, budgets and costs of indexed progr
 the erasure, with the charge read at the recorded state.
 
 `isChargeBound_iff_toSigmaFreeM` identifies the natural-number `IFreeM.IsChargeBound` with the
-spent-amount bound of the erasure, so the whole `FreeM` cost API (worst-case costs, handlers,
-lenses, loops) applies to indexed programs. `IFreeM.cost` is the worst-case cost of the erasure.
+spent-amount bound of the erasure. The whole `FreeM` cost API (worst-case costs, handlers,
+lenses, loops) therefore applies to indexed programs. `IFreeM.cost` is the worst-case cost of
+the erasure.
+
+## Main definitions
+
+* `IPFunctor.IFreeM.cost`: the worst-case cost of an indexed program, with each call charged at
+  its state.
+
+## Main statements
+
+* `IPFunctor.IFreeM.isChargeBound_iff_toSigmaFreeM`: the indexed charge bound is the charge
+  bound of the erasure.
+* `IPFunctor.IFreeM.cost_liftBind`: a call costs its charge plus the worst continuation.
 -/
 
 @[expose] public section

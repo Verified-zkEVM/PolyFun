@@ -12,9 +12,9 @@ public import PolyFun.Realizability.StepClass
 # Realizability of polynomial dynamical systems
 
 This file places the first-order realizability boundary directly on a
-`PFunctor.DynSystem`.  A system exposes a position and accepts a direction in
+`PFunctor.DynSystem`. A system exposes a position and accepts a direction in
 the fiber over that position; a complexity class, however, constrains ordinary
-functions between represented types.  The two machine-facing maps are:
+functions between represented types. The two machine-facing maps are:
 
 * `DynSystem.expose : State → p.A`, already provided by the dynamical layer;
 * `DynSystem.update? : State × p.Idx → Option State`, the transition flattened
@@ -22,20 +22,41 @@ functions between represented types.  The two machine-facing maps are:
 
 The flattened update is partial for the same reason as
 `DynComputation.update?`: a tagged direction whose position is not currently
-exposed is not an enabled step.  Keeping that fact as `none` is what allows
+exposed is not an enabled step. Keeping that fact as `none` is what allows
 interface translations and later process composition to preserve a meaningful
 cost boundary.
 
 `DynSystem.Boundary` pins representations of the interface, while
 `DynSystem.Realization` chooses the private state representation and an
-admissible partial extension of the dependent update.  The extension need only
-agree on enabled directions; its behavior on mismatched tags is operationally
-irrelevant.  This avoids demanding decidable equality on semantic positions
-such as decorated type trees, while still giving a uniform first-order machine
-map.  The sibling `DynComputation` realizability boundary in
-`PolyFun.Realizability.Basic` constrains returning computations over the
-resumption polynomial instead; the two tracks share `StepClass` but neither is
+admissible partial extension of the dependent update. The sibling `DynComputation`
+realizability boundary in `PolyFun.Realizability.Basic` constrains returning computations over
+the resumption polynomial instead; the two tracks share `StepClass` but neither is
 defined in terms of the other.
+
+## Main definitions
+
+* `PFunctor.DynSystem.ulift`: lifts the state, positions and directions of a system into one
+  common universe.
+* `PFunctor.DynSystem.update?`: the transition flattened over the whole index space, `none` at
+  a mismatched position tag.
+* `PFunctor.DynSystem.Boundary`: fixed representations of positions and flattened indices.
+* `PFunctor.DynSystem.Realization`: a private state representation and an admissible partial
+  extension of the update that agrees on enabled directions.
+* `PFunctor.DynSystem.IsRealizableBy`: some realization exists.
+* `PFunctor.Lens.IsDynAdmissible`: admissibility data for transporting a realization along a
+  lens.
+
+## Main statements
+
+* `PFunctor.DynSystem.IsRealizableBy.wrap`: interface transport along an admissible lens
+  preserves realizability.
+
+## Implementation notes
+
+The extension in a `Realization` need only agree on enabled directions; its behavior on
+mismatched tags is operationally irrelevant. This avoids demanding decidable equality on
+semantic positions such as decorated type trees, while still giving a uniform first-order
+machine map.
 -/
 
 @[expose] public section

@@ -31,6 +31,20 @@ The generic laws `isRollBound_foldlM` and `isRollBound_dfoldlM` combine the per-
 with the same side conditions as `FreeM₂.isRollBound_bind`. Their specializations bound charge
 by the sum of the per-step budgets, or by the number of steps times a uniform budget, and
 preserve a predicate on every rolled shape.
+
+## Main definitions
+
+* `IPFunctor.FreeM₂.IsDiagonalMonad`: a monad structure on `FreeM₂ P s s` whose `pure` and
+  `bind` are those of `FreeM₂`.
+
+## Main statements
+
+* `IPFunctor.FreeM₂.isRollBound_foldlM`: a roll bound for `List.foldlM` from per-step bounds.
+* `IPFunctor.FreeM₂.isRollBound_dfoldlM`: a roll bound for `Fin.dfoldlM` from per-step bounds.
+* `IPFunctor.FreeM₂.isRollBound_seqPi`: a roll bound for `FreeM₂.seqPi` from per-entry bounds.
+* `IPFunctor.FreeM₂.isChargeBound_foldlM`, `IPFunctor.FreeM₂.isChargeBound_dfoldlM`,
+  `IPFunctor.FreeM₂.isChargeBound_seqPi`: the charge of a loop is at most the sum of the
+  per-step budgets.
 -/
 
 public section
