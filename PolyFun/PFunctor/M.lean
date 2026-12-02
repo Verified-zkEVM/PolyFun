@@ -8,24 +8,25 @@ module
 public import Mathlib.Data.PFunctor.Univariate.M
 public import PolyFun.PFunctor.Obj
 
-/-! # Auxiliary lemmas for `PFunctor.M`
+/-!
+# Auxiliary lemmas for `PFunctor.M`
 
-Small extensions to `Mathlib.Data.PFunctor.Univariate.M` used by the
-`PolyFun.ITree` port of the Rocq `InteractionTrees` library.
+`PFunctor.M P`, defined in `Mathlib.Data.PFunctor.Univariate.M`, is the type of possibly
+infinite `P`-trees, the final coalgebra of `P`. Mathlib supplies `M.mk`, `M.dest`, `M.corec`,
+`M.dest_mk`, `M.mk_dest`, `M.dest_corec`, `M.corec_unique`, and the bisimulation principle
+`M.bisim`. This file adds rewriting lemmas for trees defined by `M.corec`.
 
-The Mathlib file already supplies `M.mk`, `M.dest`, `M.corec`, `M.dest_mk`,
-`M.mk_dest`, `M.dest_corec`, `M.corec_unique`, and the bisimulation principle
-`M.bisim`. We add a few rewriting helpers that come up repeatedly when
-defining and reasoning about ITrees:
+## Main statements
 
-* `M.dest_inj` / `M.eq_of_dest_eq` — `M.dest` is injective on `M P` (since
-  it has a left inverse `M.mk`).
-* `M.dest_corec_apply` — `M.dest_corec` through the polynomial-object constructor.
-* `M.dest_corec_eq` — reformulation of `M.dest_corec` that lets `simp` see the
-  result as an explicit polynomial object.
-* `M.corec_eq_corec` — bisimulation principle for two `corec`s, the workhorse
-  for `bind`/`iter` rewriting.
-* `M.corec_dest` — `M.corec dest = id`. The corecursive identity.
+* `PFunctor.M.dest_inj`, `PFunctor.M.eq_of_dest_eq`: `M.dest` is injective on `M P`, since it
+  has the left inverse `M.mk`.
+* `PFunctor.M.dest_corec_apply`: the shape and children of `M.corec g x`.
+* `PFunctor.M.dest_corec_eq`: the same equation for a seed whose step `g x` is known
+  explicitly.
+* `PFunctor.M.corec_eq_corec`: two `corec`s are equal when their initial seeds are related by a
+  relation under which the two steps agree on shapes and give related children. Use it to
+  rewrite corecursive definitions such as `bind` and `iter` of interaction trees.
+* `PFunctor.M.corec_dest`: `M.corec M.dest = id`.
 -/
 
 @[expose] public section
@@ -45,6 +46,7 @@ variable {P : PFunctor.{uA, uB}} {α : Type v}
 theorem eq_of_dest_eq {u v : M P} (h : M.dest u = M.dest v) : u = v := by
   rw [← M.mk_dest u, ← M.mk_dest v, h]
 
+/-- Two trees are equal exactly when their destructions are equal. -/
 @[simp] theorem dest_inj {u v : M P} : M.dest u = M.dest v ↔ u = v :=
   ⟨eq_of_dest_eq, fun h => h ▸ rfl⟩
 
@@ -64,9 +66,9 @@ theorem dest_corec_eq {a : P.A} {h : P.B a → α} (g : α → P α) (x : α) (h
   rw [dest_corec_apply, heq]
   rfl
 
-/-- Bisimulation principle specialized to two `corec`s built from the same
-shape transformer. If at every reachable state the two seed transitions agree
-on shapes and yield bisimilar children, the two `corec`s are equal. -/
+/-- Bisimulation principle specialized to two `corec`s. If the two seed transitions agree on
+shapes at every pair of related seeds and yield related children, the two `corec`s are
+equal. -/
 theorem corec_eq_corec {α : Type v} {β : Type w} (g : α → P α) (h : β → P β)
     (R : α → β → Prop) (x₀ : α) (y₀ : β)
     (hR : R x₀ y₀)

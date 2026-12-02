@@ -11,10 +11,36 @@ public import PolyFun.PFunctor.M
 /-!
 # Coinductive resumptions over polynomial interfaces
 
-A `Resumption p β` is a possibly infinite, tau-free computation that either
-returns a value in `β` or exposes a visible query from `p` and continues from
-the selected direction. It is the M-type of the return-or-query polynomial
-`p + C β`, the coinductive counterpart of `FreeM p β`.
+A `Resumption p β` is a possibly infinite computation that either returns a value in `β` or
+exposes a visible query from `p` and continues from the selected direction. It has no silent
+steps: every step that does not return is a query of `p`. It is the M-type of the
+return-or-query polynomial `p + C β`, the coinductive counterpart of `FreeM p β`. A user builds
+resumptions with `pure`, `query` and `corec`, inspects them with `dest`, and proves equalities
+between them by bisimulation (`bisim`).
+
+## Main definitions
+
+* `PFunctor.Resumption`: possibly infinite computations that return or query `p`.
+* `PFunctor.Resumption.dest`: the one-step view, a returned value or a query with its
+  continuation.
+* `PFunctor.Resumption.corec`: build a resumption from a return-or-query coalgebra.
+* `PFunctor.Resumption.HeadMatch`: two resumptions take the same first step, with related
+  continuations.
+* `PFunctor.Resumption.bind`, `PFunctor.Resumption.map`: substitution of continuations at the
+  returned values, and its functor action.
+* `PFunctor.Resumption.mapLens`: transport a resumption along a lens of interfaces.
+* `PFunctor.Resumption.instMonad`, `PFunctor.Resumption.instLawfulMonad`: the monad structure.
+
+## Main statements
+
+* `PFunctor.Resumption.bisim`: a relation whose related pairs take matching first steps relates
+  only equal resumptions.
+* `PFunctor.Resumption.corec_unique`: `corec` is the unique map that satisfies the coalgebra
+  equation.
+* `PFunctor.Resumption.bind_assoc`: `bind` is associative.
+* `PFunctor.Resumption.mapLens_bind`: transport along a lens commutes with `bind`.
+
+## Implementation notes
 
 The named `map` and `bind` operations are maximally universe-polymorphic in
 their source and target result types. The `Monad` and `LawfulMonad` instances
@@ -28,8 +54,8 @@ universe uA uB uA₂ uB₂ uA₃ uB₃ uα uβ uγ uX uY
 
 namespace PFunctor
 
-/-- A possibly infinite, tau-free computation that returns a `β` or performs a
-visible query from `p`. -/
+/-- A possibly infinite computation that returns a `β` or performs a visible query from `p`,
+with no silent steps. It is the M-type of the polynomial `p + C β`. -/
 abbrev Resumption (p : PFunctor.{uA, uB}) (β : Type uβ) :=
   M.{max uβ uA, uB} (p + C.{uβ, uB} β)
 
@@ -220,7 +246,7 @@ def lift (position : p.A) : Resumption p (p.B position) :=
     dest (β := no_index (p.B position)) (lift position) = Sum.inr (.mk position pure) := by
   simp [lift]
 
-/-- Step coalgebra used by `bind`. The right summand records that execution has
+/-- Step coalgebra for `bind`. The right summand records that execution has
 entered the continuation selected by a returned source value. -/
 def bindStep (k : α → Resumption p β) :
     Resumption p α ⊕ Resumption p β →
@@ -328,6 +354,8 @@ private theorem corec_bindStep_inr (k : α → Resumption p β)
     · rw [← pack_dest, ← pack_inr]
       exact congrArg pack h
 
+/-- Associativity of `bind`: binding `k` and then `k'` is binding the composite continuation
+`fun value => bind (k value) k'`. -/
 theorem bind_assoc (computation : Resumption p α) (k : α → Resumption p β)
     (k' : β → Resumption p γ) :
     bind (bind computation k) k' = bind computation (fun value => bind (k value) k') := by
@@ -506,6 +534,8 @@ universe u
 
 variable {p : PFunctor.{uA, uB}} {α β γ : Type u}
 
+/-- The monad of resumptions over `p`, with `Resumption.pure` as return and `Resumption.bind` as
+bind, for result types in one universe. -/
 instance instMonad : Monad (Resumption p) where
   pure := pure
   bind := bind
@@ -520,6 +550,7 @@ theorem bind_eq_bind (tree : Resumption p α) (next : α → Resumption p β) :
 @[simp] theorem map_eq_functor_map (f : α → β) (computation : Resumption p α) :
     f <$> computation = map f computation := rfl
 
+/-- Resumptions over `p` form a lawful monad. -/
 instance instLawfulMonad : LawfulMonad (Resumption p) := LawfulMonad.mk'
   (bind_pure_comp := by intros; rfl)
   (id_map := map_id)

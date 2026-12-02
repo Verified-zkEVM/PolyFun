@@ -16,20 +16,39 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
 `prEvent mx` is the mass that the successful-output measure of `mx : m Prop` puts on `True`. An
 event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its probability is
-`prEvent (p <$> mx)`; the event laws below are stated in this form. Downstream notation for events
-of `do` sequences, such as VCVio's `Pr{…}[…]`, elaborates to it, with the functor taken from the
-monad. Over monads where `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`,
-the event laws write the map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
+`prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads where
+`p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
+map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
 (`open scoped EvalDistSemantics`).
 
-`prFail mx` is the probability that `mx` fails or does not terminate. It is the defect of the
-successful-output measure of `mx` with its outputs erased to `PUnit`, so it is defined at every
-universe and needs no measurable structure on the outputs. Under lawful semantics it is the defect
-of the output measure itself (`prFail_eq_defect`). Without the bind law the output measure can lose
+`prFail mx` measures missing mass after erasing the outputs of `mx` to `PUnit`. This defect
+can account for failure or nontermination. The erasure works at every universe and requires no
+measurable structure on the outputs. Under lawful semantics, the same defect equals that of
+the output measure itself (`prFail_eq_defect`). Without the bind law the output measure can lose
 more mass: the measure fold of free programs also loses mass at a call whose continuation is not
 almost everywhere measurable, and erasing the outputs restores that mass.
 
 The equations below identify an event with the measure of a set when the event is measurable.
+
+## Main definitions
+
+* `prEvent`: the probability that a proposition-valued computation returns a true proposition.
+* `prFail`: the missing mass of the output measure after erasing the returned value.
+
+## Main statements
+
+* `prEvent_eq_evalDist`: for a measurable predicate `p`, the probability of the event
+  `p <$> mx` is the measure of `{x | p x}` under `evalDist mx`.
+* `prEvent_mono`: under lawful semantics, implication between two events bounds their
+  probabilities, with no measurable space on the outputs.
+* `prEvent_bind_eq_lintegral`: when the continuation's event measures vary measurably, the
+  probability of the event after a bind integrates the continuation's event probability over
+  the first draw.
+* `prFail_eq_defect`: under lawful semantics, the failure probability is the mass missing from
+  the output measure, in every measurable space on the outputs.
+* `prFail_bind_eq_add_lintegral_of_discrete`: on a discrete intermediate space, the failure
+  probability of a bind is that of its first draw plus the integral of the continuation's
+  failure probability.
 -/
 
 public section
@@ -45,6 +64,7 @@ measure puts on `True`. -/
     ℝ≥0∞ :=
   evalDist mx {True}
 
+/-- Unfolds `prEvent` to the mass on `True`. -/
 theorem prEvent_def {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
     prEvent mx = evalDist mx {True} := rfl
 
@@ -63,11 +83,10 @@ structure (`prFail_eq_defect`); in general that defect can be larger. -/
   (evalDist ((fun _ ↦ PUnit.unit) <$> mx)).defect
 
 /-- `f <$>ₘ x` is `f <$> x` with the functor taken from the monad, `Monad.toApplicative.toFunctor`.
-Downstream notation for events of `do` sequences, such as VCVio's `Pr{…}[…]`, builds its final map
-this way, as `bind_pure_comp` does. Over `OptionT m` or an `AlternativeMonad`, `f <$> x` finds its
-functor through `Alternative` instead. The two maps are definitionally equal but not syntactically
-equal, so event laws over such monads write `<$>ₘ` to state exactly the term that the downstream
-notation elaborates to. -/
+Rewriting a `do` sequence with `bind_pure_comp` gives a map of this form. Over `OptionT m` or an
+`AlternativeMonad`, `f <$> x` finds its functor through `Alternative` instead. Because the two
+maps are definitionally equal but not syntactically equal, event laws over such monads write
+`<$>ₘ` to state exactly the term that `bind_pure_comp` gives. -/
 scoped[EvalDistSemantics] notation:100 f:101 " <$>ₘ " x:100 =>
   Functor.map (self := Monad.toApplicative.toFunctor) f x
 
@@ -470,9 +489,11 @@ section prFail
 
 variable {m : Type u → Type v} [Monad m] [EvalDistSemantics m] {α : Type u}
 
+/-- Every failure probability is at most one. -/
 @[simp]
 theorem prFail_le_one (mx : m α) : prFail mx ≤ 1 := tsub_le_self
 
+/-- Every failure probability is finite. -/
 @[simp, aesop (rule_sets := [finiteness]) safe apply]
 theorem prFail_ne_top (mx : m α) : prFail mx ≠ ⊤ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top (prFail_le_one mx)

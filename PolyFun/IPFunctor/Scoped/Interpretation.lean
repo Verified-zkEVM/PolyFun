@@ -11,9 +11,33 @@ public import PolyFun.IPFunctor.Scoped.Substitution
 /-!
 # Interpretations of binding signatures
 
-An argument meaning is a function of its newly bound variables. Constructor
-interpretations receive these functions without evaluating their bodies.
-Renaming and substitution have uniform semantic laws for every such algebra.
+An interpretation `Interpretation σ V` of a binding signature in a family of value types `V` is
+an algebra for its constructors. An argument meaning is a function of its newly bound variables.
+Constructor interpretations receive these functions without evaluating their bodies.
+`Term.denote alg t ρ` folds a term `t` into its meaning in the environment `ρ` of values for its
+free variables. Renaming and substitution have uniform semantic laws for every such algebra.
+Renaming reads the environment through the renaming (`Term.denote_rename`). A substituted term
+means the original term in the environment of the meanings of the substitution images
+(`Term.denote_subst`).
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Interpretation`: an algebra that receives each argument as a
+  function of its bound variables.
+* `IPFunctor.ScopedSignature.Term.denote`: the meaning of a term in an environment.
+* `IPFunctor.ScopedSignature.Term.substitutionEnv`: the environment of the meanings of the images
+  of a substitution.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denote_rename`: renaming a term reads its environment through
+  the renaming.
+* `IPFunctor.ScopedSignature.Term.denote_subst`: a term substituted by `θ` means the original term
+  in the environment of the meanings of the images of `θ`.
+* `IPFunctor.ScopedSignature.Term.denote_substOne`: substituting for the innermost variable
+  extends the environment with the meaning of the substituted term.
+* `IPFunctor.ScopedSignature.Term.denote_weakenMany`: a term weakened below a block of fresh
+  variables ignores their values.
 -/
 
 public section

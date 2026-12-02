@@ -21,16 +21,40 @@ composition is `Handler.Counted.comp`. Its laws are the laws of handler composit
 composition (`Lens.bangComp_bangCounit`, `Lens.bangCounit_bangComp`, `Lens.bangComp_assoc`).
 
 The summary functor `CountCertifiedCat.summary` forgets the implementation and keeps the
-certificate: it sends `X` to its resources `X.ι` and a certified handler to its one-shape
-Diller–Nahm morphism, in the opposite of the one-shape Diller–Nahm category `OneShapeDN`, since
-the morphism points from the resources of the implementing interface to those of the implemented
-one. The summary of a morphism bounds the use of every program run through its handler
-(`CountCertifiedCat.isChargeBound_liftM_summary`, from `Handler.isChargeBound_liftM_demand`), and
-the demand matrix of the summary of a composite is the product of the demand matrices
-(`CountCertifiedCat.demand_summary_map_comp`, from `Lens.countMat_bangComp`).
+certificate. It sends `X` to its resources `X.ι` and a certified handler to its one-shape
+Diller–Nahm morphism. The target is the opposite of the one-shape Diller–Nahm category
+`OneShapeDN`, since the morphism points from the resources of the implementing interface to those
+of the implemented one. A program within the vector budget `u` runs through the handler of a
+morphism within `u` times the demand matrix of its summary
+(`CountCertifiedCat.isChargeBound_liftM_summary`, from `Handler.isChargeBound_liftM_demand`). The
+demand matrix of the summary of a composite is the product of the demand matrices
+(`CountCertifiedCat.demand_summary_map_comp`, from `Lens.demand_bangComp_eq_mul`, which rests on
+`Lens.countMat_bangComp`).
 
 The one-shape Diller–Nahm category is the polynomial presentation of the Diller–Nahm variant of
 the Dialectica category of Moss and von Glehn (*Dialectica models of type theory*, LICS 2018, §8).
+
+## Main definitions
+
+* `PFunctor.CountCertifiedCat`: interfaces with vector charges, as objects of the category of
+  handlers certified by count matrices.
+* `PFunctor.CountCertifiedCat.instCategory`: the category structure, with certified handlers as
+  morphisms.
+* `PFunctor.CountCertifiedCat.summary`: the functor that keeps only the certificate of each
+  handler.
+
+## Main statements
+
+* `PFunctor.CountCertifiedCat.isChargeBound_liftM_summary`: a program within a vector budget runs
+  through the handler of a morphism within the budget times the demand matrix of its summary.
+* `PFunctor.CountCertifiedCat.demand_summary_map_comp`: the summary is multiplicative on demand
+  matrices.
+* `PFunctor.CountCertifiedCat.isChargeBound_liftM_summary_comp`: vector budgets through a
+  composite.
+
+## References
+
+* Moss and von Glehn, *Dialectica models of type theory*, LICS 2018, §8.
 -/
 
 @[expose] public section
@@ -114,8 +138,8 @@ theorem summary_map_unop {X Y : CountCertifiedCat.{uA, uB, u, w} ω} (f : X ⟶ 
     ((summary ω).map f).unop = f.lens :=
   rfl
 
-/-- **Use bounds through a summary.** A program with use vector `u` runs through the handler of
-`f` with use vector `u` times the demand matrix of the summary of `f`. -/
+/-- **Vector budgets through a summary.** A program within the vector budget `u` runs through the
+handler of `f` within `u` times the demand matrix of the summary of `f`. -/
 theorem isChargeBound_liftM_summary {X Y : CountCertifiedCat.{uA, uB, u, w} ω} (f : X ⟶ Y)
     {α : Type uB} {x : FreeM X.P α} {u : X.ι → ω} (hx : x.IsChargeBound X.c u) :
     (x.liftM f.handler).IsChargeBound Y.c
@@ -131,9 +155,9 @@ theorem demand_summary_map_comp {X Y Z : CountCertifiedCat.{uA, uB, u, w} ω} (f
         Matrix.of (Lens.demand (ι := Y.ι) (ι' := Z.ι) ω ((summary ω).map g).unop) :=
   Lens.demand_bangComp_eq_mul f.lens g.lens
 
-/-- **Use bounds through a composite.** A program with use vector `u` runs through the handler of
-`f ≫ g` with use vector `u` times the product of the demand matrices of the summaries of `f` and
-`g`. -/
+/-- **Vector budgets through a composite.** A program within the vector budget `u` runs through the
+handler of `f ≫ g` within `u` times the product of the demand matrices of the summaries of `f`
+and `g`. -/
 theorem isChargeBound_liftM_summary_comp {X Y Z : CountCertifiedCat.{uA, uB, u, w} ω}
     (f : X ⟶ Y) (g : Y ⟶ Z) {α : Type uB} {x : FreeM X.P α} {u : X.ι → ω}
     (hx : x.IsChargeBound X.c u) :

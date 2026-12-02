@@ -15,8 +15,8 @@ public import PolyFun.Interaction.Concurrent.RoutedInterleave
 /-!
 # Routed interleaving and re-decoration of open processes
 
-Two additions to the open-process substrate consumed by the concrete
-`OpenTheory` models.
+This file defines two operations on open processes that the concrete
+`OpenTheory` models use.
 
 * `OpenProcess.mapHom` re-decorates every step along an arbitrary node-context
   hom, keeping states and samplers; `OpenProcess.mapBoundary` is the special
@@ -39,6 +39,28 @@ deliver the packets emitted along the path, while the composition laws of
 
 `OpenProcess.ext_of_step_eq` and `OpenProcess.heq_step_of_processOver_eq` are
 the extensionality helpers those laws use to lift `ProcessOver` equalities.
+
+## Main definitions
+
+* `Interaction.Open.OpenNodeContext.PreservesActivation`: a node-context hom that keeps the
+  activation flag of every node.
+* `Interaction.Open.OpenNodeContext.IsInternalNode`: a node that is neither activated nor emits
+  anything, such as a scheduler node.
+* `Interaction.Open.OpenNodeContext.EmitsAlong`: a hom that acts on every emitted trace by a
+  partial relabelling of output packets.
+* `Interaction.Open.OpenProcess.mapHom`: re-decoration of every step along a node-context hom.
+* `Interaction.Open.OpenProcess.Route`: how a completed step path of one side updates the other
+  side's state.
+* `Interaction.Open.OpenProcess.interleaveRouted`: binary-choice interleaving with routing.
+
+## Main statements
+
+* `Interaction.Open.OpenProcess.isSilentStep_mapHom_iff`: silence is invariant under
+  re-decoration along an activation-preserving hom.
+* `Interaction.Open.OpenProcess.interleave_eq_interleaveRouted`: plain interleaving is routed
+  interleaving with the trivial routes.
+* `Interaction.Open.OpenProcess.mapHom_interleaveRouted`: re-decorating a routed interleaving
+  post-composes both injections.
 -/
 
 public section

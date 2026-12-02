@@ -11,9 +11,28 @@ public import PolyFun.PFunctor.Trace
 /-!
 # Executing paths through free polynomial programs
 
-This file equips a free polynomial program with its canonical path-producing
-execution and erases completed paths to polynomial traces. The constructions
-are structural and independent of any interpretation of the polynomial.
+This file runs a free polynomial program while returning the completed path it takes, and it
+erases completed paths to lists of polynomial events. The constructions are structural: they do
+not depend on any interpretation of the polynomial.
+
+## Main definitions
+
+- `PFunctor.FreeM.withPath`: run a program and return the path selected by the answers it
+  receives.
+- `PFunctor.FreeM.Path.trace`: erase a path to its list of polynomial events.
+- `PFunctor.FreeM.Path.positions`: the positions a path visits, in order and with repeats.
+- `PFunctor.FreeM.Path.length`: the number of operation-answer steps in a path.
+- `PFunctor.FreeM.withPathLength`: run a program and return the length of the path it takes.
+
+## Main statements
+
+- `PFunctor.FreeM.map_output_withPath`: reading the output of the returned path recovers the
+  program.
+- `PFunctor.FreeM.Path.length_eq_length_trace`: the length of a path is the length of its trace.
+- `PFunctor.FreeM.Path.ofHandler_eq_of_agree_trace`: two handlers that agree on the operations
+  one run visits select the same path.
+- `PFunctor.FreeM.output_ofHandler`: reading the return value on the path selected by a
+  deterministic handler equals folding the program with that handler in `Id`.
 -/
 
 @[expose] public section
@@ -102,8 +121,8 @@ theorem positions_liftBind (a : P.A) (next : P.B a → FreeM P α)
     positions (FreeM.liftBind a next) ⟨answer, tail⟩ =
       a :: positions (next answer) tail := rfl
 
-/-- Agreement at the visited positions preserves deterministic execution, using the public
-position projection instead of exposing the event carrier's representation. -/
+/-- Two handlers that agree at the positions visited by `ofHandler choose` select the same path.
+The hypothesis uses `positions`, which hides how the event trace is represented. -/
 theorem ofHandler_eq_of_agree_positions (choose choose' : (a : P.A) → P.B a)
     (program : FreeM P α)
     (h : ∀ a ∈ positions program (ofHandler choose program), choose' a = choose a) :

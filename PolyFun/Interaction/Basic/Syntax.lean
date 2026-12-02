@@ -13,40 +13,35 @@ public import Batteries.Tactic.Lint
 /-!
 # Generic local syntax over interaction trees
 
-This file introduces the most general local syntax layer in the `Interaction`
-framework.
+Local syntax says what kind of object an agent holds at one node of a protocol. A
+`SyntaxOver l Agent Γ` gives this type as a function of the agent, the control position of the
+node, the node data available there (of type `Γ pos`), and the family of continuations after each
+possible move. The protocol is a tree over a control polynomial `P`, executed through a lens
+`l : PFunctor.Lens P Q`. Continuations are indexed by the runtime directions of `Q`, and the lens
+maps each runtime direction back to the control branch it selects.
 
-`SyntaxOver` is the base local-syntax object:
-it says what kind of node object an agent has at one protocol node, as a
-function of
-* the agent,
-* the move space at that node,
-* the realized node-local context available there, and
-* the continuation family after each possible move.
+`SyntaxOver` does not require a map on continuations. Many interaction nodes hide their recursive
+continuations under an outer constructor, such as a monad, a query, a state transition or another
+effect. Such nodes are valid local syntax, but they need not support a generic continuation map.
+`Interaction.ShapeOver`, in `PolyFun/Interaction/Basic/Shape.lean`, adds that map when the syntax
+supports it, and `Interaction.StrategyOver`, in `PolyFun/Interaction/Basic/StrategyOver.lean`,
+turns one-node syntax into a strategy for a whole tree.
 
-Crucially, `SyntaxOver` does **not** require any functorial action on
-continuations. This matters because many important interaction nodes hide their
-recursive continuations under outer constructors such as monads, oracle
-queries, state transitions, or other effect wrappers. Such nodes are valid
-local syntax, but they need not support a generic continuation map.
+Syntax is contravariant in node data: a map `Γ → Δ` turns syntax over `Δ` into syntax over `Γ`
+(`Interaction.SyntaxOver.comap`). A simple node context is `fun _ => Role`, which records who
+controls each node.
 
-`ShapeOver` in `Basic/Shape` is the functorial refinement of this base
-notion: it adds continuation reindexing when the local syntax really does
-support it.
+## Main definitions
 
-Role-based APIs are specializations of this pattern:
-* `TypeTree.Node.Context` is the semantic family of node-local data;
-* `TypeTree.Node.Schema` is the telescope-style front-end for building such
-  contexts;
-* `TypeTree.Node.ContextHom` and `SyntaxOver.comap` express contravariant
-  reindexing of local syntax along context morphisms;
-* `fun _ => Role` is one example of a simple node context;
-* `StrategyOver` is the whole-tree local strategy induced by one-node syntax.
+* `Interaction.SyntaxOver`: the type of the local object that each agent holds at each node.
+* `Interaction.SyntaxOver.comap`: reindex syntax along a map of node data.
+* `Interaction.SyntaxOver.forAgent`: restrict syntax to one agent.
+* `Interaction.TypeTree.Syntax`: syntax on plain type trees with no node data.
 
-Naming note:
-`SyntaxOver` is the base local-syntax notion. `ShapeOver` uses the same suffix
-to signal that it is the functorial refinement of syntax, with continuation
-reindexing available as part of the interface.
+## Implementation notes
+
+`SyntaxOver` is the base notion of local syntax. `ShapeOver` uses the same suffix to signal that
+it is the functorial refinement of syntax, with continuation reindexing as part of the interface.
 -/
 
 public section

@@ -30,20 +30,10 @@ sides decorate every leaf identically once the injections are composed. That
 is the hypothesis form used here: the composite injections of a leaf on the two
 sides are *equal*, and every scheduler node is an internal node
 (`OpenNodeContext.IsInternalNode`: silent and emitting nothing). What a
-regrouping does change is the encoding of the scheduler draw, and the single
-remaining hypothesis of each shape is that the two nested draws are `R`-related:
-
-* `interleave_factorLeft_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₁ ∥ (p₃ ∥ p₂)`,
-  the left plug factorization, given
-  `R.rel (nestedDrawLeft σOut σIn) (nestedDrawFactorLeft τOut τIn)`;
-* `interleave_factorRight_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₂ ∥ (p₃ ∥ p₁)`,
-  the right plug factorization;
-* `interleave_comm_samplerEquiv`: `p₁ ∥ p₂ ≈ p₂ ∥ p₁`, given
-  `R.rel (schedulerFlip <$> σ) τ`;
-* `interleave_rehome_samplerEquiv`: the same interleaving under another
-  internal scheduler node, given `R.rel σ τ`;
-* `interleave_assoc_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₁ ∥ (p₂ ∥ p₃)`, derived
-  from the left factorization and commutation of the inner pair.
+regrouping does change is the encoding of the scheduler draw, and each shape
+assumes that the two nested draws are `R`-related. The associativity shape also
+assumes that flipping the inner draw is `R`-related to the other inner draw, and
+that the inner injection preserves activation and relabels emitted packets.
 
 The draws take two scheduler samplers per nesting so that both the shared
 sampler of `openTheory` and the mass-dependent samplers of
@@ -58,6 +48,24 @@ Sampler equivalence is also a congruence for `interleave` and `mapHom`
 and relabel boundary traces (`OpenNodeContext.EmitsAlong`). The interleaving
 congruences additionally require continuation congruence for `bind`
 (`MonadRelFamily.IsBindCongr`); re-decoration does not change sampling.
+
+## Main statements
+
+* `Interaction.Open.interleave_factorLeft_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₁ ∥ (p₃ ∥ p₂)`,
+  the left plug factorization, given
+  `R.rel (nestedDrawLeft σOut σIn) (nestedDrawFactorLeft τOut τIn)`.
+* `Interaction.Open.interleave_factorRight_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₂ ∥ (p₃ ∥ p₁)`,
+  the right plug factorization.
+* `Interaction.Open.interleave_comm_samplerEquiv`: `p₁ ∥ p₂ ≈ p₂ ∥ p₁`, given
+  `R.rel (schedulerFlip <$> σ) τ`.
+* `Interaction.Open.interleave_rehome_samplerEquiv`: the same interleaving under another
+  internal scheduler node, given `R.rel σ τ`.
+* `Interaction.Open.interleave_assoc_samplerEquiv`: `(p₁ ∥ p₂) ∥ p₃ ≈ p₁ ∥ (p₂ ∥ p₃)`, derived
+  from the left factorization and commutation of the inner pair.
+* `Interaction.Open.OpenProcess.interleave_congr_left_samplerEquiv`,
+  `Interaction.Open.OpenProcess.interleave_congr_right_samplerEquiv`,
+  `Interaction.Open.OpenProcess.mapHom_congr_samplerEquiv`: sampler equivalence is a
+  congruence for interleaving and re-decoration.
 -/
 
 public section

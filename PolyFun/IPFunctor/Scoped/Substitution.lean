@@ -8,7 +8,36 @@ module
 
 public import PolyFun.IPFunctor.Scoped.Renaming
 
-/-! # Capture-avoiding substitution and composition -/
+/-!
+# Capture-avoiding substitution and composition
+
+This file proves the algebra of the simultaneous substitution `Term.subst` defined in
+`PolyFun/IPFunctor/Scoped/Basic.lean`. Substituting each variable by itself does not change a
+term, and substitution composes with a renaming on either side and with another substitution.
+The file also defines single-variable substitution `Term.substOne`, the composite
+`Substitution.comp` of two substitutions, and weakening below a block of fresh variables as a
+substitution, `Substitution.weakenMany`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Term.substOne`: substitute a term for the innermost variable.
+* `IPFunctor.ScopedSignature.Substitution.comp`: the substitution that substitutes by `θ`, then
+  by `θ'`.
+* `IPFunctor.ScopedSignature.Substitution.weakenMany`: weakening below a block of fresh variables,
+  as a substitution.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.subst_id`: substituting each variable by itself does not change
+  a term.
+* `IPFunctor.ScopedSignature.Term.subst_subst`: substituting by `θ` and then by `τ` is substituting
+  by the images of `θ` under `τ`.
+* `IPFunctor.ScopedSignature.Term.rename_subst` and
+  `IPFunctor.ScopedSignature.Term.subst_rename`: a renaming after or before a substitution
+  combines with it into one substitution.
+* `IPFunctor.ScopedSignature.Term.substOne_subst_lift`: substituting `value` for the innermost
+  variable after substituting by `θ` lifted past it is substituting by `Env.cons value θ`.
+-/
 
 public section
 

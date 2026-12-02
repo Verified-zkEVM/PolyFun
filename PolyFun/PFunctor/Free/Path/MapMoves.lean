@@ -20,6 +20,19 @@ and `projectPathAlong_mapMoves` shows that the shape path is unchanged.
 
 A typical use forgets part of every move, for example the payload of a hidden message, while
 keeping the tree: the forgetful path lies over the same shape path as the original.
+
+## Main definitions
+
+- `PFunctor.FreeM.PathAlong.MoveMap`: a map of runtime directions from `l` to `l'` that selects
+  the same source branch.
+- `PFunctor.FreeM.PathAlong.mapMoves`: apply a move map at every node of a runtime path.
+
+## Main statements
+
+- `PFunctor.FreeM.PathAlong.mapMoves_id`: the identity move map leaves every runtime path
+  unchanged.
+- `PFunctor.FreeM.projectPathAlong_mapMoves`: mapping the moves of a runtime path does not change
+  the shape path it projects to.
 -/
 
 public section

@@ -13,18 +13,30 @@ public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 /-!
 # Subprobability measures
 
-`IsSubprobabilityMeasure μ` states that `μ Set.univ ≤ 1`. It is the mass discipline of a
-computation that may fail to return: the defect `1 - μ Set.univ` is the mass that never reached a
-value, so a returned result and a failure stay distinguishable without an `Option` wrapper.
+`IsSubprobabilityMeasure μ` states that `μ Set.univ ≤ 1`. Such a measure describes a computation
+that may fail to return a value. Its defect `1 - μ Set.univ` is the mass that reaches no value.
+A returned result and a failure therefore stay distinguishable without an `Option` wrapper.
 
-Mathlib has no such class. `IsZeroOrProbabilityMeasure` is a different condition — it admits only
-total mass `0` or `1`, and so cannot describe a computation that fails with probability strictly
+Mathlib has no such class. `IsZeroOrProbabilityMeasure` is a different condition: it admits only
+total mass `0` or `1`, and it cannot describe a computation that fails with probability strictly
 between the two.
 
-The class has automatic instances for `dirac`, products, and `map`. A nonmeasurable pushforward of a
-nonzero measure is a Dirac mass, which still has mass at most one. Bind preserves the bound
-for an almost-everywhere measurable subprobability family. Exact mass preservation also
-requires the relevant measurability proofs.
+The class has automatic instances for `dirac`, products, and `map`. A pushforward of a nonzero
+measure along a map that is not almost everywhere measurable is a Dirac mass, which still has mass
+at most one. Bind preserves the bound for an almost-everywhere measurable subprobability family.
+Exact mass preservation also requires the relevant measurability proofs.
+
+## Main definitions
+
+* `MeasureTheory.IsSubprobabilityMeasure`: the measure has total mass at most one.
+* `MeasureTheory.Measure.defect`: the mass `1 - μ Set.univ` that a measure assigns to no value.
+
+## Main statements
+
+* `MeasureTheory.Measure.isSubprobabilityMeasure_map`: pushforward along any map, measurable or
+  not, keeps the bound.
+* `MeasureTheory.isSubprobabilityMeasure_bind`: bind with an almost-everywhere measurable family
+  of subprobability measures keeps the bound.
 -/
 
 @[expose] public section
@@ -87,13 +99,15 @@ instance Measure.isSubprobabilityMeasure_prod (μ : Measure α) [IsSubprobabilit
   simpa only [one_mul] using mul_le_mul' (measure_univ_le μ) (measure_univ_le ν)
 
 /-- Pushing a subprobability measure forward along a measurable function preserves its mass
-bound. Stated as a theorem because the measurability hypothesis cannot be synthesised. -/
+bound. It is a theorem rather than an instance because it takes the hypothesis `hf`. The
+instance `MeasureTheory.Measure.isSubprobabilityMeasure_map` needs no measurability
+hypothesis. -/
 theorem isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobabilityMeasure μ] {f : α → β}
     (hf : Measurable f) : IsSubprobabilityMeasure (μ.map f) :=
   ⟨by rw [Measure.map_apply hf MeasurableSet.univ, Set.preimage_univ]; exact measure_univ_le μ⟩
 
 /-- Pushforward preserves the subprobability bound, including the Dirac fallback for a
-nonmeasurable map from a nonzero measure. -/
+nonzero measure and a map that is not almost everywhere measurable. -/
 instance Measure.isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobabilityMeasure μ]
     (f : α → β) : IsSubprobabilityMeasure (μ.map f) := by
   by_cases hf : AEMeasurable f μ

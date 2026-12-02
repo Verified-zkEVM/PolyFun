@@ -17,9 +17,15 @@ The class contains only the projection function. Constant projections are
 valid inhabitants. Its presence or absence establishes no security property,
 and it imposes no simulator-consistency or equivocability condition. Those
 properties require explicit statements and proofs in the consuming semantics.
+No default instance is provided; each consumer selects its projection.
 
-No default instance is provided; each consumer selects its projection. CJSV22,
-*Universally Composable End-to-End Secure Messaging*, is a motivating use of
+## Main definitions
+
+* `Interaction.Open.SnapshotLeakable`: a projection `State → Party → Leakage`.
+
+## References
+
+CJSV22, *Universally Composable End-to-End Secure Messaging*, is a motivating use of
 state observations at compromise time; see `REFERENCES.md`.
 -/
 

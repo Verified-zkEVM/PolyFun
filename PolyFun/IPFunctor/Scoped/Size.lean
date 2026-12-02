@@ -12,9 +12,16 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 /-!
 # Description size of finitely branching scoped terms
 
-Count every variable and operation once. Bound syntax bodies are counted as
-stored descriptions, independently of how often an interpretation executes
-them. This is a syntax measure, not a bound on evaluation time or output size.
+`Term.nodeCount t` is the number of variables and constructor occurrences in a term `t` of a
+signature whose constructors have finitely many arguments. It counts every variable and
+operation once. Bound syntax bodies are counted as stored descriptions, independently of how
+often an interpretation executes them. This is a syntax measure, not a bound on evaluation time
+or output size.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Term.nodeCount`: the number of variables and constructor occurrences
+  in a term.
 -/
 
 public section

@@ -154,7 +154,9 @@ files. Do not add separate AI attribution. Follow the exact policy and header
 in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Docstrings describe current definitions, assumptions and live sibling APIs.
-Avoid removed names, change history and reactive wording. Use Mathlib-style
+Avoid removed names, change history and reactive wording. The
+[docstring guide](docs/development/docstrings.md) says what module and declaration docstrings
+contain and how to keep them true. Use Mathlib-style
 `/-! ## Title -/` section comments, never ASCII banners. Cite public papers
 through [REFERENCES.md](REFERENCES.md). Call the proof assistant Rocq, and keep
 "Coq" only inside a cited title. Its library keeps the name InteractionTrees and

@@ -37,30 +37,42 @@ This is also the shape of a construction in the constructive cryptography of Mau
 Renner (MR11): a converter attached to the ideal resource's adversary interface makes it
 indistinguishable from the real resource.
 
-## Main results
+## Main definitions
 
-* `ConvEmulatesVia.wire_adversary`, the dummy-adversary step (Theorem III.7): a converter
-  `S` for `real` gives the simulator `T.wire S A` for the adversary `A`. It needs
+* `Interaction.Open.ConvEmulatesVia`: converter emulation through a named converter.
+* `Interaction.Open.ConvEmulates`: converter emulation through some converter.
+* `Interaction.Open.SecureEmulation`: for every adversary, some simulator on the ideal
+  backdoor.
+* `Interaction.Open.ConvEmulatesWithGlobal`: converter emulation after both systems share a
+  global resource.
+
+## Main statements
+
+* `Interaction.Open.ConvEmulatesVia.wire_adversary`, the dummy-adversary step (Theorem III.7):
+  a converter `S` for `real` gives the simulator `T.wire S A` for the adversary `A`. It needs
   `OpenTheory.IsTraced` for `wire_assoc` and wire closure of `I`.
-* `ConvEmulatesVia.of_dummy`: in a compact closed theory the simulator for the dummy
-  adversary `idWire B` is a converter. With wire closure, `convEmulates_iff_secureEmulation`
-  follows.
-* `ConvEmulatesVia.refl` (converter `idWire B`, grade `0`) and `ConvEmulatesVia.trans`
-  (converter `T.wire S₂ S₁`, grades adding).
-* `ConvEmulatesVia.map_left` and `ConvEmulates.map_left_iff`: invariance under boundary
-  morphisms and equivalences of the honest boundary, with the converter unchanged.
-  `ConvEmulatesVia.map_right`: an adaptation of the real backdoor is absorbed into the
-  converter.
-* `ConvEmulatesVia.wire_context`: a context wired onto the honest boundary keeps converter
-  emulation at the same grade with the same converter. This is the universal composition
-  theorem (Theorem III.12) for a protocol whose own backdoor, if any, stays on its honest
-  side. `ConvEmulatesWithGlobal.wire_outer` is the same statement for a context that
-  shares a global resource (Theorem III.14).
+* `Interaction.Open.ConvEmulatesVia.of_dummy`: in a compact closed theory the simulator for the
+  dummy adversary `idWire B` is a converter. With wire closure,
+  `Interaction.Open.convEmulates_iff_secureEmulation` follows.
+* `Interaction.Open.ConvEmulatesVia.refl` (converter `idWire B`, grade `0`) and
+  `Interaction.Open.ConvEmulatesVia.trans` (converter `T.wire S₂ S₁`, grades adding).
+* `Interaction.Open.ConvEmulatesVia.map_left` and `Interaction.Open.ConvEmulates.map_left_iff`:
+  invariance under boundary morphisms and equivalences of the honest boundary, with the
+  converter unchanged. `Interaction.Open.ConvEmulatesVia.map_right`: an adaptation of the real
+  backdoor is absorbed into the converter.
+* `Interaction.Open.ConvEmulatesVia.wire_context`: a context wired onto the honest boundary
+  keeps converter emulation at the same grade with the same converter. This is the universal
+  composition theorem (Theorem III.12) for a protocol whose own backdoor, if any, stays on its
+  honest side. `Interaction.Open.ConvEmulatesWithGlobal.wire_outer` is the same statement for a
+  context that shares a global resource (Theorem III.14).
+* `Interaction.Open.convEmulates_ofObservation_iff_ucSecure`: with equal backdoors, at an
+  observation that respects factorization, converter emulation is `UCSecure` over the
+  simulator space of converters.
 
-## What remains open
+## Implementation notes
 
 Two results of the paper use an equation that the `OpenTheory` law ladder does not state.
-No derivation of either from the existing laws is given here.
+No derivation of either from the laws of the ladder is given here.
 
 * Parallel composition of converter emulations (Theorem III.11, parallel case). From
   `real₁ ≈ T.wire ideal₁ S₁` and `real₂ ≈ T.wire ideal₂ S₂`, par closure gives
@@ -80,8 +92,6 @@ No derivation of either from the existing laws is given here.
   the backdoor uses an equation that moves the associator of `tensor (tensor Δ' Bρ) B`,
   which also mixes the two outer sides of a `wire`, inside the `wire`.
 
-## Relation to the context-transformer form
-
 `convEmulatesVia_ofObservation_iff` shows that at an observation that respects
 factorization, the converter `S` acts on closing contexts as the transformer
 `T.wireContextLeft S`. Thus, with equal backdoors, converter emulation is `UCSecure` over
@@ -92,6 +102,11 @@ for every real system as soon as contexts can reproduce every closed system agai
 ideal. The test `PolyFunTest/Interaction/Open/ConverterExamples.lean` exhibits a lawful
 compact closed theory and an observation where `SecurelyEmulates real ideal` holds and
 `ConvEmulates real ideal` fails.
+
+## References
+
+Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26], Maurer and Renner [MR11], and
+Joyal, Street and Verity [JSV96]; see `REFERENCES.md`.
 -/
 
 public section
@@ -258,8 +273,8 @@ theorem SecureEmulation.convEmulates [OpenTheory.IsCompactClosed T]
     (h : SecureEmulation I ε real ideal) : ConvEmulates I ε real ideal :=
   let ⟨S, hS⟩ := h (OpenTheory.HasIdWire.idWire B); ⟨S, ConvEmulatesVia.of_dummy hS⟩
 
-/-- **Completeness of the dummy adversary**: in a compact closed theory, converter emulation
-and secure emulation coincide. -/
+/-- **Completeness of the dummy adversary**: in a compact closed theory with wire closure
+of `I`, converter emulation and secure emulation coincide. -/
 theorem convEmulates_iff_secureEmulation [OpenTheory.IsCompactClosed T] [I.IsWireClosed] :
     ConvEmulates I ε real ideal ↔ SecureEmulation I ε real ideal :=
   ⟨ConvEmulates.secureEmulation, SecureEmulation.convEmulates⟩

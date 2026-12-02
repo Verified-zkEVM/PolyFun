@@ -13,9 +13,25 @@ public import PolyFun.Interaction.Execution.RequestNetwork
 
 A bijection of static component identities transports the complete runtime, including waiting
 clients, queued requests and responses, and delivered transcripts. Transporting the schedule
-along the same bijection commutes with actual execution in any lawful surface monad. Sampling
-effects are preserved by this monadic equality; no reassociation of nested scheduler choices is
-assumed.
+along the same bijection commutes with execution in any lawful monad. The commutation is an
+equality of monadic computations and therefore preserves sampling effects. It assumes no
+reassociation of nested scheduler choices.
+
+## Main definitions
+
+* `Interaction.Execution.RequestNetwork.Envelope.rename`,
+  `Interaction.Execution.RequestNetwork.Activation.rename`,
+  `Interaction.Execution.RequestNetwork.State.rename`: transport of queued traffic, schedules and
+  runtime states along a bijection of client identities.
+
+## Main statements
+
+* `Interaction.Execution.RequestNetwork.emit_rename`,
+  `Interaction.Execution.RequestNetwork.accept_rename`,
+  `Interaction.Execution.RequestNetwork.deliver_rename`,
+  `Interaction.Execution.RequestNetwork.step_rename`: each runtime operation commutes with renaming.
+* `Interaction.Execution.RequestNetwork.run_rename`: execution of a finite schedule commutes
+  with transport of the schedule and the state.
 -/
 
 public section
@@ -96,7 +112,7 @@ theorem accept_rename (e : Client ≃ Client') (ticket : ℕ)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- Actual FIFO delivery preserves the service's effects when component identities are renamed. -/
+/-- FIFO delivery commutes with renaming component identities, with the service's effects intact. -/
 theorem deliver_rename (impl : Handler (StateT S m) p) (e : Client ≃ Client')
     (state : State Client p α S) :
     deliver impl (state.rename e) = State.rename e <$> deliver impl state := by

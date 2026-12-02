@@ -12,28 +12,51 @@ public import ToCslib.MeasureTheory.Measure.Subprobability
 # Measure-valued evaluation and its composition laws
 
 `EvalDistSemantics m` interprets each computation `mx : m α` as a subprobability measure
-`evalDist mx` on its successful outputs in a chosen measurable space. Under lawful monad and
-measure semantics, its missing mass equals the failure probability `prFail mx`
-(`prFail_eq_defect`). For a free program, the output measure can also lose mass when a
-continuation law is not almost everywhere measurable. Erasing the returned value can then
-restore mass, which is why `prFail` observes only whether the computation returns.
+`evalDist mx` on its successful outputs, in a measurable space on `α` that the caller chooses.
+`prFail` in `PolyFun/Control/Monad/Measure/Event.lean` measures missing mass after erasing the
+returned value. For a lawful monad with lawful measure semantics, `prFail_eq_defect` in that file
+equates this quantity to the missing mass of `evalDist mx` in any output measurable space. The
+free-program measure fold can also lose mass at a call whose continuation measures are not
+almost everywhere measurable. Erasing the output can make that family measurable and restore mass.
 
-`LawfulPureEvalDistSemantics` supplies the Dirac equation independently of bind, while
-`LawfulEvalDistSemantics` adds the measurable-bind equation. Measurable spaces and
-continuations are explicit; discrete source spaces discharge continuation measurability without
-constraining the result space.
+`LawfulPureEvalDistSemantics` states the Dirac equation for `pure` independently of bind, and
+`LawfulEvalDistSemantics` adds the bind equation for measurable continuations. The caller chooses
+the measurable spaces, and the bind laws take a proof that the continuation's measures depend
+measurably on the intermediate value. On a discrete source space this proof is automatic
+(`evalDist_bind_of_discrete`), for any measurable space on the result type.
 
 The final section states the laws of the expectation `∫⁻ r, r ∂evalDist (f <$> mx)` of a scalar
 observation `f`, all but one of which place no measurable space on the observed type.
--/
 
+## Main definitions
+
+* `EvalDistSemantics`: a subprobability measure on the successful outputs of each computation.
+* `evalDist`: the measure of successful outputs of a computation.
+* `LawfulPureEvalDistSemantics`: `pure x` denotes the Dirac measure at `x`.
+* `LawfulEvalDistSemantics`: a bind with a measurable continuation denotes the Giry bind.
+
+## Main statements
+
+* `evalDist_pure` gives the Dirac measure at a pure value.
+* `evalDist_bind` gives the Giry bind for a measurable family of continuation measures.
+* `evalDist_bind_congr` gives equal output measures for binds with a common prefix and
+  pointwise equal continuation measures. It needs no measurable space on the intermediate type.
+* `evalDist_map`: a measurable map of the outputs denotes the pushforward measure.
+* `evalDist_pair`: two independent draws denote the product measure.
+* `lintegral_evalDist_bind` integrates a measurable reward by first integrating over each
+  continuation, then over the initial draw. The continuation measures must vary measurably.
+* `lintegral_id_evalDist_map_bind`: the expectation of an observation of a bind is the expectation,
+  under the first draw, of its expectation under the continuation.
+-/
 public section
 
 open MeasureTheory
 
 universe u v
 
-/-- A measure-valued subprobability semantics for a type constructor. -/
+/-- A measure-valued subprobability semantics for a type constructor `m`. Each computation
+`mx : m α` denotes a measure on its successful outputs, in every measurable space on `α`, with
+total mass at most one. -/
 class EvalDistSemantics (m : Type u → Type v) where
   /-- Interpret a computation as its measure of successful outputs. -/
   denote : {α : Type u} → [MeasurableSpace α] → m α → Measure α
@@ -78,6 +101,7 @@ theorem evalDist_dite_apply {m : Type u → Type v} [EvalDistSemantics m]
       if h : p then evalDist (mx h) s else evalDist (my h) s := by
   by_cases h : p <;> simp [h]
 
+/-- The successful-output mass of every computation is at most one. -/
 theorem evalDist_apply_univ_le_one {m : Type u → Type v} [EvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] (mx : m α) : evalDist mx Set.univ ≤ 1 :=
   EvalDistSemantics.apply_univ_le_one mx
@@ -110,18 +134,22 @@ class LawfulEvalDistSemantics (m : Type u → Type v) [Monad m]
       (mx : m α) (f : α → m β) (hf : Measurable fun x => evalDist (f x)) :
     evalDist (mx >>= f) = Measure.bind (evalDist mx) fun x => evalDist (f x)
 
+/-- Under `LawfulPureEvalDistSemantics`, `pure x` denotes the Dirac measure at `x`. -/
 @[simp]
 theorem evalDist_pure {m : Type u → Type v} [Monad m] [EvalDistSemantics m]
     [LawfulPureEvalDistSemantics m] {α : Type u} [MeasurableSpace α] (x : α) :
     evalDist (pure x : m α) = Measure.dirac x :=
   LawfulPureEvalDistSemantics.denote_pure x
 
+/-- Under `LawfulPureEvalDistSemantics`, `pure x` denotes a probability measure. -/
 instance evalDist.instIsProbabilityMeasurePure {m : Type u → Type v} [Monad m]
     [EvalDistSemantics m] [LawfulPureEvalDistSemantics m] {α : Type u}
     [MeasurableSpace α] (x : α) : IsProbabilityMeasure (evalDist (pure x : m α)) := by
   rw [evalDist_pure]
   infer_instance
 
+/-- Under lawful semantics, `mx >>= f` denotes the Giry bind of the measure of `mx` with the
+measures of `f x`, when those measures depend measurably on `x`. -/
 theorem evalDist_bind {m : Type u → Type v} [Monad m] [EvalDistSemantics m]
     [LawfulEvalDistSemantics m] {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
     (mx : m α) (f : α → m β) (hf : Measurable fun x => evalDist (f x)) :

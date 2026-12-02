@@ -11,14 +11,31 @@ public import PolyFun.PFunctor.Free.Replicate
 /-!
 # State-indexed dependent chains over `FreeM`
 
-`FreeM.stateChain` is the `n`-stage dependent composition where stage `i`
-runs the tree `s i state` (with `state : Stage i`) and advances the state
-via `advance i state path`. It is the substrate of
-`Interaction.TypeTree.stateChain`, and the displayed-layer `Decoration.stateChain` /
-`Decoration.Over.stateChain` lift this iteration to per-node decorations.
+A state chain runs `n` free programs in sequence, where each stage carries a state and the
+program of the next stage depends on the state that the previous stage produced. At stage `i`
+with state `state : Stage i`, `PFunctor.FreeM.stateChain` runs the tree `s i state` and moves to
+the state `advance i state path` of stage `i + 1`, where `path` is the path the tree took.
+`Interaction.TypeTree.stateChain`, in `PolyFun/Interaction/Basic/StateChain.lean`, specializes it
+to `TypeTree`.
 
-Like `replicate`, `stateChain` is purely structural (iterated
-`FreeM.append`), so it lives below the protocol layer.
+Like `PFunctor.FreeM.replicate` (in `PolyFun/PFunctor/Free/Replicate.lean`), a state chain is an
+iterated `PFunctor.FreeM.append` and interprets no operation. This file also decorates a state
+chain from a decoration of each stage.
+
+## Main definitions
+
+* `PFunctor.FreeM.stateChain`: the program of `n` stages from stage `i` and state `state`.
+* `PFunctor.FreeM.Path.StateChainFamily`: a family on stages and states, read at the end of a path
+  through the chain.
+* `PFunctor.FreeM.Displayed.Decoration.stateChain`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.stateChain`: the decoration and the dependent
+  decoration of a chain, built from those of each stage.
+
+## Main statements
+
+* `PFunctor.FreeM.Displayed.Decoration.map_stateChain`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.map_stateChain`: mapping node values commutes with
+  building the decoration of a chain.
 -/
 
 @[expose] public section
@@ -61,8 +78,9 @@ theorem stateChain_succ (a : α) (Stage : Nat → Type w)
 namespace Path
 
 /--
-Lift a family on state-chain states to a family on the combined path selected
-through the chained tree.
+Read a family on stages and states at the end of a path through the chain: for a path through
+`n` stages from stage `i`, the type is the one `Family` gives at the stage and state that the
+path reaches.
 -/
 def StateChainFamily {a : α} {Stage : Nat → Type w}
     {s : (i : Nat) → Stage i → FreeM P α}

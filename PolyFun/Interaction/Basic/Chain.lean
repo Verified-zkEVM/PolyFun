@@ -11,50 +11,59 @@ public import PolyFun.Interaction.Basic.StateChain
 /-!
 # Finite final-sequence approximants (`TypeTree.Chain`)
 
-A `Chain n` presents the `n`-th finite approximant obtained by iterating the
-undecorated step polynomial on the terminal object:
+A `Chain n` is an `n`-round protocol in which each round is a `TypeTree` and the protocol of the
+next round may depend on the path of the current one. Formally, `Chain n` is the `n`-th finite
+approximant obtained by iterating the polynomial `TypeTree.stepPoly` on the terminal object:
 
 ```
 Chain n ≃ (TypeTree.stepPoly.Obj)^[n] PUnit.
 ```
 
-Concretely, each successor level carries the current `TypeTree` and a
-path-indexed continuation to the next level. Thus `Chain` is a
-sigma-friendly presentation of the finite final sequence of `TypeTree.stepPoly`;
-it is not a separate protocol language.
+Each successor level carries the current `TypeTree` and a continuation, indexed by its paths, to
+the next level. `Chain` is therefore a presentation of the finite final sequence of
+`TypeTree.stepPoly` that works well with sigma types. It is not a separate protocol language.
 
-Converting to a `TypeTree` via `Chain.toTypeTree` iterates the multiplication of
-`TypeTree.substMonoid` (definitionally `PFunctor.FreeM.append`). State-machine
-constructions are finite coalgebra unfolds: `Chain.ofStateChain` handles a
-stage-indexed state family, and `Chain.ofStateMachine` is its homogeneous
-specialization.
+`Chain.toTypeTree` converts a chain to a single `TypeTree` by iterating the multiplication of
+`TypeTree.substMonoid`, whose position map reduces definitionally to `PFunctor.FreeM.append`.
+State machines give chains as finite coalgebra unfolds. `Chain.ofStateChain` unfolds a
+stage-indexed state family, and `Chain.ofStateMachine` specializes it to one state type.
 
 ## Main definitions
 
-* `TypeTree.Chain` — finite final-sequence approximant of `TypeTree.stepPoly`.
-* `TypeTree.Chain.toTypeTree` — flatten via the substitution-monoid structure.
-* `Chain.replicate` — constant rounds (recovers `TypeTree.replicate`).
-* `Chain.ofStateChain` — finite unfold of a stage-indexed coalgebra.
-* `Chain.ofStateMachine` — homogeneous-state specialization.
-* `Chain.outputFamily` / `Chain.strategyComp` — dependent state and strategy
-  composition along every round.
+* `Interaction.TypeTree.Chain`: the finite final-sequence approximant of `TypeTree.stepPoly`.
+* `Interaction.TypeTree.Chain.toTypeTree`: flatten a chain through the substitution monoid.
+* `Interaction.TypeTree.Chain.replicate`: the same tree in every round, which flattens to
+  `TypeTree.replicate`.
+* `Interaction.TypeTree.Chain.ofStateChain`: the finite unfold of a stage-indexed coalgebra.
+* `Interaction.TypeTree.Chain.ofStateMachine`: the unfold for one state type.
+* `Interaction.TypeTree.Chain.outputFamily`, `Interaction.TypeTree.Chain.strategyComp`: the output
+  family and the composition of strategies along every round.
 
-## Three composition mechanisms
+## Main statements
+
+* `Interaction.TypeTree.Chain.toTypeTree_replicate`: `Chain.replicate` flattens to
+  `TypeTree.replicate`.
+* `Interaction.TypeTree.Chain.toTypeTree_ofStateChain`,
+  `Interaction.TypeTree.Chain.toTypeTree_ofStateMachine`: the unfolds flatten to
+  `TypeTree.stateChain`.
+
+## Implementation notes
+
+The library has three composition mechanisms for repeated rounds:
 
 | Mechanism | State? | Path-dependent? | Use when |
 |---|---|---|---|
 | `TypeTree.replicate` | No | No | Uniform rounds (same tree, independent) |
 | `TypeTree.stateChain` | Yes (`Stage i`) | Yes | State machine with explicit state type |
-| `TypeTree.Chain` | No (baked in) | Yes | Continuation-style, no external state |
+| `TypeTree.Chain` | No (in the continuation) | Yes | Continuation style, no external state |
 
-These are three views of the same polynomial iteration. `Chain` is the
-state-erased finite approximant, `stateChain` is its clocked coalgebra unfold
-already flattened to a `TypeTree`, and `replicate` is the constant-coalgebra case.
+These are three views of the same polynomial iteration. `Chain` is the finite approximant with
+the state erased, `stateChain` is its coalgebra unfold indexed by the round number and already
+flattened to a `TypeTree`, and `replicate` is the case of a constant coalgebra.
 
-## Toy examples
-
-The `GrowingMessages` section builds a protocol whose message type grows
-at each step (`Fin 1`, `Fin 2`, …) without mentioning any state type.
+The `GrowingMessages` section of `PolyFunTest/Interaction/Basic/ChainExamples.lean` builds a
+protocol whose message type grows at each step (`Fin 1`, `Fin 2`, …) without mentioning any
+state type.
 -/
 
 public section
@@ -240,7 +249,9 @@ theorem outputFamily_eq_terminal
 
 /-- Compose strategies along a chain with a path-dependent output family. The step
 function sees the current round tree packaged as the remaining chain, and returns the next
-family member indexed by the path of that round. -/
+family member indexed by the path of that round. The composed strategy plays every round in turn
+and, on a complete path, outputs a value of the family at the zero-round chain
+(`outputFamily_eq_terminal`). -/
 def strategyComp {m : Type u → Type u} [Monad m]
     {Family : {n : Nat} → Chain n → Type u}
     (step : {n : Nat} → (c : Chain (n + 1)) → Family c →

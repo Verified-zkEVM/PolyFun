@@ -26,31 +26,49 @@ The three step maps are assembled from `R`'s code and the structural mixins:
 - `updateCode` is `carryUpdate R.updateCode`: the exchange `((s, a), i) ↦ ((s, i), a)`, then
   `pairRight R.updateCode`, then the option strength `HasOption.strength`.
 
-The transition never consults `R`'s readout, so no component code is evaluated twice.
+The transition never consults `R`'s readout. No component code is therefore evaluated twice.
 
 `QuantitativeRealization.seqCompWithInput R₁ R₂` runs `R₁.withInput` and hands the intermediate
 value *and* the original input to `R₂`. It realizes the strong bind
-`fun a ↦ program a >>= fun b ↦ next (b, a)`, whose second phase reads the original input; `seqComp`
-alone gives its second phase only `b`.
+`fun a ↦ program a >>= fun b ↦ next (b, a)`, whose second phase reads the original input.
+`seqComp` alone gives its second phase only `b`.
 
-## Main results
+## Main definitions
 
-* `withInput_implements` and `seqCompWithInput_implements`: semantics.
-* `ExecutionTrace.ofWithInput`: every input-retaining trace is a trace of `R` with the same
-  queries, answers and length. The carried input never changes (`snd_finish_eq`).
-* `WithInputCostCertificate`: per-step carry allowances, quantified only over states and answers
-  reachable along conforming traces of `R`.
-* `executionCost_withInput_le` and `RunsWithinUnder.withInput`: the input-retaining run costs
-  `R`'s resources plus `init + (q + 1)·head + q·update` of carry for `q` queries. Queries and
-  traffic are unchanged and the peak sizes shift by the size carries.
-* `WithInputCostCertificate.ofLaws` and `RunsWithinUnder.withInput_of_laws`: under the cost laws
-  of `PolyFun.Realizability.Quantitative.CostLaws` the certificate holds with `lawCarry`. That is
-  identity and pairing at initialization, `carryReadoutCount` structural primitives per readout and
-  `carryUpdateCount` per transition, each charged the combined envelope at a size bounded by `R`'s
-  peak sizes, traffic and the input.
-* `RunsWithinUnder.seqCompWithInput` and `seqCompWithInput_of_strengthLaws`: the bounded strong
-  bind, from the strength carry, the second-phase bound, a handoff envelope and `seqComp`'s
-  structural-overhead certificate; the latter discharges only the strength carry from the laws.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.withInput`: the input-retaining
+  realization.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.seqCompWithInput`: the strong bind of
+  two realizations.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.WithInputCostCertificate`: per-step
+  carry allowances, quantified only over states and answers reachable along conforming traces of
+  `R`.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.WithInputCostCertificate.ofLaws`: the
+  certificate built from the cost laws with `lawCarry`.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.ExecutionTrace.ofWithInput`: every
+  input-retaining trace as a trace of `R` with the same queries, answers and length. The carried
+  input never changes
+  (`PFunctor.DynSystem.DynComputation.QuantitativeRealization.ExecutionTrace.snd_finish_eq`).
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.withInput_implements`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.seqCompWithInput_implements`:
+  semantics.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.executionCost_withInput_le`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.withInput`: the
+  input-retaining run costs `R`'s resources plus `init + (q + 1)·head + q·update` of carry for `q`
+  queries. Queries and traffic are unchanged and the peak sizes shift by the size carries.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.withInput_of_laws`:
+  under the cost laws of `PolyFun/Realizability/Quantitative/CostLaws.lean` the certificate holds
+  with `lawCarry`. That is identity and pairing at initialization, `carryReadoutCount` structural
+  primitives per readout and `carryUpdateCount` per transition, each charged the combined
+  envelope at a size bounded by `R`'s peak sizes, traffic and the input.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.seqCompWithInput`:
+  the bounded strong bind, from the strength carry, the second-phase bound, a handoff envelope and
+  the structural-overhead certificate of `seqComp`.
+* `DynComputation.QuantitativeRealization.RunsWithinUnder.seqCompWithInput_of_strengthLaws`:
+  the same bound with the strength carry discharged from the cost laws. The handoff bound and the
+  structural-overhead certificate remain hypotheses.
 -/
 
 @[expose] public section

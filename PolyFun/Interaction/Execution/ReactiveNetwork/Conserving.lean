@@ -18,29 +18,61 @@ of the packet it consumes (`consumed`):
 
   `pot id next + charge + emitted ≤ pot id before + consumed`.
 
-Credit moves with packets and routing never creates it, so the network total
-`Conserving.total`, node potentials plus credit held by packets, pays for every charge
-(`total_activate`). Deliveries and inputs only move or add credit (`total_deliver`,
-`total_input`). Soundness follows by the potential method `MonadAttach.chargedFoldlM_le`:
+Credit moves with packets and routing never creates it. The network total, node potentials plus
+credit held by packets, therefore pays for every charge. Deliveries and inputs only move or add
+credit. Soundness follows by the potential method `MonadAttach.chargedFoldlM_le`.
 
-* `work_runToken_le`: token work plus the final total is at most the initial total, for every
-  fuel;
-* `work_runFIFO_le`: FIFO work is at most the initial total plus an exogenous allowance per
-  delivery;
-* `work_runTokenOpen_le`, `work_le_initial`: along any interleaving of external inputs and token
-  activations from the initial state, work is at most the initial potentials plus the funded
-  ingress credit.
+Conservation forces activations of finished nodes and blocked receives to be free on invariant
+states where those nodes are schedulable. If either kind of activation can occur there, the
+unit charge cannot have a certificate. `Charge.productive` assigns zero to these activations
+and to FIFO deliveries.
 
-Conservation forces administrative activations, finished no-ops and blocked receives, to be free
-(`charge_eq_zero_of_finished`, `charge_eq_zero_of_blocked`). The unit count of `State.elapsed` is
-therefore not certifiable (`isEmpty_conserving_one_of_finished`); `Charge.productive` is the unit
-charge that is.
+## Main definitions
 
-The global `TokenBudgetCertificate` is a corollary (`Conserving.toTokenBudget`). Given positive
-charges at unfinished focus activations and progress, its rank is twice the total, plus one while
-a finished non-environment node holds the focus: that node's no-op hands control back for free.
-When only the environment can hold the focus while finished, the rank is the total itself
-(`toTokenBudgetOfFocusReady`).
+* `Interaction.Execution.ReactiveNetwork.Schedulable`: the activations a discipline can perform.
+* `Interaction.Execution.ReactiveNetwork.Conserving`: per-node potentials with the local
+  conservation obligation above.
+* `Interaction.Execution.ReactiveNetwork.Conserving.total`: the network total, node potentials plus
+  credit held by packets.
+* `Interaction.Execution.ReactiveNetwork.Conserving.toTokenBudget`: the global
+  `Interaction.Execution.ReactiveNetwork.TokenBudgetCertificate` derived from a certificate with
+  an invariant preserved by token steps, positive charges at unfinished focus activations and
+  progress. Its rank is twice the total, plus
+  one while a finished non-environment node holds the focus: that node's no-op hands control back
+  for free.
+* `Interaction.Execution.ReactiveNetwork.Conserving.toTokenBudgetOfFocusReady`: under the same
+  conditions, if an invariant state's focus is unfinished whenever it is outside the environment,
+  the rank is the total itself.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.Conserving.total_activate`: on an invariant state,
+  a returned activation of a schedulable node decreases the total by at least its charge.
+* `Interaction.Execution.ReactiveNetwork.Conserving.total_deliver`: a FIFO delivery leaves the
+  network total unchanged.
+* `Interaction.Execution.ReactiveNetwork.Conserving.total_input`: input adds its ingress credit to
+  the network total.
+* `Interaction.Execution.ReactiveNetwork.Conserving.charge_eq_zero_of_finished`: activating a
+  schedulable finished node in an invariant state has zero charge.
+* `Interaction.Execution.ReactiveNetwork.Conserving.charge_eq_zero_of_blocked`: activating a
+  schedulable receive with an empty mailbox in an invariant state has zero charge.
+* `Interaction.Execution.ReactiveNetwork.isEmpty_conserving_one_of_finished`: the unit charge has no
+  certificate once an invariant state lets the discipline activate a finished node.
+
+For the work bounds, assume the starting state satisfies the invariant and the scheduled
+operations preserve it. Each bound is for a result that the runner can return.
+
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runToken_le`: token work plus the final
+  total is at most the starting total for any fuel.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runFIFO_le`: FIFO work plus the final
+  total is at most the starting total plus an allowance for each delivery activation.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runTokenOpen_le`: work plus the final
+  total is at most the starting total plus funded ingress credit.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_le_initial`: from the network's initial
+  state, work is at most the sum of its initial node potentials plus funded ingress credit.
+* `Interaction.Execution.ReactiveNetwork.Conserving.runToken_terminal`: under the hypotheses of
+  `Conserving.toTokenBudget`, from an invariant state, a fuel of at least `2 * total + 1` gives a
+  terminal environment in every returned result.
 -/
 
 public section
@@ -229,8 +261,11 @@ theorem work_runToken_le (c : Conserving impl .token charge credit invariant)
       simpa using c.total_activate hs rfl hstep⟩) _ state next work hinv h
   simpa using this.2
 
-/-- **FIFO soundness.** Node work is paid by the network potential. Deliveries move credit without
-changing it, so their charges are an exogenous allowance of the scheduler. -/
+/-- For a returned FIFO run from an invariant state, work plus the final total is at most the
+starting total plus a bound for each delivery activation. FIFO steps must preserve the
+invariant, and the allowance must bound the charge of every delivery from an invariant state.
+Node activations decrease the total by at least their charge. Deliveries preserve the total,
+and the allowance covers their charges. -/
 theorem work_runFIFO_le (c : Conserving impl .fifo charge credit invariant)
     (preserves : FIFOInvariant impl invariant) (δ : ℕ)
     (hdeliver : ∀ state, invariant state → charge .deliver state ≤ δ)

@@ -14,6 +14,18 @@ public import PolyFun.PFunctor.Free.Path.Bounded
 A fixed oracle selects a path through a polynomial program. Its length is the query count of the
 same program in CSLib's indexed query language. A total roll bound therefore supplies a uniform
 query bound over all fixed oracles.
+
+## Main definitions
+
+- `PFunctor.FreeM.toQueryProgram`: interpret each operation as a CSLib query returning its
+  original answer.
+
+## Main statements
+
+- `PFunctor.FreeM.countQueries_toQueryProgram`: a fixed oracle makes one query per operation on
+  the path its answers select.
+- `PFunctor.FreeM.queryUpperBound_of_isTotalRollBound`: a monotone total roll bound at each input
+  size bounds the number of queries for every fixed oracle and every input up to that size.
 -/
 
 public section

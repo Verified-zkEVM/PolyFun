@@ -13,9 +13,23 @@ import Mathlib.Algebra.Order.Ring.Nat
 /-!
 # Ordinary polynomial bounds for second-order polynomials
 
-Substituting polynomial upper bounds for response moduli gives an ordinary polynomial bound.
-The moduli themselves need not be monotone: monotonicity of natural-coefficient polynomials
-suffices to control nested oracle applications.
+This file bounds the evaluation of a `Complexity.SecondOrderPolynomial`, defined in
+`PolyFun/Complexity/SecondOrderPolynomial.lean`, by substituting ordinary polynomial upper
+bounds for its length functions. A length function bounds the size of an answer in terms of
+the size of the query. The length functions need not be monotone. Monotonicity of polynomials
+with natural-number coefficients suffices to bound nested oracle applications.
+
+## Main definitions
+
+- `Complexity.SecondOrderPolynomial.toNatPolynomial`: replace every length-function symbol by a
+  polynomial bound.
+
+## Main statements
+
+- `Complexity.SecondOrderPolynomial.eval_toNatPolynomial`: the substituted polynomial evaluates
+  exactly like the second-order polynomial at the polynomial length functions.
+- `Complexity.SecondOrderPolynomial.eval_le_toNatPolynomial`: under length functions bounded by
+  the polynomials, evaluation is at most the substituted polynomial.
 -/
 
 public section
@@ -56,7 +70,8 @@ noncomputable def toNatPolynomial (bounds : ι → Polynomial ℕ) :
     toNatPolynomial bounds (.oracle interface argument) =
       (bounds interface).comp (toNatPolynomial bounds argument) := by simp [toNatPolynomial]
 
-/-- Substitution agrees exactly with evaluation at polynomial response moduli. -/
+/-- Substitution agrees exactly with evaluation when each length function is the evaluation of
+its polynomial bound. -/
 theorem eval_toNatPolynomial (bounds : ι → Polynomial ℕ)
     (q : SecondOrderPolynomial ι) (k : ℕ) :
     (toNatPolynomial bounds q).eval k = q.eval (fun i ↦ (bounds i).eval) k := by
@@ -67,7 +82,8 @@ theorem eval_toNatPolynomial (bounds : ι → Polynomial ℕ)
   | mul left right ihl ihr => simp [ihl, ihr]
   | oracle interface argument ih => simp [Polynomial.eval_comp, ih]
 
-/-- Under polynomially bounded moduli, evaluation is bounded by the substituted polynomial. -/
+/-- When each length function is pointwise at most its polynomial bound, evaluation is bounded by
+the substituted polynomial. -/
 theorem eval_le_toNatPolynomial (bounds : ι → Polynomial ℕ) (length : ι → ℕ → ℕ)
     (hlength : ∀ i m, length i m ≤ (bounds i).eval m) (q : SecondOrderPolynomial ι) (k : ℕ) :
     q.eval length k ≤ (toNatPolynomial bounds q).eval k := by

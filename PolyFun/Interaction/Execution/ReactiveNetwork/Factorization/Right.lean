@@ -16,9 +16,22 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork.Factorization
 /-!
 # Right-component factorization of reactive closure
 
-The explicit component bijection moves the left fragment into the closing context.
-The resulting equalities retain all machines and routes and are consumed by the same
-complete-state execution transport as the left-component laws.
+An explicit component bijection moves the left fragment into the closing context. The resulting
+equalities keep all machines and routes. The transport laws
+`Interaction.Execution.ReactiveNetwork.runToken_reindex_cast` and
+`Interaction.Execution.ReactiveNetwork.runFIFO_reindex_cast` apply to them as to the
+left-component laws.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.Diagram.close_par_right`,
+  `Interaction.Execution.ReactiveNetwork.Diagram.close_wire_right`: closing a parallel or wired
+  composition equals, after reindexing, closing its right component against the context enlarged by
+  `Interaction.Execution.ReactiveNetwork.Diagram.parContextRight` or
+  `Interaction.Execution.ReactiveNetwork.Diagram.wireContextRight`.
+* `Interaction.Execution.ReactiveNetwork.Network.close_par_right`,
+  `Interaction.Execution.ReactiveNetwork.Network.close_wire_right`: the same factorizations keep the
+  context's designated environment.
 -/
 
 public section

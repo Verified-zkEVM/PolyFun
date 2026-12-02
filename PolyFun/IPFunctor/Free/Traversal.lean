@@ -11,13 +11,31 @@ public import PolyFun.IPFunctor.Free.Reindex
 /-!
 # Indexed traversals with a state at every child
 
-A traversal changes constructors and carries an indexed state into each child.
-The state can describe a renaming, a type instantiation, or a substitution;
-entering a binder changes that state. Leaves may be replaced by whole trees.
-Composition and interpretation laws apply independently of the binding language.
+A traversal `f : Traversal P Q S` translates trees over `P : Endo I` into trees over
+`Q : Endo J`. It changes constructors and carries a state `S i j` into each child, where `i` is
+the source index and `j` the target index of that child. The state can describe a renaming, a
+type instantiation, or a substitution, and entering a binder changes it. Leaves may be replaced
+by whole trees. Composition and interpretation laws apply independently of the binding language.
 
-A reindexing is the traversal whose state records the translated judgment
-(`Reindexing.toTraversal`); with pure leaves, traversing along it is reindexing.
+A reindexing is the traversal whose state records that the target index is the translated
+source index (`Reindexing.toTraversal`). With pure leaves, traversing along it is reindexing.
+
+## Main definitions
+
+* `IPFunctor.Traversal`: a constructor translation that carries a state into each child.
+* `IPFunctor.Traversal.comp`, `IPFunctor.Traversal.identity`: composition and identity.
+* `IPFunctor.Reindexing.toTraversal`: a reindexing as a traversal.
+* `IPFunctor.IFreeM.traverse`: traverse a tree, lifting the state at each child and replacing
+  each leaf by a tree.
+
+## Main statements
+
+* `IPFunctor.IFreeM.traverse_comp`: successive traversals compose.
+* `IPFunctor.IFreeM.fold_traverse`: folding a traversed tree is a fold that carries the state.
+* `IPFunctor.IFreeM.fold_traverse_rel`: a relation between source and target meanings that
+  holds at each constructor holds for every tree.
+* `IPFunctor.IFreeM.traverse_toTraversal`: traversal along a reindexing with pure leaves is
+  reindexing.
 -/
 
 public section
@@ -44,7 +62,7 @@ namespace Traversal
 variable {P : Endo.{uI, uA, uB} I} {Q : Endo.{uJ, uC, uD} J}
   {R : Endo.{uK, uE, uF} K} {S : I → J → Type uR} {T : J → K → Type uS}
 
-/-- Compose traversal states through an explicit intermediate judgment. -/
+/-- Compose traversal states through an explicit intermediate index. -/
 abbrev Composite (S : I → J → Type uR) (T : J → K → Type uS) (i : I) (k : K) :=
   (j : J) × S i j × T j k
 
@@ -56,7 +74,7 @@ abbrev Composite (S : I → J → Type uR) (T : J → K → Type uS) (i : I) (k 
   next s a b := ⟨_, f.next s.2.1 a (g.arg s.2.2 (f.op s.2.1 a) b),
     g.next s.2.2 (f.op s.2.1 a) b⟩
 
-/-- The identity traversal transports only along equality of judgments. -/
+/-- The identity traversal transports only along equality of indices. -/
 @[expose] def identity (P : Endo.{uI, uA, uB} I) : Traversal P P (fun i j => PLift (i = j)) where
   op s a := s.down ▸ a
   arg s a b := by cases s.down; exact b
@@ -64,8 +82,8 @@ abbrev Composite (S : I → J → Type uR) (T : J → K → Type uS) (i : I) (k 
 
 end Traversal
 
-/-- A reindexing as a traversal whose state records that the target judgment is the
-translated source judgment. -/
+/-- A reindexing as a traversal whose state records that the target index is the
+translated source index. -/
 @[expose] def Reindexing.toTraversal {P : Endo.{uI, uA, uB} I} {Q : Endo.{uJ, uC, uD} J}
     {f : I → J} (h : Reindexing P Q f) : Traversal P Q (fun i j => PLift (f i = j)) where
   op s a := s.down ▸ h.op _ a
@@ -117,7 +135,7 @@ theorem traverse_comp (f : Traversal P Q S) (g : Traversal Q R T)
       funext b
       exact ih _ _ _
 
-/-- An identity traversal only transports the tree to the equal target judgment. -/
+/-- An identity traversal only transports the tree to the equal target index. -/
 @[simp] theorem traverse_identity {i j} (t : IFreeM P X i) (s : PLift (i = j)) :
     t.traverse (Traversal.identity P) (fun s x => .pure (s.down ▸ x)) s = s.down ▸ t := by
   rcases s with ⟨e⟩
@@ -165,7 +183,7 @@ theorem fold_traverse_rel {D : I → Type uZ} {V : J → Type uV} (f : Traversal
       exact hnode s a _ _ (fun b => ih _ _)
 
 /-- Traversing along a reindexing with pure leaves reindexes the tree and transports it
-to the recorded target judgment. -/
+to the recorded target index. -/
 @[simp] theorem traverse_toTraversal {f : I → J} (h : Reindexing P Q f) (leaf : ∀ i, X i → Y (f i))
     {i j} (s : PLift (f i = j)) (t : IFreeM P X i) :
     t.traverse h.toTraversal (fun s x => .pure (s.down ▸ leaf _ x)) s =
@@ -183,7 +201,7 @@ to the recorded target judgment. -/
       funext b
       exact ih _ _
 
-/-- At the translated judgment itself, traversal along a reindexing is reindexing. -/
+/-- At the translated index itself, traversal along a reindexing is reindexing. -/
 theorem traverse_toTraversal_rfl {f : I → J} (h : Reindexing P Q f)
     (leaf : ∀ i, X i → Y (f i)) {i} (t : IFreeM P X i) :
     t.traverse h.toTraversal (fun s x => .pure (s.down ▸ leaf _ x)) ⟨rfl⟩ = t.reindex h leaf :=

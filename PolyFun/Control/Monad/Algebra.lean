@@ -10,29 +10,39 @@ public import Mathlib.Order.CompleteLattice.Basic
 /-!
 # Monad algebras
 
-This file contains two layers:
+A monad algebra collapses a program `m α` into a plain value of `α`. An ordered monad algebra
+collapses a program whose outputs are lattice elements into one lattice element, monotonically
+in the continuation of a `bind`. Its structure map `μ` determines the predicate transformer
+`wp x post := μ (x >>= fun a => pure (post a))`. For a lawful monad, the algebra's two laws
+give the equations for `wp` over `pure` and `bind`. `MAlgOrdered.toWPMonad`, defined in
+`PolyFun/Control/Monad/Algebra/WP.lean`, packages this interpretation as a core `WPMonad`.
+That file also supplies its `ExactWPMonad` instance. Proofs then
+reason on core's `wp`, under the equational `simp` set of `PolyFun/Control/Monad/ExactWP.lean`.
 
-1. A minimal `MonadAlgebra` interface: a structure map `m α → α` uniform in `α`. Under
-   `LawfulMonadAlgebra` the uniform family preserves `pure` and `bind`; for a lawful endomonad
-   it is a natural monad morphism from `m` to `Id` and each component is an Eilenberg-Moore
-   algebra on `α`.
-2. Ordered monad algebras `MAlgOrdered m l`: a structure map `μ : m l → l` into a complete
-   lattice that fixes `pure` and is monotone under `bind`. An ordered algebra is the most
-   economical presentation of an *exact* weakest-precondition interpretation: one map and two
-   laws determine `wp x post := μ (x >>= fun a => pure (post a))`, which distributes over
-   `pure` and `bind` with equality. `MAlgOrdered.toWPMonad`
-   (`PolyFun.Control.Monad.Algebra.WP`) installs it as a core `WPMonad` together with its
-   `ExactWPMonad` instance; reasoning then happens on core's `wp`, under the equational
-   `simp` set of `PolyFun.Control.Monad.ExactWP`.
+## Main definitions
 
-Public credit / attribution:
-- Loom project: https://github.com/verse-lab/loom
-- POPL 2026 paper: "Foundational Multi-Modal Program Verifiers", Vladimir Gladshtein, George
-  Pîrlea, Qiyuan Zhao, Vitaly Kurin, and Ilya Sergey.
-  DOI: https://doi.org/10.1145/3776719
+- `MonadAlgebra`: a structure map `m α → α`, uniform in `α`.
+- `LawfulMonadAlgebra`: the structure map preserves `pure` and `bind`. For a lawful endomonad it
+  is a natural monad morphism from `m` to `Id`, and each component is an Eilenberg-Moore algebra
+  on `α`.
+- `MAlgOrdered`: an ordered monad algebra `μ : m l → l` into a complete lattice `l` that fixes
+  `pure` and is monotone under `bind`.
 
-The ordered monad algebra perspective (`MAlgOrdered`) in this file is adapted from Loom's
-`MonadAlgebras` development.
+## Main statements
+
+- `MAlgOrdered.μ_bind`: continuations with equal images under `μ` give binds with equal images.
+
+## Implementation notes
+
+`MAlgOrdered` has no globally registered instance. The structure map is a choice of semantics,
+not something a monad determines. See the section comment on ordered monad algebras.
+
+## References
+
+The ordered monad algebra perspective (`MAlgOrdered`) is adapted from the `MonadAlgebras`
+development of the Loom project (https://github.com/verse-lab/loom), described in the POPL 2026
+paper "Foundational Multi-Modal Program Verifiers" by Vladimir Gladshtein, George Pîrlea, Qiyuan
+Zhao, Vitaly Kurin, and Ilya Sergey (DOI: https://doi.org/10.1145/3776719).
 -/
 
 @[expose] public section
@@ -53,7 +63,9 @@ The class constrains neither `Functor.map` nor the monad laws, and allows `m : T
 When `m` is a lawful endomonad (`[LawfulMonad m]` with `v = u`), the family is moreover natural,
 hence a monad morphism `m → Id`, and each component is an Eilenberg-Moore algebra on `α`. -/
 class LawfulMonadAlgebra (m : Type u → Type v) [Monad m] [MonadAlgebra m] where
+  /-- The structure map sends `pure a` to `a`. -/
   monadAlg_pure {α : Type u} (a : α) : monadAlg (pure a : m α) = a
+  /-- Collapsing `ma`, applying `mb` and collapsing again agrees with collapsing `ma >>= mb`. -/
   monadAlg_bind {α β : Type u} (ma : m α) (mb : α → m β) :
     monadAlg (mb (monadAlg ma)) = monadAlg (ma >>= mb)
 
@@ -64,19 +76,23 @@ attribute [simp] monadAlg_pure monadAlg_bind
 /-! ## Ordered monad algebras
 
 There is deliberately no globally registered instance. The structure map `μ : m l → l` is a
-choice of semantics, not something a monad determines: on `FreeM P` it is a per-operation spec
-(`PFunctor.OpSpec.toMAlgOrdered` takes the spec and its monotonicity proof as arguments), and a
-downstream probabilistic carrier integrates against a chosen measure. Install the intended
-algebra locally or scoped at a verification boundary, and let core's transformer instances lift
-the derived interpretation. -/
+choice of semantics. On `PFunctor.FreeM P`, `PFunctor.OpSpec.toMAlgOrdered` in
+`PolyFun/PFunctor/Free/WP.lean` takes a per-operation specification and a proof of its
+monotonicity. The resulting algebra folds a program using that specification.
+For probabilistic semantics, `ExpectationWP.algebra` in
+`PolyFun/Control/Monad/Measure/Expectation.lean` integrates over successful outputs. Install
+the intended algebra locally or in a scope at a verification boundary. Core's transformer
+instances lift the derived interpretation. -/
 
 /-- An ordered monad algebra: a structure map into a complete lattice that fixes `pure` and is
-monotone under `bind`. It presents an exact weakest-precondition interpretation;
-see `MAlgOrdered.toWPMonad`. -/
+monotone under `bind`. For a lawful monad, `MAlgOrdered.toWPMonad` turns it into an exact
+weakest-precondition interpretation. -/
 class MAlgOrdered (m : Type u → Type v) (l : Type u) [Monad m] [CompleteLattice l] where
   /-- The ordered algebra's structure map, collapsing `m l` into a lattice element `l`. -/
   μ : m l → l
+  /-- The structure map fixes `pure x`. -/
   μ_pure : ∀ x : l, μ (pure x) = x
+  /-- If `μ (f a) ≤ μ (g a)` for every `a`, then `μ (x >>= f) ≤ μ (x >>= g)`. -/
   μ_bind_mono {α : Type u} :
     ∀ (f g : α → m l), (∀ a, μ (f a) ≤ μ (g a)) →
       ∀ x : m α, μ (x >>= f) ≤ μ (x >>= g)

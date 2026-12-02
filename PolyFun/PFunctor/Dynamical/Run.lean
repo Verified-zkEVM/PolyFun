@@ -10,38 +10,47 @@ public import PolyFun.PFunctor.Dynamical.Safety
 /-!
 # Running dynamical systems
 
-The run semantics of dynamical systems: finite and infinite orbits of a general
-`p`-system, and the classical input-driven semantics of Moore machines
-(Niu–Spivak §4.1: a Moore machine consumes a sequence of inputs, threading the
-state through its transition function and observing an output at each visited
-state).
+This file gives the run semantics of dynamical systems: finite and infinite orbits of a general
+`p`-system, and the classical input-driven semantics of Moore machines. A Moore machine consumes
+a sequence of inputs, threads the state through its transition function and observes an output
+at each visited state (Niu–Spivak [NS24], §4.1). An orbit records how a state evolves when one
+direction is chosen at each step. `PolyFun/PFunctor/Dynamical/Refinement.lean` translates runs
+of an implementation into runs of a specification.
 
-For a general `p`-system:
+## Main definitions
 
-* `DynSystem.Prefix` — a finite orbit: a chosen direction at each visited
-  state, with `Prefix.last` reading off the final state visited.
-* `DynSystem.Prefix.append` — join an orbit with an orbit from its last state.
-* `DynSystem.ReachableIn` — `n`-step reachability: some length-`n` finite
-  orbit connects the two states; `ReachableIn.add` composes it and
-  `ReachableIn.split` cuts it.
-* `DynSystem.Run` — an infinite orbit: the state at each time, the direction
-  chosen there, and the proof that states follow the transition; with
-  `Run.take` truncating to a `Prefix` and `Run.eventsUpTo` / `Run.ticketsUpTo`
-  reading off labels along the way.
-* `DynSystem.Run.RelUpTo` / `DynSystem.Run.Rel` — step-by-step matching of two
-  runs by a `StepRel`.
+* `PFunctor.DynSystem.Prefix`: a finite orbit with one chosen direction per step.
+  `Prefix.last` gives the final state. `Prefix.append` joins a prefix to one from its final state.
+* `PFunctor.DynSystem.ReachableIn`: `n`-step reachability, meaning some length-`n` finite orbit
+  connects the two states. `ReachableIn.add` composes it and `ReachableIn.split` cuts it.
+* `PFunctor.DynSystem.Run`: an infinite orbit, given by the state at each time, the direction
+  chosen there and the proof that the states follow the transition. `Run.take` truncates it to
+  a `Prefix`. `Run.eventsUpTo` and `Run.ticketsUpTo` read off events and tickets using the
+  corresponding maps from `PolyFun/PFunctor/Dynamical/Safety.lean`.
+* `PFunctor.DynSystem.Run.RelUpTo`: step-by-step matching of the first `n` steps of two runs
+  by a `StepRel`.
+* `PFunctor.DynSystem.Run.Rel`: step-by-step matching of two runs at every finite length.
+* `PFunctor.MooreMachine.run`: the final state after folding `MooreMachine.transition` over a
+  list of inputs.
+* `PFunctor.MooreMachine.trace`: the list of outputs observed along the way. As in the classical
+  Moore semantics, it has one more output than inputs and includes the initial output.
+* `PFunctor.MooreMachine.outputOn`: the final output after consuming a word.
+* `PFunctor.MooreMachine.stateStream`: the state at each time when the machine is driven by an
+  infinite input stream.
+* `PFunctor.DeterministicAutomaton.Accepts`: language membership for a Boolean automaton.
+* `PFunctor.MooreMachine.streamRun`, `PFunctor.Closed.iterateRun`: the input-stream and
+  closed-system orbits as generic `Run`s.
 
-For Moore machines and closed systems:
+## Main statements
 
-* `MooreMachine.run` — the final state after folding `MooreMachine.transition` over
-  a list of inputs.
-* `MooreMachine.trace` — the list of outputs observed along the way (classical
-  Moore semantics: one more output than inputs, including the initial output).
-* `MooreMachine.outputOn` — the final output after consuming a word.
-* `DeterministicAutomaton.Accepts` — language membership for a Boolean automaton.
-* `MooreMachine.streamRun` / `Closed.iterateRun` — the input-stream and
-  closed-system orbits as generic `Run`s, with `state_eq_stateStream` /
-  `state_eq_iterate` identifying every generic run with them.
+* `PFunctor.MooreMachine.state_eq_stateStream`: at each time, the state of a Moore run agrees
+  with the stream driven by the run's initial state and directions.
+* `PFunctor.Closed.state_eq_iterate`: at time `n`, the state of a closed run is the `n`-th
+  iterate of its initial state.
+
+## References
+
+Niu–Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -150,7 +159,7 @@ end Prefix
 /-! ## Reachability -/
 
 /-- `ReachableIn s n st st'`: the state `st'` is reachable from `st` in exactly
-`n` steps of the system `s` under some choice of directions — some length-`n`
+`n` steps of the system `s` under some choice of directions: some length-`n`
 finite orbit from `st` ends at `st'`. -/
 def ReachableIn (s : DynSystem S p) (n : ℕ) (st st' : S) : Prop :=
   ∃ pre : Prefix s st n, pre.last = st'
@@ -384,7 +393,7 @@ theorem run_append (m : MooreMachine S O I) (st : S) (is js : List I) :
 
 /-! ## Streams
 
-The behaviour of a Moore machine driven by an infinite stream of inputs
+The behavior of a Moore machine driven by an infinite stream of inputs
 `ins : ℕ → I`: the state visited at each time, the output observed there, and the
 identification with the finite `run` on every prefix. -/
 
@@ -420,6 +429,7 @@ variable {I : Type uI}
 def Accepts (a : DeterministicAutomaton Bool I) (w : List I) : Prop :=
   a.toMooreMachine.outputOn a.start w = true
 
+/-- Acceptance is decidable: it compares the final output with `true`. -/
 instance (a : DeterministicAutomaton Bool I) (w : List I) : Decidable (a.Accepts w) :=
   inferInstanceAs (Decidable (_ = true))
 
@@ -427,10 +437,10 @@ end DeterministicAutomaton
 
 /-! ## Input streams and iterates as generic runs
 
-A Moore machine's directions are the constant input set, so an input stream *is*
-a choice of direction at each time; a closed system's directions are trivial, so
-it has exactly one run from each state. The identifications below express the
-`stateStream` / `iterate` semantics as the generic `DynSystem.Run` orbits. -/
+The directions of a Moore machine are the constant input set, and an input stream is therefore
+a choice of direction at each time. A closed system has trivial directions and exactly one run
+from each state. The identifications below express the `stateStream` and `iterate` semantics
+as generic `DynSystem.Run` orbits. -/
 
 namespace MooreMachine
 
@@ -447,8 +457,9 @@ def streamRun (m : MooreMachine S O I) (st : S) (ins : ℕ → I) : DynSystem.Ru
 @[simp] theorem streamRun_dir (m : MooreMachine S O I) (st : S) (ins : ℕ → I) :
     (m.streamRun st ins).dir = ins := rfl
 
-/-- Every generic run of a Moore machine is the input-stream-driven state stream
-from its initial state: runs of Moore machines are exactly `streamRun`s. -/
+/-- The state at time `n` of a generic Moore run equals the state at time `n` of
+`MooreMachine.streamRun` with the same initial state and directions. Together with
+`MooreMachine.streamRun_dir`, this shows that the entire run equals that `streamRun`. -/
 theorem state_eq_stateStream (m : MooreMachine S O I) (run : DynSystem.Run m) (n : ℕ) :
     run.state n = m.stateStream run.initial run.dir n := by
   induction n with
@@ -469,8 +480,8 @@ def iterateRun (s : Closed S) (st : S) : DynSystem.Run s :=
 @[simp] theorem iterateRun_state (s : Closed S) (st : S) :
     (s.iterateRun st).state = s.iterate st := rfl
 
-/-- Every generic run of a closed system is the `iterate` of its initial state:
-closed systems run autonomously, so their runs are unique. -/
+/-- Every generic run of a closed system is the `iterate` of its initial state.
+Closed systems run autonomously, and their runs are therefore unique. -/
 theorem state_eq_iterate (s : Closed S) (run : DynSystem.Run s) (n : ℕ) :
     run.state n = s.iterate run.initial n := by
   induction n with

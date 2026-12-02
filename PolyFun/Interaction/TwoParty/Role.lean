@@ -7,11 +7,20 @@ Authors: Quang Dao
 module
 
 /-!
-# Sender / receiver roles
+# Sender and receiver roles
 
-`Interaction.Role` marks which side of a two-party protocol acts at each node.
-`Action` and `Dual` package the active/passive node shapes for the focal side
-and its environment; `interact` runs one round.
+This file defines the role type of two-party protocols. A role marks which side acts at a node:
+the sender chooses the move and the receiver observes it. Each role determines two node shapes,
+one for the focal party and one for its environment, and one round of interaction pairs them.
+
+## Main definitions
+
+* `Interaction.TwoParty.Role`: the two roles, `sender` and `receiver`.
+* `Interaction.TwoParty.Role.swap`: exchange sender and receiver.
+* `Interaction.TwoParty.Role.Action`: the node shape of the focal party for a given role.
+* `Interaction.TwoParty.Role.Dual`: the node shape of the environment for a given role.
+* `Interaction.TwoParty.Role.interact`: run one round by pairing an `Action` with the matching
+  `Dual`.
 -/
 
 public section

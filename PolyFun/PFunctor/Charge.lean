@@ -15,8 +15,8 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 # Charges on an interface
 
 A charge prices the calls of an interface `P` in a cost type `ω`: a call at position `a` costs
-`c a`. Throughout PolyFun a charge is the plain function `c : P.A → ω`; the cost of a program is a
-fold of its charge (`PolyFun.PFunctor.Free.Cost`).
+`c a`. A charge is the plain function `c : P.A → ω`. The worst-case cost of a program folds
+its charge over the program (`PFunctor.FreeM.cost` in `PolyFun/PFunctor/Free/Cost/Value.lean`).
 
 As a polynomial map, a charge is a lens into the constant polynomial `C ω`, whose positions are the
 prices and which has no directions to answer: `Lens.toConst c`, and every such lens has this form
@@ -28,10 +28,24 @@ A charge read off events instead of positions, `e : P.Idx → ω`, prices a call
 answer. `TraceList.charge e` extends it additively to the event traces of `PolyFun.PFunctor.Trace`.
 
 Some costs are not additive. `TraceList.freshCharge w K t` charges each position of `t` outside
-`K` once, however often it is called: the weighted count of distinct new queries, as charged by
-lazily cached oracles. It is subadditive under concatenation (`freshCharge_mul_le`), at most the
-additive charge (`freshCharge_le_charge`), and antitone in the set of known positions
-(`freshCharge_antitone`).
+`K` once, however often it is called. A cache that starts with answers at `K` incurs this
+charge if it forwards only the first call at each uncached position and stores that answer.
+For canonically ordered costs, the charge is subadditive under concatenation
+(`freshCharge_mul_le`), at most the additive charge (`freshCharge_le_charge`), and antitone in
+the set of known positions (`freshCharge_antitone`).
+
+## Main definitions
+
+- `PFunctor.TraceList.charge`: the additive charge of an event trace.
+- `PFunctor.TraceList.freshCharge`: the charge of the distinct positions of a trace outside a
+  known set.
+
+## Main statements
+
+- `PFunctor.Lens.toConst_comp`: pulling a charge back along a lens is lens composition.
+- `PFunctor.Lens.sumPair_toConst`: the charge on a sum of interfaces is the copairing.
+- `PFunctor.TraceList.freshCharge_mul_le`: the fresh charge is subadditive under concatenation.
+- `PFunctor.TraceList.freshCharge_le_charge`: the fresh charge is at most the additive charge.
 -/
 
 @[expose] public section

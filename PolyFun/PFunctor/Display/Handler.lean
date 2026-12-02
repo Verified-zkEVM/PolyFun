@@ -22,10 +22,38 @@ implements every operation of `P` as a `Q`-program, then
 `Display.Handler S T f` implements every displayed position of `S` as
 displayed data over that program, using the target display `T`.
 
-This is the intrinsic PolyFun form of the paper's dependent-polynomial
-morphism. It is named after the existing `FreeM.liftM` handler API rather than
-introducing a paper-specific arrow alias. `Display.liftM` is its free extension,
-and `Handler.comp` is displayed Kleisli composition.
+`Display.Handler` is the PolyFun form of the morphisms of dependent polynomials in
+Aberlé [Abe26]. Its name follows the `FreeM.liftM` handler API; the file defines no separate
+arrow notation. `Display.liftM` is its free extension, and `Handler.comp` is displayed Kleisli
+composition.
+
+## Main definitions
+
+* `PFunctor.Display.Handler`: a displayed handler over a free-monad handler `f`.
+* `PFunctor.Display.liftM`: the extension of a displayed handler over displayed free programs.
+* `PFunctor.Display.Handler.id`, `PFunctor.Display.Handler.comp`: the identity displayed
+  handler and displayed Kleisli composition.
+* `PFunctor.Display.Handler.transport`: transport of a displayed handler along an equality of
+  base handlers.
+
+## Main statements
+
+* `PFunctor.Display.liftM_id`, `PFunctor.Display.liftM_bind`, `PFunctor.Display.liftM_comp`:
+  `liftM` respects the identity, substitution and composition, after transport along the
+  base-tree laws.
+* `PFunctor.Display.Handler.id_comp`, `PFunctor.Display.Handler.comp_id`,
+  `PFunctor.Display.Handler.comp_assoc`: the category laws of displayed handlers, over the
+  category laws of base handlers.
+
+## Implementation notes
+
+The category laws are stated after transport along the base-handler laws
+`PFunctor.Handler.id_comp`, `PFunctor.Handler.comp_id` and `PFunctor.Handler.comp_assoc`.
+Transport keeps the `Type`-valued displayed data; it does not truncate them to propositions.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -37,7 +65,11 @@ namespace Display
 
 variable {P : PFunctor.{uA, uB}}
 
-/-- A displayed implementation of a free-monad handler.
+/-- A displayed implementation of a free-monad handler `f`.
+
+For each operation `a` of `P` and displayed position `c : S.position a`, it gives displayed
+data over the program `f a`. Each node carries a position of `T` with displayed children, and
+each leaf with answer `b` carries an element of `S.direction a c b`.
 
 The source and target response universes are independent. In composition,
 only the source and intermediate interfaces must share a response universe;
@@ -422,8 +454,9 @@ theorem liftM_comp
 
 namespace Handler
 
-/-- Left identity for displayed handler composition, stated pointwise with
-the base handler's right-unit equality made explicit. -/
+/-- Left identity for displayed handler composition, stated pointwise: composing with the
+identity displayed handler returns `first a c`, after transport along the base equality that
+the identity handler leaves the program `f a` unchanged. -/
 theorem id_comp_apply
     {Q : PFunctor.{uA', uB}}
     {S : Display.{uA, uB, uC, uD} P}
@@ -521,7 +554,8 @@ theorem transport_apply
   cases h
   rfl
 
-/-- Displayed left identity over the ordinary handler left-unit law. -/
+/-- Displayed left identity: `(Handler.id T).comp first` is `first`, after transport along
+the base law `PFunctor.Handler.id_comp`. -/
 theorem id_comp
     {Q : PFunctor.{uA', uB}}
     {S : Display.{uA, uB, uC, uD} P}
@@ -536,7 +570,8 @@ theorem id_comp
     (FreeM.liftM_lift_eq_self (f operation))]
   exact id_comp_apply first operation displayedPosition
 
-/-- Displayed right identity over the ordinary handler right-unit law. -/
+/-- Displayed right identity: `first.comp (Handler.id S)` is `first`, after transport along
+the base law `PFunctor.Handler.comp_id`. -/
 theorem comp_id
     {Q : PFunctor.{uA', uB'}}
     {S : Display.{uA, uB, uC, uD} P}
@@ -551,7 +586,8 @@ theorem comp_id
     (FreeM.liftM_lift f operation)]
   exact comp_id_apply first operation displayedPosition
 
-/-- Displayed associativity over ordinary handler associativity. -/
+/-- Displayed associativity: the two bracketings of a triple composite agree, after
+transport along the base law `PFunctor.Handler.comp_assoc`. -/
 theorem comp_assoc
     {Q : PFunctor.{uA', uB}} {R : PFunctor.{uA'', uB}} {V : PFunctor.{uA''', uB'}}
     {S : Display.{uA, uB, uC, uD} P}

@@ -15,35 +15,38 @@ For a lawful monad `M`, the polynomial `dirMonad M P` has the positions of `P` a
 `a`, the computations `M (P.B a)` as directions. On the category of lenses `dirMonad M` is a
 comonad: the counit sends a direction to `pure` of it and the comultiplication sends a computation
 of computations to its join. A lens `dirMonad M P ⇆ Q` is a forward map on positions with a
-backward map sending a direction of `Q` to a computation in `M` of a direction of `P`, so the
-co-Kleisli category of `dirMonad M` is the category of lenses with `M`-valued backward maps, whose
-composite binds the backward maps. This construction is folklore; Smithe (*Mathematical
+backward map sending a direction of `Q` to a computation in `M` of a direction of `P`. The
+co-Kleisli category of `dirMonad M` is therefore the category of lenses with `M`-valued backward
+maps, whose composite binds the backward maps. This construction is folklore; Smithe (*Mathematical
 Foundations for a Compositional Account of the Bayesian Brain*, thesis, Oxford, 2022,
 Remark 6.2.19) attributes it to Spivak.
 
 At `M := Multiset` the comonad is the multiset exponential `bang`. The Seely isomorphisms and the
 commutative comonoid structure of `bang` use the additive structure of multisets, which a general
 monad does not have. The weighted exponential `bangW` has finitely supported weightings as
-directions; `Finsupp` has no `Monad` instance, so `bangW` is not an instance of this construction.
+directions. Because `Finsupp` has no `Monad` instance in Mathlib, `bangW` is not an instance of
+this construction.
 
 Since `M : Type uB → Type uB`, the directions of `P` and of `dirMonad M P` lie in the same
 universe `uB`; the lenses below therefore relate polynomials whose directions lie in `uB`.
 
 ## Main definitions
 
-* `dirMonad` — the polynomial of `M`-computations of directions;
-* `Lens.dirMonadMap`, `Lens.dirMonadCounit`, `Lens.dirMonadComult` — its action on lenses, counit
-  and comultiplication;
-* `LensCat.dirMonadFunctor`, `LensCat.dirMonadComonad` — the comonad on `LensCat`;
-* `LensCat.dirMonadMultisetIso` — the isomorphism of comonads `dirMonadComonad Multiset ≅
+* `PFunctor.dirMonad`: the polynomial of `M`-computations of directions.
+* `PFunctor.Lens.dirMonadMap`, `PFunctor.Lens.dirMonadCounit`, `PFunctor.Lens.dirMonadComult`: its
+  action on lenses, counit and comultiplication.
+* `PFunctor.LensCat.dirMonadFunctor`, `PFunctor.LensCat.dirMonadComonad`: the comonad on
+  `PFunctor.LensCat`.
+* `PFunctor.LensCat.dirMonadMultisetIso`: the isomorphism of comonads `dirMonadComonad Multiset ≅
   bangComonad`.
 
-## Main results
+## Main statements
 
-* `Lens.dirMonadMap_id`, `Lens.dirMonadMap_comp`, `Lens.dirMonadCounit_natural`,
-  `Lens.dirMonadComult_natural`, `Lens.dirMonadCounit_comult`, `Lens.dirMonadMap_counit_comult`,
-  `Lens.dirMonadComult_coassoc` — the comonad laws;
-* `Lens.dirMonad_cokleisli_comp` — the co-Kleisli composite binds the backward maps.
+* `PFunctor.Lens.dirMonadMap_id`, `PFunctor.Lens.dirMonadMap_comp`,
+  `PFunctor.Lens.dirMonadCounit_natural`, `PFunctor.Lens.dirMonadComult_natural`,
+  `PFunctor.Lens.dirMonadCounit_comult`, `PFunctor.Lens.dirMonadMap_counit_comult`,
+  `PFunctor.Lens.dirMonadComult_coassoc`: the comonad laws.
+* `PFunctor.Lens.dirMonad_cokleisli_comp`: the co-Kleisli composite binds the backward maps.
 -/
 
 @[expose] public section

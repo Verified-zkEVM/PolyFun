@@ -12,14 +12,37 @@ import Mathlib.Analysis.SpecificLimits.Basic
 /-!
 # Retrying a stateful Boolean trial
 
-A resumption repeats one request until the answer is true. A trial kernel jointly samples
-its answer and the private state for the next trial. Bounding the conditional retry mass
-in every invariant state bounds the probability of needing more trials and the expected
-cost already incurred. The current trial pays its charge even if its kernel loses mass.
+The resumption `Retry.tree` repeats one request until the answer is true. A trial kernel samples
+the Boolean answer jointly with the private state for the next trial. The retry mass in a state
+`s` is `K s {z | z.1 = false}`, the probability that the trial from `s` asks for another trial.
+Suppose a retry from an invariant state almost surely reaches an invariant state. Then bounding
+the retry mass in every invariant state bounds the probability of needing more trials and the
+expected charge. The current trial pays its charge even if its kernel loses mass.
 
-The geometric cost bound from a retry-mass bound holds for every trial kernel. Its form stated
-through a lower bound on success assumes a subprobability kernel. Almost-sure success assumes a
-Markov trial kernel, which returns an answer with total probability one.
+The geometric bound on the charge from a retry-mass bound holds for every trial kernel. The form
+stated through a lower bound on success assumes a subprobability kernel. Almost-sure success
+assumes a Markov trial kernel, which returns an answer with total probability one.
+
+## Main definitions
+
+* `PFunctor.Resumption.Retry.tree`: request a trial until the answer is true.
+* `PFunctor.Resumption.Retry.observe`: the expected charge and terminal value of at most `n`
+  trials, by recursion.
+* `PFunctor.Resumption.Retry.Preserves`: a retry from an invariant state reaches an invariant
+  state almost surely.
+
+## Main statements
+
+* `PFunctor.Resumption.Retry.expectedCharge_tree`: the expected charge of `tree` is the supremum
+  of the finite observations with zero cutoff credit.
+* `PFunctor.Resumption.Retry.expectedCharge_tree_le_div_of_retry_mass_le`: under the preserved
+  invariant, retry mass at most `1 - p` with `p ≤ 1` and charge at most `C` per trial give
+  expected incurred charge at most `C / p`.
+* `PFunctor.Resumption.Retry.expectedCharge_tree_le_div`: for a subprobability kernel, success
+  mass at least `p` on invariant states gives the same `C / p` bound on charge.
+* `PFunctor.Resumption.Retry.expectedCharge_tree_success`: from an invariant state, a Markov
+  kernel that preserves the invariant on retries and has success probability at least `p > 0`
+  on invariant states succeeds eventually with probability one.
 -/
 
 public section
@@ -43,6 +66,8 @@ private theorem corec_true : corec step true = pure () := by
   apply eq_of_dest_eq
   simp [step]
 
+/-- One unfolding of `tree`: a trial, followed by `pure ()` on success and `tree` again
+otherwise. -/
 theorem tree_eq_query : tree = query () (fun b : Bool => if b then pure () else tree) := by
   apply eq_of_dest_eq
   simp only [tree, dest_corec, dest_query, step, Sum.map_inr, Sum.inr.injEq]
@@ -64,10 +89,12 @@ variable {S : Type*} [MeasurableSpace S]
 @[simp] theorem observe_zero (K : Kernel S (Bool × S)) (c : S → ℝ≥0∞)
     (done cut : ℝ≥0∞) (s : S) : observe K c done cut 0 s = cut := rfl
 
+/-- One more trial pays its charge and integrates the next observation over the kernel. -/
 theorem observe_succ (K : Kernel S (Bool × S)) (c : S → ℝ≥0∞) (done cut : ℝ≥0∞)
     (n : ℕ) (s : S) : observe K c done cut (n + 1) s =
       c s + ∫⁻ z, (if z.1 then done else observe K c done cut n z.2) ∂K s := rfl
 
+/-- A finite observation is measurable in the state when the charge is. -/
 theorem measurable_observe (K : Kernel S (Bool × S)) {c : S → ℝ≥0∞} (hc : Measurable c)
     (done cut : ℝ≥0∞) (n : ℕ) : Measurable (observe K c done cut n) := by
   induction n with
@@ -173,8 +200,8 @@ private theorem success_add_tail (K : Kernel S (Bool × S)) [IsMarkovKernel K] (
     · exact Measurable.ite (measurable_fst (measurableSet_singleton true)) measurable_const
         ((measurable_observe K measurable_const 1 0 n).comp measurable_snd)
 
-/-- For a Markov trial kernel, a uniform bound `q < 1` on the conditional retry mass gives
-eventual success of mass one. -/
+/-- For a Markov kernel that preserves the invariant on retries, a uniform retry-mass bound
+`q < 1` on invariant states gives eventual success with mass one from each invariant state. -/
 private theorem iSup_success_eq_one [IsMarkovKernel K] (hI : Preserves K I)
     (hq : ∀ s, I s → K s {z | z.1 = false} ≤ q) (hq' : q < 1) (s : S) (hs : I s) :
     (⨆ n, observe K 0 1 0 n s) = 1 := by

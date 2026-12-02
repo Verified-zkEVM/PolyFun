@@ -13,22 +13,36 @@ public import PolyFun.PFunctor.Lens.Basic
 The parallel product `⊗` with unit `y` is a symmetric monoidal structure on lenses (Niu–Spivak
 §3.10, p. 65), and the composition product `◃` with unit `y` is a monoidal structure
 (Niu–Spivak §6.1–§6.3, pp. 177–213). This file states the coherence laws for the structural
-lenses of `Lens/Basic.lean` at independent universes:
-
-* for `⊗`: `tensorAssoc_pentagon`, `tensor_triangle`, `tensorComm_natural`,
-  `tensorComm_comp_tensorComm`, `tensorComm_hexagon_forward`, and `tensorComm_hexagon_reverse`;
-* for `◃`: `compAssoc_natural`, `compY_natural`, `yComp_natural`, `compAssoc_pentagon`, and
-  `comp_triangle`.
-
-The naturality of the `⊗` associator and unitors is in `Lens/Basic.lean`. Every law holds
-definitionally. Unitor naturality across universes compares the two copies of `y` along
-`unitComparison`.
+lenses of `Lens/Basic.lean` at independent universes. The naturality of the `⊗` associator and
+unitors is in `Lens/Basic.lean`. Every law holds definitionally. Unitor naturality across
+universes compares the two copies of `y` along `unitComparison`.
 
 The composition product of polynomials is the composite of their actions:
 `Obj.compEquiv : (P ◃ Q).Obj X ≃ P.Obj (Q.Obj X)` (Prop 6.2, p. 178), and `◃ₗ` acts as the
-horizontal composite of natural transformations (`Obj.compEquiv_mapObj_compMap`).
-`Lens.Equiv.compCongr` composes lens equivalences, and `Lens.Equiv.compNthAdd` splits a
-composition power, `P ◃^ (m + l) ≃ₗ P ◃^ l ◃ P ◃^ m`.
+horizontal composite of natural transformations.
+
+## Main definitions
+
+* `PFunctor.Lens.Equiv.compCongr`: the composition product of two lens equivalences.
+* `PFunctor.Lens.Equiv.compNthAdd`: the splitting `P ◃^ (m + l) ≃ₗ P ◃^ l ◃ P ◃^ m` of a
+  composition power.
+* `PFunctor.Obj.compEquiv`: the action of `P ◃ Q` as the composite of the actions.
+
+## Main statements
+
+* `PFunctor.Lens.tensorAssoc_pentagon`, `PFunctor.Lens.tensor_triangle`,
+  `PFunctor.Lens.tensorComm_natural`, `PFunctor.Lens.tensorComm_comp_tensorComm`,
+  `PFunctor.Lens.tensorComm_hexagon_forward`, `PFunctor.Lens.tensorComm_hexagon_reverse`: the
+  symmetric monoidal laws for `⊗`.
+* `PFunctor.Lens.compAssoc_natural`, `PFunctor.Lens.compY_natural`,
+  `PFunctor.Lens.yComp_natural`, `PFunctor.Lens.compAssoc_pentagon`,
+  `PFunctor.Lens.comp_triangle`: the monoidal laws for `◃`.
+* `PFunctor.Obj.compEquiv_mapObj_compMap`: `◃ₗ` acts as the horizontal composite of natural
+  transformations.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

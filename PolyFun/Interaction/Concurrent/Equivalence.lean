@@ -13,30 +13,43 @@ public import PolyFun.Interaction.Concurrent.MutualSafetyRefinement
 /-!
 # Common concurrent equivalence notions
 
-This file packages the mutual-refinement-based equivalence notions that are most
-useful in practice.
+A mutual safety refinement (`Interaction.Concurrent.Refinement.MutualSafetyRefinement`) can use
+any step relation. Protocol work usually needs one of a few standard comparisons of two systems:
+the same controller at each step, the same controller path, the same external event trace, the
+same fairness tickets, or the same observations for a chosen party. This file names each of
+these as an equivalence of closed-world safety specifications
+(`Interaction.Concurrent.Process.SafetySpec`), gives its `refl`, `symm` and `trans` operations,
+and proves that the forward direction preserves the compared data on every finite run prefix.
+Transitivity of trace and ticket equivalence goes through one shared event or ticket map on the
+middle system, which makes the compared label type explicit.
 
-The underlying `Refinement.MutualSafetyRefinement` API is intentionally general: it can
-talk about any step relation whatsoever. For actual protocol work, however, one
-usually wants a smaller family of standard questions:
+## Main definitions
 
-* do the two systems expose the same controller at each step?
-* do they expose the same full controller path?
-* do they produce the same external event trace?
-* do they preserve the same fairness tickets?
-* does a chosen party observe the same thing in both systems?
+* `Interaction.Concurrent.Equivalence.Controller`: mutual safety refinement that preserves the
+  current controller of each step.
+* `Interaction.Concurrent.Equivalence.ControllerPath`: mutual safety refinement that preserves
+  the controller path of each step.
+* `Interaction.Concurrent.Equivalence.Trace`: mutual safety refinement that preserves the event
+  label of each step.
+* `Interaction.Concurrent.Equivalence.Ticket`: mutual safety refinement that preserves the ticket
+  of each step.
+* `Interaction.Concurrent.Equivalence.Observation`: mutual safety refinement that preserves one
+  party's packed observations at each step.
 
-This file packages exactly those questions as named equivalence notions,
-provides their `refl`, `symm`, and `trans` operations, and records the immediate
-preservation lemmas for finite run prefixes. Trace and ticket transitivity use
-one shared map on the intermediate system, making the compared observation
-type explicit rather than hiding a change of representation.
+## Main statements
 
-Each `*_eq` preservation lemma is a thin equivalence-level wrapper around the
-generic simulation-level `DynSystem.ForwardSimulation.*_mapRun`, specialized at
-`equiv.forth`. Keeping the packaged form lets protocol proofs transport
-observations directly from an equivalence without first projecting a forward
-simulation.
+* `Interaction.Concurrent.Equivalence.Trace.eventsUpTo_eq`: trace-equivalent systems have the
+  same event labels on every finite prefix of a run and its forward simulation from a related
+  starting state.
+* `Interaction.Concurrent.Equivalence.Observation.observationsUpTo_eq`: the same simulation
+  comparison for the chosen party's packed observations.
+
+## Implementation notes
+
+Each `*_eq` lemma specializes the refinement lemma
+`Interaction.Concurrent.Refinement.SafetyRefinement.*UpTo_mapRun` to `equiv.forth`. The
+equivalence-level form lets a protocol proof transport observations from an equivalence without
+first projecting a forward simulation.
 -/
 
 public section

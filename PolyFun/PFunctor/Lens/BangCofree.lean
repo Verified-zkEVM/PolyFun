@@ -13,35 +13,46 @@ public import Mathlib.Algebra.Group.Ext
 # Comonoids for the parallel product and the cofreeness of `bang`
 
 A comonoid for the parallel product `⊗` in the category of lenses is a family of monoids on the
-directions. The comultiplication `Q ⇆ Q ⊗ Q` has the diagonal as forward map, by the counit laws,
-so its backward map is a binary operation on the directions at each position; the backward map of
-the counit `Q ⇆ y` chooses a direction at each position, and the comonoid laws are the monoid
-laws. The comonoid is commutative exactly when every monoid is.
+directions. By the counit laws, the comultiplication `Q ⇆ Q ⊗ Q` has the diagonal as forward
+map. Its backward map is therefore a binary operation on the directions at each position.
+The backward map of the counit `Q ⇆ y` chooses the unit at each position. The comonoid laws
+give the monoid laws, and the comonoid is commutative exactly when every monoid is.
 
-The exponential `bang P` with its counit (dereliction) is the cofree commutative `⊗`-comonoid on
-`P`: a lens `f : Q ⇆ P` out of a commutative comonoid `Q` factors uniquely through the counit by a
-comonoid morphism `Q ⇆ bang P`, whose backward map sends a multiset of directions of `P` to the
-sum of their images under `f`. This is Lafont's characterisation of the exponential of linear
-logic as the cofree commutative comonoid (Lafont, *Logiques, catégories et machines*, thesis,
-Paris 7, 1988).
+The exponential `bang P` from `PolyFun/PFunctor/Lens/Bang.lean` is the cofree commutative
+`⊗`-comonoid on `P`, as in Lafont's characterization of the linear exponential. A lens
+`f : Q ⇆ P` out of a commutative comonoid `Q` factors through dereliction by a unique
+comonoid morphism `Q ⇆ bang P`. Its backward map applies the backward map of `f` to each
+element of the input multiset and sums the results. The cofree construction takes `P` and
+`Q` in the same position and direction universes.
 
 ## Main definitions
 
-* `TensorCat.comonAdd`, `TensorCat.comonZero` — the operation and unit on the directions of a
-  `⊗`-comonoid;
-* `TensorCat.comonAddMonoid`, `TensorCat.comonAddCommMonoid` — the monoids they form;
-* `TensorCat.comonObjOfAddMonoid` — the `⊗`-comonoid of a family of monoids on the directions;
-* `TensorCat.comonObjEquiv` — `⊗`-comonoid structures on `Q` are families of monoids on the
-  directions of `Q`;
-* `TensorCat.bangLift` — the comonoid morphism into `bang P` induced by a lens into `P`.
+* `PFunctor.TensorCat.comonAdd`, `PFunctor.TensorCat.comonZero`: the operation and unit on the
+  directions of a `⊗`-comonoid.
+* `PFunctor.TensorCat.comonAddMonoid`, `PFunctor.TensorCat.comonAddCommMonoid`: the monoids they
+  form.
+* `PFunctor.TensorCat.comonObjOfAddMonoid`: the `⊗`-comonoid of a family of monoids on the
+  directions.
+* `PFunctor.TensorCat.comonObjEquiv`: `⊗`-comonoid structures on `Q` are families of monoids on the
+  directions of `Q`.
+* `PFunctor.TensorCat.bangLift` lifts a lens into `P` from a commutative comonoid.
+* `PFunctor.TensorCat.isComonHom_bangLift` supplies the comonoid morphism laws for that lift.
+* `PFunctor.TensorCat.isComonHom_bangMap` makes the exponential of a lens a comonoid morphism.
 
-## Main results
+## Main statements
 
-* `TensorCat.comul_toFunA` — the comultiplication of a `⊗`-comonoid is the diagonal on positions;
-* `TensorCat.isCommComonObj_iff` — the comonoid is commutative iff each monoid is commutative;
-* `TensorCat.isComonHom_bangMap` — the exponential of a lens is a comonoid morphism;
-* `TensorCat.bangCounit_comp_bangLift`, `TensorCat.isComonHom_bangLift`,
-  `TensorCat.eq_bangLift`, `TensorCat.bang_cofree` — the cofree commutative comonoid.
+* `PFunctor.TensorCat.comul_toFunA`: the comultiplication of a `⊗`-comonoid is the diagonal on
+  positions.
+* `PFunctor.TensorCat.isCommComonObj_iff`: the comonoid is commutative iff each monoid is
+  commutative.
+* `PFunctor.TensorCat.bangCounit_comp_bangLift` recovers the original lens after dereliction.
+* `PFunctor.TensorCat.eq_bangLift` says that every comonoid morphism lifting that lens is the
+  constructed lift.
+* `PFunctor.TensorCat.bang_cofree` gives existence and uniqueness of the lift.
+
+## References
+
+Lafont, *Logiques, catégories et machines*, thesis, Paris 7, 1988.
 -/
 
 @[expose] public section

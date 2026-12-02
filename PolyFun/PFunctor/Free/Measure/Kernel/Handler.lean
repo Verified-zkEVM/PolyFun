@@ -12,26 +12,38 @@ public import PolyFun.PFunctor.Free.Measure
 /-!
 # Constructions of kernel handlers
 
-A kernel handler samples each operation's answer together with a successor state, and
-`PFunctor.FreeM.runKernel` extends it to whole programs. This module gives the constructions that
-relate kernel handlers to PolyFun's other handlers and to the measure fold:
+A kernel handler (`PFunctor.KernelHandler`, defined in
+`PolyFun/PFunctor/Free/Measure/Kernel.lean`) draws each operation's answer together with a
+successor state, and `PFunctor.FreeM.runKernel` extends it to whole programs. This file builds
+kernel handlers from free handlers, from deterministic stateful steps and from answer measures,
+and computes the runs they give. It thereby relates the kernel semantics to the other handlers
+and to the measure fold `PFunctor.FreeM.measureFold`.
 
-* `KernelHandler.comap impl h` runs each operation of `P` as the program `h a` over `Q` under
-  `impl`. Interpreting a simulated program is interpreting the source under the pulled-back
-  handler (`runKernel_comap`), and pulling back along two free handlers in turn is pulling back
-  along their composite (`KernelHandler.comap_comap`).
-* `KernelHandler.ofFun step` is the Dirac kernel handler of a measurable deterministic stateful
-  step. Its run is the Dirac mass at the deterministic run (`runKernel_ofFun`).
-* Markov operation kernels give a Markov program kernel
-  (`runKernel.instIsMarkovKernel`).
-* `KernelHandler.ofMeasure ν` is the stateless kernel handler of answer measures. Its run is the
-  measure fold paired with the unit state (`runKernel_ofMeasure`), so the kernel and measure
-  interpretations agree.
-
-Instances record which constructions give Markov or subprobability operation kernels, so instance
-search sees through them to whole programs. `ofFun` is Markov. `ofMeasure` is Markov under
+Instances record which constructions give Markov or subprobability operation kernels, and instance
+search carries these properties to whole programs. `ofFun` is Markov. `ofMeasure` is Markov under
 probability answer measures and a subprobability kernel under subprobability answer measures.
 `comap` keeps both properties of the handler it pulls back.
+
+## Main definitions
+
+* `PFunctor.KernelHandler.comap impl h`: run each operation `a` of `P` as the program `h a` over
+  `Q` under `impl`.
+* `PFunctor.KernelHandler.ofFun step`: the Dirac kernel handler of a measurable deterministic
+  stateful step, with `PFunctor.FreeM.runFun step` the deterministic run.
+* `PFunctor.KernelHandler.ofMeasure ν`: the stateless kernel handler of answer measures `ν`.
+
+## Main statements
+
+* `PFunctor.FreeM.runKernel_comap`: running a program simulated by a free handler is running the
+  source program under the pulled-back kernel handler.
+* `PFunctor.KernelHandler.comap_comap`: pulling back along two free handlers in turn is pulling
+  back along their composite.
+* `PFunctor.FreeM.runKernel_ofFun`: the run of `ofFun step` is the Dirac mass at the
+  deterministic run.
+* `PFunctor.FreeM.runKernel_ofMeasure`: for countable, discrete answer spaces with measurable
+  singletons, the run of `ofMeasure ν` pairs the measure fold's output with the unit state.
+* `PFunctor.FreeM.runKernel.instIsMarkovKernel`: Markov operation kernels give a Markov program
+  kernel.
 -/
 
 @[expose] public section

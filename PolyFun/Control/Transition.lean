@@ -15,7 +15,23 @@ One transition either returns a result or supplies the next state. Each call to
 the transition function consumes one unit of fuel, including the call reporting
 termination. Exhausted fuel retains the exact state and is not an error or a
 claim of divergence. Result types, including any language-specific errors, are
-parameters of this interface.
+parameters of this interface. A user needs it to run a small-step interpreter with a fuel bound
+and to relate bounded runs to terminating executions.
+
+## Main definitions
+
+* `Control.Transition`: a deterministic transition `S → R ⊕ S`.
+* `Control.Transition.run`: run with a fuel bound, returning a result or the residual state.
+* `Control.Transition.Executes`: an inductive derivation that execution terminates with a result.
+* `Control.Transition.Terminates`: some fuel bound makes `run` return the result.
+
+## Main statements
+
+* `Control.Transition.run_add`: running with `n + m` fuel is running with `n` and resuming the
+  residual with `m`.
+* `Control.Transition.executes_iff_terminates`: the inductive and the fuel-bounded descriptions
+  of termination agree.
+* `Control.Transition.Executes.unique`: a terminating execution has a unique result.
 -/
 
 public section
@@ -62,7 +78,7 @@ inductive Executes : S → R → Prop where
 @[expose] def Terminates (state : S) (result : R) : Prop :=
   ∃ fuel, run next fuel state = .inl result
 
-/-- Inductive execution and finite successful chunks describe the same behavior. -/
+/-- A state executes to a result exactly when some fuel bound makes `run` return that result. -/
 theorem executes_iff_terminates (state : S) (result : R) :
     Executes next state result ↔ Terminates next state result := by
   constructor

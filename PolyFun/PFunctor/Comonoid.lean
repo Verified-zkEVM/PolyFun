@@ -12,33 +12,58 @@ public import Mathlib.CategoryTheory.Category.Basic
 /-!
 # Comonoids in the composition-monoidal category
 
-Following Niu–Spivak, *Polynomial Functors* (§7.1, Def 7.14), a **comonoid** in
+Following Niu and Spivak [NS24] (§7.1, Definition 7.14), a **comonoid** in
 the monoidal category `(Poly, ◃, y)` is a carrier `c : PFunctor` with a counit
 `ε : c ⇆ y` and a comultiplication `δ : c ⇆ c ◃ c` satisfying counitality and
-coassociativity. By the Ahman–Uustalu theorem (Niu–Spivak Thm 7.28), comonoids in
-`Poly` correspond to small categories: `c.A` is the objects, the directions are the
+coassociativity. By the theorem of Ahman and Uustalu [AU16] ([NS24], Theorem 7.28), comonoids
+in `Poly` correspond to small categories: `c.A` is the objects, the directions are the
 outgoing morphisms, `ε` picks the identities, and `δ` is composition.
 `PFunctor/Comonoid/Category.lean` extracts the category of a comonoid.
 
 Counitality and coassociativity are lens equations, phrased through the unitor and
 associator equivalences `compY` / `yComp` / `compAssoc` (`PFunctor.Lens.Equiv`).
 A comonoid is *data*, not a predicate: one carrier can admit many comonoid
-structures (Niu–Spivak Ex 7.39), so the laws are fields, not a `Prop`-class.
+structures ([NS24], Exercise 7.39). The laws are therefore fields, not a `Prop`-class.
 
 The primary instance is the **state comonoid** `stateComonoid S` on the
-self-monomial `S y^S` (Niu–Spivak Ex 6.44 / 7.19): the contractible groupoid on
-the state set `S`, whose comultiplication is the transition lens `Lens.fixState`
-(`δ = (id, tgt, run)`) and whose counit is the stay-put self-loop. `comulN`
+self-monomial `S y^S` ([NS24], Examples 6.44 and 7.19). It is the contractible groupoid on
+the state set `S`. Its comultiplication is the transition lens `Lens.fixState`
+(`δ = (id, tgt, run)`), and its counit is the stay-put self-loop. `comulN`
 packages the canonical `n`-fold comultiplication `δ^{(n)} : c ⇆ c^{◃n}`
-(Niu–Spivak Prop 7.20) — the comonoid data underneath the `n`-step run `Run_n`
-(`PFunctor.DynSystem.nStep`).
+([NS24], Proposition 7.20). The `n`-step run of a dynamical system,
+`PFunctor.DynSystem.nStep`, is the state comonoid's `comulN` followed by the `n`-fold
+composition power of the system's lens.
 
-The layer is kept à-la-carte (explicit lens laws) rather than routed through a
-`MonoidalCategory (Poly, ◃, y)` instance, matching the rest of PolyFun's
-monoidal machinery. The carrier's position and direction universes are
+## Main definitions
+
+* `PFunctor.Comonoid`: a comonoid for `◃`, with its counit, comultiplication and laws.
+* `PFunctor.Comonoid.Hom`: a comonoid morphism (retrofunctor), with `PFunctor.Comonoid.Hom.id`
+  and `PFunctor.Comonoid.Hom.comp`, and the `Category` instance on comonoids.
+* `PFunctor.Comonoid.comulN`: the `n`-fold comultiplication `c ⇆ compNth c n`.
+* `PFunctor.Comonoid.IsStateSystem`: every object has exactly one morphism to each object.
+* `PFunctor.stateComonoid`: the state comonoid on `S y^S`.
+* `PFunctor.Comonoid.Hom.ofStateLens`: the retrofunctor of a very-well-behaved state lens.
+* `PFunctor.Comonoid.Hom.stateLensEquiv`: retrofunctors between state comonoids are
+  equivalent to very-well-behaved state lenses.
+
+## Main statements
+
+* `PFunctor.Comonoid.Hom.map_comulN`: a retrofunctor preserves every iterated
+  comultiplication.
+* `PFunctor.Comonoid.Hom.stateLens_isVeryWellBehaved`: the state lens of a retrofunctor between
+  state comonoids obeys the three very-well-behaved laws.
+
+## Implementation notes
+
+The laws are explicit lens equations, not stated through a `MonoidalCategory (Poly, ◃, y)`
+instance. The carrier's position and direction universes are
 independent, matching `PFunctor`; the counit's copy of `y` is instantiated at
 the universe of `compNth carrier 0` so the iterated comultiplication has a
 uniform codomain.
+
+## References
+
+Niu and Spivak [NS24] and Ahman and Uustalu [AU16]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -64,10 +89,10 @@ The law fields use the names of Mathlib's `CategoryTheory.ComonObj`:
 structure Comonoid where
   /-- The carrier polynomial (the "objects and morphisms"). -/
   carrier : PFunctor.{uA, uB}
-  /-- The counit `ε : c ⇆ y` — selects the identity morphisms. Its universe
+  /-- The counit `ε : c ⇆ y`, which selects the identity morphisms. Its universe
   instance agrees with the zeroth composition power of `carrier`. -/
   counit : Lens carrier y.{max uA uB, uB}
-  /-- The comultiplication `δ : c ⇆ c ◃ c` — the composition operation. -/
+  /-- The comultiplication `δ : c ⇆ c ◃ c`, which is the composition operation. -/
   comul : Lens carrier (carrier ◃ carrier)
   /-- Left counitality: `λ ∘ (ε ◃ id) ∘ δ = id`. -/
   counit_comul : Lens.Equiv.yComp.toLens ∘ₗ (counit ◃ₗ Lens.id carrier) ∘ₗ comul
@@ -152,7 +177,8 @@ theorem Hom.comp_assoc {C D E F : Comonoid.{uA, uB}}
     (f.comp g).comp h = f.comp (g.comp h) :=
   Hom.ext _ _ (Lens.comp_assoc h.toLens g.toLens f.toLens)
 
-/-- The category of composition comonoids and retrofunctors (`Cat♯`). -/
+/-- The category of composition comonoids and retrofunctors, which Niu and Spivak write
+`Cat♯`. -/
 instance : Category Comonoid.{uA, uB} where
   Hom := Hom
   id := Hom.id
@@ -161,7 +187,7 @@ instance : Category Comonoid.{uA, uB} where
   comp_id := Hom.comp_id
   assoc := Hom.comp_assoc
 
-/-- Morphisms in `Cat♯` are determined by their underlying lenses. -/
+/-- Morphisms of comonoids are determined by their underlying lenses. -/
 @[ext]
 theorem hom_ext {C D : Comonoid.{uA, uB}} {f g : C ⟶ D} (h : f.toLens = g.toLens) : f = g :=
   Hom.ext f g h
@@ -179,8 +205,9 @@ recursively by `δ^{(0)} = ε` and `δ^{(n+1)} = (id ◃ δ^{(n)}) ∘ δ`. Niu�
 Prop 7.20 recurses on the other factor, `δ^{(n+1)} = (δ^{(n)} ◃ id) ∘ δ`; the two
 agree by the canonicity of Prop 7.20(d), that every bracketing of the `n`-fold
 comultiplication agrees, which is not proved here. Only the definitional
-unfolders `comulN_zero` / `comulN_succ` are. This is the comonoid data
-underneath the `n`-step run `PFunctor.DynSystem.nStep`. -/
+unfolders `comulN_zero` / `comulN_succ` are. For the state comonoid, following it with the
+`n`-fold composition power of a system's lens gives the `n`-step run
+`PFunctor.DynSystem.nStep`. -/
 def comulN (C : Comonoid.{uA, uB}) : (n : ℕ) → Lens C.carrier (compNth C.carrier n)
   | 0 => C.counit
   | n + 1 => (Lens.id C.carrier ◃ₗ C.comulN n) ∘ₗ C.comul
@@ -191,8 +218,7 @@ def comulN (C : Comonoid.{uA, uB}) : (n : ℕ) → Lens C.carrier (compNth C.car
     C.comulN (n + 1) = (Lens.id C.carrier ◃ₗ C.comulN n) ∘ₗ C.comul := rfl
 
 /-- A retrofunctor preserves every iterated comultiplication. This is the
-finite-path extension of `map_counit` and `map_comul`, and is the form used by
-`DynSystem.nStep` consumers. -/
+finite-path extension of `map_counit` and `map_comul`. -/
 theorem Hom.map_comulN {C D : Comonoid.{uA, uB}} (f : Hom C D) (n : ℕ) :
     D.comulN n ∘ₗ f.toLens = f.toLens.compNthMap n ∘ₗ C.comulN n := by
   induction n with
@@ -240,10 +266,8 @@ theorem Hom.map_comulN {C D : Comonoid.{uA, uB}} (f : Hom C D) (n : ℕ) :
 /-- A comonoid **is a state system** when, at every object, its codomain map
 `d ↦ cod d` (the second component of `δ`'s position action) is a bijection: from
 each object there is exactly one morphism to each object (a contractible
-groupoid). A predicate, never a field (Niu–Spivak Ex 7.22).
-
-Reference API: exercised in `PolyFunTest/PFunctor/Comonoid.lean`, staged for
-downstream state-system consumers. -/
+groupoid). It is a predicate on a comonoid, not a field of `Comonoid` (Niu–Spivak Ex 7.22).
+-/
 class IsStateSystem (C : Comonoid.{uA, uB}) : Prop where
   /-- Each source has exactly one direction to each target. -/
   bijective : ∀ a : C.carrier.A, Function.Bijective (C.comul.toFunA a).2

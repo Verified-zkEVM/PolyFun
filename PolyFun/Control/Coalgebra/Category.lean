@@ -13,8 +13,23 @@ public import Mathlib.CategoryTheory.Types.Basic
 /-!
 # Coalgebras for a lawful endofunctor on types
 
-Bundling the state type and its structure map gives a Mathlib coalgebra. Both representations
-have the same morphisms, with the same identity maps and composition.
+For a lawful endofunctor `F` on `Type u`, this file relates PolyFun's unbundled coalgebras
+(`Coalg`, defined in `PolyFun/Control/Coalgebra.lean`) to Mathlib's
+`CategoryTheory.Endofunctor.Coalgebra`. Bundling the state type and its structure map gives a
+Mathlib coalgebra. Both representations have the same morphisms, with the same identity maps and
+composition.
+
+## Main definitions
+
+- `Coalg.toEndofunctorCoalgebra`, `Coalg.ofEndofunctorCoalgebra`: the two directions between
+  the representations, inverse by reflexivity.
+- `Coalg.Hom.endofunctorEquiv`: morphisms of the two representations correspond by keeping their
+  underlying function.
+
+## Main statements
+
+- `Coalg.Hom.endofunctorEquiv_id`, `Coalg.Hom.endofunctorEquiv_comp`: the equivalence
+  preserves identities and composition.
 -/
 
 public section

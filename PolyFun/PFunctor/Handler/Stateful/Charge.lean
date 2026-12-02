@@ -20,10 +20,23 @@ call at `a` stays within `c a` under the target charge `d` (`Stateful.WithinChar
 * A certificate pushes forward along a change of cost type (`Stateful.WithinCharge.map`), which
   plays the role of the exchange of a costed handler.
 * Certificates compose along `Stateful.link`, which runs the outer package's programs through the
-  inner package (`Stateful.WithinCharge.link`). Linked packages are the stateful cross-layer links:
-  a protocol implemented by a stateful algorithm, implemented in turn by a stateful machine model.
+  inner package (`Stateful.WithinCharge.link`). Linking chains the layers of a cost argument
+  with private state: a protocol implemented by a stateful algorithm, implemented in turn by a
+  stateful machine model.
 * A program within budget, run through a certified package from any state, is within the same
   budget (`Stateful.WithinCharge.run`), by `FreeM.IsChargeBound.run_liftM`.
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.WithinCharge`: from every state, each call's program stays within
+  its charge.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.WithinCharge.link`: certificates compose along `link`.
+* `PFunctor.Handler.Stateful.WithinCharge.run`: a program within budget runs through a certified
+  package within the same budget.
+* `PFunctor.Handler.WithinCharge.lift`: a stateless certificate holds from every state.
 -/
 
 @[expose] public section
@@ -39,7 +52,9 @@ namespace Stateful
 variable {S T : Type u} {E : PFunctor.{uE, u}} {M : PFunctor.{uM, uMB}} {I : PFunctor.{uI, uIB}}
   {ω : Type w}
 
-/-- From every state, the program answering each call at `a` stays within `c a` under `d`. -/
+/-- A charge certificate for a stateful package `h`: from every state `s`, the program answering
+each call at `a` stays within `c a` under the target charge `d`, starting from nothing spent. A
+call of that program whose answer type is empty is still charged, as in `FreeM.IsChargeBound`. -/
 def WithinCharge [Add ω] [LE ω] [Zero ω] (h : Stateful (FreeM M) S E) (d : M.A → ω)
     (c : E.A → ω) : Prop :=
   ∀ a s, ((h a).run s).IsChargeBound d (c a)

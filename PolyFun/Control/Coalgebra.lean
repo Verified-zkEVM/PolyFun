@@ -18,18 +18,23 @@ observes one layer of structure from a state. No monad or comonad laws are impos
 
 ## Main definitions
 
-* `Coalg F S`: structure with field `out : S → F S`.
-* `Coalg.Hom A B`: a function `S₁ → S₂` that commutes with the structure
-  maps (`Functor.map f ∘ out = out ∘ f`). Equipped with coercion, `id`, `comp`.
+* `Coalg`: an `F`-coalgebra `Coalg F S`, a structure with field `out : S → F S`.
+* `Coalg.Hom`: a morphism `Coalg.Hom A B`, a function `S₁ → S₂` that commutes with the structure
+  maps (`Functor.map f ∘ out = out ∘ f`). It has a coercion to functions.
+* `Coalg.Hom.id`, `Coalg.Hom.comp`: identity and composition of morphisms.
 
-## Relationship to Mathlib and Poly
+## Implementation notes
 
 `CategoryTheory.Endofunctor.Coalgebra` in Mathlib defines coalgebras for
 endofunctors on an arbitrary category. The module `PolyFun.Control.Coalgebra.Category`
 relates its objects and morphisms to the ones here for lawful endofunctors on `Type u`.
 The `Type`-level definition suffices for the polynomial-functor framework:
 a `PFunctor.DynSystem S p` is exactly a `p.Obj`-coalgebra on `S` via
-`PFunctor.DynSystem.out`, in the sense of the Poly book (Spivak, 2022).
+`PFunctor.DynSystem.out`, in the sense of Niu and Spivak [NS24].
+
+## References
+
+* [NS24] Niu and Spivak, *Polynomial Functors*; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -62,8 +67,8 @@ that commutes with the structure maps:
   S₂ -----> F S₂
       out
 ```
-In the interaction framework, coalgebra morphisms between processes correspond
-to forward simulations that preserve step structure. -/
+For polynomial coalgebras, a morphism preserves the exposed position and maps every successor
+by its state function. The graph of that function therefore gives a forward simulation. -/
 structure Coalg.Hom {F : Type u → Type v} [Functor F] {S₁ S₂ : Type u}
     (A : Coalg F S₁) (B : Coalg F S₂) where
   /-- The underlying function between state spaces. -/
@@ -108,10 +113,11 @@ theorem id_apply (x : S₁) : (Coalg.Hom.id A) x = x := rfl
 theorem comp_apply (g : Coalg.Hom B C) (f : Coalg.Hom A B) (x : S₁) :
     (Coalg.Hom.comp g f) x = g (f x) := rfl
 
-/-! Coalgebra morphisms form a category, on the nose. These mirror `MonadHom.comp`'s
-laws in `PolyFun/Control/Monad/Hom.lean`: both hom types compose their carrier maps
-pointwise and package the corresponding preservation laws, so their composition APIs
-should agree. -/
+/-! ## Identity and associativity of coalgebra morphisms
+
+Coalgebra morphisms satisfy the category laws by reflexivity. As with `MonadHom.comp` in
+`PolyFun/Control/Monad/Hom.lean`, composition composes the underlying functions and proves
+that the composite preserves the required structure. -/
 
 @[simp]
 theorem comp_id (f : Coalg.Hom A B) : f.comp (Coalg.Hom.id A) = f := rfl

@@ -24,6 +24,11 @@ is empty or infinite. Thus a computation with zero output measure in every space
 singletons satisfies `IsUniformOn` for any empty or infinite set. Under lawful semantics,
 `EvalDist.IsUniformOn.prFail_eq_one` gives failure probability one in these cases.
 
+## Main definitions
+
+* `EvalDist.IsUniformOn`: a computation is a uniform draw from a set.
+* `EvalDist.IsUniform`: a computation is a uniform draw from its whole output type.
+
 ## Main statements
 
 Under lawful semantics:
@@ -38,8 +43,9 @@ Under lawful semantics:
 * `EvalDist.IsUniformOn.evalDistEq`: two uniform draws from the same set, possibly in different
   monads, are equal in distribution, and equality in distribution preserves uniformity
   (`EvalDistEq.isUniformOn_iff`).
-* `EvalDist.IsUniformOn.prEvent_eq` and `EvalDist.IsUniform.prEvent_eq`: an event of a uniform draw
-  from a finite set has probability equal to the fraction of its elements satisfying the event.
+* `EvalDist.IsUniformOn.prEvent_eq` gives the fraction of a finite set satisfying a decidable
+  event as its probability.
+* `EvalDist.IsUniform.prEvent_eq` gives the corresponding probability on a finite type.
 * `EvalDist.IsUniform.evalDistEq_bind_comp`: reindexing a uniform draw by a bijection does not
   change the distribution of any continuation.
 

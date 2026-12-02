@@ -11,21 +11,50 @@ public import PolyFun.PFunctor.Free.Resumption
 /-!
 # Returning dynamical computations
 
-A `DynComputation p α β` is a hidden-state realization of an `α`-indexed
-family of `Resumption p β` computations. Its underlying `Machine` runs over
-the operation-first polynomial `p + C β`: a state either exposes a visible
-`p`-query whose direction selects the next state, or returns a value and
-has no directions.
+A `DynComputation p α β` is a machine with hidden state that, started on an input `a : α`, makes
+queries of the interface `p` and may return a value of type `β`. It is a hidden-state
+realization of an `α`-indexed family of `Resumption p β` computations, and its denotation
+`DynComputation.denote` is that family. The underlying `Machine` runs over the operation-first
+polynomial `p + C β`. At a query state, an answer selects the next state. At a return state, the
+interface exposes only the result and provides no directions. This avoids the unused query
+data that a separate return readout would leave at such a state. In particular,
+`DynComputation.ofFn` and the `Pure` instance need no chosen point of `p`.
 
-Unlike a partial readout stored separately from the dynamics, this
-representation carries no unreachable `p`-interaction data at returned
-states. In particular, `DynComputation.ofFn` and the `Pure` instance are
-available for every interface and do not require a chosen `Point p`.
+Sequential composition `DynComputation.seqComp` runs on the sum of the two state types. It hands
+the first computation's return value to the second computation in the same observation,
+without adding a transition. It denotes monadic bind on `Resumption`. `DynComputation.withInput`
+keeps the input in a second state component and pairs it with the result. It denotes
+`fun a ↦ (·, a) <$> M.denote a`.
 
-State-sum sequential composition performs return handoff in one observation
-and denotes exactly monadic bind on `Resumption`. `DynComputation.withInput`
-carries the input in a second state component and pairs it with the result;
-it denotes `fun a ↦ (·, a) <$> M.denote a`.
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation`: a returning computation with hidden state and an
+  initial state for each input.
+* `PFunctor.DynSystem.DynComputation.view`: the one-step view of a state, a returned value or a
+  query with its continuation.
+* `PFunctor.DynSystem.DynComputation.denote`: the state-free `Resumption` semantics.
+* `PFunctor.DynSystem.DynComputation.ObsEq`: equal denotations at every input.
+* `PFunctor.DynSystem.DynComputation.dimap`, `PFunctor.DynSystem.DynComputation.wrap`: change the
+  input and result types, and change the query interface along a lens.
+* `PFunctor.DynSystem.DynComputation.seqComp`: sequential composition.
+* `PFunctor.DynSystem.DynComputation.ofFn`, `PFunctor.DynSystem.DynComputation.ofStep`,
+  `PFunctor.DynSystem.DynComputation.ofResumption`, `PFunctor.DynSystem.DynComputation.ofFreeM`:
+  computations from a function, a step function, resumptions and free programs.
+* `PFunctor.DynSystem.DynComputation.Implements`: the computation denotes a given family of
+  free programs.
+* `PFunctor.DynSystem.DynComputation.withInput`: return the input alongside the result.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.denote_seqComp`: sequential composition denotes
+  `Resumption.bind`.
+* `PFunctor.DynSystem.DynComputation.seqComp_assoc_obsEq`: sequential composition is associative
+  up to `ObsEq`.
+* `PFunctor.DynSystem.DynComputation.denote_ofFreeM`: `ofFreeM` denotes
+  `FreeM.toResumption` of its program.
+* `PFunctor.DynSystem.DynComputation.implements_of_isSimulation`: a synchronized simulation
+  from the computation to `ofFreeM program` that relates the initial states proves
+  `Implements program`.
 -/
 
 @[expose] public section
@@ -706,8 +735,8 @@ theorem seqComp_ofFn_obsEq {γ : Type uγ} (M : DynComputation.{u} p α β)
 
 /-! ## Realizations from a raw step function -/
 
-/-- Realize a returning computation from a one-step transition — returning either
-a value or a visible query with an explicit state-valued continuation — together
+/-- Realize a returning computation from a one-step transition, which returns either
+a value or a visible query with an explicit state-valued continuation, together
 with an initialization.
 
 This is the primary constructor for a hand-built machine: the supplied step

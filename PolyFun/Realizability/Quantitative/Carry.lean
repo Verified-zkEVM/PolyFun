@@ -18,11 +18,27 @@ a per-step overhead on top of the component:
 
 `ExecutionCost.Carry` records these allowances, and `ExecutionCost.withCarry` charges them along
 a run with a given number of visible queries. Queries and traffic are unchanged.
+`ExecutionCost.handled` is the bound of a run against a one-query stateful handler.
 
-The allowances of an honest backend grow with the sizes of the states and readouts involved, so
-discharging them needs those sizes bounded along conforming runs. `RunsWithinUnder.size_state_le`,
+The allowances of an honest backend grow with the sizes of the states and readouts involved.
+Discharging them needs those sizes bounded along conforming runs. `RunsWithinUnder.size_state_le`,
 `RunsWithinUnder.size_head_le` and `RunsWithinUnder.size_step_le` read such bounds off a run
 bound's peak sizes and traffic.
+
+## Main definitions
+
+* `PFunctor.ExecutionCost.Carry`: the per-step overhead of carrying a retained value.
+* `PFunctor.ExecutionCost.withCarry`: a cost charged with a carry over a whole run.
+* `PFunctor.ExecutionCost.handled`: adjust a run bound for a one-query stateful handler,
+  doubling the source work bound, adding carry, and bounding inner traffic.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.size_state_le`:
+  every state reached by a conforming prefix is encoded within the bound's peak state size.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.size_step_le`:
+  an allowed answer leads to a state within the peak state size, and its encoded index is within
+  the traffic bound.
 -/
 
 @[expose] public section
