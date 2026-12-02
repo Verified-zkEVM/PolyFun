@@ -35,6 +35,15 @@ the common law concentrates on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_c
 The sequential rules are in `PolyFun.Control.Monad.Measure.Relational.Bind`.
 `ExpectationWP.couplingAlgebra` gives the abstract `MAlgRelOrdered.RelWP` the coupling
 interpretation for monads with lawful, countably concentrated semantics.
+
+## Event bounds
+
+Suppose that a coupling relates `a` and `b` only if `a ∈ s` implies `b ∈ t` or `a ∈ u`. Then the
+left mass of `s` is at most the right mass of `t` plus the left mass of `u`
+(`ExpectationWP.CouplingPost.apply_le_add`, with the mirror form
+`ExpectationWP.CouplingPost.apply_right_le_add`). Consider a relation on the left side. A measure
+is coupled with a Dirac measure under this relation exactly when it has mass one and satisfies the
+relation almost everywhere (`ExpectationWP.couplingPost_dirac_right_iff`).
 -/
 
 @[expose] public section
@@ -295,6 +304,63 @@ theorem RelWP.evalDist_eq {m₁ : Type u → Type w₁} {m₂ : Type u → Type 
     [EvalDistSemantics m₁] [EvalDistSemantics m₂] {mx : m₁ α} {my : m₂ α}
     (h : RelWP mx my (· = ·)) : evalDist mx = evalDist my :=
   CouplingPost.eq h
+
+/-! ## Event bounds and Dirac marginals -/
+
+/-- Let `s` and `u` be events of the left side, with `u` exceptional, and let `t` be an event of
+the right side. Suppose that every related pair with `a ∈ s` has `b ∈ t` or `a ∈ u`.
+Then, under a coupling, `s` has at most the mass of `t` plus the mass of `u`. -/
+theorem CouplingPost.apply_le_add {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) (hu : MeasurableSet u)
+    (hR : ∀ a b, R a b → a ∈ s → b ∈ t ∨ a ∈ u) : μ s ≤ ν t + μ u := by
+  obtain ⟨c, hc⟩ := h
+  have hle : c.joint (Prod.fst ⁻¹' s) ≤ c.joint (Prod.snd ⁻¹' t ∪ Prod.fst ⁻¹' u) :=
+    measure_mono_ae (hc.mono fun z hz hzs => hR z.1 z.2 hz hzs)
+  calc μ s = c.joint (Prod.fst ⁻¹' s) := by
+        rw [← Measure.fst_apply hs, c.isCoupling.fst_eq]
+    _ ≤ c.joint (Prod.snd ⁻¹' t) + c.joint (Prod.fst ⁻¹' u) :=
+        hle.trans (measure_union_le _ _)
+    _ = ν t + μ u := by
+        rw [← Measure.snd_apply ht, ← Measure.fst_apply hu, c.isCoupling.snd_eq,
+          c.isCoupling.fst_eq]
+
+/-- Let `t` be an event of the right side, and let `s` and `u` be events of the left side, with
+`u` exceptional. Suppose that every related pair with `b ∈ t` has `a ∈ s` or `a ∈ u`.
+Then, under a coupling, `t` has at most the mass of `s` plus the mass of `u`. -/
+theorem CouplingPost.apply_right_le_add {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) (hu : MeasurableSet u)
+    (hR : ∀ a b, R a b → b ∈ t → a ∈ s ∨ a ∈ u) : ν t ≤ μ s + μ u := by
+  obtain ⟨c, hc⟩ := h
+  have hle : c.joint (Prod.snd ⁻¹' t) ≤ c.joint (Prod.fst ⁻¹' s ∪ Prod.fst ⁻¹' u) :=
+    measure_mono_ae (hc.mono fun z hz hzt => hR z.1 z.2 hz hzt)
+  calc ν t = c.joint (Prod.snd ⁻¹' t) := by
+        rw [← Measure.snd_apply ht, c.isCoupling.snd_eq]
+    _ ≤ c.joint (Prod.fst ⁻¹' s) + c.joint (Prod.fst ⁻¹' u) :=
+        hle.trans (measure_union_le _ _)
+    _ = μ s + μ u := by
+        rw [← Measure.fst_apply hs, ← Measure.fst_apply hu, c.isCoupling.fst_eq]
+
+/-- Consider a relation that reads only the left side. A measure is coupled with a Dirac measure
+under this relation exactly when it has mass one and the predicate holds almost everywhere. -/
+theorem couplingPost_dirac_right_iff {μ : Measure α} {b : β} {p : α → Prop}
+    (hp : MeasurableSet {a | p a}) :
+    CouplingPost μ (Measure.dirac b) (fun a _ => p a) ↔ μ Set.univ = 1 ∧ ∀ᵐ a ∂μ, p a := by
+  constructor
+  · rintro ⟨c, hc⟩
+    refine ⟨by simpa using c.isCoupling.apply_univ_eq, ?_⟩
+    have hfst : ∀ᵐ a ∂c.joint.fst, p a := by
+      rw [Measure.fst]
+      exact (ae_map_iff measurable_fst.aemeasurable hp).2 hc
+    rwa [c.isCoupling.fst_eq] at hfst
+  · rintro ⟨hμ, hae⟩
+    have : IsFiniteMeasure μ := ⟨by simp [hμ]⟩
+    have huniv : μ Set.univ = (Measure.dirac b) Set.univ := by simp [hμ]
+    refine ⟨⟨_, Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv⟩, ?_⟩
+    exact ((Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv).ae_mem_prod hp
+      MeasurableSet.univ hae (Filter.Eventually.of_forall fun _ => Set.mem_univ _)).mono
+      fun _ hz => hz.1
 
 end ExpectationWP
 

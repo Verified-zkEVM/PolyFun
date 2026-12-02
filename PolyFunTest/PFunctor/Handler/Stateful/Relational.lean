@@ -1,0 +1,247 @@
+/-
+Copyright (c) 2026 PolyFun Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: XC0R
+-/
+
+module
+
+public import PolyFun.Control.Monad.Measure.Relational.Deterministic
+public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
+
+/-!
+# Relational lifts of stateful handlers up to a bad event
+
+Regression checks for `Handler.Stateful.relWP_run`,
+`Handler.Stateful.relWP_run_until_bad_of_lossless` and its event bound, in the coupling algebra
+over `Option`. Two positive examples relate handlers with different state types. Three
+counterexamples show that the coupling of two runs can fail without the mass hypotheses:
+
+* the left handler fails from a bad state (no left losslessness after the bad step);
+* the right handler fails from the state that it reaches after the bad step (no right
+  losslessness);
+* both handlers have the same success mass at every query from every state. However, the answer of
+  the bad step selects continuations of different mass (equal per-query mass does not suffice).
+
+In the first two counterexamples the other hypotheses of
+`Handler.Stateful.relWP_run_until_bad_of_lossless` are proved. In the third, the per-query coupling,
+absorption and equal per-query failure probabilities are proved. Each counterexample refutes the
+coupling of the runs of a concrete program.
+-/
+
+@[expose] public section
+
+namespace PolyFunTest.PFunctor.Handler.Stateful.Relational
+
+open _root_.PFunctor MAlgRelOrdered MeasureTheory
+
+attribute [local instance] ExpectationWP.couplingAlgebra
+
+/-- In the coupling algebra over `Option`, two present outputs are related by `R` when their
+values are. -/
+theorem relWP_some_some {α β : Type} (a : α) (b : β) {R : α → β → Prop} (h : R a b) :
+    RelWP (some a : Option α) (some b : Option β) R := by
+  rw [ExpectationWP.couplingAlgebra_relWP_iff]
+  let _ : MeasurableSpace α := ⊤
+  let _ : MeasurableSpace β := ⊤
+  exact (ExpectationWP.relWP_some_some_iff a b R).2 h
+
+/-- In the coupling algebra over `Option`, two absent outputs are related by every relation: the
+zero measure couples them. -/
+theorem relWP_none_none {α β : Type} (R : α → β → Prop) :
+    RelWP (none : Option α) (none : Option β) R := by
+  rw [ExpectationWP.couplingAlgebra_relWP_iff]
+  let _ : MeasurableSpace α := ⊤
+  let _ : MeasurableSpace β := ⊤
+  exact ⟨⟨0, ⟨by simp [Measure.fst], by simp [Measure.snd]⟩⟩, by simp⟩
+
+/-- In the coupling algebra over `Option`, an absent output is related to no present output. -/
+theorem not_relWP_none_some {α β : Type} (b : β) (R : α → β → Prop) :
+    ¬RelWP (none : Option α) (some b : Option β) R := by
+  rw [ExpectationWP.couplingAlgebra_relWP_iff]
+  let _ : MeasurableSpace α := ⊤
+  let _ : MeasurableSpace β := ⊤
+  exact ExpectationWP.not_relWP_of_mass_ne _ _ (by simp) R
+
+/-- In the coupling algebra over `Option`, a present output is related to no absent output. -/
+theorem not_relWP_some_none {α β : Type} (a : α) (R : α → β → Prop) :
+    ¬RelWP (some a : Option α) (none : Option β) R := by
+  rw [ExpectationWP.couplingAlgebra_relWP_iff]
+  let _ : MeasurableSpace α := ⊤
+  let _ : MeasurableSpace β := ⊤
+  exact ExpectationWP.not_relWP_of_mass_ne _ _ (by simp) R
+
+/-! ## The plain relational lift -/
+
+/-- One request, answered by a number. -/
+abbrev counter : PFunctor.{0, 0} := ⟨Unit, fun _ => Nat⟩
+
+/-- Answer with the count and increment it. -/
+def counting : Handler.Stateful Option Nat counter where
+  toFun _ n := some (n, n + 1)
+
+/-- Answer with the length of a log and extend the log. -/
+def logging : Handler.Stateful Option (List Unit) counter where
+  toFun _ l := some (l.length, () :: l)
+
+/-- The two handlers return the same answers whenever the count is the length of the log, for
+every program. -/
+example {α : Type} (p : FreeM counter α) :
+    RelWP (counting.run p 0) (logging.run p [])
+      (fun z₁ z₂ => z₁.1 = z₂.1 ∧ z₁.2 = z₂.2.length) :=
+  Handler.Stateful.relWP_run counting logging (fun n l => n = l.length)
+    (fun _ n l h => relWP_some_some _ _ ⟨h, by simp [h]⟩) p 0 [] rfl
+
+/-! ## A coupling up to a bad event -/
+
+/-- One request, answered by `()`. -/
+abbrev unitQuery : PFunctor.{0, 0} := ⟨Unit, fun _ => Unit⟩
+
+/-- Ask twice. -/
+def twice : FreeM unitQuery Unit :=
+  FreeM.liftBind () fun _ => FreeM.liftBind () fun _ => pure ()
+
+/-- Set the flag at every request. -/
+def flagging : Handler.Stateful Option Bool unitQuery where
+  toFun _ _ := some ((), true)
+
+/-- Keep no state. -/
+def plain : Handler.Stateful Option Unit unitQuery where
+  toFun _ _ := some ((), ())
+
+/-- The runs of `flagging` and `plain` are coupled up to the flag, for every program. -/
+example {α : Type} (p : FreeM unitQuery α) :
+    RelWP (flagging.run p false) (plain.run p ())
+      (fun z₁ z₂ => z₁.2 = true ∨ (z₁.1 = z₂.1 ∧ True)) :=
+  Handler.Stateful.relWP_run_until_bad_of_lossless flagging plain (fun _ _ => True) (· = true)
+    (fun _ _ _ _ _ => relWP_some_some _ _ (Or.inl rfl))
+    (fun _ _ _ => show prFail (some ((), true)) = 0 from prFail_pure _)
+    (fun _ _ _ => by simp [flagging, StateT.run])
+    (fun _ _ => show prFail (some ((), ())) = 0 from prFail_pure _) p false () (Or.inr trivial)
+
+/-- The event bound for `flagging` and `plain` on a program with two requests. -/
+example (E : Unit → Prop) :
+    prEvent ((fun z => E z.1) <$> flagging.run twice false) ≤
+      prEvent ((fun z => E z.1) <$> plain.run twice ()) +
+        prEvent ((fun z => z.2 = true) <$> flagging.run twice false) :=
+  Handler.Stateful.prEvent_run_le_add_prEvent_bad flagging plain (fun _ _ => True) (· = true)
+    (fun _ _ _ _ _ => relWP_some_some _ _ (Or.inl rfl))
+    (fun _ _ _ => show prFail (some ((), true)) = 0 from prFail_pure _)
+    (fun _ _ _ => by simp [flagging, StateT.run])
+    (fun _ _ => show prFail (some ((), ())) = 0 from prFail_pure _)
+    E twice false () (Or.inr trivial)
+
+/-! ## The left handler fails after the bad step -/
+
+/-- Fail from a flagged state, otherwise set the flag. -/
+def failAfterFlag : Handler.Stateful Option Bool unitQuery where
+  toFun _ s := if s then none else some ((), true)
+
+/-- The per-query coupling holds from unflagged states. -/
+example : ∀ (q : unitQuery.A) (s₁ : Bool) (s₂ : Unit), True → ¬s₁ = true →
+    RelWP ((failAfterFlag q).run s₁) ((plain q).run s₂)
+      (fun r₁ r₂ => r₁.2 = true ∨ (r₁.1 = r₂.1 ∧ True)) := by
+  rintro _ s₁ _ _ hs
+  simp only [Bool.not_eq_true] at hs
+  subst hs
+  exact relWP_some_some _ _ (Or.inl rfl)
+
+/-- Flagged states are absorbing almost surely: the failing step has the zero measure. -/
+example : ∀ (q : unitQuery.A) (t : Bool), t = true →
+    letI : MeasurableSpace (unitQuery.B q × Bool) := ⊤
+    ∀ᵐ z ∂evalDist ((failAfterFlag q).run t), z.2 = true := by
+  rintro _ _ rfl
+  simp [failAfterFlag, StateT.run]
+
+/-- The right handler is lossless. -/
+example : ∀ (q : unitQuery.A) (t : Unit), prFail ((plain q).run t) = 0 :=
+  fun _ _ => show prFail (some ((), ())) = 0 from prFail_pure _
+
+/-- The left handler is not lossless from a flagged state. -/
+example : ¬prFail ((failAfterFlag ()).run true) = 0 := by
+  let _ : MeasurableSpace (unitQuery.B () × Bool) := ⊤
+  simp [failAfterFlag, StateT.run, prFail_eq_defect, Measure.defect]
+
+/-- The runs of a program with two requests are not coupled: the left run fails. -/
+example : ¬RelWP (failAfterFlag.run twice false) (plain.run twice ())
+    (fun z₁ z₂ => z₁.2 = true ∨ (z₁.1 = z₂.1 ∧ True)) :=
+  not_relWP_none_some (((), ()) : Unit × Unit) _
+
+/-! ## The right handler fails after the bad step -/
+
+/-- The per-query coupling holds from related unflagged states. -/
+example : ∀ (q : unitQuery.A) (s₁ s₂ : Bool), s₂ = false → ¬s₁ = true →
+    RelWP ((flagging q).run s₁) ((failAfterFlag q).run s₂)
+      (fun r₁ r₂ => r₁.2 = true ∨ (r₁.1 = r₂.1 ∧ r₂.2 = false)) := by
+  rintro _ _ _ rfl _
+  exact relWP_some_some _ _ (Or.inl rfl)
+
+/-- The left handler is lossless and absorbing. -/
+example : ∀ (q : unitQuery.A) (t : Bool), t = true →
+    prFail ((flagging q).run t) = 0 ∧
+      letI : MeasurableSpace (unitQuery.B q × Bool) := ⊤
+      ∀ᵐ z ∂evalDist ((flagging q).run t), z.2 = true := by
+  rintro _ _ rfl
+  exact ⟨show prFail (some ((), true)) = 0 from prFail_pure _, by simp [flagging, StateT.run]⟩
+
+/-- The right handler is not lossless from the flagged state that it reaches. -/
+example : ¬prFail ((failAfterFlag ()).run true) = 0 := by
+  let _ : MeasurableSpace (unitQuery.B () × Bool) := ⊤
+  simp [failAfterFlag, StateT.run, prFail_eq_defect, Measure.defect]
+
+/-- The runs of a program with two requests are not coupled: the right run fails. -/
+example : ¬RelWP (flagging.run twice false) (failAfterFlag.run twice false)
+    (fun z₁ z₂ => z₁.2 = true ∨ (z₁.1 = z₂.1 ∧ z₂.2 = false)) :=
+  not_relWP_some_none (((), true) : Unit × Bool) _
+
+/-! ## Equal per-query mass does not suffice -/
+
+/-- Request `false` is answered by a Boolean; request `true` is answered by `()`. -/
+abbrev branching : PFunctor.{0, 0} := ⟨Bool, fun q => cond q Unit Bool⟩
+
+/-- Answer `true` to request `false` and set the flag; fail at request `true`. -/
+def branchLeft : Handler.Stateful Option Bool branching where
+  toFun
+    | false => fun _ => some (true, true)
+    | true => fun _ => none
+
+/-- Answer `false` to request `false`; fail at request `true`. -/
+def branchRight : Handler.Stateful Option Unit branching where
+  toFun
+    | false => fun _ => some (false, ())
+    | true => fun _ => none
+
+/-- Ask request `false`; on the answer `true`, ask request `true`. -/
+def branchProgram : FreeM branching Unit :=
+  FreeM.liftBind false fun a =>
+    cond (show Bool from a) (FreeM.liftBind true fun _ => pure ()) (pure ())
+
+/-- The two handlers have the same failure probability at every request from every state. -/
+example : ∀ (q : branching.A) (s₁ : Bool) (s₂ : Unit),
+    prFail ((branchLeft q).run s₁) = prFail ((branchRight q).run s₂) := by
+  rintro (_ | _) _ _
+  · exact (show prFail (some (true, true)) = 0 from prFail_pure _).trans
+      (show prFail (some (false, ())) = 0 from prFail_pure _).symm
+  · rfl
+
+/-- The per-query coupling holds from every state: request `false` sets the flag, and request
+`true` fails on both sides. -/
+example : ∀ (q : branching.A) (s₁ : Bool) (s₂ : Unit),
+    RelWP ((branchLeft q).run s₁) ((branchRight q).run s₂)
+      (fun r₁ r₂ => r₁.2 = true ∨ (r₁.1 = r₂.1 ∧ True)) := by
+  rintro (_ | _) _ _
+  · exact relWP_some_some _ _ (Or.inl rfl)
+  · exact relWP_none_none _
+
+/-- Flagged states are absorbing almost surely. -/
+example : ∀ (q : branching.A) (t : Bool), t = true →
+    letI : MeasurableSpace (branching.B q × Bool) := ⊤
+    ∀ᵐ z ∂evalDist ((branchLeft q).run t), z.2 = true := by
+  rintro (_ | _) _ rfl <;> simp [branchLeft, StateT.run]
+
+/-- The runs of `branchProgram` are not coupled: the left run takes the failing branch. -/
+example : ¬RelWP (branchLeft.run branchProgram false) (branchRight.run branchProgram ())
+    (fun z₁ z₂ => z₁.2 = true ∨ (z₁.1 = z₂.1 ∧ True)) :=
+  not_relWP_none_some (((), ()) : Unit × Unit) _
+
+end PolyFunTest.PFunctor.Handler.Stateful.Relational
