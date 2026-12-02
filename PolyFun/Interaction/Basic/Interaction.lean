@@ -29,8 +29,7 @@ of context change.
 
 Naming note:
 `InteractionOver` keeps the suffix form for the same reason as `ShapeOver`:
-it is the generalized execution notion over node-local data, while
-`Interaction` names the plain specialization with trivial node data.
+it is the generalized execution notion over node-local data.
 -/
 
 public section

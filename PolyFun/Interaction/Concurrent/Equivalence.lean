@@ -33,7 +33,8 @@ one shared map on the intermediate system, making the compared observation
 type explicit rather than hiding a change of representation.
 
 Each `*_eq` preservation lemma is a thin equivalence-level wrapper around the
-generic simulation-level `DynSystem.ForwardSimulation.*_mapRun`, specialized at
+matching refinement-level lemma
+`Interaction.Concurrent.Refinement.SafetyRefinement.*UpTo_mapRun`, specialized at
 `equiv.forth`. Keeping the packaged form lets protocol proofs transport
 observations directly from an equivalence without first projecting a forward
 simulation.

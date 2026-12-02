@@ -49,10 +49,9 @@ generates the *unindexed shape* of an interaction tree; payload-bearing
 shapes are obtained by replacing `PFunctor.FreeM` with the corresponding
 `PFunctor.FreeM ... α` for nontrivial `α` (see `Strategy` / `StepOver`).
 
-The `TypeTree` notation, `TypeTree.done`, and `TypeTree.node` are tagged with
-`@[match_pattern]`, so downstream definitions can pattern-match on the
-interaction constructors while the polynomial substrate remains the canonical
-representation.
+`TypeTree.done` and `TypeTree.node` are tagged with `@[match_pattern]`. Definitions can
+therefore pattern-match on the interaction constructors while the polynomial substrate remains
+the canonical representation.
 
 ## Module map
 
@@ -64,8 +63,7 @@ representation.
 - `Execution/` — reactive processes, request networks, routing and execution assemblies
 - `Open/` — open composition, contexts, observations and generic emulation judgments
 
-Oracle interpretations and cryptographic security definitions are provided by downstream
-VCVio, and measure interpretations belong in PolyFun's `Measure` companions. `TypeTree`
+Measure interpretations belong in PolyFun's `Measure` companions. `TypeTree`
 describes well-founded protocol shapes; the potentially infinite computation datatype `ITree`
 lives in its own subtree.
 
@@ -76,8 +74,8 @@ lives in its own subtree.
 * Altenkirch–Ghani–Hancock–McBride–Morris (2015), *Indexed Containers*,
   Journal of Functional Programming 25, e5
 * Niu–Spivak (2025), *Polynomial Functors: A Mathematical Theory of
-  Interaction*, Cambridge University Press; the pattern-runs-on-matter
-  module structure of `FreeM` over `Cofree`
+  Interaction*, Cambridge University Press (`NS24`); the pattern-runs-on-matter
+  pairing of `FreeM` and `Cofree`, whose module structure is Libkind–Spivak (`LS25`)
 * Escardó–Oliva (2023, TCS 974), games as type trees
 * McBride (2010); Dagand–McBride (2014), displayed algebras / ornaments
 -/

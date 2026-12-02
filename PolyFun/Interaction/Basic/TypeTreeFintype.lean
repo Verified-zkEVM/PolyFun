@@ -17,13 +17,12 @@ public import PolyFun.Interaction.Basic.TypeTree
 are recursive typeclass-level ornaments asserting, respectively, that every
 move space in `tree` is finite or nonempty.
 
-Keeping the properties separate follows `PFunctor.Fintype` and
-`OracleSpec.Fintype`: finiteness does not imply that a move is available.
-`TypeTree` has many layers of positions, so each ornament recurses into every
-subtree.
+Keeping the properties separate follows `PFunctor.Fintype`: finiteness does not imply that a
+move is available. Because `TypeTree` has many layers of positions, each ornament recurses into
+every subtree.
 
 Together, `TypeTree.Fintype tree` and `TypeTree.Nonempty tree` provide the
-assumptions needed by downstream uniform samplers. PolyFun itself remains
+assumptions that a uniform sampler over the tree needs. PolyFun itself remains
 independent of any probability monad.
 -/
 
@@ -38,8 +37,7 @@ namespace Interaction
 The `.done` case holds vacuously. At a `.node X rest`, the ornament
 stores a `Fintype X` witness together with a per-branch ornament on every
 continuation `rest x`. Typeclass synthesis builds these structurally from
-concrete trees via the companion instances below, the same way
-`OracleSpec.Fintype` synthesizes from `PFunctor.Fintype`. -/
+concrete trees via the companion instances below. -/
 protected class inductive TypeTree.Fintype : TypeTree.{u} → Type (u + 1) where
   | done : TypeTree.Fintype TypeTree.done
   | node {X : Type u} (hFin : Fintype X)

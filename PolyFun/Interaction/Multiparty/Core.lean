@@ -124,7 +124,7 @@ ancestor of the four-constructor operational shape is Hancock-Setzer
 interfaces with embedded observation modes mirror the
 `pick` / `observe` / `hidden` / `react` taxonomy.
 
-See `docs/agents/interaction.md` for the design rationale of the
+See `docs/guides/interaction.md` for the design rationale of the
 information-vs-operational split.
 
 Naming note: this file does not introduce a new global multiparty protocol
@@ -254,7 +254,7 @@ Interpretation by cases:
   `o : Obs`; it must then effectfully provide continuations for every move
   whose observation agrees with `o`. This is the universal shape.
 
-This is the native multiparty analogue of `Interaction.Role.Action` from the
+This is the native multiparty analogue of `Interaction.TwoParty.Role.Action` from the
 two-party layer, extended by hidden and partial-observation cases.
 -/
 @[expose]

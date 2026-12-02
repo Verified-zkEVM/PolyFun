@@ -29,9 +29,9 @@ That is the viewpoint formalized here.
 
 The file is organized in two levels:
 
-* `StepOver Γ P` and `ProcessOver Γ` are the generic forms, parameterized by a
+* `StepOver Γ P` and `ProcessOver P Γ` are the generic forms, parameterized by a
   realized node context `Γ`;
-* `Step Party P` and `Process Party` are the closed-world specializations whose
+* `Step Party P` and `Process P Party` are the closed-world specializations whose
   node metadata is exactly `NodeProfile Party`, the bundled
   `NodeAuthority + NodeView` view of node-local semantic data.
 
@@ -391,7 +391,7 @@ Binary-choice interleaving of two processes with different node contexts.
 
 Given processes `p₁` over `Γ₁` and `p₂` over `Γ₂`, context morphisms mapping
 each into a common target context `Δ`, and a scheduler decoration in `Δ` for
-the `ULift Bool` choice node, produce a single `ProcessOver Δ` whose state
+the `ULift Bool` choice node, produce a single `ProcessOver (P₁ × P₂) Δ` whose state
 space is `p₁.Proc × p₂.Proc`.
 
 At each step, a scheduler node chooses left (`true`) or right (`false`), then
@@ -422,7 +422,7 @@ def interleave
         | ⟨⟨false⟩, tr⟩ => (s₁, step₂.next tr) }
 
 /-- Post-composing `mapContext g` distributes over `interleave`: the result is
-the same interleaving with each injection pre-composed by `g`. -/
+the same interleaving with each injection post-composed with `g`. -/
 theorem mapContext_interleave
     {P₁ P₂ : Type v}
     {Γ₁ Γ₂ Δ Δ' : Interaction.TypeTree.Node.Context.{w, w₂}}
@@ -700,12 +700,12 @@ abbrev SafetySpec.step {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}
 
 /-! ### Polynomial-coalgebra behavior
 
-`StepOver.toPFunctor Γ` (from S3) exhibits one episode of `Γ`-decorated
+`StepOver.toPFunctor Γ` exhibits one episode of `Γ`-decorated
 interaction as a polynomial functor. Its terminal coalgebra is the M-type
 `PFunctor.M (StepOver.toPFunctor Γ)`: the type of all possibly-infinite
 trees of step protocols.
 
-Since a `ProcessOver Γ` is a dynamical system over this polynomial, the
+Since a `ProcessOver P Γ` is a dynamical system over this polynomial, the
 terminal-coalgebra semantics comes directly from the dynamical-system layer:
 `process.behavior : process.Proc → Behavior Γ` is `PFunctor.DynSystem.behavior`,
 its defining equation is `DynSystem.dest_behavior`, the "bisimulation by
@@ -717,7 +717,7 @@ coalgebraic bisimulation. -/
 
 /-- The terminal coalgebra of `StepOver.toPFunctor Γ`: the type of
 possibly-infinite trees of `Γ`-decorated step protocols. Each such tree
-records one complete observable behavior of a `ProcessOver Γ` from a
+records one complete observable behavior of a `ProcessOver P Γ` from a
 chosen seed state, the target of `PFunctor.DynSystem.behavior`. -/
 abbrev Behavior (Γ : Interaction.TypeTree.Node.Context.{w, w₂}) :
     Type (max (w + 1) w₂) :=
@@ -863,12 +863,13 @@ set_option linter.checkUnivs false in
 `Process.SafetySpec` is a closed-world process-level safety-verification
 problem.
 
-Its parent field `toProcess` is the dynamic semantics; the remaining fields are
-verification metadata on top of that semantics:
+Its parent field `toMachine` holds the dynamics, read as a process by
+`ProcessOver.SafetySpec.toProcess`. The remaining fields are verification
+metadata on top of that semantics:
 
-* `init` marks initial residual states;
-* `assumptions` records ambient assumptions on runs;
-* `safe` is the state predicate to be established.
+* `Init` marks initial residual states;
+* `Assumptions` records ambient assumptions on states;
+* `Safe` is the state predicate to be established.
 
 This keeps the semantic object and the proof obligations separate while still
 bundling them in one place for refinement and liveness statements.

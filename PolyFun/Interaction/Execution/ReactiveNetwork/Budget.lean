@@ -164,15 +164,16 @@ through an interpreter with no possible result. The invariant may restrict reach
 structure TokenBudgetCertificate
     (impl : (node : Node) → Handler (StateT S m) (network.effect node))
     (invariant : State network S → Prop) where
-  /-- Remaining activations until the designated environment has a terminal outcome. -/
+  /-- An upper bound on the token activations left before the designated environment has a
+  terminal outcome. -/
   rank : State network S → ℕ
-  /-- Zero potential cannot describe an unfinished state. -/
+  /-- Rank zero cannot describe an unfinished state. -/
   zero : ∀ state, invariant state → rank state = 0 →
     ∃ value, outcome network.environment state = some value
   /-- Every actual successor remains in the certified invariant. -/
   preserves : ∀ state next, invariant state →
     CanReturn (activate impl .token state.focus state) next → invariant next
-  /-- Every unfinished activation strictly decreases the global potential. -/
+  /-- Every unfinished activation strictly decreases the rank. -/
   decreases : ∀ state next, invariant state → outcome network.environment state = none →
     CanReturn (activate impl .token state.focus state) next → rank next < rank state
   /-- Every invariant state has at least one actual successor. -/

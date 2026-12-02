@@ -97,8 +97,8 @@ def ContextHom.comp {Γ : Type u → Type v} {Δ : Type u → Type w} {Λ : Type
 /--
 The empty node context, carrying no information at any node.
 
-This is the neutral context used by the plain `Shape` / `Interaction`
-specializations.
+Plain trees with no node metadata use this context, for example in
+`Interaction.TypeTree.Syntax` and `Interaction.TypeTree.Strategy.run`.
 -/
 @[expose]
 def Context.empty : Context := fun _ => PUnit

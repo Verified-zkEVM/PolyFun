@@ -29,8 +29,9 @@ If at every send the weighted credit of the routed packet plus the step's charge
 times the charge (`SmallGain`), the scaled certificate is conserving (`InputRelative.toConserving`).
 Every conservation bound then applies (`work_le_initial_of_smallGain`).
 
-* Uniform rates `2` cover emissions that credit their recipient at most half the sender's charge:
-  work is then at most twice the initial potentials (`smallGain_two`).
+* Uniform rates `2` cover emissions that credit their recipient at most half the sender's charge
+  (`smallGain_two`). Work is then at most twice the initial potentials plus twice the ingress
+  credit funded by external inputs (`work_le_initial_of_smallGain`).
 * Take an acyclic network whose sends go to strictly lower levels and emit at most `g` times their
   charge. There the rates `(g + 1) ^ level` satisfy the law (`Acyclic.smallGain`), so work is
   bounded by potentials weighted by `(g + 1) ^ depth`.
