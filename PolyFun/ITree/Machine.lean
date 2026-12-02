@@ -35,8 +35,10 @@ to interaction trees, and a silent step can be counted like any other query.
 
 ## Implementation notes
 
-Silent steps still consume the budget of the `ITree.toDynComputation` runners, and a finite
-budget makes no claim of termination or productivity.
+Each silent step consumes one unit of fuel in the bounded and chunked runners of
+`ITree.toDynComputation`. A run that exhausts its budget at a query may still need more fuel.
+With `ITree.withSilentSteps`, a tree that takes silent steps forever exhausts every finite
+budget without reaching a return or invoking the visible handler.
 -/
 
 @[expose] public section

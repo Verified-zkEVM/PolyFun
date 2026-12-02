@@ -28,7 +28,7 @@ result type.
 * `ITree.bind_step`, `ITree.bind_query`: `bind` distributes over a leading silent step and over a
   leading visible query.
 * `ITree.iter_unfold`: the fixed-point equation for `ITree.iter`, matching the Rocq `unfold_iter`
-  (`Core/ITreeDefinition.v`).
+  (`Eq/Eqit.v`).
 * `ITree.iter_bind`: binding a continuation after a loop equals a loop whose body applies the
   continuation on exit.
 * `ITree.step_weakBisim`: weak bisimulation absorbs a silent step (`step t ≈ t`). This is the
@@ -64,6 +64,7 @@ private theorem corec_bindStep_inr (k : α → ITree F β) (u : ITree F β) :
   rw [shape'_corec_apply]
   rfl
 
+/-- Binding an immediate return applies the continuation to its value. -/
 theorem bind_pure_left (r : α) (k : α → ITree F β) :
     bind (pure r) k = k r := by
   apply eq_of_shape'_eq
@@ -79,6 +80,7 @@ theorem bind_pure_left (r : α) (k : α → ITree F β) :
   funext b
   exact corec_bindStep_inr k (ck b)
 
+/-- Returning every leaf value unchanged gives the original tree. -/
 theorem bind_pure_right (t : ITree F α) :
     bind t pure = t := by
   conv_rhs => rw [← corec_shape' t]
@@ -148,6 +150,7 @@ theorem bind_query (a : F.A) (k : F.B a → ITree F α) (f : α → ITree F β) 
       show ITree.shape' (query a (fun b => bind (k b) f)) =
           .mk (.query a) (fun b => bind (k b) f) from shape'_query _ _]
 
+/-- Sequencing two continuations is associative as an equality of trees. -/
 theorem bind_assoc (t : ITree F α) (k : α → ITree F β) (k' : β → ITree F γ) :
     bind (bind t k) k' = bind t (fun a => bind (k a) k') := by
   refine ITree.bisim
@@ -224,6 +227,8 @@ instance instLawfulMonad : LawfulMonad (ITree F) :=
 
 /-! ### `iter` unfolding and interaction with `bind` -/
 
+/-- Run the loop body once. A continuing result adds a silent step before the next iteration,
+and a terminating result returns immediately. -/
 theorem iter_unfold (body : β → ITree F (β ⊕ α)) (init : β) :
     iter body init =
       bind (body init)
@@ -397,6 +402,7 @@ private theorem dest_corec_iter_bind_inr_of_query
   rw [shape'_corec_apply, iterStep_bind_pureInr_of_query newBody u a c h]
   rfl
 
+/-- Running a continuation after a loop equals running it in the loop's exit branch. -/
 theorem iter_bind (body : β → ITree F (β ⊕ α)) (k : α → ITree F γ) (init : β) :
     bind (iter body init) k =
       iter (fun b => bind (body b) (fun rj => match rj with

@@ -28,8 +28,8 @@ universes of the target `Q` are independent of the universe of the source and th
 * `ITree.interp_run_pure`: a leaf returns its value and the current state without an extra
   silent step.
 * `ITree.interp_run_step`: a silent source step becomes one silent step.
-* `ITree.interp_run_query`: the handler runs once, then a silent step precedes the selected
-  continuation.
+* `ITree.interp_run_query` runs the handler for the query. Each answer selects a branch and a
+  state, and a silent step precedes the continuation.
 -/
 
 public section
@@ -40,7 +40,7 @@ universe u uQA uQB
 variable {P : PFunctor.{u, u}} {Q : PFunctor.{uQA, uQB}} {S A : Type u}
   (h : PFunctor.Handler (StateT S (ITree Q)) P)
 
-/-- The interpretation loop returns the value and unchanged state at a leaf. -/
+/-- At a leaf, the stateful loop body signals termination with the value and unchanged state. -/
 theorem stateBody_interpStep_pure (a : A) (s : S) :
     StateT.stateBody (interpStep h) (ITree.pure a, s) = ITree.pure (.inr (a, s)) := by
   simp [StateT.stateBody, ITree.map, bind_pure_left, pure_eq_pure]
@@ -57,8 +57,8 @@ theorem stateBody_interpStep_query (a : P.A) (next : P.B a → ITree P A) (s : S
   simp [StateT.stateBody, ITree.map, bind_assoc, bind_pure_left]
   rfl
 
-/-- Stateful interpretation is the iteration over pairs of the remaining source tree and the
-state. -/
+/-- Running stateful interpretation from `s` iterates over pairs of the remaining source tree
+and the state, starting at `(tree, s)`. -/
 theorem interp_run_eq_iter (tree : ITree P A) (s : S) :
     (interp h tree).run s = iter (StateT.stateBody (interpStep h)) (tree, s) := rfl
 

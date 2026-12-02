@@ -25,9 +25,9 @@ equivalence for reasoning about programs.
 * `ITree.MatchRel`, `ITree.Match`: one-step matching of observable heads: two pure leaves with
   related values, two queries of the same event with related continuations, or two silent steps
   with related continuations.
-* `ITree.WeakBisimRel`: relational weak bisimulation (Rocq `euttR`). The trees share an event
+* `ITree.WeakBisimRel`: relational weak bisimulation (Rocq `eutt RR`). The trees share an event
   signature, but their return types and universes are independent, and `RR` compares pure leaves.
-* `ITree.WeakBisim`: weak bisimulation for equal return types (Rocq `eutt`), the case
+* `ITree.WeakBisim`: weak bisimulation for equal return types (Rocq `eutt eq`), the case
   `RR = Eq` of `ITree.WeakBisimRel`. Two trees are weakly bisimilar if, after stripping finitely
   many leading silent steps from each side, their observable heads agree and their continuations
   are pointwise weakly bisimilar.
@@ -55,7 +55,8 @@ many silent steps from each side and then matches the observable heads by `ITree
 `ITree.WeakBisimRel` is the Tarski greatest fixed point of the one-step functor
 `ITree.WeakBisimRelF`, written as `∃ R, (∀ a b, R a b → WeakBisimRelF RR R a b) ∧ R t s`. Lean
 supports `coinductive` predicates, but its monotonicity check does not see through the separately
-declared inductive `ITree.MatchRel`, which rules out a `coinductive` definition here. The
+declared inductive `ITree.MatchRel` without a hand-written monotonicity proof. The file therefore
+defines the relation through an explicit witness instead of `coinductive`. The
 coinduction principle is then the constructor itself (`ITree.WeakBisimRel.coinduct`), and each
 algebraic law for `ITree.WeakBisim` is proved by exhibiting a witness relation `R`.
 
@@ -318,7 +319,7 @@ theorem mono_result {RR RR' : α → β → Prop}
 
 end WeakBisimRelF
 
-/-- Relational weak bisimulation (`euttR`). The trees share an event
+/-- Relational weak bisimulation (Rocq `eutt`). The trees share an event
 signature but may have return types in different universes. -/
 def WeakBisimRel (RR : α → β → Prop) (t : ITree F α) (s : ITree F β) : Prop :=
   ∃ R : ITree F α → ITree F β → Prop,

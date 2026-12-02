@@ -14,7 +14,7 @@ public import PolyFun.PFunctor.PatternRunsOnMatter.Dynamical
 
 Running a finite pattern on a dynamical system (`PFunctor.DynSystem.runPattern`, in
 `PolyFun/PFunctor/PatternRunsOnMatter/Dynamical.lean`) steps a finite program over `P` and a
-`Q`-system together. At each node the program's operation is paired with the position the system
+`Q`-system together. At each query the program's operation is paired with the position the system
 exposes, and the two answers select the next program node and the next system state. The result
 is a finite program over `P ⊗ Q` whose leaves carry the program's result and the reached state.
 This file embeds that result as an interaction tree, without changing the finite operational

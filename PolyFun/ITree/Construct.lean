@@ -13,16 +13,16 @@ This file defines the standard combinators on interaction trees: a tree that nev
 mapping over the results, Kleisli composition, discarding the result, repeating a tree forever
 and stripping a bounded number of silent steps. They depend only on `ITree.bind`, `ITree.iter`,
 the constructors and `ITree.corec`, from `PolyFun/ITree/Basic.lean`. They are the Lean analogues
-of `spin`, `forever` and `burn` in Rocq's `Core/ITreeDefinition.v` and of the helpers `map`, `cat`
-and `ignore` in `Core/KTree.v`.
+of `spin`, `forever`, `burn`, `map`, `cat` and `ignore` in Rocq's `Core/ITreeDefinition.v`.
 
 ## Main definitions
 
 * `ITree.diverge`: the tree of infinitely many silent steps, which never returns (Rocq `spin`).
 * `ITree.map`: applies a function to every leaf value (Rocq `ITree.map`).
 * `ITree.cat`: Kleisli composition, `cat f g a = f a >>= g` (Rocq `ITree.cat`).
-* `ITree.ignore`: runs a tree and discards its leaf value (Rocq `ITree.ignore`).
-* `ITree.forever`: runs a tree forever and discards each leaf value (Rocq `forever`).
+* `ITree.ignore` returns unit in place of each leaf value (Rocq `ITree.ignore`).
+* `ITree.forever` starts the tree again after each return and discards the return value
+  (Rocq `ITree.forever`).
 * `ITree.take`: strips up to `n` silent steps from the head of a tree (Rocq `burn`).
 
 ## Main statements

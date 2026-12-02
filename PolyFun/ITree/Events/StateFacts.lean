@@ -66,6 +66,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Answer a read with the current state and continue after one silent step. -/
 @[simp] theorem interpState_get (s : σ)
     (k : σ → ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
     interpState (query
@@ -82,6 +83,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Run the continuation with the assigned state after one silent step. -/
 @[simp] theorem interpState_put (s s' : σ)
     (k : PUnit.{uσ + 1} →
       ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :

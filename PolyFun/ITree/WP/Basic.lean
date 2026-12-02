@@ -38,8 +38,11 @@ Knaster–Tarski formulas. They therefore need no hypothesis on `Φ`. The fixed-
 
 * `ITree.wpTotal_le_of_wpStepFun_le`, `ITree.le_wpPartial_of_le_wpStepFun`: induction and
   coinduction.
-* `ITree.wpTotal_pure`, `_step`, `_query`, `_lift` and their partial counterparts: the one-step
-  equations.
+* `ITree.wpTotal_eq_wpStepFun` and `ITree.wpPartial_eq_wpStepFun` unfold each reading by one
+  layer for a monotone spec. The computation lemmas specialize these equations to individual
+  constructors.
+* For a monotone spec, `ITree.wpTotal_lift` and `ITree.wpPartial_lift` interpret a lifted
+  event `a` by applying the spec directly to `a` and its postcondition.
 * `ITree.wpTotal_diverge`, `ITree.wpPartial_diverge`: silent divergence reads `⊥` and `⊤`.
 * `ITree.wpTotal_le_le_wpPartial`: every solution of the equations lies between the readings.
 * `ITree.wpTotal_le_wpPartial`: total correctness implies partial correctness, for a monotone spec.
@@ -148,13 +151,13 @@ section Readings
 
 variable [CompleteLattice l]
 
-/-- Total correctness: the least solution of the one-step equations. A run must return; silent
-divergence reads `⊥`. -/
+/-- The total reading is the infimum of the prefixed points. For a monotone spec it is the
+least solution of the one-step equations. Silent divergence reads `⊥`. -/
 def wpTotal (Φ : OpSpec F l) (t : ITree F α) (post : α → l) : l :=
   sInf {X : ITree F α → l | wpStepFun Φ post X ≤ X} t
 
-/-- Partial correctness: the greatest solution of the one-step equations. Silent divergence
-reads `⊤`. -/
+/-- The partial reading is the supremum of the postfixed points. For a monotone spec it is the
+greatest solution of the one-step equations. Silent divergence reads `⊤`. -/
 def wpPartial (Φ : OpSpec F l) (t : ITree F α) (post : α → l) : l :=
   sSup {X : ITree F α → l | X ≤ wpStepFun Φ post X} t
 
@@ -196,6 +199,7 @@ theorem wpTotal_le_le_wpPartial {R : ITree F α → l} (hR : wpStepFun Φ post R
     (t : ITree F α) : wpTotal Φ t post ≤ R t ∧ R t ≤ wpPartial Φ t post :=
   ⟨wpTotal_le_of_wpStepFun_le hR.le t, le_wpPartial_of_le_wpStepFun hR.ge t⟩
 
+/-- Silent divergence has the bottom total reading for any spec and postcondition. -/
 @[simp] theorem wpTotal_diverge : wpTotal Φ (diverge : ITree F α) post = ⊥ := by
   refine le_bot_iff.mp ((wpTotal_le_of_wpStepFun_le
     (X := fun t => ⨆ _ : t ≠ diverge, (⊤ : l)) ?_ diverge).trans (by simp))
@@ -206,6 +210,7 @@ theorem wpTotal_le_le_wpPartial {R : ITree F α → l} (hR : wpStepFun Φ post R
     exact le_rfl
   · simp [ht]
 
+/-- Silent divergence has the top partial reading for any spec and postcondition. -/
 @[simp] theorem wpPartial_diverge : wpPartial Φ (diverge : ITree F α) post = ⊤ := by
   refine top_le_iff.mp ((by simp : (⊤ : l) ≤ ⨅ _ : (diverge : ITree F α) ≠ diverge, ⊥).trans
     (le_wpPartial_of_le_wpStepFun (X := fun t => ⨅ _ : t ≠ diverge, (⊥ : l)) ?_ diverge))
@@ -227,10 +232,12 @@ theorem wpStepFun_wpTotal : wpStepFun Φ post (wpTotal Φ · post) = (wpTotal Φ
 theorem wpStepFun_wpPartial : wpStepFun Φ post (wpPartial Φ · post) = (wpPartial Φ · post) :=
   (wpStep hΦ post).map_gfp
 
+/-- For a monotone spec, the total reading unfolds to its one-step functional. -/
 theorem wpTotal_eq_wpStepFun (t : ITree F α) :
     wpTotal Φ t post = wpStepFun Φ post (wpTotal Φ · post) t :=
   (congrFun (wpStepFun_wpTotal hΦ) t).symm
 
+/-- For a monotone spec, the partial reading unfolds to its one-step functional. -/
 theorem wpPartial_eq_wpStepFun (t : ITree F α) :
     wpPartial Φ t post = wpStepFun Φ post (wpPartial Φ · post) t :=
   (congrFun (wpStepFun_wpPartial hΦ) t).symm

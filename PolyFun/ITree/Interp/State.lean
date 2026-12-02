@@ -18,15 +18,14 @@ This file answers state events with `ITree.interp` in the state transformer, and
 result to the direct corecursor `ITree.interpState` of `PolyFun/ITree/Events/State.lean`.
 `ITree.StateE.handler` answers `get` and `put` in `StateT σ m`. `ITree.StateE.stateHandler`
 answers state events that way and lifts the remaining events of `StateE σ + E` into
-`StateT σ (ITree E)` through `ITree.liftHandler`.
+`StateT σ (ITree E)` through `ITree.liftHandler` from `PolyFun/ITree/Interp/Defs.lean`.
 
 Interpreting through `ITree.StateE.stateHandler` agrees with `ITree.interpState` up to weak
-bisimulation and the order of the returned pair (`ITree.interpState_weakBisimRel_interp`). The
-two differ in their silent steps. `ITree.interpState` returns `σ × α` and takes one silent step
-per state operation besides keeping each silent step of the source. In contrast, `ITree.interp`
-into `StateT` returns `α × σ` and takes one silent step per non-leaf node of the source. The
-library therefore keeps the exact computation rules of `ITree.interpState`, and this file
-supplies the bridge.
+bisimulation and the order of the returned pair (`ITree.interpState_weakBisimRel_interp`).
+`ITree.interpState` returns `σ × α`. Each source silent step and each state operation contributes
+one silent step. `ITree.interp` into `StateT` returns `α × σ` and also inserts one silent step
+after each external query receives an answer. Use `ITree.interpState` for the direct computation
+rules in `PolyFun/ITree/Events/StateFacts.lean`.
 
 ## Main definitions
 

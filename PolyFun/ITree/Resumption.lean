@@ -14,9 +14,9 @@ public import PolyFun.PFunctor.Free.Resumption
 A resumption `PFunctor.Resumption p β` is a possibly infinite tree of visible queries and return
 leaves, with no silent steps. Every resumption embeds into `ITree p β` without inserting silent
 steps. The image of the embedding is exactly the set of tau-free trees: the trees in which no
-silent step is reachable, defined as the greatest invariant that contains only pure and query
-nodes. This file gives the embedding, its inverse on tau-free trees, and the resulting
-equivalence.
+silent step is reachable. The greatest such invariant accepts pure leaves and accepts query
+nodes when all their answer branches stay in the invariant. This file gives the embedding, its
+inverse on tau-free trees, and the resulting equivalence.
 
 ## Main definitions
 
@@ -86,6 +86,7 @@ def toITree (computation : Resumption p β) : ITree p β :=
   apply ITree.eq_of_shape'_eq
   simp
 
+/-- Embedding a sequence agrees with sequencing the embedded tree and continuations. -/
 theorem toITree_bind (computation : Resumption p α) (k : α → Resumption p β) :
     toITree (bind computation k) =
       ITree.bind (toITree computation) (fun value => toITree (k value)) := by
@@ -258,6 +259,7 @@ namespace PFunctor.Resumption
 variable {p : PFunctor.{uA, uB}} {q : PFunctor.{uA₂, uB₂}}
   {α : Type uα} {β : Type uβ} {γ : Type uγ}
 
+/-- The embedding of a resumption has no reachable silent steps. -/
 @[simp] theorem toITree_tauFree (computation : Resumption p β) :
     ITree.TauFree (toITree computation) := by
   apply ITree.TauFree.coinduct
@@ -402,6 +404,7 @@ def equivTauFreeITree :
   left_inv := ofTauFreeITree_toITree
   right_inv state := Subtype.ext (toITree_ofTauFreeITree state)
 
+/-- Equal embedded interaction trees come from equal resumptions. -/
 theorem toITree_injective : Function.Injective (toITree (p := p) (β := β)) :=
   fun _ _ h => equivTauFreeITree.injective (Subtype.ext h)
 

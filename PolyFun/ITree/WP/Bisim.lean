@@ -11,11 +11,11 @@ public import PolyFun.ITree.WP.Basic
 /-!
 # Weakest preconditions are invariant under weak bisimulation
 
-The total and partial readings of `PolyFun.ITree.WP.Basic` read a silent step as its continuation.
-They therefore cannot tell trees apart by their silent steps. They are invariant under finite
-stripping of silent steps (`ITree.TauSteps.wpTotal_eq`) and under weak bisimulation. The
-relational form compares trees with different return types: `t ≈[RR] s` and postconditions
-related along `RR` give `wp t post ≤ wp s post'` (`ITree.WeakBisimRel.wpTotal_le`,
+For a monotone `Φ`, the total and partial readings of `PolyFun.ITree.WP.Basic` read a silent step
+as its continuation. They therefore cannot tell trees apart by their silent steps. They are
+invariant under finite stripping of silent steps (`ITree.TauSteps.wpTotal_eq`) and under weak
+bisimulation. The relational form compares trees with different return types: `t ≈[RR] s` and
+postconditions related along `RR` give `wp t post ≤ wp s post'` (`ITree.WeakBisimRel.wpTotal_le`,
 `ITree.WeakBisimRel.wpPartial_le`).
 
 Silent divergence is respected. For a monotone `Φ`, a tree weakly bisimilar to `ITree.diverge`
@@ -46,12 +46,15 @@ open PFunctor
 variable {F : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ} {l : Type w} [CompleteLattice l]
   {Φ : OpSpec F l}
 
+/-- Stripping finitely many leading silent steps preserves the total reading for a monotone spec. -/
 theorem TauSteps.wpTotal_eq (hΦ : Φ.Monotone) {post : α → l} {t t' : ITree F α}
     (h : TauSteps t t') : wpTotal Φ t post = wpTotal Φ t' post := by
   induction h with
   | refl => rfl
   | step c ht _ ih => rw [eq_step_of_dest ht, wpTotal_step hΦ, ih]
 
+/-- Stripping finitely many leading silent steps preserves the partial reading for a monotone
+spec. -/
 theorem TauSteps.wpPartial_eq (hΦ : Φ.Monotone) {post : α → l} {t t' : ITree F α}
     (h : TauSteps t t') : wpPartial Φ t post = wpPartial Φ t' post := by
   induction h with
@@ -148,12 +151,16 @@ theorem WeakBisimRel.wpPartial_le {t : ITree F α} {s : ITree F β} (h : t ≈[R
 
 end Rel
 
+/-- Weakly bisimilar trees have equal total readings for a monotone spec and the same
+postcondition. -/
 theorem WeakBisim.wpTotal_eq (hΦ : Φ.Monotone) {post : α → l} {t s : ITree F α}
     (h : WeakBisim t s) :
     wpTotal Φ t post = wpTotal Φ s post :=
   le_antisymm (WeakBisimRel.wpTotal_le hΦ (fun _ _ (hab : _ = _) => hab ▸ le_rfl) h)
     (WeakBisimRel.wpTotal_le hΦ (fun _ _ (hab : _ = _) => hab ▸ le_rfl) h.symm)
 
+/-- Weakly bisimilar trees have equal partial readings for a monotone spec and the same
+postcondition. -/
 theorem WeakBisim.wpPartial_eq (hΦ : Φ.Monotone) {post : α → l} {t s : ITree F α}
     (h : WeakBisim t s) :
     wpPartial Φ t post = wpPartial Φ s post :=

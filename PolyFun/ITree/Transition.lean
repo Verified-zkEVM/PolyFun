@@ -20,10 +20,9 @@ maps a state to either a result or a next state. This file presents such an eval
 other forms: as an interaction tree with no events, and as a resumable machine that runs in
 bounded chunks of fuel.
 
-The tree exposes one silent step for each continuing transition. The machine exposes one unit
-query for every transition, including the terminal observation. Its chunk runner therefore agrees
-exactly with `Control.Transition.run`. A completed result occupies a separate state and is
-observed without further fuel.
+The tree exposes one silent step for each continuing transition. The machine consumes one unit
+query to perform a transition, including the transition that first produces a result. The
+chunk runner can then observe the completed result without further fuel.
 
 ## Main definitions
 
@@ -35,8 +34,8 @@ observed without further fuel.
 
 ## Main statements
 
-* `Control.Transition.runChunk_toMachine`: running the machine for `fuel` steps gives the same
-  result or residual state as `Control.Transition.run`.
+* `Control.Transition.runChunk_toMachine` equates running the machine from an initial state with
+  the unit handler to `Control.Transition.run` at the same budget, converted to a chunk.
 -/
 
 public section
@@ -78,9 +77,9 @@ therefore counts transitions. -/
 @[expose, simps] def tickHandler : Handler Id PFunctor.y.{u, u} where
   toFun _ := PUnit.unit
 
-/-- At every fuel budget, running `Control.Transition.toMachine` with
-`Control.Transition.tickHandler` gives the same result or residual state as
-`Control.Transition.run`. -/
+/-- At every fuel budget, running `Control.Transition.toMachine` from a running state with
+`Control.Transition.tickHandler` gives `Control.Transition.run` in chunk form. A returned
+result becomes a completed chunk, and a residual state becomes a paused chunk. -/
 theorem runChunk_toMachine (next : Transition S R) (fuel : Nat) (state : S) :
     (toMachine next).runChunk tickHandler fuel (.inr state) = toChunk (run next fuel state) := by
   induction fuel generalizing state with

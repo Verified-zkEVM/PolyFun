@@ -40,9 +40,16 @@ The names correspond to those of the Rocq library as follows:
 | ------------------- | -------------------------------------------------- |
 | `E ~> itree F`      | `ITree.Handler E F`                                |
 | `E ~> F`            | `PFunctor.Lens E F`                                |
-| `handler E := ...`  | `ITree.Handler.id`                                 |
-| `case_ E F`         | `ITree.Handler.case_`                              |
-| handler composition | `ITree.Handler.comp` (in `PolyFun/ITree/Sim/Defs.lean`) |
+| `Handler.id_`       | `ITree.Handler.id`                                 |
+| `Handler.case_`     | `ITree.Handler.case_`                              |
+| `Handler.cat`       | `ITree.Handler.comp` (in `PolyFun/ITree/Sim/Defs.lean`) |
+
+Rocq's `Handler.cat` takes the handlers in execution order. `ITree.Handler.comp` takes the
+second handler first.
+
+## References
+
+The Rocq library defines these handler combinators in `Interp/Handler.v`.
 -/
 
 @[expose] public section

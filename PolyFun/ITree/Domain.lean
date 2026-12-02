@@ -116,12 +116,15 @@ theorem denote_eq (ret : α → D) (alg : ContinuousAlgebra P D) (tree : ITree P
   simp only [denote_eq_fix]
   exact (congrFun (domainStep ret alg).map_fix tree).symm
 
+/-- The interpretation of a return is the value of `ret` at its result. -/
 @[simp] theorem denote_pure (ret : α → D) (alg : ContinuousAlgebra P D) (value : α) :
     denote ret alg (pure value) = ret value := by rw [denote_eq, shape'_pure]
 
+/-- A silent step has the same interpretation as its continuation. -/
 @[simp] theorem denote_step (ret : α → D) (alg : ContinuousAlgebra P D) (tree : ITree P α) :
     denote ret alg (step tree) = denote ret alg tree := by rw [denote_eq, shape'_step]
 
+/-- The interpretation of a query applies the continuous algebra to the meanings of its branches. -/
 @[simp] theorem denote_query (ret : α → D) (alg : ContinuousAlgebra P D) (a : P.A)
     (next : P.B a → ITree P α) : denote ret alg (query a next) =
       alg a (fun b => denote ret alg (next b)) := by rw [denote_eq, shape'_query]

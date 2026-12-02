@@ -40,9 +40,9 @@ is weakly bisimilar if some relation `R` contains it and is closed under one-ste
   `ITree.Match`.
 * **Symmetry**: swap the arguments of the witness relation. The closure follows from
   `ITree.MatchRel.swap`.
-* **Transitivity**: this is the hard case. The proof follows the Rocq proof of `eutt_trans`
-  (Xia et al. [XZHHMPZ20]). It must align the heads of the two outer trees when the middle tree
-  takes silent steps. The proof avoids the Paco up-to machinery by combining two tools:
+* **Transitivity**: this is the hard case. The proof follows the Rocq transitivity proof
+  `eqit_trans` (Xia et al. [XZHHMPZ20]). It must align the heads of the two outer trees when the
+  middle tree takes silent steps. The proof avoids the Paco up-to machinery by combining two tools:
   - the absorption lemmas above, which move a finite stripping of silent steps through a weak
     bisimulation, and
   - `ITree.Match.advance_left` and `ITree.Match.advance_right`, which move a `Match WeakBisim`
@@ -978,6 +978,7 @@ Case analysis on the head of `c'` via `Ma'`:
                   hrest.trans (TauSteps.one cs'' Hc'')
                 exact tauSteps_weakBisim_left h_b hTau
 
+/-- Weak bisimulation on one event signature and return type is an equivalence relation. -/
 theorem equivalence : Equivalence (WeakBisim (F := F) (α := α)) :=
   ⟨WeakBisim.refl, fun {_ _} => WeakBisim.symm, fun {_ _ _} => WeakBisim.trans⟩
 
@@ -993,6 +994,7 @@ instance instSetoid : Setoid (ITree F α) where
 
 /-! ### `Bisim` implies `WeakBisim` -/
 
+/-- Equal interaction trees are weakly bisimilar. -/
 theorem Bisim.toWeakBisim {t s : ITree F α} (h : t ≅ s) : WeakBisim t s := by
   cases h; exact WeakBisim.refl _
 

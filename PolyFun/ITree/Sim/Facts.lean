@@ -12,14 +12,16 @@ public import PolyFun.ITree.Bisim.Bind
 
 This file proves the equational theory of the simulation operators `ITree.simulate` and
 `ITree.mapSpec`, defined in `PolyFun/ITree/Sim/Defs.lean`. Because `ITree.simulate` inserts silent
-steps, most of its laws hold up to weak bisimulation. `ITree.mapSpec` inserts none, and its laws
-hold as equalities.
+steps, its identity, composition and bind laws use weak bisimulation. The computation rules
+`ITree.simulate_step` and `ITree.simulate_query` hide the steps guarding a continuation.
+`ITree.mapSpec` preserves returns and silent steps and commutes with bind and iteration as an
+equality. It also preserves identity lenses and lens composition.
 
 ## Main statements
 
-* `ITree.simulate_pure`, `ITree.simulate_step`, `ITree.simulate_query`: one-step unfoldings of
-  `ITree.simulate` on each kind of node. `ITree.simulate_step_eq` and
-  `ITree.simulate_query_eq_bind` give the exact forms with the inserted silent steps.
+* `ITree.simulate_step_eq` and `ITree.simulate_query_eq_bind` give exact computation equations
+  with a silent step before continuing from a source step or a handler answer.
+* `ITree.simulate_pure` preserves an immediate return as an equality.
 * `ITree.simulate_weakBisimRel`: relational weak bisimulation is a congruence for simulation
   through a common handler.
 * `ITree.simulate_bind`: `ITree.simulate` distributes over `bind`, up to weak bisimulation.
@@ -29,12 +31,11 @@ hold as equalities.
 * `ITree.simulate_comp`, `ITree.Handler.comp_assoc_apply`: simulating twice agrees with
   simulating through the composite handler, and handler composition is pointwise associative,
   both up to weak bisimulation.
-* `ITree.mapSpec_pure`, `ITree.mapSpec_step`, `ITree.mapSpec_query`: one-step unfoldings of
-  `ITree.mapSpec`.
+* `ITree.mapSpec_query` sends the query to the image of the event and translates the reply back
+  along the lens.
 * `ITree.mapSpec_id`, `ITree.mapSpec_comp`: `ITree.mapSpec` is functorial in the lens.
-* `ITree.mapSpec_bind`, `ITree.mapSpec_iter`: `ITree.mapSpec` is a monad morphism. It distributes
-  over `bind` and `iter` as equalities, while `ITree.simulate_bind` holds only up to weak
-  bisimulation.
+* `ITree.mapSpec_bind` and `ITree.mapSpec_iter` give exact equations for how `ITree.mapSpec`
+  distributes over `bind` and `iter`.
 * `ITree.simulate_ofLens`: simulating through the handler of a lens is renaming along the lens,
   up to weak bisimulation.
 * `ITree.Handler.ofLens_comp_apply`: composing renaming handlers agrees pointwise with composing
@@ -348,6 +349,7 @@ theorem simulate_weakBisimRel {E : PFunctor.{uEA, uEB}}
 
 /-! ### `simulate` is monadic and identity-preserving -/
 
+/-- Running a tree through the identity handler yields a weakly bisimilar tree. -/
 theorem simulate_id {E : PFunctor.{uEA, uEB}} {α : Type uα}
     (t : ITree E α) :
     WeakBisim (simulate (Handler.id E) t) t := by
@@ -767,6 +769,7 @@ need any bisimulation tooling. -/
   apply eq_of_shape'_eq
   rw [mapSpec, shape'_corec_eq _ _ (mapSpecStep_step φ t), shape'_step]
 
+/-- Relabel a query along the lens and pull each target reply back before continuing. -/
 @[simp] theorem mapSpec_query {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (a : E.A) (k : E.B a → ITree E α) :
@@ -777,6 +780,7 @@ need any bisimulation tooling. -/
 
 /-! ### Functoriality of `mapSpec` -/
 
+/-- Relabelling along the identity lens leaves the tree equal to the original. -/
 theorem mapSpec_id {E : PFunctor.{uEA, uEB}} {α : Type uα}
     (t : ITree E α) :
     mapSpec (PFunctor.Lens.id E) t = t := by
@@ -808,6 +812,7 @@ theorem shape'_mapSpec {E : PFunctor.{uEA, uEB}}
   rw [mapSpec, shape'_corec_apply]
 
 open scoped PFunctor in
+/-- Relabelling along a composite lens equals relabelling in two successive passes. -/
 theorem mapSpec_comp {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
     {G : PFunctor.{uGA, uGB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (ψ : PFunctor.Lens F G) (t : ITree E α) :
@@ -857,6 +862,7 @@ which only matches `mapSpec` up to weak bisim. The proofs are by
 `ITree.bisim` with a relation that encodes the *defining equation*
 (left-hand side ↔ right-hand side) plus the trivial diagonal closure. -/
 
+/-- Relabelling a sequence equals sequencing the relabelled tree and continuations. -/
 theorem mapSpec_bind {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα} {β : Type uβ}
     (φ : PFunctor.Lens E F)
@@ -943,6 +949,7 @@ private theorem dest_corec_iterStep_query
   rw [shape'_corec_apply, iterStep, h]
   rfl
 
+/-- Relabelling a loop equals iterating the relabelled loop body. -/
 theorem mapSpec_iter {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα} {β : Type uβ}
     (φ : PFunctor.Lens E F)
@@ -1108,6 +1115,8 @@ the default `seq` of `Monad (ITree F)` to `bind`. -/
 
 /-! ### Relating `simulate` and `mapSpec` -/
 
+/-- Simulating with a lens's handler yields a tree weakly bisimilar to relabelling along the
+lens. -/
 theorem simulate_ofLens {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (t : ITree E α) :

@@ -71,6 +71,7 @@ theorem of_query {a : F.A} {k : F.B a → ITree F α} {r : α} (b : F.B a) (h : 
 
 end CanReturn
 
+/-- A return leaf has exactly its label as a possible output. -/
 @[simp] theorem canReturn_pure_iff {r a : α} : CanReturn (pure (F := F) r) a ↔ a = r := by
   refine ⟨fun h => ?_, fun h => h ▸ .of_pure r⟩
   cases h with
@@ -78,6 +79,7 @@ end CanReturn
   | step h => rw [shape'_pure] at h; cases h
   | query h => rw [shape'_pure] at h; cases h
 
+/-- A silent step preserves the possible outputs of its continuation. -/
 @[simp] theorem canReturn_step_iff {t : ITree F α} {r : α} :
     CanReturn (step t) r ↔ CanReturn t r := by
   refine ⟨fun h => ?_, .of_step⟩
@@ -86,6 +88,7 @@ end CanReturn
   | step h hr => rw [shape'_step] at h; cases h; exact hr
   | query h => rw [shape'_step] at h; cases h
 
+/-- A query can return a value exactly when some answer branch can return it. -/
 @[simp] theorem canReturn_query_iff {a : F.A} {k : F.B a → ITree F α} {r : α} :
     CanReturn (query a k) r ↔ ∃ b, CanReturn (k b) r := by
   refine ⟨fun h => ?_, fun ⟨b, hb⟩ => .of_query b hb⟩

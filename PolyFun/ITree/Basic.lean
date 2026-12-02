@@ -20,9 +20,9 @@ constructors, the corecursor, bind, iteration and the `Monad` and `MonadIter` in
 the construction of Xia, Zakowski, He, Hur, Malecha, Pierce and Zdancewic [XZHHMPZ20] and adapt
 it to Lean 4 and Mathlib.
 
-The Rocq presentation defines
+The constructor view of the Rocq type can be written schematically as follows.
 
-```coq
+```text
 CoInductive itree (E : Type → Type) (R : Type) :=
 | Ret (r : R) | Tau (t : itree E R) | Vis {X : Type} (e : E X) (k : X → itree E R).
 ```
@@ -64,10 +64,11 @@ presents each layer of a tree as a pure leaf, a silent step, or a visible query.
 
 Lean 4's `coinductive` keyword (as of v4.36) only builds coinductive *predicates*. There is no
 built-in coinductive `Type`. We therefore use `PFunctor.M`, the standard Mathlib construction of
-coinductive types. The `partial_fixpoint` machinery is not a substitute either, because it
-requires a `CCPO` on the return type, which `M F` does not have. Corecursive functions that
-produce trees go through `ITree.corec`, which packages `PFunctor.M.corec` and presents coalgebras
-through `ITree.ViewPoly`.
+coinductive types. The `partial_fixpoint` machinery is not a substitute either. It needs a
+monotone definition in a chain-complete order on the return type. `M F` has no such order, and the
+flat order that `partial_fixpoint` falls back on cannot build an infinite tree. Corecursive
+functions that produce trees go through `ITree.corec`, which packages `PFunctor.M.corec` and
+presents coalgebras through `ITree.ViewPoly`.
 
 The names correspond to those of the Rocq library as follows:
 
@@ -544,8 +545,7 @@ def iterStep (body : β → ITree F (β ⊕ α)) :
 `body : β → ITree F (β ⊕ α)`; intermediate `Sum.inl j` results restart the
 loop on `j`, intermediate `Sum.inr r` results terminate with `r`.
 
-Each loop iteration is silent-step-guarded so the corecursive definition is
-productive. (Rocq `ITree.iter`.) -/
+A silent step guards each restart and makes the corecursion productive (Rocq `ITree.iter`). -/
 def iter (body : β → ITree F (β ⊕ α)) (init : β) : ITree F α :=
   corec (iterStep body) (body init)
 

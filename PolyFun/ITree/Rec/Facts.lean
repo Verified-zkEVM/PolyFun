@@ -28,8 +28,8 @@ PolyFun's polynomial event signatures and M-type implementation.
 * `ITree.interpMrec_pure`, `ITree.interpMrec_step`, `ITree.interpMrec_query_recursive`,
   `ITree.interpMrec_query_external`: the one-step equations.
 * `ITree.interpMrec_bind`: recursive interpretation commutes with `bind`, as an equality.
-* `ITree.mapSpec_interpMrec`: renaming external events before or after eliminating recursive
-  calls gives the same tree.
+* `ITree.mapSpec_interpMrec`: renaming external events after eliminating recursive calls gives
+  the same tree as renaming them first, in both the source tree and the recursive bodies.
 * `ITree.mutualRec_eq_interpMrec`, `ITree.fixRec_eq_interpMrec`: `ITree.mutualRec` and
   `ITree.fixRec` reduce to `ITree.interpMrec`.
 -/
@@ -81,6 +81,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Guard a recursive call by one silent step, then interpret its body and continuation. -/
 @[simp] theorem interpMrec_query_recursive (d : D.A)
     (k : D.B d → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
     interpMrec body (query (.inl d) k) =
@@ -94,6 +95,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Keep an external query and interpret its continuation at each answer. -/
 @[simp] theorem interpMrec_query_external (e : E.A)
     (k : E.B e → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
     interpMrec body (query (.inr e) k) =

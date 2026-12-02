@@ -15,8 +15,8 @@ The total and partial readings of `PolyFun.ITree.WP.Basic` under the constructio
 programs: sequencing, mapping, iteration, relabelling events along a lens, and simulating events
 by a handler.
 
-Both readings distribute over `bind` exactly (`ITree.wpTotal_bind'`, `ITree.wpPartial_bind'`), and
-so does every reading defined from them. Loops have three rules:
+For a monotone `Φ`, both readings distribute over `bind` exactly (`ITree.wpTotal_bind'`,
+`ITree.wpPartial_bind'`). Loops have three rules:
 * a partial-correctness invariant rule (`ITree.le_wpPartial_iter`), which needs no termination;
 * a total-correctness upper bound (`ITree.wpTotal_iter_le`);
 * a total-correctness variant rule (`ITree.le_wpTotal_iter`), by well-founded induction.

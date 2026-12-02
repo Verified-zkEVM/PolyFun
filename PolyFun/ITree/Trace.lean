@@ -10,9 +10,9 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Finite observations of interaction trees
 
-This file turns an interaction tree `ITree F α` into a labelled transition system and takes
-`Control.LTS.WeakTrace` as its finite trace semantics. A trace lists what an outside observer
-sees when running the tree: the replies given to its events and its return value. Weakly
+This file turns an interaction tree `ITree F α` into a labelled transition system. It uses
+`Control.LTS.WeakTrace` from `PolyFun/Control/LTS/Trace.lean` to describe the finite observations
+of a run. A trace records events with their replies and may end with a return value. Weakly
 bisimilar trees have the same traces.
 
 A visible observation is either:
@@ -33,8 +33,8 @@ and returns, but not the number of silent steps.
 
 ## Main statements
 
-* `ITree.weakBisim_isLTSWeakBisimulation`: weak bisimulation of interaction trees is a weak
-  bisimulation of the derived LTS.
+* `ITree.weakBisim_isLTSWeakBisimulation` extends weak bisimulation of trees to the derived LTS
+  by relating its terminal state to itself.
 * `ITree.traces_eq_of_weakBisim`: weakly bisimilar trees have the same finite traces.
 -/
 

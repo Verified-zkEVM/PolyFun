@@ -37,18 +37,23 @@ open LawfulMonadIter
 variable {E : PFunctor.{u, u}} {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadIter m]
   [LawfulMonadIter m] {α : Type u}
 
+/-- Interpreting a leaf returns its value up to the target's iteration equivalence. -/
 theorem interp_pure (h : PFunctor.Handler m E) (r : α) :
     Eqv (interp h (pure r)) (Pure.pure r) :=
   eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq (by simp))
 
+/-- The target's iteration equivalence identifies a silent step with its continuation. -/
 theorem interp_step (h : PFunctor.Handler m E) (t : ITree E α) :
     Eqv (interp h (step t)) (interp h t) :=
   eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq (by simp [interp]))
 
+/-- Up to iteration equivalence, interpreting a query calls the handler and continues at its
+answer. -/
 theorem interp_query (h : PFunctor.Handler m E) (a : E.A) (k : E.B a → ITree E α) :
     Eqv (interp h (query a k)) (h a >>= fun b => interp h (k b)) :=
   eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq (by simp [interp, bind_map_left]))
 
+/-- Up to iteration equivalence, interpreting a lifted event gives the handler's computation. -/
 theorem interp_lift (h : PFunctor.Handler m E) (a : E.A) :
     Eqv (interp h (lift a)) (h a) :=
   eqv_trans (interp_query h a pure)
@@ -189,6 +194,8 @@ private theorem iterM_iterM_nestedBody_inr (u : ITree E β) :
   refine eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq ?_)
   simp only [nestedBody, map_eq_pure_bind, LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
 
+/-- Interpreting a sequence agrees with sequencing the interpretations up to iteration
+equivalence. -/
 theorem interp_bind (t : ITree E α) :
     Eqv (interp h (bind t k)) (interp h t >>= fun a => interp h (k a)) := by
   refine eqv_trans (eqv_symm (iterM_phaseBody_inl h k t)) ?_

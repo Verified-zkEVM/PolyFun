@@ -25,8 +25,7 @@ interpreter that turns raised exceptions into `Except.error` results. A tree ove
 
 ## References
 
-The Rocq Interaction Trees library defines `exceptE` and `interp_except` in
-`Events/Exception.v`.
+The Rocq Interaction Trees library defines `exceptE` and `throw_prefix` in `Events/Exception.v`.
 -/
 
 @[expose] public section

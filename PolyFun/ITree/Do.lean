@@ -9,9 +9,9 @@ public import PolyFun.ITree.Bisim.Iter
 
 /-! # Productive `while` loops for interaction trees
 
-This file makes `while` loops in `do` blocks over `ITree F` run through `ITree.iter`, which guards
-every continued iteration by a silent step. It also gives an invariant rule for proving two
-such loops weakly bisimilar.
+With `open scoped ITree`, `while` loops in `do` blocks over `ITree F` run through `ITree.iter`,
+defined in `PolyFun/ITree/Basic.lean`. A silent step guards each restart. This file also gives
+an invariant rule for proving two such loops weakly bisimilar.
 
 Lean elaborates `while` in a `do` block as iteration over `Lean.Loop`, selected through a `ForIn`
 instance. The generic `ForIn m Lean.Loop Unit` instance uses core `repeatM`, whose partial
@@ -22,7 +22,7 @@ Opening the `ITree` scope selects the instance in this file instead:
 ```lean
 open scoped ITree
 
-def count : ITree F Nat := do
+def count {F : PFunctor} : ITree F Nat := do
   let mut n := 0
   while n < 3 do
     n := n + 1
@@ -39,9 +39,9 @@ def count : ITree F Nat := do
 ## Main statements
 
 * `ITree.forInLoop_eq_iter`: `ITree.forInLoop` unfolds to its `ITree.iter` call.
-* `ITree.forInLoop_weakBisim_of_invariant`: two loops from an initial state that satisfies an
-  invariant are weakly bisimilar if their bodies are weakly bisimilar at every state that
-  satisfies the invariant and re-establish it on each `yield`.
+* `ITree.forInLoop_weakBisim_of_invariant` proves two loops weakly bisimilar from the same
+  initial state satisfying an invariant. At every state satisfying the invariant, the bodies
+  must be weakly bisimilar with equal `ForInStep` results and preserve the invariant on `yield`.
 
 ## Implementation notes
 

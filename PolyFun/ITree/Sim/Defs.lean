@@ -26,14 +26,18 @@ universes.
 
 ## Implementation notes
 
-The shape of `ITree.simulate` mirrors Rocq's `interp` (`Core/Subevent.v`). It runs the source
-tree and replaces every `query a c` with `bind (h a) c`, every `step c` with a silent step before
-the simulation of `c`, and every `pure r` with `pure r`. The recursion is encoded with
-`ITree.iter`, which inserts a silent step at each loop iteration. As a result, `ITree.simulate`
-is productive even if the source tree spends a long stretch in `query` nodes.
+`ITree.simulate` uses `ITree.iter` from `PolyFun/ITree/Basic.lean`. A source leaf returns its
+value immediately. A source silent step continues the simulation after one silent step. At a
+query `query a c`, the interpreter runs `h a`. When the handler returns an answer `b`, one
+silent step guards the simulation of `c b`. These guards keep the simulation productive even
+through a long sequence of source queries.
 
 `ITree.mapSpec` is defined directly by `ITree.corec` instead of through `ITree.simulate`, which
 avoids the silent steps that `ITree.iter` would add.
+
+## References
+
+The Rocq Interaction Trees library defines `interp` and `translate` in `Interp/Interp.v`.
 -/
 
 @[expose] public section

@@ -39,8 +39,8 @@ of `β` at the sum.
 ## References
 
 The Rocq Interaction Trees library defines `mrec`, `rec`, `interp_mrec` and `calling'` in
-`Interp/Recursion.v`, and the underlying categorical structure of KTrees in
-`Core/CategoryOps.v`.
+`Interp/Recursion.v`. The category operations are in `Basics/CategoryOps.v`, and the Kleisli
+category of interaction trees is in `Core/KTree.v`.
 -/
 
 @[expose] public section
@@ -77,11 +77,10 @@ current state `u : ITree (D + E) α`.
 
 The four cases mirror the ITree shape constructors:
 
-* `.pure r`: emit `.pure r`.
-* `.step c`: pass the silent step through.
-* `.query (.inl d) c`: emit a silent `.step` whose continuation runs
-  `bind (body d) c`, which splices in the recursive body.
-* `.query (.inr e) c`: emit `.query e` with the same continuation.
+* At `.pure r`, emit `.pure r`.
+* At `.step c`, emit one silent step and use the child as the next state.
+* At `.query (.inl d) c`, emit one silent step with `bind (body d) c` as the next state.
+* At `.query (.inr e) c`, emit `.query e` and use `c` to choose the next state after the reply.
 
 The `.step` inserted in the `.inl` case is what keeps the enclosing
 `ITree.corec` productive even in the presence of unbounded recursive

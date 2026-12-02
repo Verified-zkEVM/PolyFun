@@ -25,9 +25,10 @@ equations, including silent divergence.
 * `ITree.denote_bind`: sequencing interprets each return leaf by the meaning of its
   continuation.
 * `ITree.denote_diverge`: silent divergence means `⊥`, for every visible algebra.
-* `ITree.denote_iter_eq`, `ITree.denote_iter_le`, `ITree.denote_iter_eq_fix`: the meaning of a
-  loop solves its body equations, is bounded by any family the body preserves as an upper bound,
-  and is the least fixed point of those equations.
+* `ITree.denote_iter_eq` gives the loop's body equations. `ITree.denote_iter_le` bounds the
+  loop by any family that the body preserves as an upper bound. `ITree.denote_iter_eq_fix`
+  identifies the meaning of the loop with the least fixed point of any continuous map that
+  implements the body equations.
 -/
 
 public section

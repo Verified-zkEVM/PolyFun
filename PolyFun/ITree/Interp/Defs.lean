@@ -24,8 +24,8 @@ definition (`ITree.interp_eq_simulate`). The general form also accepts `StateT �
 
 * `ITree.interpStep`: one loop step of the interpretation.
 * `ITree.interp`: interprets a tree in an iterative monad through a handler.
-* `ITree.liftHandler`: the handler that answers each event by the corresponding lifted tree. It
-  is the identity interpretation up to a monad lift, and it leaves some events uninterpreted.
+* `ITree.liftHandler` answers each event with its lifted one-query tree. Use it for the events
+  that a combined handler should forward through the monad lift.
 
 ## Main statements
 
@@ -33,9 +33,13 @@ definition (`ITree.interp_eq_simulate`). The general form also accepts `StateT �
 
 ## Implementation notes
 
-The universe of the loop state forces one universe: `E : PFunctor.{u, u}`, `α : Type u`, and
-`m : Type u → Type v`. `ITree.simulate` keeps its independent universes and remains the
-interpreter to use when the target is an interaction tree at a different universe.
+The loop state and the value types in `m` share one universe. Thus `E : PFunctor.{u, u}`,
+`α : Type u`, and `m : Type u → Type v`. For an interaction-tree target, use `ITree.simulate`
+when the source positions, source answers and results need independent universes.
+
+## References
+
+The Rocq library defines the corresponding `interp` in `Interp/Interp.v`.
 -/
 
 @[expose] public section
