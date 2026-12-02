@@ -10,29 +10,39 @@ public import PolyFun.PFunctor.Lens.Basic
 /-!
 # Lenses into composites, and the composition-power of a lens
 
-Two pieces of Niu–Spivak Ch. 6 machinery for the composition product `◃`.
+This file provides two pieces of Niu–Spivak Ch. 6 for the composition product `◃`.
 
-## Destructor triple (Example 6.40)
+A lens `φ : p ⇆ q ◃ r` is exactly a triple `(φ^q, φ^r, φ♯)` (Example 6.40):
 
-A lens `φ : p ⇆ q ◃ r` is exactly a triple `(φ^q, φ^r, φ♯)`:
-
-* `φ^q : (i : p.A) → q.A` — the `q`-position policy;
-* `φ^r : (i : p.A) → q.B (φ^q i) → r.A` — the `r`-position policy, given a
+* `φ^q : (i : p.A) → q.A`, the `q`-position policy;
+* `φ^r : (i : p.A) → q.B (φ^q i) → r.A`, the `r`-position policy, given a
   `q`-direction; and
-* `φ♯ : (i : p.A) → (Σ u : q.B (φ^q i), r.B (φ^r i u)) → p.B i` — the joint pullback
+* `φ♯ : (i : p.A) → (Σ u : q.B (φ^q i), r.B (φ^r i u)) → p.B i`, the joint pullback
   of directions.
 
-These are not a second representation: they are the components already stored by
+These are not a second representation: they are the components stored by
 the lens. The accessors `Lens.compOuter`, `Lens.compInner`, and
 `Lens.compPullback` expose the three views directly, without conversion or an
 auxiliary wrapper type.
 
-## Composition power of a lens (§6.1.4)
-
 `Lens.compNthMap l n : Lens (compNth p n) (compNth q n)` lifts a lens `l : p ⇆ q`
-through the `n`-fold composition power `p^{◃n}` (Niu–Spivak's `φ^{◁n}`, the
-"`n` steps of the interface" map). It is the interface-lift underneath multi-step
-dynamical systems.
+through the `n`-fold composition power `p^{◃n}` (§6.1.4; Niu–Spivak's `φ^{◁n}`, the
+"`n` steps of the interface" map).
+
+## Main definitions
+
+* `PFunctor.Lens.compOuter`, `PFunctor.Lens.compInner`, `PFunctor.Lens.compPullback`: the
+  three components of a lens into `q ◃ r`.
+* `PFunctor.Lens.compNthMap`: the `n`-fold composition power of a lens.
+
+## Main statements
+
+* `PFunctor.Lens.compNthMap_id`, `PFunctor.Lens.compNthMap_comp`: the composition power
+  preserves identities and composition.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -76,6 +86,7 @@ def compNthMap (l : Lens p q) : (n : ℕ) → Lens (compNth p n) (compNth q n)
 @[simp] theorem compNthMap_succ (l : Lens p q) (n : ℕ) :
     compNthMap l (n + 1) = l ◃ₗ compNthMap l n := rfl
 
+/-- The composition power of the identity lens is the identity. -/
 @[simp] theorem compNthMap_id (P : PFunctor.{uA, uB}) (n : ℕ) :
     compNthMap (Lens.id P) n = Lens.id (compNth P n) := by
   induction n with

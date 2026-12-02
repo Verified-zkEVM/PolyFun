@@ -13,10 +13,10 @@ public import Mathlib.Algebra.Group.Ext
 # Comonoids for the parallel product and the cofreeness of `bang`
 
 A comonoid for the parallel product `⊗` in the category of lenses is a family of monoids on the
-directions. The comultiplication `Q ⇆ Q ⊗ Q` has the diagonal as forward map, by the counit laws,
-so its backward map is a binary operation on the directions at each position; the backward map of
-the counit `Q ⇆ y` chooses a direction at each position, and the comonoid laws are the monoid
-laws. The comonoid is commutative exactly when every monoid is.
+directions. By the counit laws, the comultiplication `Q ⇆ Q ⊗ Q` has the diagonal as forward
+map. Its backward map is therefore a binary operation on the directions at each position; the
+backward map of the counit `Q ⇆ y` chooses a direction at each position, and the comonoid laws are
+the monoid laws. The comonoid is commutative exactly when every monoid is.
 
 The exponential `bang P` with its counit (dereliction) is the cofree commutative `⊗`-comonoid on
 `P`: a lens `f : Q ⇆ P` out of a commutative comonoid `Q` factors uniquely through the counit by a
@@ -27,21 +27,26 @@ Paris 7, 1988).
 
 ## Main definitions
 
-* `TensorCat.comonAdd`, `TensorCat.comonZero` — the operation and unit on the directions of a
-  `⊗`-comonoid;
-* `TensorCat.comonAddMonoid`, `TensorCat.comonAddCommMonoid` — the monoids they form;
-* `TensorCat.comonObjOfAddMonoid` — the `⊗`-comonoid of a family of monoids on the directions;
-* `TensorCat.comonObjEquiv` — `⊗`-comonoid structures on `Q` are families of monoids on the
-  directions of `Q`;
-* `TensorCat.bangLift` — the comonoid morphism into `bang P` induced by a lens into `P`.
+* `PFunctor.TensorCat.comonAdd`, `PFunctor.TensorCat.comonZero`: the operation and unit on the
+  directions of a `⊗`-comonoid.
+* `PFunctor.TensorCat.comonAddMonoid`, `PFunctor.TensorCat.comonAddCommMonoid`: the monoids they
+  form.
+* `PFunctor.TensorCat.comonObjOfAddMonoid`: the `⊗`-comonoid of a family of monoids on the
+  directions.
+* `PFunctor.TensorCat.comonObjEquiv`: `⊗`-comonoid structures on `Q` are families of monoids on the
+  directions of `Q`.
+* `PFunctor.TensorCat.bangLift`: the comonoid morphism into `bang P` induced by a lens into `P`.
 
-## Main results
+## Main statements
 
-* `TensorCat.comul_toFunA` — the comultiplication of a `⊗`-comonoid is the diagonal on positions;
-* `TensorCat.isCommComonObj_iff` — the comonoid is commutative iff each monoid is commutative;
-* `TensorCat.isComonHom_bangMap` — the exponential of a lens is a comonoid morphism;
-* `TensorCat.bangCounit_comp_bangLift`, `TensorCat.isComonHom_bangLift`,
-  `TensorCat.eq_bangLift`, `TensorCat.bang_cofree` — the cofree commutative comonoid.
+* `PFunctor.TensorCat.comul_toFunA`: the comultiplication of a `⊗`-comonoid is the diagonal on
+  positions.
+* `PFunctor.TensorCat.isCommComonObj_iff`: the comonoid is commutative iff each monoid is
+  commutative.
+* `PFunctor.TensorCat.isComonHom_bangMap`: the exponential of a lens is a comonoid morphism.
+* `PFunctor.TensorCat.bangCounit_comp_bangLift`, `PFunctor.TensorCat.isComonHom_bangLift`,
+  `PFunctor.TensorCat.eq_bangLift`, `PFunctor.TensorCat.bang_cofree`: the cofree commutative
+  comonoid.
 -/
 
 @[expose] public section

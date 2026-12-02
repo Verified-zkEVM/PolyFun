@@ -21,7 +21,14 @@ The definition is the raw dependent function type
 (c : C) → F c → S.Obj F (step c).
 ```
 
-It is intentionally an `abbrev`, rather than a structure duplicating the
+## Main definitions
+
+* `PFunctor.Display.Coalgebra`: a coalgebra over a display, sitting over a base coalgebra map
+  `step : C → P.Obj C`.
+
+## Implementation notes
+
+`Display.Coalgebra` is an `abbrev`, not a structure that duplicates the
 underlying coalgebra or dynamical system. In particular, for
 `R : DynSystem C P`, the displayed coalgebra is written directly as
 `Display.Coalgebra S R.out F`.

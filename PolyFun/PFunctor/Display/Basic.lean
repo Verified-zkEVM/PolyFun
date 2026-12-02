@@ -38,9 +38,22 @@ polynomial form is precisely what supports the indexed-polynomial comparison
 and substitution through `FreeM` developed in the sibling display modules.
 
 The fields and object action are `Type`-valued, matching polynomial functors,
-indexed polynomial functors, and the `Set`-valued definition in Aberlé's
-compositional-verification development. `Display.ofPredicates` embeds
-`Prop`-valued contracts with `PLift`.
+indexed polynomial functors, and the `Set`-valued definition of Aberlé [Abe26].
+`Display.ofPredicates` embeds `Prop`-valued contracts with `PLift`.
+
+## Main definitions
+
+* `PFunctor.Display`: a polynomial display, with displayed positions over each base position
+  and displayed directions over each base direction.
+* `PFunctor.Display.Obj`: the one-step node operator of a display, applied to a family over
+  the base extension `P.Obj E`.
+* `PFunctor.Display.ofPredicates`: the display of a `Prop`-valued pre- and postcondition.
+* `PFunctor.Display.sigma`, `PFunctor.Display.sum`, `PFunctor.Display.zero`: displays over
+  indexed coproducts, binary coproducts and the zero polynomial.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -167,7 +180,8 @@ theorem sigma_direction {I : Type uI} {Ps : I → PFunctor.{uA, uB}}
     (sigma S).direction (PFunctor.sigma.mk i a) c b = (S i).direction a c b :=
   rfl
 
-/-- Binary coproduct of polynomial displays. -/
+/-- Binary coproduct of polynomial displays. Over `.inl a` it is `S` at `a`, and over `.inr a`
+it is `T` at `a`; `ULift` lifts both fibers to the common universes. -/
 def sum {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA, uB, uC₁, uD₁} P)
     (T : Display.{uA₂, uB, uC₂, uD₂} Q) :

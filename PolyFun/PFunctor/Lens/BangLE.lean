@@ -33,31 +33,35 @@ vector–matrix product with its count matrix.
 
 ## Main definitions
 
-* `bangLE` — the graded exponential;
-* `Lens.bangLEMap`, `Lens.bangLESub`, `Lens.bangLEIncl`, `Lens.bangLECounit`,
-  `Lens.bangLEComult`, `Lens.bangLEWeak`, `Lens.bangLEContr` — its action on lenses, the
-  inclusions of grades, the inclusion into `bang`, counit, comultiplication, weakening and
-  contraction;
-* `Lens.Equiv.bangLETop` — `bangLE ⊤ P ≃ₗ bang P`;
-* `LensCat.bangLEFunctor` — the graded exponential at a fixed grade as an endofunctor of `LensCat`;
-* `Lens.bangComp`, `Lens.IsGraded`, `Lens.countMat`, `Lens.bangLEPromote` — co-Kleisli
-  composition, grades and count matrices of lenses out of `bang`, and the induced maps between
-  graded exponentials.
+* `PFunctor.bangLE`: the graded exponential.
+* `PFunctor.Lens.bangLEMap`, `PFunctor.Lens.bangLESub`, `PFunctor.Lens.bangLEIncl`,
+  `PFunctor.Lens.bangLECounit`, `PFunctor.Lens.bangLEComult`, `PFunctor.Lens.bangLEWeak`,
+  `PFunctor.Lens.bangLEContr`: its action on lenses, the inclusions of grades, the inclusion into
+  `PFunctor.bang`, counit, comultiplication, weakening and contraction.
+* `PFunctor.Lens.Equiv.bangLETop`: `bangLE ⊤ P ≃ₗ bang P`.
+* `PFunctor.LensCat.bangLEFunctor`: the graded exponential at a fixed grade as an endofunctor of
+  `PFunctor.LensCat`.
+* `PFunctor.Lens.bangComp`, `PFunctor.Lens.IsGraded`, `PFunctor.Lens.countMat`,
+  `PFunctor.Lens.bangLEPromote`: co-Kleisli composition, grades and count matrices of lenses out of
+  `PFunctor.bang`, and the induced maps between graded exponentials.
 
-## Main results
+## Main statements
 
-* `Lens.bangLEMap_id`, `Lens.bangLEMap_comp`, `Lens.bangLECounit_natural`,
-  `Lens.bangLEComult_natural`, `Lens.bangLECounit_comult`, `Lens.bangLEMap_counit_comult`,
-  `Lens.bangLEComult_coassoc` — the graded comonad laws;
-* `Lens.bangLEContr_natural`, `Lens.bangLEContr_weak_left`, `Lens.bangLEContr_weak_right`,
-  `Lens.bangLEContr_comm`, `Lens.bangLEContr_assoc` — the graded comonoid laws;
-* `Lens.bangLECounit_incl`, `Lens.bangLEComult_incl`, `Lens.bangLEContr_incl` — the graded
-  structure is the structure of `bang` along the inclusions;
-* `Lens.IsGraded.bangComp`, `Lens.isGraded_const_iff` — grades multiply along composition, and a
-  lens of constant grade `n` factors through `bangLE n`;
-* `Lens.countMat_bangComp`, `Lens.countMat_bangCounit`, `Lens.count_bangLEPromote` — composition
-  is the product of count matrices, the counit has the identity matrix, and the induced map
-  between graded exponentials is the vector–matrix product.
+* `PFunctor.Lens.bangLEMap_id`, `PFunctor.Lens.bangLEMap_comp`,
+  `PFunctor.Lens.bangLECounit_natural`, `PFunctor.Lens.bangLEComult_natural`,
+  `PFunctor.Lens.bangLECounit_comult`, `PFunctor.Lens.bangLEMap_counit_comult`,
+  `PFunctor.Lens.bangLEComult_coassoc`: the graded comonad laws.
+* `PFunctor.Lens.bangLEContr_natural`, `PFunctor.Lens.bangLEContr_weak_left`,
+  `PFunctor.Lens.bangLEContr_weak_right`, `PFunctor.Lens.bangLEContr_comm`,
+  `PFunctor.Lens.bangLEContr_assoc`: the graded comonoid laws.
+* `PFunctor.Lens.bangLECounit_incl`, `PFunctor.Lens.bangLEComult_incl`,
+  `PFunctor.Lens.bangLEContr_incl`: the graded structure is the structure of `PFunctor.bang` along
+  the inclusions.
+* `PFunctor.Lens.IsGraded.bangComp`, `PFunctor.Lens.isGraded_const_iff`: grades multiply along
+  composition, and a lens of constant grade `n` factors through `bangLE n`.
+* `PFunctor.Lens.countMat_bangComp`, `PFunctor.Lens.countMat_bangCounit`,
+  `PFunctor.Lens.count_bangLEPromote`: composition is the product of count matrices, the counit has
+  the identity matrix, and the induced map between graded exponentials is the vector–matrix product.
 -/
 
 @[expose] public section

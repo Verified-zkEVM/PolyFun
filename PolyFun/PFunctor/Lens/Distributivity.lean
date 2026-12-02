@@ -8,45 +8,52 @@ module
 public import PolyFun.PFunctor.Lens.Basic
 
 /-!
-# Left-distributivity of substitution and the monomial hom-set
+# Distributivity of substitution in its outer argument, and the monomial hom-set
 
-This file collects the *left*-distributivity laws for the substitution product
-`◃` over the coproduct and product of polynomial functors, promoted to
-lens-equivalences `≃ₗ`, together with the representable-hom description of lenses
-out of a monomial. These are distributive laws of Niu–Spivak, *Polynomial
+The substitution product `◃` distributes over the coproduct and product of polynomial
+functors in its left (outer) argument, the `p` of `p ◃ r`. This file collects these laws as
+lens equivalences `≃ₗ`. It also describes lenses out of a monomial as a
+representable hom-set. These are distributive laws of Niu–Spivak, *Polynomial
 Functors: A Mathematical Theory of Interaction*, Chapter 6.
 
-Substitution distributes over the various operations *on the left* — that is,
-in the outer position of `p ◃ r` — because at the level of the underlying
-endofunctors `(p ◃ r)(y) = p(r(y))` and `p ↦ p(r(y))` preserves sums and
-products.
+Substitution distributes over these operations in its outer argument because at the level of
+the underlying endofunctors `(p ◃ r)(y) = p(r(y))`, and `p ↦ p(r(y))` preserves sums and
+products:
 
-* **Prop. 6.47 / (6.48)** `(p + q) ◃ r ≃ₗ (p ◃ r) + (q ◃ r)` is already available
-  as `PFunctor.Lens.Equiv.sumCompDistrib`.
+* **Prop. 6.47 / (6.48)** `(p + q) ◃ r ≃ₗ (p ◃ r) + (q ◃ r)` is
+  `PFunctor.Lens.Equiv.sumCompDistrib` in `Lens/Basic.lean`.
 * **(6.50)** the `Σ`-indexed generalization `(Σ i, Fᵢ) ◃ r ≃ₗ Σ i, (Fᵢ ◃ r)` is
-  `PFunctor.Lens.Equiv.sigmaCompDistrib`.
-* **(6.51)** `(Π i, Fᵢ) ◃ r ≃ₗ Π i, (Fᵢ ◃ r)` is
-  `Lens.Equiv.piCompDistrib` below.
-* **(6.49)** `(p * q) ◃ r ≃ₗ (p ◃ r) * (q ◃ r)` is `Lens.Equiv.prodCompDistrib`
-  below, obtained from the object-level `PFunctor.Equiv.prodCompDistrib`.
+  `PFunctor.Lens.Equiv.sigmaCompDistrib` in `Lens/Basic.lean`.
+* **(6.51)** `(Π i, Fᵢ) ◃ r ≃ₗ Π i, (Fᵢ ◃ r)` is `Lens.Equiv.piCompDistrib`.
+* **(6.49)** `(p * q) ◃ r ≃ₗ (p ◃ r) * (q ◃ r)` is `Lens.Equiv.prodCompDistrib`,
+  obtained from the object-level `PFunctor.Equiv.prodCompDistrib`.
 * **Ex. 6.55** the scalar special case `(A · p) ◃ q ≃ₗ A · (p ◃ q)`, phrased via
   the constant functor as `(C A * p) ◃ q ≃ₗ C A * (p ◃ q)`, is
-  `Lens.Equiv.scalarCompDistrib` below.
+  `Lens.Equiv.scalarCompDistrib`.
 
-Each lens-equivalence is produced from an object-level `≃ₚ` through
+Each lens equivalence is produced from an object-level `≃ₚ` through
 `PFunctor.Equiv.toLensEquiv`, which discharges the lens round-trips.
 
-Substitution does **not** distribute over products on the *right*: in general
-`p ◃ (q * r)` and `(p ◃ q) * (p ◃ r)` differ (Niu–Spivak, Ex. 6.56). A concrete
-witness of this failure lives in the companion test file.
+Substitution does **not** distribute over products in its right (inner) argument: in general
+`p ◃ (q * r)` and `(p ◃ q) * (p ◃ r)` differ (Niu–Spivak, Ex. 6.56). The test file
+`PolyFunTest/PFunctor/Lens/Distributivity.lean` gives a concrete witness of this failure.
 
-## Hom-sets out of a monomial
-
-**(6.65) / (A8)** A lens `A y^ B ⇆ p` is exactly a function `A → p(B)`: its
+By equations (6.65) and (A8), a lens `A y^ B ⇆ p` is exactly a function `A → p(B)`: its
 forward position map is `A → p.A` and its backward direction map assigns to each
 `a` a function `p.B (toFunA a) → B`, together packaging as an element of
 `p.Obj B = Σ x : p.A, (p.B x → B)`. This is `Lens.fromMonomialEquiv`.
 
+## Main definitions
+
+* `PFunctor.Equiv.scalarCompDistrib`: the object-level equivalence of Ex. 6.55.
+* `PFunctor.Lens.Equiv.piCompDistrib`, `PFunctor.Lens.Equiv.prodCompDistrib`,
+  `PFunctor.Lens.Equiv.scalarCompDistrib`: distributivity of `◃` over `pi`, `*` and scalar
+  multiples, as lens equivalences.
+* `PFunctor.Lens.fromMonomialEquiv`: lenses `A y^ B ⇆ p` are functions `A → p.Obj B`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

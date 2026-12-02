@@ -17,6 +17,18 @@ inputs and outputs of an interface, for example the wrappers that reinterpret a 
 system's inputs and outputs. `Lens.ofMonomial` packages the two maps, `monomialMapFst` changes
 positions only, and `monomialMapSnd` changes directions only; every monomial lens factors as
 one of each (`ofMonomial_eq_comp`).
+
+## Main definitions
+
+* `PFunctor.Lens.ofMonomial`: the monomial lens with given forward and backward maps.
+* `PFunctor.Lens.monomialMapFst`: reindex the positions of a monomial.
+* `PFunctor.Lens.monomialMapSnd`: translate the directions of a monomial.
+
+## Main statements
+
+* `PFunctor.Lens.ofMonomial_comp`: composing monomial lenses composes their two maps.
+* `PFunctor.Lens.ofMonomial_eq_comp`: every monomial lens is a direction translation followed
+  by a position reindexing.
 -/
 
 @[expose] public section

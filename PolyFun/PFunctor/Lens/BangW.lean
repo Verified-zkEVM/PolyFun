@@ -24,17 +24,17 @@ in the universe of directions so their target is the same lens category.
 
 ## Main definitions
 
-* `bangW` — the weighted exponential;
-* `Lens.bangWMap`, `Lens.bangWCounit`, `Lens.bangWComult` — its action on lenses, counit and
-  comultiplication;
-* `LensCat.bangWFunctor`, `LensCat.bangWComonad` — the comonad on `LensCat`, for `S` in the
-  universe of directions.
+* `PFunctor.bangW`: the weighted exponential.
+* `PFunctor.Lens.bangWMap`, `PFunctor.Lens.bangWCounit`, `PFunctor.Lens.bangWComult`: its action on
+  lenses, counit and comultiplication.
+* `PFunctor.LensCat.bangWFunctor`, `PFunctor.LensCat.bangWComonad`: the comonad on
+  `PFunctor.LensCat`, for `S` in the universe of directions.
 
-## Main results
+## Main statements
 
-* `Lens.bangWMap_id`, `Lens.bangWMap_comp`, `Lens.bangWCounit_natural`,
-  `Lens.bangWComult_natural`, `Lens.bangWCounit_comult`, `Lens.bangWMap_counit_comult`,
-  `Lens.bangWComult_coassoc` — the comonad laws.
+* `PFunctor.Lens.bangWMap_id`, `PFunctor.Lens.bangWMap_comp`, `PFunctor.Lens.bangWCounit_natural`,
+  `PFunctor.Lens.bangWComult_natural`, `PFunctor.Lens.bangWCounit_comult`,
+  `PFunctor.Lens.bangWMap_counit_comult`, `PFunctor.Lens.bangWComult_coassoc`: the comonad laws.
 -/
 
 @[expose] public section

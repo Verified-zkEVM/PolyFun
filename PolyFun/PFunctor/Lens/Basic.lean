@@ -11,9 +11,38 @@ public import PolyFun.PFunctor.Equiv.Basic
 /-!
 # Lenses between polynomial functors
 
-Lenses map positions forward and directions backward. This module provides extensionality,
-identity and composition, the action on polynomial objects, and canonical lenses for sums,
-products, tensor, and substitution. Position and direction universes remain independent.
+A lens `l : Lens P Q` maps each position `a` of `P` to a position `l.toFunA a` of `Q`, and each
+direction of `Q` at that position back to a direction of `P` at `a`. Lenses are the morphisms
+of the category of polynomial functors. This module provides extensionality, identity and
+composition, the action on polynomial objects, lens equivalences, and canonical lenses for sums,
+products, the tensor product `⊗`, and substitution `◃`. Position and direction universes are
+independent, except that the summands of a coproduct share one direction universe.
+
+## Main definitions
+
+* `PFunctor.Lens.id`, `PFunctor.Lens.comp`: identity and composition, with notation `∘ₗ`.
+* `PFunctor.Lens.mapObj`: the action of a lens on `P.Obj α`.
+* `PFunctor.Lens.Equiv`: lens equivalences `P ≃ₗ Q`, a pair of mutually inverse lenses.
+* `PFunctor.Lens.sumPair`, `PFunctor.Lens.sumMap`, `PFunctor.Lens.prodPair`,
+  `PFunctor.Lens.prodMap`: copairing and pairing, and their actions on sums and products.
+* `PFunctor.Lens.sigmaExists`, `PFunctor.Lens.piForall`: copairing out of `sigma` and pairing
+  into `pi`.
+* `PFunctor.Lens.compMap`, `PFunctor.Lens.tensorMap`: the actions of `◃` and `⊗` on lenses.
+* `PFunctor.Lens.Equiv.compAssoc`, `PFunctor.Lens.Equiv.tensorAssoc`: the associators of `◃`
+  and `⊗`, among the structural equivalences for sums, products, `◃` and `⊗`.
+* `PFunctor.Equiv.toLensEquiv`: an equivalence of polynomial functors as a lens equivalence.
+* `PFunctor.Section`: a section `p ⇆ y`, a choice of a direction at every position.
+
+## Main statements
+
+* `PFunctor.Lens.ext`, `PFunctor.Lens.ext_mapObj`: two lenses are equal when their position
+  and direction maps agree, or when their actions on `P.Obj` agree.
+* `PFunctor.Lens.comp_assoc`: composition is associative, by `rfl`.
+* `PFunctor.Lens.tensorAssoc_natural`: the tensor associator is natural.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -123,15 +152,19 @@ theorem comp_assoc {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {
     {S : PFunctor.{uA₄, uB₄}} (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
     (l ∘ₗ l') ∘ₗ l'' = l ∘ₗ (l' ∘ₗ l'') := rfl
 
-/-- An equivalence between two polynomial functors `P` and `Q`, using lenses.
-    This corresponds to an isomorphism in the category `PFunctor` with `Lens` morphisms. -/
+/-- An equivalence between two polynomial functors `P` and `Q`, using lenses: a forward lens
+and a backward lens that compose to the identity in both orders. For `P` and `Q` in one
+universe pair, these are the isomorphisms of `PFunctor.LensCat`
+(`PFunctor.LensCat.lensEquivEquivIso`). -/
 @[ext]
 structure Equiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
   /-- The forward lens of the equivalence, from `P` to `Q`. -/
   toLens : Lens P Q
   /-- The backward lens of the equivalence, from `Q` to `P`. -/
   invLens : Lens Q P
+  /-- The backward lens after the forward lens is the identity on `P`. -/
   left_inv : comp invLens toLens = Lens.id P := by simp
+  /-- The forward lens after the backward lens is the identity on `Q`. -/
   right_inv : comp toLens invLens = Lens.id Q := by simp
 
 @[inherit_doc] scoped[PFunctor] infix:50 " ≃ₗ " => PFunctor.Lens.Equiv
@@ -408,7 +441,7 @@ the helper behind `speedup`. -/
 def fixState {S : Type u} : Lens (selfMonomial S) (selfMonomial S ◃ selfMonomial S) :=
   (fun s₀ => ⟨s₀, fun s₁ => s₁⟩) ⇆ (fun _s₀ => fun ⟨_s₁, s₂⟩ => s₂)
 
-/-- The **two-step system** `(l ◃ l) ∘ₗ δ : Lens (S y^S) (P ◃ P)` of a dynamical system
+/-- The **two-step system** `(l ◃ₗ l) ∘ₗ δ : Lens (S y^S) (P ◃ P)` of a dynamical system
 `l : Lens (S y^S) P` along the transition lens `δ = fixState` (Niu–Spivak Example 6.44):
 one composite step exposes a first `P`-position, consumes a direction, exposes a second
 `P`-position, and updates. -/
@@ -442,6 +475,7 @@ theorem sumPair_comp_inl (f : Lens P R) (g : Lens Q R) :
 theorem sumPair_comp_inr (f : Lens P R) (g : Lens Q R) :
     Lens.sumPair f g ∘ₗ Lens.inr = g := rfl
 
+/-- A lens out of a sum is the copairing of its restrictions to the two summands. -/
 theorem comp_inl_inr (h : Lens.{max uA₁ uA₂, uB₁, uA₃, uB₃} (P + Q) R) :
     Lens.sumPair (h ∘ₗ Lens.inl) (h ∘ₗ Lens.inr) = h := by
   ext a <;> rcases a <;> rfl
@@ -555,6 +589,7 @@ theorem fst_comp_prodPair (f : Lens P Q) (g : Lens P R) :
 theorem snd_comp_prodPair (f : Lens P Q) (g : Lens P R) :
     Lens.snd ∘ₗ Lens.prodPair f g = g := rfl
 
+/-- A lens into a product is the pairing of its composites with the two projections. -/
 theorem comp_fst_snd (h : Lens.{uA₁, uB₁, max uA₂ uA₃, max uB₂ uB₃} P (Q * R)) :
     Lens.prodPair (Lens.fst ∘ₗ h) (Lens.snd ∘ₗ h) = h := by
   ext a x
