@@ -30,7 +30,12 @@ coupling of the runs of a concrete program.
 
 The budgeted lift `Handler.Stateful.relWP_run_until_bad_of_isRollBound` relates a counter and a
 capped counter within a budget, including the zero budget. A program over budget refutes the
-coupling of the runs while the other hypotheses hold, so the budget is needed.
+coupling of the runs while the other hypotheses hold, so the budget is needed. A last example shows
+why the budgeted lift asks `afterBad` only for programs within budget: with a handler that fails
+on forbidden requests, the obligation over all programs is false.
+
+An event-bound example with different returned values shows that the bad-event term of
+`Handler.Stateful.prEvent_run_le_add_prEvent_bad` can be needed in full.
 -/
 
 @[expose] public section
@@ -322,7 +327,8 @@ example (k : Nat) {α : Type} (p : FreeM counter α) (hp : Within p k) :
       (fun z₁ z₂ => False ∨ (z₁.1 = z₂.1 ∧ z₁.2 = z₂.2)) :=
   Handler.Stateful.relWP_run_until_bad_of_isRollBound counting (saturating k)
     (fun b n m => n = m ∧ n + b ≤ k) (· = ·) (fun _ => False) (fun _ _ _ h => h.1)
-    (counting_saturating_step k) (fun _ _ _ _ hb => hb.elim) p k hp 0 0 (Or.inr ⟨rfl, by omega⟩)
+    (counting_saturating_step k) (fun _ _ _ _ _ _ _ hb => hb.elim) p k hp 0 0
+    (Or.inr ⟨rfl, by omega⟩)
 
 /-- With zero budget, only programs without requests qualify, and the lift still applies. -/
 example {α : Type} (p : FreeM counter α) (hp : Within p 0) :
@@ -330,7 +336,8 @@ example {α : Type} (p : FreeM counter α) (hp : Within p 0) :
       (fun z₁ z₂ => False ∨ (z₁.1 = z₂.1 ∧ z₁.2 = z₂.2)) :=
   Handler.Stateful.relWP_run_until_bad_of_isRollBound counting (saturating 0)
     (fun b n m => n = m ∧ n + b ≤ 0) (· = ·) (fun _ => False) (fun _ _ _ h => h.1)
-    (counting_saturating_step 0) (fun _ _ _ _ hb => hb.elim) p 0 hp 0 0 (Or.inr ⟨rfl, le_rfl⟩)
+    (counting_saturating_step 0) (fun _ _ _ _ _ _ _ hb => hb.elim) p 0 hp 0 0
+    (Or.inr ⟨rfl, le_rfl⟩)
 
 /-- A request at zero budget is not admitted. -/
 example : ¬Within (FreeM.liftBind (P := counter) () fun _ => pure ()) 0 := fun h => by
@@ -349,23 +356,30 @@ example : ¬RelWP (counting.run secondAnswer 0) ((saturating 1).run secondAnswer
   rw [relWP_some_some_iff]
   simp
 
-/-- `relWP_run_until_bad` is the budgeted lift with the budget `()`, which admits every
+/-- `secondAnswer` exceeds budget `1`: the second request comes at budget `0`. -/
+example : ¬Within secondAnswer 1 := fun h => by
+  have h' := ((FreeM.isRollBound_liftBind_iff _ _ _ _ _).1 h).2 0
+  simpa using ((FreeM.isRollBound_liftBind_iff _ _ _ _ _).1 h').1
+
+/-! ## `afterBad` only for programs within budget -/
+
+/-- Two requests: `true` is admitted by the budget, `false` never is. -/
+abbrev gated : PFunctor.{0, 0} := ⟨Bool, fun _ => Unit⟩
+
+/-- Set the flag at an admitted request and fail at a forbidden one. -/
+def flagOrFail : Handler.Stateful Option Bool gated where
+  toFun q _ := if q then some ((), true) else none
+
+/-- Answer every request and keep no state. -/
+def answerAll : Handler.Stateful Option Unit gated where
+  toFun _ _ := some ((), ())
+
+/-- An `afterBad` obligation over all programs fails for `flagOrFail` and `answerAll`: from a
+flagged state, the forbidden request fails on the left while the right program returns. The
+budgeted lift asks `afterBad` only for programs within budget, which never make the forbidden
 request. -/
-example {m₁ m₂ : Type → Type} [Monad m₁] [Monad m₂] [MAlgRelOrdered m₁ m₂ Prop]
-    {P : PFunctor.{0, 0}} {S₁ S₂ : Type} (h₁ : Handler.Stateful m₁ S₁ P)
-    (h₂ : Handler.Stateful m₂ S₂ P) (R : S₁ → S₂ → Prop) (bad : S₁ → Prop)
-    (step : ∀ (q : P.A) (s₁ : S₁) (s₂ : S₂), R s₁ s₂ → ¬bad s₁ →
-      RelWP ((h₁ q).run s₁) ((h₂ q).run s₂)
-        (fun r₁ r₂ => bad r₁.2 ∨ (r₁.1 = r₂.1 ∧ R r₁.2 r₂.2)))
-    (afterBad : ∀ {α : Type} (p₁ p₂ : FreeM P α) (t₁ : S₁) (t₂ : S₂), bad t₁ →
-      RelWP (h₁.run p₁ t₁) (h₂.run p₂ t₂) (fun z₁ _ => bad z₁.2))
-    {α : Type} (p : FreeM P α) (s₁ : S₁) (s₂ : S₂) (hs : bad s₁ ∨ R s₁ s₂) :
-    RelWP (h₁.run p s₁) (h₂.run p s₂) (fun z₁ z₂ => bad z₁.2 ∨ (z₁.1 = z₂.1 ∧ R z₁.2 z₂.2)) := by
-  have hp : p.IsRollBound () (fun _ _ => True) (fun _ _ => ()) := by
-    induction p with
-    | pure x => trivial
-    | lift_bind q k ih => exact (FreeM.isRollBound_liftBind_iff q k _ _ _).2 ⟨trivial, ih⟩
-  exact Handler.Stateful.relWP_run_until_bad_of_isRollBound h₁ h₂ (fun _ => R) R bad
-    (fun _ _ _ h => h) (fun q _ s₁ s₂ _ hR hb => step q s₁ s₂ hR hb) afterBad p () hp s₁ s₂ hs
+example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
+    (answerAll.run (pure () : FreeM gated Unit) ()) (fun z₁ _ => z₁.2 = true) :=
+  not_relWP_none_some (((), ()) : Unit × Unit) _
 
 end PolyFunTest.PFunctor.Handler.Stateful.Relational
