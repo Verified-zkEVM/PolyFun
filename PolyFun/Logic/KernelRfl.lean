@@ -14,9 +14,17 @@ public meta import Lean.Meta.Tactic.Revert
 # Definitional equations checked by the kernel alone
 
 `kernel_rfl` closes a goal `lhs = rhs`, possibly under hypotheses, `let`-bound hypotheses and
-binders, with the proof `Eq.refl lhs`, and leaves the definitional check to the kernel. The elaborator never compares the
-two sides. So the tactic proves equations that are cheap for the kernel but exceed the elaborator's
-recursion depth or heartbeats, such as an equation lemma that unfolds a large interpreted term.
+binders, with the proof `Eq.refl lhs`, and leaves the definitional check to the kernel. The
+elaborator never compares the two sides. The tactic therefore proves equations that are cheap for
+the kernel but exceed the elaborator's recursion depth or heartbeats, such as an equation lemma
+that unfolds a large interpreted term. Core Lean has `decide +kernel` for decidable propositions
+but no kernel-only `rfl`.
+
+## Tactics
+
+* `kernel_rfl`: close `lhs = rhs` with `Eq.refl lhs`, checked by the kernel alone.
+
+## Implementation notes
 
 The tactic works like core's `decide +kernel`: it reverts the local context, adds the closed
 statement as an auxiliary lemma through `mkAuxLemma`, and assigns the goal to that lemma. The
@@ -31,9 +39,6 @@ also when the kernel check runs out of heartbeats.
 
 The kernel unfolds a definition from another module only if its body is exposed, so under the
 module system `kernel_rfl` fails on equations that need a hidden body.
-
-Core Lean has `decide +kernel` for decidable propositions but no kernel-only `rfl`. This tactic is
-a candidate for upstream as `rfl +kernel`.
 -/
 
 public section

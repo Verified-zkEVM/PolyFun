@@ -12,19 +12,32 @@ public import PolyFun.Realizability.Quantitative.Resource
 /-!
 # From P/poly certificates to per-parameter program witnesses
 
-A `PPoly.Witness` is nonuniform in the security parameter: one machine per `n`, with
+A `PPoly.Witness` is nonuniform in the size parameter: one machine per `n`, with
 polynomially bounded state count, rounds and time. PolyFun's generic `PolynomialProgramWitness`
 is uniform in the input: one realization whose resources are bounded by second-order polynomials
-in the encoded input size. This module shows that the first yields the second at every parameter,
-with the *constant* resource polynomial `runBoundCost` (total time, rounds, rounds times the
-per-step traffic, the state-length bound, and the head-width bound), the total-answer contract
-(every admitted response model allows every typed reply, with the index width as the response
-modulus), and tag-bit output recovery.
+in the encoded input size. This module shows that the first yields the second at every parameter.
+The witness at `n` uses the *constant* resource polynomial `runBoundCost`, the total-answer
+contract `totalContract`, and tag-bit output recovery.
 
-So a P/poly certificate is "a generic witness at each `n` with polynomial-in-`n` constants, plus an
-advice bound": the uniformity in `n` that the family adds is exactly that those constants are
-polynomials. The one extra hypothesis is that every position admits an answer, which
-`TraceProgressUnder` needs against the total contract.
+A P/poly certificate is therefore a generic witness at each `n` whose resource constants are
+polynomials in `n`, together with an advice bound. The uniformity in `n` that the family adds is
+exactly that those constants are polynomials. The one extra hypothesis is that every position
+admits an answer, which `TraceProgressUnder` needs against the total contract.
+
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.PPoly.totalContract`: every admitted response model allows
+  every typed reply, and every response has size at most the index width bound.
+- `ComplexityBackends.CslibSingleTape.PPoly.runBoundCost`: the constant resource bound at `n`:
+  total time, rounds, rounds times the per-step traffic, the state-length bound and the
+  head-width bound.
+- `ComplexityBackends.CslibSingleTape.PPoly.Witness.toPolynomialProgramWitness`: a P/poly
+  certificate as a generic program witness at a parameter.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.PPoly.executionCost_le`: every execution prefix of a
+  certified program stays within `runBoundCost`.
 -/
 
 public section
@@ -151,8 +164,8 @@ theorem executionCost_le (witness : Witness bd program) (n : ℕ) (value : input
     omega
 
 /-- **A P/poly certificate is a generic program witness at every parameter.** The resource
-polynomial is the constant `runBoundCost`; the contract is the total-answer contract; output
-recovery is the tag bit. The hypothesis that every position admits an answer is what
+polynomial is the constant `runBoundCost`, the contract is the total-answer contract, and output
+recovery reads the tag bit. The hypothesis that every position admits an answer is what
 `TraceProgressUnder` needs against the total contract. -/
 @[expose]
 noncomputable def Witness.toPolynomialProgramWitness [∀ n position, Nonempty ((p n).B position)]

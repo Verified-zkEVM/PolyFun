@@ -11,29 +11,39 @@ import Batteries.Tactic.Alias
 /-!
 # Additional `vcgen` rules for core's monads and transformers
 
-Core's `Std.WP.Triple.SpecLemmas` covers `forIn'` / `forIn` / `foldlM` over lists,
-ranges, arrays, and iterators, and the operations of core's own transformers; this file adds:
+This file adds `vcgen` rules for core's monads and transformers that core's
+`Std.WP.Triple.SpecLemmas` does not provide. Core covers `forIn'` / `forIn` / `foldlM` over lists,
+ranges, arrays, and iterators, and the operations of core's own transformers. With the rules
+here, `vcgen` also decomposes `List.forM`, `List.mapM`, `try … catch` blocks, `OptionT`
+failures and guards, the transformers' constructors, lifts and runners, and `<*` and `*>`.
 
-* the `@[spec]` rule for `List.forM`, the one list loop that core does not specify, and
-  `List.mapM` with a loop invariant over the elements consumed, the elements remaining and the
-  outputs so far;
-* the registration of core's `Spec.tryCatch_MonadExcept`, which core states but does not tag.
-  It is the lifting rule for `MonadExcept.tryCatch` (not `MonadExceptOf.tryCatch`), which
-  `try … catch` elaborates to, so with it `vcgen` decomposes a `try … catch` block on a
-  transformer stack instead of stopping with "no spec found";
-* the `OptionT` rules that core does not state: `failure` and `OptionT.lift` for every
-  assertion carrier, and `guard`, stated with lattice connectives so that `vcgen` splits it into
-  its two outcomes for every assertion carrier;
-* the transformers' constructors, lifts and runners that programs also write: `StateT.mk`,
-  `StateT.lift`, running a `StateT` at a state with the state discarded, `OptionT.mk`,
-  `ExceptT.mk`, `ExceptT.lift`, and running an `OptionT` or `ExceptT` into a postcondition of the
-  option or the result (`Spec.run_OptionT_some_none`, `Spec.run_ExceptT_ok_error`), which outrank
-  core's `Spec.run_OptionT` and `Spec.run_ExceptT`;
-* the sequence combinators `<*` and `*>`.
+## Main statements
 
-`StateT.run x s` is `x s` once `vcgen` has unfolded the reducible constants of its goal, so no
-rule can be keyed on it; a `StateT` program run at a state is reasoned about as a triple of the
-program itself, with state-passing assertions (`StateT.wp_apply_eq`).
+* `Std.WP.Spec.forM_list`, `Std.WP.Spec.mapM_list`: the `@[spec]` rule for `List.forM`, the one
+  list loop that core does not specify, and `List.mapM` with a loop invariant over the elements
+  consumed, the elements remaining and the outputs so far.
+* `Std.WP.Spec.tryCatch_MonadExcept`: core states this rule but does not tag it. This file
+  registers it. It is the lifting rule for `MonadExcept.tryCatch` (not
+  `MonadExceptOf.tryCatch`), which `try … catch` elaborates to. With it, `vcgen` decomposes a
+  `try … catch` block on a transformer stack instead of stopping with "no spec found".
+* `Std.WP.Spec.failure_OptionT`, `Std.WP.Spec.lift_OptionT`, `Std.WP.Spec.guard_OptionT_cases`:
+  the `OptionT` rules that core does not state. The rules for `failure` and `OptionT.lift` hold
+  for every assertion carrier. The rule for `guard` is stated with lattice connectives so that
+  `vcgen` splits it into its two outcomes for every assertion carrier.
+* `Std.WP.Spec.mk_StateT`, `Std.WP.Spec.lift_StateT`, `Std.WP.Spec.run'_StateT`,
+  `Std.WP.Spec.mk_OptionT`, `Std.WP.Spec.mk_ExceptT`, `Std.WP.Spec.lift_ExceptT`: the
+  transformers' constructors, lifts and runners that programs also write. `run'_StateT` runs a
+  `StateT` at a state with the state discarded.
+* `Std.WP.Spec.run_OptionT_some_none`, `Std.WP.Spec.run_ExceptT_ok_error`: running an `OptionT`
+  or `ExceptT` into a postcondition of the option or the result. They outrank core's
+  `Spec.run_OptionT` and `Spec.run_ExceptT`.
+* `Std.WP.Spec.seqLeft`, `Std.WP.Spec.seqRight`: the sequence combinators `<*` and `*>`.
+
+## Implementation notes
+
+`StateT.run x s` is `x s` once `vcgen` has unfolded the reducible constants of its goal. No rule
+can therefore be keyed on it. A `StateT` program run at a state is reasoned about as a triple of
+the program itself, with state-passing assertions (`StateT.wp_apply_eq`).
 
 The wrappers the `do` elaborator uses to tunnel `return`, `break`, and `continue` through
 non-algebraic combinators (`EarlyReturn.runK`, `Break.runK`, `Continue.runK`) need no rules
@@ -41,9 +51,9 @@ here: they are `abbrev`s, and both `simp` and `grind` reduce them on a construct
 unaided.
 
 Every rule here is stated for core's monads and transformers and holds for every interpretation
-it mentions, so each is registered globally. The rules live in the namespace they would have
-upstream, next to core's `Spec.forIn_list` in `Std.WP.Triple.SpecLemmas`, and each is a candidate
-for core. The rules tied to one reading live beside that reading: the `WriterT` rules in
+it mentions. Each rule is therefore registered globally. The rules live in core's namespace
+`Std.WP`, the namespace of core's `Spec.forIn_list` in `Std.WP.Triple.SpecLemmas`. The rules tied
+to one reading live beside that reading: the `WriterT` rules in
 `PolyFun.Control.Monad.WriterT.WP` and the free-program rules in `PolyFun.PFunctor.Free.Do`. The
 rule for `Fin.mOfFn` is in `PolyFun.Control.Do.MOfFn`.
 -/
@@ -54,7 +64,7 @@ universe u v w w' z
 
 open Std.WP
 
--- upstream candidate: core's `SpecLemmas.lean` tags `Spec.throw_MonadExcept` but not this twin.
+-- Core's `SpecLemmas.lean` tags `Spec.throw_MonadExcept` but not its twin `tryCatch` rule.
 attribute [spec] Std.WP.Spec.tryCatch_MonadExcept
 
 namespace Std.WP
@@ -62,7 +72,6 @@ namespace Std.WP
 variable {α : Type w} {m : Type u → Type v} {Pred : Type w'} {EPred : Type z}
   [Monad m] [Assertion Pred] [Assertion EPred] [WPMonad m Pred EPred]
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`.
 /-- Invariant rule for `forM` over a list: the invariant relates the elements consumed so far to
 those remaining (its accumulator is `PUnit`, so `vcgen`'s `invariants` clause applies to it), and
 each body step advances it by one element. Stated on the class method `forM`, the simp normal
@@ -95,7 +104,7 @@ theorem Spec.forM_list {xs : List α} {f : α → m PUnit} (inv : Invariant α P
 Core's `OptionT` interpretation keeps its assertion carrier in the universe of the monad's values;
 the exception carrier of the base is independent. -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.monadLift_OptionT`.
+-- Companions of core's `Spec.monadLift_OptionT` in `Std.WP.Triple.SpecLemmas`.
 section OptionTSpec
 
 variable {m : Type u → Type v} {Pred : Type u} {EPred : Type z} [Monad m] [Assertion Pred]
@@ -139,7 +148,7 @@ open Lean.Order
 
 /-! ## `StateT` -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.monadLift_StateT`.
+-- Companions of core's `Spec.monadLift_StateT` in `Std.WP.Triple.SpecLemmas`.
 section StateT
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
@@ -174,7 +183,7 @@ Running an `OptionT` computation into a postcondition of the option: core's `Spe
 states the postcondition it pushes, so it applies when the goal's postcondition has that shape;
 `Spec.run_OptionT_some_none` takes any postcondition and outranks it. -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.run_OptionT`.
+-- Companions of core's `Spec.run_OptionT` in `Std.WP.Triple.SpecLemmas`.
 section OptionT
 
 variable {m : Type u → Type v} {Pred : Type u} {EPred : Type z}
@@ -201,7 +210,7 @@ end OptionT
 
 /-! ## Constructing, lifting and running `ExceptT` -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.run_ExceptT`.
+-- Companions of core's `Spec.run_ExceptT` in `Std.WP.Triple.SpecLemmas`.
 section ExceptT
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
@@ -235,7 +244,6 @@ end ExceptT
 
 /-! ## `guard` -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`.
 section guard
 
 variable {m : Type → Type v} {Pred : Type} {EPred : Type z}
@@ -274,7 +282,7 @@ end guard
 
 /-! ## `List.mapM` -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.forIn_list`.
+-- Companion of core's `Spec.forIn_list` in `Std.WP.Triple.SpecLemmas`.
 section mapM
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
@@ -317,7 +325,7 @@ end mapM
 
 /-! ## Sequencing -/
 
--- upstream candidate: core's `Std.WP.Triple.SpecLemmas`, beside `Spec.seq`.
+-- Companions of core's `Spec.seq` in `Std.WP.Triple.SpecLemmas`.
 section seq
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}

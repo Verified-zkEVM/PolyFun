@@ -25,14 +25,24 @@ by finite prefix recursion, it suffices to give their equations on inputs of the
 A recursive lazy sequence is a fixed point `X = mk n fun i => step i fun j => index j X`
 in stream form. Its step is *productive* below `n` (`LazySeq.Productive`) when, at each position
 below `n`, it reads only earlier elements. The masked stream equations then use only the strict
-prefix (`LazySeq.Productive.usesPrefix_mask`), so the fixed point is determined element by
-element, at any length, `⊤` included:
+prefix (`LazySeq.Productive.usesPrefix_mask`), and the fixed point is determined element by
+element, at any length, `⊤` included.
 
+## Main definitions
+
+* `DomainResult.generateStep`: one unfolding of a recursive array definition, with the array
+  wrapped in `DomainResult.value`.
+* `LazySeq.Productive`: the step at each position below `n` reads only earlier elements.
+
+## Main statements
+
+* `DomainResult.generateStep_fix_eq_prefixRecursion`: the least fixed point of `generateStep`
+  returns the array computed by finite prefix recursion.
 * `LazySeq.eq_mk_of_productive`: a stream that satisfies the step below `n`, masked at `n`, is the
-  fixed point;
+  fixed point.
 * `LazySeq.eq_encList_of_productive`: at a finite length, the fixed point is the encoding of the
-  native sequence;
-* `LazySeq.eq_of_productive`: two fixed points agree;
+  native sequence.
+* `LazySeq.eq_of_productive`: two fixed points agree.
 * `LazySeq.fix_eq_mk_of_productive` and `LazySeq.fix_eq_encList_of_productive` treat the least
   fixed point of a continuous map on sequences.
 -/

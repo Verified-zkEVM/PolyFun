@@ -26,6 +26,19 @@ approximates every result, and otherwise `r` is related to `d` by `LiftRel` with
 (`approx_iff`). `approx_bind` and `approx_bind₂` carry it through the continuous `bind` and
 `bind₂` on the left and `bindPlain` on the right, and `approx_applyContinuous` through
 `applyContinuous` on the left and `applyPlain` on the right.
+
+## Main definitions
+
+* `DomainResult.LiftRel`: relates two results constructor by constructor.
+* `DomainResult.Approx`: the relation for an evaluator that may give up.
+
+## Main statements
+
+* `DomainResult.admissible_bot_or_liftRel`: "bottom, or related to the unique outcome" is closed
+  under suprema of chains.
+* `DomainResult.approx_iff`: `Approx` unfolded into its cases.
+* `DomainResult.approx_bind`, `DomainResult.approx_bind₂`, `DomainResult.approx_applyContinuous`:
+  `Approx` is preserved by the semantic and the native sequencing operations.
 -/
 
 public section
@@ -140,7 +153,7 @@ theorem liftRel_eq_iff {d r : DomainResult ε α} : LiftRel (· = ·) (· = ·) 
     | value x => exact rfl
 
 /-- Bottom, or a relation to the unique result with property `P`, is closed under suprema of
-chains when `R` is closed in its first argument. Uniqueness lets one result serve the whole chain.
+chains when `R · y` is admissible for every `y`. Uniqueness lets one result serve the whole chain.
 `P r` typically says that a deterministic evaluation terminates with outcome `r`. -/
 theorem admissible_bot_or_liftRel [OmegaCompletePartialOrder α] {P : DomainResult ε' β → Prop}
     (hP : ∀ r r', P r → P r' → r = r') (hR : ∀ y, Admissible fun x : α => R x y) :

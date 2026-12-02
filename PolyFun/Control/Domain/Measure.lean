@@ -13,20 +13,28 @@ public import ToCslib.MeasureTheory.Measure.Option
 # Values and failure of a measure on partial results
 
 A measure `ν` on `DomainResult ε α` splits into the mass of its values and the mass of bottom and
-the errors.
+the errors. A user needs this split to read the success probability and the failure probability
+of a computation whose semantics is a measure on partial results.
 
-- `DomainResult.success ν` is the measure on `α` that keeps only the values. It is the pullback of
+## Main definitions
+
+* `DomainResult.success ν`: the measure on `α` that keeps only the values. It is the pullback of
   `ν` along `value`, and it is a subprobability measure when `ν` is one.
-- `DomainResult.failureMass ν` is the mass of bottom plus the errors.
+* `DomainResult.failureMass ν`: the mass of bottom plus the errors.
 
-The two parts add up to the total mass (`success_apply_univ_add_failureMass`). For a
-subprobability measure, the defect of `success ν` is the defect of `ν` plus `failureMass ν`
-(`defect_success`). For a probability measure, the defect of `success ν` is therefore exactly
-`failureMass ν` (`defect_success_eq_failureMass`). Pushing `ν` forward along `toOption` and
-discarding `none` gives `success ν` (`dropNone_map_toOption`), and for a probability measure that
-pushforward is the failure completion of `success ν` (`map_toOption_eq_withFailure`). The failure
-mass of a pushforward `μ.map g` is the mass of the points at which `g` returns no value
-(`failureMass_map`).
+## Main statements
+
+* `DomainResult.success_apply_univ_add_failureMass`: the two parts add up to the total mass.
+* `DomainResult.defect_success`: for a subprobability measure, the defect of `success ν` is the
+  defect of `ν` plus `failureMass ν`.
+* `DomainResult.defect_success_eq_failureMass`: for a probability measure, the defect of
+  `success ν` is therefore exactly `failureMass ν`.
+* `DomainResult.dropNone_map_toOption`: pushing `ν` forward along `toOption` and discarding
+  `none` gives `success ν`.
+* `DomainResult.map_toOption_eq_withFailure`: for a probability measure, that pushforward is the
+  failure completion of `success ν`.
+* `DomainResult.failureMass_map`: the failure mass of a pushforward `μ.map g` is the mass of the
+  points at which `g` returns no value.
 -/
 
 @[expose] public section

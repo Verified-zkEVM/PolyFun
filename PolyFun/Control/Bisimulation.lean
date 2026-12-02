@@ -15,47 +15,68 @@ import Mathlib.Data.Set.Finite.Range
 
 This file develops the standard strong/delay/weak spectrum for labelled
 transition systems with silent (`τ`) transitions.  A transition is labelled by
-`none` when it is silent and by `some o` when it exposes `o`.
-
-There are three deliberately separate layers:
-
-* `IsStrongSimulation`, `IsDelaySimulation`, and `IsWeakSimulation` say that a
-  particular relation is preserved by transitions.  They impose no totality
-  condition and are therefore suitable for invariants and reachable-state
-  arguments.
-* `StrongBisimilar`, `DelayBisimilar`, and `WeakBisimilar` relate two particular
-  states by some bisimulation.  Each is reflexive, symmetric, and transitive.
-* `StrongBisimulationEquivalent`, `DelayBisimulationEquivalent`, and
-  `WeakBisimulationEquivalent` additionally require the witness relation to be total
-  on both state spaces.  This whole-system notion is intentionally not baked
-  into the relation-local definitions.
-
-The matching transitions are:
+`none` when it is silent and by `some o` when it exposes `o`. A simulation relates
+the states of two systems so that every transition of the first is matched by the second.
+The three notions differ in the matching transitions they accept:
 
 * strong: exactly one transition with the same label;
 * delay: `τ*` before a visible transition (and `τ*` for a silent transition);
 * weak: `τ*` both before and after a visible transition (and `τ*` for a silent
   transition).
 
-The closure lemmas below make the inclusions
-`strong ⊆ delay ⊆ weak` and composition of simulations reusable by
-downstream models.
+The closure lemmas prove the inclusions `strong ⊆ delay ⊆ weak` and the composition of
+simulations and bisimulations.
 
-## Relation to `Cslib.LTS`
+## Main definitions
+
+- `Control.LTS`: a labelled transition system in which each state exposes a type of moves, each
+  with a target and an optional label.
+- `Control.LTS.SilentSteps`, `Control.LTS.DelayStep`, `Control.LTS.WeakStep`: zero or more
+  silent transitions, a delay transition and a weak transition.
+- `Control.IsStrongSimulation`, `Control.IsDelaySimulation`, `Control.IsWeakSimulation`: a
+  particular relation is preserved by transitions. These impose no totality condition and are
+  therefore suitable for invariants and reachable-state arguments.
+- `Control.IsStrongBisimulation`, `Control.IsDelayBisimulation`, `Control.IsWeakBisimulation`: a
+  relation that simulates in both directions.
+- `Control.StrongBisimilar`, `Control.DelayBisimilar`, `Control.WeakBisimilar`: some bisimulation
+  relates two particular states. Each is reflexive, symmetric, and transitive.
+- `Control.StrongBisimulationEquivalent`, `Control.DelayBisimulationEquivalent`,
+  `Control.WeakBisimulationEquivalent`: some bisimulation is total on both state spaces.
+- `Control.LTS.toLts`: the projection onto cslib's relation-indexed `Cslib.LTS`.
+
+## Main statements
+
+- `Control.isStrongSimulation_iff`, `Control.isWeakSimulation_iff`: strong and weak simulations
+  are `Cslib.LTS.IsSimulation` on the projection, with a saturated target for the weak case.
+- `Control.isStrongBisimulation_iff`, `Control.isWeakBisimulation_iff`: strong and weak
+  bisimulations are cslib's `Cslib.LTS.IsBisimulation` and `Cslib.LTS.IsWeakBisimulation` on the
+  projection.
+- `Control.strongBisimilar_iff`, `Control.weakBisimilar_iff`: the same correspondence for
+  bisimilarity of states.
+- `Control.strongBisimilar_iff_forall_bisimilarityApprox`: for image-finite systems, strong
+  bisimilarity is agreement at every finite depth of cslib's bisimulation approximation.
+- `Control.IsStrongBisimulation.le_strongBisimilar`,
+  `Control.IsWeakBisimulation.le_weakBisimilar`: bisimilarity is the largest bisimulation.
+
+## Implementation notes
+
+The three layers (relation-local simulations, bisimilarity of states, whole-system equivalence)
+are deliberately separate. The whole-system notion, with its totality condition, is
+intentionally not part of the relation-local definitions.
 
 This `LTS` is *move-indexed*: a state exposes a type of moves, each with a
 target and a label.  That is the polynomial-coalgebra presentation, and it is
 what lets `DynSystem` and `ITree` adapt into this layer.  cslib's `Cslib.LTS` is
 *relation-indexed*: a single `Tr : State → Label → State → Prop`.
 
-`LTS.toLts` projects the former onto the latter and `Option Obs` supplies the
-silent label through `Cslib.HasTau`, after which cslib's development applies
+`LTS.toLts` projects the former onto the latter, and `Option Obs` supplies the
+silent label through `Cslib.HasTau`. After the projection, cslib's development applies
 verbatim: `SilentSteps` is its `τSTr`, `WeakStep` is its saturated transition
 `STr`, and the strong and weak simulation and bisimulation notions here agree
 with `Cslib.LTS.IsSimulation`, `IsBisimulation`, `IsSWBisimulation`, and
 `WeakBisimilarity` on the projection. The projection and simulation correspondences
-precede the generic
-closure and composition lemmas so these reuse cslib's proofs. The final
+come before the closure and composition lemmas. The composition of strong and weak
+simulations can then reuse cslib's proofs. The final
 section records the bisimulation correspondences and largest-bisimulation laws.
 
 The *delay* spectrum has no cslib counterpart and is developed here.
@@ -193,7 +214,7 @@ cslib declares this same instance, but inside
 `Cslib/Computability/Automata/EpsilonNA/Basic.lean`, where it is reachable only
 by importing the ε-NFA development. Repeating it here is cheaper than taking
 that dependency, and the two agree definitionally, so having both in scope is
-harmless. It belongs next to `HasTau` itself upstream. -/
+harmless. -/
 instance instHasTauOption : Cslib.HasTau (Option Obs) := ⟨none⟩
 
 @[simp] theorem hasTau_option_τ : (Cslib.HasTau.τ : Option Obs) = none := rfl
@@ -221,7 +242,7 @@ theorem LTS.toLts_imageFinite_of_finite_moves [∀ s, Finite (L.Move s)] : L.toL
     L.toLts.τSTr s t ↔ L.SilentSteps s t := Iff.rfl
 
 /-- A weak transition is cslib's saturated transition.  The two definitions
-differ in shape — one is a match on the label, the other an inductive — but
+differ in shape (one is a match on the label, the other an inductive), but
 describe the same relation. -/
 theorem LTS.sTr_toLts_iff {s t : L.State} {label : Option Obs} :
     L.toLts.STr s label t ↔ L.WeakStep s label t := by
@@ -251,12 +272,15 @@ theorem LTS.saturate_toLts_tr_iff {s t : L.State} {label : Option Obs} :
 
 end Projection
 
+/-- A strong simulation is a cslib simulation between the two projections. -/
 theorem isStrongSimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
     IsStrongSimulation L₁ L₂ rel ↔ Cslib.LTS.IsSimulation L₁.toLts L₂.toLts rel :=
   ⟨fun h _ _ hrel _ _ hstep => h hrel hstep,
     fun h _ _ hrel _ _ hstep => h hrel _ _ hstep⟩
 
+/-- A weak simulation is a cslib simulation from the projection of the first system into the
+saturated projection of the second, whose transitions are the weak transitions. -/
 theorem isWeakSimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
     IsWeakSimulation L₁ L₂ rel ↔
@@ -763,6 +787,7 @@ section Cslib
 
 /-! ### Correspondence of the strong spectrum -/
 
+/-- A strong bisimulation is a cslib bisimulation between the two projections. -/
 theorem isStrongBisimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
     IsStrongBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsBisimulation L₁.toLts L₂.toLts rel := by
@@ -776,6 +801,8 @@ theorem isStrongBisimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     · intro s₂ s₁ hrel label t₂ hstep
       exact (h hrel label).2 t₂ hstep
 
+/-- Two states are strongly bisimilar exactly when they are cslib-bisimilar in the
+projections. -/
 theorem strongBisimilar_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {s₁ : L₁.State} {s₂ : L₂.State} :
     StrongBisimilar L₁ L₂ s₁ s₂ ↔ Cslib.LTS.Bisimilarity L₁.toLts L₂.toLts s₁ s₂ :=
@@ -783,7 +810,7 @@ theorem strongBisimilar_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     fun ⟨rel, hrel, hb⟩ => ⟨rel, isStrongBisimulation_iff.mpr hb, hrel⟩⟩
 
 /-- For image-finite systems, strong bisimilarity holds exactly when the states match at every
-finite depth of CSLib's bisimulation approximation. -/
+finite depth of cslib's bisimulation approximation. -/
 theorem strongBisimilar_iff_forall_bisimilarityApprox {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} [L₁.toLts.ImageFinite] [L₂.toLts.ImageFinite]
     {s₁ : L₁.State} {s₂ : L₂.State} :
@@ -823,6 +850,8 @@ theorem isWeakBisimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
   isWeakBisimulation_iff_isSWBisimulation.trans
     Cslib.LTS.isWeakBisimulation_iff_isSWBisimulation.symm
 
+/-- Two states are weakly bisimilar exactly when they are related by cslib's weak bisimilarity
+in the projections. -/
 theorem weakBisimilar_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {s₁ : L₁.State} {s₂ : L₂.State} :
     WeakBisimilar L₁ L₂ s₁ s₂ ↔ Cslib.LTS.WeakBisimilarity L₁.toLts L₂.toLts s₁ s₂ :=
@@ -834,7 +863,7 @@ theorem weakBisimilar_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
 cslib proves these for its own notions (`Bisimilarity.isBisimulation`,
 `IsBisimulation.le_bisimilarity`, `Bisimilarity.gfp`); the correspondences above
 make them available here, but stating them directly is shorter than
-transporting.  This file did not previously record them.
+transporting.
 -/
 
 /-- Strong bisimilarity is itself a strong bisimulation. -/

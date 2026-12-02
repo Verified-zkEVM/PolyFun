@@ -7,17 +7,37 @@ module
 
 public import PolyFun.Control.Bisimulation
 
-/-! # Finite visible traces of labelled transition systems
+/-!
+# Finite visible traces of labelled transition systems
 
 `Control.LTS.WeakTrace L s observations t` records a finite sequence of
 visible observations from `s` to `t`. Each visible transition is a weak
-transition, so finite silent prefixes and suffixes can surround each visible
-step. An empty visible trace has equal endpoints; it does not record a
+transition: finite silent prefixes and suffixes can surround each visible
+step. An empty visible trace has equal endpoints. It does not record a
 nontrivial silent-only path.
 
-This is the trace semantics naturally preserved by `IsWeakSimulation` and
-`IsWeakBisimulation`. It deliberately lives over the existing `Control.LTS`
-layer rather than introducing a second transition-system representation.
+This is the trace semantics that `IsWeakSimulation` and `IsWeakBisimulation`
+preserve. A user needs it to compare two systems by the observations they can
+produce.
+
+## Main definitions
+
+* `Control.LTS.WeakTrace`: a finite sequence of visible observations connected by weak
+  transitions.
+* `Control.LTS.traces`: the set of finite visible traces from a state.
+
+## Main statements
+
+* `Control.LTS.weakTrace_iff_mTr`: a visible trace is a multi-step transition of cslib's
+  saturated projection whose labels are all visible.
+* `Control.IsWeakSimulation.traces_subset`: a weak simulation gives inclusion of trace sets.
+* `Control.IsWeakBisimulation.traces_eq`: states related by a weak bisimulation have the same
+  traces.
+
+## Implementation notes
+
+The traces are defined over `Control.LTS` itself rather than over a second
+transition-system representation.
 -/
 
 @[expose] public section
@@ -52,9 +72,9 @@ whereas a cslib multi-step transition is labelled by a `List Label` that may
 still mention the silent label.  Tagging every observation recovers the cslib
 trace of the saturated system: a visible trace `[o₁, …, oₙ]` here is the
 multi-step trace `[some o₁, …, some oₙ]` there. In particular, an empty
-visible trace has equal endpoints; it is not an arbitrary silent path.
-The inductive presentation supplies visible-label induction to ITree consumers,
-while concatenation and simulation transport use cslib's multi-step theory.
+visible trace has equal endpoints. It is not an arbitrary silent path.
+The inductive presentation gives induction over visible labels, while
+concatenation and simulation transport use cslib's multi-step theory.
 -/
 
 /-- A finite visible trace is a multi-step transition of the saturated

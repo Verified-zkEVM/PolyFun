@@ -12,16 +12,30 @@ public import ComplexityBackends.CslibSingleTape.Counting
 /-!
 # Per-step adequacy of the cost envelope
 
-`Backend.quantitative.cost code x` is the certified time polynomial evaluated at the encoded input
-length. It is an upper envelope on a real machine run: some halting run of the underlying
-single-tape machine from the encoded input to the encoded output takes at most `cost` steps
-(`cost_adequate`), and because the machine is deterministic and the halting configuration is
-irreducible, any two runs from that encoded input to that encoded output have the same length
-(`run_length_unique`). A prover can therefore only overstate cost, never understate it
-(`run_length_le_cost`).
+The quantitative backend `ComplexityBackends.CslibSingleTape.Backend.quantitative`, defined in
+`ComplexityBackends/CslibSingleTape/Backend.lean`, charges a realizer `code` at an input `x` the
+certified time polynomial evaluated at the encoded input length. This file shows that this cost is
+an upper envelope on a real machine run. Some halting run of the underlying single-tape machine
+from the encoded input to the encoded output takes at most `cost` steps. The machine is
+deterministic and the halting configuration has no successor. Any two runs from that encoded input
+to that encoded output therefore have the same length, and a prover can only overstate cost, never
+understate it.
 
-This is the per-step half of machine adequacy. Linking the three step maps of a realization into
-one whole-program machine whose run length meets the additive envelope remains open.
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.Backend.cost_adequate`: some run from the encoded input to
+  the encoded output takes at most `cost` steps.
+- `ComplexityBackends.CslibSingleTape.Backend.run_length_unique`: two runs between these
+  configurations have the same length.
+- `ComplexityBackends.CslibSingleTape.Backend.run_length_le_cost`: every such run takes at most
+  `cost` steps.
+- `Relation.RelatesInSteps.eq_of_deterministic`: two step-counted runs of a deterministic relation
+  to an irreducible endpoint have the same length.
+
+## Implementation notes
+
+These results are the per-step half of machine adequacy. This file does not link the three step
+maps of a realization into one whole-program machine whose run length meets the additive envelope.
 -/
 
 public section

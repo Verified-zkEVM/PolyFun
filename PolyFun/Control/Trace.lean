@@ -19,9 +19,8 @@ each input contributes one element of a fixed monoid `ω`, and pointwise
 multiplication (via `Pi.monoid`) gives `Trace ω X` itself the structure of a
 monoid.  Nothing in this file requires a monad.
 
-## Why a monoid, not a monad
-
-Many bookkeeping / observation patterns share this exact shape:
+Many bookkeeping and observation patterns share this exact shape and need only a monoid, not a
+monad:
 
 * event logs: `ω = PFunctor.TraceList P`, the free monoid on the events of a polynomial
   functor `P` (the polynomial-trace specialisation in `PFunctor/Trace.lean`), for example
@@ -32,13 +31,20 @@ Many bookkeeping / observation patterns share this exact shape:
 The monoid axioms are exactly what is needed to turn "one contribution per
 input" into a meaningful aggregate over a sequence of inputs.
 
+## Main definitions
+
+* `Control.Trace`: the trace type `X → ω`, a monoid under pointwise multiplication.
+* `Control.Trace.precomp`: change the inputs of a trace along `f : Y → X`.
+* `Control.Trace.map`: post-compose a trace with a monoid homomorphism.
+* `Control.Trace.mapHom`: `map φ` bundled as a monoid homomorphism of trace monoids.
+
+## Implementation notes
+
 The companion file `PolyFun/PFunctor/Trace.lean` specialises this at
 `ω = FreeMonoid (Idx P)` for a polynomial functor `P`, recovering the
 universal "log of P-events" trace, together with a universal property
 `Trace P X → Control.Trace ω X` (`toMonoid`) coming from the free-monoid
 universal property.
-
-## Conventions
 
 `Trace` is `@[reducible]` so that `Pi.monoid` and `Pi.commMonoid` apply
 directly, and so that other abbreviations of shape `X → ω` can be exhibited as
@@ -46,12 +52,11 @@ directly, and so that other abbreviations of shape `X → ω` can be exhibited a
 
 ## References
 
-* Bonchi, Di Lavore, Romàn — *Effectful Mealy machines and Kleisli
+* Bonchi, Di Lavore, Romàn, *Effectful Mealy machines and Kleisli
   categories*.
-* Hancock, Setzer — *Interactive programs and weakly final coalgebras in
+* Hancock, Setzer, *Interactive programs and weakly final coalgebras in
   dependent type theory*.
-* Spivak, Niu — *Polynomial Functors: A Mathematical Theory of Interaction*,
-  arXiv:2312.00990.
+* [NS24] Niu and Spivak, *Polynomial Functors*; see `REFERENCES.md`.
 -/
 
 @[expose] public section

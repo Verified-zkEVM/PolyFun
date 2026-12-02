@@ -12,12 +12,27 @@ public import ComplexityBackends.CslibSingleTape.Description
 /-!
 # Non-triviality of the cslib-backed P/poly model
 
-This module connects the semantic `IsPPolyBy` certificate to the counting
-separation for this backend's description measure at one pinned Boolean
-boundary. A pure certificate yields, at every parameter, a single composed
-witness (initialization followed by decoded observation) whose state count is
-polynomially bounded; the separation says no such family exists for some
-Boolean predicate family on `BitVec n`.
+This module shows that the cslib-backed P/poly certificate `IsPPolyBy` is not satisfied by every
+program family. It connects the certificate to the counting separation for this backend's
+description measure at one pinned Boolean boundary. A pure certificate yields, at every
+parameter, a single composed witness (initialization followed by decoded observation) whose state
+count is polynomially bounded. The separation says that no such family exists for some Boolean
+predicate family on `BitVec n`.
+
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.PPoly.Coin`: the interface with one query and a Boolean
+  answer.
+- `ComplexityBackends.CslibSingleTape.PPoly.coinBoundary`: the canonical fixed representations of
+  bitvector inputs, Boolean results, the query position and its answer.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.PPoly.realizableLE_of_witness`: a pure Boolean P/poly
+  certificate gives, at every parameter, one machine of polynomially bounded state count that
+  computes the predicate.
+- `ComplexityBackends.CslibSingleTape.PPoly.exists_not_isPPolyBy_pure`: some Boolean predicate
+  family has no pure P/poly certificate at the coin boundary.
 -/
 
 public section
@@ -28,9 +43,9 @@ namespace ComplexityBackends.CslibSingleTape.PPoly
 
 /-! ## The pinned pure-Boolean boundary -/
 
-/-- One Boolean-answer query. The non-triviality theorem concerns pure programs,
-but retaining a genuine query interface makes it directly reusable by oracle
-libraries. -/
+/-- One Boolean-answer query. The non-triviality theorem concerns pure programs, but the
+boundary keeps a genuine query interface. The same boundary therefore also serves programs that
+make queries. -/
 abbrev Coin : PFunctor := PFunctor.mk PUnit fun _ ↦ Bool
 
 /-- The parameter-constant family of Boolean-answer query interfaces. -/

@@ -14,16 +14,33 @@ public import Mathlib.Data.FinEnum
 /-!
 # The single-tape backend as a description measure
 
-The description size of a witness is its machine's state count, and the canonical descriptions at
-size `d` are the `d`-state tables `TMTable d`; the boundary is ignored because the tape alphabet is
-fixed. Only four machine facts enter: state relabeling (`exists_tmTable_of_card_le`), determinism of
-runs (`Outputs_unique`), the output law of a witness (`PolyTimeComputable.outputs` with
-`map_encode`), and the table count (`card_tmTable`, `eventually_count_lt`). Faithfulness of a
-codomain representation is injectivity of the encoding.
+This file makes the single-tape backend a description measure, the input to the generic counting
+separation of `PolyFun.Realizability.Quantitative.Counting`. The description size of a witness is
+its machine's state count, and the canonical descriptions at size `d` are the `d`-state tables
+`TMTable d`. These descriptions do not depend on the input and output representations, because
+every machine uses the same fixed tape alphabet `Bool`. Faithfulness of a codomain
+representation is injectivity of the encoding.
 
-`exists_not_realizableLE_poly` is the generic counting separation at the pinned canonical
-bitvector and optional-Boolean encodings; `Nontriviality` turns it into the failure of a P/poly
-certificate.
+Only four machine facts enter: state relabeling (`exists_tmTable_of_card_le`), determinism of
+runs (`Outputs_unique`), the output law of a witness (`PolyTimeComputable.outputs` with
+`map_encode`), and the table count (`card_tmTable`, `eventually_count_lt`).
+
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.describeTable`: the canonical `d`-state table
+  of a witness whose machine has at most `d` states.
+- `ComplexityBackends.CslibSingleTape.Backend.Faithful`: faithfulness of a raw string
+  representation, defined as injectivity.
+- `ComplexityBackends.CslibSingleTape.Backend.description`: the single-tape backend as a
+  description measure.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.Backend.exists_not_realizableLE_poly`: the generic counting
+  separation at the pinned canonical bitvector and optional-Boolean encodings. Some Boolean
+  predicate family has no realizer family of polynomially bounded state count.
+  `ComplexityBackends/CslibSingleTape/Nontriviality.lean` turns it into the failure of a P/poly
+  certificate.
 -/
 
 public section

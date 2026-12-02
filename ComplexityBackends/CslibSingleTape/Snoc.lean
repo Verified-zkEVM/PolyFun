@@ -11,10 +11,25 @@ public import ComplexityBackends.CslibSingleTape.PolyTime
 /-!
 # Appending a fixed bit with a single-tape machine
 
-`snocComputer` appends a fixed bit to its input and restores the head position.
-The encoding-level API records the additive description-size
-bound for finite iteration; it makes no polynomial-time claim about an
-iteration count that grows with the security parameter.
+This file builds a two-state machine that appends a fixed bit to its input and returns the head
+to the first symbol, and wraps it as an encoding-level witness. It also bounds the description
+size of a finite iterate of a witness by the sum of the step sizes. That bound is description
+accounting only: the file makes no polynomial-time claim about an iteration count that grows with
+the size parameter.
+
+## Main definitions
+
+- `Cslib.Turing.SingleTapeTM.snocComputer`: append a fixed bit and return the head to the first
+  symbol.
+- `Cslib.Turing.SingleTapeTM.snocPolyTimeComputable`: appending a fixed bit is polynomial-time
+  computable.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.appendBit`: the identity viewed through an
+  output encoding with one fixed bit appended.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.exists_iterate`: the `count`-fold iterate of a
+  step witness has a witness of description size at most `1 + count * stepCode.size`.
 -/
 
 public section

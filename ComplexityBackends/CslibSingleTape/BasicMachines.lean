@@ -10,35 +10,51 @@ public import ComplexityBackends.CslibSingleTape.PolyTime
 /-!
 # Base Polynomial-Time Machines
 
-Concrete single-tape machines witnessing polynomial-time computability of basic
-functions, in Cslib's `Cslib.Turing.SingleTapeTM` model:
+This file builds concrete machines in cslib's `Cslib.Turing.SingleTapeTM` model that compute
+constant functions and finite tables in polynomial time, and wraps them as encoding-level
+witnesses `EncPolyTime`. The finite-table machine shows that **any function with a finite domain
+is polynomial-time computable** relative to an injective input encoding. Its description size
+grows with the total encoded length of the domain. A *family* of tables therefore stays within a
+polynomial advice bound (a uniform description bound) only on domains of polynomially bounded
+cardinality. Within that regime the table machine covers constants, relabelings and projections,
+and it can supply the three per-step machine witnesses (init, head, update) of a realization.
 
-- `Cslib.Turing.SingleTapeTM.clearComputer` / `Cslib.Turing.SingleTapeTM.constComputer`: erase the
-  input and produce a fixed output string, giving `constPolyTimeComputable` and the
-  encoding-level witness `EncPolyTime.const` for constant functions.
-- `Cslib.Turing.SingleTapeTM.tableComputer`: read the input into machine state through the
-  prefix tree of a finite set of valid inputs, then write the corresponding table
-  output, giving `tablePolyTimeComputable` and the encoding-level witness
-  `EncPolyTime.ofFintype`: **any function with a finite domain is
-  polynomial-time computable** relative to an injective encoding — but with a
-  description size (`EncPolyTime.size_ofFintype_le`) that grows with the domain's
-  total encoded length, so a *family* of tables stays within a polynomial advice
-  bound (a uniform description bound) only on domains of polynomially bounded
-  cardinality. Within that regime it subsumes constants, relabelings, and projections,
-  and discharges the three per-step machine witnesses (init, head, update)
-  for small-state oracle machines.
+## Main definitions
+
+- `Cslib.Turing.SingleTapeTM.clearComputer`, `Cslib.Turing.SingleTapeTM.constComputer`: erase the
+  input and write a fixed output string.
+- `Cslib.Turing.SingleTapeTM.constPolyTimeComputable`: a constant function is polynomial-time
+  computable.
+- `Cslib.Turing.SingleTapeTM.tableComputer`: read the input into machine state through the prefix
+  tree of a finite set of valid inputs, then write the table output.
+- `Cslib.Turing.SingleTapeTM.tablePolyTimeComputable`: a finite table is polynomial-time
+  computable.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.const`: the encoding-level witness for a
+  constant function.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.ofFintype`: the encoding-level witness for a
+  function with a finite domain and an injective input encoding.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.time_ofFintype_eval_le`: the finite-table
+  witness runs in time linear in the input length plus the longest encoded output.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.size_ofFintype_le`: its state count is bounded
+  by the total encoded length of the domain and of the outputs.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.size_ofFintype_le_of_bounds`: the same bound
+  from a cardinality bound on the domain and length bounds on the two encodings.
+
+## Implementation notes
 
 The machines follow one design: **clear the input moving right, then write the output
 backwards moving left**. Clearing onto an empty left stack keeps the tape in canonical
-form (`StackTape` normalizes blanks), and writing the output back-to-front while moving
+form (`StackTape` normalizes blanks). Writing the output back-to-front while moving
 left lands the head on its first symbol, which is exactly the halting configuration
-`BiTape.mk₁` — no rewind phases are needed.
+`BiTape.mk₁`. No rewind phases are needed.
 
-Base machines for *unbounded* domains (symbol relabeling, projections with respect to
-paired encodings of infinite types) would follow the same skeleton and remain future
-work; together with `EncPolyTime.comp` (from Cslib's proven machine composition) they
-would extend the generic witnesses beyond finite domains, stated in the raw-encoding
-family form (`EncPolyTimeFam`) used by backend adapters.
+This file has no base machines for *unbounded* domains, such as symbol relabeling or
+projections for paired encodings of infinite types. Such machines would follow the same
+skeleton. With `EncPolyTime.comp` (built from cslib's proven machine composition), they would
+give generic witnesses beyond finite domains, in the raw-encoding family form `EncPolyTimeFam`.
 -/
 
 public section
@@ -217,10 +233,12 @@ variable [DecidableEq Symbol]
 def prefixClosure (S : Finset (List Symbol)) : Finset (List Symbol) :=
   S.biUnion fun s => s.inits.toFinset
 
+/-- A string lies in `prefixClosure S` exactly when it is a prefix of some member of `S`. -/
 theorem mem_prefixClosure {S : Finset (List Symbol)} {l : List Symbol} :
     l ∈ prefixClosure S ↔ ∃ s ∈ S, l <+: s := by
   simp [prefixClosure, List.mem_inits]
 
+/-- Every member of `S` is in its own prefix closure. -/
 theorem subset_prefixClosure (S : Finset (List Symbol)) : S ⊆ prefixClosure S :=
   fun s hs => mem_prefixClosure.mpr ⟨s, hs, List.prefix_refl s⟩
 
@@ -401,9 +419,9 @@ end
 
 /-! ### Description size of the table machine
 
-The table machine's *time* is linear, but its *state count* — the reading prefix tree
-plus the writing states — grows with the total length of the valid inputs and their
-table outputs. This is the advice a table smuggles: a family of tables over
+The table machine's *time* is linear, but its *state count* (the reading prefix tree
+plus the writing states) grows with the total length of the valid inputs and their
+table outputs. The table is therefore advice built into the machine. A family of tables over
 exponentially large domains has exponential description size, which is why witness
 families must carry an explicit size bound (`EncPolyTime.size`). -/
 
@@ -496,11 +514,13 @@ theorem size_const_le {α : Type u} {β : Type v} (ea : α → List Bool)
   rw [← Cslib.Turing.SingleTapeTM.PolyTimeComputable.size_eq_card]
   exact Cslib.Turing.SingleTapeTM.size_constPolyTimeComputable_le (eb c)
 
-/-- The description size of the finite-table witness: the machine hard-codes the whole
-input/output table, so its state count grows with the **total encoded length of the
-domain** — for a domain of exponential cardinality this is exponential advice, however
-fast the machine runs. Families of `ofFintype` witnesses are therefore only usable
-where the domain cardinality is polynomially bounded in the security parameter. -/
+/-- The description size of the finite-table witness. Because the machine hard-codes the whole
+input/output table, its state count is bounded by the **total encoded length of the domain**
+plus the total encoded length of the outputs. The machine has a reading state for every valid
+input. For a domain of exponential cardinality this is exponential advice, however fast the
+machine runs. Families of `ofFintype`
+witnesses are therefore only usable where the domain cardinality is polynomially bounded in the
+size parameter. -/
 theorem size_ofFintype_le {α : Type u} {β : Type v} [Fintype α]
     {ea : α → List Bool} (hea : Function.Injective ea) (eb : β → List Bool)
     (f : α → β) :
@@ -523,9 +543,10 @@ theorem size_ofFintype_le {α : Type u} {β : Type v} [Fintype α]
     exact Finset.sum_congr rfl fun a _ => by rw [Function.partialInv_left hea]; rfl
   omega
 
-/-- Discharge form of `size_ofFintype_le`: a cardinality bound on the domain and
-pointwise bounds on both encodings give the table size bound consumed by
-a uniform description bound fields. -/
+/-- Discharge form of `size_ofFintype_le`: a cardinality bound `A` on the domain and pointwise
+length bounds `La` and `B` on the two encodings bound the state count by
+`A * (La + 1 + B) + 1`. This is the form a uniform description bound for a family of tables
+uses. -/
 theorem size_ofFintype_le_of_bounds {α : Type u} {β : Type v} [Fintype α]
     {ea : α → List Bool} (hea : Function.Injective ea) {eb : β → List Bool}
     {f : α → β} {A La B : ℕ} (hcard : Fintype.card α ≤ A)

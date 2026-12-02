@@ -17,9 +17,21 @@ results as a function on `Fin n`. Its rule `Fin.Spec.mOfFn` carries a loop invar
 `invariants` clause fills. The rule holds for every interpretation of the monad, so it is
 registered globally.
 
-`Fin.mOfFn` is staged for Mathlib, not core, so the rule lives in the namespace of the function,
-as the free-program rules do in `PFunctor.FreeM.Spec`. The staging library `ToCslib` imports no
-`Std.WP` module, so the rule is stated here.
+## Main definitions
+
+* `Fin.MOfFnInvariant`: the loop-invariant type, an assertion on the first `k` results for each
+  `k`.
+
+## Main statements
+
+* `Fin.Spec.mOfFn`: the `vcgen` rule for `Fin.mOfFn`. If each step extends the invariant by one
+  result, the run takes the invariant at `0` to the invariant at `n`.
+
+## Implementation notes
+
+`Fin.mOfFn` is not a core function. Its rule therefore lives in the namespace `Fin` of the
+function, as the free-program rules do in `PFunctor.FreeM.Spec`. The rule is stated in this file
+because `ToCslib`, which defines `Fin.mOfFn`, imports no `Std.WP` module.
 -/
 
 @[expose] public section

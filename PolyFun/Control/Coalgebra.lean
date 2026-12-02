@@ -18,11 +18,12 @@ observes one layer of structure from a state. No monad or comonad laws are impos
 
 ## Main definitions
 
-* `Coalg F S`: structure with field `out : S → F S`.
-* `Coalg.Hom A B`: a function `S₁ → S₂` that commutes with the structure
-  maps (`Functor.map f ∘ out = out ∘ f`). Equipped with coercion, `id`, `comp`.
+* `Coalg`: an `F`-coalgebra `Coalg F S`, a structure with field `out : S → F S`.
+* `Coalg.Hom`: a morphism `Coalg.Hom A B`, a function `S₁ → S₂` that commutes with the structure
+  maps (`Functor.map f ∘ out = out ∘ f`). It has a coercion to functions.
+* `Coalg.Hom.id`, `Coalg.Hom.comp`: identity and composition of morphisms.
 
-## Relationship to Mathlib and Poly
+## Implementation notes
 
 `CategoryTheory.Endofunctor.Coalgebra` in Mathlib defines coalgebras for
 endofunctors on an arbitrary category. The module `PolyFun.Control.Coalgebra.Category`
@@ -33,7 +34,7 @@ a `PFunctor.DynSystem S p` is exactly a `p.Obj`-coalgebra on `S` via
 
 ## References
 
-Niu and Spivak [NS24]; see `REFERENCES.md`.
+* [NS24] Niu and Spivak, *Polynomial Functors*; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -66,8 +67,8 @@ that commutes with the structure maps:
   S₂ -----> F S₂
       out
 ```
-In the interaction framework, coalgebra morphisms between processes correspond
-to forward simulations that preserve step structure. -/
+Between processes, a coalgebra morphism is a forward simulation given by a function on states
+that preserves the step structure. -/
 structure Coalg.Hom {F : Type u → Type v} [Functor F] {S₁ S₂ : Type u}
     (A : Coalg F S₁) (B : Coalg F S₂) where
   /-- The underlying function between state spaces. -/
@@ -112,10 +113,9 @@ theorem id_apply (x : S₁) : (Coalg.Hom.id A) x = x := rfl
 theorem comp_apply (g : Coalg.Hom B C) (f : Coalg.Hom A B) (x : S₁) :
     (Coalg.Hom.comp g f) x = g (f x) := rfl
 
-/-! Coalgebra morphisms form a category, on the nose. These mirror `MonadHom.comp`'s
+/-! Coalgebra morphisms form a category, on the nose. These laws mirror `MonadHom.comp`'s
 laws in `PolyFun/Control/Monad/Hom.lean`: both hom types compose their carrier maps
-pointwise and package the corresponding preservation laws, so their composition APIs
-should agree. -/
+pointwise and package the corresponding preservation laws. -/
 
 @[simp]
 theorem comp_id (f : Coalg.Hom A B) : f.comp (Coalg.Hom.id A) = f := rfl

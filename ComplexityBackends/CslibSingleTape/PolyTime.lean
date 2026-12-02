@@ -23,18 +23,43 @@ sites, which can pin the injective fixed-width and length-bounded families
 `BitEncFam` and `StrEncFam` of `ComplexityBackends.CslibSingleTape.BitEncoding` at its
 boundaries.
 
-Identity and composition (`EncPolyTime.id`, `EncPolyTime.comp`) lift directly from
-Cslib's proven `PolyTimeComputable.id` and `PolyTimeComputable.comp`; composition
-uses Cslib's `PolyTimeComputable.withMonotoneBound` internally to obtain a monotone
-time bound for the second machine.
-
 Besides the running time `EncPolyTime.time`, every witness has a **description size**
 `EncPolyTime.size`: the state count of its machine. Cslib's `PolyTimeComputable` bounds
 only the running time of a single function. A nonuniform family also needs a separate
-bound on machine descriptions: time bounds do not constrain the number of states
-in a machine. `EncPolyTimeFam` packages uniform polynomial bounds on both quantities.
-These are encoded machine certificates; equivalence to a circuit complexity class
-requires a separate characterization theorem.
+bound on machine descriptions, because time bounds do not constrain the number of states
+in a machine. `EncPolyTimeFam`, defined in `ComplexityBackends/CslibSingleTape/BitEncoding.lean`,
+packages uniform polynomial bounds on both quantities. These are encoded machine certificates.
+Equivalence to a circuit complexity class requires a separate characterization theorem.
+
+## Main definitions
+
+- `Cslib.Turing.SingleTapeTM.PolyTimeComputable.size`: the state count of a machine witness over
+  `Bool`.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime`: a polynomial-time machine whose string
+  function maps the encoding of each `a` to the encoding of `f a`.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.time`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTime.size`: the time polynomial and the description
+  size of a witness.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.id`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTime.comp`: identity and composition of witnesses.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.recode`: transport of a witness along
+  string-equal encodings.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.comp_time_eval`: the time of a composite is the
+  first witness's time plus the second's time at the first's output-length envelope.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.size_comp`: description sizes add under
+  composition.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.length_le`: the output encoding is at most
+  polynomially longer than the input encoding.
+
+## Implementation notes
+
+Identity and composition (`EncPolyTime.id`, `EncPolyTime.comp`) lift directly from
+cslib's proven `PolyTimeComputable.id` and `PolyTimeComputable.comp`. Composition
+uses cslib's `PolyTimeComputable.withMonotoneBound` internally to obtain a monotone
+time bound for the second machine.
 -/
 
 public section
@@ -63,9 +88,10 @@ theorem PolyTimeComputable.monotone_normalize_timeBound {f : List Symbol → Lis
 number of states. Over the fixed `Bool` alphabet the transition table has exactly three
 rows per state, and each target-state entry needs logarithmically many bits. Thus a
 polynomial state-count bound is polynomially equivalent to a conventional transition-
-table bit-size bound (rather than equal up to a constant factor). It is the advice
-measure counted by `B`. Time bounds alone do not control the number of states
-in a machine description.
+table bit-size bound (rather than equal up to a constant factor). This state count is the
+advice measure. `Cslib.Turing.SingleTapeTM.B d`, defined in
+`ComplexityBackends/CslibSingleTape/Counting.lean`, counts the canonical machines with `d`
+states. Time bounds alone do not control the number of states in a machine description.
 
 Deliberately restricted to `Symbol := Bool`: over a family of growing alphabets the
 transition table has `Fintype.card Symbol + 1` rows per state, so a bare state count
@@ -97,9 +123,9 @@ encodings of its domain and codomain: a total string function, computed by a sin
 machine in polynomial time, that maps the encoding of `a` to the encoding of `f a`.
 
 The string function is total: its behavior on strings outside the range of `ea` is
-unconstrained. The structure imposes nothing on `ea` and `eb` themselves — with a
-non-injective codomain encoding it is trivially inhabited — so its certifying power
-comes from the call site pinning injective encoding families
+unconstrained. The structure imposes nothing on `ea` and `eb` themselves. For example, against a
+constant codomain encoding, a machine that writes that constant inhabits it for every `f`. Its
+certifying power therefore comes from the call site pinning injective encoding families
 (`BitEncFam`, `StrEncFam`). -/
 structure EncPolyTime (ea : α → List Bool) (eb : β → List Bool) (f : α → β) where
   /-- The total string function the machine computes. -/
@@ -167,8 +193,8 @@ def copy {f : α → β} (h : EncPolyTime ea eb f) (f' : α → β)
 /-- Transport a witness along string-equal encodings on both sides: if `ea'` encodes
 each `a'` exactly as `ea` encodes `φ a'`, and `eb'` encodes each `g a'` exactly as `eb`
 encodes `f (φ a')`, the same machine witnesses `g` relative to `ea'`/`eb'`. The machine,
-time, and size are untouched — this discharges pure re-bracketings and re-taggings of
-encoded data (`cons`/append associativity, pair/sum reshuffles) with no machine content. -/
+time, and size are untouched. Use it for pure re-bracketings and re-taggings of
+encoded data (`cons`/append associativity, pair/sum reshuffles), which need no machine content. -/
 def recode {α' : Type u'} {β' : Type v'} {ea' : α' → List Bool}
     {eb' : β' → List Bool}
     {f : α → β} (h : EncPolyTime ea eb f) (φ : α' → α) (g : α' → β')
@@ -195,10 +221,10 @@ def recode {α' : Type u'} {β' : Type v'} {ea' : α' → List Bool}
 /-- Composition of encoded polynomial-time witnesses, from Cslib's
 `PolyTimeComputable.comp`.
 
-Time bounds compose by substitution (`comp_time`), so degrees multiply: iterating
-`comp` to polynomial depth does not stay polynomial-time, and polynomial-length runs
-must instead account time additively per step (as a total-time accounting theorem
-does). Only the description size composes additively (`size_comp`). -/
+Time bounds compose by substitution (`comp_time`), and degrees multiply. Iterating
+`comp` to polynomial depth therefore does not stay polynomial-time. A time bound for a
+polynomial-length run must instead add the time of each step. Only the description size
+composes additively (`size_comp`). -/
 noncomputable def comp {f : α → β} {f' : β → γ}
     (h : EncPolyTime ea eb f) (h' : EncPolyTime eb ec f') :
     EncPolyTime ea ec (f' ∘ f) where

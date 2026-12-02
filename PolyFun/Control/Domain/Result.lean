@@ -20,6 +20,29 @@ runtime errors and lazy data. It distinguishes divergence, a discrete error, and
 a value whose components may still be partial. An error is not bottom, and no
 later approximation can turn it into a value.
 
+## Main definitions
+
+* `DomainResult`: bottom, a discrete error, or a returned value, with bottom below everything.
+* `DomainResult.value`, `DomainResult.error`: return a value and report an error.
+* `DomainResult.bind`: continuous binding, strict in the outer result.
+* `DomainResult.bindPlain`: binding without any order on the values, for native evaluators.
+* `DomainResult.elim`: elimination into any pointed domain.
+* `DomainResult.applyContinuous`: apply a returned function to a suspended argument.
+* `DomainResult.toOption`: keep a returned value and send bottom and every error to `none`.
+* `DomainResult.monad`: the monad of `value` and `bindPlain`, which is not an instance.
+* `DomainResult.DecodesAbove`: a decoder decodes above an encoder when the computations that
+  decode to `x` are exactly those above the encoding of `x`.
+
+## Main statements
+
+* `DomainResult.bind_eq_bindPlain`: on ordered values, `bind` is `bindPlain`.
+* `DomainResult.value_le_iff`: above a returned value lie only values above it.
+* `DomainResult.DecodesAbove.dec_apply_eq_of_monotone`,
+  `DomainResult.DecodesAbove.dec_foldl_eq_of_monotone`: a monotone map, or a fold of monotone
+  steps, acts on every computation that decodes to `x` as it acts on the encoding of `x`.
+
+## Implementation notes
+
 Binding is strict in the outer result and continuous in both the result and the
 continuation. The other operations fix an evaluation order: `force` demands only
 an outer constructor, `bind₂` demands two results from left to right, and
@@ -28,19 +51,19 @@ into any pointed domain, so a family of meanings needs no further suspension.
 On discrete operands, `strict1` and `strict2` demand one or two operands from left to right, and
 `condContinuous` demands a Boolean condition and then only the branch it selects.
 
-`valueEmbedding` embeds returned values, and `map` changes them without any order, so a decoder
-into results over native values is a `Control.Semantics.Correspondence` into
-`valueEmbedding`. Through an injective function, `map` is injective (`map_injective`), so a
-result read back as `f x` returned `x` (`map_eq_value_apply_iff`). `toOption` keeps a returned
-value and forgets the difference between bottom and an error.
+`valueEmbedding` embeds returned values, and `map` changes them without any order. A decoder
+into results over native values is therefore a `Control.Semantics.Correspondence` into
+`valueEmbedding`. Through an injective function, `map` is injective (`map_injective`). A
+result read back as `f x` therefore returned `x` (`map_eq_value_apply_iff`). `toOption` keeps a
+returned value and forgets the difference between bottom and an error.
 
-`bindPlain` and `ifValue` sequence results without any order, beside `map`, so a native evaluator
-can compute with them. `bindPlain` passes bottom and errors through, and `ifValue` gives bottom at
-an error too. `applyPlain` applies a returned function, which may take a suspended argument, as
-`bindPlain` with application. `Fin.mOfFn` in the monad of `value` and `bindPlain`
-(`DomainResult.monad`) collects a `Fin`-indexed family from left to right. That monad is not an
-instance, so `Option`'s monad keeps its meaning at the underlying type. On ordered values, `bind`
-is `bindPlain` (`bind_eq_bindPlain`).
+`bindPlain` and `ifValue` sequence results without any order, as `map` does. A native evaluator
+can therefore compute with them. `bindPlain` passes bottom and errors through, and `ifValue`
+gives bottom at an error too. `applyPlain` applies a returned function, which may take a
+suspended argument, as `bindPlain` with application. `Fin.mOfFn` in the monad of `value` and
+`bindPlain` (`DomainResult.monad`) collects a `Fin`-indexed family from left to right. That monad
+is not an instance. `Option`'s monad therefore keeps its meaning at the underlying type. On
+ordered values, `bind` is `bindPlain` (`bind_eq_bindPlain`).
 
 Above a returned value lie only values above it (`value_le_iff`), and above an error only that
 error (`error_le_iff`). A decoder `dec` *decodes above* an encoder `enc` (`DecodesAbove`) when the
@@ -237,6 +260,7 @@ that is not a value is the result. -/
   pure := value
   bind := bindPlain
 
+/-- `DomainResult.monad` satisfies the monad laws. -/
 theorem lawfulMonad : @LawfulMonad (DomainResult.{_, u} ε) monad := by
   let := monad (ε := ε)
   exact LawfulMonad.mk' _ (fun x => by induction x using inductionOn <;> rfl) (fun _ _ => rfl)
