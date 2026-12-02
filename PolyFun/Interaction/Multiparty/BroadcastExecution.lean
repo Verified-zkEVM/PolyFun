@@ -23,9 +23,10 @@ are therefore its `Broadcast.Strategy` endpoints for the resolver `view · me`
 that identification. `deterministic` is the one-step law in which the owner's pick is the move
 and every other party follows it.
 
-A deterministic `TypeTree.Sampler` chooses a move at every node, so it is a pure strategy
-profile. `project` gives each party its share: the sampler's move and the continuation below
-it at the party's own nodes, and the sampler's continuations after every move elsewhere.
+A deterministic sampler `TypeTree.Sampler Id spec` chooses a move at every node. It is
+therefore a pure strategy profile. `project` gives each party its share: the sampler's move and the
+continuation below it at the party's own nodes, and the sampler's continuations after every move
+elsewhere.
 `run_project` shows that running every party's share reproduces `TypeTree.samplePath`. This is
 the deterministic, single-run case of endpoint projection for choreographies: one resolved
 profile splits into one endpoint per party, and together the endpoints play the same path.

@@ -22,7 +22,8 @@ public import PolyFun.Interaction.TwoParty.Strategy
 This file composes focal strategies and counterparts along `PFunctor.FreeM.append`,
 `TypeTree.replicate` and `TypeTree.stateChain`. Each combinator inspects the role at each node,
 sender or receiver, to decide which participant produces the move. The execution theorems say
-that running a composed pair equals running the prefix and then the suffix.
+that, in a lawful monad, running a composed pair equals running the prefix and then the suffix.
+When the focal suffix constructor has effects, they need the stronger `LawfulCommMonad`.
 
 ## Main definitions
 

@@ -14,8 +14,8 @@ public import PolyFun.PFunctor.Free.Path.AppendAlong
 
 This file composes strategies in the lens presentation along `FreeM.append`. The seam is the
 boundary at a leaf of the prefix tree, where the suffix starts. The suffix tree depends on the
-projected shape path of the prefix. Suffix strategies may use the full transcript and
-the private outputs of the prefix. A focal suffix constructor runs in the leaf slot of the
+projected shape path of the prefix. Each suffix strategy may use the full transcript and
+its own participant's prefix output. A focal suffix constructor runs in the leaf slot of the
 prefix and is merged into the first slot of the suffix. Counterpart append supports prefixes
 with a pure end, and prefixes with an effectful end whose seam actions satisfy an explicit
 commutation condition (`SeamCommutes`).

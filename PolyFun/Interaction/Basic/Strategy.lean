@@ -34,7 +34,8 @@ Dependent sequential composition `Strategy.comp`, defined in
   continuation in `m`.
 * `Interaction.TypeTree.Strategy.run`: run a strategy, returning the complete path and the
   output for that path.
-* `Interaction.TypeTree.Strategy.mapOutput`: map the output family along a map over paths.
+* `Interaction.TypeTree.Strategy.mapOutput`: transform the output at each path without changing
+  the path.
 * `Interaction.TypeTree.Strategy.castSpec`: transport a strategy along an equality of type trees.
 -/
 

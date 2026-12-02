@@ -19,7 +19,8 @@ composition follow the same stages. The output family of strategy composition is
 `PFunctor.FreeM.Path.StateChainFamily`, defined in
 `PolyFun/PFunctor/Free/Displayed/StateChain.lean`.
 
-`TypeTree.replicate` is the case with a trivial state (`TypeTree.replicate_eq_stateChain`). For
+`TypeTree.replicate` uses a trivial state and the same tree at every stage
+(`TypeTree.replicate_eq_stateChain`). For
 the chain API without an external state type, which keeps the continuation inside the chain, see
 `TypeTree.Chain` in `PolyFun/Interaction/Basic/Chain.lean`.
 
@@ -31,7 +32,7 @@ the chain API without an external state type, which keeps the continuation insid
 * `Interaction.TypeTree.Path.stateChainJoin`, `Interaction.TypeTree.Path.stateChainUnjoin`:
   flatten a telescope of paths into one path of the chain, and decompose it back.
 * `Interaction.TypeTree.Path.stateChainLiftJoin`: lift a family on telescopes to a family on
-  chain paths that computes definitionally on joined paths.
+  chain paths, using `PFunctor.FreeM.Path.LiftAppend` at each stage.
 * `Interaction.TypeTree.Decoration.stateChain`, `Interaction.TypeTree.Decoration.Over.stateChain`:
   decorations along a state chain.
 * `Interaction.TypeTree.Strategy.stateChainComp`: compose per-stage strategies along a state
@@ -199,9 +200,9 @@ theorem Path.stateChainJoin_unjoin
       exact PFunctor.FreeM.Path.append_split _ _ tr
 
 /-- Lift a family indexed by the path telescope to a family on the combined
-state chain path. Uses `PFunctor.FreeM.Path.LiftAppend` at each stage, ensuring that
-`stateChainLiftJoin ... F (stateChainJoin ... trs)` reduces **definitionally**
-to `F trs`. -/
+state chain path. Uses `PFunctor.FreeM.Path.LiftAppend` at each stage. Rewriting with
+`PFunctor.FreeM.Path.liftAppend_append` at each stage turns
+`stateChainLiftJoin ... F (stateChainJoin ... trs)` into `F trs`. -/
 def Path.stateChainLiftJoin (Stage : Nat → Type u) (spec : (i : Nat) → Stage i → TypeTree)
     (advance : (i : Nat) → (s : Stage i) → Path (spec i s) → Stage (i + 1)) :
     (n : Nat) → (i : Nat) → (s : Stage i) →
@@ -264,8 +265,9 @@ theorem Decoration.Over.map_stateChain {L : Type u → Type v} {F G : ∀ X, L X
 
 The output family of state chain composition is the substrate's
 `PFunctor.FreeM.Path.StateChainFamily` at the leaf `PUnit.unit`. It threads a per-stage family
-through `PFunctor.FreeM.Path.LiftAppend` at each step and reduces definitionally when the path is
-built by `PFunctor.FreeM.Path.append`. -/
+through `PFunctor.FreeM.Path.LiftAppend` at each step. On a path built by
+`PFunctor.FreeM.Path.append`, `PFunctor.FreeM.Path.liftAppend_append` reduces it to the
+per-stage family. -/
 
 /-! ## Strategy composition along state chains -/
 

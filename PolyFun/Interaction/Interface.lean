@@ -777,9 +777,8 @@ to boundary `Δ₂`.
 
 The variance matches the operational reading:
 
-* inputs are **contravariant**: a consumer of `Δ₂.In` can be fed by packets
-  from `Δ₁.In` only if we know how to translate `Δ₂`-inputs back into
-  `Δ₁`-inputs;
+* inputs are **contravariant**: `onIn` translates packets arriving on `Δ₂.In`
+  back into packets on `Δ₁.In`, which the component accepts;
 * outputs are **covariant**: packets produced on `Δ₁.Out` are translated
   forward into `Δ₂.Out`.
 

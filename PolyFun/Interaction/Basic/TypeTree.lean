@@ -53,7 +53,8 @@ protocol shape. The datatype `ITree` of potentially infinite computations is in 
   are their complete paths.
 * `Interaction.TypeTree.substMonoid`: trees as a substitution monoid, with unit `done` and with
   multiplication that grafts a tree at every path.
-* `Interaction.TypeTree.ofList`: the tree with one round per type in a list and no branching.
+* `Interaction.TypeTree.ofList`: one round per type in a list, with the same continuation
+  after every move of a round.
 
 ## Implementation notes
 
@@ -226,8 +227,8 @@ theorem substMonoid_mul_toFunB (spec : TypeTree) (next : Path spec → TypeTree)
       PFunctor.FreeM.Path.split spec next tr :=
   rfl
 
-/-- A straight-line `TypeTree` with no branching: each move type in the list
-becomes one round, and later rounds do not depend on earlier moves. -/
+/-- Build one round per move type in a list. Each round has the same continuation for every
+move, independent of the moves chosen in earlier rounds. -/
 def ofList : List (Type u) → TypeTree
   | [] => .done
   | T :: tl => .node T (fun _ => ofList tl)

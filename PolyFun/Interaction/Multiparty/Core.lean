@@ -50,8 +50,8 @@ A `ViewMode` carries information along two independent axes:
 
 * an information axis: what the participant observes. A single projection `toObs : X → Obs`
   together with its codomain `Obs`, that is an `Observation X`, captures it fully. Ordering by
-  informativeness gives a lattice with bottom `Observation.bot X` (no information) and top
-  `Observation.top X = ⟨X, id⟩` (full information); see
+  informativeness gives a preorder with bottom `Observation.bot X` (no information) and top
+  `Observation.top X = ⟨X, id⟩` (full information). The order is defined in
   `PolyFun/Interaction/Multiparty/Observation.lean`.
 * an operational axis: how the participant handles that observation in continuation-passing
   style. It chooses the move (an effectful choice), waits for it (a function from `X`), or commits

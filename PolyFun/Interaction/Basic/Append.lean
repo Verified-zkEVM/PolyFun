@@ -18,7 +18,9 @@ Given two interactions where the second may depend on the outcome of the first,
 decorations along this operation. It uses three path operations defined in
 `PolyFun/PFunctor/Free/Path.lean`. `PFunctor.FreeM.Path.append` and `PFunctor.FreeM.Path.split`
 construct and decompose combined paths. `PFunctor.FreeM.Path.LiftAppend` lifts a two-argument
-type family to a single-argument family on the combined path with definitional computation.
+type family to a single-argument family on the combined path, by recursion on the prefix tree.
+`PFunctor.FreeM.Path.liftAppend_append` shows that on a path built by `PFunctor.FreeM.Path.append`
+it gives back the two-argument family.
 
 Strategies compose in two forms. `Strategy.comp` takes the output as a two-argument family, lifted
 through `LiftAppend`, and `Strategy.compFlat` takes one output family on the combined path.
@@ -60,10 +62,10 @@ The output type is given as a two-argument family
 via `PFunctor.FreeM.Path.LiftAppend`. The continuation receives the first-phase strategy's
 output and produces a second-phase strategy whose output family is `F tr₁`.
 
-This is the preferred composition form: with `LiftAppend`, the output type
-reduces definitionally when combined with `PFunctor.FreeM.Path.append`, which is essential
-for dependent chain composition (see `Strategy.stateChainComp`). Use `Strategy.compFlat` when the
-output family is stated on the combined path. -/
+This is the preferred composition form. `LiftAppend` recurses on the prefix tree in the same
+way as `Strategy.comp`, and the output types therefore match by definition at each step of the
+recursion. Dependent chain composition (`Strategy.stateChainComp`) relies on this. Use
+`Strategy.compFlat` when the output family is stated on the combined path. -/
 @[expose]
 def Strategy.comp {m : Type u → Type u} [Monad m] :
     (s₁ : TypeTree) → (s₂ : PFunctor.FreeM.Path s₁ → TypeTree) →

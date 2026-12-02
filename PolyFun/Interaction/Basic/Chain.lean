@@ -24,9 +24,9 @@ the next level. `Chain` is therefore a presentation of the finite final sequence
 `TypeTree.stepPoly` that works well with sigma types. It is not a separate protocol language.
 
 `Chain.toTypeTree` converts a chain to a single `TypeTree` by iterating the multiplication of
-`TypeTree.substMonoid`, which is definitionally `PFunctor.FreeM.append`. State machines give
-chains as finite coalgebra unfolds: `Chain.ofStateChain` unfolds a stage-indexed state family,
-and `Chain.ofStateMachine` is its specialization to one state type.
+`TypeTree.substMonoid`, whose position map reduces definitionally to `PFunctor.FreeM.append`.
+State machines give chains as finite coalgebra unfolds. `Chain.ofStateChain` unfolds a
+stage-indexed state family, and `Chain.ofStateMachine` specializes it to one state type.
 
 ## Main definitions
 

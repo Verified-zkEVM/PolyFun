@@ -41,7 +41,8 @@ map lifts to a map of leaf outputs through a whole strategy (`Interaction.ShapeO
   that agent's strategies of the original syntax.
 * `Interaction.StrategyOver.comap`: the strategies of reindexed syntax are the strategies of the
   original syntax on the mapped decoration.
-* `Interaction.StrategyOver.mapContext_mapOutput`: context-changing maps commute with output maps.
+* `Interaction.StrategyOver.mapContext_mapOutput`: a shape context homomorphism, which respects
+  local continuation maps, gives a strategy map that commutes with output maps.
 -/
 
 public section
