@@ -11,32 +11,31 @@ public import PolyFun.Interaction.Concurrent.Process
 /-!
 # State-indexed concurrent machines
 
-This file provides the flat, transition-system presentation of the concurrent
-interaction framework.
+A machine is the flat, transition-system presentation of a concurrent system: a global state
+`σ`, a type `Enabled σ` of events that may happen next, and a successor state for each enabled
+event. Many protocol models, including state-heavy distributed and cryptographic protocols, start
+from this picture. A process (`Interaction.Concurrent.Process`) instead exposes one sequential
+interaction step at each state, which suits models where the shape of the current interaction
+matters.
 
-The semantic center of the concurrent layer is `Concurrent.Process`: a residual process
-state exposes one sequential interaction step, and completing that step yields
-the next residual state. That continuation-based view is convenient when the
-shape of the current interaction matters.
+`Interaction.Concurrent.Machine` is the dynamical system over the universe polynomial
+`PFunctor.univ`: the exposed position at a state is the type of enabled events, and the update is
+the successor state. The `PFunctor.DynSystem` results (behavior, runs, labels, tickets, safety
+predicates) apply to machines directly. `Interaction.Concurrent.Machine.toProcess` turns each
+enabled-event type into a one-node step and gives a process.
 
-Many protocol designers, however, start from a more operational picture:
+## Main definitions
 
-* there is an explicit global state `σ`,
-* a family `Enabled σ` of events that may happen next, and
-* a function describing the successor state after such an event.
-
-`Machine` packages exactly that presentation: it is the dynamical system over
-the universe polynomial `PFunctor.univ`, whose exposed position at each state
-is the type of currently enabled events and whose update is the successor
-state. The classical vocabulary is kept as `Machine.Enabled` / `Machine.step`
-/ `Machine.mk'`, and the whole `PFunctor.DynSystem` toolkit (coalgebra
-structure map, behavior, runs, labels, tickets, verification predicates)
-applies to machines directly. The key bridge is `Machine.toProcess`, which
-interprets each enabled event set as a one-node sequential step and thereby
-embeds machine semantics into the general `Concurrent.Process` core.
-
-This is the natural frontend for transition-system style models, including
-state-heavy distributed and cryptographic protocol semantics.
+* `Interaction.Concurrent.Machine`: a dynamical system over `PFunctor.univ`, with enabled events
+  `Machine.Enabled` and successor function `Machine.step`.
+* `Interaction.Concurrent.Machine.mk'`: a machine from its states, enabled events and successor
+  function.
+* `Interaction.Concurrent.Machine.SafetySpec`: a machine with initial states, assumptions and a
+  safety predicate.
+* `Interaction.Concurrent.Machine.toProcess`: a machine as a process, given the controllers and
+  views of each enabled-event node.
+* `Interaction.Concurrent.Machine.SafetySpec.toProcess`: the same translation for a machine
+  safety specification, keeping its predicates.
 -/
 
 public section
@@ -101,14 +100,11 @@ abbrev SafetySpec := PFunctor.DynSystem.SafetySpec.{v} PFunctor.univ.{u}
 Compile a flat state-indexed machine into the continuation-based
 `Concurrent.Process` core.
 
-At each machine state `σ`, the current enabled event type `Enabled σ` is turned
-into a one-node sequential interaction step. The supplied `semantics` equips
-that node with controller and local-view information, so the result is not just
-an operational embedding of the state transition relation, but a full process
-step inside the richer interaction semantics.
-
-`Machine.toProcess` is therefore the canonical bridge from transition-system
-models to the more general process-centered concurrent layer.
+At each machine state `σ`, the enabled event type `Enabled σ` becomes a
+one-node sequential interaction step, and choosing `e : Enabled σ` moves the
+machine to `step σ e`. The supplied `semantics σ` gives that node its controllers and the
+local view of each party. Use `toProcess` to state results about processes,
+such as runs, refinement and fairness, for a transition-system model.
 -/
 def toProcess {Party : Type u} {S : Type v} (machine : Machine S)
     (semantics : (σ : S) → NodeProfile Party (machine.Enabled σ)) : Process S Party :=

@@ -13,9 +13,9 @@ import Mathlib.Algebra.Order.Monoid.OrderDual
 /-!
 # Import-bounded ledgers
 
-An `ImportBounded T` certificate is a ledger shape of the import-bounded runtime of universal
-composability (`Can20`), where a machine's steps are bounded by a function of its net import.
-Packet credit stands in for import; there is no security parameter, polynomial-time class, or
+An import-bounded certificate is a ledger shape of the import-bounded runtime of universal
+composability [Can20], where a machine's steps are bounded by a function of its net import.
+Packet credit stands in for import. There is no security parameter, polynomial-time class, or
 distinction between a caller and its subroutines. Each node keeps, as functions of its own local
 state:
 
@@ -25,17 +25,34 @@ state:
 
 Activations update the ledger (`ledger`), and the steps never exceed `T` of the net import
 (`bounded`). Unlike in a `Conserving` certificate, a received packet's worth in steps depends on the
-receiver's balance, so this is not a fixed-rate potential.
+receiver's balance. The ledger is therefore not a fixed-rate potential.
 
-* `ImportBounded.work_runTokenOpen_le`: if `T` is monotone and superadditive
-  (`T a + T b ≤ T (a + b)`), then along any open token execution, work plus the ledgers' initial
-  steps is at most `T` of the initial import and the funded ingress credit. The local bounds compose
-  by superadditivity, not by telescoping. Superadditivity forces `T 0 = 0`, so it excludes bounds
-  with a positive constant term such as `n ^ 2 + 1`.
-* `ImportBounded.work_runTokenOpen_le_card`: for a monotone `T` alone, the same work is at most
-  `Fintype.card Node` times `T` of that import.
-* `ImportBounded.toConserving`: for `T = id`, the ledger is a conserving certificate with
-  potential `net - steps`.
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.ImportBounded`: per-node net import and step ledgers,
+  bounded by `T`.
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.imported`: the import held by the network,
+  node ledgers plus credit held by packets.
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.stepsTotal`: the ledgers' total step count.
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.toConserving`: for `T = id`, the ledger is a
+  conserving certificate with potential `net - steps`.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.work_runTokenOpen_le`: if `T` is monotone and
+  superadditive (`T a + T b ≤ T (a + b)`), then along any open token execution, work plus the
+  ledgers' initial steps is at most `T` of the initial import and the funded ingress credit. The
+  local bounds compose by superadditivity, not by telescoping. Superadditivity forces `T 0 = 0`. It
+  therefore excludes bounds with a positive constant term such as `n ^ 2 + 1`.
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.work_runTokenOpen_le_card`: for a monotone
+  `T` alone, the same work is at most `Fintype.card Node` times `T` of that import.
+* `Interaction.Execution.ReactiveNetwork.ImportBounded.runTokenOpen_ledger`: along an open token
+  execution, work plus the initial steps is at most the final steps, and the import grows by at most
+  the funded ingress credit.
+
+## References
+
+Canetti [Can20]; see `REFERENCES.md`.
 -/
 
 public section
@@ -110,7 +127,8 @@ theorem stepsTotal_le (c : ImportBounded impl discipline charge credit invariant
         sum_le_of_superadditive _ _ T hsuper
     _ ≤ T (c.imported state) := hmono (Nat.le_add_right _ _)
 
-/-- Without superadditivity, every node's steps are still at most `T` of the whole import. -/
+/-- Without superadditivity, every node's steps are still at most `T` of the whole import, and
+the total step count is at most `Fintype.card Node` times that bound. -/
 theorem stepsTotal_le_card (c : ImportBounded impl discipline charge credit invariant T)
     (hmono : Monotone T) (state : State network S) :
     c.stepsTotal state ≤ Fintype.card Node * T (c.imported state) := by

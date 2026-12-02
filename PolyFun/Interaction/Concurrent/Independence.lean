@@ -11,26 +11,27 @@ public import PolyFun.Interaction.Concurrent.Frontier
 /-!
 # Independence and commuting concurrent events
 
-Independent frontier events commute in the structural concurrent syntax.
+Two frontier events of a concurrent specification are independent when they come from distinct
+live components of a `par`. Independent events commute: scheduling either one first, and then the
+other one in the residual, leads to the same residual specification. The frontier semantics of
+`Interaction.Concurrent.Spec` is an interleaving semantics, and independence says which
+interleavings describe the same execution.
 
-The source syntax `Concurrent.Spec` and its frontier semantics still admit an
-interleaving reading: when several frontier events are enabled, a scheduler may
-pick one and continue with the residual spec.
+`Interaction.Concurrent.Trace.Equiv`, defined in
+`PolyFun/Interaction/Concurrent/Interleaving.lean`, uses this relation to identify finite traces
+up to swaps of adjacent independent events.
 
-The independence relation identifies events from distinct live components,
-and the residual law expresses that either scheduling order has the same result.
+## Main definitions
 
-Main definitions:
+* `Interaction.Concurrent.Independent`: two frontier events of the same specification come from
+  distinct live components.
+* `Interaction.Concurrent.Independent.afterLeft`, `Interaction.Concurrent.Independent.afterRight`:
+  the other event, carried into the residual after one of the two events is scheduled.
 
-* `Independent event₁ event₂` says that two frontier events of the same
-  concurrent spec arise from distinct concurrently live components;
-* `afterLeft h` and `afterRight h` transport the other event across one chosen
-  independent event;
-* `diamond h` is the commuting residual law: independent events yield the same
-  residual spec regardless of which one is scheduled first.
+## Main statements
 
-`Concurrent.Interleaving` uses this independence relation to define equivalence
-of finite traces. Fairness of process runs is treated in `Concurrent.Fairness`.
+* `Interaction.Concurrent.Independent.diamond`: independent events give the same residual
+  specification in either scheduling order.
 -/
 
 public section

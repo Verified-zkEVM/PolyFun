@@ -11,14 +11,33 @@ public import PolyFun.Interaction.Execution.ReactiveProcess
 /-!
 # Open routing diagrams of reactive polynomial machines
 
-A diagram contains typed components and routes without selecting a global environment.
-Parallel composition and wiring preserve the components themselves. Boundary maps translate
-only external traffic, and wiring resolves an outgoing shared-boundary packet to the receiving
-component's ingress. Every component retains its own polynomial effect and private state.
+A diagram is an open network of reactive processes: a set of nodes, a reactive process
+(`Interaction.Execution.ReactiveProcess.Process`) at each node with its own effect, port boundary
+and private state, and routes. A route sends each output packet of a node either to the input of
+another node or out through the diagram's external boundary, and ingress sends each external
+input packet to a node. Diagrams compose in parallel, by wiring a shared boundary, and by plugging
+two opposite boundaries together. Every composition keeps the components and their identities
+unchanged and changes only the routes.
 
-The designated environment and execution policy are supplied when a diagram is run. In
-particular, composing two fragments does not choose two competing recipients of yielded control.
-Boundary functions are structural semantic data; their executable cost is a separate obligation.
+A diagram has no designated environment and no execution policy. Both are supplied when it is
+run (`Interaction.Execution.ReactiveNetwork.Network`), and composing two fragments never chooses
+between two recipients of yielded control. Boundary maps are structural data, and their
+executable cost is a separate obligation.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Diagram`: typed components with their internal and
+  external routes.
+* `Interaction.Execution.ReactiveNetwork.Diagram.atom`: one process at a single node.
+* `Interaction.Execution.ReactiveNetwork.Diagram.map`: the external boundary adapted along a
+  boundary morphism.
+* `Interaction.Execution.ReactiveNetwork.Diagram.par`: parallel composition on disjoint nodes.
+* `Interaction.Execution.ReactiveNetwork.Diagram.wire`: parallel composition with a shared
+  boundary routed from each side to the other.
+* `Interaction.Execution.ReactiveNetwork.Diagram.plug`: two diagrams with opposite boundaries
+  wired into a closed diagram.
+* `Interaction.Execution.ReactiveNetwork.Diagram.reindex`: components relabeled along a
+  bijection of node identities.
 -/
 
 public section

@@ -11,11 +11,31 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork
 /-!
 # Serial comparison of token passing and FIFO delivery
 
-With no outstanding FIFO traffic, a local activation followed by a delivery activation
-has the same residual machines, mailboxes, shared state, output, and control holder as one
-token activation. The FIFO round consumes one additional activation, including when there
-is nothing to deliver. This comparison names a serialized policy; it does not identify
-arbitrary FIFO schedules with token passing.
+With no outstanding FIFO traffic, a local activation followed by a delivery activation has the
+same residual machines, mailboxes, shared state, output, and control holder as one token
+activation. The FIFO round consumes one additional activation, including when there is nothing to
+deliver. This comparison names a serialized policy. It does not identify arbitrary FIFO schedules
+with token passing.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.State.addElapsed`: add administrative work to the
+  activation counter.
+* `Interaction.Execution.ReactiveNetwork.serialRound`: one local activation of the control holder
+  followed by one delivery.
+* `Interaction.Execution.ReactiveNetwork.runSerial`: a finite number of serial rounds.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.serialRound_eq_token`: from an empty queue, a serial round
+  equals one token activation with one extra unit of `elapsed`.
+* `Interaction.Execution.ReactiveNetwork.serialRound_eq_runFIFO`: a serial round is a two-activation
+  FIFO execution.
+* `Interaction.Execution.ReactiveNetwork.runSerial_eq_runToken`: from an empty queue, serial
+  execution equals token passing on the complete residual state, with one extra unit of `elapsed`
+  per round.
+* `Interaction.Execution.ReactiveNetwork.outcome_runSerial`: serial execution and token passing have
+  equal terminal observations at corresponding horizons.
 -/
 
 public section

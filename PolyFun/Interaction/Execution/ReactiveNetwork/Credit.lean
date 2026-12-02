@@ -12,28 +12,45 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 /-!
 # Credit carried by packets
 
-A `CreditModel` attaches natural-number credit to packets:
+A credit model attaches natural-number credit to packets:
 
 * `outbound id packet` is what the sender `id` attaches to a packet it sends;
 * `inbound id packet` is what a packet in `id`'s mailbox releases when `id` consumes it;
 * `exported packet` is what a packet delivered to the external boundary carries out.
 
-Routing never creates credit (`route_le`): a routed packet carries at most what its sender
-attached. External input is funded by the caller: `CreditModel.ingress packet` is the inbound
-credit of the packet's ingress recipient, and `CreditModel.funded` is the credit an open-execution
-event brings in.
+Routing never creates credit: a routed packet carries at most what its sender attached. The
+caller funds external input. The credit held by packets in mailboxes, in the FIFO queue, and on
+the output trace has exact accounting. Together with the fact that an activation changes only the
+acting node's local state, the accounting lemmas below are the facts about `activate` that
+conservation arguments use.
 
-`CreditModel.held` is the credit held by packets in mailboxes, in the FIFO queue, and on the
-output trace. Its accounting is exact:
+## Main definitions
 
-* routing a packet adds its destination credit (`held_dispatch`, `held_input`);
-* a FIFO delivery moves credit from the queue without changing the total (`held_deliver`);
-* an activation changes held credit by at most what the acting node emits minus what it consumes
-  (`held_activate`). Both quantities are read from the acting node's local view and mailbox head
-  (`emitted`, `consumed`).
+* `Interaction.Execution.ReactiveNetwork.CreditModel`: inbound, outbound and exported credit, with
+  the field `route_le` saying that routing never creates credit.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.ingress`: the inbound credit of an input
+  packet's ingress recipient.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.funded`: the credit an open-execution event
+  brings in.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.held`: the credit held by packets in mailboxes,
+  in the FIFO queue, and on the output trace.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.emitted`,
+  `Interaction.Execution.ReactiveNetwork.CreditModel.consumed`: the credit an activation emits and
+  consumes, read from the acting node's local view and mailbox head.
 
-Together with `localState_activate_of_ne` (an activation changes only the acting node's local
-state), these are the facts about `activate` that conservation arguments use.
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.CreditModel.held_dispatch`,
+  `Interaction.Execution.ReactiveNetwork.CreditModel.held_input`: routing a packet adds its
+  destination credit.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.held_deliver`: a FIFO delivery moves credit
+  from the queue without changing the total.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.held_activate`: an activation changes held
+  credit by at most what the acting node emits minus what it consumes.
+* `Interaction.Execution.ReactiveNetwork.localState_activate_of_ne`: an activation changes only the
+  acting node's local state.
+* `Interaction.Execution.ReactiveNetwork.activate_of_finished`: activating a finished node returns
+  control to the environment and changes no local state, mailbox, queue, or output.
 -/
 
 public section

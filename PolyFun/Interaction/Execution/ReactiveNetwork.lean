@@ -12,21 +12,51 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Typed reactive networks with explicit execution disciplines
 
-A static network assigns each stable component identity its own polynomial effect and
-packet interfaces. Routes deliver output packets to typed input mailboxes or the external
-boundary. All handlers share one service state, but each component has only its declared
-effect interface. A handler invocation is atomic; its internal cost is a separate obligation.
+A reactive network is a routing diagram (`Interaction.Execution.ReactiveNetwork.Diagram`) with
+a designated environment node, which holds control first and receives it back after a yield
+or a return. Each node has a stable identity, its own polynomial effect and its own packet
+interfaces. Routes deliver output packets to typed input mailboxes or to the external boundary.
+All effect handlers thread one shared service state, but each component can call only its
+declared effect interface. A handler call is atomic, and its internal cost is a separate
+obligation.
 
-Both runners use the same component machines and routing data. Token passing delivers a send
-immediately and transfers control to its recipient. FIFO execution enqueues sends and delivers
-the oldest pending packet on a delivery activation. Waiting with an empty mailbox consumes an
-activation without advancing the component. A non-environment return or yield gives the token
-back to the environment. Finite execution retains residual machines and pending packets;
-`State.ext` compares residual configurations field by field.
+The file runs a network under one of two disciplines, with the same component machines and
+routing data:
 
-The external output trace is execution data, not a security observation by itself. In
-particular, callers must justify their initialization, permitted input, scheduler access,
-and output projection when instantiating a security notion.
+* Token passing delivers a send at once and passes control to its recipient. Only the current
+  token holder can be activated.
+* FIFO execution queues each send, and a delivery activation delivers the oldest pending packet.
+  A schedule chooses each activation.
+
+Under both disciplines, a receive with an empty mailbox consumes an activation without advancing
+the component, a tick advances the component and keeps control, and a yield or a return of a
+component gives control back to the environment. A finite run keeps the residual machines and
+the pending packets.
+
+The external output trace is execution data, not a security observation by itself. A caller that
+instantiates a security notion must justify its initialization, permitted input, scheduler access
+and output projection.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Network`: a diagram with a designated environment node.
+* `Interaction.Execution.ReactiveNetwork.State`: the full residual state of an execution: local
+  states, mailboxes, service state, pending packets, external output, token holder and the count
+  of activations.
+* `Interaction.Execution.ReactiveNetwork.Discipline`: token passing or FIFO execution.
+* `Interaction.Execution.ReactiveNetwork.activate`: one step of one component.
+* `Interaction.Execution.ReactiveNetwork.runToken`: a token-passing execution for a given number
+  of activations.
+* `Interaction.Execution.ReactiveNetwork.runFIFO`: a FIFO execution of a given schedule.
+* `Interaction.Execution.ReactiveNetwork.outcome`: the terminal outcome of a component, if it has
+  one.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.runFIFO_append`: a FIFO execution can be paused and
+  resumed at any schedule prefix.
+* `Interaction.Execution.ReactiveNetwork.runToken_add`: a token-passing execution can be paused
+  and resumed without resetting control or mailboxes.
 -/
 
 public section
@@ -41,7 +71,8 @@ structure Network (Node : Type) (boundary : PortBoundary) (result : Type)
   /-- Initial holder of control and recipient of control after yield or termination. -/
   environment : Node
 
-/-- Select the global environment only after assembling the open diagram. -/
+/-- The network with diagram `diagram` and environment node `environment`. Choose the
+environment only after assembling the open diagram. -/
 @[expose] def Diagram.withEnvironment {Node result : Type} {boundary : PortBoundary}
     (diagram : Diagram Node boundary result) (environment : Node) : Network Node boundary result :=
   ⟨diagram, environment⟩
@@ -93,20 +124,24 @@ structure State (network : Network Node boundary result) (S : Type) where
 
 /-- The two execution policies interpret sending differently. -/
 inductive Discipline where
-  | token
-  | fifo
+  | /-- Token passing: a send is delivered at once and passes control to its recipient. -/
+    token
+  | /-- FIFO execution: a send joins the queue of pending packets. -/
+    fifo
   deriving DecidableEq
 
 /-- An explicit FIFO schedule either advances a component or delivers one queued packet. -/
 inductive Activation (Node : Type) where
-  | node (id : Node)
-  | deliver
+  | /-- Advance the component `id` by one operation. -/
+    node (id : Node)
+  | /-- Deliver the oldest pending packet. -/
+    deliver
   deriving DecidableEq
 
 variable [DecidableEq Node] {network : Network Node boundary result}
 
-/-- Deliver a routed packet and select its recipient as token holder. FIFO execution retains
-this field as bookkeeping but does not consult it to choose its next activation. -/
+/-- Deliver a routed packet and select its recipient as token holder. FIFO execution keeps
+the token holder `focus` as bookkeeping but does not consult it to choose its next activation. -/
 @[expose] def dispatch (packet : Destination network) (state : State network S) : State network S :=
   match packet with
   | .inl ⟨target, packet⟩ =>

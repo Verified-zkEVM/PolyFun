@@ -18,29 +18,51 @@ of the packet it consumes (`consumed`):
 
   `pot id next + charge + emitted ≤ pot id before + consumed`.
 
-Credit moves with packets and routing never creates it, so the network total
-`Conserving.total`, node potentials plus credit held by packets, pays for every charge
-(`total_activate`). Deliveries and inputs only move or add credit (`total_deliver`,
-`total_input`). Soundness follows by the potential method `MonadAttach.chargedFoldlM_le`:
+Credit moves with packets and routing never creates it. The network total, node potentials plus
+credit held by packets, therefore pays for every charge. Deliveries and inputs only move or add
+credit. Soundness follows by the potential method `MonadAttach.chargedFoldlM_le`.
 
-* `work_runToken_le`: token work plus the final total is at most the initial total, for every
-  fuel;
-* `work_runFIFO_le`: FIFO work is at most the initial total plus an exogenous allowance per
-  delivery;
-* `work_runTokenOpen_le`, `work_le_initial`: along any interleaving of external inputs and token
-  activations from the initial state, work is at most the initial potentials plus the funded
-  ingress credit.
-
-Conservation forces administrative activations, finished no-ops and blocked receives, to be free
-(`charge_eq_zero_of_finished`, `charge_eq_zero_of_blocked`). The unit count of `State.elapsed` is
-therefore not certifiable (`isEmpty_conserving_one_of_finished`); `Charge.productive` is the unit
+Conservation forces administrative activations, finished no-ops and blocked receives, to be free.
+The unit count of `State.elapsed` is therefore not certifiable, and `Charge.productive` is the unit
 charge that is.
 
-The global `TokenBudgetCertificate` is a corollary (`Conserving.toTokenBudget`). Given positive
-charges at unfinished focus activations and progress, its rank is twice the total, plus one while
-a finished non-environment node holds the focus: that node's no-op hands control back for free.
-When only the environment can hold the focus while finished, the rank is the total itself
-(`toTokenBudgetOfFocusReady`).
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Schedulable`: the activations a discipline can perform.
+* `Interaction.Execution.ReactiveNetwork.Conserving`: per-node potentials with the local
+  conservation obligation above.
+* `Interaction.Execution.ReactiveNetwork.Conserving.total`: the network total, node potentials plus
+  credit held by packets.
+* `Interaction.Execution.ReactiveNetwork.Conserving.toTokenBudget`: the global
+  `Interaction.Execution.ReactiveNetwork.TokenBudgetCertificate` derived from a certificate with
+  positive charges at unfinished focus activations and progress. Its rank is twice the total, plus
+  one while a finished non-environment node holds the focus: that node's no-op hands control back
+  for free.
+* `Interaction.Execution.ReactiveNetwork.Conserving.toTokenBudgetOfFocusReady`: when only the
+  environment can hold the focus while finished, the rank is the total itself.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.Conserving.total_activate`: the network total pays the
+  acting node's charge.
+* `Interaction.Execution.ReactiveNetwork.Conserving.total_deliver`,
+  `Interaction.Execution.ReactiveNetwork.Conserving.total_input`: a delivery keeps the total, and an
+  input adds its funded credit.
+* `Interaction.Execution.ReactiveNetwork.Conserving.charge_eq_zero_of_finished`,
+  `Interaction.Execution.ReactiveNetwork.Conserving.charge_eq_zero_of_blocked`: administrative
+  activations are free.
+* `Interaction.Execution.ReactiveNetwork.isEmpty_conserving_one_of_finished`: the unit charge has no
+  certificate once an invariant state lets the discipline activate a finished node.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runToken_le`: token work plus the final
+  total is at most the initial total, for every fuel.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runFIFO_le`: FIFO work is at most the
+  initial total plus an exogenous allowance per delivery.
+* `Interaction.Execution.ReactiveNetwork.Conserving.work_runTokenOpen_le`,
+  `Interaction.Execution.ReactiveNetwork.Conserving.work_le_initial`: along any interleaving of
+  external inputs and token activations from the initial state, work is at most the initial
+  potentials plus the funded ingress credit.
+* `Interaction.Execution.ReactiveNetwork.Conserving.runToken_terminal`: with positive charges and
+  progress, the environment finishes within `2 · total + 1` token activations.
 -/
 
 public section
@@ -230,7 +252,7 @@ theorem work_runToken_le (c : Conserving impl .token charge credit invariant)
   simpa using this.2
 
 /-- **FIFO soundness.** Node work is paid by the network potential. Deliveries move credit without
-changing it, so their charges are an exogenous allowance of the scheduler. -/
+changing it. Their charges are therefore an exogenous allowance of the scheduler. -/
 theorem work_runFIFO_le (c : Conserving impl .fifo charge credit invariant)
     (preserves : FIFOInvariant impl invariant) (δ : ℕ)
     (hdeliver : ∀ state, invariant state → charge .deliver state ≤ δ)

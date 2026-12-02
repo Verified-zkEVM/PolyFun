@@ -13,17 +13,42 @@ public import PolyFun.PFunctor.Handler.Free
 # FIFO execution of polynomial request clients
 
 Clients have stable identities and at most one outstanding request. A shared service answers
-requests in FIFO order; responses travel through the same queue before resuming their client.
+requests in FIFO order, and responses travel through the same queue before resuming their client.
 Each request carries a fresh ticket, and a response resumes only the matching waiting client.
 Schedules explicitly distinguish client activation from packet delivery. One RPC therefore
 requires three activations, even when the service computation itself is pure.
 
+## Main definitions
+
+* `Interaction.Execution.RequestNetwork.ClientState`: a client's residual program, or the
+  continuation awaiting one response.
+* `Interaction.Execution.RequestNetwork.Envelope`: a request or a typed response in the shared
+  queue, with responses in PolyFun's `Interface.RoutedPacket` vocabulary.
+* `Interaction.Execution.RequestNetwork.State`: the complete runtime state, including pending
+  traffic and delivered responses.
+* `Interaction.Execution.RequestNetwork.State.initial`: every client ready, with no traffic and a
+  fresh ticket counter.
+* `Interaction.Execution.RequestNetwork.ClientState.result`: the value of a returned client, read
+  without discarding the network state.
+* `Interaction.Execution.RequestNetwork.Activation`: a schedule entry, either a client activation or
+  a delivery.
+* `Interaction.Execution.RequestNetwork.emit`, `Interaction.Execution.RequestNetwork.accept`,
+  `Interaction.Execution.RequestNetwork.deliver`, `Interaction.Execution.RequestNetwork.step`,
+  `Interaction.Execution.RequestNetwork.run`: emitting a request, resuming a client, delivering the
+  oldest packet, and executing one activation or a finite schedule.
+
+## Main statements
+
+* `Interaction.Execution.RequestNetwork.run_append`: splitting a schedule splits the execution.
+* `Interaction.Execution.RequestNetwork.accept_wrong_ticket`: a stale ticket cannot resume a waiting
+  client.
+* `Interaction.Execution.RequestNetwork.run_roundtrip`: from an empty queue, three activations
+  complete one query.
+
+## Implementation notes
+
 The service's monadic effect is atomic at this runtime boundary. Its internal cost is separate
 from packet-delivery fuel. No fairness or completion assumption is built into finite execution.
-Typed response traffic uses PolyFun's `Interface.RoutedPacket` vocabulary.
-
-`State.initial` starts every client ready, with no traffic and a fresh ticket counter.
-`ClientState.result` observes a returned client without discarding the network state.
 -/
 
 public section
@@ -36,12 +61,17 @@ variable {Client α S : Type} {p : PFunctor.{0, 0}}
 
 /-- A client either has executable code or awaits one particular response. -/
 inductive ClientState (p : PFunctor.{0, 0}) (α : Type) where
+  /-- The client can run `program`. -/
   | ready (program : FreeM p α)
+  /-- The client awaits the response to `query` with ticket `ticket`, then continues with
+  `next`. -/
   | waiting (ticket : ℕ) (query : p.A) (next : p.B query → FreeM p α)
 
 /-- Requests and typed responses share one FIFO queue. -/
 inductive Envelope (Client : Type) (p : PFunctor.{0, 0}) where
+  /-- A request from `client` with ticket `ticket`. -/
   | request (client : Client) (ticket : ℕ) (query : p.A)
+  /-- A response to the request with ticket `ticket`. -/
   | response (ticket : ℕ) (reply : Interface.RoutedPacket p Client)
 
 /-- The complete runtime state, including pending traffic and delivered responses. -/
@@ -75,7 +105,9 @@ structure State (Client : Type) (p : PFunctor.{0, 0}) (α S : Type) where
 
 /-- A schedule either activates a client or delivers the oldest queued packet. -/
 inductive Activation (Client : Type) where
+  /-- Activate client `id`. -/
   | client (id : Client)
+  /-- Deliver the oldest queued packet. -/
   | deliver
   deriving DecidableEq
 
@@ -99,7 +131,7 @@ theorem emit_ready_pure {id : Client} {state : State Client p α S} {value : α}
   rfl
 
 /-- A ready client at an operation node emits that request. Stated on the simp normal form
-`FreeM.lift a >>= next` of the node, as it appears after constructor normalisation. -/
+`FreeM.lift a >>= next` of the node, as it appears after constructor normalization. -/
 theorem emit_ready_lift_bind {id : Client} {state : State Client p α S} {a : p.A}
     {next : p.B a → FreeM p α} (h : state.clients id = .ready (FreeM.lift a >>= next)) :
     emit id state =

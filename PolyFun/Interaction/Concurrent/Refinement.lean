@@ -15,36 +15,55 @@ public import PolyFun.PFunctor.Dynamical.Refinement
 /-!
 # Forward refinement for dynamic concurrent processes
 
-The process-level refinement notion for the dynamic concurrent core:
-`Refinement.SafetyRefinement` between two `ProcessOver.SafetySpec`s is the
-generic dynamical-system forward simulation
-`PFunctor.DynSystem.SafetyRefinement` at the step polynomial, with the
-step-matching relation ranging over complete step paths
-(`ProcessOver.StepRel`). `Refinement.IsSafetyRefinement` is its `Prop`
-predicate on a relation between process states, the generic
-`PFunctor.DynSystem.IsSafetyRefinement`; the generic
-`SafetyRefinement.isSafetyRefinement` and `SafetyRefinement.ofIsSafetyRefinement`
-convert between the two forms.
+A safety refinement from an implementation `impl` to a specification `spec`, both
+`Interaction.Concurrent.ProcessOver.SafetySpec`s, is a forward simulation with these
+obligations:
 
-It captures the usual implementation/specification picture:
+* a relation between implementation and specification states serves as the simulation invariant;
+* every initial implementation state is related to some initial specification state;
+* assumptions transfer from implementation states to related specification states;
+* every complete implementation step path is matched by some specification step path that
+  satisfies a chosen step relation `matchStep`;
+* safety of a specification state implies safety of every related implementation state.
 
-* implementation and specification states are related by a simulation
-  invariant;
-* every admissible implementation start state can be matched by some
-  specification start state;
-* every concrete implementation step can be simulated by a specification step;
-* the simulation may additionally insist that the two steps agree on events,
-  tickets, controller data, or local observations; and
-* safety obligations may be transferred from the specification side back to
-  the implementation side.
+The step relation decides what each matched step must preserve: events, tickets, controller data
+or local observations. With such a refinement, a safety property proved for the specification
+under a fairness assumption holds for the implementation, provided fairness transfers along the
+simulation.
 
-The state-transport machinery — `matchDir`, `matchedState`, `mapRun`, and the
-`stateRel_mapRun` / `match_mapRun` / `safe_of_mapRun` / `relUpTo_mapRun` /
-`rel_mapRun` transport lemmas — lives at the generic layer and applies to
-processes directly. This file adds the path-flavoured vocabulary
-(`matchPath`), the admissibility form of assumption transport
-(`admissible_mapRun`), the observation-preservation corollaries for the
-concrete `StepRel`s, and the top-level `safe_of_satisfies` transfer.
+`Interaction.Concurrent.Refinement.SafetyRefinement` is the dynamical-system
+`PFunctor.DynSystem.SafetyRefinement` at the step polynomial, with step relations on complete step
+paths (`Interaction.Concurrent.ProcessOver.StepRel`).
+
+## Main definitions
+
+* `Interaction.Concurrent.Refinement.SafetyRefinement`: a safety refinement between two process
+  safety specifications.
+* `Interaction.Concurrent.Refinement.IsSafetyRefinement`: a relation between states meets the
+  obligations of a safety refinement.
+* `Interaction.Concurrent.Refinement.SafetyRefinement.matchPath`: the specification step path that
+  the simulation picks for an implementation step path.
+
+## Main statements
+
+* `Interaction.Concurrent.Refinement.SafetyRefinement.admissible_mapRun`: the specification run
+  that matches an admissible implementation run is admissible.
+* `Interaction.Concurrent.Refinement.SafetyRefinement.observationsUpTo_mapRun`: an
+  observation-preserving refinement preserves one party's packed observations on every finite
+  prefix. The lemmas `currentControllersUpTo_mapRun`, `controllerPathsUpTo_mapRun`,
+  `eventsUpTo_mapRun` and `ticketsUpTo_mapRun` do the same for controllers, controller paths,
+  events and tickets.
+* `Interaction.Concurrent.Refinement.SafetyRefinement.safe_of_satisfies`: safety of the
+  specification under a fairness assumption gives safety of the implementation under any fairness
+  assumption that maps to it along the simulation.
+
+## Implementation notes
+
+The state transport (`matchDir`, `matchedState`, `mapRun`) and the lemmas `stateRel_mapRun`,
+`match_mapRun`, `safe_of_mapRun`, `relUpTo_mapRun` and `rel_mapRun` are stated for
+`PFunctor.DynSystem` and apply to processes directly. `SafetyRefinement.isSafetyRefinement` and
+`SafetyRefinement.ofIsSafetyRefinement`, also generic, convert between the bundled and the
+predicate form.
 -/
 
 public section
@@ -71,7 +90,7 @@ The meaning is:
 
 The parameter `matchStep` determines what behavioral information the
 simulation preserves at each step. Choosing different path relations
-recovers event-preserving, ticket-preserving, controller-preserving, or
+gives event-preserving, ticket-preserving, controller-preserving, or
 observation-preserving refinements.
 -/
 abbrev SafetyRefinement
@@ -234,9 +253,9 @@ If the specification system satisfies safety under some fairness assumption,
 then the implementation system also satisfies safety under any implementation
 fairness assumption that transfers along the simulation.
 
-This is the top-level preservation theorem: once fairness is known to transfer,
-forward simulation lets one discharge implementation-side safety obligations by
-proving them on the specification side.
+With this theorem, a proof of safety on the specification side, together with a
+proof that fairness transfers, discharges the safety obligation of the
+implementation.
 -/
 theorem safe_of_satisfies
     {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}

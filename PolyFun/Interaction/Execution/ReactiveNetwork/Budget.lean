@@ -12,14 +12,34 @@ public import PolyFun.Control.Monad.Support
 /-!
 # Global activation budgets for reactive execution
 
-Each successful finite prefix retains its exact activation count, including blocked and
-administrative steps. A global rank on invariant network states bounds the fuel after which
+Each successful finite prefix records its exact activation count in `elapsed`, including blocked
+and administrative steps. A global rank on invariant network states bounds the fuel after which
 every successful token result has a terminal environment. Progress supplies at least one
-successful result; it does not assert that all branches of an effect interpreter return.
-Local reaction bounds alone do not provide such a rank in the presence of feedback. Local
-conservation certificates do: `Conserving.toTokenBudget`
-(`PolyFun.Interaction.Execution.ReactiveNetwork.Conserving`) derives one from per-node potentials
-and credit carried by packets.
+successful result. It does not assert that all branches of an effect interpreter return. Local
+reaction bounds alone do not provide such a rank in the presence of feedback. Local conservation
+certificates do: `Interaction.Execution.ReactiveNetwork.Conserving.toTokenBudget` derives one from
+per-node potentials and credit carried by packets.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.TokenBudgetCertificate`: a rank on invariant states that
+  every unfinished token activation decreases, with a progress condition.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.elapsed_activate`: every successful activation adds one
+  to `elapsed`.
+* `Interaction.Execution.ReactiveNetwork.elapsed_runToken`,
+  `Interaction.Execution.ReactiveNetwork.elapsed_runFIFO`: a token prefix adds its fuel to
+  `elapsed`, and a FIFO prefix adds its schedule length.
+* `Interaction.Execution.ReactiveNetwork.outcome_runToken_of_some`: token execution preserves a
+  component's terminal outcome.
+* `Interaction.Execution.ReactiveNetwork.TokenBudgetCertificate.runToken_terminal`: with fuel at
+  least the rank, every result has a terminal environment.
+* `Interaction.Execution.ReactiveNetwork.TokenBudgetCertificate.runToken_nonempty`: every finite
+  token prefix has a result.
+
+## Implementation notes
 
 These are activation bounds. Atomic handlers and the runtime's routing, queue, scheduling,
 initialization, and output operations still require quantitative implementation witnesses.
@@ -60,7 +80,7 @@ theorem elapsed_activate
     | tick => simp [activate, hv] at h; subst next; rfl
     | yield => simp [activate, hv] at h; subst next; rfl
 
-/-- The complete token prefix retains exactly the number of consumed activations. -/
+/-- The complete token prefix records exactly the number of consumed activations. -/
 theorem elapsed_runToken
     (impl : (node : Node) → Handler (StateT S m) (network.effect node))
     (fuel : ℕ) (state next : State network S)
@@ -88,7 +108,7 @@ theorem elapsed_fifoStep
     | nil => simp [deliver, hp]
     | cons packet rest => cases packet <;> simp [deliver, hp, dispatch]
 
-/-- The complete FIFO prefix retains its schedule length, including empty deliveries. -/
+/-- The complete FIFO prefix records its schedule length, including empty deliveries. -/
 theorem elapsed_runFIFO
     (impl : (node : Node) → Handler (StateT S m) (network.effect node))
     (schedule : List (Activation Node)) (state next : State network S)

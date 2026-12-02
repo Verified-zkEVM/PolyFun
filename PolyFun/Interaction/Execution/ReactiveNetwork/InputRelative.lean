@@ -17,24 +17,48 @@ consumes, with no obligation for what it emits:
 
   `pot id next + charge ≤ pot id before + consumed`.
 
-This is the amortization behind input-relative runtime notions (`HUM13`). Such certificates do not
-compose across feedback: two nodes, each certified, can exchange packets forever. They do compose
-under a *gain* law, and the gain law is conservation in a re-denominated currency:
+This is the amortization behind input-relative runtime notions [HUM13]. On their own, such
+certificates do not compose across feedback: they place no bound on emitted credit, and two
+certified nodes can keep sending each other packets. They do compose under a *gain* law, and the
+gain law is conservation in a re-denominated currency:
 
 * give each node an exchange rate `w id`;
 * value a packet for node `t` at `w t` times its credit (`CreditModel.reweight`);
 * scale each potential by its node's rate.
 
-If at every send the weighted credit of the routed packet plus the step's charge is at most `w id`
-times the charge (`SmallGain`), the scaled certificate is conserving (`InputRelative.toConserving`).
-Every conservation bound then applies (`work_le_initial_of_smallGain`).
+If every rate is at least one and at every send the weighted credit of the routed packet plus the
+step's charge is at most `w id` times the charge (`SmallGain`), the scaled certificate is
+conserving. Every conservation bound then applies.
 
-* Uniform rates `2` cover emissions that credit their recipient at most half the sender's charge
-  (`smallGain_two`). Work is then at most twice the initial potentials plus twice the ingress
-  credit funded by external inputs (`work_le_initial_of_smallGain`).
-* Take an acyclic network whose sends go to strictly lower levels and emit at most `g` times their
-  charge. There the rates `(g + 1) ^ level` satisfy the law (`Acyclic.smallGain`), so work is
-  bounded by potentials weighted by `(g + 1) ^ depth`.
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.InputRelative`: per-node potentials paying each charge out
+  of the consumed credit.
+* `Interaction.Execution.ReactiveNetwork.Conserving.toInputRelative`: a conserving certificate is
+  input-relative.
+* `Interaction.Execution.ReactiveNetwork.CreditModel.reweight`: credit re-denominated by node
+  exchange rates.
+* `Interaction.Execution.ReactiveNetwork.SmallGain`: the gain law for exchange rates `w`.
+* `Interaction.Execution.ReactiveNetwork.InputRelative.toConserving`: under the gain law, the
+  rate-scaled certificate is conserving.
+* `Interaction.Execution.ReactiveNetwork.Acyclic`: sends go to strictly lower levels, or out of the
+  network, and each internal emission is at most `g` times the sending step's charge.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.InputRelative.work_le_initial_of_smallGain`: along any open
+  token execution from the initial state, work is at most the rate-weighted initial potentials plus
+  the rate-weighted ingress credit.
+* `Interaction.Execution.ReactiveNetwork.smallGain_two`: uniform rates `2` satisfy the gain law when
+  each emission credits its recipient at most half the sender's charge. Work is then at most twice
+  the initial potentials plus twice the ingress credit funded by external inputs.
+* `Interaction.Execution.ReactiveNetwork.Acyclic.smallGain`: in an acyclic network, the rates `(g +
+  1) ^ level` satisfy the gain law. Work is then bounded by potentials weighted by `(g + 1) ^
+  level`.
+
+## References
+
+Hofheinz, Unruh and Müller-Quade [HUM13]; see `REFERENCES.md`.
 -/
 
 public section
@@ -90,7 +114,7 @@ end
   | .inr _ => 0
 
 /-- Re-denominate credit with node exchange rates. A sent packet is valued at its routed
-destination, so routing preserves credit exactly. -/
+destination. Routing therefore preserves credit exactly. -/
 @[expose] def CreditModel.reweight (credit : CreditModel network) (w : Node → ℕ) :
     CreditModel network where
   inbound id packet := w id * credit.inbound id packet

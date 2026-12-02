@@ -11,11 +11,29 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork
 /-!
 # Exact behavior adequacy for reactive execution
 
-Mapping each private component state to its cofree behavior commutes with actual network
-execution under either discipline. This hides state representation while retaining packets,
-effect operations and their responses, control, queues, and fuel. The result is an equality
-in an arbitrary lawful effect monad: no probability or scheduler-invariance assumption is
-hidden in the passage to behavior.
+Behavior adequacy says that a network can be run on the behaviors of its components instead of
+their private states. `Interaction.Execution.ReactiveNetwork.Network.behavior` swaps each
+component for its exact resumption (`PFunctor.Resumption`), and
+`Interaction.Execution.ReactiveNetwork.State.behavior` maps each private component state to its
+behavior. These maps commute with execution under either discipline. They hide the state
+representation and keep packets, effect operations and their responses, control, queues and the
+activation count. The commuting equations hold in any lawful effect monad, with no probability or
+scheduler-invariance assumption.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Network.behavior`: the network whose components are the
+  resumptions of the original components, with the same routes.
+* `Interaction.Execution.ReactiveNetwork.State.behavior`: an execution state with every private
+  component state replaced by its behavior.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.activate_behavior`: one activation commutes with the
+  behavior map.
+* `Interaction.Execution.ReactiveNetwork.runToken_behavior`,
+  `Interaction.Execution.ReactiveNetwork.runFIFO_behavior`: every finite token-passing or FIFO
+  execution commutes with the behavior map.
 -/
 
 public section
@@ -91,7 +109,8 @@ theorem deliver_behavior (state : State network S) :
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- Cofree behavior is adequate for one real reactive activation, including its effect. -/
+/-- Activating a component of the behavior network from the behavior of a state gives the
+behavior of the activated state, including the effect call and its response. -/
 theorem activate_behavior
     (impl : (id : Node) → Handler (StateT S m) (network.effect id))
     (discipline : Discipline) (id : Node) (state : State network S) :

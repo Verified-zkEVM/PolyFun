@@ -11,30 +11,25 @@ public import PolyFun.Interaction.Basic.TypeTree
 /-!
 # Concurrent interaction specifications
 
-This file introduces the minimal concurrent source syntax for the
-`Interaction` library.
+A concurrent specification `Interaction.Concurrent.Spec` describes the shape of a concurrent
+interaction as a continuation tree. It extends the sequential `Interaction.TypeTree` with one
+constructor: `par left right` says that `left` and `right` are both live, and either can take the
+next event. As in the sequential layer, the state of a concurrent interaction is its residual
+continuation, not an external mutable store.
 
-The sequential `Interaction.TypeTree` is a continuation tree with one
-currently enabled move family at each node. This concurrent syntax keeps that
-continuation-first shape and adds exactly one new constructor:
+This file gives the syntax and its structural liveness test. The enabled events of a
+specification and the residual after one of them are defined in
+`PolyFun/Interaction/Concurrent/Frontier.lean`, finite traces in
+`PolyFun/Interaction/Concurrent/Trace.lean`, and independent events in
+`PolyFun/Interaction/Concurrent/Independence.lean`.
 
-* `par left right` — both `left` and `right` are concurrently live.
+## Main definitions
 
-The design is intentionally syntax-first and minimal.
-This file does **not** yet define:
-
-* the currently enabled frontier of a concurrent spec;
-* scheduler or adversary execution;
-* independence or true-concurrency refinements;
-* dynamic spawning;
-* or multiparty local observations of concurrent events.
-
-Those layers live in later modules such as `Concurrent/Frontier` and
-`Concurrent/Trace`.
-
-The guiding idea is the same as in the sequential layer:
-the "state" of a concurrent interaction is its current residual continuation,
-not an external mutable store.
+* `Interaction.Concurrent.Spec`: concurrent specifications built from `done`, sequential nodes
+  and binary `par`.
+* `Interaction.Concurrent.Spec.IsLive`: the specification still has an enabled event.
+* `Interaction.Concurrent.Spec.ofSequential`: a sequential `Interaction.TypeTree` as a
+  specification that uses no `par`.
 -/
 
 public section
@@ -50,15 +45,14 @@ continuation tree with binary structural parallelism.
 
 Constructors:
 
-* `done` — no further behavior.
-* `node Moves rest` — one currently enabled atomic move family, just as in the
-  sequential `Interaction.TypeTree`.
-* `par left right` — both `left` and `right` are concurrently live.
+* `done`: no further behavior.
+* `node Moves rest`: one enabled atomic move family, as in the sequential
+  `Interaction.TypeTree`.
+* `par left right`: both `left` and `right` are concurrently live.
 
-This is intentionally only a **source syntax** for concurrency.
-It says that residual behavior can be built from sequential nodes and parallel
-composition, but it does not yet commit to any particular execution semantics
-or equivalence laws.
+`Spec` is a source syntax only. It fixes no execution semantics and no equivalence laws.
+`Interaction.Concurrent.Front` and `Interaction.Concurrent.residual` give its execution by
+enabled events.
 -/
 inductive Spec : Type (u + 1) where
   | /-- Terminal concurrent interaction: no further events are enabled. -/

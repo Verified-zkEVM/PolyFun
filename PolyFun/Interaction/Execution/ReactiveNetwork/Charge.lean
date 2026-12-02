@@ -12,21 +12,40 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork.Budget
 /-!
 # Weighted charges along reactive executions
 
-`State.elapsed` counts activations with unit weight. A `Charge` assigns each activation a weight
-read at the state where it fires. Through the acting node's local view it can charge per action
-kind; through the mailbox it can tell a blocked receive from a productive one; through the
-service state it can charge state-dependent handler costs.
+`Interaction.Execution.ReactiveNetwork.State.elapsed` counts activations with unit weight. A
+charge assigns each activation a weight read at the state where it fires. Through the acting
+node's local view it can charge per action kind. Through the mailbox it can tell a blocked receive
+from a productive one. Through the service state it can charge state-dependent handler costs.
 
-`runTokenCharged` and `runFIFOCharged` run exactly the activations of `runToken` and `runFIFO`
-(`map_fst_runTokenCharged`, `map_fst_runFIFOCharged`) and return the weighted work of each
-possible result. Under the unit charge `Charge.one` the work is the activation count that
-`elapsed` retains (`runTokenCharged_one`, `runFIFOCharged_one`). `Charge.productive` charges one
-unit only for activations that advance a local machine: an unfinished node that is not blocked on
-an empty mailbox.
+The charged runners run exactly the activations of `runToken` and `runFIFO` and also return the
+weighted work of each possible result. Under the unit charge the work is the activation count
+that `elapsed` records. The productive charge counts one unit only for activations that advance a
+local machine: an unfinished node that is not blocked on an empty mailbox. The open runner
+interleaves external inputs with token activations. Inputs are uncharged, and their admissibility
+belongs to the caller. All three runners are `MonadAttach.chargedFoldlM` folds, and the potential
+method `MonadAttach.chargedFoldlM_le` bounds their work.
 
-`runTokenOpen` interleaves external inputs with token activations. Inputs are uncharged; their
-admissibility belongs to the caller. All three runners are `MonadAttach.chargedFoldlM` folds, so
-the potential method `MonadAttach.chargedFoldlM_le` bounds their work.
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Charge`: a weight for each activation, read at the state
+  where it fires.
+* `Interaction.Execution.ReactiveNetwork.Charge.one`: the unit charge.
+* `Interaction.Execution.ReactiveNetwork.Charge.productive`: one unit for each activation that
+  advances a local machine.
+* `Interaction.Execution.ReactiveNetwork.runTokenCharged`,
+  `Interaction.Execution.ReactiveNetwork.runFIFOCharged`: token-passing and FIFO execution that
+  also return the weighted work.
+* `Interaction.Execution.ReactiveNetwork.runTokenOpen`: token-passing execution interleaved with
+  external inputs, returning the weighted work.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.map_fst_runTokenCharged`,
+  `Interaction.Execution.ReactiveNetwork.map_fst_runFIFOCharged`: the charged runners execute
+  exactly the activations of the plain runners.
+* `Interaction.Execution.ReactiveNetwork.runTokenCharged_one`,
+  `Interaction.Execution.ReactiveNetwork.runFIFOCharged_one`: under the unit charge, the work of a
+  result is the fuel, or the schedule length, and equals the increase of `elapsed`.
 -/
 
 public section

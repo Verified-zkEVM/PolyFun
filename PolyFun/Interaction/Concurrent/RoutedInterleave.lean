@@ -11,17 +11,30 @@ public import PolyFun.Interaction.Concurrent.Process
 /-!
 # Routed binary interleaving
 
-`ProcessOver.interleave` prepends a scheduler node and advances only the
-scheduled component. `ProcessOver.interleaveRouted` keeps exactly that shape
-and adds a *routing hook*: once the scheduled component has completed a step
-path, a route may update the other component's state from that path. With the
-trivial routes it is `interleave` on the nose (`interleave_eq_interleaveRouted`).
+`Interaction.Concurrent.ProcessOver.interleave` runs two processes as one: a scheduler node picks
+a component, and only that component takes a step. Routed interleaving adds a route on each side:
+after the scheduled component completes a step path, its route updates the state of the other
+component from that path. With trivial routes, routed interleaving is `interleave`.
 
-The hook is the structural substrate for communicating compositions of open
-systems, where a route delivers the packets emitted along a step to the other
-side. This module knows nothing about boundaries or packets: a route is an
-arbitrary function of the scheduled side's state and completed path, which is
-what lets the context-mapping lemmas hold verbatim for the routed form.
+Routes model communication between open systems, where a route delivers the packets emitted
+along a step to the other side. This file has no boundaries or packets: a route is any function
+of the scheduled side's state and completed path. For that reason the context-mapping lemmas of
+`interleave` hold for the routed form with the same statements.
+
+## Main definitions
+
+* `Interaction.Concurrent.ProcessOver.Route`: how a completed step path of one process updates
+  the state of the other side.
+* `Interaction.Concurrent.ProcessOver.interleaveRouted`: binary interleaving with a route on each
+  side.
+
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.interleave_eq_interleaveRouted`: interleaving is routed
+  interleaving with trivial routes.
+* `Interaction.Concurrent.ProcessOver.mapContext_interleaveRouted`: mapping the node context of a
+  routed interleaving maps the two context morphisms and the scheduler metadata, and leaves the
+  routes unchanged.
 -/
 
 public section
