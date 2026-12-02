@@ -13,18 +13,33 @@ public import Mathlib.Computability.DFA
 # Moore machines as CSLib and Mathlib automata
 
 A Moore machine `S y^ S ⇆ O y^ I` is a functional transition system together with an output map,
-and a `DeterministicAutomaton` adds a start state. This file identifies them with CSLib's `FLTS`,
-`Automata.DA` and `Automata.DA.FinAcc` and with Mathlib's `DFA`, so that the run, acceptance and
-language theory of those libraries applies:
+and a `DeterministicAutomaton` adds a start state. These machines are defined in
+`PolyFun/PFunctor/Dynamical/Basic.lean`. This file connects their runs and accepted languages to
+CSLib's `Cslib.FLTS`, `Cslib.Automata.DA`, and `Cslib.Automata.DA.FinAcc` and Mathlib's `DFA`.
+The bridges keep the state and input universes independent of each other. The run bridges also
+keep the output universe independent, while the acceptance bridges specialize to `Bool`.
+The laws below let proofs rewrite PolyFun runs and acceptance in terms of these libraries'
+operations and predicates.
 
-* `MooreMachine.toFLTS`, with `MooreMachine.run` as CSLib's multistep transition `FLTS.mtr`
-  (`run_eq_mtr`);
-* `DeterministicAutomaton.toDA`, whose infinite run is the stream-driven state
-  (`stateStream_eq_run_toDA`);
-* for Boolean output, `DeterministicAutomaton.toFinAcc` and `DeterministicAutomaton.toDFA`, which
-  accept exactly the words that `DeterministicAutomaton.Accepts` accepts.
+## Main definitions
 
-Each bridge keeps the state, input and output universes independent.
+* `PFunctor.MooreMachine.toFLTS`: the CSLib functional transition system of a Moore machine.
+* `PFunctor.DeterministicAutomaton.toDA`: the CSLib deterministic automaton, forgetting the
+  output.
+* `PFunctor.DeterministicAutomaton.toFinAcc`, `PFunctor.DeterministicAutomaton.toDFA`: for
+  Boolean output, the CSLib automaton on finite words and the Mathlib `DFA`, whose accepting
+  states are those with output `true`.
+
+## Main statements
+
+* `PFunctor.MooreMachine.run_eq_mtr`: `MooreMachine.run` is CSLib's multistep transition
+  `Cslib.FLTS.mtr`.
+* `PFunctor.DeterministicAutomaton.stateStream_eq_run_toDA`: at each time, the CSLib run and the
+  stream-driven Moore run from the start state reach the same state.
+* `PFunctor.DeterministicAutomaton.accepts_toFinAcc_iff`: the CSLib automaton accepts exactly
+  the words that `DeterministicAutomaton.Accepts` accepts.
+* `PFunctor.DeterministicAutomaton.mem_accepts_toDFA`: the Mathlib language consists of exactly
+  those words.
 -/
 
 @[expose] public section

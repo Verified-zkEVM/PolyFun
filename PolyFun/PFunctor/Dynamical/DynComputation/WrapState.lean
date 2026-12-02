@@ -13,14 +13,24 @@ public import PolyFun.PFunctor.Handler.StateLens
 # Running a computation against a stateful lens
 
 `DynComputation.wrapState M L` runs `M` against a stateful lens `L : StatefulLens p r σ` as one
-product machine:
-- the hidden state is `M.State × σ`;
-- every outer query of `M` becomes exactly one inner query, so the visible query count is `M`'s;
-- the final handler state is returned alongside the result.
+product machine with hidden state `M.State × σ`. A stateful lens translates each `p`-query
+into exactly one `r`-query, translates the answer back, and uses it to update the handler
+state. Each translated run has the same query count as the corresponding run of `M`. The
+machine takes an initial handler state as input and pairs the final handler state with the
+result. This extends the stateless `DynComputation.wrap` from
+`PolyFun/PFunctor/Dynamical/DynComputation.lean`.
 
-It extends `DynComputation.wrap`, a stateless lens, to persistent handler state. Its denotation is
-stateful substitution of `M`'s denotation (`denote_wrapState`), and it implements
-`Handler.Stateful.run` of the lens's handler (`Implements.wrapState_run`).
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.wrapState`: the product machine of a computation and a
+  stateful lens.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.denote_wrapState`: the product machine denotes the stateful
+  substitution `StatefulLens.mapResumption` of `M`'s denotation.
+* `PFunctor.DynSystem.DynComputation.Implements.wrapState_run`: if `M` implements `program`, the
+  product machine implements `Handler.Stateful.run` of the lens's stateful handler on `program`.
 -/
 
 @[expose] public section

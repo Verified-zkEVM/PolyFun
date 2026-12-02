@@ -13,39 +13,56 @@ public import PolyFun.PFunctor.Lens.Duoidal
 /-!
 # Games: challengers wired against adversaries along evaluation
 
-A **game** pairs a challenger, whose interface is an internal hom `q ⊸ r`
-(Niu–Spivak Ex 4.78), with an adversary playing `q`. Wiring the two along the
-evaluation lens `Lens.eval : (q ⊸ r) ⊗ q ⟹ r` (`DynSystem.game`) yields a single
-system over the outer interface `r`; equivalently — definitionally — it is the
-uncurried challenger applied to the adversary (`game_eq_uncurry`), the
-tensor–hom adjunction in dynamical clothing. When the challenger is a
-`Responder` (`r = y`) the game is closed and runs autonomously
-(`DynSystem.closedGame`): the adversary queries and the responder answers,
-deterministically. There is no separate scored-game structure: a win readout is
-a state (or Moore) readout on the closed run, and the win-bit form is the
-`r := Bool y^ PUnit` instance of `game`.
+A **game** pairs a challenger over the internal hom `q ⊸ r` with an adversary playing `q`.
+Wiring them along the evaluation lens `Lens.eval : (q ⊸ r) ⊗ q ⟹ r` gives a single system
+over `r` (Niu and Spivak [NS24], equation (4.88)). When the challenger is a `Responder`
+(`r = y`), the game runs autonomously. The adversary queries and the responder answers
+deterministically. The game bundles the dynamics. To score a closed run, read its state.
+To expose a Boolean score at each step as a Moore output, take `r := Bool y^ PUnit`.
 
-Monadic runs against handlers come in two strengths. `kleisliStep` and
-`kleisliIterate` drive a system with a stateless handler in any monad `m`, and
-`stepWith` and `iterateWith` drive it with a *stateful* handler in `StateT σ m`,
-with the handler state first in the pair. The two agree along `StateT.lift`
-(`stepWith_lift`), and at `m := Id` a responder's handler recovers the closed
-game (`stepWith_toStateful`). For a `DynComputation`, the theorem
-`DynComputation.runWith_query_succ_stateT` in
-`PolyFun.PFunctor.Dynamical.DynComputation.Bounded` unrolls one unit of fuel
-through the stateful handler under an explicit visible-query view. It threads
-the answer and handler state into the residual computation. The query
-hypothesis is essential because a returned computation state has no query
-transition.
+The monadic runners drive a system with either a stateless handler in `m` or a stateful
+handler in `StateT σ m`. The stateful runner pairs the handler state with the machine state,
+with the handler state first. In a lawful monad, lifting along `StateT.lift` recovers the
+stateless run and leaves the handler state unchanged. At `m := Id`, running against a
+responder's stateful handler recovers the closed game's state iterates. For a
+`DynComputation` that exposes a query with positive fuel, `DynComputation.runWith_query_succ_stateT`
+handles that query. It passes the answer, updated handler state, and remaining fuel to the
+residual computation. The query hypothesis excludes returned states, which have no query
+transition. See `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`.
 
-Two-phase (commit-then-guess) games arrive by substitution: `Lens.eval₂` runs
-two evaluations in sequence after reshuffling along the duoidal interchange
-`Lens.duoidalLens` (Niu–Spivak Eq 6.86), `DynSystem.orderPair` orders two
-single-phase adversaries into a `q₁ ◃ q₂` player along `Lens.orderingLens`
-(Ex 6.85), and `DynSystem.game₂` wires a two-phase challenger against a
-two-phase adversary. `Lens.compOuter`, `Lens.compInner`, and `Lens.compPullback`
-(Ex 6.40) are the
-intro/elim rules for the two-phase challenger interface.
+Two-phase (commit-then-guess) games are built by substitution. `Lens.eval₂` runs two
+evaluations in sequence after reshuffling along the duoidal interchange `Lens.duoidalLens`
+(Niu and Spivak, Eq 6.86). `DynSystem.orderPair` orders two single-phase adversaries into a
+`q₁ ◃ q₂` player along `Lens.orderingLens` (Ex 6.85), and `DynSystem.game₂` wires a two-phase
+challenger against a two-phase adversary. `Lens.compOuter`, `Lens.compInner`, and
+`Lens.compPullback` (Ex 6.40) read off the parts of a lens into the two-phase challenger
+interface.
+
+## Main definitions
+
+* `PFunctor.DynSystem.game`: a challenger over `q ⊸ r` wired against an adversary over `q`.
+* `PFunctor.DynSystem.closedGame`: a responder wired against an adversary, a closed system.
+* `PFunctor.DynSystem.kleisliStep`, `PFunctor.DynSystem.kleisliIterate`: steps of a system
+  against a stateless handler `Handler m q`.
+* `PFunctor.DynSystem.stepWith`, `PFunctor.DynSystem.iterateWith`: steps of a system against a
+  stateful handler, which threads its own state `σ`.
+* `PFunctor.Lens.eval₂`: the two-phase evaluation lens.
+* `PFunctor.DynSystem.orderPair`: two single-phase systems ordered into a two-phase system.
+* `PFunctor.DynSystem.game₂`: a two-phase challenger wired against a two-phase adversary.
+
+## Main statements
+
+* `PFunctor.DynSystem.game_eq_uncurry`: if the challenger state, interface positions, and
+  directions share a universe, the game is definitionally the uncurried challenger applied to
+  the adversary. This is the tensor–hom adjunction applied to systems.
+* `PFunctor.DynSystem.stepWith_lift`: in a lawful monad, a stateless handler lifted to `StateT`
+  steps as `kleisliStep` does and leaves the handler state unchanged.
+* `PFunctor.DynSystem.stepWith_toStateful`: at `m := Id`, a responder's stateful handler steps
+  the closed game.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -182,8 +199,8 @@ closed game: `stepWith` at `m := Id` is `closedGame`'s step. -/
 theorem stepWith_toStateful (R : Responder σ q) (A : DynSystem S q) (p : σ × S) :
     stepWith (m := Id) R.toStateful A p = (closedGame R A).step p := rfl
 
-/-- The `Id` run against a responder's stateful handler computes the closed
-game's trajectory. -/
+/-- After `n` steps in `Id`, running against a responder's stateful handler gives
+the closed game's `n`-th state iterate. -/
 theorem iterateWith_toStateful (R : Responder σ q) (A : DynSystem S q) (n : ℕ) (p : σ × S) :
     iterateWith (m := Id) R.toStateful A n p = pure ((closedGame R A).iterate p n) := by
   induction n generalizing p with
@@ -200,8 +217,8 @@ end DynSystem
 /-! ## Two-phase games
 
 Commit-then-guess games by substitution: the challenger plays
-`(q₁ ⊸ r₁) ◃ (q₂ ⊸ r₂)` — a phase-one responder lens whose continuation, fed the
-phase-one transcript, is a phase-two responder lens — and the adversary plays
+`(q₁ ⊸ r₁) ◃ (q₂ ⊸ r₂)`, a phase-one responder lens whose continuation, fed the
+phase-one transcript, is a phase-two responder lens. The adversary plays
 `q₁ ◃ q₂`. -/
 
 namespace Lens
@@ -224,11 +241,11 @@ variable {T₁ : Type u} {T₂ : Type v} {q₁ : PFunctor.{uA₁, uB₁}} {q₂ 
 
 /-- Order two systems into a single two-phase system along `Lens.orderingLens`
 (Niu–Spivak Ex 6.85): the pair plays `q₁ ◃ q₂`, phase one first. **The second
-phase cannot see the first phase's answer within one composite step**: before
-ordering, the two phases were simultaneous (`tensor`), and the ordering lens
-makes the phase-two position constant in the phase-one direction. A
-same-step-adaptive second phase (e.g. a guesser reading the commit phase's
-answer) must instead be built directly as a system over `q₁ ◃ q₂`. -/
+phase cannot see the first phase's answer within one composite step**: the two
+phases come from the simultaneous product `tensor`, and the ordering lens
+makes the phase-two position constant in the phase-one direction. A second
+phase that adapts within the step (for example, a guesser that reads the commit
+phase's answer) must instead be built directly as a system over `q₁ ◃ q₂`. -/
 def orderPair (A₁ : DynSystem T₁ q₁) (A₂ : DynSystem T₂ q₂) :
     DynSystem (T₁ × T₂) (q₁ ◃ q₂) :=
   wrap (Lens.orderingLens q₁ q₂) (A₁.tensor A₂)
