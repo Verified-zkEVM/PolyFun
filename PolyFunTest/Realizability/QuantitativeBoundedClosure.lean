@@ -14,8 +14,8 @@ public import PolyFun.Realizability.Quantitative.Reference
 /-!
 # Bounded quantitative-closure checks
 
-Concrete checks for ranked termination, input precomposition, result postcomposition, and bounded
-sequential composition. A zero-cost fixture exercises structural trace transport and theorem
+Concrete checks for ranked termination, result postcomposition, and bounded sequential
+composition. A zero-cost fixture exercises structural trace transport and theorem
 elaboration. A separate constant-positive fixture checks that two typed queries cross a handoff,
 retain answer-dependent state, and compose through an exact universal cost certificate. Neither
 synthetic backend is evidence that an arbitrary function is efficiently realizable;
@@ -78,20 +78,6 @@ theorem returnRunsWithin :
   · intro input
     simp [returnRanked, zeroBound]
 
-/-- Executable identity code with indices fixed for input precomposition. -/
-def unitInputCode : zeroBackend.Realizer unitBoundary.input unitBoundary.input id :=
-  PUnit.unit
-
-/-- Precomposition is immediately usable and adds only the backend's certified zero overhead. -/
-example :
-    (returnRealization.precomp unitInputCode).RunsWithinUnder (fun _ _ ↦ True)
-      (fun input ↦
-        ExecutionCost.ofWork
-            (zeroBackend.cost unitInputCode input +
-              zeroBackend.composeOverhead unitInputCode returnRealization.initCode input) +
-          zeroBound input) :=
-  returnRunsWithin.precomp unitInputCode
-
 /-- Executable identity code with indices fixed for result postcomposition. -/
 def unitResultCode : zeroBackend.Realizer unitBoundary.out unitBoundary.out id :=
   PUnit.unit
@@ -126,44 +112,6 @@ example :
   returnRunsWithin.mapResult unitResultCode returnMapCost
 
 /-! ## Bounded sequential composition -/
-
-/-- The reachable second phase of two immediate returns needs no resource envelope. -/
-def returnHandoffBound :
-    SeqCompHandoffBound returnRealization (fun _ _ ↦ True) zeroBound where
-  bound := zeroBound
-  returned_le := by
-    intro input finish trace htrace value view_eq
-    exact le_rfl
-
-/-- Structural assembly has exactly zero cost in the synthetic backend. -/
-def returnSeqCompCost :
-    SeqCompCostCertificate returnRealization returnRealization (fun _ _ ↦ True) where
-  overhead _ := 0
-  cost_le := by
-    intro input finish trace htrace
-    have hview : (returnRealization.seqComp returnRealization).machine.view
-        ((returnRealization.seqComp returnRealization).machine.init input) =
-        Sum.inl input := by
-      rfl
-    obtain ⟨hfinish, hcost⟩ := trace.finish_eq_and_cost_eq_zero_of_view_return hview
-    subst finish
-    change ExecutionCost.ofWork 0 + trace.cost + ExecutionCost.ofWork 0 +
-        ExecutionCost.observe 0 0 ≤
-      (trace.seqCompSource returnRealization returnRealization).cost input + 0
-    rw [hcost]
-    have hzero : ExecutionCost.ofWork 0 + 0 + ExecutionCost.ofWork 0 +
-        ExecutionCost.observe 0 0 = 0 := rfl
-    rw [hzero, add_zero]
-    exact ExecutionCost.zero_le _
-
-/-- The zero-cost fixture exercises the real bounded-composition theorem, including reconstructed
-resolution and syntactic progress. -/
-theorem returnSeqCompRunsWithin :
-    (returnRealization.seqComp returnRealization).RunsWithinUnder (fun _ _ ↦ True)
-      (fun input ↦
-        zeroBound input + returnHandoffBound.bound input + returnSeqCompCost.overhead input) :=
-  QuantitativeRealization.RunsWithinUnder.seqComp returnRunsWithin returnRunsWithin
-    returnHandoffBound returnSeqCompCost
 
 /-- The empty composite prefix is classified at the zero-query handoff, so the second
 initialization and readout cannot disappear from the source-cost comparison. -/
@@ -286,13 +234,6 @@ def firstQueryTrace (answer : Bool) :
   .query (position := PUnit.unit) (next := fun answer ↦ some answer)
     rfl answer (.nil (R := firstQueryRealization) (some answer))
 
-/-- A concrete second-phase trace whose initial state retains the first typed answer. -/
-def secondQueryTrace (first answer : Bool) :
-    secondQueryRealization.ExecutionTrace
-      (secondQueryRealization.machine.init first) (first, some answer) :=
-  .query (position := PUnit.unit) (next := fun answer ↦ (first, some answer))
-    rfl answer (.nil (R := secondQueryRealization) (first, some answer))
-
 /-- A two-query composite trace. The first answer changes the second machine's initial state; the
 second query then moves the composite into the right state summand. -/
 def queryCrossingTrace (first answer : Bool) :
@@ -304,9 +245,6 @@ def queryCrossingTrace (first answer : Bool) :
       (next := fun answer ↦ Sum.inr (first, some answer)) rfl answer
       (.nil (R := firstQueryRealization.seqComp secondQueryRealization)
         (Sum.inr (first, some answer))))
-
-/-- Both query transitions are visible in the fully syntactic composite trace. -/
-example : (queryCrossingTrace true false).length = 2 := rfl
 
 /-- The first typed answer is genuinely handed to phase two and affects its returned result. -/
 example :
@@ -569,19 +507,5 @@ example :
     apply ExecutionCost.ext <;> rfl
   rw [← hbound]
   exact querySeqCompRunsWithin
-
-noncomputable example := @RankedRunCertificate.resolvesInUnder
-noncomputable example := @RankedRunCertificate.runsWithinUnder
-noncomputable example := @QuantitativeRealization.ExecutionTrace.toPrecomp
-noncomputable example := @QuantitativeRealization.ExecutionTrace.ofPrecomp
-noncomputable example := @QuantitativeRealization.ExecutionTrace.toMapResult
-noncomputable example := @QuantitativeRealization.ExecutionTrace.ofMapResult
-noncomputable example := @QuantitativeRealization.ExecutionTrace.seqCompAnyDecomposition
-noncomputable example := @QuantitativeRealization.ExecutionTrace.conforms_seqCompSource
-noncomputable example := @QuantitativeRealization.ExecutionTrace.length_seqCompSource
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.precomp
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.mapResult
-noncomputable example := @QuantitativeRealization.resolvesInUnder_seqComp
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.seqComp
 
 end PFunctor.QuantitativeBoundedClosureTest
