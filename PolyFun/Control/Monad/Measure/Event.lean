@@ -21,10 +21,10 @@ event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its pr
 map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
 (`open scoped EvalDistSemantics`).
 
-`prFail mx` is the probability that `mx` fails or does not terminate. It is the defect of the
-successful-output measure of `mx` with its outputs erased to `PUnit`, so it is defined at every
-universe and needs no measurable structure on the outputs. Under lawful semantics it is the defect
-of the output measure itself (`prFail_eq_defect`). Without the bind law the output measure can lose
+`prFail mx` measures missing mass after erasing the outputs of `mx` to `PUnit`. This defect
+can account for failure or nontermination. The erasure works at every universe and requires no
+measurable structure on the outputs. Under lawful semantics, the same defect equals that of
+the output measure itself (`prFail_eq_defect`). Without the bind law the output measure can lose
 more mass: the measure fold of free programs also loses mass at a call whose continuation is not
 almost everywhere measurable, and erasing the outputs restores that mass.
 
@@ -33,7 +33,7 @@ The equations below identify an event with the measure of a set when the event i
 ## Main definitions
 
 * `prEvent`: the probability that a proposition-valued computation returns a true proposition.
-* `prFail`: the probability that a computation fails or does not terminate.
+* `prFail`: the missing mass of the output measure after erasing the returned value.
 
 ## Main statements
 
@@ -41,8 +41,9 @@ The equations below identify an event with the measure of a set when the event i
   `p <$> mx` is the measure of `{x | p x}` under `evalDist mx`.
 * `prEvent_mono`: under lawful semantics, implication between two events bounds their
   probabilities, with no measurable space on the outputs.
-* `prEvent_bind_eq_lintegral`: the probability of an event after a bind is the integral of the
-  continuation's event probability under the first draw.
+* `prEvent_bind_eq_lintegral`: when the continuation's event measures vary measurably, the
+  probability of the event after a bind integrates the continuation's event probability over
+  the first draw.
 * `prFail_eq_defect`: under lawful semantics, the failure probability is the mass missing from
   the output measure, in every measurable space on the outputs.
 * `prFail_bind_eq_add_lintegral_of_discrete`: on a discrete intermediate space, the failure

@@ -56,7 +56,7 @@ over the trivial monoid.
 ## Implementation notes
 
 The monoid laws (`one_mul`, `mul_one`, `mul_assoc`) are propositional rather than definitional
-equalities. The graded monad laws therefore use `▸` (that is, `Eq.mpr`) to transport terms
+equalities. The graded monad laws therefore use `▸` to transport terms
 between types that are propositionally but not definitionally equal. This is the standard
 approach in type-theoretic treatments of graded monads (see for example Orchard, Wadler and
 Eades 2019), and `LawfulDijkstraMonad` in `PolyFun/Control/Monad/Dijkstra.lean` uses the same

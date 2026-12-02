@@ -27,20 +27,27 @@ For support at a given initial state or reader environment, see
   membership.
 - `MonadAttach.instMonadAttachWriterT`: the attachment of `WriterT`, under which a value is a
   possible output when the base run can return it with some log.
-- `MonadAttach.instExactMonadAttachOptionT`, `MonadAttach.instExactMonadAttachExceptT`,
-  `MonadAttach.instExactMonadAttachWriterT`: exact support for the transformers over a lawful
-  base with exact support.
+- `MonadAttach.instExactMonadAttachOptionT` gives exact support over a lawful exact base.
+- `MonadAttach.instExactMonadAttachExceptT` gives exact support over a lawful exact base.
+- `MonadAttach.instExactMonadAttachWriterT` gives exact support over a lawful exact base with
+  a monoid for the log.
 
 ## Main statements
 
 - `MonadAttach.toLawfulMonadLiftT`: under exact support, `MonadAttach.toMonadLiftT` preserves
   `pure` and `bind`.
-- `MonadAttach.support_liftM_subset`, `MonadAttach.allOutputs_liftM`,
-  `MonadAttach.someOutput_of_someOutput_liftM`: a lawful lift creates no possible outputs, and
-  the judgments transfer accordingly.
-- `MonadAttach.OptionT.canReturn_iff`, `MonadAttach.ExceptT.canReturn_iff`,
-  `MonadAttach.mem_support_writerT_iff`: the possible outputs of a transformer in terms of its
-  base run.
+With lawful monads and lawful attachment on both sides of a lawful lift:
+
+- `MonadAttach.support_liftM_subset` includes the lift's support in the source support.
+- `MonadAttach.allOutputs_liftM` transfers a universal output property to the lift.
+- `MonadAttach.someOutput_of_someOutput_liftM` transfers an existential output property back
+  to the source.
+
+For the transformer instances:
+
+- `MonadAttach.OptionT.canReturn_iff` characterizes returns by `some` results of the base run.
+- `MonadAttach.ExceptT.canReturn_iff` characterizes returns by `Except.ok` results of the base run.
+- `MonadAttach.mem_support_writerT_iff` characterizes returns by base-run pairs with some log.
 -/
 
 @[expose] public section
@@ -311,7 +318,8 @@ theorem mem_support_of_run_writerT {x : WriterT ω m α} {a : α} {w : ω}
 
 variable [LawfulMonad m] [Monoid ω]
 
-/-- `WriterT` attachment is weakly lawful over a weakly lawful base. -/
+/-- With a monoid for the log, `WriterT` has weakly lawful attachment over a lawful monad
+with weakly lawful attachment. -/
 instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     WeaklyLawfulMonadAttach (WriterT ω m) where
   map_attach {α x} := by
@@ -324,7 +332,8 @@ instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     rw [hrun, Functor.map_map]
     simpa [Function.comp_def] using WeaklyLawfulMonadAttach.map_attach (m := m) (x := x.run)
 
-/-- `WriterT` attachment is lawful over a lawful base. -/
+/-- With a monoid for the log, `WriterT` has lawful attachment over a lawful monad with
+lawful attachment. -/
 instance instLawfulMonadAttachWriterT [LawfulMonadAttach m] :
     LawfulMonadAttach (WriterT ω m) where
   canReturn_map_imp {α P x a} h := by

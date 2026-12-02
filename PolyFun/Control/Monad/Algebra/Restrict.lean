@@ -12,7 +12,7 @@ public import Mathlib.Order.CompleteLatticeIntervals
 # Restricting an ordered monad algebra to a lower set
 
 A quantitative carrier is often too large for the judgments one states over it. A probabilistic
-program logic is stated over `[0, 1]`, not over `ℝ≥0∞`, and the smaller carrier makes its
+program logic is often stated over `[0, 1]`, not over `ℝ≥0∞`, and the smaller carrier makes its
 invariants, such as "a probability is at most `1`", automatic. When the algebra respects the
 bound, that is, when no program's image of the constant `c` exceeds `c`, the algebra restricts
 to the lower set `Set.Iic c`, which Mathlib equips with the complete lattice inherited from the
@@ -50,7 +50,7 @@ variable {m : Type u → Type v} {l : Type u} [Monad m] [LawfulMonad m] [Complet
   [MAlgOrdered m l]
 
 /-- If the algebra respects the bound `c`, then for a program `x` with outputs in `Set.Iic c`,
-the structure map of `Subtype.val <$> x` stays below `c`. -/
+applying the structure map to `Subtype.val <$> x` gives a value at most `c`. -/
 theorem μ_map_val_le {c : l}
     (hc : ∀ {α : Type u} (x : m α), MAlgOrdered.μ (x >>= fun _ => pure c) ≤ c)
     (x : m (Set.Iic c)) : MAlgOrdered.μ (Subtype.val <$> x) ≤ c := by

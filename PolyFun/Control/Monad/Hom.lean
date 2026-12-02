@@ -11,7 +11,8 @@ public import Mathlib.Control.Monad.Basic
 # Morphisms between monads
 
 A morphism of monads `m →ᵐ n` is a family of maps `m α → n α` that preserves `pure` and `bind`.
-This file defines it as a structure, `MonadHom`. A morphism is then data: a caller chooses it,
+This file defines it as a structure, `MonadHom`. Between lawful monads, its map is natural
+in the result type (`MonadHom.mmap_map`). A morphism is then data: a caller chooses it,
 passes it as an argument, composes it with others and maps it through a monad transformer. Some
 morphisms are canonical for the pair `(m, n)`, and instance search should find them. These belong
 instead to core's lifting classes: `MonadLift` / `MonadLiftT` supply the map and
@@ -50,9 +51,10 @@ rather than splitting the two monad laws. There is no `FunLike` instance either:
 polymorphic family. PolyFun defines no structure for monad equivalences: two inverse
 `MonadHom`s express one.
 
-Mathlib's `CategoryTheory.MonadHom` is a third presentation, at restricted universes and in the
-categorical idiom. `MonadHom` here is stated for monads `Type u → Type v`, the form that the
-free-monad interpreters take, for example `PFunctor.FreeM.liftMHom'`, which takes a `NatHom`.
+Mathlib's `CategoryTheory.MonadHom` is a morphism between categorical monads on a fixed
+category. Here `MonadHom` allows monads with different output universes. The free-monad and
+interaction APIs can use these polymorphic maps. For example, `PFunctor.FreeM.liftMHom'` in
+`PolyFun/PFunctor/Free/Basic.lean` takes the underlying `NatHom` directly.
 -/
 
 @[expose] public section
@@ -78,7 +80,7 @@ it respects the `bind` and `pure` operations in the underlying monad. -/
     (n : Type u → Type w) [Pure n] [Bind n] extends NatHom m n where
   /-- The map sends `pure x` to `pure x`. -/
   toFun_pure' {α} (x : α) : toFun α (pure x) = pure x
-  /-- The map sends `x >>= y` to the bind of the images of `x` and of `y`. -/
+  /-- The map preserves bind, applying the map to `x` and to each computation `y a`. -/
   toFun_bind' {α β} (x : m α) (y : α → m β) :
     toFun β (x >>= y) = toFun α x >>= fun x => toFun β (y x)
 
@@ -196,7 +198,8 @@ variable {m : Type u → Type v} {n : Type u → Type w} [Monad m] [Monad n] {σ
 /-- `StateT σ` maps a monad morphism `φ : m →ᵐ n` to a morphism `StateT σ m →ᵐ StateT σ n`.
 From each initial state `s` it applies `φ` to `x.run s`, the run in `m` that returns the result
 and the final state. With it, a naturality law of a fold, such as `PFunctor.FreeM.liftM_natural`,
-applies to a handler that threads state through `StateT σ`. -/
+applies to a handler that threads state through `StateT σ`. For example, the target morphism
+can interpret the underlying run as an output distribution. -/
 def mapHom (φ : m →ᵐ n) : StateT σ m →ᵐ StateT σ n where
   toFun _ x := StateT.mk fun s => φ (x.run s)
   toFun_pure' a := by ext s; simp

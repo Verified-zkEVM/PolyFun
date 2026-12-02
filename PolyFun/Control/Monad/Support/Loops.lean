@@ -15,16 +15,17 @@ public import PolyFun.Control.Monad.Support.WP
 are their common special cases. Under the demonic interpretation `wp x post = AllOutputs post x`
 (`MonadAttach.toWPMonadDemonic`), core's list-loop specifications `Spec.forIn'_list`,
 `Spec.forIn_list`, and `Spec.foldlM_list`, together with the `forM` rule `Spec.forM_list` of
-`PolyFun.Control.Do.Spec`, *are* invariant rules for the "always" judgment, and the angelic
-interpretation gives their "sometimes" twins. This file states them in that form, so that support
-reasoning about loops needs no `vcgen` and no `Triple`. Containers whose loop is the loop over the
+`PolyFun/Control/Do/Spec.lean`, give invariant rules for the "always" judgment. The angelic
+interpretation (`MonadAttach.toWPMonadAngelic`) gives the "sometimes" rules from the list
+specifications for `forIn` and `forIn'`. The rules use support judgments directly,
+without `vcgen` or `Triple`. Containers whose loop is the loop over the
 list `ForIn.toList` computes (`Std.Internal.PureForIn`: lists, arrays, ranges, slices, iterators,
 and `Option` / `Vector` via `ToCslib.Control.ForIn`) reduce to the list rules.
 
 Invariants follow core's shape: a predicate on the elements consumed so far, the elements
 remaining, and the accumulator. The rules are directed reasoning steps, not equations, and are
-therefore untagged. Universal rules need only lawful attachment. Existential rules also need
-exact composition at `pure` and `bind`.
+therefore untagged. The rules take a lawful monad. For attachment, the universal rules require
+`LawfulMonadAttach` and the existential rules require `ExactMonadAttach`.
 
 ## Main statements
 
@@ -68,9 +69,9 @@ theorem allOutputs_forIn'_list_of_inv {xs : List ι} {init : β}
   exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
     fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
 
-/-- The demonic invariant rule for a `for` loop over a list. Suppose the invariant holds initially
-and every possible result of each step re-establishes it as that result describes. Then every
-possible output of the loop satisfies it with every element consumed. -/
+/-- If the invariant holds initially and every possible step result meets its obligation,
+then every loop result satisfies `inv xs []`. To yield, advance the invariant by one element.
+To exit early, establish the final invariant directly. -/
 theorem allOutputs_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → m (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →
@@ -154,9 +155,9 @@ theorem someOutput_forIn'_list_of_inv {xs : List ι} {init : β}
   exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
     fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
 
-/-- The angelic invariant rule for a `for` loop over a list. Suppose the invariant holds initially
-and each step has some possible result that re-establishes it. Then some possible output of the
-loop satisfies it with every element consumed. -/
+/-- Suppose the invariant holds initially and each step has some possible result that advances
+the invariant by one element or establishes the final invariant on early exit. Then the loop
+can return a result satisfying `inv xs []`. -/
 theorem someOutput_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → m (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →

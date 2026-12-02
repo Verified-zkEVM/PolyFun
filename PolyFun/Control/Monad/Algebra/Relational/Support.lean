@@ -11,7 +11,7 @@ public import PolyFun.Control.Monad.Support.WP
 /-!
 # Relational weakest preconditions from exact support
 
-For two monads with exact support, this file defines two `Prop`-valued relational monad
+For two lawful monads with exact support, this file defines two `Prop`-valued relational monad
 algebras that read a pair of programs through their sets of possible outputs:
 
 * the **demonic** algebra requires the postcondition for every pair of possible outputs;

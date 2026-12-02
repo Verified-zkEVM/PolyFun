@@ -26,20 +26,26 @@ whole list, which is how an early exit is handled.
 
 ## Main statements
 
-- `Id.run_forIn_list_of_inv`, `Id.run_forIn'_list_of_inv`, `Id.run_forIn_of_pureForIn`: the
-  invariant rules for lists and for every `Std.Internal.PureForIn` container.
-- `Id.run_forIn_list_eq_foldl_of_inv`, `Id.run_forIn_eq_foldl_of_pureForIn_of_inv`: the loop is
-  a left fold when the body only yields as long as an invariant holds, as a decoder does on
-  valid input.
-- `Id.run_forIn_list_earlyReturn_of_inv`, `Id.run_forIn_earlyReturn_of_pureForIn`: invariant
-  rules for a loop with `return` inside.
-- `Id.run_bind_forIn_of_pureForIn`, `Id.run_bind_forIn_earlyReturn_of_pureForIn`: a
-  postcondition of a loop followed by the rest of its `do` block. A proof applies them to the
-  elaborated definition and never restates the loop body. Core's `do` elaborator threads an
-  `Option ρ × σ` state through a loop with `return` inside: the first component becomes `some r`
-  when the body returns `r` early, and the loop then stops. The rule takes an invariant for the
-  iterations that continue and a postcondition for a value returned early, the `Prop` reading of
-  core's `Std.WP.Invariant.withEarlyReturnNewDo`.
+- `Id.run_forIn_list_of_inv` proves the final invariant for a list loop.
+- `Id.run_forIn'_list_of_inv` handles a list loop whose body receives a membership proof.
+- `Id.run_forIn_of_pureForIn` transfers the invariant rule along `ForIn.toList`.
+- `Id.run_forIn_list_eq_foldl_of_inv` identifies a list loop with a left fold when the invariant
+  holds initially and each step yields the fold's next value and preserves the invariant.
+- `Id.run_forIn_eq_foldl_of_pureForIn_of_inv` extends the fold equation to containers with
+  `Std.Internal.PureForIn`.
+- `Id.run_forIn_list_earlyReturn_of_inv` handles early return in a list loop.
+- `Id.run_forIn_earlyReturn_of_pureForIn` handles early return in a container loop.
+- `Id.run_bind_forIn_of_pureForIn` proves a postcondition for a loop and its continuation.
+- `Id.run_bind_forIn_earlyReturn_of_pureForIn` also accounts for an early return.
+
+## Implementation notes
+
+The fold equation applies to a decoder whose loop yields on valid input. The bind rules let a
+proof use the elaborated `do` block directly, with no need to restate the body. For a loop with
+`return` inside, core's elaborator threads an `Option ρ × σ` state. When the body returns `r`
+early, it sets the first component to `some r` and stops. The early-return rule takes an
+invariant for continuing iterations and a postcondition for the returned value, the `Prop`
+reading of core's `Std.WP.Invariant.withEarlyReturnNewDo`.
 -/
 
 @[expose] public section
@@ -52,9 +58,9 @@ variable {ι : Type w} {β : Type u}
 
 /-! ## Invariant rules -/
 
-/-- The invariant rule for a `for` loop over a list in `Id`. Suppose the invariant holds initially
-and every step re-establishes it as its result describes. Then it holds of the loop's value with
-every element consumed. -/
+/-- The invariant rule for a list loop in `Id`. Start with the invariant at the empty prefix.
+Each yielding step advances the invariant by one element, and an early exit must establish the
+final invariant directly. Then `inv xs []` holds of the loop result. -/
 theorem run_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → Id (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →

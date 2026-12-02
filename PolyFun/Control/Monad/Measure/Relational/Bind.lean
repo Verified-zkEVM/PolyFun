@@ -32,15 +32,18 @@ final relation.
 
 ## Main statements
 
-* `ExpectationWP.relWP_bind`: under lawful semantics, a coupling of the first draws and a
-  measurable family of joint laws for the continuations give a coupling of the two binds.
-* `ExpectationWP.relWP_bind_of_aemeasurable`: the same rule for one chosen initial coupling, with
-  a family of joint laws that is almost everywhere measurable under it.
-* `ExpectationWP.CouplingPost.bind_of_countable`: on countable concentration sets, pointwise
-  conditional couplings suffice.
-* `ExpectationWP.lintegral_le_eRelWP_bind`: the integral of a reward under an almost everywhere
-  measurable family of conditional couplings is a lower bound on `ExpectationWP.eRelWP` of the
-  binds.
+* `ExpectationWP.relWP_bind` composes a coupling of the first draws with conditional couplings
+  that satisfy the final relation almost everywhere. The marginal and joint continuation
+  measures must vary measurably, and the final relation must be measurable.
+* `ExpectationWP.relWP_bind_of_aemeasurable` allows the joint family to be measurable only
+  almost everywhere under the chosen initial coupling.
+* `ExpectationWP.CouplingPost.bind_of_countable` uses pointwise conditional couplings on
+  countable concentration sets with measurable singletons, keeping the measurability requirements
+  for the marginals and final relation.
+* `ExpectationWP.lintegral_le_eRelWP_bind` integrates a measurable reward first over each
+  conditional coupling and then over the initial coupling. When the marginal families are
+  measurable and the conditional couplings are almost everywhere measurable under the initial
+  coupling, this gives a lower bound on `ExpectationWP.eRelWP` of the binds.
 -/
 
 public section

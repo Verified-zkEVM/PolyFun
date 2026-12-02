@@ -32,11 +32,12 @@ be inspected or analyzed structurally.
 
 * `FreeContT`: the Church-encoded freer monad transformer, a lawful monad for every `f` and `m`.
 * `FreeContM`: the Church-encoded freer monad, `FreeContT` over `Id`.
-* `FreeContT.liftBind`, `FreeContT.liftF`: inject an effect request, with or without its
-  continuation.
-* `FreeContT.lift`: inject a base-monad computation. It is the `MonadLift` instance.
-* `Cslib.FreeM.toFreeContM`, `FreeContM.toFreeM`: the conversions between inductive
-  `Cslib.FreeM` syntax and the Church encoding.
+* `FreeContT.liftBind` injects an effect request with a continuation.
+* `FreeContT.liftF` injects an effect request that returns the response.
+* `FreeContT.lift` injects a base computation using its `Bind` operation.
+* `FreeContT.instMonadLift` supplies `FreeContT.lift` as a `MonadLift`.
+* `Cslib.FreeM.toFreeContM` converts inductive syntax to the Church encoding.
+* `FreeContM.toFreeM` runs the Church encoding to obtain inductive syntax.
 
 ## Main statements
 

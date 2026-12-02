@@ -50,9 +50,9 @@ The structures over `Id` (`RelativePure.pureOfId`, `RelativeBind.bindOfId`,
 `RelativeFunctor.functorOfId`, `RelativeMonad.monadOfId`) are definitions rather than instances,
 since an instance would enter every search for a `Monad`.
 
-A relative monad of relational specifications has the signature
-`Type u₁ × Type u₂ → Type v₁ × Type v₂`. It lies outside the type-constructor presentation, and
-mathematically it is an instance of the categorical structure. This file does not construct it.
+The category-level structure can express a relative monad whose objects are pairs of types,
+as in a signature `Type u₁ × Type u₂ → Type v₁ × Type v₂` for relational specifications.
+To define one, supply its root functor, unit, extension and laws on the product categories.
 
 ## References
 
@@ -229,8 +229,8 @@ class RelativePure (j : Type u → Type w) (f : Type u → Type v) where
 
 export RelativePure (pureᵣ)
 
-/-- The relative bind operation: `bindᵣ x k` runs `x : m α` and passes its result, as a `j`-value
-`j α`, to the continuation `k`. -/
+/-- The relative bind operation sequences `x : m α` with a continuation `k : j α → m β`.
+The continuation takes a value of type `j α`. -/
 class RelativeBind (j : Type u → Type w) (m : Type u → Type v) where
   /-- The relative bind operation -/
   bindᵣ : {α β : Type u} → m α → (j α → m β) → m β

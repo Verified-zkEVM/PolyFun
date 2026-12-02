@@ -18,10 +18,10 @@ them a relational weakest precondition `rwp x y post` in the ordered carrier `l`
 relational triple `Triple pre x y post` holds exactly when `pre ≤ rwp x y post`. The class is the
 two-monad analogue of `MAlgOrdered` and the base of the relational program logic. This file
 states triples, bind rules, structural case splits, and lifts through monad transformers for
-abstract monads and an abstract ordered carrier. Lawfulness is assumed only by the rules that use
-monad equations. `ExpectationWP.couplingAlgebra`, defined in
-`PolyFun/Control/Monad/Measure/Relational/Algebra.lean`, is a coupling-based probabilistic
-instance.
+abstract monads and an abstract ordered carrier. Rules that use monad equations assume
+lawfulness. `ExpectationWP.couplingAlgebra`, defined in
+`PolyFun/Control/Monad/Measure/Relational/Algebra.lean`, constructs an algebra from couplings
+of successful-output measures.
 
 ## Main definitions
 
@@ -35,9 +35,10 @@ instance.
 - `MAlgRelOrdered.optionTLeft`, `MAlgRelOrdered.optionTRight`, `MAlgRelOrdered.exceptTLeft`,
   `MAlgRelOrdered.exceptTRight`: named lifts through `OptionT` and `ExceptT` on one side, which
   read failure as `⊥`.
-- `MAlgRelOrdered.StrictBind`: the subclass whose bind law is an equality.
-- `MAlgRelOrdered.Anchored`: the subclass that ties `rwp` to core weakest preconditions of the
-  two sides when one side is `pure`.
+- `MAlgRelOrdered.StrictBind`: the property that the bind law of a given algebra holds with
+  equality.
+- `MAlgRelOrdered.Anchored`: the property of a given algebra that ties `rwp` to core weakest
+  preconditions of the two sides when one side is `pure`.
 - `MAlgRelOrdered.rwpExc`: the relational weakest precondition of two `ExceptT` programs, with a
   postcondition on both success and failure results.
 
@@ -817,11 +818,11 @@ specification monad is strict and anchored.
 
 open Std.WP
 
-/-- A `MAlgRelOrdered` instance that *anchors* the relational WP to core weakest-precondition
-interpretations of the two sides at `pure`. The two axioms are the relational analogues of a
-fact about couplings: the only coupling of the Dirac measure at `a` with a measure `q` is the
-image of `q` under `(a, ·)`, and symmetrically on the right. Once one side is a Dirac, the
-relational WP collapses to the unary WP of the other side, specialized at the Dirac point. -/
+/-- A property of a `MAlgRelOrdered` algebra: it *anchors* the relational WP to core
+weakest-precondition interpretations of the two sides at `pure`. The two axioms are the relational
+analogues of a fact about couplings: the only coupling of the Dirac measure at `a` with a measure
+`q` is the image of `q` under `(a, ·)`, and symmetrically on the right. Once one side is a Dirac,
+the relational WP collapses to the unary WP of the other side, specialized at the Dirac point. -/
 class Anchored (m₁ : Type u → Type v₁) (m₂ : Type u → Type v₂) (l : Type u)
     [Monad m₁] [Monad m₂] [CompleteLattice l]
     [WPMonad m₁ l EStack⟨⟩] [WPMonad m₂ l EStack⟨⟩] [MAlgRelOrdered m₁ m₂ l] : Prop where

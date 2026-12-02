@@ -32,7 +32,7 @@ extensions of computations along a bind.
 - `AssertAssume` and `Monad.AssertAssume`: assertion and assumption operators that are adjoint on
   a preorder.
 - `OrderedMonad.LeftKanExtension` and `OrderedMonad.RightKanExtension`: the greatest continuation
-  that keeps `p >>= ext` below `f`, and its dual.
+  that keeps `p >>= ext` below `f`, and the greatest one that keeps `f >>= ext` below `p`.
 
 ## Main statements
 
@@ -132,7 +132,7 @@ is monotone in both the computation and the map applied before it. -/
 class OrderedMonadAlgebra (m : Type u → Type v) [OrderedMonad m] [MonadAlgebra m] where
   /-- The preorder on every carrier. -/
   [carrierOrder {α : Type u} : Preorder α]
-  /-- The structure map is monotone in the map applied before it and in the computation. -/
+  /-- Mapping pointwise ordered functions over ordered computations gives ordered algebra values. -/
   monadAlg_mono {α β : Type u} {f f' : α → β} {ma ma' : m α} (hf : ∀ a, (f a) ≤ (f' a))
     (hm : ma ≤ₘ ma') : (monadAlg (f <$> ma)) ≤ (monadAlg (f' <$> ma'))
 

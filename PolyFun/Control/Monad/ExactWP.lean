@@ -51,10 +51,10 @@ form for `simp`.
 The `@[simp]` set drives `wp` inwards through program structure until it meets a leaf. It
 consists of `wp_pure`, `wp_bind`, `wp_map`, `wp_seq`, `wp_seqLeft`, and `wp_seqRight`, together
 with the control-flow equations `Std.WP.wp_ite`, `wp_dite`, `wp_option_elim`, and
-`wp_sum_elim`. The control-flow equations hold for every `WP` interpretation and need no
-exactness. For this reason they are stated in core's namespace `Std.WP`. Each rewrite strictly
-shrinks the program argument. The equations carry no `grind` annotations, because `wp_bind`
-introduces a fresh higher-order argument on its right-hand side.
+`wp_sum_elim`. The control-flow equations hold for every `WP` interpretation. They are
+candidates for core and use the `Std.WP` namespace. These rewrites push `wp` toward the
+subcomputations of each program form. The equations carry no `grind` annotations, because
+`wp_bind` introduces a fresh higher-order argument on its right-hand side.
 
 Core's concrete interpretations of `Id`, `Option`, `Except ε`, and `EStateM ε σ` are exact
 (`ExactWPMonad.instId`, `ExactWPMonad.instOption`, `ExactWPMonad.instExcept`,

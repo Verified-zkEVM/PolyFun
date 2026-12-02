@@ -12,17 +12,17 @@ public import Mathlib.Init
 
 A monad `m` is *iterative* when it has a uniform iteration combinator
 `MonadIter.iterM : (β → m (β ⊕ α)) → β → m α`. Its argument is a loop body, which sends each
-input either to a fresh input (`Sum.inl`) or to a final result (`Sum.inr`). The combinator runs
-the loop from an initial input until the body returns a result. A monad that is iterative can
+input either to the next input (`Sum.inl`) or to a final result (`Sum.inr`). The combinator
+starts the loop at an initial input and follows those two cases. A monad that is iterative can
 define recursive functions uniformly across its effects. `ITree.iter` is the iteration of
-interaction trees, and `PolyFun/Control/Monad/Iter/Instances.lean` gives the instances for the
-standard transformers.
+interaction trees, defined in `PolyFun/ITree/Basic.lean`.
+`PolyFun/Control/Monad/Iter/Instances.lean` gives the instances for the standard transformers.
 
 ## Main definitions
 
 * `MonadIter`: the typeclass of a single iteration combinator `iterM`.
 * `LawfulMonadIter`: the Elgot iteration laws (the four Conway laws and uniformity), stated up
-  to a semantic equivalence `LawfulMonadIter.Eqv` that each monad chooses.
+  to a semantic equivalence `LawfulMonadIter.Eqv` supplied by the instance.
 
 ## Main statements
 

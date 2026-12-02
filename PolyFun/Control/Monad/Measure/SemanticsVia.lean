@@ -30,7 +30,7 @@ lawful monad and measure semantics gives the ordinary `prFail`
   observer of the internal computations.
 * `SemanticsVia.evalDist`, `SemanticsVia.prFail`: the observed measure of a computation and the
   mass it misses.
-* `SemanticsVia.ofEvalDistSemantics`: the bundle of a global `EvalDistSemantics` instance.
+* `SemanticsVia.ofEvalDistSemantics`: the bundle of an `EvalDistSemantics` instance in scope.
 * `SemanticsVia.optionT`, `SemanticsVia.exceptT`: the successful-output bundles of `OptionT m`
   and `ExceptT ε m`.
 

@@ -14,8 +14,8 @@ public import PolyFun.Control.Monad.Hom
 # Writer transformers on monad morphisms
 
 `WriterT ω` maps a monad morphism `φ : m →ᵐ n` to a morphism `WriterT ω m →ᵐ WriterT ω n` that
-leaves the returned value and the accumulated output unchanged. Three more morphisms in this file
-change the output rather than the base monad. One discards the output, one maps it along a monoid
+applies `φ` to the base computation of the result and the log. Three more morphisms in this
+file reinterpret the log over `m`. One discards the output, one maps it along a monoid
 homomorphism, and one reads an additive log as the amount added to a running total in `StateT`.
 
 ## Main definitions

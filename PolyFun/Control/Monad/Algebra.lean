@@ -12,11 +12,11 @@ public import Mathlib.Order.CompleteLattice.Basic
 
 A monad algebra collapses a program `m α` into a plain value of `α`. An ordered monad algebra
 collapses a program whose outputs are lattice elements into one lattice element, monotonically
-in the continuation of a `bind`. An ordered algebra gives an exact weakest-precondition
-interpretation of `m`: one map and two laws determine
-`wp x post := μ (x >>= fun a => pure (post a))`, which distributes over `pure` and `bind` with
-equality. `MAlgOrdered.toWPMonad`, defined in `PolyFun/Control/Monad/Algebra/WP.lean`, installs
-this interpretation as a core `WPMonad` together with its `ExactWPMonad` instance. Proofs then
+in the continuation of a `bind`. Its structure map `μ` determines the predicate transformer
+`wp x post := μ (x >>= fun a => pure (post a))`. For a lawful monad, the algebra's two laws
+give the equations for `wp` over `pure` and `bind`. `MAlgOrdered.toWPMonad`, defined in
+`PolyFun/Control/Monad/Algebra/WP.lean`, packages this interpretation as a core `WPMonad`.
+That file also supplies its `ExactWPMonad` instance. Proofs then
 reason on core's `wp`, under the equational `simp` set of `PolyFun/Control/Monad/ExactWP.lean`.
 
 ## Main definitions
@@ -76,15 +76,17 @@ attribute [simp] monadAlg_pure monadAlg_bind
 /-! ## Ordered monad algebras
 
 There is deliberately no globally registered instance. The structure map `μ : m l → l` is a
-choice of semantics, not something a monad determines. On `FreeM P` it is a per-operation spec
-(`PFunctor.OpSpec.toMAlgOrdered` takes the spec and its monotonicity proof as arguments), and on a
-probabilistic monad it integrates against a chosen measure. Install the intended
-algebra locally or scoped at a verification boundary, and let core's transformer instances lift
-the derived interpretation. -/
+choice of semantics. On `PFunctor.FreeM P`, `PFunctor.OpSpec.toMAlgOrdered` in
+`PolyFun/PFunctor/Free/WP.lean` takes a per-operation specification and a proof of its
+monotonicity. The resulting algebra folds a program using that specification.
+For probabilistic semantics, `ExpectationWP.algebra` in
+`PolyFun/Control/Monad/Measure/Expectation.lean` integrates over successful outputs. Install
+the intended algebra locally or in a scope at a verification boundary. Core's transformer
+instances lift the derived interpretation. -/
 
 /-- An ordered monad algebra: a structure map into a complete lattice that fixes `pure` and is
-monotone under `bind`. It presents an exact weakest-precondition interpretation;
-see `MAlgOrdered.toWPMonad`. -/
+monotone under `bind`. For a lawful monad, `MAlgOrdered.toWPMonad` turns it into an exact
+weakest-precondition interpretation. -/
 class MAlgOrdered (m : Type u → Type v) (l : Type u) [Monad m] [CompleteLattice l] where
   /-- The ordered algebra's structure map, collapsing `m l` into a lattice element `l`. -/
   μ : m l → l

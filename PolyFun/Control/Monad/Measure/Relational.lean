@@ -45,8 +45,8 @@ concentrated semantics.
 
 ## Main statements
 
-* `ExpectationWP.relWP_true_iff`: two computations are related by `True` exactly when they have
-  the same successful-output mass.
+* `ExpectationWP.relWP_true_iff`: the always-true relation has a coupling exactly when the
+  two successful-output measures have the same total mass.
 * `ExpectationWP.CouplingPost.eq`: a coupling concentrated on the diagonal has equal marginals.
 * `EvalDistEq.of_relWP_eq`: under lawful semantics, an equality coupling in the discrete
   structure gives equality in distribution.

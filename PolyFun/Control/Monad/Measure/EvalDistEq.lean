@@ -28,9 +28,11 @@ is an equivalence, and composes in `calc` through its `Trans` instance.
 
 * `evalDistEq_iff_evalDist_eq`: under lawful semantics, equality in distribution is equality of
   the output measures in the discrete measurable space.
-* `EvalDistEq.evalDist_eq`: computations equal in distribution have equal output measures in
-  every measurable space.
-* `EvalDistEq.map`, `EvalDistEq.bind`: maps and binds preserve equality in distribution.
+* `EvalDistEq.evalDist_eq` gives equal output measures in any measurable space under lawful
+  monads and lawful semantics.
+* `EvalDistEq.map` preserves equality in distribution under a common map.
+* `EvalDistEq.bind` preserves equality in distribution when the prefixes and pointwise
+  continuations are equal in distribution.
 -/
 
 public section

@@ -15,8 +15,8 @@ An **indexed monad** in the sense of Atkey [Atk09] is a family of types
 - `ipure : α → M i i α`
 - `ibind : M i j α → (α → M j k β) → M i k β`
 
-A computation `x : M i j α` starts at index `i`, ends at index `j` and returns a value of type
-`α`. The indices act as pre- and post-conditions, as in a state-indexed computation. `ibind`
+A computation `x : M i j α` has input index `i`, output index `j` and result type `α`. The
+indices act as pre- and post-conditions, as in a state-indexed computation. `ibind`
 requires the post-index of the first computation to equal the pre-index of the second. Unlike the
 laws of a graded monad, the indexed monad laws therefore hold as exact equalities, with no
 transport along index equations.

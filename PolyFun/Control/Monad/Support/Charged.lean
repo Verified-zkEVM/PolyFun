@@ -13,13 +13,14 @@ public import PolyFun.Control.Monad.Support
 
 `MonadAttach.chargedFoldlM step charge events state` runs a monadic transition system along a
 list of events, as `List.foldlM` does, and also returns the accumulated charge of the events, each
-read at the state where it fires. Forgetting the charge recovers the fold. The support lemmas
-bound the charge of every possible result, which gives amortized cost bounds for a monadic
-transition system.
+computed from the state before that event's step. The charge is part of the returned pair. If a
+run produces no result, it produces no charged pair. In a lawful monad, projecting the first
+component recovers the fold. The support lemmas give amortized cost bounds for every possible
+result of the fold.
 
-This is the support-level reading of a charge: it bounds what an interpretation can actually
-return. `PFunctor.OpSpec.charge`, defined in `PolyFun/PFunctor/Free/Cost/Value.lean`, instead
-reads a charge off the syntax of a free program, as the worst case over every branch.
+The bounds here concern what the fold can return. In `PolyFun/PFunctor/Free/Cost/Value.lean`,
+`PFunctor.FreeM.cost` computes a worst-case cost from the syntax of a free program by folding
+the per-operation charge `PFunctor.OpSpec.charge` over its branches.
 
 ## Main definitions
 
@@ -28,18 +29,21 @@ reads a charge off the syntax of a free program, as the worst case over every br
 ## Main statements
 
 - `MonadAttach.map_fst_chargedFoldlM`: forgetting the charge recovers `List.foldlM`.
-- `MonadAttach.canReturn_foldlM_iff_chargedFoldlM`: under exact support, every result of the
-  fold has a charged counterpart.
+- `MonadAttach.canReturn_foldlM_iff_chargedFoldlM`: under exact support, a state is possible in
+  the plain fold exactly when it is possible with some charge in the charged fold.
 - `MonadAttach.chargedFoldlM_induction`: a property of every possible result, by induction
   along the events. The bounds below are its instances.
-- `MonadAttach.chargedFoldlM_le`: the potential method. If a potential pays each event's charge
-  out of its decrease plus a per-event grant, then the charge of every possible result plus its
-  final potential is at most the initial potential plus the grants of the events.
-- `MonadAttach.le_chargedFoldlM`: the matching lower bound from a per-event lower bound on the
-  charge.
-- `MonadAttach.chargedFoldlM_const`: under a constant charge, the charge counts the events.
-- `MonadAttach.chargedFoldlM_ledger`: the charge is bounded by the growth of a ledger that
-  records at least each event's charge.
+- `MonadAttach.chargedFoldlM_le`: if every possible step preserves the invariant and bounds
+  its charge plus final potential by its initial potential plus its grant, then from an
+  invariant initial state the fold preserves the invariant and gives the corresponding bound
+  with the sum of the grants.
+- `MonadAttach.le_chargedFoldlM`: if every possible step preserves the invariant and meets an
+  event-wise lower bound, then from an invariant initial state the total charge is at least the
+  sum of these bounds.
+- `MonadAttach.chargedFoldlM_const`: every returned charge is the constant times the list length.
+- `MonadAttach.chargedFoldlM_ledger`: from an invariant initial state, if each possible step
+  preserves the invariant and grows a ledger by at least its charge, the fold preserves the
+  invariant and bounds the total charge by the ledger's growth.
 -/
 
 @[expose] public section
@@ -50,8 +54,8 @@ namespace MonadAttach
 
 variable {m : Type u → Type v} [Monad m] {σ : Type u} {E : Type w}
 
-/-- Run a monadic transition system along a list of events, accumulating the charge of each
-event read at the state where it fires. -/
+/-- Fold the events with `step` and return the final state with the sum of `charge e s` for
+each event `e` and its state `s` before the step. The charge accompanies a returned result. -/
 def chargedFoldlM (step : E → σ → m σ) (charge : E → σ → ℕ) : List E → σ → m (σ × ℕ)
   | [], s => pure (s, 0)
   | e :: es, s => step e s >>= fun s' =>

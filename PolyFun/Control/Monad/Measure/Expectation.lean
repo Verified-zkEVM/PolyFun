@@ -16,7 +16,7 @@ public import PolyFun.Control.Monad.Algebra
 successful-output measure. It is an ordered monad algebra (`MAlgOrdered`) for every lawful
 measure semantics. For a lawful monad, `MAlgOrdered.toWPMonad`, defined in
 `PolyFun/Control/Monad/Algebra/WP.lean`, turns it into an exact weakest-precondition
-interpretation, in which a postcondition's precondition is its expectation
+interpretation. For a measurable postcondition, the precondition equals its expectation
 (`ExpectationWP.algebra_μ_bind_pure`). Failure contributes zero, and the expectation is not
 normalised by the success mass. The construction needs neither losslessness nor discrete
 outputs.

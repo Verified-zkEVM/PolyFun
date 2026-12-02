@@ -10,7 +10,8 @@ module
 
 `MonadRelation m n` relates computations of two monads at each result type, written `ma ∼ₘ na`
 under `open MonadRelation`. `LawfulMonadRelation` asks that the relation hold of `pure` and be
-preserved by `bind`, which makes it a lax morphism between the two monads. The graph of a monad
+preserved by `bind` when the starting computations are related and their continuations are
+pointwise related. The graph of a monad
 lift is the motivating instance (`MonadRelation.instOfMonadLiftT`), and it is lawful when the lift
 is (`MonadRelation.instOfLawfulMonadLiftT`). `MonadRelationHom` maps one relation into another,
 and `LawfulMonadRelationHom` asks that related computations stay related. A lawful monad relation

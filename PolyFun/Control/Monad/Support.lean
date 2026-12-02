@@ -23,8 +23,8 @@ every possible output is good, and reachability arguments to state that some pos
 Related files: `PolyFun/Control/Monad/Support/Instances.lean` gives the instances (`Except`,
 `SetM`, the transformers) and transport along monad lifts.
 `PolyFun/Control/Monad/Support/Indexed.lean` gives the per-run support of `StateT` and `ReaderT`.
-`PolyFun/Control/Monad/Support/Structural.lean` covers branching and the applicative operators
-`<*` and `*>`. `PolyFun/Control/Monad/Support/Loops.lean` and
+`PolyFun/Control/Monad/Support/Structural.lean` covers conditionals, `Option` and `Sum` cases, and
+the applicative operators `<*` and `*>`. `PolyFun/Control/Monad/Support/Loops.lean` and
 `PolyFun/Control/Monad/Support/IdLoops.lean` give loop rules, and
 `PolyFun/Control/Monad/Support/Charged.lean` gives charged monadic folds.
 `PolyFun/Control/Monad/Support/WP.lean` gives the judgments as core `WPMonad` interpretations.
@@ -41,17 +41,19 @@ Related files: `PolyFun/Control/Monad/Support/Instances.lean` gives the instance
 
 ## Main statements
 
-- `MonadAttach.support_pure`, `MonadAttach.support_bind`, `MonadAttach.support_map`: under
-  `ExactMonadAttach`, the support of `pure b` is `{b}`, the support of a bind is the union of the
-  continuations' supports over the prefix's support, and the support of a map is an image.
-- `MonadAttach.canReturn_bind_iff`: under `ExactMonadAttach`, `x >>= f` can return `b` exactly
-  when `x` can return some `a` from which `f a` can return `b`.
-- `MonadAttach.allOutputs_bind`, `MonadAttach.someOutput_bind`: the judgments of a bind, in terms
-  of the judgments of the continuations on the prefix's support.
+For a lawful monad with `ExactMonadAttach`:
+
+- `MonadAttach.support_pure` gives the singleton support of a pure value.
+- `MonadAttach.support_bind` takes the union of the continuation supports over the prefix's support.
+- `MonadAttach.support_map` takes the image of the original support.
+- `MonadAttach.canReturn_bind_iff` characterizes possible returns by an intermediate value
+  that the prefix can return and from which the continuation can return the final value.
+- `MonadAttach.allOutputs_bind` requires the judgment of every reachable continuation.
+- `MonadAttach.someOutput_bind` requires the judgment of some reachable continuation.
 
 ## Implementation notes
 
-`ExactMonadAttach` is a proof-only extension of `LawfulMonadAttach` over the existing
+`ExactMonadAttach` is a proof-only extension of `LawfulMonadAttach` over the same
 attachment data. Its laws are properties of the monad, not a choice of a more precise return
 predicate. For example, the constant monad `fun _ => PUnit` forgets every result and has
 canonical empty support, even for `pure`. It is lawful but does not satisfy the extra laws.
@@ -115,8 +117,7 @@ def support [MonadAttach m] (x : m α) : Set α :=
 
 /-- Membership in `support` is `CanReturn`, definitionally.
 
-Stated as a simp lemma because `Set.ofPred` and `Set.Mem` are `implicit_reducible`: `rfl`
-and `exact` see through them, but `simp`'s reducible-transparency discharge does not. -/
+The `simp` rule exposes the return predicate directly in membership goals. -/
 @[simp, grind =]
 theorem mem_support [MonadAttach m] {x : m α} {a : α} :
     a ∈ support x ↔ CanReturn x a :=

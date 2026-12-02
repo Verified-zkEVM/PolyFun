@@ -17,7 +17,7 @@ are constructions rather than instances, such as `MAlgOrdered.toWP α` or
 directly: `⟨h⟩` and `h.le_wp` search for the interpretation again, and instance search does not
 find a construction. The lemmas here take the interpretation as an explicit argument, which a goal
 or a hypothesis determines by unification. Each states its judgment through `inst.wp`. The lemmas
-are stated in core's namespaces under `Std.WP`.
+are candidates for core and use its namespaces under `Std.WP`.
 
 ## Main statements
 

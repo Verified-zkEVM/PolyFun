@@ -11,12 +11,12 @@ public import PolyFun.Control.Monad.Iter
 /-!
 # Iteration through monad transformers
 
-A state, reader, exception or option transformer over an iterative monad is iterative. The loop
-runs in the base monad, and the transformer's data is threaded through the loop state
-(`StateT`), fixed for the whole loop (`ReaderT`), or turned into an early exit (`ExceptT`,
-`OptionT`). Over `ITree F` these instances make `StateT σ (ITree F)`, `ReaderT ρ (ITree F)`,
-`ExceptT ε (ITree F)` and `OptionT (ITree F)` iterative. Each transformer is a lawful iterative
-monad whenever the base is.
+The state, reader, exception and option transformers preserve iteration (`MonadIter` in
+`PolyFun/Control/Monad/Iter.lean`). Each runs the loop in the base monad. `StateT` threads the
+state through the loop input, `ReaderT` fixes the environment for the whole loop, and `ExceptT`
+and `OptionT` turn failure into an early exit. Over `ITree F` these instances make
+`StateT σ (ITree F)`, `ReaderT ρ (ITree F)`, `ExceptT ε (ITree F)` and `OptionT (ITree F)`
+iterative. Each transformer is a lawful iterative monad whenever the base is.
 
 ## Main definitions
 
@@ -29,8 +29,10 @@ monad whenever the base is.
 
 ## Main statements
 
-* `StateT.run_iterM`, `ReaderT.run_iterM`, `ExceptT.run_iterM`, `OptionT.run_iterM`: each loop,
-  run, is the base loop over the named body. These equations hold by definition.
+* `StateT.run_iterM` gives the base loop with `StateT.stateBody`.
+* `ReaderT.run_iterM` runs the body at the given environment on each iteration.
+* `ExceptT.run_iterM` gives the base loop with `ExceptT.exceptBody`.
+* `OptionT.run_iterM` gives the base loop with `OptionT.optionBody`.
 
 ## Implementation notes
 

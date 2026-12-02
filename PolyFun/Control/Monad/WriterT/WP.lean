@@ -12,13 +12,12 @@ public import Std.WP
 /-!
 # `WriterT` on core's weakest-precondition stack
 
-This file lifts a `WPMonad` interpretation of a monad `m` to Mathlib's `WriterT ω m`. Core lifts
-interpretations through its own transformers (`StateT`, `ReaderT`, `ExceptT`, `OptionT`).
-`WriterT` is Mathlib's, and this file gives its lift. A postcondition reads the log as well as
-the result: the assertion carrier is `ω → Pred`, indexed by the log written so far. `bind`
-combines the log of the first computation with the log of the continuation. A postcondition that
-mentions the log is therefore given what has already been written. Reading the interpretation at
-the empty log recovers the interpretation that ignores the log.
+This file lifts a `WPMonad` interpretation of a monad `m` to Mathlib's `WriterT ω m`, as core
+does for `StateT`, `ReaderT`, `ExceptT` and `OptionT`. The assertion carrier `ω → Pred` takes
+the log written so far. The interpretation appends the computation's output to that log before
+passing it to the postcondition. In a `bind`, the first computation's log precedes the
+continuation's log. At the empty log, the postcondition sees just the computation's output.
+A postcondition that ignores its log argument gives the log-oblivious interpretation.
 
 ## Main definitions
 
@@ -32,10 +31,10 @@ the empty log recovers the interpretation that ignores the log.
 
 ## Main statements
 
-- `WriterT.lawfulMonad_monad`: the writer monad of explicit log operations is lawful when the
-  empty log is a two-sided unit of an associative append.
-- `Std.WP.Spec.tell_WriterT`, `Std.WP.Spec.tell_WriterT_append`: `tell` extends the log on the
-  right, for a monoid log and for an append-based log.
+- `WriterT.lawfulMonad_monad` gives lawfulness over a lawful base when the empty log is a
+  two-sided unit for an associative append.
+- `Std.WP.Spec.tell_WriterT` specifies right multiplication of a monoid log by the output.
+- `Std.WP.Spec.tell_WriterT_append` specifies appending the output to an append-based log.
 
 ## Implementation notes
 
@@ -45,11 +44,12 @@ interpretation locally. The scope `WriterT.AppendWP` asks for core's `Std.Associ
 `Std.LawfulIdentity` on `++` and `∅`, and also supplies the writer's `LawfulMonad` instance
 (`WriterT.AppendWP.instLawfulMonad`, built from `WriterT.lawfulMonad_monad`).
 
-Exactness over an exact base is a global instance keyed on `WriterT.wpMonadOf`
-(`WriterT.instExactWPMonadWpMonadOf`), so it holds under either scope and for a local
-interpretation. The `@[spec]` rules for `tell`, `monadLift`, `mk` and `run` are registered in the
-same two scopes, beside the entailments they wrap. Core's `vcgen` then uses them exactly where a
-writer interpretation is selected.
+`WriterT.instExactWPMonadWpMonadOf` provides exactness over an exact base for
+`WriterT.wpMonadOf`. The global instance applies under either scope and with a local
+interpretation.
+The `@[spec]` rules for `tell`, `monadLift`, `mk` and `run` are registered in the same two scopes,
+beside the entailments they wrap. Core's `vcgen` then uses them where the corresponding
+writer scope is open.
 -/
 
 public section

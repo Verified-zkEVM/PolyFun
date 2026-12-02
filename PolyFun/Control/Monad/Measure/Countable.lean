@@ -12,9 +12,9 @@ public import PolyFun.Control.Monad.Measure.Deterministic
 # Output measures with countable support
 
 `CountableEvalDist m` states that the output measure of every computation is concentrated on a
-countable set, in every measurable structure with measurable singletons. Countable concentration
-is what lets pointwise conditional coupling witnesses be chosen almost everywhere measurably, so
-it is the hypothesis of the relational algebra `ExpectationWP.couplingAlgebra`, defined in
+countable set, in every measurable structure with measurable singletons.
+`ExpectationWP.couplingAlgebra` uses countable concentration to choose a measurable family of
+conditional couplings almost everywhere. See
 `PolyFun/Control/Monad/Measure/Relational/Algebra.lean`.
 
 The deterministic carriers `Id`, `Option` and `Except ε` concentrate on at most one point. Free
@@ -23,9 +23,11 @@ programs over countable discrete answers concentrate on their possible outputs
 
 ## Main definitions
 
-* `CountableEvalDist`: every output measure of the monad is concentrated on a countable set.
-* `instCountableEvalDistId`, `instCountableEvalDistOption`, `instCountableEvalDistExcept`: the
-  deterministic carriers satisfy it.
+* `CountableEvalDist` requires each output measure in a space with measurable singletons to
+  concentrate on a countable set.
+* `instCountableEvalDistId` gives countable concentration for `Id`.
+* `instCountableEvalDistOption` gives countable concentration for `Option`.
+* `instCountableEvalDistExcept` gives countable concentration for `Except`.
 -/
 
 public section

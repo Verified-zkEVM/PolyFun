@@ -63,14 +63,14 @@ Core's attachment instances give both transformers a support on returned values.
 possible if some run can return it. For `StateT`, membership also quantifies over the final
 state paired with that value. -/
 
-/-- A value is in the ordinary support of a `StateT` computation when some run, from some initial
-state, returns it with some final state. -/
+/-- A value is in the ordinary support of a `StateT` computation exactly when some initial
+state gives a possible run result pairing that value with a final state. -/
 theorem mem_support_stateT_iff [Monad m] {σ : Type u} {x : StateT σ m α} {a : α} :
     a ∈ support x ↔ ∃ s s', (a, s') ∈ support (x.run s) :=
   Iff.rfl
 
-/-- A value is in the ordinary support of a `ReaderT` computation when the run in some environment
-can return it. -/
+/-- A value is in the ordinary support of a `ReaderT` computation exactly when the run in
+some environment can return it. -/
 theorem mem_support_readerT_iff [Monad m] {ρ : Type u} {x : ReaderT ρ m α} {a : α} :
     a ∈ support x ↔ ∃ r, a ∈ support (x.run r) :=
   Iff.rfl

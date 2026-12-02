@@ -17,9 +17,9 @@ weakest precondition of a program `x : m α` is the weakest precondition of its 
 Because `F` preserves `pure` and `bind`, the soundness inequalities of `WPMonad` transfer
 unchanged. For example, `PFunctor.FreeM.liftM` is a monad morphism. A free program therefore gets
 the weakest preconditions of the monad that its handler runs in. In the same way, a monad that maps
-into a stack handled by core's `vcgen` inherits that stack's specifications. Transport preserves
-exactness (`ExactWPMonad`), because the pulled-back interpretation is the composite of two monad
-morphisms.
+into a stack with a `WPMonad` can use that stack's weakest-precondition interpretation with
+`vcgen`. Transport preserves exactness (`ExactWPMonad`), because the pulled-back interpretation
+is the composite of two monad morphisms.
 
 ## Main definitions
 

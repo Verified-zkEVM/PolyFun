@@ -21,7 +21,8 @@ measures depend measurably on the intermediate value. Its proof refines the chos
 space on the intermediate type by the pullback space of the continuation's run measures. The map
 law then transports the measure back along the identity.
 
-After a lifted draw, a guard becomes a condition on the drawn value (`OptionT.prEvent_bind_guard`).
+After a lifted draw, a guard becomes a condition on the drawn value
+(`OptionT.prEvent_bind_guard`).
 These event laws take no measurable space on the drawn value, because their proofs choose one.
 `OptionT.prEvent_mk` observes a wrapped computation through its present values. Lifting a
 computation into `OptionT` adds no failure (`OptionT.prFail_lift`).

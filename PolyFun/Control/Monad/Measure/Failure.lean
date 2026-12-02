@@ -13,10 +13,14 @@ public import PolyFun.Control.Monad.Measure.Event
 # Successful-output measure of failure
 
 `LawfulFailureEvalDistSemantics` states that `failure` has zero successful-output measure. The
-class assumes only `Alternative m` and a measure semantics, not the `pure` or bind laws.
+class takes only `Alternative m` and `EvalDistSemantics m`. It requires neither attachment nor
+laws for `pure` or `bind`.
 
-After `failure`, a bind has no successful outputs. This law and the event laws below need no
-measurable space on the intermediate type, because their proofs choose the discrete one.
+Under lawful measure semantics, binding after `failure` gives the zero measure. The proof
+chooses a discrete measurable space for the intermediate type. The event rule `prEvent_failure`
+uses this bind rule after rewriting the event map, letting it take any predicate on the failed
+computation's output type. The failure probability laws also need no measurable space on their
+results.
 `failure` fails with probability one, and `guard p` fails exactly when `p` does not hold.
 
 ## Main definitions

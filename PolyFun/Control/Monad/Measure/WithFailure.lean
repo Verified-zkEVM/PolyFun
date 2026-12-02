@@ -14,17 +14,18 @@ public import ToCslib.MeasureTheory.Measure.Option
 
 `evalDistWithFailure mx` extends the successful-output measure of `mx : m α` to a probability
 measure on `Option α`. The outcome `none` carries the mass missing from the successful-output
-measure, and `some x` carries the mass of the returned value `x`. A returned value keeps its mass
-even when it encodes a rejection or an error. This is a measure, not an executable procedure: it
-does not recover from failure, and it does not identify a returned error with `none`.
+measure. The measure transports successful outputs along `some`, including outputs that encode
+a rejection or an error. When singletons are measurable, `some x` has the original mass at `x`.
 
-Under lawful semantics the mass on `none` is the probability of failure or nontermination,
-`prFail` (`evalDistWithFailure_none_eq_prFail`). Without the bind law it can be larger. The
-measure fold of free programs also loses mass at a call whose continuation is not almost
-everywhere measurable, so a program that neither fails nor diverges can put mass on `none`.
+For a lawful monad with lawful measure semantics, `evalDistWithFailure_none_eq_prFail` equates
+the mass at `none` to `prFail` from `PolyFun/Control/Monad/Measure/Event.lean`. Without the laws,
+the failure measure can put more mass at `none` than `prFail` records. The free-program
+measure fold can lose mass when continuation measures fail almost-everywhere measurability.
+The explicit failure measure can therefore assign mass to `none` even if the program neither
+fails nor diverges.
 
-`evalDistWithFailure` is `Measure.withFailure` applied to `evalDist`, and its laws need only the
-measure semantics of the monad.
+`evalDistWithFailure` applies `Measure.withFailure` to `evalDist`. Its mass at `none` and its
+pushforward of the successful outputs come directly from the measure semantics.
 
 ## Main definitions
 
