@@ -13,8 +13,8 @@ public import Mathlib.Data.Nat.Log
 /-!
 # Pinned Fixed-Width Bit Encodings and Uniform Machine Families
 
-This file fixes the bit-string representations that polynomial-time statements over the cslib
-backend refer to, and defines uniform families of polynomial-time machine witnesses. All
+This file defines bit-string representations for polynomial-time statements over the cslib
+backend and defines families of polynomial-time machine witnesses with uniform bounds. All
 representations are indexed by a size parameter `n`. A `StrEncFam` is a family of injective
 variable-width encodings with a polynomial length bound, the representation freedom left to a
 machine's internal state. A `BitEncFam` is its fixed-width refinement, the pinned *boundary*
@@ -38,17 +38,19 @@ client supplies one certificate for each function family it implements.
   `ComplexityBackends.CslibSingleTape.BitEncFam.bitVecX`: raw bits.
 - `ComplexityBackends.CslibSingleTape.BitEncFam.pair`: append of two fixed-width encodings.
   The widths are fixed. No tags or alphabets are needed.
-- `ComplexityBackends.CslibSingleTape.BitEncFam.option`,
-  `ComplexityBackends.CslibSingleTape.BitEncFam.pad`: a tag bit plus a zero-padded payload, and
-  the padding block itself.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.option`: a tag bit followed by the fixed-width
+  payload for `some`, or by an equal-width block of zeros for `none`.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.pad`: encode the sole `PUnit` value as a block
+  of zeros of the specified width.
 - `ComplexityBackends.CslibSingleTape.StrEncFam.pairVar`,
   `ComplexityBackends.CslibSingleTape.BitEncFam.pairFix`: append of a variable-width and a
   fixed-width encoding, in either order. The fixed-width part determines the split point.
 - `ComplexityBackends.CslibSingleTape.StrEncFam.option`,
   `ComplexityBackends.CslibSingleTape.StrEncFam.sum`: tag-bit encodings of optional values and
   sums.
-- `ComplexityBackends.CslibSingleTape.EncPolyTimeFam`: one `EncPolyTime` witness per parameter,
-  with one polynomial bounding all running times and one bounding all description sizes.
+- `ComplexityBackends.CslibSingleTape.EncPolyTimeFam`: one `EncPolyTime` witness per parameter.
+  One polynomial in the parameter plus the input length bounds time. A polynomial in the
+  parameter alone bounds description size.
 - `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.comp`,
   `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.id`,
   `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.const`,
@@ -58,8 +60,8 @@ client supplies one certificate for each function family it implements.
 
 Encodings must be pinned. "Computable in polynomial time relative to *some* encoding" is
 vacuous: an encoding `enc x := std x ++ block (f x)` caches any function `f` inside the
-representation, and every machine witness degenerates to a projection. Polynomial time is only
-well-defined relative to a *fixed, trusted* representation. A syntactic framework fixes one
+representation, and a machine witness for `f` can just read the cached value. Polynomial time is
+only well-defined relative to a *fixed, trusted* representation. A syntactic framework fixes one
 implicitly through the value representation of its programming language. A machine-grounded
 framework must fix it explicitly, and this file provides that representation.
 
@@ -449,10 +451,10 @@ def copy {f : (n : ℕ) → α n → β n} (h : EncPolyTimeFam ea eb f)
 uniform time bound composes through the output-length envelope, and description
 sizes add.
 
-The composed time bound substitutes one polynomial into another, and degrees multiply.
-A fixed number of `comp`s stays polynomial, but iterating to a depth that grows with
-`n` does not. A bound on a polynomial-length run therefore adds the time of each step
-instead of composing time bounds. Only description size composes additively. -/
+The composed time bound substitutes one polynomial into another. A fixed number of
+compositions gives a polynomial bound, while degrees may grow multiplicatively with the
+number of compositions. To bound a polynomial-length run, add the time of each step after
+bounding the lengths of its inputs. -/
 noncomputable def comp {f : (n : ℕ) → α n → β n} {g : (n : ℕ) → β n → γ n}
     (h : EncPolyTimeFam ea eb f) (h' : EncPolyTimeFam eb ec g) :
     EncPolyTimeFam ea ec (fun n => g n ∘ f n) where
@@ -495,9 +497,9 @@ noncomputable def const (ea : (n : ℕ) → α n → List Bool)
     have := hB n
     simp only [Polynomial.eval_add, Polynomial.eval_C]; omega
 
-/-- The finite-table family, for input families of polynomially bounded cardinality
-and encoding length: any function family is computable by lookup tables, within the
-advice bound when the domain stays polynomially small. -/
+/-- Build lookup-table witnesses for a function family on finite domains with injective input
+encodings. Polynomial bounds on domain cardinality and on encoded input and output lengths give
+the uniform time and description bounds. -/
 noncomputable def ofFintype [∀ n, Fintype (α n)] {ea : (n : ℕ) → α n → List Bool}
     (hea : ∀ n, Function.Injective (ea n)) {eb : (n : ℕ) → β n → List Bool}
     (f : (n : ℕ) → α n → β n)

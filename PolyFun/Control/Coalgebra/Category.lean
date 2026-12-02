@@ -24,7 +24,12 @@ composition.
 - `Coalg.toEndofunctorCoalgebra`, `Coalg.ofEndofunctorCoalgebra`: the two directions between
   the representations, inverse by reflexivity.
 - `Coalg.Hom.endofunctorEquiv`: morphisms of the two representations correspond by keeping their
-  underlying function. The correspondence preserves identities and composition.
+  underlying function.
+
+## Main statements
+
+- `Coalg.Hom.endofunctorEquiv_id`, `Coalg.Hom.endofunctorEquiv_comp`: the equivalence
+  preserves identities and composition.
 -/
 
 public section

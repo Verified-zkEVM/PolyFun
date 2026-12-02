@@ -11,10 +11,10 @@ public import ToCslib.Data.Fin.MOfFn
 /-!
 # A `vcgen` rule for `Fin.mOfFn`
 
-`Fin.mOfFn n f` (`ToCslib.Data.Fin.MOfFn`) runs `f 0`, …, `f (n - 1)` in order and collects the
-results as a function on `Fin n`. Its rule `Fin.Spec.mOfFn` carries a loop invariant
-`Fin.MOfFnInvariant` over the results collected so far, indexed by their number, which `vcgen`'s
-`invariants` clause fills. The rule holds for every interpretation of the monad, so it is
+`Fin.mOfFn n f`, defined in `ToCslib/Data/Fin/MOfFn.lean`, runs `f 0`, …, `f (n - 1)` in order
+and collects the results as a function on `Fin n`. Its rule `Fin.Spec.mOfFn` carries a loop
+invariant `Fin.MOfFnInvariant` over the prefix of results collected so far. Supply it in
+`vcgen`'s `invariants` clause. The rule holds for every interpretation of the monad and is
 registered globally.
 
 ## Main definitions

@@ -22,10 +22,11 @@ one-field function structures. A library that wraps handlers can register its ow
 
 An application lemma is an equation whose left side applies the handler to a position, such as the
 `foo_apply` that `@[simps]` generates or a hand-written `(foo a).run s = …`. An equation for the
-handler itself (`foo = ⟨…⟩`) or for a whole program it runs does not count. A definition is checked
-when its value, under its parameters, is the constructor applied to its field; one that branches or
-recurses before reaching the constructor is not. `PolyFun.PFunctor.Handler` imports this module, so
-the check runs on every linted root that uses handlers.
+handler itself (`foo = ⟨…⟩`) or for a whole program it runs does not count. The linter checks
+definitions whose bodies apply the constructor directly under their parameters. An outer
+conditional or recursor that returns a handler falls outside this check. It also skips instances
+and automatically generated declarations. `PolyFun/PFunctor/Handler.lean` imports this module,
+making the check available to linted roots that import the handler API.
 
 ## Main definitions
 

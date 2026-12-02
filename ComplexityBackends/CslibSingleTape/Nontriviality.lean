@@ -30,7 +30,7 @@ predicate family on `BitVec n`.
 
 - `ComplexityBackends.CslibSingleTape.PPoly.realizableLE_of_witness`: a pure Boolean P/poly
   certificate gives, at every parameter, one machine of polynomially bounded state count that
-  computes the predicate.
+  computes the predicate with its result in the optional-Boolean encoding.
 - `ComplexityBackends.CslibSingleTape.PPoly.exists_not_isPPolyBy_pure`: some Boolean predicate
   family has no pure P/poly certificate at the coin boundary.
 -/

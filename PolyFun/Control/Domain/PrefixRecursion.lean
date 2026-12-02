@@ -37,14 +37,15 @@ element, at any length, `⊤` included.
 ## Main statements
 
 * `DomainResult.generateStep_fix_eq_prefixRecursion`: the least fixed point of `generateStep`
-  returns the array computed by finite prefix recursion.
-* `LazySeq.eq_mk_of_productive`: a stream that satisfies the step below `n`, masked at `n`, is the
-  fixed point.
-* `LazySeq.eq_encList_of_productive`: at a finite length, the fixed point is the encoding of the
-  native sequence.
-* `LazySeq.eq_of_productive`: two fixed points agree.
-* `LazySeq.fix_eq_mk_of_productive` and `LazySeq.fix_eq_encList_of_productive` treat the least
-  fixed point of a continuous map on sequences.
+  returns the array computed by finite prefix recursion when the body agrees with the prefix
+  equations on returned arrays.
+* `LazySeq.eq_mk_of_productive`: a fixed point agrees with any stream that satisfies the
+  productive step below `n`, masked at `n`.
+* `LazySeq.eq_encList_of_productive`: if the encoded native sequence satisfies the productive
+  step below the finite length, the fixed point equals that encoding.
+* `LazySeq.eq_of_productive`: two fixed points of the same productive step agree.
+* `LazySeq.fix_eq_mk_of_productive` and `LazySeq.fix_eq_encList_of_productive` apply these
+  descriptions when a continuous map unfolds to the productive step at its least fixed point.
 -/
 
 public section

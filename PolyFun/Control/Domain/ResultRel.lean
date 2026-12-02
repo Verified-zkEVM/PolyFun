@@ -17,9 +17,9 @@ errors by `E` and returned values by `R`. Neither result type needs an order, so
 the result of a native evaluator.
 
 A relation that says nothing about bottom on one side is a disjunction with `d = ⊥`. For a
-semantic computation `d` and the outcome of a deterministic evaluation, such a relation is closed
-under suprema of chains (`admissible_bot_or_liftRel`). It can therefore be proved for a least
-fixed point by fixed-point induction.
+semantic computation `d` and the outcome of a deterministic evaluation, admissibility of the
+value relation at each fixed right-hand value gives closure under chain suprema
+(`admissible_bot_or_liftRel`). This allows fixed-point induction.
 
 `DomainResult.Approx P d r` is the relation for an evaluator that may give up: bottom on the right
 approximates every result, and otherwise `r` is related to `d` by `LiftRel` with equal errors
@@ -34,8 +34,9 @@ approximates every result, and otherwise `r` is related to `d` by `LiftRel` with
 
 ## Main statements
 
-* `DomainResult.admissible_bot_or_liftRel`: "bottom, or related to the unique outcome" is closed
-  under suprema of chains.
+* `DomainResult.admissible_bot_or_liftRel`: being bottom or related to an outcome satisfying
+  `P` is admissible when at most one outcome satisfies `P` and each section `R · y` is
+  admissible.
 * `DomainResult.approx_iff`: `Approx` unfolded into its cases.
 * `DomainResult.approx_bind`, `DomainResult.approx_bind₂`, `DomainResult.approx_applyContinuous`:
   `Approx` is preserved by the semantic and the native sequencing operations.

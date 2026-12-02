@@ -15,8 +15,8 @@ definition.
 
 * `PolyFun.Logic.dependent_apply_heq`: a dependent binary function applied to equal indices and
   heterogeneously equal arguments gives heterogeneously equal results.
-* `Prod.mk_heq`: pairs with the same first component are heterogeneously equal when their second
-  components are.
+* `Prod.mk_heq`: pairs with the same first component type and value are heterogeneously equal
+  when their second components are.
 -/
 
 @[expose] public section

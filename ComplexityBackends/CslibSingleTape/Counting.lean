@@ -23,8 +23,8 @@ finite cover, the diagonal argument, and the separation itself) lives in
 
 A canonical `d`-state machine is a transition table
 `Fin d → Option Bool → Stmt Bool × Option (Fin d)` together with an initial state. These tables
-form a `Fintype` with an explicit cardinality. The module also supplies the
-`Fintype`/`DecidableEq` instances for the underlying `Turing.Dir` and `SingleTapeTM.Stmt Bool`.
+form a `Fintype` with an explicit cardinality. This module supplies `Fintype` instances for
+`Turing.Dir` and `SingleTapeTM.Stmt Bool`, and `DecidableEq` for `SingleTapeTM.Stmt Bool`.
 
 ## Main definitions
 
@@ -37,7 +37,7 @@ form a `Fintype` with an explicit cardinality. The module also supplies the
 
 - `Cslib.Turing.SingleTapeTM.card_tmTable`: there are exactly `B d` canonical `d`-state machines.
 - `Cslib.Turing.SingleTapeTM.exists_tmTable_of_card_le`: any `SingleTapeTM Bool` with at most `d`
-  states computes the same string function as `reify` of some `TMTable d`.
+  states has the same halting input-output relation as `reify` of some `TMTable d`.
 - `Cslib.Turing.SingleTapeTM.Outputs_unique`: the output of a halting run is unique.
 - `Cslib.Turing.SingleTapeTM.PolyTimeComputable.outputs`: a polynomial-time witness outputs its
   function on every input.
@@ -231,9 +231,9 @@ end Normalize
 
 Supporting facts for `exists_realizableLE_covering`. A single-tape machine
 is deterministic (its `step` is a function), and the output list of a halting run is
-therefore unique. Two witnesses with the same canonical table therefore compute the same
-function against an injective output encoding. The covering argument needs this to pick one
-function per table. -/
+unique. Two witnesses with the same canonical table and the same input and output encodings
+therefore compute the same function if the output encoding is injective. The covering argument
+uses this agreement to choose one function per table without running the machine. -/
 
 section Determinism
 

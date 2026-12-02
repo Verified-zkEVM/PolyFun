@@ -29,13 +29,14 @@ understate it.
   configurations have the same length.
 - `ComplexityBackends.CslibSingleTape.Backend.run_length_le_cost`: every such run takes at most
   `cost` steps.
-- `Relation.RelatesInSteps.eq_of_deterministic`: two step-counted runs of a deterministic relation
-  to an irreducible endpoint have the same length.
+- `Relation.RelatesInSteps.eq_of_deterministic`: two runs of a deterministic relation from
+  the same start to the same irreducible endpoint have the same length.
 
 ## Implementation notes
 
-These results are the per-step half of machine adequacy. This file does not link the three step
-maps of a realization into one whole-program machine whose run length meets the additive envelope.
+These results apply to each of a realization's three step maps separately. A whole-program
+run bound would require linking their machines and proving that the combined run meets the
+additive envelope.
 -/
 
 public section

@@ -34,8 +34,8 @@ polynomial evaluated at the encoded input length.
 ## Implementation notes
 
 The qualitative step class accepts every function on purpose. Its role is to carry concrete
-encodings into the generic boundary and trace API. Only the quantitative realizer, an
-`EncPolyTime` witness, gives a machine that computes the function.
+encodings into the generic boundary and trace API. The quantitative realizer gives a machine
+that computes the function relative to those encodings.
 -/
 
 public section

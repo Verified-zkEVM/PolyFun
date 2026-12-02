@@ -11,39 +11,38 @@ import Batteries.Tactic.Alias
 /-!
 # Additional `vcgen` rules for core's monads and transformers
 
-This file adds `vcgen` rules for core's monads and transformers that core's
-`Std.WP.Triple.SpecLemmas` does not provide. Core covers `forIn'` / `forIn` / `foldlM` over lists,
-ranges, arrays, and iterators, and the operations of core's own transformers. With the rules
+This file adds `vcgen` rules for core's monads and transformers and registers core's
+`tryCatch` rule from `Std.WP.Triple.SpecLemmas`. Core covers `forIn'`, `forIn` and `foldlM` over
+lists, ranges, arrays and iterators, and the operations of core's own transformers. With the rules
 here, `vcgen` also decomposes `List.forM`, `List.mapM`, `try … catch` blocks, `OptionT`
 failures and guards, the transformers' constructors, lifts and runners, and `<*` and `*>`.
 
 ## Main statements
 
-* `Std.WP.Spec.forM_list`, `Std.WP.Spec.mapM_list`: the `@[spec]` rule for `List.forM`, the one
-  list loop that core does not specify, and `List.mapM` with a loop invariant over the elements
-  consumed, the elements remaining and the outputs so far.
-* `Std.WP.Spec.tryCatch_MonadExcept`: core states this rule but does not tag it. This file
-  registers it. It is the lifting rule for `MonadExcept.tryCatch` (not
-  `MonadExceptOf.tryCatch`), which `try … catch` elaborates to. With it, `vcgen` decomposes a
-  `try … catch` block on a transformer stack instead of stopping with "no spec found".
+* `Std.WP.Spec.forM_list`: the invariant rule for the consumed and remaining elements of
+  `List.forM`, stated on its simp normal form `forM`.
+* `Std.WP.Spec.mapM_list`: the `List.mapM` rule, which also tracks the outputs so far.
+* The `@[spec]` registration of core's `Std.WP.Spec.tryCatch_MonadExcept` lets `vcgen`
+  decompose a `try … catch` block on a transformer stack and avoids a `No spec found` error.
+  The block elaborates to `MonadExcept.tryCatch`, distinct from `MonadExceptOf.tryCatch`.
 * `Std.WP.Spec.failure_OptionT`, `Std.WP.Spec.lift_OptionT`, `Std.WP.Spec.guard_OptionT_cases`:
   the `OptionT` rules that core does not state. The rules for `failure` and `OptionT.lift` hold
-  for every assertion carrier. The rule for `guard` is stated with lattice connectives so that
-  `vcgen` splits it into its two outcomes for every assertion carrier.
+  for any assertion carrier in the universe of the base monad's values. The `guard` rule
+  uses lattice connectives to split the two outcomes for any assertion carrier in `Type`.
 * `Std.WP.Spec.mk_StateT`, `Std.WP.Spec.lift_StateT`, `Std.WP.Spec.run'_StateT`,
   `Std.WP.Spec.mk_OptionT`, `Std.WP.Spec.mk_ExceptT`, `Std.WP.Spec.lift_ExceptT`: the
-  transformers' constructors, lifts and runners that programs also write. `run'_StateT` runs a
-  `StateT` at a state with the state discarded.
+  rules for transformer constructors, lifts and runners. `Std.WP.Spec.run'_StateT` starts from
+  a supplied state and discards the final state.
 * `Std.WP.Spec.run_OptionT_some_none`, `Std.WP.Spec.run_ExceptT_ok_error`: running an `OptionT`
-  or `ExceptT` into a postcondition of the option or the result. They outrank core's
-  `Spec.run_OptionT` and `Spec.run_ExceptT`.
+  or `ExceptT` into a postcondition of the option or the result. Their priorities exceed
+  those of core's `Std.WP.Spec.run_OptionT` and `Std.WP.Spec.run_ExceptT`.
 * `Std.WP.Spec.seqLeft`, `Std.WP.Spec.seqRight`: the sequence combinators `<*` and `*>`.
 
 ## Implementation notes
 
 `StateT.run x s` is `x s` once `vcgen` has unfolded the reducible constants of its goal. No rule
 can therefore be keyed on it. A `StateT` program run at a state is reasoned about as a triple of
-the program itself, with state-passing assertions (`StateT.wp_apply_eq`).
+the program itself, with state-passing assertions (`Std.WP.StateT.wp_apply_eq`).
 
 The wrappers the `do` elaborator uses to tunnel `return`, `break`, and `continue` through
 non-algebraic combinators (`EarlyReturn.runK`, `Break.runK`, `Continue.runK`) need no rules
@@ -51,8 +50,8 @@ here: they are `abbrev`s, and both `simp` and `grind` reduce them on a construct
 unaided.
 
 Every rule here is stated for core's monads and transformers and holds for every interpretation
-it mentions. Each rule is therefore registered globally. The rules live in core's namespace
-`Std.WP`, the namespace of core's `Spec.forIn_list` in `Std.WP.Triple.SpecLemmas`. The rules tied
+it mentions. Each automation rule here is registered globally. They share the namespace
+`Std.WP` with core's `Std.WP.Spec.forIn_list` in `Std.WP.Triple.SpecLemmas`. The rules tied
 to one reading live beside that reading: the `WriterT` rules in
 `PolyFun.Control.Monad.WriterT.WP` and the free-program rules in `PolyFun.PFunctor.Free.Do`. The
 rule for `Fin.mOfFn` is in `PolyFun.Control.Do.MOfFn`.
@@ -64,7 +63,7 @@ universe u v w w' z
 
 open Std.WP
 
--- Core's `SpecLemmas.lean` tags `Spec.throw_MonadExcept` but not its twin `tryCatch` rule.
+-- Core's `SpecLemmas.lean` tags `Std.WP.Spec.throw_MonadExcept` and leaves `tryCatch` untagged.
 attribute [spec] Std.WP.Spec.tryCatch_MonadExcept
 
 namespace Std.WP

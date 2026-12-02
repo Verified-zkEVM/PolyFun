@@ -16,8 +16,8 @@ import Mathlib.Data.Set.Finite.Range
 This file develops the standard strong/delay/weak spectrum for labelled
 transition systems with silent (`τ`) transitions.  A transition is labelled by
 `none` when it is silent and by `some o` when it exposes `o`. A simulation relates
-the states of two systems so that every transition of the first is matched by the second.
-The three notions differ in the matching transitions they accept:
+the states of two systems. From related states, the second system must match every transition
+of the first and reach a related target. The three notions differ in the matches they accept:
 
 * strong: exactly one transition with the same label;
 * delay: `τ*` before a visible transition (and `τ*` for a silent transition);
@@ -56,7 +56,10 @@ simulations and bisimulations.
 - `Control.strongBisimilar_iff_forall_bisimilarityApprox`: for image-finite systems, strong
   bisimilarity is agreement at every finite depth of cslib's bisimulation approximation.
 - `Control.IsStrongBisimulation.le_strongBisimilar`,
-  `Control.IsWeakBisimulation.le_weakBisimilar`: bisimilarity is the largest bisimulation.
+  `Control.IsWeakBisimulation.le_weakBisimilar`: every strong or weak bisimulation is contained
+  in the corresponding bisimilarity relation.
+- `Control.StrongBisimilar.isStrongBisimulation`, `Control.WeakBisimilar.isWeakBisimulation`:
+  the two bisimilarity relations are themselves bisimulations of the respective kinds.
 
 ## Implementation notes
 
@@ -70,16 +73,16 @@ what lets `DynSystem` and `ITree` adapt into this layer.  cslib's `Cslib.LTS` is
 *relation-indexed*: a single `Tr : State → Label → State → Prop`.
 
 `LTS.toLts` projects the former onto the latter, and `Option Obs` supplies the
-silent label through `Cslib.HasTau`. After the projection, cslib's development applies
-verbatim: `SilentSteps` is its `τSTr`, `WeakStep` is its saturated transition
-`STr`, and the strong and weak simulation and bisimulation notions here agree
-with `Cslib.LTS.IsSimulation`, `IsBisimulation`, `IsSWBisimulation`, and
-`WeakBisimilarity` on the projection. The projection and simulation correspondences
-come before the closure and composition lemmas. The composition of strong and weak
-simulations can then reuse cslib's proofs. The final
-section records the bisimulation correspondences and largest-bisimulation laws.
-
+silent label through `Cslib.HasTau`. On the projection, `LTS.SilentSteps` corresponds to
+`Cslib.LTS.τSTr` and `LTS.WeakStep` to `Cslib.LTS.STr`. Weak bisimulation also corresponds to
+cslib's `Cslib.LTS.IsSWBisimulation`, which matches a single transition with a weak transition.
+The simulation correspondences let the strong and weak composition lemmas reuse cslib's proofs.
 The *delay* spectrum has no cslib counterpart and is developed here.
+
+## References
+
+- Davide Sangiorgi, *Introduction to Bisimulation and Coinduction*, Lemma 4.2.10, for the
+  equivalence between matching single transitions and matching weak transitions.
 -/
 
 @[expose] public section

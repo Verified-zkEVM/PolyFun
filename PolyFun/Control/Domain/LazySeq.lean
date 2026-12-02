@@ -15,9 +15,9 @@ public import Mathlib.Data.ENat.Basic
 A lazy language's sequence is a stream of suspended elements behind one suspension,
 `LazySeq ε X = DomainResult ε (ℕ → DomainResult ε X)`. Its length is static: the language reads
 it from the type, never from the stream, and it may be infinite (`n : ℕ∞`). Every operation
-that builds a sequence writes bottom at and past that length (it *masks*), so the positions that
-no program observes carry no information. Two masked sequences are equal exactly when their
-elements below the length are.
+that builds a returned stream writes bottom at and past that length. This masking discards
+information outside the static length. Two returned streams masked at the same length are
+equal exactly when their elements below that length agree.
 
 ## Main definitions
 
@@ -42,10 +42,10 @@ elements below the length are.
   `LazySeq.reindex_add_encList`, `LazySeq.append_encList`: on encoded lists the operations
   compute the corresponding `List` operations. `reindex_id_encList` gives `List.take` and
   `reindex_add_encList` gives `List.drop`.
-* `LazySeq.decode_eq_value_iff`: a sequence decodes to `g` exactly when its elements below `n`
-  decode to the matching values of `g`.
-* `DomainResult.DecodesAbove.lazySeq`: `LazySeq.decode n dec` decodes above `LazySeq.encList`
-  whenever `dec` decodes above `enc`.
+* `LazySeq.decode_eq_value_iff`: a sequence decodes to `g` exactly when it returns a stream
+  whose elements below `n` decode to the matching values of `g`.
+* `DomainResult.DecodesAbove.lazySeq`: when the element decoder decodes above the element
+  encoding, the length-`n` decoder decodes above the encoding of a finite family as a list.
 
 ## Implementation notes
 

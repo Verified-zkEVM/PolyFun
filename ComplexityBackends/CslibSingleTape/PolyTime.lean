@@ -47,12 +47,13 @@ Equivalence to a circuit complexity class requires a separate characterization t
 
 ## Main statements
 
-- `ComplexityBackends.CslibSingleTape.EncPolyTime.comp_time_eval`: the time of a composite is the
-  first witness's time plus the second's time at the first's output-length envelope.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.comp_time_eval`: the composite's time bound
+  is the first witness's bound at the input length plus the second witness's bound at the
+  first's output-length envelope.
 - `ComplexityBackends.CslibSingleTape.EncPolyTime.size_comp`: description sizes add under
   composition.
-- `ComplexityBackends.CslibSingleTape.EncPolyTime.length_le`: the output encoding is at most
-  polynomially longer than the input encoding.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.length_le`: the encoded output length is at
+  most the time bound plus the encoded input length (or one for an empty input).
 
 ## Implementation notes
 
@@ -221,10 +222,10 @@ def recode {α' : Type u'} {β' : Type v'} {ea' : α' → List Bool}
 /-- Composition of encoded polynomial-time witnesses, from Cslib's
 `PolyTimeComputable.comp`.
 
-Time bounds compose by substitution (`comp_time`), and degrees multiply. Iterating
-`comp` to polynomial depth therefore does not stay polynomial-time. A time bound for a
-polynomial-length run must instead add the time of each step. Only the description size
-composes additively (`size_comp`). -/
+The composite time bound substitutes an output-length envelope into the second time
+polynomial (`comp_time`). Its degree can grow multiplicatively under iteration. To bound a
+polynomial-length run, add the step time bounds at bounded input lengths. Description sizes
+add under composition (`size_comp`). -/
 noncomputable def comp {f : α → β} {f' : β → γ}
     (h : EncPolyTime ea eb f) (h' : EncPolyTime eb ec f') :
     EncPolyTime ea ec (f' ∘ f) where

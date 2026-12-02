@@ -28,7 +28,8 @@ runs (`Outputs_unique`), the output law of a witness (`PolyTimeComputable.output
 ## Main definitions
 
 - `ComplexityBackends.CslibSingleTape.EncPolyTime.describeTable`: the canonical `d`-state table
-  of a witness whose machine has at most `d` states.
+  chosen for a witness whose machine has at most `d` states. It preserves the witness's
+  halting input-output relation.
 - `ComplexityBackends.CslibSingleTape.Backend.Faithful`: faithfulness of a raw string
   representation, defined as injectivity.
 - `ComplexityBackends.CslibSingleTape.Backend.description`: the single-tape backend as a

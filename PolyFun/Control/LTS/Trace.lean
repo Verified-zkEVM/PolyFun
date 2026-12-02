@@ -30,7 +30,8 @@ produce.
 
 * `Control.LTS.weakTrace_iff_mTr`: a visible trace is a multi-step transition of cslib's
   saturated projection whose labels are all visible.
-* `Control.IsWeakSimulation.traces_subset`: a weak simulation gives inclusion of trace sets.
+* `Control.IsWeakSimulation.traces_subset`: from two related states, the first state's traces
+  are included in the second state's traces.
 * `Control.IsWeakBisimulation.traces_eq`: states related by a weak bisimulation have the same
   traces.
 

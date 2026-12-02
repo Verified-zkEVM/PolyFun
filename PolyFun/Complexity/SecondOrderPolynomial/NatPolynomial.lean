@@ -13,13 +13,11 @@ import Mathlib.Algebra.Order.Ring.Nat
 /-!
 # Ordinary polynomial bounds for second-order polynomials
 
-This file turns a second-order polynomial (`Complexity.SecondOrderPolynomial`, defined in
-`PolyFun/Complexity/SecondOrderPolynomial.lean`) into an ordinary polynomial. Its length
-functions bound the size of each answer in terms of the size of the query. Substituting an
-ordinary polynomial upper bound for every length function gives an ordinary polynomial bound on
-the whole expression. The length functions themselves need not be monotone, because
-polynomials with natural-number coefficients are monotone and that suffices to control nested
-oracle applications.
+This file bounds the evaluation of a `Complexity.SecondOrderPolynomial`, defined in
+`PolyFun/Complexity/SecondOrderPolynomial.lean`, by substituting ordinary polynomial upper
+bounds for its length functions. A length function bounds the size of an answer in terms of
+the size of the query. The length functions need not be monotone. Monotonicity of polynomials
+with natural-number coefficients suffices to bound nested oracle applications.
 
 ## Main definitions
 

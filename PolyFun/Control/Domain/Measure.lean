@@ -13,8 +13,9 @@ public import ToCslib.MeasureTheory.Measure.Option
 # Values and failure of a measure on partial results
 
 A measure `ν` on `DomainResult ε α` splits into the mass of its values and the mass of bottom and
-the errors. A user needs this split to read the success probability and the failure probability
-of a computation whose semantics is a measure on partial results.
+the errors. For a computation's output probability measure, the measure on successful values
+has total mass equal to the success probability. The mass of bottom and errors is the failure
+probability.
 
 ## Main definitions
 
@@ -33,8 +34,8 @@ of a computation whose semantics is a measure on partial results.
   `none` gives `success ν`.
 * `DomainResult.map_toOption_eq_withFailure`: for a probability measure, that pushforward is the
   failure completion of `success ν`.
-* `DomainResult.failureMass_map`: the failure mass of a pushforward `μ.map g` is the mass of the
-  points at which `g` returns no value.
+* `DomainResult.failureMass_map`: for an almost everywhere measurable map, the failure mass of
+  its pushforward is the mass of the points at which it returns bottom or an error.
 -/
 
 @[expose] public section

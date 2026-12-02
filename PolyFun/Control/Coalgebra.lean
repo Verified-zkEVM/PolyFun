@@ -67,8 +67,8 @@ that commutes with the structure maps:
   S₂ -----> F S₂
       out
 ```
-Between processes, a coalgebra morphism is a forward simulation given by a function on states
-that preserves the step structure. -/
+For polynomial coalgebras, a morphism preserves the exposed position and maps every successor
+by its state function. The graph of that function therefore gives a forward simulation. -/
 structure Coalg.Hom {F : Type u → Type v} [Functor F] {S₁ S₂ : Type u}
     (A : Coalg F S₁) (B : Coalg F S₂) where
   /-- The underlying function between state spaces. -/
@@ -113,9 +113,11 @@ theorem id_apply (x : S₁) : (Coalg.Hom.id A) x = x := rfl
 theorem comp_apply (g : Coalg.Hom B C) (f : Coalg.Hom A B) (x : S₁) :
     (Coalg.Hom.comp g f) x = g (f x) := rfl
 
-/-! Coalgebra morphisms form a category, on the nose. These laws mirror `MonadHom.comp`'s
-laws in `PolyFun/Control/Monad/Hom.lean`: both hom types compose their carrier maps
-pointwise and package the corresponding preservation laws. -/
+/-! ## Identity and associativity of coalgebra morphisms
+
+Coalgebra morphisms satisfy the category laws by reflexivity. As with `MonadHom.comp` in
+`PolyFun/Control/Monad/Hom.lean`, composition composes the underlying functions and proves
+that the composite preserves the required structure. -/
 
 @[simp]
 theorem comp_id (f : Coalg.Hom A B) : f.comp (Coalg.Hom.id A) = f := rfl

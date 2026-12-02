@@ -12,10 +12,10 @@ public import ComplexityBackends.CslibSingleTape.PolyTime
 # Appending a fixed bit with a single-tape machine
 
 This file builds a two-state machine that appends a fixed bit to its input and returns the head
-to the first symbol, and wraps it as an encoding-level witness. It also bounds the description
-size of a finite iterate of a witness by the sum of the step sizes. That bound is description
-accounting only: the file makes no polynomial-time claim about an iteration count that grows with
-the size parameter.
+to the first symbol. It wraps that machine as an encoding-level witness. It also bounds the
+description size of a finite iterate of a witness by one plus the sum of the step sizes.
+An iteration count that grows with the size parameter needs a separate uniform running-time
+bound.
 
 ## Main definitions
 
@@ -28,8 +28,9 @@ the size parameter.
 
 ## Main statements
 
-- `ComplexityBackends.CslibSingleTape.EncPolyTime.exists_iterate`: the `count`-fold iterate of a
-  step witness has a witness of description size at most `1 + count * stepCode.size`.
+- `ComplexityBackends.CslibSingleTape.EncPolyTime.exists_iterate`: if a step has a witness with
+  identical input and output encodings, its `count`-fold iterate has a witness of description
+  size at most `1 + count * stepCode.size`.
 -/
 
 public section

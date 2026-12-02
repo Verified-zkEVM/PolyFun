@@ -32,11 +32,13 @@ contracts without choosing a source language, evaluator, or computation monad.
 ## Main statements
 
 * `Control.Semantics.RelationalContract.iff_of_liftFun`: a logical relation transfers contracts
-  when related outputs determine a unique native result.
-* `Control.Semantics.CorrespondsOn.of_liftFun`: a meaning that preserves a relation to a native
-  evaluator corresponds to an implementation.
-* `Control.Semantics.CorrespondsOn.contract_iff`: a correspondence transfers arbitrary
-  preconditions and postconditions between the meaning and the implementation.
+  if each admissible input has a representative and related outputs have unique native
+  results.
+* `Control.Semantics.CorrespondsOn.of_liftFun`: a relation-preserving meaning agrees with the
+  implementation on admissible inputs when their encodings have representatives, the
+  evaluator returns the specified representative, and that representative fixes the encoding.
+* `Control.Semantics.CorrespondsOn.contract_iff`: correspondence transfers contracts between
+  the meaning and the implementation when the precondition implies admissibility.
 
 ## Implementation notes
 

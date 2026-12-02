@@ -28,13 +28,14 @@ does not assert equivalence to the circuit definition of P/poly.
 ## Main definitions
 
 - `ComplexityBackends.CslibSingleTape.PPoly.Boundary`: fixed binary representations of the
-  inputs, results, query positions and answers of a parameterized program family.
+  inputs, results, query positions and dependent position-answer pairs of a program family.
 - `ComplexityBackends.CslibSingleTape.PPoly.Realization`: a family of machines whose three step
   maps are computed by cslib machine families with uniform bounds.
 - `ComplexityBackends.CslibSingleTape.PPoly.Realization.toQuantitative`: one member of the family
   as a generic quantitative realization.
 - `ComplexityBackends.CslibSingleTape.PPoly.Realization.totalTime`: the additive worst-case time
-  of initialization, all visible updates and all observations.
+  of initialization, at most the certified number of visible updates, and one observation
+  before each update plus a final observation.
 - `ComplexityBackends.CslibSingleTape.PPoly.Witness`: a realization that implements a
   free-program family within its round bound.
 - `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy`: a P/poly witness exists at the boundary.
@@ -45,7 +46,8 @@ does not assert equivalence to the circuit definition of P/poly.
   execution work of every run prefix within the round budget is at most `totalTime`.
 - `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy.precomp`,
   `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy.mapResult`: P/poly is closed under input
-  precomposition and result mapping by maps with cslib family certificates.
+  precomposition with a certified input map and result mapping with a certified map on the
+  combined return-or-query output.
 -/
 
 public section

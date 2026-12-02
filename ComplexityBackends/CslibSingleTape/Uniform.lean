@@ -27,7 +27,8 @@ has no uniform certificate. Only immediately returning programs are covered.
 - `ComplexityBackends.CslibSingleTape.Uniform.UniformPureWitness`: one computation with single
   cslib codes for `init` and `head` that implements the packed pure family.
 - `ComplexityBackends.CslibSingleTape.Uniform.UniformPureWitness.toRealizer`: the member of the
-  induced nonuniform family at one parameter.
+  induced nonuniform family at one parameter, returning the result in the return branch of the
+  combined head encoding.
 - `ComplexityBackends.CslibSingleTape.Uniform.UniformPureWitness.toFam`: the induced realizer
   family, with one time polynomial and constant description size.
 
@@ -50,7 +51,7 @@ namespace ComplexityBackends.CslibSingleTape.Uniform
 parameter `n` at least `n` bits long, like the input `1^n` of complexity theory. -/
 @[expose] def unaryTag (n : ℕ) (s : List Bool) : List Bool := List.replicate n true ++ false :: s
 
-/-- The leading run of `true` bits of a tagged string is the unary parameter. -/
+/-- The leading run of `true` bits of a tagged string has length equal to the parameter. -/
 theorem takeWhile_unaryTag (n : ℕ) (s : List Bool) :
     (unaryTag n s).takeWhile (fun b ↦ b) = List.replicate n true := by
   unfold unaryTag
@@ -152,7 +153,7 @@ noncomputable def UniformPureWitness.ofProgramWitness
 
 variable {posEnc : (PFunctor.sigma p).A → List Bool} {f : (n : ℕ) → BitVec n → Bool}
 
-/-- The machine returns `⟨n, f n x⟩` immediately after initialization at `⟨n, x⟩`. -/
+/-- Immediately after initialization at `⟨n, x⟩`, the head returns `Sum.inl ⟨n, f n x⟩`. -/
 theorem UniformPureWitness.head_init (w : UniformPureWitness p posEnc f) (n : ℕ) (x : BitVec n) :
     w.machine.head (w.machine.init ⟨n, x⟩) = Sum.inl ⟨n, f n x⟩ := by
   refine head_init_eq_of_implements_pure w.machine (g := fun v ↦ ⟨v.1, f v.1 v.2⟩) ?_ ⟨n, x⟩
@@ -168,7 +169,7 @@ noncomputable def UniformPureWitness.toRealizer (w : UniformPureWitness p posEnc
     (fun x ↦ w.machine.init ⟨n, x⟩) (fun _ ↦ rfl) (fun _ ↦ rfl)).comp w.headCode).copy _
     (fun x ↦ by simp [w.head_init])
 
-/-- Every member has the description size of the two shared codes. -/
+/-- Each member's description size is the sum of the two shared codes' state counts. -/
 theorem UniformPureWitness.size_toRealizer (w : UniformPureWitness p posEnc f) (n : ℕ) :
     (w.toRealizer n).size = w.initCode.size + w.headCode.size := by
   unfold UniformPureWitness.toRealizer

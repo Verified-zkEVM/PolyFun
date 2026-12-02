@@ -35,17 +35,20 @@ output distribution of a computation that can diverge or fail.
   a measurable set.
 * `DomainResult.measurable_iff_comp_value`: a function out of results is measurable exactly when
   its value branch is.
-* `DomainResult.measurable_toOption`: `DomainResult.toOption`, which keeps a value and sends
-  bottom and every error to `none`, is measurable. The preimage of `some '' s` is `value '' s`,
-  and the preimage of `none` is the complement of the returned values.
+* `DomainResult.measurable_toOption`: keeping values and sending bottom and every error to
+  `none` is measurable.
+* `DomainResult.toOption_preimage_some_image`, `DomainResult.toOption_preimage_none`: under
+  `DomainResult.toOption`, the preimage of `some '' s` is `value '' s`, and the preimage of
+  the singleton `{none}` is the complement of the returned values.
 
 ## Implementation notes
 
 There is deliberately no instance on `WithBot α` in general. For a linear order `ι` with the order
 topology, Mathlib gives `WithTop ι` its Borel structure, and a symmetric Borel instance on
 `WithBot ι` would agree with the coproduct structure of `Option` only propositionally. The instance
-here is keyed on `WithBot (DiscreteOrder ε ⊕ α)`, and a sum is not a linear order, so such a Borel
-instance would not apply to it.
+here applies to `WithBot (DiscreteOrder ε ⊕ α)`. The sum order leaves errors incomparable with
+values. When both summands are inhabited, this rules out the linear-order Borel construction.
+The measurable structure uses only the σ-algebra on the value type.
 -/
 
 @[expose] public section
@@ -192,7 +195,8 @@ theorem measurableEmbedding_value : MeasurableEmbedding (value : α → DomainRe
   Option.measurableEmbedding_some.comp measurableEmbedding_inr
 
 /-- The bundled embedding `DomainResult.valueEmbedding : α ↪ DomainResult ε α`, which returns its
-argument as a value, is measurable. -/
+argument as a value, is measurable. It can serve as the output encoding in a correspondence
+whose decoder returns native values. -/
 @[fun_prop]
 theorem measurable_valueEmbedding : Measurable ⇑(valueEmbedding : α ↪ DomainResult ε α) :=
   measurable_value

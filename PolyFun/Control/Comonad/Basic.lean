@@ -10,8 +10,8 @@ public import Mathlib.Logic.Equiv.Prod
 /-! # Comonads
 
 A comonad is the dual of a monad. A value of `w α` is a context from which one can `extract` a
-value of `α`. A function `w α → β` that reads a whole context can be `extend`ed to every
-context. This file gives the functional presentation of a comonad. A `Comonad` provides
+value of `α`. The `extend` operation lifts a function `w α → β` to a context transformation
+`w α → w β`. This file gives the functional presentation of a comonad. A `Comonad` provides
 `Functor`, `Extract`, and `Extend`, and `LawfulComonad` states the counit, coassociativity, and
 map-compatibility laws. Nesting via `duplicate` requires an endofunctor. The
 extraction/extension interface permits a context functor between different universes.
@@ -173,8 +173,8 @@ These require `w : Type u → Type u`, so the comonadic context can be nested. -
 section Duplicate
 variable {w : Type u → Type u} [Comonad w]
 
-/-- Duplicate the comonadic context: `duplicate wa` is `extend wa id`, a context of contexts
-whose extracted value is `wa` (`extract_duplicate_eq_id`). -/
+/-- Duplicate the comonadic context. The operation `extend wa id` builds a context of contexts.
+For a lawful comonad, extracting from it returns `wa` (`extract_duplicate_eq_id`). -/
 @[simp]
 def duplicate {α : Type u} (wa : w α) : w (w α) :=
   extend wa id
