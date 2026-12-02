@@ -23,7 +23,8 @@ credit.
 
 The step equation `expectedCharge_query` follows by monotone convergence on the kernel. It and
 the results after it assume countable answer types with measurable singletons, charges measurable
-in the state, and terminal credit measurable in the state.
+in the state, and terminal credit measurable in the state. Over other answer spaces the
+supremum can lie below the fold of a finite program.
 
 ## Main definitions
 
