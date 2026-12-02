@@ -13,10 +13,24 @@ public import ToCslib.Order.WithBotOmegaCompletePartialOrder
 /-!
 # Predicates closed under increasing suprema
 
-Admissible predicates support fixed-point induction and logical relations for
-lazy values. Closure is preserved by continuous inverse images, universal
-quantification, disjoint sums, and adjoining bottom. `Admissible.fix_induction`
-states fixed-point induction with this hypothesis.
+A predicate on an omega-complete partial order is *admissible* when it holds at the supremum of
+every increasing sequence on which it holds at every term. Admissible predicates support
+fixed-point induction and logical relations for lazy values. Admissibility is preserved by
+continuous inverse images, universal quantification, disjoint sums, and adjoining bottom.
+
+## Main definitions
+
+* `OmegaCompletePartialOrder.Admissible`: closure under suprema of increasing sequences.
+
+## Main statements
+
+* `OmegaCompletePartialOrder.Admissible.fix_induction`: an admissible predicate that holds at
+  bottom and is preserved by `f` holds at the least fixed point `f.fix`.
+* `OmegaCompletePartialOrder.Admissible.fix_induction₂`: the same induction for a relation
+  between two least fixed points.
+* `OmegaCompletePartialOrder.Admissible.comp`, `OmegaCompletePartialOrder.Admissible.forall`,
+  `OmegaCompletePartialOrder.Admissible.sum`, `OmegaCompletePartialOrder.Admissible.withBot`:
+  the closure laws.
 -/
 
 public section

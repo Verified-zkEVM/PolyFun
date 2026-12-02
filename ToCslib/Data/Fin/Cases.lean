@@ -13,13 +13,25 @@ public import Mathlib.Data.Fin.VecNotation
 
 Core defines `Fin.cases` by induction. Strict evaluation can compute discarded induction
 hypotheses at each level of a nested `Fin.cons` chain, repeating work exponentially in the
-index. The `@[csimp]` lemmas compile `Fin.cases`, `Fin.cons`, and `Matrix.vecCons` using a
-direct match on the index. Looking up entry `i` then follows `i.val` tails and selects the
-head. This counts the steps to select an entry in the chain. Computing its values may take
-additional work.
+index. The `@[csimp]` lemmas here make the compiler run `Fin.cases`, `Fin.cons`, and
+`Matrix.vecCons` as a direct match on the index. Looking up entry `i` then follows `i.val` tails
+and selects the head. These steps only select the entry. Computing its value may take additional
+work.
 
-Import this module where definitions using finite case analysis or vector notation are compiled,
-as `ToCslib.Data.Fin.MOfFn` does. Proofs use the ordinary computation equations of `Fin.cases`.
+Import this module where definitions using finite case analysis or vector notation are compiled.
+The compiler rules change only the compiled code: proofs use the ordinary computation equations
+of `Fin.cases`.
+
+## Main definitions
+
+* `Fin.casesDirect`: finite case analysis by a direct match on the index.
+* `Fin.consDirect`, `Matrix.vecConsDirect`: tuple and vector construction through
+  `Fin.casesDirect`.
+
+## Main statements
+
+* `Fin.cases_eq_casesDirect`, `Fin.cons_eq_consDirect`, `Matrix.vecCons_eq_vecConsDirect`: the
+  `@[csimp]` rules that replace the inductive definitions in compiled code.
 -/
 
 public section
@@ -47,7 +59,9 @@ universe u
 @[expose] def consDirect {n : Nat} {α : Fin (n + 1) → Sort u}
     (x : α 0) (xs : ∀ i : Fin n, α i.succ) : ∀ i, α i := casesDirect x xs
 
-/-- Rewriting the wrapper is necessary when its imported implementation is inlined later. -/
+/-- Compile `Fin.cons` as `Fin.consDirect`. Mathlib defines `Fin.cons` through `Fin.cases`, and
+the wrapper needs a rule of its own for the case where the compiler inlines its imported
+implementation. -/
 @[csimp] theorem cons_eq_consDirect : @Fin.cons = @consDirect := by
   funext n α x xs i
   change Fin.cases x xs i = casesDirect x xs i

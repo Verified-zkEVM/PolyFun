@@ -12,17 +12,23 @@ public import ToCslib.Probability.UniformOn
 /-!
 # Uniform measures and probability mass functions
 
-PolyFun's measure modules state uniform sampling with the measure `ProbabilityTheory.uniformOn`.
-This bridge relates it to Mathlib's probability mass functions in both directions. A mass function
-is the uniform measure on a finite set exactly when it gives each point of the set mass `1 / #s`
-(`PMF.toMeasure_eq_uniformOn_iff`), and the mass function of the uniform measure has these masses
-(`MeasureTheory.Measure.toPMF_uniformOn_apply`).
+`ToCslib.Probability.UniformOn` states uniform sampling with the measure
+`ProbabilityTheory.uniformOn`. This bridge relates it to Mathlib's probability mass functions in
+both directions. A mass function is the uniform measure on a finite set exactly when it gives each
+point of the set mass `1 / #s`, and the mass function of the uniform measure has these masses.
 
-Mathlib provides no uniform mass functions to compare with. `PMF.uniformOfFinset` no longer
-exists, and `PMF.uniformOfFintype` and the `PMF.uniformOfFinset_*` lemmas are deprecated aliases
+Mathlib provides no uniform mass functions to compare with. Mathlib has no `PMF.uniformOfFinset`,
+and `PMF.uniformOfFintype` and the `PMF.uniformOfFinset_*` lemmas are deprecated aliases
 of the measure `MeasureTheory.Measure.uniformOfFinset` and its lemmas. The bridge imports only
 `Mathlib.Probability.ProbabilityMassFunction.Basic`, which defines `PMF`, `PMF.toMeasure` and
 `MeasureTheory.Measure.toPMF`, and leaves out the lawful monad instance on `PMF`.
+
+## Main statements
+
+* `PMF.toMeasure_eq_uniformOn_iff`: a mass function is the uniform measure on a finite set
+  exactly when it gives each point of the set mass `1 / #s` and every other point mass zero.
+* `MeasureTheory.Measure.toPMF_uniformOn_apply`: the masses of the mass function of the uniform
+  measure on a finite set.
 -/
 
 @[expose] public section

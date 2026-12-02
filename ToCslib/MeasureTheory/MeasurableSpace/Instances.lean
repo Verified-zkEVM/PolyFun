@@ -11,21 +11,26 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Instances
 /-!
 # Discrete measurable-space instances for bit vectors
 
-Mathlib equips a selection of standard countable types with the discrete σ-algebra `⊤` in
-`Mathlib.MeasureTheory.MeasurableSpace.Instances` — `Bool`, `ℕ`, `ℤ`, `ℚ`, `Fin n`, `ZMod n`
-among them. `BitVec n` is not on that list, although sampling statements over fixed-width words
-are phrased over it.
+In `Mathlib.MeasureTheory.MeasurableSpace.Instances`, Mathlib gives a selection of standard
+countable types the discrete σ-algebra `⊤`, among them `Bool`, `ℕ`, `ℤ`, `ℚ`, `Fin n` and
+`ZMod n`. `BitVec n` is not on that list, although sampling statements over fixed-width words
+are phrased over it. This file gives `BitVec n` the discrete σ-algebra, with instances in the
+style of the Mathlib file.
 
-The instances follow the upstream file's style, so this compatibility layer can be removed if
-Mathlib gains the same instances.
+## Main definitions
 
-## Why `⊤` rather than a blanket instance
+* `BitVec.instMeasurableSpace`: the discrete σ-algebra on `BitVec n`.
+* `BitVec.instMeasurableSingletonClass`, `BitVec.instDiscreteMeasurableSpace`: singletons, and
+  hence all sets, are measurable.
 
-There is deliberately no `[Finite α] → MeasurableSpace α := ⊤` instance. It would overlap the
-concrete instances above and other selected σ-algebras on finite types: finiteness alone does not
-choose a measurable space. Once a space is selected, Mathlib derives `DiscreteMeasurableSpace α`
-from `Countable α` and `MeasurableSingletonClass α`. Discrete measurable structure is opted into
-per type, exactly as upstream does it. Continuous types retain their canonical Borel structures.
+## Implementation notes
+
+The file gives no instance `[Finite α] → MeasurableSpace α := ⊤`. Such an instance would overlap
+the concrete instances listed above and other σ-algebras chosen for finite types: finiteness
+alone does not choose a measurable space. Once a type has a measurable space, Mathlib derives
+`DiscreteMeasurableSpace α` from `Countable α` and `MeasurableSingletonClass α`. Each type opts
+into the discrete structure separately, as in Mathlib. Continuous types keep their canonical Borel
+structures.
 -/
 
 public section
@@ -34,13 +39,12 @@ public section
 
 /-- `BitVec n` is finite, hence countable.
 
-Mathlib derives `Fintype (BitVec n)` from `FinEnum (BitVec n)` (`Mathlib.Data.FinEnum`), which this
-module deliberately does not import; the `Finite` instance is restated here so that this module
-stands alone: without `Countable` in scope,
-`MeasurableSingletonClass.toDiscreteMeasurableSpace` does not fire, and the discrete structure
-below fails to propagate to products and function types, from which sampling statements over
-words are built. `Finite` is `Prop`-valued, so this cannot conflict with any `Fintype`
-instance. -/
+Mathlib derives `Fintype (BitVec n)` from `FinEnum (BitVec n)` (`Mathlib.Data.FinEnum`), which
+this module does not import. The module states the `Finite` instance itself so that it stands
+alone. Without `Countable` in scope, `MeasurableSingletonClass.toDiscreteMeasurableSpace` does
+not apply, and the discrete structure below does not propagate to products and function types,
+from which sampling statements over words are built. `Finite` is `Prop`-valued, and this
+instance cannot conflict with any `Fintype` instance. -/
 instance BitVec.instFinite (n : ℕ) : Finite (BitVec n) :=
   Finite.of_injective BitVec.toFin fun _ _ h => BitVec.toFin_inj.mp h
 

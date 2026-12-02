@@ -19,8 +19,22 @@ streams indexed by `ℕ`, with arbitrary entry types.
 
 For an array of length `n`, `Function.prefixRecursion` constructs a solution by giving step `i`
 access to entries indexed by `Fin i.val`. If the entries form an omega-CPO with bottom and
-each step is continuous, `ContinuousHom.prefixMap_fix` identifies the least fixed point of the
-simultaneous equations with this recursive solution.
+each step is continuous, `OmegaCompletePartialOrder.ContinuousHom.prefixMap_fix` identifies the
+least fixed point of the simultaneous equations with this recursive solution.
+
+## Main definitions
+
+* `Function.prefixRecursion`: entry `i` computed from the entries before it.
+* `Function.UsesPrefix`: coordinate `i` of a map depends only on coordinates before `i`.
+* `OmegaCompletePartialOrder.ContinuousHom.prefixMap`: continuous steps on strict prefixes,
+  assembled into one continuous map on arrays.
+
+## Main statements
+
+* `Function.UsesPrefix.fixedPoint_unique`: over well-founded coordinates, a prefix-dependent map
+  has at most one fixed point.
+* `OmegaCompletePartialOrder.ContinuousHom.prefixMap_fix`: the least fixed point of
+  `prefixMap step` is `Function.prefixRecursion` of the steps.
 -/
 
 public section

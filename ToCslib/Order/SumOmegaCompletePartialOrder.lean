@@ -12,8 +12,22 @@ public import Mathlib.Order.Sum.Order
 /-!
 # Disjoint sums of omega-CPOs
 
-The default sum order keeps the two tags incomparable. Every increasing
-sequence stays in its initial summand, so its supremum can be computed there.
+The default order on `α ⊕ β` keeps the two summands incomparable. Every increasing sequence
+stays in the summand of its first term, and its supremum is computed there. This makes the sum
+of two omega-CPOs an omega-CPO, with continuous inclusions and continuous case analysis.
+
+## Main definitions
+
+* `Sum.omegaCompletePartialOrder`: the omega-CPO structure on a disjoint sum.
+* `Sum.inlChain`: the left components of an increasing sequence that starts in the left summand.
+* `Sum.elimContinuous`: case analysis on a disjoint sum, as a continuous map.
+
+## Main statements
+
+* `Sum.ωSup_eq_inl`: an increasing sequence that starts in the left summand has its supremum
+  there.
+* `Sum.ωScottContinuous_inl`, `Sum.ωScottContinuous_inr`, `Sum.ωScottContinuous_elim`: the
+  inclusions and case analysis are continuous.
 -/
 
 public section
@@ -87,6 +101,8 @@ theorem exists_isLUB_chain (c : Chain (α ⊕ β)) : ∃ x, IsLUB (Set.range c) 
         rintro _ ⟨n, rfl⟩
         exact swapOrder.monotone (hb (Set.mem_range_self n))
 
+/-- The omega-CPO structure on a disjoint sum: the supremum of an increasing sequence is its least
+upper bound (`Sum.exists_isLUB_chain`). -/
 noncomputable instance omegaCompletePartialOrder : OmegaCompletePartialOrder (α ⊕ β) where
   ωSup c := (exists_isLUB_chain c).choose
   le_ωSup c n := (exists_isLUB_chain c).choose_spec.1 (Set.mem_range_self n)

@@ -13,18 +13,30 @@ public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 /-!
 # Subprobability measures
 
-`IsSubprobabilityMeasure μ` states that `μ Set.univ ≤ 1`. It is the mass discipline of a
-computation that may fail to return: the defect `1 - μ Set.univ` is the mass that never reached a
-value, so a returned result and a failure stay distinguishable without an `Option` wrapper.
+`IsSubprobabilityMeasure μ` states that `μ Set.univ ≤ 1`. Such a measure describes a computation
+that may fail to return a value. Its defect `1 - μ Set.univ` is the mass that reaches no value.
+A returned result and a failure therefore stay distinguishable without an `Option` wrapper.
 
-Mathlib has no such class. `IsZeroOrProbabilityMeasure` is a different condition — it admits only
-total mass `0` or `1`, and so cannot describe a computation that fails with probability strictly
+Mathlib has no such class. `IsZeroOrProbabilityMeasure` is a different condition: it admits only
+total mass `0` or `1`, and it cannot describe a computation that fails with probability strictly
 between the two.
 
-The class has automatic instances for `dirac`, products, and `map`. A nonmeasurable pushforward of a
-nonzero measure is a Dirac mass, which still has mass at most one. Bind preserves the bound
+The class has automatic instances for `dirac`, products, and `map`. A nonmeasurable pushforward of
+a nonzero measure is a Dirac mass, which still has mass at most one. Bind preserves the bound
 for an almost-everywhere measurable subprobability family. Exact mass preservation also
 requires the relevant measurability proofs.
+
+## Main definitions
+
+* `MeasureTheory.IsSubprobabilityMeasure`: the measure has total mass at most one.
+* `MeasureTheory.Measure.defect`: the mass `1 - μ Set.univ` that a measure assigns to no value.
+
+## Main statements
+
+* `MeasureTheory.Measure.isSubprobabilityMeasure_map`: pushforward along any map, measurable or
+  not, keeps the bound.
+* `MeasureTheory.isSubprobabilityMeasure_bind`: bind with an almost-everywhere measurable family
+  of subprobability measures keeps the bound.
 -/
 
 @[expose] public section

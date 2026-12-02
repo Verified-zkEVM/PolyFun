@@ -11,26 +11,41 @@ public import ToCslib.MeasureTheory.Measure.Subprobability
 /-!
 # Couplings of measures
 
-This file defines couplings directly at Mathlib's `Measure` boundary. A coupling is a joint
-measure whose first and second marginals are the requested measures. No discreteness or
-countability assumption is built into the definition.
+This file defines couplings of Mathlib's measures. A coupling of `μ : Measure α` and
+`ν : Measure β` is a joint measure on `α × β` whose first and second marginals are `μ` and `ν`.
+The definition makes no discreteness or countability assumption. Couplings are the
+measure-theoretic basis of a relational program logic whose postconditions hold almost everywhere
+under the joint measure.
 
-The elementary constructors are the diagonal (`IsCoupling.refl`), the graph of a measurable map
-(`IsCoupling.graph`), Dirac pairs, the swap and pushforwards. Two finite measures with the same
-total mass have a coupling, the normalized product (`IsCoupling.smul_prod`), and only measures
-with the same total mass do (`IsCoupling.apply_univ_eq`).
+The elementary couplings are the diagonal, the graph of a measurable map, Dirac pairs, the swap
+and pushforwards. Two finite measures have a coupling exactly when they have the same total mass.
+The remaining laws read a coupling concentrated on the graph of a measurable map, that is, with
+`z.2 = f z.1` almost everywhere.
 
-The remaining laws read a coupling concentrated on the graph of a measurable map, `z.2 = f z.1`
-almost everywhere. Its second marginal is the pushforward of its first
-(`IsCoupling.eq_map_of_ae_eq`), and the joint measure is the graph coupling
-(`IsCoupling.joint_eq_map_of_ae_eq`). A coupling
-concentrated on the diagonal therefore has equal marginals (`IsCoupling.eq_of_ae_eq`), with no
-measurability assumption on the diagonal. Couplings compose with such functional couplings
-(`IsCoupling.trans_of_ae_eq`); composing couplings of arbitrary relations would need a gluing
-construction, which this file does not provide.
+## Main definitions
 
-These are the measure-theoretic foundation of a relational program logic whose postconditions
-hold almost everywhere under the joint measure.
+* `MeasureTheory.Measure.IsCoupling`: `c` has marginals `μ` and `ν`.
+* `MeasureTheory.Measure.Coupling`: a joint measure bundled with its marginal equations.
+
+## Main statements
+
+* `MeasureTheory.Measure.IsCoupling.refl`, `MeasureTheory.Measure.IsCoupling.graph`: the diagonal
+  self-coupling and the graph coupling of a measurable map.
+* `MeasureTheory.Measure.IsCoupling.smul_prod`: two finite measures of the same total mass are
+  coupled by their normalized product.
+* `MeasureTheory.Measure.IsCoupling.apply_univ_eq`: coupled measures have the same total mass.
+* `MeasureTheory.Measure.IsCoupling.eq_map_of_ae_eq`: when a coupling is concentrated on the
+  graph of `f`, its second marginal is the pushforward of its first along `f`.
+* `MeasureTheory.Measure.IsCoupling.joint_eq_map_of_ae_eq`: such a coupling is the graph coupling.
+* `MeasureTheory.Measure.IsCoupling.eq_of_ae_eq`: a coupling concentrated on the diagonal has
+  equal marginals, with no measurability assumption on the diagonal.
+* `MeasureTheory.Measure.IsCoupling.trans_of_ae_eq`: a coupling composes with a coupling
+  concentrated on the graph of a measurable map.
+
+## Implementation notes
+
+The file composes couplings only with couplings concentrated on a graph. Composing couplings of
+arbitrary relations would need a gluing construction, which this file does not provide.
 -/
 
 @[expose] public section
@@ -56,7 +71,7 @@ class IsCoupling (c : Measure (α × β)) (μ : Measure α) (ν : Measure β) : 
 /-- A joint measure together with its two marginal equations. -/
 @[ext]
 structure Coupling (μ : Measure α) (ν : Measure β) where
-  /-- The joint response law. -/
+  /-- The joint measure. -/
   joint : Measure (α × β)
   /-- Its marginal equations. -/
   isCoupling : IsCoupling joint μ ν
