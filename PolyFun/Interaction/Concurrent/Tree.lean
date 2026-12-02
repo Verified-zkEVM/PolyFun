@@ -13,21 +13,28 @@ public import PolyFun.Interaction.Concurrent.Trace
 /-!
 # Structural-tree frontend for dynamic processes
 
-This file turns the structural concurrent syntax into a frontend for the
-dynamic `Concurrent.Process` core.
+This file compiles a structural concurrent specification, with its control tree and observation
+profile, into a dynamic process `Interaction.Concurrent.Process`. A process state is a residual
+specification together with its control tree and profile. One process step is one scheduled
+frontier event: the move type of the step is `Front S`, and the node semantics records
 
-The present frontend keeps one important design choice from the original
-structural execution story: one process step corresponds to exactly one
-scheduled structural frontier event. The dynamic process step therefore uses a
-single move type `Front S`, but its node semantics record:
+* the controller path `Interaction.Concurrent.Control.controllers control event` of each chosen
+  event `event`, and
+* the current local view `Interaction.Concurrent.Current.view me control profile` of that event
+  for each party `me`.
 
-* the full controller path `Control.controllers control event` associated to
-  each chosen frontier event `event`; and
-* the current local view `Current.view me control profile` of that same
-  frontier event for each party `me`.
+Structural traces map to process traces, which lets results about processes apply to the
+structural syntax.
 
-So the structural tree language remains an important source language, but the
-dynamic process core is now the semantic center.
+## Main definitions
+
+* `Interaction.Concurrent.Tree.State`: a residual specification packaged with its control tree
+  and profile.
+* `Interaction.Concurrent.Tree.State.currentStep`: the process step of a residual state, whose
+  moves are its frontier events.
+* `Interaction.Concurrent.Tree.toProcess`: the process whose states are residual states.
+* `Interaction.Concurrent.Tree.ofLinearization`: a structural trace as a trace of
+  `Interaction.Concurrent.Tree.toProcess`.
 -/
 
 public section

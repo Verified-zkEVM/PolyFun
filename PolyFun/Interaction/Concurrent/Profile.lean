@@ -12,35 +12,25 @@ public import PolyFun.Interaction.Multiparty.Core
 /-!
 # Per-party observation profiles for concurrent interaction
 
-This file adds the first multiparty-facing layer on top of the minimal
-concurrent core.
+A profile says what each party observes when a frontier event of a concurrent specification is
+scheduled. It attaches a `Interaction.Multiparty.ViewMode` for every party to every atomic node of
+the specification. At a `par`, a party's observation also records which side fired. Profiles are
+the observation layer of distributed and adversarial semantics: the specification says which
+residual subprotocols are live, and the profile says what each party learns from each event.
 
-The concurrent source syntax says only which residual subprotocols are live.
-To speak about distributed or adversarial semantics, we also need to describe
-what each party can observe when a frontier event is scheduled.
+Profiles record observations only. Control ownership is in
+`PolyFun/Interaction/Concurrent/Control.lean`, and the dynamic process semantics with per-party
+views is in `PolyFun/Interaction/Concurrent/Process.lean`.
 
-The design here stays structural and continuation-based:
+## Main definitions
 
-* `Profile Party S` recursively attaches a `Multiparty.ViewMode` to every
-  atomic node of the concurrent spec `S`;
-* `Profile.residual` transports such a profile across one scheduled frontier
-  event;
-* `Profile.ObsType me profile` computes the type of observations available to
-  a fixed party `me` for the *current* frontier of `profile`;
-* `Profile.observe me profile event` computes the actual observation exposed by
-  a concrete frontier event `event`;
-* `Profile.frontierView me profile` packages the whole current frontier as a
-  single `Multiparty.ViewMode`.
-
-This is intentionally only an observation/profile layer.
-It does **not** yet introduce:
-
-* a full concurrent local endpoint semantics;
-* explicit scheduler ownership;
-* fairness conditions;
-* or true-concurrency refinements.
-
-Those later layers can build on this structural profile API.
+* `Interaction.Concurrent.Profile`: per-party views on every atomic node of a specification.
+* `Interaction.Concurrent.Profile.residual`: the profile after one frontier event.
+* `Interaction.Concurrent.Profile.ObsType`: the type of a party's observation of the current
+  frontier.
+* `Interaction.Concurrent.Profile.observe`: the observation a party makes of one frontier event.
+* `Interaction.Concurrent.Profile.frontierView`: the whole current frontier as a single
+  `Interaction.Multiparty.ViewMode` on frontier events.
 -/
 
 public section
@@ -56,12 +46,12 @@ concurrent spec `S`.
 
 Constructors mirror the concurrent syntax itself:
 
-* `done` — no further metadata is needed for a terminated concurrent spec;
-* `node views cont` — for an atomic node, each party is assigned a local view
+* `done`: no further metadata is needed for a terminated concurrent spec;
+* `node views cont`: for an atomic node, each party is assigned a local view
   of the move type, together with continuation profiles for each residual
   branch;
-* `par leftProfile rightProfile` — a parallel spec carries one profile for each
-  concurrently live component.
+* `par leftProfile rightProfile`: a parallel spec carries one profile for
+  each component.
 
 This is the concurrent analogue of decorating every node of a sequential type tree,
 but phrased directly over the structural concurrent syntax.
@@ -147,8 +137,8 @@ single global move:
 * parallel nodes expose a `react`-form view whose observations are exactly
   `ObsType me profile`.
 
-So `frontierView` is an observation-level concurrent local view, not yet a full
-local process semantics for the participant.
+`frontierView` is an observation-level local view only. It gives no local process
+semantics for the participant.
 -/
 def frontierView {Party : Type u} (me : Party) :
     {S : Spec} → (profile : Profile Party S) → Multiparty.ViewMode (Front S)

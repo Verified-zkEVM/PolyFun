@@ -16,36 +16,53 @@ public import Mathlib.Data.PFunctor.Univariate.M
 /-!
 # Dynamic concurrent processes
 
-This file introduces the semantic center of the concurrent `Interaction`
-layer.
+A concurrent process is a residual process that, in each state, exposes one finite sequential
+interaction episode, its step. Completing the step yields the next residual state. A step is
+an `Interaction.TypeTree` whose nodes carry metadata from a node context `Γ`, such as who
+controls each move and what each party observes, together with a map from complete paths to the
+next state. Unbounded and cyclic behavior lives in the residual state type, while each step stays
+finite. One step can itself be a short protocol, for example a scheduler choice followed by a
+payload choice.
 
-The structural syntax in `Concurrent.Spec` is a useful source language, but it
-is not the only natural presentation of concurrency. Many systems are better
-viewed as a **residual process** which, at any moment, exposes one finite
-sequential interaction episode; completing that episode yields the next
-residual process.
+The file works at two levels. `StepOver Γ P` and `ProcessOver P Γ` are generic in the node
+context `Γ`. `Step Party P` and `Process P Party` fix the node context to `StepContext Party`,
+whose value at a node is a `NodeProfile Party X`: the controllers of each move and the local view
+of each party. A process is a `PFunctor.DynSystem` over the step polynomial
+`StepOver.toPFunctor Γ`, and the dynamical-system results apply to processes directly. The
+structural-tree frontend (`Interaction.Concurrent.Tree.toProcess`) and the flat machine frontend
+(`Interaction.Concurrent.Machine.toProcess`) compile into processes.
 
-That is the viewpoint formalized here.
+## Main definitions
 
-The file is organized in two levels:
+* `Interaction.Concurrent.NodeProfile`: the controllers and per-party views attached to one node.
+* `Interaction.Concurrent.StepContext`: the node context whose value at a node is a
+  `NodeProfile`.
+* `Interaction.Concurrent.StepOver`: one finite step episode with node metadata in `Γ` and a
+  continuation to the next state.
+* `Interaction.Concurrent.StepOver.toPFunctor`: the polynomial whose application to `P` is
+  `StepOver Γ P`.
+* `Interaction.Concurrent.ProcessOver`: a process with state space `P` and steps over `Γ`, as a
+  dynamical system over `StepOver.toPFunctor Γ`.
+* `Interaction.Concurrent.ProcessOver.mapContext`: a process with its node metadata mapped along
+  a context morphism.
+* `Interaction.Concurrent.ProcessOver.interleave`: two processes run in one, with a scheduler
+  node that picks which one takes the next step.
+* `Interaction.Concurrent.ProcessOver.SafetySpec`: a process with initial states, assumptions
+  and a safety predicate.
+* `Interaction.Concurrent.ProcessOver.Behavior`: the terminal coalgebra of the step polynomial,
+  the type of possibly infinite trees of steps.
+* `Interaction.Concurrent.Step.controllerPath`: the list of controllers along one complete step
+  path.
+* `Interaction.Concurrent.Process`: a process whose node metadata is `StepContext Party`.
 
-* `StepOver Γ P` and `ProcessOver P Γ` are the generic forms, parameterized by a
-  realized node context `Γ`;
-* `Step Party P` and `Process P Party` are the closed-world specializations whose
-  node metadata is exactly `NodeProfile Party`, the bundled
-  `NodeAuthority + NodeView` view of node-local semantic data.
+## Main statements
 
-So the intended reading is:
-
-* a **step** is one finite local protocol episode,
-* a **process** is an unbounded sequence of such steps obtained by
-  continuation,
-* and controller / observation metadata lives in a node context rather than
-  being built into the process infrastructure itself.
-
-This design stays continuation-first, but is more general than the structural
-tree frontend: cyclic or unbounded behavior is represented by the residual
-state type, while each individual step remains a finite `Interaction.TypeTree`.
+* `Interaction.Concurrent.StepOver.equivObj`: `StepOver Γ P` is the application of
+  `StepOver.toPFunctor Γ` to `P`.
+* `Interaction.Concurrent.ProcessOver.mapContext_eq_wrap`: mapping the node context is wrapping
+  the dynamical system along a lens.
+* `Interaction.Concurrent.ProcessOver.interleave_eq_wrap_choiceProd`: interleaving is the
+  dynamical-system choice product of the two processes, wrapped along the scheduler lens.
 -/
 
 public section
@@ -61,11 +78,11 @@ namespace Concurrent
 semantic data: which parties are credited as controllers of each move
 `x : X`.
 
-This is one of the two orthogonal layers of `NodeProfile`. It is stored
-separately so that downstream reasoning that depends only on
-controller attribution (corruption policies, scheduler accountability,
-party-side responsibility arguments) can take a `NodeAuthority` parameter
-without committing to any particular observation structure.
+This is one of the two independent layers of `NodeProfile`. It is a separate
+structure so that an argument that depends only on controller attribution
+(corruption policies, scheduler accountability, party-side responsibility
+arguments) can take a `NodeAuthority` parameter without fixing any observation
+structure.
 -/
 structure NodeAuthority (Party : Type u) (X : Type w) where
   /-- `controllers x` is the ordered list of parties credited as controllers of
@@ -77,17 +94,16 @@ structure NodeAuthority (Party : Type u) (X : Type w) where
 semantic data: what each party `me : Party` locally observes of the
 chosen move `x : X`, expressed as a `Multiparty.ViewMode X`.
 
-This is the second of the two orthogonal layers of `NodeProfile`. It
-is stored separately so that downstream reasoning that depends only on
-local views (information-flow arguments, projection / trace semantics,
-view-equivalence proofs) can take a `NodeView` parameter without
-committing to any particular controller attribution.
+This is the second of the two independent layers of `NodeProfile`. It is a
+separate structure so that an argument that depends only on local views
+(information-flow arguments, projection and trace semantics, view-equivalence
+proofs) can take a `NodeView` parameter without fixing any controller
+attribution.
 
-The name avoids confusion with `Multiparty.Observation X`, which is the
-unrelated **per-move information-lattice kernel** living in
-`Multiparty/Observation.lean`. `NodeView` is the per-party operational
-view assignment at one node; `Observation` is one quotient morphism
-`X → Obs` packaged with its codomain.
+`NodeView` is not `Interaction.Multiparty.Observation X`, defined in
+`PolyFun/Interaction/Multiparty/Observation.lean`. `NodeView` assigns a view to
+each party at one node. An `Observation X` is one observation function
+`X → Obs` packaged with its codomain `Obs`.
 -/
 structure NodeView (Party : Type u) (X : Type w) where
   /-- `views me` is the local view that party `me` has of the chosen move,
@@ -100,38 +116,35 @@ sequential interaction node whose move space is `X`.
 
 It bundles two orthogonal layers:
 
-* `NodeAuthority Party X` — `controllers x` is the controller-path contribution
-  associated to choosing the move `x : X`;
-* `NodeView Party X` — `views me` assigns to party `me` its local view
+* `NodeAuthority Party X`: `controllers x` is the controller-path contribution
+  of choosing the move `x : X`;
+* `NodeView Party X`: `views me` assigns to party `me` its local view
   of the chosen move.
 
-The two layers are intentionally stored as separate factor structures.
-Many natural systems align them so that the first controller in
-`controllers x` has local view `.active`, but this file does not force that
-relationship definitionally; any desired coherence law can be imposed later
-as a separate well-formedness predicate.
+The two layers are separate parent structures. In many systems the first
+controller in `controllers x` has local view `.pick`, but `NodeProfile` does not
+require it. A coherence law of this kind can be stated as a separate
+well-formedness predicate.
 
-Because `NodeProfile` `extends` both factors, the dot-notation accessors
-`node.controllers`, `node.views` and the structure-literal constructor
-`{ controllers := ..., views := ... }` work exactly as if the fields were
-declared inline. The factor projections `node.toNodeAuthority`,
-`node.toNodeView` are auto-generated and let downstream code restrict
-attention to a single layer.
+Because `NodeProfile` `extends` both parents, the accessors `node.controllers`
+and `node.views` and the structure literal `{ controllers := ..., views := ... }`
+work as if the fields were declared inline. The parent projections
+`node.toNodeAuthority` and `node.toNodeView` restrict attention to one layer.
 -/
 structure NodeProfile (Party : Type u) (X : Type w)
     extends NodeAuthority Party X, NodeView Party X
 
 /--
-The closed-world node context used by the current concurrent semantics.
+The closed-world node context of the concurrent semantics.
 
-At a node with move space `X`, the context value is exactly the
-`NodeProfile Party X` describing:
+At a node with move space `X`, the context value is the `NodeProfile Party X`
+that records:
 
-* which parties are recorded as controllers of the chosen move, and
+* which parties are controllers of the chosen move, and
 * what each party locally observes of that move.
 
-This is the context whose specialization recovers the existing closed-world
-`Step` / `Process` APIs.
+`Step Party` and `Process P Party` are `StepOver` and `ProcessOver` at this
+context.
 -/
 abbrev StepContext (Party : Type u) := fun X => NodeProfile Party X
 
@@ -152,13 +165,10 @@ atomic event. One concurrent step may itself be a short sequential protocol:
 for example, a scheduler choice followed by a payload choice, or a small
 request/response exchange treated as one logical concurrent transition.
 
-So `StepOver` is the right object when the concurrency layer should expose
-finite sequential structure inside each global step, rather than flattening
-everything into atomic transitions.
+Use `StepOver` when a global step should keep its finite sequential structure
+instead of being flattened into atomic transitions.
 
-## Polynomial reading
-
-`StepOver Γ P` is the application to `P` of the polynomial functor
+Polynomial reading: `StepOver Γ P` is the application to `P` of the polynomial functor
 `StepOver.toPFunctor Γ` whose positions are `Γ`-decorated type trees and whose
 directions over a position are paths of its underlying tree. The
 `Equiv` `StepOver.equivObj` exhibits this on the nose by regrouping the
@@ -230,7 +240,7 @@ and definitional projection equalities. -/
 
 /-- The polynomial functor whose application to `P` is `StepOver Γ P`.
 
-A position is a `Γ`-decorated type tree — a pair of an interaction shape
+A position is a `Γ`-decorated type tree: a pair of an interaction shape
 `tree : TypeTree` and a `Decoration Γ tree` of per-node `Γ`-metadata on it.
 A direction over such a position is a complete path of `tree`.
 
@@ -290,13 +300,10 @@ From any residual process state `p : P`, the process exposes exactly one
 step protocol `step p : StepOver Γ P`. Running that step to completion
 produces the next residual state.
 
-So `ProcessOver` should be read as:
-
-> a system whose behavior unfolds as a sequence of finite step protocols.
-
-This is the generic semantic center for the concurrent layer. Structural
-trees, flat machines, and future frontends can all compile into `ProcessOver`
-by choosing an appropriate node-local context `Γ`.
+A `ProcessOver` is a system whose behavior unfolds as a sequence of finite step
+protocols. Structural trees (`Tree.toProcess`) and flat machines
+(`Machine.toProcess`) compile into processes, each with its own choice of
+node-local context.
 
 Being a `PFunctor.DynSystem`, the whole dynamical-system toolkit applies to
 processes directly: the coalgebra structure map (`DynSystem.out`, with its
@@ -600,9 +607,9 @@ abbrev EventMap {P : Type v} {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}
 A stable ticket for each complete step path of a process: the
 dynamical-system `TicketMap` at the step polynomial.
 
-Tickets are the intended handles for fairness and liveness: instead of talking
-about unstable frontier events whose types change from state to state, later
-semantic layers can talk about these stable identifiers.
+Fairness and liveness are stated in terms of tickets. A ticket names a step
+with one type for all states, while the type of frontier events changes from
+state to state.
 -/
 abbrev TicketMap {P : Type v} {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}
     (process : ProcessOver.{v, w, w₂} P Γ) (Ticket : Type w₃) :=
@@ -615,10 +622,9 @@ at that state. It specializes dynamical-system `StepRel` to the step
 polynomial; including the source states lets relations inspect the contexts in
 which dependent paths are available.
 
-This is the generic step-matching interface consumed by refinement. No
-controller or observation structure is assumed here; those
-become special cases once the surrounding contexts are projected into
-`StepContext`.
+Refinement proofs match steps through such a relation. It assumes no controller
+or observation structure. Relations on controllers or observations are special
+cases, obtained by projecting the contexts into `StepContext`.
 -/
 abbrev StepRel
     {P₁ P₂ : Type v}
@@ -663,8 +669,7 @@ set_option linter.checkUnivs false in
 complete step path: the dynamical-system `Ticketed` bundle at the step
 polynomial. The underlying process is `Ticketed.toProcess`.
 
-These tickets are the obligation identifiers used by the fairness and liveness
-layers.
+Fairness and liveness conditions are stated in terms of these tickets.
 -/
 -- The process state/message universes and the ticket universe are independent.
 abbrev Ticketed (Γ : Interaction.TypeTree.Node.Context.{w, w₂}) :=
@@ -728,7 +733,7 @@ end ProcessOver
 /--
 The closed-world specialization of `StepOver`.
 
-Here the node context is fixed to `StepContext Party`, so every node carries
+Here the node context is fixed to `StepContext Party`: every node carries
 the usual controller-path and local-view data for that party universe.
 -/
 abbrev Step (Party : Type u) (P : Type v) :=
@@ -807,8 +812,8 @@ end StepOver
 The closed-world specialization of `ProcessOver`, with residual state space
 `P`.
 
-This is the process type consumed by the current execution, run, observation,
-refinement, fairness, and liveness layers.
+Every node of its steps carries the controllers of each move and the local view
+of each party.
 -/
 -- The `Party` universe and the process's state/message universes are independent.
 abbrev Process (P : Type v) (Party : Type u) :=
@@ -851,8 +856,7 @@ set_option linter.checkUnivs false in
 `Process.Ticketed` is a closed-world process together with a stable ticket for
 each complete step path.
 
-These tickets are the obligation identifiers used later by the fairness and
-liveness layers.
+Fairness and liveness conditions are stated in terms of these tickets.
 -/
 -- The `Party` universe and the ticket/process universes are independent.
 abbrev Ticketed (Party : Type u) :=
