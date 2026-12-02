@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Free.Support
 public import PolyFun.Control.Monad.Measure.Countable
+public import PolyFun.Control.Monad.Measure.Relational
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import ToCslib.MeasureTheory.Measure.AEBind
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
@@ -30,6 +31,8 @@ answer types and measurable output singletons, the measure fold is concentrated 
 (`ae_mem_support_measureFold`). Free programs over countable discrete answers
 therefore satisfy `CountableEvalDist`, through an instance of priority 20, like the measure
 semantics it reads, so that an instance for a monad that unfolds to `FreeM` takes precedence.
+A coupling judgment about a free program on the left can then also require the left result to be
+a possible output (`relWP_and_mem_support_left`).
 -/
 
 @[expose] public section
@@ -125,5 +128,15 @@ instance (priority := 20) instCountableEvalDistFreeM [P.AnswerMeasure] [∀ a, C
     CountableEvalDist (FreeM.{v, uA, u} P) where
   exists_countable_ae_mem program :=
     ⟨_, support_countable program, ae_mem_support_measureFold _ program⟩
+
+/-- Take countable discrete answer types and measurable output singletons. Then a coupling
+judgment with a free program on the left may also require the left result to be a possible
+output. -/
+theorem relWP_and_mem_support_left [∀ a, Countable (P.B a)] [P.AnswerMeasure]
+    {m : Type v → Type*} [EvalDistSemantics m] {β : Type v} [MeasurableSpace β]
+    {program : FreeM P α} {my : m β} {R : α → β → Prop}
+    (h : ExpectationWP.RelWP program my R) :
+    ExpectationWP.RelWP program my (fun a b => a ∈ MonadAttach.support program ∧ R a b) :=
+  ExpectationWP.CouplingPost.and_of_ae_left h (ae_mem_support_measureFold _ program)
 
 end PFunctor.FreeM

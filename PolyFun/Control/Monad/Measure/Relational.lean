@@ -8,6 +8,7 @@ module
 
 public import PolyFun.Control.Monad.Measure.EvalDistEq
 public import ToCslib.MeasureTheory.Measure.Coupling
+public import Mathlib.MeasureTheory.Measure.Sub
 
 /-!
 # Measure-theoretic relational program logic
@@ -22,6 +23,15 @@ requires equal successful-output masses, and for `True` this condition suffices
 (`ExpectationWP.relWP_true_iff`). The quantitative judgment `ExpectationWP.eRelWP` takes the
 supremum of the lower integrals of a reward over all couplings. When the masses differ there
 are no couplings, so this supremum is zero for every reward.
+
+## Coupling constructors
+
+`ExpectationWP.CouplingPost.and_of_ae_left` adds to a postcondition a left predicate that holds
+almost everywhere. `ExpectationWP.couplingPost_of_map_restrict_le` builds a coupling from
+domination. Its input is a measurable event `G`, a measurable map `g`, and
+`(μ.restrict G).map g ≤ ν` with equal finite masses. The coupling relates every `a ∈ G` to `g a`
+almost surely. `ExpectationWP.relWP_of_joint` reads a computation of pairs with the right marginal
+laws as a coupling.
 
 ## Equality couplings
 
@@ -250,6 +260,67 @@ theorem relWP_true_iff {m₁ : Type u → Type w₁} {m₂ : Type v → Type w�
     [EvalDistSemantics m₁] [EvalDistSemantics m₂] (mx : m₁ α) (my : m₂ β) :
     RelWP mx my (fun _ _ ↦ True) ↔ evalDist mx Set.univ = evalDist my Set.univ :=
   couplingPost_true_iff
+
+/-! ## Coupling constructors -/
+
+/-- A coupling postcondition can be strengthened by a predicate that holds almost everywhere on
+the left side. The predicate need not be measurable. -/
+theorem CouplingPost.and_of_ae_left {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    {p : α → Prop} (h : CouplingPost μ ν R) (hp : ∀ᵐ a ∂μ, p a) :
+    CouplingPost μ ν (fun a b => p a ∧ R a b) := by
+  obtain ⟨c, hc⟩ := h
+  have hfst : ∀ᵐ z ∂c.joint, p z.1 := by
+    apply ae_of_ae_map measurable_fst.aemeasurable
+    rw [show c.joint.map Prod.fst = μ from c.isCoupling.fst_eq]
+    exact hp
+  exact ⟨c, hfst.and hc⟩
+
+/-- **Coupling from domination.** Let `G` be a measurable event of the left side and `g` a
+measurable map. Suppose that the image of `μ` restricted to `G` under `g` is at most `ν`. Suppose
+also that `μ` and `ν` have the same finite total mass. Then some coupling relates every `a ∈ G` to
+`g a` almost surely. -/
+theorem couplingPost_of_map_restrict_le [MeasurableEq β] {μ : Measure α} {ν : Measure β}
+    [IsFiniteMeasure ν] {G : Set α} (hG : MeasurableSet G) {g : α → β} (hg : Measurable g)
+    (hle : (μ.restrict G).map g ≤ ν) (hmass : μ Set.univ = ν Set.univ) :
+    CouplingPost μ ν (fun a b => a ∈ G → b = g a) := by
+  have : IsFiniteMeasure μ := ⟨by rw [hmass]; exact measure_lt_top ν _⟩
+  have : IsFiniteMeasure ((μ.restrict G).map g) := isFiniteMeasure_of_le ν hle
+  have : IsFiniteMeasure (ν - (μ.restrict G).map g) := isFiniteMeasure_of_le ν Measure.sub_le
+  have hmass' : (μ.restrict Gᶜ) Set.univ = (ν - (μ.restrict G).map g) Set.univ := by
+    rw [Measure.restrict_apply_univ, Measure.sub_apply MeasurableSet.univ hle,
+      measure_compl hG (measure_ne_top μ G), hmass, Measure.map_apply hg MeasurableSet.univ,
+      Set.preimage_univ, Measure.restrict_apply_univ]
+  have h₁ := Measure.IsCoupling.graph (μ.restrict G) hg
+  have h₂ := Measure.IsCoupling.smul_prod (μ.restrict Gᶜ) (ν - (μ.restrict G).map g) hmass'
+  have hS : MeasurableSet {z : α × β | z.1 ∈ G → z.2 = g z.1} :=
+    (hG.preimage measurable_fst).compl.union
+      (measurableSet_eq_fun measurable_snd (hg.comp measurable_fst)) |>.congr
+      (by ext z; simp [imp_iff_not_or])
+  refine ⟨⟨(μ.restrict G).map (fun a => (a, g a)) + ((μ.restrict Gᶜ) Set.univ)⁻¹ •
+    (μ.restrict Gᶜ).prod (ν - (μ.restrict G).map g), ⟨?_, ?_⟩⟩, ?_⟩
+  · rw [Measure.fst_add, h₁.fst_eq, h₂.fst_eq, Measure.restrict_add_restrict_compl hG]
+  · rw [Measure.snd_add, h₁.snd_eq, h₂.snd_eq, add_comm, Measure.sub_add_cancel_of_le hle]
+  · refine ae_add_measure_iff.2 ⟨?_, ?_⟩
+    · exact (ae_map_iff (measurable_id.prodMk hg).aemeasurable hS).2
+        (Filter.Eventually.of_forall fun _ _ => rfl)
+    · filter_upwards [h₂.ae_mem_prod hG.compl MeasurableSet.univ (ae_restrict_mem hG.compl)
+        (Filter.Eventually.of_forall fun _ => Set.mem_univ _)] with z hz hzG
+      exact absurd hzG hz.1
+
+/-- **Coupling from a joint computation.** Suppose that a computation of pairs has the law of `mx`
+in its first component and the law of `my` in its second. Suppose also that its pairs satisfy
+`R` almost surely. Then `mx` and `my` are related by `R`. The map `<$>` puts both output types in
+one universe. -/
+theorem relWP_of_joint {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+    {m₁ : Type u → Type w₁} {m₂ : Type u → Type w₂} {m₃ : Type u → Type w}
+    [EvalDistSemantics m₁] [EvalDistSemantics m₂] [Monad m₃] [LawfulMonad m₃]
+    [EvalDistSemantics m₃] [LawfulEvalDistSemantics m₃] {mx : m₁ α} {my : m₂ β}
+    {R : α → β → Prop} (mj : m₃ (α × β)) (h₁ : evalDist (Prod.fst <$> mj) = evalDist mx)
+    (h₂ : evalDist (Prod.snd <$> mj) = evalDist my) (hR : ∀ᵐ z ∂evalDist mj, R z.1 z.2) :
+    RelWP mx my R := by
+  refine ⟨⟨evalDist mj, ⟨?_, ?_⟩⟩, hR⟩
+  · rw [Measure.fst, ← evalDist_map mj measurable_fst, h₁]
+  · rw [Measure.snd, ← evalDist_map mj measurable_snd, h₂]
 
 variable {γ : Type w} {δ : Type x} [MeasurableSpace γ] [MeasurableSpace δ]
 
