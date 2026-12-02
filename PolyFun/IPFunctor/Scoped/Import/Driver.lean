@@ -42,8 +42,8 @@ the mark with the declaration. The marks are for findings that hold by construct
 name that the source language dictates, and never reach a hand-written declaration.
 
 In check mode nothing is added. Each step is checked against a kernel environment that
-accumulates the earlier ones, and each declaration's verdict is reported as a message, so a
-rejection test reads the kernel's answer under `#guard_msgs`.
+accumulates the earlier ones, and each declaration's verdict is reported as a message, which
+`#guard_msgs` can check.
 
 The kernel checks that each term has the type the frontend declares and that each theorem is
 proved, but not that these statements say what the import should establish. The frontend chooses
@@ -55,6 +55,17 @@ exposed erasure. The source side of acceptance must come from the decoded file, 
 term. Only the `tree` quoted into the term is untrusted: a mistake in it is either a kernel type
 mismatch or a failed acceptance theorem. Errors in the source itself, such as an unbound name,
 belong in the elaborator, which can report them with a location in the source.
+
+## Main definitions
+
+* `IPFunctor.Import.Frontend`: elaborates one declaration of the external language.
+* `IPFunctor.Import.Elaborated`: one declaration as a frontend elaborated it, with its tree, its
+  type, its auxiliary definitions, the sides of its acceptance theorem and its other theorems.
+* `IPFunctor.Import.Config`: the settings of an import, such as its budget and its mode.
+* `IPFunctor.Import.importDecls`: import the bundle declarations and then the declarations, in
+  commit mode or in check mode.
+* `IPFunctor.Import.readJsonFile`: read a JSON file whose path is relative to the importing
+  package's root.
 -/
 
 public meta section

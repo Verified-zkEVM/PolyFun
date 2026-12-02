@@ -37,6 +37,29 @@ their evaluated annotations:
 Both folds are exposed, so a meaning computes definitionally on a concrete term.
 `denote_stackedNode` and `denoteDomain_stackedNode` state one step of that computation; a large
 meaning is better computed by rewriting with them than by one `rfl`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Stacked.Model`: type-level meanings with value-level typing on
+  evaluated annotations, coherent with the syntactic typing.
+* `IPFunctor.ScopedSignature.Stacked.Model.Interp` and
+  `IPFunctor.ScopedSignature.Stacked.Model.denote`: ordinary interpretations of the value level
+  and the meanings they give.
+* `IPFunctor.ScopedSignature.Stacked.Model.DomainInterp` and
+  `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain`: continuous interpretations of the value
+  level and the continuous meanings they give.
+* `IPFunctor.ScopedSignature.Stacked.Model.DomainInterp.Related`: a continuous and an ordinary
+  interpretation that relate their results at every evaluated head.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_map`: substituting type parameters
+  commutes with the continuous meaning.
+* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_related`: the fundamental lemma for
+  stacked families.
+* `IPFunctor.ScopedSignature.Stacked.Model.denote_stackedNode` and
+  `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_stackedNode`: one step of each meaning at
+  a checked node.
 -/
 
 public section

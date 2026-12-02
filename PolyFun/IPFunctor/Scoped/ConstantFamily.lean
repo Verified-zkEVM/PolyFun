@@ -12,10 +12,27 @@ public import PolyFun.IPFunctor.Free.Reindex
 /-!
 # Ordinary binding signatures as constant parameter families
 
-The two representations convert by polynomial reindexing. Every argument keeps its
-ambient context, so the two polynomials agree definitionally and both round trips are
-identity. Clients of the ordinary scoped API can use the family machinery without
-changing their syntax or trusting a new representation theorem.
+An ordinary binding signature `σ` is the binding family `σ.asFamily` with the single parameter
+context `()`, in which every argument keeps its parent's ambient context. `Term.toFamily` and
+`Term.fromFamily` convert terms between the two representations, and both round trips are the
+identity (`Term.fromFamily_toFamily`, `Term.toFamily_fromFamily`). With them, users of the
+ordinary scoped API can use the family machinery without changing their syntax or relying on a
+separate representation theorem.
+
+The two representations convert by polynomial reindexing. Every argument keeps its ambient
+context, which makes the two polynomials agree definitionally.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.asFamily`: a binding signature as a family with one parameter
+  context.
+* `IPFunctor.ScopedSignature.Term.toFamily` and `IPFunctor.ScopedSignature.Term.fromFamily`: the
+  conversions of terms between the two representations.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.fromFamily_toFamily` and
+  `IPFunctor.ScopedSignature.Term.toFamily_fromFamily`: both round trips are the identity.
 -/
 
 public section

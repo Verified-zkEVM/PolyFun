@@ -27,6 +27,21 @@ induction when `R` is admissible in its semantic argument. Computational adequac
 
 `Term.instantiate` closes a term below a block of binders by closed terms. It is the operation
 that the relation's constructor case applies to each argument.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Term.instantiate`: close a term below a block of binders by closed
+  terms.
+* `IPFunctor.ScopedSignature.DomainInterpretation.RelatedSyntax`: the constructor-local condition
+  that relates a continuous algebra to closed syntax by `R`.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax`: the fundamental lemma, which
+  relates the meaning of a term in a semantic environment to the term closed by a related
+  substitution.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax_closed`: each closed term is related
+  to its own meaning.
 -/
 
 public section

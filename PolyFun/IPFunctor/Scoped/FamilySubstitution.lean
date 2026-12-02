@@ -11,9 +11,33 @@ public import PolyFun.IPFunctor.Scoped.Family
 /-!
 # Substitution under changing parameter contexts
 
-A language supplies the action of its parameter-context changes on terms.
-Value substitution then transports old images and protects every newly bound
-variable. The operation and its laws do not depend on the language's kinds or types.
+`ScopedFamily.Term.subst A θ t` substitutes terms for the value variables of a term of a binding
+family. A language supplies the action `A : σ.ReindexAction` of its parameter-context changes on
+terms, which moves a term into the parameter context of a constructor argument. Value
+substitution then transports the images and protects every freshly bound variable. The operation
+and its laws do not depend on the language's kinds or types. The usual substitution algebra
+holds when the action is lawful (`ReindexAction.Lawful`): it keeps variables at their positions
+and commutes with renaming and with substitution.
+
+## Main definitions
+
+* `IPFunctor.ScopedFamily.ReindexAction`: the action on terms of entering each constructor
+  argument.
+* `IPFunctor.ScopedFamily.Substitution`: a simultaneous substitution at one parameter context.
+* `IPFunctor.ScopedFamily.Term.subst`: capture-avoiding simultaneous substitution of value
+  variables.
+* `IPFunctor.ScopedFamily.Term.substOne`: substitute a term for the nearest variable.
+* `IPFunctor.ScopedFamily.ReindexAction.Lawful`: the laws an action needs for the substitution
+  algebra.
+
+## Main statements
+
+* `IPFunctor.ScopedFamily.Term.subst_id`: substituting each variable by itself does not change a
+  term, when the action keeps variables at their positions.
+* `IPFunctor.ScopedFamily.Term.subst_subst`: successive substitutions compose, for a lawful
+  action.
+* `IPFunctor.ScopedFamily.Term.substOne_subst_lift`: substituting for the nearest variable after
+  substituting by a lifted substitution is one substitution, for a lawful action.
 -/
 
 public section

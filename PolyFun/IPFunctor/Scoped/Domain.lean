@@ -12,12 +12,38 @@ public import PolyFun.Control.Domain.Pointed
 /-!
 # Continuous environments for scoped syntax
 
-When every value type is an omega-complete partial order, environments are ordered
-pointwise, and extension, append, renaming and positional maps are continuous. A
-finite recursive group of bindings denotes one simultaneous least fixed point.
+This file gives environments the order structure that continuous interpretations need. When
+every value type is an omega-complete partial order, environments are ordered pointwise, and
+extension, append, renaming and positional maps are continuous. When every value type also has a
+least element, a finite recursive group of bindings denotes one simultaneous least fixed point
+(`Env.fixGroup`).
 
 Lookup uses binding positions, so mapping environments along a sort map permits
 distinct source sorts to become equal, as happens when substituting type parameters.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.renameContinuous`: reading an environment through a renaming, as
+  a continuous map.
+* `IPFunctor.ScopedSignature.Env.consContinuous` and
+  `IPFunctor.ScopedSignature.Env.appendContinuous`: extension by one binding and by a block of
+  bindings, as jointly continuous maps.
+* `IPFunctor.ScopedSignature.Env.map`: apply a family of continuous maps at every binding
+  position, along a map of sorts.
+* `IPFunctor.ScopedSignature.Env.transport`: map binding positions along an equation of pointed
+  domains.
+* `IPFunctor.ScopedSignature.Env.fixGroup`: the simultaneous least fixed point of a finite
+  recursive group, in which every right-hand side sees the whole group and the ambient
+  environment.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Env.fixGroup_unfold`: a group equals the unfolding of all its
+  right-hand sides at once.
+* `IPFunctor.ScopedSignature.Env.fixGroup_le`: a group lies below every environment that its
+  unfolding sends below itself.
+* `IPFunctor.ScopedSignature.Env.fixGroup_fusion`: a strict continuous map that commutes with
+  unfolding sends one simultaneous least fixed point to the other.
 -/
 
 public section

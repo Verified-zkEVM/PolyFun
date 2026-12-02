@@ -12,9 +12,21 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 /-!
 # Description size under parameter binders
 
-Each stored variable and constructor counts once, regardless of how many times
-an interpretation instantiates its body. Constructor payloads are labels and are
-not included in this count. No evaluation-time bound follows from this measure.
+`ScopedFamily.Term.nodeCount t` is the number of variables and constructor nodes in a term `t` of
+a binding family whose constructors have finitely many arguments. Each stored variable and
+constructor counts once, regardless of how many times an interpretation instantiates its body.
+Constructor payloads are labels and are not included in this count. No evaluation-time bound
+follows from this measure.
+
+## Main definitions
+
+* `IPFunctor.ScopedFamily.Term.nodeCount`: the number of variables and constructor nodes in a
+  term.
+
+## Main statements
+
+* `IPFunctor.ScopedFamily.Term.nodeCount_rename`: renaming value variables does not change the
+  count.
 -/
 
 public section

@@ -33,6 +33,13 @@ that the import adds later. The kernel checks the result.
 of `ScopedVar.succ` over `ScopedVar.zero`. `EnvReader.lookup?` replaces a lookup `ρ a v` of a
 chain of `Env.cons`, as `Scope.env` builds it, by the entry. The readers are syntactic: the kernel
 checks any statement written with them.
+
+## Main definitions
+
+* `IPFunctor.Import.Scope.env`: the environment of a scope's value context from its values.
+* `IPFunctor.Import.Scope.liftRel`: the proof of `Env.LiftRel R` between two such environments.
+* `IPFunctor.Import.EnvReader.values?`: the values of an explicit environment.
+* `IPFunctor.Import.EnvReader.lookup?`: the entry that a lookup of a chain of `Env.cons` reads.
 -/
 
 public meta section

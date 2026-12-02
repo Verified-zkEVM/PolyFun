@@ -30,6 +30,15 @@ reads its provenance fields, which an import records in its manifest (`Import.Re
 An elaborator keeps a `Location` as it descends into a declaration (`Location.into`) and fails at
 it (`Location.fail`), so that its errors point into the source as the decoder's do;
 `Location.check` places the error of a translation step there.
+
+## Main definitions
+
+* `IPFunctor.Import.Location`: a place in an import's input, as an origin and a path.
+* `IPFunctor.Import.Located`: an error at a location.
+* `IPFunctor.Import.JsonM`: a JSON decoder with a state, whose failures are located errors.
+* `IPFunctor.Import.JsonM.checkHeader`: check the format and version of an input and read its
+  provenance fields.
+* `IPFunctor.Import.JsonM.decode`: run a decoder on an input.
 -/
 
 public meta section

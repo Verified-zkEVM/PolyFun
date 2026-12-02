@@ -26,6 +26,20 @@ the heads of the substituted terms (`heads_subset_heads_subst`, `heads_subst_sub
 signature whose constructors have finitely many arguments, membership in `t.heads` is decidable
 for decidable heads, and so is inclusion of `t.heads` in a decidable set. Both decision
 procedures are Boolean folds, related to `heads` by `fold_rel`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Head`: an operation of a signature with its result sort.
+* `IPFunctor.ScopedSignature.Term.heads`: the set of heads occurring in a term.
+* `IPFunctor.ScopedSignature.Term.headsSubsetB` and `IPFunctor.ScopedSignature.Term.usesB`:
+  Boolean folds that decide inclusion of the heads in a set and membership of one head.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denote_congr_of_agreeOn_heads`: interpretations that agree on
+  every head a term uses give it the same meaning.
+* `IPFunctor.ScopedSignature.Term.heads_subst_subset`: the heads of a substituted term lie in the
+  heads of the term and of the substituted terms.
 -/
 
 public section

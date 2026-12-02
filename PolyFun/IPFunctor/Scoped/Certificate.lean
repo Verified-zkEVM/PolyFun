@@ -18,15 +18,28 @@ a native implementation by two more facts. The representation relates each encod
 native representative and lets a representative determine its encoded output. Totality says that
 the evaluator returns the representative of the implementation's result.
 
-* `Term.liftFun_denoteDomain` and `Stacked.Model.liftFun_denoteDomain` state the fundamental
-  lemmas as `Relator.LiftFun`, the premise of `Control.Semantics.Correspondence.ofLiftFun`.
-* `Term.correspondence` certifies a term with one free variable, which is its input, and
-  `Term.correspondsOn_denoteDomain` gives the correspondence when the evaluator is total only on
-  admissible inputs. `Stacked.Model.correspondence` certifies a term of a stacked family at a
-  type assignment.
-
+This file states the fundamental lemmas of `PolyFun/IPFunctor/Scoped/DomainInterpretation.lean`
+and `PolyFun/IPFunctor/Scoped/StackedInterpretation.lean` as `Relator.LiftFun`, the premise of
+`Control.Semantics.Correspondence.ofLiftFun`, and builds the correspondences from them.
 An input variable needs no function sorts, so first-order languages are covered. A language with
 functions certifies a closed function term through `ofLiftFun` and its relation at function sorts.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Term.correspondence`: certifies a term with one free variable, which
+  is its input.
+* `IPFunctor.ScopedSignature.Stacked.Model.correspondence`: certifies a term of a stacked family
+  with one free value variable, at a type assignment.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.liftFun_denoteDomain` and
+  `IPFunctor.ScopedSignature.Stacked.Model.liftFun_denoteDomain`: the fundamental lemmas as
+  `Relator.LiftFun`.
+* `IPFunctor.ScopedSignature.Term.correspondsOn_denoteDomain`: the correspondence when the
+  evaluator is total only on admissible inputs.
+
+## Implementation notes
 
 The encodings and native representatives are bound after the term, so the term and the relation
 fix their carriers before a representative such as `some` is elaborated. Throughout, `V` is the

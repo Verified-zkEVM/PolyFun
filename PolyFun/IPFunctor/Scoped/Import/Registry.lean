@@ -40,6 +40,16 @@ only a later import reaches.
 only those named, or all except those named. `Select.validate` refuses a name in `only` or `except`
 that the import does not have. In an import command, `importSelect` writes `off`, `only ["n", …]`
 or `except ["n", …]`.
+
+## Main definitions
+
+* `IPFunctor.Import.Manifest`: what an import read.
+* `IPFunctor.Import.Registry`: an import under a prefix, with its manifest and settings.
+* `IPFunctor.Import.Registry.plan`: decide how an import under a prefix proceeds.
+* `IPFunctor.Import.Registry.bundle`: the bundle declarations of an import that follows a plan.
+* `IPFunctor.Import.Select`: a choice of an import's declarations by name.
+* `IPFunctor.Import.Select.validate`: refuse a name in `only` or `except` that the import does not
+  have.
 -/
 
 public section

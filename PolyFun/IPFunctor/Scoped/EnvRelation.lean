@@ -19,6 +19,24 @@ for values whose types are equal only propositionally. `LiftRel R` relates two e
 of one context by a relation indexed by a single sort, which is the form fundamental lemmas
 use. Nothing here assumes an order on the values; the continuous facts are in
 `PolyFun.IPFunctor.Scoped.DomainRelation`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.Forall₂`: the values of two environments at equal de Bruijn
+  positions are related.
+* `IPFunctor.ScopedSignature.Env.LiftRel`: two environments of one context are related at the
+  sort of each position.
+* `IPFunctor.ScopedSignature.Env.Pointwise`: two environments have heterogeneously equal values at
+  equal positions.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Env.forall₂_iff_map`: against a mapped context, `Forall₂` is the
+  relation at each mapped position.
+* `IPFunctor.ScopedSignature.Env.LiftRel.cons` and `IPFunctor.ScopedSignature.Env.LiftRel.append`:
+  related fresh bindings extend related environments.
+* `IPFunctor.ScopedSignature.Env.heq_of_pointwise`: environments of equal contexts that agree at
+  every position are heterogeneously equal.
 -/
 
 public section

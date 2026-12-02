@@ -24,6 +24,26 @@ every term (`Term.denoteDomain_related`). The relation is any family `R : ∀ a,
 Prop`, and environments are related by `Env.LiftRel R`. The second interpretation is an
 ordinary `Interpretation`, for example a total evaluator on a fragment, so one
 constructor-local check relates a lazy semantics to its native counterpart.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.DomainInterpretation`: an algebra that receives each argument as a
+  continuous function of its bound variables.
+* `IPFunctor.ScopedSignature.Term.denoteDomain`: the continuous meaning of a term, as a function
+  of its environment.
+* `IPFunctor.ScopedSignature.DomainInterpretation.Related`: a continuous algebra and an ordinary
+  one that send related arguments to related results at every constructor.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denoteDomain_rename`: renaming a term reads its environment
+  through the renaming.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_subst`: a substituted term means the original term
+  in the environment of the meanings of the substitution images.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_substOne`: substituting for the innermost variable
+  extends the environment with the meaning of the substituted term.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_related`: the fundamental lemma, which gives
+  related meanings in environments related by `Env.LiftRel R`.
 -/
 
 public section

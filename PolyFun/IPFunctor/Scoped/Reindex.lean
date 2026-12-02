@@ -12,10 +12,24 @@ public import PolyFun.IPFunctor.Free.Reindex
 /-!
 # Reindexing binding signatures
 
-Changing sorts translates the context, result type, and each argument's new
-binders together. The resulting term map is the generic indexed-tree
-reindexing. It preserves binding positions even when the sort map is not
-injective, as can happen when instantiating type variables.
+A homomorphism `Hom σ τ f` of binding signatures along a map of sorts `f : S → T` translates each
+constructor of `σ` to a constructor of `τ`. It supplies each target argument from a source
+argument, and it translates the binders and the result sort of each argument along `f`, in their
+original order. `Term.map` applies a homomorphism to a term, which instantiates or translates
+every sort of the term, for example when type variables are instantiated.
+
+The term map is the generic indexed-tree reindexing `IFreeM.reindex`. It preserves binding
+positions even when the sort map is not injective, as can happen when instantiating type
+variables. Each target argument translates the source argument that the homomorphism selects,
+which lets a homomorphism drop or repeat subterms.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Hom`: a constructor map compatible with a map of sorts.
+* `IPFunctor.ScopedSignature.Hom.toReindexing`: the reindexing of syntax polynomials that a
+  homomorphism gives.
+* `IPFunctor.ScopedSignature.Term.map`: translate every sort of a term and keep the positions of
+  its variables.
 -/
 
 public section

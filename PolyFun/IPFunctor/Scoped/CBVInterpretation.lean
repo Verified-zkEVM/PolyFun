@@ -36,6 +36,20 @@ arguments to related results (`CBVInterpretation.RelatedOn`). Then every term wh
 reading against an ordinary one is the instance in which a computation is related to a value when
 running the computation gives a related value. Restricting `H` states the lemma for the fragment of
 terms that avoid some constructors, such as the effect-free fragment.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.CBVInterpretation`: a call-by-value algebra in a monad `m`.
+* `IPFunctor.ScopedSignature.Term.denoteCBV`: the call-by-value meaning of a term.
+* `IPFunctor.ScopedSignature.CBVInterpretation.RelatedOn`: a call-by-value algebra and an
+  ordinary one that send related arguments to related results at every head of a set `H`.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denoteCBV_rename`: renaming a term reads its environment through
+  the renaming.
+* `IPFunctor.ScopedSignature.Term.denoteCBV_related`: the fundamental lemma for the terms whose
+  heads lie in `H`.
 -/
 
 public section

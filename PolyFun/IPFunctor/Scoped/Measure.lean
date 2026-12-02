@@ -22,6 +22,18 @@ Under a finite product of probability measures on tapes, such a meaning therefor
 of coordinate `i` with probability at most the largest mass that the law of coordinate `i` gives
 a point (`Term.pi_setOf_denote_eq_apply_le`). For a uniform coordinate over a finite type the
 bound is the inverse of its cardinality (`Term.pi_setOf_denote_eq_apply_le_inv_card`).
+
+`Term.denote` is defined in `PolyFun/IPFunctor/Scoped/Interpretation.lean` and `Term.heads` in
+`PolyFun/IPFunctor/Scoped/Uses.lean`.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denote_update_eq`: a meaning ignores a coordinate of the tape
+  that the interpretation of every head of the term ignores.
+* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le`: an observation of such a meaning
+  equals that coordinate with probability at most the largest point mass of its law.
+* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le_inv_card`: for a uniform coordinate
+  over a finite type, that probability is at most the inverse of its cardinality.
 -/
 
 public section

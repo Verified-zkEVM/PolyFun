@@ -31,6 +31,17 @@ Nodes are applications built with `mkAppN`. The elaborator never compares the ty
 value-level terms, because that comparison is what exceeds its budget on large instantiation
 chains; the kernel checks typing when `IPFunctor.Import.submitDef` adds the result. A mistake in
 a head table therefore appears as a kernel type mismatch.
+
+## Main definitions
+
+* `IPFunctor.Import.Scope`: the type parameters and value sorts of a subterm.
+* `IPFunctor.Import.Child`: how a child's scope derives from its parent's.
+* `IPFunctor.Import.Head`: an entry of the frontend's head table.
+* `IPFunctor.Import.Tree`: a meta-level term to quote.
+* `IPFunctor.Import.Syntax`: how one syntax writes its sorts, variables and weakenings.
+* `IPFunctor.Import.Syntax.quote`: quote a tree in a scope.
+* `IPFunctor.Import.Syntax.ofSignature` and `IPFunctor.Import.Syntax.ofStacked`: the syntax of a
+  binding signature and of a stacked family.
 -/
 
 public meta section

@@ -15,6 +15,29 @@ public import PolyFun.IPFunctor.Scoped.Renaming
 the original binding position, so `f` need not be injective: variables remain
 distinct when their instantiated sorts agree. Mapping a renaming along a sort map is
 an instance.
+
+The file also moves environments and renamings along equations of contexts (`Env.castCtx`,
+`Renaming.cast`) and states how lookup behaves under these moves (`ScopedVar.cast_succ`,
+`Env.cast_apply`). A proof needs them when two contexts are equal only propositionally, such as
+`Γ.map id` and `Γ` (`ScopedVar.map_id`).
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.reindex`: read a mapped context through an environment of its
+  original binding positions.
+* `IPFunctor.ScopedSignature.Env.castCtx`: move an environment along an equation of contexts.
+* `IPFunctor.ScopedSignature.Renaming.cast`: move both contexts of a renaming along equations.
+* `IPFunctor.ScopedSignature.Renaming.map`: map both contexts of a renaming along a sort map,
+  keeping its variable positions.
+
+## Main statements
+
+* `IPFunctor.ScopedVar.map_inductionOn`: every variable of a mapped context comes from its
+  original binding position.
+* `IPFunctor.ScopedSignature.Env.reindex_rename`: changing sorts commutes with reading through a
+  renaming, also for a sort map that is not injective.
+* `IPFunctor.ScopedSignature.Renaming.map_comp`: mapping a context commutes with composing
+  renamings.
 -/
 
 public section

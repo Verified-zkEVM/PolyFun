@@ -46,7 +46,19 @@ the environment returns to its state before the import, so no declaration, compi
 docstring or fallback axiom of the import remains. Messages logged before the failure remain.
 
 `check` asks the kernel for its verdict against a given kernel environment and commits nothing.
-Rejection tests use it, so they need no handler at all.
+It returns a rejection as a value instead of throwing it, and a caller that expects a rejection
+needs no handler at all.
+
+## Main definitions
+
+* `IPFunctor.Import.Budget`: the kernel budget of one declaration, in thousands of heartbeats.
+* `IPFunctor.Import.withBudget`: run a step with a fresh heartbeat count and the limit of a
+  budget.
+* `IPFunctor.Import.atomically`: run a step and, if it fails, restore the environment and rethrow.
+* `IPFunctor.Import.submit`: add a declaration after the kernel check, and compile it when asked,
+  in one step.
+* `IPFunctor.Import.check`: the kernel's verdict on a declaration, with nothing committed.
+* `IPFunctor.Import.submitDef`: add an exposed definition through `IPFunctor.Import.submit`.
 -/
 
 public meta section
@@ -200,8 +212,8 @@ def declName (base : Name) : CoreM Name := do
     throwError "cannot import `{name}`: a declaration of that name exists"
   return name
 
-/-- Add an exposed definition, so that downstream modules and later acceptance checks can
-unfold it. It is compiled within `submit`'s step when `compile` holds, and marked
+/-- Add an exposed definition, whose body later declarations, such as an acceptance theorem, and
+other modules can unfold. It is compiled within `submit`'s step when `compile` holds, and marked
 `noncomputable` otherwise. The result is the compilation's time, as `submit` returns it. -/
 def submitDef (name : Name) (type value : Expr) (b : Budget) (doc? : Option String := none)
     (compile := true) : CoreM Nat := do

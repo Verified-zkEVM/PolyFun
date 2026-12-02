@@ -46,6 +46,14 @@ directly with `N.meaning`, it makes the kernel unfold the dependency's meaning o
 left one reached through the unfolding of `N.meaning`. The printer therefore proves a wrapper's
 equation with a rewrite by `N.meaning_eq` before `kernel_rfl`, which leaves the dependency as a
 constant on both sides, when the frontend detects wrappers (`ApplyPrinter.isWrapper`).
+
+## Main definitions
+
+* `IPFunctor.Import.ApplyPrinter`: what a frontend supplies to print application equations.
+* `IPFunctor.Import.ApplyPrinter.applyEquation`: the application equation of a declaration, and
+  whether its right side is a wrapper.
+* `IPFunctor.Import.ApplyPrinter.logApplyEquation`: print the application equation as a theorem
+  to paste into a proof.
 -/
 
 public meta section

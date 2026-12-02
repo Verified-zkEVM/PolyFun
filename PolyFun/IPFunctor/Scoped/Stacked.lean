@@ -24,13 +24,31 @@ A head is *checked*: `Stacked.Op Θ s` consists of the annotated heads whose com
 sort is `s` and whose annotations satisfy the side condition `WF`, which can carry, for
 example, the evidence of a coercion between two types. The language supplies the binders,
 child sorts and result sort of each shape as functions of its annotations, with one
-substitution equation for each. This file derives:
+substitution equation for each. From these, the file derives the binding family `toFamily`. In
+it, a child that binds no type parameter keeps its parent's value context exactly, and a child
+below type binders weakens every ambient sort. It also derives type-parameter substitution as a
+family homomorphism and a lawful reindexing action. With them, `subst_subst`, `map_subst` and the
+rest of the value-substitution algebra apply to every stacked family.
 
-* `toFamily`: the `ScopedFamily`. A child that binds no type parameter keeps its parent's
-  value context exactly; a child below type binders weakens every ambient sort.
-* `paramHom`: type-parameter substitution as a family `Hom`.
-* `reindexAction` and `reindexAction_lawful`, so `subst_subst`, `map_subst` and the rest of
-  the value-substitution algebra apply to every stacked family.
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Heads`: head shapes, with the children, type binders and annotation
+  slots of each shape.
+* `IPFunctor.ScopedSignature.Stacked`: a two-level binding family over a type-level signature.
+* `IPFunctor.ScopedSignature.Stacked.Op`: the checked heads at a parameter context and sort.
+* `IPFunctor.ScopedSignature.Stacked.toFamily`: the binding family of a stacked family.
+* `IPFunctor.ScopedSignature.Stacked.node`: a node whose result sort is computed from its head.
+* `IPFunctor.ScopedSignature.Stacked.paramHom`: type-parameter substitution as a family
+  homomorphism.
+* `IPFunctor.ScopedSignature.Stacked.reindexAction`: the action of entering a child, which keeps
+  a term or weakens it below the child's type binders.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Stacked.reindexAction_lawful`: the derived action is lawful.
+* `IPFunctor.ScopedSignature.Stacked.subst_subst`: value substitutions compose.
+* `IPFunctor.ScopedSignature.Stacked.map_subst`: type-parameter substitution commutes with value
+  substitution.
 -/
 
 public section
