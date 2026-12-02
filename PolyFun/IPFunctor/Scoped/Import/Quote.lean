@@ -29,8 +29,8 @@ scopes and writes variables.
 
 Nodes are applications built with `mkAppN`. The elaborator never compares the types of
 value-level terms, because that comparison is what exceeds its budget on large instantiation
-chains; the kernel checks typing when `Submit.submitDef` adds the result. A mistake in a head
-table therefore appears as a kernel type mismatch.
+chains; the kernel checks typing when `IPFunctor.Import.submitDef` adds the result. A mistake in
+a head table therefore appears as a kernel type mismatch.
 -/
 
 public meta section
@@ -155,7 +155,7 @@ def Syntax.childScope (syn : Syntax) (sc : Scope) : Child → MetaM Scope
 
 /-- Quote a tree in a scope. It is `partial`, with no termination proof: it runs on trees that a
 frontend builds from external input, and the kernel checks the resulting term when
-`Submit.submitDef` adds it. -/
+`IPFunctor.Import.submitDef` adds it. -/
 partial def Syntax.quote (syn : Syntax) (sc : Scope) : Tree → MetaM Expr
   | .var i => do syn.var sc.paramsList sc.ctx sc.sorts[i]! (← sc.scopedVar i)
   | .node head children => do

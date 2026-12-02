@@ -28,7 +28,8 @@ adds, for each declaration `d` in order and in the current namespace:
   the kernel checks.
 
 Bundle declarations, such as a table the acceptance theorems mention, come first. Everything goes
-through `Submit.submit`, which compiles the term in the same step as its kernel check. Each
+through `IPFunctor.Import.submit`, which compiles a definition, when the step asks for it, in the
+same step as its kernel check. Each
 declaration runs `withBudget`: its elaboration, kernel checks and compilation share one `Budget`,
 with a fresh heartbeat count, so an import of many declarations that each fit the budget succeeds
 in one command. A failure stops the import and removes all of it: a kernel rejection, a

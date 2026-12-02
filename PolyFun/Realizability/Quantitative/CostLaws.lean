@@ -29,12 +29,10 @@ public import PolyFun.Realizability.Quantitative.Closure
   `carryUpdateCount`.
 
 The laws are *additive*: wrapped black-box code is charged exactly its own cost, and each
-primitive adds an envelope of the sizes it touches. Only test fixtures instantiate them. The
-single-tape backend of `ComplexityBackends` has no executable structural code, and its
-`composeOverhead` evaluates the second machine's time polynomial at an inflated input size, so it
-is not additive. `cost_pair_le` charges pairing at the shared input's size only; a backend that
-copies both results into one pair encoding also pays for the results' sizes, which this law does
-not admit.
+primitive adds an envelope of the sizes it touches. A backend whose `composeOverhead` evaluates
+the second program's time bound at an inflated input size is not additive. `cost_pair_le`
+charges pairing at the shared input's size only; a backend that copies both results into one pair
+encoding also pays for the results' sizes, which this law does not admit.
 -/
 
 @[expose] public section
