@@ -7,50 +7,51 @@ Authors: Quang Dao
 module
 
 public import PolyFun.PFunctor.Free.Basic
+
 /-!
-# Node-local contexts and schemas
+# Node contexts and schemas
 
-This file isolates the node-local metadata layer of the `Interaction`
-framework.
+A node context `Γ` gives, for each move space `X`, the type `Γ X` of data available at a node
+whose next move lies in `X`. Decorations, local syntax and execution laws in `PolyFun/Interaction`
+are stated over a node context. A schema presents a node context as a telescope of fields, in which
+later fields may depend on earlier ones. The terms follow contexts and telescopes in dependent type
+theory, and the split between a schema and its instances in database theory.
 
-`TypeTree.Node.Context` is the semantic notion:
-for each move space `X`, it gives the type of node-local information available
-at a node whose next move lives in `X`.
+For example, node data made of a tag `Tag X` followed by data `Data X tag` that depends on the tag
+has the schema `(TypeTree.Node.Schema.singleton Tag).extend Data`. Its node context is
+`TypeTree.Node.Context.extend Tag Data`. A decoration by that context gives both pieces of data at
+every node as one value.
 
-`TypeTree.Node.Schema` is the structured, telescope-style front-end for building
-such contexts in stages. This follows the use of **contexts** and
-**telescopes** in dependent type theory, where later entries may depend on
-earlier ones, and it also echoes the **schema / instance** split common in
-database theory.
+The rest of the library uses node contexts, not schemas.
+`PFunctor.FreeM.Displayed.Decoration Γ spec` decorates a tree by values in context `Γ`, and
+`Interaction.SyntaxOver`, its functorial refinement `Interaction.ShapeOver` and
+`Interaction.InteractionOver` define syntax and execution over node contexts. Context maps express
+forgetting or repackaging node data explicitly.
 
-References informing this terminology:
-* de Bruijn (1991), telescopes in dependent type theory;
-* Castellan–Clairambault–Dybjer (2020), contexts and types in context via
-  categories with families;
-* Spivak (2012), schemas as structured descriptions whose instances carry data.
+## Main definitions
 
-The rest of the interaction core consumes realized node contexts, not schemas:
-* `PFunctor.FreeM.Displayed.Decoration Γ spec` decorates a protocol tree by concrete values in
-  context `Γ`;
-* `SyntaxOver` and `InteractionOver` define syntax and execution over
-  those realized contexts.
-* `ShapeOver` is the functorial refinement of `SyntaxOver`, used
-  when node objects support generic continuation reindexing.
-* `TypeTree.Node.ContextHom` records structure-preserving maps between realized
-  contexts, so forgetting or repackaging metadata can be expressed explicitly.
-* `TypeTree.Node.Schema.SchemaMap` is the corresponding notion at the schema level: a
-  semantic map between realized contexts presented with their schema sources
-  and targets.
-* `TypeTree.Node.Schema.Prefix` records syntactic schema-prefix inclusions, which
-  induce canonical forgetful maps on realized contexts.
+* `Interaction.TypeTree.Node.Context`: the type of node data at each move space.
+* `Interaction.TypeTree.Node.ContextHom`: a map between node contexts, one function per move
+  space.
+* `Interaction.TypeTree.Node.Context.empty`: the context with no data, for trees without node
+  data.
+* `Interaction.TypeTree.Node.Context.toPFunctor`: the polynomial whose free monad gives
+  `Γ`-decorated trees.
+* `Interaction.TypeTree.Node.Context.extend`: add a field whose type may depend on the data
+  already there.
+* `Interaction.TypeTree.Node.Context.prod`: the product of two contexts with independent data.
+* `Interaction.TypeTree.Node.Schema`: a telescope of fields that presents a node context.
+* `Interaction.TypeTree.Node.Schema.SchemaMap`: a map between the node contexts of two schemas,
+  stated with the schemas as source and target.
+* `Interaction.TypeTree.Node.Schema.Prefix`: one schema is a syntactic prefix of another, which
+  gives a map that forgets the later fields.
 
-Worked example:
-node metadata with a tag `Tag X` followed by dependent data `Data X tag`
-is represented by the schema
-`(TypeTree.Node.Schema.singleton Tag).extend Data`.
-Its realized context is `TypeTree.Node.Context.extend Tag Data`,
-so a decoration by that context provides both pieces of node-local data as one
-semantic object.
+## References
+
+The terms follow de Bruijn (1991) on telescopes in dependent type theory, Castellan, Clairambault
+and Dybjer (2020) on contexts and types in context through categories with families, and Spivak
+[Spi12] on schemas as structured descriptions whose instances carry data. See `REFERENCES.md` for
+[Spi12].
 -/
 
 public section
@@ -116,7 +117,7 @@ shape-forgetful map `Decorated.shape` in `Basic/Decoration.lean`.
 
 This is the polynomial substrate that justifies the `TypeTree`-indexed
 recursion of `PFunctor.FreeM.Displayed.Decoration`: a decorated type tree is a free term
-of this polynomial, and the existing `Decoration Γ tree` is exactly its fiber
+of this polynomial, and `Decoration Γ tree` is exactly its fiber
 over the underlying `tree : TypeTree`.
 -/
 @[expose, reducible]

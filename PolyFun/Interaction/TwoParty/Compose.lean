@@ -19,15 +19,41 @@ public import PolyFun.Interaction.TwoParty.Strategy
 /-!
 # Composing two-party protocols
 
-Role-aware composition of strategies and counterparts along `PFunctor.FreeM.append`,
-`TypeTree.replicate`, and `TypeTree.stateChain`. Each combinator dispatches on the role at
-each node (sending or receiving) to compose the two-party strategies correctly.
+This file composes focal strategies and counterparts along `PFunctor.FreeM.append`,
+`TypeTree.replicate` and `TypeTree.stateChain`. Each combinator inspects the role at each node,
+sender or receiver, to decide which participant produces the move. The execution theorems say
+that, in a lawful monad, running a composed pair equals running the prefix and then the suffix.
+When the focal suffix constructor has effects, they need the stronger `LawfulCommMonad`.
 
-For binary composition, `StrategyOver.TwoParty.Focal.comp` and
-`StrategyOver.TwoParty.Counterpart.append` use `PFunctor.FreeM.Path.LiftAppend`
-for the output type (factored form). The flat variants (`compFlat`,
-`StrategyOver.TwoParty.Counterpart.appendFlat`) take a single output
-family on the combined path.
+## Main definitions
+
+* `Interaction.StrategyOver.TwoParty.Focal.comp`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.append`: binary composition with the output
+  given in factored form through `PFunctor.FreeM.Path.LiftAppend`.
+* `Interaction.StrategyOver.TwoParty.Focal.compFlat`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.appendFlat`: binary composition with one
+  output family on the combined path.
+* `Interaction.StrategyOver.TwoParty.Focal.splitPrefix`: the first-phase strategy of a strategy
+  on a composed tree.
+* `Interaction.StrategyOver.TwoParty.Focal.iterate`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.iterate`: `n`-fold iteration on
+  `spec.replicate n`.
+* `Interaction.StrategyOver.TwoParty.Focal.stateChainComp`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.stateChainComp`: composition along a state
+  chain.
+* `Interaction.TwoParty.LawfulCommMonad`: a lawful monad whose independent effects commute.
+
+## Main statements
+
+* `Interaction.TwoParty.run_compFlat_appendFlat_pure`: running a flat composition whose
+  continuation is pure equals running the prefix and then the suffix, in any lawful monad.
+* `Interaction.TwoParty.run_compFlat_appendFlat`: the same factorization for an effectful
+  continuation, in a `LawfulCommMonad`.
+* `Interaction.TwoParty.run_comp_append`: the same factorization for the factored composition,
+  with outputs transported by `packAppend`.
+* `Interaction.StrategyOver.TwoParty.Focal.comp_eq_compFlat_mapOutput`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput`: the factored
+  compositions are the flat ones followed by an output map.
 -/
 
 public section
@@ -47,13 +73,14 @@ strategy family there. `implicit_reducible` (unlike `reducible`) stays
 invisible to simp validation and instance search. -/
 attribute [local implicit_reducible] run InteractionOver.runTypeTree
 
-/-- A lawful monad whose independent effects may be swapped.
+/-- A lawful monad whose independent effects may be swapped: running `ma` and then `mb` gives
+the same result as running `mb` and then `ma`.
 
-This is the exact extra structure needed for the sequential-composition
-execution theorems once both sides may perform effects after a sender move is
-observed: the composed prover may prepare suffix state before the counterpart
-finishes its sender-side observation, so proving the usual factorization law
-requires commuting those independent effects. -/
+The execution theorems `run_compFlat_appendFlat` and `run_comp_append` need this law, because
+both participants may run effects after a sender move is observed. The composed focal strategy
+may prepare its suffix strategy before the counterpart finishes observing the sender move.
+Proving that the run factors into a prefix run and a suffix run requires commuting these two
+independent effects. -/
 class LawfulCommMonad (m : Type u → Type u) [Monad m] extends LawfulMonad m where
   bind_comm :
     {α β γ : Type u} →
@@ -467,7 +494,8 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Focal.comp_eq_compFlat_mapOutpu
       exact comp_eq_compFlat_mapOutput next (fun p o => f ⟨x, p⟩ o)
 
 /-- Executing a flat composed strategy/counterpart factors into first executing
-the prefix interaction and then executing the suffix continuation. -/
+the prefix interaction and then executing the suffix continuation. This version takes a pure
+continuation `f` and holds in any lawful monad. -/
 theorem run_compFlat_appendFlat_pure
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     {s₁ : TypeTree} {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}
@@ -636,7 +664,8 @@ theorem run_compFlat_appendFlat_pure
   simpa [monad_norm] using go s₁ r₁ strat₁ f cpt₁ cpt₂ pure
 
 /-- Executing a flat composed strategy/counterpart factors into first executing
-the prefix interaction and then executing the suffix continuation. -/
+the prefix interaction and then executing the suffix continuation. This version takes an
+effectful continuation `f` and needs a `LawfulCommMonad`. -/
 theorem run_compFlat_appendFlat
     {m : Type u → Type u} [Monad m] [LawfulCommMonad m]
     {s₁ : TypeTree} {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}
@@ -986,8 +1015,8 @@ theorem run_compFlat_appendFlat
 
 /-- Executing a factored composed strategy/counterpart (using `comp` and
 `StrategyOver.TwoParty.Counterpart.append`) factors into first executing the
-prefix interaction and then
-executing the suffix continuation. Outputs are transported via `packAppend`. -/
+prefix interaction and then executing the suffix continuation. Outputs are transported via
+`packAppend`. -/
 theorem run_comp_append
     {m : Type u → Type u} [Monad m] [LawfulCommMonad m]
     {s₁ : TypeTree} {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}

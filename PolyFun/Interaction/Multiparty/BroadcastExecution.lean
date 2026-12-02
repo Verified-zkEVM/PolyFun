@@ -23,9 +23,10 @@ are therefore its `Broadcast.Strategy` endpoints for the resolver `view · me`
 that identification. `deterministic` is the one-step law in which the owner's pick is the move
 and every other party follows it.
 
-A deterministic `TypeTree.Sampler` chooses a move at every node, so it is a pure strategy
-profile. `project` gives each party its share: the sampler's move and the continuation below
-it at the party's own nodes, and the sampler's continuations after every move elsewhere.
+A deterministic sampler `TypeTree.Sampler Id spec` chooses a move at every node. It is
+therefore a pure strategy profile. `project` gives each party its share: the sampler's move and the
+continuation below it at the party's own nodes, and the sampler's continuations after every move
+elsewhere.
 `run_project` shows that running every party's share reproduces `TypeTree.samplePath`. This is
 the deterministic, single-run case of endpoint projection for choreographies: one resolved
 profile splits into one endpoint per party, and together the endpoints play the same path.
@@ -39,6 +40,23 @@ moves.
 equality, and `deterministic` and `project` are stated for it. For a concrete party type, a
 resolver written by pattern matching keeps endpoint types definitionally transparent, as the
 examples in `PolyFunTest/Interaction/Multiparty/Examples.lean` show.
+
+## Main definitions
+
+* `Interaction.Multiparty.Broadcast.view`: the view of a party at a node: it picks the move at its
+  own nodes and observes it elsewhere.
+* `Interaction.Multiparty.Broadcast.syntaxOver`: the local syntax of all parties in the broadcast
+  model.
+* `Interaction.Multiparty.Broadcast.deterministic`: the one-step law in `Id` in which the owner's
+  pick is the move.
+* `Interaction.Multiparty.Broadcast.project`: a party's share of a deterministic sampler.
+
+## Main statements
+
+* `Interaction.Multiparty.Broadcast.strategyOver_syntaxOver`: a party's strategies under
+  `syntaxOver` are its `Broadcast.Strategy` strategies for the resolver `view · me`.
+* `Interaction.Multiparty.Broadcast.run_project`: running every party's share of a deterministic
+  sampler reproduces the sampler's path.
 -/
 
 public section

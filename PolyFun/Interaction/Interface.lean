@@ -14,65 +14,65 @@ public import Batteries.Tactic.Lint
 /-!
 # Typed interfaces and directed boundaries
 
-This module supplies the interface vocabulary shared by execution networks and open systems.
+An interface says which messages may cross the boundary of a component: a type of ports, and for
+each port a type of messages. A directed boundary pairs the interface of incoming traffic with the
+interface of outgoing traffic. This file gives the vocabulary of interfaces and boundaries that
+execution networks (`Interaction.Execution`) use for packet routing and that open systems
+(`Interaction.Open`) use for open composition and plugging. An
+`Interaction.Concurrent.ProcessOver` describes a closed process whose step protocols live inside
+the system. Interaction with an environment uses typed boundaries to describe what traffic may
+enter a component, what traffic may leave it, and how open boundaries compose.
 
-`ProcessOver` describes closed residual processes whose step protocols live
-inside the system. Interaction with an environment uses typed boundaries to
-describe:
+Interfaces and their maps reuse `PFunctor`, charts and lenses. The most important distinction in
+this file is between two kinds of map:
 
-* what traffic may enter a component,
-* what traffic may leave it, and
-* how such open boundaries compose.
+* `Interface.Hom` (a chart) acts on packets that have already been produced. It pushes traffic
+  forward.
+* `Interface.QueryHom` (a lens) acts on one-step queries that are still waiting for a response. It
+  retargets the query and pulls the eventual response back.
 
-Interfaces and their morphisms reuse `PFunctor`, charts, and lenses. Directed
-boundaries package input and output interfaces with their corresponding variance.
+The composition product is functorial only for `QueryHom`, not for `Hom`, because the map on
+messages must be contravariant.
 
-* `Interface` is `PFunctor`, with interaction-facing accessors `I.port` and
-  `I.message a` for the raw polynomial fields `A` and `B a`.
-* `Interface.Packet I` is one concrete boundary message on interface `I`.
-* `Interface.Hom I J` is `PFunctor.Chart I J` (forward packet transport,
-  covariant on both components).
-* `Interface.QueryHom I J` is `PFunctor.Lens I J` (query retargeting with
-  response pullback, contravariant on the fibre).
-* `Interface.Equiv I J` is the chart-level interface isomorphism.
-* `Interface.comp I J` is the composition monoidal product on polynomial
-  functors (`PFunctor.comp`), modelling sequential dependence where one
-  interface's response determines the next interface's port.
-* `Interface.compUnit` is the composition unit (the identity polynomial
-  functor: one port, one message).
-* `PortBoundary` is a directed pair of input and output interfaces.
-* `PortBoundary.swap`, `tensor`, `empty`, and `PortBoundary.Hom` are the
-  basic operations for open composition.
+## Main definitions
 
-The most important distinction in this file is:
+* `Interaction.Interface`: an interface, which is a `PFunctor` with the accessors
+  `Interaction.Interface.port` and `Interaction.Interface.message` for its fields `A` and `B a`.
+* `Interaction.Interface.Packet`: one concrete message on a port of an interface.
+* `Interaction.Interface.Query`: a one-step query on an interface, with a continuation.
+* `Interaction.Interface.Hom`: a chart, which transports packets forward and is covariant on both
+  components.
+* `Interaction.Interface.QueryHom`: a lens, which retargets queries and pulls responses back, and
+  is contravariant on messages.
+* `Interaction.Interface.Equiv`: an interface isomorphism, an equivalence of ports together with
+  an equivalence of messages over each port (`PFunctor.Equiv`).
+* `Interaction.Interface.RoutedPacket`: a packet together with the identity of its sender.
+* `Interaction.Interface.sum`, `Interaction.Interface.empty`: the disjoint sum of interfaces and
+  its unit.
+* `Interaction.Interface.comp`, `Interaction.Interface.compUnit`: the composition product of
+  polynomial functors, which models sequential dependence where the response on one interface
+  selects the port of the next, and its unit with one port and one message.
+* `Interaction.PortBoundary`: a directed pair of an input and an output interface.
+* `Interaction.PortBoundary.swap`, `Interaction.PortBoundary.tensor`,
+  `Interaction.PortBoundary.empty`: the basic operations of open composition.
+* `Interaction.PortBoundary.Hom`: a boundary adaptation, contravariant on inputs and covariant on
+  outputs.
+* `Interaction.PortBoundary.Equiv`: a boundary isomorphism that respects the direction of each
+  side.
 
-* `Hom` acts on packets that have already been produced.
-* `QueryHom` acts on one-step observations / queries that are still waiting
-  for a response.
+## Implementation notes
 
-So `Hom` pushes traffic forward, while `QueryHom` retargets an interaction and
-pulls the eventual response back.
-The composition product is only functorial for `QueryHom` (lenses), not for
-`Hom` (charts), because the fibre-level map must be contravariant.
-
-Interface and boundary isomorphisms are bundled as:
-
-* `Interface.Equiv` for interface isomorphisms, and
-* `PortBoundary.Equiv` for the corresponding variance-aware isomorphisms of
-  directed open boundaries.
-
-These structures are the starting point for expressing tensor unit,
-associativity, and symmetry at the boundary level without hard-coding more
-primitive operations into `OpenTheory`.
-
-The `Interaction.Open` layer uses these boundaries for open composition and
-plugging; `Interaction.Execution` uses them for packet routing and execution.
+`Interface.Equiv` and `PortBoundary.Equiv` express the tensor unit, associativity and symmetry at
+the boundary level. `Interaction.Open.OpenTheory` therefore needs no further primitive
+operations for them.
 
 ## References
 
-* Niu, Spivak (2024), Polynomial Functors: A Mathematical Theory of
-  Interaction — the composition product, charts, lenses, and monoidal
-  structures on polynomial functors used throughout this file
+* Niu and Spivak [NS24], *Polynomial Functors: A Mathematical Theory of Interaction*: the
+  composition product, charts, lenses and monoidal structures on polynomial functors used in this
+  file.
+
+See `REFERENCES.md`.
 -/
 
 public section
@@ -131,7 +131,7 @@ interface `I`.
 
 Unlike `Packet I`, which is just a concrete boundary message, `Query I α`
 already stores a continuation returning values of type `α`.
-So `Query` is the right bridge back to the existing `PFunctor` / oracle world:
+So `Query` is the bridge back to computations over `PFunctor`:
 it does not represent traffic that has already happened, but a one-step
 interaction that is still waiting for a response.
 
@@ -162,8 +162,8 @@ In more operational terms, `Hom` answers the question:
 > packet on interface `J`?
 
 So `Hom` is the structural notion of interface adaptation used for concrete
-boundary traffic. When later layers need continuation-preserving interface
-maps, they should use `QueryHom` instead.
+boundary traffic. Interface maps that must preserve continuations use `QueryHom`
+instead.
 -/
 abbrev Hom (I : Interface.{uA, uB}) (J : Interface.{vA, vB}) := PFunctor.Chart I J
 
@@ -174,7 +174,7 @@ Unlike a plain `Hom`, which only translates packets forward, an
 `Interface.Equiv` records an actual equivalence of ports together with an
 equivalence of messages over each translated port.
 
-This is intentionally based on the existing `PFunctor.Equiv` representation
+This is intentionally based on the `PFunctor.Equiv` representation
 rather than on chart isomorphisms. For the boundary layer, the stronger
 structural equivalence is more convenient: the standard coproduct and tensor
 coherence facts already live at this level, and packet/query translations can
@@ -200,9 +200,9 @@ In more operational terms, `QueryHom` answers the question:
 So charts are the right notion for concrete packets, while query homs are the
 right notion for one-step interactive behavior. This is why the message map in
 `QueryHom` goes in the opposite direction from `Hom`: queries move outward, but
-their responses must be pulled back. The same underlying representation is
-still `PFunctor.Lens`; the new name is only there to make the interaction-level
-role of the abstraction immediately legible.
+their responses must be pulled back. The underlying representation is
+`PFunctor.Lens`; the name `QueryHom` only makes the role of the abstraction in
+interactions legible.
 -/
 abbrev QueryHom (I : Interface.{uA, uB}) (J : Interface.{vA, vB}) := PFunctor.Lens I J
 
@@ -290,10 +290,9 @@ that machine's identity. After the packet has been routed through several
 composition layers, `sender` still refers to the *original* emitter, not
 to whichever intermediate node the packet most recently passed through.
 
-`RoutedPacket` is purely additive over the existing `Packet` definition:
-all framework primitives that already operate on `Packet I` continue to
-do so. Only consumers that need access control or sender-aware dispatch
-opt into `RoutedPacket I M`.
+`RoutedPacket` adds the sender to `Packet` and changes nothing else:
+operations on `Packet I` keep that type. Only code that needs access control
+or sender-aware dispatch uses `RoutedPacket I M`.
 -/
 structure RoutedPacket (I : Interface.{uA, uB}) (M : Type wA) : Type (max uA uB wA) where
   /-- The identity of the party that originated the packet. -/
@@ -485,13 +484,13 @@ A packet on `sum Σ Τ` is either:
 * a packet on `Σ`, tagged by `Sum.inl`, or
 * a packet on `Τ`, tagged by `Sum.inr`.
 
-This is the structural operation used later for side-by-side composition of
-open boundaries.
+This is the structural operation for side-by-side composition of open
+boundaries.
 
 This is just the ordinary coproduct of polynomial functors. To keep the
 representation definitionally simple, both sides share the same message
-universe. That is already the regime used by the current open-composition
-layer, so no extra universe-lifting machinery is needed here.
+universe. The open-composition layer also works with one message universe for
+both sides, and no universe lifting is needed here.
 -/
 abbrev sum (I : Interface.{uA, uB}) (J : Interface.{vA, uB}) : Interface.{max uA vA, uB} := I + J
 
@@ -663,7 +662,7 @@ end Equiv
 
 /--
 Composition product of interfaces (the composition monoidal product on
-polynomial functors; see Niu–Spivak 2024).
+polynomial functors; see Niu and Spivak [NS24] in `REFERENCES.md`).
 
 A position of `comp I J` is a pair of:
 
@@ -734,8 +733,8 @@ end Interface
 * `In` is the interface of packets accepted from the outside.
 * `Out` is the interface of packets emitted to the outside.
 
-The direction matters: later plugging and contextual composition should not
-identify incoming and outgoing traffic.
+The direction matters: plugging and contextual composition must not identify
+incoming and outgoing traffic.
 -/
 structure PortBoundary where
   /-- The interface of packets accepted from the outside. -/
@@ -778,13 +777,12 @@ to boundary `Δ₂`.
 
 The variance matches the operational reading:
 
-* inputs are **contravariant**: a consumer of `Δ₂.In` can be fed by packets
-  from `Δ₁.In` only if we know how to translate `Δ₂`-inputs back into
-  `Δ₁`-inputs;
+* inputs are **contravariant**: `onIn` translates packets arriving on `Δ₂.In`
+  back into packets on `Δ₁.In`, which the component accepts;
 * outputs are **covariant**: packets produced on `Δ₁.Out` are translated
   forward into `Δ₂.Out`.
 
-This is the boundary-level notion later used for interface adaptation and
+This is the boundary-level notion of interface adaptation and
 structural plugging.
 -/
 structure Hom (Δ₁ Δ₂ : PortBoundary) where

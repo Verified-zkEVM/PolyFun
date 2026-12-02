@@ -14,6 +14,17 @@ public import PolyFun.PFunctor.Free.Replicate
 
 Each round uses the same source tree. The participants thread their own state through
 terminal outputs; runtime challenge history can be stored in that state without affecting shape.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.Focal.iterate`, `Interaction.TwoParty.Lens.Counterpart.iterate`:
+  repeat one round `n` times on `FreeM.replicate PUnit.unit s n`, threading a state.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.run_iterate_zero`, `Interaction.TwoParty.Lens.run_iterate_succ`:
+  running zero rounds returns the initial states, and running `n + 1` rounds runs the first
+  round and then the other `n`.
 -/
 
 public section

@@ -9,57 +9,59 @@ module
 public import PolyFun.Interaction.Multiparty.Profile
 
 /-!
-# Observation-form profiles for compositional reasoning about disclosure
+# Observation profiles for compositional reasoning about disclosure
 
-This file is the kernel-form analogue of `Multiparty/Profile.lean`. It
-packages the **maximally general single-projection** form of a per-party
-local-view decoration as a node context, and exposes the pointwise lift of
-`Multiparty.Observation`'s information-lattice algebra to per-party profiles.
+An observation profile gives every party its own observation kernel of a node. It is the kernel
+form of the view profiles of `PolyFun/Interaction/Multiparty/Profile.lean`: a node context whose
+value at move space `X` is `Party → Observation X`. Profiles inherit the information lattice of
+`Multiparty.Observation` pointwise, which supports compositional reasoning about what each party
+observes.
 
-The motivation is **compositional reasoning about observation**:
+The two forms serve different purposes:
 
-* `ViewMode X` (the four-mode enumeration) is the operationally convenient
-  form, with `rfl`-reducing `Action` shapes per pattern; it is the right
-  input to `Profile.Strategy`.
-* `Observation X = Σ Obs : Type u, X → Obs` is the semantically universal
-  form, and the natural carrier for an algebra of observations: refinement
-  is a Σ-factorization, coalition combination is a Σ-product, and
-  corruption-indexed observation policies naturally produce
-  `Observation`-valued maps `mode → party → Observation`.
+* `ViewMode X`, with four modes, is the operationally convenient form: its `Action` types reduce
+  by `rfl` for each pattern, and it is the input to `Profile.Strategy`.
+* `Observation X = Σ Obs : Type u, X → Obs` is the universal form, and carries an algebra of
+  observations: refinement is a factorization, combining the views of a coalition is a product,
+  and observation policies indexed by corruption modes produce maps
+  `mode → party → Observation`.
 
-`ObservationProfile.toViewProfile` lifts an observation profile back into a
-`ViewProfile` via the universal `.react` constructor (`Observation.toViewMode`)
-so that the existing `Profile.Strategy` pipeline can consume observation
-profiles unchanged at the cost of dropping the operational `.pick` /
-`.observe` / `.hidden` shapes. For mixed protocols where some parties want
-those operational shapes, prefer building `ViewProfile`s directly and using
-`ObservationProfile` only where the kernel algebra is needed.
+`ObservationProfile.toViewProfile` turns an observation profile into a `ViewProfile` through the
+universal `.react` constructor (`Observation.toViewMode`). With it, `Profile.Strategy` accepts
+observation profiles unchanged. The conversion drops the operational `.pick`, `.observe` and
+`.hidden` shapes. For protocols where some parties need those shapes, build `ViewProfile`s
+directly and use `ObservationProfile` only where the kernel algebra is needed.
 
-## Pointwise information lattice
+## Main definitions
 
-Because `Observation X` carries Mathlib's `Top`, `Bot`, `LE`, `Preorder`,
-`OrderTop`, `OrderBot`, and `Max` instances (see `Multiparty/Observation.lean`),
-the per-party profile type `Party → Observation X` automatically inherits
-them pointwise via `Pi.preorder`, `Pi.instOrderTop`, `Pi.instOrderBot`, and
-the pointwise `Max` instance. Concretely:
+* `Interaction.Multiparty.Profile.ObservationProfile`: the node context that assigns every party
+  an observation kernel.
+* `Interaction.Multiparty.Profile.ObservationProfile.toViewProfile`: the view profile with the
+  `react` view of each party's kernel.
 
-* `(⊤ : ObservationProfile Party X)` is the all-`Observation.top` profile
-  (every party sees the entire move; top of the pointwise lattice);
-* `(⊥ : ObservationProfile Party X)` is the all-`Observation.bot` profile
-  (every party sees nothing; bottom);
-* `k₁ ≤ k₂` means "`k₁` is no more revealing than `k₂` at every party"
-  (`∀ p, (k₁ p).Refines (k₂ p)` by `Pi.le_def`);
-* `k₁ ⊔ k₂` is the pointwise Σ-product, the **join**: each party gets the
-  joint observation of `k₁ p` and `k₂ p`;
-* `bot_le` and `le_top` come for free from the lifted `OrderBot` / `OrderTop`.
+## Implementation notes
 
-Per-party `Refines` is also still available as `(k₁ p).Refines (k₂ p)` for
-explicit reasoning.
+`Observation X` has Mathlib's `Top`, `Bot`, `LE`, `Preorder`, `OrderTop`, `OrderBot` and `Max`
+instances (see `PolyFun/Interaction/Multiparty/Observation.lean`). The profile type
+`Party → Observation X` inherits them pointwise through `Pi.preorder`, `Pi.instOrderTop`,
+`Pi.instOrderBot` and the pointwise `Max` instance:
 
-The dual meet (greatest common reduction) is not provided here for the same
-reason as in `Multiparty/Observation.lean`: it requires quotienting `X` by
-the joint indistinguishability relation, and the underlying `Refines` is
-only a preorder (not antisymmetric).
+* `(⊤ : ObservationProfile Party X)` is the profile in which every party has `Observation.top`
+  and sees the whole move;
+* `(⊥ : ObservationProfile Party X)` is the profile in which every party has `Observation.bot`
+  and sees nothing;
+* `k₁ ≤ k₂` means that `k₁` is no more revealing than `k₂` at every party
+  (`∀ p, (k₁ p).Refines (k₂ p)`, by `Pi.le_def`);
+* `k₁ ⊔ k₂` is the pointwise product, the join: each party gets the joint observation of `k₁ p`
+  and `k₂ p`;
+* `bot_le` and `le_top` follow from the pointwise `OrderBot` and `OrderTop` instances.
+
+Per-party refinement can also be stated directly as `(k₁ p).Refines (k₂ p)`.
+
+The dual meet is not provided, for the same reason as in
+`PolyFun/Interaction/Multiparty/Observation.lean`: it requires quotienting `X` by the
+equivalence relation generated by the two indistinguishability relations, and `Refines` is only a
+preorder, not antisymmetric.
 -/
 
 public section
@@ -110,7 +112,7 @@ Caveat: this lifting forgets the operational `.pick` / `.observe` /
 genuinely have the `Σ-of-X` (pick) or function-from-X (observe) shape,
 either build a mixed profile that uses `ViewMode` directly for those
 parties, or compose the observation profile with a separate operational
-decoration downstream.
+decoration.
 -/
 @[expose]
 def toViewProfile (k : ObservationProfile Party X) : ViewProfile Party X :=
