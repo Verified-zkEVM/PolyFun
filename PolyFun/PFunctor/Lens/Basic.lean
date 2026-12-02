@@ -295,7 +295,7 @@ def sumPair {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} {R : PFunctor.
     | .inl pa => l₁.toFunB pa
     | .inr qa => l₂.toFunB qa
 
-/-- Parallel application of lenses for coproduct `l₁ ⊎ l₂ : P + Q → R + W` -/
+/-- Parallel application of lenses for coproduct `l₁ ⊎ₗ l₂ : P + Q → R + W` -/
 def sumMap {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₁}} {R : PFunctor.{uA₃, uB₃}}
     {W : PFunctor.{uA₄, uB₃}} (l₁ : Lens P R) (l₂ : Lens Q W) :
     Lens.{max uA₁ uA₂, uB₁, max uA₃ uA₄, uB₃} (P + Q) (R + W) :=
@@ -677,7 +677,7 @@ def prodCoprodDistrib :
   left_inv := by ext ⟨_, qr⟩ <;> cases qr <;> rfl
   right_inv := by ext pqpr <;> cases pqpr <;> rfl
 
-/-- Right distributive law for coproduct over product -/
+/-- Right distributive law for product over coproduct -/
 def sumProdDistrib :
     Lens.Equiv.{max uA₁ uA₂ uA₃, max uB₁ uB₂, max uA₁ uA₂ uA₃, max uB₁ uB₂}
       ((Q + R) * P) ((Q * P) + (R * P)) where

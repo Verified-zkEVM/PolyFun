@@ -29,12 +29,12 @@ category that is isomorphic to the arrow category `Set^→` (squares
 | Coproduct    | `+`                                      | `+` (same)                       |
 | Product      | `*` (positions ×, directions ⊕)          | `⊗` (positions ×, directions ×)  |
 | Terminal     | `1` (positions = 1, no directions)       | `y = y` (positions = 1, dir = 1) |
-| Composition  | `compMap` is natural                     | `compMap` is **not** natural     |
+| Composition  | `compMap` is natural                     | none                             |
 | Sigma        | `sigmaExists`, `sigmaMap`                | `sigmaExists`, `sigmaMap`        |
 | Pi           | `piForall`, `piMap`                      | only `piMap`                     |
 
 The operations missing from charts (`compMap`, `piForall`, projections from
-`*`, `sigmaForall`) all require contravariance and so are intrinsically
+`*`) all require contravariance and so are intrinsically
 lens-side. What charts do have, they have cleanly: `+` is the coproduct
 with `inl`/`inr`/`sumPair`, and `⊗` is the categorical product with
 `fst`/`snd`/`tensorPair`.
@@ -42,9 +42,8 @@ with `inl`/`inr`/`sumPair`, and `⊗` is the categorical product with
 ## Layout
 
 This file mirrors `PolyFun/PFunctor/Lens/Basic.lean` for ease of
-cross-reference. Each section header that overlaps with `Lens` is named
-identically; the chart-specific sections (`Tensor` for the categorical
-product, `Prod` for the polynomial product) are documented inline.
+cross-reference. The sections on `⊗`, the categorical product of charts, and
+on `*`, the polynomial product, are documented inline.
 
 ## Downstream consumers
 
@@ -601,7 +600,7 @@ end Tensor
 
 Even though `*` is *not* the categorical product in the chart category, it
 is still a functor and admits coherent equivalences (commutativity,
-associativity, units, zeros, congruence, distributivity over `+`). These
+associativity, zeros, congruence, distributivity over `+`). These
 mirror the `PFunctor.Equiv.prod*` lemmas. -/
 
 section Prod

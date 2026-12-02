@@ -415,7 +415,7 @@ theorem positionAt_child {t : M P} (direction : P.B (M.head t))
     positionAt (.child direction next) = positionAt next :=
   rfl
 
-/-- `initial ≤ vertex` means that `vertex` is obtained by appending a residual
+/-- `IsPrefix initial vertex` means that `vertex` is obtained by appending a residual
 vertex to `initial`. -/
 def IsPrefix {t : M P} (initial vertex : Vertex t) : Prop :=
   ∃ suffix : Vertex (subtree initial), append initial suffix = vertex

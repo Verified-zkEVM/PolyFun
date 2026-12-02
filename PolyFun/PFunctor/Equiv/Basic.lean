@@ -10,7 +10,9 @@ public import PolyFun.PFunctor.Basic
 /-!
 # Equivalences of Polynomial Functors
 
-This file defines equivalences between polynomial functors and proves basic properties about them.
+This file gives canonical equivalences between polynomial functors and proves basic properties
+about them. The structure `PFunctor.Equiv`, its notation `≃ₚ`, and `PFunctor.Equiv.refl`,
+`PFunctor.Equiv.symm` and `PFunctor.Equiv.trans` are defined in `PolyFun/PFunctor/Basic.lean`.
 
 An equivalence between two polynomial functors `P` and `Q`, written `P ≃ₚ Q`, is given by an
 equivalence of the `A` types and an equivalence between the `B` types for each `a : A`.
@@ -25,12 +27,6 @@ We provide various canonical equivalences for operations on polynomial functors,
 
 ## Main definitions
 
-- `PFunctor.Equiv`: An equivalence between two polynomial functors
-- `≃ₚ`: Notation for polynomial functor equivalences
-
-## Main results
-
-- Basic equivalence properties: reflexivity, symmetry, transitivity
 - Canonical equivalences for sum, product, and other constructions on polynomial functors
 -/
 
@@ -159,7 +155,7 @@ def prodProdProdComm :
   equivA := _root_.Equiv.prodProdProdComm P.A Q.A R.A S.A
   equivB := fun a => _root_.Equiv.sumSumSumComm (P.B a.1.1) (Q.B a.1.2) (R.B a.2.1) (S.B a.2.2)
 
-/-- Sum distributes over product: `(P + Q) * R ≃ₚ (P * R) + (Q * R)` -/
+/-- Product distributes over sum on the right: `(P + Q) * R ≃ₚ (P * R) + (Q * R)` -/
 def sumProdDistrib (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₁}) (R : PFunctor.{uA₃, uB₂}) :
     ((P + Q) * R : PFunctor.{max uA₁ uA₂ uA₃, max uB₁ uB₂}) ≃ₚ
     ((P * R) + (Q * R) : PFunctor.{max uA₁ uA₂ uA₃, max uB₁ uB₂}) where
@@ -211,7 +207,7 @@ def emptySigma [inst : IsEmpty I] : sigma F ≃ₚ 0 where
   equivA := Equiv.equivPEmpty _
   equivB := fun a => inst.elim a.1
 
-/-- Sigma over a subsingleton index type is the single functor `F default`. -/
+/-- Sigma over an index type with exactly one element is the single functor `F default`. -/
 def uniqueSigma [Unique I] : sigma F ≃ₚ F default where
   equivA := _root_.Equiv.uniqueSigma _
   equivB := fun ⟨i, a⟩ => by
@@ -224,7 +220,7 @@ def punitSigma {F : PUnit → PFunctor.{uA, uB}} : sigma F ≃ₚ F PUnit.unit w
   equivA := _root_.Equiv.uniqueSigma _
   equivB := fun ⟨i, a⟩ => by cases i; exact _root_.Equiv.refl _
 
-/-- Left distributivity of sum over sigma. -/
+/-- Left distributivity of sum over sigma, for an index type with exactly one element. -/
 def sumSigmaDistrib (F : I → PFunctor.{uA₂, uB₁}) [Unique I] :
     (P + sigma F : PFunctor.{max uA₁ uA₂ v, uB₁}) ≃ₚ
     sigma (fun i => (P + F i : PFunctor.{max uA₁ uA₂, uB₁})) where
@@ -244,7 +240,7 @@ def sumSigmaDistrib (F : I → PFunctor.{uA₂, uB₁}) [Unique I] :
   }
   equivB := fun a => by rcases a with pa | ⟨i, fa⟩ <;> exact _root_.Equiv.refl _
 
-/-- Right distributivity of sum over sigma. -/
+/-- Right distributivity of sum over sigma, for an index type with exactly one element. -/
 def sigmaSumDistrib (F : I → PFunctor.{uA₂, uB₁}) [Unique I] :
     (sigma F + P : PFunctor.{max uA₁ uA₂ v, uB₁}) ≃ₚ
     sigma (fun i => (F i + P : PFunctor.{max uA₁ uA₂, uB₁})) where
@@ -489,7 +485,7 @@ def tensorTensorTensorComm :
   equivA := _root_.Equiv.prodProdProdComm P.A Q.A R.A S.A
   equivB := fun a => _root_.Equiv.prodProdProdComm (P.B a.1.1) (Q.B a.1.2) (R.B a.2.1) (S.B a.2.2)
 
-/-- Sum distributes over tensor product: `(P + Q) ⊗ R ≃ₚ (P ⊗ R) + (Q ⊗ R)` -/
+/-- Tensor product distributes over sum on the right: `(P + Q) ⊗ R ≃ₚ (P ⊗ R) + (Q ⊗ R)` -/
 def sumTensorDistrib (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₁}) (R : PFunctor.{uA₃, uB₂}) :
     ((P + Q : PFunctor.{max uA₁ uA₂, uB₁}) ⊗ R) ≃ₚ
     ((P ⊗ R) + (Q ⊗ R) : PFunctor.{max uA₁ uA₂ uA₃, max uB₁ uB₂}) where

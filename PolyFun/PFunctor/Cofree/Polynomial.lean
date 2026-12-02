@@ -14,7 +14,8 @@ public import PolyFun.PFunctor.M.Vertex
 
 For a polynomial `P`, `CofreeP P` has potentially infinite `P`-trees as
 positions and finite rooted vertices of each tree as directions.  Labelling
-every finite vertex by `y` recovers the ordinary cofree comonad `CofreeC P y`.
+every finite vertex by an element of a type `α` gives the ordinary cofree
+comonad `CofreeC P α` (`PFunctor.CofreeP.objEquiv`).
 
 This is the direct M-type presentation of the cofree polynomial comonoid from
 Niu–Spivak, Chapter 8 (Definition 8.2, Exercise 8.16, Propositions 8.18 and

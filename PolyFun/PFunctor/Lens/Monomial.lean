@@ -13,11 +13,10 @@ public import PolyFun.PFunctor.Lens.Basic
 
 A lens `A y^ B ⇆ C y^ D` is a forward map `A → C` on positions together with a backward map
 `A → D → B` on directions that may consult the source position. Such lenses transport the
-inputs and outputs of an interface: they are the context lenses that lift a proof system from
-an inner to an outer statement type, and the wrappers that reinterpret a dynamical system's
-inputs and outputs. `Lens.ofMonomial` packages the two maps, `monomialMapFst` changes positions
-only, and `monomialMapSnd` changes directions only; every monomial lens factors as one of each
-(`ofMonomial_eq_comp`).
+inputs and outputs of an interface, for example the wrappers that reinterpret a dynamical
+system's inputs and outputs. `Lens.ofMonomial` packages the two maps, `monomialMapFst` changes
+positions only, and `monomialMapSnd` changes directions only; every monomial lens factors as
+one of each (`ofMonomial_eq_comp`).
 -/
 
 @[expose] public section

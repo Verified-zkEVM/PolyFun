@@ -38,10 +38,6 @@ is the intersection of the two: `toFunA` is a bijection AND every
 `toFunB a` is a bijection. Thus *every* `Equiv` is cartesian, but a
 cartesian lens whose position map is not a bijection (e.g.
 `Lens.inl : Lens P (P + Q)`) is not an `Equiv`.
-
-In VCVio, `LawfulSubSpec` supplies a bijective backward map at each query.
-Its underlying lens is therefore cartesian, so the uniform distribution on
-each finite response type pulls back to the uniform distribution on the source responses.
 -/
 
 @[expose] public section
@@ -83,8 +79,8 @@ end IsCartesian
 /-! ## Cartesianness of canonical lens constructors
 
 Most "embedding-shaped" lenses produced by the lens algebra are cartesian.
-We collect the witnesses here so that downstream classes (notably
-`LawfulSubSpec`) can be discharged uniformly. -/
+We collect the witnesses here as instances, which typeclass search uses to prove
+that lenses built from these constructors are cartesian. -/
 
 namespace IsCartesian
 
@@ -156,8 +152,7 @@ end IsCartesian
 
 The natural inclusion of the `j`-th summand into a `sigma`: the unique
 lens whose forward action picks the `j`-th tag and whose backward action
-is the identity on directions. This is the `Lens` whose corresponding
-`MonadLift` underlies `OracleSpec.subSpec_sigma`. -/
+is the identity on directions. -/
 
 /-- Lens injection `Lens (F j) (sigma F)` for a fixed index `j : I`. -/
 def sigmaInj {I : Type v} {F : I → PFunctor.{uA, uB}} (j : I) :

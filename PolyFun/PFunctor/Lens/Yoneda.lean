@@ -28,8 +28,9 @@ transformations between these actions (Niu–Spivak §1.1, §2.1, §3.1–§3.7)
   functorial (`Lens.mapObj_id`, `Lens.mapObj_comp`).
 
 `Lens` is the carrier of this data: a natural family of maps arriving from elsewhere is
-converted once with `Lens.ofNatural`. Every round trip holds by `rfl` except
-`mapObj_ofNatural`, which uses naturality, as it must. Natural families are taken with
+converted once with `Lens.ofNatural`. Every round trip holds by `rfl` except two. The left
+inverse of `Obj.pemptyEquiv` uses function extensionality on the empty direction type, and
+`mapObj_ofNatural` uses naturality, as it must. Natural families are taken with
 components at the source's direction universe, the universe in which the generic element
 `Obj.mk a id : P.Obj (P.B a)` lives.
 -/

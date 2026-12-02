@@ -43,9 +43,6 @@ Finally, `verticalCartesianDiagonal` constructs the unique diagonal in every
 commutative square whose left edge is vertical and whose right edge is
 cartesian.  Thus the two classes are orthogonal, not merely complementary
 classes through which every lens happens to factor.
-
-The downstream consumer is the `LawfulSubSpec` theory in VCVio, where the
-cartesian leg is the probability-preserving part of a sub-spec embedding.
 -/
 
 @[expose] public section
