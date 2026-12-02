@@ -5,9 +5,11 @@ Authors: Devon Tuma
 -/
 
 module
+-- frontier: CslibFrontier.Computability.Probabilistic.Adaptive
 -- frontier: CslibFrontier.Computability.Probabilistic.Sampling
 -- frontier: CslibFrontier.Computability.Probabilistic.PPT.Capture
 
+public import CslibFrontier.Computability.Probabilistic.Adaptive
 public import CslibFrontier.Computability.Probabilistic.Sampling
 public import CslibFrontier.Computability.Probabilistic.PPT.Capture
 public import PolyFun.PFunctor.Handler.Free
@@ -99,6 +101,19 @@ inductive PPTProgram : {P : PFunctor.{0, 0}} → Handler Cslib.ProbComp P → {�
       (hcoin : coin.liftM H = Cslib.ProbComp.uniform Bool)
       (hcount : ComputableInPolyTime count input encUnary) :
       PPTProgram H input encBits (fun a => FreeM.sampleBits coin (count a))
+  /-- Repeat a certified step a unary number of times. Each supported step may increase the
+  encoded state length by at most a polynomially bounded function of the input. -/
+  | iterateWith {P : PFunctor} {H : Handler Cslib.ProbComp P} {α σ : Type}
+      {input : α ↪ List Bool} {encoding : σ ↪ List Bool}
+      {count : α → Nat} {initial : α → σ} {step : α → σ → P.FreeM σ} {growth : α → Nat}
+      (hcount : ComputableInPolyTime count input encUnary)
+      (hinitial : ComputableInPolyTime initial input encoding)
+      (hstep : PPTProgram H (encPair input encoding) encoding (fun p => step p.1 p.2))
+      (hpoly : PolyBounded (fun a => (input a).length) growth)
+      (hgrowth : ∀ a s t, t ∈ (Cslib.ProbComp.eval ((step a s).liftM H)).support →
+        (encoding t).length ≤ (encoding s).length + growth a) :
+      PPTProgram H input encoding (fun a =>
+        Cslib.OracleComp.iterate (spec := P.B) (count a) (step a) (initial a))
   /-- Substitute a free program for each request. The original certificate reads requests
   through the composite of that implementation and the final handler. -/
   | substitute {P Q : PFunctor} {H : Handler Cslib.ProbComp Q} {α β : Type}
@@ -157,6 +172,13 @@ theorem isPPTOn {program : α → P.FreeM β} (h : PPTProgram H input middle pro
   | preprocess _ hf ih => exact ih.preprocess hf
   | sampleBits hcoin hcount =>
     simpa only [liftM_sampleBits hcoin] using hcount.sampleList
+  | @iterateWith P H α σ input encoding count initial step _ hcount hinitial _ hpoly hgrowth ih =>
+    change IsPPTOn input encoding (fun a => Cslib.OracleComp.interpret (spec := P.B) (⇑H)
+      (Cslib.OracleComp.iterate (count a) (step a) (initial a)))
+    have foldLoop (a : α) := Cslib.OracleComp.interpret_iterate
+      (target := Cslib.unifSpec) (spec := P.B) (⇑H) (count a) (step a) (initial a)
+    simp_rw [foldLoop]
+    exact IsPPTOn.iterateWith_of_bounded_growth hcount hinitial ih hpoly hgrowth
   | substitute impl _ ih => simpa only [Handler.liftM_comp] using ih
 
 end PPTProgram

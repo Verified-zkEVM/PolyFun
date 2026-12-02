@@ -128,4 +128,26 @@ example : Cslib.Probability.IsPPTOn encBits encBits (fun word =>
     ((FreeM.sampleBits flip word.length).mapLens (Lens.inr (P := Coin))).liftM (fair.sum fair)) :=
   (wordCertificate.sumRight fair).isPPTOn
 
+/-- A counter takes exactly the unary input number of unit-growth steps. -/
+def counter (n : Nat) : Coin.FreeM Nat :=
+  Cslib.OracleComp.iterate (spec := Coin.B) n (fun s => pure (s + 1)) 0
+
+theorem counter_certificate : FreeM.PPTProgram fair encUnary encUnary counter := by
+  apply FreeM.PPTProgram.iterateWith (growth := fun _ => 1)
+    (step := fun (_ s : Nat) => pure (s + 1))
+  · polytime
+  · exact ComputableInPolyTime.const _
+  · exact .localMap (ComputableInPolyTime.unary_succ.comp (ComputableInPolyTime.snd _ _))
+  · exact .const 1
+  · intro a s t ht
+    simp [FreeM.liftM_pure] at ht
+    subst t
+    simp [encUnary_apply]
+
+example : Cslib.Probability.IsPPTOn encUnary encUnary (fun n => (counter n).liftM fair) :=
+  counter_certificate.isPPTOn
+
+example : counter 0 = pure 0 := rfl
+example : counter 3 = pure 3 := rfl
+
 end PolyFunFrontierTest.Realization
