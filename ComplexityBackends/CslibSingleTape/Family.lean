@@ -13,6 +13,30 @@ public import PolyFun.Realizability.Quantitative.Family
 /-!
 # The single-tape backend as a polynomial backend
 
+This file gives the single-tape backend `Backend.description` the polynomial certificates of a
+`PFunctor.QuantitativeStepClass.DescriptionMeasure.PolynomialBackend`. It also shows that a
+uniform machine family `EncPolyTimeFam` is the same data as a generic realizer family
+(`PFunctor.QuantitativeStepClass.DescriptionMeasure.FamRealizer`) over this backend. A user
+needs it to apply the generic realizer-family results to single-tape machine families.
+
+## Main definitions
+
+* `ComplexityBackends.CslibSingleTape.Backend.polynomialBackend`: the canonical polynomial
+  certificates, with time `r.time`, envelope `1 + X + p` and composition overhead `0`.
+* `ComplexityBackends.CslibSingleTape.Backend.finiteTables`: the finite-table advice primitive,
+  built from `EncPolyTime.ofFintype` and its size and time bounds.
+* `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.toFam`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.ofFam`: the two directions between uniform
+  machine families and generic realizer families.
+
+## Main statements
+
+* `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.ofFam_toFam`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.toFam_ofFam`: the two directions are
+  inverse, by reflexivity.
+
+## Implementation notes
+
 A witness's canonical time polynomial is its certified `time` and the output-size envelope is
 `1 + X + p` (`EncPolyTime.length_le`). `EncPolyTime.comp_time_eval` says a composite's time is
 exactly the first machine's plus the second's evaluated at that envelope, so this backend has no

@@ -13,16 +13,41 @@ public import Mathlib.Order.Monotone.Basic
 
 An ordinary polynomial in the initial input length cannot bound a general adaptive oracle
 computation: the size of a later query can depend on the size of an earlier answer. Following
-Kapron--Cook, a second-order polynomial may apply an oracle length function to a recursively
-computed size bound.
+Kapron and Cook [KC96], a second-order polynomial may apply an oracle length function to a
+recursively computed size bound. A length function maps the size of a query to a bound on the size
+of its answer.
 
 `SecondOrderPolynomial ι` has one length-function symbol for every interface label in `ι`.
 Its evaluation is constructive and exact. `comp` substitutes the input variable, while `subst`
 replaces every length-function symbol by another second-order polynomial. The latter is the
 algebraic operation needed when an open interface is implemented by a resource contract.
 
+## Main definitions
+
+- `Complexity.SecondOrderPolynomial`: the syntax of second-order polynomials with
+  length-function symbols indexed by `ι`.
+- `Complexity.SecondOrderPolynomial.eval`: evaluation at an input length and a family of length
+  functions.
+- `Complexity.SecondOrderPolynomial.comp`: substitution for the input variable.
+- `Complexity.SecondOrderPolynomial.subst`: substitution for every length-function symbol.
+- `Complexity.SecondOrderPolynomial.MonotoneLengths`: the predicate that every length function is
+  monotone.
+
+## Main statements
+
+- `Complexity.SecondOrderPolynomial.eval_subst`: evaluating a substitution evaluates each
+  replacement in the target length environment.
+- `Complexity.SecondOrderPolynomial.eval_monotone`: with monotone length functions, evaluation is
+  monotone in the input length.
+
+## Implementation notes
+
 This syntax deliberately says nothing about which functions are feasible. A quantitative backend
 must separately certify the concrete bounds substituted for the oracle symbols.
+
+## References
+
+- [KC96] Kapron and Cook, *A new characterization of type-2 feasibility*; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -136,7 +161,7 @@ theorem eval_subst (polynomial : SecondOrderPolynomial ι)
         inputSize := by
   induction polynomial <;> simp_all only [subst, eval, eval_comp]
 
-/-- Every length function supplied to an open-resource bound is monotone in message size. -/
+/-- The predicate that every length function in `length` is monotone in message size. -/
 def MonotoneLengths (length : ι → Nat → Nat) : Prop :=
   ∀ interface, Monotone (length interface)
 

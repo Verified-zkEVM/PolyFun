@@ -13,42 +13,65 @@ public import Mathlib.Data.Nat.Log
 /-!
 # Pinned Fixed-Width Bit Encodings and Uniform Machine Families
 
-Fixed representations and uniform polynomial certificates for nonuniform machine
-families over the cslib substrate.
+This file defines bit-string representations for polynomial-time statements over the cslib
+backend and defines families of polynomial-time machine witnesses with uniform bounds. All
+representations are indexed by a size parameter `n`. A `StrEncFam` is a family of injective
+variable-width encodings with a polynomial length bound, the representation freedom left to a
+machine's internal state. A `BitEncFam` is its fixed-width refinement, the pinned *boundary*
+representation for inputs, outputs and interaction interfaces. An `EncPolyTimeFam` is the
+reusable unit "this function family is computed by polynomial machines relative to these
+encodings". Base machines produce these families, the closure combinators compose them, and a
+client supplies one certificate for each function family it implements.
 
-## Why encodings must be pinned
+## Main definitions
 
-"Computable in polynomial time relative to *some* encoding" is vacuous: an encoding
-`enc x := std x ++ block (f x)` caches any function `f` inside the representation, and
-every machine witness degenerates to a projection. Polynomial time is only well-defined
-relative to a *fixed, trusted* representation (syntactic frameworks fix one implicitly
-through the programming language's value representation; a machine-grounded framework
-must fix it explicitly). This file provides that representation:
+- `ComplexityBackends.CslibSingleTape.StrEncFam`: a family of injective raw `List Bool`
+  encodings with a polynomial length bound.
+- `ComplexityBackends.CslibSingleTape.BitEncFam`: a family of encodings where every value at
+  parameter `n` has exactly `wid n` bits, with `wid` polynomially bounded.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.const`,
+  `ComplexityBackends.CslibSingleTape.BitEncFam.unit`,
+  `ComplexityBackends.CslibSingleTape.BitEncFam.bool`,
+  `ComplexityBackends.CslibSingleTape.BitEncFam.fin`: the fixed-width binary index of a finite
+  type or of a `Fin (k n + 1)` family.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.bitVec`,
+  `ComplexityBackends.CslibSingleTape.BitEncFam.bitVecX`: raw bits.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.pair`: append of two fixed-width encodings.
+  The widths are fixed. No tags or alphabets are needed.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.option`: a tag bit followed by the fixed-width
+  payload for `some`, or by an equal-width block of zeros for `none`.
+- `ComplexityBackends.CslibSingleTape.BitEncFam.pad`: encode the sole `PUnit` value as a block
+  of zeros of the specified width.
+- `ComplexityBackends.CslibSingleTape.StrEncFam.pairVar`,
+  `ComplexityBackends.CslibSingleTape.BitEncFam.pairFix`: append of a variable-width and a
+  fixed-width encoding, in either order. The fixed-width part determines the split point.
+- `ComplexityBackends.CslibSingleTape.StrEncFam.option`,
+  `ComplexityBackends.CslibSingleTape.StrEncFam.sum`: tag-bit encodings of optional values and
+  sums.
+- `ComplexityBackends.CslibSingleTape.EncPolyTimeFam`: one `EncPolyTime` witness per parameter.
+  One polynomial in the parameter plus the input length bounds time. A polynomial in the
+  parameter alone bounds description size.
+- `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.comp`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.id`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.const`,
+  `ComplexityBackends.CslibSingleTape.EncPolyTimeFam.ofFintype`: the closure combinators.
 
-* `StrEncFam` — a size-parameter-indexed family of injective raw
-  `List Bool` encodings with a polynomial length bound. This is the *variable-width*
-  notion, the representation freedom left to a machine's internal state.
-* `BitEncFam` — the *fixed-width* refinement: at each parameter every
-  value encodes to exactly `wid n` bits, with `wid` polynomially bounded. This is the
-  pinned *boundary* representation for inputs, outputs, and interaction interfaces. The
-  structure does not itself certify that an encoding is canonical: call sites must pin
-  a trusted constructor or an explicitly reviewed encoding. Its polynomial width bound
-  ensures every boundary value has `poly(n)` length; machine-family bounds charge `n`
-  separately and therefore do not require the input width to grow with `n`.
-* Constructors: `BitEncFam.const` (fixed-width binary index encoding of a finite type),
-  `BitEncFam.bitVec`/`bitVecX` (raw bits), `BitEncFam.pair` (append — widths are fixed,
-  so no tags or alphabets are needed), `BitEncFam.option` (tag bit plus padded payload),
-  and `StrEncFam.pairVar` (variable-width left ++ fixed-width right, injective because
-  the split point is determined from the right — the shape of a machine's
-  state/answer update input).
-* `EncPolyTimeFam` — a family of `EncPolyTime` witnesses with uniform
-  polynomial time and description-size bounds: the reusable unit "this function family
-  is computed by polynomial machines relative to these encodings". Base machines
-  produce these; the closure combinators (`comp`, `id`, `const`, `ofFintype`) compose
-  them; clients supply one certificate for each implemented function family.
+## Implementation notes
 
-Everything here is raw `α → List Bool`: no intermediate alphabet types and no one-hot
-symbol relabeling — encodings are binary from the start, so encoded lengths are the
+Encodings must be pinned. "Computable in polynomial time relative to *some* encoding" is
+vacuous: an encoding `enc x := std x ++ block (f x)` caches any function `f` inside the
+representation, and a machine witness for `f` can just read the cached value. Polynomial time is
+only well-defined relative to a *fixed, trusted* representation. A syntactic framework fixes one
+implicitly through the value representation of its programming language. A machine-grounded
+framework must fix it explicitly, and this file provides that representation.
+
+`BitEncFam` does not itself certify that an encoding is canonical. A call site must pin a
+trusted constructor or an explicitly reviewed encoding. The polynomial width bound ensures that
+every boundary value has `poly(n)` length. Machine-family bounds charge `n` separately, and
+therefore do not require the input width to grow with `n`.
+
+Everything here is raw `α → List Bool`, with no intermediate alphabet types and no one-hot
+symbol relabeling. Encodings are binary from the start. Encoded lengths are therefore the
 bit-lengths the polynomial bounds speak about.
 -/
 
@@ -88,8 +111,8 @@ theorem natToBits_inj {w m₁ m₂ : ℕ} (h₁ : m₁ < 2 ^ w) (h₂ : m₂ < 2
 
 /-- A size-parameter-indexed family of injective raw bit-string encodings with a
 polynomial length bound: the representation freedom left to a machine's internal
-state. Injectivity is the only semantic demand; the length bound is what keeps
-resource accounting polynomial. -/
+state. Injectivity is the only semantic demand. The length bound keeps resource
+accounting polynomial. -/
 structure StrEncFam (α : ℕ → Type u) : Type u where
   /-- The raw bit-string encoding at each parameter. -/
   enc : (n : ℕ) → α n → List Bool
@@ -103,17 +126,16 @@ structure StrEncFam (α : ℕ → Type u) : Type u where
 /-! ## Pinned fixed-width boundary encodings -/
 
 /-- A size-parameter-indexed family of **fixed-width** raw bit-string encodings.
-At parameter `n` every value encodes to exactly
-`wid n` bits, and `wid` is polynomially bounded — the formal content of the
-security-parameter size convention used by this family model. Fixed widths make pairing
-literal append and let the split point of any concatenation be recovered positionally,
-with no alphabets, tags, or self-delimiting machinery. Fixed width alone does not rule
-out a malicious encoding that caches a function value; sound statements pin a trusted
-encoding rather than existentially selecting one. -/
+At parameter `n` every value encodes to exactly `wid n` bits, and `wid` is bounded by a
+polynomial in `n`. Every boundary value therefore has length polynomial in the size parameter.
+Fixed widths make pairing literal append and let the split point of any concatenation be
+recovered positionally, with no alphabets, tags, or self-delimiting machinery. Fixed width alone
+does not rule out a malicious encoding that caches a function value. Sound statements therefore
+pin a trusted encoding rather than existentially selecting one. -/
 structure BitEncFam (α : ℕ → Type u) : Type u where
   /-- The exact encoded width at each parameter. -/
   wid : ℕ → ℕ
-  /-- Polynomial bound on the widths — the `1^n` convention. -/
+  /-- Polynomial bound on the widths, as a function of the size parameter `n`. -/
   widBound : Polynomial ℕ
   /-- The widths respect the bound. -/
   wid_le : ∀ n, wid n ≤ widBound.eval n
@@ -161,7 +183,7 @@ noncomputable abbrev unit : BitEncFam (fun _ => PUnit.{u + 1}) := const PUnit
 /-- The canonical `Bool` boundary: width `1`. -/
 noncomputable abbrev bool : BitEncFam (fun _ => Bool) := const Bool
 
-/-- The canonical encoding of a `Fin (k n + 1)` family (e.g. a round counter): the
+/-- The canonical encoding of a `Fin (k n + 1)` family (for example a round counter): the
 binary index in exactly `k n` bits, using `i ≤ k n < 2 ^ (k n)`. -/
 noncomputable def fin (k : ℕ → ℕ) (p : Polynomial ℕ) (hk : ∀ n, k n ≤ p.eval n) :
     BitEncFam (fun n => Fin (k n + 1)) where
@@ -176,7 +198,8 @@ noncomputable def fin (k : ℕ → ℕ) (p : Polynomial ℕ) (hk : ∀ n, k n �
     exact Fin.val_injective (natToBits_inj (hlt i) (hlt j) h)
 
 /-- The canonical encoding of a bitvector family: the raw bits, least significant
-first, width exactly `w n` — linear, where a unary enumeration would be exponential. -/
+first, width exactly `w n`. The width is linear in the number of bits, where a unary
+enumeration would be exponential. -/
 noncomputable def bitVec (w : ℕ → ℕ) (p : Polynomial ℕ) (hw : ∀ n, w n ≤ p.eval n) :
     BitEncFam (fun n => BitVec (w n)) where
   wid := w
@@ -317,7 +340,7 @@ namespace BitEncFam
 variable {γ : ℕ → Type u} {σ : ℕ → Type v}
 
 /-- Pair a fixed-width encoding on the left with a variable-width one on the right by
-append — the mirror of `StrEncFam.pairVar`. Injective because the fixed-width left
+append, the mirror of `StrEncFam.pairVar`. Injective because the fixed-width left
 component determines the split point from the left. This is the state shape of a
 machine carrying a fixed-width value alongside a running machine's state. -/
 noncomputable def pairFix (e : BitEncFam γ) (s : StrEncFam σ) :
@@ -337,7 +360,7 @@ noncomputable def pairFix (e : BitEncFam γ) (s : StrEncFam σ) :
   simp [pairFix]
 
 /-- The all-zero padding block of a prescribed fixed width: a `PUnit` boundary whose
-encoding is `wid n` zero bits — the `none`-payload shape of `BitEncFam.option`. -/
+encoding is `wid n` zero bits, the `none`-payload shape of `BitEncFam.option`. -/
 noncomputable def pad (w : ℕ → ℕ) (p : Polynomial ℕ)
     (hw : ∀ n, w n ≤ p.eval n) :
     BitEncFam (fun _ => PUnit.{u + 1}) where
@@ -360,9 +383,9 @@ end BitEncFam
 bounds: one machine per size parameter computing `f n` relative to the given
 string encodings, a single polynomial bounding all running times (in `n` plus the
 input length), and a single polynomial bounding all description sizes (the advice
-bound — without it, per-parameter table machines smuggle unbounded advice). This is
-a reusable unit of encoded machine computability: base machines produce certificates,
-and combinators compose them without fixing a particular client interface.
+bound). Without the advice bound, per-parameter table machines could hide unbounded advice in
+their states. This is a reusable unit of encoded machine computability: base machines produce
+certificates, and combinators compose them without fixing a particular client interface.
 
 Like `EncPolyTime`, the structure imposes nothing on the encodings themselves; its
 certifying power comes from the call site pinning the injective families
@@ -376,7 +399,7 @@ structure EncPolyTimeFam {α : ℕ → Type u} {β : ℕ → Type v}
   time : Polynomial ℕ
   /-- Every witness runs within the uniform time bound. -/
   time_le : ∀ n k, ((wit n).time).eval k ≤ time.eval (n + k)
-  /-- Uniform polynomial bound on description sizes — the advice bound. -/
+  /-- Uniform polynomial bound on description sizes: the advice bound. -/
   size : Polynomial ℕ
   /-- Every witness's machine description is within the advice bound. -/
   size_le : ∀ n, (wit n).size ≤ size.eval n
@@ -389,7 +412,7 @@ variable {α : ℕ → Type u} {β : ℕ → Type v} {γ : ℕ → Type w}
 
 /-- Transport a witness family along string-equal encodings on both sides: the machines,
 time polynomial, and advice bound are untouched (`EncPolyTime.recode` per parameter).
-The workhorse for pure re-bracketings of encoded data — `cons`/append associativity and
+Use it for pure re-bracketings of encoded data: `cons`/append associativity and
 pair/sum reshuffles cost no machine content. -/
 def recode {α' : ℕ → Type u'} {β' : ℕ → Type v'} {ea' : (n : ℕ) → α' n → List Bool}
     {eb' : (n : ℕ) → β' n → List Bool} {f : (n : ℕ) → α n → β n}
@@ -424,14 +447,14 @@ def copy {f : (n : ℕ) → α n → β n} (h : EncPolyTimeFam ea eb f)
   size := h.size
   size_le n := by simpa using h.size_le n
 
-/-- Composition of uniform families: witnesses compose by `EncPolyTime.comp`; the
+/-- Composition of uniform families. The witnesses compose by `EncPolyTime.comp`, the
 uniform time bound composes through the output-length envelope, and description
 sizes add.
 
-The composed time bound substitutes one polynomial into another, so degrees multiply:
-a fixed number of `comp`s stays polynomial, but iterating to a depth that grows with
-`n` does not. Polynomial-length runs account time additively per step instead
-(a total-time accounting theorem); only description size composes additively. -/
+The composed time bound substitutes one polynomial into another. A fixed number of
+compositions gives a polynomial bound, while degrees may grow multiplicatively with the
+number of compositions. To bound a polynomial-length run, add the time of each step after
+bounding the lengths of its inputs. -/
 noncomputable def comp {f : (n : ℕ) → α n → β n} {g : (n : ℕ) → β n → γ n}
     (h : EncPolyTimeFam ea eb f) (h' : EncPolyTimeFam eb ec g) :
     EncPolyTimeFam ea ec (fun n => g n ∘ f n) where
@@ -474,9 +497,9 @@ noncomputable def const (ea : (n : ℕ) → α n → List Bool)
     have := hB n
     simp only [Polynomial.eval_add, Polynomial.eval_C]; omega
 
-/-- The finite-table family, for input families of polynomially bounded cardinality
-and encoding length: any function family is computable by lookup tables, within the
-advice bound when the domain stays polynomially small. -/
+/-- Build lookup-table witnesses for a function family on finite domains with injective input
+encodings. Polynomial bounds on domain cardinality and on encoded input and output lengths give
+the uniform time and description bounds. -/
 noncomputable def ofFintype [∀ n, Fintype (α n)] {ea : (n : ℕ) → α n → List Bool}
     (hea : ∀ n, Function.Injective (ea n)) {eb : (n : ℕ) → β n → List Bool}
     (f : (n : ℕ) → α n → β n)

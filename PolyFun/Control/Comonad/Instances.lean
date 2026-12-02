@@ -81,7 +81,7 @@ instance instFunctorProd : Functor (Prod ε) where -- Need Functor explicitly fo
 
 instance : Coseq (Prod ε) where
   coseq wx wy := (wx.1, (wx.2, wy.2)) -- Retain the left environment.
-  -- Note: A stricter version might require `wx.1 = wy.1` as a hypothesis.
+  -- The right environment `wy.1` is discarded.
 
 -- Let Lean synthesize from base instances and defaults
 instance : Coapplicative (Prod ε) where
@@ -382,8 +382,8 @@ end NonEmptyList
 
 -- Definition of List.Zipper --
 
-/-- Represents a List with a distinguished element ('focus'), and elements to the left and right.
-    The list `left` is typically stored reversed for efficient modification near the focus. -/
+/-- A list with a distinguished element `focus` and the elements to its left and right.
+    The list `left` is stored reversed, with the element next to the focus first. -/
 structure List.Zipper (α : Type u) where
   /-- Elements to the left of the focus, stored reversed for efficient edits near the focus. -/
   left : List α
@@ -607,8 +607,7 @@ universe u₁ u₂ v₂
     Adds a static environment `e` to a base comonad `w`. -/
 -- Here, `a` must fit into w's input universe `u₂`.
 structure EnvT (e : Type u₁) (w : Type u₂ → Type v₂) (a : Type u₂) where
-  /-- The underlying comonadic value, potentially dependent on the environment
-  (though often not directly). -/
+  /-- The value in the base comonad `w`. The environment is stored separately in `env`. -/
   runEnvT : w a
   /-- The environment value. Stored alongside, but conceptually outside the base comonad `w`. -/
   env : e
