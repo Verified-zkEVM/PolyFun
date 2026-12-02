@@ -480,6 +480,12 @@ theorem comp_inl_inr (h : Lens.{max uA₁ uA₂, uB₁, uA₃, uB₃} (P + Q) R)
     Lens.sumPair (h ∘ₗ Lens.inl) (h ∘ₗ Lens.inr) = h := by
   ext a <;> rcases a <;> rfl
 
+/-- Composition of coproduct maps acts componentwise on both summands. -/
+theorem sumMap_comp_sumMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₅}}
+    (f : Lens P R) (g : Lens Q W) (h : Lens R S) (k : Lens W T) :
+    (h ⊎ₗ k) ∘ₗ (f ⊎ₗ g) = (h ∘ₗ f) ⊎ₗ (k ∘ₗ g) := by
+  ext a <;> cases a <;> rfl
+
 @[simp]
 theorem sumMap_id :
     Lens.sumMap (Lens.id P) (Lens.id Q) = Lens.id.{max uA₁ uA₂, uB₁} (P + Q) := by
@@ -595,6 +601,14 @@ theorem comp_fst_snd (h : Lens.{uA₁, uB₁, max uA₂ uA₃, max uB₂ uB₃} 
   ext a x
   · rfl
   · cases x <;> rfl
+
+/-- Composition of product maps acts componentwise on both factors. -/
+theorem prodMap_comp_prodMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₆}}
+    (f : Lens P R) (g : Lens Q W) (h : Lens R S) (k : Lens W T) :
+    (h ×ₗ k) ∘ₗ (f ×ₗ g) = (h ∘ₗ f) ×ₗ (k ∘ₗ g) := by
+  ext a b
+  · rfl
+  · cases b <;> rfl
 
 @[simp]
 theorem prodMap_id :
@@ -978,6 +992,11 @@ section Sigma
 
 variable {I : Type v}
 
+/-- Composition of maps of an indexed sum composes the lenses at each index. -/
+theorem sigmaMap_comp_sigmaMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (f : ∀ i, Lens (F i) (G i)) (g : ∀ i, Lens (G i) (H i)) :
+    sigmaMap g ∘ₗ sigmaMap f = sigmaMap (fun i => g i ∘ₗ f i) := rfl
+
 instance [IsEmpty I] {F : I → PFunctor.{u}} : IsEmpty (sigma F).A := by
   simp [sigma]
 instance [IsEmpty I] {F : I → PFunctor.{u}} {a : (sigma F).A} : IsEmpty ((sigma F).B a) :=
@@ -1035,6 +1054,11 @@ end Sigma
 section Pi
 
 variable {I : Type v}
+
+/-- Composition of maps of an indexed product composes the lenses at each index. -/
+theorem piMap_comp_piMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (f : ∀ i, Lens (F i) (G i)) (g : ∀ i, Lens (G i) (H i)) :
+    piMap g ∘ₗ piMap f = piMap (fun i => g i ∘ₗ f i) := rfl
 
 /-- Pi over a `PUnit`-indexed family is equivalent to the functor itself. -/
 def Equiv.piPUnit {P : PFunctor.{u}} : pi (fun (_ : PUnit) => P) ≃ₗ P where
