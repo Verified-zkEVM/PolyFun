@@ -24,30 +24,56 @@ every reachable call to have an answer (`isChargeBound_of_forall_charge_le`, und
 charges it. The worst-case cost is at least the charge of every completed path
 (`charge_le_cost`), and under `ProgramProgress` it is their supremum (`cost_eq_iSup_charge`).
 
-The completed-path reading has its own calculus, valid for any ordered cost type, including
-signed weights, for which a prefix may overspend a budget that every completed path respects:
-
-* `splitBind` splits a path through `x.bind f` into a path through `x` and a path through the
-  continuation at its output, `joinBind` is its inverse (`splitBind_joinBind`,
-  `joinBind_splitBind`), and the charge adds (`charge_splitBind`, `charge_joinBind`). A fixed
-  selector's path through a bind joins its paths through the parts (`ofHandler_bind`);
-* paths pull back along lenses and leaf maps with the pulled-back charge (`charge_pullMapLens`,
-  `charge_pullMap`), and along a lens whose charges agree up to an additive map the charge is
-  that map applied (`charge_mapLens_eq_map`);
-* a path through a simulated program refines to a path through the source program with the
-  same output and at least its charge, when each implementation is within its call's charge on
-  every completed path (`exists_path_liftM`, `charge_liftM_le_of_forall`), also for bounds
-  restricted to an output predicate (`charge_liftM_le_of_forall_output`);
-* exactly, the paths through a simulated program are the paths through the source program
-  together with a path through each call's implementation returning the answer taken
-  (`exists_path_liftM_iff`, with `Demand`);
-* with subsingleton answers there is exactly one path, so the completed-path bound is the charge
-  of that path (`forall_charge_le_iff_ofHandler`).
+The completed-path reading has its own calculus of binds, lenses and simulation. The calculus
+holds for any ordered cost type, including signed weights, for which a prefix may overspend a
+budget that every completed path respects.
 
 Charges that depend on the node rather than the operation are decorations: `Path.chargeDec`
 sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It generalizes
-`Path.charge` through the decoration `Decoration.ofCharge` (`chargeDec_ofCharge`), and node weights
-at most `bound` (`Decoration.AllLE`) bound it by `length • bound` (`chargeDec_le_length_nsmul`).
+`Path.charge` through the decoration `Decoration.ofCharge` (`chargeDec_ofCharge`).
+
+## Main definitions
+
+- `PFunctor.FreeM.Path.charge`: the total charge of the calls along a completed path.
+- `PFunctor.FreeM.Path.splitBind`, `PFunctor.FreeM.Path.joinBind`: split a path through
+  `x.bind f` into a path through `x` and a path through the continuation at its output, and join
+  the two back.
+- `PFunctor.FreeM.Path.Demand`: the calls along a path can each be answered by a completed path
+  through their implementation, with a given total target charge.
+- `PFunctor.FreeM.Path.chargeDec`: the total weight of the nodes along a completed path.
+- `PFunctor.FreeM.withPathCharge`: run a program and return the charge of the completed path it
+  takes.
+
+## Main statements
+
+- `PFunctor.FreeM.Path.charge_le_of_isChargeBound`: a structural bound bounds the charge of every
+  completed path.
+- `PFunctor.FreeM.Path.isChargeBound_of_forall_charge_le`: the converse, under `ProgramProgress`.
+- `PFunctor.FreeM.Path.charge_le_cost`, `PFunctor.FreeM.Path.cost_eq_iSup_charge`: the worst-case
+  cost is an upper bound of the path charges, and their supremum under `ProgramProgress`.
+- `PFunctor.FreeM.Path.splitBind_joinBind`, `PFunctor.FreeM.Path.joinBind_splitBind`:
+  `splitBind` and `joinBind` are inverse.
+- `PFunctor.FreeM.Path.charge_splitBind`, `PFunctor.FreeM.Path.charge_joinBind`: the charge
+  adds across a bind.
+- `PFunctor.FreeM.Path.ofHandler_bind`: a fixed selector's path through a bind joins its paths
+  through the parts.
+- `PFunctor.FreeM.Path.charge_pullMapLens`, `PFunctor.FreeM.Path.charge_pullMap`: paths pull back
+  along lenses and leaf maps with the pulled-back charge.
+- `PFunctor.FreeM.Path.charge_mapLens_eq_map`: along a lens whose charges agree up to an
+  additive map, the charge is that map applied.
+- `PFunctor.FreeM.Path.exists_path_liftM`, `PFunctor.FreeM.Path.charge_liftM_le_of_forall`: a
+  path through a simulated program refines to a path through the source program with the same
+  output and at least its charge, when each implementation is within its call's charge on every
+  completed path.
+- `PFunctor.FreeM.Path.charge_liftM_le_of_forall_output`: the same refinement for bounds
+  restricted to an output predicate.
+- `PFunctor.FreeM.Path.exists_path_liftM_iff`: the paths through a simulated program are exactly
+  the paths through the source program together with a path through each call's implementation
+  returning the answer taken.
+- `PFunctor.FreeM.Path.forall_charge_le_iff_ofHandler`: with subsingleton answers there is
+  exactly one path, and the completed-path bound is the charge of that path.
+- `PFunctor.FreeM.Path.chargeDec_le_length_nsmul`: node weights at most `bound`
+  (`Decoration.AllLE`) bound `chargeDec` by `length • bound`.
 -/
 
 @[expose] public section

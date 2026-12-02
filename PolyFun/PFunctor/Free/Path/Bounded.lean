@@ -13,7 +13,13 @@ public import PolyFun.PFunctor.Free.Path.Execution
 
 A total roll bound bounds the length of each completed path. The converse can fail at a call
 with no answers. That call consumes one unit of budget, even though no completed path passes
-through it.
+through it. `PFunctor.FreeM.IsTotalRollBound` is defined in `PolyFun.PFunctor.Bound`, and
+`PFunctor.FreeM.Path.length` in `PolyFun.PFunctor.Free.Path.Execution`.
+
+## Main statements
+
+- `PFunctor.FreeM.Path.length_le_of_isTotalRollBound`: every completed path through a program
+  with total roll bound `bound` has length at most `bound`.
 -/
 
 public section

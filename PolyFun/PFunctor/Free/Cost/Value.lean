@@ -12,11 +12,11 @@ public import ToCslib.Order.AddSupDistrib
 /-!
 # Worst-case cost of free programs
 
-`cost c x` is the worst-case cost of `x : FreeM P α` under a charge `c : P.A → ω`: the fold of
-`OpSpec.charge c`, which reads a call at `a` as `c a` followed by its worst continuation, with
-zero leaves. It lives in a complete lattice such as `ℕ∞` or `ι → ℕ∞`. `costWith c x k`
-charges each leaf `a` the extra amount `k a`, which makes sequencing exact: `cost c (x >>= f)` is
-`costWith c x fun a => cost c (f a)` (`cost_bind`).
+`PFunctor.FreeM.cost c x` is the worst-case cost of `x : FreeM P α` under a charge `c : P.A → ω`:
+the fold of `PFunctor.OpSpec.charge c`, which reads a call at `a` as `c a` followed by its worst
+continuation, with zero leaves. It lives in a complete lattice such as `ℕ∞` or `ι → ℕ∞`.
+`costWith c x k` charges each leaf `a` the extra amount `k a`, which makes sequencing exact:
+`cost c (x >>= f)` is `costWith c x fun a => cost c (f a)` (`cost_bind`).
 
 The value form is the computational one: its equations reduce the cost of a concrete `do` program
 to arithmetic by `simp` (see `cost_bound`). It relates to the budget `IsChargeBound` in canonically
@@ -31,6 +31,25 @@ when every source answer is the image of a target answer (`cost_mapLens_of_surje
 Under a free handler, each call is charged the worst-case cost of its implementation
 (`handlerCost`, `cost_liftM_le`). `PolyFun.PFunctor.Free.WP.Cost` adds invariance under the
 relational lift of a code (`FreeRel.cost_eq`).
+
+## Main definitions
+
+- `PFunctor.OpSpec.charge`: the fold step that charges a call and takes the worst continuation.
+- `PFunctor.FreeM.costWith`, `PFunctor.FreeM.cost`: the worst-case cost, with and without a
+  charge at each leaf.
+- `PFunctor.FreeM.costUnder`: the worst-case cost over the allowed answers only.
+- `PFunctor.FreeM.handlerCost`: the worst-case cost of a handler's implementation of one call.
+
+## Main statements
+
+- `PFunctor.FreeM.cost_bind`: the cost of a bind is the cost of the first program with the cost
+  of the continuation charged at each leaf.
+- `PFunctor.FreeM.cost_le_of_isChargeBound`, `PFunctor.FreeM.isChargeBound_of_cost_le`: the
+  worst-case cost and the charge bound agree, where addition distributes over nonempty suprema.
+- `PFunctor.FreeM.isChargeBound_iff_cost_natCast_le`: a natural-number budget is a bound on the
+  cost in `ℕ∞`.
+- `PFunctor.FreeM.costWith_liftM_le`: under a free handler, each call costs at most the
+  worst-case cost of its implementation.
 -/
 
 @[expose] public section
@@ -98,7 +117,8 @@ noncomputable def costWith (c : P.A → ω) (x : FreeM P α) (k : α → ω) : �
   wpFold (OpSpec.charge c) x k
 
 /-- The worst-case cost of `x`: the largest total charge of the calls along a branch, where a
-call at `a` costs `c a`. -/
+call at `a` costs `c a`. A call with no answers contributes `c a + ⊥`, which is `c a` in a
+canonically ordered type such as `ℕ∞`. -/
 noncomputable def cost [Zero ω] (c : P.A → ω) (x : FreeM P α) : ω :=
   costWith c x fun _ => 0
 
@@ -188,7 +208,8 @@ theorem costWith_dite (p : Prop) [Decidable p] (x : p → FreeM P α) (y : ¬ p 
   split <;> rfl
 
 /-- **Merging a tick.** A call whose answer is ignored adds its charge to what follows, when the
-call has an answer. Without one, the left side is `c a`. -/
+call has an answer. Without one, the left side is `c a + ⊥`, which is `c a` in a canonically
+ordered type. -/
 theorem costWith_liftBind_const (a : P.A) [Nonempty (P.B a)] (y : FreeM P α) (k : α → ω) :
     costWith c (FreeM.liftBind a fun _ => y) k = c a + costWith c y k := by
   rw [costWith_liftBind, iSup_const]
@@ -337,8 +358,8 @@ section Canonical
 variable [AddLeftMono ω] [AddRightMono ω] [CanonicallyOrderedAdd ω]
 
 /-- **From the value to the budget.** A bound on the worst-case cost is a structural charge
-bound. Together with `cost_le_of_isChargeBound`, this lets `simp` decide budgets by computing
-costs. -/
+bound. Together with `cost_le_of_isChargeBound`, it gives `isChargeBound_iff_cost_le`, which
+decides a budget by computing the worst-case cost. -/
 theorem isChargeBound_of_cost_le {x : FreeM P α} {B s : ω} (h : s + cost c x ≤ B) :
     IsChargeBound x c B s := by
   induction x using FreeM.rec generalizing s with

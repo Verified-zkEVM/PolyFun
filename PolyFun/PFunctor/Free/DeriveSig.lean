@@ -35,37 +35,52 @@ position among the fields. A constructor of another shape (a continuation of sev
 two continuations, a recursive occurrence under another type former) is refused with an error
 naming it.
 
+The command takes the options `(namespace := N)`, `(bind := f)` and `(code := true)`, each at
+most once and in any order:
+
+```
+derive_free_sig Prog
+derive_free_sig Prog (namespace := ProgGen) (bind := Prog.bind)
+derive_free_sig Prog (namespace := ProgCode) (code := true)
+derive_free_sig? Prog
+```
+
+The namespace `N` of the option `(namespace := N)` is taken relative to the current namespace.
+`derive_free_sig?` also prints the generated source. The declarations are elaborated from their
+printed source, with the binder types printed under full names.
+
 ## Main definitions
 
-For `derive_free_sig T`, with the generated names in the namespace `N` (by default `T`):
+For `derive_free_sig T`, the command generates these names in the namespace `N` (by default `T`):
 
-* `N.Op p₁ ⋯ pₘ` — the operations: one constructor `N.Op.op x₁ ⋯ xₙ` for each operation
-  constructor of `T`, with its fields other than the continuation;
-* `N.Op.dir` — the direction type of an operation;
-* `N.Sig p₁ ⋯ pₘ : PFunctor` — the polynomial functor `⟨N.Op p₁ ⋯ pₘ, N.Op.dir⟩`;
-* `N.toFreeM`, `N.ofFreeM`, `N.equivFreeM : T p₁ ⋯ pₘ α ≃ PFunctor.FreeM (N.Sig p₁ ⋯ pₘ) α`;
-* `N.Sig.op` — the summand of one operation `op`: positions the tuples `Σ' x₁ ⋯, τₙ` of its
-  fields, directions those of `N.Op.op x₁ ⋯ xₙ`;
-* `N.SigSum` — the sum `N.Sig.op₁ + (N.Sig.op₂ + ⋯)` of the summands, PolyFun's coproduct of
-  polynomial functors;
-* `N.sigEquivSum : PFunctor.Equiv (N.Sig p₁ ⋯ pₘ) (N.SigSum p₁ ⋯ pₘ)`.
+- `N.Op p₁ ⋯ pₘ`: the operations, with one constructor `N.Op.op x₁ ⋯ xₙ` for each operation
+  constructor of `T`, with its fields other than the continuation.
+- `N.Op.dir`: the direction type of an operation.
+- `N.Sig p₁ ⋯ pₘ : PFunctor`: the polynomial functor `⟨N.Op p₁ ⋯ pₘ, N.Op.dir⟩`.
+- `N.toFreeM`, `N.ofFreeM`, `N.equivFreeM : T p₁ ⋯ pₘ α ≃ PFunctor.FreeM (N.Sig p₁ ⋯ pₘ) α`.
+- `N.Sig.op`: the summand of one operation `op`. Its positions are the tuples `Σ' x₁ ⋯, τₙ` of
+  the fields, and its directions are those of `N.Op.op x₁ ⋯ xₙ`.
+- `N.SigSum`: the sum `N.Sig.op₁ + (N.Sig.op₂ + ⋯)` of the summands, in PolyFun's coproduct of
+  polynomial functors.
+- `N.sigEquivSum : PFunctor.Equiv (N.Sig p₁ ⋯ pₘ) (N.SigSum p₁ ⋯ pₘ)`.
 
-With the option `(code := true)`, also:
+With the option `(code := true)`, the command also generates:
 
-* `N.code p₁ ⋯ pₘ : PFunctor.Code` — the code of the signature, one operation code
-  for each operation, its fields under `ULift` (and `PLift` for a proof field) in the universe of
-  the positions of `N.Sig`;
-* `N.sigEquivCode : PFunctor.Equiv (N.Sig p₁ ⋯ pₘ) (Code.interp (N.code p₁ ⋯ pₘ))`;
-* `N.equivCode : T p₁ ⋯ pₘ α ≃ PFunctor.FreeM (Code.interp (N.code p₁ ⋯ pₘ)) α`, so that the
-  relational lift `Code.Rel` and its theorems in `PolyFun.PFunctor.Free.Code` apply to `T`.
+- `N.code p₁ ⋯ pₘ : PFunctor.Code`: the code of the signature, with one operation code for each
+  operation and its fields under `ULift` (and `PLift` for a proof field) in the universe of the
+  positions of `N.Sig`.
+- `N.sigEquivCode : PFunctor.Equiv (N.Sig p₁ ⋯ pₘ) (Code.interp (N.code p₁ ⋯ pₘ))`.
+- `N.equivCode : T p₁ ⋯ pₘ α ≃ PFunctor.FreeM (Code.interp (N.code p₁ ⋯ pₘ)) α`. Through it, the
+  relational lift `PFunctor.Code.Rel` and its theorems in `PolyFun.PFunctor.Free.Code` apply to
+  `T`.
 
-## Main results
+## Main statements
 
-* `N.ofFreeM_toFreeM`, `N.toFreeM_ofFreeM` — the two round trips;
-* `N.toFreeM_bind` — with the option `(bind := f)`, `toFreeM` carries the bind `f` of `T` to
+- `N.ofFreeM_toFreeM`, `N.toFreeM_ofFreeM`: the two round trips.
+- `N.toFreeM_bind`: with the option `(bind := f)`, `toFreeM` carries the bind `f` of `T` to
   `FreeM.bind`.
 
-## Implementation
+## Implementation notes
 
 The command reads `T` in two steps. `toIndDesc T` computes the description `IndDesc` of `T`:
 for each constructor, the kind (`FieldKind`) of each field, a parameter, a recursive field
@@ -86,19 +101,6 @@ and proofs dismiss operations by `nomatch` and `nofun`.
 
 All generated proofs are tactic proofs (`induction`, `cases`, `simp only`, `rfl`) checked by the
 kernel.
-
-## Usage
-
-```
-derive_free_sig Prog
-derive_free_sig Prog (namespace := ProgGen) (bind := Prog.bind)
-derive_free_sig Prog (namespace := ProgCode) (code := true)
-derive_free_sig? Prog
-```
-
-The namespace `N` of the option `(namespace := N)` is taken relative to the current namespace.
-`derive_free_sig?` also prints the generated source. The declarations are elaborated from their
-printed source, with the binder types printed under full names.
 -/
 
 public section
@@ -726,11 +728,13 @@ def elabText (ref : Syntax) (text : String) : CommandElabM Unit := do
 /-- An option of `derive_free_sig`: `(namespace := N)`, `(bind := f)` or `(code := true)`. -/
 syntax deriveFreeSigOpt := " (" ("namespace" <|> &"bind" <|> &"code") " := " ident ")"
 
-/-- `derive_free_sig T (namespace := N) (bind := f)` defines the operations `N.Op`, the
-polynomial functor `N.Sig`, the equivalence `N.equivFreeM` between `T` and the free monad over
-`N.Sig`, and the decomposition `N.sigEquivSum` of `N.Sig` as a sum of one-operation summands;
-see the module documentation. `derive_free_sig?` also prints the generated source. The
-options are each optional and may be given in any order. -/
+/-- `derive_free_sig T (namespace := N) (bind := f) (code := true)` defines the operations
+`N.Op`, the polynomial functor `N.Sig`, the equivalence `N.equivFreeM` between `T` and the free
+monad over `N.Sig`, and the decomposition `N.sigEquivSum` of `N.Sig` as a sum of one-operation
+summands. With `(code := true)` it also defines the code `N.code` of the signature and the
+equivalence `N.equivCode`. The module documentation lists every generated declaration.
+`derive_free_sig?` also prints the generated source. Each option is optional, and the options
+may be given in any order. -/
 syntax (name := deriveFreeSigCmd) ("derive_free_sig " <|> "derive_free_sig? ") ident
   deriveFreeSigOpt* : command
 

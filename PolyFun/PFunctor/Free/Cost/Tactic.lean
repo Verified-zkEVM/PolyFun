@@ -15,20 +15,21 @@ public import Mathlib.Tactic.NormNum
 
 `cost_bound [defs]` proves charge bounds and worst-case costs of concrete free programs by
 computation. It unfolds the given definitions and runs `simp` with the `do`-fragment equations of
-`IsChargeBound` (`PolyFun.PFunctor.Free.Cost`) and of `costWith` and `cost`
-(`PolyFun.PFunctor.Free.Cost.Value`), so that each call
-contributes its charge and each continuation is checked or maximised branch by branch. Suprema over
-finite answer types (`Fin n`, `Bool`, `Option`, sums) are unfolded into binary suprema. The
-remaining arithmetic goes to `norm_num` and then `omega`.
+`PFunctor.FreeM.IsChargeBound` (`PolyFun.PFunctor.Free.Cost`) and of `PFunctor.FreeM.costWith`
+and `PFunctor.FreeM.cost` (`PolyFun.PFunctor.Free.Cost.Value`). Each call then contributes its
+charge, and each continuation is checked or maximized branch by branch. Suprema over finite answer
+types (`Fin n`, `Bool`, `Option`, sums) are unfolded into binary suprema. The remaining
+arithmetic goes to `norm_num` and then `omega`.
 
-Goals it targets:
+## Tactics
 
-* `x.IsChargeBound c B` in any ordered additive monoid. Each call becomes an inequality
-  `s + c a ≤ B` on the amount spent, so natural-number and vector budgets reduce to linear
-  arithmetic.
-* `cost c x ≤ B` or `cost c x = v` in a complete lattice such as `ℕ∞`.
+- `cost_bound [defs]` targets these goals:
+  * `x.IsChargeBound c B` in any ordered additive monoid. Each call becomes an inequality
+    `s + c a ≤ B` on the amount spent. Natural-number and vector budgets therefore reduce to
+    linear arithmetic.
+  * `cost c x ≤ B` or `cost c x = v` in a complete lattice such as `ℕ∞`.
 
-The tactic leaves the goals it cannot close, in simplified form, for further work.
+  The tactic leaves the goals it cannot close, in simplified form, for further work.
 -/
 
 public section

@@ -10,24 +10,47 @@ public import PolyFun.PFunctor.Free.Displayed
 /-!
 # Branch paths and telescopes for `PFunctor.FreeM`
 
-This file contains the path-dependent structure that lives on top of the
-basic free monad on a polynomial functor.
+For a polynomial functor `P`, read as a container, `PFunctor.FreeM P α` is the inductive type of
+well-founded `P`-branching trees with leaves labelled by `α`. A path through such a tree records
+the direction taken at every node, from the root to a leaf. This file defines paths and the paths
+that a tree takes when it runs along a lens. It also defines the leaf value that a path selects,
+grafting of a suffix tree chosen by the path, and stopping trees and telescopes, which iterate
+rounds whose next state depends on the path taken.
 
-For a polynomial/container `P`, `PFunctor.FreeM P α` is the inductive type of
-well-founded `P`-branching trees with leaves labelled by `α`. The definitions
-below isolate the branch-object pattern of such a tree:
+The same object appears under several names in the literature. In polynomial functor language,
+the free monad on a polynomial is a type of terminating decision trees. In container and W-type
+language, these are well-founded trees and `Path` is the type of paths through such a tree. In
+dependent-type presentations of games, these are dependent type trees and paths. In programming
+language semantics, the coinductive analogue is an interaction tree.
 
-* `FreeM.Path s` records an explicit polynomial direction at every node.
-* `FreeM.PathAlong l s` is the canonical path through `s.mapLens l`, i.e. the
-  runtime branch through a control tree executed along a polynomial lens.
-* `FreeM.output s path` recovers the leaf payload selected by that path.
-* `FreeM.append s k` grafts a suffix tree selected by the canonical path of `s`.
-* `FreeM.StoppingTree` is the state-indexed initial algebra whose next state is
-  selected by an abstract observation.
-* `FreeM.Telescope` is the specialization where observations are canonical
-  branch paths.
+## Main definitions
 
-## Equation conventions
+- `PFunctor.FreeM.Path s`: the paths through `s`, with an explicit direction at every node.
+- `PFunctor.FreeM.PathAlong l s`: the runtime paths through a tree `s` executed along a lens
+  `l : Lens P Q`, with a direction of `Q` at every node. They correspond to the paths through
+  `s.mapLens l` by `PFunctor.FreeM.PathAlong.toMapLensPath`.
+- `PFunctor.FreeM.output`: the leaf value that a path selects.
+- `PFunctor.FreeM.Path.ofHandler`: the path that follows a fixed choice of direction at every
+  node.
+- `PFunctor.FreeM.projectPathAlong`: forget a runtime path to a path through the source tree.
+- `PFunctor.FreeM.append`: graft onto each leaf the suffix tree chosen by the path that reached
+  it.
+- `PFunctor.FreeM.Path.append`, `PFunctor.FreeM.Path.split`: join a prefix path and a suffix
+  path into a path through the grafted tree, and split such a path back.
+- `PFunctor.FreeM.StoppingTree`: the state-indexed initial algebra whose next state an
+  observation selects.
+- `PFunctor.FreeM.Telescope`: the stopping trees whose observations are the paths through a
+  round.
+
+## Main statements
+
+- `PFunctor.FreeM.append_output_eq_bind`: grafting a suffix chosen by the leaf value is `>>=`.
+- `PFunctor.FreeM.append_assoc`: grafting is associative.
+- `PFunctor.FreeM.Path.split_append`, `PFunctor.FreeM.Path.append_split`: `Path.split` and
+  `Path.append` are inverse.
+- `PFunctor.FreeM.StoppingTree.fold_unique`: the fold out of a stopping tree is unique.
+
+## Implementation notes
 
 The recursive definitions `FreeM.output`, `FreeM.outputAlong`, `FreeM.projectPathAlong`,
 `FreeM.collapseUnit`, `FreeM.append`, `FreeM.Path.ofHandler`, `FreeM.Path.pullMap`,
@@ -42,28 +65,17 @@ match. Use the `_liftBind` equations with `rw`.
 The `head_mk` and `tail_mk` lemmas carry `no_index` on their path argument, because its hidden
 sigma type reduces once the polynomial is concrete and `simp` must not key on the reduced form.
 
-## Terminology and references
+## References
 
-The same object appears under several names in the literature. In polynomial
-functor language, the free monad on a polynomial is a type of terminating
-decision trees. In container and W-type language, these are well-founded trees
-and `Path` is the type of paths through such a tree. In dependent-type
-presentations of games, these are dependent type trees and paths. In
-programming language semantics, the coinductive analogue is an interaction
-tree.
+See `REFERENCES.md` for the full entries:
 
-Relevant references include:
-
-* Hancock and Setzer, *Interactive Programs in Dependent Type Theory*, for
-  dependent I/O-trees over command-response worlds.
-* Altenkirch, Ghani, Hancock, McBride, and Morris, *Indexed Containers*, for
-  containers, indexed containers, and interaction structures.
-* Libkind and Spivak, *Pattern runs on matter*, for free polynomial monads as
-  terminating decision trees.
-* Escardo and Oliva, *Higher-order games with dependent types*, for dependent
-  type trees and paths in history-dependent games.
-* Xia, Zakowski, He, Hur, Malecha, Pierce, and Zdancewic, *Interaction Trees*,
-  for the coinductive programming-language analogue.
+* Hancock and Setzer [HS00], for dependent I/O-trees over command-response worlds.
+* Altenkirch, Ghani, Hancock, McBride and Morris [AGHMM15], for containers, indexed containers
+  and interaction structures.
+* Libkind and Spivak [LS25], for free polynomial monads as terminating decision trees.
+* Escardó and Oliva [EO23], for dependent type trees and paths in history-dependent games.
+* Xia, Zakowski, He, Hur, Malecha, Pierce and Zdancewic [XZHHMPZ20], for the coinductive
+  programming-language analogue.
 -/
 
 @[expose] public section

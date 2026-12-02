@@ -11,10 +11,31 @@ public import PolyFun.PFunctor.SubstMonoid.Extension
 /-!
 # Universal property of the free polynomial monad
 
-This file constructs the extension of a generator lens `P ⇆ M.carrier` to a
-substitution-monoid homomorphism from `FreeP.substMonoid P` to `M`. The
-extension evaluates well-founded `P`-trees using the unit and multiplication
-of `M`; its backward direction reconstructs the selected source leaf path.
+`FreeP.substMonoid P` is the free substitution monoid on `P`. The lens `FreeP.generator P`
+embeds each operation of `P` as a one-node tree. Every lens `l : Lens P M.carrier` into a
+substitution monoid `M` extends to a homomorphism `FreeP.extend M l` out of `substMonoid P` whose
+lens composed with `generator P` is `l`, and this extension is unique.
+
+This file constructs the extension of a generator lens `P ⇆ M.carrier` to a substitution-monoid
+homomorphism from `FreeP.substMonoid P` to `M`. The extension evaluates well-founded `P`-trees
+using the unit and multiplication of `M`. Its backward direction reconstructs the selected source
+leaf path.
+
+## Main definitions
+
+- `PFunctor.FreeP.generator`: embed one operation of `P` as a one-node tree in `FreeP P`.
+- `PFunctor.FreeP.foldLens`: extend a generator lens to a lens out of `FreeP P`.
+- `PFunctor.FreeP.extend`: the extension as a substitution-monoid homomorphism.
+- `PFunctor.FreeP.restrict`: restrict a homomorphism out of `substMonoid P` to the generators.
+- `PFunctor.FreeP.homEquiv`: homomorphisms out of `substMonoid P` are equivalent to lenses out of
+  `P`.
+
+## Main statements
+
+- `PFunctor.FreeP.foldLens_comp_generator`: the extension agrees with the generator lens on
+  generators.
+- `PFunctor.FreeP.extend_unique`: a homomorphism out of `substMonoid P` is determined by its
+  restriction to the generators.
 -/
 
 @[expose] public section
@@ -90,8 +111,8 @@ def foldObj (s : FreeM P PUnit.{uB + 1}) :
     M.carrier.Obj (FreeM.Path s) :=
   foldObjAt M l s id
 
-/-- The extension-level `FreeM` fold is exactly the position-and-path package
-used by `foldLens`. -/
+/-- The fold `foldObjAt` with leaf labels `label` is the object whose position is `foldShape` and
+whose labels are `label ∘ foldPath`: the position-and-path pair that `foldLens` uses. -/
 theorem foldObjAt_eq {α : Type uB}
     (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α) :
     foldObjAt M l s label =
@@ -119,8 +140,8 @@ theorem foldObjAt_eq {α : Type uB}
       rw [hcont]
       rfl
 
-/-- The extension-level `FreeM` fold is exactly the position-and-path package
-used by `foldLens`. -/
+/-- The fold `foldObj` is the object whose position is `foldShape` and whose labels are
+`foldPath`. This is `foldObjAt_eq` at `label = id`. -/
 theorem foldObj_eq (s : FreeM P PUnit.{uB + 1}) :
     foldObj M l s =
       (Obj.mk (foldShape M l s) (foldPath M l s) :
@@ -269,7 +290,7 @@ theorem foldObjAt_generator_eq {α : Type uB}
 variable {Q : PFunctor.{uA, uB}}
 
 /-- For signatures in the same universe pair, the universal fold into the
-free target substitution monoid is the existing nodewise `FreeP.map`. -/
+free target substitution monoid is the nodewise `FreeP.map`. -/
 theorem foldObjAt_generator_comp_eq (lPQ : Lens P Q)
     {α : Type uB} (s : FreeM P PUnit.{uB + 1})
     (label : FreeM.Path s → α) :

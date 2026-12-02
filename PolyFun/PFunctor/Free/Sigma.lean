@@ -15,6 +15,13 @@ This file packages an indexed family of `FreeM` programs over possibly
 different polynomial interfaces as one program over their indexed coproduct.
 Both queries and returned values retain their family index. The construction is
 purely syntactic and makes no uniformity, termination, or complexity claim.
+
+## Main definitions
+
+- `PFunctor.FreeM.sigmaInj`: inject one member of an indexed family into the free monad over the
+  indexed coproduct, tagging its operations and returned values by its index.
+- `PFunctor.FreeM.packFamily`: package an indexed family of programs as one program family over
+  the indexed coproduct.
 -/
 
 @[expose] public section

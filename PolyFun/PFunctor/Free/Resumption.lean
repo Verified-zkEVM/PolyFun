@@ -11,10 +11,25 @@ public import PolyFun.PFunctor.Resumption
 /-!
 # Embedding finite free programs into resumptions
 
-This module contains the canonical inclusion of the initial-algebra
-`FreeM p β` into the final-coalgebra `Resumption p β`. Keeping the bridge
-above both foundational modules lets the base resumption API remain
-independent of the free-monad layer.
+This file embeds the initial algebra `FreeM p β` into the final coalgebra `Resumption p β`: the
+embedding reads a well-founded tree as a possibly infinite tree. The embedding is injective, it
+is a monad morphism, and it is the `MonadLift (FreeM p) (Resumption p)` instance.
+
+## Main definitions
+
+- `PFunctor.FreeM.toResumption`: embed a finite free program into the corresponding tau-free
+  resumption.
+- `PFunctor.FreeM.toResumptionHom`: the embedding as a monad homomorphism.
+
+## Main statements
+
+- `PFunctor.FreeM.toResumption_bind`: the embedding sends `FreeM.bind` to `Resumption.bind`.
+- `PFunctor.FreeM.toResumption_injective`: the embedding is injective.
+
+## Implementation notes
+
+The embedding lives in its own file, which imports both the free monad and resumptions. This
+keeps the resumption API independent of the free monad.
 -/
 
 @[expose] public section

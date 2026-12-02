@@ -12,16 +12,16 @@ public import PolyFun.Control.Monad.Graded
 /-!
 # Measured programs and budgeted carriers
 
-**Measured programs.** A `MeasuredProgram Input Result ω` computes a function by a free program
-whose interface depends on a view of the input:
+A measured program `PFunctor.FreeM.MeasuredProgram Input Result ω` computes a function by a free
+program whose interface depends on a view of the input:
 - the view is computed outside the program, and is not charged;
 - calls are answered by a deterministic answering function (`answer`);
 - each operation has a price (`cost`).
 
 `run` interprets the program through the deterministic answers, and is the output of the one path
-they pick (`run_eq_output`). `Realizes f` says the run computes `f`, and `CostAtMost B` bounds the
-charge of every completed path of every view's program, so signed prices are allowed. `ofFun f`
-computes `f` with no operations at cost `0`.
+they pick (`run_eq_output`). `Realizes f` says that the run computes `f`. `CostAtMost B` bounds
+the charge of every completed path of every view's program, and the prices may be signed.
+`ofFun f` computes `f` with no operations at cost `0`.
 
 `comp outer inner` runs `inner`, computes `outer`'s view from the actual intermediate result, and
 runs `outer`. It does this on the sum of the two interfaces, each operation tagged with the view it
@@ -30,8 +30,23 @@ belongs to, keeping both price lists. It computes the composite
 uncharged map on inputs. A `BudgetedProgram f ω` bundles a measured program realizing `f` with a
 budget, and composes the same way.
 
-**Budgeted carriers.** `Budgeted c B α` is the subtype of free programs within budget `B`. With
+The budgeted carrier `Budgeted c B α` is the subtype of free programs within budget `B`. With
 budgets graded by `Multiplicative ω`, it is a `GradedMonad`: `gbind` adds budgets.
+
+## Main definitions
+
+- `PFunctor.FreeM.MeasuredProgram`: a function computed by a free program with priced
+  operations.
+- `PFunctor.FreeM.MeasuredProgram.run`: run the program with the deterministic answers.
+- `PFunctor.FreeM.MeasuredProgram.CostAtMost`: every completed path costs at most `B`.
+- `PFunctor.FreeM.MeasuredProgram.comp`: run one measured program on the result of another.
+- `PFunctor.FreeM.BudgetedProgram`: a measured program that realizes `f`, with a budget.
+- `PFunctor.FreeM.Budgeted`: the free programs within a budget, a graded monad.
+
+## Main statements
+
+- `PFunctor.FreeM.MeasuredProgram.run_comp`: the composite computes the composite function.
+- `PFunctor.FreeM.MeasuredProgram.CostAtMost.comp`: the budgets of a composite add.
 -/
 
 @[expose] public section
@@ -46,9 +61,10 @@ namespace PFunctor.FreeM
 the input, answered deterministically, with a price per operation.
 
 Only the operations are charged. The view, the answering function and the code between calls are
-free at this layer, so `ofFun f` realizes any `f` at cost `0`: a statement of the form
-`∃ M, M.Realizes f ∧ M.CostAtMost B` is trivial. Cost statements name the measured program, and
-the uncharged parts are bounded one layer down. -/
+free at this layer. In particular `ofFun f` realizes any `f` at cost `0`, and a statement of the
+form `∃ M, M.Realizes f ∧ M.CostAtMost B` holds with the witness `ofFun f` for every `B ≥ 0`.
+Cost statements therefore name the measured program, and the uncharged parts are bounded one
+layer down. -/
 structure MeasuredProgram (Input : Type uI) (Result : Type u) (ω : Type w) where
   /-- What the program is allowed to depend on. -/
   View : Type u
@@ -174,15 +190,18 @@ def contramap {Input' : Type uI'} (M : MeasuredProgram Input Result ω) (g : Inp
     MeasuredProgram Input' Result ω :=
   { M with view := M.view ∘ g }
 
+/-- Running the precomposed program runs the original program on the mapped input. -/
 theorem run_contramap {Input' : Type uI'} (M : MeasuredProgram Input Result ω) (g : Input' → Input)
     (i : Input') : (M.contramap g).run i = M.run (g i) :=
   rfl
 
+/-- Precomposing with `g` turns a program that computes `f` into one that computes `f ∘ g`. -/
 theorem Realizes.contramap {Input' : Type uI'} {M : MeasuredProgram Input Result ω}
     {f : Input → Result} (h : M.Realizes f) (g : Input' → Input) :
     (M.contramap g).Realizes (f ∘ g) :=
   fun i => h (g i)
 
+/-- Precomposing with an uncharged map keeps the cost bound. -/
 theorem CostAtMost.contramap [Add ω] [Zero ω] [LE ω] {Input' : Type uI'}
     {M : MeasuredProgram Input Result ω} {B : ω} (h : M.CostAtMost B) (g : Input' → Input) :
     (M.contramap g).CostAtMost B :=

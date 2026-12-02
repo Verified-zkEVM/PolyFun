@@ -12,27 +12,50 @@ public import PolyFun.PFunctor.Parallel
 /-!
 # Parallel composition of free polynomial programs
 
-`FreeM.parallel` executes two free programs in lockstep.  If only one program
-is currently requesting an operation, it emits the corresponding one-sided
-operation of `P ∥ Q`; if both request operations, it emits a joint operation.
-This is the operational construction called `bothProg` in Aberlé's paper.
+`PFunctor.FreeM.parallel` executes two free programs in lockstep over the parallel sum `P ∥ Q`
+of their interfaces (`PolyFun/PFunctor/Parallel.lean`), whose operations are a call of one side
+or a joint call of both. If only one program requests an operation, it emits the
+corresponding one-sided operation of `P ∥ Q`. If both request operations, it emits a joint
+operation. This is the operational construction called `bothProg` by Aberlé [Abe26].
 
-This module owns only the display-independent operational layer.  Displayed
-lifts live in `PolyFun.PFunctor.Display.Parallel.Free`.
+This file contains only the operational layer, which does not depend on displays. The displayed
+lifts are in `PolyFun.PFunctor.Display.Parallel.Free`.
 
-The structural lens operation is symmetric monoidal, and `FreeM.parallel`
-respects its unit, symmetry, and associativity maps.  However, lockstep
-parallelization is not bifunctorial for arbitrary Kleisli handlers:
-interpreting a component can erase an operation and thereby change which
-later operations synchronize.  Consequently this module deliberately does
-not state an unrestricted interchange theorem between `Handler.parallel` and
-`Handler.comp`; `PolyFunTest.PFunctor.ParallelFree` records a concrete
-counterexample. Such an interchange law needs an additional scheduling or
-commutativity discipline.
+The parallel sum acts on lenses (`PFunctor.Lens.parallelSumMap`), with structural lenses that
+make it symmetric monoidal, and `PFunctor.FreeM.parallel` respects its unit, symmetry and
+associativity maps. `PFunctor.Handler.parallelSeq` interprets `P ∥ Q` in a monad by running a
+joint request's left component before its right component. This fixes an interpretation order.
+It does not assert that the component effects commute. `PFunctor.Handler.parallel` combines two
+free handlers into a free handler of the parallel sum.
 
-`Handler.parallelSeq` interprets `P ∥ Q` in a monad by running a joint request's left
-component before its right component. This fixes an interpretation order; it does not assert
-that the component effects commute.
+## Main definitions
+
+- `PFunctor.Lens.parallelSumMap`: the action of the parallel sum on lenses.
+- `PFunctor.Lens.parallelSumAssoc`, `PFunctor.Lens.parallelSumComm`: the associator and the
+  symmetry of the parallel sum.
+- `PFunctor.FreeM.parallel`: run two programs in lockstep.
+- `PFunctor.Handler.parallelSeq`: interpret the parallel sum in a monad, left side first.
+- `PFunctor.Handler.parallel`: combine two free handlers on the parallel sum.
+
+## Main statements
+
+- `PFunctor.Lens.parallelSumAssoc_pentagon`, `PFunctor.Lens.parallelSumComm_hexagon_forward`:
+  coherence laws of the symmetric monoidal structure.
+- `PFunctor.FreeM.parallel_comm`, `PFunctor.FreeM.parallel_assoc`: lockstep execution commutes
+  with the symmetry and the associator.
+
+## Implementation notes
+
+Lockstep parallelization is not bifunctorial for arbitrary Kleisli handlers. Interpreting a
+component can erase an operation and thereby change which later operations synchronize. This
+file therefore does not state an unrestricted interchange theorem between
+`PFunctor.Handler.parallel` and `PFunctor.Handler.comp`, and
+`PolyFunTest.PFunctor.ParallelFree` records a concrete counterexample. Such an interchange law
+needs an additional scheduling or commutativity discipline.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -585,7 +608,9 @@ theorem parallelSeq_both {m : Type uB → Type uE} [Monad m]
     parallelSeq left right (.both first second) =
       (do let a ← left first; let b ← right second; pure (a, b)) := rfl
 
-/-- Combine two free handlers pointwise over one-or-both interfaces. -/
+/-- Combine two free handlers on the parallel sum. A one-sided request runs the handler of its
+side, embedded one-sidedly in `R ∥ V`. A joint request runs the two handled programs in lockstep
+with `FreeM.parallel`. -/
 def parallel
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}

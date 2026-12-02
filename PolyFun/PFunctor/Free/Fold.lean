@@ -11,11 +11,23 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Finite interaction folds in the free polynomial monad
 
-`FreeM.foldl` and `FreeM.foldr` repeatedly ask one fixed query, update an
-accumulator from each answer, and apply a final readout. The supplied natural
-number index increases from `0` for `foldl` and decreases to `0` for `foldr`.
-They are built from `Fin.foldlM` and `Fin.foldrM`; the map laws fuse
-postprocessing into the final readout.
+`PFunctor.FreeM.foldl` and `PFunctor.FreeM.foldr` build a program that asks one fixed query a
+given number of times, updates an accumulator from each answer, and applies a final readout. The
+step function also receives the round index, which increases from `0` for `foldl` and decreases
+to `0` for `foldr`. Both are built from `Fin.foldlM` and `Fin.foldrM`. The map laws move a map of
+the result into the final readout.
+
+## Main definitions
+
+- `PFunctor.FreeM.foldl`: ask a query repeatedly, folding the answers from index `0` upwards.
+- `PFunctor.FreeM.foldr`: ask a query repeatedly, folding the answers from the last index down.
+
+## Main statements
+
+- `PFunctor.FreeM.foldl_eq_map_fin_foldlM`, `PFunctor.FreeM.foldr_eq_map_fin_foldrM`: the folds
+  are `Fin.foldlM` and `Fin.foldrM` followed by the readout.
+- `PFunctor.FreeM.map_foldl`, `PFunctor.FreeM.map_foldr`: mapping the result composes the map
+  with the readout.
 -/
 
 @[expose] public section

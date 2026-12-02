@@ -12,6 +12,10 @@ public import ToCslib.Data.Fin.MOfFn
 /-!
 # Charge bounds of loops
 
+This file bounds the charges of loops in the free monad: the charge bound
+`PFunctor.FreeM.IsChargeBound` of `PolyFun/PFunctor/Free/Cost.lean` and the worst-case cost
+`PFunctor.FreeM.cost` of `PolyFun/PFunctor/Free/Cost/Value.lean`.
+
 A loop over a list whose body stays within a budget per iteration stays within the sum of those
 budgets (`isChargeBound_forM`, `isChargeBound_mapM`), or `xs.length • B` for a uniform budget `B`.
 A `Fin`-indexed family run in order by `Fin.mOfFn` stays within the sum of its members' budgets
@@ -21,8 +25,19 @@ the accumulated state. These are the forms that `for` loops in `do` blocks elabo
 worst-case costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn`
 uniformly.
 
-Early exit in `forIn` only shortens a branch, so the bound is the same. The cost bounds are
+Early exit in `forIn` only shortens a branch, and the bound stays the same. The cost bounds are
 inequalities: a branch that ends at a call with no answer never reaches the next iteration.
+
+## Main statements
+
+- `PFunctor.FreeM.isChargeBound_forM`, `PFunctor.FreeM.isChargeBound_mapM`: a loop over a list
+  stays within the sum of the budgets of its iterations.
+- `PFunctor.FreeM.isChargeBound_foldlM`, `PFunctor.FreeM.isChargeBound_forIn`: a loop with
+  state stays within `xs.length • B` for a uniform budget `B` per iteration.
+- `PFunctor.FreeM.isChargeBound_mOfFn`: a `Fin`-indexed family run in order stays within the sum
+  of its members' budgets.
+- `PFunctor.FreeM.cost_forM_le`, `PFunctor.FreeM.cost_forIn_le`: the sum bound and the uniform
+  bound for the worst-case cost.
 -/
 
 @[expose] public section

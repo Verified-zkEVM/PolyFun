@@ -23,39 +23,61 @@ public import Mathlib.Data.Nat.Cast.Order.Basic
 # Charge bounds on free programs
 
 A *charge* `c : P.A → ω` prices each call of an interface `P` in an ordered additive monoid `ω`.
-It is paid when the call is made, before its answer arrives. `IsChargeBound x c B s` says that,
-with `s` already spent, the amount spent along every branch of `x : FreeM P α`, call by call,
-stays at most `B`. It is the fold of `OpSpec.budget c B`, whose carrier is a predicate on the
-amount spent so far, so a call at `a` asks `s + c a ≤ B` and no subtraction or existential is
-involved. The spent amount defaults to `0`. The definition makes sense in any type with addition
-and an order, including `ℕ`, vectors `ι → ℕ`, `ℤ` and records of counters. Its monotonicity and
-transport laws hold in ordered additive monoids; sequencing and the relation to roll bounds also
-need a canonical order, in which `a ≤ a + b`.
-
-## Relation to roll bounds
-
-`IsRollBound x b canRoll cost` is the general budget automaton: an arbitrary state `b`, an
-admission test and an update read off each call position. It is also a fold
-(`isRollBound_iff_wpFold`, of `OpSpec.roll`). A charge bound is the additive instance whose state
-is the amount spent (`isChargeBound_iff_isRollBound`), plus a check of the amount spent at each
-leaf. With natural-number charges it is the subtractive budget on what remains
-(`isChargeBound_iff_isRollBound_nat`, and `isChargeBound_iff_isRollBound_orderedSub` for vectors
-and pairs), and unit charges give `IsTotalRollBound`. Roll bounds also express non-additive
-protocols; charge bounds have additive laws:
-
-* in a canonically ordered monoid, sequencing adds budgets (`IsChargeBound.bind`), and
-  `IsChargeBound.bind_of_le` lets the continuation start from any amount spent within a bound;
-* bounds are monotone in the budget, the charge and the amount spent;
-* bounds push forward along monotone additive maps (`IsChargeBound.map`) and transfer both ways
-  along additive order embeddings such as `ℕ ↪ ℕ∞` (`isChargeBound_comp_iff`);
-* pairs and families of charges split componentwise (`isChargeBound_prod_iff`,
-  `isChargeBound_pi_iff`);
-* bounds transport along lenses (`IsChargeBound.mapLens`), in both directions when every map of
-  directions is surjective (`isChargeBound_mapLens_iff`), and through free handlers whose
-  implementation of each call stays within its charge (`IsChargeBound.liftM`).
+It is paid when the call is made, before its answer arrives.
+`PFunctor.FreeM.IsChargeBound x c B s` says that, with `s` already spent, the amount spent along
+every branch of `x : FreeM P α`, call by call, stays at most `B`. It is the fold of
+`PFunctor.OpSpec.budget c B`, whose carrier is a predicate on the amount spent so far. A call at
+`a` asks `s + c a ≤ B`, and no subtraction or existential is involved. The spent amount defaults
+to `0`. The definition makes sense in any type with addition and an order, including `ℕ`,
+vectors `ι → ℕ`, `ℤ` and records of counters. Its monotonicity and transport laws hold in ordered
+additive monoids. Sequencing and the relation to roll bounds also need a canonical order, in
+which `a ≤ a + b`.
 
 A query whose answer type is empty is still charged: the bound counts the call itself, not only
 the calls on completed paths.
+
+The roll bound `IsRollBound x b canRoll cost` of `PolyFun/PFunctor/Bound.lean` is the general
+budget automaton: an arbitrary state `b`, and an admission test and an update read off each call
+position. It is also a fold (`isRollBound_iff_wpFold`, of `PFunctor.OpSpec.roll`). A charge bound
+is the additive instance whose state is the amount spent (`isChargeBound_iff_isRollBound`), plus a
+check of the amount spent at each leaf. With natural-number charges it is the subtractive budget
+on what remains (`isChargeBound_iff_isRollBound_nat`, and
+`isChargeBound_iff_isRollBound_orderedSub` for vectors and pairs), and unit charges give
+`IsTotalRollBound`. Roll bounds also express non-additive protocols, while charge bounds have the
+additive laws listed below.
+
+The restricted bounds constrain only the continuations at the answers that a relation `allows`
+admits, for example the answers that a handler can return.
+
+## Main definitions
+
+- `PFunctor.OpSpec.budget`, `PFunctor.OpSpec.roll`: the folds whose readings are charge bounds
+  and roll bounds.
+- `PFunctor.FreeM.IsChargeBound`: every branch stays within the budget `B` under the charge `c`.
+- `PFunctor.FreeM.IsChargeBoundUnder`, `PFunctor.FreeM.IsRollBoundUnder`: the bounds along the
+  allowed answers only.
+
+## Main statements
+
+- `PFunctor.FreeM.IsChargeBound.bind`: in a canonically ordered monoid, sequencing adds budgets.
+  `PFunctor.FreeM.IsChargeBound.bind_of_le` lets the continuation start from any amount spent
+  within a bound.
+- `PFunctor.FreeM.IsChargeBound.mono`, `PFunctor.FreeM.IsChargeBound.mono_charge`,
+  `PFunctor.FreeM.IsChargeBound.mono_spent`: bounds are monotone in the budget, the charge and
+  the amount spent.
+- `PFunctor.FreeM.IsChargeBound.map`, `PFunctor.FreeM.isChargeBound_comp_iff`: bounds push
+  forward along monotone additive maps, and transfer both ways along additive order embeddings
+  such as `ℕ ↪ ℕ∞`.
+- `PFunctor.FreeM.isChargeBound_prod_iff`, `PFunctor.FreeM.isChargeBound_pi_iff`: pairs and
+  families of charges split componentwise.
+- `PFunctor.FreeM.IsChargeBound.mapLens`, `PFunctor.FreeM.isChargeBound_mapLens_iff`: bounds
+  transport along lenses, in both directions when every map of directions is surjective.
+- `PFunctor.FreeM.IsChargeBound.liftM`: bounds pass through a free handler whose implementation
+  of each call stays within its charge.
+- `PFunctor.FreeM.isChargeBound_iff_isRollBound`: a charge bound is a roll bound whose state is
+  the amount spent.
+- `PFunctor.FreeM.isChargeBoundUnder_iff_restrict`: a restricted bound is the bound of the
+  program restricted to the allowed answers.
 -/
 
 @[expose] public section

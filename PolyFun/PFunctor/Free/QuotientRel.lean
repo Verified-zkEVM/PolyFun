@@ -28,21 +28,21 @@ classes to related computations (`QFreeRel.lift_rel`).
 
 ## Main definitions
 
-* `PFunctor.RelLift` — a relational lifting of two monads
-* `PFunctor.SigRel.Compat` — compatibility of two equational theories with a signature relation
-* `PFunctor.QFreeRel` — the relation induced by a signature relation on the quotients
+- `PFunctor.RelLift`: a relational lifting of two monads
+- `PFunctor.SigRel.Compat`: compatibility of two equational theories with a signature relation
+- `PFunctor.QFreeRel`: the relation induced by a signature relation on the quotients
 
-## Main results
+## Main statements
 
-* `PFunctor.HFreeRel.liftM_rel` — related handlers interpret related programs to related
+- `PFunctor.HFreeRel.liftM_rel`: related handlers interpret related programs to related
   computations
-* `PFunctor.QFreeRel.lift_rel` — related validating handlers interpret related classes to related
+- `PFunctor.QFreeRel.lift_rel`: related validating handlers interpret related classes to related
   computations
-* `PFunctor.QFreeRel.mk_iff_left`, `PFunctor.QFreeRel.mk_iff_right` — under compatibility, the
+- `PFunctor.QFreeRel.mk_iff_left`, `PFunctor.QFreeRel.mk_iff_right`: under compatibility, the
   relation between two classes is the relation up to the congruence on one side
-* `PFunctor.QFreeRel.eq_iff` — identity extension: along an identity signature relation and one
+- `PFunctor.QFreeRel.eq_iff`: identity extension: along an identity signature relation and one
   theory, the relation induced by equality is equality
-* `PFunctor.EqTheory.cong_iff_eq_of_isEmpty`, `PFunctor.SigRel.compat_of_isEmpty` — a theory
+- `PFunctor.EqTheory.cong_iff_eq_of_isEmpty`, `PFunctor.SigRel.compat_of_isEmpty`: a theory
   without equations generates equality, and theories without equations are compatible with
   every signature relation
 -/

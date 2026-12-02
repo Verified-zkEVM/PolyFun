@@ -28,10 +28,23 @@ A charge read off events instead of positions, `e : P.Idx → ω`, prices a call
 answer. `TraceList.charge e` extends it additively to the event traces of `PolyFun.PFunctor.Trace`.
 
 Some costs are not additive. `TraceList.freshCharge w K t` charges each position of `t` outside
-`K` once, however often it is called: the weighted count of distinct new queries, as charged by
-lazily cached oracles. It is subadditive under concatenation (`freshCharge_mul_le`), at most the
-additive charge (`freshCharge_le_charge`), and antitone in the set of known positions
-(`freshCharge_antitone`).
+`K` once, however often it is called. It is the weighted count of distinct fresh queries, the cost
+of a cache that forwards each position once and answers repeated calls itself. It is subadditive
+under concatenation (`freshCharge_mul_le`), at most the additive charge (`freshCharge_le_charge`),
+and antitone in the set of known positions (`freshCharge_antitone`).
+
+## Main definitions
+
+- `PFunctor.TraceList.charge`: the additive charge of an event trace.
+- `PFunctor.TraceList.freshCharge`: the charge of the distinct positions of a trace outside a
+  known set.
+
+## Main statements
+
+- `PFunctor.Lens.toConst_comp`: pulling a charge back along a lens is lens composition.
+- `PFunctor.Lens.sumPair_toConst`: the charge on a sum of interfaces is the copairing.
+- `PFunctor.TraceList.freshCharge_mul_le`: the fresh charge is subadditive under concatenation.
+- `PFunctor.TraceList.freshCharge_le_charge`: the fresh charge is at most the additive charge.
 -/
 
 @[expose] public section
