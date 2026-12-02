@@ -25,7 +25,43 @@ normal form. Another file can add equations for its own handler combinators with
 
 @[expose] public section
 
+universe u v
+
+variable {m : Type u → Type v} {α σ ω : Type u}
+
+/-- Return the incoming state and install its image under the update. -/
+@[handler_nf] theorem StateT.run_getModify [Monad m] (f : σ → σ) (s : σ) :
+    (getModify f : StateT σ m σ).run s = pure (s, f s) := rfl
+
+/-- Running a conditional selects the corresponding state computation. -/
+@[handler_nf] theorem StateT.run_ite_apply (p : Prop) [Decidable p] (x y : StateT σ m α) (s : σ) :
+    (if p then x else y).run s = if p then x.run s else y.run s := by
+  split <;> rfl
+
+/-- Running a dependent conditional supplies the guard proof to the selected branch. -/
+@[handler_nf] theorem StateT.run_dite_apply (p : Prop) [Decidable p]
+    (x : p → StateT σ m α) (y : ¬p → StateT σ m α) (s : σ) :
+    (if h : p then x h else y h).run s = if h : p then (x h).run s else (y h).run s := by
+  split <;> rfl
+
+/-- Running a conditional selects its branch with its log. -/
+@[handler_nf] theorem WriterT.run_ite (p : Prop) [Decidable p] (x y : WriterT ω m α) :
+    (if p then x else y).run = if p then x.run else y.run := by
+  split <;> rfl
+
+/-- Running a dependent conditional selects its branch with its log. -/
+@[handler_nf] theorem WriterT.run_dite (p : Prop) [Decidable p]
+    (x : p → WriterT ω m α) (y : ¬p → WriterT ω m α) :
+    (if h : p then x h else y h).run = if h : p then (x h).run else (y h).run := by
+  split <;> rfl
+
 attribute [handler_nf]
+  pure_bind
+  map_pure
+  StateT.run_modify
+  StateT.run_map
+  StateT.run_seq
+  StateT.run_lift
   PFunctor.FreeM.liftM_pure
   PFunctor.FreeM.liftM_lift_bind
   PFunctor.FreeM.liftM_bind
