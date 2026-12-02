@@ -22,7 +22,7 @@ system, kept out of `DynSystem` itself so the core dynamics stay minimal:
 * `DynSystem.SafetySpec` — a dynamical system together with an initial-state
   predicate, ambient assumptions, and a safety predicate.
 Concrete steps and their relations live with the operational core in
-`PFunctor.Dynamical.Basic` as `DynSystem.Step` and `DynSystem.StepRel`.
+`PolyFun.PFunctor.Dynamical.Basic` as `DynSystem.Step` and `DynSystem.StepRel`.
 
 Instantiating `p` recovers the corresponding bundles for the concrete system
 notions built on `DynSystem`, such as concurrent machines and processes.

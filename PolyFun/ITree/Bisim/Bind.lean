@@ -10,8 +10,8 @@ public import PolyFun.ITree.Bisim.Equiv
 /-! # Algebraic laws for `bind` and `iter`
 
 The classical equational theory of interaction trees, lifted to Lean. All
-laws are stated either as strong bisimulations (`Bisim`, i.e. Lean
-equality of M-types) or weak bisimulations (`WeakBisim`).
+laws are stated either as strong bisimulations (`Bisim`, that is, equality
+of interaction trees) or weak bisimulations (`WeakBisim`).
 
 The event-position and event-direction universes and every result type used by
 the named `bind`/`iter` laws are independent. `bind_weakBisimRel` exposes the
@@ -21,8 +21,8 @@ one-sided corollary.
 ## Main statements
 
 * `bind_pure_left`, `bind_pure_right`, `bind_assoc` — monad laws on
-  `ITree.bind`, as strong bisimulations (i.e. exact equalities on
-  `PFunctor.M`).
+  `ITree.bind`, as strong bisimulations (that is, equalities of
+  interaction trees).
 * `instLawfulMonad` — packages those exact equalities for generic monadic
   APIs; named `bind` remains available across different result universes.
 * `bind_step`, `bind_query` — `bind` distributes over a leading silent

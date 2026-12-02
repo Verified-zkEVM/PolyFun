@@ -39,11 +39,11 @@ or visible queries.
 | Rocq               | Lean                                    |
 | ------------------ | --------------------------------------- |
 | `itree E R`        | `ITree F α`                             |
-| `itreeF E R T`     | `ITree.Shape F α`                       |
+| `itreeF E R T`     | `(ITree.ViewPoly F α).Obj T`            |
 | `RetF` / `Ret`     | `ITree.Shape.pure` / `ITree.pure`       |
 | `TauF` / `Tau`     | `ITree.Shape.step` / `ITree.step`       |
 | `VisF` / `Vis`     | `ITree.Shape.query` / `ITree.query`     |
-| `observe`          | `ITree.shape`                           |
+| `observe`          | `ITree.shape'`                          |
 | `ITree.bind`       | `ITree.bind` (also `>>=`)               |
 | `ITree.iter`       | `ITree.iter`                            |
 | `ITree.trigger e`  | `ITree.lift`                            |
@@ -56,7 +56,8 @@ or visible queries.
 * `ITree F α` — interaction trees over events `F` with leaves of type `α`.
 * `ITree.toM`, `ITree.ofM`, `ITree.equivM` — the raw-carrier equivalence.
 * `ITree.pure`, `ITree.step`, `ITree.query` — smart constructors.
-* `ITree.shape` — one-step destructor, the analogue of Rocq's `observe`.
+* `ITree.shape'`: one-step destructor, the analogue of Rocq's `observe`.
+* `ITree.shape`: the head `Shape` of a tree, without its continuation.
 * `ITree.bind` — monadic bind, defined via `ITree.corec`.
 * `ITree.iter` — iteration combinator turning `β → ITree F (β ⊕ α)` into
   `β → ITree F α`, the canonical `MonadIter` operator.
@@ -66,7 +67,7 @@ or visible queries.
 
 ## Implementation notes
 
-Lean 4's `coinductive` keyword (v4.25) only builds coinductive *predicates*;
+Lean 4's `coinductive` keyword (as of v4.36) only builds coinductive *predicates*;
 there is no built-in coinductive `Type`. We therefore use `PFunctor.M`, which
 is the standard Mathlib coinductive-type construction. The `partial_fixpoint`
 machinery is *also* not a substitute, because it requires a `CCPO` on the
@@ -84,7 +85,8 @@ namespace ITree
 /-! ### Carrier and computational-view polynomial functors -/
 
 /-- One-step view of an ITree node: a pure leaf, a silent step, or a visible
-query. Mirrors Rocq's `itreeF` (`Core/ITreeDefinition.v`). -/
+query. Mirrors the constructors of Rocq's `itreeF` (`Core/ITreeDefinition.v`)
+without their subtrees, which `ViewPoly` adds. -/
 inductive Shape (F : PFunctor.{uA, uB}) (α : Type uα) : Type (max uA uα) where
   /-- A leaf carrying a result of type `α`. (Rocq `RetF`.) -/
   | pure (r : α) : Shape F α

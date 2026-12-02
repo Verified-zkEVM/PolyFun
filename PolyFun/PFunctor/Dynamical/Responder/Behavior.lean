@@ -543,8 +543,8 @@ theorem reindexBehavior_comp
       rfl
 
 /-- Reindex state-free proof-relevant responder behavior through a displayed
-free handler.  The construction is the state-free semantics of G3's
-`reindexCoalgebra`, evaluated at the canonical terminal responder. -/
+free handler.  The construction is the state-free semantics of
+`Responder.reindexCoalgebra`, evaluated at the canonical terminal responder. -/
 def reindexDisplayedBehavior
     (S : Display.{uA, uB, uC, uD} P)
     (T : Display.{uA', uB', uC', uD'} Q)

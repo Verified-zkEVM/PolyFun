@@ -78,7 +78,8 @@ as a bisimulation congruence. What it supplies is the usual licence to *assume* 
 invariant inside the body: a body may be replaced by one that is only correct on
 the states the loop can actually reach. Weakest-precondition rules for the same
 loops are in `PolyFun.ITree.WP.Bind` (`ITree.le_wpPartial_iter`,
-`ITree.le_wpTotal_iter`), over the possible outputs of `PolyFun.ITree.Support`.
+`ITree.le_wpTotal_iter`). `PolyFun.ITree.WP.Support` relates weakest preconditions to the
+possible outputs of `PolyFun.ITree.Support`.
 
 The invariant travels inside the relation rather than as a separate hypothesis.
 Relating a `ForInStep` to itself *together with* `I` on its `yield` payload is

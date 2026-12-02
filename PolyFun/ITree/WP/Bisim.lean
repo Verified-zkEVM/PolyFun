@@ -17,8 +17,10 @@ of silent steps (`ITree.TauSteps.wpTotal_eq`) and under weak bisimulation. The r
 compares trees with different return types: `t ≈[RR] s` and postconditions related along `RR`
 give `wp t post ≤ wp s post'` (`ITree.WeakBisimRel.wpTotal_le`, `ITree.WeakBisimRel.wpPartial_le`).
 
-Silent divergence is respected: a tree weakly bisimilar to `ITree.diverge` is `ITree.diverge`
-(`ITree.TauSteps.diverge_target_eq`), so it keeps its readings `⊥` and `⊤`.
+Silent divergence is respected. For a monotone `Φ`, a tree weakly bisimilar to `ITree.diverge`
+has the readings `⊥` and `⊤` of `ITree.diverge` (`ITree.WeakBisim.wpTotal_eq`,
+`ITree.WeakBisim.wpPartial_eq`). Every finite stripping of silent steps from `ITree.diverge` ends
+at `ITree.diverge` (`ITree.TauSteps.diverge_target_eq`).
 
 ## Main results
 
