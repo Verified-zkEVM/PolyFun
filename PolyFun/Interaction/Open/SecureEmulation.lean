@@ -52,7 +52,7 @@ emulation fails.
 
 Naming: `SecurelyEmulates` follows the paper's "secure emulation".  The word
 "realizes" is deliberately avoided: in PolyFun, realizability refers to the
-machine-realizability layer in `PolyFun.Realizability`.
+machine-realizability layer in `PolyFun/Realizability/`.
 -/
 
 public section

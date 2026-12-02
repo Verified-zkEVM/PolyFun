@@ -21,9 +21,10 @@ the two resulting frontiers.
 The underlying process representation remains binary, so existing structural
 process APIs continue to apply. Unlike `openTheory`, however, the scheduler
 sampler at a composition node depends on the masses of both subtrees.
-`BinaryScheduler.IsFlat` is the scheduler contract needed by the separate
+`BinaryScheduler.IsCoherent` is the scheduler contract needed by the separate
 sampler-factorization layer to prove that this choice is independent of how
-composition is parenthesized. The theory is `IsLawful`: every naturality law
+composition is parenthesized. `BinaryScheduler.IsFlat` implies it
+(`BinaryScheduler.IsFlat.isCoherent`). The theory is `IsLawful`: every naturality law
 is the corresponding `openTheory` law at the scheduler draw for the component
 masses, since boundary adaptation preserves mass.
 -/

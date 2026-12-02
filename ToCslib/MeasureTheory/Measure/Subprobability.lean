@@ -87,7 +87,9 @@ instance Measure.isSubprobabilityMeasure_prod (μ : Measure α) [IsSubprobabilit
   simpa only [one_mul] using mul_le_mul' (measure_univ_le μ) (measure_univ_le ν)
 
 /-- Pushing a subprobability measure forward along a measurable function preserves its mass
-bound. Stated as a theorem because the measurability hypothesis cannot be synthesised. -/
+bound. It is a theorem rather than an instance because it takes the hypothesis `hf`. The
+instance `MeasureTheory.Measure.isSubprobabilityMeasure_map` needs no measurability
+hypothesis. -/
 theorem isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobabilityMeasure μ] {f : α → β}
     (hf : Measurable f) : IsSubprobabilityMeasure (μ.map f) :=
   ⟨by rw [Measure.map_apply hf MeasurableSet.univ, Set.preimage_univ]; exact measure_univ_le μ⟩

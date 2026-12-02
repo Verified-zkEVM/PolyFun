@@ -161,8 +161,9 @@ and `wire`, monoidal coherence (`par_assoc`, `par_comm`, unit laws), and the
 zig-zag identity (`wire_idWire`). The congruence constructors ensure that
 equivalent sub-expressions can be substituted anywhere in a larger tree.
 
-Since `plug` and `unit` are abbreviations, laws like `plug_eq_wire` and
-`congr_plug` are now definitional and do not need dedicated constructors.
+Since `plug` and `unit` are abbreviations, the laws `plug_eq_wire` and
+`unit_eq` hold by `Raw.Equiv.refl`, and congruence under `plug` follows from
+`congr_map` and `congr_wire`. None of them needs a dedicated constructor.
 -/
 inductive Equiv {Atom : PortBoundary → Type u} :
     {Δ : PortBoundary} → Raw Atom Δ → Raw Atom Δ → Prop where

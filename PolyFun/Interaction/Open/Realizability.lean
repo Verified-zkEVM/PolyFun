@@ -15,9 +15,9 @@ public import PolyFun.Realizability.DynSystemClosure
 
 This module connects the qualitative machine-realizability layer to the
 boundary-indexed UC framework.  The bridge deliberately concerns only the
-structural `ProcessOver` projection of an `OpenProcess`: sampler cost,
+structural `ProcessOver` projection of an `OpenProcess`. Sampler cost,
 probabilistic adequacy, activation budgets, and asymptotic bounds belong in a
-downstream computational semantics such as VCVio.
+separate computational semantics.
 
 The step polynomial of an open process has state, decorated-position, and path
 types in different universes.  `OpenProcess.StructuralBoundary` uses

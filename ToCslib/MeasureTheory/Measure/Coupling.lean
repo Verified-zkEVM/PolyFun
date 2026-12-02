@@ -29,8 +29,8 @@ measurability assumption on the diagonal. Couplings compose with such functional
 (`IsCoupling.trans_of_ae_eq`); composing couplings of arbitrary relations would need a gluing
 construction, which this file does not provide.
 
-These are the measure-theoretic foundation of the relational program logic
-`ExpectationWP.RelWP`, whose postconditions hold almost everywhere under the joint measure.
+These are the measure-theoretic foundation of a relational program logic whose postconditions
+hold almost everywhere under the joint measure.
 -/
 
 @[expose] public section

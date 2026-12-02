@@ -32,9 +32,10 @@ interpretation and its closure laws.
 
 ## Why this needs no reasoning about the quotient
 
-`Expr` is a quotient of `Raw` by the open-theory equations, so a predicate
-defined by structural recursion on `Raw` would have to be shown invariant
-under all twenty-odd equations. `SubTheory.generated` sidesteps that entirely:
+`Expr` is a quotient of `Raw` by the open-theory equations. A predicate
+defined by structural recursion on `Raw` would therefore have to be shown
+invariant under each of the sixteen equations of `Raw.Equiv`.
+`SubTheory.generated` sidesteps that entirely:
 it is defined by the *operations of the theory*, which act on the quotient
 already, so `atomSubTheory` is well-defined by construction and its induction
 principle is `SubTheory.generated_le`.

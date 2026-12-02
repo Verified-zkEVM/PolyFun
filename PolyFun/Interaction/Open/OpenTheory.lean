@@ -231,8 +231,8 @@ class IsLawfulMap (T : Open.OpenTheory.{u}) : Prop where
 respect to boundary adaptation.
 
 This is the first structural law for `par` that does not require introducing a
-separate theory of boundary isomorphisms. Associativity and unit laws can be
-added later once that boundary-equivalence vocabulary is in place.
+separate theory of boundary isomorphisms. The associativity and unit laws
+transport along boundary equivalences and are fields of `OpenTheory.IsMonoidal`.
 -/
 class IsLawfulPar (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
   /--

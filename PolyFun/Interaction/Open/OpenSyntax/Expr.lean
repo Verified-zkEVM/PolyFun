@@ -51,7 +51,7 @@ raw syntax tree, `Expr` satisfies `map_id`, `map_comp`, and the naturality
 laws, so it forms a lawful `OpenTheory`.
 
 For pattern matching on the underlying syntax, project to `Raw` via
-`Expr.liftOn` or work with `Raw` directly.
+`Quotient.liftOn` or work with `Raw` directly.
 -/
 @[expose]
 def Expr (Atom : PortBoundary → Type u) (Δ : PortBoundary) : Type (u + 1) :=
