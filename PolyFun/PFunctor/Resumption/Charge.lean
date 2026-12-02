@@ -20,6 +20,19 @@ and a budget bounds it when addition distributes over suprema (`isChargeBound_if
 Both readings reduce to `FreeM` by truncation, so the `FreeM` laws apply to them. On the
 embedding of a free program they agree with the `FreeM` bound (`isChargeBound_toResumption_iff`),
 and they unfold one call at a time (`isChargeBound_query_iff`).
+
+## Main definitions
+
+* `PFunctor.Resumption.IsChargeBound`: every finite truncation stays within budget.
+* `PFunctor.Resumption.cost`: the supremum of the worst-case costs of the truncations.
+
+## Main statements
+
+* `PFunctor.Resumption.isChargeBound_query_iff`: a query is within budget when its charge fits
+  and every continuation is within budget from the larger amount spent.
+* `PFunctor.Resumption.isChargeBound_toResumption_iff`: on a free program the bound is the
+  `FreeM` charge bound.
+* `PFunctor.Resumption.isChargeBound_iff_cost_le`: the budget form and the value form agree.
 -/
 
 @[expose] public section
@@ -30,7 +43,9 @@ namespace PFunctor.Resumption
 
 variable {p : PFunctor.{uA, uB}} {β : Type uβ} {ω : Type w}
 
-/-- Every finite truncation of `r` stays within budget `B`, with `spent` already spent. -/
+/-- Every finite truncation of `r` stays within budget `B` under the charge `c`, with `spent`
+already spent. A call is charged when it is made, including a call whose answer type is empty,
+as in `FreeM.IsChargeBound`. -/
 def IsChargeBound [Add ω] [LE ω] [Zero ω] (r : Resumption p β) (c : p.A → ω) (B : ω)
     (spent : ω := 0) : Prop :=
   ∀ k, (truncate k r).IsChargeBound c B spent
@@ -44,11 +59,14 @@ section Bound
 
 variable [Add ω] [Zero ω] [Preorder ω] {c : p.A → ω} {B s : ω}
 
+/-- A resumption that returns at once is within budget when the amount spent is. -/
 @[simp]
 theorem isChargeBound_pure_iff (result : β) :
     (Resumption.pure (p := p) result).IsChargeBound c B s ↔ s ≤ B := by
   simp [IsChargeBound]
 
+/-- A query at `a` is within budget `B` from `s` when `s + c a ≤ B` and every continuation is
+within `B` from `s + c a`. -/
 theorem isChargeBound_query_iff [CanonicallyOrderedAdd ω] (a : p.A)
     (next : p.B a → Resumption p β) :
     (query a next).IsChargeBound c B s ↔

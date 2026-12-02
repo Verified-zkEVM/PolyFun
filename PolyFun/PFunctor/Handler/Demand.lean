@@ -15,23 +15,42 @@ public import Mathlib.Algebra.Order.Ring.Defs
 # Vector charges, prices and demands
 
 A charge `c : P.A → ι → ω` with values in the pointwise order on `ι → ω` counts one resource per
-index `i`. Suprema and sums in `ι → ω` are pointwise, so the component `i` of the worst-case cost
-is the worst-case cost at the component charge `fun a => c a i` (`costWith_pi_apply`), and a
-vector bound on the cost is the family of its component bounds (`cost_le_pi_iff`). The budget
-form is `isChargeBound_pi_iff`.
+index `i`. A *vector budget* `u : ι → ω` bounds each resource separately:
+`x.IsChargeBound c u` says that along every branch of `x`, the amount spent of each resource `i`
+stays at most `u i`. Suprema and sums in `ι → ω` are pointwise. The component `i` of the
+worst-case cost is therefore the worst-case cost at the component charge `fun a => c a i`
+(`cost_pi_apply`, with leaf costs `costWith_pi_apply`), and a vector bound on the cost is the
+family of its component bounds (`cost_le_pi_iff`). The budget form is `isChargeBound_pi_iff`.
 
 Two monotone additive maps convert vectors of resource counts:
 
 * pricing at nonnegative prices `p : ι → ω`, `u ↦ ∑ i, p i * u i` (`priceHom`), turns a vector
-  bound `u` into the scalar bound `∑ i, p i * u i` at the priced charge
+  budget `u` into the scalar budget `∑ i, p i * u i` at the priced charge
   `fun a => ∑ i, p i * c a i` (`IsChargeBound.price`, `cost_price_le`);
 * the demand map of per-resource demands `d : ι → ι' → ω`, `u ↦ ∑ i, u i • d i` (`demandHom`),
-  where `d i` is the use vector over `ι'` of one unit of resource `i`.
+  where `d i : ι' → ω` is the vector of resources over `ι'` that one unit of resource `i` uses.
 
-A handler whose implementation of each call at `a` has use vector `∑ i, c a i • d i` is certified
-with the demand map as its exchange (`Handler.Costed.ofDemand`). A program with use vector `u`
-then runs through it with use vector `∑ i, u i • d i` (`Handler.isChargeBound_liftM_demand`), and
-two such handlers compose with the composite demand (`Handler.isChargeBound_liftM_demand_comp`).
+A handler whose implementation of each call at `a` is within the vector budget
+`∑ i, c a i • d i` is certified with the demand map as its exchange (`Handler.Costed.ofDemand`).
+A program within the vector budget `u` then runs through it within `∑ i, u i • d i`
+(`Handler.isChargeBound_liftM_demand`), and two such handlers compose with the composite demand
+(`Handler.isChargeBound_liftM_demand_comp`).
+
+## Main definitions
+
+* `PFunctor.priceHom`: pricing a vector of resource counts at nonnegative prices.
+* `PFunctor.demandHom`: the demand map of per-resource demands.
+* `PFunctor.Handler.Costed.ofDemand`: a handler certified with a demand map as its exchange.
+
+## Main statements
+
+* `PFunctor.FreeM.cost_le_pi_iff`: a vector bound on the worst-case cost is the family of its
+  component bounds.
+* `PFunctor.FreeM.IsChargeBound.price`: pricing a vector budget gives a scalar budget.
+* `PFunctor.Handler.isChargeBound_liftM_demand`: vector budgets through a handler certified by
+  demands.
+* `PFunctor.Handler.isChargeBound_liftM_demand_comp`: vector budgets through two such handlers,
+  at the composite demands.
 -/
 
 @[expose] public section
@@ -61,8 +80,8 @@ theorem priceHom_apply (p : ι → ω) (hp : 0 ≤ p) (u : ι → ω) :
     priceHom p hp u = ∑ i, p i * u i :=
   rfl
 
-/-- The demand map of per-resource demands `d i : ι' → ω`: a use vector `u` over `ι` demands
-`∑ i, u i • d i` over `ι'`. -/
+/-- The demand map of per-resource demands `d i : ι' → ω`: a vector `u` of resource counts over
+`ι` demands `∑ i, u i • d i` over `ι'`. -/
 def demandHom (d : ι → ι' → ω) (hd : 0 ≤ d) : (ι → ω) →+o (ι' → ω) where
   toFun u := ∑ i, u i • d i
   map_zero' := by
@@ -167,15 +186,15 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA
   {ι ι' ι'' : Type*} [Fintype ι] {ω : Type w} [CommSemiring ω] [PartialOrder ω]
   [IsOrderedRing ω] {α : Type uB}
 
-/-- A handler whose implementation of each call at `a` has use vector at most
+/-- A handler whose implementation of each call at `a` is within the vector budget
 `∑ i, c a i • d i`, certified with the demand map of `d` as its exchange. -/
 def Costed.ofDemand {c : P.A → ι → ω} {e : Q.A → ι' → ω} (h : Handler (FreeM Q) P)
     (d : ι → ι' → ω) (hd : 0 ≤ d) (hh : ∀ a, (h a).IsChargeBound e (∑ i, c a i • d i)) :
     Costed P Q c e :=
   ⟨h, demandHom d hd, hh⟩
 
-/-- **Use bounds through a handler.** If `x` has use vector `u` and each call at `a` is
-implemented with use vector `∑ i, c a i • d i`, then `x.liftM h` has use vector
+/-- **Vector budgets through a handler.** If `x` is within the vector budget `u` and each call at
+`a` is implemented within the vector budget `∑ i, c a i • d i`, then `x.liftM h` is within
 `∑ i, u i • d i`. -/
 theorem isChargeBound_liftM_demand {c : P.A → ι → ω} {e : Q.A → ι' → ω}
     {h : Handler (FreeM Q) P} {d : ι → ι' → ω} (hd : 0 ≤ d)
@@ -185,9 +204,9 @@ theorem isChargeBound_liftM_demand {c : P.A → ι → ω} {e : Q.A → ι' → 
   have := (Costed.ofDemand h d hd hh).transfer hx
   rwa [map_zero] at this
 
-/-- **Use bounds through two handlers.** Running `x` through `h₁` with demands `d₁` and then
-through `h₂` with demands `d₂` has the use vector of `u` at the composite demands
-`fun i => ∑ j, d₁ i j • d₂ j`. -/
+/-- **Vector budgets through two handlers.** If `x` is within the vector budget `u`, running it
+through `h₁` with demands `d₁` and then through `h₂` with demands `d₂` stays within the demand of
+`u` at the composite demands `fun i => ∑ j, d₁ i j • d₂ j`. -/
 theorem isChargeBound_liftM_demand_comp [Fintype ι'] {Q : PFunctor.{uA₂, uB}} {c : P.A → ι → ω}
     {e : Q.A → ι' → ω}
     {f : R.A → ι'' → ω} {h₁ : Handler (FreeM Q) P} {h₂ : Handler (FreeM R) Q}

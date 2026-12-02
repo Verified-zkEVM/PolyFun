@@ -13,35 +13,39 @@ public import PolyFun.PFunctor.Handler.Stateful
 /-!
 # Where a meter sits relative to a cache
 
-`Handler.cache` is the memoizing handler of an interface `P`: its state is a cache, a list of
-answered calls `⟨a, b⟩`. A call recorded in the cache is answered from it without a call, and a new
-call is forwarded once to `P` and its answer recorded. Running a client `x` through it from a cache
-`c` gives a program `Handler.cache.run x c` over `P` whose calls are the forwarded ones.
+`Handler.cache` is the memoizing handler of an interface `P`. Its state is a cache, a list of
+answered calls `⟨a, b⟩`. The handler answers a call recorded in the cache from the cache, without
+a call to `P`. It forwards any other call once to `P` and records the answer. Running a client
+`x` through it from a cache `c` gives a program `Stateful.run cache x c` over `P` whose calls are
+the forwarded ones.
 
-A meter placed outside the cache charges the client's calls; a meter placed inside charges only
-the forwarded calls, which are the paths' calls of `Handler.cache.run x c`. On every completed path
-of the cached run, read together with a completed path `p` of the client with the same output:
+A meter placed outside the cache charges the client's calls. A meter placed inside charges only
+the forwarded calls, which are the calls on the paths of `Stateful.run cache x c`. Read every
+completed path of the cached run together with a completed path `p` of the client with the same
+output. Then:
 
 * the outside meter `Handler.withCharge d` reads the client's charge `Path.charge d x p`: the meter
   transfers exactly;
 * the inside charge is `TraceList.freshCharge e K (Path.trace x p)`, the charge of the distinct
   calls of `p` outside the keys `K` of the initial cache, each charged once;
-* the final cache keys are the initial keys together with the calls of `p`, so the number of
-  forwarded calls is the growth of the cache.
+* the final cache keys are the initial keys together with the calls of `p`. The number of
+  forwarded calls is therefore the growth of the cache.
 
 ## Main definitions
 
-* `Handler.cache` — the memoizing handler, a stateful handler into `FreeM P` over its cache.
+* `PFunctor.Handler.cache`: the memoizing handler, a stateful handler into `FreeM P` whose state
+  is its cache.
 
-## Main results
+## Main statements
 
-* `Handler.cache.exists_path_run` — the inside law: the charge of a path of the cached run is the
-  fresh charge of a client path with the same output, and the final keys are the initial keys
-  together with that path's calls;
-* `Handler.cache.length_run_add_card` — the number of forwarded calls is the growth of the cache;
-* `Handler.cache.exists_path_run_withCharge` — both placements on one run: on each path of the
-  cached run with an outside meter, the meter reads the client's charge and the forwarded calls
-  are charged the fresh charge of the same client path.
+* `PFunctor.Handler.cache.exists_path_run`: the inside law. The charge of a path of the cached
+  run is the fresh charge of a client path with the same output, and the final keys are the
+  initial keys together with the calls of that path.
+* `PFunctor.Handler.cache.length_run_add_card`: the number of forwarded calls is the growth of the
+  cache.
+* `PFunctor.Handler.cache.exists_path_run_withCharge`: both placements on one run. On each path of
+  the cached run with an outside meter, the meter reads the client's charge, and the forwarded
+  calls cost the fresh charge of the same client path.
 -/
 
 @[expose] public section
@@ -54,8 +58,9 @@ namespace Handler
 
 variable {P : PFunctor.{u, u}} [DecidableEq P.A]
 
-/-- The memoizing handler: a call at `a` recorded in the cache is answered from it, and a new call
-is forwarded once to `P` and its answer recorded. -/
+/-- The memoizing handler, a stateful handler into `FreeM P` whose state is a list of answered
+calls. At a call `a` recorded in the cache it returns the recorded answer and leaves the cache
+unchanged. At any other call it forwards `a` once to `P` and adds the answer to the cache. -/
 @[simps -isSimp]
 def cache : Stateful (FreeM P) (List (Σ a, P.B a)) P where
   toFun a := StateT.mk fun c =>
@@ -70,7 +75,7 @@ theorem run_apply_of_dlookup_eq_some {a : P.A} {c : List (Σ a, P.B a)} {b : P.B
     (h : c.dlookup a = some b) : (cache a).run c = pure (b, c) := by
   simp [cache_apply, StateT.run_mk, h]
 
-/-- A new call is forwarded once and its answer recorded. -/
+/-- A call not in the cache is forwarded once and its answer recorded. -/
 theorem run_apply_of_dlookup_eq_none {a : P.A} {c : List (Σ a, P.B a)}
     (h : c.dlookup a = none) :
     (cache a).run c = FreeM.liftBind a fun b => pure (b, ⟨a, b⟩ :: c) := by

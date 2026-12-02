@@ -10,13 +10,35 @@ public import Mathlib.Control.Monad.Writer
 public import PolyFun.PFunctor.Handler
 
 /-!
-# Instrumenting Monadic Handlers
+# Instrumenting monadic handlers
 
-This module provides effect-generic constructions for polynomial-functor
-handlers. `liftTarget` changes the target monad through `MonadLiftT`, while
-`preInsert` and `postInsert` add a side effect before or after each handled
-operation. The writer specializations record response-independent or
-response-dependent traces without depending on any oracle-specific API.
+This file gives constructions that add effects to a handler, for any interface and target monad.
+`liftTarget` changes the target monad through `MonadLiftT`, while `preInsert` and `postInsert` add
+a side effect before or after each handled operation. The writer forms record a trace in
+`WriterT ω m`: `withTraceBefore` logs a trace that does not depend on the response, before each
+operation, and `withTrace` logs a trace of the operation and its response, after it.
+
+Mathlib gives `WriterT ω m` a monad instance from `[Monoid ω]` and another from
+`[EmptyCollection ω] [Append ω]`. `withTraceBefore` and `withTrace` use the monoid instance.
+`withTraceAppendBefore` and `withTraceAppend` are the same constructions under the append
+instance, for log types such as lists combined with `++`.
+
+## Main definitions
+
+* `PFunctor.Handler.liftTarget`: lift every answer of a handler into another monad.
+* `PFunctor.Handler.preInsert`, `PFunctor.Handler.postInsert`: run an effect before, or after,
+  each handled operation.
+* `PFunctor.Handler.withTraceBefore`, `PFunctor.Handler.withTrace`: log a trace in a writer
+  with a monoid log, before or after each operation.
+* `PFunctor.Handler.withTraceAppendBefore`, `PFunctor.Handler.withTraceAppend`: the same with an
+  append log.
+
+## Main statements
+
+* `PFunctor.Handler.withTraceBefore_eq_preInsert`: writer tracing before each operation is
+  before-insertion of `tell`.
+* `PFunctor.Handler.withTrace_eq_postInsert`: writer tracing after each operation is
+  after-insertion of `tell`.
 -/
 
 public section
@@ -29,7 +51,7 @@ namespace Handler
 variable {P : PFunctor.{uA, u}}
 variable {m : Type u → Type v} {n : Type u → Type w}
 
-/-- Lift every operation of a handler into a new target monad. -/
+/-- Lift every operation of a handler into another target monad. -/
 -- Keep this structural adapter transparent: dependent handler result types
 -- frequently need its pointwise reduction during elaboration.
 @[expose] def liftTarget (n : Type u → Type w) [MonadLiftT m n]
@@ -52,7 +74,7 @@ theorem liftTarget_self (handler : Handler m P) :
 
 The inserted effect is sequenced before the underlying handler. Whether its
 effects remain observable if that handler subsequently fails depends on the
-target monad's transformer order; for example, `WriterT` over `Option` discards
+target monad's transformer order. For example, `WriterT` over `Option` discards
 the log together with a failed result. The inserted effect's value is
 discarded. -/
 def preInsert [Monad n] [MonadLiftT m n] {α : Type u}
@@ -135,7 +157,8 @@ theorem withTrace_eq_postInsert {ω : Type u} [Monoid ω]
       handler.postInsert (fun operation response => tell (trace operation response)) := by
   rfl
 
-/-- Append-flavoured response-independent tracing. -/
+/-- Record a response-independent trace before each handled operation, in a writer whose log has
+`EmptyCollection` and `Append` instances, such as a list combined with `++`. -/
 def withTraceAppendBefore {ω : Type u} [EmptyCollection ω] [Append ω]
     (handler : Handler m P) (trace : P.A → ω) : Handler (WriterT ω m) P :=
   handler.preInsert fun operation => tell (trace operation)
@@ -148,7 +171,7 @@ theorem withTraceAppendBefore_apply {ω : Type u} [EmptyCollection ω] [Append �
       handler operation) :=
   by rfl
 
-/-- Append-flavoured before-tracing is before-insertion of `tell`. -/
+/-- Append-log tracing before each operation is before-insertion of `tell`. -/
 theorem withTraceAppendBefore_eq_preInsert {ω : Type u}
     [EmptyCollection ω] [Append ω]
     (handler : Handler m P) (trace : P.A → ω) :
@@ -156,7 +179,8 @@ theorem withTraceAppendBefore_eq_preInsert {ω : Type u}
       handler.preInsert (fun operation => tell (trace operation)) := by
   rfl
 
-/-- Append-flavoured response-dependent tracing. -/
+/-- Record a response-dependent trace after each handled operation, in a writer whose log has
+`EmptyCollection` and `Append` instances, such as a list combined with `++`. -/
 def withTraceAppend {ω : Type u} [EmptyCollection ω] [Append ω]
     (handler : Handler m P) (trace : (operation : P.A) → P.B operation → ω) :
     Handler (WriterT ω m) P :=
@@ -172,7 +196,7 @@ theorem withTraceAppend_apply {ω : Type u} [EmptyCollection ω] [Append ω]
       return response :=
   by rfl
 
-/-- Append-flavoured after-tracing is after-insertion of `tell`. -/
+/-- Append-log tracing after each operation is after-insertion of `tell`. -/
 theorem withTraceAppend_eq_postInsert {ω : Type u}
     [EmptyCollection ω] [Append ω]
     (handler : Handler m P) (trace : (operation : P.A) → P.B operation → ω) :

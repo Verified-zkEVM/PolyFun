@@ -12,9 +12,16 @@ public import PolyFun.PFunctor.PatternRunsOnMatter.Display
 /-!
 # Parallel Pattern-Runs-on-Matter reconstruction
 
-`reindexViaRunAgainst_eq_reindex` identifies categorical Pattern-Runs-on-Matter
-reconstruction with ordinary responder reindexing. The componentwise law
-`reindex_parallel` therefore also holds for `reindexViaRunAgainst`.
+This file transfers a parallel composition law to the reconstruction
+`Responder.reindexViaRunAgainst`, defined in `PolyFun/PFunctor/PatternRunsOnMatter/Display.lean`.
+There, `reindexViaRunAgainst_eq_reindex` identifies the reconstruction with ordinary responder
+reindexing. The componentwise law `Responder.reindex_parallel` therefore also holds for
+`reindexViaRunAgainst`.
+
+## Main statements
+
+* `PFunctor.Responder.reindexViaRunAgainst_parallel`: the reconstruction commutes with parallel
+  handlers and parallel responders.
 -/
 
 @[expose] public section

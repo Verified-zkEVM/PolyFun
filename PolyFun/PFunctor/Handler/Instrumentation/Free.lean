@@ -13,8 +13,19 @@ public import PolyFun.Control.Monad.Hom.Writer
 /-!
 # Trace erasure for free handler interpretation
 
-Discarding writer output is a monad morphism. Naturality of the universal fold
-therefore transports the one-operation erasure law to every finite free program.
+This file shows that forgetting the writer log of an instrumented handler recovers the
+uninstrumented run of a finite program through `FreeM.liftM`. The writer handlers, such as
+`PFunctor.Handler.withTraceAppend`, are defined in `PolyFun/PFunctor/Handler/Instrumentation.lean`.
+
+Discarding writer output is a monad morphism (`WriterT.eraseHom`). Naturality of the universal
+fold therefore transports the one-operation erasure law to every finite free program.
+
+## Main statements
+
+* `PFunctor.Handler.fst_map_run_liftM_withTraceAppend`: erasing the trace of `withTraceAppend`
+  recovers the uninstrumented fold.
+* `PFunctor.Handler.fst_map_run_liftM_writerT`: erasing the log of any handler into a writer runs
+  the handler with its logs forgotten.
 -/
 
 public section

@@ -13,19 +13,35 @@ public import PolyFun.PFunctor.Free.Basic
 # Handlers for binary sums of interfaces
 
 `Handler.sum f g` answers the positions of `P + Q` by routing left positions to `f` and right
-positions to `g`; `Handler.sumLift` first lifts each handler into a shared target monad.
+positions to `g`. `Handler.sumLift` first lifts each handler into a shared target monad.
 Interpreting a free program through a sum handler routes each request by its summand: a
 program over `P`, relabelled into `P + Q` along `Lens.inl`, is interpreted by the left handler
 alone (`liftM_sum_mapLens_inl`), and symmetrically on the right. The general fact behind these
 laws is `Handler.liftM_mapLens` for lawful monads, with `sum_comapLens_inl`: pulling a sum handler
-back along an injection gives that component. Coproduct injections retain the response
+back along an injection gives that component. Coproduct injections return the response
 unchanged, so their specialized laws need only `Monad`. Changing the target monad acts on
 each component handler (`mapTarget_sum`).
 
-`f + g` is notation for `Handler.sum f g`, and `simp` rewrites it to `sum` (`add_def`). `Handler`
-is a structure, so the instance is keyed on it and leaves the pointwise addition of plain functions
-alone. At an expected function type the
-elaborator coerces the summands first, so there `f + g` is the pointwise sum of their answers.
+## Main definitions
+
+* `PFunctor.Handler.sum`: route the positions of `P + Q` to a handler for `P` or for `Q`.
+* `PFunctor.Handler.sumLift`: the sum after lifting both handlers into a shared target monad.
+
+## Main statements
+
+* `PFunctor.Handler.sum_comapLens_inl`: pulling a sum handler back along the left injection gives
+  the left handler.
+* `PFunctor.Handler.liftM_sum_mapLens_inl`, `PFunctor.Handler.liftM_sum_mapLens_inr`: a program
+  relabelled into one summand is interpreted by that summand's handler alone.
+* `PFunctor.Handler.mapTarget_sum`: changing the target acts on each component handler.
+
+## Implementation notes
+
+`f + g` is notation for `Handler.sum f g` through the instance `Handler.instHAdd`, and `simp`
+rewrites it to `sum` (`add_def`). Because `Handler` is a structure, the instance is keyed on it
+and leaves the pointwise addition of plain functions alone. When `P = Q` and the answer computations
+`m (P.B a)` have an addition, `f + g` at an expected function type `(a : P.A) → m (P.B a)` is
+the pointwise sum of the answers: the elaborator coerces the summands first.
 -/
 
 @[expose] public section
@@ -44,6 +60,7 @@ def sum (f : Handler m P) (g : Handler m Q) : Handler m (P + Q : PFunctor.{max u
   | .inl a => f a
   | .inr b => g b
 
+/-- `f + g` is the sum handler `Handler.sum f g` of `f : Handler m P` and `g : Handler m Q`. -/
 instance instHAdd :
     HAdd (Handler m P) (Handler m Q) (Handler m (P + Q : PFunctor.{max uA₁ uA₂, u})) where
   hAdd := sum
@@ -51,9 +68,11 @@ instance instHAdd :
 /-- `f + g` is the sum handler. `simp` rewrites it to `sum f g`, whose lemmas then apply. -/
 @[simp] theorem add_def (f : Handler m P) (g : Handler m Q) : f + g = sum f g := rfl
 
+/-- The sum handler `f + g` answers a left position with `f`. -/
 @[grind =] theorem add_inl (f : Handler m P) (g : Handler m Q) (a : P.A) :
     (f + g) (.inl a) = f a := rfl
 
+/-- The sum handler `f + g` answers a right position with `g`. -/
 @[grind =] theorem add_inr (f : Handler m P) (g : Handler m Q) (b : Q.A) :
     (f + g) (.inr b) = g b := rfl
 

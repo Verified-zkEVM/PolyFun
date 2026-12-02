@@ -20,12 +20,25 @@ the step of `base` from the projected state. Possible results are read through
 `MonadAttach.support` in the base monad `m`.
 
 `IsProjection.run_eq` lifts the one-step condition to every finite program.
-`Stateful.run_map_eq_of_apply_map_eq` is the special case with the trivial
-invariant, which needs no `MonadAttach` structure.
+`Stateful.run_map_eq_of_apply_map_eq`, in
+`PolyFun/PFunctor/Handler/Stateful/Combinators.lean`, is the special case with the
+trivial invariant, which needs no `MonadAttach` structure.
 
 A typical use adds bookkeeping to a handler, such as a log or a counter, and
 recovers the original handler by forgetting the bookkeeping. The invariant
 records how the bookkeeping relates to the original state.
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.IsProjection`: a state map projects one stateful handler onto
+  another on the states that satisfy an invariant.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.IsProjection.run_eq`: a projection of each step is a projection of
+  every finite program.
+* `PFunctor.Handler.Stateful.IsProjection.fst_map_run_eq`: from an invariant state, the two
+  handlers return the same values.
 -/
 
 public section

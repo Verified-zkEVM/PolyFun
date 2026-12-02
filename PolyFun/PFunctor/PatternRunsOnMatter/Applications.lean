@@ -12,19 +12,39 @@ public import PolyFun.PFunctor.Dynamical.Bisimulation
 /-!
 # Internal-hom answerers as matter
 
-Section 4 of Libkind--Spivak uses matter of type `[P,R]`: at every node it
-offers a lens answering every `P`-position with an `R`-position and pulling an
-`R`-direction back to a `P`-direction. After a finite `P`-pattern runs on this
-matter, tensor evaluation turns every synchronized node into an `R`-node.
+Section 4 of Libkind and Spivak uses matter of type `[P, R]`, the internal hom `P ⊸ R`. At every
+node this matter offers a lens that answers every `P`-position with an `R`-position and pulls an
+`R`-direction back to a `P`-direction. After a finite `P`-pattern runs on this matter, tensor
+evaluation turns every synchronized node into an `R`-node.
 
-`runThrough` is the paper's generic Section 4 interaction schema.
-`evaluation` is exactly `Lens.eval`, preceded only by tensor symmetry to
-match Equation (1)'s pattern-first order, and `runAgainst` is its
-single-internal-hom specialization for interview/program-style examples.
-`runAgainstSystem` additionally factors the cofree matter through a
-`DynSystem`, matching the paper's state-system presentation of a person or
-operating system. Voting tensor powers and the two-player duoidal composite
-need additional aggregation structure and are intentionally not claimed here.
+`runThrough` is the generic interaction schema of Section 4. `evaluation` is `Lens.eval`,
+preceded only by tensor symmetry to match the pattern-first order of Equation (1). `runAgainst`
+specializes `runThrough` to a single internal hom, as in the interview and program examples.
+`runAgainstSystem` also factors the cofree matter through a `DynSystem`, matching the state-system
+presentation of a person or operating system in the paper. This file does not formalize voting
+tensor powers or the two-player duoidal composite, which need additional aggregation structure.
+
+## Main definitions
+
+* `PFunctor.FreeP.runThrough`: run a pattern on matter and interpret each synchronized node
+  through an interaction lens.
+* `PFunctor.FreeP.evaluation`: evaluate a pattern node against an internal-hom answerer.
+* `PFunctor.FreeP.runAgainst`: run a pattern on a cofree internal-hom answerer and evaluate.
+* `PFunctor.FreeP.runAgainstMonoid`: fold the evaluated tree into a substitution monoid, as in
+  Equation (6).
+* `PFunctor.FreeP.runAgainstSystem`: `runAgainst` with the answerer given by a dynamical system.
+* `PFunctor.FreeP.runBehaviorThrough`: evaluate a pattern against the behavior of a system.
+
+## Main statements
+
+* `PFunctor.FreeP.runBehaviorThrough_eq_of_obsEq`: observationally equivalent states give the
+  same evaluated tree.
+* `PFunctor.FreeP.runAgainstSystem_toFunA_eq_of_isSimulation`: simulation-related answerer states
+  give the same evaluated tree.
+
+## References
+
+* Libkind and Spivak [LS25], Section 4 and Equations (1) and (6); see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -74,7 +94,7 @@ def runAgainstMonoid (P : PFunctor.{pA, pB}) (T : SubstMonoid.{t, t}) :
   (FreeP.extend T (Lens.id T.carrier)).toLens ∘ₗ
     runAgainst P T.carrier
 
-/-- Factor the answerer matter through an existing dynamical system. The
+/-- Factor the answerer matter through a dynamical system. The
 backward map of this lens returns a pattern path together with the answerer
 state reached after the selected sequence of questions/effects. -/
 def runAgainstSystem (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB})
@@ -88,6 +108,7 @@ def runBehaviorThrough {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}} {R : PFun
     (FreeP R).A :=
   (runThrough interaction).toFunA (pattern, system.behavior state)
 
+/-- Observationally equivalent states give the same evaluated tree. -/
 theorem runBehaviorThrough_eq_of_obsEq {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {state₁ : S₁} {state₂ : S₂}
@@ -96,6 +117,7 @@ theorem runBehaviorThrough_eq_of_obsEq {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA
       runBehaviorThrough interaction pattern system₂ state₂ :=
   congrArg (fun matter => (runThrough interaction).toFunA (pattern, matter)) h
 
+/-- States related by a simulation give the same evaluated tree. -/
 theorem runBehaviorThrough_eq_of_isSimulation {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {Rel : S₁ → S₂ → Prop}
@@ -106,6 +128,8 @@ theorem runBehaviorThrough_eq_of_isSimulation {P : PFunctor.{pA, pB}} {Q : PFunc
   runBehaviorThrough_eq_of_obsEq interaction pattern
     (DynSystem.obsEq_of_isSimulation hsim hstate)
 
+/-- States related by a strong simulation of the underlying labelled transition systems give the
+same evaluated tree. -/
 theorem runBehaviorThrough_eq_of_isStrongSimulation {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {Rel : S₁ → S₂ → Prop}
@@ -126,7 +150,7 @@ theorem runAgainstSystem_toFunA_eq_of_obsEq (P : PFunctor.{pA, pB}) (R : PFuncto
       (runAgainstSystem P R answerer₂).toFunA (pattern, state₂) :=
   congrArg (FreeP.map (evaluation P R)).toFunA (runOnSystem_toFunA_eq_of_obsEq h pattern)
 
-/-- Simulation-related answerer states therefore give the same evaluated
+/-- Simulation-related answerer states give the same evaluated
 finite output tree. -/
 theorem runAgainstSystem_toFunA_eq_of_isSimulation (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB})
     {answerer₁ : DynSystem S₁ (P ⊸ R)} {answerer₂ : DynSystem S₂ (P ⊸ R)} {Rel : S₁ → S₂ → Prop}

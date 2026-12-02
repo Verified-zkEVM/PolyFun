@@ -12,11 +12,32 @@ public import ToCslib.Order.OmegaCompletePartialOrder
 /-!
 # Continuous interpretations of resumptions
 
-A continuous algebra interprets a query from the meanings of its answer
-branches. The least solution of these equations gives a meaning to infinite
-trees without assuming termination, finite branching, or a uniform depth
-bound. Cutoffs denote bottom; a visible operation can itself contribute
-information even when all its continuations denote bottom.
+A continuous algebra on an ω-complete partial order `D` with a bottom element interprets a query
+from the meanings of its answer branches. `Resumption.denote` is the least solution of the
+resulting equations. It gives a meaning to infinite trees without assuming termination, finite
+branching, or a uniform depth bound. A query can contribute information even when all its
+continuations denote bottom, because the algebra need not be strict.
+
+A finite truncation (`Resumption.truncate`, in `PolyFun/PFunctor/Resumption/Truncate.lean`) cuts
+the tree off at a fixed depth. Folding it with each cutoff read as bottom approximates `denote`
+from below, and `denote` is the supremum of these folds
+(`PolyFun/PFunctor/Resumption/DomainTruncate.lean`).
+
+## Main definitions
+
+* `PFunctor.Resumption.ContinuousAlgebra`: a query algebra, continuous in the meanings of the
+  continuations.
+* `PFunctor.Resumption.denote`: the least interpretation of a resumption under a return map and a
+  continuous algebra.
+* `PFunctor.Resumption.ContinuousAlgebra.comap`: transport an algebra along a lens.
+
+## Main statements
+
+* `PFunctor.Resumption.denote_eq`: the interpretation satisfies its one-step equations.
+* `PFunctor.Resumption.denote_le`: any upper solution of the equations bounds the interpretation.
+* `PFunctor.Resumption.denote_toResumption`: on a well-founded tree, the interpretation is the
+  ordinary fold.
+* `PFunctor.Resumption.denote_mapLens`: interpretation is invariant under transport along a lens.
 -/
 
 public section
@@ -30,7 +51,9 @@ universe uA uB uα uD
 variable {P : PFunctor.{uA, uB}} {α : Type uα} {D : Type uD}
   [OmegaCompletePartialOrder D] [OrderBot D]
 
-/-- A query algebra continuous in the family of continuation meanings. -/
+/-- A continuous query algebra on `D`: for each query `a`, an ω-Scott-continuous map from the
+meanings of the continuations, one for each answer in `P.B a`, to the meaning of the query.
+A user supplies it, with a return map `α → D`, to `Resumption.denote`. -/
 abbrev ContinuousAlgebra (P : PFunctor.{uA, uB}) (D : Type uD)
     [OmegaCompletePartialOrder D] := ∀ a : P.A, (P.B a → D) →𝒄 D
 

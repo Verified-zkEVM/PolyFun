@@ -18,13 +18,24 @@ answers lead to `v`. A cache read as a partial answer function is the typical pa
 A settled run determines the runs of other handlers that agree with `p` where `p` answers:
 
 * a handler that returns `p`'s answer purely runs `x` as `pure v`
-  (`FreeM.liftM_eq_pure_of_liftM_eq_some`); with `Option` as the target, this says a settled
-  program stays settled when `p` is extended (`FreeM.liftM_eq_some_of_le`);
+  (`FreeM.liftM_eq_pure_of_liftM_eq_some`). With `Option` as the target, a settled program stays
+  settled when `p` is extended (`FreeM.liftM_eq_some_of_le`).
 * a stateful handler that returns `p`'s answer at a state `s` without changing it runs `x` from `s`
-  as `pure (v, s)` (`FreeM.run_liftM_eq_pure_of_liftM_eq_some`): the run frames that state;
+  as `pure (v, s)` (`FreeM.run_liftM_eq_pure_of_liftM_eq_some`). The run leaves that state
+  unchanged.
 * charging `p` in a writer logs the charge of the one path `x` follows, which is the path of any
   total choice of answers that extends `p` (`FreeM.run_liftM_withChargeW_eq_of_liftM_eq_some`),
   and `v` is that path's output (`FreeM.output_ofHandler_eq_of_liftM_eq_some`).
+
+## Main statements
+
+* `PFunctor.FreeM.liftM_eq_pure_of_liftM_eq_some`: a settled program runs purely through any
+  handler that returns the settled answers purely.
+* `PFunctor.FreeM.liftM_eq_some_of_le`: a settled program stays settled under extension of the
+  partial handler.
+* `PFunctor.FreeM.run_liftM_eq_pure_of_liftM_eq_some`: a settled program runs through a stateful
+  handler without changing the state.
+* `PFunctor.FreeM.run_liftM_withChargeW_eq_of_liftM_eq_some`: the charge logged by a settled run.
 -/
 
 public section

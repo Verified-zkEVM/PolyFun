@@ -11,11 +11,24 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Operational laws for patterns running on matter
 
-Decoding the object-level `runOn` construction gives an ordinary finite free
-monad tree whose leaves contain the complete source pattern path and reached
-matter vertex. This module proves its recursive and grafting laws, connects
-the universal map to substitution monoids, and gives an executable handler
-interpreter.
+`PFunctor.FreeP.runTree` decodes the object-level `runOn` construction into an ordinary finite
+free monad tree whose leaves contain the complete source pattern path and the reached matter
+vertex. This file proves its recursive and grafting laws, shows that the curried interaction map
+preserves substitution-monoid multiplication, and gives an executable handler interpreter.
+
+## Main definitions
+
+* `PFunctor.FreeP.runTree`: the synchronized run as a finite free monad tree.
+* `PFunctor.FreeP.runWithHandler`: interpret the synchronized run with a handler for the paired
+  operations of `P ⊗ Q`.
+
+## Main statements
+
+* `PFunctor.FreeP.runTree_append`: running a grafted pattern runs the outer tree, then the inner
+  tree on the reached matter subtree.
+* `PFunctor.FreeP.runOn_preserves_substitution`: running after grafting is convolution
+  multiplication of the two runs.
+* `PFunctor.FreeP.runWithHandler_append`: the grafting law for the handler interpreter.
 -/
 
 @[expose] public section
@@ -50,6 +63,8 @@ theorem runTree_pure (value : PUnit.{pB + 1})
       pure (PUnit.unit, M.Vertex.root matter) :=
   rfl
 
+/-- A pattern node and the matter root form a `P ⊗ Q` node, and each joint direction runs the
+selected branch on the selected subtree. -/
 theorem runTree_liftBind (a : P.A)
     (rest : P.B a → FreeM P PUnit.{pB + 1})
     (matter : (CofreeP Q).A) :
@@ -113,8 +128,8 @@ theorem runTree_append
       rw [← FreeM.comp_map]
       rfl
 
-/-- The universal interaction map is a substitution-monoid morphism: running
-after pattern grafting is convolution multiplication of the two runs. -/
+/-- The curried interaction map preserves substitution-monoid multiplication: running after
+pattern grafting is convolution multiplication of the two runs. -/
 theorem runOn_preserves_substitution
     (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
     Lens.curry (runOn P Q) ∘ₗ FreeP.mul =
@@ -143,6 +158,8 @@ theorem runWithHandler_pure (handler : Handler m (P ⊗ Q))
       pure (PUnit.unit, M.Vertex.root matter) :=
   rfl
 
+/-- A pattern node handles the paired root operation, then runs the selected pattern branch on
+the selected matter subtree. -/
 theorem runWithHandler_liftBind [LawfulMonad m]
     (handler : Handler m (P ⊗ Q)) (a : P.A)
     (rest : P.B a → FreeM P PUnit.{pB + 1})
@@ -167,6 +184,8 @@ theorem runWithHandler_liftBind [LawfulMonad m]
   rw [FreeM.liftM_map, LawfulMonad.bind_pure_comp]
   rfl
 
+/-- Running a grafted pattern with a handler runs the outer pattern, then the selected inner
+pattern on the reached matter subtree. -/
 theorem runWithHandler_append [LawfulMonad m]
     (handler : Handler m (P ⊗ Q))
     (pattern : (FreeP P).A)
