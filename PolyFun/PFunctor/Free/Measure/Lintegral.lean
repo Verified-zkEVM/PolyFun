@@ -17,21 +17,21 @@ the answer measure `ν a`. Its fold, `wpFold (OpSpec.lintegral ν) x post`, is t
 `post` over the results of `x`, taken one call at a time. The fold places no measurable space on
 the results and no measurability condition on `post`, and the results may lie in any universe.
 
-The fold agrees with integration against the measure fold `measureFold ν x`:
+Two theorems compare the fold with integration against the output measure `measureFold ν x`.
 
 * `PFunctor.FreeM.lintegral_measureFold_le_wpFold`: the integral of any postcondition is at most
   its fold, for all answer measures.
 * `PFunctor.FreeM.lintegral_measureFold_eq_wpFold`: over discrete answers, the integral of a
   measurable postcondition equals its fold.
 
-The gap in general has two sources. `measureFold` sends a call whose continuation family is not
-almost everywhere measurable to the zero measure, and the integral of a postcondition that is not
-measurable is the supremum over its measurable minorants. The fold integrates each continuation
-directly, so neither loses mass there. Discrete answers make every continuation family
-measurable, and a measurable postcondition satisfies the tower law of `Measure.bind`.
+At a call, `measureFold` binds the measures of the continuations and gives the zero measure
+if that family is not almost everywhere measurable. Discrete answers make every such family
+measurable. At a leaf `pure r`, the fold evaluates `post r` directly. The output integral uses
+the Dirac measure at `r` and can give a smaller value when `post` distinguishes results that
+the measurable sets cannot distinguish.
 
-Event probabilities are folds of indicators (`measureFold_apply_eq_wpFold`). Substitution is
-pullback for the integration spec as for any spec: over discrete answers, pulling the
+Over discrete answers, the mass of a measurable event is the fold of its indicator
+(`measureFold_apply_eq_wpFold`). For source and target interfaces with discrete answers, pulling the
 integration spec back along a free handler integrates against the measure folds of the
 implementations (`OpSpec.lintegral_pullback`).
 
@@ -92,10 +92,9 @@ private theorem lintegral_measureFold_le_wpFold_of_measurable [MeasurableSpace �
 /-- **The fold bounds the integral.** For all answer measures `ν`, the integral of a
 postcondition against the measure fold is at most the fold of the integration spec.
 
-No hypothesis is needed. The measure fold sends a call to zero when its continuation family is
-not almost everywhere measurable. The integral of a postcondition that is not measurable is the
-supremum of the integrals of its measurable minorants. Both only lower the left side.
-`lintegral_measureFold_eq_wpFold` gives equality over discrete answers. -/
+This bound holds for every postcondition. Its lower integral is the supremum of the integrals
+of its measurable minorants. Over discrete answers, `lintegral_measureFold_eq_wpFold` gives
+equality for a measurable postcondition. -/
 theorem lintegral_measureFold_le_wpFold [MeasurableSpace α] (x : FreeM P α) (post : α → ℝ≥0∞) :
     ∫⁻ r, post r ∂measureFold ν x ≤ wpFold (OpSpec.lintegral ν) x post := by
   obtain ⟨g, hg, hgpost, heq⟩ := exists_measurable_le_lintegral_eq (measureFold ν x) post

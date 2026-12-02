@@ -17,8 +17,9 @@ and the expectation algebras over `ℝ≥0∞`, the carrier that the generic pro
 otherwise model with `ℕ∞` on a deterministic monad.
 
 The universe tests instantiate the algebras over answers in `Type 1`, at results in `Type 1`
-through `ULift`, and the fold lemmas at results in `Type 2`. The last test shows that the integral
-against the measure fold can lie strictly below the fold.
+through `ULift`, and the fold lemmas at results in `Type 2`. Strict inequalities arise both
+at a call with a nonmeasurable family of continuation measures and at a pure return with a
+nonmeasurable payoff.
 -/
 
 public section
@@ -187,6 +188,19 @@ example :
     simp [denote_reveal]
   · have := AnswerMeasure.isProbabilityMeasure (P := coarseSpec)
     exact wpFold_lintegral_const _ reveal 1
+
+/-- The fold reads the returned bit directly. Both bits have the same Dirac measure, and every
+nonnegative measurable function below this payoff is zero. -/
+example :
+    let post := fun bit : CoarseBit => if bit.down then (1 : ℝ≥0∞) else 0
+    let program := (pure (⟨true⟩ : CoarseBit) : FreeM Coin CoarseBit)
+    (∫⁻ bit, post bit ∂measureFold fair program) = 0 ∧
+      wpFold (OpSpec.lintegral fair) program post = 1 := by
+  intro post program
+  refine ⟨le_antisymm ?_ zero_le, rfl⟩
+  change (∫⁻ bit, post bit ∂Measure.dirac (⟨true⟩ : CoarseBit)) ≤ 0
+  rw [coarse_dirac_eq _ ⟨false⟩]
+  exact lintegral_measureFold_le_wpFold fair (pure (⟨false⟩ : CoarseBit)) post
 
 end Strict
 

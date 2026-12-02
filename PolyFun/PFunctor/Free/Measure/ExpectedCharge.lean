@@ -21,9 +21,10 @@ integral in place of the supremum.
 
 ## Main statements
 
-* `FreeM.wpFold_expectedCharge_eq_add`: over discrete answers the leaf costs split off, so the
-  expected charge-to-go is the expected charge plus the expectation of the leaf costs, which is
-  their integral under the measure fold (`FreeM.wpFold_expectedCharge_eq_add_lintegral`).
+* `FreeM.wpFold_expectedCharge_eq_add`: over discrete answers the expected charge-to-go splits
+  into the expected charge incurred by the program and the fold of the leaf cost. When the leaf cost
+  is measurable, its fold equals its integral against the output measure
+  (`FreeM.wpFold_expectedCharge_eq_add_lintegral`).
 * `FreeM.wpFold_expectedCharge_le_costWith`: under subprobability answers the expected charge is
   at most the worst-case charge.
 * `FreeM.lintegral_measureFold_withPathCharge`: under probability answers over discrete answer

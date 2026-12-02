@@ -188,22 +188,27 @@ relates kernel comparison to function factorization for deterministic experiment
   The fold needs no measurable space on the results and no measurability of `post`, and the
   results may lie in any universe. For all answer measures, the integral of `post` against the
   measure fold is at most the fold (`lintegral_measureFold_le_wpFold`). Over discrete answers, the
-  two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`). The fold can be larger
-  because the measure fold sends a call whose continuation family is not almost everywhere
-  measurable to zero. Over discrete answers, the probability of a measurable event is the fold of
-  its indicator (`measureFold_apply_eq_wpFold`). The integration spec pulled back along a free
-  handler is the integration spec of the measures its implementations fold to
-  (`OpSpec.lintegral_pullback`).
+  two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`).
+  To see why `post` matters even for a pure return, give a bit the measurable sets `∅` and
+  `univ`, and pay one for true and zero for false. On `pure true`, the fold pays one. The
+  lower integral against the output measure is zero because every nonnegative measurable
+  function below this payoff is constant and must be zero at false.
+  A gap can also arise at a call, where the measure fold gives zero if the family of continuation
+  measures is not almost everywhere measurable. Over discrete answers, the mass
+  of a measurable event is the fold of its indicator (`measureFold_apply_eq_wpFold`). For source
+  and target interfaces with discrete answers, pulling the integration spec back along a free
+  handler uses the measures of its implementations (`OpSpec.lintegral_pullback`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
   `expectationAlgebra ν` is the ordered monad algebra that the integration spec induces
   (`OpSpec.toMAlgOrdered`). It is defined for all answer measures and answer universes. PolyFun's
   program-logic bridges make it an exact weakest-precondition interpretation in which `wp x post`
-  is the fold of `post`. Over discrete answers, that fold is the expected value of `post`
-  (`expectationAlgebra_μ_bind_pure`). Under subprobability answers the algebra restricts to the
-  probability carrier `Set.Iic (1 : ℝ≥0∞)` (`probabilityAlgebra`). The carrier of an ordered monad
-  algebra lies in the universe of the values, so these algebras apply to values in `Type`.
+  is the fold of `post`. Over discrete answers, the fold of a measurable `post` is its integral
+  against the output measure (`expectationAlgebra_μ_bind_pure`). Under subprobability answers
+  the algebra restricts to the probability carrier `Set.Iic (1 : ℝ≥0∞)` (`probabilityAlgebra`).
+  The carrier of an ordered monad algebra lies in the universe of the values, so these algebras
+  apply to values in `Type`.
   `expectationAlgebraULift ν` is the algebra of the lifted spec `(OpSpec.lintegral ν).ulift` over
   `ULift ℝ≥0∞`, for values in any universe. `ExpectationWP.algebra m` and
   `ExpectationWP.algebraULift m` are the expectation algebras of any lawful measure semantics
@@ -230,12 +235,14 @@ relates kernel comparison to function factorization for deterministic experiment
   `OpSpec.expectedCharge ν c` reads a call at `a` as costing `c a`, followed by the expected value
   of its continuation under `ν a`. Its fold with zero leaf costs is the expected charge, the
   expected counterpart of the worst-case `cost c x`. Under subprobability answers it is at most the
-  worst case (`wpFold_expectedCharge_le_costWith`). Over discrete answers the leaf costs split off
-  (`wpFold_expectedCharge_eq_add`). Under probability answers over discrete answer types, the
-  expected charge is the integral of the charge of the completed path
-  (`lintegral_measureFold_withPathCharge`), and the expected query count is the expected unit
-  charge (`expectedQueryCount_eq_wpFold`). Expected cost transfers through a free handler as an
-  instance of `wpFold_liftM_le`. If each implementation has expected charge at most `c a`, the
+  worst case (`wpFold_expectedCharge_le_costWith`). Over discrete answers the fold of the leaf
+  cost splits off (`wpFold_expectedCharge_eq_add`). A measurable leaf cost contributes its
+  integral against the output measure (`wpFold_expectedCharge_eq_add_lintegral`).
+  Under probability answers over discrete answer types, the expected charge is the integral
+  of the charge of the completed path (`lintegral_measureFold_withPathCharge`), and the expected
+  query count is the expected unit charge (`expectedQueryCount_eq_wpFold`).
+  Expected cost transfers through a free handler as an instance of `wpFold_liftM_le`.
+  If each implementation has expected charge at most `c a`, the
   simulated program's expected charge is at most the source program's under `c`, with each call
   answered by the measure fold of its implementation (`wpFold_expectedCharge_liftM_le`; the exact
   form is `wpFold_expectedCharge_liftM`).
