@@ -18,9 +18,9 @@ public import PolyFun.ITree.Bisim.Equiv
 `StateE.stateHandler` answers state events that way while lifting the remaining events of
 `StateE σ + E` into `StateT σ (ITree E)` through `liftHandler`. Interpreting through it agrees
 with the direct corecursor `interpState` up to weak bisimulation and the order of the returned
-pair (`interpState_weakBisimRel_interp`): `interpState` returns `σ × α` and takes one silent
-step per state operation besides keeping each silent step of the source, while `interp` into
-`StateT` returns `α × σ` and takes one silent step per node of the source. The exact
+pair (`interpState_weakBisimRel_interp`). `interpState` returns `σ × α` and takes one silent
+step per state operation besides keeping each silent step of the source. In contrast, `interp`
+into `StateT` returns `α × σ` and takes one silent step per non-leaf node of the source. The exact
 computation rules of `interpState` are therefore kept, and this module supplies the bridge.
 -/
 

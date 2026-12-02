@@ -16,11 +16,10 @@ positions. Because `M p` is the terminal `p.Obj`-coalgebra, a simulation forces
 related states to have equal `behavior` trees — the coinductive
 `behavior_eq_of_isSimulation`, proved via the bisimulation principle
 `M.corec_eq_corec`. This is the interface-generic core of the step-synchronized
-simulation method VCVio's oracle machines use to discharge `Implements`.
+simulation method that `DynComputation.implements_of_isSimulation` uses to prove
+`DynComputation.Implements`.
 
 The relation is step-synchronized (one `D₁` step matches exactly one `D₂` step).
-A stutter-budget variant (several `D₂` steps per `D₁` step) is a later addition,
-needed once looping / sequential composition introduces silent steps.
 
 Coalgebra morphisms (`Coalg.Hom`) are the functional instances of this notion:
 `isSimulation_graph` shows the graph of a map commuting with the structure maps

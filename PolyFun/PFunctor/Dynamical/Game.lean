@@ -30,11 +30,13 @@ Monadic runs against handlers come in two strengths. `kleisliStep` and
 `stepWith` and `iterateWith` drive it with a *stateful* handler in `StateT σ m`,
 with the handler state first in the pair. The two agree along `StateT.lift`
 (`stepWith_lift`), and at `m := Id` a responder's handler recovers the closed
-game (`stepWith_toStateful`). The load-bearing export is
-`DynComputation.runWith_query_succ_stateT`: under an explicit visible-query
-view, it unrolls one unit of fuel through the stateful handler and threads the
-answer and handler state into the residual computation. The query hypothesis
-is essential because a returned computation state has no query transition.
+game (`stepWith_toStateful`). For a `DynComputation`, the theorem
+`DynComputation.runWith_query_succ_stateT` in
+`PolyFun.PFunctor.Dynamical.DynComputation.Bounded` unrolls one unit of fuel
+through the stateful handler under an explicit visible-query view. It threads
+the answer and handler state into the residual computation. The query
+hypothesis is essential because a returned computation state has no query
+transition.
 
 Two-phase (commit-then-guess) games arrive by substitution: `Lens.eval₂` runs
 two evaluations in sequence after reshuffling along the duoidal interchange

@@ -87,7 +87,7 @@ theorem toITree_injective :
     Function.Injective (toITree (E := E) (α := α)) :=
   Resumption.toITree_injective.comp toResumption_injective
 
-/-- Exact, proof-relevant description of the finite fragment of ITrees: a
+/-- Exact description of the finite fragment of ITrees: a
 tree comes from `FreeM` iff it comes from a well-founded resumption. The latter
 condition also entails `ITree.TauFree`. -/
 theorem exists_toITree_iff (tree : _root_.ITree E α) :
