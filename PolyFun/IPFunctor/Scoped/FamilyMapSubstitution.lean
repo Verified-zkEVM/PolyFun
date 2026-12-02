@@ -13,12 +13,11 @@ import PolyFun.IPFunctor.Scoped.EnvRelation
 /-!
 # Substitution through binding-family translations
 
-This file proves that a family homomorphism commutes with value substitution.
-`Substitution.map` applies a homomorphism to every image of a substitution. Parameter
-translations act on substitution images at their original binding positions. Compatibility with
-each constructor's context extension (`Hom.PreservesSubstitution`) gives the substitution law for
-the whole tree (`Term.map_subst`). A homomorphism that commutes with the parameter actions at each
-selected child (`Hom.PreservesReindex`) has this compatibility.
+This file shows when a family homomorphism commutes with value substitution.
+`Substitution.map` applies a homomorphism to every image of a substitution at its original
+binding position. Compatibility with each constructor's context extension
+(`Hom.PreservesSubstitution`) gives the substitution law for the whole tree (`Term.map_subst`).
+Commuting with the parameter actions at each selected child (`Hom.PreservesReindex`) suffices.
 
 ## Main definitions
 
@@ -33,8 +32,9 @@ selected child (`Hom.PreservesReindex`) has this compatibility.
 
 * `IPFunctor.ScopedFamily.Hom.PreservesReindex.preservesSubstitution`: commuting with the
   parameter actions gives compatibility with every substitution.
-* `IPFunctor.ScopedFamily.Term.map_subst`: mapping a substituted term is substituting the mapped
-  images into the mapped term.
+* `IPFunctor.ScopedFamily.Term.map_subst`: if the homomorphism satisfies
+  `Hom.PreservesSubstitution`, mapping a substituted term equals substituting the mapped images
+  into the mapped term.
 -/
 
 public section

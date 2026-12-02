@@ -24,11 +24,10 @@ A head is *checked*: `Stacked.Op Θ s` consists of the annotated heads whose com
 sort is `s` and whose annotations satisfy the side condition `WF`, which can carry, for
 example, the evidence of a coercion between two types. The language supplies the binders,
 child sorts and result sort of each shape as functions of its annotations, with one
-substitution equation for each. From these, the file derives the binding family `toFamily`. In
-it, a child that binds no type parameter keeps its parent's value context exactly, and a child
-below type binders weakens every ambient sort. It also derives type-parameter substitution as a
-family homomorphism and a lawful reindexing action. With them, `subst_subst`, `map_subst` and the
-rest of the value-substitution algebra apply to every stacked family.
+substitution equation for each. From these equations and preservation of `WF`, the file derives
+the binding family `toFamily`, type-parameter substitution as a family homomorphism, and a
+lawful reindexing action. The action gives every stacked family the value-substitution laws,
+including `subst_subst` and `map_subst`.
 
 ## Main definitions
 
@@ -49,6 +48,12 @@ rest of the value-substitution algebra apply to every stacked family.
 * `IPFunctor.ScopedSignature.Stacked.subst_subst`: value substitutions compose.
 * `IPFunctor.ScopedSignature.Stacked.map_subst`: type-parameter substitution commutes with value
   substitution.
+
+## Implementation notes
+
+In the derived binding family, an argument with no type binders keeps its parent's ambient value
+context definitionally. An argument below type binders weakens every ambient sort before
+extending the context with the argument's value binders.
 -/
 
 public section

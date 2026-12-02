@@ -30,8 +30,8 @@ distinct source sorts to become equal, as happens when substituting type paramet
   bindings, as jointly continuous maps.
 * `IPFunctor.ScopedSignature.Env.map`: apply a family of continuous maps at every binding
   position, along a map of sorts.
-* `IPFunctor.ScopedSignature.Env.transport`: map binding positions along an equation of pointed
-  domains.
+* `IPFunctor.ScopedSignature.Env.transport`: cast each value along an equation of pointed
+  domains at its binding position under a sort map.
 * `IPFunctor.ScopedSignature.Env.fixGroup`: the simultaneous least fixed point of a finite
   recursive group, in which every right-hand side sees the whole group and the ambient
   environment.
@@ -40,8 +40,8 @@ distinct source sorts to become equal, as happens when substituting type paramet
 
 * `IPFunctor.ScopedSignature.Env.fixGroup_unfold`: a group equals the unfolding of all its
   right-hand sides at once.
-* `IPFunctor.ScopedSignature.Env.fixGroup_le`: a group lies below every environment that its
-  unfolding sends below itself.
+* `IPFunctor.ScopedSignature.Env.fixGroup_le`: the group's least fixed point lies below any
+  environment whose unfolding lies below that environment.
 * `IPFunctor.ScopedSignature.Env.fixGroup_fusion`: a strict continuous map that commutes with
   unfolding sends one simultaneous least fixed point to the other.
 -/

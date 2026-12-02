@@ -34,12 +34,13 @@ generic traversal fusion and relational interpretation laws apply to it.
 
 ## Main statements
 
-* `IPFunctor.ScopedFamily.Term.map_rename`: parameter maps commute with value renaming.
+* `IPFunctor.ScopedFamily.Term.map_rename`: renaming before mapping a term equals renaming the
+  mapped term by the mapped renaming.
 * `IPFunctor.ScopedFamily.Term.map_identity` and `IPFunctor.ScopedFamily.Term.map_map`: the
   identity homomorphism does not change a term, and successive maps compose, after the mapped
   contexts are normalized.
 * `IPFunctor.ScopedFamily.Term.fold_map_rel`: folds of a term and of its image are related when
-  the two algebras are related constructor by constructor.
+  their variable interpretations and constructor algebras preserve the relation.
 -/
 
 public section

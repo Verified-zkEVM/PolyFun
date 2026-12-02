@@ -26,15 +26,15 @@ Before an import under `P` adds anything, `Registry.plan` decides how it proceed
   refused, with a message naming the setting;
 * a declaration of the import that would take the name of one of the prefix's bundle declarations
   is refused;
-* a declaration whose name exists is skipped if `P.manifest` records the same input and the
-  existing declaration is this import's, as a witness constant with the expected value shows, such
-  as the declaration's `source`. Otherwise the import is refused.
+* if a declaration's name is taken, the registry skips it only if `P.manifest` matches and a
+  witness constant, such as the declaration's `source`, has the expected value. Otherwise the
+  registry refuses the import.
 
-So importing the same input again under `P` adds nothing, and an import that reaches more
-declarations of the same input adds only those. `Registry.bundle` gives the manifest, the settings
-and the frontend's other bundle declarations for a new prefix. When the plan reuses the prefix, it
-gives the frontend's bundle declarations whose names do not exist yet, such as a table entry that
-only a later import reaches.
+When an import reuses `P`, it adds only the selected declarations whose names are still free.
+`Registry.bundle` gives the manifest, settings and frontend bundle declarations when the plan
+does not reuse the prefix. When the plan reuses the prefix, `Registry.bundle` gives only the
+frontend bundle declarations with free names, such as a table entry that only a later import
+reaches.
 
 `Select` chooses declarations by name, such as those that get equation lemmas: all, none (`off`),
 only those named, or all except those named. `Select.validate` refuses a name in `only` or `except`
@@ -43,9 +43,9 @@ or `except ["n", …]`.
 
 ## Main definitions
 
-* `IPFunctor.Import.Manifest`: what an import read.
-* `IPFunctor.Import.Registry`: an import under a prefix, with its manifest and settings.
-* `IPFunctor.Import.Registry.plan`: decide how an import under a prefix proceeds.
+* `IPFunctor.Import.Manifest`: the input's format, version, provenance and fingerprint.
+* `IPFunctor.Import.Registry`: a prefix with its manifest, settings and reserved bundle names.
+* `IPFunctor.Import.Registry.plan`: check for conflicts and determine which items to import.
 * `IPFunctor.Import.Registry.bundle`: the bundle declarations of an import that follows a plan.
 * `IPFunctor.Import.Select`: a choice of an import's declarations by name.
 * `IPFunctor.Import.Select.validate`: refuse a name in `only` or `except` that the import does not

@@ -30,16 +30,18 @@ that the import adds later. The kernel checks the result.
 `EnvReader` goes the other way, for a printer that shows a meaning with its environment read off.
 `EnvReader.values?` lists the values of an explicit environment, built from `Env.cons` and
 `Env.single` over `Env.empty`, and `EnvReader.varIndex?` reads the position of a variable, a chain
-of `ScopedVar.succ` over `ScopedVar.zero`. `EnvReader.lookup?` replaces a lookup `ρ a v` of a
-chain of `Env.cons`, as `Scope.env` builds it, by the entry. The readers are syntactic: the kernel
-checks any statement written with them.
+of `ScopedVar.succ` over `ScopedVar.zero`. `EnvReader.lookup?` returns the entry of a lookup
+`ρ a v` it recognizes in a chain of `Env.cons`, as `Scope.env` builds it. The readers inspect
+the expression's syntax. The kernel checks any statement written with them.
 
 ## Main definitions
 
 * `IPFunctor.Import.Scope.env`: the environment of a scope's value context from its values.
-* `IPFunctor.Import.Scope.liftRel`: the proof of `Env.LiftRel R` between two such environments.
-* `IPFunctor.Import.EnvReader.values?`: the values of an explicit environment.
-* `IPFunctor.Import.EnvReader.lookup?`: the entry that a lookup of a chain of `Env.cons` reads.
+* `IPFunctor.Import.Scope.liftRel`: build a proof of `Env.LiftRel R` between two such
+  environments from a proof at each binding position.
+* `IPFunctor.Import.EnvReader.values?`: read the values of a recognized environment expression.
+* `IPFunctor.Import.EnvReader.lookup?`: read the entry of a recognized lookup in an
+  `Env.cons` chain.
 -/
 
 public meta section

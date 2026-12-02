@@ -33,11 +33,11 @@ and commutes with renaming and with substitution.
 ## Main statements
 
 * `IPFunctor.ScopedFamily.Term.subst_id`: substituting each variable by itself does not change a
-  term, when the action keeps variables at their positions.
+  term, when the action maps variables to variables at their corresponding positions.
 * `IPFunctor.ScopedFamily.Term.subst_subst`: successive substitutions compose, for a lawful
   action.
-* `IPFunctor.ScopedFamily.Term.substOne_subst_lift`: substituting for the nearest variable after
-  substituting by a lifted substitution is one substitution, for a lawful action.
+* `IPFunctor.ScopedFamily.Term.substOne_subst_lift`: for a lawful action, substituting below one
+  binder and then substituting for its variable equals extending the substitution with that image.
 -/
 
 public section
@@ -204,7 +204,8 @@ variable {σ}
     (node op args).subst A θ = node op (fun p => (args p).subst A
       (Substitution.liftMany (θ.reindex A op p) (σ.binders op p))) := rfl
 
-/-- Substituting variables by themselves is identity for every lawful parameter action. -/
+/-- Substituting variables by themselves is the identity if the parameter action preserves
+variables. -/
 @[simp] theorem subst_id (A : σ.ReindexAction) (hA : A.PreservesVars σ)
     {w : W} {Γ : List (S w)} {a : S w} (t : σ.Term w Γ a) :
     t.subst A (fun _ x => var x) = t := by

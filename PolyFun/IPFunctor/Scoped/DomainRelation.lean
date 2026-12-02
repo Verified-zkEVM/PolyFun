@@ -23,13 +23,13 @@ The relations are defined in `PolyFun/IPFunctor/Scoped/EnvRelation.lean`, and `E
 
 ## Main statements
 
-* `IPFunctor.ScopedSignature.Env.fixGroup_forall₂`: a relation that is admissible at
-  corresponding sorts, holds at bottom and is preserved by unfolding the whole group holds of the
-  two least fixed points.
-* `IPFunctor.ScopedSignature.Env.pointwise_transport_eq`: `Env.transport` is the unique target
-  environment with the same values.
-* `IPFunctor.ScopedSignature.Env.fixGroup_pointwise`: unfoldings that preserve `Env.Pointwise`
-  give least fixed points with the same values.
+* `IPFunctor.ScopedSignature.Env.fixGroup_forall₂`: least fixed points of groups over a context
+  and its mapped context are related if the relation is admissible at corresponding sorts,
+  relates the bottoms and is preserved by simultaneous unfolding.
+* `IPFunctor.ScopedSignature.Env.pointwise_transport_eq`: in the mapped context, any environment
+  that agrees with the source at each position equals its transport along the domain equations.
+* `IPFunctor.ScopedSignature.Env.fixGroup_pointwise`: given domain equations at corresponding
+  sorts, unfoldings that preserve `Env.Pointwise` give least fixed points with the same values.
 -/
 
 public section

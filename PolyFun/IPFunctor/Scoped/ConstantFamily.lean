@@ -20,7 +20,8 @@ ordinary scoped API can use the family machinery without changing their syntax o
 separate representation theorem.
 
 The two representations convert by polynomial reindexing. Every argument keeps its ambient
-context, which makes the two polynomials agree definitionally.
+context. The constructor and argument types therefore agree definitionally at corresponding
+judgments, as do the child judgments after reindexing.
 
 ## Main definitions
 

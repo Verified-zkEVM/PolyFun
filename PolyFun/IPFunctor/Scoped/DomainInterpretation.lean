@@ -31,8 +31,8 @@ constructor-local check relates a lazy semantics to its native counterpart.
   continuous function of its bound variables.
 * `IPFunctor.ScopedSignature.Term.denoteDomain`: the continuous meaning of a term, as a function
   of its environment.
-* `IPFunctor.ScopedSignature.DomainInterpretation.Related`: a continuous algebra and an ordinary
-  one that send related arguments to related results at every constructor.
+* `IPFunctor.ScopedSignature.DomainInterpretation.Related`: the condition that a continuous
+  algebra and an ordinary one send related arguments to related results at every constructor.
 
 ## Main statements
 
@@ -42,8 +42,8 @@ constructor-local check relates a lazy semantics to its native counterpart.
   in the environment of the meanings of the substitution images.
 * `IPFunctor.ScopedSignature.Term.denoteDomain_substOne`: substituting for the innermost variable
   extends the environment with the meaning of the substituted term.
-* `IPFunctor.ScopedSignature.Term.denoteDomain_related`: the fundamental lemma, which gives
-  related meanings in environments related by `Env.LiftRel R`.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_related`: algebras satisfying the constructor-local
+  condition give related meanings in environments related by `Env.LiftRel R`.
 -/
 
 public section

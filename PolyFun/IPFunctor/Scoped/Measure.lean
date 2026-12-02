@@ -18,10 +18,12 @@ the tape. Suppose that the interpretation of every head the term uses ignores co
 the tape. Then so does the meaning of the term (`Term.denote_update_eq`), by
 `Term.denote_congr_of_agreeOn_heads` and without an induction over the term.
 
-Under a finite product of probability measures on tapes, such a meaning therefore takes the value
-of coordinate `i` with probability at most the largest mass that the law of coordinate `i` gives
-a point (`Term.pi_setOf_denote_eq_apply_le`). For a uniform coordinate over a finite type the
-bound is the inverse of its cardinality (`Term.pi_setOf_denote_eq_apply_le_inv_card`).
+Under a finite product of probability measures on tapes, fix a value environment and observe the
+term's meaning in the type of coordinate `i`. If the observation as a function of the tape and
+equality on that coordinate are measurable, the probability that they match is at most any bound
+on the coordinate's singleton masses (`Term.pi_setOf_denote_eq_apply_le`). When all coordinate
+types are countable with measurable singletons and coordinate `i` is uniform on a finite type,
+the bound is the inverse of its cardinality (`Term.pi_setOf_denote_eq_apply_le_inv_card`).
 
 `Term.denote` is defined in `PolyFun/IPFunctor/Scoped/Interpretation.lean` and `Term.heads` in
 `PolyFun/IPFunctor/Scoped/Uses.lean`.
@@ -30,10 +32,12 @@ bound is the inverse of its cardinality (`Term.pi_setOf_denote_eq_apply_le_inv_c
 
 * `IPFunctor.ScopedSignature.Term.denote_update_eq`: a meaning ignores a coordinate of the tape
   that the interpretation of every head of the term ignores.
-* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le`: an observation of such a meaning
-  equals that coordinate with probability at most the largest point mass of its law.
-* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le_inv_card`: for a uniform coordinate
-  over a finite type, that probability is at most the inverse of its cardinality.
+* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le`: under a finite product of
+  probability measures, a measurable observation of such a meaning matches the ignored coordinate
+  with probability at most any upper bound on that coordinate's singleton masses.
+* `IPFunctor.ScopedSignature.Term.pi_setOf_denote_eq_apply_le_inv_card`: for a uniform ignored
+  coordinate of finite type, the bound is the inverse cardinality when all coordinate types are
+  countable with measurable singletons.
 -/
 
 public section

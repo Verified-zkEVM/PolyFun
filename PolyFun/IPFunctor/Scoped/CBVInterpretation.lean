@@ -23,9 +23,9 @@ closure, and an application runs the function, then the argument, then the closu
 `DomainInterpretation` reads the same syntax lazily instead: it passes each argument as a
 continuous function, which the algebra may apply, discard or take a least fixed point of.
 
-Renaming reads the environment through the renaming (`Term.denoteCBV_rename`). No substitution
-law holds for arbitrary terms: a substituted term would run where the variable is read, rather
-than once where it is bound.
+Renaming reads the environment through the renaming (`Term.denoteCBV_rename`). The file gives no
+substitution law for arbitrary terms: a substituted term would run where the variable is read,
+rather than once where it is bound.
 
 `Term.denoteCBV_related` is the fundamental lemma of a logical relation between a call-by-value
 interpretation and an ordinary `Interpretation`. It takes a relation `RV` between computed values
@@ -39,17 +39,18 @@ terms that avoid some constructors, such as the effect-free fragment.
 
 ## Main definitions
 
-* `IPFunctor.ScopedSignature.CBVInterpretation`: a call-by-value algebra in a monad `m`.
+* `IPFunctor.ScopedSignature.CBVInterpretation`: an algebra whose arguments and results are
+  computations in `m`.
 * `IPFunctor.ScopedSignature.Term.denoteCBV`: the call-by-value meaning of a term.
-* `IPFunctor.ScopedSignature.CBVInterpretation.RelatedOn`: a call-by-value algebra and an
-  ordinary one that send related arguments to related results at every head of a set `H`.
+* `IPFunctor.ScopedSignature.CBVInterpretation.RelatedOn`: the condition that a call-by-value
+  algebra and an ordinary one send related arguments to related results at every head in `H`.
 
 ## Main statements
 
 * `IPFunctor.ScopedSignature.Term.denoteCBV_rename`: renaming a term reads its environment through
   the renaming.
-* `IPFunctor.ScopedSignature.Term.denoteCBV_related`: the fundamental lemma for the terms whose
-  heads lie in `H`.
+* `IPFunctor.ScopedSignature.Term.denoteCBV_related`: related environments give related meanings
+  for terms with heads in `H` when `pure` and the algebras preserve the relations described above.
 -/
 
 public section

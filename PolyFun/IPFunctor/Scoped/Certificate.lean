@@ -26,18 +26,18 @@ functions certifies a closed function term through `ofLiftFun` and its relation 
 
 ## Main definitions
 
-* `IPFunctor.ScopedSignature.Term.correspondence`: certifies a term with one free variable, which
-  is its input.
-* `IPFunctor.ScopedSignature.Stacked.Model.correspondence`: certifies a term of a stacked family
-  with one free value variable, at a type assignment.
+* `IPFunctor.ScopedSignature.Term.correspondence`: builds a certificate for a term whose context
+  supplies one input variable, given the relatedness, representation and totality premises above.
+* `IPFunctor.ScopedSignature.Stacked.Model.correspondence`: builds the same certificate for
+  a term of a stacked family at a type assignment.
 
 ## Main statements
 
 * `IPFunctor.ScopedSignature.Term.liftFun_denoteDomain` and
   `IPFunctor.ScopedSignature.Stacked.Model.liftFun_denoteDomain`: the fundamental lemmas as
   `Relator.LiftFun`.
-* `IPFunctor.ScopedSignature.Term.correspondsOn_denoteDomain`: the correspondence when the
-  evaluator is total only on admissible inputs.
+* `IPFunctor.ScopedSignature.Term.correspondsOn_denoteDomain`: restricts the correspondence to
+  admissible inputs and requires the input representation and evaluator agreement only there.
 
 ## Implementation notes
 

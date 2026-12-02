@@ -16,14 +16,16 @@ part is a logical relation between semantic values and closed terms. Suppose tha
 algebra relates each constructor's result to the closed node whenever each argument's meaning is
 related to the argument closed by related terms (`DomainInterpretation.RelatedSyntax`). Then
 every term's meaning in a semantic environment is related to the term closed by a related
-substitution (`Term.denoteDomain_relatedSyntax`). In particular, each closed term is related to
-its own meaning.
+substitution (`Term.denoteDomain_relatedSyntax`). In particular, `R` relates the meaning of each
+closed term to the term itself.
 
-The relation is any family `R : ∀ a, V a → σ.Term [] a → Prop`, so the operational semantics
-stays inside `R`, and a closing substitution is an environment of closed terms related by
-`Env.LiftRel R`. A constructor that takes a least fixed point discharges its case by fixed-point
-induction when `R` is admissible in its semantic argument. Computational adequacy itself, such as
-"the meaning is a value exactly when evaluation terminates", is a corollary for each language.
+Choose a relation `R : ∀ a, V a → σ.Term [] a → Prop` to express the operational semantics.
+A closing substitution is an environment of closed terms. `Env.LiftRel R` relates the semantic
+environment to that substitution.
+Fixed-point induction can prove a constructor case that takes a least fixed point when `R` is
+admissible in its semantic argument. To obtain computational adequacy for a language, choose a
+relation that gives the intended conclusion, such as a meaning being a value exactly when
+evaluation terminates, and prove the constructor cases for that relation.
 
 `Term.instantiate` closes a term below a block of binders by closed terms. It is the operation
 that the relation's constructor case applies to each argument.
@@ -37,11 +39,11 @@ that the relation's constructor case applies to each argument.
 
 ## Main statements
 
-* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax`: the fundamental lemma, which
-  relates the meaning of a term in a semantic environment to the term closed by a related
-  substitution.
-* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax_closed`: each closed term is related
-  to its own meaning.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax`: if the algebra satisfies
+  `DomainInterpretation.RelatedSyntax`, a term's meaning is related to the term closed by a
+  substitution related to its environment.
+* `IPFunctor.ScopedSignature.Term.denoteDomain_relatedSyntax_closed`: under the same algebra
+  condition, the meaning of a closed term is related to the term itself.
 -/
 
 public section
@@ -130,7 +132,8 @@ theorem Term.denoteDomain_relatedSyntax {R : ∀ a, V a → σ.Term [] a → Pro
     rw [instantiate_subst_liftMany]
     exact ih p (hξ.append hη)
 
-/-- Each closed term is related to its own meaning. -/
+/-- An algebra satisfying `DomainInterpretation.RelatedSyntax` gives each closed term a meaning
+related to the term itself. -/
 theorem Term.denoteDomain_relatedSyntax_closed {R : ∀ a, V a → σ.Term [] a → Prop}
     {alg : DomainInterpretation σ V} (h : alg.RelatedSyntax R) {a : S} (t : σ.Term [] a) :
     R a (t.denoteDomain alg Env.empty) t := by

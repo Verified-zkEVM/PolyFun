@@ -21,22 +21,17 @@ typing to the syntactic one, in the type-level meanings `Den`. A language whose 
 change a type to one with the same carrier states that carrier equation in `WFV`, and its
 interpretation of the coercion casts there.
 
-The two kinds of interpretation follow the signature-level names. An ordinary
-`Model.Interp V` and a continuous `Model.DomainInterp D` see a head only through its
-evaluated annotations. They receive each child as a function, respectively a continuous
-function, of the child's type arguments and fresh value binders. `Model.denote` and
-`Model.denoteDomain` fold them at every type assignment. Because heads are seen only through
-their evaluated annotations:
+An ordinary `Model.Interp V` and a continuous `Model.DomainInterp D` receive a head's shape,
+evaluated annotations and proof of the value-level side condition. For each assignment to a
+child's type parameters, they receive a function of its fresh value bindings. The continuous
+interpretation requires continuity in the value bindings. `Model.denote` and
+`Model.denoteDomain` fold these algebras at each type assignment.
+Their names follow `Term.denote` in `PolyFun/IPFunctor/Scoped/Interpretation.lean` and
+`Term.denoteDomain` in `PolyFun/IPFunctor/Scoped/DomainInterpretation.lean`, the corresponding
+folds for ordinary binding signatures.
 
-* `denoteDomain_map`: substituting type parameters in the syntax commutes with the continuous
-  meaning, for every interpretation, with no obligation per head;
-* `denoteDomain_related`: a continuous and an ordinary interpretation that relate their
-  results at every evaluated head give related meanings for every term, at every type
-  assignment, in environments related by `Env.LiftRel`.
-
-Both folds are exposed, so a meaning computes definitionally on a concrete term.
-`denote_stackedNode` and `denoteDomain_stackedNode` state one step of that computation; a large
-meaning is better computed by rewriting with them than by one `rfl`.
+Interpreting evaluated heads makes the type-substitution law uniform in the continuous
+interpretation. It requires no compatibility proof per head.
 
 ## Main definitions
 
@@ -48,18 +43,25 @@ meaning is better computed by rewriting with them than by one `rfl`.
 * `IPFunctor.ScopedSignature.Stacked.Model.DomainInterp` and
   `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain`: continuous interpretations of the value
   level and the continuous meanings they give.
-* `IPFunctor.ScopedSignature.Stacked.Model.DomainInterp.Related`: a continuous and an ordinary
-  interpretation that relate their results at every evaluated head.
+* `IPFunctor.ScopedSignature.Stacked.Model.DomainInterp.Related`: the condition that continuous
+  and ordinary interpretations give related results at every evaluated head when their arguments
+  give related results at related bound values.
 
 ## Main statements
 
-* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_map`: substituting type parameters
-  commutes with the continuous meaning.
-* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_related`: the fundamental lemma for
-  stacked families.
+* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_map`: interpreting a term after
+  type-parameter substitution gives a heterogeneously equal result to interpreting it under the
+  substituted type assignment, with pointwise agreeing value environments.
+* `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_related`: at a fixed type assignment,
+  related algebras give related meanings in related value environments.
 * `IPFunctor.ScopedSignature.Stacked.Model.denote_stackedNode` and
   `IPFunctor.ScopedSignature.Stacked.Model.denoteDomain_stackedNode`: one step of each meaning at
   a checked node.
+
+## Implementation notes
+
+Both exposed folds compute definitionally on concrete terms. For a large term, use the
+one-step theorems to rewrite each meaning with its subterm meanings.
 -/
 
 public section

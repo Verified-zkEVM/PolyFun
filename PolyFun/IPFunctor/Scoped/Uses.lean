@@ -32,7 +32,8 @@ procedures are Boolean folds, related to `heads` by `fold_rel`.
 * `IPFunctor.ScopedSignature.Head`: an operation of a signature with its result sort.
 * `IPFunctor.ScopedSignature.Term.heads`: the set of heads occurring in a term.
 * `IPFunctor.ScopedSignature.Term.headsSubsetB` and `IPFunctor.ScopedSignature.Term.usesB`:
-  Boolean folds that decide inclusion of the heads in a set and membership of one head.
+  Boolean folds for finitely branching terms. The first tests inclusion in a decidable set.
+  The second tests membership of one head given decidable equality of heads.
 
 ## Main statements
 
@@ -62,6 +63,8 @@ structure Head (σ : ScopedSignature.{u, v, w} S) where
   /-- The operation. -/
   op : σ.Op sort
 
+/-- Equality of heads is decidable when equality of sorts and of operations at each sort is
+decidable. -/
 instance Head.instDecidableEq [DecidableEq S] (σ : ScopedSignature.{u, v, w} S)
     [∀ a, DecidableEq (σ.Op a)] : DecidableEq σ.Head := fun h h' =>
   decidable_of_iff ((⟨h.sort, h.op⟩ : (a : S) × σ.Op a) = ⟨h'.sort, h'.op⟩) <| by
@@ -214,10 +217,14 @@ theorem usesB_iff [DecidableEq σ.Head] (t : σ.Term Γ a) (h : σ.Head) :
   intro j op bs ss hs
   simp only [Bool.or_eq_true, decide_eq_true_eq, Set.mem_insert_iff, Set.mem_iUnion, hs]
 
+/-- For a finitely branching signature, decide head-set inclusion in a decidable set using
+`headsSubsetB`. -/
 instance decidableHeadsSubset (H : Set σ.Head) [DecidablePred (· ∈ H)] (t : σ.Term Γ a) :
     Decidable (t.heads ⊆ H) :=
   decidable_of_iff _ (t.headsSubsetB_iff H)
 
+/-- For a finitely branching signature with decidable head equality, decide head membership
+using `usesB`. -/
 instance decidableMemHeads [DecidableEq σ.Head] (t : σ.Term Γ a) (h : σ.Head) :
     Decidable (h ∈ t.heads) :=
   decidable_of_iff _ (t.usesB_iff h)
