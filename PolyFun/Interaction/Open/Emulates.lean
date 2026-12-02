@@ -45,10 +45,13 @@ equivalences or asymptotic computational indistinguishability, are separate
   morphism preserves emulation, in a theory with lawful `plug`.
 * `Interaction.Open.Emulates.plug_invariance`: plugging both sides with the same context gives
   related closed systems.
-* `Interaction.Open.Emulates.par_compose`: parallel composition preserves emulation.
-* `Interaction.Open.Emulates.wire_compose`: wired composition preserves emulation.
+* `Interaction.Open.Emulates.par_compose`: parallel composition preserves emulation, for an
+  observation that respects factorization.
+* `Interaction.Open.Emulates.wire_compose`: wired composition preserves emulation, for an
+  observation that respects factorization.
 * `Interaction.Open.Emulates.plug_compose`: if the protocol and the environment each emulate
-  their ideal, the closed real and ideal systems are related.
+  their ideal, the closed real and ideal systems are related, for an observation that respects
+  plug commutation.
 * `Interaction.Open.respectsFactorization_of_hasPlugFactorization`: in a theory with plug
   factorization every observation respects factorization.
 * `Interaction.Open.Emulates.toUCSecure`: emulation gives UC security with the identity

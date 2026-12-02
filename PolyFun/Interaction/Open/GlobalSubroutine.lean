@@ -44,7 +44,8 @@ additionally require the wired-in systems to be allowed, mirroring
 
 ## Main statements
 
-* `Interaction.Open.Emulates.toEmulatesWithGlobal`: unconditional emulation survives sharing any
+* `Interaction.Open.Emulates.toEmulatesWithGlobal`: for an observation that respects
+  factorization, emulation without a global resource still holds after both sides share any
   global resource.
 * `Interaction.Open.EmulatesWithGlobal.congr_global`: replacing the global resource by one that
   emulates it preserves the judgment.

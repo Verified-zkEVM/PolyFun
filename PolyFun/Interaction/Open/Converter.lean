@@ -273,8 +273,8 @@ theorem SecureEmulation.convEmulates [OpenTheory.IsCompactClosed T]
     (h : SecureEmulation I ε real ideal) : ConvEmulates I ε real ideal :=
   let ⟨S, hS⟩ := h (OpenTheory.HasIdWire.idWire B); ⟨S, ConvEmulatesVia.of_dummy hS⟩
 
-/-- **Completeness of the dummy adversary**: in a compact closed theory, converter emulation
-and secure emulation coincide. -/
+/-- **Completeness of the dummy adversary**: in a compact closed theory with wire closure
+of `I`, converter emulation and secure emulation coincide. -/
 theorem convEmulates_iff_secureEmulation [OpenTheory.IsCompactClosed T] [I.IsWireClosed] :
     ConvEmulates I ε real ideal ↔ SecureEmulation I ε real ideal :=
   ⟨ConvEmulates.secureEmulation, SecureEmulation.convEmulates⟩

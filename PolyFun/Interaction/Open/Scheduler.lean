@@ -21,8 +21,9 @@ selected component depend on the parenthesization of the composition tree.
 
 This module separates the abstract scheduling policy from that binary
 encoding. A `BinaryScheduler m` chooses between two positive scheduling
-masses. `BinaryScheduler.IsFlat` states that every hierarchical three-way
-choice agrees with one common flat choice. Its derived `IsCoherent` contract
+masses. `BinaryScheduler.IsFlat` states that binary choice is equivariant under
+swapping the two masses and that every hierarchical three-way choice agrees with
+one common flat choice. Its derived `IsCoherent` contract
 is exactly the swap and reassociation surface consumed by sampler-aware UC
 factorization.
 
@@ -150,8 +151,9 @@ structure IsCoherent {m : Type w → Type w'} [Monad m]
     R.rel (sourceDraw scheduler first second context)
       (rightDraw scheduler first second context)
 
-/-- A binary scheduler factors through a flat scheduler when every hierarchical
-encoding of a three-way choice is related to the same direct draw. This is the
+/-- A binary scheduler factors through a flat scheduler when binary choice is equivariant
+under swapping the two masses and every hierarchical encoding of a three-way choice is related
+to the same direct draw. This is the
 preferred proof interface for a concrete scheduler: establish one semantic
 categorical choice, rather than proving reassociation pairwise. -/
 structure IsFlat {m : Type w → Type w'} [Monad m]

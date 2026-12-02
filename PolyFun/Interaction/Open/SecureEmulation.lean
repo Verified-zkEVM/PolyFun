@@ -57,8 +57,8 @@ morphism in this layer.
 
 ## Implementation notes
 
-Monotonicity of `SecurelyEmulates` under `par` and `wire` is *not* provable in
-this context-transformer form: moving a simulator across a parallel
+This file does not prove monotonicity of `SecurelyEmulates` under `par` and `wire`
+in this context-transformer form: moving a simulator across a parallel
 composition requires representing it as an open system and bending its wires
 through compact-closed structure, which the concrete process model does not
 strictly possess.

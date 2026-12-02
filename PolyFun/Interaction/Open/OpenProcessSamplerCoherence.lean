@@ -30,8 +30,10 @@ sides decorate every leaf identically once the injections are composed. That
 is the hypothesis form used here: the composite injections of a leaf on the two
 sides are *equal*, and every scheduler node is an internal node
 (`OpenNodeContext.IsInternalNode`: silent and emitting nothing). What a
-regrouping does change is the encoding of the scheduler draw, and the single
-remaining hypothesis of each shape is that the two nested draws are `R`-related.
+regrouping does change is the encoding of the scheduler draw, and each shape
+assumes that the two nested draws are `R`-related. The associativity shape also
+assumes that flipping the inner draw is `R`-related to the other inner draw, and
+that the inner injection preserves activation and relabels emitted packets.
 
 The draws take two scheduler samplers per nesting so that both the shared
 sampler of `openTheory` and the mass-dependent samplers of

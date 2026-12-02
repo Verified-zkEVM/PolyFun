@@ -54,7 +54,8 @@ sampled paths (and hence this module) require `[Monad m] [LawfulMonad m]`.
 * `Interaction.Open.openTheory_par_comm_sampler_equiv`,
   `Interaction.Open.openTheory_par_assoc_sampler_equiv`,
   `Interaction.Open.openTheory_wire_comm_sampler_equiv`: commutativity and associativity of
-  the open compositions up to sampler equivalence.
+  the open compositions up to sampler equivalence, under hypotheses relating the scheduler
+  draws.
 * `Interaction.Open.openTheory_par_congr_left_sampler_equiv` and its siblings: the
   compositions of `openTheory` preserve sampler equivalence in each argument.
 -/
@@ -734,7 +735,8 @@ theorem openTheory_map_congr_sampler_equiv [Monad m] (R : MonadRelFamily m)
 
 variable [Monad m] [LawfulMonad m] (R : MonadRelFamily m) [R.IsBindCongr]
 
-/-- Parallel composition preserves sampler equivalence in its left argument. -/
+/-- With a bind-congruent relation family, parallel composition preserves
+sampler equivalence in its left argument. -/
 theorem openTheory_par_congr_left_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     {W₁ W₁' : OpenProcess.{u, v, w, w'} m Party Δ₁} (W₂ : OpenProcess.{u, v, w, w'} m Party Δ₂)
     (h : OpenProcessSamplerEquiv R W₁ W₁') :
@@ -745,7 +747,8 @@ theorem openTheory_par_congr_left_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_inlTensor Δ₁ Δ₂) (emitsAlong_inlTensor Δ₁ Δ₂) schedulerSampler h
 
-/-- Parallel composition preserves sampler equivalence in its right argument. -/
+/-- With a bind-congruent relation family, parallel composition preserves
+sampler equivalence in its right argument. -/
 theorem openTheory_par_congr_right_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     (W₁ : OpenProcess.{u, v, w, w'} m Party Δ₁) {W₂ W₂' : OpenProcess.{u, v, w, w'} m Party Δ₂}
     (h : OpenProcessSamplerEquiv R W₂ W₂') :
@@ -756,7 +759,8 @@ theorem openTheory_par_congr_right_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_inrTensor Δ₁ Δ₂) (emitsAlong_inrTensor Δ₁ Δ₂) schedulerSampler h
 
-/-- Wiring preserves sampler equivalence in its left argument. -/
+/-- With a bind-congruent relation family, wiring preserves
+sampler equivalence in its left argument. -/
 theorem openTheory_wire_congr_left_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
     {W₁ W₁' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ)}
     (W₂ : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))
@@ -768,7 +772,8 @@ theorem openTheory_wire_congr_left_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_wireLeft Δ₁ Γ Δ₂) (emitsAlong_wireLeft Δ₁ Γ Δ₂) schedulerSampler h
 
-/-- Wiring preserves sampler equivalence in its right argument. -/
+/-- With a bind-congruent relation family, wiring preserves
+sampler equivalence in its right argument. -/
 theorem openTheory_wire_congr_right_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
     (W₁ : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
     {W₂ W₂' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)}
@@ -780,7 +785,8 @@ theorem openTheory_wire_congr_right_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary
   exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_wireRight Δ₁ Γ Δ₂) (emitsAlong_wireRight Δ₁ Γ Δ₂) schedulerSampler h
 
-/-- Plugging preserves sampler equivalence in its open-system argument. -/
+/-- With a bind-congruent relation family, plugging preserves
+sampler equivalence in its open-system argument. -/
 theorem openTheory_plug_congr_left_sampler_equiv {Δ : PortBoundary}
     {W W' : OpenProcess.{u, v, w, w'} m Party Δ}
     (K : OpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ))
@@ -792,7 +798,8 @@ theorem openTheory_plug_congr_left_sampler_equiv {Δ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W K
     (preservesActivation_close Δ) (emitsAlong_close Δ) schedulerSampler h
 
-/-- Plugging preserves sampler equivalence in its context argument. -/
+/-- With a bind-congruent relation family, plugging preserves
+sampler equivalence in its context argument. -/
 theorem openTheory_plug_congr_right_sampler_equiv {Δ : PortBoundary}
     (W : OpenProcess.{u, v, w, w'} m Party Δ)
     {K K' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ)}

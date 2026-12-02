@@ -16,7 +16,7 @@ public import PolyFun.Interaction.Open.Indist
 grades in `ℝ≥0∞`) as an `Indist T ℝ≥0∞`. Its closure classes come from the composition
 theorems of `EmulatesObs`:
 
-* `IsMapClosed` under `OpenTheory.TestFactorization T Ω`;
+* `IsMapClosed` under `OpenTheory.HasUnit T` and `OpenTheory.TestFactorization T Ω`;
 * `IsParClosed` in a monoidal theory under `TestFactorization`;
 * `IsWireClosed` in a traced theory under `TestFactorization`.
 

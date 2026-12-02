@@ -21,13 +21,13 @@ hold only up to `E` satisfies the **laws modulo `E`**: the classes
 `IsLawfulMod`, `IsMonoidalMod`, `IsTracedMod`, `IsCompactClosedMod`,
 `HasPlugWireFactorMod`, and `HasPlugFactorizationMod`, whose fields are the
 strict laws with equality replaced by `E.rel`. Each of them lifts to the
-corresponding strict class on the quotient. A strict theory satisfies every
-law modulo any congruence, and theories that satisfy the strict ladder keep
-all their laws.
+corresponding strict class on the quotient. A strict law also holds modulo any congruence
+because the congruence relates equal objects.
 
-The composition theorems of `Emulates` therefore apply to the quotient of a
-process model unchanged, and observations on the quotient pull back to
-observations on the model that respect factorization; see `EmulatesQuotient`.
+If a process model satisfies plug factorization modulo `E`, its quotient has strict plug
+factorization. The composition theorems of `Emulates` then apply on the quotient.
+`PolyFun/Interaction/Open/EmulatesQuotient.lean` shows how a quotient observation
+that respects factorization pulls back to the original model.
 
 ## Main definitions
 

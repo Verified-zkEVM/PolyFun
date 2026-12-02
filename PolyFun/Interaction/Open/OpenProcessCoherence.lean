@@ -28,14 +28,15 @@ ordinary interleaving, where a step leaves the other component's state fixed.
 
 * `Interaction.Open.OpenProcess.isSilentStep_interleaveRouted_left_iff`,
   `Interaction.Open.OpenProcess.isSilentStep_interleaveRouted_right_iff`: silence of a
-  composite step is silence of the scheduled component's step.
+  composite step is silence of the scheduled component's step, when the scheduler node is silent
+  and the injection preserves activation.
 * `Interaction.Open.interleave_assoc_activationEquiv`,
   `Interaction.Open.interleave_comm_activationEquiv`,
   `Interaction.Open.interleave_rehome_activationEquiv`,
   `Interaction.Open.interleave_unit_left_activationEquiv`,
   `Interaction.Open.interleave_unit_right_activationEquiv`: regrouping three components,
   swapping two, changing the homs and scheduler node of a fixed nesting, and absorbing a
-  component all of whose steps are silent.
+  component with an inhabited state space all of whose steps are silent.
 * `Interaction.Open.OpenProcess.interleave_congr_left`,
   `Interaction.Open.OpenProcess.interleave_congr_right`,
   `Interaction.Open.OpenProcess.mapHom_congr`: activation equivalence is a congruence for

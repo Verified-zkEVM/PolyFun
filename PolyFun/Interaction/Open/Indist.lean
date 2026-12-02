@@ -55,9 +55,10 @@ emulation as an `Indist T ℝ≥0∞`.
 
 ## Main statements
 
-* `Interaction.Open.Indist.par_compose`: replacing both components of a `par` adds their
-  grades.
-* `Interaction.Open.Indist.wire_compose`: replacing both factors of a `wire` adds their grades.
+* `Interaction.Open.Indist.par_compose`: if `I` is closed under parallel composition,
+  replacing both components adds their grades.
+* `Interaction.Open.Indist.wire_compose`: if `I` is closed under wiring, replacing both
+  factors adds their grades.
 
 ## References
 
