@@ -22,8 +22,27 @@ exact (`instExactWPMonadToWPMonad`).
 
 The construction is deliberately not an instance. Install `MAlgOrdered.toWPMonad` at the base
 monad (`letI` or `local instance`), and core's `StateT`, `ReaderT`, `ExceptT`, and `OptionT`
-instances lift it with honest exception postconditions. Exactness lifts through the same
-transformers (`PolyFun.Control.Monad.ExactWP`).
+instances lift it. The `ExceptT` and `OptionT` lifts each add an exception postcondition, rather
+than reading failure as a fixed value. Exactness lifts through the same transformers
+(`PolyFun.Control.Monad.ExactWP`).
+
+## Main definitions
+
+- `MAlgOrdered.toWP`: the predicate transformer of `m α` induced by an ordered monad algebra,
+  `post ↦ μ (x >>= fun a => pure (post a))`.
+- `MAlgOrdered.toWPMonad`: the core `WPMonad` built from `MAlgOrdered.toWP`.
+- `MAlgOrdered.instExactWPMonadToWPMonad`: the `ExactWPMonad` instance saying that this
+  interpretation satisfies `wp_pure` and `wp_bind` with equality.
+
+## Main statements
+
+- `MAlgOrdered.toWPMonad_wp`: the value of core's `wp` through the interpretation.
+- `MAlgOrdered.toWP_triple_iff`: core's triple through the interpretation is Mathlib's order
+  `pre ≤ μ (x >>= fun a => pure (post a))`.
+- `MAlgOrdered.wpConjunctive_toWP`: the interpretation is conjunctive at `x` when the algebra of
+  the mapped program preserves binary meets.
+
+## Implementation notes
 
 Reasoning happens on core's `wp`, under the equational `simp` set of
 `PolyFun.Control.Monad.ExactWP`. The value of the interpretation is definitional

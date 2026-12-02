@@ -9,21 +9,32 @@ module
 public import PolyFun.Control.Monad.Measure.Event
 public import ToCslib.MeasureTheory.Measure.Option
 
-/-! # Evaluation with an explicit failure result
+/-!
+# Evaluation with an explicit failure result
 
-`evalDistWithFailure` names the semantic completion of a computation's successful-output
-measure. `none` carries the mass missing from that measure; `some x` is a returned value,
-including any explicit protocol rejection or fault already encoded by `x`. This is a measure
-operation, not an executable recovery procedure or a decoder that silently identifies these
-outcomes.
+`evalDistWithFailure mx` extends the successful-output measure of `mx : m α` to a probability
+measure on `Option α`. The outcome `none` carries the mass missing from the successful-output
+measure, and `some x` carries the mass of the returned value `x`. A returned value keeps its mass
+even when it encodes a rejection or an error. This is a measure, not an executable procedure: it
+does not recover from failure, and it does not identify a returned error with `none`.
 
 Under lawful semantics the mass on `none` is the probability of failure or nontermination,
 `prFail` (`evalDistWithFailure_none_eq_prFail`). Without the bind law it can be larger. The
 measure fold of free programs also loses mass at a call whose continuation is not almost
 everywhere measurable, so a program that neither fails nor diverges can put mass on `none`.
 
-This is a thin measure-only interface to `Measure.withFailure`: its laws need only the measure
-semantics of the monad.
+`evalDistWithFailure` is `Measure.withFailure` applied to `evalDist`, and its laws need only the
+measure semantics of the monad.
+
+## Main definitions
+
+* `evalDistWithFailure`: the probability measure on `Option α` with the missing mass at `none`.
+
+## Main statements
+
+* `evalDistWithFailure_none_eq_prFail`: under lawful semantics, the mass at `none` is `prFail`.
+* `evalDistWithFailure_some`: with measurable singletons, `some x` has the mass of `x` in the
+  output measure.
 -/
 
 public section
@@ -49,7 +60,8 @@ theorem evalDistWithFailure_none (program : m α) :
     evalDistWithFailure program {none} = 1 - evalDist program Set.univ :=
   Measure.withFailure_apply_none _
 
-/-- Explicit returned outcomes keep their original mass, including returned faults. -/
+/-- With measurable singletons, a returned value `x` has the same mass at `some x` as in the
+output measure, also when `x` encodes an error. -/
 theorem evalDistWithFailure_some [MeasurableSingletonClass α] (program : m α) (x : α) :
     evalDistWithFailure program {some x} = evalDist program {x} :=
   Measure.withFailure_apply_some _ x

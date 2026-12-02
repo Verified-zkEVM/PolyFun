@@ -19,6 +19,28 @@ with some log.
 `OptionT`, `ExceptT`, and `WriterT` also have exact support (with a monoid of logs for `WriterT`).
 For support at a given initial state or reader environment, see
 `PolyFun.Control.Monad.Support.Indexed`.
+
+## Main definitions
+
+- `MonadAttach.toMonadLiftT`: the support map as a monad lift into `SetM`, for local use.
+- `MonadAttach.instMonadAttachSetM`: the attachment of `SetM`, whose return predicate is set
+  membership.
+- `MonadAttach.instMonadAttachWriterT`: the attachment of `WriterT`, under which a value is a
+  possible output when the base run can return it with some log.
+- `MonadAttach.instExactMonadAttachOptionT`, `MonadAttach.instExactMonadAttachExceptT`,
+  `MonadAttach.instExactMonadAttachWriterT`: exact support for the transformers over a lawful
+  base with exact support.
+
+## Main statements
+
+- `MonadAttach.toLawfulMonadLiftT`: under exact support, `MonadAttach.toMonadLiftT` preserves
+  `pure` and `bind`.
+- `MonadAttach.support_liftM_subset`, `MonadAttach.allOutputs_liftM`,
+  `MonadAttach.someOutput_of_someOutput_liftM`: a lawful lift creates no possible outputs, and
+  the judgments transfer accordingly.
+- `MonadAttach.OptionT.canReturn_iff`, `MonadAttach.ExceptT.canReturn_iff`,
+  `MonadAttach.mem_support_writerT_iff`: the possible outputs of a transformer in terms of its
+  base run.
 -/
 
 @[expose] public section
@@ -116,6 +138,7 @@ instance instMonadAttachSetM : MonadAttach SetM where
   CanReturn s a := a ∈ SetM.run s
   attach _ := (Set.univ : Set _)
 
+/-- `SetM` attachment is lawful: its return predicate is exactly set membership. -/
 instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
   map_attach {_ x} := by
     change Subtype.val '' (Set.univ : Set {a // a ∈ SetM.run x}) = x
@@ -125,6 +148,7 @@ instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
     obtain ⟨z, -, hz⟩ := h
     exact hz ▸ z.2
 
+/-- `Id` has exact support: its only possible output is its value. -/
 instance instExactMonadAttachId : ExactMonadAttach Id where
   canReturn_pure _ := rfl
   canReturn_bind h h' := by
@@ -132,6 +156,7 @@ instance instExactMonadAttachId : ExactMonadAttach Id where
     subst h
     exact h'
 
+/-- `Option` has exact support: `some a` can return `a`, and `none` returns nothing. -/
 instance instExactMonadAttachOption : ExactMonadAttach Option where
   canReturn_pure _ := rfl
   canReturn_bind {_ _ _ _ _ _} h h' := by
@@ -139,16 +164,19 @@ instance instExactMonadAttachOption : ExactMonadAttach Option where
     subst h
     simpa using h'
 
+/-- `Except ε` has exact support: `Except.ok a` can return `a`, and an error returns nothing. -/
 instance instExactMonadAttachExcept {ε : Type u} : ExactMonadAttach (Except ε) where
   canReturn_pure _ := rfl
   canReturn_bind ha hb := by cases ha; exact hb
 
+/-- `SetM` has exact support: the possible outputs are the members of the set. -/
 instance instExactMonadAttachSetM : ExactMonadAttach SetM where
   canReturn_pure _ := rfl
   canReturn_bind {_ _ _ _ a _} ha hb := Set.mem_iUnion.mpr ⟨a, Set.mem_iUnion.mpr ⟨ha, hb⟩⟩
 
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
+/-- Over a lawful base with exact support, `OptionT` has exact support. -/
 instance instExactMonadAttachOptionT : ExactMonadAttach (OptionT m) where
   canReturn_pure {α} a := by
     change CanReturn ((pure a : OptionT m α)).run (some a)
@@ -163,6 +191,7 @@ instance instExactMonadAttachOptionT : ExactMonadAttach (OptionT m) where
     rw [hrun]
     exact ExactMonadAttach.canReturn_bind (a := some a) h h'
 
+/-- Over a lawful base with exact support, `ExceptT` has exact support. -/
 instance instExactMonadAttachExceptT {ε : Type u} : ExactMonadAttach (ExceptT ε m) where
   canReturn_pure {α} a := by
     change CanReturn ((pure a : ExceptT ε m α)).run (Except.ok a)
@@ -266,6 +295,7 @@ section WriterT
 variable {m : Type u → Type v} [Monad m] [MonadAttach m]
 variable {ω : Type u}
 
+/-- A `WriterT` computation can return `a` when its base run can return `a` with some log. -/
 instance instMonadAttachWriterT : MonadAttach (WriterT ω m) where
   CanReturn x a := ∃ w, CanReturn x.run (a, w)
   attach x := WriterT.mk <|
@@ -281,6 +311,7 @@ theorem mem_support_of_run_writerT {x : WriterT ω m α} {a : α} {w : ω}
 
 variable [LawfulMonad m] [Monoid ω]
 
+/-- `WriterT` attachment is weakly lawful over a weakly lawful base. -/
 instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     WeaklyLawfulMonadAttach (WriterT ω m) where
   map_attach {α x} := by
@@ -293,6 +324,7 @@ instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     rw [hrun, Functor.map_map]
     simpa [Function.comp_def] using WeaklyLawfulMonadAttach.map_attach (m := m) (x := x.run)
 
+/-- `WriterT` attachment is lawful over a lawful base. -/
 instance instLawfulMonadAttachWriterT [LawfulMonadAttach m] :
     LawfulMonadAttach (WriterT ω m) where
   canReturn_map_imp {α P x a} h := by

@@ -18,6 +18,31 @@ For state-dependent postconditions, the judgments `⊨ₐ[s]`, `⊨ₛ[s]` and `
 the pairs returned from `s`. For a postcondition on the value alone,
 `StateT.allOutputs_iff_forall_allOutputsFrom` relates the ordinary all-outputs judgment to
 the indexed judgment at every initial state.
+
+Ordinary support for these transformers quantifies over the initial state or environment. Two
+membership proofs, one for a prefix and one for its continuation, can then use unrelated
+initial states, which is why these transformers have no general `ExactMonadAttach` instance.
+The indexed support starts the continuation in the final state that the prefix produced.
+
+## Main definitions
+
+- `MonadAttach.StateT.supportFrom`: the pairs of returned values and final states reachable from
+  an initial state.
+- `MonadAttach.ReaderT.supportAt`: the values reachable in an environment.
+- `MonadAttach.StateT.AllOutputsFrom`, `MonadAttach.StateT.SomeOutputFrom`,
+  `MonadAttach.StateT.NoOutputFrom`: every, some, or no outcome reachable from an initial state
+  satisfies a predicate on the value and the final state.
+
+## Main statements
+
+- `MonadAttach.mem_support_stateT_iff`, `MonadAttach.mem_support_readerT_iff`: ordinary support
+  quantifies over the initial state or environment.
+- `MonadAttach.StateT.supportFrom_bind`, `MonadAttach.ReaderT.supportAt_bind`: the exact bind
+  laws of the indexed supports.
+- `MonadAttach.StateT.allOutputsFrom_bind`, `MonadAttach.StateT.someOutputFrom_bind`: the bind
+  rules of the indexed judgments.
+- `MonadAttach.StateT.allOutputs_iff_forall_allOutputsFrom`: for a postcondition on the value
+  alone, the ordinary all-outputs judgment is the indexed one at every initial state.
 -/
 
 @[expose] public section
@@ -38,10 +63,14 @@ Core's attachment instances give both transformers a support on returned values.
 possible if some run can return it. For `StateT`, membership also quantifies over the final
 state paired with that value. -/
 
+/-- A value is in the ordinary support of a `StateT` computation when some run, from some initial
+state, returns it with some final state. -/
 theorem mem_support_stateT_iff [Monad m] {σ : Type u} {x : StateT σ m α} {a : α} :
     a ∈ support x ↔ ∃ s s', (a, s') ∈ support (x.run s) :=
   Iff.rfl
 
+/-- A value is in the ordinary support of a `ReaderT` computation when the run in some environment
+can return it. -/
 theorem mem_support_readerT_iff [Monad m] {ρ : Type u} {x : ReaderT ρ m α} {a : α} :
     a ∈ support x ↔ ∃ r, a ∈ support (x.run r) :=
   Iff.rfl
@@ -98,11 +127,13 @@ section
 
 variable [Monad m] [LawfulMonad m] [ExactMonadAttach m]
 
+/-- From `s`, `pure a` reaches only the pair `(a, s)`. -/
 @[simp, grind =]
 theorem StateT.supportFrom_pure {σ : Type u} (s : σ) (a : α) :
     StateT.supportFrom s (pure a : StateT σ m α) = {(a, s)} := by
   rw [StateT.supportFrom, StateT.run_pure, support_pure]
 
+/-- In any environment, `pure a` reaches only `a`. -/
 @[simp, grind =]
 theorem ReaderT.supportAt_pure {ρ : Type u} (r : ρ) (a : α) :
     ReaderT.supportAt r (pure a : ReaderT ρ m α) = {a} := by
@@ -128,6 +159,8 @@ theorem ReaderT.supportAt_bind {ρ : Type u} (r : ρ) (x : ReaderT ρ m α)
   rw [ReaderT.supportAt, ReaderT.run_bind, support_bind]
   rfl
 
+/-- Mapping the value maps the first component of each reachable pair and keeps the final
+state. -/
 @[simp]
 theorem StateT.supportFrom_map {σ : Type u} (s : σ) (g : α → β) (x : StateT σ m α) :
     StateT.supportFrom s (g <$> x)
@@ -172,7 +205,7 @@ scoped notation:50 x:51 " ⊨ₛ[" s "] " p:51 => MonadAttach.StateT.SomeOutputF
 @[inherit_doc StateT.NoOutputFrom]
 scoped notation:50 x:51 " ⊭[" s "] " p:51 => MonadAttach.StateT.NoOutputFrom s p x
 
-/-- `supportFrom` is the equality instance of the indexed angelic judgment — the indexed
+/-- `supportFrom` is the equality instance of the indexed angelic judgment. This is the indexed
 counterpart of `support_eq_setOf_someOutput`. -/
 theorem StateT.supportFrom_eq_setOf_someOutputFrom {σ : Type u} (s : σ) (x : StateT σ m α) :
     StateT.supportFrom s x = {q | StateT.SomeOutputFrom s (fun a s' => (a, s') = q) x} :=
@@ -182,11 +215,13 @@ section
 
 variable [Monad m] [LawfulMonad m] [ExactMonadAttach m]
 
+/-- Every outcome of `pure a` from `s` satisfies `p` exactly when `p a s` holds. -/
 @[simp]
 theorem StateT.allOutputsFrom_pure {σ : Type u} (s : σ) (p : α → σ → Prop) (a : α) :
     StateT.AllOutputsFrom s p (pure a : StateT σ m α) ↔ p a s := by
   simp [StateT.AllOutputsFrom]
 
+/-- Some outcome of `pure a` from `s` satisfies `p` exactly when `p a s` holds. -/
 @[simp]
 theorem StateT.someOutputFrom_pure {σ : Type u} (s : σ) (p : α → σ → Prop) (a : α) :
     StateT.SomeOutputFrom s p (pure a : StateT σ m α) ↔ p a s := by

@@ -16,7 +16,7 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
 `prEvent mx` is the mass that the successful-output measure of `mx : m Prop` puts on `True`. An
 event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its probability is
-`prEvent (p <$> mx)`; the event laws below are stated in this form. Over monads where
+`prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads where
 `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
 map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
 (`open scoped EvalDistSemantics`).
@@ -29,6 +29,25 @@ more mass: the measure fold of free programs also loses mass at a call whose con
 almost everywhere measurable, and erasing the outputs restores that mass.
 
 The equations below identify an event with the measure of a set when the event is measurable.
+
+## Main definitions
+
+* `prEvent`: the probability that a proposition-valued computation returns a true proposition.
+* `prFail`: the probability that a computation fails or does not terminate.
+
+## Main statements
+
+* `prEvent_eq_evalDist`: for a measurable predicate `p`, the probability of the event
+  `p <$> mx` is the measure of `{x | p x}` under `evalDist mx`.
+* `prEvent_mono`: under lawful semantics, implication between two events bounds their
+  probabilities, with no measurable space on the outputs.
+* `prEvent_bind_eq_lintegral`: the probability of an event after a bind is the integral of the
+  continuation's event probability under the first draw.
+* `prFail_eq_defect`: under lawful semantics, the failure probability is the mass missing from
+  the output measure, in every measurable space on the outputs.
+* `prFail_bind_eq_add_lintegral_of_discrete`: on a discrete intermediate space, the failure
+  probability of a bind is that of its first draw plus the integral of the continuation's
+  failure probability.
 -/
 
 public section
@@ -44,6 +63,7 @@ measure puts on `True`. -/
     ℝ≥0∞ :=
   evalDist mx {True}
 
+/-- Unfolds `prEvent` to the mass on `True`. -/
 theorem prEvent_def {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
     prEvent mx = evalDist mx {True} := rfl
 
@@ -468,9 +488,11 @@ section prFail
 
 variable {m : Type u → Type v} [Monad m] [EvalDistSemantics m] {α : Type u}
 
+/-- Every failure probability is at most one. -/
 @[simp]
 theorem prFail_le_one (mx : m α) : prFail mx ≤ 1 := tsub_le_self
 
+/-- Every failure probability is finite. -/
 @[simp, aesop (rule_sets := [finiteness]) safe apply]
 theorem prFail_ne_top (mx : m α) : prFail mx ≠ ⊤ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top (prFail_le_one mx)

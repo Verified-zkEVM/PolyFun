@@ -20,6 +20,31 @@ exception layer, built from `MonadAttach` alone. Under the demonic transformer (
 reading has no counterpart in core's `Std.Do` framework, whose predicate transformers carry
 conjunctivity as a field.
 
+`Std.WP.LawfulWPMonadAttach` is soundness of a `WPMonad` interpretation with respect to
+lawful attachment: a `wp`-provable postcondition holds at every value the computation can return.
+The demonic reading is sound (`instLawfulWPMonadAttachToWPMonadDemonic`).
+`support_subset_of_wp` and `allOutputs_of_wp` turn any sound triple, including one discharged
+by `vcgen`, into a support fact. This soundness property does not hold automatically for the
+angelic reading or for an expectation reading.
+
+## Main definitions
+
+- `MonadAttach.toWPDemonic`, `MonadAttach.toWPAngelic`: the demonic and angelic predicate
+  transformers of `m α`, whose `wp x post` is `AllOutputs post x` and `SomeOutput post x`.
+- `MonadAttach.toWPMonadDemonic`, `MonadAttach.toWPMonadAngelic`: the demonic and angelic
+  `WPMonad` interpretations built from them.
+
+## Main statements
+
+- `MonadAttach.support_subset_of_wp`, `MonadAttach.allOutputs_of_wp`: a sound
+  weakest-precondition proof bounds the support.
+- `MonadAttach.toWPMonadDemonic_triple_iff`, `MonadAttach.toWPMonadAngelic_triple_iff`: core's
+  triple under each reading is the guarded "always" or "sometimes" judgment.
+- `MonadAttach.instExactWPMonadToWPMonadDemonic`, `MonadAttach.instExactWPMonadToWPMonadAngelic`:
+  over an `ExactMonadAttach`, both readings are exact.
+
+## Implementation notes
+
 The demonic reading is conjunctive (`instWPConjunctiveToWPMonadDemonic`). The angelic reading
 is not, and `PolyFunTest/Do/Angelic.lean` pins the counterexample against core's classes. Neither
 reading is a global instance: install each scoped or local where the support semantics is
@@ -32,13 +57,6 @@ values prove them. The angelic laws need the introduction rules of `ExactMonadAt
 `ExactMonadAttach` both readings are exact (`ExactWPMonad`): "always" and "sometimes" distribute
 over `pure` and `bind` with equality, so core's `wp` under either reading carries the equational
 `simp` set of `PolyFun.Control.Monad.ExactWP`.
-
-`Std.WP.LawfulWPMonadAttach` is soundness of a `WPMonad` interpretation with respect to
-lawful attachment: a `wp`-provable postcondition holds at every value the computation can return.
-The demonic reading is sound (`instLawfulWPMonadAttachToWPMonadDemonic`).
-`support_subset_of_wp` and `allOutputs_of_wp` turn any sound triple, including one discharged
-by `vcgen`, into a support fact. This soundness property does not hold automatically for the
-angelic reading or for an expectation reading.
 
 The angelic interpretation is a may/existential reading and nothing more: a proof of `wp x post`
 exhibits one favourable output, so it has no `LawfulWPMonadAttach` instance (the other outputs

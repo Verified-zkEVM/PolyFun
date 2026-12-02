@@ -9,28 +9,37 @@ module
 public import PolyFun.Control.Monad.Support
 
 /-!
-# Charged Monadic Folds
+# Charged monadic folds
 
 `MonadAttach.chargedFoldlM step charge events state` runs a monadic transition system along a
 list of events, as `List.foldlM` does, and also returns the accumulated charge of the events, each
-read at the state where it fires. Forgetting the charge recovers the fold
-(`map_fst_chargedFoldlM`); under exact support every result of the fold has a charged counterpart
-(`canReturn_foldlM_iff_chargedFoldlM`).
-
-`chargedFoldlM_induction` proves a property of every possible result by induction along the
-events. The support lemmas below are its instances:
-
-* `chargedFoldlM_le` is the potential method: if a potential pays each event's charge out of its
-  decrease plus a per-event grant, then the charge of every possible result plus its final
-  potential is at most the initial potential plus the grants of the events;
-* `le_chargedFoldlM` is the matching lower bound from a per-event lower bound on the charge;
-* `chargedFoldlM_const` counts the events under a constant charge;
-* `chargedFoldlM_ledger` bounds the charge by the growth of a ledger that records at least each
-  event's charge.
+read at the state where it fires. Forgetting the charge recovers the fold. The support lemmas
+bound the charge of every possible result, which gives amortized cost bounds for a monadic
+transition system.
 
 This is the support-level reading of a charge: it bounds what an interpretation can actually
 return. `PFunctor.OpSpec.charge`, defined in `PolyFun/PFunctor/Free/Cost/Value.lean`, instead
 reads a charge off the syntax of a free program, as the worst case over every branch.
+
+## Main definitions
+
+- `MonadAttach.chargedFoldlM`: the monadic fold that also accumulates a natural-number charge.
+
+## Main statements
+
+- `MonadAttach.map_fst_chargedFoldlM`: forgetting the charge recovers `List.foldlM`.
+- `MonadAttach.canReturn_foldlM_iff_chargedFoldlM`: under exact support, every result of the
+  fold has a charged counterpart.
+- `MonadAttach.chargedFoldlM_induction`: a property of every possible result, by induction
+  along the events. The bounds below are its instances.
+- `MonadAttach.chargedFoldlM_le`: the potential method. If a potential pays each event's charge
+  out of its decrease plus a per-event grant, then the charge of every possible result plus its
+  final potential is at most the initial potential plus the grants of the events.
+- `MonadAttach.le_chargedFoldlM`: the matching lower bound from a per-event lower bound on the
+  charge.
+- `MonadAttach.chargedFoldlM_const`: under a constant charge, the charge counts the events.
+- `MonadAttach.chargedFoldlM_ledger`: the charge is bounded by the growth of a ledger that
+  records at least each event's charge.
 -/
 
 @[expose] public section

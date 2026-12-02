@@ -14,27 +14,30 @@ public import ToCslib.Control.Loop.Basic
 
 `Id.run do` code elaborates its `for` loops to `forIn` in `Id`, and the only possible output of an
 `Id` computation is its value (`MonadAttach.Id.canReturn_iff`). The support loop rules of
-`PolyFun.Control.Monad.Support.Loops`, which are core's `Std.WP.Spec.forIn_list` and
-`Std.WP.Spec.forIn_pure` read through the demonic interpretation, therefore specialize to
-invariant rules about the value `Id.run (forIn xs init f)`. This module states them in that form.
+`PolyFun/Control/Monad/Support/Loops.lean`, which read core's list-loop specification
+`Std.WP.Spec.forIn_list` through the demonic interpretation, therefore specialize to invariant
+rules about the value `Id.run (forIn xs init f)`. This file states them in that form, for lists
+and for every `Std.Internal.PureForIn` container.
 
 Invariants follow core's shape: a predicate on the elements consumed so far, the elements
 remaining, and the loop state. A step obligation reads the step's result: a `.yield b'` must
 re-establish the invariant one element further on, and a `.done b'` must establish it for the
 whole list, which is how an early exit is handled.
 
-* `Id.run_forIn_list_of_inv`, `Id.run_forIn'_list_of_inv` and `Id.run_forIn_of_pureForIn` are the
+## Main statements
+
+- `Id.run_forIn_list_of_inv`, `Id.run_forIn'_list_of_inv`, `Id.run_forIn_of_pureForIn`: the
   invariant rules for lists and for every `Std.Internal.PureForIn` container.
-* `Id.run_forIn_list_eq_foldl_of_inv` and `Id.run_forIn_eq_foldl_of_pureForIn_of_inv` identify the
-  loop with a left fold when the body only yields as long as an invariant holds, as a decoder does
-  on valid input.
-* `Id.run_forIn_list_earlyReturn_of_inv` and `Id.run_forIn_earlyReturn_of_pureForIn` handle
-  `return` inside a loop.
-* `Id.run_bind_forIn_of_pureForIn` and `Id.run_bind_forIn_earlyReturn_of_pureForIn` conclude a
-  postcondition of a loop followed by the rest of its `do` block, so that a proof applies them to
-  the elaborated definition and never restates the loop body. Core's `do` elaborator
-  threads an `Option ρ × σ` state through such a loop: the first component becomes `some r` when
-  the body returns `r` early, and the loop then stops. The rule takes an invariant for the
+- `Id.run_forIn_list_eq_foldl_of_inv`, `Id.run_forIn_eq_foldl_of_pureForIn_of_inv`: the loop is
+  a left fold when the body only yields as long as an invariant holds, as a decoder does on
+  valid input.
+- `Id.run_forIn_list_earlyReturn_of_inv`, `Id.run_forIn_earlyReturn_of_pureForIn`: invariant
+  rules for a loop with `return` inside.
+- `Id.run_bind_forIn_of_pureForIn`, `Id.run_bind_forIn_earlyReturn_of_pureForIn`: a
+  postcondition of a loop followed by the rest of its `do` block. A proof applies them to the
+  elaborated definition and never restates the loop body. Core's `do` elaborator threads an
+  `Option ρ × σ` state through a loop with `return` inside: the first component becomes `some r`
+  when the body returns `r` early, and the loop then stops. The rule takes an invariant for the
   iterations that continue and a postcondition for a value returned early, the `Prop` reading of
   core's `Std.WP.Invariant.withEarlyReturnNewDo`.
 -/
@@ -49,6 +52,9 @@ variable {ι : Type w} {β : Type u}
 
 /-! ## Invariant rules -/
 
+/-- The invariant rule for a `for` loop over a list in `Id`. Suppose the invariant holds initially
+and every step re-establishes it as its result describes. Then it holds of the loop's value with
+every element consumed. -/
 theorem run_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → Id (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →
@@ -61,6 +67,8 @@ theorem run_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → Id (
       (MonadAttach.Id.canReturn_iff.1 hr) ▸ step pref cur suff h b hb)
     hinit _ (MonadAttach.Id.canReturn_iff.2 rfl)
 
+/-- `run_forIn_list_of_inv` for `forIn'`, whose body also receives a proof that the element
+belongs to the list. -/
 theorem run_forIn'_list_of_inv {xs : List ι} {init : β}
     {f : (a : ι) → a ∈ xs → β → Id (ForInStep β)} (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff (h : xs = pref ++ cur :: suff) b, inv pref (cur :: suff) b →
@@ -84,6 +92,8 @@ theorem run_forIn_list_of_const_inv {xs : List ι} {init : β} {f : ι → β �
       cases (f cur b).run <;> exact id)
     hinit
 
+/-- `run_forIn_list_of_inv` for every container whose loop is the loop over the list
+`ForIn.toList xs`. -/
 theorem run_forIn_of_pureForIn {ρ : Type w'} [ForIn Id.{u} ρ ι] [ForIn Id.{w} ρ ι]
     [Std.Internal.PureForIn Id.{u} ρ ι] (xs : ρ) {init : β} {f : ι → β → Id (ForInStep β)}
     (inv : List ι → List ι → β → Prop)

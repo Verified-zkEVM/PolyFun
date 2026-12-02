@@ -10,55 +10,57 @@ public import Mathlib.Algebra.Group.PUnit
 public import PolyFun.Control.Monad.Indexed
 
 /-!
-# Graded Monads
+# Graded monads
 
-A **graded monad** (in some Haskell libraries called an *indexed monad*) is a family of types
-`F : M → Type → Type`, indexed by a monoid `M`, equipped with:
+A **graded monad** is a family of types
+`F : M → Type → Type`, indexed by a monoid `M`, with two operations:
 - `gpure : α → F 1 α`
 - `gbind : F i α → (α → F j β) → F (i * j) β`
 
-satisfying the monad laws up to the monoid laws on the index.
+The monad laws hold up to the monoid laws on the index. The index of a computation records the
+effect it performs, and `gbind` multiplies the effects of its two parts. Graded monads arise
+whenever `bind` accumulates such an annotation, for example in effect systems, session types and
+resource tracking. This file defines graded monads, their laws, lifts from a base monad and
+graded monad transformers. It also gives the trivial grading of an ordinary monad and the indexed
+monad of a graded monad over a group.
 
-## Motivation
+The literature has several related but distinct generalizations of monads:
 
-Graded monads arise whenever `bind` accumulates a monoidal effect annotation, for example in
-effect systems, session types and resource tracking.
+- **Graded monad** (Katsumata 2014, Fujii, Katsumata and Melliès 2016): `F : M → Type → Type`
+  over a monoid `M`. The index tracks accumulated effects. This file formalizes this notion.
+- **Atkey's indexed monad** [Atk09]: `M : I → I → Type → Type` with
+  `return : α → M i i α` and `bind : M i j α → (α → M j k β) → M i k β`. The two indices track
+  pre- and post-conditions, which makes this a monad in the functor category `[I, Type]`. See
+  `PolyFun/Control/Monad/Indexed.lean`.
+- **Relative monad** (Altenkirch, Chapman and Uustalu 2010/2015): drops the requirement that the
+  monad be an endofunctor. This is orthogonal to grading. See `PolyFun/Control/Monad/Relative.lean`.
 
-## Relationship to other generalizations of monads
-
-There are several related but distinct generalizations of monads in the literature:
-
-- **Graded monad** (Katsumata 2014, Fujii–Katsumata–Melliès 2016): `F : M → Type → Type` over a
-  monoid `M`. The index tracks accumulated effects. This is what we formalize here.
-
-- **Atkey's indexed monad** (Atkey 2009, "Parameterised Notions of Computation"):
-  `M : I → I → Type → Type` with `return : α → M i i α` and
-  `bind : M i j α → (α → M j k β) → M i k β`. The two indices track pre/post-conditions,
-  making this a monad in the functor category `[I, Type]`.
-
-- **Relative monad** (Altenkirch–Chapman–Uustalu 2010/2015): relaxes the requirement that the
-  monad be an endofunctor. Orthogonal to grading. See `PolyFun.Control.Monad.Relative`.
-
-The Haskell community sometimes uses "indexed monad" to mean what we call "graded monad".
-The two concepts are related: a graded monad `F : M → Type → Type` can be viewed as an indexed
-monad `M i j α := F (i⁻¹ * j) α` when `M` is a group, and conversely an indexed monad over a
-set `I` with only identity transitions gives a graded monad over the trivial monoid.
-
-## Implementation notes
-
-Because the monoid laws (`one_mul`, `mul_one`, `mul_assoc`) are propositional rather than
-definitional equalities, the graded monad laws involve `▸` (i.e., `Eq.mpr`) to transport terms
-between propositionally-equal-but-definitionally-distinct types. This is the standard approach in
-type-theoretic treatments of graded monads (see e.g., Orchard–Wadler–Eades 2019), and matches the
-pattern used in `LawfulDijkstraMonad` (see `PolyFun.Control.Monad.Dijkstra`).
+The Haskell community sometimes uses "indexed monad" for what this file calls a graded monad.
+The two notions are related. When the grading monoid is a group `G`, a graded monad `F` gives
+the indexed monad `GradedMonad.IxF F i j α := F (i⁻¹ * j) α`. Conversely, for each fixed index
+`i`, the computations `M i i` of an indexed monad form an ordinary monad, that is, a graded monad
+over the trivial monoid.
 
 ## Main definitions
 
-- `GradedMonad` — type class for graded monads
-- `LawfulGradedMonad` — laws (using `▸` to cast along monoid identities/associativity)
-- `GradedMonad.ofMonad` — every `Monad` is a `GradedMonad Unit` (trivial grading)
-- `GradedMonadLift` — lifting from a base monad into a graded monad at the identity index
-- `GradedMonadT` — graded monad transformers
+- `GradedMonad`: the type class of graded monads, with `gpure` and `gbind`.
+- `LawfulGradedMonad`: the monad laws, with `▸` casts along the monoid identities and
+  associativity.
+- `LawfulGradedMonad'`: the same laws stated with `HEq` instead of `▸`.
+- `GradedMonad.ofMonad`: every `Monad` is a `GradedMonad` over `Unit`, the trivial grading.
+- `GradedMonadLift`: a lift from a base monad into a graded monad at the identity index.
+- `GradedMonadT`: graded monad transformers.
+- `GradedMonad.IxF`, `GradedMonad.toIndexedMonad`: the indexed monad of a graded monad over a
+  group.
+
+## Implementation notes
+
+The monoid laws (`one_mul`, `mul_one`, `mul_assoc`) are propositional rather than definitional
+equalities. The graded monad laws therefore use `▸` (that is, `Eq.mpr`) to transport terms
+between types that are propositionally but not definitionally equal. This is the standard
+approach in type-theoretic treatments of graded monads (see for example Orchard, Wadler and
+Eades 2019), and `LawfulDijkstraMonad` in `PolyFun/Control/Monad/Dijkstra.lean` uses the same
+pattern.
 
 ## References
 
@@ -66,9 +68,8 @@ pattern used in `LawfulDijkstraMonad` (see `PolyFun.Control.Monad.Dijkstra`).
 - Fujii, S., Katsumata, S., Melliès, P.-A. (2016). *Towards a formal theory of graded monads*.
   FOSSACS.
 - Orchard, D., Wadler, P., Eades, H. (2019). *Unifying graded and parameterised monads*.
-- Atkey, R. (2009). *Parameterised notions of computation*. JFP.
+- [Atk09] in `REFERENCES.md`: Atkey, *Parameterised notions of computation*.
 -/
-
 @[expose] public section
 
 universe u v w
@@ -175,8 +176,9 @@ end GradedMonadLift
 
 /-! ## Graded monad transformers -/
 
-/-- A graded monad transformer: given any monad `m`, provides a lifting from `m` into `t m` at the
-identity index. The `GradedMonad M (t m)` instance is expected to be provided separately. -/
+/-- A graded monad transformer `t`: for every monad `m`, `glift` embeds an `m`-computation into
+`t m` at the identity index. The class carries only the lift. The graded monad structure on
+`t m` is a separate `GradedMonad M (t m)` instance. -/
 class GradedMonadT (M : Type w) [Monoid M]
     (t : (Type u → Type v) → M → Type u → Type v) where
   /-- Lift a base monad computation into the graded monad transformer at the identity index. -/
@@ -185,16 +187,21 @@ class GradedMonadT (M : Type w) [Monoid M]
 /-! ## HEq variants of the laws
 
 These are sometimes more convenient to work with than the `▸` versions, since `HEq` avoids
-explicit transport. The two formulations are equivalent. -/
+explicit transport. The two formulations are equivalent, because each cast is along an equation
+of indices. This file proves the direction from `LawfulGradedMonad` to `LawfulGradedMonad'`
+(`LawfulGradedMonad'.ofLawfulGradedMonad`). -/
 
 /-- `HEq`-based laws for graded monads. Equivalent to `LawfulGradedMonad` but avoids explicit
 `▸` transport. -/
 class LawfulGradedMonad' (M : Type w) [Monoid M] (F : M → Type u → Type v)
     [GradedMonad M F] : Prop where
+  /-- Left identity: `gbind (gpure a) f` is heterogeneously equal to `f a`. -/
   gpure_gbind {α β : Type u} {j : M} (a : α) (f : α → F j β) :
     HEq (gbind (gpure a) f) (f a)
+  /-- Right identity: `gbind x gpure` is heterogeneously equal to `x`. -/
   gbind_gpure {α : Type u} {i : M} (x : F i α) :
     HEq (gbind x (gpure (M := M))) x
+  /-- Associativity: nested `gbind`s reassociate, up to heterogeneous equality. -/
   gbind_assoc {α β γ : Type u} {i j k : M} (x : F i α)
       (f : α → F j β) (g : β → F k γ) :
     HEq (gbind (gbind x f) g) (gbind x (fun a => gbind (f a) g))
@@ -207,6 +214,7 @@ private theorem heq_of_subst_eq {α : Sort _} {P : α → Sort _} {a b : α}
     {x : P a} {y : P b} (h : a = b) (heq : h ▸ x = y) : HEq x y := by
   subst h; exact heq_of_eq heq
 
+/-- The `▸` laws of a `LawfulGradedMonad` imply its `HEq` laws. -/
 instance ofLawfulGradedMonad
     [h : LawfulGradedMonad M F] : LawfulGradedMonad' M F where
   gpure_gbind a f :=
@@ -225,8 +233,8 @@ When the grading monoid is a **group** `G`, every graded monad `F : G → Type �
 to an indexed monad `GradedMonad.IxF F i j α := F (i⁻¹ * j) α`.
 
 The group structure is essential: `ipure` needs `i⁻¹ * i = 1` (left inverse), and `ibind`
-needs `(i⁻¹ * j) * (j⁻¹ * k) = i⁻¹ * k` (cancellation). For a mere monoid, this construction
-is not available — graded monads and indexed monads are genuinely parallel generalizations. -/
+needs `(i⁻¹ * j) * (j⁻¹ * k) = i⁻¹ * k` (cancellation). For a mere monoid this construction is
+not available. In general, graded monads and indexed monads are parallel generalizations. -/
 
 namespace GradedMonad
 

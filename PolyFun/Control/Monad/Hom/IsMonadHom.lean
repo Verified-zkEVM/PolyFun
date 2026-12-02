@@ -11,13 +11,17 @@ public import PolyFun.Control.Monad.Hom
 /-!
 # Bundled monad morphisms as cslib's `IsMonadHom`
 
-PolyFun's `MonadHom` bundles a family of maps with its `pure` and `bind` laws; cslib's
-`IsMonadHom` is the unbundled predicate on such a family, requiring preservation of every
-`Functor` / `Applicative` / `Monad` operator. For lawful monads the two agree, and this module
-supplies the direction PolyFun consumes: every bundled morphism satisfies the predicate, so
-cslib's transport lemmas (`IsMonadHom.map_listMapM`, `IsMonadHom.map_pfunctorFreeMLiftM`, …)
-apply to it. It is separate from `PolyFun.Control.Monad.Hom` so consumers of the base morphism
-API do not acquire the cslib dependency unless they use it.
+PolyFun's `MonadHom`, defined in `PolyFun/Control/Monad/Hom.lean`, bundles a family of maps with
+its `pure` and `bind` laws. Cslib's `IsMonadHom` is the unbundled predicate on such a family and
+requires preservation of every `Functor` / `Applicative` / `Monad` operator. For lawful monads the
+two agree. This file proves one direction: every bundled morphism between lawful monads satisfies
+the predicate (`MonadHom.isMonadHom`). Cslib's transport lemmas, such as
+`IsMonadHom.map_listMapM` and `IsMonadHom.map_pfunctorFreeMLiftM`, then apply to it.
+
+## Implementation notes
+
+This file is separate from `PolyFun/Control/Monad/Hom.lean`. A file that imports the morphism
+API then does not import cslib unless it needs it.
 -/
 
 public section

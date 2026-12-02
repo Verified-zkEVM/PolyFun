@@ -10,16 +10,25 @@ public import PolyFun.Control.Monad.Hom.IsMonadHom
 public import ToCslib.Control.Monad.HomTransport
 
 /-!
-# Monad Morphisms Commute with Loops
+# Monad morphisms commute with loops
 
-The bundled corollaries, for `MonadHom`, of cslib's `IsMonadHom.map_list*` lemmas and of
-`ToCslib.Control.Monad.HomTransport`: a monad morphism between lawful monads commutes with
-`forIn'`, `forIn`, `forM`, `foldlM`, and `mapM` over lists, and with `forIn` over any container
-whose loop is the loop over `ForIn.toList`. Each is an equation whose left-hand side is the
-morphism applied to the loop, so `simp` pushes morphisms into loop bodies the way `mmap_bind`
-pushes them into binds, and `grind` can index the list forms. Lawfulness is what lets the bundled
-arrow — which carries only its `pure` and `bind` laws — satisfy cslib's predicate
-(`MonadHom.isMonadHom`).
+These lemmas are the corollaries, for `MonadHom`, of cslib's `IsMonadHom.map_list*` lemmas and of
+`ToCslib.Control.Monad.HomTransport`. A monad morphism between lawful monads commutes with
+`forIn'`, `forIn`, `forM`, `foldlM` and `mapM` over lists, and with `forIn` over any container
+whose loop is the loop over `ForIn.toList`. Each lemma is an equation whose left-hand side is the
+morphism applied to the loop. With them, `simp` pushes a morphism into loop bodies as
+`MonadHom.mmap_bind` pushes it into binds, and `grind` can index the list forms. The lemmas need
+lawful monads because the bundled morphism carries only its `pure` and `bind` laws, and
+`MonadHom.isMonadHom` derives cslib's predicate from them under lawfulness.
+
+## Main statements
+
+- `MonadHom.mmap_forIn'`, `MonadHom.mmap_forIn`: a morphism commutes with `forIn'` and `forIn`
+  over a list.
+- `MonadHom.mmap_foldlM`, `MonadHom.mmap_mapM`, `MonadHom.mmap_forM`: the same for `foldlM`,
+  `mapM` and `forM`.
+- `MonadHom.mmap_forIn_of_pureForIn`: the same for `forIn` over a container with a
+  `Std.Internal.PureForIn` instance.
 -/
 
 @[expose] public section

@@ -18,6 +18,19 @@ it gives equal output measures in every structure (`EvalDistEq.evalDist_eq`).
 
 Equality in distribution is preserved by maps and binds (`EvalDistEq.map`, `EvalDistEq.bind`),
 is an equivalence, and composes in `calc` through its `Trans` instance.
+
+## Main definitions
+
+* `EvalDistEq`: two computations, possibly in different monads, give every event the same
+  probability.
+
+## Main statements
+
+* `evalDistEq_iff_evalDist_eq`: under lawful semantics, equality in distribution is equality of
+  the output measures in the discrete measurable space.
+* `EvalDistEq.evalDist_eq`: computations equal in distribution have equal output measures in
+  every measurable space.
+* `EvalDistEq.map`, `EvalDistEq.bind`: maps and binds preserve equality in distribution.
 -/
 
 public section
@@ -55,15 +68,19 @@ theorem of_forall_prEvent_eq {mx : m α} {my : m' α}
     (h : ∀ p : α → Prop, prEvent (p <$> mx) = prEvent (p <$> my)) : EvalDistEq mx my :=
   h
 
+/-- Every computation is equal in distribution to itself. -/
 @[refl, simp]
 theorem refl (mx : m α) : EvalDistEq mx mx := fun _ ↦ rfl
 
+/-- Every computation is equal in distribution to itself. -/
 protected theorem rfl {mx : m α} : EvalDistEq mx mx := refl mx
 
+/-- Equality in distribution is symmetric. -/
 @[symm]
 theorem symm {mx : m α} {my : m' α} (h : EvalDistEq mx my) : EvalDistEq my mx :=
   fun p ↦ (h p).symm
 
+/-- Equality in distribution is transitive, with each computation in its own monad. -/
 theorem trans {mx : m α} {my : m' α} {mz : m'' α} (h₁ : EvalDistEq mx my)
     (h₂ : EvalDistEq my mz) : EvalDistEq mx mz :=
   fun p ↦ (h₁ p).trans (h₂ p)

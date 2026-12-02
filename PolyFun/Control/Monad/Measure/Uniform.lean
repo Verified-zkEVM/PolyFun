@@ -24,6 +24,11 @@ is empty or infinite. Thus a computation with zero output measure in every space
 singletons satisfies `IsUniformOn` for any empty or infinite set. Under lawful semantics,
 `EvalDist.IsUniformOn.prFail_eq_one` gives failure probability one in these cases.
 
+## Main definitions
+
+* `EvalDist.IsUniformOn`: a computation is a uniform draw from a set.
+* `EvalDist.IsUniform`: a computation is a uniform draw from its whole output type.
+
 ## Main statements
 
 Under lawful semantics:

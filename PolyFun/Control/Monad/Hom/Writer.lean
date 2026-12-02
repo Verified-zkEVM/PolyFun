@@ -13,13 +13,23 @@ public import PolyFun.Control.Monad.Hom
 /-!
 # Writer transformers on monad morphisms
 
-This module gives `WriterT ω` its functorial action on PolyFun's bundled `MonadHom`.
-It is separate from `PolyFun.Control.Monad.Hom` so consumers of the base morphism API
-do not acquire Mathlib's Writer dependency unless they use it.
+`WriterT ω` maps a monad morphism `φ : m →ᵐ n` to a morphism `WriterT ω m →ᵐ WriterT ω n` that
+leaves the returned value and the accumulated output unchanged. Three more morphisms in this file
+change the output rather than the base monad. One discards the output, one maps it along a monoid
+homomorphism, and one reads an additive log as the amount added to a running total in `StateT`.
 
-Two more morphisms change the output rather than the base monad: `WriterT.mapOutputHom f` maps
-the accumulated output along a monoid hom `f`, and `WriterT.toStateTHom` reads an additive log
-as the amount added to a running total in `StateT`.
+## Main definitions
+
+- `WriterT.eraseHom`: the morphism `WriterT ω m →ᵐ m` that discards the output.
+- `WriterT.mapHom`: a morphism `m →ᵐ n` mapped through `WriterT ω`.
+- `WriterT.mapOutputHom`: the morphism that maps the output along a monoid homomorphism.
+- `WriterT.toStateTHom`: the morphism `WriterT (Multiplicative κ) m →ᵐ StateT κ m` that adds the
+  log to the state.
+
+## Implementation notes
+
+This file is separate from `PolyFun/Control/Monad/Hom.lean`. A file that imports the morphism
+API then does not import Mathlib's `WriterT` unless it needs it.
 -/
 
 @[expose] public section

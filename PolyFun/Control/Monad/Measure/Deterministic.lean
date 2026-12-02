@@ -17,6 +17,23 @@ public import PolyFun.Control.Monad.Measure.Failure
 no measurable structure when only successful outputs are observed. These interpretations satisfy
 the measurable Giry laws.
 
+## Main definitions
+
+* `instEvalDistSemanticsId`: `Id` denotes the Dirac measure at its value.
+* `instEvalDistSemanticsOption`: `some x` denotes the Dirac measure at `x`, and `none` the zero
+  measure.
+* `instEvalDistSemanticsExcept`: `Except.ok x` denotes the Dirac measure at `x`, and an error the
+  zero measure.
+
+## Main statements
+
+* `Id.evalDist_eq_dirac`, `Option.evalDist_some`, `Except.evalDist_ok`: the equations above, as
+  `simp` lemmas.
+* `instLawfulEvalDistSemanticsId`, `instLawfulEvalDistSemanticsOption`,
+  `instLawfulEvalDistSemanticsExcept`: the three semantics satisfy the measurable Giry laws.
+
+## Implementation notes
+
 The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `Id`, `Option` or `Except ε` takes precedence over these generic ones.
 -/

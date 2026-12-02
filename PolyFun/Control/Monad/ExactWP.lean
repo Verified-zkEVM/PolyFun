@@ -23,35 +23,46 @@ inequalities out is what admits separation-logic and support-style interpretatio
 `ExactWPMonad m Pred EPred` is the `Prop`-valued mixin asserting the reverse, oplax, laws:
 `wp (pure a) post epost ⊑ post a` and
 `wp (x >>= f) post epost ⊑ wp x (fun a => wp (f a) post epost) epost`. They are core's soundness
-laws read in the order dual, so an exact interpretation is one that is sound on both `Pred` and
-`Predᵒᵈ`:
+laws read in the order dual. An exact interpretation is therefore one that is sound on both
+`Pred` and `Predᵒᵈ`. The lax and oplax laws together make `wp_pure` and `wp_bind` equations, and
+the interpretation `fun x => WP.trans x` is then a monad morphism into `PredTrans Pred EPred`.
+Three uses need exactness: upper bounds through a `bind`, exact values, and a rewriting normal
+form for `simp`.
 
-* `ExactWPMonad.dual` is the same interpretation as a core `WPMonad m Predᵒᵈ EPredᵒᵈ`, whose
-  triples are upper bounds `wp prog post epost ⊑ pre`;
-* `ExactWPMonad.of_dual` recovers exactness from a sound interpretation over the duals that agrees
-  with the original, and `exactWPMonad_iff_dual` states both directions.
+## Main definitions
 
-The lax and oplax laws together make `wp_pure` and `wp_bind` equations, so the interpretation
-`fun x => WP.trans x` is a monad morphism into `PredTrans Pred EPred` (`isMonadHom`,
-`of_isMonadHom`). Three uses need exactness: upper bounds through a `bind`, exact values, and a
-rewriting normal form for `simp`.
+* `ExactWPMonad`: the mixin of the oplax laws.
+* `ExactWPMonad.dual`: an exact interpretation read as a core `WPMonad m Predᵒᵈ EPredᵒᵈ`, whose
+  triples are upper bounds `wp prog post epost ⊑ pre`.
 
-## Automation contract
+## Main statements
+
+* `ExactWPMonad.wp_pure`, `ExactWPMonad.wp_bind`: under exactness, `wp` distributes over `pure`
+  and `bind` with equality.
+* `ExactWPMonad.isMonadHom`, `ExactWPMonad.of_isMonadHom`: an interpretation is exact exactly
+  when it is a monad morphism into `PredTrans Pred EPred`.
+* `ExactWPMonad.of_dual`, `ExactWPMonad.exactWPMonad_iff_dual`: an interpretation is exact
+  exactly when it is also sound, as the same interpretation, over the order duals.
+* `Std.WP.wp_ite`, `Std.WP.wp_dite`, `Std.WP.wp_option_elim`, `Std.WP.wp_sum_elim`: `wp`
+  commutes with control flow, for every `WP` interpretation.
+
+## Implementation notes
 
 The `@[simp]` set drives `wp` inwards through program structure until it meets a leaf. It
 consists of `wp_pure`, `wp_bind`, `wp_map`, `wp_seq`, `wp_seqLeft`, and `wp_seqRight`, together
 with the control-flow equations `Std.WP.wp_ite`, `wp_dite`, `wp_option_elim`, and
-`wp_sum_elim`. These hold for every `WP` interpretation and need no exactness, so they are stated
-in core's namespace `Std.WP`, as candidates for core. Each rewrite strictly shrinks the program
-argument. The equations carry no `grind` annotations, because `wp_bind` introduces a
-fresh higher-order argument on its right-hand side.
+`wp_sum_elim`. The control-flow equations hold for every `WP` interpretation and need no
+exactness. For this reason they are stated in core's namespace `Std.WP`. Each rewrite strictly
+shrinks the program argument. The equations carry no `grind` annotations, because `wp_bind`
+introduces a fresh higher-order argument on its right-hand side.
 
-## Instances
-
-Core's concrete interpretations of `Id`, `Option`, `Except ε`, and `EStateM ε σ` are exact, and
-core's `StateT`, `ReaderT`, `ExceptT`, and `OptionT` lifts preserve exactness. Exact
-interpretations are also produced by `MAlgOrdered.toWPMonad`, by the demonic and angelic support
-readings over an `ExactMonadAttach`, and by transport along a monad morphism
+Core's concrete interpretations of `Id`, `Option`, `Except ε`, and `EStateM ε σ` are exact
+(`ExactWPMonad.instId`, `ExactWPMonad.instOption`, `ExactWPMonad.instExcept`,
+`ExactWPMonad.instEStateM`), and core's `StateT`, `ReaderT`, `ExceptT`, and `OptionT` lifts
+preserve exactness (`ExactWPMonad.instStateT`, `ExactWPMonad.instReaderT`,
+`ExactWPMonad.instExceptT`, `ExactWPMonad.instOptionT`). Exact interpretations are also produced
+by `MAlgOrdered.toWPMonad`, by the demonic and angelic support readings over an
+`ExactMonadAttach`, and by transport along a monad morphism
 (`PolyFun/Control/Monad/{Algebra,Support,Hom}/WP.lean`).
 -/
 

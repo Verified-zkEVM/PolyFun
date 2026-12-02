@@ -14,8 +14,10 @@ public import PolyFun.Control.Monad.Relation
 
 An ordered monad carries a preorder on each type of computations, and its `bind` is monotone in
 both the computation and the continuation. Core's `Lean.Order.MonoBind` states the same
-monotonicity over core's `Lean.Order.PartialOrder`, the order `partial_fixpoint` uses;
-`OrderedMonad` uses Mathlib's `Preorder`.
+monotonicity over core's `Lean.Order.PartialOrder`, the order `partial_fixpoint` uses.
+`OrderedMonad` uses Mathlib's `Preorder`. The file also orders monad algebras and monad lifts,
+relates ordered monads to monad relations, and defines assertion and assumption operators and Kan
+extensions of computations along a bind.
 
 ## Main definitions
 
@@ -32,6 +34,16 @@ monotonicity over core's `Lean.Order.PartialOrder`, the order `partial_fixpoint`
 - `OrderedMonad.LeftKanExtension` and `OrderedMonad.RightKanExtension`: the greatest continuation
   that keeps `p >>= ext` below `f`, and its dual.
 
+## Main statements
+
+- `MonadRelation.lawfulMonadRelation_ofOrderedMonadLiftT`: the relation `monadLift ma ≤ₘ na` of a
+  lawful lift into an ordered monad is a lawful monad relation.
+
+## Implementation notes
+
+`OrderedMonad.ofIsOrdered` is a definition rather than an instance. As an instance, it would
+make the search for `Monad m` cycle through `OrderedMonad m`.
+
 `OrderedMonadLiftT` has only its reflexive instance. A transitive instance would need the
 `OrderedMonad` instance of the intermediate monad before instance search determines that monad
 from the outer `OrderedMonadLift`, so chains of lifts are composed by hand.
@@ -46,6 +58,7 @@ operation preserves the order. -/
 class OrderedMonad (m : Type u → Type v) extends Monad m where
   /-- The preorder on the computations at each result type. -/
   [monadOrder {α : Type u} : Preorder (m α)]
+  /-- `bind` is monotone in the computation and, pointwise, in the continuation. -/
   bind_mono {α β : Type u} {ma ma' : m α} {f f' : α → m β} (ha : ma ≤ ma') (hf : ∀ a, f a ≤ f' a) :
     ma >>= f ≤ ma' >>= f'
 
@@ -60,6 +73,7 @@ preserved by `bind`. `OrderedMonad.ofIsOrdered` bundles it. -/
 class Monad.IsOrdered (m : Type u → Type v) [Monad m] where
   /-- The preorder on the computations at each result type. -/
   [monadOrder {α : Type u} : Preorder (m α)]
+  /-- `bind` is monotone in the computation and, pointwise, in the continuation. -/
   bind_mono {α β : Type u} {ma ma' : m α} {f f' : α → m β} (ha : ma ≤ ma') (hf : ∀ a, f a ≤ f' a) :
     ma >>= f ≤ ma' >>= f'
 
@@ -118,6 +132,7 @@ is monotone in both the computation and the map applied before it. -/
 class OrderedMonadAlgebra (m : Type u → Type v) [OrderedMonad m] [MonadAlgebra m] where
   /-- The preorder on every carrier. -/
   [carrierOrder {α : Type u} : Preorder α]
+  /-- The structure map is monotone in the map applied before it and in the computation. -/
   monadAlg_mono {α β : Type u} {f f' : α → β} {ma ma' : m α} (hf : ∀ a, (f a) ≤ (f' a))
     (hm : ma ≤ₘ ma') : (monadAlg (f <$> ma)) ≤ (monadAlg (f' <$> ma'))
 
@@ -133,8 +148,8 @@ class MonadLift.LE (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Or
   /-- The first lift of `a` is below the second. -/
   monadLift_le {α} (a : m α) : φ.monadLift a ≤ₘ ψ.monadLift a
 
-/-- If the target monad `n` is ordered, then we have a preorder on the monad lifts from `m`
-to `n`. -/
+/-- The pointwise preorder on the lifts from `m` into an ordered monad `n`: `φ ≤ ψ` when
+`φ.monadLift a ≤ₘ ψ.monadLift a` for every computation `a`. -/
 instance {m n} [OrderedMonad n] : Preorder (MonadLift m n) where
   le := fun φ ψ => ∀ {α : Type u} (a : m α), φ.monadLift a ≤ₘ ψ.monadLift a
   le_refl _ := by intro α a; simp only [ge_iff_le, le_refl]
@@ -145,11 +160,13 @@ instance {m n} [OrderedMonad n] : Preorder (MonadLift m n) where
 /-- A monad lift between ordered monads that is monotone at every result type. -/
 class OrderedMonadLift (m : semiOutParam (Type u → Type v)) (n : Type u → Type w)
     [OrderedMonad m] [OrderedMonad n] extends MonadLift m n where
+  /-- The lift is monotone at every result type. -/
   monadLift_mono {α} : Monotone (@monadLift α)
 
 /-- A transitive monad lift between ordered monads that is monotone at every result type. -/
 class OrderedMonadLiftT (m : Type u → Type v) (n : Type u → Type w)
     [OrderedMonad m] [OrderedMonad n] extends MonadLiftT m n where
+  /-- The lift is monotone at every result type. -/
   monadLift_mono {α} : Monotone (@monadLift α)
 
 export OrderedMonadLiftT (monadLift_mono)
@@ -165,11 +182,12 @@ instance {m} [OrderedMonad m] : OrderedMonadLiftT m m where
 
 open OrderedMonad Discrete in
 /--
-Under the (default) discrete preorder on the source monad `m`, every monad lift from `m` into an
-ordered monad `n` is monotone and gives an `OrderedMonadLift m n`.
+Under the discrete preorder on the source monad `m` (the scoped instance
+`OrderedMonad.Discrete.instDiscreteMonad`), every monad lift from `m` into an ordered monad `n` is
+monotone and gives an `OrderedMonadLift m n`.
 
-This is stated as a definition and not an instance, since oftentimes we want to have another
-instance on the monad lift.
+This is a definition and not an instance, because the same lift often needs a different
+`OrderedMonadLift` instance.
 -/
 @[reducible] def instDiscreteMonadLift {m n} [Monad m] [h : OrderedMonad n] [MonadLift m n] :
     OrderedMonadLift m n where
@@ -184,6 +202,7 @@ open scoped MonadRelation
 /-- A monad relation that is closed upwards in the order of the target monad. -/
 class IsUpperClosed (m : Type u → Type v) (n : Type u → Type w) [Monad m] [OrderedMonad n]
     [MonadRelation m n] where
+  /-- If `ma` is related to `na` and `na ≤ₘ na'`, then `ma` is related to `na'`. -/
   monadRel_upper_closed {α} {ma : m α} {na na' : n α} (hr : ma ∼ₘ na) (hn : na ≤ₘ na') : ma ∼ₘ na'
 
 /-- The monad relation of a lift into an ordered monad: `ma` is related to every computation above
@@ -212,8 +231,11 @@ class AssertAssume (α : Type u) [Preorder α] where
   assert : Prop → α → α
   /-- Weaken an element by an assumption. -/
   assume : Prop → α → α
+  /-- An assertion moves an element down. -/
   assert_strengthen : ∀ p x, assert p x ≤ x
+  /-- An assumption moves an element up. -/
   assume_weaken : ∀ p x, x ≤ assume p x
+  /-- `assert p` is left adjoint to `assume p`. -/
   assert_assume_iff : ∀ p x y, assert p x ≤ y ↔ x ≤ assume p y
 
 /-- Assertion and assumption operators on every type of computations of `m`. -/

@@ -9,7 +9,7 @@ public import PolyFun.Control.Do.Spec
 public import PolyFun.Control.Monad.Support.WP
 
 /-!
-# Loop Rules for Monadic Support
+# Loop rules for monadic support
 
 `for` loops elaborate to `forIn` / `forIn'` over the iterated container, and `forM` / `foldlM`
 are their common special cases. Under the demonic interpretation `wp x post = AllOutputs post x`
@@ -23,8 +23,19 @@ and `Option` / `Vector` via `ToCslib.Control.ForIn`) reduce to the list rules.
 
 Invariants follow core's shape: a predicate on the elements consumed so far, the elements
 remaining, and the accumulator. The rules are directed reasoning steps, not equations, and are
-therefore untagged. Universal rules need only lawful attachment; existential rules
-add exact pure/bind composition.
+therefore untagged. Universal rules need only lawful attachment. Existential rules also need
+exact composition at `pure` and `bind`.
+
+## Main statements
+
+- `MonadAttach.allOutputs_forIn_list_of_inv`, `MonadAttach.allOutputs_forIn'_list_of_inv`:
+  invariant rules for every possible output of a `for` loop over a list.
+- `MonadAttach.allOutputs_foldlM_list_of_inv`, `MonadAttach.allOutputs_forM_list_of_inv`: the
+  same rules for `List.foldlM` and `List.forM`.
+- `MonadAttach.allOutputs_forIn_of_pureForIn`: the invariant rule for every
+  `Std.Internal.PureForIn` container.
+- `MonadAttach.someOutput_forIn_list_of_inv`, `MonadAttach.someOutput_forIn'_list_of_inv`: under
+  exact support, some possible output of the loop satisfies the invariant.
 -/
 
 @[expose] public section
@@ -44,6 +55,8 @@ variable [LawfulMonadAttach m]
 
 /-! ## Lists -/
 
+/-- `allOutputs_forIn_list_of_inv` for `forIn'`, whose body also receives a proof that the
+element belongs to the list. -/
 theorem allOutputs_forIn'_list_of_inv {xs : List ι} {init : β}
     {f : (a : ι) → a ∈ xs → β → m (ForInStep β)} (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff (h : xs = pref ++ cur :: suff) b, inv pref (cur :: suff) b →
@@ -55,6 +68,9 @@ theorem allOutputs_forIn'_list_of_inv {xs : List ι} {init : β}
   exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
     fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
 
+/-- The demonic invariant rule for a `for` loop over a list. Suppose the invariant holds initially
+and every possible result of each step re-establishes it as that result describes. Then every
+possible output of the loop satisfies it with every element consumed. -/
 theorem allOutputs_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → m (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →
@@ -77,6 +93,8 @@ theorem allOutputs_forIn_list_of_const_inv {xs : List ι} {init : β} {f : ι �
       step cur (by rw [h]; exact List.mem_append_right _ (List.Mem.head _)) b hb)
     hinit
 
+/-- The demonic invariant rule for `List.foldlM`: every possible result of each step
+re-establishes the invariant one element further on. -/
 theorem allOutputs_foldlM_list_of_inv {xs : List ι} {init : β} {f : β → ι → m β}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →
@@ -86,6 +104,8 @@ theorem allOutputs_foldlM_list_of_inv {xs : List ι} {init : β} {f : β → ι 
   exact (Spec.foldlM_list (m := m) inv (eposts := Lean.Order.bot)
     fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
 
+/-- The demonic invariant rule for `List.forM`, with an invariant on the consumed and remaining
+elements only. -/
 theorem allOutputs_forM_list_of_inv {xs : List ι} {f : ι → m PUnit}
     (inv : List ι → List ι → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → inv pref (cur :: suff) →
@@ -98,6 +118,8 @@ theorem allOutputs_forM_list_of_inv {xs : List ι} {f : ι → m PUnit}
 
 /-! ## Containers iterating over a list -/
 
+/-- `allOutputs_forIn_list_of_inv` for every container whose loop is the loop over the list
+`ForIn.toList xs`. -/
 theorem allOutputs_forIn_of_pureForIn {ρ : Type w'} [ForIn m ρ ι] [ForIn Id ρ ι]
     [Std.Internal.PureForIn m ρ ι] (xs : ρ) {init : β} {f : ι → β → m (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
@@ -119,6 +141,8 @@ variable [ExactMonadAttach m]
 
 /-! ## Angelic twins -/
 
+/-- `someOutput_forIn_list_of_inv` for `forIn'`, whose body also receives a proof that the
+element belongs to the list. -/
 theorem someOutput_forIn'_list_of_inv {xs : List ι} {init : β}
     {f : (a : ι) → a ∈ xs → β → m (ForInStep β)} (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff (h : xs = pref ++ cur :: suff) b, inv pref (cur :: suff) b →
@@ -130,6 +154,9 @@ theorem someOutput_forIn'_list_of_inv {xs : List ι} {init : β}
   exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
     fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
 
+/-- The angelic invariant rule for a `for` loop over a list. Suppose the invariant holds initially
+and each step has some possible result that re-establishes it. Then some possible output of the
+loop satisfies it with every element consumed. -/
 theorem someOutput_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β → m (ForInStep β)}
     (inv : List ι → List ι → β → Prop)
     (step : ∀ pref cur suff, xs = pref ++ cur :: suff → ∀ b, inv pref (cur :: suff) b →

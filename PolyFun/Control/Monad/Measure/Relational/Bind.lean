@@ -29,6 +29,18 @@ concentrates there. This rule still needs measurable continuation laws and a mea
 relation. If the continuations on each side also concentrate on a common countable set of
 measurable singletons, `ExpectationWP.CouplingPost.bind_of_countable_of_ae_mem` works for any
 final relation.
+
+## Main statements
+
+* `ExpectationWP.relWP_bind`: under lawful semantics, a coupling of the first draws and a
+  measurable family of joint laws for the continuations give a coupling of the two binds.
+* `ExpectationWP.relWP_bind_of_aemeasurable`: the same rule for one chosen initial coupling, with
+  a family of joint laws that is almost everywhere measurable under it.
+* `ExpectationWP.CouplingPost.bind_of_countable`: on countable concentration sets, pointwise
+  conditional couplings suffice.
+* `ExpectationWP.lintegral_le_eRelWP_bind`: the integral of a reward under an almost everywhere
+  measurable family of conditional couplings is a lower bound on `ExpectationWP.eRelWP` of the
+  binds.
 -/
 
 public section
