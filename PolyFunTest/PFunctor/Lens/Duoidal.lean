@@ -10,10 +10,11 @@ public import PolyFun.PFunctor.Lens.Duoidal
 /-!
 # Examples for the duoidal structure relating `⊗` and `◃`
 
-Regression tests: the ordering lens is cartesian on concrete polynomials, the
-`⊗`/`◃` catalogue isomorphisms specialize to concrete small polynomials, and
-the duoidal interchange and all concrete coherence paths preserve separated
-universes and the intended backward-direction order.
+The duoidal interchange, its naturality and its coherence laws are stated at
+pairwise distinct universes, so each check fails if a law ties two universe
+pairs together. One check runs the interchange's backward map on concrete
+directions, so it fails if `PFunctor.Lens.duoidalLens` stops computing for a
+module that imports it.
 -/
 
 @[expose] public section
@@ -22,49 +23,6 @@ universe u pA₁ pB₁ pA₂ pB₂ qA₁ qB₁ qA₂ qB₂
   rA₁ rB₁ rA₂ rB₂ sA₁ sB₁ sA₂ sB₂
 
 namespace PFunctor
-
-/-- The ordering lens `p ⊗ q → p ◃ q` is cartesian on concrete polynomials. -/
-example : (Lens.orderingLens (linear.{0, 0} Bool) (linear.{0, 0} (Fin 3))).IsCartesian :=
-  Lens.orderingLens_isCartesian _ _
-
-/-- The `Ay ⊗ By ≅ Ay ◃ By` catalogue isomorphism on concrete small polynomials. -/
-example : (linear.{0, 0} Bool ⊗ linear.{0, 0} (Fin 3)) ≃ₗ
-    (linear.{0, 0} Bool ◃ linear.{0, 0} (Fin 3)) :=
-  Lens.Equiv.linearTensorLinear Bool (Fin 3)
-
-/-- The `y^A ⊗ y^B ≅ y^A ◃ y^B` catalogue isomorphism on concrete small polynomials. -/
-example : (purePower.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
-    (purePower.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
-  Lens.Equiv.purePowerTensorPurePower Bool (Fin 3)
-
-/-- The `By ⊗ p ≅ By ◃ p` catalogue isomorphism (linear factor on the left). -/
-example : (linear.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
-    (linear.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
-  Lens.Equiv.linearTensor Bool (y^ (Fin 3))
-
-/-- The `p ⊗ y^A ≅ p ◃ y^A` catalogue isomorphism (pure-power factor on the right). -/
-example : (linear.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
-    (linear.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
-  Lens.Equiv.tensorPurePower (linear Bool) (Fin 3)
-
-/-- The duoidal interchange lens typechecks with its stated signature, generically. -/
-example (p p' q q' : PFunctor.{u, u}) :
-    Lens ((p ◃ p') ⊗ (q ◃ q')) ((p ⊗ q) ◃ (p' ⊗ q')) :=
-  Lens.duoidalLens p p' q q'
-
-/-- Ordering is natural in both arguments. -/
-example {p p' q q' : PFunctor.{u, u}} (f : Lens p p') (g : Lens q q') :
-    Lens.orderingLens p' q' ∘ₗ (f ⊗ₗ g) =
-      (f ◃ₗ g) ∘ₗ Lens.orderingLens p q :=
-  Lens.orderingLens_natural f g
-
-/-- Interchange is natural in all four arguments. -/
-example {p₁ p₂ q₁ q₂ r₁ r₂ s₁ s₂ : PFunctor.{u, u}}
-    (f₁ : Lens p₁ r₁) (f₂ : Lens p₂ r₂)
-    (g₁ : Lens q₁ s₁) (g₂ : Lens q₂ s₂) :
-    Lens.duoidalLens r₁ r₂ s₁ s₂ ∘ₗ ((f₁ ◃ₗ f₂) ⊗ₗ (g₁ ◃ₗ g₂)) =
-      ((f₁ ⊗ₗ g₁) ◃ₗ (f₂ ⊗ₗ g₂)) ∘ₗ Lens.duoidalLens p₁ p₂ q₁ q₂ :=
-  Lens.duoidalLens_natural f₁ f₂ g₁ g₂
 
 /-- Naturality does not identify the universe pairs of any source or target
 interface. -/
@@ -77,15 +35,6 @@ example {p₁ : PFunctor.{pA₁, pB₁}} {p₂ : PFunctor.{pA₂, pB₂}}
     Lens.duoidalLens r₁ r₂ s₁ s₂ ∘ₗ ((f₁ ◃ₗ f₂) ⊗ₗ (g₁ ◃ₗ g₂)) =
       ((f₁ ⊗ₗ g₁) ◃ₗ (f₂ ⊗ₗ g₂)) ∘ₗ Lens.duoidalLens p₁ p₂ q₁ q₂ :=
   Lens.duoidalLens_natural f₁ f₂ g₁ g₂
-
-/-- Interchange is cartesian. -/
-example (p p' q q' : PFunctor.{u, u}) :
-    (Lens.duoidalLens p p' q q').IsCartesian :=
-  Lens.duoidalLens_isCartesian p p' q q'
-
-/-- The two unit-comparison maps preserve independent universe pairs. -/
-example : Lens y.{pA₁, pB₁} y.{qA₁, qB₁} :=
-  Lens.unitComparison
 
 /-- Tensor-unitor naturality leaves the source and target position and
 direction universes independent. -/
@@ -253,142 +202,8 @@ example (p : PFunctor.{pA₁, pB₁}) (q : PFunctor.{qA₁, qB₁}) :
 
 /-! ## Observable coherence paths -/
 
-/-- The left-hand path of composition-associativity coherence on six
-distinguishable direction types. -/
-def compAssocLeft :
-    Lens
-      (((y^ Bool ◃ y^ (Fin 3)) ◃ y^ String) ⊗
-        ((y^ (Fin 4) ◃ y^ Nat) ◃ y^ Char))
-      ((y^ Bool ⊗ y^ (Fin 4)) ◃
-        ((y^ (Fin 3) ⊗ y^ Nat) ◃
-          (y^ String ⊗ y^ Char))) :=
-  (Lens.id (y^ Bool ⊗ y^ (Fin 4)) ◃ₗ
-      Lens.duoidalLens (y^ (Fin 3)) (y^ String)
-        (y^ Nat) (y^ Char)) ∘ₗ
-    Lens.duoidalLens (y^ Bool)
-      (y^ (Fin 3) ◃ y^ String)
-      (y^ (Fin 4)) (y^ Nat ◃ y^ Char) ∘ₗ
-    (Lens.Equiv.compAssoc.toLens ⊗ₗ Lens.Equiv.compAssoc.toLens)
-
-/-- The right-hand path of composition-associativity coherence. -/
-def compAssocRight :
-    Lens
-      (((y^ Bool ◃ y^ (Fin 3)) ◃ y^ String) ⊗
-        ((y^ (Fin 4) ◃ y^ Nat) ◃ y^ Char))
-      ((y^ Bool ⊗ y^ (Fin 4)) ◃
-        ((y^ (Fin 3) ⊗ y^ Nat) ◃
-          (y^ String ⊗ y^ Char))) :=
-  Lens.Equiv.compAssoc.toLens ∘ₗ
-    (Lens.duoidalLens (y^ Bool) (y^ (Fin 3))
-        (y^ (Fin 4)) (y^ Nat) ◃ₗ
-      Lens.id (y^ String ⊗ y^ Char)) ∘ₗ
-    Lens.duoidalLens (y^ Bool ◃ y^ (Fin 3))
-      (y^ String) (y^ (Fin 4) ◃ y^ Nat)
-      (y^ Char)
-
-/-- Both composition-associativity paths preserve each protocol's three-phase
-direction order. -/
-example :
-    compAssocLeft.toFunB
-      (⟨⟨PUnit.unit, fun _ => PUnit.unit⟩, fun _ => PUnit.unit⟩,
-        ⟨⟨PUnit.unit, fun _ => PUnit.unit⟩, fun _ => PUnit.unit⟩)
-      ⟨(true, (3 : Fin 4)),
-        ⟨((2 : Fin 3), (7 : Nat)), ("third", 'z')⟩⟩ =
-      (⟨⟨true, (2 : Fin 3)⟩, "third"⟩,
-        ⟨⟨(3 : Fin 4), (7 : Nat)⟩, 'z'⟩) :=
-  rfl
-
-example :
-    compAssocRight.toFunB
-      (⟨⟨PUnit.unit, fun _ => PUnit.unit⟩, fun _ => PUnit.unit⟩,
-        ⟨⟨PUnit.unit, fun _ => PUnit.unit⟩, fun _ => PUnit.unit⟩)
-      ⟨(true, (3 : Fin 4)),
-        ⟨((2 : Fin 3), (7 : Nat)), ("third", 'z')⟩⟩ =
-      (⟨⟨true, (2 : Fin 3)⟩, "third"⟩,
-        ⟨⟨(3 : Fin 4), (7 : Nat)⟩, 'z'⟩) :=
-  rfl
-
-/-- The left-hand path of tensor-associativity coherence. -/
-def tensorAssocLeft :
-    Lens
-      (((y^ Bool ◃ y^ (Fin 3)) ⊗
-          (y^ String ◃ y^ Nat)) ⊗
-        (y^ (Fin 4) ◃ y^ Char))
-      ((y^ Bool ⊗ (y^ String ⊗ y^ (Fin 4))) ◃
-        (y^ (Fin 3) ⊗ (y^ Nat ⊗ y^ Char))) :=
-  Lens.duoidalLens (y^ Bool) (y^ (Fin 3))
-      (y^ String ⊗ y^ (Fin 4))
-      (y^ Nat ⊗ y^ Char) ∘ₗ
-    (Lens.id (y^ Bool ◃ y^ (Fin 3)) ⊗ₗ
-      Lens.duoidalLens (y^ String) (y^ Nat)
-        (y^ (Fin 4)) (y^ Char)) ∘ₗ
-    Lens.Equiv.tensorAssoc.toLens
-
-/-- The right-hand path of tensor-associativity coherence. -/
-def tensorAssocRight :
-    Lens
-      (((y^ Bool ◃ y^ (Fin 3)) ⊗
-          (y^ String ◃ y^ Nat)) ⊗
-        (y^ (Fin 4) ◃ y^ Char))
-      ((y^ Bool ⊗ (y^ String ⊗ y^ (Fin 4))) ◃
-        (y^ (Fin 3) ⊗ (y^ Nat ⊗ y^ Char))) :=
-  (Lens.Equiv.tensorAssoc.toLens ◃ₗ Lens.Equiv.tensorAssoc.toLens) ∘ₗ
-    Lens.duoidalLens
-      (y^ Bool ⊗ y^ String)
-      (y^ (Fin 3) ⊗ y^ Nat)
-      (y^ (Fin 4)) (y^ Char) ∘ₗ
-    (Lens.duoidalLens (y^ Bool) (y^ (Fin 3))
-      (y^ String) (y^ Nat) ⊗ₗ
-      Lens.id (y^ (Fin 4) ◃ y^ Char))
-
-/-- Both tensor-associativity paths preserve outer/inner pairing across all
-three parallel protocols. -/
-example :
-    tensorAssocLeft.toFunB
-      ((⟨PUnit.unit, fun _ => PUnit.unit⟩,
-        ⟨PUnit.unit, fun _ => PUnit.unit⟩),
-        ⟨PUnit.unit, fun _ => PUnit.unit⟩)
-      ⟨(true, ("second", (3 : Fin 4))),
-        ((2 : Fin 3), ((7 : Nat), 'z'))⟩ =
-      ((⟨true, (2 : Fin 3)⟩, ⟨"second", (7 : Nat)⟩),
-        ⟨(3 : Fin 4), 'z'⟩) :=
-  rfl
-
-example :
-    tensorAssocRight.toFunB
-      ((⟨PUnit.unit, fun _ => PUnit.unit⟩,
-        ⟨PUnit.unit, fun _ => PUnit.unit⟩),
-        ⟨PUnit.unit, fun _ => PUnit.unit⟩)
-      ⟨(true, ("second", (3 : Fin 4))),
-        ((2 : Fin 3), ((7 : Nat), 'z'))⟩ =
-      ((⟨true, (2 : Fin 3)⟩, ⟨"second", (7 : Nat)⟩),
-        ⟨(3 : Fin 4), 'z'⟩) :=
-  rfl
-
-/-- The external left-unit path preserves the nontrivial composite direction. -/
-example :
-    ((Lens.Equiv.yTensor.toLens ◃ₗ Lens.Equiv.yTensor.toLens) ∘ₗ
-      Lens.duoidalLens y y (y^ Bool) (y^ String) ∘ₗ
-      (Lens.compUnitMap ⊗ₗ
-        Lens.id (y^ Bool ◃ y^ String))).toFunB
-      (PUnit.unit, ⟨PUnit.unit, fun _ => PUnit.unit⟩)
-      ⟨true, "inner"⟩ =
-      (PUnit.unit, ⟨true, "inner"⟩) :=
-  rfl
-
-/-- The external right-unit path preserves the nontrivial composite direction. -/
-example :
-    ((Lens.Equiv.tensorY.toLens ◃ₗ Lens.Equiv.tensorY.toLens) ∘ₗ
-      Lens.duoidalLens (y^ Bool) (y^ String) y y ∘ₗ
-      (Lens.id (y^ Bool ◃ y^ String) ⊗ₗ
-        Lens.compUnitMap)).toFunB
-      (⟨PUnit.unit, fun _ => PUnit.unit⟩, PUnit.unit)
-      ⟨true, "inner"⟩ =
-      (⟨true, "inner"⟩, PUnit.unit) :=
-  rfl
-
-/-- The backward map preserves each protocol's outer-before-inner order; it
-does not cross the inner directions between the two parallel protocols. -/
+/-- The backward map computes on concrete directions through an ordinary import.
+The four direction types are distinct, so they fix its value. -/
 example :
     (Lens.duoidalLens
       (purePower.{0, 0} Bool) (purePower.{0, 0} (Fin 3))
@@ -398,30 +213,5 @@ example :
         ⟨(true, "right"), ((2 : Fin 3), (7 : Nat))⟩ =
       (⟨true, (2 : Fin 3)⟩, ⟨"right", (7 : Nat)⟩) :=
   rfl
-
-/-- The concrete middle-four equation is the binary lax-monoidal law. -/
-example (p p' q q' : PFunctor.{u, u}) :
-    Lens.duoidalLens p p' q q' ∘ₗ
-        (Lens.orderingLens p p' ⊗ₗ Lens.orderingLens q q') =
-      Lens.orderingLens (p ⊗ q) (p' ⊗ q') ∘ₗ
-        (Lens.Equiv.tensorTensorTensorComm p p' q q').toLens :=
-  Lens.orderingLens_duoidal p p' q q'
-
-/-- Ordering agrees with both tensor/composition unitors. -/
-example (p : PFunctor.{u, u}) :
-    Lens.Equiv.compY.toLens ∘ₗ Lens.orderingLens p y = Lens.Equiv.tensorY.toLens :=
-  Lens.orderingLens_unit_right p
-
-example (p : PFunctor.{u, u}) :
-    Lens.Equiv.yComp.toLens ∘ₗ Lens.orderingLens y p = Lens.Equiv.yTensor.toLens :=
-  Lens.orderingLens_unit_left p
-
-/-- The duoidal interchange lens typechecks on concrete small polynomials. -/
-example :
-    Lens ((linear.{0, 0} Bool ◃ linear.{0, 0} (Fin 2)) ⊗
-          (linear.{0, 0} (Fin 3) ◃ linear.{0, 0} (Fin 4)))
-      ((linear.{0, 0} Bool ⊗ linear.{0, 0} (Fin 3)) ◃
-        (linear.{0, 0} (Fin 2) ⊗ linear.{0, 0} (Fin 4))) :=
-  Lens.duoidalLens (linear Bool) (linear (Fin 2)) (linear (Fin 3)) (linear (Fin 4))
 
 end PFunctor

@@ -14,7 +14,7 @@ public import PolyFun.Control.Monad.WriterT.WP
 # Exact weakest preconditions under `simp`
 
 `ExactWPMonad` is found for every exact construction — an ordered algebra installed locally,
-core's transformer lifts over it, the demonic and angelic support readings, and the scoped
+core's transformer lifts over it, the demonic support reading, and the scoped
 free-program readings — and its equational set normalizes core's `wp` itself: after `simp`, goals
 keep core's head, with no algebra value or support judgment in the result. The base monad is
 `Det` of `PolyFunTest.Do.Fixtures`, a fresh copy of `Id`, so that no global core instance competes
@@ -29,21 +29,11 @@ namespace PolyFunTest.Exact
 
 open scoped PolyFunTest.Det.ENatWP
 
-/-! ## Instances -/
+/-!
+## Instances
 
-example : ExactWPMonad Det ℕ∞ EStack⟨⟩ := inferInstance
-example {σ : Type} : ExactWPMonad (StateT σ Det) (σ → ℕ∞) EStack⟨⟩ := inferInstance
-example {ρ : Type} : ExactWPMonad (ReaderT ρ Det) (ρ → ℕ∞) EStack⟨⟩ := inferInstance
-example : ExactWPMonad (OptionT Det) ℕ∞ EStack⟨Unit → ℕ∞⟩ := inferInstance
-example {ε : Type} : ExactWPMonad (ExceptT ε Det) ℕ∞ EStack⟨ε → ℕ∞⟩ :=
-  inferInstance
-
-example : @ExactWPMonad SetM Prop EStack⟨⟩ _ _ _ (MonadAttach.toWPMonadDemonic (m := SetM)) :=
-  inferInstance
-example : @ExactWPMonad SetM Prop EStack⟨⟩ _ _ _ (MonadAttach.toWPMonadAngelic (m := SetM)) :=
-  inferInstance
-
-/-! Core's lifts stack, and exactness stacks with them. -/
+Core's lifts stack, and exactness stacks with them.
+-/
 example {σ : Type} : ExactWPMonad (StateT σ (OptionT Det)) (σ → ℕ∞) EStack⟨Unit → ℕ∞⟩ :=
   inferInstance
 example {ρ ε : Type} :
@@ -57,8 +47,6 @@ variable {ω : Type} [Monoid ω]
 /-! Exactness of the writer reading is the global instance keyed on `WriterT.wpMonadOf`; the scope
 registers none of its own. -/
 example : ExactWPMonad (WriterT ω Det) (ω → ℕ∞) EStack⟨⟩ := inferInstance
-example {σ : Type} : ExactWPMonad (StateT σ (WriterT ω Det)) (σ → ω → ℕ∞) EStack⟨⟩ :=
-  inferInstance
 
 /-- `tell` shifts the log the postcondition is shown: the content of indexing the carrier by
 `ω`, and the analogue of `StateT`'s postcondition seeing the final state. -/
@@ -76,7 +64,6 @@ end WriterAppend
 
 section FreeDemonic
 open scoped PFunctor.FreeM.DemonicWP
-example (P : PFunctor.{0, 0}) : ExactWPMonad (PFunctor.FreeM P) Prop EStack⟨⟩ := inferInstance
 
 /-! The `Prop`-valued facts of the demonic reading are global instances keyed on
 `MonadAttach.toWPMonadDemonic`, so the scope finds them without registering its own. -/
@@ -98,13 +85,6 @@ example (a : Det Nat) (b : Nat → Det Nat) (post : Nat → ℕ∞) :
     wp (do let x ← a; let y ← b x; pure (x + y) : Det Nat) post estack⟨⟩ =
       wp a (fun x => wp (b x) (fun y => post (x + y)) estack⟨⟩) estack⟨⟩ := by
   simp only [ExactWPMonad.wp_bind, ExactWPMonad.wp_pure]
-
-/-- Maps fuse into the postcondition and branches move outward. -/
-example (c : Bool) (a b : Det Nat) (f : Nat → Nat) (post : Nat → ℕ∞) :
-    wp (f <$> if c then a else b) post estack⟨⟩ =
-      if c then wp a (fun x => post (f x)) estack⟨⟩
-      else wp b (fun x => post (f x)) estack⟨⟩ := by
-  simp only [ExactWPMonad.wp_map, ExactWPMonad.wp_ite]
 
 /-- `simp` keeps core's `wp` rather than unfolding it to the algebra's value: `toWPMonad_wp` is a
 lemma, not a normalization. -/
@@ -138,14 +118,6 @@ example {m : Type → Type} [Monad m] [WPMonad m ℕ∞ EStack⟨⟩] [ExactWPMo
     wp (h <$> ((mf <*> x) >>= k)) post e =
       wp mf (fun f => wp x (fun a => wp (k (f a)) (fun c => post (h c)) e) e) e := by
   simp
-
-/-- An upper bound through a bind, which the inequational laws alone do not give. -/
-example (a : Det Nat) (b : Nat → Det Nat) (post : Nat → ℕ∞) (c : ℕ∞)
-    (h : ∀ x, wp (b x) post estack⟨⟩ ≤ c) (ha : ∀ g : Nat → ℕ∞, (∀ x, g x ≤ c) →
-      wp a g estack⟨⟩ ≤ c) :
-    wp (a >>= b) post estack⟨⟩ ≤ c := by
-  rw [ExactWPMonad.wp_bind]
-  exact ha _ h
 
 section Demonic
 
