@@ -33,8 +33,8 @@ least fixed point of the simultaneous equations with this recursive solution.
 
 * `Function.UsesPrefix.fixedPoint_unique`: over well-founded coordinates, a prefix-dependent map
   has at most one fixed point.
-* `OmegaCompletePartialOrder.ContinuousHom.prefixMap_fix`: the least fixed point of
-  `prefixMap step` is `Function.prefixRecursion` of the steps.
+* `OmegaCompletePartialOrder.ContinuousHom.prefixMap_fix`: over a pointed omega-CPO, the
+  least fixed point of `prefixMap step` is `Function.prefixRecursion` of the steps.
 -/
 
 public section

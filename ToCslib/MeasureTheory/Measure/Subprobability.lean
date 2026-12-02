@@ -21,10 +21,10 @@ Mathlib has no such class. `IsZeroOrProbabilityMeasure` is a different condition
 total mass `0` or `1`, and it cannot describe a computation that fails with probability strictly
 between the two.
 
-The class has automatic instances for `dirac`, products, and `map`. A nonmeasurable pushforward of
-a nonzero measure is a Dirac mass, which still has mass at most one. Bind preserves the bound
-for an almost-everywhere measurable subprobability family. Exact mass preservation also
-requires the relevant measurability proofs.
+The class has automatic instances for `dirac`, products, and `map`. A pushforward of a nonzero
+measure along a map that is not almost everywhere measurable is a Dirac mass, which still has mass
+at most one. Bind preserves the bound for an almost-everywhere measurable subprobability family.
+Exact mass preservation also requires the relevant measurability proofs.
 
 ## Main definitions
 
@@ -107,7 +107,7 @@ theorem isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobabilityMeasure �
   ⟨by rw [Measure.map_apply hf MeasurableSet.univ, Set.preimage_univ]; exact measure_univ_le μ⟩
 
 /-- Pushforward preserves the subprobability bound, including the Dirac fallback for a
-nonmeasurable map from a nonzero measure. -/
+nonzero measure and a map that is not almost everywhere measurable. -/
 instance Measure.isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobabilityMeasure μ]
     (f : α → β) : IsSubprobabilityMeasure (μ.map f) := by
   by_cases hf : AEMeasurable f μ

@@ -30,7 +30,8 @@ finpartitions of `Finset.univ` and has length the Stirling number of the second 
 ## Main statements
 
 * `Finpartition.Code.exists_toFinpartition`, `Finpartition.Code.toFinpartition_injective`:
-  every finpartition has a code, and distinct codes give distinct finpartitions.
+  every finpartition has a code, and distinct codes with the same number of parts give
+  distinct finpartitions.
 * `Finpartition.mem_allWithCard_iff`, `Finpartition.nodup_allWithCard`: `allWithCard n k`
   lists the finpartitions with `k` parts, each once.
 * `Finpartition.length_allWithCard`, `Finpartition.card_subtype_card_parts`: there are
@@ -54,7 +55,8 @@ inductive Code : Nat → Nat → Type where
 namespace Code
 
 /-- The block of each element, as a label in `Fin k`. The element inserted last is element `0`.
-A fresh block gets label `0`, and the labels of the earlier blocks move up by one. -/
+A fresh block gets label `0`, and the labels of the earlier blocks move up by one. An element
+that joins an existing block takes that block's label, and no labels move. -/
 @[expose] def signal {n k : Nat} : Code n k → Fin n → Fin k
   | .empty => Fin.elim0
   | .join p i => Fin.cons i p.signal

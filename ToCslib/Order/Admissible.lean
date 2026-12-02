@@ -16,7 +16,8 @@ public import ToCslib.Order.WithBotOmegaCompletePartialOrder
 A predicate on an omega-complete partial order is *admissible* when it holds at the supremum of
 every increasing sequence on which it holds at every term. Admissible predicates support
 fixed-point induction and logical relations for lazy values. Admissibility is preserved by
-continuous inverse images, universal quantification, disjoint sums, and adjoining bottom.
+continuous inverse images, universal quantification, disjoint sums, and adjoining bottom when the
+extended predicate holds at bottom.
 
 ## Main definitions
 

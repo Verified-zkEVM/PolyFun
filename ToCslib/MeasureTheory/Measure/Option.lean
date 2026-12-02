@@ -31,14 +31,16 @@ subprobability measures on `α` and probability measures on `Option α`.
 
 ## Main statements
 
-* `MeasureTheory.Measure.dropNone_apply`: `dropNone μ s` is the mass of `some '' s`.
+* `MeasureTheory.Measure.dropNone_apply`: for measurable `s`, `dropNone μ s` is the mass of
+  `some '' s`.
 * `MeasureTheory.Measure.dropNone_eq_comap_some`: `dropNone μ` is Mathlib's `μ.comap some`.
-* `MeasureTheory.Measure.dropNone_bind`: after a bind that keeps `none` as `none`, discarding
-  `none` gives the bind of the discarded measures.
+* `MeasureTheory.Measure.dropNone_bind`: after a bind with a measurable continuation that keeps
+  `none` as `none`, discarding `none` gives the bind of the discarded measures.
 * `MeasureTheory.Measure.ext_dropNone`: a measure on `Option α` is determined by its `dropNone`
   and its mass at `none`.
 * `MeasureTheory.Measure.dropNone_withFailure`, `MeasureTheory.Measure.withFailure_dropNone`:
-  the two operations are inverse.
+  `dropNone` undoes `withFailure` on every measure, and `withFailure` undoes `dropNone` on
+  probability measures.
 
 ## Implementation notes
 

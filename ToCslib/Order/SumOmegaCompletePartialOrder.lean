@@ -14,7 +14,8 @@ public import Mathlib.Order.Sum.Order
 
 The default order on `α ⊕ β` keeps the two summands incomparable. Every increasing sequence
 stays in the summand of its first term, and its supremum is computed there. This makes the sum
-of two omega-CPOs an omega-CPO, with continuous inclusions and continuous case analysis.
+of two omega-CPOs an omega-CPO, with continuous inclusions. Case analysis is continuous when both
+branches are.
 
 ## Main definitions
 
@@ -27,7 +28,7 @@ of two omega-CPOs an omega-CPO, with continuous inclusions and continuous case a
 * `Sum.ωSup_eq_inl`: an increasing sequence that starts in the left summand has its supremum
   there.
 * `Sum.ωScottContinuous_inl`, `Sum.ωScottContinuous_inr`, `Sum.ωScottContinuous_elim`: the
-  inclusions and case analysis are continuous.
+  inclusions are continuous, and case analysis is continuous when both branches are.
 -/
 
 public section

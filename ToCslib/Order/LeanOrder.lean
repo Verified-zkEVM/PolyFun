@@ -46,8 +46,9 @@ complete lattice and its Heyting implication to `⇨` on a frame.
 ## Implementation notes
 
 The bridge instances have low priority so that core's instances on `Prop` and on function types
-win where both apply. The two routes agree definitionally on the order relation. Since
-`Lean.Order.CompleteLattice` carries no further data, the resulting lattice structures are
+win where both apply. On `Prop` the two routes agree definitionally on the order relation. On
+function types they agree pointwise when they agree on the codomain. Since
+`Lean.Order.CompleteLattice` carries no further data, the resulting lattice structures are then
 propositionally equal.
 -/
 

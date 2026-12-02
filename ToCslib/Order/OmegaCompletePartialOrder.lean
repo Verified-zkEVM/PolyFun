@@ -19,7 +19,8 @@ need not have a common upper bound.
 
 This file adds to Mathlib's Kleene chain the pointed packaging, fixed-point induction, fusion,
 and continuity in the recursive body. As the least prefixed point, the result agrees with
-`OrderHom.lfp` on a complete lattice. The file also provides currying, argument exchange, and
+`OrderHom.lfp` on a complete lattice with its induced omega-CPO. The file also provides currying,
+argument exchange, and
 `ContinuousHom.ofEq`, the continuous map between two members of a family of omega-complete
 partial orders along an equation of their indices.
 
@@ -48,9 +49,10 @@ partial orders along an equation of their indices.
 
 ## Implementation notes
 
-The approximants are Mathlib's `fixedPoints.iterateChain` started at bottom. The unfolding and
-leastness of `ContinuousHom.fix` are therefore Mathlib's
-`fixedPoints.ωSup_iterate_mem_fixedPoint` and `fixedPoints.ωSup_iterate_le_prefixedPoint`.
+The approximants are Mathlib's `OmegaCompletePartialOrder.fixedPoints.iterateChain` started at
+bottom. The unfolding and leastness of `ContinuousHom.fix` are therefore Mathlib's
+`OmegaCompletePartialOrder.fixedPoints.ωSup_iterate_mem_fixedPoint` and
+`OmegaCompletePartialOrder.fixedPoints.ωSup_iterate_le_prefixedPoint`.
 -/
 
 public section

@@ -15,11 +15,12 @@ public import ToCslib.Probability.UniformOn
 `ToCslib.Probability.UniformOn` states uniform sampling with the measure
 `ProbabilityTheory.uniformOn`. This bridge relates it to Mathlib's probability mass functions in
 both directions. A mass function is the uniform measure on a finite set exactly when it gives each
-point of the set mass `1 / #s`, and the mass function of the uniform measure has these masses.
+point of the set mass `1 / #s`, and on a countable space the mass function of the uniform measure
+has these masses.
 
-Mathlib provides no uniform mass functions to compare with. Mathlib has no `PMF.uniformOfFinset`,
-and `PMF.uniformOfFintype` and the `PMF.uniformOfFinset_*` lemmas are deprecated aliases
-of the measure `MeasureTheory.Measure.uniformOfFinset` and its lemmas. The bridge imports only
+Mathlib provides no uniform mass functions to compare with. Its deprecated aliases
+`PMF.uniformOfFintype` and `PMF.uniformOfFinset_apply` name the measure
+`MeasureTheory.Measure.uniformOfFinset` and its lemmas. From Mathlib the bridge imports only
 `Mathlib.Probability.ProbabilityMassFunction.Basic`, which defines `PMF`, `PMF.toMeasure` and
 `MeasureTheory.Measure.toPMF`, and leaves out the lawful monad instance on `PMF`.
 
@@ -45,7 +46,7 @@ variable {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
 
 namespace PMF
 
-/-- A probability mass function is the uniform measure on a finite set exactly when it gives each
+/-- The measure of a probability mass function is uniform on a finite set exactly when it gives each
 point of the set mass `1 / #s` and every other point mass zero. -/
 theorem toMeasure_eq_uniformOn_iff [DecidableEq α] (p : PMF α) (s : Finset α) :
     p.toMeasure = uniformOn (s : Set α) ↔
@@ -77,8 +78,8 @@ end PMF
 
 namespace MeasureTheory.Measure
 
-/-- The mass function of the uniform measure on a finite set gives each point of the set mass
-`1 / #s` and every other point mass zero. -/
+/-- On a countable space, the mass function of the uniform measure on a finite set gives each
+point of the set mass `1 / #s` and every other point mass zero. -/
 theorem toPMF_uniformOn_apply [Countable α] [DecidableEq α] (s : Finset α)
     [IsProbabilityMeasure (uniformOn (s : Set α))] (a : α) :
     (uniformOn (s : Set α)).toPMF a = if a ∈ s then (s.card : ℝ≥0∞)⁻¹ else 0 :=

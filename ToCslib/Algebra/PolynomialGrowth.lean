@@ -51,8 +51,9 @@ theorem Nat.eventually_const_mul_pow_le_two_pow (C k : ℕ) :
     _ ≤ 2 ^ m := hm3
 
 /-- **Polynomials are eventually dominated by `2 ^ (n / 4)`.** The exponent `n / 4` grows fast
-enough that `2 ^ (n / 4)` eventually exceeds every polynomial in `n`. It grows slowly enough for a
-counting argument in which a count at size `2 ^ (n / 4)` must stay below `2 ^ (2 ^ n)`. -/
+enough that `2 ^ (n / 4)` eventually bounds every polynomial in `n` with natural-number
+coefficients. It grows slowly enough for a counting argument in which a count at size `2 ^ (n / 4)`
+must stay below `2 ^ (2 ^ n)`. -/
 theorem Polynomial.eventually_eval_le_two_pow_div_four (p : Polynomial ℕ) :
     ∀ᶠ n in atTop, p.eval n ≤ 2 ^ (n / 4) := by
   obtain ⟨C, k, hCk⟩ : ∃ C k : ℕ, ∀ n : ℕ, p.eval n ≤ C * (n + 1) ^ k := by

@@ -42,9 +42,9 @@ public section
 Mathlib derives `Fintype (BitVec n)` from `FinEnum (BitVec n)` (`Mathlib.Data.FinEnum`), which
 this module does not import. The module states the `Finite` instance itself so that it stands
 alone. Without `Countable` in scope, `MeasurableSingletonClass.toDiscreteMeasurableSpace` does
-not apply, and the discrete structure below does not propagate to products and function types,
-from which sampling statements over words are built. `Finite` is `Prop`-valued, and this
-instance cannot conflict with any `Fintype` instance. -/
+not apply, and the discrete structure below does not propagate to finite products and function types
+with finite index, from which sampling statements over words are built. `Finite` is `Prop`-valued,
+and this instance cannot conflict with any `Fintype` instance. -/
 instance BitVec.instFinite (n : ℕ) : Finite (BitVec n) :=
   Finite.of_injective BitVec.toFin fun _ _ h => BitVec.toFin_inj.mp h
 

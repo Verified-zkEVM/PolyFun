@@ -19,7 +19,7 @@ fields are partial can acquire more information without changing its tag.
 ## Main definitions
 
 * `WithBot.omegaCompletePartialOrder`: the omega-CPO structure on `WithBot α`.
-* `WithBot.unbotChain`: the tail of a lifted increasing sequence after its first defined term,
+* `WithBot.unbotChain`: the tail of a lifted increasing sequence from a given defined term on,
   as a sequence in `α`.
 * `WithBot.coeContinuous`: the inclusion of `α` into `WithBot α`, as a continuous map.
 * `WithBot.extend`: the strict extension of a continuous map to `WithBot α`.

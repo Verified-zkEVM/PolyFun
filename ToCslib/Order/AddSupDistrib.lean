@@ -21,7 +21,7 @@ continuations costs some `b` in a nonempty set `s`. If every total `a + b` for `
 a budget, `AddSupDistrib` puts `a + sSup s` within the same budget.
 
 For nonempty sets, `ENat.add_sSup` and `ENNReal.add_sSup` give equality in `ℕ∞` and `ℝ≥0∞`.
-The `AddSupDistrib` inequality also holds pointwise in families.
+The `AddSupDistrib` inequality also holds pointwise in families whose components satisfy it.
 
 `iSup_zero_eq_zero` uses the fact that `0` is the bottom element. The supremum of a family of
 zeros is therefore zero even when the index type is empty. See also `ENat.iSup_zero` and
@@ -34,7 +34,7 @@ zeros is therefore zero even when the index type is empty. See also `ENat.iSup_z
 ## Main statements
 
 * `add_iSup_le_iSup_add`: the inequality for a family over a nonempty index type.
-* `Pi.addSupDistrib`: the inequality holds pointwise for functions.
+* `Pi.addSupDistrib`: the inequality holds pointwise for functions whose values satisfy it.
 * An instance for `ℕ∞` here, and one for `ℝ≥0∞` in `ToCslib.Data.ENNReal.AddSupDistrib`.
 
 ## Implementation notes
