@@ -11,16 +11,29 @@ public import PolyFun.PFunctor.Cofree.LaxMonoidal
 /-!
 # The pattern-runs-on-matter module laws
 
-This file proves the unit and associativity equations of Libkind--Spivak,
-*Pattern Runs on Matter*, Theorem 3.4. We use the right-action orientation of
-the paper's Equation (1), `FreeP P ⊗ CofreeP Q ⇆ FreeP (P ⊗ Q)`.
-Appendix D draws symmetry-equivalent left-action diagrams; no unmentioned
-symmetry is inserted here.
+This file proves the unit and associativity equations of Libkind and Spivak, Theorem 3.4, for the
+pattern-running lens `FreeP.runOn` of `PolyFun/PFunctor/PatternRunsOnMatter/Basic.lean` and the
+universal construction `FreeP.xi` of `PolyFun/PFunctor/PatternRunsOnMatter/Universal.lean`.
+These are the laws that make the free monad monad `FreeP` a module over the cofree comonad
+comonad `CofreeP`, as in the title of the paper. The file uses the right-action orientation of
+Equation (1) of the paper, `FreeP P ⊗ CofreeP Q ⇆ FreeP (P ⊗ Q)`. Appendix D of the paper draws
+symmetry-equivalent left-action diagrams, and this file inserts no symmetry beyond the ones in the
+statements.
 
-The laws are stated in one square universe because they compare the universal
-`xi` construction and the cofree lax-monoidal structure inside a fixed
-polynomial category. The executable `runOn` and its naturality remain fully
-heterogeneous in `Basic`.
+## Main statements
+
+* `PFunctor.FreeP.runOn_unit`, `PFunctor.FreeP.xi_unit`: right-unit coherence.
+* `PFunctor.FreeP.runOn_assoc`, `PFunctor.FreeP.xi_assoc`: associativity coherence.
+
+## Implementation notes
+
+The laws are stated in one universe because they compare the universal construction `xi` and the
+cofree lax-monoidal structure inside a fixed polynomial category. The executable `runOn` and its
+naturality keep all universes independent in `PolyFun/PFunctor/PatternRunsOnMatter/Basic.lean`.
+
+## References
+
+* Libkind and Spivak [LS25], Theorem 3.4, Equation (1) and Appendix D; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -261,10 +274,9 @@ private theorem runObj_assoc (P Q R : PFunctor.{u, u})
       have hmap := FreeP.mapObj_node
         (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens
         ((a, M.head matterQ), M.head matterR) rightChildren
-      -- Lean 4.33: `M.head (laxTensorVertexObj ..)` is only propositionally
-      -- `(M.head matterQ, M.head matterR)` (`laxTensor_head`), which the
-      -- original rewrites relied on definitionally; the head equation is now
-      -- destructed explicitly before rewriting.
+      -- Lean 4.33: `M.head (laxTensorVertexObj ..)` equals
+      -- `(M.head matterQ, M.head matterR)` only propositionally (`laxTensor_head`),
+      -- not definitionally. The proof destructs the head equation before rewriting.
       have hmap' :
           Lens.mapObj (FreeP.map
               (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens)

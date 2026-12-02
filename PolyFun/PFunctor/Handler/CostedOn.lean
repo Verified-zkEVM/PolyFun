@@ -12,8 +12,9 @@ public import PolyFun.PFunctor.Handler.Demand
 # Costed handlers over allowed answers
 
 `PolyFun.PFunctor.Handler.Costed` bounds the cost of a handler on every branch of its
-implementations. This file bounds it on the branches selected by answer relations `allowsP` on the
-source interface and `allowsQ` on the target interface.
+implementations. This file bounds it only on the branches selected by answer relations `allowsP` on
+the source interface and `allowsQ` on the target interface, through the restricted charge bound
+`FreeM.IsChargeBoundUnder`.
 
 * A restricted budget pushes forward along a monotone additive map
   (`FreeM.IsChargeBoundUnder.map`).
@@ -24,10 +25,30 @@ source interface and `allowsQ` on the target interface.
   these handlers compose (`CostedOn.comp`). The side condition of a composite follows from
   the fold of a demonic postcondition over a substituted program
   (`FreeM.wpFold_demonicUnder_liftM`).
-* With the demand map of `PolyFun.PFunctor.Handler.Demand` as exchange, a use vector `u`
-  over `allowsP` gives the use vector `∑ i, u i • d i` over `allowsQ`
+* With the demand map of `PolyFun.PFunctor.Handler.Demand` as exchange, a program within the
+  vector budget `u` over `allowsP` runs within the vector budget `∑ i, u i • d i` over `allowsQ`
   (`Handler.isChargeBoundUnder_liftM_demand`). With every answer allowed this is
   `Handler.isChargeBound_liftM_demand`.
+
+## Main definitions
+
+* `PFunctor.Handler.CostedOn`: a free handler with an exchange, certified only along allowed
+  answers.
+* `PFunctor.Handler.Costed.toOn`: a costed handler is costed over any allowed answers of its
+  target.
+* `PFunctor.Handler.CostedOn.id`, `PFunctor.Handler.CostedOn.comp`: the identity and the
+  composite.
+* `PFunctor.Handler.CostedOn.ofDemand`: a handler certified over allowed answers with a demand map
+  as its exchange.
+
+## Main statements
+
+* `PFunctor.FreeM.wpFold_demonicUnder_liftM`: a demonic postcondition passes through a handler
+  whose implementations return only allowed answers.
+* `PFunctor.Handler.CostedOn.transfer`: a budget over `allowsP` transfers to the exchanged budget
+  over `allowsQ`.
+* `PFunctor.Handler.isChargeBoundUnder_liftM_demand`: vector budgets over allowed answers through
+  a handler certified by demands.
 -/
 
 @[expose] public section
@@ -159,7 +180,7 @@ section Demand
 variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {ι ι' : Type*} [Fintype ι]
   [CommSemiring ω] [PartialOrder ω] [IsOrderedRing ω] {α : Type uB}
 
-/-- A handler whose implementation of each call at `a` has use vector at most
+/-- A handler whose implementation of each call at `a` is within the vector budget
 `∑ i, c a i • d i` along `allowsQ`, and which returns only answers allowed by `allowsP`, certified
 over allowed answers with the demand map of `d` as its exchange. -/
 def CostedOn.ofDemand {c : P.A → ι → ω} {allowsP : (a : P.A) → P.B a → Prop}
@@ -170,10 +191,10 @@ def CostedOn.ofDemand {c : P.A → ι → ω} {allowsP : (a : P.A) → P.B a →
     CostedOn P Q c allowsP e allowsQ :=
   ⟨h, demandHom d hd, hh, hout⟩
 
-/-- **Use bounds through a handler, over allowed answers.** If `x` has use vector `u` along
-`allowsP`, each call at `a` is implemented with use vector `∑ i, c a i • d i` along `allowsQ`, and
-every result it can return along `allowsQ` is allowed by `allowsP`, then `x.liftM h` has use vector
-`∑ i, u i • d i` along `allowsQ`. -/
+/-- **Vector budgets through a handler, over allowed answers.** Suppose `x` is within the vector
+budget `u` along `allowsP`, each call at `a` is implemented within `∑ i, c a i • d i` along
+`allowsQ`, and every result it can return along `allowsQ` is allowed by `allowsP`. Then
+`x.liftM h` is within `∑ i, u i • d i` along `allowsQ`. -/
 theorem isChargeBoundUnder_liftM_demand {c : P.A → ι → ω} {allowsP : (a : P.A) → P.B a → Prop}
     {e : Q.A → ι' → ω} {allowsQ : (q : Q.A) → Q.B q → Prop} {h : Handler (FreeM Q) P}
     {d : ι → ι' → ω} (hd : 0 ≤ d)

@@ -12,9 +12,20 @@ public import PolyFun.PFunctor.Resumption.Truncate
 /-!
 # Finite truncations approximate continuous resumption semantics
 
-Interpret cutoff leaves as bottom. The resulting folds form an increasing
-chain whose supremum is the least continuous-algebra interpretation. Queries
-need not be strict or finitely branching; a cutoff is never an error value.
+`Resumption.foldTruncate` folds the finite truncation of a resumption at a given depth through a
+continuous algebra, reading each cutoff leaf as bottom. These folds form an increasing chain whose
+supremum is the least continuous-algebra interpretation `Resumption.denote`. Queries need not be
+strict or finitely branching, and a cutoff is never an error value.
+
+## Main definitions
+
+* `PFunctor.Resumption.foldTruncate`: fold a depth truncation, with cutoff leaves as bottom.
+* `PFunctor.Resumption.truncationChain`: the increasing chain of these folds over all trees.
+
+## Main statements
+
+* `PFunctor.Resumption.foldTruncate_le_denote`: each truncation fold is below the interpretation.
+* `PFunctor.Resumption.denote_eq_ωSup`: the interpretation is the supremum of the truncation folds.
 -/
 
 public section
@@ -28,11 +39,12 @@ universe uA uB uα uD
 variable {P : PFunctor.{uA, uB}} {α : Type uα} {D : Type uD}
   [OmegaCompletePartialOrder D] [OrderBot D]
 
-/-- Fold a finite truncation, interpreting its cutoff leaves as bottom. -/
+/-- Fold a depth truncation, interpreting its cutoff leaves as bottom. -/
 @[expose] def foldTruncate (ret : α → D) (alg : ContinuousAlgebra P D)
     (fuel : Nat) (tree : Resumption P α) : D :=
   FreeM.foldFreeM (fun result => result.elim ⊥ ret) (fun a => alg a) (truncate fuel tree)
 
+/-- At depth `0` the fold returns the meaning of a returned value and bottom at a query. -/
 theorem foldTruncate_zero (ret : α → D) (alg : ContinuousAlgebra P D)
     (tree : Resumption P α) : foldTruncate ret alg 0 tree = match dest tree with
       | .inl value => ret value
@@ -41,6 +53,8 @@ theorem foldTruncate_zero (ret : α → D) (alg : ContinuousAlgebra P D)
   rw [truncate_zero]
   cases dest tree <;> rfl
 
+/-- At depth `fuel + 1` a returned value gives its meaning, and a query applies the algebra to
+the folds of depth `fuel` of its continuations. -/
 theorem foldTruncate_succ (ret : α → D) (alg : ContinuousAlgebra P D)
     (fuel : Nat) (tree : Resumption P α) :
     foldTruncate ret alg (fuel + 1) tree = match dest tree with
