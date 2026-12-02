@@ -10,14 +10,28 @@ public import PolyFun.ITree.Sim.Facts
 
 /-! # Laws for recursive ITree procedures
 
-Characteristic equations for `ITree.interpMrec`, `ITree.mutualRec`, and
-`ITree.fixRec`. The one-step equations are exact because `interpMrec` is a
-direct `ITree.corec`; recursive calls are guarded by one silent step and
+This file proves the characteristic equations for `ITree.interpMrec`, `ITree.mutualRec`, and
+`ITree.fixRec`, defined in `PolyFun/ITree/Rec.lean`. The one-step equations are exact because
+`ITree.interpMrec` is a direct `ITree.corec`. Recursive calls are guarded by one silent step, and
 external events remain visible.
 
-The algebraic laws follow `Interp/RecursionFacts.v` from the Rocq ITree
-library, adapted to PolyFun's polynomial event signatures and M-type
-implementation.
+The algebraic laws follow `Interp/RecursionFacts.v` from the Rocq ITree library, adapted to
+PolyFun's polynomial event signatures and M-type implementation.
+
+## Main definitions
+
+* `ITree.recursiveHandler`: the handler that answers recursive events with `ITree.mutualRec` and
+  forwards external events unchanged.
+
+## Main statements
+
+* `ITree.interpMrec_pure`, `ITree.interpMrec_step`, `ITree.interpMrec_query_recursive`,
+  `ITree.interpMrec_query_external`: the one-step equations.
+* `ITree.interpMrec_bind`: recursive interpretation commutes with `bind`, as an equality.
+* `ITree.mapSpec_interpMrec`: renaming external events after eliminating recursive calls gives
+  the same tree as renaming them first, in both the source tree and the recursive bodies.
+* `ITree.mutualRec_eq_interpMrec`, `ITree.fixRec_eq_interpMrec`: `ITree.mutualRec` and
+  `ITree.fixRec` reduce to `ITree.interpMrec`.
 -/
 
 @[expose] public section
@@ -67,6 +81,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Guard a recursive call by one silent step, then interpret its body and continuation. -/
 @[simp] theorem interpMrec_query_recursive (d : D.A)
     (k : D.B d → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
     interpMrec body (query (.inl d) k) =
@@ -80,6 +95,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Keep an external query and interpret its continuation at each answer. -/
 @[simp] theorem interpMrec_query_external (e : E.A)
     (k : E.B e → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
     interpMrec body (query (.inr e) k) =

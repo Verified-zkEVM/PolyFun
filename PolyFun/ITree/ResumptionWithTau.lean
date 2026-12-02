@@ -12,10 +12,28 @@ public import PolyFun.PFunctor.M.Vertex
 /-!
 # Interaction trees as resumptions with an explicit tau event
 
-An ITree over `P` is an M-type for visible queries, returns, and unary silent
-steps. A resumption over `P + y` has exactly the same three cases, with the
-`y` summand serving as the silent event. This file packages the reassociation
-of those implementation polynomials as an exact equivalence.
+An interaction tree over `P` has three kinds of node: visible queries, returns and silent steps.
+A resumption over `P + y` has the same three kinds, with the event of the `y` summand, which has
+one answer, standing for a silent step. This file packages the reordering and reassociation of the
+two underlying polynomials as an exact equivalence. Through it, results about resumptions, such as
+charge bounds and continuous interpretations, apply to interaction trees, with silent steps counted
+as calls of `y`.
+
+## Main definitions
+
+* `ITree.resumptionWithTauPolyEquiv` sends `(P + C α) + y` for trees to `(P + y) + C α` for
+  resumptions by swapping `C α` and `y` and regrouping the sum.
+* `ITree.toResumptionWithTau`: reads an interaction tree as a resumption over `P + y` whose `y`
+  event records silent steps.
+* `ITree.ofResumptionWithTau`: reads a resumption over `P + y` as an interaction tree, with the
+  `y` event as a silent step.
+* `ITree.equivResumptionWithTau`: the exact equivalence between the two.
+
+## Main statements
+
+* `ITree.toResumptionWithTau_bind`: the encoding commutes with `bind`, silent steps included.
+* `ITree.toResumptionWithTau_toITree`: on the embedding of a resumption without silent steps, the
+  encoding only reindexes the queries into the `P` summand.
 -/
 
 @[expose] public section

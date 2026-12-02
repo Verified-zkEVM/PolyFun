@@ -9,21 +9,29 @@ public import PolyFun.ITree.Sim.Defs
 
 /-! # State events
 
-A standard event signature for stateful computations. The polynomial functor
-`StateE σ` has two events:
+This file gives the standard event signature for stateful computations, and an interpreter that
+answers the state events by threading a state through the tree. A tree over `StateE σ + E` reads
+and writes a state of type `σ` and makes the other calls of `E`.
 
-* `get` — returns the current state of type `σ`.
-* `put s` — replaces the current state with `s`, returning `PUnit`.
+## Main definitions
 
-`interpState` eliminates state events from a tree over `StateE σ + E`,
-threading an initial state through the computation and leaving every external
-`E`-event visible. `runState` is its conventional runner alias. Both use a
-direct productive corecursor, so their computation rules are exact equalities
-rather than merely weak bisimulations.
+* `ITree.StateE`: the polynomial functor with two events: `get`, answered by the current state
+  of type `σ`, and `put s`, which replaces the state with `s` and is answered by `PUnit`.
+* `ITree.StateE.get`, `ITree.StateE.put`: the trees that issue one `get` or one `put` event.
+* `ITree.interpState`: eliminates state events from a tree over `StateE σ + E`, starting from an
+  initial state. It returns the final state with the result, turns each state operation into
+  one silent step, and leaves every external `E`-event visible.
+* `ITree.runState`: the conventional runner name for `ITree.interpState`.
 
-Rocq references:
+## Implementation notes
 
-* `Events/State.v` — `stateE`, `interp_state`, `run_state`.
+Because `ITree.interpState` and `ITree.runState` use a direct productive corecursor, their
+computation rules are exact equalities rather than weak bisimulations.
+
+## References
+
+The Rocq Interaction Trees library defines `stateE`, `interp_state` and `run_state` in
+`Events/State.v`.
 -/
 
 @[expose] public section
@@ -42,8 +50,8 @@ inductive StateE.Shape (σ : Type uσ) : Type uσ where
 
 /-- State events over a state space `σ : Type u`. The answer types are:
 
-* for `get` — `σ` (the value read);
-* for `put _` — `PUnit` (the unit return of an assignment).
+* for `get`, `σ` (the value read);
+* for `put _`, `PUnit` (the unit return of an assignment).
 -/
 @[reducible]
 def StateE (σ : Type uσ) : PFunctor.{uσ, uσ} where

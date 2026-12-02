@@ -13,12 +13,27 @@ public import PolyFun.PFunctor.Resumption.WellFounded
 /-!
 # Finite free programs as interaction trees
 
-The canonical embedding of a free polynomial program into an interaction
-tree factors through resumptions. Its image contains no silent steps and its
-underlying resumption is well-founded. Free handlers map pointwise to ITree
-handlers, and interpreting a finite program commutes with ITree simulation up
-to weak bisimulation, accounting exactly for the productivity steps inserted
-by `ITree.simulate`.
+A finite free program `PFunctor.FreeM E α` embeds into `ITree E α` as a tree without silent steps.
+The embedding factors through resumptions, and the trees it reaches are exactly the embeddings of
+well-founded resumptions. Free handlers map pointwise to interaction-tree handlers. Interpreting a
+finite program through a free handler and then embedding it agrees with `ITree.simulate` through
+the embedded handler, up to weak bisimulation, which hides the silent steps that
+`ITree.simulate` inserts.
+
+## Main definitions
+
+* `PFunctor.FreeM.toITree`: the embedding of a finite program as a tree without silent steps.
+* `PFunctor.FreeM.toITreeHom`: the embedding as a monad homomorphism.
+* `ITree.Handler.ofFree`: a handler with finite-program answers, read as an interaction-tree
+  handler.
+
+## Main statements
+
+* `PFunctor.FreeM.toITree_injective`: the embedding is injective.
+* `PFunctor.FreeM.exists_toITree_iff`: a tree is the embedding of a finite program if and only if
+  it is the embedding of a well-founded resumption.
+* `PFunctor.FreeM.toITree_liftM_weakBisim`: interpreting through a free handler commutes with
+  the embedding, up to weak bisimulation.
 -/
 
 @[expose] public section

@@ -13,19 +13,20 @@ public import PolyFun.ITree.Bisim.Bind
 
 `ITree.CanReturn t r` holds when some finite run of `t` returns `r`. Such a run is a path through
 silent steps, and through queries at any answers, that ends at the leaf `pure r`. A diverging run
-returns nothing, so `ITree.diverge` has no possible output (`ITree.not_canReturn_diverge`).
+returns nothing. In particular, `ITree.diverge` has no possible output
+(`ITree.not_canReturn_diverge`).
 
 `ITree.attach` refines every leaf with the proof that it is a possible output, by corecursion. With
-it, interaction trees carry `MonadAttach` and `ExactMonadAttach` instances. So the support judgments
-of `PolyFun.Control.Monad.Support` (`MonadAttach.AllOutputs`, `MonadAttach.SomeOutput`), and the
-readings built on them, apply to interaction trees.
+it, interaction trees carry `MonadAttach` and `ExactMonadAttach` instances. Through these
+instances, the support judgments of `PolyFun.Control.Monad.Support` (`MonadAttach.AllOutputs`,
+`MonadAttach.SomeOutput`), and the readings built on them, apply to interaction trees.
 
 ## Main definitions
 
 * `ITree.CanReturn`: the possible outputs of a tree.
 * `ITree.attach`: a tree whose leaves carry the proof that they are possible outputs.
 
-## Main results
+## Main statements
 
 * `ITree.canReturn_pure_iff`, `ITree.canReturn_step_iff`, `ITree.canReturn_query_iff`,
   `ITree.not_canReturn_diverge` and `ITree.canReturn_bind_iff`: the possible outputs of each
@@ -70,6 +71,7 @@ theorem of_query {a : F.A} {k : F.B a → ITree F α} {r : α} (b : F.B a) (h : 
 
 end CanReturn
 
+/-- A return leaf has exactly its label as a possible output. -/
 @[simp] theorem canReturn_pure_iff {r a : α} : CanReturn (pure (F := F) r) a ↔ a = r := by
   refine ⟨fun h => ?_, fun h => h ▸ .of_pure r⟩
   cases h with
@@ -77,6 +79,7 @@ end CanReturn
   | step h => rw [shape'_pure] at h; cases h
   | query h => rw [shape'_pure] at h; cases h
 
+/-- A silent step preserves the possible outputs of its continuation. -/
 @[simp] theorem canReturn_step_iff {t : ITree F α} {r : α} :
     CanReturn (step t) r ↔ CanReturn t r := by
   refine ⟨fun h => ?_, .of_step⟩
@@ -85,6 +88,7 @@ end CanReturn
   | step h hr => rw [shape'_step] at h; cases h; exact hr
   | query h => rw [shape'_step] at h; cases h
 
+/-- A query can return a value exactly when some answer branch can return it. -/
 @[simp] theorem canReturn_query_iff {a : F.A} {k : F.B a → ITree F α} {r : α} :
     CanReturn (query a k) r ↔ ∃ b, CanReturn (k b) r := by
   refine ⟨fun h => ?_, fun ⟨b, hb⟩ => .of_query b hb⟩
