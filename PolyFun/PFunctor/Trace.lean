@@ -35,8 +35,7 @@ together with the abstract `Control.Trace` machinery from
 Reading `Trace P X` as "for each input `x : X`, the finite, ordered list of
 `P`-events that get emitted on the boundary": this is precisely the boundary
 shape of a stateless effectful Mealy machine in the `List`-Writer Kleisli
-category.  Stateful executors (e.g. running over an `OracleComp`) are handled
-separately in `VCVio/OracleComp/QueryTracking/`.
+category.
 
 The canonical user inside this repository is `BoundaryAction.emit` in
 `PolyFun/Interaction/Open/OpenProcess.lean`, where `Trace Δ.Out X` records the
@@ -53,8 +52,8 @@ appropriate boundary morphisms.
   categories*.
 * Hancock, Setzer — *Interactive programs and weakly final coalgebras in
   dependent type theory*.
-* Spivak, Niu — *Polynomial Functors: A Mathematical Theory of Interaction*,
-  arXiv:2312.00990.
+* Niu and Spivak, *Polynomial Functors: A Mathematical Theory of Interaction*
+  ([NS24] in `REFERENCES.md`).
 -/
 
 @[expose] public section

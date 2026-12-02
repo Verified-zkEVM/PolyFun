@@ -119,8 +119,8 @@ almost-everywhere measurable family of probability measures and its answer measu
 probability measure.
 
 This is the continuous composition boundary. For discrete answer types the measurability
-hypothesis is automatic; for genuinely continuous answers it is precisely the obligation a
-Mathlib `Kernel` represents. -/
+hypothesis is automatic. For continuous answers it asks for almost-everywhere measurability, which
+is weaker than the measurability that a Mathlib `Kernel` carries. -/
 theorem isProbabilityMeasure_measureFold_liftBind [MeasurableSpace α] (a : P.A)
     [IsProbabilityMeasure (μ a)] (cont : P.B a → FreeM P α)
     (hMeasurable : AEMeasurable (fun b => measureFold μ (cont b)) (μ a))

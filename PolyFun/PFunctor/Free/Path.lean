@@ -29,11 +29,15 @@ below isolate the branch-object pattern of such a tree:
 
 ## Equation conventions
 
-Each recursive definition below comes with its two constructor equations. The `_pure` equation is
-tagged `@[simp]`. The `_liftBind` equation states the constructor spelling `FreeM.liftBind a rest`
-produced by pattern matching and `induction`, and is deliberately not `@[simp]`: `simp` first
-rewrites a node to its normal form `(FreeM.lift a).bind rest` via `FreeM.liftBind_eq`, so such a
-left-hand side would never match. Use the `_liftBind` equations with `rw`.
+The recursive definitions `FreeM.output`, `FreeM.outputAlong`, `FreeM.projectPathAlong`,
+`FreeM.collapseUnit`, `FreeM.append`, `FreeM.Path.ofHandler`, `FreeM.Path.pullMap`,
+`FreeM.Path.pullMapLens`, `FreeM.PathAlong.toMapLensPath` and `FreeM.PathAlong.ofMapLensPath`
+come with their two constructor equations. `FreeM.Path.append` and `FreeM.Path.packAppend` have
+only the `_pure` equation. The `_pure` equation is tagged `@[simp]`. The `_liftBind` equation
+states the constructor spelling `FreeM.liftBind a rest` produced by pattern matching and
+`induction`. It is deliberately not `@[simp]`: `simp` first rewrites a node to its normal form
+`(FreeM.lift a).bind rest` via `FreeM.liftBind_eq`, after which such a left-hand side would never
+match. Use the `_liftBind` equations with `rw`.
 
 The `head_mk` and `tail_mk` lemmas carry `no_index` on their path argument, because its hidden
 sigma type reduces once the polynomial is concrete and `simp` must not key on the reduced form.

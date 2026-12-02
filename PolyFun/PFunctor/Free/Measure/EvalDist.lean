@@ -18,13 +18,12 @@ of `PFunctor.FreeM P`, so `evalDist`, `prEvent` and `prFail` read it.
 
 The instances name the universe of the results, `FreeM.{w, uA, u} P`, independently of the
 universes of the operations and answers. A program over answers in `Type 1` therefore has a
-measure semantics at results in `Type`, which `prEvent` needs. A downstream instance at fixed
-universes must name its universes in the same way, as VCVio's `OracleComp.{u, v, v} spec` does;
-otherwise proofs that mix `prEvent` at two universes can fail to unify.
+measure semantics at results in `Type`, which `prEvent` needs. An instance at fixed universes
+for a monad that unfolds to `FreeM` must name its universes in the same way. Otherwise proofs that
+mix `prEvent` at two universes can fail to unify.
 
-The instances have priority 20, below the default, as in VCVio, so that an instance for a monad
-that unfolds to `FreeM`, such as VCVio's semantics of oracle computations at priority 30, takes
-precedence over the generic fold.
+The instances have priority 20, below the default, which lets an instance for a monad that
+unfolds to `FreeM` take precedence over the generic fold.
 
 The pure law holds for arbitrary answer spaces. Over discrete answer spaces the semantics is
 lawful and lossless.

@@ -35,10 +35,10 @@ recursively over each child. It is `Displayed.Over` at the corresponding
 `Over.Algebra`.
 
 The bridge `equivOver` packages a decoration of an extended context
-`Γ.extend A` as a base decoration plus one `Over` layer.
+`Decoration.Context.extend Γ A` as a base decoration plus one `Over` layer.
 
-This is the FreeM-generic substrate; protocol-flavored aliases (e.g. for
-`Spec`) live downstream.
+This file works over any `FreeM P α`. `Interaction.TypeTree.Decoration`, in
+`PolyFun/Interaction/Basic/Decoration.lean`, specializes `Decoration` to `TypeTree`.
 -/
 
 @[expose] public section

@@ -38,9 +38,8 @@ registered `scoped` in the scope of its reading. `Spec.bind` holds for every int
 `FreeM P`, and `Spec.lift_ofHandler` and `Spec.lift_upper` are stated against the construction
 they read, for all its parameters; these three are registered globally.
 
-The instances are scoped because downstream libraries register their own core interpretations
-on reducible unfoldings of `FreeM` (oracle computations, for one); a global instance here would
-race those registrations.
+The instances are scoped because a monad that unfolds reducibly to `FreeM` may register its own
+core interpretation, and a global instance here would compete with it.
 -/
 
 @[expose] public section
