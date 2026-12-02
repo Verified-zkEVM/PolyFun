@@ -48,7 +48,8 @@ independent universes, so the lens equivalence stays the general notion of isomo
 * `PFunctor.LensCat.instCartesianMonoidalCategory`: the cartesian monoidal structure on
   `LensCat`.
 * `PFunctor.TensorCat.instSymmetricCategory`, `PFunctor.TensorCat.instMonoidalClosed`: the
-  symmetric monoidal structure of `⊗` and its internal hom.
+  symmetric monoidal structure of `⊗` and its internal hom. The internal hom is given only
+  for polynomials whose positions and directions share one universe.
 * `PFunctor.CompCat.instMonoidalCategory`: the monoidal structure of `◃`.
 
 ## References

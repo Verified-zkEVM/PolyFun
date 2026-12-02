@@ -30,8 +30,9 @@ self-monomial `S y^S` ([NS24], Examples 6.44 and 7.19). It is the contractible g
 the state set `S`. Its comultiplication is the transition lens `Lens.fixState`
 (`δ = (id, tgt, run)`), and its counit is the stay-put self-loop. `comulN`
 packages the canonical `n`-fold comultiplication `δ^{(n)} : c ⇆ c^{◃n}`
-([NS24], Proposition 7.20). Applied to the state comonoid, it gives the `n`-step run of a
-dynamical system (`PFunctor.DynSystem.nStep`).
+([NS24], Proposition 7.20). The `n`-step run of a dynamical system,
+`PFunctor.DynSystem.nStep`, is the state comonoid's `comulN` followed by the `n`-fold
+composition power of the system's lens.
 
 ## Main definitions
 
@@ -204,8 +205,9 @@ recursively by `δ^{(0)} = ε` and `δ^{(n+1)} = (id ◃ δ^{(n)}) ∘ δ`. Niu�
 Prop 7.20 recurses on the other factor, `δ^{(n+1)} = (δ^{(n)} ◃ id) ∘ δ`; the two
 agree by the canonicity of Prop 7.20(d), that every bracketing of the `n`-fold
 comultiplication agrees, which is not proved here. Only the definitional
-unfolders `comulN_zero` / `comulN_succ` are. Applied to the state comonoid, it gives the
-`n`-step run `PFunctor.DynSystem.nStep`. -/
+unfolders `comulN_zero` / `comulN_succ` are. For the state comonoid, following it with the
+`n`-fold composition power of a system's lens gives the `n`-step run
+`PFunctor.DynSystem.nStep`. -/
 def comulN (C : Comonoid.{uA, uB}) : (n : ℕ) → Lens C.carrier (compNth C.carrier n)
   | 0 => C.counit
   | n + 1 => (Lens.id C.carrier ◃ₗ C.comulN n) ∘ₗ C.comul

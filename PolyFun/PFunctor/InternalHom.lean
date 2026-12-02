@@ -14,7 +14,8 @@ Following Niu and Spivak [NS24] (§4.5, Exercise 4.78), the tensor (parallel / D
 product `⊗` on `PFunctor` is closed: for each `q` the functor `- ⊗ q` has a right adjoint
 `ihom q -`, the **internal hom** `[q, r]`. Its positions are exactly the lenses `q ⇆ r`, and a
 direction at a lens `f` is a `q`-position together with an `r`-direction over its
-image:
+image. The categorical form of this adjunction, `PFunctor.TensorCat.instMonoidalClosed`,
+needs positions and directions in one universe.
 
 * `(ihom q r).A := Lens q r`;
 * `(ihom q r).B f := Σ j : q.A, r.B (f.toFunA j)`.

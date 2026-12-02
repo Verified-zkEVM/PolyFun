@@ -10,15 +10,15 @@ public import PolyFun.PFunctor.Lens.Basic
 /-!
 # Cartesian exponential transposes for `Poly`
 
-The category of polynomial functors is cartesian closed: lenses `p * q ⇆ r` correspond to lenses
-`p ⇆ exp r q`. This file constructs the evaluation lens and the transposes in both directions,
-and proves that the transposes are inverse to each other. It follows Niu and Spivak [NS24],
-Theorem 5.31 and Exercise 5.32. Use these transposes to move a lens out of a cartesian product
-into a lens into an exponential, and back.
+When positions and directions share a universe, the category of polynomial functors is
+cartesian closed: lenses `p * q ⇆ r` correspond to lenses `p ⇆ exp r q`. This file constructs the
+evaluation lens and the transposes in both directions, and proves that the transposes are inverse to
+each other. It follows Niu and Spivak [NS24], Theorem 5.31 and Exercise 5.32. Use these transposes
+to move a lens out of a cartesian product into a lens into an exponential, and back.
 
 The exponential is `PFunctor.exp`, defined in `PolyFun/PFunctor/Basic.lean`, namely
-`exp r q = ∏_{a : q.A} r ◃ (y + C (q.B a))`. This is the **cartesian** exponential: it is the
-right adjoint to the categorical product functor `- * q`.
+`exp r q = ∏_{a : q.A} r ◃ (y + C (q.B a))`. This is the **cartesian** exponential: within one
+universe it is the right adjoint to the categorical product functor `- * q`.
 
 Do not confuse it with the internal hom of the tensor (Dirichlet) product `⊗`, `PFunctor.ihom` in
 `PolyFun/PFunctor/InternalHom.lean`. The two closures answer different universal properties. The
@@ -41,9 +41,9 @@ are in `PFunctor.Lens`.
 
 ## Implementation notes
 
-All three of `p`, `q`, `r` live in a single universe `PFunctor.{uA, uB}`, since
-`exp` requires its two arguments in a common universe and the adjunction is
-stated within the one category `Poly.{uA, uB}`.
+`PFunctor.exp` takes `r` and `q` in a common universe pair. The transposes use that same
+pair `{uA, uB}` for `p`. The exponential uses `{max uA uB, max uA uB}`, and the transposes
+use lenses across these pairs.
 
 ## References
 

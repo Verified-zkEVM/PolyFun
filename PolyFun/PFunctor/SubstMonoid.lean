@@ -14,8 +14,8 @@ public import Mathlib.CategoryTheory.Category.Basic
 A `PFunctor.SubstMonoid` is a monoid object in the composition-monoidal category `(Poly, ◃, y)`:
 a polynomial `p`, a unit lens `y ⇆ p`, and a multiplication lens `p ◃ p ⇆ p` that satisfy the
 two unit laws and associativity. Under polynomial extension, every substitution monoid induces a
-monad on `Type`. Substitution monoid homomorphisms are lenses that preserve the unit and the
-multiplication, and they form a category under lens composition.
+lawful monad on the types in its direction universe. Substitution monoid homomorphisms are lenses
+that preserve the unit and the multiplication, and they form a category under lens composition.
 
 ## Main definitions
 

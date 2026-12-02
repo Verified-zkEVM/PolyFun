@@ -47,7 +47,7 @@ with explicit positions and directions and an equivalence of extensions.
   naturality `sigmaAdj_comp_sigmaMap`, `sigmaAdj_comp_left`, `piAdj_comp_pbMap`,
   `piAdj_comp_left`.
 * `PFunctor.Slice.ofMapObjEquiv`: `P_f X ≃ Σ_{A → 1} Π_f (B → 1)* X`.
-* `PFunctor.Slice.equivOfMapFst`: every `PFunctor` is `P_f` of its total projection.
+* `PFunctor.Slice.equivOfMapFst`: every `PFunctor.{u, u}` is `P_f` of its total projection.
 * `PFunctor.Slice.distribEquiv`, `PFunctor.Slice.distribEquiv_natural`: the distributive law.
 * `IPFunctor.objEquivSigmaPiPb`: the extension of an indexed polynomial is `Σ_t Π_p s*`.
 * `PFunctor.sigmaObjEquiv`, `PFunctor.piObjEquiv`: the extension of the indexed sum and

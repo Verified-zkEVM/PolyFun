@@ -18,8 +18,9 @@ at each position in order and fails once a position runs out.
 `takeAt` and `setAt` are the two ways to rewind a run. `takeAt` truncates the list at a position
 and discards everything past the cut, and a rerun must then receive new answers there. `setAt`
 substitutes a single answer in place, and a rerun then sees the same supply except for that one
-answer. The two agree on runs: substituting the `n`-th answer gives the same run as truncating
-before it and appending the new answer.
+answer. The two agree on successful runs. Suppose `n` is in range and the run succeeds after
+truncating before the `n`-th answer and appending the new one. Then substituting the `n`-th
+answer gives the same result, and the remaining supply also keeps the original tail.
 
 ## Main definitions
 
@@ -30,12 +31,13 @@ before it and appending the new answer.
 
 ## Main statements
 
-* `PFunctor.Supply.run_addValues`: a run reads only a prefix of each position's list, and
-  answers appended after it do not change the result.
-* `PFunctor.Supply.setAt_eq_addValues_drop`: substitution factors as truncation, appending the
-  new answer, and restoring the discarded tail.
-* `PFunctor.Supply.run_setAt_eq_run_takeAt_addValues`: substituting the `n`-th answer and
-  rewinding to it give the same run.
+* `PFunctor.Supply.run_addValues`: appending answers to a supply on which a run succeeds
+  preserves its result and appends the same answers to the remainder.
+* `PFunctor.Supply.setAt_eq_addValues_drop`: replacing an in-range answer is truncation before
+  that answer, followed by appending the replacement and restoring the original tail.
+* `PFunctor.Supply.run_setAt_eq_run_takeAt_addValues`: if a run succeeds after truncating
+  at an in-range index and appending the replacement, the in-place substitution gives the same
+  result and restores the original tail in the remainder.
 -/
 
 @[expose] public section
@@ -206,9 +208,8 @@ private lemma addValues_update_of_ne (s : Supply P) {a b : P.A} (hb : b ≠ a)
       · subst hc'; simp [hc]
       · simp [hc, hc']
 
-/-- **Answers past what a run reads are invisible to it.** A run consumes a prefix of each
-position's list, so appending more answers changes neither the result nor the unconsumed remainder
-apart from the appended tail. -/
+/-- Appending answers at one position preserves the result of a successful run and appends
+those answers to its remaining supply at that position. -/
 theorem run_addValues : ∀ (program : FreeM P α) {s : Supply P} {a : P.A} (us : List (P.B a))
     {x : α} {s' : Supply P}, run program s = some (x, s') →
       run program (s.addValues us) = some (x, s'.addValues us)
@@ -234,9 +235,9 @@ theorem run_addValues : ∀ (program : FreeM P α) {s : Supply P} {a : P.A} (us 
             rw [run_liftBind_of_cons next hcons, addValues_update_of_ne s hb vs us]
             exact run_addValues (next v) us h
 
-/-- **Substituting and rewinding agree on runs.** Substituting the `n`-th answer at `a` and
-rewinding to that point before supplying `u` present the same answers to the program, because the
-answers after the substituted one are past what the run consumes. -/
+/-- Suppose `n` is in range at position `a` and the run succeeds with the list truncated at `n`
+and extended by `u`. Replacing the answer at index `n` by `u` in the original list gives the
+same result. The remaining supply at `a` also includes the original tail after index `n`. -/
 theorem run_setAt_eq_run_takeAt_addValues (program : FreeM P α) (s : Supply P) (a : P.A) {n : ℕ}
     (u : P.B a) (hn : n < (s a).length) {x : α} {s' : Supply P}
     (h : run program ((s.takeAt a n).addValues [u]) = some (x, s')) :

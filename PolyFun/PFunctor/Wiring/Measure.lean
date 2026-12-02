@@ -15,8 +15,9 @@ public import PolyFun.PFunctor.Wiring
 `PFunctor.Wiring.runKernel` interprets a `PFunctor.Wiring` through its universal free handler,
 running the result against external services given as kernels on a shared state space `S`.
 The box law identifies this with interpreting the children first and supplying their kernels to
-the box implementation. Every wire uses the same private state space and the same state value.
-Two references to one external service therefore see the same shared state.
+the box implementation. Every wire uses the same state space `S`, and each service call
+receives the state returned by the call before it. Two references to one external service
+therefore share state.
 
 ## Main definitions
 
@@ -25,7 +26,8 @@ Two references to one external service therefore see the same shared state.
 ## Main statements
 
 * `PFunctor.Wiring.runKernel_eq`: `runKernel` is `FreeM.runKernel` applied to `Wiring.eval`.
-* `PFunctor.Wiring.runKernel_box`: a box can be interpreted after its children.
+* `PFunctor.Wiring.runKernel_box`: a box can be interpreted after its children, when the
+  answer types of its ports are countable with measurable singletons.
 -/
 
 public section

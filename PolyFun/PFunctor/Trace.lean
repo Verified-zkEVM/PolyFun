@@ -40,7 +40,7 @@ writer monad.
 
 ## References
 
-* Bonchi, Di Lavore and Román, *Effectful Mealy machines and Kleisli categories*.
+* Bonchi, Di Lavore and Román, *Effectful Mealy Machines: Bisimulation and Trace*.
 * Hancock and Setzer, *Interactive programs and weakly final coalgebras in dependent type
   theory*.
 * Niu and Spivak [NS24]; see `REFERENCES.md`.
@@ -368,8 +368,8 @@ theorem mapPartial_none (t : Trace P X) : mapPartial (Q := Q) (fun _ => none) t 
 
 /-! ### Trivial-trace lemmas
 
-The unit trace `1 : Trace P X = fun _ => 1` is annihilated by all relabel /
-filter operations. -/
+Relabelling or filtering the unit trace gives the unit trace. At every input the unit trace
+emits the empty list. -/
 
 @[simp] theorem mapPartial_one (f : Idx P → Option (Idx Q)) :
     mapPartial f (1 : Trace P X) = 1 := rfl

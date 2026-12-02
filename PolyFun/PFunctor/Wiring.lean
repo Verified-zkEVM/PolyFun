@@ -11,7 +11,7 @@ public import PolyFun.PFunctor.Display.Handler.Sigma
 /-!
 # Recursive wiring of polynomial handlers
 
-`PFunctor.Wiring` is a finite, recursively nested wiring syntax. An `input` exposes one
+`PFunctor.Wiring` is a well-founded, recursively nested wiring syntax. An `input` exposes one
 external interface. A `box` expands an output interface through a box implementation and
 recursively wires every interface in that box's arity. `PFunctor.Wiring.eval` folds a wiring to
 a free handler, and `PFunctor.Wiring.evalDisplayed` folds the corresponding display witnesses in

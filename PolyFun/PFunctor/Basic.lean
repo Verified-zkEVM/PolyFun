@@ -229,7 +229,8 @@ protected def ulift (P : PFunctor.{uA, uB}) : PFunctor.{max uA vA, max uB vB} :=
 end ULift
 
 /-- The cartesian exponential `P ^ Q`, the product over the positions `a` of `Q` of
-`P ◃ (y + C (Q.B a))`. Lenses `R * Q ⇆ P` correspond to lenses `R ⇆ P ^ Q`
+`P ◃ (y + C (Q.B a))`. When `R`, `Q` and `P` share a universe pair, lenses `R * Q ⇆ P`
+correspond to lenses `R ⇆ P ^ Q`
 (`PFunctor.CartesianClosed.curryEquiv`, in `PolyFun/PFunctor/CartesianClosed.lean`). It is not
 the internal hom of the tensor product `⊗`, which is `PFunctor.ihom`. -/
 def exp (P Q : PFunctor.{uA, uB}) : PFunctor.{max uA uB, max uA uB} :=

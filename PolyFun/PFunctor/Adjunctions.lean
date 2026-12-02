@@ -13,8 +13,9 @@ public import PolyFun.PFunctor.Lens.Basic
 This file computes the lenses out of, or into, the distinguished polynomial functors `0`, `1`,
 `y`, a constant `C A` and a linear `linear A`. Each hom-set is equivalent to a concrete type: a
 singleton, the positions of `p`, a map of positions, or a map of positions with a section. These
-equivalences are the hom-set isomorphisms of Niu and Spivak [NS24], §5.1. They witness the adjoint
+equivalences are cases of the hom-set isomorphisms of Niu and Spivak [NS24], §5.1, for the adjoint
 quadruple `linear ⊣ (−)(1) ⊣ C ⊣ (−)(0)` and its refinement by sections and principal monomials.
+The file gives the `(−)(1) ⊣ C` isomorphism in full and the other two only at special cases.
 Use them to replace a lens by the data that determines it.
 
 The last section proves the tensor-gluing universal property ([NS24], Proposition 5.49). A lens

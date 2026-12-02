@@ -12,7 +12,8 @@ public import PolyFun.Control.Monad.Hom
 # Extensions of substitution monoids
 
 The unit and multiplication of a substitution monoid `M` equip the extension of its carrier,
-`M.carrier.Obj α`, with a lawful monad. Each lens acts on extensions through
+`M.carrier.Obj α` for `α` in the direction universe, with a lawful monad. Each lens acts on
+extensions through
 `PFunctor.Lens.mapObj`, which turns the unit and multiplication lenses into `pure` and `bind`.
 This file connects monoid objects for polynomial substitution with ordinary monads on types.
 

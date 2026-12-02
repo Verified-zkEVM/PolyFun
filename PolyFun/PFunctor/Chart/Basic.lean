@@ -331,7 +331,7 @@ def piMap {I : Type v} {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{
 
 /-! ### Action on indices
 
-A chart `φ : P → Q` acts on `Idx P = Σ a : P.A, P.B a` by sending
+A chart `φ : Chart P Q` acts on `Idx P = Σ a : P.A, P.B a` by sending
 `⟨a, b⟩ ↦ ⟨φ.toFunA a, φ.toFunB a b⟩`. `PFunctor.Trace.mapChart`, in
 `PolyFun/PFunctor/Trace.lean`, applies it to every event of a trace. -/
 
