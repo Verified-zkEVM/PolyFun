@@ -15,9 +15,9 @@ Following Niu–Spivak, *Polynomial Functors: A Mathematical Theory of Interacti
 factorization of a lens and proves the corresponding lifting law. The two
 classes are:
 
-* **cartesian** lenses — every backward fiber `toFunB a` is a bijection
-  (already `PFunctor.Lens.IsCartesian`); and
-* **vertical** lenses — the forward map on positions `toFunA` is a bijection
+* **cartesian** lenses: every backward fiber `toFunB a` is a bijection
+  (`PFunctor.Lens.IsCartesian`, in `Lens/Cartesian.lean`); and
+* **vertical** lenses: the forward map on positions `toFunA` is a bijection
   (`IsVertical`).
 
 Every lens `l : Lens P Q` factors as a vertical lens followed by a cartesian
@@ -44,8 +44,28 @@ commutative square whose left edge is vertical and whose right edge is
 cartesian.  Thus the two classes are orthogonal, not merely complementary
 classes through which every lens happens to factor.
 
-The downstream consumer is the `LawfulSubSpec` theory in VCVio, where the
-cartesian leg is the probability-preserving part of a sub-spec embedding.
+## Main definitions
+
+* `PFunctor.Lens.IsVertical`: the class of lenses whose position map is a bijection.
+* `PFunctor.Lens.factorMid`, `PFunctor.Lens.factorVert`, `PFunctor.Lens.factorCart`: the middle
+  object and the two legs of the factorization.
+* `PFunctor.Lens.DiagonalFiller`: a diagonal filler of a commutative square of lenses.
+* `PFunctor.Lens.verticalCartesianDiagonal`, `PFunctor.Lens.verticalCartesianFiller`: the
+  diagonal of a square with vertical left edge and cartesian right edge.
+* `PFunctor.Lens.equivOfVerticalCartesian`: a vertical and cartesian lens as a lens
+  equivalence.
+
+## Main statements
+
+* `PFunctor.Lens.factorCart_comp_factorVert`: the two legs compose to the original lens.
+* `PFunctor.Lens.verticalCartesianDiagonal_unique`: the diagonal filler is unique.
+* `PFunctor.Lens.exists_equiv_toLens_iff`: a lens is the forward lens of a lens equivalence
+  exactly when it is vertical and cartesian.
+* `PFunctor.Lens.IsCartesian.compMap`: cartesian lenses are closed under `◃ₗ`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -71,6 +91,7 @@ namespace IsVertical
 instance id (P : PFunctor.{uA, uB}) : (Lens.id P).IsVertical where
   bijective := Function.bijective_id
 
+/-- The composite of two vertical lenses is vertical. -/
 theorem comp {l₁ : Lens Q R} {l₂ : Lens P Q}
     (h₁ : l₁.IsVertical) (h₂ : l₂.IsVertical) : (l₁ ∘ₗ l₂).IsVertical where
   bijective := h₁.bijective.comp h₂.bijective
@@ -525,6 +546,7 @@ noncomputable def equivOfVerticalCartesian (l : Lens P Q)
     { equivA := _root_.Equiv.ofBijective l.toFunA hv.bijective
       equivB := fun a => (_root_.Equiv.ofBijective (l.toFunB a) (hc.bijective a)).symm }
 
+/-- The forward lens of `equivOfVerticalCartesian l hv hc` is `l`. -/
 @[simp] theorem equivOfVerticalCartesian_toLens (l : Lens P Q)
     (hv : l.IsVertical) (hc : l.IsCartesian) :
     (equivOfVerticalCartesian l hv hc).toLens = l := by

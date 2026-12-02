@@ -12,8 +12,8 @@ public import PolyFun.PFunctor.Handler.Sum
 /-!
 # Combinators for stateful handlers
 
-Stateful handlers `Handler.Stateful m S P` (transparently `Handler (StateT S m) P`) compose in
-the ways an effect stack composes:
+Stateful handlers `Handler.Stateful m S P`, an abbreviation for `Handler (StateT S m) P`,
+compose in the ways an effect stack composes:
 
 * `mapBase` interprets the base free monad of a stateful handler through an outer handler, so a
   handler answering in `StateT S (FreeM Q)` becomes one answering in `StateT S m`;
@@ -26,8 +26,29 @@ the ways an effect stack composes:
 
 The run laws relate `Stateful.run` through each combinator to the runs of its parts. Their
 common core is `run_map_eq_of_apply_map_eq`: a state projection that commutes with every
-single request commutes with every run. Support-based invariant variants (a projection that
-only agrees on reachable states) belong to the layer that supplies the support semantics.
+single request commutes with every run. The variant with an invariant on reachable states,
+`Stateful.IsProjection.run_eq`, is in `PolyFun/PFunctor/Handler/Stateful/Projection.lean`.
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.mapBase`: interpret the base free monad through an outer handler.
+* `PFunctor.Handler.Stateful.sum`: two stateful handlers on `P + Q` with a product state.
+* `PFunctor.Handler.Stateful.sigma`: a family of stateful handlers on `PFunctor.sigma P` with a
+  dependent product state.
+* `PFunctor.Handler.Stateful.flatten`: a handler over a stateful base as one product state.
+* `PFunctor.Handler.Stateful.extend`, `PFunctor.Handler.Stateful.extendLeft`: add a passive
+  auxiliary state component.
+* `PFunctor.Handler.Stateful.fixSnd`: fix one state component and project it away.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.run_map_eq_of_apply_map_eq`: a state projection that commutes with
+  every request commutes with every run.
+* `PFunctor.Handler.Stateful.run_mapBase`: running through `mapBase` runs the inner handler, then
+  interprets the result through the outer one.
+* `PFunctor.Handler.Stateful.run_flatten`: running through a flattened handler is running the
+  nested handler.
+* `PFunctor.Handler.Stateful.run_extend_map_fst`: the auxiliary component is passive.
 -/
 
 @[expose] public section

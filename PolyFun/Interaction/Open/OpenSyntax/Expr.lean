@@ -18,20 +18,31 @@ This module defines `Expr`, the initial (quotiented) free model of
 `Expr Atom Δ` is the quotient of the raw syntax tree `Raw Atom Δ` by the
 equivalence relation `Raw.Equiv`, which identifies raw expressions that
 should be equal according to the `OpenTheory` equations (functoriality of
-`map`, naturality of `par`, `wire`, and `plug`).
+`map`, naturality of `par`, `wire`, and `plug`, and the monoidal, wiring,
+zig-zag and plug-factorization laws).
 
-The quotient construction yields a lawful `OpenTheory` instance by
-construction: each law holds because it is a constructor of `Raw.Equiv`.
+The quotient construction yields every class of the law hierarchy up to
+`OpenTheory.HasPlugWireFactor` by construction: each law holds because it is a
+constructor of `Raw.Equiv`.
 
 ## Main definitions
 
-* `Expr`: quotient of `Raw` by `Raw.Equiv`.
-* `Expr.mk`: canonical projection from `Raw` to `Expr`.
-* `Expr.map`, `Expr.par`, `Expr.wire`, `Expr.plug`: lifted operations.
-* `Expr.interpret`: interpretation into any lawful `OpenTheory`, lifted from
-  `Raw.interpret`.
-* `Expr.theory`: the free lawful `OpenTheory` over `Atom`.
-* `Expr.toInterp`: embedding into the tagless-final `Interp` model.
+* `Interaction.Open.OpenSyntax.Expr`: quotient of `Raw` by `Raw.Equiv`.
+* `Interaction.Open.OpenSyntax.Expr.mk`: canonical projection from `Raw` to `Expr`.
+* `Interaction.Open.OpenSyntax.Expr.map`, `Interaction.Open.OpenSyntax.Expr.par`,
+  `Interaction.Open.OpenSyntax.Expr.wire`, `Interaction.Open.OpenSyntax.Expr.plug`: lifted
+  operations.
+* `Interaction.Open.OpenSyntax.Expr.interpret`: interpretation into any
+  `OpenTheory.HasPlugWireFactor` theory, lifted from `Raw.interpret`.
+* `Interaction.Open.OpenSyntax.Expr.theory`: the free lawful `OpenTheory` over `Atom`.
+* `Interaction.Open.OpenSyntax.Expr.toInterp`: embedding into the tagless-final `Interp` model.
+
+## Main statements
+
+* `Interaction.Open.OpenSyntax.Expr.theory_eq_quotient`: `Expr.theory` is the generic quotient
+  of `Raw.theory` by `Raw.congruence`.
+* `Interaction.Open.OpenSyntax.Expr.hasPlugWireFactor`: `Expr.theory` satisfies the whole law
+  hierarchy strictly.
 -/
 
 public section
@@ -51,7 +62,7 @@ raw syntax tree, `Expr` satisfies `map_id`, `map_comp`, and the naturality
 laws, so it forms a lawful `OpenTheory`.
 
 For pattern matching on the underlying syntax, project to `Raw` via
-`Expr.liftOn` or work with `Raw` directly.
+`Quotient.liftOn` or work with `Raw` directly.
 -/
 @[expose]
 def Expr (Atom : PortBoundary → Type u) (Δ : PortBoundary) : Type (u + 1) :=
@@ -350,7 +361,7 @@ theorem theory_idWire {Atom : PortBoundary → Type u} (Γ : PortBoundary) :
 Embed a quotiented expression into the tagless-final representation.
 
 Well-defined on the quotient because equivalent raw expressions interpret the
-same way in every compact closed theory (which is exactly what `Interp.ext`
+same way in every `HasPlugWireFactor` theory (which is exactly what `Interp.ext`
 requires).
 -/
 @[expose]

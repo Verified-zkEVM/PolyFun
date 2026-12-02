@@ -21,6 +21,18 @@ move at a node and places the continuation in the monad recorded by that node.
 Use it directly with `StrategyOver` for whole-tree strategies and with
 `InteractionOver.run` through `Strategy.monadicInteraction` for execution in an
 ambient monad.
+
+## Main definitions
+
+* `Interaction.MonadDecoration`: a bundled monad at every node of a free tree.
+* `Interaction.MonadDecoration.constant`: the decoration with the same monad at every node.
+* `Interaction.MonadDecoration.Hom`: a lift from the source monad to the target monad at every
+  node.
+* `Interaction.TypeTree.MonadDecoration`: monad decorations of plain type trees.
+* `Interaction.TypeTree.Strategy.monadicSyntax`: one-player syntax that chooses a move and gives
+  the continuation in the monad of the node.
+* `Interaction.TypeTree.Strategy.monadicInteraction`: its execution law, which lifts each node
+  monad into an ambient monad.
 -/
 
 public section

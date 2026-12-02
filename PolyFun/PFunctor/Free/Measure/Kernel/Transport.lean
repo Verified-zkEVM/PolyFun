@@ -12,9 +12,20 @@ public import ToCslib.MeasureTheory.Measure.AEBind
 /-!
 # Transport of stateful polynomial kernels
 
-A measurable state observation that commutes with each local operation commutes with every
-adaptive polynomial program. The local equations need only hold on an almost-everywhere
-invariant. This supports projections from coupled private states to their two marginals.
+This file transports the kernel run `PFunctor.FreeM.runKernel` (defined in
+`PolyFun/PFunctor/Free/Measure/Kernel.lean`) along a map of states. A measurable state
+observation that commutes with each operation's kernel commutes with the run of every program,
+including programs whose later calls depend on earlier answers. The equations for each
+operation need only hold on an invariant that the initial state satisfies and that each
+operation preserves almost everywhere. For example, the state map can project to one
+component of a pair when the local equations hold for a handler on that component.
+
+## Main statements
+
+* `PFunctor.FreeM.runKernel_ae_invariant`: a measurable invariant that holds initially and that
+  each operation preserves almost everywhere holds almost everywhere in the final state.
+* `PFunctor.FreeM.map_runKernel_state`: a state observation that commutes with each operation's
+  kernel on the invariant commutes with the run from any state satisfying the invariant.
 -/
 
 public section

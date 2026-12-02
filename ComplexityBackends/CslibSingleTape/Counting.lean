@@ -16,26 +16,37 @@ public import Mathlib.Data.FinEnum
 
 This module supplies the machine-theoretic half of the counting separation for the single-tape
 backend: canonical `d`-state machines, state relabeling, determinism of runs, and the bound on how
-many canonical machines exist at a threshold size. The generic half, description measures with a
-finite cover, the diagonal argument, and the separation itself, lives in
-`PolyFun.Realizability.Quantitative.Counting`; `ComplexityBackends.CslibSingleTape.Description`
-instantiates it for this backend.
+many canonical machines exist at a threshold size. The generic half (description measures with a
+finite cover, the diagonal argument, and the separation itself) lives in
+`PolyFun.Realizability.Quantitative.Counting`. The module
+`ComplexityBackends.CslibSingleTape.Description` instantiates it for this backend.
 
-* **Canonical `d`-state machines** (`Cslib.Turing.SingleTapeTM.TMTable`): a transition table
-  `Fin d → Option Bool → Stmt Bool × Option (Fin d)` together with an initial state.
-  These are a `Fintype` with an explicit, provable cardinality
-  (`card_tmTable`, bounded by `Cslib.Turing.SingleTapeTM.B`), and `reify` packages one back
-  into a `SingleTapeTM Bool`. The `Fintype`/`DecidableEq` instances for the underlying
-  `Turing.Dir` and `SingleTapeTM.Stmt Bool` are supplied here.
-* **State normalization** (`exists_tmTable_of_card_le`): any
-  `SingleTapeTM Bool` with at most `d` states computes the same string function as
-  `reify` of some `TMTable d`.
-* **Determinism** (`Outputs_unique`, `PolyTimeComputable.outputs`): a halting run's output is
-  unique, and a polynomial-time witness outputs its function on every input.
-* **Counting** (`card_bitVec_fun`, `B_le`, `eventually_count_lt`): there are `2 ^ (2 ^ n)`
-  predicates on `BitVec n`, and the squared machine count at the threshold size `2 ^ (n / 4)`
-  stays below it eventually. Polynomial growth against that threshold is
-  `Polynomial.eventually_eval_le_two_pow_div_four` in `ToCslib.Algebra.PolynomialGrowth`.
+A canonical `d`-state machine is a transition table
+`Fin d → Option Bool → Stmt Bool × Option (Fin d)` together with an initial state. These tables
+form a `Fintype` with an explicit cardinality. This module supplies `Fintype` instances for
+`Turing.Dir` and `SingleTapeTM.Stmt Bool`, and `DecidableEq` for `SingleTapeTM.Stmt Bool`.
+
+## Main definitions
+
+- `Cslib.Turing.SingleTapeTM.TMTable`: the canonical `d`-state machines over `Bool`.
+- `Cslib.Turing.SingleTapeTM.B`: the number of canonical `d`-state machines, in closed form.
+- `Cslib.Turing.SingleTapeTM.reify`: the `SingleTapeTM Bool` on state space `Fin d` given by a
+  table.
+
+## Main statements
+
+- `Cslib.Turing.SingleTapeTM.card_tmTable`: there are exactly `B d` canonical `d`-state machines.
+- `Cslib.Turing.SingleTapeTM.exists_tmTable_of_card_le`: any `SingleTapeTM Bool` with at most `d`
+  states has the same halting input-output relation as `reify` of some `TMTable d`.
+- `Cslib.Turing.SingleTapeTM.Outputs_unique`: the output of a halting run is unique.
+- `Cslib.Turing.SingleTapeTM.PolyTimeComputable.outputs`: a polynomial-time witness outputs its
+  function on every input.
+- `ComplexityBackends.CslibSingleTape.card_bitVec_fun`: there are `2 ^ (2 ^ n)` predicates on
+  `BitVec n`.
+- `ComplexityBackends.CslibSingleTape.eventually_count_lt`: the machine count at the threshold
+  size `2 ^ (n / 4)` is eventually below that predicate count. Polynomial growth against that
+  threshold is `Polynomial.eventually_eval_le_two_pow_div_four` in
+  `ToCslib.Algebra.PolynomialGrowth`.
 -/
 
 public section
@@ -53,6 +64,7 @@ def stmtProdEquiv : SingleTapeTM.Stmt Bool ≃ (Option Bool × Option Turing.Dir
   left_inv _ := rfl
   right_inv _ := rfl
 
+/-- The two head directions, `left` and `right`. -/
 instance instFintypeDirToCslib : Fintype Turing.Dir :=
   ⟨{Turing.Dir.left, Turing.Dir.right}, fun d => by cases d <;> decide⟩
 
@@ -62,8 +74,10 @@ instance instDecidableEqStmtBoolToCslib : DecidableEq (SingleTapeTM.Stmt Bool) :
 noncomputable instance instFintypeStmtBoolToCslib : Fintype (SingleTapeTM.Stmt Bool) :=
   Fintype.ofEquiv _ stmtProdEquiv.symm
 
+/-- There are two head directions. -/
 theorem card_dir : Fintype.card Turing.Dir = 2 := by decide
 
+/-- There are nine statements over `Bool`: three optional writes times three optional moves. -/
 theorem card_stmt : Fintype.card (SingleTapeTM.Stmt Bool) = 9 := by
   rw [Fintype.card_congr stmtProdEquiv]; decide
 
@@ -215,10 +229,11 @@ end Normalize
 
 /-! ## Determinism of machine runs
 
-Supporting facts for `exists_realizableLE_covering`: a single-tape machine
-is deterministic (its `step` is a function), so the output list of a halting run is
-unique. This lets the covering predicate attached to a table pair be read off by an
-unbounded-search-free choice construction and still agree with any witness predicate. -/
+Supporting facts for `exists_realizableLE_covering`. A single-tape machine
+is deterministic (its `step` is a function), and the output list of a halting run is
+unique. Two witnesses with the same canonical table and the same input and output encodings
+therefore compute the same function if the output encoding is injective. The covering argument
+uses this agreement to choose one function per table without running the machine. -/
 
 section Determinism
 
@@ -295,7 +310,7 @@ end Determinism
 /-! ## State normalization -/
 
 /-- Every `SingleTapeTM Bool` with at most `d` states has the same `Outputs` relation as
-`reify` of some `TMTable d` — the state space is relabeled to `Fin d` along
+`reify` of some `TMTable d`. The state space is relabeled to `Fin d` along
 `Fintype.equivFin`. It is the machine-theoretic input to
 `exists_realizableLE_covering`. -/
 theorem exists_tmTable_of_card_le (tm : SingleTapeTM Bool)

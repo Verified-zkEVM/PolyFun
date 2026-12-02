@@ -11,19 +11,40 @@ public import PolyFun.PFunctor.Cofree.Universal
 # Finite projections of the cofree polynomial comonoid
 
 For a polynomial `P`, the cofree polynomial `CofreeP P` stores an infinite
-`P`-tree as its position and a finite vertex as its direction.  The lens
+`P`-tree as its position and a finite vertex as its direction. The lens
 `CofreeP.projectionN P n` truncates this data to the first `n` layers, with
-codomain the right-nested composition power `compNth P n`.
+codomain the right-nested composition power `compNth P n`. Use it to read off the first `n`
+steps of a run of a comonoid morphism into the cofree comonoid.
 
-The definition is structural and remains polymorphic in the two universes of
-`P`.  At the current homogeneous `Comonoid.Hom` boundary it agrees with the
-abstract composite of iterated comultiplication and the iterated cogenerator.
-This gives the general finite-run equation of Niu–Spivak Proposition 8.49.
+The definition is structural and polymorphic in the two universes of `P`. When the positions
+and directions of `P` share one universe `u`, `projectionN P n` agrees with `n`-fold
+comultiplication followed by the `n`-fold cogenerator. This gives the general finite-run
+equation of Niu and Spivak [NS24], Proposition 8.49.
 
-The additive splitting equation for arbitrary pairs of depths is deliberately
-not stated here: with right-nested composition powers it first requires an
-explicit reassociation equivalence between `compNth P (l + m)` and
-`compNth P l ◃ compNth P m`.
+## Main definitions
+
+* `PFunctor.CofreeP.projectionN`: the depth-`n` projection `CofreeP P ⇆ compNth P n`.
+
+## Main statements
+
+* `PFunctor.CofreeP.depth_projectionN_toFunB`: every direction of `compNth P n` pulls back to a
+  vertex of depth exactly `n`.
+* `PFunctor.CofreeP.projectionN_eq_compNthMap_comp_comulN`: the projection is `n`-fold
+  comultiplication followed by the `n`-fold cogenerator.
+* `PFunctor.CofreeP.projectionN_comp_toLens`: a comonoid morphism into the cofree comonoid
+  commutes with every finite projection.
+* `PFunctor.CofreeP.projectionN_comp_extend`: [NS24], Proposition 8.49. Projecting the cofree
+  extension of a lens to depth `n` gives its `n`-step run.
+
+## Implementation notes
+
+The file does not state the splitting equation for a sum of depths `l + m`. With right-nested
+composition powers, that equation first needs an explicit reassociation equivalence between
+`compNth P (l + m)` and `compNth P l ◃ compNth P m`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -105,8 +126,8 @@ theorem depth_projectionN_toFunB (P : PFunctor.{uA, uB}) :
 
 /-! ## Low-depth coherence -/
 
-/-- In the homogeneous universe boundary, the zero-stage projection is the
-cofree counit. -/
+/-- When the positions and directions of `P` share one universe, the zero-stage projection is
+the cofree counit. -/
 @[simp]
 theorem projectionN_zero (P : PFunctor.{u, u}) :
     projectionN P 0 = counit :=
@@ -128,8 +149,8 @@ theorem compMap_compY_comp_projectionN_two (P : PFunctor.{uA, uB}) :
 
 /-! ## Algebraic characterization and Proposition 8.49 -/
 
-/-- At the homogeneous universe boundary, structural finite projection is
-iterated comultiplication followed by the iterated cogenerator. -/
+/-- When the positions and directions of `P` share one universe, structural finite projection
+is iterated comultiplication followed by the iterated cogenerator. -/
 theorem projectionN_eq_compNthMap_comp_comulN
     (P : PFunctor.{u, u}) (n : ℕ) :
     projectionN P n =

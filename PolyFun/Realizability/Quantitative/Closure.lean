@@ -18,20 +18,43 @@ optional-value, and distributivity interfaces without attaching an asymptotic in
 them. In particular, a structural realizer has the exact backend cost supplied by `Q.cost`, but no
 theorem here calls that cost polynomial or bounds it by the costs of its inputs. The carry
 combinators (`exchange`, `rotate`, `carryReadout`, `carryReadoutWith`, `carryUpdate`) are the
-structural code that a product-state machine uses to carry a passive value through a step; their
-cost bounds live in `PolyFun.Realizability.Quantitative.CostLaws`.
+structural code that a product-state machine uses to carry a passive value through a step. Their
+cost bounds are in `PolyFun/Realizability/Quantitative/CostLaws.lean`.
 
-The resulting realization constructors cover the operations whose qualitative counterparts live
-in `PolyFun.Realizability.Closure`:
+The resulting realization constructors cover the operations whose qualitative counterparts are in
+`PolyFun/Realizability/Closure.lean`:
 
 * immediate return from an explicitly supplied result realizer;
 * input precomposition and result postcomposition;
-* sequential composition of two returning machines.
+* sequential composition of two returning machines;
+* transport along a lens with executable position and answer-pullback code.
 
 Sequential composition constructs executable code for every map of the sum-state machine. It does
 not produce an `IsQuantitativelyRealizableWithin` theorem: doing so requires backend-specific size
 and cost bounds for the structural codes below. This separation keeps generic machine assembly
-honest while leaving polynomial closure to an adequacy-backed complexity layer.
+free of cost assumptions and leaves polynomial closure to the backends that prove those bounds.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.HasProd`, `PFunctor.QuantitativeStepClass.HasSum`,
+  `PFunctor.QuantitativeStepClass.HasOption`, `PFunctor.QuantitativeStepClass.IsDistributive`:
+  executable code for the structural maps of products, sums, options and distributivity.
+* `PFunctor.QuantitativeStepClass.carryReadout`, `PFunctor.QuantitativeStepClass.carryUpdate`:
+  structural code that carries a passive value through a readout and through an update.
+* `PFunctor.Lens.QuantitativelyAdmissible`: executable code for the two maps that transport a
+  machine along a lens.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.ofFn`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.precomp`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.mapResult`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.seqComp`,
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.wrap`: the realization constructors.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableBy.seqComp`: quantitative
+  realizability is closed under sequential composition, with no resource bound.
+* `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableBy.wrap`: quantitative
+  realizability is closed under transport along a quantitatively admissible lens.
 -/
 
 @[expose] public section

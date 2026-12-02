@@ -11,13 +11,38 @@ public import PolyFun.IPFunctor.Free.Fold
 /-!
 # Typed binding signatures and polynomial syntax
 
-A constructor specifies a result sort and, for each argument, the sorts it
-binds and the argument's result sort. Its trees use `IFreeM`: variables are
-leaves, and constructor children carry their extended typing judgments.
+A binding signature `σ : ScopedSignature S` lists the constructors of a typed language with
+variable binding, over a type `S` of sorts. A constructor specifies a result sort and, for each
+argument, the sorts it binds and the argument's result sort. A term `σ.Term Γ a` is a term of
+sort `a` in the context `Γ : List S`, whose variables are typed de Bruijn indices (`ScopedVar`).
+Its trees use `IFreeM`: variables are leaves, and constructor children carry their extended
+typing judgments.
 
 An environment `Env V Γ` assigns a value to each binding position of `Γ`. Renamings
 and substitutions are the environments whose values are variables and terms. They
-lift under each argument's binders.
+lift under each argument's binders. `Term.rename` and `Term.subst` are folds of the tree that
+lift the renaming or the substitution under the binders of each argument, which makes them
+capture-avoiding. Their laws are in `PolyFun/IPFunctor/Scoped/Renaming.lean` and
+`PolyFun/IPFunctor/Scoped/Substitution.lean`.
+
+## Main definitions
+
+* `IPFunctor.ScopedVar`: typed de Bruijn variables of a context of sorts.
+* `IPFunctor.ScopedSignature`: constructors with the binders and result sort of each argument.
+* `IPFunctor.ScopedSignature.polynomial`: the indexed polynomial whose free trees are the terms.
+* `IPFunctor.ScopedSignature.Term`: typed terms, built by `IPFunctor.ScopedSignature.Term.var`
+  and `IPFunctor.ScopedSignature.Term.node`.
+* `IPFunctor.ScopedSignature.Env`: environments, extended by
+  `IPFunctor.ScopedSignature.Env.cons` and `IPFunctor.ScopedSignature.Env.append`.
+* `IPFunctor.ScopedSignature.Renaming` and `IPFunctor.ScopedSignature.Substitution`: the
+  environments of variables and of terms.
+* `IPFunctor.ScopedSignature.Term.rename` and `IPFunctor.ScopedSignature.Term.subst`:
+  capture-avoiding renaming and simultaneous substitution.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.inductionOn`: structural induction on terms, with the extended
+  context of each child explicit.
 -/
 
 public section

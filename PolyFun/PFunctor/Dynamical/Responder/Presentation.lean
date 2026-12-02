@@ -11,23 +11,45 @@ public import PolyFun.PFunctor.Dynamical.Responder.Behavior
 /-!
 # Witness-preserving responder presentations
 
-A `PresentationHom` preserves the totalized one-step semantics of a responder
-together with its dependent witness. This module owns the generic identity,
-composition, terminal-semantics, and displayed-reindexing principles;
-lens-specific specializations live in `Responder.Lens`.
+A displayed responder presentation is a responder `R` with a witness family `I` over its states
+and a coalgebra `Display.Coalgebra (Display.responder S) R.out I`. The coalgebra supplies, for
+every responder state and current witness in `I`, the displayed response and the witness for
+the next state that `S` requires for each query and precondition witness.
+`toDisplayedBehavior`, from `PolyFun/PFunctor/Dynamical/Responder/Behavior.lean`, unfolds that
+local data by corecursion into an element of `Display.M (Display.responder S) (R.behavior state)`.
 
-The terminology is structural. A
-`Display.Coalgebra (Display.responder S) R.out I` supplies, for every responder
-state and current witness in `I`, the displayed response and next-state witness
-required by `S`. `toDisplayedBehavior` coinduces that local data into an
-inhabitant of `Display.M (Display.responder S) (R.behavior state)`, and a
-`PresentationHom` maps between two such state-and-witness presentations while
-commuting with their complete one-step data.
+A `PresentationHom` maps one such presentation to another. It maps states and witnesses and
+commutes with the totalized one-step semantics, which packages the behavior, the displayed
+response, the next state and the next witness. This file gives identity, composition, the map
+to the terminal state-free semantics, and reindexing along displayed free handlers. The
+specializations to lenses are in `PolyFun/PFunctor/Dynamical/Responder/Lens.lean`.
 
-Neither `S` nor `I` is restricted to propositions. Applications may interpret
-them as preconditions, postconditions, and invariants, in which case these
-objects can witness a verification result. They may instead carry traces,
-resources, logical relations, or other `Type`-valued annotations. The public
+## Main definitions
+
+* `PFunctor.Responder.PresentationHom`: a homomorphism of displayed responder presentations.
+* `PFunctor.Responder.PresentationHom.id`, `PFunctor.Responder.PresentationHom.comp`: identity
+  and composition.
+* `PFunctor.Responder.PresentationHom.toTerminal`: the homomorphism from a presentation to the
+  terminal responder, sending each state to its behavior and each witness to its displayed
+  behavior.
+* `PFunctor.Responder.reindexPresentationHom`: the homomorphism from a reindexed displayed
+  responder to the reindexed terminal responder, sending states and witnesses to their
+  behaviors before reindexing.
+
+## Main statements
+
+* `PFunctor.Responder.PresentationHom.toDisplayedBehavior_naturality`: a presentation
+  homomorphism preserves displayed behaviors, after transport along the equality of the
+  underlying behaviors.
+* `PFunctor.Responder.reindexDisplayedBehavior_toDisplayedBehavior`: reindexing a displayed
+  state-free behavior agrees with reindexing the displayed responder that presents it, after
+  transport along equality of the underlying behaviors.
+
+## Implementation notes
+
+Neither `S` nor `I` is restricted to propositions. Applications may read them as preconditions,
+postconditions and invariants, in which case these objects witness a verification result. They
+may instead carry traces, resources, logical relations or other `Type`-valued annotations. The
 names therefore say **displayed** or **witness-preserving**, not **verified**.
 -/
 

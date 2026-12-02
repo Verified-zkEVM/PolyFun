@@ -10,29 +10,33 @@ public import PolyFun.PFunctor.Dynamical.Basic
 /-!
 # Constructing dynamical systems from old ones
 
-Niu–Spivak §4.3–4.4: dynamical systems are built up from smaller ones using the
-monoidal and lens structure of `Poly`. Since a dynamical system *is* a lens out
-of its self monomial, every combinator here is literally a `PFunctor.Lens`
-construction — wrapping is diagrammatic composition, juxtaposition is `⊗ₗ`, the
-categorical product is the lens pairing — and the dynamical `expose` / `update`
-readings are recorded as derived `@[simp]` equations.
+Following Niu and Spivak (§4.3–4.4), this file builds dynamical systems from smaller ones with
+the monoidal and lens structure of polynomial functors. Because a dynamical system is a lens out
+of its state monomial, every combinator here is a `PFunctor.Lens` construction: wrapping is lens
+composition, juxtaposition is the lens tensor `⊗ₗ`, and the categorical product is the lens
+pairing. Derived `@[simp]` equations give the `expose` and `update` maps of each result.
 
-* `DynSystem.wrap` — change the interface along a lens `p ⟹ q` (a *wrapper*,
-  §4.3.3): literally `w ∘ₗ s`. Sections (§4.3.4) are the special case where the
-  outer interface is `y`.
-* `DynSystem.close` / `MooreMachine.feedback` — close a system off with a section
-  `(a : p.A) → p.B a` (§4.3.4); for a Moore machine the section is a feedback map
-  `O → I`, yielding an autonomous closed system.
-* `DynSystem.tensor` — the *parallel product* (§4.3.2): juxtapose two systems;
-  literally `s ⊗ₗ t` (the states multiply and the interfaces tensor).
-* `DynSystem.pairing` — the *categorical product* (§4.3.1): two interfaces driven
-  by a shared state; literally the lens pairing `Lens.prodPair l₁ l₂`.
-* `DynSystem.choiceProd` — asynchronous choice: juxtapose two systems on the
-  product state, but expose the product interface `prod p q`, so each step
-  advances exactly one side.
-* `Wiring₂` / `DynSystem.wire₂` — a *wiring diagram* (§4.4) is a lens between the
-  juxtaposed interfaces and an outer interface; installing systems into it is
-  "tensor, then wrap": `w ∘ₗ (s ⊗ₗ t)`.
+## Main definitions
+
+* `PFunctor.DynSystem.wrap`: change the interface of a system along a lens `w : p ⟹ q`, by
+  `w ∘ₗ s` (a *wrapper*, §4.3.3). Wrapping along a section is the case `q = y`.
+* `PFunctor.DynSystem.close`: close a system with a section `(a : p.A) → p.B a`, giving a system
+  over `y` (§4.3.4).
+* `PFunctor.MooreMachine.feedback`: close a Moore machine by feeding its output back as input
+  through `f : O → I`, giving an autonomous closed system.
+* `PFunctor.DynSystem.tensor`: the *parallel product* `s ⊗ₗ t` (§4.3.2). The states multiply,
+  the interfaces tensor, and each step advances both systems.
+* `PFunctor.DynSystem.pairing`: the *categorical product* (§4.3.1), which exposes two
+  interfaces of one shared state through the lens pairing `Lens.prodPair`.
+* `PFunctor.DynSystem.choiceProd`: asynchronous choice. The states multiply, but the interface is
+  the product `prod p q`, and each step advances exactly one side.
+* `PFunctor.DynSystem.Wiring₂`, `PFunctor.DynSystem.wire₂`: a binary *wiring diagram* (§4.4) is a
+  lens from the tensor of two inner interfaces to an outer interface. Installing two systems in it
+  is the tensor followed by the wrap, `w ∘ₗ (s ⊗ₗ t)`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -54,7 +58,7 @@ variable {S : Type u} {T : Type v}
 variable {p : PFunctor.{uA₁, uB₁}} {q : PFunctor.{uA₂, uB₂}} {r : PFunctor.{uA₃, uB₃}}
 
 /-- Change the interface of a system along a lens `w : p ⟹ q` (Niu–Spivak
-§4.3.3): the *wrapper* is literally diagrammatic lens composition `w ∘ₗ s`. -/
+§4.3.3): the *wrapper* is the diagrammatic lens composition `w ∘ₗ s`. -/
 def wrap (w : Lens p q) (s : DynSystem S p) : DynSystem S q := w ∘ₗ s
 
 @[simp] theorem wrap_expose (w : Lens p q) (s : DynSystem S p) (st : S) :
@@ -88,7 +92,7 @@ theorem close_eq_comp (σ : (a : p.A) → p.B a) (s : DynSystem S p) :
 /-! ## Parallel product (§4.3.2) -/
 
 /-- The **parallel product** of two systems (Niu–Spivak §4.3.2): the states
-multiply and the interfaces tensor — literally the lens tensor `s ⊗ₗ t`, since
+multiply and the interfaces tensor. It is the lens tensor `s ⊗ₗ t`, since
 `selfMonomial (S × T) = selfMonomial S ⊗ selfMonomial T`. -/
 def tensor (s : DynSystem S p) (t : DynSystem T q) : DynSystem (S × T) (p ⊗ q) :=
   s ⊗ₗ t
@@ -107,7 +111,7 @@ theorem tensor_eq_tensorMap (s : DynSystem S p) (t : DynSystem T q) :
 
 /-- The **categorical product** of two interfaces on a shared state (Niu–Spivak
 §4.3.1): given two interface lenses out of the same state polynomial, expose both
-interfaces at once, valued in the product `prod p q` — literally the lens pairing
+interfaces at once, valued in the product `prod p q`. It is the lens pairing
 `Lens.prodPair l₁ l₂`. -/
 def pairing (l₁ : DynSystem S p) (l₂ : DynSystem S q) : DynSystem S (prod p q) :=
   Lens.prodPair l₁ l₂
@@ -148,7 +152,7 @@ abbrev Wiring₂ (p : PFunctor.{uA₁, uB₁}) (q : PFunctor.{uA₂, uB₂}) (r 
     Type _ := Lens (p ⊗ q) r
 
 /-- Install two systems into a wiring diagram: juxtapose them with `tensor`, then
-wrap along the diagram lens — literally `w ∘ₗ (s ⊗ₗ t)`. -/
+wrap along the diagram lens, which gives `w ∘ₗ (s ⊗ₗ t)`. -/
 def wire₂ (w : Wiring₂ p q r) (s : DynSystem S p) (t : DynSystem T q) :
     DynSystem (S × T) r :=
   wrap w (s.tensor t)

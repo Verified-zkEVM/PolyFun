@@ -21,14 +21,30 @@ selected component depend on the parenthesization of the composition tree.
 
 This module separates the abstract scheduling policy from that binary
 encoding. A `BinaryScheduler m` chooses between two positive scheduling
-masses. `BinaryScheduler.IsFlat` states that every hierarchical three-way
-choice agrees with one common flat choice. Its derived `IsCoherent` contract
+masses. `BinaryScheduler.IsFlat` states that binary choice is equivariant under
+swapping the two masses and that every hierarchical three-way choice agrees with
+one common flat choice. Its derived `IsCoherent` contract
 is exactly the swap and reassociation surface consumed by sampler-aware UC
 factorization.
 
-The definitions are monad-parametric and contain no probability. Downstream
-models may instantiate the relation family by equality of probabilistic
-denotations and implement `choose` by proportional weighted sampling.
+The definitions are monad-parametric and contain no probability. A model may
+instantiate the relation family by equality of probabilistic denotations and
+implement the scheduler by proportional weighted sampling.
+
+## Main definitions
+
+* `Interaction.Open.BinaryScheduler`: a choice between two components, given their masses.
+* `Interaction.Open.BinaryScheduler.sourceDraw`, `Interaction.Open.BinaryScheduler.leftDraw`
+  and `Interaction.Open.BinaryScheduler.rightDraw`: the three hierarchical encodings of a
+  three-way choice.
+* `Interaction.Open.BinaryScheduler.IsCoherent`: swapping two frontiers and reassociating three
+  do not change the scheduler's choice, relative to a relation family `R`.
+* `Interaction.Open.BinaryScheduler.IsFlat`: every hierarchical encoding is related to one flat
+  three-way choice.
+
+## Main statements
+
+* `Interaction.Open.BinaryScheduler.IsFlat.isCoherent`: a flat scheduler is coherent.
 -/
 
 public section
@@ -135,9 +151,10 @@ structure IsCoherent {m : Type w → Type w'} [Monad m]
     R.rel (sourceDraw scheduler first second context)
       (rightDraw scheduler first second context)
 
-/-- A binary scheduler factors through a flat scheduler when every hierarchical
-encoding of a three-way choice is related to the same direct draw. This is the
-preferred proof interface for downstream schedulers: establish one semantic
+/-- A binary scheduler factors through a flat scheduler when binary choice is equivariant
+under swapping the two masses and every hierarchical encoding of a three-way choice is related
+to the same direct draw. This is the
+preferred proof interface for a concrete scheduler: establish one semantic
 categorical choice, rather than proving reassociation pairwise. -/
 structure IsFlat {m : Type w → Type w'} [Monad m]
     (R : MonadRelFamily m) (scheduler : BinaryScheduler m)

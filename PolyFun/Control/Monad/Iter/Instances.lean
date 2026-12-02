@@ -11,19 +11,39 @@ public import PolyFun.Control.Monad.Iter
 /-!
 # Iteration through monad transformers
 
-A state, reader, exception, or option transformer over an iterative monad is iterative: the
-loop runs in the base monad with the transformer's data threaded through the loop state
-(`StateT`), fixed for the whole loop (`ReaderT`), or turned into an early exit (`ExceptT`,
-`OptionT`). These are Rocq's `MonadIter_stateT`, `MonadIter_readerT`, `MonadIter_eitherT`, and
-`MonadIter_optionT` (`theories/Basics/Basics.v`); over `ITree F` they make
-`StateT σ (ITree F)`, `ReaderT ρ (ITree F)`, `ExceptT ε (ITree F)`, and `OptionT (ITree F)`
-iterative.
+The state, reader, exception and option transformers preserve iteration (`MonadIter` in
+`PolyFun/Control/Monad/Iter.lean`). Each runs the loop in the base monad. `StateT` threads the
+state through the loop input, `ReaderT` fixes the environment for the whole loop, and `ExceptT`
+and `OptionT` turn failure into an early exit. Over `ITree F` these instances make
+`StateT σ (ITree F)`, `ReaderT ρ (ITree F)`, `ExceptT ε (ITree F)` and `OptionT (ITree F)`
+iterative. Each transformer is a lawful iterative monad whenever the base is.
 
-The base loop bodies are named (`StateT.stateBody`, `ExceptT.exceptBody`,
-`OptionT.optionBody`), and the `run_iterM` equations, which hold by definition, state each loop
-through them. `StateT`, `ReaderT`, `ExceptT`, and `OptionT` are lawful whenever the base is.
-State and reader instances compare runs pointwise; exception and option instances
-compare the base computations including their early-exit outcomes.
+## Main definitions
+
+* `StateT.instMonadIter`, `ReaderT.instMonadIter`, `ExceptT.instMonadIter`,
+  `OptionT.instMonadIter`: the iteration of each transformer, run as a loop in the base monad.
+* `StateT.stateBody`, `ExceptT.exceptBody`, `OptionT.optionBody`: the loop body that the base
+  monad runs.
+* `StateT.instLawfulMonadIter`, `ReaderT.instLawfulMonadIter`, `ExceptT.instLawfulMonadIter`,
+  `OptionT.instLawfulMonadIter`: the iteration laws, inherited from the base monad.
+
+## Main statements
+
+* `StateT.run_iterM` gives the base loop with `StateT.stateBody`.
+* `ReaderT.run_iterM` runs the body at the given environment on each iteration.
+* `ExceptT.run_iterM` gives the base loop with `ExceptT.exceptBody`.
+* `OptionT.run_iterM` gives the base loop with `OptionT.optionBody`.
+
+## Implementation notes
+
+The state and reader instances compare runs pointwise in the state or environment. The exception
+and option instances compare the base computations, including their early-exit outcomes.
+
+## References
+
+These instances are the Rocq `InteractionTrees` instances `MonadIter_stateT`, `MonadIter_readerT`,
+`MonadIter_eitherT` and `MonadIter_optionT` (`theories/Basics/Basics.v`; [XZHHMPZ20] in
+`REFERENCES.md`).
 -/
 
 @[expose] public section
@@ -119,10 +139,11 @@ end OptionT
 
 /-! ## Lawfulness
 
-Both instances take the base equivalence pointwise in the environment or state. Each law is the
-base law at the run bodies, followed by an equality in the base monad that reassociates the
-`match` under `run`. The `ReaderT` equalities hold case by case on the loop step; the `StateT`
-ones also use the base monad's laws. -/
+The `ReaderT` and `StateT` instances take the base equivalence pointwise in the environment or
+state. The `ExceptT` and `OptionT` instances take it on the runs (`Eqv x.run y.run`). For
+`ReaderT` and `StateT`, each law is the base law at the run bodies, followed by an equality in
+the base monad that reassociates the `match` under `run`. The `ReaderT` equalities hold case by
+case on the loop step; the `StateT` ones also use the base monad's laws. -/
 
 namespace ReaderT
 
@@ -130,6 +151,8 @@ variable {m : Type u → Type v} {ρ : Type u} [Monad m] [LawfulMonad m] [MonadI
   [LawfulMonadIter m]
 
 open LawfulMonadIter in
+/-- `ReaderT ρ m` is a lawful iterative monad when `m` is. Two computations are equivalent when
+their runs are equivalent in `m` for every environment. -/
 instance instLawfulMonadIter : LawfulMonadIter (ReaderT ρ m) where
   Eqv x y := ∀ r, Eqv (x.run r) (y.run r)
   eqv_refl _ _ := eqv_refl _
@@ -175,6 +198,8 @@ theorem stateBody_eq {α β γ : Type u} (f : β → StateT σ m (γ ⊕ α)) (p
 variable [MonadIter m] [LawfulMonadIter m]
 
 open LawfulMonadIter in
+/-- `StateT σ m` is a lawful iterative monad when `m` is. Two computations are equivalent when
+their runs are equivalent in `m` from every initial state. -/
 instance instLawfulMonadIter : LawfulMonadIter (StateT σ m) where
   Eqv x y := ∀ s, Eqv (x.run s) (y.run s)
   eqv_refl _ _ := eqv_refl _
@@ -259,6 +284,8 @@ theorem exceptBody_eq {α β γ : Type u} (f : β → ExceptT ε m (γ ⊕ α)) 
 variable [MonadIter m] [LawfulMonadIter m]
 
 open LawfulMonadIter in
+/-- `ExceptT ε m` is a lawful iterative monad when `m` is. Two computations are equivalent when
+their runs, which return an error or a result, are equivalent in `m`. -/
 instance instLawfulMonadIter : LawfulMonadIter (ExceptT ε m) where
   Eqv x y := Eqv (m := m) x.run y.run
   eqv_refl _ := eqv_refl _
@@ -350,6 +377,8 @@ theorem optionBody_eq {α β γ : Type u} (f : β → OptionT m (γ ⊕ α)) (b 
 variable [MonadIter m] [LawfulMonadIter m]
 
 open LawfulMonadIter in
+/-- `OptionT m` is a lawful iterative monad when `m` is. Two computations are equivalent when
+their runs, which return `none` or a result, are equivalent in `m`. -/
 instance instLawfulMonadIter : LawfulMonadIter (OptionT m) where
   Eqv x y := Eqv (m := m) x.run y.run
   eqv_refl _ := eqv_refl _

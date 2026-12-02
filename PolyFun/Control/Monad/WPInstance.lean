@@ -16,13 +16,15 @@ are constructions rather than instances, such as `MAlgOrdered.toWP α` or
 `MonadAttach.toWPMonadDemonic`. A proof about one of them cannot build or project these structures
 directly: `⟨h⟩` and `h.le_wp` search for the interpretation again, and instance search does not
 find a construction. The lemmas here take the interpretation as an explicit argument, which a goal
-or a hypothesis determines by unification. Each states its judgment through `inst.wp`:
+or a hypothesis determines by unification. Each states its judgment through `inst.wp`. The lemmas
+are candidates for core and use its namespaces under `Std.WP`.
 
-* `WP.triple_iff` and `WP.triple_of_le_wp` for core's `Triple`;
-* `WP.wpConjunctive_iff` for conjunctivity at a program;
-* `WPMonad.lawfulWPMonadAttach_iff` for soundness with respect to lawful attachment.
+## Main statements
 
-They are upstream candidates for core's `Std.WP`, and they live in its namespaces.
+* `Std.WP.WP.triple_iff`, `Std.WP.WP.triple_of_le_wp`: core's `Triple` at an explicit
+  interpretation.
+* `Std.WP.WP.wpConjunctive_iff`: conjunctivity at a program.
+* `Std.WP.WPMonad.lawfulWPMonadAttach_iff`: soundness with respect to lawful attachment.
 -/
 
 public section

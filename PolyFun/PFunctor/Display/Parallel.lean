@@ -14,10 +14,31 @@ public import PolyFun.PFunctor.Parallel
 
 An arbitrary display over `P ∥ Q` has three independent components: unary
 displays over `P` and `Q`, and a joint display over `P ⊗ Q`.  The joint
-component is where genuinely relational preconditions and postconditions
-live.  The binary `Display.parallelSum` from Aberlé's executable development
-is the separable specialization whose joint evidence is the product of the
-two unary displays.
+component holds the preconditions and postconditions that relate the two operations of a
+simultaneous query.  `Display.parallelSum` is the separable case, whose joint component is the
+product of the two unary displays; it corresponds to the concrete `r ∥Dep s` of
+Aberlé [Abe26].
+
+## Main definitions
+
+* `PFunctor.Display.tensor`: the product of two unary displays, over `P ⊗ Q`.
+* `PFunctor.Display.parallelSumComponents`: a display over `P ∥ Q` from left, right and joint
+  components in one common universe.
+* `PFunctor.Display.parallelSumComponentsLift`: the same assembly for components in
+  independent universes, lifted by `ULift`.
+* `PFunctor.Display.leftComponent`, `PFunctor.Display.rightComponent`,
+  `PFunctor.Display.jointComponent`: the three components of a display over `P ∥ Q`.
+* `PFunctor.Display.parallelSum`: the separable parallel sum, with joint component
+  `tensor S T`.
+
+## Main statements
+
+* `PFunctor.Display.parallelSumComponents_components`: every display over `P ∥ Q` is the
+  assembly of its three components.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -29,9 +50,9 @@ namespace Display
 
 /-- Separable tensor of two unary displays over the Dirichlet tensor.
 
-This is the product specification used by Aberlé's concrete `r ∥Dep s`.
-An arbitrary (and potentially genuinely relational) specification for a
-simultaneous query is instead any `Display (P ⊗ Q)`. -/
+This is the joint component of `parallelSum`, the concrete `r ∥Dep s` of Aberlé [Abe26].
+An arbitrary specification for a simultaneous query, which may relate the two operations, is
+any `Display (P ⊗ Q)`. -/
 def tensor {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
     (T : Display.{uA₂, uB, uC₂, uD₂} Q) :
@@ -86,10 +107,10 @@ def parallelSumComponents
 /-- Assemble a display over `P ∥ Q` from components whose position and
 direction evidence live in independent universes.
 
-Each branch is lifted into the corresponding maximum universe.  This is the
-fully heterogeneous constructor; `parallelSumComponents` remains the
-definitionally strict common-universe constructor used by exact component
-decomposition. -/
+Each branch is lifted by `ULift` into the maximum of the component universes. Use this
+constructor when the components live in different universes. `parallelSumComponents` needs one
+common universe and adds no `ULift`; `leftComponent`, `rightComponent` and `jointComponent`
+recover its components by `rfl`. -/
 def parallelSumComponentsLift
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (left : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -372,10 +393,10 @@ providing constructors in each direction. -/
           cases hAnswer <;>
           exact HEq.rfl
 
-/-- Separable one-or-both parallel sum of displays, corresponding to the
-paper's concrete `r ∥Dep s`.  The joint branch is the product display
-`tensor S T`; use `parallelSumComponents` for an independently chosen,
-genuinely relational joint component. -/
+/-- Separable one-or-both parallel sum of displays, corresponding to the concrete
+`r ∥Dep s` of Aberlé [Abe26].  The joint branch is the product display
+`tensor S T`; use `parallelSumComponents` for an independently chosen joint component that
+relates the two operations. -/
 def parallelSum
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA₁, uB, uC₁, uD₁} P)

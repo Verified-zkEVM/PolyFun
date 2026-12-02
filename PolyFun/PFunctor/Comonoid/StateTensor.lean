@@ -11,9 +11,11 @@ public import PolyFun.PFunctor.Comonoid.Tensor
 # Tensor products of state comonoids
 
 The state comonoid `stateComonoid S` on `S y^S` is the contractible groupoid on `S`
-(Niu–Spivak Ex 7.19). In `Cat♯`, the state comonoid of `S × T` is the tensor product of the
-state comonoids of `S` and `T` (Niu–Spivak Prop 8.79). Both retrofunctors of
-`stateProdTensorIso` are the identity on positions and on directions.
+(Niu and Spivak [NS24], Example 7.19). In the category of comonoids and retrofunctors, which
+Niu and Spivak write `Cat♯`, the state comonoid of `S × T` is the tensor product of the state
+comonoids of `S` and `T` ([NS24], Proposition 8.79). Both retrofunctors of
+`stateProdTensorIso` are the identity on positions and on directions. Use these isomorphisms
+to treat two independent pieces of state as one product state.
 
 A bijection of state sets gives an isomorphism of state comonoids, `stateEquivIso`, through
 the very-well-behaved state lens `Lens.State.ofEquiv`. The middle-four interchange of the
@@ -23,18 +25,22 @@ interchange, conjugated by the product isomorphisms.
 
 ## Main definitions
 
-* `Lens.State.ofEquiv` — the state lens of a bijection of states.
-* `Comonoid.stateEquivIso` — the isomorphism of state comonoids given by a bijection.
-* `Comonoid.stateProdTensorIso` — `stateComonoid (S × T) ≅ tensor (stateComonoid S)
-  (stateComonoid T)`.
-* `Comonoid.tensorTensorTensorComm` — the middle-four interchange of the tensor product of
-  comonoids, with the lenses of `Lens.Equiv.tensorTensorTensorComm`.
-* `Comonoid.tensorIso` — the tensor product of two isomorphisms of comonoids.
+* `PFunctor.Lens.State.ofEquiv`: the state lens of a bijection of states.
+* `PFunctor.Comonoid.stateEquivIso`: the isomorphism of state comonoids given by a bijection.
+* `PFunctor.Comonoid.stateProdTensorIso`:
+  `stateComonoid (S × T) ≅ tensor (stateComonoid S) (stateComonoid T)`.
+* `PFunctor.Comonoid.tensorTensorTensorComm`: the middle-four interchange of the tensor product
+  of comonoids, with the lenses of `Lens.Equiv.tensorTensorTensorComm`.
+* `PFunctor.Comonoid.tensorIso`: the tensor product of two isomorphisms of comonoids.
 
-## Main results
+## Main statements
 
-* `Comonoid.stateEquivIso_prodProdProdComm` — the permutation `Equiv.prodProdProdComm` of
-  states is the middle-four interchange of the tensor.
+* `PFunctor.Comonoid.stateEquivIso_prodProdProdComm`: the permutation `Equiv.prodProdProdComm`
+  of states is the middle-four interchange of the tensor.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

@@ -12,10 +12,11 @@ public import PolyFun.Control.Monad.Support.WP
 public import PolyFun.Control.Monad.Hom.WP
 
 /-!
-# Free Programs as Core Weakest-Precondition Monads
+# Free programs as core weakest-precondition monads
 
-Two ways to give `FreeM P` a core `WPMonad` interpretation, both constructions rather than
-instances (`PolyFun.PFunctor.Free.Do` registers the scoped ones):
+A core `WPMonad` structure on `FreeM P` lets `vcgen` generate verification conditions for
+Hoare triples about free programs. This file constructs two interpretations for local use.
+The support readings have their own scoped instances in `PolyFun/PFunctor/Free/Do.lean`.
 
 * **syntactically**, from a per-operation spec `Φ : OpSpec P l`: `OpSpec.toWPMonad` is the
   ordered algebra `OpSpec.toMAlgOrdered` seen through `MAlgOrdered.toWPMonad`, and its `wp` is the
@@ -31,8 +32,27 @@ triples state upper bounds on the fold.
 
 `wpFold_le_wp_liftM` is the soundness of per-operation specs against a handler stated over any
 core `WPMonad`; it needs only the inequational `bind` law. `wpFold_eq_wp_liftM` is its exact
-counterpart over an exact target. Over the demonic reading of the target's support they say
-which outputs the interpreted program can return (`allOutputs_liftM_of_wpFold`).
+counterpart when the target is exact and each spec equals the weakest precondition of its
+handled call. Under the demonic reading of the target's support, a spec that the handler
+validates gives a postcondition for every possible output (`allOutputs_liftM_of_wpFold`).
+
+## Main definitions
+
+* `PFunctor.OpSpec.toWPMonad`: the interpretation of `FreeM P` whose `wp` is the fold of a
+  monotone spec.
+* `PFunctor.OpSpec.toUpperWPMonad`: the same interpretation over the order dual, whose triples
+  state upper bounds on the fold.
+* `PFunctor.FreeM.wpMonadOfHandler`: the interpretation through a handler into a monad with a
+  core `WPMonad`.
+
+## Main statements
+
+* `PFunctor.FreeM.wpFold_le_wp_liftM`: specs that lower-bound the handler's `wp` at every
+  operation give a fold below the `wp` of the interpreted program.
+* `PFunctor.FreeM.wpFold_eq_wp_liftM`: if the target interpretation and operation specs are
+  exact, the fold equals the interpreted weakest precondition.
+* `PFunctor.FreeM.allOutputs_liftM_of_wpFold`: if the handler validates the spec and the fold
+  holds, every output of the interpreted program satisfies the postcondition.
 -/
 
 @[expose] public section
@@ -186,7 +206,7 @@ theorem allOutputs_liftM_of_wpFold {Φ : OpSpec Q Prop} (s : Handler n Q)
 
 /-- The demonic fold at the *canonical* spec already implies the interpreted guarantee, for
 every handler: a postcondition that holds at every typed response holds at every output of the
-handled operation, so the canonical spec is validated by the handler's type alone. The theorem
+handled operation. The handler's type alone therefore validates the canonical spec. The theorem
 says nothing about which responses the handler can produce. -/
 theorem allOutputs_liftM_of_allOutputs (s : Handler n Q)
     (x : FreeM Q α) (post : α → Prop) (hx : AllOutputs post x) :

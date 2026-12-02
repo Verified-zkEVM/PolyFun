@@ -12,23 +12,41 @@ public import PolyFun.PFunctor.Free.Universal
 /-!
 # Free handlers as polynomial Kleisli lenses
 
-A free handler `Handler (FreeM Q) P` assigns to every `P`-operation a finite
+A free handler `Handler (FreeM Q) P` assigns to every `P`-operation a well-founded
 `Q`-program whose leaves are labelled by the answer returned to the original
 operation.  The polynomial extension equivalence for `FreeP Q` packages
 exactly the same data as a lens `P ⇆ FreeP Q`.
 
 This file makes that identification structural and shows that it preserves
-the existing categorical operations:
+identity and composition:
 
 * `Handler.id` is `FreeP.generator`;
-* `Handler.comp` is composition with the existing universal
-  `FreeP.foldLens` into `FreeP.substMonoid`.
+* `Handler.comp` is composition with the universal `FreeP.foldLens` into
+  `FreeP.substMonoid`.
 
-Thus no second category of paper-specific objects is introduced.  The
-`Display.Handler` fibers over ordinary handlers retain their `Type`-valued,
-proof-relevant data; their identity and composition laws are expressed by
-transport along the corresponding base-handler equalities rather than by
-collapsing displayed witnesses into ordinary hom equality.
+The file therefore defines no category of its own: free handlers inherit identity and
+composition from lenses into free polynomials.
+
+## Main definitions
+
+* `PFunctor.Handler.toFreeLens`, `PFunctor.Handler.ofFreeLens`: a free handler as a lens
+  `P ⇆ FreeP Q`, and back.
+* `PFunctor.Handler.equivFreeLens`: the equivalence between free handlers and lenses into the
+  free polynomial.
+
+## Main statements
+
+* `PFunctor.Handler.toFreeLens_id` identifies the identity handler with `FreeP.generator`.
+* `PFunctor.Handler.toFreeLens_comp` gives the lens of the first handler followed by the
+  fold of the second handler into `FreeP.substMonoid`. It builds the fold with
+  `FreeP.foldLens` and uses polynomials in one universe.
+
+## Implementation notes
+
+The displayed handlers `PFunctor.Display.Handler` of `PolyFun/PFunctor/Display/Handler.lean`
+sit over ordinary handlers and keep their `Type`-valued, proof-relevant data. Their identity
+and composition laws are stated by transport along the corresponding base-handler equalities,
+not by collapsing displayed witnesses into ordinary hom equality.
 -/
 
 @[expose] public section
@@ -88,6 +106,7 @@ theorem equivFreeLens_symm_apply {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}}
     (lens : Lens P (FreeP Q)) : equivFreeLens.symm lens = ofFreeLens lens :=
   rfl
 
+/-- The identity free handler corresponds to the generator lens `P ⇆ FreeP P`. -/
 @[simp]
 theorem toFreeLens_id (P : PFunctor.{uA, u}) :
     toFreeLens (Handler.id P) = FreeP.generator P := rfl
@@ -163,11 +182,10 @@ private theorem foldObjAt_encode {Q R : PFunctor.{u, u}} (second : Handler (Free
       (FreeP.encode program).snd = program from FreeP.decode_encode _]
   exact liftM_encode second program
 
-/-- Under `equivFreeLens`, categorical free-handler composition is the
-existing universal free-polynomial fold followed by ordinary lens
-composition.  This theorem is stated in the homogeneous categorical fragment
-required by `FreeP.substMonoid`; the structural equivalence itself above is
-fully heterogeneous in position universes. -/
+/-- The lens of a composite free handler first applies the lens of the first handler, then
+the universal fold of the second handler. All three polynomials in this law have positions
+and directions in the same universe. The equivalence `equivFreeLens` allows independent
+position and direction universes for both polynomials. -/
 theorem toFreeLens_comp {P Q R : PFunctor.{u, u}}
     (second : Handler (FreeM R) Q) (first : Handler (FreeM Q) P) :
     toFreeLens (second.comp first) =

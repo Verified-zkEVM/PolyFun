@@ -13,28 +13,41 @@ public import PolyFun.PFunctor.SubstMonoid.Convolution
 /-!
 # Universal characterization of pattern running
 
-Libkind--Spivak construct the interaction
+Libkind and Spivak construct the interaction
 
 `FreeP P ⊗ CofreeP Q ⇆ FreeP (P ⊗ Q)`
 
-by currying the one-generator synchronized step, extending it from the free
-substitution monoid into the convolution monoid
-`[CofreeP Q, FreeP (P ⊗ Q)]`, and uncurrying. This file implements that
-construction as `xi` and proves that it is exactly the independently
-executable `FreeP.runOn`.
+by currying the one-generator synchronized step, extending it from the free substitution monoid
+into the convolution monoid `[CofreeP Q, FreeP (P ⊗ Q)]`, and uncurrying. This file implements
+that construction as `xi` and proves that it equals the executable `FreeP.runOn` of
+`PolyFun/PFunctor/PatternRunsOnMatter/Basic.lean`, which is defined independently.
 
-The universal construction retains independent position universes and the two
-universes of `Q`. Its only constraint is that `P`'s direction universe is
-`max qA qB`: `CofreeP Q` raises both carrier universes to that maximum, and
-the homogeneous `SubstMonoid.Hom`/`FreeP.extend` boundary requires the free
-source and convolution target to share it. The executable `runOn` itself has
-no such constraint. No resizing or stronger square-universe restriction is
-hidden here.
+## Main definitions
 
-## Reference
+* `PFunctor.FreeP.xiGenerator`: the one-generator synchronized step, curried into the
+  convolution carrier.
+* `PFunctor.FreeP.xiHom`: the substitution-monoid homomorphism that `FreeP.extend` induces from
+  the generator.
+* `PFunctor.FreeP.xi`: the interaction lens obtained by uncurrying `xiHom`.
 
-* Libkind and Spivak, *Pattern Runs on Matter: The Free Monad Monad as a
-  Module over the Cofree Comonad Comonad*, Section 3.2.
+## Main statements
+
+* `PFunctor.FreeP.runObj_eq_mapObj_xi`: `runObj` is the object map of `xi`, with its backward map.
+* `PFunctor.FreeP.runOn_eq_xi`: the executable `runOn` equals `xi`.
+* `PFunctor.FreeP.xi_natural`: `xi` is natural in both generators.
+
+## Implementation notes
+
+The universal construction keeps the position universes independent, and the two universes of
+`Q`. Its only constraint is that the direction universe of `P` is `max qA qB`. `CofreeP Q` raises
+both carrier universes to that maximum. `SubstMonoid.Hom` and `FreeP.extend` require the position
+universes of the free source and convolution target to agree, and likewise for the direction
+universes. Setting the direction universe of `P` to the maximum meets both requirements
+without resizing. The executable `runOn` keeps all four generator universes independent.
+
+## References
+
+* Libkind and Spivak [LS25], Section 3.2; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -60,7 +73,7 @@ def xiHom (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
         (FreeP.substMonoid (P ⊗ Q))) :=
   FreeP.extend _ (xiGenerator P Q)
 
-/-- The Libkind--Spivak interaction obtained by uncurrying the universal
+/-- The Libkind and Spivak interaction obtained by uncurrying the universal
 substitution-monoid homomorphism. -/
 def xi (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
     Lens (FreeP P ⊗ CofreeP Q) (FreeP (P ⊗ Q)) :=

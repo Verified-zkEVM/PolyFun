@@ -11,13 +11,34 @@ public import PolyFun.PFunctor.Free.Displayed.Decoration
 /-!
 # Restricting displayed data along free-program cursors
 
-A displayed algebra can be restricted to a cursor residual when each node value
-exposes the displayed value at a selected child. This capability is explicit:
-an arbitrary `Displayed.Algebra` need not permit such a projection.
+A cursor (`PFunctor.FreeM.Cursor`, defined in `PolyFun/PFunctor/Free/Cursor.lean`) selects a
+subtree of a program, its residual. Restricting displayed data along a cursor gives the displayed
+data of the residual. Restriction needs a way to read, from the value at a node, the displayed
+value at each child. This file asks for it as explicit data,
+`PFunctor.FreeM.Displayed.Algebra.ChildProjection`, because an arbitrary displayed algebra need
+not provide it.
 
-The generic restriction algorithm follows `Cursor.Spine` once. Node
-decorations and dependent over-decorations supply their canonical child
-projections as thin specializations.
+Restriction follows the steps of the cursor once. Node decorations and dependent decorations
+provide their child projections directly, and their restriction is the general one at those
+projections.
+
+## Main definitions
+
+* `PFunctor.FreeM.Displayed.Algebra.ChildProjection`,
+  `PFunctor.FreeM.Displayed.Over.Algebra.ChildProjection`: read the value at each child from the
+  value at a node.
+* `PFunctor.FreeM.Displayed.restrict`, `PFunctor.FreeM.Displayed.Over.restrict`: restrict
+  displayed data to the residual of a cursor.
+* `PFunctor.FreeM.Displayed.Decoration.restrict`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.restrict`: restriction of node decorations and of
+  dependent decorations.
+
+## Main statements
+
+* `PFunctor.FreeM.Displayed.restrict_comp`: restricting along a composite cursor is restricting
+  along each part in turn.
+* `PFunctor.FreeM.Displayed.Decoration.restrict_map`: restriction commutes with mapping the node
+  values.
 -/
 
 @[expose] public section

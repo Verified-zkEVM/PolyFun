@@ -22,6 +22,35 @@ closed under identities and composition. Objects are pairs of a type and a
 chosen representation. The forgetful map to `Type u` is faithful, but it need
 not cover every type, and one type may have several representations.
 
+The realizability layer asks of a step class only whether a machine's step maps are
+admissible. This file is deliberately free of polynomial-functor content beyond its
+namespace: the interface between a step class and the machine layer is in
+`PolyFun.Realizability.Basic`.
+
+## Main definitions
+
+* `PFunctor.StepClass`: representation data on types and an admissibility predicate on
+  functions, closed under identities and composition.
+* `PFunctor.StepClass.HasProd` and `PFunctor.StepClass.HasSum`: binary products and sums with
+  admissible projections, injections, pairing, and case analysis.
+* `PFunctor.StepClass.HasOption`: optional values, used for the partial flattened transition
+  of a machine.
+* `PFunctor.StepClass.IsDistributive`: products distribute over sums, that is, case analysis
+  in a context is admissible.
+* `PFunctor.StepClass.Distributive`: a bundle of the four mixins above.
+* `PFunctor.StepClass.HasULiftProd`: the `ULift` regrouping of binary products.
+* `PFunctor.StepClass.Refines`: a translation of representations that carries admissibility
+  from one class to another and preserves product, sum and optional-value representations.
+
+## Main statements
+
+* `PFunctor.StepClass.IsDistributive.elimCtx_mem`: case analysis in a context is admissible
+  in a distributive class.
+* `PFunctor.StepClass.HasOption.omapCtx_mem`: admissible maps act on the present branch of an
+  optional value while retaining a context.
+
+## Implementation notes
+
 `Str` is *data* rather than a proposition because a resource bound only makes
 sense relative to a chosen representation: "`f` runs in polynomial time" is a
 statement about encoded inputs, not about the bare function. `Hom` is a
@@ -29,22 +58,19 @@ proposition because the realizability layer only ever asks *whether* a step map
 is admissible; a cost-bearing refinement, in which witnesses carry running-time
 and description-size measures, would replace it by a `Type`-valued field.
 
-The mixin classes `StepClass.HasProd` and `StepClass.HasSum` record that a class
-represents binary products and sums with admissible projections, injections,
-pairing, and case analysis. They are kept separate from `StepClass` so that each
-downstream definition requires exactly the structure it consumes.
+The mixin classes `HasProd`, `HasSum`, `HasOption`, `IsDistributive` and `HasULiftProd` are
+kept separate from `StepClass`. Each definition that uses a step class then requires exactly
+the structure it consumes.
 
 `StepClass.Refines C D` translates `C`-representations into `D`-representations
-compatibly with admissibility, so a statement proved for a small class
+compatibly with admissibility. A statement proved for a small class therefore
 specializes to every larger one.
 
-This file is deliberately free of polynomial-functor content beyond its
-namespace: the interface between a step class and the machine layer lives in
-`PolyFun.Realizability.Basic`.
+## References
 
 Taking the resource bound as a predicate on the implementation, rather than as a
 measure on runs, follows Petcher and Morrisett's Foundational Cryptography
-Framework (2015), where security definitions are parameterized by an
+Framework [PM15], where security definitions are parameterized by an
 *admissibility predicate* naming the class of allowed adversaries; the
 `admissible` / `_mem` vocabulary here is theirs. See `REFERENCES.md`.
 -/
@@ -234,7 +260,7 @@ theorem HasSum.map_id_mem [S : C.HasSum] {A B : Type u} {a a' : C.Str A}
 The realizability layer requires this of every class it uses: a machine's
 flattened transition is *partial*, and `none` records that an answer is not one
 the machine is waiting for. Partiality is what makes the flattening
-compositional — see `PolyFun.Realizability.Machine`.
+compositional; see `PolyFun.Realizability.Machine`.
 
 The type equivalence `Option A ≃ A ⊕ PUnit` suggests an implementation using
 sums and a terminal representation, provided the representation transports and
@@ -278,9 +304,9 @@ theorem HasOption.map_id_mem [C.HasProd] [O : C.HasOption] {A : Type u}
 /-- Admissible maps act on the present branch of an optional value while
 retaining a context: the strength of `Option` relative to the class.
 
-This is not derivable from `omap_mem` / `none_mem` / `obindCtx_mem` alone —
-none of those can produce a `some`-payload that depends on retained context —
-which is why `some_mem` is a primitive field. -/
+This is not derivable from `omap_mem`, `none_mem` and `obindCtx_mem` alone:
+none of those can produce a `some`-payload that depends on retained context.
+That is why `some_mem` is a primitive field. -/
 theorem HasOption.omapCtx_mem [P : C.HasProd] [O : C.HasOption]
     {A B E : Type u} {a : C.Str A} {b : C.Str B} {e : C.Str E} {f : A × E → B}
     (hf : C.Hom (P.prod a e) b f) :
@@ -293,14 +319,14 @@ theorem HasOption.omapCtx_mem [P : C.HasProd] [O : C.HasOption]
 
 /-- A step class whose product and sum representations distribute.
 
-Equivalently — and this is the form the closure theory actually uses, available as
-`IsDistributive.elimCtx_mem` — *case analysis in a context* is admissible.
+Equivalently, *case analysis in a context* is admissible. This is the form the closure
+theory actually uses, available as `IsDistributive.elimCtx_mem`.
 
 The field is the **inverse** of the map a category theorist calls canonical: the
 canonical (cogap) direction is `codistrib_mem` below, which needs no axiom at all.
 Both directions being admissible is exactly "the canonical map is an isomorphism
-between represented types". Only the binary case is required; no terminal or initial
-representation is assumed, so this is weaker than
+between represented types". Only the binary case is required, and no terminal or initial
+representation is assumed. This makes the class weaker than
 `CategoryTheory.IsCartesianDistributive`.
 
 Note that distributivity genuinely does not come for free: every bicartesian
@@ -327,7 +353,7 @@ retaining the rest of the input.
 
 This is the workhorse of the closure theory. Distributivity is equivalent to it;
 in the presence of `HasProd.diag_mem` it even implies the unparameterized
-`HasSum.elim_mem`, by taking the context to be the sum itself — so the axioms are
+`HasSum.elim_mem`, by taking the context to be the sum itself. The axioms are therefore
 not independent. `elim_mem` is nonetheless kept primitive, since deriving it would
 churn every instance for no gain. -/
 theorem IsDistributive.elimCtx_mem [P : C.HasProd] [S : C.HasSum]
@@ -373,9 +399,9 @@ with both canonical regrouping maps admissible.
 
 This cannot be an ordinary `Hom`-level axiom: `Str (ULift A × ULift B)` and
 `Str (ULift (A × B))` represent *different types*, and no admissibility law
-converts representation data between distinct types.  The mixin is consumed
-exactly once, to give the product-state machine of an interleaving the state
-type `ULift (S₁ × S₂)` that `DynSystem.ulift` assigns to it. -/
+converts representation data between distinct types. The mixin gives the
+product-state machine of an interleaving the state type `ULift (S₁ × S₂)` that
+`DynSystem.ulift` assigns to it. -/
 class HasULiftProd.{s, t, v'} (C : StepClass.{max s t, v'}) [P : C.HasProd] where
   /-- Representation of the lifted product from representations of the lifted
   factors. -/
@@ -395,14 +421,14 @@ class HasULiftProd.{s, t, v'} (C : StepClass.{max s t, v'}) [P : C.HasProd] wher
 /-! ## Refinement between classes -/
 
 /-- A refinement of step classes: a translation of representations carrying
-`C`-admissibility to `D`-admissibility, compatibly with the product and sum
-representations. Realizability transports forward along a refinement, so a
-realization in a small class is a realization in every larger one.
+`C`-admissibility to `D`-admissibility, compatibly with the product, sum and
+optional-value representations. Realizability transports forward along a refinement:
+a realization in a small class is a realization in every larger one.
 
-Compatibility with products and sums is not automatic and is not implied by
-`hom`, but it is needed for the transport: the realizability layer's derived
-representations are built from the boundary with `HasProd.prod` and
-`HasSum.sum`, and a refinement that translated those to unrelated
+Compatibility with these representations is not automatic and is not implied by
+`hom`, but it is needed for the transport. The realizability layer's derived
+representations are built from the boundary with `HasProd.prod`, `HasSum.sum` and
+`HasOption.option`. A refinement that translated those to unrelated
 representations would not carry a realization anywhere. -/
 -- The two representation universes are independent of each other and of the
 -- represented universe: refining a `Type`-valued encoding into a `Prop`-valued

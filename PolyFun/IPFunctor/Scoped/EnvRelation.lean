@@ -17,8 +17,26 @@ appending, positional assembly and positional reindexing preserve it, and agains
 mapped context it is the relation at each mapped position. `Pointwise` is the instance
 for values whose types are equal only propositionally. `LiftRel R` relates two environments
 of one context by a relation indexed by a single sort, which is the form fundamental lemmas
-use. Nothing here assumes an order on the values; the continuous facts are in
-`PolyFun.IPFunctor.Scoped.DomainRelation`.
+use. These relations require no order on the values. The continuous facts are in
+`PolyFun/IPFunctor/Scoped/DomainRelation.lean`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.Forall₂`: the values of two environments are related at
+  every shared de Bruijn position.
+* `IPFunctor.ScopedSignature.Env.LiftRel`: two environments of one context are related at the
+  sort of each position.
+* `IPFunctor.ScopedSignature.Env.Pointwise`: two environments have heterogeneously equal values
+  at every shared position.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Env.forall₂_iff_map`: against a mapped context, `Forall₂` is the
+  relation at each mapped position.
+* `IPFunctor.ScopedSignature.Env.LiftRel.cons` and `IPFunctor.ScopedSignature.Env.LiftRel.append`:
+  related fresh bindings extend related environments.
+* `IPFunctor.ScopedSignature.Env.heq_of_pointwise`: environments of equal contexts and equal
+  value families are heterogeneously equal if they agree at every position.
 -/
 
 public section

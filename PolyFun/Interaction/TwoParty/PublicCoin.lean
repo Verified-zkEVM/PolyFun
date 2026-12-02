@@ -17,9 +17,20 @@ public import PolyFun.Interaction.TwoParty.Strategy
 /-!
 # Public equations for replayable public-coin counterparts
 
-The constructor equations expose replay and ordinary execution through the
-public interface, including dependent output families. Replay chooses an
-already prescribed public challenge without resampling it.
+This file states the constructor equations of `PublicCoinCounterpart.replay` and
+`PublicCoinCounterpart.toCounterpart`, which are defined in
+`PolyFun/Interaction/TwoParty/Strategy.lean`. The equations describe replay and ordinary
+execution on terminal, sender and receiver nodes, including dependent output families. Replay
+follows a challenge that the path already prescribes and does not sample it again.
+
+## Main statements
+
+* `Interaction.TwoParty.PublicCoinCounterpart.replay_sender`,
+  `Interaction.TwoParty.PublicCoinCounterpart.replay_receiver`: replay follows the recorded move
+  at sender and receiver nodes.
+* `Interaction.TwoParty.PublicCoinCounterpart.toCounterpart_sender`,
+  `Interaction.TwoParty.PublicCoinCounterpart.toCounterpart_receiver`: the ordinary counterpart
+  observes a sender move, or samples a challenge and follows its continuation.
 -/
 
 public section

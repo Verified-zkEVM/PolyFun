@@ -11,9 +11,33 @@ public import PolyFun.IPFunctor.Scoped.Family
 /-!
 # Substitution under changing parameter contexts
 
-A language supplies the action of its parameter-context changes on terms.
-Value substitution then transports old images and protects every newly bound
-variable. The operation and its laws do not depend on the language's kinds or types.
+`ScopedFamily.Term.subst A θ t` substitutes terms for the value variables of a term of a binding
+family. A language supplies the action `A : σ.ReindexAction` of its parameter-context changes on
+terms, which moves a term into the parameter context of a constructor argument. Value
+substitution then transports the images and protects every freshly bound variable. The operation
+and its laws do not depend on the language's kinds or types. The usual substitution algebra
+holds when the action is lawful (`ReindexAction.Lawful`): it keeps variables at their positions
+and commutes with renaming and with substitution.
+
+## Main definitions
+
+* `IPFunctor.ScopedFamily.ReindexAction`: the action on terms of entering each constructor
+  argument.
+* `IPFunctor.ScopedFamily.Substitution`: a simultaneous substitution at one parameter context.
+* `IPFunctor.ScopedFamily.Term.subst`: capture-avoiding simultaneous substitution of value
+  variables.
+* `IPFunctor.ScopedFamily.Term.substOne`: substitute a term for the nearest variable.
+* `IPFunctor.ScopedFamily.ReindexAction.Lawful`: the laws an action needs for the substitution
+  algebra.
+
+## Main statements
+
+* `IPFunctor.ScopedFamily.Term.subst_id`: substituting each variable by itself does not change a
+  term, when the action maps variables to variables at their corresponding positions.
+* `IPFunctor.ScopedFamily.Term.subst_subst`: successive substitutions compose, for a lawful
+  action.
+* `IPFunctor.ScopedFamily.Term.substOne_subst_lift`: for a lawful action, substituting below one
+  binder and then substituting for its variable equals extending the substitution with that image.
 -/
 
 public section
@@ -180,7 +204,8 @@ variable {σ}
     (node op args).subst A θ = node op (fun p => (args p).subst A
       (Substitution.liftMany (θ.reindex A op p) (σ.binders op p))) := rfl
 
-/-- Substituting variables by themselves is identity for every lawful parameter action. -/
+/-- Substituting variables by themselves is the identity if the parameter action preserves
+variables. -/
 @[simp] theorem subst_id (A : σ.ReindexAction) (hA : A.PreservesVars σ)
     {w : W} {Γ : List (S w)} {a : S w} (t : σ.Term w Γ a) :
     t.subst A (fun _ x => var x) = t := by

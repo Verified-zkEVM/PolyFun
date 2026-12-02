@@ -16,7 +16,23 @@ A language can define the meaning of a type by recursion on its syntax. A
 bottom together. A quantifier over a parameter, for example, can denote a dependent
 product behind one suspension.
 
-Dependent products introduce no extra suspension; `result` adds a fresh outer
+## Main definitions
+
+* `PointedDomain`: a carrier bundled with its ω-complete partial order and its least element.
+* `PointedDomain.pi`: the dependent product of a family of domains, ordered pointwise.
+* `PointedDomain.result`: the domain `DomainResult ε D`, which suspends `D` behind a fresh
+  bottom and an error alternative.
+* `PointedDomain.cast`: transport of a computation along an equality of domains.
+
+## Main statements
+
+* `PointedDomain.cast_eq_iff`: equality after transport is heterogeneous equality before it.
+* `PointedDomain.fix_heq`: continuous maps that agree on corresponding arguments across equal
+  domains have heterogeneously equal least fixed points.
+
+## Implementation notes
+
+Dependent products introduce no extra suspension. `result` adds a fresh outer
 bottom and error alternative, even when the inner domain already has bottom. `cast`
 transports a computation along an equality of domains, which a polymorphic language
 needs where substitution into a type gives an equal domain only propositionally.
@@ -28,7 +44,7 @@ universe u v
 
 /-- A carrier with increasing suprema and a least element. -/
 structure PointedDomain where
-  /-- Semantic computations. -/
+  /-- The underlying type. Its elements are the semantic computations. -/
   Carrier : Type u
   /-- Information order and increasing suprema. -/
   cpo : OmegaCompletePartialOrder Carrier
@@ -49,7 +65,8 @@ namespace PointedDomain
 @[expose, reducible] def pi (ι : Type v) (D : ι → PointedDomain.{u}) : PointedDomain :=
   ofType ((i : ι) → D i)
 
-/-- Suspend an entire family or computation, preserving its internal partial information. -/
+/-- The domain `DomainResult ε D`: suspend an entire family or computation behind a fresh bottom
+and an error alternative, preserving its internal partial information. -/
 @[expose, reducible] noncomputable def result (ε : Type v) (D : PointedDomain.{u}) :
     PointedDomain :=
   ofType (DomainResult ε D)
@@ -101,7 +118,8 @@ theorem hom_heq {D E : PointedDomain.{u}} {F G : PointedDomain.{v}}
   intro x
   exact eq_of_heq (h x x HEq.rfl)
 
-/-- Equal continuous unfolding maps have equal least fixed points across domain transport. -/
+/-- Continuous unfolding maps that agree on corresponding arguments across equal domains have
+heterogeneously equal least fixed points. -/
 theorem fix_heq {D E : PointedDomain.{u}} (hD : D = E)
     (f : OmegaCompletePartialOrder.ContinuousHom D D)
     (g : OmegaCompletePartialOrder.ContinuousHom E E)

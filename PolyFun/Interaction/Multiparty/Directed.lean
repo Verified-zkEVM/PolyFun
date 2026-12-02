@@ -11,20 +11,19 @@ public import PolyFun.Interaction.Multiparty.Core
 /-!
 # Directed point-to-point multiparty interaction
 
-This file specializes `Interaction.Multiparty.Core` to the communication model
-where each node carries an ordered pair of parties:
-an active sender and a designated receiver.
+In the directed model, each node carries an ordered pair of parties, a sender and a receiver. The
+sender chooses the next move, the receiver observes it, and the other parties are hidden from that
+node unless a richer resolver says otherwise. Unlike the broadcast model, only one party other
+than the sender receives the chosen move, and the remaining parties need not learn which branch
+was taken at that step. This file specializes the view modes of
+`PolyFun/Interaction/Multiparty/Core.lean` to this model.
 
-The intended semantics are:
-* the sender chooses the next move;
-* the designated receiver observes that chosen move;
-* all remaining parties are hidden from that node unless a richer resolver says
-  otherwise.
+## Main definitions
 
-This is the native `Interaction` formulation of directed communication.
-Unlike the broadcast model, only one non-sender party receives the chosen move,
-and the remaining parties need not even learn which branch was taken at that
-step.
+* `Interaction.Multiparty.Directed.EdgeDecoration`: the sender and receiver at every node of a
+  tree.
+* `Interaction.Multiparty.Directed.Strategy`: one participant's strategy in the directed model,
+  given a resolver from sender and receiver to `ViewMode`.
 -/
 
 public section

@@ -12,21 +12,47 @@ public import Mathlib.Order.OmegaCompletePartialOrder
 /-!
 # Least fixed points of continuous maps
 
-Kleene iteration in a pointed omega-complete partial order. The carrier need
+Kleene iteration in a pointed omega-complete partial order. The least fixed point of a
+continuous map `f` is the supremum of the iterates `⊥, f ⊥, f (f ⊥), …`. The carrier need
 not be a complete lattice. In particular, distinct errors and returned values
 need not have a common upper bound.
 
-The approximants are Mathlib's `fixedPoints.iterateChain` started at bottom, so
-`ContinuousHom.fix` is the supremum of that Kleene chain, and its unfolding and
-leastness are Mathlib's `fixedPoints.ωSup_iterate_mem_fixedPoint` and
-`fixedPoints.ωSup_iterate_le_prefixedPoint`. This file adds the pointed packaging,
-fixed-point induction, fusion, and continuity in the recursive body. As the least
-prefixed point (`ContinuousHom.isLeast_fix`), the result agrees with `OrderHom.lfp`
-on a complete lattice (`ContinuousHom.fix_eq_lfp`).
+This file adds to Mathlib's Kleene chain the pointed packaging, fixed-point induction, fusion,
+and continuity in the recursive body. As the least prefixed point, the result agrees with
+`OrderHom.lfp` on a complete lattice with its induced omega-CPO. The file also provides currying,
+argument exchange, and
+`ContinuousHom.ofEq`, the continuous map between two members of a family of omega-complete
+partial orders along an equation of their indices.
 
-The file also provides currying, argument exchange, and `ContinuousHom.ofEq`, the continuous
-map between two members of a family of omega-complete partial orders along an equation of
-their indices.
+## Main definitions
+
+* `OmegaCompletePartialOrder.ContinuousHom.approximants`: the Kleene chain from bottom.
+* `OmegaCompletePartialOrder.ContinuousHom.fix`: the least fixed point, the supremum of the
+  Kleene chain.
+* `OmegaCompletePartialOrder.ContinuousHom.fixContinuous`: `fix` as a continuous map of the
+  recursive body.
+* `OmegaCompletePartialOrder.ContinuousHom.curry`,
+  `OmegaCompletePartialOrder.ContinuousHom.uncurry`,
+  `OmegaCompletePartialOrder.ContinuousHom.swapArgs`: currying and argument exchange.
+* `OmegaCompletePartialOrder.ContinuousHom.ofEq`: transport between members of a family along an
+  equation of indices.
+
+## Main statements
+
+* `OmegaCompletePartialOrder.ContinuousHom.map_fix`: `f.fix` is a fixed point of `f`.
+* `OmegaCompletePartialOrder.ContinuousHom.isLeast_fix`: `f.fix` is the least prefixed point.
+* `OmegaCompletePartialOrder.ContinuousHom.fix_eq_lfp`: on a complete lattice, `f.fix` is
+  `OrderHom.lfp`.
+* `OmegaCompletePartialOrder.ContinuousHom.fix_induction`: fixed-point induction.
+* `OmegaCompletePartialOrder.ContinuousHom.fix_fusion`: a strict continuous map that commutes
+  with the recursive bodies maps one least fixed point to the other.
+
+## Implementation notes
+
+The approximants are Mathlib's `OmegaCompletePartialOrder.fixedPoints.iterateChain` started at
+bottom. The unfolding and leastness of `ContinuousHom.fix` are therefore Mathlib's
+`OmegaCompletePartialOrder.fixedPoints.ωSup_iterate_mem_fixedPoint` and
+`OmegaCompletePartialOrder.fixedPoints.ωSup_iterate_le_prefixedPoint`.
 -/
 
 public section

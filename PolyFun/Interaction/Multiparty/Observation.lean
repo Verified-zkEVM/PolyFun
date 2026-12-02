@@ -14,89 +14,97 @@ public import PolyFun.Interaction.Basic.TypeTree
 /-!
 # Observations: the information lattice of a single move
 
-This file defines `Multiparty.Observation X`, the **maximally general
-single-projection form** of a local view at a node whose move space is `X`,
-together with its information-lattice algebra.
+An observation of a move space `X` says what a participant learns about the move at a node: an
+observation function `X → Obs` packaged with its codomain, `Observation X = Σ Obs : Type u,
+X → Obs`. Surjectivity is not required. Observations are ordered by informativeness, from low to
+high:
 
-`Observation X = Σ Obs : Type u, X → Obs` packages an observation function
-`X → Obs` with its codomain; surjectivity is not required. Related uses of
-observation functions include:
+* `Observation.bot X = ⟨PUnit, fun _ => PUnit.unit⟩` is the bottom: no information, the coarsest
+  partition, with one class.
+* `Observation.top X = ⟨X, id⟩` is the top: full information, the finest partition, into
+  singletons.
+* `Observation.Refines k₁ k₂` (written `k₁ ≤ k₂`) means that `k₁` reveals no more than `k₂`: the
+  projection of `k₁` factors through that of `k₂`.
+* `Observation.combine k₁ k₂` is the join: the product of both kernels, which records what is
+  learned by observing through `k₁` and `k₂` together.
+* `Observation.postcomp k f` composes the projection of `k` with `f`, which gives a kernel that
+  refines `k` (a downgrade).
 
-* Halpern-Vardi epistemic logic ("Reasoning About Knowledge"): an agent's
-  observation is a projection from global state to local indistinguishability
-  classes;
-* Goguen-Meseguer noninterference / Sabelfeld-Myers info-flow: per-level
-  projection of observable outputs;
-* Honda-Yoshida-Carbone multiparty session types and Cruz-Filipe-Montesi
-  endpoint projection: projection of a global type / global play to one
-  role's local view.
+`Observation.Action k m Cont` is the most general local node type of a kernel: the participant
+commits to a family of continuations for each observation `o : k.1`. The four-mode refinement
+`ViewMode`, whose node types reduce by `rfl`, is in `PolyFun/Interaction/Multiparty/Core.lean`.
+This file only has the universal form.
 
-## Polynomial substrate
+## Main definitions
 
-`Observation` is built directly on top of the polynomial-functor library
-in `PolyFun/PFunctor`, mirroring the pattern by which
-`Interaction.TypeTree` is built from `TypeTree.basePFunctor`:
+* `Interaction.Multiparty.Observation`: an observation function together with its codomain.
+* `Interaction.Multiparty.Observation.top`, `Interaction.Multiparty.Observation.bot`: full and no
+  information.
+* `Interaction.Multiparty.Observation.Refines`: the first observation reveals no more than the
+  second.
+* `Interaction.Multiparty.Observation.combine`: the join of two observations, for example the view
+  of a coalition of two parties.
+* `Interaction.Multiparty.Observation.postcomp`: a coarser observation, obtained by composing with
+  a map on observations.
+* `Interaction.Multiparty.Observation.Action`: the local node type of a participant with a given
+  observation.
+* `Interaction.Multiparty.Observation.basePFunctor`: the polynomial whose index type is
+  `Observation X`.
+
+## Main statements
+
+* `Interaction.Multiparty.Observation.bot_refines`,
+  `Interaction.Multiparty.Observation.refines_top`: `bot` is least and `top` is greatest.
+* `Interaction.Multiparty.Observation.refines_combine_left`,
+  `Interaction.Multiparty.Observation.refines_combine_right`,
+  `Interaction.Multiparty.Observation.combine_refines_of`: `combine` is a least upper bound.
+* `Interaction.Multiparty.Observation.postcomp_refines`: `postcomp` refines the original kernel.
+
+## Implementation notes
+
+`Observation` is built on the polynomial-functor library in `PolyFun/PFunctor`, in the same way
+that `Interaction.TypeTree` is built from `TypeTree.basePFunctor`:
 
 ```
 Observation X := PFunctor.Idx (Observation.basePFunctor X)
 ```
 
-where `Observation.basePFunctor X : PFunctor.{u+1, u}` has positions
-`Type u` (one position per observation codomain) and a child family
-`Obs ↦ X → Obs` (the projections from `X` into that codomain). Thus an
-observation of `X` is precisely an *element* (in `PFunctor.Idx` terms) of
-this polynomial: a chosen codomain `Obs` together with a projection
-`X → Obs`. The `Σ`-form `Σ Obs : Type u, X → Obs` is recovered
-definitionally because `PFunctor.Idx P` unfolds to `Σ a, P.B a`.
+where `Observation.basePFunctor X : PFunctor.{u+1, u}` has positions `Type u` (one position per
+observation codomain) and child family `Obs ↦ X → Obs` (the projections from `X` into that
+codomain). An observation of `X` is thus an element, in the sense of `PFunctor.Idx`, of this
+polynomial: a chosen codomain `Obs` together with a projection `X → Obs`. The form
+`Σ Obs : Type u, X → Obs` holds definitionally because `PFunctor.Idx P` unfolds to `Σ a, P.B a`.
 
-## Information lattice
+The named operations are also available through Mathlib's order classes, which makes standard
+notation work on `Observation X`:
 
-The intended order on `Observation X` is *informativeness*, ordered low ≤ high:
-
-* `Observation.bot X = ⟨PUnit, fun _ => PUnit.unit⟩` is the **bottom** of the
-  lattice: zero information, the coarsest (one-class) partition.
-* `Observation.top X = ⟨X, id⟩` is the **top**: full information, the finest
-  (all-singleton) partition.
-* `Observation.Refines k₁ k₂` (`k₁ ⊑ k₂`) means "`k₁` reveals no more than
-  `k₂`": the projection of `k₁` factors through that of `k₂`.
-* `Observation.combine k₁ k₂` is the **join** in the information lattice: the
-  Σ-product of both kernels, i.e. the universal kernel that records what is
-  learned by jointly observing through `k₁` and `k₂`.
-* `Observation.postcomp k f` post-composes the projection of `k` with `f`,
-  yielding a kernel that is automatically refined by `k` (a downgrade).
-
-The dual meet (greatest common reduction, the coarsest kernel that both
-refine) requires quotienting `X` by the joint indistinguishability relation
-and is deferred until a use case requires it.
-
-## Mathlib lattice notation
-
-The named operations above are also exposed via Mathlib's order typeclasses
-so that standard notation works on `Observation X`:
-
-* `(⊤ : Observation X) = Observation.top X` via `Top`;
-* `(⊥ : Observation X) = Observation.bot X` via `Bot`;
-* `k₁ ≤ k₂` denotes `k₁.Refines k₂` via `LE` and `Preorder`;
+* `(⊤ : Observation X) = Observation.top X` through `Top`;
+* `(⊥ : Observation X) = Observation.bot X` through `Bot`;
+* `k₁ ≤ k₂` is `k₁.Refines k₂` through `LE` and `Preorder`;
 * `bot_le` and `le_top` come from the `OrderBot` and `OrderTop` instances;
-* `k₁ ⊔ k₂ = Observation.combine k₁ k₂` via `Max`.
+* `k₁ ⊔ k₂ = Observation.combine k₁ k₂` through `Max`.
 
-Note that `Refines` is only a *preorder*, not a partial order: two
-observations may mutually refine each other through different bijections of
-their codomains (e.g. `⟨X × Y, _⟩` and `⟨Y × X, _⟩`). For that reason we do
-not declare `SemilatticeSup` (which would require antisymmetry); the
-join-style theorems for `combine` are stated as named lemmas instead.
+`Refines` is only a preorder, not a partial order: two observations may refine each other through
+different bijections of their codomains (for example `⟨X × Y, _⟩` and `⟨Y × X, _⟩`). For that
+reason the file declares no `SemilatticeSup`, which would require antisymmetry, and states the
+join laws of `combine` as named lemmas. Mathlib's instances for functions then give the same
+notation pointwise on per-party observation profiles `Party → Observation X` (see
+`PolyFun/Interaction/Multiparty/ObservationProfile.lean`).
 
-A practical payoff is that `Pi`-instance lifting in Mathlib then transfers
-all of this notation pointwise to per-party observation profiles
-`Party → Observation X` (see `Multiparty/ObservationProfile.lean`) for free.
+The dual meet, the most informative kernel that refines both kernels, would require quotienting
+`X` by the equivalence relation generated by the two indistinguishability relations. This file
+does not define it.
 
-## Action shape
+## References
 
-`Observation.Action k m Cont` is the maximally general local node type
-associated to a kernel: it asks the participant to commit to a uniform
-continuation family conditioned on the observation `o : k.1`. The four-mode
-operational refinement and its `rfl`-friendly action shapes live in
-`Multiparty/Core.lean` (`ViewMode`); this file only knows the universal form.
+Related uses of observation functions:
+
+* Halpern-Vardi epistemic logic ("Reasoning About Knowledge"): an agent's observation is a
+  projection from global state to local indistinguishability classes;
+* Goguen-Meseguer noninterference and Sabelfeld-Myers information flow: per-level projection of
+  observable outputs;
+* Honda-Yoshida-Carbone multiparty session types and Cruz-Filipe-Montesi endpoint projection:
+  projection of a global type or global play to the local view of one role.
 -/
 
 public section
@@ -218,14 +226,16 @@ theorem refines_top (k : Observation X) : k.Refines (Observation.top X) :=
 It is the canonical way to combine two parties' views into a coalition view,
 and the universal kernel that records what is learned by jointly observing
 through `k₁` and `k₂`. Since `Refines` orders by informativeness,
-`combine k₁ k₂` carries strictly more information than either factor.
+`combine k₁ k₂` carries at least as much information as either factor.
 -/
 def combine (k₁ k₂ : Observation X) : Observation X :=
   ⟨k₁.1 × k₂.1, fun x => (k₁.2 x, k₂.2 x)⟩
 
+/-- The left factor refines the join: `combine k₁ k₂` reveals at least as much as `k₁`. -/
 theorem refines_combine_left (k₁ k₂ : Observation X) : k₁.Refines (combine k₁ k₂) :=
   ⟨Prod.fst, fun _ => rfl⟩
 
+/-- The right factor refines the join: `combine k₁ k₂` reveals at least as much as `k₂`. -/
 theorem refines_combine_right (k₁ k₂ : Observation X) : k₂.Refines (combine k₁ k₂) :=
   ⟨Prod.snd, fun _ => rfl⟩
 
@@ -239,9 +249,9 @@ theorem combine_refines_of {k k₁ k₂ : Observation X} (h₁ : k₁.Refines k)
 
 /--
 `k.postcomp f` post-composes the projection of `k` with `f : k.1 → Y`,
-yielding a kernel that is automatically refined by `k`.
+yielding a kernel that automatically refines `k`.
 
-This is the workhorse for "downgrading" an observation: if a corruption mode
+This is the main tool for "downgrading" an observation: if a corruption mode
 strips a field from the observation type, the new kernel is `postcomp` of the
 old one with the field-removal map.
 -/
@@ -276,9 +286,9 @@ a thin wrapper over the named operations above (`Observation.top`,
 `Observation.bot`, `Refines`, `combine`).
 
 A `SemilatticeSup` instance would require antisymmetry of `Refines`, which
-fails in general (mutually refining kernels related by codomain bijections),
-so we expose only `Max` for the `⊔` notation; the join-style lemmas live as
-named theorems above.
+fails in general (mutually refining kernels related by codomain bijections).
+The file therefore exposes only `Max` for the `⊔` notation, and the join-style
+lemmas are named theorems above.
 -/
 
 instance : Top (Observation X) := ⟨Observation.top X⟩

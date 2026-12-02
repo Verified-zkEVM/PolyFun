@@ -13,7 +13,9 @@ public import PolyFun.Interaction.Open.OpenTheory.Quotient
 # Emulation across a quotient
 
 Observations and emulation judgments move between a theory `T` and its
-quotient `T.quotient E` by a congruence `E`.
+quotient `T.quotient E` by a congruence `E`. A user needs this to apply the composition
+theorems of `Emulates` to a model whose laws hold only up to `E`: the laws are equalities on
+the quotient, and the results transfer back to `T`.
 
 * `Observation.comap` pulls an observation on the quotient back to `T`;
   `Observation.descend` pushes an `E`-invariant observation on `T` forward.
@@ -24,14 +26,34 @@ quotient `T.quotient E` by a congruence `E`.
   contextual emulation with equality of classes.
 * An observation on the quotient that respects plug commutation or
   factorization pulls back to one that does. In particular, when the quotient
-  satisfies `HasPlugFactorization` — for instance because the laws of `T` hold
-  modulo `E` — every observation on `T` that factors through the quotient
+  satisfies `HasPlugFactorization` (for instance because the laws of `T` hold
+  modulo `E`), every observation on `T` that factors through the quotient
   respects factorization, and the whole `Emulates` composition suite applies
   to `T` at that observation.
 
 The congruence at the empty boundary is itself the pull-back of equality on
 the quotient (`Observation.comap_eq_rel`): this is how a process model's structural
 equivalence becomes the canonical observation of its quotient theory.
+
+## Main definitions
+
+* `Interaction.Open.Observation.comap`: pulls an observation on the quotient back to `T`.
+* `Interaction.Open.Observation.ofCongruence`: the congruence at the empty boundary as an
+  observation on `T`.
+* `Interaction.Open.Observation.descend`: pushes an `E`-invariant observation forward to the
+  quotient.
+* `Interaction.Open.Observation.comap_respectsPlugComm` and
+  `Interaction.Open.Observation.comap_respectsFactorization`: pulled-back observations respect
+  plug commutation and factorization when the observation on the quotient does.
+
+## Main statements
+
+* `Interaction.Open.Observation.comap_eq_rel`: equality on the quotient pulls back to the
+  congruence.
+* `Interaction.Open.Emulates.quotient_iff`: emulation of classes in the quotient is emulation
+  of representatives under the pulled-back observation.
+* `Interaction.Open.Emulates.ofCongruence_iff`: emulation at the congruence is emulation of
+  classes at equality.
 -/
 
 public section
@@ -100,10 +122,14 @@ theorem comap_descend_rel (Obs : Observation T)
 
 /-! ## Factorization pulls back -/
 
+/-- An observation on the quotient that respects plug commutation pulls back to one that does:
+each law is the law on the quotient at the classes of the systems. -/
 instance comap_respectsPlugComm (Obs : Observation (T.quotient E)) [Obs.RespectsPlugComm] :
     (Obs.comap E).RespectsPlugComm where
   plug_comm W K := Observation.RespectsPlugComm.plug_comm (Obs := Obs) (E.cls W) (E.cls K)
 
+/-- An observation on the quotient that respects factorization pulls back to one that does.
+The `Emulates` composition suite on `T` then applies at the pulled-back observation. -/
 instance comap_respectsFactorization (Obs : Observation (T.quotient E))
     [Obs.RespectsFactorization] : (Obs.comap E).RespectsFactorization where
   close_par_left W₁ W₂ K :=

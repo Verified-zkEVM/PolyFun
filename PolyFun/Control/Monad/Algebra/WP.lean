@@ -15,15 +15,34 @@ public import Std.WP
 
 Core's lattice-generic program logic (`Std.WP`) interprets a monad through
 `WPMonad m Pred EPred`: a monotone predicate transformer per program, sound for `pure` and `bind`
-up to `⊑`. An ordered monad algebra `MAlgOrdered m l` presents such an interpretation with no
-exception layer, `wp x post := μ (x >>= fun a => pure (post a))`. `ToCslib.Order.LeanOrder` makes
-Mathlib's `CompleteLattice l` an `Assertion`, and the algebra's laws make the interpretation
-exact (`instExactWPMonadToWPMonad`).
+up to `⊑`. An ordered monad algebra `MAlgOrdered m l` defines the predicate transformer
+`wp x post := μ (x >>= fun a => pure (post a))` with no exception layer. The bridge in
+`ToCslib/Order/LeanOrder.lean` makes a Mathlib complete lattice an assertion carrier.
+For a lawful monad, the algebra's laws make this interpretation exact.
 
 The construction is deliberately not an instance. Install `MAlgOrdered.toWPMonad` at the base
 monad (`letI` or `local instance`), and core's `StateT`, `ReaderT`, `ExceptT`, and `OptionT`
-instances lift it with honest exception postconditions. Exactness lifts through the same
-transformers (`PolyFun.Control.Monad.ExactWP`).
+instances lift it. The `ExceptT` lift adds a postcondition on the error value, and the
+`OptionT` lift adds one for `none`. Exactness lifts through the same transformers
+(`PolyFun/Control/Monad/ExactWP.lean`).
+
+## Main definitions
+
+- `MAlgOrdered.toWP`: the predicate transformer of `m α` induced by an ordered monad algebra,
+  `post ↦ μ (x >>= fun a => pure (post a))`.
+- `MAlgOrdered.toWPMonad` builds a core `WPMonad` from `MAlgOrdered.toWP` for a lawful monad.
+- `MAlgOrdered.instExactWPMonadToWPMonad`: the `ExactWPMonad` instance saying that this
+  interpretation satisfies `wp_pure` and `wp_bind` with equality.
+
+## Main statements
+
+- `MAlgOrdered.toWPMonad_wp`: the value of core's `wp` through the interpretation.
+- `MAlgOrdered.toWP_triple_iff`: core's triple through the interpretation is Mathlib's order
+  `pre ≤ μ (x >>= fun a => pure (post a))`.
+- `MAlgOrdered.wpConjunctive_toWP` proves conjunctivity from the inequality that bounds the
+  meet of two preconditions by the precondition of the pointwise meet.
+
+## Implementation notes
 
 Reasoning happens on core's `wp`, under the equational `simp` set of
 `PolyFun.Control.Monad.ExactWP`. The value of the interpretation is definitional

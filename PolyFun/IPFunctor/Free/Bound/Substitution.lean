@@ -13,10 +13,18 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
 /-!
 # Command substitution and combined charge bounds
 
-A substitution preserves a path-wise budget when each replacement tree costs at
-most the charge of its source shape. Uniformly scaling those local charges scales
-the whole-tree budget by the same factor. Simultaneous bounds for a finite family
-of charges add to a bound for their sum.
+This file relates the charge bounds of `PolyFun/IPFunctor/Free/Bound.lean` across
+`IFreeM.substitute`, defined in `PolyFun/IPFunctor/Free/Substitution.lean`. A substitution
+preserves a path-wise budget when each replacement tree costs at most the charge of its source
+shape. Uniformly scaling those local charges scales the whole-tree budget by the same factor.
+Simultaneous bounds for a finite family of charges add to a bound for their sum.
+
+## Main statements
+
+* `IPFunctor.IFreeM.IsChargeBound.substitute`: substitution keeps a charge bound when each
+  replacement tree costs at most the charge of its source shape.
+* `IPFunctor.IFreeM.isChargeBound_sum`: bounds for a finite family of charges add to a bound
+  for their sum.
 -/
 
 public section

@@ -17,9 +17,33 @@ public import PolyFun.Interaction.TwoParty.Role
 /-!
 # Role-aware refinement and bridge to `Decoration.Over`
 
-`Role.Refine S` carries sender data `S X` and skips receiver nodes (no `PUnit` padding). Conversion
-to `Decoration.Over` with fiber `Role.SenderData` is an equivalence; `map` laws commute with
-`append`, `replicate`, and `stateChain`.
+This file defines data attached only to the sender nodes of a role-decorated tree. A value of
+`Role.Refine S spec roles` carries `S X` at each sender node with move type `X` and nothing at
+receiver nodes, with no `PUnit` padding. The same data can be presented as a displayed decoration
+`Decoration.Over` with fiber `Role.SenderData`, and the two presentations are equivalent. The
+file also composes refinements along `append`, `replicate` and `stateChain`, and proves that
+`map` commutes with these operations.
+
+## Main definitions
+
+* `Interaction.TwoParty.Role.Refine`: sender data `S X` at sender nodes, recursion only at
+  receiver nodes.
+* `Interaction.TwoParty.Role.Refine.map`: apply a map of sender fibers at every sender node.
+* `Interaction.TwoParty.Role.Refine.append`, `Interaction.TwoParty.Role.Refine.replicate`,
+  `Interaction.TwoParty.Role.Refine.stateChain`: refinements of composite trees.
+* `Interaction.TwoParty.Role.SenderData`: the fiber `S X` at sender nodes and `PUnit` at
+  receiver nodes.
+* `Interaction.TwoParty.Role.Refine.equivDecorationOver`: the equivalence between
+  `Role.Refine S` and `Decoration.Over` at fiber `Role.SenderData S`.
+
+## Main statements
+
+* `Interaction.TwoParty.Role.Refine.map_append`,
+  `Interaction.TwoParty.Role.Refine.map_replicate`,
+  `Interaction.TwoParty.Role.Refine.map_stateChain`: `map` commutes with `append`, `replicate`
+  and `stateChain`.
+* `Interaction.TwoParty.Role.Refine.toDecorationOver_map`,
+  `Interaction.TwoParty.Role.Refine.ofDecorationOver_map`: the equivalence commutes with `map`.
 -/
 
 public section
@@ -143,6 +167,7 @@ theorem map_comp {S : Type u → Type v} {T : Type u → Type w} {U : Type u →
       simp only [map]
       exact map_comp g f (rest x) (rRest x) (rr x)
 
+/-- Mapping sender fibers commutes with appending refinements. -/
 theorem map_append {S T : Type u → Type v} (f : ∀ X, S X → T X)
     {s₁ : TypeTree} {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}
     {rd₁ : RoleDecoration s₁}
@@ -168,6 +193,7 @@ theorem map_append {S T : Type u → Type v} (f : ∀ X, S X → T X)
       funext x
       exact ih x (sd₁ x) (fun p => sd₂ ⟨x, p⟩)
 
+/-- Mapping sender fibers commutes with replicating a refinement. -/
 theorem map_replicate {S T : Type u → Type v} (f : ∀ X, S X → T X)
     {spec : TypeTree} {roles : RoleDecoration spec}
     (sd : Role.Refine S spec roles) (n : Nat) :
@@ -186,6 +212,7 @@ theorem map_replicate {S T : Type u → Type v} (f : ∀ X, S X → T X)
     funext _
     exact ih
 
+/-- Mapping sender fibers commutes with chaining refinements along a state chain. -/
 theorem map_stateChain {S T : Type u → Type v} (f : ∀ X, S X → T X)
     {Stage : Nat → Type u} {spec : (i : Nat) → Stage i → TypeTree}
     {advance : (i : Nat) → (s : Stage i) → PFunctor.FreeM.Path (spec i s) → Stage (i + 1)}

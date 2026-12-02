@@ -24,17 +24,18 @@ in the universe of directions so their target is the same lens category.
 
 ## Main definitions
 
-* `bangW` — the weighted exponential;
-* `Lens.bangWMap`, `Lens.bangWCounit`, `Lens.bangWComult` — its action on lenses, counit and
-  comultiplication;
-* `LensCat.bangWFunctor`, `LensCat.bangWComonad` — the comonad on `LensCat`, for `S` in the
-  universe of directions.
+* `PFunctor.bangW`: the weighted exponential.
+* `PFunctor.Lens.bangWMap` applies the weighted exponential to a lens.
+* `PFunctor.Lens.bangWCounit` places a unit weight on one direction.
+* `PFunctor.Lens.bangWComult` takes a weighted sum of weightings.
+* `PFunctor.LensCat.bangWFunctor` bundles the endofunctor for additive commutative monoid weights.
+* `PFunctor.LensCat.bangWComonad` bundles the comonad for commutative semiring weights.
 
-## Main results
+## Main statements
 
-* `Lens.bangWMap_id`, `Lens.bangWMap_comp`, `Lens.bangWCounit_natural`,
-  `Lens.bangWComult_natural`, `Lens.bangWCounit_comult`, `Lens.bangWMap_counit_comult`,
-  `Lens.bangWComult_coassoc` — the comonad laws.
+* `PFunctor.Lens.bangWMap_id`, `PFunctor.Lens.bangWMap_comp`, `PFunctor.Lens.bangWCounit_natural`,
+  `PFunctor.Lens.bangWComult_natural`, `PFunctor.Lens.bangWCounit_comult`,
+  `PFunctor.Lens.bangWMap_counit_comult`, `PFunctor.Lens.bangWComult_coassoc`: the comonad laws.
 -/
 
 @[expose] public section

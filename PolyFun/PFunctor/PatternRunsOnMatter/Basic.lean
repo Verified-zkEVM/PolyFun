@@ -11,28 +11,44 @@ public import PolyFun.PFunctor.Free.Polynomial
 /-!
 # Executing free patterns on cofree matter
 
-This file defines the executable core of the Libkind--Spivak
-pattern-runs-on-matter interaction. A finite `P`-pattern runs synchronously
-against a potentially infinite `Q`-behavior:
+This file defines the executable core of the pattern-runs-on-matter interaction of Libkind and
+Spivak. A pattern shape in the free polynomial `FreeP P` is a well-founded tree of `P` nodes.
+It runs synchronously against a possibly infinite behavior tree in the cofree polynomial
+`CofreeP Q`:
 
 * a pattern leaf terminates without advancing the behavior;
 * a pattern node and the current behavior root produce a `P ⊗ Q` node;
-* a joint direction selects both the next pattern branch and the next
-  behavior subtree.
+* a joint direction selects both the next pattern branch and the next behavior subtree.
 
-`runObj` packages the output shape together with its complete backward map.
-Consequently, the output path recovers both the complete source-pattern path
-and the finite source-matter vertex followed during execution. This packaged
-definition keeps all dependent indices aligned and gives `runOn` as a lens.
+`runObj` returns the output shape together with its complete backward map. Each output path
+therefore recovers the complete source pattern path and the finite matter vertex visited during
+execution. Packaging the two together keeps all dependent indices aligned and gives `runOn` as a
+lens.
 
-The executable construction retains four independent generator universes.
-Its identification with the paper's internal-hom/convolution construction and
-the fixed-universe categorical module laws live in downstream modules.
+## Main definitions
 
-## Reference
+* `PFunctor.FreeP.runObj`: run a pattern shape against a matter shape, with the backward map.
+* `PFunctor.FreeP.runOn`: the lens `FreeP P ⊗ CofreeP Q ⇆ FreeP (P ⊗ Q)` given by `runObj`.
+* `PFunctor.FreeP.runLabeled`: run a pattern against matter whose vertices carry labels.
+* `PFunctor.FreeP.runObjects`: run a leaf-labelled pattern against vertex-labelled matter.
 
-* Libkind and Spivak, *Pattern Runs on Matter: The Free Monad Monad as a
-  Module over the Cofree Comonad Comonad*, Equation (1) and Section 3.2.
+## Main statements
+
+* `PFunctor.FreeP.decode_runObjects_encode`: on free programs, `runObjects` computes by
+  synchronized recursion.
+* `PFunctor.FreeP.runOn_natural`: `runOn` is natural in lenses on both the pattern and matter
+  polynomials.
+
+## Implementation notes
+
+The construction keeps the four generator universes independent. The identification of `runOn`
+with the internal-hom and convolution construction `PFunctor.FreeP.xi` of Libkind and Spivak is
+in `PolyFun/PFunctor/PatternRunsOnMatter/Universal.lean`. The module laws, stated in one universe,
+are in `PolyFun/PFunctor/PatternRunsOnMatter/Module.lean`.
+
+## References
+
+* Libkind and Spivak [LS25], Equation (1) and Section 3.2; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -52,7 +68,7 @@ namespace FreeP
 
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
 
-/-- Execute a finite pattern shape against a potentially infinite matter
+/-- Execute a well-founded pattern shape against a potentially infinite matter
 behavior, packaging the output shape with the exact source pattern path and
 matter vertex selected by every output path. -/
 def runObj : (pattern : (FreeP P).A) → (matter : (CofreeP Q).A) →
@@ -67,12 +83,14 @@ def runObj : (pattern : (FreeP P).A) → (matter : (CofreeP Q).A) →
               M.Vertex.child direction.2 pulled.2⟩)
           (runObj (rest direction.1) (M.children tree direction.2))
 
+/-- A terminated pattern produces a leaf at the root of the matter. -/
 theorem runObj_pure (value : PUnit.{pB + 1}) (matter : (CofreeP Q).A) :
     runObj (P := P) (FreeM.pure value) matter =
       ⟨FreeM.pure PUnit.unit,
         fun _ => ⟨PUnit.unit, M.Vertex.root matter⟩⟩ :=
   rfl
 
+/-- A pattern node runs against the matter root and recurses into the selected children. -/
 theorem runObj_liftBind (a : P.A) (rest : P.B a → FreeM P PUnit.{pB + 1})
     (matter : (CofreeP Q).A) :
     runObj (FreeM.liftBind a rest) matter =
@@ -87,9 +105,9 @@ theorem runObj_liftBind (a : P.A) (rest : P.B a → FreeM P PUnit.{pB + 1})
 
 /-- Run a pattern against a cofree object whose finite vertices carry
 payloads, returning each output path together with the payload at the matter
-vertex reached by that path. Packaging the matter shape and its dependent
-labelling together is also the stable rewriting boundary for mapped and
-synchronized child subtrees. -/
+vertex reached by that path. The matter shape and its dependent labelling stay packaged
+together, and proofs about mapped and synchronized child subtrees, such as the associativity
+proof in `PolyFun/PFunctor/PatternRunsOnMatter/Module.lean`, rewrite in this form. -/
 def runLabeled {α : Type v} (pattern : (FreeP P).A)
     (matter : (CofreeP Q).Obj α) :
     (FreeP (P ⊗ Q)).Obj (FreeM.Path pattern × α) :=
@@ -135,7 +153,7 @@ theorem runObj_node {α : Type v} (a : P.A) (children : P.B a → (FreeP P).Obj 
             (M.children matter direction.2))) :=
   rfl
 
-/-- A finite pattern runs on a cofree behavior by synchronizing their nodes.
+/-- A pattern runs on a cofree behavior by synchronizing their nodes.
 The backward lens map splits an output path into the complete pattern path and
 the finite matter vertex visited during the run. -/
 def runOn (P : PFunctor.{pA, pB}) (Q : PFunctor.{qA, qB}) :
@@ -157,10 +175,11 @@ theorem runOn_toFunB (pattern : (FreeP P).A) (matter : (CofreeP Q).A)
 
 /-! ## Labelled object execution -/
 
-/-- Run a leaf-labelled finite pattern on vertex-labelled matter. Every output
+/-- Run a leaf-labelled pattern on vertex-labelled matter. Every output
 leaf carries both the original pattern result and the label at the reached
-matter vertex. This is the type-level consumer boundary behind operational
-applications; `runObj` remains the lower-level path/vertex kernel. -/
+matter vertex. For example, `PFunctor.DynSystem.runPattern` in
+`PolyFun/PFunctor/PatternRunsOnMatter/Dynamical.lean` uses this form to pair results with reached
+states. Use `runObj` to recover the underlying paths and vertices. -/
 def runObjects {α : Type v} {β : Type w} (pattern : (FreeP P).Obj α) (matter : (CofreeP Q).Obj β) :
     (FreeP (P ⊗ Q)).Obj (α × β) :=
   Lens.mapObj (runOn P Q)
@@ -317,7 +336,7 @@ theorem runObj_natural {P' : PFunctor.{pA', pB'}} {Q' : PFunctor.{qA', qB'}}
         mappedPattern, runMatterObj, runLabeled, rhsAt, hchild,
         Lens.tensorMap, Prod.map, Obj.fst_mk, Obj.snd_mk] using hFinal
 
-/-- The Libkind--Spivak interaction is covariant in both the pattern and
+/-- The Libkind and Spivak interaction is covariant in both the pattern and
 matter generators. All eight source and target universes remain independent. -/
 theorem runOn_natural {P' : PFunctor.{pA', pB'}} {Q' : PFunctor.{qA', qB'}}
     (f : Lens P P') (g : Lens Q Q') :

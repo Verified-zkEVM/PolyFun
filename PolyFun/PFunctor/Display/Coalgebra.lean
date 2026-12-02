@@ -12,16 +12,17 @@ public import PolyFun.PFunctor.Display.Basic
 
 A display `S : PFunctor.Display P` refines one layer of the polynomial
 extension `P.Obj`. Given a base coalgebra map `step : C → P.Obj C` and a
-proof-relevant family `F : C → Type`, a `Display.Coalgebra S step F` preserves
-one current witness `F c` through the displayed refinement of `step c`.
+proof-relevant family `F : C → Type`, a `Display.Coalgebra S step F` takes
+a witness at `c` and supplies witnesses for the successors of `step c`.
 
-The definition is the raw dependent function type
+## Main definitions
 
-```text
-(c : C) → F c → S.Obj F (step c).
-```
+* `PFunctor.Display.Coalgebra` is the type of displayed steps
+  `(c : C) → F c → S.Obj F (step c)`.
 
-It is intentionally an `abbrev`, rather than a structure duplicating the
+## Implementation notes
+
+`Display.Coalgebra` is an `abbrev`, not a structure that duplicates the
 underlying coalgebra or dynamical system. In particular, for
 `R : DynSystem C P`, the displayed coalgebra is written directly as
 `Display.Coalgebra S R.out F`.
@@ -39,8 +40,8 @@ variable {P : PFunctor.{uA, uB}}
 /-- A proof-relevant coalgebra over a displayed polynomial layer.
 
 For each base state `c` and current witness `F c`, the result chooses displayed
-position data for `step c` and recursively supplies witnesses over all
-displayed directions. -/
+position data for `step c` and supplies a successor witness for each base
+direction and displayed direction over it. -/
 abbrev Coalgebra (S : Display.{uA, uB, uC, uD} P)
     {C : Type uE} (step : C → P.Obj C) (F : C → Type uF) : Type (max uE uF uC uD uB) :=
   (c : C) → F c → S.Obj F (step c)

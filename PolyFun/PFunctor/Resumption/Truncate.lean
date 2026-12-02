@@ -11,14 +11,28 @@ public import PolyFun.PFunctor.Free.Resumption
 /-!
 # Finite truncation of resumptions
 
-`Resumption.truncate k computation` unfolds through at most `k` visible-query layers and
-returns a bounded-depth free program with an optional result. Returning is free; a
-query at zero fuel truncates to `none`; and every answered query consumes one
-unit of fuel.
+`Resumption.truncate k computation` unfolds a possibly infinite resumption through at most `k`
+visible-query layers and returns a bounded-depth free program with an optional result. A return
+consumes no fuel and gives `some` of the result. A query at zero fuel truncates to a `none` leaf,
+a *cutoff*. Every answered query consumes one unit of fuel. Truncation reduces statements about
+resumptions to statements about depth-bounded free programs.
 
 The main characterization says that truncation returns `some` throughout
 exactly for well-founded programs whose resumption is the original computation and
 whose every branch contains at most `k` queries.
+
+## Main definitions
+
+* `PFunctor.Resumption.truncate`: keep at most `k` queries on each branch of a resumption.
+
+## Main statements
+
+* `PFunctor.Resumption.isTotalRollBound_truncate`: no branch of a truncation is deeper than its
+  fuel.
+* `PFunctor.Resumption.truncate_eq_map_some_iff`: truncation has no cutoff exactly when the
+  resumption embeds a well-founded program with at most `k` queries on each branch.
+* `PFunctor.Resumption.truncate_eq_map_some_of_le`: once truncation recovers a program, more fuel
+  recovers the same program.
 -/
 
 @[expose] public section
@@ -29,8 +43,8 @@ namespace PFunctor.Resumption
 
 variable {p : PFunctor.{uA, uB}} {β : Type uβ}
 
-/-- Truncate a possibly infinite resumption to at most `k` visible queries.
-Returning consumes no fuel; reaching a query at zero fuel returns `none`. -/
+/-- Keep at most `k` visible queries on each branch of a resumption. Returning consumes no fuel
+and gives a `some` leaf. A query at zero fuel becomes a `none` leaf. -/
 def truncate : ℕ → Resumption p β → FreeM p (Option β)
   | 0, computation =>
       match dest computation with

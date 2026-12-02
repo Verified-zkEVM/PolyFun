@@ -12,8 +12,8 @@ public import PolyFun.PFunctor.Lens.Factorization
 # The natural-model structure of a universe polynomial
 
 A universe is a family `El : U → Type u`; its display map is the projection
-`u : U• = Σ a, El a → U`, and its polynomial is `univPoly El = ⟨U, El⟩`, the polynomial `P_u` of
-`u` (`PFunctor.Slice.equivOfMapFst` in `PolyFun.PFunctor.Slice`). Following
+`u : U• → U` with `U• = Σ a, El a`, and its polynomial is `univPoly El = ⟨U, El⟩`, the
+polynomial `P_u` of `u` (`PFunctor.Slice.equivOfMapFst` in `PolyFun/PFunctor/Slice.lean`). Following
 Awodey [Awo18], a Σ-structure on `u` is a cartesian map of
 polynomials `P_u ◃ P_u → P_u`, and a Π-structure is a cartesian map from the polynomial
 `piPoly El` (positions `P_u U`, directions at `(a, b)` the dependent functions
@@ -41,7 +41,7 @@ Codes for Σ and Π (`SigmaCodes`, `PiCodes`): a code `sig a b` (resp. `pi a b`)
 * `PFunctor.NaturalModel.SigmaCodes`, `PFunctor.NaturalModel.PiCodes`.
 * `PFunctor.NaturalModel.PiStructure.lam`: the abstraction map `P_u U• → U•`.
 
-## Main results
+## Main statements
 
 * `PFunctor.CartLens.pullbackEquiv`: the square of total spaces of a cartesian map is a
   pullback, stated as the gap map being an equivalence.

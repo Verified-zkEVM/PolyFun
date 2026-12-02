@@ -16,15 +16,22 @@ The obligation of a `Conserving` certificate is local to the acting node, but it
 network states. A `ReactiveProcess.ProcessConserving` certificate states it about one process
 alone. This file places process certificates at the nodes of a network.
 
-`Charge.ofLocal κ` is the network charge of component charges: a component's charge on its
-productive activations, and zero on administrative ones (`Charge.ofLocal_one` identifies unit
-component charges with `Charge.productive`). A family of process certificates, at the nodes of a
-network whose credit model gives each node the same port credits, is a conserving certificate for
-every discipline and every invariant (`ProcessConserving.toConserving`).
+Diagram operations keep component machines unchanged. Each node can reuse its process
+certificate when its port credits match those of the network. The network credit model
+requires wiring to preserve or decrease credit through its `route_le` field.
 
-Diagram operations keep component machines unchanged, so process certificates are reused
-verbatim. The only network-level obligation left is the credit model's `route_le`: wiring must not
-create credit.
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Charge.ofLocal`: the network charge of component charges, a
+  component's charge on its productive activations and zero on administrative ones.
+* `Interaction.Execution.ReactiveProcess.ProcessConserving.toConserving`: a family of process
+  certificates, at the nodes of a network whose credit model gives each node the same port credits,
+  is a conserving certificate for every discipline and every invariant.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.Charge.ofLocal_one`: unit component charges give
+  `Interaction.Execution.ReactiveNetwork.Charge.productive`.
 -/
 
 public section

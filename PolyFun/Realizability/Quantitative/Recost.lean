@@ -15,12 +15,27 @@ public import PolyFun.Realizability.Quantitative.Simulation
 `recost` retains representations, codes and semantic functions while changing the local work
 charge. The same machine implements the same programs and has the same traces, query counts,
 traffic and peak sizes. Only work changes. Transporting work bounds requires a comparison of
-the old and new charges; arbitrary recosting does not preserve a run bound.
+the original and replacement charges. Arbitrary recosting does not preserve a run bound.
 
 The recosted backend carries the original structural code (`HasComposition`, `HasProd`,
-`HasSum`, `HasOption`, `IsDistributive`), so composite realizations recost part by part
+`HasSum`, `HasOption`, `IsDistributive`). Composite realizations therefore recost part by part
 (`QuantitativeRealization.seqComp_recost`). A pointwise decrease of charges is also a
 simulation (`SimulatedBy.ofRecostLE`).
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.recost`: a backend with its cost function replaced.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.recost`: the same realization over
+  the recosted backend.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.ofRecostLE`: a pointwise decrease of charges as a
+  simulation of the original backend by the recosted one.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.seqComp_recost`: recosting commutes
+  with sequential composition.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.runsWithinUnder_recost`: a pointwise
+  decrease of local charges preserves a run bound.
 -/
 
 public section

@@ -13,13 +13,33 @@ public import PolyFun.PFunctor.M.Vertex
 # Indexed M-types
 
 `IPFunctor.IM P i` is the final coalgebra of an indexed polynomial endofunctor
-`P : IPFunctor.Endo I`, at index `i`.  Its implementation representation is an
-ordinary M-tree over `P.sigmaPFunctor` together with proof that every child
-root has the source index prescribed by `P.src`.
+`P : IPFunctor.Endo I`, at index `i`. An element is a possibly infinite tree that starts at
+index `i`. Each node chooses a shape at its index, and each child sits at the source index that
+`P.src` assigns to its direction. Clients build trees with `IPFunctor.IM.mk` and
+`IPFunctor.IM.corec`, take them apart with `IPFunctor.IM.dest`, and prove equalities with
+`IPFunctor.IM.bisim`.
 
-The proof quantifies over every finite vertex.  It is proposition-valued and
-therefore carries no proof-relevant tree data; all proof-relevant choices live
-in the underlying M-tree.
+## Main definitions
+
+* `IPFunctor.IM`: the indexed M-type.
+* `IPFunctor.IM.dest`, `IPFunctor.IM.mk`: the destructor and constructor.
+* `IPFunctor.IM.destEquiv`: the destructor as an equivalence with `P.Obj (IM P) i`.
+* `IPFunctor.IM.corec`: corecursion from a coalgebra `step : (i : I) → X i → P.Obj X i`.
+* `IPFunctor.IM.IsBisimulation`: a relation whose related trees destruct to a common shape
+  with related children.
+
+## Main statements
+
+* `IPFunctor.IM.dest_corec`, `IPFunctor.IM.corec_unique`: `corec` satisfies the defining
+  equation of corecursion and is the unique map that does.
+* `IPFunctor.IM.bisim`: trees related by a bisimulation are equal.
+
+## Implementation notes
+
+An `IM P i` is represented as an ordinary M-tree over `P.sigmaPFunctor` together with a proof
+that every child root has the source index prescribed by `P.src`. The proof quantifies over
+every finite vertex. It is proposition-valued and therefore carries no proof-relevant tree
+data: all proof-relevant choices live in the underlying M-tree.
 -/
 
 @[expose] public section
