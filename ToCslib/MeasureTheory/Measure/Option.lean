@@ -15,13 +15,39 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 # Discarding the `none` part of an option-valued measure
 
 `Measure.dropNone` turns a measure on `Option α` into the submeasure of successful values on
-`α`. It is the effect-preserving boundary needed by `OptionT` and by finite observations of a
-possibly nonterminating computation: the `none` mass is discarded instead of being confused with
-an ordinary result.
+`α`: it keeps the mass at `some x` as mass at `x` and discards the mass at `none`. A
+probabilistic reading of `OptionT`, or a finite observation of a possibly nonterminating
+computation, uses it so that the `none` mass is not confused with an ordinary result.
 
-The definition uses the Giry bind. The coproduct measurable structure makes the success/failure
-case split measurable without requiring `α` itself to be discrete. `dropNone μ` is `μ.comap some`
-(`dropNone_eq_comap_some`), the form an upstream version would use directly.
+`Measure.withFailure` goes the other way. It completes a measure on `α` to a measure on
+`Option α` by putting the missing mass `1 - μ Set.univ` at `none`. For a subprobability measure
+the result is a probability measure. The two operations are inverse bijections between
+subprobability measures on `α` and probability measures on `Option α`.
+
+## Main definitions
+
+* `MeasureTheory.Measure.dropNone`: discard the mass at `none`.
+* `MeasureTheory.Measure.withFailure`: put the missing mass at `none`.
+
+## Main statements
+
+* `MeasureTheory.Measure.dropNone_apply`: for measurable `s`, `dropNone μ s` is the mass of
+  `some '' s`.
+* `MeasureTheory.Measure.dropNone_eq_comap_some`: `dropNone μ` is Mathlib's `μ.comap some`.
+* `MeasureTheory.Measure.dropNone_bind`: after a bind with a measurable continuation that keeps
+  `none` as `none`, discarding `none` gives the bind of the discarded measures.
+* `MeasureTheory.Measure.ext_dropNone`: a measure on `Option α` is determined by its `dropNone`
+  and its mass at `none`.
+* `MeasureTheory.Measure.dropNone_withFailure`, `MeasureTheory.Measure.withFailure_dropNone`:
+  `dropNone` undoes `withFailure` on every measure, and `withFailure` undoes `dropNone` on
+  probability measures.
+
+## Implementation notes
+
+The definition of `dropNone` uses the Giry bind. The coproduct measurable structure on
+`Option α` makes the case split on `none` and `some` measurable without requiring `α` itself to
+be discrete. A Mathlib version could define `dropNone μ` as `μ.comap some` directly
+(`MeasureTheory.Measure.dropNone_eq_comap_some`).
 -/
 
 @[expose] public section

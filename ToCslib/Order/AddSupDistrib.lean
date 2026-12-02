@@ -11,19 +11,38 @@ public import Mathlib.Data.ENat.Lattice
 /-!
 # Bounding a sum by a supremum
 
-Suppose a call incurs a charge `a` and its possible continuations have costs in a nonempty set
-`s`. If every `a + b` for `b ∈ s` is within budget, `AddSupDistrib` puts `a + sSup s` within
-the same budget. It supplies the inequality `a + sSup s ≤ ⨆ b ∈ s, a + b`. When
-`b ↦ a + b` is monotone, `b ≤ sSup s` for each `b ∈ s` gives the reverse inequality.
+`AddSupDistrib ω` states that in a complete lattice `ω` with an addition, adding `a` to the
+supremum of a nonempty set `s` gives at most the supremum of the sums:
+`a + sSup s ≤ ⨆ b ∈ s, a + b`. When `b ↦ a + b` is monotone, `b ≤ sSup s` for each `b ∈ s`
+gives the reverse inequality.
 
-Mathlib's `IsAddQuantale` requires equality even for the empty set, where it gives
-`a + ⊥ = ⊥`. In `ℕ∞` the bottom is `0`, so this would erase the charge of a call with no
-answers. For nonempty sets, `ENat.add_sSup` and `ENNReal.add_sSup` give equality in `ℕ∞`
-and `ℝ≥0∞`. The `AddSupDistrib` inequality also holds pointwise in families.
+The inequality bounds a sum by a supremum. Suppose a call costs `a` and each of its possible
+continuations costs some `b` in a nonempty set `s`. If every total `a + b` for `b ∈ s` is within
+a budget, `AddSupDistrib` puts `a + sSup s` within the same budget.
+
+For nonempty sets, `ENat.add_sSup` and `ENNReal.add_sSup` give equality in `ℕ∞` and `ℝ≥0∞`.
+The `AddSupDistrib` inequality also holds pointwise in families whose components satisfy it.
 
 `iSup_zero_eq_zero` uses the fact that `0` is the bottom element. The supremum of a family of
 zeros is therefore zero even when the index type is empty. See also `ENat.iSup_zero` and
 `ENNReal.iSup_zero`.
+
+## Main definitions
+
+* `AddSupDistrib`: addition distributes over suprema of nonempty sets, as an inequality.
+
+## Main statements
+
+* `add_iSup_le_iSup_add`: the inequality for a family over a nonempty index type.
+* `Pi.addSupDistrib`: the inequality holds pointwise for functions whose values satisfy it.
+* An instance for `ℕ∞` here, and one for `ℝ≥0∞` in `ToCslib.Data.ENNReal.AddSupDistrib`.
+
+## Implementation notes
+
+Mathlib's `IsAddQuantale` requires equality even for the empty set, where it gives
+`a + ⊥ = ⊥`. In `ℕ∞` the bottom is `0`, and this equation would erase the cost of a call with no
+answers. `AddSupDistrib` excludes the empty set for this reason, and asks only for the
+inequality.
 -/
 
 public section
@@ -35,6 +54,8 @@ over `b ∈ s`. -/
 class AddSupDistrib (ω : Type w) [Add ω] [CompleteLattice ω] : Prop where
   add_sSup_le (a : ω) {s : Set ω} (hs : s.Nonempty) : a + sSup s ≤ ⨆ b ∈ s, a + b
 
+/-- Over a nonempty index type, `a + ⨆ i, f i ≤ ⨆ i, a + f i`. This is
+`AddSupDistrib.add_sSup_le` for the range of `f`. -/
 theorem add_iSup_le_iSup_add {ω : Type w} [Add ω] [CompleteLattice ω] [AddSupDistrib ω]
     {ι : Sort*} [Nonempty ι] (a : ω) (f : ι → ω) : a + ⨆ i, f i ≤ ⨆ i, a + f i := by
   rw [← sSup_range]

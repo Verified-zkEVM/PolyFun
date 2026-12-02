@@ -15,15 +15,30 @@ public import Mathlib.Probability.Kernel.Composition.Prod
 # Subprobability kernels
 
 `IsSubprobabilityKernel κ` states that every measure produced by `κ` has total mass at most one.
-It is the kernel-level mass discipline for a parameterized computation that may fail or diverge.
+Such a kernel describes a computation with a parameter that may fail or diverge, and
+`MeasureTheory.IsSubprobabilityMeasure` is the same condition for a single measure.
 
 Mathlib's `IsZeroOrMarkovKernel` is different: it allows only kernels that are identically zero or
 have mass exactly one at every input. A subprobability kernel may lose a different, nontrivial
 amount of mass at each input.
 
-The class is closed under the standard kernel operations used by probabilistic semantics. In
-particular, a subprobability kernel is finite and hence s-finite, so Mathlib's composition and
-product APIs apply without additional finiteness assumptions.
+The class is closed under the standard kernel operations of probabilistic semantics: the
+zero and constant kernels, restriction, `map`, `comap`, composition, product and powers. Every
+Markov kernel is a subprobability kernel. A subprobability kernel is finite and hence s-finite.
+Mathlib's composition and product APIs therefore apply without additional finiteness assumptions.
+
+## Main definitions
+
+* `ProbabilityTheory.IsSubprobabilityKernel`: every value of the kernel has total mass at most
+  one.
+
+## Main statements
+
+* `ProbabilityTheory.Kernel.IsSubprobabilityKernel.toIsFiniteKernel`: a subprobability kernel is
+  finite.
+* `ProbabilityTheory.Kernel.comp.instIsSubprobabilityKernel`,
+  `ProbabilityTheory.Kernel.prod.instIsSubprobabilityKernel`: composition and product keep the
+  bound.
 -/
 
 @[expose] public section

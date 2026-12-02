@@ -36,6 +36,8 @@ include hf
 /-! ## Lists -/
 
 -- upstream candidate (complements cslib#856, which covers `mapM`, `forM`, and `foldlM`)
+/-- A monad morphism `F` maps a `forIn'` loop over a list to the same loop with `F` applied to
+each step of the body. -/
 theorem map_listForIn' {α : Type u₁} {β : Type u} (l : List α) (init : β)
     (f : (a : α) → a ∈ l → β → m (ForInStep β)) :
     F (forIn' l init f) = forIn' l init fun a h b => F (f a h b) := by
@@ -48,6 +50,8 @@ theorem map_listForIn' {α : Type u₁} {β : Type u} (l : List α) (init : β)
     cases r <;> simp [hf.map_pure, ih]
 
 -- upstream candidate
+/-- A monad morphism `F` maps a `forIn` loop over a list to the same loop with `F` applied to each
+step of the body. -/
 theorem map_listForIn {α : Type u₁} {β : Type u} (l : List α) (init : β)
     (f : α → β → m (ForInStep β)) :
     F (forIn l init f) = forIn l init fun a b => F (f a b) := by
@@ -65,6 +69,8 @@ The source and target loops both reduce to list loops over `ForIn.toList xs`, so
 transport laws apply. -/
 
 -- upstream candidate
+/-- A monad morphism `F` maps a `forIn` loop over a container to the same loop with `F` applied to
+each step, when the loops in both monads traverse `ForIn.toList` (`Std.Internal.PureForIn`). -/
 theorem map_forIn_of_pureForIn {ρ : Type w₁} {α : Type u₁} {β : Type u}
     [ForIn m ρ α] [ForIn n ρ α] [ForIn Id ρ α]
     [Std.Internal.PureForIn m ρ α] [Std.Internal.PureForIn n ρ α]
@@ -75,6 +81,9 @@ theorem map_forIn_of_pureForIn {ρ : Type w₁} {α : Type u₁} {β : Type u}
   exact hf.map_listForIn _ init f
 
 -- upstream candidate
+/-- The `forIn'` version of `Cslib.IsMonadHom.map_forIn_of_pureForIn`. The loops in both monads
+traverse `ForIn.toList` (`Std.Internal.PureForIn'`), and `Std.Internal.LawfulMemForInId` turns
+membership in that list into membership in the container. -/
 theorem map_forIn'_of_pureForIn' {ρ : Type w₁} {α : Type u₁} {β : Type u}
     {d : Membership α ρ} [ForIn' m ρ α d] [ForIn' n ρ α d] [ForIn Id ρ α]
     [Std.Internal.LawfulMemForInId ρ α]
