@@ -13,8 +13,19 @@ import Mathlib.Probability.Kernel.Composition.CompMap
 /-!
 # Terminal decisions on deterministic observations
 
-An observation refinement supplies a single function on reports. Its deterministic kernel
-transports a randomized decision for every execution of a polynomial program.
+This file proves one lemma about refinement of observations (`Observation.Refines`, defined in
+`PolyFun/Interaction/Multiparty/Observation.lean`) and the kernel semantics of free programs
+(`PFunctor.FreeM.runKernel`, defined in `PolyFun/PFunctor/Free/Measure/Kernel.lean`). A program
+run under a kernel handler gives a kernel from initial states to a result and a final state. An
+observation of that pair is a report of the run. Suppose `coarse.Refines fine`, which says that
+the coarse report is a function of the fine report, and fine reports carry a discrete measurable
+structure. Then one deterministic map on fine reports turns every randomized decision on coarse
+reports into a decision on fine reports with the same outcome.
+
+## Main statements
+
+* `Interaction.Multiparty.Observation.Refines.exists_comp_runKernel`: one map on fine reports
+  works for every decision kernel, every handler and every program.
 -/
 
 public section
@@ -24,7 +35,11 @@ open ProbabilityTheory PFunctor
 namespace Interaction.Multiparty.Observation
 
 /-- A decision on a coarse observation can be used after a finer discrete report by first
-applying a deterministic function. The function is shared across handlers and initial states. -/
+applying a deterministic function. If `coarse` refines `fine`, there is one map `f` from fine
+reports to coarse reports with the following property. For every decision kernel `d` on coarse
+reports, every kernel handler and every program, deciding on the coarse report of a run equals
+deciding on `f` of the fine report. The function is shared across handlers, programs and initial
+states. -/
 theorem Refines.exists_comp_runKernel {α S : Type*}
     [MeasurableSpace α] [MeasurableSpace S]
     {coarse fine : Observation (α × S)} [MeasurableSpace coarse.1] [MeasurableSpace fine.1]

@@ -12,10 +12,37 @@ public import PolyFun.PFunctor.Free.Path.AppendAlong
 /-!
 # Composition at a boundary
 
-The suffix tree depends on the projected shape path. Suffix strategies may use the full
-transcript and private prefix outputs. A focal suffix constructor executes in the prefix leaf
-slot and is merged into the suffix's first slot. Counterpart append supports pure prefix ends
-and effectful prefix ends whose seam actions satisfy an explicit commutation condition.
+This file composes strategies in the lens presentation along `FreeM.append`. The seam is the
+boundary at a leaf of the prefix tree, where the suffix starts. The suffix tree depends on the
+projected shape path of the prefix. Suffix strategies may use the full transcript and
+the private outputs of the prefix. A focal suffix constructor runs in the leaf slot of the
+prefix and is merged into the first slot of the suffix. Counterpart append supports prefixes
+with a pure end, and prefixes with an effectful end whose seam actions satisfy an explicit
+commutation condition (`SeamCommutes`).
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.PureEnd.graft`: attach strategies at the pure terminal payloads of
+  a prefix.
+* `Interaction.TwoParty.Lens.Focal.compFlat`, `Interaction.TwoParty.Lens.Focal.comp`: compose a
+  focal prefix with an effectful suffix constructor, with a flat or a factored output family.
+* `Interaction.TwoParty.Lens.Counterpart.appendFlat`,
+  `Interaction.TwoParty.Lens.Counterpart.append`: append a counterpart suffix to a prefix with a
+  pure end.
+* `Interaction.TwoParty.Lens.Counterpart.appendFlatM`: append a counterpart suffix to a prefix
+  with an effectful end.
+* `Interaction.TwoParty.Lens.SeamCommutes`: the commutation condition at the seam.
+* `Interaction.TwoParty.Lens.Focal.splitPrefix`: split a focal strategy on a composed tree into
+  its prefix and suffix parts.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.run_compFlat_appendFlat`: running a composition equals running the
+  prefix and then the suffix, when the counterpart prefix end is pure.
+* `Interaction.TwoParty.Lens.run_compFlat_appendFlatM`: the same factorization for an effectful
+  counterpart prefix end under `SeamCommutes`.
+* `Interaction.TwoParty.Lens.run_comp_append`: the same factorization for the factored
+  compositions.
 -/
 
 public section
@@ -100,9 +127,11 @@ theorem Focal.compFlat_pure [Monad m]
     Counterpart l m (s₁.append s₂) Out :=
   PureEnd.graft c (fun tr act => Strategy.joinSlot (g tr <$> act))
 
-/-- At each counterpart prefix leaf, its action commutes with focal suffix construction
-and the first suffix slot, under arbitrary continuations. Node slots retain their effects;
-the subtype certificates require the property only of their returned continuations. -/
+/-- The counterpart prefix and the focal suffix constructor commute at the seam. At each leaf
+of the prefix, the counterpart's terminal action commutes with the focal action that builds the
+suffix and runs its first slot, under arbitrary continuations. Node slots of the counterpart may
+keep their effects: the subtype in the definition requires the condition only of the
+continuations they return. -/
 @[expose] def SeamCommutes [Monad m] :
     {s₁ : FreeM P PUnit.{u + 1}} → {s₂ : Path s₁ → FreeM P PUnit.{u + 1}} →
     {MidP MidC : PathAlong l s₁ → Type u} →

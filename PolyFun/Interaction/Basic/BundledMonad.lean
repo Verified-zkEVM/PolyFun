@@ -9,9 +9,13 @@ module
 /-!
 # Bundled monads
 
-`BundledMonad` packages a `Type u → Type v` constructor with a `Monad` instance so it can be
-stored inside inductive types (e.g. per-node monad decorations) where typeclass inference is not
-available. This module is independent of `Interaction.TypeTree`.
+`BundledMonad` packages a `Type u → Type v` constructor with a `Monad` instance. A bundled monad
+can be stored inside inductive types (for example per-node monad decorations) where typeclass
+inference is not available. This module is independent of `Interaction.TypeTree`.
+
+## Main definitions
+
+* `BundledMonad`: a monad constructor together with its `Monad` instance.
 -/
 
 public section

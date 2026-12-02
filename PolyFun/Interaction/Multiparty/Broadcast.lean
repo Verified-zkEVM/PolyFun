@@ -9,23 +9,21 @@ module
 public import PolyFun.Interaction.Multiparty.Core
 
 /-!
-# Broadcast / public-path multiparty interaction
+# Broadcast multiparty interaction
 
-This file specializes `Interaction.Multiparty.Core` to the communication model
-where each node has one distinguished acting party, and every other party
-observes the same chosen move.
+In the broadcast model, each node has one acting party, and every other party observes the same
+chosen move. One party speaks at each step, and all parties continue along the same public path.
+This file specializes the view modes of `PolyFun/Interaction/Multiparty/Core.lean` to this model.
 
-This is the natural native model for public-path protocols:
-one party speaks at each step, and all other parties continue along the same
-observed branch.
+The node data is the acting party. A participant's strategy comes from a resolver, a function
+from acting parties to `ViewMode`. For concrete finite party types, resolvers are meant to be
+written by pattern matching, which keeps the resulting strategy types reducing definitionally.
 
-The node metadata for this model is simply the acting party itself.
-A fixed participant's endpoint is then obtained by supplying a resolver from
-acting parties to `ViewMode`.
+## Main definitions
 
-For concrete finite party types, resolvers are intended to be written by
-pattern matching. This preserves the strongest definitional behavior of the
-resulting endpoint types.
+* `Interaction.Multiparty.Broadcast.PartyDecoration`: the acting party at every node of a tree.
+* `Interaction.Multiparty.Broadcast.Strategy`: one participant's strategy in the broadcast model,
+  given a resolver.
 -/
 
 public section
@@ -59,8 +57,7 @@ Typical broadcast resolvers use only:
 * `ViewMode.pick` at the participant's own nodes, and
 * `ViewMode.observe` at all other nodes.
 
-But the definition itself is intentionally more general: it exposes the full
-`ViewMode` interface rather than hard-coding one particular resolver.
+The definition takes any resolver into `ViewMode`, not only this one.
 -/
 abbrev Strategy
     (m : Type u → Type u)

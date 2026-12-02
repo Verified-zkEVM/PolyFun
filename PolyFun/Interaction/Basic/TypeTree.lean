@@ -11,73 +11,80 @@ public import PolyFun.PFunctor.Free.Polynomial
 /-!
 # Interaction type trees and paths
 
-A `TypeTree` is a tree that describes the *shape* of a sequential interaction:
-what types of moves can be exchanged at each round, and how later rounds
-may depend on earlier moves. A `Path` records one complete play
-through a `TypeTree` — a concrete move at every node from root to leaf.
+A `TypeTree` describes the shape of a sequential interaction: the type of the move exchanged at
+each round, and how later rounds depend on earlier moves. A `Path` through a `TypeTree` records
+one complete play, a concrete move at every node from the root to a leaf. The dependence of later
+rounds on earlier moves is part of the protocol shape, as in sumcheck and FRI, where later
+messages and checks are indexed by the preceding path.
 
-On its own, a `TypeTree` says nothing about *who* makes each move or *how*
-moves are computed. Those concerns are separated into companion modules:
+A `TypeTree` says nothing about who makes each move or how moves are computed. Other files in
+`PolyFun/Interaction/Basic/` add these layers:
 
-* `Node` — realized node contexts and telescope-style node schemas
-* `Decoration` — concrete per-node metadata on a fixed protocol tree
-* `SyntaxOver` / `InteractionOver` — generic local syntax and local execution
-  laws over realized node contexts
-* `ShapeOver` — the functorial refinement of syntax, used when recursive
-  continuations admit a generic map
-* `Strategy` — one-player strategies with monadic effects
-* `Append`, `Replicate`, `Chain` — sequential composition and iteration
+* `Node.lean`: node contexts and telescope-style node schemas.
+* `Decoration.lean`: data attached to every node of a fixed tree.
+* `Syntax.lean` and `Interaction.lean`: `Interaction.SyntaxOver`, the local syntax of one node,
+  and `Interaction.InteractionOver`, the local execution law, over node contexts.
+* `Shape.lean`: `Interaction.ShapeOver`, syntax whose recursive continuations admit a generic map.
+* `Strategy.lean`: one-player strategies with monadic effects.
+* `Append.lean`, `Replicate.lean`, `Chain.lean`: sequential composition and iteration.
 
-This is the foundation of the `Interaction` layer: a dependent tree of moves
-whose later rounds may depend on earlier choices. That dependence is part of
-the protocol shape itself, matching examples such as sumcheck and FRI where
-later messages and checks are indexed by the preceding path.
+The other directories of `PolyFun/Interaction/` build on this file:
 
-## Polynomial substrate
+* `Basic/`: type trees, node contexts, decorations, syntax, strategies and composition.
+* `TwoParty/`: sender and receiver roles, and paired focal and counterpart strategies.
+* `Multiparty/`: local views, observation kernels, broadcast and directed communication.
+* `Concurrent/`: structural concurrency, frontiers, processes, runs, fairness and refinement.
+* `Interface.lean`: typed request and reply interfaces, and directed boundaries.
+* `Execution/`: reactive processes, request networks, routing and execution assemblies.
+* `Open/`: open composition, contexts, observations and generic emulation judgments.
 
-`TypeTree` is built directly on top of the polynomial-functor library in
-`PolyFun/PFunctor`:
+Measure interpretations are in separate `Measure` modules. A `TypeTree` describes a well-founded
+protocol shape. The datatype `ITree` of potentially infinite computations is in `PolyFun/ITree/`.
+
+## Main definitions
+
+* `Interaction.TypeTree`: the shape of a sequential interaction, as the free monad on
+  `Interaction.TypeTree.basePFunctor` at the unit payload.
+* `Interaction.TypeTree.done`, `Interaction.TypeTree.node`: the finished interaction, and one
+  round followed by a continuation for each move.
+* `Interaction.TypeTree.Path`: a complete play through a tree.
+* `Interaction.TypeTree.basePFunctor`: the polynomial whose positions are move types.
+* `Interaction.TypeTree.stepPoly`: the polynomial whose positions are trees and whose directions
+  are their complete paths.
+* `Interaction.TypeTree.substMonoid`: trees as a substitution monoid, with unit `done` and with
+  multiplication that grafts a tree at every path.
+* `Interaction.TypeTree.ofList`: the tree with one round per type in a list and no branching.
+
+## Implementation notes
+
+`TypeTree` is built on the polynomial-functor library in `PolyFun/PFunctor`:
 
 ```
 TypeTree := PFunctor.FreeM TypeTree.basePFunctor PUnit
 ```
 
-where `TypeTree.basePFunctor : PFunctor.{u+1, u}` has positions `Type u`
-(every node carries a move type) and a child family given by the identity
-(continuations are indexed by moves). This is the polynomial that
-generates the *unindexed shape* of an interaction tree; payload-bearing
-shapes are obtained by replacing `PFunctor.FreeM` with the corresponding
-`PFunctor.FreeM ... α` for nontrivial `α` (see `Strategy` / `StepOver`).
+where `TypeTree.basePFunctor : PFunctor.{u+1, u}` has positions `Type u` (every node carries a
+move type) and the identity as its child family (continuations are indexed by moves). This
+polynomial generates the shape of an interaction tree without payload. Shapes that carry a payload
+replace the unit payload of `PFunctor.FreeM` with a nontrivial type `α` (see `Strategy` and
+`StepOver`).
 
-`TypeTree.done` and `TypeTree.node` are tagged with `@[match_pattern]`. Definitions can
-therefore pattern-match on the interaction constructors while the polynomial substrate remains
-the canonical representation.
-
-## Module map
-
-- `Basic/` — type trees, node contexts, decorations, syntax, strategies, and composition
-- `TwoParty/` — sender/receiver roles and paired focal/counterpart strategies
-- `Multiparty/` — local views, observation kernels, broadcast and directed communication
-- `Concurrent/` — structural concurrency, frontiers, processes, runs, fairness and refinement
-- `Interface.lean` — typed request/reply interfaces and directed boundaries
-- `Execution/` — reactive processes, request networks, routing and execution assemblies
-- `Open/` — open composition, contexts, observations and generic emulation judgments
-
-Measure interpretations belong in PolyFun's `Measure` companions. `TypeTree`
-describes well-founded protocol shapes; the potentially infinite computation datatype `ITree`
-lives in its own subtree.
+`TypeTree.done` and `TypeTree.node` are tagged with `@[match_pattern]`, and
+`Interaction.TypeTree.casesOn` and `Interaction.TypeTree.recOn` are the default `cases` and
+`induction` eliminators. Definitions and proofs can therefore use the interaction constructors as
+patterns while the free monad stays the underlying representation.
 
 ## References
 
-* Hancock–Setzer (2000), recursion over interaction interfaces; the
-  free interaction structure on a polynomial container
-* Altenkirch–Ghani–Hancock–McBride–Morris (2015), *Indexed Containers*,
-  Journal of Functional Programming 25, e5
-* Niu–Spivak (2025), *Polynomial Functors: A Mathematical Theory of
-  Interaction*, Cambridge University Press (`NS24`); the pattern-runs-on-matter
-  pairing of `FreeM` and `Cofree`, whose module structure is Libkind–Spivak (`LS25`)
-* Escardó–Oliva (2023, TCS 974), games as type trees
-* McBride (2010); Dagand–McBride (2014), displayed algebras / ornaments
+* Hancock and Setzer [HS00]: recursion over interaction interfaces, and the free interaction
+  structure on a polynomial container.
+* Altenkirch, Ghani, Hancock, McBride and Morris [AGHMM15], *Indexed Containers*.
+* Niu and Spivak [NS24], *Polynomial Functors: A Mathematical Theory of Interaction*, for the
+  pairing of `FreeM` and `Cofree`, and Libkind and Spivak [LS25] for its module structure.
+* Escardó and Oliva [EO23]: games as type trees.
+* McBride [McB10] and Dagand and McBride [DM14]: displayed algebras and ornaments.
+
+See `REFERENCES.md`.
 -/
 
 public section

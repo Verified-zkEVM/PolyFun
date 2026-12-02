@@ -11,57 +11,58 @@ public import PolyFun.Interaction.Basic.TypeTree
 public import PolyFun.PFunctor.Free.Displayed.Decoration
 
 /-!
-# Decorations and dependent decorations (`Over`)
+# Decorations of type trees and dependent decorations (`Over`)
 
-`PFunctor.FreeM.Displayed.Decoration Γ tree` is concrete nodewise metadata attached to a fixed
-type tree `tree`, where `Γ : TypeTree.Node.Context` is the realized family of
-node-local information. If a node of `tree` has move space `X`, then a
-decoration provides one value of type `Γ X` at that node, and recursively
-decorates every continuation subtree.
+A decoration attaches data to every node of a fixed type tree. Given a node context
+`Γ : TypeTree.Node.Context`, a `TypeTree.Decoration Γ spec` gives a value of type `Γ X` at each
+node of `spec` with move space `X`, and decorates every continuation subtree. A decoration says
+"the same protocol tree, with extra data at each node". Examples are role decorations
+(`RoleDecoration`), which record who controls each node, monad decorations, which record the monad
+that the local action at a node uses, and samplers (`TypeTree.Sampler`), which record the
+computation that samples the move at a node.
 
-This is the basic way to say "the same protocol tree, but with extra data at
-each node". Typical examples include:
-* `RoleDecoration`, recording who controls a node;
-* monad decorations, recording which monad a local action uses at a node;
-* samplers (`TypeTree.Sampler`), recording which computation samples the move at a node.
+This file specializes the generic decorations of `PFunctor.FreeM.Displayed.Decoration`, defined in
+`PolyFun/PFunctor/Free/Displayed/Decoration.lean`, to type trees. A dependent decoration
+`TypeTree.Decoration.Over` adds a layer whose data at each node may depend on the value of a fixed
+base decoration there.
 
-A context may be written directly, or obtained from a telescope
-`TypeTree.Node.Schema` via `TypeTree.Node.Schema.toContext`.
+Because decorations are concrete tree data, they are covariant in the node context: a context map
+`Γ → Δ` sends decorations by `Γ` to decorations by `Δ` (`TypeTree.Decoration.map`, with its
+identity and composition laws for both layers). Composition of decorations along
+`PFunctor.FreeM.append` is in `PolyFun/Interaction/Basic/Append.lean`.
 
-`Decoration.Over` is the dependent (displayed) variant:
-its fibers may depend on the context value drawn from an existing decoration.
+A decoration by an extended context `Γ.extend A` is the same as a base decoration by `Γ` together
+with one dependent layer `TypeTree.Decoration.Over A` above it (`TypeTree.Decoration.equivOver`).
+For a schema built as `(TypeTree.Node.Schema.singleton Γ).extend A`, this says that a decoration
+of the schema's context is a base decoration by `Γ` plus one dependent layer. The file lifts this
+one-step equivalence to every schema: `TypeTree.Decoration.Schema.View` is the telescope view of a
+decoration by `S.toContext`, one dependent layer per field.
 
-Naming note:
-`Decoration.Over` is nested because it is literally a decoration over a fixed
-base decoration value. By contrast, `ShapeOver` and `InteractionOver` keep the
-suffix form because they are the primary generalized syntax and semantics
-layers, not dependent objects over a fixed base value.
+## Main definitions
 
-Functorial `map` / `map_id` / `map_comp` for both layers are in this file.
-Composition along `PFunctor.FreeM.append` is in `PolyFun.Interaction.Basic.Append`.
+* `Interaction.TypeTree.Decoration`: data in a node context at every node of a type tree.
+* `Interaction.TypeTree.Decoration.map`: transport a decoration along a context map.
+* `Interaction.TypeTree.Decoration.Over`: a dependent decoration over a fixed base decoration.
+* `Interaction.TypeTree.Decoration.Over.mapBase`: transport a dependent decoration along a map
+  of base contexts.
+* `Interaction.TypeTree.Decoration.equivOver`: a decoration by `Γ.extend A` is a base decoration
+  by `Γ` together with one dependent layer.
+* `Interaction.TypeTree.Decorated`: a `Γ`-decorated type tree, as the free monad on
+  `Γ.toPFunctor`.
+* `Interaction.TypeTree.decoratedEquiv`: a `Γ`-decorated tree is a tree shape together with a
+  `Γ`-decoration of it.
+* `Interaction.TypeTree.Decoration.Schema.map`: transport decorations along a map of schemas.
+* `Interaction.TypeTree.Decoration.Schema.View`: the telescope view of a decoration by the
+  context of a schema.
+* `Interaction.TypeTree.Decoration.Schema.equivView`: a decoration by the context of a schema is
+  equivalent to its telescope view.
 
-Because decorations are concrete tree data, they are covariant in node-local
-contexts: a context morphism `Γ → Δ` induces a map from decorations by `Γ`
-to decorations by `Δ`. The schema-facing API in `Decoration.Schema` packages
-that same idea for realized contexts presented by schemas via
-`TypeTree.Node.Schema.SchemaMap`.
+## Implementation notes
 
-This file also contains the bridge between the semantic and staged views of
-node metadata: decorating a tree by an extended context `Γ.extend A` is
-equivalent to giving a base decoration by `Γ` together with one dependent
-`Decoration.Over A` layer on top of it.
-
-In particular, if a schema is built as `(TypeTree.Node.Schema.singleton Γ).extend A`,
-then `Decoration.equivOver A spec` is exactly the statement that a decoration
-of that schema's realized context is the same as a base decoration by `Γ`
-plus one displayed layer over it.
-
-The file concludes by lifting this one-step bridge recursively to arbitrary
-schemas: `Decoration.Schema.View` is the staged telescope view of a decoration
-by `S.toContext`, and `Decoration.Schema.equivView` identifies that staged view
-with an ordinary decoration of the realized context.
-
-## Polynomial substrate (`Decorated`)
+`TypeTree.Decoration.Over` is a nested name because it is a decoration over a fixed base
+decoration value. `ShapeOver` and `InteractionOver` keep the suffix form because they are the
+general syntax and execution notions over node data, not dependent objects over a fixed base
+value.
 
 Just as `TypeTree` is `PFunctor.FreeM TypeTree.basePFunctor PUnit`, the bundle
 `(tree, Decoration Γ tree)` is `PFunctor.FreeM (Γ.toPFunctor) PUnit`:
@@ -70,23 +71,17 @@ Just as `TypeTree` is `PFunctor.FreeM TypeTree.basePFunctor PUnit`, the bundle
 Decorated Γ := PFunctor.FreeM (Γ.toPFunctor) PUnit
 ```
 
-`Γ.toPFunctor` is the polynomial whose positions are `Σ X : Type u, Γ X`
-and whose child family is `Sigma.fst`. A free term over this polynomial is
-literally a tree where every internal node carries both a move space `X`
-and a `Γ`-value, with continuations indexed by the move type.
+`Γ.toPFunctor` is the polynomial whose positions are `Σ X : Type u, Γ X` and whose child family
+is `Sigma.fst`. A free term over this polynomial is a tree where every internal node carries both
+a move space `X` and a `Γ`-value, with continuations indexed by the move type.
 
-Forgetting the `Γ`-component on positions yields a polynomial lens
-`Γ.toPFunctor → TypeTree.basePFunctor`, whose lift to free monads is the
-shape-forgetful map `Decorated.shape : Decorated Γ → TypeTree`. The
-fiber of `shape` over a fixed `tree : TypeTree` is exactly `Decoration Γ tree`,
-formalized as `decoratedEquiv : Decorated Γ ≃ Σ tree, Decoration Γ tree`.
-
-This makes precise the slogan "a `Γ`-decorated type tree is the same data as a
-type tree together with a `Γ`-decoration on it". Downstream code can use either
-view: the `TypeTree`-indexed `Decoration` family is convenient for talking
-about decorations *over a fixed protocol*, while `Decorated` is the
-right object when shape and metadata vary together (e.g. for the polynomial
-coalgebraic semantics of `ProcessOver`).
+Forgetting the `Γ`-component on positions gives a polynomial lens
+`Γ.toPFunctor → TypeTree.basePFunctor`, whose lift to free monads is the map
+`Decorated.shape : Decorated Γ → TypeTree` that forgets the data. The fiber of `shape` over a
+fixed `tree : TypeTree` is exactly `Decoration Γ tree`, as stated by
+`decoratedEquiv : Decorated Γ ≃ Σ tree, Decoration Γ tree`. The `TypeTree`-indexed family
+`Decoration` suits decorations of a fixed protocol, while `Decorated` suits a shape and data that
+vary together, as in the polynomial coalgebraic semantics of `ProcessOver`.
 -/
 
 public section

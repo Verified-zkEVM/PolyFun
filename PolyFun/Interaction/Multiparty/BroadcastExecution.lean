@@ -39,6 +39,23 @@ moves.
 equality, and `deterministic` and `project` are stated for it. For a concrete party type, a
 resolver written by pattern matching keeps endpoint types definitionally transparent, as the
 examples in `PolyFunTest/Interaction/Multiparty/Examples.lean` show.
+
+## Main definitions
+
+* `Interaction.Multiparty.Broadcast.view`: the view of a party at a node: it picks the move at its
+  own nodes and observes it elsewhere.
+* `Interaction.Multiparty.Broadcast.syntaxOver`: the local syntax of all parties in the broadcast
+  model.
+* `Interaction.Multiparty.Broadcast.deterministic`: the one-step law in `Id` in which the owner's
+  pick is the move.
+* `Interaction.Multiparty.Broadcast.project`: a party's share of a deterministic sampler.
+
+## Main statements
+
+* `Interaction.Multiparty.Broadcast.strategyOver_syntaxOver`: a party's strategies under
+  `syntaxOver` are its `Broadcast.Strategy` strategies for the resolver `view · me`.
+* `Interaction.Multiparty.Broadcast.run_project`: running every party's share of a deterministic
+  sampler reproduces the sampler's path.
 -/
 
 public section

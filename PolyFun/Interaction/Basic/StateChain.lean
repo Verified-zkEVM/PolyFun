@@ -12,18 +12,37 @@ public import PolyFun.PFunctor.Free.Displayed.StateChain
 /-!
 # State-indexed dependent chains (`TypeTree.stateChain`)
 
-An `n`-stage state-indexed composition: at each stage `i`, the interaction is `spec i s`
-where `s : Stage i` is the current state. After the stage completes with path `tr`,
-the state advances to `advance i s tr : Stage (i + 1)`.
+A state chain composes `n` stages of interaction that thread a state. At stage `i`, with current
+state `s : Stage i`, the interaction is `spec i s`. After the stage completes with path `tr`, the
+state advances to `advance i s tr : Stage (i + 1)`. Path operations, decorations and strategy
+composition follow the same stages. The output family of strategy composition is
+`PFunctor.FreeM.Path.StateChainFamily`, defined in
+`PolyFun/PFunctor/Free/Displayed/StateChain.lean`.
 
-This file provides the type-tree-level state chain (`TypeTree.stateChain`), a path telescope type
-(`Path.stateChain`), flattening operations (`Path.stateChainJoin` /
-`stateChainUnjoin`), type-level lifting (`Path.stateChainLiftJoin`), decorations, and strategy
-composition along state chains, whose output family is the substrate's
-`PFunctor.FreeM.Path.StateChainFamily`.
+`TypeTree.replicate` is the case with a trivial state (`TypeTree.replicate_eq_stateChain`). For
+the chain API without an external state type, which keeps the continuation inside the chain, see
+`TypeTree.Chain` in `PolyFun/Interaction/Basic/Chain.lean`.
 
-For the primary (stateless, continuation-style) chain API see `TypeTree.Chain` in
-`PolyFun.Interaction.Basic.Chain`.
+## Main definitions
+
+* `Interaction.TypeTree.stateChain`: the `n`-stage state-indexed composition of type trees.
+* `Interaction.TypeTree.Path.stateChain`: the telescope of per-stage paths, in which each stage's
+  path selects the next state.
+* `Interaction.TypeTree.Path.stateChainJoin`, `Interaction.TypeTree.Path.stateChainUnjoin`:
+  flatten a telescope of paths into one path of the chain, and decompose it back.
+* `Interaction.TypeTree.Path.stateChainLiftJoin`: lift a family on telescopes to a family on
+  chain paths that computes definitionally on joined paths.
+* `Interaction.TypeTree.Decoration.stateChain`, `Interaction.TypeTree.Decoration.Over.stateChain`:
+  decorations along a state chain.
+* `Interaction.TypeTree.Strategy.stateChainComp`: compose per-stage strategies along a state
+  chain.
+
+## Main statements
+
+* `Interaction.TypeTree.replicate_eq_stateChain`: `replicate` is a state chain with trivial
+  state.
+* `Interaction.TypeTree.Path.stateChainUnjoin_join`,
+  `Interaction.TypeTree.Path.stateChainJoin_unjoin`: joining and unjoining are inverse.
 -/
 
 public section
