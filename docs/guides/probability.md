@@ -403,6 +403,14 @@ relates kernel comparison to function factorization for deterministic experiment
   you have chosen the initial coupling, `relWP_bind_of_aemeasurable` allows the family to be
   almost everywhere measurable under its joint measure. Both rules require measurable continuation laws on each
   side and a measurable final relation.
+
+  Couplings bound events. Take measurable sets `s` and `u` on the left and `t` on the right.
+  If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then
+  `CouplingPost.apply_le_add` gives `μ s ≤ ν t + μ u`. If every related pair with `b ∈ t` has
+  `a ∈ s` or `a ∈ u`, then `CouplingPost.apply_right_le_add` gives `ν t ≤ μ s + μ u`. In both
+  bounds the error term `u` is on the left. Consider a predicate `p` on the left that defines a
+  measurable set. A measure is coupled with a Dirac measure under `p` exactly when it has mass
+  one and satisfies `p` almost everywhere (`couplingPost_dirac_right_iff`).
 - **Countable support and the coupling algebra**
   ([`Monad/Measure/Countable`](../../PolyFun/Control/Monad/Measure/Countable.lean),
   [`Monad/Measure/Relational/Algebra`](../../PolyFun/Control/Monad/Measure/Relational/Algebra.lean)).
@@ -418,6 +426,25 @@ relates kernel comparison to function factorization for deterministic experiment
   as a local instance. It chooses discrete spaces for all outputs in `Type`. In discrete spaces,
   `evalDistEq_iff_relWP_eq` identifies equality in distribution with an equality coupling using
   just the left monad’s countable concentration.
+- **Stateful handlers up to a bad event**
+  ([`Handler/Stateful/Relational`](../../PolyFun/PFunctor/Handler/Stateful/Relational.lean),
+  [`Handler/Stateful/Relational/Measure`](../../PolyFun/PFunctor/Handler/Stateful/Relational/Measure.lean)).
+  Two stateful handlers answer the same interface with different state types, related by `R`, and
+  `bad` is a predicate on the left state. In the coupling algebra,
+  `Handler.Stateful.relWP_run_until_bad_of_lossless` couples the runs of every program that start
+  from related states or from a bad left state. Under this coupling, the left run ends in a bad
+  state or both return the same value in related states. The lemma needs the per-query coupling
+  only from related states whose left state is not bad. It also needs three per-query hypotheses.
+  From a bad state, the left handler never fails (`prFail` zero) and stays in bad states almost
+  surely. The right handler never fails from any state. The
+  regression tests show that the coupling can fail without the two failure hypotheses. Under
+  `LosslessEvalDistSemantics` both failure hypotheses hold automatically
+  (`relWP_run_until_bad_of_losslessEvalDistSemantics`).
+
+  Let `E` be any event of the returned value. `prEvent_run_le_add_prEvent_bad` bounds the
+  probability of `E` for the left run by a sum. The sum adds the probability of `E` for the right
+  run and the probability that the left run ends in a bad state.
+  `prEvent_run_right_le_add_prEvent_bad` is the mirror form.
 - **Correspondences**
   ([`Semantics/Measure`](../../PolyFun/Control/Semantics/Measure.lean)).
   A correspondence `f : Control.Semantics.Correspondence input output` agrees with its native
