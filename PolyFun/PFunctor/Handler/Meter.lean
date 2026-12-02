@@ -43,8 +43,10 @@ charge is added on the right, so none of these laws needs commutativity.
 
 * `PFunctor.Handler.mapHom_liftM_withChargeW`: interpreting a writer-charged program commutes with
   a monad morphism.
-* `PFunctor.Handler.run_liftM_withCharge`: the writer and state meters agree.
-* `PFunctor.Handler.Stateful.run_extend_eq_withChargeW`: a passive counter is the writer meter.
+* `PFunctor.Handler.run_liftM_withCharge`: the state meter adds the writer's log to its
+  starting total.
+* `PFunctor.Handler.Stateful.run_extend_eq_withChargeW`: a passive counter adds the writer's log
+  to its starting total and preserves the handler's result and state.
 -/
 
 public section

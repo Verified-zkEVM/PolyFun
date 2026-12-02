@@ -14,9 +14,9 @@ public import PolyFun.PFunctor.PatternRunsOnMatter.Applications
 # Displayed execution as evaluated pattern running on matter
 
 This file identifies the responder semantics of polynomial displays with the
-pattern-runs-on-matter action. A free handler is first encoded as a lens into `FreeP`. Its finite
-program runs against the responder system, the synchronized nodes are evaluated through the
-internal hom, and the resulting `FreeP y` tree is collapsed along its unique path.
+pattern-runs-on-matter action. To reindex a responder, encode the free handler as a lens into
+`FreeP`. Run its program against the responder and evaluate the synchronized nodes through the
+internal hom. Collapse the resulting `FreeP y` tree along its unique path.
 
 The evaluation step is essential. Raw `FreeP.runOnSystem` only builds the synchronization tree,
 whose nodes pair a pattern node with a matter node. The comparison below therefore uses

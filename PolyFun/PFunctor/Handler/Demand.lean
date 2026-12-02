@@ -28,7 +28,7 @@ Two monotone additive maps convert vectors of resource counts:
   budget `u` into the scalar budget `∑ i, p i * u i` at the priced charge
   `fun a => ∑ i, p i * c a i` (`IsChargeBound.price`, `cost_price_le`);
 * the demand map of per-resource demands `d : ι → ι' → ω`, `u ↦ ∑ i, u i • d i` (`demandHom`),
-  where `d i : ι' → ω` is the vector of resources over `ι'` that one unit of resource `i` uses.
+  where each nonnegative `d i : ι' → ω` gives the demand from one unit of resource `i`.
 
 A handler whose implementation of each call at `a` is within the vector budget
 `∑ i, c a i • d i` is certified with the demand map as its exchange (`Handler.Costed.ofDemand`).
@@ -80,8 +80,8 @@ theorem priceHom_apply (p : ι → ω) (hp : 0 ≤ p) (u : ι → ω) :
     priceHom p hp u = ∑ i, p i * u i :=
   rfl
 
-/-- The demand map of per-resource demands `d i : ι' → ω`: a vector `u` of resource counts over
-`ι` demands `∑ i, u i • d i` over `ι'`. -/
+/-- Sum the nonnegative per-resource demands `d i : ι' → ω`, weighted by the entries of a
+resource vector `u`. The result is `∑ i, u i • d i` over `ι'`. -/
 def demandHom (d : ι → ι' → ω) (hd : 0 ≤ d) : (ι → ω) →+o (ι' → ω) where
   toFun u := ∑ i, u i • d i
   map_zero' := by
@@ -204,9 +204,10 @@ theorem isChargeBound_liftM_demand {c : P.A → ι → ω} {e : Q.A → ι' → 
   have := (Costed.ofDemand h d hd hh).transfer hx
   rwa [map_zero] at this
 
-/-- **Vector budgets through two handlers.** If `x` is within the vector budget `u`, running it
-through `h₁` with demands `d₁` and then through `h₂` with demands `d₂` stays within the demand of
-`u` at the composite demands `fun i => ∑ j, d₁ i j • d₂ j`. -/
+/-- **Vector budgets through two handlers.** Suppose the calls of `h₁` and `h₂` stay within
+their budgets, using nonnegative demands `d₁` for `h₁` and `d₂` for `h₂`. A program within the
+vector budget `u` runs through their composite within the budget given by applying the
+composite demands `fun i => ∑ j, d₁ i j • d₂ j` to `u`. -/
 theorem isChargeBound_liftM_demand_comp [Fintype ι'] {Q : PFunctor.{uA₂, uB}} {c : P.A → ι → ω}
     {e : Q.A → ι' → ω}
     {f : R.A → ι'' → ω} {h₁ : Handler (FreeM Q) P} {h₂ : Handler (FreeM R) Q}

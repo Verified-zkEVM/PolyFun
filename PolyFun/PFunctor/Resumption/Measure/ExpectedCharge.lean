@@ -22,9 +22,10 @@ expected-charge folds of its truncation at depth `n`. A cutoff leaf contributes 
 credit.
 
 The step equation `expectedCharge_query` follows by monotone convergence on the kernel. It and
-the results after it assume countable answer types with measurable singletons, charges measurable
-in the state, and terminal credit measurable in the state. Over other answer spaces the
-supremum can lie below the fold of a finite program.
+the results from `expectedCharge_eq_denote` on assume countable answer types with measurable
+singletons, charges measurable in the state, and terminal credit measurable in the state. The
+potential bound `expectedCharge_le_of_potential` needs none of these assumptions. Over other
+answer spaces the supremum can lie below the fold of a well-founded program.
 
 ## Main definitions
 
@@ -34,15 +35,15 @@ supremum can lie below the fold of a finite program.
 
 ## Main statements
 
-* `PFunctor.Resumption.expectedCharge_eq_denote`: the expected charge is the least
-  continuous-algebra interpretation `PFunctor.Resumption.denote`.
+* `PFunctor.Resumption.expectedCharge_eq_denote`: with measurable charges and terminal credit,
+  prefix expectations compute the least interpretation in the continuous query algebra.
 * `PFunctor.Resumption.expectedCharge_query`: the step equation for a query.
-* `PFunctor.Resumption.expectedCharge_toResumption`: on a finite program, the expected charge is
-  the fold of the program.
+* `PFunctor.Resumption.expectedCharge_toResumption`: under the measurability assumptions,
+  the expected charge of an embedded free program is the free program's fold.
 * `PFunctor.Resumption.expectedCharge_bind`: sequencing substitutes the expected charge of the
   continuation as terminal credit.
-* `PFunctor.Resumption.expectedCharge_le_of_potential`: a potential function bounds the expected
-  charge.
+* `PFunctor.Resumption.expectedCharge_le_of_potential`: an invariant and a per-step potential
+  inequality bound one expected-charge fold by another plus the starting potential.
 -/
 
 public section
@@ -205,7 +206,9 @@ theorem expectedCharge_query (hc : ∀ a, Measurable (c a)) (a : P.A)
   simp only [expectedCharge_eq_denote K c hc _ post hpost, denote_query]
   rfl
 
-/-- On a well-founded tree, the finite program's fold gives its entire expected charge. -/
+/-- Under the measurability assumptions, the fold of a free program gives the expected charge
+of its embedding. This covers every well-founded resumption by
+`PFunctor.FreeM.equivWellFoundedResumption` from `PolyFun/PFunctor/Resumption/WellFounded.lean`. -/
 theorem expectedCharge_toResumption (hc : ∀ a, Measurable (c a)) (x : FreeM P α)
     (post : α → S → ℝ≥0∞) (hpost : ∀ y, Measurable (post y)) :
     expectedCharge K c (FreeM.toResumption x) post =

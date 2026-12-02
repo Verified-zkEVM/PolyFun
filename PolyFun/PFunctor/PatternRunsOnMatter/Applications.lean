@@ -14,7 +14,7 @@ public import PolyFun.PFunctor.Dynamical.Bisimulation
 
 Section 4 of Libkind and Spivak uses matter of type `[P, R]`, the internal hom `P ⊸ R`. At every
 node this matter offers a lens that answers every `P`-position with an `R`-position and pulls an
-`R`-direction back to a `P`-direction. After a finite `P`-pattern runs on this matter, tensor
+`R`-direction back to a `P`-direction. After a `P`-pattern runs on this matter, tensor
 evaluation turns every synchronized node into an `R`-node.
 
 `runThrough` is the generic interaction schema of Section 4. `evaluation` is `Lens.eval`,
@@ -38,9 +38,9 @@ tensor powers or the two-player duoidal composite, which need additional aggrega
 ## Main statements
 
 * `PFunctor.FreeP.runBehaviorThrough_eq_of_obsEq`: observationally equivalent states give the
-  same evaluated tree.
+  same evaluated shape for a fixed pattern and interaction lens.
 * `PFunctor.FreeP.runAgainstSystem_toFunA_eq_of_isSimulation`: simulation-related answerer states
-  give the same evaluated tree.
+  give the same evaluated shape for a fixed pattern.
 
 ## References
 
@@ -81,7 +81,7 @@ theorem evaluation_toFunB (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB})
       (position.2.toFunB position.1 direction, ⟨position.1, direction⟩) :=
   rfl
 
-/-- Run a finite pattern on a cofree internal-hom answerer and evaluate every
+/-- Run a pattern on a cofree internal-hom answerer and evaluate every
 synchronized node. This is the common Section 4 application composite. -/
 def runAgainst (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB}) :
     Lens (FreeP P ⊗ CofreeP (P ⊸ R)) (FreeP R) :=
@@ -108,7 +108,8 @@ def runBehaviorThrough {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}} {R : PFun
     (FreeP R).A :=
   (runThrough interaction).toFunA (pattern, system.behavior state)
 
-/-- Observationally equivalent states give the same evaluated tree. -/
+/-- For a fixed pattern and interaction lens, observationally equivalent states give
+the same evaluated shape. -/
 theorem runBehaviorThrough_eq_of_obsEq {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {state₁ : S₁} {state₂ : S₂}
@@ -117,7 +118,8 @@ theorem runBehaviorThrough_eq_of_obsEq {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA
       runBehaviorThrough interaction pattern system₂ state₂ :=
   congrArg (fun matter => (runThrough interaction).toFunA (pattern, matter)) h
 
-/-- States related by a simulation give the same evaluated tree. -/
+/-- For a fixed pattern and interaction lens, states related by a simulation give the
+same evaluated shape. -/
 theorem runBehaviorThrough_eq_of_isSimulation {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {Rel : S₁ → S₂ → Prop}
@@ -128,8 +130,8 @@ theorem runBehaviorThrough_eq_of_isSimulation {P : PFunctor.{pA, pB}} {Q : PFunc
   runBehaviorThrough_eq_of_obsEq interaction pattern
     (DynSystem.obsEq_of_isSimulation hsim hstate)
 
-/-- States related by a strong simulation of the underlying labelled transition systems give the
-same evaluated tree. -/
+/-- For a fixed pattern and interaction lens, states related by a strong simulation of the
+underlying labelled transition systems give the same evaluated shape. -/
 theorem runBehaviorThrough_eq_of_isStrongSimulation {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
     {R : PFunctor.{rA, rB}} (interaction : Lens (P ⊗ Q) R) (pattern : (FreeP P).A)
     {system₁ : DynSystem S₁ Q} {system₂ : DynSystem S₂ Q} {Rel : S₁ → S₂ → Prop}
@@ -140,8 +142,8 @@ theorem runBehaviorThrough_eq_of_isStrongSimulation {P : PFunctor.{pA, pB}} {Q :
   runBehaviorThrough_eq_of_obsEq interaction pattern
     (DynSystem.obsEq_of_isStrongSimulation hsim hstate)
 
-/-- Observationally equivalent answerer states give the same evaluated finite
-output tree. -/
+/-- For a fixed pattern, observationally equivalent answerer states give the same evaluated
+output shape. -/
 theorem runAgainstSystem_toFunA_eq_of_obsEq (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB})
     {answerer₁ : DynSystem S₁ (P ⊸ R)} {answerer₂ : DynSystem S₂ (P ⊸ R)}
     {state₁ : S₁} {state₂ : S₂} (h : DynSystem.ObsEq answerer₁ answerer₂ state₁ state₂)
@@ -150,8 +152,8 @@ theorem runAgainstSystem_toFunA_eq_of_obsEq (P : PFunctor.{pA, pB}) (R : PFuncto
       (runAgainstSystem P R answerer₂).toFunA (pattern, state₂) :=
   congrArg (FreeP.map (evaluation P R)).toFunA (runOnSystem_toFunA_eq_of_obsEq h pattern)
 
-/-- Simulation-related answerer states give the same evaluated
-finite output tree. -/
+/-- For a fixed pattern, simulation-related answerer states give the same evaluated
+output shape. -/
 theorem runAgainstSystem_toFunA_eq_of_isSimulation (P : PFunctor.{pA, pB}) (R : PFunctor.{rA, rB})
     {answerer₁ : DynSystem S₁ (P ⊸ R)} {answerer₂ : DynSystem S₂ (P ⊸ R)} {Rel : S₁ → S₂ → Prop}
     (hsim : DynSystem.IsSimulation answerer₁ answerer₂ Rel) {state₁ : S₁} {state₂ : S₂}

@@ -20,16 +20,15 @@ a call to `P`. It forwards any other call once to `P` and records the answer. Ru
 the forwarded ones.
 
 A meter placed outside the cache charges the client's calls. A meter placed inside charges only
-the forwarded calls, which are the calls on the paths of `Stateful.run cache x c`. Read every
-completed path of the cached run together with a completed path `p` of the client with the same
-output. Then:
+the forwarded calls along the paths of `Stateful.run cache x c`. Each completed path of the
+cached run has a client path `p` with the same output and the following charges.
 
-* the outside meter `Handler.withCharge d` reads the client's charge `Path.charge d x p`: the meter
-  transfers exactly;
-* the inside charge is `TraceList.freshCharge e K (Path.trace x p)`, the charge of the distinct
-  calls of `p` outside the keys `K` of the initial cache, each charged once;
-* the final cache keys are the initial keys together with the calls of `p`. The number of
-  forwarded calls is therefore the growth of the cache.
+* The outside meter `Handler.withCharge d` adds the client's charge `Path.charge d x p` to the
+  starting total.
+* The inside charge is `TraceList.freshCharge e K (Path.trace x p)`, the charge of the distinct
+  calls of `p` outside the keys `K` of the initial cache, each charged once.
+* In the run without an outside meter, the final key set consists of the initial keys and the
+  calls of `p`. Its cardinality increases by the number of forwarded calls.
 
 ## Main definitions
 
@@ -41,11 +40,10 @@ output. Then:
 * `PFunctor.Handler.cache.exists_path_run`: the inside law. The charge of a path of the cached
   run is the fresh charge of a client path with the same output, and the final keys are the
   initial keys together with the calls of that path.
-* `PFunctor.Handler.cache.length_run_add_card`: the number of forwarded calls is the growth of the
-  cache.
+* `PFunctor.Handler.cache.length_run_add_card`: each forwarded call adds one distinct cache key.
 * `PFunctor.Handler.cache.exists_path_run_withCharge`: both placements on one run. On each path of
-  the cached run with an outside meter, the meter reads the client's charge, and the forwarded
-  calls cost the fresh charge of the same client path.
+  the cached run with an outside meter, the meter adds the charge of a client path to its
+  starting total, and the forwarded calls cost the fresh charge of that same client path.
 -/
 
 @[expose] public section

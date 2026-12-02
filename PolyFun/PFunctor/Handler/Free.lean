@@ -12,7 +12,7 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Identity and composition of free handlers
 
-A free handler `Handler (FreeM Q) P` implements each operation of `P` as a finite program over `Q`.
+A free handler `Handler (FreeM Q) P` implements each operation of `P` as a free program over `Q`.
 This file gives free handlers their Kleisli identity, and composes a free handler with a handler
 into any monad. The definition of `PFunctor.Handler`, in `PolyFun/PFunctor/Handler.lean`, does not
 depend on `FreeM`.
@@ -38,8 +38,9 @@ it pulls the handler back along the lens (`comp_ofLens`).
 
 * `PFunctor.Handler.liftM_comp`: running a program through a composite runs it through each
   handler in turn.
-* `PFunctor.Handler.comp_assoc`, `PFunctor.Handler.id_comp`, `PFunctor.Handler.comp_id`: the
-  category laws.
+* `PFunctor.Handler.comp_assoc`: composition is associative for a lawful target monad.
+* `PFunctor.Handler.id_comp`: interpreting a free handler through the free identity preserves it.
+* `PFunctor.Handler.comp_id`: precomposing with the free identity preserves the handler.
 * `PFunctor.Handler.liftM_ofLens`: interpreting through the handler of a lens relabels along the
   lens.
 * `PFunctor.Handler.liftM_mapLens`: interpreting a relabelled program is interpreting the

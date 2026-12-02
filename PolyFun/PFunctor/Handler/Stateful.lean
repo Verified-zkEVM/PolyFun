@@ -16,17 +16,17 @@ is an effectful Mealy interface for a polynomial functor `q`. Each query reads a
 performs effects in `m`, and returns both a dependent answer and the next state. It is an
 abbreviation for `Handler (StateT S m) q`, not a second machine representation.
 
-This file runs finite `FreeM q` programs through a stateful handler from an initial state, and
-reindexes a stateful handler along a free handler. Reindexing composes a finite implementation of
+This file runs `FreeM q` programs through a stateful handler from an initial state, and
+reindexes a stateful handler along a free handler. Reindexing composes a free implementation of
 each query with an arbitrary effectful stateful handler, and `run_reindex` is the matching fusion
 law.
 
 ## Main definitions
 
 * `PFunctor.Handler.Stateful.lift`: a stateless handler as a stateful one that keeps the state.
-* `PFunctor.Handler.Stateful.run`: run a finite program through a stateful handler from an
+* `PFunctor.Handler.Stateful.run`: run a free program through a stateful handler from an
   initial state.
-* `PFunctor.Handler.Stateful.reindex`: run each source query's finite target program against a
+* `PFunctor.Handler.Stateful.reindex`: run each source query's target program against a
   stateful handler.
 
 ## Main statements
@@ -71,7 +71,7 @@ state. -/
 def lift (h : Handler m P) : Stateful m S P where
   toFun query := StateT.lift (h query)
 
-/-- Interpret a finite free program through a stateful handler from an explicit
+/-- Interpret a free program through a stateful handler from an explicit
 initial state. The result is a computation in `m` that returns the program's value and the final
 state. -/
 def run (h : Stateful m S P) {α : Type u}
@@ -116,7 +116,7 @@ theorem run_bind [LawfulMonad m] (h : Stateful m S P)
   rfl
 
 /-- Reindex an effectful stateful handler contravariantly along a free handler.
-Each source query runs its finite target program against `h`. -/
+Each source query runs its target program against `h`. -/
 def reindex (implementation : Handler (FreeM Q) P)
     (h : Stateful m S Q) : Stateful m S P where
   toFun query state := h.run (implementation query) state

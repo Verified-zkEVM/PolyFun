@@ -14,7 +14,8 @@ public import PolyFun.PFunctor.M.Vertex
 
 When the return type is empty, the return summand of the resumption polynomial `P + C PEmpty`
 disappears. This file shows that `Resumption P PEmpty` is equivalent to the M-type `M P` of
-behavior trees, the possibly infinite trees of queries with no leaves.
+possibly infinite behavior trees, whose nodes are all queries. A query with an empty answer
+type can still be a leaf.
 
 ## Main definitions
 

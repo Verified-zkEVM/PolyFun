@@ -11,14 +11,14 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Operational laws for patterns running on matter
 
-`PFunctor.FreeP.runTree` decodes the object-level `runOn` construction into an ordinary finite
+`PFunctor.FreeP.runTree` decodes the object-level `runOn` construction into an ordinary
 free monad tree whose leaves contain the complete source pattern path and the reached matter
 vertex. This file proves its recursive and grafting laws, shows that the curried interaction map
 preserves substitution-monoid multiplication, and gives an executable handler interpreter.
 
 ## Main definitions
 
-* `PFunctor.FreeP.runTree`: the synchronized run as a finite free monad tree.
+* `PFunctor.FreeP.runTree`: the synchronized run as a free monad tree.
 * `PFunctor.FreeP.runWithHandler`: interpret the synchronized run with a handler for the paired
   operations of `P ⊗ Q`.
 
@@ -50,8 +50,7 @@ attribute [local implicit_reducible] PFunctor.FreeM.bind PFunctor.FreeM.lift
 
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
 
-/-- Decode the synchronized object produced by `runObj` into an ordinary
-finite free-monad tree. -/
+/-- Decode the synchronized object produced by `runObj` into a free monad tree. -/
 def runTree (pattern : (FreeP P).A) (matter : (CofreeP Q).A) :
     FreeM (P ⊗ Q) (FreeM.Path pattern × M.Vertex matter) :=
   FreeP.decode (runObj pattern matter)
@@ -144,7 +143,7 @@ section Handler
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{u, u}}
   {m : Type (max pB u) → Type v} [Monad m]
 
-/-- Interpret the synchronized finite run using an effect handler for paired
+/-- Interpret the synchronized run using an effect handler for paired
 pattern/matter operations. -/
 def runWithHandler (handler : Handler m (P ⊗ Q))
     (pattern : (FreeP P).A) (matter : (CofreeP Q).A) :

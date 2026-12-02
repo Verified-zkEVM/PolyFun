@@ -49,10 +49,10 @@ The laws are:
 * `PFunctor.Handler.Stateful.run_link`: running a program through a linked package runs it
   through the outer package, then runs the resulting program through the inner one.
 * `PFunctor.Handler.Stateful.link_assoc`: linking is associative up to reassociation of states.
-* `PFunctor.Handler.Stateful.reindex_eq_link`: reindexing is linking a stateless package in
-  front.
-* `PFunctor.Handler.Stateful.sumMap_link_sumMap`: interchange of linking with parallel
-  composition.
+* `PFunctor.Handler.Stateful.reindex_eq_link`: reindexing links a stateless package in front
+  and removes its unit state.
+* `PFunctor.Handler.Stateful.sumMap_link_sumMap`: linking and parallel composition interchange
+  up to a permutation of the four states.
 
 ## References
 

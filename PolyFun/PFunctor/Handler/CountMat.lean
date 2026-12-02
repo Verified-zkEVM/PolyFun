@@ -40,10 +40,11 @@ matrix, and a costed handler whose exchange is not a demand map has no count mat
 ## Main definitions
 
 * `PFunctor.Lens.ofCountMat`: the one-shape Diller–Nahm morphism of a count matrix.
-* `PFunctor.Lens.demand`: the count matrix of a one-shape morphism, cast to a semiring.
+* `PFunctor.Lens.demand`: the count matrix of a one-shape morphism, cast to a type with `NatCast`.
 * `PFunctor.Handler.Counted`: a free handler certified by a one-shape Diller–Nahm morphism.
 * `PFunctor.Handler.Counted.toCosted`: the costed handler whose exchange is the demand map.
-* `PFunctor.Handler.Counted.id`, `PFunctor.Handler.Counted.comp`: the identity and the composite.
+* `PFunctor.Handler.Counted.id`: the identity certified by the counit.
+* `PFunctor.Handler.Counted.comp`: compose handlers and their one-shape morphisms.
 * `PFunctor.Handler.Counted.ofNatDemand`: the counted handler of a demand map with
   natural-number entries.
 

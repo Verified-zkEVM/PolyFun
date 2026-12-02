@@ -40,9 +40,10 @@ that construction as `xi` and proves that it equals the executable `FreeP.runOn`
 
 The universal construction keeps the position universes independent, and the two universes of
 `Q`. Its only constraint is that the direction universe of `P` is `max qA qB`. `CofreeP Q` raises
-both carrier universes to that maximum, and `SubstMonoid.Hom` and `FreeP.extend` require the free
-source and the convolution target to share one universe. The executable `runOn` has no such
-constraint. The file uses no universe resizing and no stronger restriction to a single universe.
+both carrier universes to that maximum. `SubstMonoid.Hom` and `FreeP.extend` require the position
+universes of the free source and convolution target to agree, and likewise for the direction
+universes. Setting the direction universe of `P` to the maximum meets both requirements
+without resizing. The executable `runOn` keeps all four generator universes independent.
 
 ## References
 

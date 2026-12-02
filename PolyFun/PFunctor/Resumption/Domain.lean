@@ -18,7 +18,7 @@ resulting equations. It gives a meaning to infinite trees without assuming termi
 branching, or a uniform depth bound. A query can contribute information even when all its
 continuations denote bottom, because the algebra need not be strict.
 
-A finite truncation (`Resumption.truncate`, in `PolyFun/PFunctor/Resumption/Truncate.lean`) cuts
+A depth truncation (`Resumption.truncate`, in `PolyFun/PFunctor/Resumption/Truncate.lean`) cuts
 the tree off at a fixed depth. Folding it with each cutoff read as bottom approximates `denote`
 from below, and `denote` is the supremum of these folds
 (`PolyFun/PFunctor/Resumption/DomainTruncate.lean`).

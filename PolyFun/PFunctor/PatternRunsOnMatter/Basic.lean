@@ -12,8 +12,9 @@ public import PolyFun.PFunctor.Free.Polynomial
 # Executing free patterns on cofree matter
 
 This file defines the executable core of the pattern-runs-on-matter interaction of Libkind and
-Spivak. A finite `P`-pattern, a tree in the free monad `FreeP P`, runs synchronously against a
-possibly infinite `Q`-behavior, a tree in the cofree comonad `CofreeP Q`:
+Spivak. A pattern shape in the free polynomial `FreeP P` is a well-founded tree of `P` nodes.
+It runs synchronously against a possibly infinite behavior tree in the cofree polynomial
+`CofreeP Q`:
 
 * a pattern leaf terminates without advancing the behavior;
 * a pattern node and the current behavior root produce a `P ⊗ Q` node;
@@ -67,7 +68,7 @@ namespace FreeP
 
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
 
-/-- Execute a finite pattern shape against a potentially infinite matter
+/-- Execute a well-founded pattern shape against a potentially infinite matter
 behavior, packaging the output shape with the exact source pattern path and
 matter vertex selected by every output path. -/
 def runObj : (pattern : (FreeP P).A) → (matter : (CofreeP Q).A) →
@@ -152,7 +153,7 @@ theorem runObj_node {α : Type v} (a : P.A) (children : P.B a → (FreeP P).Obj 
             (M.children matter direction.2))) :=
   rfl
 
-/-- A finite pattern runs on a cofree behavior by synchronizing their nodes.
+/-- A pattern runs on a cofree behavior by synchronizing their nodes.
 The backward lens map splits an output path into the complete pattern path and
 the finite matter vertex visited during the run. -/
 def runOn (P : PFunctor.{pA, pB}) (Q : PFunctor.{qA, qB}) :
@@ -174,10 +175,11 @@ theorem runOn_toFunB (pattern : (FreeP P).A) (matter : (CofreeP Q).A)
 
 /-! ## Labelled object execution -/
 
-/-- Run a leaf-labelled finite pattern on vertex-labelled matter. Every output
+/-- Run a leaf-labelled pattern on vertex-labelled matter. Every output
 leaf carries both the original pattern result and the label at the reached
-matter vertex. Operational applications such as `PFunctor.DynSystem.runPattern` run patterns
-through this function. `runObj` is the lower-level form that returns paths and vertices. -/
+matter vertex. For example, `PFunctor.DynSystem.runPattern` in
+`PolyFun/PFunctor/PatternRunsOnMatter/Dynamical.lean` uses this form to pair results with reached
+states. Use `runObj` to recover the underlying paths and vertices. -/
 def runObjects {α : Type v} {β : Type w} (pattern : (FreeP P).Obj α) (matter : (CofreeP Q).Obj β) :
     (FreeP (P ⊗ Q)).Obj (α × β) :=
   Lens.mapObj (runOn P Q)

@@ -33,8 +33,8 @@ A settled run determines the runs of other handlers that agree with `p` where `p
   handler that returns the settled answers purely.
 * `PFunctor.FreeM.liftM_eq_some_of_le`: a settled program stays settled under extension of the
   partial handler.
-* `PFunctor.FreeM.run_liftM_eq_pure_of_liftM_eq_some`: a settled program runs through a stateful
-  handler without changing the state.
+* `PFunctor.FreeM.run_liftM_eq_pure_of_liftM_eq_some`: a stateful handler that returns the settled
+  answers purely and preserves the starting state gives the same output and preserves that state.
 * `PFunctor.FreeM.run_liftM_withChargeW_eq_of_liftM_eq_some`: the charge logged by a settled run.
 -/
 

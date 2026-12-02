@@ -35,10 +35,10 @@ records how the bookkeeping relates to the original state.
 
 ## Main statements
 
-* `PFunctor.Handler.Stateful.IsProjection.run_eq`: a projection of each step is a projection of
-  every finite program.
-* `PFunctor.Handler.Stateful.IsProjection.fst_map_run_eq`: from an invariant state, the two
-  handlers return the same values.
+* `PFunctor.Handler.Stateful.IsProjection.run_eq`: from an invariant state, projecting a run
+  gives the base run from the projected state.
+* `PFunctor.Handler.Stateful.IsProjection.fst_map_run_eq`: dropping the final states of those
+  two runs gives equal computations in the base monad.
 -/
 
 public section

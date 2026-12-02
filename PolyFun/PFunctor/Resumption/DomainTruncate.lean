@@ -19,13 +19,13 @@ strict or finitely branching, and a cutoff is never an error value.
 
 ## Main definitions
 
-* `PFunctor.Resumption.foldTruncate`: fold a finite truncation, with cutoff leaves as bottom.
+* `PFunctor.Resumption.foldTruncate`: fold a depth truncation, with cutoff leaves as bottom.
 * `PFunctor.Resumption.truncationChain`: the increasing chain of these folds over all trees.
 
 ## Main statements
 
-* `PFunctor.Resumption.foldTruncate_le_denote`: a finite fold is below the interpretation.
-* `PFunctor.Resumption.denote_eq_ωSup`: the interpretation is the supremum of the finite folds.
+* `PFunctor.Resumption.foldTruncate_le_denote`: each truncation fold is below the interpretation.
+* `PFunctor.Resumption.denote_eq_ωSup`: the interpretation is the supremum of the truncation folds.
 -/
 
 public section
@@ -39,7 +39,7 @@ universe uA uB uα uD
 variable {P : PFunctor.{uA, uB}} {α : Type uα} {D : Type uD}
   [OmegaCompletePartialOrder D] [OrderBot D]
 
-/-- Fold a finite truncation, interpreting its cutoff leaves as bottom. -/
+/-- Fold a depth truncation, interpreting its cutoff leaves as bottom. -/
 @[expose] def foldTruncate (ret : α → D) (alg : ContinuousAlgebra P D)
     (fuel : Nat) (tree : Resumption P α) : D :=
   FreeM.foldFreeM (fun result => result.elim ⊥ ret) (fun a => alg a) (truncate fuel tree)

@@ -12,27 +12,29 @@ public import PolyFun.PFunctor.Resumption.Truncate
 /-!
 # Charges on resumptions
 
-A resumption may never return, so its charge bound is a safety property: every finite truncation
-stays within budget (`IsChargeBound`). A run that never returns is within budget when all of its
-finite prefixes are. The worst-case cost is the supremum of the costs of the truncations (`cost`),
-and a budget bounds it when addition distributes over suprema (`isChargeBound_iff_cost_le`).
+The charge bound `IsChargeBound` requires every depth truncation to stay within budget.
+This checks the charges of each finite prefix even when the resumption never returns.
+The worst-case cost is the supremum of the costs of the truncations (`cost`).
+Under the ordered-addition and supremum hypotheses, the budget predicate from zero spent
+is equivalent to bounding that cost (`isChargeBound_iff_cost_le`).
 
-Both readings reduce to `FreeM` by truncation, so the `FreeM` laws apply to them. On the
-embedding of a free program they agree with the `FreeM` bound (`isChargeBound_toResumption_iff`),
-and they unfold one call at a time (`isChargeBound_query_iff`).
+Both readings use `FreeM` truncations and their charge laws. On the embedding of a free program,
+the budget predicate agrees with the `FreeM` charge bound (`isChargeBound_toResumption_iff`).
+The budget predicate also unfolds one query at a time (`isChargeBound_query_iff`).
 
 ## Main definitions
 
-* `PFunctor.Resumption.IsChargeBound`: every finite truncation stays within budget.
+* `PFunctor.Resumption.IsChargeBound`: every depth truncation stays within budget.
 * `PFunctor.Resumption.cost`: the supremum of the worst-case costs of the truncations.
 
 ## Main statements
 
-* `PFunctor.Resumption.isChargeBound_query_iff`: a query is within budget when its charge fits
-  and every continuation is within budget from the larger amount spent.
+* `PFunctor.Resumption.isChargeBound_query_iff`: a query fits the budget exactly when its
+  charge fits and each continuation fits from the updated total.
 * `PFunctor.Resumption.isChargeBound_toResumption_iff`: on a free program the bound is the
   `FreeM` charge bound.
-* `PFunctor.Resumption.isChargeBound_iff_cost_le`: the budget form and the value form agree.
+* `PFunctor.Resumption.isChargeBound_iff_cost_le`: under the ordered-addition and supremum
+  hypotheses, the zero-spent budget bound is equivalent to the cost inequality.
 -/
 
 @[expose] public section
@@ -43,14 +45,14 @@ namespace PFunctor.Resumption
 
 variable {p : PFunctor.{uA, uB}} {β : Type uβ} {ω : Type w}
 
-/-- Every finite truncation of `r` stays within budget `B` under the charge `c`, with `spent`
+/-- Every depth truncation of `r` stays within budget `B` under the charge `c`, with `spent`
 already spent. A call is charged when it is made, including a call whose answer type is empty,
 as in `FreeM.IsChargeBound`. -/
 def IsChargeBound [Add ω] [LE ω] [Zero ω] (r : Resumption p β) (c : p.A → ω) (B : ω)
     (spent : ω := 0) : Prop :=
   ∀ k, (truncate k r).IsChargeBound c B spent
 
-/-- The worst-case cost of `r`: the supremum of the costs of its finite truncations. -/
+/-- The worst-case cost of `r` is the supremum of the costs of its depth truncations. -/
 noncomputable def cost [Add ω] [Zero ω] [CompleteLattice ω] (c : p.A → ω)
     (r : Resumption p β) : ω :=
   ⨆ k, FreeM.cost c (truncate k r)
@@ -59,7 +61,7 @@ section Bound
 
 variable [Add ω] [Zero ω] [Preorder ω] {c : p.A → ω} {B s : ω}
 
-/-- A resumption that returns at once is within budget when the amount spent is. -/
+/-- An immediate return is within budget exactly when the amount already spent is. -/
 @[simp]
 theorem isChargeBound_pure_iff (result : β) :
     (Resumption.pure (p := p) result).IsChargeBound c B s ↔ s ≤ B := by

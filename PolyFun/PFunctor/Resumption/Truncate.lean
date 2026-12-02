@@ -15,7 +15,7 @@ public import PolyFun.PFunctor.Free.Resumption
 visible-query layers and returns a bounded-depth free program with an optional result. A return
 consumes no fuel and gives `some` of the result. A query at zero fuel truncates to a `none` leaf,
 a *cutoff*. Every answered query consumes one unit of fuel. Truncation reduces statements about
-resumptions to statements about finite programs, one depth at a time.
+resumptions to statements about depth-bounded free programs.
 
 The main characterization says that truncation returns `some` throughout
 exactly for well-founded programs whose resumption is the original computation and
@@ -23,7 +23,7 @@ whose every branch contains at most `k` queries.
 
 ## Main definitions
 
-* `PFunctor.Resumption.truncate`: the truncation of a resumption to at most `k` queries.
+* `PFunctor.Resumption.truncate`: keep at most `k` queries on each branch of a resumption.
 
 ## Main statements
 
@@ -43,8 +43,8 @@ namespace PFunctor.Resumption
 
 variable {p : PFunctor.{uA, uB}} {β : Type uβ}
 
-/-- Truncate a possibly infinite resumption to at most `k` visible queries.
-Returning consumes no fuel, and reaching a query at zero fuel returns `none`. -/
+/-- Keep at most `k` visible queries on each branch of a resumption. Returning consumes no fuel
+and gives a `some` leaf. A query at zero fuel becomes a `none` leaf. -/
 def truncate : ℕ → Resumption p β → FreeM p (Option β)
   | 0, computation =>
       match dest computation with
