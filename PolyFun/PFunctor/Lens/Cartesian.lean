@@ -17,9 +17,8 @@ directions (`toFunB a : Q.B (toFunA a) → P.B a`). We say the lens is
 
 In the language of the fibration `Poly → Set` that sends a polynomial
 functor to its set of positions, cartesian lenses are exactly the
-cartesian morphisms: the type-square underlying each fiber is a pullback.
-A cartesian lens is a *fiberwise isomorphism* over an arbitrary forward
-map on positions.
+cartesian morphisms of that fibration. A cartesian lens is a *fiberwise isomorphism* over an
+arbitrary forward map on positions.
 
 The two classes in the orthogonal factorization system on `Poly` are captured
 separately:
@@ -29,15 +28,27 @@ separately:
 * a **cartesian** lens has each `toFunB a` a bijection (each direction fiber is
   rigid over an arbitrary position map).
 
-The canonical vertical leg in the factorization is identity on positions, but
-identity is a chosen representative of the more general bijective-on-positions
-class. See `PFunctor.Lens.IsVertical` in `Lens/Factorization.lean`.
+The vertical leg of the canonical factorization is the identity on positions, one
+representative of the wider class of lenses that are bijective on positions. See
+`PFunctor.Lens.IsVertical` in `Lens/Factorization.lean`.
 
 A `PFunctor.Lens.Equiv` (a categorical isomorphism in the lens category)
-is the intersection of the two: `toFunA` is a bijection AND every
+is the intersection of the two: `toFunA` is a bijection and every
 `toFunB a` is a bijection. Thus *every* `Equiv` is cartesian, but a
-cartesian lens whose position map is not a bijection (e.g.
-`Lens.inl : Lens P (P + Q)`) is not an `Equiv`.
+cartesian lens whose position map is not a bijection (for example
+`Lens.inl : Lens P (P + Q)` when `Q` has a position) is not an `Equiv`.
+
+## Main definitions
+
+* `PFunctor.Lens.IsCartesian`: the class of lenses whose backward maps are bijections.
+* `PFunctor.Lens.sigmaInj`: the injection of one summand into `sigma F`, a cartesian lens.
+
+## Main statements
+
+* `PFunctor.Lens.IsCartesian.comp`: cartesian lenses are closed under composition.
+* `PFunctor.Lens.IsCartesian.sumMap`, `PFunctor.Lens.IsCartesian.sumPair`,
+  `PFunctor.Lens.IsCartesian.sigmaMap`, `PFunctor.Lens.IsCartesian.sigmaExists`: cartesian
+  lenses are closed under the coproduct constructions.
 -/
 
 @[expose] public section
@@ -64,6 +75,7 @@ namespace IsCartesian
 instance id (P : PFunctor.{uA, uB}) : (Lens.id P).IsCartesian where
   bijective _ := Function.bijective_id
 
+/-- The composite of two cartesian lenses is cartesian. -/
 theorem comp {l₁ : Lens Q R} {l₂ : Lens P Q}
     (h₁ : l₁.IsCartesian) (h₂ : l₂.IsCartesian) :
     (l₁ ∘ₗ l₂).IsCartesian where
@@ -92,6 +104,7 @@ instance inr {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} :
     (Lens.inr : Lens.{uA₂, uB, max uA₁ uA₂, uB} Q (P + Q)).IsCartesian where
   bijective _ := Function.bijective_id
 
+/-- The sum `l₁ ⊎ₗ l₂` of two cartesian lenses is cartesian. -/
 theorem sumMap {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₁}}
     {R : PFunctor.{uA₃, uB₃}} {W : PFunctor.{uA₄, uB₃}}
     {l₁ : Lens P R} {l₂ : Lens Q W}
@@ -108,6 +121,7 @@ instance {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₁}}
     (l₁ ⊎ₗ l₂).IsCartesian :=
   sumMap h₁ h₂
 
+/-- The copairing of two cartesian lenses is cartesian. -/
 theorem sumPair {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB₃}} {l₁ : Lens P R} {l₂ : Lens Q R}
     (h₁ : l₁.IsCartesian) (h₂ : l₂.IsCartesian) :
@@ -122,6 +136,7 @@ instance {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (Lens.sumPair l₁ l₂).IsCartesian :=
   sumPair h₁ h₂
 
+/-- The pointwise map of a family of cartesian lenses over `sigma` is cartesian. -/
 theorem sigmaMap {I : Type v}
     {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
     {l : ∀ i, Lens (F i) (G i)} (hl : ∀ i, (l i).IsCartesian) :
@@ -134,6 +149,7 @@ instance {I : Type v}
     (Lens.sigmaMap l).IsCartesian :=
   sigmaMap hl
 
+/-- The copairing of a family of cartesian lenses out of `sigma` is cartesian. -/
 theorem sigmaExists {I : Type v}
     {F : I → PFunctor.{uA₁, uB₁}} {R : PFunctor.{uA₂, uB₂}}
     {l : ∀ i, Lens (F i) R} (hl : ∀ i, (l i).IsCartesian) :

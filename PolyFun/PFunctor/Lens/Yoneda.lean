@@ -12,27 +12,41 @@ public import PolyFun.PFunctor.Lens.Basic
 
 A polynomial `P` acts on a type `X` by `P.Obj X = Σ a, (P.B a → X)` (Niu–Spivak Def 2.1,
 p. 25). This file records the elementary facts that identify lenses with natural
-transformations between these actions (Niu–Spivak §1.1, §2.1, §3.1–§3.7):
+transformations between these actions (Niu–Spivak §1.1, §2.1, §3.1–§3.7). The action of a
+lens is natural (`Lens.mapObj_map`) and functorial (`Lens.mapObj_id` and `Lens.mapObj_comp`,
+in `Lens/Basic.lean`).
 
-* `Obj.equivSigma`, `Obj.punitEquiv` and `Obj.pemptyEquiv`: the action as a sigma type, and its
-  values `p(1) ≅ p.A` (Prop 2.6, p. 27) and `p(0) ≅ {a // p.B a = ∅}`.
-* `Lens.purePowerMap`: a function `R → S` induces a lens `y^S ⇆ y^R` (Prop 1.4, p. 4), and the
-  assignment is functorial (Ex 1.8).
-* `Lens.fromPurePowerEquiv`: the Yoneda lemma for polynomials, `Lens (y^S) Q ≃ Q.Obj S`
-  (Lemma 1.10, p. 5, and Ex 3.2), natural in `S` and `Q`.
-* `Lens.equivPiObj`: a lens `P ⇆ Q` is a choice of an element of `Q.Obj (P.B a)` for every
-  position `a` (Prop 3.6, p. 42).
-* `Lens.ofNatural`, `Lens.mapObj_ofNatural` and `Lens.existsUnique_mapObj`: every natural
-  transformation `P.Obj ⟹ Q.Obj` is the action `Lens.mapObj` of exactly one lens (Prop 3.44,
-  p. 58, and Cor 3.47, p. 59). The action of a lens is natural (`Lens.mapObj_map`) and
-  functorial (`Lens.mapObj_id`, `Lens.mapObj_comp`).
-
-`Lens` is the carrier of this data: a natural family of maps arriving from elsewhere is
-converted once with `Lens.ofNatural`. Every round trip holds by `rfl` except two. The left
+`Lens` is the primary representation of this data: a natural family of maps is converted to a
+lens once, with `Lens.ofNatural`. Every round trip holds by `rfl` except two. The left
 inverse of `Obj.pemptyEquiv` uses function extensionality on the empty direction type, and
 `mapObj_ofNatural` uses naturality, as it must. Natural families are taken with
 components at the source's direction universe, the universe in which the generic element
 `Obj.mk a id : P.Obj (P.B a)` lives.
+
+## Main definitions
+
+* `PFunctor.Obj.equivSigma`: the action as a sigma type.
+* `PFunctor.Obj.punitEquiv`, `PFunctor.Obj.pemptyEquiv`: the values `p(1) ≅ p.A`
+  (Prop 2.6, p. 27) and `p(0) ≅ {a // p.B a = ∅}`.
+* `PFunctor.Lens.purePowerMap`: the lens `y^S ⇆ y^R` induced by a function `R → S`
+  (Prop 1.4, p. 4), functorial in the function (Ex 1.8).
+* `PFunctor.Lens.fromPurePowerEquiv`: the Yoneda lemma for polynomials,
+  `Lens (y^S) Q ≃ Q.Obj S` (Lemma 1.10, p. 5, and Ex 3.2), natural in `S` and `Q`.
+* `PFunctor.Lens.equivPiObj`: a lens `P ⇆ Q` is a choice of an element of `Q.Obj (P.B a)` for
+  every position `a` (Prop 3.6, p. 42).
+* `PFunctor.Lens.ofNatural`: the lens read off from a family of maps `P.Obj X → Q.Obj X`.
+
+## Main statements
+
+* `PFunctor.Lens.mapObj_ofNatural`: a natural family of maps is the action of the lens read off
+  from it.
+* `PFunctor.Lens.existsUnique_mapObj`: every family `P.Obj ⟹ Q.Obj` that is natural on types
+  in the source's direction universe is the action `Lens.mapObj` of exactly one lens (Prop 3.44, p.
+  58, and Cor 3.47, p. 59).
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

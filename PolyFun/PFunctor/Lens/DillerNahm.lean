@@ -19,12 +19,26 @@ stated for lenses between polynomials of independent universes.
 
 The one-shape Diller–Nahm category (`OneShapeDN`) is its full subcategory on the polynomials
 `y^ι` with one position: a morphism `ι ⟶ ι'` is a lens `bang (y^ι) ⇆ y^ι'`, which sends each
-`i' : ι'` to a finite multiset over `ι`, the units of `ι` that one unit of `i'` demands. At finite
-`ι` it is the count matrix of `Lens.countMat` (`Lens.ofCountMat`). The inclusion into the
-co-Kleisli category is `OneShapeDN.toCokleisli`.
+`i' : ι'` to a finite multiset over `ι`, the units of `ι` that one unit of `i'` demands. When `ι`
+has `Fintype` and `DecidableEq` instances, such a morphism is determined by its count matrix
+`Lens.countMat`; `Lens.ofCountMat` in
+`PolyFun/PFunctor/Handler/CountMat.lean` builds the morphism from a count matrix. The inclusion
+into the co-Kleisli category is `OneShapeDN.toCokleisli`.
 
 This is the Diller–Nahm (multiset) variant of the Dialectica category in the polynomial
 presentation of Moss and von Glehn (*Dialectica models of type theory*, LICS 2018, §8).
+
+## Main definitions
+
+* `PFunctor.OneShapeDN`: the objects of the one-shape Diller–Nahm category, a type of
+  resources `ι` each.
+* `PFunctor.OneShapeDN.instCategory`: its category structure, with co-Kleisli composition.
+* `PFunctor.OneShapeDN.toCokleisli`: its inclusion into `Cokleisli LensCat.bangComonad`.
+
+## Main statements
+
+* `PFunctor.Lens.bangComp_bangCounit`, `PFunctor.Lens.bangCounit_bangComp`,
+  `PFunctor.Lens.bangComp_assoc`: the unit and associativity laws of co-Kleisli composition.
 -/
 
 @[expose] public section

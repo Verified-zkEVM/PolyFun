@@ -12,18 +12,29 @@ public import PolyFun.PFunctor.Chart.Basic
 /-!
 # Displays as polynomial charts
 
-A display over `P` has a normalized total polynomial whose positions and
-directions are the total spaces of the displayed position and direction
-families. Projecting those total spaces gives a chart back to `P`.
-
-This is a comparison theorem, not the primary representation: keeping the
-fibers as `PFunctor.Display.position` and `PFunctor.Display.direction` avoids
-the equality transports required to recover them from an arbitrary chart.
+A display `S` over `P` has a total polynomial `S.total`. Its positions pair a base position
+with a displayed position above it, and its directions pair a base direction with a displayed
+direction above it. The chart `S.forget : Chart S.total P` projects these pairs back to `P`.
 
 Conversely, `Display.ofChart f` takes the literal fibers of an arbitrary chart
-`f : Chart Q P`. Its displayed positions and directions therefore contain
-equality witnesses. Thus displays are a fiberwise normal form for charts into
-`P`, while a display is preferable when those fibers are the primitive data.
+`f : Chart Q P`. Its displayed positions and directions therefore contain equality witnesses.
+`Display.ofChartTotalEquiv` shows that the total polynomial of this display is
+chart-equivalent to `Q`. In this sense displays are a fiberwise normal form for charts into `P`.
+
+## Main definitions
+
+* `PFunctor.Display.total`: the total polynomial of a display.
+* `PFunctor.Display.forget`: the chart from the total polynomial to the base.
+* `PFunctor.Display.ofChart`: the display of the fibers of a chart into `P`.
+* `PFunctor.Display.ofChartTotalEquiv`: the total polynomial of `ofChart f` is
+  chart-equivalent to the source of `f`.
+
+## Implementation notes
+
+`forget` and `ofChartTotalEquiv` compare displays with charts; they do not replace displays
+as the primary representation. Keeping the fibers as `PFunctor.Display.position` and
+`PFunctor.Display.direction` avoids the equality transports needed to recover them from an
+arbitrary chart. A display is the better choice when the fibers are the primitive data.
 -/
 
 @[expose] public section
@@ -138,9 +149,9 @@ theorem ofChartLift_toFunB {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
     (ofChartLift f).toFunB q d = ⟨f.toFunB q d, ⟨d, rfl⟩⟩ :=
   rfl
 
-/-- The total polynomial of the literal fiber display of a chart is chart-
-equivalent to its source polynomial. This makes the fiber-normal-form claim
-precise. -/
+/-- The total polynomial of the literal fiber display of a chart `f : Chart Q P` is
+chart-equivalent to `Q`: `ofChartSource f` forgets the equality witnesses and
+`ofChartLift f` places each position and direction of `Q` in its own fiber. -/
 def ofChartTotalEquiv {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
     (ofChart f).total ≃c Q where
   toChart := ofChartSource f

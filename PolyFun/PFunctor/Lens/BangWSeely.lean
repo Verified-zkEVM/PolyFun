@@ -29,21 +29,23 @@ The comonoid instances on `TensorCat.of (bangW S P)` require `S` in the universe
 
 ## Main definitions
 
-* `Lens.bangWWeak`, `Lens.bangWContr` — weakening and contraction;
-* `Lens.Equiv.seelyW`, `Lens.Equiv.seelyWUnit` — the Seely isomorphisms
-  `bangW S (P * Q) ≃ₗ bangW S P ⊗ bangW S Q` and `bangW S 1 ≃ₗ y`;
-* `Lens.Equiv.bangEquivBangW` — the equivalence `bang P ≃ₗ bangW ℕ P`.
+* `PFunctor.Lens.bangWWeak`, `PFunctor.Lens.bangWContr`: weakening and contraction.
+* `PFunctor.Lens.Equiv.seelyW`, `PFunctor.Lens.Equiv.seelyWUnit`: the Seely isomorphisms `bangW S (P
+  * Q) ≃ₗ bangW S P ⊗ bangW S Q` and `bangW S 1 ≃ₗ y`.
+* `PFunctor.Lens.Equiv.bangEquivBangW`: the equivalence `bang P ≃ₗ bangW ℕ P`.
 
-## Main results
+## Main statements
 
-* `Lens.bangWContr_weak_left`, `Lens.bangWContr_weak_right`, `Lens.bangWContr_assoc`,
-  `Lens.bangWContr_comm` and the instances `ComonObj`, `IsCommComonObj` on
-  `TensorCat.of (bangW S P)` — the commutative comonoid;
-* `Lens.bangWWeak_natural`, `Lens.bangWContr_natural`, `Lens.Equiv.seelyW_natural` — naturality;
-* `Lens.Equiv.seelyW_contr` — contraction is the Seely image of the exponential of the diagonal;
-* `Lens.Equiv.bangEquivBangW_natural`, `Lens.Equiv.bangEquivBangW_counit`,
-  `Lens.Equiv.bangEquivBangW_comult`, `Lens.Equiv.bangEquivBangW_weak`,
-  `Lens.Equiv.bangEquivBangW_contr` — the comparison with `bang`.
+* `PFunctor.Lens.bangWContr_weak_left`, `PFunctor.Lens.bangWContr_weak_right`,
+  `PFunctor.Lens.bangWContr_assoc`, `PFunctor.Lens.bangWContr_comm` and the instances `ComonObj`,
+  `IsCommComonObj` on `TensorCat.of (bangW S P)`: the commutative comonoid.
+* `PFunctor.Lens.bangWWeak_natural`, `PFunctor.Lens.bangWContr_natural`,
+  `PFunctor.Lens.Equiv.seelyW_natural`: naturality.
+* `PFunctor.Lens.Equiv.seelyW_contr`: contraction is the Seely image of the exponential of the
+  diagonal.
+* `PFunctor.Lens.Equiv.bangEquivBangW_natural`, `PFunctor.Lens.Equiv.bangEquivBangW_counit`,
+  `PFunctor.Lens.Equiv.bangEquivBangW_comult`, `PFunctor.Lens.Equiv.bangEquivBangW_weak`,
+  `PFunctor.Lens.Equiv.bangEquivBangW_contr`: the comparison with `PFunctor.bang`.
 -/
 
 @[expose] public section

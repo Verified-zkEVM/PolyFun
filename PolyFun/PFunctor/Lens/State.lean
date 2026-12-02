@@ -24,8 +24,9 @@ lens:
 * `put : τ → σ → σ`, writing an updated view/component back into the source.
 
 The law classes below use the standard bidirectional-programming names from
-Foster, Greenwald, Moore, Pierce, and Schmitt's lens work: `PutGet`, `GetPut`,
-and the stronger `PutPut` law, often called *very well-behavedness*. We keep
+Foster, Greenwald, Moore, Pierce, and Schmitt's lens work: PutGet, GetPut,
+and the stronger PutPut law (`IsPutGet`, `IsGetPut`, `IsPutPut`). A lens that satisfies all
+three is often called *very well-behaved*. We keep
 these laws on `selfMonomial` lenses rather than on arbitrary polynomial lenses:
 for a general `PFunctor.Lens p q`, the backward map returns a direction of `p`,
 not a new position of `p`, so the usual get/put round-trip equations are not
@@ -39,13 +40,27 @@ change the other view, and the two updates should commute. It is also the
 state-lens analogue of the separation-logic intuition behind separation lenses:
 two views describe spatially separated portions of a state.
 
-References:
+## Main definitions
 
-* Nelson Niu and David I. Spivak, *Polynomial Functors: A Mathematical Theory
-  of Interaction*, Cambridge University Press, 2025.
-* J. Nathan Foster, Michael B. Greenwald, Jonathan T. Moore, Benjamin C. Pierce,
-  and Alan Schmitt, *Combinators for Bidirectional Tree Transformations: A
-  Linguistic Approach to the View-Update Problem*, POPL 2005.
+* `PFunctor.Lens.State`: a state lens, a lens `selfMonomial σ ⇆ selfMonomial τ`.
+* `PFunctor.Lens.State.mk`, `PFunctor.Lens.State.get`, `PFunctor.Lens.State.put`: a state lens
+  from a getter and a putter, and back.
+* `PFunctor.Lens.State.comp`: composition of state lenses, with notation `∘ₛ`.
+* `PFunctor.Lens.State.IsPutGet`, `PFunctor.Lens.State.IsGetPut`,
+  `PFunctor.Lens.State.IsPutPut`: the three lens laws.
+* `PFunctor.Lens.State.IsWellBehaved`, `PFunctor.Lens.State.IsVeryWellBehaved`: well-behaved
+  and very well-behaved state lenses.
+* `PFunctor.Lens.State.IsSeparated`: non-interference of two state lenses with a common source.
+
+## Main statements
+
+* `PFunctor.Lens.State.IsSeparated.symm`: non-interference is symmetric.
+
+## References
+
+* Niu and Spivak [NS24]; see `REFERENCES.md`.
+* Foster, Greenwald, Moore, Pierce and Schmitt [FGMPS07], the journal version of their
+  POPL 2005 paper; see `REFERENCES.md`.
 * Hugo Pacheco and Alcino Cunha, *Generic Point-free Lenses*, MPC 2010.
 -/
 
@@ -59,9 +74,9 @@ namespace Lens
 
 /-- A state lens from source state `σ` to view state `τ`.
 
-This is not a new kind of optic. It is the existing polynomial-functor lens
-between the self-monomial polynomials `selfMonomial σ` and `selfMonomial τ`.
-Its position map is the state `get`, and its direction map is the state `put`.
+A state lens is an ordinary polynomial-functor lens between the self-monomial polynomials
+`selfMonomial σ` and `selfMonomial τ`, not a separate kind of optic. Its position map is the
+state `get`, and its direction map is the state `put`.
 -/
 abbrev State (σ τ : Type u) : Type u :=
   Lens (selfMonomial σ) (selfMonomial τ)
@@ -158,7 +173,7 @@ theorem snd_put (x : τ) (s : σ × τ) :
 
 /-! ## Lens laws -/
 
-/-- The `PutGet` law for a state lens.
+/-- The PutGet law for a state lens.
 
 In the bidirectional-programming literature this is the consistency law:
 after writing an updated view `t` into a source `s`, reading the view back
@@ -168,7 +183,7 @@ class IsPutGet (L : State σ τ) : Prop where
   /-- Reading immediately after writing returns the written view. -/
   get_put : ∀ s t, L.get (L.put t s) = t
 
-/-- The `GetPut` law for a state lens.
+/-- The GetPut law for a state lens.
 
 In the bidirectional-programming literature this is the stability law:
 writing back the view already present in a source leaves the source unchanged.
@@ -177,11 +192,11 @@ class IsGetPut (L : State σ τ) : Prop where
   /-- Writing the current view back into the source is a no-op. -/
   put_get : ∀ s, L.put (L.get s) s = s
 
-/-- The `PutPut` law for a state lens.
+/-- The PutPut law for a state lens.
 
 This is the constant-complement law used in the classical view-update
 literature: two consecutive writes are observationally the same as the second
-write alone. Lenses satisfying `PutGet`, `GetPut`, and `PutPut` are commonly
+write alone. Lenses satisfying PutGet, GetPut, and PutPut are commonly
 called *very well-behaved*.
 -/
 class IsPutPut (L : State σ τ) : Prop where
@@ -190,14 +205,14 @@ class IsPutPut (L : State σ τ) : Prop where
 
 /-- A well-behaved state lens.
 
-This bundles the two basic round-trip laws, `PutGet` and `GetPut`, following
+This bundles the two basic round-trip laws, PutGet and GetPut, following
 the standard terminology for asymmetric lenses in bidirectional programming.
 -/
 class IsWellBehaved (L : State σ τ) : Prop extends IsPutGet L, IsGetPut L
 
 /-- A very well-behaved state lens.
 
-This extends well-behavedness with `PutPut`, the law saying that repeated
+This extends well-behavedness with PutPut, the law saying that repeated
 updates keep a constant complement and collapse to the last update.
 -/
 class IsVeryWellBehaved (L : State σ τ) : Prop
@@ -234,10 +249,8 @@ instance comp_isWellBehaved (L₂ : State τ υ) (L₁ : State σ τ) [IsWellBeh
     [IsWellBehaved L₁] : IsWellBehaved (L₂.comp L₁) where
 
 /-!
-`PutPut` is intentionally not given as a generic composition instance here.
-Very well-behaved asymmetric lenses are closed under the classical lens
-composition operation, but the proof is more naturally developed alongside the
-larger bidirectional-lens algebra if and when it is needed.
+This file gives no composition instance for PutPut. Very well-behaved asymmetric lenses are
+closed under the classical lens composition, but the file does not prove it.
 -/
 
 /-! ## Separation / non-interference -/
@@ -261,6 +274,7 @@ class IsSeparated (L : State σ σ₁) (R : State σ σ₂) : Prop where
 
 export IsSeparated (left_get_put_right right_get_put_left put_comm)
 
+/-- Non-interference is symmetric: `IsSeparated L R` gives `IsSeparated R L`. -/
 theorem IsSeparated.symm {L : State σ σ₁} {R : State σ σ₂}
     [h : IsSeparated L R] : IsSeparated R L where
   left_get_put_right := h.right_get_put_left
