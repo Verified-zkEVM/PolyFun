@@ -41,7 +41,7 @@ a possible output (`relWP_and_mem_support_left`).
 
 open MeasureTheory
 
-universe u v uA
+universe u v w uA
 
 namespace PFunctor.FreeM
 
@@ -135,7 +135,7 @@ instance (priority := 20) instCountableEvalDistFreeM [P.AnswerMeasure] [∀ a, C
 judgment with a free program on the left may also require the left result to be a possible
 output. -/
 theorem relWP_and_mem_support_left [∀ a, Countable (P.B a)] [P.AnswerMeasure]
-    {m : Type v → Type*} [EvalDistSemantics m] {β : Type v} [MeasurableSpace β]
+    {m : Type w → Type*} [EvalDistSemantics m] {β : Type w} [MeasurableSpace β]
     {program : FreeM P α} {my : m β} {R : α → β → Prop}
     (h : ExpectationWP.RelWP program my R) :
     ExpectationWP.RelWP program my (fun a b => a ∈ MonadAttach.support program ∧ R a b) :=

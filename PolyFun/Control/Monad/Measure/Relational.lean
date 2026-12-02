@@ -8,7 +8,7 @@ module
 
 public import PolyFun.Control.Monad.Measure.EvalDistEq
 public import ToCslib.MeasureTheory.Measure.Coupling
-public import Mathlib.MeasureTheory.Measure.Sub
+import Mathlib.MeasureTheory.Measure.Sub
 
 /-!
 # Measure-theoretic relational program logic

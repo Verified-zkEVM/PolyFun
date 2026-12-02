@@ -265,9 +265,9 @@ relates kernel comparison to function factorization for deterministic experiment
   Over discrete answers and a result type with measurable singletons, every result of positive
   mass is in PolyFun's `MonadAttach` support of the program, and under answer measures of full
   support the two sets agree (`support_eq_setOf_measureFold_ne_zero`). Without full support, the
-  two sets can differ. Take countable discrete answers. Then a coupling judgment with a free
-  program on the left may also require its left result to be a possible output
-  (`FreeM.relWP_and_mem_support_left`).
+  two sets can differ. Take countable discrete answers and measurable singletons in the result
+  type. Then a coupling judgment with a free program on the left may also require its left
+  result to be a possible output (`FreeM.relWP_and_mem_support_left`).
 - **Path measures**
   ([`Free/Measure/Path`](../../PolyFun/PFunctor/Free/Measure/Path.lean)).
   Use `queryCountMeasure` when only the number of queries matters. A single coin flip has two
