@@ -44,6 +44,25 @@ when `Obs` respects factorization. A graded relation, such as a bound on disting
 advantage, comes with its own closure proofs. `Indist.ofEmulatesObs`, in
 `PolyFun/Interaction/Open/EmulatesObsIndist.lean`, is such an instance: it reads test-boundary
 emulation as an `Indist T ℝ≥0∞`.
+
+## Main definitions
+
+* `Interaction.Open.Indist`: a graded indistinguishability relation on open systems.
+* `Interaction.Open.Indist.IsMapClosed`, `Interaction.Open.Indist.IsParClosed` and
+  `Interaction.Open.Indist.IsWireClosed`: closure under `map`, `par` and `wire` at the same
+  grade.
+* `Interaction.Open.Indist.ofObservation`: contextual emulation at every grade.
+
+## Main statements
+
+* `Interaction.Open.Indist.par_compose`: if `I` is closed under parallel composition,
+  replacing both components adds their grades.
+* `Interaction.Open.Indist.wire_compose`: if `I` is closed under wiring, replacing both
+  factors adds their grades.
+
+## References
+
+Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26]; see `REFERENCES.md`.
 -/
 
 public section

@@ -18,8 +18,8 @@ positive mass of its scheduler frontier. Composition adds masses and asks a
 `BinaryScheduler` to choose proportionally or otherwise coherently between
 the two resulting frontiers.
 
-The underlying process representation remains binary, so existing structural
-process APIs continue to apply. Unlike `openTheory`, however, the scheduler
+The underlying process representation is binary, and the structural
+process APIs of `OpenProcess` apply. Unlike `openTheory`, however, the scheduler
 sampler at a composition node depends on the masses of both subtrees.
 `BinaryScheduler.IsCoherent` is the scheduler contract needed by the separate
 sampler-factorization layer to prove that this choice is independent of how
@@ -27,6 +27,18 @@ composition is parenthesized. `BinaryScheduler.IsFlat` implies it
 (`BinaryScheduler.IsFlat.isCoherent`). The theory is `IsLawful`: every naturality law
 is the corresponding `openTheory` law at the scheduler draw for the component
 masses, since boundary adaptation preserves mass.
+
+## Main definitions
+
+* `Interaction.Open.ScheduledOpenProcess`: an open process with the positive mass of its
+  scheduler frontier.
+* `Interaction.Open.ScheduledOpenProcess.atom`: an atomic open process with mass `1`.
+* `Interaction.Open.ScheduledOpenProcess.interleave`: interleaves two scheduled processes, adding
+  their masses and passing both masses to the scheduler.
+* `Interaction.Open.scheduledOpenTheory`: the mass-aware open-composition theory.
+* `Interaction.Open.lawfulMap_scheduledOpenTheory`, `lawfulPar_scheduledOpenTheory`,
+  `lawfulWire_scheduledOpenTheory` and `lawfulPlug_scheduledOpenTheory`: the naturality
+  instances, which together make the theory `OpenTheory.IsLawful`.
 -/
 
 public section

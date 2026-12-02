@@ -22,14 +22,27 @@ in an arbitrary type `M`. The deterministic updates have the following effects:
   entire `compromised` function, including any flags for future epochs supplied
   in the input state.
 
-`react` returns these updates through `pure`, and `model M m` bundles them as a
-`CorruptionModel m`. `OpenProcess.withMomentaryCorruption` pairs an open process
+`MomentaryCorruption.react` returns these updates through `pure`, and `model M m` bundles them
+as a `CorruptionModel m`. `OpenProcess.withMomentaryCorruption` pairs an open process
 with this reaction on a separate bookkeeping state. Connecting events to
 protocol-state observations, secret updates, or execution scheduling requires
 consumer-supplied semantics. The definitions and equations here establish no
 post-compromise security or leakage guarantee.
 
-## Identity and universes
+## Main definitions
+
+* `Interaction.Open.MomentaryCorruption.Alphabet`: the compromise and refresh events.
+* `Interaction.Open.MomentaryCorruption.State`: the corruption flags, compromise flags and epoch
+  counters.
+* `Interaction.Open.MomentaryCorruption.State.applyCompromise` and
+  `Interaction.Open.MomentaryCorruption.State.applyRefresh`: the two deterministic updates.
+* `Interaction.Open.MomentaryCorruption.envAction`: the updates as an `EnvAction`.
+* `Interaction.Open.MomentaryCorruption.model`: the updates as a `CorruptionModel`.
+* `Interaction.Open.MomentaryCorruption.Process` and
+  `Interaction.Open.OpenProcess.withMomentaryCorruption`: open processes paired with the
+  momentary-corruption reaction.
+
+## Implementation notes
 
 The alphabet, state, and process types accept any `M : Type`; the updates and
 canonical reaction require `[DecidableEq M]`. Pair identities can be supplied as
@@ -245,10 +258,9 @@ def envAction : EnvAction m (Alphabet M) (State M) where
 /--
 The momentary-corruption model bundled as a `CorruptionModel`.
 
-Use this when you want to talk about the model abstractly through
-the `CorruptionModel` API — for instance, when stating a lemma
-that is generic over corruption models but instantiated to the
-momentary case at a use site.
+Use it to reach the model through the `CorruptionModel` API, for
+instance to apply a lemma that is generic over corruption models to the
+momentary case.
 -/
 @[expose]
 def model (M : Type) [DecidableEq M] (m : Type → Type w') [Pure m] :

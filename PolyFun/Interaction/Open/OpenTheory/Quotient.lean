@@ -17,18 +17,33 @@ the classes of `T`'s objects under the congruence `E`, with the operations
 descended along `Quotient.map'` and `Quotient.map₂'`.
 
 The point of the construction is to prove coherence once. A theory whose laws
-hold only up to `E` satisfies the **laws modulo `E`** — the classes
+hold only up to `E` satisfies the **laws modulo `E`**: the classes
 `IsLawfulMod`, `IsMonoidalMod`, `IsTracedMod`, `IsCompactClosedMod`,
 `HasPlugWireFactorMod`, and `HasPlugFactorizationMod`, whose fields are the
-strict laws with equality replaced by `E.rel` — and each of them lifts to the
-corresponding strict class on the quotient. A strict theory satisfies every
-law modulo any congruence, so nothing is lost for theories that already
-satisfy the strict ladder.
+strict laws with equality replaced by `E.rel`. Each of them lifts to the
+corresponding strict class on the quotient. A strict law also holds modulo any congruence
+because the congruence relates equal objects.
 
-Downstream, the composition theorems of `Emulates` therefore apply to the
-quotient of a process model unchanged, and observations on the quotient pull
-back to observations on the model that respect factorization; see
-`EmulatesQuotient`.
+If a process model satisfies plug factorization modulo `E`, its quotient has strict plug
+factorization. The composition theorems of `Emulates` then apply on the quotient.
+`PolyFun/Interaction/Open/EmulatesQuotient.lean` shows how a quotient observation
+that respects factorization pulls back to the original model.
+
+## Main definitions
+
+* `Interaction.Open.OpenTheory.quotient`: the quotient of an open theory by a congruence.
+* `Interaction.Open.OpenTheory.Congruence.cls`: the class of an object in the quotient.
+* `Interaction.Open.OpenTheory.IsLawfulMod`, `Interaction.Open.OpenTheory.IsMonoidalMod`,
+  `Interaction.Open.OpenTheory.IsTracedMod`, `Interaction.Open.OpenTheory.IsCompactClosedMod`,
+  `Interaction.Open.OpenTheory.HasPlugWireFactorMod`,
+  `Interaction.Open.OpenTheory.HasPlugFactorizationMod`: the laws modulo a congruence.
+
+## Main statements
+
+* `Interaction.Open.OpenTheory.isLawfulMod_of_isLawful` and its siblings: strict laws hold
+  modulo any congruence.
+* The instances of the `Lift` section: each class of laws modulo `E` gives the corresponding
+  strict class on `T.quotient E`.
 -/
 
 public section
@@ -214,6 +229,7 @@ section Strict
 
 variable (E : Congruence T)
 
+/-- Strict naturality laws hold modulo any congruence. -/
 instance (priority := 100) isLawfulMod_of_isLawful [IsLawful T] : IsLawfulMod E where
   map_id W := E.rel_of_eq (OpenTheory.map_id W)
   map_comp g f W := E.rel_of_eq (OpenTheory.map_comp g f W)
@@ -221,29 +237,34 @@ instance (priority := 100) isLawfulMod_of_isLawful [IsLawful T] : IsLawfulMod E 
   map_wire f₁ f₂ W₁ W₂ := E.rel_of_eq (OpenTheory.map_wire f₁ f₂ W₁ W₂)
   map_plug f W K := E.rel_of_eq (OpenTheory.map_plug f W K)
 
+/-- Strict monoidal laws hold modulo any congruence. -/
 instance (priority := 100) isMonoidalMod_of_isMonoidal [IsMonoidal T] : IsMonoidalMod E where
   par_assoc W₁ W₂ W₃ := E.rel_of_eq (OpenTheory.par_assoc W₁ W₂ W₃)
   par_comm W₁ W₂ := E.rel_of_eq (OpenTheory.par_comm W₁ W₂)
   par_leftUnit W := E.rel_of_eq (OpenTheory.par_leftUnit W)
   par_rightUnit W := E.rel_of_eq (OpenTheory.par_rightUnit W)
 
+/-- Strict wiring laws hold modulo any congruence. -/
 instance (priority := 100) isTracedMod_of_isTraced [IsTraced T] : IsTracedMod E where
   wire_assoc W₁ W₂ W₃ := E.rel_of_eq (OpenTheory.wire_assoc W₁ W₂ W₃)
   wire_par_superpose W₁ W₂ W₃ := E.rel_of_eq (OpenTheory.wire_par_superpose W₁ W₂ W₃)
   wire_comm W₁ W₂ := E.rel_of_eq (OpenTheory.wire_comm W₁ W₂)
 
+/-- Strict compact closed laws hold modulo any congruence. -/
 instance (priority := 100) isCompactClosedMod_of_isCompactClosed [IsCompactClosed T] :
     IsCompactClosedMod E where
   wire_idWire _ _ W₂ := E.rel_of_eq (OpenTheory.wire_idWire W₂)
   wire_idWire_right _ _ W₁ := E.rel_of_eq (OpenTheory.wire_idWire_right W₁)
   unit_eq := E.rel_of_eq (OpenTheory.unit_eq (T := T))
 
+/-- Strict plug-wire factorization laws hold modulo any congruence. -/
 instance (priority := 100) hasPlugWireFactorMod_of_hasPlugWireFactor [HasPlugWireFactor T] :
     HasPlugWireFactorMod E where
   plug_eq_wire W K := E.rel_of_eq (OpenTheory.plug_eq_wire W K)
   plug_par_left W₁ W₂ K := E.rel_of_eq (OpenTheory.plug_par_left W₁ W₂ K)
   plug_wire_left W₁ W₂ K := E.rel_of_eq (OpenTheory.plug_wire_left W₁ W₂ K)
 
+/-- Strict plug factorization laws hold modulo any congruence. -/
 instance (priority := 100) hasPlugFactorizationMod_of_hasPlugFactorization
     [HasPlugFactorization T] : HasPlugFactorizationMod E where
   plug_comm W K := E.rel_of_eq (OpenTheory.plug_comm W K)
@@ -260,9 +281,11 @@ section Lift
 
 variable (E : Congruence T)
 
+/-- The unit of the quotient is the class of the unit. -/
 instance [HasUnit T] : HasUnit (T.quotient E) where
   unit := E.cls (HasUnit.unit (T := T))
 
+/-- The identity wire of the quotient is the class of the identity wire. -/
 instance [HasIdWire T] : HasIdWire (T.quotient E) where
   idWire Γ := E.cls (HasIdWire.idWire (T := T) Γ)
 
@@ -274,6 +297,7 @@ theorem quotient_idWire [HasIdWire T] (Γ : PortBoundary) :
     HasIdWire.idWire (T := T.quotient E) Γ = E.cls (HasIdWire.idWire (T := T) Γ) :=
   rfl
 
+/-- Naturality laws modulo `E` make the quotient lawful. -/
 instance [IsLawfulMod E] : IsLawful (T.quotient E) where
   map_id W := Quotient.inductionOn' W fun W => Quotient.sound' (IsLawfulMod.map_id (E := E) W)
   map_comp g f W :=
@@ -287,6 +311,7 @@ instance [IsLawfulMod E] : IsLawful (T.quotient E) where
   map_plug f W K :=
     Quotient.inductionOn₂' W K fun W K => Quotient.sound' (IsLawfulMod.map_plug (E := E) f W K)
 
+/-- Monoidal laws modulo `E` make the quotient monoidal. -/
 instance [HasUnit T] [IsMonoidalMod E] : IsMonoidal (T.quotient E) where
   toIsLawful := inferInstance
   toHasUnit := inferInstance
@@ -301,6 +326,7 @@ instance [HasUnit T] [IsMonoidalMod E] : IsMonoidal (T.quotient E) where
   par_rightUnit W :=
     Quotient.inductionOn' W fun W => Quotient.sound' (IsMonoidalMod.par_rightUnit (E := E) W)
 
+/-- Wiring laws modulo `E` make the quotient traced. -/
 instance [HasUnit T] [IsTracedMod E] : IsTraced (T.quotient E) where
   toIsMonoidal := inferInstance
   wire_assoc W₁ W₂ W₃ :=
@@ -313,6 +339,7 @@ instance [HasUnit T] [IsTracedMod E] : IsTraced (T.quotient E) where
     Quotient.inductionOn₂' W₁ W₂ fun W₁ W₂ =>
       Quotient.sound' (IsTracedMod.wire_comm (E := E) W₁ W₂)
 
+/-- Compact closed laws modulo `E` make the quotient compact closed. -/
 instance [HasUnit T] [HasIdWire T] [IsCompactClosedMod E] : IsCompactClosed (T.quotient E) where
   toIsTraced := inferInstance
   toHasIdWire := inferInstance
@@ -324,6 +351,7 @@ instance [HasUnit T] [HasIdWire T] [IsCompactClosedMod E] : IsCompactClosed (T.q
       Quotient.sound' (IsCompactClosedMod.wire_idWire_right (E := E) Γ W₁)
   unit_eq := Quotient.sound' (IsCompactClosedMod.unit_eq (E := E))
 
+/-- Plug-wire factorization modulo `E` gives `HasPlugWireFactor` on the quotient. -/
 instance [HasUnit T] [HasIdWire T] [HasPlugWireFactorMod E] :
     HasPlugWireFactor (T.quotient E) where
   toIsCompactClosed := inferInstance
@@ -337,6 +365,7 @@ instance [HasUnit T] [HasIdWire T] [HasPlugWireFactorMod E] :
     Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugWireFactorMod.plug_wire_left (E := E) W₁ W₂ K)
 
+/-- Plug factorization modulo `E` gives `HasPlugFactorization` on the quotient. -/
 instance [HasPlugFactorizationMod E] : HasPlugFactorization (T.quotient E) where
   toIsLawful := inferInstance
   plug_comm W K :=

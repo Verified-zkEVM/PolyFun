@@ -31,9 +31,25 @@ for any particular model.
 `plug_comm` and the four residual-context factorizations `close_par_left`,
 `close_par_right`, `close_wire_left`, `close_wire_right`. Every
 `HasPlugWireFactor` theory is an instance
-(`hasPlugFactorization_of_hasPlugWireFactor`), so the free syntax models are
-unaffected, and downstream results that only need the composition suite
-should assume this class.
+(`hasPlugFactorization_of_hasPlugWireFactor`), and the free syntax models
+satisfy it. Results that only need the composition suite should assume this
+class.
+
+## Main definitions
+
+* `Interaction.Open.OpenTheory.parContextLeft`, `Interaction.Open.OpenTheory.parContextRight`,
+  `Interaction.Open.OpenTheory.wireContextLeft`,
+  `Interaction.Open.OpenTheory.wireContextRight`: the residual contexts that close one
+  component of a composite.
+* `Interaction.Open.OpenTheory.HasPlugFactorization`: plug commutativity and the four
+  residual-context factorizations on top of `IsLawful`.
+
+## Main statements
+
+* `Interaction.Open.OpenTheory.hasPlugFactorization_of_hasPlugWireFactor`: every
+  `HasPlugWireFactor` theory has plug factorization.
+
+## Implementation notes
 
 The residual-context formers `parContextLeft`, `parContextRight`,
 `wireContextLeft`, and `wireContextRight` are plain `map`/`wire` composites

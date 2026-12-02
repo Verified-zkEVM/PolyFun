@@ -21,19 +21,23 @@ They do agree up to `OpenProcessActivationEquiv`. The regrouping only moves
 `.internal` scheduler nodes, and `activationLTS` labels those silent, so the
 delay bisimulation absorbs them. This is a structural result only:
 `OpenProcessActivationEquiv` erases packet/action identity and `stepSampler`,
-and these proofs do not transport the nested scheduler samplers. A downstream
+and these proofs do not transport the nested scheduler samplers. A
 packet-, probability-, or sampler-aware observation needs an additional
 scheduler-transport theorem and an observation-invariance proof before these
 laws imply its factorization laws.
 
-## Main results
+## Main statements
 
-* `openTheory_plug_par_left_activation_equiv` and
-  `openTheory_plug_par_right_activation_equiv`
-* `openTheory_plug_wire_left_activation_equiv` and
-  `openTheory_plug_wire_right_activation_equiv`
+* `Interaction.Open.openTheory_plug_par_left_activation_equiv` and
+  `Interaction.Open.openTheory_plug_par_right_activation_equiv`: closing a parallel composition
+  factors through one component, up to activation equivalence.
+* `Interaction.Open.openTheory_plug_wire_left_activation_equiv` and
+  `Interaction.Open.openTheory_plug_wire_right_activation_equiv`: closing a wired composition
+  factors through one component, up to activation equivalence.
 
-Each is a chain of the coherence shapes in `OpenProcessCoherence`: after the
+## Implementation notes
+
+Each proof is a chain of the coherence shapes in `OpenProcessCoherence`: after the
 normalization equalities push every `mapBoundary` into the injections, the
 source `plug (compose W₁ W₂) K` is reassociated to nest the absorbed component
 with the context, and the inner pair is commuted under
@@ -98,9 +102,9 @@ activation equivalence: absorbing `W₂` into the context regroups the internal
 scheduler nesting without changing which steps activate a party.
 
 This is `OpenTheory.HasPlugFactorization.close_par_left` for the process
-model. The strict equality fails — the two sides nest their scheduler nodes
-differently, so the step trees do not even share a shape — but the regrouping
-only moves `.internal` nodes, which `activationLTS` labels silent. -/
+model. The strict equality fails: the two sides nest their scheduler nodes
+differently, and the step trees do not even share a shape. The regrouping only
+moves `.internal` nodes, which `activationLTS` labels silent. -/
 theorem openTheory_plug_par_left_activation_equiv
     {Δ₁ Δ₂ : PortBoundary}
     (W₁ : OpenProcess.{u, v, w, w'} m Party Δ₁)

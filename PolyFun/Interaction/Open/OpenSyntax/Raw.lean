@@ -30,11 +30,20 @@ The quotient of `Raw` by the `OpenTheory` equations is defined in
 
 ## Main definitions
 
-* `Raw`: inductive syntax tree for open-system expressions.
-* `Raw.interpret`: structural recursion into any target `OpenTheory`.
-* `Raw.Equiv`: the smallest equivalence relation containing the `OpenTheory`
-  equations and closed under all constructors.
-* `Raw.setoid`: packages `Raw.Equiv` as a `Setoid`.
+* `Interaction.Open.OpenSyntax.Raw`: inductive syntax tree for open-system expressions.
+* `Interaction.Open.OpenSyntax.Raw.interpret`: structural recursion into any target
+  `OpenTheory`.
+* `Interaction.Open.OpenSyntax.Raw.Equiv`: the smallest equivalence relation containing the
+  `OpenTheory` equations and closed under all constructors.
+* `Interaction.Open.OpenSyntax.Raw.setoid`: packages `Raw.Equiv` as a `Setoid`.
+* `Interaction.Open.OpenSyntax.Raw.theory`: the raw syntax as an open theory, lawful only up to
+  `Raw.Equiv`.
+* `Interaction.Open.OpenSyntax.Raw.congruence`: `Raw.Equiv` as a congruence on `Raw.theory`.
+
+## Main statements
+
+* `Interaction.Open.OpenSyntax.Raw.Equiv.interpret_eq`: equivalent raw expressions interpret
+  the same way in any `HasPlugWireFactor` theory.
 -/
 
 public section
@@ -156,10 +165,12 @@ theorem interpret_idWire (Γ : PortBoundary) :
 the same boundary that contains the `OpenTheory` equations and is closed under
 all constructors.
 
-The equation constructors capture functoriality of `map`, naturality of `par`
-and `wire`, monoidal coherence (`par_assoc`, `par_comm`, unit laws), and the
-zig-zag identity (`wire_idWire`). The congruence constructors ensure that
-equivalent sub-expressions can be substituted anywhere in a larger tree.
+The sixteen equation constructors capture functoriality of `map`, naturality
+of `par`, `wire` and `plug`, monoidal coherence (`par_assoc`, `par_comm`, unit
+laws), the wiring laws (`wire_assoc`, `wire_par_superpose`, `wire_comm`), the
+zig-zag identities (`wire_idWire`, `wire_idWire_right`), and plug factorization
+(`plug_par_left`, `plug_wire_left`). The congruence constructors let
+equivalent sub-expressions be substituted anywhere in a larger tree.
 
 Since `plug` and `unit` are abbreviations, the laws `plug_eq_wire` and
 `unit_eq` hold by `Raw.Equiv.refl`, and congruence under `plug` follows from
