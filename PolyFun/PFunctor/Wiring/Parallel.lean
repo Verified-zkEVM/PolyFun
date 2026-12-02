@@ -12,11 +12,22 @@ public import PolyFun.PFunctor.Wiring
 /-!
 # Parallel evaluation of independent recursive wirings
 
-Two recursive wirings can be evaluated independently and then combined by
-`Handler.parallel`.  The target is deliberately
-`sigma inputInterface ∥ sigma inputInterface`: the two copies make the
-resource separation explicit.  Collapsing them back to one shared input would
-require the affine/ownership discipline that is outside this layer.
+This file evaluates two recursive wirings independently and combines the results with
+`Handler.parallel`. The external inputs of the combined handler are deliberately
+`sigma inputInterface ∥ sigma inputInterface`. The two copies keep the resources of the two
+wirings separate. Merging them back into one shared input would need a discipline that tracks
+which wiring may use each resource, and this file does not provide one.
+
+## Main definitions
+
+* `PFunctor.Wiring.evalParallel`: evaluate two wirings and combine their handlers in parallel.
+* `PFunctor.Wiring.evalDisplayedParallel`: the displayed handler over `evalParallel` built from
+  two displayed wirings.
+
+## Main statements
+
+* `PFunctor.Wiring.evalParallel_left`, `PFunctor.Wiring.evalParallel_right`,
+  `PFunctor.Wiring.evalParallel_both`: `evalParallel` on left, right and joint operations.
 -/
 
 @[expose] public section
@@ -74,8 +85,8 @@ def evalParallel
       FreeM.parallel (eval implementation left leftOperation)
         (eval implementation right rightOperation) := rfl
 
-/-- Displayed evaluation of two independent displayed wirings is the displayed
-parallel handler of their component evaluations. -/
+/-- Combine the displayed evaluations of two independent displayed wirings with the displayed
+parallel handler. The result is a displayed handler over `evalParallel`. -/
 def evalDisplayedParallel
     (domDisplay : (b : Boxes) → (port : Arity b) →
       Display.{uA, uB, uC, uD} (Dom b port))

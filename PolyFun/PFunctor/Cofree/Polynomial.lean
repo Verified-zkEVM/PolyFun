@@ -13,14 +13,39 @@ public import PolyFun.PFunctor.M.Vertex
 # The cofree polynomial comonoid
 
 For a polynomial `P`, `CofreeP P` has potentially infinite `P`-trees as
-positions and finite rooted vertices of each tree as directions.  Labelling
+positions and finite rooted vertices of each tree as directions. Labelling
 every finite vertex by an element of a type `α` gives the ordinary cofree
-comonad `CofreeC P α` (`PFunctor.CofreeP.objEquiv`).
+comonad `CofreeC P α` (`PFunctor.CofreeP.objEquiv`). As a comonoid for the composition product
+`◃`, `CofreeP P` is a category. Its objects are the trees, and a morphism out of a tree is a
+finite vertex. The identity is the root vertex, the codomain of a vertex is the subtree rooted
+there, and composition concatenates paths.
 
 This is the direct M-type presentation of the cofree polynomial comonoid from
-Niu–Spivak, Chapter 8 (Definition 8.2, Exercise 8.16, Propositions 8.18 and
-8.33). Libkind–Spivak, *Pattern Runs on Matter*, supplies the subsequent
-module-action application.
+Niu and Spivak [NS24], Chapter 8 (Definition 8.2, Exercise 8.16, Propositions 8.18 and
+8.33). Libkind and Spivak [LS25] use the cofree comonoid as the object on which free monads act.
+
+## Main definitions
+
+* `PFunctor.CofreeP`: the polynomial of `P`-trees and their finite rooted vertices.
+* `PFunctor.CofreeP.objEquiv`: the extension `(CofreeP P).Obj α` is equivalent to
+  `CofreeC P α`.
+* `PFunctor.CofreeP.map`: the lens `CofreeP P ⇆ CofreeP Q` induced by a lens `P ⇆ Q`.
+* `PFunctor.CofreeP.counit`, `PFunctor.CofreeP.comul`: the root vertex and the subtree
+  decomposition.
+* `PFunctor.CofreeP.comonoid`: the cofree comonoid as a `PFunctor.Comonoid`.
+* `PFunctor.CofreeP.mapHom`: `map` as a comonoid morphism.
+
+## Main statements
+
+* `PFunctor.CofreeP.counit_comul`, `PFunctor.CofreeP.comul_counit`,
+  `PFunctor.CofreeP.comul_assoc`: the comonoid laws.
+* `PFunctor.CofreeP.map_id`, `PFunctor.CofreeP.map_comp_map`: `map` is functorial.
+* `PFunctor.CofreeP.map_counit`, `PFunctor.CofreeP.map_comul`: `map` preserves the counit and the
+  comultiplication.
+
+## References
+
+Niu and Spivak [NS24] and Libkind and Spivak [LS25]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -319,9 +344,8 @@ theorem decode_encode (tree : CofreeC P α) :
   rfl
 
 /-- Pointwise, the extension of the cofree polynomial is represented by the
-ordinary type-level cofree comonad. This declaration does not claim a
-naturality theorem; that compatibility belongs to the universal-property
-layer. -/
+ordinary type-level cofree comonad. The file proves no naturality statement
+for this equivalence. -/
 def objEquiv : (CofreeP P).Obj α ≃ CofreeC P α where
   toFun := decode
   invFun := encode
@@ -391,6 +415,7 @@ private theorem map_obj_id (tree : (CofreeP P).A) :
       M.Vertex.pullMapLens_id tree leftVertex
     _ = rightVertex := hcast
 
+/-- Mapping along the identity lens is the identity. -/
 @[simp]
 theorem map_id : map (Lens.id P) = Lens.id (CofreeP P) := by
   apply Lens.ext_mapObj
@@ -478,6 +503,8 @@ theorem comul_toFunB (tree : (CofreeP P).A)
       M.Vertex.append vertices.1 vertices.2 :=
   rfl
 
+/-- Left counit law: comultiplying and then taking the root of the outer tree is the
+identity. -/
 theorem counit_comul :
     Lens.Equiv.yComp.toLens ∘ₗ
         ((counit (P := P)) ◃ₗ Lens.id (CofreeP P)) ∘ₗ
@@ -485,6 +512,8 @@ theorem counit_comul :
     Lens.id (CofreeP P) :=
   rfl
 
+/-- Right counit law: comultiplying and then taking the root of every inner subtree is the
+identity. -/
 theorem comul_counit :
     Lens.Equiv.compY.toLens ∘ₗ
         (Lens.id (CofreeP P) ◃ₗ counit (P := P)) ∘ₗ
@@ -712,11 +741,10 @@ theorem map_comul {Q : PFunctor.{uA, uB}} (lens : Lens P Q) :
         (comonoid P).comul).toFunB tree)
   exact map_comul_obj lens tree
 
-/-- The cofree-comonoid action on a generating lens. Unlike the underlying
-heterogeneous `map`, this packaging currently chooses a common generator
-universe pair, which makes the two `max` carrier universes definitionally
-agree as required by `Comonoid.Hom`. A lifted or equal-maximum API could later
-relax this specialization. -/
+/-- The cofree-comonoid action on a generating lens, as a comonoid morphism. Unlike `map`,
+which allows `P` and `Q` in different universes, `mapHom` takes `P` and `Q` in one universe
+pair. Then the two carriers, in the universe `max uA uB`, agree definitionally, as
+`Comonoid.Hom` requires. -/
 def mapHom {Q : PFunctor.{uA, uB}} (lens : Lens P Q) :
     Comonoid.Hom (comonoid P) (comonoid Q) where
   toLens := map lens
@@ -728,11 +756,13 @@ theorem mapHom_toLens {Q : PFunctor.{uA, uB}} (lens : Lens P Q) :
     (mapHom lens).toLens = map lens :=
   rfl
 
+/-- `mapHom` sends the identity lens to the identity comonoid morphism. -/
 @[simp]
 theorem mapHom_id :
     mapHom (Lens.id P) = Comonoid.Hom.id (comonoid P) :=
   Comonoid.Hom.ext _ _ map_id
 
+/-- `mapHom` sends composition of lenses to composition of comonoid morphisms. -/
 @[simp]
 theorem mapHom_comp_mapHom {Q R : PFunctor.{uA, uB}}
     (f : Lens P Q) (g : Lens Q R) :

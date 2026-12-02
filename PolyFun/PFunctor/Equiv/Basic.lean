@@ -10,24 +10,32 @@ public import PolyFun.PFunctor.Basic
 /-!
 # Equivalences of Polynomial Functors
 
-This file gives canonical equivalences between polynomial functors and proves basic properties
-about them. The structure `PFunctor.Equiv`, its notation `≃ₚ`, and `PFunctor.Equiv.refl`,
-`PFunctor.Equiv.symm` and `PFunctor.Equiv.trans` are defined in `PolyFun/PFunctor/Basic.lean`.
+This file gives the canonical equivalences between polynomial functors: the unit, zero,
+commutativity, associativity and distributivity laws of `+`, `*`, `⊗`, `◃`, indexed sums and
+indexed products, and the universe lifts. Use them to rewrite a polynomial functor into an
+equivalent normal form. The structure `PFunctor.Equiv`, its notation `≃ₚ`, and
+`PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans` are defined in
+`PolyFun/PFunctor/Basic.lean`.
 
 An equivalence between two polynomial functors `P` and `Q`, written `P ≃ₚ Q`, is given by an
 equivalence of the `A` types and an equivalence between the `B` types for each `a : A`.
 
-We provide various canonical equivalences for operations on polynomial functors, such as:
-- Sum operations: `P + 0 ≃ₚ P`, `0 + P ≃ₚ P`
-- Product operations and their properties
-- Equivalences for sigma and pi constructions
-- Universe lifting equivalences
-- Tensor product equivalences
-- Composition equivalences
-
 ## Main definitions
 
-- Canonical equivalences for sum, product, and other constructions on polynomial functors
+* `PFunctor.Equiv.sumZero`, `PFunctor.Equiv.sumComm`, `PFunctor.Equiv.sumAssoc`,
+  `PFunctor.Equiv.sumCongr`: the laws of `+`.
+* `PFunctor.Equiv.prodZero`, `PFunctor.Equiv.prodOne`, `PFunctor.Equiv.prodComm`,
+  `PFunctor.Equiv.prodAssoc`, `PFunctor.Equiv.prodCongr`: the laws of `*`.
+* `PFunctor.Equiv.sumProdDistrib`, `PFunctor.Equiv.prodSumDistrib`: `*` distributes over `+`.
+* `PFunctor.Equiv.emptySigma`, `PFunctor.Equiv.uniqueSigma`, `PFunctor.Equiv.prodSigmaDistrib`,
+  `PFunctor.Equiv.sigmaCompDistrib`: equivalences for indexed sums.
+* `PFunctor.Equiv.piCompDistrib`: composition distributes over an indexed product.
+* `PFunctor.Equiv.ulift`, `PFunctor.Equiv.uliftSumEquiv`, `PFunctor.Equiv.uliftProdEquiv`:
+  universe lifts.
+* `PFunctor.Equiv.tensorY`, `PFunctor.Equiv.tensorComm`, `PFunctor.Equiv.tensorAssoc`,
+  `PFunctor.Equiv.tensorCongr`, `PFunctor.Equiv.sumTensorDistrib`: the laws of `⊗`.
+* `PFunctor.Equiv.compY`, `PFunctor.Equiv.yComp`, `PFunctor.Equiv.compAssoc`,
+  `PFunctor.Equiv.sumCompDistrib`, `PFunctor.Equiv.prodCompDistrib`: the laws of `◃`.
 -/
 
 @[expose] public section
@@ -441,13 +449,13 @@ def oneTensor : 1 ⊗ P ≃ₚ C P.A where
   equivA := Equiv.punitProd P.A
   equivB := fun _ => Equiv.equivPEmpty _
 
-/-- Tensor product with the functor Y on the right -/
+/-- Tensor product with `y` on the right is equivalent to the original functor. -/
 @[simps]
 def tensorY : P ⊗ y ≃ₚ P where
   equivA := _root_.Equiv.prodPUnit P.A
   equivB := fun a => _root_.Equiv.prodPUnit (P.B a.1)
 
-/-- Tensor product with the functor Y on the left -/
+/-- Tensor product with `y` on the left is equivalent to the original functor. -/
 @[simps]
 def yTensor : y ⊗ P ≃ₚ P where
   equivA := _root_.Equiv.punitProd P.A

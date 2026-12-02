@@ -8,43 +8,46 @@ module
 public import PolyFun.PFunctor.Lens.Basic
 
 /-!
-# Hom-set adjunctions for trivial-interface polynomial functors
+# Hom-set equivalences for the trivial polynomial functors
 
-This file records the "trivial interface" hom-set equivalences of Niu–Spivak
-*Polynomial Functors: A Mathematical Theory of Interaction* (Cambridge University
-Press, 2025), §5.1. Each computes the set of lenses out of, or into, one of the
-distinguished polynomial functors `0`, `1`, `y = y`, a constant `C A`, or a
-linear `linear A` by a concrete data type. These are the hom-isomorphisms
-witnessing the adjoint quadruple `linear ⊣ (−)(1) ⊣ C ⊣ (−)(0)` together with
-the sections/principal-monomial refinements.
+This file computes the lenses out of, or into, the distinguished polynomial functors `0`, `1`,
+`y`, a constant `C A` and a linear `linear A`. Each hom-set is equivalent to a concrete type: a
+singleton, the positions of `p`, a map of positions, or a map of positions with a section. These
+equivalences are the hom-set isomorphisms of Niu and Spivak [NS24], §5.1. They witness the adjoint
+quadruple `linear ⊣ (−)(1) ⊣ C ⊣ (−)(0)` and its refinement by sections and principal monomials.
+Use them to replace a lens by the data that determines it.
 
-* `Lens.fromZeroEquiv` — `0` is initial in `Poly`: the lens `0 ⇆ p` is unique,
-  `Lens 0 p ≃ PUnit`. (A special case of `Poly(I, q) ≅ Set(I, q(0))` from
-  Niu–Spivak Thm 5.4 at `I = 0`.)
-* `Lens.toOneEquiv` — `1` is terminal in `Poly`: the lens `p ⇆ 1` is unique,
-  `Lens p 1 ≃ PUnit`. (The `I = PUnit` case of `Poly(q, I) ≅ Set(q(1), I)`
-  from Thm 5.4.)
-* `Lens.fromYEquiv` — a lens `y ⇆ p` is a position of `p`, `Lens y p ≃ p.A`. This is
-  the `I = 1` case of the `linear ⊣ (−)(1)` hom-iso `Poly(Iy, q) ≅ Set(I, q(1))`
-  (Thm 5.4).
-* `Lens.toConstEquiv` — a lens `p ⇆ C A` is a map of positions `p.A → A`,
-  `Lens p (C A) ≃ (p.A → A)`, i.e. `Poly(q, I) ≅ Set(q(1), I)` (Thm 5.4,
-  the `(−)(1) ⊣ C` hom-iso).
-* `homToLinear` — a lens `p ⇆ A·y` is a map of positions together with a
-  section, `Lens p (linear A) ≃ (p.A → A) × ((a : p.A) → p.B a)`. This is the
-  principal-monomial hom-iso `Poly(p, Iy^A) ≅ Set(p(1), I) × Set(A, Γ(p))` of
-  Niu–Spivak Cor 5.15 specialised to `A_exp = PUnit`, where the second factor
-  `(a : p.A) → p.B a` is the set of sections `Γ(p) = Poly(p, y)` (Prop 5.12).
+The last section proves the tensor-gluing universal property ([NS24], Proposition 5.49). A lens
+out of `p ⊗ q` is the same as two lenses in which one factor keeps only its positions, provided
+that the two position maps agree.
 
-## Design notes
+## Main definitions
 
-The equivalences are stated as bare `Equiv`s between `Lens` types and concrete
-types, matching the observation of the reading notes (§5.1) that none of these
-hom-isos needs category-theory packaging to be useful.
+* `PFunctor.Lens.fromZeroEquiv`: `Lens 0 p ≃ PUnit`, which says that the lens out of `0` is
+  unique. This is the case `I = 0` of `Poly(I, q) ≅ Set(I, q(0))` ([NS24], Theorem 5.4).
+* `PFunctor.Lens.toOneEquiv`: `Lens p 1 ≃ PUnit`, which says that the lens into `1` is unique.
+  This is the case `I = PUnit` of `Poly(q, I) ≅ Set(q(1), I)` (Theorem 5.4).
+* `PFunctor.Lens.fromYEquiv`: `Lens y p ≃ p.A`, which says that a lens out of `y` is a position
+  of `p`. This is the case `I = 1` of the `linear ⊣ (−)(1)` hom-set isomorphism
+  `Poly(Iy, q) ≅ Set(I, q(1))` (Theorem 5.4).
+* `PFunctor.Lens.toConstEquiv`: `Lens p (C A) ≃ (p.A → A)`, the `(−)(1) ⊣ C` hom-set isomorphism
+  `Poly(q, I) ≅ Set(q(1), I)` (Theorem 5.4).
+* `PFunctor.homToLinear`: `Lens p (linear A) ≃ (p.A → A) × ((a : p.A) → p.B a)`, a map of
+  positions with a section. This is the principal-monomial hom-set isomorphism
+  `Poly(p, Iy^A) ≅ Set(p(1), I) × Set(A, Γ(p))` of [NS24], Corollary 5.15, at exponent `PUnit`.
+  The second factor is the set of sections `Γ(p) = Poly(p, y)` (Proposition 5.12).
+* `PFunctor.Lens.positionCounit`: the lens `linear p.A ⇆ p` that keeps positions.
+* `PFunctor.Lens.tensorLeftView`, `PFunctor.Lens.tensorRightView`: restrict a lens out of
+  `p ⊗ q` to the view in which `q`, or `p`, keeps only its positions.
+* `PFunctor.Lens.tensorGlue`: glue two views whose position maps agree into a lens out of
+  `p ⊗ q`.
+* `PFunctor.Lens.tensorGlueEquiv`: tensor gluing as an equivalence between lenses out of `p ⊗ q`
+  and compatible pairs of views.
 
-These hom-isomorphisms are reference API: book-completeness formalizations of
-the §5.1 trivial-interface adjunctions, exercised in
-`PolyFunTest/PFunctor/Adjunctions.lean`.
+## Implementation notes
+
+The equivalences are plain `Equiv`s between `Lens` types and concrete types. None of these
+hom-set isomorphisms needs category-theory packaging to be useful.
 
 Both directions of `Lens.fromYEquiv` and `homToLinear` hold definitionally
 (`PUnit`/`Prod` eta). Their inverse laws are therefore `rfl`. `Lens.toOneEquiv`
@@ -52,10 +55,9 @@ and `Lens.toConstEquiv` need a `funext` into the empty direction type for one in
 law. `Lens.fromZeroEquiv` needs no `funext`: its left inverse law eliminates a
 position of `0`, which has none.
 
-The final section implements the tensor-gluing universal property of
-Niu–Spivak Proposition 5.49. A lens out of `p ⊗ q` is reconstructed from its
-two views in which one factor is replaced by its position-only linear shadow;
-compatibility is exactly equality of the two position maps.
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -157,8 +159,8 @@ def tensorRightView (l : Lens (p ⊗ q) r) : Lens (linear p.A ⊗ q) r :=
     (tensorRightView l).toFunB pq d = (PUnit.unit, (l.toFunB pq d).2) := rfl
 
 /-- Glue two one-sided lenses whose position maps agree into a lens
-`p ⊗ q ⇆ r` (Niu–Spivak Proposition 5.49). The result reuses the ordinary
-`Lens` representation: no parallel “tensor views” structure is introduced. -/
+`p ⊗ q ⇆ r` (Niu–Spivak Proposition 5.49). At each position, `left` gives the `p` component of
+the backward direction and `right` gives the `q` component. The result is an ordinary `Lens`. -/
 def tensorGlue (left : Lens (p ⊗ linear q.A) r) (right : Lens (linear p.A ⊗ q) r)
     (positions : left.toFunA = right.toFunA) : Lens (p ⊗ q) r := by
   rcases left with ⟨leftA, leftB⟩
@@ -236,8 +238,8 @@ def tensorGlue (left : Lens (p ⊗ linear q.A) r) (right : Lens (linear p.A ⊗ 
 
 /-- The tensor-gluing universal property as an equivalence: lenses out of a
 tensor are exactly pairs of ordinary one-sided lenses whose position maps
-agree. The compatibility object is written inline as a subtype, rather than
-bundled into a second representation equivalent to `Lens (p ⊗ q) r`. -/
+agree. The target is a subtype of pairs of lenses, with the agreement of position maps as its
+condition. -/
 def tensorGlueEquiv : Lens (p ⊗ q) r ≃
       { views : Lens (p ⊗ linear q.A) r × Lens (linear p.A ⊗ q) r //
         views.1.toFunA = views.2.toFunA } where

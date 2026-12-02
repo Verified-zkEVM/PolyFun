@@ -25,6 +25,26 @@ constants `0` and `1`, the sum `P + Q` through `PFunctor.add`, the product `P * 
 `PFunctor.prod`, and the extensionality lemma `PFunctor.ext`. This module adds the head and child
 equations of the abbreviations, the direction equations `add_B_inl` and `add_B_inr` of `P + Q`,
 and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child universe.
+
+## Main definitions
+
+* `PFunctor.univ`: the universe polynomial, whose positions are types and whose directions at a
+  type are its elements.
+* `PFunctor.sigma`, `PFunctor.pi`: the sum and the product of an indexed family of polynomial
+  functors.
+* `PFunctor.tensor`: the tensor product `P ⊗ Q`, which pairs positions and pairs directions.
+* `PFunctor.compNth`: the composition power `P ◃^ n`.
+* `PFunctor.ulift`: a polynomial functor lifted to larger universes.
+* `PFunctor.exp`: the cartesian exponential `P ^ Q`.
+* `PFunctor.Fintype`, `PFunctor.Inhabited`, `PFunctor.DecidableEq`: every direction type is
+  finite, every direction type is inhabited, and positions and directions have decidable
+  equality.
+* `PFunctor.Equiv`: an equivalence `P ≃ₚ Q` of positions with an equivalence of directions at
+  each position, with `PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans`.
+* `PFunctor.Lens`: a map of polynomial functors that sends positions forward and directions
+  backward, written `toFunA ⇆ toFunB`.
+* `PFunctor.Chart`: a map of polynomial functors that sends positions and directions forward,
+  written `toFunA ⇉ toFunB`.
 -/
 
 @[expose] public section
@@ -208,7 +228,10 @@ protected def ulift (P : PFunctor.{uA, uB}) : PFunctor.{max uA vA, max uB vB} :=
 
 end ULift
 
-/-- Exponential of polynomial functors `P ^ Q` -/
+/-- The cartesian exponential `P ^ Q`, the product over the positions `a` of `Q` of
+`P ◃ (y + C (Q.B a))`. Lenses `R * Q ⇆ P` correspond to lenses `R ⇆ P ^ Q`
+(`PFunctor.CartesianClosed.curryEquiv`, in `PolyFun/PFunctor/CartesianClosed.lean`). It is not
+the internal hom of the tensor product `⊗`, which is `PFunctor.ihom`. -/
 def exp (P Q : PFunctor.{uA, uB}) : PFunctor.{max uA uB, max uA uB} :=
   pi (fun a => P ◃ (y + C (Q.B a)))
 
@@ -439,9 +462,10 @@ lemma equivB_symm_equivB (e : P ≃ₚ Q) (a : Q.A)
 
 end Equiv
 
-/-- A **lens** between two polynomial functors `P` and `Q` is a pair of a function:
-- `toFunA : P.A → Q.A`
-- `toFunB : ∀ a, Q.B (toFunA a) → P.B a` -/
+/-- A **lens** from `P` to `Q` sends each position `a` of `P` to a position `toFunA a` of `Q`,
+and each direction of `Q` at `toFunA a` back to a direction of `P` at `a`. Lenses are the
+morphisms of the category of polynomial functors. A lens maps `P.Obj α` to `Q.Obj α`
+(`PFunctor.Lens.mapObj`, in `PolyFun/PFunctor/Lens/Basic.lean`). -/
 structure Lens (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
   /-- The forward map on positions, sending each position of `P` to a position of `Q`. -/
   toFunA : P.A → Q.A
@@ -453,9 +477,9 @@ structure Lens (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
 `open scoped PFunctor`. -/
 scoped infixr:25 " ⇆ " => Lens.mk
 
-/-- A chart between two polynomial functors `P` and `Q` is a pair of a function:
-- `toFunA : P.A → Q.A`
-- `toFunB : ∀ a, P.B a → Q.B (toFunA a)` -/
+/-- A **chart** from `P` to `Q` sends each position `a` of `P` to a position `toFunA a` of `Q`,
+and each direction of `P` at `a` forward to a direction of `Q` at `toFunA a`. A lens sends
+directions backward instead. -/
 structure Chart (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
   /-- The forward map on positions, sending each position of `P` to a position of `Q`. -/
   toFunA : P.A → Q.A

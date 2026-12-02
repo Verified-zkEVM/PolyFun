@@ -41,7 +41,7 @@ with explicit positions and directions and an equivalence of extensions.
 * `IPFunctor.sigmaPost`, `IPFunctor.piPost`, `IPFunctor.pbPre`, `IPFunctor.sigmaPre`,
   `IPFunctor.piPre`: closure of indexed polynomials under Σ, Π and pullback.
 
-## Main results
+## Main statements
 
 * `PFunctor.Slice.sigmaAdj`, `PFunctor.Slice.piAdj`: `Σ_f ⊣ f*` and `f* ⊣ Π_f`, with
   naturality `sigmaAdj_comp_sigmaMap`, `sigmaAdj_comp_left`, `piAdj_comp_pbMap`,

@@ -12,23 +12,42 @@ import PolyFun.Logic.HEq
 /-!
 # Finite vertices of polynomial M-types
 
-`M.Vertex t` is a finite rooted path selecting a vertex of the potentially
-infinite polynomial tree `t : M P`.  The root is a vertex, and a child
-direction followed by a finite vertex in that child subtree is a vertex of the
-original tree.
+`M.Vertex t` is a finite rooted path that selects a vertex of the possibly infinite polynomial
+tree `t : M P`. The root is a vertex, and a child direction followed by a vertex of that child
+subtree is a vertex of the original tree. The cofree polynomial `PFunctor.CofreeP` has `M.Vertex`
+as its direction type. The comultiplication of its comonoid `PFunctor.CofreeP.comonoid` sends a
+tree to all of its rooted subtrees, and its backward map concatenates vertices.
 
-The API exposes the selected rooted subtree, path concatenation, canonical
-splitting at a depth, prefix structure, and dependent transport.  These are
-the direction-level operations needed by the polynomial cofree comonoid: its
-comultiplication sends a tree to all of its rooted subtrees, while its backward
-map concatenates finite vertices.
+## Main definitions
 
-This is the coinductive counterpart of `FreeM.Cursor`: both are finite
-prefixes selecting a residual tree.  Here `append`, `depth`, and `subtree`
-correspond to the cursor operations `comp`, `length`, and `residual`.
-`Vertex` keeps only the source tree as an index because the selected subtree
-is computed by `subtree`; this makes vertices the direct direction type of the
-cofree polynomial, at the cost of explicit transports when composing paths.
+* `PFunctor.M.mapLens`: map a tree along a lens `P ⇆ Q`.
+* `PFunctor.M.Vertex`: finite rooted vertices of a tree.
+* `PFunctor.M.Vertex.subtree`, `PFunctor.M.Vertex.depth`: the subtree rooted at a vertex and
+  the number of edges from the root.
+* `PFunctor.M.Vertex.append`: concatenate a vertex with a vertex of its subtree.
+* `PFunctor.M.Vertex.splitAt`: split a vertex at a given depth.
+* `PFunctor.M.Vertex.IsPrefix`: one vertex is a prefix of another.
+* `PFunctor.M.Vertex.castEquiv`: transport vertices along an equality of trees.
+* `PFunctor.M.Vertex.pullMapLens`: pull a vertex of `M.mapLens l t` back to a vertex of `t`.
+
+## Main statements
+
+* `PFunctor.M.mapLens_id`, `PFunctor.M.mapLens_comp`: `M.mapLens` respects identities and
+  composition.
+* `PFunctor.M.Vertex.append_assoc`, `PFunctor.M.Vertex.depth_append`: concatenation is
+  associative up to transport and adds depths.
+* `PFunctor.M.Vertex.append_splitAt`: splitting a vertex and concatenating the parts gives it
+  back.
+* `PFunctor.M.Vertex.pullMapLens_id`, `PFunctor.M.Vertex.pullMapLens_comp`: pulling vertices
+  back respects identities and composition up to transport.
+
+## Implementation notes
+
+`M.Vertex` is the coinductive counterpart of `PFunctor.FreeM.Cursor`: both are finite prefixes
+that select a residual tree. Here `append`, `depth` and `subtree` correspond to the cursor
+operations `comp`, `length` and `residual`. `Vertex` is indexed only by the source tree, and
+`subtree` computes the selected subtree. This makes vertices the direction type of the cofree
+polynomial directly, at the cost of explicit transports when composing paths.
 -/
 
 @[expose] public section
@@ -80,6 +99,7 @@ theorem children_mapLens (l : Lens P Q) (tree : M P)
   cases congrArg PFunctor.Obj.fst h
   exact congrFun (eq_of_heq (PFunctor.Obj.ext_iff.mp h).2) direction
 
+/-- Mapping a tree along the identity lens does not change it. -/
 @[simp]
 theorem mapLens_id (tree : M P) : mapLens (Lens.id P) tree = tree := by
   simpa only [mapLens, Lens.mapObj_id] using M.corec_dest tree
@@ -289,6 +309,7 @@ the `append` equations below rewrite vertices indexed by `subtree`, which
 must unfold there for the rewrites to type-check. -/
 attribute [local implicit_reducible] subtree
 
+/-- The depth of a concatenation is the sum of the depths. -/
 @[simp]
 theorem depth_append {t : M P} (initial : Vertex t)
     (suffix : Vertex (subtree initial)) :
@@ -301,6 +322,8 @@ theorem depth_append {t : M P} (initial : Vertex t)
       rw [depth_append next suffix]
       exact Nat.add_right_comm (depth next) (depth suffix) 1
 
+/-- Concatenation of vertices is associative, up to transport along
+`subtree_append`. -/
 theorem append_assoc {t : M P} (first : Vertex t)
     (second : Vertex (subtree first))
     (third : Vertex (subtree second)) :
@@ -650,6 +673,7 @@ private theorem pullMapLensAux_id (tree : M P) (target : M P)
       exact (heq_of_eq hrecursive).trans
         ((cast_heq _ next).trans (cast_heq _ next).symm)
 
+/-- Pulling a vertex back through the identity lens is transport along `M.mapLens_id`. -/
 @[simp]
 theorem pullMapLens_id (tree : M P)
     (vertex : Vertex (M.mapLens (Lens.id P) tree)) :
@@ -760,6 +784,8 @@ private theorem pullMapLensAux_comp {R : PFunctor.{uA₃, uB₃}}
       have hrecursive := ih compositeChild leftChildEq
       exact (heq_of_eq hrecursive).trans hresults
 
+/-- Pulling a vertex back through `g ∘ₗ f` equals pulling it back through `g` and then
+through `f`, up to transport along `M.mapLens_comp`. -/
 theorem pullMapLens_comp {R : PFunctor.{uA₃, uB₃}}
     (g : Lens Q R) (f : Lens P Q) (tree : M P)
     (vertex : Vertex (M.mapLens (g ∘ₗ f) tree)) :

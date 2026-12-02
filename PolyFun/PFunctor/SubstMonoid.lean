@@ -11,32 +11,37 @@ public import Mathlib.CategoryTheory.Category.Basic
 /-!
 # Monoids for polynomial substitution
 
-A `SubstMonoid` is a monoid object in the composition-monoidal category
-`(Poly, ◃, y)`: a polynomial `p`, a unit lens `y ⇆ p`, and a multiplication
-lens `p ◃ p ⇆ p` satisfying the two unit laws and associativity. Under
-polynomial extension, every substitution monoid induces a monad on `Type`.
-The fields use the names of Mathlib's `CategoryTheory.MonObj`: `one`, `mul`,
-`one_mul`, `mul_one` and `mul_assoc`.
+A `PFunctor.SubstMonoid` is a monoid object in the composition-monoidal category `(Poly, ◃, y)`:
+a polynomial `p`, a unit lens `y ⇆ p`, and a multiplication lens `p ◃ p ⇆ p` that satisfy the
+two unit laws and associativity. Under polynomial extension, every substitution monoid induces a
+monad on `Type`. Substitution monoid homomorphisms are lenses that preserve the unit and the
+multiplication, and they form a category under lens composition.
 
-The laws are stated directly with the composition unitors and associator from
-`PFunctor.Lens.Equiv`. This à-la-carte presentation avoids choosing between the
-lens and chart category instances on `PFunctor` and matches the existing
-`PFunctor.Comonoid` API.
+## Main definitions
 
-`SubstMonoid.Hom` packages the polynomial monad morphisms: lenses preserving
-the unit and multiplication. They form a category under ordinary lens
-composition.
+* `PFunctor.SubstMonoid`: monoid objects for polynomial substitution.
+* `PFunctor.SubstMonoid.Hom`: homomorphisms of substitution monoids.
+* `PFunctor.SubstMonoid.Hom.id`, `PFunctor.SubstMonoid.Hom.comp`: identities and composition.
+* The `Category` instance on `PFunctor.SubstMonoid`, with `SubstMonoid.Hom` as morphisms.
 
-This file records the polynomial-level structure and its morphisms. Packaging
-the induced monad on each extension, and constructing the free substitution
-monoid, are separate layers.
+## Main statements
+
+* `PFunctor.SubstMonoid.hom_ext`: morphisms are determined by their underlying lenses.
+
+## Implementation notes
+
+The fields use the names of Mathlib's `CategoryTheory.MonObj`: `one`, `mul`, `one_mul`,
+`mul_one` and `mul_assoc`. The laws are stated directly with the composition unitors and
+associator from `PFunctor.Lens.Equiv`. This presentation avoids choosing between the lens and
+chart category instances on `PFunctor`, and it follows the same style as `PFunctor.Comonoid`.
+
+This file contains only the polynomial-level structure and its morphisms.
+`PolyFun/PFunctor/SubstMonoid/Extension.lean` builds the induced monad on the extension, and
+`PFunctor.FreeP.substMonoid` is the free substitution monoid on a polynomial.
 
 ## References
 
-* Libkind and Spivak, *Pattern Runs on Matter: The Free Monad Monad as a
-  Module over the Cofree Comonad Comonad*.
-* Niu and Spivak, *Polynomial Functors: A Mathematical Theory of Interaction*,
-  Chapter 7.
+Libkind and Spivak [LS25]; Niu and Spivak [NS24], Chapter 7; see `REFERENCES.md`.
 -/
 
 @[expose] public section

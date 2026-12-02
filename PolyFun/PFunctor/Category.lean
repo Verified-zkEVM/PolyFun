@@ -13,23 +13,35 @@ public import Mathlib.CategoryTheory.Monoidal.Category
 # Categories of Polynomial Functors
 
 Polynomial functors carry two different categorical structures on the *same*
-objects: lenses and charts. A `Category` instance is keyed on its object type,
-so both cannot be registered on `PFunctor` itself — instance search would pick
-one arbitrarily and `≫` / `𝟙` would silently mean whichever won.
+objects: lenses and charts. This file packages each as a Mathlib `Category`, which makes
+Mathlib's category theory apply to polynomial functors.
 
-Each structure therefore gets its own carrier, a one-field structure over `PFunctor` in the
-style of Mathlib's `CategoryTheory.Core`, so that instances and notation on a carrier do not
-unfold to `PFunctor`:
-
-* `PFunctor.LensCat`, with `Lens` as morphisms. This is the category **Poly**
-  of Niu–Spivak.
-* `PFunctor.ChartCat`, with `Chart` as morphisms.
+A `Category` instance is keyed on its object type, and both therefore cannot be registered on
+`PFunctor` itself. Instance search would pick one arbitrarily, and `≫` / `𝟙` would silently mean
+whichever won. Each structure therefore gets its own carrier, a one-field structure over
+`PFunctor` in the style of Mathlib's `CategoryTheory.Core`. Instances and notation on a carrier
+then do not unfold to `PFunctor`.
 
 The constructor `LensCat.of` / `ChartCat.of` moves a `PFunctor` into the chosen carrier, and the
-projection `toPFunctor` moves back. They are mutually inverse by `rfl`, so a proof about a
-polynomial functor transports to its categorical avatar by `rfl`.
+projection `toPFunctor` moves back. They are mutually inverse by `rfl`. A proof about a
+polynomial functor therefore transports to its categorical avatar by `rfl`.
 `PFunctor/Category/Monoidal.lean` adds the cartesian structure on `LensCat` and the
 carriers `TensorCat` and `CompCat` for the parallel and composition products.
+
+## Main definitions
+
+* `PFunctor.LensCat`: polynomial functors with lenses as morphisms, the category **Poly** of
+  Niu and Spivak [NS24].
+* `PFunctor.ChartCat`: polynomial functors with charts as morphisms.
+
+## Main statements
+
+* `PFunctor.LensCat.hom_ext`, `PFunctor.ChartCat.hom_ext`: two morphisms are equal when their
+  position maps and their direction maps agree.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -55,6 +67,8 @@ structure LensCat : Type max (uA + 1) (uB + 1) where
 
 namespace LensCat
 
+/-- The category structure on `LensCat`: a morphism `P ⟶ Q` is a `Lens P.toPFunctor Q.toPFunctor`,
+identities are `Lens.id`, and `f ≫ g` is `Lens.comp g f`. The category laws hold by `rfl`. -/
 instance instCategory : Category LensCat.{uA, uB} where
   Hom P Q := Lens P.toPFunctor Q.toPFunctor
   id P := Lens.id P.toPFunctor
@@ -90,6 +104,8 @@ structure ChartCat : Type max (uA + 1) (uB + 1) where
 
 namespace ChartCat
 
+/-- The category structure on `ChartCat`: a morphism `P ⟶ Q` is a `Chart P.toPFunctor Q.toPFunctor`,
+identities are `Chart.id`, and `f ≫ g` is `Chart.comp g f`. The category laws hold by `rfl`. -/
 instance instCategory : Category ChartCat.{uA, uB} where
   Hom P Q := Chart P.toPFunctor Q.toPFunctor
   id P := Chart.id P.toPFunctor

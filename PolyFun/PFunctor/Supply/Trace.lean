@@ -12,23 +12,35 @@ public import PolyFun.PFunctor.Trace
 /-!
 # What a run against a supply reads
 
-`Supply.run` executes a program against a positional answer supply. `Supply.runPath` is that same
-execution retaining the typed `FreeM.Path` it selected, so a run can be compared with the
-path-indexed structures built on top of `Path` — cursors, occurrence contexts, fork views.
-`run_eq_map_runPath` says the two agree: `run` is `runPath` followed by reading off the leaf.
+`PFunctor.Supply.run` executes a program against a positional answer supply.
+`PFunctor.Supply.runPath` performs the same execution and also returns the typed `FreeM.Path` it
+selected. This lets a run be compared with structures indexed by paths, such as cursors,
+occurrence contexts and `PFunctor.FreeM.Cursor.ForkView`.
 
-The bridge those comparisons rest on is `getAt?_trace_runPath`: the answer a run took at the `n`-th
-occurrence of a position is the supply's `n`-th answer there. Positional substitution on a supply is
-therefore substitution at an occurrence of the executed trace, which is what makes `Supply.setAt` a
-rewind primitive rather than an arbitrary edit. `getAt?_trace_runPath_setAt` states exactly that.
-`getAt?_trace_runPath_setAt_of_ne` states that every other answer the run takes at the substituted
-position is untouched. `getAt?_trace_runPath_setAt_of_pos_ne` states the same for every answer at
-every other position. Together they give the same shared-prefix property that
-`Cursor.ForkView` gets by construction from retaining its occurrence context.
+The key fact is that a supply determines the trace positionally: the answer a run takes at the
+`n`-th occurrence of a position is the supply's `n`-th answer there. Substituting an answer in
+the supply therefore substitutes an answer at one occurrence of the executed trace. This makes
+`Supply.setAt` a way to rewind a run rather than an arbitrary edit. The answers at other
+occurrences stay the same. This is the shared-prefix property that `FreeM.Cursor.ForkView` gets
+by construction from keeping its occurrence context.
 
-`apply_eq_drop_occurrences` is the accounting behind all of it: a run leaves behind exactly what it
-did not read, so the supply that remains at a position is that position's list with as many answers
-dropped as the trace has events there.
+## Main definitions
+
+* `PFunctor.Supply.runPath`: run a program against a supply and keep the selected path.
+
+## Main statements
+
+* `PFunctor.Supply.run_eq_map_runPath`: `run` is `runPath` followed by reading off the leaf.
+* `PFunctor.Supply.apply_eq_drop_occurrences`: a run leaves behind exactly what it did not read.
+  At each position, the remaining supply is the original list with as many answers dropped as
+  the trace has events there.
+* `PFunctor.Supply.getAt?_trace_runPath`: the answer a run takes at the `n`-th occurrence of a
+  position is the supply's `n`-th answer there.
+* `PFunctor.Supply.getAt?_trace_runPath_setAt`: after `setAt`, the run takes the substituted
+  answer at the `n`-th occurrence, if it reaches that occurrence.
+* `PFunctor.Supply.getAt?_trace_runPath_setAt_of_ne`,
+  `PFunctor.Supply.getAt?_trace_runPath_setAt_of_pos_ne`: every other answer at the substituted
+  position, and every answer at every other position, stays the same.
 -/
 
 @[expose] public section
@@ -122,8 +134,8 @@ theorem apply_eq_drop_occurrences : ∀ (program : FreeM P α) {s s' : Supply P}
             simp [Ne.symm hb]
 
 /-- **The bridge to the trace.** The answer a run took at the `n`-th occurrence of a position is
-the supply's `n`-th answer there. A supply therefore *positionally* determines the trace, which is
-what lets the occurrence and cursor layers reason about it. -/
+the supply's `n`-th answer there. A supply therefore *positionally* determines the trace. Results
+about occurrences and cursors use this to reason about runs against a supply. -/
 theorem getAt?_trace_runPath (program : FreeM P α) : ∀ (b : P.A) (n : Nat) (s s' : Supply P)
     (path : FreeM.Path program), runPath program s = some (path, s') →
       n < TraceList.occurrences b (FreeM.Path.trace program path) →
@@ -211,7 +223,7 @@ theorem getAt?_trace_runPath_setAt_of_ne {m : Nat} (hm : m ≠ n) {path : FreeM.
   rw [getAt?_trace_runPath program a m _ s' path h hocc, setAt_apply_self,
     List.getElem?_set_ne (Ne.symm hm)]
 
-/-- And so is every answer at every other position. -/
+/-- Every answer at every other position is untouched. -/
 theorem getAt?_trace_runPath_setAt_of_pos_ne {b : P.A} (hb : b ≠ a) {m : Nat}
     {path : FreeM.Path program} (h : runPath program (s.setAt a n u) = some (path, s'))
     (hocc : m < TraceList.occurrences b (FreeM.Path.trace program path)) :

@@ -11,19 +11,31 @@ public import PolyFun.PFunctor.Equiv.Basic
 /-!
 # One-or-both parallel interfaces
 
-Aberlé's parallel sum permits a call to the left interface, the right
-interface, or both interfaces simultaneously.  It is not the coproduct and it
-is not the Dirichlet tensor; rather,
+The parallel sum `P ∥ Q` of Aberlé lets a caller use the left interface, the right interface,
+or both at once. It is neither the coproduct nor the Dirichlet tensor. Instead,
 
 ```text
 P ∥ Q ≃ (P + Q) + (P ⊗ Q).
 ```
 
-The direct `ParallelChoice` presentation keeps the three operational cases
-visible.  The equivalence with the sum/tensor expression and the symmetric
-monoidal unit, symmetry, and associator are provided explicitly.  As with
-the sum `P + Q` (`PFunctor.add`), the two interfaces share one direction
-universe; their position universes remain independent.
+## Main definitions
+
+* `PFunctor.ParallelChoice`: a left value, a right value, or both.
+* `PFunctor.parallelSum`, notation `P ∥ Q`: the parallel sum of two polynomials.
+* `PFunctor.Equiv.parallelSumDecomposition`: the equivalence `P ∥ Q ≃ₚ (P + Q) + (P ⊗ Q)`.
+* `PFunctor.Equiv.parallelSumZero`, `PFunctor.Equiv.zeroParallelSum`,
+  `PFunctor.Equiv.parallelSumComm`, `PFunctor.Equiv.parallelSumAssoc`: the unit, symmetry and
+  associativity equivalences of the parallel sum.
+
+## Implementation notes
+
+`ParallelChoice` presents the three cases directly instead of through the sum and tensor
+expression. As with the sum `P + Q` (`PFunctor.add`), the two polynomials share one direction
+universe, while their position universes are independent.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

@@ -41,7 +41,7 @@ Codes for Σ and Π (`SigmaCodes`, `PiCodes`): a code `sig a b` (resp. `pi a b`)
 * `PFunctor.NaturalModel.SigmaCodes`, `PFunctor.NaturalModel.PiCodes`.
 * `PFunctor.NaturalModel.PiStructure.lam`: the abstraction map `P_u U• → U•`.
 
-## Main results
+## Main statements
 
 * `PFunctor.CartLens.pullbackEquiv`: the square of total spaces of a cartesian map is a
   pullback, stated as the gap map being an equivalence.

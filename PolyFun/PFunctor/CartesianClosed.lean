@@ -10,43 +10,44 @@ public import PolyFun.PFunctor.Lens.Basic
 /-!
 # Cartesian exponential transposes for `Poly`
 
-This file constructs the evaluation lens and one direction of the cartesian
-exponential transpose, following Niu–Spivak
-*Polynomial Functors* (Theorem 5.31, Exercise 5.32).
+The category of polynomial functors is cartesian closed: lenses `p * q ⇆ r` correspond to lenses
+`p ⇆ exp r q`. This file constructs the evaluation lens and the transposes in both directions,
+and proves that the transposes are inverse to each other. It follows Niu and Spivak [NS24],
+Theorem 5.31 and Exercise 5.32. Use these transposes to move a lens out of a cartesian product
+into a lens into an exponential, and back.
 
-The exponential object used here is the `PFunctor.exp` of `PFunctor.Basic`,
-namely `exp r q = ∏_{a : q.A} r ◃ (y + C (q.B a))`. This is the **cartesian**
-exponential: it is the right adjoint to the categorical product functor
-`- * q`, so lenses `p * q ⇆ r` correspond to lenses `p ⇆ exp r q`.
+The exponential is `PFunctor.exp`, defined in `PolyFun/PFunctor/Basic.lean`, namely
+`exp r q = ∏_{a : q.A} r ◃ (y + C (q.B a))`. This is the **cartesian** exponential: it is the
+right adjoint to the categorical product functor `- * q`.
 
-Do not confuse this with the `⊗`-internal hom (right adjoint to the tensor /
-Dirichlet product `⊗`), which lives in `PolyFun/PFunctor/InternalHom.lean` as
-`PFunctor.ihom`; the two closures answer different universal properties. The
-cartesian transposes live in `PFunctor.CartesianClosed`, while the tensor
-transposes live in `PFunctor.Lens`.
+Do not confuse it with the internal hom of the tensor (Dirichlet) product `⊗`, `PFunctor.ihom` in
+`PolyFun/PFunctor/InternalHom.lean`. The two closures answer different universal properties. The
+cartesian transposes are in the namespace `PFunctor.CartesianClosed`, and the tensor transposes
+are in `PFunctor.Lens`.
 
-## Main definitions and results
+## Main definitions
 
-- `CartesianClosed.eval : Lens (exp r q * q) r` — the evaluation / counit lens.
-- `CartesianClosed.curry : Lens (p * q) r → Lens p (exp r q)` — the adjunction
-  transpose (Theorem 5.31, forward direction).
-- `CartesianClosed.uncurry : Lens p (exp r q) → Lens (p * q) r` — the inverse
-  transpose, `eval ∘ₗ (g ×ₗ id)`.
-- `CartesianClosed.uncurry_curry : uncurry (curry l) = l` — one round-trip of
-  the transpose bijection, fully proven.
-- `CartesianClosed.curry_uncurry : curry (uncurry g) = g` — the reverse
-  round-trip.
-- `CartesianClosed.curryEquiv` — the resulting equivalence of lens types.
+* `PFunctor.CartesianClosed.eval`: the evaluation lens `exp r q * q ⇆ r`, the counit of the
+  adjunction.
+* `PFunctor.CartesianClosed.curry`: the transpose `Lens (p * q) r → Lens p (exp r q)`
+  ([NS24], Theorem 5.31).
+* `PFunctor.CartesianClosed.uncurry`: the inverse transpose `eval ∘ₗ (g ×ₗ id)`.
+* `PFunctor.CartesianClosed.curryEquiv`: the equivalence `Lens (p * q) r ≃ Lens p (exp r q)`.
 
-These transposes are reference API: a book-completeness formalization of the
-§5.3 cartesian exponential (Thm 5.31), exercised in
-`PolyFunTest/PFunctor/CartesianClosed.lean` and staged for a downstream
-consumer. The `curry` / `eval` / `uncurry` used elsewhere in PolyFun (e.g.
-`Game.lean`) are instead the `⊗`-internal-hom ones in `InternalHom.lean`.
+## Main statements
+
+* `PFunctor.CartesianClosed.uncurry_curry`: `uncurry (curry l) = l`.
+* `PFunctor.CartesianClosed.curry_uncurry`: `curry (uncurry g) = g`.
+
+## Implementation notes
 
 All three of `p`, `q`, `r` live in a single universe `PFunctor.{uA, uB}`, since
 `exp` requires its two arguments in a common universe and the adjunction is
 stated within the one category `Poly.{uA, uB}`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -105,6 +106,8 @@ direction of the cartesian exponential adjunction), obtained by pairing with
 def uncurry {p q r : PFunctor.{uA, uB}} (g : Lens p (exp r q)) : Lens (p * q) r :=
   eval ∘ₗ (g ×ₗ Lens.id q)
 
+/-- Round trip of the cartesian exponential transpose: uncurrying a curried lens recovers the
+original lens. -/
 @[simp, grind =]
 theorem uncurry_curry {p q r : PFunctor.{uA, uB}} (l : Lens (p * q) r) :
     uncurry (curry l) = l := by

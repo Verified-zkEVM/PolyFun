@@ -11,11 +11,26 @@ public import PolyFun.PFunctor.M.Vertex
 /-!
 # Well-founded M-type trees
 
-The canonical map from the initial algebra `P.W` to the final coalgebra
-`P.M` regards a well-founded polynomial tree as a possibly infinite one.
-Its exact image consists of the M-type trees accessible under the immediate
-child relation. This file packages that statement as an equivalence and gives
-the lens-naturality laws needed by the higher free/resumption bridges.
+The canonical map `PFunctor.W.toM` from the initial algebra `P.W` to the final coalgebra
+`P.M` regards a well-founded polynomial tree as a possibly infinite one. Its image consists
+exactly of the M-type trees that are accessible under the immediate-child relation. This file
+states that fact as an equivalence and proves that the embedding commutes with mapping along
+lenses.
+
+## Main definitions
+
+* `PFunctor.M.Child`, `PFunctor.M.WellFounded`: the immediate-child relation on `M P` and
+  accessibility under it.
+* `PFunctor.W.mapLens`: map a W-type tree along a lens.
+* `PFunctor.W.toM`: embed W-type trees into M-type trees.
+* `PFunctor.M.toW`: extract the W-type tree of an accessible M-type tree.
+* `PFunctor.W.equivWellFoundedM`: `P.W` is equivalent to the well-founded M-type trees.
+
+## Main statements
+
+* `PFunctor.W.toM_mapLens`: `W.toM` commutes with `W.mapLens` and `M.mapLens`.
+* `PFunctor.M.toW_toM`, `PFunctor.M.toM_toW`: `M.toW` and `W.toM` are mutually inverse.
+* `PFunctor.W.toM_injective`: `W.toM` is injective.
 -/
 
 @[expose] public section
@@ -169,6 +184,8 @@ def toW : (tree : M P) → WellFounded tree → P.W :=
 
 attribute [local implicit_reducible] toW
 
+/-- One-step unfolding of `M.toW`: the root position comes from `M.dest`, and the children are
+extracted recursively. -/
 theorem toW_eq (tree : M P) (accessibility : WellFounded tree) :
     toW tree accessibility =
       WType.mk (M.dest tree).1 fun direction =>
@@ -184,6 +201,7 @@ theorem toW_eq (tree : M P) (accessibility : WellFounded tree) :
 theorem toW_proof_irrel (tree : M P) (first second : WellFounded tree) :
     toW tree first = toW tree second := rfl
 
+/-- Extracting the W-type tree of an embedded W-type tree gives it back. -/
 @[simp] theorem toW_toM (tree : P.W) :
     toW (W.toM tree) (W.wellFounded_toM tree) = tree := by
   induction tree with
@@ -194,6 +212,7 @@ theorem toW_proof_irrel (tree : M P) (first second : WellFounded tree) :
       funext direction
       exact (toW_proof_irrel _ _ _).trans (ih direction)
 
+/-- Embedding the extracted W-type tree of an accessible M-type tree gives it back. -/
 theorem toM_toW (tree : M P) (accessibility : WellFounded tree) :
     W.toM (toW tree accessibility) = tree := by
   induction accessibility with
@@ -221,6 +240,7 @@ def equivWellFoundedM : P.W ≃ {tree : M P // M.WellFounded tree} where
   left_inv := M.toW_toM
   right_inv tree := Subtype.ext (M.toM_toW tree.1 tree.2)
 
+/-- The embedding of W-type trees into M-type trees is injective. -/
 theorem toM_injective : Function.Injective (toM : P.W → M P) :=
   fun _ _ h => equivWellFoundedM.injective (Subtype.ext h)
 

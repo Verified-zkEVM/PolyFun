@@ -10,21 +10,32 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Positional answer supplies for a polynomial functor
 
-A `Supply P` assigns to each position of a polynomial functor the list of answers to be handed out
-there, in order: the structural content of a pre-sampled answer tape. `Supply.run` executes a
-`FreeM P` program against one, consuming a position's answers in order and failing once they run
-out.
+A `PFunctor.Supply P` assigns to each position of a polynomial functor the list of answers to
+hand out there, in order. It is the structural content of a pre-sampled answer tape.
+`PFunctor.Supply.run` executes a `FreeM P` program against a supply. The run consumes the answers
+at each position in order and fails once a position runs out.
 
-The operations come in two families, which are the two ways of rewinding a run. `takeAt` truncates
-a position's list, so everything past the cut is *discarded* and a rerun must be resupplied there.
-`setAt` instead substitutes a single answer in place, so a rerun is presented the same supply apart
-from that one answer.
+`takeAt` and `setAt` are the two ways to rewind a run. `takeAt` truncates the list at a position
+and discards everything past the cut, and a rerun must then receive new answers there. `setAt`
+substitutes a single answer in place, and a rerun then sees the same supply except for that one
+answer. The two agree on runs: substituting the `n`-th answer gives the same run as truncating
+before it and appending the new answer.
 
-`run_addValues` is why the two agree on runs: a run consumes a prefix of each position's list, so
-answers appended past what it reads are invisible to it. Combined with `setAt_eq_addValues_drop`,
-which factors substitution through truncate-append-restore, this gives
-`run_setAt_eq_run_takeAt_addValues`: substituting the `n`-th answer and rewinding to it produce the
-same run.
+## Main definitions
+
+* `PFunctor.Supply`: answer lists indexed by positions.
+* `PFunctor.Supply.takeAt`, `PFunctor.Supply.addValues`, `PFunctor.Supply.setAt`: truncate,
+  extend, or substitute the answers at one position.
+* `PFunctor.Supply.run`: run a `FreeM P` program against a supply.
+
+## Main statements
+
+* `PFunctor.Supply.run_addValues`: a run reads only a prefix of each position's list, and
+  answers appended after it do not change the result.
+* `PFunctor.Supply.setAt_eq_addValues_drop`: substitution factors as truncation, appending the
+  new answer, and restoring the discarded tail.
+* `PFunctor.Supply.run_setAt_eq_run_takeAt_addValues`: substituting the `n`-th answer and
+  rewinding to it give the same run.
 -/
 
 @[expose] public section
@@ -63,8 +74,8 @@ def takeAt (s : Supply P) (a : P.A) (n : ℕ) : Supply P :=
 def addValues (s : Supply P) {a : P.A} (us : List (P.B a)) : Supply P :=
   Function.update s a (s a ++ us)
 
-/-- Replace the `n`-th answer at position `a`, leaving every other answer — and every other
-position — untouched. An out-of-range `n` leaves the supply unchanged. -/
+/-- Replace the `n`-th answer at position `a`. Every other answer and every other position stay
+unchanged. An out-of-range `n` leaves the supply unchanged. -/
 def setAt (s : Supply P) (a : P.A) (n : ℕ) (u : P.B a) : Supply P :=
   Function.update s a ((s a).set n u)
 
@@ -223,7 +234,7 @@ theorem run_addValues : ∀ (program : FreeM P α) {s : Supply P} {a : P.A} (us 
             rw [run_liftBind_of_cons next hcons, addValues_update_of_ne s hb vs us]
             exact run_addValues (next v) us h
 
-/-- **The two rewind primitives agree on runs.** Substituting the `n`-th answer at `a` and
+/-- **Substituting and rewinding agree on runs.** Substituting the `n`-th answer at `a` and
 rewinding to that point before supplying `u` present the same answers to the program, because the
 answers after the substituted one are past what the run consumes. -/
 theorem run_setAt_eq_run_takeAt_addValues (program : FreeM P α) (s : Supply P) (a : P.A) {n : ℕ}

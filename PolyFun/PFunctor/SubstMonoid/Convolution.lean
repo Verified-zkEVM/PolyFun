@@ -13,24 +13,34 @@ public import PolyFun.PFunctor.SubstMonoid
 /-!
 # Convolution substitution monoids
 
-The internal hom from a composition comonoid `C` to a substitution monoid `M`
-carries a canonical substitution-monoid structure. Its multiplication copies
-the `C`-input with the comultiplication, evaluates the two internal-hom
-positions, and combines their outputs with the multiplication of `M`.
+The internal hom `[C, M]` from a composition comonoid `C` to a substitution monoid `M` carries
+a canonical substitution monoid structure. Its unit discards the `C`-input with the counit and
+applies the unit of `M`. Its multiplication copies the `C`-input with the comultiplication,
+evaluates the two internal-hom positions, and combines their outputs with the multiplication of
+`M`. This is the convolution monoid induced by the duoidal interaction between tensor and
+polynomial substitution. In the pattern-runs-on-matter action of Libkind and Spivak, it extends
+a curried map out of a free substitution monoid.
 
-This is the convolution monoid `[C, M]` induced by the duoidal interaction
-between tensor and polynomial substitution. It is the algebraic construction
-used to extend a curried map out of a free substitution monoid in the
-Libkind--Spivak pattern-runs-on-matter action.
+## Main definitions
 
-The comonoid and target monoid may use four independent universes. The
-convolution carrier has position universe `max cA cB mA mB` and direction
-universe `max cA mB`, exactly the universes of the internal hom `[C, M]`.
+* `PFunctor.SubstMonoid.convolutionOneRaw`, `PFunctor.SubstMonoid.convolutionMulRaw`: the
+  uncurried unit and multiplication, as lenses out of `_ ⊗ C.carrier`.
+* `PFunctor.SubstMonoid.convolution`: the convolution substitution monoid `[C, M]`.
+
+## Main statements
+
+* `PFunctor.SubstMonoid.uncurry_convolution_one`, `PFunctor.SubstMonoid.uncurry_convolution_mul`:
+  uncurrying the unit and multiplication of `convolution C M` gives the uncurried operations.
+
+## Implementation notes
+
+The comonoid and the target monoid may use four independent universes. The convolution carrier
+has position universe `max cA cB mA mB` and direction universe `max cA mB`, which are exactly
+the universes of the internal hom `[C, M]`.
 
 ## References
 
-* Libkind and Spivak, *Pattern Runs on Matter: The Free Monad Monad as a
-  Module over the Cofree Comonad Comonad*.
+Libkind and Spivak [LS25]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -101,9 +111,9 @@ private def compositionUnitMap (_C : Comonoid.{cA, cB})
 
 /-- The uncurried convolution unit. It discards the comonoid input with the
 counit and then applies the unit of `M`. Public declarations cannot depend on
-the private universe-normalization helpers above, so this body intentionally
-copies `compositionUnitMap` and `actionUnit`; the copies must remain
-definitionally identical to those helpers. -/
+the private universe-normalization helpers above. This body therefore copies
+`compositionUnitMap` and `actionUnit`, and the copies must stay definitionally
+equal to those helpers. -/
 def convolutionOneRaw (C : Comonoid.{cA, cB})
     (M : SubstMonoid.{mA, mB}) :
     Lens (y.{max cA cB mA mB, max cA mB} ⊗ C.carrier)
@@ -235,7 +245,9 @@ private theorem convolution_mul_assoc_raw (C : Comonoid.{cA, cB})
 
 /-! ## The convolution monoid -/
 
-/-- The convolution substitution monoid `[C, M]`. -/
+/-- The convolution substitution monoid `[C, M]`. Its carrier is the internal hom
+`ihom C.carrier M.carrier`, and its unit and multiplication are the curried forms of
+`convolutionOneRaw C M` and `convolutionMulRaw C M`. -/
 def convolution (C : Comonoid.{cA, cB}) (M : SubstMonoid.{mA, mB}) :
     SubstMonoid.{max cA cB mA mB, max cA mB} where
   carrier := ihom C.carrier M.carrier
