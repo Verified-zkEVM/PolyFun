@@ -112,15 +112,11 @@ meta def mkBindFreeM₂ (dec : DoElemCont) (lvls : List Level) (I P s tStep uOut
 /-! ## Elaborators -/
 
 /--
-`doExpr` override for `FreeM₂`. Elaborates the term against the *current*
-monad type `FreeM₂ P s uOuter α`, where `uOuter` is the do-block's
-overall post-state. After elaboration, infer `e`'s actual type to read
-off the intermediate post-state `tStep`, which becomes the pre-state of
-the next step.
-
-Using the concrete `uOuter` rather than a fresh metavariable lets
-`Pure (FreeM₂ P s s)` resolve eagerly for terminal `pure x`: instance
-synthesis only fires when both type arguments are concrete.
+The `doExpr` override for `FreeM₂` first elaborates the term at `FreeM₂ P s s α`.
+The known post-state `s` lets instance synthesis find `Pure (FreeM₂ P s s)` for `pure x`.
+If that attempt fails, the elaborator retries with a fresh post-state metavariable.
+The elaborated step's post-state becomes the continuation's pre-state, and the
+continuation keeps the enclosing block's post-state.
 -/
 @[doElem_elab Lean.Parser.Term.doExpr]
 meta def elabFreeM₂Expr : DoElab := fun stx dec => do

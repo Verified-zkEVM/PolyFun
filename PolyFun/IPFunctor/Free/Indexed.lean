@@ -20,8 +20,8 @@ FreeM₂ P s t α := IFreeM P (fun u => PSigma (fun _ : u = t => α)) s
 
 A leaf at state `u` carries a proof `u = t` and a value of type `α`. The type therefore forces
 every leaf of a `FreeM₂ P s t α` tree to sit at state `t`: a tree is a program that starts in
-state `s` and always ends in state `t`. Consequently `FreeM₂.bind` chains pre- and post-indices
-positionally, and the type carries a `LawfulIndexedMonad I (FreeM₂ P)` instance.
+state `s`, and every leaf it reaches is at state `t`. Consequently `FreeM₂.bind` chains pre- and
+post-indices positionally, and the type carries a `LawfulIndexedMonad I (FreeM₂ P)` instance.
 
 `FreeM₂.bind` and `FreeM₂.map` allow independent input and output value universes.
 Their laws use these operations directly; the typeclass instances use one value universe.

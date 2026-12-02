@@ -54,8 +54,9 @@ separation and the composition layer would be about unrelated objects.
 * `PFunctor.QuantitativeStepClass.DescriptionMeasure.FamRealizer.mem_realizableLE`: a family's
   advice bound is a description bound at every parameter.
 * `PFunctor.QuantitativeStepClass.DescriptionMeasure.exists_not_famRealizer`: against faithful
-  codomain representations, when the canonical descriptions at size `2 ^ (n / 4)` are eventually
-  fewer than the predicates on `D n`, some Boolean predicate family has no uniform realizer family.
+  codomain representations with Boolean injections, an eventual deficit in canonical
+  descriptions at size `2 ^ (n / 4)` yields a tagged predicate family with no uniform realizer
+  family.
 -/
 
 public section

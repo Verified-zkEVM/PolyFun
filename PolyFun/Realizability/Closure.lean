@@ -78,10 +78,9 @@ variable {p : PFunctor.{u, u}} {α β : Type u}
 
 /-! ## Immediately returning programs -/
 
-/-- An immediately returning program is realizable exactly when its returning map
-is admissible. The realizing machine takes the result type itself as its state:
-`head` is the left injection and the flattened transition is the first
-projection. -/
+/-- An admissible returning map gives an immediately returning realization.
+The machine uses the result type as its state type. It initializes to the result, returns it
+through the left injection at `head`, and gives `none` at every input to `update?`. -/
 theorem isRealizableBy_ofFn {f : α → β} (hf : C.Hom bd.input bd.out f) :
     IsRealizableBy C bd (fun input => FreeM.pure (f input)) := by
   refine ⟨⟨ofFn (p := p) f, bd.out, hf, StepClass.HasSum.inl_mem bd.out bd.pos, ?_⟩,

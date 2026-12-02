@@ -42,8 +42,8 @@ which Pnueli and Rosner made precise.
 
 * `PFunctor.DynSystem.isRealizableBy_unconstrained`: every dynamical system is realizable in
   the unconstrained class.
-* `PFunctor.DynSystem.DynComputation.isRealizableBy_unconstrained`: every well-founded program
-  family is realizable in the unconstrained class.
+* `PFunctor.DynSystem.DynComputation.isRealizableBy_unconstrained` realizes every well-founded
+  program family in the unconstrained class when position equality is decidable.
 
 ## Implementation notes
 

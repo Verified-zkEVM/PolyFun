@@ -22,19 +22,21 @@ state, and ask the constructor-local conditions at every state.
 
 ## Main statements
 
-* `IPFunctor.IFreeM.IsRollBound.traverse`: related budgets stay related through each
-  translated constructor, and every translated leaf is bounded at the related target budget.
-* `IPFunctor.IFreeM.IsRollBound.of_traverse`: when every response map is surjective, a target
-  bound reflects to the source; translated leaves impose no condition.
-* `IPFunctor.IFreeM.IsRollBound.of_traverse_of_exists`: reflection only needs a compatible
-  preimage of each source response at related budgets where the translated roll is allowed.
+* `IPFunctor.IFreeM.IsRollBound.traverse`: a source bound transfers when the translation
+  preserves allowed rolls and the budget relation and bounds every translated leaf.
+* `IPFunctor.IFreeM.IsRollBound.of_traverse`: a target bound transfers to the source when
+  checks and cost updates respect the reverse budget relation and response maps are
+  surjective. Translated leaves impose no condition.
+* `IPFunctor.IFreeM.IsRollBound.of_traverse_of_exists`: the same reflection with a local
+  preimage of each source response that keeps the updated budgets related. It needs such a
+  preimage only at related budgets that permit the target roll.
 * `IPFunctor.IFreeM.IsChargeBound.traverse`: translated constructors that cost at most their
   source constructors, and translated leaves bounded by a common `m`, keep a charge bound with
   `m` added to the budget.
-* `IPFunctor.IFreeM.IsChargeBound.of_traverse`: a charge bound reflects to the source when each
-  source constructor costs at most its translation.
-* `IPFunctor.IFreeM.isChargeBound_traverse_iff`: both directions together, for equal charges
-  and leaves of zero cost, such as pure leaves.
+* `IPFunctor.IFreeM.IsChargeBound.of_traverse`: reflect a charge bound when response maps are
+  surjective and each source constructor costs at most its translation.
+* `IPFunctor.IFreeM.isChargeBound_traverse_iff`: equivalent bounds for surjective response
+  maps, equal charges, and translated leaves of zero cost, such as pure leaves.
 -/
 
 public section

@@ -23,8 +23,9 @@ inverts the translation of a Mathlib polynomial into first-order syntax.
 
 * `PFunctor.DynSystem.DynComputation.PolynomialRunBound.exists_natPolynomial_queries`: under
   polynomial response moduli, an ordinary polynomial in the input size bounds the visible queries.
-* `PFunctor.DynSystem.DynComputation.PolynomialRunBound.exists_natPolynomial_executionWork`: one
-  ordinary polynomial bounds the work of every conforming execution prefix.
+* `PFunctor.DynSystem.DynComputation.PolynomialRunBound.exists_natPolynomial_executionWork`:
+  under polynomial response moduli, one ordinary polynomial bounds the work of every
+  conforming execution prefix as a function of encoded input size.
 -/
 
 public section

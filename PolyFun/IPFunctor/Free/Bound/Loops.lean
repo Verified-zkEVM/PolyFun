@@ -34,8 +34,8 @@ preserve a predicate on every rolled shape.
 
 ## Main definitions
 
-* `IPFunctor.FreeM₂.IsDiagonalMonad`: a monad structure on `FreeM₂ P s s` whose `pure` and
-  `bind` are those of `FreeM₂`.
+* `IPFunctor.FreeM₂.IsDiagonalMonad`: compatibility of a supplied monad instance on
+  `FreeM₂ P s s` with the `pure` and `bind` of `FreeM₂`.
 
 ## Main statements
 
@@ -55,8 +55,8 @@ namespace IPFunctor.FreeM₂
 
 variable {I : Type uI} {P : Endo.{uI, uA, uB} I} {s : I}
 
-/-- A monad structure on the programs that end at their start state, whose `pure` and `bind`
-are those of `FreeM₂`. Its `map` and sequencing operations are unconstrained. -/
+/-- The monad instance `inst` on `FreeM₂ P s s` uses the `pure` and `bind` of `FreeM₂`.
+The proposition imposes no laws on its `map` or sequencing operations. -/
 structure IsDiagonalMonad (inst : Monad (FreeM₂.{uI, uA, uB, v} P s s)) : Prop where
   /-- The monadic `pure` is `FreeM₂.pure`. -/
   pure_eq : ∀ {α : Type v} (a : α), @Pure.pure _ inst.toPure _ a = FreeM₂.pure a

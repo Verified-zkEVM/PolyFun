@@ -29,7 +29,8 @@ bound's peak sizes and traffic.
 
 * `PFunctor.ExecutionCost.Carry`: the per-step overhead of carrying a retained value.
 * `PFunctor.ExecutionCost.withCarry`: a cost charged with a carry over a whole run.
-* `PFunctor.ExecutionCost.handled`: the cost of a run against a one-query stateful handler.
+* `PFunctor.ExecutionCost.handled`: adjust a run bound for a one-query stateful handler,
+  doubling the source work bound, adding carry, and bounding inner traffic.
 
 ## Main statements
 

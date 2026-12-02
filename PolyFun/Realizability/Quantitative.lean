@@ -47,10 +47,11 @@ of PPT.
   of a step class.
 * `PFunctor.QuantitativeStepClass.HasComposition`: executable identity and composition with
   an upper bound on the cost of a composite.
-* `PFunctor.ExecutionCost`: the additive resource record of work, queries, traffic and peak
-  sizes.
+* `PFunctor.ExecutionCost`: a resource record that adds work, queries, and traffic and takes
+  the maximum of each peak size.
 * `PFunctor.DynSystem.DynComputation.ResolvesInUnder`: every answer branch allowed by a
-  relation returns within `k` visible queries.
+  relation has at most `k` visible queries. A pending query at positive budget satisfies this
+  predicate vacuously if the relation allows no answer.
 * `PFunctor.DynSystem.DynComputation.QuantitativeRealization`: a machine whose `init`, `head`
   and `update?` carry costed backend code.
 * `PFunctor.DynSystem.DynComputation.QuantitativeRealization.ExecutionTrace`: a finite prefix

@@ -37,11 +37,11 @@ defined in terms of the other.
 
 * `PFunctor.DynSystem.ulift`: lifts the state, positions and directions of a system into one
   common universe.
-* `PFunctor.DynSystem.update?`: the transition flattened over the whole index space, `none` at
-  a mismatched position tag.
+* `PFunctor.DynSystem.update?`: flatten the transition over all direction tags using
+  decidable equality on positions. A mismatched tag gives `none`.
 * `PFunctor.DynSystem.Boundary`: fixed representations of positions and flattened indices.
-* `PFunctor.DynSystem.Realization`: a private state representation and an admissible partial
-  extension of the update that agrees on enabled directions.
+* `PFunctor.DynSystem.Realization`: a private state representation, an admissible position
+  readout, and an admissible partial extension of the update on enabled directions.
 * `PFunctor.DynSystem.IsRealizableBy`: some realization exists.
 * `PFunctor.Lens.IsDynAdmissible`: admissibility data for transporting a realization along a
   lens.
