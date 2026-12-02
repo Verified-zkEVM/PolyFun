@@ -12,11 +12,34 @@ public import ToCslib.Probability.Kernel.Subprobability
 /-!
 # Stateful kernel interpretation of polynomial programs
 
-A kernel handler jointly samples an operation's answer and the successor state. Its free
-extension interprets a whole polynomial program as a kernel from initial states to results and
-final states. Query answers are countable with measurable singletons, while internal states
-and final results may be continuous. Countability supplies joint measurability when a returned
-answer selects a continuation; no discreteness assumption is made on private states.
+A kernel handler `PFunctor.KernelHandler P S` gives each operation of `P` a kernel that draws
+the answer and the successor state jointly from the current state in `S`. Extending
+it to whole programs, `PFunctor.FreeM.runKernel` interprets a free program as a kernel from
+initial states to the joint law of the result and the final state. This is the measure semantics
+of a program run against a stateful, randomized implementation of its operations: one state is
+threaded through all calls.
+
+Answer types are countable with measurable singletons, while states and results may be
+continuous. Countability makes the continuation that a returned answer selects jointly
+measurable with the state when each answer singleton is measurable.
+
+## Main definitions
+
+* `PFunctor.KernelHandler`: a kernel for each operation, from states to answers and states.
+* `PFunctor.FreeM.runKernel`: the kernel of a whole program.
+
+## Main statements
+
+* `PFunctor.FreeM.runKernel_pure`: a leaf gives a Dirac measure at its result and input state.
+* `PFunctor.FreeM.runKernel_liftBind`: compose the call's measure with the continuation selected
+  by its answer, starting from the successor state.
+* `PFunctor.FreeM.runKernel_lift`: the run of a single call gives its operation kernel.
+* `PFunctor.FreeM.runKernel_bind`: at an initial state, bind the first run's measure with the
+  continuation's kernel. Intermediate results must be countable with measurable singletons.
+* `PFunctor.FreeM.runKernel_liftM`: running a program simulated by a free handler is running the
+  source program under the kernels of the implementations.
+* `PFunctor.FreeM.runKernel.instIsSubprobabilityKernel`: subprobability operation kernels give a
+  subprobability program kernel.
 -/
 
 public section
@@ -27,7 +50,8 @@ universe uA uB uS uR uT uQ
 
 namespace PFunctor
 
-/-- Joint answer-and-state kernels for the operations of a polynomial interface. -/
+/-- A kernel handler for `P` with states `S`: for each operation `a`, a kernel from the current
+state to the joint law of an answer in `P.B a` and the successor state. -/
 abbrev KernelHandler (P : PFunctor.{uA, uB}) (S : Type uS)
     [∀ a, MeasurableSpace (P.B a)] [MeasurableSpace S] :=
   (a : P.A) → Kernel S (P.B a × S)
@@ -54,15 +78,18 @@ private theorem measurable_runStateMeasure (impl : KernelHandler P S) (program :
       exact (Measure.measurable_bind' (measurable_from_prod_countable_right ih)).comp
         (impl a).measurable
 
-/-- Interpret a free polynomial program as its joint result-and-state kernel. -/
+/-- Run a free program under the kernel handler `impl`: the kernel from an initial state to the
+joint law of the result and the final state. Each call at `a` draws its answer and the next state
+from `impl a` at the current state, which threads one state through all calls. The answer types
+are countable with measurable singletons, which makes the continuations measurable. -/
 noncomputable def runKernel (impl : KernelHandler P S) (program : FreeM P α) :
     Kernel S (α × S) where
   toFun := runStateMeasure impl program
   measurable' := measurable_runStateMeasure impl program
 
-/-- If one report is obtained by processing another with `g`, a decision on the first report
-has the same terminal action law as the transported decision `d ∘ₖ g` on the second.
-The same transport works for every handler and program. -/
+/-- Post-processing the run factors through a refinement: if the kernel `coarse` on results and
+final states is `g ∘ₖ fine`, then following the run by `coarse` and then `d` is the same kernel as
+following it by `fine` and then `d ∘ₖ g`. This holds for every handler and program. -/
 theorem comp_runKernel_of_factor {Fine Coarse Action : Type*}
     [MeasurableSpace Fine] [MeasurableSpace Coarse] [MeasurableSpace Action]
     {fine : Kernel (α × S) Fine} {coarse : Kernel (α × S) Coarse}

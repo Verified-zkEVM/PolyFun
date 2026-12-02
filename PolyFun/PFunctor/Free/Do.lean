@@ -8,35 +8,62 @@ module
 public import PolyFun.PFunctor.Free.WP.Upstream
 
 /-!
-# Core Program Logic for the Free Monad
+# Core program logic for the free monad
 
-Scoped core `WPMonad` interpretations of `FreeM P`, and the `@[spec]` lemmas that let `vcgen`
-decompose `do` programs over `FreeM P` with uninterpreted operations:
+This file gives `FreeM P` readings in core's `WPMonad` program logic, and registers the `@[spec]`
+rules that let `vcgen` decompose `do` programs over `FreeM P` whose operations are left
+uninterpreted. A reading fixes what the weakest precondition `wp x Q E` means, and a user selects
+one by opening its scope or installing its construction locally:
 
-* under `open scoped PFunctor.FreeM.DemonicWP`, `wp x Q E` is "every possible output of `x`
-  satisfies `Q`" (`MonadAttach.toWPMonadDemonic`); it is conjunctive and sound, by the global
-  instances keyed on that construction, and the scope's rule `Spec.lift` demands the
-  postcondition of *every* response to an operation;
-* under `open scoped PFunctor.FreeM.AngelicWP`, `wp x Q E` is "some possible output of `x`
-  satisfies `Q`" (`MonadAttach.toWPMonadAngelic`), and the scope's rule `Spec.lift_angelic` asks
-  for *some* response;
-* through a handler, `FreeM.wpMonadOfHandler s` installed locally lets `Spec.lift_ofHandler`
-  reduce an operation to the handler's `wp`;
-* under the reading of a spec, `OpSpec.toWPMonad Φ hΦ`, `Spec.lift_lower` reads an operation as
-  `Φ` applied to the postcondition. It is registered at low priority, below rules for particular
-  specs such as `Spec.lift_budget`. Under the expectation reading
+* Under `open scoped PFunctor.FreeM.DemonicWP`, `wp x Q E` says that every possible output of `x`
+  satisfies `Q` (`MonadAttach.toWPMonadDemonic`). The reading is conjunctive and sound by the
+  global instances keyed on that construction. Its rule `PFunctor.FreeM.Spec.lift` demands the
+  postcondition at *every* answer of an operation.
+* Under `open scoped PFunctor.FreeM.AngelicWP`, `wp x Q E` says that some possible output of `x`
+  satisfies `Q` (`MonadAttach.toWPMonadAngelic`). Its rule `PFunctor.FreeM.Spec.lift_angelic`
+  asks for *some* answer.
+* Through a handler `s`, the interpretation `FreeM.wpMonadOfHandler s`, installed locally, lets
+  `PFunctor.FreeM.Spec.lift_ofHandler` reduce an operation to the handler's `wp`.
+* Under the reading of a spec, `OpSpec.toWPMonad Φ hΦ`, `PFunctor.FreeM.Spec.lift_lower` reads an
+  operation as `Φ` applied to the postcondition. Under the expectation reading
   (`PolyFun.PFunctor.Free.Measure.WP`), whose spec is the integral against the answer measure, the
-  precondition is that integral, and `vcgen` leaves the continuation under it;
-* under the upper-bound reading of a spec, `OpSpec.toUpperWPMonad Φ hΦ` installed locally lets
-  `Spec.lift_upper` read an operation as `Φ` in the dual order. For a charge
+  precondition is that integral, and `vcgen` leaves the continuation under it.
+* Under the upper-bound reading of a spec, `OpSpec.toUpperWPMonad Φ hΦ` installed locally lets
+  `PFunctor.FreeM.Spec.lift_upper` read an operation as `Φ` in the dual order. For a charge
   (`PolyFun.PFunctor.Free.WP.Charge`) the precondition is the call's charge plus the supremum of
-  the continuation, so `vcgen` decomposes the call and leaves the continuation under the supremum.
-  `Spec.liftBind_lower` and `Spec.liftBind_upper` are the rules for the constructor spelling.
+  the continuation. `vcgen` therefore decomposes the call and leaves the continuation under the
+  supremum.
 
-`Spec.lift`, `Spec.liftBind` and `Spec.lift_angelic` are stated for one reading each, so each is
-registered `scoped` in the scope of its reading. `Spec.bind` holds for every interpretation of
-`FreeM P`, and `Spec.lift_ofHandler` and `Spec.lift_upper` are stated against the construction
-they read, for all its parameters; these three are registered globally.
+`PFunctor.FreeM.Spec.liftBind`, `PFunctor.FreeM.Spec.liftBind_lower` and
+`PFunctor.FreeM.Spec.liftBind_upper` are the rules for a node written with the constructor
+`FreeM.liftBind`.
+
+## Main definitions
+
+* `PFunctor.FreeM.DemonicWP.instWPMonad`: the demonic reading, in scope
+  `PFunctor.FreeM.DemonicWP`.
+* `PFunctor.FreeM.AngelicWP.instWPMonad`: the angelic reading, in scope
+  `PFunctor.FreeM.AngelicWP`.
+
+## Main statements
+
+* `PFunctor.FreeM.DemonicWP.wp_eq_allOutputs`, `PFunctor.FreeM.DemonicWP.triple_iff_allOutputs`,
+  `PFunctor.FreeM.AngelicWP.wp_eq_someOutput`: the two readings are the judgments `AllOutputs`
+  and `SomeOutput`.
+* `PFunctor.FreeM.Spec.bind`: sequencing for the spelling `FreeM.bind`, for every reading.
+* `PFunctor.FreeM.Spec.lift`, `PFunctor.FreeM.Spec.lift_angelic`,
+  `PFunctor.FreeM.Spec.lift_ofHandler`, `PFunctor.FreeM.Spec.lift_lower`,
+  `PFunctor.FreeM.Spec.lift_upper`: the operation rule of each reading.
+
+## Implementation notes
+
+`Spec.lift`, `Spec.liftBind` and `Spec.lift_angelic` are stated for one reading each. Each is
+therefore registered `scoped` in the scope of its reading. The other rules are registered globally.
+`Spec.bind` holds for every interpretation of `FreeM P`. `Spec.lift_ofHandler`, `Spec.lift_lower`,
+`Spec.liftBind_lower`, `Spec.lift_upper` and `Spec.liftBind_upper` are stated against the
+construction they read, for all its parameters. `Spec.lift_lower` and `Spec.liftBind_lower` have
+low priority, below rules for particular specs such as `PFunctor.FreeM.Spec.lift_budget`
+when a proof supplies that rule to `vcgen` or registers it locally.
 
 The instances are scoped because a monad that unfolds reducibly to `FreeM` may register its own
 core interpretation, and a global instance here would compete with it.
@@ -55,8 +82,8 @@ variable {P : PFunctor.{uA, uB}}
 
 namespace DemonicWP
 
-/-- Demonic (all-outputs) core interpretation of free programs with uninterpreted
-operations. Its conjunctivity and soundness are the global instances
+/-- Demonic core interpretation of free programs with uninterpreted operations. Select it with
+`open scoped PFunctor.FreeM.DemonicWP`. Its conjunctivity and soundness follow from
 `MonadAttach.instWPConjunctiveToWPMonadDemonic` and
 `MonadAttach.instLawfulWPMonadAttachToWPMonadDemonic`. -/
 scoped instance instWPMonad : WPMonad (FreeM P) Prop EStack⟨⟩ :=
@@ -79,8 +106,8 @@ end DemonicWP
 
 namespace AngelicWP
 
-/-- Angelic (some-output) core interpretation of free programs with uninterpreted
-operations. -/
+/-- Angelic core interpretation of free programs with uninterpreted operations. Select it with
+`open scoped PFunctor.FreeM.AngelicWP` to require the postcondition at some possible output. -/
 scoped instance instWPMonad : WPMonad (FreeM P) Prop EStack⟨⟩ :=
   toWPMonadAngelic
 

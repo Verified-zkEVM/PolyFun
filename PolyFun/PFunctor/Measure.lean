@@ -17,7 +17,13 @@ program over the interface then denotes a measure on its results (`PFunctor.Free
 
 The measurable structure on answer types is a separate instance family rather than a field,
 following Mathlib's separation of `MeasurableSpace` from the measures it carries. Answer types
-need not be discrete; the composition laws assume `DiscreteMeasurableSpace` where they need it.
+need not be discrete. The composition laws assume `DiscreteMeasurableSpace` where they need it.
+
+## Main definitions
+
+* `PFunctor.AnswerMeasure`: a probability measure on the answers of each operation.
+* `PFunctor.AnswerMeasure.uniformOfFiniteNonempty`: the uniform answer measures of finite,
+  nonempty answer types.
 -/
 
 @[expose] public section
@@ -28,7 +34,9 @@ universe u uA
 
 namespace PFunctor
 
-/-- Per-operation answer measures for a polynomial interface. -/
+/-- Per-operation answer measures for a polynomial interface: each operation `a` gets a
+probability measure `toMeasure a` on its answers `P.B a`. The measure semantics of free programs
+(`PFunctor.FreeM.denote`) draws each answer from this measure. -/
 class AnswerMeasure (P : PFunctor.{uA, u}) [∀ a, MeasurableSpace (P.B a)] where
   /-- The distribution of answers to an operation. -/
   toMeasure : (a : P.A) → Measure (P.B a)

@@ -12,33 +12,49 @@ public import Mathlib.Logic.Equiv.Defs
 /-!
 # Node decorations as displayed families over `PFunctor.FreeM`
 
-A `Decoration Γ s` is the canonical displayed family over a free `P`-tree
-`s` whose leaves carry no data and whose internal nodes carry one value of
-`Γ a` and recursively decorate every child.
+A decoration `PFunctor.FreeM.Displayed.Decoration Γ s` of a free tree `s : FreeM P α` stores
+one value of type `Γ a` at every node with operation `a`. The decoration at a leaf is `PUnit`.
+Decorations store call data, for example a label for each call, separately from the program tree.
 
-It is the displayed family obtained from the algebra
+A decoration is the displayed family (`PFunctor.FreeM.Displayed`, defined in
+`PolyFun/PFunctor/Free/Displayed.lean`) of the algebra
 
 ```
 leaf  := fun _ => PUnit
 node a child := Γ a × ((b : P.B a) → child b)
 ```
 
-Equivalently, it is `Displayed D s` where `D = Decoration.algebra Γ`.
-Because `Decoration` is literally `Displayed` at a chosen `Algebra`, every
-displayed operation specializes immediately to `Decoration`: `Displayed.map` becomes
-`Decoration.map`, `Displayed.Hom`-actions become decoration morphisms, and so
-on. The lemmas in this file are exactly those specializations.
+that is, `Displayed D s` where `D = Decoration.algebra Γ`. Because `Decoration` is `Displayed` at
+this algebra, every displayed operation applies to it: `Displayed.map` gives `Decoration.map`,
+and a `Displayed.Hom` acts on decorations.
 
-`Decoration.Over` is the dependent (displayed) variant: at each node, an
-extra fiber of type `F a γ` over the base decoration's value `γ : Γ a`,
-recursively over each child. It is `Displayed.Over` at the corresponding
-`Over.Algebra`.
-
-The bridge `equivOver` packages a decoration of an extended context
-`Decoration.Context.extend Γ A` as a base decoration plus one `Over` layer.
+A dependent decoration `PFunctor.FreeM.Displayed.Decoration.Over Γ F s d` stores, at each node,
+a value of type `F a γ` over the value `γ : Γ a` of the base decoration `d` at that node. It is
+`Displayed.Over` at the corresponding `Over.Algebra`. The equivalence `equivOver` identifies a
+decoration by the extended family `Decoration.Context.extend Γ F` with a base decoration
+together with one dependent decoration.
 
 This file works over any `FreeM P α`. `Interaction.TypeTree.Decoration`, in
 `PolyFun/Interaction/Basic/Decoration.lean`, specializes `Decoration` to `TypeTree`.
+
+## Main definitions
+
+* `PFunctor.FreeM.Displayed.Decoration`: a value of `Γ a` at every node.
+* `PFunctor.FreeM.Displayed.Decoration.Over`: a dependent value at every node, over a base
+  decoration.
+* `PFunctor.FreeM.Displayed.Decoration.map`, `PFunctor.FreeM.Displayed.Decoration.Over.map`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.mapBase`: map the stored values node by node.
+* `PFunctor.FreeM.Displayed.Decoration.Context.extend`: the family of pairs of a base value and a
+  dependent value.
+* `PFunctor.FreeM.Displayed.Decoration.equivOver`: a decoration by the extended family is a base
+  decoration with a dependent decoration over it, with `PFunctor.FreeM.Displayed.Decoration.ofOver`
+  and `PFunctor.FreeM.Displayed.Decoration.toOver` as its two directions.
+
+## Main statements
+
+* `PFunctor.FreeM.Displayed.Decoration.map_id`, `PFunctor.FreeM.Displayed.Decoration.map_comp`:
+  mapping decorations is functorial.
+* `PFunctor.FreeM.Displayed.Decoration.map_ofOver`: packing commutes with mapping.
 -/
 
 @[expose] public section
@@ -59,10 +75,10 @@ def Decoration.algebra (Γ : P.A → Type w₂) :
   node := fun a child => Γ a × ((b : P.B a) → child b)
 
 /--
-Node-local metadata over an arbitrary polynomial free tree.
+A decoration of a free tree: one value per node.
 
-At a control node `a : P.A`, the decoration stores one value of type `Γ a`
-and recursively decorates every abstract control continuation `b : P.B a`.
+At a node with operation `a : P.A`, the decoration stores one value of type `Γ a`
+and decorates the child at every answer `b : P.B a`. Leaves have only the unit value.
 -/
 abbrev Decoration (Γ : P.A → Type w₂) : FreeM P α → Type (max v w₂) :=
   Displayed (Decoration.algebra Γ)

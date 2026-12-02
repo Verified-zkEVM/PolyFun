@@ -10,26 +10,36 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Displayed families over `PFunctor.FreeM`
 
-This file defines displayed algebras over the free monad of a polynomial
-functor.
+A displayed family over the free monad assigns a type to every tree `s : PFunctor.FreeM P α`,
+built by recursion on the tree. A displayed algebra `D` says how: `D.leaf x` is the type at a
+leaf `pure x`, and `D.node a children` is the type at a node with operation `a`, given the types
+`children b` already built for its children. The family `PFunctor.FreeM.Displayed D s` is the
+result. Several structures on free programs are displayed families of this kind:
 
-For a polynomial/container `P`, a payload type `α`, and a tree
-`s : PFunctor.FreeM P α`, `FreeM.Displayed D s` is the family obtained by
-interpreting terminal payloads through `D.leaf` and internal positions through
-`D.node`.
+* decorations, where each node stores a value and every child is decorated in turn
+  (`PFunctor.FreeM.Displayed.Decoration`, in `PolyFun/PFunctor/Free/Displayed/Decoration.lean`);
+* paths, where each node chooses one child and the path continues in that child
+  (`PFunctor.FreeM.Path`, in `PolyFun/PFunctor/Free/Path.lean`).
 
-This is the common substrate behind several familiar structures:
+Defining them once as displayed families lets them share maps, sections and the second layer
+of `PFunctor.FreeM.Displayed.Over`. Categorically, `Displayed D` is the displayed algebra over the
+initial `FreeM` algebra. A section `PFunctor.FreeM.Displayed.Section D` chooses one element of the
+displayed type over every tree, and `PFunctor.FreeM.Displayed.Section.ofConstructors` builds a
+section from its values at leaves and nodes.
 
-* decorations, where each node stores metadata and recursively decorates every
-  child;
-* paths, where each node chooses one child and recursively follows that child;
-* compact observations, where some nodes may be skipped or otherwise
-  reinterpreted.
+## Main definitions
 
-Categorically, this is the displayed algebra generated over the initial
-`FreeM` algebra. A `Displayed.Section D` is a global dependent section: it
-chooses data in the displayed fiber over every tree. Constructor-local fold
-data produces such a section via `Displayed.Section.ofConstructors`.
+* `PFunctor.FreeM.Displayed.Algebra`: the leaf and node rules of a displayed family.
+* `PFunctor.FreeM.Displayed`: the displayed family of an algebra, evaluated at a tree.
+* `PFunctor.FreeM.Displayed.Over.Algebra`, `PFunctor.FreeM.Displayed.Over`: a second displayed
+  family over the elements of a first one.
+* `PFunctor.FreeM.Displayed.Section`, `PFunctor.FreeM.Displayed.Section.ofConstructors`: choices
+  of displayed data over every tree, and their construction by recursion.
+* `PFunctor.FreeM.Displayed.Hom`: a map between two displayed families over each tree.
+* `PFunctor.FreeM.Displayed.LocalMap`, `PFunctor.FreeM.Displayed.LocalMap.toHom`: a map given at
+  one leaf or node at a time, and the map of families it induces.
+* `PFunctor.FreeM.Displayed.Over.Hom`, `PFunctor.FreeM.Displayed.Over.FiberLocalMap`,
+  `PFunctor.FreeM.Displayed.Over.LocalMap`: the same maps for second-layer families.
 -/
 
 @[expose] public section
@@ -50,8 +60,8 @@ The `leaf` argument interprets terminal payloads. The `node` argument
 interprets a polynomial position `a : P.A`, given the already-generated
 displayed fibers for each child `b : P.B a`.
 
-Special cases include node decorations, branch paths, and compact observation
-views that suppress uninformative nodes.
+Special cases include node decorations (`PFunctor.FreeM.Displayed.Decoration.algebra`) and
+root-to-leaf paths (`PFunctor.FreeM.Path.algebra`).
 -/
 structure Algebra (P : PFunctor.{uA, uB}) (α : Type v) where
   /-- The fiber assigned to a terminal payload `x : α`. -/
@@ -207,6 +217,7 @@ structure Hom
   /-- The fiberwise action, mapping the `D`-fiber to the `E`-fiber over each tree `s`. -/
   toFun : (s : FreeM P α) → Displayed D s → Displayed E s
 
+/-- Apply a morphism of displayed families at a tree. -/
 instance : CoeFun (Hom D E)
     (fun _ => (s : FreeM P α) → Displayed D s → Displayed E s) where
   coe f := f.toFun
@@ -263,9 +274,9 @@ A constructor-local map between displayed algebras.
 
 The `mapNode` field maps one node layer, given already-mapped recursive child
 data. This is transformation data sufficient to recursively produce a
-tree-indexed `Displayed.Hom` via `LocalMap.toHom`; it is intentionally not
-called a homomorphism because an arbitrary, potentially negative `Algebra.node`
-need not admit identity or composition at this local level.
+tree-indexed `Displayed.Hom` via `LocalMap.toHom`. It is not called a homomorphism: an
+arbitrary `Algebra.node` may use the child types as function arguments, and then local maps
+need not have an identity or a composition.
 -/
 structure LocalMap
     (D : _root_.PFunctor.FreeM.Displayed.Algebra.{uA, uB, v, w} P α)
@@ -338,6 +349,7 @@ structure Over.Hom
 
 namespace Over
 
+/-- Apply a morphism of displayed-over families at a tree and its base data. -/
 instance {η : Displayed.Hom D E} : CoeFun (Displayed.Over.Hom η R S)
     (fun _ =>
       (s : FreeM P α) →

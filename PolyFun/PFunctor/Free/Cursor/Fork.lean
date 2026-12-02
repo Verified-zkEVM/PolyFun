@@ -10,9 +10,41 @@ public import PolyFun.PFunctor.Free.Cursor.Occurrence
 /-!
 # Forking free polynomial programs at typed occurrences
 
-This file locates a selected occurrence on an executed path and independently
-completes the retained occurrence context a second time. Fixed and dynamically
-selected forking share the same path-independent `Occurrence` representation.
+Forking a program at an occurrence runs the program once, stops at occurrence `n` of a
+target operation `target` (its `n`-th call, counting from `0`), and completes that occurrence
+twice: the two completions share the prefix before the call and may differ from the call on.
+The result is a `PFunctor.FreeM.Cursor.ForkView`, defined with the occurrence contexts
+`PFunctor.FreeM.Cursor.Occurrence` in `PolyFun/PFunctor/Free/Cursor/Occurrence.lean`. A proof
+uses forking to compare two runs that agree up to one call, as in a rewinding argument.
+
+This file forks after the run. It locates the occurrence on the path of a completed run and
+completes the occurrence context a second time. The occurrence may be fixed in advance or
+chosen from the output of the first run. Both kinds of selection use the same `Occurrence`
+context, which does not depend on the path.
+
+## Main definitions
+
+* `PFunctor.FreeM.Cursor.Located`: a path split into the context of one occurrence and the
+  completion that the path takes from it.
+* `PFunctor.FreeM.Cursor.locateAt?`: locate occurrence `n` of `target` on a path, if the path has
+  one.
+* `PFunctor.FreeM.Cursor.Located.fork`: complete a located occurrence a second time.
+* `PFunctor.FreeM.Cursor.locateAndForkAt`: run the program, locate a fixed occurrence on its path,
+  and fork there.
+* `PFunctor.FreeM.Cursor.locateAndForkBy`: the same with an occurrence selected from the output of
+  the first run, and an observer that maps each fork to a fixed result type.
+* `PFunctor.FreeM.Cursor.SelectedForkView`: a fork together with the label that selected it.
+
+## Main statements
+
+* `PFunctor.FreeM.Cursor.locateAt?_isSome_iff_lt_occurrences`: occurrence `n` can be located
+  exactly when the path calls `target` more than `n` times.
+* `PFunctor.FreeM.Cursor.forkAt_eq_locateAndForkAt`: forking before the run
+  (`PFunctor.FreeM.Cursor.forkAt`) and after it give the same program.
+* `PFunctor.FreeM.Cursor.map_locateAndForkAt`,
+  `PFunctor.FreeM.Cursor.filterMapLocateAndForkAt_eq_bind_complete`,
+  `PFunctor.FreeM.Cursor.filterMapLocateAndForkBy_eq_bind_complete`: unfold an observed fork into
+  the first run followed by a second run of the occurrence completion.
 -/
 
 @[expose] public section
@@ -27,13 +59,12 @@ open PFunctor.TraceList
 
 variable {P : PFunctor.{uA, uB}} {α : Type v}
 
-/-! ## Locating an occurrence on an existing path -/
+/-! ## Locating an occurrence on a completed path -/
 
-/-- A concrete path decomposed into a path-independent occurrence context and
-the answer/suffix completing that context. -/
+/-- A concrete path split at one occurrence into its typed prefix and its completion. -/
 structure Located (target : P.A) (program : FreeM P α)
     (path : Path program) (n : Nat) where
-  /-- Path-independent context of the selected occurrence. -/
+  /-- Typed context before the selected call. -/
   occurrence : Occurrence target program n
   /-- Answer and suffix by which the original path completes the occurrence. -/
   completion : occurrence.Completion
@@ -98,7 +129,7 @@ end Located
 
 /-! ## Path-first and dynamically selected forking -/
 
-/-- Locate occurrence `n` on an existing path and return its typed context
+/-- Locate occurrence `n` on a completed path and return its typed context
 decomposition. -/
 def locateAt? [DecidableEq P.A] (target : P.A) :
     (program : FreeM P α) → (path : Path program) → (n : Nat) →
@@ -208,7 +239,7 @@ theorem locateAt?_isSome_iff_lt_occurrences [DecidableEq P.A] (target : P.A)
 
 namespace Located
 
-/-- Independently complete the occurrence carried by a located first path. -/
+/-- Complete the located call again and pair the result with the first completion. -/
 def fork {target : P.A} {program : FreeM P α}
     {path : Path program} {n : Nat} (located : Located target program path n) :
     FreeM P (ForkView target program n) :=
@@ -273,8 +304,8 @@ theorem fork_prependOther {target a : P.A}
 
 end Located
 
-/-- Path-first presentation of `forkAt`: execute one complete path, recover
-its occurrence context, and independently complete that context once more. -/
+/-- Run the program, locate occurrence `n` on its path, and complete that call again.
+Return `none` if the path has no such occurrence. -/
 def locateAndForkAt [DecidableEq P.A]
     (target : P.A) (program : FreeM P α) (n : Nat) :
     FreeM P (Option (ForkView target program n)) :=
@@ -301,7 +332,7 @@ variable {κ : Type*} {index : κ → Nat} {target : P.A}
 def firstOutput (selected : SelectedForkView target program κ index) : α :=
   output program selected.view.firstPath
 
-/-- Output of the independently sampled second completion. -/
+/-- Output of the second completion in a selected fork. -/
 def secondOutput (selected : SelectedForkView target program κ index) : α :=
   output program selected.view.secondPath
 
@@ -343,9 +374,10 @@ def forLabel [DecidableEq κ] (label : κ)
 
 end SelectedForkView
 
-/-- Dynamically select an occurrence from the first output and fork its
-typed context.  The observer hides the path-dependent occurrence index from
-the result type, making this the canonical reduction-wiring interface. -/
+/-- Run `program`, select a label `k` from its output with `select`, locate occurrence `index k`
+of `target` on the path, and fork there. The observer `observe` maps each fork view to the fixed
+type `β`, which hides the occurrence index that depends on the run. The result is `none` when
+`select` rejects the output or the path has no such occurrence. -/
 def locateAndForkBy [DecidableEq P.A] {κ β : Type*}
     (target : P.A) (program : FreeM P α)
     (select : α → Option κ) (index : κ → Nat)
@@ -447,8 +479,8 @@ theorem filterMapLocateAndForkSelected_eq_filterMapLocateAndForkBy
       funext view
       rfl
 
-/-- Eliminate a dynamically selected optional fork into its first path and
-one independently sampled completion. -/
+/-- Unfold a dynamically selected fork into the first run and a second run of the completion
+of the located occurrence. -/
 theorem filterMapLocateAndForkBy_eq_bind_complete [DecidableEq P.A]
     {κ β : Type*} (target : P.A) (program : FreeM P α)
     (select : α → Option κ) (index : κ → Nat)
@@ -478,8 +510,8 @@ theorem filterMapLocateAndForkBy_eq_bind_complete [DecidableEq P.A]
       rfl
 
 /-- Mapping an observation over a path-first fork can be pushed into each
-located continuation. This is the canonical elimination rule for consumers
-that inspect a `ForkView` without otherwise changing the forking program. -/
+located continuation. A proof uses it to reason about an observation of a `ForkView` without
+otherwise changing the forking program. -/
 theorem map_locateAndForkAt [DecidableEq P.A] {β : Type*} (target : P.A)
     (program : FreeM P α) (n : Nat)
     (observe : Option (ForkView target program n) → β) :
@@ -496,8 +528,8 @@ theorem map_locateAndForkAt [DecidableEq P.A] {β : Type*} (target : P.A)
   · rfl
   · rw [FreeM.bind_pure_comp, ← FreeM.comp_map]
 
-/-- Eliminate a fixed optional fork into its first path and one
-independently sampled completion. -/
+/-- Unfold a fork at a fixed occurrence into the first run and a second run of the completion of
+the located occurrence. -/
 theorem filterMapLocateAndForkAt_eq_bind_complete [DecidableEq P.A]
     {β : Type*} (target : P.A) (program : FreeM P α) (n : Nat)
     (observe : ForkView target program n → Option β) :
