@@ -53,8 +53,9 @@ already flattened to a `TypeTree`, and `replicate` is the constant-coalgebra cas
 
 ## Toy examples
 
-The `GrowingMessages` section builds a protocol whose message type grows
-at each step (`Fin 1`, `Fin 2`, …) without mentioning any state type.
+The `GrowingMessages` section of `PolyFunTest/Interaction/Basic/ChainExamples.lean` builds a
+protocol whose message type grows at each step (`Fin 1`, `Fin 2`, …) without mentioning any
+state type.
 -/
 
 public section

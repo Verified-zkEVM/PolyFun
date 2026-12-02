@@ -31,8 +31,7 @@ continuations are exposed functorially enough.
 
 Naming note:
 `ShapeOver` keeps the suffix form because it is the primary *functorial*
-refinement of syntax, with plain `Shape` recovered as the trivial-context
-specialization. This differs from `Decoration.Over`, which is literally
+refinement of syntax. This differs from `Decoration.Over`, which is literally
 dependent data over a fixed base decoration value.
 -/
 

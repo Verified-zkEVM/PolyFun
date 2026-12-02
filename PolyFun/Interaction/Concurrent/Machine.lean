@@ -14,7 +14,7 @@ public import PolyFun.Interaction.Concurrent.Process
 This file provides the flat, transition-system presentation of the concurrent
 interaction framework.
 
-The semantic center of the library is `Concurrent.Process`: a residual process
+The semantic center of the concurrent layer is `Concurrent.Process`: a residual process
 state exposes one sequential interaction step, and completing that step yields
 the next residual state. That continuation-based view is convenient when the
 shape of the current interaction matters.
@@ -53,11 +53,12 @@ any residual state `σ`, the exposed position `Enabled σ` is the type of events
 that may occur next, and `step σ e` is the successor state produced by choosing
 the enabled event `e`.
 
-This carrier intentionally contains only dynamics. Event labels, fairness
-tickets, controller ownership, local views, and verification predicates are all
-added by the generic `PFunctor.DynSystem` layers (`DynSystem.Labeled`,
-`DynSystem.Ticketed`, `Machine.SafetySpec`, …) so that the core transition
-semantics stays small and reusable.
+This carrier intentionally contains only dynamics, to keep the core transition
+semantics small and reusable. Event labels, fairness tickets, and
+verification predicates are added by the generic `PFunctor.DynSystem` layers
+(`DynSystem.Labeled`, `DynSystem.Ticketed`, `Machine.SafetySpec`, …). Controller
+ownership and local views enter through the `semantics` argument of
+`Machine.toProcess`.
 -/
 -- The state universe (`v`) and the enabled-event universe (`u`) are independent.
 abbrev Machine (S : Type v) := PFunctor.DynSystem S PFunctor.univ.{u}

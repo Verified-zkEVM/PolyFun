@@ -9,7 +9,7 @@ module
 /-!
 # Sender / receiver roles
 
-`Interaction.Role` marks which side of a two-party protocol acts at each node.
+`Interaction.TwoParty.Role` marks which side of a two-party protocol acts at each node.
 `Action` and `Dual` package the active/passive node shapes for the focal side
 and its environment; `interact` runs one round.
 -/

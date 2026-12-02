@@ -14,15 +14,18 @@ public import PolyFun.PFunctor.Free.Displayed.Append
 # Dependent append of interaction type trees
 
 Given two interactions where the second may depend on the outcome of the first,
-`PFunctor.FreeM.append` fuses them into a single interaction. The file provides the full
-algebra around this operation:
+`PFunctor.FreeM.append` fuses them into a single interaction. This file composes strategies and
+decorations along this operation. It uses three path operations defined in
+`PolyFun/PFunctor/Free/Path.lean`. `PFunctor.FreeM.Path.append` and `PFunctor.FreeM.Path.split`
+construct and decompose combined paths. `PFunctor.FreeM.Path.LiftAppend` lifts a two-argument
+type family to a single-argument family on the combined path with definitional computation.
 
-- **PFunctor.FreeM.Path operations**: `PFunctor.FreeM.Path.append` / `split` construct and decompose
-  combined paths, while `PFunctor.FreeM.Path.LiftAppend` lifts a two-argument type family
-  to a single-argument family on the combined path with definitional computation.
 - **Strategy composition**: `Strategy.comp` (factored output via `LiftAppend`) and
-  `Strategy.compFlat` (flat output via `PFunctor.FreeM.Path.append`).
-- **Decoration / refinement append** and their naturality lemmas.
+  `Strategy.compFlat` (flat output via `PFunctor.FreeM.Path.append`). `Strategy.splitPrefix`
+  splits a strategy on an appended tree into a strategy for each phase.
+- **Decoration append**: `Decoration.append`, and `Decoration.Over.append` for dependent
+  decorations, with the naturality lemmas `Decoration.map_append` and
+  `Decoration.Over.map_append`.
 -/
 
 public section

@@ -282,8 +282,8 @@ end Hom
 
 `RoutedPacket` is the standard wire-level vocabulary for traffic that
 needs to remember its origin while flowing through composition operators.
-The sender type `M` is abstract: `M := Sid × Pid` supplies session/party
-pairs, while `M := Unit` carries no sender distinction.
+The sender type `M` is abstract: it can pair a session identifier with a party
+identifier, while `M := Unit` carries no sender distinction.
 
 For a packet that has just been produced by a single machine, `sender` is
 that machine's identity. After the packet has been routed through several

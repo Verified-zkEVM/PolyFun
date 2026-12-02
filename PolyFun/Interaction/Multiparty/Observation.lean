@@ -57,13 +57,13 @@ The intended order on `Observation X` is *informativeness*, ordered low ≤ high
   lattice: zero information, the coarsest (one-class) partition.
 * `Observation.top X = ⟨X, id⟩` is the **top**: full information, the finest
   (all-singleton) partition.
-* `Observation.Refines k₁ k₂` (`k₁ ⊑ k₂`) means "`k₁` reveals no more than
+* `Observation.Refines k₁ k₂` (`k₁ ≤ k₂`) means "`k₁` reveals no more than
   `k₂`": the projection of `k₁` factors through that of `k₂`.
 * `Observation.combine k₁ k₂` is the **join** in the information lattice: the
   Σ-product of both kernels, i.e. the universal kernel that records what is
   learned by jointly observing through `k₁` and `k₂`.
 * `Observation.postcomp k f` post-composes the projection of `k` with `f`,
-  yielding a kernel that is automatically refined by `k` (a downgrade).
+  yielding a kernel that automatically refines `k` (a downgrade).
 
 The dual meet (greatest common reduction, the coarsest kernel that both
 refine) requires quotienting `X` by the joint indistinguishability relation
@@ -218,7 +218,7 @@ theorem refines_top (k : Observation X) : k.Refines (Observation.top X) :=
 It is the canonical way to combine two parties' views into a coalition view,
 and the universal kernel that records what is learned by jointly observing
 through `k₁` and `k₂`. Since `Refines` orders by informativeness,
-`combine k₁ k₂` carries strictly more information than either factor.
+`combine k₁ k₂` carries at least as much information as either factor.
 -/
 def combine (k₁ k₂ : Observation X) : Observation X :=
   ⟨k₁.1 × k₂.1, fun x => (k₁.2 x, k₂.2 x)⟩
@@ -239,7 +239,7 @@ theorem combine_refines_of {k k₁ k₂ : Observation X} (h₁ : k₁.Refines k)
 
 /--
 `k.postcomp f` post-composes the projection of `k` with `f : k.1 → Y`,
-yielding a kernel that is automatically refined by `k`.
+yielding a kernel that automatically refines `k`.
 
 This is the workhorse for "downgrading" an observation: if a corruption mode
 strips a field from the observation type, the new kernel is `postcomp` of the

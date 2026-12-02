@@ -19,8 +19,9 @@ public import PolyFun.Interaction.TwoParty.Role
 /-!
 # Swapping roles
 
-Involutivity of `Role.swap`, compatibility with `RoleDecoration.map`, and interaction with
-appended role decorations.
+Swapping a role decoration twice gives back the original decoration
+(`RoleDecoration.swap_swap`), and swapping commutes with appending role decorations
+(`RoleDecoration.swap_append`).
 -/
 
 public section

@@ -24,8 +24,8 @@ This is the singleton-agent specialization of `StrategyOver` over the empty
 node context. `Strategy.run` is the corresponding specialization of the
 generic `InteractionOver.runTypeTree` runner.
 
-Dependent sequential composition `Strategy.comp` requires `PFunctor.FreeM.append` from
-`PolyFun.Interaction.Basic.Append`.
+Dependent sequential composition `Strategy.comp`, defined in
+`PolyFun/Interaction/Basic/Append.lean`, composes strategies along `PFunctor.FreeM.append`.
 -/
 
 public section

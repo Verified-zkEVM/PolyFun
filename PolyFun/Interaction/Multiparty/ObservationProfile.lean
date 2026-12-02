@@ -41,7 +41,7 @@ Because `Observation X` carries Mathlib's `Top`, `Bot`, `LE`, `Preorder`,
 `OrderTop`, `OrderBot`, and `Max` instances (see `Multiparty/Observation.lean`),
 the per-party profile type `Party → Observation X` automatically inherits
 them pointwise via `Pi.preorder`, `Pi.instOrderTop`, `Pi.instOrderBot`, and
-`Pi.instMax`. Concretely:
+the pointwise `Max` instance. Concretely:
 
 * `(⊤ : ObservationProfile Party X)` is the all-`Observation.top` profile
   (every party sees the entire move; top of the pointwise lattice);
@@ -87,7 +87,7 @@ convert at the boundary.
 The pointwise information-lattice algebra (`⊤`, `⊥`, `≤`, `⊔`, plus the
 standard `bot_le` and `le_top` lemmas) is inherited from the per-party
 `Observation X` instances via `Pi.preorder`, `Pi.instOrderTop`,
-`Pi.instOrderBot`, and `Pi.instMax`.
+`Pi.instOrderBot`, and the pointwise `Max` instance.
 -/
 abbrev ObservationProfile (Party : Type u) : TypeTree.Node.Context.{u, u + 1} :=
   fun X => Party → Observation X

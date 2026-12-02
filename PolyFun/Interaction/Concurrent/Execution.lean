@@ -121,7 +121,7 @@ def ofPath {Party : Type u} [DecidableEq Party] (me : Party) :
 end Observed
 
 /--
-`Observed me step tr` is the sequence of local observations exposed to `me`
+`ObservedPath me step tr` is the sequence of local observations exposed to `me`
 while the step `step` executes along the path `tr`.
 
 This is the most convenient step-level type when working with concrete process

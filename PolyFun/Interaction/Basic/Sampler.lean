@@ -26,9 +26,7 @@ tree. The latter is the structural ingredient that lets `openTheory m`'s
 
 Everything here is monad-generic and universe-polymorphic: the intermediate
 monad is `m : Type w → Type w'`, the tree lives at the move universe `TypeTree.{w}`,
-and the sampler's decoration values live at `Type w'`. Probability-monad-specific
-constructions (e.g., `Sampler.uniform` over a `TypeTree.Fintype` ornament) live in
-the runtime layer where `ProbComp` is in scope.
+and the sampler's decoration values live at `Type w'`.
 -/
 
 public section
@@ -49,13 +47,7 @@ the move type of that node, and the functorial `Decoration.map` /
 `Decoration.map_id` / `Decoration.map_comp` API applies immediately.
 
 The intermediate monad `m : Type w → Type w'` carries the execution
-effects. Typical choices:
-* `ProbComp : Type → Type` for coin-flip-only protocols.
-* `OracleComp (unifSpec + roSpec) : Type → Type` for protocols with
-  shared random oracle access, where samplers can issue oracle queries
-  via `query`.
-* `OptionT ProbComp : Type → Type` for observation-style semantics that
-  need to inject failure mass.
+effects, for example a probability monad for randomized protocols.
 -/
 abbrev Sampler (m : Type w → Type w') (spec : TypeTree.{w}) : Type (max w w') :=
   Decoration (fun X => m X) spec

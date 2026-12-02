@@ -23,7 +23,7 @@ This is the basic way to say "the same protocol tree, but with extra data at
 each node". Typical examples include:
 * `RoleDecoration`, recording who controls a node;
 * monad decorations, recording which monad a local action uses at a node;
-* oracle decorations, recording what oracle interface is available there.
+* samplers (`TypeTree.Sampler`), recording which computation samples the move at a node.
 
 A context may be written directly, or obtained from a telescope
 `TypeTree.Node.Schema` via `TypeTree.Node.Schema.toContext`.
@@ -35,7 +35,7 @@ Naming note:
 `Decoration.Over` is nested because it is literally a decoration over a fixed
 base decoration value. By contrast, `ShapeOver` and `InteractionOver` keep the
 suffix form because they are the primary generalized syntax and semantics
-layers, not dependent objects over a fixed base `Shape` or `Interaction`.
+layers, not dependent objects over a fixed base value.
 
 Functorial `map` / `map_id` / `map_comp` for both layers are in this file.
 Composition along `PFunctor.FreeM.append` is in `PolyFun.Interaction.Basic.Append`.
@@ -445,7 +445,7 @@ def telescope :
 
 /--
 `Decoration.Schema.View S spec` is the staged telescope view carried by the
-recursive schema decomposition theorem `Decoration.Schema.telescope`.
+recursive schema decomposition `Decoration.Schema.telescope`.
 -/
 abbrev View {Γ : Node.Context.{u, v}} (S : Node.Schema Γ) (spec : TypeTree) :
     Type (max u v) :=

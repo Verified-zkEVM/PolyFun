@@ -376,8 +376,8 @@ def _root_.Interaction.StrategyOver.TwoParty.Counterpart.appendFlat {m : Type u 
 
 /-- `StrategyOver.TwoParty.Counterpart.append` equals `appendFlat` composed
 with `mapOutput packAppend`.
-This lets proofs that decompose an arbitrary strategy via `splitPrefix` +
-`appendFlat` still work when `Reduction.comp` uses the non-flat `append`. -/
+This lets proofs that decompose a strategy with `splitPrefix` and `appendFlat`
+apply to a composition built with the non-flat `append`. -/
 theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput
     {m : Type u → Type u} [Monad m] [LawfulMonad m] :
     {s₁ : TypeTree} → {s₂ : PFunctor.FreeM.Path s₁ → TypeTree} →

@@ -25,12 +25,13 @@ scheduler linearization**:
 * repeat until reaching a quiescent residual with no enabled frontier events.
 
 So `Trace` is the finite interleaving-level linearization object associated to
-the structural tree frontend. The dynamic concurrent execution API now lives
+the structural tree frontend. The dynamic concurrent execution API lives
 over `Concurrent.Process` in `Concurrent/Execution`.
 
-If a later true-concurrency layer adds independence or partial-order
-semantics, those refinements should be layered over these structural
-linearizations rather than replacing the basic tree frontend story here.
+`Concurrent.Independent`, defined in `PolyFun/Interaction/Concurrent/Independence.lean`, marks
+pairs of frontier events that commute. `Concurrent.Trace.Equiv`, defined in
+`PolyFun/Interaction/Concurrent/Interleaving.lean`, identifies traces that differ by swapping
+adjacent independent events.
 -/
 
 public section
