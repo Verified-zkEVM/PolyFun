@@ -27,6 +27,15 @@ In the first two counterexamples the other hypotheses of
 `Handler.Stateful.relWP_run_until_bad_of_lossless` are proved. In the third, the per-query coupling,
 absorption and equal per-query failure probabilities are proved. Each counterexample refutes the
 coupling of the runs of a concrete program.
+
+The budgeted lift `Handler.Stateful.relWP_run_until_bad_of_isRollBound` relates a counter and a
+capped counter within a budget, including the zero budget. A program over budget refutes the
+coupling of the runs while the other hypotheses hold, so the budget is needed. A last example shows
+why the budgeted lift asks `afterBad` only for programs within budget: with a handler that fails
+on forbidden requests, the obligation over all programs is false.
+
+An event-bound example with different returned values shows that the bad-event term of
+`Handler.Stateful.prEvent_run_le_add_prEvent_bad` can be needed in full.
 -/
 
 @[expose] public section
@@ -281,6 +290,96 @@ example : ∀ (q : branching.A) (t : Bool), t = true →
 /-- The runs of `branchProgram` are not coupled: the left run takes the failing branch. -/
 example : ¬RelWP (branchLeft.run branchProgram false) (branchRight.run branchProgram ())
     (fun z₁ z₂ => z₁.2 = true ∨ (z₁.1 = z₂.1 ∧ True)) :=
+  not_relWP_none_some (((), ()) : Unit × Unit) _
+
+/-! ## The budgeted lift -/
+
+/-- In the coupling algebra over `Option`, two present outputs are related exactly when their
+values are. -/
+theorem relWP_some_some_iff {α β : Type} (a : α) (b : β) (R : α → β → Prop) :
+    RelWP (some a : Option α) (some b : Option β) R ↔ R a b := by
+  rw [ExpectationWP.couplingAlgebra_relWP_iff]
+  let _ : MeasurableSpace α := ⊤
+  let _ : MeasurableSpace β := ⊤
+  exact ExpectationWP.relWP_some_some_iff a b R
+
+/-- Answer with the count, capped at `k`, and increment the count up to `k`. -/
+def saturating (k : Nat) : Handler.Stateful Option Nat counter where
+  toFun _ n := some (min n k, min (n + 1) k)
+
+/-- A request is admitted while budget remains, and it spends one unit. -/
+abbrev Within {α : Type} (p : FreeM counter α) (b : Nat) : Prop :=
+  p.IsRollBound b (fun _ b => 0 < b) (fun _ b => b - 1)
+
+/-- Suppose that budget `b` remains and the count plus `b` is at most `k`. Then one request keeps
+both counts equal, with one unit less budget. -/
+theorem counting_saturating_step (k : Nat) : ∀ (q : counter.A) (b : Nat) (s₁ s₂ : Nat), 0 < b →
+    (s₁ = s₂ ∧ s₁ + b ≤ k) → ¬False →
+    RelWP ((counting q).run s₁) ((saturating k q).run s₂)
+      (fun r₁ r₂ => False ∨ (r₁.1 = r₂.1 ∧ (r₁.2 = r₂.2 ∧ r₁.2 + (b - 1) ≤ k))) := by
+  rintro _ b s₁ _ hb ⟨rfl, hk⟩ -
+  exact relWP_some_some _ _ (Or.inr ⟨by dsimp only; omega, by dsimp only; omega,
+    by dsimp only; omega⟩)
+
+/-- Within budget `k`, the counter and the counter capped at `k` return the same values. -/
+example (k : Nat) {α : Type} (p : FreeM counter α) (hp : Within p k) :
+    RelWP (counting.run p 0) ((saturating k).run p 0)
+      (fun z₁ z₂ => False ∨ (z₁.1 = z₂.1 ∧ z₁.2 = z₂.2)) :=
+  Handler.Stateful.relWP_run_until_bad_of_isRollBound counting (saturating k)
+    (fun b n m => n = m ∧ n + b ≤ k) (· = ·) (fun _ => False) (fun _ _ _ h => h.1)
+    (counting_saturating_step k) (fun _ _ _ _ _ _ _ hb => hb.elim) p k hp 0 0
+    (Or.inr ⟨rfl, by omega⟩)
+
+/-- With zero budget, only programs without requests qualify, and the lift still applies. -/
+example {α : Type} (p : FreeM counter α) (hp : Within p 0) :
+    RelWP (counting.run p 0) ((saturating 0).run p 0)
+      (fun z₁ z₂ => False ∨ (z₁.1 = z₂.1 ∧ z₁.2 = z₂.2)) :=
+  Handler.Stateful.relWP_run_until_bad_of_isRollBound counting (saturating 0)
+    (fun b n m => n = m ∧ n + b ≤ 0) (· = ·) (fun _ => False) (fun _ _ _ h => h.1)
+    (counting_saturating_step 0) (fun _ _ _ _ _ _ _ hb => hb.elim) p 0 hp 0 0
+    (Or.inr ⟨rfl, le_rfl⟩)
+
+/-- A request at zero budget is not admitted. -/
+example : ¬Within (FreeM.liftBind (P := counter) () fun _ => pure ()) 0 := fun h => by
+  simpa using ((FreeM.isRollBound_liftBind_iff _ _ _ _ _).1 h).1
+
+/-- Ask twice and return the second answer. -/
+def secondAnswer : FreeM counter Nat :=
+  FreeM.liftBind () fun _ => FreeM.liftBind () fun a => pure a
+
+/-- `secondAnswer` exceeds budget `1`, and the two runs end in different states. With `k = 1`,
+`counting_saturating_step 1` gives the per-query judgment, and the runs start at budget `1` from
+related states. Only `IsRollBound` fails. -/
+example : ¬RelWP (counting.run secondAnswer 0) ((saturating 1).run secondAnswer 0)
+    (fun z₁ z₂ => False ∨ (z₁.1 = z₂.1 ∧ z₁.2 = z₂.2)) := by
+  change ¬RelWP (some ((1 : Nat), (2 : Nat))) (some ((1 : Nat), (1 : Nat))) _
+  rw [relWP_some_some_iff]
+  simp
+
+/-- `secondAnswer` exceeds budget `1`: the second request comes at budget `0`. -/
+example : ¬Within secondAnswer 1 := fun h => by
+  have h' := ((FreeM.isRollBound_liftBind_iff _ _ _ _ _).1 h).2 0
+  simpa using ((FreeM.isRollBound_liftBind_iff _ _ _ _ _).1 h').1
+
+/-! ## `afterBad` only for programs within budget -/
+
+/-- Two requests: `true` is admitted by the budget, `false` never is. -/
+abbrev gated : PFunctor.{0, 0} := ⟨Bool, fun _ => Unit⟩
+
+/-- Set the flag at an admitted request and fail at a forbidden one. -/
+def flagOrFail : Handler.Stateful Option Bool gated where
+  toFun q _ := if q then some ((), true) else none
+
+/-- Answer every request and keep no state. -/
+def answerAll : Handler.Stateful Option Unit gated where
+  toFun _ _ := some ((), ())
+
+/-- An `afterBad` obligation over all programs fails for `flagOrFail` and `answerAll`: from a
+flagged state, the forbidden request fails on the left while the right program returns. The
+budgeted lift asks `afterBad` only for programs within budget, which never make the forbidden
+request. -/
+example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
+    (answerAll.run (pure () : FreeM gated Unit) ()) (fun z₁ _ => z₁.2 = true) :=
   not_relWP_none_some (((), ()) : Unit × Unit) _
 
 end PolyFunTest.PFunctor.Handler.Stateful.Relational
