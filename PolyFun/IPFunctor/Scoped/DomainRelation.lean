@@ -17,6 +17,19 @@ public import ToCslib.Order.Admissible
 relation is admissible at corresponding sorts. The graph of `Env.map` is one instance.
 For pointed domains, `Env.transport` along an equation of domains is the unique target
 with the same values in the sense of `Env.Pointwise`.
+
+The relations are defined in `PolyFun/IPFunctor/Scoped/EnvRelation.lean`, and `Env.map`,
+`Env.transport` and `Env.fixGroup` in `PolyFun/IPFunctor/Scoped/Domain.lean`.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Env.fixGroup_forall₂`: least fixed points of groups over a context
+  and its mapped context are related if the relation is admissible at corresponding sorts,
+  relates the bottoms and is preserved by simultaneous unfolding.
+* `IPFunctor.ScopedSignature.Env.pointwise_transport_eq`: in the mapped context, any environment
+  that agrees with the source at each position equals its transport along the domain equations.
+* `IPFunctor.ScopedSignature.Env.fixGroup_pointwise`: given domain equations at corresponding
+  sorts, unfoldings that preserve `Env.Pointwise` give least fixed points with the same values.
 -/
 
 public section

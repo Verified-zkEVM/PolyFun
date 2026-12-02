@@ -19,17 +19,29 @@ from there to the offending value, outermost first. A `Located` error renders as
 `origin at a/b/c: message`.
 
 `JsonM σ` decodes with a state `σ`, such as a table of names, and fails with a `Located` error.
-`JsonM.inside` adds a segment to the path of every failure below it, and the combinators add their
-own: `field` its key, `elems` and `pair` the position `[i]` of each element. `variant` reads a
-constructor written as a string, without an argument, or as an object with one field, whose value
-is the argument; `unknown` refuses a constructor that a decoder does not know, or one with an
-argument it does not take. `checkHeader` checks the format and version that an input declares and
-reads its provenance fields, which an import records in its manifest (`Import.Registry`).
-`JsonM.decode` runs a decoder on an input and throws a failure with the input as its origin.
+`JsonM.inside` adds a segment to the path of every failure below it. `JsonM.field` adds its key.
+`JsonM.elems` and `JsonM.pair` add the position `[i]` of an element. `JsonM.variant` reads a bare
+constructor as a string or a constructor with an argument as a one-field object.
+`JsonM.unknown` reports an unsupported constructor or argument form. `JsonM.checkHeader` checks
+the input's format and version and reads the requested provenance fields.
+`IPFunctor.Import.Registry`, defined in `PolyFun/IPFunctor/Scoped/Import/Registry.lean`, can
+record these fields in its manifest.
+`JsonM.decode` runs a decoder on an input. It throws a failure and supplies the input's origin
+if the failure has none.
 
-An elaborator keeps a `Location` as it descends into a declaration (`Location.into`) and fails at
-it (`Location.fail`), so that its errors point into the source as the decoder's do;
-`Location.check` places the error of a translation step there.
+An elaborator can track the location within a declaration with `Location.into` and report an
+error there with `Location.fail`. `Location.check` attaches that location to an error from a
+translation step.
+
+## Main definitions
+
+* `IPFunctor.Import.Location`: a place in an import's input, as an origin and a path.
+* `IPFunctor.Import.Located`: an error at a location.
+* `IPFunctor.Import.JsonM`: a JSON decoder with a state, whose failures are located errors.
+* `IPFunctor.Import.JsonM.checkHeader`: check the format and version of an input and read its
+  provenance fields.
+* `IPFunctor.Import.JsonM.decode`: run a decoder with an initial state and an origin. On
+  success, return the decoded value and final state.
 -/
 
 public meta section

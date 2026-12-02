@@ -22,15 +22,26 @@ scopes and writes variables.
   suffix of the sorts as a list literal. A variable is a chain of `ScopedVar.succ` over
   `ScopedVar.zero`, with every implicit argument written from those suffixes.
 * A child either keeps its parent's parameters and adds value binders (`Child.keep`), or enters
-  type binders (`Child.enter`). Entering a binder block `Ξ` replaces the parameters `Θ` by
+  type binders (`Child.enter`). Entering a binder block `Ξ` extends the parameters `Θ` to
   `Ξ ++ Θ` and weakens every ambient sort, as `Stacked.enter` does.
 * `Syntax.ofSignature` and `Syntax.ofStacked` say how one syntax writes sorts, variables and
   weakenings. The type level and the value level of a stacked family use the same quoter.
 
-Nodes are applications built with `mkAppN`. The elaborator never compares the types of
-value-level terms, because that comparison is what exceeds its budget on large instantiation
-chains; the kernel checks typing when `IPFunctor.Import.submitDef` adds the result. A mistake in
-a head table therefore appears as a kernel type mismatch.
+The constant-head builder uses `mkAppN` to assemble constructor applications. The quoter leaves
+checks of value-level typing to the kernel, avoiding type comparisons that can exceed the
+elaborator's budget on large instantiation chains. When `IPFunctor.Import.submitDef` adds the
+result, the kernel detects type mismatches caused by an incorrect head table.
+
+## Main definitions
+
+* `IPFunctor.Import.Scope`: the type parameters and value sorts of a subterm.
+* `IPFunctor.Import.Child`: how a child's scope derives from its parent's.
+* `IPFunctor.Import.Head`: an entry of the frontend's head table.
+* `IPFunctor.Import.Tree`: a meta-level term to quote.
+* `IPFunctor.Import.Syntax`: how one syntax writes its sorts, variables and weakenings.
+* `IPFunctor.Import.Syntax.quote`: quote a tree in a scope.
+* `IPFunctor.Import.Syntax.ofSignature` and `IPFunctor.Import.Syntax.ofStacked`: the syntax of a
+  binding signature and of a stacked family.
 -/
 
 public meta section

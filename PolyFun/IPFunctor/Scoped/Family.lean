@@ -12,8 +12,11 @@ public import PolyFun.IPFunctor.Free.Traversal
 /-!
 # Binding signatures over changing parameter contexts
 
-Each child can enter a different parameter context, reindex the types of existing
-variables, and bind new value variables. The resulting well-founded syntax is an
+A binding family `σ : ScopedFamily W S` describes a typed language whose constructor arguments
+may change the parameter context, such as the type parameters of a polymorphic language. The
+sorts at a parameter context `w : W` form the type `S w`. Each child can enter a different
+parameter context, reindex the sorts of the variables in scope, and bind fresh value variables.
+The resulting well-founded syntax is an
 indexed free polynomial tree, and each term is finite when every constructor has
 finitely many arguments. Ordinary binding signatures are the constant-context case.
 
@@ -22,6 +25,24 @@ stays in its parent's parameter context can `keep` that context, so its ambient 
 keep their sorts definitionally. A child that changes parameter context moves every ambient
 sort along a `map`. Lookup always follows binding positions, so the map need not be
 injective.
+
+## Main definitions
+
+* `IPFunctor.ScopedFamily`: constructors whose arguments may change the parameter context and
+  bind value variables.
+* `IPFunctor.ScopedFamily.Ambient`: how an argument sees the ambient value context, kept or moved
+  along a map of sorts.
+* `IPFunctor.ScopedFamily.polynomial`: the indexed polynomial whose free trees are the terms.
+* `IPFunctor.ScopedFamily.Term`: terms at a parameter context, a value context and a sort, built
+  by `IPFunctor.ScopedFamily.Term.var` and `IPFunctor.ScopedFamily.Term.node`.
+* `IPFunctor.ScopedFamily.Term.rename`: renaming of value variables.
+
+## Main statements
+
+* `IPFunctor.ScopedFamily.Term.inductionOn`: structural induction, with the changing parameter
+  context in the motive.
+* `IPFunctor.ScopedFamily.Term.rename_id` and `IPFunctor.ScopedFamily.Term.rename_rename`:
+  renaming by the identity does not change a term, and successive renamings compose.
 -/
 
 public section

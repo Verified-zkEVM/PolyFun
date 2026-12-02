@@ -27,13 +27,13 @@ adds, for each declaration `d` in order and in the current namespace:
 * the frontend's other theorems about `d`, each with a proof term the frontend assembles and only
   the kernel checks.
 
-Bundle declarations, such as a table the acceptance theorems mention, come first. Everything goes
-through `IPFunctor.Import.submit`, which compiles a definition, when the step asks for it, in the
-same step as its kernel check. Each
-declaration runs `withBudget`: its elaboration, kernel checks and compilation share one `Budget`,
-with a fresh heartbeat count, so an import of many declarations that each fit the budget succeeds
-in one command. A failure stops the import and removes all of it: a kernel rejection, a
-compilation error, an error of the frontend, or a heartbeat or recursion-depth limit.
+Bundle declarations, such as a table the acceptance theorems mention, come first. In commit mode,
+`IPFunctor.Import.submit` adds each declaration and compiles a definition when requested, in
+the same step as its kernel check. Each declaration starts with a fresh heartbeat count under
+`withBudget`. Its elaboration, kernel checks and compilation share one `Budget`. This lets one
+command import many declarations that fit the budget individually. A kernel rejection,
+compilation error, frontend error, or heartbeat or recursion-depth limit stops the import and
+rolls back any declarations it added.
 
 A frontend can name, for each declaration it generates, environment linters that skip it
 (`Extra.nolint`, `ExtraTheorem.nolint`, `Elaborated.nolint` and `Elaborated.equationNolint`).
@@ -41,20 +41,32 @@ A frontend can name, for each declaration it generates, environment linters that
 the mark with the declaration. The marks are for findings that hold by construction, such as a
 name that the source language dictates, and never reach a hand-written declaration.
 
-In check mode nothing is added. Each step is checked against a kernel environment that
-accumulates the earlier ones, and each declaration's verdict is reported as a message, so a
-rejection test reads the kernel's answer under `#guard_msgs`.
+In check mode, the driver checks each step against a kernel environment that accumulates the
+accepted steps. It reports each declaration's verdict, stops at the first rejection, and
+commits no declarations. Use `#guard_msgs` to check the reported verdicts.
 
-The kernel checks that each term has the type the frontend declares and that each theorem is
-proved, but not that these statements say what the import should establish. The frontend chooses
-them, so they are trusted: the declared `type` of each term, the auxiliary definitions (`extras`),
-such as a declaration's `source`, the two sides that `acceptance` returns, and the statements of
-the equation lemmas and of the other theorems (`theorems`). So are the decoder from the external
-file to the mirror, the mirror's `ToExpr` instances, which write the source as a term, and the
-exposed erasure. The source side of acceptance must come from the decoded file, not from the
-term. Only the `tree` quoted into the term is untrusted: a mistake in it is either a kernel type
-mismatch or a failed acceptance theorem. Errors in the source itself, such as an unbound name,
-belong in the elaborator, which can report them with a location in the source.
+The kernel checks each term against its declared type and each proof against its statement.
+The frontend supplies the intended type and auxiliary definitions (`extras`), such as a
+declaration's `source`. It also supplies the statements of the acceptance theorem
+(`acceptance`), equation lemmas (`equations`) and other theorems (`theorems`). These types and
+statements must express the intended translation. The import relies on the decoder from the
+external file to the mirror, the exposed erasure and the mirror's `ToExpr` instances that write
+the source as a term. The frontend must construct the source side of acceptance from the decoded
+file. The kernel rejects errors in the quoted `tree` that cause a type mismatch or prevent the
+acceptance theorem from checking. The elaborator can report errors in the source itself, such as
+an unbound name, with a source location.
+
+## Main definitions
+
+* `IPFunctor.Import.Frontend`: elaborates one declaration of the external language.
+* `IPFunctor.Import.Elaborated`: the frontend's scope, tree and type for a declaration, with
+  callbacks for its auxiliary definitions, acceptance equation, equation lemmas and other
+  theorems.
+* `IPFunctor.Import.Config`: the settings of an import, such as its budget and its mode.
+* `IPFunctor.Import.importDecls`: import the bundle declarations and then the declarations, in
+  commit mode or in check mode.
+* `IPFunctor.Import.readJsonFile`: read and parse JSON from an absolute path or a path searched
+  from the source file's directory upwards.
 -/
 
 public meta section
@@ -316,11 +328,11 @@ def importDecls {D : Type} (fe : Frontend D) (decls : Array D) (cfg : Config)
         | return
       env := env'
 
-/-- Read a JSON file whose path is relative to the importing package's root. The path is
-resolved from the directory of the current source file upwards, so a dependent package can build
-the importing module. Lake does not track the file: a module that reads it is not rebuilt when
-only the file changes, unless the library declares it with an `input_file` or `input_dir`
-target in `needs`. -/
+/-- Read and parse a JSON file. An absolute path is used directly. For a relative path, search
+from the source file's directory up through its ancestors. This lets a dependent package resolve
+the same relative path when it builds the importing module. If the search finds no match, pass
+the path as given to the file reader. To rebuild the importing module when only the JSON
+changes, declare the file with an `input_file` or `input_dir` target in `needs`. -/
 def readJsonFile (path : String) : CoreM Json := do
   let relative : System.FilePath := path
   let mut resolved := relative
