@@ -10,15 +10,24 @@ module
 
 `MonadRelation m n` relates computations of two monads at each result type, written `ma ∼ₘ na`
 under `open MonadRelation`. `LawfulMonadRelation` asks that the relation hold of `pure` and be
-preserved by `bind`, which makes it a lax morphism between the two monads. The graph of a monad
+preserved by `bind` when the starting computations are related and their continuations are
+pointwise related. The graph of a monad
 lift is the motivating instance (`MonadRelation.instOfMonadLiftT`), and it is lawful when the lift
-is (`MonadRelation.instOfLawfulMonadLiftT`). `MonadRelationHom` maps
-one relation into another, and `LawfulMonadRelationHom` asks that related computations stay
-related. A lawful monad relation presents a Dijkstra monad (`PolyFun.Control.Monad.Dijkstra`), and
-the order of an ordered target monad gives another relation
-(`MonadRelation.ofOrderedMonadLiftT` in `PolyFun.Control.Monad.Ordered`).
--/
+is (`MonadRelation.instOfLawfulMonadLiftT`). `MonadRelationHom` maps one relation into another,
+and `LawfulMonadRelationHom` asks that related computations stay related. A lawful monad relation
+presents a Dijkstra monad (`DijkstraMonad.instOfMonadRelation` in
+`PolyFun/Control/Monad/Dijkstra.lean`), and the order of an ordered target monad gives another
+relation (`MonadRelation.ofOrderedMonadLiftT` in `PolyFun/Control/Monad/Ordered.lean`).
 
+## Main definitions
+
+- `MonadRelation`: a relation between the computations of two monads, with notation `∼ₘ`.
+- `LawfulMonadRelation`: a monad relation that holds of `pure` and is preserved by `bind`.
+- `MonadRelation.instOfMonadLiftT`, `MonadRelation.instOfLawfulMonadLiftT`: the graph of a monad
+  lift, which is lawful when the lift is lawful.
+- `MonadRelationHom`, `LawfulMonadRelationHom`: a pair of maps between two monad relations, and
+  the condition that it sends related computations to related computations.
+-/
 @[expose] public section
 
 universe u v w v₁ w₁ v₂ w₂

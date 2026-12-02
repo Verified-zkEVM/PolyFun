@@ -23,8 +23,6 @@ requires equal successful-output masses, and for `True` this condition suffices
 supremum of the lower integrals of a reward over all couplings. When the masses differ there
 are no couplings, so this supremum is zero for every reward.
 
-## Equality couplings
-
 An almost-sure equality under a coupling makes its marginals equal in the chosen measurable
 space (`ExpectationWP.CouplingPost.eq`). For lawful semantics, proving this in the discrete
 structure gives equality in distribution (`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`).
@@ -33,8 +31,27 @@ when the diagonal is measurable (`EvalDistEq.relWP_eq`), or when singletons are 
 the common law concentrates on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_countable`).
 
 The sequential rules are in `PolyFun.Control.Monad.Measure.Relational.Bind`.
-`ExpectationWP.couplingAlgebra` gives the abstract `MAlgRelOrdered.RelWP` the coupling
-interpretation for monads with lawful, countably concentrated semantics.
+`ExpectationWP.couplingAlgebra`, in `PolyFun.Control.Monad.Measure.Relational.Algebra`, gives the
+abstract `MAlgRelOrdered.RelWP` the coupling interpretation for monads with lawful, countably
+concentrated semantics.
+
+## Main definitions
+
+* `ExpectationWP.CouplingPost`: some coupling of two measures satisfies a relation almost
+  everywhere.
+* `ExpectationWP.RelWP`: `CouplingPost` for the successful-output measures of two computations.
+* `ExpectationWP.eRelWP`: the supremum, over couplings of the two output measures, of the lower
+  integral of a reward.
+
+## Main statements
+
+* `ExpectationWP.relWP_true_iff`: the always-true relation has a coupling exactly when the
+  two successful-output measures have the same total mass.
+* `ExpectationWP.CouplingPost.eq`: a coupling concentrated on the diagonal has equal marginals.
+* `EvalDistEq.of_relWP_eq`: under lawful semantics, an equality coupling in the discrete
+  structure gives equality in distribution.
+* `EvalDistEq.relWP_eq`: under lawful semantics, equality in distribution gives an equality
+  coupling when the diagonal is measurable.
 -/
 
 @[expose] public section

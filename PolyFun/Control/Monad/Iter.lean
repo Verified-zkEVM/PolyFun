@@ -7,33 +7,33 @@ module
 
 public import Mathlib.Init
 
-/-! # Iterative monads
+/-!
+# Iterative monads
 
-A monad `m` is *iterative* when it provides a uniform iteration combinator
-`MonadIter.iterM : (β → m (β ⊕ α)) → β → m α` that turns any "loop body"
-sending each input to either a fresh input (`Sum.inl`) or a final result
-(`Sum.inr`) into a transformer producing the result.
-
-The notion is due to Adámek, Milius, and Velebil (and used pervasively in
-the Rocq `InteractionTrees` library, `Basics/Basics.v`, where it is called
-`MonadIter`). It generalises uniform definition of recursive functions
-across monadic effects and is the data underlying `ITree.iter` and the transformer instances
-in `PolyFun.Control.Monad.Iter.Instances`.
+A monad `m` is *iterative* when it has a uniform iteration combinator
+`MonadIter.iterM : (β → m (β ⊕ α)) → β → m α`. Its argument is a loop body, which sends each
+input either to the next input (`Sum.inl`) or to a final result (`Sum.inr`). The combinator
+starts the loop at an initial input and follows those two cases. A monad that is iterative can
+define recursive functions uniformly across its effects. `ITree.iter` is the iteration of
+interaction trees, defined in `PolyFun/ITree/Basic.lean`.
+`PolyFun/Control/Monad/Iter/Instances.lean` gives the instances for the standard transformers.
 
 ## Main definitions
 
-* `MonadIter m` — typeclass packaging a single iteration combinator.
-* `LawfulMonadIter m` — the Elgot iteration laws (the four Conway laws and
-  uniformity), stated over a monad-specific semantic equivalence.
+* `MonadIter`: the typeclass of a single iteration combinator `iterM`.
+* `LawfulMonadIter`: the Elgot iteration laws (the four Conway laws and uniformity), stated up
+  to a semantic equivalence `LawfulMonadIter.Eqv` supplied by the instance.
 
-## Conventions
+## Main statements
 
-We use `Sum.inl` for "loop continues with new input" and `Sum.inr` for
-"loop terminates with this final result", matching the Rocq library and
-the standard Bekic / iterative-monads literature. (Some Haskell libraries
-flip the convention; we stick with `inl = continue`, `inr = stop`.)
+* `LawfulMonadIter.eqv_equivalence`: the chosen relation is an equivalence at every type.
+* `LawfulMonadIter.map_eqv`: the chosen relation is a congruence for `<$>`.
 
 ## Implementation notes
+
+`Sum.inl` means "the loop continues with a new input" and `Sum.inr` means "the loop stops with
+this final result". This follows the Rocq library and the standard Bekic / iterative-monads
+literature. Some Haskell libraries use the opposite convention.
 
 Lean core provides the function
 `repeatM : (β → m (β ⊕ α)) → β → m α`, with the same branch
@@ -54,6 +54,12 @@ Lean's `while` notation does not call `iterM` directly. It elaborates through
 `ForIn m Lean.Loop Unit`, whose generic instance uses core `repeatM`. The module
 `PolyFun.ITree.Do` provides a scoped, `ITree`-specific `ForIn` instance backed
 by `ITree.iter`; users opt into that interpretation with `open scoped ITree`.
+
+## References
+
+The notion of an iterative monad is due to Adámek, Milius and Velebil. The Rocq
+`InteractionTrees` library (`Basics/Basics.v`) calls the same class `MonadIter`
+([XZHHMPZ20] in `REFERENCES.md`).
 -/
 
 @[expose] public section

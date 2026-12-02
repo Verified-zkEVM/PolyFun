@@ -8,48 +8,46 @@ module
 public import Mathlib.Init
 
 /-!
-# Indexed Monads (Atkey)
+# Indexed monads
 
-An **indexed monad** (Atkey 2009) is a family of types `M : I → I → Type → Type` equipped with:
+An **indexed monad** in the sense of Atkey [Atk09] is a family of types
+`M : I → I → Type → Type` with two operations:
 - `ipure : α → M i i α`
 - `ibind : M i j α → (α → M j k β) → M i k β`
 
-The two indices `i, j` track pre- and post-conditions (analogous to a state-indexed computation).
-Unlike graded monads, the monad laws hold as exact equalities with no transport needed, since
-the index composition is purely positional (the post-index of the first must match the pre-index
-of the second).
+A computation `x : M i j α` has input index `i`, output index `j` and result type `α`. The
+indices act as pre- and post-conditions, as in a state-indexed computation. `ibind`
+requires the post-index of the first computation to equal the pre-index of the second. Unlike the
+laws of a graded monad, the indexed monad laws therefore hold as exact equalities, with no
+transport along index equations.
 
-## Relationship to graded monads
+Indexed monads and graded monads are parallel generalizations of monads. Neither subsumes the
+other in general, but they are related in three ways:
 
-Indexed monads and graded monads are *parallel* generalizations of monads — neither subsumes the
-other in general. However:
-
-1. **Graded → Indexed (groups only)**: Given a graded monad `F : G → Type → Type` over a *group*
-   `G`, we obtain an indexed monad `GradedMonad.IxF F i j α := F (i⁻¹ * j) α`, defined in
-   `PolyFun/Control/Monad/Graded.lean`. The group inverse is essential for constructing `ipure`
-   (which needs `i⁻¹ * i = 1`).
-
-2. **Trivial cases**: Every ordinary `Monad m` is both a `GradedMonad Unit (fun _ => m)` and an
+1. **Graded to indexed, over groups only.** A graded monad `F : G → Type → Type` over a group `G`
+   gives the indexed monad `GradedMonad.IxF F i j α := F (i⁻¹ * j) α`, defined in
+   `PolyFun/Control/Monad/Graded.lean`. The construction of `ipure` needs the group inverse,
+   because it uses `i⁻¹ * i = 1`.
+2. **Trivial cases.** Every ordinary `Monad m` is both a `GradedMonad Unit (fun _ => m)` and an
    `IndexedMonad Unit (fun _ _ => m)`.
-
-3. **Unification**: Both are special cases of the more general notion of *category-graded monads*
-   (Fujii–Katsumata–Melliès 2016), where a graded monad is graded over a one-object category
-   (monoid) and an indexed monad is graded over an indiscrete category.
+3. **A common generalization.** Both are special cases of *category-graded monads*
+   (Fujii, Katsumata and Melliès 2016). A graded monad is graded over a one-object category (a
+   monoid), and an indexed monad is graded over an indiscrete category.
 
 ## Main definitions
 
-- `IndexedMonad` — type class for indexed monads
-- `LawfulIndexedMonad` — the three monad laws (exact equalities, no transport needed)
-- `instIndexedMonadOfMonad` — every `Monad` is an `IndexedMonad Unit`
+- `IndexedMonad`: the type class of indexed monads, with `ipure` and `ibind`.
+- `LawfulIndexedMonad`: the three monad laws, as exact equalities.
+- `instIndexedMonadOfMonad`: every `Monad` is an `IndexedMonad` over `Unit`.
+- `instLawfulIndexedMonadOfLawfulMonad`: this indexed monad is lawful when the monad is lawful.
 
 ## References
 
-- Atkey, R. (2009). *Parameterised notions of computation*. JFP.
+- [Atk09] in `REFERENCES.md`: Atkey, *Parameterised notions of computation*.
 - Fujii, S., Katsumata, S., Melliès, P.-A. (2016). *Towards a formal theory of graded monads*.
   FOSSACS.
 - Orchard, D., Wadler, P., Eades, H. (2019). *Unifying graded and parameterised monads*.
 -/
-
 @[expose] public section
 
 universe u v
@@ -87,17 +85,17 @@ end IndexedMonad
 
 /-! ## Laws -/
 
-/-- Laws for an indexed monad. Unlike graded monads, these are exact equalities — no transport
-is needed because index composition is purely positional. -/
+/-- Laws for an indexed monad. Unlike the graded monad laws, these are exact equalities: the two
+sides of each law have the same indices, and no transport along index equations is needed. -/
 class LawfulIndexedMonad (I : Type*) (M : I → I → Type u → Type v)
     [IndexedMonad I M] : Prop where
-  /-- Left identity. -/
+  /-- Left identity: binding `ipure a` to `f` gives `f a`. -/
   ipure_ibind {α β : Type u} {i j : I} (a : α) (f : α → M i j β) :
     ibind (ipure a) f = f a
-  /-- Right identity. -/
+  /-- Right identity: binding `x` to `ipure` gives `x`. -/
   ibind_ipure {α : Type u} {i j : I} (x : M i j α) :
     ibind x ipure = x
-  /-- Associativity. -/
+  /-- Associativity: nested `ibind`s reassociate. -/
   ibind_assoc {α β γ : Type u} {i j k l : I} (x : M i j α)
       (f : α → M j k β) (g : β → M k l γ) :
     ibind (ibind x f) g = ibind x (fun a => ibind (f a) g)

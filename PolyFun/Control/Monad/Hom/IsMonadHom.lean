@@ -9,15 +9,23 @@ public import Cslib.Foundations.Control.Monad.IsMonadHom
 public import PolyFun.Control.Monad.Hom
 
 /-!
-# Bundled monad morphisms as cslib's `IsMonadHom`
+# Bundled monad morphisms as CSLib's `Cslib.IsMonadHom`
 
-PolyFun's `MonadHom` bundles a family of maps with its `pure` and `bind` laws; cslib's
-`IsMonadHom` is the unbundled predicate on such a family, requiring preservation of every
-`Functor` / `Applicative` / `Monad` operator. For lawful monads the two agree, and this module
-supplies the direction PolyFun consumes: every bundled morphism satisfies the predicate, so
-cslib's transport lemmas (`IsMonadHom.map_listMapM`, `IsMonadHom.map_pfunctorFreeMLiftM`, …)
-apply to it. It is separate from `PolyFun.Control.Monad.Hom` so consumers of the base morphism
-API do not acquire the cslib dependency unless they use it.
+PolyFun's `MonadHom`, defined in `PolyFun/Control/Monad/Hom.lean`, bundles a family of maps with
+its `pure` and `bind` laws. CSLib's `Cslib.IsMonadHom` is the unbundled predicate that also
+requires preservation of `map`, `seq`, `seqLeft` and `seqRight`. For lawful monads the two
+agree. The theorem in this file turns a bundled morphism between lawful monads into the
+predicate. CSLib's transport lemmas `Cslib.IsMonadHom.map_listMapM` and
+`Cslib.IsMonadHom.map_pfunctorFreeMLiftM` then apply to it.
+
+## Main statements
+
+- `MonadHom.isMonadHom` proves CSLib's predicate for a bundled morphism between lawful monads.
+
+## Implementation notes
+
+The base morphism API in `PolyFun/Control/Monad/Hom.lean` has no CSLib dependency. Import this
+file to use the CSLib predicate and its transport lemmas.
 -/
 
 public section

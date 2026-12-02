@@ -12,36 +12,69 @@ public import Std.WP
 /-!
 # Relational monad algebras
 
-This file introduces a two-monad relational analogue of ordered monad algebras (`MAlgOrdered`):
+A relational monad algebra between monads `m₁` and `m₂` interprets a pair of programs
+`x : m₁ α` and `y : m₂ β` against a relational postcondition `post : α → β → l`. It assigns
+them a relational weakest precondition `rwp x y post` in the ordered carrier `l`, and the
+relational triple `Triple pre x y post` holds exactly when `pre ≤ rwp x y post`. The class is the
+two-monad analogue of `MAlgOrdered` and the base of the relational program logic. This file
+states triples, bind rules, structural case splits, and lifts through monad transformers for
+abstract monads and an abstract ordered carrier. Rules that use monad equations assume
+lawfulness. `ExpectationWP.couplingAlgebra`, defined in
+`PolyFun/Control/Monad/Measure/Relational/Algebra.lean`, constructs an algebra from couplings
+of successful-output measures.
 
-* `MAlgRelOrdered m₁ m₂ l` with a relational weakest-precondition operator `rwp`.
-* Generic relational triple rules (`pure`, `consequence`, `bind`, `map`).
-* Asynchronous (one-sided) bind rules `relWP_bind_left_le` / `relWP_bind_right_le`
-  and their `Triple` forms, recovering Maillard et al.'s asynchronous shapes.
-* Structural pure rules for `if`, `dite`, `Option.elim`, `Sum.elim`.
-* Named side lifts for heterogeneous stacks (`StateT`, `ReaderT`, `OptionT`, `ExceptT`).
-* `StrictBind` subclass capturing strict relational effect observations
-  (in the sense of Maillard et al.) together with `StateT` and `ReaderT` lifts that
-  preserve it.
-* `Anchored` subclass tying the relational `rwp` to core weakest-precondition interpretations
-  of the two sides at `pure`.
+## Main definitions
 
-The framework is the predicate-transformer specialization of Maillard et al.'s
-*simple framework* (POPL 2020, §2): the relational specification monad is fixed
-to `(α → β → l) → l` and the relational effect observation is inlined as the
-`rwp` field. Everything here is stated against abstract monads, adding
-lawfulness only to rules that use monad equalities, and an abstract ordered
-carrier; concrete instantiations (for example coupling-based probabilistic
-carriers) live in downstream libraries.
+- `MAlgRelOrdered`: a relational weakest-precondition operator `rwp`, sound for a pair of `pure`
+  programs, monotone in the postcondition, and lax at `bind`.
+- `MAlgRelOrdered.RelWP`, `MAlgRelOrdered.Triple`: the relational weakest precondition and the
+  relational Hoare triple `pre ≤ RelWP x y post`.
+- `MAlgRelOrdered.stateTLeft`, `MAlgRelOrdered.stateTRight`, `MAlgRelOrdered.stateTBoth`,
+  `MAlgRelOrdered.readerTLeft`, `MAlgRelOrdered.readerTRight`, `MAlgRelOrdered.readerTBoth`:
+  named lifts of a relational algebra through `StateT` and `ReaderT` on one side or both.
+- `MAlgRelOrdered.optionTLeft`, `MAlgRelOrdered.optionTRight`, `MAlgRelOrdered.exceptTLeft`,
+  `MAlgRelOrdered.exceptTRight`: named lifts through `OptionT` and `ExceptT` on one side, which
+  read failure as `⊥`.
+- `MAlgRelOrdered.StrictBind`: the property that the bind law of a given algebra holds with
+  equality.
+- `MAlgRelOrdered.Anchored`: the property of a given algebra that ties `rwp` to core weakest
+  preconditions of the two sides when one side is `pure`.
+- `MAlgRelOrdered.rwpExc`: the relational weakest precondition of two `ExceptT` programs, with a
+  postcondition on both success and failure results.
 
-Attribution:
-- Loom repository: https://github.com/verse-lab/loom
-- POPL 2026 paper: *Foundational Multi-Modal Program Verifiers*,
-  Vladimir Gladshtein, George Pîrlea, Qiyuan Zhao, Vitaly Kurin, Ilya Sergey.
-  DOI: https://doi.org/10.1145/3776719
-- POPL 2020 paper: *The Next 700 Relational Program Logics*,
-  Kenji Maillard, Catalin Hritcu, Exequiel Rivas, Antoine Van Muylder.
-  DOI: https://doi.org/10.1145/3371072
+## Main statements
+
+- `MAlgRelOrdered.triple_bind`: the two-sided sequencing rule for triples.
+- `MAlgRelOrdered.relWP_bind_left_le`, `MAlgRelOrdered.relWP_bind_right_le`: one-sided bind
+  rules, in which only one program takes a bind step.
+- `MAlgRelOrdered.StrictBind.relWP_bind`: under `StrictBind`, `RelWP` of two binds equals the
+  nested `RelWP`.
+- `MAlgRelOrdered.rwpExc_bind_le`: the sequencing rule for `rwpExc`.
+- `MAlgRelOrdered.rwpExc_pure_left`, `MAlgRelOrdered.rwpExc_throw_left`: under `Anchored`,
+  `rwpExc` with a left side that returns or throws at once equals the unary `wp` of the right
+  side's run. The right-hand versions are symmetric.
+
+## Implementation notes
+
+The relational specification monad of Maillard et al.'s *simple framework* (POPL 2020, §2) is
+fixed here to `(α → β → l) → l`, and the relational effect observation is the field `rwp`.
+`MAlgRelOrdered` is the predicate-transformer case of that framework.
+
+The transformer lifts are named definitions, not instances. Registering a left and a right lift
+for the same transformer would give inequivalent instance paths when both sides use it.
+
+## References
+
+The ordered monad algebra perspective follows the `MonadAlgebras` development of the Loom
+project (https://github.com/verse-lab/loom), described in the POPL 2026 paper *Foundational
+Multi-Modal Program Verifiers* by Vladimir Gladshtein, George Pîrlea, Qiyuan Zhao, Vitaly Kurin,
+and Ilya Sergey (DOI: https://doi.org/10.1145/3776719).
+
+The relational framework, the one-sided bind rules and the strict effect observations follow
+Maillard et al.: Kenji Maillard, Catalin Hritcu, Exequiel Rivas, and Antoine Van Muylder,
+*The Next 700 Relational Program Logics*, POPL 2020
+(DOI: https://doi.org/10.1145/3371072). Several rules are the relational counterparts of rules
+in SSProve ([HARM+23] in `REFERENCES.md`).
 -/
 
 @[expose] public section
@@ -55,9 +88,9 @@ The `@[simp]` set here is deliberately much thinner than the unary one on core's
 oversight: **the relational layer is inequational by design.** `MAlgRelOrdered`'s
 composition axiom is `rwp_bind_le`, an inequality, so the derived structural rules
 (`relWP_map_left`, `relWP_map_right`, `relWP_bind_left_le`, `relWP_bind_right_le`) are
-`≤` facts and cannot be rewrite rules at all. A relational logic that were equational at
-`bind` would be a strictly stronger assumption — which is precisely what `StrictBind`
-adds, and `relWP_bind` is tagged because under that class the law *is* an equation.
+`≤` facts and cannot be rewrite rules at all. A relational logic that is equational at
+`bind` makes a strictly stronger assumption. `StrictBind` adds exactly that assumption, and
+`relWP_bind` is tagged because under that class the law *is* an equation.
 
 The deliberately tagged relational equations are `relWP_pure` at the leaf, `relWP_bind`
 under `StrictBind`, the four `rwpExc` corner rules, and the four one-sided `rwpExc` rules
@@ -70,7 +103,10 @@ No `grind` annotations, for the same reason as the unary layer: the bind rules i
 fresh higher-order arguments on the larger side.
 -/
 
-/-- Ordered relational monad algebra between two monads. -/
+/-- An ordered relational monad algebra between `m₁` and `m₂`: an operator `rwp` that assigns
+two programs and a relational postcondition a precondition in the preorder `l`. It returns the
+postcondition's value on two `pure` programs, is monotone in the postcondition, and is lax at
+`bind`: the nested `rwp` of the two continuations is at most the `rwp` of the two binds. -/
 class MAlgRelOrdered (m₁ : Type u → Type v₁) (m₂ : Type u → Type v₂) (l : Type u)
     [Monad m₁] [Monad m₂] [Preorder l] where
   /-- Relational weakest precondition. -/
@@ -97,37 +133,50 @@ variable {α β γ δ : Type u}
 abbrev RelWP (x : m₁ α) (y : m₂ β) (post : α → β → l) : l :=
   MAlgRelOrdered.rwp x y post
 
-/-- Relational Hoare-style triple. -/
+/-- The relational Hoare triple: the precondition `pre` lies below the relational weakest
+precondition `RelWP x y post`. -/
 def Triple (pre : l) (x : m₁ α) (y : m₂ β) (post : α → β → l) : Prop :=
   pre ≤ RelWP x y post
 
+/-- On two `pure` programs, the relational weakest precondition is the postcondition at their
+values. -/
 @[simp]
 theorem relWP_pure (a : α) (b : β) (post : α → β → l) :
     RelWP (pure a : m₁ α) (pure b : m₂ β) post = post a b :=
   MAlgRelOrdered.rwp_pure a b post
 
+/-- The relational weakest precondition is monotone in the postcondition. -/
 theorem relWP_mono (x : m₁ α) (y : m₂ β) {post post' : α → β → l}
     (hpost : ∀ a b, post a b ≤ post' a b) :
     RelWP x y post ≤ RelWP x y post' :=
   MAlgRelOrdered.rwp_mono hpost
 
+/-- The lax bind law: the nested relational weakest precondition of the continuations is at most
+that of the two binds. -/
 theorem relWP_bind_le (x : m₁ α) (y : m₂ β) (f : α → m₁ γ) (g : β → m₂ δ)
     (post : γ → δ → l) :
     RelWP x y (fun a b => RelWP (f a) (g b) post) ≤ RelWP (x >>= f) (y >>= g) post :=
   MAlgRelOrdered.rwp_bind_le x y f g post
 
+/-- The rule of consequence: a triple stays true under a stronger precondition and a weaker
+postcondition. -/
 theorem triple_conseq {pre pre' : l} {x : m₁ α} {y : m₂ β} {post post' : α → β → l}
     (hpre : pre' ≤ pre) (hpost : ∀ a b, post a b ≤ post' a b) :
     Triple pre x y post → Triple pre' x y post' := by
   intro hxy
   exact le_trans hpre (le_trans hxy (relWP_mono x y hpost))
 
+/-- Two `pure` programs satisfy a triple whose precondition is at most the postcondition at
+their values. -/
 theorem triple_pure
     {pre : l} {a : α} {b : β} {post : α → β → l}
     (hpre : pre ≤ post a b) :
     Triple pre (pure a : m₁ α) (pure b : m₂ β) post := by
   simpa [Triple, relWP_pure] using hpre
 
+/-- The two-sided sequencing rule: if `x` and `y` establish the intermediate relation `cut`, and
+the continuations `f a` and `g b` establish `post` from `cut a b` for all `a` and `b`, then the
+two binds establish `post`. -/
 theorem triple_bind {pre : l} {x : m₁ α} {y : m₂ β}
     {f : α → m₁ γ} {g : β → m₂ δ}
     {cut : α → β → l} {post : γ → δ → l}
@@ -758,7 +807,7 @@ recovering Maillard et al.'s "two unary triples + a relational triple" pattern f
 [*The Next 700 Relational Program Logics*, POPL 2020] without committing to the full
 relative-monad machinery. They are precisely the ingredient missing from the lossy
 exception lifts (see `exceptTLeft` / `exceptTRight` above), which collapse failure to
-`⊥`. The honest relational combinator that tracks success and failure separately is
+`⊥`. The relational combinator that tracks success and failure separately is
 `rwpExc` below; anchoring collapses its `rwpExc_pure_*` and `rwpExc_throw_*` corners to the
 unary `wp` of the other side's underlying run, whose `Except` result keeps both branches.
 
@@ -769,11 +818,11 @@ specification monad is strict and anchored.
 
 open Std.WP
 
-/-- A `MAlgRelOrdered` instance that *anchors* the relational WP to core weakest-precondition
-interpretations of the two sides at `pure`. The two axioms are the relational analogues of the
-coupling identities `IsCoupling c (pure a) q ↔ c = (a, ·) <$> q` (and symmetrically on the
-right): once one side is a Dirac, the relational WP collapses to the unary WP of the other
-side, specialized at the Dirac point. -/
+/-- A property of a `MAlgRelOrdered` algebra: it *anchors* the relational WP to core
+weakest-precondition interpretations of the two sides at `pure`. The two axioms are the relational
+analogues of a fact about couplings: the only coupling of the Dirac measure at `a` with a measure
+`q` is the image of `q` under `(a, ·)`, and symmetrically on the right. Once one side is a Dirac,
+the relational WP collapses to the unary WP of the other side, specialized at the Dirac point. -/
 class Anchored (m₁ : Type u → Type v₁) (m₂ : Type u → Type v₂) (l : Type u)
     [Monad m₁] [Monad m₂] [CompleteLattice l]
     [WPMonad m₁ l EStack⟨⟩] [WPMonad m₂ l EStack⟨⟩] [MAlgRelOrdered m₁ m₂ l] : Prop where
@@ -807,7 +856,7 @@ theorem relWP_pure_right [Anchored m₁ m₂ l] (x : m₁ α) (b : β) (post : �
 
 end Anchored
 
-/-! ## Honest relational exception WP
+/-! ## Relational exception WP
 
 `rwpExc` is the relational weakest precondition of two `ExceptT` programs. It evaluates them
 against a postcondition indexed by *both* result branches, so all four success/failure
@@ -817,8 +866,8 @@ combinations are tracked separately, rather than collapsing failure to `⊥` the
 It is derived: it uses only the *base* relational algebra
 `MAlgRelOrdered m₁ m₂ l` on the underlying monads, never a lifted one. Under `Anchored`
 it collapses to the unary `wp` of the other side's underlying run whenever one side has a pure
-underlying result—either a success or an immediate failure—which is the payoff the anchoring
-axioms were introduced for.
+underlying result, either a success or an immediate failure. The anchoring axioms exist to make
+this collapse available.
 -/
 
 section Exc
@@ -833,6 +882,7 @@ def rwpExc (x : ExceptT ε₁ m₁ α) (y : ExceptT ε₂ m₂ β)
     (post : Except ε₁ α → Except ε₂ β → l) : l :=
   MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) x.run y.run post
 
+/-- `rwpExc` is the base relational weakest precondition of the two underlying runs. -/
 theorem rwpExc_def (x : ExceptT ε₁ m₁ α) (y : ExceptT ε₂ m₂ β)
     (post : Except ε₁ α → Except ε₂ β → l) :
     rwpExc x y post = MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) x.run y.run post :=

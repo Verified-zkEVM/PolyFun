@@ -13,24 +13,51 @@ public import Mathlib.CategoryTheory.Products.Basic
 
 A relative monad over a functor `J : C ⥤ D` (Altenkirch, Chapman and Uustalu, *Monads need not be
 endofunctors*, LMCS 2015) has a unit `J X ⟶ T X` and an extension of `J X ⟶ T Y` to
-`T X ⟶ T Y`; over the identity functor it is a monad. This file presents relative monads in two
-ways.
+`T X ⟶ T Y`. Unlike a monad, `T` maps objects of `C` to objects of a possibly different category
+`D`, and the unit and the extension use `J` to compare the two. Over the identity functor a
+relative monad is a monad. This file presents relative monads in two ways.
 
-* `CategoryTheory.RelativeMonad C D J`, a structure on categories, with its induced functor and
-  natural transformation, the monad of a relative monad over the identity (`monadOfId`),
-  transport along a natural isomorphism (`ofNatIso`), precomposition (`precompose`), products
-  (`prod`), and morphisms between relative monads over different targets (`RelativeMonadHom`).
-  Postcomposition with a fully faithful functor is not provided.
+* `CategoryTheory.RelativeMonad C D J` is a structure on categories. The file gives its induced
+  functor and natural transformation, the monad of a relative monad over the identity, transport
+  along a natural isomorphism, precomposition, products, and morphisms between relative monads
+  over different targets. Postcomposition with a fully faithful functor is not provided.
 * Type classes on type constructors: `RelativePure`, `RelativeBind`, `RelativeFunctor` and
   `RelativeMonad j m` over `j : Type u → Type w`, with laws (`LawfulRelativeFunctor`,
   `LawfulRelativeMonad`), isomorphisms of monads (`MonadIso`) and morphisms
-  (`RelativeMonadMorphism`). Over `j := Id` they give the ordinary operations, as definitions
-  (`RelativeMonad.monadOfId` and its companions) rather than instances, since an instance would
-  enter every search for a `Monad`. A relative monad of relational specifications has the
-  signature `Type u₁ × Type u₂ → Type v₁ × Type v₂`, outside this presentation, and is an
-  instance of the categorical structure.
--/
+  (`RelativeMonadMorphism`). Over `j := Id` they give the ordinary `Pure`, `Bind`, `Functor` and
+  `Monad` operations.
 
+## Main definitions
+
+- `CategoryTheory.RelativeMonad`: a relative monad over a functor `J : C ⥤ D`.
+- `CategoryTheory.RelativeMonad.inducedFunctor`, `CategoryTheory.RelativeMonad.inducedNatTrans`:
+  the functor `C ⥤ D` of a relative monad and the natural transformation from `J` to it.
+- `CategoryTheory.RelativeMonad.monadOfId`: a relative monad over the identity functor is a monad.
+- `CategoryTheory.RelativeMonad.ofNatIso`, `CategoryTheory.RelativeMonad.precompose`,
+  `CategoryTheory.RelativeMonad.prod`: transport along a natural isomorphism, precomposition with
+  a functor, and products.
+- `CategoryTheory.RelativeMonadHom`: a morphism of relative monads whose target categories may
+  differ.
+- `RelativeMonad`, `LawfulRelativeMonad`: relative monads over a type constructor `j` and their
+  laws.
+- `RelativeMonad.monadOfId`: the `Monad` of a relative monad over `Id`.
+- `MonadIso`: an isomorphism of monads, given by two mutually inverse lifts.
+- `RelativeMonadMorphism`: a morphism between relative monads over different roots.
+
+## Implementation notes
+
+The structures over `Id` (`RelativePure.pureOfId`, `RelativeBind.bindOfId`,
+`RelativeFunctor.functorOfId`, `RelativeMonad.monadOfId`) are definitions rather than instances,
+since an instance would enter every search for a `Monad`.
+
+The category-level structure can express a relative monad whose objects are pairs of types,
+as in a signature `Type u₁ × Type u₂ → Type v₁ × Type v₂` for relational specifications.
+To define one, supply its root functor, unit, extension and laws on the product categories.
+
+## References
+
+- Altenkirch, T., Chapman, J., Uustalu, T. (2015). *Monads need not be endofunctors*. LMCS.
+-/
 @[expose] public section
 
 namespace CategoryTheory
@@ -178,7 +205,9 @@ structure RelativeMonadHom (M₁ : RelativeMonad C D₁ J₁) (M₂ : RelativeMo
   φ : J₂ ≅ (J₁ ⋙ J₁₂)
   /-- The components of the morphism. -/
   map : ∀ {X}, J₁₂.obj (M₁.T X) ⟶ M₂.T X
+  /-- The components commute with the units, up to `φ`. -/
   map_η : ∀ {X}, J₁₂.map M₁.η ≫ map = φ.inv.app X ≫ M₂.η := by aesop_cat
+  /-- The components commute with the extension operations, up to `φ`. -/
   map_μ : ∀ {X Y}, ∀ f : (J₁.obj X) ⟶ M₁.T Y,
     J₁₂.map (M₁.μ f) ≫ map = map ≫ M₂.μ (φ.hom.app _ ≫ J₁₂.map f ≫ map) := by aesop_cat
 
@@ -193,21 +222,22 @@ operations take `j`-values where an ordinary monad takes plain values. -/
 
 universe u w v
 
-/-- Type class for the relative pure operation -/
+/-- The relative pure operation: `pureᵣ` embeds a `j`-value `j α` into `f α`. -/
 class RelativePure (j : Type u → Type w) (f : Type u → Type v) where
   /-- The relative pure operation -/
   pureᵣ : {α : Type u} → j α → f α
 
 export RelativePure (pureᵣ)
 
-/-- Type class for the relative bind operation -/
+/-- The relative bind operation sequences `x : m α` with a continuation `k : j α → m β`.
+The continuation takes a value of type `j α`. -/
 class RelativeBind (j : Type u → Type w) (m : Type u → Type v) where
   /-- The relative bind operation -/
   bindᵣ : {α β : Type u} → m α → (j α → m β) → m β
 
 export RelativeBind (bindᵣ)
 
-/-- Type class for the relative map operation -/
+/-- The relative map operation: `mapᵣ` applies a function `j α → j β` to a computation `f α`. -/
 class RelativeFunctor (j : Type u → Type w) (f : Type u → Type v) where
   /-- The relative map operation -/
   mapᵣ : {α β : Type u} → (j α → j β) → (f α → f β)
@@ -223,7 +253,10 @@ the root functor as well. -/
 @[inherit_doc] infixl:55  " >>=ᵣ " => RelativeBind.bindᵣ
 @[inherit_doc] infixr:100 " <$>ᵣ " => RelativeFunctor.mapᵣ
 
-/-- Type class for the relative monad -/
+/-- A relative monad over a type constructor `j`: a type constructor `m` with `pureᵣ`, `bindᵣ`
+and `mapᵣ`, whose operations take `j`-values where an ordinary monad takes plain values. The
+default `mapᵣ f x` binds `x` to `pureᵣ ∘ f`. Over `j := Id` it gives an ordinary `Monad`
+(`RelativeMonad.monadOfId`). -/
 class RelativeMonad (j : Type u → Type w) (m : Type u → Type v)
     extends RelativePure j m, RelativeBind j m, RelativeFunctor j m where
   mapᵣ f x := bindᵣ x (pureᵣ ∘ f)
@@ -266,11 +299,11 @@ section Lawful
 constant function. -/
 class LawfulRelativeFunctor (j : Type u → Type w) (f : Type u → Type v)
     [RelativeFunctor j f] where
-
+  /-- The constant map is the map of a constant function. -/
   map_constᵣ {α β : Type u} : (mapConstᵣ : j α → f β → _) = mapᵣ ∘ (Function.const _)
-
+  /-- Mapping the identity is the identity. -/
   id_mapᵣ {α : Type u} (x : f α) : (id : j α → _) <$>ᵣ x = x
-
+  /-- Mapping a composite is mapping each function in turn. -/
   comp_mapᵣ {α β γ : Type u} (g : j α → j β) (h : j β → j γ) (x : f α) :
     (h ∘ g) <$>ᵣ x = h <$>ᵣ g <$>ᵣ x
 
@@ -293,13 +326,13 @@ variable {α β γ : Type u}
 the map is binding with `pureᵣ`. -/
 class LawfulRelativeMonad (j : Type u → Type w) (m : Type u → Type v)
     [RelativeMonad j m] extends LawfulRelativeFunctor j m where
-
+  /-- Left unit: binding `pureᵣ x` to `f` gives `f x`. -/
   pure_bindᵣ {α β : Type u} (x : j α) (f : j α → m β) :
     (pureᵣ x) >>=ᵣ f = f x
-
+  /-- Binding with `pureᵣ ∘ f` is mapping `f`. -/
   bind_pure_compᵣ {α β : Type u} (f : j α → j β) (x : m α) :
     x >>=ᵣ (fun y => pureᵣ (f y)) = f <$>ᵣ x
-
+  /-- Associativity: nested `bindᵣ`s reassociate. -/
   bind_assocᵣ {α β γ : Type u} (x : m α) (f : j α → m β) (g : j β → m γ) :
     x >>=ᵣ f >>=ᵣ g = x >>=ᵣ fun x ↦ f x >>=ᵣ g
 
@@ -361,8 +394,10 @@ class MonadIso (m : Type u → Type v) (n : Type u → Type w) where
   toLift : MonadLiftT m n
   /-- The inverse lift from `n` to `m`. -/
   invLift : MonadLiftT n m
+  /-- The lift `toLift` undoes the inverse lift `invLift`. -/
   monadLift_left_inv {α : Type u} :
     Function.LeftInverse (toLift.monadLift (α := α)) (invLift.monadLift (α := α))
+  /-- The inverse lift `invLift` undoes the lift `toLift`. -/
   monadLift_right_inv {α : Type u} :
     Function.RightInverse (toLift.monadLift (α := α)) (invLift.monadLift (α := α))
 
@@ -381,8 +416,10 @@ class RelativeMonadMorphism (r₁ : Type u → Type v₁) (m₁ : Type u → Typ
   φ : MonadIso r₂ (r₁₂ ∘ r₁)
   /-- The components of the morphism. -/
   mmapᵣ {α : Type u} : r₁₂ (m₁ α) → m₂ α
+  /-- The components commute with `pureᵣ`, up to `φ`. -/
   mmapᵣ_pureᵣ {α} :
     mmapᵣ ∘ (Functor.map (f := r₁₂) (@pureᵣ r₁ m₁ _ α)) = pureᵣ ∘ φ.invLift.monadLift
+  /-- The components commute with `bindᵣ`, up to `φ`. -/
   mmapᵣ_bindᵣ {α β : Type u} (f : r₁ α → m₁ β) :
     mmapᵣ ∘ (Functor.map (f := r₁₂) (bindᵣ · f)) =
       (· >>=ᵣ mmapᵣ ∘ Functor.map (f := r₁₂) f ∘ φ.toLift.monadLift) ∘ mmapᵣ

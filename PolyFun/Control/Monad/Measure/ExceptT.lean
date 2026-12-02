@@ -13,12 +13,30 @@ public import ToCslib.MeasureTheory.Measure.Except
 # Successful-output measure semantics for exceptional computations
 
 An `ExceptT ε m` computation denotes the pullback of its underlying `Except ε α`-valued
-measure along the measurable embedding `Except.ok`. Errors are therefore missing successful
-mass, while the effect-preserving denotation remains available by observing `mx.run` directly.
+measure along the measurable embedding `Except.ok`. An error therefore counts as missing
+successful mass. The measure of `mx.run` still shows the errors, for a caller that needs them.
 
-The construction uses Mathlib's `Measure.comap`; no transformer-specific measure operation is
-needed. The pure, map, and bind laws inherit the base monad's measure laws. Successful-output
-measurability suffices for the full bind law, without requiring the error family to be measurable.
+The construction uses Mathlib's `Measure.comap` and needs no measure operation specific to the
+transformer. The pure, map, and bind laws inherit the base monad's measure laws. The full bind
+law (`instLawfulEvalDistSemanticsExceptT`) needs only that the continuation's successful-output
+measures depend measurably on the intermediate value, not its run measures, which also carry the
+errors.
+
+## Main definitions
+
+* `instEvalDistSemanticsExceptT`: the successful-output measure of an `ExceptT ε m` computation,
+  the pullback of its run measure along `Except.ok`.
+
+## Main statements
+
+* `ExceptT.evalDist_eq_comap_ok`: unfolds the semantics to the pullback along `Except.ok`.
+* `ExceptT.evalDist_throw`: a thrown error has zero successful-output measure.
+* `ExceptT.evalDist_liftM`: lifting a computation into `ExceptT` keeps its output measure.
+* `ExceptT.evalDist_bind`: the bind law, for continuations whose run measures are measurable.
+* `instLawfulEvalDistSemanticsExceptT`: the semantics satisfies the measurable Giry laws when the
+  base semantics does.
+
+## Implementation notes
 
 The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `ExceptT ε m` takes precedence over these generic ones.
