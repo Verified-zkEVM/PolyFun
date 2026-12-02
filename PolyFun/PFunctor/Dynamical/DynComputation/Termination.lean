@@ -11,12 +11,13 @@ public import PolyFun.PFunctor.Resumption.WellFounded
 /-!
 # Qualitative termination of returning dynamical computations
 
-`DynComputation.TerminatesFrom M state` says that every branch from `state` makes only finitely
-many visible queries. It is accessibility of the relation from a state to the states after one
-query (`DynComputation.QueryChild`). Unlike `ResolvesIn k`, it asks for no bound shared by all
-branches: an infinitely branching computation can terminate with branch depths that have no
-uniform bound. Accessibility is strong enough to extract a well-founded `FreeM` program that the
-computation implements.
+`DynComputation.TerminatesFrom M state` means the state is accessible for
+`DynComputation.QueryChild`, the relation that puts each query successor below its parent.
+Accessibility excludes infinite query branches. It allows a query with no possible answers.
+A computation with infinitely many branches can have no uniform bound on their depths.
+For a uniform query budget, see `ResolvesIn` in
+`PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`. Accessibility lets this file extract a
+well-founded `FreeM` program with the same behavior.
 
 ## Main definitions
 
@@ -34,8 +35,8 @@ computation implements.
   terminates from every initial state exactly when it implements some free-program family.
 * `PFunctor.DynSystem.DynComputation.ResolvesIn.terminatesFrom`: a uniform query bound implies
   termination.
-* `PFunctor.DynSystem.DynComputation.toFreeM_seqComp`: extraction turns sequential composition
-  into `FreeM.bind`.
+* `PFunctor.DynSystem.DynComputation.toFreeM_seqComp`: given termination from every initial
+  state of both computations, extraction turns sequential composition into `FreeM.bind`.
 -/
 
 @[expose] public section

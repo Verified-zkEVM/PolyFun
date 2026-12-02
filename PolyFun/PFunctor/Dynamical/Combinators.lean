@@ -19,7 +19,7 @@ pairing. Derived `@[simp]` equations give the `expose` and `update` maps of each
 ## Main definitions
 
 * `PFunctor.DynSystem.wrap`: change the interface of a system along a lens `w : p ⟹ q`, by
-  `w ∘ₗ s` (a *wrapper*, §4.3.3).
+  `w ∘ₗ s` (a *wrapper*, §4.3.3). Wrapping along a section is the case `q = y`.
 * `PFunctor.DynSystem.close`: close a system with a section `(a : p.A) → p.B a`, giving a system
   over `y` (§4.3.4).
 * `PFunctor.MooreMachine.feedback`: close a Moore machine by feeding its output back as input

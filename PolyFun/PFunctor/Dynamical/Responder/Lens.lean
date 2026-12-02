@@ -25,10 +25,12 @@ equations for the postcondition and the continuation.
 
 ## Main statements
 
-* `PFunctor.Responder.mapBehavior_comp`, `PFunctor.Responder.mapDisplayedBehavior_comp`:
-  reindexing respects lens composition.
+* `PFunctor.Responder.mapBehavior_comp`: reindexing respects lens composition when the source
+  and intermediate response universes agree.
+* `PFunctor.Responder.mapDisplayedBehavior_comp`: the displayed analogue, with transport along
+  the ordinary behavior-composition law.
 * `PFunctor.Responder.runFreeDisplayed_ofLens`: the displayed handler of a displayed lens makes
-  one query and maps its postcondition evidence back through the lens.
+  one query, maps its postcondition evidence back, and keeps the displayed continuation.
 -/
 
 @[expose] public section

@@ -36,7 +36,8 @@ not become such an observation without a semantics of packets, actions and effec
   `DynSystem.behavior_eq_of_isSimulation`, which uses the bisimulation principle
   `M.corec_eq_corec`.
 * `PFunctor.DynSystem.obsEq_of_forall_bisimilarityApprox`: states that match at every finite
-  bisimulation depth have equal behaviour trees.
+  bisimulation depth have equal behaviour trees. Each label determines the successor even at
+  a position with infinitely many directions.
 
 ## Implementation notes
 

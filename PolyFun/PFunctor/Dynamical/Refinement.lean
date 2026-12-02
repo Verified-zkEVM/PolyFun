@@ -12,41 +12,44 @@ public import PolyFun.PFunctor.Dynamical.Simulation
 # Forward simulation and safety refinement between dynamical systems
 
 This file separates operational trace simulation from verification obligations. A forward
-simulation says that a state relation lets every implementation step be matched by a
-specification step. A safety refinement adds obligations on initial states, assumptions and
-safety. Each notion is a `Prop` predicate on a state relation, in the style of CSLib's
-`Cslib.LTS.IsSimulation`. Where the relation is used as data, to translate runs, a structure
-stores it with the predicate's conditions: `ForwardSimulation` holds a proof of
+simulation matches every implementation step from a related pair of states with a
+specification step and preserves the state relation. A safety refinement adds obligations on
+initial states, assumptions, and safety. Each notion is a `Prop` predicate on a state relation,
+in the style of `Cslib.LTS.IsSimulation`. Translating runs needs the relation as data.
+`ForwardSimulation` stores it with a proof of
 `IsForwardSimulation`, and `SafetyRefinement` holds the four obligations of
 `IsSafetyRefinement` as separate fields. Instantiating the interface polynomial gives the
 refinement notions of the concrete systems built on `DynSystem`, such as concurrent processes.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.IsForwardSimulation impl spec matchStep R`: `R` relates states so that
-  every implementation step is matched by a specification step satisfying `matchStep`, with
-  related successor states. `refl`, `comp` and `weakenMatch` hold at this level.
-* `PFunctor.DynSystem.ForwardSimulation`: a state relation `StateRel` bundled with that property
-  (`step`).
-* `PFunctor.DynSystem.ForwardSimulation.mapRun`: the translation of an implementation run into a
-  matching specification run, with `stateRel_mapRun`, `match_mapRun`, `relUpTo_mapRun` and
-  `rel_mapRun`.
-* `PFunctor.DynSystem.IsSafetyRefinement impl spec matchStep R`: a forward simulation `R` that
+* `PFunctor.DynSystem.IsForwardSimulation`: from related states, every implementation step
+  has a specification step satisfying `matchStep` with related successors. The predicate has
+  reflexivity for reflexive step relations, composition, and weakening of the matching relation.
+* `PFunctor.DynSystem.ForwardSimulation`: a state relation bundled with the simulation proof.
+* `PFunctor.DynSystem.ForwardSimulation.mapRun`: translate an implementation run from a related
+  specification state. The laws `ForwardSimulation.stateRel_mapRun`,
+  `ForwardSimulation.match_mapRun`, `ForwardSimulation.relUpTo_mapRun`, and
+  `ForwardSimulation.rel_mapRun` describe how the runs match.
+* `PFunctor.DynSystem.IsSafetyRefinement`: a forward simulation that
   also relates every initial implementation state to an initial specification state
   (`RelatesInitial`), preserves assumptions (`PreservesStatePred`) and reflects safety
   (`ReflectsStatePred`).
 * `PFunctor.DynSystem.SafetyRefinement`: a relation stored with these four obligations.
   `SafetyRefinement.isSafetyRefinement` and `SafetyRefinement.ofIsSafetyRefinement` convert
   between the two forms.
-* `PFunctor.DynSystem.ReverseSafetyRefinement`, `PFunctor.DynSystem.MutualSafetyRefinement`: the
-  reversed and two-way forms, with reflexivity, symmetry, and transitivity operations, and their
-  predicates `IsReverseSafetyRefinement` and `IsMutualSafetyRefinement`. `weakenMatch` changes
-  only the required step relation.
+* `PFunctor.DynSystem.ReverseSafetyRefinement`: a refinement in the opposite direction,
+  at the reversed step relation. Its predicate is `IsReverseSafetyRefinement`.
+* `PFunctor.DynSystem.MutualSafetyRefinement`: a refinement in each direction. Its predicate is
+  `IsMutualSafetyRefinement`. Reflexivity uses reflexive step relations, symmetry swaps the
+  refinements, and transitivity composes them when their composed step relations imply the
+  required ones. `MutualSafetyRefinement.weakenMatch` weakens the required step relations.
 
 ## Main statements
 
-* `PFunctor.DynSystem.SafetyRefinement.safe_of_mapRun`: if every state of the mapped
-  specification run is safe, then every state of the implementation run is safe.
+* `PFunctor.DynSystem.SafetyRefinement.safe_of_mapRun`: from related starting states, safety
+  at every state of the mapped specification run implies safety at every state of the
+  implementation run.
 * `PFunctor.DynSystem.IsSimulation.isForwardSimulation`: a step-synchronized simulation
   (`DynSystem.IsSimulation`, whose related states have equal `behavior` trees) is a forward
   simulation at the synchronized step relation `StepRel.sync`.

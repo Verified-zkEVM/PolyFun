@@ -13,11 +13,11 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 
 A bounded run of a `DynComputation` can stop before the computation returns. This file keeps the
 state at which it stopped, and a later run can continue from there. A `Chunk` either returns
-a value or keeps the exact residual machine state. A returning state uses no fuel.
-`startChunk` initializes a machine from its input and interprets the first chunk through a
-handler, and `continueChunk` interprets the next chunk of a residual. A caller therefore never
-reconstructs the hidden state, and starting then continuing equals one longer run
-(`startChunk_continueChunk`).
+a value or keeps the exact residual machine state. Observing a return uses no fuel. The
+ordinary bounded run in `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean` discards the
+residual state. `startChunk` initializes a machine from its input and interprets the first
+chunk through a handler. `continueChunk` uses the residual state to continue without asking
+the caller to reconstruct it. In a lawful monad, starting and continuing equals one longer run.
 
 ## Main definitions
 
@@ -33,12 +33,13 @@ reconstructs the hidden state, and starting then continuing equals one longer ru
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.unrollChunk_add`,
-  `PFunctor.DynSystem.DynComputation.runChunk_add`: a chunk of `first` queries followed by one of
-  `second` queries equals one chunk of `first + second`.
-* `PFunctor.DynSystem.DynComputation.startChunk_continueChunk`: the same law from an input.
-* `PFunctor.DynSystem.DynComputation.runChunk_result`: forgetting the residual state gives
-  `runWith`.
+* `PFunctor.DynSystem.DynComputation.unrollChunk_add`: unrolling with budget `first` and
+  resuming with `second` gives one unrolling with budget `first + second`.
+* `PFunctor.DynSystem.DynComputation.runChunk_add`: the same law for interpreted chunks in a
+  lawful monad.
+* `PFunctor.DynSystem.DynComputation.startChunk_continueChunk`: the interpreted law from an input.
+* `PFunctor.DynSystem.DynComputation.runChunk_result`: in a lawful monad, forgetting the residual
+  state gives `runWith`.
 
 ## Implementation notes
 

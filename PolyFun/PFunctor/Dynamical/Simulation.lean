@@ -11,14 +11,15 @@ public import PolyFun.PFunctor.Dynamical.Trajectory
 # Simulations between dynamical systems
 
 A **simulation** of one `p`-dynamical system by another is a relation on their states that
-matches the exposed positions and is preserved by a single synchronized step. One `D₁` step
-matches exactly one `D₂` step. Because `M p` is the terminal `p.Obj`-coalgebra, a simulation
-forces related states to have equal `behavior` trees. This is the interface-generic core of the
-step-synchronized simulation method that `DynComputation.implements_of_isSimulation` uses to
-prove `DynComputation.Implements`.
+matches the exposed positions of related states. For each direction, taking one step in each
+system at the common position preserves the relation. Because `M p` is the terminal
+`p.Obj`-coalgebra, a simulation forces related states to have equal `behavior` trees. The theorem
+`DynComputation.implements_of_isSimulation` uses this equality to prove
+`DynComputation.Implements` in `PolyFun/PFunctor/Dynamical/DynComputation.lean`.
 
-Coalgebra morphisms (`Coalg.Hom`) are the functional instances of this notion. The lax,
-existential counterpart between bare systems matches concrete steps by a `StepRel`. It is the
+The graph of a coalgebra morphism (`Coalg.Hom`) gives a simulation. In a forward simulation
+between bare systems, each implementation step from related states must have some specification
+step that satisfies the given `StepRel` and leads to related successors. This is the
 predicate `DynSystem.IsForwardSimulation` in `PolyFun/PFunctor/Dynamical/Refinement.lean`,
 bundled with its relation as `DynSystem.ForwardSimulation`. The optional verification layer
 `SafetySpec`, `IsSafetyRefinement` and `SafetyRefinement` adds initial-state, assumption and

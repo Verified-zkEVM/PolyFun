@@ -15,9 +15,9 @@ public import PolyFun.PFunctor.Parallel
 Two responders with state types `State₁` and `State₂` combine into one responder on the product
 state. `Responder.parallel` answers the one-or-both interface `P ∥ Q`. A left-only query advances
 only the left state, a right-only query advances only the right state, and a joint query
-advances both. It therefore behaves differently from `DynSystem.tensor`, whose interface admits
-only simultaneous operations. `Responder.sum` answers the coproduct interface `P + Q`, where
-each query selects exactly one side.
+advances both. The parallel interface supports these one-sided queries in addition to the
+simultaneous operations of `DynSystem.tensor` in `PolyFun/PFunctor/Dynamical/Combinators.lean`.
+`Responder.sum` answers the coproduct interface `P + Q`, where each query selects one side.
 
 The displayed lift of `Responder.parallel` to proof-relevant responder coalgebras is in
 `PolyFun/PFunctor/Dynamical/Responder/Parallel/Display.lean`.
@@ -27,13 +27,15 @@ The displayed lift of `Responder.parallel` to proof-relevant responder coalgebra
 * `PFunctor.Responder.sum`: the responder over `P + Q`, which leaves the unselected state
   unchanged.
 * `PFunctor.Responder.parallel`: the responder over `P ∥ Q`.
-* `PFunctor.Responder.zero`: the unique responder over the zero interface.
+* `PFunctor.Responder.zero`: the responder with one state and no queries.
 
 ## Main statements
 
-* `PFunctor.Responder.parallel_answer_comm`, `PFunctor.Responder.parallel_answer_assoc`: the
-  answers of `parallel` commute and associate under the interface braiding and associator, with
-  matching laws for next states.
+* `PFunctor.Responder.parallel_answer_comm`: answers commute under the interface braiding
+  and state swap.
+* `PFunctor.Responder.parallel_answer_assoc`: answers associate under the interface associator
+  and state reassociation. The corresponding next-state laws are `parallel_next_comm` and
+  `parallel_next_assoc`.
 -/
 
 @[expose] public section
@@ -136,7 +138,7 @@ theorem parallel_next_both (left : Responder State₁ P) (right : Responder Stat
 
 /-! ## Symmetric-monoidal observation laws -/
 
-/-- The unique responder over the zero interface. -/
+/-- The responder over the zero interface with state type `PUnit`. No query can be made. -/
 def zero : Responder PUnit (0 : PFunctor.{uA₁, uB}) :=
   Responder.mk' (fun _ operation => PEmpty.elim operation)
     (fun _ operation => PEmpty.elim operation)

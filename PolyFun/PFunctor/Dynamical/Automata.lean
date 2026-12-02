@@ -13,10 +13,13 @@ public import Mathlib.Computability.DFA
 # Moore machines as CSLib and Mathlib automata
 
 A Moore machine `S y^ S ⇆ O y^ I` is a functional transition system together with an output map,
-and a `DeterministicAutomaton` adds a start state. This file identifies them with CSLib's `FLTS`,
-`Automata.DA` and `Automata.DA.FinAcc` and with Mathlib's `DFA`, so that the run, acceptance and
-language theory of those libraries applies. Each bridge keeps the state, input and output
-universes independent.
+and a `DeterministicAutomaton` adds a start state. These machines are defined in
+`PolyFun/PFunctor/Dynamical/Basic.lean`. This file connects their runs and accepted languages to
+CSLib's `Cslib.FLTS`, `Cslib.Automata.DA`, and `Cslib.Automata.DA.FinAcc` and Mathlib's `DFA`.
+The bridges keep the state and input universes independent of each other. The run bridges also
+keep the output universe independent, while the acceptance bridges specialize to `Bool`.
+The laws below let proofs rewrite PolyFun runs and acceptance in terms of these libraries'
+operations and predicates.
 
 ## Main definitions
 
@@ -30,12 +33,13 @@ universes independent.
 ## Main statements
 
 * `PFunctor.MooreMachine.run_eq_mtr`: `MooreMachine.run` is CSLib's multistep transition
-  `FLTS.mtr`.
-* `PFunctor.DeterministicAutomaton.stateStream_eq_run_toDA`: the infinite run of `toDA` is the
-  stream-driven state.
-* `PFunctor.DeterministicAutomaton.accepts_toFinAcc_iff`,
-  `PFunctor.DeterministicAutomaton.mem_accepts_toDFA`: both automata accept exactly the words
-  that `DeterministicAutomaton.Accepts` accepts.
+  `Cslib.FLTS.mtr`.
+* `PFunctor.DeterministicAutomaton.stateStream_eq_run_toDA`: at each time, the CSLib run and the
+  stream-driven Moore run from the start state reach the same state.
+* `PFunctor.DeterministicAutomaton.accepts_toFinAcc_iff`: the CSLib automaton accepts exactly
+  the words that `DeterministicAutomaton.Accepts` accepts.
+* `PFunctor.DeterministicAutomaton.mem_accepts_toDFA`: the Mathlib language consists of exactly
+  those words.
 -/
 
 @[expose] public section

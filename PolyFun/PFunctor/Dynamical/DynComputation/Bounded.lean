@@ -20,7 +20,8 @@ fuel, and each visible query uses exactly one unit. The unrolled program is the 
 truncation of the computation's `Resumption` semantics (`unroll_eq_truncate`). Facts about the
 executable runs therefore transfer to the semantics.
 
-`ResolvesIn k state` says that every execution from `state` returns within `k` visible queries.
+A state satisfies `ResolvesIn k state` when its bounded execution never reaches a query with
+zero fuel. A query with no possible answers satisfies the predicate as long as fuel remains.
 `ImplementsWithin program k` says that the `k`-query run from every input is the program
 `program input` with its results wrapped in `some`. Equivalently, the computation implements
 `program` and resolves within `k` queries from every initial state. `runWith` interprets a
@@ -28,13 +29,15 @@ bounded run through a monadic handler.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.DynComputation.unroll`, `PFunctor.DynSystem.DynComputation.run`: the
-  bounded free program from a state, and from the initial state for an input.
-* `PFunctor.DynSystem.DynComputation.ResolvesIn`: every branch returns within `k` queries.
+* `PFunctor.DynSystem.DynComputation.unroll`: the bounded free program from a state.
+* `PFunctor.DynSystem.DynComputation.run`: the bounded free program from an input's initial state.
+* `PFunctor.DynSystem.DynComputation.ResolvesIn`: absence of a fuel cutoff from a state.
 * `PFunctor.DynSystem.DynComputation.ImplementsWithin`: implementation within the query budget
   `k`.
-* `PFunctor.DynSystem.DynComputation.runWith`, `PFunctor.DynSystem.DynComputation.runWithInput`:
-  a bounded run interpreted through a handler `Handler m q`.
+* `PFunctor.DynSystem.DynComputation.runWith`: interpret a bounded run from a state through
+  a handler `Handler m q`.
+* `PFunctor.DynSystem.DynComputation.runWithInput`: interpret a bounded run from an input's
+  initial state.
 
 ## Main statements
 
@@ -44,19 +47,18 @@ bounded run through a monadic handler.
 * `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implements_and_resolvesIn`: bounded
   implementation is implementation plus resolution within `k` from every initial state.
 * `PFunctor.DynSystem.DynComputation.ImplementsWithin.seqComp`: bounded implementations compose
-  sequentially, and their budgets add.
-* `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with a stateful handler in
-  `StateT σ m`, one unit of fuel at a query state runs the handler on that query, then continues
-  from the answer's next state with the handler's updated state.
+  sequentially. The composite implements the bind of the programs within the sum of the budgets.
+* `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with positive fuel at a query
+  state, run the `StateT σ m` handler on that query. Continue with one less unit of fuel from
+  the state determined by the answer and with the updated handler state.
 
 ## Implementation notes
 
-The converse direction of `resolvesIn_iff_exists_unroll_eq_map_some` uses classical choice:
-`ResolvesIn` gives one well-founded residual program for every dependent direction, and these
-witnesses must be assembled into a single `FreeM` continuation. The recursive executable and
-resource laws add no choice of their own. Equalities with the coinductive semantics, such as
-`unroll_eq_truncate`, go through the M-type and resumption constructions and use
-`Classical.choice` as those constructions do.
+The forward implication of `resolvesIn_iff_exists_unroll_eq_map_some` uses `Classical.choice`.
+The proof extracts a residual program from each answer branch and assembles those programs into
+one `FreeM` continuation. The recursive execution and resource proofs introduce no choice.
+The semantic comparison `unroll_eq_truncate` inherits `Classical.choice` from the M-type and
+resumption constructions.
 -/
 
 @[expose] public section
@@ -258,7 +260,8 @@ theorem run_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
 
 /-! ## Resolution within a uniform query budget -/
 
-/-- Every answer branch from `state` returns within `k` visible queries. -/
+/-- Starting from `state` with budget `k`, every reachable query has fuel left.
+Each visible query needs one unit of fuel, even if its answer type is empty. -/
 def ResolvesIn (M : DynComputation.{u} p α β) : ℕ → M.State → Prop
   | 0, state => match M.view state with
     | Sum.inl _ => True
@@ -877,7 +880,8 @@ section RunWith
 
 variable {q : PFunctor.{uA, uβ}} {m : Type uβ → Type v} [Monad m]
 
-/-- Interpret a bounded syntactic execution through a monadic handler. -/
+/-- Execute the bounded free program from `state` through `handler` in `m`. A completed
+run returns `some` of its value, and a query reached with zero fuel returns `none`. -/
 def runWith (M : DynComputation.{u} q α β) (handler : Handler m q)
     (k : ℕ) (state : M.State) : m (Option β) :=
   FreeM.liftM handler (M.unroll k state)

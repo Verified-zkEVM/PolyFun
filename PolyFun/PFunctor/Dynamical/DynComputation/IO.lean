@@ -13,8 +13,9 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 
 `DynComputation.runIO` runs a returning dynamical computation in `IO`, answering its queries with
 a handler `Handler IO p`. The loop runs bounded chunks with `runChunk` and resumes each paused
-chunk from its residual state. It therefore never repeats a query it has already handled. It
-assumes no termination: an environment can keep a computation running indefinitely.
+chunk from its residual state, without replaying queries from earlier chunks. See
+`PolyFun/PFunctor/Dynamical/DynComputation/Resumable.lean` for `runChunk`. The computation can
+keep making queries indefinitely.
 
 ## Main definitions
 
@@ -27,10 +28,10 @@ namespace PFunctor.DynSystem.DynComputation
 
 universe uA uα
 
-/-- Run `machine` from `state` in `IO`, answering each query with `handler`, until it returns.
+/-- Run `machine` from `state` in `IO`, answering each query with `handler`.
 The loop runs chunks of at most 128 queries with `runChunk` and resumes a paused chunk from its
-residual state. Neither a chunk boundary nor a pause implies completion, and the loop does not
-return if the computation never does. -/
+residual state. It returns a value only when the machine does, and propagates IO errors from
+the handler. -/
 def runIO {p : PFunctor.{uA, 0}} {α : Type uα} {β : Type} (machine : DynComputation.{0} p α β)
     (handler : Handler IO p) (state : machine.State) : IO β := do
   let mut current := state

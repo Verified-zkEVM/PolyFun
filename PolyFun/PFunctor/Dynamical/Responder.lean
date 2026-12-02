@@ -13,17 +13,19 @@ public import PolyFun.PFunctor.Dynamical.Basic
 # Responders: stateful answerers as systems over the internal hom
 
 A **responder** for an interface `q` receives `q`-positions (queries) and returns `q`-directions
-(answers), updating an internal state as it goes. Following Niu and Spivak ((4.82), Ex 4.92), a
-responder is a dynamical system over the internal hom `q ⊸ y`. By `ihom_y_A` the positions of
+(answers), updating an internal state as it goes. A responder is a dynamical system over the
+internal hom `q ⊸ y` (Niu and Spivak [NS24], equation (4.82) and Example 4.92). By `ihom_y_A`,
+defined in `PolyFun/PFunctor/InternalHom.lean`, the positions of
 `q ⊸ y` are the sections of `q`. At each state the responder therefore *commits* to an answer
 for every possible query. A direction of `q ⊸ y` over a committed section carries only the
 query actually asked, because its `y`-component is trivial.
 
 A responder is the deterministic challenger side of a game before Kleisli weighting: wiring it
 against an adversary along `Lens.eval` closes the system (`DynSystem.game`,
-`DynSystem.closedGame`). Responders with states `S` are the same data as the pure stateful
-handlers `Handler.Stateful Id S q` (`Responder.equivStateful`), the `m := Id` case of the
-effectful Mealy interface `Handler.Stateful m S q`.
+`DynSystem.closedGame`). When the states `S` and the answers of `q` share a universe,
+responders with states `S` are the same data as the pure stateful handlers `Handler.Stateful Id S q`
+(`Responder.equivStateful`), the `m := Id` case of the effectful Mealy interface `Handler.Stateful m
+S q`.
 
 ## Main definitions
 

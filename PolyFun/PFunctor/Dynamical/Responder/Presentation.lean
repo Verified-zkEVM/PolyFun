@@ -14,8 +14,9 @@ public import PolyFun.PFunctor.Dynamical.Responder.Behavior
 A displayed responder presentation is a responder `R` with a witness family `I` over its states
 and a coalgebra `Display.Coalgebra (Display.responder S) R.out I`. The coalgebra supplies, for
 every responder state and current witness in `I`, the displayed response and the witness for
-the next state that `S` requires. `toDisplayedBehavior` coinduces that local data into an
-element of `Display.M (Display.responder S) (R.behavior state)`.
+the next state that `S` requires for each query and precondition witness.
+`toDisplayedBehavior`, from `PolyFun/PFunctor/Dynamical/Responder/Behavior.lean`, unfolds that
+local data by corecursion into an element of `Display.M (Display.responder S) (R.behavior state)`.
 
 A `PresentationHom` maps one such presentation to another. It maps states and witnesses and
 commutes with the totalized one-step semantics, which packages the behavior, the displayed
@@ -32,7 +33,8 @@ specializations to lenses are in `PolyFun/PFunctor/Dynamical/Responder/Lens.lean
   terminal responder, sending each state to its behavior and each witness to its displayed
   behavior.
 * `PFunctor.Responder.reindexPresentationHom`: the homomorphism from a reindexed displayed
-  responder to the reindexed terminal responder, sending each state to its behavior.
+  responder to the reindexed terminal responder, sending states and witnesses to their
+  behaviors before reindexing.
 
 ## Main statements
 
@@ -40,7 +42,8 @@ specializations to lenses are in `PolyFun/PFunctor/Dynamical/Responder/Lens.lean
   homomorphism preserves displayed behaviors, after transport along the equality of the
   underlying behaviors.
 * `PFunctor.Responder.reindexDisplayedBehavior_toDisplayedBehavior`: reindexing a displayed
-  state-free behavior agrees with reindexing the displayed responder that presents it.
+  state-free behavior agrees with reindexing the displayed responder that presents it, after
+  transport along equality of the underlying behaviors.
 
 ## Implementation notes
 

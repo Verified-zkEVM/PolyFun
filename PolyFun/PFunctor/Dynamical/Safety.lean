@@ -13,19 +13,20 @@ public import PolyFun.PFunctor.Dynamical.Basic
 This file attaches comparison data to the transitions of a `p`-dynamical system: event labels,
 scheduling tickets, and the predicates of a safety-verification problem. The data stays out of
 `DynSystem` itself to keep the core dynamics minimal. Concrete steps and their relations are in
-`PolyFun.PFunctor.Dynamical.Basic` as `DynSystem.Step` and `DynSystem.StepRel`.
+`PolyFun/PFunctor/Dynamical/Basic.lean` as `DynSystem.Step` and `DynSystem.StepRel`.
 
 Instantiating `p` gives the corresponding bundles for the concrete system notions built on
 `DynSystem`, such as concurrent machines and processes.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.EventMap`, `PFunctor.DynSystem.Labeled`: a stable external label for each
-  transition (a state and a direction). Labels are the observable step descriptions to preserve
-  under refinement or to compare across runs.
-* `PFunctor.DynSystem.TicketMap`, `PFunctor.DynSystem.Ticketed`: a stable obligation identifier
-  for each transition. Fairness and liveness statements quantify over tickets instead of the
-  state-dependent direction types.
+* `PFunctor.DynSystem.EventMap`: assigns an external label to a transition given its source
+  state and direction. Refinement can preserve these labels, and runs can compare them.
+* `PFunctor.DynSystem.Labeled`: a machine bundled with an event map.
+* `PFunctor.DynSystem.TicketMap`: assigns a stable scheduling obligation identifier to a
+  transition. Fairness and liveness statements can quantify over these tickets independently
+  of the state-dependent direction types.
+* `PFunctor.DynSystem.Ticketed`: a machine bundled with a ticket map.
 * `PFunctor.DynSystem.SafetySpec`: a machine together with an initial-state predicate, ambient
   assumptions on states, and a safety predicate on states.
 -/

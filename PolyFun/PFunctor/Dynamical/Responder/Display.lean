@@ -14,12 +14,12 @@ public import PolyFun.PFunctor.Dynamical.Responder
 # Proof-relevant contracts for responders
 
 A display `S` over an interface `P` attaches a precondition type to each query and a
-postcondition type to each answer. `Display.responder S` is the induced display over the
-responder interface `P ⊸ y`. A base position of `P ⊸ y` is an answer section for `P`. A
-displayed position over it maps every query and precondition witness to postcondition evidence
-for the answer. Its displayed direction is that precondition witness. A displayed responder
-coalgebra must therefore preserve its witness for every pair of a query and a precondition
-witness.
+postcondition type that depends on the query, its precondition witness and the answer.
+`Display.responder S` is the induced display over the responder interface `P ⊸ y`. A base position
+of `P ⊸ y` is an answer section for `P`. A displayed position over it maps every query and
+precondition witness to postcondition evidence for the answer. Its displayed direction is that
+precondition witness. A displayed responder coalgebra must therefore supply a witness at the next
+state for every state witness, query and precondition witness.
 
 This is the PolyFun form of the dependent Mealy contract of Aberlé. It uses the `Responder` and
 `DynSystem` state presentation and the generic `Display.Coalgebra`, and introduces no separate

@@ -12,15 +12,11 @@ public import PolyFun.PFunctor.Dynamical.Trajectory
 # Dynamical systems as cofree-comonoid mates
 
 A dynamical system `s : DynSystem S P` is a lens from the state polynomial `selfMonomial S` to its
-interface `P`. Coiterating `s` from the state comonoid `stateComonoid S` gives the
-terminal-coalgebra behavior `s.behavior`. When the state type lives in `Type (max uA uB)`, the
-universe that the homogeneous `Comonoid.Hom` requires, the universal property of the cofree
-comonoid packages this coiteration as the unique retrofunctor `s.cofreeMate` from the state
-comonoid to `CofreeP.comonoid P`.
-
-The file shows that the two presentations agree. The mate records more than its object map,
-which is the behavior tree: its dependent backward map sends a finite vertex of the behavior tree
-to the state reached at that vertex.
+interface `P`. The object map of coiteration from `stateComonoid S` is the behavior map
+`s.behavior` of `PolyFun/PFunctor/Dynamical/Trajectory.lean`. In the homogeneous universe
+setting described below, the cofree universal property gives a unique retrofunctor
+`s.cofreeMate` from `stateComonoid S` to `CofreeP.comonoid P` whose one-step restriction is `s`.
+Its backward map sends each finite behavior vertex to the state reached there.
 
 ## Main definitions
 
@@ -33,13 +29,21 @@ to the state reached at that vertex.
 
 ## Main statements
 
-* `PFunctor.DynSystem.unfoldShape_stateComonoid`: coiteration from the state comonoid is
-  `DynSystem.behavior`.
+* `PFunctor.DynSystem.unfoldShape_stateComonoid`: the object map of coiteration from the state
+  comonoid is `DynSystem.behavior`.
 * `PFunctor.DynSystem.decode_mateObj`: decoding `mateObj` gives `labeledTrajectory`.
-* `PFunctor.DynSystem.restrict_cofreeMate`, `PFunctor.DynSystem.cofreeMate_unique`: the mate
-  restricts to the system on the one-step cogenerator, and it is the only retrofunctor that does.
+* `PFunctor.DynSystem.restrict_cofreeMate`: the mate restricts to the system on the one-step
+  cogenerator.
+* `PFunctor.DynSystem.cofreeMate_unique`: any retrofunctor with that one-step restriction equals
+  the mate.
 * `PFunctor.DynSystem.trajectory_eq_selfLabel_cofreeMate`: the trajectory is the mate's
   behavior tree with each node labeled by its exposed position.
+
+## Implementation notes
+
+The object-map comparison keeps the state and interface universes independent. To package
+the mate as a homogeneous `Comonoid.Hom` for `P : PFunctor.{uA, uB}`, take
+`S : Type (max uA uB)`.
 -/
 
 @[expose] public section
@@ -70,7 +74,7 @@ theorem unfoldShape_stateComonoid (system : DynSystem S P) :
 
 /-! ## Vertex-labeled mate semantics -/
 
-/-- The infinite trajectory of a dynamical system with every reached state
+/-- The trajectory of a dynamical system with every reached state
 labeled by `label`. -/
 def labeledTrajectory (system : DynSystem S P) (label : S → α) (state : S) : CofreeC P α :=
   M.corec

@@ -25,22 +25,25 @@ their silent steps as calls.
 ## Main definitions
 
 * `PFunctor.DynSystem.DynComputation.IsChargeBound`: every finite unrolling stays within budget.
-* `PFunctor.DynSystem.DynComputation.cost`: the worst-case cost, the supremum over unrollings.
+* `PFunctor.DynSystem.DynComputation.cost`: the supremum of finite unrolling costs in a
+  complete lattice.
 * `PFunctor.DynSystem.DynComputation.ImplementsWithinCharge`: implementation of a program family
   whose programs all stay within one budget. It is bounded implementation with a charge in place
   of a call count.
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.isChargeBound_iff_behavior`: the bound is the resumption
-  bound of the behaviour.
-* `PFunctor.DynSystem.DynComputation.Implements.isChargeBound_init_iff`: on a machine
-  implementing a program, the bound agrees with the program's bound
+* `PFunctor.DynSystem.DynComputation.isChargeBound_iff_behavior`: in a preorder, the bound
+  agrees with the resumption bound of the behaviour.
+* `PFunctor.DynSystem.DynComputation.Implements.isChargeBound_init_iff`: with canonically ordered
+  charges, the bound from each initial state agrees with the implemented program's bound
   (`isChargeBound_ofFreeM_iff` for `ofFreeM`).
-* `PFunctor.DynSystem.DynComputation.IsChargeBound.wrap`: bounds relabel along lenses.
-* `PFunctor.DynSystem.DynComputation.isChargeBound_mapResult_iff`: the bound ignores the result.
-* `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: bounded
-  implementation is the unit-charge case.
+* `PFunctor.DynSystem.DynComputation.IsChargeBound.wrap`: a bound for the pulled-back charge
+  gives a bound for the target charge on the wrapped machine.
+* `PFunctor.DynSystem.DynComputation.isChargeBound_mapResult_iff`: mapping the result preserves
+  the bound in both directions.
+* `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: a query
+  budget is equivalent to a natural-number charge budget with unit charges.
 -/
 
 @[expose] public section

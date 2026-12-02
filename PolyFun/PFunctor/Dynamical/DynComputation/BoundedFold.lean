@@ -27,7 +27,7 @@ about what the queries mean.
 ## Main statements
 
 * `PFunctor.FreeM.isTotalRollBound_foldr`: a fixed-query fold makes at most `rounds` queries on
-  every branch.
+  every branch, counting a query even if it has no possible answer.
 * `PFunctor.DynSystem.DynComputation.implementsWithin_boundedFold`: the machine implements the
   fold program within `rounds` queries.
 -/

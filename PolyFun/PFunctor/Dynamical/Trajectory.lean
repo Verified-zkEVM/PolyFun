@@ -12,12 +12,12 @@ public import PolyFun.PFunctor.M
 /-!
 # Trajectories of dynamical systems
 
-The infinite behavior of a `p`-dynamical system started from a state is a cofree-`p` tree. Its
-node label is the exposed position, and its `p`-indexed children are the trajectories from each
-successor state. This tree lives in the cofree comonad `CofreeC p p.A`. The plain
-terminal-coalgebra semantics sends each state to its behavior tree in `M p`, and equality of
-behavior trees is observational equivalence of states. The two semantics carry the same
-information.
+A dynamical system's trajectory from a starting state is a potentially infinite tree in
+`CofreeC p p.A`, an application of the cofree comonad defined in `PolyFun/PFunctor/Cofree.lean`.
+Each node labels the exposed position and has a child for each direction at that position.
+The child is the trajectory from the corresponding successor state. The terminal-coalgebra
+semantics in `M p` records the same positions and branches without the duplicate labels.
+States are observationally equivalent if their behavior trees in `M p` are equal.
 
 ## Main definitions
 
@@ -30,7 +30,8 @@ information.
 
 ## Main statements
 
-* `PFunctor.DynSystem.behavior_unique`: the universal property of `behavior`.
+* `PFunctor.DynSystem.behavior_unique`: any coalgebra homomorphism into `M p` equals
+  `DynSystem.behavior`.
 * `PFunctor.DynSystem.trajectory_eq_selfLabel_behavior`: `trajectory` is `behavior` relabeled
   by `M.selfLabel`.
 * `PFunctor.DynSystem.next_iterate_trajectory`: `n` steps along the trajectory of a closed
@@ -139,16 +140,16 @@ theorem trajectory_eq_selfLabel_behavior (s : DynSystem S p) (st : S) :
 /-! ## Closed-system spine
 
 A closed system's interface is `y`, whose lone direction gives every cofree node a
-single successor `CofreeC.next`. Iterating it traces the system's spine, which is
-exactly the `iterate` of its states. -/
+single successor `CofreeC.next`. Iterating it gives the trajectories from the states
+visited by the closed system. -/
 
 /-- One step along a closed system's trajectory is the trajectory from the next
 state. -/
 theorem next_trajectory (s : Closed S) (st : S) :
     CofreeC.next (trajectory s st) = trajectory s (s.step st) := rfl
 
-/-- The `n`-fold successor of a closed system's trajectory is the trajectory from
-its `n`-th iterated state: the trajectory's spine is the `iterate` of states. -/
+/-- Taking `CofreeC.next` `n` times on a closed system's trajectory gives the trajectory
+from its `n`-th iterated state. -/
 theorem next_iterate_trajectory (s : Closed S) (st : S) (n : ℕ) :
     (CofreeC.next)^[n] (trajectory s st) = trajectory s ((s.step)^[n] st) := by
   induction n generalizing st with

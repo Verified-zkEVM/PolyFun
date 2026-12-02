@@ -14,16 +14,17 @@ public import PolyFun.PFunctor.Free.Resumption
 A `DynComputation p α β` is a machine with hidden state that, started on an input `a : α`, makes
 queries of the interface `p` and may return a value of type `β`. It is a hidden-state
 realization of an `α`-indexed family of `Resumption p β` computations, and its denotation
-`DynComputation.denote` is that family. The underlying `Machine` runs over the polynomial
-`p + C β`: at each state it either exposes a `p`-query, whose answer selects the next state, or
-returns a value and has no directions. A returned state therefore carries no `p`-query data. In
-particular, `DynComputation.ofFn` and the `Pure` instance exist for every interface and need no
-chosen `Point p`.
+`DynComputation.denote` is that family. The underlying `Machine` runs over the operation-first
+polynomial `p + C β`. At a query state, an answer selects the next state. At a return state, the
+interface exposes only the result and provides no directions. This avoids the unused query
+data that a separate return readout would leave at such a state. In particular,
+`DynComputation.ofFn` and the `Pure` instance need no chosen point of `p`.
 
 Sequential composition `DynComputation.seqComp` runs on the sum of the two state types. It hands
-the returned value to the second computation in the same step, and it denotes monadic bind on
-`Resumption`. `DynComputation.withInput` carries the input in a second state component and pairs
-it with the result. It denotes `fun a ↦ (·, a) <$> M.denote a`.
+the first computation's return value to the second computation in the same observation,
+without adding a transition. It denotes monadic bind on `Resumption`. `DynComputation.withInput`
+keeps the input in a second state component and pairs it with the result. It denotes
+`fun a ↦ (·, a) <$> M.denote a`.
 
 ## Main definitions
 

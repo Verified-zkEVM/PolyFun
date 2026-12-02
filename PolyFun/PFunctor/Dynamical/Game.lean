@@ -13,26 +13,22 @@ public import PolyFun.PFunctor.Lens.Duoidal
 /-!
 # Games: challengers wired against adversaries along evaluation
 
-A **game** pairs a challenger, whose interface is an internal hom `q ⊸ r` (Niu and Spivak,
-Ex 4.78), with an adversary playing `q`. Wiring the two along the evaluation lens
-`Lens.eval : (q ⊸ r) ⊗ q ⟹ r` (`DynSystem.game`) gives a single system over the outer
-interface `r`. By definition it is the uncurried challenger applied to the adversary
-(`game_eq_uncurry`), which is the tensor–hom adjunction for dynamical systems. When the
-challenger is a `Responder` (`r = y`), the game is closed and runs on its own
-(`DynSystem.closedGame`): the adversary queries and the responder answers, deterministically.
-There is no separate scored-game structure. A win readout is a state (or Moore) readout on the
-closed run, and the win-bit form is the `r := Bool y^ PUnit` instance of `game`.
+A **game** pairs a challenger over the internal hom `q ⊸ r` with an adversary playing `q`.
+Wiring them along the evaluation lens `Lens.eval : (q ⊸ r) ⊗ q ⟹ r` gives a single system
+over `r` (Niu and Spivak [NS24], equation (4.88)). When the challenger is a `Responder`
+(`r = y`), the game runs autonomously. The adversary queries and the responder answers
+deterministically. The game bundles the dynamics. To score a closed run, read its state.
+To expose a Boolean score at each step as a Moore output, take `r := Bool y^ PUnit`.
 
-Monadic runs against handlers come in two strengths. `kleisliStep` and `kleisliIterate` drive a
-system with a stateless handler in any monad `m`. `stepWith` and `iterateWith` drive it with a
-*stateful* handler in `StateT σ m`, with the handler state first in the pair. The two agree along
-`StateT.lift` (`stepWith_lift`), and at `m := Id` a responder's handler recovers the closed game
-(`stepWith_toStateful`). For a `DynComputation`, the theorem
-`DynComputation.runWith_query_succ_stateT` in
-`PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean` unrolls one unit of fuel through a
-stateful handler at a state that exposes a query. It passes the answer and the handler state to
-the residual computation. The query hypothesis is needed because a returned computation state
-has no query transition.
+The monadic runners drive a system with either a stateless handler in `m` or a stateful
+handler in `StateT σ m`. The stateful runner pairs the handler state with the machine state,
+with the handler state first. In a lawful monad, lifting along `StateT.lift` recovers the
+stateless run and leaves the handler state unchanged. At `m := Id`, running against a
+responder's stateful handler recovers the closed game's state iterates. For a
+`DynComputation` that exposes a query with positive fuel, `DynComputation.runWith_query_succ_stateT`
+handles that query. It passes the answer, updated handler state, and remaining fuel to the
+residual computation. The query hypothesis excludes returned states, which have no query
+transition. See `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`.
 
 Two-phase (commit-then-guess) games are built by substitution. `Lens.eval₂` runs two
 evaluations in sequence after reshuffling along the duoidal interchange `Lens.duoidalLens`
@@ -56,10 +52,11 @@ interface.
 
 ## Main statements
 
-* `PFunctor.DynSystem.game_eq_uncurry`: the game is the uncurried challenger applied to the
-  adversary.
-* `PFunctor.DynSystem.stepWith_lift`: a stateless handler lifted to `StateT` steps as
-  `kleisliStep` does and leaves the handler state unchanged.
+* `PFunctor.DynSystem.game_eq_uncurry`: if the challenger state, interface positions, and
+  directions share a universe, the game is definitionally the uncurried challenger applied to
+  the adversary. This is the tensor–hom adjunction applied to systems.
+* `PFunctor.DynSystem.stepWith_lift`: in a lawful monad, a stateless handler lifted to `StateT`
+  steps as `kleisliStep` does and leaves the handler state unchanged.
 * `PFunctor.DynSystem.stepWith_toStateful`: at `m := Id`, a responder's stateful handler steps
   the closed game.
 
@@ -202,8 +199,8 @@ closed game: `stepWith` at `m := Id` is `closedGame`'s step. -/
 theorem stepWith_toStateful (R : Responder σ q) (A : DynSystem S q) (p : σ × S) :
     stepWith (m := Id) R.toStateful A p = (closedGame R A).step p := rfl
 
-/-- The `Id` run against a responder's stateful handler computes the closed
-game's trajectory. -/
+/-- After `n` steps in `Id`, running against a responder's stateful handler gives
+the closed game's `n`-th state iterate. -/
 theorem iterateWith_toStateful (R : Responder σ q) (A : DynSystem S q) (n : ℕ) (p : σ × S) :
     iterateWith (m := Id) R.toStateful A n p = pure ((closedGame R A).iterate p n) := by
   induction n generalizing p with

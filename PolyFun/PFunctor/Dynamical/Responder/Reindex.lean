@@ -13,16 +13,17 @@ public import PolyFun.PFunctor.Handler.Stateful
 /-!
 # Reindexing responders along free handlers
 
-A free handler `f : PFunctor.Handler (FreeM Q) P` implements each query of `P` as a finite
-`Q`-program. Running that program against a `Q`-responder gives a `P`-responder with the same
-state space. `Responder.runFree` runs a finite program against a responder, and
-`Responder.reindex` is the resulting contravariant action of free handlers on responders. The
+A free handler `f : PFunctor.Handler (FreeM Q) P` implements each query of `P` as a
+well-founded `Q`-program. Running that program against a `Q`-responder gives a `P`-responder
+with the same state space. See `PolyFun/PFunctor/Dynamical/Responder.lean` for the interface.
+`Responder.runFree` runs a free program against a responder, and `Responder.reindex` is the
+resulting contravariant action of free handlers on responders. The
 displayed versions run a displayed free tree against a proof-relevant responder coalgebra and
 reindex such coalgebras along displayed free handlers.
 
 ## Main definitions
 
-* `PFunctor.Responder.runFree`: run a finite free program against a responder, returning its
+* `PFunctor.Responder.runFree`: run a free program against a responder, returning its
   value and the final state.
 * `PFunctor.Responder.reindex`: reindex a responder along a free handler.
 * `PFunctor.Responder.runFreeDisplayed`: run a displayed free tree against a proof-relevant
@@ -34,10 +35,11 @@ reindex such coalgebras along displayed free handlers.
 
 * `PFunctor.Responder.runFree_reindex`: running against a reindexed responder is running the
   program after interpreting it by the handler.
-* `PFunctor.Responder.reindex_comp`: reindexing is contravariantly functorial in handler
-  composition.
-* `PFunctor.Responder.runFreeDisplayed_reindex`: displayed execution is compatible with
-  reindexing.
+* `PFunctor.Responder.reindex_comp`: successive reindexing agrees with reindexing by the
+  composite when the source and intermediate response universes agree.
+* `PFunctor.Responder.runFreeDisplayed_reindex`: displayed execution against a reindexed
+  coalgebra agrees with execution after substitution, after transporting the evidence along the
+  ordinary execution equality.
 
 ## Implementation notes
 
@@ -53,9 +55,9 @@ such as `M (Q ⊸ y)`, whose universe also contains the interface-position unive
 response types share a universe, and the execution API does not depend on it.
 
 The same structural recursion keeps the source and target response universes independent for
-`reindex`, `runFreeDisplayed` and `reindexCoalgebra`. Theorems that call `FreeM.liftM` or
-compose handlers keep its constraint that the source and intermediate response types share a
-universe.
+`reindex`, `runFreeDisplayed` and `reindexCoalgebra`. When a law uses `PFunctor.FreeM.liftM`,
+the program's result and query answers must share a universe. For handler composition, this
+identifies the response universes of the source and intermediate interfaces.
 
 ## References
 

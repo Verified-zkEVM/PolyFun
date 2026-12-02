@@ -19,15 +19,17 @@ of an implementation into runs of a specification.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.Prefix`: a finite orbit, a chosen direction at each visited state.
-  `Prefix.last` reads off the final state and `Prefix.append` joins two orbits.
+* `PFunctor.DynSystem.Prefix`: a finite orbit with one chosen direction per step.
+  `Prefix.last` gives the final state. `Prefix.append` joins a prefix to one from its final state.
 * `PFunctor.DynSystem.ReachableIn`: `n`-step reachability, meaning some length-`n` finite orbit
   connects the two states. `ReachableIn.add` composes it and `ReachableIn.split` cuts it.
 * `PFunctor.DynSystem.Run`: an infinite orbit, given by the state at each time, the direction
   chosen there and the proof that the states follow the transition. `Run.take` truncates it to
-  a `Prefix`, and `Run.eventsUpTo` and `Run.ticketsUpTo` read off labels along the way.
-* `PFunctor.DynSystem.Run.RelUpTo`, `PFunctor.DynSystem.Run.Rel`: step-by-step matching of two
-  runs by a `StepRel`, up to a given length or for every length.
+  a `Prefix`. `Run.eventsUpTo` and `Run.ticketsUpTo` read off events and tickets using the
+  corresponding maps from `PolyFun/PFunctor/Dynamical/Safety.lean`.
+* `PFunctor.DynSystem.Run.RelUpTo`: step-by-step matching of the first `n` steps of two runs
+  by a `StepRel`.
+* `PFunctor.DynSystem.Run.Rel`: step-by-step matching of two runs at every finite length.
 * `PFunctor.MooreMachine.run`: the final state after folding `MooreMachine.transition` over a
   list of inputs.
 * `PFunctor.MooreMachine.trace`: the list of outputs observed along the way. As in the classical
@@ -41,10 +43,10 @@ of an implementation into runs of a specification.
 
 ## Main statements
 
-* `PFunctor.MooreMachine.state_eq_stateStream`: every run of a Moore machine is the state stream
-  driven by its directions.
-* `PFunctor.Closed.state_eq_iterate`: every run of a closed system is the iterate of its initial
-  state.
+* `PFunctor.MooreMachine.state_eq_stateStream`: at each time, the state of a Moore run agrees
+  with the stream driven by the run's initial state and directions.
+* `PFunctor.Closed.state_eq_iterate`: at time `n`, the state of a closed run is the `n`-th
+  iterate of its initial state.
 
 ## References
 
@@ -455,8 +457,9 @@ def streamRun (m : MooreMachine S O I) (st : S) (ins : ℕ → I) : DynSystem.Ru
 @[simp] theorem streamRun_dir (m : MooreMachine S O I) (st : S) (ins : ℕ → I) :
     (m.streamRun st ins).dir = ins := rfl
 
-/-- Every generic run of a Moore machine is the input-stream-driven state stream
-from its initial state: runs of Moore machines are exactly `streamRun`s. -/
+/-- The state at time `n` of a generic Moore run equals the state at time `n` of
+`MooreMachine.streamRun` with the same initial state and directions. Together with
+`MooreMachine.streamRun_dir`, this shows that the entire run equals that `streamRun`. -/
 theorem state_eq_stateStream (m : MooreMachine S O I) (run : DynSystem.Run m) (n : ℕ) :
     run.state n = m.stateStream run.initial run.dir n := by
   induction n with

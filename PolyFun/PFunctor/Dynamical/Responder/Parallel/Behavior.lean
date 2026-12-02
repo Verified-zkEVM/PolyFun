@@ -15,9 +15,11 @@ public import PolyFun.PFunctor.Dynamical.Responder.Parallel.Display
 The parallel composition of two state-free responder behaviors runs the parallel product of the
 two terminal responders (`Responder.parallel` of two copies of `Responder.terminal`) from the
 pair of behaviors. The coproduct composition is built the same way from `Responder.sum`. The
-displayed parallel composition is the terminal semantics of `Responder.parallelCoalgebra`. This
-presentation makes explicit that a one-sided query leaves the other behavior unchanged. The
-construction is not just the lax tensor map on cofree polynomials.
+displayed parallel composition uses the terminal semantics of `Responder.parallelCoalgebra`
+from `PolyFun/PFunctor/Dynamical/Responder/Parallel/Display.lean`. The cofree comparison
+`CofreeP.laxTensor` in `PolyFun/PFunctor/Cofree/LaxMonoidal.lean` pairs directions for
+simultaneous steps. The parallel interface adds one-sided queries, each of which leaves
+the other behavior unchanged.
 
 ## Main definitions
 
