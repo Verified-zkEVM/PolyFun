@@ -18,7 +18,7 @@ operations act pointwise, so every tier of the `OpenTheory` lawfulness
 hierarchy lifts componentwise.
 
 The construction is structural and does not assign any computational
-meaning to the index. A downstream development may instantiate `ι` with a
+meaning to the index. A development built on it may instantiate `ι` with a
 security parameter and put an asymptotic observation on the resulting
 closed-system families without introducing probability or complexity into
 PolyFun.
@@ -27,6 +27,12 @@ PolyFun.
 one sub-theory. Its membership condition is uniform at the family level:
 callers may instead define a custom sub-theory when admissibility relates
 different indices, as polynomial-time realizability normally does.
+
+## Main definitions
+
+* `Interaction.Open.OpenTheory.pi`: the pointwise open theory of a family of open theories,
+  with every tier of the law hierarchy lifted componentwise.
+* `Interaction.Open.SubTheory.pi`: the pointwise sub-theory of a family of sub-theories.
 -/
 
 public section
@@ -51,19 +57,23 @@ def pi {ι : Type v} (T : ι → Open.OpenTheory.{u}) : Open.OpenTheory.{max u v
   wire W₁ W₂ i := (T i).wire (W₁ i) (W₂ i)
   plug W K i := (T i).plug (W i) (K i)
 
+/-- The unit of `pi T` is the family of units. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, HasUnit (T i)] : HasUnit (pi T) where
   unit i := HasUnit.unit (T := T i)
 
+/-- The identity wire of `pi T` is the family of identity wires. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, HasIdWire (T i)] : HasIdWire (pi T) where
   idWire Γ i := HasIdWire.idWire (T := T i) Γ
 
+/-- `IsLawfulMap` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulMap (T i)] : IsLawfulMap (pi T) where
   map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
   map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
 
+/-- `IsLawfulPar` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulPar (T i)] : IsLawfulPar (pi T) where
   map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
@@ -71,6 +81,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
   map_par f₁ f₂ W₁ W₂ :=
     funext fun i => OpenTheory.map_par (T := T i) f₁ f₂ (W₁ i) (W₂ i)
 
+/-- `IsLawfulWire` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulWire (T i)] : IsLawfulWire (pi T) where
   map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
@@ -78,12 +89,14 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
   map_wire f₁ f₂ W₁ W₂ :=
     funext fun i => OpenTheory.map_wire (T := T i) f₁ f₂ (W₁ i) (W₂ i)
 
+/-- `IsLawfulPlug` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulPlug (T i)] : IsLawfulPlug (pi T) where
   map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
   map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
   map_plug f W K := funext fun i => OpenTheory.map_plug (T := T i) f (W i) (K i)
 
+/-- `IsLawful` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawful (T i)] : IsLawful (pi T) where
   map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
@@ -94,6 +107,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     funext fun i => OpenTheory.map_wire (T := T i) f₁ f₂ (W₁ i) (W₂ i)
   map_plug f W K := funext fun i => OpenTheory.map_plug (T := T i) f (W i) (K i)
 
+/-- `IsMonoidal` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsMonoidal (T i)] : IsMonoidal (pi T) where
   toIsLawful := inferInstance
@@ -107,6 +121,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
   par_rightUnit W :=
     funext fun i => OpenTheory.par_rightUnit (T := T i) (W i)
 
+/-- `IsTraced` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsTraced (T i)] : IsTraced (pi T) where
   toIsMonoidal := inferInstance
@@ -117,6 +132,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
   wire_comm W₁ W₂ :=
     funext fun i => OpenTheory.wire_comm (T := T i) (W₁ i) (W₂ i)
 
+/-- `IsCompactClosed` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsCompactClosed (T i)] : IsCompactClosed (pi T) where
   toIsTraced := inferInstance
@@ -127,6 +143,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     funext fun i => OpenTheory.wire_idWire_right (T := T i) (W₁ i)
   unit_eq := funext fun i => OpenTheory.unit_eq (T := T i)
 
+/-- `HasPlugFactorization` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, HasPlugFactorization (T i)] : HasPlugFactorization (pi T) where
   toIsLawful := inferInstance
@@ -140,6 +157,7 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
   close_wire_right W₁ W₂ K :=
     funext fun i => OpenTheory.close_wire_right (T := T i) (W₁ i) (W₂ i) (K i)
 
+/-- `HasPlugWireFactor` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, HasPlugWireFactor (T i)] : HasPlugWireFactor (pi T) where
   toIsCompactClosed := inferInstance
@@ -163,11 +181,13 @@ def pi {ι : Type v} {T : ι → OpenTheory.{u}} (D : ∀ i, SubTheory (T i)) :
   mem_par hW₁ hW₂ i := (D i).mem_par (hW₁ i) (hW₂ i)
   mem_wire hW₁ hW₂ i := (D i).mem_wire (hW₁ i) (hW₂ i)
 
+/-- The pointwise sub-theory is plug-closed when every component is. -/
 instance {ι : Type v} {T : ι → OpenTheory.{u}}
     {D : ∀ i, SubTheory (T i)} [∀ i, (D i).IsPlugClosed] :
     (pi D).IsPlugClosed where
   mem_plug hW hK i := SubTheory.IsPlugClosed.mem_plug (D := D i) (hW i) (hK i)
 
+/-- The pointwise sub-theory is structural when every component is. -/
 instance {ι : Type v} {T : ι → OpenTheory.{u}}
     {D : ∀ i, SubTheory (T i)} [∀ i, OpenTheory.HasUnit (T i)]
     [∀ i, OpenTheory.HasIdWire (T i)] [∀ i, (D i).IsStructural] :

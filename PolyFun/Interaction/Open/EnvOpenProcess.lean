@@ -27,6 +27,19 @@ Composition of reactions requires a consumer-selected combination strategy.
 `State := MomentaryCorruption.State M`. Its canonical wrapper is
 `OpenProcess.withMomentaryCorruption`, defined in
 `PolyFun/Interaction/Open/MomentaryCorruption.lean`.
+
+## Main definitions
+
+* `Interaction.Open.EnvOpenProcess`: an open process and an independent environment-event
+  reaction.
+* `Interaction.Open.EnvOpenProcess.toOpenProcess`: forgets the environment channel.
+* `Interaction.Open.EnvOpenProcess.ofOpenProcess`: wraps an open process with the empty
+  alphabet.
+* `Interaction.Open.EnvOpenProcess.passive`: wraps an open process with a reaction that leaves
+  the state unchanged.
+* `Interaction.Open.EnvOpenProcess.comapEvent`, `Interaction.Open.EnvOpenProcess.withEnvAction`
+  and `Interaction.Open.EnvOpenProcess.mapBoundary`: adapt the alphabet, replace the reaction,
+  and adapt the port boundary.
 -/
 
 public section
@@ -76,8 +89,7 @@ def toOpenProcess (E : EnvOpenProcess.{u, uE, v, w, w'} m Party Δ Event State) 
 React to an environment event on the env-side state, delegating to the
 underlying `EnvAction.react`.
 
-Provided as a top-level projection so that downstream consumers can
-write `E.react e s` without unfolding the wrapper.
+This projection lets a caller write `E.react e s` without unfolding the wrapper.
 -/
 @[expose]
 def react (E : EnvOpenProcess.{u, uE, v, w, w'} m Party Δ Event State)
@@ -95,7 +107,7 @@ theorem react_eq_envAction_react (E : EnvOpenProcess.{u, uE, v, w, w'} m Party �
 Wrap an `OpenProcess` with the trivial empty alphabet: no environment
 events ever fire.
 
-This is the canonical no-op wrapping: every existing `OpenProcess`
+This is the canonical no-op wrapping: every `OpenProcess`
 embeds into `EnvOpenProcess _ _ Empty State` for any `State`.
 -/
 @[expose]
@@ -144,10 +156,10 @@ theorem react_passive (P : OpenProcess.{u, v, w, w'} m Party Δ) (Event : Type u
 /--
 Adapt the env alphabet along an event embedding `g : Event → Event'`.
 
-The new wrapper accepts events of type `Event`; each such event `e` is
-routed through `g` to obtain `g e : Event'` and passed to the original
+The resulting wrapper accepts events of type `Event`. It routes each such
+event `e` through `g` to obtain `g e : Event'` and passes it to the original
 env action. This is the contravariant action on the alphabet that lets
-coarser alphabets be embedded into finer ones (e.g. lift a
+coarser alphabets be embedded into finer ones (for example, lift a
 `MomentaryCorruption.Alphabet` into a richer alphabet that also
 tracks broadcast events).
 
@@ -182,12 +194,12 @@ theorem comapEvent_comapEvent {Event' Event'' : Type uE} (h : Event → Event') 
   cases E; simp [comapEvent]
 
 /--
-Replace the env action wholesale, retargeting the wrapper to a new
+Replace the env action wholesale, retargeting the wrapper to another
 `(Event', State')` pair. The underlying open process is unchanged.
 
-Used when the same open process needs to be paired with a different env
-channel (e.g. lifting from the canonical `MomentaryCorruption.react`
-reaction to a richer simulator-controlled reaction with its own state).
+This pairs the same open process with a different env channel, for example
+a simulator-controlled reaction with its own state in place of the canonical
+`MomentaryCorruption.react` reaction.
 -/
 @[expose]
 def withEnvAction {Event' : Type uE} {State' : Type w}

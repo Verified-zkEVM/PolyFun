@@ -11,7 +11,8 @@ import Mathlib.Init  -- shake: keep (Mathlib's linters run on this file)
 /-!
 # Environment-event reactions
 
-`EnvAction m Event X` bundles a reaction `Event → X → m X`. Typical uses include
+`EnvAction m Event X` bundles a reaction `Event → X → m X`: each event of the alphabet
+`Event` updates a state of type `X`, with the result in the monad `m`. Typical uses include
 compromise/refresh bookkeeping, resets, and clock updates. `EnvOpenProcess`
 pairs such a reaction with an open process's port boundary.
 
@@ -28,6 +29,14 @@ larger state using `[Monad m]`.
 `PolyFun/Interaction/Open/MomentaryCorruption.lean` is one instance, with event
 type `MomentaryCorruption.Alphabet M` and state type `MomentaryCorruption.State M`.
 Its updates require decidable equality on `M`.
+
+## Main definitions
+
+* `Interaction.Open.EnvAction`: a reaction `Event → X → m X`.
+* `Interaction.Open.EnvAction.empty`: the reaction over the empty alphabet.
+* `Interaction.Open.EnvAction.passive`: the reaction that leaves the state unchanged.
+* `Interaction.Open.EnvAction.comap`: adapts the alphabet along a function of events.
+* `Interaction.Open.EnvAction.liftState`: lifts a reaction to a larger state.
 -/
 
 public section
@@ -79,9 +88,9 @@ def passive [Pure m] (Event : Type u) (X : Type v) : EnvAction m Event X where
 Adapt the alphabet of an environment-action along a function
 `g : Event → Event'`.
 
-The new alphabet is `Event`; an event `s : Event` is reacted to by
-routing it through `g` to obtain `s' : Event'` and applying the
-original reaction. This is the contravariant action on the alphabet
+The resulting action has alphabet `Event`. It reacts to an event
+`s : Event` by routing it through `g` to obtain `s' : Event'` and applying
+the original reaction. This is the contravariant action on the alphabet
 that lets coarser alphabets be embedded into finer ones.
 -/
 @[expose]

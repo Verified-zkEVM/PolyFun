@@ -16,21 +16,46 @@ public import PolyFun.Interaction.Open.EmulatesWithin
 # Secure emulation as a preorder
 
 `Emulates` is symmetric: it demands that every context sees the two systems as
-equivalent, with no simulator.  The simulation paradigm of UC is asymmetric —
+equivalent, with no simulator. The simulation paradigm of UC is asymmetric:
 `real` securely emulates `ideal` when some context transformer (the simulator)
-makes the ideal world explain every real-world observation.  `UCSecure`
+makes the ideal world explain every real-world observation. `UCSecure`
 carries that simulator over an explicitly pinned parameter space;
 `SecurelyEmulates` is its fully existential form, quantifying over arbitrary
 context transformers.
 
 This existential form gives a local preorder on open systems. Appendix A of
-Farshim–Karvonen–Knispel–Kohlweiss–Wadler, *UC, Categorically* (ePrint
-2026/1605) constructs a related preorder from structural secure-emulation
+Farshim–Karvonen–Knispel–Kohlweiss–Wadler, *UC, Categorically* ([FKKKW26])
+constructs a related preorder from structural secure-emulation
 morphisms between categorical resources. `securelyEmulatesPreorder` proves
 the preorder law for PolyFun's context-transformer judgment, but is not a
 formalization of the paper's Definition A.1: PolyFun has no translation from
 `OpenTheory` objects to that resource category and no structural simulator
 morphism in this layer.
+
+## Main definitions
+
+* `Interaction.Open.SecurelyEmulates`: some context transformer makes the ideal world explain
+  every closed real-world execution.
+* `Interaction.Open.securelyEmulatesPreorder`: secure emulation as a preorder on the open
+  systems at a fixed boundary.
+* `Interaction.Open.SecurelyEmulatesWithin`: secure emulation against the contexts allowed by a
+  sub-theory, with a simulator that preserves allowedness.
+
+## Main statements
+
+* `Interaction.Open.SecurelyEmulates.refl` and `Interaction.Open.SecurelyEmulates.trans`: the
+  preorder laws.
+* `Interaction.Open.Emulates.toSecurelyEmulates`: unconditional emulation is secure emulation
+  via the identity simulator.
+* `Interaction.Open.SecurelyEmulates.toUCSecure` and
+  `Interaction.Open.UCSecure.toSecurelyEmulates`: secure emulation is UC security over the
+  full transformer space, and UC security over any simulator space implies it.
+* `Interaction.Open.SecurelyEmulates.of_forall_exists_rel`: every system securely emulates
+  `ideal` once contexts can reproduce every closed system against `ideal`.
+* `Interaction.Open.securelyEmulatesWithin_top_iff`: relativizing to the class that allows
+  everything gives `SecurelyEmulates`.
+
+## Implementation notes
 
 Monotonicity of `SecurelyEmulates` under `par` and `wire` is *not* provable in
 this context-transformer form: moving a simulator across a parallel
@@ -50,9 +75,13 @@ emulates `ideal` once contexts can reproduce every closed system against
 gives a compact closed theory where `SecurelyEmulates` holds and converter
 emulation fails.
 
-Naming: `SecurelyEmulates` follows the paper's "secure emulation".  The word
+Naming: `SecurelyEmulates` follows the paper's "secure emulation". The word
 "realizes" is deliberately avoided: in PolyFun, realizability refers to the
 machine-realizability layer in `PolyFun/Realizability/`.
+
+## References
+
+Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26]; see `REFERENCES.md`.
 -/
 
 public section

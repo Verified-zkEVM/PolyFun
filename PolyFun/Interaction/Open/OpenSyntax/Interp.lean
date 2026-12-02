@@ -15,15 +15,29 @@ This module defines `Interp`, the final (tagless-final / Church-encoded) free
 model of `OpenTheory`.
 
 An `Interp Atom Δ` stores no syntax tree. Instead it is determined entirely
-by its universal interpretation function: for every lawful target `OpenTheory`
-and every atom interpretation, it produces an object of boundary `Δ` in the
-target.
+by its universal interpretation function: for every target `OpenTheory` with
+`OpenTheory.HasPlugWireFactor` and every atom interpretation, it produces an
+object of boundary `Δ` in the target.
 
 This representation is convenient for proving universal properties because
 its lawfulness reduces immediately to the target theory's laws.
 
 See `OpenSyntax.Expr` for the quotiented initial model that supports
 pattern matching and inspection.
+
+## Main definitions
+
+* `Interaction.Open.OpenSyntax.Interp`: an open-system expression given by its interpretation
+  in every `HasPlugWireFactor` theory.
+* `Interaction.Open.OpenSyntax.Interp.interpret`: evaluation in a target theory.
+* `Interaction.Open.OpenSyntax.Interp.theory`: the tagless-final free `OpenTheory` over `Atom`.
+
+## Main statements
+
+* `Interaction.Open.OpenSyntax.Interp.ext`: two expressions are equal when they interpret the
+  same way in every target.
+* `Interaction.Open.OpenSyntax.Interp.hasPlugWireFactor`: `Interp.theory` satisfies the whole
+  law hierarchy strictly.
 -/
 
 public section

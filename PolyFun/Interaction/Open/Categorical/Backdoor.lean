@@ -17,29 +17,49 @@ Section III-A of Farshim–Karvonen–Knispel–Kohlweiss–Wadler, *UC, Categor
 *backdoor*: an extra output port reserved for the adversary. This file states that construction
 over an arbitrary Mathlib monoidal category.
 
-* `BdHom X Y` is a backdoored morphism: an object `bd` of `C` and a morphism
-  `hom : X ⟶ Y ⊗ bd`. The backdoor is the right tensor factor.
-* `BdHom.comp f g` runs `f` and then `g`. Its backdoor is `g.bd ⊗ f.bd`, the later backdoor first,
-  as in the paper, so composing needs only an associator. `BdHom.id X` has backdoor `𝟙_ C`.
-* `CoParaCell f g` is a 2-cell of the coPara bicategory of Capucci–Gavranović–Hedges–Rischel
-  ([CGHR21], Remark 4), with the coparameter written on the right as in FKKKW26: a morphism
-  `σ : f.bd ⟶ g.bd` with `f.hom ≫ (Y ◁ σ) = g.hom`. The 2-cells make
-  `BdHom X Y` a category, the hom-category of coPara, and `BdHom.hcomp` composes them
-  horizontally.
-* `BdHom.Equiv` is the paper's identification (III.1): two backdoored morphisms are equivalent
-  when an *isomorphism* of backdoors carries one to the other. `BdHom.equiv_iff_nonempty_iso`
-  shows that this is isomorphism in the hom-category, so `C_bd` is the quotient of coPara by its
-  invertible 2-cells. A non-invertible 2-cell, such as discarding a leak, does not identify two
-  morphisms; `PolyFunTest/Interaction/Open/Categorical/BackdoorExamples.lean` checks this.
-* `BdCat C` is the category `C_bd`: the objects of `C`, with backdoored morphisms modulo
-  `BdHom.Equiv`. Its category laws hold because the unit and associativity laws of `BdHom.comp`
-  hold up to (III.1) (`BdHom.id_comp_equiv`, `BdHom.comp_id_equiv`, `BdHom.comp_assoc_equiv`).
-  `BdCat.incl` embeds `C` as the morphisms with trivial backdoor.
+A backdoored morphism `BdHom X Y` is an object `bd` of `C` and a morphism `hom : X ⟶ Y ⊗ bd`;
+the backdoor is the right tensor factor. Two backdoored morphisms are identified when an
+isomorphism of backdoors carries one to the other (the paper's (III.1)), and `C_bd` is the
+category of backdoored morphisms modulo this identification.
+
+## Main definitions
+
+* `Interaction.Open.Categorical.BdHom`: a backdoored morphism.
+* `Interaction.Open.Categorical.BdHom.comp`: runs `f` and then `g`. Its backdoor is
+  `g.bd ⊗ f.bd`, the later backdoor first, as in the paper. Composing therefore needs only
+  an associator. `Interaction.Open.Categorical.BdHom.id X` has backdoor `𝟙_ C`.
+* `Interaction.Open.Categorical.CoParaCell`: a 2-cell of the coPara bicategory of
+  Capucci–Gavranović–Hedges–Rischel ([CGHR21], Remark 4), with the coparameter written on the
+  right as in FKKKW26: a morphism `σ : f.bd ⟶ g.bd` with `f.hom ≫ (Y ◁ σ) = g.hom`. The 2-cells
+  make `BdHom X Y` a category, the hom-category of coPara, and
+  `Interaction.Open.Categorical.BdHom.hcomp` composes them horizontally.
+* `Interaction.Open.Categorical.BdHom.Equiv`: the identification (III.1).
+* `Interaction.Open.Categorical.BdCat`: the category `C_bd`, with the objects of `C` and
+  backdoored morphisms modulo `BdHom.Equiv`.
+* `Interaction.Open.Categorical.BdCat.incl`: embeds `C` as the morphisms with trivial backdoor.
+
+## Main statements
+
+* `Interaction.Open.Categorical.BdHom.equiv_iff_nonempty_iso`: (III.1) is isomorphism in the
+  hom-category. Hence `C_bd` is the quotient of coPara by its invertible 2-cells. A non-invertible
+  2-cell, such as discarding a leak, does not identify two morphisms;
+  `PolyFunTest/Interaction/Open/Categorical/BackdoorExamples.lean` checks this.
+* `Interaction.Open.Categorical.BdHom.id_comp_equiv`,
+  `Interaction.Open.Categorical.BdHom.comp_id_equiv`,
+  `Interaction.Open.Categorical.BdHom.comp_assoc_equiv`: the unit and associativity laws of
+  `BdHom.comp` hold up to (III.1), which gives the category laws of `BdCat`.
+
+## Implementation notes
 
 The monoidal product on `C_bd` collects the two backdoors with a braiding, and the paper uses it
 for the symmetric monoidal category of resources and secure emulations (Theorem III.11). Neither
 is formalized here. `PolyFun/Interaction/Open/Categorical/SecureEmulation.lean` builds the secure
 emulation judgment on these definitions.
+
+## References
+
+* Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26]; see `REFERENCES.md`.
+* Capucci, Gavranović, Hedges and Rischel [CGHR21]; see `REFERENCES.md`.
 -/
 
 public section

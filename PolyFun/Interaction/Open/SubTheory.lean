@@ -22,35 +22,40 @@ cost, or realizability. A bridge can instantiate `mem` with one of those
 notions after proving the required closure laws, as `realizableSubTheory` in
 `PolyFun/Interaction/Open/Realizability.lean` does for structural realizability.
 
-## Main definitions
-
-* `SubTheory T` bundles `mem` with closure under `map`, `par`, and `wire`.
-* `SubTheory.IsPlugClosed D` adds closure under `plug`. It is a separate class
-  rather than a field because a theory with strict plug/wire factorization
-  gets it for free (`isPlugClosed_of_hasPlugWireFactor`), while the concrete
-  process model — which has no such factorization — must earn it.
-* `SubTheory.IsStructural D` says `D` contains the structural generators, the
-  unit and the identity wires.
-* The standard `PartialOrder`, `OrderTop`, and `SemilatticeInf` API. `top` allows
-  everything, so every statement relativized to `top` is the unrelativized
-  statement. `inf` combines independent composition-closed restrictions.
-* `SubTheory.generated G` is the smallest sub-theory containing the generators
-  `G`, and `SubTheory.generated_le` is its induction principle.
-* `SubTheory.plugGenerated G` is the smallest plug-closed sub-theory containing
-  `G`, with induction principle `SubTheory.plugGenerated_le`.
-
-## Why the closure fields are the interesting part
-
 For any intended reading of `mem`, the closure fields state exactly what the
 formal object proves: membership survives `map`, `par`, and `wire`. Plug closure
 is an additional mixin. The abstraction does not itself justify a resource,
 efficiency, corruption, or realizability interpretation.
 
-`generated` and `generated_le` are the other half of the same idea. A protocol
-class defined by its generators is a `generated` sub-theory, so proving every
-member satisfies another sub-theory reduces to checking the generators.
+## Main definitions
 
-## Design notes
+* `Interaction.Open.SubTheory`: `mem` with closure under `map`, `par`, and `wire`.
+* `Interaction.Open.SubTheory.IsPlugClosed`: adds closure under `plug`.
+* `Interaction.Open.SubTheory.IsStructural`: `D` contains the structural generators, the unit
+  and the identity wires.
+* `Interaction.Open.SubTheory.top` and `Interaction.Open.SubTheory.inf`, with the standard
+  `PartialOrder`, `OrderTop`, and `SemilatticeInf` API. `top` allows everything: every
+  statement relativized to `top` is the unrelativized statement. `inf` combines independent
+  composition-closed restrictions.
+* `Interaction.Open.SubTheory.generated`: the smallest sub-theory containing the generators `G`.
+* `Interaction.Open.SubTheory.plugGenerated`: the smallest plug-closed sub-theory containing `G`.
+
+## Main statements
+
+* `Interaction.Open.SubTheory.generated_le`: the induction principle of `generated`. A protocol
+  class defined by its generators is a `generated` sub-theory. Proving that every member
+  satisfies another sub-theory therefore reduces to checking the generators.
+* `Interaction.Open.SubTheory.plugGenerated_le`: the induction principle of `plugGenerated`.
+* `Interaction.Open.SubTheory.isPlugClosed_of_hasPlugWireFactor`: in a theory with strict
+  plug/wire factorization every sub-theory is plug-closed.
+* `Interaction.Open.SubTheory.mem_close`: in a plug-closed sub-theory, closing an allowed system
+  against an allowed context gives an allowed closed system.
+
+## Implementation notes
+
+`SubTheory.IsPlugClosed` is a separate class rather than a field because a theory with strict
+plug/wire factorization gets it for free (`isPlugClosed_of_hasPlugWireFactor`), while the
+concrete process model, which has no such factorization, must prove it directly.
 
 `mem` is a `Prop`, not data, so relativized judgments remain proof-irrelevant.
 Resource witnesses belong inside the proposition or in a separate
@@ -122,8 +127,8 @@ This is a mixin rather than a `SubTheory` field for the same reason
 `Observation.RespectsPlugComm` is split out of
 `Observation.RespectsFactorization`: a theory whose `plug` factors through
 `wire` gets it for free (`isPlugClosed_of_hasPlugWireFactor`), whereas the
-process-backed `openTheory` — which instantiates only `OpenTheory.IsLawful`
-— has to prove it directly. Splitting lets each model declare exactly the
+process-backed `openTheory`, which instantiates only `OpenTheory.IsLawful`,
+has to prove it directly. Splitting lets each model declare exactly the
 strength it can honestly satisfy.
 -/
 class IsPlugClosed {T : OpenTheory.{u}} (D : SubTheory T) : Prop where

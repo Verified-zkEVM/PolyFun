@@ -28,8 +28,8 @@ trivially, recovering sampler-blind strong path equivalences unconditionally.
 
 Each law is one instance of the shapes in `OpenProcessSamplerCoherence`: after
 the normalization equalities push boundary adaptation into the injections, the
-composite injections of every leaf agree on both sides — everything is closed,
-so only activation survives — and the scheduler nodes are internal.
+composite injections of every leaf agree on both sides (everything is closed,
+and only activation survives), and the scheduler nodes are internal.
 
 `plug` commutation needs the scheduler to be `R`-fair: flipping the scheduler
 coin must be invisible to the relation family
@@ -40,7 +40,23 @@ left- or right-factored draw.
 The activation-equivalence laws in `OpenProcessModel` and
 `OpenProcessFactorization` keep their direct proofs rather than becoming
 corollaries: they hold for an arbitrary `m` with no `Monad` instance, while
-sampled paths — and hence this module — require `[Monad m] [LawfulMonad m]`.
+sampled paths (and hence this module) require `[Monad m] [LawfulMonad m]`.
+
+## Main statements
+
+* `Interaction.Open.openTheory_plug_comm_sampler_equiv`: plugging is commutative up to sampler
+  equivalence for an `R`-fair scheduler.
+* `Interaction.Open.openTheory_plug_par_left_sampler_equiv`,
+  `Interaction.Open.openTheory_plug_par_right_sampler_equiv`,
+  `Interaction.Open.openTheory_plug_wire_left_sampler_equiv`,
+  `Interaction.Open.openTheory_plug_wire_right_sampler_equiv`: the plug factorization laws up
+  to sampler equivalence, under the matching scheduler-transport hypothesis.
+* `Interaction.Open.openTheory_par_comm_sampler_equiv`,
+  `Interaction.Open.openTheory_par_assoc_sampler_equiv`,
+  `Interaction.Open.openTheory_wire_comm_sampler_equiv`: commutativity and associativity of
+  the open compositions up to sampler equivalence.
+* `Interaction.Open.openTheory_par_congr_left_sampler_equiv` and its siblings: the
+  compositions of `openTheory` preserve sampler equivalence in each argument.
 -/
 
 public section
@@ -130,7 +146,7 @@ theorem rightDraw_bind {m : Type w → Type w'} [Monad m] [LawfulMonad m]
   nestedDrawFactorRight_bind σ σ h
 
 /-! The deterministic identity-monad cases make the reassociation obstruction
-directly executable for downstream users. -/
+directly executable. -/
 
 @[simp] theorem sourceDraw_id_up_true :
     sourceDraw (m := Id) (ULift.up true : ULift.{w, 0} Bool) =
@@ -704,6 +720,7 @@ section Congruence
 
 open OpenNodeContext
 
+/-- Boundary adaptation preserves sampler equivalence. -/
 theorem openTheory_map_congr_sampler_equiv [Monad m] (R : MonadRelFamily m)
     {Δ₁ Δ₂ : PortBoundary}
     (φ : PortBoundary.Hom Δ₁ Δ₂) {W W' : OpenProcess.{u, v, w, w'} m Party Δ₁}
@@ -717,6 +734,7 @@ theorem openTheory_map_congr_sampler_equiv [Monad m] (R : MonadRelFamily m)
 
 variable [Monad m] [LawfulMonad m] (R : MonadRelFamily m) [R.IsBindCongr]
 
+/-- Parallel composition preserves sampler equivalence in its left argument. -/
 theorem openTheory_par_congr_left_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     {W₁ W₁' : OpenProcess.{u, v, w, w'} m Party Δ₁} (W₂ : OpenProcess.{u, v, w, w'} m Party Δ₂)
     (h : OpenProcessSamplerEquiv R W₁ W₁') :
@@ -727,6 +745,7 @@ theorem openTheory_par_congr_left_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_inlTensor Δ₁ Δ₂) (emitsAlong_inlTensor Δ₁ Δ₂) schedulerSampler h
 
+/-- Parallel composition preserves sampler equivalence in its right argument. -/
 theorem openTheory_par_congr_right_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     (W₁ : OpenProcess.{u, v, w, w'} m Party Δ₁) {W₂ W₂' : OpenProcess.{u, v, w, w'} m Party Δ₂}
     (h : OpenProcessSamplerEquiv R W₂ W₂') :
@@ -737,6 +756,7 @@ theorem openTheory_par_congr_right_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_inrTensor Δ₁ Δ₂) (emitsAlong_inrTensor Δ₁ Δ₂) schedulerSampler h
 
+/-- Wiring preserves sampler equivalence in its left argument. -/
 theorem openTheory_wire_congr_left_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
     {W₁ W₁' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ)}
     (W₂ : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))
@@ -748,6 +768,7 @@ theorem openTheory_wire_congr_left_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_wireLeft Δ₁ Γ Δ₂) (emitsAlong_wireLeft Δ₁ Γ Δ₂) schedulerSampler h
 
+/-- Wiring preserves sampler equivalence in its right argument. -/
 theorem openTheory_wire_congr_right_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
     (W₁ : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
     {W₂ W₂' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)}
@@ -759,6 +780,7 @@ theorem openTheory_wire_congr_right_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary
   exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_wireRight Δ₁ Γ Δ₂) (emitsAlong_wireRight Δ₁ Γ Δ₂) schedulerSampler h
 
+/-- Plugging preserves sampler equivalence in its open-system argument. -/
 theorem openTheory_plug_congr_left_sampler_equiv {Δ : PortBoundary}
     {W W' : OpenProcess.{u, v, w, w'} m Party Δ}
     (K : OpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ))
@@ -770,6 +792,7 @@ theorem openTheory_plug_congr_left_sampler_equiv {Δ : PortBoundary}
   exact OpenProcess.interleave_congr_left_samplerEquiv R W K
     (preservesActivation_close Δ) (emitsAlong_close Δ) schedulerSampler h
 
+/-- Plugging preserves sampler equivalence in its context argument. -/
 theorem openTheory_plug_congr_right_sampler_equiv {Δ : PortBoundary}
     (W : OpenProcess.{u, v, w, w'} m Party Δ)
     {K K' : OpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ)}

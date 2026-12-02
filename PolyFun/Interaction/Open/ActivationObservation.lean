@@ -20,16 +20,26 @@ activation-equivalence theorems of `OpenProcessModel` and
 
 This observation judges *coarse activation structure only*: silent scheduler
 steps may be absorbed, and packet identity, action identity, and `stepSampler`
-effects are invisible to it.  `Emulates real ideal (Observation.activation …)`
+effects are invisible to it. `Emulates real ideal (Observation.activation …)`
 therefore asserts that every closing context sees the same activation
-structure on both sides — a structural coherence statement, **not** a
-cryptographic security statement.  The three-relation separation recorded in
-`docs/guides/open-systems.md` continues to apply; a packet- and sampler-aware observation
+structure on both sides. It is a structural coherence statement, **not** a
+cryptographic security statement. The three-relation separation recorded in
+`docs/guides/open-systems.md` applies; a packet- and sampler-aware observation
 is a separate, stronger construction.
 
 Since `Observation.RespectsFactorization` holds, the entire `Emulates` /
 `EmulatesWithin` composition suite is available over `openTheory` at the
 activation level.
+
+## Main definitions
+
+* `Interaction.Open.Observation.activation`: activation equivalence as an observation on
+  `openTheory`.
+
+## Main statements
+
+* `Interaction.Open.Observation.respectsFactorization_activation`: the activation observation
+  respects plug commutation and plug/wire factorization.
 -/
 
 public section

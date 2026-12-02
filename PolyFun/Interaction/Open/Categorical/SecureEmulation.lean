@@ -19,31 +19,47 @@ over an arbitrary Mathlib monoidal category `C`, on the backdoored morphisms of
 `PolyFun/Interaction/Open/Categorical/Backdoor.lean`. A resource on `X` is a backdoored morphism
 `r : BdHom (𝟙_ C) X`, a representative of a morphism `I → X` of `C_bd` (Definition III.2).
 
-* `StateIndist C` is Definition III.3: an equivalence relation on the states `𝟙_ C ⟶ X` of each
-  object, closed under post-composition. The paper's second axiom, closure under the monoidal
-  product, follows from the first and transitivity (`StateIndist.rel_tensor`), so `StateIndist`
-  does not assume it. `StateIndist.eq` (equality) and `StateIndist.top` (everything related) show
-  that the structure is satisfiable.
-* `SecureEmulation E r s f` is Definition III.4: for every adversary `a` on the backdoors of the
-  real world, some simulator `b` on the backdoor of `s` makes the two worlds related, (III.5).
-  `IsSimulator E r s f sim` is the same condition for a named simulator family `sim`, and
-  `IsDummySimulator E r s f b` is the dummy-adversary condition (III.8) for a named `b`.
-* `IsDummySimulator.isSimulator` is Theorem III.7 (completeness of the dummy adversary), with the
-  simulator `b ≫ a` named in the statement; `IsSimulator.isDummySimulator` is its converse, at
-  `a = 𝟙`. `IsDummySimulator.of_retraction` is Corollary III.9.
-* `IsSimulator.congr` and `SecureEmulation.congr` are Proposition III.6: security depends only on
-  the classes of `r`, `s` and `f` under (III.1). `BdCat.SecureEmulation` is the resulting judgment
-  on morphisms of `C_bd`.
-* `IsDummySimulator.comp` is the sequential half of Theorem III.11: secure emulations compose, with
-  the paper's composite simulator. `isDummySimulator_id` shows the identity is secure.
-* `IsDummySimulator.uc_composition` is Theorem III.12 (categorical universal composition): if the
-  identity is a secure emulation `r → s`, then every `f` is a secure emulation `r → s.comp f`.
-* In the coPara reading (CGHR21), a dummy simulator `b` for `f : r → s` is a 2-cell
-  `s ⇒ r.comp f` up to `E`. `CoParaCell.isDummySimulator` gives one from an honest 2-cell, and
-  `secureEmulation_eq_iff_nonempty_cell` shows that at equality secure emulation is exactly the
-  existence of a 2-cell between representatives.
+## Main definitions
 
-Conventions: the real world `r.comp f` has backdoor `f.bd ⊗ r.bd`, the later backdoor first, as in
+* `Interaction.Open.Categorical.StateIndist`: Definition III.3, an equivalence relation on the
+  states `𝟙_ C ⟶ X` of each object, closed under post-composition. The paper's second axiom,
+  closure under the monoidal product, follows from the first and transitivity
+  (`StateIndist.rel_tensor`), and `StateIndist` does not assume it.
+  `Interaction.Open.Categorical.StateIndist.eq` (equality) and
+  `Interaction.Open.Categorical.StateIndist.top` (everything related) show that the structure is
+  satisfiable.
+* `Interaction.Open.Categorical.SecureEmulation`: Definition III.4. `SecureEmulation E r s f`
+  says that for every adversary `a` on the backdoors of the real world, some simulator `b` on the
+  backdoor of `s` makes the two worlds related, (III.5).
+* `Interaction.Open.Categorical.IsSimulator`: the same condition for a named simulator family.
+* `Interaction.Open.Categorical.IsDummySimulator`: the dummy-adversary condition (III.8) for a
+  named `b`.
+* `Interaction.Open.Categorical.BdCat.SecureEmulation`: the judgment on morphisms of `C_bd`.
+
+## Main statements
+
+* `Interaction.Open.Categorical.IsDummySimulator.isSimulator`: Theorem III.7 (completeness of
+  the dummy adversary), with the simulator `b ≫ a` named in the statement.
+  `Interaction.Open.Categorical.IsSimulator.isDummySimulator` is its converse, at `a = 𝟙`.
+* `Interaction.Open.Categorical.IsDummySimulator.of_retraction`: Corollary III.9.
+* `Interaction.Open.Categorical.IsSimulator.congr`,
+  `Interaction.Open.Categorical.SecureEmulation.congr`: Proposition III.6, security depends only
+  on the classes of `r`, `s` and `f` under (III.1).
+* `Interaction.Open.Categorical.IsDummySimulator.comp`: the sequential half of Theorem III.11,
+  secure emulations compose, with the paper's composite simulator.
+  `Interaction.Open.Categorical.isDummySimulator_id` shows the identity is secure.
+* `Interaction.Open.Categorical.IsDummySimulator.uc_composition`: Theorem III.12 (categorical
+  universal composition). If the identity is a secure emulation `r → s`, then every `f` is a
+  secure emulation `r → s.comp f`.
+* `Interaction.Open.Categorical.CoParaCell.isDummySimulator`,
+  `Interaction.Open.Categorical.secureEmulation_eq_iff_nonempty_cell`: in the coPara reading
+  ([CGHR21]), a dummy simulator `b` for `f : r → s` is a 2-cell `s ⇒ r.comp f` up to `E`. The
+  first gives one from an honest 2-cell, and the second shows that at equality secure emulation
+  is exactly the existence of a 2-cell between representatives.
+
+## Implementation notes
+
+The real world `r.comp f` has backdoor `f.bd ⊗ r.bd`, the later backdoor first, as in
 the paper, so the statements need associators and unitors but no braiding.
 
 Every theorem holds for every backdoored morphism `f`. The paper restricts protocols to a sub-SMC
@@ -54,6 +70,12 @@ monoidal category. Like the rest of `Interaction/Open/`, these judgments are str
 `StateIndist` is a parameter, and probability and efficiency belong to the instantiation. FKKKW26
 continues the categorical approach to composable cryptography of Broadbent–Karvonen [BK22],
 though, as the paper notes, neither theory is an instance of the other.
+
+## References
+
+* Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26]; see `REFERENCES.md`.
+* Capucci, Gavranović, Hedges and Rischel [CGHR21]; see `REFERENCES.md`.
+* Broadbent and Karvonen [BK22]; see `REFERENCES.md`.
 -/
 
 public section

@@ -19,22 +19,28 @@ activation-preserving context homs and silent scheduler nodes. The concrete
 process model specializes these comparisons to its boundary maps and wiring
 operations.
 
-* `isSilentStep_interleaveRouted_left_iff` / `_right_iff` characterize silence
-  of a composite step by silence of the scheduled component's step.
-* `interleave_assoc_activationEquiv`, `interleave_comm_activationEquiv`,
-  `interleave_rehome_activationEquiv`, and
-  `interleave_unit_left_activationEquiv` / `_right_` cover regrouping three
-  components, swapping two, changing the
-  homs and scheduler node of a fixed nesting, and absorbing a component all
-  of whose steps are silent.
-* `interleave_congr_left` / `_right` and `mapHom_congr` make activation
-  equivalence a congruence for interleaving and re-decoration, which is what
-  lets the shapes be chained through nested positions.
-
 Activation equivalence erases packets and samplers, so these are structural
 coherence facts. Sampler-aware strengthening lives separately. The silence
 lemmas cover arbitrary routes; the coherence and congruence theorems concern
 ordinary interleaving, where a step leaves the other component's state fixed.
+
+## Main statements
+
+* `Interaction.Open.OpenProcess.isSilentStep_interleaveRouted_left_iff`,
+  `Interaction.Open.OpenProcess.isSilentStep_interleaveRouted_right_iff`: silence of a
+  composite step is silence of the scheduled component's step.
+* `Interaction.Open.interleave_assoc_activationEquiv`,
+  `Interaction.Open.interleave_comm_activationEquiv`,
+  `Interaction.Open.interleave_rehome_activationEquiv`,
+  `Interaction.Open.interleave_unit_left_activationEquiv`,
+  `Interaction.Open.interleave_unit_right_activationEquiv`: regrouping three components,
+  swapping two, changing the homs and scheduler node of a fixed nesting, and absorbing a
+  component all of whose steps are silent.
+* `Interaction.Open.OpenProcess.interleave_congr_left`,
+  `Interaction.Open.OpenProcess.interleave_congr_right`,
+  `Interaction.Open.OpenProcess.mapHom_congr`: activation equivalence is a congruence for
+  interleaving and re-decoration, which is what lets the shapes be chained through nested
+  positions.
 -/
 
 public section

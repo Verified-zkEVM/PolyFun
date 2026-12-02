@@ -18,7 +18,7 @@ traced, and compact closed categories. These are concrete boundary-indexed
 laws; this module does not construct a Mathlib category or assert an
 equivalence with its categorical structures.
 
-## Operations
+An `OpenTheory` has four operations:
 
 * `map` adapts how an exposed boundary is presented.
 * `par` places two open systems side by side (tensor of boundaries).
@@ -26,48 +26,38 @@ equivalence with its categorical structures.
 * `plug` closes an open system against a matching context on the swapped
   boundary.
 
-## Class hierarchy
+## Main definitions
 
-Data classes (operations beyond the four primitives):
-
-* `HasUnit`: a distinguished `unit : Obj empty` (the monoidal unit).
-* `HasIdWire`: a coevaluation `idWire : ∀ Γ, Obj (swap Γ ⊗ Γ)`.
-
-Naturality (Prop classes):
-
-* `IsLawfulMap`: functoriality of `map` (identity and composition).
-* `IsLawfulPar`/`IsLawfulWire`/`IsLawfulPlug`: naturality of each combinator
-  with respect to boundary adaptation.
-* `IsLawful`: bundles all naturality laws.
-
-Symmetric monoidal coherence:
-
-* `IsMonoidal` (extends `IsLawful`, `HasUnit`): associativity, commutativity
-  (braiding), and left/right unit laws for `par`.
-
-Binary wiring algebra:
-
-* `IsTraced` (extends `IsMonoidal`): wire associativity, par-superposition,
-  and wire commutativity.
-
-Compact closure (snake / zig-zag):
-
-* `IsCompactClosed` (extends `IsTraced`, `HasIdWire`): left and right zig-zag
-  identities `wire_idWire`/`wire_idWire_right` and `unit_eq` identifying the
+* `Interaction.Open.OpenTheory`: the boundary-indexed algebra of open systems.
+* `Interaction.Open.OpenTheory.HasUnit`: a distinguished `unit : Obj empty` (the monoidal unit).
+* `Interaction.Open.OpenTheory.HasIdWire`: a coevaluation `idWire : ∀ Γ, Obj (swap Γ ⊗ Γ)`.
+* `Interaction.Open.OpenTheory.IsLawfulMap`: functoriality of `map` (identity and composition).
+* `Interaction.Open.OpenTheory.IsLawfulPar`, `Interaction.Open.OpenTheory.IsLawfulWire`,
+  `Interaction.Open.OpenTheory.IsLawfulPlug`: naturality of each combinator with respect to
+  boundary adaptation.
+* `Interaction.Open.OpenTheory.IsLawful`: bundles all naturality laws.
+* `Interaction.Open.OpenTheory.IsMonoidal` (extends `IsLawful`, `HasUnit`): associativity,
+  commutativity (braiding), and left/right unit laws for `par`.
+* `Interaction.Open.OpenTheory.IsTraced` (extends `IsMonoidal`): wire associativity,
+  par-superposition, and wire commutativity.
+* `Interaction.Open.OpenTheory.IsCompactClosed` (extends `IsTraced`, `HasIdWire`): left and
+  right zig-zag identities `wire_idWire`/`wire_idWire_right` and `unit_eq` identifying the
   monoidal unit with the trivial coevaluation.
-
-Plug factorization:
-
-* `HasPlugWireFactor` (extends `IsCompactClosed`): `plug` derivable from
-  `wire` via the unit, and the two factorization laws relating closure of
+* `Interaction.Open.OpenTheory.HasPlugWireFactor` (extends `IsCompactClosed`): `plug`
+  derivable from `wire` via the unit, and the two factorization laws relating closure of
   parallel and wired composites to closure of one component.
+
+## Implementation notes
+
+`HasUnit` and `HasIdWire` are data classes; the other classes are `Prop`-valued. The theorems
+in the `Laws` section restate the class fields with the class as an instance argument.
 
 The chain `IsMonoidal → IsTraced → IsCompactClosed → HasPlugWireFactor` lets
 each model declare exactly the strength it can honestly satisfy. The free
 models (`Expr.theory`, `Interp.theory`) instantiate the entire chain. The
-process-backed `openTheory` in `OpenProcessModel.lean` instantiates only
-`IsLawful`; its monoidal coherence and snake equations hold up to
-`OpenProcessActivationEquiv`, not strict equality.
+process-backed `openTheory` in `OpenProcessModel.lean` instantiates `IsLawful`,
+`HasUnit` and `HasIdWire` but none of the stronger classes; its monoidal coherence and
+snake equations hold up to `OpenProcessActivationEquiv`, not strict equality.
 -/
 
 public section
@@ -143,9 +133,9 @@ structure OpenTheory where
   boundary `swap Γ ⊗ Δ₂`, then `wire` connects the shared middle boundary `Γ`
   internally and leaves only the outer boundaries `Δ₁` and `Δ₂` exposed.
 
-  This is the first local composition primitive beyond plain parallel
-  juxtaposition. It is the right operation for assembling open systems
-  incrementally without forcing immediate total closure.
+  This is a local composition primitive beyond plain parallel juxtaposition.
+  It is the right operation for assembling open systems incrementally without
+  forcing immediate total closure.
   -/
   wire :
     {Δ₁ Γ Δ₂ : PortBoundary} →
@@ -161,8 +151,7 @@ structure OpenTheory where
   closed result of connecting those two boundaries together.
 
   This is the minimal closure operation needed for UC-style contextual
-  comparison. More general partial internalization operations can be added
-  later if they are genuinely needed.
+  comparison.
   -/
   plug :
     {Δ : PortBoundary} →
@@ -204,8 +193,8 @@ class HasIdWire (T : Open.OpenTheory.{u}) where
 /--
 `IsLawfulMap T` states that boundary adaptation in `T` behaves functorially.
 
-This is the first law layer for `OpenTheory`, and the one we can state without
-committing to any further monoidal/coherence structure on boundaries.
+It is the base of the law hierarchy and needs no monoidal or coherence
+structure on boundaries.
 -/
 class IsLawfulMap (T : Open.OpenTheory.{u}) : Prop where
   /--
@@ -230,9 +219,9 @@ class IsLawfulMap (T : Open.OpenTheory.{u}) : Prop where
 `IsLawfulPar T` states that parallel composition in `T` is natural with
 respect to boundary adaptation.
 
-This is the first structural law for `par` that does not require introducing a
-separate theory of boundary isomorphisms. The associativity and unit laws
-transport along boundary equivalences and are fields of `OpenTheory.IsMonoidal`.
+This law needs no separate theory of boundary isomorphisms. The associativity
+and unit laws transport along boundary equivalences and are fields of
+`OpenTheory.IsMonoidal`.
 -/
 class IsLawfulPar (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
   /--
@@ -252,20 +241,19 @@ class IsLawfulPar (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
 `IsLawfulWire T` states that partial wiring in `T` is natural with respect to
 boundary adaptation.
 
-This is the first law for local composition: adapting the still-exposed
-left/right outer boundaries can be pushed inside a `wire`.
+Adapting the still-exposed left/right outer boundaries can be pushed inside a
+`wire`.
 
-Transporting the shared middle boundary itself is a subtler question because
-`PortBoundary.Hom.swap` is contravariant. The corresponding law should be
-stated later using boundary equivalences or a more symmetric vocabulary.
+The law does not transport the shared middle boundary, because
+`PortBoundary.Hom.swap` is contravariant.
 -/
 class IsLawfulWire (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
   /--
   Partial wiring is natural in its still-exposed outer boundaries.
 
-  The shared middle boundary is held fixed in this first law layer. That keeps
-  the statement well aligned with the variance of `PortBoundary.Hom` while
-  still capturing the most important structural behavior of `wire`.
+  The shared middle boundary is held fixed. That keeps the statement aligned
+  with the variance of `PortBoundary.Hom` while still capturing the main
+  structural behavior of `wire`.
   -/
   map_wire :
     ∀ {Δ₁ Δ₁' Γ Δ₂ Δ₂' : PortBoundary}
@@ -286,8 +274,8 @@ class IsLawfulWire (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
 `IsLawfulPlug T` states that plugging in `T` is natural with respect to
 boundary adaptation.
 
-This is the first structural law for `plug`: adapting the open side before
-closure is equivalent to adapting the matching plug on the swapped boundary.
+Adapting the open side before closure is equivalent to adapting the matching
+plug on the swapped boundary.
 -/
 class IsLawfulPlug (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
   /--
@@ -303,9 +291,7 @@ class IsLawfulPlug (T : Open.OpenTheory.{u}) : Prop extends IsLawfulMap T where
           T.plug W (T.map (PortBoundary.Hom.swap f) K)
 
 /--
-`IsLawful T` is the first bundled law package for an open-composition theory.
-
-At this stage it only records:
+`IsLawful T` bundles the naturality laws of an open-composition theory:
 
 * functoriality of `map`,
 * naturality of `par`, and
@@ -634,10 +620,9 @@ theorem map_wire [IsLawfulWire T] {Δ₁ Δ₁' Γ Δ₂ Δ₂' : PortBoundary}
 Partial wiring is natural with respect to boundary equivalences on the still
 exposed outer boundaries.
 
-As in `map_wire`, the shared middle boundary is held fixed in this first law
-layer. The point is that canonical reassociation or symmetry on the outer
-interfaces can already be pushed through `wire` without enlarging the
-primitive kernel of `OpenTheory`.
+As in `map_wire`, the shared middle boundary is held fixed. Canonical
+reassociation or symmetry on the outer interfaces can be pushed through `wire`
+without enlarging the primitive kernel of `OpenTheory`.
 -/
 theorem mapEquiv_wire [IsLawfulWire T] {Δ₁ Δ₁' Γ Δ₂ Δ₂' : PortBoundary}
     (e₁ : PortBoundary.Equiv Δ₁ Δ₁') (e₂ : PortBoundary.Equiv Δ₂ Δ₂')
