@@ -11,30 +11,34 @@ public import PolyFun.PFunctor.Free.Code
 /-!
 # Heterogeneous relational lifts along relations between codes
 
-The heterogeneous lift `HFreeRel S R` relates the free monads of two polynomial functors `P` and
-`Q` along a signature relation `S : SigRel P Q`, a relation between positions and a relation
-between directions: two nodes are related when their positions are related and their
-continuations are related at related directions. A relation `OpRel o₁ o₂` between two operation
-codes of the same shape relates their fields by relations `S₁ → S₂ → Prop` and their direction
-types by a relation; a relation `CodeRel c₁ c₂` between two codes relates their operations one
-by one, and gives the signature relation `CodeRel.toSigRel` between their polynomial functors.
+The heterogeneous lift `PFunctor.HFreeRel S R` relates the free monads of two polynomial
+functors `P` and `Q` along a signature relation `S : SigRel P Q`, which is a relation between
+positions and a relation between directions at each pair of positions. Two return nodes are
+related when their results satisfy `R`. Two calls are related when their positions are related
+and their continuations are related at every pair of related directions. A relation `OpRel o₁ o₂`
+between two operation codes of the same shape relates their fields by relations `S₁ → S₂ → Prop`
+and their direction types by a relation. A relation `CodeRel c₁ c₂` between two codes relates
+their operations one by one, and gives the signature relation `CodeRel.toSigRel` between their
+polynomial functors. Codes and the homogeneous lift `PFunctor.FreeRel` are defined in
+`PolyFun/PFunctor/Free/Code.lean`.
 
 ## Main definitions
 
-* `SigRel`, `HFreeRel` — signature relations and the heterogeneous lift;
-* `OpRel`, `CodeRel`, `CodeRel.toSigRel`, `Code.HRel` — relations between codes of the same
-  shape and the lift along them.
+- `PFunctor.SigRel`, `PFunctor.HFreeRel`: signature relations and the heterogeneous lift.
+- `PFunctor.OpRel`, `PFunctor.CodeRel`, `PFunctor.CodeRel.toSigRel`, `PFunctor.Code.HRel`:
+  relations between codes of the same shape, and the lift along them.
 
-## Main results
+## Main statements
 
-* `hFreeRel_iff_freeRel` — over an identity signature relation the heterogeneous lift is
-  `FreeRel`;
-* `HFreeRel.mono`, `HFreeRel.bind` — monotonicity and compatibility with bind;
-* `hFreeRel_pure_iff`, `hFreeRel_liftBind_iff`, `not_hFreeRel_pure_liftBind`,
-  `not_hFreeRel_liftBind_pure` — inversion at two leaves, at two nodes, and at a leaf and a node,
-  the heterogeneous forms of `freeRel_pure_iff` and `freeRel_liftBind_iff`;
-* `CodeRel.refl_isId`, `Code.hRel_refl_iff` — the reflexive relation of a code is an identity
-  signature relation, and the lift along it is `Code.Rel`.
+- `PFunctor.hFreeRel_iff_freeRel`: over an identity signature relation, the heterogeneous lift is
+  `PFunctor.FreeRel`.
+- `PFunctor.HFreeRel.mono`, `PFunctor.HFreeRel.bind`: monotonicity and compatibility with bind.
+- `PFunctor.hFreeRel_pure_iff`, `PFunctor.hFreeRel_liftBind_iff`,
+  `PFunctor.not_hFreeRel_pure_liftBind`, `PFunctor.not_hFreeRel_liftBind_pure`: inversion at two
+  leaves, at two nodes, and at a leaf and a node. These are the heterogeneous forms of
+  `PFunctor.freeRel_pure_iff` and `PFunctor.freeRel_liftBind_iff`.
+- `PFunctor.CodeRel.refl_isId`, `PFunctor.Code.hRel_refl_iff`: the reflexive relation of a code
+  is an identity signature relation, and the lift along it is `PFunctor.Code.Rel`.
 -/
 
 @[expose] public section

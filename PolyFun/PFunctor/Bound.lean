@@ -8,13 +8,14 @@ module
 public import PolyFun.PFunctor.Free.Basic
 
 /-!
-# Roll Bounds for the Free Monad of a Polynomial Functor
+# Roll bounds for the free monad of a polynomial functor
 
-`IsRollBound x budget canRoll cost` checks a budget at each operation in a free program.
-At `liftBind a r` the current budget `b` must admit the call (`canRoll a b`), and each
-continuation `r y` must satisfy the bound at the updated budget `cost a b`. A `pure` leaf
-accepts any budget. The budget type and update are arbitrary. `IsTotalRollBound x n`
-counts calls by spending one unit of a natural-number budget at each operation.
+A roll is one call of a free program, a `liftBind` node. A roll bound checks a budget at every
+roll. `PFunctor.FreeM.IsRollBound x budget canRoll cost` says that at each roll `liftBind a r`
+the current budget `b` admits the call (`canRoll a b`), and each continuation `r y` satisfies the
+bound at the updated budget `cost a b`. A `pure` leaf accepts any budget. The budget type and
+update are arbitrary. `PFunctor.FreeM.IsTotalRollBound x n` counts calls: it spends one unit of
+a natural-number budget at each roll.
 
 A lens transports a bound to the relabelled program (`IsRollBound.mapLens`). Each target
 answer selects a source continuation. If every source answer can be selected this way,
@@ -26,9 +27,27 @@ and under the binds of the error-handling transformers `ExceptT ε (FreeM P)` an
 `OptionT (FreeM P)`, whose early exits perform no roll (`isTotalRollBound_exceptT_bind`,
 `isTotalRollBound_optionT_bind`).
 
-`ProgramProgress` requires every reachable query to have an answer. At a query with an empty
-answer type, the roll bound still checks admission for the query itself. Only the condition on
-its continuations is vacuous.
+`PFunctor.FreeM.ProgramProgress` requires every reachable query to have an answer. At a query
+with an empty answer type, the roll bound still checks admission for the query itself. Only the
+condition on its continuations is vacuous.
+
+## Main definitions
+
+- `PFunctor.FreeM.IsRollBound`: every call is admitted by the budget, updated call by call.
+- `PFunctor.FreeM.IsTotalRollBound`: at most `n` calls along every branch.
+- `PFunctor.FreeM.ProgramProgress`: every reachable call has at least one answer.
+
+## Main statements
+
+- `PFunctor.FreeM.isRollBound_bind`: bounds compose under bind if combining budgets preserves
+  admission and commutes with the update.
+- `PFunctor.FreeM.isTotalRollBound_bind`: total bounds add under bind.
+- `PFunctor.FreeM.IsRollBound.prod`: combine two bounds into a product budget.
+- `PFunctor.FreeM.IsRollBound.pi`: combine a family of bounds into a family budget.
+- `PFunctor.FreeM.isRollBound_mapLens_iff`: relabelling preserves and reflects the bound with
+  the admission test and update pulled back to the source, if the lens reaches every source answer.
+- `PFunctor.FreeM.isTotalRollBound_exceptT_bind`: total bounds add under the bind of `ExceptT`.
+- `PFunctor.FreeM.isTotalRollBound_optionT_bind`: total bounds add under the bind of `OptionT`.
 -/
 
 @[expose] public section
@@ -40,7 +59,9 @@ namespace PFunctor.FreeM
 variable {P : PFunctor.{uA, uB}} {α β : Type v} {B : Type*}
 
 /-- Every call `a` in the program satisfies `canRoll a b` at its current budget `b`, and
-each answer continues with budget `cost a b`. A leaf accepts any budget. -/
+each answer continues with budget `cost a b`. A leaf accepts any budget. A call whose answer
+type is empty is still checked by `canRoll`, and the condition on its continuations holds
+vacuously. -/
 def IsRollBound (oa : FreeM P α) (budget : B)
     (canRoll : P.A → B → Prop) (cost : P.A → B → B) : Prop :=
   FreeM.rec (motive := fun _ => B → Prop)
@@ -126,11 +147,11 @@ lemma isRollBound_congr
 
 /-- Project an `IsRollBound` along a budget projection `proj : B → B'`.
 
-If the source bound at budget `b` validates rolls at every step, the projected
-bound at `proj b` is also validated, provided:
-* `h_can`  — whenever a step is allowed in the source (`canRoll a b'`), it is
-  allowed in the projection (`canRoll' a (proj b')`);
-* `h_cost` — the projection commutes with the cost step on the allowed branch
+If the source bound at budget `b` admits every roll, the projected bound at `proj b` also
+admits every roll, provided that:
+* `h_can`: whenever the source admits a step (`canRoll a b'`), the projection admits it
+  (`canRoll' a (proj b')`);
+* `h_cost`: the projection commutes with the cost step on an admitted step
   (`proj (cost a b') = cost' a (proj b')`). -/
 lemma IsRollBound.proj
     {B' : Type*} (proj : B → B')
@@ -184,15 +205,15 @@ lemma IsRollBound.pi {ι : Type*} {Bι : ι → Type*} {oa : FreeM P α} {b : �
   | pure _ => trivial
   | lift_bind a r ih => exact ⟨fun i => (h i).1, fun y => ih y fun i => (h i).2 y⟩
 
-/-- Generic bind composition for `IsRollBound` parameterised by an arbitrary
-budget type `B` and a binary `combine` operation on it.
+/-- Roll bounds compose under `FreeM.bind`, for any budget type `B` with an operation
+`combine`. If `oa` satisfies the bound at `b₁` and every continuation `ob x` satisfies it at
+`b₂`, then `FreeM.bind oa ob` satisfies it at `combine b₁ b₂`, provided that:
+* `h_can`: combining a budget that admits a roll with any budget, on either side, still admits
+  the roll;
+* `h_cost`: on a budget that admits the roll, `cost` commutes with `combine` on the left and on
+  the right.
 
-The two side conditions are universally quantified so they survive recursion
-under `generalizing b₁`:
-* `h_can` — extending any validated budget on either side via `combine` keeps
-  the roll valid;
-* `h_cost` — `cost` distributes left and right over `combine` on validated
-  budgets. -/
+Both conditions quantify over all budgets, because the budgets change along the run. -/
 lemma isRollBound_bind {γ : Type w} {oa : FreeM P α} {ob : α → FreeM P γ}
     {canRoll : P.A → B → Prop} {cost : P.A → B → B}
     (combine : B → B → B) {b₁ b₂ : B}
@@ -219,8 +240,9 @@ lemma isRollBound_bind {γ : Type w} {oa : FreeM P α} {ob : α → FreeM P γ}
       rw [(h_cost a b₁ b₂ b₁ h₁.1).2]
       exact hrec
 
-/-- Forward-direction `seq` analogue of `isRollBound_bind`. Reduces to the
-bind case via `seq_eq_bind_map` plus `isRollBound_map_iff`. -/
+/-- Roll bounds compose under `<*>`: if `og` satisfies the bound at `b₁` and `oa` satisfies it
+at `b₂`, then `og <*> oa` satisfies it at `combine b₁ b₂`, under the side conditions of
+`isRollBound_bind`. -/
 lemma isRollBound_seq {og : FreeM P (α → β)} {oa : FreeM P α}
     {canRoll : P.A → B → Prop} {cost : P.A → B → B}
     (combine : B → B → B) {b₁ b₂ : B}
@@ -240,7 +262,7 @@ lemma isRollBound_seq {og : FreeM P (α → β)} {oa : FreeM P α}
 
 /-- A total roll bound: `oa` encounters at most `n` `FreeM.liftBind` constructors
 along every branch. Each roll consumes one unit of a natural-number budget,
-independently of its position. -/
+independently of its position. A call whose answer type is empty also consumes a unit. -/
 def IsTotalRollBound (oa : FreeM P α) (n : ℕ) : Prop :=
   IsRollBound oa n (fun _ b => 0 < b) (fun _ b => b - 1)
 
@@ -284,9 +306,9 @@ lemma IsTotalRollBound.mono {oa : FreeM P α} {n₁ n₂ : ℕ}
       exact ⟨Nat.lt_of_lt_of_le h.1 hle,
         fun y => ih y (h.2 y) (Nat.sub_le_sub_right hle 1)⟩
 
-/-- Total roll bounds add under monadic sequencing. This uses the named
-`FreeM.bind`, whose result may live in an independent universe; in the
-homogeneous specialization it is definitionally the typeclass bind. -/
+/-- Total roll bounds add under monadic sequencing. The statement uses `FreeM.bind`, whose
+result may live in another universe. When the universes agree, `FreeM.bind` is definitionally
+the bind of the `Monad` instance. -/
 lemma isTotalRollBound_bind {γ : Type w} {oa : FreeM P α}
     {ob : α → FreeM P γ} {n₁ n₂ : ℕ} (h₁ : IsTotalRollBound oa n₁)
     (h₂ : ∀ x, IsTotalRollBound (ob x) n₂) :
