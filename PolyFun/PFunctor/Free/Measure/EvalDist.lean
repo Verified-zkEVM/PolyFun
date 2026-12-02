@@ -10,11 +10,35 @@ public import PolyFun.Control.Monad.Measure.Lossless
 public import PolyFun.PFunctor.Free.Measure
 
 /-!
-# Measure semantics of polynomial free programs
+# The `EvalDistSemantics` instances of free programs
 
-`PFunctor.FreeM.denote` interprets a free program as a Mathlib `Measure` under the per-operation
-answer measures of `PFunctor.AnswerMeasure`. This module makes that fold the `EvalDistSemantics`
-of `PFunctor.FreeM P`, so `evalDist`, `prEvent` and `prFail` read it.
+`PFunctor.FreeM.denote`, defined in `PolyFun/PFunctor/Free/Measure.lean`, interprets a free program
+as a Mathlib `Measure` under the per-operation answer measures of `PFunctor.AnswerMeasure`. This
+file makes that fold the `EvalDistSemantics` of `PFunctor.FreeM P`. The generic probability
+notions `evalDist`, `prEvent` and `prFail` then read a free program through it, and
+`PFunctor.FreeM.evalDist_eq_denote` states that `evalDist` is `denote`.
+
+The pure law holds for arbitrary answer spaces. Over discrete answer spaces the semantics is
+lawful (it satisfies the Giry monad laws) and lossless (every program denotes a probability
+measure).
+
+## Main definitions
+
+* `PFunctor.FreeM.instEvalDistSemanticsFreeM`: the measure semantics of free programs.
+* `PFunctor.FreeM.instLawfulPureEvalDistSemanticsFreeM`: `pure` denotes a Dirac measure.
+* `PFunctor.FreeM.instLawfulEvalDistSemanticsFreeM`,
+  `PFunctor.FreeM.instLosslessEvalDistSemanticsFreeM`: the Giry monad laws and total mass one,
+  over discrete answers.
+
+## Main statements
+
+* `PFunctor.FreeM.evalDist_eq_denote`: `evalDist` is the measure fold `denote`.
+* `PFunctor.FreeM.evalDist_lift`: one call denotes its answer measure.
+* `PFunctor.FreeM.evalDist_liftBind`, `PFunctor.FreeM.lintegral_evalDist_liftBind`: a call with an
+  almost everywhere measurable continuation denotes Giry bind, and integrals against it follow the
+  tower law, for continuous answers as well.
+
+## Implementation notes
 
 The instances name the universe of the results, `FreeM.{w, uA, u} P`, independently of the
 universes of the operations and answers. A program over answers in `Type 1` therefore has a
@@ -24,9 +48,6 @@ mix `prEvent` at two universes can fail to unify.
 
 The instances have priority 20, below the default, which lets an instance for a monad that
 unfolds to `FreeM` take precedence over the generic fold.
-
-The pure law holds for arbitrary answer spaces. Over discrete answer spaces the semantics is
-lawful and lossless.
 -/
 
 @[expose] public section
@@ -42,14 +63,15 @@ namespace FreeM
 variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasure]
   {α : Type w}
 
-/-- The direct free-monad fold supplies measure semantics for a measure-valued specification. -/
+/-- The measure semantics of free programs: `evalDist` is the measure fold `denote` under the
+answer measures of `PFunctor.AnswerMeasure`. -/
 noncomputable instance (priority := 20) instEvalDistSemanticsFreeM :
     EvalDistSemantics (FreeM.{w, uA, u} P) where
   denote := denote
   apply_univ_le_one := denote_apply_univ_le_one
 
 /-- The direct free-monad measure fold preserves pure without any discreteness assumption on
-oracle answers. -/
+the answer types. -/
 noncomputable instance (priority := 20) instLawfulPureEvalDistSemanticsFreeM :
     LawfulPureEvalDistSemantics (FreeM.{w, uA, u} P) where
   denote_pure := denote_pure

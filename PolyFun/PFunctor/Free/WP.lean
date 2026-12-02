@@ -10,10 +10,12 @@ public import PolyFun.PFunctor.Handler
 public import PolyFun.Control.Monad.Algebra
 
 /-!
-# Weakest Preconditions Over the Free Monad
+# Weakest preconditions over the free monad
 
-This file provides the extrinsic verification-condition substrate for `FreeM P`,
-in two coupled layers:
+This file reasons about a free program `x : FreeM P α` without fixing a handler for its
+operations. A specification states what one call to each operation guarantees, and folding it
+over the program tree gives the weakest precondition of a postcondition. The file has two
+connected layers:
 
 * **Syntactic wp.** An `OpSpec P l` assigns each operation `a : P.A` a predicate
   transformer `(P.B a → l) → l` over an ordered carrier `l`, saying what one call
@@ -22,10 +24,10 @@ in two coupled layers:
   postcondition handling values (`wpFold_eq_foldFreeM`). A spec below a monotone spec at every
   call folds below it (`wpFold_le_wpFold_of_le`). Every monotone spec induces an
   ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program with a mapped output
-  is the fold (`toMAlgOrdered_μ_bind_pure`); `PolyFun.PFunctor.Free.WP.Upstream` installs it as
+  is the fold (`toMAlgOrdered_μ_bind_pure`). `PolyFun.PFunctor.Free.WP.Upstream` builds from it
   the exact core interpretation `OpSpec.toWPMonad`. The algebra's carrier shares the universe of
-  the program's values. `OpSpec.ulift` reads a spec over `ULift l` (`wpFold_ulift`), so a reading
-  valued in a small universe induces an algebra at every result universe.
+  the program's values. `OpSpec.ulift` reads a spec over `ULift l` (`wpFold_ulift`). In this way
+  a reading valued in a small universe induces an algebra at every result universe.
 
 * **Semantic wp.** The weakest precondition of the program *interpreted* through a handler
   `s : Handler m P` is core's `wp` of `x.liftM s`; `PolyFun.PFunctor.Free.WP.Upstream` states the
@@ -42,8 +44,30 @@ The canonical `Prop`-carrier specs `OpSpec.demonic` ("every response") and
 `OpSpec.angelic` ("some response") recover the support-based judgments of
 `PolyFun.PFunctor.Free.Support`: `wpFold_demonic_iff_allOutputs` and
 `wpFold_angelic_iff_someOutput` identify their folds with `AllOutputs` and
-`SomeOutput`, so trivial-precondition ("always" / "never") triples and the
-syntactic wp theory agree.
+`SomeOutput`. The "always" and "never" judgments of the support therefore agree with the folds.
+
+## Main definitions
+
+* `PFunctor.OpSpec P l`: a specification of each operation of `P` as a predicate transformer
+  over the carrier `l`.
+* `PFunctor.OpSpec.demonic`, `PFunctor.OpSpec.angelic`: the specs on `Prop` that ask the
+  continuation to hold at every answer, or at some answer.
+* `PFunctor.FreeM.wpFold Φ`: the fold of the spec `Φ` over a program, its weakest precondition.
+* `PFunctor.FreeM.reachableUnder`, `PFunctor.FreeM.LeavesSatisfyUnder`: the outputs reachable
+  through admitted answers, and the predicate that all of them satisfy a condition.
+* `PFunctor.OpSpec.pullback`: the spec of `P` obtained from a spec of `Q` through a handler that
+  implements each operation of `P` by a free `Q`-program.
+* `PFunctor.OpSpec.toMAlgOrdered`: the ordered monad algebra of a monotone spec.
+
+## Main statements
+
+* `PFunctor.FreeM.wpFold_eq_foldFreeM`: `wpFold` is CSLib's fold `FreeM.foldFreeM`.
+* `PFunctor.FreeM.wpFold_le_wpFold_of_le`: a spec below a monotone spec folds below it.
+* `PFunctor.FreeM.wpFold_liftM`: folding over a substituted program is folding the pullback.
+* `PFunctor.FreeM.wpFold_mapLens`: folding over a program relabelled along a lens is folding
+  the spec read through the lens.
+* `PFunctor.FreeM.wpFold_demonic_iff_allOutputs`, `PFunctor.FreeM.wpFold_angelic_iff_someOutput`:
+  the demonic and angelic folds are the support judgments `AllOutputs` and `SomeOutput`.
 -/
 
 @[expose] public section
@@ -572,7 +596,7 @@ preserves its admitted-response leaf contract.
 
 Unlike the map and bind laws above, the program result type shares the source
 interface's direction universe. This is exactly the homogeneous result
-constraint of the upstream `FreeM.liftM`; the target interface's position and
+constraint of CSLib's `FreeM.liftM`; the target interface's position and
 direction universes remain independent. -/
 theorem leavesSatisfyUnder_liftM
     (handler : (position : P.A) → FreeM Q (P.B position))

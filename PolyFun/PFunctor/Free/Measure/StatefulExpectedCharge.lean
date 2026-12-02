@@ -13,10 +13,38 @@ public import PolyFun.PFunctor.Handler.Stateful.Link
 /-!
 # Stateful expected charges
 
-A call incurs its charge in the incoming state and then samples an answer and a successor state
-jointly. A fold with measurable terminal postcost splits into the charge incurred by the program
-and the integral of the postcost against its result-and-state kernel. The first summand includes
-work on branches on which the kernel subsequently loses mass.
+This file measures the expected cost of a program whose calls are answered by a kernel handler
+with state (`PFunctor.KernelHandler`). A call incurs its charge in the incoming state and then
+samples an answer and a successor state jointly. The postcost is the postcondition `post` on the
+final result and state, read as a cost paid at the end of the run. A fold with a measurable
+postcost splits into the charge incurred by the program and the integral of the postcost against
+its result-and-state kernel. The first summand includes work on branches on which the kernel
+subsequently loses mass.
+
+The second half of the file runs a program through a stateful handler into a target program with
+answer measures. It bounds the expected charge of the result by the stateful expected charge of
+the source program, with each call charged the expected cost of its implementation.
+
+## Main definitions
+
+* `PFunctor.OpSpec.statefulExpectedCharge K c`: the spec that charges `c a s` for a call at `a`
+  in state `s` and integrates the continuation against the kernel `K a s`.
+* `PFunctor.Handler.Stateful.expectedCharge`: the exact expected charge of one implementation of
+  a call, as a function of the private state.
+* `PFunctor.Handler.Stateful.toKernelHandler`: the kernel handler given by the result-and-state
+  law of each implementation.
+
+## Main statements
+
+* `PFunctor.FreeM.wpFold_statefulExpectedCharge_eq_add_lintegral`: the fold equals the charge
+  incurred plus the integral of the postcost against `PFunctor.FreeM.runKernel`.
+* `PFunctor.FreeM.wpFold_statefulExpectedCharge_le_of_potential`: a potential argument bounds
+  the fold with one charge by the fold with another.
+* `PFunctor.FreeM.measureFold_run_eq_runKernel`: running through a stateful handler preserves
+  the joint law of result and state.
+* `PFunctor.FreeM.wpFold_expectedCharge_run`, `PFunctor.FreeM.wpFold_expectedCharge_run_le`:
+  the expected charge of the run equals, or is bounded by, the stateful expected charge of the
+  source program.
 -/
 
 public section
@@ -65,8 +93,9 @@ theorem measurable_wpFold_statefulExpectedCharge (hc : ∀ a, Measurable (c a)) 
     exact (hc a).add
       (Measurable.lintegral_kernel (κ := K a) (measurable_from_prod_countable_right ih))
 
-/-- Expected cost-to-go is the sum of incurred expected cost and the value of the terminal
-observation under the whole-program kernel. -/
+/-- For a measurable postcost `post` on the final result and state, the stateful expected-charge
+fold of `x` is the fold with zero postcost (the expected charge incurred by `x`) plus the
+integral of `post` against the run kernel `runKernel K x s`. -/
 theorem wpFold_statefulExpectedCharge_eq_add_lintegral [MeasurableSpace α]
     (x : FreeM P α) {post : α × S → ℝ≥0∞}
     (hpost : Measurable post) (s : S) :
@@ -88,9 +117,12 @@ section Potential
 
 variable (K : KernelHandler P S) (c : P.A → S → ℝ≥0∞) {α : Type v}
 
-/-- Amortized transfer on reachable states. A local charge may use some of the incoming
-potential. The integral accounts for the potential retained upon return, including when the
-answer kernel is subprobabilistic. -/
+/-- A potential argument on reachable states. Let the invariant `I` be preserved by every call
+almost surely, and let `V` be a measurable potential. Assume that in every state satisfying `I`,
+the charge `d a s` plus the expected potential after the call is at most `c a s + V s`. Then the
+fold with charge `d` and postcost `post + V` is at most the fold with charge `c` and postcost
+`post`, plus `V s`. A local charge may use some of the incoming potential. The integral accounts
+for the potential retained upon return, including when the answer kernel is subprobabilistic. -/
 theorem wpFold_statefulExpectedCharge_le_of_potential (d : P.A → S → ℝ≥0∞)
     (I : S → Prop) (V : S → ℝ≥0∞) (hV : Measurable V)
     (hI : ∀ a s, I s → ∀ᵐ z ∂K a s, I z.2)
@@ -195,8 +227,9 @@ theorem wpFold_expectedCharge_run_le_of_discrete [DiscreteMeasurableSpace σ]
       (post := fun z => k z.1 z.2) (measurable_from_prod_countable_right
         fun _ => Measurable.of_discrete)).trans_le (add_le_add_left (hcall a t) _)) x post s
 
-/-- Running a linked package charges the outer program at the exact cost of each inner
-implementation. The inner state threads through the entire run, including repeated calls. -/
+/-- Running `x` through the composed handler `outer.link h` costs the stateful expected charge
+of `outer.run x t`, where each call to `h` is charged the exact expected cost of its
+implementation. The state of `h` threads through the entire run, including repeated calls. -/
 theorem wpFold_expectedCharge_run_link {E : PFunctor.{uS, uB}} {T : Type uB}
     (outer : Handler.Stateful (FreeM P) T E)
     (hK : ∀ a, Measurable fun s => measureFold ν ((h a).run s))

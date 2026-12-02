@@ -63,8 +63,10 @@ variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] (μ : (a : P.A)
   {α : Type v} {β : Type w}
 
 open scoped Classical in
-/-- The measure fold of a free program under per-operation answer measures `μ`. A measurable
-continuation uses Giry bind; an unmeasurable continuation folds to zero. -/
+/-- The measure fold of a free program under per-operation answer measures `μ`. A leaf `pure x`
+folds to the Dirac measure at `x`. At a call, an almost everywhere measurable continuation is
+composed with `μ a` by Giry bind, and an unmeasurable continuation folds to zero. Under
+subprobability answer measures every program folds to a subprobability measure. -/
 noncomputable def measureFold [MeasurableSpace α] : FreeM P α → Measure α
   | .pure x => Measure.dirac x
   | .liftBind a cont =>
@@ -110,6 +112,7 @@ theorem measureFold_apply_univ_le_one [∀ a, IsSubprobabilityMeasure (μ a)] [M
       · simp only [measureFold_liftBind_of_not_aemeasurable μ a cont h, FunLike.coe_zero,
           Pi.zero_apply, zero_le]
 
+/-- Subprobability answer measures fold to a subprobability measure. -/
 instance isSubprobabilityMeasure_measureFold [∀ a, IsSubprobabilityMeasure (μ a)]
     [MeasurableSpace α] (program : FreeM P α) : IsSubprobabilityMeasure (measureFold μ program) :=
   ⟨measureFold_apply_univ_le_one μ program⟩
@@ -197,7 +200,8 @@ variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasur
   {α : Type v} {β : Type w}
 
 /-- The measure denoted by a polynomial free program: its measure fold under the answer measures
-of `PFunctor.AnswerMeasure`. -/
+of `PFunctor.AnswerMeasure`. An unmeasurable continuation denotes zero. Every program denotes a
+subprobability measure, and over discrete answer types a probability measure. -/
 noncomputable def denote [MeasurableSpace α] (program : FreeM P α) : Measure α :=
   measureFold AnswerMeasure.toMeasure program
 

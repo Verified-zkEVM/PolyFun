@@ -13,16 +13,19 @@ public import PolyFun.PFunctor.Handler.Charge
 /-!
 # Charges for core `vcgen`
 
-Two ways to hand cost reasoning to core `vcgen`.
+This file gives two ways to prove cost bounds on free programs with core `vcgen`. A charge
+`c : P.A → ω` assigns a cost to each operation, and a bound `B` caps the total cost along every
+path (`PFunctor.FreeM.IsChargeBound`).
 
 **The budget reading.** `FreeM.budgetWPMonad c B` interprets free programs over predicates on
-the amount spent. Its weakest precondition is the fold of `OpSpec.budget c B`, so a triple from
-"`s` spent" to "at most `B` spent" is exactly `IsChargeBound` (`isChargeBound_iff_triple`). Its
-call rule `Spec.lift_budget` asks `s + c a ≤ B` and continues from `s + c a`, stated with the
-lattice connectives `⊓` and `⨅` that `vcgen` splits, so `vcgen` proceeds call by call. Unlike the
-upper-bound reading of `OpSpec.charge`, there is no supremum to stop at. The reading fixes `c` and
-`B`, so it is installed locally with `attribute [local instance]`, and its call rule is passed to
-`vcgen` or registered locally with `attribute [local spec]`.
+the amount spent. Its weakest precondition is the fold of `OpSpec.budget c B`. A triple from
+"`s` spent" to "at most `B` spent" is therefore exactly `IsChargeBound`
+(`isChargeBound_iff_triple`). Its call rule `Spec.lift_budget` asks `s + c a ≤ B` and continues
+from `s + c a`. The rule is stated with the lattice connectives `⊓` and `⨅` that `vcgen` splits,
+and `vcgen` therefore proceeds call by call. Unlike the upper-bound reading of `OpSpec.charge`,
+there is no supremum to stop at. The reading fixes `c` and `B`. It is therefore installed locally
+with `attribute [local instance]`, and its call rule is passed to `vcgen` or registered locally
+with `attribute [local spec]`.
 
 **The instrumented reading.** `Handler.withCharge h c a` is `modify (· + c a)` followed by `h a`
 (`withCharge_eq_modify`, which can be registered for `vcgen` with `attribute [local spec]`).
@@ -31,6 +34,19 @@ state rules and loop invariants apply in any base interpretation. Under the demo
 reading of the base, a triple for a program run through the instrumented identity handler is a
 statement about every completed path and the amount spent along it
 (`triple_liftM_id_withCharge_iff`), which turns a `vcgen` proof into a completed-path cost bound.
+
+## Main definitions
+
+* `PFunctor.FreeM.budgetWPMonad c B`: the budget reading of the charge `c` with bound `B`.
+
+## Main statements
+
+* `PFunctor.FreeM.isChargeBound_iff_triple`: a charge bound is a triple of the budget reading.
+* `PFunctor.FreeM.Spec.lift_budget`: the call rule of the budget reading.
+* `PFunctor.Handler.withCharge_eq_modify`: an instrumented call adds its charge to the state and
+  then runs the handler.
+* `PFunctor.Handler.triple_liftM_id_withCharge_iff`: under the demonic reading, a triple for the
+  instrumented identity handler is a statement about every completed path and its cost.
 -/
 
 @[expose] public section

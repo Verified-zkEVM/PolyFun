@@ -10,18 +10,19 @@ public import PolyFun.PFunctor.Free.Path
 public import Mathlib.Data.Set.Finite.Lattice
 
 /-!
-# Exact Support of the Free Monad
+# Exact support of the free monad
 
-The free monad `FreeM P` carries a canonical `MonadAttach` instance. Its return predicate
-`FreeM.CanReturn` is inductive: a leaf returns its value, and an operation node returns whatever
-one of its children returns.
+The support of a free program is the set of values it can return when every answer of every
+operation is possible. This file defines it through a `MonadAttach` instance on `FreeM P`. Its
+return predicate `FreeM.CanReturn` is inductive: a leaf returns its value, and an operation node
+returns whatever one of its children returns.
 
 * `CanReturn (pure x) x`,
 * `CanReturn (r b) a → CanReturn (liftBind op r) a`.
 
 The two constructors are the introduction rules of `ExactMonadAttach` read on free trees, where
 an operation can return each of its answers. `attach` decorates each leaf with a derivation of
-`CanReturn`, by structural recursion. Both are computable and axiom-free, so
+`CanReturn`, by structural recursion. Both are computable and use no axioms. In consequence
 `MonadAttach.pbind` is available for well-founded recursion over free programs.
 
 Because the predicate is inductive, neither the kernel nor the elaborator evaluates a program
@@ -34,6 +35,23 @@ Two coherence results connect this to the rest of the library:
 `support_eq_range_output` identifies the support with the range of `FreeM.output` over the
 canonical `FreeM.Path` type, and `support_eq_liftM_univ` identifies it with the fold of the
 "every response possible" handler into the powerset monad.
+
+## Main definitions
+
+* `PFunctor.FreeM.CanReturn`: the inductive return predicate of a free program.
+* `PFunctor.FreeM.attachSupp`: decorates each leaf with a derivation of `CanReturn`.
+* `PFunctor.FreeM.instMonadAttach`, `PFunctor.FreeM.instExactMonadAttach`: the exact
+  `MonadAttach` structure of `FreeM P`.
+
+## Main statements
+
+* `PFunctor.FreeM.support_liftBind`: the support of an operation node is the union of the
+  supports of its children.
+* `PFunctor.FreeM.support_eq_range_output`: the support is the set of outputs of the paths.
+* `PFunctor.FreeM.support_eq_liftM_univ`: the support is the fold of the handler that allows
+  every answer into the powerset monad.
+* `PFunctor.FreeM.allOutputs_iff_forall_path`, `PFunctor.FreeM.someOutput_iff_exists_path`:
+  `AllOutputs` and `SomeOutput` read through paths.
 -/
 
 @[expose] public section
@@ -68,6 +86,8 @@ def attachSupp : (x : FreeM P α) → FreeM P {a : α // FreeM.CanReturn x a}
   | .liftBind op r => .liftBind op fun b =>
       FreeM.map (fun z => ⟨z.1, .liftBind b z.2⟩) (attachSupp (r b))
 
+/-- The `MonadAttach` structure of `FreeM P`: `CanReturn` is the return predicate and
+`attachSupp` the attachment. -/
 instance instMonadAttach : MonadAttach (FreeM P) where
   CanReturn := FreeM.CanReturn
   attach := attachSupp
@@ -91,6 +111,8 @@ theorem map_attachSupp (x : FreeM P α) : Subtype.val <$> attachSupp x = x := by
       refine congrArg (FreeM.liftBind op) (funext fun b => ?_)
       exact (FreeM.comp_map _ _ _).symm.trans (ih b)
 
+/-- The `MonadAttach` structure of `FreeM P` is exact: forgetting the attached derivations gives
+back the program, and `CanReturn` satisfies the introduction rules for `pure` and `bind`. -/
 instance instExactMonadAttach : ExactMonadAttach (FreeM P) where
   map_attach := map_attachSupp _
   canReturn_map_imp h := canReturn_map_val_imp _ h
@@ -242,8 +264,9 @@ theorem support_eq_range_output (s : FreeM P α) :
         rw [ih b]
         exact ⟨path, hpath⟩
 
-/-- The support is the powerset-monad interpretation of the "every response possible"
-handler — the shape a support-as-fold presentation expects. -/
+/-- The support is the interpretation of the program in the powerset monad `SetM` under the
+handler that allows every answer (`Set.univ`). This presents the support as a fold over the
+program. -/
 theorem support_eq_liftM_univ {γ : Type uB} (x : FreeM P γ) :
     support x = SetM.run (x.liftM (fun _ => (Set.univ : SetM _))) := by
   induction x with

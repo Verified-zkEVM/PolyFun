@@ -14,28 +14,52 @@ public import PolyFun.Control.Monad.Algebra.Restrict
 /-!
 # The expectation algebra of free programs
 
-`PFunctor.FreeM.expectationAlgebra ν` is the ordered monad algebra (`MAlgOrdered`) that the
-integration spec `OpSpec.lintegral ν` induces on `FreeM P`: a program with values in `ℝ≥0∞`
-collapses to the fold of the integration spec at the identity (`expectationAlgebra_μ_eq_wpFold`),
-which over discrete answers is the integral of the values under the measure fold
-(`expectationAlgebra_μ`). Through PolyFun's program-logic
-bridges it is an exact weakest-precondition interpretation, in which `wp x post` is the fold
+The expectation algebra of free programs under answer measures `ν` collapses a program with
+values in `ℝ≥0∞` to its expected value, computed one call at a time. It is the ordered monad
+algebra (`MAlgOrdered`) that the integration spec `PFunctor.OpSpec.lintegral ν` (defined in
+`PolyFun/PFunctor/Free/Measure/Lintegral.lean`) induces on `FreeM P`. A program collapses to the
+fold of the integration spec at the identity (`expectationAlgebra_μ_eq_wpFold`), and over
+discrete answers this is the integral of the values under the measure fold
+(`expectationAlgebra_μ`).
+
+The algebra induces an exact weakest-precondition reading, `PFunctor.FreeM.expectationWPMonad`
+in `PolyFun/PFunctor/Free/Measure/WP.lean`, in which `wp x post` is the fold
 `wpFold (OpSpec.lintegral ν) x post`. Over discrete answers, the fold of a measurable `post`
-equals its integral under the measure fold of `x` (`expectationAlgebra_μ_bind_pure`).
-The order dual reading states upper bounds.
+equals its integral under the measure fold of `x` (`expectationAlgebra_μ_bind_pure`). The order
+dual reading states upper bounds.
 
 The algebra is defined for all answer measures and answer universes. When every answer measure
-has total mass at most one, the expectation of the constant `1` is at most `1`, so the algebra
+has total mass at most one, the expectation of the constant `1` is at most `1`. The algebra then
 restricts to the probability carrier `Set.Iic (1 : ℝ≥0∞)` (`PFunctor.FreeM.probabilityAlgebra`).
-
-The carrier of an ordered monad algebra lies in the universe of the program's values, so these
-algebras apply to programs with values in `Type`. `PFunctor.FreeM.expectationAlgebraULift ν` is the
-algebra of the lifted spec `(OpSpec.lintegral ν).ulift` over `ULift ℝ≥0∞`, for programs with values
-in any universe.
 
 Under the answer measures of `PFunctor.AnswerMeasure`, over discrete answers, both algebras are the
 expectation algebras of the measure semantics of free programs (`ExpectationWP.algebra_freeM`,
 `ExpectationWP.algebraULift_freeM`).
+
+## Main definitions
+
+* `PFunctor.FreeM.expectationAlgebra`: the expectation algebra over `ℝ≥0∞`, for programs with
+  values in `Type`.
+* `PFunctor.FreeM.probabilityAlgebra`: its restriction to `Set.Iic 1` under subprobability answer
+  measures.
+* `PFunctor.FreeM.expectationAlgebraULift`: the expectation algebra over `ULift ℝ≥0∞`, for
+  programs with values in any universe.
+* `PFunctor.FreeM.Expectation.instMAlgOrdered`: the expectation algebra of
+  `PFunctor.AnswerMeasure`, in scope `PFunctor.FreeM.Expectation`.
+
+## Main statements
+
+* `PFunctor.FreeM.expectationAlgebra_μ`, `PFunctor.FreeM.expectationAlgebra_μ_bind_pure`: over
+  discrete answers, the algebra computes integrals under the measure fold.
+* `ExpectationWP.algebra_freeM`, `ExpectationWP.algebraULift_freeM`: the algebras agree with the
+  expectation algebras of the measure semantics.
+
+## Implementation notes
+
+The carrier of an ordered monad algebra lies in the universe of the program's values. The
+algebra over `ℝ≥0∞` therefore applies to programs with values in `Type`, and
+`expectationAlgebraULift ν` uses the lifted spec `(OpSpec.lintegral ν).ulift` to reach other
+universes.
 
 All of these algebras are definitions. `open scoped PFunctor.FreeM.Expectation` installs the
 expectation algebra of `PFunctor.AnswerMeasure` as an instance, together with its
