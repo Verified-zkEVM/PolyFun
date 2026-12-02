@@ -20,8 +20,10 @@ In Lean we model the event signature as a *polynomial functor*
 `F : PFunctor.{uA, uB}`: its positions are event names and its directions are
 answer types. The event-position, event-direction, and return universes are
 independent. The raw carrier is the M-type (final coalgebra) of the
-operation-first polynomial `ITree.Poly F α := F + C α + y`. `ITree F α` is
+operation-first polynomial `ITree.Poly F α := (F + y) + C α`. `ITree F α` is
 a one-field wrapper whose `toM`/`ofM` maps are definitionally inverse. The
+same carrier is `PFunctor.Resumption (F + y) α`. Bind uses resumption substitution, and
+`mapSpec` applies a lens to the visible events while preserving the unary silent event. The
 shape-indexed `ITree.ViewPoly F α` supplies the ergonomic pure/step/query view.
 
 For `α : Type uR`, the public universe contract is:
