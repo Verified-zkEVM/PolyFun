@@ -12,7 +12,7 @@ public import PolyFun.PFunctor.Free.Universal
 /-!
 # Free handlers as polynomial Kleisli lenses
 
-A free handler `Handler (FreeM Q) P` assigns to every `P`-operation a finite
+A free handler `Handler (FreeM Q) P` assigns to every `P`-operation a well-founded
 `Q`-program whose leaves are labelled by the answer returned to the original
 operation.  The polynomial extension equivalence for `FreeP Q` packages
 exactly the same data as a lens `P ⇆ FreeP Q`.
@@ -36,9 +36,10 @@ composition from lenses into free polynomials.
 
 ## Main statements
 
-* `PFunctor.Handler.toFreeLens_id`: the identity handler is the generator lens.
-* `PFunctor.Handler.toFreeLens_comp`: composing handlers is composing the fold of the second
-  handler with the first, as lenses.
+* `PFunctor.Handler.toFreeLens_id` identifies the identity handler with `FreeP.generator`.
+* `PFunctor.Handler.toFreeLens_comp` gives the lens of the first handler followed by the
+  fold of the second handler into `FreeP.substMonoid`. It builds the fold with
+  `FreeP.foldLens` and uses polynomials in one universe.
 
 ## Implementation notes
 
@@ -181,10 +182,10 @@ private theorem foldObjAt_encode {Q R : PFunctor.{u, u}} (second : Handler (Free
       (FreeP.encode program).snd = program from FreeP.decode_encode _]
   exact liftM_encode second program
 
-/-- Under `equivFreeLens`, free-handler composition is the universal free-polynomial fold
-of the second handler, composed as a lens with the first handler. The theorem is stated for
-polynomials in a single universe, as `FreeP.substMonoid` requires; `equivFreeLens` itself
-allows independent universes for `P` and `Q`. -/
+/-- The lens of a composite free handler first applies the lens of the first handler, then
+the universal fold of the second handler. All three polynomials in this law have positions
+and directions in the same universe. The equivalence `equivFreeLens` allows independent
+position and direction universes for both polynomials. -/
 theorem toFreeLens_comp {P Q R : PFunctor.{u, u}}
     (second : Handler (FreeM R) Q) (first : Handler (FreeM Q) P) :
     toFreeLens (second.comp first) =

@@ -36,7 +36,7 @@ A `PFunctor.Lens.Equiv` (a categorical isomorphism in the lens category)
 is the intersection of the two: `toFunA` is a bijection and every
 `toFunB a` is a bijection. Thus *every* `Equiv` is cartesian, but a
 cartesian lens whose position map is not a bijection (for example
-`Lens.inl : Lens P (P + Q)`) is not an `Equiv`.
+`Lens.inl : Lens P (P + Q)` when `Q` has a position) is not an `Equiv`.
 
 ## Main definitions
 

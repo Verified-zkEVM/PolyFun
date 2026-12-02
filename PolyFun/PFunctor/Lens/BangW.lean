@@ -25,10 +25,11 @@ in the universe of directions so their target is the same lens category.
 ## Main definitions
 
 * `PFunctor.bangW`: the weighted exponential.
-* `PFunctor.Lens.bangWMap`, `PFunctor.Lens.bangWCounit`, `PFunctor.Lens.bangWComult`: its action on
-  lenses, counit and comultiplication.
-* `PFunctor.LensCat.bangWFunctor`, `PFunctor.LensCat.bangWComonad`: the comonad on
-  `PFunctor.LensCat`, for `S` in the universe of directions.
+* `PFunctor.Lens.bangWMap` applies the weighted exponential to a lens.
+* `PFunctor.Lens.bangWCounit` places a unit weight on one direction.
+* `PFunctor.Lens.bangWComult` takes a weighted sum of weightings.
+* `PFunctor.LensCat.bangWFunctor` bundles the endofunctor for additive commutative monoid weights.
+* `PFunctor.LensCat.bangWComonad` bundles the comonad for commutative semiring weights.
 
 ## Main statements
 

@@ -24,12 +24,14 @@ by the inclusions `Lens.bangLESub`, and each `bangLE n P` includes into the expo
 
 A lens `bang P ⇆ Q` is a morphism of the Diller–Nahm category, composed in the co-Kleisli
 category of `bang` (`Lens.bangComp`). It has grade `n` when each direction of `Q` demands at most
-`n a` directions of `P` (`Lens.IsGraded`), and grades multiply along composition. At finite
-directions the count matrix of such a lens at a position records the multiplicity of each
-direction of `P` in the demand of each direction of `Q` (`Lens.countMat`). Composition is the
-product of count matrices, and the lens `bangLE (m * n) P ⇆ bangLE m Q` that a lens of grade `n`
-induces between graded exponentials (`Lens.bangLEPromote`) acts on multiplicities as the
-vector–matrix product with its count matrix.
+`n a` directions of `P` (`Lens.IsGraded`). Grade bounds multiply along composition.
+The count matrix records how often each source direction occurs in the demand of each
+target direction. Counting requires decidable equality on source directions. The formula
+for composition multiplies the matrices when intermediate directions are finite and
+both source and intermediate directions have decidable equality. The promoted lens
+`bangLE (m * n) P ⇆ bangLE m Q` acts on multiplicities by a vector–matrix product.
+This formula requires finite directions for `Q` and decidable equality on directions
+of both `P` and `Q`.
 
 ## Main definitions
 

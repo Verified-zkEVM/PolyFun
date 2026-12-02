@@ -40,8 +40,9 @@ components at the source's direction universe, the universe in which the generic
 
 * `PFunctor.Lens.mapObj_ofNatural`: a natural family of maps is the action of the lens read off
   from it.
-* `PFunctor.Lens.existsUnique_mapObj`: every natural transformation `P.Obj ⟹ Q.Obj` is the
-  action `Lens.mapObj` of exactly one lens (Prop 3.44, p. 58, and Cor 3.47, p. 59).
+* `PFunctor.Lens.existsUnique_mapObj`: every family `P.Obj ⟹ Q.Obj` that is natural on types
+  in the source's direction universe is the action `Lens.mapObj` of exactly one lens (Prop 3.44, p.
+  58, and Cor 3.47, p. 59).
 
 ## References
 

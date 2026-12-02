@@ -24,7 +24,8 @@ Remark 6.2.19) attributes it to Spivak.
 At `M := Multiset` the comonad is the multiset exponential `bang`. The Seely isomorphisms and the
 commutative comonoid structure of `bang` use the additive structure of multisets, which a general
 monad does not have. The weighted exponential `bangW` has finitely supported weightings as
-directions; `Finsupp` has no `Monad` instance, so `bangW` is not an instance of this construction.
+directions. Because `Finsupp` has no `Monad` instance in Mathlib, `bangW` is not an instance of
+this construction.
 
 Since `M : Type uB → Type uB`, the directions of `P` and of `dirMonad M P` lie in the same
 universe `uB`; the lenses below therefore relate polynomials whose directions lie in `uB`.

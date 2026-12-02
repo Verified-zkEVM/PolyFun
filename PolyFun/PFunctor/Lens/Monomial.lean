@@ -27,8 +27,9 @@ one of each (`ofMonomial_eq_comp`).
 ## Main statements
 
 * `PFunctor.Lens.ofMonomial_comp`: composing monomial lenses composes their two maps.
-* `PFunctor.Lens.ofMonomial_eq_comp`: every monomial lens is a direction translation followed
-  by a position reindexing.
+* `PFunctor.Lens.ofMonomial_eq_comp` factors a lens built with `ofMonomial` into direction
+  translation followed by position reindexing. The equation `ofMonomial_eta` applies this
+  description to every monomial lens.
 -/
 
 @[expose] public section

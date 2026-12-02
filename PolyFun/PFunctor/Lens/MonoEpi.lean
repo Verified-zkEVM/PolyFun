@@ -31,7 +31,8 @@ make these conditions characterize the monomorphisms and epimorphisms of `LensCa
 
 * `PFunctor.Lens.mapObj_injective`: a lens with injective positions and surjective direction
   maps acts injectively on every `P.Obj X`.
-* `PFunctor.Lens.cancel_left`: such a lens cancels on the left.
+* `PFunctor.Lens.cancel_left` cancels a lens with injective positions and surjective direction
+  maps on the left.
 * `PFunctor.Lens.cancel_right`: a lens with surjective positions and injective joint fibre maps
   cancels on the right.
 

@@ -25,25 +25,24 @@ concrete middle-four and unit coherence laws.
 * `orderingLens` (Example 6.85) is the canonical lens `p ⊗ q → p ◃ q` that
   *orders* a pair of simultaneous moves into a sequence: it keeps the position
   of `p` first and makes the `q`-position constant. Its backward map is a
-  bijection on every fiber (`orderingLens_isCartesian`): the two products agree on
-  directions.
+  bijection on every fiber (`orderingLens_isCartesian`). At a constant continuation,
+  the backward map converts a dependent pair to the corresponding pair of directions.
 
 * The `Equiv`s in `PFunctor.Lens.Equiv` (Exercise 6.84) collect the special
-  cases where `orderingLens` is invertible, i.e. where `⊗` and `◃` genuinely
-  coincide. These are exactly the cases in which one factor's positions carry a
-  unique continuation:
+  cases where `orderingLens` is invertible. A linear left factor has one direction per
+  position. A pure-power right factor has one position. In either case, a continuation
+  is determined by the position of the right factor.
 
   - `linearTensorLinear` : `Ay ⊗ By ≅ Ay ◃ By`;
   - `purePowerTensorPurePower` : `y^A ⊗ y^B ≅ y^A ◃ y^B`;
   - `linearTensor` : `By ⊗ p ≅ By ◃ p` (linear factor on the left);
   - `tensorPurePower` : `p ⊗ y^A ≅ p ◃ y^A` (pure-power factor on the right).
 
-  Note: the book's `Ay ⊗ By ≅ Ay ◃ By` family uses `Ay = linear A`, the
-  *linear* functor, not the *constant* functor `C A`. The constant analogue
-  `C B ⊗ p ≅ C B ◃ p` is **false** in general: `C B ⊗ p ≅ C (B × p.A)` has
-  `B × p.A` positions, whereas `C B ◃ p ≅ C B` has only `B` positions (a
-  constant functor absorbs whatever it is substituted into). They agree only
-  when `p.A` is a singleton, so no such `Equiv` is provided.
+  The book's `Ay ⊗ By ≅ Ay ◃ By` uses `Ay = linear A`. For a constant left
+  factor, `C B ⊗ p` has positions `B × p.A` and `C B ◃ p` has positions `B`.
+  Both are constant polynomials because every direction would require a direction of `C B`.
+  The ordering lens then projects onto `B`. If `B` is inhabited, this projection is
+  bijective exactly when `p.A` is a singleton.
 
 * `duoidalLens` (Equation 6.86) is the interchange lens
   `(p ◃ p') ⊗ (q ◃ q') → (p ⊗ q) ◃ (p' ⊗ q')`. Read operationally, it runs the
@@ -353,12 +352,11 @@ theorem orderingLens_duoidal
 
 /-! ## Catalogue of `⊗`/`◃` coincidences (Exercise 6.84)
 
-These are the special cases in which `orderingLens` is an isomorphism, i.e. the
-two monoidal products agree outright. In each case one of the factors has a
-unique continuation into the other, so the ordering of moves carries no
-information.
+These examples give inverses to `orderingLens` when the left factor has one direction
+per position or the right factor has one position. In either case a continuation
+is determined by the position of the right factor.
 
-These equivalences formalize Exercise 6.84; `PolyFunTest/PFunctor/Lens/Duoidal.lean` tests
+These equivalences formalize Exercise 6.84. `PolyFunTest/PFunctor/Lens/Duoidal.lean` tests
 them. The main constructions of this file are `orderingLens` and `duoidalLens` above. -/
 
 namespace Equiv

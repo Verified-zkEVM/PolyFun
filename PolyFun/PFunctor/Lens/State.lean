@@ -25,8 +25,8 @@ lens:
 
 The law classes below use the standard bidirectional-programming names from
 Foster, Greenwald, Moore, Pierce, and Schmitt's lens work: PutGet, GetPut,
-and the stronger PutPut law, often called *very well-behavedness*
-(`IsPutGet`, `IsGetPut`, `IsPutPut`). We keep
+and the stronger PutPut law (`IsPutGet`, `IsGetPut`, `IsPutPut`). A lens that satisfies all
+three is often called *very well-behaved*. We keep
 these laws on `selfMonomial` lenses rather than on arbitrary polynomial lenses:
 for a general `PFunctor.Lens p q`, the backward map returns a direction of `p`,
 not a new position of `p`, so the usual get/put round-trip equations are not

@@ -19,8 +19,9 @@ stated for lenses between polynomials of independent universes.
 
 The one-shape Diller–Nahm category (`OneShapeDN`) is its full subcategory on the polynomials
 `y^ι` with one position: a morphism `ι ⟶ ι'` is a lens `bang (y^ι) ⇆ y^ι'`, which sends each
-`i' : ι'` to a finite multiset over `ι`, the units of `ι` that one unit of `i'` demands. At finite
-`ι` such a morphism is determined by its count matrix `Lens.countMat`; `Lens.ofCountMat` in
+`i' : ι'` to a finite multiset over `ι`, the units of `ι` that one unit of `i'` demands. When `ι`
+has `Fintype` and `DecidableEq` instances, such a morphism is determined by its count matrix
+`Lens.countMat`; `Lens.ofCountMat` in
 `PolyFun/PFunctor/Handler/CountMat.lean` builds the morphism from a count matrix. The inclusion
 into the co-Kleisli category is `OneShapeDN.toCokleisli`.
 
