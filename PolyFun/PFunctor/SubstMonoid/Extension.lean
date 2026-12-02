@@ -11,11 +11,21 @@ public import PolyFun.Control.Monad.Hom
 /-!
 # Extensions of substitution monoids
 
-A polynomial lens induces a natural map between polynomial extensions.  In
-particular, the unit and multiplication of a substitution monoid equip the
-extension of its carrier with a lawful monad.  This is the extension-level
-bridge between monoid objects for polynomial substitution and ordinary
-monads on types.
+The unit and multiplication of a substitution monoid `M` equip the extension of its carrier,
+`M.carrier.Obj α` for `α` in the direction universe, with a lawful monad. Each lens acts on
+extensions through
+`PFunctor.Lens.mapObj`, which turns the unit and multiplication lenses into `pure` and `bind`.
+This file connects monoid objects for polynomial substitution with ordinary monads on types.
+
+## Main definitions
+
+* `PFunctor.SubstMonoid.Extension`: the extension of the carrier of a substitution monoid.
+* `PFunctor.SubstMonoid.Extension.pure`, `PFunctor.SubstMonoid.Extension.bind`: the unit and
+  bind induced by the unit and multiplication lenses.
+* `PFunctor.SubstMonoid.Extension.instMonad`, `PFunctor.SubstMonoid.Extension.instLawfulMonad`:
+  the monad on the extension and its laws.
+* `PFunctor.SubstMonoid.Hom.toMonadHom`: the monad morphism induced by a substitution monoid
+  homomorphism.
 -/
 
 @[expose] public section
@@ -49,6 +59,8 @@ def bind {α β : Type uB} (x : Extension M α) (f : α → Extension M β) : Ex
       (fun direction => (f (x.snd direction.1)).snd direction.2) :
       (M.carrier ◃ M.carrier).Obj β)
 
+/-- The monad on the extension of a substitution monoid, with `pure` and `bind` from its
+unit and multiplication lenses. -/
 instance instMonad : Monad (Extension M) where
   pure := pure M
   bind := bind M
@@ -79,6 +91,7 @@ theorem bind_assoc {α β γ : Type uB} (x : Extension M α) (f : α → Extensi
         (g ((f (x.snd direction.1.1)).snd direction.1.2)).snd direction.2)
   congrArg (fun lens => Lens.mapObj lens source) M.mul_assoc
 
+/-- The substitution monoid laws make the extension a lawful monad. -/
 instance instLawfulMonad : LawfulMonad (Extension M) := LawfulMonad.mk'
   (bind_pure_comp := by
     intro α β f x

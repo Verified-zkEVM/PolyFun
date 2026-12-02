@@ -12,48 +12,38 @@ public import PolyFun.PFunctor.Chart.Basic
 /-!
 # Traces of polynomial-functor events
 
-For a polynomial functor `P`, the universal "log of `P`-events" is the free
-monoid on indices `Idx P = Σ a : P.A, P.B a`.  This file packages that monoid
-together with the abstract `Control.Trace` machinery from
-`PolyFun/Control/Trace.lean`.
+For a polynomial functor `P`, the universal log of `P`-events is the free monoid on the indices
+`Idx P = Σ a : P.A, P.B a`. This file defines that monoid and specializes the abstract
+`Control.Trace` structure from `PolyFun/Control/Trace.lean` to it. Read `Trace P X` as giving,
+for each input `x : X`, the finite ordered list of `P`-events emitted on a boundary. This is the
+boundary shape of a stateless effectful Mealy machine in the Kleisli category of the `List`
+writer monad.
 
 ## Main definitions
 
-* `PFunctor.TraceList P` — the carrier `FreeMonoid (Idx P)`,
-  with list projection `FreeMonoid.toList`.
-* `PFunctor.Trace P X` — the type of `X`-indexed `P`-event traces,
-  i.e. `X → TraceList P`, with monoid structure inherited pointwise.
-* `PFunctor.Trace.mapPartial`, `mapChart`,
-  `restrictLeft`, `restrictRight` — the standard push / filter operations
-  along chart morphisms and direct-sum projections.
-* `PFunctor.Trace.toMonoid` — the universal property: every valuation
-  `Idx P → ω` extends uniquely to a monoid hom `TraceList P →* ω`, and so to
-  a trace map `Trace P X → Control.Trace ω X`.
+* `PFunctor.TraceList P`: the free monoid `FreeMonoid (Idx P)`, with list projection
+  `FreeMonoid.toList`.
+* `PFunctor.TraceList.occurrences`, `PFunctor.TraceList.getAt?`: the number of events at a
+  position and the direction of its `n`-th event.
+* `PFunctor.Trace P X`: `X`-indexed `P`-event traces, that is `X → TraceList P`, with the
+  pointwise monoid structure.
+* `PFunctor.Trace.mapPartial`, `PFunctor.Trace.mapChart`, `PFunctor.Trace.restrictLeft`,
+  `PFunctor.Trace.restrictRight`: relabel and filter traces along partial maps of indices,
+  charts, and the projections of a sum `P + Q`.
+* `PFunctor.Trace.toMonoid`: every valuation `Idx P → ω` extends uniquely to a monoid
+  homomorphism `TraceList P →* ω`, and hence to a map `Trace P X → Control.Trace ω X`.
 
-## Boundary-emitter intuition
+## Main statements
 
-Reading `Trace P X` as "for each input `x : X`, the finite, ordered list of
-`P`-events that get emitted on the boundary": this is precisely the boundary
-shape of a stateless effectful Mealy machine in the `List`-Writer Kleisli
-category.
-
-The canonical user inside this repository is `BoundaryAction.emit` in
-`PolyFun/Interaction/Open/OpenProcess.lean`, where `Trace Δ.Out X` records the
-list of output-port packets a node emits when the local state transitions
-to `x : X`. Operations such as `mapBoundary`, `wireLeft`, `wireRight`, and
-the tensor embeddings of open processes are implemented directly by
-`PFunctor.Trace.mapChart` and `PFunctor.Trace.mapPartial` against
-appropriate boundary morphisms.
-
+* `PFunctor.Trace.mapChart_id`, `PFunctor.Trace.mapChart_comp`: `mapChart` is functorial.
+* `PFunctor.Trace.toMonoid_mapChart`: `toMonoid` is natural in charts.
 
 ## References
 
-* Bonchi, Di Lavore, Romàn — *Effectful Mealy machines and Kleisli
-  categories*.
-* Hancock, Setzer — *Interactive programs and weakly final coalgebras in
-  dependent type theory*.
-* Niu and Spivak, *Polynomial Functors: A Mathematical Theory of Interaction*
-  ([NS24] in `REFERENCES.md`).
+* Bonchi, Di Lavore and Román, *Effectful Mealy Machines: Bisimulation and Trace*.
+* Hancock and Setzer, *Interactive programs and weakly final coalgebras in dependent type
+  theory*.
+* Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -378,9 +368,8 @@ theorem mapPartial_none (t : Trace P X) : mapPartial (Q := Q) (fun _ => none) t 
 
 /-! ### Trivial-trace lemmas
 
-The unit trace `1 : Trace P X = fun _ => 1` is annihilated by all relabel /
-filter operations.  These are needed downstream to reason about
-boundary actions whose default emission is the empty trace. -/
+Relabelling or filtering the unit trace gives the unit trace. At every input the unit trace
+emits the empty list. -/
 
 @[simp] theorem mapPartial_one (f : Idx P → Option (Idx Q)) :
     mapPartial f (1 : Trace P X) = 1 := rfl

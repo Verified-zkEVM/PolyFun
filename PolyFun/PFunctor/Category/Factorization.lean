@@ -14,21 +14,45 @@ public import Mathlib.CategoryTheory.MorphismProperty.LiftingProperty
 # Vertical and cartesian lenses as morphism properties
 
 A lens is *vertical* when it is bijective on positions and *cartesian* when it is bijective on
-every direction fiber (Niu–Spivak Def 5.51, p. 158). `Lens/Factorization.lean` shows that these
-two classes form an orthogonal factorization system (Prop 5.52, p. 159), for lenses between
-polynomials in independent universe pairs. This file restates the single-pair case in Mathlib's
-vocabulary on `LensCat.{uA, uB}`:
+every direction fiber (Niu and Spivak [NS24], Definition 5.51, p. 158). `Lens/Factorization.lean`
+shows that these two classes form an orthogonal factorization system (Proposition 5.52, p. 159),
+for lenses between polynomials in independent universe pairs. This file restates the single-pair
+case in Mathlib's vocabulary on `LensCat.{uA, uB}`. Mathlib's results on morphism properties
+and lifting then apply to it.
 
-* `LensCat.vertical` and `LensCat.cartesian` are multiplicative `MorphismProperty`s;
-* every lens factors as a vertical lens followed by a cartesian one (`HasFactorization`);
-* a `Lens.DiagonalFiller` is a `CommSq.LiftStruct` (`diagonalFillerEquivLiftStruct`), so a
+* `LensCat.vertical` and `LensCat.cartesian` are multiplicative `MorphismProperty`s.
+* Every lens factors as a vertical lens followed by a cartesian one (`HasFactorization`).
+* A `Lens.DiagonalFiller` is a `CommSq.LiftStruct` (`diagonalFillerEquivLiftStruct`). Hence a
   vertical lens has the left lifting property against a cartesian one
-  (`vertical_le_llp_cartesian`, `cartesian_le_rlp_vertical`);
-* the isomorphisms of `LensCat` are exactly the lenses that are both vertical and cartesian
+  (`vertical_le_llp_cartesian`, `cartesian_le_rlp_vertical`).
+* The isomorphisms of `LensCat` are exactly the lenses that are both vertical and cartesian
   (`isomorphisms_eq_vertical_inf_cartesian`).
+
+## Main definitions
+
+* `PFunctor.LensCat.vertical`, `PFunctor.LensCat.cartesian`: vertical and cartesian lenses as
+  morphism properties of `LensCat`.
+* `PFunctor.LensCat.diagonalFillerEquivLiftStruct`: a diagonal filler of a square of lenses is
+  a lift of the same square in `LensCat`.
+
+## Main statements
+
+* `PFunctor.LensCat.hasLiftingProperty`: a vertical lens has the left lifting property against
+  a cartesian lens.
+* `PFunctor.LensCat.vertical_le_llp_cartesian`, `PFunctor.LensCat.cartesian_le_rlp_vertical`:
+  the same fact as inclusions of morphism properties.
+* `PFunctor.LensCat.isIso_iff_isVertical_and_isCartesian`,
+  `PFunctor.LensCat.isomorphisms_eq_vertical_inf_cartesian`: the isomorphisms are the lenses
+  that are both vertical and cartesian.
+
+## Implementation notes
 
 A `MorphismProperty` lives in a single category, so every statement here fixes one universe
 pair. The statements in `Lens/Factorization.lean` remain the general form.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -89,9 +113,11 @@ theorem hasLiftingProperty {P Q R S : LensCat.{uA, uB}} (v : P ⟶ Q) (c : R ⟶
   sq_hasLift sq :=
     ⟨⟨diagonalFillerEquivLiftStruct sq (Lens.verticalCartesianFiller v _ c _ hv hc sq.w)⟩⟩
 
+/-- Every vertical lens has the left lifting property against every cartesian lens. -/
 theorem vertical_le_llp_cartesian : vertical.{uA, uB} ≤ cartesian.llp :=
   fun _ _ _ hv _ _ _ hc => hasLiftingProperty _ _ hv hc
 
+/-- Every cartesian lens has the right lifting property against every vertical lens. -/
 theorem cartesian_le_rlp_vertical : cartesian.{uA, uB} ≤ vertical.rlp :=
   fun _ _ _ hc _ _ _ hv => hasLiftingProperty _ _ hv hc
 
@@ -105,6 +131,8 @@ theorem isIso_iff_isVertical_and_isCartesian {P Q : LensCat.{uA, uB}} (f : P ⟶
   · rintro ⟨e, rfl⟩
     exact (Iso.mk e).isIso_hom
 
+/-- The isomorphisms of `LensCat` are exactly the morphisms that are both vertical and
+cartesian. -/
 theorem isomorphisms_eq_vertical_inf_cartesian :
     isomorphisms LensCat.{uA, uB} = vertical ⊓ cartesian := by
   ext _ _ f

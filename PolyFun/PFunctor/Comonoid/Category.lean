@@ -10,30 +10,53 @@ public import PolyFun.PFunctor.Comonoid
 /-!
 # The category encoded by a polynomial comonoid
 
-The Ahman–Uustalu correspondence (Niu–Spivak, Theorem 7.28) identifies a
-comonoid in `(Poly, ◃, y)` with a small category in outgoing-arrow form. For
-`C : Comonoid`, the positions `C.carrier.A` are objects and a direction
+The Ahman–Uustalu correspondence (Ahman and Uustalu [AU16]; Niu and Spivak [NS24],
+Theorem 7.28) identifies a comonoid in `(Poly, ◃, y)` with a small category in outgoing-arrow
+form. For `C : Comonoid`, the positions `C.carrier.A` are objects and a direction
 `d : C.carrier.B c` is an arrow with source `c`. The counit selects the identity
-at `c`; the comultiplication determines the target of `d` and composes `d` with
+at `c`. The comultiplication determines the target of `d` and composes `d` with
 an arrow leaving that target.
 
-This file exposes that dictionary and derives the five category laws directly
-from the two counitality equations and coassociativity. It also projects the
+This file names these operations and derives the five category laws directly
+from the two counitality equations and coassociativity. Use the operations to reason about a
+comonoid as a category without unfolding its lenses. The file also projects the
 laws of `Comonoid.Hom` into the identity/target/composition laws of a
-retrofunctor (Niu–Spivak, Definition 7.55): objects move forward while outgoing
+retrofunctor ([NS24], Definition 7.55): objects move forward while outgoing
 arrows move backward. Conversely, `Comonoid.Hom.ofCategoryLaws` reconstructs
-the raw comonoid-homomorphism equations from exactly those three laws, keeping
-dependent transport localized in this producer module.
+the raw comonoid-homomorphism equations from exactly those three laws, and keeps the
+dependent transport inside this file.
 
-The scope here is the extraction direction of the correspondence. The reverse
-construction from an outgoing-arrow category to a polynomial comonoid, and a
-packaged equivalence proving the full Ahman–Uustalu theorem, are not supplied by
-this module.
+## Main definitions
+
+* `PFunctor.Comonoid.identity`: the identity arrow at an object.
+* `PFunctor.Comonoid.target`: the target of an outgoing arrow.
+* `PFunctor.Comonoid.compose`: the composite of an arrow with an arrow leaving its target.
+* `PFunctor.Comonoid.Hom.ofCategoryLaws`: a comonoid morphism built from a carrier lens that
+  satisfies the identity, target and composition laws of a retrofunctor.
+
+## Main statements
+
+* `PFunctor.Comonoid.target_identity`, `PFunctor.Comonoid.compose_identity`,
+  `PFunctor.Comonoid.identity_compose`, `PFunctor.Comonoid.target_compose`,
+  `PFunctor.Comonoid.compose_assoc`: the category laws.
+* `PFunctor.Comonoid.Hom.map_identity`, `PFunctor.Comonoid.Hom.map_target`,
+  `PFunctor.Comonoid.Hom.map_compose`: the retrofunctor laws of a comonoid morphism.
+* `PFunctor.Comonoid.isStateSystem_iff_target_bijective`: a comonoid is a state system exactly
+  when every target map is bijective.
+
+## Implementation notes
+
+The file gives the extraction direction of the correspondence only. It does not construct a
+polynomial comonoid from an outgoing-arrow category, or a packaged equivalence that proves the
+full Ahman–Uustalu theorem.
 
 No `Category` instance is installed on `C.carrier.A`. A carrier can support
 several comonoid structures, and an instance on the bare position type could
-not remember which structure supplies composition. The outgoing-arrow API is
-also the form used directly by cofree-comonoid coiteration.
+not remember which structure supplies composition.
+
+## References
+
+Ahman and Uustalu [AU16] and Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -102,8 +125,8 @@ def target (c : C.carrier.A) (d : C.carrier.B c) : C.carrier.A :=
   (C.comul.toFunA c).2
     (cast (congrArg C.carrier.B (comul_toFunA_fst C c).symm) d)
 
-/-- The original comultiplication-based definition of a state system is
-equivalent to bijectivity of the canonical outgoing-arrow target map. -/
+/-- `IsStateSystem`, stated through the position action of comultiplication, is equivalent to
+bijectivity of the target map `target C c` at every object `c`. -/
 theorem isStateSystem_iff_target_bijective :
     C.IsStateSystem ↔
       ∀ c : C.carrier.A, Function.Bijective (target C c) := by

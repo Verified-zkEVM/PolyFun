@@ -11,16 +11,18 @@ public import PolyFun.PFunctor.Equiv.Basic
 /-!
 # Charts between polynomial functors
 
-A `Chart P Q` is a pair `(toFunA, toFunB)` where
+A chart `PFunctor.Chart P Q`, defined in `PolyFun/PFunctor/Basic.lean`, is a pair
+`(toFunA, toFunB)` where
 
 * `toFunA : P.A → Q.A` is a forward map on positions, and
 * `toFunB : ∀ a, P.B a → Q.B (toFunA a)` is a forward map on directions.
 
-While **lenses** make `Poly` into a 2-category whose categorical product is
-`*` (positions ×, directions Σ), **charts** make `Poly` into a different
-category that is isomorphic to the arrow category `Set^→` (squares
-`B → A → B' → A'`). A consequence is that the chart category has a
-*different* monoidal structure from the lens category.
+This file gives charts their category structure (identity and composition), chart
+equivalences, the universal constructions that charts support, and the canonical chart
+equivalences. Lenses make polynomial functors into a category whose categorical product is `*`
+(positions ×, directions ⊕). Charts make them into a different category, with a *different*
+monoidal structure. A chart is a map of positions with a map of directions over it, a square
+from the projection `Σ a, P.B a → P.A` to the projection `Σ b, Q.B b → Q.A`.
 
 ## Comparison with `Lens`
 
@@ -28,7 +30,7 @@ category that is isomorphic to the arrow category `Set^→` (squares
 |--------------|------------------------------------------|----------------------------------|
 | Coproduct    | `+`                                      | `+` (same)                       |
 | Product      | `*` (positions ×, directions ⊕)          | `⊗` (positions ×, directions ×)  |
-| Terminal     | `1` (positions = 1, no directions)       | `y = y` (positions = 1, dir = 1) |
+| Terminal     | `1` (positions = 1, no directions)       | `y` (positions = 1, dir = 1)     |
 | Composition  | `compMap` is natural                     | none                             |
 | Sigma        | `sigmaExists`, `sigmaMap`                | `sigmaExists`, `sigmaMap`        |
 | Pi           | `piForall`, `piMap`                      | only `piMap`                     |
@@ -39,18 +41,35 @@ lens-side. What charts do have, they have cleanly: `+` is the coproduct
 with `inl`/`inr`/`sumPair`, and `⊗` is the categorical product with
 `fst`/`snd`/`tensorPair`.
 
-## Layout
+## Main definitions
+
+* `PFunctor.Chart.id`, `PFunctor.Chart.comp`: the identity chart and composition `c' ∘c c`.
+* `PFunctor.Chart.Equiv`: a chart equivalence `P ≃c Q`, a pair of charts that are inverse to
+  each other.
+* `PFunctor.Chart.initial`, `PFunctor.Chart.terminal`: the charts out of `0` and into `y`.
+* `PFunctor.Chart.inl`, `PFunctor.Chart.inr`, `PFunctor.Chart.sumPair`: the coproduct `+`.
+* `PFunctor.Chart.fst`, `PFunctor.Chart.snd`, `PFunctor.Chart.tensorPair`: the product `⊗`.
+* `PFunctor.Chart.sumMap`, `PFunctor.Chart.tensorMap`, `PFunctor.Chart.prodMap`: charts applied
+  in parallel on `+`, `⊗` and `*`.
+* `PFunctor.Chart.sigmaExists`, `PFunctor.Chart.sigmaMap`, `PFunctor.Chart.piMap`: charts out of
+  and between indexed sums, and between indexed products.
+* `PFunctor.Chart.mapIdx`: the action of a chart on `Idx P = Σ a, P.B a`.
+* `PFunctor.Equiv.toChartEquiv`: the chart equivalence of a polynomial-functor equivalence.
+
+## Main statements
+
+* `PFunctor.Chart.comp_inl_inr`: a chart out of `P + Q` is the copairing of its composites with
+  the two injections.
+* `PFunctor.Chart.comp_fst_snd`: a chart into `Q ⊗ R` is the pairing of its composites with the
+  two projections.
+* `PFunctor.Chart.Equiv.toChart_injective`: a chart equivalence is determined by its forward
+  chart.
+
+## Implementation notes
 
 This file mirrors `PolyFun/PFunctor/Lens/Basic.lean` for ease of
 cross-reference. The sections on `⊗`, the categorical product of charts, and
 on `*`, the polynomial product, are documented inline.
-
-## Downstream consumers
-
-`Interface.Hom`, `Interface.Hom.mapPacket`, and the boundary-side composition
-operators are intentionally thin wrappers around this file. New downstream
-operators on packet/index transport (e.g. parallel composition, sum routing)
-should be defined as wrappers, not re-implemented.
 -/
 
 @[expose] public section
@@ -75,10 +94,10 @@ theorem ext {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (c₁ c�
 
 /-! ### Identity and composition -/
 
-/-- The identity chart -/
+/-- The identity chart, the identity on positions and on directions. -/
 protected def id (P : PFunctor.{uA, uB}) : Chart P P := id ⇉ fun _ => id
 
-/-- Composition of charts -/
+/-- The composite chart `c' ∘c c`: apply `c`, then `c'`, on positions and on directions. -/
 def comp {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
     (c' : Chart Q R) (c : Chart P Q) : Chart P R where
   toFunA := c'.toFunA ∘ c.toFunA
@@ -101,8 +120,9 @@ theorem comp_assoc {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {
 
 /-! ### Equivalences -/
 
-/-- An equivalence between two polynomial functors `P` and `Q`, using charts.
-    This corresponds to an isomorphism in the category `PFunctor` with `Chart` morphisms. -/
+/-- An equivalence `P ≃c Q` of polynomial functors made of charts: a chart each way whose two
+composites are identities. It is an isomorphism in the category of polynomial functors and
+charts. -/
 @[ext]
 protected structure Equiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
   /-- The forward chart of the equivalence, from `P` to `Q`. -/
@@ -192,10 +212,10 @@ end Equiv
 def initial {P : PFunctor.{uA, uB}} : Chart 0 P :=
   PEmpty.elim ⇉ fun _ => PEmpty.elim
 
-/-- The (unique) terminal chart from any functor `P` to `y = y`.
+/-- The (unique) terminal chart from any functor `P` to `y`.
 
-`y` is the terminal object of the chart category — a single position with a
-single direction — corresponding to the identity arrow `1 → 1` in `Set^→`.
+`y`, with a single position and a single direction, is the terminal object of the chart
+category. It corresponds to the identity arrow `1 → 1` in `Set^→`.
 This differs from the lens-side terminal `1` (positions `1`, no directions). -/
 def terminal {P : PFunctor.{uA, uB}} : Chart P y :=
   (fun _ => PUnit.unit) ⇉ (fun _ _ => PUnit.unit)
@@ -235,7 +255,7 @@ def sumMap {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₁}} {R : PFun
     | .inl pa => c₁.toFunB pa
     | .inr qa => c₂.toFunB qa
 
-/-! ### Tensor (`⊗`) — the chart category's binary product
+/-! ### Tensor (`⊗`), the binary product of charts
 
 `⊗` is the **categorical** binary product in the chart category, with
 projections `fst`/`snd` and pairing `tensorPair`. (For lenses, the
@@ -265,7 +285,7 @@ def tensorMap {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : P
   Prod.map c₁.toFunA c₂.toFunA ⇉
     fun (pa, qa) => Prod.map (c₁.toFunB pa) (c₂.toFunB qa)
 
-/-! ### Polynomial product (`*`) — *not* the chart categorical product
+/-! ### Polynomial product (`*`), which is *not* the categorical product of charts
 
 The polynomial product `*` is **not** the categorical product in the chart
 category: there is no natural chart `P * Q → P` because the source has
@@ -311,10 +331,9 @@ def piMap {I : Type v} {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{
 
 /-! ### Action on indices
 
-A chart `φ : P → Q` acts on `Idx P = Σ a : P.A, P.B a` by sending
-`⟨a, b⟩ ↦ ⟨φ.toFunA a, φ.toFunB a b⟩`. This is the underlying function on
-positions; `Trace.mapChart` (in `PolyFun.PFunctor.Trace`) uses it to push
-event traces along charts. -/
+A chart `φ : Chart P Q` acts on `Idx P = Σ a : P.A, P.B a` by sending
+`⟨a, b⟩ ↦ ⟨φ.toFunA a, φ.toFunB a b⟩`. `PFunctor.Trace.mapChart`, in
+`PolyFun/PFunctor/Trace.lean`, applies it to every event of a trace. -/
 
 variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
 
@@ -780,9 +799,7 @@ theorem toChart_comp_symm_toChart (e : P ≃ₚ Q) :
 
 /-- Convert an equivalence between two polynomial functors to a chart equivalence.
 
-Chart-side analogue of `Equiv.toLensEquiv`. Together with `Chart.Equiv.refl`,
-`symm`, and `trans`, this establishes a faithful functor
-`PFunctor.Equiv → Chart.Equiv`. -/
+Chart-side analogue of `Equiv.toLensEquiv`. -/
 def toChartEquiv (e : P ≃ₚ Q) : P ≃c Q where
   toChart := e.toChart
   invChart := e.symm.toChart
