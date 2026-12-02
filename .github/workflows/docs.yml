@@ -72,9 +72,11 @@ jobs:
         with:
           path: site
 
-  # Deploying in its own job gives GitHub time to list the uploaded artifact: a deploy started
-  # within a second of the upload, in the same job, sometimes found none (actions/deploy-pages#451).
-  # A failed deploy can also be rerun without rebuilding.
+  # The deploy runs in its own job, so it starts some seconds after the upload, and a failed deploy
+  # can be rerun alone ("Re-run failed jobs") within the artifact's one-day retention. GitHub
+  # sometimes lists a finished upload only after a delay, and `actions/deploy-pages` then finds no
+  # artifact (actions/deploy-pages#451). It checks for the artifact before it creates a deployment,
+  # so after such a failure the job waits and deploys once more.
   deploy:
     name: Deploy API docs
     needs: docs
@@ -88,7 +90,18 @@ jobs:
       pages: write
     environment:
       name: github-pages
-      url: https://verified-zkevm.github.io/PolyFun/docs/
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}docs/
     steps:
       - name: Deploy to GitHub Pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Wait for the artifact to be listed
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages again
+        id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
