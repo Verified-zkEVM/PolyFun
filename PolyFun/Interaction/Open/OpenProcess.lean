@@ -218,7 +218,8 @@ def wireRight (Δ₁ : PortBoundary) {Γ Δ₂ : PortBoundary} {X : Type w}
 /--
 Close a boundary action by dropping all external traffic.
 
-The result lives on `PortBoundary.empty` and has no activation or emission.
+The result lives on `PortBoundary.empty`. It keeps the activation flag of `b`
+and has no emission.
 This is used by `plug` to internalize all boundary interactions. The
 emitted-trace is the monoid unit `1`, which is definitionally the constant-`[]`
 trace.
@@ -347,8 +348,8 @@ plus a `BoundaryAction` describing the node's external traffic.
 ## Polynomial reading
 
 `OpenNodeContext Party Δ` is, up to the named-field-vs-pair identification
-exhibited by `OpenNodeContext.equivProductView`, the non-dependent context
-product
+exhibited by `OpenNodeContext.toProductView` and `OpenNodeContext.ofProductView`,
+the non-dependent context product
 
 ```
 TypeTree.Node.Context.prod (StepContext Party) (fun X => BoundaryAction Δ X)
@@ -726,16 +727,16 @@ An `m`-parametric open concurrent process exposing boundary `Δ`.
 Each state of an open process carries its own nodewise-monadic
 sampler as first-class data. `openTheory m` compositionally assembles
 the per-step samplers of composite processes through `par`, `wire`,
-and `plug` via `TypeTree.Sampler.interleave`, and the runtime layer
-(`processSemantics`, `processSemanticsAsync`) reads the sampler off
+and `plug` via `TypeTree.Sampler.interleave`. `OpenProcessSamplerEquiv`, in
+`PolyFun/Interaction/Open/OpenProcessSamplerEquiv.lean`, reads the sampler off
 the process rather than taking it as a separate argument.
 
 ## Universe conventions
 
-The type-tree / move-type universe is pinned at `0` because `m : Type → Type`
-only operates on `Type` and the `Sampler m tree` abbreviation therefore
-requires `tree : TypeTree.{0}`. The `Party` universe `u` and the state
-universe `v` remain free.
+The type-tree / move-type universe is `w`, the input universe of
+`m : Type w → Type w'`, because `TypeTree.Sampler m tree` requires
+`tree : TypeTree.{w}`. The `Party` universe `u`, the state universe `v` and
+the result universe `w'` of `m` remain free.
 
 ## Recovering the structural layer
 

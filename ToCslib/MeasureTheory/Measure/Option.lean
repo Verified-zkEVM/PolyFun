@@ -21,8 +21,7 @@ an ordinary result.
 
 The definition uses the Giry bind. The coproduct measurable structure makes the success/failure
 case split measurable without requiring `α` itself to be discrete. `dropNone μ` is `μ.comap some`
-(`dropNone_eq_comap_some`), the form an upstream version would use directly; VCVio's proofs
-unfold the bind.
+(`dropNone_eq_comap_some`), the form an upstream version would use directly.
 -/
 
 @[expose] public section

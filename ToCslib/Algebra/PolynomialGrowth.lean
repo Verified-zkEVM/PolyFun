@@ -45,9 +45,9 @@ theorem Nat.eventually_const_mul_pow_le_two_pow (C k : ℕ) :
     _ ≤ 2 ^ m := hm3
 
 /-- **Polynomials are eventually dominated by `2 ^ (n / 4)`.** The exponent `n / 4` is the
-threshold fed to the machine count: fast enough to eventually exceed every polynomial
+threshold fed to the machine count. It grows fast enough to eventually exceed every polynomial
 description bound (this lemma), yet slow enough that the resulting machine count stays below
-`2 ^ (2 ^ n)` (`eventually_count_lt`). -/
+`2 ^ (2 ^ n)`. -/
 theorem Polynomial.eventually_eval_le_two_pow_div_four (p : Polynomial ℕ) :
     ∀ᶠ n in atTop, p.eval n ≤ 2 ^ (n / 4) := by
   obtain ⟨C, k, hCk⟩ : ∃ C k : ℕ, ∀ n : ℕ, p.eval n ≤ C * (n + 1) ^ k := by

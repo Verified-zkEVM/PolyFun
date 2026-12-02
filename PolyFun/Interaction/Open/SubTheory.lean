@@ -18,8 +18,9 @@ purely structural notion.
 It is a boundary-indexed membership predicate
 on `T.Obj` together with proofs that membership survives the theory's
 operations. Nothing here defines corruption, protocol membership, probability,
-cost, or realizability. A later bridge may instantiate `mem` with one of those
-notions after proving the required closure laws.
+cost, or realizability. A bridge can instantiate `mem` with one of those
+notions after proving the required closure laws, as `realizableSubTheory` in
+`PolyFun/Interaction/Open/Realizability.lean` does for structural realizability.
 
 ## Main definitions
 
@@ -52,17 +53,18 @@ member satisfies another sub-theory reduces to checking the generators.
 ## Design notes
 
 `mem` is a `Prop`, not data, so relativized judgments remain proof-irrelevant.
-Resource witnesses, if introduced later, belong inside the proposition or in
-a separate realizability layer.
+Resource witnesses belong inside the proposition or in a separate
+realizability layer.
 
-Nothing in this module depends on a realizability layer. Should one exist, a
-bridge relating its admissibility classes to `SubTheory.mem` would need those
-classes' own closure laws first.
+Nothing in this module depends on the realizability layer in
+`PolyFun/Realizability/`. The bridge `realizableSubTheory` relates its
+admissibility classes to `SubTheory.mem`, and its construction requires the
+closure laws of those classes (`OpenProcess.IsRealizabilityClosed`).
 
 `SubTheory` is also separate from `Interaction.Open.CorruptionModel`, which
-describes corruption events, states, and environment actions. Relating a
-corruption model to a class of allowed closing contexts or protocol systems is
-future work and requires an explicit bridge.
+describes corruption events, states, and environment actions. PolyFun has no
+bridge that relates a corruption model to a class of allowed closing contexts
+or protocol systems.
 -/
 
 public section
@@ -206,7 +208,7 @@ theorem mem_of_le {D₁ D₂ : SubTheory T} (h : D₁ ≤ D₂) {Δ : PortBounda
 /--
 The sub-theory allowing everything.
 
-Relativizing to `top` is a no-op: `EmulatesWithin.emulatesWithin_top_iff`
+Relativizing to `top` is a no-op: `emulatesWithin_top_iff`
 shows the relativized emulation judgment collapses to `Emulates`. This is what
 makes the whole layer a conservative extension.
 -/

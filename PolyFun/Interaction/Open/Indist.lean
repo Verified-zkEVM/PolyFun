@@ -41,8 +41,9 @@ itself asks only for `0`, `+` and `≤` on the grades.
 `Indist.ofObservation Obs` is contextual emulation `Emulates · · Obs` at every grade. It
 is map-closed when `plug` is natural (`OpenTheory.IsLawfulPlug`), and par- and wire-closed
 when `Obs` respects factorization. A graded relation, such as a bound on distinguishing
-advantage, is supplied downstream with its own closure proofs; PolyFun proves no graded
-instance.
+advantage, comes with its own closure proofs. `Indist.ofEmulatesObs`, in
+`PolyFun/Interaction/Open/EmulatesObsIndist.lean`, is such an instance: it reads test-boundary
+emulation as an `Indist T ℝ≥0∞`.
 -/
 
 public section
