@@ -30,22 +30,28 @@ pointwise second-phase witness.
 
 ## Main definitions
 
-* `RankedRunCertificate`: a rank-and-progress certificate for query termination.
-* `MapResultCostCertificate`: the pathwise backend overhead charged by result postcomposition.
-* `SeqCompTraceSource`, `SeqCompRightTraceSource`, `SeqCompAnyTraceSource`: phase-local source
-  traces underlying a prefix of a sequentially composed machine.
-* `SeqCompHandoffBound`, `SeqCompCostCertificate`: the reachable second-phase envelope and the
-  structural overhead allowance used by bounded sequential composition.
+* `PFunctor.DynSystem.DynComputation.RankedRunCertificate`: a rank-and-progress certificate for
+  query termination.
+* `PFunctor.DynSystem.DynComputation.MapResultCostCertificate`: the pathwise backend overhead
+  charged by result postcomposition.
+* `PFunctor.DynSystem.DynComputation.SeqCompTraceSource`,
+  `PFunctor.DynSystem.DynComputation.SeqCompRightTraceSource`,
+  `PFunctor.DynSystem.DynComputation.SeqCompAnyTraceSource`: phase-local source traces underlying
+  a prefix of a sequentially composed machine.
+* `PFunctor.DynSystem.DynComputation.SeqCompHandoffBound`,
+  `PFunctor.DynSystem.DynComputation.SeqCompCostCertificate`: the reachable second-phase envelope
+  and the structural overhead allowance of bounded sequential composition.
 
-## Main results
+## Main statements
 
-* `resolvesInUnder_of_traceLength_le`: a uniform prefix-length bound plus syntactic progress
-  gives branchwise resolution.
-* `QuantitativeRealization.RunsWithinUnder.precomp`: input precomposition preserves restricted
-  pathwise bounds.
-* `QuantitativeRealization.RunsWithinUnder.mapResult`: result postcomposition preserves them
-  under an explicit cost certificate.
-* `QuantitativeRealization.RunsWithinUnder.seqComp`: bounded sequential composition.
+* `PFunctor.DynSystem.DynComputation.resolvesInUnder_of_traceLength_le`: a uniform prefix-length
+  bound plus syntactic progress gives branchwise resolution.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.precomp`: input
+  precomposition preserves restricted pathwise bounds.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.mapResult`: result
+  postcomposition preserves them under an explicit cost certificate.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.seqComp`: bounded
+  sequential composition.
 -/
 
 @[expose] public section

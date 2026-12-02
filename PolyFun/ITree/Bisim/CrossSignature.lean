@@ -9,26 +9,44 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Weak bisimulation across event signatures
 
-`ITree.CrossSignatureWeakBisim` is the cross-signature counterpart of
-`WeakBisimRel`. It relates interaction trees whose event signatures, replies,
-and return values may all differ. An `EventSignatureRel E F` supplies a
-relation on event names and, for each related pair of names, a dependent
-relation on their replies.
+`ITree.CrossSignatureWeakBisim` relates interaction trees whose event signatures, replies and
+return values may all differ. It is the cross-signature counterpart of `ITree.WeakBisimRel`,
+defined in `PolyFun/ITree/Bisim/Defs.lean`. Use it to show that a program over one interface
+behaves like a program over another, for example along an event renaming or a refinement of
+the events. An `ITree.EventSignatureRel E F` gives a relation on event names and, for each
+related pair of names, a dependent relation on their replies.
 
-The Rocq Interaction Trees library calls the corresponding construction `rutt`,
-short for “relation up to tau”. PolyFun uses the descriptive semantic name in
-its public API and retains `rutt` only as source provenance.
+The Rocq Interaction Trees library calls the corresponding construction `rutt`, short for
+"relation up to tau". PolyFun uses a descriptive name and mentions `rutt` only to identify the
+source.
 
-As with `WeakBisimRel`, finite silent-step stripping is separated from the
-greatest fixed point.  This rules out an unsound proof that a terminating tree
-is related to silent divergence by infinitely many one-sided τ rules.
+## Main definitions
 
-The initial API is deliberately consumer-shaped rather than a port of the
-Paco up-to tower from the Rocq Interaction Trees library.  It contains:
+* `ITree.EventSignatureRel`: a relation on event names with a dependent relation on replies.
+* `ITree.EventSignatureRel.eq`, `ITree.EventSignatureRel.flip`: the identity relation and the
+  reversed relation.
+* `ITree.EventSignatureRel.Hom`: a map between event-signature relations, covariant on events
+  and contravariant on replies.
+* `ITree.CrossSignatureWeakBisim`: weak bisimulation between trees over two event signatures,
+  as the greatest fixed point of `ITree.CrossSignatureWeakBisim.Layer`.
 
-* coinduction, unfolding, folding, constructors, and symmetry;
-* equivalence with `WeakBisimRel` for the identity event-signature relation;
-* two-sided `bind` and `map` congruence across signatures.
+## Main statements
+
+* `ITree.CrossSignatureWeakBisim.coinduct`, `ITree.CrossSignatureWeakBisim.unfold`,
+  `ITree.CrossSignatureWeakBisim.fold`: coinduction, unfolding and folding.
+* `ITree.CrossSignatureWeakBisim.symm`: symmetry, with the event, reply and return relations
+  reversed.
+* `ITree.CrossSignatureWeakBisim.eq_iff_weakBisimRel`: for the identity event-signature
+  relation, the relation is `ITree.WeakBisimRel`.
+* `ITree.CrossSignatureWeakBisim.bind`, `ITree.CrossSignatureWeakBisim.map`: two-sided
+  congruence of `bind` and `map` across signatures.
+
+## Implementation notes
+
+As with `ITree.WeakBisimRel`, the stripping of finitely many silent steps is separated from the
+greatest fixed point. This separation rules out an unsound proof that relates a terminating tree
+to silent divergence by infinitely many one-sided τ rules. The file does not port the Paco up-to
+tower of the Rocq library.
 -/
 
 @[expose] public section

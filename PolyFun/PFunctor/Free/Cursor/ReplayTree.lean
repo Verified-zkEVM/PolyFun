@@ -11,11 +11,32 @@ public import PolyFun.PFunctor.Free.Cursor.Occurrence
 /-!
 # Finite replay trees with source execution paths
 
-A replay tree retains a typed occurrence at every branch. Each selected leaf
-therefore reconstructs a path of the original program. The structural interface
-is independent of sampling, acceptance predicates, and the number of siblings.
-Branches may have arity zero, and different leaf addresses may reconstruct the
-same source path when their prescribed answers coincide.
+A replay tree records a finite family of runs of one program that share prefixes. A leaf holds
+a complete path. A branch holds an occurrence context (`PFunctor.FreeM.Cursor.Occurrence`, defined
+in `PolyFun/PFunctor/Free/Cursor/Occurrence.lean`), a finite indexed family of answers to that
+call, and one subtree for each answer index. Each subtree describes runs of the continuation
+selected by that answer.
+
+Each leaf address reconstructs a path of the original program. The definition does
+not fix how answers are chosen, which runs are kept, or how many answers a branch has. A branch
+may have no answers, and two leaf addresses may reconstruct the same path when their answers
+coincide.
+
+## Main definitions
+
+* `PFunctor.FreeM.Cursor.ReplayTree`: a finite tree of runs of a program that share occurrence
+  prefixes.
+* `PFunctor.FreeM.Cursor.ReplayTree.Leaf`: the address of one leaf.
+* `PFunctor.FreeM.Cursor.ReplayTree.Leaf.path`: the path of the original program that a leaf
+  reconstructs, and `PFunctor.FreeM.Cursor.ReplayTree.Leaf.result` its output.
+
+## Main statements
+
+* `PFunctor.FreeM.Cursor.ReplayTree.Leaf.output_path`: the output of a reconstructed path is the
+  result at the leaf.
+* `PFunctor.FreeM.Cursor.ReplayTree.Leaf.trace_path_branch`: below a branch, the trace of a
+  reconstructed path is the prefix before the occurrence, then the selected answer, then the
+  trace of the subtree's path.
 -/
 
 public section
@@ -26,9 +47,13 @@ namespace PFunctor.FreeM.Cursor
 
 variable {P : PFunctor.{uA, uB}} {α : Type v}
 
-/-- A finite family of source executions sharing typed occurrence prefixes. -/
+/-- A finite tree of runs of `program` that share occurrence prefixes. A branch answers one
+occurrence with `arity` answers, given by `answers`, and continues with one subtree per answer. -/
 inductive ReplayTree : (program : FreeM P α) → Type (max uA uB v) where
+  /-- One complete run, given by its path. -/
   | leaf {program} (path : Path program) : ReplayTree program
+  /-- Stop at `occurrence`, answer its call with each of `answers`, and continue in
+  `children i` on the rest of the program after `answers i`. -/
   | branch {program} {target : P.A} {ordinal : Nat}
       (occurrence : Occurrence target program ordinal) (arity : Nat)
       (answers : Fin arity → P.B target)

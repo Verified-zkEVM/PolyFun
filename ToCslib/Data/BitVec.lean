@@ -8,7 +8,7 @@ module
 public import Mathlib.Data.BitVec
 
 /-!
-# Overwriting a Single Bit of a Bitvector
+# Overwriting a single bit of a bitvector
 
 `BitVec.overwriteBit i b m` writes `b` at position `i`, counting from the least significant bit.
 `BitVec.getLsbD_overwriteBit` describes the value read at any position after the write.
@@ -17,6 +17,16 @@ When `i < n`, exchanging bit `i` of `m : BitVec n` with a separate Boolean is an
 `BitVec n × Bool`. For a uniformly sampled pair, the swap preserves uniformity and puts the
 original bit at `i` in the Boolean coordinate. When `n ≤ i`, the write leaves `m` unchanged
 and `m.getLsbD i` returns `false`.
+
+## Main definitions
+
+* `BitVec.overwriteBit`: write a given bit at a given position.
+
+## Main statements
+
+* `BitVec.getLsbD_overwriteBit`: the bit at each position after a write.
+* `BitVec.involutive_overwriteBit_pair`: for `i < n`, exchanging bit `i` with the Boolean of a
+  pair is an involution.
 -/
 
 public section

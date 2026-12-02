@@ -23,8 +23,6 @@ requires equal successful-output masses, and for `True` this condition suffices
 supremum of the lower integrals of a reward over all couplings. When the masses differ there
 are no couplings, so this supremum is zero for every reward.
 
-## Equality couplings
-
 An almost-sure equality under a coupling makes its marginals equal in the chosen measurable
 space (`ExpectationWP.CouplingPost.eq`). For lawful semantics, proving this in the discrete
 structure gives equality in distribution (`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`).
@@ -33,17 +31,38 @@ when the diagonal is measurable (`EvalDistEq.relWP_eq`), or when singletons are 
 the common law concentrates on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_countable`).
 
 The sequential rules are in `PolyFun.Control.Monad.Measure.Relational.Bind`.
-`ExpectationWP.couplingAlgebra` gives the abstract `MAlgRelOrdered.RelWP` the coupling
-interpretation for monads with lawful, countably concentrated semantics.
+`ExpectationWP.couplingAlgebra`, in `PolyFun.Control.Monad.Measure.Relational.Algebra`, gives the
+abstract `MAlgRelOrdered.RelWP` the coupling interpretation for monads with lawful, countably
+concentrated semantics.
 
-## Event bounds
+A coupling also bounds events. Take measurable sets `s` and `u` on the left and `t` on the
+right. If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then the left mass of
+`s` is at most the right mass of `t` plus the left mass of `u`. If instead every related pair
+with `b ∈ t` has `a ∈ s` or `a ∈ u`, then the right mass of `t` is at most the left mass of `s`
+plus the left mass of `u`. In both bounds the error term `u` is on the left.
 
-Suppose that a coupling relates `a` and `b` only if `a ∈ s` implies `b ∈ t` or `a ∈ u`. Then the
-left mass of `s` is at most the right mass of `t` plus the left mass of `u`
-(`ExpectationWP.CouplingPost.apply_le_add`, with the mirror form
-`ExpectationWP.CouplingPost.apply_right_le_add`). Consider a relation on the left side. A measure
-is coupled with a Dirac measure under this relation exactly when it has mass one and satisfies the
-relation almost everywhere (`ExpectationWP.couplingPost_dirac_right_iff`).
+## Main definitions
+
+* `ExpectationWP.CouplingPost`: some coupling of two measures satisfies a relation almost
+  everywhere.
+* `ExpectationWP.RelWP`: `CouplingPost` for the successful-output measures of two computations.
+* `ExpectationWP.eRelWP`: the supremum, over couplings of the two output measures, of the lower
+  integral of a reward.
+
+## Main statements
+
+* `ExpectationWP.relWP_true_iff`: the always-true relation has a coupling exactly when the
+  two successful-output measures have the same total mass.
+* `ExpectationWP.CouplingPost.eq`: a coupling concentrated on the diagonal has equal marginals.
+* `EvalDistEq.of_relWP_eq`: under lawful semantics, an equality coupling in the discrete
+  structure gives equality in distribution.
+* `EvalDistEq.relWP_eq`: under lawful semantics, equality in distribution gives an equality
+  coupling when the diagonal is measurable.
+* `ExpectationWP.CouplingPost.apply_le_add`: the event bound `μ s ≤ ν t + μ u`.
+* `ExpectationWP.CouplingPost.apply_right_le_add`: the event bound `ν t ≤ μ s + μ u`.
+* `ExpectationWP.couplingPost_dirac_right_iff`: for a predicate `p` on the left that defines a
+  measurable set, a measure is coupled with a Dirac measure under `p` exactly when it has mass
+  one and satisfies `p` almost everywhere.
 -/
 
 @[expose] public section

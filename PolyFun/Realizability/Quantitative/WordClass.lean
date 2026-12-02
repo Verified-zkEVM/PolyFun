@@ -12,12 +12,27 @@ public import PolyFun.Realizability.Quantitative
 /-!
 # Quantitative word classes
 
-`StepClass.WordClass` is the qualitative adapter from a conventional class of word functions to
-PolyFun realizability. This file supplies its quantitative counterpart. A backend provides
-Type-valued code for its admitted word functions, a word-size measure, and code cost. Optional
-composition mixins add identity and composition with a sound cost bound or an exact equation.
-`QuantitativeWordClass.toQuantitativeStepClass` lifts the core data through every injective
-representation used by `WordClass.toStepClass`; separate adapters lift the composition mixins.
+`StepClass.WordClass`, defined in `PolyFun/Realizability/Instances.lean`, is the qualitative
+adapter from a conventional class of word functions to PolyFun realizability. This file supplies
+its quantitative counterpart. A backend provides Type-valued code for its admitted word functions,
+a word-size measure, and code cost. Optional composition mixins add identity and composition with
+a sound cost bound or an exact equation. `QuantitativeWordClass.toQuantitativeStepClass` lifts the
+core data through every injective representation of `WordClass.toStepClass`. Separate
+adapters lift the composition mixins.
+
+## Main definitions
+
+* `PFunctor.StepClass.QuantitativeWordClass`: costed, Type-valued code for the word functions of a
+  word class.
+* `PFunctor.StepClass.QuantitativeWordClass.HasComposition`: executable identity and composition
+  of word code with a cost bound.
+* `PFunctor.StepClass.QuantitativeWordClass.Realizer`: word code realizing a function between two
+  injective representations.
+* `PFunctor.StepClass.QuantitativeWordClass.toQuantitativeStepClass`: the quantitative step class
+  of a quantitative word class.
+* `PFunctor.StepClass.QuantitativeWordClass.toHasComposition`: the lift of the composition mixin.
+
+## Implementation notes
 
 Keeping the executable witness in `Type` is essential. A proof-irrelevant assertion that some
 word function is polynomial-time does not retain a program whose run can be charged. Conversely,

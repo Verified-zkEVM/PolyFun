@@ -12,26 +12,39 @@ public import PolyFun.Interaction.Open.OpenProcessSamplerFactorization
 /-!
 # Sampler-invariant observations respect factorization
 
-The bridge from the sampler-aware coherence laws to the UC composition
+This module connects the sampler-aware coherence laws to the UC composition
 theorems: any observation on closed open processes that cannot distinguish
 sampler-equivalent systems satisfies `Observation.RespectsPlugComm` and
 `Observation.RespectsFactorization`, given the three scheduler-transport
 facts for its relation family.
 
 This discharges the structural half of the instantiation gates in
-`docs/guides/open-systems.md` once and for all: a downstream distributional observation
-supplies (a) its relation family `R` on `m`-computations — typically equality
-of denotations — with the `MonadRelFamily` laws, (b) the three transport
-facts about reassociated scheduler draws, and (c) the invariance of its
-observation under `OpenProcessSamplerEquiv` — the downstream adequacy
-theorem.  Everything else is supplied here.
+`docs/guides/open-systems.md`. A distributional observation defined outside this module
+supplies three things: (a) its relation family `R` on `m`-computations, typically equality
+of denotations, with the `MonadRelFamily` laws; (b) the three transport
+facts about reassociated scheduler draws; and (c) the invariance of its
+observation under `OpenProcessSamplerEquiv`, which is its adequacy
+theorem. This module supplies everything else.
 
 `Observation.sampler` packages sampler equivalence itself as the canonical
 such observation. It retains sampled-path effects up to `R`, but is still not
 a *security* observation: it compares single steps, not distributions over
 executions. Because observations relate closed processes, their boundary
-traces are empty; packet/action adequacy remains part of the downstream
+traces are empty; packet/action adequacy remains part of the observation's own
 invariance theorem rather than being supplied by this observation.
+
+## Main definitions
+
+* `Interaction.Open.Observation.sampler`: sampler equivalence at `R` as an observation on
+  `openTheory`.
+
+## Main statements
+
+* `Interaction.Open.Observation.respectsFactorization_of_samplerInvariant`: an observation
+  invariant under sampler equivalence respects plug commutation and factorization, given the
+  scheduler-transport facts.
+* `Interaction.Open.Observation.respectsFactorization_sampler`: the sampler observation itself
+  respects plug commutation and factorization under the same facts.
 -/
 
 public section

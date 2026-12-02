@@ -12,18 +12,37 @@ public import Std.WP
 /-!
 # Transport of weakest preconditions along monad morphisms
 
-A monad morphism `F : ∀ {α}, m α → n α` pulls a `WPMonad` interpretation of `n` back to `m`: a
-program is interpreted by the transformer of its image. Because `F` preserves `pure` and `bind`,
-the soundness inequalities transfer verbatim. This is how a free program acquires the semantics
-of a handler (`FreeM.liftM` is a monad morphism), and how any monad interpreting into a
-`vcgen`-ready stack inherits that stack's specifications. The unbundled form takes cslib's
-`IsMonadHom` predicate; the bundled form takes PolyFun's `m →ᵐ n` and goes through
-`MonadHom.isMonadHom`. Transport preserves exactness (`ExactWPMonad`): the pulled-back
-interpretation is the composite of two monad morphisms.
+A monad morphism `F : ∀ {α}, m α → n α` pulls a `WPMonad` interpretation of `n` back to `m`: the
+weakest precondition of a program `x : m α` is the weakest precondition of its image `F x`.
+Because `F` preserves `pure` and `bind`, the soundness inequalities of `WPMonad` transfer
+unchanged. For example, `PFunctor.FreeM.liftM` is a monad morphism. A free program therefore gets
+the weakest preconditions of the monad that its handler runs in. In the same way, a monad that maps
+into a stack with a `WPMonad` can use that stack's weakest-precondition interpretation with
+`vcgen`. Transport preserves exactness (`ExactWPMonad`), because the pulled-back interpretation
+is the composite of two monad morphisms.
 
-Nothing here is an instance: register the transported structure scoped or local at the
-carrier where it is intended. The value lemmas `transportWPOf_wp` and `transportWP_wp` are not
-`@[simp]`, so core's `wp` stays the normal form.
+## Main definitions
+
+- `MonadHom.transportWPOf`: the `WP` interpretation of `n α` pulled back along a family of maps
+  `m α → n α`.
+- `MonadHom.transportWP`: the same along a bundled morphism `m →ᵐ n`.
+- `MonadHom.transportWPMonadOf`: the `WPMonad` of `n` pulled back along a family that satisfies
+  cslib's `IsMonadHom`.
+- `MonadHom.transportWPMonad`: the same along a bundled morphism, through
+  `MonadHom.isMonadHom`.
+
+## Main statements
+
+- `MonadHom.transportWPOf_wp`, `MonadHom.transportWP_wp`: the transported `wp` of `x` is the
+  target's `wp` of `F x`.
+- `MonadHom.instExactWPMonadTransportWPMonadOf`, `MonadHom.instExactWPMonadTransportWPMonad`: an
+  exact interpretation stays exact after transport.
+
+## Implementation notes
+
+The transported structures are definitions, not instances: register one as a scoped or local
+instance for the monad where it is used. The value lemmas `MonadHom.transportWPOf_wp` and
+`MonadHom.transportWP_wp` are not `@[simp]`: core's `wp` stays the normal form.
 -/
 
 public section

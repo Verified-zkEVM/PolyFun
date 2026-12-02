@@ -12,8 +12,28 @@ public import PolyFun.Interaction.TwoParty.Role
 /-!
 # Ownership lenses
 
-The target polynomial records an owner and a move carrier. Source directions describe
-shape choices; the backward component of the lens selects a shape branch from a move.
+This file defines the lens presentation of two-party protocols. The target polynomial
+`rolePoly` has positions that pair a role, the owner of the move, with a move type, and its
+directions at a position are the moves. A lens from a source polynomial `P` to `rolePoly`
+assigns an owner and a move type to each source position. Source directions describe shape
+choices, and the backward component of the lens selects a shape branch from a runtime move. A
+runtime move may carry more information than the branch it selects.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.rolePoly`: the polynomial of roles and move types in `Type u`.
+* `Interaction.TwoParty.Lens.ofRoles`: assign roles to the positions of a polynomial and keep
+  its directions as moves.
+* `Interaction.TwoParty.Lens.owner`, `Interaction.TwoParty.Lens.Move`: the owner and the move
+  type at a source position.
+* `Interaction.TwoParty.Lens.Participant`: the two agents, `focal` and `counterpart`.
+* `Interaction.TwoParty.Lens.Schedule`: which participant's action runs first at each boundary.
+
+## Implementation notes
+
+`Interaction.TwoParty.Lens.Participant` is a separate type from
+`Interaction.TwoParty.Participant` in `PolyFun/Interaction/TwoParty/Syntax.lean`, with the same
+two constructors.
 -/
 
 public section

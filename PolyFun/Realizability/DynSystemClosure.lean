@@ -12,27 +12,45 @@ public import PolyFun.Realizability.DynSystem
 
 Scheduled interleavings of processes are wrappers of the binary choice product
 `DynSystem.choiceProd`: at each step the composite exposes both positions and
-a direction selects which side advances while the other is frozen.  This file
+a direction selects which side advances while the other is frozen. This file
 proves that realizability is closed under that composite.
 
 The flattened index space of a product polynomial is a sigma type, which no
-`StepClass` mixin represents.  `Lens.IsChoiceAdmissible` therefore routes the
+`StepClass` mixin represents. `Lens.IsChoiceAdmissible` therefore routes the
 partial direction pullback through the *sum of the flattened operand indices*
 `p.Idx ⊕ q.Idx`, which `HasSum` represents compositionally; a free `pull?`
 field with an enabled-routing law avoids decidable equality on positions,
 exactly as in `Lens.IsDynAdmissible`.
 
-A two-stage factoring — realize `choiceProd`, then transport along the lens —
+## Main definitions
+
+* `PFunctor.Lens.uliftProd`: regroups a product of lifted polynomials into the lift of the
+  product.
+* `PFunctor.Lens.IsChoiceAdmissible`: admissibility data for transporting two realizations
+  across a lens out of a choice product.
+* `PFunctor.DynSystem.Realization.choiceProd`: the product-state realization of a wrapped
+  asynchronous choice.
+
+## Main statements
+
+* `PFunctor.DynSystem.IsRealizableBy.wrapChoiceProd`: realizability is closed under a wrapped
+  asynchronous choice, given a choice-admissibility certificate for the lens.
+* `PFunctor.DynSystem.IsRealizableBy.ulift_wrapChoiceProd`: the same closure for systems
+  brought into one universe with `DynSystem.ulift`.
+
+## Implementation notes
+
+A two-stage factoring (realize `choiceProd`, then transport along the lens)
 is impossible: the intermediate boundary would need a representation of the
-sigma-shaped index space.  `Realization.choiceProd` therefore fuses the
+sigma-shaped index space. `Realization.choiceProd` therefore fuses the
 product-state machine with the lens transport, as `seqComp` fuses its phases
 on the returning track.
 
-`IsRealizableBy.ulift_wrapChoiceProd` is the universe-normalized form consumed
-by the UC bridge: the operands and the composite are all `DynSystem.ulift`s,
-the certificate is stated for the composition of `Lens.uliftProd` with
-`lens.uliftMap`, and the composite state representation
-`ULift (S × T)` is assembled with `StepClass.HasULiftProd`.
+In `IsRealizableBy.ulift_wrapChoiceProd` the operands and the composite are all
+`DynSystem.ulift`s, the certificate is stated for the composition of `Lens.uliftProd` with
+`lens.uliftMap`, and the composite state representation `ULift (S × T)` is assembled with
+`StepClass.HasULiftProd`. This is the form that applies to systems whose state, positions and
+directions live in different universes.
 -/
 
 @[expose] public section
@@ -223,8 +241,8 @@ def Realization.choiceProd
 
 /-! ## The universe-normalized combinator -/
 
-/-- Universe-normalized closure under a wrapped asynchronous choice: the form
-consumed by the UC bridge.  The operands and the composite are
+/-- Universe-normalized closure under a wrapped asynchronous choice, for systems whose
+state, positions and directions may live in different universes. The operands and the composite are
 `DynSystem.ulift`s, the certificate is stated for the composition of
 `Lens.uliftProd` with `lens.uliftMap`, and the composite state representation
 `ULift (S × T)` is assembled from the operand representations with

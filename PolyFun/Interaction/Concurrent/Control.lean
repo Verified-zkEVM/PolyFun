@@ -11,37 +11,33 @@ public import PolyFun.Interaction.Concurrent.Frontier
 /-!
 # Scheduler and control ownership for concurrent interaction
 
-This file adds an explicit control layer on top of the concurrent source syntax.
+A control tree records which party makes each decision in a concurrent specification. Two kinds
+of decision occur:
 
-The key distinction is:
+* at an atomic `node`, one party chooses the payload move;
+* at a parallel `par left right`, one party, the scheduler, chooses which live side fires next.
 
-* at an atomic `node`, some party controls the **payload move** itself;
-* at a parallel `par left right`, some party may control the **scheduling
-  choice** of which currently live side fires next.
+One frontier event can therefore pass through several controllers in sequence: a scheduler first
+chooses a live branch of `par`, and then the owner of the selected node chooses its move. A
+control tree records ownership only. It says nothing about how the parties compute their choices
+or how local programs for the parties are built from it.
 
-So a full frontier event may be controlled by several parties in sequence:
-a scheduler may first choose a live branch of `par`, and then a downstream node
-owner may choose the payload move of the selected atomic node.
+## Main definitions
 
-The purpose of this file is to represent that control structure directly and
-definitionally.
+* `Interaction.Concurrent.Control`: the control tree of a concurrent specification.
+* `Interaction.Concurrent.Control.residual`: the control tree after one frontier event.
+* `Interaction.Concurrent.Control.IsLive`: the underlying specification is structurally live.
+* `Interaction.Concurrent.Control.scheduler?`: the scheduler of a `par` whose two sides are both
+  live, if there is one.
+* `Interaction.Concurrent.Control.current?`: the party that makes the next decision, a scheduler
+  or a node owner.
+* `Interaction.Concurrent.Control.controllers`: the list of parties that control one frontier
+  event, in order.
 
-Main definitions:
+## Main statements
 
-* `Control Party S` — structural control metadata for the concurrent spec `S`;
-* `Control.residual` — transport control metadata across one scheduled frontier
-  event;
-* `Control.IsLive` — whether a control tree still exposes enabled frontier
-  events;
-* `Control.scheduler?` — the party who currently has a genuine scheduling
-  choice between two live concurrent components, if any;
-* `Control.current?` — the party who currently controls the next decision,
-  whether that is a scheduler choice or an atomic payload choice;
-* `Control.controllers` — the full control path of a concrete frontier event.
-
-This is intentionally a control/ownership layer only.
-It does **not** yet prescribe how those parties compute their choices or how
-local endpoint programs should be assembled from that ownership data.
+* `Interaction.Concurrent.Control.isLive_iff`: a control tree is live exactly when its
+  specification is live.
 -/
 
 public section
@@ -57,10 +53,10 @@ position of the concurrent spec `S`.
 
 Constructors mirror the concurrent syntax:
 
-* `done` — there are no further decisions to control;
-* `node owner cont` — at an atomic node, `owner` controls the move payload, and
+* `done`: there are no further decisions to control;
+* `node owner cont`: at an atomic node, `owner` controls the move payload, and
   `cont x` records the residual control tree after choosing `x`;
-* `par scheduler left right` — at a parallel node, `scheduler` controls the
+* `par scheduler left right`: at a parallel node, `scheduler` controls the
   choice between the two concurrently live components `left` and `right`.
 
 This is not a local-view or observation object. It records only control.
@@ -103,11 +99,8 @@ def residual {Party : Type u} :
       .par scheduler leftControl (residual rightControl event)
 
 /--
-`control.IsLive` holds when the control tree `control` still exposes an enabled
-frontier event.
-
-This is the control-side analogue of asking whether the indexed frontier type is
-empty:
+`control.IsLive` tests for an atomic node at the frontier of the control
+tree, including a node with an empty move type.
 * `done` is not live;
 * an atomic node is live;
 * a parallel control tree is live iff either side is live.

@@ -18,9 +18,9 @@ one concrete notion of code for `C`-admissible functions together with its opera
 cost semantics. Identity and composition are deliberately separate, optional structure:
 `QuantitativeStepClass.HasComposition` supplies executable identity and composition and a sound
 upper bound for its cost, while `QuantitativeStepClass.HasExactComposition` records the
-stronger exact-cost equation when a backend supports one. A later adequacy theorem must
-connect a chosen backend to a conventional machine model before the costs support a claim
-such as polynomial time.
+stronger exact-cost equation when a backend supports one. The costs support a claim such as
+polynomial time only after an adequacy theorem connects the chosen backend to a conventional
+machine model.
 
 `QuantitativeRealization` applies that evidence to the three compositional maps of
 a returning dynamical computation:
@@ -40,6 +40,40 @@ vacuous.
 Representations and boundaries remain explicit parameters. In particular, this
 module neither chooses encodings existentially nor defines an unqualified notion
 of PPT.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass`: costed executable realizers for the admissible functions
+  of a step class.
+* `PFunctor.QuantitativeStepClass.HasComposition`: executable identity and composition with
+  an upper bound on the cost of a composite.
+* `PFunctor.ExecutionCost`: a resource record that adds work, queries, and traffic and takes
+  the maximum of each peak size.
+* `PFunctor.DynSystem.DynComputation.ResolvesInUnder`: every answer branch allowed by a
+  relation has at most `k` visible queries. A pending query at positive budget satisfies this
+  predicate vacuously if the relation allows no answer.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization`: a machine whose `init`, `head`
+  and `update?` carry costed backend code.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.ExecutionTrace`: a finite prefix
+  of a run, with its `cost`.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.executionCost`: the resources
+  charged to a prefix from a concrete input.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder` and
+  `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithin`: every conforming
+  prefix fits the bound, every allowed branch resolves within its query budget, and every
+  reachable query has an allowed answer.
+* `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableBy`,
+  `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableWithinUnder` and
+  `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableWithin`: the program-level
+  predicates.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithin.isTotalRollBound`:
+  for an implementing realization, the query budget bounds the program's queries on every
+  answer branch.
+* `PFunctor.DynSystem.DynComputation.IsQuantitativelyRealizableWithin.isRealizableBy`: a
+  quantitative realization erases to a qualitative one.
 -/
 
 @[expose] public section

@@ -11,56 +11,59 @@ public import PolyFun.PFunctor.Free.Basic
 /-!
 # Codes for program-tree signatures
 
-A universe of codes, in the style of the descriptions of Chapman, Dagand, McBride and Morris
-[CDMM10], for the signatures of program-tree types read by
-`derive_free_sig` (`PolyFun.PFunctor.Free.DeriveSig`). A code is the data of a
-signature; it has two interpretations: the polynomial functor `Code.interp c` (its container
-interpretation), whose free monad `PFunctor.FreeM (Code.interp c)` is the type of program trees
-over `c`, and the relational lift `Code.Rel c R` of a relation `R` on results to a relation on
-program trees.
+A code describes the operations of a program-tree signature in the style of Chapman, Dagand,
+McBride and Morris [CDMM10]. The command `derive_free_sig` in
+`PolyFun/PFunctor/Free/DeriveSig.lean` can generate a code from an inductive program type.
+`PFunctor.Code.interp c` interprets a code as a polynomial functor whose free monad gives the
+program trees over `c`. The relational lift `PFunctor.Code.Rel c R` extends a relation `R` on
+results to these trees.
 
-An operation code `OpCode` is a telescope of non-recursive fields followed by the type of the
-directions of the operation: `field S D` binds a field of type `S` and continues with `D s`;
-`dir B` ends the telescope with the direction type `B`, which may depend on all fields bound
-before it. The direction is `PEmpty` for an operation without continuation, `PUnit` for a
-continuation `k : T α`, and `D` for a continuation `k : D → T α`. A code `Code` is the list of
-the operation codes of a signature.
+An operation code `PFunctor.OpCode` describes the non-recursive fields of one operation and
+its direction type. The constructor `field S D` binds a field value `s : S` and continues with
+`D s`. The constructor `dir B` ends the telescope with the direction type `B`, which may depend
+on every earlier field. The direction is `PEmpty` for an operation without continuation,
+`PUnit` for a continuation `k : T α`, and `D` for a continuation `k : D → T α`. A code
+`PFunctor.Code` is the list of the operation codes of a signature.
 
-## Universes
+## Main definitions
+
+- `PFunctor.OpCode`, `PFunctor.OpCode.Pos`, `PFunctor.OpCode.Dir`, `PFunctor.OpCode.interp`:
+  operation codes, their positions (the tuples of fields), their directions, and their
+  polynomial functor.
+- `PFunctor.Code`, `PFunctor.Code.interp`: signature codes and their polynomial functor, the sum
+  of the operations' functors.
+- `PFunctor.FreeRel`: the relational lift of `R : α → β → Prop` to
+  `P.FreeM α → P.FreeM β → Prop`. It is the least relation that relates `pure a` to `pure b` when
+  `R a b` holds, and two nodes at the same position whose continuations are related at every
+  direction.
+- `PFunctor.Code.Rel`: the relational lift over a code `c`.
+- `PFunctor.freeMCongr`: the equivalence of free monads along a lens equivalence of polynomial
+  functors.
+
+## Main statements
+
+- `PFunctor.freeRel_eq_iff`: the lift of equality is equality.
+- `PFunctor.freeRel_graph_iff`: the lift of the graph of `f` is the graph of `FreeM.map f`.
+- `PFunctor.FreeRel.bind`: binding related programs to continuations that preserve the relation
+  on results gives related programs.
+- `PFunctor.FreeRel.mono`: enlarging the relation on results enlarges the lifted relation.
+- `PFunctor.freeRel_pure_iff`: two return nodes are related exactly when their results are.
+- `PFunctor.freeRel_liftBind_iff`: two calls at the same position are related exactly when
+  their continuations are related at each answer.
+- `PFunctor.freeRel_flip_iff`: the lift of the converse relation is the converse of the lift.
+
+## Implementation notes
 
 `OpCode.{u, v}` has fields in `Type u` and directions in `Type v`, and lives in
-`Type (max (u + 1) (v + 1))`; its interpretation is a `PFunctor.{u, v}`. A field of a smaller
+`Type (max (u + 1) (v + 1))`. Its interpretation is a `PFunctor.{u, v}`. A field of a smaller
 universe enters through `ULift.{u}`, and a field in `Prop` through `ULift.{u} (PLift _)`. A
 field may itself be a type (`field (ULift.{1} Type) fun β => ⋯` for an operation
 `sample (β : Type)`), which puts the code at `u = 1`. The results of a program tree lie in an
 independent universe `Type w`.
 
-## Main definitions
-
-* `OpCode`, `OpCode.Pos`, `OpCode.Dir`, `OpCode.interp` — operation codes, their positions (the
-  tuples of fields), their directions, and their polynomial functor;
-* `Code`, `Code.interp` — signature codes and their polynomial functor, the sum of the
-  operations' functors;
-* `FreeRel P R` — the relational lift of `R : α → β → Prop` to `P.FreeM α → P.FreeM β → Prop`:
-  the least relation relating `pure a` to `pure b` when `R a b` holds, and two nodes at the same
-  position whose continuations are related at every direction;
-* `Code.Rel c R` — the relational lift over the code `c`;
-* `freeMCongr` — the equivalence of free monads along a lens equivalence of polynomial
-  functors.
-
-## Main results
-
-* `freeRel_eq_iff` — the lift of equality is equality;
-* `freeRel_graph_iff` — the lift of the graph of `f` is the graph of `FreeM.map f`;
-* `FreeRel.bind` — the lift commutes with bind: related programs with continuations that send
-  related results to related programs give related programs;
-* `FreeRel.mono`, `freeRel_pure_iff`, `freeRel_liftBind_iff` — monotonicity in the relation
-  and inversion at leaves and nodes;
-* `freeRel_flip_iff` — the lift of the converse relation is the converse of the lift.
-
 The monad laws of `PFunctor.FreeM (Code.interp c)` are the instance
-`PFunctor.FreeM.instLawfulMonad` of cslib, which holds for every polynomial functor and so for
-every code.
+`PFunctor.FreeM.instLawfulMonad` of cslib, which holds for every polynomial functor and therefore
+for every code.
 
 ## References
 

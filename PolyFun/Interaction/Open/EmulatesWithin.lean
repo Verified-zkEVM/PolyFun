@@ -15,39 +15,45 @@ public import PolyFun.Interaction.Open.SubTheory
 # Emulation relative to an allowed class of contexts
 
 `Emulates real ideal Obs` quantifies over *every* plug.
-
 `EmulatesWithin D real ideal Obs` restricts that quantifier to the plugs
 allowed by a `SubTheory D`. It does not assert that `real` or `ideal` belongs
 to `D`; those are separate protocol-membership obligations when a development
-needs them.
+needs them. A user needs the relativized judgment when only a class of contexts, such as the
+realizable ones, should count as an environment.
 
 ## Main definitions
 
-* `SubTheory.mem_parContextLeft` and its three siblings: the residual context
-  formed by absorbing one component of a composite into the plug stays inside
-  `D`. These are the only new facts the whole file needs, and they hold
-  because the four context-formers of `Emulates` are `map`/`wire` composites.
-* `EmulatesWithin D real ideal Obs`, and the composition suite relativized to
-  it.
-* `SubTheory.PreservesAllowedness`, the exact closure obligation on a context
+* `Interaction.Open.EmulatesWithin`: emulation against every plug that `D` allows.
+* `Interaction.Open.SubTheory.PreservesAllowedness`: the exact closure obligation on a context
   transformer.
-* `UCSecureWithin`, whose simulator must preserve allowedness.
+* `Interaction.Open.UCSecureWithin`: relativized UC security, whose simulator must preserve
+  allowedness.
 
-## What relativizing costs, and why that is the point
+## Main statements
 
-Each composition theorem gains one hypothesis: the component being held fixed
+* `Interaction.Open.SubTheory.mem_parContextLeft`, `mem_parContextRight`,
+  `mem_wireContextLeft` and `mem_wireContextRight`: the residual context formed by absorbing
+  one component of a composite into an allowed plug stays inside `D`. These are the only
+  facts about `D` the file needs, and they hold because the four context-formers of
+  `Emulates` are `map`/`wire` composites.
+* `Interaction.Open.Emulates.toEmulatesWithin`: an unrestricted emulation holds relative to any
+  allowed class.
+* `Interaction.Open.emulatesWithin_top_iff`: relativizing to `SubTheory.top` gives `Emulates`.
+* `Interaction.Open.EmulatesWithin.mono`: shrinking the allowed class weakens the judgment.
+* `Interaction.Open.EmulatesWithin.par_compose`, `wire_compose` and `plug_compose`: the
+  relativized composition theorems.
+
+## Implementation notes
+
+Each relativized composition theorem gains one hypothesis: the component being held fixed
 must itself be allowed. `par_left` needs `D.mem W₂` because the plug it hands
-to `h₁` is built from `W₂`. So the side condition that a categorical account
-of UC imposes by fiat — that the map exhibiting an emulation lies in the
-allowed sub-category — is here *derived* from the shape of the factorization
-argument. There is nowhere else it could come from and nowhere else it could
-go.
+to `h₁` is built from `W₂`. A categorical account of UC imposes by fiat the side condition
+that the map exhibiting an emulation lies in the allowed sub-category. Here that side
+condition is *derived* from the shape of the factorization argument.
 
 Instantiating `D` at `SubTheory.top` discards every such hypothesis and
 recovers `Emulates` exactly (`emulatesWithin_top_iff`), so nothing in this
 file weakens what the unrelativized suite already proves.
-
-## What simulator preservation says
 
 The first conjunct of `UCSecureWithin` says only that the selected simulator
 sends `D`-allowed contexts to `D`-allowed contexts. It does not supply an
@@ -192,7 +198,7 @@ namespace EmulatesWithin
 Replacing the left component of a parallel composition preserves relativized
 emulation.
 
-The new hypothesis `hW₂` is the one the abstract theory imposes as a
+The extra hypothesis `hW₂` is the one the abstract theory imposes as a
 convention: the untouched component must itself be an allowed system. It is
 needed here because the plug handed to `h₁` is built by absorbing `W₂` into
 the ambient context.
@@ -264,7 +270,7 @@ theorem wire_compose {D : SubTheory T} {Δ₁ Γ Δ₂ : PortBoundary} {Obs : Ob
 
 /--
 Replacing the plug while keeping the system fixed preserves observational
-equivalence, provided the fixed system is itself allowed — it becomes the
+equivalence, provided the fixed system is itself allowed: it becomes the
 context after `plug_comm` exchanges the two roles.
 -/
 theorem plug_right {D : SubTheory T} {Δ : PortBoundary} {Obs : Observation T}

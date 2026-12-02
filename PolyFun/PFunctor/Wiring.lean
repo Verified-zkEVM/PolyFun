@@ -11,23 +11,43 @@ public import PolyFun.PFunctor.Display.Handler.Sigma
 /-!
 # Recursive wiring of polynomial handlers
 
-`PFunctor.Wiring` is a finite, recursively nested wiring syntax. An `input`
-exposes one external interface. A `box` expands an output interface through a
-box implementation and recursively wires every interface in that box's
-arity. Evaluation folds a wiring to a free handler; `evalDisplayed` folds the
-corresponding display witnesses in lockstep.
+`PFunctor.Wiring` is a well-founded, recursively nested wiring syntax. An `input` exposes one
+external interface. A `box` expands an output interface through a box implementation and
+recursively wires every interface in that box's arity. `PFunctor.Wiring.eval` folds a wiring to
+a free handler, and `PFunctor.Wiring.evalDisplayed` folds the corresponding display witnesses in
+lockstep.
 
-This construction is unrelated to `DynSystem.Wiring₂`, the existing name for
-a binary lens between dynamical-system interfaces.
+`Wiring.eval` is the intrinsic PolyFun form of Theorem 3.1 of Aberlé [Abe26]. A base wiring
+does not determine a unique display when one polynomial carries several contracts. For this
+reason `Wiring.Displayed` separately records compatibility with the declared domain, codomain
+and external-input displays. Folding that witness with `evalDisplayed` gives Theorem 5.3 of
+Aberlé [Abe26]: local displayed handlers compose along the same wiring as their underlying
+implementations.
 
-`eval` is the intrinsic PolyFun form of Theorem 3.1 in Aberlé's
-*Compositional Program Verification with Polynomial Functors in Dependent Type
-Theory* ([Abe26] in `REFERENCES.md`). A base wiring does not determine a unique
-display when one polynomial carries multiple contracts, so `Wiring.Displayed`
-separately records compatibility with the declared domain, codomain, and
-external-input displays. Folding that witness with `evalDisplayed` is
-Aberlé's Theorem 5.3: local displayed handlers compose along the same wiring
-as their underlying implementations.
+## Main definitions
+
+* `PFunctor.Wiring`: recursive many-box wirings from an output interface to external inputs.
+* `PFunctor.Wiring.eval`: evaluate a wiring to a free handler.
+* `PFunctor.Wiring.Displayed`: display witnesses for a wiring.
+* `PFunctor.Wiring.evalDisplayed`: evaluate displayed box implementations through a wiring.
+* `PFunctor.Wiring.substitute`, `PFunctor.Wiring.Displayed.substitute`: substitute wirings for
+  external inputs.
+
+## Main statements
+
+* `PFunctor.Wiring.substitute_id`, `PFunctor.Wiring.substitute_assoc`: substitution has the
+  identity and associativity laws.
+* `PFunctor.Wiring.eval_substitute`: evaluating a substitution is free-handler fusion.
+* `PFunctor.Wiring.evalDisplayed_substitute`: displayed evaluation commutes with substitution.
+
+## Implementation notes
+
+This construction is unrelated to `DynSystem.Wiring₂`, a binary lens between dynamical-system
+interfaces.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

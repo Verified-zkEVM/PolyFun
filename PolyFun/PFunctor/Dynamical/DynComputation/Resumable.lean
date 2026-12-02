@@ -11,13 +11,41 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 /-!
 # Resumable bounded execution
 
-A chunk either returns a value or retains the exact residual machine state. Terminal
-observation costs no fuel. The syntactic API keeps the state, input, result, position,
-and direction universes independent. Interpretation aligns state, result, and direction
-universes because the handler's monad must carry the residual state as well as responses.
-`startChunk` initializes a machine from its input and interprets the first chunk;
-`continueChunk` interprets the next chunk of a residual, so a caller never reconstructs the
-hidden state (`startChunk_continueChunk`).
+A bounded run of a `DynComputation` can stop before the computation returns. This file keeps the
+state at which it stopped, and a later run can continue from there. A `Chunk` either returns
+a value or keeps the exact residual machine state. Observing a return uses no fuel. The
+ordinary bounded run in `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean` discards the
+residual state. `startChunk` initializes a machine from its input and interprets the first
+chunk through a handler. `continueChunk` uses the residual state to continue without asking
+the caller to reconstruct it. In a lawful monad, starting and continuing equals one longer run.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.Chunk`: a returned value or a paused state.
+* `PFunctor.DynSystem.DynComputation.unrollChunk`,
+  `PFunctor.DynSystem.DynComputation.resumeChunk`: the bounded free program that keeps the
+  residual state, and its resumption from a chunk.
+* `PFunctor.DynSystem.DynComputation.runChunk`: one chunk interpreted through a handler
+  `Handler m p`.
+* `PFunctor.DynSystem.DynComputation.startChunk`,
+  `PFunctor.DynSystem.DynComputation.continueChunk`: the first chunk from an input, and the next
+  chunk from a residual.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.unrollChunk_add`: unrolling with budget `first` and
+  resuming with `second` gives one unrolling with budget `first + second`.
+* `PFunctor.DynSystem.DynComputation.runChunk_add`: the same law for interpreted chunks in a
+  lawful monad.
+* `PFunctor.DynSystem.DynComputation.startChunk_continueChunk`: the interpreted law from an input.
+* `PFunctor.DynSystem.DynComputation.runChunk_result`: in a lawful monad, forgetting the residual
+  state gives `runWith`.
+
+## Implementation notes
+
+The syntactic definitions keep the state, input, result, position, and direction universes
+independent. Interpretation aligns the state, result, and direction universes, because the
+handler's monad must carry the residual state as well as the answers.
 -/
 
 public section

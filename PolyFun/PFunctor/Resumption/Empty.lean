@@ -12,8 +12,16 @@ public import PolyFun.PFunctor.M.Vertex
 /-!
 # Non-returning resumptions and M-types
 
-When the return type is empty, the return summand of a resumption disappears.
-Consequently `Resumption P PEmpty` is exactly the behavior-tree M-type `M P`.
+When the return type is empty, the return summand of the resumption polynomial `P + C PEmpty`
+disappears. This file shows that `Resumption P PEmpty` is equivalent to the M-type `M P` of
+possibly infinite behavior trees, whose nodes are all queries. A query with an empty answer
+type can still be a leaf.
+
+## Main definitions
+
+* `PFunctor.M.toEmptyResumption`: regard a behavior tree as a resumption that never returns.
+* `PFunctor.M.ofEmptyResumption`: forget the impossible return case of a resumption.
+* `PFunctor.M.equivEmptyResumption`: the equivalence `M P ≃ Resumption P PEmpty`.
 -/
 
 @[expose] public section
@@ -53,6 +61,7 @@ def ofEmptyResumption
     (computation : Resumption P PEmpty.{uR + 1}) : M P :=
   M.mapLens (emptyResumptionPolyEquiv (P := P)).toLens computation
 
+/-- Decoding an encoded behavior tree gives the tree back. -/
 @[simp] theorem ofEmptyResumption_toEmptyResumption (tree : M P) :
     ofEmptyResumption (toEmptyResumption tree :
       Resumption P PEmpty.{uR + 1}) = tree := by
@@ -61,6 +70,7 @@ def ofEmptyResumption
     (emptyResumptionPolyEquiv (P := P)).right_inv,
     M.mapLens_id]
 
+/-- Encoding a decoded resumption gives the resumption back. -/
 @[simp] theorem toEmptyResumption_ofEmptyResumption
     (computation : Resumption P PEmpty.{uR + 1}) :
     toEmptyResumption (ofEmptyResumption computation) = computation := by
@@ -69,7 +79,7 @@ def ofEmptyResumption
     (emptyResumptionPolyEquiv (P := P)).left_inv,
     M.mapLens_id]
 
-/-- Behavior trees are exactly empty-valued resumptions. -/
+/-- Behavior trees are equivalent to resumptions with an empty return type. -/
 def equivEmptyResumption :
     M P ≃ Resumption P PEmpty.{uR + 1} where
   toFun := toEmptyResumption

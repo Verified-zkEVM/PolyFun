@@ -16,10 +16,7 @@ Core's weakest-precondition stack states assertions over `Lean.Order.CompleteLat
 lattice class whose order is a bare relation `⊑` and whose suprema are indexed by predicates,
 while Mathlib's program-logic carriers (`Prop`, `ℝ≥0∞`, function lattices) come with Mathlib's
 `CompleteLattice`. The bridge uses Mathlib's `≤` for the relation and `sSup` for the supremum
-of the set defined by a predicate. Its instances have low priority so that core's instances on
-`Prop` and on function types win where both apply. The two routes agree definitionally on the
-order relation. Since `Lean.Order.CompleteLattice` carries no further data, the resulting
-lattice structures are propositionally equal.
+of the set defined by a predicate.
 
 The file also reverses core's order on Mathlib's `OrderDual`: `⊑` on `αᵒᵈ` is `⊑` on `α` read
 backwards, and the supremum of a predicate is its infimum in `α`. On a Mathlib lattice this agrees,
@@ -28,6 +25,31 @@ at instance transparency, with the bridge of Mathlib's own dual order.
 The transfer lemmas in `LeanOrder` let proofs use Mathlib's lattice lemmas on assertions written
 in core's notation. For example, `simp` rewrites core's binary meet to `⊓` on a bridged
 complete lattice and its Heyting implication to `⇨` on a frame.
+
+## Main definitions
+
+* `Lean.Order.instPartialOrderOfMathlib`, `Lean.Order.instCompleteLatticeOfMathlib`: Mathlib's
+  partial order and complete lattice as core's.
+* `Lean.Order.instPartialOrderOrderDual`, `Lean.Order.instCompleteLatticeOrderDual`: core's
+  order and complete lattice on `αᵒᵈ`.
+
+## Main statements
+
+* `Lean.Order.sup_eq_sSup`: core's supremum of a predicate is Mathlib's `sSup` of its set.
+* `LeanOrder.meet_eq_inf`, `LeanOrder.join_eq_sup`, `LeanOrder.iInf_eq_iInf`,
+  `LeanOrder.iSup_eq_iSup`: core's lattice operations are Mathlib's on a bridged complete
+  lattice.
+* `LeanOrder.himp_eq_himp`: core's Heyting implication is Mathlib's `⇨` on a frame.
+* `LeanOrder.ofProp_eq_ite`: core's embedding `⌜p⌝` of a decidable proposition is
+  `if p then ⊤ else ⊥`.
+
+## Implementation notes
+
+The bridge instances have low priority so that core's instances on `Prop` and on function types
+win where both apply. On `Prop` the two routes agree definitionally on the order relation. On
+function types they agree pointwise when they agree on the codomain. Since
+`Lean.Order.CompleteLattice` carries no further data, the resulting lattice structures are then
+propositionally equal.
 -/
 
 public section

@@ -15,11 +15,33 @@ public import PolyFun.Interaction.TwoParty.Role
 /-!
 # Two-party syntax over lens-executed trees
 
-This module provides the two-party ownership profile and common local syntax
-specializations over the generic `Interaction.SyntaxOver` core.
+This file specializes the generic `Interaction.SyntaxOver` core to two participants, a focal
+party and its counterpart, on trees whose nodes are labeled with roles. At a sender node the
+focal party owns the move and the counterpart observes it. At a receiver node the counterpart
+owns the move. The file gives the per-node syntax for several effect choices, the matching
+functorial shapes and the one-step execution laws.
 
-It intentionally does not define another recursive strategy hierarchy:
-whole-tree participant types are always obtained from `StrategyOver`.
+The file does not define a separate recursive strategy type: whole-tree participant types are
+always obtained from `StrategyOver`.
+
+## Main definitions
+
+* `Interaction.TwoParty.Participant`: the two agents, `focal` and `counterpart`.
+* `Interaction.TwoParty.perspective`: the ownership perspective of each participant under each
+  role.
+* `Interaction.SyntaxOver.TwoParty.paired`: node syntax with one bare type constructor `m`.
+* `Interaction.SyntaxOver.TwoParty.monadic`: node syntax with a bundled monad chosen per node,
+  role and participant.
+* `Interaction.SyntaxOver.TwoParty.pairedMonadic`: node syntax over a role context carrying
+  paired focal and counterpart monads.
+* `Interaction.InteractionOver.TwoParty.paired`,
+  `Interaction.InteractionOver.TwoParty.pairedMonadic`: one-step execution laws for the paired
+  syntaxes.
+* `Interaction.SyntaxOver.TwoParty.PublicCoinCounterpart.counterpart`: one-agent counterpart
+  syntax whose receiver nodes expose the challenge sampler and the challenge-indexed
+  continuation separately.
+* `Interaction.StrategyOver.TwoParty.PublicCoinCounterpart.toCounterpartHom`: forget that
+  factorization and get an ordinary counterpart of `SyntaxOver.TwoParty.paired`.
 -/
 
 public section
@@ -58,9 +80,9 @@ def typeTreePerspective (role : Role) (agent : Participant) : TypeTree.Ownership
 /-- Two-party paired syntax over an arbitrary lens-executed tree, parameterized
 by an unbundled effect-like type constructor.
 
-This is weaker than `SyntaxOver.TwoParty.monadic`: it records the same owner/observer node
-shapes but does not require a `Monad` instance for `m`. Execution laws can add
-that instance only at the point where effects are actually run. -/
+Its node shapes are those of `SyntaxOver.TwoParty.monadic` with the same `m` at every node, but
+`m` is a bare type constructor and the syntax needs no `Monad` instance for it. Execution laws
+add that instance only where effects are run. -/
 @[expose, implicit_reducible]
 def _root_.Interaction.SyntaxOver.TwoParty.paired (m : Type uB₂ → Type uB₂) :
     SyntaxOver l Participant (fun _ : P.A => Role) where
@@ -209,9 +231,9 @@ def _root_.Interaction.ShapeOver.TwoParty.pairedMonadic :
     Interaction.ShapeOver l Participant
       (RolePairedMonadContextOver.{uB₂, uA, uB} P) where
   toSyntaxOver := SyntaxOver.TwoParty.pairedMonadic l
-  -- The branch retypings below hold definitionally; binding `node` directly
-  -- (rather than via `simpa`) keeps the elaborated `map` cast-free, so
-  -- downstream `simp` unfoldings see no `Eq.mp` obstructions.
+  -- The branch retypings below hold definitionally. Binding `node` directly
+  -- (rather than via `simpa`) keeps the elaborated `map` free of casts, and
+  -- `simp` unfoldings of `map` meet no `Eq.mp` obstructions.
   map := fun {agent} {pos} {γ} {A} {B} f node =>
     match agent, γ with
     | Participant.focal, ⟨Role.sender, ⟨bmP, _⟩⟩ =>

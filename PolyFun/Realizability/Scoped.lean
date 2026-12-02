@@ -15,7 +15,23 @@ public import PolyFun.Realizability.StepClass
 Fix a representation for each semantic sort. An interpretation preserves admissibility when
 each constructor acts admissibly on argument meanings, including meanings under fresh binders.
 Then every fixed term denotes an admissible function of the input whenever all variables of its
-context do.
+context do. The `Binary` namespace works this out for a one-sorted signature of binary
+operations, whose two-variable terms denote admissible functions of a represented pair.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.Admissible`: every variable lookup is an admissible function
+  of the input.
+* `IPFunctor.ScopedSignature.Interpretation.PreservesAdmissible`: each constructor acts
+  admissibly on admissible arguments.
+* `IPFunctor.ScopedSignature.Binary.signature`: the one-sorted signature of binary operations.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denote_admissible`: the meaning of a fixed term is admissible
+  in every admissible environment.
+* `IPFunctor.ScopedSignature.Binary.denote_admissible`: every fixed two-variable term of the
+  binary signature denotes an admissible function of a represented pair.
 -/
 
 public section

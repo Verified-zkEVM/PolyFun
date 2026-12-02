@@ -10,21 +10,40 @@ public import PolyFun.Interaction.Basic.BundledMonad
 public import PolyFun.Interaction.Basic.Syntax
 
 /-!
-# Ownership-profile local syntax builders
+# Local syntax from ownership profiles
 
-This module provides a small derived API for building generic `SyntaxOver`
-objects from two ingredients:
+At many protocol nodes one agent acts and the others follow the chosen move. This file builds
+local syntax (`Interaction.SyntaxOver`) for such protocols from two pieces of data:
 
-* a `perspective` function saying whether an agent owns or observes a node;
-* a participant-local `LocalView` describing what that agent stores when it
-  owns the node versus when it merely observes someone else's move.
+* a perspective function, which says whether an agent owns a node or observes another agent's
+  move there;
+* a local view for each agent, which gives the agent's node object when it owns the node and when
+  it observes someone else's move.
 
-This is a structured builder on top of `SyntaxOver` and `InteractionOver` for
-common owner-driven interaction patterns.
+The resulting syntax suits two-party and multiparty protocols in which every node has one acting
+party and the other parties follow the chosen move with their passive continuations.
 
-In particular, this layer is useful for two-party and multiparty interaction
-models where every node has one acting party and the other parties follow the
-chosen move with their passive continuations.
+## Main definitions
+
+* `Interaction.Ownership.Perspective`: whether an agent owns or observes a node.
+* `Interaction.Ownership.LocalView`: an agent's node object as owner and as observer.
+* `Interaction.Ownership.LocalView.monadic`, `Interaction.Ownership.LocalView.publicCoin`: the
+  monadic view, and the public-coin view whose owner exposes the sampler for its move.
+* `Interaction.Ownership.syntaxOver`: local syntax over a tree executed through a lens, built from
+  a perspective function and local views.
+* `Interaction.Ownership.monadicSyntax`: owner and observer syntax with a monad at each node.
+* `Interaction.TypeTree.Ownership.syntaxOver`, `Interaction.TypeTree.Ownership.monadicSyntax`:
+  the same constructions for plain type trees.
+* `Interaction.TypeTree.Ownership.LocalRunner`: how to run the owner and observer node objects of
+  a local view in a monad.
+
+## Implementation notes
+
+The file has two parallel APIs. `Interaction.Ownership` builds syntax over any control polynomial
+executed through a lens `l`, with node objects indexed by runtime directions.
+`Interaction.TypeTree.Ownership` builds syntax for plain type trees through the identity lens on
+`TypeTree.basePFunctor`, keeps move spaces and node objects in one universe `u`, and adds
+`LocalRunner`. Each API has its own `Perspective` and `LocalView` types.
 -/
 
 public section
@@ -66,14 +85,16 @@ def LocalView.node {Move : Type uB₂} (view : LocalView.{uB₂, w} Move) :
   | .owner, Cont => view.own Cont
   | .observer, Cont => view.other Cont
 
-/-- The standard monadic owner/passive local view. -/
+/-- The standard monadic owner/passive local view. An owner returns, in the monad `bm.M`, a move
+together with its continuation. An observer gives, for every move, its continuation in `bm.M`. -/
 def LocalView.monadic (bm : BundledMonad.{w, w}) (Move : Type w) : LocalView.{w, w} Move where
   own Cont := bm.M ((d : Move) × Cont d)
   other Cont := (d : Move) → bm.M (Cont d)
 
 /--
-Public-coin owner/passive local view, exposing the owned sampler separately
-from its continuation family.
+Public-coin owner/passive local view. An owner gives a sampler `bm.M Move` for its move and,
+separately, a continuation for every move. A replay can therefore ignore the sampler and follow a
+given public move. An observer is as in `LocalView.monadic`.
 -/
 def LocalView.publicCoin (bm : BundledMonad.{w, w}) (Move : Type w) : LocalView.{w, w} Move where
   own Cont := bm.M Move × ((d : Move) → Cont d)
@@ -91,7 +112,9 @@ def syntaxOver (perspective : {pos : P.A} → Γ pos → Agent → Perspective)
   Node agent _ γ Cont :=
     (view γ agent).node (perspective γ agent) Cont
 
-/-- Monadic owner/passive syntax over a lens-executed tree. -/
+/-- Owner/observer syntax over a tree executed through a lens, with the monad `monad γ agent` at
+each node and agent. The owner returns, in that monad, a runtime direction with its continuation.
+An observer gives, for every runtime direction, its continuation in that monad. -/
 @[expose]
 def monadicSyntax (perspective : {pos : P.A} → Γ pos → Agent → Perspective)
     (monad : {pos : P.A} → Γ pos → Agent → BundledMonad.{max uB₂ w, max uB₂ w}) :

@@ -14,10 +14,41 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork.Transport
 /-!
 # Factorization of routed reactive diagrams
 
-Closing a parallel composition can be factored by moving one component into the context.
-The result preserves the actual machines and packet routes after the explicit reassociation
-of component identities. No scheduler is resampled, no service is duplicated, and no machine
-activation is removed. The runtime transport laws consequently preserve complete prefixes.
+Closing a parallel composition can be factored by moving one component into the context. The
+result has the same machines and packet routes after the explicit reassociation of component
+identities. No scheduler is resampled, no service is duplicated, and no machine activation is
+removed. The network factorizations are equations `network.reindex e = network'`. The transport
+laws `Interaction.Execution.ReactiveNetwork.runToken_reindex_cast` and
+`Interaction.Execution.ReactiveNetwork.runFIFO_reindex_cast` turn such an equation into a
+correspondence of complete execution prefixes.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Diagram.parContextLeft`: the closing context with the right
+  parallel component moved into it.
+* `Interaction.Execution.ReactiveNetwork.Diagram.parContextLeftEquiv`: the component correspondence
+  for that move.
+* `Interaction.Execution.ReactiveNetwork.Diagram.wireContextLeft`: the closing context with the
+  right wired component moved into it.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.Diagram.close_par_left`,
+  `Interaction.Execution.ReactiveNetwork.Diagram.close_wire_left`: closing a parallel or wired
+  composition equals, after reindexing, closing its left component against the enlarged context.
+* `Interaction.Execution.ReactiveNetwork.Network.close_par_left`,
+  `Interaction.Execution.ReactiveNetwork.Network.close_wire_left`: the same factorizations keep the
+  designated environment in the context.
+* `Interaction.Execution.ReactiveNetwork.Diagram.plug_comm`: interchanging the two sides of closure
+  relabels components and keeps traffic.
+* `Interaction.Execution.ReactiveNetwork.Diagram.map_plug`: boundary adaptation moves into the
+  closing context.
+
+## Implementation notes
+
+The suffix `Left` names the component that stays outside the context. The file
+`PolyFun/Interaction/Execution/ReactiveNetwork/Factorization/Right.lean` proves the mirror laws,
+where the left component moves into the context.
 -/
 
 public section

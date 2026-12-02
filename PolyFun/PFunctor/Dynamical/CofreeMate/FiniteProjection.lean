@@ -12,9 +12,22 @@ public import PolyFun.PFunctor.Dynamical.RunN
 /-!
 # Finite projections of dynamical-system cofree mates
 
-The cofree mate of a dynamical system contains its entire infinite behavior
-tree. Composing that mate with `CofreeP.projectionN P n` recovers exactly the
-existing finite `n`-step system `DynSystem.nStep`.
+The cofree mate `DynSystem.cofreeMate` of a dynamical system, defined in
+`PolyFun/PFunctor/Dynamical/CofreeMate.lean`, contains its full behavior tree. When the states,
+positions, and directions share a universe, composing the mate's lens with the depth-`n`
+projection `CofreeP.projectionN P n` gives the `n`-step system `DynSystem.nStep`, defined in
+`PolyFun/PFunctor/Dynamical/RunN.lean`.
+
+## Main statements
+
+* `PFunctor.DynSystem.projectionN_comp_cofreeMate`: the depth-`n` projection of the mate is the
+  `n`-step system.
+* `PFunctor.DynSystem.projectionN_two_comp_cofreeMate`: at depth two, the projection is the
+  two-step system `Lens.speedup`, after removing a composition unit.
+
+## References
+
+Niu and Spivak [NS24], Proposition 8.49; see `REFERENCES.md`.
 -/
 
 @[expose] public section

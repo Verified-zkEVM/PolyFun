@@ -13,34 +13,45 @@ public import PolyFun.IPFunctor.Notation.Common
 
 The two-index variant `IPFunctor.FreeM₂ P s t α` tracks both pre- and
 post-state statically. Its bind has signature
-`IPFunctor.FreeM₂ P s t α → (α → IPFunctor.FreeM₂ P t u β) → IPFunctor.FreeM₂ P s u β`
-— no universal quantification over the post-state — so arbitrarily long
-chains compose naturally under ordinary `do`-notation.
+
+```
+IPFunctor.FreeM₂ P s t α → (α → IPFunctor.FreeM₂ P t u β) → IPFunctor.FreeM₂ P s u β
+```
+
+with no universal quantification over the post-state. Arbitrarily long
+chains therefore compose naturally under ordinary `do`-notation.
 
 Like the single-index variant in `PolyFun/IPFunctor/Notation.lean`, this
-file plugs into Lean's extensible do-elaborator, which is the default in the
-pinned toolchain. No option is required. Our overrides check the expected type
+file plugs into Lean's extensible do-elaborator, which is Lean's default. No option is
+required. The overrides check the expected type
 and fall through (`throwUnsupportedSyntax`) for any monad other than
 `IPFunctor.FreeM₂ P s t`.
 
-## Why three flavors of `IPFunctor` `do`-notation?
+## Main definitions
 
-* [`PolyFun/IPFunctor/Notation.lean`](../Notation.lean) — single-index
+* `IPFunctor.FreeM₂Notation.isFreeM₂Monad?`: recognizes the monad `IPFunctor.FreeM₂ P s t`.
+* `IPFunctor.FreeM₂Notation.mkBindFreeM₂`: builds the bind of one step and the rest of the
+  block.
+* `IPFunctor.FreeM₂Notation.elabFreeM₂Expr`, `IPFunctor.FreeM₂Notation.elabFreeM₂LetArrow`: the
+  overrides of the `doExpr` and `doLetArrow` elaborators.
+
+## Choosing a notation
+
+* [`PolyFun/IPFunctor/Notation.lean`](../Notation.lean): single-index
   `IPFunctor.FreeM` with the universal-quantification constraint. Bind
   continuation is `(s' : I) → α → IPFunctor.FreeM P s' β`; the remainder
   of the `do`-block must typecheck for *every* leaf state. Useful when
   the tail of the block is state-polymorphic (typically just `pure`).
-* This file — `IPFunctor.FreeM₂`. Bind continuation is
+* This file: `IPFunctor.FreeM₂`. Bind continuation is
   `α → IPFunctor.FreeM₂ P t u β`. The intermediate state `t` is
   statically tracked, single-valued, and recoverable from `e`'s actual
   type via unification. Chains of any length compose naturally. Use
   when every step's tree has a single converging post-state.
-* [`Deterministic.lean`](Deterministic.lean) — single-index
-  `IPFunctor.FreeM` plus a `DeterministicTransitions P` class.
-  Specializes `IPFunctor.FreeM.lift`-style steps to a concrete
-  post-state via the class, so chains compose without switching to
-  `IPFunctor.FreeM₂`. Useful when you want to stay on `IPFunctor.FreeM`
-  for downstream compatibility.
+* [`Deterministic.lean`](Deterministic.lean): single-index
+  `IPFunctor.FreeM` under the class `IPFunctor.DeterministicTransitions P`, defined in
+  `PolyFun/IPFunctor/Basic.lean`. The notation specializes `IPFunctor.FreeM.lift`-style steps
+  to a concrete post-state via the class, and chains compose without switching to
+  `IPFunctor.FreeM₂`. Useful when the surrounding code works with `IPFunctor.FreeM`.
 
 The forgetful map `IPFunctor.FreeM₂.toFreeM` lets you embed an
 `IPFunctor.FreeM₂` tree back into `IPFunctor.FreeM` if you mostly work
@@ -101,15 +112,11 @@ meta def mkBindFreeM₂ (dec : DoElemCont) (lvls : List Level) (I P s tStep uOut
 /-! ## Elaborators -/
 
 /--
-`doExpr` override for `FreeM₂`. Elaborates the term against the *current*
-monad type `FreeM₂ P s uOuter α`, where `uOuter` is the do-block's
-overall post-state. After elaboration, infer `e`'s actual type to read
-off the intermediate post-state `tStep`, which becomes the pre-state of
-the next step.
-
-Using the concrete `uOuter` rather than a fresh metavariable lets
-`Pure (FreeM₂ P s s)` resolve eagerly for terminal `pure x` — instance
-synthesis only fires when both type arguments are concrete.
+The `doExpr` override for `FreeM₂` first elaborates the term at `FreeM₂ P s s α`.
+The known post-state `s` lets instance synthesis find `Pure (FreeM₂ P s s)` for `pure x`.
+If that attempt fails, the elaborator retries with a fresh post-state metavariable.
+The elaborated step's post-state becomes the continuation's pre-state, and the
+continuation keeps the enclosing block's post-state.
 -/
 @[doElem_elab Lean.Parser.Term.doExpr]
 meta def elabFreeM₂Expr : DoElab := fun stx dec => do

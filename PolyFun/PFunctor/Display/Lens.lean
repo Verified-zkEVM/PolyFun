@@ -15,9 +15,32 @@ public import PolyFun.PFunctor.Display.Handler
 A `Display.Lens S T base` is a lift of an ordinary polynomial lens `base` to
 the displayed position and direction fibers.  Displayed positions map
 forward, while displayed directions map backward over the corresponding base
-direction map.  This is the one-step structural fragment of
-`Display.Handler`; `Display.Lens.toHandler` embeds it as a one-operation
-displayed free handler.
+direction map.  A fiberwise lens is the one-step case of `Display.Handler`:
+`Display.Lens.toHandler` embeds it as a displayed free handler that implements each
+operation by one operation of the target.
+
+Two fiberwise lenses over different base lenses are compared through their maps of total
+polynomials (`Display.Lens.TotalEq`). Together with an equality of base lenses, `TotalEq`
+gives an ordinary equality after transport (`Display.Lens.transport_eq_of_totalEq`).
+
+## Main definitions
+
+* `PFunctor.Display.Lens`: a fiberwise lens over a base lens `base : PFunctor.Lens P Q`.
+* `PFunctor.Display.Lens.id`, `PFunctor.Display.Lens.comp`: identity and composition.
+* `PFunctor.Display.Lens.toTotal`: the induced lens between total polynomials.
+* `PFunctor.Display.Lens.transport`: transport along an equality of base lenses.
+* `PFunctor.Display.Lens.TotalEq`: equality of the induced lenses between total polynomials.
+* `PFunctor.Display.Lens.toHandler`: a fiberwise lens as a displayed free handler.
+
+## Main statements
+
+* `PFunctor.Display.Lens.comp_assoc`: composition is associative, by `rfl`.
+* `PFunctor.Display.Lens.toTotal_injective`: over a fixed base lens, a fiberwise lens is
+  determined by its total lens.
+* `PFunctor.Display.Lens.transport_eq_of_totalEq`: equal base lenses and equal total lenses
+  give equal fiberwise lenses after transport.
+* `PFunctor.Display.Lens.toHandler_comp`: `toHandler` turns composition into displayed handler
+  composition, after transport along `PFunctor.Handler.ofLens_comp`.
 -/
 
 @[expose] public section
@@ -156,6 +179,7 @@ def toTotal (displayed : Display.Lens S T f) :
     comp second (id S) = second :=
   rfl
 
+/-- Composition of fiberwise lenses is associative, by `rfl`. -/
 theorem comp_assoc
     {V : PFunctor.{uA₄, uB₄}}
     {W : Display.{uA₄, uB₄, uC₄, uD₄} V}
@@ -196,8 +220,8 @@ theorem transport_trans
   rfl
 
 /-- Base-lens transport does not change the induced map of total
-polynomials.  This is the transport-free observational boundary for
-fiberwise-lens coherence. -/
+polynomials. Coherence statements about fiberwise lenses can therefore compare total lenses,
+which involve no transport. -/
 @[simp] theorem toTotal_transport {g : PFunctor.Lens P Q} (h : f = g)
     (displayed : Display.Lens S T f) :
     (transport h displayed).toTotal = displayed.toTotal := by

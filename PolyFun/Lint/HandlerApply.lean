@@ -16,16 +16,24 @@ public meta import Lean.Meta.Tactic.Simp.Attr
 A handler built by its structure's constructor is used through the equation for its application, as
 bundled morphisms are in Mathlib. Unfolding the handler instead makes `simp` traverse its whole body
 at every occurrence. The environment linter `handlerApply` reports such a definition when it has no
-application lemma (`@[simps]` generates one) and when it is reducible, since `simp` unfolds
+application lemma (`@[simps]` generates one) or when it is reducible, since `simp` unfolds
 reducible definitions without consulting their lemmas. `handlerApplyFor` is the check for other
-one-field function structures, so a library that wraps handlers can register its own.
+one-field function structures. A library that wraps handlers can register its own check with it.
 
 An application lemma is an equation whose left side applies the handler to a position, such as the
 `foo_apply` that `@[simps]` generates or a hand-written `(foo a).run s = …`. An equation for the
-handler itself (`foo = ⟨…⟩`) or for a whole program it runs does not count. A definition is checked
-when its value, under its parameters, is the constructor applied to its field; one that branches or
-recurses before reaching the constructor is not. `PolyFun.PFunctor.Handler` imports this module, so
-the check runs on every linted root that uses handlers.
+handler itself (`foo = ⟨…⟩`) or for a whole program it runs does not count. The linter checks
+definitions whose bodies apply the constructor directly under their parameters. An outer
+conditional or recursor that returns a handler falls outside this check. It also skips instances
+and automatically generated declarations. `PolyFun/PFunctor/Handler.lean` imports this module,
+making the check available to linted roots that import the handler API.
+
+## Main definitions
+
+* `PolyFun.Lint.handlerApply`: the environment linter for definitions built by the constructor of
+  `PFunctor.Handler`.
+* `PolyFun.Lint.handlerApplyFor`: the same check for the constructors of a given list of
+  structures, each paired with the projection that applies it.
 -/
 
 public meta section

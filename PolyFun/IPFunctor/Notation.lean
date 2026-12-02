@@ -20,23 +20,19 @@ IPFunctor.FreeM.bind :
   → IPFunctor.FreeM P s β
 ```
 
-The continuation must accept the per-leaf post-state `s'`, so a standard
-`Bind (IPFunctor.FreeM P s)` instance cannot express it. This file plugs
+The continuation must accept the per-leaf post-state `s'`, and a standard
+`Bind (IPFunctor.FreeM P s)` instance cannot express that. This file plugs
 into Lean's extensible do-elaborator (`@[doElem_elab …]`) to make
 ordinary `do { let x ← e; … }` blocks elaborate to the right
 `IPFunctor.FreeM.bind`-tree, threading a fresh post-state through each step.
 
-## Elaborator selection
+## Main definitions
 
-The pinned Lean toolchain ships two `do` elaborators, an extensible one and a
-non-extensible one. The extensible elaborator is the default
-(`backward.do.legacy` is `false`), so no option is needed to use this module.
-Setting `backward.do.legacy true` selects the non-extensible elaborator, where
-these overrides are unavailable.
-
-Other monads in the same file continue to work — our elaborators check
-the expected type and `throwUnsupportedSyntax` for non-`IPFunctor.FreeM`
-monads, falling back to the builtin.
+* `IPFunctor.FreeMNotation.isFreeMMonad?`: recognizes the monad `IPFunctor.FreeM P s`.
+* `IPFunctor.FreeMNotation.mkBindUnlessPureFreeM`: builds the state-polymorphic bind of one
+  step and the rest of the block.
+* `IPFunctor.FreeMNotation.elabFreeMExpr`, `IPFunctor.FreeMNotation.elabFreeMLetArrow`: the
+  overrides of the `doExpr` and `doLetArrow` elaborators.
 
 ## Supported subset
 
@@ -47,16 +43,16 @@ monads, falling back to the builtin.
   `Pure (IPFunctor.FreeM P s)`).
 * Plain `let x := v` and `have x := v` (non-monadic binders).
 * `do { … }` nested inside an `IPFunctor.FreeM` do-block.
-* `if c then e1 else e2` and `match x with | … => …` — *provided every
+* `if c then e1 else e2` and `match x with | … => …`, *provided every
   arm lands at the same post-state*. This is a structural property of the
-  new elaborator (`if`/`match` produces a single `m γ` for both branches)
+  extensible elaborator (`if`/`match` produces a single `m γ` for both branches)
   and cannot be relaxed from a `doElem` hook alone.
 
 ## Unsupported
 
 * `let mut`, `:=` reassignment, `for`/`break`/`continue`, `try`/`catch`,
-  `dbg_trace`, `assert!` — all require typeclasses (`Bind`, `Monad`,
-  `MonadExcept`, `ForIn`) `IPFunctor.FreeM P s` does not provide.
+  `dbg_trace`, `assert!`: all require typeclasses (`Bind`, `Monad`,
+  `MonadExcept`, `ForIn`) that `IPFunctor.FreeM P s` does not provide.
 * Pattern bindings in `let (a, b) ← e` (the default desugaring uses
   `Bind`).
 
@@ -65,10 +61,10 @@ monads, falling back to the builtin.
 Two custom diagnostics are emitted when elaboration of an
 `IPFunctor.FreeM` do-block fails for the common reasons:
 
-* **State mismatch** — when `let x ← e` is written at a step whose
-  pre-state doesn't unify with the previous step's post-state. The
+* **State mismatch**: when `let x ← e` is written at a step whose
+  pre-state does not unify with the previous step's post-state. The
   message names both states.
-* **Non-polymorphic remainder** — when the rest of the block forces the
+* **Non-polymorphic remainder**: when the rest of the block forces the
   fresh post-state metavariable to a concrete value that the framework
   cannot abstract over. The message asks the user to pattern-match on
   the previous step's response or use `IPFunctor.FreeM.bind` explicitly.
@@ -80,13 +76,24 @@ over the post-state, only *polymorphic* tails compose. For chains where
 each step lands at a concrete state, see one of the parallel notation
 files:
 
-* [`PolyFun/IPFunctor/Notation/Indexed.lean`](Notation/Indexed.lean) —
+* [`PolyFun/IPFunctor/Notation/Indexed.lean`](Notation/Indexed.lean):
   `do`-notation for `IPFunctor.FreeM₂`, the two-index variant whose bind
   threads pre/post-states statically with no universal quantifier.
-* [`PolyFun/IPFunctor/Notation/Deterministic.lean`](Notation/Deterministic.lean)
-  — single-index `IPFunctor.FreeM` plus a `DeterministicTransitions P`
-  class that specializes `IPFunctor.FreeM.lift`-style steps to a
-  concrete post-state.
+* [`PolyFun/IPFunctor/Notation/Deterministic.lean`](Notation/Deterministic.lean):
+  `do`-notation for single-index `IPFunctor.FreeM` under the class
+  `IPFunctor.DeterministicTransitions P` (defined in `PolyFun/IPFunctor/Basic.lean`), which
+  specializes `IPFunctor.FreeM.lift`-style steps to a concrete post-state.
+
+## Implementation notes
+
+Lean has two `do` elaborators, an extensible one and a non-extensible one. The extensible
+elaborator is the default (`backward.do.legacy` is `false`), and no option is needed to use
+this module. Setting `backward.do.legacy true` selects the non-extensible elaborator, where
+these overrides are unavailable.
+
+Other monads in the same file still work: the elaborators check the expected type and call
+`throwUnsupportedSyntax` for monads other than `IPFunctor.FreeM`, which falls back to the
+builtin.
 -/
 
 @[expose] public section
@@ -104,13 +111,13 @@ return those three arguments together with the universe levels on the
 elaborator override so that non-`FreeM` monads fall through to the
 builtin via `throwUnsupportedSyntax`.
 
-This is the canonical detector — `Notation/Deterministic.lean` imports
-and reuses it via `open IPFunctor.FreeMNotation`, so the two single-index
-elaborators recognize exactly the same monad shapes.
+The single-index notations of this file and of
+`PolyFun/IPFunctor/Notation/Deterministic.lean` share this detector, and therefore recognize
+exactly the same monad shapes.
 
-We `whnf` at `.reducible` transparency so the `IPFunctor.FreeM` head — defined as a plain
-(non-`@[reducible]`) `def` aliasing the primitive `IPFunctor.IFreeM` — survives without being
-unfolded.
+The detector runs `whnf` at `.reducible` transparency. The `IPFunctor.FreeM` head is a plain
+(non-`@[reducible]`) `def` aliasing the primitive `IPFunctor.IFreeM`, and it therefore survives
+without being unfolded.
 -/
 meta def isFreeMMonad? (m : Expr) :
     MetaM (Option (Expr × Expr × Expr × List Level)) := do
@@ -223,7 +230,7 @@ meta def elabFreeMExpr : DoElab := fun stx dec => do
 Override of `doLetArrow` for the `doIdDecl` form `let x ← rhs` and
 `let x : T ← rhs`. The actual `FreeM.bind` is constructed inside
 `mkBindUnlessPureFreeM`, invoked by `elabFreeMExpr` when `rhs` resolves
-to a term — this keeps all bind-construction logic in one place.
+to a term. All bind-construction logic is therefore in one place.
 
 Pattern bindings (`let (a, b) ← e`) and `mut` bindings fall through to
 the builtin, which fails informatively. The simple underscore form

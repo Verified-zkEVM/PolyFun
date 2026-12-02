@@ -16,13 +16,8 @@ public import PolyFun.PFunctor.Free.Measure
 the answer measure `ν a`. Its fold, `wpFold (OpSpec.lintegral ν) x post`, is the expectation of
 `post` over the results of `x`, taken one call at a time. The fold places no measurable space on
 the results and no measurability condition on `post`, and the results may lie in any universe.
-
-Two theorems compare the fold with integration against the output measure `measureFold ν x`.
-
-* `PFunctor.FreeM.lintegral_measureFold_le_wpFold`: the integral of any postcondition is at most
-  its fold, for all answer measures.
-* `PFunctor.FreeM.lintegral_measureFold_eq_wpFold`: over discrete answers, the integral of a
-  measurable postcondition equals its fold.
+This file compares the fold with integration against the output measure `measureFold ν x`
+(defined in `PolyFun/PFunctor/Free/Measure.lean`).
 
 At a call, `measureFold` binds the measures of the continuations and gives the zero measure
 if that family is not almost everywhere measurable. Discrete answers make every such family
@@ -38,6 +33,22 @@ implementations (`OpSpec.lintegral_pullback`).
 Under subprobability answers a constant postcondition folds to at most itself
 (`wpFold_lintegral_const_le`); under probability answers it folds to itself, and a constant added
 to a postcondition passes through the fold (`wpFold_lintegral_const_add`).
+
+## Main definitions
+
+* `PFunctor.OpSpec.lintegral`: the integration spec of answer measures.
+
+## Main statements
+
+* `PFunctor.FreeM.lintegral_measureFold_le_wpFold`: the integral of any postcondition is at most
+  its fold, for all answer measures.
+* `PFunctor.FreeM.lintegral_measureFold_eq_wpFold`: over discrete answers, the integral of a
+  measurable postcondition equals its fold.
+* `PFunctor.FreeM.measureFold_apply_eq_wpFold`: over discrete answers, the mass of a measurable
+  event is the fold of its indicator.
+* `PFunctor.OpSpec.lintegral_pullback`: pulling the integration spec back along a free handler
+  integrates against the measure folds of the implementations when both answer spaces are
+  discrete.
 -/
 
 @[expose] public section

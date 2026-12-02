@@ -11,16 +11,22 @@ public import PolyFun.PFunctor.Free.Cost.Value
 /-!
 # The cost fold over codes
 
-For a code `c` (`PolyFun.PFunctor.Free.Code`), the cost fold `PFunctor.FreeM.cost`
-(`PolyFun.PFunctor.Free.Cost.Value`) over `Code.interp c` is the third interpretation of `c`,
-beside the container and the relational lift `FreeRel`.
+A code `c` (`PolyFun.PFunctor.Free.Code`) describes the signature of a type of program trees.
+It has two interpretations there: the polynomial functor `Code.interp c` and the relational lift
+`FreeRel`. The cost fold `PFunctor.FreeM.cost` (`PolyFun.PFunctor.Free.Cost.Value`) over the
+program trees `PFunctor.FreeM (Code.interp c)` gives a third reading of `c`: the worst-case cost
+of a program tree. This file states how the cost and the invariant on returns behave under the
+relational lift, lenses and equivalences of polynomial functors.
 
-## Main results
+## Main statements
 
-* `PFunctor.FreeRel.cost_eq` — programs related by the relational lift have the same cost;
-* `cost_freeMCongr_toLensEquiv` — the cost along an equivalence of polynomial functors;
-* `wpFold_demonic_mapLens_iff`, `wpFold_demonic_freeMCongr_toLensEquiv_iff` — the invariant on
-  returns along a lens with surjective maps of directions and along an equivalence.
+* `PFunctor.FreeRel.cost_eq`: programs related by the relational lift have the same cost.
+* `PFunctor.FreeM.cost_freeMCongr_toLensEquiv`: relabeling by an equivalence preserves cost
+  when the source charge is the pullback of the target charge.
+* `PFunctor.FreeM.wpFold_demonic_mapLens_iff`: a predicate holds for all returns before
+  relabeling exactly when it holds after relabeling along a lens with surjective answer maps.
+* `PFunctor.FreeM.wpFold_demonic_freeMCongr_toLensEquiv_iff`: an equivalence also preserves
+  and reflects predicates on all returns.
 -/
 
 @[expose] public section

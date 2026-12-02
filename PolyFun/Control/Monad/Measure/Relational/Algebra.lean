@@ -21,8 +21,21 @@ any final relation. Only the sets on which the laws concentrate need to be count
 
 `ExpectationWP.couplingAlgebra m₁ m₂` interprets `MAlgRelOrdered.RelWP` as this coupling
 judgment in the discrete structures on all outputs. Install it as a local instance to use
-relational rules such as `MAlgRelOrdered.triple_bind`. Its carrier `Prop` places the outputs
-in `Type`.
+relational rules such as `MAlgRelOrdered.triple_bind`. The carrier of an ordered relational monad
+algebra lies in the universe of the outputs. The carrier here is `Prop : Type`, and the outputs
+of both monads are therefore in `Type`.
+
+## Main definitions
+
+* `ExpectationWP.couplingAlgebra`: the coupling judgment `ExpectationWP.RelWP` in the discrete
+  structures, as an ordered relational monad algebra with carrier `Prop`.
+
+## Main statements
+
+* `ExpectationWP.relWP_bind_of_countableEvalDist`: under lawful countable semantics, relational
+  judgments compose by bind in discrete structures on the intermediate outputs.
+* `evalDistEq_iff_relWP_eq`: under lawful semantics, with countably concentrated laws on the
+  left, equality in distribution is an equality coupling in the discrete structure.
 -/
 
 public section

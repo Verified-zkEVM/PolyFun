@@ -13,7 +13,10 @@ public import PolyFun.Control.Monad.Measure.Relational
 # Constructor simplification for deterministic relational semantics
 
 Successful deterministic constructors reduce relational judgments to their returned values.
-These equations let `simp` recognize constructors after the monad's `pure` has reduced.
+These equations let `simp` recognize constructors after the monad's `pure` has reduced. The
+judgments `ExpectationWP.RelWP` and `ExpectationWP.eRelWP` are defined in
+`PolyFun.Control.Monad.Measure.Relational`, and the semantics of `Option` and `Except` in
+`PolyFun.Control.Monad.Measure.Deterministic`.
 -/
 
 public section

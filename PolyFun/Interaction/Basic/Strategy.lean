@@ -24,8 +24,19 @@ This is the singleton-agent specialization of `StrategyOver` over the empty
 node context. `Strategy.run` is the corresponding specialization of the
 generic `InteractionOver.runTypeTree` runner.
 
-Dependent sequential composition `Strategy.comp` requires `PFunctor.FreeM.append` from
-`PolyFun.Interaction.Basic.Append`.
+Dependent sequential composition `Strategy.comp`, defined in
+`PolyFun/Interaction/Basic/Append.lean`, composes strategies along `PFunctor.FreeM.append`.
+
+## Main definitions
+
+* `Interaction.TypeTree.Strategy.Plain`: a one-player strategy with effects in a monad `m`.
+* `Interaction.TypeTree.Strategy.syntax`: its one-node syntax, a move together with a
+  continuation in `m`.
+* `Interaction.TypeTree.Strategy.run`: run a strategy, returning the complete path and the
+  output for that path.
+* `Interaction.TypeTree.Strategy.mapOutput`: transform the output at each path without changing
+  the path.
+* `Interaction.TypeTree.Strategy.castSpec`: transport a strategy along an equality of type trees.
 -/
 
 public section
@@ -48,7 +59,9 @@ def Strategy.syntax (m : Type u → Type u) :
       (PFunctor.Lens.id TypeTree.basePFunctor) PUnit.{u+1} Node.Context.empty.{u, u} where
   Node _ X _ Cont := (x : X) × m (Cont x)
 
-/-- One-player strategy with monadic effects. -/
+/-- One-player strategy with monadic effects. At every node it chooses a move and gives the
+continuation in `m`, and at a leaf it gives an output in the family `Output` over paths. Run it
+with `Strategy.run`. -/
 abbrev Strategy.Plain (m : Type u → Type u)
     (spec : TypeTree.{u}) (Output : Path spec → Type u) :=
   StrategyOver (Strategy.syntax m) (PUnit.unit : PUnit.{u+1}) spec

@@ -11,9 +11,20 @@ public import ToCslib.Order.OmegaCompletePartialOrder
 /-!
 # Discrete value domains
 
-An equality-ordered type is an omega-CPO: every increasing sequence is
-constant. The wrapper avoids changing the ordinary arithmetic order on
-numbers or the Boolean order when using them as runtime values.
+`DiscreteOrder α` wraps a type `α` with the equality order. It is an omega-CPO: every increasing
+sequence is constant, and its supremum is its first term. The wrapper lets numbers or Booleans
+serve as runtime values with the equality order, without changing their ordinary arithmetic or
+Boolean order.
+
+## Main definitions
+
+* `DiscreteOrder`: a type with the equality order, with its omega-CPO instance.
+* `DiscreteOrder.continuousMap`: every map out of a discrete domain, as a continuous map.
+
+## Main statements
+
+* `DiscreteOrder.ωScottContinuous_continuousMap`: `DiscreteOrder.continuousMap` is itself
+  continuous.
 -/
 
 public section

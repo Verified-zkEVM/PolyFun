@@ -12,9 +12,23 @@ public import PolyFun.PFunctor.Resumption.DomainLaws
 /-!
 # Continuous interpretations of embedding, sequencing and iteration
 
-The tau-free resumption embedding commutes with continuous interpretation.
-Sequencing substitutes the meanings of continuation trees at return leaves.
-Iteration is the least solution of its body equations, including silent divergence.
+This file proves how the continuous interpretation `ITree.denote`, defined in
+`PolyFun/ITree/Domain.lean`, treats the constructions that build interaction trees. The tau-free
+resumption embedding commutes with continuous interpretation. Sequencing substitutes the
+meanings of continuation trees at return leaves. Iteration is the least solution of its body
+equations, including silent divergence.
+
+## Main statements
+
+* `ITree.denote_toITree`: interpreting the embedding of a resumption is interpreting the
+  resumption.
+* `ITree.denote_bind`: sequencing interprets each return leaf by the meaning of its
+  continuation.
+* `ITree.denote_diverge`: silent divergence means `⊥`, for every visible algebra.
+* `ITree.denote_iter_eq` gives the loop's body equations. `ITree.denote_iter_le` bounds the
+  loop by any family that the body preserves as an upper bound. `ITree.denote_iter_eq_fix`
+  identifies the meaning of the loop with the least fixed point of any continuous map that
+  implements the body equations.
 -/
 
 public section

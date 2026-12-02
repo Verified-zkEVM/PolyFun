@@ -135,6 +135,45 @@ example (E : Unit → Prop) :
     (fun _ _ => show prFail (some ((), ())) = 0 from prFail_pure _)
     E twice false () (Or.inr trivial)
 
+/-! ## The bad-event term of the event bound -/
+
+/-- One request, answered by a Boolean. -/
+abbrev boolQuery : PFunctor.{0, 0} := ⟨Unit, fun _ => Bool⟩
+
+/-- Ask once and return the answer. -/
+def askBool : FreeM boolQuery Bool :=
+  FreeM.liftBind () pure
+
+/-- Answer `true` and set the flag. -/
+def answerTrue : Handler.Stateful Option Bool boolQuery where
+  toFun _ _ := some (true, true)
+
+/-- Answer `false` and keep no state. -/
+def answerFalse : Handler.Stateful Option Unit boolQuery where
+  toFun _ _ := some (false, ())
+
+/-- The event bound for `answerTrue` and `answerFalse`, with the event that the answer is `true`. -/
+theorem answerTrue_event_le :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run askBool false) ≤
+      prEvent ((fun z => z.1 = true) <$> answerFalse.run askBool ()) +
+        prEvent ((fun z => z.2 = true) <$> answerTrue.run askBool false) :=
+  Handler.Stateful.prEvent_run_le_add_prEvent_bad answerTrue answerFalse (fun _ _ => True)
+    (· = true) (fun _ _ _ _ _ => relWP_some_some _ _ (Or.inl rfl))
+    (fun _ _ _ => show prFail (some (true, true)) = 0 from prFail_pure _)
+    (fun _ _ _ => by simp [answerTrue, StateT.run])
+    (fun _ _ => show prFail (some (false, ())) = 0 from prFail_pure _)
+    (· = true) askBool false () (Or.inr trivial)
+
+/-- The bound above is tight: the left run returns `true` with probability one, the right run
+never does, and the left run ends flagged with probability one. Without the bad-event term the
+bound would fail. -/
+example :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run askBool false) = 1 ∧
+      prEvent ((fun z => z.1 = true) <$> answerFalse.run askBool ()) = 0 ∧
+      prEvent ((fun z => z.2 = true) <$> answerTrue.run askBool false) = 1 := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp [askBool, answerTrue, answerFalse, StateT.run]
+
 /-! ## The left handler fails after the bad step -/
 
 /-- Fail from a flagged state, otherwise set the flag. -/

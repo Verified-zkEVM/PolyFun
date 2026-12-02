@@ -14,6 +14,30 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork
 A bijection changes the presentation of component identities, transporting the dependent
 component interfaces, private states, packets, routing, token holder, and FIFO schedules
 together. It does not alter effects or introduce new scheduler choices.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Network.reindex`: the same network on a different type of
+  component identities.
+* `Interaction.Execution.ReactiveNetwork.State.reindex`: a residual configuration relabeled along
+  the bijection.
+* `Interaction.Execution.ReactiveNetwork.Activation.reindex`: a FIFO activation relabeled along the
+  bijection.
+* `Interaction.Execution.ReactiveNetwork.State.castNetwork`,
+  `Interaction.Execution.ReactiveNetwork.castHandlers`: transport of states and handlers along an
+  equality of networks.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.activate_reindex`,
+  `Interaction.Execution.ReactiveNetwork.fifoStep_reindex`: one activation commutes with relabeling.
+* `Interaction.Execution.ReactiveNetwork.runToken_reindex`,
+  `Interaction.Execution.ReactiveNetwork.runFIFO_reindex`: relabeling preserves token and FIFO
+  execution prefixes.
+* `Interaction.Execution.ReactiveNetwork.runToken_reindex_cast`,
+  `Interaction.Execution.ReactiveNetwork.runFIFO_reindex_cast`: given a bijection `e` and an
+  equation `network.reindex e = network'`, complete token and FIFO prefixes of `network` correspond
+  to those of `network'`.
 -/
 
 public section
@@ -233,8 +257,8 @@ theorem runToken_reindex
       simp only [State.reindex, Equiv.apply_symm_apply, bind_map_left, map_bind]
       exact bind_congr fun next => ih next
 
-/-- A proved graph factorization transports complete token prefixes, including residual
-private states, shared service, queued traffic, control, and consumed fuel. -/
+/-- An equation `network.reindex e = network'` transports complete token prefixes, including
+residual private states, shared service, queued traffic, control, and consumed fuel. -/
 theorem runToken_reindex_cast {network' : Network Node' boundary result}
     (impl : (id : Node) → Handler (StateT S m) (network.effect id))
     (e : Node' ≃ Node) (h : network.reindex e = network')
@@ -243,8 +267,8 @@ theorem runToken_reindex_cast {network' : Network Node' boundary result}
       (fun next => (next.reindex e).castNetwork h) <$> runToken impl fuel state := by
   rw [runToken_castNetwork, runToken_reindex, Functor.map_map]
 
-/-- A proved graph factorization transports complete FIFO prefixes with exactly the same
-delivery positions and corresponding component activations. -/
+/-- An equation `network.reindex e = network'` transports complete FIFO prefixes with exactly
+the same delivery positions and corresponding component activations. -/
 theorem runFIFO_reindex_cast {network' : Network Node' boundary result}
     (impl : (id : Node) → Handler (StateT S m) (network.effect id))
     (e : Node' ≃ Node) (h : network.reindex e = network')

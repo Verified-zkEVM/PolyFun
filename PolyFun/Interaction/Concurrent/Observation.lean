@@ -15,24 +15,38 @@ public import PolyFun.Interaction.Concurrent.Run
 /-!
 # Observation equivalence for concurrent processes
 
-This file packages the notion of "what a party can tell apart" from concrete
-executions of a concurrent process.
+This file describes what a party can tell apart from executions of a closed-world process
+`Interaction.Concurrent.Process`. The process semantics gives each local observation its own
+dependent type, which suits reasoning inside one execution. To compare different executions,
+processes or refinement layers, the file packs each observation together with its type
+(`Interaction.Concurrent.Observation.PackedObs`) and compares lists of packed observations.
 
-The process semantics keeps the exact dependent type of each local observation,
-which is ideal when reasoning inside one fixed execution. But comparison across
-different executions, processes, or refinement layers needs a uniform carrier.
-The solution adopted here is to pack each local observation together with its
-type and then compare executions through these packed observations.
+A step relation says when one step of one process matches one step of another. It lifts to finite
+prefixes and to runs: two runs match when their first `n` steps match for every `n`. The step
+relations `byController`, `byPath`, `byEvent`, `byTicket` and `byObservation` compare one piece
+of step data. For each of them, matching runs have equal sequences of that data. With
+`byObservation me`, matching runs are the runs that party `me` cannot tell apart, step by step.
 
-The resulting API provides:
+## Main definitions
 
-* packed local observations for one sequential step;
-* per-step observation summaries for finite traces, finite prefixes, and runs;
-* generic path relations saying when two executions match; and
-* reusable lemmas showing that controller, event, ticket, and observation data
-  are preserved when those path relations hold.
+* `Interaction.Concurrent.Observation.PackedObs`: an observed value packed with its type.
+* `Interaction.Concurrent.Observation.Step.obsList`: the packed observations of one party along
+  one step path.
+* `Interaction.Concurrent.Observation.Process.Run.observationsUpTo`: the packed observations of
+  one party along the first `n` steps of a run.
+* `Interaction.Concurrent.Observation.Process.Prefix.Rel`,
+  `Interaction.Concurrent.Observation.Process.Run.Rel`: two prefixes, or two runs, match step by
+  step under a step relation.
+* `Interaction.Concurrent.Observation.Process.StepRel.byObservation`: two steps match when one
+  party makes the same packed observations in both.
 
-This is the comparison layer later used by refinement and equivalence results.
+## Main statements
+
+* `Interaction.Concurrent.Observation.Process.Run.rel_of_pointwise`: runs whose steps match
+  pointwise match as runs.
+* `Interaction.Concurrent.Observation.Process.Run.observationsUpTo_eq_of_relUpTo_byObservation`:
+  if two runs match by observation for `me` for their first `n` steps, those prefixes give
+  `me` the same packed observations.
 -/
 
 public section
@@ -164,13 +178,13 @@ theorem rel_cast {Party : Type u}
 end Prefix
 
 /--
-`Concurrent.Process.StepRel left right` is a cross-process relation on
-concrete process steps. Each step pairs its source process state with the
-complete path selected there.
+`StepRel left right` is `Concurrent.Process.StepRel left right`: a relation
+between concrete steps of two processes. Each step pairs its source process
+state with the complete path selected there.
 
-This is the basic matching interface used later by refinement, equivalence, and
-observation-preservation theorems. The permissive relation and conjunction are
-the lattice operations `⊤` and `⊓` on relations.
+Refinement, equivalence and the observation-preservation lemmas below match
+steps through such a relation. The permissive relation and conjunction are the
+lattice operations `⊤` and `⊓` on relations.
 -/
 abbrev StepRel {Party : Type u}
     {P₁ P₂ : Type v} (left : Process P₁ Party) (right : Process P₂ Party) :=

@@ -13,9 +13,9 @@ public import PolyFun.PFunctor.Free.WP
 
 `P.restrict allows` is the interface with the positions of `P` and, at a position `a`, only the
 answers `b` with `allows a b`. Including those answers back into `P.B a` is a lens
-`Lens.restrict P allows : Lens P (P.restrict allows)`, identity on positions with injective maps of
-directions, so it is vertical in the sense of `PolyFun.PFunctor.Lens.Factorization`.
-`x.restrict allows` relabels a program along it: each call keeps its position, and its
+`Lens.restrict P allows : Lens P (P.restrict allows)`. It is the identity on positions, and
+therefore vertical in the sense of `PFunctor.Lens.IsVertical`. Its maps of directions are
+injective. `x.restrict allows` relabels a program along it: each call keeps its position, and its
 continuation is cut down to the allowed answers.
 
 A fold over the restricted program is a fold over the original whose spec reads the continuation
@@ -24,6 +24,18 @@ is `demonicUnder allows` (`wpFold_demonic_restrict_iff`), and the budget, roll a
 readings restricted to allowed answers are the plain readings of the restricted program
 (`isChargeBoundUnder_iff_restrict`, `isRollBoundUnder_iff_restrict`,
 `costUnder_eq_cost_restrict`).
+
+## Main definitions
+
+- `PFunctor.restrict`: the interface whose answers at `a` are those admitted by `allows a`.
+- `PFunctor.Lens.restrict`: the inclusion of the allowed answers, as a lens from `P` to its
+  restriction.
+- `PFunctor.FreeM.restrict`: relabel a program along `Lens.restrict`.
+
+## Main statements
+
+- `PFunctor.FreeM.wpFold_demonic_restrict_iff`: the demonic reading of the restricted program is
+  the demonic reading over allowed answers.
 -/
 
 @[expose] public section

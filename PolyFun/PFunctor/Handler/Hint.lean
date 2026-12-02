@@ -11,9 +11,31 @@ public import PolyFun.PFunctor.Handler.Settled
 /-!
 # Uniform decoding from a public hint
 
-A decoder sees a hint and a request. Its answer must meet a relation for every hidden state
-with that hint. For partial handlers, a decoder preserving settled runs exists exactly when
-two states with the same hint never answer the same request differently.
+A decoder sees a public hint `hint t` of a hidden state `t` and a request `a`, and returns an
+answer. It is valid for a relation `R` when its answer meets `R t a` for every hidden state `t`
+with that hint (`Hint.Valid`). A valid decoder exists exactly when each hint and request have a
+common admissible answer (`Hint.exists_valid_iff`).
+
+For partial handlers `source t : Handler Option P`, a decoder preserves settled answers when it
+gives the same answer wherever the hidden handler answers (`Hint.PreservesSettled`). Settled runs
+are defined in `PolyFun/PFunctor/Handler/Settled.lean`. Such a decoder exists exactly when two
+states with the same hint never answer the same request differently
+(`Hint.exists_preservesSettled_iff`).
+
+## Main definitions
+
+* `PFunctor.Handler.Hint.Valid`: a decoder from the hint meets a relation at every hidden state.
+* `PFunctor.Handler.Hint.PreservesSettled`: a decoded partial handler answers as the hidden
+  handler wherever the hidden handler answers.
+
+## Main statements
+
+* `PFunctor.Handler.Hint.exists_valid_iff`: a valid decoder exists exactly when each hint and
+  request have a common admissible answer.
+* `PFunctor.Handler.Hint.preservesSettled_iff_liftM`: preserving settled answers is preserving
+  every settled program.
+* `PFunctor.Handler.Hint.exists_preservesSettled_iff`: a settled decoder exists exactly when the
+  answers within each hint fiber are consistent.
 -/
 
 public section

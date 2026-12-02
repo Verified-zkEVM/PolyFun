@@ -11,25 +11,37 @@ public import PolyFun.Interaction.Concurrent.Process
 /-!
 # Finite executions of dynamic concurrent processes
 
-This file explains what it means to execute a `Concurrent.ProcessOver` for
-finitely many steps.
+A finite execution of a process `Interaction.Concurrent.ProcessOver` is a finite sequence of
+steps that ends at a state whose step has no complete path. Each process step is itself a finite
+sequential interaction episode. A finite execution therefore records, at each residual state, one
+complete path of the current step, and then continues from the state that this path selects. It
+is not only a list of atomic labels.
 
-The important point is that one process step is itself a finite sequential
-interaction episode. So a finite concurrent execution is not just a list of
-atomic labels: at each residual state we record one complete sequential
-path of the current step, then continue from the residual process state
-selected by that path.
+The file gives two views of a finite execution. The trace is the full global history, for any
+node context. The observed trace is what one party `me` sees of that history, after a context
+morphism `resolve` maps the node context into `Interaction.Concurrent.StepContext`. The
+closed-world `Interaction.Concurrent.Process` versions fix `resolve` to the identity.
 
-This file therefore provides two parallel views of finite execution:
+## Main definitions
 
-* `ProcessOver.Trace`, the exact global execution history for any realized
-  node context; and
-* `Step.Observed` / `ProcessOver.ObservedTrace`, the local observations that
-  one fixed party extracts from that history once the node context is
-  projected into `StepContext`.
+* `Interaction.Concurrent.Step.Observed`: the observations of one party along one path of a
+  step.
+* `Interaction.Concurrent.ProcessOver.Trace`: a finite execution that records one complete path
+  per step.
+* `Interaction.Concurrent.ProcessOver.Trace.controllerPaths`,
+  `Interaction.Concurrent.ProcessOver.Trace.events`,
+  `Interaction.Concurrent.ProcessOver.Trace.tickets`: the controller path, event label and ticket
+  of each step of a trace.
+* `Interaction.Concurrent.ProcessOver.ObservedTrace`: the observations of one party along a
+  trace.
+* `Interaction.Concurrent.ProcessOver.ObservedTrace.ofTrace`: the observed trace of a trace.
+* `Interaction.Concurrent.Process.Trace`, `Interaction.Concurrent.Process.ObservedTrace`: the
+  closed-world versions.
 
-The closed-world `Process` API is recovered as a specialization of these
-generic definitions.
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.ObservedTrace.length_ofTrace`: the observed trace has one
+  entry per step of the trace.
 -/
 
 public section
@@ -121,7 +133,7 @@ def ofPath {Party : Type u} [DecidableEq Party] (me : Party) :
 end Observed
 
 /--
-`Observed me step tr` is the sequence of local observations exposed to `me`
+`ObservedPath me step tr` is the sequence of local observations exposed to `me`
 while the step `step` executes along the path `tr`.
 
 This is the most convenient step-level type when working with concrete process
@@ -186,12 +198,9 @@ namespace ProcessOver
 Each `step` constructor records one whole sequential path for the current
 process step, then continues with the residual process selected by that
 path. The `done` constructor is available only when the current step has
-no complete paths at all, so a `Trace` represents a genuinely terminated
-finite execution.
-
-`ProcessOver.Trace` is therefore the generic finite-history object for the
-dynamic concurrent core: one element per process step, where each element
-remembers the entire internal interaction episode that realized that step.
+no complete paths at all. A `Trace` therefore represents a terminated finite
+execution: one element per process step, where each element records the whole
+internal interaction episode of that step.
 -/
 inductive Trace
     {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}

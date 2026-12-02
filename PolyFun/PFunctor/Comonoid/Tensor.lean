@@ -15,18 +15,36 @@ public import Mathlib.CategoryTheory.Iso
 The duoidal interchange lens equips the tensor product of two comonoids in
 `(Poly, ◃, y)` with a comonoid structure.  Its objects and outgoing arrows are
 pairs, its counit combines the two component counits, and its comultiplication
-composes each component independently.  This is the concrete construction in
-Niu–Spivak, Proposition 8.79.
+composes each component independently. This is the concrete construction in
+Niu and Spivak [NS24], Proposition 8.79.
 
 The two input comonoids retain independent position and direction universes.
 The counit uses `Lens.tensorUnitMap` to compare their independently instantiated
 copies of the composition unit with the unit at the componentwise maximum.
 Tensor products of retrofunctors are defined componentwise.
 
-The common composition unit `y` is packaged as `Comonoid.trivial`.  The tensor
-left/right unitors and associator lift to `CategoryTheory.Iso`s of comonoids;
-their forward and inverse retrofunctors use exactly the corresponding
+The common composition unit `y` is packaged as `Comonoid.trivial`. The tensor
+left/right unitors and associator lift to `CategoryTheory.Iso`s of comonoids.
+Their forward and inverse retrofunctors use exactly the corresponding
 polynomial-lens equivalences.
+
+## Main definitions
+
+* `PFunctor.Comonoid.trivial`: the composition unit `y` as a comonoid.
+* `PFunctor.Comonoid.tensor`: the tensor product of two comonoids.
+* `PFunctor.Comonoid.tensorLeftUnitor`, `PFunctor.Comonoid.tensorRightUnitor`,
+  `PFunctor.Comonoid.tensorAssociator`: the unitors and the associator as isomorphisms of
+  comonoids.
+* `PFunctor.Comonoid.Hom.tensor`: the componentwise tensor product of two retrofunctors.
+
+## Main statements
+
+* `PFunctor.Comonoid.Hom.tensor_id`, `PFunctor.Comonoid.Hom.tensor_comp`: the tensor product of
+  retrofunctors preserves identities and composition.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -260,10 +278,12 @@ def tensor {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂, u
 @[simp] theorem tensor_toLens {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂, uB₂}}
     (f : Hom C₁ D₁) (g : Hom C₂ D₂) : (tensor f g).toLens = f.toLens ⊗ₗ g.toLens := rfl
 
+/-- The tensor product of two identity retrofunctors is the identity. -/
 @[simp] theorem tensor_id (C : Comonoid.{uA₁, uB₁}) (D : Comonoid.{uA₂, uB₂}) :
     tensor (Hom.id C) (Hom.id D) = Hom.id (Comonoid.tensor C D) :=
   Hom.ext _ _ Lens.tensorMap_id
 
+/-- The tensor product of retrofunctors preserves composition. -/
 theorem tensor_comp {C₁ D₁ E₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ E₂ : Comonoid.{uA₂, uB₂}}
     (f₁ : Hom C₁ D₁) (g₁ : Hom D₁ E₁) (f₂ : Hom C₂ D₂) (g₂ : Hom D₂ E₂) :
     tensor (f₁.comp g₁) (f₂.comp g₂) = (tensor f₁ f₂).comp (tensor g₁ g₂) :=

@@ -12,17 +12,42 @@ public import ComplexityBackends.CslibSingleTape.BitEncoding
 /-!
 # Non-uniform P/poly realizations backed by cslib machines
 
-This module connects this backend's parameter-indexed single-tape certificates
-to PolyFun returning dynamical computations. It deliberately uses
-PolyFun's compositional first-order boundary: initialization, the combined
-return-or-query `head`, and the enabled partial transition `update?`.
+This module defines non-uniform P/poly certificates for families of PolyFun's returning
+dynamical computations (`PFunctor.DynSystem.DynComputation`), backed by this backend's
+parameter-indexed single-tape machines. It uses PolyFun's compositional first-order boundary:
+initialization, the combined return-or-query `head`, and the enabled partial transition
+`update?`. Each of these three step maps gets its own cslib machine family.
 
 `IsPPolyBy` is a backend-relative, nonuniform certificate. Its witness contains
 three cslib machines per size parameter, with uniform polynomial bounds on their
 time envelopes and description sizes, hidden-state encoding lengths, and visible
 query rounds. Boundary encodings remain pinned parameters. The work bound charges
-the three local machines; it excludes the cost of producing external answers and
+the three local machines. It excludes the cost of producing external answers and
 does not assert equivalence to the circuit definition of P/poly.
+
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.PPoly.Boundary`: fixed binary representations of the
+  inputs, results, query positions and dependent position-answer pairs of a program family.
+- `ComplexityBackends.CslibSingleTape.PPoly.Realization`: a family of machines whose three step
+  maps are computed by cslib machine families with uniform bounds.
+- `ComplexityBackends.CslibSingleTape.PPoly.Realization.toQuantitative`: one member of the family
+  as a generic quantitative realization.
+- `ComplexityBackends.CslibSingleTape.PPoly.Realization.totalTime`: the additive worst-case time
+  of initialization, at most the certified number of visible updates, and one observation
+  before each update plus a final observation.
+- `ComplexityBackends.CslibSingleTape.PPoly.Witness`: a realization that implements a
+  free-program family within its round bound.
+- `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy`: a P/poly witness exists at the boundary.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.PPoly.Realization.executionWork_le_totalTime`: the generic
+  execution work of every run prefix within the round budget is at most `totalTime`.
+- `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy.precomp`,
+  `ComplexityBackends.CslibSingleTape.PPoly.IsPPolyBy.mapResult`: P/poly is closed under input
+  precomposition with a certified input map and result mapping with a certified map on the
+  combined return-or-query output.
 -/
 
 public section
@@ -186,8 +211,8 @@ namespace Realization
 variable {bd : Boundary p input output}
 
 /-- One member of the family as an ordinary generic quantitative PolyFun
-realization. This is the canonical bridge through which trace, progress,
-traffic, peak-size, and closure APIs are consumed.
+realization. Through this bridge, the generic results on quantitative realizations
+(traces, progress, traffic, peak size and closure) apply to each family member.
 
 Its body is exposed because the generic trace API is dependently indexed by
 the realization's machine-state type: the bridge promises that projection is

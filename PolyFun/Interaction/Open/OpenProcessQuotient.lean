@@ -17,15 +17,14 @@ public import PolyFun.Interaction.Open.ScheduledSamplerFactorization
 
 The coherence laws of the process model `openTheory` hold only up to
 equivalence: unconditionally up to activation equivalence, and conditionally
-up to sampler equivalence. Both equivalences are congruences — the
+up to sampler equivalence. Both equivalences are congruences (the
 congruence theorems of `OpenProcessCoherence` and
-`OpenProcessSamplerCoherence` are their fields — so the model has quotient
-theories on which the laws are equalities.
+`OpenProcessSamplerCoherence` are their fields). The model therefore has
+quotient theories on which the laws are equalities.
 
 * `openTheory.activationCongruence`: activation equivalence. The laws modulo
   it are exactly the activation-equivalence theorems, so the quotient is
-  strictly `HasPlugWireFactor`; this is the interim behaviour carrier of
-  `docs/guides/open-systems.md`. `Observation.activation` is the pull-back of equality on
+  strictly `HasPlugWireFactor`. `Observation.activation` is the pull-back of equality on
   this quotient.
 * `openTheory.samplerCongruence R`: sampler equivalence at a bind-congruent
   relation family. Under the three scheduler-transport facts the plug laws
@@ -35,12 +34,34 @@ theories on which the laws are equalities.
   congruence also fixes the scheduler mass, since composition draws with the
   component masses. For a bind-congruent relation family, scheduler coherence
   makes the quotient satisfy `HasPlugFactorization`. Equality on this quotient
-  pulls back to the mass-sensitive `Observation.ofCongruence`; the existing
+  pulls back to the mass-sensitive `Observation.ofCongruence`, while
   `Observation.scheduledSampler` forgets mass and can relate distinct classes.
 
 In every case the composition suite of `Emulates` on the quotient, at plain
 equality, is the suite on the model at the corresponding observation
 (`Emulates.quotient_iff`).
+
+## Main definitions
+
+* `Interaction.Open.openTheory.activationCongruence`: activation equivalence as a congruence
+  on `openTheory`.
+* `Interaction.Open.openTheory.samplerCongruence`: sampler equivalence as a congruence on
+  `openTheory`.
+* `Interaction.Open.scheduledOpenTheory.samplerCongruence`: the congruence on
+  `scheduledOpenTheory` that fixes the scheduler mass and relates the processes by sampler
+  equivalence.
+
+## Main statements
+
+* `Interaction.Open.openTheory.hasPlugFactorization_quotient_samplerCongruence`: under the
+  three scheduler-transport facts, the sampler quotient of `openTheory` satisfies plug
+  factorization.
+* `Interaction.Open.scheduledOpenTheory.hasPlugFactorization_quotient_samplerCongruence`:
+  under a coherent scheduler, the sampler quotient of `scheduledOpenTheory` satisfies plug
+  factorization.
+* `Interaction.Open.Observation.activation_rel_iff_comap`,
+  `Interaction.Open.Observation.sampler_rel_iff_comap`: the activation and sampler
+  observations are pull-backs of equality on the corresponding quotients.
 -/
 
 public section

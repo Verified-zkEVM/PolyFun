@@ -13,24 +13,45 @@ public import PolyFun.Interaction.Basic.Chain
 /-!
 # Dependent concatenation of finite interaction chains
 
-This file composes two `TypeTree.Chain` values when the suffix chain may
-depend on the complete path through the prefix. The construction preserves the
-round boundary carried by `Chain`: a chain of `m` rounds followed by a chain of
-`n` rounds produces a chain of `m + n` rounds.
+This file composes two `TypeTree.Chain` values when the suffix chain may depend on the complete
+path through the prefix. The construction keeps the round boundary carried by `Chain`: a chain of
+`m` rounds followed by a chain of `n` rounds gives a chain of `m + n` rounds.
 
-`Chain.then` is the chain-level counterpart of `PFunctor.FreeM.append`.
-`toTypeTree_then` states that flattening commutes with concatenation. The API
-includes raw and flattened unit laws, a path equivalence with inverse split/join
-operations, `liftThen` for dependent output families, and `strategyCompThen`
-for strategies crossing the boundary. `toTypeTree_then_assoc` gives the typed
-three-stage reassociation law and exposes the unavoidable `Nat.add_assoc`
-transport between the two chain indices.
+`Chain.then` is the chain-level counterpart of `PFunctor.FreeM.append`, and `toTypeTree_then`
+states that flattening commutes with concatenation. The file also proves unit laws before and
+after flattening, gives an equivalence between paths of the concatenation and pairs of paths,
+lifts dependent output families across the boundary, and composes strategies that cross it.
+`toTypeTree_then_assoc` is the associativity law for three stages. It shows the transport along
+`Nat.add_assoc` between the two round counts, which cannot be avoided.
 
-Raw `Chain`-level associativity is intentionally not the public contract:
-it would identify continuation functions through the intensional details of
-round-count and path transports. `Chain` is a finite-approximant presentation,
-while `toTypeTree` is its operational interpretation; consumers therefore use
-the stable operational equality `toTypeTree_then_assoc`.
+## Main definitions
+
+* `Interaction.TypeTree.Chain.then`: append a path-dependent suffix chain to a prefix chain.
+* `Interaction.TypeTree.Chain.castRounds`: transport a chain along an equality of round counts.
+* `Interaction.TypeTree.Chain.thenPathEquiv`: a path of the concatenation is a prefix path
+  followed by a path of the selected suffix.
+* `Interaction.TypeTree.Chain.splitThenPath`, `Interaction.TypeTree.Chain.appendThenPath`: the
+  inverse split and join of such paths.
+* `Interaction.TypeTree.Chain.liftThen`: an output family on pairs of paths, as a family on paths
+  of the concatenation.
+* `Interaction.TypeTree.Chain.strategyCompThen`: compose strategies across the boundary.
+
+## Main statements
+
+* `Interaction.TypeTree.Chain.toTypeTree_then`: flattening a concatenation is dependent append of
+  type trees.
+* `Interaction.TypeTree.Chain.then_zero_left`, `Interaction.TypeTree.Chain.then_zero_right`: the
+  unit laws for raw chains. The left law transports the round count along `Nat.zero_add`.
+* `Interaction.TypeTree.Chain.toTypeTree_then_assoc`: associativity of concatenation after
+  flattening.
+
+## Implementation notes
+
+Associativity is stated for the flattened trees, not for raw `Chain` values. A raw
+associativity law would identify continuation functions through the intensional details of the
+transports of round counts and paths. `Chain` is a presentation by finite approximants, while
+`toTypeTree` is its operational reading. Proofs therefore use the equality
+`toTypeTree_then_assoc` of flattened trees.
 -/
 
 public section

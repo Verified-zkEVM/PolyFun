@@ -13,30 +13,46 @@ public import PolyFun.PFunctor.Lens.Distributivity
 
 Sums and products of polynomials are coproducts and products in `Poly`, and they agree with the
 pointwise sums and products of their actions (Niu–Spivak Prop 3.3, p. 42, and Prop 3.56, p. 65).
-
-* `Obj.sigmaEquiv`, `Obj.piEquiv`, `Obj.sumEquiv`, `Obj.prodEquiv`: the action of a sum or
-  product is the sum or product of the actions. `Obj.piEquiv` is the instance of pushing `Π`
-  past `Σ` (Prop 1.27) that Prop 3.56 uses.
-* `Lens.sigmaEquiv`, `Lens.piEquiv`, `Lens.sumEquiv`, `Lens.prodEquiv`: the universal
-  properties as hom-set equivalences, with the projections `Lens.piProj`.
+`Obj.piEquiv` is the instance of pushing `Π` past `Σ` (Prop 1.27) that Prop 3.56 uses.
 
 Lenses into and out of the special polynomials of Niu–Spivak §5.1 (pp. 145–148) reduce to
-functions between positions and directions:
-
-* `Lens.fromLinearEquiv : Lens (linear I) p ≃ (I → p.A)` and
-  `Lens.fromConstEquiv : Lens (C I) p ≃ (I → p.Obj PEmpty)`, two of the hom-isomorphisms of the
-  adjoint quadruple of Thm 5.4. The third, `Poly(p, I) ≅ Set(p(1), I)`, is `Lens.toConstEquiv`.
-* `Lens.sectionEquiv : Lens p y ≃ ((a : p.A) → p.B a)`, the sections `Γ(p)` (Def 3.36).
-* `Lens.toPurePowerEquiv : Lens p (y^A) ≃ (A → (a : p.A) → p.B a)`, the adjunction `Γ ⊣ y^(−)`
-  (Prop 5.12).
-* `Lens.toMonomialEquiv`, the principal-monomial hom-isomorphism (Cor 5.15).
-* `Lens.sectionTensorEquiv`, the sections of a parallel product (Prop 4.54).
+functions between positions and directions. `Lens.fromLinearEquiv` and `Lens.fromConstEquiv`
+are two of the hom-isomorphisms of the adjoint quadruple of Thm 5.4. The third,
+`Poly(p, I) ≅ Set(p(1), I)`, is `Lens.toConstEquiv` in `PolyFun/PFunctor/Adjunctions.lean`.
 
 Prop 5.8 is the constant-family case of `sigmaEquiv` and `piEquiv`. The six special-polynomial
 hom-equivalences have naturality laws in their varying polynomials, including simultaneous
 pullback in both factors for `sectionTensorEquiv`. The laws also cover reindexing the set `I`
 and contravariant change of the exponent `A`. The special-polynomial equivalences are
 definitional in both directions.
+
+## Main definitions
+
+* `PFunctor.Obj.sigmaEquiv`, `PFunctor.Obj.piEquiv`, `PFunctor.Obj.sumEquiv`,
+  `PFunctor.Obj.prodEquiv`: the action of a sum or product is the sum or product of the actions.
+* `PFunctor.Lens.sigmaEquiv`, `PFunctor.Lens.piEquiv`, `PFunctor.Lens.sumEquiv`,
+  `PFunctor.Lens.prodEquiv`: the universal properties as hom-set equivalences, with the
+  projections `PFunctor.Lens.piProj`.
+* `PFunctor.Lens.fromLinearEquiv`: `Lens (linear I) p ≃ (I → p.A)`.
+* `PFunctor.Lens.fromConstEquiv`: `Lens (C I) p ≃ (I → p.Obj PEmpty)`.
+* `PFunctor.Lens.sectionEquiv`: `Lens p y ≃ ((a : p.A) → p.B a)`, the sections `Γ(p)`
+  (Def 3.36).
+* `PFunctor.Lens.toPurePowerEquiv`: `Lens p (y^A) ≃ (A → (a : p.A) → p.B a)`, the adjunction
+  `Γ ⊣ y^(−)` (Prop 5.12).
+* `PFunctor.Lens.toMonomialEquiv`: the principal-monomial hom-isomorphism (Cor 5.15).
+* `PFunctor.Lens.sectionTensorEquiv`: the sections of a parallel product (Prop 4.54).
+
+## Main statements
+
+* `PFunctor.Lens.eq_sigmaExists`, `PFunctor.Lens.eq_piForall`: uniqueness of the copairing out
+  of `sigma F` and of the pairing into `pi F`.
+* `PFunctor.Lens.fromLinearEquiv_comp`, `PFunctor.Lens.sectionTensorEquiv_comp`, and the other
+  `_comp`, `_reindex`, `_comp_purePower` and `_comp_exponent` lemmas: naturality of the
+  special-polynomial equivalences.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
