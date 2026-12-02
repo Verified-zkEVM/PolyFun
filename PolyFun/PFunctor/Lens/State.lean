@@ -242,7 +242,7 @@ larger bidirectional-lens algebra if and when it is needed.
 
 /-! ## Separation / non-interference -/
 
-/-- Non-interference for two well-behaved state lenses with a common source.
+/-- Non-interference for two state lenses with a common source.
 
 This relation says that the left and right lenses describe separated portions
 of the same source state. Updating either view leaves the other view unchanged,

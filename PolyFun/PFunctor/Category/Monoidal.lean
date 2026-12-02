@@ -30,8 +30,9 @@ structure gets its own carrier, a one-field structure over `PFunctor` as in
   universe pair `{max u v, v}`, a monoidal category (§6.3). This universe pair is closed under
   `◃` and contains the counit target `y.{max uA uB, uB}` of a `PFunctor.Comonoid`.
 
-Every coherence field of the `⊗` and `◃` structures is a lemma of `PFunctor/Lens/Coherence.lean`
-and holds definitionally. `LensCat.Iso.mk`, `TensorCat.Iso.mk` and `CompCat.Iso.mk` turn lens
+Every coherence field of the `⊗` and `◃` structures holds by `rfl`. The naturality, pentagon,
+triangle and hexagon laws are also stated as named lemmas in `PFunctor/Lens/Coherence.lean` and
+`PFunctor/Lens/Basic.lean`. `LensCat.Iso.mk`, `TensorCat.Iso.mk` and `CompCat.Iso.mk` turn lens
 equivalences `≃ₗ` into isomorphisms, and `Iso.toLensEquiv` inverts each of them definitionally
 (`lensEquivEquivIso`). These carriers fix one universe pair, while `≃ₗ` relates polynomials in
 independent universes, so the lens equivalence stays the general notion of isomorphism.

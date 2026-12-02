@@ -20,10 +20,11 @@ path-indexed structures built on top of `Path` — cursors, occurrence contexts,
 The bridge those comparisons rest on is `getAt?_trace_runPath`: the answer a run took at the `n`-th
 occurrence of a position is the supply's `n`-th answer there. Positional substitution on a supply is
 therefore substitution at an occurrence of the executed trace, which is what makes `Supply.setAt` a
-rewind primitive rather than an arbitrary edit. `getAt?_trace_runPath_setAt` states exactly that,
-and `getAt?_trace_runPath_setAt_of_ne` states that every other answer the run takes is untouched —
-the same shared-prefix property that `Cursor.ForkView` gets by construction from retaining its
-occurrence context.
+rewind primitive rather than an arbitrary edit. `getAt?_trace_runPath_setAt` states exactly that.
+`getAt?_trace_runPath_setAt_of_ne` states that every other answer the run takes at the substituted
+position is untouched. `getAt?_trace_runPath_setAt_of_pos_ne` states the same for every answer at
+every other position. Together they give the same shared-prefix property that
+`Cursor.ForkView` gets by construction from retaining its occurrence context.
 
 `apply_eq_drop_occurrences` is the accounting behind all of it: a run leaves behind exactly what it
 did not read, so the supply that remains at a position is that position's list with as many answers
