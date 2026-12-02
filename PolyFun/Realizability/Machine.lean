@@ -16,14 +16,44 @@ component is dependent on the exposed position. Neither shape can be constrained
 by a predicate on plain functions. This module presents the same dynamics as
 first-order maps between plain types:
 
-* `head : State → β ⊕ p.A` — the one-step readout: the value returned at a
+* `head : State → β ⊕ p.A`, the one-step readout: the value returned at a
   resolved state, or the query position exposed at an unresolved one. This is
   the computational-view reordering of the position map of the computation's
   operation-first underlying lens.
-* `update? : State × p.Idx → Option State` — the continuation, flattened onto the
+* `update? : State × p.Idx → Option State`, the continuation, flattened onto the
   whole index space `p.Idx = Σ a, p.B a`. `none` means the pair is not a step the
   computation can take: the state has already returned, or the answer is tagged
   with a position the computation is not exposing.
+
+`updateFlat`, `output`, `expose`, and `stepD` are derived compatibility accessors:
+a total state-to-state transition, an optional readout, a total query selector,
+and the deterministic one-step transition against a fixed pure handler. They are
+useful for execution and for clients of a total transition, but they are not the compositional
+resource boundary. A quantitative realization should cost `head` and the partial
+`update?` directly. Junk inputs and already-returned states then cannot acquire a
+conventional total-step cost.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.head`: the one-step readout.
+* `PFunctor.DynSystem.DynComputation.update?`: the partial transition, flattened over the
+  whole index space.
+* `PFunctor.DynSystem.DynComputation.updateFlat`: the total transition that keeps the state
+  where `update?` is `none`.
+* `PFunctor.Lens.pullHeadIdx`: the flattened answer pullback of a lens, with no preimage at a
+  resolved readout or a mismatched tag.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.update?_seqComp_inl`: at a left state of a sequential
+  composition, the partial transition advances the first phase or hands off to the second,
+  for every answer index.
+* `PFunctor.DynSystem.DynComputation.update?_wrap`: the partial transition of a wrapped
+  computation pulls the answer back along the lens.
+* `PFunctor.DynSystem.DynComputation.ofStep_step_eq_of_flat_eq`: a step function is
+  determined by the `head` and `update?` it induces.
+
+## Implementation notes
 
 **Partiality is load-bearing.** The total variant `updateFlat`, which collapses
 `none` to the unchanged state, does not compose across a state coproduct with a
@@ -35,21 +65,13 @@ interface positions. With `none` they agree, and `update?_seqComp_inl` becomes a
 equation unconditional in the answer index.
 
 Nothing constrains where `none` occurs beyond what the semantics forces, and the
-run semantics never feeds a direction at a position other than the exposed one, so
-the flattening carries no coherence side conditions — the only cost is
+run semantics never feeds a direction at a position other than the exposed one.
+The flattening therefore carries no coherence side conditions; the only cost is
 `DecidableEq p.A`.
 
-`updateFlat`, `output`, `expose`, and `stepD` are derived compatibility accessors:
-a total state-to-state transition, an optional readout, a total query selector,
-and the deterministic one-step transition against a fixed pure handler. They are
-useful for execution and for clients of a total transition, but they are not the compositional
-resource boundary. A quantitative realization should cost `head` and the partial
-`update?` directly, so junk inputs and already-returned states cannot acquire a
-conventional total-step cost.
-
 `ofStep_step_eq_of_flat_eq` records that the presentation is faithful: a step
-function is determined by the `head` and `update?` it induces, so constraining
-those two maps (plus `init`) is a constraint on the machine itself and not on an
+function is determined by the `head` and `update?` it induces. Constraining
+those two maps (plus `init`) is therefore a constraint on the machine itself and not on an
 arbitrary projection of it.
 
 Every map here is spelled with `Sum` and `Option` combinators rather than with
@@ -435,10 +457,11 @@ mismatched tag the composite stays at `Sum.inl state₁` while `M₂` alone woul
 at `M₂.init value`. With `none` both agree, and the case where `M₂` also returns
 immediately is subsumed for the same reason.
 
-So this single lemma covers what the total variant needed three conditional ones
-for — a matching-tag case, a mismatched-tag case, and a both-phases-returned case.
-Only the two uniform total-variant lemmas are kept below;
-`updateFlat_eq_getD` recovers the rest. -/
+This single lemma therefore covers what the total variant would need three conditional
+lemmas for: a matching-tag case, a mismatched-tag case, and a both-phases-returned case.
+For the total variant this file states only the two uniform lemmas
+`updateFlat_seqComp_inr` and `updateFlat_seqComp_inl_of_query`, and
+`updateFlat_eq_getD` recovers the other cases from this one. -/
 @[simp] theorem update?_seqComp_inl [DecidableEq p.A]
     (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p β γ)
     (state₁ : M₁.State) (index : p.Idx) :
@@ -540,7 +563,7 @@ input. -/
 The flat step maps lose nothing: a step function is determined by the readout and
 the partial transition it induces. So presenting a computation by
 `(State, init, head, update?)` is a genuine presentation rather than a lossy
-projection — which is why constraining those three maps is the right notion of an
+projection. That is why constraining those three maps is the right notion of an
 admissible machine.
 -/
 

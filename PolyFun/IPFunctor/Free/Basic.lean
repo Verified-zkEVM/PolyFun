@@ -8,20 +8,41 @@ module
 public import PolyFun.IPFunctor.Free.Family
 
 /-!
-# State-Indexed Free Monad on an `IPFunctor.Endo`
+# Constant-family free monad on an `IPFunctor.Endo`
 
 `IPFunctor.FreeM P s α` is the *constant-family* specialization of the primitive
-[`IPFunctor.IFreeM`](Family.lean): `FreeM P s α := IFreeM P (fun _ => α) s`. Pure return values
-are allowed in any ambient state; the available head shapes at each `liftBind` are gated by the
-current state, and the state for each continuation is determined by `P.src`.
+[`IPFunctor.IFreeM`](Family.lean): `FreeM P s α := IFreeM P (fun _ => α) s`. A tree is a
+program that starts in state `s` and returns a value of type `α`. The head shapes available at
+each `liftBind` depend on the current state, and `P.src` gives the state of each continuation.
+A pure return value is allowed in any state.
 
 Because the source index of each branch can depend on the chosen response, `FreeM P s α` is
-**not** a `Monad` — its bind takes a state-polymorphic continuation. For a variant that tracks
+**not** a `Monad`: its bind takes a state-polymorphic continuation. For a variant that tracks
 the post-state statically and is therefore an `IndexedMonad` in the sense of Atkey, see
 [`PolyFun/IPFunctor/Free/Indexed.lean`](Indexed.lean) (`FreeM₂`).
 
 When the index type is `Unique`, the forgetful map `IPFunctor.FreeM.erase` collapses
 `FreeM P s α` into `PFunctor.FreeM P.toPFunctor α`.
+
+## Main definitions
+
+* `IPFunctor.FreeM`: the free monad with a constant return type.
+* `IPFunctor.FreeM.pure`, `IPFunctor.FreeM.liftBind`: the constructors.
+* `IPFunctor.FreeM.lift`, `IPFunctor.FreeM.liftObj`: one command as a program.
+* `IPFunctor.FreeM.bind`: bind with a continuation that receives the leaf state.
+* `IPFunctor.FreeM.bindLiftA`: bind after one command, when `P` has deterministic transitions.
+* `IPFunctor.FreeM.mapM`: interpret a program in a monad, given a handler for the commands.
+* `IPFunctor.FreeM.erase`: the forgetful map to `PFunctor.FreeM` when the index type is `Unique`.
+* `IPFunctor.FreeM.toSigmaFreeM`: the forgetful map to `PFunctor.FreeM` over `P.sigmaPFunctor`,
+  for any index type.
+
+## Main statements
+
+* `IPFunctor.FreeM.inductionOn`: induction with a state-indexed motive.
+
+## References
+
+Atkey [Atk09]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -37,9 +58,9 @@ specialization of [`IPFunctor.IFreeM`](Family.lean). Different branches of a `Fr
 tree can end at different leaf states because `liftBind`'s source map `P.src` may produce different
 results for different responses; all leaves carry values of the same type `α`.
 
-Defined as a plain `def` (not `@[reducible]`) so that the `do`-notation elaborator's
-reducible-transparency `whnf` does not unfold the head — keeping `IPFunctor.FreeM` visible as
-the dispatch handle. The body is `IFreeM P (fun _ => α) s`, and at default transparency the
+It is a plain `def` (not `@[reducible]`): the `do`-notation elaborator's `whnf` at reducible
+transparency then does not unfold the head, and the elaborator recognizes `IPFunctor.FreeM` by
+its head. The body is `IFreeM P (fun _ => α) s`, and at default transparency the
 two are definitionally equal, which is what the equation-lemma `rfl` proofs in this file rely
 on. -/
 def FreeM (P : Endo.{uI, uA, uB} I) (s : I) (α : Type v) : Type (max uI uA uB v) :=
@@ -182,9 +203,9 @@ instance (s : I) : LawfulFunctor (P.FreeM s) where
 
 /-! ## Induction principles -/
 
-/-- Induction principle for `FreeM P` with a state-indexed motive (Prop-valued).
-Wraps `IFreeM.inductionOn` at the constant family so downstream `induction x using
-FreeM.inductionOn` calls continue to work. -/
+/-- Induction principle for `FreeM P` with a state-indexed motive (Prop-valued). It is
+`IFreeM.inductionOn` at the constant family, stated with the `FreeM` constructors, for use as
+`induction x using FreeM.inductionOn`. -/
 @[elab_as_elim]
 protected theorem inductionOn {C : ∀ s, FreeM P s α → Prop}
     (pure : ∀ s x, C s (FreeM.pure s x))

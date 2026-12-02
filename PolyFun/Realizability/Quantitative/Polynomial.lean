@@ -16,15 +16,36 @@ public import PolyFun.Realizability.Quantitative.Closure
 
 This module packages first-order polynomial work and output-size certificates around the
 executable evidence of `QuantitativeStepClass`. The bounds remain relative to a pinned backend
-and pinned representations; no unqualified complexity class is defined here.
+and pinned representations. No unqualified complexity class is defined here.
 
 `PolynomialComposition` records polynomial bounds for identity wiring and composition overhead.
 It composes `PolyRealizer`s with explicit overhead. It asserts no associativity or unit
 equations on code or on the selected polynomial certificates.
-`StructuralKernel` and `PolynomialStructuralClosure` are explicit values rather than global
-instances. They pin the qualitative and executable structural choices and package polynomially
-bounded product, sum, optional-value, and distributivity operations together with bidirectional
-encoding-size laws.
+`StructuralKernel` and `PolynomialStructuralClosure` pin the qualitative and executable
+structural choices and package polynomially bounded product, sum, optional-value, and
+distributivity operations together with bidirectional encoding-size laws.
+
+## Main definitions
+
+* `Complexity.FirstOrderPolynomial`: polynomials in one input size, as second-order polynomials
+  with no oracle-length symbols.
+* `PFunctor.QuantitativeStepClass.PolyRealizer`: executable code with polynomial work and
+  output-size certificates.
+* `PFunctor.QuantitativeStepClass.PolynomialComposition`: polynomial bounds for identity code and
+  composition overhead.
+* `PFunctor.QuantitativeStepClass.PolyRealizer.comp`: sequential composition of polynomially
+  bounded code.
+* `PFunctor.QuantitativeStepClass.StructuralKernel`,
+  `PFunctor.QuantitativeStepClass.PolynomialStructuralClosure`: pinned structural operations and
+  their polynomial bounds and size laws.
+* `PFunctor.QuantitativeStepClass.PolynomialModel`: one value collecting the composition and
+  structural polynomial interfaces of a backend.
+
+## Implementation notes
+
+`StructuralKernel`, `PolynomialStructuralClosure` and `PolynomialModel` are explicit values
+rather than typeclasses or global instances. Two models for the same backend can therefore coexist
+without global instance ambiguity.
 -/
 
 @[expose] public section

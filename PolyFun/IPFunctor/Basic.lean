@@ -8,10 +8,10 @@ module
 public import PolyFun.PFunctor.Basic
 
 /-!
-# Two-Index (Indexed) Polynomial Functors
+# Indexed polynomial functors
 
-This file defines `IPFunctor I J`, an Atkey-style polynomial functor between indexed family
-categories. Equivalently, it is the container form of the polynomial diagram
+This file defines `IPFunctor I J`, an Atkey-style polynomial functor between categories of
+indexed families. Equivalently, it is the container form of the polynomial diagram
 
 ```
 I ←—— E ——▶ B ——▶ J
@@ -19,9 +19,9 @@ I ←—— E ——▶ B ——▶ J
 
 denoting a functor `(I → Type) → (J → Type)`. The data is
 
-* `A : J → Type` — the available head shapes at each output index `j : J`;
-* `B : (j : J) → A j → Type` — the response (child) type for each shape;
-* `src : (j : J) → (a : A j) → B j a → I` — the source index of each child.
+* `A : J → Type`: the head shapes available at each output index `j : J`;
+* `B : (j : J) → A j → Type`: the response (child) type for each shape;
+* `src : (j : J) → (a : A j) → B j a → I`: the source index of each child.
 
 The associated object action sends a family `X : I → Type` and an output index `j : J` to
 
@@ -29,37 +29,54 @@ The associated object action sends a family `X : I → Type` and an output index
 P.Obj X j = Σ a : A j, (b : B j a) → X (src j a b)
 ```
 
-so a child at position `(j, a, b)` is drawn from the fiber `X (src j a b)`.
+A child at position `(j, a, b)` is therefore drawn from the fiber `X (src j a b)`. In the free
+monads of `PolyFun/IPFunctor/Free/`, the output index `j` is the current state. A shape at `j`
+is a command available in that state, and the response `b` leads to the state `src j a b`.
 
-## Endomorphic case
+## Main definitions
 
-The free constructions of this library — `IFreeM`, `FreeM`, `FreeM₂` — and the indexed monad
-structure only make sense when input and output indices coincide. The endomorphic
-specialization `IPFunctor.Endo I := IPFunctor I I` carves this case out as a top-level
-abbreviation, mirroring the way ordinary monads arise from endofunctors.
+* `IPFunctor`: an indexed polynomial functor from `I`-indexed to `J`-indexed families.
+* `IPFunctor.Endo`: the endomorphic case `IPFunctor I I`.
+* `IPFunctor.Obj`: the action of an indexed polynomial on an indexed family.
+* `IPFunctor.fiberPFunctor`, `IPFunctor.toPFunctor`: the `PFunctor` at the unique output index,
+  with the source-index map erased.
+* `IPFunctor.sigmaPFunctor`: the `PFunctor` whose positions pair an output index with a shape,
+  for any index types.
+* `IPFunctor.sum`, `IPFunctor.sumULift`: coproducts over shared indices.
+* `IPFunctor.comp`: composition `Q ◃ P`, the container of the composite functor.
+* `IPFunctor.X`: the identity indexed polynomial.
+* `IPFunctor.DeterministicTransitions`: the class of indexed polynomials whose source index does
+  not depend on the response.
 
-## Composition
+## Main statements
 
-The composition `Q ◃ P : IPFunctor I K` of `P : IPFunctor I J` and `Q : IPFunctor J K`
-implements the functor composition `Q ∘ P : (I → Type) → (K → Type)`. See `comp` below.
+* `IPFunctor.toPFunctor_injective`: with unique input and output indices, erasing the indices
+  loses no information.
 
-## Pointers
+## Implementation notes
 
-* The state-indexed free monad on an `IPFunctor.Endo I` is defined in
-  [`PolyFun/IPFunctor/Free/Family.lean`](Free/Family.lean) as `IFreeM`; its constant-family
-  and equality-tagged specializations `FreeM` / `FreeM₂` live in
+The free constructions of this library (`IFreeM`, `FreeM`, `FreeM₂`) and the indexed monad
+structure only make sense when input and output indices coincide. The abbreviation
+`IPFunctor.Endo I := IPFunctor I I` names this case, as ordinary monads arise from
+endofunctors.
+
+The rest of the API is in other files:
+
+* The state-indexed free monad `IPFunctor.IFreeM` on an `IPFunctor.Endo I` is defined in
+  [`PolyFun/IPFunctor/Free/Family.lean`](Free/Family.lean). Its constant-family and
+  equality-tagged specializations `IPFunctor.FreeM` and `IPFunctor.FreeM₂` are defined in
   [`PolyFun/IPFunctor/Free/Basic.lean`](Free/Basic.lean) and
   [`PolyFun/IPFunctor/Free/Indexed.lean`](Free/Indexed.lean).
-* `IPFunctor.sum` and `IPFunctor.sumULift` are coproducts over shared indices; their lens
-  injections and copairing live in [`PolyFun/IPFunctor/Lens/Basic.lean`](Lens/Basic.lean).
-* Indexed lenses, charts, and structural equivalences (each carrying a source-index
-  preservation law) live in [`PolyFun/IPFunctor/Lens/Basic.lean`](Lens/Basic.lean),
-  [`PolyFun/IPFunctor/Chart/Basic.lean`](Chart/Basic.lean), and
+* The lens injections and copairing of `IPFunctor.sum` and `IPFunctor.sumULift` are in
+  [`PolyFun/IPFunctor/Lens/Basic.lean`](Lens/Basic.lean).
+* Indexed lenses, charts and structural equivalences, each with a law that preserves source
+  indices, are in [`PolyFun/IPFunctor/Lens/Basic.lean`](Lens/Basic.lean),
+  [`PolyFun/IPFunctor/Chart/Basic.lean`](Chart/Basic.lean) and
   [`PolyFun/IPFunctor/Equiv/Basic.lean`](Equiv/Basic.lean).
-* With `[Unique J]`, `IPFunctor.toPFunctor` and `IPFunctor.fiberPFunctor` select the
-  unique output fiber and erase its source-index map. With `[Unique I]` as well,
-  `IPFunctor.toPFunctor_injective` proves that no information is lost. The unconditional
-  Σ-bundled erasure is `IPFunctor.sigmaPFunctor`.
+
+## References
+
+Atkey [Atk09]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -257,7 +274,8 @@ All output fibers are retained: positions become `Σ j : J, P.A j`, and
 the source map `P.src` is still not represented on the target side. Works for any input
 and output index types (no `[Inhabited J]` required).
 
-Used by the Σ-bundled forgetful map from indexed free trees into plain `PFunctor.FreeM`. -/
+A tree of the indexed free monad maps to a plain `PFunctor.FreeM` tree over this functor by
+forgetting the indices. -/
 @[reducible, inline]
 def sigmaPFunctor (P : IPFunctor I J) : PFunctor where
   A := Σ j : J, P.A j

@@ -15,7 +15,17 @@ public import PolyFun.Realizability.Quantitative.Simulation
 
 These arithmetic models isolate the generic certificate laws. They impose no computability
 restriction and therefore do not establish standard polynomial-time realizability. `metered`
-records arbitrary local charges; `zero` forgets both cost and size.
+records arbitrary local charges. `zero` forgets both cost and size, and has instances of exact
+composition and of every structural closure class (products, sums, options and distributivity).
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.Reference.metered`: unrestricted functions whose code is an
+  arbitrary charge function.
+* `PFunctor.QuantitativeStepClass.Reference.zero`: unrestricted functions with zero sizes and zero
+  charges.
+* `PFunctor.QuantitativeStepClass.Reference.toMetered`: the simulation of any backend by
+  `metered` that keeps its sizes and local charges.
 -/
 
 public section
