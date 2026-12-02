@@ -20,9 +20,9 @@ collapses to the fold of the integration spec at the identity (`expectationAlgeb
 which over discrete answers is the integral of the values under the measure fold
 (`expectationAlgebra_μ`). Through PolyFun's program-logic
 bridges it is an exact weakest-precondition interpretation, in which `wp x post` is the fold
-`wpFold (OpSpec.lintegral ν) x post`. Over discrete answers that fold is the integral of `post`
-under the measure fold of `x` (`expectationAlgebra_μ_bind_pure`), and the order dual reading
-states upper bounds.
+`wpFold (OpSpec.lintegral ν) x post`. Over discrete answers, the fold of a measurable `post`
+equals its integral under the measure fold of `x` (`expectationAlgebra_μ_bind_pure`).
+The order dual reading states upper bounds.
 
 The algebra is defined for all answer measures and answer universes. When every answer measure
 has total mass at most one, the expectation of the constant `1` is at most `1`, so the algebra
