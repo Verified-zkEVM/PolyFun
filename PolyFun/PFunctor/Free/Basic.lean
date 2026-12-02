@@ -246,7 +246,7 @@ variable {n : Type uB → Type u} [Monad n] [LawfulMonad n]
 /-- **Universal property of `FreeM.liftM`** (freeness of `FreeM P`): a monad homomorphism out of
 `FreeM P` is determined by its action on generators. If `F : FreeM P →ᵐ m` agrees with `s` on every
 `FreeM.lift a`, then `F = FreeM.liftMHom s`. So handlers `(a : P.A) → m (P.B a)` are in bijection
-with monad homomorphisms `FreeM P →ᵐ m` — the universal property behind `simulateQ`. -/
+with monad homomorphisms `FreeM P →ᵐ m`. -/
 theorem liftMHom_unique (F : FreeM P →ᵐ m) (h : ∀ a, F (FreeM.lift a) = s a) :
     F = FreeM.liftMHom s :=
   MonadHom.ext' fun _ x => congrFun (FreeM.Interprets.eq (handler := s)

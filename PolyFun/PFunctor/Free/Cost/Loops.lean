@@ -16,9 +16,10 @@ A loop over a list whose body stays within a budget per iteration stays within t
 budgets (`isChargeBound_forM`, `isChargeBound_mapM`), or `xs.length • B` for a uniform budget `B`.
 A `Fin`-indexed family run in order by `Fin.mOfFn` stays within the sum of its members' budgets
 (`isChargeBound_mOfFn`).
-The uniform form is the one for `List.foldlM` and `List.forIn`, whose bodies depend on the
-accumulated state. These are the forms that `for` loops in `do` blocks elaborate to. For worst-case
-costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn` uniformly.
+The uniform form is the one for `List.foldlM` and for `forIn` over a `List`, whose bodies depend on
+the accumulated state. These are the forms that `for` loops in `do` blocks elaborate to. For
+worst-case costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn`
+uniformly.
 
 Early exit in `forIn` only shortens a branch, so the bound is the same. The cost bounds are
 inequalities: a branch that ends at a call with no answer never reaches the next iteration.

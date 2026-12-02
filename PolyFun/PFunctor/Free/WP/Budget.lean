@@ -25,7 +25,8 @@ upper-bound reading of `OpSpec.charge`, there is no supremum to stop at. The rea
 `vcgen` or registered locally with `attribute [local spec]`.
 
 **The instrumented reading.** `Handler.withCharge h c a` is `modify (· + c a)` followed by `h a`
-(`withCharge_eq_modify`, a `vcgen` rule), so the amount spent is ordinary `StateT` state and core's
+(`withCharge_eq_modify`, which can be registered for `vcgen` with `attribute [local spec]`).
+The amount spent is therefore ordinary `StateT` state, and core's
 state rules and loop invariants apply in any base interpretation. Under the demonic
 reading of the base, a triple for a program run through the instrumented identity handler is a
 statement about every completed path and the amount spent along it

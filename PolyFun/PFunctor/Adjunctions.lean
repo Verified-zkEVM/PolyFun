@@ -43,13 +43,14 @@ types, matching the observation of the reading notes (§5.1) that none of these
 hom-isos needs category-theory packaging to be useful.
 
 These hom-isomorphisms are reference API: book-completeness formalizations of
-the §5.1 trivial-interface adjunctions, staged for downstream (VCVio)
-consumers and exercised in `PolyFunTest/PFunctor/Adjunctions.lean`.
+the §5.1 trivial-interface adjunctions, exercised in
+`PolyFunTest/PFunctor/Adjunctions.lean`.
 
 Both directions of `Lens.fromYEquiv` and `homToLinear` hold definitionally
-(`PUnit`/`Prod` eta), so their inverse laws are `rfl`. The three equivalences
-touching an empty direction type (`Lens.fromZeroEquiv`, `Lens.toOneEquiv`,
-`Lens.toConstEquiv`) need a `funext` into the empty type for one inverse law.
+(`PUnit`/`Prod` eta). Their inverse laws are therefore `rfl`. `Lens.toOneEquiv`
+and `Lens.toConstEquiv` need a `funext` into the empty direction type for one inverse
+law. `Lens.fromZeroEquiv` needs no `funext`: its left inverse law eliminates a
+position of `0`, which has none.
 
 The final section implements the tensor-gluing universal property of
 Niu–Spivak Proposition 5.49. A lens out of `p ⊗ q` is reconstructed from its

@@ -20,9 +20,6 @@ A lens transports a bound to the relabelled program (`IsRollBound.mapLens`). Eac
 answer selects a source continuation. If every source answer can be selected this way,
 a bound on the relabelled program also bounds the source (`isRollBound_mapLens_iff`).
 
-VCVio specializes this predicate to oracle computations. Its
-`OracleComp.isQueryBound_iff_isRollBound` holds by definitional equality.
-
 Bounds on one program combine into product and family budgets (`IsRollBound.prod`,
 `IsRollBound.pi`). Bounds compose under `FreeM.bind` (`isRollBound_bind`, `isTotalRollBound_bind`)
 and under the binds of the error-handling transformers `ExceptT ε (FreeM P)` and
