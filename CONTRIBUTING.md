@@ -373,6 +373,28 @@ Regressions and adversarial cases belong in `PolyFunTest/`. Production libraries
 When examples rely on equations across a package boundary, add public-consumer checks in
 [the separate fixture](test/DocumentationConsumer/README.md).
 
+### Tests
+
+A test earns its place by a change that makes it fail, when neither the build nor a caller inside
+the library reports that change. Callers inside the library see definition bodies, one choice of
+universes, and the open scopes. They do not cover these cases:
+
+- a definition that computes a wrong value while its theorems still hold;
+- a simp lemma that stops firing, or an instance path that diverges from another;
+- a law that ties two universes together, or that gains a hypothesis;
+- an interface that stops elaborating through an ordinary import.
+
+An `example` closed by the lemma that it restates, `rfl` against a definition's own body, a bare
+`inferInstance`, and a claim about the test's own fixture fail only when a name or a statement
+changes. Keep such a test only when it guards a generality that its file names, such as universes
+that must stay independent. Give each bound and law a negative or boundary case: a positive example
+cannot show that a bound is tight or that a law needs its hypotheses. Put the evidence in the file
+when you can, as a control such as `fail_if_success` or `attribute [-simp] … in`. In each section
+of a test file, write one sentence that names the change its tests fail under.
+
+A test is not a consumer. A public declaration does not need a test to justify it, and a
+declaration that no test names is not unused.
+
 The `lean-example` marker in the README selects a named region from a compiled Lean module.
 Change that source and the excerpt together. The integrity checker validates excerpt equality,
 local paths, Markdown heading anchors, and module docstrings. Historical progress notes belong in

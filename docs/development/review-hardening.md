@@ -198,10 +198,13 @@ A merge-ready change must have:
 - an explicit public API delta, including removals and instance changes;
 - no new structure that stores the data of an existing
   [canonical carrier](#canonical-carriers);
-- ordinary-import canaries for load-bearing public laws;
+- ordinary-import canaries for public laws whose use depends on an exposed
+  body, a consumer's spelling, or independent universes;
 - tests placed on the narrowest useful surface: ordinary-import canaries for
   public API, focused proof regressions beside the owning subsystem, and
   teaching examples in `Examples/` and regressions in `PolyFunTest/`;
+- tests that each fail under a change that neither the build nor the library's
+  own callers report ([tests](../../CONTRIBUTING.md#tests));
 - minimized regressions for every discovered failure or counterexample;
 - satisfiable assumptions and statements that cover their documented scope. A
   resource class or hardness hypothesis needs three witnesses: a small honest
