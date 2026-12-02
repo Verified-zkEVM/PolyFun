@@ -29,7 +29,11 @@ endofunctors on an arbitrary category. The module `PolyFun.Control.Coalgebra.Cat
 relates its objects and morphisms to the ones here for lawful endofunctors on `Type u`.
 The `Type`-level definition suffices for the polynomial-functor framework:
 a `PFunctor.DynSystem S p` is exactly a `p.Obj`-coalgebra on `S` via
-`PFunctor.DynSystem.out`, in the sense of the Poly book (Spivak, 2022).
+`PFunctor.DynSystem.out`, in the sense of Niu and Spivak [NS24].
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

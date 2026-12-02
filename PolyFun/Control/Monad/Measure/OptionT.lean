@@ -23,7 +23,7 @@ Successful-output semantics turns a sampled guard into a condition on the sample
 intermediate measurable space is internal to the observation law, and wrapped computations are
 observed through their present values. Lifting a computation into `OptionT` adds no failure.
 
-The instances have priority 20, below the default, as in VCVio, so that an instance for a monad
+The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `OptionT m` takes precedence over these generic ones.
 -/
 

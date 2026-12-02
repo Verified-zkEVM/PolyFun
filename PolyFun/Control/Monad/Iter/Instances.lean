@@ -119,10 +119,11 @@ end OptionT
 
 /-! ## Lawfulness
 
-Both instances take the base equivalence pointwise in the environment or state. Each law is the
-base law at the run bodies, followed by an equality in the base monad that reassociates the
-`match` under `run`. The `ReaderT` equalities hold case by case on the loop step; the `StateT`
-ones also use the base monad's laws. -/
+The `ReaderT` and `StateT` instances take the base equivalence pointwise in the environment or
+state. The `ExceptT` and `OptionT` instances take it on the runs (`Eqv x.run y.run`). For
+`ReaderT` and `StateT`, each law is the base law at the run bodies, followed by an equality in
+the base monad that reassociates the `match` under `run`. The `ReaderT` equalities hold case by
+case on the loop step; the `StateT` ones also use the base monad's laws. -/
 
 namespace ReaderT
 

@@ -17,7 +17,7 @@ public import PolyFun.Control.Monad.Measure.Failure
 no measurable structure when only successful outputs are observed. These interpretations satisfy
 the measurable Giry laws.
 
-The instances have priority 20, below the default, as in VCVio, so that an instance for a monad
+The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `Id`, `Option` or `Except ε` takes precedence over these generic ones.
 -/
 

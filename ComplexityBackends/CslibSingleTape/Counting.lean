@@ -33,7 +33,7 @@ instantiates it for this backend.
 * **Determinism** (`Outputs_unique`, `PolyTimeComputable.outputs`): a halting run's output is
   unique, and a polynomial-time witness outputs its function on every input.
 * **Counting** (`card_bitVec_fun`, `B_le`, `eventually_count_lt`): there are `2 ^ (2 ^ n)`
-  predicates on `BitVec n`, and the squared machine count at the threshold size `2 ^ (n / 4)`
+  predicates on `BitVec n`, and the machine count at the threshold size `2 ^ (n / 4)`
   stays below it eventually. Polynomial growth against that threshold is
   `Polynomial.eventually_eval_le_two_pow_div_four` in `ToCslib.Algebra.PolynomialGrowth`.
 -/

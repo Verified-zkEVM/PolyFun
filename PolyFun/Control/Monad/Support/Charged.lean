@@ -29,8 +29,8 @@ events. The support lemmas below are its instances:
   event's charge.
 
 This is the support-level reading of a charge: it bounds what an interpretation can actually
-return. `OpSpec.charge` in `PolyFun/PFunctor/Free/WP/Charge.lean` instead reads a charge off the
-syntax of a free program, as the worst case over every branch.
+return. `PFunctor.OpSpec.charge`, defined in `PolyFun/PFunctor/Free/Cost/Value.lean`, instead
+reads a charge off the syntax of a free program, as the worst case over every branch.
 -/
 
 @[expose] public section

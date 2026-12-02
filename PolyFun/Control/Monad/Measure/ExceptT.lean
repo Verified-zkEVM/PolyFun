@@ -20,7 +20,7 @@ The construction uses Mathlib's `Measure.comap`; no transformer-specific measure
 needed. The pure, map, and bind laws inherit the base monad's measure laws. Successful-output
 measurability suffices for the full bind law, without requiring the error family to be measurable.
 
-The instances have priority 20, below the default, as in VCVio, so that an instance for a monad
+The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `ExceptT ε m` takes precedence over these generic ones.
 -/
 

@@ -476,7 +476,7 @@ noncomputable def const (ea : (n : ℕ) → α n → List Bool)
 
 /-- The finite-table family, for input families of polynomially bounded cardinality
 and encoding length: any function family is computable by lookup tables, within the
-advice bound exactly when the domain stays polynomially small. -/
+advice bound when the domain stays polynomially small. -/
 noncomputable def ofFintype [∀ n, Fintype (α n)] {ea : (n : ℕ) → α n → List Bool}
     (hea : ∀ n, Function.Injective (ea n)) {eb : (n : ℕ) → β n → List Bool}
     (f : (n : ℕ) → α n → β n)

@@ -17,9 +17,8 @@ sending each input to either a fresh input (`Sum.inl`) or a final result
 The notion is due to Adámek, Milius, and Velebil (and used pervasively in
 the Rocq `InteractionTrees` library, `Basics/Basics.v`, where it is called
 `MonadIter`). It generalises uniform definition of recursive functions
-across monadic effects and is the data underlying `ITree.iter`,
-`OracleComp`'s simulators, and the transformer instances in
-`PolyFun.Control.Monad.Iter.Instances`.
+across monadic effects and is the data underlying `ITree.iter` and the transformer instances
+in `PolyFun.Control.Monad.Iter.Instances`.
 
 ## Main definitions
 

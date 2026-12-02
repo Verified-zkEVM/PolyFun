@@ -16,10 +16,9 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
 `prEvent mx` is the mass that the successful-output measure of `mx : m Prop` puts on `True`. An
 event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its probability is
-`prEvent (p <$> mx)`; the event laws below are stated in this form. Downstream notation for events
-of `do` sequences, such as VCVio's `Pr{…}[…]`, elaborates to it, with the functor taken from the
-monad. Over monads where `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`,
-the event laws write the map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
+`prEvent (p <$> mx)`; the event laws below are stated in this form. Over monads where
+`p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
+map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
 (`open scoped EvalDistSemantics`).
 
 `prFail mx` is the probability that `mx` fails or does not terminate. It is the defect of the
@@ -63,11 +62,10 @@ structure (`prFail_eq_defect`); in general that defect can be larger. -/
   (evalDist ((fun _ ↦ PUnit.unit) <$> mx)).defect
 
 /-- `f <$>ₘ x` is `f <$> x` with the functor taken from the monad, `Monad.toApplicative.toFunctor`.
-Downstream notation for events of `do` sequences, such as VCVio's `Pr{…}[…]`, builds its final map
-this way, as `bind_pure_comp` does. Over `OptionT m` or an `AlternativeMonad`, `f <$> x` finds its
-functor through `Alternative` instead. The two maps are definitionally equal but not syntactically
-equal, so event laws over such monads write `<$>ₘ` to state exactly the term that the downstream
-notation elaborates to. -/
+Rewriting a `do` sequence with `bind_pure_comp` gives a map of this form. Over `OptionT m` or an
+`AlternativeMonad`, `f <$> x` finds its functor through `Alternative` instead. Because the two
+maps are definitionally equal but not syntactically equal, event laws over such monads write
+`<$>ₘ` to state exactly the term that `bind_pure_comp` gives. -/
 scoped[EvalDistSemantics] notation:100 f:101 " <$>ₘ " x:100 =>
   Functor.map (self := Monad.toApplicative.toFunctor) f x
 

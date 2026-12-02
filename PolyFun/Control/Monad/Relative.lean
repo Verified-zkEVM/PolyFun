@@ -42,13 +42,13 @@ universe v₁ v₂ v₃ v₄ u₁ u₂ u₃ u₄
 -- morphism levels before object levels. See note [CategoryTheory universes].
 variable (C : Type u₁) [Category.{v₁} C] (D : Type u₂) [Category.{v₂} D]
 
-/-- The data of a **relative monad** over a functor `J : C ⟶ D` consists of:
+/-- The data of a **relative monad** over a functor `J : C ⥤ D` consists of:
 - a map between objects `T : C → D`
-- a natural transformation `η : ∀ {X}, J X ⟶ T X`
-- a natural transformation `μ : ∀ {X Y}, (J X ⟶ T Y) ⟶ (T X ⟶ T Y)`
+- a family of morphisms `η : ∀ {X}, J X ⟶ T X` (the unit)
+- an extension operation `μ : ∀ {X Y}, (J X ⟶ T Y) → (T X ⟶ T Y)` on hom-sets
 satisfying three equations:
-- `μ_{X, X} ∘ η_X = 1_{T X}` (left unit)
-- `∀ f, η_X ≫ μ_{X, Y} = f` (right unit)
+- `μ_{X, X} η_X = 𝟙 (T X)` (left unit)
+- `∀ f, η_X ≫ μ_{X, Y} f = f` (right unit)
 - `∀ f g, μ_{X, Z} (f ≫ μ_{Y, Z} g) = μ_{X, Y} f ≫ μ_{Y, Z} g` (associativity)
 -/
 structure RelativeMonad (J : C ⥤ D) where
@@ -56,7 +56,7 @@ structure RelativeMonad (J : C ⥤ D) where
   T : C → D
   /-- The unit for the relative monad. -/
   η : ∀ {X}, J.obj X ⟶ T X
-  /-- The multiplication for the monad. -/
+  /-- The extension operation, sending `J X ⟶ T Y` to `T X ⟶ T Y`. -/
   μ : ∀ {X Y}, ((J.obj X) ⟶ (T Y)) → ((T X) ⟶ (T Y))
   /-- `μ` applied to `η` is identity. -/
   left_unit : ∀ {X}, μ η = 𝟙 (T X) := by aesop_cat
