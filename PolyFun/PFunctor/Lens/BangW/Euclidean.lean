@@ -8,7 +8,7 @@ module
 
 public import PolyFun.PFunctor.Lens.BangW
 public import Mathlib.Analysis.Calculus.FDeriv.Basic
-public import Mathlib.Analysis.Calculus.FDeriv.Linear
+import Mathlib.Analysis.Calculus.FDeriv.Linear
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
@@ -17,7 +17,23 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 At a fixed shape, a lens gathers real coordinates by reading one input for each output.
 This coordinate map is continuous and linear, and its derivative at every input is the same map.
-When both fibres are finite, its Hilbert adjoint adds weights along the lens's backward map.
+When both fibres are finite, its Hilbert adjoint adds weights along the lens's backward map. The
+adjoint is taken for the standard dot product on each finite fibre (`EuclideanSpace ℝ ι`). At each
+input coordinate it sums the weights of the outputs that read that coordinate.
+
+## Main definitions
+
+* `PFunctor.Lens.euclideanGather`: the continuous linear map that reads, for each output
+  coordinate, the input coordinate that the lens selects.
+
+## Main statements
+
+* `PFunctor.Lens.hasFDerivAt_euclideanGather`: the Fréchet derivative of gathering at every input
+  is gathering itself.
+* `PFunctor.Lens.euclideanGather_adjoint`: the adjoint of gathering is the weight pushforward
+  `PFunctor.Lens.bangWMap`.
+* `PFunctor.Lens.fderiv_euclideanGather_adjoint`: the adjoint of the derivative at every input is
+  the same pushforward.
 -/
 
 public section

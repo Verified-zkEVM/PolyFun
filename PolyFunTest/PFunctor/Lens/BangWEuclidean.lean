@@ -14,7 +14,7 @@ import Mathlib.Tactic.NormNum
 
 Selecting two copies of 46 and one copy of 2 pairs with weights 2, 3 and 7 to give 244.
 The adjoint sends 5 to the duplicated leaf and zero to the omitted root. An empty selection
-has the zero adjoint.
+has the zero adjoint, and its reverse buffer holds zero at every tree position.
 -/
 
 public section
@@ -84,5 +84,10 @@ theorem adjoint_empty_selection {s : Shape} (x : EuclideanSpace ℝ (Pos s)) :
   ext w p
   have h : w = 0 := Subsingleton.elim _ _
   simp [h]
+
+/-- The reverse buffer of an empty selection holds zero at every tree position. -/
+example {s : Shape} (p : Pos s) : (returnWeights s Fin.elim0 (#v[] : Vector ℝ 0)).get p = 0 := by
+  rw [← fderiv_euclideanReshape_adjoint_apply s Fin.elim0 0 #v[] p, adjoint_empty_selection]
+  simp
 
 end Examples.TreeTensor.Test
