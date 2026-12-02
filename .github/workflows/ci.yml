@@ -101,6 +101,12 @@ jobs:
       - name: Run validation wrapper
         run: ./scripts/validate.sh --axioms
 
+      - name: Replay the PolyFun library
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/kernel-replay
+        with:
+          roots: PolyFun
+
       # Every job starts from what `main` saves, so `main` also builds the targets that only `Lint`
       # and `Test` use. Pull requests leave them to those jobs. This build only fills the caches:
       # `Lint` and `Test` report its failures and warnings, and a failure here still saves what did
