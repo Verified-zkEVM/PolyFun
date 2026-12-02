@@ -12,9 +12,8 @@ public import PolyFun.Control.Monad.Indexed
 /-!
 # Graded Monads
 
-A **graded monad** (also called a *parameterized monad* or, in some Haskell libraries, an
-*indexed monad*) is a family of types `F : M → Type → Type`, indexed by a monoid `M`, equipped
-with:
+A **graded monad** (in some Haskell libraries called an *indexed monad*) is a family of types
+`F : M → Type → Type`, indexed by a monoid `M`, equipped with:
 - `gpure : α → F 1 α`
 - `gbind : F i α → (α → F j β) → F (i * j) β`
 
@@ -22,15 +21,8 @@ satisfying the monad laws up to the monoid laws on the index.
 
 ## Motivation
 
-The primary motivation comes from interactive proof systems, where the `Prover` type is a graded
-monad over the monoid `(ProtocolSpec, ++, [])` of protocol specifications (lists of interaction
-rounds under concatenation). Sequential composition of provers concatenates their specs:
-```
-comp : Prover m A pSpec₁ → (A → Prover m B pSpec₂) → Prover m B (pSpec₁ ++ pSpec₂)
-```
-
-More generally, graded monads arise whenever `bind` accumulates a monoidal effect annotation:
-effect systems, session types, resource tracking, etc.
+Graded monads arise whenever `bind` accumulates a monoidal effect annotation, for example in
+effect systems, session types and resource tracking.
 
 ## Relationship to other generalizations of monads
 
@@ -184,15 +176,7 @@ end GradedMonadLift
 /-! ## Graded monad transformers -/
 
 /-- A graded monad transformer: given any monad `m`, provides a lifting from `m` into `t m` at the
-identity index. The `GradedMonad M (t m)` instance is expected to be provided separately.
-
-The canonical example is the prover transformer in interactive proof systems:
-```
-ProverT m pSpec α := m (Prover m α pSpec)
-```
-where `Prover m α pSpec` handles the protocol rounds in `pSpec`, the graded monad structure
-comes from sequential composition (concatenating specs), and lifting from `m` embeds a base
-computation at the empty spec. -/
+identity index. The `GradedMonad M (t m)` instance is expected to be provided separately. -/
 class GradedMonadT (M : Type w) [Monoid M]
     (t : (Type u → Type v) → M → Type u → Type v) where
   /-- Lift a base monad computation into the graded monad transformer at the identity index. -/
@@ -238,7 +222,7 @@ end LawfulGradedMonad'
 /-! ## Graded monad → Indexed monad (over a group)
 
 When the grading monoid is a **group** `G`, every graded monad `F : G → Type → Type` gives rise
-to an indexed monad `IxM i j α := F (i⁻¹ * j) α`.
+to an indexed monad `GradedMonad.IxF F i j α := F (i⁻¹ * j) α`.
 
 The group structure is essential: `ipure` needs `i⁻¹ * i = 1` (left inverse), and `ibind`
 needs `(i⁻¹ * j) * (j⁻¹ * k) = i⁻¹ * k` (cancellation). For a mere monoid, this construction

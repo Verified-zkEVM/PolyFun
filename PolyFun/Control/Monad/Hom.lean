@@ -29,45 +29,27 @@ When the morphism is *data* — chosen at the call site, passed around, composed
 or mapped over — instance search is the wrong mechanism and a first-class arrow
 is needed.  Core has no bundled form, so `MonadHom` (notation `m →ᵐ n`) is that
 arrow, with `MonadHom.comp` (`∘ᵐ`), `MonadHom.id`, and `StateT.mapHom` for
-transporting one along a transformer.  `NatHom` is the underlying natural
-transformation without the laws; `PFunctor.FreeM.liftMHom'` consumes it
-directly.
+transporting one along a transformer.  `NatHom` is the underlying family of maps
+`m α → n α`, with neither the laws nor a naturality condition; `PFunctor.FreeM.liftMHom'`
+consumes it directly.
 
 `MonadHom.ofLift` is the bridge: any lawful lift induces a bundled morphism.
 There is deliberately no converse instance — turning an arbitrary `MonadHom`
 into a `MonadLift` would make instance search pick between morphisms that are
 genuinely different maps.
 
-## Why there is no `PureHom` / `BindHom` hierarchy
+## Implementation notes
 
-Mathlib splits `OneHom` from `MulHom` (and `ZeroHom` from `AddHom`) because those
-component morphisms are useful independently, and because many richer morphism
-types share their laws through the corresponding `HomClass` hierarchy.  The
-old sketches in this file proposed the analogous `PureHom`, `BindHom`, and
-`MonadHomClass`, but PolyFun, VCVio, and ArkLib have no consumer of either
-partial morphism.  A `PureHom` would only preserve a pointing; a `BindHom`
-would only become meaningful after choosing laws for a non-unital semimonad.
-Neither abstraction exists in this stack.
-
-The neighbouring upstream APIs make the same atomic choice.  Lean v4.34's
-`LawfulMonadLift(T)` packages the `pure` and `bind` laws together, and mathlib's
-categorical `MonadHom` packages compatibility with both the unit and
-multiplication.  Batteries adds orthogonal preservation laws, such as
-`LawfulAlternativeLift`, alongside a monad lift rather than splitting its two
-monad laws.
-
-A family-aware analogue of `FunLike` may become worthwhile once multiple
-bundled morphism types need common lemmas.  The previous
-`(α : Type u) → FunLike F (m α) (n α)` sketch did not provide one coherent
-function-like view of the whole polymorphic family, and there is only one such
-arrow type today.  The decision is therefore to keep `MonadHom` atomic and not
-add speculative component structures or hom classes.  A real pointed-functor,
-semimonad, or second bundled-morphism consumer should reopen that decision and
-arrive with the corresponding laws and generic tests.
-
-The unused `MonadEquiv` module is omitted for the same reason.  If a consumer
-needs monad equivalences, the minimal design is two inverse `MonadHom`s, not a
-parallel hierarchy of unused `PureEquiv` and `BindEquiv` structures.
+`MonadHom` is one structure that carries both the `pure` law and the `bind` law. There is no
+`PureHom` / `BindHom` split in the style of Mathlib's `OneHom` / `MulHom`, and no
+`MonadHomClass`. A `PureHom` would only preserve a pointing, and a `BindHom` would need laws
+for a non-unital semimonad. Core's `LawfulMonadLift` also packages the `pure` and `bind` laws
+together, and Mathlib's `CategoryTheory.MonadHom` packages compatibility with both the unit and
+the multiplication. Batteries' `LawfulAlternativeLift` states its laws alongside a monad lift
+rather than splitting the two monad laws. There is no `FunLike` instance either: a family
+`(α : Type u) → FunLike F (m α) (n α)` would not give one function-like view of the whole
+polymorphic family. PolyFun defines no structure for monad equivalences: two inverse
+`MonadHom`s express one.
 
 Mathlib's `CategoryTheory.MonadHom` is a third presentation, at restricted
 universes and in the categorical idiom; the `Type`-level form here is what the
@@ -81,7 +63,8 @@ universe u v w x y
 variable {m : Type u → Type v} {n : Type u → Type w}
 
 /-- A `NatHom m n` for two functors `m` and `n` is a map `m α → n α` for each possible type `α`.
-This is exactly an element of the category `m ⟶ n`, but that has more restricted universes -/
+It carries no naturality condition: it is a family of maps rather than a morphism `m ⟶ n` of
+the functor category. -/
 structure NatHom (m : Type u → Type v) (n : Type u → Type w) where
   /-- The underlying family of maps `m α → n α`, one for each type `α`. -/
   toFun : (α : Type u) → m α → n α

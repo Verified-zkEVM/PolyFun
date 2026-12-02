@@ -23,15 +23,11 @@ monoid.  Nothing in this file requires a monad.
 
 Many bookkeeping / observation patterns share this exact shape:
 
-* `QueryLog spec`             — `ω = List ((t : spec.Domain) × spec.Range t)`,
-                                 i.e. the free monoid on indices,
-* `QueryCount ι`              — `ω = ι → ℕ`, a commutative monoid under
-                                 pointwise addition,
-* `QueryCache spec`           — `ω = (t : spec.Domain) → Option (spec.Range t)`
-                                 with at-most-once write semigroup,
-* `BoundaryAction.emit`       — `ω = TraceList Δ.Out` (the polynomial-trace
-                                 specialisation in `PFunctor/Trace.lean`),
-* abstract cost functions     — `ω` any commutative monoid (e.g. `ℝ≥0`).
+* event logs: `ω = PFunctor.TraceList P`, the free monoid on the events of a polynomial
+  functor `P` (the polynomial-trace specialisation in `PFunctor/Trace.lean`), for example
+  `Interaction.Open.BoundaryAction.emit` with `P = Δ.Out`,
+* per-index counts: `ω = ι → ℕ`, a commutative monoid under pointwise addition,
+* abstract cost functions: `ω` any commutative monoid (for example `ℝ≥0`).
 
 The monoid axioms are exactly what is needed to turn "one contribution per
 input" into a meaningful aggregate over a sequence of inputs.
@@ -45,8 +41,8 @@ universal property.
 ## Conventions
 
 `Trace` is `@[reducible]` so that `Pi.monoid` and `Pi.commMonoid` apply
-directly, and so that downstream definitions like `QueryLog` and `QueryCount`
-can be exhibited as `Trace`-instances by `rfl`-clean abbreviations.
+directly, and so that other abbreviations of shape `X → ω` can be exhibited as
+`Trace`-instances by `rfl`.
 
 ## References
 
@@ -69,8 +65,7 @@ namespace Control
 a monoid `ω`.  It inherits a monoid structure from `Pi.monoid`, with `1`
 the constant trace and `*` the pointwise product.
 
-See the module docstring for motivation and the catalogue of instances
-(`QueryLog`, `QueryCount`, ...) it is intended to subsume.
+See the module docstring for motivation and examples of the monoid `ω`.
 -/
 abbrev Trace (ω : Type u) (X : Type v) : Type max u v := X → ω
 

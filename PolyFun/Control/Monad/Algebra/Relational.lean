@@ -60,7 +60,9 @@ composition axiom is `rwp_bind_le`, an inequality, so the derived structural rul
 adds, and `relWP_bind` is tagged because under that class the law *is* an equation.
 
 The deliberately tagged relational equations are `relWP_pure` at the leaf, `relWP_bind`
-under `StrictBind`, and the four `rwpExc` corner rules. The remaining structural rules are
+under `StrictBind`, the four `rwpExc` corner rules, and the four one-sided `rwpExc` rules
+under `Anchored` (`rwpExc_pure_left`, `rwpExc_pure_right`, `rwpExc_throw_left`,
+`rwpExc_throw_right`). The remaining structural rules are
 directed reasoning steps the user chooses. Reaching for `simp` on a bare `RelWP` goal and
 finding nothing happens is the expected behaviour, not a missing lemma.
 
@@ -214,7 +216,7 @@ theorem triple_bind_right [LawfulMonad m₁]
 
 /-! ### Structural pure rules
 
-Generic case-split rules that let `vcgen`/`rvcgen`-style proofs peel
+Generic case-split rules that let `vcgen`-style proofs peel
 boolean, decidable-propositional, dependent-`if`, `Option`, and `Sum`
 case splits without unfolding `rwp`. These are the relational analogues
 of SSProve's `if_rule` / `nat_rect_rule`

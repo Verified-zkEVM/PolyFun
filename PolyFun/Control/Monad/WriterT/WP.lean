@@ -22,7 +22,8 @@ reading the interpretation at the unit recovers the log-oblivious one.
 interprets append-based logs without a `Monoid` instance. The monoid specialization is scoped
 under `WriterT.MonoidWP`, and the specialization to logs combined by `++` from `∅` under core's
 `Std.Associative` and `Std.LawfulIdentity` is scoped under `WriterT.AppendWP`, which also supplies
-the writer's `LawfulMonad` instance (`WriterT.lawfulMonad_monad`). Clients opt in with
+the writer's `LawfulMonad` instance (`WriterT.AppendWP.instLawfulMonad`, built from
+`WriterT.lawfulMonad_monad`). Clients opt in with
 `open scoped WriterT.MonoidWP` or `open scoped WriterT.AppendWP`, or install an explicit
 interpretation locally. Importing the module does not choose a writer interpretation. Exactness
 over an exact base is a global instance keyed on `WriterT.wpMonadOf`

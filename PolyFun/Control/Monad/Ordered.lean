@@ -165,8 +165,8 @@ instance {m} [OrderedMonad m] : OrderedMonadLiftT m m where
 
 open OrderedMonad Discrete in
 /--
-Given the (default) discrete preorder on the beginning monad `m`, we can have a preorder on the
-monad lifts from `m` to `n`.
+Under the (default) discrete preorder on the source monad `m`, every monad lift from `m` into an
+ordered monad `n` is monotone and gives an `OrderedMonadLift m n`.
 
 This is stated as a definition and not an instance, since oftentimes we want to have another
 instance on the monad lift.

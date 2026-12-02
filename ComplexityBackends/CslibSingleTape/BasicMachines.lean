@@ -25,8 +25,8 @@ functions, in Cslib's `Cslib.Turing.SingleTapeTM` model:
   total encoded length, so a *family* of tables stays within a polynomial advice
   bound (a uniform description bound) only on domains of polynomially bounded
   cardinality. Within that regime it subsumes constants, relabelings, and projections,
-  and discharges all four per-step machine witnesses for
-  small-state oracle machines.
+  and discharges the three per-step machine witnesses (init, head, update)
+  for small-state oracle machines.
 
 The machines follow one design: **clear the input moving right, then write the output
 backwards moving left**. Clearing onto an empty left stack keeps the tape in canonical

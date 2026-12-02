@@ -99,7 +99,7 @@ class LawfulCoapplicative (w : Type u → Type v) [Coapplicative w] extends Lawf
   /-- Ensure default `coseqRight` law holds even if overridden. -/
   coseqRight_eq : ∀ {α β : Type u} (wa : w α) (wb : w β),
     coseqRight wa wb = Functor.map (@Prod.snd α β) (coseq wa wb)
-  /-- Associativity law for `coseq`. `assoc` maps `(α × β) × γ` to `α × (β × γ)`. -/
+  /-- Associativity law for `coseq`. `Equiv.prodAssoc` maps `(α × β) × γ` to `α × (β × γ)`. -/
   coseq_assoc : ∀ {α β γ : Type u} (wa : w α) (wb : w β) (wc : w γ),
     Functor.map (Equiv.prodAssoc α β γ) (coseq (coseq wa wb) wc) = coseq wa (coseq wb wc)
   /-- Naturality of `coseq` in both arguments. -/
