@@ -16,35 +16,38 @@ public import PolyFun.PFunctor.Handler.Stateful.Link
 This file measures the expected cost of a program whose calls are answered by a kernel handler
 with state (`PFunctor.KernelHandler`). A call incurs its charge in the incoming state and then
 samples an answer and a successor state jointly. The postcost is the postcondition `post` on the
-final result and state, read as a cost paid at the end of the run. A fold with a measurable
-postcost splits into the charge incurred by the program and the integral of the postcost against
-its result-and-state kernel. The first summand includes work on branches on which the kernel
-subsequently loses mass.
+final result and state, read as a cost at the end of the run. With countable answers and
+measurable answer singletons, a fold with a measurable postcost splits into the expected charge
+incurred by the program and the integral of the postcost against its result-and-state kernel.
+The first summand includes work on branches on which the kernel subsequently loses mass.
 
-The second half of the file runs a program through a stateful handler into a target program with
-answer measures. It bounds the expected charge of the result by the stateful expected charge of
-the source program, with each call charged the expected cost of its implementation.
+For a stateful handler that implements calls as target programs with answer measures, the
+exact transfer theorem computes the expected charge of an interpreted program by a fold over
+the source. The source fold uses the expected charge and joint law of each implementation.
+The inequality version uses a per-call upper bound in place of the exact charge.
 
 ## Main definitions
 
-* `PFunctor.OpSpec.statefulExpectedCharge K c`: the spec that charges `c a s` for a call at `a`
+* `PFunctor.OpSpec.statefulExpectedCharge`: the spec that charges `c a s` for a call at `a`
   in state `s` and integrates the continuation against the kernel `K a s`.
 * `PFunctor.Handler.Stateful.expectedCharge`: the exact expected charge of one implementation of
   a call, as a function of the private state.
-* `PFunctor.Handler.Stateful.toKernelHandler`: the kernel handler given by the result-and-state
-  law of each implementation.
+* `PFunctor.Handler.Stateful.toKernelHandler`: the kernel handler given by each
+  implementation's result-and-state law when it is measurable in the input state.
 
 ## Main statements
 
-* `PFunctor.FreeM.wpFold_statefulExpectedCharge_eq_add_lintegral`: the fold equals the charge
-  incurred plus the integral of the postcost against `PFunctor.FreeM.runKernel`.
+* `PFunctor.FreeM.wpFold_statefulExpectedCharge_eq_add_lintegral`: for a measurable postcost,
+  the fold equals the expected charge plus the integral of the postcost against
+  `PFunctor.FreeM.runKernel`.
 * `PFunctor.FreeM.wpFold_statefulExpectedCharge_le_of_potential`: a potential argument bounds
   the fold with one charge by the fold with another.
-* `PFunctor.FreeM.measureFold_run_eq_runKernel`: running through a stateful handler preserves
-  the joint law of result and state.
-* `PFunctor.FreeM.wpFold_expectedCharge_run`, `PFunctor.FreeM.wpFold_expectedCharge_run_le`:
-  the expected charge of the run equals, or is bounded by, the stateful expected charge of the
-  source program.
+* `PFunctor.FreeM.measureFold_run_eq_runKernel`: the measure fold of the interpreted program
+  agrees with the source run under the kernel handler formed from the implementations.
+* `PFunctor.FreeM.wpFold_expectedCharge_run`: the two folds agree with exact call charges and
+  measurable charges, laws and postcosts in the state.
+* `PFunctor.FreeM.wpFold_expectedCharge_run_le`: under the same measurability hypotheses, upper
+  bounds on call charges give an upper bound on the interpreted fold.
 -/
 
 public section
@@ -227,9 +230,10 @@ theorem wpFold_expectedCharge_run_le_of_discrete [DiscreteMeasurableSpace σ]
       (post := fun z => k z.1 z.2) (measurable_from_prod_countable_right
         fun _ => Measurable.of_discrete)).trans_le (add_le_add_left (hcall a t) _)) x post s
 
-/-- Running `x` through the composed handler `outer.link h` costs the stateful expected charge
-of `outer.run x t`, where each call to `h` is charged the exact expected cost of its
-implementation. The state of `h` threads through the entire run, including repeated calls. -/
+/-- The fold with postcost `post` for `(outer.link h).run x (t, s)` equals the stateful fold
+of `outer.run x t`. The latter starts `h` at `s` and uses its exact charges and joint laws.
+The charges, laws and postcost are measurable in the inner state. The run threads that state
+through all calls, including repeated calls. -/
 theorem wpFold_expectedCharge_run_link {E : PFunctor.{uS, uB}} {T : Type uB}
     (outer : Handler.Stateful (FreeM P) T E)
     (hK : ∀ a, Measurable fun s => measureFold ν ((h a).run s))

@@ -21,11 +21,12 @@ relational lift, lenses and equivalences of polynomial functors.
 ## Main statements
 
 * `PFunctor.FreeRel.cost_eq`: programs related by the relational lift have the same cost.
-* `PFunctor.FreeM.cost_freeMCongr_toLensEquiv`: the cost along an equivalence of polynomial
-  functors.
-* `PFunctor.FreeM.wpFold_demonic_mapLens_iff`,
-  `PFunctor.FreeM.wpFold_demonic_freeMCongr_toLensEquiv_iff`: the invariant on returns along a
-  lens with surjective maps of directions and along an equivalence.
+* `PFunctor.FreeM.cost_freeMCongr_toLensEquiv`: relabeling by an equivalence preserves cost
+  when the source charge is the pullback of the target charge.
+* `PFunctor.FreeM.wpFold_demonic_mapLens_iff`: a predicate holds for all returns before
+  relabeling exactly when it holds after relabeling along a lens with surjective answer maps.
+* `PFunctor.FreeM.wpFold_demonic_freeMCongr_toLensEquiv_iff`: an equivalence also preserves
+  and reflects predicates on all returns.
 -/
 
 @[expose] public section

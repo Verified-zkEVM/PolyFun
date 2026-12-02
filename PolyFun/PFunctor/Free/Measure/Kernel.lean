@@ -21,7 +21,7 @@ threaded through all calls.
 
 Answer types are countable with measurable singletons, while states and results may be
 continuous. Countability makes the continuation that a returned answer selects jointly
-measurable with the state. No discreteness assumption is made on the states.
+measurable with the state when each answer singleton is measurable.
 
 ## Main definitions
 
@@ -30,11 +30,12 @@ measurable with the state. No discreteness assumption is made on the states.
 
 ## Main statements
 
-* `PFunctor.FreeM.runKernel_pure`, `PFunctor.FreeM.runKernel_liftBind`,
-  `PFunctor.FreeM.runKernel_lift`: the kernel of a leaf, of a call followed by a continuation,
-  and of one call.
-* `PFunctor.FreeM.runKernel_bind`: the kernel of a sequential composition is the composition of
-  the kernels.
+* `PFunctor.FreeM.runKernel_pure`: a leaf gives a Dirac measure at its result and input state.
+* `PFunctor.FreeM.runKernel_liftBind`: compose the call's measure with the continuation selected
+  by its answer, starting from the successor state.
+* `PFunctor.FreeM.runKernel_lift`: the run of a single call gives its operation kernel.
+* `PFunctor.FreeM.runKernel_bind`: at an initial state, bind the first run's measure with the
+  continuation's kernel. Intermediate results must be countable with measurable singletons.
 * `PFunctor.FreeM.runKernel_liftM`: running a program simulated by a free handler is running the
   source program under the kernels of the implementations.
 * `PFunctor.FreeM.runKernel.instIsSubprobabilityKernel`: subprobability operation kernels give a

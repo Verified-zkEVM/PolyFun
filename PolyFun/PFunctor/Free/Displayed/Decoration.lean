@@ -13,9 +13,8 @@ public import Mathlib.Logic.Equiv.Defs
 # Node decorations as displayed families over `PFunctor.FreeM`
 
 A decoration `PFunctor.FreeM.Displayed.Decoration Γ s` of a free tree `s : FreeM P α` stores
-one value of type `Γ a` at every node with operation `a`, and nothing at the leaves. Decorations
-attach data to the calls of a program, for example a label for each call, without changing the
-program.
+one value of type `Γ a` at every node with operation `a`. The decoration at a leaf is `PUnit`.
+Decorations store call data, for example a label for each call, separately from the program tree.
 
 A decoration is the displayed family (`PFunctor.FreeM.Displayed`, defined in
 `PolyFun/PFunctor/Free/Displayed.lean`) of the algebra
@@ -79,7 +78,7 @@ def Decoration.algebra (Γ : P.A → Type w₂) :
 A decoration of a free tree: one value per node.
 
 At a node with operation `a : P.A`, the decoration stores one value of type `Γ a`
-and decorates the child at every answer `b : P.B a`. Leaves store nothing.
+and decorates the child at every answer `b : P.B a`. Leaves have only the unit value.
 -/
 abbrev Decoration (Γ : P.A → Type w₂) : FreeM P α → Type (max v w₂) :=
   Displayed (Decoration.algebra Γ)

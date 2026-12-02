@@ -22,8 +22,8 @@ average-case counterpart of the worst-case charge `PFunctor.FreeM.cost c x` (def
 expected value of its continuation under the answer measure `ν a`: `c a + ∫⁻ b, k b ∂ν a`. Its
 fold with leaf cost `post`, `wpFold (OpSpec.expectedCharge ν c) x post`, is the expected charge of
 the calls of `x` plus the expected leaf cost. At the zero leaf cost it is the expected charge of
-`x`. The spec is the worst-case reading `OpSpec.charge c`, whose fold is `FreeM.cost c x`, with
-the integral in place of the supremum.
+`x`. The spec is the worst-case reading `OpSpec.charge c`, whose fold at zero leaf cost is
+`FreeM.cost c x`, with the integral in place of the supremum.
 
 ## Main definitions
 
@@ -32,22 +32,25 @@ the integral in place of the supremum.
 ## Main statements
 
 * `PFunctor.FreeM.wpFold_expectedCharge_eq_add`: over discrete answers the fold with leaf cost
-  `post` splits into the expected charge of the calls and the fold of `post`. When `post` is
-  measurable, its fold equals its integral against the output measure
-  (`PFunctor.FreeM.wpFold_expectedCharge_eq_add_lintegral`).
+  `post` splits into the expected charge of the calls and the integration fold of `post`.
+* `PFunctor.FreeM.wpFold_expectedCharge_eq_add_lintegral`: for discrete answers and a measurable
+  leaf cost, that second summand is its integral against the output measure.
 * `PFunctor.FreeM.wpFold_expectedCharge_le_costWith`: under subprobability answers the expected
-  charge is at most the worst-case charge.
+  fold with leaf costs is at most the worst-case fold with the same leaf costs.
 * `PFunctor.FreeM.lintegral_measureFold_withPathCharge`: under probability answers over discrete
   answer types, the expected charge is the integral of the charge of the completed path under the
   measure fold of `withPathCharge c x`. The expected-charge reading charges a call before its
-  answer is drawn, and `withPathCharge` charges it on the completed path. The identity therefore
-  needs answer measures of total mass one.
-  `PFunctor.FreeM.expectedQueryCount_eq_wpFold` is the unit charge under `PFunctor.AnswerMeasure`.
+  answer is drawn, and `withPathCharge` charges it on the completed path. Total mass one
+  makes the two charges agree.
+* `PFunctor.FreeM.expectedQueryCount_eq_wpFold`: under discrete answers, the expected query count
+  under `PFunctor.AnswerMeasure` is the expected charge with unit charge at every call.
 * `PFunctor.FreeM.wpFold_expectedCharge_liftM_le`: **expected-cost transfer**. If each
-  implementation of a free handler has expected charge at most `c a`, the simulated program has
-  expected charge at most the source program's expected charge under `c`, with each call answered
-  by the measure fold of its implementation. It is an instance of `PFunctor.FreeM.wpFold_liftM_le`,
-  and `PFunctor.FreeM.wpFold_expectedCharge_liftM` is the exact form.
+  implementation of a free handler has expected charge at most `c a`, the simulated program's
+  fold is bounded by the source fold with charges `c` and the same leaf cost. Use discrete
+  answers on both interfaces and the implementation's output measure for each source call.
+  This is an instance of `PFunctor.FreeM.wpFold_liftM_le`.
+* `PFunctor.FreeM.wpFold_expectedCharge_liftM`: the exact equation with exact implementation
+  charges.
 -/
 
 @[expose] public section
@@ -98,8 +101,8 @@ section Expected
 variable (ν : (a : P.A) → Measure (P.B a)) (c : P.A → ℝ≥0∞) {α : Type v}
 
 /-- Over discrete answers, the leaf costs split off: the fold with leaf costs `post` is the
-expected charge plus the expectation of the leaf costs. Integration is additive on the measurable
-continuations that discrete answers give. -/
+expected charge plus the integration fold of the leaf costs. Integration is additive on the
+measurable continuations that discrete answers give. -/
 theorem wpFold_expectedCharge_eq_add [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P α)
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.expectedCharge ν c) x post =
@@ -208,9 +211,9 @@ theorem wpFold_expectedCharge_liftM_le (c : P.A → ℝ≥0∞)
     (fun a _ => (wpFold_expectedCharge_eq_add_lintegral ν d (handler a)
       Measurable.of_discrete).trans_le (add_le_add_left (hcall a) _)) x post
 
-/-- **Expected-cost transfer, exact form.** The fold of the expected-charge reading over the
-simulated program is the fold over the source program, with each call charged the expected
-charge of its implementation and answered by the measure fold of its implementation. -/
+/-- With discrete answers on both interfaces, the simulated program's expected-charge fold
+equals the source fold with the same leaf cost. The source fold uses each implementation's
+expected charge and output measure. -/
 theorem wpFold_expectedCharge_liftM (x : FreeM P α) (post : α → ℝ≥0∞) :
     wpFold (OpSpec.expectedCharge ν d) (x.liftM handler) post =
       wpFold (OpSpec.expectedCharge (fun a => measureFold ν (handler a))

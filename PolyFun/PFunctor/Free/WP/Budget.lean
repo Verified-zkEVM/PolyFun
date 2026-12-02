@@ -14,8 +14,9 @@ public import PolyFun.PFunctor.Handler.Charge
 # Charges for core `vcgen`
 
 This file gives two ways to prove cost bounds on free programs with core `vcgen`. A charge
-`c : P.A → ω` assigns a cost to each operation, and a bound `B` caps the total cost along every
-path (`PFunctor.FreeM.IsChargeBound`).
+`c : P.A → ω` assigns a cost to each operation. A charge bound caps the amount spent at each
+leaf and immediately after charging each call, even a call with no answers
+(`PFunctor.FreeM.IsChargeBound`, defined in `PolyFun/PFunctor/Free/Cost.lean`).
 
 **The budget reading.** `FreeM.budgetWPMonad c B` interprets free programs over predicates on
 the amount spent. Its weakest precondition is the fold of `OpSpec.budget c B`. A triple from
@@ -61,8 +62,9 @@ namespace FreeM
 
 variable {P : PFunctor.{uA, uB}} {ω : Type uB} [Add ω] [LE ω]
 
-/-- The budget reading of a charge: free programs interpreted over predicates on the amount
-spent, with a call at `a` admitted when `s + c a ≤ B`. -/
+/-- The budget reading interprets free programs over predicates on the amount spent.
+Install it locally for the chosen charge `c` and bound `B`. At a call at `a`, it checks
+`s + c a ≤ B` even if the call has no answers. Each continuation starts at `s + c a`. -/
 @[instance_reducible]
 def budgetWPMonad (c : P.A → ω) (B : ω) : WPMonad (FreeM P) (ω → Prop) EStack⟨⟩ :=
   (OpSpec.budget c B).toWPMonad (OpSpec.budget_mono c B)

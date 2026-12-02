@@ -40,8 +40,8 @@ probability answer measures and a subprobability kernel under subprobability ans
   back along their composite.
 * `PFunctor.FreeM.runKernel_ofFun`: the run of `ofFun step` is the Dirac mass at the
   deterministic run.
-* `PFunctor.FreeM.runKernel_ofMeasure`: the run of `ofMeasure ν` is the measure fold paired with
-  the unit state: the kernel and measure interpretations agree.
+* `PFunctor.FreeM.runKernel_ofMeasure`: for countable, discrete answer spaces with measurable
+  singletons, the run of `ofMeasure ν` pairs the measure fold's output with the unit state.
 * `PFunctor.FreeM.runKernel.instIsMarkovKernel`: Markov operation kernels give a Markov program
   kernel.
 -/

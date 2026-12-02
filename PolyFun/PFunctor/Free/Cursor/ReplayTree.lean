@@ -13,9 +13,9 @@ public import PolyFun.PFunctor.Free.Cursor.Occurrence
 
 A replay tree records a finite family of runs of one program that share prefixes. A leaf holds
 a complete path. A branch holds an occurrence context (`PFunctor.FreeM.Cursor.Occurrence`, defined
-in `PolyFun/PFunctor/Free/Cursor/Occurrence.lean`), a list of answers to the call at that
-occurrence, and one subtree for the rest of the program after each answer. A replay tree thus
-describes a program run several times from the same points with different answers.
+in `PolyFun/PFunctor/Free/Cursor/Occurrence.lean`), a finite indexed family of answers to that
+call, and one subtree for each answer index. Each subtree describes runs of the continuation
+selected by that answer.
 
 Each leaf address reconstructs a path of the original program. The definition does
 not fix how answers are chosen, which runs are kept, or how many answers a branch has. A branch

@@ -18,25 +18,27 @@ file makes that fold the `EvalDistSemantics` of `PFunctor.FreeM P`. The generic 
 notions `evalDist`, `prEvent` and `prFail` then read a free program through it, and
 `PFunctor.FreeM.evalDist_eq_denote` states that `evalDist` is `denote`.
 
-The pure law holds for arbitrary answer spaces. Over discrete answer spaces the semantics is
-lawful (it satisfies the Giry monad laws) and lossless (every program denotes a probability
-measure).
+The pure law holds for arbitrary answer spaces. Over discrete answer spaces the semantics
+satisfies the Giry bind law when the denoted continuation is measurable. Every program then
+denotes a probability measure.
 
 ## Main definitions
 
 * `PFunctor.FreeM.instEvalDistSemanticsFreeM`: the measure semantics of free programs.
 * `PFunctor.FreeM.instLawfulPureEvalDistSemanticsFreeM`: `pure` denotes a Dirac measure.
-* `PFunctor.FreeM.instLawfulEvalDistSemanticsFreeM`,
-  `PFunctor.FreeM.instLosslessEvalDistSemanticsFreeM`: the Giry monad laws and total mass one,
-  over discrete answers.
+* `PFunctor.FreeM.instLawfulEvalDistSemanticsFreeM`: the Giry bind law for discrete answers
+  and measurable denoted continuations.
+* `PFunctor.FreeM.instLosslessEvalDistSemanticsFreeM`: total mass one for discrete answers.
 
 ## Main statements
 
 * `PFunctor.FreeM.evalDist_eq_denote`: `evalDist` is the measure fold `denote`.
 * `PFunctor.FreeM.evalDist_lift`: one call denotes its answer measure.
-* `PFunctor.FreeM.evalDist_liftBind`, `PFunctor.FreeM.lintegral_evalDist_liftBind`: a call with an
-  almost everywhere measurable continuation denotes Giry bind, and integrals against it follow the
-  tower law, for continuous answers as well.
+* `PFunctor.FreeM.evalDist_liftBind`: Giry bind for an almost everywhere measurable denoted
+  continuation.
+* `PFunctor.FreeM.lintegral_evalDist_liftBind`: the tower law when the denoted continuation is
+  almost everywhere measurable under the answer measure and the integrand is almost everywhere
+  measurable under the call's output measure. The law also applies to continuous answers.
 
 ## Implementation notes
 
@@ -159,8 +161,8 @@ instance (priority := 20) instLosslessEvalDistSemanticsFreeM :
     LosslessEvalDistSemantics (FreeM.{w, uA, u} P) where
   isProbabilityMeasure := isProbabilityMeasure_denote
 
-/-- Over a discrete-answer interface, the direct measure semantics satisfies the Giry monad
-laws. -/
+/-- For discrete answers, the measure semantics preserves bind when the denoted continuation is
+measurable. -/
 noncomputable instance (priority := 20) instLawfulEvalDistSemanticsFreeM :
     LawfulEvalDistSemantics (FreeM.{w, uA, u} P) where
   denote_bind := denote_bind

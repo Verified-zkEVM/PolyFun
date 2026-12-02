@@ -44,7 +44,8 @@ The canonical `Prop`-carrier specs `OpSpec.demonic` ("every response") and
 `OpSpec.angelic` ("some response") recover the support-based judgments of
 `PolyFun.PFunctor.Free.Support`: `wpFold_demonic_iff_allOutputs` and
 `wpFold_angelic_iff_someOutput` identify their folds with `AllOutputs` and
-`SomeOutput`. The "always" and "never" judgments of the support therefore agree with the folds.
+`SomeOutput`. These are the "always" and "sometimes" judgments of the support. In a demonic
+triple with a trivial precondition, use the negated result predicate to express "never".
 
 ## Main definitions
 

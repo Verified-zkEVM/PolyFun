@@ -15,19 +15,19 @@ public import ToCslib.MeasureTheory.Measure.Subprobability
 
 This module interprets a polynomial free program directly as a Mathlib `Measure`. Each operation
 is assigned a probability measure on its answer type (`PFunctor.AnswerMeasure`), and
-`PFunctor.FreeM.denote` composes those measures with `Measure.bind` when the continuation is
-almost everywhere measurable. An unmeasurable continuation denotes zero. This convention makes
-the fold subprobabilistic without depending on Mathlib's arbitrary default for an unmeasurable
-pushforward.
+`PFunctor.FreeM.denote` composes those measures with `Measure.bind` when the denoted continuation
+is almost everywhere measurable under the answer measure. Otherwise the call denotes zero.
+This convention makes the fold subprobabilistic without depending on Mathlib's arbitrary default
+for an unmeasurable pushforward.
 
-`Measure α` is a type only after `α` receives a `MeasurableSpace`, so this interpretation is an
-explicit fold rather than a Lean monad morphism. The measurable-continuation boundary stays
-visible in the general laws. Discrete answer types discharge the internal measurability
-obligations while leaving the result space arbitrary.
+`Measure α` requires a `MeasurableSpace α` instance. The interpretation is a fold that takes this
+instance at the result type. A Lean monad morphism needs a target defined on all result types.
+The general laws state the measurability conditions on continuations. Discrete answer types
+supply the internal measurability proofs for arbitrary measurable result spaces.
 
 ## Main definitions
 
-* `PFunctor.FreeM.measureFold μ` folds a free program under arbitrary per-operation measures
+* `PFunctor.FreeM.measureFold` folds a free program under arbitrary per-operation measures
   `μ : (a : P.A) → Measure (P.B a)`: probability measures, subprobability measures for failing
   operations, or any other weighting.
 * `PFunctor.FreeM.denote` is the measure fold under the answer measures of `PFunctor.AnswerMeasure`.
@@ -37,12 +37,15 @@ obligations while leaving the result space arbitrary.
 * `PFunctor.FreeM.measureFold_liftM`: substitution is pullback. Folding a program simulated by a
   free handler is folding the source program under the measures its implementations denote.
 * `PFunctor.FreeM.denote_lift` identifies the denotation of one operation.
-* `PFunctor.FreeM.denote_bind_of_discrete` and `PFunctor.FreeM.denote_map_of_discrete` give the
-  discrete Giry composition laws.
-* `PFunctor.FreeM.denote_bind_bind_prod_mk_eq_prod` identifies two independent executions with
-  Mathlib's product measure.
-* Every program denotes a subprobability measure (`PFunctor.FreeM.denote_apply_univ_le_one`), and
-  over discrete answers a probability measure (`PFunctor.FreeM.isProbabilityMeasure_denote`).
+* `PFunctor.FreeM.denote_bind_of_discrete` gives the Giry bind law for discrete intermediate
+  results and discrete answers.
+* `PFunctor.FreeM.denote_map_of_discrete` gives the pushforward law for discrete input results
+  and discrete answers.
+* `PFunctor.FreeM.denote_bind_bind_prod_mk_eq_prod` gives independent results with the product
+  measure when the second program is fixed, the first result space is discrete, and answers are
+  discrete.
+* `PFunctor.FreeM.denote_apply_univ_le_one` bounds the total mass of every denotation by one.
+* `PFunctor.FreeM.isProbabilityMeasure_denote` gives total mass one over discrete answers.
 -/
 
 @[expose] public section
@@ -64,9 +67,9 @@ variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] (μ : (a : P.A)
 
 open scoped Classical in
 /-- The measure fold of a free program under per-operation answer measures `μ`. A leaf `pure x`
-folds to the Dirac measure at `x`. At a call, an almost everywhere measurable continuation is
-composed with `μ a` by Giry bind, and an unmeasurable continuation folds to zero. Under
-subprobability answer measures every program folds to a subprobability measure. -/
+folds to the Dirac measure at `x`. At a call at `a`, the fold composes `μ a` with the folded
+continuation by Giry bind if that continuation is almost everywhere measurable under `μ a`.
+Otherwise the call folds to zero. Subprobability answer measures give a subprobability fold. -/
 noncomputable def measureFold [MeasurableSpace α] : FreeM P α → Measure α
   | .pure x => Measure.dirac x
   | .liftBind a cont =>
@@ -200,8 +203,9 @@ variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasur
   {α : Type v} {β : Type w}
 
 /-- The measure denoted by a polynomial free program: its measure fold under the answer measures
-of `PFunctor.AnswerMeasure`. An unmeasurable continuation denotes zero. Every program denotes a
-subprobability measure, and over discrete answer types a probability measure. -/
+of `PFunctor.AnswerMeasure`. A call denotes zero if its denoted continuation fails almost
+everywhere measurability under its answer measure. Every program denotes a subprobability
+measure, and over discrete answer spaces a probability measure. -/
 noncomputable def denote [MeasurableSpace α] (program : FreeM P α) : Measure α :=
   measureFold AnswerMeasure.toMeasure program
 

@@ -37,20 +37,22 @@ whose continuation ignores the answer keeps the leaf invariant of the continuati
 
 * `PFunctor.FreeM.isRollBound_iff_wpFold_charge`: subtractive per-position budgets
   (`IsRollBound x n (fun a b => c a ≤ b) (fun a b => b - c a)`) are exactly upper bounds on the
-  charge fold in `ℕ∞`, with no progress condition. `isTotalRollBound_iff_wpFold_charge` is the
-  unit-charge case.
+  charge fold in `ℕ∞`, with zero leaf cost and no progress condition.
+* `PFunctor.FreeM.isTotalRollBound_iff_wpFold_charge`: the case of unit charge at every call.
 * `PFunctor.FreeM.wpFold_charge_liftM_le`: a program simulated through a handler costs at most
   the program with each call charged its handler's worst case (`handlerCost`). This is
   `wpFold_liftM` for the charge reading, with `wpFold_charge_le` splitting off the continuation.
 * `PFunctor.FreeM.triple_liftM_of_isRollBound`: a roll budget as a core triple. If a call at `a`
-  admitted at budget `b` turns rank `Φ b` into rank `Φ (cost a b)`, then any program within
-  budget `b` maps rank `Φ b` to the final assertion. The budget sits in the precondition rather
-  than under a supremum, which is the shape `vcgen` decomposes call by call. With a rank family
-  carrying a bad-event indicator plus the remaining budget, it is the union bound over the
-  calls. `triple_liftM_ranked` is the subtractive natural-number budget (a call at `a` consumes
+  admitted at budget `b` turns rank `Φ b` into rank `Φ (cost a b)`, and every rank implies the
+  final assertion, then any program within budget `b` maps rank `Φ b` to the final assertion. The
+  budget sits in the precondition rather than under a supremum, which is the shape `vcgen`
+  decomposes call by call. With a rank family carrying a bad-event indicator plus the remaining
+  budget, it is the union bound over the calls. `triple_liftM_ranked` is the subtractive
+  natural-number budget (a call at `a` consumes
   `c a`) and `triple_liftM_ranked_total` the unit-charge one.
 * `PFunctor.FreeM.triple_liftM_of_isChargeBound`: the same over a charge bound in any cost type,
-  with ranks indexed by the amount spent.
+  with ranks indexed by the amount spent. Here only ranks within the bound must imply the final
+  assertion.
 * `PFunctor.FreeM.triple_liftM_invariant`: the unranked case, in which every call preserves one
   assertion.
 * `PFunctor.FreeM.wpFold_chargeUnder_pi_apply`, `PFunctor.FreeM.wpFold_chargeUnder_pi_le_iff`,
@@ -90,8 +92,8 @@ theorem isTotalRollBound_iff_wpFold_charge (x : FreeM P α) (n : ℕ) :
 
 /-! ## Simulation overhead -/
 
-/-- The charge fold splits off the continuation: the worst-case cost with leaf costs `k` is at
-most the program's own charge plus the worst leaf cost. This is `costWith_le_cost_add` in `ℕ∞`. -/
+/-- The fold with leaf costs `k` is at most the fold with zero leaf costs plus the supremum of
+`k` over the entire result type. This is `costWith_le_cost_add` in `ℕ∞`. -/
 theorem wpFold_charge_le {Q : PFunctor.{uA₂, uB₂}} (c : Q.A → ℕ∞) {β : Type v} (y : FreeM Q β)
     (k : β → ℕ∞) :
     wpFold (OpSpec.charge c) y k ≤ wpFold (OpSpec.charge c) y (fun _ => 0) + ⨆ b, k b :=

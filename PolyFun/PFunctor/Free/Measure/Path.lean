@@ -137,7 +137,8 @@ theorem expectedQueryCount_eq_of_length_eq (program : FreeM P α) (count : ℕ)
   simp
 
 /-- If every branch of `program` makes at most `bound` queries (`IsTotalRollBound`), then the
-expected number of queries is at most `bound`.
+expected number of queries is at most `bound` under the probability measures of
+`PFunctor.AnswerMeasure` and discrete answer spaces.
 
 The proof bounds each path length by `PFunctor.FreeM.Path.length_le_of_isTotalRollBound` and
 uses that the query-count measure has total mass one. -/

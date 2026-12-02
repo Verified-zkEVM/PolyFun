@@ -225,9 +225,9 @@ from the two full paths. -/
 structure ForkView (target : P.A) (program : FreeM P α) (n : Nat) where
   /-- Shared typed prefix ending at the selected occurrence. -/
   occurrence : Occurrence target program n
-  /-- First independent completion of the occurrence. -/
+  /-- First completion of the occurrence. -/
   first : occurrence.Completion
-  /-- Second independent completion of the same occurrence. -/
+  /-- Second completion of the same occurrence. -/
   second : occurrence.Completion
 
 namespace ForkView
@@ -313,8 +313,8 @@ def complete : Split target program n → FreeM P (Path program)
 @[simp] theorem complete_found (occurrence : Occurrence target program n) :
     complete (.found occurrence) = occurrence.completePath := rfl
 
-/-- Independently complete a found occurrence twice. A `missing` split has no occurrence to
-fork and returns `pure none`. -/
+/-- Complete a found occurrence twice in sequence and return both completions.
+A `missing` split returns `pure none`. -/
 def completeFork : Split target program n →
     FreeM P (Option (ForkView target program n))
   | .missing _ => pure none
@@ -675,15 +675,16 @@ theorem splitAtValid_bind_complete [DecidableEq P.A] (target : P.A)
   rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
   rfl
 
-/-- Execute to occurrence `n`, retain its typed prefix, and independently
-complete the occurrence twice. -/
+/-- Execute to occurrence `n`, retain its typed prefix, and complete the call twice in sequence.
+Return `none` if the run reaches a leaf before the call. -/
 def forkAt [DecidableEq P.A] (target : P.A) (program : FreeM P α) (n : Nat) :
     FreeM P (Option (ForkView target program n)) :=
   FreeM.bind (splitAt target program n) Split.completeFork
 
-/-- Execute the prefix once, supply two explicit answers, and execute each suffix independently.
-The selected query is not sent to the handler. Missing occurrences yield `none`; suffix effects
-are neither isolated nor rolled back, so speculative callers should use a read-only interface. -/
+/-- Execute the prefix once, supply two explicit answers, and execute the two suffixes in
+sequence. The program skips the selected call and returns `none` if it reaches a leaf before
+the call. Suffix effects are neither isolated nor rolled back. Use a read-only interface if
+speculative suffix effects must be avoided. -/
 def forkAtWith [DecidableEq P.A] (target : P.A) (program : FreeM P α) (n : Nat)
     (firstAnswer secondAnswer : P.B target) : FreeM P (Option (ForkView target program n)) :=
   FreeM.bind (splitAt target program n) fun result => match result with

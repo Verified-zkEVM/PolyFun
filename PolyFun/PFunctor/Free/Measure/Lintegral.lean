@@ -47,7 +47,8 @@ to a postcondition passes through the fold (`wpFold_lintegral_const_add`).
 * `PFunctor.FreeM.measureFold_apply_eq_wpFold`: over discrete answers, the mass of a measurable
   event is the fold of its indicator.
 * `PFunctor.OpSpec.lintegral_pullback`: pulling the integration spec back along a free handler
-  integrates against the measure folds of the implementations.
+  integrates against the measure folds of the implementations when both answer spaces are
+  discrete.
 -/
 
 @[expose] public section

@@ -59,13 +59,12 @@ open PFunctor.TraceList
 
 variable {P : PFunctor.{uA, uB}} {α : Type v}
 
-/-! ## Locating an occurrence on an existing path -/
+/-! ## Locating an occurrence on a completed path -/
 
-/-- A concrete path decomposed into a path-independent occurrence context and
-the answer/suffix completing that context. -/
+/-- A concrete path split at one occurrence into its typed prefix and its completion. -/
 structure Located (target : P.A) (program : FreeM P α)
     (path : Path program) (n : Nat) where
-  /-- Path-independent context of the selected occurrence. -/
+  /-- Typed context before the selected call. -/
   occurrence : Occurrence target program n
   /-- Answer and suffix by which the original path completes the occurrence. -/
   completion : occurrence.Completion
@@ -130,7 +129,7 @@ end Located
 
 /-! ## Path-first and dynamically selected forking -/
 
-/-- Locate occurrence `n` on an existing path and return its typed context
+/-- Locate occurrence `n` on a completed path and return its typed context
 decomposition. -/
 def locateAt? [DecidableEq P.A] (target : P.A) :
     (program : FreeM P α) → (path : Path program) → (n : Nat) →
@@ -240,7 +239,7 @@ theorem locateAt?_isSome_iff_lt_occurrences [DecidableEq P.A] (target : P.A)
 
 namespace Located
 
-/-- Independently complete the occurrence carried by a located first path. -/
+/-- Complete the located call again and pair the result with the first completion. -/
 def fork {target : P.A} {program : FreeM P α}
     {path : Path program} {n : Nat} (located : Located target program path n) :
     FreeM P (ForkView target program n) :=
@@ -305,8 +304,8 @@ theorem fork_prependOther {target a : P.A}
 
 end Located
 
-/-- Path-first presentation of `forkAt`: execute one complete path, recover
-its occurrence context, and independently complete that context once more. -/
+/-- Run the program, locate occurrence `n` on its path, and complete that call again.
+Return `none` if the path has no such occurrence. -/
 def locateAndForkAt [DecidableEq P.A]
     (target : P.A) (program : FreeM P α) (n : Nat) :
     FreeM P (Option (ForkView target program n)) :=

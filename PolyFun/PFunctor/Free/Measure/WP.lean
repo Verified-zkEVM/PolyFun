@@ -22,8 +22,8 @@ duals, and a triple of the dual reading states an upper bound.
 Under `PFunctor.AnswerMeasure`, the expectation reading bounds the integral against the output
 measure `evalDist`. The integral of a postcondition is at most its weakest precondition, and
 therefore an upper-bound triple bounds the integral. Over discrete answers the two are equal for
-a measurable postcondition, and a lower-bound triple then bounds the integral from below. In
-that case the expectation reading is also the interpretation of the expectation algebra of the
+a measurable postcondition, and a lower-bound triple then bounds the integral from below.
+With discrete answers, the expectation reading interprets the expectation algebra of the
 measure semantics.
 
 ## Main definitions
@@ -49,8 +49,8 @@ measure semantics.
   the integral.
 * `PFunctor.FreeM.Expectation.wp_eq_lintegral_evalDist`: over discrete answers, the weakest
   precondition of a measurable postcondition is its integral.
-* `PFunctor.FreeM.Expectation.le_lintegral_evalDist_of_triple`: over discrete answers, a triple
-  bounds the integral from below.
+* `PFunctor.FreeM.Expectation.le_lintegral_evalDist_of_triple`: for discrete answers and a
+  measurable postcondition, a triple bounds the integral from below.
 * `ExpectationWP.toWPMonad_algebra_freeM`: over discrete answers, the interpretation of the
   expectation algebra of the measure semantics is the expectation reading.
 
@@ -65,12 +65,14 @@ readings only when its answers lie in `Type`. A call over answers in another uni
 
 The readings are defined from the integration spec written out as the integral
 `fun a k => ∫⁻ b, k b ∂ν a`. `PolyFun.PFunctor.Free.Do`, imported here, registers rules for the
-reading of any spec (`Spec.lift_lower`, `Spec.liftBind_lower`) and for its upper-bound reading
-(`Spec.lift_upper`, `Spec.liftBind_upper`). Under these readings, the rules therefore state the
-precondition of a call as that integral: `∫⁻ b, Q b ∂ν a ⊑ wp (FreeM.lift a) Q`, read in the dual
-order for the upper reading. These rules are exact. `vcgen` does not descend under the integral
-they produce, so a call followed by more program leaves the condition
-`pre ⊑ ∫⁻ b, wp (rest b) post ⊥ ∂ν a`, which the exact `wp` equations finish.
+reading of any monotone spec (`Spec.lift_lower`, `Spec.liftBind_lower`) and for its upper-bound
+reading (`Spec.lift_upper`, `Spec.liftBind_upper`). These give the exact precondition of a
+single call as `∫⁻ b, Q b ∂ν a` in the lower reading, or as the integral of `ofDual ∘ Q` put
+in the dual order in the upper reading. For a call followed by a continuation, `vcgen` leaves
+its weakest precondition under the integral. In the lower reading the condition is
+`pre ⊑ ∫⁻ b, wp (rest b) post E ∂ν a`, where `E` is the triple's exception postcondition
+(`⊥` for the notation without an exception clause). Use the exact `wp` equations to rewrite
+under the integral.
 
 Under probability answer measures, a lower bound at every answer holds in expectation. The
 pointwise rules `Spec.lift_expectation_iInf` and `Spec.liftBind_expectation_iInf` state that bound

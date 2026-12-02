@@ -20,14 +20,14 @@ returns whatever one of its children returns.
 * `CanReturn (pure x) x`,
 * `CanReturn (r b) a → CanReturn (liftBind op r) a`.
 
-The two constructors are the introduction rules of `ExactMonadAttach` read on free trees, where
-an operation can return each of its answers. `attach` decorates each leaf with a derivation of
-`CanReturn`, by structural recursion. Both are computable and use no axioms. In consequence
-`MonadAttach.pbind` is available for well-founded recursion over free programs.
+The two constructors give the introduction rules for a leaf and a call. The instance implements
+`attach` by decorating each leaf with a derivation of `CanReturn`, by structural recursion.
+Both the return predicate and the attachment use no axioms, and attachment is computable.
+Use `MonadAttach.pbind` to retain evidence about the possible return in well-founded recursion.
 
-Because the predicate is inductive, neither the kernel nor the elaborator evaluates a program
-to decide or compare memberships in its support: `a ∈ support x` stops at `CanReturn x a`, and
-two such memberships are compared by comparing the programs. The structural equations
+Membership `a ∈ support x` reduces to the inductive proposition `CanReturn x a`. Comparing
+these propositions uses the program and value as indices without computing a set of outputs.
+The structural equations
 `support (pure x) = {x}` and `support (liftBind a r) = ⋃ b, support (r b)` are theorems, and the
 judgments `AllOutputs`/`SomeOutput`/`NoOutput` recurse over trees through them.
 
@@ -111,8 +111,9 @@ theorem map_attachSupp (x : FreeM P α) : Subtype.val <$> attachSupp x = x := by
       refine congrArg (FreeM.liftBind op) (funext fun b => ?_)
       exact (FreeM.comp_map _ _ _).symm.trans (ih b)
 
-/-- The `MonadAttach` structure of `FreeM P` is exact: forgetting the attached derivations gives
-back the program, and `CanReturn` satisfies the introduction rules for `pure` and `bind`. -/
+/-- Forgetting the attached derivations recovers the program. If a program returns a subtype,
+every possible return after forgetting the proof satisfies the subtype predicate. `CanReturn`
+also satisfies the introduction rules for `pure` and `bind`. -/
 instance instExactMonadAttach : ExactMonadAttach (FreeM P) where
   map_attach := map_attachSupp _
   canReturn_map_imp h := canReturn_map_val_imp _ h

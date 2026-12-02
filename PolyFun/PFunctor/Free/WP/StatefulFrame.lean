@@ -27,14 +27,15 @@ commutes with each request. The sum triples need only the lower laws of `Std.WP.
 
 ## Main statements
 
-* `PFunctor.Handler.Stateful.triple_sum_inl_frame`,
-  `PFunctor.Handler.Stateful.triple_sum_inr_frame`: a triple under one summand extends with any
-  predicate on the other component.
-* `PFunctor.Handler.Stateful.frames_sum_inl`, `PFunctor.Handler.Stateful.frames_sum_inr`: the
-  programs of each summand satisfy core's `Std.WP.WP.Frames` laws through `frameFst` and
-  `frameSnd`.
-* `PFunctor.Handler.Stateful.wp_run_frame_of_apply_map_eq`: weakest preconditions transport
-  along state maps that commute with every request.
+* `PFunctor.Handler.Stateful.triple_sum_inl_frame`: extend a left-component triple with any
+  predicate on the right component.
+* `PFunctor.Handler.Stateful.triple_sum_inr_frame`: extend a right-component triple with any
+  predicate on the left component.
+* `PFunctor.Handler.Stateful.frames_sum_inl`: the left summand's programs satisfy
+  `Std.WP.WP.Frames` for `frameFst`.
+* `PFunctor.Handler.Stateful.frames_sum_inr`: the corresponding laws for `frameSnd`.
+* `PFunctor.Handler.Stateful.wp_run_frame_of_apply_map_eq`: under commuting state maps and the
+  framing hypotheses, a framed source weakest precondition implies the target one.
 
 ## Implementation notes
 

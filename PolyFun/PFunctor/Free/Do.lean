@@ -62,7 +62,8 @@ therefore registered `scoped` in the scope of its reading. The other rules are r
 `Spec.bind` holds for every interpretation of `FreeM P`. `Spec.lift_ofHandler`, `Spec.lift_lower`,
 `Spec.liftBind_lower`, `Spec.lift_upper` and `Spec.liftBind_upper` are stated against the
 construction they read, for all its parameters. `Spec.lift_lower` and `Spec.liftBind_lower` have
-low priority, below rules for particular specs such as `Spec.lift_budget`.
+low priority, below rules for particular specs such as `PFunctor.FreeM.Spec.lift_budget`
+when a proof supplies that rule to `vcgen` or registers it locally.
 
 The instances are scoped because a monad that unfolds reducibly to `FreeM` may register its own
 core interpretation, and a global instance here would compete with it.
@@ -81,8 +82,8 @@ variable {P : PFunctor.{uA, uB}}
 
 namespace DemonicWP
 
-/-- Demonic (all-outputs) core interpretation of free programs with uninterpreted
-operations. Its conjunctivity and soundness are the global instances
+/-- Demonic core interpretation of free programs with uninterpreted operations. Select it with
+`open scoped PFunctor.FreeM.DemonicWP`. Its conjunctivity and soundness follow from
 `MonadAttach.instWPConjunctiveToWPMonadDemonic` and
 `MonadAttach.instLawfulWPMonadAttachToWPMonadDemonic`. -/
 scoped instance instWPMonad : WPMonad (FreeM P) Prop EStack⟨⟩ :=
@@ -105,8 +106,8 @@ end DemonicWP
 
 namespace AngelicWP
 
-/-- Angelic (some-output) core interpretation of free programs with uninterpreted
-operations. -/
+/-- Angelic core interpretation of free programs with uninterpreted operations. Select it with
+`open scoped PFunctor.FreeM.AngelicWP` to require the postcondition at some possible output. -/
 scoped instance instWPMonad : WPMonad (FreeM P) Prop EStack⟨⟩ :=
   toWPMonadAngelic
 

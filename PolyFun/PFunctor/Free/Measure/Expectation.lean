@@ -49,10 +49,13 @@ expectation algebras of the measure semantics of free programs (`ExpectationWP.a
 
 ## Main statements
 
-* `PFunctor.FreeM.expectationAlgebra_μ`, `PFunctor.FreeM.expectationAlgebra_μ_bind_pure`: over
-  discrete answers, the algebra computes integrals under the measure fold.
-* `ExpectationWP.algebra_freeM`, `ExpectationWP.algebraULift_freeM`: the algebras agree with the
-  expectation algebras of the measure semantics.
+* `PFunctor.FreeM.expectationAlgebra_μ`: over discrete answers, the algebra computes the
+  integral of the result under the measure fold.
+* `PFunctor.FreeM.expectationAlgebra_μ_bind_pure`: for discrete answers and a measurable
+  postcondition, the algebra computes the integral of the postcondition.
+* `ExpectationWP.algebra_freeM`: for discrete answers, the algebra agrees with the expectation
+  algebra of the measure semantics under `PFunctor.AnswerMeasure`.
+* `ExpectationWP.algebraULift_freeM`: the same agreement for the lifted algebra.
 
 ## Implementation notes
 

@@ -16,8 +16,10 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 # Possible outputs and positive mass
 
 PolyFun's `MonadAttach` support of a free program is the set of results some answers can reach.
-This module relates it to the measure fold. Over discrete answer types, every result of positive
-mass is a possible output (`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
+This module relates it to `PFunctor.FreeM.measureFold`, defined in
+`PolyFun/PFunctor/Free/Measure.lean`. For discrete answer spaces and measurable output
+singletons, every result of positive mass is a possible output
+(`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
 answer of every operation has positive mass, every possible output has positive mass
 (`measureFold_singleton_ne_zero_of_mem_support`). In that case the two sets agree
 (`support_eq_setOf_measureFold_ne_zero`).
