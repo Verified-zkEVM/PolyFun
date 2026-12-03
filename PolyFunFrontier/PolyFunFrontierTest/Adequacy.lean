@@ -7,11 +7,13 @@ Authors: Devon Tuma
 module
 
 public import PolyFunFrontier.Realizability.Adequacy
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
 import CslibFrontier.Computability.Probabilistic.PPT.Capture
 import CslibFrontier.Computability.Probabilistic.Sampling
+import CslibFrontier.Tactic.PolyTime
 
 /-!
-# Machine adequacy on a coin and on a three-request interface
+# Machine adequacy on a coin, a parity run and a three-request interface
 
 A one-coin machine, built by hand, satisfies every hypothesis of `PolyRun.isPPTOn` at once: its
 handler draws a fair bit, its states are optional bits, and its run makes one query. The adequacy
@@ -19,11 +21,18 @@ theorem then gives the uniform PPT certificate of the coin program. The example 
 hypotheses of `PolyRun.isPPTOn` stop being jointly satisfiable by a finite machine, for instance if
 a hypothesis demands a bound that no run of one query meets.
 
-A toy interface with three kinds of request, shaped like an encryption game, gets its handler
-certificate from `Handler.isPPTOn_of_finite_cases`. The first request sends a word to a chooser,
-the second draws a fair bit and the third sends a word to a guesser. The chooser and the guesser
-are arbitrary strict PPT procedures on their own word encodings, and each request has its own
-payload and answer types.
+A parity machine on words asks the coin once per input bit and returns the parity of the bits and
+the coins. Its state is the unread suffix of the input with the parity so far, so its rounds and
+its space grow linearly with the input, and its step maps test, read and drop the head of a word.
+The adequacy theorem gives the certificate of the parity program. The example fails if
+`PolyRun.isPPTOn` comes to need rounds or space bounded by a constant, or finitely many states.
+
+A toy interface has three kinds of request: a word request, a coin and a second word request. Its
+handler gets its certificate from `Handler.isPPTOn_of_finite_cases`. The two word requests are
+answered by arbitrary strict PPT procedures on words, `chooser` with a word and `guesser` with a
+bit, so each kind has its own payload and answer types. The example fails if
+`Handler.isPPTOn_of_finite_cases` stops accepting a different payload and answer type for each
+kind, or if its conclusion stops having the form of the handler hypothesis of `PolyRun.isPPTOn`.
 -/
 
 public section
@@ -61,7 +70,7 @@ inductive CoinResidual : Option Bool → Coin.FreeM Bool → Prop
   | start : CoinResidual none (coinProgram ())
   | done (bit : Bool) : CoinResidual (some bit) (FreeM.pure bit)
 
-theorem coinImplements : coinMachine.Implements coinProgram := by
+theorem coinMachine_implements : coinMachine.Implements coinProgram := by
   refine implements_of_isSimulation coinMachine coinProgram CoinResidual
     { expose_eq := ?_, update_rel := ?_ } fun _ => .start
   · intro state residual related
@@ -115,7 +124,126 @@ theorem fair_isPPTOn : IsPPTOn encUnit coinIndex fun position =>
 /-- The coin program, handled by the fair coin, is strict PPT by machine adequacy. -/
 theorem coinProgram_isPPTOn :
     IsPPTOn encUnit encBool fun input => (coinProgram input).liftM fair :=
-  PolyRun.isPPTOn (bd := coinBoundary) fair fair_isPPTOn coinRun coinImplements
+  PolyRun.isPPTOn (bd := coinBoundary) fair fair_isPPTOn coinRun coinMachine_implements
+
+/-! ## One coin per input bit -/
+
+/-- From the unread bits and the parity so far, ask the coin once per bit and return the parity of
+the accumulator, the bits and the coins. -/
+def parityFrom : List Bool → Bool → Coin.FreeM Bool
+  | [], acc => FreeM.pure acc
+  | bit :: rest, acc => FreeM.liftBind () fun coin => parityFrom rest (xor acc (xor bit coin))
+
+/-- The parity program asks the coin once per input bit. -/
+def parityProgram (word : List Bool) : Coin.FreeM Bool := parityFrom word false
+
+/-- The parity machine keeps the unread bits and the parity so far, and returns once no bits are
+left. -/
+def parityMachine : DynComputation Coin (List Bool) Bool where
+  State := List Bool × Bool
+  toDynSystem :=
+    (fun
+      | ([], acc) => Sum.inr acc
+      | (_ :: _, _) => Sum.inl ()) ⇆
+    fun
+      | ([], _) => PEmpty.elim
+      | (bit :: rest, acc) => fun coin => (rest, xor acc (xor bit coin))
+  init word := (word, false)
+
+theorem parityMachine_implements : parityMachine.Implements parityProgram := by
+  refine implements_of_isSimulation parityMachine parityProgram
+    (fun state residual => residual = parityFrom state.1 state.2)
+    { expose_eq := ?_, update_rel := ?_ } fun _ => rfl
+  · rintro ⟨_ | _, _⟩ _ rfl <;> rfl
+  · rintro ⟨_ | _, _⟩ _ rfl direction
+    · exact PEmpty.elim direction
+    · rfl
+
+/-- The machine returns the parity once no bits are left, and asks the coin otherwise. -/
+private theorem parityMachine_head (state : List Bool × Bool) :
+    parityMachine.head state = bif state.1.isEmpty then .inl state.2 else .inr () := by
+  rcases state with ⟨_ | _, _⟩ <;> rfl
+
+/-- The transition drops the next bit and folds it and the coin into the parity. -/
+private theorem parityMachine_update? (state : List Bool × Bool) (index : Coin.Idx) :
+    parityMachine.update? (state, index) =
+      bif state.1.isEmpty then none
+      else some (state.1.tail, xor state.2 (xor (state.1.headD false) index.2)) := by
+  rcases state with ⟨_ | _, _⟩ <;> rfl
+
+/-- Every reachable state keeps a suffix of the input as its unread bits. -/
+private theorem parityMachine_suffix {allows : ∀ position, Coin.B position → Prop}
+    {source target : parityMachine.State}
+    (h : parityMachine.ReachableUnder allows source target) :
+    (target : List Bool × Bool).1 <:+ (source : List Bool × Bool).1 := by
+  induction h with
+  | refl => exact List.suffix_refl _
+  | @step source _ position next hview _ _ _ ih =>
+      obtain ⟨_ | ⟨bit, rest⟩, acc⟩ := source
+      · cases hview
+      · obtain rfl := parityMachine.next_eq_of_view_query hview rfl
+        exact ih.trans (List.suffix_cons _ _)
+
+def parityBoundary : Boundary StepClass.multiTapePolyTime Coin (List Bool) Bool :=
+  ⟨encBits, encBool, encUnit, coinIndex⟩
+
+/-- The state is the unread bits paired with the parity. The readout and the transition test the
+unread bits for emptiness, read their head and drop it. -/
+def parityRealization : Realization StepClass.multiTapePolyTime parityBoundary where
+  machine := parityMachine
+  state := encPair encBits encBool
+  init_mem := ComputableInPolyTime.id'.prod (.const false)
+  head_mem := by
+    refine (?_ : ComputableInPolyTime (fun state : List Bool × Bool =>
+      bif state.1.isEmpty then (.inl state.2 : Bool ⊕ Unit) else .inr ()) _ _).of_enc_eq
+      fun state => by rw [parityMachine_head]
+    polytime
+  update_mem := by
+    have hbit : ComputableInPolyTime (fun index : Coin.Idx => index.2) coinIndex encBool :=
+      .of_finite _
+    refine (?_ : ComputableInPolyTime (fun step : (List Bool × Bool) × Coin.Idx =>
+      bif step.1.1.isEmpty then none
+      else some (step.1.1.tail, xor step.1.2 (xor (step.1.1.headD false) step.2.2)))
+      (encPair (encPair encBits encBool) coinIndex) (encOption (encPair encBits encBool))).of_enc_eq
+      fun step => congrArg _ (parityMachine_update? step.1 step.2)
+    polytime
+
+/-- Every allowed run returns once the unread bits run out. -/
+private theorem parityMachine_resolvesInUnder (allows : ∀ position, Coin.B position → Prop) :
+    ∀ (rest : List Bool) (acc : Bool),
+      parityMachine.ResolvesInUnder allows rest.length ((rest, acc) : List Bool × Bool)
+  | [], _ => trivial
+  | _ :: rest, _ => fun _ _ => parityMachine_resolvesInUnder allows rest _
+
+/-- The parity run takes one round per input bit. A reachable state is at most twice as long as
+the input plus two, since its unread bits are a suffix of the input. -/
+def parityRun : PolyRun StepClass.multiTapePolyTime parityBoundary
+    fun position answer => answer ∈ (ProbComp.eval (fair position)).support where
+  toRealization := parityRealization
+  rounds word := word.length
+  resolves word := parityMachine_resolvesInUnder _ word false
+  rounds_poly := ⟨1, 1, fun word => by
+    change word.length ≤ 1 * (word.length + 1) ^ 1
+    rw [pow_one]
+    omega⟩
+  space word := 2 * word.length + 2
+  space_le word state hreach := by
+    have hsuffix : (state : List Bool × Bool).1.length ≤ word.length :=
+      (parityMachine_suffix hreach).length_le
+    have hlength := length_encPair (enc₁ := encBits) (enc₂ := encBool) (state : List Bool × Bool)
+    change (encPair encBits encBool state).length ≤ 2 * word.length + 2
+    rw [hlength]
+    change 2 * (state : List Bool × Bool).1.length + 1 + 1 ≤ 2 * word.length + 2
+    omega
+  space_poly := ⟨2, 1, fun word => by
+    change 2 * word.length + 2 ≤ 2 * (word.length + 1) ^ 1
+    rw [pow_one]
+    omega⟩
+
+/-- The parity program, handled by the fair coin, is strict PPT by machine adequacy. -/
+theorem parityProgram_isPPTOn :
+    IsPPTOn encBits encBool fun word => (parityProgram word).liftM fair :=
+  PolyRun.isPPTOn (bd := parityBoundary) fair fair_isPPTOn parityRun parityMachine_implements
 
 /-! ## Three kinds of request -/
 
@@ -135,14 +263,8 @@ instance Kind.instFinite : Finite Kind :=
     intro a b h
     cases a <;> cases b <;> simp_all
 
-/-- A kind is encoded by a fixed word. -/
-def kindEncoding : Kind ↪ List Bool :=
-  ⟨fun
-    | .choose => [false]
-    | .coin => [true, false]
-    | .guess => [true, true], by
-    intro a b h
-    cases a <;> cases b <;> simp_all⟩
+/-- A kind is encoded by its rank in a fixed enumeration. -/
+noncomputable def kindEncoding : Kind ↪ List Bool := encFinite Kind
 
 /-- The kind of a request. -/
 def kind : Game.A → Kind := Sum.elim (fun _ => .choose) (Sum.elim (fun _ => .coin) fun _ => .guess)
@@ -254,5 +376,16 @@ theorem gameHandler_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
           ((hguess.comp (ComputableInPolyTime.fst _ _)).prod
             (ComputableInPolyTime.snd _ _)))).of_enc_eq fun _ => rfl
   · rintro (_ | ⟨⟩ | _) <;> rfl
+
+/-- The certificate is the handler hypothesis of `PolyRun.isPPTOn` for every polynomial run over
+`Game` at these position and index encodings. -/
+example {α β : Type} {input : α ↪ List Bool} {output : β ↪ List Bool}
+    (hchooser : IsPPTOn encBits encBits chooser) (hguesser : IsPPTOn encBits encBool guesser)
+    (run : PolyRun StepClass.multiTapePolyTime ⟨input, output, positionEncoding, indexEncoding⟩
+      fun position answer =>
+        answer ∈ (ProbComp.eval (gameHandler chooser guesser position)).support)
+    {program : α → Game.FreeM β} (himplements : run.machine.Implements program) :
+    IsPPTOn input output fun a => (program a).liftM (gameHandler chooser guesser) :=
+  PolyRun.isPPTOn _ (gameHandler_isPPTOn chooser guesser hchooser hguesser) run himplements
 
 end PolyFunFrontierTest.Adequacy
