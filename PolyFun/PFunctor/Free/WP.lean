@@ -384,9 +384,10 @@ theorem wpFold_prod {l' : Type w'} (Φ : OpSpec P l) (Ψ : OpSpec P l') (x : Fre
 A law that every call of a spec satisfies passes to its fold, by fusion along the map that states
 the law.
 
-* Constants: a call that keeps the constant `t` folds to `t`, by fusion along `fun _ => t` out of
-  the one-point carrier (`wpFold_const`, `wpFold_const_le`). A call that commutes with adding `t`
-  folds the same way, by fusion along `(t + ·)` (`wpFold_const_add`).
+* Constants: if every call maps the constant continuation `t` to `t`, the fold does too, by
+  fusion along `fun _ => t` out of the one-point carrier (`wpFold_const`, `wpFold_const_le`). A
+  call that commutes with adding `t` folds the same way, by fusion along `(t + ·)`
+  (`wpFold_const_add`).
 * Additivity: suppose that a call of `Φ` on a sum of continuations is a call of `Φ₁` plus a call
   of `Φ₂`. Then the fold splits in the same way, by fusion along `fun p => p.1 + p.2` from the
   product spec `Φ₁.prod Φ₂` (`wpFold_add`). With `Φ₁ = Φ₂ = Φ` this is linearity. The specs may
@@ -405,14 +406,15 @@ section Laws
 
 variable {Φ : OpSpec P l}
 
-/-- A spec whose every call keeps the constant `t` folds the constant postcondition `t` to `t`. -/
+/-- A spec whose every call maps the constant continuation `t` to `t` folds the constant
+postcondition `t` to `t`. -/
 theorem wpFold_const {t : l} (H : ∀ a, (Φ a fun _ => t) = t) (x : FreeM P α) :
     wpFold Φ x (fun _ => t) = t :=
   (wpFold_fusion (fun _ : Unit => t) (Φ := fun _ _ => ()) (fun a _ => (H a).symm) x
     fun _ => ()).symm
 
-/-- A monotone spec whose every call maps the constant `t` below `t` folds the constant
-postcondition `t` below `t`. -/
+/-- A monotone spec whose every call maps the constant continuation `t` below `t` folds the
+constant postcondition `t` below `t`. -/
 theorem wpFold_const_le [Preorder l] (hΦ : Φ.Monotone) {t : l} (H : ∀ a, (Φ a fun _ => t) ≤ t)
     (x : FreeM P α) : wpFold Φ x (fun _ => t) ≤ t :=
   wpFold_le_apply_wpFold (fun _ : Unit => t) (Φ := fun _ _ => ()) hΦ (fun a _ => H a) x
