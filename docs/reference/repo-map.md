@@ -165,9 +165,10 @@ into `PolyFun/` once the cslib-frontier modules it uses reach CSLib. Nothing out
 (`scripts/check-modules.sh`), so PolyFun's dependents never resolve it.
 Within the nested package, `PFunctor/Free/Realization` interprets certified free programs as
 uniformly clocked probabilistic Turing machines. `Realizability/MultiTape` makes the deterministic
-multi-tape maps a step class with products, sums, optional values and distributivity.
-`Realizability/Adequacy` states that a polynomial run of such a machine is a probabilistic
-polynomial-time program. `IPFunctor/Scoped/PolyTime` uses this instance for
+multi-tape maps a step class with products, sums, optional values, distributivity and polynomial
+sizes. `Realizability/Adequacy` proves that a polynomial run of such a machine against a strict PPT
+handler is a probabilistic polynomial-time program, and `Realizability/Adequacy/Oracle` states the
+open adequacy statements over cslib-frontier's word oracle interface. `IPFunctor/Scoped/PolyTime` uses this instance for
 local computations denoted by typed terms.
 
 PolyFun's measure interpretations live beside the constructions they interpret, in `Measure`

@@ -542,9 +542,10 @@ Take a handler that does not distinguish continuations agreeing on the allowed a
 (`Handler.CongrUnder`). Run with at least as many queries as rounds, the machine gives the
 handled program (`DynComputation.Implements.runWithInput_eq`). The same run is an iteration of one
 step, `DynComputation.stutterStep`, with `Nat.iterateM`
-(`DynComputation.Implements.map_some_liftM_eq_iterateM`). The machine-level adequacy statements,
-from a `PolyRun` to cslib-frontier's `IsPPTOn` and `IsOraclePPTOn`, are in
-[`PolyFunFrontier`](../../PolyFunFrontier/README.md) and are open.
+(`DynComputation.Implements.map_some_liftM_eq_iterateM`). In
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves the machine-level
+adequacy theorem from a `PolyRun` to cslib-frontier's `IsPPTOn`. The oracle form, to
+`IsOraclePPTOn`, and its converse are stated there and are open.
 
 ## Other models
 

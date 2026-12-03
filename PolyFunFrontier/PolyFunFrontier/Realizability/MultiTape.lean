@@ -26,8 +26,8 @@ instances are at `Type`, where Frontier states its sum and option rules.
 
 The size of a value is the length of its encoding, the measure in Frontier's clocks. These sizes
 satisfy `StepClass.IsPolySize`: a polynomial-time map has output of length polynomial in the length
-of its input, and the encoding of a pair is at most one more than twice the combined length of its
-components.
+of its input, the encoding of a pair is at most one more than twice the combined length of its
+components, and the encodings of sums and present optional values add one bit to their payload.
 -/
 
 public section
@@ -89,13 +89,26 @@ instance multiTapePolyTime.instHasSize : multiTapePolyTime.{u}.HasSize where
   size encode value := (encode value).length
 
 /-- Sizes are polynomial along polynomial-time maps, whose output length is bounded by their
-running time, and in the components of a framed pair. -/
-instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{u}.IsPolySize where
+running time, in the components of a framed pair, and for the payload of a tagged sum or present
+optional value, which is one bit shorter than its encoding. -/
+instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{0}.IsPolySize where
   size_hom hf := hf.polyBounded_length.exists_le
   size_prod_le a b := ⟨2, 1, fun x y => by
     change (encPair a b (x, y)).length ≤ 2 * ((a x).length + (b y).length + 1) ^ 1
     rw [length_encPair, pow_one]
     dsimp only
     omega⟩
+  size_sum_payload a b := ⟨1, 1, fun value => by
+    change value.elim (fun x => (a x).length) (fun y => (b y).length) ≤
+      1 * ((encSum a b value).length + 1) ^ 1
+    rw [length_encSum]
+    cases value <;> simp <;> omega⟩
+  size_option_payload a := ⟨1, 1, fun value => by
+    change value.elim 0 (fun x => (a x).length) ≤ 1 * ((encOption a value).length + 1) ^ 1
+    cases value with
+    | none => exact Nat.zero_le _
+    | some x =>
+      simp only [Option.elim_some, encOption_some, List.length_cons, one_mul, pow_one]
+      omega⟩
 
 end PFunctor.StepClass

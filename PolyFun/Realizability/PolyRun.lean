@@ -18,12 +18,14 @@ input: every run whose answers satisfy `allows` returns within `rounds input` vi
 every state reachable on such a run has encoded size at most `space input`. Both bounds are
 polynomial in the encoded size of the input.
 
-Sizes come from `StepClass.HasSize`. The class `StepClass.IsPolySize` adds two laws: admissible
-maps grow sizes at most polynomially, and the size of a pair is polynomial in the sizes of its
-components. Under these laws a bound on the size of a reachable state bounds, polynomially, the
-size of the readout and of the injections into sums and optional values. With the size of the
-answer index, it also bounds the size of the transition's result
-(`Realization.exists_size_update?_le`). `PolyRun` itself needs only the sizes.
+Sizes come from `StepClass.HasSize`. The class `StepClass.IsPolySize` adds laws that tie sizes to
+the step class's structure. Admissible maps grow sizes at most polynomially. The size of a pair is
+polynomial in the sizes of its components. And the payload of a sum or of a present optional
+value has size polynomial in the size of the whole value. Under these laws a bound on the size of
+a reachable state bounds, polynomially, the size of the readout, of the injections into sums and
+optional values, and of the values these carry. With the size of the answer index, it also bounds
+the size of the transition's result (`Realization.exists_size_update?_le`). `PolyRun` itself
+needs only the sizes.
 
 A `PolyRun` is the certificate that a machine-level adequacy theorem consumes: the step maps give
 the cost of one round, `rounds` the number of rounds, and `space` the state invariant that a
@@ -55,8 +57,8 @@ answers must always exist.
 
 * `PFunctor.StepClass.HasSize`: the encoded size of a represented value.
 * `PFunctor.StepClass.IsPolyBounded`: a bound polynomial in the encoded size of the argument.
-* `PFunctor.StepClass.IsPolySize`: sizes polynomial along admissible maps and in the components of
-  a pair.
+* `PFunctor.StepClass.IsPolySize`: sizes polynomial along admissible maps, in the components of a
+  pair, and for the payload of a sum or optional value in the size of the whole value.
 * `PFunctor.DynSystem.DynComputation.PolyRun`: a realization with polynomially many rounds and
   polynomially bounded state on every allowed run.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofImplements`: a polynomial run whose rounds bound
@@ -68,6 +70,9 @@ answers must always exist.
 * `PFunctor.StepClass.isPolyBounded_size_inl`, `PFunctor.StepClass.isPolyBounded_size_inr`,
   `PFunctor.StepClass.isPolyBounded_size_some`: the injections into sums and optional values grow
   sizes polynomially.
+* `PFunctor.StepClass.exists_size_le_size_inl`, `PFunctor.StepClass.exists_size_le_size_inr`,
+  `PFunctor.StepClass.exists_size_le_size_some`: the value an injection carries has size polynomial
+  in the size of the injected value.
 * `PFunctor.DynSystem.DynComputation.Realization.exists_size_update?_le`: the transition's result
   has size polynomial in the sizes of the state and the answer index.
 -/
@@ -91,17 +96,29 @@ def IsPolyBounded {C : StepClass.{u, v}} [C.HasSize] {A : Type u} (a : C.Str A)
     (f : A → ℕ) : Prop :=
   ∃ c d : ℕ, ∀ x, f x ≤ c * (HasSize.size a x + 1) ^ d
 
-/-- Sizes that are polynomial along admissible maps and in the components of a pair. A bound on
-the size of a value then bounds the size of everything an admissible map computes from it. -/
-class IsPolySize (C : StepClass.{u, v}) [C.HasProd] [C.HasSize] : Prop where
+/-- Sizes that are polynomial along admissible maps, in the components of a pair, and for the
+payload of a sum or optional value in the size of the whole value. A bound on the size of a value
+then bounds the size of everything an admissible map computes from it, and of what a sum or
+optional value carries. The step class's admissible maps need not reach that payload: a case
+analysis on a sum needs a map for each side, and the class need not have constant maps. -/
+class IsPolySize (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] :
+    Prop where
   /-- An admissible map's output has size polynomial in the size of its input. -/
   size_hom : ∀ {A B : Type u} {a : C.Str A} {b : C.Str B} {f : A → B}, C.Hom a b f →
     IsPolyBounded a fun x => HasSize.size b (f x)
   /-- A pair has size polynomial in the sizes of its components. -/
   size_prod_le : ∀ {A B : Type u} (a : C.Str A) (b : C.Str B), ∃ c d : ℕ, ∀ x y,
     HasSize.size (HasProd.prod a b) (x, y) ≤ c * (HasSize.size a x + HasSize.size b y + 1) ^ d
+  /-- The payload of a sum has size polynomial in the size of the sum. -/
+  size_sum_payload : ∀ {A B : Type u} (a : C.Str A) (b : C.Str B),
+    IsPolyBounded (HasSum.sum a b) (Sum.elim (HasSize.size a) (HasSize.size b))
+  /-- The value inside a present optional value has size polynomial in the size of the optional
+  value. -/
+  size_option_payload : ∀ {A : Type u} (a : C.Str A),
+    IsPolyBounded (HasOption.option a) fun value => value.elim 0 (HasSize.size a)
 
-variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSize] [C.IsPolySize] {A B : Type u}
+variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] [C.IsPolySize]
+  {A B : Type u}
 
 /-- The output size of an admissible map is polynomial in its input size. -/
 theorem Hom.isPolyBounded_size {a : C.Str A} {b : C.Str B} {f : A → B} (h : C.Hom a b f) :
@@ -109,19 +126,37 @@ theorem Hom.isPolyBounded_size {a : C.Str A} {b : C.Str B} {f : A → B} (h : C.
   IsPolySize.size_hom h
 
 /-- The left injection into a sum grows sizes polynomially. -/
-theorem isPolyBounded_size_inl [C.HasSum] (a : C.Str A) (b : C.Str B) :
+theorem isPolyBounded_size_inl (a : C.Str A) (b : C.Str B) :
     IsPolyBounded a fun x => HasSize.size (HasSum.sum a b) (Sum.inl x) :=
   (HasSum.inl_mem a b).isPolyBounded_size
 
 /-- The right injection into a sum grows sizes polynomially. -/
-theorem isPolyBounded_size_inr [C.HasSum] (a : C.Str A) (b : C.Str B) :
+theorem isPolyBounded_size_inr (a : C.Str A) (b : C.Str B) :
     IsPolyBounded b fun y => HasSize.size (HasSum.sum a b) (Sum.inr y) :=
   (HasSum.inr_mem a b).isPolyBounded_size
 
 /-- Wrapping a present value grows sizes polynomially. -/
-theorem isPolyBounded_size_some [C.HasOption] (a : C.Str A) :
+theorem isPolyBounded_size_some (a : C.Str A) :
     IsPolyBounded a fun x => HasSize.size (HasOption.option a) (some x) :=
   (HasOption.some_mem a).isPolyBounded_size
+
+/-- The payload of a left injection has size polynomial in the size of the injection. -/
+theorem exists_size_le_size_inl (a : C.Str A) (b : C.Str B) :
+    ∃ c d : ℕ, ∀ x, HasSize.size a x ≤ c * (HasSize.size (HasSum.sum a b) (Sum.inl x) + 1) ^ d :=
+  let ⟨c, d, h⟩ := IsPolySize.size_sum_payload a b
+  ⟨c, d, fun x => h (Sum.inl x)⟩
+
+/-- The payload of a right injection has size polynomial in the size of the injection. -/
+theorem exists_size_le_size_inr (a : C.Str A) (b : C.Str B) :
+    ∃ c d : ℕ, ∀ y, HasSize.size b y ≤ c * (HasSize.size (HasSum.sum a b) (Sum.inr y) + 1) ^ d :=
+  let ⟨c, d, h⟩ := IsPolySize.size_sum_payload a b
+  ⟨c, d, fun y => h (Sum.inr y)⟩
+
+/-- A present value has size polynomial in the size of the optional value that wraps it. -/
+theorem exists_size_le_size_some (a : C.Str A) :
+    ∃ c d : ℕ, ∀ x, HasSize.size a x ≤ c * (HasSize.size (HasOption.option a) (some x) + 1) ^ d :=
+  let ⟨c, d, h⟩ := IsPolySize.size_option_payload a
+  ⟨c, d, fun x => h (some x)⟩
 
 end StepClass
 

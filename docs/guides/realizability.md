@@ -286,13 +286,19 @@ structure PolyRun (C) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] (bd) (all
 ```
 
 `HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
-`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. The class `IsPolySize` adds two laws
+`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. The class `IsPolySize` adds four laws
 on the sizes. The output of an admissible map has size polynomial in the size of its input
-(`size_hom`), and a pair has size polynomial in the sizes of its components (`size_prod_le`).
-Under these laws a bound on the size of a reachable state bounds the size of what an admissible
-step computes from it. `Hom.isPolyBounded_size` states this for an admissible map, and
+(`size_hom`), and a pair has size polynomial in the sizes of its components (`size_prod_le`). The
+payload of a sum, and the value inside a present optional value, have size polynomial in the size
+of the whole value (`size_sum_payload`, `size_option_payload`). An admissible map need not reach
+that payload, since case analysis on a sum needs a map for each side and a step class need not
+have constant maps. Under these laws a bound on the size of a reachable state bounds the size of
+what an admissible step computes from it, and of the values that sums and optional values carry.
+At `StepClass.multiTapePolyTime` in `PolyFunFrontier`, sizes are encoding lengths, and
+`multiTapePolyTime.instIsPolySize` proves the four laws. `Hom.isPolyBounded_size` states this for an admissible map, and
 `isPolyBounded_size_inl`, `isPolyBounded_size_inr` and `isPolyBounded_size_some` for the
-injections into sums and optional values. The transition also reads the answer index, so
+injections into sums and optional values. In the other direction, `exists_size_le_size_inl`,
+`exists_size_le_size_inr` and `exists_size_le_size_some` bound a payload by its injection. The transition also reads the answer index, so
 `Realization.exists_size_update?_le` bounds the size of its result by a polynomial in the sizes of
 the state and the index.
 
@@ -336,11 +342,17 @@ the states that are `ReachableUnder allows` from its start. The space bound of a
 therefore covers every state that the iteration from an initial state can produce.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
-[`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` states that a polynomial run
-at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn`;
-`PolyRun.isOraclePPTOn` states the oracle form, for runs that draw fair bits and read a bounded
-prefix of each reply; and `IsOraclePPTOn.exists_polyRun` states the converse. These statements are
-open: they are stated with `sorry`.
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
+at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn` for the
+handled program it implements. The proof runs the machine as a loop of `stutterStep` for a
+polynomial envelope of `rounds`, certifies the loop with cslib-frontier's `IsPPTOn.iterate_spec`
+with reachability by allowed answers as the invariant and `space` as the size bound, and reads the
+law off `Implements.map_some_liftM_eq_iterateM` at `PMF`. `Handler.isPPTOn_of_finite_cases`
+supplies the handler hypothesis for a handler that answers finitely many tagged kinds of request,
+each with a strict PPT procedure. In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
+states the oracle form, for runs that draw fair bits and read a bounded prefix of each reply, and
+`IsOraclePPTOn.exists_polyRun` states the converse. These two statements are open: they are stated
+with `sorry`.
 
 ## Quantitative Realizability
 
