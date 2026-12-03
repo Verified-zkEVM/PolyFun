@@ -91,21 +91,23 @@ variable {p : PFunctor.{0, 0}} {α β : Type} {C : StepClass.{0, v}} [P : C.HasP
 namespace PolyRun
 
 /-- Each iteration that continues keeps the count below the starting count and the value in the
-invariant, and lowers the count. -/
-theorem wpFold_iterateBody {count : α → ℕ} {invariant : α → β → Prop} {step : β → FreeM p β}
-    (invariant_step : ∀ input value, invariant input value →
-      FreeM.wpFold (OpSpec.demonicUnder allows) (step value) (invariant input))
-    (input : α) (state : ℕ × β) (hstate : state.1 ≤ count input ∧ invariant input state.2) :
+invariant at the count left, and lowers the count. -/
+theorem wpFold_iterateBody {count : α → ℕ} {invariant : α → β → ℕ → Prop} {step : β → FreeM p β}
+    (invariant_step : ∀ input value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step value) fun value' ↦
+          invariant input value' left)
+    (input : α) (state : ℕ × β) (hstate : state.1 ≤ count input ∧ invariant input state.2 state.1) :
     FreeM.wpFold (OpSpec.demonicUnder allows)
       (if state.1 = 0 then FreeM.pure (Sum.inr state.2)
         else FreeM.map (fun value ↦ Sum.inl (state.1 - 1, value)) (step state.2))
-      (Sum.elim (fun next ↦ (next.1 ≤ count input ∧ invariant input next.2) ∧
+      (Sum.elim (fun next ↦ (next.1 ≤ count input ∧ invariant input next.2 next.1) ∧
         next.1 < state.1) fun _ ↦ True) := by
-  rcases state with ⟨_ | count', value⟩
+  rcases state with ⟨_ | left, value⟩
   · trivial
   · refine (FreeM.wpFold_map _ _ _ _).mpr (FreeM.wpFold_mono (OpSpec.demonicUnder_mono allows) _
       (fun value' hvalue' ↦ ⟨⟨by dsimp only at hstate ⊢; omega, hvalue'⟩, by dsimp only; omega⟩)
-      (invariant_step input value hstate.2))
+      (invariant_step input value left hstate.1 hstate.2))
 
 /-! ## Case analyses of the loop state -/
 
@@ -144,11 +146,11 @@ variable [O : C.HasOption] [C.IsPolySize]
 omit [C.IsDistributive] in
 /-- The loop states of an iteration have size polynomial in the input. -/
 theorem exists_size_iterate_state_le (hrep : IsNatRep natRep) {count : α → ℕ}
-    (hcount : C.Hom bd.input natRep count) (invariant : α → β → Prop)
+    (hcount : C.Hom bd.input natRep count) (invariant : α → β → ℕ → Prop)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input value, invariant input value → HasSize.size bd.out value ≤ bound input) :
+      ∀ input value left, invariant input value left → HasSize.size bd.out value ≤ bound input) :
     ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input (state : ℕ × β), state.1 ≤ count input ∧ invariant input state.2 →
+      ∀ input (state : ℕ × β), state.1 ≤ count input ∧ invariant input state.2 state.1 →
         HasSize.size (P.prod natRep bd.out) state ≤ bound input := by
   obtain ⟨valueBound, hvaluePoly, hvalue⟩ := invariant_le
   obtain ⟨c, d, hpair⟩ := IsPolySize.size_prod_le natRep bd.out
@@ -158,7 +160,7 @@ theorem exists_size_iterate_state_le (hrep : IsNatRep natRep) {count : α → �
   dsimp only
   gcongr
   · exact hrep.size_le_size hstate.1
-  · exact hvalue input state.2 hstate.2
+  · exact hvalue input state.2 state.1 hstate.2
 
 variable [DecidableEq p.A]
 
@@ -201,22 +203,24 @@ variable (hrep : IsNatRep natRep) (R : PolyRun C (bd.withInput bd.out) allows)
   (htick : C.Hom (P.prod natRep bd.out) bd.pos fun _ ↦ tick)
   (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
   (hcount : C.Hom bd.input natRep count) {init : α → β} (hinit : C.Hom bd.input bd.out init)
-  (invariant : α → β → Prop) (invariant_init : ∀ input, invariant input (init input))
-  (invariant_step : ∀ input value, invariant input value →
-    FreeM.wpFold (OpSpec.demonicUnder allows) (step value) (invariant input))
+  (invariant : α → β → ℕ → Prop)
+  (invariant_init : ∀ input, invariant input (init input) (count input))
+  (invariant_step : ∀ input value left, left + 1 ≤ count input → invariant input value (left + 1) →
+    FreeM.wpFold (OpSpec.demonicUnder allows) (step value) fun value' ↦ invariant input value' left)
   (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-    ∀ input value, invariant input value → HasSize.size bd.out value ≤ bound input)
+    ∀ input value left, invariant input value left → HasSize.size bd.out value ≤ bound input)
 
 /-- The polynomial run of the step run `R`, which implements `step`, repeated `count input` times
 from `init input`. The run is `PolyRun.loop` on `iterateBody`, whose loop state is the count left
 and the current value, and it makes the call `tick` after each step.
 
-`invariant input` bounds the value: it holds of `init input`, every allowed return of a step from a
-value in it is again in it, and it bounds the size of a value by a polynomial in the size of the
-input. -/
+`invariant input value left` relates the value to the number of steps left, and bounds it. It holds
+of `init input` and `count input`. A step from a value in it with `left + 1` steps left returns,
+along allowed answers, only values in it with `left` steps left. It bounds the size of a value by a
+polynomial in the size of the input. -/
 noncomputable def iterate : PolyRun C bd allows :=
   loop (implements_iterateBody hrep R hstep) htick htag (P.pair_mem hcount hinit)
-    (fun input state ↦ state.1 ≤ count input ∧ invariant input state.2)
+    (fun input state ↦ state.1 ≤ count input ∧ invariant input state.2 state.1)
     (fun input ↦ ⟨le_rfl, invariant_init input⟩) Prod.fst (wpFold_iterateBody invariant_step)
     (exists_size_iterate_state_le hrep hcount invariant invariant_le)
     (hcount.isPolyBounded_size.mono fun input ↦ hrep.le_size (count input))

@@ -106,23 +106,26 @@ private theorem wpFold_demonicUnder_true {γ : Type u} (x : FreeM p γ) :
   | lift_bind _ _ ih => exact fun direction _ ↦ ih direction
 
 /-- Each iteration of a fold keeps the tail a suffix of the input list and the accumulator in the
-invariant, and shortens the rest of the list. -/
-theorem wpFold_foldlMBody {list : α → List ε} {invariant : α → β → Prop}
+invariant at the tail, and shortens the rest of the list. -/
+theorem wpFold_foldlMBody {list : α → List ε} {invariant : α → β → List ε → Prop}
     {step : β × ε → FreeM p β}
-    (invariant_step : ∀ input acc head, invariant input acc → head ∈ list input →
-      FreeM.wpFold (OpSpec.demonicUnder allows) (step (acc, head)) (invariant input))
-    (input : α) (state : β × List ε) (hstate : state.2 <:+ list input ∧ invariant input state.1) :
+    (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
+      invariant input acc (head :: tail) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (acc, head))
+          fun acc' ↦ invariant input acc' tail)
+    (input : α) (state : β × List ε)
+    (hstate : state.2 <:+ list input ∧ invariant input state.1 state.2) :
     FreeM.wpFold (OpSpec.demonicUnder allows)
       (state.2.head?.elim (FreeM.pure (Sum.inr state.1)) fun head ↦
         FreeM.map (fun acc ↦ Sum.inl (acc, state.2.tail)) (step (state.1, head)))
-      (Sum.elim (fun next ↦ (next.2 <:+ list input ∧ invariant input next.1) ∧
+      (Sum.elim (fun next ↦ (next.2 <:+ list input ∧ invariant input next.1 next.2) ∧
         next.2.length < state.2.length) fun _ ↦ True) := by
   rcases state with ⟨acc, _ | ⟨head, tail⟩⟩
   · trivial
   · refine (FreeM.wpFold_map _ _ _ _).mpr (FreeM.wpFold_mono (OpSpec.demonicUnder_mono allows) _
       (fun acc' hacc' ↦ ⟨⟨(List.suffix_cons head tail).trans hstate.1, hacc'⟩,
         Nat.lt_succ_self _⟩)
-      (invariant_step input acc head hstate.2 (hstate.1.subset (List.mem_cons_self ..))))
+      (invariant_step input acc head tail hstate.1 hstate.2))
 
 /-- Each iteration of a search that continues hands back a shorter suffix of the input list. -/
 theorem wpFold_findSomeMBody {list : α → List ε} {step : ε → FreeM p (Option β)} (input : α)
@@ -205,11 +208,11 @@ variable [C.IsPolySize]
 omit [C.IsDistributive] in
 /-- The loop states of a fold have size polynomial in the input. -/
 theorem exists_size_foldlM_state_le (hrep : IsListRep elemRep listRep) {list : α → List ε}
-    (hlist : C.Hom bd.input listRep list) (invariant : α → β → Prop)
+    (hlist : C.Hom bd.input listRep list) (invariant : α → β → List ε → Prop)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input acc, invariant input acc → HasSize.size bd.out acc ≤ bound input) :
+      ∀ input acc rest, invariant input acc rest → HasSize.size bd.out acc ≤ bound input) :
     ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input (state : β × List ε), state.2 <:+ list input ∧ invariant input state.1 →
+      ∀ input (state : β × List ε), state.2 <:+ list input ∧ invariant input state.1 state.2 →
         HasSize.size (P.prod bd.out listRep) state ≤ bound input := by
   obtain ⟨accBound, haccPoly, hacc⟩ := invariant_le
   obtain ⟨c, d, hpair⟩ := IsPolySize.size_prod_le bd.out listRep
@@ -218,7 +221,7 @@ theorem exists_size_foldlM_state_le (hrep : IsListRep elemRep listRep) {list : �
   refine (hpair state.1 state.2).trans ?_
   dsimp only
   gcongr
-  · exact hacc input state.1 hstate.2
+  · exact hacc input state.1 state.2 hstate.2
   · exact hrep.size_le_of_isSuffix hstate.1
 
 variable [DecidableEq p.A]
@@ -265,24 +268,28 @@ variable (hrep : IsListRep elemRep listRep)
   (hstep : R.machine.Implements step) (htick : C.Hom (P.prod bd.out listRep) bd.pos fun _ ↦ tick)
   (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {init : α → β}
   (hinit : C.Hom bd.input bd.out init) {list : α → List ε} (hlist : C.Hom bd.input listRep list)
-  (invariant : α → β → Prop) (invariant_init : ∀ input, invariant input (init input))
-  (invariant_step : ∀ input acc head, invariant input acc → head ∈ list input →
-    FreeM.wpFold (OpSpec.demonicUnder allows) (step (acc, head)) (invariant input))
+  (invariant : α → β → List ε → Prop)
+  (invariant_init : ∀ input, invariant input (init input) (list input))
+  (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
+    invariant input acc (head :: tail) →
+      FreeM.wpFold (OpSpec.demonicUnder allows) (step (acc, head))
+        fun acc' ↦ invariant input acc' tail)
   (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-    ∀ input acc, invariant input acc → HasSize.size bd.out acc ≤ bound input)
+    ∀ input acc rest, invariant input acc rest → HasSize.size bd.out acc ≤ bound input)
 
 /-- The polynomial run of a monadic left fold over the list `list input`, from the accumulator
 `init input`, with the step run `R`, which implements `step`. The run is `PolyRun.loop` on
 `foldlMBody`, whose loop state is the accumulator and the rest of the list, and it makes the call
 `tick` after each step.
 
-`invariant input` bounds the accumulator: it holds of `init input`, every allowed return of a step
-from an accumulator in it and an element of the list is again in it, and it bounds the size of an
-accumulator by a polynomial in the size of the input. Without it the accumulator could grow at each
-step, and the space would not be polynomial. -/
+`invariant input acc rest` relates the accumulator to the rest of the list, and bounds it. It holds
+of `init input` and `list input`. A step from an accumulator in it at a suffix `head :: tail` of
+the list returns, along allowed answers, only accumulators in it at `tail`. It bounds the size of
+an accumulator by a polynomial in the size of the input. Without it the accumulator could grow at
+each step, and the space would not be polynomial. -/
 noncomputable def foldlM : PolyRun C bd allows :=
   loop (implements_foldlMBody hrep R hstep) htick htag (P.pair_mem hinit hlist)
-    (fun input state ↦ state.2 <:+ list input ∧ invariant input state.1)
+    (fun input state ↦ state.2 <:+ list input ∧ invariant input state.1 state.2)
     (fun input ↦ ⟨List.suffix_refl _, invariant_init input⟩) (fun state ↦ state.2.length)
     (wpFold_foldlMBody invariant_step)
     (exists_size_foldlM_state_le hrep hlist invariant invariant_le)
