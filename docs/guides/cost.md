@@ -398,7 +398,7 @@ A bound averaged over a fixed distribution of states can fail when the client ch
 call from earlier answers. For a setup cost shared across calls, use
 `FreeM.wpFold_statefulExpectedCharge_le_of_potential` with an invariant preserved almost surely
 and a measurable potential. See also the [measure fold](probability.md). Over an exact reading of
-the target, `FreeM.wp_run_liftM_eq_wpFold_ofStateful` is the same replacement without the split into
+the target, `FreeM.wp_run_liftM_eq_wpFold` is the same replacement without the split into
 charge and law ([program logic](program-logic.md#expectations-through-stateful-handlers)).
 
 ### Computing finite expected costs

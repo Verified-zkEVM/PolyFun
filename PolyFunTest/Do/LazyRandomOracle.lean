@@ -12,20 +12,20 @@ public import PolyFun.Control.Do.Spec
 /-!
 # `vcgen` through a lazily sampled random oracle
 
-Checks for `PFunctor.OpSpec.ofStateful` and `PFunctor.FreeM.wp_run_liftM_eq_wpFold_ofStateful`, on
-the lazy oracle of `Examples/Tutorials/LazyRandomOracle.lean`, under
+Checks for `PFunctor.OpSpec.ofHandler` and `PFunctor.FreeM.wp_run_liftM_eq_wpFold` on the lazy
+oracle of `Examples/Tutorials/LazyRandomOracle.lean`, under
 `open scoped PFunctor.FreeM.Expectation`:
 
 * `vcgen` steps the oracle's body for one query. It reads the cache, splits on a hit and a miss,
   and on a miss stops at the integral of the coin flip. The precondition it proves is the right
-  side of the tutorial's rule for one query, `ofStateful_lazy`. The triple fails if `vcgen` stops
+  side of the tutorial's rule for one query, `ofHandler_lazy`. The triple fails if `vcgen` stops
   stepping the body: core's `StateT` rules, the `match` on the cache, or the call rule under the
   scoped expectation reading.
-* The theorem and `PFunctor.OpSpec.ofStateful_mono` fold that rule into a lower bound on the
+* The theorem and `PFunctor.OpSpec.ofHandler_mono` fold that rule into a lower bound on the
   probability that two queries at different points agree, which fails if the theorem's run or
   postcondition shape changes.
 * Over a free base monad whose reading is installed with `let`, the theorem and
-  `PFunctor.OpSpec.ofStateful_mono` give the conclusion of `PFunctor.FreeM.wpFold_run_liftM_le`.
+  `PFunctor.OpSpec.ofHandler_mono` give the conclusion of `PFunctor.FreeM.wpFold_run_liftM_le`.
   This fails if the theorem stops accepting a reading that is not an instance.
 -/
 
@@ -68,18 +68,18 @@ noncomputable def lazyRule : OpSpec Oracle (Cache → ℝ≥0∞) := fun i k c =
 
 /-- The triple bounds the spec of the lazy oracle from below at every query. -/
 theorem lazyRule_le (i : ℕ) (k : Bool → Cache → ℝ≥0∞) (c : Cache) :
-    lazyRule i k c ≤ OpSpec.ofStateful lazy i k c := by
-  rw [OpSpec.ofStateful_apply, ← StateT.wp_apply_eq]
+    lazyRule i k c ≤ OpSpec.ofHandler lazy i k c := by
+  rw [OpSpec.ofHandler_apply]
   exact (lazy_triple i k).le_wp c
 
 /- **The expectation of a run, from `vcgen`.** The rule that `vcgen` proves for one query folds,
-through `wp_run_liftM_eq_wpFold_ofStateful` and the monotonicity of the lazy oracle's spec, into a
+through `wp_run_liftM_eq_wpFold` and the monotonicity of the lazy oracle's spec, into a
 lower bound on the probability that two queries at different points agree. The tutorial's
 `wp_run_agree_of_ne` shows that the bound is attained. -/
 example {i j : ℕ} (hij : i ≠ j) :
     2⁻¹ ≤ wp (((agree i j).liftM lazy).run Cache.empty) (fun z => ind z.1) Lean.Order.bot := by
-  rw [wp_run_liftM_eq_wpFold_ofStateful (post := fun r _ => ind r)]
-  refine le_trans ?_ (wpFold_le_wpFold_of_le (OpSpec.ofStateful_mono lazy)
+  rw [wp_run_liftM_eq_wpFold (post := fun r _ => ind r)]
+  refine le_trans ?_ (wpFold_le_wpFold_of_le (OpSpec.ofHandler_mono lazy)
     (fun i k c => lazyRule_le i k c) (agree i j) _ Cache.empty)
   simp only [agree, wpFold_bind, wpFold_lift, wpFold_pure, lazyRule, Cache.empty,
     Function.update_of_ne hij.symm]
@@ -90,7 +90,7 @@ end Expectation
 /-! ## The inequality over a free base monad -/
 
 /- Under the reading `OpSpec.toWPMonad Ψ` of a free base monad, installed locally, the hypothesis
-of `wpFold_run_liftM_le` bounds `OpSpec.ofStateful h` above by `Φ`, and the theorem gives its
+of `wpFold_run_liftM_le` bounds `OpSpec.ofHandler h` above by `Φ`, and the theorem gives its
 conclusion. -/
 example {P Q : PFunctor.{0, 0}} {σ l α : Type} [CompleteLattice l]
     (h : Handler.Stateful (FreeM Q) σ P) {Ψ : OpSpec Q l} (hΨ : Ψ.Monotone)
@@ -99,10 +99,10 @@ example {P Q : PFunctor.{0, 0}} {σ l α : Type} [CompleteLattice l]
     (x : FreeM P α) (post : α → σ → l) (s : σ) :
     wpFold Ψ ((x.liftM h).run s) (fun z => post z.1 z.2) ≤ wpFold Φ x post s := by
   let _ := Ψ.toWPMonad hΨ
-  rw [← OpSpec.toWPMonad_wp Ψ hΨ _ _ Lean.Order.bot, wp_run_liftM_eq_wpFold_ofStateful]
-  refine wpFold_le_wpFold_of_le_of_monotone_left (OpSpec.ofStateful_mono h)
+  rw [← OpSpec.toWPMonad_wp Ψ hΨ _ _ Lean.Order.bot, wp_run_liftM_eq_wpFold]
+  refine wpFold_le_wpFold_of_le_of_monotone_left (OpSpec.ofHandler_mono h)
     (fun a k s => ?_) x post s
-  rw [OpSpec.ofStateful_apply, OpSpec.toWPMonad_wp]
+  rw [OpSpec.ofHandler_apply, StateT.wp_apply_eq, OpSpec.toWPMonad_wp]
   exact hcall a k s
 
 end PolyFunTest.Do.LazyRandomOracle
