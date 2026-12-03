@@ -6,16 +6,19 @@ Authors: Bas Spitters
 module
 
 public import PolyFun.PFunctor.Free.DeriveSig
+public import PolyFun.PFunctor.Free.Quotient
+public import PolyFun.PFunctor.Free.WP.Cost
 
 /-!
-# Codes and `derive_free_sig`
+# Codes, `derive_free_sig`, cost at a vector charge and free monads modulo a theory
 
 `derive_free_sig` runs on two program-tree types with the option `(code := true)`: a tree type
 whose parameters precede the result type, with its bind, and a tree type in `Type 1` with a type
 field, an instance field, a proof field, dependent directions and an operation without fields.
 It also runs on a result type in a universe of its own, on a universe declared by `universe`, on
 instance-implicit, implicit and strict-implicit parameters, and on a type with only a return
-constructor.
+constructor. The last two sections check cost invariance at a vector charge and that a free monad
+modulo an equational theory is a lawful monad by instance inference.
 -/
 
 @[expose] public section
@@ -163,5 +166,34 @@ example : IsEmpty DoneGen.Sig.A := ⟨nofun⟩
 
 /-- The generated equivalence of `Done` with the free monad over its code. -/
 example (α : Type) : Done α ≃ FreeM (Code.interp DoneGen.code) α := DoneGen.equivCode
+
+/-!
+## Cost at a vector charge
+
+Programs related by the relational lift have the same cost under a vector charge in `Bool → ℕ∞`,
+a complete lattice that is not linear. This fails if the cost lemmas come to require a linear
+order.
+-/
+
+/-- A polynomial functor with one operation and two answers. -/
+abbrev coinP : PFunctor.{0, 0} := ⟨PUnit, fun _ => Bool⟩
+
+example {α β : Type} (R : α → β → Prop) (c : coinP.A → Bool → ℕ∞) (x : coinP.FreeM α)
+    (y : coinP.FreeM β) (h : FreeRel coinP R x y) : FreeM.cost c x = FreeM.cost c y :=
+  h.cost_eq c
+
+/-!
+## Free monads modulo a theory
+
+Instance inference finds that `QFreeM T` is a lawful monad, with the polynomial, equation and
+value universes pairwise distinct. This fails if `QFreeM.instLawfulMonad` is no longer an instance
+that other modules can find, or if it ties these universes together.
+-/
+
+universe uP uQ uE uV
+
+example {P : PFunctor.{uP, uQ}} (T : EqTheory.{uP, uQ, uE} P) :
+    LawfulMonad (QFreeM.{uP, uQ, uV, uE} T) :=
+  inferInstance
 
 end PolyFunTest.FreeCodes

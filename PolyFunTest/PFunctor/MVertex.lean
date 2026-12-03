@@ -11,7 +11,8 @@ public import PolyFun.PFunctor.M.Vertex
 # Regression tests for finite M-type vertices
 
 These examples exercise lens mapping and vertex transport at independent position/direction
-universes, and the `simp` rules that compose and cancel vertex transports.
+universes, the `simp` rules that compose and cancel vertex transports, and the `simp` rules for
+splitting a vertex and pulling it back along a lens.
 -/
 
 @[expose] public section
@@ -54,6 +55,40 @@ example (P : PFunctor.{uA, uB}) (Q : PFunctor.{uA₂, uB₂})
         (M.Vertex.pullMapLens g (M.mapLens f tree)
           (M.Vertex.castEquiv (M.mapLens_comp g f tree) vertex)) :=
   M.Vertex.pullMapLens_comp g f tree vertex
+
+/-!
+## Splitting and pulling back under `simp`
+
+`simp` alone recombines a split vertex, pushes a transport through a child, and reads the depth
+and the identity case of `pullMapLens`. Each example first checks that `simp` fails without the
+lemma it needs, then closes the goal. `subtree_pullMapLens` needs no example here, because a
+`simp_all` proof in `PolyFun/PFunctor/Cofree/Polynomial.lean` depends on its attribute.
+-/
+
+example (P : PFunctor.{uA, uB}) {tree : M P} (n : ℕ) (vertex : M.Vertex tree) :
+    M.Vertex.append (M.Vertex.splitAt n vertex).1 (M.Vertex.splitAt n vertex).2 = vertex := by
+  fail_if_success simp [-M.Vertex.append_splitAt]
+  simp
+
+example (P : PFunctor.{uA, uB}) {tree tree' : M P} (h : tree = tree')
+    (direction : P.B (M.head tree)) (next : M.Vertex (M.children tree direction)) :
+    M.Vertex.castEquiv h (.child direction next) =
+      .child (M.castDirection h direction)
+        (M.Vertex.castEquiv (M.children_castDirection h direction) next) := by
+  fail_if_success simp [-M.Vertex.castEquiv_child]
+  simp
+
+example (P : PFunctor.{uA, uB}) (Q : PFunctor.{uA₂, uB₂}) (l : Lens P Q) (tree : M P)
+    (vertex : M.Vertex (M.mapLens l tree)) :
+    (M.Vertex.pullMapLens l tree vertex).depth = vertex.depth := by
+  fail_if_success simp [-M.Vertex.depth_pullMapLens]
+  simp
+
+example (P : PFunctor.{uA, uB}) (tree : M P) (vertex : M.Vertex (M.mapLens (Lens.id P) tree)) :
+    M.Vertex.pullMapLens (Lens.id P) tree vertex =
+      M.Vertex.castEquiv (M.mapLens_id tree) vertex := by
+  fail_if_success simp [-M.Vertex.pullMapLens_id]
+  simp
 
 end MVertexTest
 end PFunctor

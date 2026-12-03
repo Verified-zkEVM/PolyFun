@@ -12,8 +12,10 @@ import ToCslib.MeasureTheory.Measure.Option
 /-!
 # Optional outcomes and discrete words
 
-Regression tests for the `dropNone` and `withFailure` measures, measurable equivalences extended
-to `Option`, and the discrete instances on `BitVec`.
+`simp` evaluates `dropNone` on Dirac measures and after `withFailure`, and applies a measurable
+equivalence extended to `Option`; these examples fail if `simp` can no longer do so. Inference
+finds the discrete σ-algebra on a product of bit vectors, which needs ToCslib's `Finite` instance
+for `BitVec`.
 -/
 
 open MeasureTheory

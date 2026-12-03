@@ -17,7 +17,10 @@ public import PolyFun.Realizability.Quantitative.Reference
 The cost-free fixture builds the complete explicit polynomial model. Its zero size function also
 makes every bidirectional structural encoding-size certificate immediate. A second fixture, whose
 every represented value has encoded size one, carries structural certificates with nonzero sizes
-and an output-size recovery, and no zero polynomial certifies its nonzero returned payload.
+and an output-size recovery, and no zero polynomial certifies its nonzero returned payload. The
+fixtures are inhabitation witnesses: they fail to elaborate if a class gains a field that these
+backends cannot satisfy. `no_zero_output_recovery` fails if an output-size recovery stops bounding
+the returned size.
 -/
 
 public section
