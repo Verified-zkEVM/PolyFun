@@ -31,12 +31,12 @@ back. An invariant on loop states, relative to the input, holds of `start input`
 iteration, and bounds the size of a loop state by a polynomial in the size of the input. A measure
 decreases along every iteration and is polynomial in the input at `start input`. Both facts are
 stated on the program `body` that the body's run implements.
-`DynComputation.Implements.post_of_reachableUnder`, in the machine file, carries them to the
-states that the machine reaches. The invariant is what keeps a loop state from growing across
-iterations, which bounds on each iteration alone do not control. The loop then
-returns within `(measure (start input) + 1) * (r + 1)` rounds, where `r` bounds the rounds of the
-body at the loop states of the invariant, and its space is the largest size of a state that the
-loop reaches.
+`DynComputation.Implements.post_of_reachableUnder`, in
+`PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean`, carries them to the states that the machine
+reaches. The invariant is what keeps a loop state from growing across iterations, which bounds on
+each iteration alone do not control. The loop then returns within
+`(measure (start input) + 1) * (r + 1)` rounds, where `r` bounds the rounds of the body at the loop
+states of the invariant, and its space is the largest size of a state that the loop reaches.
 
 ## Main definitions
 

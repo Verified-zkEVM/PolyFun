@@ -7,7 +7,6 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
-public import PolyFun.PFunctor.Free.WP
 
 /-!
 # Loops of a returning computation
@@ -42,9 +41,6 @@ a state the body reaches from a loop state of the invariant (`exists_of_reachabl
   each iteration bound the loop's rounds.
 * `PFunctor.DynSystem.DynComputation.exists_of_reachableUnder_loop`: the loop reaches only states
   that the body reaches from loop states of an invariant.
-* `PFunctor.DynSystem.DynComputation.Implements.post_of_reachableUnder`: a machine's returns at
-  reachable states satisfy every postcondition of all the allowed returns of the program it
-  implements.
 -/
 
 @[expose] public section
@@ -163,50 +159,6 @@ theorem Implements.loop (tick : p.A) {B : DynComputation.{u} p σ (σ ⊕ β)}
         · rw [dest_behavior_view, view_loop_of_query hview]; rfl
         · exact FreeM.dest_toResumption_liftBind position _
   · exact ⟨B.init input, body input, hB input, rfl, congrArg _ (hprogram input)⟩
-
-/-! ## Returns along allowed answers -/
-
-/-- Let `M` implement `program`. A value that `M` returns at a state it reaches from the initial
-state of `input` along allowed answers satisfies every postcondition that holds of all the returns
-of `program input` along those answers. This turns a statement about a program's returns into one
-about the machine's reachable states, such as the hypotheses of `resolvesInUnder_loop`. -/
-theorem Implements.post_of_reachableUnder {α : Type*} {M : DynComputation.{u} p α β}
-    {program : α → FreeM p β} (h : M.Implements program)
-    {allows : ∀ position, p.B position → Prop} {post : β → Prop} {input : α}
-    (hpost : FreeM.wpFold (OpSpec.demonicUnder allows) (program input) post)
-    {reached : M.State} {value : β} (hreach : M.ReachableUnder allows (M.init input) reached)
-    (hview : M.view reached = Sum.inl value) : post value := by
-  suffices ∀ source target, M.ReachableUnder allows source target →
-      ∀ residual : FreeM p β, M.toDynSystem.behavior source = FreeM.toResumption residual →
-        FreeM.wpFold (OpSpec.demonicUnder allows) residual post →
-          M.view target = Sum.inl value → post value from
-    this _ _ hreach _ (h input) hpost hview
-  intro source target hreach
-  induction hreach with
-  | refl =>
-      intro residual hsem hpost hview
-      cases residual with
-      | pure result =>
-          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
-          cases hview
-          exact hpost
-      | liftBind position rest =>
-          obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
-          rw [hquery] at hview
-          cases hview
-  | step hquery direction hallows _ ih =>
-      intro residual hsem hpost hview
-      cases residual with
-      | pure result =>
-          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hquery
-          cases hquery
-      | liftBind position rest =>
-          obtain ⟨successor, hquery', hrest⟩ :=
-            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
-          rw [hquery'] at hquery
-          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hquery)
-          cases eq_of_heq hsuccessor
-          exact ih (rest direction) (hrest direction) (hpost direction hallows) hview
 
 /-! ## Allowed runs of a loop -/
 
