@@ -267,6 +267,40 @@ three admissibility proofs — for `init`, `head`, and partial `update?`. Constr
 `IsRealizableWithin.isTotalRollBound` extracts a bound on the *program*'s query
 depth from the machine, and `IsRealizableWithin.isRealizableBy` drops the budget.
 
+## Polynomial Runs
+
+A `Realization` bounds one step. A machine-level class also needs the number of steps and the size
+of the state, both as functions of the input. `PolyRun C bd allows` (in
+[`Realizability/PolyRun`](../../PolyFun/Realizability/PolyRun.lean)) is a realization with:
+
+```lean
+structure PolyRun (C) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] (bd) (allows)
+    extends Realization C bd where
+  rounds : α → ℕ
+  resolves : ∀ input, machine.ResolvesInUnder allows (rounds input) (machine.init input)
+  rounds_poly : IsPolyBounded bd.input rounds
+  space : α → ℕ
+  space_le : ∀ input s, machine.ReachableUnder allows (machine.init input) s →
+    HasSize.size state s ≤ space input
+  space_poly : IsPolyBounded bd.input space
+```
+
+`HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
+`f x ≤ c * (size a x + 1) ^ d`. The rounds bound excludes a loop of exponentially many free steps,
+and the space bound excludes a value that doubles each round, which per-step admissibility allows.
+Every step of a `DynComputation` returns or exposes a query, so work between queries happens
+inside an admissible step map, or as a query to a summand with a trivial answer (a silent step),
+which counts as a round. The answer relation `allows` limits the runs a bound must cover. When
+`allows` admits no answer at some query, the bounds hold vacuously beyond it, so a machine-level
+theorem takes `allows` from a handler whose answers always exist.
+
+A `PolyRun` is the certificate that machine-level adequacy consumes. In
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` states that a polynomial run
+at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn`;
+`PolyRun.isOraclePPTOn` states the oracle form, for runs that draw fair bits and read a bounded
+prefix of each reply; and `IsOraclePPTOn.exists_polyRun` states the converse. These statements are
+open: they are stated with `sorry`.
+
 ## Quantitative Realizability
 
 `QuantitativeStepClass C` retains executable evidence without declaring a

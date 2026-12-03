@@ -527,6 +527,7 @@ public import PolyFun.Realizability.DynSystem
 public import PolyFun.Realizability.DynSystemClosure
 public import PolyFun.Realizability.Instances
 public import PolyFun.Realizability.Machine
+public import PolyFun.Realizability.PolyRun
 public import PolyFun.Realizability.Quantitative
 public import PolyFun.Realizability.Quantitative.BoundedClosure
 public import PolyFun.Realizability.Quantitative.Carry

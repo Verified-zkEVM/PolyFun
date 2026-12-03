@@ -522,6 +522,18 @@ independently of the program, and prove growth separately.
 `Budgeted c B α` is the subtype of free programs within budget `B`. Graded by `Multiplicative ω`,
 it is a `GradedMonad`: `gbind` adds budgets.
 
+## From charges to machine classes
+
+A charge bound says how much a program spends on its requests, not that a machine runs it in
+polynomial time: `fun a => pure (f a)` has charge `0` for every `f`. Membership in a machine class
+needs a machine whose steps are admissible, whose runs take polynomially many rounds and whose state
+stays polynomially small. That certificate is `PolyRun` (see
+[realizability](realizability.md#polynomial-runs)). A machine that implements a program takes one
+round per request on the corresponding path, so a charge bound under the unit charge bounds its
+rounds. The machine-level adequacy statements, from a `PolyRun` to
+cslib-frontier's `IsPPTOn` and `IsOraclePPTOn`, are in
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md) and are open.
+
 ## Other models
 
 The other models of computation reduce to free programs: resumptions, machines and interaction
