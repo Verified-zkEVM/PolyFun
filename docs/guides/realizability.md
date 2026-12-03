@@ -1017,7 +1017,8 @@ alone does not establish strict PPT.
   exposes, so even the identity lens's pullback performs an equality test on
   positions. Admissibility of a lens is a genuine hypothesis about the class,
   satisfiable by every realistic one but not derivable from the mixins. It is also
-  why `wrap` needs the hypothesis and `seqComp` does not.
+  why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` performs
+  the same test in its own transition, and takes `(Lens.id p).IsAdmissible` for it.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.

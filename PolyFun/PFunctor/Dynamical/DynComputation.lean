@@ -43,6 +43,8 @@ keeps the input in a second state component and pairs it with the result. It den
 * `PFunctor.DynSystem.DynComputation.Implements`: the computation denotes a given family of
   free programs.
 * `PFunctor.DynSystem.DynComputation.withInput`: return the input alongside the result.
+* `PFunctor.DynSystem.DynComputation.call`: one call computed from the input, then a result
+  computed from the input and the answer.
 
 ## Main statements
 
@@ -55,6 +57,9 @@ keeps the input in a second state component and pairs it with the result. It den
 * `PFunctor.DynSystem.DynComputation.implements_of_isSimulation`: a synchronized simulation
   from the computation to `ofFreeM program` that relates the initial states proves
   `Implements program`.
+* `PFunctor.DynSystem.DynComputation.implements_ofFn`,
+  `PFunctor.DynSystem.DynComputation.implements_call`: the programs that `ofFn` and `call`
+  implement.
 -/
 
 @[expose] public section
@@ -949,6 +954,13 @@ theorem Implements.seqComp {γ : Type uγ}
     _ = FreeM.toResumption (FreeM.bind (program₁ input) program₂) :=
       (FreeM.toResumption_bind (program₁ input) program₂).symm
 
+/-- The immediately returning machine of `f` implements the programs that return `f input`. -/
+theorem implements_ofFn (f : α → β) :
+    (ofFn (p := p) f).Implements fun input ↦ FreeM.pure (f input) := by
+  intro input
+  rw [denote_ofFn]
+  rfl
+
 @[simp] theorem implements_ofFreeM (program : α → FreeM p β) :
     Implements (ofFreeM program) program :=
   denote_ofFreeM program
@@ -1059,6 +1071,49 @@ theorem Implements.withInput {M : DynComputation.{u} p α β} {program : α → 
     M.withInput.Implements fun input ↦ FreeM.map (fun value ↦ (value, input)) (program input) := by
   intro input
   rw [denote_withInput, h input, FreeM.toResumption_map]
+
+/-! ## A single call -/
+
+/-- Make the call `query input`, then return `answer input direction` at the answer `direction`.
+The state before the call holds the input, and the state after it holds the result. -/
+@[implicit_reducible]
+def call (query : α → p.A) (answer : (input : α) → p.B (query input) → β) :
+    DynComputation.{max uα uβ} p α β :=
+  ofStep (S := α ⊕ β)
+    (Sum.elim
+      (fun input ↦ Sum.inr ⟨query input, fun direction ↦ Sum.inr (answer input direction)⟩)
+      Sum.inl)
+    Sum.inl
+
+@[simp] theorem call_state (query : α → p.A) (answer : (input : α) → p.B (query input) → β) :
+    (call query answer).State = (α ⊕ β) := rfl
+
+@[simp] theorem call_init (query : α → p.A) (answer : (input : α) → p.B (query input) → β)
+    (input : α) : (call query answer).init input = Sum.inl input := rfl
+
+@[simp] theorem view_call_inl (query : α → p.A) (answer : (input : α) → p.B (query input) → β)
+    (input : α) :
+    (call query answer).view (Sum.inl input) =
+      Sum.inr ⟨query input, fun direction ↦ Sum.inr (answer input direction)⟩ :=
+  view_ofStep _ _ _
+
+@[simp] theorem view_call_inr (query : α → p.A) (answer : (input : α) → p.B (query input) → β)
+    (value : β) : (call query answer).view (Sum.inr value) = Sum.inl value :=
+  view_ofStep _ _ _
+
+/-- The call machine implements the program that makes the call and returns the answer map's
+value. -/
+theorem implements_call (query : α → p.A) (answer : (input : α) → p.B (query input) → β) :
+    (call query answer).Implements fun input ↦
+      (FreeM.lift (query input)).bind fun direction ↦ FreeM.pure (answer input direction) := by
+  have hreturn : ∀ value, (call query answer).toDynSystem.behavior (Sum.inr value) =
+      Resumption.pure value := fun value ↦
+    Resumption.eq_of_dest_eq (by rw [dest_behavior_view, view_call_inr, Resumption.dest_pure]; rfl)
+  intro input
+  apply Resumption.eq_of_dest_eq
+  rw [dest_denote, call_init, view_call_inl, FreeM.dest_toResumption_lift_bind]
+  simp only [Sum.map_inr]
+  exact congrArg Sum.inr (Sigma.ext rfl (heq_of_eq (funext fun direction ↦ hreturn _)))
 
 end DynComputation
 

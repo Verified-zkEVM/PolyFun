@@ -168,21 +168,6 @@ theorem resolvesInUnder_of_traceLength_le (R : QuantitativeRealization Q bd)
         simpa [QuantitativeRealization.ExecutionTrace.length] using
           length_le (.query hview direction trace) ⟨hAllows, htrace⟩
 
-/-! ## Initialization replacement -/
-
-omit [DecidableEq p.A] in
-/-- Replacing only a computation's initialization leaves relation-restricted resolution from an
-already selected state unchanged. -/
-theorem resolvesInUnder_setInit_iff (M : DynComputation.{u} p A B)
-    (allows : ∀ position, p.B position → Prop) {D : Type u} (init : D → M.State) (k : ℕ)
-    (state : M.State) :
-    (M.setInit init).ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state := by
-  induction k generalizing state with
-  | zero => simp [resolvesInUnder_zero]
-  | succ k ih =>
-    rcases hview : M.view state with value | ⟨position, next⟩ <;>
-      simp [ResolvesInUnder, hview, ih]
-
 /-! ## Input precomposition -/
 
 section Precomp
@@ -416,17 +401,6 @@ returned value and keeps the visible query-answer steps in bijection. -/
   induction trace <;> simp [toMapResult, length, *]
 
 end QuantitativeRealization.ExecutionTrace
-
-omit [DecidableEq p.A] in
-/-- Mapping returned values preserves relation-restricted resolution exactly.
-
-The equivalence holds at each budget `k` separately, so it rewrites in either direction without a
-monotonicity step; `resolvesInUnder_setInit_iff` is the analogue for initialization replacement. -/
-theorem resolvesInUnder_mapResult_iff (M : DynComputation.{u} p A B)
-    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State) :
-    (M.mapResult f).ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state := by
-  induction k generalizing state <;>
-    rcases hview : M.view state with value | ⟨position, next⟩ <;> simp [ResolvesInUnder, *]
 
 /-- An explicit pathwise account of the backend overhead introduced by result postcomposition.
 

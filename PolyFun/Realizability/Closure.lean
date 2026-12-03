@@ -12,14 +12,25 @@ public import PolyFun.Realizability.Basic
 
 Realizability is closed under the operations that leave a machine's dynamics
 intact or reindex them by an admissible map, and it transports along refinements
-of the ambient step class. Each theorem asks of the class exactly the structure
-its construction consumes. Budget monotonicity and the bridge from the bounded to the
-unbounded predicate are in `PolyFun.Realizability.Basic`.
+of the ambient step class. A public realization witnesses each closure theorem, such as
+`Realization.seqComp` for sequential composition, so that later certificates can extend it.
+Each asks of the class exactly the structure its construction consumes. Budget monotonicity and
+the bridge from the bounded to the unbounded predicate are in `PolyFun.Realizability.Basic`.
 
 ## Main definitions
 
 * `PFunctor.Lens.IsAdmissible`: the position map and the flattened answer pullback of a lens
   are `C`-morphisms.
+* `PFunctor.DynSystem.DynComputation.Realization.ofFn`,
+  `PFunctor.DynSystem.DynComputation.Realization.precomp`,
+  `PFunctor.DynSystem.DynComputation.Realization.mapResult`,
+  `PFunctor.DynSystem.DynComputation.Realization.seqComp`,
+  `PFunctor.DynSystem.DynComputation.Realization.wrap`,
+  `PFunctor.DynSystem.DynComputation.Realization.mapRefines`: the realizations behind the
+  closure theorems.
+* `PFunctor.DynSystem.DynComputation.Realization.call`: the realization of a single call, on
+  `DynComputation.call`. Its state is the input or the result. Needs `IsDistributive` and the
+  tag test of `Lens.id`, as a `Lens.IsAdmissible` hypothesis.
 
 ## Main statements
 
@@ -43,6 +54,8 @@ unbounded predicate are in `PolyFun.Realizability.Basic`.
 * `PFunctor.DynSystem.DynComputation.IsRealizableBy.mono` and
   `PFunctor.DynSystem.DynComputation.IsRealizableWithin.mono'`: transport along a
   `StepClass.Refines`.
+* `PFunctor.DynSystem.DynComputation.isRealizableBy_call`: a single call followed by an
+  admissible answer map is realizable.
 
 ## Implementation notes
 
@@ -58,10 +71,12 @@ consequence of `update?` being partial: each phase's own transition already retu
 rather than performing it. With the total `updateFlat` no uniform equation holds and
 an equality-test axiom would be forced; see `PolyFun.Realizability.Machine`.
 
-Interface transport is the one place a tag test does surface, because pulling an
+A tag test surfaces where a machine's own transition compares an answer against the
+position it exposes. Interface transport is one such place, because pulling an
 answer back along a lens must compare it against the position the lens exposes.
 That is why `wrap` takes a `Lens.IsAdmissible` hypothesis while `seqComp` takes
-none.
+none. `Realization.call` is the other: its transition performs the comparison itself, and
+it states the test as `(Lens.id p).IsAdmissible`.
 -/
 
 @[expose] public section
@@ -78,19 +93,23 @@ variable {p : PFunctor.{u, u}} {α β : Type u}
 
 /-! ## Immediately returning programs -/
 
-/-- An admissible returning map gives an immediately returning realization.
-The machine uses the result type as its state type. It initializes to the result, returns it
+/-- The admissible realization of an immediately returning program. The machine `ofFn f` uses the
+result type as its state type, represented by `bd.out`. It initializes to the result, returns it
 through the left injection at `head`, and gives `none` at every input to `update?`. -/
+@[simps machine state]
+def Realization.ofFn {f : α → β} (hf : C.Hom bd.input bd.out f) : Realization C bd where
+  machine := DynComputation.ofFn (p := p) f
+  state := bd.out
+  init_mem := hf
+  head_mem := StepClass.HasSum.inl_mem bd.out bd.pos
+  update_mem := (StepClass.HasOption.none_mem (bd.stateIdx bd.out) bd.out).congr fun step =>
+    (update?_of_view_return (DynComputation.ofFn (p := p) f) (view_ofFn f step.1) step.2).symm
+
+/-- An admissible returning map gives an immediately returning realization,
+`Realization.ofFn`. -/
 theorem isRealizableBy_ofFn {f : α → β} (hf : C.Hom bd.input bd.out f) :
-    IsRealizableBy C bd (fun input => FreeM.pure (f input)) := by
-  refine ⟨⟨ofFn (p := p) f, bd.out, hf, StepClass.HasSum.inl_mem bd.out bd.pos, ?_⟩,
-    ?_⟩
-  · refine (StepClass.HasOption.none_mem (bd.stateIdx bd.out) bd.out).congr ?_
-    intro step
-    exact (update?_of_view_return (ofFn (p := p) f) (view_ofFn f step.1) step.2).symm
-  · intro input
-    rw [denote_ofFn]
-    simp
+    IsRealizableBy C bd (fun input => FreeM.pure (f input)) :=
+  ⟨Realization.ofFn hf, implements_ofFn f⟩
 
 /-- A constant program is realizable whenever the constant is: the special case
 of `isRealizableBy_ofFn` at a constant returning map. -/
@@ -101,17 +120,26 @@ theorem isRealizableBy_pure {value : β}
 
 /-! ## Input precomposition -/
 
-/-- Input precomposition along an admissible map. The realizing machine is the
-original one with its initialization precomposed with `f`. Its readout and transition maps, and
-hence their admissibility proofs, are shared definitionally. -/
+/-- The admissible realization of input precomposition along an admissible map. The machine is
+the original one with its initialization precomposed with `f`. Its state representation, its
+readout and transition maps, and hence their admissibility proofs, are shared definitionally. -/
+@[simps machine state]
+def Realization.precomp (R : Realization C bd) {γ : Type u} {inputRep : C.Str γ} {f : γ → α}
+    (hf : C.Hom inputRep bd.input f) : Realization C (bd.withInput inputRep) where
+  machine := R.machine.contramapInput f
+  state := R.state
+  init_mem := by
+    change C.Hom inputRep R.state (R.machine.init ∘ f)
+    exact C.comp_mem hf R.init_mem
+  head_mem := R.head_mem
+  update_mem := R.update_mem
+
+/-- Input precomposition along an admissible map, realized by `Realization.precomp`. -/
 theorem IsRealizableBy.precomp {γ : Type u} {inputRep : C.Str γ} {f : γ → α}
     (h : IsRealizableBy C bd program) (hf : C.Hom inputRep bd.input f) :
     IsRealizableBy C (bd.withInput inputRep) fun input => program (f input) := by
   obtain ⟨R, hR⟩ := h
-  refine ⟨⟨R.machine.contramapInput f, R.state, ?_, R.head_mem, R.update_mem⟩,
-    hR.contramapInput f⟩
-  change C.Hom inputRep R.state (R.machine.init ∘ f)
-  exact C.comp_mem hf R.init_mem
+  exact ⟨R.precomp hf, hR.contramapInput f⟩
 
 /-- Input precomposition preserves the query budget: reindexing inputs performs
 no queries of its own. -/
@@ -121,30 +149,34 @@ theorem IsRealizableWithin.precomp {γ : Type u} {inputRep : C.Str γ} {f : γ �
     IsRealizableWithin C (bd.withInput inputRep) (fun input => program (f input)) k := by
   obtain ⟨R, hR⟩ := h
   rw [implementsWithin_iff_implements_and_bound] at hR
-  refine ⟨⟨R.machine.contramapInput f, R.state, ?_, R.head_mem, R.update_mem⟩, ?_⟩
-  · change C.Hom inputRep R.state (R.machine.init ∘ f)
-    exact C.comp_mem hf R.init_mem
-  · rw [implementsWithin_iff_implements_and_bound]
-    exact ⟨hR.1.contramapInput f, fun input => hR.2 (f input)⟩
+  refine ⟨R.precomp hf, ?_⟩
+  rw [implementsWithin_iff_implements_and_bound]
+  exact ⟨hR.1.contramapInput f, fun input => hR.2 (f input)⟩
 
 /-! ## Result postcomposition -/
 
-/-- Postcomposition on results along an admissible map. The realizing machine is
-the original one with its readout postcomposed, which acts on the one-step
-readout `β ⊕ p.A` by `Sum.map` and leaves the flattened transition alone. -/
+/-- The admissible realization of postcomposition on results along an admissible map. The
+machine is the original one with its readout postcomposed, which acts on the one-step readout
+`β ⊕ p.A` by `Sum.map` and leaves the flattened transition alone. The state representation is
+shared. -/
+@[simps machine state]
+def Realization.mapResult (R : Realization C bd) {γ : Type u} {outRep : C.Str γ} {g : β → γ}
+    (hg : C.Hom bd.out outRep g) : Realization C (bd.withOut outRep) where
+  machine := R.machine.mapResult g
+  state := R.state
+  init_mem := R.init_mem
+  head_mem := (C.comp_mem R.head_mem
+      (StepClass.HasSum.map_mem hg (C.id_mem bd.pos))).congr fun state =>
+    (head_mapResult R.machine g state).symm
+  update_mem := R.update_mem.congr fun step => (update?_mapResult R.machine g step).symm
+
+/-- Postcomposition on results along an admissible map, realized by `Realization.mapResult`. -/
 theorem IsRealizableBy.mapResult {γ : Type u} {outRep : C.Str γ} {g : β → γ}
     (h : IsRealizableBy C bd program) (hg : C.Hom bd.out outRep g) :
     IsRealizableBy C (bd.withOut outRep)
       fun input => FreeM.map g (program input) := by
   obtain ⟨R, hR⟩ := h
-  refine ⟨⟨R.machine.mapResult g, R.state, R.init_mem, ?_, ?_⟩, hR.mapResult g⟩
-  · refine (C.comp_mem R.head_mem
-      (StepClass.HasSum.map_mem hg (C.id_mem bd.pos))).congr ?_
-    intro state
-    exact (head_mapResult R.machine g state).symm
-  · refine R.update_mem.congr ?_
-    intro step
-    exact (update?_mapResult R.machine g step).symm
+  exact ⟨R.mapResult hg, hR.mapResult g⟩
 
 /-- Postcomposition on results preserves the query budget: mapping a returned
 value performs no queries of its own. -/
@@ -155,17 +187,10 @@ theorem IsRealizableWithin.mapResult {γ : Type u} {outRep : C.Str γ} {g : β �
       (fun input => FreeM.map g (program input)) k := by
   obtain ⟨R, hR⟩ := h
   rw [implementsWithin_iff_implements_and_bound] at hR
-  refine ⟨⟨R.machine.mapResult g, R.state, R.init_mem, ?_, ?_⟩, ?_⟩
-  · refine (C.comp_mem R.head_mem
-      (StepClass.HasSum.map_mem hg (C.id_mem bd.pos))).congr ?_
-    intro state
-    exact (head_mapResult R.machine g state).symm
-  · refine R.update_mem.congr ?_
-    intro step
-    exact (update?_mapResult R.machine g step).symm
-  · rw [implementsWithin_iff_implements_and_bound]
-    refine ⟨hR.1.mapResult g, fun input => ?_⟩
-    exact (FreeM.isRollBound_map_iff (program input) g k _ _).mpr (hR.2 input)
+  refine ⟨R.mapResult hg, ?_⟩
+  rw [implementsWithin_iff_implements_and_bound]
+  refine ⟨hR.1.mapResult g, fun input => ?_⟩
+  exact (FreeM.isRollBound_map_iff (program input) g k _ _).mpr (hR.2 input)
 
 /-! ## Sequential composition -/
 
@@ -180,7 +205,8 @@ The state is the coproduct of the two phases' states. The readout needs only
 `comp_mem`, `elim_mem`, and `inr_mem`, and no products. The partial transition
 is where distributivity enters, twice: once to split on the state summand, once to
 split on the first phase's readout while retaining the answer index. -/
-private def seqCompRealization (R₁ : Realization C bd)
+@[simps machine state]
+def Realization.seqComp (R₁ : Realization C bd)
     (R₂ : Realization C (bd.mid outRep)) :
     Realization C (bd.withOut outRep) where
   machine := R₁.machine.seqComp R₂.machine
@@ -246,7 +272,8 @@ private def seqCompRealization (R₁ : Realization C bd)
         exact (update?_seqComp_inr R₁.machine R₂.machine state₂ index).symm
 
 /-- **Closure under `bind`.** A realization of the first phase and a realization of
-the second compose into a realization of their sequential composition.
+the second compose into a realization of their sequential composition,
+`Realization.seqComp`.
 
 The middle boundary is `bd.mid outRep`: the second phase reads the first's results
 and shares its interface. Distributivity is what the composite transition needs,
@@ -257,7 +284,7 @@ theorem IsRealizableBy.seqComp (h₁ : IsRealizableBy C bd program₁)
       fun input => FreeM.bind (program₁ input) program₂ := by
   obtain ⟨R₁, hR₁⟩ := h₁
   obtain ⟨R₂, hR₂⟩ := h₂
-  exact ⟨seqCompRealization R₁ R₂, hR₁.seqComp hR₂⟩
+  exact ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
 
 /-- Sequential composition of bounded realizations, with additive budgets. The
 query budget is exactly the one the underlying `ImplementsWithin.seqComp`
@@ -269,7 +296,7 @@ theorem IsRealizableWithin.seqComp {k₁ k₂ : ℕ}
       (fun input => FreeM.bind (program₁ input) program₂) (k₁ + k₂) := by
   obtain ⟨R₁, hR₁⟩ := h₁
   obtain ⟨R₂, hR₂⟩ := h₂
-  exact ⟨seqCompRealization R₁ R₂, hR₁.seqComp hR₂⟩
+  exact ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
 
 end SeqComp
 
@@ -306,24 +333,24 @@ structure _root_.PFunctor.Lens.IsAdmissible (C : StepClass.{u, v}) [C.HasProd]
   onPull : C.Hom (StepClass.HasProd.prod bd.head idxRep)
     (StepClass.HasOption.option bd.idx) (lens.pullHeadIdx β)
 
-/-- Interface transport along an admissible lens. The readout is post-composed
-with the lens's position map; the transition pulls an answer back along the lens
-before feeding it to the underlying computation.
+/-- The admissible realization of interface transport along an admissible lens. The readout is
+post-composed with the lens's position map; the transition pulls an answer back along the lens
+before feeding it to the underlying computation. The state representation is shared.
 
 The resolved case needs no constant-map axiom: `pullHeadIdx` returns `none` at a
 resolved readout, and the underlying `update?` is `none` there anyway. -/
-theorem IsRealizableBy.wrap {lens : Lens p q}
-    (hlens : lens.IsAdmissible C bd posRep idxRep)
-    (h : IsRealizableBy C bd program) :
-    IsRealizableBy C (bd.withInterface posRep idxRep)
-      fun input => (program input).mapLens lens := by
-  obtain ⟨R, hR⟩ := h
-  refine ⟨⟨R.machine.wrap lens, R.state, R.init_mem, ?_, ?_⟩, hR.wrap lens⟩
-  · refine (C.comp_mem R.head_mem
-      (S.map_mem (C.id_mem bd.out) hlens.onPos)).congr ?_
-    intro state
-    exact (head_wrap R.machine lens state).symm
-  · refine (C.comp_mem
+@[simps machine state]
+def Realization.wrap (R : Realization C bd) {posRep : C.Str q.A} {idxRep : C.Str q.Idx}
+    {lens : Lens p q} (hlens : lens.IsAdmissible C bd posRep idxRep) :
+    Realization C (bd.withInterface posRep idxRep) where
+  machine := R.machine.wrap lens
+  state := R.state
+  init_mem := R.init_mem
+  head_mem := (C.comp_mem R.head_mem
+      (S.map_mem (C.id_mem bd.out) hlens.onPos)).congr fun state =>
+    (head_wrap R.machine lens state).symm
+  update_mem := by
+    refine (C.comp_mem
       (P.withInput_mem (C.comp_mem (P.pairRight_mem R.head_mem) hlens.onPull))
       (StepClass.HasOption.obindCtx_mem
         (C.comp_mem
@@ -336,6 +363,15 @@ theorem IsRealizableBy.wrap {lens : Lens p q}
     obtain ⟨state, index⟩ := x
     obtain ⟨iposition, idirection⟩ := index
     exact (update?_wrap R.machine lens state iposition idirection).symm
+
+/-- Interface transport along an admissible lens, realized by `Realization.wrap`. -/
+theorem IsRealizableBy.wrap {lens : Lens p q}
+    (hlens : lens.IsAdmissible C bd posRep idxRep)
+    (h : IsRealizableBy C bd program) :
+    IsRealizableBy C (bd.withInterface posRep idxRep)
+      fun input => (program input).mapLens lens := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨R.wrap hlens, hR.wrap lens⟩
 
 /-- Interface transport preserves the query budget: a lens relabels positions and
 reindexes directions, leaving the branching structure alone. -/
@@ -354,31 +390,106 @@ theorem IsRealizableWithin.wrap {lens : Lens p q} {k : ℕ}
 
 end Wrap
 
+/-! ## A single call -/
+
+section Call
+
+variable [C.IsDistributive] {query : α → p.A} {answer : α × p.Idx → β}
+
+/-- The admissible realization of a single call: the machine `DynComputation.call` makes the call
+`query input` and returns `answer (input, index)` at the answer `index`. Its state is the input
+before the call and the result after it, represented by `S.sum bd.input bd.out`.
+
+The transition checks that an answer is tagged with the position of the call. That tag test is
+the pullback of the identity lens, so the hypothesis is that the identity lens is
+`Lens.IsAdmissible`; the mixins do not provide it. Distributivity lets the transition dispatch
+on the state while it retains the answer index. -/
+@[simps machine state]
+def Realization.call (hquery : C.Hom bd.input bd.pos query)
+    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) : Realization C bd where
+  machine :=
+    DynComputation.call query fun input direction ↦ answer (input, ⟨query input, direction⟩)
+  state := S.sum bd.input bd.out
+  init_mem := S.inl_mem bd.input bd.out
+  head_mem := by
+    refine (S.elim_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos))
+      (S.inl_mem bd.out bd.pos)).congr ?_
+    intro state
+    cases state <;> simp [head_eq_sumMap_view]
+  update_mem := by
+    -- Before the call: check the tag against the call, then return the answer map's value.
+    have hguard : C.Hom (P.prod bd.input bd.idx) (P.prod (O.option bd.idx) bd.input)
+        fun x ↦ ((Lens.id p).pullHeadIdx β (Sum.inr (query x.1), x.2), x.1) :=
+      (P.pair_mem (C.comp_mem (P.pairRight_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos)))
+        htag.onPull) (P.fst_mem bd.input bd.idx)).congr fun _ ↦ rfl
+    have hreturn : C.Hom (P.prod bd.idx bd.input) (S.sum bd.input bd.out)
+        fun y ↦ Sum.inr (answer (y.2, y.1)) :=
+      (C.comp_mem (P.swap_mem bd.idx bd.input)
+        (C.comp_mem hanswer (S.inr_mem bd.input bd.out))).congr fun _ ↦ rfl
+    have hbefore : C.Hom (P.prod bd.input bd.idx) (O.option (S.sum bd.input bd.out))
+        fun x ↦ ((Lens.id p).pullHeadIdx β (Sum.inr (query x.1), x.2)).map
+          fun index ↦ Sum.inr (answer (x.1, index)) :=
+      (C.comp_mem hguard (StepClass.HasOption.omapCtx_mem hreturn)).congr fun _ ↦ rfl
+    -- After the call: the machine has returned and takes no step.
+    refine (StepClass.IsDistributive.elimCtx_mem hbefore
+      (O.none_mem (P.prod bd.out bd.idx) (S.sum bd.input bd.out))).congr ?_
+    rintro ⟨state, position, direction⟩
+    cases state with
+    | inl input =>
+        by_cases h : position = query input
+        · subst h
+          rw [update?_of_view_query _ (view_call_inl _ _ input) direction]
+          exact congrArg (Option.map _) (dite_eq_left rfl)
+        · simp [update?, Lens.pullHeadIdx, h]
+    | inr value =>
+        exact (update?_of_view_return _ (view_call_inr _ _ value) _).symm
+
+/-- A single call whose query and answer map are admissible is realizable, by
+`Realization.call`, when the identity lens is admissible. -/
+theorem isRealizableBy_call (hquery : C.Hom bd.input bd.pos query)
+    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) :
+    IsRealizableBy C bd fun input ↦
+      (FreeM.lift (query input)).bind fun direction ↦
+        FreeM.pure (answer (input, ⟨query input, direction⟩)) :=
+  ⟨Realization.call hquery hanswer htag, implements_call _ _⟩
+
+end Call
+
 /-! ## Enlarging the step class -/
 
 variable {D : StepClass.{u, v₂}} [D.HasProd] [D.HasSum] [D.HasOption]
 
+/-- A realization for a class translated along a refinement of step classes: the same machine,
+with its state representation and its three admissibility proofs translated. -/
+@[simps machine state]
+def Realization.mapRefines (R : Realization C bd) (Ref : C.Refines D) :
+    Realization D (bd.mapRefines Ref) where
+  machine := R.machine
+  state := Ref.str R.state
+  init_mem := Ref.hom R.init_mem
+  head_mem := by
+    rw [Boundary.head, Boundary.mapRefines, ← Ref.str_sum]
+    exact Ref.hom R.head_mem
+  update_mem := by
+    rw [Boundary.stateIdx, Boundary.mapRefines, ← Ref.str_prod, ← Ref.str_option]
+    exact Ref.hom R.update_mem
+
 /-- Realizability transports along a refinement of step classes: a realization by
-an admissible machine for a small class is one for every larger class. -/
+an admissible machine for a small class is one for every larger class,
+`Realization.mapRefines`. -/
 theorem IsRealizableBy.mono (Ref : C.Refines D) (h : IsRealizableBy C bd program) :
     IsRealizableBy D (bd.mapRefines Ref) program := by
   obtain ⟨R, hR⟩ := h
-  refine ⟨⟨R.machine, Ref.str R.state, Ref.hom R.init_mem, ?_, ?_⟩, hR⟩
-  · rw [Boundary.head, Boundary.mapRefines, ← Ref.str_sum]
-    exact Ref.hom R.head_mem
-  · rw [Boundary.stateIdx, Boundary.mapRefines, ← Ref.str_prod, ← Ref.str_option]
-    exact Ref.hom R.update_mem
+  exact ⟨R.mapRefines Ref, hR⟩
 
 /-- Bounded realizability transports along a refinement of step classes. -/
 theorem IsRealizableWithin.mono' {k : ℕ} (Ref : C.Refines D)
     (h : IsRealizableWithin C bd program k) :
     IsRealizableWithin D (bd.mapRefines Ref) program k := by
   obtain ⟨R, hR⟩ := h
-  refine ⟨⟨R.machine, Ref.str R.state, Ref.hom R.init_mem, ?_, ?_⟩, hR⟩
-  · rw [Boundary.head, Boundary.mapRefines, ← Ref.str_sum]
-    exact Ref.hom R.head_mem
-  · rw [Boundary.stateIdx, Boundary.mapRefines, ← Ref.str_prod, ← Ref.str_option]
-    exact Ref.hom R.update_mem
+  exact ⟨R.mapRefines Ref, hR⟩
 
 end DynSystem.DynComputation
 
