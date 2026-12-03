@@ -22,10 +22,10 @@ connected layers:
   to `a` guarantees. `FreeM.wpFold Φ` folds these per-operation specs over a free
   tree, leaving the operations uninterpreted. It is CSLib's fold `FreeM.foldFreeM` with the
   postcondition handling values (`wpFold_eq_foldFreeM`). A spec below a monotone spec at every
-  call folds below it (`wpFold_le_wpFold_of_le`). Every monotone spec induces an
-  ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program with a mapped output
-  is the fold (`toMAlgOrdered_μ_bind_pure`). `PolyFun.PFunctor.Free.WP.Upstream` builds from it
-  the exact core interpretation `OpSpec.toWPMonad`. The algebra's carrier shares the universe of
+  call folds below it (`wpFold_le_wpFold_of_le`). `PolyFun.PFunctor.Free.WP.Upstream` builds
+  from the fold the exact core interpretation `OpSpec.toWPMonad`. Every monotone spec also
+  induces an ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program with a mapped
+  output is the fold (`toMAlgOrdered_μ_bind_pure`). The algebra's carrier shares the universe of
   the program's values. `OpSpec.ulift` reads a spec over `ULift l` (`wpFold_ulift`). In this way
   a reading valued in a small universe induces an algebra at every result universe.
 
