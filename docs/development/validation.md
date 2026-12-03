@@ -140,7 +140,13 @@ the source and its result proofs.
   published on pushes to `main`. Its Lean action builds the documented roots and
   leaves the tests and environment lint to CI. The CI lint job runs the linters
   with one root per process; [lint policy](linting.md#commands-and-coverage)
-  explains why.
+  explains why. One job builds the documentation and a site root page that
+  redirects to it. A second job deploys the site and retries once after a
+  minute, because GitHub sometimes lists a finished upload late. To rerun a
+  failed deploy, use "Re-run failed jobs" within a day of the build, while its
+  artifact exists. "Re-run all jobs" uploads a second artifact, which makes the
+  deploy fail. Rerunning an older deploy after a newer one has succeeded puts
+  the older site back.
 - [Frontier](../../.github/workflows/frontier.yml): builds the nested `PolyFunFrontier`
   package on cslib-frontier's toolchain, checks its pins against cslib-frontier's
   (`PolyFunFrontier/scripts/check-pins.py`) and runs the axiom sweep over it. Every merge queue candidate runs the full check. On a PR, the job skips
