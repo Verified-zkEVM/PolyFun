@@ -6,8 +6,11 @@ Authors: Devon Tuma
 
 module
 -- frontier: CslibFrontier.Computability.Probabilistic.PPT
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 -- frontier: CslibFrontier.Computability.Probabilistic.Adaptive
 -- frontier: CslibFrontier.Computability.Probabilistic.Finite
+-- frontier: CslibFrontier.Probability.PMF.Bind
 
 public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Realizability.PolyRun
@@ -17,8 +20,6 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Probabilistic.Adaptive
 import CslibFrontier.Computability.Probabilistic.Finite
-import CslibFrontier.Computability.Probabilistic.PPT.Capture
-import CslibFrontier.Computability.Probabilistic.PPT.Composition
 import CslibFrontier.Probability.PMF.Bind
 
 /-!
@@ -29,7 +30,8 @@ polynomial time by deterministic multi-tape machines, whose allowed runs take po
 rounds, and whose reachable states have polynomially bounded encodings. Run against a handler that
 is strict PPT at the boundary's position and index encodings, such a machine is a uniform
 probabilistic polynomial-time program in cslib-frontier's sense (`PolyRun.isPPTOn`). The size of a
-value is the length of its encoding, and these sizes satisfy `StepClass.IsPolySize`.
+value is the length of its encoding (`StepClass.multiTapePolyTime.instHasSize`, in
+`PolyFunFrontier/Realizability/MultiTape.lean`).
 
 The proof runs the machine as a bounded loop of `DynComputation.stutterStep`. One step reads the
 head, calls the handler at the exposed position and applies the transition to the tagged answer.
@@ -53,8 +55,6 @@ Each hypothesis blocks a known failure:
 
 ## Main statements
 
-* `PFunctor.StepClass.multiTapePolyTime.instIsPolySize`: encoding lengths grow polynomially along
-  polynomial-time maps and in the components of a pair.
 * `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn`: a polynomial run against a strict PPT
   handler gives `IsPPTOn` for the handled program it implements.
 * `PFunctor.Handler.isPPTOn_of_finite_cases`: a handler built from finitely many strict PPT
@@ -64,28 +64,6 @@ Each hypothesis blocks a known failure:
 @[expose] public section
 
 open Turing.MultiTapeTM
-
-universe u
-
-namespace PFunctor.StepClass
-
-/-! ## Sizes of encoded values -/
-
-/-- The size of a value is the length of its encoding, the measure in Frontier's clocks. -/
-instance multiTapePolyTime.instHasSize : multiTapePolyTime.{u}.HasSize where
-  size encode value := (encode value).length
-
-/-- Sizes are polynomial along polynomial-time maps, whose output length is bounded by their
-running time, and in the components of a framed pair. -/
-instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{u}.IsPolySize where
-  size_hom hf := hf.polyBounded_length.exists_le
-  size_prod_le a b := ⟨2, 1, fun x y => by
-    change (encPair a b (x, y)).length ≤ 2 * ((a x).length + (b y).length + 1) ^ 1
-    rw [length_encPair, pow_one]
-    dsimp only
-    omega⟩
-
-end PFunctor.StepClass
 
 namespace PFunctor.DynSystem.DynComputation
 

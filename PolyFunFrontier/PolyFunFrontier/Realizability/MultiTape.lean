@@ -9,7 +9,7 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
 
-public import PolyFun.Realizability.StepClass
+public import PolyFun.Realizability.PolyRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Basic
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
@@ -23,6 +23,11 @@ pair encoding as the machine operations for pairing and projecting results. Sums
 values use Frontier's tagged and option encodings. Products distribute over sums: case analysis
 on the sum component of a pair can read the other component. The sum, distributivity and option
 instances are at `Type`, where Frontier states its sum and option rules.
+
+The size of a value is the length of its encoding, the measure in Frontier's clocks. These sizes
+satisfy `StepClass.IsPolySize`: a polynomial-time map has output of length polynomial in the length
+of its input, and the encoding of a pair is at most one more than twice the combined length of its
+components.
 -/
 
 public section
@@ -76,5 +81,21 @@ instance multiTapePolyTime.instHasOption : multiTapePolyTime.{0}.HasOption where
     refine h.of_enc_eq ?_
     rintro ⟨_ | _, _⟩ <;> rfl
   some_mem := ComputableInPolyTime.optionSome
+
+/-! ## Sizes of encoded values -/
+
+/-- The size of a value is the length of its encoding, the measure in Frontier's clocks. -/
+instance multiTapePolyTime.instHasSize : multiTapePolyTime.{u}.HasSize where
+  size encode value := (encode value).length
+
+/-- Sizes are polynomial along polynomial-time maps, whose output length is bounded by their
+running time, and in the components of a framed pair. -/
+instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{u}.IsPolySize where
+  size_hom hf := hf.polyBounded_length.exists_le
+  size_prod_le a b := ⟨2, 1, fun x y => by
+    change (encPair a b (x, y)).length ≤ 2 * ((a x).length + (b y).length + 1) ^ 1
+    rw [length_encPair, pow_one]
+    dsimp only
+    omega⟩
 
 end PFunctor.StepClass
