@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 -- frontier: CslibFrontier.Computability.Probabilistic.PPT
 -- frontier: CslibFrontier.Computability.Probabilistic.Adaptive
+-- frontier: CslibFrontier.Computability.Probabilistic.Finite
 
 public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Realizability.PolyRun
@@ -15,6 +16,7 @@ public import CslibFrontier.Computability.Probabilistic.PPT
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Probabilistic.Adaptive
+import CslibFrontier.Computability.Probabilistic.Finite
 import CslibFrontier.Computability.Probabilistic.PPT.Capture
 import CslibFrontier.Computability.Probabilistic.PPT.Composition
 import CslibFrontier.Probability.PMF.Bind
@@ -37,7 +39,9 @@ give, so `space` bounds its encoding, as cslib-frontier's loop rule `IsPPTOn.ite
 At the monad `PMF`, `DynComputation.Implements.map_some_liftM_eq_iterateM` identifies the law of the
 loop with the handled program.
 
-The open adequacy statements over cslib-frontier's word oracle interface are in
+`Handler.isPPTOn_of_finite_cases` gives the handler certificate for an interface whose positions
+fall into finitely many tagged families, each answered by a strict PPT procedure on its own payload
+encoding. The open adequacy statements over cslib-frontier's word oracle interface are in
 `PolyFunFrontier/Realizability/Adequacy/Oracle.lean`.
 
 Each hypothesis blocks a known failure:
@@ -53,6 +57,8 @@ Each hypothesis blocks a known failure:
   polynomial-time maps and in the components of a pair.
 * `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn`: a polynomial run against a strict PPT
   handler gives `IsPPTOn` for the handled program it implements.
+* `PFunctor.Handler.isPPTOn_of_finite_cases`: a handler built from finitely many strict PPT
+  procedures, selected by a polynomial-time tag, is strict PPT at the position and index encodings.
 -/
 
 @[expose] public section
@@ -233,5 +239,39 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
   exact (id_map' _).trans (ProbComp.eval_interpret handler (program input)).symm
 
 end Run
+
+/-! ## Handlers with finitely many kinds of request -/
+
+/-- A handler whose positions fall into finitely many tagged families is strict PPT at the
+position and index encodings, in the form `PolyRun.isPPTOn` takes.
+
+A polynomial-time `tag` reads the family of a position. Each family `t` has its own payload and
+answer encodings. `payload t` decodes the payload from a position, `procedure t` answers it, and
+`reply t` encodes a position with an answer as an index. The procedure is strict PPT on the
+payload encoding, and both maps run in polynomial time. `hlaw` says that, at each position, the
+handler's tagged answers have the law of the family's procedure, read back through `reply`. The
+payload and reply maps are total; their values at positions of other families never reach the
+result. -/
+theorem _root_.PFunctor.Handler.isPPTOn_of_finite_cases {Tag : Type} [Finite Tag]
+    {positionEncoding : p.A ↪ List Bool} {indexEncoding : p.Idx ↪ List Bool}
+    {tagEncoding : Tag ↪ List Bool} {Payload Answer : Tag → Type}
+    {payloadEncoding : ∀ t, Payload t ↪ List Bool} {answerEncoding : ∀ t, Answer t ↪ List Bool}
+    (handler : Handler ProbComp p) {tag : p.A → Tag} {payload : ∀ t, p.A → Payload t}
+    {procedure : ∀ t, Payload t → ProbComp (Answer t)} {reply : ∀ t, p.A → Answer t → p.Idx}
+    (htag : ComputableInPolyTime tag positionEncoding tagEncoding)
+    (hpayload : ∀ t, ComputableInPolyTime (payload t) positionEncoding (payloadEncoding t))
+    (hprocedure : ∀ t, IsPPTOn (payloadEncoding t) (answerEncoding t) (procedure t))
+    (hreply : ∀ t, ComputableInPolyTime (fun pair : p.A × Answer t => reply t pair.1 pair.2)
+      (encPair positionEncoding (answerEncoding t)) indexEncoding)
+    (hlaw : ∀ position,
+      ProbComp.eval ((fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position) =
+        ProbComp.eval (reply (tag position) position <$>
+          procedure (tag position) (payload (tag position) position))) :
+    IsPPTOn positionEncoding indexEncoding fun position =>
+      (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position :=
+  (IsPPTOn.finite_cases (branch := fun t position => reply t position <$>
+    procedure t (payload t position)) htag fun t =>
+      ((hprocedure t).preprocess (hpayload t)).map_with (hreply t)).congr
+    fun position => (hlaw position).symm
 
 end PFunctor.DynSystem.DynComputation
