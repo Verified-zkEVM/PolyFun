@@ -355,25 +355,35 @@ def trueRun : Process.Run loopProcess where
   dir _ := ⟨true, PUnit.unit⟩
   next_state _ := rfl
 
-/-! Runs of the one-state loop: `ticketsUpTo` and `observationsUpTo` evaluate on a concrete run,
-and the always-`true` run is weakly and strongly fair for the ticket `true`. These fail if the run
-projections stop reducing or the fairness predicates become unsatisfiable. -/
+/-! Runs of the one-state loop: `ticketsUpTo` and `observationsUpTo` evaluate on concrete runs, and
+the always-`true` run is strongly fair for the ticket `true` but not weakly fair for `false`, which
+stays enabled and never fires. These fail if the run projections stop reducing or list tickets out
+of order, or if the fairness predicates stop telling the two tickets apart. -/
 
+/-- A run of `loopProcess` that chooses `true` at steps zero and one and `false` afterwards. -/
+def trueTwiceRun : Process.Run loopProcess where
+  state _ := PUnit.unit
+  dir n := ⟨decide (n < 2), PUnit.unit⟩
+  next_state _ := rfl
+
+/-- The tickets come out one per step, in order, from step zero: the reversed list, a list shifted
+by any number of steps, one that skips every other step and one that repeats the first ticket all
+differ from `[true, true, false, false]`. -/
 example :
-    Process.Run.ticketsUpTo loopTicketed.ticket trueRun 3 = [true, true, true] := by
-  simp only [ProcessOver.Run.ticketsUpTo_succ, ProcessOver.Run.ticketsUpTo_zero,
-    PFunctor.DynSystem.Run.ticket, PFunctor.DynSystem.Run.tail, loopTicketed, trueRun]
+    Process.Run.ticketsUpTo loopTicketed.ticket trueTwiceRun 4 = [true, true, false, false] := by
+  simp [PFunctor.DynSystem.Run.ticket, PFunctor.DynSystem.Run.tail, loopTicketed, trueTwiceRun]
 
 example :
     (Observation.Process.Run.observationsUpTo Party.adv trueRun 2).length = 2 := rfl
 
-example :
-    Process.Ticketed.WeakFairOn loopTicketed trueRun true := by
-  intro _
-  rw [ProcessOver.Run.infinitelyOften_iff]
-  intro N
-  refine ⟨N, Nat.le_refl _, ?_⟩
-  simp [ProcessOver.Ticketed.firedAt, loopTicketed, trueRun]
+/-- The ticket `false` stays enabled and never fires on `trueRun`, so weak fairness fails for it;
+the strong-fairness example below is the member. -/
+example : ¬ Process.Ticketed.WeakFairOn loopTicketed trueRun false := by
+  intro h
+  have hfired := h (Filter.Eventually.of_forall fun _ => ⟨⟨false, PUnit.unit⟩, rfl⟩)
+  rw [ProcessOver.Run.infinitelyOften_iff] at hfired
+  obtain ⟨n, -, hn⟩ := hfired 0
+  simp [ProcessOver.Ticketed.firedAt, loopTicketed, trueRun] at hn
 
 example :
     Process.Ticketed.StrongFairOn loopTicketed trueRun true := by
