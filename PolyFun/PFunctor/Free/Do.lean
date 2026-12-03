@@ -193,11 +193,8 @@ spec, such as `Spec.lift_budget`, takes precedence when it is registered or pass
 theorem lift_lower {l : Type uB} [CompleteLattice l] (Φ : OpSpec P l) (hΦ : Φ.Monotone)
     (a : P.A) (Q : P.B a → l) (E : EStack⟨⟩) :
     @Triple l EStack⟨⟩ (FreeM P (P.B a)) (P.B a) _ _ (FreeM.lift (P := P) a)
-      ((Φ.toWPMonad hΦ).toWP _) (Φ a Q) Q E := by
-  let inst := Φ.toWPMonad hΦ
-  refine ⟨?_⟩
-  change Φ a Q ⊑ ((Φ.toWPMonad hΦ).toWP _).wp (FreeM.lift (P := P) a) Q E
-  rw [OpSpec.toWPMonad_wp, FreeM.wpFold_lift]
+      ((Φ.toWPMonad hΦ).toWP _) (Φ a Q) Q E :=
+  WP.triple_of_le_wp _ <| by rw [OpSpec.toWPMonad_wp, FreeM.wpFold_lift]
 
 /-- Under the reading of a spec, a node in constructor spelling applies the spec's transformer to
 the weakest preconditions of its continuations. Registered at low priority, as `Spec.lift_lower`
@@ -206,12 +203,10 @@ is. -/
 theorem liftBind_lower {α : Type v} {l : Type v} [CompleteLattice l] (Φ : OpSpec P l)
     (hΦ : Φ.Monotone) (a : P.A) (r : P.B a → FreeM P α) (Q : α → l) (E : EStack⟨⟩) :
     @Triple l EStack⟨⟩ (FreeM P α) α _ _ (FreeM.liftBind a r) ((Φ.toWPMonad hΦ).toWP α)
-      (Φ a fun b => ((Φ.toWPMonad hΦ).toWP α).wp (r b) Q E) Q E := by
-  let inst := Φ.toWPMonad hΦ
-  refine ⟨?_⟩
-  change _ ⊑ ((Φ.toWPMonad hΦ).toWP α).wp (FreeM.liftBind a r) Q E
-  simp only [OpSpec.toWPMonad_wp]
-  exact Lean.Order.PartialOrder.rel_refl
+      (Φ a fun b => ((Φ.toWPMonad hΦ).toWP α).wp (r b) Q E) Q E :=
+  WP.triple_of_le_wp _ <| by
+    simp only [OpSpec.toWPMonad_wp, FreeM.wpFold_liftBind]
+    exact Lean.Order.PartialOrder.rel_refl
 
 end Lower
 
@@ -241,12 +236,10 @@ theorem liftBind_upper {α : Type v} {l : Type v} [CompleteLattice l] (Φ : OpSp
     (hΦ : Φ.Monotone) (a : P.A) (r : P.B a → FreeM P α) (Q : α → lᵒᵈ) (E : EStack⟨⟩ᵒᵈ) :
     @Triple lᵒᵈ EStack⟨⟩ᵒᵈ (FreeM P α) α _ _ (FreeM.liftBind a r) ((Φ.toUpperWPMonad hΦ).toWP α)
       (OrderDual.toDual
-        (Φ a fun b => OrderDual.ofDual (((Φ.toUpperWPMonad hΦ).toWP α).wp (r b) Q E))) Q E := by
-  let inst := Φ.toUpperWPMonad hΦ
-  refine ⟨?_⟩
-  change _ ⊑ ((Φ.toUpperWPMonad hΦ).toWP α).wp (FreeM.liftBind a r) Q E
-  simp only [OpSpec.toUpperWPMonad_wp, OrderDual.ofDual_toDual]
-  exact Lean.Order.PartialOrder.rel_refl
+        (Φ a fun b => OrderDual.ofDual (((Φ.toUpperWPMonad hΦ).toWP α).wp (r b) Q E))) Q E :=
+  WP.triple_of_le_wp _ <| by
+    simp only [OpSpec.toUpperWPMonad_wp, OrderDual.ofDual_toDual, FreeM.wpFold_liftBind]
+    exact Lean.Order.PartialOrder.rel_refl
 
 end Spec
 

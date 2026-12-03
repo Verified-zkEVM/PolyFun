@@ -36,6 +36,7 @@ which a goal or a hypothesis determines by unification. Each states its judgment
 ## Main statements
 
 * `WP.ofApply_wp`: the value of `WP.ofApply`.
+* `WP.ofApply_congr`, `WPMonad.ext`: interpretations with the same values are equal.
 * `WPMonad.le_wp_pure`, `WPMonad.wp_wp_le_wp_bind`, `WPMonad.wp_le_wp_map`: core's soundness laws
   for `pure`, `bind`, and `map`.
 * `Std.WP.WP.triple_iff`, `Std.WP.WP.triple_of_le_wp`: core's `Triple` at an explicit
@@ -141,6 +142,17 @@ theorem ofApply_wp (apply : Prog → (Value → Pred) → EPred → Pred)
     (ofApply apply apply_mono).wp x post epost = apply x post epost :=
   (rfl)
 
+/-- Interpretations built from functions with the same values are equal. -/
+theorem ofApply_congr {apply apply' : Prog → (Value → Pred) → EPred → Pred}
+    {apply_mono : ∀ (x : Prog) {post post' : Value → Pred} {epost epost' : EPred},
+      post ⊑ post' → epost ⊑ epost' → apply x post epost ⊑ apply x post' epost'}
+    {apply_mono' : ∀ (x : Prog) {post post' : Value → Pred} {epost epost' : EPred},
+      post ⊑ post' → epost ⊑ epost' → apply' x post epost ⊑ apply' x post' epost'}
+    (h : ∀ x post epost, apply x post epost = apply' x post epost) :
+    ofApply apply apply_mono = ofApply apply' apply_mono' := by
+  obtain rfl : apply = apply' := funext fun x => funext fun post => funext (h x post)
+  rfl
+
 end WP
 
 /-! ## Core's soundness laws -/
@@ -151,7 +163,17 @@ open Lean.Order Std.WP
 
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type w'} [Monad m]
   [Lean.Order.CompleteLattice Pred] [Lean.Order.CompleteLattice EPred]
-  [Std.WP.WPMonad m Pred EPred] {α β : Type u}
+
+/-- Two weakest-precondition monads with the same interpretation at every result type are equal:
+the soundness laws are propositions. -/
+theorem ext {inst₁ inst₂ : Std.WP.WPMonad m Pred EPred} (h : ∀ α, inst₁.toWP α = inst₂.toWP α) :
+    inst₁ = inst₂ := by
+  cases inst₁
+  cases inst₂
+  congr
+  exact funext h
+
+variable [Std.WP.WPMonad m Pred EPred] {α β : Type u}
 
 /-- Soundness for `pure`: the postcondition at `a` entails the weakest precondition of
 `pure a`. -/

@@ -22,15 +22,15 @@ connected layers:
   to `a` guarantees. `FreeM.wpFold Φ` folds these per-operation specs over a free
   tree, leaving the operations uninterpreted. It is CSLib's fold `FreeM.foldFreeM` with the
   postcondition handling values (`wpFold_eq_foldFreeM`). A spec below a monotone spec at every
-  call folds below it (`wpFold_le_wpFold_of_le`). A map between carriers that relates two specs
-  at every call relates their folds in the same way (`wpFold_fusion`). The fold of a product spec
-  `OpSpec.prod` is the pair of folds (`wpFold_prod`). By fusion, laws of one call pass to the
-  fold: constants (`wpFold_const`, `wpFold_const_add`), additivity (`wpFold_add`, with the
-  inequalities `le_wpFold_add` and `wpFold_add_le`) and homogeneity (`wpFold_smul`). Every
-  monotone spec induces an ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program
-  with a mapped output is the fold (`toMAlgOrdered_μ_bind_pure`).
-  `PolyFun.PFunctor.Free.WP.Upstream` builds from it the exact core interpretation
-  `OpSpec.toWPMonad`. The algebra's carrier shares the universe of the program's values.
+  call folds below it (`wpFold_le_wpFold_of_le`). A map between carriers that relates two specs at
+  every call relates their folds in the same way (`wpFold_fusion`). The fold of a product spec
+  `OpSpec.prod` is the pair of folds (`wpFold_prod`). By fusion, laws of one call pass to the fold:
+  constants (`wpFold_const`, `wpFold_const_add`), additivity (`wpFold_add`, with the inequalities
+  `le_wpFold_add` and `wpFold_add_le`) and homogeneity (`wpFold_smul`).
+  `PolyFun.PFunctor.Free.WP.Upstream` builds from the fold the exact core interpretation
+  `OpSpec.toWPMonad`. Every monotone spec also induces an ordered monad algebra
+  `OpSpec.toMAlgOrdered`, whose image of a program with a mapped output is the fold
+  (`toMAlgOrdered_μ_bind_pure`). The algebra's carrier shares the universe of the program's values.
   `OpSpec.ulift` reads a spec over `ULift l` (`wpFold_ulift`). In this way a reading valued in a
   small universe induces an algebra at every result universe.
 
