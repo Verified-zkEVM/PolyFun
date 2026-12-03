@@ -393,9 +393,9 @@ size of the sum, so the rounds `Sum.elim R₁.rounds R₂.rounds` stay polynomia
 is `(R₁.sumElim R₂).precomp htest`, for an admissible test `test : δ → α ⊕ γ`. Each branch reads its
 payload only. A branch that also reads the input takes a test that pairs each payload with the
 input. `IsDistributive.withInput_mem` makes the paired test admissible when the original test is.
-The
+The lemmas of
 [`DynComputation/BoundedClosure`](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean)
-lemmas give the resolution and the reachable states of each construction.
+give the resolution and the reachable states of each construction.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
@@ -409,21 +409,21 @@ each with a strict PPT procedure. The same handler certificate bounds the result
 answers the handler can give, which is the hypothesis `out_le` of `PolyRun.call`
 (`PolyRun.exists_size_answer_le_of_isPPTOn`). `Lens.isAdmissible_id_multiTapePolyTime` gives the
 tag test of a call once the position of an index can be read off in polynomial time. A call against
-such a handler then needs only polynomial-time maps: its query, its answer map and the map that reads
-the position of an index. `MachineRealization.ofIsPPTOn`, in `PFunctor/Free/Realization`, chooses from the resulting
-`IsPPTOn` proof one finite-control fair-coin machine and one polynomial clock for the handled
-program.
+such a handler then needs only polynomial-time maps: its query, its answer map and the map that
+reads the position of an index. `MachineRealization.ofIsPPTOn`, in `PFunctor/Free/Realization`,
+chooses from the resulting `IsPPTOn` proof one finite-control fair-coin machine and one polynomial
+clock for the handled program.
 
-In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
-proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws
-fair bits (`UsesFairCoins`) and reads a polynomially bounded prefix of each reply
-(`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it implements. At a draw its step samples a
-fair bit. At a call it makes one query with cslib-frontier's `IsOraclePPTOn.query_take`, which keeps
-only the prefix of the reply; the step has one branch for each of the finitely many operations.
-`IsOraclePPTOn.iterateWith_spec` certifies the loop with reachability by any answers as the
-invariant. For each stateful oracle, the law comes from `Implements.map_some_liftM_eq_iterateM` at
-`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle.
-The converse, that every `IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not proved.
+In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn` proves the oracle form: a polynomial run
+over cslib-frontier's word oracle interface that draws fair bits (`UsesFairCoins`) and reads a
+polynomially bounded prefix of each reply (`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it
+implements. At a draw its step samples a fair bit. At a call it makes one query with
+cslib-frontier's `IsOraclePPTOn.query_take`, which keeps only the prefix of the reply; the step has
+one branch for each of the finitely many operations. `IsOraclePPTOn.iterateWith_spec` certifies the
+loop with reachability by any answers as the invariant. For each stateful oracle, the law comes from
+`Implements.map_some_liftM_eq_iterateM` at `StateT State PMF`, against the handler that answers
+draws uniformly and calls by the oracle. The converse, that every `IsOraclePPTOn` program has the
+interaction law of a program implemented by such a run, is not proved.
 
 ## Quantitative Realizability
 

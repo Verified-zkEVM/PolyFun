@@ -187,7 +187,8 @@ namespace MachineRealization
 variable {H : Handler Cslib.ProbComp P} {input : α ↪ List Bool} {encoding : β ↪ List Bool}
   {program : α → P.FreeM β}
 
-/-- Choose the uniform machine and clock that a strict PPT handler fold supplies. -/
+/-- Choose the uniform machine and clock that an `IsPPTOn` proof of
+`fun a => (program a).liftM H` supplies. -/
 noncomputable def ofIsPPTOn (h : IsPPTOn input encoding fun a => (program a).liftM H) :
     MachineRealization H input encoding program := by
   apply Classical.choice
