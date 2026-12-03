@@ -32,7 +32,9 @@ components, and the encodings of sums and present optional values add one bit to
 
 The pullback of the identity lens compares the position of an answer index with the exposed
 position. `Lens.isAdmissible_id_multiTapePolyTime` makes it admissible once that position can be
-read off an encoded index in polynomial time, which gives the tag test `htag` of `PolyRun.call`.
+read off an encoded index in polynomial time. This gives the tag test `htag` of `Realization.call`
+and `isRealizableBy_call`, in `PolyFun/Realizability/Closure.lean`, and of `PolyRun.call`, in
+`PolyFun/Realizability/PolyRunClosure.lean`.
 -/
 
 public section
@@ -121,7 +123,7 @@ instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{0}.IsPolySize whe
 /-- At `StepClass.multiTapePolyTime`, the identity lens is admissible at a boundary's position and
 index encodings once the position of an index can be read off in polynomial time. Its answer
 pullback compares that position with the exposed one through their common encoding. This is the
-hypothesis `htag` of `PolyRun.call`. -/
+hypothesis `htag` of `Realization.call`, `isRealizableBy_call` and `PolyRun.call`. -/
 theorem _root_.PFunctor.Lens.isAdmissible_id_multiTapePolyTime {p : PFunctor.{0, 0}}
     [DecidableEq p.A] {α β : Type} (bd : DynSystem.DynComputation.Boundary multiTapePolyTime p α β)
     (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) bd.idx bd.pos) :

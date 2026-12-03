@@ -48,8 +48,9 @@ the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
 
 The handler certificate that `PolyRun.isPPTOn` takes also bounds the answer indices of a call,
 and so its results: `PolyRun.exists_size_answer_le_of_isPPTOn` derives the hypothesis `out_le` of
-`PolyRun.call` at the answers the handler can give. With the tag test `htag` from
-`Lens.isAdmissible_id_multiTapePolyTime`, a call against such a handler needs only three
+`PolyRun.call`, defined in `PolyFun/Realizability/PolyRunClosure.lean`, at the answers the handler
+can give. With the tag test `htag` from `Lens.isAdmissible_id_multiTapePolyTime`, in
+`PolyFunFrontier/Realizability/MultiTape.lean`, a call against such a handler needs only three
 polynomial-time maps: its query, its answer map and the map that reads the position of an index.
 
 `Handler.isPPTOn_of_finite_cases` gives the handler certificate for an interface whose positions

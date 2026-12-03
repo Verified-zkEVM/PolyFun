@@ -15,7 +15,7 @@ import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Tactic.PolyTime
 
 /-!
-# Machine adequacy on a coin, a parity run and a three-request interface
+# Machine adequacy on a coin, a parity run, a three-request interface and a call to a word procedure
 
 A one-coin machine, built by hand, satisfies every hypothesis of `PolyRun.isPPTOn` at once: its
 handler draws a fair bit, its states are optional bits, and its run makes one query. The adequacy
@@ -394,6 +394,7 @@ abbrev Ask := monomial (List Bool) (List Bool)
 def askIndex : Ask.Idx ↪ List Bool :=
   (Equiv.sigmaEquivProd (List Bool) (List Bool)).toEmbedding.trans (encPair encBits encBits)
 
+/-- The input, the result and each request are words, and an index is a pair of words. -/
 def askBoundary : Boundary StepClass.multiTapePolyTime Ask (List Bool) (List Bool) :=
   ⟨encBits, encBits, encBits, askIndex⟩
 

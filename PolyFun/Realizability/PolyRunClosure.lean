@@ -81,11 +81,38 @@ namespace PFunctor.DynSystem.DynComputation
 
 open StepClass
 
-variable {p : PFunctor.{u, u}} [DecidableEq p.A] {α β : Type u}
+variable {p : PFunctor.{u, u}} {α β : Type u}
   {C : StepClass.{u, v}} [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.HasSize]
   {bd : Boundary C p α β} {allows : ∀ position, p.B position → Prop}
 
 namespace PolyRun
+
+/-! ## Bounds on the results of a call -/
+
+/-- A polynomial bound on the size of the allowed answer indices bounds the results of an
+admissible answer map at the allowed answers. The conclusion is the hypothesis `out_le` of
+`PolyRun.call`. -/
+theorem exists_size_answer_le_of_size_idx_le [C.IsPolySize] {query : α → p.A}
+    {answer : α × p.Idx → β} (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (idx_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input direction, allows (query input) direction →
+        HasSize.size bd.idx ⟨query input, direction⟩ ≤ bound input) :
+    ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input direction, allows (query input) direction →
+        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
+  obtain ⟨idxBound, hidxPoly, hidx⟩ := idx_le
+  obtain ⟨c₁, d₁, h₁⟩ := hanswer.isPolyBounded_size
+  obtain ⟨c₂, d₂, h₂⟩ := IsPolySize.size_prod_le bd.input bd.idx
+  refine ⟨fun input => c₁ * (c₂ * (HasSize.size bd.input input + idxBound input + 1) ^ d₂ + 1) ^ d₁,
+    (((isPolyBounded_size bd.input).add hidxPoly).mul_succ_pow c₂ d₂).mul_succ_pow c₁ d₁,
+    fun input direction hallows => (h₁ _).trans ?_⟩
+  dsimp only
+  gcongr
+  refine (h₂ _ _).trans ?_
+  gcongr
+  exact hidx input direction hallows
+
+variable [DecidableEq p.A]
 
 /-! ## Admissible maps -/
 
@@ -164,30 +191,6 @@ theorem implements_precomp [C.IsPolySize] (R : PolyRun C bd allows) {γ : Type u
 section Call
 
 variable [C.IsDistributive] [C.IsPolySize] {query : α → p.A} {answer : α × p.Idx → β}
-
-omit [DecidableEq p.A] [C.IsDistributive] in
-/-- A polynomial bound on the size of the allowed answer indices bounds the results of an
-admissible answer map at the allowed answers. The conclusion is the hypothesis `out_le` of
-`PolyRun.call`. -/
-theorem exists_size_answer_le_of_size_idx_le
-    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
-    (idx_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input direction, allows (query input) direction →
-        HasSize.size bd.idx ⟨query input, direction⟩ ≤ bound input) :
-    ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input direction, allows (query input) direction →
-        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
-  obtain ⟨idxBound, hidxPoly, hidx⟩ := idx_le
-  obtain ⟨c₁, d₁, h₁⟩ := hanswer.isPolyBounded_size
-  obtain ⟨c₂, d₂, h₂⟩ := IsPolySize.size_prod_le bd.input bd.idx
-  refine ⟨fun input => c₁ * (c₂ * (HasSize.size bd.input input + idxBound input + 1) ^ d₂ + 1) ^ d₁,
-    (((isPolyBounded_size bd.input).add hidxPoly).mul_succ_pow c₂ d₂).mul_succ_pow c₁ d₁,
-    fun input direction hallows => (h₁ _).trans ?_⟩
-  dsimp only
-  gcongr
-  refine (h₂ _ _).trans ?_
-  gcongr
-  exact hidx input direction hallows
 
 /-- The polynomial run of a single call, on `Realization.call`: the call `query input`, then the
 value `answer (input, index)` at the answer `index`. The run takes one round. Its states are the
