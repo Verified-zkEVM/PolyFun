@@ -350,6 +350,7 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedFold
 public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
+public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState

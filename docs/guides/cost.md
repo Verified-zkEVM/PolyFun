@@ -528,10 +528,20 @@ A charge bound says how much a program spends on its requests, not that a machin
 polynomial time: `fun a => pure (f a)` has charge `0` for every `f`. Membership in a machine class
 needs a machine whose steps are admissible, whose runs take polynomially many rounds and whose state
 stays polynomially small. That certificate is `PolyRun` (see
-[realizability](realizability.md#polynomial-runs)). A machine that implements a program takes one
-round per request on the corresponding path, so a charge bound under the unit charge bounds its
-rounds. The machine-level adequacy statements, from a `PolyRun` to
-cslib-frontier's `IsPPTOn` and `IsOraclePPTOn`, are in
+[realizability](realizability.md#polynomial-runs)). Its sizes come from `StepClass.HasSize`, whose
+laws make sizes polynomial along admissible maps and in the components of a pair.
+
+A machine that implements a program takes one round per request on the corresponding path. It
+returns within `k` rounds along the answers that `allows` admits exactly when the unit-charge cost
+`FreeM.costUnder (fun _ => 1) allows` of the program is at most `k`
+(`DynComputation.Implements.resolvesInUnder_init_iff`). A call with no allowed answer still counts
+as one round. `PolyRun.ofImplements` takes such a cost bound as the rounds of a polynomial run.
+
+A run against a handler is an iteration of one step, `DynComputation.stutterStep`, with
+`Nat.iterateM`. With at least as many steps as rounds, and a handler that does not distinguish
+continuations agreeing on the allowed answers, the iteration gives the handled program
+(`DynComputation.Implements.map_some_liftM_eq_iterateM`). The machine-level adequacy statements,
+from a `PolyRun` to cslib-frontier's `IsPPTOn` and `IsOraclePPTOn`, are in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) and are open.
 
 ## Other models

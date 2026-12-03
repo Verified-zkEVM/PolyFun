@@ -13,6 +13,7 @@ public import ToCslib.Control.Loop.Attr
 public import ToCslib.Control.Loop.Basic
 public import ToCslib.Control.Loop.While
 public import ToCslib.Control.Monad.HomTransport
+public import ToCslib.Control.Monad.Iterate
 public import ToCslib.Data.Array
 public import ToCslib.Data.BitVec
 public import ToCslib.Data.ByteArray

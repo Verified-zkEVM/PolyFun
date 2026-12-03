@@ -44,6 +44,9 @@ their silent steps as calls.
   the bound in both directions.
 * `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: a query
   budget is equivalent to a natural-number charge budget with unit charges.
+* `PFunctor.DynSystem.DynComputation.Implements.resolvesInUnder_init_iff`: a machine implementing
+  a program returns within `k` queries along the allowed answers exactly when the program's
+  unit-charge cost over those answers, `FreeM.costUnder`, is at most `k`.
 -/
 
 @[expose] public section
@@ -126,5 +129,43 @@ theorem IsChargeBound.wrap {q : PFunctor.{uA₂, uB₂}} {M : DynComputation.{u}
 theorem isChargeBound_mapResult_iff {M : DynComputation.{u} p α β} (f : β → γ) {state : M.State} :
     (M.mapResult f).IsChargeBound c B state s ↔ M.IsChargeBound c B state s := by
   simp only [IsChargeBound, unroll_mapResult, FreeM.isChargeBound_map_iff]
+
+/-! ## Allowed rounds from the unit-charge cost -/
+
+/-- A state whose behavior is `program` returns within `k` visible queries along every branch of
+allowed answers exactly when the unit-charge cost of `program` over the allowed answers is at
+most `k`. That cost counts the calls on the worst allowed branch. A call with no allowed answer
+counts once on both sides: the cost charges it, and resolution needs one unit of fuel for it. -/
+theorem resolvesInUnder_iff_costUnder_le_of_behavior_eq (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State) (program : FreeM p β)
+    (hsem : M.toDynSystem.behavior state = FreeM.toResumption program) :
+    M.ResolvesInUnder allows k state ↔
+      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows program ≤ k := by
+  induction program using FreeM.rec generalizing state k with
+  | pure value =>
+      simp [M.resolvesInUnder_return allows k state value
+        (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
+  | liftBind position next ih =>
+      obtain ⟨successor, hview, hnext⟩ :=
+        M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [FreeM.costUnder_liftBind]
+      cases k with
+      | zero => simp [M.not_resolvesInUnder_query_zero allows state position successor hview]
+      | succ k =>
+          rw [M.resolvesInUnder_query_succ_iff allows k state position successor hview,
+            Nat.cast_succ, add_comm (1 : ℕ∞), ENat.add_le_add_iff_right ENat.one_ne_top,
+            iSup₂_le_iff]
+          exact forall₂_congr fun direction _ => ih direction k (successor direction)
+            (hnext direction)
+
+/-- Let `M` implement `program`. From the initial state of `input`, `M` returns within `k` visible
+queries along every branch of allowed answers exactly when the unit-charge cost of `program input`
+over the allowed answers is at most `k`. -/
+theorem Implements.resolvesInUnder_init_iff {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (input : α) :
+    M.ResolvesInUnder allows k (M.init input) ↔
+      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ k :=
+  M.resolvesInUnder_iff_costUnder_le_of_behavior_eq allows k _ _ (h input)
 
 end PFunctor.DynSystem.DynComputation
