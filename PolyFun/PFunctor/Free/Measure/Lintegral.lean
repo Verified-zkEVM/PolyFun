@@ -158,14 +158,10 @@ theorem wpFold_lintegral_const_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : F
 theorem wpFold_lintegral_const_add [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞)
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x (fun r => t + post r) =
-      t + wpFold (OpSpec.lintegral ν) x post := by
-  induction x with
-  | pure _ => rfl
-  | lift_bind a cont ih =>
-      change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun r => t + post r) ∂ν a =
-        t + ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) post ∂ν a
-      simp only [ih]
-      rw [lintegral_add_left measurable_const, lintegral_const, measure_univ, mul_one]
+      t + wpFold (OpSpec.lintegral ν) x post :=
+  (wpFold_fusion (t + ·) (fun a k => by
+    rw [OpSpec.lintegral_apply, OpSpec.lintegral_apply, lintegral_add_left measurable_const,
+      lintegral_const, measure_univ, mul_one]) x post).symm
 
 /-- Under probability answers, a constant postcondition folds to itself. -/
 theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :
