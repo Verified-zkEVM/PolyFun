@@ -16,6 +16,14 @@ open PFunctor
 
 namespace PFunctor.DynSystem.DynComputation
 
+/-!
+## Immediate return
+
+`ofFn` and the `Pure` instance give computations that return at once, even over the empty
+interface. `simp` evaluates the first view and the denotation of `pure`, so these checks fail if
+those simp lemmas lose their attribute.
+-/
+
 /-- Immediately returning computations exist even over the empty interface,
 which has no point that could supply unreachable interaction data. -/
 def emptyOfFn : DynComputation 0 Nat Nat := ofFn (· + 1)
@@ -56,7 +64,12 @@ def emptyDouble : DynComputation (0 : PFunctor.{0, 0}) Nat Nat := ofFn (· * 2)
 example : (emptyOfFn.{0, 0}.seqComp emptyDouble).denote 4 = Resumption.pure 10 := by
   simp [emptyOfFn, emptyDouble]
 
-/-! ## Variance and observational equivalence -/
+/-!
+## Variance and observational equivalence
+
+`mapResult` and `dimap` evaluate by `simp` on a concrete machine, and `dimap id id` simplifies
+away. These checks fail if `mapResult_view`, `dimap_denote` or `dimap_id` leave the simp set.
+-/
 
 -- Lean 4.33: the example unfolds these constants at implicit transparency
 -- (`mapResult` carries the attribute at its definition site).

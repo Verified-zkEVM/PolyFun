@@ -11,6 +11,8 @@ import all PolyFun.Interaction.Open.OpenProcessModel
 public import PolyFun.Interaction.Open.Emulates
 public import PolyFun.Interaction.Open.OpenProcessModel
 public import PolyFun.Interaction.Open.OpenSyntax.Expr
+public import PolyFun.Interaction.Open.Scheduler
+meta import PolyFun.Interaction.Open.Scheduler
 
 /-!
 # Observation-level factorization examples
@@ -20,6 +22,9 @@ syntax models the factorization laws, through
 `respectsFactorization_of_hasPlugFactorization`, and that the process-backed
 `openTheory` reaches the `plug` half of the suite from an exact
 `Observation.RespectsPlugComm` assumption.
+
+The scheduler truth tables `OpenProcessFactorization.sourceSchedule`, `leftSchedule` and
+`rightSchedule` are checked against the scheduler draws that they record.
 
 The final canary uses syntactic equality as a concrete, nontrivial observation
 on closed processes. Two processes that differ only in `stepSampler` are
@@ -33,7 +38,7 @@ universe u v w w'
 
 namespace Interaction.Open.EmulatesFactorizationExamples
 
-/-! ### Free syntax models keep the full suite -/
+/-! ### Free syntax models get the factorization laws by instance search -/
 
 section FreeModel
 
@@ -65,6 +70,58 @@ example {Δ : PortBoundary}
   Emulates.plug_compose hProt hEnv
 
 end ProcessModel
+
+/-!
+### Scheduler truth tables
+
+`sourceSchedule`, `leftSchedule` and `rightSchedule` record which coin lists select each leaf.
+Fed to a scripted scheduler, each entry makes the matching draw return its leaf. These checks fail
+if a table entry or a draw's coin order changes without the other.
+-/
+
+section ScheduleTables
+
+open OpenProcessFactorization
+
+/-- A scheduler that answers each binary choice with the next coin of a script, and `false` once
+the script is used up. -/
+def scriptedScheduler : BinaryScheduler (StateM (List Bool)) := fun _ _ => do
+  match ← get with
+  | b :: rest => set rest; pure (ULift.up b)
+  | [] => pure (ULift.up false)
+
+/-- The leaf that a draw selects on a coin script, provided that the draw uses up the script. -/
+def runScript (draw : StateM (List Bool) (ULift.{0, 0} Leaf)) (coins : List Bool) :
+    Option Leaf :=
+  match (draw.run coins).run with
+  | (leaf, []) => some leaf.down
+  | _ => none
+
+/-- info: true -/
+#guard_msgs in
+#eval [Leaf.first, Leaf.second, Leaf.context].all fun leaf =>
+  runScript (BinaryScheduler.sourceDraw scriptedScheduler 1 1 1) (sourceSchedule leaf) == some leaf
+
+/-- info: true -/
+#guard_msgs in
+#eval [Leaf.first, Leaf.second, Leaf.context].all fun leaf =>
+  runScript (BinaryScheduler.leftDraw scriptedScheduler 1 1 1) (leftSchedule leaf) == some leaf
+
+/-- info: true -/
+#guard_msgs in
+#eval [Leaf.first, Leaf.second, Leaf.context].all fun leaf =>
+  runScript (BinaryScheduler.rightDraw scriptedScheduler 1 1 1) (rightSchedule leaf) == some leaf
+
+-- Controls: swapping an entry selects another leaf, and an unused coin is rejected.
+/-- info: true -/
+#guard_msgs in
+#eval runScript (BinaryScheduler.leftDraw scriptedScheduler 1 1 1) [false, true] != some .second
+
+/-- info: true -/
+#guard_msgs in
+#eval runScript (BinaryScheduler.leftDraw scriptedScheduler 1 1 1) [true, false] == none
+
+end ScheduleTables
 
 /-! ### Activation equivalence does not imply observation equivalence -/
 

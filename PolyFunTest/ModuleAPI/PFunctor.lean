@@ -28,7 +28,8 @@ namespace PolyFunTest.ModuleAPI.PFunctor
 
 open _root_.PFunctor
 
--- Component positions may inhabit different universes; replies remain genuinely dependent.
+-- `Handler.mapTarget` commutes with `Handler.sum` when the summands' positions and the two target
+-- monads lie in independent universes. Fails if `mapTarget_sum` or the sum section ties them.
 example {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}}
     {m : Type uB → Type v} {n : Type uB → Type w}
     (transform : ∀ {α : Type uB}, m α → n α)
@@ -37,7 +38,9 @@ example {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}}
       Handler.sum (Handler.mapTarget transform left) (Handler.mapTarget transform right) :=
   Handler.mapTarget_sum transform left right
 
--- A joint request sequences the left handler before the right one.
+-- `Handler.parallelSeq` runs the left handler before the right one on a joint request, with
+-- independent position and monad universes. Its one-sided requests simplify by `simp`. Fails if
+-- those universes are tied or the simp lemmas stop firing.
 example {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m]
     (left : Handler m P) (right : Handler m Q) (first : P.A) (second : Q.A) :
     Handler.parallelSeq left right (.both first second) =
@@ -50,6 +53,9 @@ example {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type
       Handler.parallelSeq left right (.right second) = right second := by
   simp
 
+-- Free-monad laws at independent value universes: `map_bind`, `liftM_natural` with no
+-- `LawfulMonad` hypothesis, and `foldFreeM_bind` with `foldFreeM_lift` in the `(lift a).bind`
+-- spelling. Each fails if its universes are tied or it gains a hypothesis.
 example {P : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ}
     {γ : Type w} (f : β → γ) (program : FreeM P α)
     (next : α → FreeM P β) :
@@ -89,10 +95,10 @@ example {I : Type u} {J : Type v} {P : IPFunctor.{u, v, uA, uB} I J}
 
 /-! ### Indexed-sum positions
 
-Positions of `PFunctor.sigma F` are built with `sigma.mk` and taken apart with `sigma.fst` and
-`sigma.snd`. The constructor has type `(sigma F).A` at every transparency, so a statement about
-such a position typechecks under the instance checker without a local reducibility override on
-`sigma`. -/
+Positions of `PFunctor.sigma F` are built with `sigma.mk` and taken apart with `sigma.fst`,
+`sigma.snd` and the eliminator `sigma.rec`. The constructor has type `(sigma F).A` at every
+transparency, so a statement about such a position typechecks under the instance checker without a
+local reducibility override on `sigma`. -/
 
 set_option linter.tacticCheckInstances true in
 example (P : PFunctor.{0, 0}) (f : (PFunctor.sigma fun _ : Unit => P).A → Nat) (a : P.A) :
@@ -103,6 +109,12 @@ example {I : Type u} {F : I → PFunctor.{uA, uB}} (i : I) (a : (F i).A) :
     PFunctor.sigma.fst (PFunctor.sigma.mk (F := F) i a) = i ∧
       PFunctor.sigma.snd (PFunctor.sigma.mk (F := F) i a) = a := by
   simp
+
+/-- Eliminating a position by its index and member position. -/
+example {I : Type u} {F : I → PFunctor.{uA, uB}} (x : (PFunctor.sigma F).A) :
+    PFunctor.sigma.mk (PFunctor.sigma.fst x) (PFunctor.sigma.snd x) = x := by
+  induction x using PFunctor.sigma.rec with
+  | mk i a => rfl
 
 /-- A sigma-indexed handler answers each member's request with that member's handler. -/
 example {I : Type u} {F : I → PFunctor.{uA, u}} {m : Type u → Type v}

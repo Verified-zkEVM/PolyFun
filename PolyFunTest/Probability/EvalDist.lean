@@ -24,7 +24,13 @@ open scoped ENNReal
 
 namespace PolyFunTest.Probability.EvalDist
 
-/-! ## Deterministic carriers -/
+/-!
+## Deterministic carriers
+
+`simp` computes the output measure of `pure`, `failure` and `Except.error` on `Id`, `Option` and
+`Except`: a Dirac measure or zero. These checks fail if a carrier's `evalDist` lemmas leave the
+simp set.
+-/
 
 example (x : ℕ) : evalDist (pure x : Id ℕ) = Measure.dirac x := by simp
 
@@ -55,13 +61,33 @@ example (mx : m α) (p : α → Prop) : prEvent (p <$> mx) ≤ 1 := by simp
 
 end generic
 
-/-! ## Events -/
+/-!
+## Events
+
+`simp` evaluates true and false events on concrete `Option` and `Except` programs. On an abstract
+`Option` program it must apply `prEvent_false` before it rewrites `<$>` to `Option.map`, so that
+check fails if `prEvent_false` loses its `simp↓ high` form.
+-/
 
 example : prEvent ((fun n ↦ n = 2) <$> (some 2 : Option ℕ)) = 1 := by simp
 
 example : prEvent ((fun n ↦ n = 2) <$> (Except.ok 3 : Except String ℕ)) = 0 := by simp
 
-/-! ## Partial results -/
+example (mx : Option ℕ) : prEvent ((fun _ ↦ False) <$> mx) = 0 := by simp
+
+-- Control: after `<$>` is rewritten to `Option.map`, `prEvent_false` does not match as a `simp`
+-- lemma. `exact` still closes the goal, because the two spellings are defeq.
+example (mx : Option ℕ) : prEvent ((fun _ ↦ False) <$> mx) = 0 := by
+  simp only [Option.map_eq_map]
+  fail_if_success simp only [prEvent_false]
+  exact prEvent_false mx
+
+/-!
+## Partial results
+
+Read through `toOption`, a partial value has a Dirac output measure and bottom has zero mass. These
+checks fail if the `DomainResult` simp lemmas stop firing.
+-/
 
 example : evalDist (DomainResult.value 3 : DomainResult String ℕ).toOption = Measure.dirac 3 := by
   simp

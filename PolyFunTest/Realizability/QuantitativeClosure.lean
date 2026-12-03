@@ -9,7 +9,7 @@ module
 public import PolyFun.Realizability.Quantitative.Closure
 
 /-!
-# Quantitative-realizability closure checks
+# Answer pullback along a relabelling lens
 
 Concrete reductions of `PFunctor.Lens.pullHeadIdx`, the flattened answer pullback of a lens,
 along a lens that relabels positions.

@@ -9,10 +9,13 @@ module
 public import PolyFun.PFunctor.Display
 
 /-!
-# Displayed extension across response universes
+# Displayed extension and the fiber display of a chart
 
 `PFunctor.Display.liftM_bind`, and the displayed handler it takes, do not require the target
 interface's response universe to equal the source response universe.
+
+The chart equivalence `PFunctor.Display.ofChartTotalEquiv` is made of
+`PFunctor.Display.ofChartSource` and `PFunctor.Display.ofChartLift`.
 -/
 
 @[expose] public section
@@ -35,3 +38,19 @@ example (t : FreeM P E)
   S.liftM_bind T t d g dg first dfirst
 
 end PFunctor.Display.HeterogeneousResponseUniverseTest
+
+/-!
+## The chart equivalence of a fiber display
+
+The two charts of `ofChartTotalEquiv f` reduce to `ofChartSource f` and `ofChartLift f`, the charts
+its docstring names. This fails if the equivalence is rebuilt with a classical inverse.
+-/
+
+namespace PFunctor.Display.ChartEquivTest
+
+example {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
+    (ofChartTotalEquiv f).toChart = ofChartSource f ∧
+      (ofChartTotalEquiv f).invChart = ofChartLift f :=
+  ⟨rfl, rfl⟩
+
+end PFunctor.Display.ChartEquivTest

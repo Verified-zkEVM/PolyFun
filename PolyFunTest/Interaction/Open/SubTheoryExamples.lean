@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import PolyFun.Interaction.Open.ActivationObservation
 public import PolyFun.Interaction.Open.EmulatesWithin
 public import PolyFun.Interaction.Open.OpenProcessModel
 public import PolyFun.Interaction.Open.OpenSyntax.AtomSubTheory
@@ -15,8 +16,11 @@ public import PolyFun.Interaction.Open.OpenSyntax.AtomSubTheory
 
 Checks that the allowed-systems layer behaves as intended:
 
-* strict plug/wire factorization makes every sub-theory plug-closed by instance search,
-* the relativized `plug` theorem elaborates on the process-backed `openTheory`, and
+* strict plug/wire factorization makes every sub-theory plug-closed by instance search, and
+  `SubTheory.top` is plug-closed over any theory,
+* the lattice notation reduces to `SubTheory.top`, `SubTheory.inf` and `SubTheory.le`,
+* the relativized `plug` theorem elaborates on the process-backed `openTheory`, and the
+  relativized `par` and `wire` theorems need no plug-closure there, and
 * a simulator that replaces every allowed context with a forbidden atom does not preserve
   allowedness.
 -/
@@ -27,12 +31,45 @@ universe u v w w'
 
 namespace Interaction.Open.SubTheoryExamples
 
-/-! ### Plug closure by instance search -/
+/-!
+### Plug closure by instance search
+
+Every sub-theory of a theory with strict plug/wire factorization is plug-closed by instance
+search, and so is `SubTheory.top` over any theory. These checks fail if either instance gains a
+hypothesis or stops firing.
+-/
+
+/-- The class allowing everything is plug-closed without any assumption on the
+theory. -/
+example {T : OpenTheory.{u}} : (SubTheory.top T).IsPlugClosed := inferInstance
 
 /-- Strict plug/wire factorization gives *every* sub-theory plug-closure, so
 instance synthesis needs no help on a compact-closed theory. -/
 example {S : OpenTheory.{u}} [OpenTheory.HasPlugWireFactor S] (E : SubTheory S) :
     E.IsPlugClosed := inferInstance
+
+/-!
+### Lattice notation
+
+`⊤`, `⊓` and the lattice order reduce to `SubTheory.top`, `SubTheory.inf` and `SubTheory.le` at
+instance transparency, where `top_mem`, `inf_mem` and the order lemmas are stated. These checks
+fail if the lattice instances are rebuilt so that the notation does not reduce to them.
+-/
+
+section Lattice
+
+variable {T : OpenTheory.{u}} (D₁ D₂ : SubTheory T)
+
+/-- Standard notation reduces to the named constructions. -/
+example : (⊤ : SubTheory T) = SubTheory.top T := by with_reducible_and_instances rfl
+
+example : D₁ ⊓ D₂ = SubTheory.inf D₁ D₂ := by with_reducible_and_instances rfl
+
+/-- The order of the lattice instance is the order that the `SubTheory` lemmas state. -/
+example : @LE.le (SubTheory T) Preorder.toLE D₁ D₂ ↔ SubTheory.le D₁ D₂ := by
+  with_reducible_and_instances exact Iff.rfl
+
+end Lattice
 
 /-! ### The relativized `plug` theorem on the process model
 
@@ -61,7 +98,55 @@ example {Δ : PortBoundary}
 
 end ProcessModel
 
-/-! ### A generated sub-theory over a toy signature -/
+/-! ### The relativized `par` and `wire` theorems on the process model
+
+`Observation.activation` respects factorization on `openTheory`, but an arbitrary allowed class
+there is not plug-closed. These checks fail if `EmulatesWithin.par_compose` or `wire_compose`
+comes to need plug-closure. -/
+
+section ProcessModelActivation
+
+variable (Party : Type u) (m : Type w → Type w') (schedulerSampler : m (ULift.{w, 0} Bool))
+    (D : SubTheory (openTheory.{u, v, w, w'} Party m schedulerSampler))
+
+/-- Instance search finds no plug-closure for `D` here, so `par_compose` applies without one. -/
+example {Δ₁ Δ₂ : PortBoundary}
+    {real₁ ideal₁ : (openTheory.{u, v, w, w'} Party m schedulerSampler).Obj Δ₁}
+    {real₂ ideal₂ : (openTheory.{u, v, w, w'} Party m schedulerSampler).Obj Δ₂}
+    (h₁ : EmulatesWithin D real₁ ideal₁
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler))
+    (h₂ : EmulatesWithin D real₂ ideal₂
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler))
+    (hReal₂ : D.mem real₂) (hIdeal₁ : D.mem ideal₁) :
+    EmulatesWithin D ((openTheory.{u, v, w, w'} Party m schedulerSampler).par real₁ real₂)
+      ((openTheory.{u, v, w, w'} Party m schedulerSampler).par ideal₁ ideal₂)
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler) := by
+  fail_if_success have : D.IsPlugClosed := inferInstance
+  exact EmulatesWithin.par_compose h₁ h₂ hReal₂ hIdeal₁
+
+example {Δ₁ Γ Δ₂ : PortBoundary}
+    {real₁ ideal₁ :
+      (openTheory.{u, v, w, w'} Party m schedulerSampler).Obj (PortBoundary.tensor Δ₁ Γ)}
+    {real₂ ideal₂ : (openTheory.{u, v, w, w'} Party m schedulerSampler).Obj
+      (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)}
+    (h₁ : EmulatesWithin D real₁ ideal₁
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler))
+    (h₂ : EmulatesWithin D real₂ ideal₂
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler))
+    (hReal₂ : D.mem real₂) (hIdeal₁ : D.mem ideal₁) :
+    EmulatesWithin D ((openTheory.{u, v, w, w'} Party m schedulerSampler).wire real₁ real₂)
+      ((openTheory.{u, v, w, w'} Party m schedulerSampler).wire ideal₁ ideal₂)
+      (Observation.activation.{u, v, w, w'} Party m schedulerSampler) :=
+  EmulatesWithin.wire_compose h₁ h₂ hReal₂ hIdeal₁
+
+end ProcessModelActivation
+
+/-!
+### A toy signature and a counting semantics
+
+Fixtures for the check below. Interpreting atoms by their count of forbidden atoms shows that the
+sub-theory generated by the allowed atoms excludes `ToyAtom.bad`.
+-/
 
 section Atoms
 

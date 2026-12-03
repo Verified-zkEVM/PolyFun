@@ -128,6 +128,11 @@ def transportedCoalgebraExecution :=
     ((Display.responderCoalgebraEquiv contract source Invariant)
       displayedSource false initialWitness () false)
 
+/-! Observe the postcondition and invariant evidence of one displayed execution
+three ways: by `runFreeDisplayed`, through the Pattern-Runs-on-Matter transport,
+and through the reindexed coalgebra. The literals catch an implementation that
+erases or mis-routes either component. -/
+
 example : directionVal false (target.runFree (twoCalls ()) false).1
     displayedExecution.1 = 1 :=
   rfl
@@ -170,6 +175,11 @@ example : invariantVal (source.next false ())
       displayedSource false initialWitness () false).2 = 0 :=
   rfl
 
+/-! Composition laws at the nonidentity handlers `twoCalls` and `negateCall`,
+with nonconstant evidence: responder reindexing, the free-handler encoding and
+displayed handler composition. These fail if a law stops applying at these
+concrete handlers. -/
+
 example :
     Responder.reindex twoCalls (Responder.reindex negateCall target) =
       Responder.reindex (negateCall.comp twoCalls) target :=
@@ -206,6 +216,11 @@ example : target.runFree ((negateCall.comp twoCalls) ()) false = (true, false) :
 
 example : target.runFree ((twoCalls.comp negateCall) ()) false = (false, false) :=
   rfl
+
+/-! Displayed reindexing obligations at the concrete evidence. Reindexing along
+the identity returns the target's own obligation, and reindexing along
+`negateCall` agrees with running the displayed lift. These fail if either
+theorem stops applying here. -/
 
 example :
     (Display.responderCoalgebraEquiv contract
@@ -274,7 +289,10 @@ example : invariantVal
     displayedFusionRight.2 = 0 :=
   rfl
 
-/-! Producer-level canaries preserve all compatible universe separation. -/
+/-! Universe canaries for producers that no library statement uses at
+independent universes: displayed `comp_id`, displayed `comp_assoc` with an
+independent final response universe, and `runAgainstDisplayed`. Each fails if
+its signature ties those universes. -/
 
 universe uA uA' uA'' uA''' uB uB' uC uD uC' uD' uE uF uS uV
 

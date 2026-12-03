@@ -14,6 +14,10 @@ import PolyFun.IPFunctor.Scoped.FamilyMapCongr
 
 open IPFunctor
 
+/-! The identity traversal, identity family maps and casts of renamings, terms and substitutions
+simplify by `simp` through ordinary imports. These checks fail if one of those simp lemmas loses
+its attribute or stops matching. -/
+
 example {I : Type} {P : Endo I} {X : I → Type} {i j : I}
     (s : PLift (i = j)) (t : IFreeM P X i) :
     t.traverse (Traversal.identity P) (fun s x => .pure (s.down ▸ x)) s = s.down ▸ t := by
@@ -74,6 +78,15 @@ child judgments definitionally. -/
 example {S : Type} (σ : ScopedSignature S) (j : ScopedSignature.Judgment S) (o : σ.Op j.2)
     (p : σ.Arg o) :
     σ.asFamily.polynomial.src ⟨(), j⟩ o p = ⟨(), σ.polynomial.src j o p⟩ := rfl
+
+/-- Moving a variable into the constant family and back computes definitionally through an
+ordinary import. Fails if `toFamily` or `fromFamily` loses `@[expose]` or stops reducing on
+variables. -/
+example {S : Type} {σ : ScopedSignature S} {Γ : List S} {a : S} (x : ScopedVar Γ a) :
+    (ScopedSignature.Term.var (σ := σ) x).toFamily = ScopedFamily.Term.var x ∧
+      ScopedSignature.Term.fromFamily (σ := σ) (ScopedFamily.Term.var x) =
+        ScopedSignature.Term.var x :=
+  ⟨rfl, rfl⟩
 
 universe uScope uSort uOp uArg
 
