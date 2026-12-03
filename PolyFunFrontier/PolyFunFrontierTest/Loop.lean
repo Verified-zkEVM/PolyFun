@@ -12,19 +12,27 @@ public import PolyFunFrontier.Realizability.MultiTape.Loop
 import PolyFun.Realizability.PolyRunClosure
 
 /-!
-# A counted loop of coin flips at polynomial time
+# Loops of coin flips at polynomial time
 
 A run built with `PolyRun.iterate` flips the fair coin `n` times, for a count `n` written in unary,
 and returns the parity of the flips. After each flip the loop flips once more and ignores the
 result: this is the call that `PolyRun.iterate` makes after each step. Unary counts satisfy
-`StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`. The tag tests of the flip and of the loop
-come from `Lens.isAdmissible_id_multiTapePolyTime`, and the bound on the result of a flip comes from
-`PolyRun.exists_size_answer_le_of_isPPTOn`. The flip ignores the input, so it is a run on the
-parity, precomposed with the second projection. `PolyRun.isPPTOn` then certifies the looped program
-against the fair coin.
+`StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`.
 
-The example fails if `PolyRun.iterate` gains a hypothesis that polynomial-time multi-tape machines
-cannot meet, or if its run stops being a `PolyRun` that `PolyRun.isPPTOn` accepts.
+A run built with `PolyRun.findSomeM?` goes through a framed list of bits, flips the fair coin at
+each bit, and returns the first bit whose flip is true. After each flip that is false the loop
+flips once more and ignores the result. Framed lists satisfy `StepClass.IsListRep` by
+`StepClass.isListRep_encList`, and `StepClass.optionCases_mem_multiTapePolyTime` is the search's
+case analysis of an optional result.
+
+The tag tests of the flips and of the loops come from `Lens.isAdmissible_id_multiTapePolyTime`, and
+the bounds on the results of a flip come from `PolyRun.exists_size_answer_le_of_isPPTOn`. The steps
+ignore the input, so they are runs on the value or the bit, precomposed with the second projection.
+`PolyRun.isPPTOn` then certifies both looped programs against the fair coin.
+
+The examples fail if `PolyRun.iterate` or `PolyRun.findSomeM?` gains a hypothesis that
+polynomial-time multi-tape machines cannot meet, if the Frontier representations stop matching the
+hypotheses they are stated for, or if a run stops being a `PolyRun` that `PolyRun.isPPTOn` accepts.
 -/
 
 public section
@@ -89,5 +97,60 @@ theorem flips_isPPTOn :
           fun parity' => (FreeM.lift (P := Coin) ()).bind fun _ => FreeM.pure parity')
         false).liftM fair :=
   PolyRun.isPPTOn (bd := countBoundary) fair fair_isPPTOn flipsRun implements_flipsRun
+
+/-! ## A search over a framed list -/
+
+/-- A list of bits is framed, and the result is a bit. -/
+def listBoundary : Boundary multiTapePolyTime Coin (List Bool) Bool :=
+  ⟨encList encBool, encBool, encUnit, coinIndex⟩
+
+/-- The bit, when the flip is true. -/
+theorem hfoundAnswer :
+    ComputableInPolyTime (fun x : Bool × Coin.Idx => if x.2.2 then some x.1 else none)
+      (encPair encBool coinIndex) (encOption encBool) :=
+  .of_finite _
+
+/-- One flip at a bit, finding the bit when the flip is true. -/
+noncomputable def findRun :
+    PolyRun multiTapePolyTime ((listBoundary.withInput encBool).withOut (encOption encBool))
+      allowsFair :=
+  PolyRun.call (query := fun _ => ()) (.const ()) hfoundAnswer
+    (Lens.isAdmissible_id_multiTapePolyTime _ hposition)
+    (PolyRun.exists_size_answer_le_of_isPPTOn
+      ((listBoundary.withInput encBool).withOut (encOption encBool)) _ fair_isPPTOn (.const ())
+      hfoundAnswer)
+
+theorem implements_findRun : findRun.machine.Implements fun bit =>
+    (FreeM.lift (P := Coin) ()).bind fun flip => FreeM.pure (if flip then some bit else none) :=
+  PolyRun.implements_call _ _ _ _
+
+/-- The first bit of the list whose flip is true, with one ignored flip after each false flip. -/
+noncomputable def searchRun :
+    PolyRun multiTapePolyTime (listBoundary.withOut (encOption encBool)) allowsFair :=
+  PolyRun.findSomeM? (tick := ()) (isListRep_encList encBool)
+    (optionCases_mem_multiTapePolyTime encBool)
+    (findRun.precomp (HasProd.snd_mem (C := multiTapePolyTime) (encList encBool) encBool))
+    (PolyRun.implements_precomp _ _ implements_findRun) (.const ())
+    (Lens.isAdmissible_id_multiTapePolyTime _ hposition) .id'
+
+theorem implements_searchRun : searchRun.machine.Implements fun list =>
+    list.findSomeM? fun bit =>
+      ((FreeM.lift (P := Coin) ()).bind fun flip =>
+        FreeM.pure (if flip then some bit else none)).bind fun found =>
+          found.elim ((FreeM.lift (P := Coin) ()).bind fun _ => FreeM.pure none) fun value =>
+            FreeM.pure (some value) := by
+  unfold searchRun
+  exact PolyRun.implements_findSomeM? _ _ _ _ _ _ _
+
+/-- The searched program, handled by the fair coin, is strict PPT by machine adequacy. -/
+theorem search_isPPTOn :
+    IsPPTOn (encList encBool) (encOption encBool) fun list =>
+      (list.findSomeM? fun bit =>
+        ((FreeM.lift (P := Coin) ()).bind fun flip =>
+          FreeM.pure (if flip then some bit else none)).bind fun found =>
+            found.elim ((FreeM.lift (P := Coin) ()).bind fun _ => FreeM.pure none) fun value =>
+              FreeM.pure (some value)).liftM fair :=
+  PolyRun.isPPTOn (bd := listBoundary.withOut (encOption encBool)) fair fair_isPPTOn searchRun
+    implements_searchRun
 
 end PolyFunFrontierTest.Loop
