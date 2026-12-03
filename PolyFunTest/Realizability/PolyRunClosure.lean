@@ -25,7 +25,9 @@ On it, over an interface whose positions and answers are natural numbers:
   returns `n + b`, then the successor and squaring, meet the hypotheses of
   `PolyRun.seqCompWithInput`, `PolyRun.seqComp`, `PolyRun.ofFn` and `PolyRun.mapResult` together,
   and the two calls take at most two rounds;
-- `PolyRun.branch` runs the call `n / 2` on an even input and the successor on an odd one;
+- `PolyRun.branch` runs the call `n / 2` on an even input and the successor on an odd one, in the
+  rounds of the branch that runs. With the test that `IsDistributive.withInput_mem` pairs with the
+  input, both branches also read the input;
 - with no answer allowed, the call still builds;
 - with every answer allowed, the call `n` that returns the smaller of `n` and its answer builds,
   although no polynomial bounds its answer indices;
@@ -35,7 +37,8 @@ On it, over an interface whose positions and answers are natural numbers:
   `PolyRun.wrap` embeds it under a relation whose contract needs a proof.
 
 These checks fail if a combinator gains a hypothesis that this class cannot meet together with the
-others.
+others. The rounds checks fail if `seqCompWithInput` takes more rounds than its two calls, or if
+`branch` takes other rounds than those of the branch that runs.
 -/
 
 @[expose] public section
@@ -263,6 +266,33 @@ example : branchRun.machine.Implements fun n =>
       (fun m => FreeM.pure (m + 1)) (halveOrKeep n) :=
   callRun.implements_branch (inputRep := bd.input) succRun hhalveOrKeep
     (PolyRun.implements_call hquery hanswer htag _) (PolyRun.implements_ofFn hsucc)
+
+/-- The branch that runs sets the rounds: one for the call on an even input, none for the
+successor on an odd one. -/
+example : branchRun.rounds 4 = 1 ∧ branchRun.rounds 3 = 0 := by
+  simp [branchRun, callRun, succRun, halveOrKeep]
+
+theorem hsumPair : polySize.Hom (HasProd.prod bd.input bd.input) bd.out
+    fun x : ℕ × ℕ => x.1 + x.2 :=
+  ⟨1, 1, fun _ => le_one_mul_succ_pow_one le_rfl⟩
+
+/-- The payload paired with the input returns their sum. -/
+def sumPairRun :
+    PolyRun polySize ((bd.strongMid bd.out).withInput (HasProd.prod bd.input bd.input)) allows :=
+  PolyRun.ofFn hsumPair
+
+/-- Both branches read the input, through the test that pairs each payload with it. On an even
+input `n` the run makes the call at `n / 2` that also reads `n`, and on an odd one it returns
+`n + n`. -/
+noncomputable def inputBranchRun :
+    PolyRun polySize ((bd.strongMid bd.out).withInput bd.input) allows :=
+  call₂Run.branch sumPairRun (IsDistributive.withInput_mem hhalveOrKeep)
+
+example : inputBranchRun.machine.Implements fun n =>
+    Sum.elim (fun x : ℕ × ℕ => (FreeM.lift x.1).bind fun direction => FreeM.pure (x.2 + direction))
+      (fun x : ℕ × ℕ => FreeM.pure (x.1 + x.2)) (Sum.map (·, n) (·, n) (halveOrKeep n)) :=
+  call₂Run.implements_branch sumPairRun (IsDistributive.withInput_mem hhalveOrKeep)
+    (PolyRun.implements_call hquery₂ hanswer₂ htag₂ _) (PolyRun.implements_ofFn hsumPair)
 
 /-! ## Every answer allowed -/
 

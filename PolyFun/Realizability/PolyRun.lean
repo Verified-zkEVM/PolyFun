@@ -76,7 +76,7 @@ answers must always exist.
 * `PFunctor.StepClass.IsPolyBounded.exists_le_of_size_le`: a polynomial bound in the size of an
   argument gives one in another value that bounds that size polynomially.
 * `PFunctor.StepClass.Hom.isPolyBounded_size`: an admissible map grows sizes polynomially.
-* `PFunctor.StepClass.IsPolyBounded.comp`, `PFunctor.StepClass.IsPolyBounded.sum_elim`: polynomial
+* `PFunctor.StepClass.IsPolyBounded.comp`, `PFunctor.StepClass.IsPolyBounded.sumElim`: polynomial
   bounds are closed under admissible maps and under case analysis on a sum.
 * `PFunctor.StepClass.isPolyBounded_size_inl`, `PFunctor.StepClass.isPolyBounded_size_inr`,
   `PFunctor.StepClass.isPolyBounded_size_some`: the injections into sums and optional values grow
@@ -238,7 +238,7 @@ theorem exists_size_le_size_some (a : C.Str A) :
 
 /-- Case analysis of two polynomially bounded functions is polynomially bounded in the size of the
 sum, since the payload of a sum has size polynomial in the size of the sum. -/
-theorem IsPolyBounded.sum_elim {a : C.Str A} {b : C.Str B} {f : A → ℕ} {g : B → ℕ}
+theorem IsPolyBounded.sumElim {a : C.Str A} {b : C.Str B} {f : A → ℕ} {g : B → ℕ}
     (hf : IsPolyBounded a f) (hg : IsPolyBounded b g) :
     IsPolyBounded (HasSum.sum a b) (Sum.elim f g) := by
   obtain ⟨c₁, d₁, h₁⟩ := hf

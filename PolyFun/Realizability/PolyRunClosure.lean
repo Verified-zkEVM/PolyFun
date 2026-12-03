@@ -3,6 +3,7 @@ Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Devon Tuma
 -/
+
 module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
@@ -366,13 +367,13 @@ noncomputable def sumElim (R₁ : PolyRun C bd allows)
       rintro (input | input)
       · exact (resolvesInUnder_sumElim_inl_iff _ _).mpr (R₁.resolves input)
       · exact (resolvesInUnder_sumElim_inr_iff _ _).mpr (R₂.resolves input))
-    (R₁.rounds_poly.sum_elim R₂.rounds_poly)
+    (R₁.rounds_poly.sumElim R₂.rounds_poly)
     (by
       obtain ⟨c₁, d₁, hinl⟩ := isPolyBounded_size_inl R₁.state R₂.state
       obtain ⟨c₂, d₂, hinr⟩ := isPolyBounded_size_inr R₁.state R₂.state
       refine ⟨Sum.elim (fun input => c₁ * (R₁.space input + 1) ^ d₁)
           (fun input => c₂ * (R₂.space input + 1) ^ d₂),
-        (R₁.space_poly.mul_succ_pow c₁ d₁).sum_elim (R₂.space_poly.mul_succ_pow c₂ d₂), ?_⟩
+        (R₁.space_poly.mul_succ_pow c₁ d₁).sumElim (R₂.space_poly.mul_succ_pow c₂ d₂), ?_⟩
       rintro (input | input) target hreach
       · obtain ⟨reached, hreached, rfl⟩ := exists_of_reachableUnder_sumElim_inl hreach
         refine (hinl reached).trans ?_
@@ -397,7 +398,8 @@ variable {δ : Type u} {testRep : C.Str δ} {test : δ → α ⊕ γ}
 
 /-- Case analysis on an admissible sum-valued test of the input, `(R₁.sumElim R₂).precomp htest`.
 At a left value of the test the run is `R₁` on its payload, at a right value `R₂` on its payload.
-A branch that also reads the input takes the test that pairs each payload with the input. -/
+A branch that also reads the input takes the test that pairs each payload with the input, which
+`IsDistributive.withInput_mem` makes admissible. -/
 @[simps! rounds]
 noncomputable def branch (R₁ : PolyRun C bd allows)
     (R₂ : PolyRun C (bd.withInput inputRep) allows)

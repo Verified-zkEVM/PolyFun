@@ -86,7 +86,7 @@ hand.
 | `HasProd` | the core | the flattened transition has a product domain |
 | `HasSum` | the core | the one-step readout lands in a sum |
 | `HasOption` | the core | the flattened transition is *partial* |
-| `IsDistributive` | `seqComp` only | case analysis in a context |
+| `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, and the `PolyRun` combinators built on them | case analysis in a context |
 | `HasULiftProd` | interleaving closure only | `ULift` regrouping of product states |
 
 They are kept out of `StepClass` so that a cost-bearing successor can require
@@ -372,7 +372,7 @@ allows back to an answer that the old one allows. `PolyRun.inl` and `PolyRun.inr
 polynomial bound on those sizes, so a construction can state its bound with existential constants.
 `isPolyBounded_size`, `isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and
 `IsPolyBounded.mul_succ_pow` assemble such bounds. `IsPolyBounded.comp` and
-`IsPolyBounded.sum_elim` carry them along an admissible map and through a case analysis on a sum,
+`IsPolyBounded.sumElim` carry them along an admissible map and through a case analysis on a sum,
 and `IsPolyBounded.exists_le_of_size_le` through a polynomial bound on the size of an argument.
 
 In a sequential composition the second run starts at a result of the first, and its rounds and
@@ -392,7 +392,8 @@ the sum representation `S.sum bd.input inputRep`. The payload of a sum has size 
 size of the sum, so the rounds `Sum.elim R₁.rounds R₂.rounds` stay polynomial. `R₁.branch R₂ htest`
 is `(R₁.sumElim R₂).precomp htest`, for an admissible test `test : δ → α ⊕ γ`. Each branch reads its
 payload only. A branch that also reads the input takes a test that pairs each payload with the
-input, which distributivity makes admissible when the test is. The
+input. `IsDistributive.withInput_mem` makes the paired test admissible when the original test is.
+The
 [`DynComputation/BoundedClosure`](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean)
 lemmas give the resolution and the reachable states of each construction.
 
