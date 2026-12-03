@@ -3,6 +3,7 @@ Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Devon Tuma
 -/
+
 module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
@@ -21,6 +22,11 @@ constructions of `DynComputation`:
   to an allowed answer of the source.
 * A single call resolves in one query, and reaches only its input and the results at allowed
   answers.
+* Take a state map from one machine to another that commutes with the views. A state whose view
+  is the view of a source state, mapped along it, resolves as that source state does. It reaches
+  only itself and the images of the states that the source state reaches. The injections into
+  case analysis on the input, and the injection of the second phase into a sequential
+  composition, are such maps.
 * Case analysis on the input runs one of the two machines, from the state that it starts in.
 * A sequential composition runs the first machine, then the second from a value that the first
   returns at a reachable state. It resolves within the sum of the two budgets, and reaches the
@@ -42,6 +48,9 @@ constructions of `DynComputation`:
 * `PFunctor.DynSystem.DynComputation.resolvesInUnder_call`,
   `PFunctor.DynSystem.DynComputation.eq_inl_or_exists_of_reachableUnder_call`: a single call
   resolves in one query, and reaches only its input and the results at allowed answers.
+* `PFunctor.DynSystem.DynComputation.resolvesInUnder_iff_of_view_eq_map`,
+  `PFunctor.DynSystem.DynComputation.eq_or_exists_of_reachableUnder_of_view_eq_map`: resolution
+  and reachability along a state map that commutes with the views.
 * `PFunctor.DynSystem.DynComputation.resolvesInUnder_sumElim_inl_iff`,
   `PFunctor.DynSystem.DynComputation.resolvesInUnder_sumElim_inr_iff`,
   `PFunctor.DynSystem.DynComputation.exists_of_reachableUnder_sumElim_inl`,
@@ -285,7 +294,7 @@ variable {δ : Type uδ} {M : DynComputation.{u} p α β} {N : DynComputation.{v
 
 /-- A state of `N` whose view is that of a state of `M`, mapped along a state map that commutes
 with the views, resolves as that state of `M` does. -/
-private theorem resolvesInUnder_iff_of_view_eq_map (f : M.State → N.State)
+theorem resolvesInUnder_iff_of_view_eq_map (f : M.State → N.State)
     (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) {k : ℕ} {x : N.State}
     {state : M.State} (hx : N.view x = Sum.map id (p.map f) (M.view state)) :
     N.ResolvesInUnder allows k x ↔ M.ResolvesInUnder allows k state := by
@@ -306,7 +315,7 @@ private theorem resolvesInUnder_iff_of_view_eq_map (f : M.State → N.State)
 
 /-- A state of `N` whose view is that of a state of `M`, mapped along a state map that commutes
 with the views, reaches only itself and the images of the states that the state of `M` reaches. -/
-private theorem eq_or_exists_of_reachableUnder_of_view_eq_map (f : M.State → N.State)
+theorem eq_or_exists_of_reachableUnder_of_view_eq_map (f : M.State → N.State)
     (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) {x target : N.State}
     {state : M.State} (hx : N.view x = Sum.map id (p.map f) (M.view state))
     (h : N.ReachableUnder allows x target) :
@@ -374,15 +383,6 @@ section SeqComp
 variable {γ : Type uγ} {M₁ : DynComputation.{u} p α β} {M₂ : DynComputation.{v} p β γ}
   {allows : ∀ position, p.B position → Prop}
 
-/-- At a left state whose first machine has returned `value`, the composite shows the initial view
-of the second machine at `value`. -/
-private theorem seqComp_view_inl_of_view_eq_inl {state : M₁.State} {value : β}
-    (hview : M₁.view state = Sum.inl value) :
-    (M₁.seqComp M₂).view (Sum.inl state) =
-      Sum.map id (p.map Sum.inr) (M₂.view (M₂.init value)) := by
-  rw [seqComp_view_inl, hview]
-  rfl
-
 /-- From a right state, a sequential composition resolves as the second machine does. -/
 theorem resolvesInUnder_seqComp_inr_iff (k : ℕ) (state : M₂.State) :
     (M₁.seqComp M₂).ResolvesInUnder allows k (Sum.inr state) ↔
@@ -395,8 +395,8 @@ theorem resolvesInUnder_seqComp_inl_of_view_eq_inl {k : ℕ} {state : M₁.State
     (hview : M₁.view state = Sum.inl value) :
     (M₁.seqComp M₂).ResolvesInUnder allows k (Sum.inl state) ↔
       M₂.ResolvesInUnder allows k (M₂.init value) :=
-  resolvesInUnder_iff_of_view_eq_map Sum.inr (seqComp_view_inr M₁ M₂)
-    (seqComp_view_inl_of_view_eq_inl hview)
+  resolvesInUnder_iff_of_view_eq_map (N := M₁.seqComp M₂) Sum.inr (seqComp_view_inr M₁ M₂)
+    (seqComp_view_inl_of_return M₁ M₂ hview)
 
 /-- A sequential composition returns within `k₁ + k₂` queries along allowed answers from a left
 state, when the first machine returns within `k₁` from that state, and the second returns within
@@ -454,8 +454,9 @@ theorem exists_or_exists_of_reachableUnder_seqComp_inl {state : M₁.State}
   | @step source _ position next hview direction hallows hreach ih =>
       rintro state rfl
       rcases hstate : M₁.view state with value | ⟨position₁, next₁⟩
-      · rcases eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inr (seqComp_view_inr M₁ M₂)
-          (seqComp_view_inl_of_view_eq_inl hstate) (.step hview direction hallows hreach) with
+      · rcases eq_or_exists_of_reachableUnder_of_view_eq_map (N := M₁.seqComp M₂) Sum.inr
+          (seqComp_view_inr M₁ M₂) (seqComp_view_inl_of_return M₁ M₂ hstate)
+          (.step hview direction hallows hreach) with
           rfl | ⟨reached₂, hreach₂, rfl⟩
         · exact .inl ⟨state, .refl _, rfl⟩
         · exact .inr ⟨state, value, reached₂, .refl _, hstate, hreach₂, rfl⟩

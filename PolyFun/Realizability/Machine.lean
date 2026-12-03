@@ -48,6 +48,10 @@ conventional total-step cost.
 
 ## Main statements
 
+* `PFunctor.DynSystem.DynComputation.head_eq_of_view_eq_map`,
+  `PFunctor.DynSystem.DynComputation.update?_eq_of_view_eq_map`: a state whose view is the view of
+  another computation's state, mapped along a state map, has that state's readout and steps to
+  the images of its steps.
 * `PFunctor.DynSystem.DynComputation.update?_seqComp_inl`: at a left state of a sequential
   composition, the partial transition advances the first phase or hands off to the second,
   for every answer index.
@@ -145,6 +149,14 @@ theorem head_eq_inr_of_view (M : DynComputation.{u} p α β)
     M.head state = Sum.inr query.1 := by
   rw [head_eq_sumMap_view, hview]; rfl
 
+/-- A state of `N` whose view is that of a state of `M`, mapped along a state map, has the readout
+of that state. -/
+theorem head_eq_of_view_eq_map {δ : Type w} {M : DynComputation.{u} p α β}
+    {N : DynComputation.{v} p δ β} {f : M.State → N.State} {x : N.State} {state : M.State}
+    (hx : N.view x = Sum.map id (p.map f) (M.view state)) : N.head x = M.head state := by
+  rw [head_eq_sumMap_view, hx, head_eq_sumMap_view]
+  cases M.view state <;> rfl
+
 /-- An implementation of an immediate return exposes that return at its initial state. -/
 theorem head_init_eq_of_implements_pure (M : DynComputation.{u} p α β) {g : α → β}
     (h : M.Implements fun v ↦ FreeM.pure (g v)) (v : α) :
@@ -200,6 +212,25 @@ theorem update?_of_view_query_of_ne [DecidableEq p.A]
     (hview : M.view state = Sum.inr query) {index : p.Idx}
     (hne : index.1 ≠ query.1) : M.update? (state, index) = none := by
   unfold update?; simp_all
+
+/-- A state of `N` whose view is that of a state of `M`, mapped along a state map `f`, steps to the
+image under `f` of the step of that state. -/
+theorem update?_eq_of_view_eq_map [DecidableEq p.A] {δ : Type w}
+    {M : DynComputation.{u} p α β} {N : DynComputation.{v} p δ β} {f : M.State → N.State}
+    {x : N.State} {state : M.State} (hx : N.view x = Sum.map id (p.map f) (M.view state))
+    (index : p.Idx) : N.update? (x, index) = Option.map f (M.update? (state, index)) := by
+  obtain ⟨position, direction⟩ := index
+  rcases hview : M.view state with value | ⟨position', next⟩
+  · rw [update?_of_view_return N (by rw [hx, hview]; rfl), update?_of_view_return M hview]
+    rfl
+  · have hN : N.view x = Sum.inr ⟨position', fun direction ↦ f (next direction)⟩ := by
+      rw [hx, hview]; rfl
+    by_cases h : position = position'
+    · subst h
+      rw [update?_of_view_query N hN direction, update?_of_view_query M hview direction]
+      rfl
+    · rw [update?_of_view_query_of_ne N hN h, update?_of_view_query_of_ne M hview h]
+      rfl
 
 /-- The total variant of the flattened transition: a mismatched tag or an already
 returned state leaves the state unchanged.
@@ -438,30 +469,10 @@ section SeqComp
 
 variable {γ : Type uγ}
 
-theorem seqComp_view_inl_of_return (M₁ : DynComputation.{u} p α β)
-    (M₂ : DynComputation.{v} p β γ) {state₁ : M₁.State} {value : β}
-    (hview : M₁.view state₁ = Sum.inl value) :
-    (M₁.seqComp M₂).view (Sum.inl state₁) =
-      Sum.map (fun result : γ => result)
-        (p.map (Sum.inr : M₂.State → M₁.State ⊕ M₂.State))
-        (M₂.view (M₂.init value)) := by
-  simp_all
-
-theorem seqComp_view_inl_of_query (M₁ : DynComputation.{u} p α β)
-    (M₂ : DynComputation.{v} p β γ) {state₁ : M₁.State}
-    {position : p.A} {next : p.B position → M₁.State}
-    (hview : M₁.view state₁ = Sum.inr ⟨position, next⟩) :
-    (M₁.seqComp M₂).view (Sum.inl state₁) =
-      Sum.inr ⟨position, fun direction => Sum.inl (next direction)⟩ := by
-  rw [seqComp_view_inl, hview]
-  rfl
-
 @[simp] theorem head_seqComp_inr (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p β γ) (state₂ : M₂.State) :
-    (M₁.seqComp M₂).head (Sum.inr state₂) = M₂.head state₂ := by
-  rw [head_eq_sumMap_view (M₁.seqComp M₂) (Sum.inr state₂), seqComp_view_inr,
-    head_eq_sumMap_view M₂ state₂]
-  cases M₂.view state₂ <;> rfl
+    (M₁.seqComp M₂).head (Sum.inr state₂) = M₂.head state₂ :=
+  head_eq_of_view_eq_map (seqComp_view_inr M₁ M₂ state₂)
 
 /-- At a left state the composite reads off `M₁`; a returned intermediate value
 is handed over to `M₂`'s initial readout in the same observation. -/
@@ -469,43 +480,22 @@ is handed over to `M₂`'s initial readout in the same observation. -/
     (M₂ : DynComputation.{v} p β γ) (state₁ : M₁.State) :
     (M₁.seqComp M₂).head (Sum.inl state₁) =
       Sum.elim (fun value => M₂.head (M₂.init value)) Sum.inr (M₁.head state₁) := by
-  rw [head_eq_sumMap_view (M₁.seqComp M₂) (Sum.inl state₁)]
   cases hview : M₁.view state₁ with
   | inl value =>
-      rw [seqComp_view_inl_of_return M₁ M₂ hview, head_eq_inl_of_view M₁ hview,
-        Sum.elim_inl, head_eq_sumMap_view M₂ (M₂.init value)]
-      cases M₂.view (M₂.init value) <;> rfl
+      rw [head_eq_of_view_eq_map (seqComp_view_inl_of_return M₁ M₂ hview),
+        head_eq_inl_of_view M₁ hview, Sum.elim_inl]
   | inr query =>
       rcases query with ⟨position, next⟩
-      rw [seqComp_view_inl_of_query M₁ M₂ hview, head_eq_inr_of_view M₁ hview]
+      rw [head_eq_inr_of_view _ (seqComp_view_inl_of_query M₁ M₂ hview),
+        head_eq_inr_of_view M₁ hview]
       rfl
 
 @[simp] theorem update?_seqComp_inr [DecidableEq p.A]
     (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p β γ)
     (state₂ : M₂.State) (index : p.Idx) :
     (M₁.seqComp M₂).update? (Sum.inr state₂, index) =
-      Option.map Sum.inr (M₂.update? (state₂, index)) := by
-  obtain ⟨position, direction⟩ := index
-  cases hview : M₂.view state₂ with
-  | inl value =>
-      rw [update?_of_view_return (M₁.seqComp M₂)
-          (show (M₁.seqComp M₂).view (Sum.inr state₂) = Sum.inl value by
-            rw [seqComp_view_inr, hview]; rfl),
-        update?_of_view_return M₂ hview]
-      rfl
-  | inr query =>
-      rcases query with ⟨position₂, next₂⟩
-      have hcomp : (M₁.seqComp M₂).view (Sum.inr state₂) =
-          Sum.inr ⟨position₂, fun direction => Sum.inr (next₂ direction)⟩ := by
-        rw [seqComp_view_inr, hview]; rfl
-      by_cases h : position = position₂
-      · subst h
-        rw [update?_of_view_query (M₁.seqComp M₂) hcomp direction,
-          update?_of_view_query M₂ hview direction]
-        rfl
-      · rw [update?_of_view_query_of_ne (M₁.seqComp M₂) hcomp h,
-          update?_of_view_query_of_ne M₂ hview h]
-        rfl
+      Option.map Sum.inr (M₂.update? (state₂, index)) :=
+  update?_eq_of_view_eq_map (seqComp_view_inr M₁ M₂ state₂) index
 
 /-- At a left state the composite advances `M₁`, unless `M₁` has already returned
 an intermediate value, in which case control has been handed to `M₂` initialized
@@ -529,9 +519,9 @@ For the total variant this file states only the two uniform lemmas
       Sum.elim (fun value => Option.map Sum.inr (M₂.update? (M₂.init value, index)))
         (fun _ : p.A => Option.map Sum.inl (M₁.update? (state₁, index)))
         (M₁.head state₁) := by
-  obtain ⟨position, direction⟩ := index
   cases hview : M₁.view state₁ with
   | inr query =>
+      obtain ⟨position, direction⟩ := index
       rcases query with ⟨position₁, next₁⟩
       rw [head_eq_inr_of_view M₁ hview, Sum.elim_inr]
       have hcomp := seqComp_view_inl_of_query M₁ M₂ hview
@@ -545,26 +535,7 @@ For the total variant this file states only the two uniform lemmas
         rfl
   | inl value =>
       rw [head_eq_inl_of_view M₁ hview, Sum.elim_inl]
-      cases hview₂ : M₂.view (M₂.init value) with
-      | inl result =>
-          rw [update?_of_view_return (M₁.seqComp M₂)
-              (state := Sum.inl state₁) (value := result)
-              (by rw [seqComp_view_inl_of_return M₁ M₂ hview, hview₂]; rfl),
-            update?_of_view_return M₂ hview₂]
-          rfl
-      | inr query₂ =>
-          rcases query₂ with ⟨position₂, next₂⟩
-          have hcomp : (M₁.seqComp M₂).view (Sum.inl state₁) =
-              Sum.inr ⟨position₂, fun d => Sum.inr (next₂ d)⟩ := by
-            rw [seqComp_view_inl_of_return M₁ M₂ hview, hview₂]; rfl
-          by_cases h : position = position₂
-          · subst h
-            rw [update?_of_view_query (M₁.seqComp M₂) hcomp direction,
-              update?_of_view_query M₂ hview₂ direction]
-            rfl
-          · rw [update?_of_view_query_of_ne (M₁.seqComp M₂) hcomp h,
-              update?_of_view_query_of_ne M₂ hview₂ h]
-            rfl
+      exact update?_eq_of_view_eq_map (seqComp_view_inl_of_return M₁ M₂ hview) index
 
 @[simp] theorem updateFlat_seqComp_inr [DecidableEq p.A]
     (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p β γ)
@@ -624,53 +595,27 @@ section SumElim
 
 variable {γ : Type uγ}
 
-/-- A state map that commutes with the one-step views preserves the readout. -/
-private theorem head_eq_of_view_eq_map {δ : Type w} (M : DynComputation.{u} p α β)
-    {N : DynComputation.{v} p δ β} (f : M.State → N.State) {state : M.State}
-    (hf : N.view (f state) = Sum.map id (p.map f) (M.view state)) :
-    N.head (f state) = M.head state := by
-  rw [head_eq_sumMap_view, hf, head_eq_sumMap_view]
-  cases M.view state <;> rfl
-
-/-- A state map that commutes with the one-step views commutes with the partial transition. -/
-private theorem update?_eq_of_view_eq_map [DecidableEq p.A] {δ : Type w}
-    (M : DynComputation.{u} p α β) {N : DynComputation.{v} p δ β} (f : M.State → N.State)
-    {state : M.State} (hf : N.view (f state) = Sum.map id (p.map f) (M.view state))
-    (index : p.Idx) : N.update? (f state, index) = Option.map f (M.update? (state, index)) := by
-  obtain ⟨position, direction⟩ := index
-  rcases hview : M.view state with value | ⟨position', next⟩
-  · rw [update?_of_view_return N (by rw [hf, hview]; rfl), update?_of_view_return M hview]
-    rfl
-  · have hN : N.view (f state) = Sum.inr ⟨position', fun direction ↦ f (next direction)⟩ := by
-      rw [hf, hview]; rfl
-    by_cases h : position = position'
-    · subst h
-      rw [update?_of_view_query N hN direction, update?_of_view_query M hview direction]
-      rfl
-    · rw [update?_of_view_query_of_ne N hN h, update?_of_view_query_of_ne M hview h]
-      rfl
-
 @[simp] theorem head_sumElim_inl (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p γ β) (state : M₁.State) :
     (M₁.sumElim M₂).head (Sum.inl state) = M₁.head state :=
-  head_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂ state)
+  head_eq_of_view_eq_map (view_sumElim_inl M₁ M₂ state)
 
 @[simp] theorem head_sumElim_inr (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p γ β) (state : M₂.State) :
     (M₁.sumElim M₂).head (Sum.inr state) = M₂.head state :=
-  head_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂ state)
+  head_eq_of_view_eq_map (view_sumElim_inr M₁ M₂ state)
 
 @[simp] theorem update?_sumElim_inl [DecidableEq p.A] (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p γ β) (state : M₁.State) (index : p.Idx) :
     (M₁.sumElim M₂).update? (Sum.inl state, index) =
       Option.map Sum.inl (M₁.update? (state, index)) :=
-  update?_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂ state) index
+  update?_eq_of_view_eq_map (view_sumElim_inl M₁ M₂ state) index
 
 @[simp] theorem update?_sumElim_inr [DecidableEq p.A] (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p γ β) (state : M₂.State) (index : p.Idx) :
     (M₁.sumElim M₂).update? (Sum.inr state, index) =
       Option.map Sum.inr (M₂.update? (state, index)) :=
-  update?_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂ state) index
+  update?_eq_of_view_eq_map (view_sumElim_inr M₁ M₂ state) index
 
 end SumElim
 

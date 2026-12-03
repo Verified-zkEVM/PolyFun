@@ -52,6 +52,8 @@ denotations.
 
 ## Main statements
 
+* `PFunctor.DynSystem.DynComputation.behavior_eq_of_view_eq_map`: a state map that commutes with
+  the one-step views preserves behavior.
 * `PFunctor.DynSystem.DynComputation.denote_seqComp`: sequential composition denotes
   `Resumption.bind`.
 * `PFunctor.DynSystem.DynComputation.seqComp_assoc_obsEq`: sequential composition is associative
@@ -118,6 +120,15 @@ query continuation. -/
       ((p + C.{uβ, uB} β).map M.toDynSystem.behavior
         (M.toDynSystem.out state)) = _
   exact Resumption.unpack_map _ _
+
+/-- A state map that commutes with the one-step views preserves behavior. Its graph is a
+simulation, by `isSimulation_graph`. -/
+theorem behavior_eq_of_view_eq_map {δ : Type uδ} {M : DynComputation.{u} p α β}
+    {N : DynComputation.{v} p δ β} (f : M.State → N.State)
+    (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) (state : M.State) :
+    N.toDynSystem.behavior (f state) = M.toDynSystem.behavior state :=
+  (behavior_eq_of_isSimulation (isSimulation_graph f fun state ↦
+    Resumption.viewEquiv.injective ((hf state).trans (Resumption.unpack_map f _).symm)) rfl).symm
 
 /-- An immediately returning computation determined by its input. No point of
 `p` is needed because a return is represented by a directionless position of
@@ -618,6 +629,29 @@ def seqComp {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
         (M₂.view state₂) := by
   unfold seqComp
   exact view_of_packedStep _ _ _
+
+/-- At a left state whose first computation has returned `value`, the composite shows the initial
+view of the second computation at `value`. -/
+theorem seqComp_view_inl_of_return {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p β γ) {state₁ : M₁.State} {value : β}
+    (hview : M₁.view state₁ = Sum.inl value) :
+    (M₁.seqComp M₂).view (Sum.inl state₁) =
+      Sum.map (fun result : γ => result)
+        (p.map (Sum.inr : M₂.State → M₁.State ⊕ M₂.State))
+        (M₂.view (M₂.init value)) := by
+  rw [seqComp_view_inl, hview]
+  rfl
+
+/-- At a left state whose first computation makes a query, the composite makes the same query and
+continues in the first computation. -/
+theorem seqComp_view_inl_of_query {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p β γ) {state₁ : M₁.State}
+    {position : p.A} {next : p.B position → M₁.State}
+    (hview : M₁.view state₁ = Sum.inr ⟨position, next⟩) :
+    (M₁.seqComp M₂).view (Sum.inl state₁) =
+      Sum.inr ⟨position, fun direction => Sum.inl (next direction)⟩ := by
+  rw [seqComp_view_inl, hview]
+  rfl
 
 private def seqCompSem {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p β γ) :
@@ -1151,34 +1185,15 @@ variable {γ : Type uγ} (M₁ : DynComputation.{u} p α β) (M₂ : DynComputat
     (M₁.sumElim M₂).view (Sum.inr state) = Sum.map id (p.map Sum.inr) (M₂.view state) :=
   view_ofStep _ _ _
 
-omit M₁ M₂ in
-/-- A state map that commutes with the one-step views preserves behavior. -/
-private theorem behavior_eq_of_view_eq_map {δ : Type uδ} (M : DynComputation.{u} p α β)
-    {N : DynComputation.{v} p δ β} (f : M.State → N.State)
-    (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) (state : M.State) :
-    N.toDynSystem.behavior (f state) = M.toDynSystem.behavior state := by
-  apply Resumption.bisim
-    (fun left right ↦ ∃ current : M.State,
-      left = N.toDynSystem.behavior (f current) ∧ right = M.toDynSystem.behavior current)
-  · rintro left right ⟨current, rfl, rfl⟩
-    rcases h : M.view current with value | ⟨position, next⟩
-    · exact .pure value (by rw [dest_behavior_view, hf, h]; rfl)
-        (by rw [dest_behavior_view, h]; rfl)
-    · exact .query position (fun direction ↦ N.toDynSystem.behavior (f (next direction)))
-        (fun direction ↦ M.toDynSystem.behavior (next direction))
-        (by rw [dest_behavior_view, hf, h]; rfl) (by rw [dest_behavior_view, h]; rfl)
-        (fun direction ↦ ⟨next direction, rfl, rfl⟩)
-  · exact ⟨state, rfl, rfl⟩
-
 /-- A left state behaves as the state of `M₁` it holds. -/
 @[simp] theorem behavior_sumElim_inl (state : M₁.State) :
     (M₁.sumElim M₂).toDynSystem.behavior (Sum.inl state) = M₁.toDynSystem.behavior state :=
-  behavior_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂) state
+  behavior_eq_of_view_eq_map (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂) state
 
 /-- A right state behaves as the state of `M₂` it holds. -/
 @[simp] theorem behavior_sumElim_inr (state : M₂.State) :
     (M₁.sumElim M₂).toDynSystem.behavior (Sum.inr state) = M₂.toDynSystem.behavior state :=
-  behavior_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂) state
+  behavior_eq_of_view_eq_map (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂) state
 
 /-- Case analysis on the input denotes the case analysis of the two denotations. -/
 @[simp] theorem denote_sumElim (input : α ⊕ γ) :
