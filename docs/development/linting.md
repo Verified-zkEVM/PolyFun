@@ -10,6 +10,7 @@ lake exe lint-style PolyFun ToCslib ComplexityBackends \
   Examples.Tutorials.Requests Examples.Tutorials.Machines Examples.Tutorials.IndexedPrograms \
   Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
   Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
+  Examples.Tutorials.LazyRandomOracle \
   Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
   Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
   Examples.IO.Console Examples.IO.Storage \
