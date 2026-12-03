@@ -22,12 +22,14 @@ connected layers:
   to `a` guarantees. `FreeM.wpFold Φ` folds these per-operation specs over a free
   tree, leaving the operations uninterpreted. It is CSLib's fold `FreeM.foldFreeM` with the
   postcondition handling values (`wpFold_eq_foldFreeM`). A spec below a monotone spec at every
-  call folds below it (`wpFold_le_wpFold_of_le`). Every monotone spec induces an
-  ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program with a mapped output
-  is the fold (`toMAlgOrdered_μ_bind_pure`). `PolyFun.PFunctor.Free.WP.Upstream` builds from it
-  the exact core interpretation `OpSpec.toWPMonad`. The algebra's carrier shares the universe of
-  the program's values. `OpSpec.ulift` reads a spec over `ULift l` (`wpFold_ulift`). In this way
-  a reading valued in a small universe induces an algebra at every result universe.
+  call folds below it (`wpFold_le_wpFold_of_le`). A map between carriers that relates two specs
+  at every call relates their folds in the same way (`wpFold_fusion`). Every monotone spec
+  induces an ordered monad algebra `OpSpec.toMAlgOrdered`, whose image of a program with a
+  mapped output is the fold (`toMAlgOrdered_μ_bind_pure`). `PolyFun.PFunctor.Free.WP.Upstream`
+  builds from it the exact core interpretation `OpSpec.toWPMonad`. The algebra's carrier shares
+  the universe of the program's values. `OpSpec.ulift` reads a spec over `ULift l`
+  (`wpFold_ulift`). In this way a reading valued in a small universe induces an algebra at every
+  result universe.
 
 * **Semantic wp.** The weakest precondition of the program *interpreted* through a handler
   `s : Handler m P` is core's `wp` of `x.liftM s`; `PolyFun.PFunctor.Free.WP.Upstream` states the
@@ -64,6 +66,9 @@ triple with a trivial precondition, use the negated result predicate to express 
 
 * `PFunctor.FreeM.wpFold_eq_foldFreeM`: `wpFold` is CSLib's fold `FreeM.foldFreeM`.
 * `PFunctor.FreeM.wpFold_le_wpFold_of_le`: a spec below a monotone spec folds below it.
+* `PFunctor.FreeM.wpFold_fusion`, `PFunctor.FreeM.apply_wpFold_le_wpFold`,
+  `PFunctor.FreeM.wpFold_le_apply_wpFold`: a map between carriers that commutes with two specs at
+  every call, or bounds one by the other, does the same for their folds.
 * `PFunctor.FreeM.wpFold_liftM`: folding over a substituted program is folding the pullback.
 * `PFunctor.FreeM.wpFold_mapLens`: folding over a program relabelled along a lens is folding
   the spec read through the lens.
@@ -288,15 +293,53 @@ theorem wpFold_le_wpFold_of_le_of_monotone_left [Preorder l] {Φ Ψ : OpSpec P l
   | pure x => exact le_rfl
   | lift_bind a r ih => exact (hΦ a ih).trans (h a _)
 
+/-! ### Maps between carriers
+
+A map `h : l → l'` relates a spec `Φ` over `l` to a spec `Ψ` over `l'` when, at every call, the
+image of `Φ` applied to a continuation is `Ψ` applied to the image of the continuation. Such a map
+commutes with the folds (`wpFold_fusion`). When the relation at a call is an inequality and `Ψ` is
+monotone, the folds satisfy the same inequality (`apply_wpFold_le_wpFold`,
+`wpFold_le_apply_wpFold`). The map need not be monotone. These relate readings over different
+carriers, such as a carrier and its lift to another universe, a bounded carrier and the carrier it
+embeds into, or a `Prop`-valued reading and a quantitative one. -/
+
+/-- **Fold fusion.** A map between carriers that commutes with two specs at every call commutes
+with their folds. -/
+theorem wpFold_fusion {l' : Type w'} (h : l → l') {Φ : OpSpec P l} {Ψ : OpSpec P l'}
+    (H : ∀ a k, h (Φ a k) = Ψ a fun b => h (k b)) (x : FreeM P α) (post : α → l) :
+    h (wpFold Φ x post) = wpFold Ψ x fun a => h (post a) := by
+  induction x with
+  | pure x => rfl
+  | lift_bind a r ih => exact (H a _).trans (congrArg (Ψ a) (funext ih))
+
+/-- **Fold fusion, lower bound.** If the image of each call of `Φ` lies below the call of the
+monotone spec `Ψ` on the image of the continuation, the image of the fold of `Φ` lies below the
+fold of `Ψ` on the image of the postcondition. -/
+theorem apply_wpFold_le_wpFold {l' : Type w'} [Preorder l'] (h : l → l') {Φ : OpSpec P l}
+    {Ψ : OpSpec P l'} (hΨ : Ψ.Monotone) (H : ∀ a k, h (Φ a k) ≤ Ψ a fun b => h (k b))
+    (x : FreeM P α) (post : α → l) :
+    h (wpFold Φ x post) ≤ wpFold Ψ x fun a => h (post a) := by
+  induction x with
+  | pure x => exact le_rfl
+  | lift_bind a r ih => exact (H a _).trans (hΨ a ih)
+
+/-- **Fold fusion, upper bound.** If the call of the monotone spec `Ψ` on the image of each
+continuation lies below the image of the call of `Φ`, the fold of `Ψ` on the image of the
+postcondition lies below the image of the fold of `Φ`. -/
+theorem wpFold_le_apply_wpFold {l' : Type w'} [Preorder l'] (h : l → l') {Φ : OpSpec P l}
+    {Ψ : OpSpec P l'} (hΨ : Ψ.Monotone) (H : ∀ a k, (Ψ a fun b => h (k b)) ≤ h (Φ a k))
+    (x : FreeM P α) (post : α → l) :
+    wpFold Ψ x (fun a => h (post a)) ≤ h (wpFold Φ x post) := by
+  induction x with
+  | pure x => exact le_rfl
+  | lift_bind a r ih => exact (hΨ a ih).trans (H a _)
+
 /-- Folding a lifted spec is lifting the fold of the original spec, with the postcondition read
 through `ULift.down`. -/
 @[simp]
 theorem wpFold_ulift (Φ : OpSpec P l) (x : FreeM P α) (post : α → ULift.{w'} l) :
-    wpFold Φ.ulift x post = ⟨wpFold Φ x fun a => (post a).down⟩ := by
-  induction x with
-  | pure x => rfl
-  | lift_bind a r ih =>
-    exact congrArg (fun k => ULift.up (Φ a k)) (funext fun b => congrArg ULift.down (ih b))
+    wpFold Φ.ulift x post = ⟨wpFold Φ x fun a => (post a).down⟩ :=
+  (wpFold_fusion ULift.up (fun _ _ => rfl) x fun a => (post a).down).symm
 
 /-- Folding a spec over a program relabelled along a lens is folding the spec read through the
 lens: a call at `a` is read by `Φ` at `f.toFunA a`, with each continuation read through
