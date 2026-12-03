@@ -375,6 +375,30 @@ def _root_.PFunctor.Lens.pullHeadIdx {q : PFunctor.{uA₂, uB₂}} [DecidableEq 
         some ⟨a, lens.toFunB a (h ▸ x.2.2)⟩
       else none)
 
+section PullHeadIdx
+
+variable {q : PFunctor.{uA₂, uB₂}} [DecidableEq q.A] (lens : Lens p q) (β : Type uβ)
+
+/-- A resolved readout has no preimage. -/
+@[simp] theorem _root_.PFunctor.Lens.pullHeadIdx_inl (value : β) (index : q.Idx) :
+    lens.pullHeadIdx β (Sum.inl value, index) = none := rfl
+
+/-- An answer at the position that the lens exposes for `position` pulls back to an answer at
+`position`. -/
+@[simp] theorem _root_.PFunctor.Lens.pullHeadIdx_inr_toFunA (position : p.A)
+    (direction : q.B (lens.toFunA position)) :
+    lens.pullHeadIdx β (Sum.inr position, ⟨lens.toFunA position, direction⟩) =
+      some ⟨position, lens.toFunB position direction⟩ :=
+  dite_eq_left rfl
+
+/-- An answer tagged with another position has no preimage. -/
+theorem _root_.PFunctor.Lens.pullHeadIdx_inr_of_ne (position : p.A) {index : q.Idx}
+    (hne : index.1 ≠ lens.toFunA position) :
+    lens.pullHeadIdx β (Sum.inr position, index) = none :=
+  dite_eq_right hne
+
+end PullHeadIdx
+
 /-- Interface transport pulls an answer back along the lens before feeding it to
 the underlying computation. The resolved case needs no special handling: the
 underlying `update?` is already `none` there. -/
@@ -389,8 +413,7 @@ theorem update?_wrap {q : PFunctor.{uA₂, uB₂}} [DecidableEq p.A] [DecidableE
       rw [update?_of_view_return (M.wrap lens)
           (show (M.wrap lens).view state = Sum.inl value by rw [wrap_view, hview])
           ⟨iposition, idirection⟩,
-        head_eq_inl_of_view M hview]
-      rfl
+        head_eq_inl_of_view M hview, Lens.pullHeadIdx_inl, Option.bind_none]
   | inr query =>
       rcases query with ⟨position, next⟩
       have hcomp : (M.wrap lens).view state =
@@ -400,12 +423,10 @@ theorem update?_wrap {q : PFunctor.{uA₂, uB₂}} [DecidableEq p.A] [DecidableE
       rw [head_eq_inr_of_view M hview]
       by_cases h : iposition = lens.toFunA position
       · subst h
-        rw [update?_of_view_query (M.wrap lens) hcomp idirection]
-        change _ = Option.bind (dite _ _ _) _
-        rw [dite_eq_left rfl, Option.bind_some, update?_of_view_query M hview]
-      · rw [update?_of_view_query_of_ne (M.wrap lens) hcomp h]
-        change none = Option.bind (dite _ _ _) _
-        simp_all
+        rw [update?_of_view_query (M.wrap lens) hcomp idirection, Lens.pullHeadIdx_inr_toFunA,
+          Option.bind_some, update?_of_view_query M hview]
+      · rw [update?_of_view_query_of_ne (M.wrap lens) hcomp h,
+          Lens.pullHeadIdx_inr_of_ne lens β position h, Option.bind_none]
 
 /-! ## The step maps of a sequential composition -/
 

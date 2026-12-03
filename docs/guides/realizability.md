@@ -342,6 +342,32 @@ condition on the handler, `exists_iterateM_stutterStep_eq_val_map` factors the i
 the states that are `ReachableUnder allows` from its start. The space bound of a `PolyRun`
 therefore covers every state that the iteration from an initial state can produce.
 
+[`Realizability/PolyRunClosure`](../../PolyFun/Realizability/PolyRunClosure.lean) builds runs from
+smaller ones. Each combinator extends the realization of the same construction in
+[`Realizability/Closure`](../../PolyFun/Realizability/Closure.lean), and an `implements_` theorem
+names the program that its machine implements:
+
+| Combinator | Program | Rounds | Extra hypotheses |
+|---|---|---|---|
+| `PolyRun.ofFn hf` | `pure (f input)` | `0` | `IsPolySize` |
+| `R.mapResult hg` | `FreeM.map g (program input)` | those of `R` | none |
+| `PolyRun.call hquery hanswer htag out_le` | one call `query input`, then `answer (input, index)` | `1` | `IsDistributive`, `IsPolySize`, the tag test `(Lens.id p).IsAdmissible`, and `out_le` |
+| `R.wrap hlens contract` | `(program input).mapLens lens` | those of `R` | `lens.IsAdmissible` and `contract` |
+
+`out_le` bounds the size of the result at every allowed answer of the call by a polynomial in the
+input. The states after the call hold those results, and an interface can allow answers of any size,
+so the space bound needs it. `PolyRun.exists_size_answer_le_of_size_idx_le` derives `out_le` from a
+polynomial bound on the size of the allowed answer indices. `out_le` can also hold when no such
+bound exists: under the relation that allows every answer, an answer map that returns the smaller of
+the input and the answer meets it. The `contract` of `wrap` pulls every answer that the new relation
+allows back to an answer that the old one allows. `PolyRun.inl` and `PolyRun.inr` are `wrap` along
+`Lens.inl` and `Lens.inr`, which embed a run into one summand of a sum of interfaces.
+`PolyRun.ofReachableBound` takes as space the largest size of a reachable state. It needs only a
+polynomial bound on those sizes, so a construction can state its bound with existential constants.
+`isPolyBounded_size`, `isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and
+`IsPolyBounded.mul_succ_pow` assemble such bounds. Sequential composition and branching have no
+combinator yet; see [Known Gaps](#known-gaps).
+
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
 at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn` for the
@@ -1019,6 +1045,11 @@ alone does not establish strict PPT.
   satisfiable by every realistic one but not derivable from the mixins. It is also
   why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` performs
   the same test in its own transition, and takes `(Lens.id p).IsAdmissible` for it.
+- **`PolyRun` has no sequential composition or branching combinator.** The space
+  bound of a second phase is polynomial in the size of its input, the first phase's
+  result or the branch's payload. Admissibility of the readout bounds the size of the
+  injection `Sum.inl value` into `β ⊕ p.A`, and `size_sum_payload` bounds the value
+  by its injection.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.

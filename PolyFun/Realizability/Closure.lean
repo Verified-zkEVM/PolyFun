@@ -382,11 +382,9 @@ theorem IsRealizableWithin.wrap {lens : Lens p q} {k : ℕ}
       (fun input => (program input).mapLens lens) k := by
   obtain ⟨R, hR⟩ := h
   rw [implementsWithin_iff_implements_and_bound] at hR
-  obtain ⟨R', hR'⟩ :=
-    IsRealizableBy.wrap (program := program) posRep idxRep hlens ⟨R, hR.1⟩
-  refine ⟨R', ?_⟩
+  refine ⟨R.wrap hlens, ?_⟩
   rw [implementsWithin_iff_implements_and_bound]
-  exact ⟨hR', fun input => FreeM.isTotalRollBound_mapLens lens _ (hR.2 input)⟩
+  exact ⟨hR.1.wrap lens, fun input => FreeM.isTotalRollBound_mapLens lens _ (hR.2 input)⟩
 
 end Wrap
 
@@ -440,8 +438,12 @@ def Realization.call (hquery : C.Hom bd.input bd.pos query)
         by_cases h : position = query input
         · subst h
           rw [update?_of_view_query _ (view_call_inl _ _ input) direction]
-          exact congrArg (Option.map _) (dite_eq_left rfl)
-        · simp [update?, Lens.pullHeadIdx, h]
+          exact congrArg (Option.map _)
+            ((Lens.id p).pullHeadIdx_inr_toFunA β (query input) direction)
+        · refine (congrArg (Option.map _)
+            ((Lens.id p).pullHeadIdx_inr_of_ne β (query input) h)).trans ?_
+          exact (update?_of_view_query_of_ne _ (view_call_inl _ _ input)
+            (index := ⟨position, direction⟩) h).symm
     | inr value =>
         exact (update?_of_view_return _ (view_call_inr _ _ value) _).symm
 

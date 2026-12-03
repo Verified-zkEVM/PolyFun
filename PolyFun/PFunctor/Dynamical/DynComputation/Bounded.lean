@@ -64,7 +64,7 @@ distinguish continuations that agree on those answers (`Handler.CongrUnder`). Th
 * `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with positive fuel at a query
   state, run the `StateT σ m` handler on that query. Continue with one less unit of fuel from
   the state determined by the answer and with the updated handler state.
-* `PFunctor.DynSystem.DynComputation.resolvesInUnder_wrap`,
+* `PFunctor.DynSystem.DynComputation.ResolvesInUnder.wrap`,
   `PFunctor.DynSystem.DynComputation.ReachableUnder.of_wrap`: relabelling along a lens keeps
   resolution and reachability, given a contract that pulls every allowed answer back to an
   allowed answer of the source.
@@ -535,8 +535,8 @@ theorem resolvesInUnder_mapResult_iff {γ : Type uγ} {f : β → γ} (M : DynCo
 
 /-- Mapping returned values preserves reachability by allowed answers exactly: the queries and
 their continuations are unchanged. -/
-theorem reachableUnder_mapResult_iff {γ : Type uγ} (f : β → γ) {M : DynComputation.{u} p α β}
-    {allows : ∀ position, p.B position → Prop} {source target : M.State} :
+theorem reachableUnder_mapResult_iff {γ : Type uγ} {f : β → γ} (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (source target : M.State) :
     (M.mapResult f).ReachableUnder allows source target ↔
       M.ReachableUnder allows source target := by
   constructor
@@ -563,11 +563,11 @@ variable {q : PFunctor.{uA₂, uB₂}}
 
 /-- Interface transport carries relation-restricted resolution along a contract: every allowed
 answer to a relabelled query pulls back to an allowed answer to the source query. -/
-theorem resolvesInUnder_wrap (M : DynComputation.{u} p α β) (lens : Lens p q)
+theorem ResolvesInUnder.wrap {M : DynComputation.{u} p α β} {lens : Lens p q}
     {allowsP : ∀ position, p.B position → Prop} {allowsQ : ∀ position, q.B position → Prop}
     (contract : ∀ position direction, allowsQ (lens.toFunA position) direction →
       allowsP position (lens.toFunB position direction))
-    (k : ℕ) (state : M.State) (h : M.ResolvesInUnder allowsP k state) :
+    {k : ℕ} {state : M.State} (h : M.ResolvesInUnder allowsP k state) :
     (M.wrap lens).ResolvesInUnder allowsQ k state := by
   induction k generalizing state with
   | zero =>
@@ -581,7 +581,7 @@ theorem resolvesInUnder_wrap (M : DynComputation.{u} p α β) (lens : Lens p q)
       · rw [M.resolvesInUnder_query_succ_iff allowsP k state position next hview] at h
         rw [(M.wrap lens).resolvesInUnder_query_succ_iff allowsQ k state _ _
           (by rw [wrap_view, hview])]
-        exact fun direction hallows ↦ ih _ (h _ (contract _ _ hallows))
+        exact fun direction hallows ↦ ih (h _ (contract _ _ hallows))
 
 /-- A state reachable on the relabelled machine by allowed answers is reachable on the source
 machine, along the pulled-back answers, which the contract allows. -/
