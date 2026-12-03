@@ -22,13 +22,16 @@ import CslibFrontier.Languages.Probabilistic.Oracle.Support
 # Machine adequacy for polynomial runs over a word oracle
 
 cslib-frontier's word oracle programs draw uniform numbers and call external operations on words.
-This module states machine adequacy in both directions for `PolyRun`s over that interface,
+This module proves machine adequacy for `PolyRun`s over that interface,
 `DynComputation.wordInterface`, at `StepClass.multiTapePolyTime`.
 
 * `PolyRun.isOraclePPTOn`: a run over the word oracle interface that samples fair bits and reads a
   polynomially bounded prefix of each reply gives `IsOraclePPTOn` for the program it implements.
-* `IsOraclePPTOn.exists_polyRun`: every `IsOraclePPTOn` program has the same interaction law as a
-  program implemented by such a run. This converse is open: it is stated with `sorry`.
+
+The converse, `IsOraclePPTOn.exists_polyRun` in
+`PolyFunFrontier/Realizability/Adequacy/Oracle/Converse.lean`, says that every `IsOraclePPTOn`
+program has the same interaction law as a program implemented by such a run. It is open: it is
+stated with `sorry`.
 
 The proof of `PolyRun.isOraclePPTOn` follows the closed case, a run against a strict PPT handler,
 which is `PolyRun.isPPTOn` in `PolyFunFrontier/Realizability/Adequacy.lean`. That module also lists
@@ -346,20 +349,5 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
     ← Functor.map_map run.machine.result? (fun result => result.getD value₀), ← hlaw,
     Functor.map_map]
   exact congrArg (fun computation => StateT.run computation s) (id_map' _)
-
-/-- Every strict oracle PPT program has the interaction law of a program implemented by a
-polynomial run with standard oracle access, fair coins and bounded reply prefixes. -/
-theorem _root_.Cslib.Probability.IsOraclePPTOn.exists_polyRun [Finite Operation]
-    {input : α ↪ List Bool} {output : β ↪ List Bool} {program : α → WordOracleComp Operation β}
-    (_h : IsOraclePPTOn input output program) :
-    ∃ (bd : Boundary multiTapePolyTime (wordInterface Operation) α β)
-      (run : PolyRun multiTapePolyTime bd fun _ _ => True) (_access : WordAccess bd)
-      (limit : α → ℕ) (program' : α → WordOracleComp Operation β),
-      bd.input = input ∧ bd.out = output ∧ run.UsesFairCoins ∧
-      ComputableInPolyTime limit bd.input encUnary ∧ run.ReadsReplyPrefix limit ∧
-      run.machine.Implements program' ∧
-      ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
-        ProbOracleComp.runWith oracle (program' a) s = ProbOracleComp.runWith oracle (program a) s := by
-  sorry
 
 end PFunctor.DynSystem.DynComputation

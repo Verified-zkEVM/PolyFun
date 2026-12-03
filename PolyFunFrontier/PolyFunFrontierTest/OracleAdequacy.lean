@@ -22,6 +22,10 @@ The example fails if the hypotheses of `PolyRun.isOraclePPTOn` stop being jointl
 run that both draws and calls. The run does not meet a reply prefix limit of zero
 (`not_coinCallRun_readsReplyPrefix_zero`), so the example also fails if the theorem comes to need
 that limit.
+
+Nothing in the run grows with the input: the input type is `Unit`, there is one operation, the state
+type is finite, and the limit, rounds and space are constants. The example therefore still passes
+if the theorem comes to need any of these.
 -/
 
 public section
