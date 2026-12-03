@@ -36,9 +36,9 @@ from `ComputableInPolyTime.optionGetDWithInput`.
 This module stages results for
 `CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma`, beside
 `sigmaView` and `sigmaFst`. `untag` and `untag_mk` are Christian Reitwiessner's, stated as in
-cslib-frontier's `Complexity/InSpace/FiniteSigma` module on its main branch, which also proves the space-bounded
-forms of both readings. The pinned commit does not contain that module. At a pin that contains it,
-delete `untag` and `untag_mk` here.
+cslib-frontier's `Complexity/InSpace/FiniteSigma` module on its main branch, which also proves the
+space-bounded forms of both readings. The pinned commit does not contain that module. At a pin that
+contains it, delete `untag` and `untag_mk` here.
 -/
 
 public section
