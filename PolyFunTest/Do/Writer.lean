@@ -73,8 +73,7 @@ example (x : Nat) :
     ⦃ fun w => w = 1 ⦄ logChoice x
       ⦃ fun r w => (r = x ∨ r = x + 1) ∧ w.toList = [x, r] ⦄ := by
   vcgen -errorOnMissingSpec [logChoice]
-  change AllOutputs _ (choose x)
-  intro y hy
+  refine (toWPMonadDemonic_wp (m := SetM) _ _ _).mpr fun y hy => ?_
   have hy' : y ∈ ({x, x + 1} : Set Nat) := SetM.canReturn_iff.mp hy
   simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hy'
   simp_all

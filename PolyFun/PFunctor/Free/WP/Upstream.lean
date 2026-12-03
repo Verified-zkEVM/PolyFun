@@ -78,9 +78,9 @@ def toWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) : WPMonad (FreeM P) l EStack
 /-- Its `wp` is the syntactic fold. -/
 theorem toWPMonad_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : FreeM P α) (post : α → l)
     (epost : EStack⟨⟩) :
-    ((Φ.toWPMonad hΦ).toWP α).wp x post epost = FreeM.wpFold Φ x post := by
-  change (letI := Φ.toMAlgOrdered hΦ; MAlgOrdered.μ (x >>= fun a => pure (post a))) = _
-  exact FreeM.toMAlgOrdered_μ_bind_pure Φ hΦ x post
+    ((Φ.toWPMonad hΦ).toWP α).wp x post epost = FreeM.wpFold Φ x post :=
+  letI := Φ.toMAlgOrdered hΦ
+  (MAlgOrdered.toWPMonad_wp x post epost).trans (FreeM.toMAlgOrdered_μ_bind_pure Φ hΦ x post)
 
 /-- The syntactic interpretation is exact. -/
 instance instExactWPMonadToWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
@@ -100,10 +100,9 @@ def toUpperWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) : WPMonad (FreeM P) l�
 theorem toUpperWPMonad_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : FreeM P α)
     (post : α → lᵒᵈ) (epost : EStack⟨⟩ᵒᵈ) :
     ((Φ.toUpperWPMonad hΦ).toWP α).wp x post epost =
-      OrderDual.toDual (FreeM.wpFold Φ x fun a => OrderDual.ofDual (post a)) := by
-  change OrderDual.toDual (((Φ.toWPMonad hΦ).toWP α).wp x (fun a => OrderDual.ofDual (post a))
-    (OrderDual.ofDual epost)) = _
-  rw [toWPMonad_wp]
+      OrderDual.toDual (FreeM.wpFold Φ x fun a => OrderDual.ofDual (post a)) :=
+  letI := Φ.toWPMonad hΦ
+  (ExactWPMonad.dual_wp x post epost).trans (congrArg OrderDual.toDual (toWPMonad_wp Φ hΦ x _ _))
 
 /-- The upper-bound reading is exact. -/
 instance instExactWPMonadToUpperWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
@@ -129,7 +128,7 @@ def wpMonadOfHandler [WPMonad n Pred EPred] (s : Handler n P) : WPMonad (FreeM P
 theorem wpMonadOfHandler_wp [WPMonad n Pred EPred] (s : Handler n P) {α : Type uB}
     (x : FreeM P α) (post : α → Pred) (epost : EPred) :
     ((wpMonadOfHandler s).toWP α).wp x post epost = wp (x.liftM s) post epost :=
-  rfl
+  MonadHom.transportWP_wp _ x post epost
 
 /-- Interpretation through a handler into an exact interpretation is exact. -/
 instance instExactWPMonadWpMonadOfHandler [WPMonad n Pred EPred] [ExactWPMonad n Pred EPred]
@@ -153,7 +152,7 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
   induction x with
   | pure x =>
     rw [wpFold_pure, FreeM.liftM_pure]
-    exact WPMonad.pure_le_wp_pure x post Lean.Order.bot
+    exact WPMonad.le_wp_pure x post Lean.Order.bot
   | lift_bind a r ih =>
     change Φ a (fun b => wpFold Φ (r b) post) ≤
       wp (((FreeM.lift a).bind r).liftM s) post Lean.Order.bot
@@ -163,7 +162,7 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
       _ ≤ wp (s a) (fun b => wp ((r b).liftM s) post Lean.Order.bot) Lean.Order.bot :=
           WP.wp_monotone_post (x := s a) (eposts := Lean.Order.bot) fun b => ih b
       _ ≤ wp (s a >>= fun b => (r b).liftM s) post Lean.Order.bot :=
-          WPMonad.bind_le_wp_bind (s a) _ post Lean.Order.bot
+          WPMonad.wp_wp_le_wp_bind (s a) _ post Lean.Order.bot
 
 /-- **Exact per-operation specs give the semantic wp exactly**, over an exact core
 interpretation of the target. -/
@@ -202,7 +201,10 @@ theorem allOutputs_liftM_of_wpFold {Φ : OpSpec Q Prop} (s : Handler n Q)
     (x : FreeM Q α) (post : α → Prop) (hx : wpFold Φ x post) :
     AllOutputs post (x.liftM s) := by
   let := toWPMonadDemonic (m := n)
-  exact wpFold_le_wp_liftM (n := n) s (fun a k => h a k) x post hx
+  have hle := wpFold_le_wp_liftM (n := n) s (fun a k hk => by
+    rw [toWPMonadDemonic_wp]
+    exact h a k hk) x post hx
+  rwa [toWPMonadDemonic_wp] at hle
 
 /-- The demonic fold at the *canonical* spec already implies the interpreted guarantee, for
 every handler: a postcondition that holds at every typed response holds at every output of the

@@ -64,7 +64,8 @@ example {σ : Type} : ExactWPMonad (StateT σ (WriterT ω Det)) (σ → ω → �
 `ω`, and the analogue of `StateT`'s postcondition seeing the final state. -/
 example (w₀ : ω) (post : PUnit → ω → ℕ∞) :
     wp (MonadWriter.tell w₀ : WriterT ω Det PUnit) post estack⟨⟩ = fun w => post ⟨⟩ (w * w₀) :=
-  rfl
+  funext fun w => (WriterT.wp_apply_eq _ post _ w).trans
+    (ExactWPMonad.wp_pure (m := Det) (PUnit.unit, w₀) (fun p => post p.1 (w * p.2)) estack⟨⟩)
 end Writer
 
 section WriterAppend
@@ -161,7 +162,7 @@ example (x : SetM Nat) (f : Nat → SetM Nat) (p : Nat → Prop) :
 lemma, not a normalization. -/
 example (x : SetM Nat) (p : Nat → Prop) (h : wp x p estack⟨⟩) : MonadAttach.AllOutputs p x := by
   fail_if_success simp at h
-  exact h
+  rwa [MonadAttach.toWPMonadDemonic_wp] at h
 
 end Demonic
 
@@ -177,7 +178,7 @@ example (P : PFunctor.{0, 0}) (x : PFunctor.FreeM P Nat) (p : Nat → Prop) :
 example (P : PFunctor.{0, 0}) (x : PFunctor.FreeM P Nat) (p : Nat → Prop)
     (h : wp x p estack⟨⟩) : MonadAttach.AllOutputs p x := by
   fail_if_success simp at h
-  exact h
+  rwa [PFunctor.FreeM.DemonicWP.wp_eq_allOutputs] at h
 
 end FreeDemonicNormalization
 
