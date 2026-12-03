@@ -53,6 +53,10 @@ conventional total-step cost.
   for every answer index.
 * `PFunctor.DynSystem.DynComputation.update?_wrap`: the partial transition of a wrapped
   computation pulls the answer back along the lens.
+* `PFunctor.DynSystem.DynComputation.update?_withInput`,
+  `PFunctor.DynSystem.DynComputation.update?_sumElim_inl`,
+  `PFunctor.DynSystem.DynComputation.update?_sumElim_inr`: retaining the input and case analysis
+  on the input step the machine that runs and keep the rest of the state.
 * `PFunctor.DynSystem.DynComputation.ofStep_step_eq_of_flat_eq`: a step function is
   determined by the `head` and `update?` it induces.
 
@@ -613,6 +617,62 @@ input. -/
     · rw [update?_of_view_query_of_ne M.withInput hcomp h,
         update?_of_view_query_of_ne M hview h]
       rfl
+
+/-! ## The step maps of case analysis on the input -/
+
+section SumElim
+
+variable {γ : Type uγ}
+
+/-- A state map that commutes with the one-step views preserves the readout. -/
+private theorem head_eq_of_view_eq_map {δ : Type w} (M : DynComputation.{u} p α β)
+    {N : DynComputation.{v} p δ β} (f : M.State → N.State) {state : M.State}
+    (hf : N.view (f state) = Sum.map id (p.map f) (M.view state)) :
+    N.head (f state) = M.head state := by
+  rw [head_eq_sumMap_view, hf, head_eq_sumMap_view]
+  cases M.view state <;> rfl
+
+/-- A state map that commutes with the one-step views commutes with the partial transition. -/
+private theorem update?_eq_of_view_eq_map [DecidableEq p.A] {δ : Type w}
+    (M : DynComputation.{u} p α β) {N : DynComputation.{v} p δ β} (f : M.State → N.State)
+    {state : M.State} (hf : N.view (f state) = Sum.map id (p.map f) (M.view state))
+    (index : p.Idx) : N.update? (f state, index) = Option.map f (M.update? (state, index)) := by
+  obtain ⟨position, direction⟩ := index
+  rcases hview : M.view state with value | ⟨position', next⟩
+  · rw [update?_of_view_return N (by rw [hf, hview]; rfl), update?_of_view_return M hview]
+    rfl
+  · have hN : N.view (f state) = Sum.inr ⟨position', fun direction ↦ f (next direction)⟩ := by
+      rw [hf, hview]; rfl
+    by_cases h : position = position'
+    · subst h
+      rw [update?_of_view_query N hN direction, update?_of_view_query M hview direction]
+      rfl
+    · rw [update?_of_view_query_of_ne N hN h, update?_of_view_query_of_ne M hview h]
+      rfl
+
+@[simp] theorem head_sumElim_inl (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p γ β) (state : M₁.State) :
+    (M₁.sumElim M₂).head (Sum.inl state) = M₁.head state :=
+  head_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂ state)
+
+@[simp] theorem head_sumElim_inr (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p γ β) (state : M₂.State) :
+    (M₁.sumElim M₂).head (Sum.inr state) = M₂.head state :=
+  head_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂ state)
+
+@[simp] theorem update?_sumElim_inl [DecidableEq p.A] (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p γ β) (state : M₁.State) (index : p.Idx) :
+    (M₁.sumElim M₂).update? (Sum.inl state, index) =
+      Option.map Sum.inl (M₁.update? (state, index)) :=
+  update?_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂ state) index
+
+@[simp] theorem update?_sumElim_inr [DecidableEq p.A] (M₁ : DynComputation.{u} p α β)
+    (M₂ : DynComputation.{v} p γ β) (state : M₂.State) (index : p.Idx) :
+    (M₁.sumElim M₂).update? (Sum.inr state, index) =
+      Option.map Sum.inr (M₂.update? (state, index)) :=
+  update?_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂ state) index
+
+end SumElim
 
 /-! ## Faithfulness of the flat presentation
 

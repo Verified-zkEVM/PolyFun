@@ -31,6 +31,10 @@ the bridge from the bounded to the unbounded predicate are in `PolyFun.Realizabi
 * `PFunctor.DynSystem.DynComputation.Realization.call`: the realization of a single call, on
   `DynComputation.call`. Its state is the input or the result. Needs `IsDistributive` and the
   tag test of `Lens.id`, as a `Lens.IsAdmissible` hypothesis.
+* `PFunctor.DynSystem.DynComputation.Realization.withInput`: the realization of
+  `DynComputation.withInput`, whose state pairs a state with the input. Needs `IsDistributive`.
+* `PFunctor.DynSystem.DynComputation.Realization.sumElim`: the realization of
+  `DynComputation.sumElim`, on a sum of inputs and a sum of states. Needs `IsDistributive`.
 
 ## Main statements
 
@@ -59,11 +63,13 @@ the bridge from the bounded to the unbounded predicate are in `PolyFun.Realizabi
 
 ## Implementation notes
 
-Distributivity is consumed in exactly one place, and only twice: the composite
-`update?` of a sequential composition splits on the state summand, and then on the
-first phase's readout, each time retaining the answer index. The *readout* side of
-the same composition needs no products at all, only `comp_mem`, `elim_mem`, and
-`inr_mem`.
+Distributivity is consumed where a step map splits on a sum while it retains other data. The
+composite `update?` of a sequential composition splits twice: on the state summand, and then on
+the first phase's readout, each time retaining the answer index. The transitions of
+`Realization.call` and `Realization.sumElim` split on the state summand in the same way, and the
+readout of `Realization.withInput` splits on the readout of `R` while it retains the input. The
+*readout* side of a sequential composition needs no products at all, only `comp_mem`, `elim_mem`,
+and `inr_mem`.
 
 None of this needs a decidable-equality test on interface positions, and that is a
 consequence of `update?` being partial: each phase's own transition already returns
@@ -299,6 +305,76 @@ theorem IsRealizableWithin.seqComp {k₁ k₂ : ℕ}
   exact ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
 
 end SeqComp
+
+/-! ## Retaining the input -/
+
+section WithInput
+
+variable [C.IsDistributive]
+
+/-- The admissible realization of `DynComputation.withInput`. The state pairs the state of `R`
+with the input, represented by the product. Initialization pairs `R`'s with the identity. The
+readout attaches the carried input to a returned value, a case analysis in context that needs
+distributivity. The transition steps the first component and keeps the second, through the strength
+of `Option`. -/
+@[simps machine state]
+def Realization.withInput (R : Realization C bd) :
+    Realization C (bd.withOut (P.prod bd.out bd.input)) where
+  machine := R.machine.withInput
+  state := P.prod R.state bd.input
+  init_mem := P.withInput_mem R.init_mem
+  head_mem := by
+    refine (C.comp_mem (P.pairRight_mem R.head_mem)
+      (StepClass.IsDistributive.elimCtx_mem (S.inl_mem (P.prod bd.out bd.input) bd.pos)
+        (C.comp_mem (P.fst_mem bd.pos bd.input)
+          (S.inr_mem (P.prod bd.out bd.input) bd.pos)))).congr ?_
+    rintro ⟨state, input⟩
+    rw [head_withInput, Function.comp_apply]
+    rcases R.machine.head state with value | position <;> rfl
+  update_mem := by
+    have hexchange : C.Hom (P.prod (P.prod R.state bd.input) bd.idx)
+        (P.prod (P.prod R.state bd.idx) bd.input) fun x ↦ ((x.1.1, x.2), x.1.2) :=
+      P.pair_mem
+        (P.pair_mem (C.comp_mem (P.fst_mem _ bd.idx) (P.fst_mem R.state bd.input))
+          (P.snd_mem _ bd.idx))
+        (C.comp_mem (P.fst_mem _ bd.idx) (P.snd_mem R.state bd.input))
+    refine (C.comp_mem hexchange (C.comp_mem (P.pairRight_mem R.update_mem)
+      (StepClass.HasOption.omapCtx_mem (C.id_mem (P.prod R.state bd.input))))).congr ?_
+    rintro ⟨⟨state, input⟩, index⟩
+    exact (update?_withInput R.machine (state, input) index).symm
+
+end WithInput
+
+/-! ## Case analysis on the input -/
+
+section SumElim
+
+variable [C.IsDistributive] {γ : Type u} {inputRep : C.Str γ}
+
+/-- The admissible realization of case analysis on the input, `DynComputation.sumElim`. The
+input is represented by the sum of the two input representations, and the state by the sum of the
+two state representations. Initialization and the readout act summandwise. The transition splits
+on the state summand while it retains the answer index, which needs distributivity. -/
+@[simps machine state]
+def Realization.sumElim (R₁ : Realization C bd) (R₂ : Realization C (bd.withInput inputRep)) :
+    Realization C (bd.withInput (S.sum bd.input inputRep)) where
+  machine := R₁.machine.sumElim R₂.machine
+  state := S.sum R₁.state R₂.state
+  init_mem := StepClass.HasSum.map_mem R₁.init_mem R₂.init_mem
+  head_mem := by
+    refine (S.elim_mem R₁.head_mem R₂.head_mem).congr ?_
+    rintro (state | state)
+    · exact (head_sumElim_inl R₁.machine R₂.machine state).symm
+    · exact (head_sumElim_inr R₁.machine R₂.machine state).symm
+  update_mem := by
+    refine (StepClass.IsDistributive.elimCtx_mem
+      (C.comp_mem R₁.update_mem (O.omap_mem (S.inl_mem R₁.state R₂.state)))
+      (C.comp_mem R₂.update_mem (O.omap_mem (S.inr_mem R₁.state R₂.state)))).congr ?_
+    rintro ⟨state | state, index⟩
+    · exact (update?_sumElim_inl R₁.machine R₂.machine state index).symm
+    · exact (update?_sumElim_inr R₁.machine R₂.machine state index).symm
+
+end SumElim
 
 /-! ## Interface transport -/
 

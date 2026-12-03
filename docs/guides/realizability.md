@@ -351,7 +351,13 @@ names the program that its machine implements:
 |---|---|---|---|
 | `PolyRun.ofFn hf` | `pure (f input)` | `0` | `IsPolySize` |
 | `R.mapResult hg` | `FreeM.map g (program input)` | those of `R` | none |
+| `R.precomp hf` | `program (f input)` | those of `R` at `f input` | `IsPolySize` |
 | `PolyRun.call hquery hanswer htag out_le` | one call `query input`, then `answer (input, index)` | `1` | `IsDistributive`, `IsPolySize`, the tag test `(Lens.id p).IsAdmissible`, and `out_le` |
+| `R.withInput` | `FreeM.map (·, input) (program input)` | those of `R` | `IsDistributive`, `IsPolySize` |
+| `R₁.seqComp R₂` | `(program₁ input).bind program₂` | those of `R₁`, plus the largest rounds of `R₂` at a result of `R₁` | `IsDistributive`, `IsPolySize` |
+| `R₁.seqCompWithInput R₂` | `(program input).bind fun value => next (value, input)` | as for `seqComp` | `IsDistributive`, `IsPolySize` |
+| `R₁.sumElim R₂` | `Sum.elim program₁ program₂ input` | those of the run that runs | `IsDistributive`, `IsPolySize` |
+| `R₁.branch R₂ htest` | `Sum.elim program₁ program₂ (test input)` | those of the run that runs | `IsDistributive`, `IsPolySize` |
 | `R.wrap hlens contract` | `(program input).mapLens lens` | those of `R` | `lens.IsAdmissible` and `contract` |
 
 `out_le` bounds the size of the result at every allowed answer of the call by a polynomial in the
@@ -365,8 +371,30 @@ allows back to an answer that the old one allows. `PolyRun.inl` and `PolyRun.inr
 `PolyRun.ofReachableBound` takes as space the largest size of a reachable state. It needs only a
 polynomial bound on those sizes, so a construction can state its bound with existential constants.
 `isPolyBounded_size`, `isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and
-`IsPolyBounded.mul_succ_pow` assemble such bounds. Sequential composition and branching have no
-combinator yet; see [Known Gaps](#known-gaps).
+`IsPolyBounded.mul_succ_pow` assemble such bounds. `IsPolyBounded.comp` and
+`IsPolyBounded.sum_elim` carry them along an admissible map and through a case analysis on a sum,
+and `IsPolyBounded.exists_le_of_size_le` through a polynomial bound on the size of an argument.
+
+In a sequential composition the second run starts at a result of the first, and its rounds and
+space are polynomial in the size of that result. `PolyRun.exists_result_le` bounds that size by a
+polynomial in the input. The first run's state at a return fits its space bound, the readout is
+admissible, and `exists_size_le_size_inl` bounds a returned value by its injection into
+`β ⊕ p.A`. `R₁.seqComp R₂` has as rounds those of `R₁` plus the largest rounds of `R₂` at a value
+that `R₁` returns at a reachable state, and as space the largest size of a reachable state. The
+second run reads `bd.mid outRep`, the results of the first. `R.withInput` carries the input beside
+the state of `R` and returns the pair `(value, input)`, as `DynComputation.withInput` does.
+`R₁.seqCompWithInput R₂` is `R₁.withInput.seqComp R₂`, so its second run reads `bd.strongMid outRep`,
+that same pair.
+
+`R₁.sumElim R₂` runs `R₁` on the payload of a left input and `R₂` on the payload of a right input,
+on `DynComputation.sumElim`. `R₂` has the boundary `bd.withInput inputRep`, and the composite reads
+the sum representation `S.sum bd.input inputRep`. The payload of a sum has size polynomial in the
+size of the sum, so the rounds `Sum.elim R₁.rounds R₂.rounds` stay polynomial. `R₁.branch R₂ htest`
+is `(R₁.sumElim R₂).precomp htest`, for an admissible test `test : δ → α ⊕ γ`. Each branch reads its
+payload only. A branch that also reads the input takes a test that pairs each payload with the
+input, which distributivity makes admissible when the test is. The
+[`DynComputation/BoundedClosure`](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean)
+lemmas give the resolution and the reachable states of each construction.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
@@ -1045,11 +1073,11 @@ alone does not establish strict PPT.
   satisfiable by every realistic one but not derivable from the mixins. It is also
   why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` performs
   the same test in its own transition, and takes `(Lens.id p).IsAdmissible` for it.
-- **`PolyRun` has no sequential composition or branching combinator.** The space
-  bound of a second phase is polynomial in the size of its input, the first phase's
-  result or the branch's payload. Admissibility of the readout bounds the size of the
-  injection `Sum.inl value` into `β ⊕ p.A`, and `size_sum_payload` bounds the value
-  by its injection.
+- **`PolyRun` has no loop combinator.** Sequential composition and case analysis
+  have combinators, but a loop whose number of iterations depends on the input
+  does not. Its rounds would be the sum of the rounds of each iteration, and its
+  space bound needs the state to stay polynomial across iterations, which
+  per-iteration bounds do not give.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.

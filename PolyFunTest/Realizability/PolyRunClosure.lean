@@ -21,6 +21,11 @@ On it, over an interface whose positions and answers are natural numbers:
   answer indices, by `PolyRun.exists_size_answer_le_of_size_idx_le`;
 - postcomposing it with squaring gives a run whose machine implements the mapped program
   (`PolyRun.mapResult`), and the successor map gives a run (`PolyRun.ofFn`);
+- the call `n`, then a call at its result `v`, answered by some `b ≤ v`, that also reads `n` and
+  returns `n + b`, then the successor and squaring, meet the hypotheses of
+  `PolyRun.seqCompWithInput`, `PolyRun.seqComp`, `PolyRun.ofFn` and `PolyRun.mapResult` together,
+  and the two calls take at most two rounds;
+- `PolyRun.branch` runs the call `n / 2` on an even input and the successor on an odd one;
 - with no answer allowed, the call still builds;
 - with every answer allowed, the call `n` that returns the smaller of `n` and its answer builds,
   although no polynomial bounds its answer indices;
@@ -186,6 +191,78 @@ def succRun : PolyRun polySize bd allows :=
 /-- With no answer allowed, the call still builds. -/
 noncomputable def silentCallRun : PolyRun polySize bd fun _ _ => False :=
   PolyRun.call hquery hanswer htag ⟨fun _ => 0, isPolyBounded_const _ 0, fun _ _ h => h.elim⟩
+
+/-! ## Sequential composition that keeps the input -/
+
+/-- The second call reads the first call's result `v` with the input `n`: it calls `v`, answered by
+some `b ≤ v`, and returns `n + b`. -/
+theorem hquery₂ : polySize.Hom (bd.strongMid bd.out).input (bd.strongMid bd.out).pos
+    fun x : ℕ × ℕ => (x.1 : counter.A) :=
+  ⟨1, 1, fun x => le_one_mul_succ_pow_one (Nat.le_add_right x.1 x.2)⟩
+
+theorem hanswer₂ : polySize.Hom (HasProd.prod (bd.strongMid bd.out).input (bd.strongMid bd.out).idx)
+    (bd.strongMid bd.out).out fun x : (ℕ × ℕ) × counter.Idx => x.1.2 + x.2.2 :=
+  ⟨1, 1, fun x => le_one_mul_succ_pow_one (by
+    change x.1.2 + x.2.2 ≤ (x.1.1 + x.1.2) + (x.2.1 + x.2.2)
+    omega)⟩
+
+theorem htag₂ : (Lens.id counter).IsAdmissible polySize (bd.strongMid bd.out) bd.pos bd.idx :=
+  ⟨htag.onPos, htag.onPull⟩
+
+/-- The second call. Its result `n + b` is at most the size `v + n` of its input. -/
+noncomputable def call₂Run : PolyRun polySize (bd.strongMid bd.out) allows :=
+  PolyRun.call hquery₂ hanswer₂ htag₂ ⟨fun x => x.1 + x.2, isPolyBounded_size _,
+    fun x _ hallows => (Nat.add_le_add_left hallows x.2).trans (Nat.add_comm x.2 x.1).le⟩
+
+theorem hsuccMid : polySize.Hom (bd.mid bd.out).input (bd.mid bd.out).out fun n : ℕ => n + 1 :=
+  hsucc
+
+/-- The call `n`, then the call at its result that also reads `n`, then the successor, then
+squaring. Every combinator's hypotheses hold together on `polySize`. -/
+noncomputable def chainRun : PolyRun polySize bd allows :=
+  ((callRun.seqCompWithInput call₂Run).seqComp (PolyRun.ofFn hsuccMid)).mapResult hsquare
+
+example : chainRun.machine.Implements fun n =>
+    FreeM.map (fun m => m * m)
+      ((((FreeM.lift n).bind fun direction => FreeM.pure (n + direction)).bind fun v =>
+        (FreeM.lift v).bind fun direction => FreeM.pure (n + direction)).bind fun m =>
+          FreeM.pure (m + 1)) :=
+  PolyRun.implements_mapResult _ hsquare
+    (PolyRun.implements_seqComp _ _
+      (PolyRun.implements_seqCompWithInput callRun call₂Run
+        (PolyRun.implements_call hquery hanswer htag _)
+        (PolyRun.implements_call hquery₂ hanswer₂ htag₂ _))
+      (PolyRun.implements_ofFn hsuccMid))
+
+/-- The two calls take at most two rounds: one for the first call and one for the second, at every
+result of the first. -/
+example (n : ℕ) : (callRun.seqCompWithInput call₂Run).rounds n ≤ 2 := by
+  rw [PolyRun.seqCompWithInput_rounds]
+  simp only [callRun, call₂Run, PolyRun.call_rounds]
+  exact Nat.add_le_add_left (ciSup_le' fun _ => le_rfl) 1
+
+/-! ## Case analysis -/
+
+/-- An even input `n` goes left with payload `n / 2`, an odd one goes right with payload `n`. -/
+def halveOrKeep (n : ℕ) : ℕ ⊕ ℕ :=
+  if n % 2 = 0 then Sum.inl (n / 2) else Sum.inr n
+
+theorem hhalveOrKeep : polySize.Hom bd.input (HasSum.sum bd.input bd.input) halveOrKeep :=
+  ⟨1, 1, fun n => le_one_mul_succ_pow_one (by
+    dsimp only [halveOrKeep]
+    split
+    · exact Nat.div_le_self n 2
+    · exact le_rfl)⟩
+
+/-- The call `n / 2` on an even input, the successor on an odd one. -/
+noncomputable def branchRun : PolyRun polySize (bd.withInput bd.input) allows :=
+  callRun.branch (inputRep := bd.input) succRun hhalveOrKeep
+
+example : branchRun.machine.Implements fun n =>
+    Sum.elim (fun m => (FreeM.lift m).bind fun direction => FreeM.pure (m + direction))
+      (fun m => FreeM.pure (m + 1)) (halveOrKeep n) :=
+  callRun.implements_branch (inputRep := bd.input) succRun hhalveOrKeep
+    (PolyRun.implements_call hquery hanswer htag _) (PolyRun.implements_ofFn hsucc)
 
 /-! ## Every answer allowed -/
 

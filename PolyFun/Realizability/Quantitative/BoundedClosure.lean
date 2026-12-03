@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
 public import PolyFun.Realizability.Quantitative.Closure
 
 /-!

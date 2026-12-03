@@ -31,7 +31,8 @@ bounded run through a monadic handler.
 Suppose a machine implements a program and returns within `k` queries along the allowed answers.
 Then its `k`-query run through a handler is the handled program, provided the handler does not
 distinguish continuations that agree on those answers (`Handler.CongrUnder`). This is
-`Implements.runWithInput_eq`.
+`Implements.runWithInput_eq`. `PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean`
+states how the two predicates behave along the constructions of `DynComputation`.
 
 ## Main definitions
 
@@ -64,13 +65,6 @@ distinguish continuations that agree on those answers (`Handler.CongrUnder`). Th
 * `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with positive fuel at a query
   state, run the `StateT σ m` handler on that query. Continue with one less unit of fuel from
   the state determined by the answer and with the updated handler state.
-* `PFunctor.DynSystem.DynComputation.ResolvesInUnder.wrap`,
-  `PFunctor.DynSystem.DynComputation.ReachableUnder.of_wrap`: relabelling along a lens keeps
-  resolution and reachability, given a contract that pulls every allowed answer back to an
-  allowed answer of the source.
-* `PFunctor.DynSystem.DynComputation.resolvesInUnder_call`,
-  `PFunctor.DynSystem.DynComputation.eq_inl_or_exists_of_reachableUnder_call`: a single call
-  resolves in one query, and reaches only its input and the results at allowed answers.
 
 ## Implementation notes
 
@@ -508,136 +502,6 @@ theorem ReachableUnder.eq_of_view_eq_inl {source target : M.State} {value : β}
   | step hview' => rw [hview] at hview'; cases hview'
 
 end ReachableUnder
-
-/-! ## Resolution and reachability along constructions -/
-
-/-- Replacing only a computation's initialization leaves relation-restricted resolution from an
-already selected state unchanged. -/
-theorem resolvesInUnder_setInit_iff (M : DynComputation.{u} p α β)
-    (allows : ∀ position, p.B position → Prop) {γ : Type uγ} (init : γ → M.State) (k : ℕ)
-    (state : M.State) :
-    (M.setInit init).ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state := by
-  induction k generalizing state with
-  | zero => simp [resolvesInUnder_zero]
-  | succ k ih =>
-    rcases hview : M.view state with value | ⟨position, next⟩ <;>
-      simp [ResolvesInUnder, hview, ih]
-
-/-- Mapping returned values preserves relation-restricted resolution exactly.
-
-The equivalence holds at each budget `k` separately, so it rewrites in either direction without a
-monotonicity step; `resolvesInUnder_setInit_iff` is the analogue for initialization replacement. -/
-theorem resolvesInUnder_mapResult_iff {γ : Type uγ} {f : β → γ} (M : DynComputation.{u} p α β)
-    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State) :
-    (M.mapResult f).ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state := by
-  induction k generalizing state <;>
-    rcases hview : M.view state with value | ⟨position, next⟩ <;> simp [ResolvesInUnder, *]
-
-/-- Mapping returned values preserves reachability by allowed answers exactly: the queries and
-their continuations are unchanged. -/
-theorem reachableUnder_mapResult_iff {γ : Type uγ} {f : β → γ} (M : DynComputation.{u} p α β)
-    (allows : ∀ position, p.B position → Prop) (source target : M.State) :
-    (M.mapResult f).ReachableUnder allows source target ↔
-      M.ReachableUnder allows source target := by
-  constructor
-  · revert source target
-    suffices ∀ source target : (M.mapResult f).State,
-        (M.mapResult f).ReachableUnder allows source target →
-          M.ReachableUnder allows source target from this
-    intro source target h
-    induction h with
-    | refl => exact .refl _
-    | @step source _ position next hview direction hallows _ ih =>
-        refine .step (next := next) ?_ direction hallows ih
-        rw [mapResult_view] at hview
-        rcases hsource : M.view source with value | query <;> rw [hsource] at hview
-        · cases hview
-        · exact congrArg Sum.inr (Sum.inr.inj hview)
-  · intro h
-    induction h with
-    | refl => exact .refl _
-    | step hview direction hallows _ ih =>
-        exact .step (by rw [mapResult_view, hview]) direction hallows ih
-
-variable {q : PFunctor.{uA₂, uB₂}}
-
-/-- Interface transport carries relation-restricted resolution along a contract: every allowed
-answer to a relabelled query pulls back to an allowed answer to the source query. -/
-theorem ResolvesInUnder.wrap {M : DynComputation.{u} p α β} {lens : Lens p q}
-    {allowsP : ∀ position, p.B position → Prop} {allowsQ : ∀ position, q.B position → Prop}
-    (contract : ∀ position direction, allowsQ (lens.toFunA position) direction →
-      allowsP position (lens.toFunB position direction))
-    {k : ℕ} {state : M.State} (h : M.ResolvesInUnder allowsP k state) :
-    (M.wrap lens).ResolvesInUnder allowsQ k state := by
-  induction k generalizing state with
-  | zero =>
-      obtain ⟨value, hview⟩ := (M.resolvesInUnder_zero allowsP state).mp h
-      exact (M.wrap lens).resolvesInUnder_return allowsQ 0 state value
-        (by rw [wrap_view, hview])
-  | succ k ih =>
-      rcases hview : M.view state with value | ⟨position, next⟩
-      · exact (M.wrap lens).resolvesInUnder_return allowsQ _ state value
-          (by rw [wrap_view, hview])
-      · rw [M.resolvesInUnder_query_succ_iff allowsP k state position next hview] at h
-        rw [(M.wrap lens).resolvesInUnder_query_succ_iff allowsQ k state _ _
-          (by rw [wrap_view, hview])]
-        exact fun direction hallows ↦ ih (h _ (contract _ _ hallows))
-
-/-- A state reachable on the relabelled machine by allowed answers is reachable on the source
-machine, along the pulled-back answers, which the contract allows. -/
-theorem ReachableUnder.of_wrap {M : DynComputation.{u} p α β} {lens : Lens p q}
-    {allowsP : ∀ position, p.B position → Prop} {allowsQ : ∀ position, q.B position → Prop}
-    (contract : ∀ position direction, allowsQ (lens.toFunA position) direction →
-      allowsP position (lens.toFunB position direction))
-    {source target : M.State} (h : (M.wrap lens).ReachableUnder allowsQ source target) :
-    M.ReachableUnder allowsP source target := by
-  revert source target
-  suffices ∀ source target : (M.wrap lens).State,
-      (M.wrap lens).ReachableUnder allowsQ source target →
-        M.ReachableUnder allowsP source target from this
-  intro source target h
-  induction h with
-  | refl => exact .refl _
-  | @step source _ position next hview direction hallows _ ih =>
-      rw [wrap_view] at hview
-      rcases hsource : M.view source with value | ⟨source_position, source_next⟩ <;>
-        rw [hsource] at hview
-      · cases hview
-      · obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-        cases eq_of_heq hnext
-        exact .step hsource _ (contract _ _ hallows) ih
-
-/-- The call machine returns within one round from the state before its call. -/
-theorem resolvesInUnder_call (query : α → p.A) (answer : (input : α) → p.B (query input) → β)
-    (allows : ∀ position, p.B position → Prop) (input : α) :
-    (call query answer).ResolvesInUnder allows 1 (Sum.inl input) := by
-  rw [(call query answer).resolvesInUnder_query_succ_iff allows 0 _ _ _
-    (view_call_inl query answer input)]
-  exact fun direction _ ↦ (call query answer).resolvesInUnder_return allows 0 _ _
-    (view_call_inr query answer _)
-
-/-- From the state before its call, the call machine reaches only that state and the results at
-the allowed answers. -/
-theorem eq_inl_or_exists_of_reachableUnder_call {query : α → p.A}
-    {answer : (input : α) → p.B (query input) → β} {allows : ∀ position, p.B position → Prop}
-    {input : α} {target : α ⊕ β}
-    (h : (call query answer).ReachableUnder allows (Sum.inl input) target) :
-    target = Sum.inl input ∨
-      ∃ direction, allows (query input) direction ∧ target = Sum.inr (answer input direction) := by
-  suffices ∀ source target : (call query answer).State,
-      (call query answer).ReachableUnder allows source target → source = Sum.inl input →
-        target = Sum.inl input ∨
-          ∃ direction, allows (query input) direction ∧
-            target = Sum.inr (answer input direction) from this _ _ h rfl
-  intro source target h hsource
-  cases h with
-  | refl => exact .inl hsource
-  | step hview direction hallows hreach =>
-      subst hsource
-      rw [view_call_inl] at hview
-      obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-      cases eq_of_heq hnext
-      exact .inr ⟨direction, hallows, hreach.eq_of_view_eq_inl (view_call_inr query answer _)⟩
 
 /-! ## Closed deterministic trajectories -/
 

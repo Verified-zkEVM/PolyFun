@@ -24,7 +24,9 @@ Sequential composition `DynComputation.seqComp` runs on the sum of the two state
 the first computation's return value to the second computation in the same observation,
 without adding a transition. It denotes monadic bind on `Resumption`. `DynComputation.withInput`
 keeps the input in a second state component and pairs it with the result. It denotes
-`fun a ↦ (·, a) <$> M.denote a`.
+`fun a ↦ (·, a) <$> M.denote a`. `DynComputation.sumElim` runs one of two computations on the
+payload of a sum input, on the sum of their state types. It denotes the case analysis of the two
+denotations.
 
 ## Main definitions
 
@@ -45,6 +47,8 @@ keeps the input in a second state component and pairs it with the result. It den
 * `PFunctor.DynSystem.DynComputation.withInput`: return the input alongside the result.
 * `PFunctor.DynSystem.DynComputation.call`: one call computed from the input, then a result
   computed from the input and the answer.
+* `PFunctor.DynSystem.DynComputation.sumElim`: run one of two computations, by the summand of the
+  input.
 
 ## Main statements
 
@@ -60,6 +64,9 @@ keeps the input in a second state component and pairs it with the result. It den
 * `PFunctor.DynSystem.DynComputation.implements_ofFn`,
   `PFunctor.DynSystem.DynComputation.implements_call`: the programs that `ofFn` and `call`
   implement.
+* `PFunctor.DynSystem.DynComputation.denote_sumElim`,
+  `PFunctor.DynSystem.DynComputation.Implements.sumElim`: case analysis on the input denotes and
+  implements the case analysis of the two computations.
 -/
 
 @[expose] public section
@@ -1114,6 +1121,82 @@ theorem implements_call (query : α → p.A) (answer : (input : α) → p.B (que
   rw [dest_denote, call_init, view_call_inl, FreeM.dest_toResumption_lift_bind]
   simp only [Sum.map_inr]
   exact congrArg Sum.inr (Sigma.ext rfl (heq_of_eq (funext fun direction ↦ hreturn _)))
+
+/-! ## Case analysis on the input -/
+
+/-- Run `M₁` on a left input and `M₂` on a right input. The state records which machine runs, and
+each machine keeps its own queries and results. -/
+@[implicit_reducible]
+def sumElim {γ : Type uγ} (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p γ β) :
+    DynComputation.{max u v} p (α ⊕ γ) β :=
+  ofStep (S := M₁.State ⊕ M₂.State)
+    (Sum.elim (fun state ↦ Sum.map id (p.map Sum.inl) (M₁.view state))
+      (fun state ↦ Sum.map id (p.map Sum.inr) (M₂.view state)))
+    (Sum.map M₁.init M₂.init)
+
+section SumElim
+
+variable {γ : Type uγ} (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p γ β)
+
+@[simp] theorem sumElim_state : (M₁.sumElim M₂).State = (M₁.State ⊕ M₂.State) := rfl
+
+@[simp] theorem sumElim_init (input : α ⊕ γ) :
+    (M₁.sumElim M₂).init input = Sum.map M₁.init M₂.init input := rfl
+
+@[simp] theorem view_sumElim_inl (state : M₁.State) :
+    (M₁.sumElim M₂).view (Sum.inl state) = Sum.map id (p.map Sum.inl) (M₁.view state) :=
+  view_ofStep _ _ _
+
+@[simp] theorem view_sumElim_inr (state : M₂.State) :
+    (M₁.sumElim M₂).view (Sum.inr state) = Sum.map id (p.map Sum.inr) (M₂.view state) :=
+  view_ofStep _ _ _
+
+omit M₁ M₂ in
+/-- A state map that commutes with the one-step views preserves behavior. -/
+private theorem behavior_eq_of_view_eq_map {δ : Type uδ} (M : DynComputation.{u} p α β)
+    {N : DynComputation.{v} p δ β} (f : M.State → N.State)
+    (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) (state : M.State) :
+    N.toDynSystem.behavior (f state) = M.toDynSystem.behavior state := by
+  apply Resumption.bisim
+    (fun left right ↦ ∃ current : M.State,
+      left = N.toDynSystem.behavior (f current) ∧ right = M.toDynSystem.behavior current)
+  · rintro left right ⟨current, rfl, rfl⟩
+    rcases h : M.view current with value | ⟨position, next⟩
+    · exact .pure value (by rw [dest_behavior_view, hf, h]; rfl)
+        (by rw [dest_behavior_view, h]; rfl)
+    · exact .query position (fun direction ↦ N.toDynSystem.behavior (f (next direction)))
+        (fun direction ↦ M.toDynSystem.behavior (next direction))
+        (by rw [dest_behavior_view, hf, h]; rfl) (by rw [dest_behavior_view, h]; rfl)
+        (fun direction ↦ ⟨next direction, rfl, rfl⟩)
+  · exact ⟨state, rfl, rfl⟩
+
+/-- A left state behaves as the state of `M₁` it holds. -/
+@[simp] theorem behavior_sumElim_inl (state : M₁.State) :
+    (M₁.sumElim M₂).toDynSystem.behavior (Sum.inl state) = M₁.toDynSystem.behavior state :=
+  behavior_eq_of_view_eq_map M₁ (N := M₁.sumElim M₂) Sum.inl (view_sumElim_inl M₁ M₂) state
+
+/-- A right state behaves as the state of `M₂` it holds. -/
+@[simp] theorem behavior_sumElim_inr (state : M₂.State) :
+    (M₁.sumElim M₂).toDynSystem.behavior (Sum.inr state) = M₂.toDynSystem.behavior state :=
+  behavior_eq_of_view_eq_map M₂ (N := M₁.sumElim M₂) Sum.inr (view_sumElim_inr M₁ M₂) state
+
+/-- Case analysis on the input denotes the case analysis of the two denotations. -/
+@[simp] theorem denote_sumElim (input : α ⊕ γ) :
+    (M₁.sumElim M₂).denote input = Sum.elim M₁.denote M₂.denote input := by
+  cases input with
+  | inl input => exact behavior_sumElim_inl M₁ M₂ (M₁.init input)
+  | inr input => exact behavior_sumElim_inr M₁ M₂ (M₂.init input)
+
+variable {M₁ M₂} in
+/-- Case analysis on the input implements the case analysis of the implemented programs. -/
+theorem Implements.sumElim {program₁ : α → FreeM p β} {program₂ : γ → FreeM p β}
+    (h₁ : M₁.Implements program₁) (h₂ : M₂.Implements program₂) :
+    (M₁.sumElim M₂).Implements (Sum.elim program₁ program₂) := by
+  rintro (input | input)
+  · exact (denote_sumElim M₁ M₂ _).trans (h₁ input)
+  · exact (denote_sumElim M₁ M₂ _).trans (h₂ input)
+
+end SumElim
 
 end DynComputation
 
