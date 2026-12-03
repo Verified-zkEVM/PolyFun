@@ -546,7 +546,7 @@ step, `DynComputation.stutterStep`, with `Nat.iterateM`
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves the machine-level
 adequacy theorem from a `PolyRun` to cslib-frontier's `IsPPTOn`. `PolyRun.isOraclePPTOn` proves the
 oracle form, to `IsOraclePPTOn`, for runs that draw fair bits and read a bounded prefix of each
-reply. Its converse is stated there and is open.
+reply.
 
 ## Other models
 

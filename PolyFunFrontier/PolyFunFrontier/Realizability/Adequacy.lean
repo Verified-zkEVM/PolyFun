@@ -48,8 +48,7 @@ the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
 `Handler.isPPTOn_of_finite_cases` gives the handler certificate for an interface whose positions
 fall into finitely many tagged families, each answered by a strict PPT procedure on its own payload
 encoding. `PolyRun.isOraclePPTOn` in `PolyFunFrontier/Realizability/Adequacy/Oracle.lean` proves
-the oracle form over cslib-frontier's word oracle interface. Its converse, in
-`PolyFunFrontier/Realizability/Adequacy/Oracle/Converse.lean`, is open.
+the oracle form over cslib-frontier's word oracle interface.
 
 Each hypothesis blocks a known failure:
 

@@ -358,9 +358,8 @@ fair bit. At a call it makes one query with cslib-frontier's `IsOraclePPTOn.quer
 only the prefix of the reply; the step has one branch for each of the finitely many operations.
 `IsOraclePPTOn.iterateWith_spec` certifies the loop with reachability by any answers as the
 invariant. For each stateful oracle, the law comes from `Implements.map_some_liftM_eq_iterateM` at
-`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle. The
-converse, `IsOraclePPTOn.exists_polyRun` in `Realizability/Adequacy/Oracle/Converse`, is open: it
-is stated with `sorry`.
+`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle.
+The converse, that every `IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not proved.
 
 ## Quantitative Realizability
 

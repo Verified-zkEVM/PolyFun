@@ -28,10 +28,9 @@ This module proves machine adequacy for `PolyRun`s over that interface,
 * `PolyRun.isOraclePPTOn`: a run over the word oracle interface that samples fair bits and reads a
   polynomially bounded prefix of each reply gives `IsOraclePPTOn` for the program it implements.
 
-The converse, `IsOraclePPTOn.exists_polyRun` in
-`PolyFunFrontier/Realizability/Adequacy/Oracle/Converse.lean`, says that every `IsOraclePPTOn`
-program has the same interaction law as a program implemented by such a run. It is open: it is
-stated with `sorry`.
+The converse, that every `IsOraclePPTOn` program has the same interaction law as a program
+implemented by such a run, is not proved: it needs a polynomial-time simulation of the machine
+between two queries.
 
 The proof of `PolyRun.isOraclePPTOn` follows the closed case, a run against a strict PPT handler,
 which is `PolyRun.isPPTOn` in `PolyFunFrontier/Realizability/Adequacy.lean`. It takes the clock, the
