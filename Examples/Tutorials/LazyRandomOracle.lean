@@ -18,11 +18,12 @@ the cache, so a second query at a point is not a fresh coin flip.
 
 This tutorial computes expectations of programs run through the lazy oracle, under the expectation
 reading of free programs (`open scoped PFunctor.FreeM.Expectation`). The oracle is a handler into
-`StateT Cache (FreeM Coin)`. `PFunctor.FreeM.wp_run_liftM_eq_wpFold_ofStateful` turns the
-expectation of a run into a fold over the source program. The fold uses one rule per query, read at
-the cache before that query. A query that hits the cache replays its bit, and a query that misses
-averages over both bits, recording each one. Two queries at the same point agree with probability
-one, and two queries at different points agree with probability one half.
+`StateT Cache (FreeM Coin)`, which core reads over assertions on the cache.
+`PFunctor.FreeM.wp_run_liftM_eq_wpFold` turns the expectation of a run into a fold of the oracle's
+spec `PFunctor.OpSpec.ofHandler lazy` over the source program. The fold uses one rule per query,
+read at the cache before that query. A query that hits the cache replays its bit, and a query that
+misses averages over both bits, recording each one. Two queries at the same point agree with
+probability one, and two queries at different points agree with probability one half.
 
 ## Main definitions
 
@@ -32,7 +33,7 @@ one, and two queries at different points agree with probability one half.
 
 ## Main statements
 
-* `PolyFunExamples.LazyRandomOracle.ofStateful_lazy`: the rule for one query, read at the cache
+* `PolyFunExamples.LazyRandomOracle.ofHandler_lazy`: the rule for one query, read at the cache
   before it.
 * `PolyFunExamples.LazyRandomOracle.wp_run_agree_self`,
   `PolyFunExamples.LazyRandomOracle.wp_run_agree_of_ne`: the probabilities that two queries agree.
@@ -85,16 +86,17 @@ def lazy : Handler.Stateful (FreeM Coin) Cache Oracle where
 
 /-! ## The rule for one query
 
-Under the expectation reading of `FreeM Coin`, `OpSpec.ofStateful lazy` specifies a query at `i`
-from the cache `c` by the expectation of its continuation, which reads the answer and the next
-cache. The rule follows from the value lemma `OpSpec.ofStateful_apply`, core's equations for
-`StateT.run`, and the exact `wp` equations of the expectation reading. -/
+The oracle's spec at a query is core's weakest precondition of its step (`OpSpec.ofHandler_apply`).
+Under core's `StateT` reading of the expectation reading of `FreeM Coin`, `wp (lazy i) k ⊥ c` is
+the expectation of the continuation `k` after a query at `i` from the cache `c`. The continuation
+reads the answer and the next cache. The rule follows from core's `StateT.wp_apply_eq`, its
+equations for `StateT.run`, and the exact `wp` equations of the expectation reading. -/
 
 /-- **The rule for one query.** If the cache holds `b` at `i`, a query at `i` continues at `b` with
 the cache unchanged. If it holds nothing at `i`, the query averages its continuation over both
 bits, each recorded at `i`. -/
-theorem ofStateful_lazy (i : ℕ) (k : Bool → Cache → ℝ≥0∞) (c : Cache) :
-    OpSpec.ofStateful lazy i k c =
+theorem ofHandler_lazy (i : ℕ) (k : Bool → Cache → ℝ≥0∞) (c : Cache) :
+    OpSpec.ofHandler lazy i k c =
       match c i with
       | some b => k b c
       | none => 2⁻¹ * k true (Function.update c i (some true)) +
@@ -102,9 +104,9 @@ theorem ofStateful_lazy (i : ℕ) (k : Bool → Cache → ℝ≥0∞) (c : Cache
   cases hc : c i with
   | some b => simp [lazy, hc, ExactWPMonad.wp_pure]
   | none =>
-    simp only [OpSpec.ofStateful_apply, lazy, hc, StateT.run_bind, StateT.run_get,
-      StateT.run_lift, StateT.run_modify, StateT.run_pure, bind_assoc, ExactWPMonad.wp_bind,
-      ExactWPMonad.wp_pure, Expectation.wp_lift (P := Coin)]
+    simp only [OpSpec.ofHandler_apply, StateT.wp_apply_eq, lazy, hc, StateT.run_bind,
+      StateT.run_get, StateT.run_lift, StateT.run_modify, StateT.run_pure, bind_assoc,
+      ExactWPMonad.wp_bind, ExactWPMonad.wp_pure, Expectation.wp_lift (P := Coin)]
     exact lintegral_coin _
 
 /-! ## Two queries -/
@@ -122,9 +124,9 @@ def ind (b : Bool) : ℝ≥0∞ := if b then 1 else 0
 probability one: the first misses, and the second replays its bit. -/
 theorem wp_run_agree_self (i : ℕ) :
     wp (((agree i i).liftM lazy).run Cache.empty) (fun z => ind z.1) Lean.Order.bot = 1 := by
-  rw [wp_run_liftM_eq_wpFold_ofStateful (post := fun r _ => ind r)]
-  simp only [agree, wpFold_bind, wpFold_lift, wpFold_pure, ofStateful_lazy, Cache.empty,
-    Function.update_self]
+  rw [wp_run_liftM_eq_wpFold (post := fun r _ => ind r)]
+  simp only [agree, wpFold_bind, wpFold_lift, wpFold_pure, ofHandler_lazy,
+    Cache.empty, Function.update_self]
   simp [ind, ENNReal.inv_two_add_inv_two]
 
 /-- **Queries at different points are independent.** Run from the empty cache, two queries at
@@ -132,9 +134,9 @@ different points agree with probability one half: both miss, and their coin flip
 independent. -/
 theorem wp_run_agree_of_ne {i j : ℕ} (hij : i ≠ j) :
     wp (((agree i j).liftM lazy).run Cache.empty) (fun z => ind z.1) Lean.Order.bot = 2⁻¹ := by
-  rw [wp_run_liftM_eq_wpFold_ofStateful (post := fun r _ => ind r)]
-  simp only [agree, wpFold_bind, wpFold_lift, wpFold_pure, ofStateful_lazy, Cache.empty,
-    Function.update_of_ne hij.symm]
+  rw [wp_run_liftM_eq_wpFold (post := fun r _ => ind r)]
+  simp only [agree, wpFold_bind, wpFold_lift, wpFold_pure, ofHandler_lazy,
+    Cache.empty, Function.update_of_ne hij.symm]
   simp [ind, ← mul_add, ENNReal.inv_two_add_inv_two]
 
 end PolyFunExamples.LazyRandomOracle

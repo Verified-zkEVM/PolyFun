@@ -43,7 +43,7 @@ through a stateful handler whose answers depend on its cache, under the expectat
 | `PolyFun/PFunctor/Free/Support.lean` | `MonadAttach`/`ExactMonadAttach` for `FreeM P` with the inductive return predicate `FreeM.CanReturn` and a computable, axiom-free `attach`; structural equations as theorems, so neither the kernel nor the elaborator evaluates a program to compare memberships in its support; coherence with `Free/Path.lean` (`support_eq_range_output`) and with the powerset fold (`support_eq_liftM_univ`) |
 | `PolyFun/ITree/Support.lean` | `ITree.CanReturn` (a finite run returns the value) with its equations for `pure`, silent steps, queries, `bind` and `diverge`; `ITree.attach` by corecursion; `MonadAttach` and `ExactMonadAttach` for `ITree F` |
 | `PolyFun/PFunctor/Free/WP.lean` | `OpSpec P l` per-operation specs; syntactic `FreeM.wpFold` (with `demonic`/`angelic`), which is CSLib's `FreeM.foldFreeM` (`wpFold_eq_foldFreeM`); comparison of specs (`wpFold_le_wpFold_of_le`); fusion along a map between carriers (`wpFold_fusion`, `apply_wpFold_le_wpFold`, `wpFold_le_apply_wpFold`); the product spec `OpSpec.prod` and its fold (`wpFold_prod`); laws of the fold from laws of one call, by fusion: constants (`wpFold_const`, `wpFold_const_le`, `wpFold_const_add`), additivity (`wpFold_add`, `le_wpFold_add`, `wpFold_add_le`) and homogeneity (`wpFold_smul`); folding after substitution (`OpSpec.pullback`, `wpFold_liftM`, `OpSpec.pullback_pullback`); `OpSpec.toMAlgOrdered` (`toMAlgOrdered_μ_bind_pure`); the carrier lifted along `ULift` (`OpSpec.ulift`, `wpFold_ulift`); coherence of the demonic/angelic folds with the support judgments |
-| `PolyFun/PFunctor/Free/WP/Upstream.lean` | `OpSpec.toWPMonad` (the syntactic fold as a core `WPMonad`, built with `WP.ofApply` as `OpSpec.toWP`, and the interpretation of `OpSpec.toMAlgOrdered` by `toWPMonad_toMAlgOrdered`) and its upper-bound reading `OpSpec.toUpperWPMonad` over the order duals, `FreeM.wpMonadOfHandler` (transport along `liftMHom`), all exact when their source is; `FreeM.exactWPMonad_iff_trans_eq_liftM`, the universal property: an interpretation is exact exactly when it is `liftM` of the transformers of its single calls; `wpFold_le_wp_liftM`, soundness of op-specs against any core `WPMonad`, and `wpFold_eq_wp_liftM` over an exact one; the spec of a handler into `StateT σ m` under the interpretation of `m` (`OpSpec.ofStateful`, monotone by `ofStateful_mono`) and the exact theorem for runs through it (`wp_run_liftM_eq_wpFold_ofStateful`, `wp_liftM_eq_wpFold_ofStateful`); `allOutputs_liftM_of_wpFold` / `allOutputs_liftM_of_allOutputs` for the support of the interpreted program |
+| `PolyFun/PFunctor/Free/WP/Upstream.lean` | `OpSpec.toWPMonad` (the syntactic fold as a core `WPMonad`, built with `WP.ofApply` as `OpSpec.toWP`, and the interpretation of `OpSpec.toMAlgOrdered` by `toWPMonad_toMAlgOrdered`) and its upper-bound reading `OpSpec.toUpperWPMonad` over the order duals, `FreeM.wpMonadOfHandler` (transport along `liftMHom`), all exact when their source is; `FreeM.exactWPMonad_iff_trans_eq_liftM`, the universal property: an interpretation is exact exactly when it is `liftM` of the transformers of its single calls; `wpFold_le_wp_liftM`, soundness of op-specs against any core `WPMonad`, and `wpFold_eq_wp_liftM` over an exact one; the spec of a handler under the interpretation of its target (`OpSpec.ofHandler`, monotone by `ofHandler_mono`), whose fold is exact (`wpFold_ofHandler_eq_wp_liftM`), and the exact theorem for runs through a handler into `StateT σ m` (`wp_run_liftM_eq_wpFold`); `allOutputs_liftM_of_wpFold` / `allOutputs_liftM_of_allOutputs` for the support of the interpreted program |
 | `PolyFun/PFunctor/Free/WP/Charge.lean` | The `ℕ∞` charge fold (`OpSpec.charge` and `handlerCost` live in `Free/Cost/Value.lean`): budgets as charge bounds (`isRollBound_iff_wpFold_charge`), simulation overhead (`wpFold_charge_liftM_le`); ranked simulation triples over any roll budget or charge bound (`triple_liftM_of_isRollBound`, `triple_liftM_of_isChargeBound`, with `triple_liftM_ranked` and `triple_liftM_ranked_total` for natural-number budgets) and the invariant rule `triple_liftM_invariant` |
 | `PolyFun/PFunctor/Free/WP/Budget.lean` | Charge bounds for `vcgen`: the budget reading `budgetWPMonad` with `isChargeBound_iff_triple` and the call rule `Spec.lift_budget`; instrumented calls as state updates (`Handler.withCharge_eq_modify`) and the completed-path reading of their triples (`Handler.triple_liftM_id_withCharge_iff`) |
 | `PolyFun/PFunctor/Free/WP/StatefulFrame.lean` | Frame rules for `Handler.Stateful.sum`: `triple_sum_inl_frame` / `triple_sum_inr_frame` (a triple under one summand extends to the sum with a predicate on the other state component conjoined), the transport lemma `wp_run_frame_of_apply_map_eq`, and core `Std.WP.WP.Frames` laws `frames_sum_inl` / `frames_sum_inr` through the operators `frameFst` / `frameSnd` |
@@ -675,14 +675,20 @@ bounds an event's probability from above through the dual reading.
 
 ### Expectations through stateful handlers
 
-A handler `h : Handler.Stateful m σ P` answers each call in `StateT σ m`. Given an interpretation of
-`m` over `l`, `OpSpec.ofStateful h` (`PolyFun/PFunctor/Free/WP/Upstream.lean`) specifies a call at
-`a` from state `s` by the weakest precondition of `(h a).run s`, with the continuation read at the
-answer and the next state. It is a spec over assertions `σ → l`. Over an exact interpretation of `m`,
-`wp_run_liftM_eq_wpFold_ofStateful` states that the weakest precondition of `(x.liftM h).run s` is
-the fold of that spec over `x`, at `s`. `wp_liftM_eq_wpFold_ofStateful` is the same equation as
-assertions on states, and it is `wpFold_eq_wp_liftM` at `StateT σ m` with core's `StateT`
-interpretation, which `ExactWPMonad.instStateT` makes exact.
+`OpSpec.ofHandler s` (`PolyFun/PFunctor/Free/WP/Upstream.lean`) is the spec of a handler under the
+interpretation of its target: a call at `a` is specified by `wp (s a) k Lean.Order.bot`. Over an
+exact interpretation, `wpFold_ofHandler_eq_wp_liftM` states that its fold is the weakest
+precondition of the interpreted program. A handler `h : Handler.Stateful m σ P` answers each call in
+`StateT σ m`, which core reads over assertions `σ → l` through the interpretation of `m`. By core's
+`StateT.wp_apply_eq`, `OpSpec.ofHandler h` specifies a call at `a` from state `s` by the weakest
+precondition of `(h a).run s`, with the continuation read at the answer and the next state.
+`ExactWPMonad.instStateT` makes core's reading exact when the interpretation of `m` is. Then
+`wp_run_liftM_eq_wpFold` states that the weakest precondition of `(x.liftM h).run s` is the fold of
+`OpSpec.ofHandler h` over `x`, at `s`.
+
+The spec is a named definition rather than the lambda `fun a k => wp (h a) k Lean.Order.bot`,
+because `OpSpec` is a plain definition. A bare lambda passed to `wpFold` type-checks only at default
+transparency, so `rw` and `simp` cannot use a statement written with it.
 
 Under the expectation reading of `m`, the spec of a call integrates the continuation against the
 joint law of the answer and the next state, which may depend on the state. A lazily sampled random
@@ -690,21 +696,21 @@ oracle is such a handler: its state is a cache, and a query replays a cached ans
 records a new one. The theorem reduces the expectation of a run to one rule per call, read at the
 state before that call, followed by a fold over the source program. The
 [LazyRandomOracle](../../Examples/Tutorials/LazyRandomOracle.lean) tutorial proves the rule for one
-query from `OpSpec.ofStateful_apply` and the exact equations. It then computes the probability that
-two queries agree, which is 1 at the same point and 1/2 at different points.
+query from `OpSpec.ofHandler_apply`, `StateT.wp_apply_eq` and the exact equations. It then computes
+the probability that two queries agree, which is 1 at the same point and 1/2 at different points.
 
 `vcgen` stops at the integral of each sampled call, so it does not compute such a probability by
 itself. It proves the rule for one query from the handler's body, splitting a cache hit from a
 miss. `PolyFunTest/Do/LazyRandomOracle.lean` does so, and folds the rule through the theorem and
-`ofStateful_mono` into a bound on the probability for a whole run.
+`ofHandler_mono` into a bound on the probability for a whole run.
 
 The theorem relates to two others:
 
 - `wpFold_run_liftM_le` (`PolyFun/PFunctor/Free/WP.lean`) is an inequality for a free base monad
   `FreeM Q` over any preorder. If a spec `Φ` bounds the fold of `Ψ` over each call's run from above,
   the fold of `Φ` over the program bounds the fold of `Ψ` over the run. Under the reading
-  `OpSpec.toWPMonad Ψ` of the base, its hypothesis states `OpSpec.ofStateful h ≤ Φ`, and the exact
-  theorem with `ofStateful_mono` gives its conclusion over a complete lattice.
+  `OpSpec.toWPMonad Ψ` of the base, its hypothesis states `OpSpec.ofHandler h ≤ Φ`, and the exact
+  theorem with `ofHandler_mono` gives its conclusion over a complete lattice.
 - `wpFold_expectedCharge_run` (`PolyFun/PFunctor/Free/Measure/StatefulExpectedCharge.lean`) computes
   the same fold for the expected-charge reading of the base, and also rewrites each call's spec as
   its expected charge plus an integral against its joint law (`OpSpec.statefulExpectedCharge`). That
