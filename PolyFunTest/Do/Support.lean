@@ -64,7 +64,8 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m]
     ((toWPMonadDemonic (m := m)).toWP Nat).wp x (fun a => a = 0) estack⟨⟩
       = AllOutputs (fun a => a = 0) x ∧
     ((MAlgOrdered.toWPMonad (m := m) (l := ℕ∞)).toWP Nat).wp x (fun a => (a : ℕ∞))
-      estack⟨⟩ = MAlgOrdered.μ (x >>= fun a => pure (a : ℕ∞)) := ⟨rfl, rfl⟩
+      estack⟨⟩ = MAlgOrdered.μ (x >>= fun a => pure (a : ℕ∞)) :=
+  ⟨toWPMonadDemonic_wp x _ _, MAlgOrdered.toWPMonad_wp x _ _⟩
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m]
     [WeaklyLawfulMonadAttach m] {ω : Type} [Monoid ω] :
@@ -82,7 +83,9 @@ example {ω : Type} [Monoid ω] :
 example {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m]
     [LawfulMonadAttach m] (x : StateT Bool m Nat) (p : Nat → Bool → Prop) (s : Bool) :
     letI := toWPMonadDemonic (m := m)
-    wp x p estack⟨⟩ s = AllOutputs (fun q => p q.1 q.2) (x.run s) := rfl
+    wp x p estack⟨⟩ s = AllOutputs (fun q => p q.1 q.2) (x.run s) :=
+  let _ := toWPMonadDemonic (m := m)
+  (StateT.wp_apply_eq x p estack⟨⟩ s).trans (toWPMonadDemonic_wp _ _ _)
 
 -- Lawful instances agree even when their attachment implementations are different.
 example {m : Type → Type} [Monad m] (i j : MonadAttach m)
@@ -107,17 +110,16 @@ def choose12 : SetM Nat := do
 /-- `wp` is the "always" judgment. -/
 example (x : SetM Nat) (post : Nat → Prop) (epost : EStack⟨⟩) :
     wp x post epost = AllOutputs post x :=
-  rfl
+  toWPMonadDemonic_wp x post epost
 
 /- `vcgen` decomposes the bind chain; the nondeterministic leaf has no registered
 specification, so its verification condition is left as a support fact. -/
 theorem choose12_spec : ⦃ True ⦄ choose12 ⦃ fun r => r = 2 ∨ r = 3 ⦄ := by
   vcgen -errorOnMissingSpec [choose12]
-  intro a ha
+  refine (toWPMonadDemonic_wp (m := SetM) _ _ _).mpr fun a ha => ?_
   have ha' : a ∈ ({1, 2} : Set Nat) := SetM.canReturn_iff.mp ha
   simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at ha'
-  change AllOutputs (fun r => r = 2 ∨ r = 3) (pure (a + 1) : SetM Nat)
-  rw [allOutputs_pure]
+  rw [binderNameHint, toWPMonadDemonic_wp, allOutputs_pure]
   omega
 
 /-- A sound triple converts back into a support fact. -/
@@ -176,4 +178,4 @@ example (x : SetM Nat) : WPConjunctive x :=
 /-- The angelic interpretation computes the "sometimes" judgment. -/
 example (x : SetM Nat) (post : Nat → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadAngelic (m := SetM)).toWP Nat).wp x post epost = SomeOutput post x :=
-  rfl
+  toWPMonadAngelic_wp x post epost

@@ -94,13 +94,14 @@ variable {α : Type uB}
 /-- The demonic `wp` is the "always" judgment. -/
 theorem wp_eq_allOutputs (x : FreeM P α) (post : α → Prop) (epost : EStack⟨⟩) :
     wp x post epost = AllOutputs post x :=
-  rfl
+  toWPMonadDemonic_wp x post epost
 
 /-- The demonic triple is the guarded "always" judgment. -/
 theorem triple_iff_allOutputs (x : FreeM P α) (pre : Prop) (post : α → Prop)
     (epost : EStack⟨⟩) :
-    Triple x pre post epost ↔ (pre → AllOutputs post x) :=
-  Triple.iff
+    Triple x pre post epost ↔ (pre → AllOutputs post x) := by
+  rw [← wp_eq_allOutputs x post epost]
+  exact Triple.iff
 
 end DemonicWP
 
@@ -116,7 +117,7 @@ variable {α : Type uB}
 /-- The angelic `wp` is the "sometimes" judgment. -/
 theorem wp_eq_someOutput (x : FreeM P α) (post : α → Prop) (epost : EStack⟨⟩) :
     wp x post epost = SomeOutput post x :=
-  rfl
+  toWPMonadAngelic_wp x post epost
 
 end AngelicWP
 
@@ -141,14 +142,14 @@ open DemonicWP
 the postcondition of every response. Registered in the scope `PFunctor.FreeM.DemonicWP`. -/
 theorem lift (a : P.A) (Q : P.B a → Prop) (E : EStack⟨⟩) :
     Triple (FreeM.lift (P := P) a) (∀ b, Q b) Q E :=
-  ⟨fun h b _ => h b⟩
+  ⟨by rw [wp_eq_allOutputs]; exact fun h b _ => h b⟩
 
 /-- A node written with the constructor: every continuation must meet the postcondition.
 Registered in the scope `PFunctor.FreeM.DemonicWP`. -/
 theorem liftBind {α : Type uB} (a : P.A) (r : P.B a → FreeM P α) (Q : α → Prop)
     (E : EStack⟨⟩) :
     Triple (FreeM.liftBind a r) (∀ b, wp (r b) Q E) Q E :=
-  ⟨fun h => (allOutputs_liftBind Q a r).mpr h⟩
+  ⟨by simp only [wp_eq_allOutputs]; exact (allOutputs_liftBind Q a r).mpr⟩
 
 end Demonic
 
@@ -160,7 +161,9 @@ open AngelicWP
 the scope `PFunctor.FreeM.AngelicWP`. -/
 theorem lift_angelic (a : P.A) (Q : P.B a → Prop) (E : EStack⟨⟩) :
     Triple (FreeM.lift (P := P) a) (∃ b, Q b) Q E :=
-  ⟨fun ⟨b, hb⟩ => ⟨b, by rw [← mem_support, support_lift]; exact Set.mem_univ b, hb⟩⟩
+  ⟨by
+    rw [wp_eq_someOutput]
+    exact fun ⟨b, hb⟩ => ⟨b, by rw [← mem_support, support_lift]; exact Set.mem_univ b, hb⟩⟩
 
 end Angelic
 

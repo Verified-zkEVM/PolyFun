@@ -7,6 +7,7 @@ module
 
 public import Std.WP
 import Batteries.Tactic.Alias
+import PolyFun.Control.Monad.WPInstance
 
 /-!
 # Additional `vcgen` rules for core's monads and transformers
@@ -115,8 +116,7 @@ theorem Spec.failure_OptionT (post : α → Pred) (epost : (Unit → Pred) × EP
     Triple (failure : OptionT m α) (epost.fst ()) post epost :=
   ⟨by
     rw [OptionT.wp_apply_eq]
-    exact WPMonad.pure_le_wp_pure (m := m) none (Lean.Order.pushOption post epost.fst)
-      epost.snd⟩
+    exact WPMonad.le_wp_pure (m := m) none (Lean.Order.pushOption post epost.fst) epost.snd⟩
 
 /-- `OptionT.lift` runs the base computation and succeeds. -/
 @[spec]
@@ -164,7 +164,7 @@ theorem Spec.lift_StateT (x : m α) (post : α → σ → Pred) {epost : EPred} 
 theorem Spec.mk_StateT (f : σ → m (α × σ)) (post : α → σ → Pred) {epost : EPred} :
     ⦃ fun s => wp (f s) (fun p => post p.1 p.2) epost ⦄ (StateT.mk f : StateT σ m α)
       ⦃ post; epost ⦄ :=
-  ⟨fun _ => PartialOrder.rel_refl⟩
+  ⟨fun _ => by rw [StateT.wp_apply_eq]; exact PartialOrder.rel_refl⟩
 
 /-- Running a `StateT` computation at a state and discarding the final state. -/
 @[spec]
@@ -172,7 +172,7 @@ theorem Spec.run'_StateT (x : StateT σ m α) (s : σ) (post : α → Pred) {epo
     ⦃ wp x (fun a _ => post a) epost s ⦄ x.run' s ⦃ post; epost ⦄ :=
   ⟨by
     rw [StateT.wp_apply_eq]
-    exact WPMonad.map_le_wp_map (fun p : α × σ => p.1) (x.run s) post epost⟩
+    exact WPMonad.wp_le_wp_map (fun p : α × σ => p.1) (x.run s) post epost⟩
 
 end StateT
 
@@ -337,7 +337,7 @@ theorem Spec.seqLeft (x : m α) (y : m β) (post : α → Pred) {epost : EPred} 
   ⟨by
     rw [seqLeft_eq]
     refine PartialOrder.rel_trans ?_ (Spec.seq (Function.const β <$> x) y).le_wp
-    exact WPMonad.map_le_wp_map (Function.const β) x
+    exact WPMonad.wp_le_wp_map (Function.const β) x
       (fun f => wp y (fun a => post (f a)) epost) epost⟩
 
 /-- `x *> y` runs both and keeps the second value. -/
@@ -347,7 +347,7 @@ theorem Spec.seqRight (x : m α) (y : m β) (post : β → Pred) {epost : EPred}
   ⟨by
     rw [seqRight_eq]
     refine PartialOrder.rel_trans ?_ (Spec.seq (Function.const α id <$> x) y).le_wp
-    exact WPMonad.map_le_wp_map (Function.const α id) x
+    exact WPMonad.wp_le_wp_map (Function.const α id) x
       (fun f => wp y (fun a => post (f a)) epost) epost⟩
 
 end seq
