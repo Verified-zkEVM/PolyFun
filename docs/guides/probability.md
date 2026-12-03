@@ -265,7 +265,9 @@ relates kernel comparison to function factorization for deterministic experiment
   Over discrete answers and a result type with measurable singletons, every result of positive
   mass is in PolyFun's `MonadAttach` support of the program, and under answer measures of full
   support the two sets agree (`support_eq_setOf_measureFold_ne_zero`). Without full support, the
-  two sets can differ.
+  two sets can differ. Take countable discrete answers and measurable singletons in the result
+  type. Then a coupling judgment with a free program on the left may also require its left
+  result to be a possible output (`FreeM.relWP_and_mem_support_left`).
 - **Path measures**
   ([`Free/Measure/Path`](../../PolyFun/PFunctor/Free/Measure/Path.lean)).
   Use `queryCountMeasure` when only the number of queries matters. A single coin flip has two
@@ -398,6 +400,16 @@ relates kernel comparison to function factorization for deterministic experiment
   In the other direction, use `EvalDistEq.relWP_eq` for a measurable diagonal or
   `EvalDistEq.relWP_eq_of_ae_mem_countable` for a countably concentrated output measure with
   measurable singletons.
+
+  Three constructors build couplings. `CouplingPost.and_of_ae_left` adds to the postcondition a
+  left predicate that holds almost everywhere. The predicate need not be measurable.
+  `couplingPost_of_map_restrict_le` starts from a measurable event `G` and a measurable map `g`.
+  Suppose that the image of `μ` restricted to `G` under `g` is at most `ν`. Suppose also that `μ`
+  and `ν` have the same finite mass. Then a coupling relates every `a ∈ G` to `g a` almost surely.
+  The right side needs a measurable diagonal (`MeasurableEq`), which countable types have under
+  `⊤`. Regression tests show that the conclusion can fail without it or without finite mass.
+  `relWP_of_joint` takes a computation of pairs whose marginal laws are those of `mx` and `my`.
+  If its pairs satisfy `R` almost surely, then `RelWP mx my R`.
 
   To couple two binds, use `relWP_bind` with a measurable family of conditional couplings. If
   you have chosen the initial coupling, `relWP_bind_of_aemeasurable` allows the family to be
