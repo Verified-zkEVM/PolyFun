@@ -27,11 +27,13 @@ first result. The same derivation can be used over a larger signature by relabel
 folding the original through the composite handler. The deterministic steps in the source
 belong to `StepClass.multiTapePolyTime`.
 
-`MachineRealization.ofPPTProgram` chooses a finite fair-coin machine and one polynomial clock
-for the whole family. Its encoded output law agrees with the fold of the source program under
-the specified handler, and every supported machine run halts within the clock. In particular,
-the fair-bit rule realizes a sampler with that law, independently of the cost of executing the
-original coin program.
+`MachineRealization.ofIsPPTOn` chooses a finite fair-coin machine and one polynomial clock for
+the whole family from an `IsPPTOn` proof of the handler fold, such as one from `PolyRun.isPPTOn`.
+Its encoded output law agrees with the fold of the source program under the specified handler,
+and every supported machine run halts within the clock. `MachineRealization.ofPPTProgram` applies
+it to the `IsPPTOn` proof of a certificate (`PPTProgram.isPPTOn`). In particular, the fair-bit rule
+realizes a sampler with that law, independently of the cost of executing the original coin
+program.
 -/
 
 @[expose] public section
@@ -185,12 +187,17 @@ namespace MachineRealization
 variable {H : Handler Cslib.ProbComp P} {input : α ↪ List Bool} {encoding : β ↪ List Bool}
   {program : α → P.FreeM β}
 
-/-- Choose the uniform machine and clock supplied by a certificate for the source program. -/
-noncomputable def ofPPTProgram (h : PPTProgram H input encoding program) :
+/-- Choose the uniform machine and clock that a strict PPT handler fold supplies. -/
+noncomputable def ofIsPPTOn (h : IsPPTOn input encoding fun a => (program a).liftM H) :
     MachineRealization H input encoding program := by
   apply Classical.choice
-  obtain ⟨k, σ, hσ, m, c, d, law, halt⟩ := h.isPPTOn.exists_halting_machine
+  obtain ⟨k, σ, hσ, m, c, d, law, halt⟩ := h.exists_halting_machine
   exact ⟨⟨k, σ, m, c, d, fun a => (law a).symm, halt⟩⟩
+
+/-- Choose the uniform machine and clock supplied by a certificate for the source program. -/
+noncomputable def ofPPTProgram (h : PPTProgram H input encoding program) :
+    MachineRealization H input encoding program :=
+  ofIsPPTOn h.isPPTOn
 
 /-- The machine's output distribution at its certified clock. -/
 noncomputable def output (M : MachineRealization H input encoding program) (a : α) :

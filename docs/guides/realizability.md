@@ -410,7 +410,9 @@ answers the handler can give, which is the hypothesis `out_le` of `PolyRun.call`
 (`PolyRun.exists_size_answer_le_of_isPPTOn`). `Lens.isAdmissible_id_multiTapePolyTime` gives the
 tag test of a call once the position of an index can be read off in polynomial time. A call against
 such a handler then needs only polynomial-time maps: its query, its answer map and the map that reads
-the position of an index.
+the position of an index. `MachineRealization.ofIsPPTOn`, in `PFunctor/Free/Realization`, chooses from the resulting
+`IsPPTOn` proof one finite-control fair-coin machine and one polynomial clock for the handled
+program.
 
 In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
 proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws

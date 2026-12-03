@@ -8,6 +8,7 @@ module
 
 public import PolyFunFrontier.Realizability.Adequacy
 import PolyFun.Realizability.PolyRunClosure
+import PolyFunFrontier.PFunctor.Free.Realization
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
 import CslibFrontier.Computability.Probabilistic.PPT.Capture
 import CslibFrontier.Computability.Probabilistic.Sampling
@@ -39,10 +40,11 @@ A run built with `PolyRun.call` asks an arbitrary strict PPT procedure on words 
 and returns its answer. `Lens.isAdmissible_id_multiTapePolyTime` gives its tag test from the
 projection that reads the request of an index, and `PolyRun.exists_size_answer_le_of_isPPTOn`
 gives its bound on results from the handler certificate. `PolyRun.isPPTOn` then certifies the
-program. The answers are words of any length, so the example fails if
-`PolyRun.exists_size_answer_le_of_isPPTOn` comes to need a bound on the answer type. It also fails
-if the conclusions of the two lemmas stop matching the hypotheses `htag` and `out_le` of
-`PolyRun.call` at the answers the handler can give.
+program, and `MachineRealization.ofIsPPTOn` turns that certificate into a machine. The answers are
+words of any length, so the example fails if `PolyRun.exists_size_answer_le_of_isPPTOn` comes to
+need a bound on the answer type. It also fails if the conclusions of the two lemmas stop matching
+the hypotheses `htag` and `out_le` of `PolyRun.call` at the answers the handler can give, or if
+`MachineRealization.ofIsPPTOn` stops accepting the conclusion of `PolyRun.isPPTOn`.
 -/
 
 public section
@@ -443,5 +445,11 @@ theorem askProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser) :
   have hout := PolyRun.exists_size_answer_le_of_isPPTOn askBoundary _ hhandler hquery hanswer
   exact PolyRun.isPPTOn (bd := askBoundary) _ hhandler (PolyRun.call hquery hanswer htag hout)
     (PolyRun.implements_call hquery hanswer htag hout)
+
+/-- The machine adequacy proof gives a uniform fair-coin machine for the program. -/
+noncomputable example (hchooser : IsPPTOn encBits encBits chooser) :
+    FreeM.MachineRealization (askHandler chooser) encBits encBits fun word =>
+      (FreeM.lift word : Ask.FreeM (List Bool)).bind FreeM.pure :=
+  FreeM.MachineRealization.ofIsPPTOn (askProgram_isPPTOn chooser hchooser)
 
 end PolyFunFrontierTest.Adequacy
