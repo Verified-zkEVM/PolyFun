@@ -189,6 +189,11 @@ relates kernel comparison to function factorization for deterministic experiment
   results may lie in any universe. For all answer measures, the integral of `post` against the
   measure fold is at most the fold (`lintegral_measureFold_le_wpFold`). Over discrete answers, the
   two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`).
+  The laws of the integral at one call pass to the fold through the generic laws of
+  [`Free/WP`](../../PolyFun/PFunctor/Free/WP.lean). Over discrete answers the fold is additive
+  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_const_mul`). For all
+  answer measures it is superadditive (`le_wpFold_lintegral_add`), as the lower integral is, and
+  commutes with scaling by a finite constant (`wpFold_lintegral_const_mul'`).
   To see why `post` matters even for a pure return, give a bit the measurable sets `∅` and
   `univ`, and pay one for true and zero for false. On `pure true`, the fold pays one. The
   lower integral against the output measure is zero because every nonnegative measurable
