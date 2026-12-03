@@ -350,9 +350,15 @@ with reachability by allowed answers as the invariant and `space` as the size bo
 law off `Implements.map_some_liftM_eq_iterateM` at `PMF`. `Handler.isPPTOn_of_finite_cases`
 supplies the handler hypothesis for a handler that answers finitely many tagged kinds of request,
 each with a strict PPT procedure. In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
-states the oracle form, for runs that draw fair bits and read a bounded prefix of each reply, and
-`IsOraclePPTOn.exists_polyRun` states the converse. These two statements are open: they are stated
-with `sorry`.
+proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws
+fair bits (`UsesFairCoins`) and reads a polynomially bounded prefix of each reply
+(`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it implements. At a draw its step samples a
+fair bit. At a call it makes one query with cslib-frontier's `IsOraclePPTOn.query_take`, which keeps
+only the prefix of the reply; the step has one branch for each of the finitely many operations.
+`IsOraclePPTOn.iterateWith_spec` certifies the loop with reachability by any answers as the
+invariant. For each stateful oracle, the law comes from `Implements.map_some_liftM_eq_iterateM` at
+`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle. The
+converse, `IsOraclePPTOn.exists_polyRun`, is open: it is stated with `sorry`.
 
 ## Quantitative Realizability
 

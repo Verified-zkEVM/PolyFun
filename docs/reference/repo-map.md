@@ -167,9 +167,10 @@ Within the nested package, `PFunctor/Free/Realization` interprets certified free
 uniformly clocked probabilistic Turing machines. `Realizability/MultiTape` makes the deterministic
 multi-tape maps a step class with products, sums, optional values, distributivity and polynomial
 sizes. `Realizability/Adequacy` proves that a polynomial run of such a machine against a strict PPT
-handler is a probabilistic polynomial-time program, and `Realizability/Adequacy/Oracle` states the
-open adequacy statements over cslib-frontier's word oracle interface. `IPFunctor/Scoped/PolyTime` uses this instance for
-local computations denoted by typed terms.
+handler is a probabilistic polynomial-time program. `Realizability/Adequacy/Oracle` proves the
+oracle form over cslib-frontier's word oracle interface, for runs that draw fair bits and read a
+bounded prefix of each reply, and states its converse, which is open. `IPFunctor/Scoped/PolyTime`
+uses this instance for local computations denoted by typed terms.
 
 PolyFun's measure interpretations live beside the constructions they interpret, in `Measure`
 companions: an area's main measure module is `<area>/Measure.lean`, and its other measure
