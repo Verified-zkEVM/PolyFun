@@ -5,7 +5,7 @@ Authors: Devon Tuma
 -/
 module
 
-public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
+public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
 
 /-!
 # First-order step maps of a returning dynamical computation
@@ -25,9 +25,12 @@ first-order maps between plain types:
   computation can take: the state has already returned, or the answer is tagged
   with a position the computation is not exposing.
 
-`updateFlat`, `output`, `expose`, and `stepD` are derived compatibility accessors:
-a total state-to-state transition, an optional readout, a total query selector,
-and the deterministic one-step transition against a fixed pure handler. They are
+`updateFlat`, `expose`, and `stepD` are derived compatibility accessors: a total
+state-to-state transition, a total query selector, and the deterministic one-step
+transition against a fixed pure handler. The optional readout is `DynComputation.result?`,
+in `PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean`, which `result?_eq_some_iff`
+relates to `head`. `stepD` is `DynComputation.stutterStep` in `Id` when the state and the
+directions share a universe (`stepD_eq_stutterStep`). These accessors are
 useful for execution and for clients of a total transition, but they are not the compositional
 resource boundary. A quantitative realization should cost `head` and the partial
 `update?` directly. Junk inputs and already-returned states then cannot acquire a
@@ -229,10 +232,7 @@ theorem updateFlat_of_view_query_of_ne [DecidableEq p.A]
 
 /-! ## Derived machine-facing accessors -/
 
-/-- The optional readout of a returning computation: the returned value at a
-resolved state and `none` at an unresolved one. -/
-def output (M : DynComputation.{u} p α β) (state : M.State) : Option β :=
-  (M.head state).getLeft?
+@[deprecated result? (since := "2026-12-02")] alias output := result?
 
 /-- The query a computation selects at a state. At a resolved state, where no
 query is exposed, this is the interface's default position; the run semantics
@@ -246,11 +246,15 @@ def stepD (M : DynComputation.{u} p α β) (handler : (a : p.A) → p.B a)
     (state : M.State) : M.State :=
   (M.view state).elim (fun _ => state) (fun query => query.2 (handler query.1))
 
-@[simp] theorem output_eq_some_iff (M : DynComputation.{u} p α β)
+/-- A state returns `value` exactly when its one-step readout is `Sum.inl value`. -/
+@[simp] theorem result?_eq_some_iff (M : DynComputation.{u} p α β)
     (state : M.State) (value : β) :
-    M.output state = some value ↔ M.head state = Sum.inl value := by
-  unfold output
-  cases M.head state <;> simp
+    M.result? state = some value ↔ M.head state = Sum.inl value := by
+  unfold result? head
+  cases M.view state <;> simp
+
+@[deprecated result?_eq_some_iff (since := "2026-12-02")]
+alias output_eq_some_iff := result?_eq_some_iff
 
 @[simp] theorem stepD_of_view_return (M : DynComputation.{u} p α β)
     (handler : (a : p.A) → p.B a) {state : M.State} {value : β}
@@ -262,6 +266,12 @@ def stepD (M : DynComputation.{u} p α β) (handler : (a : p.A) → p.B a)
     (hview : M.view state = Sum.inr query) :
     M.stepD handler state = query.2 (handler query.1) := by
   unfold stepD; rw [hview]; rfl
+
+/-- When the state and the directions share a universe, the deterministic step against a pure
+handler is `stutterStep` in `Id` against the same answers. -/
+theorem stepD_eq_stutterStep {q : PFunctor.{uA, uB}} (M : DynComputation.{uB} q α β)
+    (handler : (a : q.A) → q.B a) (state : M.State) :
+    M.stepD handler state = M.stutterStep (m := Id) ⟨handler⟩ state := rfl
 
 /-! ## Transport along replacement of the initialization
 
@@ -280,9 +290,11 @@ Every step map is shared definitionally by computations that share `toMachine`.
     (M : DynComputation.{u} p α β) (g : γ → M.State) (step : M.State × p.Idx) :
     (M.setInit g).updateFlat step = M.updateFlat step := rfl
 
-@[simp] theorem output_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
+@[simp] theorem result?_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
     (g : γ → M.State) (state : M.State) :
-    (M.setInit g).output state = M.output state := rfl
+    (M.setInit g).result? state = M.result? state := rfl
+
+@[deprecated result?_setInit (since := "2026-12-02")] alias output_setInit := result?_setInit
 
 @[simp] theorem expose_setInit [Inhabited p.A] {γ : Type uγ}
     (M : DynComputation.{u} p α β) (g : γ → M.State) (state : M.State) :

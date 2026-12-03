@@ -192,11 +192,11 @@ implementation:
 | `mapResult f` | `Sum.map f id ∘ head` | `rfl` |
 | `wrap lens` | `Sum.map id lens.toFunA ∘ head` | `rfl` |
 
-**`head`, not an `output` / `expose` pair.** Splitting the readout into
-`output : State → Option β` and `expose : State → p.A` forces a `default`
+**`head`, not a `result?` / `expose` pair.** Splitting the readout into
+`result? : State → Option β` and `expose : State → p.A` forces a `default`
 convention at resolved states, and that convention breaks compositionality:
 `(M.wrap lens).expose` is *not* `lens.toFunA ∘ M.expose`, because the two
-disagree exactly at resolved states. `head` has no such wart. `output`, `expose`,
+disagree exactly at resolved states. `head` has no such wart. `result?`, `expose`,
 and `stepD` remain available as derived compatibility and execution accessors;
 they are not the canonical cost boundary.
 
@@ -285,13 +285,16 @@ structure PolyRun (C) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] (bd) (all
   space_poly : IsPolyBounded bd.input space
 ```
 
-`IsPolyBounded a f` says that `f x ≤ c * (size a x + 1) ^ d`. `HasSize` gives each represented
-value an encoded size, subject to two laws. The output of an admissible map has size polynomial in
-the size of its input (`size_hom`), and a pair has size polynomial in the sizes of its components
-(`size_prod_le`). A bound on the size of a reachable state therefore bounds the size of everything
-an admissible step computes from it. `Hom.isPolyBounded_size` states this for an admissible map,
-and `isPolyBounded_size_inl`, `isPolyBounded_size_inr` and `isPolyBounded_size_some` for the
-injections into sums and optional values.
+`HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
+`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. The class `IsPolySize` adds two laws
+on the sizes. The output of an admissible map has size polynomial in the size of its input
+(`size_hom`), and a pair has size polynomial in the sizes of its components (`size_prod_le`).
+Under these laws a bound on the size of a reachable state bounds the size of what an admissible
+step computes from it. `Hom.isPolyBounded_size` states this for an admissible map, and
+`isPolyBounded_size_inl`, `isPolyBounded_size_inr` and `isPolyBounded_size_some` for the
+injections into sums and optional values. The transition also reads the answer index, so
+`Realization.exists_size_update?_le` bounds the size of its result by a polynomial in the sizes of
+the state and the index.
 
 The rounds bound excludes a loop of exponentially many free steps, and the space bound excludes a
 value that doubles each round, which per-step admissibility allows. Every step of a
@@ -309,22 +312,28 @@ no allowed answer counts once on both sides. `PolyRun.ofImplements` builds a `Po
 realization, a program it implements, a polynomial `rounds` that bounds this cost on every input,
 and the space fields.
 
-A run against a handler is an iteration of one step.
+A run against a handler gives the handled program when the handler respects the allowed answers.
+`handler.CongrUnder allows` says that binding the handler's answer into two continuations that
+agree on the allowed answers gives the same computation. In a monad with
+`WeaklyLawfulMonadAttach`, `Handler.congrUnder_of_canReturn` derives it when every answer the
+handler can return is allowed. Suppose the machine implements `program` and returns within `n`
+rounds along allowed answers from the initial state of `input`. Then `Implements.runWithInput_eq`
+says that the `n`-query run is the handled program:
+
+```lean
+M.runWithInput handler n input = some <$> (program input).liftM handler
+```
+
+The same run is an iteration of one step.
 [`DynComputation/Iterate`](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean) defines
 `stutterStep handler`, which moves a state that exposes a query to its successor at the handler's
 answer and leaves a returned state where it is, and `result?`, which reads off a returned value.
-`Nat.iterateM n` runs a monadic step `n` times. Suppose the machine returns within `k ≤ n` rounds
-along allowed answers, and the handler does not distinguish continuations that agree on the allowed
-answers. Then `Implements.map_some_liftM_eq_iterateM` says that `n` steps give the handled program:
-
-```lean
-some <$> (program input).liftM handler =
-  M.result? <$> Nat.iterateM n (M.stutterStep handler) (M.init input)
-```
-
-Under the same condition on the handler, `exists_iterateM_stutterStep_eq_val_map` factors the
-iteration through the states that are `ReachableUnder allows` from its start. The space bound of a
-`PolyRun` therefore covers every state that the iteration from an initial state can produce.
+`Nat.iterateM n` runs a monadic step `n` times, and `map_result?_iterateM_stutterStep` identifies
+`M.result? <$> Nat.iterateM n (M.stutterStep handler) state` with `M.runWith handler n state`.
+`Implements.map_some_liftM_eq_iterateM` is the handled-program theorem in this form. Under the same
+condition on the handler, `exists_iterateM_stutterStep_eq_val_map` factors the iteration through
+the states that are `ReachableUnder allows` from its start. The space bound of a `PolyRun`
+therefore covers every state that the iteration from an initial state can produce.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` states that a polynomial run

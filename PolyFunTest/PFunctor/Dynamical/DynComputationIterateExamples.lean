@@ -38,20 +38,27 @@ def onlyFalse (_ : branchP.A) (answer : branchP.B false) : Prop :=
 
 /-! ## The hypotheses of `Implements.map_some_liftM_eq_iterateM`
 
-Along the allowed answers the machine returns within one round, and with a handler that gives
-only allowed answers one step gives the handled program. The other two examples show that each
-hypothesis is needed. With zero steps (`n < k`) the run stops at the first call. With a handler
-that gives the disallowed answer `true`, one step stops at the second call. In both cases the
-iteration differs from the handled program. -/
+Along the allowed answers the machine returns within one round, and the handler that answers
+`false` satisfies `Handler.CongrUnder onlyFalse`. The theorem then says that one step gives the
+handled program. The other two examples show that each hypothesis is needed. With zero steps the
+run stops at the first call, so the round bound fails. With a handler that gives the disallowed
+answer `true`, one step stops at the second call. In both cases the iteration differs from the
+handled program. -/
 
-example : branchMachine.ResolvesInUnder onlyFalse 1 (branchMachine.init ()) := by
+theorem resolvesInUnder_branchMachine :
+    branchMachine.ResolvesInUnder onlyFalse 1 (branchMachine.init ()) := by
   refine ((implements_ofFreeM branchProgram).resolvesInUnder_init_iff onlyFalse 1 ()).mpr ?_
   simp only [branchProgram, FreeM.costUnder_liftBind]
   simp [onlyFalse]
 
+theorem congrUnder_answerFalse : answerFalse.CongrUnder onlyFalse :=
+  fun _ _ _ _ hfg => hfg _ rfl
+
 example : branchMachine.result? <$>
     Nat.iterateM 1 (branchMachine.stutterStep answerFalse) (branchMachine.init ()) =
-      (some <$> (branchProgram ()).liftM answerFalse : Id (Option Nat)) := rfl
+      (some <$> (branchProgram ()).liftM answerFalse : Id (Option Nat)) :=
+  ((implements_ofFreeM branchProgram).map_some_liftM_eq_iterateM answerFalse
+    congrUnder_answerFalse resolvesInUnder_branchMachine).symm
 
 example : Id.run (branchMachine.result? <$>
     Nat.iterateM 0 (branchMachine.stutterStep answerFalse) (branchMachine.init ())) ≠

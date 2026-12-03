@@ -13,7 +13,7 @@ public import Init.Control.Lawful.Basic
 `Nat.iterateM n f a` runs the step `f : α → m α` `n` times from `a`, passing each result to the
 next step. It is the monadic counterpart of `Nat.iterate`. The recursion runs `n` steps and then
 one more, `iterateM (n + 1) f a = iterateM n f a >>= f`. In a lawful monad the loop can equally
-be unfolded at its first step.
+be unfolded at its first step (`Nat.iterateM_succ_bind`).
 
 ## Main definitions
 
@@ -21,16 +21,18 @@ be unfolded at its first step.
 
 ## Main statements
 
-* `Nat.iterateM_succ'`: in a lawful monad, `n + 1` steps run one step and then `n` more.
+* `Nat.iterateM_succ_bind`: in a lawful monad, `n + 1` steps run one step and then `n` more.
 * `Nat.exists_iterateM_eq_val_map`: if every step from a value satisfying `p` factors through
   the subtype of `p`, then so does the whole loop. This states, without a notion of support, that
   every result of the loop satisfies `p`.
 
 ## Implementation notes
 
-The body of `Nat.iterateM` is exposed, so its two equations hold by `rfl` for importers. Another
-bounded iteration defined by the same recursion, at a particular monad, agrees with it by `rfl`
-or by `simp` with `Nat.iterateM_zero` and `Nat.iterateM_succ`.
+The body of `Nat.iterateM` is exposed, so its two equations hold by `rfl` for importers. The
+definition and the names of its two unfolding lemmas follow `Cslib.OracleComp.iterate` in
+cslib-frontier (`CslibFrontier/Languages/Probabilistic/Iteration.lean`), which is the same
+recursion at the monad `OracleComp spec`, with `iterate_succ` and `iterate_succ_bind`. The two
+loops have the same equations, so they agree by induction on `n`.
 -/
 
 public section
@@ -55,7 +57,7 @@ theorem iterateM_succ [Pure m] [Bind m] (n : Nat) (f : α → m α) (a : α) :
     iterateM (n + 1) f a = iterateM n f a >>= f := rfl
 
 /-- In a lawful monad, `n + 1` steps run one step and then `n` steps from its result. -/
-theorem iterateM_succ' [Monad m] [LawfulMonad m] (n : Nat) (f : α → m α) (a : α) :
+theorem iterateM_succ_bind [Monad m] [LawfulMonad m] (n : Nat) (f : α → m α) (a : α) :
     iterateM (n + 1) f a = f a >>= iterateM n f := by
   induction n generalizing a with
   | zero => rw [iterateM_succ, iterateM_zero, pure_bind]; exact (bind_pure (f a)).symm
