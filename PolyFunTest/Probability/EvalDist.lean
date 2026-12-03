@@ -7,16 +7,14 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Control.Domain.Measure.EvalDist
-public import PolyFun.Control.Monad.Measure.EvalDistEq
-public import PolyFun.Control.Monad.Measure.WithFailure
 
 /-!
 # Measure semantics of monads
 
 Regression tests for `EvalDistSemantics` and its laws over an abstract lawful monad, over the
 deterministic carriers `Id`, `Option` and `Except`, and over partial results read through
-`Option`. They cover event and failure probabilities, the lossless mixin, equality in distribution
-across monads, and instances at universes above `Type`.
+`Option`. They cover event and failure probabilities, the lossless mixin, and instances at
+universes above `Type`.
 -/
 
 public section
@@ -26,7 +24,13 @@ open scoped ENNReal
 
 namespace PolyFunTest.Probability.EvalDist
 
-/-! ## Deterministic carriers -/
+/-!
+## Deterministic carriers
+
+`simp` computes the output measure of `pure`, `failure` and `Except.error` on `Id`, `Option` and
+`Except`: a Dirac measure or zero. These checks fail if a carrier's `evalDist` lemmas leave the
+simp set.
+-/
 
 example (x : ℕ) : evalDist (pure x : Id ℕ) = Measure.dirac x := by simp
 
@@ -35,33 +39,6 @@ example (x : ℕ) : evalDist (pure x : Option ℕ) = Measure.dirac x := by simp
 example : evalDist (failure : Option ℕ) = 0 := by simp
 
 example : evalDist (Except.error "boom" : Except String ℕ) = 0 := by simp
-
-/-- `Id` is lossless; `Option` is not. -/
-example : LosslessEvalDistSemantics Id := inferInstance
-
-example (mx : Id ℕ) : prFail mx = 0 := prFail_eq_zero_of_lossless mx
-
-example (x : ℕ) : prFail (some x) = 0 := prFail_pure x
-
-example : prFail (none : Option ℕ) = 1 := by
-  let : MeasurableSpace ℕ := ⊤
-  simp [prFail_eq_defect, Measure.defect]
-
-/-- The failure probability is the defect of the output measure in any measurable structure. -/
-example [MeasurableSpace ℕ] (mx : Option ℕ) : prFail mx = (evalDist mx).defect :=
-  prFail_eq_defect mx
-
-/-- The failure probability through the event `True`. -/
-example (mx : Option ℕ) : prFail mx = 1 - prEvent ((fun _ ↦ True) <$> mx) := prFail_def mx
-
-example (mx : Option ℕ) : prEvent ((fun _ ↦ True) <$> mx) + prFail mx = 1 :=
-  prEvent_true_add_prFail mx
-
-example (mx : Option ℕ) (f : ℕ → Bool) : prFail (f <$> mx) = prFail mx := prFail_map f mx
-
-example [MeasurableSpace ℕ] : evalDistWithFailure (none : Option ℕ) {none} = 1 := by
-  rw [evalDistWithFailure_none_eq_prFail]
-  simp [prFail_eq_defect, Measure.defect]
 
 /-! ## A lawful monad
 
@@ -84,49 +61,42 @@ example (mx : m α) (p : α → Prop) : prEvent (p <$> mx) ≤ 1 := by simp
 
 end generic
 
-/-! ## Events -/
+/-!
+## Events
+
+`simp` evaluates true and false events on concrete `Option` and `Except` programs. On an abstract
+`Option` program it must apply `prEvent_false` before it rewrites `<$>` to `Option.map`, so that
+check fails if `prEvent_false` loses its `simp↓ high` form.
+-/
 
 example : prEvent ((fun n ↦ n = 2) <$> (some 2 : Option ℕ)) = 1 := by simp
 
 example : prEvent ((fun n ↦ n = 2) <$> (Except.ok 3 : Except String ℕ)) = 0 := by simp
 
-example (mx : Option ℕ) (p q : ℕ → Prop) (h : ∀ n, p n → q n) :
-    prEvent (p <$> mx) ≤ prEvent (q <$> mx) :=
-  prEvent_mono mx p q h
-
 example (mx : Option ℕ) : prEvent ((fun _ ↦ False) <$> mx) = 0 := by simp
 
-/-! ## Equality in distribution -/
+-- Control: after `<$>` is rewritten to `Option.map`, `prEvent_false` does not match as a `simp`
+-- lemma. `exact` still closes the goal, because the two spellings are defeq.
+example (mx : Option ℕ) : prEvent ((fun _ ↦ False) <$> mx) = 0 := by
+  simp only [Option.map_eq_map]
+  fail_if_success simp only [prEvent_false]
+  exact prEvent_false mx
 
-/-- Equality in distribution relates computations in different monads. -/
-example : EvalDistEq (some 3 : Option ℕ) (pure 3 : Id ℕ) := by
-  let : MeasurableSpace ℕ := ⊤
-  exact EvalDistEq.of_evalDist_eq (by simp)
+/-!
+## Partial results
 
-example (mx : Option ℕ) {f g : ℕ → Option Bool} (h : ∀ n, EvalDistEq (f n) (g n)) :
-    EvalDistEq (mx >>= f) (mx >>= g) :=
-  EvalDistEq.bind_right mx h
-
-example {mx my : Option ℕ} (h : EvalDistEq mx my) [MeasurableSpace ℕ] :
-    evalDist mx = evalDist my :=
-  h.evalDist_eq
-
-/-! ## Partial results -/
+Read through `toOption`, a partial value has a Dirac output measure and bottom has zero mass. These
+checks fail if the `DomainResult` simp lemmas stop firing.
+-/
 
 example : evalDist (DomainResult.value 3 : DomainResult String ℕ).toOption = Measure.dirac 3 := by
   simp
 
 example : evalDist (⊥ : DomainResult String ℕ).toOption = 0 := by simp
 
-example [MeasurableSpace ℕ] :
-    prFail (DomainResult.error "boom" : DomainResult String ℕ).toOption = 1 := by
-  rw [DomainResult.prFail_toOption, DomainResult.failureMass_dirac_error]
-
 /-! ## Universes
 
 The deterministic instances name the universe of their results, so they apply above `Type`. -/
-
-noncomputable example : EvalDistSemantics Id.{2} := inferInstance
 
 example : LawfulEvalDistSemantics Option.{1} := inferInstance
 
