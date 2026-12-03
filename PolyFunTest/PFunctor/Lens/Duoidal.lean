@@ -10,11 +10,9 @@ public import PolyFun.PFunctor.Lens.Duoidal
 /-!
 # Examples for the duoidal structure relating `⊗` and `◃`
 
-The duoidal interchange, its naturality and its coherence laws are stated at
-pairwise distinct universes, so each check fails if a law ties two universe
-pairs together. One check runs the interchange's backward map on concrete
-directions, so it fails if `PFunctor.Lens.duoidalLens` stops computing for a
-module that imports it.
+Checks for the ordering lens `p ⊗ q → p ◃ q`, for the four cases of Exercise 6.84 in which `⊗` and
+`◃` coincide, for the duoidal interchange and its laws at pairwise distinct universes, and for one
+computation of the interchange through an ordinary import.
 -/
 
 @[expose] public section
@@ -23,6 +21,74 @@ universe u pA₁ pB₁ pA₂ pB₂ qA₁ qB₁ qA₂ qB₂
   rA₁ rB₁ rA₂ rB₂ sA₁ sB₁ sA₂ sB₂
 
 namespace PFunctor
+
+/-! ## The ordering lens
+
+Instance search finds that the ordering and interchange lenses are cartesian, and the ordering
+lens's naturality and lax-monoidal law keep four universe pairs independent. These fail if an
+instance stops resolving or a law ties two pairs; the third example is the control for the
+instances. -/
+
+example (p : PFunctor.{pA₁, pB₁}) (q : PFunctor.{qA₁, qB₁}) :
+    (Lens.orderingLens p q).IsCartesian := inferInstance
+
+example (p : PFunctor.{pA₁, pB₁}) (p' : PFunctor.{pA₂, pB₂})
+    (q : PFunctor.{qA₁, qB₁}) (q' : PFunctor.{qA₂, qB₂}) :
+    (Lens.duoidalLens p p' q q').IsCartesian := inferInstance
+
+attribute [-instance] Lens.orderingLens_isCartesian Lens.duoidalLens_isCartesian in
+example : True := by
+  fail_if_success
+    have : ∀ (p : PFunctor.{pA₁, pB₁}) (q : PFunctor.{qA₁, qB₁}),
+      (Lens.orderingLens p q).IsCartesian := fun _ _ => inferInstance
+  fail_if_success
+    have : ∀ (p : PFunctor.{pA₁, pB₁}) (p' : PFunctor.{pA₂, pB₂})
+        (q : PFunctor.{qA₁, qB₁}) (q' : PFunctor.{qA₂, qB₂}),
+      (Lens.duoidalLens p p' q q').IsCartesian := fun _ _ _ _ => inferInstance
+  trivial
+
+example {p : PFunctor.{pA₁, pB₁}} {p' : PFunctor.{pA₂, pB₂}}
+    {q : PFunctor.{qA₁, qB₁}} {q' : PFunctor.{qA₂, qB₂}} (f : Lens p p') (g : Lens q q') :
+    Lens.orderingLens p' q' ∘ₗ (f ⊗ₗ g) = (f ◃ₗ g) ∘ₗ Lens.orderingLens p q :=
+  Lens.orderingLens_natural f g
+
+example (p : PFunctor.{pA₁, pB₁}) (p' : PFunctor.{pA₂, pB₂})
+    (q : PFunctor.{qA₁, qB₁}) (q' : PFunctor.{qA₂, qB₂}) :
+    Lens.duoidalLens p p' q q' ∘ₗ (Lens.orderingLens p p' ⊗ₗ Lens.orderingLens q q') =
+      Lens.orderingLens (p ⊗ q) (p' ⊗ q') ∘ₗ
+        (Lens.Equiv.tensorTensorTensorComm p p' q q').toLens :=
+  Lens.orderingLens_duoidal p p' q q'
+
+/-! ## Exercise 6.84 catalogue
+
+These blocks instantiate each `⊗`/`◃` coincidence at concrete small polynomials, the check that
+`PolyFun/PFunctor/Lens/Duoidal.lean` names this file for. They fail if an equivalence comes to need
+a hypothesis that these polynomials do not meet. -/
+
+/-- The `Ay ⊗ By ≅ Ay ◃ By` catalogue isomorphism on concrete small polynomials. -/
+example : (linear.{0, 0} Bool ⊗ linear.{0, 0} (Fin 3)) ≃ₗ
+    (linear.{0, 0} Bool ◃ linear.{0, 0} (Fin 3)) :=
+  Lens.Equiv.linearTensorLinear Bool (Fin 3)
+
+/-- The `y^A ⊗ y^B ≅ y^A ◃ y^B` catalogue isomorphism on concrete small polynomials. -/
+example : (purePower.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
+    (purePower.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
+  Lens.Equiv.purePowerTensorPurePower Bool (Fin 3)
+
+/-- The `By ⊗ p ≅ By ◃ p` catalogue isomorphism (linear factor on the left). -/
+example : (linear.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
+    (linear.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
+  Lens.Equiv.linearTensor Bool (y^ (Fin 3))
+
+/-- The `p ⊗ y^A ≅ p ◃ y^A` catalogue isomorphism (pure-power factor on the right). -/
+example : (linear.{0, 0} Bool ⊗ purePower.{0, 0} (Fin 3)) ≃ₗ
+    (linear.{0, 0} Bool ◃ purePower.{0, 0} (Fin 3)) :=
+  Lens.Equiv.tensorPurePower (linear Bool) (Fin 3)
+
+/-! ## Interchange laws at independent universes
+
+The duoidal interchange, its naturality and its coherence laws are stated at pairwise distinct
+universes, so each check fails if a law ties two universe pairs together. -/
 
 /-- Naturality does not identify the universe pairs of any source or target
 interface. -/
@@ -200,7 +266,9 @@ example (p : PFunctor.{pA₁, pB₁}) (q : PFunctor.{qA₁, qB₁}) :
       Lens.Equiv.tensorY.toLens :=
   Lens.duoidalLens_tensor_unit_right p q
 
-/-! ## Observable coherence paths -/
+/-! ## Computation through an ordinary import
+
+This check fails if `PFunctor.Lens.duoidalLens` stops computing for a module that imports it. -/
 
 /-- The backward map computes on concrete directions through an ordinary import.
 The four direction types are distinct, so they fix its value. -/

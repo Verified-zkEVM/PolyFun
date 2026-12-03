@@ -35,7 +35,9 @@ example {C D : Comonoid.{uA, uB}} (F : Comonoid.Hom C D) :
         (fun c d e => F.map_compose c d e) = F :=
   F.ofCategoryLaws_map
 
-/-! ## Observable state-category behavior -/
+/-! ## Path order of composition
+
+`ThreeState` and `fstHom` are fixtures for `PolyFunTest/PFunctor/CofreeUniversal.lean`. -/
 
 /-- Three genuinely distinct objects make the source, intermediate target, and
 final target of a two-arrow path independently observable. -/

@@ -49,10 +49,12 @@ Small definitional examples for the concurrent layer:
 * per-party observation profiles over concurrently live components;
 * scheduler ownership versus atomic payload ownership;
 * the combined current local view of the next frontier event;
-* process executions and controller paths;
+* process executions, controller paths and observed local traces;
+* interleaving equivalence under commuting independent steps;
 * executable scheduler and controller policies over finite traces;
-* weak and strong fairness of a ticketed run;
-* flat machines as dynamical systems.
+* run observations, and weak and strong fairness of a ticketed run;
+* chaining `.trans` on the `refl` of each process-equivalence alias;
+* flat machines compiled to processes.
 -/
 
 @[expose] public section
@@ -120,6 +122,10 @@ subsystems, while Alice and Bob still control their respective atomic nodes. -/
 def inFlightControl : Control Party inFlight :=
   .par .adv deliveryControl ackControl
 
+/-! `Profile.observe` tags each event with its side and applies the party's view, and
+`Profile.residual` finishes only the side that fired. These fail if an event is mis-tagged, the
+adversary sees the private payload bit, or the residual keeps the wrong side. -/
+
 example :
     Profile.observe Party.adv inFlightProfile (.left (.move (5, false))) =
       (Sum.inl (α := Nat) (β := PUnit) 5) := rfl
@@ -132,6 +138,10 @@ example :
 
 example :
     Profile.residual inFlightProfile (.right (.move false)) = .par deliveryProfile .done := rfl
+
+/-! With both sides live, the adversary owns the scheduling choice: `scheduler?` and `current?`
+report it, and `controllers` puts it before the node owner. These fail if the scheduler is
+dropped, reordered or not preferred. -/
 
 example : Control.scheduler? inFlightControl = some .adv := rfl
 
@@ -152,11 +162,19 @@ example : afterDelivery.IsLive := by decide
 
 example : ¬ (Control.residual afterDelivery (.right (.move false))).IsLive := by decide
 
+/-! Once one side has finished there is no scheduling choice: `scheduler?` is `none`, and
+`current?` and `controllers` collapse to the surviving side's owner. These fail if a vacuous
+scheduler is still credited. -/
+
 example : Control.scheduler? afterDelivery = none := rfl
 
 example : Control.current? afterDelivery = some .bob := rfl
 
 example : Control.controllers afterDelivery (.right (.move false)) = [.bob] := rfl
+
+/-! With both sides live, the scheduler picks the whole frontier event and observes it unchanged,
+while every other party sees its profile observation, side-tagged and wrapped in `PLift`. These
+fail if a party gets the wrong view or loses the side tag. -/
 
 example :
     Current.view Party.adv inFlightControl inFlightProfile = Multiparty.ViewMode.pick := rfl
@@ -176,6 +194,14 @@ example :
 
 def afterDeliveryProfile : Profile Party (.par .done ack) :=
   Profile.residual inFlightProfile (.left (.move (7, true)))
+
+/-! After delivery only Bob's side is live: `Current.controller?` gives Bob, `Current.scheduler?`
+gives `none`, and each view collapses to the surviving node without a branch tag. These fail if
+the two re-exported abbrevs are swapped or the scheduler keeps its pick. -/
+
+example : Current.controller? afterDelivery = some .bob := rfl
+
+example : Current.scheduler? afterDelivery = none := rfl
 
 example :
     Current.view Party.bob afterDelivery afterDeliveryProfile = Multiparty.ViewMode.pick := rfl
@@ -202,11 +228,20 @@ def deliveryThenAckExec :
     Process.Trace inFlightProcess inFlightState :=
   Tree.ofLinearization inFlightControl inFlightProfile deliveryThenAck
 
+/-! A structural trace compiles to a process execution whose controllers and controller paths are
+pinned in both scheduling orders, and whose observed traces have one entry per step, hidden nodes
+included. These fail if linearization loses the residual control, reorders path entries, or the
+observation functions stop reducing. -/
+
 example :
     Process.Trace.currentControllers deliveryThenAckExec = [some .adv, some .bob] := rfl
 
 example :
     Process.Trace.controllerPaths deliveryThenAckExec = [[.adv, .alice], [.bob]] := rfl
+
+example :
+    (Process.ObservedTrace.ofTrace Party.bob inFlightProcess deliveryThenAckExec).length =
+      2 := rfl
 
 /-- A concrete structural trace where the adversary schedules the acknowledgement before
 the delivery event. -/
@@ -222,6 +257,39 @@ def ackThenDeliveryExec :
 example :
     Process.Trace.controllerPaths ackThenDeliveryExec = [[.adv, .bob], [.alice]] := rfl
 
+example :
+    ((Step.observe Party.adv inFlightState.currentStep
+      (inFlightState.pathOfEvent (.right (.move true)))).length = 1) := rfl
+
+/-! Independent events commute: the two orders of delivery and acknowledgement are related by one
+`Trace.Equiv.swap`. Two moves of one atomic node are not independent, while two moves on opposite
+sides of the `par` are. These fail if `swap` stops applying to concretely written traces or
+`Independent` relates alternative moves. -/
+
+def deliveryEvent : Front inFlight :=
+  .left (.move (4, true))
+
+def ackEvent : Front inFlight :=
+  .right (.move false)
+
+def leftThenRight : Trace inFlight :=
+  .step deliveryEvent
+    (.step (Independent.afterLeft (Independent.left_right (.move (4, true)) (.move false)))
+      (Trace.doneOfNotLive (by decide)))
+
+def rightThenLeft : Trace inFlight :=
+  .step ackEvent
+    (.step (Independent.afterRight (Independent.left_right (.move (4, true)) (.move false)))
+      (Trace.doneOfNotLive (by decide)))
+
+example : Trace.Equiv leftThenRight rightThenLeft :=
+  .swap (Independent.left_right (.move (4, true)) (.move false)) (Trace.doneOfNotLive (by decide))
+
+example : IsEmpty (Independent (S := delivery) (.move (1, true)) (.move (2, false))) := ⟨nofun⟩
+
+example : Nonempty (Independent (S := inFlight) (.left (.move (4, true))) (.right (.move false))) :=
+  ⟨.left_right (.move (4, true)) (.move false)⟩
+
 /-- When both sides of a live `par` are available, prefer the left branch. -/
 def preferLeft : Process.StepPolicy inFlightProcess :=
   fun {p} tr =>
@@ -234,6 +302,10 @@ def preferLeft : Process.StepPolicy inFlightProcess :=
             | true, true, .right _ => false
             | _, _, _ => true
     | _ => true
+
+/-! `Trace.respects` conjoins a policy's verdict on every step: preferring the left branch accepts
+delivery first and rejects acknowledgement first, and `byController` reads each step's head
+controller. These fail if a rejected step is ignored or the wrong controller is read. -/
 
 example : Process.Trace.respects preferLeft deliveryThenAckExec = true := rfl
 
@@ -283,10 +355,17 @@ def trueRun : Process.Run loopProcess where
   dir _ := ⟨true, PUnit.unit⟩
   next_state _ := rfl
 
+/-! Runs of the one-state loop: `ticketsUpTo` and `observationsUpTo` evaluate on a concrete run,
+and the always-`true` run is weakly and strongly fair for the ticket `true`. These fail if the run
+projections stop reducing or the fairness predicates become unsatisfiable. -/
+
 example :
     Process.Run.ticketsUpTo loopTicketed.ticket trueRun 3 = [true, true, true] := by
   simp only [ProcessOver.Run.ticketsUpTo_succ, ProcessOver.Run.ticketsUpTo_zero,
     PFunctor.DynSystem.Run.ticket, PFunctor.DynSystem.Run.tail, loopTicketed, trueRun]
+
+example :
+    (Observation.Process.Run.observationsUpTo Party.adv trueRun 2).length = 2 := rfl
 
 example :
     Process.Ticketed.WeakFairOn loopTicketed trueRun true := by
@@ -312,22 +391,49 @@ def loopSystem : Process.SafetySpec Party where
   Assumptions _ := True
   Safe _ := True
 
-/-! `.trans` resolves on the value that `Equivalence.Controller.refl` returns, which needs `refl`
-to return the alias type rather than the generic one. -/
+/-! `.trans` resolves on the value that each equivalence alias's `refl` returns only while that
+`refl` returns the alias type, not the generic `MutualSafetyRefinement` (see the alias-layer notes
+in `docs/development/troubleshooting.md`). Each chain fails if its alias's `refl` loses that type;
+the last example is the control. -/
 
 example : Equivalence.Controller loopSystem loopSystem :=
   (Equivalence.Controller.refl loopSystem).trans
     (Equivalence.Controller.refl loopSystem)
 
+example : Equivalence.ControllerPath loopSystem loopSystem :=
+  (Equivalence.ControllerPath.refl loopSystem).trans
+    (Equivalence.ControllerPath.refl loopSystem)
+
+example : Equivalence.Trace loopSystem loopSystem
+    loopTicketed.ticket loopTicketed.ticket :=
+  (Equivalence.Trace.refl loopSystem loopTicketed.ticket).trans
+    (Equivalence.Trace.refl loopSystem loopTicketed.ticket)
+
+example : Equivalence.Ticket loopSystem loopSystem
+    loopTicketed.ticket loopTicketed.ticket :=
+  (Equivalence.Ticket.refl loopSystem loopTicketed.ticket).trans
+    (Equivalence.Ticket.refl loopSystem loopTicketed.ticket)
+
+example : Equivalence.Observation Party.bob loopSystem loopSystem :=
+  (Equivalence.Observation.refl Party.bob loopSystem).trans Party.bob
+    (Equivalence.Observation.refl Party.bob loopSystem)
+
+example : Equivalence.Trace loopSystem loopSystem loopTicketed.ticket loopTicketed.ticket := by
+  fail_if_success
+    exact (show Refinement.MutualSafetyRefinement loopSystem loopSystem _ _ from
+      Equivalence.Trace.refl loopSystem loopTicketed.ticket).trans
+        (Equivalence.Trace.refl loopSystem loopTicketed.ticket)
+  exact Equivalence.Trace.refl loopSystem loopTicketed.ticket
+
 end PhaseOneExamples
 
 section MachineExamples
 
-/-! ## Flat machines as dynamical systems
+/-! ## Flat machines as processes
 
-`Machine` is `PFunctor.DynSystem PFunctor.univ`, so the classical vocabulary
-(`mk'`, `Enabled`, `step`) coexists with the whole dynamical-system toolkit
-(`out`, `ObsEq`, `SafetySpec`, …) via dot notation through the abbrev. -/
+`Machine.toProcess` compiles each state of a machine built with `Machine.mk'` to a one-node step
+over its enabled events. The check fails if the successor is not the machine step on the chosen
+event (`true` gives 4, not 3). -/
 
 /-- A counter machine via the classical constructor: at every state a boolean
 event is enabled — `true` increments, `false` stays. -/

@@ -23,7 +23,11 @@ namespace PFunctor
 example {q : PFunctor.{u, v}} {m : Type v → Type w}
     (h : (a : q.A) → m (q.B a)) : Handler m q := ⟨h⟩
 
-/-! ## Coproduct transparency -/
+/-! ## Coproduct transparency
+
+Under `linter.tacticCheckInstances`, the direction type at a nested coproduct position reduces to
+the summand's, so a summand function applies to the handler's answer. This fails if the directions
+of `P + Q` stop reducing at instance transparency. -/
 
 set_option linter.tacticCheckInstances true
 

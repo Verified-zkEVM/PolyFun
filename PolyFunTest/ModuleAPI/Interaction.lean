@@ -40,7 +40,11 @@ namespace PolyFunTest.ModuleAPI.Interaction
 
 open _root_.Interaction
 
-/-! ## Sampler equations -/
+/-! ## Sampler equations
+
+The node equation of `samplePath`, with the monad's two universes distinct and a consumer's
+anonymous-constructor spelling for samplers and paths. It fails if the equation ties those
+universes or `Sampler` stops unfolding at a node through an ordinary import. -/
 
 example {m : Type u → Type v} [Monad m] {X : Type u}
     (rest : X → TypeTree.{u}) (sampler : m X)
@@ -51,7 +55,11 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
 
-/-! ## Generic runner equations -/
+/-! ## Generic runner equations
+
+The runner's leaf and node laws in the wrapper spelling. The leaf law fails if `TypeTree.done`
+stops being reducibly `FreeM.pure`, and the node law fails if any of its six universes is tied to
+another. -/
 
 /-- A finished protocol runs to the empty path and collects every agent's output. -/
 example {m : Type u → Type u} [Monad m] {Agent : Type u} {Γ : TypeTree.Node.Context.{u, w}}
@@ -118,7 +126,11 @@ example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
         (Multiparty.Broadcast.ofObserve (owner := true) Bool.false_ne_true observe) = observe := by
   simp
 
-/-! ## Concurrent liveness -/
+/-! ## Concurrent liveness
+
+`decide` evaluates liveness through an ordinary import: a quiescent `par` is not live, while a
+`par` with one live side and a control node are. These fail if a `Decidable` instance stops
+reducing outside its module or `par` liveness becomes a conjunction. -/
 
 example : ¬ (Concurrent.Spec.par .done .done).IsLive := by decide
 
@@ -129,7 +141,10 @@ example :
       fun _ => .done).IsLive := by
   decide
 
-/-! ## Temporal and fairness laws -/
+/-! ## Fairness laws
+
+Strong fairness implies weak fairness with the node context's two universes distinct. This fails if
+`weakFair_of_strongFair` ties them. -/
 
 example {Γ : TypeTree.Node.Context.{u, v}}
     (ticketed : Concurrent.ProcessOver.Ticketed Γ)
@@ -138,14 +153,21 @@ example {Γ : TypeTree.Node.Context.{u, v}}
       Concurrent.ProcessOver.Ticketed.WeakFair ticketed run :=
   Concurrent.ProcessOver.Ticketed.weakFair_of_strongFair ticketed run
 
-/-! ## Observation factorization -/
+/-! ## Observation factorization
+
+A consumer proves `k₁ ≤ k₂` with the anonymous constructor `⟨factor, proof⟩`. This fails if the
+refinement predicate stops being exposed, the exception documented in
+`docs/development/module-api.md`. -/
 
 example {X : Type u} (k₁ k₂ : Multiparty.Observation X)
     (factor : k₂.1 → k₁.1)
     (hfactor : ∀ x, k₁.2 x = factor (k₂.2 x)) : k₁ ≤ k₂ :=
   ⟨factor, hfactor⟩
 
-/-! ## Open-process boundary traces -/
+/-! ## Open-process boundary traces
+
+The two boundary-trace equations, with party, state and move universes distinct. These fail if
+either equation ties two of them. -/
 
 example {Party : Type u} {Δ : PortBoundary} {P : Type v}
     (step : Open.OpenStep Party Δ P) (path : TypeTree.Path step.tree) :
@@ -165,7 +187,12 @@ example {Party : Type u} {Δ : PortBoundary} {X : Type w}
           (rest x) (semantics.2 x) path :=
   Open.OpenNodeContext.boundaryTrace_node rest semantics x path
 
-/-! ## Scheduled open processes -/
+/-! ## Scheduled open processes
+
+Through an ordinary import, `simp` evaluates `mass` and `process` of `withMass`, `atom` and
+`mapBoundary`, whose bodies are hidden; `rfl` shows that `scheduledOpenTheory`'s objects are
+scheduled processes; and `sourceDraw_bind` keeps the monad's universes apart. These fail if a simp
+attribute or the individual `@[expose]` is lost, or the universes are tied. -/
 
 example {m : Type w → Type w'} {Party : Type u} {Δ : PortBoundary}
     (mass : ℕ+) (process : Open.OpenProcess.{u, v, w, w'} m Party Δ) :
@@ -202,7 +229,10 @@ example {m : Type w → Type w'} [Monad m] [LawfulMonad m]
           continuation ⟨.context⟩ :=
   Open.BinaryScheduler.sourceDraw_bind scheduler first second context continuation
 
-/-! ## Routed interleaving and re-decoration -/
+/-! ## Re-decoration
+
+The statement passes a state of the original process to the re-decorated one, which elaborates for
+an importer only while `OpenProcess.mapHom` stays exposed. -/
 
 example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ : PortBoundary}
     (φ : PortBoundary.Hom Δ₁ Δ₂) (op : Open.OpenProcess m Party Δ₁) (s : op.Proc)
@@ -211,7 +241,10 @@ example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ : PortBoundary}
       Open.IsSilentStep op s tr :=
   Open.OpenProcess.isSilentStep_mapHom_iff (Open.OpenNodeContext.preservesActivation_map φ) op s tr
 
-/-! ## Traced laws of the process model -/
+/-! ## Traced laws of the process model
+
+The statement feeds open processes to `openTheory`'s `wire` and `par` and passes the results back
+as open processes. It elaborates only while `openTheory` stays exposed. -/
 
 example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) {Δ₁ Δ₂ Γ Δ₃ : PortBoundary}
     (W₁ : Open.OpenProcess m Party Δ₁)
@@ -227,7 +260,11 @@ example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) {Δ₁ Δ₂ Γ
         ((Open.openTheory Party m σ).par W₁ ((Open.openTheory Party m σ).wire W₂ W₃))) :=
   Open.openTheory_wire_par_superpose_activation_equiv Party m σ W₁ W₂ W₃
 
-/-! ## Sampler-level coherence -/
+/-! ## Nested scheduler draws
+
+The statement spells the nested draw with its own pattern-matching lambdas. Applying the library
+lemma checks that they stay defeq to a consumer's across the module boundary (the matcher hazard
+in `docs/development/troubleshooting.md`). -/
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] (σOut σIn : m (ULift Bool)) {α : Type}
     (h : ULift Open.OpenProcessFactorization.Leaf → m α) :
@@ -239,7 +276,10 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] (σOut σIn : m (ULift Boo
         | ⟨false⟩ => h ⟨.context⟩ :=
   Open.nestedDrawLeft_bind σOut σIn h
 
-/-! ## Plug factorization laws -/
+/-! ## Plug factorization laws
+
+Stand-ins for VCVio's uses of `close_par_left` and `plug_comm` in `UC/Computational.lean`. They
+fail if a law is renamed or restated, which would break that call site. -/
 
 example {T : Open.OpenTheory} [Open.OpenTheory.HasPlugFactorization T]
     {Δ₁ Δ₂ : PortBoundary} (W₁ : T.Obj Δ₁) (W₂ : T.Obj Δ₂)
@@ -252,7 +292,11 @@ example {T : Open.OpenTheory} [Open.OpenTheory.HasPlugFactorization T]
     T.plug W K = T.plug K W :=
   Open.OpenTheory.plug_comm W K
 
-/-! ## Free-syntax facade -/
+/-! ## Free-syntax facade
+
+These fail if `Expr.theory` stops being reducible, so that `rw` with an `Expr` law no longer
+matches the facade spelling, or if the law instance used by `interpret` carries other unit and
+identity-wire data than structural allowedness. -/
 
 example {Atom : PortBoundary → Type u} {Δ₁ Δ₂ : PortBoundary}
     (f : PortBoundary.Hom Δ₁ Δ₂) (e : (Open.OpenSyntax.Expr.theory Atom).Obj Δ₁)
@@ -273,7 +317,11 @@ example (Atom : PortBoundary → Type u) (allowed : ∀ {Δ}, Atom Δ → Prop)
     (Open.OpenSyntax.atomSubTheory Atom allowed) Open.OpenSyntax.Expr.atom
     (fun _ ha => Open.OpenSyntax.atomSubTheory.mem_atom Atom allowed ha) he
 
-/-! ## Quotients of the process model -/
+/-! ## Quotients of the process model
+
+Instance search finds plug-wire factorization of the activation quotient; it fails if the model's
+unit, identity-wire and law instances stop meeting in one search. The sampler-congruence example
+stands in for VCVio's use in `UC/ProportionalScheduler.lean`. -/
 
 example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) :
     Open.OpenTheory.HasPlugWireFactor

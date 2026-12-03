@@ -25,6 +25,13 @@ namespace PolyFunTest.Probability.DomainMeasurable
 
 /-! ## Instances -/
 
+/-! Results with `String` errors are singleton-measurable and discrete although `String` has no
+σ-algebra. These fail if either instance stops resolving. -/
+
+example : MeasurableSingletonClass (DomainResult String ℕ) := inferInstance
+
+example : DiscreteMeasurableSpace (DomainResult String ℕ) := inferInstance
+
 /-- The instance is the coproduct structure of `Option` over the sum, up to instance unfolding. -/
 example {ε α : Type} [MeasurableSpace α] :
     (inferInstance : MeasurableSpace (DomainResult ε α)) =
@@ -46,7 +53,11 @@ Hint: Additional diagnostic information may be available using the `set_option d
 #guard_msgs in
 #synth MeasurableSpace (WithBot ℕ)
 
-/-! ## Measurable sets and functions -/
+/-! ## Measurable functions
+
+`fun_prop` proves `toOption` and `value` measurable. Both domains are discrete, so
+`Measurable.of_discrete` also proves these goals, and the checks do not show which lemmas `fun_prop`
+used. -/
 
 example : Measurable (DomainResult.toOption : DomainResult String ℕ → Option ℕ) := by fun_prop
 

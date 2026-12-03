@@ -126,9 +126,9 @@ def directDisplayedStep :=
     (Display.Coalgebra.terminal (Display.responder contract))
     (displayedOneCall query false) behavior toDisplayedBehavior
 
-/-! The direct displayed execution and the coinductive reindexed `respondDisplayed` side
-are observed separately, so changing the semantic equation and implementation
-in lockstep does not preserve both canaries. -/
+/-! `respondDisplayed_reindexDisplayedBehavior_post` rewrites the reindexed behavior's first
+postcondition to that of the direct displayed step, which is then computed to `1`. A lockstep
+change to the equation and the implementation must still reproduce the direct step's value. -/
 
 example : directionVal false false
     (Responder.respondDisplayed contract reindexedDisplayedBehavior query false).1 = 1 := by
@@ -179,9 +179,9 @@ def firstDisplayedContinuation :
   Display.M.transport (Responder.behavior_child responder false query)
     (Responder.respondDisplayed contract toDisplayedBehavior query false).2
 
-/-! This unfolds the continuation returned by the first `respondDisplayed` call and then
-observes its next answer-dependent postcondition. It is independent of the
-one-step continuation equality above. -/
+/-! This unfolds the continuation returned by the first `respondDisplayed` call and observes its
+next answer-dependent postcondition (`0`, not the first step's `1`). It fails if continuation
+evidence is not carried along the behavior-child equation. -/
 example : directionVal true true
     (Responder.respondDisplayed contract firstDisplayedContinuation query true).1 = 0 := by
   change directionVal true true
@@ -194,10 +194,9 @@ example : directionVal true true
   rw [Responder.respondDisplayed_toDisplayedBehavior_post]
   rfl
 
-/-! Re-coinducing a displayed behavior from its own destructor gives a second
-presentation of the same displayed tree.  The following two canaries exercise
-the generic displayed and responder-observation bisimulation interfaces
-directly; their child obligations reject a copied or stale continuation. -/
+/-! Re-coinducing a displayed behavior from its own destructor gives a second presentation of the
+same displayed tree. The canary below discharges `respondDisplayed_bisim` using only the public
+post and next equations; its child obligation rejects a copied or stale continuation. -/
 
 def recoinducedDisplayedBehavior :
     Display.M (Display.responder contract) behavior :=
@@ -315,6 +314,8 @@ example : indexedToggleTree = indexedToggleTreeWrapped := by
       exact ⟨!next, rfl, rfl⟩
   · exact ⟨true, rfl, rfl⟩
 
+/-! A two-call handler answers after one state transition (`true`), where the one-call handler
+above answers `false`. This fails if reindexing does not thread the state between calls. -/
 example :
     (Responder.reindexBehavior twoCalls behavior).head.toFunB
         query PUnit.unit = true := by

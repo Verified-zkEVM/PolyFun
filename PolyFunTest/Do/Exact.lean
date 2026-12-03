@@ -59,6 +59,9 @@ end Writer
 section WriterAppend
 open scoped WriterT.AppendWP
 
+/-! Under `WriterT.AppendWP` the global writer instance applies with the empty log `∅` and `++` as
+the log operations. The check fails if the scoped append reading stops matching the `wpMonadOf`
+key. -/
 example {β : Type} : ExactWPMonad (WriterT (List β) Det) (List β → ℕ∞) EStack⟨⟩ := inferInstance
 end WriterAppend
 
@@ -75,6 +78,10 @@ end FreeDemonic
 
 section FreeAngelic
 open scoped PFunctor.FreeM.AngelicWP
+
+/-! The angelic reading of free programs is exact through the global instance keyed on
+`MonadAttach.toWPMonadAngelic`. The check fails if `FreeM.AngelicWP`'s scoped instance stops
+reducing to that key. -/
 example (P : PFunctor.{0, 0}) : ExactWPMonad (PFunctor.FreeM P) Prop EStack⟨⟩ := inferInstance
 end FreeAngelic
 
