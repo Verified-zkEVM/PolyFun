@@ -150,6 +150,12 @@ the source and its result proofs.
   changed prose and the PR description. The suggestions are warnings and do not
   fail the job.
 
+To test a dependency change against a consumer, run **Downstream compatibility** from the
+Actions tab on `main`. Select PolyFun to build stable VCVio and VCVioFrontier, or VCVio to
+build ArkLib. Supply full commits for both repositories. The run records the pins it
+resolved and builds each package in its own checkout. After a candidate failure, a fresh
+job builds the same consumer with its original pins for comparison.
+
 All required jobs must pass on the revision under review. Retargeted or
 restacked PRs need fresh checks, including intermediate base branches. A
 style-only result does not cover compilation or proof validation.
