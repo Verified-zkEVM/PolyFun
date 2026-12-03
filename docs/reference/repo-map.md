@@ -170,7 +170,8 @@ sizes. `Realizability/Adequacy` proves that a polynomial run of such a machine a
 handler is a probabilistic polynomial-time program. `Realizability/Adequacy/Oracle` proves the
 oracle form over cslib-frontier's word oracle interface, for runs that draw fair bits and read a
 bounded prefix of each reply. `IPFunctor/Scoped/PolyTime` uses this instance for local
-computations denoted by typed terms.
+computations denoted by typed terms. `ToCslibFrontier/` stages additions to cslib-frontier at the
+paths they would have there.
 
 PolyFun's measure interpretations live beside the constructions they interpret, in `Measure`
 companions: an area's main measure module is `<area>/Measure.lean`, and its other measure
