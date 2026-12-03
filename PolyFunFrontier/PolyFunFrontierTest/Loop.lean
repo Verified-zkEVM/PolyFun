@@ -19,7 +19,8 @@ and returns the parity of the flips. After each flip the loop flips once more an
 result: this is the call that `PolyRun.iterate` makes after each step. Unary counts satisfy
 `StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`. The tag tests of the flip and of the loop
 come from `Lens.isAdmissible_id_multiTapePolyTime`, and the bound on the result of a flip comes from
-`PolyRun.exists_size_answer_le_of_isPPTOn`. `PolyRun.isPPTOn` then certifies the looped program
+`PolyRun.exists_size_answer_le_of_isPPTOn`. The flip ignores the input, so it is a run on the
+parity, precomposed with the second projection. `PolyRun.isPPTOn` then certifies the looped program
 against the fair coin.
 
 The example fails if `PolyRun.iterate` gains a hypothesis that polynomial-time multi-tape machines
@@ -64,10 +65,12 @@ theorem implements_flipRun : flipRun.machine.Implements fun parity =>
 
 /-- `n` flips from `false`, with one ignored flip after each. -/
 noncomputable def flipsRun : PolyRun multiTapePolyTime countBoundary allowsFair :=
-  PolyRun.iterate (tick := ()) isNatRep_encUnary flipRun implements_flipRun (.const ())
+  PolyRun.iterate (tick := ()) isNatRep_encUnary
+    (flipRun.precomp (HasProd.snd_mem (C := multiTapePolyTime) encUnary encBool))
+    (PolyRun.implements_precomp _ _ implements_flipRun) (.const ())
     (Lens.isAdmissible_id_multiTapePolyTime _ hposition) .id' (.const false)
     (fun _ _ _ => True) (fun _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
-    ⟨fun _ => 1, isPolyBounded_const _ 1, fun _ parity _ _ => by
+    ⟨fun _ => 1, isPolyBounded_const _ 1, fun _ parity _ _ _ => by
       change (encBool parity).length ≤ 1
       simp⟩
 

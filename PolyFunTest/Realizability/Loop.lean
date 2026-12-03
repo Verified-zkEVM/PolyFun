@@ -15,9 +15,10 @@ public import PolyFunTest.Realizability.PolyRunClosure
 
 On the fixture `polySize` of `PolyFunTest/Realizability/PolyRunClosure.lean`, over its interface
 whose positions and answers are natural numbers, with the call `0` between iterations:
-- a counter loop, `PolyRun.iterate`, repeats `n` times from `n` the call at the current value,
-  answered by some `b` at most that value, and returns `b`. Counts are their own sizes, so they meet
-  `StepClass.IsNatRep`, and the value never grows past `n`, which is the invariant;
+- a counter loop, `PolyRun.iterate`, repeats `n` times the call at the input `n`, answered by some
+  `b` at most `n`, and returns the last answer. Its step reads the input. Counts are their own
+  sizes, so they meet `StepClass.IsNatRep`, and the value never grows past `n`, which is the
+  invariant;
 - a list search, `PolyRun.findSomeM?`, calls each element of the input list in turn, answered by
   some `b` at most that element, and stops at the first nonzero answer. A list has as its size the
   sum of its elements plus its length, so it meets `StepClass.IsListRep`;
@@ -25,9 +26,11 @@ whose positions and answers are natural numbers, with the call `0` between itera
   input list. The accumulator plus the size of the rest of the list stays at most the size of the
   list, which is the invariant.
 
-Each run's machine implements the program that the loop theorems name, with the call `0` after each
-step that continues. These checks fail if a loop combinator gains a hypothesis that this class
-cannot meet together with the others.
+The steps of the search and the fold ignore the input: they are runs on the element, or on the
+accumulator and the element, precomposed with the second projection. Each run's machine implements
+the program that the loop theorems name, with the call `0` after each step that continues. These
+checks fail if a loop combinator gains a hypothesis that this class cannot meet together with the
+others, or if the step stops reading the input.
 -/
 
 @[expose] public section
@@ -104,31 +107,33 @@ theorem hanswerDirection {α : Type} (inputRep : polySize.Str α) :
 /-- Counts and values are their own sizes. -/
 abbrev bdCount : DynComputation.Boundary polySize counter ℕ ℕ := bdOf id id
 
-/-- The call at the current value, returning its answer. -/
-noncomputable def stepRun : PolyRun polySize (bdCount.withInput bdCount.out) allows :=
-  PolyRun.call (bd := bdCount.withInput bdCount.out) (query := id) (polySize.id_mem _)
-    (hanswerDirection id) (htagOf id id)
-    (PolyRun.exists_size_answer_le_of_size_idx_le (bd := bdCount.withInput bdCount.out)
-      (allows := allows) (query := id) (hanswerDirection id) (idx_le_of id id fun _ => le_rfl))
+/-- The step reads the input paired with the value, whose size is the sum of the two. -/
+abbrev bdStep : DynComputation.Boundary polySize counter (ℕ × ℕ) ℕ :=
+  bdCount.withInput (HasProd.prod bdCount.input bdCount.out)
 
-theorem implements_stepRun : stepRun.machine.Implements fun value =>
-    (FreeM.lift (P := counter) value).bind fun direction => FreeM.pure direction :=
+/-- The call at the input, returning its answer. -/
+noncomputable def stepRun : PolyRun polySize bdStep allows :=
+  PolyRun.call (bd := bdStep) (query := fun x : ℕ × ℕ => x.1)
+    (HasProd.fst_mem (C := polySize) id id) (hanswerDirection (HasProd.prod id id))
+    (htagOf (HasProd.prod id id) id)
+    (PolyRun.exists_size_answer_le_of_size_idx_le (bd := bdStep) (allows := allows)
+      (query := fun x : ℕ × ℕ => x.1) (hanswerDirection (HasProd.prod id id))
+      (idx_le_of (HasProd.prod id id) _ fun x => Nat.le_add_right x.1 x.2))
+
+theorem implements_stepRun : stepRun.machine.Implements fun x =>
+    (FreeM.lift (P := counter) x.1).bind fun direction => FreeM.pure direction :=
   PolyRun.implements_call _ _ _ _
 
-/-- `n` times from `n`, the call at the current value, returning its answer. The value stays at
-most `n`. -/
+/-- `n` times, the call at `n`, returning its answer. The value stays at most `n`. -/
 noncomputable def counterRun : PolyRun polySize bdCount allows :=
   PolyRun.iterate (tick := (0 : ℕ)) natRep stepRun implements_stepRun (hzero _) (htagOf id id)
     (polySize.id_mem _) (polySize.id_mem _) (fun input value _ => value ≤ input) (fun _ => le_rfl)
-    (fun _ value _ _ hvalue direction hallows => by
-      have hdirection := Nat.add_le_add_left (n := direction) (m := value) hallows 0
-      change @LE.le ℕ _ direction _
-      omega)
-    ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ _ hvalue => hvalue⟩
+    (fun _ _ _ _ _ _ hallows => hallows)
+    ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ _ _ hvalue => hvalue⟩
 
 example : counterRun.machine.Implements fun n =>
-    Nat.iterateM n (fun value =>
-      ((FreeM.lift (P := counter) value).bind fun direction => FreeM.pure direction).bind
+    Nat.iterateM n (fun _ =>
+      ((FreeM.lift (P := counter) n).bind fun direction => FreeM.pure direction).bind
         fun value' => (FreeM.lift (P := counter) 0).bind fun _ => FreeM.pure value') n := by
   unfold counterRun
   exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _
@@ -187,7 +192,9 @@ theorem implements_findStepRun : findStepRun.machine.Implements fun head =>
 
 /-- The search over the input list for the first element whose call has a nonzero answer. -/
 noncomputable def searchRun : PolyRun polySize (bdList.withOut (HasOption.option id)) allows :=
-  PolyRun.findSomeM? (tick := (0 : ℕ)) listRep hfound findStepRun implements_findStepRun
+  PolyRun.findSomeM? (tick := (0 : ℕ)) listRep hfound
+    (findStepRun.precomp (HasProd.snd_mem (C := polySize) listSize id))
+    (PolyRun.implements_precomp _ _ implements_findStepRun)
     (hzero _) (htagOf listSize (HasOption.option id)) (polySize.id_mem _)
 
 example : searchRun.machine.Implements fun list =>
@@ -223,7 +230,9 @@ theorem implements_addStepRun : addStepRun.machine.Implements fun x =>
 /-- The sum of the answers to the calls at the elements of the input list. The accumulator plus the
 size of the rest of the list stays at most the size of the list. -/
 noncomputable def sumRun : PolyRun polySize bdList allows :=
-  PolyRun.foldlM (tick := (0 : ℕ)) listRep addStepRun implements_addStepRun (hzero _)
+  PolyRun.foldlM (tick := (0 : ℕ)) listRep
+    (addStepRun.precomp (HasProd.snd_mem (C := polySize) listSize (HasProd.prod id id)))
+    (PolyRun.implements_precomp _ _ implements_addStepRun) (hzero _)
     (htagOf listSize id) (init := fun _ => 0) (isPolyBounded_const (C := sizes) listSize 0)
     (polySize.id_mem _) (fun list acc rest => acc + listSize rest ≤ listSize list)
     (fun _ => (Nat.zero_add _).le)
@@ -233,7 +242,7 @@ noncomputable def sumRun : PolyRun polySize bdList allows :=
       change acc + direction + listSize tail ≤ listSize list
       simp only [listSize, List.map_cons, List.sum_cons] at hacc ⊢
       omega)
-    ⟨listSize, isPolyBounded_size (C := polySize) listSize, fun _ _ _ hacc =>
+    ⟨listSize, isPolyBounded_size (C := polySize) listSize, fun _ _ _ _ hacc =>
       (Nat.le_add_right _ _).trans hacc⟩
 
 example : sumRun.machine.Implements fun list =>

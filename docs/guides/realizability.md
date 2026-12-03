@@ -426,28 +426,34 @@ and the run bounds rounds and space from two facts about the loop states:
 - A `measure` decreases along every iteration and is polynomial in the input at `start input`.
 
 Both facts are stated on the body's program, as a weakest precondition over the allowed answers.
-`Implements.post_of_reachableUnder` carries them to the states that the machine reaches. The loop
-returns within `(measure (start input) + 1) * (r + 1)` rounds, where `r` is the largest number of
-rounds of the body at a loop state of the invariant, and its space is the largest size of a state it
-reaches.
+`Implements.post_of_reachableUnder`, in
+[`DynComputation/Charge`](../../PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean), carries them
+to the states that the machine reaches. The loop returns within
+`(measure (start input) + 1) * (r + 1)` rounds, where `r` is the largest number of rounds of the
+body at a loop state of the invariant, and its space is the largest size of a state it reaches.
 
 Two files specialize the loop to common shapes. Their bodies are built from `branch`, `ofFn`,
-`precomp`, `withInput` and `mapResult`, and each step is a polynomial run that may make calls:
+`precomp`, `withInput` and `mapResult`, and each step is a polynomial run that reads the input and
+may make calls. The loop state carries the input. The step of a fold reads the input, the
+accumulator and the element. The step of a search reads the input and the element, and the step of
+an iteration reads the input and the value. A step that ignores the input is `precomp` of a run
+along the second projection.
 
 | Run | Program | Representation |
 |---|---|---|
-| `PolyRun.foldlM` | `List.foldlM` over `list input`, with a call to `tick` after each step | `IsListRep elemRep listRep` |
+| `PolyRun.foldlM` | `List.foldlM` over `list input` from `init input`, with a call to `tick` after each step | `IsListRep elemRep listRep` |
 | `PolyRun.findSomeM?` | `List.findSomeM?` over `list input`, with a call to `tick` after each failed step | `IsListRep elemRep listRep`, and a case analysis of an optional result |
-| `PolyRun.iterate` | `Nat.iterateM (count input)`, with a call to `tick` after each step | `IsNatRep natRep` |
+| `PolyRun.iterate` | `Nat.iterateM (count input)` from `init input`, with a call to `tick` after each step | `IsNatRep natRep` |
 
 `IsListRep` asks for an admissible case analysis of a list into the empty list or its head and tail,
 and for sizes that grow with each element. `IsNatRep` asks for an admissible test for zero with the
 predecessor, and for sizes that grow with the count. Growing sizes bound the length of a list, or a
 count, by its size, so the number of iterations is polynomial. The fold and the iteration take an
-invariant on the accumulator for the space bound, which also sees the rest of the list or the number
-of steps left. `PolyRun.iterate` is at universe `0`, where counts live. In `PolyFunFrontier`,
-`StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these representations for
-framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
+invariant on the accumulator for the space bound, which also sees the input and the rest of the list
+or the number of steps left. It must bound the accumulator only at suffixes of `list input`, or at
+counts up to `count input`. `PolyRun.iterate` is at universe `0`, where counts live. In
+`PolyFunFrontier`, `StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these
+representations for framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
 `StepClass.optionCases_mem_multiTapePolyTime` gives the case analysis that the search needs.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
@@ -1140,8 +1146,13 @@ alone does not establish strict PPT.
   makes the call `tick` between two iterations, because every state of a `DynComputation`
   returns or exposes a query. The program that the loop implements makes the same call, so a
   loop whose program has no call between iterations needs a summand with a trivial answer for
-  `tick`, a silent step. The rounds bound multiplies a bound on the number of iterations by the
-  largest rounds of one iteration, instead of summing the rounds of the iterations that run.
+  `tick`, a silent step. To drop the calls, lift the step into `p + q` with `PolyRun.inl` and take
+  `tick` in `q`. A handler that answers `q` with `pure` turns each call to `tick` into `pure`. The
+  handled program then equals the handled program without the calls, by induction on the list or
+  the count with `FreeM.liftM_bind`, `Handler.liftM_mapLens_inl_eq_of_apply` and the monad laws.
+  The library does not state this equation. The rounds bound multiplies a bound on the number of
+  iterations by the largest rounds of one iteration, instead of summing the rounds of the
+  iterations that run.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.
