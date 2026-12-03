@@ -66,8 +66,9 @@ theorem allOutputs_forIn'_list_of_inv {xs : List ι} {init : β}
         | .done b' => inv xs [] b') (f cur (by simp [h]) b))
     (hinit : inv [] xs init) : AllOutputs (inv xs []) (forIn' xs init f) := by
   let inst := toWPMonadDemonic (m := m)
-  exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
-    fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
+  exact (toWPMonadDemonic_triple_iff _ _ _ _).mp
+    (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot) fun pref cur suff h b =>
+      (toWPMonadDemonic_triple_iff _ _ _ _).mpr (step pref cur suff h b)) hinit
 
 /-- If the invariant holds initially and every possible step result meets its obligation,
 then every loop result satisfies `inv xs []`. To yield, advance the invariant by one element.
@@ -80,8 +81,9 @@ theorem allOutputs_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β �
         | .done b' => inv xs [] b') (f cur b))
     (hinit : inv [] xs init) : AllOutputs (inv xs []) (forIn xs init f) := by
   let inst := toWPMonadDemonic (m := m)
-  exact (Spec.forIn_list (m := m) inv (eposts := Lean.Order.bot)
-    fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
+  exact (toWPMonadDemonic_triple_iff _ _ _ _).mp
+    (Spec.forIn_list (m := m) inv (eposts := Lean.Order.bot) fun pref cur suff h b =>
+      (toWPMonadDemonic_triple_iff _ _ _ _).mpr (step pref cur suff h b)) hinit
 
 /-- `allOutputs_forIn_list_of_inv` with an invariant on the accumulator alone. -/
 theorem allOutputs_forIn_list_of_const_inv {xs : List ι} {init : β} {f : ι → β → m (ForInStep β)}
@@ -102,8 +104,9 @@ theorem allOutputs_foldlM_list_of_inv {xs : List ι} {init : β} {f : β → ι 
       AllOutputs (fun b' => inv (pref ++ [cur]) suff b') (f b cur))
     (hinit : inv [] xs init) : AllOutputs (inv xs []) (xs.foldlM f init) := by
   let inst := toWPMonadDemonic (m := m)
-  exact (Spec.foldlM_list (m := m) inv (eposts := Lean.Order.bot)
-    fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
+  exact (toWPMonadDemonic_triple_iff _ _ _ _).mp
+    (Spec.foldlM_list (m := m) inv (eposts := Lean.Order.bot) fun pref cur suff h b =>
+      (toWPMonadDemonic_triple_iff _ _ _ _).mpr (step pref cur suff h b)) hinit
 
 /-- The demonic invariant rule for `List.forM`, with an invariant on the consumed and remaining
 elements only. -/
@@ -114,8 +117,10 @@ theorem allOutputs_forM_list_of_inv {xs : List ι} {f : ι → m PUnit}
     (hinit : inv [] xs) : AllOutputs (fun _ => inv xs []) (xs.forM f) := by
   let inst := toWPMonadDemonic (m := m)
   rw [List.forM_eq_forM]
-  exact (Spec.forM_list (m := m) (fun pref suff _ => inv pref suff) (epost := Lean.Order.bot)
-    fun pref cur suff h => ⟨fun hpre => step pref cur suff h hpre⟩).le_wp hinit
+  exact (toWPMonadDemonic_triple_iff _ _ _ _).mp
+    (Spec.forM_list (m := m) (fun pref suff _ => inv pref suff) (epost := Lean.Order.bot)
+      fun pref cur suff h => (toWPMonadDemonic_triple_iff _ _ _ _).mpr (step pref cur suff h))
+    hinit
 
 /-! ## Containers iterating over a list -/
 
@@ -152,8 +157,9 @@ theorem someOutput_forIn'_list_of_inv {xs : List ι} {init : β}
         | .done b' => inv xs [] b') (f cur (by simp [h]) b))
     (hinit : inv [] xs init) : SomeOutput (inv xs []) (forIn' xs init f) := by
   let inst := toWPMonadAngelic (m := m)
-  exact (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot)
-    fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
+  exact (toWPMonadAngelic_triple_iff _ _ _ _).mp
+    (Spec.forIn'_list (m := m) inv (eposts := Lean.Order.bot) fun pref cur suff h b =>
+      (toWPMonadAngelic_triple_iff _ _ _ _).mpr (step pref cur suff h b)) hinit
 
 /-- Suppose the invariant holds initially and each step has some possible result that advances
 the invariant by one element or establishes the final invariant on early exit. Then the loop
@@ -166,8 +172,9 @@ theorem someOutput_forIn_list_of_inv {xs : List ι} {init : β} {f : ι → β �
         | .done b' => inv xs [] b') (f cur b))
     (hinit : inv [] xs init) : SomeOutput (inv xs []) (forIn xs init f) := by
   let inst := toWPMonadAngelic (m := m)
-  exact (Spec.forIn_list (m := m) inv (eposts := Lean.Order.bot)
-    fun pref cur suff h b => ⟨fun hpre => step pref cur suff h b hpre⟩).le_wp hinit
+  exact (toWPMonadAngelic_triple_iff _ _ _ _).mp
+    (Spec.forIn_list (m := m) inv (eposts := Lean.Order.bot) fun pref cur suff h b =>
+      (toWPMonadAngelic_triple_iff _ _ _ _).mpr (step pref cur suff h b)) hinit
 
 end Angelic
 

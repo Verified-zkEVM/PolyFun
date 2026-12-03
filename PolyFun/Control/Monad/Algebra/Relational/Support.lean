@@ -116,10 +116,12 @@ theorem anchored_mAlgRelOrderedPropDemonic : Anchored m₁ m₂ Prop := by
   refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
   · intro α β a y post
     apply propext
+    rw [toWPMonadDemonic_wp]
     change AllOutputs (fun a' => AllOutputs (post a') y) (pure a : m₁ α) ↔ AllOutputs (post a) y
     rw [allOutputs_pure]
   · intro α β x b post
     apply propext
+    rw [toWPMonadDemonic_wp]
     change AllOutputs (fun a => AllOutputs (post a) (pure b : m₂ β)) x ↔
       AllOutputs (fun a => post a b) x
     apply allOutputs_congr
@@ -158,10 +160,12 @@ theorem anchored_mAlgRelOrderedPropAngelic : Anchored m₁ m₂ Prop := by
   refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
   · intro α β a y post
     apply propext
+    rw [toWPMonadAngelic_wp]
     change SomeOutput (fun a' => SomeOutput (post a') y) (pure a : m₁ α) ↔ SomeOutput (post a) y
     rw [someOutput_pure]
   · intro α β x b post
     apply propext
+    rw [toWPMonadAngelic_wp]
     change SomeOutput (fun a => SomeOutput (post a) (pure b : m₂ β)) x ↔
       SomeOutput (fun a => post a b) x
     apply someOutput_congr
