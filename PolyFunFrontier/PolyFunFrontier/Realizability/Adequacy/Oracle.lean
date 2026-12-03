@@ -34,8 +34,9 @@ program has the same interaction law as a program implemented by such a run. It 
 stated with `sorry`.
 
 The proof of `PolyRun.isOraclePPTOn` follows the closed case, a run against a strict PPT handler,
-which is `PolyRun.isPPTOn` in `PolyFunFrontier/Realizability/Adequacy.lean`. That module also lists
-the failures that the hypotheses of `PolyRun` block. The machine runs as a bounded loop of one step.
+which is `PolyRun.isPPTOn` in `PolyFunFrontier/Realizability/Adequacy.lean`. It takes the clock, the
+space bound, the transition and the readout from that module. That module also lists the failures
+that the hypotheses of `PolyRun` block. The machine runs as a bounded loop of one step.
 At a draw the step samples a fair bit and passes it to the transition as an answer from `Fin 2`. At
 a call it queries the oracle and passes the first `limit input` bits of the reply to the transition.
 A returned state stays where it is. cslib-frontier's query rule `IsOraclePPTOn.query_take` fixes the
@@ -158,8 +159,7 @@ private theorem isOraclePPTOn_oracleStep [Finite Operation] (access : WordAccess
       (encPair bd.input run.state) encBits :=
     (ComputableInPolyTime.sumElim (.const []) ((ComputableInPolyTime.sumElim (.const [])
       (ComputableInPolyTime.snd _ _)).comp access.request)).comp hhead
-  have hupdate : ComputableInPolyTime run.machine.updateFlat (encPair run.state bd.idx) run.state :=
-    ComputableInPolyTime.optionGetDWithInput run.update_mem (ComputableInPolyTime.fst _ _)
+  have hupdate := run.computableInPolyTime_updateFlat
   refine IsOraclePPTOn.finite_cases (branch := oracleStep run limit) hkind fun kind => ?_
   rcases kind with _ | _ | op
   · exact (ComputableInPolyTime.snd _ _).isOraclePPTOn
@@ -170,23 +170,6 @@ private theorem isOraclePPTOn_oracleStep [Finite Operation] (access : WordAccess
       (hupdate.comp (((ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.fst _ _)).prod
         (access.reply.comp (((ComputableInPolyTime.const op).prod
           (hword.comp (ComputableInPolyTime.fst _ _))).prod (ComputableInPolyTime.snd _ _)))))
-
-/-- A transition from a state reachable by any answers lands in a state reachable by any answers:
-it follows the exposed query or leaves the state where it is. -/
-private theorem reachableUnder_updateFlat {source state : run.machine.State}
-    (hreach : run.machine.ReachableUnder (fun _ _ => True) source state)
-    (index : (wordInterface Operation).Idx) :
-    run.machine.ReachableUnder (fun _ _ => True) source
-      (run.machine.updateFlat (state, index)) := by
-  rw [run.machine.updateFlat_eq_getD]
-  unfold DynComputation.update?
-  cases hview : run.machine.view state with
-  | inl value => exact hreach
-  | inr query =>
-      dsimp only [Sum.elim_inr]
-      split
-      · exact hreach.tail hview _ trivial
-      · exact hreach
 
 /-- Every possible result of a step from a state reachable by any answers is reachable by any
 answers. -/
@@ -200,22 +183,23 @@ private theorem reachableUnder_of_mem_support_oracleStep {limit : α → ℕ}
   · rw [OracleComp.eq_of_mem_supportWith_pure hnext]
     exact hreach
   · obtain ⟨bit, -, rfl⟩ := OracleComp.mem_supportWith_map_iff.mp hnext
-    exact reachableUnder_updateFlat run hreach _
+    exact hreach.updateFlat _
   · obtain ⟨reply, -, rfl⟩ := OracleComp.mem_supportWith_map_iff.mp hnext
-    exact reachableUnder_updateFlat run hreach _
+    exact hreach.updateFlat _
 
-/-- The handler of the word oracle interface that `ProbOracleComp.runWith oracle` runs a program
-against: draws are answered uniformly and calls by `oracle`. -/
+/-- The answers that `ProbOracleComp.runWith oracle` gives a program over the word oracle
+interface: draws are answered uniformly and calls by `oracle`. -/
+private noncomputable abbrev runAnswers {State : Type}
+    (oracle : Operation × List Bool → StateT State PMF (List Bool))
+    (position : (wordInterface Operation).A) :
+    StateT State PMF ((wordInterface Operation).B position) :=
+  OracleComp.sumHandler (fun n => StateT.lift (ProbComp.unifOracle n)) oracle position
+
+/-- The handler of the word oracle interface that gives the answers of `runAnswers oracle`. -/
 private noncomputable def runHandler {State : Type}
     (oracle : Operation × List Bool → StateT State PMF (List Bool)) :
     Handler (StateT State PMF) (wordInterface Operation) :=
-  ⟨OracleComp.sumHandler (fun n => StateT.lift (ProbComp.unifOracle n)) oracle⟩
-
-/-- Every handler satisfies `CongrUnder` when every answer is allowed: continuations that agree on
-all answers are equal. -/
-private theorem congrUnder_true {m : Type → Type} [Bind m] {q : PFunctor.{0, 0}}
-    (handler : Handler m q) : handler.CongrUnder fun _ _ => True :=
-  fun _ _ _ _ hfg => congrArg _ (funext fun direction => hfg direction trivial)
+  ⟨runAnswers oracle⟩
 
 variable {State : Type} (oracle : Operation × List Bool → StateT State PMF (List Bool))
 
@@ -226,8 +210,8 @@ reply (`ReadsReplyPrefix`). -/
 private theorem interpret_oracleStep {limit : α → ℕ} (hcoins : run.UsesFairCoins)
     (hprefix : run.ReadsReplyPrefix limit) {input : α} {state : run.machine.State}
     (hreach : run.machine.ReachableUnder (fun _ _ => True) (run.machine.init input) state) :
-    OracleComp.interpret (OracleComp.sumHandler (fun n => StateT.lift (ProbComp.unifOracle n))
-      oracle) (oracleStep run limit (headKind run state) (input, state)) =
+    OracleComp.interpret (runAnswers oracle)
+      (oracleStep run limit (headKind run state) (input, state)) =
       run.machine.stutterStep (runHandler oracle) state := by
   cases hview : run.machine.view state with
   | inl value =>
@@ -275,15 +259,14 @@ machine against `runHandler oracle`. -/
 private theorem interpret_iterate_oracleStep {limit : α → ℕ} (hcoins : run.UsesFairCoins)
     (hprefix : run.ReadsReplyPrefix limit) (input : α) (n : ℕ) {state : run.machine.State}
     (hreach : run.machine.ReachableUnder (fun _ _ => True) (run.machine.init input) state) :
-    OracleComp.interpret (OracleComp.sumHandler (fun n => StateT.lift (ProbComp.unifOracle n))
-      oracle) (OracleComp.iterate n (fun state => oracleStep run limit (headKind run state)
-        (input, state)) state) =
+    OracleComp.interpret (runAnswers oracle) (OracleComp.iterate n
+      (fun state => oracleStep run limit (headKind run state) (input, state)) state) =
       Nat.iterateM n (run.machine.stutterStep (runHandler oracle)) state := by
   induction n generalizing state with
   | zero => rfl
   | succ n ih =>
       obtain ⟨next, hnext⟩ := run.machine.exists_stutterStep_eq_val_map (runHandler oracle)
-        (congrUnder_true _) hreach
+        (Handler.congrUnder_true _) hreach
       rw [OracleComp.iterate_succ_bind, OracleComp.interpret_bind,
         interpret_oracleStep run oracle hcoins hprefix hreach, Nat.iterateM_succ_bind, hnext,
         bind_map_left, bind_map_left]
@@ -305,20 +288,11 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
   · exact (ComputableInPolyTime.of_finite (encIn := bd.input) (encOut := bd.out)
       fun input : α => isEmptyElim input).isOraclePPTOn.congr fun input => isEmptyElim input
   obtain ⟨input₀⟩ := hnonempty
-  -- A default result, read off a state that has not returned.
+  -- A default result, for the readout of a state that has not returned.
   obtain ⟨⟨value₀, -⟩, -⟩ := (ProbOracleComp.runWith (fun _ (state : Unit) => PMF.pure ([], state))
     (program input₀) ()).support_nonempty
-  -- The clock: the polynomial envelope of the rounds, in unary.
-  obtain ⟨c, d, hrounds⟩ : ∃ c d : ℕ, ∀ input,
-      run.rounds input ≤ c * ((bd.input input).length + 1) ^ d := run.rounds_poly
-  have hcount : ComputableInPolyTime (fun input => c * ((bd.input input).length + 1) ^ d)
-      bd.input encUnary :=
-    ((ComputableInPolyTime.unary_eval (Polynomial.C c * (Polynomial.X + 1) ^ d)).comp
-      (ComputableInPolyTime.encoding_length bd.input)).of_enc_eq fun input => by simp
+  obtain ⟨count, hcount, hrounds⟩ := run.exists_computableInPolyTime_rounds_le
   -- The loop: every state it can reach is reachable by some answers, so it fits `space`.
-  have hspace : PolyBounded (fun input => (bd.input input).length) run.space := by
-    obtain ⟨c', d', h⟩ := run.space_poly
-    exact PolyBounded.of_forall_le c' d' h
   obtain ⟨hloop, -⟩ := IsOraclePPTOn.iterateWith_spec
     (step := fun input state => oracleStep run limit (headKind run state) (input, state))
     hcount run.init_mem (isOraclePPTOn_oracleStep run access hlimit)
@@ -327,25 +301,15 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
     (fun input => .refl _)
     (fun input _ state _ hreach _ hnext =>
       reachableUnder_of_mem_support_oracleStep run hreach _ input hnext)
-    hspace fun input _ state _ hreach => run.space_le input state hreach
-  -- The readout: the returned value of a returned state.
-  have hreadout : ComputableInPolyTime
-      (fun state => (run.machine.head state).elim (fun value => value) fun _ => value₀)
-      run.state bd.out :=
-    (ComputableInPolyTime.sumElim .id' (.const value₀)).comp run.head_mem
-  refine (hloop.map hreadout).congr fun input State oracle s => ?_
+    run.polyBounded_space fun input _ state _ hreach => run.space_le input state hreach
+  refine (hloop.map (run.computableInPolyTime_getD_result? value₀)).congr
+    fun input State oracle s => ?_
   -- The law: against every oracle, the loop is the program run against `runHandler oracle`.
-  have hlaw := himplements.map_some_liftM_eq_iterateM (runHandler oracle) (congrUnder_true _)
-    ((run.resolves input).mono (hrounds input))
-  have hreadout_eq : (fun state => (run.machine.head state).elim (fun value => value)
-      fun _ => value₀) = fun state => (run.machine.result? state).getD value₀ := by
-    funext state
-    cases hview : run.machine.view state with
-    | inl value => simp [run.machine.head_eq_inl_of_view hview, result?_return _ hview]
-    | inr query => simp [run.machine.head_eq_inr_of_view hview, result?_query _ hview]
+  have hlaw := himplements.map_some_liftM_eq_iterateM (runHandler oracle)
+    (Handler.congrUnder_true _) ((run.resolves input).mono (hrounds input))
   rw [ProbOracleComp.runWith_eq_run_interpret, ProbOracleComp.runWith_eq_run_interpret,
     OracleComp.interpret_map, interpret_iterate_oracleStep run oracle hcoins hprefix input _
-      (.refl _), hreadout_eq,
+      (.refl _),
     ← Functor.map_map run.machine.result? (fun result => result.getD value₀), ← hlaw,
     Functor.map_map]
   exact congrArg (fun computation => StateT.run computation s) (id_map' _)

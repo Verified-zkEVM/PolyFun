@@ -39,7 +39,11 @@ The loop runs for a polynomial clock that bounds `rounds`; a returned state stay
 the extra steps change nothing. Every state the loop reaches is reachable by answers the handler can
 give, so `space` bounds its encoding, as cslib-frontier's loop rule `IsPPTOn.iterate_spec` requires.
 At the monad `PMF`, `DynComputation.Implements.map_some_liftM_eq_iterateM` identifies the law of the
-loop with the handled program.
+loop with the handled program. The parts of the loop that do not depend on the handler are separate
+lemmas, which `PolyRun.isOraclePPTOn` also uses: the clock
+(`PolyRun.exists_computableInPolyTime_rounds_le`), the space bound (`PolyRun.polyBounded_space`),
+the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
+(`Realization.computableInPolyTime_getD_result?`).
 
 `Handler.isPPTOn_of_finite_cases` gives the handler certificate for an interface whose positions
 fall into finitely many tagged families, each answered by a strict PPT procedure on its own payload
@@ -70,9 +74,50 @@ namespace PFunctor.DynSystem.DynComputation
 
 open Cslib Cslib.Probability StepClass
 
-/-! ## Closed runs -/
-
 variable {p : PFunctor.{0, 0}} {α β : Type}
+
+/-! ## The parts of a polynomial run -/
+
+section Parts
+
+variable [DecidableEq p.A] {bd : Boundary multiTapePolyTime p α β}
+
+/-- The total transition of a realization runs in polynomial time on the state paired with the
+index. An index that is not a step leaves the state where it is. -/
+theorem Realization.computableInPolyTime_updateFlat (R : Realization multiTapePolyTime bd) :
+    ComputableInPolyTime R.machine.updateFlat (encPair R.state bd.idx) R.state :=
+  ComputableInPolyTime.optionGetDWithInput R.update_mem (ComputableInPolyTime.fst _ _)
+
+/-- A realization reads the value of a returned state in polynomial time, with `value` at a state
+that has not returned. -/
+theorem Realization.computableInPolyTime_getD_result? (R : Realization multiTapePolyTime bd)
+    (value : β) :
+    ComputableInPolyTime (fun state => (R.machine.result? state).getD value) R.state bd.out :=
+  ((ComputableInPolyTime.sumElim .id' (.const value)).comp R.head_mem).of_enc_eq fun state =>
+    congrArg bd.out (R.machine.head_elim_eq_getD_result? state value).symm
+
+variable {allows : ∀ position, p.B position → Prop}
+
+/-- A polynomial run has a clock: a count, computed in unary in polynomial time, that bounds its
+rounds on every input. -/
+theorem PolyRun.exists_computableInPolyTime_rounds_le (run : PolyRun multiTapePolyTime bd allows) :
+    ∃ count : α → ℕ, ComputableInPolyTime count bd.input encUnary ∧
+      ∀ input, run.rounds input ≤ count input := by
+  obtain ⟨c, d, hrounds⟩ : ∃ c d : ℕ, ∀ input,
+      run.rounds input ≤ c * ((bd.input input).length + 1) ^ d := run.rounds_poly
+  refine ⟨fun input => c * ((bd.input input).length + 1) ^ d, ?_, hrounds⟩
+  exact ((ComputableInPolyTime.unary_eval (Polynomial.C c * (Polynomial.X + 1) ^ d)).comp
+    (ComputableInPolyTime.encoding_length bd.input)).of_enc_eq fun input => by simp
+
+/-- The space bound of a polynomial run is polynomial in the length of the encoded input. -/
+theorem PolyRun.polyBounded_space (run : PolyRun multiTapePolyTime bd allows) :
+    PolyBounded (fun input => (bd.input input).length) run.space :=
+  let ⟨c, d, h⟩ := run.space_poly
+  PolyBounded.of_forall_le c d h
+
+end Parts
+
+/-! ## Closed runs -/
 
 /-- The law of one step against a probabilistic handler is the step against the laws of the
 handler's answers. -/
@@ -126,10 +171,8 @@ private theorem Realization.isPPTOn_stutterStep {bd : Boundary multiTapePolyTime
   have hreturned : ComputableInPolyTime
       (fun state => (R.machine.head state).elim (fun _ => true) fun _ => false) R.state encBool :=
     (ComputableInPolyTime.sumElim (.const true) (.const false)).comp hhead
-  have hupdate : ComputableInPolyTime R.machine.updateFlat (encPair R.state bd.idx) R.state :=
-    ComputableInPolyTime.optionGetDWithInput R.update_mem (ComputableInPolyTime.fst _ _)
   have hquery := (hhandler.preprocess hposition).map_with
-    (f := fun state index => R.machine.updateFlat (state, index)) hupdate
+    (f := fun state index => R.machine.updateFlat (state, index)) R.computableInPolyTime_updateFlat
   refine (IsPPTOn.cond hreturned ComputableInPolyTime.id'.isPPTOn hquery).congr fun state => ?_
   cases hview : R.machine.view state with
   | inl value =>
@@ -163,17 +206,8 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
   obtain ⟨value₀, -⟩ := (ProbComp.eval ((program input₀).liftM handler)).support_nonempty
   let allows : ∀ position, p.B position → Prop := fun position answer =>
     answer ∈ (ProbComp.eval (handler position)).support
-  -- The clock: the polynomial envelope of the rounds, in unary.
-  obtain ⟨c, d, hrounds⟩ : ∃ c d : ℕ, ∀ input,
-      run.rounds input ≤ c * ((bd.input input).length + 1) ^ d := run.rounds_poly
-  have hcount : ComputableInPolyTime (fun input => c * ((bd.input input).length + 1) ^ d)
-      bd.input encUnary :=
-    ((ComputableInPolyTime.unary_eval (Polynomial.C c * (Polynomial.X + 1) ^ d)).comp
-      (ComputableInPolyTime.encoding_length bd.input)).of_enc_eq fun input => by simp
+  obtain ⟨count, hcount, hrounds⟩ := run.exists_computableInPolyTime_rounds_le
   -- The loop: every iterated state is reachable by allowed answers, so it fits `space`.
-  have hspace : PolyBounded (fun input => (bd.input input).length) run.space := by
-    obtain ⟨c', d', h⟩ := run.space_poly
-    exact PolyBounded.of_forall_le c' d' h
   have hpreserve : ∀ input state, run.machine.ReachableUnder allows (run.machine.init input) state →
       ∀ next ∈ (ProbComp.eval (run.machine.stutterStep handler state)).support,
         run.machine.ReachableUnder allows (run.machine.init input) next := by
@@ -192,27 +226,16 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
   obtain ⟨hloop, -⟩ := IsPPTOn.iterate_spec hcount run.init_mem
     (run.isPPTOn_stutterStep handler hhandler)
     (fun input _ state => run.machine.ReachableUnder allows (run.machine.init input) state)
-    (fun input => .refl _) (fun input _ state _ => hpreserve input state) hspace
+    (fun input => .refl _) (fun input _ state _ => hpreserve input state) run.polyBounded_space
     fun input _ state _ hreach => run.space_le input state hreach
-  -- The readout: the returned value of a returned state.
-  have hreadout : ComputableInPolyTime
-      (fun state => (run.machine.head state).elim (fun value => value) fun _ => value₀)
-      run.state bd.out :=
-    (ComputableInPolyTime.sumElim .id' (.const value₀)).comp run.head_mem
-  refine (hloop.map hreadout).congr fun input => ?_
+  refine (hloop.map (run.computableInPolyTime_getD_result? value₀)).congr fun input => ?_
   -- The law: the loop against the laws of the handler's answers is the handled program.
   have hcongr : (handler.mapTarget fun computation => ProbComp.eval computation).CongrUnder
       allows :=
     fun position _ f g hfg => PMF.bind_congr_on_support _ f g hfg
   have hlaw := himplements.map_some_liftM_eq_iterateM _ hcongr
     ((run.resolves input).mono (hrounds input))
-  have hreadout_eq : (fun state => (run.machine.head state).elim (fun value => value)
-      fun _ => value₀) = fun state => (run.machine.result? state).getD value₀ := by
-    funext state
-    cases hview : run.machine.view state with
-    | inl value => simp [run.machine.head_eq_inl_of_view hview, result?_return _ hview]
-    | inr query => simp [run.machine.head_eq_inr_of_view hview, result?_query _ hview]
-  rw [ProbComp.eval_map, eval_iterate_stutterStep, ← PMF.monad_map_eq_map, hreadout_eq,
+  rw [ProbComp.eval_map, eval_iterate_stutterStep, ← PMF.monad_map_eq_map,
     ← Functor.map_map run.machine.result? (fun result => result.getD value₀),
     ← hlaw, Functor.map_map]
   exact (id_map' _).trans (ProbComp.eval_interpret handler (program input)).symm
