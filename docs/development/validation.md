@@ -185,3 +185,11 @@ matching PolyFun release tag.
 Acknowledging an experimental feature with `set_option experimental.vcgen true`
 is not a linter suppression. `PolyFunTest/Do/Algebra.lean` pins the warning that
 `vcgen` prints without that option, so a change to its text fails the test.
+
+## Scheduled kernel replay
+
+Scheduled and manually dispatched CI builds run `lake env leanchecker --fresh PolyFun` after
+validation. The checker imports the built library and replays its declarations and dependencies
+in a fresh kernel environment. The Actions summary records the result and elapsed seconds.
+The composite action in [kernel-replay](../../.github/actions/kernel-replay/action.yml) accepts
+one built module name per line in its `roots` input.
