@@ -3,19 +3,18 @@ Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Devon Tuma
 -/
+
 module
 -- frontier: CslibFrontier.Computability.Probabilistic.PPT
 -- frontier: CslibFrontier.Computability.Probabilistic.Oracle
--- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
--- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Option
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Sum
 
 public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Realizability.PolyRun
 public import PolyFunFrontier.Realizability.MultiTape
 public import CslibFrontier.Computability.Probabilistic.PPT
 public import CslibFrontier.Computability.Probabilistic.Oracle
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
-public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Option
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Sum
 
 /-!
 # Machine adequacy for polynomial runs
@@ -33,8 +32,7 @@ polynomial-time program in cslib-frontier's sense, and conversely.
 * `IsOraclePPTOn.exists_polyRun`: every `IsOraclePPTOn` program has the same interaction law as a
   program implemented by such a run.
 
-The theorems are open: each is stated with `sorry`, and the step-class instances below leave their
-admissibility proofs open.
+The theorems are open: each is stated with `sorry`.
 
 Each hypothesis blocks a known failure:
 
@@ -54,22 +52,7 @@ universe u
 
 namespace PFunctor.StepClass
 
-/-! ## Sums, options and sizes of encoded values -/
-
-/-- Sum representations use Frontier's tagged encoding. -/
-instance multiTapePolyTime.instHasSum : multiTapePolyTime.{0}.HasSum where
-  sum := encSum
-  inl_mem := ComputableInPolyTime.sumInl
-  inr_mem := ComputableInPolyTime.sumInr
-  elim_mem := sorry
-
-/-- Optional values use Frontier's option encoding. -/
-instance multiTapePolyTime.instHasOption : multiTapePolyTime.{0}.HasOption where
-  option := encOption
-  omap_mem := sorry
-  none_mem := sorry
-  obindCtx_mem := sorry
-  some_mem := sorry
+/-! ## Sizes of encoded values -/
 
 /-- The size of a value is the length of its encoding, the measure in Frontier's clocks. -/
 instance multiTapePolyTime.instHasSize : multiTapePolyTime.{u}.HasSize where
