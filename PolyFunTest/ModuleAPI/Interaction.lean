@@ -128,18 +128,24 @@ example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
 
 /-! ## Concurrent liveness
 
-`decide` evaluates liveness through an ordinary import: a quiescent `par` is not live, while a
-`par` with one live side and a control node are. These fail if a `Decidable` instance stops
-reducing outside its module or `par` liveness becomes a conjunction. -/
+`decide` evaluates liveness through an ordinary import: a `par` of two finished sides is not live
+and a `par` with one live side is, both for specifications and for controls, where `decide`
+recurses through `par` to the node clause. These fail if a `Decidable` instance stops reducing
+outside its module or `par` liveness becomes a conjunction. -/
 
 example : ¬ (Concurrent.Spec.par .done .done).IsLive := by decide
 
 example : (Concurrent.Spec.par .done (.node Bool fun _ => .done)).IsLive := by decide
 
+/-- `decide` recurses through `par` to the node clause: one live side makes the control live, and
+two finished sides do not. -/
 example :
-    (Concurrent.Control.node (Party := Unit) (rest := fun _ : Bool => .done) ()
-      fun _ => .done).IsLive := by
+    (Concurrent.Control.par (Party := Unit) ()
+      (Concurrent.Control.node (rest := fun _ : Bool => .done) () fun _ => .done)
+      .done).IsLive := by
   decide
+
+example : ¬ (Concurrent.Control.par (Party := Unit) () .done .done).IsLive := by decide
 
 /-! ## Fairness laws
 

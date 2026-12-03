@@ -55,13 +55,14 @@ Hint: Additional diagnostic information may be available using the `set_option d
 
 /-! ## Measurable functions
 
-`fun_prop` proves `toOption` and `value` measurable. Both domains are discrete, so
-`Measurable.of_discrete` also proves these goals, and the checks do not show which lemmas `fun_prop`
-used. -/
+`fun_prop` proves `toOption` and `value` measurable on `ℝ`. That space is not discrete, so
+`Measurable.of_discrete` cannot close these goals, and `fun_prop` has to use the registered lemmas
+`DomainResult.measurable_toOption` and `DomainResult.measurable_value`. These fail if either lemma
+loses its `fun_prop` registration. -/
 
-example : Measurable (DomainResult.toOption : DomainResult String ℕ → Option ℕ) := by fun_prop
+example : Measurable (DomainResult.toOption : DomainResult String ℝ → Option ℝ) := by fun_prop
 
-example : Measurable (DomainResult.value : ℕ → DomainResult String ℕ) := by fun_prop
+example : Measurable (DomainResult.value : ℝ → DomainResult String ℝ) := by fun_prop
 
 /-! ## Values and failure -/
 
