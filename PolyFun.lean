@@ -125,6 +125,7 @@ public import PolyFun.IPFunctor.Scoped.Import.Submit
 public import PolyFun.IPFunctor.Scoped.Interpretation
 public import PolyFun.IPFunctor.Scoped.Measure
 public import PolyFun.IPFunctor.Scoped.Reindex
+public import PolyFun.IPFunctor.Scoped.Relative
 public import PolyFun.IPFunctor.Scoped.Renaming
 public import PolyFun.IPFunctor.Scoped.Size
 public import PolyFun.IPFunctor.Scoped.Stacked
