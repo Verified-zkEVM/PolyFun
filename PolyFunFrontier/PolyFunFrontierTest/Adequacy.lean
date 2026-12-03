@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFunFrontier.Realizability.Adequacy
+import PolyFun.Realizability.PolyRunClosure
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
 import CslibFrontier.Computability.Probabilistic.PPT.Capture
 import CslibFrontier.Computability.Probabilistic.Sampling
@@ -33,6 +34,15 @@ answered by arbitrary strict PPT procedures on words, `chooser` with a word and 
 bit, so each kind has its own payload and answer types. The example fails if
 `Handler.isPPTOn_of_finite_cases` stops accepting a different payload and answer type for each
 kind, or if its conclusion stops having the form of the handler hypothesis of `PolyRun.isPPTOn`.
+
+A run built with `PolyRun.call` asks an arbitrary strict PPT procedure on words at the input word
+and returns its answer. `Lens.isAdmissible_id_multiTapePolyTime` gives its tag test from the
+projection that reads the request of an index, and `PolyRun.exists_size_answer_le_of_isPPTOn`
+gives its bound on results from the handler certificate. `PolyRun.isPPTOn` then certifies the
+program. The answers are words of any length, so the example fails if
+`PolyRun.exists_size_answer_le_of_isPPTOn` comes to need a bound on the answer type. It also fails
+if the conclusions of the two lemmas stop matching the hypotheses `htag` and `out_le` of
+`PolyRun.call` at the answers the handler can give.
 -/
 
 public section
@@ -387,5 +397,51 @@ example {α β : Type} {input : α ↪ List Bool} {output : β ↪ List Bool}
     {program : α → Game.FreeM β} (himplements : run.machine.Implements program) :
     IsPPTOn input output fun a => (program a).liftM (gameHandler chooser guesser) :=
   PolyRun.isPPTOn _ (gameHandler_isPPTOn chooser guesser hchooser hguesser) run himplements
+
+/-! ## One call to a word procedure -/
+
+/-- A request carries a word, and its answer is a word. -/
+abbrev Ask := monomial (List Bool) (List Bool)
+
+/-- An index is encoded as the pair of its request and its answer. -/
+def askIndex : Ask.Idx ↪ List Bool :=
+  (Equiv.sigmaEquivProd (List Bool) (List Bool)).toEmbedding.trans (encPair encBits encBits)
+
+def askBoundary : Boundary StepClass.multiTapePolyTime Ask (List Bool) (List Bool) :=
+  ⟨encBits, encBits, encBits, askIndex⟩
+
+/-- The handler that answers each request with the chooser's word. -/
+def askHandler : Handler ProbComp Ask where
+  toFun := chooser
+
+/-- An index and the pair of its request and answer have the same encoding. -/
+theorem computableInPolyTime_askIndex_pair :
+    ComputableInPolyTime (fun index : Ask.Idx => (index.1, index.2)) askIndex
+      (encPair encBits encBits) :=
+  ComputableInPolyTime.of_eq fun _ => rfl
+
+/-- The handler is strict PPT once the chooser is. -/
+theorem askHandler_isPPTOn (hchooser : IsPPTOn encBits encBits chooser) :
+    IsPPTOn encBits askIndex fun position =>
+      (fun answer => (⟨position, answer⟩ : Ask.Idx)) <$> askHandler chooser position :=
+  hchooser.map_with (ComputableInPolyTime.of_eq fun _ => rfl)
+
+/-- The program that asks at its input word and returns the answer, handled by the chooser, is
+strict PPT. The run is one `PolyRun.call`, whose tag test and bound on results come from the
+projection that reads the request of an index and from the handler certificate. -/
+theorem askProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser) :
+    IsPPTOn encBits encBits fun word =>
+      ((FreeM.lift word : Ask.FreeM (List Bool)).bind FreeM.pure).liftM (askHandler chooser) := by
+  have hquery : ComputableInPolyTime (id : List Bool → List Bool) encBits encBits := .id'
+  have hanswer : ComputableInPolyTime (fun x : List Bool × Ask.Idx => x.2.2)
+      (encPair encBits askIndex) encBits :=
+    ((ComputableInPolyTime.snd _ _).comp computableInPolyTime_askIndex_pair).comp
+      (ComputableInPolyTime.snd _ _)
+  have hhandler := askHandler_isPPTOn chooser hchooser
+  have htag := Lens.isAdmissible_id_multiTapePolyTime askBoundary
+    ((ComputableInPolyTime.fst _ _).comp computableInPolyTime_askIndex_pair)
+  have hout := PolyRun.exists_size_answer_le_of_isPPTOn askBoundary _ hhandler hquery hanswer
+  exact PolyRun.isPPTOn (bd := askBoundary) _ hhandler (PolyRun.call hquery hanswer htag hout)
+    (PolyRun.implements_call hquery hanswer htag hout)
 
 end PolyFunFrontierTest.Adequacy

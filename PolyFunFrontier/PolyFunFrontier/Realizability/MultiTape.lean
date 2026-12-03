@@ -9,6 +9,7 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
 
+public import PolyFun.Realizability.Closure
 public import PolyFun.Realizability.PolyRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Basic
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
@@ -28,6 +29,10 @@ The size of a value is the length of its encoding, the measure in Frontier's clo
 satisfy `StepClass.IsPolySize`: a polynomial-time map has output of length polynomial in the length
 of its input, the encoding of a pair is at most one more than twice the combined length of its
 components, and the encodings of sums and present optional values add one bit to their payload.
+
+The pullback of the identity lens compares the position of an answer index with the exposed
+position. `Lens.isAdmissible_id_multiTapePolyTime` makes it admissible once that position can be
+read off an encoded index in polynomial time, which gives the tag test `htag` of `PolyRun.call`.
 -/
 
 public section
@@ -110,5 +115,36 @@ instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{0}.IsPolySize whe
     | some x =>
       simp only [Option.elim_some, encOption_some, List.length_cons, one_mul, pow_one]
       omega⟩
+
+/-! ## The tag test of the identity lens -/
+
+/-- At `StepClass.multiTapePolyTime`, the identity lens is admissible at a boundary's position and
+index encodings once the position of an index can be read off in polynomial time. Its answer
+pullback compares that position with the exposed one through their common encoding. This is the
+hypothesis `htag` of `PolyRun.call`. -/
+theorem _root_.PFunctor.Lens.isAdmissible_id_multiTapePolyTime {p : PFunctor.{0, 0}}
+    [DecidableEq p.A] {α β : Type} (bd : DynSystem.DynComputation.Boundary multiTapePolyTime p α β)
+    (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) bd.idx bd.pos) :
+    (Lens.id p).IsAdmissible multiTapePolyTime bd bd.pos bd.idx where
+  onPos := ComputableInPolyTime.id'
+  onPull := by
+    have hindex : ComputableInPolyTime (fun x : ((β ⊕ p.A) × p.Idx) × p.A => x.1.2)
+        (encPair (encPair (encSum bd.out bd.pos) bd.idx) bd.pos) bd.idx :=
+      (ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.fst _ _)
+    refine (ComputableInPolyTime.sumElimWithInput (value := fun x : (β ⊕ p.A) × p.Idx => x.1)
+      (left := fun _ _ => none)
+      (right := fun x position => if decide (x.2.1 = position) then some x.2 else none)
+      (ComputableInPolyTime.fst _ _) (.const none)
+      (ComputableInPolyTime.ite ((hfst.comp hindex).decide_eq' (ComputableInPolyTime.snd _ _))
+        ((ComputableInPolyTime.optionSome _).comp hindex) (.const none))).of_enc_eq ?_
+    rintro ⟨_ | position, index, direction⟩
+    · rfl
+    · refine congrArg _ ?_
+      by_cases h : index = position
+      · subst h
+        exact ((Lens.id p).pullHeadIdx_inr_toFunA β index direction).trans
+          (ite_eq_left (decide_eq_true rfl)).symm
+      · exact ((Lens.id p).pullHeadIdx_inr_of_ne β position (index := ⟨index, direction⟩) h).trans
+          (ite_eq_right fun hd => h (of_decide_eq_true hd)).symm
 
 end PFunctor.StepClass

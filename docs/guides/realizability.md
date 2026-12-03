@@ -405,7 +405,14 @@ polynomial envelope of `rounds`, certifies the loop with cslib-frontier's `IsPPT
 with reachability by allowed answers as the invariant and `space` as the size bound, and reads the
 law off `Implements.map_some_liftM_eq_iterateM` at `PMF`. `Handler.isPPTOn_of_finite_cases`
 supplies the handler hypothesis for a handler that answers finitely many tagged kinds of request,
-each with a strict PPT procedure. In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
+each with a strict PPT procedure. The same handler certificate bounds the results of a call at the
+answers the handler can give, which is the hypothesis `out_le` of `PolyRun.call`
+(`PolyRun.exists_size_answer_le_of_isPPTOn`). `Lens.isAdmissible_id_multiTapePolyTime` gives the
+tag test of a call once the position of an index can be read off in polynomial time. A call against
+such a handler then needs only polynomial-time maps: its query, its answer map and the map that reads
+the position of an index.
+
+In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
 proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws
 fair bits (`UsesFairCoins`) and reads a polynomially bounded prefix of each reply
 (`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it implements. At a draw its step samples a
