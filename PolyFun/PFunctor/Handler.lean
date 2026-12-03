@@ -227,6 +227,11 @@ theorem congrUnder_of_canReturn [Monad m] [LawfulMonad m] [MonadAttach m]
   fun position _ _ _ hfg => MonadAttach.bind_congr_of_canReturn _ fun direction hdirection =>
     hfg direction (h position direction hdirection)
 
+/-- Every handler satisfies `CongrUnder` when every answer is allowed: continuations that agree on
+all answers are equal. -/
+theorem congrUnder_true [Bind m] (handler : Handler m q) : handler.CongrUnder fun _ _ => True :=
+  fun _ _ _ _ hfg => congrArg _ (funext fun direction => hfg direction trivial)
+
 end CongrUnder
 
 end Handler

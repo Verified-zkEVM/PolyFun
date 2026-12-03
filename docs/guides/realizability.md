@@ -322,7 +322,8 @@ A run against a handler gives the handled program when the handler respects the 
 `handler.CongrUnder allows` says that binding the handler's answer into two continuations that
 agree on the allowed answers gives the same computation. In a monad with
 `WeaklyLawfulMonadAttach`, `Handler.congrUnder_of_canReturn` derives it when every answer the
-handler can return is allowed. Suppose the machine implements `program` and returns within `n`
+handler can return is allowed. Every handler satisfies it when every answer is allowed
+(`Handler.congrUnder_true`). Suppose the machine implements `program` and returns within `n`
 rounds along allowed answers from the initial state of `input`. Then `Implements.runWithInput_eq`
 says that the `n`-query run is the handled program:
 

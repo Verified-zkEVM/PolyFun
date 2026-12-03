@@ -230,6 +230,22 @@ theorem updateFlat_of_view_query_of_ne [DecidableEq p.A]
     (hne : index.1 ≠ query.1) : M.updateFlat (state, index) = state := by
   unfold updateFlat; rw [M.update?_of_view_query_of_ne hview hne]; rfl
 
+/-- A transition from a state reachable by any answers lands in a state reachable by any answers:
+it follows the exposed query or leaves the state where it is. -/
+theorem ReachableUnder.updateFlat [DecidableEq p.A] {M : DynComputation.{u} p α β}
+    {source state : M.State} (h : M.ReachableUnder (fun _ _ => True) source state)
+    (index : p.Idx) : M.ReachableUnder (fun _ _ => True) source (M.updateFlat (state, index)) := by
+  cases hview : M.view state with
+  | inl value => rwa [M.updateFlat_of_view_return hview]
+  | inr query =>
+      rcases query with ⟨position, next⟩
+      rcases index with ⟨position', direction⟩
+      by_cases hposition : position' = position
+      · subst hposition
+        rw [M.updateFlat_of_view_query hview]
+        exact h.tail hview direction trivial
+      · rwa [M.updateFlat_of_view_query_of_ne (index := ⟨position', direction⟩) hview hposition]
+
 /-! ## Derived machine-facing accessors -/
 
 @[deprecated result? (since := "2026-12-02")] alias output := result?
@@ -255,6 +271,13 @@ def stepD (M : DynComputation.{u} p α β) (handler : (a : p.A) → p.B a)
 
 @[deprecated result?_eq_some_iff (since := "2026-12-02")]
 alias output_eq_some_iff := result?_eq_some_iff
+
+/-- Reading the one-step readout with `value` at a query gives the returned value of the state,
+or `value` at a state that has not returned. -/
+theorem head_elim_eq_getD_result? (M : DynComputation.{u} p α β) (state : M.State) (value : β) :
+    (M.head state).elim id (fun _ => value) = (M.result? state).getD value := by
+  unfold result? head
+  cases M.view state <;> rfl
 
 @[simp] theorem stepD_of_view_return (M : DynComputation.{u} p α β)
     (handler : (a : p.A) → p.B a) {state : M.State} {value : β}
