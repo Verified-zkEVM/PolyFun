@@ -710,14 +710,15 @@ The cost language D (`PolyFun/IPFunctor/Scoped/CostD/`) is a call-by-value langu
 a sum of a core signature (functions, `letE`, `seq`, literals, primitive operations, pairs, sums
 and a bounded `iter`) and one `query` constructor for each operation of an effect signature. Its
 ground types and primitive operations are a parameter (`Ground`). One call-by-value algebra,
-`cbv`, reads it in a `Machine`, which says how a call runs and how a step is recorded. The
+`cbv`, reads it in a `Runner`, which says how a call runs and how a step is recorded. The
 evaluator `Tm.eval` records a tick at each application, `letE`, `seq`, branch, round of `iter` and
 primitive operation, and returns a free program over the calls and the ticks (`Ticked`). The
 denotation `Tm.den` records nothing. The price of a step and of each primitive operation at its
 argument are fields of `Price`, so the library fixes neither. `Tm.cost` is the worst-case cost
 (`PFunctor.FreeM.cost`) of the evaluation, over the answers of the calls. Erasing the ticks of the
 evaluator gives the denotation: up to a logical relation at function types (`Tm.eval_erase_rel`),
-and as an equation at a ground type (`Tm.erase_eval`). The cost counts steps of this evaluator. It
+and as an equation at a ground type (`Tm.erase_eval`) and at every type without a function type
+(`Tm.erase_eval_of_firstOrder`). The cost counts steps of this evaluator. It
 is not a bound on the time of a machine, which also depends on the size of the values a step
 handles.
 

@@ -21,6 +21,12 @@ denotation `den : G → Type u` and primitive operations `Prim g h` from `den g`
 types of D (`Ty`) are the codes of `G`, `unit`, `nat`, products, sums and function types. They are
 the sorts of a typed binding signature.
 
+The type `nat` has literals only and is the type of the counter of `iter`. It has no successor
+and no arithmetic, and no map from a ground type of numbers. The count of an iteration therefore
+comes from a literal or from the environment, never from a computed value. A primitive operation
+takes one ground argument, so a binary operation needs a ground code for the pair of its
+arguments.
+
 The syntax of D is the sum (`ScopedSignature.sum`) of two signatures over these sorts:
 
 * `core B`: variables come from the binding signature; the constructors are `lam`, `app`, `letE`,
@@ -36,6 +42,7 @@ The syntax of D is the sum (`ScopedSignature.sum`) of two signatures over these 
 ## Main definitions
 
 * `Ground`, `Ty`: the ground types with their primitive operations, and the types of D.
+* `Ty.FirstOrder`: the types without a function type.
 * `CoreOp`, `core`: the constructors of D without effects and their binding signature.
 * `Effect`, `Effect.toPFunctor`, `querySignature`: effect signatures, their interface and their
   binding signature.
@@ -80,6 +87,12 @@ inductive Ty (G : Type u) : Type u where
   | sum (a b : Ty G)
   /-- Functions, read as Kleisli arrows. -/
   | arr (a b : Ty G)
+
+/-- A first-order type: a type without a function type. -/
+@[expose] def Ty.FirstOrder {G : Type u} : Ty G → Prop
+  | .base _ | .unit | .nat => True
+  | .prod a b | .sum a b => a.FirstOrder ∧ b.FirstOrder
+  | .arr _ _ => False
 
 variable {B : Ground.{u}}
 

@@ -7,7 +7,6 @@ Authors: CatCrypt Contributors
 module
 
 public import PolyFun.PFunctor.Free.Cost.Value
-public import PolyFun.PFunctor.Free.Code
 
 /-!
 # Ticked programs
@@ -24,15 +23,26 @@ A ticked program is a free program over `Ticked P ω = P + PFunctor.linear ω`.
   `P` and answers each tick at once.
 * `cost`: the worst-case cost (`PFunctor.FreeM.cost`), with a call of `P` at `a` charged `q a`
   and a tick charged its amount.
+* `costWith`: the worst-case cost when each leaf `a` costs `k a` in addition
+  (`PFunctor.FreeM.costWith`).
 
-## Main results
+## Main statements
 
 * `erase_pure`, `erase_bind`, `erase_tick`, `erase_call`: `erase` is a monad morphism that
   removes ticks and keeps calls.
 * `cost_pure`, `cost_tick_bind`: a leaf costs nothing, and a tick adds its amount.
+* `cost_bind`: the cost of a sequence is the cost of its first part, with each leaf charged the
+  cost of its continuation.
+* `cost_call_bind`: a call adds its charge to the worst continuation.
+* `costWith_le_cost_add`, `cost_bind_le`: the leaf costs split off, in an ordered monoid.
+
+## Implementation notes
+
+The definitions are exposed: `erase`, `tick` and `call` reduce on `pure` and on a call, and
+the evaluator of D is related to its denotation through these reductions.
 -/
 
-@[expose] public section
+public section
 
 universe u
 
@@ -47,20 +57,20 @@ abbrev Ticked (P : PFunctor.{u, u}) (ω : Type u) : PFunctor.{u, u} := P + PFunc
 variable {P : PFunctor.{u, u}} {ω : Type u} {α β : Type u}
 
 /-- A tick of amount `w`. -/
-def tick (w : ω) : PFunctor.FreeM (Ticked P ω) PUnit :=
+@[expose] def tick (w : ω) : PFunctor.FreeM (Ticked P ω) PUnit :=
   PFunctor.FreeM.lift (P := Ticked P ω) (Sum.inr w)
 
 /-- A call of `P` at `a` in a ticked program. -/
-def call (a : P.A) : PFunctor.FreeM (Ticked P ω) (P.B a) :=
+@[expose] def call (a : P.A) : PFunctor.FreeM (Ticked P ω) (P.B a) :=
   PFunctor.FreeM.lift (P := Ticked P ω) (Sum.inl a)
 
 /-- The handler that keeps the calls of `P` and answers each tick at once. -/
-def eraseHandler : (a : (Ticked P ω).A) → PFunctor.FreeM P ((Ticked P ω).B a)
+@[expose] def eraseHandler : (a : (Ticked P ω).A) → PFunctor.FreeM P ((Ticked P ω).B a)
   | .inl a => PFunctor.FreeM.lift a
   | .inr _ => pure PUnit.unit
 
 /-- A ticked program with its ticks removed. -/
-def erase (x : PFunctor.FreeM (Ticked P ω) α) : PFunctor.FreeM P α :=
+@[expose] def erase (x : PFunctor.FreeM (Ticked P ω) α) : PFunctor.FreeM P α :=
   x.liftM eraseHandler
 
 /-- Unfolding lemma of `erase` at a leaf. -/
@@ -82,22 +92,111 @@ def erase (x : PFunctor.FreeM (Ticked P ω) α) : PFunctor.FreeM P α :=
 
 /-- The worst-case cost of a ticked program: a call of `P` at `a` costs `q a`, and a tick costs
 its amount. -/
-noncomputable def cost [Add ω] [Zero ω] [CompleteLattice ω] (q : P.A → ω)
+@[expose] noncomputable def cost [Add ω] [Zero ω] [CompleteLattice ω] (q : P.A → ω)
     (x : PFunctor.FreeM (Ticked P ω) α) : ω :=
   PFunctor.FreeM.cost (Sum.elim q id) x
+
+/-- The worst-case cost of a ticked program when each leaf `a` costs `k a` in addition to the
+calls and the ticks on the way to it. -/
+@[expose] noncomputable def costWith [Add ω] [CompleteLattice ω] (q : P.A → ω)
+    (x : PFunctor.FreeM (Ticked P ω) α) (k : α → ω) : ω :=
+  PFunctor.FreeM.costWith (Sum.elim q id) x k
+
+section CostWith
+
+variable [Add ω] [CompleteLattice ω] (q : P.A → ω)
+
+/-- Unfolding lemma of `costWith` at a leaf. -/
+@[simp] theorem costWith_pure (a : α) (k : α → ω) :
+    costWith q (pure a : PFunctor.FreeM (Ticked P ω) α) k = k a := rfl
+
+/-- The cost-to-go of a sequence: each leaf of `x` is charged the cost-to-go of its
+continuation. -/
+@[simp] theorem costWith_bind (x : PFunctor.FreeM (Ticked P ω) α)
+    (f : α → PFunctor.FreeM (Ticked P ω) β) (k : β → ω) :
+    costWith q (x >>= f) k = costWith q x fun a => costWith q (f a) k :=
+  PFunctor.FreeM.costWith_bind' x f k
+
+/-- A tick of amount `w` followed by `f` adds `w` to the cost-to-go of `f`: the case of
+`PFunctor.FreeM.costWith_liftBind_const` at a tick. -/
+@[simp] theorem costWith_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α)
+    (k : α → ω) : costWith q (tick w >>= f) k = w + costWith q (f PUnit.unit) k :=
+  haveI : Nonempty ((Ticked P ω).B (Sum.inr w)) := ⟨PUnit.unit⟩
+  PFunctor.FreeM.costWith_liftBind_const (P := Ticked P ω) (c := Sum.elim q id) (Sum.inr w)
+    (f PUnit.unit) k
+
+/-- A tick of amount `w` adds `w` to the cost of the leaf. -/
+@[simp] theorem costWith_tick (w : ω) (k : PUnit → ω) :
+    costWith q (tick (P := P) w) k = w + k PUnit.unit :=
+  costWith_tick_bind q w pure k
+
+/-- A call of `P` at `a` costs `q a` plus the worst leaf cost over the answers. -/
+@[simp] theorem costWith_call (a : P.A) (k : P.B a → ω) :
+    costWith (α := no_index (P.B a)) q (call (ω := ω) a) k = q a + ⨆ b, k b := rfl
+
+/-- A call of `P` at `a` followed by `f` costs `q a` plus the worst cost-to-go of `f` over the
+answers. -/
+theorem costWith_call_bind (a : P.A) (f : P.B a → PFunctor.FreeM (Ticked P ω) α) (k : α → ω) :
+    costWith q (call a >>= f) k = q a + ⨆ b, costWith q (f b) k := rfl
+
+end CostWith
 
 section Cost
 
 variable [Add ω] [Zero ω] [CompleteLattice ω] (q : P.A → ω)
 
+/-- The cost is the cost-to-go with free leaves. -/
+theorem cost_eq_costWith (x : PFunctor.FreeM (Ticked P ω) α) :
+    cost q x = costWith q x fun _ => 0 := rfl
+
 /-- Unfolding lemma of `cost` at a leaf. -/
 @[simp] theorem cost_pure (a : α) : cost q (pure a : PFunctor.FreeM (Ticked P ω) α) = 0 := rfl
 
+/-- The cost of a sequence: each leaf of `x` is charged the cost of its continuation. -/
+@[simp] theorem cost_bind (x : PFunctor.FreeM (Ticked P ω) α)
+    (f : α → PFunctor.FreeM (Ticked P ω) β) :
+    cost q (x >>= f) = costWith q x fun a => cost q (f a) :=
+  costWith_bind q x f _
+
 /-- A tick of amount `w` followed by `f` costs `w` plus the cost of `f`. -/
 @[simp] theorem cost_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α) :
-    cost q (tick w >>= f) = w + cost q (f PUnit.unit) := by
-  simp [cost, tick, PFunctor.FreeM.cost_bind']
+    cost q (tick w >>= f) = w + cost q (f PUnit.unit) :=
+  costWith_tick_bind q w f _
+
+/-- A call of `P` at `a` followed by `f` costs `q a` plus the worst cost of `f` over the
+answers. -/
+theorem cost_call_bind (a : P.A) (f : P.B a → PFunctor.FreeM (Ticked P ω) α) :
+    cost q (call a >>= f) = q a + ⨆ b, cost q (f b) := rfl
 
 end Cost
+
+section Ordered
+
+variable [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] (q : P.A → ω)
+
+/-- The cost-to-go is monotone in the leaf costs. -/
+@[gcongr] theorem costWith_mono (x : PFunctor.FreeM (Ticked P ω) α) {k k' : α → ω}
+    (hk : k ≤ k') : costWith q x k ≤ costWith q x k' :=
+  PFunctor.FreeM.costWith_mono x hk
+
+variable [AddRightMono ω]
+
+/-- The leaf costs split off: the cost-to-go is at most the cost plus the largest leaf cost. -/
+theorem costWith_le_cost_add (x : PFunctor.FreeM (Ticked P ω) α) (k : α → ω) :
+    costWith q x k ≤ cost q x + ⨆ a, k a :=
+  PFunctor.FreeM.costWith_le_cost_add x k
+
+/-- The cost of a sequence is at most the cost of the first part plus the worst continuation. -/
+theorem cost_bind_le (x : PFunctor.FreeM (Ticked P ω) α)
+    (f : α → PFunctor.FreeM (Ticked P ω) β) :
+    cost q (x >>= f) ≤ cost q x + ⨆ a, cost q (f a) :=
+  cost_bind q x f ▸ costWith_le_cost_add q x _
+
+end Ordered
+
+/-- A call of `P` at `a` costs `q a`, where the least cost is zero. -/
+@[simp] theorem cost_call [AddMonoid ω] [CompleteLattice ω] [CanonicallyOrderedAdd ω]
+    (q : P.A → ω) (a : P.A) : cost (α := no_index (P.B a)) q (call (ω := ω) a) = q a :=
+  PFunctor.FreeM.cost_lift (P := Ticked P ω) (c := Sum.elim q id) (Sum.inl a)
 
 end IPFunctor.CostD

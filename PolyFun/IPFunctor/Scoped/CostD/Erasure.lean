@@ -7,6 +7,7 @@ Authors: CatCrypt Contributors
 module
 
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
+public import PolyFun.PFunctor.Free.Code
 
 /-!
 # Erasure of the ticks of D
@@ -18,81 +19,42 @@ unit, componentwise at products and sums, and at a function type, related argume
 programs that are related by `FreeRel` after erasing the ticks. At a ground type the relation is
 equality, so the erased evaluation of a term is its denotation (`Tm.erase_eval`).
 
-The proof is an instance of `Term.denoteCBV_related`. Its right-hand side is an ordinary
-interpretation, so the denotation is read as one: a call-by-value algebra in a monad `m` gives an
-ordinary algebra whose carrier at a sort is the computations in `m` and whose bound variables
-receive their values by `pure` (`CBVInterpretation.toInterpretation`), with the same meaning
-(`Term.denote_toInterpretation`).
+The same holds at every first-order type (`Ty.FirstOrder`: no function type). A value of such a
+type contains no closure, and `Val.ofFirstOrder` reads it as a value of the denotation. The
+relation is the graph of this reading (`vRel_iff_of_firstOrder`), so the erased evaluation of a
+term, with its value read this way, is its denotation (`Tm.erase_eval_of_firstOrder`).
+
+The proof is an instance of `Term.denoteCBV_related`, defined in
+`PolyFun/IPFunctor/Scoped/CBVInterpretation.lean`. Its right-hand side is an ordinary
+interpretation, so the denotation is read as one, by `CBVInterpretation.toInterpretation` and
+`Term.denote_toInterpretation` of the same file.
 
 ## Main definitions
 
-* `Env.pureEach`, `CBVInterpretation.toInterpretation`: the environment of returned values and
-  the ordinary algebra of a call-by-value algebra.
 * `VRel`: the logical relation between values of the evaluator and of the denotation.
 * `RV`, `RC`: its lifts to a returned value and to a computation, against a computation of the
   denotation.
 
-## Main results
+## Main statements
 
-* `Term.denote_toInterpretation`: the ordinary reading of `alg.toInterpretation` in an
-  environment of returned values is the call-by-value reading of `alg`.
 * `Tm.eval_erase_rel`: in related environments, the evaluator with its ticks erased and the
   denotation are related.
-* `Tm.erase_eval`: at a ground type, the evaluator with its ticks erased is the denotation.
+* `vRel_iff_of_firstOrder`: at a first-order type, the relation is the graph of
+  `Val.ofFirstOrder`.
+* `Tm.erase_eval_of_firstOrder`: at a first-order type, the evaluator with its ticks erased is
+  the denotation.
+* `Tm.erase_eval`: the same at a ground type, as an equation without `Val.ofFirstOrder`.
 * `Tm.erase_eval_closed`: the same for a closed term.
+
+## Implementation notes
+
+`VRel` is exposed: a user of `Tm.eval_erase_rel` at a product, a sum or a function type needs
+its clauses.
 -/
 
-@[expose] public section
+public section
 
-universe u v w z z'
-
-namespace IPFunctor.ScopedSignature
-
-section ToInterpretation
-
-variable {S : Type u} {σ : ScopedSignature.{u, v, w} S} {m : Type z → Type z'} {V : S → Type z}
-  [Pure m]
-
-/-- Each value of an environment, returned by `pure`. -/
-def Env.pureEach {Γ : List S} (η : Env V Γ) : Env (fun a => m (V a)) Γ :=
-  fun a x => pure (η a x)
-
-/-- Returning the values of a block and of an environment by `pure` returns the values of the
-appended environment. -/
-theorem Env.append_pureEach {Γ : List S} :
-    {Ξ : List S} → (ξ : Env V Ξ) → (η : Env V Γ) →
-      Env.append (Env.pureEach (m := m) ξ) (Env.pureEach η) = Env.pureEach (Env.append ξ η)
-  | [], _, _ => rfl
-  | _ :: _, ξ, η => by
-    funext a x
-    cases x with
-    | zero => rfl
-    | succ x => exact congrFun (congrFun (Env.append_pureEach (fun _ y => ξ _ y.succ) η) a) x
-
-/-- The ordinary algebra of a call-by-value algebra: its carrier at a sort is the computations
-of values of the sort, and each bound variable receives its value by `pure`. -/
-def CBVInterpretation.toInterpretation (alg : CBVInterpretation σ m V) :
-    Interpretation σ (fun a => m (V a)) :=
-  fun op k => alg op fun p ξ => k p (Env.pureEach ξ)
-
-/-- The ordinary reading of `alg.toInterpretation` in an environment of returned values is the
-call-by-value reading of `alg`. -/
-theorem Term.denote_toInterpretation (alg : CBVInterpretation σ m V) {Γ : List S} {a : S}
-    (t : σ.Term Γ a) (η : Env V Γ) :
-    t.denote alg.toInterpretation (Env.pureEach η) = t.denoteCBV alg η := by
-  induction t using Term.inductionOn with
-  | hvar Γ a x => rfl
-  | hnode Γ a op args ih =>
-    simp only [denote_node, denoteCBV_node]
-    change alg op _ = alg op _
-    congr 1
-    funext p ξ
-    dsimp only
-    rw [Env.append_pureEach, ih p]
-
-end ToInterpretation
-
-end IPFunctor.ScopedSignature
+universe u
 
 namespace IPFunctor.CostD
 
@@ -103,7 +65,7 @@ variable {B : Ground.{u}} {E : Effect B} {ω : Type u}
 /-- The logical relation between the values of the evaluator and of the denotation: equality at
 the ground types, unit and the natural numbers, componentwise at products and sums, and at a
 function type, related arguments go to programs related by `FreeRel` after erasing the ticks. -/
-def VRel (E : Effect B) (ω : Type u) :
+@[expose] def VRel (E : Effect B) (ω : Type u) :
     (a : Ty B.G) → Val B (Ticked E.toPFunctor ω) a → Val B E.toPFunctor a → Prop
   | .base _, v, w => v = w
   | .unit, _, _ => True
@@ -112,6 +74,22 @@ def VRel (E : Effect B) (ω : Type u) :
   | .sum a b, v, w => Sum.LiftRel (VRel E ω a) (VRel E ω b) v w
   | .arr a b, v, w => ∀ x y, VRel E ω a x y →
       FreeRel E.toPFunctor (VRel E ω b) (erase (v x)) (w y)
+
+/-- At a first-order type, the logical relation is the graph of `Val.ofFirstOrder`. -/
+theorem vRel_iff_of_firstOrder {a : Ty B.G} (h : a.FirstOrder)
+    {v : Val B (Ticked E.toPFunctor ω) a} {w : Val B E.toPFunctor a} :
+    VRel E ω a v w ↔ Val.ofFirstOrder a h v = w := by
+  induction a with
+  | base g => exact Iff.rfl
+  | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
+  | nat => exact Iff.rfl
+  | prod a b iha ihb =>
+    change VRel E ω a v.1 w.1 ∧ VRel E ω b v.2 w.2 ↔ (_, _) = w
+    rw [iha h.1, ihb h.2]
+    grind
+  | sum a b iha ihb =>
+    cases v <;> cases w <;> simp [VRel, Val.ofFirstOrder, iha h.1, ihb h.2]
+  | arr a b => exact h.elim
 
 section Rel
 
@@ -149,8 +127,8 @@ theorem freeRel_erase_iterT {c : Ty B.G} {f : Val B (Ticked E.toPFunctor ω) (.a
     {f' : Val B E.toPFunctor (.arr c c)} (hf : VRel E ω (.arr c c) f f')
     {i : Val B (Ticked E.toPFunctor ω) c} {i' : Val B E.toPFunctor c} (hi : VRel E ω c i i')
     (n : ℕ) :
-    FreeRel E.toPFunctor (VRel E ω c) (erase (iterT (Machine.timed E ω) π f i n))
-      (iterT (Machine.untimed E) (Price.unit B) f' i' n) := by
+    FreeRel E.toPFunctor (VRel E ω c) (erase (iterT (Runner.timed E ω) π f i n))
+      (iterT (Runner.untimed E) (Price.unit B) f' i' n) := by
   induction n with
   | zero => exact .pure hi
   | succ n ih => exact freeRel_erase_bind ih fun s s' hs => freeRel_erase_tick (hf s s' hs)
@@ -185,8 +163,8 @@ theorem liftRel_rv_cons {a : Ty B.G} {x : Val B (Ticked E.toPFunctor ω) a}
 
 /-- The constructors of D without effects are related at every head. -/
 theorem coreCBV_relatedOn :
-    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (coreCBV (Machine.timed E ω) π)
-      (CBVInterpretation.toInterpretation (coreCBV (Machine.untimed E) (Price.unit B))) := by
+    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (coreCBV (Runner.timed E ω) π)
+      (CBVInterpretation.toInterpretation (coreCBV (Runner.untimed E) (Price.unit B))) := by
   rintro ⟨a, op⟩ - k k' hk
   have h0 := liftRel_rv_empty (E := E) (ω := ω)
   cases op with
@@ -228,8 +206,8 @@ theorem coreCBV_relatedOn :
 
 /-- The calls are related at every head: erasing keeps them. -/
 theorem queryCBV_relatedOn :
-    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (queryCBV (Machine.timed E ω))
-      (CBVInterpretation.toInterpretation (queryCBV (Machine.untimed E))) := by
+    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (queryCBV (Runner.timed E ω))
+      (CBVInterpretation.toInterpretation (queryCBV (Runner.untimed E))) := by
   rintro ⟨a, op⟩ - k k' hk
   cases op with
   | query e =>
@@ -239,8 +217,8 @@ theorem queryCBV_relatedOn :
 
 /-- The call-by-value reading of D is related at every head. -/
 theorem cbv_relatedOn :
-    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (cbv (Machine.timed E ω) π)
-      (CBVInterpretation.toInterpretation (cbv (Machine.untimed E) (Price.unit B))) := by
+    CBVInterpretation.RelatedOn Set.univ (RV E ω) (RC E ω) (cbv (Runner.timed E ω) π)
+      (CBVInterpretation.toInterpretation (cbv (Runner.untimed E) (Price.unit B))) := by
   rintro ⟨a, op | op⟩ - k k' hk
   · exact coreCBV_relatedOn π ⟨a, op⟩ trivial k k' hk
   · exact queryCBV_relatedOn ⟨a, op⟩ trivial k k' hk
@@ -255,10 +233,19 @@ theorem eval_erase_rel {a : Ty B.G} (t : Tm E Γ a) {η : Env (Val B (Ticked E.t
     {ζ : Env (Val B E.toPFunctor) Γ} (hη : Env.LiftRel (VRel E ω) η ζ) :
     FreeRel E.toPFunctor (VRel E ω a) (erase (t.eval π η)) (t.den ζ) := by
   have h := Term.denoteCBV_related (RV := RV E ω) (RC := RC E ω)
-    (alg' := CBVInterpretation.toInterpretation (cbv (Machine.untimed E) (Price.unit B)))
+    (alg' := CBVInterpretation.toInterpretation (cbv (Runner.untimed E) (Price.unit B)))
     (fun _ _ _ h => h) (cbv_relatedOn π) t (Set.subset_univ _)
     (ζ := Env.pureEach ζ) fun b x => .pure (hη b x)
   rwa [Term.denote_toInterpretation] at h
+
+/-- At a first-order type, the evaluator with its ticks erased is the denotation, with each value
+of the evaluator read as a value of the denotation by `Val.ofFirstOrder`. -/
+theorem erase_eval_of_firstOrder {a : Ty B.G} (ha : a.FirstOrder) (t : Tm E Γ a)
+    {η : Env (Val B (Ticked E.toPFunctor ω)) Γ} {ζ : Env (Val B E.toPFunctor) Γ}
+    (hη : Env.LiftRel (VRel E ω) η ζ) :
+    Val.ofFirstOrder a ha <$> erase (t.eval π η) = t.den ζ :=
+  freeRel_graph_iff.mp
+    ((eval_erase_rel π t hη).mono fun _ _ h => (vRel_iff_of_firstOrder ha).mp h)
 
 /-- At a ground type, the evaluator with its ticks erased is the denotation. -/
 theorem erase_eval {g : B.G} (t : Tm E Γ (.base g)) {η : Env (Val B (Ticked E.toPFunctor ω)) Γ}
