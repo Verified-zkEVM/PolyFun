@@ -43,6 +43,14 @@ counterpart when the target is exact and each spec equals the weakest preconditi
 handled call. Under the demonic reading of the target's support, a spec that the handler
 validates gives a postcondition for every possible output (`allOutputs_liftM_of_wpFold`).
 
+Every handler has a spec under the interpretation of its target: `OpSpec.ofHandler s` specifies a
+call by the weakest precondition of the handler's step. For a handler into `StateT σ m`, core's
+`StateT` reading makes it a spec over assertions `σ → l` that reads each call from the state before
+the call. Over an exact interpretation of `m`, its fold is exactly the weakest precondition of the
+run through the handler (`wp_run_liftM_eq_wpFold`). Under an expectation reading of `m`, this
+computes the expectation of a run whose answer distributions depend on the state. A lazily sampled
+random oracle that replays the answers in its cache is an example.
+
 ## Main definitions
 
 * `PFunctor.OpSpec.toWP`, `PFunctor.OpSpec.toWPMonad`: the interpretation of `FreeM P` whose
@@ -51,6 +59,8 @@ validates gives a postcondition for every possible output (`allOutputs_liftM_of_
   state upper bounds on the fold.
 * `PFunctor.FreeM.wpMonadOfHandler`: the interpretation through a handler into a monad with a
   core `WPMonad`.
+* `PFunctor.OpSpec.ofHandler`: the spec of a handler under the interpretation of its target, with
+  its monotonicity `PFunctor.OpSpec.ofHandler_mono`.
 
 ## Main statements
 
@@ -66,6 +76,11 @@ validates gives a postcondition for every possible output (`allOutputs_liftM_of_
   exact, the fold equals the interpreted weakest precondition.
 * `PFunctor.FreeM.allOutputs_liftM_of_wpFold`: if the handler validates the spec and the fold
   holds, every output of the interpreted program satisfies the postcondition.
+* `PFunctor.FreeM.wpFold_ofHandler_eq_wp_liftM`: over an exact interpretation of the target, the
+  fold of a handler's spec is the weakest precondition of the interpreted program.
+* `PFunctor.FreeM.wp_run_liftM_eq_wpFold`: over an exact interpretation of `m`, the weakest
+  precondition of a program run from a state through a handler into `StateT σ m` is the fold of the
+  handler's spec, at that state.
 -/
 
 @[expose] public section
@@ -215,8 +230,26 @@ end UniversalProperty
 
 section Soundness
 
-variable {n : Type uB → Type w} [Monad n] {l : Type uB} [CompleteLattice l]
-  [WPMonad n l EStack⟨⟩] {α : Type uB}
+variable {n : Type uB → Type w} [Monad n]
+
+/-- The spec of a handler under the interpretation of its target: a call at `a` is specified by
+the weakest precondition of the handler's step `s a`. -/
+noncomputable def _root_.PFunctor.OpSpec.ofHandler {l : Type v} [Assertion l]
+    [WPMonad n l EStack⟨⟩] (s : Handler n P) : OpSpec P l :=
+  fun a k => wp (s a) k Lean.Order.bot
+
+variable {l : Type v} [CompleteLattice l] [WPMonad n l EStack⟨⟩] {α : Type uB}
+
+/-- The spec of a handler at one call, as the weakest precondition of its step. -/
+@[simp]
+theorem _root_.PFunctor.OpSpec.ofHandler_apply (s : Handler n P) (a : P.A) (k : P.B a → l) :
+    OpSpec.ofHandler s a k = wp (s a) k Lean.Order.bot :=
+  rfl
+
+/-- The spec of a handler is monotone in its continuation. -/
+theorem _root_.PFunctor.OpSpec.ofHandler_mono (s : Handler n P) :
+    (OpSpec.ofHandler (l := l) s).Monotone :=
+  fun a _ _ hk => WP.wp_monotone_post (x := s a) (eposts := Lean.Order.bot) hk
 
 /-- **Soundness of per-operation specs against a handler**, over any core `WPMonad`: specs that
 lower-bound the handler's `wp` at every operation give a syntactic `wp` lower-bounding the
@@ -254,7 +287,46 @@ theorem wpFold_eq_wp_liftM [ExactWPMonad n l EStack⟨⟩] {Φ : OpSpec P l} (s 
     rw [bind_eq_bind, FreeM.liftM_lift_bind, ExactWPMonad.wp_bind, h a]
     exact congrArg (fun k => wp (s a) k Lean.Order.bot) (funext fun b => ih b)
 
+/-- **The fold of a handler's spec**, over an exact core interpretation of the target, is the
+weakest precondition of the interpreted program. -/
+theorem wpFold_ofHandler_eq_wp_liftM [ExactWPMonad n l EStack⟨⟩] (s : Handler n P)
+    (x : FreeM P α) (post : α → l) :
+    wpFold (OpSpec.ofHandler s) x post = wp (x.liftM s) post Lean.Order.bot :=
+  wpFold_eq_wp_liftM s (fun _ _ => rfl) x post
+
 end Soundness
+
+/-! ## Stateful handlers
+
+Core reads `StateT σ m` over assertions `σ → l` through the interpretation of `m`, and
+`StateT.wp_apply_eq` gives the value of `wp x post eposts` at a state `s` as the weakest
+precondition of `x.run s`. For a handler `h` into `StateT σ m`, `OpSpec.ofHandler h` therefore
+specifies a call at `a` from state `s` by the weakest precondition of `(h a).run s`. Under an
+expectation reading of `m`, it integrates the continuation against the joint law of the answer and
+the next state, which depends on `s`. For a lazily sampled random oracle, the state is the cache.
+Core's reading of `StateT σ m` is exact when the interpretation of `m` is
+(`ExactWPMonad.instStateT`), and then `wpFold_ofHandler_eq_wp_liftM` applies to it. -/
+
+section Stateful
+
+variable {m : Type uB → Type w} [Monad m] {σ : Type uB} {l : Type v} [CompleteLattice l]
+  [WPMonad m l EStack⟨⟩] [ExactWPMonad m l EStack⟨⟩] {α : Type uB}
+
+/-- **The stateful reading.** Let the interpretation of the base monad be exact. Then the weakest
+precondition of a program run from `s` through a stateful handler is the fold of the handler's spec
+at `s`, under core's `StateT` reading. `OpSpec.ofHandler_apply` and `StateT.wp_apply_eq`
+compute that spec at a call from a state.
+
+`wpFold_run_liftM_le` is an inequality of the same shape over a free base monad and any preorder.
+When the base monad has the reading `OpSpec.toWPMonad Ψ` of its spec `Ψ`, the hypothesis of that
+theorem bounds `OpSpec.ofHandler h` from above. -/
+theorem wp_run_liftM_eq_wpFold (h : Handler.Stateful m σ P) (x : FreeM P α)
+    (post : α → σ → l) (s : σ) :
+    wp ((x.liftM h).run s) (fun z => post z.1 z.2) Lean.Order.bot =
+      wpFold (OpSpec.ofHandler h) x post s := by
+  rw [wpFold_ofHandler_eq_wp_liftM, StateT.wp_apply_eq]
+
+end Stateful
 
 /-! ## Support of the interpreted program
 
