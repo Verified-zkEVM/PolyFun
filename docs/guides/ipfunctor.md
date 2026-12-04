@@ -515,6 +515,14 @@ and proves `denote_rename`, `denote_subst`, and `denote_substOne` once for every
 constructor algebra. Algebras receive argument meanings as functions of new bound
 values, so entering a binder does not execute its body.
 
+[`Scoped.Relative`](../../PolyFun/IPFunctor/Scoped/Relative.lean) states terms as a relative
+monad in the sense of `CategoryTheory.RelativeMonad`. Contexts with renamings form the category
+`ScopedContext S`, and the functor `ScopedContext.vars` sends a context to its family of
+variables. The unit is `Term.var`, and the extension of a substitution, a morphism from the
+variables of `Γ` to the terms over `Δ` (`substEquiv`), is `Term.subst`. The relative monad laws
+are `subst_id`, `subst_var` and `subst_subst`. The functor that the relative monad induces on
+contexts is renaming, by `Term.rename_eq_subst`.
+
 A context `Ξ ++ Γ` has two blocks of positions. `x.weakenMany Ξ` moves a variable of `Γ` past
 the block `Ξ`, and `x.appendLeft Γ` keeps a variable of `Ξ` at its position in front of `Γ`.
 Reading `Env.append ξ η` through them gives `η` and `ξ` (`Env.rename_weakenMany_append`,
