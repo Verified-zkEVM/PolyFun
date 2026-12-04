@@ -12,10 +12,29 @@ public import PolyFun.PFunctor.PatternRunsOnMatter.Dynamical
 /-!
 # Pattern-runs-on-matter results as interaction trees
 
-Pattern-runs-on-matter preserves the finite free-program structure. This file
-exposes its synchronized output at the general ITree boundary without
-changing the finite operational semantics or discarding the reached state at
-leaves.
+Running a finite pattern on a dynamical system (`PFunctor.DynSystem.runPattern`, in
+`PolyFun/PFunctor/PatternRunsOnMatter/Dynamical.lean`) steps a finite program over `P` and a
+`Q`-system together. At each query the program's operation is paired with the position the system
+exposes, and the two answers select the next program node and the next system state. The result
+is a finite program over `P ⊗ Q` whose leaves carry the program's result and the reached state.
+This file embeds that result as an interaction tree, without changing the finite operational
+semantics or discarding the reached state at leaves. The name follows Libkind and Spivak
+[LS25], where finite patterns run on the matter of a cofree comonad.
+
+## Main definitions
+
+* `PFunctor.DynSystem.runPatternITree`: the run of a finite pattern on a dynamical system, as an
+  interaction tree over `P ⊗ Q` without silent steps.
+
+## Main statements
+
+* `PFunctor.DynSystem.runPatternITree_liftBind`: one step pairs the pattern operation with the
+  exposed system position.
+* `PFunctor.DynSystem.runPatternITree_isFinite`: the tree is the embedding of a finite program.
+
+## References
+
+Libkind and Spivak [LS25]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

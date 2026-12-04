@@ -22,6 +22,23 @@ The two sufficient conditions behind Niu–Spivak Props 5.18 and 5.21:
 Both lemmas hold for lenses between polynomials in independent universes. The converses, which
 make these conditions characterize the monomorphisms and epimorphisms of `LensCat`, are in
 `PolyFun/PFunctor/Category/MonoEpi.lean`.
+
+## Main definitions
+
+* `PFunctor.Lens.fiberJoint`: the joint fibre map of a lens at a target position.
+
+## Main statements
+
+* `PFunctor.Lens.mapObj_injective`: a lens with injective positions and surjective direction
+  maps acts injectively on every `P.Obj X`.
+* `PFunctor.Lens.cancel_left` cancels a lens with injective positions and surjective direction
+  maps on the left.
+* `PFunctor.Lens.cancel_right`: a lens with surjective positions and injective joint fibre maps
+  cancels on the right.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

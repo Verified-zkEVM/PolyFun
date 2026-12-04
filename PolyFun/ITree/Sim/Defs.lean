@@ -8,25 +8,36 @@ module
 public import PolyFun.ITree.Construct
 public import PolyFun.ITree.Handler
 
-/-! # ITree simulation operators
+/-! # Simulation operators on interaction trees
 
-`ITree.simulate` interprets every event of the source spec via a `Handler`
-to produce an interaction tree over the target spec. `ITree.mapSpec`
-specialises this to event-renaming via a `PFunctor.Lens`, performing a pure
-relabelling without inserting any extra silent steps or queries.
+`ITree.simulate h t` runs a tree `t` over the source events `E` as a tree over the target events
+`F`, replacing each event by the program that the handler `h` gives for it. `ITree.mapSpec`
+specializes this to event renaming along a `PFunctor.Lens`. It relabels the events without
+inserting any extra silent steps or queries. Both operators allow the source positions, source
+directions, target positions, target directions and return values to live in independent
+universes.
 
-Both operators permit the source positions, source directions, target
-positions, target directions, and return values to inhabit independent
-universes. `Handler.comp` composes two handlers by simulating the output of
-the first through the second.
+## Main definitions
 
-The shape of `simulate` mirrors Rocq's `interp` (`Core/Subevent.v`): we run
-the source ITree, replacing every `query a c` with `bind (h a) c`, every
-`step c` with `step (... continue ...)`, and every `pure r` with `pure r`.
-The recursion is encoded with `iter`, leveraging the fact that the iteration
-combinator already inserts a productive silent step at each loop step (so
-`simulate` is automatically productive even if the source ITree spends a
-long stretch in `query` nodes).
+* `ITree.simulate`: runs a tree through a handler (Rocq `interp`).
+* `ITree.Handler.comp`: composes two handlers by simulating the output of the first through the
+  second.
+* `ITree.mapSpec`: renames every event of a tree along a lens (Rocq `translate`).
+
+## Implementation notes
+
+`ITree.simulate` uses `ITree.iter` from `PolyFun/ITree/Basic.lean`. A source leaf returns its
+value immediately. A source silent step continues the simulation after one silent step. At a
+query `query a c`, the interpreter runs `h a`. When the handler returns an answer `b`, one
+silent step guards the simulation of `c b`. These guards keep the simulation productive even
+through a long sequence of source queries.
+
+`ITree.mapSpec` is defined directly by `ITree.corec` instead of through `ITree.simulate`, which
+avoids the silent steps that `ITree.iter` would add.
+
+## References
+
+The Rocq Interaction Trees library defines `interp` and `translate` in `Interp/Interp.v`.
 -/
 
 @[expose] public section

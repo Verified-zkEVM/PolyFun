@@ -55,6 +55,20 @@ example :
 example : denote (FreeM.map Prod.fst twoFlips) = (denote twoFlips).map Prod.fst :=
   denote_map_of_discrete twoFlips Prod.fst
 
+/-- Measuring only path length suffices to recover the query-count measure. -/
+example (program : FreeM Coin Bool) :
+    let _ := MeasurableSpace.comap (Path.length program) inferInstance
+    (pathMeasure program).map (Path.length program) = queryCountMeasure program := by
+  intro pathSpace
+  exact map_length_pathMeasure_of_measurable program (Measurable.of_comap_le le_rfl)
+
+/-- Measuring only the returned bit suffices to recover the output measure. -/
+example (program : FreeM Coin Bool) :
+    let _ := MeasurableSpace.comap (output program) inferInstance
+    (pathMeasure program).map (output program) = denote program := by
+  intro pathSpace
+  exact map_output_pathMeasure_of_measurable program (Measurable.of_comap_le le_rfl)
+
 /-- A kernel handler that answers with a fair coin and counts the calls in its state. -/
 noncomputable def countingCoin : KernelHandler Coin ℕ := fun _ =>
   Kernel.ofFunOfCountable fun n => (uniformOn Set.univ : Measure Bool).map fun b => (b, n + 1)

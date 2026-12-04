@@ -14,16 +14,36 @@ import Mathlib.Data.Fintype.EquivFin
 /-!
 # Enumerating finite partitions by their number of parts
 
-Insert the next element into one of the occupied parts or start a fresh part. This gives one
-code for each partition of `Fin n` into `k` parts. The public enumeration returns Mathlib
-finpartitions and has length the Stirling number of the second kind.
+This file lists the partitions of `Fin n` into exactly `k` nonempty parts, each once. A code
+builds a partition one element at a time: each added element joins one of the occupied parts or
+starts a fresh part. Each partition has exactly one code. The enumeration returns Mathlib
+finpartitions of `Finset.univ` and has length the Stirling number of the second kind.
+
+## Main definitions
+
+* `Finpartition.Code`: a code for a partition of `n` elements into `k` parts.
+* `Finpartition.Code.signal`: the part of each element, as a label in `Fin k`.
+* `Finpartition.Code.all`: the list of all codes for `n` elements and `k` parts.
+* `Finpartition.Code.toFinpartition`: the finpartition that a code describes.
+* `Finpartition.allWithCard`: the finpartitions of `Fin n` into exactly `k` parts.
+
+## Main statements
+
+* `Finpartition.Code.exists_toFinpartition`, `Finpartition.Code.toFinpartition_injective`:
+  every finpartition has a code, and distinct codes with the same number of parts give
+  distinct finpartitions.
+* `Finpartition.mem_allWithCard_iff`, `Finpartition.nodup_allWithCard`: `allWithCard n k`
+  lists the finpartitions with `k` parts, each once.
+* `Finpartition.length_allWithCard`, `Finpartition.card_subtype_card_parts`: there are
+  `Nat.stirlingSecond n k` of them.
 -/
 
 public section
 
 namespace Finpartition
 
-/-- Insert each element into an existing block or put it in the unique new block. -/
+/-- A code for a partition of `n` elements into `k` blocks, built one element at a time: each
+added element joins one of the blocks so far or starts a fresh block. -/
 inductive Code : Nat → Nat → Type where
   /-- The empty set has no blocks. -/
   | empty : Code 0 0
@@ -34,7 +54,9 @@ inductive Code : Nat → Nat → Type where
 
 namespace Code
 
-/-- The element inserted last is indexed by zero. A fresh block is likewise indexed by zero. -/
+/-- The block of each element, as a label in `Fin k`. The element inserted last is element `0`.
+A fresh block gets label `0`, and the labels of the earlier blocks move up by one. An element
+that joins an existing block takes that block's label, and no labels move. -/
 @[expose] def signal {n k : Nat} : Code n k → Fin n → Fin k
   | .empty => Fin.elim0
   | .join p i => Fin.cons i p.signal

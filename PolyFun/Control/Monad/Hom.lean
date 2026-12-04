@@ -8,70 +8,53 @@ module
 public import Mathlib.Control.Monad.Basic
 
 /-!
-# Morphisms Between Monads
+# Morphisms between monads
 
-A morphism of monads is a family `m α → n α`, natural in `α`, preserving `pure`
-and `bind`.  There are two useful presentations, and this file is deliberate
-about which one it owns.
+A morphism of monads `m →ᵐ n` is a family of maps `m α → n α` that preserves `pure` and `bind`.
+This file defines it as a structure, `MonadHom`. Between lawful monads, its map is natural
+in the result type (`MonadHom.mmap_map`). A morphism is then data: a caller chooses it,
+passes it as an argument, composes it with others and maps it through a monad transformer. Some
+morphisms are canonical for the pair `(m, n)`, and instance search should find them. These belong
+instead to core's lifting classes: `MonadLift` / `MonadLiftT` supply the map and
+`LawfulMonadLift` / `LawfulMonadLiftT` (`Init/Control/Lawful/MonadLift/`) supply the same two
+laws. `MonadHom.ofLift` turns a lawful lift into a `MonadHom`.
 
-## Unbundled: Lean core
+## Main definitions
 
-When the morphism is *canonical* for the pair `(m, n)` and should be found by
-instance search, it belongs to core's lifting hierarchy: `MonadLift` /
-`MonadLiftT` supply the map and `LawfulMonadLift` / `LawfulMonadLiftT`
-(`Init/Control/Lawful/MonadLift/`) supply exactly the two laws above.  Core
-carries instances for the standard transformer stack and a `liftM_*` simp set,
-so nothing of that shape should be re-derived here.
+- `NatHom`: a family of maps `m α → n α`, with no laws and no naturality condition.
+- `MonadHom`: a family of maps that preserves `pure` and `bind`, written `m →ᵐ n`.
+- `MonadHom.ofLift`: the morphism given by a lawful monad lift.
+- `MonadHom.id` and `MonadHom.comp`: identity and composition, written `G ∘ᵐ F`.
+- `MonadHom.pure`: the embedding of `Id` into a lawful monad by `pure`.
+- `StateT.mapHom`, `ReaderT.mapHom`, `OptionT.mapHom`, `ExceptT.mapHom`: a morphism
+  `m →ᵐ n` mapped through a monad transformer.
 
-## Bundled: this file
+## Main statements
 
-When the morphism is *data* — chosen at the call site, passed around, composed,
-or mapped over — instance search is the wrong mechanism and a first-class arrow
-is needed.  Core has no bundled form, so `MonadHom` (notation `m →ᵐ n`) is that
-arrow, with `MonadHom.comp` (`∘ᵐ`), `MonadHom.id`, and `StateT.mapHom` for
-transporting one along a transformer.  `NatHom` is the underlying natural
-transformation without the laws; `PFunctor.FreeM.liftMHom'` consumes it
-directly.
+- `MonadHom.mmap_bind`: a morphism commutes with `bind`.
+- `MonadHom.mmap_map`: between lawful monads, a morphism commutes with `<$>`.
 
-`MonadHom.ofLift` is the bridge: any lawful lift induces a bundled morphism.
-There is deliberately no converse instance — turning an arbitrary `MonadHom`
-into a `MonadLift` would make instance search pick between morphisms that are
-genuinely different maps.
+## Implementation notes
 
-## Why there is no `PureHom` / `BindHom` hierarchy
+Core has instances of the lifting classes for the standard transformers and a `liftM_*` simp
+set. This file does not restate them. There is no instance that turns a `MonadHom` into a
+`MonadLift`: instance search would then choose between morphisms that are different maps.
 
-Mathlib splits `OneHom` from `MulHom` (and `ZeroHom` from `AddHom`) because those
-component morphisms are useful independently, and because many richer morphism
-types share their laws through the corresponding `HomClass` hierarchy.  The
-old sketches in this file proposed the analogous `PureHom`, `BindHom`, and
-`MonadHomClass`, but PolyFun, VCVio, and ArkLib have no consumer of either
-partial morphism.  A `PureHom` would only preserve a pointing; a `BindHom`
-would only become meaningful after choosing laws for a non-unital semimonad.
-Neither abstraction exists in this stack.
+`MonadHom` is one structure that carries both the `pure` law and the `bind` law. There is no
+`PureHom` / `BindHom` split in the style of Mathlib's `OneHom` / `MulHom`, and no
+`MonadHomClass`. A `PureHom` would only preserve a pointing, and a `BindHom` would need laws
+for a non-unital semimonad. Core's `LawfulMonadLift` also packages the `pure` and `bind` laws
+together, and Mathlib's `CategoryTheory.MonadHom` packages compatibility with both the unit and
+the multiplication. Batteries' `LawfulAlternativeLift` states its laws alongside a monad lift
+rather than splitting the two monad laws. There is no `FunLike` instance either: a family
+`(α : Type u) → FunLike F (m α) (n α)` would not give one function-like view of the whole
+polymorphic family. PolyFun defines no structure for monad equivalences: two inverse
+`MonadHom`s express one.
 
-The neighbouring upstream APIs make the same atomic choice.  Lean v4.34's
-`LawfulMonadLift(T)` packages the `pure` and `bind` laws together, and mathlib's
-categorical `MonadHom` packages compatibility with both the unit and
-multiplication.  Batteries adds orthogonal preservation laws, such as
-`LawfulAlternativeLift`, alongside a monad lift rather than splitting its two
-monad laws.
-
-A family-aware analogue of `FunLike` may become worthwhile once multiple
-bundled morphism types need common lemmas.  The previous
-`(α : Type u) → FunLike F (m α) (n α)` sketch did not provide one coherent
-function-like view of the whole polymorphic family, and there is only one such
-arrow type today.  The decision is therefore to keep `MonadHom` atomic and not
-add speculative component structures or hom classes.  A real pointed-functor,
-semimonad, or second bundled-morphism consumer should reopen that decision and
-arrive with the corresponding laws and generic tests.
-
-The unused `MonadEquiv` module is omitted for the same reason.  If a consumer
-needs monad equivalences, the minimal design is two inverse `MonadHom`s, not a
-parallel hierarchy of unused `PureEquiv` and `BindEquiv` structures.
-
-Mathlib's `CategoryTheory.MonadHom` is a third presentation, at restricted
-universes and in the categorical idiom; the `Type`-level form here is what the
-free-monad and interaction layers actually consume.
+Mathlib's `CategoryTheory.MonadHom` is a morphism between categorical monads on a fixed
+category. Here `MonadHom` allows monads with different output universes. The free-monad and
+interaction APIs can use these polymorphic maps. For example, `PFunctor.FreeM.liftMHom'` in
+`PolyFun/PFunctor/Free/Basic.lean` takes the underlying `NatHom` directly.
 -/
 
 @[expose] public section
@@ -81,7 +64,8 @@ universe u v w x y
 variable {m : Type u → Type v} {n : Type u → Type w}
 
 /-- A `NatHom m n` for two functors `m` and `n` is a map `m α → n α` for each possible type `α`.
-This is exactly an element of the category `m ⟶ n`, but that has more restricted universes -/
+It carries no naturality condition: it is a family of maps rather than a morphism `m ⟶ n` of
+the functor category. -/
 structure NatHom (m : Type u → Type v) (n : Type u → Type w) where
   /-- The underlying family of maps `m α → n α`, one for each type `α`. -/
   toFun : (α : Type u) → m α → n α
@@ -94,7 +78,9 @@ instance : CoeFun (NatHom m n) (fun _f => {α : Type u} → m α → n α) where
 it respects the `bind` and `pure` operations in the underlying monad. -/
 @[ext] structure MonadHom (m : Type u → Type v) [Pure m] [Bind m]
     (n : Type u → Type w) [Pure n] [Bind n] extends NatHom m n where
+  /-- The map sends `pure x` to `pure x`. -/
   toFun_pure' {α} (x : α) : toFun α (pure x) = pure x
+  /-- The map preserves bind, applying the map to `x` and to each computation `y a`. -/
   toFun_bind' {α β} (x : m α) (y : α → m β) :
     toFun β (x >>= y) = toFun α x >>= fun x => toFun β (y x)
 
@@ -124,10 +110,12 @@ type are equal. -/
 @[grind =] lemma mmap_pure (F : m →ᵐ n) (x : α) : F (pure x) = pure x :=
   F.toFun_pure' x
 
+/-- A monad morphism commutes with `bind`: `F (mx >>= my)` is `F mx >>= fun x => F (my x)`. -/
 @[grind =] lemma mmap_bind (F : m →ᵐ n) (mx : m α) (my : α → m β) :
     F (mx >>= my) = F mx >>= fun x => F (my x) :=
   F.toFun_bind' mx my
 
+/-- Between lawful monads, a monad morphism commutes with `<$>`. -/
 @[simp, grind =] lemma mmap_map [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n) (x : m α) (g : α → β) :
     F (g <$> x) = g <$> F x := by simp [monad_norm]
 
@@ -207,12 +195,11 @@ namespace StateT
 
 variable {m : Type u → Type v} {n : Type u → Type w} [Monad m] [Monad n] {σ α : Type u}
 
-/-- `StateT σ` is functorial on monad morphisms: a monad morphism `φ : m →ᵐ n` lifts to a monad
-morphism `StateT σ m →ᵐ StateT σ n`, acting on the underlying state-run and threading the state
-unchanged. This transports the naturality of a fold (for example,
-`FreeM.liftM_natural`) through a *stateful*
-handler — the form a `StateT`-threaded semantic morphism (such as an evaluation-distribution map)
-needs. -/
+/-- `StateT σ` maps a monad morphism `φ : m →ᵐ n` to a morphism `StateT σ m →ᵐ StateT σ n`.
+From each initial state `s` it applies `φ` to `x.run s`, the run in `m` that returns the result
+and the final state. With it, a naturality law of a fold, such as `PFunctor.FreeM.liftM_natural`,
+applies to a handler that threads state through `StateT σ`. For example, the target morphism
+can interpret the underlying run as an output distribution. -/
 def mapHom (φ : m →ᵐ n) : StateT σ m →ᵐ StateT σ n where
   toFun _ x := StateT.mk fun s => φ (x.run s)
   toFun_pure' a := by ext s; simp

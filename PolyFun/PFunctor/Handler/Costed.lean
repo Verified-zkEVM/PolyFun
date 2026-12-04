@@ -21,8 +21,8 @@ layers, and every call at `a` is implemented within `E (c a)` (`Handler.Costed`)
   original's cost (`Costed.cost_liftM_le`).
 * Costed handlers compose, composing their exchanges (`Costed.comp`), and the identity
   handler is certified by the identity exchange (`Costed.id`). Certificates therefore chain
-  along the cross-layer links of a cost argument: a specification implemented by an algorithm,
-  the algorithm compiled to instructions, and so on.
+  through the layers of a cost argument: a specification implemented by an algorithm, the
+  algorithm compiled to instructions, and so on.
 * A reduction runs a setup program, then the source program through a costed handler, then a
   finishing program; the handler and the finishing program may use the setup's result, such as
   keys or tables. Its bound is affine in the source budget, `setupCost + E B + finishCost`
@@ -32,6 +32,24 @@ The exchange is monotone and additive, so it handles changes of unit (one hash i
 compressions), changes of cost type (per-kind counts to weighted totals) and the identity. Costs
 that are not additive across a layer, such as a cache answering repeated calls, are handled by the
 amortized transfer of `PolyFun.PFunctor.Handler.Charge`.
+
+## Main definitions
+
+* `PFunctor.Handler.Costed`: a free handler with an exchange of prices under which each call is
+  implemented within its exchanged price.
+* `PFunctor.Handler.Costed.id`, `PFunctor.Handler.Costed.comp`: the identity costed handler and
+  the composite of two costed handlers.
+* `PFunctor.Handler.CostedReduction`: a setup program, a costed handler and a finishing program,
+  each with a budget.
+* `PFunctor.Handler.CostedReduction.run`: the reduced program.
+* `PFunctor.Handler.CostedReduction.bound`: the affine bound `setupCost + E B + finishCost`.
+
+## Main statements
+
+* `PFunctor.Handler.Costed.transfer`: a program within `B` is simulated within `E B`.
+* `PFunctor.Handler.Costed.cost_liftM_le`: the value form of the transfer.
+* `PFunctor.Handler.CostedReduction.run_isChargeBound`: a source program within `B` reduces to a
+  target program within the reduction's bound.
 -/
 
 @[expose] public section
@@ -81,6 +99,7 @@ def comp [AddLeftMono ω''] [AddRightMono ω''] {Q : PFunctor.{uA₂, uB}} {c : 
     rw [map_zero] at h
     exact h.liftM g.handler g.certificate
 
+/-- The exchange of a composite is the composite of the exchanges. -/
 @[simp]
 theorem comp_exchange [AddLeftMono ω''] [AddRightMono ω''] {Q : PFunctor.{uA₂, uB}} {c : P.A → ω}
     {d : Q.A → ω'} {e : R.A → ω''}
@@ -143,7 +162,9 @@ structure CostedReduction (P : PFunctor.{uA, uB}) (Q : PFunctor.{uA₂, uB₂}) 
   setupCost : ω'
   /-- The budget of `finish`, uniform in the setup and source results. -/
   finishCost : ω'
+  /-- `setup` stays within `setupCost`. -/
   setup_le : setup.IsChargeBound d setupCost
+  /-- `finish` stays within `finishCost` for every setup result and source output. -/
   finish_le : ∀ k a, (finish k a).IsChargeBound d finishCost
 
 namespace CostedReduction
@@ -163,6 +184,7 @@ def bound (r : CostedReduction P Q c d σ α β) (B : ω) : ω' :=
   r.setupCost + r.exchange B + r.finishCost
 
 omit [CanonicallyOrderedAdd ω'] in
+/-- The reduction's bound is monotone in the source budget. -/
 theorem bound_mono (r : CostedReduction P Q c d σ α β) : Monotone r.bound :=
   fun _ _ h => add_le_add (add_le_add le_rfl (r.exchange.monotone' h)) le_rfl
 

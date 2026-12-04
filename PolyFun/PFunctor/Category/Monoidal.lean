@@ -30,11 +30,31 @@ structure gets its own carrier, a one-field structure over `PFunctor` as in
   universe pair `{max u v, v}`, a monoidal category (§6.3). This universe pair is closed under
   `◃` and contains the counit target `y.{max uA uB, uB}` of a `PFunctor.Comonoid`.
 
-Every coherence field of the `⊗` and `◃` structures is a lemma of `PFunctor/Lens/Coherence.lean`
-and holds definitionally. `LensCat.Iso.mk`, `TensorCat.Iso.mk` and `CompCat.Iso.mk` turn lens
+Every coherence field of the `⊗` and `◃` structures holds by `rfl`. The naturality, pentagon,
+triangle and hexagon laws are also stated as named lemmas in `PFunctor/Lens/Coherence.lean` and
+`PFunctor/Lens/Basic.lean`. `LensCat.Iso.mk`, `TensorCat.Iso.mk` and `CompCat.Iso.mk` turn lens
 equivalences `≃ₗ` into isomorphisms, and `Iso.toLensEquiv` inverts each of them definitionally
 (`lensEquivEquivIso`). These carriers fix one universe pair, while `≃ₗ` relates polynomials in
 independent universes, so the lens equivalence stays the general notion of isomorphism.
+
+## Main definitions
+
+* `PFunctor.TensorCat`, `PFunctor.CompCat`: the carriers for the parallel and the composition
+  products.
+* `PFunctor.LensCat.prodFan`, `PFunctor.LensCat.prodFanIsLimit`: `P * Q` with its projections is
+  a product in `LensCat`.
+* `PFunctor.LensCat.lensEquivEquivIso`, `PFunctor.TensorCat.lensEquivEquivIso`,
+  `PFunctor.CompCat.lensEquivEquivIso`: isomorphisms in each carrier are lens equivalences.
+* `PFunctor.LensCat.instCartesianMonoidalCategory`: the cartesian monoidal structure on
+  `LensCat`.
+* `PFunctor.TensorCat.instSymmetricCategory`, `PFunctor.TensorCat.instMonoidalClosed`: the
+  symmetric monoidal structure of `⊗` and its internal hom. The internal hom is given only
+  for polynomials whose positions and directions share one universe.
+* `PFunctor.CompCat.instMonoidalCategory`: the monoidal structure of `◃`.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -106,6 +126,8 @@ structure TensorCat : Type max (uA + 1) (uB + 1) where
 
 namespace TensorCat
 
+/-- The category structure on `TensorCat`: the same lenses, identities and composition as
+`LensCat`. -/
 instance instCategory : Category TensorCat.{uA, uB} where
   Hom P Q := Lens P.toPFunctor Q.toPFunctor
   id P := Lens.id P.toPFunctor
@@ -216,6 +238,8 @@ structure CompCat : Type (max u v + 1) where
 
 namespace CompCat
 
+/-- The category structure on `CompCat`: the same lenses, identities and composition as
+`LensCat`. -/
 instance instCategory : Category CompCat.{u, v} where
   Hom P Q := Lens P.toPFunctor Q.toPFunctor
   id P := Lens.id P.toPFunctor

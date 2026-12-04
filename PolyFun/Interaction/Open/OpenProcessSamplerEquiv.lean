@@ -18,10 +18,10 @@ uses delay matching. This module defines a strong one-step strengthening that
 retains sampled-path effects, relative to an abstract relation family on
 `m`-computations.
 
-`MonadRelFamily m` axiomatizes what a downstream semantics must supply: a
+`MonadRelFamily m` axiomatizes what a semantics for `m` must supply: a
 per-type equivalence on `m`-computations respecting `map` and one-sided
 `bind`. `MonadRelFamily.eq` preserves exact computations and
-`MonadRelFamily.top` forgets sampler effects. A downstream relation may instead
+`MonadRelFamily.top` forgets sampler effects. Another relation may instead
 compare denotations (for example measure-valued semantics), provided it proves
 the same congruence laws. `MonadRelFamily.IsBindCongr` adds congruence in
 the continuation of `bind`, as needed when interleaving equivalent components.
@@ -30,17 +30,36 @@ the continuation of `bind`, as needed when interleaving equivalent components.
 states carry a bijection of complete step paths preserving silence, boundary
 traces, and successor relatedness, and relating the whole-step sampled path
 computations through `R`.  This is deliberately stronger than the delay
-matching of `OpenProcessActivationEquiv` — the structural reassociation
-witnesses behind the factorization laws are one-to-one, so nothing weaker is
-needed, and the strength is what lets sampled paths be compared step by step.
+matching of `OpenProcessActivationEquiv`. The structural reassociation
+witnesses behind the factorization laws are one-to-one, and nothing weaker is
+needed; the strength is what lets sampled paths be compared step by step.
 `OpenProcessSamplerEquiv.toActivationEquiv` forgets back down.
 
 Scheduler-transport facts (which concrete `R`-relations hold between
 reassociated scheduler draws) are deliberately *hypotheses* of the
 sampler-aware factorization theorems, not theorems of this module: a single
 shared scheduler does not preserve per-step scheduling distributions across
-reassociation, so the transport facts genuinely depend on the downstream
+reassociation, and the transport facts genuinely depend on the chosen
 observation.  See the instantiation gates in `docs/guides/open-systems.md`.
+
+## Main definitions
+
+* `Interaction.Open.MonadRelFamily`: a per-type equivalence on `m`-computations respecting
+  `map` and one-sided `bind`.
+* `Interaction.Open.MonadRelFamily.IsBindCongr`: congruence in the continuation of `bind`.
+* `Interaction.Open.IsSamplerBisimulation`: a strong sampler bisimulation between open
+  processes on a common boundary.
+* `Interaction.Open.OpenProcessSamplerEquiv`: a sampler bisimulation whose relation is total
+  on both state spaces.
+
+## Main statements
+
+* `Interaction.Open.OpenProcessSamplerEquiv.refl`,
+  `Interaction.Open.OpenProcessSamplerEquiv.symm`,
+  `Interaction.Open.OpenProcessSamplerEquiv.trans`: sampler equivalence is an equivalence
+  relation.
+* `Interaction.Open.OpenProcessSamplerEquiv.toActivationEquiv`: sampler equivalence refines
+  activation equivalence.
 -/
 
 public section
@@ -53,7 +72,7 @@ namespace Open
 /-! ## Relation families on the sampling monad -/
 
 /-- A per-type equivalence on `m`-computations respecting `map` and one-sided
-`bind`: the interface a downstream semantics supplies to compare sampler
+`bind`: the interface a semantics for `m` supplies to compare sampler
 effects.  Equality of any monad-morphism image satisfies every field. -/
 structure MonadRelFamily (m : Type w → Type w') [Monad m] where
   /-- The relation at each result type. -/
@@ -116,7 +135,7 @@ theorem MonadRelFamily.top_rel {m : Type w → Type w'} [Monad m]
 computation against pointwise related continuations gives related results.
 Together with `MonadRelFamily.bind_congr` this makes the family a congruence
 for `bind`. Equality and the everything-relation satisfy it. A relation comparing
-downstream denotations must prove this continuation law separately. -/
+denotations must prove this continuation law separately. -/
 class MonadRelFamily.IsBindCongr {m : Type w → Type w'} [Monad m]
     (R : MonadRelFamily m) : Prop where
   /-- Binding against pointwise related continuations preserves the relation. -/

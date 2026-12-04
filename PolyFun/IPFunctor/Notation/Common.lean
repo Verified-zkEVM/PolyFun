@@ -13,9 +13,14 @@ meta import Lean.Parser.Do
 /-!
 # Shared indexed `do`-notation elaboration
 
-This module owns the syntax-independent part of the custom `doLetArrow`
-elaborators used by `IPFunctor.FreeM` and `IPFunctor.FreeM₂`. Each notation
-module still supplies its own monad detector and bind builder.
+This module contains the syntax-independent part of the custom `doLetArrow`
+elaborators for `IPFunctor.FreeM` and `IPFunctor.FreeM₂`. Each notation
+module supplies its own monad detector and bind builder.
+
+## Main definitions
+
+* `IPFunctor.DoNotation.elabLetArrow`: elaborates `let x ← e`, `let x : T ← e` and
+  `let _ ← e` for any monad that the given detector accepts.
 -/
 
 @[expose] public section

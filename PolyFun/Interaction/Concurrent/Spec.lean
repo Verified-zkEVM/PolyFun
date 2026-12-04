@@ -11,30 +11,25 @@ public import PolyFun.Interaction.Basic.TypeTree
 /-!
 # Concurrent interaction specifications
 
-This file introduces the minimal concurrent source syntax for the
-`Interaction` library.
+A concurrent specification `Interaction.Concurrent.Spec` describes the shape of a concurrent
+interaction as a continuation tree. It extends the sequential `Interaction.TypeTree` with one
+constructor, `par left right`, which puts two specifications in parallel. A frontier event can
+come from either side that has one. As in the sequential layer, the residual continuation
+represents the state without an external mutable store.
 
-The sequential `Interaction.TypeTree` is a continuation tree with one
-currently enabled move family at each node. This concurrent syntax keeps that
-continuation-first shape and adds exactly one new constructor:
+This file gives the syntax and its structural liveness test. The enabled events of a
+specification and the residual after one of them are defined in
+`PolyFun/Interaction/Concurrent/Frontier.lean`, finite traces in
+`PolyFun/Interaction/Concurrent/Trace.lean`, and independent events in
+`PolyFun/Interaction/Concurrent/Independence.lean`.
 
-* `par left right` — both `left` and `right` are concurrently live.
+## Main definitions
 
-The design is intentionally syntax-first and minimal.
-This file does **not** yet define:
-
-* the currently enabled frontier of a concurrent spec;
-* scheduler or adversary execution;
-* independence or true-concurrency refinements;
-* dynamic spawning;
-* or multiparty local observations of concurrent events.
-
-Those layers live in later modules such as `Concurrent/Frontier` and
-`Concurrent/Trace`.
-
-The guiding idea is the same as in the sequential layer:
-the "state" of a concurrent interaction is its current residual continuation,
-not an external mutable store.
+* `Interaction.Concurrent.Spec`: concurrent specifications built from `done`, sequential nodes
+  and binary `par`.
+* `Interaction.Concurrent.Spec.IsLive`: an atomic node remains at the frontier.
+* `Interaction.Concurrent.Spec.ofSequential`: a sequential `Interaction.TypeTree` as a
+  specification that uses no `par`.
 -/
 
 public section
@@ -50,15 +45,14 @@ continuation tree with binary structural parallelism.
 
 Constructors:
 
-* `done` — no further behavior.
-* `node Moves rest` — one currently enabled atomic move family, just as in the
-  sequential `Interaction.TypeTree`.
-* `par left right` — both `left` and `right` are concurrently live.
+* `done`: no further behavior.
+* `node Moves rest`: one enabled atomic move family, as in the sequential
+  `Interaction.TypeTree`.
+* `par left right`: either component can supply a frontier event when it has one.
 
-This is intentionally only a **source syntax** for concurrency.
-It says that residual behavior can be built from sequential nodes and parallel
-composition, but it does not yet commit to any particular execution semantics
-or equivalence laws.
+`Spec` is a source syntax only. It fixes no execution semantics and no equivalence laws.
+`Interaction.Concurrent.Front` and `Interaction.Concurrent.residual` give its execution by
+enabled events.
 -/
 inductive Spec : Type (u + 1) where
   | /-- Terminal concurrent interaction: no further events are enabled. -/
@@ -73,8 +67,8 @@ inductive Spec : Type (u + 1) where
 namespace Spec
 
 /--
-`isLive S` decides whether the concurrent spec `S` still exposes any enabled
-frontier event.
+`S.IsLive` holds when an atomic node remains at the frontier of `S`, even if
+its move type is empty.
 
 This is the structural liveness test for the concurrent source syntax:
 * `done` is not live;
@@ -83,13 +77,27 @@ This is the structural liveness test for the concurrent source syntax:
 
 Unlike syntactic equality with `.done`, this detects quiescent residuals such
 as `.par .done .done`, which expose no frontier events even though they are not
-literally the terminal constructor.
+literally the terminal constructor. Liveness is decidable
+(`Spec.instDecidablePredIsLive`).
 -/
 @[expose]
-def isLive : Concurrent.Spec → Bool
-  | .done => false
-  | .node _ _ => true
-  | .par left right => left.isLive || right.isLive
+def IsLive : Concurrent.Spec → Prop
+  | .done => False
+  | .node _ _ => True
+  | .par left right => left.IsLive ∨ right.IsLive
+
+/-- Liveness is decided by structural recursion on the spec. -/
+instance instDecidablePredIsLive : DecidablePred IsLive
+  | .done => .isFalse not_false
+  | .node _ _ => .isTrue trivial
+  | .par left right =>
+      haveI := instDecidablePredIsLive left
+      haveI := instDecidablePredIsLive right
+      inferInstanceAs (Decidable (left.IsLive ∨ right.IsLive))
+
+/-- The liveness test as a Boolean. -/
+@[expose, deprecated IsLive +typeChanged (since := "2026-12-01")]
+def isLive (S : Concurrent.Spec) : Bool := decide S.IsLive
 
 /--
 Embed a sequential `Interaction.TypeTree` into the concurrent syntax as the
@@ -111,16 +119,16 @@ theorem ofSequential_node (Moves : Type u) (rest : Moves → Interaction.TypeTre
     ofSequential (@PFunctor.FreeM.lift Interaction.TypeTree.basePFunctor Moves >>= rest) =
       .node Moves (fun x => ofSequential (rest x)) := rfl
 
-@[simp, grind =]
-theorem isLive_done : isLive .done = false := rfl
+@[simp, grind .]
+theorem not_isLive_done : ¬ IsLive .done := not_false
 
-@[simp, grind =]
+@[simp, grind .]
 theorem isLive_node (Moves : Type u) (rest : Moves → Concurrent.Spec) :
-    isLive (.node Moves rest) = true := rfl
+    IsLive (.node Moves rest) := trivial
 
 @[simp, grind =]
 theorem isLive_par (left right : Concurrent.Spec) :
-    isLive (.par left right) = (left.isLive || right.isLive) := rfl
+    IsLive (.par left right) ↔ left.IsLive ∨ right.IsLive := Iff.rfl
 
 end Spec
 end Concurrent

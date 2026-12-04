@@ -14,79 +14,57 @@ public import PolyFun.Interaction.Basic.TypeTree
 public import PolyFun.Interaction.Multiparty.Observation
 
 /-!
-# View modes: per-participant local-view shapes for multiparty interactions
+# View modes: per-participant local views for multiparty interactions
 
-This file introduces the smallest common local layer for multiparty
-interaction in the `Interaction` framework, on top of the kernel-form
-`Multiparty.Observation` algebra (`Multiparty/Observation.lean`).
+In a two-party protocol each participant either chooses the next move or receives the chosen
+move. In adversarial and multiparty protocols a participant may also observe nothing, or only a
+quotient or projection of the chosen move. For example, a party might learn that a message was
+delivered on a given channel without learning the payload. A `ViewMode X` records how one fixed
+participant sees the chosen move `x : X` at one node, and `ViewMode.Action` is the type of that
+participant's node object. This file builds on the observation kernels `Multiparty.Observation` of
+`PolyFun/Interaction/Multiparty/Observation.lean`.
 
-The current two-party layer distinguishes between:
-* the side that chooses the next move, and
-* the side that receives that chosen move.
+The definitions are local and minimal. They do not fix a global communication model: neither
+broadcast interaction, where one party chooses and all others observe, nor directed point-to-point
+interaction, where one party sends, one receives and the others are hidden or partly informed.
+Such models come from choosing node decorations and resolvers, as in
+`PolyFun/Interaction/Multiparty/Broadcast.lean` and `PolyFun/Interaction/Multiparty/Directed.lean`.
 
-For adversarial and multiparty interaction, this is still not the whole story.
-Besides:
-* choosing the move,
-* observing the full move, and
-* observing nothing at all,
+## Main definitions
 
-a participant may observe only a **quotient** or **projection** of the chosen
-move. For example, a party might learn that a message was delivered on a given
-channel without learning the payload itself.
+* `Interaction.Multiparty.ViewMode`: how one participant sees the move at a node: it picks the
+  move, observes it, sees nothing, or reacts to an observation of it.
+* `Interaction.Multiparty.ViewMode.Action`: the participant's node object for a view mode.
+* `Interaction.Multiparty.ViewMode.toObservation`: the observation kernel of a view mode, which
+  forgets the shape of the node object.
+* `Interaction.Multiparty.Observation.toViewMode`: an observation kernel as a view mode, through
+  the `react` constructor.
+* `Interaction.Multiparty.localSyntax`: the local syntax whose node objects are the `Action` of
+  the view mode at the node.
+* `Interaction.Multiparty.Strategy`: the whole-tree strategy of one participant, from any node
+  data and a map that resolves it to view modes.
 
-The definitions in this file are intentionally local and minimal.
+## Implementation notes
 
-* `ViewMode X` records how one fixed participant locally sees a chosen move
-  `x : X` at one node.
-* `ViewMode.Action` is the canonical local node shape associated to that view.
-* `ViewMode.toObservation` collapses a `ViewMode` into the maximally general
-  single-projection form `Multiparty.Observation`.
-* `Observation.toViewMode` lifts an arbitrary observation back into `ViewMode`
-  via the universal `.react` constructor.
-* `localSyntax` packages the four-mode `Action` shape as a `SyntaxOver`.
-* `Strategy` is the induced whole-tree local endpoint type, obtained from
-  arbitrary node-local metadata through `SyntaxOver.comap`.
+A `ViewMode` carries information along two independent axes:
 
-Crucially, this file does **not** commit to any particular global communication
-model. In particular, it does not choose between:
-* broadcast / public-path interaction, where one party chooses and all
-  others observe; or
-* directed point-to-point interaction, where one party sends, one party
-  receives, and the remaining parties are hidden or only partially informed.
+* an information axis: what the participant observes. A single projection `toObs : X → Obs`
+  together with its codomain `Obs`, that is an `Observation X`, captures it fully. Ordering by
+  informativeness gives a preorder with bottom `Observation.bot X` (no information) and top
+  `Observation.top X = ⟨X, id⟩` (full information). The order is defined in
+  `PolyFun/Interaction/Multiparty/Observation.lean`.
+* an operational axis: how the participant handles that observation in continuation-passing
+  style. It chooses the move (an effectful choice), waits for it (a function from `X`), or commits
+  in advance to a continuation for every move (a function into the continuations). The four
+  constructors `pick`, `observe`, `hidden` and `react` encode this, and each specializes `Action`
+  to a definitionally simpler type.
 
-Those models are recovered later by choosing different node decorations and
-different resolvers.
-
-## Two layers of observation: information lattice vs operational shape
-
-`ViewMode` carries information along **two orthogonal axes**:
-
-* an **information axis**: what observation does the participant make? This is
-  fully captured by a single projection `toObs : X → Obs` packaged with its
-  codomain `Obs`, i.e. by an `Observation X`. The induced ordering by
-  informativeness gives a lattice with bottom `Observation.bot X` (no
-  information) and top `Observation.top X = ⟨X, id⟩` (full information); see
-  `Multiparty/Observation.lean`.
-* an **operational axis**: how does the participant interact with that
-  observation in continuation passing? Does it choose the move (effectful
-  selection), wait for it (function-from-X), or commit to a uniform
-  continuation family in advance (function-into-Cont)? This is encoded in the
-  four constructors `pick`, `observe`, `hidden`, `react`, each of which
-  specializes `Action` to a definitionally simpler shape.
-
-### Why four constructors instead of two
-
-A more parsimonious presentation would split the two axes completely: a
-two-mode `pick | react Observation` `ViewMode`, with `observe` and `hidden`
-recovered as `react (Observation.top X)` and `react (Observation.bot X)`
-respectively. That presentation is informationally equivalent: `observe`
-*morally is* `react Observation.top` and `hidden` *morally is*
-`react Observation.bot`. They are precisely the two extremes of the
-information lattice on `X`.
-
-We deliberately keep all four constructors because the operational
-specializations are **not definitionally equal** to their universal
-react-form encodings. Compare:
+A smaller presentation would separate the two axes completely: a two-constructor
+`pick | react Observation`, with `observe` and `hidden` as `react (Observation.top X)` and
+`react (Observation.bot X)`. That presentation carries the same information, because `observe` and
+`hidden` are the two extremes of the information lattice on `X`. The file keeps all four
+constructors because the specialized node objects are not definitionally equal to their `react`
+encodings:
 
 ```text
 ViewMode.Action .observe m Cont   = (x : X) → m (Cont x)
@@ -97,40 +75,30 @@ Observation.Action ⟨PUnit, fun _ => unit⟩ m Cont
                 = (_ : PUnit) → m ((x : X) → unit = unit → Cont x)
 ```
 
-The specialized forms are the ones that example endpoint computations want
-to land on by `rfl`. Keeping `observe` and `hidden` as separate constructors
-preserves those `rfl` reductions while still exposing the universal
-`react`-form for genuinely arbitrary observations.
+Example endpoint computations reduce to the specialized forms by `rfl`. The four constructors are
+therefore the two operational extremes of the information lattice (`observe` is the top and
+`hidden` the bottom), one mode in which the participant chooses the move (`pick`, a dependent pair
+over `X`), and the universal mode for an arbitrary observation (`react`).
 
-So the four constructors should be read as the two operational extremes of
-the information lattice (`observe = top`, `hidden = bot`) plus one orthogonal
-authorship-of-shape mode (`pick`, the `Σ-of-X` shape) and one universal
-catch-all (`react`, the `Observation`-parameterized shape).
+This file does not record who authors a move. That is
+`Interaction.Concurrent.NodeAuthority.controllers : X → List Party`, which credits each possible
+move `x : X` with the parties, possibly several, that choose it. The choice between
+`ViewMode.pick` and `ViewMode.observe` is a decision about the node shape (an effectful dependent
+pair over `X`, or a function from `X`), not an attribution of authorship.
 
-This file does **not** carry authorship-of-move information; that lives in
-`Concurrent.NodeAuthority.controllers : X → List Party`, which credits each
-possible move `x : X` with the (possibly multiple) parties responsible for
-choosing it. In particular, the choice between `ViewMode.pick` and
-`ViewMode.observe` is a *node shape* decision (effectful Σ-of-X vs
-function-from-X), not the canonical authorship attribution.
+The file introduces no global multiparty protocol syntax: `Interaction.TypeTree` already captures
+the global branching structure. The multiparty layer only describes how one fixed participant sees
+each node of a type tree. `docs/guides/interaction.md` explains the design of the split between
+information and operational shape.
 
-## Literature
+## References
 
-The kernel form `Σ Obs : Type, X → Obs` (here `Multiparty.Observation`)
-arises in three independent traditions; see the docstring of
-`Multiparty/Observation.lean` for citations. The closest type-theoretic
-ancestor of the four-constructor operational shape is Hancock-Setzer
-"Interactive Programs in Dependent Type Theory", whose Command/Response
-interfaces with embedded observation modes mirror the
-`pick` / `observe` / `hidden` / `react` taxonomy.
-
-See `docs/agents/interaction.md` for the design rationale of the
-information-vs-operational split.
-
-Naming note: this file does not introduce a new global multiparty protocol
-syntax. The existing `Interaction.TypeTree` already captures the global branching
-structure. The multiparty layer only describes how one fixed participant
-locally sees each node of such a type tree.
+The kernel form `Σ Obs : Type, X → Obs` (here `Multiparty.Observation`) arises in three
+independent traditions; the module docstring of `PolyFun/Interaction/Multiparty/Observation.lean`
+gives the citations. The closest type-theoretic ancestor of the four-constructor operational shape
+is Hancock and Setzer [HS00], *Interactive Programs in Dependent Type Theory*, whose
+command/response interfaces with embedded observation modes mirror the `pick`, `observe`, `hidden`
+and `react` cases. See `REFERENCES.md`.
 -/
 
 public section
@@ -150,25 +118,25 @@ It answers the following question:
 > locally experience the actual chosen move `x : X` of that node?
 
 The possibilities are:
-* `pick` — this participant locally selects the next move (effectful
+* `pick`: this participant locally selects the next move (effectful
   Σ-of-X shape for `Action`);
-* `observe` — this participant is told the full chosen move and continues
+* `observe`: this participant is told the full chosen move and continues
   after seeing it (function-from-X shape for `Action`); informationally, this
   is the top of the observation lattice on `X`;
-* `hidden` — this participant is not told the chosen move at the node itself,
-  so any future behavior depending on that move must already be prepared
-  uniformly over all possible moves; informationally, this is the bottom of
+* `hidden`: this participant is not told the chosen move at the node itself.
+  Any future behavior depending on that move must therefore already be prepared
+  uniformly over all possible moves. Informationally, this is the bottom of
   the observation lattice;
-* `react k` — the participant is told only the observation `k.2 x : k.1`
+* `react k`: the participant is told only the observation `k.2 x : k.1`
   exposed by the universal kernel `k : Observation X`. This is the universal
   `Action`-shape and subsumes all observation patterns not captured by
   `observe`/`hidden`.
 
 These four constructors carry information along **two separate axes**:
-* **operational** — they pick out four definitionally distinct `Action`
+* **operational**: they pick out four definitionally distinct `Action`
   shapes (see `ViewMode.Action`), enabling `rfl` reductions for common
   patterns;
-* **observational** — they all collapse to a single observation kernel
+* **observational**: they all collapse to a single observation kernel
   `X → Obs` packaged with its codomain (see `ViewMode.toObservation`).
 
 Note that `observe` and `hidden` are operationally specialized cases of
@@ -254,7 +222,7 @@ Interpretation by cases:
   `o : Obs`; it must then effectfully provide continuations for every move
   whose observation agrees with `o`. This is the universal shape.
 
-This is the native multiparty analogue of `Interaction.Role.Action` from the
+This is the native multiparty analogue of `Interaction.TwoParty.Role.Action` from the
 two-party layer, extended by hidden and partial-observation cases.
 -/
 @[expose]
@@ -372,7 +340,7 @@ end Observation
 just one `ViewMode` of that node's move space.
 
 This is the direct multiparty local-view analogue of the two-party
-`RoleContext`.
+`Interaction.TwoParty.RoleContext`.
 More structured multiparty models usually decorate nodes by richer metadata
 and then project that metadata to `ViewMode` via `SyntaxOver.comap`.
 -/

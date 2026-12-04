@@ -9,34 +9,34 @@ public import PolyFun.ITree.Bisim.Equiv
 
 /-! # Algebraic laws for `bind` and `iter`
 
-The classical equational theory of interaction trees, lifted to Lean. All
-laws are stated either as strong bisimulations (`Bisim`, i.e. Lean
-equality of M-types) or weak bisimulations (`WeakBisim`).
+This file proves the equational theory of `ITree.bind` and `ITree.iter`, defined in
+`PolyFun/ITree/Basic.lean`. Each law is either a strong bisimulation (`ITree.Bisim`, that is, an
+equality of interaction trees) or a weak bisimulation (`ITree.WeakBisim` or
+`ITree.WeakBisimRel`, defined in `PolyFun/ITree/Bisim/Defs.lean`).
 
-The event-position and event-direction universes and every result type used by
-the named `bind`/`iter` laws are independent. `bind_weakBisimRel` exposes the
-fully relational theorem; `bind_weakBisim_cont` is its equality-specialized,
-one-sided corollary.
+The event-position and event-direction universes and every result type used by the named
+`bind`/`iter` laws are independent. `ITree.bind_weakBisimRel` is the fully relational
+congruence, and `ITree.bind_weakBisim_cont` is its one-sided corollary for equality on the
+result type.
 
 ## Main statements
 
-* `bind_pure_left`, `bind_pure_right`, `bind_assoc` — monad laws on
-  `ITree.bind`, as strong bisimulations (i.e. exact equalities on
-  `PFunctor.M`).
-* `instLawfulMonad` — packages those exact equalities for generic monadic
-  APIs; named `bind` remains available across different result universes.
-* `bind_step`, `bind_query` — `bind` distributes over a leading silent
-  step / visible query.
-* `iter_unfold` — the canonical fixed-point equation for `ITree.iter`,
-  matching the Rocq `unfold_iter` (`Core/ITreeDefinition.v`).
-* `iter_bind` — left-distributive interaction between `iter` and `bind`.
-* `step_weakBisim` — silent steps are absorbed by weak bisimulation
-  (`step t ≈ t`); the defining feature of `eutt`.
-* `bind_weakBisimRel` — two-sided relational bind congruence for different
-  source and target result types and universes.
-* `map_weakBisimRel` — relational congruence of `ITree.map`.
-* `bind_weakBisim_cont` — equality-specialized weak bind-congruence on the
-  continuation.
+* `ITree.bind_pure_left`, `ITree.bind_pure_right`, `ITree.bind_assoc`: the monad laws for
+  `ITree.bind`, as equalities of interaction trees.
+* `ITree.instLawfulMonad`: the `LawfulMonad` instance built from those equalities. The named
+  `ITree.bind` still allows different result universes, which the instance does not.
+* `ITree.bind_step`, `ITree.bind_query`: `bind` distributes over a leading silent step and over a
+  leading visible query.
+* `ITree.iter_unfold`: the fixed-point equation for `ITree.iter`, matching the Rocq `unfold_iter`
+  (`Eq/Eqit.v`).
+* `ITree.iter_bind`: binding a continuation after a loop equals a loop whose body applies the
+  continuation on exit.
+* `ITree.step_weakBisim`: weak bisimulation absorbs a silent step (`step t ≈ t`). This is the
+  defining feature of `eutt`.
+* `ITree.bind_weakBisimRel`: two-sided relational congruence of `bind`, for different source and
+  target result types and universes.
+* `ITree.map_weakBisimRel`: relational congruence of `ITree.map`.
+* `ITree.bind_weakBisim_cont`: if `f a ≈ g a` for every `a`, then `bind u f ≈ bind u g`.
 -/
 
 @[expose] public section
@@ -64,6 +64,7 @@ private theorem corec_bindStep_inr (k : α → ITree F β) (u : ITree F β) :
   rw [shape'_corec_apply]
   rfl
 
+/-- Binding an immediate return applies the continuation to its value. -/
 theorem bind_pure_left (r : α) (k : α → ITree F β) :
     bind (pure r) k = k r := by
   apply eq_of_shape'_eq
@@ -79,6 +80,7 @@ theorem bind_pure_left (r : α) (k : α → ITree F β) :
   funext b
   exact corec_bindStep_inr k (ck b)
 
+/-- Returning every leaf value unchanged gives the original tree. -/
 theorem bind_pure_right (t : ITree F α) :
     bind t pure = t := by
   conv_rhs => rw [← corec_shape' t]
@@ -148,6 +150,7 @@ theorem bind_query (a : F.A) (k : F.B a → ITree F α) (f : α → ITree F β) 
       show ITree.shape' (query a (fun b => bind (k b) f)) =
           .mk (.query a) (fun b => bind (k b) f) from shape'_query _ _]
 
+/-- Sequencing two continuations is associative as an equality of trees. -/
 theorem bind_assoc (t : ITree F α) (k : α → ITree F β) (k' : β → ITree F γ) :
     bind (bind t k) k' = bind t (fun a => bind (k a) k') := by
   refine ITree.bisim
@@ -213,10 +216,9 @@ theorem bind_assoc (t : ITree F α) (k : α → ITree F β) (k' : β → ITree F
 
 /-! ### Lawful monad instance -/
 
-/-- The homogeneous `Monad (ITree F)` instance is lawful by the exact
-M-type equalities for the two unit laws and associativity. The standalone
-named `ITree.bind` remains more universe-polymorphic than this typeclass
-instance. -/
+/-- The homogeneous `Monad (ITree F)` instance is lawful: the two unit laws and associativity
+hold as equalities of interaction trees. The standalone `ITree.bind` is more
+universe-polymorphic than this typeclass instance. -/
 instance instLawfulMonad : LawfulMonad (ITree F) :=
   LawfulMonad.mk' _
     (fun t => bind_pure_right t)
@@ -225,6 +227,8 @@ instance instLawfulMonad : LawfulMonad (ITree F) :=
 
 /-! ### `iter` unfolding and interaction with `bind` -/
 
+/-- Run the loop body once. A continuing result adds a silent step before the next iteration,
+and a terminating result returns immediately. -/
 theorem iter_unfold (body : β → ITree F (β ⊕ α)) (init : β) :
     iter body init =
       bind (body init)
@@ -398,6 +402,7 @@ private theorem dest_corec_iter_bind_inr_of_query
   rw [shape'_corec_apply, iterStep_bind_pureInr_of_query newBody u a c h]
   rfl
 
+/-- Running a continuation after a loop equals running it in the loop's exit branch. -/
 theorem iter_bind (body : β → ITree F (β ⊕ α)) (k : α → ITree F γ) (init : β) :
     bind (iter body init) k =
       iter (fun b => bind (body b) (fun rj => match rj with

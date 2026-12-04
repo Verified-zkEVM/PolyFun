@@ -40,20 +40,23 @@ is reproduced in `LICENSES/CatCrypt-MIT.txt`.
 
 ## Main definitions
 
-* `ObsDist X`: an extended pseudometric on `X`, with `ObsDist.ofEMetric` and `ObsDist.discrete`.
-* `OpenTheory.seq`: sequential composition of an open system with a context.
-* `OpenTheory.TestFactorization T Ω`: tests of `map`, `par` and `wire` composites factor through
-  tests of the component.
-* `EmulatesObs D obs ε real ideal`: quantitative emulation.
+* `Interaction.Open.ObsDist`: an extended pseudometric on `X`, with
+  `Interaction.Open.ObsDist.ofEMetric` and `Interaction.Open.ObsDist.discrete`.
+* `Interaction.Open.OpenTheory.seq`: sequential composition of an open system with a context.
+* `Interaction.Open.OpenTheory.TestFactorization`: tests of `map`, `par` and `wire` composites
+  factor through tests of the component.
+* `Interaction.Open.EmulatesObs`: quantitative emulation `EmulatesObs D obs ε real ideal`.
 
-## Main results
+## Main statements
 
-* `OpenTheory.seq_seq`: sequential composition is associative in a traced open theory.
-* `EmulatesObs.refl`, `symm`, `trans`, `mono`.
-* `EmulatesObs.seq_left`, `seq_right`, `map`, `par_left`, `par_right`, `wire_left`,
-  `wire_right`: closure at the same `ε`.
-* `EmulatesObs.par_compose`, `wire_compose`, `seq_compose`: the composition theorems, with the
-  bounds added.
+* `Interaction.Open.OpenTheory.seq_seq`: sequential composition is associative in a traced open
+  theory.
+* `Interaction.Open.EmulatesObs.refl`, `symm`, `trans`, `mono`: reflexivity at `0`, symmetry,
+  the triangle inequality and monotonicity in `ε`.
+* `Interaction.Open.EmulatesObs.seq_left`, `seq_right`, `map`, `par_left`, `par_right`,
+  `wire_left`, `wire_right`: closure at the same `ε`.
+* `Interaction.Open.EmulatesObs.par_compose`, `wire_compose`, `seq_compose`: the composition
+  theorems, with the bounds added.
 -/
 
 public section

@@ -21,21 +21,42 @@ that freedom without making a complexity statement representation-dependent.
   realizability.
 * `StepClass.PolyCodable word rep` gives an admissible encoding into a pinned
   word representation and an admissible partial decoder which retracts it.
-  Injectivity follows from the retraction; it is not the only hypothesis.
+  Injectivity of the encoding follows from the retraction, but the certificate asks for more
+  than injectivity: the decoder must be admissible too.
 
 The unqualified prefix `Poly` names the PolyFun-side structural certificate.
 Whether admissibility means polynomial time, computability, finiteness, or
 something else is determined by the ambient `StepClass`.
 
+## Main definitions
+
+* `PFunctor.StepClass.PolyTranslatable`: two representations of one type between which the
+  identity is admissible in both directions.
+* `PFunctor.StepClass.CodeRetract`: an encoding into words with a partial decoder that is a
+  left inverse on every encoded value.
+* `PFunctor.StepClass.PolyCodable`: a `CodeRetract` whose encoder and decoder are both
+  admissible.
+* `PFunctor.DynSystem.DynComputation.Boundary.PolyTranslatable`: componentwise translation of
+  a boundary for returning program families.
+* `PFunctor.DynSystem.Boundary.PolyTranslatable`: componentwise translation of a boundary for
+  dynamical systems.
+
+## Main statements
+
+* `PFunctor.StepClass.PolyTranslatable.hom_iff`: admissibility of a function does not change
+  when its domain and codomain representations are replaced by translatable ones.
+* `PFunctor.DynSystem.DynComputation.isRealizableBy_iff_of_boundary_polyTranslatable` and
+  `PFunctor.DynSystem.DynComputation.isRealizableWithin_iff_of_boundary_polyTranslatable`:
+  unbounded and bounded realizability do not change under translation of the boundary.
+* `PFunctor.DynSystem.isRealizableBy_iff_of_boundary_polyTranslatable`: the same invariance
+  for dynamical systems.
+
+## Implementation notes
+
 `CodeRetract` separates the semantic retraction from admissibility, and has
 constructors for products, sums, optional values, and dependent families.
 Their codecs are explicit because a bare word type carries no canonical
 pairing or tagging discipline.
-
-The certificates lift componentwise to both realizability boundaries:
-`DynSystem.DynComputation.Boundary.PolyTranslatable` for returning program
-families and `DynSystem.Boundary.PolyTranslatable` for arbitrary dynamical
-systems, each with its own realizability-invariance theorem.
 -/
 
 @[expose] public section

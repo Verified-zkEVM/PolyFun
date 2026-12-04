@@ -20,33 +20,45 @@ Every declaration an importer adds goes through `submit`, the only call of `addD
 import machinery. It runs the kernel check, and for a definition that is compiled the code
 generator, in one synchronous step under fixed options:
 
-* asynchronous elaboration off, so the check and the compilation finish, and any failure is
-  raised, before `submit` returns. With it on, the default in the language server and on the
+* asynchronous elaboration off. The kernel check and any compilation finish or raise an error
+  before `submit` returns. With it on, the default in the language server and on the
   command line, `addDecl` returns before the kernel has run, and a compilation error is reported
   only after the command.
-* `debug.skipKernelTC` off. With that option set, `addDecl` admits any declaration unchecked,
-  and nothing reports it afterwards: the declaration depends on no axiom. The option must never
-  be set where imported declarations are accepted; `submit` overrides it.
+* `debug.skipKernelTC` off. This ensures `addDecl` checks imported declarations even if the
+  caller enables the option. Skipping the check can admit a declaration without introducing
+  an axiom dependency.
 * `maxHeartbeats` set to the declaration's `Budget`, which the kernel respects. A budget is never
   `0`, which would mean unlimited, and at most the ambient `maxHeartbeats` when that is positive.
-* `pp.deepTerms` off, so a kernel error about a large term stays readable.
+* `pp.deepTerms` off to keep kernel errors about large terms readable.
 
 The kernel's allocations also count against the elaborator's heartbeats, which accumulate over a
-whole command. `withBudget` gives one declaration a fresh count and the limit of its budget, so a
-bundle of declarations that each fit the budget imports in one command.
+whole command. `withBudget` gives one declaration a fresh count and the limit of its budget.
+One command can therefore import a bundle of declarations that each fit the budget.
 
-When the kernel rejects a declaration, `addDecl` adds its statement as an axiom to avoid
-follow-up errors, and the environment keeps that axiom even when the error is caught, or
-swallowed by `#guard_msgs`. `atomically` restores the environment from before a step and
+When the kernel rejects a declaration, `addDecl` tries to add a fallback axiom to avoid
+follow-up errors. Catching the error or wrapping the command in `#guard_msgs` can leave the axiom
+in the environment. `atomically` restores the environment from before a step and
 rethrows, also after a heartbeat or recursion-depth limit, which an ordinary handler lets pass.
 It is the import machinery's only handler. `submit` runs every `addDecl` and every compilation
 through it, and the driver runs each declaration and each whole import through it. A step can
-fail in the kernel, in the code generator, in the frontend, or at a resource limit. In each case
-the environment returns to its state before the import, so no declaration, compiled code,
-docstring or fallback axiom of the import remains. Messages logged before the failure remain.
+fail in the kernel, in the code generator, in the frontend, or at a resource limit. On a failed
+commit, rollback removes the import's declarations, compiled code, docstrings and fallback
+axioms from the environment. Messages logged before the failure remain.
 
-`check` asks the kernel for its verdict against a given kernel environment and commits nothing.
-Rejection tests use it, so they need no handler at all.
+`check` validates the budget and asks the kernel for its verdict against a given kernel
+environment. It returns either the extended kernel environment or a rejection as an
+`Except` value. An invalid budget raises an error before this check.
+
+## Main definitions
+
+* `IPFunctor.Import.Budget`: the kernel budget of one declaration, in thousands of heartbeats.
+* `IPFunctor.Import.withBudget`: run a step with a fresh heartbeat count and the limit of a
+  budget.
+* `IPFunctor.Import.atomically`: run a step and, if it fails, restore the environment and rethrow.
+* `IPFunctor.Import.submit`: add a declaration after the kernel check, and compile it when asked,
+  in one step.
+* `IPFunctor.Import.check`: the kernel's verdict on a declaration, with nothing committed.
+* `IPFunctor.Import.submitDef`: add an exposed definition through `IPFunctor.Import.submit`.
 -/
 
 public meta section
@@ -200,8 +212,8 @@ def declName (base : Name) : CoreM Name := do
     throwError "cannot import `{name}`: a declaration of that name exists"
   return name
 
-/-- Add an exposed definition, so that downstream modules and later acceptance checks can
-unfold it. It is compiled within `submit`'s step when `compile` holds, and marked
+/-- Add an exposed definition, whose body later declarations, such as an acceptance theorem, and
+other modules can unfold. It is compiled within `submit`'s step when `compile` holds, and marked
 `noncomputable` otherwise. The result is the compilation's time, as `submit` returns it. -/
 def submitDef (name : Name) (type value : Expr) (b : Budget) (doc? : Option String := none)
     (compile := true) : CoreM Nat := do

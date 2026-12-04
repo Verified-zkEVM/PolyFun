@@ -11,13 +11,20 @@ public import PolyFun.PFunctor.Free.Cost.Value
 /-!
 # Charges restricted to reachable results and to the calls made
 
+This file sharpens the laws of the charge bound `PFunctor.FreeM.IsChargeBound`
+(`PolyFun/PFunctor/Free/Cost.lean`) and the worst-case cost `PFunctor.FreeM.costWith`
+(`PolyFun/PFunctor/Free/Cost/Value.lean`) in two ways: by the results a program can return, and
+by the positions it calls.
+
 Sequencing laws need the continuation only where `x` can return.
 `IsChargeBound.bind_of_le_support` and `IsChargeBound.bind_support` take the continuation bound on
 the support `support x`, and `costWith_le_cost_add_support` / `cost_bind_le_support` restrict the
-worst-case cost of the continuation the same way.
+worst-case cost of the continuation the same way. Conversely, a bound on `x >>= f` bounds the
+continuation at every result `x` can return (`IsChargeBound.of_bind_right_of_mem_support`).
 
-`x.CallsIn S` says that every call of `x` is at a position in `S`. Under it, charges and handlers
-matter only on `S`:
+`PFunctor.FreeM.CallsIn x S` says that every call of `x` is at a position in `S`, and
+`PFunctor.FreeM.MayCall x a` says that a call at `a` occurs somewhere in the tree of `x`. Under
+`x.CallsIn S`, charges and handlers matter only on `S`:
 
 * `IsChargeBound.congr_charge` and `costWith_congr_charge`: charges agreeing on `S` give the same
   bound and cost;
@@ -26,6 +33,16 @@ matter only on `S`:
 
 `callsIn_iff_isChargeBound` reads `CallsIn` as the zero budget for the indicator of the excluded
 positions.
+
+## Main statements
+
+- `PFunctor.FreeM.IsChargeBound.bind_support`: budgets add under bind when the continuation is
+  bounded only at the results `x` can return.
+- `PFunctor.FreeM.IsChargeBound.of_bind_right_of_mem_support`: with a canonical order, a
+  bound on a bind also bounds the continuation at every reachable result, from the same
+  starting spend.
+- `PFunctor.FreeM.IsChargeBound.liftM_of_callsIn`: free-handler transfer that needs the step
+  bounds only at the positions the program calls.
 -/
 
 @[expose] public section
@@ -98,6 +115,26 @@ theorem IsChargeBound.bind_support {β : Type v'}
   exact this.mono (by gcongr)
 
 end CanonicalBound
+
+section Split
+
+variable [AddMonoid ω] [Preorder ω] [AddRightMono ω] [CanonicallyOrderedAdd ω] {c : P.A → ω}
+  {s : ω}
+
+/-- **A bound on a sequence bounds its continuation** at every result that the first part can
+return, from the amount spent before the sequence. -/
+theorem IsChargeBound.of_bind_right_of_mem_support {β : Type v'} {x : FreeM P α}
+    {f : α → FreeM P β} {B : ω} (h : IsChargeBound (FreeM.bind x f) c B s) {a : α}
+    (ha : a ∈ support x) : IsChargeBound (f a) c B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure y =>
+    obtain rfl := canReturn_pure_iff.1 ha
+    exact h
+  | liftBind o r ih =>
+    obtain ⟨b, hb⟩ := mem_support_liftBind.1 ha
+    exact (ih b (h.2 b) hb).mono_spent le_self_add
+
+end Split
 
 section Cost
 

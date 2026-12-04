@@ -11,8 +11,37 @@ public import PolyFun.Interaction.TwoParty.Lens.Syntax
 /-!
 # Strategies and scheduled execution
 
-Strategies use uniform slots at nodes and leaves. Execution uses `InteractionOver.run`
-to collect the two terminal actions, then sequences those actions in the same boundary order.
+This file defines strategies in the lens presentation and runs a focal strategy against a
+counterpart. A strategy has one effectful slot at each node and one at each leaf. Execution
+uses `InteractionOver.run` to reach a leaf and collect the two terminal actions, then runs those
+actions in the same boundary order as the node slots. The second half of the file gives
+conditions under which the two schedules, focal first and counterpart first, give the same run.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.PureEnd`: node slots with a pure terminal payload.
+* `Interaction.TwoParty.Lens.Strategy`: node slots with an effectful leaf action;
+  `Interaction.TwoParty.Lens.Focal` and `Interaction.TwoParty.Lens.Counterpart` fix the
+  participant.
+* `Interaction.TwoParty.Lens.Strategy.joinSlot`, `Interaction.TwoParty.Lens.Strategy.splitSlot`:
+  merge a constructing action into the first slot, or run the first slot and keep its payload.
+* `Interaction.TwoParty.Lens.runWith`, `Interaction.TwoParty.Lens.run`: run a focal strategy
+  against a counterpart under a schedule, or focal first.
+* `Interaction.TwoParty.Lens.ActionsCommute`: two actions give the same result in either order.
+* `Interaction.TwoParty.Lens.SlotsCommute`: the slots of a focal strategy and a counterpart
+  commute throughout the tree.
+* `Interaction.TwoParty.Lens.PureObservers`: observer slots and the counterpart's terminal
+  action are pure.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.run_sender`, `Interaction.TwoParty.Lens.run_receiver`: one step of
+  `run` at a sender or receiver node.
+* `Interaction.TwoParty.Lens.run_mapOutput_mapOutput`: output maps commute with `run`.
+* `Interaction.TwoParty.Lens.runWith_focalFirst_eq_counterpartFirst`: if the slots commute, the
+  two schedules give the same run.
+* `Interaction.TwoParty.Lens.runWith_eq_of_pureObservers`: the same conclusion when observers
+  react purely and the counterpart ends purely.
 -/
 
 public section
@@ -390,10 +419,13 @@ theorem Choice.Rel.mono {X : Type u} {A B : X → Type u} (role : Role)
   | sender => exact imp _ _ _ h
   | receiver => exact imp _ _ _ h
 
-/-- Recursively commuting slots. Each node factors its slots into actions and pure payload
-maps. The actions commute under arbitrary continuations, and every pair of their results
-selects recursively commuting strategies. At a leaf the two terminal actions commute.
-Factorizations allow invariants on returned payloads without a notion of monadic support. -/
+/-- The slots of a focal strategy and a counterpart commute throughout the tree. Under this
+condition the two schedules give the same run (`runWith_focalFirst_eq_counterpartFirst`).
+
+At a leaf the two terminal actions commute. At a node each slot factors into an action followed
+by a pure payload map. The two actions commute under arbitrary continuations, and every pair of
+their results selects continuations whose slots commute recursively. The factorization allows
+invariants on returned payloads without a notion of monadic support. -/
 @[expose] def SlotsCommute [Monad m] :
     (s : FreeM P PUnit.{u + 1}) → {OutP OutC : PathAlong l s → Type u} →
     Focal l m s OutP → Counterpart l m s OutC → Prop
@@ -447,9 +479,11 @@ theorem runWith_focalFirst_eq_counterpartFirst [Monad m] [LawfulMonad m]
     intro x p c hnext
     rw [ih _ p c hnext]
 
-/-- Pure observer slots at every node, and a pure counterpart terminal action at each leaf.
-The owner slot may be effectful. Its payload map carries all possible selected continuations,
-so the recursive condition includes every move returned by that slot. -/
+/-- The observer's slot is pure at every node, and the counterpart's terminal action is pure
+at each leaf. This condition implies `SlotsCommute` (`PureObservers.slotsCommute`).
+
+The owner's slot may be effectful. Its payload map covers every continuation the slot can
+select, and the recursive condition holds for every move that slot returns. -/
 @[expose] def PureObservers [Monad m] :
     (s : FreeM P PUnit.{u + 1}) → {OutP OutC : PathAlong l s → Type u} →
     Focal l m s OutP → Counterpart l m s OutC → Prop

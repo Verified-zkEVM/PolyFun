@@ -14,6 +14,18 @@ public import PolyFun.Interaction.TwoParty.Lens.Strategy
 
 Swapping ownership preserves runtime moves and source branches. Exchanging the participants
 also exchanges the boundary schedule; focal-first execution becomes counterpart-first execution.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.swapLens`: swap the owner at every position of a source lens.
+* `Interaction.TwoParty.Lens.Strategy.swap`: transport a participant strategy to the swapped
+  lens and the other participant.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.swapLens_swapLens`: swapping ownership twice gives back the lens.
+* `Interaction.TwoParty.Lens.run_swap`: running the swapped pair equals running the original
+  pair counterpart first, with the two outputs exchanged.
 -/
 
 public section
@@ -28,10 +40,11 @@ open FreeM (PathAlong)
   | .focal => .counterpart
   | .counterpart => .focal
 
+/-- Exchanging the participants twice is the identity. -/
 @[simp] theorem Participant.swap_swap (agent : Participant.{u}) : agent.swap.swap = agent := by
   cases agent <;> rfl
 
-/-- Swap the ownership component without changing the move carrier. -/
+/-- Swap the ownership component without changing the move type. -/
 @[expose] def rolePoly.swapLens : PFunctor.Lens rolePoly.{u} rolePoly.{u} where
   toFunA r := (Role.swap r.1, r.2)
   toFunB _ x := x

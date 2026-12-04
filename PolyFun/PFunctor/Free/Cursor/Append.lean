@@ -11,14 +11,33 @@ public import PolyFun.PFunctor.Free.Displayed.Cursor
 /-!
 # Cursors through dependent append
 
-This file classifies a cursor through `FreeM.append program suffix` into two
-disjoint cases. A left cursor remains inside `program` and has an internal
-residual. A right cursor has completed a canonical path through `program` and
-continues inside the selected `suffix` tree.
+A cursor into the dependent append `PFunctor.FreeM.append program suffix` (defined in
+`PolyFun/PFunctor/Free/Path.lean`) is in one of two disjoint cases. A left cursor stays inside
+`program` and stops at an internal node. A right cursor has completed a path `path` through
+`program` and continues inside the suffix tree `suffix path`. This file builds the cursors of
+each case and splits every cursor into its case, and the two maps are inverse. The
+classification needs no casts: each case is a constructor of `PFunctor.FreeM.Cursor.AppendView`
+with the types it needs.
 
-The classification is intrinsic and cast-free. `Cursor.liftAppend` transports
-a cursor through dependent append, while `Cursor.joinRight` follows a complete
-prefix path before continuing with a suffix cursor.
+## Main definitions
+
+* `PFunctor.FreeM.IsNode`: a free program is an internal node, not a leaf.
+* `PFunctor.FreeM.Cursor.liftAppend`: a cursor into `program`, as a cursor into the append.
+* `PFunctor.FreeM.Cursor.joinRight`: follow a complete path of `program`, then a cursor into the
+  selected suffix.
+* `PFunctor.FreeM.Cursor.AppendView`: the two cases, with `PFunctor.FreeM.Cursor.AppendView.join`
+  rebuilding the cursor of a case.
+* `PFunctor.FreeM.Cursor.split`: the case of a cursor into the append.
+
+## Main statements
+
+* `PFunctor.FreeM.Cursor.join_split`, `PFunctor.FreeM.Cursor.split_join`: `split` and
+  `AppendView.join` are inverse.
+* `PFunctor.FreeM.Cursor.not_isTerminal_iff_isNode`: a cursor is not terminal exactly when its
+  residual is a node.
+* `PFunctor.FreeM.Displayed.Decoration.restrict_liftAppend`,
+  `PFunctor.FreeM.Displayed.Decoration.restrict_joinRight`: restricting an appended decoration
+  along each kind of cursor.
 -/
 
 @[expose] public section
@@ -474,6 +493,8 @@ namespace Decoration
 
 variable {Γ : P.A → Type w₂}
 
+/-- Restricting an appended decoration along a cursor lifted from the prefix gives the append of
+the restricted prefix decoration and the suffix decorations, read through `cursor.plug`. -/
 theorem restrict_liftAppend : {program : FreeM P α} →
     (suffix : Path program → FreeM P β) →
     (cursor : Cursor program) →
@@ -488,6 +509,8 @@ theorem restrict_liftAppend : {program : FreeM P α} →
       restrict_liftAppend (fun path => suffix ⟨answer, path⟩) ⟨_, tail⟩
         (d₁.2 answer) (fun path => d₂ ⟨answer, path⟩)
 
+/-- Restricting an appended decoration along `joinRight program suffix path cursor` gives the
+restriction of the suffix decoration at `path` along `cursor`. -/
 theorem restrict_joinRight : (program : FreeM P α) →
     (suffix : Path program → FreeM P β) →
     (path : Path program) → (cursor : Cursor (suffix path)) →
@@ -505,6 +528,7 @@ namespace Over
 
 variable {A : (a : P.A) → Γ a → Type w₃}
 
+/-- The `Over` form of `Decoration.restrict_liftAppend`, up to `HEq`. -/
 theorem restrict_liftAppend : {program : FreeM P α} →
     (suffix : Path program → FreeM P β) →
     (cursor : Cursor program) →
@@ -525,6 +549,7 @@ theorem restrict_liftAppend : {program : FreeM P α} →
         (d₁.2 answer) (fun path => d₂ ⟨answer, path⟩)
         (r₁.2 answer) (fun path => r₂ ⟨answer, path⟩)
 
+/-- The `Over` form of `Decoration.restrict_joinRight`, up to `HEq`. -/
 theorem restrict_joinRight : (program : FreeM P α) →
     (suffix : Path program → FreeM P β) →
     (path : Path program) → (cursor : Cursor (suffix path)) →

@@ -11,20 +11,15 @@ public import Lean.Elab.Do
 /-!
 # `do`-notation for `IPFunctor.FreeM` with deterministic transitions
 
-Importing `PolyFun.IPFunctor.Notation` transitively here registers the generic
-single-index overrides before the deterministic ones. The keyed-attribute
-lookup therefore tries the deterministic override first, independently of
-downstream import order. `PolyFunTest/IPFunctor/Notation/Mixed.lean` pins this
-priority contract.
-
 The single-index `do`-notation in
 [`PolyFun/IPFunctor/Notation.lean`](../Notation.lean) restricts the
 remainder of a `do`-block after a `let ← …` to be polymorphic in the
 fresh post-state `s'`, because `IPFunctor.FreeM.bind` quantifies the
-continuation universally. That kills most realistic chains.
+continuation universally. Most chains whose steps need a concrete state then fail to
+elaborate.
 
 This file lifts that restriction in the common case where every
-`P.src s a b` is independent of the response `b` — i.e. `P` has *deterministic
+`P.src s a b` is independent of the response `b`, that is, `P` has *deterministic
 transitions*. When that holds, an `IPFunctor.FreeM.lift s a`-style step
 lands at a single concrete post-state `next s a`, and the continuation can
 be specialized to that state instead of left polymorphic. Chains like
@@ -39,10 +34,16 @@ do
 then elaborate via a specialized bind `IPFunctor.FreeM.bindLiftA` rather
 than the generic state-polymorphic one.
 
+## Main definitions
+
+* `IPFunctor.FreeMDetNotation.mkBindLiftA`: builds the specialized bind of one step and the
+  rest of the block.
+* `IPFunctor.FreeMDetNotation.elabFreeMDetExpr`: the override of the `doExpr` elaborator for
+  single-action steps.
+
 ## Activation
 
-The extensible `do` elaborator is already the pinned toolchain's default. Users
-must
+The extensible `do` elaborator is Lean's default. Users must
 * provide an `IPFunctor.DeterministicTransitions P` instance, and
 * express each monadic step using `IPFunctor.FreeM.lift` directly (or a
   `@[reducible]` alias). Steps that don't reduce to
@@ -52,13 +53,19 @@ must
 
 ## Limitations
 
-We only specialize *single-action* steps (those reducing to
+The elaborator specializes only *single-action* steps (those reducing to
 `IPFunctor.FreeM.lift s a`). A step that is itself a multi-step
-`do`-block is *not* specialized — its internal leaves might genuinely
-diverge, and detecting "all leaves land at one state" by structural
-analysis would require an inductive proof we don't construct. Users who
-hit this should nest a `do`-block of `IPFunctor.FreeM₂` instead, via the
-conversion `IPFunctor.FreeM₂.toFreeM`.
+`do`-block is *not* specialized, because its internal leaves might genuinely
+diverge. Detecting "all leaves land at one state" by structural
+analysis would require an inductive proof that this file does not construct. For such a step,
+nest a `do`-block of `IPFunctor.FreeM₂` instead, via the conversion `IPFunctor.FreeM₂.toFreeM`.
+
+## Implementation notes
+
+Importing `PolyFun.IPFunctor.Notation` transitively here registers the generic
+single-index overrides before the deterministic ones. The keyed-attribute
+lookup therefore tries the deterministic override first, whatever the import order of the
+modules that import both. `PolyFunTest/IPFunctor/Notation/Mixed.lean` tests this priority.
 
 See [`Indexed.lean`](Indexed.lean) for `IPFunctor.FreeM₂` `do`-notation,
 which sidesteps the universal-quantification issue entirely by tracking
@@ -83,8 +90,8 @@ matches exactly the same shapes the generic elaborator recognizes. -/
 Build `@IPFunctor.FreeM.bindLiftA` for a step that reduced to
 `FreeM.lift s a`, followed by the continuation in `dec`. The
 continuation is elaborated at `FreeM P (next s a) β`, where `next s a`
-comes from the `DeterministicTransitions P` instance — no universal
-quantification, so subsequent steps can be state-specific.
+comes from the `DeterministicTransitions P` instance. The continuation has no universal
+quantification, and subsequent steps can therefore be state-specific.
 -/
 meta def mkBindLiftA (dec : DoElemCont) (lvls : List Level)
     (I P s aShape detInst : Expr) : DoElabM Expr := do
@@ -117,10 +124,10 @@ meta def mkBindLiftA (dec : DoElemCont) (lvls : List Level)
 Only `doExpr` is overridden here. The `doLetArrow` form `let x ← rhs` is
 delegated to the generic single-index elaborator in
 [`../Notation.lean`](../Notation.lean) (`elabFreeMLetArrow`), which
-recursively invokes `doElem` on `rhs` — and Lean's keyed-attribute
+recursively invokes `doElem` on `rhs`. Lean's keyed-attribute
 priority then picks *this* file's `doExpr` first for
-`IPFunctor.FreeM.lift`-style steps. So a single `doLetArrow` override at
-the bottom of the dispatch chain is enough; we just need a specialized
+`IPFunctor.FreeM.lift`-style steps. A single `doLetArrow` override at
+the bottom of the dispatch chain is therefore enough, together with a specialized
 `doExpr` that catches the deterministic-step shape before the generic
 one does. -/
 

@@ -10,17 +10,49 @@ public import PolyFun.PFunctor.Free.Cursor
 /-!
 # Typed contexts and occurrence splitting for free polynomial programs
 
-This file provides finite occurrence contexts for `PFunctor.FreeM`.
-An `Occurrence` stops immediately before a selected polynomial position and
-retains the typed prefix needed to complete that position along any answer.
-The executable `splitAt` operation exposes this context without interpreting
-the polynomial.
+An occurrence context `PFunctor.FreeM.Cursor.Occurrence target program n` is a prefix of a run
+of `program` that stops immediately before occurrence `n` of the operation `target`, its `n`-th
+call counting from `0`. It keeps the answers of the prefix and the continuation at the call, so
+it can complete the call with any answer. Occurrence contexts are the basis of forking: running
+the program to the call once and completing it twice gives two runs that share the prefix.
 
-`Occurrence.complete` issues the focused query and executes the residual;
-`Occurrence.completeWith` executes the residual at a supplied answer without
-issuing the query (`complete_eq_liftBind`). `forkAtWith` executes the prefix
-once and completes the occurrence at two supplied answers. The two suffixes
-still perform their own effects; neither is rolled back or isolated.
+`PFunctor.FreeM.Cursor.splitAt` runs a program until immediately before the selected occurrence
+and returns its context, or the complete path when the run makes at most `n` calls to `target`.
+It does not interpret the operations.
+
+`PFunctor.FreeM.Cursor.Occurrence.complete` issues the call and runs the rest of the program.
+`PFunctor.FreeM.Cursor.Occurrence.completeWith` runs the rest at a supplied answer without
+issuing the call (`PFunctor.FreeM.Cursor.Occurrence.complete_eq_liftBind`).
+`PFunctor.FreeM.Cursor.forkAtWith` runs the prefix once and completes the occurrence at two
+supplied answers. The two suffixes still perform their own effects: neither is rolled back or
+isolated.
+
+## Main definitions
+
+* `PFunctor.FreeM.Cursor.Occurrence`: the context of occurrence `n` of `target`.
+* `PFunctor.FreeM.Cursor.Occurrence.Completion`: an answer at the call and a path through the
+  rest of the program, with `PFunctor.FreeM.Cursor.Occurrence.Completion.path` the full path.
+* `PFunctor.FreeM.Cursor.Occurrence.complete`,
+  `PFunctor.FreeM.Cursor.Occurrence.completeWith`: complete the occurrence by a call, or at a
+  supplied answer.
+* `PFunctor.FreeM.Cursor.ForkView`: one occurrence context with two completions.
+* `PFunctor.FreeM.Cursor.Split`: the result of running to an occurrence, either the context
+  (`found`) or a complete path without it (`missing`).
+* `PFunctor.FreeM.Cursor.splitAt`, `PFunctor.FreeM.Cursor.splitAtValid`: run to an occurrence,
+  without and with a proof that a `missing` result is correct.
+* `PFunctor.FreeM.Cursor.forkAt`: run to an occurrence and complete it twice.
+* `PFunctor.FreeM.Cursor.forkAtWith`: run to an occurrence and complete it at two supplied
+  answers.
+
+## Main statements
+
+* `PFunctor.FreeM.Cursor.splitAt_bind_complete`: splitting at an occurrence and completing the
+  result is the same program as `PFunctor.FreeM.withPath program`, which runs `program` and
+  returns its path.
+* `PFunctor.FreeM.Cursor.Split.completeFork_found`: forking a found occurrence is two separate
+  runs of its completion.
+* `PFunctor.FreeM.Cursor.Occurrence.getAt?_trace_completion_path`: the trace of a completed path
+  records the completion's answer at the occurrence.
 -/
 
 @[expose] public section
@@ -193,9 +225,9 @@ from the two full paths. -/
 structure ForkView (target : P.A) (program : FreeM P α) (n : Nat) where
   /-- Shared typed prefix ending at the selected occurrence. -/
   occurrence : Occurrence target program n
-  /-- First independent completion of the occurrence. -/
+  /-- First completion of the occurrence. -/
   first : occurrence.Completion
-  /-- Second independent completion of the same occurrence. -/
+  /-- Second completion of the same occurrence. -/
   second : occurrence.Completion
 
 namespace ForkView
@@ -281,8 +313,8 @@ def complete : Split target program n → FreeM P (Path program)
 @[simp] theorem complete_found (occurrence : Occurrence target program n) :
     complete (.found occurrence) = occurrence.completePath := rfl
 
-/-- Independently complete a found occurrence twice. A certified missing
-split has no occurrence to fork and therefore returns `none`. -/
+/-- Complete a found occurrence twice in sequence and return both completions.
+A `missing` split returns `pure none`. -/
 def completeFork : Split target program n →
     FreeM P (Option (ForkView target program n))
   | .missing _ => pure none
@@ -478,9 +510,9 @@ def splitAt [DecidableEq P.A] (target : P.A) :
           FreeM.map (Split.prependOther h answer)
             (splitAt target (next answer) n)
 
-/-- Certified execution of `splitAt`. The certificate is carried only by this
-proof-facing computation, leaving `Split` itself as the minimal operational
-result type. -/
+/-- `splitAt` with a proof of `Split.Valid` attached to each result: a `missing` result comes
+from a path with at most `n` calls to `target`. Proofs that need this fact use `splitAtValid`,
+and `splitAt` returns the bare `Split` (`map_val_splitAtValid`). -/
 def splitAtValid [DecidableEq P.A] (target : P.A) :
     (program : FreeM P α) → (n : Nat) →
       FreeM P {result : Split target program n // result.Valid}
@@ -643,15 +675,16 @@ theorem splitAtValid_bind_complete [DecidableEq P.A] (target : P.A)
   rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
   rfl
 
-/-- Execute to occurrence `n`, retain its typed prefix, and independently
-complete the occurrence twice. -/
+/-- Execute to occurrence `n`, retain its typed prefix, and complete the call twice in sequence.
+Return `none` if the run reaches a leaf before the call. -/
 def forkAt [DecidableEq P.A] (target : P.A) (program : FreeM P α) (n : Nat) :
     FreeM P (Option (ForkView target program n)) :=
   FreeM.bind (splitAt target program n) Split.completeFork
 
-/-- Execute the prefix once, supply two explicit answers, and execute each suffix independently.
-The selected query is not sent to the handler. Missing occurrences yield `none`; suffix effects
-are neither isolated nor rolled back, so speculative callers should use a read-only interface. -/
+/-- Execute the prefix once, supply two explicit answers, and execute the two suffixes in
+sequence. The program skips the selected call and returns `none` if it reaches a leaf before
+the call. Suffix effects are neither isolated nor rolled back. Use a read-only interface if
+speculative suffix effects must be avoided. -/
 def forkAtWith [DecidableEq P.A] (target : P.A) (program : FreeM P α) (n : Nat)
     (firstAnswer secondAnswer : P.B target) : FreeM P (Option (ForkView target program n)) :=
   FreeM.bind (splitAt target program n) fun result => match result with

@@ -27,12 +27,36 @@ shifted envelope laws; `DescriptionComposition` supplies the separate advice bou
 
 `FiniteTables` is the advice primitive: every function out of a finite domain with a faithful
 input representation has a realizer with linear canonical time and a description of the size of
-its table, so families over polynomially small domains stay within a polynomial advice bound.
+its table. Families over polynomially small domains therefore stay within a polynomial advice
+bound.
 
-`FamRealizer.mem_realizableLE` is the bridge to the counting layer: a family's advice bound is
-exactly a polynomial description bound at every parameter, so `exists_not_famRealizer` reads the
-counting separation back as the non-existence of a uniform realizer family. Without that bridge
-the separation and the composition layer would be about unrelated objects.
+`FamRealizer.mem_realizableLE` is the bridge to the counting separation of
+`PolyFun/Realizability/Quantitative/Counting.lean`: a family's advice bound is exactly a polynomial
+description bound at every parameter. `exists_not_famRealizer` uses it to read the counting
+separation back as the non-existence of a uniform realizer family. Without that bridge the
+separation and the composition layer would be about unrelated objects.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.PolynomialTimeBackend`: canonical polynomial time certificates,
+  output-size envelopes and composition bounds, without a description measure.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.PolynomialBackend`: a polynomial time backend
+  together with description bounds for identity and composition.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.FamRealizer`: a family of realizers with a
+  uniform polynomial time bound in `n + k` and a polynomial advice bound in `n`.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.FamRealizer.comp`: sequential composition of
+  families.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.FiniteTables`: table realizers for functions
+  out of finite domains.
+
+## Main statements
+
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.FamRealizer.mem_realizableLE`: a family's
+  advice bound is a description bound at every parameter.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.exists_not_famRealizer`: against faithful
+  codomain representations with Boolean injections, an eventual deficit in canonical
+  descriptions at size `2 ^ (n / 4)` yields a tagged predicate family with no uniform realizer
+  family.
 -/
 
 public section
@@ -150,7 +174,8 @@ theorem mem_realizableLE (X : M.FamRealizer PB a b f) (n : ℕ) :
     (hdesc : ∀ n, X.desc.eval n ≤ desc.eval n) (n : ℕ) :
     (X.weaken time desc htime hdesc).wit n = X.wit n := rfl
 
-/-- The identity family. Exposed so that its projection laws hold by reflexivity downstream. -/
+/-- The identity family. Exposed so that its projection laws hold by reflexivity in other
+modules. -/
 @[expose] noncomputable def id (PB : M.PolynomialBackend) (a : ∀ n, C.Str (D n)) :
     M.FamRealizer PB a a (fun _ ↦ _root_.id) where
   wit n := Q.identity (a n)
@@ -174,7 +199,8 @@ theorem mem_realizableLE (X : M.FamRealizer PB a b f) (n : ℕ) :
 
 /-- Sequential composition of families: composition at each parameter, the uniform time bound by
 substitution through the envelope (the parameter is folded into the envelope's argument), and an
-additive description bound. Exposed so that its projection laws hold by reflexivity downstream. -/
+additive description bound. Exposed so that its projection laws hold by reflexivity in other
+modules. -/
 @[expose] noncomputable def comp (X : M.FamRealizer PB a b f) (Y : M.FamRealizer PB b c g) :
     M.FamRealizer PB a c (fun n ↦ g n ∘ f n) where
   wit n := Q.compose (X.wit n) (Y.wit n)
@@ -234,7 +260,7 @@ variable {M} [Q.HasComposition] {PB : M.PolynomialBackend}
   {FaithfulIn : ∀ {A : Type u}, C.Str A → Prop}
 
 /-- The finite-table family, for input families of polynomially bounded cardinality and size.
-Exposed so that its projection law holds by reflexivity downstream. -/
+Exposed so that its projection law holds by reflexivity in other modules. -/
 @[expose] noncomputable def ofFintype (T : M.FiniteTables PB FaithfulIn) {D E : ℕ → Type u}
     [∀ n, Fintype (D n)]
     (a : ∀ n, C.Str (D n)) (ha : ∀ n, FaithfulIn (a n)) (b : ∀ n, C.Str (E n))

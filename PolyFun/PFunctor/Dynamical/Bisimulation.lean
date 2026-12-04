@@ -9,33 +9,45 @@ public import PolyFun.PFunctor.Dynamical.Simulation
 public import PolyFun.Control.Bisimulation
 
 /-!
-# Dynamical systems as labeled transition systems
+# Dynamical systems as labelled transition systems
 
-This file connects the generic `Control` LTS simulation spectrum
-(`PolyFun/Control/Bisimulation.lean`) to the coalgebraic behaviour semantics of
-`DynSystem` (`Dynamical/Trajectory.lean`). A `p`-system is exhibited as a
-`Control.LTS` (`DynSystem.toLTS`), and the main result
+This file connects the simulations and bisimulations of labelled transition systems in
+`PolyFun/Control/Bisimulation.lean` to the behaviour trees of `DynSystem`
+(`PolyFun/PFunctor/Dynamical/Trajectory.lean`). `DynSystem.toLTS` presents a `p`-system as a
+`Control.LTS`. A strong simulation between two such presentations is the same as a synchronized
+simulation of the systems, and it relates only states with equal behaviour trees. This is the
+classical argument that simulation implies behavioural refinement, ending at the equality of
+`DynSystem.behavior` trees that the terminal coalgebra `M p` provides.
 
-* `DynSystem.obsEq_of_isStrongSimulation` — a generic **strong** simulation on the
-  induced transition systems forces **equal behaviour trees**
-  (`DynSystem.ObsEq`), proved through the terminal-coalgebra bisimulation
-  principle `M.corec_eq_corec`
+The file does not cover UC security observations. A structural relation between schedulers does
+not become such an observation without a semantics of packets, actions and effects.
 
-is the classical "simulation implies behavioural refinement" route,
-instantiated so the generic framework's strong simulation lands on the
-M-finality equality that `DynSystem.behavior` already provides. UC security
-observations remain separate: a structural scheduler relation is not promoted
-without packet/action and effect semantics.
+## Main definitions
 
-## The observation encoding
+* `PFunctor.DynSystem.toLTS`: a dynamical system as a labelled transition system whose moves
+  observe the exposed position and the chosen direction.
+
+## Main statements
+
+* `PFunctor.DynSystem.isStrongSimulation_toLTS_iff_isSimulation`: a strong simulation of the
+  labelled transition systems is exactly a synchronized simulation `DynSystem.IsSimulation`.
+* `PFunctor.DynSystem.obsEq_of_isStrongSimulation`: states related by a strong simulation have
+  equal behaviour trees (`DynSystem.ObsEq`). The proof goes through
+  `DynSystem.behavior_eq_of_isSimulation`, which uses the bisimulation principle
+  `M.corec_eq_corec`.
+* `PFunctor.DynSystem.obsEq_of_forall_bisimilarityApprox`: states that match at every finite
+  bisimulation depth have equal behaviour trees. Each label determines the successor even at
+  a position with infinitely many directions.
+
+## Implementation notes
 
 `toLTS` observes, at each move, the current exposed position **and** the move
 itself (`Σ a : p.A, Option (p.B a)`). The `none` move is a self-loop that
-observes only the position (so position equality is forced even at
-direction-free positions), and each `some d` move takes the transition `update`
-while observing the direction `d` (so matching is forced to be pointwise). Both
-are what a *strong* bisimulation must preserve to recover behaviour-tree
-equality.
+observes only the position, which forces related states to expose equal positions
+even at positions with no directions. Each `some d` move takes the transition `update`
+while observing the direction `d`, which forces the moves to match direction by
+direction. A *strong* bisimulation must preserve both observations, and together they
+give equality of behaviour trees.
 -/
 
 @[expose] public section
@@ -151,8 +163,8 @@ theorem isStrongSimulation_toLTS_iff_isSimulation {D₁ : DynSystem S₁ p} {D�
   ⟨isSimulation_of_isStrongSimulation, isStrongSimulation_of_isSimulation⟩
 
 /-- Strong simulation of the induced labelled transition systems preserves
-the final behavior trees of related states. The coinductive proof is delegated
-to the existing `behavior_eq_of_isSimulation` theorem. -/
+the final behaviour trees of related states. The coinductive proof is
+`behavior_eq_of_isSimulation`. -/
 theorem obsEq_of_isStrongSimulation
     {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p} {rel : S₁ → S₂ → Prop}
     (h : Control.IsStrongSimulation D₁.toLTS D₂.toLTS rel)

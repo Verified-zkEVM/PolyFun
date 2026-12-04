@@ -14,7 +14,11 @@ Regression tests: equality is a simulation of a system by itself,
 `behavior_eq_of_isSimulation` turns a simulation into behaviour equality, a
 coalgebra-morphism graph is a simulation preserving behaviour, and a
 step-synchronized simulation embeds into the forward-simulation layer at
-`StepRel.sync`.
+`StepRel.sync`. The predicate forms `IsForwardSimulation` and
+`IsSafetyRefinement` compose and convert to and from the bundled structures.
+On concrete systems, two relations fail `IsForwardSimulation`, two forward
+simulations fail `IsSafetyRefinement`, and a forward simulation at
+`StepRel.sync` is not a simulation.
 -/
 
 @[expose] public section
@@ -169,6 +173,124 @@ example (D : DynSystem S p) :
   intro system
   exact (DynSystem.SafetyRefinement.reflTop system).comp
     (DynSystem.SafetyRefinement.reflTop system)
+
+/-! ## Predicate forms -/
+
+/-- A step-synchronized simulation is a forward simulation at `StepRel.sync`,
+stated on its relation. -/
+example (D : DynSystem S p) :
+    DynSystem.IsForwardSimulation D D (DynSystem.StepRel.sync D D) (· = ·) :=
+  (idSim D).isForwardSimulation
+
+/-- Forward-simulation predicates compose through `Relation.Comp`, and the
+composite step relation weakens to `⊤`. -/
+example (D : DynSystem S p) :
+    DynSystem.IsForwardSimulation D D ⊤ (Relation.Comp Eq Eq) :=
+  ((DynSystem.IsForwardSimulation.refl D ⊤ fun _ => trivial).comp
+    (DynSystem.IsForwardSimulation.refl D ⊤ fun _ => trivial)).weakenMatch
+      fun _ _ _ => trivial
+
+/-- The bundled operations are the predicate-level ones at the bundled
+relations. -/
+example (D : DynSystem S p) :
+    (DynSystem.ForwardSimulation.reflTop D).StateRel = Eq ∧
+      ((DynSystem.ForwardSimulation.reflTop D).comp
+        (DynSystem.ForwardSimulation.reflTop D)).StateRel = Relation.Comp Eq Eq :=
+  ⟨rfl, rfl⟩
+
+/-- A synchronized simulation that meets the verification-policy obligations
+is a safety refinement, stated on its relation. -/
+example (D : DynSystem S p) :
+    DynSystem.IsSafetyRefinement
+      ⟨⟨S, D⟩, fun _ => True, fun _ => True, fun _ => True⟩
+      ⟨⟨S, D⟩, fun _ => True, fun _ => True, fun _ => True⟩
+      (DynSystem.StepRel.sync D D) (· = ·) :=
+  (idSim D).isSafetyRefinement
+    (fun st _ => ⟨st, trivial, rfl⟩) (fun _ _ => trivial) (fun _ _ => trivial)
+
+/-- Bundling the predicate of a safety refinement recovers its state
+relation. -/
+example {impl spec : DynSystem.SafetySpec.{u} p}
+    {matchStep : DynSystem.StepRel impl.toDynSystem spec.toDynSystem}
+    (sim : DynSystem.SafetyRefinement impl spec matchStep) :
+    (DynSystem.SafetyRefinement.ofIsSafetyRefinement sim.isSafetyRefinement).StateRel =
+      sim.StateRel :=
+  rfl
+
+/-- Mutual safety refinement holds at the predicate level and converts to the
+bundled form, whose relations are the given ones. -/
+example (D : DynSystem S p) :
+    let system : DynSystem.SafetySpec.{u} p :=
+      ⟨⟨S, D⟩, fun _ => True, fun _ => True, fun _ => True⟩
+    (DynSystem.MutualSafetyRefinement.ofIsMutualSafetyRefinement
+      ((DynSystem.IsMutualSafetyRefinement.refl system ⊤ ⊤
+        (fun _ => trivial) (fun _ => trivial)).symm)).back.StateRel = Eq := by
+  intro system
+  rfl
+
+/-! ## Relations that are not forward simulations -/
+
+/-- One position whose directions are the booleans. -/
+abbrev boolChoice : PFunctor.{0, 0} := ⟨PUnit, fun _ => Bool⟩
+
+/-- The system whose next state is the chosen direction. -/
+def chooseBool : DynSystem Bool boolChoice :=
+  DynSystem.mk' (fun _ => PUnit.unit) fun _ d => d
+
+/-- A relation must be closed under steps. Relating only `true` to `true` is
+not a forward simulation: from `true` the implementation can choose `false`,
+which is related to no state. -/
+example : ¬ DynSystem.IsForwardSimulation chooseBool chooseBool ⊤
+    (fun b₁ b₂ => b₁ = true ∧ b₂ = true) := by
+  intro h
+  obtain ⟨_, _, hfalse, _⟩ := h (stImpl := true) (stSpec := true) ⟨rfl, rfl⟩ false
+  exact Bool.false_ne_true hfalse
+
+/-- `IsForwardSimulation.refl` needs its reflexivity hypothesis: equality is
+not a forward simulation at the empty step relation. -/
+example : ¬ DynSystem.IsForwardSimulation chooseBool chooseBool ⊥ Eq := by
+  intro h
+  obtain ⟨_, hmatch, _⟩ := h (rfl : true = true) false
+  exact hmatch
+
+/-- `chooseBool` with every state initial and admissible, and the given safety
+predicate. -/
+def chooseBoolSpec (safe : Bool → Prop) : DynSystem.SafetySpec boolChoice :=
+  ⟨⟨Bool, chooseBool⟩, fun _ => True, fun _ => True, safe⟩
+
+/-- `IsSafetyRefinement` needs initial-state coverage: the empty relation is a
+forward simulation, but it relates no initial state. -/
+example :
+    DynSystem.IsForwardSimulation chooseBool chooseBool ⊤ (fun _ _ => False) ∧
+      ¬ DynSystem.IsSafetyRefinement (chooseBoolSpec fun _ => True)
+        (chooseBoolSpec fun _ => True) ⊤ (fun _ _ => False) := by
+  refine ⟨fun _ _ h _ => h.elim, fun h => ?_⟩
+  obtain ⟨_, _, hrel⟩ := h.init true trivial
+  exact hrel
+
+/-- `IsSafetyRefinement` needs safety reflection: the full relation relates the
+unsafe implementation state `false` to a safe specification state. -/
+example :
+    ¬ DynSystem.IsSafetyRefinement (chooseBoolSpec fun b => b = true)
+      (chooseBoolSpec fun _ => True) ⊤ (fun _ _ => True) := fun h =>
+  Bool.false_ne_true (h.safe (stImpl := false) (stSpec := true) trivial trivial)
+
+/-- Two positions and no directions. -/
+abbrev boolStop : PFunctor.{0, 0} := ⟨Bool, fun _ => Empty⟩
+
+/-- The system that stays at position `b`, where no direction is available. -/
+def stopAt (b : Bool) : DynSystem PUnit boolStop :=
+  DynSystem.mk' (fun _ => b) fun _ d => nomatch d
+
+/-- `IsSimulation.isForwardSimulation` has no converse: the full relation
+between systems at different positions without directions is a forward
+simulation at `StepRel.sync`, but not a simulation. -/
+example :
+    DynSystem.IsForwardSimulation (stopAt true) (stopAt false)
+        (DynSystem.StepRel.sync (stopAt true) (stopAt false)) (fun _ _ => True) ∧
+      ¬ DynSystem.IsSimulation (stopAt true) (stopAt false) (fun _ _ => True) :=
+  ⟨fun _ _ _ d => (nomatch d),
+    fun h => Bool.noConfusion (h.expose_eq (s₁ := .unit) (s₂ := .unit) trivial)⟩
 
 /-! Concrete-step relations expose the expected relational algebra. -/
 

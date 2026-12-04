@@ -15,25 +15,40 @@ public import ToCslib.MeasureTheory.MeasurableSpace.Sum
 
 `DomainResult ε α` is `WithBot (DiscreteOrder ε ⊕ α)`: bottom, a discrete error, or a value. This
 file gives it the measurable structure in which bottom and every error are atoms and the values
-carry the σ-algebra of `α`.
+carry the σ-algebra of `α`. A user needs it to put measures on partial results, for example the
+output distribution of a computation that can diverge or fail.
 
-- `DiscreteOrder ε` carries the discrete σ-algebra `⊤`, so errors need no σ-algebra on `ε`.
-- `DomainResult ε α` carries the coproduct structure of `Option` over the coproduct structure of
-  the sum. `DomainResult.measurableEquiv` identifies it with `Option (DiscreteOrder ε ⊕ α)`, and
-  its underlying function is the identity. `DomainResult.measurableEquivSum` identifies it with
-  `Option (ε ⊕ α)` when `ε` is discrete.
-- A set of results is measurable exactly when its values form a measurable set
-  (`measurableSet_iff`), and a function out of results is measurable exactly when its value branch
-  is (`measurable_iff_comp_value`).
-- `DomainResult.toOption`, which keeps a value and sends bottom and every error to `none`, is
-  measurable (`measurable_toOption`). The preimage of `some '' s` is `value '' s`, and the
-  preimage of `none` is the complement of the returned values.
+## Main definitions
+
+* `DiscreteOrder.instMeasurableSpace`: `DiscreteOrder ε` carries the discrete σ-algebra `⊤`.
+  Errors therefore need no σ-algebra on `ε`.
+* `DomainResult.instMeasurableSpace`: `DomainResult ε α` carries the coproduct structure of
+  `Option` over the coproduct structure of the sum.
+* `DomainResult.measurableEquiv`: identifies `DomainResult ε α` with
+  `Option (DiscreteOrder ε ⊕ α)`. Its underlying function is the identity.
+* `DomainResult.measurableEquivSum`: identifies `DomainResult ε α` with `Option (ε ⊕ α)` when
+  `ε` is discrete.
+
+## Main statements
+
+* `DomainResult.measurableSet_iff`: a set of results is measurable exactly when its values form
+  a measurable set.
+* `DomainResult.measurable_iff_comp_value`: a function out of results is measurable exactly when
+  its value branch is.
+* `DomainResult.measurable_toOption`: keeping values and sending bottom and every error to
+  `none` is measurable.
+* `DomainResult.toOption_preimage_some_image`, `DomainResult.toOption_preimage_none`: under
+  `DomainResult.toOption`, the preimage of `some '' s` is `value '' s`, and the preimage of
+  the singleton `{none}` is the complement of the returned values.
+
+## Implementation notes
 
 There is deliberately no instance on `WithBot α` in general. For a linear order `ι` with the order
 topology, Mathlib gives `WithTop ι` its Borel structure, and a symmetric Borel instance on
 `WithBot ι` would agree with the coproduct structure of `Option` only propositionally. The instance
-here is keyed on `WithBot (DiscreteOrder ε ⊕ α)`, and a sum is not a linear order, so such a Borel
-instance would not apply to it.
+here applies to `WithBot (DiscreteOrder ε ⊕ α)`. The sum order leaves errors incomparable with
+values. When both summands are inhabited, this rules out the linear-order Borel construction.
+The measurable structure uses only the σ-algebra on the value type.
 -/
 
 @[expose] public section
@@ -179,8 +194,9 @@ theorem measurable_value : Measurable (value : α → DomainResult ε α) :=
 theorem measurableEmbedding_value : MeasurableEmbedding (value : α → DomainResult ε α) :=
   Option.measurableEmbedding_some.comp measurableEmbedding_inr
 
-/-- The embedding of returned values, the output encoding of a decoded certificate, is
-measurable. -/
+/-- The bundled embedding `DomainResult.valueEmbedding : α ↪ DomainResult ε α`, which returns its
+argument as a value, is measurable. It can serve as the output encoding in a correspondence
+whose decoder returns native values. -/
 @[fun_prop]
 theorem measurable_valueEmbedding : Measurable ⇑(valueEmbedding : α ↪ DomainResult ε α) :=
   measurable_value
@@ -214,6 +230,7 @@ theorem measurable_error [MeasurableSpace ε] [DiscreteMeasurableSpace ε] :
     Measurable (error : ε → DomainResult ε α) :=
   .of_discrete
 
+/-- Reading a result as an option, with bottom and every error sent to `none`, is measurable. -/
 @[fun_prop]
 theorem measurable_toOption : Measurable (toOption : DomainResult ε α → Option α) :=
   measurable_of_comp_value Option.measurable_some

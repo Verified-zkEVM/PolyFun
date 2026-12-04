@@ -33,9 +33,26 @@ nested draws `nestedDrawLeft`, `nestedDrawFactorLeft`, and
 theory `scheduledOpenTheory` then satisfies plug commutation and the four plug
 factorizations up to `OpenProcessSamplerEquiv R` on the underlying processes,
 and `Observation.scheduledSampler` packages that as an observation respecting
-factorization. Everything remains independent of probability; downstream
-models only need to prove the scheduler coherence law for their observation
-relation.
+factorization. Everything remains independent of probability; a model that uses this
+theory only needs to prove the scheduler coherence law for its observation relation.
+
+## Main definitions
+
+* `Interaction.Open.Observation.scheduledSampler`: sampler equivalence of the underlying
+  processes, as an observation on `scheduledOpenTheory`.
+
+## Main statements
+
+* `Interaction.Open.scheduledOpenTheory_plug_comm_sampler_equiv`: under a coherent scheduler,
+  `plug` is commutative up to sampler equivalence of the underlying processes.
+* `Interaction.Open.scheduledOpenTheory_plug_par_left_sampler_equiv`,
+  `scheduledOpenTheory_plug_par_right_sampler_equiv`,
+  `scheduledOpenTheory_plug_wire_left_sampler_equiv` and
+  `scheduledOpenTheory_plug_wire_right_sampler_equiv`: the four plug factorizations up to
+  sampler equivalence, under a coherent scheduler.
+* `Interaction.Open.Observation.respectsFactorization_of_scheduledSamplerInvariant`: under a
+  coherent scheduler, any observation invariant under sampler equivalence respects plug
+  commutation and factorization.
 -/
 
 public section

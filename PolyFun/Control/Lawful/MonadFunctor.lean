@@ -13,6 +13,14 @@ the outer one. `LawfulMonadFunctor m n` states that this map preserves the ident
 composites, and `LawfulMonadFunctorT m n` states the same for the reflexive-transitive closure
 `MonadFunctorT`, with instances for its reflexive and transitive steps. The classes parallel core's
 `LawfulMonadLift` and `LawfulMonadLiftT`.
+
+## Main definitions
+
+* `LawfulMonadFunctor`: the identity and composition laws for one `MonadFunctor m n` step.
+* `LawfulMonadFunctorT`: the same laws for `MonadFunctorT m n`. Its laws are exported as the
+  simp lemmas `monadMap_id` and `monadMap_comp`.
+* `lawfulMonadFunctorRefl`: the reflexive step of `MonadFunctorT` is lawful. An unnamed instance
+  covers the transitive step.
 -/
 
 @[expose] public section
@@ -22,11 +30,11 @@ universe u v w
 /-- A `MonadFunctor` whose map preserves the identity and composites of endo-transformations. -/
 class LawfulMonadFunctor (m : semiOutParam (Type u → Type v)) (n : Type u → Type w)
     [Monad m] [Monad n] [MonadFunctor m n] : Prop where
-  /-- Monad map preserves identity -/
+  /-- Mapping the identity transformation gives the identity. -/
   monadMap_id {α : Type u} :
     MonadFunctor.monadMap (fun {β} => (id : m β → _)) = (id : n α → _)
 
-  /-- Monad map preserves composition -/
+  /-- Mapping a composite `f ∘ g` is the composite of the two maps. -/
   monadMap_comp {α : Type u} (f : {β : Type u} → m β → m β) (g : {γ : Type u} → m γ → m γ) :
     (@MonadFunctor.monadMap m n _ α f) ∘ (@MonadFunctor.monadMap m n _ α g) =
       @MonadFunctor.monadMap m n _ α (f ∘ g)
@@ -34,11 +42,11 @@ class LawfulMonadFunctor (m : semiOutParam (Type u → Type v)) (n : Type u → 
 /-- A `MonadFunctorT` whose map preserves the identity and composites of endo-transformations. -/
 class LawfulMonadFunctorT (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Monad n]
     [MonadFunctorT m n] : Prop where
-  /-- Monad map preserves identity -/
+  /-- Mapping the identity transformation gives the identity. -/
   monadMap_id {α : Type u} :
     monadMap (fun {β} => (id : m β → _)) = (id : n α → _)
 
-  /-- Monad map preserves composition -/
+  /-- Mapping a composite `f ∘ g` is the composite of the two maps. -/
   monadMap_comp {α : Type u} (f : {β : Type u} → m β → m β) (g : {γ : Type u} → m γ → m γ) :
     (@monadMap m n _ α f) ∘ (@monadMap m n _ α g) = @monadMap m n _ α (f ∘ g)
 

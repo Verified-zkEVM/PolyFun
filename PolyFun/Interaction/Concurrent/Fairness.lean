@@ -12,19 +12,47 @@ public import Mathlib.Order.Filter.AtTopBot.Basic
 /-!
 # Fairness of dynamic concurrent runs
 
-This file adds the first fairness layer on top of `Concurrent.ProcessOver.Run`.
+Fairness says that a run of a process does not neglect a scheduling obligation forever. The file
+states it for a ticketed process (`Interaction.Concurrent.ProcessOver.Ticketed`), where every
+complete step path carries a ticket that names a scheduling obligation. A ticket is enabled at
+time `n` when some complete path of the current step has that ticket, and it fires when the path
+the run takes has it. Weak fairness for a ticket says: if the ticket is enabled at every time from
+some point on, it fires infinitely often. Strong fairness says: if the ticket is enabled
+infinitely often, it fires infinitely often.
 
-The key design choice is that fairness is phrased in terms of stable tickets
-(`ProcessOver.TicketMap`), not raw frontier events. This matters because the concrete event
-type available at one residual process state need not even be comparable with
-the event type at a later state, while a ticket is meant to name the same
-scheduling obligation across time and across different presentations of the
-same protocol.
+Fairness is stated for tickets, not for frontier events, because the event type at one residual
+state need not be comparable with the event type at a later state. A ticket names the same
+obligation across time.
 
-The closed-world `Process` API is recovered as a specialization of these
-generic definitions. The `_iff` characterizations of `enabledAt`, `firedAt`,
-and the weak and strong fairness contracts state these definitions for
-ordinary-import consumers.
+## Main definitions
+
+* `Interaction.Concurrent.ProcessOver.Run.EventuallyAlways`,
+  `Interaction.Concurrent.ProcessOver.Run.InfinitelyOften`: a property of time indices holds from
+  some time on, or at arbitrarily late times.
+* `Interaction.Concurrent.ProcessOver.Ticketed.enabledAt`,
+  `Interaction.Concurrent.ProcessOver.Ticketed.firedAt`: a ticket is enabled, or fired, at a
+  given time of a run.
+* `Interaction.Concurrent.ProcessOver.Ticketed.WeakFairOn`,
+  `Interaction.Concurrent.ProcessOver.Ticketed.StrongFairOn`: weak and strong fairness for one
+  ticket.
+* `Interaction.Concurrent.ProcessOver.Ticketed.WeakFair`,
+  `Interaction.Concurrent.ProcessOver.Ticketed.StrongFair`: weak and strong fairness for every
+  ticket.
+
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.Ticketed.fired_implies_enabled`: the ticket that fires at a
+  time is enabled at that time.
+* `Interaction.Concurrent.ProcessOver.Ticketed.weakFair_of_strongFair`: a strongly fair run is
+  weakly fair.
+
+## Implementation notes
+
+`EventuallyAlways` and `InfinitelyOften` are Mathlib's filter quantifiers `∀ᶠ` and `∃ᶠ` at
+`Filter.atTop`, which makes the `Filter` API available to fairness and liveness arguments. The
+`_iff` lemmas for `enabledAt`, `firedAt` and the fairness predicates state their definitions for
+modules that import this file with an ordinary import. The `Interaction.Concurrent.Process`
+versions fix the node context to `Interaction.Concurrent.StepContext`.
 -/
 
 public section
@@ -41,9 +69,9 @@ namespace Run
 
 The two persistence operators are Mathlib's filter quantifiers at
 `Filter.atTop`: "from some time onward" is `∀ᶠ`, and "at arbitrarily late
-times" is `∃ᶠ`.  Defining them that way rather than by hand makes the whole
-`Filter` API — monotonicity, closure under conjunction, the interaction of the
-two quantifiers — available to fairness and liveness arguments.  cslib's
+times" is `∃ᶠ`. Defining them that way rather than by hand makes the whole
+`Filter` API (monotonicity, closure under conjunction, the interaction of the
+two quantifiers) available to fairness and liveness arguments. cslib's
 `ωSequence` temporal layer uses the same encoding.
 -/
 

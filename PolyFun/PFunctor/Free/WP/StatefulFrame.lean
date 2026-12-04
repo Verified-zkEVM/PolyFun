@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import Std.WP
+import PolyFun.Control.Monad.WPInstance
 
 /-!
 # Frame rules for sums of stateful handlers
@@ -20,12 +21,32 @@ assertions. The symmetric rule frames predicates on the first component.
 `wp_run_frame_of_apply_map_eq` transports predicates along any family of state maps that
 commutes with each request. The sum triples need only the lower laws of `Std.WP.WPMonad`.
 
+## Main definitions
+
+* `PFunctor.Handler.Stateful.frameFst`, `PFunctor.Handler.Stateful.frameSnd`: frame a predicate
+  on the right or left state component onto a full-state assertion.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.triple_sum_inl_frame`: extend a left-component triple with any
+  predicate on the right component.
+* `PFunctor.Handler.Stateful.triple_sum_inr_frame`: extend a right-component triple with any
+  predicate on the left component.
+* `PFunctor.Handler.Stateful.frames_sum_inl`: the left summand's programs satisfy
+  `Std.WP.WP.Frames` for `frameFst`.
+* `PFunctor.Handler.Stateful.frames_sum_inr`: the corresponding laws for `frameSnd`.
+* `PFunctor.Handler.Stateful.wp_run_frame_of_apply_map_eq`: under commuting state maps and the
+  framing hypotheses, a framed source weakest precondition implies the target one.
+
+## Implementation notes
+
 The core `Std.WP.WP.Frames` laws use `frameFst` and `frameSnd`. These operators first
-existentially hide the old spectator component of an assertion, then impose the frame on
-the current spectator. On assertions independent of that component they are ordinary
-conjunction with the frame. This gives an operator on full-state assertions, as required
-by core's frame machinery. The laws hold under every guard. The exception postcondition
-belongs to the base monad, so its companion is core's `FrameOp.ignore`.
+existentially hide the old spectator component of an assertion (the component the program does
+not change), then impose the frame on the current spectator. On assertions independent of that
+component they are ordinary conjunction with the frame. This gives an operator on full-state
+assertions, as required by core's frame machinery. The laws hold under every guard. The
+exception postcondition belongs to the base monad. Its companion is therefore core's
+`FrameOp.ignore`.
 These operators have no identity on arbitrary full-state assertions. Their frame closures
 need not equal the original weakest precondition.
 -/
@@ -54,13 +75,14 @@ theorem wp_run_frame_of_apply_map_eq {S S' : Type u} {T : Type uT}
       wp (x.liftM h') (fun a => sep (post a) F) epost := by
   intro s' hs'
   obtain ⟨s, t, rfl, hA, hF⟩ := hsep_elim _ _ _ hs'
+  rw [StateT.wp_apply_eq] at hA ⊢
   change wp (h.run x s) (fun r => post r.1 r.2) epost at hA
   change wp (h'.run x (emb t s)) (fun r => sep (post r.1) F r.2) epost
   rw [← run_map_eq_of_apply_map_eq h h' (emb t) (hemb t) x s]
   have hc : wp (h.run x s) (fun r => sep (post r.1) F (emb t r.2)) epost :=
     (show _ → _ from WP.wp_monotone_post (x := h.run x s)
       (fun r hr => hsep_intro _ _ _ _ hr hF)) hA
-  exact (show _ → _ from WPMonad.map_le_wp_map (Prod.map _root_.id (emb t))
+  exact (show _ → _ from WPMonad.wp_le_wp_map (Prod.map _root_.id (emb t))
     (h.run x s) (fun r => sep (post r.1) F r.2) epost) hc
 
 variable {S T : Type u}

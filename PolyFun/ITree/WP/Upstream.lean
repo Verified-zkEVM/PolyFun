@@ -24,6 +24,22 @@ The support readings of `PolyFun.Control.Monad.Support.WP` apply to interaction 
 and the angelic reading is total correctness under the angelic spec
 (`ITree.toWPMonadDemonic_wp_eq_wpPartial`, `ITree.toWPMonadAngelic_wp_eq_wpTotal`).
 
+## Main definitions
+
+* `ITree.mAlgOrderedTotal`, `ITree.mAlgOrderedPartial`: the ordered monad algebras of the two
+  readings.
+* `ITree.wpMonadTotal`, `ITree.wpMonadPartial`: total and partial correctness as core
+  interpretations of interaction trees.
+
+## Main statements
+
+* `ITree.wpMonadTotal_wp`, `ITree.wpMonadPartial_wp`: the `wp` of each interpretation is the
+  matching reading.
+* `ITree.toWPMonadDemonic_wp_eq_wpPartial`, `ITree.toWPMonadAngelic_wp_eq_wpTotal`: the support
+  readings as interaction-tree readings.
+
+## Implementation notes
+
 As for free programs, none of these is a global instance: install the one intended, scoped or
 local.
 -/
@@ -63,13 +79,19 @@ def mAlgOrderedPartial : MAlgOrdered (ITree F) l where
     rw [wpPartial_bind hΦ, wpPartial_bind hΦ]
     exact wpPartial_mono hΦ h x
 
-/-- Total correctness as a core interpretation of interaction trees. -/
+/-- Total correctness as a core interpretation of interaction trees: its `wp` is the total
+reading `ITree.wpTotal Φ` (`ITree.wpMonadTotal_wp`). This is a definition, not an instance. Install
+it in a proof with `letI := ITree.wpMonadTotal Φ hΦ`, or declare it as a local or scoped
+instance. -/
 @[instance_reducible]
 def wpMonadTotal : WPMonad (ITree F) l EStack⟨⟩ :=
   letI := mAlgOrderedTotal Φ hΦ
   MAlgOrdered.toWPMonad
 
-/-- Partial correctness as a core interpretation of interaction trees. -/
+/-- Partial correctness as a core interpretation of interaction trees: its `wp` is the partial
+reading `ITree.wpPartial Φ` (`ITree.wpMonadPartial_wp`). This is a definition, not an instance.
+Install it in a proof with `letI := ITree.wpMonadPartial Φ hΦ`, or declare it as a local or scoped
+instance. -/
 @[instance_reducible]
 def wpMonadPartial : WPMonad (ITree F) l EStack⟨⟩ :=
   letI := mAlgOrderedPartial Φ hΦ
@@ -78,6 +100,8 @@ def wpMonadPartial : WPMonad (ITree F) l EStack⟨⟩ :=
 /-- The total interpretation's `wp` is the total reading. -/
 theorem wpMonadTotal_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
     ((wpMonadTotal Φ hΦ).toWP α).wp t post epost = wpTotal Φ t post := by
+  let _ := mAlgOrderedTotal Φ hΦ
+  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
   change wpTotal Φ (t >>= fun a => pure (post a)) id = _
   rw [wpTotal_bind hΦ]
   congr 1
@@ -87,6 +111,8 @@ theorem wpMonadTotal_wp {α : Type uα} (t : ITree F α) (post : α → l) (epos
 /-- The partial interpretation's `wp` is the partial reading. -/
 theorem wpMonadPartial_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
     ((wpMonadPartial Φ hΦ).toWP α).wp t post epost = wpPartial Φ t post := by
+  let _ := mAlgOrderedPartial Φ hΦ
+  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
   change wpPartial Φ (t >>= fun a => pure (post a)) id = _
   rw [wpPartial_bind hΦ]
   congr 1

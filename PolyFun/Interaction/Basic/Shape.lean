@@ -12,28 +12,28 @@ public import PolyFun.Interaction.Basic.Syntax
 /-!
 # Functorial local syntax over interaction trees
 
-This file introduces the functorial refinement of the local syntax core.
+A `ShapeOver l Agent Γ` is local syntax (`Interaction.SyntaxOver`, in
+`PolyFun/Interaction/Basic/Syntax.lean`) together with a map on continuations: a function on the
+continuation payloads at a node transforms the local node object, with the agent, the control
+position, the node data and the runtime directions unchanged. This map is exactly the extra
+structure needed for generic output transport, such as `Interaction.ShapeOver.mapOutput` in
+`PolyFun/Interaction/Basic/StrategyOver.lean`.
 
-`SyntaxOver` in `Basic/Syntax` is the most general local syntax object: it
-describes which node object an agent has at one protocol node, with no
-assumption that recursive continuations can be reindexed generically.
+Many interaction objects are syntax without being shapes in this sense. If recursive
+continuations are hidden under an opaque outer constructor, a generic continuation map may not
+exist. For this reason `SyntaxOver` is the base layer, and `ShapeOver` is the stronger interface
+used when continuations can be mapped.
 
-`ShapeOver` is the functorial refinement of that base notion:
-it equips a `SyntaxOver` with a continuation map. This is exactly the extra
-structure needed to define generic output transport such as
-`ShapeOver.mapOutput`.
+## Main definitions
 
-Many important interaction objects are syntax without being shapes in this
-sense: if recursive continuations are hidden under an opaque outer constructor,
-then a generic continuation map may not exist. This is why `SyntaxOver` is the
-semantic base layer, while `ShapeOver` is the stronger interface used when
-continuations are exposed functorially enough.
+* `Interaction.ShapeOver`: local syntax with a map on continuations.
+* `Interaction.ShapeOver.forAgent`: restrict a shape to one agent.
+* `Interaction.ShapeOver.comap`: reindex a shape along a map of node data.
 
-Naming note:
-`ShapeOver` keeps the suffix form because it is the primary *functorial*
-refinement of syntax, with plain `Shape` recovered as the trivial-context
-specialization. This differs from `Decoration.Over`, which is literally
-dependent data over a fixed base decoration value.
+## Implementation notes
+
+`ShapeOver` keeps the suffix form because it is the functorial refinement of syntax. A
+`TypeTree.Decoration.Over`, by contrast, is dependent data over a fixed base decoration value.
 -/
 
 public section

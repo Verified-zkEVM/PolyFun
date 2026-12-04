@@ -23,6 +23,21 @@ missing from the selected observation. For example, the exceptional observer cou
 `Except.error` as missing, even though the error is visible in the run measure. Bundling a
 lawful monad and measure semantics gives the ordinary `prFail`
 (`SemanticsVia.ofEvalDistSemantics_prFail`).
+
+## Main definitions
+
+* `SemanticsVia`: a monad morphism into an internal monad, followed by a subprobability
+  observer of the internal computations.
+* `SemanticsVia.evalDist`, `SemanticsVia.prFail`: the observed measure of a computation and the
+  mass it misses.
+* `SemanticsVia.ofEvalDistSemantics`: the bundle of an `EvalDistSemantics` instance in scope.
+* `SemanticsVia.optionT`, `SemanticsVia.exceptT`: the successful-output bundles of `OptionT m`
+  and `ExceptT ε m`.
+
+## Main statements
+
+* `SemanticsVia.ofEvalDistSemantics_prFail`: under lawful semantics, the bundled failure
+  probability of a global semantics is its `prFail`.
 -/
 
 public section
@@ -33,7 +48,7 @@ universe u v w
 
 /-- Bundled subprobability semantics factoring a surface monad through an internal monad.
 
-`interpret` is a monad morphism into the internal monad; `observe` need not be one, and takes
+`interpret` is a monad morphism into the internal monad. `observe` need not be one, and takes
 the output measurable space explicitly, since observing a `Measure α` requires one. Running the
 internal computation may fix hidden state or discard auxiliary structure before the final
 denotation is exposed. Failure or nontermination is represented by missing mass. -/
@@ -63,6 +78,7 @@ noncomputable def evalDist (sem : SemanticsVia m) [MeasurableSpace α]
     (mx : m α) : Measure α :=
   sem.observe (sem.interpret mx)
 
+/-- Every bundled observation has total mass at most one. -/
 @[simp]
 theorem evalDist_apply_univ_le_one (sem : SemanticsVia m) [MeasurableSpace α]
     (mx : m α) : sem.evalDist mx Set.univ ≤ 1 :=
@@ -79,6 +95,7 @@ noncomputable def prFail (sem : SemanticsVia m) [MeasurableSpace α]
     (mx : m α) : ENNReal :=
   1 - sem.evalDist mx Set.univ
 
+/-- Every bundled failure probability is at most one. -/
 @[simp]
 theorem prFail_le_one (sem : SemanticsVia m) [MeasurableSpace α]
     (mx : m α) : sem.prFail mx ≤ 1 :=

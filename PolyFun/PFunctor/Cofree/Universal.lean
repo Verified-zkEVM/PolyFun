@@ -12,17 +12,46 @@ public import PolyFun.PFunctor.Comonoid.Category
 # The universal property of the cofree polynomial comonoid
 
 For a polynomial `P`, the cofree comonoid `CofreeP.comonoid P` is right
-adjoint to the carrier-forgetful functor from polynomial comonoids.  Concretely,
+adjoint to the carrier-forgetful functor from polynomial comonoids. Concretely,
 a lens from a comonoid carrier to `P` extends uniquely to a retrofunctor into
-the cofree comonoid.
+the cofree comonoid. A retrofunctor is a comonoid morphism, `PFunctor.Comonoid.Hom`. Use the
+extension to build a map into the cofree comonoid from one step of behaviour: the extension
+unfolds the step lens at every object of the comonoid.
 
-This file packages the adjunction at the hom-set level.  It does not install a
+## Main definitions
+
+* `PFunctor.CofreeP.cogenerator`: the one-layer projection `CofreeP P ⇆ P`.
+* `PFunctor.CofreeP.unfoldLens`: the lens into `CofreeP P` obtained by coiterating a lens
+  `C.carrier ⇆ P`.
+* `PFunctor.CofreeP.extend`: the retrofunctor into the cofree comonoid that extends a lens.
+* `PFunctor.CofreeP.restrict`: the lens `C.carrier ⇆ P` of a retrofunctor into the cofree
+  comonoid.
+* `PFunctor.CofreeP.homEquiv`: retrofunctors into the cofree comonoid are equivalent to lenses
+  into `P`.
+
+## Main statements
+
+* `PFunctor.CofreeP.restrict_extend`, `PFunctor.CofreeP.extend_restrict`: `extend` and
+  `restrict` are inverse to each other.
+* `PFunctor.CofreeP.hom_ext_cogenerator`: two retrofunctors into the cofree comonoid are equal
+  when their one-layer projections agree.
+* `PFunctor.CofreeP.homEquiv_naturality_left`, `PFunctor.CofreeP.homEquiv_naturality_right`:
+  `homEquiv` is natural in the source comonoid and in the generator polynomial.
+
+## Implementation notes
+
+This file packages the adjunction at the hom-set level. It does not install a
 bundled `CategoryTheory.Adjunction` between the category of polynomial comonoids
-and `LensCat` (`PFunctor/Category.lean`): nothing consumes the bundled functors,
-whereas the concrete hom-set equivalence is the API needed by downstream
-dynamical systems. Generic
-coiteration remains universe-polymorphic; only the retrofunctor packaging uses
-the common-maximum universe boundary currently required by `Comonoid.Hom`.
+and `LensCat` (`PFunctor/Category.lean`).
+
+Coiteration (`unfoldShape`, `unfoldLens`) is polymorphic in the universes of the comonoid `C`.
+The retrofunctor forms (`extend`, `restrict`, `homEquiv`) take `C` in the universe pair
+`max uA uB` of `CofreeP.comonoid P`, because `Comonoid.Hom` relates two comonoids in the same
+universe pair.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -38,7 +67,7 @@ variable {P : PFunctor.{uA, uB}}
 
 /-- The one-layer projection from the cofree polynomial to its generator.
 It exposes the root position and pulls a generator direction back to the
-corresponding depth-one vertex.  This is `ε_P^{(1)}` in Niu–Spivak. -/
+corresponding depth-one vertex. Niu and Spivak write it `ε_P^{(1)}`. -/
 def cogenerator (P : PFunctor.{uA, uB}) : Lens (CofreeP P) P where
   toFunA := M.head
   toFunB tree direction :=

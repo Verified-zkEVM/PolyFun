@@ -26,15 +26,16 @@ Here `ns` are the type parameters of `N`'s scheme, named as the outer abstractio
 them, and `xs` has one variable per argument of its function type. The right side `r'` is `r` at
 the same variables:
 
-1. the outer type abstractions of `r` are applied to `ns`. Each outer abstraction of a value,
-   such as `ContinuousHom.ofFun g h`, is applied to its variable by beta reduction of `g`; the
-   application former applies `r` to any variable that remains;
-2. every `Term.denote alg t ρ` of the type level is evaluated, and every lookup of an explicit
-   environment is replaced by its entry (`EnvReader.lookup?`);
-3. the frontend's inliner rewrites what remains, such as an instantiation of a primitive.
+1. The printer applies the outer type abstractions of `r` to `ns`. It applies each outer
+   abstraction of a value, such as `ContinuousHom.ofFun g h`, by beta reduction of `g`. The
+   application former applies the remaining expression to any variables left.
+2. The printer evaluates type-level `Term.denote alg t ρ` expressions that its evaluator covers.
+   For a recognized lookup of an explicit environment, it substitutes the entry
+   (`EnvReader.lookup?`).
+3. The frontend's inliner rewrites what remains, such as an instantiation of a primitive.
 
-`logApplyEquation` prints the equation as a theorem to paste into a proof, with the proof
-`kernel_rfl`. The kernel checks the statement once it is pasted; the printer is not trusted.
+`logApplyEquation` prints the equation as a theorem with a `kernel_rfl` proof. The kernel checks
+the proof when the printed theorem is added.
 
 A frontend supplies an `ApplyPrinter`: the evaluator of its type level, the binder telescope of an
 evaluated scheme, the application former, how to find the function of an abstraction value, and
@@ -46,6 +47,14 @@ directly with `N.meaning`, it makes the kernel unfold the dependency's meaning o
 left one reached through the unfolding of `N.meaning`. The printer therefore proves a wrapper's
 equation with a rewrite by `N.meaning_eq` before `kernel_rfl`, which leaves the dependency as a
 constant on both sides, when the frontend detects wrappers (`ApplyPrinter.isWrapper`).
+
+## Main definitions
+
+* `IPFunctor.Import.ApplyPrinter`: what a frontend supplies to print application equations.
+* `IPFunctor.Import.ApplyPrinter.applyEquation`: the application equation of a declaration, and
+  whether the frontend recognizes its right side as a wrapper.
+* `IPFunctor.Import.ApplyPrinter.logApplyEquation`: print the application equation as a theorem
+  to paste into a proof.
 -/
 
 public meta section

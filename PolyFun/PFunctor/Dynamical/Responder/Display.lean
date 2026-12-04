@@ -13,25 +13,39 @@ public import PolyFun.PFunctor.Dynamical.Responder
 /-!
 # Proof-relevant contracts for responders
 
-For a display `S` over an interface `P`, `Display.responder S` is the induced
-display over the responder interface `P ⊸ y`. A base position of `P ⊸ y` is an
-answer-section for `P`; a displayed position maps every query and admissible
-pre-witness to answer-dependent post-evidence. Its displayed direction is that
-pre-witness, so a displayed responder coalgebra must preserve its witness for
-every query/pre-witness pair.
+A display `S` over an interface `P` attaches a precondition type to each query and a
+postcondition type that depends on the query, its precondition witness and the answer.
+`Display.responder S` is the induced display over the responder interface `P ⊸ y`. A base position
+of `P ⊸ y` is an answer section for `P`. A displayed position over it maps every query and
+precondition witness to postcondition evidence for the answer. Its displayed direction is that
+precondition witness. A displayed responder coalgebra must therefore supply a witness at the next
+state for every state witness, query and precondition witness.
 
-This is the intrinsic PolyFun form of the paper's dependent Mealy contract. It
-uses the existing `Responder` / `DynSystem` state presentation and the generic
-`Display.Coalgebra`; it does not introduce another dependent-machine record.
+This is the PolyFun form of the dependent Mealy contract of Aberlé. It uses the `Responder` and
+`DynSystem` state presentation and the generic `Display.Coalgebra`, and introduces no separate
+record for dependent machines.
 
-This notion is not `DynSystem.SafetyRefinement`. A displayed responder
-coalgebra preserves proof-relevant data over one system's states and answers;
-a safety refinement is a proposition-valued relational policy connecting two
-systems, together with initial-state and assumption/safety obligations.
+This notion is not `DynSystem.SafetyRefinement`. A displayed responder coalgebra preserves
+proof-relevant data over one system's states and answers. A safety refinement is a
+proposition-valued relation between two systems, together with obligations on initial states,
+assumptions and safety.
 
-The ordinary chart `responderChart` forgets contract witnesses. It is not a
-lens in general: lifting a bare query contravariantly would require inventing
-an element of `S.position a`, which may even be empty.
+## Main definitions
+
+* `PFunctor.Display.responder`: the display over `P ⊸ y` induced by a display over `P`.
+* `PFunctor.Display.responderChart`: the chart that forgets the contract evidence.
+* `PFunctor.Display.responderCoalgebraEquiv`: a displayed responder coalgebra is the same as a
+  function that, for each state, witness, query and precondition, gives postcondition evidence
+  and the witness for the next state.
+
+## Implementation notes
+
+`responderChart` is a chart, not a lens: lifting a bare query backwards would require an element
+of `S.position a`, which may be empty.
+
+## References
+
+Aberlé [Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -87,12 +101,12 @@ theorem responderChart_toFunB (S : Display.{uA, uB, uC, uD} P) (answer : (P ⊸ 
     (responderChart S).toFunB ⟨answer, contract⟩ ⟨query, precondition⟩ = query :=
   rfl
 
-/-- A displayed responder coalgebra is exactly the paper's local dependent
-Mealy application obligation.
+/-- A displayed responder coalgebra is exactly the local dependent Mealy
+application obligation of Aberlé [Abe26].
 
-This is the object-action form of the paper's dependent Mealy application
-obligation. The equivalence is stated for the existing `Responder` coalgebra
-map `R.out`; no duplicate displayed dynamical-system structure is introduced. -/
+This is the object-action form of that obligation. The equivalence is stated
+for the `Responder` coalgebra map `R.out`, and it introduces no separate
+displayed dynamical-system structure. -/
 def responderCoalgebraEquiv (S : Display.{uA, uB, uC, uD} P) {C : Type uE} (R : Responder C P)
     (F : C → Type uF) :
     Coalgebra (responder S) R.out F ≃

@@ -12,20 +12,36 @@ public import Mathlib.Order.Filter.AtTopBot.Basic
 /-!
 # Safety and liveness predicates over concurrent runs
 
-This file packages the semantic notions of safety and liveness that sit on top
-of runs and fairness.
+This file states safety and liveness for runs of a process `Interaction.Concurrent.ProcessOver`,
+without a temporal-logic syntax. A run property is any predicate on runs. A state predicate lifts
+to a run in three ways: it holds at every state, at some state, or at arbitrarily late states. For
+a safety specification `Interaction.Concurrent.ProcessOver.SafetySpec`, a run is admissible when
+the assumptions hold at every state, safe when the safety predicate holds at every state, and
+initial when it starts in an initial state. A specification satisfies a run property under a
+fairness assumption when every initial, admissible run that meets the fairness assumption has the
+property. Fairness assumptions are typically the ticket conditions of
+`PolyFun/Interaction/Concurrent/Fairness.lean`, but any run predicate can serve.
 
-The goal is deliberately modest and foundational. Rather than introducing a
-full temporal-logic syntax, the file defines:
+## Main definitions
 
-* run predicates and state predicates;
-* the basic temporal lifts of a state predicate along a run;
-* admissibility, safety, and initiality for `ProcessOver.SafetySpec`; and
-* what it means for a system to satisfy a run property under a chosen fairness
-  assumption.
+* `Interaction.Concurrent.ProcessOver.Run.AlwaysState`,
+  `Interaction.Concurrent.ProcessOver.Run.EventuallyState`,
+  `Interaction.Concurrent.ProcessOver.Run.InfinitelyOftenState`: a state predicate holds at every
+  state, at some state, or at arbitrarily late states of a run.
+* `Interaction.Concurrent.ProcessOver.SafetySpec.Admissible`,
+  `Interaction.Concurrent.ProcessOver.SafetySpec.Safe`,
+  `Interaction.Concurrent.ProcessOver.SafetySpec.Initial`: a run is admissible, safe, or starts
+  in an initial state.
+* `Interaction.Concurrent.ProcessOver.SafetySpec.Satisfies`: every initial, admissible run that
+  meets a fairness assumption has a given run property.
 
-The closed-world `Process` API is recovered as a specialization of these
-generic definitions.
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.SafetySpec.alwaysState_of_safe`: on a safe run, every state
+  predicate implied by the safety predicate holds at every state.
+
+The `Interaction.Concurrent.Process` versions fix the node context to
+`Interaction.Concurrent.StepContext`.
 -/
 
 public section

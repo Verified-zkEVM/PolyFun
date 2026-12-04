@@ -13,15 +13,33 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Map
 /-!
 # Measure semantics of typed interaction paths
 
-Every `FreeM` program is a fully syntactic tree of typed interactions. PolyFun's `withPath`
-instrumentation retains the dependent root-to-leaf path selected by the answers, while
-`withPathLength` projects that syntax to a plain natural number before any probability semantics
-is chosen.
+This file gives the distribution of the path a program takes and of the number of queries it
+makes, when each answer is drawn from the answer measure of `PFunctor.AnswerMeasure` and the
+answer spaces are discrete.
 
-This module denotes those instrumented programs directly as Mathlib measures. The canonical
-complexity observer is `queryCountMeasure : Measure ℕ`, which needs no measurable-space choice
-for the dependent path type. A full `pathMeasure` remains available when a caller supplies that
-choice explicitly; no global measurable-space instance on paths is installed.
+`PFunctor.FreeM.withPath` (in `PolyFun/PFunctor/Free/Path/Execution.lean`) records the
+root-to-leaf path selected by the answers to a program's queries. `pathMeasure` interprets this
+program in a measurable space chosen by the caller. To count queries, `queryCountMeasure` uses
+`PFunctor.FreeM.withPathLength` to return the length before interpreting the program. It
+therefore needs a measurable space only on the answers and on `ℕ`.
+
+When the answer spaces are discrete, both measures have total mass one. In this setting a
+measurable path length recovers the query-count measure by pushforward, and a measurable
+output map recovers the program's output measure.
+
+## Main definitions
+
+* `PFunctor.FreeM.pathMeasure`: the distribution of the path a program takes.
+* `PFunctor.FreeM.queryCountMeasure`: the distribution of the number of queries.
+* `PFunctor.FreeM.expectedQueryCount`: the expected number of queries.
+
+## Main statements
+
+* `PFunctor.FreeM.map_length_pathMeasure`, `PFunctor.FreeM.map_output_pathMeasure`: on a
+  discrete path space, the path measure pushes forward to the query-count measure and to the
+  program's output measure.
+* `PFunctor.FreeM.expectedQueryCount_le_of_isTotalRollBound`: a total roll bound on a program
+  bounds its expected number of queries.
 -/
 
 @[expose] public section
@@ -39,22 +57,23 @@ variable {P : PFunctor.{uA, u}} [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasur
 /-! ## Observable measures -/
 
 /-- The measure of fully typed paths through `program` for an explicitly selected measurable
-space on its dependent path type. -/
+space on its dependent path type. It is the denotation `denote (withPath program)` of the
+program that returns its own path. -/
 noncomputable def pathMeasure (program : FreeM P α)
     [MeasurableSpace (Path program)] : Measure (Path program) :=
   denote (withPath program)
 
-/-- The distribution of the number of interactions on a completed typed path.
-
-The length projection happens in syntax, before denotation, so this canonical observer does not
-need a measurable-space instance on `Path program`. -/
+/-- The measure on query counts obtained by returning the length of each completed path.
+Counting before denotation makes this independent of a measurable space on `Path program`. -/
 noncomputable def queryCountMeasure (program : FreeM P α) : Measure ℕ :=
   denote (withPathLength program)
 
+/-- Over discrete answers, the path measure has total mass one. -/
 instance pathMeasure.instIsProbabilityMeasure (program : FreeM P α)
     [MeasurableSpace (Path program)] : IsProbabilityMeasure (pathMeasure program) :=
   inferInstanceAs (IsProbabilityMeasure (denote (withPath program)))
 
+/-- Over discrete answers, the query-count measure has total mass one. -/
 instance queryCountMeasure.instIsProbabilityMeasure (program : FreeM P α) :
     IsProbabilityMeasure (queryCountMeasure program) :=
   inferInstanceAs (IsProbabilityMeasure (denote (withPathLength program)))
@@ -65,27 +84,42 @@ noncomputable def expectedQueryCount (program : FreeM P α) : ℝ≥0∞ :=
 
 /-! ## Marginals and projections -/
 
-/-- Pushing the full path measure through path length gives the canonical query-count measure. -/
+/-- If path length is measurable, its distribution under the path measure is the query-count
+measure. -/
+theorem map_length_pathMeasure_of_measurable (program : FreeM P α)
+    [MeasurableSpace (Path program)] (h : Measurable (Path.length program)) :
+    (pathMeasure program).map (Path.length program) = queryCountMeasure program :=
+  (denote_map_of_measurable (withPath program) (Path.length program) h).symm
+
+/-- On a discrete path space, pushing the path measure through length gives the query-count
+measure. -/
 theorem map_length_pathMeasure (program : FreeM P α)
     [MeasurableSpace (Path program)] [DiscreteMeasurableSpace (Path program)] :
-    (pathMeasure program).map (Path.length program) = queryCountMeasure program := by
-  rw [pathMeasure, queryCountMeasure, withPathLength, denote_map_of_discrete]
+    (pathMeasure program).map (Path.length program) = queryCountMeasure program :=
+  map_length_pathMeasure_of_measurable program Measurable.of_discrete
 
-/-- Forgetting the path while retaining its selected leaf recovers the program denotation. -/
+/-- If the selected leaf's output is a measurable function of the path, its distribution under
+the path measure is the program denotation. -/
+theorem map_output_pathMeasure_of_measurable [MeasurableSpace α] (program : FreeM P α)
+    [MeasurableSpace (Path program)] (h : Measurable (output program)) :
+    (pathMeasure program).map (output program) = denote program := by
+  calc
+    _ = denote (FreeM.map (output program) (withPath program)) :=
+      (denote_map_of_measurable (withPath program) (output program) h).symm
+    _ = denote program := congrArg denote (map_output_withPath program)
+
+/-- On a discrete path space, reading the output at the selected leaf recovers the program
+denotation. -/
 theorem map_output_pathMeasure [MeasurableSpace α] (program : FreeM P α)
     [MeasurableSpace (Path program)] [DiscreteMeasurableSpace (Path program)] :
-    (pathMeasure program).map (output program) = denote program := by
-  unfold pathMeasure
-  calc
-    (denote (withPath program)).map (output program) =
-        denote (FreeM.map (output program) (withPath program)) :=
-      (denote_map_of_discrete (withPath program) (output program)).symm
-    _ = denote program := congrArg denote (map_output_withPath program)
+    (pathMeasure program).map (output program) = denote program :=
+  map_output_pathMeasure_of_measurable program Measurable.of_discrete
 
 /-! ## Exact and worst-case path lengths -/
 
 /-- If every typed path has length `count`, then the query-count measure is the Dirac measure at
-`count`. The proof uses the full path measure only under a local discrete measurable space. -/
+`count`. The statement needs no measurable space on `Path program`: the proof picks the discrete
+one locally. -/
 theorem queryCountMeasure_eq_dirac_of_length_eq (program : FreeM P α) (count : ℕ)
     (hlength : ∀ path : Path program, Path.length program path = count) :
     queryCountMeasure program = Measure.dirac count := by
@@ -102,10 +136,12 @@ theorem expectedQueryCount_eq_of_length_eq (program : FreeM P α) (count : ℕ)
   rw [expectedQueryCount, queryCountMeasure_eq_dirac_of_length_eq program count hlength]
   simp
 
-/-- A branchwise syntactic roll bound bounds expected query count.
+/-- If every branch of `program` makes at most `bound` queries (`IsTotalRollBound`), then the
+expected number of queries is at most `bound` under the probability measures of
+`PFunctor.AnswerMeasure` and discrete answer spaces.
 
-This is derived from PolyFun's pointwise path theorem and total measure mass; it is not an
-independent expected-cost assumption. -/
+The proof bounds each path length by `PFunctor.FreeM.Path.length_le_of_isTotalRollBound` and
+uses that the query-count measure has total mass one. -/
 theorem expectedQueryCount_le_of_isTotalRollBound (program : FreeM P α) {bound : ℕ}
     (hbound : program.IsTotalRollBound bound) :
     expectedQueryCount program ≤ (bound : ℝ≥0∞) := by

@@ -116,7 +116,8 @@ the source and its result proofs.
   merge-queue candidates:
   - `build` runs the wrapper with `--axioms`.
   - `Lint (environment linters)` builds the production and example libraries
-    with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root.
+    with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root. It also
+    reports [unused imports](linting.md#commands-and-coverage) without failing.
   - `Test` builds `PolyFunTest` with `--wfail --iofail` and runs `lake test`,
     the CLI tests and both consumers.
 
@@ -140,7 +141,13 @@ the source and its result proofs.
   published on pushes to `main`. Its Lean action builds the documented roots and
   leaves the tests and environment lint to CI. The CI lint job runs the linters
   with one root per process; [lint policy](linting.md#commands-and-coverage)
-  explains why.
+  explains why. One job builds the documentation and a site root page that
+  redirects to it. A second job deploys the site and retries once after a
+  minute, because GitHub sometimes lists a finished upload late. To rerun a
+  failed deploy, use "Re-run failed jobs" within a day of the build, while its
+  artifact exists. "Re-run all jobs" uploads a second artifact, which makes the
+  deploy fail. Rerunning an older deploy after a newer one has succeeded puts
+  the older site back.
 - [Frontier](../../.github/workflows/frontier.yml): builds the nested `PolyFunFrontier`
   package on cslib-frontier's toolchain, checks its pins against cslib-frontier's
   (`PolyFunFrontier/scripts/check-pins.py`) and runs the axiom sweep over it. Every merge queue candidate runs the full check. On a PR, the job skips
@@ -149,6 +156,12 @@ the source and its result proofs.
   and [writing suggestions](write-technical-prose.md#use-the-checker) for the
   changed prose and the PR description. The suggestions are warnings and do not
   fail the job.
+
+To test a dependency change against a consumer, run **Downstream compatibility** from the
+Actions tab on `main`. Select PolyFun to build stable VCVio and VCVioFrontier, or VCVio to
+build ArkLib. Supply full commits for both repositories. The run records the pins it
+resolved and builds each package in its own checkout. After a candidate failure, a fresh
+job builds the same consumer with its original pins for comparison.
 
 All required jobs must pass on the revision under review. Retargeted or
 restacked PRs need fresh checks, including intermediate base branches. A

@@ -22,6 +22,30 @@ model or assert a complexity class.
 semantic `FreeM` syntax. `PolynomialProgramWitness` adds implementation and returned-output
 recovery as a separate layer. Local pure, ranked-potential, and sequential-composition
 certificates construct these bounds without replacing backend costs by an asserted meter.
+
+## Main definitions
+
+* `PFunctor.ExecutionCostPolynomial`: a second-order polynomial bound for every component of an
+  `ExecutionCost`.
+* `PFunctor.DynSystem.DynComputation.ResponseResourceContract`: a labelling of positions together
+  with a nonempty collection of admissible response models.
+* `PFunctor.DynSystem.DynComputation.PolynomialRunBound`: a second-order polynomial bound on one
+  quantitative realization.
+* `PFunctor.DynSystem.DynComputation.PolynomialProgramWitness`: a polynomially bounded realization
+  together with the program it implements.
+* `PFunctor.DynSystem.DynComputation.PureResourceCertificate`,
+  `PFunctor.DynSystem.DynComputation.RankedResource.PotentialCertificate`,
+  `PFunctor.DynSystem.DynComputation.RankedResourceCertificate`: certificates for immediately
+  returning programs and for runs bounded by ranked local potentials.
+* `PFunctor.DynSystem.DynComputation.PolynomialRunBound.seqComp`: the polynomial run bound of a
+  sequential composition.
+* `PFunctor.DynSystem.DynComputation.PolynomialProgramWitness.bind`: the program witness of a
+  `FreeM.bind`.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.RankedResource.PotentialCertificate.runsWithinUnder`: a
+  ranked local potential gives a pathwise run bound.
 -/
 
 public section

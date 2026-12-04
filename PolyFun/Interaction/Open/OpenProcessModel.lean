@@ -16,12 +16,12 @@ public import PolyFun.Interaction.Open.OpenTheory
 /-!
 # Concrete `OpenTheory` model backed by `OpenProcess m`
 
-This file provides the first concrete realization of `Open.OpenTheory`
-using actual open processes (`OpenProcess m Party Δ`), i.e., processes
-that carry a per-step nodewise-monadic sampler in the intermediate monad
-`m`.
+This file builds `Interaction.Open.openTheory`, a concrete `OpenTheory` whose objects are open
+processes `OpenProcess m Party Δ`: processes that carry a per-step nodewise-monadic sampler in
+the intermediate monad `m`. It is the model to instantiate when the composition operations of
+`OpenTheory` should run actual open processes.
 
-## Implemented operations
+The operations are as follows.
 
 * `map` adapts boundary actions along a `PortBoundary.Hom`, with a proven
   `IsLawfulMap` instance (functoriality). The per-step sampler is left
@@ -44,7 +44,36 @@ that carry a per-step nodewise-monadic sampler in the intermediate monad
   internalizing all boundary traffic. Samplers are again threaded via
   the scheduler-interleaving pattern.
 
-## Laws up to activation equivalence
+## Main definitions
+
+* `Interaction.Open.schedulerNode`: the internal scheduler node shared by `par`, `wire` and
+  `plug`.
+* `Interaction.Open.openTheory`: the open-composition theory backed by `OpenProcess m`.
+* `Interaction.Open.openTheoryUnit`: the monoidal unit, a single-state process with a trivial
+  step.
+* `Interaction.Open.openTheoryIdWire`: the identity wire on a boundary.
+
+## Main statements
+
+All statements below hold up to `OpenProcessActivationEquiv`.
+
+* `Interaction.Open.openTheory_par_assoc_activation_equiv`,
+  `Interaction.Open.openTheory_par_comm_activation_equiv`: parallel composition is associative
+  and commutative.
+* `Interaction.Open.openTheory_wire_assoc_activation_equiv`,
+  `Interaction.Open.openTheory_wire_comm_activation_equiv`,
+  `Interaction.Open.openTheory_wire_par_superpose_activation_equiv`: wiring is associative and
+  commutative, and a parallel factor that does not touch the wired boundary moves out of it.
+* `Interaction.Open.openTheory_plug_comm_activation_equiv`: plugging is commutative.
+* `Interaction.Open.openTheory_par_left_unit_activation_equiv`,
+  `Interaction.Open.openTheory_par_right_unit_activation_equiv`: the unit laws.
+* `Interaction.Open.openTheory_wire_id_wire_activation_equiv`,
+  `Interaction.Open.openTheory_wire_id_wire_right_activation_equiv`: the zig-zag laws for the
+  identity wire.
+* `Interaction.Open.openTheory_plug_eq_wire_activation_equiv`: plugging is wiring through the
+  whole boundary.
+
+## Implementation notes
 
 The model is `IsLawful` strictly. The monoidal, traced, and compact closed
 laws hold up to `OpenProcessActivationEquiv`. Their interleaving proofs use the
@@ -111,6 +140,7 @@ def openTheory : OpenTheory where
       (schedulerNode Party PortBoundary.empty)
       schedulerSampler
 
+/-- Boundary adaptation in `openTheory` is functorial, as an equality. -/
 instance lawfulMap_openTheory :
     OpenTheory.IsLawfulMap (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   map_id {Δ} W := by
@@ -135,6 +165,7 @@ instance lawfulMap_openTheory :
     exact congrArg₂ (StepOver.mk _)
       (PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _).symm rfl
 
+/-- Parallel composition in `openTheory` is natural in boundary adaptation, as an equality. -/
 instance lawfulPar_openTheory :
     OpenTheory.IsLawfulPar (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   __ := lawfulMap_openTheory Party m schedulerSampler
@@ -174,6 +205,7 @@ instance lawfulPar_openTheory :
     exact OpenProcess.ext_of_step_eq
       (eq_of_heq (OpenProcess.heq_step_of_processOver_eq hproc)) HEq.rfl
 
+/-- Wiring in `openTheory` is natural in boundary adaptation, as an equality. -/
 instance lawfulWire_openTheory :
     OpenTheory.IsLawfulWire (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   __ := lawfulMap_openTheory Party m schedulerSampler
@@ -215,6 +247,7 @@ instance lawfulWire_openTheory :
     exact OpenProcess.ext_of_step_eq
       (eq_of_heq (OpenProcess.heq_step_of_processOver_eq hproc)) HEq.rfl
 
+/-- Plugging in `openTheory` is natural in boundary adaptation, as an equality. -/
 instance lawfulPlug_openTheory :
     OpenTheory.IsLawfulPlug (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   __ := lawfulMap_openTheory Party m schedulerSampler
@@ -246,6 +279,7 @@ instance lawfulPlug_openTheory :
     exact OpenProcess.ext_of_step_eq
       (eq_of_heq (OpenProcess.heq_step_of_processOver_eq hproc)) HEq.rfl
 
+/-- `openTheory` satisfies all the structural laws of `OpenTheory.IsLawful` strictly. -/
 instance : OpenTheory.IsLawful (openTheory.{u, v, w, w'} Party m schedulerSampler) where
 
 /-! ## Monoidal, traced, and compact closed laws up to activation equivalence
@@ -480,9 +514,11 @@ def openTheoryIdWire (Γ : PortBoundary) :
       next := fun _ => PUnit.unit }
   stepSampler := fun _ => ⟨⟩
 
+/-- The monoidal unit of `openTheory` is `openTheoryUnit`. -/
 instance : OpenTheory.HasUnit (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   unit := openTheoryUnit Party m
 
+/-- The identity wire of `openTheory` is `openTheoryIdWire`. -/
 instance : OpenTheory.HasIdWire (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   idWire := openTheoryIdWire Party m
 

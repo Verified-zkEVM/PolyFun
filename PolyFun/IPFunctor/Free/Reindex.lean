@@ -12,13 +12,28 @@ public import PolyFun.IPFunctor.Lens.Basic
 /-!
 # Changing the indices of polynomial syntax
 
-A reindexing changes both the judgment and the available constructors. The
-source equation records how argument judgments change. In a typed language,
-this can instantiate types as well as change the variable context.
+A reindexing `h : Reindexing P Q f` translates trees over `P : Endo I` into trees over
+`Q : Endo J` along a map of indices `f : I → J`. It changes both the index and the available
+constructors. A constructor `a` at index `s` becomes `h.op s a` at index `f s`, and each argument
+of the constructor `h.op s a` is read back as an argument of `a` (`h.arg`). The field `h.source`
+records how the indices of the arguments change. In a typed language, where an index is a
+typing judgment, a reindexing can instantiate types as well as change the variable context.
 
 An indexed lens between endomorphic polynomials is a reindexing along the identity
-(`Lens.toReindexing`); reindexing along successive lenses is reindexing along
-their composite.
+(`Lens.toReindexing`). Reindexing along successive lenses is reindexing along their composite.
+
+## Main definitions
+
+* `IPFunctor.Reindexing`: a translation of constructors and arguments along a map of indices.
+* `IPFunctor.Reindexing.id`, `IPFunctor.Reindexing.comp`: identity and composition.
+* `IPFunctor.Lens.toReindexing`: a lens as a reindexing along the identity.
+* `IPFunctor.IFreeM.reindex`: translate a tree along a reindexing, with an explicit leaf map.
+
+## Main statements
+
+* `IPFunctor.IFreeM.reindex_comp`: successive reindexings equal their composite.
+* `IPFunctor.IFreeM.fold_reindex`: folding a translated tree is folding the original tree with
+  the translated algebra.
 -/
 
 public section
@@ -36,7 +51,7 @@ structure Reindexing (P : Endo.{uI, uA, uB} I) (Q : Endo.{uJ, uC, uD} J)
   op : ∀ s, P.A s → Q.A (f s)
   /-- Supply each target argument from a source argument. -/
   arg : ∀ s a, Q.B (f s) (op s a) → P.B s a
-  /-- Argument indices agree with the change of judgment. -/
+  /-- Argument indices agree with the map of indices `f`. -/
   source : ∀ s a b, f (P.src s a (arg s a b)) = Q.src (f s) (op s a) b
 
 /-- Leave indices, constructors, and arguments unchanged. -/

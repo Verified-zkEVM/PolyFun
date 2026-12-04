@@ -27,14 +27,34 @@ is certified by the counit (`Counted.id`), and handlers compose with the co-Klei
 composite of their lenses in the opposite order (`Counted.comp`). The assignment
 `toCosted` preserves identities and composition (`Counted.toCosted_id`,
 `Counted.toCosted_comp`): the composition of exchanges of `Handler.Costed.comp` at
-demand maps is the product of count matrices of `Lens.countMat_bangComp`
-(`Lens.demand_bangComp`). A program with use vector `u` runs through a composite with use vector
-`u` times the product of the two count matrices (`Counted.isChargeBound_liftM_comp`).
+demand maps is the composite demand of the co-Kleisli composite (`Lens.demand_bangComp`), whose
+matrix is the product of the two count matrices (`Lens.demand_bangComp_eq_mul`). A program within
+the vector budget `u` runs through a composite within `u` times the product of the two count
+matrices (`Counted.isChargeBound_liftM_comp`).
 
 The correspondence covers demand maps with natural-number entries, which are the count matrices
 of one-shape morphisms (`Counted.ofNatDemand`). A demand map with entries outside the image
 of `ℕ`, such as an expected demand in `ℝ≥0` or an unbounded demand `⊤` in `ℕ∞`, is not a count
 matrix, and a costed handler whose exchange is not a demand map has no count matrix at all.
+
+## Main definitions
+
+* `PFunctor.Lens.ofCountMat`: the one-shape Diller–Nahm morphism of a count matrix.
+* `PFunctor.Lens.demand`: the count matrix of a one-shape morphism, cast to a type with `NatCast`.
+* `PFunctor.Handler.Counted`: a free handler certified by a one-shape Diller–Nahm morphism.
+* `PFunctor.Handler.Counted.toCosted`: the costed handler whose exchange is the demand map.
+* `PFunctor.Handler.Counted.id`: the identity certified by the counit.
+* `PFunctor.Handler.Counted.comp`: compose handlers and their one-shape morphisms.
+* `PFunctor.Handler.Counted.ofNatDemand`: the counted handler of a demand map with
+  natural-number entries.
+
+## Main statements
+
+* `PFunctor.Lens.demand_bangComp_eq_mul`: the demand matrix of a co-Kleisli composite is the
+  product of the demand matrices.
+* `PFunctor.Handler.Counted.toCosted_comp`: `toCosted` preserves composition.
+* `PFunctor.Handler.Counted.isChargeBound_liftM_comp`: vector budgets through a composite of two
+  counted handlers.
 -/
 
 @[expose] public section
@@ -137,8 +157,8 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA
   {ω : Type w} [CommSemiring ω] [PartialOrder ω] [IsOrderedRing ω]
 
 /-- A handler implementing `P` by programs over `Q`, certified by a one-shape Diller–Nahm morphism
-from the resources `ι'` of `Q` to the resources `ι` of `P`: each call at `a` is implemented with
-use vector at most `∑ i, c a i • lens.demand ω i`. -/
+from the resources `ι'` of `Q` to the resources `ι` of `P`: each call at `a` is implemented within
+the vector budget `∑ i, c a i • lens.demand ω i`. -/
 structure Counted (P : PFunctor.{uA, uB}) (Q : PFunctor.{uA₂, uB₂}) (c : P.A → ι → ω)
     (e : Q.A → ι' → ω) where
   /-- The implementation of each call. -/
@@ -165,8 +185,8 @@ theorem toCosted_exchange_apply (D : Counted P Q c e) (u : ι → ω) :
     D.toCosted.exchange u = Matrix.vecMul u (Matrix.of (D.lens.demand ω)) :=
   D.lens.demandHom_demand u
 
-/-- **Use bounds through a handler certified by a count matrix.** A program with use vector `u`
-runs with use vector `u` times the demand matrix. -/
+/-- **Vector budgets through a handler certified by a count matrix.** A program within the vector
+budget `u` runs within `u` times the demand matrix. -/
 theorem isChargeBound_liftM (D : Counted P Q c e) {α : Type uB} {x : FreeM P α}
     {u : ι → ω} (hx : x.IsChargeBound c u) :
     (x.liftM D.handler).IsChargeBound e (Matrix.vecMul u (Matrix.of (D.lens.demand ω))) := by
@@ -243,8 +263,8 @@ theorem toCosted_comp [DecidableEq ι''] {Q : PFunctor.{uA₂, uB}} {e : Q.A →
   refine OrderAddMonoidHom.ext fun u => ?_
   rw [OrderAddMonoidHom.comp_apply, demandHom_demandHom, demandHom_apply, Lens.demand_bangComp]
 
-/-- **Use bounds through two handlers.** A program with use vector `u` runs through the composite
-with use vector `u` times the product of the two demand matrices. -/
+/-- **Vector budgets through two handlers.** A program within the vector budget `u` runs through
+the composite within `u` times the product of the two demand matrices. -/
 theorem isChargeBound_liftM_comp [DecidableEq ι''] {Q : PFunctor.{uA₂, uB}} {e : Q.A → ι' → ω}
     (D₂ : Counted Q R e f) (D₁ : Counted P Q c e) {α : Type uB} {x : FreeM P α}
     {u : ι → ω} (hx : x.IsChargeBound c u) :
