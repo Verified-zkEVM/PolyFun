@@ -78,9 +78,12 @@ the shape of input/output transformers and of proof-system context lenses, are
 built with `Lens.ofMonomial`, `monomialMapFst`, and `monomialMapSnd` in
 [`Lens/Monomial.lean`](../../PolyFun/PFunctor/Lens/Monomial.lean).
 
-The lens maps for binary and indexed sums and products compose componentwise.
-Use `Lens.sumMap_comp_sumMap`, `Lens.prodMap_comp_prodMap`, `Lens.sigmaMap_comp_sigmaMap`
-and `Lens.piMap_comp_piMap` to rewrite two successive maps.
+The lens maps for sums, products, tensors and composition products, and for indexed sums
+and products, compose componentwise. To rewrite two successive maps, use
+`Lens.sumMap_comp_sumMap`, `Lens.prodMap_comp_prodMap`, `Lens.tensorMap_comp_tensorMap`,
+`Lens.compMap_comp_compMap`, `Lens.sigmaMap_comp_sigmaMap` and `Lens.piMap_comp_piMap`.
+`Lens.tensorMap_comp` and `Lens.compMap_comp` state the two monoidal laws in the other
+direction. Charts have the sum, product, tensor and indexed laws under the same names.
 
 A lens can also carry weights backward. For each output direction with nonzero weight,
 `Lens.bangWMap` adds that weight to the input direction selected by the lens. The input and
