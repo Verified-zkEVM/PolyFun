@@ -64,7 +64,8 @@ class SettingsTests(unittest.TestCase):
 
     def configured(self, settings: str) -> dict[str, object]:
         names = ["ROOT", "VOCABULARY", "EXCLUDED_PREFIXES", "EXCLUDED_FILES", "HISTORY_SCOPE",
-                 "PROCEDURAL_PATHS", "PROCEDURAL_CHECKBOX_ITEMS", "PROCEDURAL_ORDERED_ITEMS"]
+                 "PROCEDURAL_PATHS", "PROCEDURAL_CHECKBOX_ITEMS", "PROCEDURAL_ORDERED_ITEMS",
+                 "DESCRIPTIVE_LIMIT", "PROCEDURAL_LIMIT"]
         saved = {name: getattr(WRITING, name) for name in names}
         self.addCleanup(lambda: [setattr(WRITING, name, value) for name, value in saved.items()])
         with tempfile.TemporaryDirectory() as directory:
@@ -78,7 +79,8 @@ class SettingsTests(unittest.TestCase):
         values = self.configured(
             'vocabulary = "docs/words.md"\nexcluded_prefixes = ["gen/"]\n'
             'excluded_files = ["All.lean"]\nhistory_scope = \'^docs/\'\n'
-            'procedural_paths = ["AGENTS.md"]\nprocedural_checkbox_items = true\n')
+            'procedural_paths = ["AGENTS.md"]\nprocedural_checkbox_items = true\n'
+            'descriptive_limit = 32\nprocedural_limit = 22\n')
         self.assertEqual(values["VOCABULARY"], values["root"] / "docs" / "words.md")
         self.assertEqual(values["EXCLUDED_PREFIXES"], ("gen/",))
         self.assertEqual(values["EXCLUDED_FILES"], frozenset({"All.lean"}))
@@ -86,12 +88,16 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(values["PROCEDURAL_PATHS"], ("AGENTS.md",))
         self.assertTrue(values["PROCEDURAL_CHECKBOX_ITEMS"])
         self.assertFalse(values["PROCEDURAL_ORDERED_ITEMS"])
+        self.assertEqual(values["DESCRIPTIVE_LIMIT"], 32)
+        self.assertEqual(values["PROCEDURAL_LIMIT"], 22)
 
     def test_only_the_vocabulary_is_required(self) -> None:
         values = self.configured('vocabulary = "words.md"\n')
         self.assertEqual(values["EXCLUDED_PREFIXES"], ())
         self.assertEqual(values["HISTORY_SCOPE"].pattern, r"\.lean$")
         self.assertEqual(values["PROCEDURAL_PATHS"], ())
+        self.assertEqual(values["DESCRIPTIVE_LIMIT"], 25)
+        self.assertEqual(values["PROCEDURAL_LIMIT"], 20)
 
     def test_broken_settings_are_errors(self) -> None:
         cases = [
@@ -100,6 +106,9 @@ class SettingsTests(unittest.TestCase):
             ('vocabulary = "w.md"\nexcluded_prefixes = "x/"\n', "list of strings"),
             ('vocabulary = "w.md"\nprocedural_ordered_items = "yes"\n', "true or false"),
             ('vocabulary = "w.md"\nhistory_scope = "("\n', "not a regular expression"),
+            ('vocabulary = "w.md"\ndescriptive_limit = 0\n', "positive whole number"),
+            ('vocabulary = "w.md"\nprocedural_limit = "20"\n', "positive whole number"),
+            ('vocabulary = "w.md"\ndescriptive_limit = true\n', "positive whole number"),
             ('vocabulary = \n', "check-writing.toml"),
         ]
         for settings, message in cases:
@@ -187,11 +196,15 @@ class WritingRuleTests(unittest.TestCase):
         self.assertNotIn("new", history)
 
     def test_sentence_length(self) -> None:
-        long_sentence = " ".join(["word"] * 26) + "."
-        self.assertEqual(findings(long_sentence), ["S1"])
-        self.assertEqual(findings(" ".join(["word"] * 25) + "."), [])
-        self.assertEqual(findings("- " + " ".join(["word"] * 25) + "."), [])
+        with settings(descriptive_limit=25):
+            self.assertEqual(findings(" ".join(["word"] * 26) + "."), ["S1"])
+            self.assertEqual(findings(" ".join(["word"] * 25) + "."), [])
+            self.assertEqual(findings("- " + " ".join(["word"] * 25) + "."), [])
+        with settings(descriptive_limit=30):
+            self.assertEqual(findings(" ".join(["word"] * 30) + "."), [])
+            self.assertEqual(findings(" ".join(["word"] * 31) + "."), ["S1"])
 
+    @settings(descriptive_limit=25, procedural_limit=20)
     def test_procedural_prose_comes_from_the_settings(self) -> None:
         words = " ".join(["word"] * 21) + "."
         # Without procedural settings, a numbered item uses the descriptive estimate.
@@ -660,6 +673,7 @@ class WritingRegressionTests(unittest.TestCase):
         found = WRITING.check_blocks(WRITING.file_blocks('page.md', text))
         self.assertEqual([(f.line, f.excerpt) for f in found if f.rule == 'W1'], [(2, 'utilize')])
 
+    @settings(descriptive_limit=25)
     def test_parenthetical_length_finding_points_inside_the_parenthesis(self) -> None:
         text = 'A short sentence (\n' + ' '.join(['word'] * 30) + ').'
         found = WRITING.check_blocks(WRITING.file_blocks('page.md', text))

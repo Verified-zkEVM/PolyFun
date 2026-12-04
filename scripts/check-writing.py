@@ -16,8 +16,8 @@ list items and table cells containing added lines. Regions between `<!-- BEGIN A
 and `<!-- END AUTO:name -->`, which `extract-doc-fragments.py` generates, are skipped.
 Extraction and word counts are estimates. Code, license text and text in double quotation
 marks are excluded. Block quotes are checked.
-Sentence lengths use the descriptive estimate of 25 words, or the procedural estimate of 20 in
-the prose that the settings mark as procedural.
+Sentence lengths use the descriptive estimate, 25 words unless the settings give another, or the
+procedural estimate, 20 words by default, in the prose that the settings mark as procedural.
 With `--github`, at most 10 suggestions become annotations, spread across files, and the job
 summary lists the findings up to 512 KiB. Findings exit successfully by default; usage, Git and
 configuration errors exit with 2.
@@ -84,12 +84,15 @@ def configure(root: Path) -> None:
     The keys are `vocabulary` (a path from `root`), `excluded_prefixes` and `excluded_files`
     (paths that are not prose), `history_scope` (a regular expression for the paths where
     history words count), `procedural_paths` (shell patterns for the files whose prose is all
-    procedural), and `procedural_checkbox_items` and `procedural_ordered_items` (whether a list
-    item that starts with a checkbox, or an ordered list item, is a step of a procedure).
-    Only `vocabulary` is required. An unknown key is an error.
+    procedural), `procedural_checkbox_items` and `procedural_ordered_items` (whether a list
+    item that starts with a checkbox, or an ordered list item, is a step of a procedure), and
+    `descriptive_limit` and `procedural_limit` (the number of words above which a descriptive or
+    a procedural sentence is reported, 25 and 20 by default). Only `vocabulary` is required.
+    An unknown key is an error.
     """
     global ROOT, VOCABULARY, EXCLUDED_PREFIXES, EXCLUDED_FILES, HISTORY_SCOPE
     global PROCEDURAL_PATHS, PROCEDURAL_CHECKBOX_ITEMS, PROCEDURAL_ORDERED_ITEMS
+    global DESCRIPTIVE_LIMIT, PROCEDURAL_LIMIT
     path = root / SETTINGS
     try:
         with open(path, "rb") as file:
@@ -97,7 +100,8 @@ def configure(root: Path) -> None:
     except tomllib.TOMLDecodeError as error:
         raise ValueError(f"{path}: {error}") from error
     known = {"vocabulary", "excluded_prefixes", "excluded_files", "history_scope",
-             "procedural_paths", "procedural_checkbox_items", "procedural_ordered_items"}
+             "procedural_paths", "procedural_checkbox_items", "procedural_ordered_items",
+             "descriptive_limit", "procedural_limit"}
     unknown = sorted(set(settings) - known)
     if unknown:
         raise ValueError(f"{path}: unknown settings: {', '.join(unknown)}")
@@ -116,6 +120,12 @@ def configure(root: Path) -> None:
             raise ValueError(f"{path}: `{key}` must be true or false")
         return value
 
+    def words(key: str, default: int) -> int:
+        value = settings.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{path}: `{key}` must be a positive whole number of words")
+        return value
+
     try:
         history_scope = re.compile(settings.get("history_scope", r"\.lean$"))
     except (re.error, TypeError) as error:
@@ -128,6 +138,8 @@ def configure(root: Path) -> None:
     PROCEDURAL_PATHS = strings("procedural_paths")
     PROCEDURAL_CHECKBOX_ITEMS = flag("procedural_checkbox_items")
     PROCEDURAL_ORDERED_ITEMS = flag("procedural_ordered_items")
+    DESCRIPTIVE_LIMIT = words("descriptive_limit", 25)
+    PROCEDURAL_LIMIT = words("procedural_limit", 20)
 
 
 @dataclass
