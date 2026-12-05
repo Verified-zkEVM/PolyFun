@@ -39,6 +39,15 @@ The axiom sweep has no baseline or allowlist: `--check` fails on any `sorry`
 or non-standard axiom. Do not introduce `sorry`, `admit`, or non-standard
 axioms to finished work.
 
+The sweep reads the `.olean` files of the last successful build. A failed build leaves
+them in place for the modules it skipped, and an umbrella built before a new import
+omits that import. Before importing the roots, the sweep therefore runs
+`lake build --no-build` on them as module targets, with the Lake that `lake exe` sets in
+`LAKE`. Lake applies its rebuild check to the roots and to every module they import.
+When it would rebuild one, the sweep prints Lake's report and records `buildCurrent: false`,
+and `--check` fails. Run `lake build` for the roots, fix any errors, and sweep again.
+Lake runs in the current directory, so run the sweep from the workspace root.
+
 The sweep cannot see a declaration that was added with `debug.skipKernelTC` set:
 the kernel never checked it, and it depends on no axiom. Never set that option.
 `scripts/check-kernel-bypass.py` rejects it and the kernel's unchecked entry points
@@ -47,11 +56,14 @@ The import machinery overrides it for every declaration it adds
 ([importing typed syntax](../guides/ipfunctor.md#importing-typed-syntax)).
 
 Downstream packages can run the pinned executable with one `--root MODULE` for each
-production umbrella. With `--check`, exit status 1 identifies axiom or sorry debt and
-status 2 identifies a command, import, or I/O error. A successful check returns 0.
+production umbrella. With `--check`, exit status 1 identifies axiom or sorry debt.
+Status 3 identifies out-of-date build output, as it does for `lake build --no-build`; the
+taint counts of that run may be wrong. Status 2 identifies a command, import, or I/O error,
+including a build-output check that cannot run. A successful check returns 0.
 
-The report written with `lake exe polyfun-axiomsweep --out FILE` also carries
-`sorryGraph`. It lists every declaration in the `sorryAx` closure, internal
+The report written with `lake exe polyfun-axiomsweep --out FILE` records in
+`buildCurrent` whether Lake reported the build output of the roots up to date. It also
+carries `sorryGraph`. It lists every declaration in the `sorryAx` closure, internal
 auxiliaries included. Each entry gives the kind, the elaborated statement, whether
 the declaration uses `sorryAx` directly, and its tainted kernel dependencies.
 Downstream projects read the graph to trace inherited proof obligations. PolyFun's
