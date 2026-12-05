@@ -48,11 +48,17 @@ The checks serve different purposes:
 - `lake exe lint-style` over the roots above uses Mathlib's source-text checks,
   including Unicode. Build-time checks do not cover every text-style rule.
 - `lake shake --keep-implied --keep-prefix --keep-public PolyFun ToCslib ComplexityBackends`
-  lists imports that contribute nothing to their module. The flags keep public imports, which
-  importing modules may rely on, and imports that another import or a parent module implies.
-  CI runs it after the build and never fails on it. The job summary lists the unused imports,
-  and a pull request gets a warning on each one in a file it changes. Mark an import that must
-  stay with `-- shake: keep`.
+  lists imports that contribute nothing to their module.
+  - `--keep-public` keeps public imports, which importing modules may rely on.
+  - `--keep-implied` keeps an import that another import already implies.
+  - `--keep-prefix` prefers a parent module to a more specific submodule.
+
+  CI runs it after the build, for at most two minutes, and never fails on it. The job summary
+  lists up to 100 unused imports and says when there are more. A pull request gets a warning on
+  each one in a file it changes, up to the 10 warnings that GitHub shows from one step. If shake
+  fails, the summary says so and reports no imports. To keep an import, write
+  `import X -- shake: keep`. With `--fix`, shake removes the listed imports and adds the imports
+  it proposes in their place.
 
 `PolyFunTest` is built with warnings fatal and excluded from production
 environment linting. Its headers use the same standard checks as production. Run a fresh build before environment linting: the
