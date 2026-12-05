@@ -22,8 +22,9 @@ A represented type carries an injective binary encoding. The admissible local st
 Frontier's polynomial-time functions on these encodings. The step class uses the same framed
 pair encoding as the machine operations for pairing and projecting results. Sums and optional
 values use Frontier's tagged and option encodings. Products distribute over sums: case analysis
-on the sum component of a pair can read the other component. The sum, distributivity and option
-instances are at `Type`, where Frontier states its sum and option rules.
+on the sum component of a pair can read the other component. An optional value can be read with a
+retained fallback (`StepClass.HasOptionGetD`). The sum, distributivity and option instances are at
+`Type`, where Frontier states its sum and option rules.
 
 The size of a value is the length of its encoding, the measure in Frontier's clocks. These sizes
 satisfy `StepClass.IsPolySize`: a polynomial-time map has output of length polynomial in the length
@@ -88,6 +89,10 @@ instance multiTapePolyTime.instHasOption : multiTapePolyTime.{0}.HasOption where
     refine h.of_enc_eq ?_
     rintro ⟨_ | _, _⟩ <;> rfl
   some_mem := ComputableInPolyTime.optionSome
+
+/-- Reading an optional value with a retained fallback runs in polynomial time. -/
+instance multiTapePolyTime.instHasOptionGetD : multiTapePolyTime.{0}.HasOptionGetD where
+  getD_mem := ComputableInPolyTime.optionGetD
 
 /-! ## Sizes of encoded values -/
 

@@ -62,6 +62,9 @@ states how the two predicates behave along the constructions of `DynComputation`
 * `PFunctor.DynSystem.DynComputation.Implements.runWithInput_eq`: if a machine implements
   `program` and returns within `k` queries along the allowed answers, its `k`-query run through a
   handler that satisfies `Handler.CongrUnder` for those answers is the handled program.
+* `PFunctor.DynSystem.DynComputation.ReachableUnder.exists_behavior_eq_toResumption`: if a state
+  behaves as a program of an invariant that passes from a request to each allowed continuation,
+  every state reachable from it along allowed answers behaves as a program of that invariant.
 * `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with positive fuel at a query
   state, run the `StateT σ m` handler on that query. Continue with one less unit of fuel from
   the state determined by the answer and with the updated handler state.
@@ -505,6 +508,45 @@ theorem ReachableUnder.eq_of_view_eq_inl {source target : M.State} {value : β}
   cases h with
   | refl => rfl
   | step hview' => rw [hview] at hview'; cases hview'
+
+/-- A state reachable by allowed answers from a state that returns within `k` rounds along allowed
+answers returns within `k` rounds along them too. -/
+theorem ResolvesInUnder.of_reachableUnder {k : ℕ} {source target : M.State}
+    (h : M.ResolvesInUnder allows k source) (hreach : M.ReachableUnder allows source target) :
+    M.ResolvesInUnder allows k target := by
+  induction hreach generalizing k with
+  | refl => exact h
+  | step hview direction hallows _ ih =>
+      cases k with
+      | zero => exact absurd h (M.not_resolvesInUnder_query_zero allows _ _ _ hview)
+      | succ k =>
+          exact (ih ((M.resolvesInUnder_query_succ_iff allows k _ _ _ hview).mp h direction
+            hallows)).mono k.le_succ
+
+/-- Let `source` behave as the program `residual`, and let `invariant` pass from a program that
+makes a request to its continuation at every allowed answer. Every state reachable from `source`
+along allowed answers behaves as a program of `invariant`. -/
+theorem ReachableUnder.exists_behavior_eq_toResumption {source target : M.State}
+    (hreach : M.ReachableUnder allows source target) (invariant : FreeM p β → Prop)
+    (hstep : ∀ position (next : p.B position → FreeM p β) direction, allows position direction →
+      invariant (FreeM.liftBind position next) → invariant (next direction))
+    {residual : FreeM p β} (hsem : M.toDynSystem.behavior source = FreeM.toResumption residual)
+    (hresidual : invariant residual) :
+    ∃ reached, M.toDynSystem.behavior target = FreeM.toResumption reached ∧ invariant reached := by
+  induction hreach generalizing residual with
+  | refl => exact ⟨residual, hsem, hresidual⟩
+  | step hview direction hallows _ ih =>
+      cases residual with
+      | pure result =>
+          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+          cases hview
+      | liftBind position rest =>
+          obtain ⟨successor, hquery, hrest⟩ :=
+            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          rw [hquery] at hview
+          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hview)
+          cases eq_of_heq hsuccessor
+          exact ih (hrest direction) (hstep _ _ direction hallows hresidual)
 
 end ReachableUnder
 

@@ -9,8 +9,10 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Sum
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Words
 -- frontier: CslibFrontier.Computability.Probabilistic.Finite
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 
 public import PolyFun.Realizability.Silent
+public import PolyFun.Realizability.Substitute
 public import PolyFunFrontier.PFunctor.Free.Realization
 public import PolyFunFrontier.Realizability.Adequacy
 public import PolyFunFrontier.Realizability.MultiTape.Loop
@@ -18,6 +20,7 @@ public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Bo
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Sum
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Words
 import CslibFrontier.Computability.Probabilistic.Finite
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 
 /-!
 # Strict PPT conclusions of derivations
@@ -47,7 +50,14 @@ The loop rules `IsPolyRealizableWithSilentOn.foldlM_multiTapePolyTime`,
 `IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime` and
 `IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime` supply the list and count encodings, the
 silent call and the tag test of the core loop rules. Their domains and invariants are those of the
-core rules.
+core rules. `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime` derives `FreeM.sampleBits`
+as a counted loop that draws a bit and appends it. In the same way,
+`IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime` supplies what
+`IsPolyRealizableWithSilentOn.substitute` asks for besides the two runs: the silent call, the tag
+test and the relabelling along `Lens.inl`, and through `StepClass.HasOptionGetD` the reading of an
+optional value with a fallback. A program over `p` and a free handler over `q` that answers its
+requests, each with a polynomial run, then give a polynomial run with silent calls of the
+substituted program over `q`.
 
 ## Main definitions
 
@@ -71,6 +81,10 @@ core rules.
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime`: the
   loops with no calls of their own, over lists and counts in Frontier's encodings.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime`: a
+  word of a unary number of bits, each drawn by a coin program.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`: a
+  program with a free handler substituted for its requests, in Frontier's encodings.
 -/
 
 public section
@@ -365,5 +379,80 @@ theorem iterateM_multiTapePolyTime {step : α → β → FreeM p β} {t : Set (�
 end IsPolyRealizableWithSilentOn
 
 end Loops
+
+/-! ## Words of bits -/
+
+/-- Drawing `count a` bits, each with the program `coin`, has a polynomial run with silent calls
+whose result is the word of bits. The count is computed in unary in polynomial time. The coin
+program has a polynomial run with silent calls from no input, at the same encodings of the positions
+and answer indices. The position of an answer index is read in polynomial time (`hfst`). The run is
+that of `IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime` on `FreeM.sampleBits_eq_iterateM`.
+Its step runs the coin and appends the bit to the word drawn so far, which has at most `count a`
+bits. -/
+theorem IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime {input : α ↪ List Bool}
+    {pos : p.A ↪ List Bool} {idx : p.Idx ↪ List Bool}
+    (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) idx pos) {coin : FreeM p Bool}
+    (hcoin : IsPolyRealizableWithSilentOn multiTapePolyTime
+      (Boundary.withSilent (⟨encUnit, encBool, pos, idx⟩ : Boundary multiTapePolyTime p Unit Bool))
+      allows Set.univ fun _ ↦ coin)
+    {count : α → ℕ} (hcount : ComputableInPolyTime count input encUnary) :
+    IsPolyRealizableWithSilentOn multiTapePolyTime
+      (Boundary.withSilent (⟨input, encBits, pos, idx⟩ :
+        Boundary multiTapePolyTime p α (List Bool))) allows s fun a ↦
+          FreeM.sampleBits coin (count a) := by
+  let bd : Boundary multiTapePolyTime p α (List Bool) := ⟨input, encBits, pos, idx⟩
+  -- One step: draw a bit with the coin and append it to the word.
+  have happend : ComputableInPolyTime (fun pair : Bool × (α × List Bool) => pair.2.2 ++ [pair.1])
+      (encPair encBool (encPair input encBits)) encBits :=
+    ComputableInPolyTime.bitsAppend
+      ((ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.snd _ _))
+      ((ComputableInPolyTime.of_eq (f := fun bit : Bool => [bit]) fun _ => rfl).comp
+        (ComputableInPolyTime.fst _ _))
+  have hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
+      (bd.withInput (encPair bd.input bd.out)).withSilent allows Set.univ
+        fun x : α × List Bool ↦ (fun bit ↦ x.2 ++ [bit]) <$> coin :=
+    (((hcoin.precomp (inputRep := encPair input encBits) (f := fun _ ↦ ()) (.const ())).bindWith
+      (outRep := encBits) (next := fun x bit ↦ pure (x.2 ++ [bit]))
+      (isPolyRealizableWithSilentOn_ofFn happend)).mono fun _ _ ↦ Set.mem_univ _).congr
+        fun x ↦ (map_eq_bind_pure_comp _ (fun bit ↦ x.2 ++ [bit]) coin).symm
+  -- The loop keeps the length of the word plus the count left equal to the count.
+  refine (iterateM_multiTapePolyTime (bd := bd) hfst hstep hcount (.const [])
+    (fun a word left ↦ word.length + left = count a) (fun _ _ ↦ Nat.zero_add _)
+    (fun _ _ _ _ _ _ ↦ Set.mem_univ _) (fun _ _ word left _ hword ↦ ?_)
+    ⟨fun a ↦ HasSize.size (C := multiTapePolyTime) encUnary (count a),
+      StepClass.Hom.isPolyBounded_size (C := multiTapePolyTime) hcount,
+      fun a _ word left _ hword ↦ ?_⟩).congr fun a ↦ (FreeM.sampleBits_eq_iterateM coin _).symm
+  · rw [FreeM.wpFold_map]
+    refine FreeM.wpFold_demonicUnder_of_forall _ (fun bit ↦ ?_) _
+    rw [List.length_append, List.length_singleton]
+    omega
+  · change word.length ≤ HasSize.size (C := multiTapePolyTime) encUnary (count a)
+    exact (Nat.le.intro hword).trans (size_encUnary _).ge
+
+/-! ## Substitution in Frontier's encodings -/
+
+/-- Substituting a free handler over `q` for the requests of a program over `p` gives a polynomial
+run with silent calls of the substituted program, at the silent encodings of `q`. The program has
+a polynomial run on `s` over the answers that `impl` can return along the answers that `allows`
+admits. The implementation family, which returns the answer index of `p` at each request, has a
+polynomial run over `q` on a domain `t` that holds every request the program makes along those
+answers (`hcalls`). The position of an answer index of `q` is read in polynomial time (`hfst`).
+The hypotheses are those of `IsPolyRealizableWithSilentOn.substitute` without its step-class
+side conditions. The program's run has no silent calls. -/
+theorem IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime
+    {bd : Boundary multiTapePolyTime p α β}
+    {q : PFunctor.{0, 0}} [DecidableEq q.A] {posQ : q.A ↪ List Bool} {idxQ : q.Idx ↪ List Bool}
+    (hfst : ComputableInPolyTime (fun index : q.Idx => index.1) idxQ posQ)
+    {allows : ∀ position, q.B position → Prop} {impl : Handler (FreeM q) p} {t : Set p.A}
+    (h : IsPolyRealizableOn multiTapePolyTime bd (impl.answersUnder allows) s program)
+    (himpl : IsPolyRealizableOn multiTapePolyTime (bd.implementation posQ idxQ) allows t
+      fun position ↦ (fun direction ↦ (⟨position, direction⟩ : p.Idx)) <$> impl position)
+    (hcalls : ∀ input ∈ s, ((program input).restrict (impl.answersUnder allows)).CallsIn t) :
+    IsPolyRealizableWithSilentOn multiTapePolyTime (bd.withInterface posQ idxQ).withSilent allows
+      s fun input ↦ (program input).liftM impl :=
+  IsPolyRealizableWithSilentOn.substitute h himpl hcalls
+    (Lens.isAdmissible_inl_silent (bd.implementation posQ idxQ) hfst) (fun _ ↦ .const _)
+    (Lens.isAdmissible_id_multiTapePolyTime (bd.withInterface posQ idxQ).withSilent
+      (computableInPolyTime_fst_silent hfst))
 
 end PFunctor.DynSystem.DynComputation
