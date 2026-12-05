@@ -16,6 +16,7 @@ public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Realizability.PolyRun
 public import PolyFunFrontier.Realizability.MultiTape
 public import CslibFrontier.Computability.Probabilistic.PPT
+import PolyFun.Realizability.PolyRunClosure
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Probabilistic.Adaptive
@@ -46,6 +47,13 @@ lemmas, which `PolyRun.isOraclePPTOn` also uses: the clock
 the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
 (`Realization.computableInPolyTime_getD_result?`).
 
+The handler certificate that `PolyRun.isPPTOn` takes also bounds the answer indices of a call,
+and so its results: `PolyRun.exists_size_answer_le_of_isPPTOn` derives the hypothesis `out_le` of
+`PolyRun.call`, defined in `PolyFun/Realizability/PolyRunClosure.lean`, at the answers the handler
+can give. With the tag test `htag` from `Lens.isAdmissible_id_multiTapePolyTime`, in
+`PolyFunFrontier/Realizability/MultiTape.lean`, a call against such a handler needs only three
+polynomial-time maps: its query, its answer map and the map that reads the position of an index.
+
 `Handler.isPPTOn_of_finite_cases` gives the handler certificate for an interface whose positions
 fall into finitely many tagged families, each answered by a strict PPT procedure on its own payload
 encoding. `PolyRun.isOraclePPTOn` in `PolyFunFrontier/Realizability/Adequacy/Oracle.lean` proves
@@ -62,6 +70,9 @@ Each hypothesis blocks a known failure:
 
 * `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn`: a polynomial run against a strict PPT
   handler gives `IsPPTOn` for the handled program it implements.
+* `PFunctor.DynSystem.DynComputation.PolyRun.exists_size_answer_le_of_isPPTOn`: polynomial-time
+  query and answer maps and a strict PPT handler bound the results of a call by a polynomial in the
+  input, as `PolyRun.call` requires.
 * `PFunctor.Handler.isPPTOn_of_finite_cases`: a handler built from finitely many strict PPT
   procedures, selected by a polynomial-time tag, is strict PPT at the position and index encodings.
 -/
@@ -242,6 +253,33 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
   exact (id_map' _).trans (ProbComp.eval_interpret handler (program input)).symm
 
 end Run
+
+/-! ## The results of a call -/
+
+/-- The polynomial bound on results that `PolyRun.call` takes as `out_le`, from polynomial-time
+query and answer maps and the strict PPT handler certificate that `PolyRun.isPPTOn` takes. The
+allowed answers are those the handler can give, as in `PolyRun.isPPTOn`. The certificate bounds
+each encoded answer index by a polynomial in the encoded position, hence in the input, and
+`PolyRun.exists_size_answer_le_of_size_idx_le` carries that bound through the answer map. -/
+theorem PolyRun.exists_size_answer_le_of_isPPTOn (bd : Boundary multiTapePolyTime p α β)
+    (handler : Handler ProbComp p)
+    (hhandler : IsPPTOn bd.pos bd.idx fun position =>
+      (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position)
+    {query : α → p.A} {answer : α × p.Idx → β}
+    (hquery : ComputableInPolyTime query bd.input bd.pos)
+    (hanswer : ComputableInPolyTime answer (encPair bd.input bd.idx) bd.out) :
+    ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input direction, direction ∈ (ProbComp.eval (handler (query input))).support →
+        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
+  obtain ⟨c, d, hle⟩ := hhandler.length_le
+  refine PolyRun.exists_size_answer_le_of_size_idx_le (bd := bd) (query := query)
+    (allows := fun position answer => answer ∈ (ProbComp.eval (handler position)).support)
+    hanswer ⟨fun input => c * (HasSize.size bd.pos (query input) + 1) ^ d,
+      ((isPolyBounded_size bd.pos).mul_succ_pow c d).comp hquery,
+      fun input direction hdirection => hle (query input) _ ?_⟩
+  have hmem := (PMF.mem_support_map_iff (fun answer => (⟨query input, answer⟩ : p.Idx)) _ _).mpr
+    ⟨direction, hdirection, rfl⟩
+  rwa [← ProbComp.eval_map] at hmem
 
 /-! ## Handlers with finitely many kinds of request -/
 

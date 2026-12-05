@@ -31,7 +31,8 @@ bounded run through a monadic handler.
 Suppose a machine implements a program and returns within `k` queries along the allowed answers.
 Then its `k`-query run through a handler is the handled program, provided the handler does not
 distinguish continuations that agree on those answers (`Handler.CongrUnder`). This is
-`Implements.runWithInput_eq`.
+`Implements.runWithInput_eq`. `PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean`
+states how the two predicates behave along the constructions of `DynComputation`.
 
 ## Main definitions
 
@@ -492,6 +493,14 @@ theorem ReachableUnder.mono_allows {allows' : ∀ position, p.B position → Pro
   | refl => exact .refl _
   | step hview direction hallows _ ih =>
       exact .step hview direction (hAllows _ direction hallows) ih
+
+/-- A returning state reaches only itself: it exposes no query to answer. -/
+theorem ReachableUnder.eq_of_view_eq_inl {source target : M.State} {value : β}
+    (h : M.ReachableUnder allows source target) (hview : M.view source = Sum.inl value) :
+    target = source := by
+  cases h with
+  | refl => rfl
+  | step hview' => rw [hview] at hview'; cases hview'
 
 end ReachableUnder
 
