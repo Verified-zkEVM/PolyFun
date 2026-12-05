@@ -546,10 +546,8 @@ theorem eval_polynomial {resourceLabel : Type x}
 
 /-- The assembled realization implements the corresponding pure `FreeM` program. -/
 theorem implements (certificate : PureResourceCertificate Q bd function) :
-    certificate.realization.machine.Implements fun input ↦ FreeM.pure (function input) := by
-  change (DynComputation.ofFn (p := p) function).Implements _
-  intro input
-  simp_all
+    certificate.realization.machine.Implements fun input ↦ FreeM.pure (function input) :=
+  implements_ofFn function
 
 /-- Every finite prefix of the pure realization satisfies its derived polynomial bound. -/
 theorem runsWithin {resourceLabel : Type x}

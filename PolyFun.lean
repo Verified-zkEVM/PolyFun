@@ -347,6 +347,7 @@ public import PolyFun.PFunctor.Dynamical.CofreeMate.FiniteProjection
 public import PolyFun.PFunctor.Dynamical.Combinators
 public import PolyFun.PFunctor.Dynamical.DynComputation
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
+public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedFold
 public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
@@ -529,6 +530,7 @@ public import PolyFun.Realizability.DynSystemClosure
 public import PolyFun.Realizability.Instances
 public import PolyFun.Realizability.Machine
 public import PolyFun.Realizability.PolyRun
+public import PolyFun.Realizability.PolyRunClosure
 public import PolyFun.Realizability.Quantitative
 public import PolyFun.Realizability.Quantitative.BoundedClosure
 public import PolyFun.Realizability.Quantitative.Carry

@@ -46,6 +46,8 @@ namespace: the interface between a step class and the machine layer is in
 
 * `PFunctor.StepClass.IsDistributive.elimCtx_mem`: case analysis in a context is admissible
   in a distributive class.
+* `PFunctor.StepClass.IsDistributive.withInput_mem`: in a distributive class, an admissible
+  sum-valued map stays admissible when each payload is paired with the argument.
 * `PFunctor.StepClass.HasOption.omapCtx_mem`: admissible maps act on the present branch of an
   optional value while retaining a context.
 
@@ -366,6 +368,17 @@ theorem IsDistributive.elimCtx_mem [P : C.HasProd] [S : C.HasSum]
   intro x
   cases x with
   | mk s v => cases s <;> rfl
+
+/-- Retaining an input alongside the payload of an admissible sum-valued readout of it. This is the
+sum counterpart of `HasProd.withInput_mem`: a case analysis whose branches also read the input
+takes this map as its test. -/
+theorem IsDistributive.withInput_mem [P : C.HasProd] [S : C.HasSum] [D : C.IsDistributive]
+    {A B E : Type u} {a : C.Str A} {b : C.Str B} {e : C.Str E} {f : E → A ⊕ B}
+    (hf : C.Hom e (S.sum a b) f) :
+    C.Hom e (S.sum (P.prod a e) (P.prod b e)) fun x => Sum.map (·, x) (·, x) (f x) :=
+  (C.comp_mem (P.withInput_mem hf) (D.distrib_mem a b e)).congr fun x => by
+    change Sum.elim _ _ (f x) = _
+    cases f x <;> rfl
 
 /-- A step class with admissible binary products, sums, their distributivity
 isomorphism, and optional values. Terminal and initial representations are not required.
