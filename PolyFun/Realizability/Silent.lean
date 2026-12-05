@@ -22,10 +22,12 @@ program over `p` has a polynomial run over `p + y` that makes the extra calls on
 `Handler.eraseSilent p`. The calls to `p` are allowed the answers of `allows`, and the silent calls
 every answer (`allowsLeft allows`).
 
-The closure rules follow the program: a pure value, a map of the result, a change of input, a bind,
-a branch, and the loops `List.foldlM`, `List.findSomeM?` and `Nat.iterateM` with no calls of their
-own. A polynomial run over `p` gives one with silent calls along an admissible `Lens.inl`
-(`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`), which is where the calls to `p` come from.
+The closure rules follow the program: a pure value, a call, a map of the result, a change of
+input, a bind, a branch, and the loops `List.foldlM`,
+`List.findSomeM?` and `Nat.iterateM` with no calls of their own. A call to `p` is made on the left
+summand, and its answer is read with the tag test of `p + y` (`isPolyRealizableWithSilentOn_call`).
+A polynomial run over `p` also gives one with silent calls along an admissible `Lens.inl`
+(`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`).
 The preconditions of the binds and the invariants of the loops are stated on the programs the user
 writes, with the answers that `allows` admits. A fold over `p + y` under `allowsLeft allows` is
 the fold over its erasure under `allows` (`FreeM.wpFold_demonicUnder_allowsLeft_eraseSilent`), and
@@ -53,6 +55,7 @@ theorem for the handled program over `p + y` is therefore one for `program`.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`: a
   polynomial run over `p` along an admissible `Lens.inl`.
 * `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_ofFn`,
+  `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_call`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mapResult`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.precomp`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.bindWith`,
@@ -155,6 +158,27 @@ theorem isPolyRealizableWithSilentOn_ofFn [C.IsPolySize] {f : α → β}
     (hf : C.Hom bd.input bd.out f) :
     IsPolyRealizableWithSilentOn C bd allows s fun input => pure (f input) :=
   ⟨fun input => pure (f input), isPolyRealizableOn_ofFn hf, fun _ => rfl⟩
+
+/-- One call to `p` computed from the input, followed by an admissible answer map, has a polynomial
+run with silent calls on every domain whose calls have polynomially bounded results. The run makes
+the call on the left summand of `p + y`: the position map tags the call with `Sum.inl`, and the
+answer map reads an answer index of `p + y`. The run is that of `isPolyRealizableOn_call`. -/
+theorem isPolyRealizableWithSilentOn_call [C.IsDistributive] [C.IsPolySize] {query : α → p.A}
+    {answer : α × (p + y.{u, u}).Idx → β}
+    (hquery : C.Hom bd.input bd.pos fun input => (.inl (query input) : (p + y.{u, u}).A))
+    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (htag : (Lens.id (p + y.{u, u})).IsAdmissible C bd bd.pos bd.idx)
+    (out_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, ∀ direction, allows (query input) direction →
+        HasSize.size bd.out (answer (input, ⟨.inl (query input), direction⟩)) ≤ bound input) :
+    IsPolyRealizableWithSilentOn C bd allows s fun input =>
+      FreeM.lift (query input) >>= fun direction =>
+        pure (answer (input, ⟨.inl (query input), direction⟩)) :=
+  ⟨fun input => FreeM.lift (P := p + y.{u, u}) (.inl (query input)) >>= fun direction =>
+      pure (answer (input, ⟨.inl (query input), direction⟩)),
+    isPolyRealizableOn_call hquery hanswer htag out_le, fun input => by
+      simp only [FreeM.liftM_bind, FreeM.liftM_lift, FreeM.liftM_pure]
+      rfl⟩
 
 namespace IsPolyRealizableWithSilentOn
 

@@ -105,11 +105,18 @@ public import PolyFun.IPFunctor.Scoped.Basic
 public import PolyFun.IPFunctor.Scoped.CBVInterpretation
 public import PolyFun.IPFunctor.Scoped.Certificate
 public import PolyFun.IPFunctor.Scoped.ConstantFamily
+public import PolyFun.IPFunctor.Scoped.CostD.Compile
+public import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 public import PolyFun.IPFunctor.Scoped.CostD.Cost
 public import PolyFun.IPFunctor.Scoped.CostD.Erasure
+public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
+public import PolyFun.IPFunctor.Scoped.CostD.LeafBound
+public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.IPFunctor.Scoped.CostD.Syntax
 public import PolyFun.IPFunctor.Scoped.CostD.Tree
+public import PolyFun.IPFunctor.Scoped.CostD.Unfold
+public import PolyFun.IPFunctor.Scoped.CostD.Uses
 public import PolyFun.IPFunctor.Scoped.Domain
 public import PolyFun.IPFunctor.Scoped.DomainInterpretation
 public import PolyFun.IPFunctor.Scoped.DomainRelation
@@ -139,6 +146,7 @@ public import PolyFun.IPFunctor.Scoped.Substitution
 public import PolyFun.IPFunctor.Scoped.Sum
 public import PolyFun.IPFunctor.Scoped.Transport
 public import PolyFun.IPFunctor.Scoped.Uses
+public import PolyFun.IPFunctor.Scoped.UsesFinite
 public import PolyFun.ITree.Basic
 public import PolyFun.ITree.Bisim.Bind
 public import PolyFun.ITree.Bisim.CrossSignature
@@ -391,6 +399,7 @@ public import PolyFun.PFunctor.Free.Code
 public import PolyFun.PFunctor.Free.CodeRel
 public import PolyFun.PFunctor.Free.Cost
 public import PolyFun.PFunctor.Free.Cost.Count
+public import PolyFun.PFunctor.Free.Cost.Demonic
 public import PolyFun.PFunctor.Free.Cost.Loops
 public import PolyFun.PFunctor.Free.Cost.Measured
 public import PolyFun.PFunctor.Free.Cost.Sized
