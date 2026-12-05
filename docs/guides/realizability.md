@@ -36,6 +36,7 @@ asymptotic resource bound.
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
 | Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean) |
 | Retain executable evidence and exact local costs | [Quantitative](../../PolyFun/Realizability/Quantitative.lean), [prefixes](../../PolyFun/Realizability/Quantitative/Prefix.lean) |
+| Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
 | Prove resource bounds and bounded iteration | [Resource](../../PolyFun/Realizability/Quantitative/Resource.lean), [Iteration](../../PolyFun/Realizability/Quantitative/Iteration.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
@@ -87,7 +88,7 @@ hand.
 | `HasProd` | the core | the flattened transition has a product domain |
 | `HasSum` | the core | the one-step readout lands in a sum |
 | `HasOption` | the core | the flattened transition is *partial* |
-| `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, and the `PolyRun` combinators built on them | case analysis in a context |
+| `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, `loop`, and the `PolyRun` combinators built on them | case analysis in a context |
 | `HasULiftProd` | interleaving closure only | `ULift` regrouping of product states |
 
 They are kept out of `StepClass` so that a cost-bearing successor can require
@@ -318,7 +319,10 @@ from the initial state of `input` exactly when `FreeM.costUnder (fun _ => 1) all
 is at most `k`. That unit-charge cost counts the calls on the worst allowed branch, and a call with
 no allowed answer counts once on both sides. `PolyRun.ofImplements` builds a `PolyRun` from a
 realization, a program it implements, a polynomial `rounds` that bounds this cost on every input,
-and the space fields.
+and the space fields. `PolyRun.ofChargeBound` takes instead a natural-number charge bound,
+`IsChargeBoundUnder (fun _ => 1) allows (rounds input)` on every input, which says that every
+allowed branch makes at most `rounds input` calls. `FreeM.isChargeBoundUnder_natCast_iff` moves
+such a bound between `ℕ` and an ordered semiring that contains it, such as `ℕ∞`.
 
 A run against a handler gives the handled program when the handler respects the allowed answers.
 `handler.CongrUnder allows` says that binding the handler's answer into two continuations that
@@ -398,6 +402,67 @@ input. `IsDistributive.withInput_mem` makes the paired test admissible when the 
 The lemmas of
 [`DynComputation/BoundedClosure`](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean)
 give the resolution and the reachable states of each construction.
+
+### Loops
+
+`DynComputation.loop tick B`, in
+[`DynComputation/Loop`](../../PolyFun/PFunctor/Dynamical/DynComputation/Loop.lean), runs a body
+`B : DynComputation p σ (σ ⊕ β)` from a loop state. When the body returns `Sum.inl next`, the loop
+makes the call `tick` and starts the body again at `next`. When it returns `Sum.inr value`, the loop
+returns `value`. The call between iterations is needed because a state's view is computed in one
+step: restarting the body at `next` within the same view would recurse without bound when the body
+returns at once with another loop state, so each restart takes a round.
+`Implements.loop` says that the loop implements every family of programs that satisfies the
+unfolding equation: run the body's program, and at `Sum.inl next` make the call `tick` and continue
+at `next`.
+
+[`Realizability/Loop`](../../PolyFun/Realizability/Loop.lean) makes the loop admissible and
+polynomial. `Realization.loop` keeps the body's state representation. It needs the constant map
+`fun _ => tick` on loop states to be admissible, and the tag test `(Lens.id p).IsAdmissible` of
+`Realization.call`. `PolyRun.loop` starts the loop at `start input`, for an admissible `start`. Its
+body is a polynomial run on the boundary `(bd.withInput stateRep).withOut (S.sum stateRep bd.out)`,
+and the run bounds rounds and space from two facts about the loop states:
+
+- An `invariant input` holds of `start input` and is kept by every iteration, and it bounds the size
+  of a loop state by a polynomial in the size of the input (`invariant_le`). This is what keeps the
+  state from growing across iterations, which bounds on each iteration alone do not give.
+- A `measure` decreases along every iteration and is polynomial in the input at `start input`.
+
+Both facts are stated on the body's program, as a weakest precondition over the allowed answers.
+`Implements.post_of_reachableUnder`, in
+[`DynComputation/Charge`](../../PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean), carries them
+to the states that the machine reaches. The loop returns within
+`(measure (start input) + 1) * (r + 1)` rounds, where `r` is the largest number of rounds of the
+body at a loop state of the invariant, and its space is the largest size of a state it reaches.
+
+Two files specialize the loop to common shapes. Their bodies are built from `branch`, `ofFn`,
+`precomp`, `withInput` and `mapResult`, and each step is a polynomial run that reads the input and
+may make calls. The loop state carries the input. The step of a fold reads the input, the
+accumulator and the element. The step of a search reads the input and the element, and the step of
+an iteration reads the input and the value. A step that ignores the input is `precomp` of a run
+along the second projection.
+
+| Run | Program | Representation |
+|---|---|---|
+| `PolyRun.foldlM` | `List.foldlM` over `list input` from `init input`, with a call to `tick` after each step | `IsListRep elemRep listRep` |
+| `PolyRun.findSomeM?` | `List.findSomeM?` over `list input`, with a call to `tick` after each failed step | `IsListRep elemRep listRep`, and a case analysis of an optional result |
+| `PolyRun.iterate` | `Nat.iterateM (count input)` from `init input`, with a call to `tick` after each step | `IsNatRep natRep`, and a rank that each step lowers |
+
+`IsListRep` asks for an admissible case analysis of a list into the empty list or its head and tail,
+and for sizes that grow with each element, which bound the length of a list by its size, so the
+number of iterations is polynomial. `IsNatRep` asks for an admissible test for zero with the
+predecessor, and for sizes monotone in the count, as unary and binary counts have. A binary count
+is not bounded by its size, so the iteration takes a rank instead: a number, read from the input,
+the value and the steps left, that each step lowers along allowed answers and that a polynomial in
+the size of the input bounds at the start. The steps left are a rank when the count is polynomial
+in the size of the input, as a unary count is; the cost left of a loop whose steps each cost at
+least one is a rank whatever the count. The fold and the iteration take an invariant on the
+accumulator for the space bound, which also sees the input and the rest of the list or the number of
+steps left. It must bound the accumulator only at suffixes of `list input`, or at counts up to
+`count input`. `PolyRun.iterate` is at universe `0`, where counts live. In
+`PolyFunFrontier`, `StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these
+representations for framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
+`StepClass.optionCases_mem_multiTapePolyTime` gives the case analysis that the search needs.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
@@ -1088,11 +1153,17 @@ alone does not establish strict PPT.
   satisfiable by every realistic one but not derivable from the mixins. It is also
   why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` performs
   the same test in its own transition, and takes `(Lens.id p).IsAdmissible` for it.
-- **`PolyRun` has no loop combinator.** Sequential composition and case analysis
-  have combinators, but a loop whose number of iterations depends on the input
-  does not. Its rounds would be the sum of the rounds of each iteration, and its
-  space bound needs the state to stay polynomial across iterations, which
-  per-iteration bounds do not give.
+- **A loop makes one call per iteration, and its rounds bound is a product.** `PolyRun.loop` makes
+  the call `tick` between two iterations, because restarting the body within one view could recurse
+  without bound when the body returns at once with another loop state. The program that the loop
+  implements makes the same call, so a loop whose program has no call between iterations needs a
+  summand with a trivial answer for `tick`, a silent step. To drop the calls, lift the step into
+  `p + q` with `PolyRun.inl` and take `tick` in `q`. A handler that answers `q` with `pure` turns
+  each call to `tick` into `pure`. The handled program then equals the handled program without the
+  calls, by induction on the list or the count with `FreeM.liftM_bind`,
+  `Handler.liftM_mapLens_inl_eq_of_apply` and the monad laws. The library does not state this
+  equation. The rounds bound multiplies a bound on the number of iterations by the largest rounds of
+  one iteration, instead of summing the rounds of the iterations that run.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.

@@ -7,3 +7,4 @@ public import PolyFunFrontier.PFunctor.Free.Realization
 public import PolyFunFrontier.Realizability.Adequacy
 public import PolyFunFrontier.Realizability.Adequacy.Oracle
 public import PolyFunFrontier.Realizability.MultiTape
+public import PolyFunFrontier.Realizability.MultiTape.Loop

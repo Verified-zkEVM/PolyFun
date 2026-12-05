@@ -63,6 +63,8 @@ answers must always exist.
   polynomially bounded state on every allowed run.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofImplements`: a polynomial run whose rounds bound
   the unit-charge cost of an implemented program.
+* `PFunctor.DynSystem.DynComputation.PolyRun.ofChargeBound`: a polynomial run whose rounds are a
+  natural-number charge bound, with unit charges, on an implemented program.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofReachableBound`: a polynomial run whose space is
   the largest size of a reachable state, given a polynomial bound on those sizes.
 
@@ -321,6 +323,27 @@ def PolyRun.ofImplements (realization : Realization C bd) {program : α → Free
   space := space
   space_le := space_le
   space_poly := space_poly
+
+/-- The polynomial run of a realization that implements `program`, whose rounds are a
+natural-number charge bound with unit charges: along the allowed answers, every branch of
+`program input` makes at most `rounds input` calls. A bound on every branch, `FreeM.IsChargeBound`,
+gives this hypothesis through `FreeM.IsChargeBound.under`. The space fields are supplied directly,
+as for `PolyRun.ofImplements`. -/
+def PolyRun.ofChargeBound (realization : Realization C bd) {program : α → FreeM p β}
+    (himplements : realization.machine.Implements program) (rounds : α → ℕ)
+    (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
+    (charge_le : ∀ input, (program input).IsChargeBoundUnder (fun _ => 1) allows (rounds input))
+    (space : α → ℕ)
+    (space_le : ∀ input reached,
+      realization.machine.ReachableUnder allows (realization.machine.init input) reached →
+        StepClass.HasSize.size realization.state reached ≤ space input)
+    (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows :=
+  PolyRun.ofImplements realization himplements rounds rounds_poly
+    (fun input => by
+      have h := (FreeM.isChargeBoundUnder_natCast_iff (R := ℕ∞)).mpr (charge_le input)
+      simp only [Nat.cast_one, Nat.cast_zero] at h
+      exact FreeM.isChargeBoundUnder_iff_costUnder_le.mp h)
+    space space_le space_poly
 
 /-- The polynomial run of a realization whose reachable states have polynomially bounded size.
 The hypothesis `reachable_le` gives a polynomial `bound` on the size of every state reachable by

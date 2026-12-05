@@ -298,7 +298,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
 - Bounds push forward along monotone additive maps (`IsChargeBound.map`). A per-kind vector bound
   weighted by a linear form is a weighted bound.
 - Bounds transfer both ways along additive order embeddings, such as `ℕ ↪ ℕ∞` or `ℕ ↪ ℝ≥0∞`
-  (`isChargeBound_comp_iff`, `isChargeBound_natCast_iff`).
+  (`isChargeBound_comp_iff`, `isChargeBound_natCast_iff`, and `isChargeBoundUnder_natCast_iff`
+  along allowed answers).
 - Pairs and families split componentwise (`isChargeBound_prod_iff`, `isChargeBound_pi_iff`), a
   family sums to a total (`IsChargeBound.sum`), and a bound holds in every coordinate of a constant
   family (`IsChargeBound.const`). Bounds on two charges add (`IsChargeBound.add`) and scale
@@ -536,7 +537,8 @@ A machine that implements a program takes one round per request on the correspon
 returns within `k` rounds along the answers that `allows` admits exactly when the unit-charge cost
 `FreeM.costUnder (fun _ => 1) allows` of the program is at most `k`
 (`DynComputation.Implements.resolvesInUnder_init_iff`). A call with no allowed answer still counts
-as one round. `PolyRun.ofImplements` takes such a cost bound as the rounds of a polynomial run.
+as one round. `PolyRun.ofImplements` takes such a cost bound as the rounds of a polynomial run, and
+`PolyRun.ofChargeBound` a charge bound under `allows`.
 
 Take a handler that does not distinguish continuations agreeing on the allowed answers
 (`Handler.CongrUnder`). Run with at least as many queries as rounds, the machine gives the
