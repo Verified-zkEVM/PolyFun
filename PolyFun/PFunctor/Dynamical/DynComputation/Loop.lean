@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
+public import PolyFun.PFunctor.Free.WP
 
 /-!
 # Loops of a returning computation
@@ -21,6 +22,8 @@ call to a position of `p` that the caller chooses, such as the silent summand of
 `DynComputation.Implements.loop` gives the program the loop implements. Any family of free
 programs that satisfies the loop's unfolding equation qualifies, so termination is a property of
 that family: a list fold or a count down a natural number gives one by structural recursion.
+`behavior_loop_init_eq_of_invariant` asks for the equation only at the loop states of an
+invariant that every iteration keeps along every answer, and gives the behavior from those states.
 
 Two lemmas bound the runs of a loop along allowed answers. Suppose a measure on loop states
 decreases from each state to every state the body hands back, and every iteration from a state of
@@ -35,6 +38,9 @@ a state the body reaches from a loop state of the invariant (`exists_of_reachabl
 
 ## Main statements
 
+* `PFunctor.DynSystem.DynComputation.behavior_loop_init_eq_of_invariant`: started at a loop state
+  of an invariant that the body keeps, the loop behaves as every family of free programs that
+  satisfies the loop's unfolding equation on the invariant.
 * `PFunctor.DynSystem.DynComputation.Implements.loop`: the loop implements every family of free
   programs that satisfies the loop's unfolding equation over the body's programs.
 * `PFunctor.DynSystem.DynComputation.resolvesInUnder_loop`: a decreasing measure and a bound on
@@ -120,30 +126,37 @@ end Loop
 
 /-! ## The program a loop implements -/
 
-/-- Let `B` implement `body`. The loop implements every family `program` that satisfies the loop's
-unfolding equation: from a loop state, run `body`, and at `Sum.inl next` make the call `tick` and
-continue with `program next`, while at `Sum.inr value` return `value`. A family of free programs
-is well founded, so such a family exists only when the loop terminates along every branch. -/
-theorem Implements.loop (tick : p.A) {B : DynComputation.{u} p σ (σ ⊕ β)}
-    {body : σ → FreeM p (σ ⊕ β)} {program : σ → FreeM p β} (hB : B.Implements body)
-    (hprogram : ∀ state, program state = (body state).bind
-      (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)) :
-    (B.loop tick).Implements program := by
-  intro input
+/-- Let `B` implement `body`, and let `invariant` hold of every loop state that `body` hands back,
+along any answers, from a loop state of `invariant`. The loop started at a loop state of
+`invariant` behaves as `program state` for every family `program` that satisfies the loop's
+unfolding equation at the loop states of `invariant`: run `body`, and at `Sum.inl next` make the
+call `tick` and continue with `program next`, while at `Sum.inr value` return `value`. -/
+theorem behavior_loop_init_eq_of_invariant (tick : p.A) {B : DynComputation.{u} p σ (σ ⊕ β)}
+    {body : σ → FreeM p (σ ⊕ β)} (hB : B.Implements body) (invariant : σ → Prop)
+    (hclosed : ∀ state, invariant state →
+      (body state).LeavesSatisfyUnder (fun _ _ ↦ True) (Sum.elim invariant fun _ ↦ True))
+    {program : σ → FreeM p β}
+    (hprogram : ∀ state, invariant state → program state = (body state).bind
+      (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure))
+    {state : σ} (hstate : invariant state) :
+    (B.loop tick).toDynSystem.behavior (B.init state) = FreeM.toResumption (program state) := by
   apply Resumption.bisim (fun left right ↦ ∃ (state : B.State) (residual : FreeM p (σ ⊕ β)),
       B.toDynSystem.behavior state = FreeM.toResumption residual ∧
+      residual.LeavesSatisfyUnder (fun _ _ ↦ True) (Sum.elim invariant fun _ ↦ True) ∧
       left = (B.loop tick).toDynSystem.behavior state ∧
       right = FreeM.toResumption (residual.bind
         (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)))
-  · rintro left right ⟨state, residual, hsem, rfl, rfl⟩
+  · rintro left right ⟨state, residual, hsem, hleaves, rfl, rfl⟩
     cases residual with
     | pure result =>
         have hview := B.view_eq_inl_of_behavior_eq_toResumption_pure hsem
         cases result with
         | inl next =>
+            have hnext : invariant next := hleaves
             refine .query tick (fun _ ↦ (B.loop tick).toDynSystem.behavior (B.init next))
-              (fun _ ↦ FreeM.toResumption (program next)) ?_ ?_
-              fun _ ↦ ⟨B.init next, body next, hB next, rfl, congrArg _ (hprogram next)⟩
+              (fun _ ↦ FreeM.toResumption (program next)) ?_ ?_ fun _ ↦
+                ⟨B.init next, body next, hB next, hclosed next hnext, rfl,
+                  congrArg _ (hprogram next hnext)⟩
             · rw [dest_behavior_view, view_loop_of_continue hview]; rfl
             · exact FreeM.dest_toResumption_lift_bind tick fun _ ↦ program next
         | inr value =>
@@ -155,10 +168,27 @@ theorem Implements.loop (tick : p.A) {B : DynComputation.{u} p σ (σ ⊕ β)}
           (fun direction ↦ (B.loop tick).toDynSystem.behavior (successor direction))
           (fun direction ↦ FreeM.toResumption ((next direction).bind
             (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)))
-          ?_ ?_ fun direction ↦ ⟨successor direction, next direction, hnext direction, rfl, rfl⟩
+          ?_ ?_ fun direction ↦
+            ⟨successor direction, next direction, hnext direction, hleaves direction trivial,
+              rfl, rfl⟩
         · rw [dest_behavior_view, view_loop_of_query hview]; rfl
         · exact FreeM.dest_toResumption_liftBind position _
-  · exact ⟨B.init input, body input, hB input, rfl, congrArg _ (hprogram input)⟩
+  · exact ⟨B.init state, body state, hB state, hclosed state hstate, rfl,
+      congrArg _ (hprogram state hstate)⟩
+
+/-- Let `B` implement `body`. The loop implements every family `program` that satisfies the loop's
+unfolding equation: from a loop state, run `body`, and at `Sum.inl next` make the call `tick` and
+continue with `program next`, while at `Sum.inr value` return `value`. A family of free programs
+is well founded, so such a family exists only when the loop terminates along every branch. This is
+`behavior_loop_init_eq_of_invariant` with the invariant that holds of every loop state. -/
+theorem Implements.loop (tick : p.A) {B : DynComputation.{u} p σ (σ ⊕ β)}
+    {body : σ → FreeM p (σ ⊕ β)} {program : σ → FreeM p β} (hB : B.Implements body)
+    (hprogram : ∀ state, program state = (body state).bind
+      (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)) :
+    (B.loop tick).Implements program := fun _ ↦
+  behavior_loop_init_eq_of_invariant tick hB (fun _ ↦ True)
+    (fun _ _ ↦ FreeM.wpFold_demonicUnder_of_forall _ (fun result ↦ by cases result <;> trivial) _)
+    (fun state _ ↦ hprogram state) trivial
 
 /-! ## Allowed runs of a loop -/
 

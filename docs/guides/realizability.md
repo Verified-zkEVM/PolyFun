@@ -89,6 +89,7 @@ hand.
 | `HasOption` | the core | the flattened transition is *partial* |
 | `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, and the `PolyRun` combinators built on them | case analysis in a context |
 | `HasULiftProd` | interleaving closure only | `ULift` regrouping of product states |
+| `HasOptionGetD` | `PolyRun.substitute` and its derivation rules | reading an optional value with a retained fallback, for the *total* transition |
 
 They are kept out of `StepClass` so that a cost-bearing successor can require
 different structure, and split so that each theorem asks for exactly what it
@@ -427,7 +428,8 @@ returns `value`. The call between iterations is needed because every state of a 
 returns or exposes a query, so the loop cannot restart the body without a round.
 `Implements.loop` says that the loop implements every family of programs that satisfies the
 unfolding equation: run the body's program, and at `Sum.inl next` make the call `tick` and continue
-at `next`.
+at `next`. `behavior_loop_init_eq_of_invariant` asks for the equation only on an invariant of loop
+states that every iteration keeps along every answer, and gives the behavior from its states.
 
 [`Realizability/Loop`](../../PolyFun/Realizability/Loop.lean) makes the loop admissible and
 polynomial. `Realization.loop` keeps the body's state representation. It needs the constant map
@@ -611,6 +613,32 @@ invariants are stated on that step and the answers `allows` admits
 admissible `Lens.inl`. Handling the program over `p + y` by a handler beside `Handler.silent` is
 handling the erased program by the handler (`Handler.liftM_sum_silent`).
 
+[`Realizability/Substitute`](../../PolyFun/Realizability/Substitute.lean) composes polynomial runs
+along a free handler `impl : Handler (FreeM r) p`, which answers each request of `p` with a program
+over `r`. `IsPolyRealizableOn.substitute` takes two derivations. The first is of `program` on `s`,
+over the answers that `impl` can return along the answers `allows` admits,
+`impl.answersUnder allows`. The second is of the implementation family
+`fun position => (⟨position, ·⟩) <$> impl position` over `r`, at the boundary
+`bd.implementation posRep idxRep` of positions and answer indices of `p`. It needs a domain `t`
+that holds every request the program makes along those answers. The hypothesis `hcalls` states this
+with `FreeM.restrict` and `FreeM.CallsIn`, and `FreeM.callsIn_univ` meets it when `t = Set.univ`.
+`Implements.mem_of_reachableUnder` carries it to the states that the program's machine reaches. The
+rule
+concludes a derivation of `(program input).liftM (impl.thenTick tick)` on `s` at
+`bd.withInterface posRep idxRep`: the composite makes the call `tick` after the answer to each
+request. Its run is `PolyRun.loop` on the program's machine. An iteration returns the value at a
+state that has returned. At a state that exposes a request, it runs the implementation there and
+steps the machine with the answer index the implementation returns. That step is the total
+transition `updateFlat`, so the rule asks that reading an optional value with a retained fallback be
+admissible (`StepClass.HasOptionGetD`). `IsPolyRealizableWithSilentOn.substitute` puts `tick` on the
+silent summand.
+From a derivation of the implementation family over `q`, relabelled into `q + y` along an admissible
+`Lens.inl`, it concludes a derivation with silent calls of `(program input).liftM impl`
+(`Handler.eraseSilent_comp_thenTick`). The derivation of the program is over `p`, without silent
+calls, so a program derived only with silent calls, such as one of the loops above, is not covered.
+Substituting into such a loop can be moved into its step first, where the step is a program over
+`p`.
+
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about
 the handled program. Let `handler` be a handler with the certificate of `PolyRun.isPPTOn`, and let
@@ -625,9 +653,19 @@ admissibility of `Lens.inl` follow from the map that reads the position of an an
 boundary over `p` already needs. The certificate of the handler beside `Handler.silent` follows
 from the handler's own certificate (`Handler.isPPTOn_sum_silent`). `foldlM_multiTapePolyTime`,
 `findSomeM?_multiTapePolyTime` and `iterate_multiTapePolyTime` supply the list and count encodings
-of the loops. Over an interface presented by kinds, `isPolyRealizableOn_handledCall` and
+of the loops. `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime` derives
+`FreeM.sampleBits coin (count input)`, a word of bits drawn by the program `coin`, as the counted
+loop that draws a bit and appends it (`FreeM.sampleBits_eq_iterateM`).
+`IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime` supplies the silent call, the tag test
+and the relabelling that `IsPolyRealizableWithSilentOn.substitute` asks for, and the step class reads
+an optional value with a fallback (`StepClass.HasOptionGetD`). Over an interface presented by kinds, `isPolyRealizableOn_handledCall` and
 `isPolyRealizableWithSilentOn_handledCall` are a call of one kind on every domain as a step of a
-derivation.
+derivation. These rules have a counterpart for each rule of the certificate `PPTProgram` in
+`PFunctor/Free/Realization`, which is deprecated. Some counterparts ask for more than the rule: a
+derivation's `isPPTOn` needs a certificate of the handler on every position, the word rule needs a
+derivation of the coin, and the substitution rule needs a derivation of the implementation family
+and of the program without silent calls. The module docstring pairs each rule with its counterpart
+and says what the counterpart also asks for.
 
 [The derivation regression](../../PolyFunFrontier/PolyFunFrontierTest/Derivation.lean) presents an
 inductive type of three requests by the kinds of the indexed sum of the adequacy regression, with
@@ -680,6 +718,10 @@ the answer is true. It also derives `n` fair coin flips with `iterate_multiTapeP
 trivial invariant. The step is a call derived by `isPolyRealizableOn_call` on `Set.univ`, moved to
 the silent summand by `IsPolyRealizableOn.withSilent` and given the loop state by
 `IsPolyRealizableWithSilentOn.precomp`.
+[The realization regression](../../PolyFunFrontier/PolyFunFrontierTest/Realization.lean)
+substitutes an implementation that makes two calls into a source that branches on its first call,
+with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
+with `sampleBits_multiTapePolyTime`.
 
 ## Quantitative Realizability
 

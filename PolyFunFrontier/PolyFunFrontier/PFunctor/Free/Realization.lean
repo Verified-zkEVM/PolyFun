@@ -13,27 +13,61 @@ public import CslibFrontier.Computability.Probabilistic.PPT.Capture
 public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFunFrontier.Realizability.MultiTape
+public import ToCslib.Control.Monad.Iterate
 
 /-!
 # Uniform machine realizations of typed free programs
 
-`PPTProgram handler input output program` certifies a family of free programs at fixed input
-and output encodings. A primitive request needs a certificate for its handler at the requested
-arguments. A continuation that retains its input is certified on a pair of the input and the
-first result. The same derivation can be used over a larger signature by relabelling its requests.
-
-`PPTProgram.substitute` installs a free implementation at each request. Its soundness uses
-`Handler.liftM_comp`, so folding the resulting source through the final handler agrees with
-folding the original through the composite handler. The deterministic steps in the source
-belong to `StepClass.multiTapePolyTime`.
-
 `MachineRealization.ofIsPPTOn` chooses a finite fair-coin machine and one polynomial clock for
-the whole family from an `IsPPTOn` proof of the handler fold, such as one from `PolyRun.isPPTOn`.
-Its encoded output law agrees with the fold of the source program under the specified handler,
-and every supported machine run halts within the clock. `MachineRealization.ofPPTProgram` applies
-it to the `IsPPTOn` proof of a certificate (`PPTProgram.isPPTOn`). In particular, the fair-bit rule
-realizes a sampler with that law, independently of the cost of executing the original coin
-program.
+the whole family from an `IsPPTOn` proof of the handler fold, such as one from `PolyRun.isPPTOn` or
+from a derivation (`IsPolyRealizableOn.machineRealization`,
+`IsPolyRealizableWithSilentOn.machineRealization`). Its encoded output law agrees with the fold of
+the source program under the specified handler, and every supported machine run halts within the
+clock.
+
+`FreeM.sampleBits coin n` draws `n` bits, each with the program `coin`. Against a handler that
+answers `coin` with a fair bit, it is the frontier's fair-word sampler (`FreeM.liftM_sampleBits`).
+It is the counted loop from the empty word whose step draws a bit and appends it
+(`FreeM.sampleBits_eq_iterateM`), which is how
+`IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime` derives it. Substituting a free handler
+into it substitutes into the coin (`FreeM.liftM_sampleBits_eq_sampleBits_liftM`).
+
+## Deprecated certificate
+
+`PPTProgram handler input output program` certifies a family of free programs at fixed input and
+output encodings, and `PPTProgram.isPPTOn` gives the `IsPPTOn` proof of its handler fold. Each of
+its rules has a counterpart among the derivation rules of `IsPolyRealizableOn` and
+`IsPolyRealizableWithSilentOn`, whose `isPPTOn` concludes `IsPPTOn` of the handled program. A
+derivation's `isPPTOn` asks for one certificate of the handler on every position, at the encodings
+of the positions and answer indices, and the derivation is checked on the program's own steps.
+Some counterparts therefore ask for more than their rule:
+
+* `PPTProgram.localMap`: `isPolyRealizableOn_ofFn`.
+* `PPTProgram.call`: `isPolyRealizableOn_call`, or `isPolyRealizableOn_handledCall` for a handler
+  given by kinds of request. The rule asks only for an `IsPPTOn` proof of the handled call at its
+  own encodings.
+* `PPTProgram.bindWith`: `IsPolyRealizableOn.bindWith`.
+* `PPTProgram.branch`: `IsPolyRealizableOn.branch`.
+* `PPTProgram.preprocess`: `IsPolyRealizableOn.precomp`.
+* `PPTProgram.sampleBits`: `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime`. The rule
+  asks only that the handler answer `coin` with a fair bit, whatever `coin` costs. The counterpart
+  also asks for a derivation of `coin`.
+* `PPTProgram.substitute`: `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`. The rule
+  asks nothing of the implementation and accepts any certified program. The counterpart asks for a
+  derivation of the implementation family and a derivation of the program without silent calls. A
+  program derived with silent calls, such as a word of bits, takes the substitution in its step
+  first: `FreeM.liftM_sampleBits_eq_sampleBits_liftM` turns a word of bits into a word of bits drawn
+  by the substituted coin.
+* `PPTProgram.sumLeft`, `PPTProgram.sumRight`: `IsPolyRealizableOn.wrap` along `Lens.inl` or
+  `Lens.inr`, whose `isPPTOn` asks for a certificate of the sum handler. The rules ask nothing of
+  the handler of the other summand.
+
+Where a rule asks for less, the lemmas that `PPTProgram.isPPTOn` uses at that rule turn an
+`IsPPTOn` proof of the premise into one of the handled program: `FreeM.liftM_map` with
+`FreeM.liftM_lift` for a call, `FreeM.liftM_sampleBits` with `ComputableInPolyTime.sampleList` for a
+word of fair bits, `Handler.liftM_comp` for a substitution, and `Handler.liftM_mapLens` with
+`Handler.sum_comapLens_inl` or `Handler.sum_comapLens_inr` for a summand. `PPTProgram`, its rules
+and the lemmas about it, `PPTProgram.isPPTOn` and `MachineRealization.ofPPTProgram` are deprecated.
 -/
 
 @[expose] public section
@@ -58,6 +92,32 @@ theorem liftM_sampleBits {P : PFunctor} {H : Handler Cslib.ProbComp P} {coin : P
   | zero => rfl
   | succ n ih =>
     simp only [sampleBits, Cslib.BitString.sampleList, liftM_bind, liftM_pure, hcoin, ih]
+
+/-- Substituting a free handler into a word of bits draws each bit with the substituted coin. -/
+theorem liftM_sampleBits_eq_sampleBits_liftM {P Q : PFunctor} (impl : Handler (FreeM Q) P)
+    (coin : P.FreeM Bool) (n : Nat) :
+    (sampleBits coin n).liftM impl = sampleBits (coin.liftM impl) n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [sampleBits, liftM_bind, liftM_pure, ih]
+
+/-- Drawing `n` more bits after the word `acc` is the counted loop from `acc` whose step draws a
+bit with `coin` and appends it. -/
+private theorem iterateM_append_eq_map_sampleBits {P : PFunctor} (coin : P.FreeM Bool) (n : Nat)
+    (acc : List Bool) :
+    Nat.iterateM n (fun word => (fun bit => word ++ [bit]) <$> coin) acc =
+      (acc ++ ·) <$> sampleBits coin n := by
+  induction n generalizing acc with
+  | zero => simp [sampleBits]
+  | succ n ih =>
+    simp [Nat.iterateM_succ_bind, sampleBits, ih, bind_map_left]
+
+/-- Drawing `n` bits is the counted loop from the empty word whose step draws a bit with `coin`
+and appends it. -/
+theorem sampleBits_eq_iterateM {P : PFunctor} (coin : P.FreeM Bool) (n : Nat) :
+    sampleBits coin n = Nat.iterateM n (fun word => (fun bit => word ++ [bit]) <$> coin) [] := by
+  rw [iterateM_append_eq_map_sampleBits]
+  exact (id_map _).symm
 
 /-- A compositional certificate for an input-indexed free program and its probabilistic handler.
 The encodings belong to the family and are fixed across all inputs. -/
@@ -207,5 +267,43 @@ noncomputable def output (M : MachineRealization H input encoding program) (a : 
     (input a))
 
 end MachineRealization
+
+/-! ## Deprecations -/
+
+-- The attributes follow the last declaration that uses the deprecated names, so that the file
+-- itself raises no deprecation warning.
+attribute [deprecated "Derive `IsPolyRealizableOn` or `IsPolyRealizableWithSilentOn` and conclude \
+  with its `isPPTOn`" (since := "2026-12-03")] PPTProgram
+attribute [deprecated "Use `isPolyRealizableOn_ofFn` or `isPolyRealizableWithSilentOn_ofFn`"
+  (since := "2026-12-03")] PPTProgram.localMap
+attribute [deprecated "Use `isPolyRealizableOn_call` or `isPolyRealizableOn_handledCall`"
+  (since := "2026-12-03")] PPTProgram.call
+attribute [deprecated "Use `IsPolyRealizableOn.bindWith` or \
+  `IsPolyRealizableWithSilentOn.bindWith`" (since := "2026-12-03")] PPTProgram.bindWith
+attribute [deprecated "Use `IsPolyRealizableOn.branch` or `IsPolyRealizableWithSilentOn.branch`"
+  (since := "2026-12-03")] PPTProgram.branch
+attribute [deprecated "Use `IsPolyRealizableOn.precomp` or `IsPolyRealizableWithSilentOn.precomp`"
+  (since := "2026-12-03")] PPTProgram.preprocess
+attribute [deprecated "Use `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime`"
+  (since := "2026-12-03")] PPTProgram.sampleBits
+attribute [deprecated "Use `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`"
+  (since := "2026-12-03")] PPTProgram.substitute
+attribute [deprecated "Use `IsPolyRealizableOn.congr` or `IsPolyRealizableWithSilentOn.congr`"
+  (since := "2026-12-03")] PPTProgram.congr
+attribute [deprecated "Use `IsPolyRealizableOn.wrap`" (since := "2026-12-03")] PPTProgram.mapLens
+attribute [deprecated "Use `IsPolyRealizableOn.bindWith` with `isPolyRealizableOn_ofFn`, or \
+  `IsPolyRealizableWithSilentOn.bindWith` with `isPolyRealizableWithSilentOn_ofFn`"
+  (since := "2026-12-03")] PPTProgram.mapWith
+attribute [deprecated "Use `IsPolyRealizableOn.wrap` along `Lens.inl`, or rewrite the handled \
+  program with `Handler.liftM_mapLens` and `Handler.sum_comapLens_inl`" (since := "2026-12-03")]
+  PPTProgram.sumLeft
+attribute [deprecated "Use `IsPolyRealizableOn.wrap` along `Lens.inr`, or rewrite the handled \
+  program with `Handler.liftM_mapLens` and `Handler.sum_comapLens_inr`" (since := "2026-12-03")]
+  PPTProgram.sumRight
+attribute [deprecated "Use `IsPolyRealizableOn.isPPTOn` or `IsPolyRealizableWithSilentOn.isPPTOn`"
+  (since := "2026-12-03")] PPTProgram.isPPTOn
+attribute [deprecated "Use `IsPolyRealizableOn.machineRealization` or \
+  `IsPolyRealizableWithSilentOn.machineRealization`" (since := "2026-12-03")]
+  MachineRealization.ofPPTProgram
 
 end PFunctor.FreeM

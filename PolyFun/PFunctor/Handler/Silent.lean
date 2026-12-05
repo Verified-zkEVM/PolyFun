@@ -24,13 +24,16 @@ Handling a program over `P + y` with a handler of `P` beside `Handler.silent` is
 erasure with the handler of `P` (`Handler.liftM_sum_silent`). Erasure undoes the relabelling along
 `Lens.inl` (`Handler.liftM_mapLens_inl_eraseSilent`). It also removes the silent call after each
 step of the loops `List.foldlM`, `List.findSomeM?` and `Nat.iterateM`: the erased loop runs the
-erased steps.
+erased steps. `Handler.thenTick` follows each answer of a free handler with a call. A free handler
+relabelled into `P + y` and followed by the silent call erases to the handler
+(`Handler.eraseSilent_comp_thenTick`).
 
 ## Main definitions
 
 * `PFunctor.Handler.silent`: the handler of `y` that returns the unit.
 * `PFunctor.Handler.eraseSilent`: the free handler of `P + y` that keeps the calls to `P` and
   answers the silent calls with the unit.
+* `PFunctor.Handler.thenTick`: a free handler followed by a call after each answer.
 
 ## Main statements
 
@@ -40,6 +43,8 @@ erased steps.
   the erased program.
 * `PFunctor.Handler.liftM_mapLens_inl_eraseSilent`: erasure undoes the relabelling along
   `Lens.inl`.
+* `PFunctor.Handler.eraseSilent_comp_thenTick`: erasure undoes the relabelling along `Lens.inl`
+  and the silent call after each answer of a free handler.
 * `PFunctor.Handler.liftM_eraseSilent_foldlM`, `PFunctor.Handler.liftM_eraseSilent_findSomeM?`,
   `PFunctor.Handler.liftM_eraseSilent_iterateM`: erasure removes the silent call after each step of
   a loop.
@@ -47,7 +52,7 @@ erased steps.
 
 @[expose] public section
 
-universe u v uA w
+universe u v uA w uA₂ uB₂ uA₃ uB₃
 
 namespace PFunctor
 
@@ -102,6 +107,27 @@ theorem liftM_eraseSilent_bind_tick {α : Type u} (x : FreeM (P + y.{uA, u}) α)
       FreeM.pure value).liftM (eraseSilent P) = x.liftM (eraseSilent P) := by
   simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, FreeM.liftM_lift]
   exact (congrArg _ (funext fun _ => pure_bind _ _)).trans (bind_pure _)
+
+/-- Answer each request with the program of `impl`, then make the call `tick`, ignore its answer
+and return the answer of `impl`. -/
+def thenTick {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}} (impl : Handler (FreeM R) Q)
+    (tick : R.A) : Handler (FreeM R) Q where
+  toFun position := (impl position).bind fun direction =>
+    (FreeM.lift tick).bind fun _ => FreeM.pure direction
+
+@[simp] theorem thenTick_apply {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
+    (impl : Handler (FreeM R) Q) (tick : R.A) (position : Q.A) :
+    impl.thenTick tick position = (impl position).bind fun direction =>
+      (FreeM.lift tick).bind fun _ => FreeM.pure direction := rfl
+
+/-- A free handler relabelled into `P + y`, followed by the silent call after each answer, erases
+to the handler. -/
+theorem eraseSilent_comp_thenTick {Q : PFunctor.{uA₂, u}} (impl : Handler (FreeM P) Q) :
+    (eraseSilent P).comp ((impl.mapTarget fun x => x.mapLens (Lens.inl (Q := y.{uA, u}))).thenTick
+      (.inr PUnit.unit)) = impl := by
+  ext position
+  rw [comp_apply, thenTick_apply, liftM_eraseSilent_bind_tick, mapTarget_apply,
+    liftM_mapLens_inl_eraseSilent]
 
 /-- Erasing a monadic left fold whose steps each end with a silent call runs the erased steps. -/
 theorem liftM_eraseSilent_foldlM {σ : Type u} {ε : Type w} (step : σ → ε → FreeM (P + y.{uA, u}) σ)
