@@ -39,6 +39,8 @@ procedures are Boolean folds, related to `heads` by `fold_rel`.
 
 * `IPFunctor.ScopedSignature.Term.denote_congr_of_agreeOn_heads`: interpretations that agree on
   every head a term uses give it the same meaning.
+* `IPFunctor.ScopedSignature.Term.heads_node_subset_iff`: the heads of a constructor lie in a set
+  exactly when its own head and the heads of its arguments do.
 * `IPFunctor.ScopedSignature.Term.heads_subst_subset`: the heads of a substituted term lie in the
   heads of the term and of the substituted terms.
 -/

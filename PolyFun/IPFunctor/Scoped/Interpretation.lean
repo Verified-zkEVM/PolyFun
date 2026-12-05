@@ -32,6 +32,8 @@ means the original term in the environment of the meanings of the substitution i
 
 * `IPFunctor.ScopedSignature.Term.denote_rename`: renaming a term reads its environment through
   the renaming.
+* `IPFunctor.ScopedSignature.Term.denote_rename_swapBlocks`: a term renamed by the exchange of two
+  blocks means, in the exchanged environment, what the original means.
 * `IPFunctor.ScopedSignature.Term.denote_subst`: a term substituted by `θ` means the original term
   in the environment of the meanings of the images of `θ`.
 * `IPFunctor.ScopedSignature.Term.denote_substOne`: substituting for the innermost variable
