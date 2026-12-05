@@ -47,6 +47,9 @@ their silent steps as calls.
 * `PFunctor.DynSystem.DynComputation.Implements.resolvesInUnder_init_iff`: a machine implementing
   a program returns within `k` queries along the allowed answers exactly when the program's
   unit-charge cost over those answers, `FreeM.costUnder`, is at most `k`.
+* `PFunctor.DynSystem.DynComputation.Implements.post_of_reachableUnder`: a machine's returns at
+  states reachable along allowed answers satisfy every postcondition of all the allowed returns of
+  the program it implements.
 -/
 
 @[expose] public section
@@ -167,5 +170,50 @@ theorem Implements.resolvesInUnder_init_iff {M : DynComputation.{u} p α β}
     M.ResolvesInUnder allows k (M.init input) ↔
       FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ k :=
   M.resolvesInUnder_iff_costUnder_le_of_behavior_eq allows k _ _ (h input)
+
+/-! ## Returns along allowed answers -/
+
+/-- Let `M` implement `program`. A value that `M` returns at a state it reaches from the initial
+state of `input` along allowed answers satisfies every postcondition that holds of all the returns
+of `program input` along those answers. This turns a statement about a program's returns into one
+about the machine's reachable states, such as the hypotheses of `resolvesInUnder_loop` in
+`PolyFun/PFunctor/Dynamical/DynComputation/Loop.lean`. -/
+theorem Implements.post_of_reachableUnder {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    {allows : ∀ position, p.B position → Prop} {post : β → Prop} {input : α}
+    (hpost : FreeM.wpFold (OpSpec.demonicUnder allows) (program input) post)
+    {reached : M.State} {value : β} (hreach : M.ReachableUnder allows (M.init input) reached)
+    (hview : M.view reached = Sum.inl value) : post value := by
+  suffices ∀ source target, M.ReachableUnder allows source target →
+      ∀ residual : FreeM p β, M.toDynSystem.behavior source = FreeM.toResumption residual →
+        FreeM.wpFold (OpSpec.demonicUnder allows) residual post →
+          M.view target = Sum.inl value → post value from
+    this _ _ hreach _ (h input) hpost hview
+  intro source target hreach
+  induction hreach with
+  | refl =>
+      intro residual hsem hpost hview
+      cases residual with
+      | pure result =>
+          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+          cases hview
+          exact hpost
+      | liftBind position rest =>
+          obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          rw [hquery] at hview
+          cases hview
+  | step hquery direction hallows _ ih =>
+      intro residual hsem hpost hview
+      cases residual with
+      | pure result =>
+          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hquery
+          cases hquery
+      | liftBind position rest =>
+          obtain ⟨successor, hquery', hrest⟩ :=
+            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          rw [hquery'] at hquery
+          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hquery)
+          cases eq_of_heq hsuccessor
+          exact ih (rest direction) (hrest direction) (hpost direction hallows) hview
 
 end PFunctor.DynSystem.DynComputation
