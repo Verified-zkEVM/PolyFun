@@ -272,20 +272,27 @@ depth from the machine, and `IsRealizableWithin.isRealizableBy` drops the budget
 ## Polynomial Runs
 
 A `Realization` bounds one step. A machine-level class also needs the number of steps and the size
-of the state, both as functions of the input. `PolyRun C bd allows` (in
+of the state, both as functions of the input. `PolyRun C bd allows dom` (in
 [`Realizability/PolyRun`](../../PolyFun/Realizability/PolyRun.lean)) is a realization with:
 
 ```lean
 structure PolyRun (C) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] (bd) (allows)
-    extends Realization C bd where
+    (dom : Set α) extends Realization C bd where
   rounds : α → ℕ
-  resolves : ∀ input, machine.ResolvesInUnder allows (rounds input) (machine.init input)
+  resolves : ∀ input ∈ dom, machine.ResolvesInUnder allows (rounds input) (machine.init input)
   rounds_poly : IsPolyBounded bd.input rounds
   space : α → ℕ
-  space_le : ∀ input s, machine.ReachableUnder allows (machine.init input) s →
-    HasSize.size state s ≤ space input
+  space_le : ∀ input ∈ dom, ∀ reached, machine.ReachableUnder allows (machine.init input) reached →
+    HasSize.size state reached ≤ space input
   space_poly : IsPolyBounded bd.input space
 ```
+
+The set `dom` is a precondition on the input. The two bounds on runs, `resolves` and `space_le`,
+are asked for only at the inputs in `dom`. The realization, the polynomial bounds `rounds_poly` and
+`space_poly`, and the implementation of a program concern every input. `PolyRun.mono` passes to a
+smaller set, and `Set.univ` asks for both bounds at every input. A composite asks for each part only
+where that part runs: the continuation of a bind runs only at the values the first part can return
+([below](#from-programs-to-polynomial-runs)).
 
 `HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
 `f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. A quantitative backend's `size` is
@@ -321,11 +328,11 @@ allowed answers from the initial state of `input` exactly when
 `FreeM.costUnder (fun _ => 1) allows (program input)` is at most `k`. That unit-charge cost counts
 the calls on the worst allowed branch, and a call with no allowed answer counts once on both sides.
 `PolyRun.ofImplements` builds a `PolyRun` from a realization, a program it implements, a polynomial
-`rounds` that bounds this cost on every input, and the space fields. `PolyRun.ofChargeBound` takes
-instead a natural-number charge bound, `IsChargeBoundUnder (fun _ => 1) allows (rounds input)` on
-every input, which says that every allowed branch makes at most `rounds input` calls.
-`FreeM.isChargeBoundUnder_natCast_iff` moves such a bound between `ℕ` and an ordered semiring that
-contains it, such as `ℕ∞`.
+`rounds` that bounds this cost on every input in `dom`, and the space fields.
+`PolyRun.ofChargeBound` takes instead a natural-number charge bound,
+`IsChargeBoundUnder (fun _ => 1) allows (rounds input)` on every input in `dom`, which says that
+every allowed branch makes at most `rounds input` calls. `FreeM.isChargeBoundUnder_natCast_iff`
+moves such a bound between `ℕ` and an ordered semiring that contains it, such as `ℕ∞`.
 
 A run against a handler gives the handled program when the handler respects the allowed answers.
 `handler.CongrUnder allows` says that binding the handler's answer into two continuations that
@@ -363,37 +370,46 @@ names the program that its machine implements:
 | `R.precomp hf` | `program (f input)` | those of `R` at `f input` | `IsPolySize` |
 | `PolyRun.call hquery hanswer htag out_le` | one call `query input`, then `answer (input, index)` | `1` | `IsDistributive`, `IsPolySize`, the tag test `(Lens.id p).IsAdmissible`, and `out_le` |
 | `R.withInput` | `FreeM.map (·, input) (program input)` | those of `R` | `IsDistributive`, `IsPolySize` |
-| `R₁.seqComp R₂` | `(program₁ input).bind program₂` | those of `R₁`, plus the largest rounds of `R₂` at a result of `R₁` | `IsDistributive`, `IsPolySize` |
-| `R₁.seqCompWithInput R₂` | `(program input).bind fun value => next (value, input)` | as for `seqComp` | `IsDistributive`, `IsPolySize` |
+| `R₁.seqComp R₂ hret` | `(program₁ input).bind program₂` | those of `R₁`, plus the largest rounds of `R₂` at a result of `R₁` | `IsDistributive`, `IsPolySize`, and `hret` |
+| `R₁.seqCompWithInput R₂ hret` | `(program input).bind fun value => next (value, input)` | as for `seqComp` | `IsDistributive`, `IsPolySize`, and `hret` |
 | `R₁.sumElim R₂` | `Sum.elim program₁ program₂ input` | those of the run that runs | `IsDistributive`, `IsPolySize` |
 | `R₁.branch R₂ htest` | `Sum.elim program₁ program₂ (test input)` | those of the run that runs | `IsDistributive`, `IsPolySize` |
 | `R.wrap hlens contract` | `(program input).mapLens lens` | those of `R` | `lens.IsAdmissible` and `contract` |
 
-`out_le` bounds the size of the result at every allowed answer of the call by a polynomial in the
-input. The states after the call hold those results, and an interface can allow answers of any size,
-so the space bound needs it. `PolyRun.exists_size_answer_le_of_size_idx_le` derives `out_le` from a
-polynomial bound on the size of the allowed answer indices. `out_le` can also hold when no such
-bound exists: under the relation that allows every answer, an answer map that returns the smaller of
-the input and the answer meets it. The `contract` of `wrap` pulls every answer that the new relation
-allows back to an answer that the old one allows. `PolyRun.inl` and `PolyRun.inr` are `wrap` along
-`Lens.inl` and `Lens.inr`, which embed a run into one summand of a sum of interfaces.
-`PolyRun.ofReachableBound` takes as space the largest size of a reachable state. It needs only a
-polynomial bound on those sizes, so a construction can state its bound with existential constants.
-`isPolyBounded_size`, `isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and
-`IsPolyBounded.mul_succ_pow` assemble such bounds. `IsPolyBounded.comp` and
-`IsPolyBounded.sumElim` carry them along an admissible map and through a case analysis on a sum,
-and `IsPolyBounded.exists_le_of_size_le` through a polynomial bound on the size of an argument.
+The domain of a combinator follows its construction. `PolyRun.ofFn` gives a run on every domain, and
+`PolyRun.call` on every domain at whose inputs `out_le` holds. `mapResult`, `withInput` and `wrap`
+keep the domain of `R`, and `R.precomp hf` has the preimage `f ⁻¹' dom`. `R₁.seqComp R₂ hret` has
+the domain of `R₁`, and `hret` says that every value `R₁` returns at a state reachable from an input
+in that domain lies in the domain of `R₂`. `R₁.sumElim R₂` has the sum inputs whose payload lies in
+the domain of the run on its side, `{input | Sum.elim (· ∈ s) (· ∈ t) input}`, and `branch` the
+inputs whose test lands there.
 
-In a sequential composition the second run starts at a result of the first, and its rounds and
-space are polynomial in the size of that result. `PolyRun.exists_result_le` bounds that size by a
-polynomial in the input. The first run's state at a return fits its space bound, the readout is
-admissible, and `exists_size_le_size_inl` bounds a returned value by its injection into
-`β ⊕ p.A`. `R₁.seqComp R₂` has as rounds those of `R₁` plus the largest rounds of `R₂` at a value
-that `R₁` returns at a reachable state, and as space the largest size of a reachable state. The
-second run reads `bd.mid outRep`, the results of the first. `R.withInput` carries the input beside
-the state of `R` and returns the pair `(value, input)`, as `DynComputation.withInput` does.
-`R₁.seqCompWithInput R₂` is `R₁.withInput.seqComp R₂`, so its second run reads `bd.strongMid outRep`,
-that same pair.
+`out_le` bounds the size of the result at every allowed answer of the call of an input in the domain
+by a polynomial in the input. The states after the call hold those results, and an interface can
+allow answers of any size, so the space bound needs it.
+`PolyRun.exists_size_answer_le_of_size_idx_le` derives `out_le` from a polynomial bound on the size
+of the allowed answer indices. `out_le` can also hold when no such bound exists: under the relation
+that allows every answer, an answer map that returns the smaller of the input and the answer meets
+it. The `contract` of `wrap` pulls every answer that the new relation allows back to an answer that
+the old one allows. `PolyRun.inl` and `PolyRun.inr` are `wrap` along `Lens.inl` and `Lens.inr`,
+which embed a run into one summand of a sum of interfaces. `PolyRun.ofReachableBound` takes as space
+the largest size of a reachable state. It needs only a polynomial bound on those sizes, so a
+construction can state its bound with existential constants. `isPolyBounded_size`,
+`isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and `IsPolyBounded.mul_succ_pow`
+assemble such bounds. `IsPolyBounded.comp` and `IsPolyBounded.sumElim` carry them along an
+admissible map and through a case analysis on a sum, and `IsPolyBounded.exists_le_of_size_le`
+through a polynomial bound on the size of an argument.
+
+In a sequential composition the second run starts at a result of the first, and its rounds and space
+are polynomial in the size of that result. `PolyRun.exists_result_le` bounds that size by a
+polynomial in the input, at every input in the domain of the first run. The first run's state at a
+return fits its space bound, the readout is admissible, and `exists_size_le_size_inl` bounds a
+returned value by its injection into `β ⊕ p.A`. `R₁.seqComp R₂` has as rounds those of `R₁` plus the
+largest rounds of `R₂` at a value that `R₁` returns at a reachable state, and as space the largest
+size of a reachable state. The second run reads `bd.mid outRep`, the results of the first.
+`R.withInput` carries the input beside the state of `R` and returns the pair `(value, input)`, as
+`DynComputation.withInput` does. `R₁.seqCompWithInput R₂` is `R₁.withInput.seqComp R₂`, so its
+second run reads `bd.strongMid outRep`, that same pair.
 
 `R₁.sumElim R₂` runs `R₁` on the payload of a left input and `R₂` on the payload of a right input,
 on `DynComputation.sumElim`. `R₂` has the boundary `bd.withInput inputRep`, and the composite reads
@@ -426,17 +442,21 @@ polynomial. `Realization.loop` keeps the body's state representation. It needs t
 body is a polynomial run on the boundary `(bd.withInput stateRep).withOut (S.sum stateRep bd.out)`,
 and the run bounds rounds and space from two facts about the loop states:
 
-- An `invariant input` holds of `start input` and is kept by every iteration, and it bounds the size
-  of a loop state by a polynomial in the size of the input (`invariant_le`). This is what keeps the
-  state from growing across iterations, which bounds on each iteration alone do not give.
-- A `measure` decreases along every iteration and is polynomial in the input at `start input`.
+- An `invariant input` holds of `start input` and is kept by every iteration. It bounds the size of
+  a loop state by a polynomial in the size of the input (`invariant_le`). This is what keeps the
+  state from growing across iterations, which bounds on each iteration alone do not give. These
+  facts are asked for at the inputs in the domain of the loop, and every loop state of the invariant
+  lies in the domain of the body (`invariant_mem`).
+- A `measure` decreases along every iteration, and a polynomial in the input bounds it at
+  `start input` for the inputs in the domain of the loop (`measure_le`).
 
-Both facts are stated on the body's program, as a weakest precondition over the allowed answers.
-`Implements.post_of_reachableUnder`, in
+The facts about iterations are stated on the body's program, as a weakest precondition over the
+allowed answers. `Implements.post_of_reachableUnder`, in
 [`DynComputation/Charge`](../../PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean), carries them
-to the states that the machine reaches. The loop returns within
+to the states that the machine reaches. From an input in its domain the loop returns within
 `(measure (start input) + 1) * (r + 1)` rounds, where `r` is the largest number of rounds of the
 body at a loop state of the invariant, and its space is the largest size of a state it reaches.
+Outside the domain the rounds are zero.
 
 Two files specialize the loop to common shapes. Their bodies are built from `branch`, `ofFn`,
 `precomp`, `withInput` and `mapResult`, and each step is a polynomial run that reads the input and
@@ -458,28 +478,33 @@ predecessor, and for sizes monotone in the count, as unary and binary counts hav
 is not bounded by its size, so the iteration takes a rank instead: a number, read from the input,
 the value and the steps left, that each step lowers along allowed answers and that a polynomial in
 the size of the input bounds at the start. The steps left are a rank when the count is polynomial
-in the size of the input, as a unary count is, and `IsPolyRealizableBy.iterateM_of_le_size` and
-`IsPolyRealizableWithSilent.iterateM_of_le_size` take them as the rank when each count is at most
+in the size of the input, as a unary count is, and `IsPolyRealizableOn.iterateM_of_le_size` and
+`IsPolyRealizableWithSilentOn.iterateM_of_le_size` take them as the rank when each count is at most
 its size; the cost left of a loop whose steps each cost at least one is a rank whatever the count.
-The fold and the iteration take an invariant on the accumulator for the space bound, which also
-sees the input and the rest of the list or the number of steps left. It must bound the accumulator
-only at suffixes of `list input`, or at counts up to `count input`. `PolyRun.iterateM` is at
-universe `0`, where counts live. In
+The fold and the iteration take an invariant on the accumulator for the space bound, which also sees
+the input and the rest of the list or the number of steps left. It must bound the accumulator only
+at suffixes of `list input`, or at counts up to `count input`. Each step runs on its own domain. For
+the fold and the iteration, `invariant_mem` puts the arguments of every step in it. For the search,
+`hmem` puts the input with each element of the list in it. `PolyRun.iterateM` is at universe `0`,
+where counts live. In
 `PolyFunFrontier`, `StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these
 representations for framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
 `StepClass.optionCases_mem_multiTapePolyTime` gives the case analysis that the search needs.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
-at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn` for the
-handled program it implements. The proof runs the machine as a loop of `stutterStep` for a
+on every input at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's
+`IsPPTOn` for the handled program it implements. A run on a smaller domain `dom` gives `IsPPTOn` on
+the inputs in `dom`, encoded through `(Function.Embedding.subtype (· ∈ dom)).trans bd.input`
+(`PolyRun.isPPTOn_subtype`): precomposed with the inclusion of `dom`, it is a run on every input of
+the subtype. The proof runs the machine as a loop of `stutterStep` for a
 polynomial envelope of `rounds`, certifies the loop with cslib-frontier's `IsPPTOn.iterate_spec`
 with reachability by allowed answers as the invariant and `space` as the size bound, and reads the
 law off `Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep` at `PMF`.
 `Handler.isPPTOn_of_finite_cases` supplies the handler hypothesis for a handler that answers
 finitely many tagged kinds of request, each with a strict PPT procedure. The same handler
 certificate bounds the results of a call at the answers the handler can give, which is the
-hypothesis `out_le` of `PolyRun.call` (`PolyRun.exists_size_answer_le_of_isPPTOn`).
+hypothesis `out_le` of `PolyRun.call` on every domain (`PolyRun.exists_size_answer_le_of_isPPTOn`).
 `Lens.isAdmissible_id_multiTapePolyTime` gives the tag test of a call once the position of an index
 can be read off in polynomial time. A call against such a handler then needs only polynomial-time
 maps: its query, its answer map and the map that reads the position of an index.
@@ -496,27 +521,27 @@ handler is `Handler.sigma` of one procedure per kind. Requests are encoded by
 certificate. A signature written as an inductive type of requests `P`, with an answer type for each
 constructor, is presented by kinds through an equivalence
 `e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P`, and the indexed sum itself by
-`PFunctor.Equiv.refl`. `SigmaAccess e` bundles the handler certificate with the maps that calls
-use: reading the request of an answered request, building a request of each kind from its payload,
-and reading an answer of each kind. `SigmaAccess.of_isPPTOn` proves it for the indexed sum at these
+`PFunctor.Equiv.refl`. `SigmaAccess e` bundles the handler certificate with the maps that calls use:
+reading the request of an answered request, building a request of each kind from its payload, and
+reading an answer of each kind. `SigmaAccess.of_isPPTOn` proves it for the indexed sum at these
 encodings. `SigmaAccess.of_equiv` carries it to a presented interface whose handler answers each
 request with the law of the procedure of its kind, at the encodings of the indexed sum read through
 `e`. `PolyRun.handledCall` is the call of one kind `t`, at the payload `payload input`, followed by
-`g (input, answer)` at the typed answer. It needs only that `payload` and `g` run in polynomial
-time, and it takes one round (`PolyRun.handledCall_rounds`). `PolyRun.implements_handledCall` names
-its program, which makes the request `e.equivA (sigma.mk t (payload input))` and applies `g` to the
-input and the answer read back through `e.equivB`. Such calls chained by `PolyRun.seqCompWithInput`
-give the run of a program that makes several requests, and
-[the next section](#from-programs-to-polynomial-runs) derives the same without writing a run. The
-decidable equality on positions that a run needs is an instance on the indexed sum
-(`PFunctor.sigma.instDecidableEqA`), and a derived one on an inductive type of requests.
+`g (input, answer)` at the typed answer, on every domain. It needs only that `payload` and `g` run
+in polynomial time, and it takes one round (`PolyRun.handledCall_rounds`).
+`PolyRun.implements_handledCall` names its program, which makes the request
+`e.equivA (sigma.mk t (payload input))` and applies `g` to the input and the answer read back
+through `e.equivB`. Such calls chained by `PolyRun.seqCompWithInput` give the run of a program that
+makes several requests, and [the next section](#from-programs-to-polynomial-runs) derives the same
+without writing a run. The decidable equality on positions that a run needs is an instance on the
+indexed sum (`PFunctor.sigma.instDecidableEqA`), and a derived one on an inductive type of requests.
 The polynomial-time maps on dependent pairs at a fixed index that these proofs use are staged for
 cslib-frontier under `PolyFunFrontier/ToCslibFrontier/`.
 
 In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn` proves the oracle form: a polynomial run
-over cslib-frontier's word oracle interface that draws fair bits (`UsesFairCoins`) and reads a
-polynomially bounded prefix of each reply (`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it
-implements. At a draw its step samples a fair bit. At a call it makes one query with
+on every input over cslib-frontier's word oracle interface that draws fair bits (`UsesFairCoins`)
+and reads a polynomially bounded prefix of each reply (`ReadsReplyPrefix`) is `IsOraclePPTOn` for
+the program it implements. At a draw its step samples a fair bit. At a call it makes one query with
 cslib-frontier's `IsOraclePPTOn.query_take`, which keeps only the prefix of the reply; the step has
 one branch for each of the finitely many operations. `IsOraclePPTOn.iterateWith_spec` certifies the
 loop with reachability by any answers as the invariant. For each stateful oracle, the law comes from
@@ -528,43 +553,73 @@ proved.
 ### From programs to polynomial runs
 
 A `PolyRun` is data: its machine, its rounds and its space. A proof that a program runs in
-polynomial time usually follows the program instead. `IsPolyRealizableBy C bd allows program`, in
-[`Realizability/PolyRun`](../../PolyFun/Realizability/PolyRun.lean), says that the machine of some
-polynomial run implements `program`. The combinators of `PolyRunClosure` give a rule for it for each
-program form, stated on the program as a user writes it with `pure`, `<$>` and `>>=`:
+polynomial time usually follows the program instead. `IsPolyRealizableOn C bd allows dom program`,
+in [`Realizability/PolyRun`](../../PolyFun/Realizability/PolyRun.lean), says that the machine of
+some polynomial run on `dom` implements `program`. The combinators of `PolyRunClosure` give a rule
+for it for each program form, stated on the program as a user writes it with `pure`, `<$>` and
+`>>=`:
 
-| Rule | Program | Boundary of the conclusion |
-|---|---|---|
-| `isPolyRealizableBy_ofFn hf` | `pure (f input)` | `bd` |
-| `h.mapResult hg` | `g <$> program input` | `bd.withOut outRep` |
-| `h.precomp hf` | `program (f input)` | `bd.withInput inputRep` |
-| `isPolyRealizableBy_call hquery hanswer htag out_le` | `FreeM.lift (query input) >>= fun direction => pure (answer (input, ⟨query input, direction⟩))` | `bd` |
-| `h₁.bindWith h₂` | `program input >>= next input` | `bd.withOut outRep` |
-| `h₁.branch h₂ htest` | `Sum.elim program₁ program₂ (test input)` | `bd.withInput testRep` |
-| `h.wrap hlens contract` | `(program input).mapLens lens` | `bd.withInterface posRep idxRep` |
+| Rule | Program | Boundary of the conclusion | Domain of the conclusion |
+|---|---|---|---|
+| `isPolyRealizableOn_ofFn hf` | `pure (f input)` | `bd` | any |
+| `h.mapResult hg` | `g <$> program input` | `bd.withOut outRep` | that of `h` |
+| `h.precomp hf` | `program (f input)` | `bd.withInput inputRep` | `f ⁻¹' s` for `h` on `s` |
+| `isPolyRealizableOn_call hquery hanswer htag out_le` | `FreeM.lift (query input) >>= fun direction => pure (answer (input, ⟨query input, direction⟩))` | `bd` | any on which `out_le` holds |
+| `h₁.bindWith h₂` | `program input >>= next input` | `bd.withOut outRep` | that of `h₁` |
+| `h₁.branch h₂ htest` | `Sum.elim program₁ program₂ (test input)` | `bd.withInput testRep` | `{input \| Sum.elim (· ∈ s) (· ∈ t) (test input)}` |
+| `h.wrap hlens contract` | `(program input).mapLens lens` | `bd.withInterface posRep idxRep` | that of `h` |
 
 In `bindWith`, `h₂` is a derivation for the continuation on `bd.strongMid outRep`: it reads the
 result of `program` paired with the input, `(value, input)`. A chain of binds therefore nests these
-pairs, and the last value bound is the first component. `IsPolyRealizableBy.congr` replaces the
-program by one equal at every input, and `IsPolyRealizableBy.antitone` restricts the allowed
-answers.
+pairs, and the last value bound is the first component. The continuation is needed only where it
+runs, at the pairs of an input in the domain `s` of `h₁` and a value that `program` can return there
+along allowed answers:
+
+```lean
+{pair | pair.2 ∈ s ∧ pair.1 ∈ (program pair.2).reachableUnder allows}
+```
+
+Those values are the support of the program on the interface restricted to the allowed answers,
+`MonadAttach.support ((program input).restrict allows)` (`FreeM.support_restrict`, through the
+exact `MonadAttach` instance of free programs). A call whose only allowed answer is `0`, followed
+by a loop that doubles its value `n` times, has a polynomial run this way, since the loop starts at
+`0` ([`PolyFunTest/Realizability/Derivation`](../../PolyFunTest/Realizability/Derivation.lean)).
+At a pair with a nonzero value the loop's invariant fails at the start. From the value `1` the loop
+returns `2 ^ n`, and a run on every pair would have to bound that return by a polynomial in `n`; the
+regression argues this in prose and does not prove that no such run exists. For another program,
+`not_exists_polyRun_scaleCall` in
+[`PolyFunTest/Realizability/Loop`](../../PolyFunTest/Realizability/Loop.lean) does prove a
+separation of this kind: no polynomial run on every pair extends the realization of a call whose
+result is its answer scaled by the second component. The rules for `pure` and for calls hold on
+every domain, given a bound `out_le` stated for every domain, such as the one
+`PolyRun.exists_size_answer_le_of_isPPTOn` gives in PolyFunFrontier. A continuation proved by one of
+them takes this set by unification. A continuation derived on a larger set, for example one read off
+a demonic postcondition of `program` through `FreeM.leavesSatisfyUnder_iff_forall_reachable`, meets
+the premise through `IsPolyRealizableOn.mono`. `IsPolyRealizableOn.congr` replaces the program by
+one equal at every input, `IsPolyRealizableOn.mono` passes to a smaller domain, and
+`IsPolyRealizableOn.mono_allows` restricts the allowed answers. On the domain `Set.univ` the rules
+state a polynomial run at every input; a premise proved on `Set.univ` fits a smaller domain through
+`mono`.
 
 The loops of `PolyRun` make the call `tick` between iterations, which a user's program does not
-make. Their rules `IsPolyRealizableBy.foldlM` and `findSomeM?`, in
+make. Their rules `IsPolyRealizableOn.foldlM` and `findSomeM?`, in
 [`Realizability/Loop/List`](../../PolyFun/Realizability/Loop/List.lean), and
-`IsPolyRealizableBy.iterateM`, in
+`IsPolyRealizableOn.iterateM`, in
 [`Realizability/Loop/Iterate`](../../PolyFun/Realizability/Loop/Iterate.lean), are stated on the
-program with these calls, and take the step on a tuple of its arguments.
+program with these calls, and take the step on a tuple of its arguments, on its own domain.
 [`Realizability/Silent`](../../PolyFun/Realizability/Silent.lean) puts the call `tick` on the
-silent summand `PFunctor.y`. `IsPolyRealizableWithSilent C bd allows program` says that a program
-over `p + y` with a polynomial run erases to `program` under `Handler.eraseSilent p`, with the
-answers of `allows` at a call to `p` and every answer at the silent position (`allowsLeft allows`).
-The rules for `pure`, `<$>`, a change of input, `>>=` and `Sum.elim` hold for it, and
-`IsPolyRealizableWithSilent.foldlM`, `findSomeM?` and `iterateM` derive `List.foldlM`,
+silent summand `PFunctor.y`. `IsPolyRealizableWithSilentOn C bd allows dom program` says that a
+program over `p + y` with a polynomial run on `dom` erases to `program` under
+`Handler.eraseSilent p`, with the answers of `allows` at a call to `p` and every answer at the
+silent position (`allowsLeft allows`). The rules for `pure`, `<$>`, a change of input, `>>=` and
+`Sum.elim` hold for it, and its `bindWith` asks for the continuation on the set above for the
+program the user wrote. The values in that set are those that the program over `p + y` can return
+(`FreeM.reachableUnder_allowsLeft_eraseSilent`).
+`IsPolyRealizableWithSilentOn.foldlM`, `findSomeM?` and `iterateM` derive `List.foldlM`,
 `List.findSomeM?` and `Nat.iterateM` with the user's step and no call between iterations. Their
 invariants are stated on that step and the answers `allows` admits
 (`FreeM.wpFold_demonicUnder_allowsLeft_eraseSilent`).
-`IsPolyRealizableWithSilent.of_isPolyRealizableBy` brings in a derivation over `p` along an
+`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn` brings in a derivation over `p` along an
 admissible `Lens.inl`. Handling the program over `p + y` by `handler.sum Handler.silent`, the
 handler beside `Handler.silent`, is handling the erased program by the handler
 (`Handler.liftM_sum_silent`).
@@ -572,18 +627,20 @@ handler beside `Handler.silent`, is handling the erased program by the handler
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about
 the handled program. Let `handler` be a handler with the certificate of `PolyRun.isPPTOn`, and let
-the allowed answers be those it can give. Then `IsPolyRealizableBy.isPPTOn` concludes
+the allowed answers be those it can give. From a derivation on `Set.univ`,
+`IsPolyRealizableOn.isPPTOn` concludes
 `IsPPTOn bd.input bd.out fun input => (program input).liftM handler`, and
-`IsPolyRealizableWithSilent.isPPTOn` concludes the same from a derivation with silent calls at
-`bd.withSilent`. `IsPolyRealizableBy.machineRealization` and
-`IsPolyRealizableWithSilent.machineRealization` choose one finite probabilistic machine.
+`IsPolyRealizableWithSilentOn.isPPTOn` concludes the same from a derivation with silent calls at
+`bd.withSilent`. `IsPolyRealizableOn.machineRealization` and
+`IsPolyRealizableWithSilentOn.machineRealization` choose one finite probabilistic machine.
 `Boundary.withSilent` gives the encodings of the silent summand. The tag test of `p + y` and the
 admissibility of `Lens.inl` follow from the map that reads the position of an answer index, which a
 boundary over `p` already needs. The certificate of the handler beside `Handler.silent` follows
 from the handler's own certificate (`Handler.isPPTOn_sum_silent`). `foldlM_multiTapePolyTime`,
 `findSomeM?_multiTapePolyTime` and `iterateM_multiTapePolyTime` supply the list and count encodings
-of the loops. Over an interface presented by kinds, `isPolyRealizableBy_handledCall` and
-`isPolyRealizableWithSilent_handledCall` are a call of one kind as a step of a derivation.
+of the loops. Over an interface presented by kinds, `isPolyRealizableOn_handledCall` and
+`isPolyRealizableWithSilentOn_handledCall` are a call of one kind on every domain as a step of a
+derivation.
 
 [The derivation regression](../../PolyFunFrontier/PolyFunFrontierTest/Derivation.lean) presents an
 inductive type of three requests by the kinds of the indexed sum of the adequacy regression, with
@@ -606,35 +663,36 @@ theorem source_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
     IsPPTOn encBits encBool fun word => (source word).liftM (runRequest chooser guesser) := by
   have access := requestAccess chooser guesser hchooser hguesser
-  refine IsPolyRealizableBy.isPPTOn (bd := boundary encBool) _ access.isPPTOn ?_
+  refine IsPolyRealizableOn.isPPTOn (bd := boundary encBool) _ access.isPPTOn ?_
   -- Choose at the input word.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall (bd := boundary encBits)
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall (bd := boundary encBits)
     access Kind.choose (payload := id) .id' (ComputableInPolyTime.snd _ _)) ?_
   -- Flip the coin, beside the chosen word and the input word.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall
     (bd := (boundary encBits).strongMid encBool) access Kind.coin (.const ())
     (ComputableInPolyTime.snd _ _)) ?_
   -- Guess at the chosen word, beside the coin.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall
     (bd := ((boundary encBits).strongMid encBool).strongMid encBool) access Kind.guess
     ((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.snd _ _))
     (ComputableInPolyTime.snd _ _)) ?_
   -- Compare the guess with the coin.
-  exact isPolyRealizableBy_ofFn (((ComputableInPolyTime.fst _ _).comp
+  exact isPolyRealizableOn_ofFn (((ComputableInPolyTime.fst _ _).comp
     (ComputableInPolyTime.snd _ _)).beq (ComputableInPolyTime.fst _ _))
 ```
 
 `requestAccess` is `SigmaAccess.of_equiv` of the access of the indexed sum, with the law of each
-request by `id_map`. Each call names its boundary: unification cannot recover `bd` from
-`bd.withOut outRep`. The nested pairs give the payload maps. The coin call reads
-`(chosen, word)` and ignores it, the guess call reads `(bit, (chosen, word))` and takes the chosen
-word with `fst ∘ snd`, and the comparison reads `(guess, (bit, (chosen, word)))`. The answer map of
-every call is `snd`, which returns the typed answer. The same file derives a search with
-`findSomeM?_multiTapePolyTime`, whose step makes one call of kind `guess` and returns the word when
-the answer is true. It also derives `n` fair coin flips with `iterateM_multiTapePolyTime` and a
-trivial invariant. The step is a call derived by `isPolyRealizableBy_call`, moved to the silent
-summand by `IsPolyRealizableBy.withSilent` and given the loop state by
-`IsPolyRealizableWithSilent.precomp`.
+request by `id_map`. Each call names its boundary: unification cannot recover `bd` from `bd.withOut
+outRep`. No call names its domain: each call holds on every domain. The first takes `Set.univ` from
+`IsPolyRealizableOn.isPPTOn`, and each later call takes the one its `bindWith` asks for. The nested
+pairs give the payload maps. The coin call reads `(chosen, word)` and ignores it, the guess call
+reads `(bit, (chosen, word))` and takes the chosen word with `fst ∘ snd`, and the comparison reads
+`(guess, (bit, (chosen, word)))`. The answer map of every call is `snd`, which returns the typed
+answer. The same file derives a search with `findSomeM?_multiTapePolyTime`, whose step makes one
+call of kind `guess` and returns the word when the answer is true. It also derives `n` fair coin
+flips with `iterateM_multiTapePolyTime` and a trivial invariant. The step is a call derived by
+`isPolyRealizableOn_call` on `Set.univ`, moved to the silent summand by
+`IsPolyRealizableOn.withSilent` and given the loop state by `IsPolyRealizableWithSilentOn.precomp`.
 
 ## Quantitative Realizability
 
