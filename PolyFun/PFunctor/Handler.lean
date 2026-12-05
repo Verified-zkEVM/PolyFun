@@ -10,20 +10,37 @@ public import PolyFun.PFunctor.Lens.Basic
 public meta import PolyFun.Lint.HandlerApply
 
 /-!
-# Monadic Handlers for Polynomial Functors
+# Monadic handlers for polynomial functors
 
-A `PFunctor.Handler m q` chooses a direction of `q` at each position, with the
-choice interpreted in the type constructor `m`. This is the generic interface
-consumed by `FreeM.liftM`; it does not depend on machines or dynamical systems.
-In particular, taking `m := StateT σ n` threads one shared runtime state through
-every handled position. That ambient state is distinct from a dynamical
-system's private operational state.
+A handler `PFunctor.Handler m q` answers each position `a` of the interface `q` with a computation
+`h a : m (q.B a)` in the type constructor `m`. It is the interpretation that `FreeM.liftM` folds
+over a program: a handler reaches `FreeM.liftM` through its coercion to a function. The interface
+does not depend on machines or dynamical systems. With `m := StateT σ n`, a handler threads one
+shared runtime state through every handled position. That ambient state is distinct from the
+private operational state of a dynamical system.
 
 A handler is contravariant in its interface and covariant in its target. `Handler.comapLens`
-pulls a handler back along a lens: a request of the source interface is answered by the
-handler at the translated request, with the answer translated back by the lens. `mapTarget`
-changes the target. Interpreting a program relabelled along a lens is interpreting the original
-program through the pulled-back handler (`Handler.liftM_mapLens`).
+pulls a handler back along a lens: the handler answers a request of the source interface at the
+translated request, and the lens translates the answer back. `Handler.mapTarget` changes the
+target. Interpreting a program relabelled along a lens is interpreting the original program
+through the pulled-back handler (`PFunctor.Handler.liftM_mapLens`, in
+`PolyFun/PFunctor/Handler/Free.lean`).
+
+## Main definitions
+
+* `PFunctor.Handler`: a handler, one computation in `m` per position of `q`.
+* `PFunctor.Handler.equivFun`: a handler is the same data as its answer function.
+* `PFunctor.Handler.mapTarget`: postcompose every answer by a map of type constructors.
+* `PFunctor.Handler.comapLens`: pull a handler back along a lens.
+* `PFunctor.Handler.Stateful`: a handler in `StateT S m`, which threads a state `S`.
+* `PFunctor.Handler.sigma`: combine handlers of a family into a handler of its indexed coproduct.
+
+## Main statements
+
+* `PFunctor.Handler.comapLens_comp`: pulling back along a composite lens pulls back along each
+  lens in turn.
+* `PFunctor.Handler.mapTarget_comapLens`: a change of target that commutes with `Functor.map`
+  commutes with pulling back.
 -/
 
 @[expose] public section
@@ -159,9 +176,10 @@ end comapLens
 /-- An effectful stateful handler for `q`: on each position it reads a state,
 performs effects in `m`, and returns a direction together with the next state.
 
-This is a transparent name for `Handler (StateT S m) q`, so it introduces no
-new data or laws. At `m := Id` it is the pure Kleisli--Mealy presentation used
-by `Responder.equivStateful`. -/
+`Stateful m S q` is an abbreviation for `Handler (StateT S m) q` and adds no data or laws.
+At `m := Id` it is a pure Mealy machine that reads a position `a` and outputs a direction in
+`q.B a`. `PFunctor.Responder.equivStateful` is an equivalence between these handlers and
+responders with states `S`. -/
 abbrev Stateful (m : Type u → Type v) (S : Type u)
     (q : PFunctor.{uA, u}) :=
   Handler (StateT S m) q

@@ -12,9 +12,9 @@ public import PolyFun.Interaction.Open.SecureEmulation
 # Emulation in the presence of a global subroutine
 
 A *global* resource is one that both a protocol and the surrounding world may
-use: a shared clock, a common reference string, a global PKI.  Following
-Farshim–Karvonen–Knispel–Kohlweiss–Wadler, *UC, Categorically* (ePrint
-2026/1605, Definition III.13), define secure emulation with a global resource
+use: a shared clock, a common reference string, a global PKI. Following
+Farshim–Karvonen–Knispel–Kohlweiss–Wadler, *UC, Categorically* ([FKKKW26],
+Definition III.13), define secure emulation with a global resource
 by first composing both resources with the same global resource. This module
 provides that construction for PolyFun's context-transformer judgment as
 `SecurelyEmulatesWithGlobal`. It also provides the stronger, symmetric
@@ -22,22 +22,51 @@ provides that construction for PolyFun's context-transformer judgment as
 
 `OpenTheory.withGlobal` forms that composite: the protocol exposes an honest
 face `Δ` and a subroutine face `Γ`; the global resource consumes `Γ` and
-exposes its remaining world-facing boundary `E`.  The paper's
+exposes its remaining world-facing boundary `E`. The paper's
 `(id ⊗ r) ∘ γ` composite is stated here in the wire-composed form native to
 `OpenTheory`; the strict compact-closed reassociation between the two
 presentations is not asserted.
 
-The existing wire composition suite proves outer composition for the stronger
-`EmulatesWithGlobal` premise. This is a useful structural analogue of the
-static-system UCGS theorem, but it is not Theorem III.14: moving an arbitrary
-context-transformer simulator across `wire` requires a structural simulator
-representation. `ConvEmulatesWithGlobal.wire_outer` in
-`PolyFun.Interaction.Open.Converter` proves the shape of Theorem III.14 for
-converter emulation, where the simulator is an open system on the backdoor.
-
 Relativized variants restrict the closing contexts to a `SubTheory` and
 additionally require the wired-in systems to be allowed, mirroring
 `EmulatesWithin`.
+
+## Main definitions
+
+* `Interaction.Open.OpenTheory.withGlobal`: wires a global resource onto the subroutine face of
+  an open system.
+* `Interaction.Open.EmulatesWithGlobal`: unconditional emulation of the two composites with the
+  same global resource.
+* `Interaction.Open.SecurelyEmulatesWithGlobal`: secure emulation of the two composites, the
+  context-transformer counterpart of Definition III.13.
+* `Interaction.Open.EmulatesWithGlobalWithin`: `EmulatesWithGlobal` against the contexts allowed
+  by a sub-theory.
+
+## Main statements
+
+* `Interaction.Open.Emulates.toEmulatesWithGlobal`: for an observation that respects
+  factorization, emulation without a global resource still holds after both sides share any
+  global resource.
+* `Interaction.Open.EmulatesWithGlobal.congr_global`: replacing the global resource by one that
+  emulates it preserves the judgment.
+* `Interaction.Open.EmulatesWithGlobal.wire_outer`: an outer protocol wired onto the honest face
+  preserves emulation with a global resource.
+* `Interaction.Open.EmulatesWithGlobalWithin.wire_outer`: the relativized form, for an allowed
+  outer protocol.
+
+## Implementation notes
+
+The wire composition suite of `Emulates` proves outer composition for the stronger
+`EmulatesWithGlobal` premise (`EmulatesWithGlobal.wire_outer`). This has the shape of the
+paper's universal composition theorem with global subroutines for static systems, but it is
+not Theorem III.14: moving an arbitrary context-transformer simulator across `wire` requires a
+structural simulator representation. `ConvEmulatesWithGlobal.wire_outer` in
+`PolyFun.Interaction.Open.Converter` proves the shape of Theorem III.14 for
+converter emulation, where the simulator is an open system on the backdoor.
+
+## References
+
+Farshim, Karvonen, Knispel, Kohlweiss and Wadler [FKKKW26]; see `REFERENCES.md`.
 -/
 
 public section
@@ -74,7 +103,7 @@ def EmulatesWithGlobal {Δ Γ E : PortBoundary}
 
 /-- Directional secure emulation after composing both sides with the same
 global resource. This is PolyFun's context-transformer counterpart of
-Definition III.13 of *UC, Categorically*; no claim is made that the current
+Definition III.13 of *UC, Categorically*; no claim is made that the
 `OpenTheory` objects are the paper's resource category. -/
 def SecurelyEmulatesWithGlobal {Δ Γ E : PortBoundary}
     (G : T.Obj (PortBoundary.tensor (PortBoundary.swap Γ) E))
@@ -140,7 +169,8 @@ theorem congr_global [Obs.RespectsFactorization]
     (Emulates.trans h (Emulates.wire_right ideal hG))
 
 /-- Outer composition for unconditional equivalence with a global resource.
-This has the shape of the static-system UCGS theorem, but assumes the stronger
+This has the shape of the paper's universal composition theorem with global
+subroutines for static systems, but assumes the stronger
 `EmulatesWithGlobal` relation; it does not establish Theorem III.14 for
 `SecurelyEmulatesWithGlobal`. -/
 theorem wire_outer [Obs.RespectsFactorization] {Δ' : PortBoundary}

@@ -105,6 +105,11 @@ public import PolyFun.IPFunctor.Scoped.Basic
 public import PolyFun.IPFunctor.Scoped.CBVInterpretation
 public import PolyFun.IPFunctor.Scoped.Certificate
 public import PolyFun.IPFunctor.Scoped.ConstantFamily
+public import PolyFun.IPFunctor.Scoped.CostD.Cost
+public import PolyFun.IPFunctor.Scoped.CostD.Erasure
+public import PolyFun.IPFunctor.Scoped.CostD.Semantics
+public import PolyFun.IPFunctor.Scoped.CostD.Syntax
+public import PolyFun.IPFunctor.Scoped.CostD.Tree
 public import PolyFun.IPFunctor.Scoped.Domain
 public import PolyFun.IPFunctor.Scoped.DomainInterpretation
 public import PolyFun.IPFunctor.Scoped.DomainRelation
@@ -461,6 +466,8 @@ public import PolyFun.PFunctor.Handler.Stateful.Charge
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
+public import PolyFun.PFunctor.Handler.Stateful.Relational
+public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFun.PFunctor.Handler.Summary
 public import PolyFun.PFunctor.InternalHom
@@ -468,6 +475,7 @@ public import PolyFun.PFunctor.Lens.Bang
 public import PolyFun.PFunctor.Lens.BangCofree
 public import PolyFun.PFunctor.Lens.BangLE
 public import PolyFun.PFunctor.Lens.BangW
+public import PolyFun.PFunctor.Lens.BangW.Euclidean
 public import PolyFun.PFunctor.Lens.BangWSeely
 public import PolyFun.PFunctor.Lens.Basic
 public import PolyFun.PFunctor.Lens.Cartesian

@@ -13,15 +13,24 @@ public import PolyFun.Control.Monad.Support
 /-!
 # Conservation certificates for one reactive process
 
-A `ProcessConserving` certificate is a conservation argument about a single reactive process. It
-mentions only the process's own states, its effect handler, a charge `κ` on its states, and
-credits on its own ports: `cin` for received packets and `cout` for sent ones. It has one clause per
-action of the process's polynomial (`onEffect`, `onReceive`, `onSend`, `onTick`, `onYield`), and no
-network, routing, mailbox, or scheduler appears in it.
+A `ProcessConserving` certificate bounds the work of a single reactive process by a potential on
+its states. It mentions only the process's own states, its effect handler, a charge `κ` on its
+states, and credits on its own ports: `cin` for received packets and `cout` for sent ones. It has
+one clause per action of the process's polynomial (`onEffect`, `onReceive`, `onSend`, `onTick`,
+`onYield`). In each clause, for an action at state `s`, the potential after the action plus
+`κ s` is at most the potential of `s`, plus the credit of the packet for a receive. A send also
+pays the credit of its packet. No network, routing, mailbox or scheduler appears in the
+certificate.
 
 Placed at the nodes of a network whose credit model gives each node these port credits, a family
-of process certificates is a network certificate for both disciplines
-(`ProcessConserving.toConserving` in `PolyFun.Interaction.Execution.ReactiveNetwork.Local`).
+of process certificates is a network certificate for both execution disciplines
+(`Interaction.Execution.ReactiveProcess.ProcessConserving.toConserving`, in
+`PolyFun/Interaction/Execution/ReactiveNetwork/Local.lean`).
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveProcess.ProcessConserving`: a potential on the states of one
+  process that pays for each of its actions.
 -/
 
 public section

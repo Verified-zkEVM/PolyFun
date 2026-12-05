@@ -67,5 +67,5 @@ example :
      ¬ ∀ x : SetM Unit, wp x (fun _ => False) estack⟨⟩ → False) := by
   intro h
   apply h (∅ : Set Unit)
-  intro a ha
+  refine (MonadAttach.toWPMonadDemonic_wp (m := SetM) _ _ _).mpr fun a ha => ?_
   exact MonadAttach.SetM.canReturn_iff.mp ha

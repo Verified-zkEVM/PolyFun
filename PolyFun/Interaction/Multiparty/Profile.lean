@@ -9,20 +9,26 @@ module
 public import PolyFun.Interaction.Multiparty.Core
 
 /-!
-# Per-party local-view profiles for multiparty interaction
+# Per-party view profiles for multiparty interaction
 
-This file packages the most structured native multiparty interface built on top
-of `Interaction.Multiparty.Core`.
+A view profile gives every party its own view of a node: at a node with move space `X`, it assigns
+each party a `ViewMode X` (the view modes of `PolyFun/Interaction/Multiparty/Core.lean`). One
+global move can then give different parties different local observations. The strategy of one
+party comes from projecting every node's profile to that party.
 
-A node of move space `X` is decorated not merely by one local view, but by a
-whole profile assigning each party its own `ViewMode X`. The endpoint of one
-fixed party is then obtained by projecting that profile to the chosen party.
-
-This is the most direct structured way to describe multiparty nodes with:
-* one party that locally picks the move (`ViewMode.pick`);
+View profiles describe multiparty nodes directly, with:
+* one party that picks the move locally (`ViewMode.pick`);
 * parties that observe the full move (`ViewMode.observe`);
 * parties that observe only a kernel of the move (`ViewMode.react ⟨..⟩`); and
 * parties that observe nothing at all (`ViewMode.hidden`).
+
+## Main definitions
+
+* `Interaction.Multiparty.Profile.ViewProfile`: the node context that assigns every party a view
+  mode.
+* `Interaction.Multiparty.Profile.Decoration`: a view profile at every node of a tree.
+* `Interaction.Multiparty.Profile.Strategy`: the strategy of one party under the view profiles of
+  a tree.
 -/
 
 public section

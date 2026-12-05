@@ -21,6 +21,13 @@ The free syntax models are quotients of raw syntax by such a congruence, and
 a process model whose laws hold up to activation or sampler equivalence
 carries the corresponding congruence once those equivalences are shown to be
 preserved by the operations.
+
+## Main definitions
+
+* `Interaction.Open.OpenTheory.Congruence`: a family of equivalence relations on the objects
+  of an open theory, preserved by the four operations.
+* `Interaction.Open.OpenTheory.Congruence.rel`: the relation of a congruence at a boundary.
+* `Interaction.Open.OpenTheory.Congruence.eq`: the discrete congruence.
 -/
 
 public section

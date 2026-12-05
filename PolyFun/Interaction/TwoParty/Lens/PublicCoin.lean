@@ -13,6 +13,25 @@ public import PolyFun.Interaction.TwoParty.Lens.Strategy
 
 A challenge node exposes its sampler separately from its continuation. Replay follows the
 recorded move without executing that sampler, including when the sampler fails.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.publicCoinSyntax`: node syntax whose receiver nodes give a
+  challenge sampler and a challenge-indexed continuation.
+* `Interaction.TwoParty.Lens.PublicCoinCounterpart`: a public-coin counterpart with pure
+  terminal output.
+* `Interaction.TwoParty.Lens.PublicCoinCounterpart.toCounterpart`: use the sampler as the
+  counterpart's challenge slot.
+* `Interaction.TwoParty.Lens.PublicCoinCounterpart.replay`: follow recorded moves to the
+  terminal output.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.PublicCoinCounterpart.replay_sender`,
+  `Interaction.TwoParty.Lens.PublicCoinCounterpart.replay_receiver`,
+  `Interaction.TwoParty.Lens.PublicCoinCounterpart.toCounterpart_sender`,
+  `Interaction.TwoParty.Lens.PublicCoinCounterpart.toCounterpart_receiver`: the computation
+  rules of replay and execution at sender and receiver nodes.
 -/
 
 public section

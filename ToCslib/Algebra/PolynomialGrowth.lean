@@ -13,9 +13,15 @@ public import Mathlib.Analysis.SpecificLimits.Normed
 # Polynomial growth against `2 ^ n`
 
 Every fixed power, every constant multiple of a shifted power, and hence every natural-number
-polynomial is eventually dominated by `2 ^ n`; the polynomial bound is stated against `2 ^ (n / 4)`
-so that it can be fed to a machine-counting argument whose count at size `2 ^ (n / 4)` must stay
-below `2 ^ (2 ^ n)`. These are Mathlib candidates and import nothing from PolyFun.
+polynomial is eventually dominated by `2 ^ n`. The polynomial bound is stated against
+`2 ^ (n / 4)` for counting arguments in which a count at size `2 ^ (n / 4)` must stay below
+`2 ^ (2 ^ n)`. These lemmas are Mathlib candidates, and the file imports only Mathlib.
+
+## Main statements
+
+* `Nat.eventually_pow_le_two_pow`: `n ^ k ≤ 2 ^ n` for all large `n`.
+* `Nat.eventually_const_mul_pow_le_two_pow`: `C * (m + 1) ^ k ≤ 2 ^ m` for all large `m`.
+* `Polynomial.eventually_eval_le_two_pow_div_four`: `p.eval n ≤ 2 ^ (n / 4)` for all large `n`.
 -/
 
 public section
@@ -44,10 +50,10 @@ theorem Nat.eventually_const_mul_pow_le_two_pow (C k : ℕ) :
     _ = m ^ (k + 1) := by rw [pow_succ]; ring
     _ ≤ 2 ^ m := hm3
 
-/-- **Polynomials are eventually dominated by `2 ^ (n / 4)`.** The exponent `n / 4` is the
-threshold fed to the machine count: fast enough to eventually exceed every polynomial
-description bound (this lemma), yet slow enough that the resulting machine count stays below
-`2 ^ (2 ^ n)` (`eventually_count_lt`). -/
+/-- **Polynomials are eventually dominated by `2 ^ (n / 4)`.** The exponent `n / 4` grows fast
+enough that `2 ^ (n / 4)` eventually bounds every polynomial in `n` with natural-number
+coefficients. It grows slowly enough for a counting argument in which a count at size `2 ^ (n / 4)`
+must stay below `2 ^ (2 ^ n)`. -/
 theorem Polynomial.eventually_eval_le_two_pow_div_four (p : Polynomial ℕ) :
     ∀ᶠ n in atTop, p.eval n ≤ 2 ^ (n / 4) := by
   obtain ⟨C, k, hCk⟩ : ∃ C k : ℕ, ∀ n : ℕ, p.eval n ≤ C * (n + 1) ^ k := by

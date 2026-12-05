@@ -12,22 +12,30 @@ public import PolyFun.PFunctor.M
 /-!
 # Trajectories of dynamical systems
 
-The infinite behaviour of a `p`-dynamical system, started from a state, is a
-cofree-`p` tree whose node label is the currently exposed position and whose
-`p`-indexed children are the trajectories from each successor state. This is the
-cofree comonad `CofreeC p p.A` (the "matter" that the system's "pattern" runs
-on, in the Niu–Spivak slogan).
+A dynamical system's trajectory from a starting state is a potentially infinite tree in
+`CofreeC p p.A`, an application of the cofree comonad defined in `PolyFun/PFunctor/Cofree.lean`.
+Each node labels the exposed position and has a child for each direction at that position.
+The child is the trajectory from the corresponding successor state. The terminal-coalgebra
+semantics in `M p` records the same positions and branches without the duplicate labels.
+States are observationally equivalent if their behavior trees in `M p` are equal.
 
-* `DynSystem.trajectory` — the behaviour tree from a starting state.
-* `DynSystem.head_trajectory` / `DynSystem.tail_trajectory` — its one-step
-  unfolding (exposed position and successor trajectories).
-* `DynSystem.behavior` — the plain terminal-coalgebra semantics: the unique
-  coalgebra homomorphism into `M p`, with the universal property
-  `DynSystem.behavior_unique` and the induced observational equivalence
-  `DynSystem.ObsEq`.
-* `M.selfLabel` / `DynSystem.trajectory_eq_selfLabel_behavior` — `trajectory`
-  is `behavior` relabeled so each node carries its own position, so the two
-  semantics have the same information.
+## Main definitions
+
+* `PFunctor.DynSystem.trajectory`: the behavior tree in `CofreeC p p.A` from a starting state.
+  `DynSystem.head_trajectory` and `DynSystem.tail_trajectory` give its one-step unfolding.
+* `PFunctor.DynSystem.behavior`: the unique coalgebra homomorphism into `M p`.
+* `PFunctor.DynSystem.ObsEq`: observational equivalence, meaning equal behavior trees.
+* `PFunctor.M.selfLabel`: relabel a tree in `M p` so each node carries its own position.
+* `PFunctor.CofreeC.next`: the unique successor of a node in a `y`-cofree tree.
+
+## Main statements
+
+* `PFunctor.DynSystem.behavior_unique`: any coalgebra homomorphism into `M p` equals
+  `DynSystem.behavior`.
+* `PFunctor.DynSystem.trajectory_eq_selfLabel_behavior`: `trajectory` is `behavior` relabeled
+  by `M.selfLabel`.
+* `PFunctor.DynSystem.next_iterate_trajectory`: `n` steps along the trajectory of a closed
+  system reach the trajectory from its `n`-th iterated state.
 -/
 
 @[expose] public section
@@ -52,7 +60,7 @@ namespace DynSystem
 
 variable {S : Type u} {p : PFunctor.{uA, uB}}
 
-/-- The behaviour tree of a `p`-system started from `st`: a cofree-`p` tree whose
+/-- The behavior tree of a `p`-system started from `st`: a cofree-`p` tree whose
 head label is the exposed position and whose `p.B`-indexed children are the
 trajectories from each successor state. -/
 def trajectory (s : DynSystem S p) (st : S) : CofreeC p p.A :=
@@ -132,16 +140,16 @@ theorem trajectory_eq_selfLabel_behavior (s : DynSystem S p) (st : S) :
 /-! ## Closed-system spine
 
 A closed system's interface is `y`, whose lone direction gives every cofree node a
-single successor `CofreeC.next`. Iterating it traces the system's spine, which is
-exactly the `iterate` of its states. -/
+single successor `CofreeC.next`. Iterating it gives the trajectories from the states
+visited by the closed system. -/
 
 /-- One step along a closed system's trajectory is the trajectory from the next
 state. -/
 theorem next_trajectory (s : Closed S) (st : S) :
     CofreeC.next (trajectory s st) = trajectory s (s.step st) := rfl
 
-/-- The `n`-fold successor of a closed system's trajectory is the trajectory from
-its `n`-th iterated state: the trajectory's spine is the `iterate` of states. -/
+/-- Taking `CofreeC.next` `n` times on a closed system's trajectory gives the trajectory
+from its `n`-th iterated state. -/
 theorem next_iterate_trajectory (s : Closed S) (st : S) (n : ℕ) :
     (CofreeC.next)^[n] (trajectory s st) = trajectory s ((s.step)^[n] st) := by
   induction n generalizing st with

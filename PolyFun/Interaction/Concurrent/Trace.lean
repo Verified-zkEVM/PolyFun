@@ -11,26 +11,27 @@ public import PolyFun.Interaction.Concurrent.Frontier
 /-!
 # Structural frontier traces
 
-This file defines finite traces of the **structural** concurrent source syntax.
+A trace of a concurrent specification `S : Interaction.Concurrent.Spec` is one finite scheduler
+linearization of `S`: choose a frontier event, continue with the residual specification, and stop
+at a quiescent residual that has no enabled events. It is the concurrent analogue of a sequential
+`Interaction.TypeTree` path. A sequential tree has one next move family at each node, while a
+concurrent specification can enable several events at once, and the trace records which one the
+scheduler chose.
 
-For sequential `Interaction.TypeTree`, a `Path` records one complete root-to-
-leaf play through a tree whose next move family is always unique.
+These traces belong to the structural syntax. Traces of dynamic processes are defined over
+`Interaction.Concurrent.Process` in `PolyFun/Interaction/Concurrent/Execution.lean`.
+`Interaction.Concurrent.Independent`, defined in
+`PolyFun/Interaction/Concurrent/Independence.lean`, marks pairs of frontier events that commute.
+`Interaction.Concurrent.Trace.Equiv`, defined in
+`PolyFun/Interaction/Concurrent/Interleaving.lean`, identifies traces that differ by swapping
+adjacent independent events.
 
-For concurrent `Interaction.Concurrent.Spec`, there may be multiple currently
-enabled frontier events at once. A `Trace S` therefore records one **finite
-scheduler linearization**:
+## Main definitions
 
-* choose one frontier event of `S`;
-* continue with the residual spec after that event;
-* repeat until reaching a quiescent residual with no enabled frontier events.
-
-So `Trace` is the finite interleaving-level linearization object associated to
-the structural tree frontend. The dynamic concurrent execution API now lives
-over `Concurrent.Process` in `Concurrent/Execution`.
-
-If a later true-concurrency layer adds independence or partial-order
-semantics, those refinements should be layered over these structural
-linearizations rather than replacing the basic tree frontend story here.
+* `Interaction.Concurrent.Trace`: finite linearizations of a concurrent specification.
+* `Interaction.Concurrent.Trace.doneOfNotLive`: the finished trace of a specification that is not
+  live.
+* `Interaction.Concurrent.Trace.length`: the number of frontier events in a trace.
 -/
 
 public section

@@ -13,11 +13,35 @@ public import PolyFun.PFunctor.Bound
 /-!
 # Bounded adaptive clients over FIFO delivery
 
-A serial schedule allocates three activations per permitted client query. The resulting
-runtime state agrees with ordinary oracle interpretation instrumented by the existing trace
-handler: it has the same verdict, private service state, and ordered response transcript.
-The query bound ranges over every adaptive answer branch. Extra schedule rounds after a
-client has returned are harmless, while a shorter schedule may leave that client unfinished.
+A serial schedule allocates three activations per permitted client query. The resulting runtime
+state agrees with handler interpretation instrumented by `PFunctor.Handler.withTraceAppend`,
+defined in `PolyFun/PFunctor/Handler/Instrumentation.lean`. From a ready client and an empty
+queue, the serial runner returns the same client result and service state and appends the
+responses in order. The query bound `PFunctor.FreeM.IsTotalRollBound`, defined in
+`PolyFun/PFunctor/Bound.lean`, ranges over every adaptive answer branch. Extra rounds leave a
+returned client and an empty queue unchanged. A shorter schedule may leave the client unfinished.
+
+## Main definitions
+
+* `Interaction.Execution.RequestNetwork.serialSchedule`: one request, service and response cycle for
+  each unit of the query budget.
+* `Interaction.Execution.RequestNetwork.loggedRun`: handler interpretation of a client, with the
+  response trace.
+* `Interaction.Execution.RequestNetwork.serialObservation`: the optional result, response
+  transcript, and private service state of a single client after its serial schedule.
+
+## Main statements
+
+* `Interaction.Execution.RequestNetwork.run_serialSchedule`: for a ready, bounded client and
+  an empty queue, each completed handler execution gives the corresponding returned runtime
+  state, with the result, service state, appended transcript and updated ticket count.
+* `Interaction.Execution.RequestNetwork.run_serialSchedule_return`: a returned client and an empty
+  queue stay fixed through further serial rounds.
+* `Interaction.Execution.RequestNetwork.serialObservation_eq_loggedRun`: for a bounded client, the
+  observed result, transcript and service state agree with traced handler interpretation.
+* `Interaction.Execution.RequestNetwork.map_serialObservation`: for a bounded client, the optional
+  result and service state agree with plain handler interpretation, with the result wrapped in
+  `some`.
 -/
 
 public section
@@ -58,7 +82,7 @@ variable {m : Type → Type} [Monad m]
 
 variable [LawfulMonad m]
 
-/-- Logged oracle interpretation prepends the current response to the continuation's traffic. -/
+/-- Logged interpretation prepends the current response to the continuation's traffic. -/
 theorem loggedRun_liftBind (impl : Handler (StateT S m) p) (id : Client)
     (a : p.A) (next : p.B a → FreeM p α) (service : S) :
     loggedRun impl id (.liftBind a next) service = (do
@@ -69,7 +93,7 @@ theorem loggedRun_liftBind (impl : Handler (StateT S m) p) (id : Client)
     FreeM.liftM (impl.withTraceAppend _) (next answer)).run).run service = _
   simp [loggedRun]
 
-/-- Erasing the standard trace instrumentation recovers the original stateful oracle game. -/
+/-- Erasing the standard trace instrumentation recovers plain stateful handler interpretation. -/
 theorem map_loggedRun (impl : Handler (StateT S m) p)
     (id : Client) (program : FreeM p α) (service : S) :
     (fun out => (out.1.1, out.2)) <$> loggedRun impl id program service =
@@ -94,8 +118,9 @@ theorem run_serialSchedule_return (impl : Handler (StateT S m) p) (id : Client)
   | zero => rfl
   | succ n ih => simp [serialSchedule, run, step, emit_ready_pure hclient, deliver, hqueue, ih]
 
-/-- A bounded adaptive client completes within its allocated FIFO schedule. The full returned
-state agrees with the traced oracle game, including the number of fresh tickets actually used. -/
+/-- For a ready client within the query bound and an empty queue, the serial schedule equals
+traced handler interpretation followed by the runtime state update. Each returned result
+includes the ticket count for the requests that ran. -/
 theorem run_serialSchedule (impl : Handler (StateT S m) p) (id : Client)
     (n : ℕ) (program : FreeM p α) (hbound : FreeM.IsTotalRollBound program n)
     (state : State Client p α S) (hclient : state.clients id = .ready program)
@@ -156,7 +181,8 @@ theorem run_serialSchedule (impl : Handler (StateT S m) p) (id : Client)
   (fun state => ((result () state, state.transcript), state.service)) <$>
     run impl (serialSchedule () n) (initial program service)
 
-/-- The network's complete transcript and result coincide with traced oracle interpretation. -/
+/-- For a client that satisfies the query bound, the serial observation gives the result,
+response transcript and final service state of traced handler interpretation. -/
 theorem serialObservation_eq_loggedRun (impl : Handler (StateT S m) p)
     (n : ℕ) (program : FreeM p α) (hbound : FreeM.IsTotalRollBound program n)
     (service : S) :
@@ -165,7 +191,9 @@ theorem serialObservation_eq_loggedRun (impl : Handler (StateT S m) p)
   rw [serialObservation, run_serialSchedule impl () n program hbound _ rfl rfl]
   simp [initial, result, bind_pure_comp, ← FreeM.pure_eq_pure]
 
-/-- The result and private state of a completed FIFO run are those of the original oracle game. -/
+/-- For a client that satisfies the query bound, projecting the serial observation to its
+optional result and service state gives plain handler interpretation with the result wrapped
+in `some`. -/
 theorem map_serialObservation (impl : Handler (StateT S m) p)
     (n : ℕ) (program : FreeM p α) (hbound : FreeM.IsTotalRollBound program n)
     (service : S) :

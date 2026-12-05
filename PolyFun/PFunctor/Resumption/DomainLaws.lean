@@ -11,9 +11,18 @@ public import PolyFun.PFunctor.Resumption.Domain
 /-!
 # Fusion and substitution for continuous resumption interpretations
 
-Strict continuous maps commuting with the operation algebra commute with
-interpretation. Substitution changes the return interpretation and preserves
-the query algebra, even for infinite trees and unbounded branching.
+This file proves laws of the least interpretation `Resumption.denote` of a resumption under a
+continuous algebra, defined in `PolyFun/PFunctor/Resumption/Domain.lean`. Strict continuous maps
+that commute with the operation algebra commute with interpretation. Substitution changes the
+return interpretation and preserves the query algebra, even for infinite trees and unbounded
+branching.
+
+## Main statements
+
+* `PFunctor.Resumption.denote_fusion`: a strict continuous algebra morphism commutes with
+  interpretation.
+* `PFunctor.Resumption.denote_bind`: the meaning of `bind tree next` interprets each return of
+  `tree` by the meaning of its continuation.
 -/
 
 public section

@@ -527,6 +527,22 @@ on the codomain representation.
 
 Used in: `PolyFun/Realizability/Quantitative/Description.lean`.
 
+### FKR20 — Forster, Kunze, Roth, *The weak call-by-value λ-calculus is reasonable for both time and space*
+
+Yannick Forster, Fabian Kunze, and Marc Roth.
+*The Weak Call-By-Value λ-Calculus is Reasonable for Both Time and Space*.
+*Proceedings of the ACM on Programming Languages* 4(POPL), January 2020
+(47th ACM SIGPLAN Symposium on Principles of Programming Languages).
+DOI: <https://doi.org/10.1145/3371095>
+
+The number of β-steps of the weak call-by-value λ-calculus L is a reasonable
+time measure. The cost language D prices its steps as in L: one unit per
+β-step, extended with primitive operations and the calls of an interface.
+
+Used in: `PolyFun/IPFunctor/Scoped/CostD/Syntax.lean`,
+`PolyFun/IPFunctor/Scoped/CostD/Semantics.lean`,
+`PolyFun/IPFunctor/Scoped/CostD/Cost.lean`.
+
 ### DH11 — Dal Lago and Hofmann, *Realizability models and implicit complexity*
 
 Ugo Dal Lago and Martin Hofmann.
@@ -652,6 +668,14 @@ codes of signatures in `PolyFun/PFunctor/Free/Code.lean` are descriptions of thi
 for program-tree signatures.
 
 Used in: `PolyFun/PFunctor/Free/Code.lean`.
+
+### Gavranović, *TensorType*
+
+In Bruno Gavranović's TensorType, a tensor's shape determines the indices of its entries.
+Its Idris 2 morphism `BinTree.inorder` visits leaves and internal nodes in left–root–right order.
+The Lean tutorial models this order with a polynomial lens and proves that each lookup in the
+vector built by its recursive traversal returns the entry selected by the lens. [TensorType morphisms](https://github.com/bgavran/TensorType/blob/7715491df8a38e121489187f0a2383523af69d47/src/Data/Container/Base/Morphism/Instances.idr)
+and [Lean traversal](Examples/Tutorials/TreeTensorTraversal.lean).
 
 ## Distributive-category citations
 

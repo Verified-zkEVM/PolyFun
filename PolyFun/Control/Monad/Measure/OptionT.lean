@@ -13,17 +13,37 @@ public import ToCslib.MeasureTheory.Measure.Option
 # Successful-output measure semantics for optional computations
 
 An `OptionT` computation denotes the pullback of its underlying `Option`-valued measure along the
-measurable embedding `some`.
+measurable embedding `some`. A `none` result counts as missing successful mass.
 
-The map and monad laws use the base monad's measure laws. The full bind law only requires
-measurability of the successful-output family. A pullback space recording the full continuation
-outcomes refines the selected source space, and the map law transports its measure back.
+The map and monad laws use the base monad's measure laws. The full bind law
+(`instLawfulEvalDistSemanticsOptionT`) only requires that the continuation's successful-output
+measures depend measurably on the intermediate value. Its proof refines the chosen measurable
+space on the intermediate type by the pullback space of the continuation's run measures. The map
+law then transports the measure back along the identity.
 
-Successful-output semantics turns a sampled guard into a condition on the sampled value. The
-intermediate measurable space is internal to the observation law, and wrapped computations are
-observed through their present values. Lifting a computation into `OptionT` adds no failure.
+After a lifted draw, a guard becomes a condition on the drawn value
+(`OptionT.prEvent_bind_guard`).
+These event laws take no measurable space on the drawn value, because their proofs choose one.
+`OptionT.prEvent_mk` observes a wrapped computation through its present values. Lifting a
+computation into `OptionT` adds no failure (`OptionT.prFail_lift`).
 
-The instances have priority 20, below the default, as in VCVio, so that an instance for a monad
+## Main definitions
+
+* `instEvalDistSemanticsOptionT`: the successful-output measure of an `OptionT m` computation,
+  the pullback of its run measure along `some`.
+
+## Main statements
+
+* `OptionT.evalDist_eq_dropNone`: the semantics drops the `none` mass of the run measure.
+* `OptionT.evalDist_bind`: the bind law, for continuations whose run measures are measurable.
+* `instLawfulEvalDistSemanticsOptionT`: the semantics satisfies the measurable Giry laws when the
+  base semantics does.
+* `OptionT.prEvent_bind_guard`: after a lifted draw, an event under a guard `p` has the
+  probability that the drawn value satisfies both `p` and the event.
+
+## Implementation notes
+
+The instances have priority 20, below the default, so that an instance for a monad
 that unfolds to `OptionT m` takes precedence over these generic ones.
 -/
 

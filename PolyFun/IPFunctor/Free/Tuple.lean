@@ -18,6 +18,17 @@ definitional: the empty tuple returns at once (`seqPi_zero`), and a tuple of pos
 binds its head, then the sequenced tail, and returns their `Fin.cons` (`seqPi_succ`).
 `seqPi_unique` identifies every operation satisfying these two equations with `seqPi`.
 
+## Main definitions
+
+* `IPFunctor.FreeM₂.seqPi`: run a tuple of programs in order and return the tuple of results.
+
+## Main statements
+
+* `IPFunctor.FreeM₂.seqPi_zero`, `IPFunctor.FreeM₂.seqPi_succ`: the two defining equations.
+* `IPFunctor.FreeM₂.seqPi_unique`: these equations determine `seqPi`.
+
+## Implementation notes
+
 A `Fin.dfoldlM` implementation can accumulate tuple prefixes, but then tuple assembly occurs
 inside each step rather than after sequencing the tail. Relating that presentation to these
 equations requires bind laws and tuple identities; the equations are not definitional for that

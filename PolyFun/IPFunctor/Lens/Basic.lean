@@ -8,7 +8,7 @@ module
 public import PolyFun.IPFunctor.Basic
 
 /-!
-# Lenses Between Indexed Polynomial Functors
+# Lenses between indexed polynomial functors
 
 A `Lens P Q` between two indexed polynomial functors `P Q : IPFunctor I J` is a
 morphism over the same input/output indices: a forward map on positions and a *backward* map
@@ -24,6 +24,22 @@ This file provides identity, composition, extensionality, the coproduct injectio
 copairing `Lens.sumPair`, and the structural-equivalence companion `Lens.Equiv`. See
 [`PFunctor.Lens`](../../PFunctor/Lens/Basic.lean) for lenses between unindexed polynomial
 functors.
+
+## Main definitions
+
+* `IPFunctor.Lens`: a forward map on positions and a backward map on responses that preserve
+  source indices.
+* `IPFunctor.Lens.id`, `IPFunctor.Lens.comp`: identity and composition (`∘ₗ`).
+* `IPFunctor.Lens.inl`, `IPFunctor.Lens.inr`: the injections into `IPFunctor.sum`.
+* `IPFunctor.Lens.inlULift`, `IPFunctor.Lens.inrULift`: the injections into
+  `IPFunctor.sumULift`.
+* `IPFunctor.Lens.sumPair`: the copairing of two lenses out of a sum.
+* `IPFunctor.Lens.Equiv`: an isomorphism in the lens category (`≃ₗ`).
+
+## Main statements
+
+* `IPFunctor.Lens.ext`: two lenses are equal when their position maps agree and their response
+  maps agree after transport along that equality.
 -/
 
 @[expose] public section

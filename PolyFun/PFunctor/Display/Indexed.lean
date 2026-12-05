@@ -17,17 +17,18 @@ categories. A display over `P` is more specialized: it refines the positions
 and directions of one fixed polynomial and thereby generates indexed
 polynomials uniformly as the base carrier varies.
 
-This file provides both useful views:
+This file provides both views. The second acts on a family `F : E → Type` by the same
+formula as `Display.Obj`. The only representational difference is that `IPFunctor.Obj` uses a
+function out of one sigma type of directions, while `Display.Obj` uses its curried form.
 
-* `Display.incidence S : IPFunctor P.Idx P.A` records the displayed incidence
-  relation above the positions and directions of `P`;
-* `Display.action S E : IPFunctor E (P.Obj E)` substitutes each base
-  continuation into that incidence relation.
+## Main definitions
 
-The second view acts on a family `F : E → Type` by the same formula as
-`Display.Obj`. The only representational difference is that `IPFunctor.Obj`
-uses a function out of one sigma type of directions, while `Display.Obj` uses
-its curried form. `Display.actionObjEquiv` packages the resulting equivalence.
+* `PFunctor.Display.incidence`: the indexed polynomial `IPFunctor P.Idx P.A` that records the
+  displayed incidence relation above the positions and directions of `P`.
+* `PFunctor.Display.action`: the indexed polynomial `IPFunctor E (P.Obj E)` that substitutes
+  each base continuation into that incidence relation.
+* `PFunctor.Display.actionObjEquiv`: the equivalence between the object action of
+  `S.action E` and `Display.Obj`.
 -/
 
 @[expose] public section

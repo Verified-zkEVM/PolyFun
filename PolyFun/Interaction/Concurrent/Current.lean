@@ -12,31 +12,26 @@ public import PolyFun.Interaction.Concurrent.Profile
 /-!
 # Current local views of concurrent frontier events
 
-This file combines the two structural concurrent layers:
+The current local view of a party says how that party takes part in the next frontier event of a
+concurrent specification: it chooses the event, or it observes some part of it. The file computes
+this view from the control tree (`Interaction.Concurrent.Control`), which records who decides, and
+the observation profile (`Interaction.Concurrent.Profile`), which records what each party sees:
 
-* `Concurrent.Control`, which records who currently controls scheduling and
-  payload choices;
-* `Concurrent.Profile`, which records what each party can locally observe from
-  concrete frontier events.
+* the party that controls the next decision gets the view `pick`;
+* every other party gets the observation view that the profile gives for the current frontier.
 
-From those ingredients, it computes the **current local view** of the next
-frontier event for a fixed party.
+At a `par` with two live sides, the scheduler picks the whole frontier event `Front S`. When only
+one side is live, control and views pass to that side. Together these say who chooses next and
+what everyone else learns, one event at a time.
 
-This is the key conceptual bridge:
+## Main definitions
 
-* if the fixed party currently controls the next decision, its current local
-  view is `pick`;
-* otherwise, its current local view is the observation view induced by the
-  current frontier profile.
-
-At a `par` node, this means:
-* when both sides are live, the scheduler's local view is `pick` on the full
-  frontier event type `Front S`;
-* when only one side remains live, control collapses to that side's own current
-  controller and local view.
-
-So this file gives the first true "who chooses what next, and what does everyone
-else learn?" interface for the concurrent layer.
+* `Interaction.Concurrent.Current.view`: the current local view of one party on the next frontier
+  event.
+* `Interaction.Concurrent.Current.ObsType`: the type of that party's current observation.
+* `Interaction.Concurrent.Current.observe`: the observation that party makes of one frontier
+  event.
+* `Interaction.Concurrent.Current.residualView`: the party's local view after one frontier event.
 -/
 
 public section
@@ -116,9 +111,7 @@ It is computed from both control and observation structure:
 * at a parallel node with exactly one live side, control collapses to that
   side's current local view and is then lifted back to the full frontier type
   without introducing a spurious branch tag from the dead side;
-* at `done`, everyone is `hidden`.
-
-This is the fundamental current-step local interface for the concurrent layer.
+* at `done`, and at a parallel node with no live side, everyone is `hidden`.
 -/
 def view {Party : Type u} [DecidableEq Party] (me : Party) :
     {S : Spec} → Control Party S → Profile Party S → Multiparty.ViewMode (Front S)

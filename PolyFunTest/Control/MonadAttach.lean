@@ -374,7 +374,7 @@ interpretation is passed explicitly. -/
 example :
     ((toWPMonadDemonic (m := OptionT Id)).toWP Nat).wp noResult (fun _ => True)
       estack⟨⟩ :=
-  fun _ _ => trivial
+  (toWPMonadDemonic_wp _ _ _).mpr fun _ _ => trivial
 
 end AlgebraSelection
 

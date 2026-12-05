@@ -23,8 +23,9 @@ costs of `PolyFun.PFunctor.Free.Cost` to the runs of programs through handlers.
 
 `h.WithinCharge d c` says that the implementation `h a` of each call at `a` stays within `c a`
 under the target charge `d`. Simulating a program within budget through such a handler stays
-within the same budget (`FreeM.IsChargeBound.liftM`). Identity, lens and sum handlers are within
-their obvious charges, and certificates compose (`WithinCharge.comp`). In value form,
+within the same budget (`FreeM.IsChargeBound.liftM`). The identity handler is within `d` under
+`d`, the handler of a lens `l` is within `d ∘ l.toFunA` under `d`, a sum of handlers is within
+the `Sum.elim` of their charges, and certificates compose (`WithinCharge.comp`). In value form,
 `handlerCost d h` is the worst-case cost of each implementation, with equations for identity, lens
 and sum handlers and the bound `handlerCost_comp_le` for composites.
 
@@ -61,6 +62,30 @@ and the charge of the one path that handler picks.
 `h.withBudget c B` refuses a call that would spend more than `B`, and `h.withBudgetOr c B fallback`
 answers it with a fallback instead. On a program within budget neither intervenes
 (`run_liftM_withBudget_of_isChargeBound`, `run_liftM_withBudgetOr_of_isChargeBound`).
+
+## Main definitions
+
+* `PFunctor.Handler.WithinCharge`: the implementation of each call of a free handler is within
+  budget under a target charge.
+* `PFunctor.Handler.withCharge`: run a handler while keeping the amount spent as state.
+* `PFunctor.Handler.withChargeW`: run a handler while logging the charges in a writer.
+* `PFunctor.Handler.withBudget`, `PFunctor.Handler.withBudgetOr`: run a handler that refuses, or
+  answers with a fallback, any call that would exceed a budget.
+* `PFunctor.FreeM.runUntil`: run a program through a handler that may pause at a call.
+
+## Main statements
+
+* `PFunctor.Handler.WithinCharge.comp`: charge certificates compose.
+* `PFunctor.Handler.handlerCost_comp_le`: the cost of a composite handler is at most the cost of
+  its first stage under the cost of the second.
+* `PFunctor.FreeM.IsChargeBound.run_liftM`: charge bounds transfer through a stateful handler
+  implemented by free programs.
+* `PFunctor.FreeM.Path.exists_run_liftM_amortized`: amortized transfer with a potential on the
+  handler state.
+* `PFunctor.FreeM.IsChargeBound.runUntil`: a target budget for a pausing run, paid by a potential.
+* `PFunctor.FreeM.IsChargeBound.le_of_canReturn_run_liftM`: resource growth in any monad.
+* `PFunctor.Handler.run_liftM_withBudget_of_isChargeBound`: the budget gate never refuses a
+  program within budget.
 -/
 
 @[expose] public section
@@ -77,11 +102,14 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA
 
 section Certificate
 
-/-- The implementation of each call at `a` stays within `c a` under the target charge `d`. -/
+/-- A charge certificate for a free handler `h`: for each call `a` of `P`, the program `h a` over
+`Q` stays within `c a` under the target charge `d`, starting from nothing spent. A call of `h a`
+whose answer type is empty is still charged, as in `FreeM.IsChargeBound`. -/
 def WithinCharge {ω : Type w} [Add ω] [LE ω] [Zero ω] (h : Handler (FreeM Q) P) (d : Q.A → ω)
     (c : P.A → ω) : Prop :=
   ∀ a, (h a).IsChargeBound d (c a)
 
+/-- The sum of two certified free handlers is certified by the `Sum.elim` of their charges. -/
 theorem WithinCharge.sum {ω : Type w} [Add ω] [LE ω] [Zero ω] {Q : PFunctor.{uA₂, uB}}
     {f : Handler (FreeM R) P} {g : Handler (FreeM R) Q} {d : R.A → ω} {c₁ : P.A → ω} {c₂ : Q.A → ω}
     (hf : f.WithinCharge d c₁) (hg : g.WithinCharge d c₂) :

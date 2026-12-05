@@ -15,6 +15,20 @@ public import Mathlib.Order.WithBot
 Adjoining a fresh bottom preserves omega-completeness and the order within
 defined values. This is the lift used for lazy values: a defined pair whose
 fields are partial can acquire more information without changing its tag.
+
+## Main definitions
+
+* `WithBot.omegaCompletePartialOrder`: the omega-CPO structure on `WithBot α`.
+* `WithBot.unbotChain`: the tail of a lifted increasing sequence from a given defined term on,
+  as a sequence in `α`.
+* `WithBot.coeContinuous`: the inclusion of `α` into `WithBot α`, as a continuous map.
+* `WithBot.extend`: the strict extension of a continuous map to `WithBot α`.
+
+## Main statements
+
+* `WithBot.ωSup_eq_coe_unbotChain`: a sequence with a defined term has the supremum of its
+  defined tail.
+* `WithBot.ωSup_eq_bot_iff`: the supremum is bottom exactly when every term is bottom.
 -/
 
 public section

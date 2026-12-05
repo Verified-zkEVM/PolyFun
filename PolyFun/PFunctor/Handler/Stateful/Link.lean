@@ -13,8 +13,8 @@ public import PolyFun.PFunctor.Handler.Stateful.Combinators
 
 A stateful handler `Stateful (FreeM M) S E` is a *package*: it exports the interface `E`,
 keeps private state `S`, and answers each request with a free program over the imported
-interface `M`. This module composes packages and proves the algebraic laws used by
-state-separating proofs (Haselwarter et al., *SSProve*, `HARM+23` in REFERENCES.md).
+interface `M`. This file composes packages and proves the algebraic laws of state-separating
+proofs [HARM+23].
 
 * `link outer inner` composes sequentially. Each request of `outer` produces a program over
   `M`, which `inner : Stateful m T M` then runs in any monad `m`. The combined state is
@@ -40,6 +40,29 @@ The laws are:
 * interchange of `link` with parallel composition, up to `Equiv.prodProdProdComm`. This
   holds both into a sum of inner handlers in any monad (`sumMap_link_sum`) and into another
   parallel package (`sumMap_link_sumMap`).
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.stateCongr`: transport a handler along an equivalence of states.
+* `PFunctor.Handler.Stateful.link`: sequential composition of packages.
+* `PFunctor.Handler.Stateful.mapLens`: relabel the imports of a package along a lens.
+* `PFunctor.Handler.Stateful.sumMap`: parallel composition of packages over disjoint interfaces.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.run_stateCongr`: running in transported state coordinates runs the
+  original handler from the converted initial state.
+* `PFunctor.Handler.Stateful.run_link`: running a program through a linked package runs it
+  through the outer package, then runs the resulting program through the inner one.
+* `PFunctor.Handler.Stateful.link_assoc`: linking is associative up to reassociation of states.
+* `PFunctor.Handler.Stateful.reindex_eq_link`: reindexing links a stateless package in front
+  and removes its unit state.
+* `PFunctor.Handler.Stateful.sumMap_link_sumMap`: linking and parallel composition interchange
+  up to a permutation of the four states.
+
+## References
+
+Haselwarter et al. [HARM+23]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -64,6 +87,8 @@ variable {I₁ : PFunctor.{uI₁, u}} {I₂ : PFunctor.{uI₂, u}}
 def stateCongr [Functor m] (e : S ≃ T) (h : Stateful m S E) : Stateful m T E where
   toFun a := StateT.mk fun t => Prod.map _root_.id e <$> (h a).run (e.symm t)
 
+/-- The transported handler answers from state `t` by running `h` from `e.symm t` and mapping the
+next state along `e`. -/
 @[simp] theorem stateCongr_apply_run [Functor m] (e : S ≃ T) (h : Stateful m S E) (a : E.A)
     (t : T) : (stateCongr e h a).run t = Prod.map _root_.id e <$> (h a).run (e.symm t) := rfl
 
@@ -186,6 +211,7 @@ theorem stateCongr_link [Monad m] [LawfulMonad m] (e : S ≃ T) (outer : Statefu
 def mapLens (l : Lens I J) (h : Stateful (FreeM I) S E) : Stateful (FreeM J) S E where
   toFun a := StateT.mk fun s => ((h a).run s).mapLens l
 
+/-- The relabelled package answers by relabelling the answer program of `h`. -/
 @[simp] theorem mapLens_apply_run (l : Lens I J) (h : Stateful (FreeM I) S E) (a : E.A)
     (s : S) : (h.mapLens l a).run s = ((h a).run s).mapLens l := rfl
 
@@ -231,11 +257,13 @@ def sumMap (f : Stateful (FreeM I₁) S₁ E₁) (g : Stateful (FreeM I₂) S₂
       (E₁ + E₂ : PFunctor.{max uE₁ uE₂, u}) :=
   sum (f.mapLens Lens.inl) (g.mapLens Lens.inr)
 
+/-- The parallel package answers a left request with `f` on the first state component. -/
 @[simp] theorem sumMap_inl_run (f : Stateful (FreeM I₁) S₁ E₁)
     (g : Stateful (FreeM I₂) S₂ E₂) (a : E₁.A) (st : S₁ × S₂) :
     (sumMap f g (.inl a)).run st =
       Prod.map _root_.id (·, st.2) <$> ((f a).run st.1).mapLens Lens.inl := rfl
 
+/-- The parallel package answers a right request with `g` on the second state component. -/
 @[simp] theorem sumMap_inr_run (f : Stateful (FreeM I₁) S₁ E₁)
     (g : Stateful (FreeM I₂) S₂ E₂) (b : E₂.A) (st : S₁ × S₂) :
     (sumMap f g (.inr b)).run st =

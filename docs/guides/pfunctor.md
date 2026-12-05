@@ -78,6 +78,13 @@ the shape of input/output transformers and of proof-system context lenses, are
 built with `Lens.ofMonomial`, `monomialMapFst`, and `monomialMapSnd` in
 [`Lens/Monomial.lean`](../../PolyFun/PFunctor/Lens/Monomial.lean).
 
+The lens maps for sums, products, tensors and composition products, and for indexed sums
+and products, compose componentwise. To rewrite two successive maps, use
+`Lens.sumMap_comp_sumMap`, `Lens.prodMap_comp_prodMap`, `Lens.tensorMap_comp_tensorMap`,
+`Lens.compMap_comp_compMap`, `Lens.sigmaMap_comp_sigmaMap` and `Lens.piMap_comp_piMap`.
+`Lens.tensorMap_comp` and `Lens.compMap_comp` state the two monoidal laws in the other
+direction. Charts have the sum, product, tensor and indexed laws under the same names.
+
 A lens can also carry weights backward. For each output direction with nonzero weight,
 `Lens.bangWMap` adds that weight to the input direction selected by the lens. The input and
 output direction types can be infinite because each weighting has finite support. For weights
@@ -85,6 +92,15 @@ in an additive commutative monoid, `Lens.liftAddHom_bangWMap` identifies the sum
 evaluating additive labels on those input weights with the sum obtained by transporting the
 labels forward with `Lens.mapObj` and evaluating them on the output weights.
 [Weighted directions](../../PolyFun/PFunctor/Lens/BangW.lean)
+
+For real-valued entries at a fixed shape, `Lens.euclideanGather` reads the coordinate selected by
+each output. It is continuous and linear, so its Fréchet derivative at every input is the
+same gather. When the input and output direction types are finite, `Lens.euclideanGather_adjoint`
+identifies the Hilbert adjoint of gathering with `Lens.bangWMap` on output weights.
+`Lens.fderiv_euclideanGather_adjoint` gives the same identity at a differentiation point.
+Import the [Euclidean lens module](../../PolyFun/PFunctor/Lens/BangW/Euclidean.lean)
+for these statements. The [tree example](../../Examples/Tutorials/TreeTensorEuclidean.lean) applies
+the result to a vector traversal and reads the adjoint from the prepared reverse buffer.
 
 ## Representables, Yoneda, and natural transformations
 

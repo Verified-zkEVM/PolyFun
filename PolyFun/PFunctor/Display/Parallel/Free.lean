@@ -13,10 +13,28 @@ public import PolyFun.PFunctor.Free.Parallel
 /-!
 # Displayed parallel free programs and handlers
 
-This module lifts the display-independent operations from
-`PolyFun.PFunctor.Free.Parallel` to Aberlé's separable parallel display.
-Keeping these lifts in the display layer prevents ordinary free-program
-clients from acquiring verification dependencies.
+This module lifts the one-sided embeddings, the lockstep composition of free programs, and
+parallel handler composition from `PolyFun.PFunctor.Free.Parallel` to the separable parallel
+display `PFunctor.Display.parallelSum`.
+
+## Main definitions
+
+* `PFunctor.FreeM.Displayed.left`, `PFunctor.FreeM.Displayed.right`: displayed data over a
+  one-sided program `FreeM.left program` or `FreeM.right program`.
+* `PFunctor.FreeM.Displayed.parallel`: displayed lockstep composition of two displayed free
+  programs.
+* `PFunctor.Display.Handler.parallel`: parallel composition of displayed handlers, over
+  `PFunctor.Handler.parallel`.
+
+## Main statements
+
+* `PFunctor.Display.Handler.parallel_id`: the parallel composite of two identity displayed
+  handlers is the identity, after transport along `PFunctor.Handler.parallel_id`.
+
+## Implementation notes
+
+The lifts live in the display layer, not in `PolyFun.PFunctor.Free.Parallel`. Programs that
+use only the ordinary parallel operations therefore do not import the display modules.
 -/
 
 @[expose] public section

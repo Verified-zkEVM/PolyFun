@@ -11,30 +11,47 @@ public import PolyFun.Realizability.Quantitative.Closure
 /-!
 # Cost laws for structural backend code
 
-`PolyFun.Realizability.Quantitative.Closure` supplies executable structural code (`HasProd`,
-`HasSum`, `HasOption`, `IsDistributive`) but no law bounding its work. This file adds:
+`PolyFun/Realizability/Quantitative/Closure.lean` supplies executable structural code (`HasProd`,
+`HasSum`, `HasOption`, `IsDistributive`) but no law bounding its work. This file adds cost laws
+for that code. It derives cost bounds for `HasProd.withInput`, `HasProd.pairRight`,
+`HasProd.pairLeft`, `IsDistributive.elimContext`, the option strength `HasOption.strength`, and
+the carry combinators `exchange`, `rotate`, `carryReadout`, `carryReadoutWith` and `carryUpdate`.
 
-* the cost-law mixins `HasCompositionCost`, `HasProdCost`, `HasSumCost`, `HasOptionCost` and
-  `IsDistributiveCost`. Each bounds the *own* work of a structural primitive, excluding the work of
-  the code it wraps, by a monotone function of the encoded size of the data the primitive touches:
-  its input, the intermediate value of a composition, or the shared input that pairing duplicates.
-  Size laws bound the encodings of pairs, injections and `some` by their components plus a
-  constant;
-* `structOverhead`, the sum of the mixins' work envelopes, a single monotone function used to
-  state carry costs compactly;
-* derived cost bounds for `HasProd.withInput`, `HasProd.pairRight`, `HasProd.pairLeft`,
-  `IsDistributive.elimContext`, the option strength `HasOption.strength`, and the carry
-  combinators `exchange`, `rotate`, `carryReadout`, `carryReadoutWith` and `carryUpdate`, which
-  charge the named primitive counts `carryReadoutCount`, `carryReadoutWithCount` and
-  `carryUpdateCount`.
+Each cost-law mixin bounds the *own* work of a structural primitive, excluding the work of the
+code it wraps, by a monotone function of the encoded size of the data the primitive touches: its
+input, the intermediate value of a composition, or the shared input that pairing duplicates. Size
+laws bound the encodings of pairs, injections and `some` by their components plus a constant.
+`structOverhead`, the sum of the mixins' work envelopes, is a single monotone function that states
+carry costs compactly. The bounds for the carry combinators charge the named primitive counts
+`carryReadoutCount`, `carryReadoutWithCount` and `carryUpdateCount`.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.HasCompositionCost`,
+  `PFunctor.QuantitativeStepClass.HasProdCost`,
+  `PFunctor.QuantitativeStepClass.HasSumCost`, `PFunctor.QuantitativeStepClass.HasOptionCost`,
+  `PFunctor.QuantitativeStepClass.IsDistributiveCost`: the cost-law mixins.
+* `PFunctor.QuantitativeStepClass.structOverhead`: one monotone envelope for the own work of every
+  structural primitive.
+
+## Main statements
+
+* `PFunctor.QuantitativeStepClass.cost_withInput_le`,
+  `PFunctor.QuantitativeStepClass.cost_pairRight_le`,
+  `PFunctor.QuantitativeStepClass.cost_elimContext_inl_le`,
+  `PFunctor.QuantitativeStepClass.cost_strength_some_le`: cost bounds for derived structural code.
+* `PFunctor.QuantitativeStepClass.cost_carryReadout_le`,
+  `PFunctor.QuantitativeStepClass.cost_carryUpdate_le`: a carry combinator costs the wrapped code
+  plus a fixed number of structural primitives, each charged `structOverhead` at a bounded size.
+
+## Implementation notes
 
 The laws are *additive*: wrapped black-box code is charged exactly its own cost, and each
-primitive adds an envelope of the sizes it touches. Only test fixtures instantiate them. The
-single-tape backend of `ComplexityBackends` has no executable structural code, and its
-`composeOverhead` evaluates the second machine's time polynomial at an inflated input size, so it
-is not additive. `cost_pair_le` charges pairing at the shared input's size only; a backend that
-copies both results into one pair encoding also pays for the results' sizes, which this law does
-not admit.
+primitive adds an envelope of the sizes it touches. A backend whose `composeOverhead` evaluates
+the second program's time bound at an inflated input size is not additive.
+`HasProdCost.cost_pair_le` charges pairing at the shared input's size only. A backend that copies
+both results into one pair encoding also pays for the results' sizes, which this law does not
+admit.
 -/
 
 @[expose] public section

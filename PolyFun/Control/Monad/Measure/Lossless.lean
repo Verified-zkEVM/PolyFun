@@ -21,6 +21,17 @@ additional obligation.
 every measurable structure on its outputs. It is a `Prop` beside `EvalDistSemantics m`, in the
 style of the lawful classes, and supplies the `IsProbabilityMeasure` instance of every
 denotation.
+
+## Main definitions
+
+* `LosslessEvalDistSemantics`: every computation of the monad denotes a probability measure.
+
+## Main statements
+
+* `evalDist.isProbabilityMeasure_bind_iff`: after a lossless first draw, a bind with a measurable
+  continuation is lossless exactly when the continuation is lossless almost everywhere.
+* `evalDist.isProbabilityMeasure_bind`: on a discrete intermediate space, a lossless first draw
+  followed by continuations that are all lossless is lossless.
 -/
 
 public section
@@ -93,7 +104,8 @@ theorem evalDist.isProbabilityMeasure_bind_iff (mx : m α) (f : α → m β)
         (Filter.Eventually.of_forall fun a ↦ evalDist_apply_univ_le_one (f a))
   exact h
 
-/-- Pointwise losslessness is a sufficient discrete bind rule with no source-space argument. -/
+/-- On a discrete intermediate space, a lossless computation followed by continuations that are
+all lossless is lossless. No measurability proof for the continuation is needed. -/
 theorem evalDist.isProbabilityMeasure_bind (mx : m α) (f : α → m β)
     [DiscreteMeasurableSpace α] [IsProbabilityMeasure (evalDist mx)]
     (hprob : ∀ a, IsProbabilityMeasure (evalDist (f a))) :

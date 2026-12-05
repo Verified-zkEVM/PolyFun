@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Free.Support
 public import PolyFun.Control.Monad.Measure.Countable
+public import PolyFun.Control.Monad.Measure.Relational
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import ToCslib.MeasureTheory.Measure.AEBind
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
@@ -16,27 +17,31 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 # Possible outputs and positive mass
 
 PolyFun's `MonadAttach` support of a free program is the set of results some answers can reach.
-This module relates it to the measure fold. Over discrete answer types, every result of positive
-mass is a possible output (`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
+This module relates it to `PFunctor.FreeM.measureFold`, defined in
+`PolyFun/PFunctor/Free/Measure.lean`. For discrete answer spaces and measurable output
+singletons, every result of positive mass is a possible output
+(`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
 answer of every operation has positive mass, every possible output has positive mass
-(`measureFold_singleton_ne_zero_of_mem_support`), so the two sets agree
+(`measureFold_singleton_ne_zero_of_mem_support`). In that case the two sets agree
 (`support_eq_setOf_measureFold_ne_zero`).
 
-Without full support the inclusion can be strict: an answer measure may give a reachable answer
-zero mass, so reachability and positive probability are separate notions.
+Without full support the inclusion can be strict. An answer measure may give a reachable answer
+zero mass, and then reachability and positive probability are separate notions.
 
 Countable answer types give countable support (`support_countable`). For countable discrete
 answer types and measurable output singletons, the measure fold is concentrated on that support
 (`ae_mem_support_measureFold`). Free programs over countable discrete answers
 therefore satisfy `CountableEvalDist`, through an instance of priority 20, like the measure
 semantics it reads, so that an instance for a monad that unfolds to `FreeM` takes precedence.
+A coupling judgment about a free program on the left can then also require the left result to be
+a possible output (`relWP_and_mem_support_left`).
 -/
 
 @[expose] public section
 
 open MeasureTheory
 
-universe u v uA
+universe u v w uA
 
 namespace PFunctor.FreeM
 
@@ -125,5 +130,15 @@ instance (priority := 20) instCountableEvalDistFreeM [P.AnswerMeasure] [∀ a, C
     CountableEvalDist (FreeM.{v, uA, u} P) where
   exists_countable_ae_mem program :=
     ⟨_, support_countable program, ae_mem_support_measureFold _ program⟩
+
+/-- Take countable discrete answer types and measurable output singletons. Then a coupling
+judgment with a free program on the left may also require the left result to be a possible
+output. -/
+theorem relWP_and_mem_support_left [∀ a, Countable (P.B a)] [P.AnswerMeasure]
+    {m : Type w → Type*} [EvalDistSemantics m] {β : Type w} [MeasurableSpace β]
+    {program : FreeM P α} {my : m β} {R : α → β → Prop}
+    (h : ExpectationWP.RelWP program my R) :
+    ExpectationWP.RelWP program my (fun a b => a ∈ MonadAttach.support program ∧ R a b) :=
+  ExpectationWP.CouplingPost.and_of_ae_left h (ae_mem_support_measureFold _ program)
 
 end PFunctor.FreeM

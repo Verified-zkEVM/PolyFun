@@ -10,11 +10,15 @@ public import PolyFun.Control.Monad.Support
 /-!
 # Support rules for branching and sequencing
 
-A branch selects one computation, so its support rules need only `MonadAttach`.
-Conditionals have direct rules for `CanReturn`, `AllOutputs`, `SomeOutput`, and `NoOutput`.
-For `Option.elim` and `Sum.elim`, the rules describe which branch to check for each constructor.
-For a `NoOutput` goal on either eliminator, rewrite with `noOutput_iff_allOutputs_not` and use
-the corresponding `AllOutputs` rule. For a `match` expression, split on the scrutinee.
+This file gives rules at conditionals, eliminators, `map` and the applicative operators for
+core's `MonadAttach.CanReturn` and for `MonadAttach.support` and the output judgments
+`MonadAttach.AllOutputs`, `MonadAttach.SomeOutput` and `MonadAttach.NoOutput`, defined in
+`PolyFun/Control/Monad/Support.lean`. A branch selects one computation, and its support rules
+therefore need only `MonadAttach`. Conditionals have direct rules for `CanReturn`,
+`AllOutputs`, `SomeOutput`, and `NoOutput`. For `Option.elim` and `Sum.elim`, the rules
+describe which branch to check for each constructor. For a `NoOutput` goal on either
+eliminator, rewrite with `noOutput_iff_allOutputs_not` and use the corresponding `AllOutputs`
+rule. For a `match` expression, split on the scrutinee.
 
 The applicative rules use exact support in a lawful monad. In `x <* y`, each possible output
 of `x` survives exactly when `y` has some output. Dually, in `x *> y` each possible output
@@ -22,7 +26,7 @@ of `y` requires some output of `x`. This explains the implication in `allOutputs
 and the conjunction in `someOutput_seqLeft`. When `y` has empty support, every universal
 postcondition on `x <* y` holds vacuously.
 
-### Automation
+## Implementation notes
 
 `simp` uses the branching and applicative rules in this file. The `CanReturn` rules for
 `Option.elim` and `Sum.elim` are also registered with `grind`. For conditionals, `grind` uses

@@ -36,6 +36,30 @@ interpretation on the free program produced by the entire inner run.
 For a user-defined change of state, `run_map_eq_of_apply_map_eq` lifts a one-request equation
 to all programs. When the equation holds on an invariant, use `Stateful.IsProjection` from
 `PolyFun.PFunctor.Handler.Stateful.Projection`.
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.mapBase`: interpret the base free monad through an outer handler.
+* `PFunctor.Handler.Stateful.sum`: two stateful handlers on `P + Q` with a product state.
+* `PFunctor.Handler.Stateful.sigma`: a family of stateful handlers on `PFunctor.sigma P` with a
+  dependent product state.
+* `PFunctor.Handler.Stateful.flatten`: a handler over a stateful base as one product state.
+* `PFunctor.Handler.Stateful.extend`, `PFunctor.Handler.Stateful.extendLeft`: add a passive
+  auxiliary state component.
+* `PFunctor.Handler.Stateful.fixSnd`: supply a fixed second state component before every
+  request.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.run_map_eq_of_apply_map_eq`: a state projection that commutes with
+  every request commutes with every run.
+* `PFunctor.Handler.Stateful.run_mapBase`: running through `mapBase` runs the inner handler, then
+  interprets the result through the outer one.
+* `PFunctor.Handler.Stateful.run_flatten`: running through a flattened handler is running the
+  nested handler.
+* `PFunctor.Handler.Stateful.run_extend_map_fst`: the auxiliary component is passive.
+* `PFunctor.Handler.Stateful.fixSnd_extend`: resetting a passive auxiliary component before every
+  request recovers the base handler.
 -/
 
 @[expose] public section

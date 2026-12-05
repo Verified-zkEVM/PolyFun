@@ -10,9 +10,19 @@ public import PolyFun.ITree.Bisim.Bind
 /-!
 # Lawful iteration for interaction trees
 
-This file packages the iteration theory of `ITree` over weak bisimulation.
-The central congruence theorem is relational: loop states and final results
-may have different types and universes on the two sides.
+This file proves the laws of `ITree.iter`, defined in `PolyFun/ITree/Basic.lean`, up to weak
+bisimulation, and packages them as a `LawfulMonadIter` instance. The central congruence theorem is
+relational: loop states and final results may have different types and universes on the two
+sides.
+
+## Main statements
+
+* `ITree.iter_weakBisimRel`: relational congruence of iteration.
+* `ITree.iter_unfold_weak`, `ITree.iter_natural_weak`, `ITree.iter_dinatural_weak`,
+  `ITree.iter_codiagonal_weak`, `ITree.iter_uniform_weak`: the fixed-point, naturality,
+  dinaturality, codiagonal and uniformity laws of iteration, up to weak bisimulation.
+* `ITree.instLawfulMonadIter`: interaction trees form a lawful iterative monad, with weak
+  bisimulation as its equivalence.
 -/
 
 @[expose] public section
@@ -186,9 +196,9 @@ theorem iter_unfold_weak {F : PFunctor.{uFA, uFB}} {α : Type uα}
   | inl next => exact step_weakBisim _
   | inr result => exact WeakBisim.refl (pure result)
 
-/-- Naturality in the output / parameter identity. This law is an exact
-M-type equality for `ITree`; it is exposed at the lawful interface's weak
-equivalence as well. -/
+/-- Naturality in the output / parameter identity. This law holds as an equality of interaction
+trees (`ITree.iter_bind`). This theorem states it up to weak bisimulation, the equivalence of
+the lawful interface. -/
 theorem iter_natural_weak {F : PFunctor.{uFA, uFB}} {α : Type uα}
     {β : Type uβ} {γ : Type uγ} (body : β → ITree F (β ⊕ α))
     (k : α → ITree F γ) (init : β) :

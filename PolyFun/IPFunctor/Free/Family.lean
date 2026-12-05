@@ -9,26 +9,45 @@ public import PolyFun.IPFunctor.Basic
 public import PolyFun.PFunctor.Free.Basic
 
 /-!
-# State-Indexed Free Monad on an Endomorphic `IPFunctor`
+# State-indexed free monad on an endomorphic `IPFunctor`
 
-This file defines the primitive `IPFunctor.IFreeM P X : I → Type v`, the free monad over an
-endomorphic indexed polynomial functor `P : IPFunctor.Endo I` taking a *state-indexed* return
-family `X : I → Type v`. Leaves at state `s` carry values of type `X s`; the available head
-shapes at each `liftBind` are gated by the current state, and the state of each continuation
-branch is the source index `P.src s a b` of the chosen response.
+This file defines `IPFunctor.IFreeM P X : I → Type v`, the free monad over an endomorphic
+indexed polynomial functor `P : IPFunctor.Endo I` with a *state-indexed* return family
+`X : I → Type v`. A tree `x : IFreeM P X s` is a program that starts in state `s`. The commands
+available at each `liftBind` depend on the current state, and each response `b` to the command
+`a` moves the program to the state `P.src s a b`. A leaf at state `s` carries a value of type
+`X s`.
 
-The two parallel free monads
-[`IPFunctor.FreeM`](Basic.lean) and [`IPFunctor.FreeM₂`](Indexed.lean) are obtained as
-specializations:
+The two free monads [`IPFunctor.FreeM`](Basic.lean) and [`IPFunctor.FreeM₂`](Indexed.lean) are
+specializations of `IFreeM`:
 
-* `FreeM P s α := IFreeM P (fun _ => α) s` — the *constant* return family.
-* `FreeM₂ P s t α := IFreeM P (fun u => PSigma (fun _ : u = t => α)) s` — the
-  *terminal-state-marker* family.
+* `FreeM P s α := IFreeM P (fun _ => α) s`: the *constant* return family.
+* `FreeM₂ P s t α := IFreeM P (fun u => PSigma (fun _ : u = t => α)) s`: the
+  *terminal-state-marker* family, whose leaves all end at the state `t`.
 
-`IFreeM` itself is not a `Monad` — its bind is family-polymorphic in the leaf state,
-since different branches of an `IFreeM` tree end at different leaf states. The continuation's
-leaf family may live in a different universe from the tree's; `bind_assoc` relates leaf
-families in three independent universes.
+## Main definitions
+
+* `IPFunctor.IFreeM`: the state-indexed free monad.
+* `IPFunctor.IFreeM.bind`: bind with a continuation that receives the leaf state.
+* `IPFunctor.IFreeM.imap`: apply a state-indexed function at every leaf.
+* `IPFunctor.IFreeM.construct`: dependent recursion with a state-indexed motive.
+* `IPFunctor.IFreeM.mapM`: interpret a tree in a monad, given a handler for the commands and a
+  handler for the leaves.
+* `IPFunctor.IFreeM.toSigmaFreeM`: forget the indices, giving a `PFunctor.FreeM` tree over
+  `P.sigmaPFunctor` whose leaves carry their state.
+
+## Main statements
+
+* `IPFunctor.IFreeM.inductionOn`: induction with a state-indexed motive. The motive must be
+  state-indexed because each continuation of a `liftBind` starts at its own state.
+* `IPFunctor.IFreeM.bind_assoc`, `IPFunctor.IFreeM.bind_pure_right`: the monad laws of `bind`.
+
+## Implementation notes
+
+`IFreeM` itself is not a `Monad`: its bind is family-polymorphic in the leaf state, since
+different branches of an `IFreeM` tree end at different leaf states. The continuation's leaf
+family may live in a different universe from the tree's, and `bind_assoc` relates leaf families
+in three independent universes.
 -/
 
 @[expose] public section
@@ -241,8 +260,8 @@ end mapM
 
 Forget the source-index structure by Σ-bundling the originating state into each `PFunctor`
 position, yielding a `PFunctor.FreeM` over `P.sigmaPFunctor` whose leaves are pairs
-`⟨s, X s⟩`. The leaf-state escape lets callers recover the family value `X s` on the target
-side; constant-family callers (`FreeM`) post-compose with `Sigma.snd` to drop the state. -/
+`⟨s, X s⟩`. Because each leaf keeps its state, the family value `X s` is recovered on the
+target side. For the constant family (`FreeM`), composing with `Sigma.snd` drops the state. -/
 
 section toSigmaFreeM
 

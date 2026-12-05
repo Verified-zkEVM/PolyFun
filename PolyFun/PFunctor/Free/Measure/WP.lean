@@ -15,53 +15,70 @@ public import PolyFun.PFunctor.Free.Do
 The *expectation reading* interprets a free program over postconditions valued in `ℝ≥0∞`. The
 weakest precondition of a postcondition is the fold of the integration spec,
 `wp x post = wpFold (OpSpec.lintegral ν) x post`: the expectation of `post`, taken one call at a
-time. A triple `⦃ pre ⦄ x ⦃ post ⦄` states the lower bound `pre ≤ wp x post`. The reading is exact,
-so its dual reading (`ExactWPMonad.dual`) interprets the same programs over the order duals, and a
-triple of the dual reading states an upper bound.
-
-* `PFunctor.FreeM.expectationWPMonad ν` is the expectation reading under answer measures `ν`, the
-  interpretation of the expectation algebra `expectationAlgebra ν`, and
-  `PFunctor.FreeM.upperExpectationWPMonad ν` is its dual reading. Both are constructions, and both
-  are exact.
-* `open scoped PFunctor.FreeM.Expectation` installs the expectation reading under the answer
-  measures of `PFunctor.AnswerMeasure`, beside the expectation algebra that the scope already
-  installs. `open scoped PFunctor.FreeM.UpperExpectation` installs the dual reading. Open one of
-  the two at a time: core's assertion types are output parameters, so instance search finds one
-  reading of `FreeM P` and never tries the other.
-
-In each scope, `wp_lift` and `wp_liftBind` integrate the postcondition of a call against its answer
-measure, and `wp_eq_wpFold` and `triple_iff` state the reading through the fold.
+time. A triple `⦃ pre ⦄ x ⦃ post ⦄` states the lower bound `pre ≤ wp x post`. Because the reading
+is exact, its dual reading (`ExactWPMonad.dual`) interprets the same programs over the order
+duals, and a triple of the dual reading states an upper bound.
 
 Under `PFunctor.AnswerMeasure`, the expectation reading bounds the integral against the output
-measure `evalDist`. The integral of a postcondition is at most its weakest precondition
-(`Expectation.lintegral_evalDist_le_wp`), so an upper-bound triple bounds the integral
-(`UpperExpectation.lintegral_evalDist_le_of_triple`). Over discrete answers the two are equal for
-a measurable postcondition (`Expectation.wp_eq_lintegral_evalDist`), so a lower-bound triple
-bounds the integral from below (`Expectation.le_lintegral_evalDist_of_triple`). The expectation
-reading is then the interpretation of the expectation algebra of the measure semantics
-(`ExpectationWP.toWPMonad_algebra_freeM`).
+measure `evalDist`. The integral of a postcondition is at most its weakest precondition, and
+therefore an upper-bound triple bounds the integral. Over discrete answers the two are equal for
+a measurable postcondition, and a lower-bound triple then bounds the integral from below.
+With discrete answers, the expectation reading interprets the expectation algebra of the
+measure semantics.
 
-The carrier `ℝ≥0∞` lies in `Type`, so the readings interpret programs with values in `Type`. The
-answers may lie in any universe, but a call `FreeM.lift a` is a program of the readings only when
-its answers lie in `Type`. A call over answers in another universe is written
+## Main definitions
+
+* `PFunctor.FreeM.expectationWPMonad ν`: the expectation reading under answer measures `ν`, the
+  interpretation of the expectation algebra `PFunctor.FreeM.expectationAlgebra ν`. It is exact.
+* `PFunctor.FreeM.upperExpectationWPMonad ν`: its dual reading. It is exact.
+* `open scoped PFunctor.FreeM.Expectation` installs the expectation reading under the answer
+  measures of `PFunctor.AnswerMeasure` (`PFunctor.FreeM.Expectation.instWPMonad`), beside the
+  expectation algebra that the scope already installs.
+* `open scoped PFunctor.FreeM.UpperExpectation` installs the dual reading
+  (`PFunctor.FreeM.UpperExpectation.instWPMonad`). Open one of the two at a time. Core's
+  assertion types are output parameters, and instance search therefore finds one reading of
+  `FreeM P` and never tries the other.
+
+## Main statements
+
+* In each scope, `wp_lift` and `wp_liftBind` integrate the postcondition of a call against its
+  answer measure, and `wp_eq_wpFold` and `triple_iff` state the reading through the fold.
+* `PFunctor.FreeM.Expectation.lintegral_evalDist_le_wp`: the integral of a postcondition against
+  the output measure is at most its weakest precondition.
+* `PFunctor.FreeM.UpperExpectation.lintegral_evalDist_le_of_triple`: an upper-bound triple bounds
+  the integral.
+* `PFunctor.FreeM.Expectation.wp_eq_lintegral_evalDist`: over discrete answers, the weakest
+  precondition of a measurable postcondition is its integral.
+* `PFunctor.FreeM.Expectation.le_lintegral_evalDist_of_triple`: for discrete answers and a
+  measurable postcondition, a triple bounds the integral from below.
+* `ExpectationWP.toWPMonad_algebra_freeM`: over discrete answers, the interpretation of the
+  expectation algebra of the measure semantics is the expectation reading.
+
+## Implementation notes
+
+The carrier `ℝ≥0∞` lies in `Type`, and the readings therefore interpret programs with values in
+`Type`. The answers may lie in any universe, but a call `FreeM.lift a` is a program of the
+readings only when its answers lie in `Type`. A call over answers in another universe is written
 `FreeM.liftBind a fun b => pure (f b)`.
 
-## Rules for `vcgen`
+### Rules for `vcgen`
 
 The readings are defined from the integration spec written out as the integral
 `fun a k => ∫⁻ b, k b ∂ν a`. `PolyFun.PFunctor.Free.Do`, imported here, registers rules for the
-reading of any spec (`Spec.lift_lower`, `Spec.liftBind_lower`) and for its upper-bound reading
-(`Spec.lift_upper`, `Spec.liftBind_upper`). Under these readings, the rules therefore state the
-precondition of a call as that integral: `∫⁻ b, Q b ∂ν a ⊑ wp (FreeM.lift a) Q`, read in the dual
-order for the upper reading. These rules are exact. `vcgen` does not descend under the integral
-they produce, so a call followed by more program leaves the condition
-`pre ⊑ ∫⁻ b, wp (rest b) post ⊥ ∂ν a`, which the exact `wp` equations finish.
+reading of any monotone spec (`Spec.lift_lower`, `Spec.liftBind_lower`) and for its upper-bound
+reading (`Spec.lift_upper`, `Spec.liftBind_upper`). These give the exact precondition of a
+single call as `∫⁻ b, Q b ∂ν a` in the lower reading, or as the integral of `ofDual ∘ Q` put
+in the dual order in the upper reading. For a call followed by a continuation, `vcgen` leaves
+its weakest precondition under the integral. In the lower reading the condition is
+`pre ⊑ ∫⁻ b, wp (rest b) post E ∂ν a`, where `E` is the triple's exception postcondition
+(`⊥` for the notation without an exception clause). Use the exact `wp` equations to rewrite
+under the integral.
 
 Under probability answer measures, a lower bound at every answer holds in expectation. The
 pointwise rules `Spec.lift_expectation_iInf` and `Spec.liftBind_expectation_iInf` state that bound
-with core's indexed infimum `Lean.Order.iInf`, which `vcgen` splits into one condition per answer,
-so it descends through every call. They lose the averaging over answers, and suit bounds that hold
-on every path. `open scoped PFunctor.FreeM.Expectation.Pointwise` registers them.
+with core's indexed infimum `Lean.Order.iInf`, which `vcgen` splits into one condition per answer.
+With them `vcgen` descends through every call. They lose the averaging over answers, and suit
+bounds that hold on every path. `open scoped PFunctor.FreeM.Expectation.Pointwise` registers them.
 -/
 
 @[expose] public section
@@ -89,10 +106,10 @@ that `Spec.lift_lower` states the precondition of a call as an integral. -/
 noncomputable def expectationWPMonad : WPMonad (FreeM P) ℝ≥0∞ EStack⟨⟩ :=
   OpSpec.toWPMonad (fun a k => ∫⁻ b, k b ∂ν a) (OpSpec.lintegral_mono ν)
 
-/-- The expectation reading is the interpretation of the expectation algebra, by definition. -/
+/-- The expectation reading is the interpretation of the expectation algebra. -/
 theorem expectationWPMonad_eq_toWPMonad :
     expectationWPMonad ν = @MAlgOrdered.toWPMonad (FreeM P) ℝ≥0∞ _ _ (expectationAlgebra ν) _ :=
-  rfl
+  (OpSpec.toWPMonad_toMAlgOrdered _ _).symm
 
 /-- The weakest precondition of the expectation reading is the fold of the integration spec. -/
 theorem expectationWPMonad_wp {α : Type} (x : FreeM P α) (post : α → ℝ≥0∞) (epost : EStack⟨⟩) :
@@ -241,9 +258,9 @@ theorem le_lintegral_evalDist_of_triple [∀ a, DiscreteMeasurableSpace (P.B a)]
   rw [← wp_eq_lintegral_evalDist x hpost epost]
   exact h.le_wp
 
-/-! `open scoped PFunctor.FreeM.Expectation.Pointwise` registers the pointwise rules, so `vcgen`
-descends through every call, with one condition per answer, at the cost of the averaging over
-answers. -/
+/-! `open scoped PFunctor.FreeM.Expectation.Pointwise` registers the pointwise rules. With them
+`vcgen` descends through every call, with one condition per answer, at the cost of the averaging
+over answers. -/
 
 namespace Pointwise
 
@@ -259,8 +276,7 @@ theorem _root_.ExpectationWP.toWPMonad_algebra_freeM [P.AnswerMeasure]
     [∀ a, DiscreteMeasurableSpace (P.B a)] :
     @MAlgOrdered.toWPMonad (FreeM P) ℝ≥0∞ _ _ (ExpectationWP.algebra (FreeM P)) _ =
       expectationWPMonad AnswerMeasure.toMeasure := by
-  rw [ExpectationWP.algebra_freeM]
-  rfl
+  rw [ExpectationWP.algebra_freeM, expectationWPMonad_eq_toWPMonad]
 
 /-! ## The upper expectation reading under `PFunctor.AnswerMeasure` -/
 

@@ -188,22 +188,32 @@ relates kernel comparison to function factorization for deterministic experiment
   The fold needs no measurable space on the results and no measurability of `post`, and the
   results may lie in any universe. For all answer measures, the integral of `post` against the
   measure fold is at most the fold (`lintegral_measureFold_le_wpFold`). Over discrete answers, the
-  two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`). The fold can be larger
-  because the measure fold sends a call whose continuation family is not almost everywhere
-  measurable to zero. Over discrete answers, the probability of a measurable event is the fold of
-  its indicator (`measureFold_apply_eq_wpFold`). The integration spec pulled back along a free
-  handler is the integration spec of the measures its implementations fold to
-  (`OpSpec.lintegral_pullback`).
+  two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`).
+  The laws of the integral at one call pass to the fold through the generic laws of
+  [`Free/WP`](../../PolyFun/PFunctor/Free/WP.lean). Over discrete answers the fold is additive
+  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_const_mul`). For all
+  answer measures it is superadditive (`le_wpFold_lintegral_add`), as the lower integral is, and
+  commutes with scaling by a finite constant (`wpFold_lintegral_const_mul'`).
+  To see why `post` matters even for a pure return, give a bit the measurable sets `∅` and
+  `univ`, and pay one for true and zero for false. On `pure true`, the fold pays one. The
+  lower integral against the output measure is zero because every nonnegative measurable
+  function below this payoff is constant and must be zero at false.
+  A gap can also arise at a call, where the measure fold gives zero if the family of continuation
+  measures is not almost everywhere measurable. Over discrete answers, the mass
+  of a measurable event is the fold of its indicator (`measureFold_apply_eq_wpFold`). For source
+  and target interfaces with discrete answers, pulling the integration spec back along a free
+  handler uses the measures of its implementations (`OpSpec.lintegral_pullback`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
   `expectationAlgebra ν` is the ordered monad algebra that the integration spec induces
   (`OpSpec.toMAlgOrdered`). It is defined for all answer measures and answer universes. PolyFun's
   program-logic bridges make it an exact weakest-precondition interpretation in which `wp x post`
-  is the fold of `post`. Over discrete answers, that fold is the expected value of `post`
-  (`expectationAlgebra_μ_bind_pure`). Under subprobability answers the algebra restricts to the
-  probability carrier `Set.Iic (1 : ℝ≥0∞)` (`probabilityAlgebra`). The carrier of an ordered monad
-  algebra lies in the universe of the values, so these algebras apply to values in `Type`.
+  is the fold of `post`. Over discrete answers, the fold of a measurable `post` is its integral
+  against the output measure (`expectationAlgebra_μ_bind_pure`). Under subprobability answers
+  the algebra restricts to the probability carrier `Set.Iic (1 : ℝ≥0∞)` (`probabilityAlgebra`).
+  The carrier of an ordered monad algebra lies in the universe of the values, so these algebras
+  apply to values in `Type`.
   `expectationAlgebraULift ν` is the algebra of the lifted spec `(OpSpec.lintegral ν).ulift` over
   `ULift ℝ≥0∞`, for values in any universe. `ExpectationWP.algebra m` and
   `ExpectationWP.algebraULift m` are the expectation algebras of any lawful measure semantics
@@ -230,12 +240,14 @@ relates kernel comparison to function factorization for deterministic experiment
   `OpSpec.expectedCharge ν c` reads a call at `a` as costing `c a`, followed by the expected value
   of its continuation under `ν a`. Its fold with zero leaf costs is the expected charge, the
   expected counterpart of the worst-case `cost c x`. Under subprobability answers it is at most the
-  worst case (`wpFold_expectedCharge_le_costWith`). Over discrete answers the leaf costs split off
-  (`wpFold_expectedCharge_eq_add`). Under probability answers over discrete answer types, the
-  expected charge is the integral of the charge of the completed path
-  (`lintegral_measureFold_withPathCharge`), and the expected query count is the expected unit
-  charge (`expectedQueryCount_eq_wpFold`). Expected cost transfers through a free handler as an
-  instance of `wpFold_liftM_le`. If each implementation has expected charge at most `c a`, the
+  worst case (`wpFold_expectedCharge_le_costWith`). Over discrete answers the fold of the leaf
+  cost splits off (`wpFold_expectedCharge_eq_add`). A measurable leaf cost contributes its
+  integral against the output measure (`wpFold_expectedCharge_eq_add_lintegral`).
+  Under probability answers over discrete answer types, the expected charge is the integral
+  of the charge of the completed path (`lintegral_measureFold_withPathCharge`), and the expected
+  query count is the expected unit charge (`expectedQueryCount_eq_wpFold`).
+  Expected cost transfers through a free handler as an instance of `wpFold_liftM_le`.
+  If each implementation has expected charge at most `c a`, the
   simulated program's expected charge is at most the source program's under `c`, with each call
   answered by the measure fold of its implementation (`wpFold_expectedCharge_liftM_le`; the exact
   form is `wpFold_expectedCharge_liftM`).
@@ -258,7 +270,9 @@ relates kernel comparison to function factorization for deterministic experiment
   Over discrete answers and a result type with measurable singletons, every result of positive
   mass is in PolyFun's `MonadAttach` support of the program, and under answer measures of full
   support the two sets agree (`support_eq_setOf_measureFold_ne_zero`). Without full support, the
-  two sets can differ.
+  two sets can differ. Take countable discrete answers and measurable singletons in the result
+  type. Then a coupling judgment with a free program on the left may also require its left
+  result to be a possible output (`FreeM.relWP_and_mem_support_left`).
 - **Path measures**
   ([`Free/Measure/Path`](../../PolyFun/PFunctor/Free/Measure/Path.lean)).
   Use `queryCountMeasure` when only the number of queries matters. A single coin flip has two
@@ -392,10 +406,28 @@ relates kernel comparison to function factorization for deterministic experiment
   `EvalDistEq.relWP_eq_of_ae_mem_countable` for a countably concentrated output measure with
   measurable singletons.
 
+  Three constructors build couplings. `CouplingPost.and_of_ae_left` adds to the postcondition a
+  left predicate that holds almost everywhere. The predicate need not be measurable.
+  `couplingPost_of_map_restrict_le` starts from a measurable event `G` and a measurable map `g`.
+  Suppose that the image of `μ` restricted to `G` under `g` is at most `ν`. Suppose also that `μ`
+  and `ν` have the same finite mass. Then a coupling relates every `a ∈ G` to `g a` almost surely.
+  The right side needs a measurable diagonal (`MeasurableEq`), which countable types have under
+  `⊤`. Regression tests show that the conclusion can fail without it or without finite mass.
+  `relWP_of_joint` takes a computation of pairs whose marginal laws are those of `mx` and `my`.
+  If its pairs satisfy `R` almost surely, then `RelWP mx my R`.
+
   To couple two binds, use `relWP_bind` with a measurable family of conditional couplings. If
   you have chosen the initial coupling, `relWP_bind_of_aemeasurable` allows the family to be
   almost everywhere measurable under its joint measure. Both rules require measurable continuation laws on each
   side and a measurable final relation.
+
+  Couplings bound events. Take measurable sets `s` and `u` on the left and `t` on the right.
+  If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then
+  `CouplingPost.apply_le_add` gives `μ s ≤ ν t + μ u`. If every related pair with `b ∈ t` has
+  `a ∈ s` or `a ∈ u`, then `CouplingPost.apply_right_le_add` gives `ν t ≤ μ s + μ u`. In both
+  bounds the error term `u` is on the left. Consider a predicate `p` on the left that defines a
+  measurable set. A measure is coupled with a Dirac measure under `p` exactly when it has mass
+  one and satisfies `p` almost everywhere (`couplingPost_dirac_right_iff`).
 - **Countable support and the coupling algebra**
   ([`Monad/Measure/Countable`](../../PolyFun/Control/Monad/Measure/Countable.lean),
   [`Monad/Measure/Relational/Algebra`](../../PolyFun/Control/Monad/Measure/Relational/Algebra.lean)).
@@ -411,6 +443,25 @@ relates kernel comparison to function factorization for deterministic experiment
   as a local instance. It chooses discrete spaces for all outputs in `Type`. In discrete spaces,
   `evalDistEq_iff_relWP_eq` identifies equality in distribution with an equality coupling using
   just the left monad’s countable concentration.
+- **Stateful handlers up to a bad event**
+  ([`Handler/Stateful/Relational`](../../PolyFun/PFunctor/Handler/Stateful/Relational.lean),
+  [`Handler/Stateful/Relational/Measure`](../../PolyFun/PFunctor/Handler/Stateful/Relational/Measure.lean)).
+  Two stateful handlers answer the same interface with different state types, related by `R`, and
+  `bad` is a predicate on the left state. In the coupling algebra,
+  `Handler.Stateful.relWP_run_until_bad_of_lossless` couples the runs of every program that start
+  from related states or from a bad left state. Under this coupling, the left run ends in a bad
+  state or both return the same value in related states. The lemma needs the per-query coupling
+  only from related states whose left state is not bad. It also needs three per-query hypotheses.
+  From a bad state, the left handler never fails (`prFail` zero) and stays in bad states almost
+  surely. The right handler never fails from any state. The
+  regression tests show that the coupling can fail without the two failure hypotheses. Under
+  `LosslessEvalDistSemantics` both failure hypotheses hold automatically
+  (`relWP_run_until_bad_of_losslessEvalDistSemantics`).
+
+  Let `E` be any event of the returned value. `prEvent_run_le_add_prEvent_bad` bounds the
+  probability of `E` for the left run by a sum. The sum adds the probability of `E` for the right
+  run and the probability that the left run ends in a bad state.
+  `prEvent_run_right_le_add_prEvent_bad` is the mirror form.
 - **Correspondences**
   ([`Semantics/Measure`](../../PolyFun/Control/Semantics/Measure.lean)).
   A correspondence `f : Control.Semantics.Correspondence input output` agrees with its native

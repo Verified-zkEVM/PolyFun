@@ -11,10 +11,27 @@ public import PolyFun.PFunctor.Dynamical.Responder.Parallel.DisplayedAssociativi
 /-!
 # Proof-relevant coherence of displayed parallel responder behavior
 
-Displayed presentation homomorphisms lift the ordinary parallel unit, symmetry,
-and associativity laws to `Type`-valued displayed responder evidence. Internal
-raw responder presentations are reconciled with the canonical state-free API;
-only the canonical zero evidence and final transported laws are public.
+Displayed presentation homomorphisms lift the state-free parallel unit and symmetry laws of
+`PolyFun/PFunctor/Dynamical/Responder/Parallel/Coherence.lean` to `Type`-valued displayed
+responder evidence. Associativity is in
+`PolyFun/PFunctor/Dynamical/Responder/Parallel/DisplayedAssociativity.lean`. Each law states
+that reindexing a displayed parallel behavior along a structural displayed lens gives the
+expected displayed behavior, after transport along the matching state-free law. The proofs pass
+through private explicit responder presentations and transfer the result to the state-free
+behaviors.
+
+## Main definitions
+
+* `PFunctor.Responder.zeroDisplayedCoalgebra`, `PFunctor.Responder.zeroDisplayedBehavior`: the
+  displayed coalgebra and displayed behavior of the empty responder.
+
+## Main statements
+
+* `PFunctor.Responder.mapDisplayedBehavior_parallel_comm`: displayed parallel behavior is
+  symmetric under `Display.Lens.parallelSumComm`.
+* `PFunctor.Responder.mapDisplayedBehavior_parallel_zero_right`,
+  `PFunctor.Responder.mapDisplayedBehavior_parallel_zero_left`: the empty displayed interface is
+  a unit for displayed parallel behavior.
 -/
 
 @[expose] public section

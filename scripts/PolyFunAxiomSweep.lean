@@ -33,7 +33,7 @@ Modes (run after `lake build`):
 ```
 lake exe polyfun-axiomsweep                     # summary only
 lake exe polyfun-axiomsweep --out report.json   # also write the full per-declaration report
-lake exe polyfun-axiomsweep --check             # fail on any sorry or non-standard axiom
+lake exe polyfun-axiomsweep --check             # fail on taint or out-of-date build output
 ```
 
 `--check` is a zero-debt gate: it fails on every declaration
@@ -42,6 +42,18 @@ that depends on `sorryAx` or a non-standard axiom (anything beyond `propext`,
 `native_decide`-style tactics mint per-declaration
 `…._native.<tactic>.ax_<number>_<number>` axioms, recorded under their owning
 declaration. There is no baseline or allowlist, so no committed file can pre-authorize taint.
+
+The sweep also checks that it reads current build output. A failed build keeps the last
+successful `.olean` of every module it skips. An umbrella `.olean` older than its source can
+therefore omit a module that the source now imports. Before importing the roots, the sweep runs
+`lake build --no-build` on them as module targets (`+Root`), with the Lake that `LAKE`
+names, which `lake exe` sets. Lake applies its rebuild check to each root and to every
+module it imports, including modules outside the roots. The check covers a module's source,
+the traces of its imports, its options and the toolchain. When a build would rebuild a
+module, Lake exits with status 3. The sweep then prints Lake's report and records
+`buildCurrent: false` in its report. `--check` exits with status 3, because taint counts read
+from stale output may be wrong. Any other failure of this check is an error. Lake runs in the
+current directory, so run the sweep from the workspace root.
 -/
 
 open Lean
@@ -255,9 +267,39 @@ def taintOf (entries : Array Entry) : Taint where
     let bad := nonstandardOf e
     if bad.isEmpty then none else some { name := e.name, axioms := bad }
 
-/-- Check the current taint sets against PolyFun's zero-debt policy. Returns exit code
-`1` for a taint finding. -/
-def runCheck (cur : Taint) : IO UInt32 := do
+/-! ## Out-of-date build output -/
+
+/-- The exit status of `--check` on out-of-date build output. It is the status that
+`lake build --no-build` returns when a target needs a rebuild. -/
+def staleStatus : UInt32 := 3
+
+/-- Whether Lake reports the build output of `roots` up to date. Runs
+`lake build --no-build +R₁ +R₂ …` in the current directory, with the Lake that `LAKE` names.
+Lake returns 0 when neither a root nor a module it imports needs a rebuild. It returns
+`staleStatus` when one does, and Lake's report is then copied to standard error. Any other
+outcome throws, since it leaves the answer unknown. -/
+def lakeBuildCurrent (roots : Array Name) : IO Bool := do
+  let some lake ← IO.getEnv "LAKE"
+    | throw <| .userError "cannot check the build output: LAKE is not set; \
+        run the sweep with `lake exe`, which sets it"
+  let out ← IO.Process.output {
+    cmd := lake
+    args := #["build", "--no-build", "--log-level", "error"] ++ roots.map fun r => s!"+{r}" }
+  if out.exitCode == 0 then return true
+  if out.exitCode == staleStatus then
+    IO.eprintln "axiomsweep: Lake reports that build output of the roots is out of date, so \
+      the sweep may read stale `.olean` files. Run `lake build` for the roots, fix any build \
+      errors, and sweep again. Lake's report:"
+    IO.eprint out.stdout
+    IO.eprint out.stderr
+    return false
+  throw <| .userError s!"cannot check the build output: `{lake} build --no-build` exited \
+    with status {out.exitCode}:\n{out.stdout}{out.stderr}"
+
+/-- Check the current taint sets against PolyFun's zero-debt policy. Returns `1` for a taint
+finding on current build output. Returns `staleStatus` for out-of-date output, tainted or not,
+since its taint sets may be wrong. -/
+def runCheck (cur : Taint) (current : Bool) : IO UInt32 := do
   if !cur.«sorry».isEmpty then
     IO.eprintln s!"axiomsweep: {cur.«sorry».size} declaration(s) depend on sorryAx:"
     for n in cur.«sorry» do IO.eprintln s!"  {n}"
@@ -265,6 +307,10 @@ def runCheck (cur : Taint) : IO UInt32 := do
     IO.eprintln s!"axiomsweep: {cur.nonstandard.size} declaration(s) depend on \
       non-standard axioms:"
     for e in cur.nonstandard do IO.eprintln s!"  {e.name} : {e.axioms}"
+  if !current then
+    IO.eprintln "axiomsweep: check failed; the build output is out of date, so the counts \
+      above may be wrong"
+    return staleStatus
   if !cur.«sorry».isEmpty || !cur.nonstandard.isEmpty then
     IO.eprintln "axiomsweep: check failed; remove all axiom and sorry taint"
     return 1
@@ -293,6 +339,7 @@ private unsafe def runSweep (args : List String) : IO UInt32 := do
     | .ok cfg => pure cfg
     | .error e => IO.eprintln e; return 2
   let roots := if cfg.roots.isEmpty then defaultRoots else cfg.roots
+  let current ← lakeBuildCurrent roots
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← try
@@ -317,15 +364,18 @@ private unsafe def runSweep (args : List String) : IO UInt32 := do
     let report := Json.mkObj [
       ("roots", toJson (roots.map (·.toString))),
       ("declarationCount", toJson entries.size),
+      ("buildCurrent", toJson current),
       ("sorryGraph", toJson sorryGraph),
       ("declarations", toJson entries)]
     IO.FS.writeFile out (report.pretty ++ "\n")
     IO.println s!"axiomsweep: wrote report to {out}"
   if cfg.check then
-    return (← runCheck cur)
+    return (← runCheck cur current)
   return 0
 
-/-- Exit status 1 denotes axiom debt. Import, argument, and I/O errors return 2. -/
+/-- Under `--check`, exit status 1 denotes axiom debt and 3 (`staleStatus`) out-of-date build
+output. Argument, import, and I/O errors return 2, as does a build-output check that cannot
+run. -/
 unsafe def main (args : List String) : IO UInt32 := do
   try
     runSweep args

@@ -32,7 +32,7 @@ The structural data has four layers:
 * `BoundaryAction Δ X` records, at one protocol node with move space `X`,
   whether the node is externally activated and what outbound packets the
   chosen move contributes.
-* `OpenNodeProfile Party Δ X` extends the existing `NodeProfile Party X`
+* `OpenNodeProfile Party Δ X` extends `NodeProfile Party X`
   by one `BoundaryAction` field.
 * `OpenNodeContext Party Δ` is the resulting realized node context.
 * `OpenProcess m Party Δ` adds an intrinsic `m`-valued sampler at each step.
@@ -41,6 +41,33 @@ The closed-world layer is recovered by the canonical forgetful projection
 `OpenNodeContext.forget`, which drops the boundary action and retains only
 the `NodeProfile`. This means every `OpenProcess` can be viewed as a plain
 closed `Process` through `OpenProcess.toProcess`.
+
+Activation equivalence (`OpenProcessActivationEquiv`) compares two open processes by their
+activation-labelled transition systems, up to delay bisimulation. It is the coarse structural
+equivalence under which the composition laws of the process model hold.
+
+## Main definitions
+
+* `Interaction.Open.BoundaryAction`: the activation flag and emitted packets of one node.
+* `Interaction.Open.OpenNodeProfile`: a `NodeProfile` with a boundary action.
+* `Interaction.Open.OpenNodeContext`: the open-world node context at a boundary.
+* `Interaction.Open.OpenStep`: the open-world specialization of `StepOver`.
+* `Interaction.Open.OpenProcess`: an open concurrent process with a per-state sampler.
+* `Interaction.Open.OpenProcess.mapBoundary`: adapts the exposed boundary of an open process.
+* `Interaction.Open.OpenProcess.interleave`: binary-choice interleaving of two open processes.
+* `Interaction.Open.IsSilentStep`: a complete step in which no node along the chosen path is
+  externally activated.
+* `Interaction.Open.OpenProcessActivationEquiv`: delay-bisimulation equivalence of the
+  activation-labelled transition systems.
+
+## Main statements
+
+* `Interaction.Open.OpenProcess.toProcess_interleave`: interleaving projects to the structural
+  interleaving of the underlying processes.
+* `Interaction.Open.OpenProcessActivationEquiv.of_step_match`: builds activation equivalence
+  from immediate activation-preserving step matches, where a silent step may be absorbed.
+
+## Implementation notes
 
 Boundary actions are structurally mappable along `PortBoundary.Hom` via
 `BoundaryAction.mapBoundary`. The `isActivated` flag is invariant under
@@ -58,7 +85,7 @@ the constant-`[]` trace.
 
 `OpenNodeContext.boundaryTrace` reads the emitted-packet trace from a
 decorated step path. Routing and buffering are interpreted by the generic
-`Interaction.Execution` layer; probabilistic execution is supplied downstream.
+`Interaction.Execution` layer; probabilistic execution is not defined in this file.
 -/
 
 public section
@@ -218,7 +245,8 @@ def wireRight (Δ₁ : PortBoundary) {Γ Δ₂ : PortBoundary} {X : Type w}
 /--
 Close a boundary action by dropping all external traffic.
 
-The result lives on `PortBoundary.empty` and has no activation or emission.
+The result lives on `PortBoundary.empty`. It keeps the activation flag of `b`
+and has no emission.
 This is used by `plug` to internalize all boundary interactions. The
 emitted-trace is the monoid unit `1`, which is definitionally the constant-`[]`
 trace.
@@ -347,8 +375,8 @@ plus a `BoundaryAction` describing the node's external traffic.
 ## Polynomial reading
 
 `OpenNodeContext Party Δ` is, up to the named-field-vs-pair identification
-exhibited by `OpenNodeContext.equivProductView`, the non-dependent context
-product
+exhibited by `OpenNodeContext.toProductView` and `OpenNodeContext.ofProductView`,
+the non-dependent context product
 
 ```
 TypeTree.Node.Context.prod (StepContext Party) (fun X => BoundaryAction Δ X)
@@ -576,14 +604,13 @@ theorem map_tensor_comp_wireRight (Party : Type u) {Δ₁ Δ₁' Γ Δ₂ Δ₂'
   simp [map, wireRight, TypeTree.Node.ContextHom.comp,
     OpenNodeProfile.mapBoundary]
 
-/-! #### Existing context-homs as polynomial-product operations
+/-! #### The context-homs above as polynomial-product operations
 
 The following identities exhibit the hand-rolled `OpenNodeContext`
 context-homs above as concrete instances of the universal projections,
 pairing maps, and product maps for the polynomial product `productView`.
-They are documentation rather than a refactor: the named API forms remain
-the working surface, and the equalities below let one switch between the
-two presentations on demand. -/
+The named API forms remain the working surface, and the equalities below let
+one switch between the two presentations on demand. -/
 
 /-- `forget` is the first projection of the polynomial product, postcomposed
 with the bridge `toProductView`. -/
@@ -637,7 +664,7 @@ of all emitted packets along the root-to-leaf path of the step.
 
 This is structural: it reads only the boundary actions already present in the
 open-process decoration. Runtime concerns such as buffering, delivery, and
-routing across internal wires are intentionally handled downstream.
+routing across internal wires are intentionally left to the execution layer.
 -/
 def OpenNodeContext.boundaryTrace {Party : Type u} {Δ : PortBoundary} : (spec : TypeTree.{w}) →
     Decoration (OpenNodeContext Party Δ) spec → TypeTree.Path spec → PFunctor.TraceList Δ.Out
@@ -717,25 +744,25 @@ An `m`-parametric open concurrent process exposing boundary `Δ`.
 
 `OpenProcess m Party Δ` bundles:
 
-* `Proc` — the residual state space of the process;
-* `step` — for each state, the protocol step observed by the open world
+* `Proc`: the residual state space of the process;
+* `step`: for each state, the protocol step observed by the open world
   (move tree `tree`, node-local semantics, and continuation `next`);
-* `stepSampler` — a per-state `TypeTree.Sampler m (step s).tree` resolving
+* `stepSampler`: a per-state `TypeTree.Sampler m (step s).tree` resolving
   each move of the step protocol in the intermediate monad `m`.
 
 Each state of an open process carries its own nodewise-monadic
 sampler as first-class data. `openTheory m` compositionally assembles
 the per-step samplers of composite processes through `par`, `wire`,
-and `plug` via `TypeTree.Sampler.interleave`, and the runtime layer
-(`processSemantics`, `processSemanticsAsync`) reads the sampler off
+and `plug` via `TypeTree.Sampler.interleave`. `OpenProcessSamplerEquiv`, in
+`PolyFun/Interaction/Open/OpenProcessSamplerEquiv.lean`, reads the sampler off
 the process rather than taking it as a separate argument.
 
 ## Universe conventions
 
-The type-tree / move-type universe is pinned at `0` because `m : Type → Type`
-only operates on `Type` and the `Sampler m tree` abbreviation therefore
-requires `tree : TypeTree.{0}`. The `Party` universe `u` and the state
-universe `v` remain free.
+The type-tree / move-type universe is `w`, the input universe of
+`m : Type w → Type w'`, because `TypeTree.Sampler m tree` requires
+`tree : TypeTree.{w}`. The `Party` universe `u`, the state universe `v` and
+the result universe `w'` of `m` remain free.
 
 ## Recovering the structural layer
 

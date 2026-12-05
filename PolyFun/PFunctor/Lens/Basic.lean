@@ -11,9 +11,38 @@ public import PolyFun.PFunctor.Equiv.Basic
 /-!
 # Lenses between polynomial functors
 
-Lenses map positions forward and directions backward. This module provides extensionality,
-identity and composition, the action on polynomial objects, and canonical lenses for sums,
-products, tensor, and substitution. Position and direction universes remain independent.
+A lens `l : Lens P Q` maps each position `a` of `P` to a position `l.toFunA a` of `Q`, and each
+direction of `Q` at that position back to a direction of `P` at `a`. Lenses are the morphisms
+of the category of polynomial functors. This module provides extensionality, identity and
+composition, the action on polynomial objects, lens equivalences, and canonical lenses for sums,
+products, the tensor product `⊗`, and substitution `◃`. Position and direction universes are
+independent, except that the summands of a coproduct share one direction universe.
+
+## Main definitions
+
+* `PFunctor.Lens.id`, `PFunctor.Lens.comp`: identity and composition, with notation `∘ₗ`.
+* `PFunctor.Lens.mapObj`: the action of a lens on `P.Obj α`.
+* `PFunctor.Lens.Equiv`: lens equivalences `P ≃ₗ Q`, a pair of mutually inverse lenses.
+* `PFunctor.Lens.sumPair`, `PFunctor.Lens.sumMap`, `PFunctor.Lens.prodPair`,
+  `PFunctor.Lens.prodMap`: copairing and pairing, and their actions on sums and products.
+* `PFunctor.Lens.sigmaExists`, `PFunctor.Lens.piForall`: copairing out of `sigma` and pairing
+  into `pi`.
+* `PFunctor.Lens.compMap`, `PFunctor.Lens.tensorMap`: the actions of `◃` and `⊗` on lenses.
+* `PFunctor.Lens.Equiv.compAssoc`, `PFunctor.Lens.Equiv.tensorAssoc`: the associators of `◃`
+  and `⊗`, among the structural equivalences for sums, products, `◃` and `⊗`.
+* `PFunctor.Equiv.toLensEquiv`: an equivalence of polynomial functors as a lens equivalence.
+* `PFunctor.Section`: a section `p ⇆ y`, a choice of a direction at every position.
+
+## Main statements
+
+* `PFunctor.Lens.ext`, `PFunctor.Lens.ext_mapObj`: two lenses are equal when their position
+  and direction maps agree, or when their actions on `P.Obj` agree.
+* `PFunctor.Lens.comp_assoc`: composition is associative, by `rfl`.
+* `PFunctor.Lens.tensorAssoc_natural`: the tensor associator is natural.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -123,15 +152,19 @@ theorem comp_assoc {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {
     {S : PFunctor.{uA₄, uB₄}} (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
     (l ∘ₗ l') ∘ₗ l'' = l ∘ₗ (l' ∘ₗ l'') := rfl
 
-/-- An equivalence between two polynomial functors `P` and `Q`, using lenses.
-    This corresponds to an isomorphism in the category `PFunctor` with `Lens` morphisms. -/
+/-- An equivalence between two polynomial functors `P` and `Q`, using lenses: a forward lens
+and a backward lens that compose to the identity in both orders. For `P` and `Q` in one
+universe pair, these are the isomorphisms of `PFunctor.LensCat`
+(`PFunctor.LensCat.lensEquivEquivIso`). -/
 @[ext]
 structure Equiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
   /-- The forward lens of the equivalence, from `P` to `Q`. -/
   toLens : Lens P Q
   /-- The backward lens of the equivalence, from `Q` to `P`. -/
   invLens : Lens Q P
+  /-- The backward lens after the forward lens is the identity on `P`. -/
   left_inv : comp invLens toLens = Lens.id P := by simp
+  /-- The forward lens after the backward lens is the identity on `Q`. -/
   right_inv : comp toLens invLens = Lens.id Q := by simp
 
 @[inherit_doc] scoped[PFunctor] infix:50 " ≃ₗ " => PFunctor.Lens.Equiv
@@ -295,7 +328,7 @@ def sumPair {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} {R : PFunctor.
     | .inl pa => l₁.toFunB pa
     | .inr qa => l₂.toFunB qa
 
-/-- Parallel application of lenses for coproduct `l₁ ⊎ l₂ : P + Q → R + W` -/
+/-- Parallel application of lenses for coproduct `l₁ ⊎ₗ l₂ : P + Q → R + W` -/
 def sumMap {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₁}} {R : PFunctor.{uA₃, uB₃}}
     {W : PFunctor.{uA₄, uB₃}} (l₁ : Lens P R) (l₂ : Lens Q W) :
     Lens.{max uA₁ uA₂, uB₁, max uA₃ uA₄, uB₃} (P + Q) (R + W) :=
@@ -408,7 +441,7 @@ the helper behind `speedup`. -/
 def fixState {S : Type u} : Lens (selfMonomial S) (selfMonomial S ◃ selfMonomial S) :=
   (fun s₀ => ⟨s₀, fun s₁ => s₁⟩) ⇆ (fun _s₀ => fun ⟨_s₁, s₂⟩ => s₂)
 
-/-- The **two-step system** `(l ◃ l) ∘ₗ δ : Lens (S y^S) (P ◃ P)` of a dynamical system
+/-- The **two-step system** `(l ◃ₗ l) ∘ₗ δ : Lens (S y^S) (P ◃ P)` of a dynamical system
 `l : Lens (S y^S) P` along the transition lens `δ = fixState` (Niu–Spivak Example 6.44):
 one composite step exposes a first `P`-position, consumes a direction, exposes a second
 `P`-position, and updates. -/
@@ -442,9 +475,16 @@ theorem sumPair_comp_inl (f : Lens P R) (g : Lens Q R) :
 theorem sumPair_comp_inr (f : Lens P R) (g : Lens Q R) :
     Lens.sumPair f g ∘ₗ Lens.inr = g := rfl
 
+/-- A lens out of a sum is the copairing of its restrictions to the two summands. -/
 theorem comp_inl_inr (h : Lens.{max uA₁ uA₂, uB₁, uA₃, uB₃} (P + Q) R) :
     Lens.sumPair (h ∘ₗ Lens.inl) (h ∘ₗ Lens.inr) = h := by
   ext a <;> rcases a <;> rfl
+
+/-- Composition of coproduct maps acts componentwise on both summands. -/
+theorem sumMap_comp_sumMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₅}}
+    (l₁ : Lens P R) (l₂ : Lens Q W) (l₁' : Lens R S) (l₂' : Lens W T) :
+    (l₁' ⊎ₗ l₂') ∘ₗ (l₁ ⊎ₗ l₂) = (l₁' ∘ₗ l₁) ⊎ₗ (l₂' ∘ₗ l₂) := by
+  ext a <;> cases a <;> rfl
 
 @[simp]
 theorem sumMap_id :
@@ -555,11 +595,20 @@ theorem fst_comp_prodPair (f : Lens P Q) (g : Lens P R) :
 theorem snd_comp_prodPair (f : Lens P Q) (g : Lens P R) :
     Lens.snd ∘ₗ Lens.prodPair f g = g := rfl
 
+/-- A lens into a product is the pairing of its composites with the two projections. -/
 theorem comp_fst_snd (h : Lens.{uA₁, uB₁, max uA₂ uA₃, max uB₂ uB₃} P (Q * R)) :
     Lens.prodPair (Lens.fst ∘ₗ h) (Lens.snd ∘ₗ h) = h := by
   ext a x
   · rfl
   · cases x <;> rfl
+
+/-- Composition of product maps acts componentwise on both factors. -/
+theorem prodMap_comp_prodMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₆}}
+    (l₁ : Lens P R) (l₂ : Lens Q W) (l₁' : Lens R S) (l₂' : Lens W T) :
+    (l₁' ×ₗ l₂') ∘ₗ (l₁ ×ₗ l₂) = (l₁' ∘ₗ l₁) ×ₗ (l₂' ∘ₗ l₂) := by
+  ext a b
+  · rfl
+  · cases b <;> rfl
 
 @[simp]
 theorem prodMap_id :
@@ -677,7 +726,7 @@ def prodCoprodDistrib :
   left_inv := by ext ⟨_, qr⟩ <;> cases qr <;> rfl
   right_inv := by ext pqpr <;> cases pqpr <;> rfl
 
-/-- Right distributive law for coproduct over product -/
+/-- Right distributive law for product over coproduct -/
 def sumProdDistrib :
     Lens.Equiv.{max uA₁ uA₂ uA₃, max uB₁ uB₂, max uA₁ uA₂ uA₃, max uB₁ uB₂}
       ((Q + R) * P) ((Q * P) + (R * P)) where
@@ -705,6 +754,12 @@ theorem compMap_comp
     {P' : PFunctor.{uA₄, uB₄}} {Q' : PFunctor.{uA₅, uB₅}} {R' : PFunctor.{uA₆, uB₆}}
     (l₁ : Lens P P') (l₂ : Lens Q Q') (l₁' : Lens P' R) (l₂' : Lens Q' R') :
     (l₁' ∘ₗ l₁) ◃ₗ (l₂' ∘ₗ l₂) = (l₁' ◃ₗ l₂') ∘ₗ (l₁ ◃ₗ l₂) := rfl
+
+/-- Composition of maps of a composition product acts componentwise on both factors. -/
+theorem compMap_comp_compMap
+    {P' : PFunctor.{uA₄, uB₄}} {Q' : PFunctor.{uA₅, uB₅}} {R' : PFunctor.{uA₆, uB₆}}
+    (l₁ : Lens P P') (l₂ : Lens Q Q') (l₁' : Lens P' R) (l₂' : Lens Q' R') :
+    (l₁' ◃ₗ l₂') ∘ₗ (l₁ ◃ₗ l₂) = (l₁' ∘ₗ l₁) ◃ₗ (l₂' ∘ₗ l₂) := rfl
 
 namespace Equiv
 
@@ -762,6 +817,12 @@ theorem tensorMap_comp
     {P' : PFunctor.{uA₄, uB₄}} {Q' : PFunctor.{uA₅, uB₅}} {R' : PFunctor.{uA₆, uB₆}}
     (l₁ : Lens P P') (l₂ : Lens Q Q') (l₁' : Lens P' R) (l₂' : Lens Q' R') :
     (l₁' ∘ₗ l₁) ⊗ₗ (l₂' ∘ₗ l₂) = (l₁' ⊗ₗ l₂') ∘ₗ (l₁ ⊗ₗ l₂) := rfl
+
+/-- Composition of tensor maps acts componentwise on both factors. -/
+theorem tensorMap_comp_tensorMap
+    {P' : PFunctor.{uA₄, uB₄}} {Q' : PFunctor.{uA₅, uB₅}} {R' : PFunctor.{uA₆, uB₆}}
+    (l₁ : Lens P P') (l₂ : Lens Q Q') (l₁' : Lens P' R) (l₂' : Lens Q' R') :
+    (l₁' ⊗ₗ l₂') ∘ₗ (l₁ ⊗ₗ l₂) = (l₁' ∘ₗ l₁) ⊗ₗ (l₂' ∘ₗ l₂) := rfl
 
 namespace Equiv
 
@@ -943,6 +1004,16 @@ section Sigma
 
 variable {I : Type v}
 
+/-- The map of an indexed sum sends identity lenses to the identity lens. -/
+@[simp]
+theorem sigmaMap_id (F : I → PFunctor.{uA₁, uB₁}) :
+    sigmaMap (fun i => Lens.id (F i)) = Lens.id (sigma F) := rfl
+
+/-- Composition of maps of an indexed sum composes the lenses at each index. -/
+theorem sigmaMap_comp_sigmaMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (l : ∀ i, Lens (F i) (G i)) (l' : ∀ i, Lens (G i) (H i)) :
+    sigmaMap l' ∘ₗ sigmaMap l = sigmaMap (fun i => l' i ∘ₗ l i) := rfl
+
 instance [IsEmpty I] {F : I → PFunctor.{u}} : IsEmpty (sigma F).A := by
   simp [sigma]
 instance [IsEmpty I] {F : I → PFunctor.{u}} {a : (sigma F).A} : IsEmpty ((sigma F).B a) :=
@@ -1000,6 +1071,16 @@ end Sigma
 section Pi
 
 variable {I : Type v}
+
+/-- The map of an indexed product sends identity lenses to the identity lens. -/
+@[simp]
+theorem piMap_id (F : I → PFunctor.{uA₁, uB₁}) :
+    piMap (fun i => Lens.id (F i)) = Lens.id (pi F) := rfl
+
+/-- Composition of maps of an indexed product composes the lenses at each index. -/
+theorem piMap_comp_piMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (l : ∀ i, Lens (F i) (G i)) (l' : ∀ i, Lens (G i) (H i)) :
+    piMap l' ∘ₗ piMap l = piMap (fun i => l' i ∘ₗ l i) := rfl
 
 /-- Pi over a `PUnit`-indexed family is equivalent to the functor itself. -/
 def Equiv.piPUnit {P : PFunctor.{u}} : pi (fun (_ : PUnit) => P) ≃ₗ P where

@@ -14,25 +14,42 @@ public import PolyFun.PFunctor.Lens.Universal
 /-!
 # Monomorphisms and epimorphisms of lenses
 
-In `LensCat`:
+This file characterizes the monomorphisms and epimorphisms of `LensCat` by conditions on the
+position and direction maps of a lens:
 
 * A lens is a monomorphism exactly when its position map is injective and every direction
-  map is surjective (Niu–Spivak Prop 5.18).
+  map is surjective (Niu and Spivak [NS24], Proposition 5.18).
 * A lens is an epimorphism exactly when its position map is surjective and every joint fibre
-  map `Lens.fiberJoint` is injective (Niu–Spivak Prop 5.21). The condition is on the joint
+  map `Lens.fiberJoint` is injective ([NS24], Proposition 5.21). The condition is on the joint
   map out of a target direction set, not on the individual direction maps.
-
-The sufficient halves are `Lens.cancel_left` and `Lens.cancel_right`, which hold across
-universes. The necessary halves test against small polynomials of `LensCat.{uA, uB}`:
-* `linear PUnit` detects positions for monomorphisms.
-* A pure power `y^X`, with `X` a lifted `Prop`, detects directions for monomorphisms.
-* A constant `C X` detects positions for epimorphisms.
-* `y + 1` detects joint fibres for epimorphisms. It needs no direction where the two test
-  lenses agree.
 
 `LensCat` is balanced: a monomorphism that is also an epimorphism is bijective on positions
 and on directions, hence an isomorphism. For cartesian lenses, being a monomorphism reduces to
 injectivity of positions (`mono_iff_injective_of_isCartesian`).
+
+## Main statements
+
+* `PFunctor.LensCat.mono_iff`: the characterization of monomorphisms.
+* `PFunctor.LensCat.epi_iff`: the characterization of epimorphisms.
+* `PFunctor.LensCat.mono_iff_injective_of_isCartesian`: a cartesian lens is a monomorphism
+  exactly when its position map is injective.
+* The `Balanced LensCat` instance.
+
+## Implementation notes
+
+The sufficient halves are `Lens.cancel_left` and `Lens.cancel_right`, which hold across
+universes. The necessary halves test against small polynomials of `LensCat.{uA, uB}`:
+
+* `linear PUnit` detects positions for monomorphisms.
+* A pure power `y^X`, with `X` a lifted `Prop`, detects directions for monomorphisms.
+* A constant `C X` detects positions for epimorphisms.
+* `y + 1` detects joint fibres for epimorphisms. The two test lenses send every target
+  position other than the tested one to the position of `1`. That position has no directions,
+  and the two test lenses agree there.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

@@ -16,7 +16,7 @@ public import PolyFun.Interaction.Open.Indist
 grades in `ℝ≥0∞`) as an `Indist T ℝ≥0∞`. Its closure classes come from the composition
 theorems of `EmulatesObs`:
 
-* `IsMapClosed` under `OpenTheory.TestFactorization T Ω`;
+* `IsMapClosed` under `OpenTheory.HasUnit T` and `OpenTheory.TestFactorization T Ω`;
 * `IsParClosed` in a monoidal theory under `TestFactorization`;
 * `IsWireClosed` in a traced theory under `TestFactorization`.
 
@@ -24,6 +24,13 @@ Every theorem stated over `Indist` then applies to test-boundary emulation. In p
 converter theorems of `PolyFun.Interaction.Open.Converter` (the dummy-adversary step,
 transitivity with grades adding, and composition along the honest boundary) hold for it at a
 grade `ε : ℝ≥0∞`.
+
+## Main definitions
+
+* `Interaction.Open.Indist.ofEmulatesObs`: test-boundary emulation as an `Indist T ℝ≥0∞`.
+* `Interaction.Open.Indist.isMapClosed_ofEmulatesObs`,
+  `Interaction.Open.Indist.isParClosed_ofEmulatesObs` and
+  `Interaction.Open.Indist.isWireClosed_ofEmulatesObs`: its three closure instances.
 -/
 
 public section

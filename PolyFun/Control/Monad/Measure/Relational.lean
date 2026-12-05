@@ -8,6 +8,7 @@ module
 
 public import PolyFun.Control.Monad.Measure.EvalDistEq
 public import ToCslib.MeasureTheory.Measure.Coupling
+import Mathlib.MeasureTheory.Measure.Sub
 
 /-!
 # Measure-theoretic relational program logic
@@ -23,8 +24,6 @@ requires equal successful-output masses, and for `True` this condition suffices
 supremum of the lower integrals of a reward over all couplings. When the masses differ there
 are no couplings, so this supremum is zero for every reward.
 
-## Equality couplings
-
 An almost-sure equality under a coupling makes its marginals equal in the chosen measurable
 space (`ExpectationWP.CouplingPost.eq`). For lawful semantics, proving this in the discrete
 structure gives equality in distribution (`EvalDistEq.of_coupling`, `EvalDistEq.of_relWP_eq`).
@@ -33,8 +32,49 @@ when the diagonal is measurable (`EvalDistEq.relWP_eq`), or when singletons are 
 the common law concentrates on a countable set (`EvalDistEq.relWP_eq_of_ae_mem_countable`).
 
 The sequential rules are in `PolyFun.Control.Monad.Measure.Relational.Bind`.
-`ExpectationWP.couplingAlgebra` gives the abstract `MAlgRelOrdered.RelWP` the coupling
-interpretation for monads with lawful, countably concentrated semantics.
+`ExpectationWP.couplingAlgebra`, in `PolyFun.Control.Monad.Measure.Relational.Algebra`, gives the
+abstract `MAlgRelOrdered.RelWP` the coupling interpretation for monads with lawful, countably
+concentrated semantics.
+
+A coupling also bounds events. Take measurable sets `s` and `u` on the left and `t` on the
+right. If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then the left mass of
+`s` is at most the right mass of `t` plus the left mass of `u`. If instead every related pair
+with `b ∈ t` has `a ∈ s` or `a ∈ u`, then the right mass of `t` is at most the left mass of `s`
+plus the left mass of `u`. In both bounds the error term `u` is on the left.
+
+Three constructors build couplings. `ExpectationWP.CouplingPost.and_of_ae_left` adds to a
+postcondition a left predicate that holds almost everywhere. `ExpectationWP.relWP_of_joint`
+reads a computation of pairs whose marginal laws are the two given laws as a coupling.
+`ExpectationWP.couplingPost_of_map_restrict_le` builds a coupling from domination: given a
+measurable event `G` and a measurable map `g` with `(μ.restrict G).map g ≤ ν` and equal finite
+masses, the coupling relates every `a ∈ G` to `g a` almost surely.
+
+## Main definitions
+
+* `ExpectationWP.CouplingPost`: some coupling of two measures satisfies a relation almost
+  everywhere.
+* `ExpectationWP.RelWP`: `CouplingPost` for the successful-output measures of two computations.
+* `ExpectationWP.eRelWP`: the supremum, over couplings of the two output measures, of the lower
+  integral of a reward.
+
+## Main statements
+
+* `ExpectationWP.relWP_true_iff`: the always-true relation has a coupling exactly when the
+  two successful-output measures have the same total mass.
+* `ExpectationWP.CouplingPost.eq`: a coupling concentrated on the diagonal has equal marginals.
+* `EvalDistEq.of_relWP_eq`: under lawful semantics, an equality coupling in the discrete
+  structure gives equality in distribution.
+* `EvalDistEq.relWP_eq`: under lawful semantics, equality in distribution gives an equality
+  coupling when the diagonal is measurable.
+* `ExpectationWP.CouplingPost.apply_le_add`: the event bound `μ s ≤ ν t + μ u`.
+* `ExpectationWP.CouplingPost.apply_right_le_add`: the event bound `ν t ≤ μ s + μ u`.
+* `ExpectationWP.couplingPost_dirac_right_iff`: for a predicate `p` on the left that defines a
+  measurable set, a measure is coupled with a Dirac measure under `p` exactly when it has mass
+  one and satisfies `p` almost everywhere.
+* `ExpectationWP.couplingPost_of_map_restrict_le`: a coupling from domination of the restricted
+  pushforward.
+* `ExpectationWP.relWP_of_joint`: a computation of pairs with the given marginal laws gives a
+  coupling.
 -/
 
 @[expose] public section
@@ -251,6 +291,67 @@ theorem relWP_true_iff {m₁ : Type u → Type w₁} {m₂ : Type v → Type w�
     RelWP mx my (fun _ _ ↦ True) ↔ evalDist mx Set.univ = evalDist my Set.univ :=
   couplingPost_true_iff
 
+/-! ## Coupling constructors -/
+
+/-- A coupling postcondition can be strengthened by a predicate that holds almost everywhere on
+the left side. The predicate need not be measurable. -/
+theorem CouplingPost.and_of_ae_left {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    {p : α → Prop} (h : CouplingPost μ ν R) (hp : ∀ᵐ a ∂μ, p a) :
+    CouplingPost μ ν (fun a b => p a ∧ R a b) := by
+  obtain ⟨c, hc⟩ := h
+  have hfst : ∀ᵐ z ∂c.joint, p z.1 := by
+    apply ae_of_ae_map measurable_fst.aemeasurable
+    rw [show c.joint.map Prod.fst = μ from c.isCoupling.fst_eq]
+    exact hp
+  exact ⟨c, hfst.and hc⟩
+
+/-- **Coupling from domination.** Let `G` be a measurable event of the left side and `g` a
+measurable map. Suppose that the image of `μ` restricted to `G` under `g` is at most `ν`. Suppose
+also that `μ` and `ν` have the same finite total mass. Then some coupling relates every `a ∈ G` to
+`g a` almost surely. -/
+theorem couplingPost_of_map_restrict_le [MeasurableEq β] {μ : Measure α} {ν : Measure β}
+    [IsFiniteMeasure ν] {G : Set α} (hG : MeasurableSet G) {g : α → β} (hg : Measurable g)
+    (hle : (μ.restrict G).map g ≤ ν) (hmass : μ Set.univ = ν Set.univ) :
+    CouplingPost μ ν (fun a b => a ∈ G → b = g a) := by
+  have : IsFiniteMeasure μ := ⟨by rw [hmass]; exact measure_lt_top ν _⟩
+  have : IsFiniteMeasure ((μ.restrict G).map g) := isFiniteMeasure_of_le ν hle
+  have : IsFiniteMeasure (ν - (μ.restrict G).map g) := isFiniteMeasure_of_le ν Measure.sub_le
+  have hmass' : (μ.restrict Gᶜ) Set.univ = (ν - (μ.restrict G).map g) Set.univ := by
+    rw [Measure.restrict_apply_univ, Measure.sub_apply MeasurableSet.univ hle,
+      measure_compl hG (measure_ne_top μ G), hmass, Measure.map_apply hg MeasurableSet.univ,
+      Set.preimage_univ, Measure.restrict_apply_univ]
+  have h₁ := Measure.IsCoupling.graph (μ.restrict G) hg
+  have h₂ := Measure.IsCoupling.smul_prod (μ.restrict Gᶜ) (ν - (μ.restrict G).map g) hmass'
+  have hS : MeasurableSet {z : α × β | z.1 ∈ G → z.2 = g z.1} :=
+    (hG.preimage measurable_fst).compl.union
+      (measurableSet_eq_fun measurable_snd (hg.comp measurable_fst)) |>.congr
+      (by ext z; simp [imp_iff_not_or])
+  refine ⟨⟨(μ.restrict G).map (fun a => (a, g a)) + ((μ.restrict Gᶜ) Set.univ)⁻¹ •
+    (μ.restrict Gᶜ).prod (ν - (μ.restrict G).map g), ⟨?_, ?_⟩⟩, ?_⟩
+  · rw [Measure.fst_add, h₁.fst_eq, h₂.fst_eq, Measure.restrict_add_restrict_compl hG]
+  · rw [Measure.snd_add, h₁.snd_eq, h₂.snd_eq, add_comm, Measure.sub_add_cancel_of_le hle]
+  · refine ae_add_measure_iff.2 ⟨?_, ?_⟩
+    · exact (ae_map_iff (measurable_id.prodMk hg).aemeasurable hS).2
+        (Filter.Eventually.of_forall fun _ _ => rfl)
+    · filter_upwards [h₂.ae_mem_prod hG.compl MeasurableSet.univ (ae_restrict_mem hG.compl)
+        (Filter.Eventually.of_forall fun _ => Set.mem_univ _)] with z hz hzG
+      exact absurd hzG hz.1
+
+/-- **Coupling from a joint computation.** Suppose that a computation of pairs has the law of `mx`
+in its first component and the law of `my` in its second. Suppose also that its pairs satisfy
+`R` almost surely. Then `mx` and `my` are related by `R`. The map `<$>` puts both output types in
+one universe. -/
+theorem relWP_of_joint {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+    {m₁ : Type u → Type w₁} {m₂ : Type u → Type w₂} {m₃ : Type u → Type w}
+    [EvalDistSemantics m₁] [EvalDistSemantics m₂] [Monad m₃] [LawfulMonad m₃]
+    [EvalDistSemantics m₃] [LawfulEvalDistSemantics m₃] {mx : m₁ α} {my : m₂ β}
+    {R : α → β → Prop} (mj : m₃ (α × β)) (h₁ : evalDist (Prod.fst <$> mj) = evalDist mx)
+    (h₂ : evalDist (Prod.snd <$> mj) = evalDist my) (hR : ∀ᵐ z ∂evalDist mj, R z.1 z.2) :
+    RelWP mx my R := by
+  refine ⟨⟨evalDist mj, ⟨?_, ?_⟩⟩, hR⟩
+  · rw [Measure.fst, ← evalDist_map mj measurable_fst, h₁]
+  · rw [Measure.snd, ← evalDist_map mj measurable_snd, h₂]
+
 variable {γ : Type w} {δ : Type x} [MeasurableSpace γ] [MeasurableSpace δ]
 
 /-- Measurable maps of both sides transport a coupling, provided the target relation is
@@ -295,6 +396,63 @@ theorem RelWP.evalDist_eq {m₁ : Type u → Type w₁} {m₂ : Type u → Type 
     [EvalDistSemantics m₁] [EvalDistSemantics m₂] {mx : m₁ α} {my : m₂ α}
     (h : RelWP mx my (· = ·)) : evalDist mx = evalDist my :=
   CouplingPost.eq h
+
+/-! ## Event bounds and Dirac marginals -/
+
+/-- Let `s` and `u` be events of the left side, with `u` exceptional, and let `t` be an event of
+the right side. Suppose that every related pair with `a ∈ s` has `b ∈ t` or `a ∈ u`.
+Then, under a coupling, `s` has at most the mass of `t` plus the mass of `u`. -/
+theorem CouplingPost.apply_le_add {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) (hu : MeasurableSet u)
+    (hR : ∀ a b, R a b → a ∈ s → b ∈ t ∨ a ∈ u) : μ s ≤ ν t + μ u := by
+  obtain ⟨c, hc⟩ := h
+  have hle : c.joint (Prod.fst ⁻¹' s) ≤ c.joint (Prod.snd ⁻¹' t ∪ Prod.fst ⁻¹' u) :=
+    measure_mono_ae (hc.mono fun z hz hzs => hR z.1 z.2 hz hzs)
+  calc μ s = c.joint (Prod.fst ⁻¹' s) := by
+        rw [← Measure.fst_apply hs, c.isCoupling.fst_eq]
+    _ ≤ c.joint (Prod.snd ⁻¹' t) + c.joint (Prod.fst ⁻¹' u) :=
+        hle.trans (measure_union_le _ _)
+    _ = ν t + μ u := by
+        rw [← Measure.snd_apply ht, ← Measure.fst_apply hu, c.isCoupling.snd_eq,
+          c.isCoupling.fst_eq]
+
+/-- Let `t` be an event of the right side, and let `s` and `u` be events of the left side, with
+`u` exceptional. Suppose that every related pair with `b ∈ t` has `a ∈ s` or `a ∈ u`.
+Then, under a coupling, `t` has at most the mass of `s` plus the mass of `u`. -/
+theorem CouplingPost.apply_right_le_add {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
+    (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) (hu : MeasurableSet u)
+    (hR : ∀ a b, R a b → b ∈ t → a ∈ s ∨ a ∈ u) : ν t ≤ μ s + μ u := by
+  obtain ⟨c, hc⟩ := h
+  have hle : c.joint (Prod.snd ⁻¹' t) ≤ c.joint (Prod.fst ⁻¹' s ∪ Prod.fst ⁻¹' u) :=
+    measure_mono_ae (hc.mono fun z hz hzt => hR z.1 z.2 hz hzt)
+  calc ν t = c.joint (Prod.snd ⁻¹' t) := by
+        rw [← Measure.snd_apply ht, c.isCoupling.snd_eq]
+    _ ≤ c.joint (Prod.fst ⁻¹' s) + c.joint (Prod.fst ⁻¹' u) :=
+        hle.trans (measure_union_le _ _)
+    _ = μ s + μ u := by
+        rw [← Measure.fst_apply hs, ← Measure.fst_apply hu, c.isCoupling.fst_eq]
+
+/-- Consider a relation that reads only the left side. A measure is coupled with a Dirac measure
+under this relation exactly when it has mass one and the predicate holds almost everywhere. -/
+theorem couplingPost_dirac_right_iff {μ : Measure α} {b : β} {p : α → Prop}
+    (hp : MeasurableSet {a | p a}) :
+    CouplingPost μ (Measure.dirac b) (fun a _ => p a) ↔ μ Set.univ = 1 ∧ ∀ᵐ a ∂μ, p a := by
+  constructor
+  · rintro ⟨c, hc⟩
+    refine ⟨by simpa using c.isCoupling.apply_univ_eq, ?_⟩
+    have hfst : ∀ᵐ a ∂c.joint.fst, p a := by
+      rw [Measure.fst]
+      exact (ae_map_iff measurable_fst.aemeasurable hp).2 hc
+    rwa [c.isCoupling.fst_eq] at hfst
+  · rintro ⟨hμ, hae⟩
+    have : IsFiniteMeasure μ := ⟨by simp [hμ]⟩
+    have huniv : μ Set.univ = (Measure.dirac b) Set.univ := by simp [hμ]
+    refine ⟨⟨_, Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv⟩, ?_⟩
+    exact ((Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv).ae_mem_prod hp
+      MeasurableSet.univ hae (Filter.Eventually.of_forall fun _ => Set.mem_univ _)).mono
+      fun _ hz => hz.1
 
 end ExpectationWP
 

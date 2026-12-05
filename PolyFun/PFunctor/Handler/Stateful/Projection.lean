@@ -33,6 +33,20 @@ only a lawful monad.
 `run_fixSnd_of_snd_invariant` handles a read-only parameter in the second component. Here the
 state map sends `s` to `(s, t₀)`. The caller can restore the full final state because each
 possible successor of a state with second component `t₀` still has second component `t₀`.
+
+## Main definitions
+
+* `PFunctor.Handler.Stateful.IsProjection`: a state map projects one stateful handler onto
+  another on the states that satisfy an invariant.
+
+## Main statements
+
+* `PFunctor.Handler.Stateful.IsProjection.run_eq`: from an invariant state, projecting a run
+  gives the base run from the projected state.
+* `PFunctor.Handler.Stateful.IsProjection.fst_map_run_eq`: dropping the final states of those
+  two runs gives equal computations in the base monad.
+* `PFunctor.Handler.Stateful.run_fixSnd_of_snd_invariant`: when every possible successor keeps
+  a fixed second component, restoring it after a run of `fixSnd` gives the full run.
 -/
 
 public section

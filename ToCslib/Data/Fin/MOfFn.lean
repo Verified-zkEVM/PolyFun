@@ -19,6 +19,15 @@ hold by `rfl` for importers.
 
 The result is a chain of `Fin.cons`. The compiler simplifications from `ToCslib.Data.Fin.Cases`
 let a lookup follow `i.val` tails to retrieve the value collected at index `i`.
+
+## Main definitions
+
+* `Fin.mOfFn`: run a `Fin n`-indexed family of monadic computations in index order.
+
+## Main statements
+
+* `Fin.mOfFn_succ`: the successor equation, which runs `f 0` first.
+* `Fin.mOfFn_pure`: sequencing pure computations returns their values.
 -/
 
 public section

@@ -19,8 +19,14 @@ public import PolyFun.Interaction.TwoParty.Role
 /-!
 # Swapping roles
 
-Involutivity of `Role.swap`, compatibility with `RoleDecoration.map`, and interaction with
-appended role decorations.
+Swapping a role decoration twice gives back the original decoration
+(`RoleDecoration.swap_swap`), and swapping commutes with appending role decorations
+(`RoleDecoration.swap_append`).
+
+## Main statements
+
+* `Interaction.TwoParty.RoleDecoration.swap_swap`: swapping roles twice is the identity.
+* `Interaction.TwoParty.RoleDecoration.swap_append`: swapping roles commutes with `append`.
 -/
 
 public section
@@ -37,6 +43,7 @@ attribute [local implicit_reducible] PFunctor.FreeM.bind PFunctor.FreeM.map
 
 open TwoParty
 
+/-- Swapping every role of a role decoration twice gives back the original decoration. -/
 @[simp, grind =]
 theorem RoleDecoration.swap_swap : (spec : TypeTree) → (roles : RoleDecoration spec) →
     roles.swap.swap = roles := by

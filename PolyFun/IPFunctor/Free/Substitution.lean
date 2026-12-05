@@ -11,10 +11,23 @@ public import PolyFun.IPFunctor.Free.Lens
 /-!
 # Substituting indexed commands by free trees
 
-`CommandSubstitution P Q` assigns a tree over `Q` to each shape of `P`. Each leaf
-returns a response together with its source-state equality. `IFreeM.substitute`
-extends this assignment using `IFreeM.fold` and `IFreeM.bind`, keeping the original
-leaves and attaching the translated continuation at each returned response.
+`CommandSubstitution P Q` assigns a tree over `Q` to each shape of `P`: it implements each
+command of `P` as a program over `Q`. Each leaf returns a response together with its
+source-state equality. `IFreeM.substitute` extends this assignment using `IFreeM.fold` and
+`IFreeM.bind`, keeping the original leaves and attaching the translated continuation at each
+returned response.
+
+## Main definitions
+
+* `IPFunctor.CommandSubstitution`: a tree over `Q` for each command of `P`.
+* `IPFunctor.Lens.toSubstitution`: the single-node substitution of an indexed lens.
+* `IPFunctor.IFreeM.substitute`: replace each command of a tree by its assigned tree.
+
+## Main statements
+
+* `IPFunctor.IFreeM.substitute_bind`: substitution preserves sequencing.
+* `IPFunctor.IFreeM.substitute_toSubstitution`: substituting the trees of a lens is transport
+  along the lens (`IPFunctor.IFreeM.mapLens`).
 -/
 
 public section

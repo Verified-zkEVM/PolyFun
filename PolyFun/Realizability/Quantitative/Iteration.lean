@@ -23,7 +23,21 @@ exponential. The size-growth premise controls every intermediate invocation. An 
 also needs its own bound in the encoded loop input; binary encoding alone does not supply it.
 
 This module constructs polynomial certificates for supplied executable loop code. A backend must
-implement that code and prove its cost comparison; semantic function iteration supplies neither.
+implement that code and prove its cost comparison. Semantic function iteration supplies neither.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.IterationCode`: one backend code that iterates a step a given
+  number of times, with its cost charged against the executed steps and an explicit overhead.
+* `PFunctor.QuantitativeStepClass.IterationCode.PolynomialBounds`: polynomial bounds on the
+  iteration count, the initial state size, the step's size growth and the loop overhead.
+* `PFunctor.QuantitativeStepClass.IterationCode.polyRealizer`: the polynomial realizer of the
+  iterated function built from these bounds.
+
+## Main statements
+
+* `PFunctor.QuantitativeStepClass.IterationCode.size_iterate_le`: an additive bound on one step's
+  size growth bounds the size of every iterate.
 -/
 
 public section

@@ -13,9 +13,15 @@ public import PolyFun.PFunctor.Handler
 # Indexed coproducts of displayed handlers
 
 The base `PFunctor.Handler.sigma` operation combines an indexed family of
-monadic handlers. This file lifts that operation to displayed handler witnesses
-over `Display.sigma`. These are the multi-input composition primitives used by
-`PFunctor.Wiring`.
+monadic handlers. This file lifts that operation to displayed handlers over
+`Display.sigma`, and gives the displayed handler of each coproduct injection. Together they
+compose displayed handlers with several inputs.
+
+## Main definitions
+
+* `PFunctor.Display.Handler.sigma`: one displayed handler out of `Display.sigma S`, from a
+  displayed handler out of each `S i`.
+* `PFunctor.Display.Handler.sigmaInj`: the displayed handler of the injection of summand `i`.
 -/
 
 @[expose] public section
@@ -49,7 +55,9 @@ theorem sigma_apply {I : Type uI} {P : I → PFunctor.{uA, uB}}
     sigma S T df (PFunctor.sigma.mk i a) c = df i a c :=
   rfl
 
-/-- The displayed handler for one coproduct injection. -/
+/-- The displayed handler for the injection of summand `i`. Over the base handler that sends
+`a` to the single operation `PFunctor.sigma.mk i a`, it is the identity displayed handler of
+`Display.sigma S` at that operation. -/
 def sigmaInj {I : Type uI} {P : I → PFunctor.{uA, uB}}
     (S : (i : I) → Display.{uA, uB, uC, uD} (P i)) (i : I) :
     Display.Handler (S i) (Display.sigma S)
