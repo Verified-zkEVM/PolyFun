@@ -11,24 +11,34 @@ public import PolyFun.Interaction.Basic.Decoration
 /-!
 # Monadic samplers on interaction type trees
 
-A `TypeTree.Sampler m spec` equips every node of a protocol tree `spec : TypeTree.{w}`
-with an `m`-computation producing that node's move. Structurally it is a
-`PFunctor.FreeM.Displayed.Decoration` whose per-node context is `fun X => m X`, so the full
-`Decoration` API (map, map_id, map_comp, …) applies unchanged.
+A sampler for a protocol tree `spec : TypeTree.{w}` gives, at every node with move space `X`, a
+computation `m X` that produces the move at that node. Running a sampler (`samplePath`) samples a
+complete path of the tree in the monad `m`: the move sampled at a node selects the subtree to
+sample next. Structurally a `TypeTree.Sampler m spec` is a decoration whose node context is
+`fun X => m X`. The decoration API (`map`, `map_id`, `map_comp` and so on) therefore applies
+unchanged.
 
-This file defines the `Sampler` abbreviation, the universal `samplePath`
-routine that threads a sampler through a type tree to produce a full path,
-and `Sampler.interleave`, which is the sampling counterpart of
-`ProcessOver.interleave`: combine a scheduler sampler (`m (ULift Bool)`)
-with two branch samplers into a sampler for the binary-choice interleaving
-tree. The latter is the structural ingredient that lets `openTheory m`'s
-`par`, `wire`, and `plug` operations thread per-node samplers compositionally.
+`Sampler.interleave` is the sampling counterpart of
+`Interaction.Concurrent.ProcessOver.interleave`. It combines a scheduler sampler
+(`m (ULift Bool)`) with two branch samplers into a sampler for the binary-choice interleaving
+tree. The `par`, `wire` and `plug` operations of `Interaction.Open.openTheory` use it to combine
+per-node samplers.
 
-Everything here is monad-generic and universe-polymorphic: the intermediate
-monad is `m : Type w → Type w'`, the tree lives at the move universe `TypeTree.{w}`,
-and the sampler's decoration values live at `Type w'`. Probability-monad-specific
-constructions (e.g., `Sampler.uniform` over a `TypeTree.Fintype` ornament) live in
-the runtime layer where `ProbComp` is in scope.
+Everything here is generic in the monad and universe-polymorphic: the monad is
+`m : Type w → Type w'`, the tree lives in `TypeTree.{w}`, and the sampler's decoration values live
+in `Type w'`.
+
+## Main definitions
+
+* `Interaction.TypeTree.Sampler`: a computation in `m` for the move at every node of a tree.
+* `Interaction.TypeTree.samplePath`: run a sampler to produce a complete path in `m`.
+* `Interaction.TypeTree.Sampler.interleave`: the sampler for the binary-choice interleaving of
+  two trees, from a scheduler sampler and two branch samplers.
+
+## Main statements
+
+* `Interaction.TypeTree.samplePath_done`, `Interaction.TypeTree.samplePath_node`: the equations of
+  `samplePath` at a leaf and at a node.
 -/
 
 public section
@@ -49,13 +59,7 @@ the move type of that node, and the functorial `Decoration.map` /
 `Decoration.map_id` / `Decoration.map_comp` API applies immediately.
 
 The intermediate monad `m : Type w → Type w'` carries the execution
-effects. Typical choices:
-* `ProbComp : Type → Type` for coin-flip-only protocols.
-* `OracleComp (unifSpec + roSpec) : Type → Type` for protocols with
-  shared random oracle access, where samplers can issue oracle queries
-  via `query`.
-* `OptionT ProbComp : Type → Type` for observation-style semantics that
-  need to inject failure mass.
+effects, for example a probability monad for randomized protocols.
 -/
 abbrev Sampler (m : Type w → Type w') (spec : TypeTree.{w}) : Type (max w w') :=
   Decoration (fun X => m X) spec
@@ -106,6 +110,14 @@ theorem samplePath_node {m : Type w → Type w'} [Monad m]
       let x ← sampler
       let tr ← samplePath (rest x) (samplerRest x)
       return ⟨x, tr⟩ := by
+  rfl
+
+/-- A deterministic sampler plays its move at a node and continues below that move. -/
+theorem samplePath_id_node {X : Type w} (rest : X → TypeTree.{w}) (x : X)
+    (samplerRest : ∀ x, Sampler Id (rest x)) :
+    Id.run (samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
+      ⟨x, Id.run (samplePath (rest x) (samplerRest x))⟩ := by
+  rw [samplePath_node]
   rfl
 
 /--

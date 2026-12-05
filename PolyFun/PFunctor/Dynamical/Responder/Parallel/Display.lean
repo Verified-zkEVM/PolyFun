@@ -13,9 +13,20 @@ public import PolyFun.PFunctor.Dynamical.Responder.Parallel
 /-!
 # Displayed parallel responders
 
-This module proves closure of proof-relevant responder coalgebras under the
-separable parallel display.  The ordinary responder operation remains in the
-display-independent sibling module.
+A proof-relevant responder coalgebra over a display `S` carries a witness family over the
+responder's states. For each state witness, query, and precondition witness, it supplies the
+next state's witness. See `PolyFun/PFunctor/Dynamical/Responder/Display.lean`. This file gives
+closure under the coproduct display `Display.sum` and the separable parallel display
+`Display.parallelSum`. The combined witness of a product state is the pair of the component
+witnesses. The responder operations `Responder.sum` and `Responder.parallel` themselves are
+defined without displays in `PolyFun/PFunctor/Dynamical/Responder/Parallel.lean`.
+
+## Main definitions
+
+* `PFunctor.Responder.sumCoalgebra`: the displayed coalgebra of `Responder.sum`. The selected
+  component advances, and the other component and its witness stay unchanged.
+* `PFunctor.Responder.parallelCoalgebra`: the displayed coalgebra of `Responder.parallel` over
+  `Display.parallelSum`. A joint query advances both components and both witnesses.
 -/
 
 @[expose] public section

@@ -12,11 +12,27 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Explicit exceptional answers
 
-`P.withExcept ε` preserves operation names and lets every answer be a core
-`Except ε` value. `FreeM.withExcept` aborts on the first exceptional answer.
-It is a fold over ordinary polynomial syntax, and its interpretation is exactly
-the existing `ExceptT` interpretation. The syntax supports independent error,
-answer and result universes; the transformer bridge aligns its monad universes.
+`P.withExcept ε` is the interface `P` with the same operations, where every answer is a value of
+`Except ε`: an error of type `ε` or an ordinary answer of `P`. `PFunctor.FreeM.withExcept`
+adapts a program over `P` to this interface. The adapted program stops at the first error answer
+and returns that error. `PFunctor.FreeM.withExcept` is a fold over the program, and interpreting
+the adapted program gives exactly the interpretation of the original program in `ExceptT`
+(`PFunctor.FreeM.liftM_withExcept`). The definitions allow independent universes for errors,
+answers and results. The comparison with `ExceptT` puts all three in the universe of the monad's
+argument.
+
+## Main definitions
+
+- `PFunctor.withExcept`: the interface whose answers may be errors.
+- `PFunctor.FreeM.withExcept`: adapt a program to error answers, returning its first error.
+- `PFunctor.Handler.exceptAnswers`: turn a handler in `ExceptT ε m` into a handler in `m` whose
+  answers carry the errors.
+
+## Main statements
+
+- `PFunctor.FreeM.withExcept_bind`: adapting a bind continues only after an ordinary result.
+- `PFunctor.FreeM.liftM_withExcept`: interpreting the adapted program is running the `ExceptT`
+  interpretation of the original program.
 -/
 
 public section
@@ -25,7 +41,8 @@ universe uA uB uε uα uβ u v
 
 namespace PFunctor
 
-/-- The same dependent operations with explicit exceptional answers. -/
+/-- The interface `P` with the same operations, where an answer at `a` is a value of
+`Except ε (P.B a)`: an error of type `ε` or an ordinary answer of `P`. -/
 @[expose, reducible] def withExcept (P : PFunctor.{uA, uB}) (ε : Type uε) :
     PFunctor.{uA, max uε uB} where
   A := P.A
@@ -85,9 +102,11 @@ namespace Handler
 
 variable {P : PFunctor.{uA, u}} {ε : Type u} {m : Type u → Type v}
 
-/-- Expose the core exception transformer's result as the interface's answer. -/
-@[expose] def exceptAnswers (handler : Handler (ExceptT ε m) P) :
-    Handler m (P.withExcept ε) := fun a => (handler a).run
+/-- Turn a handler of `P` in `ExceptT ε m` into a handler of `P.withExcept ε` in `m`. A call runs
+the handler's computation and returns its `Except ε` result as the answer. -/
+@[expose, simps] def exceptAnswers (handler : Handler (ExceptT ε m) P) :
+    Handler m (P.withExcept ε) where
+  toFun a := (handler a).run
 
 end Handler
 
@@ -95,7 +114,8 @@ namespace FreeM
 
 variable {P : PFunctor.{uA, u}} {ε α : Type u} {m : Type u → Type v} [Monad m]
 
-/-- The explicit-answer fold agrees with exception-transformer interpretation. -/
+/-- Interpreting `withExcept program` with `handler.exceptAnswers` gives the same computation in
+`m` as running the interpretation of `program` with `handler` in `ExceptT ε m`. -/
 theorem liftM_withExcept (handler : Handler (ExceptT ε m) P) (program : FreeM P α) :
     (withExcept program).liftM handler.exceptAnswers = (program.liftM handler).run := by
   induction program with

@@ -16,8 +16,18 @@ public import ToCslib.Probability.UniformOn
 in every measurable structure on its outputs with measurable singletons, its output measure is
 Mathlib's `ProbabilityTheory.uniformOn s`. `EvalDist.IsUniform mx` is the case `s = Set.univ`.
 The predicate names no sampler, so it applies to a computation in any monad with a measure
-semantics. On a finite type the measurable structure is irrelevant, and one output measure
-suffices to establish the predicate (`EvalDist.IsUniformOn.of_evalDist_eq`).
+semantics. On a finite type every measurable structure with measurable singletons is discrete,
+so one output measure suffices to establish the predicate (`EvalDist.IsUniformOn.of_evalDist_eq`).
+
+Mathlib's `uniformOn s` has mass one on a finite nonempty set and is the zero measure when `s`
+is empty or infinite. Thus a computation with zero output measure in every space with measurable
+singletons satisfies `IsUniformOn` for any empty or infinite set. Under lawful semantics,
+`EvalDist.IsUniformOn.prFail_eq_one` gives failure probability one in these cases.
+
+## Main definitions
+
+* `EvalDist.IsUniformOn`: a computation is a uniform draw from a set.
+* `EvalDist.IsUniform`: a computation is a uniform draw from its whole output type.
 
 ## Main statements
 
@@ -28,12 +38,14 @@ Under lawful semantics:
   (`EvalDist.IsUniform.map_of_bijective`), and an injection makes it uniform on its range
   (`EvalDist.IsUniform.map_of_injective`).
 * `EvalDist.IsUniformOn.prFail_eq_zero`: a uniform draw from a finite nonempty set never fails.
-* `EvalDist.IsUniform.pair`: two independent uniform draws are a uniform draw from the product.
+* `EvalDist.IsUniform.pair`: two independent uniform draws from finite types are uniform on
+  their product.
 * `EvalDist.IsUniformOn.evalDistEq`: two uniform draws from the same set, possibly in different
   monads, are equal in distribution, and equality in distribution preserves uniformity
   (`EvalDistEq.isUniformOn_iff`).
-* `EvalDist.IsUniformOn.prEvent_eq` and `EvalDist.IsUniform.prEvent_eq`: an event of a uniform draw
-  has the probability of the fraction of outputs that satisfy it.
+* `EvalDist.IsUniformOn.prEvent_eq` gives the fraction of a finite set satisfying a decidable
+  event as its probability.
+* `EvalDist.IsUniform.prEvent_eq` gives the corresponding probability on a finite type.
 * `EvalDist.IsUniform.evalDistEq_bind_comp`: reindexing a uniform draw by a bijection does not
   change the distribution of any continuation.
 
@@ -53,9 +65,9 @@ section defs
 
 variable {m : Type u → Type v} [EvalDistSemantics m] {α : Type u}
 
-/-- The computation `mx` is a uniform draw from `s`: in every measurable structure on its outputs
-with measurable singletons, its output measure is the uniform measure on `s`. The uniform measure
-on an infinite set is zero, so a uniform draw from an infinite set always fails. -/
+/-- In every measurable space on the outputs with measurable singletons, `mx` denotes
+`uniformOn s`. This is a probability measure for finite nonempty `s` and zero for empty or
+infinite `s`. -/
 structure IsUniformOn (mx : m α) (s : Set α) : Prop where
   /-- The output measure is the uniform measure on `s` in every structure with measurable
   singletons. -/

@@ -12,22 +12,37 @@ public import PolyFun.PFunctor.Trace
 /-!
 # What a run against a supply reads
 
-`Supply.run` executes a program against a positional answer supply. `Supply.runPath` is that same
-execution retaining the typed `FreeM.Path` it selected, so a run can be compared with the
-path-indexed structures built on top of `Path` — cursors, occurrence contexts, fork views.
-`run_eq_map_runPath` says the two agree: `run` is `runPath` followed by reading off the leaf.
+`PFunctor.Supply.run` executes a program against a positional answer supply.
+`PFunctor.Supply.runPath` performs the same execution and returns the typed `FreeM.Path` it
+selected in place of the result. This lets a run be compared with structures indexed by paths, such
+as cursors, occurrence contexts and `PFunctor.FreeM.Cursor.ForkView`.
 
-The bridge those comparisons rest on is `getAt?_trace_runPath`: the answer a run took at the `n`-th
-occurrence of a position is the supply's `n`-th answer there. Positional substitution on a supply is
-therefore substitution at an occurrence of the executed trace, which is what makes `Supply.setAt` a
-rewind primitive rather than an arbitrary edit. `getAt?_trace_runPath_setAt` states exactly that,
-and `getAt?_trace_runPath_setAt_of_ne` states that every other answer the run takes is untouched —
-the same shared-prefix property that `Cursor.ForkView` gets by construction from retaining its
-occurrence context.
+The key fact is that a supply determines the trace positionally: the answer a successful run
+takes at the `n`-th occurrence of a position is the supply's `n`-th answer there. Substituting an
+answer in the supply therefore substitutes an answer at one occurrence of the executed trace. This
+makes
+`Supply.setAt` a way to rewind a run rather than an arbitrary edit. The answers at other
+occurrences stay the same. This is the shared-prefix property that `FreeM.Cursor.ForkView` gets
+by construction from keeping its occurrence context.
 
-`apply_eq_drop_occurrences` is the accounting behind all of it: a run leaves behind exactly what it
-did not read, so the supply that remains at a position is that position's list with as many answers
-dropped as the trace has events there.
+## Main definitions
+
+* `PFunctor.Supply.runPath`: run a program against a supply and keep the selected path.
+
+## Main statements
+
+* `PFunctor.Supply.run_eq_map_runPath`: `run` maps a successful path to its leaf result and
+  keeps the remaining supply.
+* `PFunctor.Supply.apply_eq_drop_occurrences`: after a successful run, the remaining supply
+  at each position is its list with one answer dropped per trace event there.
+* `PFunctor.Supply.getAt?_trace_runPath`: each reached occurrence in a successful run reads
+  the answer at the corresponding index in the supply.
+* `PFunctor.Supply.getAt?_trace_runPath_setAt`: a successful run after substitution reads the
+  replacement if it visits the edited occurrence.
+* `PFunctor.Supply.getAt?_trace_runPath_setAt_of_ne`: the edited run reads the original answer
+  at other indices it reaches at the edited position, provided the run succeeds.
+* `PFunctor.Supply.getAt?_trace_runPath_setAt_of_pos_ne`: a successful edited run reads the
+  original answer at every occurrence it reaches at other positions.
 -/
 
 @[expose] public section
@@ -120,9 +135,8 @@ theorem apply_eq_drop_occurrences : ∀ (program : FreeM P α) {s s' : Supply P}
               TraceList.occurrences_of_mul]
             simp [Ne.symm hb]
 
-/-- **The bridge to the trace.** The answer a run took at the `n`-th occurrence of a position is
-the supply's `n`-th answer there. A supply therefore *positionally* determines the trace, which is
-what lets the occurrence and cursor layers reason about it. -/
+/-- At every occurrence reached by a successful run, looking up the answer in the trace gives
+the answer from the same position and index in the supply. -/
 theorem getAt?_trace_runPath (program : FreeM P α) : ∀ (b : P.A) (n : Nat) (s s' : Supply P)
     (path : FreeM.Path program), runPath program s = some (path, s') →
       n < TraceList.occurrences b (FreeM.Path.trace program path) →
@@ -191,8 +205,8 @@ theorem length_add_occurrences {program : FreeM P α} {s s' : Supply P} {path : 
 
 variable {program : FreeM P α} {s s' : Supply P} {a : P.A} {n : Nat} {u : P.B a}
 
-/-- **Substituting the supply substitutes the trace.** If the run reaches the `n`-th occurrence of
-`a` at all, the answer it takes there is the substituted one. -/
+/-- If the run succeeds on the edited supply and reaches index `n` at position `a`, its trace
+records the substituted answer there. -/
 theorem getAt?_trace_runPath_setAt {path : FreeM.Path program}
     (h : runPath program (s.setAt a n u) = some (path, s'))
     (hocc : n < TraceList.occurrences a (FreeM.Path.trace program path)) :
@@ -202,7 +216,8 @@ theorem getAt?_trace_runPath_setAt {path : FreeM.Path program}
   have hn : n < (s a).length := lt_of_lt_of_le hocc hle
   rw [getAt?_trace_runPath program a n _ s' path h hocc, getElem?_setAt_self s a u hn]
 
-/-- Every other answer at the substituted position is untouched. -/
+/-- At each other index reached at the edited position, a successful run on the edited supply
+reads the corresponding answer from the original supply. -/
 theorem getAt?_trace_runPath_setAt_of_ne {m : Nat} (hm : m ≠ n) {path : FreeM.Path program}
     (h : runPath program (s.setAt a n u) = some (path, s'))
     (hocc : m < TraceList.occurrences a (FreeM.Path.trace program path)) :
@@ -210,7 +225,8 @@ theorem getAt?_trace_runPath_setAt_of_ne {m : Nat} (hm : m ≠ n) {path : FreeM.
   rw [getAt?_trace_runPath program a m _ s' path h hocc, setAt_apply_self,
     List.getElem?_set_ne (Ne.symm hm)]
 
-/-- And so is every answer at every other position. -/
+/-- At each occurrence reached at a different position, a successful run on the edited supply
+reads the corresponding answer from the original supply. -/
 theorem getAt?_trace_runPath_setAt_of_pos_ne {b : P.A} (hb : b ≠ a) {m : Nat}
     {path : FreeM.Path program} (h : runPath program (s.setAt a n u) = some (path, s'))
     (hocc : m < TraceList.occurrences b (FreeM.Path.trace program path)) :

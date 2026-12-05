@@ -50,6 +50,7 @@ boundary. Imports flow downward and must remain acyclic.
 | `PolyFun/Control/` | Monad/comonad/coalgebra infrastructure, LTS and program-logic kernel |
 | `PolyFun/Realizability/` | Represented types, admissible state machines, representation invariance and quantitative resource certificates |
 | `PolyFun/Complexity/`, `PolyFun/Logic/` | Generic resource-bound syntax and small logic helpers |
+| `PolyFun/Lint/` | Environment linters that enforce the library's API conventions |
 | `ToCslib/` | Lowest production layer: upstream staging for free-monad, loop, order, bitvector and polynomial lemmas |
 | `ComplexityBackends/` | Optional concrete complexity backends, one subdirectory per machine model (`CslibSingleTape/`), outside the generic umbrella |
 | `Examples/` | Tutorials and the Parliament case study, target `PolyFunExamples` |
@@ -113,7 +114,7 @@ not repeat that option per file. Lean, Mathlib and CSLib versions stay in sync.
 
 Do not add `sorry`, `admit`, or non-standard axioms to finished work. Use `stop`
 only when explicitly preserving partial proof work during a refactor. The axiom
-baseline must stay empty, and update mode refuses to record taint.
+sweep has no baseline or allowlist.
 
 Do not disable linters to suppress errors, locally or globally. The narrow
 exception is declaration-scoped `set_option linter.checkUnivs false in` for
@@ -153,7 +154,9 @@ files. Do not add separate AI attribution. Follow the exact policy and header
 in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Docstrings describe current definitions, assumptions and live sibling APIs.
-Avoid removed names, change history and reactive wording. Use Mathlib-style
+Avoid removed names, change history and reactive wording. The
+[docstring guide](docs/development/docstrings.md) says what module and declaration docstrings
+contain and how to keep them true. Use Mathlib-style
 `/-! ## Title -/` section comments, never ASCII banners. Cite public papers
 through [REFERENCES.md](REFERENCES.md). Call the proof assistant Rocq, and keep
 "Coq" only inside a cited title. Its library keeps the name InteractionTrees and

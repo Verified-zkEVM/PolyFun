@@ -13,21 +13,35 @@ public import PolyFun.PFunctor.PatternRunsOnMatter.Applications
 /-!
 # Displayed execution as evaluated pattern running on matter
 
-This file identifies the responder semantics used by polynomial displays with
-the existing Pattern-Runs-on-Matter action.  A free handler is first encoded
-as a lens into `FreeP`; its finite program runs against the responder system;
-the synchronized nodes are evaluated through the internal hom; and the
-resulting `FreeP y` tree is collapsed along its unique path.
+This file identifies the responder semantics of polynomial displays with the
+pattern-runs-on-matter action. To reindex a responder, encode the free handler as a lens into
+`FreeP`. Run its program against the responder and evaluate the synchronized nodes through the
+internal hom. Collapse the resulting `FreeP y` tree along its unique path.
 
-The evaluation step is essential.  Raw `FreeP.runOnSystem` only constructs
-the Xi synchronization tree and retains paired pattern/matter nodes.  The
-comparison below therefore uses `FreeP.runAgainstSystem`, which composes that
-action with `FreeP.evaluation`.
+The evaluation step is essential. Raw `FreeP.runOnSystem` only builds the synchronization tree,
+whose nodes pair a pattern node with a matter node. The comparison below therefore uses
+`FreeP.runAgainstSystem`, which composes that action with `FreeP.evaluation`.
 
-For proof-relevant displays, the same equality transports the evidence
-produced by `Responder.runFreeDisplayed`.  This does not identify displayed
-witnesses by proof irrelevance: it changes only their ordinary execution
-index and retains the complete `Type`-valued evidence.
+For proof-relevant displays, the same equality transports the evidence produced by
+`Responder.runFreeDisplayed`. This does not identify displayed witnesses by proof irrelevance. It
+changes only their ordinary execution index and keeps the complete `Type`-valued evidence.
+
+## Main definitions
+
+* `PFunctor.Responder.runAgainstProgramObj`: the evaluated result of running one free program
+  against a responder state.
+* `PFunctor.Responder.runAgainstResult`: its returned value and reached responder state.
+* `PFunctor.Responder.reindexViaRunAgainst`: responder reindexing rebuilt from pattern running.
+* `PFunctor.Responder.runAgainstDisplayed`: displayed execution evidence transported to the
+  evaluated result.
+
+## Main statements
+
+* `PFunctor.Responder.runAgainstResult_eq_runFree`: the evaluated result is `Responder.runFree`.
+* `PFunctor.Responder.reindexViaRunAgainst_eq_reindex`: the rebuilt reindexing is
+  `Responder.reindex`.
+* `PFunctor.Responder.runAgainstDisplayed_eq_reindexCoalgebra`: a displayed reindexing step is
+  the transported evidence.
 -/
 
 @[expose] public section
@@ -131,8 +145,8 @@ def reindexViaRunAgainst
         ((Handler.toFreeLens f ⊗ₗ Lens.id (selfMonomial State)) ∘ₗ
           (Lens.Equiv.tensorComm (selfMonomial State) P).toLens)))
 
-/-- The categorical Pattern-Runs-on-Matter reconstruction is the existing
-contravariant responder reindexing operation. -/
+/-- The categorical Pattern-Runs-on-Matter reconstruction is the contravariant responder
+reindexing operation `Responder.reindex`. -/
 theorem reindexViaRunAgainst_eq_reindex
     {P Q : PFunctor.{uA, uB}}
     (f : Handler (FreeM Q) P) (R : Responder State Q) :
@@ -210,8 +224,8 @@ theorem runAgainstDisplayed_eq_runFreeDisplayed
 
 /-- A displayed reindexing step is the evidence produced by
 `runFreeDisplayed`, transported along the ordinary equality with evaluated
-Pattern Runs on Matter.  This does not construct a separate displayed Xi
-action: it retains both the answer-dependent postcondition and the
+Pattern Runs on Matter.  This does not construct a separate displayed version of the
+pattern-running action. It retains both the answer-dependent postcondition and the
 reached-state invariant while changing only their ordinary result index. -/
 theorem runAgainstDisplayed_eq_reindexCoalgebra
     (S : Display.{uA, uB, uC, uD} P)

@@ -101,6 +101,32 @@ example : wpFold (OpSpec.charge fun _ : coinP.A => (1 : ℕ∞)) flipTwo (fun _ 
   wpFold_le_wpFold_of_le (OpSpec.charge_mono _)
     (fun _ _ => add_le_add one_le_two le_rfl) flipTwo _
 
+/-! ## Laws of a fold from laws of one call
+
+These examples fail if `wpFold_add_le` stops applying to a spec that is subadditive at one call,
+or if the zero worst-case charge becomes additive, which would leave the hypothesis of
+`wpFold_add` untested. -/
+
+/-- The zero worst-case charge takes a supremum at each call. A supremum is subadditive, so the
+fold is subadditive. -/
+example (x : FreeM coinP Bool) (f g : Bool → ℕ∞) :
+    wpFold (OpSpec.charge fun _ : coinP.A => (0 : ℕ∞)) x (fun a => f a + g a) ≤
+      wpFold (OpSpec.charge fun _ => 0) x f + wpFold (OpSpec.charge fun _ => 0) x g :=
+  wpFold_add_le (OpSpec.charge_mono _) (fun _ f g => by
+    simp only [OpSpec.charge_apply, zero_add]
+    exact iSup_le fun b => add_le_add (le_iSup f b) (le_iSup g b)) x f g
+
+/-- The zero worst-case charge is not additive: on one flip the payoffs `[a]` and `[¬a]` fold to
+`1` each, while their sum, the constant `1`, folds to `1`. -/
+example :
+    wpFold (OpSpec.charge fun _ : coinP.A => (0 : ℕ∞)) (FreeM.lift (P := coinP) PUnit.unit)
+        (fun a => (if a then 1 else 0) + if a then 0 else 1) = 1 ∧
+      wpFold (OpSpec.charge fun _ : coinP.A => (0 : ℕ∞)) (FreeM.lift (P := coinP) PUnit.unit)
+          (fun a => if a then 1 else 0) +
+        wpFold (OpSpec.charge fun _ : coinP.A => (0 : ℕ∞)) (FreeM.lift (P := coinP) PUnit.unit)
+          (fun a => if a then 0 else 1) = 2 := by
+  simp [iSup_bool_eq, one_add_one_eq_two]
+
 /-- `wpFold` is CSLib's fold. -/
 example (post : Bool → Prop) :
     wpFold (OpSpec.demonic coinP) flipTwo post =
@@ -135,8 +161,8 @@ example (Φ : OpSpec coinP Prop) (x : FreeM coinP Bool) (post : Bool → ULift.{
 /-! ## Handler semantics -/
 
 /-- Interpret every query as the concrete answer `true`. -/
-def chooseTrueHandler : Handler Id coinP :=
-  fun _ => true
+def chooseTrueHandler : Handler Id coinP where
+  toFun _ := true
 
 /-- The semantic WP, core's `wp` of the interpreted program, observes the handler rather than
 quantifying over every syntactic response. -/

@@ -11,11 +11,26 @@ public import PolyFun.PFunctor.Free.Path
 /-!
 # `n`-fold append of free polynomial trees
 
-`FreeM.replicate a s n` is the non-dependent `n`-fold append of `s` with a
-constant continuation, terminating with the leaf value `a`. Together with
-the displayed-layer `Decoration.replicate` and `Decoration.Over.replicate`,
-this captures uniform iteration of a `FreeM` tree without referring to the
-protocol layer.
+`FreeM.replicate a s n` is the non-dependent `n`-fold append of `s` with a constant
+continuation, terminating with the leaf value `a`. The decorations `Decoration.replicate` and
+`Decoration.Over.replicate` repeat a decoration of `s` along it. Runtime paths through the
+replicated tree split into one runtime path per copy and join back. These constructions describe
+uniform iteration of a `FreeM` tree and depend only on the tree.
+
+## Main definitions
+
+- `PFunctor.FreeM.replicate`: the `n`-fold append of a tree with a constant continuation.
+- `PFunctor.FreeM.Displayed.Decoration.replicate`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.replicate`: repeat a decoration along the replicated
+  tree.
+- `PFunctor.FreeM.PathAlong.replicateJoin`, `PFunctor.FreeM.PathAlong.replicateSplit`: join one
+  runtime path per copy into a runtime path through the replicated tree, and split it back.
+
+## Main statements
+
+- `PFunctor.FreeM.PathAlong.replicateSplit_replicateJoin`,
+  `PFunctor.FreeM.PathAlong.replicateJoin_replicateSplit`: `replicateSplit` and `replicateJoin`
+  are inverse.
 -/
 
 @[expose] public section

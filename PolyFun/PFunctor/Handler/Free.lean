@@ -12,20 +12,39 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Identity and composition of free handlers
 
-This module equips handlers valued in a free monad with their Kleisli identity,
-and composes a free handler with a handler into any monad. The generic
-`PFunctor.Handler` definition remains independent of `FreeM`.
+A free handler `Handler (FreeM Q) P` implements each operation of `P` as a free program over `Q`.
+This file gives free handlers their Kleisli identity, and composes a free handler with a handler
+into any monad. The definition of `PFunctor.Handler`, in `PolyFun/PFunctor/Handler.lean`, does not
+depend on `FreeM`.
 
 `second.comp first` interprets each operation of `P` as a free program over `Q`
 through `first`, then runs that program through `second : Handler m Q`. With
-`m := FreeM R` this is Kleisli composition of free handlers; for a general monad
+`m := FreeM R` this is Kleisli composition of free handlers. For a general monad
 it is the precomposition that implements one interface in terms of another and
-then runs the result. `id_comp` is the left-identity law for free handlers;
+then runs the result. `id_comp` is the left-identity law for free handlers, and
 `comp_id`, `comp_assoc` and `liftM_comp` hold for any `LawfulMonad m`.
 
 `ofLens l` reads a lens as the free handler that issues one translated request. Interpreting
 through it is `FreeM.mapLens` (`liftM_ofLens`, `liftMHom_ofLens`), and composing a handler with
 it pulls the handler back along the lens (`comp_ofLens`).
+
+## Main definitions
+
+* `PFunctor.Handler.id`: the identity free handler, which issues each request unchanged.
+* `PFunctor.Handler.ofLens`: the free handler of a lens, which issues one translated request.
+* `PFunctor.Handler.comp`: run each operation's free program through a second handler.
+
+## Main statements
+
+* `PFunctor.Handler.liftM_comp`: running a program through a composite runs it through each
+  handler in turn.
+* `PFunctor.Handler.comp_assoc`: composition is associative for a lawful target monad.
+* `PFunctor.Handler.id_comp`: interpreting a free handler through the free identity preserves it.
+* `PFunctor.Handler.comp_id`: precomposing with the free identity preserves the handler.
+* `PFunctor.Handler.liftM_ofLens`: interpreting through the handler of a lens relabels along the
+  lens.
+* `PFunctor.Handler.liftM_mapLens`: interpreting a relabelled program is interpreting the
+  original through the pulled-back handler.
 -/
 
 @[expose] public section
@@ -37,14 +56,16 @@ namespace Handler
 
 /-- The identity free handler for a polynomial interface. -/
 @[implicit_reducible]
-def id (P : PFunctor.{uA, u}) : Handler (FreeM P) P :=
-  fun a => FreeM.lift a
+def id (P : PFunctor.{uA, u}) : Handler (FreeM P) P where
+  toFun a := FreeM.lift a
+
+@[simp] theorem id_apply (P : PFunctor.{uA, u}) (a : P.A) : Handler.id P a = FreeM.lift a := rfl
 
 /-- Regard a polynomial lens as the one-operation free handler that issues
 the mapped operation and translates its answer through the lens. -/
 def ofLens {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}}
-    (f : Lens P Q) : Handler (FreeM Q) P :=
-  fun a => FreeM.liftBind (f.toFunA a) fun answer =>
+    (f : Lens P Q) : Handler (FreeM Q) P where
+  toFun a := FreeM.liftBind (f.toFunA a) fun answer =>
     FreeM.pure (f.toFunB a answer)
 
 @[simp] theorem ofLens_apply
@@ -54,6 +75,7 @@ def ofLens {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}}
       FreeM.pure (f.toFunB a answer) :=
   rfl
 
+/-- The free handler of the identity lens is the identity free handler. -/
 @[simp] theorem ofLens_id (P : PFunctor.{uA, u}) :
     ofLens (Lens.id P) = id P :=
   rfl
@@ -74,8 +96,8 @@ the target monad's universes remain independent. -/
 @[implicit_reducible]
 def comp {m : Type u → Type v} [Monad m] {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u}}
     (second : Handler m Q) (first : Handler (FreeM Q) P) :
-    Handler m P :=
-  fun a => (first a).liftM second
+    Handler m P where
+  toFun a := (first a).liftM second
 
 @[simp]
 theorem comp_apply {m : Type u → Type v} [Monad m] {P : PFunctor.{uA, u}}
@@ -104,8 +126,15 @@ the lens. -/
 theorem comp_ofLens {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.{uA, u}}
     {Q : PFunctor.{uA', u}} (second : Handler m Q) (l : Lens P Q) :
     second.comp (ofLens l) = second.comapLens l := by
-  funext a
+  ext a
   exact bind_pure_comp _ _
+
+/-- Interpreting a program relabelled along a lens interprets the original program through the
+handler pulled back along the lens: `FreeM.liftM_mapLens` at a `Handler`. -/
+theorem liftM_mapLens {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.{uA, u}}
+    {Q : PFunctor.{uA', u}} (h : Handler m Q) (l : Lens P Q) {α : Type u} (x : FreeM P α) :
+    (x.mapLens l).liftM h = x.liftM (h.comapLens l) :=
+  FreeM.liftM_mapLens l h x
 
 /-- Bundled form of `liftM_ofLens`: the fold of the one-operation handler of a lens is
 `FreeM.mapLensHom`. -/
@@ -113,18 +142,20 @@ theorem liftMHom_ofLens {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}} (l : Len
     FreeM.liftMHom (ofLens l) = FreeM.mapLensHom l :=
   MonadHom.ext' fun _ x => liftM_ofLens l x
 
+/-- Composing a free handler with the identity free handler returns the handler. -/
 @[simp]
 theorem id_comp {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u}}
     (first : Handler (FreeM Q) P) :
     (id Q).comp first = first := by
-  funext a
+  ext a
   exact FreeM.liftM_lift_eq_self (first a)
 
+/-- Composing the identity free handler with a handler into a lawful monad returns the handler. -/
 @[simp]
 theorem comp_id {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.{uA, u}}
     (second : Handler m P) :
     second.comp (id P) = second := by
-  funext a
+  ext a
   exact FreeM.liftM_lift second a
 
 /-- Running a program through a composite handler runs it through `first`, then
@@ -143,7 +174,7 @@ theorem comp_assoc {m : Type u → Type v} [Monad m] [LawfulMonad m]
     (second : Handler (FreeM R) Q)
     (first : Handler (FreeM Q) P) :
     (third.comp second).comp first = third.comp (second.comp first) := by
-  funext a
+  ext a
   exact (FreeM.liftM_comp (first a) second third).symm
 
 end Handler

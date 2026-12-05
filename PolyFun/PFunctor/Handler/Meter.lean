@@ -14,10 +14,12 @@ public import PolyFun.PFunctor.Handler.Stateful.Combinators
 /-!
 # Moving charges between meters
 
-A charge on calls can be kept in three ways: logged in a writer (`Handler.withChargeW`), kept as a
-running total in state (`Handler.withCharge`), or kept as a passive counter beside the state of a
-stateful handler (`Handler.Stateful.extend`). This module relates the three, and moves each along
-monad morphisms of the underlying handler.
+A *meter* records the charge of the calls of a run. A charge on calls can be kept in three
+meters: logged in a writer (`Handler.withChargeW`), kept as a running total in state
+(`Handler.withCharge`), or kept as a passive counter beside the state of a stateful handler
+(`Handler.Stateful.extend`). The first two are defined in `PolyFun/PFunctor/Handler/Charge.lean`,
+and the third in `PolyFun/PFunctor/Handler/Stateful/Combinators.lean`. This file relates the
+three, and moves each along monad morphisms of the underlying handler.
 
 ## Naturality
 
@@ -36,6 +38,15 @@ writer's log (`Handler.run_liftM_withCharge`). For a stateful handler, a passive
 the right of its state with `Stateful.extend` ends at its starting value plus the writer's log,
 beside the same output and handler state (`Handler.Stateful.run_extend_eq_withChargeW`). Every
 charge is added on the right, so none of these laws needs commutativity.
+
+## Main statements
+
+* `PFunctor.Handler.mapHom_liftM_withChargeW`: interpreting a writer-charged program commutes with
+  a monad morphism.
+* `PFunctor.Handler.run_liftM_withCharge`: the state meter adds the writer's log to its
+  starting total.
+* `PFunctor.Handler.Stateful.run_extend_eq_withChargeW`: a passive counter adds the writer's log
+  to its starting total and preserves the handler's result and state.
 -/
 
 public section

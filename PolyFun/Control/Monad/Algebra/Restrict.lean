@@ -11,14 +11,28 @@ public import Mathlib.Order.CompleteLatticeIntervals
 /-!
 # Restricting an ordered monad algebra to a lower set
 
-A quantitative carrier is often too large for the judgments one states over it: a probabilistic
-program logic is stated over `[0, 1]`, not over `ℝ≥0∞`, and the invariants it wants — a
-probability is at most `1` — are exactly what the smaller carrier makes automatic. When the
-algebra respects the bound, that is, when no program's image of the constant `c` exceeds `c`,
-the algebra restricts to the lower set `Set.Iic c`, which Mathlib equips with the complete
-lattice inherited from the carrier. `restrictIic` is that restriction: its structure map is the
-original map on the underlying values, and core's `wp` through it is the original `wp` of the
-postcondition's values (`wp_restrictIic_val`).
+A quantitative carrier is often too large for the judgments one states over it. A probabilistic
+program logic is often stated over `[0, 1]`, not over `ℝ≥0∞`, and the smaller carrier makes its
+invariants, such as "a probability is at most `1`", automatic. When the algebra respects the
+bound, that is, when no program's image of the constant `c` exceeds `c`, the algebra restricts
+to the lower set `Set.Iic c`, which Mathlib equips with the complete lattice inherited from the
+carrier. `MAlgOrdered.restrictIic` is that restriction: its structure map is the original map on
+the underlying values, and core's `wp` through it is the original `wp` of the postcondition's
+values.
+
+## Main definitions
+
+- `MAlgOrdered.restrictIic`: the restriction of an ordered monad algebra to `Set.Iic c`, for a
+  bound `c` that every program respects.
+
+## Main statements
+
+- `MAlgOrdered.wp_restrictIic_val`: core's `wp` through the restriction, on underlying values,
+  is the original `wp`.
+- `MAlgOrdered.restrictIic_triple_iff`: a triple through the restriction is the original triple
+  on underlying values.
+
+## Implementation notes
 
 The construction is not an instance, matching the rest of the ordered-algebra layer: the base
 algebra and the bound are choices installed locally.
@@ -35,8 +49,8 @@ namespace MAlgOrdered
 variable {m : Type u → Type v} {l : Type u} [Monad m] [LawfulMonad m] [CompleteLattice l]
   [MAlgOrdered m l]
 
-/-- The elements of the lower set `Set.Iic c` that an algebra respecting the bound `c` produces:
-the structure map, applied to the underlying values, stays below `c`. -/
+/-- If the algebra respects the bound `c`, then for a program `x` with outputs in `Set.Iic c`,
+applying the structure map to `Subtype.val <$> x` gives a value at most `c`. -/
 theorem μ_map_val_le {c : l}
     (hc : ∀ {α : Type u} (x : m α), MAlgOrdered.μ (x >>= fun _ => pure c) ≤ c)
     (x : m (Set.Iic c)) : MAlgOrdered.μ (Subtype.val <$> x) ≤ c := by
@@ -67,6 +81,7 @@ theorem wp_restrictIic_val (c : l)
     {α : Type u} (x : m α) (post : α → Set.Iic c) (epost : EStack⟨⟩) :
     (letI := restrictIic c hc; ((toWPMonad (m := m) (l := Set.Iic c)).toWP α).wp x post epost).val =
       ((toWPMonad (m := m) (l := l)).toWP α).wp x (fun a => (post a).val) epost := by
+  simp only [toWPMonad_wp]
   change MAlgOrdered.μ (Subtype.val <$> (x >>= fun a => pure (post a))) =
     MAlgOrdered.μ (x >>= fun a => pure (post a).val)
   simp only [map_bind, map_pure]

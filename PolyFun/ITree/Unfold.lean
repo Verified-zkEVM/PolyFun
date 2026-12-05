@@ -12,15 +12,23 @@ public import PolyFun.PFunctor.Resumption.Empty
 /-!
 # Unfolding dynamical systems into interaction trees
 
-A `p`-dynamical system queries its interface forever: at each state it exposes
-a position (a visible event) and transitions along the answer. Unfolding this
-into the ITree over event signature `p` gives a tree with no `pure` leaves and
-no silent steps — every node is a `query` at the exposed position.
+A `p`-dynamical system queries its interface forever: at each state it exposes a position (a
+visible event) and transitions along the answer. Unfolding this into the interaction tree over
+event signature `p` gives a tree with no `pure` leaves and no silent steps. Every node is a
+`query` at the exposed position. This file lets a dynamical system, or its behavior tree, be
+reasoned about with the interaction-tree API.
 
-* `PFunctor.M.toITree` — embed a behavior tree `M p` as an all-query ITree.
-* `PFunctor.DynSystem.toITree` — the ITree unfolding of a dynamical system,
-  which is the query-embedding of its behavior tree
-  (`DynSystem.toITree_eq_toITree_behavior`).
+## Main definitions
+
+* `PFunctor.M.toITree`: embed a behavior tree `M p` as an interaction tree made only of queries.
+* `PFunctor.DynSystem.toITree`: the interaction-tree unfolding of a dynamical system.
+
+## Main statements
+
+* `PFunctor.M.toITree_eq_toITree_toEmptyResumption`: the direct embedding agrees with the route
+  through empty-valued resumptions.
+* `PFunctor.DynSystem.toITree_eq_toITree_behavior`: the unfolding of a system is the embedding of
+  its behavior tree.
 -/
 
 @[expose] public section

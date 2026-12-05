@@ -14,14 +14,31 @@ public import PolyFun.ITree.Bisim.Equiv
 /-!
 # State events through `interp`
 
-`StateE.handler` answers `get` and `put` in the state transformer `StateT σ m`, and
-`StateE.stateHandler` answers state events that way while lifting the remaining events of
-`StateE σ + E` into `StateT σ (ITree E)` through `liftHandler`. Interpreting through it agrees
-with the direct corecursor `interpState` up to weak bisimulation and the order of the returned
-pair (`interpState_weakBisimRel_interp`): `interpState` returns `σ × α` and takes one silent
-step per state operation besides keeping each silent step of the source, while `interp` into
-`StateT` returns `α × σ` and takes one silent step per node of the source. The exact
-computation rules of `interpState` are therefore kept, and this module supplies the bridge.
+This file answers state events with `ITree.interp` in the state transformer, and relates the
+result to the direct corecursor `ITree.interpState` of `PolyFun/ITree/Events/State.lean`.
+`ITree.StateE.handler` answers `get` and `put` in `StateT σ m`. `ITree.StateE.stateHandler`
+answers state events that way and lifts the remaining events of `StateE σ + E` into
+`StateT σ (ITree E)` through `ITree.liftHandler` from `PolyFun/ITree/Interp/Defs.lean`.
+
+Interpreting through `ITree.StateE.stateHandler` agrees with `ITree.interpState` up to weak
+bisimulation and the order of the returned pair (`ITree.interpState_weakBisimRel_interp`).
+`ITree.interpState` returns `σ × α`. Each source silent step and each state operation contributes
+one silent step. `ITree.interp` into `StateT` returns `α × σ` and also inserts one silent step
+after each external query receives an answer. Use `ITree.interpState` for the direct computation
+rules in `PolyFun/ITree/Events/StateFacts.lean`.
+
+## Main definitions
+
+* `ITree.StateE.handler`: answers `get` with the current state and `put s` by setting the state
+  to `s`, in `StateT σ m`.
+* `ITree.StateE.stateHandler`: answers state events with `ITree.StateE.handler` and every other
+  event by lifting it unchanged, in `StateT σ (ITree E)`.
+
+## Main statements
+
+* `ITree.interpState_weakBisimRel_interp`, `ITree.interpState_weakBisim_interp`:
+  `ITree.interpState` agrees with interpretation through `ITree.StateE.stateHandler`, with the
+  returned pair swapped, up to weak bisimulation.
 -/
 
 @[expose] public section
@@ -35,7 +52,8 @@ namespace StateE
 variable {σ : Type u} {m : Type u → Type v} [Monad m]
 
 /-- Answer state events in the state transformer. -/
-def handler : PFunctor.Handler (StateT σ m) (StateE σ)
+def handler : PFunctor.Handler (StateT σ m) (StateE σ) where
+  toFun
   | .get => MonadState.get
   | .put s => set s
 
@@ -45,7 +63,8 @@ def handler : PFunctor.Handler (StateT σ m) (StateE σ)
 
 /-- Answer state events through `handler` and leave the remaining events in place. -/
 def stateHandler {E : PFunctor.{u, u}} :
-    PFunctor.Handler (StateT σ (ITree E)) (StateE σ + E : PFunctor.{u, u})
+    PFunctor.Handler (StateT σ (ITree E)) (StateE σ + E : PFunctor.{u, u}) where
+  toFun
   | .inl e => handler e
   | .inr e => liftHandler e
 

@@ -7,60 +7,66 @@ module
 
 public import PolyFun.ITree.Construct
 
-/-! # Bisimulation for Interaction Trees
+/-! # Bisimulation for interaction trees
 
-This module defines the two equivalences on `ITree F α` used throughout the
-algebraic theory:
+This file defines the two equivalences on `ITree F α` that the algebraic theory uses. Strong
+bisimulation identifies trees with the same structure, silent steps included. Weak bisimulation
+ignores finitely many silent steps before each observable head, and it is the intended notion of
+equivalence for reasoning about programs.
 
-* `ITree.Bisim t s` — *strong* (a.k.a. structural) bisimulation. Two ITrees
-  are strongly bisimilar iff their one-step shapes match and the
-  continuations are pointwise bisimilar. By the universal property of
-  `PFunctor.M`, strong bisimulation coincides with Lean equality;
-  for that reason we set `Bisim = (· = ·)`.
+## Main definitions
 
-* `ITree.WeakBisimRel RR t s` — relational weak bisimulation (Rocq `euttR`).
-  The trees share an event signature, but their return types and universes are
-  independent; pure leaves are compared by `RR`.
+* `ITree.Bisim`: strong bisimulation. Two trees are strongly bisimilar if their one-step shapes
+  match and their continuations are pointwise bisimilar. By the universal property of
+  `PFunctor.M`, strong bisimulation coincides with Lean equality. The file therefore sets
+  `Bisim = (· = ·)`.
+* `ITree.TauSteps`: `TauSteps t t'` says that `t'` arises from `t` by stripping finitely many
+  leading silent steps.
+* `ITree.MatchRel`, `ITree.Match`: one-step matching of observable heads: two pure leaves with
+  related values, two queries of the same event with related continuations, or two silent steps
+  with related continuations.
+* `ITree.WeakBisimRel`: relational weak bisimulation (Rocq `eutt RR`). The trees share an event
+  signature, but their return types and universes are independent, and `RR` compares pure leaves.
+* `ITree.WeakBisim`: weak bisimulation for equal return types (Rocq `eutt eq`), the case
+  `RR = Eq` of `ITree.WeakBisimRel`. Two trees are weakly bisimilar if, after stripping finitely
+  many leading silent steps from each side, their observable heads agree and their continuations
+  are pointwise weakly bisimilar.
 
-* `ITree.WeakBisim t s` — the equality-specialized weak bisimulation (Rocq
-  `eutt`). Two ITrees are
-  weakly bisimilar iff, after stripping any *finitely many* leading `step`
-  nodes from each side, their observable heads agree (pure leaves, visible
-  queries, or paired silent steps) and continuations are pointwise weakly
-  bisimilar. This is the intended notion of ITree equivalence for
-  reasoning about programs.
+The scoped notations `t ≅ s`, `t ≈[RR] s` and `t ≈ s` stand for `ITree.Bisim`,
+`ITree.WeakBisimRel` and `ITree.WeakBisim`.
 
-## Design
+## Main statements
 
-The naive coinductive definition with `tauL` / `tauR` constructors
-directly appearing in a coinductive predicate is **unsound**: it admits
-`WeakBisim (pure r) diverge` via repeated `tauR` applications, because
-the greatest fixed point closes under the (unbounded) coinductive
-stripping. The fix follows Xia et al. (POPL 2020): wrap τ-stripping in
-an *inductive* relation `TauSteps` (so each stripping chain is finite),
-and let each coinductive "step" of `WeakBisim` consist of stripping
-finitely many τ's from each side and then matching observable heads via
-the `Match` functor.
-
-We define `WeakBisimRel` as the Tarski greatest fixed point of the
-one-step functor packaged by `TauSteps` + `MatchRel`, i.e. as the largest
-relation `R` that is closed under the functor. This `∃ R, …` form is
-used because Lean's `coinductive` keyword requires syntactic
-monotonicity, which does not see through the separately-declared
-`MatchRel` inductive.
+* `ITree.WeakBisimRel.coinduct`, `ITree.WeakBisim.coinduct`: coinduction. A relation closed
+  under one-step unfolding is contained in weak bisimulation.
+* `ITree.WeakBisimRel.unfold`, `ITree.WeakBisimRel.fold` and their `ITree.WeakBisim` forms:
+  weak bisimulation is a fixed point of its one-step functor.
+* `ITree.TauSteps.linear`: two strippings of silent steps from the same tree are comparable.
 
 ## Implementation notes
 
-Lean supports `coinductive` *predicates*, but the monotonicity
-checker is syntactic. We therefore use the explicit Tarski formulation
-`∃ R, R t s ∧ closure`. The coinduction principle is then the
-constructor itself (`WeakBisimRel.coinduct`), and the standard algebraic
-laws for the equality specialization are recovered by exhibiting an
-appropriate witness relation `R` in each case.
+A coinductive definition with `tauL` and `tauR` rules that appear directly in a coinductive
+predicate is **unsound**: it admits `WeakBisim (pure r) diverge` by repeated `tauR` rules, because
+the greatest fixed point closes under unbounded stripping. Following Xia et al. [XZHHMPZ20], the
+file wraps the stripping of silent steps in the *inductive* relation `ITree.TauSteps`, which makes
+each chain of stripped steps finite. Each coinductive step of `ITree.WeakBisimRel` strips finitely
+many silent steps from each side and then matches the observable heads by `ITree.MatchRel`.
 
-All event-position, event-direction, and result universes are independent.
-The two trees in `WeakBisimRel` deliberately share one event signature;
-relating different signatures is the separate relational-simulation layer.
+`ITree.WeakBisimRel` is the Tarski greatest fixed point of the one-step functor
+`ITree.WeakBisimRelF`, written as `∃ R, (∀ a b, R a b → WeakBisimRelF RR R a b) ∧ R t s`. Lean
+supports `coinductive` predicates, but its monotonicity check does not see through the separately
+declared inductive `ITree.MatchRel` without a hand-written monotonicity proof. The file therefore
+defines the relation through an explicit witness instead of `coinductive`. The
+coinduction principle is then the constructor itself (`ITree.WeakBisimRel.coinduct`), and each
+algebraic law for `ITree.WeakBisim` is proved by exhibiting a witness relation `R`.
+
+All event-position, event-direction and result universes are independent. The two trees in
+`ITree.WeakBisimRel` share one event signature. `ITree.CrossSignatureWeakBisim`, in
+`PolyFun/ITree/Bisim/CrossSignature.lean`, relates trees over different signatures.
+
+## References
+
+Xia, Zakowski, He, Hur, Malecha, Pierce and Zdancewic [XZHHMPZ20]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -313,7 +319,7 @@ theorem mono_result {RR RR' : α → β → Prop}
 
 end WeakBisimRelF
 
-/-- Relational weak bisimulation (`euttR`). The trees share an event
+/-- Relational weak bisimulation (Rocq `eutt`). The trees share an event
 signature but may have return types in different universes. -/
 def WeakBisimRel (RR : α → β → Prop) (t : ITree F α) (s : ITree F β) : Prop :=
   ∃ R : ITree F α → ITree F β → Prop,

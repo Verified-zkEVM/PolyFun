@@ -13,18 +13,29 @@ public import PolyFun.Control.Monad.Measure.Relational.Bind
 /-!
 # Coupling semantics as a relational monad algebra
 
-Under semantics with countable support (`CountableEvalDist`), pointwise conditional couplings
-compose by bind with no measurability obligation (`ExpectationWP.relWP_bind_of_countableEvalDist`).
-Each output measure concentrates on a countable set, where the choice of witnesses is almost
-everywhere measurable. Countable support also supplies the diagonal
-coupling, so equality in distribution is exactly the equality coupling
-(`evalDistEq_iff_relWP_eq`).
+`ExpectationWP.relWP_bind_of_countableEvalDist` couples two binds given an initial coupling
+under which the continuations can be coupled almost everywhere. Discrete intermediate spaces
+make the continuation laws measurable. With measurable singletons in the result spaces,
+`CountableEvalDist` for each monad lets the rule select the conditional couplings and handle
+any final relation. Only the sets on which the laws concentrate need to be countable.
 
-`ExpectationWP.couplingAlgebra m₁ m₂` packages `ExpectationWP.RelWP`, read in the discrete
-structures on the outputs, as a `MAlgRelOrdered m₁ m₂ Prop`. PolyFun's generic relational rules,
-such as `MAlgRelOrdered.triple_bind`, then apply to coupling judgments. It is a definition, not an
-instance, following the policy of `PolyFun.Control.Monad.Algebra`: install it locally or at a
-verification boundary. Its carrier `Prop` places the outputs in `Type`.
+`ExpectationWP.couplingAlgebra m₁ m₂` interprets `MAlgRelOrdered.RelWP` as this coupling
+judgment in the discrete structures on all outputs. Install it as a local instance to use
+relational rules such as `MAlgRelOrdered.triple_bind`. The carrier of an ordered relational monad
+algebra lies in the universe of the outputs. The carrier here is `Prop : Type`, and the outputs
+of both monads are therefore in `Type`.
+
+## Main definitions
+
+* `ExpectationWP.couplingAlgebra`: the coupling judgment `ExpectationWP.RelWP` in the discrete
+  structures, as an ordered relational monad algebra with carrier `Prop`.
+
+## Main statements
+
+* `ExpectationWP.relWP_bind_of_countableEvalDist`: under lawful countable semantics, relational
+  judgments compose by bind in discrete structures on the intermediate outputs.
+* `evalDistEq_iff_relWP_eq`: under lawful semantics, with countably concentrated laws on the
+  left, equality in distribution is an equality coupling in the discrete structure.
 -/
 
 public section
@@ -99,8 +110,9 @@ theorem couplingAlgebra_relWP_iff {m₁ : Type → Type w₁} {m₂ : Type → T
 
 end ExpectationWP
 
-/-- Under lawful semantics with countable support, equality in distribution is the existence of a
-coupling concentrated on the diagonal, in any discrete structure on the outputs. -/
+/-- For lawful semantics, equality in distribution is equivalent to an equality coupling in
+the discrete output structure when the left monad has countably concentrated laws. Equality in
+distribution gives the right computation the same output measure. -/
 theorem evalDistEq_iff_relWP_eq {m : Type → Type w₁} {m' : Type → Type w₂} [Monad m] [Monad m']
     [LawfulMonad m] [LawfulMonad m'] [EvalDistSemantics m] [EvalDistSemantics m']
     [LawfulEvalDistSemantics m] [LawfulEvalDistSemantics m'] [CountableEvalDist m] {α : Type}

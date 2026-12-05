@@ -17,15 +17,29 @@ public import PolyFun.Control.Monad.Iter
 `h : PFunctor.Handler m E`. The definition is Rocq's `interp` (`Interp/Interp.v`): iterate one node
 at a time with `MonadIter.iterM`, returning at a leaf, continuing past a silent step, and asking
 the handler at a query. Interpreting into another interaction tree is `ITree.simulate`, by
-definition (`interp_eq_simulate`); the point of the general form is that `StateT σ (ITree F)`,
-`OptionT (ITree F)`, or any other iterative monad is a target as well.
+definition (`ITree.interp_eq_simulate`). The general form also accepts `StateT σ (ITree F)`,
+`OptionT (ITree F)`, or any other iterative monad as the target.
 
-The universe of the loop state forces one universe: `E : PFunctor.{u, u}`, `α : Type u`, and
-`m : Type u → Type v`. `simulate` keeps its independent universes and remains the interpreter to
-use when the target is an interaction tree at a different universe.
+## Main definitions
 
-`liftHandler` is the handler that runs each event as the corresponding lifted tree; it is the
-identity interpretation up to a monad lift, used to leave some events uninterpreted.
+* `ITree.interpStep`: one loop step of the interpretation.
+* `ITree.interp`: interprets a tree in an iterative monad through a handler.
+* `ITree.liftHandler` answers each event with its lifted one-query tree. Use it for the events
+  that a combined handler should forward through the monad lift.
+
+## Main statements
+
+* `ITree.interp_eq_simulate`: interpreting into an interaction tree is `ITree.simulate`.
+
+## Implementation notes
+
+The loop state and the value types in `m` share one universe. Thus `E : PFunctor.{u, u}`,
+`α : Type u`, and `m : Type u → Type v`. For an interaction-tree target, use `ITree.simulate`
+when the source positions, source answers and results need independent universes.
+
+## References
+
+The Rocq library defines the corresponding `interp` in `Interp/Interp.v`.
 -/
 
 @[expose] public section
@@ -72,8 +86,8 @@ end Interp
 
 /-- The handler that answers each event by the corresponding lifted tree. Interpreting through
 it leaves every event in place, up to the monad lift. -/
-def liftHandler {n : Type u → Type v} [MonadLiftT (ITree E) n] : PFunctor.Handler n E :=
-  fun a => monadLift (lift a)
+def liftHandler {n : Type u → Type v} [MonadLiftT (ITree E) n] : PFunctor.Handler n E where
+  toFun a := monadLift (lift a)
 
 @[simp] theorem liftHandler_apply {n : Type u → Type v} [MonadLiftT (ITree E) n] (a : E.A) :
     (liftHandler (n := n) : PFunctor.Handler n E) a = monadLift (lift a) :=

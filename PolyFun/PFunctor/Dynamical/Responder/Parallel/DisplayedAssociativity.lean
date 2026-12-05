@@ -13,9 +13,17 @@ public import PolyFun.PFunctor.Dynamical.Responder.Parallel.Presentation
 /-!
 # Associativity of displayed parallel responder behavior
 
-The displayed parallel associator is realized first between explicit displayed
-responder presentations, then transported to the canonical state-free API.
-The public theorem exposes only the ordinary named associativity equality.
+Displayed parallel behavior (`Responder.parallelDisplayedBehavior`) associates: reindexing the
+displayed behavior of `left ∥ (middle ∥ right)` along the displayed associator
+`Display.Lens.parallelSumAssoc` gives the displayed behavior of `(left ∥ middle) ∥ right`, after
+transport along the state-free law `Responder.mapBehavior_parallel_assoc`. The proof builds the
+associator as a displayed presentation homomorphism between explicit three-responder
+presentations and then transfers it to the state-free behaviors. These helpers are private.
+
+## Main statements
+
+* `PFunctor.Responder.mapDisplayedBehavior_parallel_assoc`: associativity of displayed
+  parallel behavior.
 -/
 
 @[expose] public section

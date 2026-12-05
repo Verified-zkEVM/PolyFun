@@ -20,33 +20,47 @@ stateful lens `L : StatefulLens p r σ` that carries executable code
 - `onPull` partially pulls a tagged inner answer back to a tagged outer answer and the next handler
   state.
 
-The product machine is `DynComputation.wrapState`, with state `R.State × σ`.
+The product machine is `DynComputation.wrapState`, defined in
+`PolyFun/PFunctor/Dynamical/DynComputation/WrapState.lean`, with state `R.State × σ`.
 
 Every product step is one adversary step: each conforming product trace has a source trace of
 the adversary of the same length (`exists_source_trace`). Queries are preserved exactly, answer
 contracts transfer along the lens, and the work of a product step is bounded by the adversary
 step plus the handler's per-call work and structural carry. The flattened `update?` must
-recompute the adversary's readout to know which query is pending, so the adversary's readout work
-is charged twice and the bound doubles the adversary's work (`ExecutionCost.handled`).
+recompute the adversary's readout to know which query is pending. The adversary's readout work is
+therefore charged twice, and the bound doubles the adversary's work (`ExecutionCost.handled`).
 
-## Main results
+## Main definitions
 
-* `QuantitativeRealization.wrapState` and `wrapState_implements`: construction and semantics.
-* `resolvesInUnder_wrapState`: resolution transfers along the lens contract.
-* `WrapStateCostCertificate`: per-step allowances for the handler's work, structural carry, inner
-  traffic and handler-state size, over conformingly reachable product states.
-* `RunsWithinUnder.wrapState`: work at most `2·work_A + init + (q + 1)·head + q·update`, queries
-  equal to the adversary's, traffic at most `q` times the per-step inner traffic, and peak sizes
-  shifted by the carries. It needs a contract (allowed inner answers pull back to allowed outer
-  answers) and progress (every query the adversary can still answer has an allowed inner answer).
-* `WrapStateCostCertificate.ofLaws` and `RunsWithinUnder.wrapState_of_laws`: under the cost laws,
-  the certificate holds from handler invariants along conforming product runs, namely a
-  handler-state size bound, per-call work bounds for the lens code and a per-step inner-traffic
-  bound. The structural primitives charged are the named counts `wrapStatePullCount`,
-  `wrapStateStepCount` and `wrapStateUpdateCount`.
-* `StatefulLens.wpFold_charge_mapFreeM_le`: the program-side counterpart. Under any per-position
-  charge on `r`, the substituted program costs at most the source program with each call charged
-  the worst case of its forwarded query.
+* `PFunctor.StatefulLens.QuantitativelyAdmissible`: executable code for the forwarded query and
+  the answer pullback of a stateful lens.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.wrapState`: the quantitative
+  realization of an adversary run against a stateful lens.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.WrapStateCostCertificate`: per-step
+  allowances for the handler's work, structural carry, inner traffic and handler-state size, over
+  conformingly reachable product states.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.WrapStateCostCertificate.ofLaws`:
+  the certificate built from the cost laws and handler invariants.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.wrapState_implements`: the product
+  realization implements the substituted program.
+* `PFunctor.DynSystem.DynComputation.resolvesInUnder_wrapState`: resolution transfers along the
+  lens contract.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.wrapState`: work at
+  most `2·work_A + init + (q + 1)·head + q·update`, queries equal to the adversary's, traffic at
+  most `q` times the per-step inner traffic, and peak sizes shifted by the carries. It needs a
+  contract (allowed inner answers pull back to allowed outer answers) and progress (every query
+  the adversary can still answer has an allowed inner answer).
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithinUnder.wrapState_of_laws`:
+  under the cost laws, the certificate holds from handler invariants along conforming product
+  runs, namely a handler-state size bound, per-call work bounds for the lens code and a per-step
+  inner-traffic bound. The structural primitives charged are the named counts
+  `wrapStatePullCount`, `wrapStateStepCount` and `wrapStateUpdateCount`.
+* `PFunctor.StatefulLens.wpFold_charge_mapFreeM_le`: the program-side counterpart. Under any
+  per-position charge on `r`, the substituted program costs at most the source program with each
+  call charged the worst case of its forwarded query.
 -/
 
 @[expose] public section
@@ -189,8 +203,8 @@ variable [Q.HasComposition] [QP : Q.HasProd] [QS : Q.HasSum] [QO : Q.HasOption]
   [QD : Q.IsDistributive]
 
 /-- The pullback half of the product transition:
-`((s, st), j) ↦ (L.pullHead ((R.head s, st), j), s)` — recompute the adversary's readout, pull the
-tagged inner answer back through the lens code, and keep the adversary state. -/
+`((s, st), j) ↦ (L.pullHead ((R.head s, st), j), s)`. It recomputes the adversary's readout, pulls
+the tagged inner answer back through the lens code, and keeps the adversary state. -/
 def wrapStatePull (R : QuantitativeRealization Q bd) {stateRep : C.Str σ} {posRep : C.Str r.A}
     {idxRep : C.Str r.Idx} {L : StatefulLens p r σ}
     (hL : L.QuantitativelyAdmissible Q bd stateRep posRep idxRep) :
@@ -683,8 +697,9 @@ def handlerLawCarry (bound : ExecutionCost)
   headSize := stateSize + innerTraffic + PC.sizeOverhead + SC.sizeOverhead
 
 /-- Under the cost laws, a run bound for the adversary together with handler invariants along
-conforming product runs — a handler-state size bound, per-call work bounds for the lens code and
-a per-step inner-traffic bound — discharges the handler certificate with `handlerLawCarry`. -/
+conforming product runs discharges the handler certificate with `handlerLawCarry`. The invariants
+are a handler-state size bound, per-call work bounds for the lens code and a per-step
+inner-traffic bound. -/
 def WrapStateCostCertificate.ofLaws {R : QuantitativeRealization Q bd}
     {hL : L.QuantitativelyAdmissible Q bd stateRep posRep idxRep}
     {allowsP : ∀ position, p.B position → Prop} {allowsR : ∀ position, r.B position → Prop}

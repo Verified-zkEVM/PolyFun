@@ -5,7 +5,7 @@
 #
 #   PolyFunFrontier/scripts/bump.sh <full cslib-frontier commit>
 #
-# Only these three packages move (`lake update cslib-frontier cslib mathlib`); a bare `lake update`
+# Only these three packages move (`lake update --keep-toolchain cslib-frontier cslib mathlib`); a bare `lake update`
 # would also move PolyFun's other pins.
 
 set -euo pipefail
@@ -17,9 +17,16 @@ if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 cd "$(dirname "$0")/.."
-raw="https://raw.githubusercontent.com/cslib-community/cslib-frontier/$sha"
-toolchain="$(curl -fsSL "$raw/lean-toolchain")"
-manifest="$(curl -fsSL "$raw/lake-manifest.json")"
+# Read both files from the same commit, including during an offline repeat of a bump.
+peer=".lake/packages/cslib-frontier"
+if ! git -C "$peer" cat-file -e "$sha^{commit}" 2>/dev/null; then
+  peer="$(mktemp -d)"
+  trap 'rm -rf -- "$peer"' EXIT
+  git init --bare --quiet "$peer"
+  git -C "$peer" fetch --depth=1 https://github.com/cslib-community/cslib-frontier "$sha"
+fi
+toolchain="$(git -C "$peer" show "$sha:lean-toolchain")"
+manifest="$(git -C "$peer" show "$sha:lake-manifest.json")"
 
 rev_of() {
   python3 -c 'import json, sys
@@ -44,5 +51,5 @@ PY
 printf '%s\n' "$toolchain" > lean-toolchain
 
 echo "cslib-frontier $sha: $toolchain, cslib $cslib_rev, mathlib $mathlib_rev"
-lake update cslib-frontier cslib mathlib
+lake update --keep-toolchain cslib-frontier cslib mathlib
 python3 scripts/check-pins.py

@@ -13,14 +13,34 @@ public import Mathlib.Data.Fintype.Sum
 /-!
 # Finite reactive interpretation of raw open syntax
 
-An assembly bundles the finite identity type of an open routing diagram. Raw syntax compiles
-by its existing universal interpretation into map, parallel, and wiring operations. Identity
-wires are actual forwarding machines: they receive, then send, and repeat. Their local and
-delivery steps are charged by the selected runtime, so no compact-closed equations are asserted
-for timed execution.
+An assembly is a routing diagram (`Interaction.Execution.ReactiveNetwork.Diagram`) bundled with
+its finite type of node identities. Assemblies are a target for raw open syntax: compilation
+interprets each syntax constructor as the matching assembly operation (map, parallel composition,
+wiring and plugging) through `Interaction.Open.OpenSyntax.Raw.interpret`, and each atom by a
+caller-supplied assembly. Compilation keeps the polynomial interfaces and private machine state
+of every atom. The caller then chooses the environment among the assembled nodes to obtain a
+network.
 
-Compilation retains the concrete polynomial interfaces and private machine state of every atom.
-The caller selects the global environment from the assembled nodes when creating a network.
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.Assembly`: a diagram with a finite, decidable type of
+  node identities.
+* `Interaction.Execution.ReactiveNetwork.Assembly.relay`: a forwarding process that alternates
+  one receive and one send.
+* `Interaction.Execution.ReactiveNetwork.Assembly.idWire`: the identity wire, a single relay node.
+* `Interaction.Execution.ReactiveNetwork.Assembly.theory`: assemblies as an
+  `Interaction.Open.OpenTheory`.
+* `Interaction.Execution.ReactiveNetwork.Assembly.compile`: raw open syntax compiled to an
+  assembly.
+* `Interaction.Execution.ReactiveNetwork.Assembly.network`: an assembly with a chosen environment
+  node.
+
+## Implementation notes
+
+Identity wires are forwarding machines (`Assembly.relay`) that receive, then send, and repeat.
+The runtime charges their local and delivery steps. For that reason the file asserts no
+compact-closed equations for timed execution and gives `Assembly.theory` no lawfulness
+instances.
 -/
 
 public section
@@ -99,7 +119,8 @@ variable {result : Type} {Δ Δ₁ Δ₂ Γ : PortBoundary}
 @[expose] def idWire (Γ : PortBoundary) :
     Assembly (PortBoundary.tensor (PortBoundary.swap Γ) Γ) result := atom (relay Γ)
 
-/-- The operation-only open theory of finite routing assemblies. -/
+/-- The open theory of finite routing assemblies, with the operations `map`, `par`, `wire`
+and `plug`. -/
 @[expose] def theory (result : Type) : OpenTheory.{1} where
   Obj Δ := Assembly Δ result
   map := map
@@ -107,8 +128,9 @@ variable {result : Type} {Δ Δ₁ Δ₂ Γ : PortBoundary}
   wire := wire
   plug := plug
 
-/-- Compile raw syntax by the existing open-theory interpretation. No syntax quotient or
-timed coherence law is assumed by this operation. -/
+/-- Compile raw syntax by `Interaction.Open.OpenSyntax.Raw.interpret` into `Assembly.theory`,
+with `interpretAtom` for atoms and `idWire` for identity wires. The compilation assumes no syntax
+quotient and no timed coherence law. -/
 @[expose] def compile {Atom : PortBoundary → Type u} {Δ : PortBoundary}
     (expression : OpenSyntax.Raw Atom Δ)
     (interpretAtom : ∀ {Δ : PortBoundary}, Atom Δ → Assembly Δ result) : Assembly Δ result :=

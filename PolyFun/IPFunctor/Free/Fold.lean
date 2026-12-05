@@ -11,11 +11,27 @@ public import PolyFun.IPFunctor.Free.Family
 /-!
 # Algebras and relational folds for indexed free trees
 
-A fold algebra consumes every child meaning at its own index. Unlike an effect
-handler, it need not choose a single response. Function-valued carriers can
-delay evaluation of children, including children under language binders.
+A fold algebra gives the meaning of one node of an `IPFunctor.IFreeM` tree from the meanings of
+all its children, each at its own index. Unlike an effect handler, it need not choose a single
+response. Function-valued carriers can delay evaluation of children, including children under
+language binders. The fold of a tree interprets its leaves with a leaf map and its nodes with
+the algebra.
+
+## Main definitions
+
+* `IPFunctor.FoldAlgebra`: an indexed algebra for the commands of an `IPFunctor.Endo`.
+* `IPFunctor.IFreeM.fold`: interpret a whole tree in an algebra.
+
+## Main statements
+
+* `IPFunctor.IFreeM.fold_rel`: related leaves and related algebras give related folds.
+* `IPFunctor.IFreeM.fold_fusion`: an algebra homomorphism commutes with folds.
+* `IPFunctor.IFreeM.fold_unique`: the fold is the unique map with the leaf and node equations.
+* `IPFunctor.IFreeM.fold_bind`: folding a bind folds each continuation at its leaf.
+
+## Implementation notes
+
 The name `FoldAlgebra` leaves Mathlib's `Algebra` unshadowed under `open IPFunctor`.
-Folding a bind folds each continuation at its leaf (`fold_bind`).
 -/
 
 public section

@@ -12,19 +12,35 @@ public import PolyFun.Realizability.Quantitative.Resource
 /-!
 # From P/poly certificates to per-parameter program witnesses
 
-A `PPoly.Witness` is nonuniform in the security parameter: one machine per `n`, with
-polynomially bounded state count, rounds and time. PolyFun's generic `PolynomialProgramWitness`
-is uniform in the input: one realization whose resources are bounded by second-order polynomials
-in the encoded input size. This module shows that the first yields the second at every parameter,
-with the *constant* resource polynomial `runBoundCost` (total time, rounds, rounds times the
-per-step traffic, the state-length bound, and the head-width bound), the total-answer contract
-(every admitted response model allows every typed reply, with the index width as the response
-modulus), and tag-bit output recovery.
+A `PPoly.Witness` is nonuniform in the size parameter. At each `n` it has one realization
+with cslib codes for initialization, observation and updates, with polynomial bounds on
+state count, rounds and time. PolyFun's generic `PolynomialProgramWitness`, defined in
+`PolyFun/Realizability/Quantitative/Resource.lean`, uses one realization for all inputs. It
+bounds that realization's resources by second-order polynomials in the encoded input size and
+response-size functions.
 
-So a P/poly certificate is "a generic witness at each `n` with polynomial-in-`n` constants, plus an
-advice bound": the uniformity in `n` that the family adds is exactly that those constants are
-polynomials. The one extra hypothesis is that every position admits an answer, which
-`TraceProgressUnder` needs against the total contract.
+This module converts the first witness into the second at each parameter. The witness at
+`n` uses the *constant* resource polynomial `runBoundCost` and the total-answer contract
+`totalContract`. It bounds payload length by the length of the tagged readout. The resource
+constants are polynomial in `n`. The P/poly certificate also bounds the description size
+across the family. The conversion requires an answer at every position to establish
+`TraceProgressUnder` for the total contract.
+
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.PPoly.totalContract`: every admitted response model allows
+  every typed reply. The index width bound gives a constant response-size envelope for one
+  admissible model.
+- `ComplexityBackends.CslibSingleTape.PPoly.runBoundCost`: the constant resource bound at `n`:
+  total time, rounds, rounds times the per-step traffic, the state-length bound and the
+  head-width bound.
+- `ComplexityBackends.CslibSingleTape.PPoly.Witness.toPolynomialProgramWitness`: a P/poly
+  certificate as a generic program witness at a parameter.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.PPoly.executionCost_le`: every execution prefix of a
+  certified program stays within `runBoundCost`.
 -/
 
 public section
@@ -86,8 +102,8 @@ noncomputable def outputRecovery (n : ℕ) :
       Backend.sum_inl, Boundary.toGeneric_out, List.length_cons]
     omega
 
-/-- The total-answer contract: admitted response models allow every typed reply, with the index
-width bound as the constant response-size envelope. -/
+/-- Admit response models that allow every typed reply. The index width bound gives a constant
+response-size envelope for one such model. -/
 noncomputable def totalContract (n : ℕ) :
     ResponseResourceContract Backend.quantitative (bd.toGeneric n).interface PUnit where
   labelOf _ := PUnit.unit
@@ -151,9 +167,9 @@ theorem executionCost_le (witness : Witness bd program) (n : ℕ) (value : input
     omega
 
 /-- **A P/poly certificate is a generic program witness at every parameter.** The resource
-polynomial is the constant `runBoundCost`; the contract is the total-answer contract; output
-recovery is the tag bit. The hypothesis that every position admits an answer is what
-`TraceProgressUnder` needs against the total contract. -/
+polynomial is the constant `runBoundCost`. The contract allows every typed reply, and output
+size is bounded by the length of the tagged readout. Establishing `TraceProgressUnder` for
+the total contract requires an answer at every position. -/
 @[expose]
 noncomputable def Witness.toPolynomialProgramWitness [∀ n position, Nonempty ((p n).B position)]
     (witness : Witness bd program) (n : ℕ) :

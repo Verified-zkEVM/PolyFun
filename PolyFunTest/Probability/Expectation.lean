@@ -17,8 +17,10 @@ and the expectation algebras over `ℝ≥0∞`, the carrier that the generic pro
 otherwise model with `ℕ∞` on a deterministic monad.
 
 The universe tests instantiate the algebras over answers in `Type 1`, at results in `Type 1`
-through `ULift`, and the fold lemmas at results in `Type 2`. The last test shows that the integral
-against the measure fold can lie strictly below the fold.
+through `ULift`, and the fold lemmas at results in `Type 2`. Strict inequalities arise both
+at a call with a nonmeasurable family of continuation measures and at a pure return with a
+nonmeasurable payoff. Over the same coarse answers the fold is strictly superadditive, so its
+additivity needs discrete answers.
 -/
 
 public section
@@ -186,6 +188,50 @@ example :
   · change ∫⁻ _, (1 : ℝ≥0∞) ∂FreeM.denote reveal = 0
     simp [denote_reveal]
   · have := AnswerMeasure.isProbabilityMeasure (P := coarseSpec)
+    exact wpFold_lintegral_const _ reveal 1
+
+/-- The fold reads the returned bit directly. Both bits have the same Dirac measure, and every
+nonnegative measurable function below this payoff is zero. -/
+example :
+    let post := fun bit : CoarseBit => if bit.down then (1 : ℝ≥0∞) else 0
+    let program := (pure (⟨true⟩ : CoarseBit) : FreeM Coin CoarseBit)
+    (∫⁻ bit, post bit ∂measureFold fair program) = 0 ∧
+      wpFold (OpSpec.lintegral fair) program post = 1 := by
+  intro post program
+  refine ⟨le_antisymm ?_ zero_le, rfl⟩
+  change (∫⁻ bit, post bit ∂Measure.dirac (⟨true⟩ : CoarseBit)) ≤ 0
+  rw [coarse_dirac_eq _ ⟨false⟩]
+  exact lintegral_measureFold_le_wpFold fair (pure (⟨false⟩ : CoarseBit)) post
+
+/-- A payoff on the revealed bit that vanishes at one bit folds to `0`: the answer measure is
+the Dirac measure at either bit, and every measurable minorant of the payoff is constant. -/
+private theorem wpFold_lintegral_reveal_eq_zero {p : Bool → ℝ≥0∞} {b : Bool} (hb : p b = 0) :
+    wpFold (OpSpec.lintegral (AnswerMeasure.toMeasure (P := coarseSpec))) reveal p = 0 := by
+  refine le_antisymm ?_ zero_le
+  change ∫⁻ bit, p bit.down ∂Measure.dirac (⟨false⟩ : CoarseBit) ≤ 0
+  rw [coarse_dirac_eq _ ⟨b⟩]
+  exact (lintegral_measureFold_le_wpFold fair (pure (⟨b⟩ : CoarseBit))
+    fun bit => p bit.down).trans_eq hb
+
+/-- Over answers whose measurable sets cannot separate the bit, the fold is strictly
+superadditive (`le_wpFold_lintegral_add`): the payoffs `[b]` and `[¬b]` fold to `0` each, while
+their sum, the constant `1`, folds to `1`. Additivity (`wpFold_lintegral_add`) needs discrete
+answers. -/
+example :
+    wpFold (OpSpec.lintegral (AnswerMeasure.toMeasure (P := coarseSpec))) reveal
+          (fun b => if b then 1 else 0) +
+        wpFold (OpSpec.lintegral (AnswerMeasure.toMeasure (P := coarseSpec))) reveal
+          (fun b => if b then 0 else 1) = 0 ∧
+      wpFold (OpSpec.lintegral (AnswerMeasure.toMeasure (P := coarseSpec))) reveal
+        (fun b => (if b then 1 else 0) + if b then 0 else 1) = 1 := by
+  refine ⟨?_, ?_⟩
+  · rw [wpFold_lintegral_reveal_eq_zero (b := false) rfl,
+      wpFold_lintegral_reveal_eq_zero (b := true) rfl, add_zero]
+  · have : (fun b : Bool => (if b then (1 : ℝ≥0∞) else 0) + if b then 0 else 1) = fun _ => 1 := by
+      funext b
+      cases b <;> simp
+    rw [this]
+    have := AnswerMeasure.isProbabilityMeasure (P := coarseSpec)
     exact wpFold_lintegral_const _ reveal 1
 
 end Strict

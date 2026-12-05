@@ -170,6 +170,23 @@ example :
 
 end KnowledgeSoundnessBroadcast
 
+/-! The acting parties may live in a smaller universe than the moves. -/
+
+/-- Parties in `Type` label a tree whose moves live in `Type 1`. -/
+example : Broadcast.PartyDecoration Bool
+    (TypeTree.node (ULift.{1} Bool) fun _ => .node (ULift.{1} Bool) fun _ => .done) :=
+  ⟨true, fun _ => ⟨false, fun _ => ⟨⟩⟩⟩
+
+/-- The endpoint of the party `true` still computes definitionally. -/
+example (m : Type 1 → Type 1) (α : Type 1) :
+    Broadcast.Strategy m
+      (TypeTree.node (ULift.{1} Bool) fun _ => .node (ULift.{1} Bool) fun _ => .done)
+      (⟨true, fun _ => ⟨false, fun _ => ⟨⟩⟩⟩ :
+        Broadcast.PartyDecoration Bool
+          (TypeTree.node (ULift.{1} Bool) fun _ => .node (ULift.{1} Bool) fun _ => .done))
+      (fun {_} (owner : Bool) => cond owner .pick .observe) (fun _ => α)
+    = m ((_ : ULift.{1} Bool) × ((_ : ULift.{1} Bool) → m α)) := rfl
+
 end BroadcastExamples
 
 section DirectedExamples

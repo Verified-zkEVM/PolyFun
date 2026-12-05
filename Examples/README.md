@@ -18,6 +18,8 @@ lake env lean Examples/Tutorials/Requests.lean
 | [Polymorphic scoped families](Tutorials/ScopedFamily.lean) | Finite syntax with changing type-parameter scopes, parameter renaming, and erasure preservation by generic traversal |
 | [A lazy language with recursion](Tutorials/ScopedDomains.lean) | Continuous meanings of a binding signature, recursion as a least fixed point, a fundamental lemma relating the lazy meaning to a call-by-value evaluator, certified programs with a decoder into native results, a fuel-bounded evaluator that approximates the lazy meaning and certifies a recursive program, and adequacy for a call-by-name evaluator |
 | [Size-indexed vectors](Tutorials/ScopedVectors.lean) | A two-level binding family over a type-level signature: checked heads, kept contexts, coercions between types of one shape with evidence `rfl`, the derived substitution laws, length-erased meanings related to a total evaluator, and certified evaluation on data at every size assignment |
+| [Tree tensor reshaping](Tutorials/TreeTensorReshape.lean) | Gather entries from an all-node binary tree using a polynomial lens. The [walker](Tutorials/TreeTensorTraversal.lean) pushes each entry into one preallocated array. The reverse pass [accumulates weights](Tutorials/TreeTensorScatter.lean) and retains the buffer for repeated reads at tree positions. |
+| [Derivative of a tree reshape](Tutorials/TreeTensorEuclidean.lean) | At each fixed tree shape, the reverse buffer returns the Hilbert adjoint of the derivative of the real-valued gather. |
 | [Interaction trees](Tutorials/InteractionTrees.lean) | A counter over state events and ticks, run by the state corecursor and through handlers |
 | [Parallel reports](Tutorials/ParallelReports.lean) | Independent sources and explicit joint-request interpretation order |
 | [Versioned requests](Tutorials/VersionedRequests.lean) | Routed clients, retained traffic, and stale-write rejection |
@@ -25,6 +27,7 @@ lake env lean Examples/Tutorials/Requests.lean
 | [Reviewable workflows](Tutorials/ReviewableWorkflows.lean) | Edit approval, source metadata, dependent certificates, and cursor navigation |
 | [Fair work queues](Tutorials/FairWorkQueues.lean) | Fair service drains finite backlogs; valid executions can still starve |
 | [Bounded controller](Tutorials/BoundedController.lean) | Two worker slots, finite-state realizability, and equivalent representations |
+| [Sequential games](Tutorials/SequentialGames.lean) | Strategy profiles as deterministic samplers, Nash and subgame-perfect equilibrium over cursors, backward induction and Kuhn's theorem, and a four-coin bargaining game |
 | [Lazy languages](Tutorials/LazyLanguages.lean) | Divergence, errors and lazy data kept apart, recursion as a least fixed point, lazy sequences of static length, recursive streams solved by productivity, decoding to native data through a fold, and domains computed from polymorphic types |
 
 Use ordinary imports such as `import Examples.Tutorials.Requests`.

@@ -10,10 +10,24 @@ public import PolyFun.ITree.Sim.Facts
 
 /-! # Event-renaming facts for relational interaction trees
 
-This module connects the core `ITree.CrossSignatureWeakBisim` relation to pure
-event renaming. It is kept outside `Bisim.CrossSignature` so the core
-relational theory does not acquire a public dependency on the complete
-simulation law surface.
+This file connects `ITree.CrossSignatureWeakBisim`, defined in
+`PolyFun/ITree/Bisim/CrossSignature.lean`, to pure event renaming by `ITree.mapSpec`. Every tree
+is related to its renaming along a lens.
+
+## Main definitions
+
+* `ITree.EventSignatureRel.ofLens`: the graph of a lens as an event-signature relation. An event
+  is related to its image, and a target reply is related to the source reply it pulls back to.
+
+## Main statements
+
+* `ITree.CrossSignatureWeakBisim.mapSpec`: every tree is related to its renaming
+  `ITree.mapSpec φ t` by the graph of `φ`.
+
+## Implementation notes
+
+This file is separate from `PolyFun/ITree/Bisim/CrossSignature.lean` so that the relational
+theory there does not import the simulation laws of `PolyFun/ITree/Sim/Facts.lean`.
 -/
 
 @[expose] public section

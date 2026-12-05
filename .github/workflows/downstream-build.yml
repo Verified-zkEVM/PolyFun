@@ -1,0 +1,77 @@
+name: Build downstream revision
+on:
+  workflow_call:
+    inputs:
+      provider:
+        type: string
+        required: true
+      candidate:
+        type: string
+        required: true
+      consumer:
+        type: string
+        required: true
+      original:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(inputs.provider == 'PolyFun' && '["VCVio","VCVioFrontier"]' || '["ArkLib"]') }}
+    env:
+      PROVIDER: ${{ inputs.provider }}
+      CANDIDATE: ${{ inputs.candidate }}
+      CONSUMER: ${{ inputs.consumer }}
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - name: Check requested revisions
+        run: |
+          [[ "$PROVIDER" == PolyFun || "$PROVIDER" == VCVio ]]
+          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$CONSUMER" =~ ^[0-9a-f]{40}$ ]]
+          echo "Testing $PACKAGE at $CONSUMER with $PROVIDER candidate $CANDIDATE (original pins = ${{ inputs.original }})" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: workflow
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Verified-zkEVM/${{ inputs.provider == 'PolyFun' && 'VCVio' || 'ArkLib' }}
+          ref: ${{ inputs.consumer }}
+          persist-credentials: false
+          path: consumer
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: ${{ !inputs.original }}
+        with:
+          repository: Verified-zkEVM/${{ inputs.provider }}
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
+          path: provider
+      - name: Free build space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9
+        with:
+          version: "0.13.6"
+          enable-cache: false
+      - uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: consumer/${{ matrix.package == 'VCVioFrontier' && 'VCVioFrontier' || '.' }}
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Verify selected pins and build
+        env:
+          ORIGINAL: ${{ inputs.original }}
+          MATHLIB_NO_CACHE_ON_UPDATE: "1"
+        run: python3 workflow/scripts/check-downstream.py

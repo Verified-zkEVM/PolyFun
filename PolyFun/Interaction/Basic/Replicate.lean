@@ -12,9 +12,29 @@ public import PolyFun.PFunctor.Free.Replicate
 /-!
 # `TypeTree.replicate` and path operations
 
-Non-dependent `n`-fold append of the same type tree, with `Path.replicateJoin` / `replicateSplit`,
-replicated decorations/refinements, and `Strategy.iterate`. This is the uniform special case of
-`TypeTree.stateChain` (see `PolyFun.Interaction.Basic.StateChain`).
+`spec.replicate n` plays the type tree `spec` `n` times in a row, with later rounds independent of
+earlier moves. It is the non-dependent `n`-fold append of `spec`, and the special case of
+`TypeTree.stateChain` (in `PolyFun/Interaction/Basic/StateChain.lean`) with a trivial state. A
+path of `spec.replicate n` is the same as `n` paths of `spec`: `Path.replicateJoin` combines them
+and `Path.replicateSplit` splits them, and the two are inverse. Decorations and dependent
+decorations replicate along the tree, and `Strategy.iterate` runs a strategy once per round.
+
+## Main definitions
+
+* `Interaction.TypeTree.replicate`: the `n`-fold append of a type tree with itself.
+* `Interaction.TypeTree.Path.replicateJoin`, `Interaction.TypeTree.Path.replicateSplit`: combine
+  `n` paths into one path of the replicated tree, and split it back.
+* `Interaction.TypeTree.Decoration.replicate`, `Interaction.TypeTree.Decoration.Over.replicate`:
+  replicate a decoration, or a dependent decoration over a replicated base decoration.
+* `Interaction.TypeTree.Strategy.iterate`: iterate a strategy `n` times, threading a value
+  between rounds.
+
+## Main statements
+
+* `Interaction.TypeTree.Path.replicateSplit_replicateJoin`,
+  `Interaction.TypeTree.Path.replicateJoin_replicateSplit`: joining and splitting are inverse.
+* `Interaction.TypeTree.Decoration.map_replicate`,
+  `Interaction.TypeTree.Decoration.Over.map_replicate`: mapping commutes with replicating.
 -/
 
 public section
@@ -62,6 +82,7 @@ def Path.replicateSplit (spec : TypeTree) :
         | ⟨0, _⟩ => hd
         | ⟨i + 1, h⟩ => Path.replicateSplit spec n tl ⟨i, Nat.lt_of_succ_lt_succ h⟩
 
+/-- Splitting the join of the paths `trs` gives back `trs i` in round `i`. -/
 @[simp, grind =]
 theorem Path.replicateSplit_replicateJoin (spec : TypeTree) :
     (n : Nat) → (trs : Fin n → Path spec) → (i : Fin n) →
@@ -87,6 +108,7 @@ theorem Path.replicateSplit_join_succ (spec : TypeTree) (n : Nat)
       Path.replicateSplit spec n tl i := by
   simp [replicateSplit, PFunctor.FreeM.Path.split_append, Fin.succ]
 
+/-- Joining the rounds of a split path gives back the path. -/
 @[simp, grind =]
 theorem Path.replicateJoin_replicateSplit (spec : TypeTree) (n : Nat)
     (tr : Path (spec.replicate n)) :

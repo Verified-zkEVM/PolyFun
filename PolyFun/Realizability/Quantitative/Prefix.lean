@@ -17,6 +17,22 @@ state and accumulated transition resources. The final observation is charged sep
 `observedCost`. Every result is witnessed by a fully syntactic `ExecutionTrace`, including a
 fuel-exhausted run that has not returned. Erasing state and cost recovers ordinary bounded
 unrolling of the same machine.
+
+## Main definitions
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.runPrefix`: execute at most `n`
+  visible queries and charge each transition as it happens.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.observedCost`: add the initialization
+  and the final observation to an accumulated transition cost.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.map_returned_runPrefix`: erasing
+  state and cost from `runPrefix` gives the bounded unrolling of the machine.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.runPrefix_trace`: every result of
+  `runPrefix` is witnessed by an execution trace to its state with its cost.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.observedCost_eq_executionCost`: the
+  observed cost of such a result is the execution cost of that trace.
 -/
 
 public section

@@ -10,13 +10,44 @@ public import PolyFun.Control.Monad.Support
 /-!
 # Exact Support: Instances and Lift Transport
 
-The instance side of the exact-support layer: the `MonadLiftT m SetM` compatibility shim,
-transport of the judgments along a lawful monad lift, `MonadAttach` and its lawfulness instances
-for `SetM` and Mathlib's `WriterT`, a single-universe alias of core's `MonadAttach (ExceptT ε m)`,
-the exactness instances for `Id`, `Option`, `Except`, `SetM`, `OptionT`, `ExceptT`, and
-`WriterT`, and the per-monad `CanReturn` unfoldings. The judgments and their structural laws live
-in `PolyFun.Control.Monad.Support`, and the per-run support of `StateT` and `ReaderT` lives in
+This module computes `CanReturn` for common monads and transports support judgments along
+lawful lifts. For example, an `ExceptT` result is reachable when its `Except.ok` is reachable
+in the base monad. A `WriterT` result is reachable when the base monad can return it paired
+with some log.
+
+`Id`, `Option`, `Except`, and `SetM` have exact support. Over a lawful base with exact support,
+`OptionT`, `ExceptT`, and `WriterT` also have exact support (with a monoid of logs for `WriterT`).
+For support at a given initial state or reader environment, see
 `PolyFun.Control.Monad.Support.Indexed`.
+
+## Main definitions
+
+- `MonadAttach.toMonadLiftT`: the support map as a monad lift into `SetM`, for local use.
+- `MonadAttach.instMonadAttachSetM`: the attachment of `SetM`, whose return predicate is set
+  membership.
+- `MonadAttach.instMonadAttachWriterT`: the attachment of `WriterT`, under which a value is a
+  possible output when the base run can return it with some log.
+- `MonadAttach.instExactMonadAttachOptionT` gives exact support over a lawful exact base.
+- `MonadAttach.instExactMonadAttachExceptT` gives exact support over a lawful exact base.
+- `MonadAttach.instExactMonadAttachWriterT` gives exact support over a lawful exact base with
+  a monoid for the log.
+
+## Main statements
+
+- `MonadAttach.toLawfulMonadLiftT`: under exact support, `MonadAttach.toMonadLiftT` preserves
+  `pure` and `bind`.
+With lawful monads and lawful attachment on both sides of a lawful lift:
+
+- `MonadAttach.support_liftM_subset` includes the lift's support in the source support.
+- `MonadAttach.allOutputs_liftM` transfers a universal output property to the lift.
+- `MonadAttach.someOutput_of_someOutput_liftM` transfers an existential output property back
+  to the source.
+
+For the transformer instances:
+
+- `MonadAttach.OptionT.canReturn_iff` characterizes returns by `some` results of the base run.
+- `MonadAttach.ExceptT.canReturn_iff` characterizes returns by `Except.ok` results of the base run.
+- `MonadAttach.mem_support_writerT_iff` characterizes returns by base-run pairs with some log.
 -/
 
 @[expose] public section
@@ -27,34 +58,26 @@ namespace MonadAttach
 
 variable {m : Type u → Type v} {α β : Type u}
 
-/-! ## Recovering the `MonadLiftT` presentation
+/-! ## Using support as a monad lift
 
-`MonadAttach` is the canonical interface for reachability here: it is core's, it carries
-a lawfulness hierarchy, and core supplies instances for the transformers this library
-uses. The `MonadLiftT m SetM` spelling below is a **compatibility shim for downstream code
-phrased as a lift into `SetM`**, not the recommended API. Register it locally where such
-code needs it, rather than building against it.
+Use `MonadAttach.support` for the set of possible outputs. When an API takes a
+`MonadLiftT m SetM`, install `toMonadLiftT m` locally to use support as that lift.
+Exact support gives the lift its monad laws because it sends `pure` to a singleton and
+`bind` to the union of the continuations' supports over reachable inputs. The local instance
+keeps this choice of lift scoped to the code using it.
 
-`SetM` is a good **carrier**: `support` takes values in `Set α`, and
-`PFunctor.FreeM.support_eq_liftM_univ` genuinely folds into `SetM` as a monad. Only the lift
-as an *interface* is discouraged. Mathlib does not deprecate `SetM`, so preferring core's
-vocabulary is a convention of this project.
+For a free program, `PFunctor.FreeM.support_eq_liftM_univ` computes support by folding
+into `SetM` with every response allowed at each call. The fold uses the same universe for
+the result and the interface's response types. `MonadAttach.support` also applies when those
+universes differ. -/
 
-The attach-based presentation is also more universe-polymorphic than the fold.
-`support_eq_liftM_univ` is restricted to `{γ : Type uB}`, because `FreeM.liftM` pins the
-payload universe to the *direction* universe, whereas `MonadAttach.support` on `FreeM P`
-carries no such restriction.
-
-The two declarations are deliberately not instances, so that support reasoning does not
-perturb monad-lift instance search. -/
-
-/-- The support map as a monad lift into `SetM`. Not an instance. -/
+/-- The support map packaged for local use as a monad lift into `SetM`. -/
 @[instance_reducible]
 def toMonadLiftT (m : Type u → Type v) [MonadAttach m] :
     MonadLiftT m SetM where
   monadLift x := (support x : SetM _)
 
-/-- The support lift is lawful. Not an instance. -/
+/-- Exact support makes `toMonadLiftT` preserve `pure` and `bind`. -/
 theorem toLawfulMonadLiftT (m : Type u → Type v) [Monad m] [LawfulMonad m] [MonadAttach m]
     [ExactMonadAttach m] :
     letI := toMonadLiftT m
@@ -65,16 +88,13 @@ theorem toLawfulMonadLiftT (m : Type u → Type v) [Monad m] [LawfulMonad m] [Mo
 
 /-! ## Transport along a monad lift
 
-Core proves the elimination half — lifting cannot *create* possible outputs — so a
-lift can only shrink the support, and a demonic obligation therefore transfers along
-it for free.
+With lawful attachment on both monads, every output of a lawful lift is an output of the
+source computation. Thus `AllOutputs` and `NoOutput` transfer from source to target, while
+a `SomeOutput` witness transfers from target to source.
 
-The introduction half is **not** available generically, and cannot be: nothing in
-`MonadLiftT` or its lawfulness class says the lift preserves reachability, and a lift
-into a monad whose `CanReturn` is uniformly `False` satisfies every law while losing
-every output. A caller that needs `support (liftM x) = support x` must supply that
-equation for its particular lift; `FreeM`'s powerset fold
-(`PFunctor.FreeM.support_eq_liftM_univ`) is the worked instance. -/
+The inclusion can be strict. Evaluating a `ReaderT Bool Id` computation at `false` preserves
+`pure` and `bind`. Reading the environment can return either Boolean in the source.
+Evaluating that read at `false` gives the single output `false`. -/
 
 section Transport
 
@@ -109,15 +129,13 @@ end Transport
 
 /-! ## Base instances
 
-Core supplies `MonadAttach` and `LawfulMonadAttach` for `Id`, `Option`, `Except`, `OptionT`,
-`ExceptT`, `StateT`, and `ReaderT`; only the exactness fields are needed here. `SetM` has no core
-instance and is supplied below. -/
+The instances below extend core's attachment instances for `Id`, `Option`, `Except`, `OptionT`,
+and `ExceptT` with exact support. For Mathlib's `SetM`, the return predicate is set membership. -/
 
 section Instances
 
-/-- Core's `MonadAttach (ExceptT ε m)` is stated at `max`-joined universes, which blocks
-synthesis in a universe-polymorphic context; this alias instantiates it at a single
-universe. Delete once the upstream declaration is repaired. -/
+/-- Specialize core's `ExceptT` attachment to `max u u = u`. This lets instance search match
+a base monad whose input universe is a single universe parameter `u`. -/
 instance instMonadAttachExceptT {ε : Type u} {m : Type u → Type v} [Monad m]
     [MonadAttach m] : MonadAttach (ExceptT ε m) :=
   instMonadAttachExceptTOfMonad.{u, u, v}
@@ -127,6 +145,7 @@ instance instMonadAttachSetM : MonadAttach SetM where
   CanReturn s a := a ∈ SetM.run s
   attach _ := (Set.univ : Set _)
 
+/-- `SetM` attachment is lawful: its return predicate is exactly set membership. -/
 instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
   map_attach {_ x} := by
     change Subtype.val '' (Set.univ : Set {a // a ∈ SetM.run x}) = x
@@ -136,6 +155,7 @@ instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
     obtain ⟨z, -, hz⟩ := h
     exact hz ▸ z.2
 
+/-- `Id` has exact support: its only possible output is its value. -/
 instance instExactMonadAttachId : ExactMonadAttach Id where
   canReturn_pure _ := rfl
   canReturn_bind h h' := by
@@ -143,6 +163,7 @@ instance instExactMonadAttachId : ExactMonadAttach Id where
     subst h
     exact h'
 
+/-- `Option` has exact support: `some a` can return `a`, and `none` returns nothing. -/
 instance instExactMonadAttachOption : ExactMonadAttach Option where
   canReturn_pure _ := rfl
   canReturn_bind {_ _ _ _ _ _} h h' := by
@@ -150,16 +171,19 @@ instance instExactMonadAttachOption : ExactMonadAttach Option where
     subst h
     simpa using h'
 
+/-- `Except ε` has exact support: `Except.ok a` can return `a`, and an error returns nothing. -/
 instance instExactMonadAttachExcept {ε : Type u} : ExactMonadAttach (Except ε) where
   canReturn_pure _ := rfl
   canReturn_bind ha hb := by cases ha; exact hb
 
+/-- `SetM` has exact support: the possible outputs are the members of the set. -/
 instance instExactMonadAttachSetM : ExactMonadAttach SetM where
   canReturn_pure _ := rfl
   canReturn_bind {_ _ _ _ a _} ha hb := Set.mem_iUnion.mpr ⟨a, Set.mem_iUnion.mpr ⟨ha, hb⟩⟩
 
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
+/-- Over a lawful base with exact support, `OptionT` has exact support. -/
 instance instExactMonadAttachOptionT : ExactMonadAttach (OptionT m) where
   canReturn_pure {α} a := by
     change CanReturn ((pure a : OptionT m α)).run (some a)
@@ -174,6 +198,7 @@ instance instExactMonadAttachOptionT : ExactMonadAttach (OptionT m) where
     rw [hrun]
     exact ExactMonadAttach.canReturn_bind (a := some a) h h'
 
+/-- Over a lawful base with exact support, `ExceptT` has exact support. -/
 instance instExactMonadAttachExceptT {ε : Type u} : ExactMonadAttach (ExceptT ε m) where
   canReturn_pure {α} a := by
     change CanReturn ((pure a : ExceptT ε m α)).run (Except.ok a)
@@ -190,9 +215,8 @@ instance instExactMonadAttachExceptT {ε : Type u} : ExactMonadAttach (ExceptT �
 
 /-! ### Per-monad unfoldings
 
-Each base monad's `CanReturn` is a concrete predicate, so membership in its support
-has a concrete spelling. Every one of these is `Iff.rfl`; naming them keeps callers
-from reaching through `support` and `CanReturn` with `change`. -/
+The `canReturn_iff` lemmas unfold reachability by definition. The set equalities describe
+whole supports, including the empty support of `none` and `Except.error`. -/
 
 section Unfoldings
 
@@ -266,19 +290,19 @@ end Unfoldings
 
 /-! ### The writer transformer
 
-`WriterT ω m` accumulates an output alongside the value, so the honest reading of its
-support is the one that keeps that output: a value is possible exactly when it is
-returned *together with some accumulator*. This is the same rule the measure semantics
-uses for the same transformer — a writer computation denotes the underlying `m (α × ω)`
-rather than discarding `ω` — and unlike `StateT` it costs nothing, because there is no
-*input* index to choose. Both introduction rules survive: `pure` writes the unit, and
-two composable outputs compose with their accumulators multiplied. -/
+The support of `x : WriterT ω m α` contains values of type `α`.
+Membership means that some log `w` accompanies the value in `support x.run`. Use the latter
+set of pairs for a property that depends on which log a particular value produced.
+
+In a bind, the continuation receives the first value and starts its own log. Thus witnesses
+for the two logs can be chosen independently once the intermediate value is fixed. -/
 
 section WriterT
 
 variable {m : Type u → Type v} [Monad m] [MonadAttach m]
 variable {ω : Type u}
 
+/-- A `WriterT` computation can return `a` when its base run can return `a` with some log. -/
 instance instMonadAttachWriterT : MonadAttach (WriterT ω m) where
   CanReturn x a := ∃ w, CanReturn x.run (a, w)
   attach x := WriterT.mk <|
@@ -294,6 +318,8 @@ theorem mem_support_of_run_writerT {x : WriterT ω m α} {a : α} {w : ω}
 
 variable [LawfulMonad m] [Monoid ω]
 
+/-- With a monoid for the log, `WriterT` has weakly lawful attachment over a lawful monad
+with weakly lawful attachment. -/
 instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     WeaklyLawfulMonadAttach (WriterT ω m) where
   map_attach {α x} := by
@@ -306,6 +332,8 @@ instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     rw [hrun, Functor.map_map]
     simpa [Function.comp_def] using WeaklyLawfulMonadAttach.map_attach (m := m) (x := x.run)
 
+/-- With a monoid for the log, `WriterT` has lawful attachment over a lawful monad with
+lawful attachment. -/
 instance instLawfulMonadAttachWriterT [LawfulMonadAttach m] :
     LawfulMonadAttach (WriterT ω m) where
   canReturn_map_imp {α P x a} h := by
@@ -316,9 +344,8 @@ instance instLawfulMonadAttachWriterT [LawfulMonadAttach m] :
     cases hqa
     exact hv
 
-/-- Both introduction rules hold: `pure` writes the unit accumulator, and composable
-outputs compose with their accumulators multiplied. This is what `StateT` cannot have —
-there is no input index to quantify over, so nothing is flattened away. -/
+/-- Over a base monad with exact support, `pure` witnesses the unit log. For `bind`, a
+prefix log `w₁` and a continuation log `w₂` witness the combined log `w₁ * w₂`. -/
 instance instExactMonadAttachWriterT [ExactMonadAttach m] : ExactMonadAttach (WriterT ω m) where
   canReturn_pure {α} a := ⟨1, ExactMonadAttach.canReturn_pure _⟩
   canReturn_bind {α β x f a b} h h' := by

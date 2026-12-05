@@ -105,6 +105,11 @@ public import PolyFun.IPFunctor.Scoped.Basic
 public import PolyFun.IPFunctor.Scoped.CBVInterpretation
 public import PolyFun.IPFunctor.Scoped.Certificate
 public import PolyFun.IPFunctor.Scoped.ConstantFamily
+public import PolyFun.IPFunctor.Scoped.CostD.Cost
+public import PolyFun.IPFunctor.Scoped.CostD.Erasure
+public import PolyFun.IPFunctor.Scoped.CostD.Semantics
+public import PolyFun.IPFunctor.Scoped.CostD.Syntax
+public import PolyFun.IPFunctor.Scoped.CostD.Tree
 public import PolyFun.IPFunctor.Scoped.Domain
 public import PolyFun.IPFunctor.Scoped.DomainInterpretation
 public import PolyFun.IPFunctor.Scoped.DomainRelation
@@ -238,6 +243,7 @@ public import PolyFun.Interaction.Execution.RequestNetwork.Serial
 public import PolyFun.Interaction.Execution.RequestNetwork.Transport
 public import PolyFun.Interaction.Interface
 public import PolyFun.Interaction.Multiparty.Broadcast
+public import PolyFun.Interaction.Multiparty.BroadcastExecution
 public import PolyFun.Interaction.Multiparty.Core
 public import PolyFun.Interaction.Multiparty.Directed
 public import PolyFun.Interaction.Multiparty.Measure
@@ -245,13 +251,19 @@ public import PolyFun.Interaction.Multiparty.Observation
 public import PolyFun.Interaction.Multiparty.ObservationProfile
 public import PolyFun.Interaction.Multiparty.Profile
 public import PolyFun.Interaction.Open.ActivationObservation
+public import PolyFun.Interaction.Open.Categorical.Backdoor
+public import PolyFun.Interaction.Open.Categorical.SecureEmulation
+public import PolyFun.Interaction.Open.Converter
 public import PolyFun.Interaction.Open.CorruptionModel
 public import PolyFun.Interaction.Open.Emulates
+public import PolyFun.Interaction.Open.EmulatesObs
+public import PolyFun.Interaction.Open.EmulatesObsIndist
 public import PolyFun.Interaction.Open.EmulatesQuotient
 public import PolyFun.Interaction.Open.EmulatesWithin
 public import PolyFun.Interaction.Open.EnvAction
 public import PolyFun.Interaction.Open.EnvOpenProcess
 public import PolyFun.Interaction.Open.GlobalSubroutine
+public import PolyFun.Interaction.Open.Indist
 public import PolyFun.Interaction.Open.Leakage
 public import PolyFun.Interaction.Open.MomentaryCorruption
 public import PolyFun.Interaction.Open.Notation
@@ -295,6 +307,7 @@ public import PolyFun.Interaction.TwoParty.Role
 public import PolyFun.Interaction.TwoParty.Strategy
 public import PolyFun.Interaction.TwoParty.Swap
 public import PolyFun.Interaction.TwoParty.Syntax
+public import PolyFun.Lint.HandlerApply
 public import PolyFun.Logic.HEq
 public import PolyFun.Logic.KernelRfl
 public import PolyFun.PFunctor.Adjunctions
@@ -453,6 +466,8 @@ public import PolyFun.PFunctor.Handler.Stateful.Charge
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
+public import PolyFun.PFunctor.Handler.Stateful.Relational
+public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFun.PFunctor.Handler.Summary
 public import PolyFun.PFunctor.InternalHom
@@ -460,6 +475,7 @@ public import PolyFun.PFunctor.Lens.Bang
 public import PolyFun.PFunctor.Lens.BangCofree
 public import PolyFun.PFunctor.Lens.BangLE
 public import PolyFun.PFunctor.Lens.BangW
+public import PolyFun.PFunctor.Lens.BangW.Euclidean
 public import PolyFun.PFunctor.Lens.BangWSeely
 public import PolyFun.PFunctor.Lens.Basic
 public import PolyFun.PFunctor.Lens.Cartesian

@@ -11,12 +11,27 @@ public import PolyFun.PFunctor.Free.Path
 /-!
 # Decoration along `FreeM.append`
 
-Concatenation of node-local metadata along the dependent sequential composition
-`FreeM.append`. The decoration of an appended tree is the `Decoration` of the
-prefix paired (per canonical prefix path) with the `Decoration` of the suffix.
+The dependent append `PFunctor.FreeM.append s₁ s₂` (defined in
+`PolyFun/PFunctor/Free/Path.lean`) runs `s₁` and then the tree `s₂ path` chosen by the path
+`path` that `s₁` took. This file decorates an appended tree: a decoration of `s₁` together with
+a decoration of `s₂ path` for every path `path` of `s₁` gives a decoration of the append. The
+same holds for dependent decorations (`PFunctor.FreeM.Displayed.Decoration.Over`), and mapping
+the node values commutes with appending.
 
-The construction uses generic `FreeM.Path` indices and lives below the protocol layer.
-The append combinators for `TypeTree` decorations specialize these definitions.
+The construction works for any free program. `Interaction.TypeTree.Decoration.append`, in
+`PolyFun/Interaction/Basic/Append.lean`, specializes it to `TypeTree`.
+
+## Main definitions
+
+* `PFunctor.FreeM.Displayed.Decoration.append`: the decoration of an appended tree.
+* `PFunctor.FreeM.Displayed.Decoration.Over.append`: the same for dependent decorations, over an
+  appended base decoration.
+
+## Main statements
+
+* `PFunctor.FreeM.Displayed.Decoration.map_append`,
+  `PFunctor.FreeM.Displayed.Decoration.Over.map_append`: mapping node values commutes with
+  appending.
 -/
 
 @[expose] public section

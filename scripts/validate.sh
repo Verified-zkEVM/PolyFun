@@ -18,6 +18,7 @@ Usage: ./scripts/validate.sh [--lint] [--test] [--axioms]
 Default checks:
   - lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
   - ./scripts/check-modules.sh
+  - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/check-imports.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 
@@ -59,6 +60,13 @@ echo "# Checking module scopes"
 ./scripts/check-modules.sh
 
 echo ""
+echo "# Checking for kernel-check bypasses"
+uv run --no-project --python 3.12 python ./scripts/test-kernel-bypass.py
+# The test checks that `kernel_rfl` checks its proof even with `debug.skipKernelTC` set.
+uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py \
+  --allow PolyFunTest/Logic/KernelRfl.lean
+
+echo ""
 echo "# Checking umbrella imports"
 ./scripts/check-imports.sh
 
@@ -82,12 +90,13 @@ if (( run_lint )); then
     Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
     Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
     Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
-    Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages \
+    Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
     Examples.IO.Console Examples.IO.Storage \
     Examples.Tutorials.ScopedPrograms Examples.Tutorials.ScopedEffects \
     Examples.Tutorials.ScopedExecution Examples.Tutorials.ScopedFamily \
     Examples.Tutorials.ScopedDomains \
     Examples.Tutorials.ScopedVectors \
+    Examples.Tutorials.TreeTensorTraversal Examples.Tutorials.TreeTensorScatter Examples.Tutorials.TreeTensorReshape Examples.Tutorials.TreeTensorEuclidean \
     Examples.Parliament PolyFunParliamentMain
 fi
 
@@ -120,11 +129,13 @@ if (( run_axioms )); then
     --root Examples.Tutorials.ParallelReports --root Examples.Tutorials.VersionedRequests \
     --root Examples.Tutorials.UpdatePolicies \
     --root Examples.Tutorials.ReviewableWorkflows --root Examples.Tutorials.FairWorkQueues \
-    --root Examples.Tutorials.BoundedController --root Examples.Tutorials.LazyLanguages \
+    --root Examples.Tutorials.BoundedController --root Examples.Tutorials.LazyLanguages --root Examples.Tutorials.SequentialGames \
     --root Examples.Tutorials.ScopedPrograms --root Examples.Tutorials.ScopedEffects \
     --root Examples.Tutorials.ScopedExecution --root Examples.Tutorials.ScopedFamily \
     --root Examples.Tutorials.ScopedDomains \
     --root Examples.Tutorials.ScopedVectors \
+    --root Examples.Tutorials.TreeTensorTraversal --root Examples.Tutorials.TreeTensorScatter \
+    --root Examples.Tutorials.TreeTensorReshape --root Examples.Tutorials.TreeTensorEuclidean \
     --root Examples.IO.Console --root Examples.IO.Storage --root Examples.Parliament \
     --root PolyFunTest.IPFunctor.Scoped.Import.Toy \
     --root PolyFunTest.IPFunctor.Scoped.Import.ToyImport \

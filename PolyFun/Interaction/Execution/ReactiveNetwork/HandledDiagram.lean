@@ -14,14 +14,54 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork.Factorization.Right
 A handled diagram carries the interpretation of each component's polynomial operations.
 Composition and factorization preserve those interpreters alongside the component machines.
 The chosen effect monad is explicit. Specializing it to a stateless sampling monad gives
-local random operations without granting access to another component's private state;
-choosing a shared-state monad grants the capabilities expressed by that monad instead.
+local random operations without granting access to another component's private state.
+Choosing a shared-state monad grants the capabilities expressed by that monad instead.
 
-The interpreter's internal work is not counted by a single network activation. Computational
-admission must bound that work separately, along with routing and machine updates.
+## Main definitions
 
-`HandledDiagram.runToken` and `runFIFO` continue execution from any residual configuration,
-and the terminal observations run them from `HandledDiagram.initial`.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram`: a diagram together with a local
+  interpreter for each component.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.atom`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.map`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.par`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.wire`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.plug`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.reindex`: the diagram operations, carrying
+  the interpreters along.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.closedPair`: two directly connected machines
+  with their interpreters.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.network`: the network with a selected
+  environment.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.tokenObservation`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.fifoObservation`: the environment's outcome
+  after a token or FIFO execution from the initial configuration.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.initial`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.runToken`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.runFIFO`: resumable execution that returns
+  the complete residual configuration.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.close_par_left`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.close_par_right`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.close_wire_left`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.close_wire_right`: the factorization laws,
+  with interpreters.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.atom_plug_atom`: closing two atoms equals
+  the directly connected pair, with no intermediate relay component.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.tokenObservation_close_par_left` and its
+  variants, and the matching `fifoObservation` laws: factorization preserves observations.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.tokenObservation_eq`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.fifoObservation_eq`: the observations read
+  the outcome after running from `initial`.
+* `Interaction.Execution.ReactiveNetwork.HandledDiagram.runToken_add`,
+  `Interaction.Execution.ReactiveNetwork.HandledDiagram.runFIFO_append`: splitting a budget or a
+  schedule splits the effectful execution.
+
+## Implementation notes
+
+A single network activation does not count the interpreter's internal work. A separate cost
+bound must account for that work, along with routing and machine updates.
 -/
 
 public section
@@ -202,7 +242,7 @@ theorem close_wire_right (left : HandledDiagram m N₁ (PortBoundary.tensor Δ�
 
 attribute [local implicit_reducible] atom closedPair
 
-/-- Closing two atoms runs the directly connected pair, with no intermediate relay component. -/
+/-- Closing two atoms gives the directly connected pair, with no intermediate relay component. -/
 theorem atom_plug_atom {p q : PFunctor.{0, 0}} (left : Process p Δ Unit result)
     (leftHandler : Handler m p) (right : Process q (PortBoundary.swap Δ) Unit result)
     (rightHandler : Handler m q) :
@@ -232,9 +272,10 @@ variable [Monad m]
 
 /-- Lift local operations into the runner's unit service state. The component's own machine
 state remains private; any ambient capabilities are exactly those of the explicit monad `m`. -/
-@[expose] def handlers (diagram : HandledDiagram m N Δ result) (environment : N) :
+@[expose, simps] def handlers (diagram : HandledDiagram m N Δ result) (environment : N) :
     (node : N) → Handler (StateT Unit m) ((diagram.network environment).effect node) :=
-  fun node operation _ => (fun response => (response, ())) <$> diagram.handler node operation
+  fun node => ⟨fun operation _ => (fun response => (response, ())) <$>
+    diagram.handler node operation⟩
 
 /-- Execute the actual token runner and read the chosen environment's terminal outcome. -/
 @[expose] def tokenObservation [DecidableEq N] (diagram : HandledDiagram m N Δ result)
@@ -377,9 +418,9 @@ end HandledDiagram
 /-! ## Resumable handled execution
 
 `HandledDiagram.initial`, `runToken` and `runFIFO` run a diagram with its intrinsic interpreters
-and return the complete residual configuration, so a caller can pause and continue without
-repeating an interpreted effect. They delegate to the network runners. The terminal observations
-read the selected environment's outcome after running from `initial`
+and return the complete residual configuration. A caller can therefore pause and continue
+without repeating an interpreted effect. They delegate to the network runners. The terminal
+observations read the selected environment's outcome after running from `initial`
 (`tokenObservation_eq`, `fifoObservation_eq`). -/
 
 namespace HandledDiagram

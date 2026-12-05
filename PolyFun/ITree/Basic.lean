@@ -9,70 +9,84 @@ public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.M
 public import PolyFun.Control.Monad.Iter
 
-/-! # Interaction Trees
+/-! # Interaction trees
 
-Interaction Trees (ITrees) are a coinductive datatype for representing
-recursive and impure programs that interact with an environment through a
-fixed set of events. We follow the construction of Xia, Zakowski, He, Hur,
-Malecha, Pierce, and Zdancewic, *Interaction Trees: Representing Recursive
-and Impure Programs in Coq* (POPL 2020), and adapt it to Lean 4 / Mathlib.
+An interaction tree `ITree F α` is a program that interacts with an environment through the
+events of `F` and may return a value of type `α`. Each node is a pure leaf that returns a value, a
+silent step, or a visible query of an event whose continuation receives the environment's answer.
+Because a tree can be infinite, interaction trees represent recursive and impure programs,
+including programs that never return. This file defines the type, its one-step view, the
+constructors, the corecursor, bind, iteration and the `Monad` and `MonadIter` instances. We follow
+the construction of Xia, Zakowski, He, Hur, Malecha, Pierce and Zdancewic [XZHHMPZ20] and adapt
+it to Lean 4 and Mathlib.
 
-The Rocq presentation defines
+The constructor view of the Rocq type can be written schematically as follows.
 
-```coq
+```text
 CoInductive itree (E : Type → Type) (R : Type) :=
 | Ret (r : R) | Tau (t : itree E R) | Vis {X : Type} (e : E X) (k : X → itree E R).
 ```
 
-In Lean we model the event signature as a *polynomial functor*
-`F : PFunctor.{uA, uB}`: its positions are event names and its directions are
-answer types. The event-name, answer, and return universes are independent.
-For `α : Type uα`, the resulting tree lives in `Type (max uA uB uα)`.
-The raw carrier is the M-type (final coalgebra) of the operation-first sum
-`Poly F α := F + C α + y`. `ITree F α` is a one-field wrapper around that
-carrier, with definitionally inverse `toM` and `ofM` maps. The separate
-`ViewPoly F α` presents its layers ergonomically as pure leaves, silent steps,
-or visible queries.
+In Lean the event signature is a polynomial functor `F : PFunctor.{uA, uB}`: its positions are
+event names and its directions are answer types. The event-name, answer, and return universes are
+independent. For `α : Type uα`, the resulting tree lives in `Type (max uA uB uα)`.
 
-## Naming conventions
+## Main definitions
+
+* `ITree.Shape`: the kind of a node without its children: a pure leaf, a silent step, or a query.
+* `ITree.Poly`: the raw polynomial `F + C α + y` whose M-type carries the trees.
+* `ITree.ViewPoly`: the polynomial with positions `ITree.Shape F α`, which presents one layer of
+  a tree as a leaf, a silent step, or a query.
+* `ITree`: interaction trees over events `F` with leaves of type `α`.
+* `ITree.toM`, `ITree.ofM`, `ITree.equivM`: the equivalence with the raw M-type.
+* `ITree.pure`, `ITree.step`, `ITree.query`: the constructors.
+* `ITree.shape'`: the one-step destructor, the analogue of Rocq's `observe`.
+* `ITree.shape`: the head `ITree.Shape` of a tree, without its continuation.
+* `ITree.corec`: builds a tree from a coalgebra in the `ITree.ViewPoly` view.
+* `ITree.bind`: monadic bind, which continues each leaf `pure r` with `k r`.
+* `ITree.iter`: iteration of `β → ITree F (β ⊕ α)`, the `MonadIter` operator.
+* `ITree.lift`: a single event as a tree, `lift a = query a pure`.
+* `ITree.instMonad`, `ITree.instMonadIter`: the instances built from `pure`, `bind` and `iter`.
+
+## Main statements
+
+* `ITree.bisim`: coinduction: two trees related by a relation that matches their heads and
+  relates their children are equal.
+* `ITree.corec_unique`: `ITree.corec` is the unique map that commutes with `ITree.shape'`.
+* `ITree.shape_cases`: case analysis on the head of a tree, for `Prop`-valued motives.
+
+## Implementation notes
+
+The raw carrier is the M-type (final coalgebra) of the sum `ITree.Poly F α = F + C α + y`, with
+visible queries first. `ITree F α` is a one-field structure around that carrier, with
+definitionally inverse `ITree.toM` and `ITree.ofM` maps. The separate `ITree.ViewPoly F α`
+presents each layer of a tree as a pure leaf, a silent step, or a visible query.
+
+Lean 4's `coinductive` keyword (as of v4.36) only builds coinductive *predicates*. There is no
+built-in coinductive `Type`. We therefore use `PFunctor.M`, the standard Mathlib construction of
+coinductive types. The `partial_fixpoint` machinery is not a substitute either. It needs a
+monotone definition in a chain-complete order on the return type. `M F` has no such order, and the
+flat order that `partial_fixpoint` falls back on cannot build an infinite tree. Corecursive
+functions that produce trees go through `ITree.corec`, which packages `PFunctor.M.corec` and
+presents coalgebras through `ITree.ViewPoly`.
+
+The names correspond to those of the Rocq library as follows:
 
 | Rocq               | Lean                                    |
 | ------------------ | --------------------------------------- |
 | `itree E R`        | `ITree F α`                             |
-| `itreeF E R T`     | `ITree.Shape F α`                       |
+| `itreeF E R T`     | `(ITree.ViewPoly F α).Obj T`            |
 | `RetF` / `Ret`     | `ITree.Shape.pure` / `ITree.pure`       |
 | `TauF` / `Tau`     | `ITree.Shape.step` / `ITree.step`       |
 | `VisF` / `Vis`     | `ITree.Shape.query` / `ITree.query`     |
-| `observe`          | `ITree.shape`                           |
+| `observe`          | `ITree.shape'`                          |
 | `ITree.bind`       | `ITree.bind` (also `>>=`)               |
 | `ITree.iter`       | `ITree.iter`                            |
 | `ITree.trigger e`  | `ITree.lift`                            |
 
-## Main definitions
+## References
 
-* `ITree.Shape F α` — one-step view of an ITree node.
-* `ITree.Poly F α` — the raw polynomial `F + C α + y`.
-* `ITree.ViewPoly F α` — the `Shape`-indexed ergonomic one-step view.
-* `ITree F α` — interaction trees over events `F` with leaves of type `α`.
-* `ITree.toM`, `ITree.ofM`, `ITree.equivM` — the raw-carrier equivalence.
-* `ITree.pure`, `ITree.step`, `ITree.query` — smart constructors.
-* `ITree.shape` — one-step destructor, the analogue of Rocq's `observe`.
-* `ITree.bind` — monadic bind, defined via `ITree.corec`.
-* `ITree.iter` — iteration combinator turning `β → ITree F (β ⊕ α)` into
-  `β → ITree F α`, the canonical `MonadIter` operator.
-* `ITree.lift` — lift a single event into an ITree: `lift a = query a pure`.
-* `Monad (ITree F)`, `MonadIter (ITree F)` — instances built from `bind`,
-  `pure`, and `iter`.
-
-## Implementation notes
-
-Lean 4's `coinductive` keyword (v4.25) only builds coinductive *predicates*;
-there is no built-in coinductive `Type`. We therefore use `PFunctor.M`, which
-is the standard Mathlib coinductive-type construction. The `partial_fixpoint`
-machinery is *also* not a substitute, because it requires a `CCPO` on the
-return type, which `M F` does not have. Corecursive functions producing
-ITrees go through `ITree.corec`, which packages `PFunctor.M.corec` while
-presenting coalgebras through `ViewPoly`.
+Xia, Zakowski, He, Hur, Malecha, Pierce and Zdancewic [XZHHMPZ20]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -84,7 +98,8 @@ namespace ITree
 /-! ### Carrier and computational-view polynomial functors -/
 
 /-- One-step view of an ITree node: a pure leaf, a silent step, or a visible
-query. Mirrors Rocq's `itreeF` (`Core/ITreeDefinition.v`). -/
+query. Mirrors the constructors of Rocq's `itreeF` (`Core/ITreeDefinition.v`)
+without their subtrees, which `ViewPoly` adds. -/
 inductive Shape (F : PFunctor.{uA, uB}) (α : Type uα) : Type (max uA uα) where
   /-- A leaf carrying a result of type `α`. (Rocq `RetF`.) -/
   | pure (r : α) : Shape F α
@@ -265,11 +280,11 @@ that layer. This mirrors the constructor/destructor equation for `PFunctor.M`. -
 def pure (r : α) : ITree F α :=
   ofShape (.mk (.pure r) PEmpty.elim)
 
-/-- Build the `.step` ITree node — a silent step in front of `t`. (Rocq `Tau`.) -/
+/-- Build the `.step` ITree node: a silent step in front of `t`. (Rocq `Tau`.) -/
 def step (t : ITree F α) : ITree F α :=
   ofShape (.mk .step (fun _ => t))
 
-/-- Build the `.query` ITree node — a visible event `a : F.A` together with a
+/-- Build the `.query` ITree node: a visible event `a : F.A` together with a
 continuation `k : F.B a → ITree F α`. (Rocq `Vis`.) -/
 def query (a : F.A) (k : F.B a → ITree F α) : ITree F α :=
   ofShape (.mk (.query a) k)
@@ -530,8 +545,7 @@ def iterStep (body : β → ITree F (β ⊕ α)) :
 `body : β → ITree F (β ⊕ α)`; intermediate `Sum.inl j` results restart the
 loop on `j`, intermediate `Sum.inr r` results terminate with `r`.
 
-Each loop iteration is silent-step-guarded so the corecursive definition is
-productive. (Rocq `ITree.iter`.) -/
+A silent step guards each restart and makes the corecursion productive (Rocq `ITree.iter`). -/
 def iter (body : β → ITree F (β ⊕ α)) (init : β) : ITree F α :=
   corec (iterStep body) (body init)
 
@@ -544,10 +558,14 @@ def lift (a : F.A) : ITree F (F.B a) :=
 
 /-! ### Monad and `MonadIter` instances -/
 
+/-- The monad of interaction trees: `pure` is `ITree.pure` and `bind` is `ITree.bind`. Its
+monad laws hold as equalities (`ITree.instLawfulMonad`, in `PolyFun/ITree/Bisim/Bind.lean`). -/
 instance instMonad : Monad (ITree F) where
   pure := pure
   bind := bind
 
+/-- Iteration on interaction trees: `iterM` is `ITree.iter`, which guards each continued loop
+iteration with a silent step. -/
 instance instMonadIter : MonadIter (ITree F) where
   iterM := iter
 

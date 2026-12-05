@@ -12,14 +12,30 @@ public import ComplexityBackends.CslibSingleTape.PolyTime
 /-!
 # Cslib's single-tape backend for quantitative PolyFun realizability
 
-This module is the narrow adapter between the generic quantitative layer and
-cslib. Objects are represented by raw Boolean-string encodings. Quantitative
-realizers are `EncPolyTime` witnesses, and their backend-relative work charge is
-the witness's certified time polynomial evaluated at the encoded input length.
+This module connects the generic quantitative realizability layer of
+`PolyFun/Realizability/Quantitative.lean` to cslib's single-tape Turing machines. A type is
+represented by a raw Boolean-string encoding. A quantitative realizer of a function is an
+`EncPolyTime` witness, and its work charge at an input is the witness's certified time
+polynomial evaluated at the encoded input length.
 
-The qualitative step class intentionally accepts every semantic function: its
-purpose is to carry concrete encodings into the generic boundary and trace API.
-The quantitative realizer remains the load-bearing executable evidence.
+## Main definitions
+
+- `ComplexityBackends.CslibSingleTape.Backend.encodingStepClass`: the step class whose
+  representations are encodings `type → List Bool` and which admits every function.
+- `ComplexityBackends.CslibSingleTape.Backend.quantitative`: the quantitative step class whose
+  realizers are `EncPolyTime` witnesses, with encoding length as size and the time polynomial as
+  cost.
+
+## Main statements
+
+- `ComplexityBackends.CslibSingleTape.Backend.cost_eq_time_envelope`: the cost of a realizer is
+  its time polynomial at the encoded input length.
+
+## Implementation notes
+
+The qualitative step class accepts every function on purpose. Its role is to carry concrete
+encodings into the generic boundary and trace API. The quantitative realizer gives a machine
+that computes the function relative to those encodings.
 -/
 
 public section
@@ -41,6 +57,7 @@ abbrev encodingStepClass : StepClass.{u, u} where
   id_mem _ := trivial
   comp_mem _ _ := trivial
 
+/-- Encodes a pair by concatenating the encodings of its two components. -/
 @[instance_reducible] instance instHasProd : encodingStepClass.HasProd where
   prod left right value := left value.1 ++ right value.2
   fst_mem _ _ := trivial
@@ -51,6 +68,8 @@ abbrev encodingStepClass : StepClass.{u, u} where
     (right : B → List Bool) (value : A × B) :
     instHasProd.prod left right value = left value.1 ++ right value.2 := rfl
 
+/-- Encodes `Sum.inl a` as `false` followed by the encoding of `a`, and `Sum.inr b` as `true`
+followed by the encoding of `b`. -/
 @[instance_reducible] instance instHasSum : encodingStepClass.HasSum where
   sum left right := Sum.elim (fun value ↦ false :: left value)
     (fun value ↦ true :: right value)
@@ -66,6 +85,7 @@ abbrev encodingStepClass : StepClass.{u, u} where
     (right : B → List Bool) (value : B) :
     instHasSum.sum left right (Sum.inr value) = true :: right value := rfl
 
+/-- Encodes `none` as `[false]` and `some a` as `true` followed by the encoding of `a`. -/
 @[instance_reducible] instance instHasOption : encodingStepClass.HasOption where
   option encoding
     | none => [false]

@@ -7,22 +7,40 @@ module
 
 public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.Lens.Basic
+public meta import PolyFun.Lint.HandlerApply
 
 /-!
-# Monadic Handlers for Polynomial Functors
+# Monadic handlers for polynomial functors
 
-A `PFunctor.Handler m q` chooses a direction of `q` at each position, with the
-choice interpreted in the type constructor `m`. This is the generic interface
-consumed by `FreeM.liftM`; it does not depend on machines or dynamical systems.
-In particular, taking `m := StateT σ n` threads one shared runtime state through
-every handled position. That ambient state is distinct from a dynamical
-system's private operational state.
+A handler `PFunctor.Handler m q` answers each position `a` of the interface `q` with a computation
+`h a : m (q.B a)` in the type constructor `m`. It is the interpretation that `FreeM.liftM` folds
+over a program: a handler reaches `FreeM.liftM` through its coercion to a function. The interface
+does not depend on machines or dynamical systems. With `m := StateT σ n`, a handler threads one
+shared runtime state through every handled position. That ambient state is distinct from the
+private operational state of a dynamical system.
 
 A handler is contravariant in its interface and covariant in its target. `Handler.comapLens`
-pulls a handler back along a lens: a request of the source interface is answered by the
-handler at the translated request, with the answer translated back by the lens. `mapTarget`
-changes the target. Interpreting a program relabelled along a lens is interpreting the original
-program through the pulled-back handler (`FreeM.liftM_mapLens`).
+pulls a handler back along a lens: the handler answers a request of the source interface at the
+translated request, and the lens translates the answer back. `Handler.mapTarget` changes the
+target. Interpreting a program relabelled along a lens is interpreting the original program
+through the pulled-back handler (`PFunctor.Handler.liftM_mapLens`, in
+`PolyFun/PFunctor/Handler/Free.lean`).
+
+## Main definitions
+
+* `PFunctor.Handler`: a handler, one computation in `m` per position of `q`.
+* `PFunctor.Handler.equivFun`: a handler is the same data as its answer function.
+* `PFunctor.Handler.mapTarget`: postcompose every answer by a map of type constructors.
+* `PFunctor.Handler.comapLens`: pull a handler back along a lens.
+* `PFunctor.Handler.Stateful`: a handler in `StateT S m`, which threads a state `S`.
+* `PFunctor.Handler.sigma`: combine handlers of a family into a handler of its indexed coproduct.
+
+## Main statements
+
+* `PFunctor.Handler.comapLens_comp`: pulling back along a composite lens pulls back along each
+  lens in turn.
+* `PFunctor.Handler.mapTarget_comapLens`: a change of target that commutes with `Functor.map`
+  commutes with pulling back.
 -/
 
 @[expose] public section
@@ -35,18 +53,63 @@ namespace PFunctor
 position (a Kleisli section of `q`). With `m := Id` this is an ordinary
 dependent choice of one direction at every position, while a probabilistic
 monad gives a randomized choice. -/
-abbrev Handler (m : Type u → Type v) (q : PFunctor.{uA, u}) :=
-  (a : q.A) → m (q.B a)
+structure Handler (m : Type u → Type v) (q : PFunctor.{uA, u}) : Type (max uA v) where
+  /-- The computation answering each position. Write `h a` for `h.toFun a`. -/
+  toFun : (a : q.A) → m (q.B a)
 
 namespace Handler
+
+section Coercion
+
+variable {m : Type u → Type v} {q : PFunctor.{uA, u}}
+
+/-- A handler applies like the function of its answers. The coercion is the projection itself, so
+`h a` is indexed by the interface `q` alone. A `DFunLike` instance would also index it by the domain
+`q.A` and by the answer family, which `simp` does not match at a literal interface. -/
+instance instCoeFun : CoeFun (Handler m q) (fun _ => (a : q.A) → m (q.B a)) where
+  coe := toFun
+
+run_meta Lean.Meta.registerCoercion ``toFun (some { numArgs := 3, coercee := 2, type := .coeFun })
+
+initialize_simps_projections Handler (toFun → apply)
+
+/-- Handlers with equal answers at every position are equal. -/
+@[ext] protected theorem ext {f g : Handler m q} (h : ∀ a, f a = g a) : f = g := by
+  cases f
+  cases g
+  exact congrArg mk (funext h)
+
+@[simp] theorem mk_apply (f : (a : q.A) → m (q.B a)) (a : q.A) :
+    (mk f : Handler m q) a = f a := rfl
+
+theorem coe_injective : Function.Injective (toFun : Handler m q → _) :=
+  fun _ _ h => Handler.ext (congrFun h)
+
+@[simp] theorem coe_inj {f g : Handler m q} : ⇑f = ⇑g ↔ f = g :=
+  coe_injective.eq_iff
+
+protected theorem congr_fun {f g : Handler m q} (h : f = g) (a : q.A) : f a = g a := h ▸ rfl
+
+/-- A handler is the same data as its answer function. -/
+def equivFun : Handler m q ≃ ((a : q.A) → m (q.B a)) where
+  toFun h := h
+  invFun f := ⟨f⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+@[simp] theorem equivFun_apply (h : Handler m q) : equivFun h = ⇑h := rfl
+
+@[simp] theorem equivFun_symm_apply (f : (a : q.A) → m (q.B a)) : equivFun.symm f = ⟨f⟩ := rfl
+
+end Coercion
 
 /-- Postcompose every answer computation of a handler by a polymorphic map
 between target type constructors. No monad laws are needed for this basic
 change-of-target operation. -/
 def mapTarget {m : Type u → Type v} {n : Type u → Type w}
     {q : PFunctor.{uA, u}} (transform : ∀ {α : Type u}, m α → n α)
-    (handler : PFunctor.Handler m q) : PFunctor.Handler n q :=
-  fun position => transform (handler position)
+    (handler : PFunctor.Handler m q) : PFunctor.Handler n q where
+  toFun position := transform (handler position)
 
 @[simp, grind =] theorem mapTarget_apply {m : Type u → Type v} {n : Type u → Type w}
     {q : PFunctor.{uA, u}} (transform : ∀ {α : Type u}, m α → n α)
@@ -76,8 +139,8 @@ variable {m : Type u → Type v} [Functor m] {P : PFunctor.{uA, u}} {Q : PFuncto
 
 /-- Pull a handler back along a lens. A request `a` of `P` is answered by `handler` at the
 request `l.toFunA a` of `Q`, and the answer is translated back by `l.toFunB a`. -/
-def comapLens (handler : PFunctor.Handler m Q) (l : Lens P Q) : PFunctor.Handler m P :=
-  fun a => l.toFunB a <$> handler (l.toFunA a)
+def comapLens (handler : PFunctor.Handler m Q) (l : Lens P Q) : PFunctor.Handler m P where
+  toFun a := l.toFunB a <$> handler (l.toFunA a)
 
 @[simp, grind =] theorem comapLens_apply (handler : PFunctor.Handler m Q) (l : Lens P Q)
     (a : P.A) : comapLens handler l a = l.toFunB a <$> handler (l.toFunA a) :=
@@ -86,14 +149,14 @@ def comapLens (handler : PFunctor.Handler m Q) (l : Lens P Q) : PFunctor.Handler
 /-- Pulling a handler back along the identity lens returns the handler. -/
 @[simp] theorem comapLens_id [LawfulFunctor m] (handler : PFunctor.Handler m P) :
     comapLens handler (Lens.id P) = handler := by
-  funext a
+  ext a
   exact id_map (handler a)
 
 /-- Pulling a handler back along a composite lens pulls it back along each lens in turn. -/
 theorem comapLens_comp [LawfulFunctor m] {R : PFunctor.{uA', u}}
     (handler : PFunctor.Handler m R) (l₂ : Lens Q R) (l₁ : Lens P Q) :
     comapLens handler (l₂ ∘ₗ l₁) = comapLens (comapLens handler l₂) l₁ := by
-  funext a
+  ext a
   exact comp_map (l₂.toFunB (l₁.toFunA a)) (l₁.toFunB a)
     (handler (l₂.toFunA (l₁.toFunA a)))
 
@@ -105,7 +168,7 @@ theorem mapTarget_comapLens {n : Type u → Type w} [Functor n]
       transform (f <$> x) = f <$> transform x)
     (handler : PFunctor.Handler m Q) (l : Lens P Q) :
     mapTarget transform (comapLens handler l) = comapLens (mapTarget transform handler) l := by
-  funext a
+  ext a
   exact htransform _ _
 
 end comapLens
@@ -113,9 +176,10 @@ end comapLens
 /-- An effectful stateful handler for `q`: on each position it reads a state,
 performs effects in `m`, and returns a direction together with the next state.
 
-This is a transparent name for `Handler (StateT S m) q`, so it introduces no
-new data or laws. At `m := Id` it is the pure Kleisli--Mealy presentation used
-by `Responder.equivStateful`. -/
+`Stateful m S q` is an abbreviation for `Handler (StateT S m) q` and adds no data or laws.
+At `m := Id` it is a pure Mealy machine that reads a position `a` and outputs a direction in
+`q.B a`. `PFunctor.Responder.equivStateful` is an equivalence between these handlers and
+responders with states `S`. -/
 abbrev Stateful (m : Type u → Type v) (S : Type u)
     (q : PFunctor.{uA, u}) :=
   Handler (StateT S m) q
@@ -123,8 +187,8 @@ abbrev Stateful (m : Type u → Type v) (S : Type u)
 /-- Combine monadic handlers for an indexed family into a handler for its
 indexed coproduct. -/
 def sigma {I : Type uI} {P : I → PFunctor.{uA, u}} {m : Type u → Type v}
-    (f : (i : I) → PFunctor.Handler m (P i)) : PFunctor.Handler m (PFunctor.sigma P) :=
-  fun a => f (PFunctor.sigma.fst a) (PFunctor.sigma.snd a)
+    (f : (i : I) → PFunctor.Handler m (P i)) : PFunctor.Handler m (PFunctor.sigma P) where
+  toFun a := f (PFunctor.sigma.fst a) (PFunctor.sigma.snd a)
 
 @[simp]
 theorem sigma_apply {I : Type uI} {P : I → PFunctor.{uA, u}} {m : Type u → Type v}

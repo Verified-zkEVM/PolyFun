@@ -54,12 +54,20 @@ on `sigma`; prefer it to the anonymous constructor. Apply the projections as
 Other composite positions and directions that are genuine sigma types use the
 ordinary sigma API.
 
+A handler `Handler m P` is a structure with one field, `toFun : (a : P.A) → m (P.B a)`. It applies
+like a function, `h a`, through a coercion that is the projection itself; a function does not
+coerce to a handler, so a handler is built with `⟨f⟩` or `where toFun a := …`, and
+`Handler.equivFun` is the equivalence with functions. Equalities of handlers use `ext`. A handler
+built by the constructor is used through its application equation, which `@[simps]` generates, and
+the linter `handlerApply` reports one that has none (see
+[linting](../development/linting.md)).
+
 Handlers combine along the same constructions: `Handler.sigma` answers an
 indexed sum member by member, and `Handler.sum` (in
 [`Handler/Sum.lean`](../../PolyFun/PFunctor/Handler/Sum.lean)) routes a binary
-sum `P + Q` to one of two handlers. A handler is pulled back along a lens by
+sum `P + Q` to one of two handlers; `f + g` is notation for it. A handler is pulled back along a lens by
 `Handler.comapLens`: a request is answered at its translation, and the answer is
-translated back. `FreeM.liftM_mapLens` says that interpreting a program
+translated back. `Handler.liftM_mapLens` says that interpreting a program
 relabelled along a lens is interpreting the original program through the
 pulled-back handler, and `FreeM.liftMHom_comp_mapLensHom` bundles it with the
 monad morphism `FreeM.mapLensHom`. A sum handler pulled back along `Lens.inl` is
@@ -70,6 +78,13 @@ the shape of input/output transformers and of proof-system context lenses, are
 built with `Lens.ofMonomial`, `monomialMapFst`, and `monomialMapSnd` in
 [`Lens/Monomial.lean`](../../PolyFun/PFunctor/Lens/Monomial.lean).
 
+The lens maps for sums, products, tensors and composition products, and for indexed sums
+and products, compose componentwise. To rewrite two successive maps, use
+`Lens.sumMap_comp_sumMap`, `Lens.prodMap_comp_prodMap`, `Lens.tensorMap_comp_tensorMap`,
+`Lens.compMap_comp_compMap`, `Lens.sigmaMap_comp_sigmaMap` and `Lens.piMap_comp_piMap`.
+`Lens.tensorMap_comp` and `Lens.compMap_comp` state the two monoidal laws in the other
+direction. Charts have the sum, product, tensor and indexed laws under the same names.
+
 A lens can also carry weights backward. For each output direction with nonzero weight,
 `Lens.bangWMap` adds that weight to the input direction selected by the lens. The input and
 output direction types can be infinite because each weighting has finite support. For weights
@@ -77,6 +92,15 @@ in an additive commutative monoid, `Lens.liftAddHom_bangWMap` identifies the sum
 evaluating additive labels on those input weights with the sum obtained by transporting the
 labels forward with `Lens.mapObj` and evaluating them on the output weights.
 [Weighted directions](../../PolyFun/PFunctor/Lens/BangW.lean)
+
+For real-valued entries at a fixed shape, `Lens.euclideanGather` reads the coordinate selected by
+each output. It is continuous and linear, so its Fréchet derivative at every input is the
+same gather. When the input and output direction types are finite, `Lens.euclideanGather_adjoint`
+identifies the Hilbert adjoint of gathering with `Lens.bangWMap` on output weights.
+`Lens.fderiv_euclideanGather_adjoint` gives the same identity at a differentiation point.
+Import the [Euclidean lens module](../../PolyFun/PFunctor/Lens/BangW/Euclidean.lean)
+for these statements. The [tree example](../../Examples/Tutorials/TreeTensorEuclidean.lean) applies
+the result to a vector traversal and reads the adjoint from the prepared reverse buffer.
 
 ## Representables, Yoneda, and natural transformations
 

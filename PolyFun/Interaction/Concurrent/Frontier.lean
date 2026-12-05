@@ -11,25 +11,26 @@ public import PolyFun.Interaction.Concurrent.Spec
 /-!
 # Frontiers and residual concurrent interaction
 
-This file gives the primary scheduler-facing execution view of
-`Interaction.Concurrent.Spec`.
+The frontier of a concurrent specification `S : Interaction.Concurrent.Spec` is the set of events
+that are enabled immediately: a move of an atomic node, or an event of either side of a `par`.
+Choosing one frontier event leaves a residual specification. These two operations are the
+execution view of the structural syntax: schedulers, adversaries and traces choose frontier events
+and continue with the residual.
 
-The foundational concurrent syntax is structural:
-sequential nodes plus binary `par`.
-For execution, the important questions are instead:
+## Main definitions
 
-* what events are currently enabled?
-* and what residual interaction remains after choosing one of them?
+* `Interaction.Concurrent.Front`: the type of enabled frontier events of a specification.
+* `Interaction.Concurrent.residual`: the residual specification after one frontier event.
 
-Those questions are answered by:
+## Main statements
 
-* `Front S` — the type of currently enabled frontier events of `S`;
-* `residual` — the residual concurrent spec after one frontier event.
+* `Interaction.Concurrent.isEmpty_of_not_live`: a specification that is not live has no frontier
+  events.
 
-The definition of `Front` is intentionally an **inductive family**, not a
-recursive alias into `PEmpty` and `Sum`. This keeps the scheduler-facing API
-close to the source syntax and preserves direct pattern matching and
-definitional computation for `residual`.
+## Implementation notes
+
+`Front` is an inductive family, not a recursive alias into `PEmpty` and `Sum`. This keeps the
+frontier close to the source syntax and lets `residual` compute by direct pattern matching.
 -/
 
 public section
@@ -84,14 +85,14 @@ def residual : {S : Spec} → Front S → Spec
 /--
 If a concurrent spec is not live, then its frontier type is empty.
 
-This packages the structural fact that `Spec.isLive` exactly decides whether a
+This packages the structural fact that `Spec.IsLive` holds exactly when a
 concurrent spec still exposes enabled frontier events.
 -/
-theorem isEmpty_of_not_live : {S : Spec} → S.isLive = false → Front S → False
+theorem isEmpty_of_not_live : {S : Spec} → ¬ S.IsLive → Front S → False
   | .done, _, event => nomatch event
-  | .node _ _, h, _ => by cases h
+  | .node _ _, h, _ => (h trivial).elim
   | .par left right, h, event => by
-      simp only [Spec.isLive_par, Bool.or_eq_false_iff] at h
+      simp only [Spec.isLive_par, not_or] at h
       exact match event with
         | .left event => isEmpty_of_not_live h.1 event
         | .right event => isEmpty_of_not_live h.2 event

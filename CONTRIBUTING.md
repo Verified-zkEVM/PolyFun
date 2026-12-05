@@ -229,6 +229,8 @@ When the policy does not decide a case, prefer these choices:
   "replaces" or "renamed from".
 - If a file cites papers, include a references section in the module docstring, or cite the
   source through [`REFERENCES.md`](REFERENCES.md).
+- The [docstring guide](docs/development/docstrings.md) gives the module layout, what a
+  declaration docstring says, and rules that keep docstrings true as the code changes.
 - Ordinary Lean source files use this prologue layout, with exactly one blank line between the
   blocks:
   1. the copyright, license, and authors header

@@ -12,14 +12,42 @@ public import PolyFun.PFunctor.Free.Support
 /-!
 # Executing dependent handler substitution in explicit phases
 
-One uniform dependent handler implements every position of an outer polynomial interface.
-The dispatcher suspends the caller while that handler runs, then resumes the caller with its
-typed answer. Entry and return are explicit administrative transitions; inner queries remain
-visible. Finite execution retains unfinished phases and counts both kinds of transitions.
+Substituting a handler `impl : (a : P.A) → FreeM Q (P.B a)` into a program `x : FreeM P α` gives
+the program `x.liftM impl` over the inner interface `Q`. This file runs that substitution on an
+explicit machine. The dispatcher suspends the caller while the handler for its call runs, then
+resumes the caller with the handler's typed answer. Entering a handler and returning from it are
+administrative transitions. The handler's queries over `Q` stay visible as queries. A bounded
+run keeps the phase where it stopped and counts both kinds of transitions.
 
-This is an operational semantics for substitution of finite polynomial programs. Its counters
-measure dispatcher transitions and visible queries. Backend code for host-language operations,
-encoded state sizes, and their machine costs are additional quantitative-realization obligations.
+The machine is an operational semantics for the substitution of finite polynomial programs. Its
+counters count dispatcher transitions and visible queries. They do not count the code that
+implements host-language operations, the size of encoded states, or the machine cost of either.
+A cost analysis must bound those separately.
+
+## Main definitions
+
+- `PFunctor.FreeM.HandlerMachine.Phase`: a machine state, either the caller or one active
+  handler with the caller's suspended continuation.
+- `PFunctor.FreeM.HandlerMachine.Prefix`: the phase where a bounded run stopped, with its two
+  transition counters.
+- `PFunctor.FreeM.HandlerMachine.runPrefix`: run the machine for at most a given number of
+  transitions.
+- `PFunctor.FreeM.HandlerMachine.denote`: the program over `Q` that a phase stands for.
+- `PFunctor.FreeM.HandlerMachine.Budget`: a sufficient fuel bound derived from the remaining
+  caller and handler roll bounds.
+
+## Main statements
+
+- `PFunctor.FreeM.HandlerMachine.runPrefix_resume`: running a prefix and then interpreting the
+  phase where it stopped gives the program of the original phase.
+- `PFunctor.FreeM.HandlerMachine.runPrefix_transitions`: the counters in each returned prefix
+  sum to at most the supplied fuel.
+- `PFunctor.FreeM.HandlerMachine.runPrefix_complete`: with `calls * (inner + 2)` fuel, every
+  returned prefix contains a caller that has returned, if the caller makes at most `calls`
+  calls and every handler makes at most `inner` queries.
+- `PFunctor.FreeM.HandlerMachine.map_result_runPrefix`: with that fuel and those bounds, reading
+  the result of each returned prefix gives the substituted program with its returns wrapped
+  in `some`.
 -/
 
 public section
@@ -35,13 +63,18 @@ attribute [local implicit_reducible] FreeM.bind
 
 variable {P Q : PFunctor.{u, u}} {α : Type u}
 
-/-- A caller or one active handler with the caller's suspended dependent continuation. -/
+/-- A state of the machine: the caller, or one active handler with the caller's suspended
+dependent continuation. -/
 inductive Phase (P Q : PFunctor.{u, u}) (α : Type u) where
+  /-- The caller runs its program over `P`. -/
   | caller (program : FreeM P α)
+  /-- The handler for the call `position` runs its program over `Q`. The caller's continuation
+  `next` waits for the answer of type `P.B position`. -/
   | handler (position : P.A) (program : FreeM Q (P.B position))
       (next : P.B position → FreeM P α)
 
-/-- A finite execution's actual residual phase and its two transition counters. -/
+/-- The result of a bounded run: the phase where the run stopped, the number of handler entries
+and returns, and the number of queries over `Q` that it executed. -/
 structure Prefix (P Q : PFunctor.{u, u}) (α : Type u) where
   /-- Caller or handler code remaining after execution. -/
   phase : Phase P Q α
@@ -58,12 +91,17 @@ structure Prefix (P Q : PFunctor.{u, u}) (α : Type u) where
 @[expose] def Prefix.query (out : Prefix P Q α) : Prefix P Q α :=
   { out with queries := out.queries + 1 }
 
-/-- Interpret a residual phase by ordinary dependent handler substitution. -/
+/-- The program over `Q` that a phase stands for, by ordinary dependent handler substitution.
+For a handler phase, it runs the handler's program and passes the answer to the substituted
+caller continuation. -/
 @[expose] def denote (impl : (a : P.A) → FreeM Q (P.B a)) : Phase P Q α → FreeM Q α
   | .caller program => program.liftM impl
   | .handler _ program next => program >>= fun answer => (next answer).liftM impl
 
-/-- Execute at most the supplied number of transitions, counting both dispatch and queries. -/
+/-- Run the machine from `phase` for at most `fuel` transitions. The result is a program over `Q`
+that makes the handler queries reached within the fuel and returns the `Prefix` where the run
+stopped. A caller that has returned stops the run. Each transition increments one of the two
+counters on paths that return a prefix. A query with no answers has no such path. -/
 @[expose] def runPrefix (impl : (a : P.A) → FreeM Q (P.B a)) :
     ℕ → Phase P Q α → FreeM Q (Prefix P Q α)
   | 0, phase => pure ⟨phase, 0, 0⟩
@@ -76,13 +114,16 @@ structure Prefix (P Q : PFunctor.{u, u}) (α : Type u) where
       FreeM.liftBind b fun answer =>
         Prefix.query <$> runPrefix impl fuel (.handler a (rest answer) next)
 
-/-- Only a returned caller provides a final result; a handler return still needs dispatch. -/
+/-- The final result of a phase: the value of a caller that has returned, and `none` for any
+other phase. A handler that has returned still needs a transition to pass its answer to the
+caller. -/
 @[expose] def result : Phase P Q α → Option α
   | .caller (.pure value) => some value
   | _ => none
 
-/-- Pausing and then interpreting the retained phase preserves the complete program semantics,
-including adaptive query order and the handler's dependent answer type. -/
+/-- Running at most `fuel` transitions and then interpreting the phase where the run stopped
+gives the program of the original phase. The equality is of programs over `Q`: it keeps the
+queries, their adaptive order and the handler's dependent answer type. -/
 theorem runPrefix_resume (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) :
     (runPrefix impl fuel phase >>= fun out => denote impl out.phase) = denote impl phase := by
@@ -110,7 +151,8 @@ theorem runPrefix_resume (impl : (a : P.A) → FreeM Q (P.B a))
               rw [bind_map_left]
               exact ih (.handler a (rest answer) next)
 
-/-- Every prefix charges at most its allocated transitions. Administrative work is included. -/
+/-- For every prefix returned by `runPrefix impl fuel phase`, the sum of the administrative
+and query counters is at most `fuel`. -/
 theorem runPrefix_transitions (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) :
     AllOutputs (fun out => out.administrative + out.queries ≤ fuel)
@@ -145,8 +187,11 @@ theorem runPrefix_transitions (impl : (a : P.A) → FreeM Q (P.B a))
               change out.administrative + (out.queries + 1) ≤ fuel + 1
               omega
 
-/-- A compositional upper bound on remaining transitions. A suspended caller has at most `n`
-further calls after its current handler returns, and that handler has at most `k` inner queries. -/
+/-- A sufficient fuel budget from total roll bounds (`IsTotalRollBound`). For a caller with
+bound `n`, the predicate requires `n * (handlerLimit + 2) ≤ fuel`, allowing entry, return and
+up to `handlerLimit` queries per call. In a handler phase, it uses a bound `k` for the active
+handler and a uniform bound `n` for the caller after any of its answers. It then requires
+`n * (handlerLimit + 2) + k + 1 ≤ fuel`, allowing `k` further queries and one return. -/
 @[expose] def Budget (handlerLimit : ℕ) : Phase P Q α → ℕ → Prop
   | .caller program, fuel =>
       ∃ n, program.IsTotalRollBound n ∧ n * (handlerLimit + 2) ≤ fuel
@@ -154,7 +199,9 @@ further calls after its current handler returns, and that handler has at most `k
       ∃ n k, program.IsTotalRollBound k ∧ (∀ answer, (next answer).IsTotalRollBound n) ∧
         n * (handlerLimit + 2) + k + 1 ≤ fuel
 
-/-- The dispatcher completes whenever its fuel covers the compositional remaining budget. -/
+/-- If every handler makes at most `handlerLimit` queries and `Budget handlerLimit phase fuel`
+holds, every prefix returned by `runPrefix impl fuel phase` contains a caller that has
+returned. -/
 theorem runPrefix_complete_of_budget (impl : (a : P.A) → FreeM Q (P.B a))
     (handlerLimit : ℕ) (himpl : ∀ a, (impl a).IsTotalRollBound handlerLimit)
     (fuel : ℕ) (phase : Phase P Q α) (hbudget : Budget handlerLimit phase fuel) :
@@ -209,8 +256,9 @@ theorem runPrefix_complete_of_budget (impl : (a : P.A) → FreeM Q (P.B a))
                   exact ih (.handler a (rest answer) next)
                     ⟨n, k, by simpa using hrest answer, hnext, by omega⟩
 
-/-- If the caller makes at most `calls` outer queries and every handler makes at most `inner`
-inner queries, `calls * (inner + 2)` transitions suffice, including entry and return dispatch. -/
+/-- If the caller makes at most `calls` calls and every handler makes at most `inner` queries,
+with `calls * (inner + 2)` fuel every returned prefix contains a caller that has returned. The
+fuel includes handler entry and return. -/
 theorem runPrefix_complete (impl : (a : P.A) → FreeM Q (P.B a))
     (program : FreeM P α) (calls inner : ℕ)
     (hprogram : program.IsTotalRollBound calls) (himpl : ∀ a, (impl a).IsTotalRollBound inner) :
@@ -218,8 +266,9 @@ theorem runPrefix_complete (impl : (a : P.A) → FreeM Q (P.B a))
       (runPrefix impl (calls * (inner + 2)) (.caller program)) :=
   runPrefix_complete_of_budget impl inner himpl _ _ ⟨calls, hprogram, le_rfl⟩
 
-/-- Erasing the phase and counters of a completed execution gives ordinary handler substitution.
-This equality preserves the complete ordered inner interaction, not just the returned value. -/
+/-- With the hypotheses and fuel of `runPrefix_complete`, applying `result` to each returned
+phase and discarding the counters gives `some <$> program.liftM impl`. This equality of programs
+over `Q` preserves the inner queries and their order. -/
 theorem map_result_runPrefix (impl : (a : P.A) → FreeM Q (P.B a))
     (program : FreeM P α) (calls inner : ℕ)
     (hprogram : program.IsTotalRollBound calls) (himpl : ∀ a, (impl a).IsTotalRollBound inner) :

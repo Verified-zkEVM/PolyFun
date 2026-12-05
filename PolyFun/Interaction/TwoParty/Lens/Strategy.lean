@@ -6,15 +6,42 @@ Authors: Quang Dao
 
 module
 
--- The runner equations unfold the generic runner, which has no public constructor equations.
-import all PolyFun.Interaction.Basic.Interaction
 public import PolyFun.Interaction.TwoParty.Lens.Syntax
 
 /-!
 # Strategies and scheduled execution
 
-Strategies use uniform slots at nodes and leaves. Execution uses `InteractionOver.run`
-to collect the two terminal actions, then sequences those actions in the same boundary order.
+This file defines strategies in the lens presentation and runs a focal strategy against a
+counterpart. A strategy has one effectful slot at each node and one at each leaf. Execution
+uses `InteractionOver.run` to reach a leaf and collect the two terminal actions, then runs those
+actions in the same boundary order as the node slots. The second half of the file gives
+conditions under which the two schedules, focal first and counterpart first, give the same run.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.PureEnd`: node slots with a pure terminal payload.
+* `Interaction.TwoParty.Lens.Strategy`: node slots with an effectful leaf action;
+  `Interaction.TwoParty.Lens.Focal` and `Interaction.TwoParty.Lens.Counterpart` fix the
+  participant.
+* `Interaction.TwoParty.Lens.Strategy.joinSlot`, `Interaction.TwoParty.Lens.Strategy.splitSlot`:
+  merge a constructing action into the first slot, or run the first slot and keep its payload.
+* `Interaction.TwoParty.Lens.runWith`, `Interaction.TwoParty.Lens.run`: run a focal strategy
+  against a counterpart under a schedule, or focal first.
+* `Interaction.TwoParty.Lens.ActionsCommute`: two actions give the same result in either order.
+* `Interaction.TwoParty.Lens.SlotsCommute`: the slots of a focal strategy and a counterpart
+  commute throughout the tree.
+* `Interaction.TwoParty.Lens.PureObservers`: observer slots and the counterpart's terminal
+  action are pure.
+
+## Main statements
+
+* `Interaction.TwoParty.Lens.run_sender`, `Interaction.TwoParty.Lens.run_receiver`: one step of
+  `run` at a sender or receiver node.
+* `Interaction.TwoParty.Lens.run_mapOutput_mapOutput`: output maps commute with `run`.
+* `Interaction.TwoParty.Lens.runWith_focalFirst_eq_counterpartFirst`: if the slots commute, the
+  two schedules give the same run.
+* `Interaction.TwoParty.Lens.runWith_eq_of_pureObservers`: the same conclusion when observers
+  react purely and the counterpart ends purely.
 -/
 
 public section
@@ -153,7 +180,20 @@ variable {l} {m : Type u → Type u}
     (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
     runWith (l := l) order (Pure.pure (f := FreeM P) PUnit.unit) p c =
       order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) := by
-  simp [runWith, InteractionOver.run, participantProfile, collectParticipantOutputs]
+  simp [runWith, InteractionOver.run_pure, participantProfile, collectParticipantOutputs]
+
+/-- `runWith_done` stated at the constructor `FreeM.pure` instead of the monadic `pure`.
+
+Recursion on a protocol, and any protocol written as `.pure ⟨⟩`, reaches the constructor form.
+`rw [runWith_done]` does not match it, because the two terms agree only after unfolding
+`Pure.pure`. Use this lemma to rewrite at the constructor. It is not `@[simp]`: the simp normal
+form is the monadic `pure`, since `FreeM.pure_eq_pure` rewrites the constructor to it. -/
+theorem runWith_pure [Monad m] [LawfulMonad m] (order : Schedule)
+    {OutP OutC : PathAlong l (FreeM.pure PUnit.unit : FreeM P PUnit) → Type u}
+    (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
+    runWith (l := l) order (FreeM.pure PUnit.unit) p c =
+      order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) :=
+  runWith_done order p c
 
 /-- The node equation retains the generic interaction law and the runtime move. -/
 theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
@@ -170,7 +210,7 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
           let ⟨tr, outP, outC⟩ ← runWith order (rest (l.toFunB a x))
             (cont .focal) (cont .counterpart)
           pure ⟨⟨x, tr⟩, outP, outC⟩) := by
-  cases order <;> simp only [runWith, InteractionOver.run, contexts, interaction]
+  cases order <;> simp only [runWith, InteractionOver.run_liftBind, contexts, interaction]
   all_goals
     simp only [step_bind]
     congr 1
@@ -184,6 +224,14 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
     (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
     run (l := l) (Pure.pure (f := FreeM P) PUnit.unit) p c =
       (do let a ← p; let b ← c; pure ⟨⟨⟩, a, b⟩) := runWith_done .focalFirst p c
+
+/-- `run_done` stated at the constructor `FreeM.pure`. See `runWith_pure` for why both forms
+exist. -/
+theorem run_pure [Monad m] [LawfulMonad m]
+    {OutP OutC : PathAlong l (FreeM.pure PUnit.unit : FreeM P PUnit) → Type u}
+    (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
+    run (l := l) (FreeM.pure PUnit.unit) p c =
+      (do let a ← p; let b ← c; pure ⟨⟨⟩, a, b⟩) := run_done p c
 
 /-- Execute a node's two slots and continue along the runtime move. -/
 theorem run_node [Monad m] [LawfulMonad m]
@@ -371,10 +419,13 @@ theorem Choice.Rel.mono {X : Type u} {A B : X → Type u} (role : Role)
   | sender => exact imp _ _ _ h
   | receiver => exact imp _ _ _ h
 
-/-- Recursively commuting slots. Each node factors its slots into actions and pure payload
-maps. The actions commute under arbitrary continuations, and every pair of their results
-selects recursively commuting strategies. At a leaf the two terminal actions commute.
-Factorizations allow invariants on returned payloads without a notion of monadic support. -/
+/-- The slots of a focal strategy and a counterpart commute throughout the tree. Under this
+condition the two schedules give the same run (`runWith_focalFirst_eq_counterpartFirst`).
+
+At a leaf the two terminal actions commute. At a node each slot factors into an action followed
+by a pure payload map. The two actions commute under arbitrary continuations, and every pair of
+their results selects continuations whose slots commute recursively. The factorization allows
+invariants on returned payloads without a notion of monadic support. -/
 @[expose] def SlotsCommute [Monad m] :
     (s : FreeM P PUnit.{u + 1}) → {OutP OutC : PathAlong l s → Type u} →
     Focal l m s OutP → Counterpart l m s OutC → Prop
@@ -428,9 +479,11 @@ theorem runWith_focalFirst_eq_counterpartFirst [Monad m] [LawfulMonad m]
     intro x p c hnext
     rw [ih _ p c hnext]
 
-/-- Pure observer slots at every node, and a pure counterpart terminal action at each leaf.
-The owner slot may be effectful. Its payload map carries all possible selected continuations,
-so the recursive condition includes every move returned by that slot. -/
+/-- The observer's slot is pure at every node, and the counterpart's terminal action is pure
+at each leaf. This condition implies `SlotsCommute` (`PureObservers.slotsCommute`).
+
+The owner's slot may be effectful. Its payload map covers every continuation the slot can
+select, and the recursive condition holds for every move that slot returns. -/
 @[expose] def PureObservers [Monad m] :
     (s : FreeM P PUnit.{u + 1}) → {OutP OutC : PathAlong l s → Type u} →
     Focal l m s OutP → Counterpart l m s OutC → Prop

@@ -10,19 +10,32 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Finite observations of interaction trees
 
-This module gives `ITree F α` a labelled transition system and reuses
-`Control.LTS.WeakTrace` as its finite trace semantics.
+This file turns an interaction tree `ITree F α` into a labelled transition system. It uses
+`Control.LTS.WeakTrace` from `PolyFun/Control/LTS/Trace.lean` to describe the finite observations
+of a run. A trace records events with their replies and may end with a return value. Weakly
+bisimilar trees have the same traces.
 
 A visible observation is either:
 
-* `Observation.event a reply`, recording a complete visible interaction—the
-  event position and the environment reply that selects its continuation; or
-* `Observation.ret r`, recording terminal return value `r`.
+* `ITree.Observation.event a reply`, recording one complete visible interaction: the event
+  position and the environment reply that selects its continuation; or
+* `ITree.Observation.ret r`, recording the terminal return value `r`.
 
-Silent `ITree.step` nodes are unlabelled. The LTS state is
-`Option (ITree F α)`: `none` is the terminal state reached after observing a
-return. This explicit policy means finite traces observe replies and returns,
-but not the number of silent steps.
+Silent `ITree.step` nodes are unlabelled. The LTS state is `Option (ITree F α)`: `none` is the
+terminal state reached after observing a return. With this policy, finite traces observe replies
+and returns, but not the number of silent steps.
+
+## Main definitions
+
+* `ITree.Observation`: a visible observation, an event with its reply or a return.
+* `ITree.toLTS`: the labelled transition system of interaction trees.
+* `ITree.traces`: the finite visible traces of a tree.
+
+## Main statements
+
+* `ITree.weakBisim_isLTSWeakBisimulation` extends weak bisimulation of trees to the derived LTS
+  by relating its terminal state to itself.
+* `ITree.traces_eq_of_weakBisim`: weakly bisimilar trees have the same finite traces.
 -/
 
 @[expose] public section

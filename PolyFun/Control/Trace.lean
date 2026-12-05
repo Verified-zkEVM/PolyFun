@@ -19,22 +19,26 @@ each input contributes one element of a fixed monoid `ω`, and pointwise
 multiplication (via `Pi.monoid`) gives `Trace ω X` itself the structure of a
 monoid.  Nothing in this file requires a monad.
 
-## Why a monoid, not a monad
+Many bookkeeping and observation patterns share this exact shape and need only a monoid, not a
+monad:
 
-Many bookkeeping / observation patterns share this exact shape:
-
-* `QueryLog spec`             — `ω = List ((t : spec.Domain) × spec.Range t)`,
-                                 i.e. the free monoid on indices,
-* `QueryCount ι`              — `ω = ι → ℕ`, a commutative monoid under
-                                 pointwise addition,
-* `QueryCache spec`           — `ω = (t : spec.Domain) → Option (spec.Range t)`
-                                 with at-most-once write semigroup,
-* `BoundaryAction.emit`       — `ω = TraceList Δ.Out` (the polynomial-trace
-                                 specialisation in `PFunctor/Trace.lean`),
-* abstract cost functions     — `ω` any commutative monoid (e.g. `ℝ≥0`).
+* event logs: `ω = PFunctor.TraceList P`, the free monoid on the events of a polynomial
+  functor `P` (the polynomial-trace specialisation in `PFunctor/Trace.lean`), for example
+  `Interaction.Open.BoundaryAction.emit` with `P = Δ.Out`,
+* per-index counts: `ω = ι → ℕ`, a commutative monoid under pointwise addition,
+* abstract cost functions: `ω` any commutative monoid (for example `ℝ≥0`).
 
 The monoid axioms are exactly what is needed to turn "one contribution per
 input" into a meaningful aggregate over a sequence of inputs.
+
+## Main definitions
+
+* `Control.Trace`: the trace type `X → ω`, a monoid under pointwise multiplication.
+* `Control.Trace.precomp`: change the inputs of a trace along `f : Y → X`.
+* `Control.Trace.map`: post-compose a trace with a monoid homomorphism.
+* `Control.Trace.mapHom`: `map φ` bundled as a monoid homomorphism of trace monoids.
+
+## Implementation notes
 
 The companion file `PolyFun/PFunctor/Trace.lean` specialises this at
 `ω = FreeMonoid (Idx P)` for a polynomial functor `P`, recovering the
@@ -42,20 +46,17 @@ universal "log of P-events" trace, together with a universal property
 `Trace P X → Control.Trace ω X` (`toMonoid`) coming from the free-monoid
 universal property.
 
-## Conventions
-
 `Trace` is `@[reducible]` so that `Pi.monoid` and `Pi.commMonoid` apply
-directly, and so that downstream definitions like `QueryLog` and `QueryCount`
-can be exhibited as `Trace`-instances by `rfl`-clean abbreviations.
+directly, and so that other abbreviations of shape `X → ω` can be exhibited as
+`Trace`-instances by `rfl`.
 
 ## References
 
-* Bonchi, Di Lavore, Romàn — *Effectful Mealy machines and Kleisli
+* Bonchi, Di Lavore, Romàn, *Effectful Mealy machines and Kleisli
   categories*.
-* Hancock, Setzer — *Interactive programs and weakly final coalgebras in
+* Hancock, Setzer, *Interactive programs and weakly final coalgebras in
   dependent type theory*.
-* Spivak, Niu — *Polynomial Functors: A Mathematical Theory of Interaction*,
-  arXiv:2312.00990.
+* [NS24] Niu and Spivak, *Polynomial Functors*; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -69,8 +70,7 @@ namespace Control
 a monoid `ω`.  It inherits a monoid structure from `Pi.monoid`, with `1`
 the constant trace and `*` the pointwise product.
 
-See the module docstring for motivation and the catalogue of instances
-(`QueryLog`, `QueryCount`, ...) it is intended to subsume.
+See the module docstring for motivation and examples of the monoid `ω`.
 -/
 abbrev Trace (ω : Type u) (X : Type v) : Type max u v := X → ω
 

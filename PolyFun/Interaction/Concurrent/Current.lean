@@ -12,31 +12,26 @@ public import PolyFun.Interaction.Concurrent.Profile
 /-!
 # Current local views of concurrent frontier events
 
-This file combines the two structural concurrent layers:
+The current local view of a party says how that party takes part in the next frontier event of a
+concurrent specification: it chooses the event, or it observes some part of it. The file computes
+this view from the control tree (`Interaction.Concurrent.Control`), which records who decides, and
+the observation profile (`Interaction.Concurrent.Profile`), which records what each party sees:
 
-* `Concurrent.Control`, which records who currently controls scheduling and
-  payload choices;
-* `Concurrent.Profile`, which records what each party can locally observe from
-  concrete frontier events.
+* the party that controls the next decision gets the view `pick`;
+* every other party gets the observation view that the profile gives for the current frontier.
 
-From those ingredients, it computes the **current local view** of the next
-frontier event for a fixed party.
+At a `par` with two live sides, the scheduler picks the whole frontier event `Front S`. When only
+one side is live, control and views pass to that side. Together these say who chooses next and
+what everyone else learns, one event at a time.
 
-This is the key conceptual bridge:
+## Main definitions
 
-* if the fixed party currently controls the next decision, its current local
-  view is `pick`;
-* otherwise, its current local view is the observation view induced by the
-  current frontier profile.
-
-At a `par` node, this means:
-* when both sides are live, the scheduler's local view is `pick` on the full
-  frontier event type `Front S`;
-* when only one side remains live, control collapses to that side's own current
-  controller and local view.
-
-So this file gives the first true "who chooses what next, and what does everyone
-else learn?" interface for the concurrent layer.
+* `Interaction.Concurrent.Current.view`: the current local view of one party on the next frontier
+  event.
+* `Interaction.Concurrent.Current.ObsType`: the type of that party's current observation.
+* `Interaction.Concurrent.Current.observe`: the observation that party makes of one frontier
+  event.
+* `Interaction.Concurrent.Current.residualView`: the party's local view after one frontier event.
 -/
 
 public section
@@ -60,33 +55,13 @@ abbrev scheduler? {Party : Type u} {S : Spec} (control : Control Party S) : Opti
   Control.scheduler? control
 
 /--
-If a concurrent control tree is not live, then its frontier type is empty.
-
-This packages the fact that `Control.isLive` is the control-side decision
-procedure for whether a concurrent spec still exposes any enabled frontier
-event.
+If a concurrent control tree is not live, then its frontier type is empty: the
+tree is live exactly when its spec is (`Control.isLive_iff`), and a spec that is
+not live has no frontier event (`isEmpty_of_not_live`).
 -/
-private theorem isEmpty_front_of_isLive_eq_false {Party : Type u} :
-    {S : Spec} → (control : Control Party S) → control.isLive = false → IsEmpty (Front S)
-  | .done, .done, _ => ⟨fun event => nomatch event⟩
-  | .node _ _, .node _ _, h => by cases h
-  | .par _ _, .par _ leftControl rightControl, h => by
-      match hLeft : leftControl.isLive with
-      | true =>
-          match hRight : rightControl.isLive with
-          | true => simp [Control.isLive, hLeft, hRight] at h
-          | false => simp [Control.isLive, hLeft, hRight] at h
-      | false =>
-          match hRight : rightControl.isLive with
-          | true => simp [Control.isLive, hLeft, hRight] at h
-          | false =>
-              let leftEmpty : IsEmpty (Front _) :=
-                isEmpty_front_of_isLive_eq_false leftControl hLeft
-              let rightEmpty : IsEmpty (Front _) :=
-                isEmpty_front_of_isLive_eq_false rightControl hRight
-              exact ⟨fun
-                | .left event => leftEmpty.false event
-                | .right event => rightEmpty.false event⟩
+private theorem isEmpty_front_of_not_isLive {Party : Type u} {S : Spec}
+    (control : Control Party S) (h : ¬ control.IsLive) : IsEmpty (Front S) :=
+  ⟨isEmpty_of_not_live ((Control.isLive_iff control).not.mp h)⟩
 
 /--
 Lift a local view on the left frontier into the full frontier of a parallel
@@ -136,9 +111,7 @@ It is computed from both control and observation structure:
 * at a parallel node with exactly one live side, control collapses to that
   side's current local view and is then lifted back to the full frontier type
   without introducing a spurious branch tag from the dead side;
-* at `done`, everyone is `hidden`.
-
-This is the fundamental current-step local interface for the concurrent layer.
+* at `done`, and at a parallel node with no live side, everyone is `hidden`.
 -/
 def view {Party : Type u} [DecidableEq Party] (me : Party) :
     {S : Spec} → Control Party S → Profile Party S → Multiparty.ViewMode (Front S)
@@ -147,22 +120,19 @@ def view {Party : Type u} [DecidableEq Party] (me : Party) :
       if me = owner then .pick else Profile.frontierView me profile
   | .par left right, .par scheduler leftControl rightControl,
       profile@(.par leftProfile rightProfile) =>
-      match hLeft : leftControl.isLive with
-      | true =>
-          match hRight : rightControl.isLive with
-          | true =>
-              if me = scheduler then .pick else Profile.frontierView me profile
-          | false =>
-              let rightEmpty : IsEmpty (Front right) :=
-                isEmpty_front_of_isLive_eq_false rightControl hRight
-              liftLeftView rightEmpty (view me leftControl leftProfile)
-      | false =>
-          match rightControl.isLive with
-          | true =>
-              let leftEmpty : IsEmpty (Front left) :=
-                isEmpty_front_of_isLive_eq_false leftControl hLeft
-              liftRightView leftEmpty (view me rightControl rightProfile)
-          | false => .hidden
+      if hLeft : leftControl.IsLive then
+        if hRight : rightControl.IsLive then
+          if me = scheduler then .pick else Profile.frontierView me profile
+        else
+          let rightEmpty : IsEmpty (Front right) :=
+            isEmpty_front_of_not_isLive rightControl hRight
+          liftLeftView rightEmpty (view me leftControl leftProfile)
+      else
+        if rightControl.IsLive then
+          let leftEmpty : IsEmpty (Front left) :=
+            isEmpty_front_of_not_isLive leftControl hLeft
+          liftRightView leftEmpty (view me rightControl rightProfile)
+        else .hidden
 
 /--
 `ObsType me control profile` is the type of the current local observation

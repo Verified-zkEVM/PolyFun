@@ -8,19 +8,40 @@ module
 public import Cslib.Foundations.Data.PFunctor.Free.W
 public import PolyFun.Control.Monad.Hom
 public import PolyFun.PFunctor.Basic
-public import PolyFun.PFunctor.Handler
 public import PolyFun.PFunctor.Lens.Basic
 public import ToCslib.Data.PFunctor.Free.Basic
 
 /-!
-# Free Monad of a Polynomial Functor
+# Free monad of a polynomial functor
 
-PolyFun's layer over cslib's free monad `PFunctor.FreeM`: the W-type presentation of programs
-with return values, root predicates, transport along lenses, and the bundled monad-homomorphism
-forms of `FreeM.mapLens` and `FreeM.liftM`, with the fold's universal property and naturality.
-This module re-exports cslib's fold `FreeM.foldFreeM` and its laws, cslib's W-type equivalence
-`FreeM.equivWOfIsEmpty` for an empty leaf type, and the constructor-spelled node equations staged
-in `ToCslib.Data.PFunctor.Free.Basic`.
+A program `x : PFunctor.FreeM P α` is a well-founded tree. It either returns a value of type `α`
+or makes a call at `a : P.A` with one subtree for each answer `b : P.B a`. CSLib
+defines `PFunctor.FreeM`, its monad structure, and the fold `PFunctor.FreeM.liftM`, which runs a
+program by answering each call with a computation in a monad `m`. This file presents programs
+with return values as W-types and defines a root predicate and relabelling along a lens. It also
+bundles relabelling and the fold as monad homomorphisms and proves the fold's universal property
+and naturality.
+
+This module re-exports cslib's fold `PFunctor.FreeM.foldFreeM` and its laws, cslib's W-type
+equivalence `PFunctor.FreeM.equivWOfIsEmpty` for an empty leaf type, and the node equations that
+`ToCslib.Data.PFunctor.Free.Basic` states with constructors.
+
+## Main definitions
+
+- `PFunctor.FreeM.equivWWithReturn`: `FreeM P α` is equivalent to the W-type of `P + C α`.
+- `PFunctor.FreeM.RootSatisfies`: a predicate on the root of a tree only.
+- `PFunctor.FreeM.mapLens`: relabel the questions and answers of a program along a lens.
+- `PFunctor.FreeM.mapLensHom`: relabelling as a monad homomorphism.
+- `PFunctor.FreeM.liftMHom`: the fold into a lawful monad as a monad homomorphism.
+
+## Main statements
+
+- `PFunctor.FreeM.liftMHom_unique`: for a handler into a lawful monad, the fold is the unique
+  monad homomorphism out of `FreeM P` that agrees with the handler on single calls.
+- `PFunctor.FreeM.liftM_natural`: the fold commutes with a monad morphism of the target.
+- `PFunctor.FreeM.liftM_mapLens`: folding a relabelled program is folding with the handler pulled
+  back along the lens.
+- `PFunctor.FreeM.run_liftM_mapHom`: naturality for a fold with a `StateT` handler.
 -/
 
 @[expose] public section
@@ -131,13 +152,12 @@ section mapLens
 
 variable {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
 
-/-- Transport a free polynomial tree along a polynomial lens.
+/-- Relabel a program along a lens `l : Lens P Q`.
 
-The source polynomial `P` is the abstract/control interface. The target
-polynomial `Q` is the concrete/runtime interface. At each `P`-node, the lens
-chooses a `Q`-position by `toFunA`; when runtime supplies a `Q`-direction,
-`toFunB` maps it back to the corresponding `P`-direction selecting the
-control continuation. -/
+The program is written against the interface `P`, and the interface `Q` answers it. Each
+question `a` of `P` becomes the question `l.toFunA a` of `Q`. Each answer `d` that `Q` gives is
+mapped back to the `P`-answer `l.toFunB a d`, which selects the continuation of the original
+program. -/
 @[implicit_reducible]
 protected def mapLens (l : Lens P Q) : FreeM P α → FreeM Q α
   | .pure x => .pure x
@@ -235,19 +255,20 @@ protected def liftMHom' (s : NatHom P.Obj m) : FreeM P →ᵐ m where
 
 /-! ## Universal property and naturality of the fold
 
-`FreeM.liftM s` is the universal fold: the *unique* monad homomorphism out of `FreeM P` extending a
-handler `s` (`liftMHom_unique`), and it is *natural* in the target monad — post-composing with a
-monad morphism `φ : m →ᵐ n` is the fold of the post-composed handler (`liftM_natural`,
-`liftMHom_comp`). This is the freeness of `FreeM P`; downstream it lets a semantic monad morphism
-(e.g. an evaluation-distribution map) be pushed through a fold uniformly, rather than re-run by
-induction per interpretation. -/
+`FreeM.liftM s` is the universal fold. For a handler `s` into a lawful monad, it is the *unique*
+monad homomorphism out of `FreeM P` that extends `s` (`liftMHom_unique`). It is also *natural* in
+the target monad: composing it with a monad morphism `φ : m →ᵐ n` gives the fold of the composed
+handler (`liftM_natural`,
+`liftMHom_comp`). This is the freeness of `FreeM P`. A proof can use it to push a semantic monad
+morphism, for example a map from computations to their output distributions, through any fold at
+once, instead of proving the step by induction for each interpretation. -/
 
 variable {n : Type uB → Type u} [Monad n] [LawfulMonad n]
 
 /-- **Universal property of `FreeM.liftM`** (freeness of `FreeM P`): a monad homomorphism out of
 `FreeM P` is determined by its action on generators. If `F : FreeM P →ᵐ m` agrees with `s` on every
 `FreeM.lift a`, then `F = FreeM.liftMHom s`. So handlers `(a : P.A) → m (P.B a)` are in bijection
-with monad homomorphisms `FreeM P →ᵐ m` — the universal property behind `simulateQ`. -/
+with monad homomorphisms `FreeM P →ᵐ m`. -/
 theorem liftMHom_unique (F : FreeM P →ᵐ m) (h : ∀ a, F (FreeM.lift a) = s a) :
     F = FreeM.liftMHom s :=
   MonadHom.ext' fun _ x => congrFun (FreeM.Interprets.eq (handler := s)
@@ -257,9 +278,9 @@ theorem liftMHom_unique (F : FreeM P →ᵐ m) (h : ∀ a, F (FreeM.lift a) = s 
         exact F.mmap_bind (FreeM.lift a) cont }) x
 
 omit [LawfulMonad m] [LawfulMonad n] in
-/-- **Naturality of the fold along a monad morphism**: pushing a monad morphism `φ : m →ᵐ n` through
-`FreeM.liftM s` is the fold of the post-composed handler `fun a => φ (s a)` — the value-level
-naturality square of the universal fold. -/
+/-- **Naturality of the fold along a monad morphism**: applying a monad morphism `φ : m →ᵐ n` to
+`FreeM.liftM s x` gives the fold of `x` with the composed handler `fun a => φ (s a)`. This is the
+naturality square of the universal fold, stated on values. -/
 @[simp, grind =] theorem liftM_natural (φ : m →ᵐ n) (x : FreeM P α) :
     φ (FreeM.liftM s x) = FreeM.liftM (fun a => φ (s a)) x := by
   induction x with
@@ -273,15 +294,17 @@ theorem liftMHom_comp (φ : m →ᵐ n) :
   MonadHom.ext' fun β x => by simp
 
 /-- Interpreting a relabelled program pulls the handler back along the lens: the handler
-answers at the relabelled position and the lens's backward map translates the direction. -/
+answers at the relabelled position and the lens's backward map translates the direction. At a
+`Handler` the right-hand side is interpretation through `Handler.comapLens`, by definition. -/
 theorem liftM_mapLens {Q : PFunctor.{uA₂, uB}} (l : Lens P Q) (h : (a : Q.A) → m (Q.B a)) :
-    ∀ x : FreeM P α, (x.mapLens l).liftM h = x.liftM (Handler.comapLens h l)
+    ∀ x : FreeM P α,
+      (x.mapLens l).liftM h = x.liftM fun a => l.toFunB a <$> h (l.toFunA a)
   | .pure _ => rfl
   | .liftBind a rest => by
     rw [FreeM.mapLens_liftBind]
     change (h (l.toFunA a) >>= fun d => ((rest (l.toFunB a d)).mapLens l).liftM h) =
       (l.toFunB a <$> h (l.toFunA a)) >>= fun d =>
-        (rest d).liftM (Handler.comapLens h l)
+        (rest d).liftM fun a => l.toFunB a <$> h (l.toFunA a)
     rw [bind_map_left]
     exact bind_congr fun d => liftM_mapLens l h (rest (l.toFunB a d))
 
@@ -289,7 +312,8 @@ theorem liftM_mapLens {Q : PFunctor.{uA₂, uB}} (l : Lens P Q) (h : (a : Q.A) �
 handler pulled back along the lens. -/
 theorem liftMHom_comp_mapLensHom {Q : PFunctor.{uA₂, uB}} (l : Lens P Q)
     (h : (a : Q.A) → m (Q.B a)) :
-    FreeM.liftMHom h ∘ᵐ FreeM.mapLensHom l = FreeM.liftMHom (Handler.comapLens h l) :=
+    FreeM.liftMHom h ∘ᵐ FreeM.mapLensHom l =
+      FreeM.liftMHom fun a => l.toFunB a <$> h (l.toFunA a) :=
   MonadHom.ext' fun _ x => liftM_mapLens l h x
 
 end liftM
@@ -299,11 +323,11 @@ section stateNaturality
 variable {m : Type uB → Type v} {n : Type uB → Type u} [Monad m] [Monad n] {σ : Type uB}
   {α : Type uB}
 
-/-- **Stateful naturality of the fold**: running a fold whose stateful handler is post-composed by
-a `StateT`-lifted monad morphism `StateT.mapHom φ` is `φ` applied to the run of the original fold —
-the shape a `StateT`-threaded semantic morphism (e.g. an evaluation-distribution map through a
-stateful handler) instantiates, collapsing a per-interpretation induction to one use of
-`liftM_natural`. -/
+/-- **Stateful naturality of the fold**: fold `x` with the stateful handler `impl` whose calls
+are mapped by `StateT.mapHom φ`, and run it from the state `s`. The result is `φ` applied to the
+run of the fold with `impl` from `s`. This is the case of a semantic morphism that passes through a
+stateful handler, for example a map to output distributions. It follows from one use of
+`liftM_natural`, with no induction on the program. -/
 theorem run_liftM_mapHom (φ : m →ᵐ n) (impl : (a : P.A) → StateT σ m (P.B a))
     (x : FreeM P α) (s : σ) :
     (FreeM.liftM (fun a => StateT.mapHom φ (impl a)) x).run s =

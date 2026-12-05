@@ -19,6 +19,11 @@ Regression tests for measure couplings, the coupling predicates `ExpectationWP.C
 coupling, graph couplings, couplings concentrated on a graph, the trivial relation on equal
 masses, deterministic carriers, and a relational proof about a fair coin through PolyFun's generic
 relational triple rules.
+
+They also cover the coupling constructors: strengthening a postcondition on the left, couplings
+from domination with equal mass, and couplings from a joint computation. Boundary cases are zero
+measures and the empty event. Infinite measures show that domination needs finite mass. A
+two-point type with the trivial σ-algebra shows that it needs a measurable diagonal on the right.
 -/
 
 public section
@@ -67,6 +72,118 @@ example (ν : Measure Bool) :
     measurable_from_top
     ((ae_map_iff (measurable_id.prodMk measurable_from_top).aemeasurable
       MeasurableSet.of_discrete).2 (Filter.Eventually.of_forall fun _ ↦ rfl))
+
+/-! ### Coupling constructors -/
+
+/-- A predicate that holds almost everywhere on the left joins the postcondition. -/
+example (x : Bool) {ν : Measure Bool} {R : Bool → Bool → Prop}
+    (h : CouplingPost (Measure.dirac x) ν R) :
+    CouplingPost (Measure.dirac x) ν fun a b ↦ a = x ∧ R a b :=
+  h.and_of_ae_left ((ae_dirac_iff MeasurableSet.of_discrete).2 rfl)
+
+/-- Under zero measures, the restriction may even make the postcondition false. -/
+example : CouplingPost (0 : Measure Bool) (0 : Measure Bool) fun _ _ ↦ False :=
+  ((couplingPost_true_iff.2 rfl).and_of_ae_left (p := fun _ ↦ False) (by simp)).mono
+    fun _ _ h ↦ h.1
+
+/-- Domination with equal mass in the form of a bad event. Off the bad event, the right outcome is
+the left answer with `f` applied to the left state. -/
+example {A S₁ S₂ : Type} [MeasurableSpace A] [MeasurableSpace S₁] [MeasurableSpace S₂]
+    [MeasurableEq (A × S₂)] {μ₁ : Measure (A × S₁)} {μ₂ : Measure (A × S₂)} [IsFiniteMeasure μ₂]
+    {bad : S₁ → Prop} (hbad : MeasurableSet {s | bad s}) {f : S₁ → S₂} (hf : Measurable f)
+    (hle : (μ₁.restrict {z | ¬bad z.2}).map (fun z ↦ (z.1, f z.2)) ≤ μ₂)
+    (hmass : μ₁ Set.univ = μ₂ Set.univ) :
+    CouplingPost μ₁ μ₂ fun z₁ z₂ ↦ bad z₁.2 ∨ (z₁.1 = z₂.1 ∧ z₂.2 = f z₁.2) := by
+  refine (couplingPost_of_map_restrict_le (hbad.compl.preimage measurable_snd)
+    (measurable_fst.prodMk (hf.comp measurable_snd)) hle hmass).mono fun z₁ z₂ h ↦ ?_
+  by_cases hb : bad z₁.2
+  · exact Or.inl hb
+  · obtain rfl := h hb
+    exact Or.inr ⟨rfl, rfl⟩
+
+/-- With the empty event, domination is vacuous and equal finite masses suffice. -/
+example {μ ν : Measure Bool} [IsFiniteMeasure ν] (h : μ Set.univ = ν Set.univ) :
+    CouplingPost μ ν fun a b ↦ a ∈ (∅ : Set Bool) → b = a :=
+  couplingPost_of_map_restrict_le MeasurableSet.empty measurable_id
+    (by simpa using Measure.zero_le ν) h
+
+/-- An infinite Dirac mass at `true`. -/
+noncomputable abbrev infTrue : Measure Bool := (⊤ : ENNReal) • Measure.dirac true
+
+/-- Domination holds for `infTrue` and `infTrue` plus a Dirac mass at `false`, and their total
+masses agree. -/
+example : (infTrue.restrict Set.univ).map id ≤ infTrue + Measure.dirac false ∧
+    infTrue Set.univ = (infTrue + Measure.dirac false) Set.univ := by
+  refine ⟨?_, by simp [infTrue]⟩
+  rw [Measure.restrict_univ, Measure.map_id]
+  exact Measure.le_add_right le_rfl
+
+/-- Yet no coupling of these measures relates every point to itself, so the finite mass in
+`couplingPost_of_map_restrict_le` is needed. -/
+example : ¬CouplingPost infTrue (infTrue + Measure.dirac false)
+    fun a b ↦ a ∈ Set.univ → b = id a := by
+  intro h
+  have heq := congrArg (fun μ : Measure Bool ↦ μ {false})
+    (h.mono fun _ _ hab ↦ (hab trivial).symm).eq
+  simp [infTrue] at heq
+
+/-- A joint computation with zero mass couples two failures. -/
+example : RelWP (none : Option ℕ) (none : Option Bool) fun _ _ ↦ False :=
+  relWP_of_joint (m₃ := Option) none rfl rfl (by simp)
+
+/-- A joint computation whose components are the two sides couples them. -/
+example : RelWP (some (2 : ℕ)) (some true) fun a b ↦ a = 2 ∧ b = true := by
+  refine relWP_of_joint (m₃ := Option) (some ((2 : ℕ), true)) rfl rfl ?_
+  change ∀ᵐ z ∂evalDist (pure ((2 : ℕ), true) : Option _), _
+  rw [evalDist_pure, ae_dirac_eq]
+  exact Filter.eventually_pure.2 ⟨rfl, rfl⟩
+
+/-- A two-point type with the trivial σ-algebra. Its diagonal is not measurable. -/
+structure TrivBool where
+  /-- The underlying Boolean. -/
+  val : Bool
+
+instance : MeasurableSpace TrivBool := ⊥
+
+/-- Every measurable set of `Unit × TrivBool` is empty or the whole space. -/
+theorem measurableSet_unit_trivBool {s : Set (Unit × TrivBool)} (hs : MeasurableSet s) :
+    s = ∅ ∨ s = Set.univ := by
+  have hle : (inferInstance : MeasurableSpace (Unit × TrivBool)) ≤ ⊥ := by
+    refine sup_le ?_ ?_
+    · rintro _ ⟨u, -, rfl⟩
+      rw [MeasurableSpace.measurableSet_bot_iff]
+      by_cases hu : () ∈ u
+      · exact Or.inr (Set.eq_univ_of_forall fun ⟨(), _⟩ ↦ hu)
+      · exact Or.inl (Set.eq_empty_of_forall_notMem fun ⟨(), _⟩ ↦ hu)
+    · rintro _ ⟨t, ht, rfl⟩
+      rw [MeasurableSpace.measurableSet_bot_iff]
+      rcases MeasurableSpace.measurableSet_bot_iff.1 ht with rfl | rfl
+      · exact Or.inl Set.preimage_empty
+      · exact Or.inr Set.preimage_univ
+  exact MeasurableSpace.measurableSet_bot_iff.1 (hle s hs)
+
+/-- The Dirac measure at `()`, the constant map to `false` and the Dirac measure at `false` in
+`TrivBool` satisfy domination with equal finite mass. -/
+example : ((Measure.dirac ()).restrict Set.univ).map (fun _ : Unit ↦ (⟨false⟩ : TrivBool)) ≤
+      Measure.dirac (⟨false⟩ : TrivBool) ∧
+    (Measure.dirac ()) Set.univ = (Measure.dirac (⟨false⟩ : TrivBool)) Set.univ := by
+  refine ⟨le_of_eq ?_, by simp⟩
+  rw [Measure.restrict_univ, Measure.map_const]
+  simp
+
+/-- Yet no coupling of these measures relates `()` to `false` almost surely. So
+`couplingPost_of_map_restrict_le` needs `MeasurableEq` on the right side. -/
+example : ¬CouplingPost (Measure.dirac ()) (Measure.dirac (⟨false⟩ : TrivBool))
+    fun a b ↦ a ∈ Set.univ → b = (fun _ : Unit ↦ (⟨false⟩ : TrivBool)) a := by
+  rintro ⟨c, hc⟩
+  obtain ⟨t, hst, ht, h0⟩ := exists_measurable_superset_of_null (ae_iff.1 hc)
+  rcases measurableSet_unit_trivBool ht with rfl | rfl
+  · exact Set.notMem_empty _ (hst (a := ((), (⟨true⟩ : TrivBool)))
+      fun h ↦ Bool.noConfusion (congrArg TrivBool.val (h (Set.mem_univ _))))
+  · have h1 : c.joint Set.univ = 1 := by
+      rw [← Measure.fst_univ, c.isCoupling.fst_eq]
+      simp
+    exact one_ne_zero (h1 ▸ h0)
 
 end Measures
 
@@ -128,6 +245,12 @@ example (program : FreeM Coin Bool) (f : Bool → Bool) :
   exact ⟨⟨_, Measure.IsCoupling.graph _ measurable_from_top⟩,
     (ae_map_iff (measurable_id.prodMk measurable_from_top).aemeasurable
       MeasurableSet.of_discrete).2 (Filter.Eventually.of_forall fun _ ↦ rfl)⟩
+
+/-- A coupling judgment about a coin program can require its left result to be a possible
+output. -/
+example (program : FreeM Coin ℕ) :
+    RelWP program program fun a b ↦ a ∈ MonadAttach.support program ∧ a = b :=
+  FreeM.relWP_and_mem_support_left (relWP_refl_of_countableEvalDist program)
 
 /-- The generic relational rules of `MAlgRelOrdered` apply to coupling judgments: two coin
 programs combining their flips in opposite orders are related by equality, step by step. -/

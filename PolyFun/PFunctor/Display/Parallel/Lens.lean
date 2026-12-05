@@ -16,7 +16,34 @@ public import PolyFun.PFunctor.Free.Parallel
 The separable display operation follows the symmetric-monoidal structure of
 parallel sum.  This file lifts the base bifunctor, unitors, braiding, and
 associator to `Display.Lens`; their `toHandler` maps are the corresponding
-structural handlers used by displayed behaviors.
+structural displayed handlers.
+
+Each coherence law comes in two forms. The `_totalEq` form compares the two sides as lenses
+between total polynomials (`Display.Lens.TotalEq`). The form without the suffix states an
+equality of fiberwise lenses after transport along the base law of the same name in
+`PFunctor.Lens`, and follows from the first by `Display.Lens.transport_eq_of_totalEq`.
+
+## Main definitions
+
+* `PFunctor.Display.Lens.parallelSumMap`: the action of `Display.parallelSum` on fiberwise
+  lenses.
+* `PFunctor.Display.Lens.sumToParallel`: the embedding of `Display.sum` into
+  `Display.parallelSum`.
+* `PFunctor.Display.Lens.parallelSumZero`, `PFunctor.Display.Lens.zeroParallelSum`: the right
+  and left unitors.
+* `PFunctor.Display.Lens.parallelSumComm`: the braiding.
+* `PFunctor.Display.Lens.parallelSumAssoc`: the associator.
+
+## Main statements
+
+* `PFunctor.Display.Lens.parallelSumMap_comp_parallelSumMap`: `parallelSumMap` respects
+  composition.
+* `PFunctor.Display.Lens.parallelSumComm_natural`,
+  `PFunctor.Display.Lens.parallelSumAssoc_natural`: naturality of the braiding and the
+  associator.
+* `PFunctor.Display.Lens.parallelSumAssoc_pentagon`,
+  `PFunctor.Display.Lens.parallelSumComm_hexagon_forward`,
+  `PFunctor.Display.Lens.parallelSum_triangle`: the pentagon, hexagon and triangle laws.
 -/
 
 @[expose] public section
@@ -451,6 +478,8 @@ polynomials. -/
   rintro ⟨operation, contract⟩
   cases operation <;> rfl
 
+/-- Bifunctorial identity coherence, as an equality of fiberwise lenses after transport along the
+base law `PFunctor.Lens.parallelSumMap_id`. -/
 @[simp] theorem parallelSumMap_id
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -489,6 +518,8 @@ theorem parallelSumMap_comp_parallelSumMap_totalEq
   rintro ⟨operation, contract⟩
   cases operation <;> rfl
 
+/-- Bifunctorial composition coherence, as an equality of fiberwise lenses after transport along the
+base law `PFunctor.Lens.parallelSumMap_comp_parallelSumMap`. -/
 theorem parallelSumMap_comp_parallelSumMap
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
@@ -531,6 +562,8 @@ theorem parallelSumMap_comp_parallelSumMap
   rintro ⟨operation, contract⟩
   cases operation <;> rfl
 
+/-- The displayed braiding is involutive, as an equality of fiberwise lenses after transport along
+the base law `PFunctor.Lens.parallelSumComm_comp_parallelSumComm`. -/
 @[simp] theorem parallelSumComm_comp_parallelSumComm
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -559,6 +592,8 @@ theorem parallelSumComm_natural_totalEq
   rintro ⟨operation, contract⟩
   cases operation <;> rfl
 
+/-- Naturality of the displayed braiding, as an equality of fiberwise lenses after transport along
+the base law `PFunctor.Lens.parallelSumComm_natural`. -/
 theorem parallelSumComm_natural
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
@@ -593,6 +628,8 @@ theorem parallelSumZero_natural_totalEq
   | right impossible => exact impossible.elim
   | both _ impossible => exact impossible.elim
 
+/-- Naturality of the displayed right unitor, as an equality of fiberwise lenses after transport
+along the base law `PFunctor.Lens.parallelSumZero_natural`. -/
 theorem parallelSumZero_natural
     {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}}
     {S : Display.{uA₁, uB, uC₁, uD₁} P}
@@ -622,6 +659,8 @@ theorem zeroParallelSum_natural_totalEq
   | right _ => rfl
   | both impossible _ => exact impossible.elim
 
+/-- Naturality of the displayed left unitor, as an equality of fiberwise lenses after transport
+along the base law `PFunctor.Lens.zeroParallelSum_natural`. -/
 theorem zeroParallelSum_natural
     {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}}
     {S : Display.{uA₁, uB, uC₁, uD₁} P}
@@ -664,6 +703,8 @@ theorem parallelSumAssoc_natural_totalEq
   | right _ => rfl
   | both operation _ => cases operation <;> rfl
 
+/-- Naturality of the displayed associator, as an equality of fiberwise lenses after transport along
+the base law `PFunctor.Lens.parallelSumAssoc_natural`. -/
 theorem parallelSumAssoc_natural
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}}
@@ -721,6 +762,8 @@ theorem parallelSumAssoc_pentagon_totalEq
       | right _ => rfl
       | both pq _ => cases pq <;> rfl
 
+/-- Mac Lane's pentagon for the displayed forward associator, as an equality of fiberwise lenses
+after transport along the base law `PFunctor.Lens.parallelSumAssoc_pentagon`. -/
 theorem parallelSumAssoc_pentagon
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
@@ -759,6 +802,9 @@ theorem parallelSumComm_hexagon_forward_totalEq
   | right _ => rfl
   | both operation _ => cases operation <;> rfl
 
+/-- Symmetric-monoidal hexagon for the displayed braiding and associator, as an equality of
+fiberwise lenses after transport along the base law `PFunctor.Lens.parallelSumComm_hexagon_forward`.
+-/
 theorem parallelSumComm_hexagon_forward
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uA₃, uB}}
@@ -810,6 +856,8 @@ theorem parallelSum_triangle_totalEq
       | right impossible => exact impossible.elim
       | both _ impossible => exact impossible.elim
 
+/-- Triangle coherence for the displayed unitors and associator, as an equality of fiberwise lenses
+after transport along the base law `PFunctor.Lens.parallelSum_triangle`. -/
 theorem parallelSum_triangle
     {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
     (S : Display.{uA₁, uB, uC₁, uD₁} P)

@@ -11,7 +11,7 @@ lake exe lint-style PolyFun ToCslib ComplexityBackends \
   Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
   Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
   Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
-  Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages \
+  Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
   Examples.IO.Console Examples.IO.Storage \
   Examples.Tutorials.ScopedPrograms Examples.Tutorials.ScopedEffects \
   Examples.Tutorials.ScopedExecution Examples.Tutorials.ScopedFamily \
@@ -36,11 +36,29 @@ The checks serve different purposes:
 
 - Build-time linters include Mathlib's standard set and core's `checkUnivs`.
   `--wfail` makes their warnings fail the build.
+- `handlerApply` (`PolyFun/Lint/HandlerApply.lean`) reports handlers built by the constructor that
+  have no application lemma, an equation whose left side applies the handler to a position, or
+  that are reducible. Tag a handler defined with `where toFun` with `@[simps]`; use
+  `@[simps -isSimp]` when the equation competes with a preferred lemma, and state a `.run` form by
+  hand when the handler's answers are written with their state applied. `PFunctor.Handler` imports
+  the linter, so it runs on every root below that uses handlers.
 - The environment linters use Batteries' runner over the production roots and tutorial modules
   listed in `lintDriverArgs`, one root per process (below). `--trace` shows which checks actually
   run.
 - `lake exe lint-style` over the roots above uses Mathlib's source-text checks,
   including Unicode. Build-time checks do not cover every text-style rule.
+- `lake shake --keep-implied --keep-prefix --keep-public PolyFun ToCslib ComplexityBackends`
+  lists imports that contribute nothing to their module.
+  - `--keep-public` keeps public imports, which importing modules may rely on.
+  - `--keep-implied` keeps an import that another import already implies.
+  - `--keep-prefix` prefers a parent module to a more specific submodule.
+
+  CI runs it after the build, for at most two minutes, and never fails on it. The job summary
+  lists up to 100 unused imports and says when there are more. A pull request gets a warning on
+  each one in a file it changes, up to the 10 warnings that GitHub shows from one step. If shake
+  fails, the summary says so and reports no imports. To keep an import, write
+  `import X -- shake: keep`. With `--fix`, shake removes the listed imports and adds the imports
+  it proposes in their place.
 
 `PolyFunTest` is built with warnings fatal and excluded from production
 environment linting. Its headers use the same standard checks as production. Run a fresh build before environment linting: the

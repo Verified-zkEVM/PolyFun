@@ -11,20 +11,43 @@ public import PolyFun.PFunctor.Comonoid.Tensor
 /-!
 # The cofree polynomial comonoid is lax monoidal
 
-The cofree-comonoid construction carries canonical comparison maps
+The cofree-comonoid construction `CofreeP` carries canonical comparison maps
 
 * `y ⇝ CofreeP y`, and
 * `CofreeP P ⊗ CofreeP Q ⇝ CofreeP (P ⊗ Q)`.
 
-They are the unique cofree extensions of the canonical unit comparison and of
-the tensor of the two cogenerators.  The cofree universal property reduces
-naturality, left and right unitality, and associativity to the corresponding
-tensor-lens coherence equations.
+The second map runs two cofree trees side by side as one tree over `P ⊗ Q`. Both maps are the
+unique cofree extensions of the canonical unit comparison and of the tensor of the two
+cogenerators. The cofree universal property reduces naturality, left and right unitality, and
+associativity to the corresponding tensor-lens coherence equations.
 
-This is Libkind–Spivak, *Pattern Runs on Matter*, Proposition C.1, and the
-concrete lax-monoidal construction of Niu–Spivak, Proposition 8.81.  The module
-supplies the explicit maps and laws needed downstream; it does not install an
-abstract `LaxMonoidalFunctor` or symmetric-monoidal packaging.
+This is Libkind and Spivak [LS25], Proposition C.1, and the concrete lax-monoidal construction
+of Niu and Spivak [NS24], Proposition 8.81.
+
+## Main definitions
+
+* `PFunctor.CofreeP.laxUnitHom`, `PFunctor.CofreeP.laxUnit`: the unit comparison, as a comonoid
+  morphism (`PFunctor.Comonoid.Hom`) and as its underlying lens.
+* `PFunctor.CofreeP.laxTensorHom`, `PFunctor.CofreeP.laxTensor`: the binary comparison, as a
+  comonoid morphism and as its underlying lens.
+
+## Main statements
+
+* `PFunctor.CofreeP.laxTensorHom_natural`, `PFunctor.CofreeP.laxTensor_natural`: the binary
+  comparison is natural in both polynomials.
+* `PFunctor.CofreeP.laxTensorHom_unit_left`, `PFunctor.CofreeP.laxTensorHom_unit_right`,
+  `PFunctor.CofreeP.laxTensorHom_assoc`: the unit and associativity coherence laws.
+* `PFunctor.CofreeP.laxTensor_childObj`: the child of a pair of trees under `laxTensor`,
+  with its backward vertex map, for recursion without casts.
+
+## Implementation notes
+
+The file states the maps and laws explicitly. It does not install an abstract
+`LaxMonoidalFunctor` or symmetric-monoidal packaging.
+
+## References
+
+Libkind and Spivak [LS25] and Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -164,8 +187,8 @@ theorem laxTensor_toFunB_root (P : PFunctor.{uA₁, uB₁})
 /-- Low-level recurrence for pulling a non-root vertex back through the
 cofree laxator. Its explicit cast records the definitional mismatch between
 the actual child of the unfolded tree and the unfolding of the two selected
-children. Most consumers should use `laxTensor_childObj`, which packages and
-hides this transport. -/
+children. Prefer `laxTensor_childObj`, which packages and hides this
+transport. -/
 theorem laxTensor_toFunB_child (P : PFunctor.{uA₁, uB₁})
     (Q : PFunctor.{uA₂, uB₂})
     (left : (CofreeP P).A) (right : (CofreeP Q).A)
@@ -186,8 +209,8 @@ theorem laxTensor_toFunB_child (P : PFunctor.{uA₁, uB₁})
   rfl
 
 /-- The synchronized child of the cofree laxator, packaged with its complete
-backward vertex map. This is the stable, cast-free rewriting boundary for
-consumers that recurse through `laxTensor`. -/
+backward vertex map. Rewrite with it to recurse through `laxTensor` without
+casts. -/
 theorem laxTensor_childObj (P : PFunctor.{uA₁, uB₁})
     (Q : PFunctor.{uA₂, uB₂})
     (left : (CofreeP P).A) (right : (CofreeP Q).A)
@@ -267,9 +290,8 @@ theorem laxTensorHom_natural
       Lens.comp_assoc _ _ _
 
 /-- Lens-level naturality of the binary lax-monoidal comparison inside each
-fixed-universe polynomial category.  Cross-universe naturality requires a
-heterogeneous retrofunctor-law API beyond the homogeneous `Comonoid.Hom`
-boundary. -/
+fixed-universe polynomial category. The lenses `f` and `g` stay within one universe pair each,
+because a `PFunctor.Comonoid.Hom` relates two comonoids in the same universe pair. -/
 theorem laxTensor_natural
     {P P' : PFunctor.{uA₁, uB₁}} {Q Q' : PFunctor.{uA₂, uB₂}}
     (f : Lens P P') (g : Lens Q Q') :

@@ -32,6 +32,19 @@ moves upstream by changing its import prefix. PolyFunFrontier does the same one 
 |---|---|
 | `PFunctor/Free/DecisionTree` | Boolean decision trees are the free programs of `monomial ι Bool`; evaluation is the fold that answers queries from the input, and depth is the total roll bound |
 | `PFunctor/Free/DecisionTree/LowerBound` | cslib-frontier's decision-tree lower bounds for free programs: a program computing the parity of `n` bits has no total roll bound below `n`, and the sensitivity and restricted-parity bounds |
+| `Realizability/MultiTape` | The `StepClass.multiTapePolyTime` representations are injective binary encodings. Frontier's deterministic polynomial-time functions supply its admissible maps, including pairing and both projections. |
+| `IPFunctor/Scoped/PolyTime` | Every fixed binary expression built from Boolean truth tables denotes a polynomial-time map on two encoded words. The one-time pad uses pointwise XOR and a nested expression that reuses the key. |
+| `PFunctor/Free/Realization` | A certificate combines deterministic local maps, primitive probabilistic handlers, sequential composition, Boolean branches, and fair-bit sampling. `MachineRealization.ofPPTProgram` chooses one finite-control probabilistic machine whose output agrees with the handler fold and whose polynomial clock bounds every supported run on every input word. |
+
+Installing a handler can change how the same source branches. In the regression below, the source
+asks for a bit and asks again only on true. On the tape `[false, true, false, true]`, a handler
+that reads one bit per request returns false with three bits left. Installing a handler that
+reads two bits and returns the second makes the same source return true with an empty tape.
+`PPTProgram.substitute` transfers the derivation over the composite handler to the installed
+source. Under fair coins, `consecutive_pptProgram` certifies the complete branch, and
+`consecutiveMachine_output` identifies the machine’s output law with the original program run
+through the composite handler.
+[Handler substitution regressions](PolyFunFrontierTest/Realization.lean)
 
 ## Building
 
@@ -41,10 +54,9 @@ modules it imports compile on those pins. Warnings are errors in PolyFunFrontier
 ```bash
 cd PolyFunFrontier
 lake exe cache get                          # Mathlib's cache; CSLib and cslib-frontier build from source
-python3 scripts/check-pins.py               # toolchain, CSLib and Mathlib equal cslib-frontier's
+python3 scripts/check-pins.py               # Python 3.11 or newer
 lake build PolyFunFrontier PolyFunFrontierTest
-lake exe polyfun-axiomsweep --root PolyFunFrontier \
-  --baseline ../scripts/axiom_baseline.json --check   # PolyFun's zero-debt baseline
+lake exe polyfun-axiomsweep --root PolyFunFrontier --check   # PolyFun's zero-debt gate
 ```
 
 Work on this package in its own git worktree. Its path dependency on `..` builds PolyFun into the
@@ -59,7 +71,8 @@ re-checking them in the kernel.
 
 cslib-frontier publishes no tags, so it is pinned by full commit, and the CSLib and Mathlib pins
 must equal the ones that commit records. `scripts/bump.sh <commit>` moves all of them and the
-toolchain together, updates only those packages, and runs `scripts/check-pins.py`.
+toolchain together and updates only those packages. The pin check verifies the local PolyFun
+parent and the source and revision of every Git dependency in cslib-frontier’s lockfile.
 
 If a bump or a PolyFun change breaks this package, first look for a change that compiles on both
 toolchains. Otherwise keep the last commit that builds until PolyFun's next toolchain bump.

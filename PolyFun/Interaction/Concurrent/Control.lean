@@ -11,37 +11,33 @@ public import PolyFun.Interaction.Concurrent.Frontier
 /-!
 # Scheduler and control ownership for concurrent interaction
 
-This file adds an explicit control layer on top of the concurrent source syntax.
+A control tree records which party makes each decision in a concurrent specification. Two kinds
+of decision occur:
 
-The key distinction is:
+* at an atomic `node`, one party chooses the payload move;
+* at a parallel `par left right`, one party, the scheduler, chooses which live side fires next.
 
-* at an atomic `node`, some party controls the **payload move** itself;
-* at a parallel `par left right`, some party may control the **scheduling
-  choice** of which currently live side fires next.
+One frontier event can therefore pass through several controllers in sequence: a scheduler first
+chooses a live branch of `par`, and then the owner of the selected node chooses its move. A
+control tree records ownership only. It says nothing about how the parties compute their choices
+or how local programs for the parties are built from it.
 
-So a full frontier event may be controlled by several parties in sequence:
-a scheduler may first choose a live branch of `par`, and then a downstream node
-owner may choose the payload move of the selected atomic node.
+## Main definitions
 
-The purpose of this file is to represent that control structure directly and
-definitionally.
+* `Interaction.Concurrent.Control`: the control tree of a concurrent specification.
+* `Interaction.Concurrent.Control.residual`: the control tree after one frontier event.
+* `Interaction.Concurrent.Control.IsLive`: the underlying specification is structurally live.
+* `Interaction.Concurrent.Control.scheduler?`: the scheduler of a `par` whose two sides are both
+  live, if there is one.
+* `Interaction.Concurrent.Control.current?`: the party that makes the next decision, a scheduler
+  or a node owner.
+* `Interaction.Concurrent.Control.controllers`: the list of parties that control one frontier
+  event, in order.
 
-Main definitions:
+## Main statements
 
-* `Control Party S` — structural control metadata for the concurrent spec `S`;
-* `Control.residual` — transport control metadata across one scheduled frontier
-  event;
-* `Control.isLive` — whether a control tree still exposes enabled frontier
-  events;
-* `Control.scheduler?` — the party who currently has a genuine scheduling
-  choice between two live concurrent components, if any;
-* `Control.current?` — the party who currently controls the next decision,
-  whether that is a scheduler choice or an atomic payload choice;
-* `Control.controllers` — the full control path of a concrete frontier event.
-
-This is intentionally a control/ownership layer only.
-It does **not** yet prescribe how those parties compute their choices or how
-local endpoint programs should be assembled from that ownership data.
+* `Interaction.Concurrent.Control.isLive_iff`: a control tree is live exactly when its
+  specification is live.
 -/
 
 public section
@@ -57,10 +53,10 @@ position of the concurrent spec `S`.
 
 Constructors mirror the concurrent syntax:
 
-* `done` — there are no further decisions to control;
-* `node owner cont` — at an atomic node, `owner` controls the move payload, and
+* `done`: there are no further decisions to control;
+* `node owner cont`: at an atomic node, `owner` controls the move payload, and
   `cont x` records the residual control tree after choosing `x`;
-* `par scheduler left right` — at a parallel node, `scheduler` controls the
+* `par scheduler left right`: at a parallel node, `scheduler` controls the
   choice between the two concurrently live components `left` and `right`.
 
 This is not a local-view or observation object. It records only control.
@@ -103,20 +99,34 @@ def residual {Party : Type u} :
       .par scheduler leftControl (residual rightControl event)
 
 /--
-`isLive control` decides whether the control tree `control` still exposes any
-enabled frontier event.
-
-This is the control-side analogue of asking whether the indexed frontier type is
-empty:
+`control.IsLive` tests for an atomic node at the frontier of the control
+tree, including a node with an empty move type.
 * `done` is not live;
 * an atomic node is live;
 * a parallel control tree is live iff either side is live.
+
+Liveness is decidable (`Control.instDecidableIsLive`).
 -/
 @[expose]
-def isLive {Party : Type u} : {S : Spec} → Control Party S → Bool
-  | .done, .done => false
-  | .node _ _, .node _ _ => true
-  | .par _ _, .par _ leftControl rightControl => leftControl.isLive || rightControl.isLive
+def IsLive {Party : Type u} : {S : Spec} → Control Party S → Prop
+  | .done, .done => False
+  | .node _ _, .node _ _ => True
+  | .par _ _, .par _ leftControl rightControl => leftControl.IsLive ∨ rightControl.IsLive
+
+/-- Liveness of a control tree is decided by structural recursion. -/
+instance instDecidableIsLive {Party : Type u} :
+    {S : Spec} → (control : Control Party S) → Decidable control.IsLive
+  | .done, .done => .isFalse not_false
+  | .node _ _, .node _ _ => .isTrue trivial
+  | .par _ _, .par _ leftControl rightControl =>
+      haveI := instDecidableIsLive leftControl
+      haveI := instDecidableIsLive rightControl
+      inferInstanceAs (Decidable (leftControl.IsLive ∨ rightControl.IsLive))
+
+/-- The liveness test of a control tree as a Boolean. -/
+@[expose, deprecated IsLive +typeChanged (since := "2026-12-01")]
+def isLive {Party : Type u} {S : Spec} (control : Control Party S) : Bool :=
+  decide control.IsLive
 
 /--
 `scheduler? control` returns the party who currently has a genuine **scheduling
@@ -133,9 +143,7 @@ def scheduler? {Party : Type u} : {S : Spec} → Control Party S → Option Part
   | .done, .done => none
   | .node _ _, .node _ _ => none
   | .par _ _, .par scheduler leftControl rightControl =>
-      match leftControl.isLive, rightControl.isLive with
-      | true, true => some scheduler
-      | _, _ => none
+      if leftControl.IsLive ∧ rightControl.IsLive then some scheduler else none
 
 /--
 `current? control` returns the party who currently controls the **next**
@@ -154,11 +162,10 @@ def current? {Party : Type u} : {S : Spec} → Control Party S → Option Party
   | .done, .done => none
   | .node _ _, .node owner _ => some owner
   | .par _ _, .par scheduler leftControl rightControl =>
-      match leftControl.isLive, rightControl.isLive with
-      | true, true => some scheduler
-      | true, false => current? leftControl
-      | false, true => current? rightControl
-      | false, false => none
+      if leftControl.IsLive then
+        if rightControl.IsLive then some scheduler else current? leftControl
+      else
+        if rightControl.IsLive then current? rightControl else none
 
 /--
 `controllers control event` is the full control path of the concrete frontier
@@ -180,22 +187,33 @@ def controllers {Party : Type u} :
   | .done, .done, event => nomatch event
   | .node _ _, .node owner _, .move _ => [owner]
   | .par _ _, .par scheduler leftControl rightControl, .left event =>
-      match rightControl.isLive with
-      | true => scheduler :: controllers leftControl event
-      | false => controllers leftControl event
+      if rightControl.IsLive then scheduler :: controllers leftControl event
+      else controllers leftControl event
   | .par _ _, .par scheduler leftControl rightControl, .right event =>
-      match leftControl.isLive with
-      | true => scheduler :: controllers rightControl event
-      | false => controllers rightControl event
+      if leftControl.IsLive then scheduler :: controllers rightControl event
+      else controllers rightControl event
 
-@[simp, grind =]
-theorem isLive_done {Party : Type u} :
-    isLive (Party := Party) Control.done = false := rfl
+@[simp, grind .]
+theorem not_isLive_done {Party : Type u} : ¬ IsLive (Party := Party) Control.done := not_false
 
-@[simp, grind =]
+@[simp, grind .]
 theorem isLive_node {Party : Type u} {Moves : Type u} {rest : Moves → Spec}
     (owner : Party) (cont : (x : Moves) → Control Party (rest x)) :
-    isLive (Control.node owner cont) = true := rfl
+    IsLive (Control.node owner cont) := trivial
+
+@[simp, grind =]
+theorem isLive_par {Party : Type u} {left right : Spec} (scheduler : Party)
+    (leftControl : Control Party left) (rightControl : Control Party right) :
+    IsLive (Control.par scheduler leftControl rightControl) ↔
+      leftControl.IsLive ∨ rightControl.IsLive := Iff.rfl
+
+/-- A control tree is live exactly when the spec it controls is. -/
+theorem isLive_iff {Party : Type u} :
+    {S : Spec} → (control : Control Party S) → (control.IsLive ↔ S.IsLive)
+  | .done, .done => Iff.rfl
+  | .node _ _, .node _ _ => Iff.rfl
+  | .par _ _, .par _ leftControl rightControl => by
+      rw [isLive_par, Spec.isLive_par, isLive_iff leftControl, isLive_iff rightControl]
 
 @[simp, grind =]
 theorem scheduler?_node {Party : Type u} {Moves : Type u} {rest : Moves → Spec}

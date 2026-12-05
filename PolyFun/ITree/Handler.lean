@@ -6,35 +6,50 @@ Authors: Quang Dao
 module
 
 public import PolyFun.ITree.Basic
+public import PolyFun.PFunctor.Handler
 public import PolyFun.PFunctor.Lens.Basic
 
 /-! # Event handlers
 
-A *handler* `Handler E F` interprets each event of the source spec `E` as an
-interaction tree over the target spec `F`. Equivalently, a handler is a
-choice of `F`-program for every `E`-event. Handlers are the data of the
-fundamental ITree simulation operator `ITree.simulate` (see
-`PolyFun.ITree.Sim.Defs`).
+A handler `ITree.Handler E F` answers each event of the source signature `E` with an interaction
+tree over the target signature `F`. In other words, it chooses an `F`-program for every
+`E`-event. Handlers are the data that the simulation operator `ITree.simulate` (in
+`PolyFun/ITree/Sim/Defs.lean`) uses to run a tree over `E` as a tree over `F`.
 
-The position and direction universes of `E` and `F` are all independent:
-for `E : PFunctor.{uEA, uEB}` and `F : PFunctor.{uFA, uFB}`, handlers live in
+The position and direction universes of `E` and `F` are all independent: for
+`E : PFunctor.{uEA, uEB}` and `F : PFunctor.{uFA, uFB}`, handlers live in
 `Type (max uEA uEB uFA uFB)`.
 
-For pure event renaming (no extra silent steps and no extra queries),
-`ITree.mapSpec` consumes a `PFunctor.Lens`. A `Lens E F` carries a forward
-shape map `E.A → F.A` together with a backward arity map
-`∀ a, F.B (toFunA a) → E.B a`, which is precisely the data needed to relabel
-each `query` node of an interaction tree along an event-spec morphism.
+For pure event renaming (no extra silent steps and no extra queries), `ITree.mapSpec` takes a
+`PFunctor.Lens`. A `Lens E F` carries a forward map on positions `E.A → F.A` and a backward map
+on directions `∀ a, F.B (toFunA a) → E.B a`. These are exactly the data needed to relabel each
+`query` node of an interaction tree along a morphism of event signatures.
 
-## Naming
+## Main definitions
 
-| Rocq               | Lean                              |
-| ------------------ | --------------------------------- |
-| `E ~> itree F`     | `ITree.Handler E F`               |
-| `E ~> F`           | `PFunctor.Lens E F`               |
-| `handler E := ...` | `Handler.id`                      |
-| `case_ E F`        | `Handler.case_`                   |
-| handler composition | `Handler.comp` (in `Sim.Defs`)  |
+* `ITree.Handler`: a handler from events `E` to interaction trees over `F`.
+* `ITree.Handler.id`: the handler that answers each event by issuing the same event.
+* `ITree.Handler.ofLens`: the handler that renames each event along a lens.
+* `ITree.Handler.case_`: routes the events of a sum signature `E + F` to one of two handlers.
+
+## Implementation notes
+
+The names correspond to those of the Rocq library as follows:
+
+| Rocq                | Lean                                               |
+| ------------------- | -------------------------------------------------- |
+| `E ~> itree F`      | `ITree.Handler E F`                                |
+| `E ~> F`            | `PFunctor.Lens E F`                                |
+| `Handler.id_`       | `ITree.Handler.id`                                 |
+| `Handler.case_`     | `ITree.Handler.case_`                              |
+| `Handler.cat`       | `ITree.Handler.comp` (in `PolyFun/ITree/Sim/Defs.lean`) |
+
+Rocq's `Handler.cat` takes the handlers in execution order. `ITree.Handler.comp` takes the
+second handler first.
+
+## References
+
+The Rocq library defines these handler combinators in `Interp/Handler.v`.
 -/
 
 @[expose] public section
@@ -43,17 +58,15 @@ universe uEA uEB uFA uFB uGA uGB
 
 namespace ITree
 
-/-- An event handler `Handler E F` is a polymorphic interpretation of every
-`E`-event as an `F`-program.
-
-Concretely, for each event name `a : E.A` we choose an interaction tree of
-type `ITree F (E.B a)` returning the answer expected by the source signature.
+/-- An event handler `Handler E F` answers each event `a : E.A` with an interaction tree
+`h a : ITree F (E.B a)` over the target events `F`, which returns the answer that the source
+signature expects. It is the general `PFunctor.Handler` with the monad `ITree F`, and it carries
+no state. Run it on a tree over `E` with `ITree.simulate`.
 
 This is the Lean version of Rocq's `Handler E F := E ~> itree F`. -/
-@[reducible]
-def Handler (E : PFunctor.{uEA, uEB}) (F : PFunctor.{uFA, uFB}) :
+abbrev Handler (E : PFunctor.{uEA, uEB}) (F : PFunctor.{uFA, uFB}) :
     Type (max uEA uEB uFA uFB) :=
-  ∀ a : E.A, ITree F (E.B a)
+  PFunctor.Handler (ITree F) E
 
 namespace Handler
 
@@ -62,9 +75,9 @@ variable {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
 
 /-- The trivial handler that interprets each `E`-event as itself, i.e. the
 single-step `lift` from `PolyFun.ITree.Basic`. -/
-@[implicit_reducible]
-def id (E : PFunctor.{uEA, uEB}) : Handler E E :=
-  fun a => lift a
+@[implicit_reducible, simps]
+def id (E : PFunctor.{uEA, uEB}) : Handler E E where
+  toFun a := lift a
 
 /-- Promote a polynomial-functor lens to a handler that performs a pure
 renaming. For each source event `a : E.A`, the handler issues the renamed
@@ -73,8 +86,9 @@ arity map.
 
 There are no extra silent steps and no extra queries: this is the canonical
 "event-renaming" handler. -/
-def ofLens (φ : PFunctor.Lens E F) : Handler E F :=
-  fun a => query (φ.toFunA a) (fun b => pure (φ.toFunB a b))
+@[simps]
+def ofLens (φ : PFunctor.Lens E F) : Handler E F where
+  toFun a := query (φ.toFunA a) (fun b => pure (φ.toFunB a b))
 
 @[simp] theorem ofLens_id (E : PFunctor.{uEA, uEB}) :
     ofLens (PFunctor.Lens.id E) = id E := rfl
@@ -89,7 +103,8 @@ signature remain independent. -/
 def case_ {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uEB}}
     (left : Handler.{uEA, uEB, uGA, uGB} E G)
     (right : Handler.{uFA, uEB, uGA, uGB} F G) :
-    Handler.{max uEA uFA, uEB, uGA, uGB} (E + F) G
+    Handler.{max uEA uFA, uEB, uGA, uGB} (E + F) G where
+  toFun
   | .inl a => left a
   | .inr a => right a
 
@@ -108,7 +123,7 @@ lenses. -/
 theorem case_ofLens {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uEB}}
     (left : PFunctor.Lens E G) (right : PFunctor.Lens F G) :
     case_ (ofLens left) (ofLens right) =
-      ofLens (PFunctor.Lens.sumPair left right) := by funext a; cases a <;> rfl
+      ofLens (PFunctor.Lens.sumPair left right) := by ext a; cases a <;> rfl
 
 end Handler
 

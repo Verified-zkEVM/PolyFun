@@ -12,24 +12,36 @@ public import PolyFun.PFunctor.Dynamical.Basic
 /-!
 # Responders: stateful answerers as systems over the internal hom
 
-A **responder** for an interface `q` receives `q`-positions (queries) and returns
-`q`-directions (answers), updating an internal state as it goes. Following
-Niu–Spivak, *Polynomial Functors: A Mathematical Theory of Interaction* ((4.82), Ex 4.92),
-this is exactly a dynamical system over the internal hom `q ⊸ y`: by `ihom_y_A`
-the positions of `q ⊸ y` are the sections of `q`, so at each state the responder
-*commits* to an answer for every possible query, and a direction of `q ⊸ y` over
-a committed section carries only the query actually asked (its `y`-component is
-trivial). The dynamical accessors under responder names are
+A **responder** for an interface `q` receives `q`-positions (queries) and returns `q`-directions
+(answers), updating an internal state as it goes. A responder is a dynamical system over the
+internal hom `q ⊸ y` (Niu and Spivak [NS24], equation (4.82) and Example 4.92). By `ihom_y_A`,
+defined in `PolyFun/PFunctor/InternalHom.lean`, the positions of
+`q ⊸ y` are the sections of `q`. At each state the responder therefore *commits* to an answer
+for every possible query. A direction of `q ⊸ y` over a committed section carries only the
+query actually asked, because its `y`-component is trivial.
 
-* `Responder.committed : S → Section q` — the answer-section exposed at a state;
-* `Responder.answer : S → (a : q.A) → q.B a` — the committed answer to a query;
-* `Responder.next : S → q.A → S` — the state update on hearing a query.
+A responder is the deterministic challenger side of a game before Kleisli weighting: wiring it
+against an adversary along `Lens.eval` closes the system (`DynSystem.game`,
+`DynSystem.closedGame`). When the states `S` and the answers of `q` share a universe,
+responders with states `S` are the same data as the pure stateful handlers `Handler.Stateful Id S q`
+(`Responder.equivStateful`), the `m := Id` case of the effectful Mealy interface `Handler.Stateful m
+S q`.
 
-A responder is the deterministic challenger side of a game before Kleisli
-weighting: wiring it against an adversary along `Lens.eval` closes the system
-(`DynSystem.game` / `DynSystem.closedGame`). The `equivStateful` bridge
-identifies responders with `Handler.Stateful Id S q`, the pure specialization
-of PolyFun's effectful Mealy interface `Handler.Stateful m S q`.
+## Main definitions
+
+* `PFunctor.Responder`: a responder with states `S` for `q`, a system over `q ⊸ y`.
+* `PFunctor.Responder.committed`: the answer section exposed at a state.
+* `PFunctor.Responder.answer`: the committed answer to a query.
+* `PFunctor.Responder.next`: the state after hearing a query.
+* `PFunctor.Responder.mk'`: a responder from an answer map and a next-state map.
+* `PFunctor.Responder.ofSection`, `PFunctor.Responder.ofHandler`: the stateless responders of a
+  section and of a deterministic handler.
+* `PFunctor.Responder.toStateful`, `PFunctor.Responder.equivStateful`: a responder as a
+  stateful handler in `Id`, and the equivalence between the two.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -40,9 +52,9 @@ namespace PFunctor
 
 /-- A **responder** with states `S` for the interface `q`: a dynamical system over
 the internal hom `q ⊸ y` (Niu–Spivak (4.82)). By `ihom_y_A` its exposed
-positions are the sections of `q` — at each state the responder commits to an
-answer for every possible query — and a direction over a committed section is
-just a query, so `update` evolves the state by the query heard. -/
+positions are the sections of `q`: at each state the responder commits to an
+answer for every possible query. A direction over a committed section is
+just a query, and `update` evolves the state by the query heard. -/
 abbrev Responder (S : Type u) (q : PFunctor.{uA, uB}) : Type _ :=
   DynSystem S (q ⊸ y.{uA, uB})
 
@@ -110,8 +122,8 @@ theorem ext (R R' : Responder S q)
 theorem answer_eq_committed (R : Responder S q) (s : S) (a : q.A) :
     R.answer s a = (R.committed s).toFunB a PUnit.unit := rfl
 
-/-- A responder's raw lens update reads only the query component of a direction —
-the `y`-component is trivial. Definitional, by sigma and unit eta. -/
+/-- A responder's raw lens update reads only the query component of a direction,
+because the `y`-component is trivial. Definitional, by sigma and unit eta. -/
 @[simp] theorem update_eq_next (R : Responder S q) (s : S) (d : (q ⊸ y).B (DynSystem.expose R s)) :
     DynSystem.update R s d = R.next s d.1 := rfl
 
@@ -152,8 +164,9 @@ variable {q : PFunctor.{uA, u}} {S : Type u}
 
 /-- Read a responder as a stateful handler: answer the query from the current
 state and thread the next state. -/
-def toStateful (R : Responder S q) : Handler.Stateful Id S q :=
-  fun a s => (R.answer s a, R.next s a)
+@[simps]
+def toStateful (R : Responder S q) : Handler.Stateful Id S q where
+  toFun a s := (R.answer s a, R.next s a)
 
 /-- Bundle a stateful handler as a responder. -/
 def ofStateful (h : Handler.Stateful Id S q) : Responder S q :=

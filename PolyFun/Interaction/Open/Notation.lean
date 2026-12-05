@@ -15,31 +15,28 @@ Scoped notation for open-system boundaries and the free composition syntax.
 All notation is scoped to `Interaction.Open`; use `open Interaction.Open`
 to bring it into scope.
 
-## Typeclasses
+## Main definitions
 
-The notation is backed by three typeclasses (`HasPar`, `HasWire`, `HasPlug`)
-with instances for `Raw`, `Expr`, and `Interp`. Each instance is accompanied
-by a `@[simp]` bridge lemma that normalizes the typeclass method back to
-the concrete operation, ensuring that existing simp lemmas (e.g.,
-`interpret_par`, `interpret_wire`) continue to fire on notation-introduced
-terms.
+* `Interaction.Open.HasPar`, `Interaction.Open.HasWire`, `Interaction.Open.HasPlug`: the
+  typeclasses behind the expression-level notation, with instances for `Raw`, `Expr`, and
+  `Interp`.
 
-## Boundary-level
+## Notation
+
+Boundary level:
 
 | Notation | Meaning | Input method |
 |----------|---------|--------------|
 | `Δ₁ ⊗ᵇ Δ₂` | `PortBoundary.tensor Δ₁ Δ₂` | `\otimes ^b` |
 | `Δᵛ` | `PortBoundary.swap Δ` (dual) | `\^v` |
 
-## Expression-level
+Expression level:
 
 | Notation | Meaning | Precedence |
 |----------|---------|------------|
 | `e₁ ∥ e₂` | `HasPar.par e₁ e₂` (parallel) | 70, right |
 | `e₁ ⊞ e₂` | `HasWire.wire e₁ e₂` (wire) | 65, right |
 | `e ⊠ k` | `HasPlug.plug e k` (plug/close) | 60, right |
-
-## Parsing rules
 
 Precedence ensures natural parenthesization:
 * `A ∥ B ∥ C` = `A ∥ (B ∥ C)` (right-associative)
@@ -48,6 +45,13 @@ Precedence ensures natural parenthesization:
 * `A ∥ B ⊞ C ∥ D ⊠ E` = `((A ∥ B) ⊞ (C ∥ D)) ⊠ E`
 * `Γᵛ ⊗ᵇ Δ` = `tensor (swap Γ) Δ` (postfix `ᵛ` at max precedence)
 * `(Δ₁ ⊗ᵇ Δ₂)ᵛ` = `swap (tensor Δ₁ Δ₂)` (parentheses required)
+
+## Implementation notes
+
+Each typeclass instance is accompanied by a `@[simp]` bridge lemma that normalizes the
+typeclass method back to the concrete operation. The simp lemmas stated for the concrete
+operations (for example `interpret_par` and `interpret_wire`) therefore fire on
+notation-introduced terms.
 -/
 
 public section

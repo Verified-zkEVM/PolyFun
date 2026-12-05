@@ -10,9 +10,15 @@ module
 
 `MonadControl m n` runs an `n`-computation inside `m` through `liftWith` and recovers the result
 with `restoreM`. `LawfulMonadControl m n` asks that `liftWith` of a computation that ignores its
-runner preserve `pure` and `bind`, and that lifting a run and restoring it be the identity;
+runner preserve `pure` and `bind`, and that lifting a run and restoring it be the identity.
 `LawfulMonadControlT` states the same laws for the reflexive-transitive closure `MonadControlT`.
 The classes parallel core's `LawfulMonadLift` and `LawfulMonadLiftT`.
+
+## Main definitions
+
+* `LawfulMonadControl`: the laws for one `MonadControl m n` step.
+* `LawfulMonadControlT`: the same laws for `MonadControlT m n`. Its laws are exported as the
+  simp lemmas `liftWith_pure`, `liftWith_bind` and `liftWith_restoreM`.
 -/
 
 @[expose] public section
@@ -23,16 +29,16 @@ universe u v w
 class LawfulMonadControl (m : semiOutParam (Type u → Type v)) (n : Type u → Type w)
     [Monad m] [Monad n] [MonadControl m n] : Prop where
 
-  /-- Lifting a pure computation should be pure -/
+  /-- Lifting a computation that ignores its runner and returns `pure a` gives `pure a`. -/
   liftWith_pure {α : Type u} (a : α) :
     MonadControl.liftWith (m := m) (n := n) (fun _ => pure a) = pure a
 
-  /-- Lifting a bind computation should respect bind -/
+  /-- Lifting commutes with `bind` for computations that ignore their runner. -/
   liftWith_bind {α β : Type u} (ma : m α) (f : α → m β) :
     MonadControl.liftWith (fun _ => ma) >>= MonadControl.liftWith ∘ (fun a _ => f a) =
         MonadControl.liftWith (n := n) (fun _ => ma >>= f)
 
-  /-- Restoring after lifting should be identity -/
+  /-- Lifting the run of `t` and restoring the result gives back `t`. -/
   liftWith_restoreM {α : Type u} (t : n α) :
     MonadControl.liftWith (m := m) (fun run => run t) >>= MonadControl.restoreM ∘ pure = t
 
@@ -40,15 +46,15 @@ class LawfulMonadControl (m : semiOutParam (Type u → Type v)) (n : Type u → 
 class LawfulMonadControlT (m : Type u → Type v) (n : Type u → Type w)
     [Monad m] [Monad n] [MonadControlT m n] : Prop where
 
-  /-- Lifting a pure computation should be pure -/
+  /-- Lifting a computation that ignores its runner and returns `pure a` gives `pure a`. -/
   liftWith_pure {α : Type u} (a : α) :
     liftWith (m := m) (n := n) (fun _ => pure a) = pure a
 
-  /-- Lifting a bind computation should respect bind -/
+  /-- Lifting commutes with `bind` for computations that ignore their runner. -/
   liftWith_bind {α β : Type u} (ma : m α) (f : α → m β) :
     liftWith (fun _ => ma) >>= liftWith ∘ (fun a _ => f a) = liftWith (n := n) (fun _ => ma >>= f)
 
-  /-- Restoring after lifting should be identity -/
+  /-- Lifting the run of `t` and restoring the result gives back `t`. -/
   liftWith_restoreM {α : Type u} (t : n α) :
     liftWith (m := m) (fun run => run t) >>= restoreM = t
 

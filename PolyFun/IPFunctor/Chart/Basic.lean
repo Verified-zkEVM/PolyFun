@@ -8,7 +8,7 @@ module
 public import PolyFun.IPFunctor.Basic
 
 /-!
-# Charts Between Indexed Polynomial Functors
+# Charts between indexed polynomial functors
 
 A `Chart P Q` between two indexed polynomial functors `P Q : IPFunctor I J` is a *covariant*
 morphism: forward maps on both positions and responses, together with the source-index
@@ -21,6 +21,19 @@ Lenses pull responses *back* (contravariantly), while charts push them
 This file provides identity, composition, extensionality, and the structural-equivalence
 companion `Chart.Equiv`. See [`PFunctor.Chart`](../../PFunctor/Chart/Basic.lean) for charts
 between unindexed polynomial functors.
+
+## Main definitions
+
+* `IPFunctor.Chart`: a forward map on positions and responses that preserves source indices.
+* `IPFunctor.Chart.id`, `IPFunctor.Chart.comp`: identity and composition (`∘c`).
+* `IPFunctor.Chart.Equiv`: an isomorphism of indexed polynomials in the chart category (`≃c`),
+  with `IPFunctor.Chart.Equiv.refl`, `IPFunctor.Chart.Equiv.symm` and
+  `IPFunctor.Chart.Equiv.trans`.
+
+## Main statements
+
+* `IPFunctor.Chart.ext`: two charts are equal when their position maps agree and their response
+  maps agree after transport along that equality.
 -/
 
 @[expose] public section

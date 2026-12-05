@@ -17,12 +17,14 @@ proves that a second input list can be run from the first list's final state.
 | Describe state exposure and update | `PFunctor.DynSystem` | `PolyFun.PFunctor.Dynamical.Basic` |
 | Run a Moore machine on inputs | `MooreMachine.run`, `trace` | `PolyFun.PFunctor.Dynamical.Run` |
 | Use CSLib's and Mathlib's automata theory | `MooreMachine.toFLTS`, `DeterministicAutomaton.toDA`, `toFinAcc`, `toDFA` | `PolyFun.PFunctor.Dynamical.Automata` |
+| Use the book's named systems: memoryless machines, halting automata, graphs | `MooreMachine.memoryless`, `MooreMachine.toHalting`, `HaltingAutomaton.Accepts`, `PFunctor.emanation`, `DynSystem.ofGraph` | `PolyFun.PFunctor.Dynamical.Basic`, `PolyFun.PFunctor.Dynamical.Run` |
 | Describe arbitrary prefixes and continuing runs | `DynSystem.Prefix`, `Run` | `PolyFun.PFunctor.Dynamical.Run` |
 | Initialize a return-capable machine | `DynSystem.DynComputation` | `PolyFun.PFunctor.Dynamical.DynComputation` |
 | Interpret a finite query budget | `DynComputation.runWith`, `ImplementsWithin` | `PolyFun.PFunctor.Dynamical.DynComputation.Bounded` |
 | Pause and resume a finite query budget | `Chunk`, `unrollChunk`, `runChunk`, `startChunk`, `continueChunk` | `PolyFun.PFunctor.Dynamical.DynComputation.Resumable` |
 | Run successive chunks through Lean IO | `DynComputation.runIO` | `PolyFun.PFunctor.Dynamical.DynComputation.IO` |
 | Prove safety or simulation | `SafetySpec`, `IsSimulation` | `PolyFun.PFunctor.Dynamical.Safety`, `PolyFun.PFunctor.Dynamical.Simulation` |
+| Refine one system by another and translate its runs | `IsForwardSimulation`, `IsSafetyRefinement`, `ForwardSimulation.mapRun` | `PolyFun.PFunctor.Dynamical.Refinement` |
 
 ## Two kinds of state
 
@@ -221,6 +223,10 @@ It also uses `Handler.withTraceAppend` and `WriterT.eraseHom` to instrument the
 same application and prove that erasing its log preserves the result and memory.
 
 ## Composing effects and inspecting alternatives
+
+Use `simp only [handler_nf]` to run a state or writer handler through a conditional.
+It simplifies reads, updates, lifts, maps and sequencing, including pure results in a lawful
+base monad. For a computation defined by pattern matching, split on the scrutinee first.
 
 `Handler.sum` interprets dependent responses from either side of a coproduct. `Lens.inl` and
 `Lens.inr` embed a component program; `Handler.liftM_sum_mapLens_inl` and its right-side

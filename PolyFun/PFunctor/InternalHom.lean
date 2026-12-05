@@ -10,12 +10,12 @@ public import PolyFun.PFunctor.Lens.Basic
 /-!
 # The internal hom of the tensor product
 
-Following Niu–Spivak, *Polynomial Functors: A Mathematical Theory of Interaction*
-(§4.5, Ex 4.78), the tensor (parallel / Dirichlet) product `⊗` on `PFunctor` is
-closed: for each `q` the functor `- ⊗ q` has a right adjoint `ihom q -`, the
-**internal hom** `[q, r]`. Its positions are exactly the lenses `q ⇆ r`, and a
+Following Niu and Spivak [NS24] (§4.5, Exercise 4.78), the tensor (parallel / Dirichlet)
+product `⊗` on `PFunctor` is closed: for each `q` the functor `- ⊗ q` has a right adjoint
+`ihom q -`, the **internal hom** `[q, r]`. Its positions are exactly the lenses `q ⇆ r`, and a
 direction at a lens `f` is a `q`-position together with an `r`-direction over its
-image:
+image. The categorical form of this adjunction, `PFunctor.TensorCat.instMonoidalClosed`,
+needs positions and directions in one universe.
 
 * `(ihom q r).A := Lens q r`;
 * `(ihom q r).B f := Σ j : q.A, r.B (f.toFunA j)`.
@@ -25,15 +25,35 @@ is witnessed by the `curry` / `uncurry` bijection
 
 `Lens (p ⊗ q) r ≃ Lens p (ihom q r)`  (`curryEquiv`).
 
-Wiring a challenger against an adversary is exactly closing over `eval`
-(`DynSystem.game`, and `DynSystem.closedGame` for a responder). Two special cases
-tie the hom back to existing structure: `[y, r] ≅ r` (`Lens.Equiv.ihomY`, the
-tensor-unit law) and `(ihom q y).A = Lens q y` — the positions of `[q, y]` are
-the handlers (sections) of `q`.
+A system over `ihom q r` commits at each step to a lens `q ⇆ r`, and `eval` runs that lens
+against a `q`-position. For example, `PFunctor.DynSystem.game` wires a challenger against an
+adversary along `eval`. Two special cases relate the hom to other structure:
+`[y, r] ≅ r` (`Lens.Equiv.ihomY`, the tensor-unit law) and `(ihom q y).A = Lens q y`, which
+says that the positions of `[q, y]` are the handlers (sections) of `q`.
 
-Note this is a *different* object from `PFunctor.exp` (`P ^ Q`, Niu–Spivak §5.3),
+Note this is a *different* object from `PFunctor.exp` (`P ^ Q`, [NS24], §5.3),
 which is the cartesian exponential right-adjoint to the categorical product,
 not to `⊗`.
+
+## Main definitions
+
+* `PFunctor.ihom`: the internal hom `[q, r]`.
+* `PFunctor.Lens.eval`: the evaluation lens `ihom q r ⊗ q ⇆ r`.
+* `PFunctor.Lens.curry`, `PFunctor.Lens.uncurry`: the two transposes of the tensor–hom
+  adjunction.
+* `PFunctor.Lens.curryEquiv`: the adjunction as `Lens (p ⊗ q) r ≃ Lens p (ihom q r)`.
+* `PFunctor.Lens.Equiv.ihomY`: `[y, r] ≅ r`.
+* `PFunctor.Equiv.ihomSum`, `PFunctor.Lens.Equiv.ihomSum`: `[q₁ + q₂, r] ≅ [q₁, r] * [q₂, r]`.
+
+## Main statements
+
+* `PFunctor.Lens.uncurry_curry`, `PFunctor.Lens.curry_uncurry`: the transposes are inverse,
+  by `rfl`.
+* `PFunctor.Lens.eval_comp_curry`: evaluating a curried lens recovers it.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -85,8 +105,10 @@ def curryEquiv : Lens (p ⊗ q) r ≃ Lens p (ihom q r) where
   left_inv _ := rfl
   right_inv _ := rfl
 
+/-- Uncurrying a curried lens recovers it. -/
 @[simp] theorem uncurry_curry (φ : Lens (p ⊗ q) r) : uncurry (curry φ) = φ := rfl
 
+/-- Currying an uncurried lens recovers it. -/
 @[simp] theorem curry_uncurry (ψ : Lens p (ihom q r)) : curry (uncurry ψ) = ψ := rfl
 
 /-- Naturality of `eval` against a curried lens: evaluating a curried `φ` in
@@ -96,7 +118,7 @@ parallel with the identity on `q` recovers `φ`. -/
 
 end Lens
 
-/-! ## Special cases tying the hom to existing structure -/
+/-! ## Special cases: the unit and handlers -/
 
 /-- The tensor-unit law `[y, r] ≅ r`: a lens `y ⇆ r` is a position of `r`, and a
 direction of `[y, r]` at that lens is a direction of `r`. -/

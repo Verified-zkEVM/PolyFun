@@ -12,10 +12,44 @@ public import PolyFun.Interaction.Execution.ReactiveNetwork.Assembly
 /-!
 # Finite assemblies carrying their effect interpreters
 
-Raw open syntax compiles components and their local effect interpretations together.
-The resulting finite assembly selects its single environment only when it is executed.
-A structural adapter is an ordinary assembly on the corresponding pair of boundaries;
-its applications and relay steps therefore use the same routed runtime as every other node.
+Raw open syntax compiles components and their local effect interpretations together. The
+resulting finite assembly selects its single environment only when it is executed. The compiler
+interprets each identity wire as `Interaction.Execution.ReactiveNetwork.HandledAssembly.idWire`,
+an ordinary relay assembly on the boundary pair `PortBoundary.tensor (PortBoundary.swap Γ) Γ`. Its
+applications and relay steps therefore use the same routed runtime as every other node.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly`: a finite handled diagram with its
+  component type bundled.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.atom`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.map`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.par`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.wire`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.plug`: the assembly operations.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.idWire`: a bidirectional relay with no
+  local effects.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.theory`: the operation-only open theory of
+  handled assemblies.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.compile`: interpret raw open syntax through
+  `Interaction.Open.OpenSyntax.Raw.interpret`, keeping each atom's local effect interpreter.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.parContextLeft`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.parContextRight`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.wireContextLeft`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.wireContextRight`: the residual closing
+  contexts of the factorization laws.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.tokenObservation`,
+  `Interaction.Execution.ReactiveNetwork.HandledAssembly.fifoObservation`: the environment's outcome
+  after a token or FIFO execution, with an explicitly selected environment.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.tokenObservation_close_par_left` and its
+  `par_right`, `wire_left` and `wire_right` variants: the residual contexts preserve token
+  observations.
+* `Interaction.Execution.ReactiveNetwork.HandledAssembly.fifoObservation_close_par_left` and its
+  `par_right`, `wire_left` and `wire_right` variants: the residual contexts preserve FIFO
+  observations under the transported schedule.
 -/
 
 public section
@@ -77,7 +111,7 @@ variable {m : Type → Type} {result : Type} {Δ Δ₁ Δ₂ Γ : PortBoundary}
 /-- A persistent bidirectional relay with no local effects and charged receive/send steps. -/
 @[expose] def idWire (Γ : PortBoundary) :
     HandledAssembly m (PortBoundary.tensor (PortBoundary.swap Γ) Γ) result :=
-  atom (Assembly.relay Γ) fun operation => operation.elim
+  atom (Assembly.relay Γ) ⟨fun operation => operation.elim⟩
 
 /-- The operation-only theory of finite handled assemblies. -/
 @[expose] def theory (m : Type → Type) (result : Type) : OpenTheory.{1} where

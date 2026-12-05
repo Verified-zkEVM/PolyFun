@@ -11,9 +11,36 @@ public import PolyFun.IPFunctor.Scoped.Family
 /-!
 # Parameter substitutions for binding families
 
+A family homomorphism `ScopedFamily.Hom σ τ M f` translates the terms of the binding family `σ`
+into terms of `τ` along parameter maps `μ : M w z`, which act on sorts by `f μ`. It translates
+each constructor, selects the source child of each target child, and lifts the parameter map into
+each child. Its equations keep the binders, the ambient sorts and the result sort of each child
+compatible with the translation. `Term.map h μ t` applies a homomorphism to a whole term.
+Substitution of type parameters in a stacked family is an instance
+(`ScopedSignature.Stacked.paramHom`, in `PolyFun/IPFunctor/Scoped/Stacked.lean`).
+
 A family homomorphism supplies constructor-local compatibility with changing
 parameter contexts. Its action on well-founded trees is an indexed traversal, so
 generic traversal fusion and relational interpretation laws apply to it.
+
+## Main definitions
+
+* `IPFunctor.ScopedFamily.Hom`: a constructor translation that lifts its parameter map at each
+  child.
+* `IPFunctor.ScopedFamily.Hom.identity` and `IPFunctor.ScopedFamily.Hom.comp`: the identity and
+  composite homomorphisms.
+* `IPFunctor.ScopedFamily.Hom.toTraversal`: the indexed traversal of a homomorphism.
+* `IPFunctor.ScopedFamily.Term.map`: apply a homomorphism to a term.
+
+## Main statements
+
+* `IPFunctor.ScopedFamily.Term.map_rename`: renaming before mapping a term equals renaming the
+  mapped term by the mapped renaming.
+* `IPFunctor.ScopedFamily.Term.map_identity` and `IPFunctor.ScopedFamily.Term.map_map`: the
+  identity homomorphism does not change a term, and successive maps compose, after the mapped
+  contexts are normalized.
+* `IPFunctor.ScopedFamily.Term.fold_map_rel`: folds of a term and of its image are related when
+  their variable interpretations and constructor algebras preserve the relation.
 -/
 
 public section

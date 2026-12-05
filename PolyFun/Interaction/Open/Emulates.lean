@@ -12,84 +12,78 @@ public import PolyFun.Interaction.Open.OpenTheory.PlugFactorization
 # Contextual emulation relative to an observation
 
 This module compares abstract open systems through observations of their closed composites.
-Its `UCSecure` judgment quantifies over a supplied simulator space and context transformer.
-A cryptographic interpretation additionally needs probability or computational observations
-and their adequacy laws; those semantics are supplied downstream.
+An `Observation T` is an equivalence relation on the closed systems of an open theory `T`.
+`Emulates real ideal Obs` says that every closing context sees `real` and `ideal` as related
+by `Obs`. `UCSecure` weakens this to an existential simulator over a supplied simulator space
+and context transformer. A cryptographic interpretation additionally needs probability or
+computational observations and their adequacy laws, which this module does not supply.
+
+The canonical `Observation.eq T` instantiates the framework with perfect
+syntactic equality on closed systems. Other observations, for example open-process
+equivalences or asymptotic computational indistinguishability, are separate
+`Observation` constructions.
 
 ## Main definitions
 
-* `Observation T` bundles a binary relation on closed systems together with a
-  proof that it is an equivalence relation. UC judgments are parameterized
-  uniformly over `Observation T` so that reflexivity, symmetry, and
-  transitivity are always available without per-call hypotheses.
+* `Interaction.Open.Observation`: a relation on closed systems bundled with a proof that it is
+  an equivalence relation.
+* `Interaction.Open.Emulates`: `real` emulates `ideal` when, for every plug (context), the
+  resulting closed systems are related by `Obs.rel`.
+* `Interaction.Open.Observation.RespectsPlugComm`: `Obs` cannot see a closed system's two halves
+  exchanging roles.
+* `Interaction.Open.Observation.RespectsFactorization`: `Obs` also cannot see one component of a
+  `par` or `wire` composite being absorbed into the context.
+* `Interaction.Open.UCSecure`: some simulator transforms every context so that the closed ideal
+  system is `Obs.rel`-related to the closed real system.
 
-* `Emulates real ideal Obs` says that the open system `real` *emulates*
-  `ideal` whenever, for every valid plug (context), the resulting closed
-  systems are related by `Obs.rel`.
+## Main statements
 
-* `UCSecure protocol ideal Obs SimSpace simulate` is the existential simulator
-  variant: there exists a simulator that transforms any context so that the
-  closed ideal system (with the simulated context) is `Obs.rel`-related to
-  the closed real system.
+* `Interaction.Open.Emulates.refl`, `Interaction.Open.Emulates.symm` and
+  `Interaction.Open.Emulates.trans`: emulation is an equivalence, from the bundled proof in
+  `Observation`.
+* `Interaction.Open.Emulates.map_invariance`: adapting both sides along the same boundary
+  morphism preserves emulation, in a theory with lawful `plug`.
+* `Interaction.Open.Emulates.plug_invariance`: plugging both sides with the same context gives
+  related closed systems.
+* `Interaction.Open.Emulates.par_compose`: parallel composition preserves emulation, for an
+  observation that respects factorization.
+* `Interaction.Open.Emulates.wire_compose`: wired composition preserves emulation, for an
+  observation that respects factorization.
+* `Interaction.Open.Emulates.plug_compose`: if the protocol and the environment each emulate
+  their ideal, the closed real and ideal systems are related, for an observation that respects
+  plug commutation.
+* `Interaction.Open.respectsFactorization_of_hasPlugFactorization`: in a theory with plug
+  factorization every observation respects factorization.
+* `Interaction.Open.Emulates.toUCSecure`: emulation gives UC security with the identity
+  simulator.
 
-The canonical `Observation.eq T` instantiates the framework with perfect
-syntactic equality on closed systems; downstream layers (e.g. open process
-isos, asymptotic computational indistinguishability) supply their own
-`Observation` constructors.
+## Implementation notes
 
-## Basic properties
-
-* `Emulates.refl` and `Emulates.trans` are immediate consequences of the
-  bundled `Equivalence` proof in `Observation`.
-
-* `Emulates.map_invariance` shows that adapting both sides of an emulation
-  along the same boundary morphism preserves the emulation (requires a
-  lawful theory).
-
-* `Emulates.plug_invariance` shows that plugging both sides of an emulation
-  with the same additional context preserves the emulation.
-
-## UC composition theorems
-
-* `Emulates.par_compose`: parallel composition preserves emulation.
-* `Emulates.wire_compose`: wired composition preserves emulation.
-* `Emulates.plug_compose`: both protocol and environment emulation
-  compose to yield observational equivalence of the closed systems.
-
-These take their structural input from the observation rather than from the
-theory, through two classes:
-
-* `Observation.RespectsPlugComm Obs` says `Obs` cannot see a closed system's
-  two halves exchanging roles. `plug_right` and `plug_compose` need only this.
-* `Observation.RespectsFactorization Obs` extends it with the `Obs.rel`
-  readings of `close_par_left`, `close_par_right`, `close_wire_left`, and
-  `close_wire_right`, and is what the `par` and `wire` theorems need.
-
+The composition theorems take their structural input from the observation rather than from
+the theory. `plug_right` and `plug_compose` need only `Observation.RespectsPlugComm`, and the
+`par` and `wire` theorems need `Observation.RespectsFactorization`, which adds the `Obs.rel`
+readings of `close_par_left`, `close_par_right`, `close_wire_left`, and `close_wire_right`.
 A theory with plug factorization (`OpenTheory.HasPlugFactorization`, supplied
 in particular by `OpenTheory.HasPlugWireFactor`) satisfies both for *every*
 observation, via `respectsFactorization_of_hasPlugFactorization`, so the free
 models (`Expr.theory`, `Interp.theory`) are unaffected. Stating the laws on
-the observation is what lets a model whose coherences hold only up to a
-quotient — the process-backed `openTheory`, whose composites differ by
-scheduler nodes — participate at all.
+the observation lets a model whose coherences hold only up to a quotient take part:
+the process-backed `openTheory`, whose composites differ by scheduler nodes.
 
-Note that `Emulates · · Obs`, read as a family indexed by boundary, is itself
+Read as a family indexed by boundary, `Emulates · · Obs` is itself
 closed under exactly these motions: `par_compose` and `wire_left` are the
 parallel and sequential closure conditions one would assume of an abstract
 indistinguishability relation. The classes make that closure the interface
 instead of a consequence.
 
-## Design note: why `Observation` requires a full `Equivalence`
-
-Bundling the equivalence proof into `Observation` lets every UC theorem
-quantify over a single parameter `Obs : Observation T` rather than threading
+`Observation` requires a full `Equivalence`. Bundling the equivalence proof lets every UC
+theorem quantify over a single parameter `Obs : Observation T` rather than threading
 a relation plus separate `hRefl`/`hTrans`/`hSymm` hypotheses. The cost is
-that observation relations which are *not* equivalences (e.g. the fixed-`ε`
-computational distinguishability relation
+that observation relations which are *not* equivalences cannot be packaged as
+`Observation T`. An example is the fixed-`ε` computational distinguishability relation
 `fun c₁ c₂ => distAdvantage (sem c₁) (sem c₂) ≤ ε`, which fails transitivity
-because the triangle inequality only gives `2ε`) cannot be packaged as
-`Observation T`. The intended bridge from computational security to abstract
-`Emulates` therefore lives at the asymptotic level (where negligible
+because the triangle inequality only gives `2ε`. The intended bridge from computational
+security to abstract `Emulates` therefore lives at the asymptotic level (where negligible
 distance is closed under sums and is a genuine equivalence), not at the
 fixed-`ε` level.
 -/
@@ -193,8 +187,8 @@ end Emulates
 /-! ## Observation-level factorization laws
 
 The composition theorems below all move a component across the divide between
-the system under test and its context. In a theory with plug factorization
-that motion is an equality — `close_par_left` and its siblings — so the
+the system under test and its context. In a theory with plug factorization,
+that motion is an equality (`close_par_left` and its siblings), and the
 theorems can rewrite with it. The concrete process model `openTheory` does
 not have those equalities on the nose: every binary composition prepends a
 scheduler node, so regrouping one is a delay bisimulation rather than an
@@ -202,10 +196,10 @@ identity.
 
 The classes here name the same motions as properties of the *observation*
 instead of the theory. A model that cannot offer strict coherence can still
-prove these exact observation-level laws directly and then earns the full
+prove these exact observation-level laws directly and then gets the full
 composition suite. Strict factorization is the degenerate case, recorded by
-`respectsFactorization_of_hasPlugFactorization`, so nothing that holds today is
-lost.
+`respectsFactorization_of_hasPlugFactorization`: every theory with plug
+factorization keeps the full suite.
 
 Splitting the laws across two classes follows the same principle as the
 `IsMonoidal → IsTraced → IsCompactClosed` chain in `OpenTheory`: a model
@@ -239,8 +233,10 @@ theorems, which is why the theorems below take this class rather than
 `OpenTheory.HasPlugFactorization`.
 
 Deliberately *not* an extension of `OpenTheory.IsCompactClosed`: the concrete
-process model has neither a `HasUnit` nor a `HasIdWire` instance, and
-requiring them here would put the class out of its reach for no gain.
+process model registers `HasUnit` and `HasIdWire`, but it instantiates only
+`OpenTheory.IsLawful`: each binary composition adds a scheduler node, so the
+monoidal and compact-closed laws do not hold as equalities. Requiring them here
+would put the class out of its reach for no gain.
 -/
 class Observation.RespectsFactorization {T : OpenTheory.{u}} (Obs : Observation T) : Prop
     extends Obs.RespectsPlugComm where

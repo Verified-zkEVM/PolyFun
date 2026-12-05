@@ -21,15 +21,22 @@ inner answer `e` determines the outer answer `answer (x, s) e` and the next hand
 Forwarding, logging, counting and relabelling handlers have this shape. A handler that may answer
 without an inner query, such as a cache hit, or with several does not.
 
-## Main definitions and results
+## Main definitions
 
-* `StatefulLens.equivLens`: stateful lenses are lenses `p ⊗ σy^σ → r`.
-* `StatefulLens.mapFreeM` and `StatefulLens.mapResumption`: stateful substitution on programs and
-  resumptions, related by `toResumption_mapFreeM`.
-* `StatefulLens.toStateful` and `mapFreeM_eq_run`: substitution along a stateful lens is
+* `PFunctor.StatefulLens`: a stateful handler that answers each outer query with one inner query.
+* `PFunctor.StatefulLens.equivLens`: stateful lenses are lenses `p ⊗ σy^σ → r`.
+* `PFunctor.StatefulLens.mapFreeM`, `PFunctor.StatefulLens.mapResumption`: stateful substitution
+  on programs and on resumptions.
+* `PFunctor.StatefulLens.toStateful`: a stateful lens as a stateful handler into free programs.
+* `PFunctor.StatefulLens.pullHead`: the partial pullback of a tagged inner answer to a tagged outer
+  answer and the next handler state.
+
+## Main statements
+
+* `PFunctor.StatefulLens.toResumption_mapFreeM`: substitution on programs and on resumptions
+  agree.
+* `PFunctor.StatefulLens.mapFreeM_eq_run`: substitution along a stateful lens is
   `Handler.Stateful.run` of its handler.
-* `StatefulLens.pullHead`: the partial pullback of a tagged inner answer, which machines running
-  against the lens use to resume.
 -/
 
 @[expose] public section
@@ -103,8 +110,10 @@ theorem toResumption_mapFreeM (L : StatefulLens p r σ) {β : Type u} (program :
       exact ih _ _
 
 /-- A stateful lens as a stateful handler into free programs: one inner query per outer query. -/
-def toStateful (L : StatefulLens p r σ) : Handler.Stateful (FreeM r) σ p := fun position state ↦
-  FreeM.liftBind (L.pos (position, state)) fun answer ↦
+@[simps]
+def toStateful (L : StatefulLens p r σ) : Handler.Stateful (FreeM r) σ p where
+  toFun position state :=
+    FreeM.liftBind (L.pos (position, state)) fun answer ↦
     FreeM.pure (L.answer (position, state) answer, L.update (position, state) answer)
 
 /-- Stateful substitution along a stateful lens is `Handler.Stateful.run` of its handler. -/
@@ -122,10 +131,11 @@ theorem mapFreeM_eq_run (L : StatefulLens p r σ) {β : Type u} (program : FreeM
       funext answer
       exact ih _ _
 
-/-- The partial pullback of an inner answer, absorbing the returned case. Given the outer
-machine's readout, the handler state and a tagged inner answer, it recovers the tagged outer
-answer and the next handler state, or `none` if the answer is not one the handler is waiting
-for. -/
+/-- The partial pullback of an inner answer. The input is the status of the outer program (a
+returned value `inl` or a pending outer query `inr position`), the handler state, and a tagged
+inner answer. If the outer program waits on `position` and the inner answer is tagged with the
+inner query `pos (position, state)`, the result is the tagged outer answer and the next handler
+state. Otherwise, including when the outer program has returned, the result is `none`. -/
 def pullHead [DecidableEq r.A] (L : StatefulLens p r σ) (β : Type u) :
     ((β ⊕ p.A) × σ) × r.Idx → Option (p.Idx × σ) := fun x ↦
   x.1.1.elim (fun _ ↦ none) fun position ↦

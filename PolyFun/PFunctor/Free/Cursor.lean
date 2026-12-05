@@ -10,14 +10,42 @@ public import PolyFun.PFunctor.Free.Path.Execution
 /-!
 # Cursors into free polynomial programs
 
-A `FreeM.Cursor program` is a finite typed path prefix through `program`. Unlike
-a `FreeM.Path`, a cursor may stop at the root or at any internal subtree. Its
-`residual` is the subtree selected by the prefix.
+A cursor into a free program `program : FreeM P α` is a finite path prefix: a sequence of
+answers that descends from the root of `program` to some subtree, its `residual`. Unlike a
+complete path (`PFunctor.FreeM.Path`, defined in `PolyFun/PFunctor/Free/Path.lean`), a cursor may
+stop at the root or at any internal subtree. Cursors let a proof name a point inside a program,
+continue from it, and plug a complete path of the residual back into a path of the whole
+program.
 
-Cursors compose by continuing from the selected residual. Terminal cursors are
-exactly complete root-to-leaf paths, while `Cursor.Edge` records one immediate
-descent. These are structural objects: they do not execute the program or
-attach protocol-specific meaning to the visited prefix.
+Cursors compose by continuing from the selected residual. Terminal cursors, which stop at a
+leaf, correspond exactly to complete root-to-leaf paths. Cursors are structural: they do not run
+the program and give the visited prefix no further meaning.
+
+## Main definitions
+
+* `PFunctor.FreeM.Cursor.Spine`: the answers of a cursor, indexed by the program and the
+  residual.
+* `PFunctor.FreeM.Cursor`: a cursor, a residual together with its spine.
+* `PFunctor.FreeM.Cursor.comp`: continue a cursor with a cursor into its residual.
+* `PFunctor.FreeM.Cursor.trace`, `PFunctor.FreeM.Cursor.length`: the events visited before the
+  residual, and their number.
+* `PFunctor.FreeM.Cursor.plug`: extend a complete path of the residual to a complete path of the
+  program.
+* `PFunctor.FreeM.Cursor.Edge`: a cursor of one step into an immediate child.
+* `PFunctor.FreeM.Cursor.Extends`, `PFunctor.FreeM.Cursor.ExtendsByOne`: evidence that one cursor
+  continues another, by any number of steps or by one step.
+* `PFunctor.FreeM.Cursor.Terminal`: a cursor that ends at a leaf, with the value at that leaf.
+* `PFunctor.FreeM.Cursor.terminalEquivPath`: terminal cursors are equivalent to complete paths.
+
+## Main statements
+
+* `PFunctor.FreeM.Cursor.forall_pure_iff`, `PFunctor.FreeM.Cursor.forall_liftBind_iff`: case
+  analysis of cursors into a leaf and into a node.
+* `PFunctor.FreeM.Cursor.output_plug`, `PFunctor.FreeM.Cursor.trace_plug`: a plugged path has the
+  output of the residual path, and its trace is the cursor's trace followed by the residual
+  path's trace.
+* `PFunctor.FreeM.Cursor.isTerminal_iff_exists_terminal`: a cursor is terminal exactly when it is
+  the cursor of a `PFunctor.FreeM.Cursor.Terminal`.
 -/
 
 @[expose] public section
@@ -212,6 +240,25 @@ theorem residual_down {a : P.A} {next : P.B a → FreeM P α}
     (answer : P.B a) (tail : Cursor (next answer)) :
     (down answer tail).residual = tail.residual :=
   rfl
+
+/-- The only cursor into a leaf is the root. -/
+theorem forall_pure_iff {x : α} {p : Cursor (FreeM.pure (P := P) x) → Prop} :
+    (∀ cursor, p cursor) ↔ p (root _) := by
+  refine ⟨fun h => h _, fun hroot => ?_⟩
+  rintro ⟨residual, spine⟩
+  cases spine with
+  | root => exact hroot
+
+/-- Every cursor into a node is the root or descends through one answer. -/
+theorem forall_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
+    {p : Cursor (FreeM.liftBind a next) → Prop} :
+    (∀ cursor, p cursor) ↔ p (root _) ∧ ∀ answer (tail : Cursor (next answer)),
+      p (down answer tail) := by
+  refine ⟨fun h => ⟨h _, fun _ _ => h _⟩, ?_⟩
+  rintro ⟨hroot, hdown⟩ ⟨residual, spine⟩
+  cases spine with
+  | root => exact hroot
+  | down answer tail => exact hdown answer ⟨residual, tail⟩
 
 /-- Continue a cursor with another cursor rooted at its selected residual. -/
 def comp (cursor : Cursor program) (continuation : Cursor cursor.residual) :

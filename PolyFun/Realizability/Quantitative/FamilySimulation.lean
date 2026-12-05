@@ -13,9 +13,19 @@ public import PolyFun.Realizability.Quantitative.Family
 # Uniform bounds for backend simulations
 
 A fixed-code simulation need not preserve polynomial advice or uniformly bounded canonical time.
-`DescriptionBound` supplies the former. `FamilyBound` also controls the target's selected time
-envelope, allowing polynomial dependence on the source description size. Together they transport
-`FamRealizer` without assuming a single overhead constant for machines with arbitrarily many tapes.
+`DescriptionBound` bounds the description size of translated code polynomially in the source
+description size. `FamilyBound` also controls the target's selected time envelope, allowing
+polynomial dependence on the source description size. Together they transport `FamRealizer`
+without assuming a single overhead constant for machines with arbitrarily many tapes.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.SimulatedBy.DescriptionBound`: a polynomial bound on the
+  description size of translated code.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.FamilyBound`: a description bound together with a
+  uniform polynomial bound on the target's canonical time.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.FamilyBound.famRealizer`: the translation of a
+  realizer family along a simulation with a family bound.
 -/
 
 public section

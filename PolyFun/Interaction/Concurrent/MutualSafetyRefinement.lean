@@ -9,29 +9,41 @@ module
 public import PolyFun.Interaction.Concurrent.Refinement
 
 /-!
-# MutualSafetyRefinement for dynamic concurrent processes
+# Mutual safety refinement for dynamic concurrent processes
 
-This file adds the symmetric refinement layer on top of
-`Concurrent.Refinement.SafetyRefinement`.
+A safety refinement (`Interaction.Concurrent.Refinement.SafetyRefinement`) is one-way: every
+behavior of an implementation is matched by some behavior of a specification. A mutual safety
+refinement is a refinement in each direction. The two directions may use independent state
+relations: this is mutual refinement, not coalgebraic bisimulation. With both directions, safety
+results transfer either way, provided the chosen fairness assumptions also transfer. Either
+system can then serve as the model for proofs about the protocol.
 
-`SafetyRefinement` is intentionally one-way: it shows that every behavior of
-an implementation can be matched by some behavior of a specification. The
-purpose of this file is to package the corresponding two-way notion. The two
-directions may use independent state relations, so this is mutual refinement,
-not coalgebraic bisimulation.
+## Main definitions
 
-The construction is deliberately simple:
+* `Interaction.Concurrent.Refinement.ReverseSafetyRefinement`: a safety refinement from the
+  specification to the implementation, with the step relation reversed.
+* `Interaction.Concurrent.Refinement.MutualSafetyRefinement`: one safety refinement in each
+  direction.
+* `Interaction.Concurrent.Refinement.IsMutualSafetyRefinement`: two state relations meet the
+  obligations of a mutual safety refinement.
 
-* a reverse refinement is the same relation viewed with the systems swapped;
-* a mutual safety refinement packages one refinement in each direction; and
-* once both directions are available, safety results can be transported either
-  way, provided the chosen fairness assumptions also transfer.
+## Main statements
 
-The packagings themselves — `ReverseSafetyRefinement`,
-`MutualSafetyRefinement`, and their `refl` / `symm` / `trans` operations — are
-the generic dynamical-system notions at the step polynomial. This file adds
-fairness-aware safety-transport theorems phrased through
-`ProcessOver.SafetySpec.Satisfies`.
+* `Interaction.Concurrent.Refinement.MutualSafetyRefinement.left_safe_of_satisfies`: safety of the
+  right system under fairness gives safety of the left when the forward simulation carries left
+  fairness to right fairness.
+* `Interaction.Concurrent.Refinement.MutualSafetyRefinement.right_safe_of_satisfies`: safety of the
+  left system under fairness gives safety of the right when the reverse simulation carries right
+  fairness to left fairness.
+* `Interaction.Concurrent.Refinement.MutualSafetyRefinement.safe_iff_of_satisfies`: when fairness
+  transfers in both directions, the two safety-under-fairness judgments are equivalent.
+
+## Implementation notes
+
+The definitions are the dynamical-system notions at the step polynomial
+(`PFunctor.DynSystem.MutualSafetyRefinement` and its relatives), and their `refl`, `symm` and
+`trans` operations are stated there. This file adds the safety-transfer theorems, phrased through
+`Interaction.Concurrent.ProcessOver.SafetySpec.Satisfies`.
 -/
 
 public section
@@ -47,7 +59,7 @@ namespace Refinement
 `ReverseSafetyRefinement impl spec matchStep` is the refinement from
 `spec` to `impl`, with the path-matching relation reversed accordingly.
 
-So "backward simulation" is only a change of viewpoint, not a second primitive
+A backward simulation is therefore a change of viewpoint, not a second primitive
 notion.
 -/
 abbrev ReverseSafetyRefinement
@@ -56,6 +68,19 @@ abbrev ReverseSafetyRefinement
     (matchStep : ProcessOver.StepRel impl.toProcess spec.toProcess :=
       ⊤) :=
   PFunctor.DynSystem.ReverseSafetyRefinement impl spec matchStep
+
+/--
+`IsReverseSafetyRefinement impl spec matchStep R`: the relation `R` from
+specification to implementation process states is a safety refinement from
+`spec` to `impl`, with the path-matching relation reversed. It is the generic
+`PFunctor.DynSystem.IsReverseSafetyRefinement` at the step polynomial.
+-/
+abbrev IsReverseSafetyRefinement
+    {Γ : Interaction.TypeTree.Node.Context.{w, w₂}} {Δ : Interaction.TypeTree.Node.Context.{w, w₃}}
+    (impl : ProcessOver.SafetySpec Γ) (spec : ProcessOver.SafetySpec Δ)
+    (matchStep : ProcessOver.StepRel impl.toProcess spec.toProcess)
+    (R : spec.Proc → impl.Proc → Prop) : Prop :=
+  PFunctor.DynSystem.IsReverseSafetyRefinement impl spec matchStep R
 
 /--
 `MutualSafetyRefinement left right matchForth matchBack` packages one safety
@@ -75,6 +100,20 @@ abbrev MutualSafetyRefinement
     (matchBack : ProcessOver.StepRel right.toProcess left.toProcess :=
       ProcessOver.StepRel.reverse matchForth) :=
   PFunctor.DynSystem.MutualSafetyRefinement left right matchForth matchBack
+
+/--
+`IsMutualSafetyRefinement left right matchForth matchBack RForth RBack`:
+`RForth` is a safety refinement from `left` to `right` under `matchForth`, and
+`RBack` is one from `right` to `left` under `matchBack`. It is the generic
+`PFunctor.DynSystem.IsMutualSafetyRefinement` at the step polynomial.
+-/
+abbrev IsMutualSafetyRefinement
+    {Γ : Interaction.TypeTree.Node.Context.{w, w₂}} {Δ : Interaction.TypeTree.Node.Context.{w, w₃}}
+    (left : ProcessOver.SafetySpec Γ) (right : ProcessOver.SafetySpec Δ)
+    (matchForth : ProcessOver.StepRel left.toProcess right.toProcess)
+    (matchBack : ProcessOver.StepRel right.toProcess left.toProcess)
+    (RForth : left.Proc → right.Proc → Prop) (RBack : right.Proc → left.Proc → Prop) : Prop :=
+  PFunctor.DynSystem.IsMutualSafetyRefinement left right matchForth matchBack RForth RBack
 
 namespace MutualSafetyRefinement
 

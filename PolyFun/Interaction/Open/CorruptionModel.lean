@@ -26,6 +26,13 @@ execution, and interpret observations. `SnapshotLeakable` in
 `PolyFun/Interaction/Open/Leakage.lean` provides a separate projection interface.
 The bundle contains no leakage or security law. Consumers that need decidable
 event equality can require `[DecidableEq M.Event]` at their use site.
+
+## Main definitions
+
+* `Interaction.Open.CorruptionModel`: an event alphabet, a bookkeeping state and a per-event
+  reaction.
+* `Interaction.Open.CorruptionModel.Process`: open processes paired with a reaction on the event
+  and state types of a model.
 -/
 
 public section

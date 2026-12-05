@@ -15,28 +15,39 @@ public import Mathlib.Data.ENat.Basic
 A lazy language's sequence is a stream of suspended elements behind one suspension,
 `LazySeq ε X = DomainResult ε (ℕ → DomainResult ε X)`. Its length is static: the language reads
 it from the type, never from the stream, and it may be infinite (`n : ℕ∞`). Every operation
-that builds a sequence writes bottom at and past that length (it *masks*), so the positions that
-no program observes carry no information. Two masked sequences are equal exactly when their
-elements below the length are.
+that builds a returned stream writes bottom at and past that length. This masking discards
+information outside the static length. Two returned streams masked at the same length are
+equal exactly when their elements below that length agree.
+
+## Main definitions
 
 * `LazySeq.index i` demands the spine, then element `i`.
 * `LazySeq.mk n` returns a stream masked at `n`. Its spine is available before any element is
   demanded (`LazySeq.spine_mk`).
 * `LazySeq.ofFn n` reads `n` elements by structural recursion, `(List.ofFn xs).getD j ⊥`, so at a
   concrete length the kernel evaluates each element at a closed index.
-* `LazySeq.map` and `zipWith` demand the spines of their operands, then return a masked stream
-  whose elements combine the operands' elements lazily.
-* `LazySeq.reindex` and `append` return a masked stream at once. Reading one of its elements
+* `LazySeq.map` and `LazySeq.zipWith` demand the spines of their operands, then return a masked
+  stream whose elements combine the operands' elements lazily.
+* `LazySeq.reindex` and `LazySeq.append` return a masked stream at once. Reading one of its elements
   demands the spine of the source it reads from, then one element of that source.
-* `LazySeq.encList enc xs` is a native list as a lazy sequence. On these encodings the
-  operations compute the corresponding `List` operations (`map_encList`, `zipWith_encList`,
-  `reindex_id_encList` for `List.take`, `reindex_add_encList` for `List.drop`, and
-  `append_encList`).
+* `LazySeq.encList enc xs` is a native list as a lazy sequence.
 * `LazySeq.decode n dec` reads a sequence of length `n` as a native family. It demands the spine,
-  then the elements from left to right, and reads no position at or past `n`. It decodes above
-  `encList` whenever `dec` decodes above `enc` (`DomainResult.DecodesAbove.lazySeq`).
+  then the elements from left to right, and reads no position at or past `n`.
 * `LazySeq.spine` demands only the spine, and `LazySeq.forceSteps` forces a run of elements from
   left to right.
+
+## Main statements
+
+* `LazySeq.map_encList`, `LazySeq.zipWith_encList`, `LazySeq.reindex_id_encList`,
+  `LazySeq.reindex_add_encList`, `LazySeq.append_encList`: on encoded lists the operations
+  compute the corresponding `List` operations. `reindex_id_encList` gives `List.take` and
+  `reindex_add_encList` gives `List.drop`.
+* `LazySeq.decode_eq_value_iff`: a sequence decodes to `g` exactly when it returns a stream
+  whose elements below `n` decode to the matching values of `g`.
+* `DomainResult.DecodesAbove.lazySeq`: when the element decoder decodes above the element
+  encoding, the length-`n` decoder decodes above the encoding of a finite family as a list.
+
+## Implementation notes
 
 `LazySeq.below n i` decides `i < n` on `ℕ∞` by cases, so masking computes. Recursive streams and
 their productivity are in `PolyFun.Control.Domain.PrefixRecursion`.
@@ -133,7 +144,8 @@ theorem index_mk (n : ℕ∞) (xs : ℕ → DomainResult ε X) (i : ℕ) :
     (hi : below n i = false) : index i (mk n xs) = ⊥ := by
   simp [index_mk, hi]
 
-/-- The elements of a list, then bottom. -/
+/-- The family `xs : Fin n → E` as a function on `ℕ`: position `j < n` holds `xs ⟨j, _⟩`, and
+every position at or past `n` holds bottom. -/
 @[expose] noncomputable def elems {E : Type*} [OmegaCompletePartialOrder E] [OrderBot E]
     (n : ℕ) : (Fin n → E) →𝒄 (ℕ → E) :=
   .ofFun (fun xs j => (List.ofFn xs).getD j ⊥) (by

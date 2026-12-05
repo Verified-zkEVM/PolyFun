@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- import all: unfolds `InteractionOver.run`
-import all PolyFun.Interaction.Basic.Interaction
 -- import all: unfolds `monadic`, `syntaxOver`
 import all PolyFun.Interaction.Basic.Ownership
 -- import all: unfolds `StrategyOver`, `mapOutput`, `map`, `mapContext`
@@ -29,26 +27,56 @@ public import PolyFun.Interaction.TwoParty.Syntax
 /-!
 # Role-dependent strategies and counterparts
 
-Two-party strategies are `StrategyOver` specializations over role-decorated
-interaction trees. The focal participant is the `Participant.focal` fiber of
-`SyntaxOver.TwoParty.pairedTypeTree`; owned nodes are effectful move/continuation packages, while
-non-owned nodes respond to the counterpart's move. The counterpart participant
-is the `Participant.counterpart` fiber of the same syntax.
+This file specializes `StrategyOver` to role-decorated interaction trees. The focal strategy is
+the `Participant.focal` fiber of `SyntaxOver.TwoParty.pairedTypeTree`: at nodes it owns, it
+gives an effectful move together with a continuation, and at other nodes it responds to the
+counterpart's move. The counterpart is the `Participant.counterpart` fiber of the same syntax.
+`TwoParty.run` executes a focal strategy against a counterpart.
 
 The monadic variants add a `TypeTree.MonadDecoration`, so each node can use the effect
-recorded in the decoration instead of one ambient monad. The same role
-decoration still determines which participant owns each move.
+recorded in the decoration instead of one ambient monad. The same role decoration still
+determines which participant owns each move.
 
-This module also contains a public-coin counterpart syntax. An executable
-counterpart samples a receiver move together with its continuation as one
-opaque action; `SyntaxOver.TwoParty.PublicCoinCounterpart.counterpart` exposes the
-sampler and challenge-indexed continuation separately:
+The file also defines a public-coin counterpart. An executable counterpart samples a receiver
+move together with its continuation as one opaque action.
+`SyntaxOver.TwoParty.PublicCoinCounterpart.counterpart` gives the sampler and the
+challenge-indexed continuation separately:
 
-- `sample : m X` — how the next public challenge is chosen
-- `next : (x : X) → ...` — how the rest of the verifier depends on that challenge
+- `sample : m X`: how the next public challenge is chosen;
+- `next : (x : X) → ...`: how the rest of the counterpart depends on that challenge.
 
-This is the structure needed for replay against a prescribed public path
-while keeping execution itself in the ordinary two-party model.
+This structure supports replay against a prescribed public path, while execution stays in the
+ordinary two-party model.
+
+## Main definitions
+
+* `Interaction.SyntaxOver.TwoParty.pairedTypeTree`: two-party syntax on plain type trees with
+  one monad `m`.
+* `Interaction.InteractionOver.TwoParty.pairedTypeTree`: its one-step execution law.
+* `Interaction.TwoParty.run`: run a focal strategy against a counterpart and return the path
+  with both outputs.
+* `Interaction.SyntaxOver.TwoParty.Focal.monadicTypeTree`,
+  `Interaction.SyntaxOver.TwoParty.Counterpart.monadicTypeTree`: one-participant syntax with a
+  monad at each node.
+* `Interaction.StrategyOver.TwoParty.Focal.toConstantMonads`,
+  `Interaction.StrategyOver.TwoParty.Focal.ofConstantMonads`: move between single-monad
+  strategies and strategies over a constant monad decoration.
+* `Interaction.StrategyOver.TwoParty.Focal.mapMonadDecoration`,
+  `Interaction.StrategyOver.TwoParty.Counterpart.mapMonadDecoration`: change the node monads
+  along a nodewise monad homomorphism.
+* `Interaction.TwoParty.PublicCoinCounterpart.counterpartSyntax`: public-coin counterpart
+  syntax on plain type trees.
+* `Interaction.TwoParty.PublicCoinCounterpart.toCounterpart`: forget the public-coin
+  factorization and get an executable counterpart.
+* `Interaction.TwoParty.PublicCoinCounterpart.replay`: follow a prescribed path through a
+  public-coin counterpart.
+
+## Main statements
+
+* `Interaction.TwoParty.run_done`, `Interaction.TwoParty.run_sender`,
+  `Interaction.TwoParty.run_receiver`: the computation rules of `run`.
+* `Interaction.TwoParty.run_mapOutput_mapOutput`: mapping both outputs before a run is the same
+  as mapping the result after it.
 -/
 
 public section
@@ -321,21 +349,19 @@ def _root_.Interaction.StrategyOver.TwoParty.Counterpart.mapOutput
 
 namespace PublicCoinCounterpart
 
-/-- A verifier counterpart with replayable public-coin receiver nodes.
+/-- Counterpart syntax with replayable public-coin receiver nodes.
 
-An ordinary `StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart` represents
-a receiver node as an opaque monadic action returning both the sampled challenge
-and the continuation. That is the right shape for execution, but it is too weak
-for verifier-side Fiat-Shamir: given a prescribed challenge `x`, there is no
-way to recover the continuation for `x` unless that continuation is exposed
-separately.
+An ordinary `StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart`
+represents a receiver node as one opaque monadic action that returns both the sampled challenge
+and the continuation. That shape suits execution, but it does not support Fiat-Shamir on the
+counterpart side: given a prescribed challenge `x`, the continuation for `x` cannot be recovered
+unless the syntax gives it separately.
 
 `SyntaxOver.TwoParty.PublicCoinCounterpart.counterpart` factors each receiver node into:
-- `sample : m X` — how the verifier samples the next public challenge
-- `next : (x : X) → ...` — how the rest of the verifier depends on that challenge
+- `sample : m X`: how the counterpart samples the next public challenge;
+- `next : (x : X) → ...`: how the rest of the counterpart depends on that challenge.
 
-This is exactly the extra structure needed to replay a prescribed path
-through the verifier. -/
+This is the extra structure needed to replay a prescribed path through the counterpart. -/
 @[expose]
 def counterpartSyntax (m : Type u → Type u) :
     SyntaxOver
@@ -807,6 +833,8 @@ theorem run_receiver {m : Type u → Type u} [Monad m]
       pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) := by
   simpa [run] using InteractionOver.TwoParty.run_paired_receiver respond dualSample
 
+/-- Running after mapping the focal and counterpart outputs is the same as running first and
+mapping the two outputs in the result. -/
 theorem run_mapOutput_mapOutput
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     {spec : TypeTree} {roles : RoleDecoration spec}
@@ -927,9 +955,9 @@ def _root_.Interaction.StrategyOver.TwoParty.Focal.toConstantMonads
 Lifting an ordinary role strategy into a constant monad decoration commutes
 with output maps.
 
-This is the naturality property used at boundaries that still accept ordinary
-single-monad strategies while internal execution is phrased over nodewise
-monad decorations.
+This is the naturality property of `StrategyOver.TwoParty.Focal.toConstantMonads`. It lets a
+single-monad strategy and its output map move together into the setting of nodewise monad
+decorations.
 -/
 theorem _root_.Interaction.StrategyOver.TwoParty.Focal.toConstantMonads_mapOutput
     {m : Type u → Type u} [Monad m] [LawfulFunctor m]

@@ -17,6 +17,31 @@ semantic carrier. That carrier may also contain errors, divergence, or partial
 values. Correspondence on an explicit admissible set transfers total-correctness
 contracts without choosing a source language, evaluator, or computation monad.
 
+## Main definitions
+
+* `Control.Semantics.RelationalContract`: total correctness for every semantic representative
+  of each admissible input, with inputs and outputs related by relations.
+* `Control.Semantics.DataContract`: total correctness on encoded inputs and encoded outputs.
+* `Control.Semantics.CorrespondsOn`: a semantic function agrees with a native implementation on
+  the encodings of admissible inputs.
+* `Control.Semantics.Correspondence`: a meaning bundled with a native implementation that it
+  agrees with on every encoded input.
+* `Control.Semantics.Correspondence.ofLiftFun`, `Control.Semantics.Correspondence.ofDecode`:
+  build a correspondence from a relation to a native evaluator, or from a decoder.
+
+## Main statements
+
+* `Control.Semantics.RelationalContract.iff_of_liftFun`: a logical relation transfers contracts
+  if each admissible input has a representative and related outputs have unique native
+  results.
+* `Control.Semantics.CorrespondsOn.of_liftFun`: a relation-preserving meaning agrees with the
+  implementation on admissible inputs when their encodings have representatives, the
+  evaluator returns the specified representative, and that representative fixes the encoding.
+* `Control.Semantics.CorrespondsOn.contract_iff`: correspondence transfers contracts between
+  the meaning and the implementation when the precondition implies admissibility.
+
+## Implementation notes
+
 A language usually obtains a correspondence from three facts. Its fundamental lemma says that
 the meaning preserves a relation to a native evaluator. Its representation says that encoded
 inputs are related to native representatives and that a representative determines the encoded
@@ -34,8 +59,8 @@ A meaning whose results at encoded inputs are all encoded outputs needs no nativ
 the output encoding as its implementation.
 
 Every relation here between a semantic value and a native value takes the semantic value first.
-This matches the order of `meaning` and `implementation` and the fundamental lemmas of the
-scoped layer. In particular, `RelationalContract` and `RelationalContract.iff_of_liftFun` take
+This matches the order of `meaning` and `implementation` and of a language's fundamental lemma
+described above. In particular, `RelationalContract` and `RelationalContract.iff_of_liftFun` take
 their input and output relations as `D → A → Prop` and `E → B → Prop`.
 -/
 
@@ -49,7 +74,8 @@ variable {A : Type uA} {B : Type uB} {C : Type uC}
   {D : Type uD} {E : Type uE} {F : Type uF} {W : Type uW} {W' : Type uW'}
 
 /-- Total correctness for every semantic representative of each admissible input.
-Relations permit partial values and irrelevant components to have many representations. -/
+Because `input` and `output` are relations rather than encodings, a partial value or a value with
+irrelevant components can have many semantic representatives. -/
 @[expose] def RelationalContract (input : D → A → Prop) (output : E → B → Prop)
     (meaning : D → E) (pre : A → Prop) (post : A → B → Prop) : Prop :=
   ∀ x d, pre x → input d x → ∃ y, output (meaning d) y ∧ post x y

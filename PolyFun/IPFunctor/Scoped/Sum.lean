@@ -36,6 +36,24 @@ interpretation (`Term.denote_inl`, `Term.denoteCBV_inl` and their right counterp
 `Term.heads_inr`). Algebras related at a set of heads of each summand are related at the union
 of the images of the two sets (`CBVInterpretation.RelatedOn.sum`). A term embedded from one
 summand therefore lies in a fragment of the sum to which `Term.denoteCBV_related` applies.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.sum`: the signature with the constructors of both summands.
+* `IPFunctor.ScopedSignature.Interpretation.sum` and
+  `IPFunctor.ScopedSignature.CBVInterpretation.sum`: interpret each summand's constructors by its
+  own algebra.
+* `IPFunctor.ScopedSignature.Term.inl` and `IPFunctor.ScopedSignature.Term.inr`: a term of a
+  summand, read in the sum.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denote_inl` and `IPFunctor.ScopedSignature.Term.denoteCBV_inl`:
+  an embedded term means what the original means in the summand's interpretation.
+* `IPFunctor.ScopedSignature.Term.heads_inl`: an embedded term uses exactly the images of the
+  original's heads.
+* `IPFunctor.ScopedSignature.CBVInterpretation.RelatedOn.sum`: algebras related at sets of heads
+  of the summands are related at the union of the images.
 -/
 
 public section

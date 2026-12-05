@@ -203,9 +203,9 @@ A bound presented as a resource contract needs more than the laws of this guide:
   something else: under the reversed order every program meets the budget `0`, and with `max` as
   addition a budget bounds only the largest price (both tested in
   `PolyFunTest/PFunctor/Charge/Basic.lean`).
-- **Availability stated separately.** A budget says nothing about whether a call can be answered:
-  a call whose answer type is empty meets its budget and never returns. Keep `ProgramProgress`
-  (`programProgress_of_nonempty`) or an availability predicate as its own conjunct.
+- **Availability stated separately.** A call with no answers can fit within its budget if the
+  budget covers its charge. To require an answer at every reachable call, add `ProgramProgress`
+  (`programProgress_of_nonempty`) or a separate availability predicate.
 
 ### Counting contracts
 
@@ -278,11 +278,15 @@ laws on a composite, coarse orders, per-kind counts and the family bound.
 ignored, such as a tick, merges into what follows when it has an answer
 (`isChargeBound_liftBind_const_iff`). `IsChargeBound.bind` adds budgets, `cost_bind_le` adds costs,
 and `IsChargeBound.bind_of_le` lets the continuation start from any amount within a bound.
+Conversely, a bound on `x >>= f` bounds `x` (`IsChargeBound.of_bind_left`), and in a canonically
+ordered cost type the amount spent stays within the budget (`IsChargeBound.spent_le`).
 
 **Reachable results** (`PolyFun/PFunctor/Free/Cost/Support.lean`). The continuation's budget is
 needed only where `x` can return: `IsChargeBound.bind_support` and `cost_bind_le_support` take it
-on the support `support x`. `x.CallsIn S` says every call of `x` is in `S`; then charges and handlers matter
-only on `S` (`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr_of_callsIn`).
+on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at each such `a`
+(`IsChargeBound.of_bind_right_of_mem_support`).
+`x.CallsIn S` says every call of `x` is in `S`; then charges and handlers matter only on `S`
+(`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr_of_callsIn`).
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
@@ -297,7 +301,8 @@ only on `S` (`IsChargeBound.congr_charge`, `costWith_congr_charge`, `liftM_congr
   (`isChargeBound_comp_iff`, `isChargeBound_natCast_iff`).
 - Pairs and families split componentwise (`isChargeBound_prod_iff`, `isChargeBound_pi_iff`), a
   family sums to a total (`IsChargeBound.sum`), and a bound holds in every coordinate of a constant
-  family (`IsChargeBound.const`). Per-index unit budgets are the subtractive per-index roll bound
+  family (`IsChargeBound.const`). Bounds on two charges add (`IsChargeBound.add`) and scale
+  (`IsChargeBound.nsmul`). Per-index unit budgets are the subtractive per-index roll bound
   (`isChargeBound_single_iff_isRollBound`).
 
 **Loops** (`PolyFun/PFunctor/Free/Cost/Loops.lean`). `forM`, `mapM`, `foldlM` and `forIn` stay
@@ -307,12 +312,13 @@ within the sum of their per-iteration budgets, or `xs.length • B` for a unifor
 
 ## Lenses and handlers
 
-**Lenses.** A bound with the pulled-back charge bounds the relabelled program
-(`IsChargeBound.mapLens`), and the two agree when the lens reaches every answer
-(`isChargeBound_mapLens_iff`). In value form, `cost_mapLens_le` bounds the cost of the relabelled
-program, with equality when the lens reaches every answer (`cost_mapLens_of_surjective`).
-Roll bounds transport the same way (`IsRollBound.mapLens`,
-`isRollBound_mapLens_iff`).
+**Lenses.** At a source call `a`, the lens sends the call to `l.toFunA a` and maps each target
+answer back to a source answer with `l.toFunB a`. Thus a source bound with the pulled-back charge
+also bounds the relabelled program (`IsChargeBound.mapLens`). A lens can omit a costly source
+branch, so relabelling can lower the worst-case cost (`cost_mapLens_le`). If `l.toFunB a` is
+surjective at every source call, the charge bounds are equivalent (`isChargeBound_mapLens_iff`)
+and the costs agree (`cost_mapLens_of_surjective`). The same argument transports roll bounds
+and, under surjectivity, reflects them (`IsRollBound.mapLens`, `isRollBound_mapLens_iff`).
 
 **Free handlers.** `Handler.WithinCharge h d c` (`PolyFun/PFunctor/Handler/Charge.lean`) says
 that each implementation `h a` stays within `c a` under the target charge `d`. Simulating a

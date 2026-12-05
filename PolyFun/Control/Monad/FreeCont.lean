@@ -28,6 +28,24 @@ monad computations. This makes the representation useful for direct
 composition and interpretation; use `Cslib.FreeM` when programs must instead
 be inspected or analyzed structurally.
 
+## Main definitions
+
+* `FreeContT`: the Church-encoded freer monad transformer, a lawful monad for every `f` and `m`.
+* `FreeContM`: the Church-encoded freer monad, `FreeContT` over `Id`.
+* `FreeContT.liftBind` injects an effect request with a continuation.
+* `FreeContT.liftF` injects an effect request that returns the response.
+* `FreeContT.lift` injects a base computation using its `Bind` operation.
+* `FreeContT.instMonadLift` supplies `FreeContT.lift` as a `MonadLift`.
+* `Cslib.FreeM.toFreeContM` converts inductive syntax to the Church encoding.
+* `FreeContM.toFreeM` runs the Church encoding to obtain inductive syntax.
+
+## Main statements
+
+* `Cslib.FreeM.toFreeM_toFreeContM`: converting inductive syntax to the Church encoding and back
+  recovers the original program.
+
+## Implementation notes
+
 Lean does not supply the parametricity principle needed to prove that every
 inhabitant of this rank-2 type comes from inductive free syntax. Accordingly,
 the conversions with `Cslib.FreeM` below form only an inductive-to-CPS-to-

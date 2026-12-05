@@ -17,15 +17,29 @@ errors by `E` and returned values by `R`. Neither result type needs an order, so
 the result of a native evaluator.
 
 A relation that says nothing about bottom on one side is a disjunction with `d = ⊥`. For a
-semantic computation `d` and the outcome of a deterministic evaluation, such a relation is closed
-under suprema of chains (`admissible_bot_or_liftRel`). It can therefore be proved for a least
-fixed point by fixed-point induction.
+semantic computation `d` and the outcome of a deterministic evaluation, admissibility of the
+value relation at each fixed right-hand value gives closure under chain suprema
+(`admissible_bot_or_liftRel`). This allows fixed-point induction.
 
 `DomainResult.Approx P d r` is the relation for an evaluator that may give up: bottom on the right
 approximates every result, and otherwise `r` is related to `d` by `LiftRel` with equal errors
 (`approx_iff`). `approx_bind` and `approx_bind₂` carry it through the continuous `bind` and
 `bind₂` on the left and `bindPlain` on the right, and `approx_applyContinuous` through
 `applyContinuous` on the left and `applyPlain` on the right.
+
+## Main definitions
+
+* `DomainResult.LiftRel`: relates two results constructor by constructor.
+* `DomainResult.Approx`: the relation for an evaluator that may give up.
+
+## Main statements
+
+* `DomainResult.admissible_bot_or_liftRel`: being bottom or related to an outcome satisfying
+  `P` is admissible when at most one outcome satisfies `P` and each section `R · y` is
+  admissible.
+* `DomainResult.approx_iff`: `Approx` unfolded into its cases.
+* `DomainResult.approx_bind`, `DomainResult.approx_bind₂`, `DomainResult.approx_applyContinuous`:
+  `Approx` is preserved by the semantic and the native sequencing operations.
 -/
 
 public section
@@ -140,7 +154,7 @@ theorem liftRel_eq_iff {d r : DomainResult ε α} : LiftRel (· = ·) (· = ·) 
     | value x => exact rfl
 
 /-- Bottom, or a relation to the unique result with property `P`, is closed under suprema of
-chains when `R` is closed in its first argument. Uniqueness lets one result serve the whole chain.
+chains when `R · y` is admissible for every `y`. Uniqueness lets one result serve the whole chain.
 `P r` typically says that a deterministic evaluation terminates with outcome `r`. -/
 theorem admissible_bot_or_liftRel [OmegaCompletePartialOrder α] {P : DomainResult ε' β → Prop}
     (hP : ∀ r r', P r → P r' → r = r') (hR : ∀ y, Admissible fun x : α => R x y) :

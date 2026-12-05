@@ -11,17 +11,31 @@ public import PolyFun.Interaction.Concurrent.Execution
 /-!
 # Executable step policies for dynamic concurrent processes
 
-This file adds a lightweight policy layer on top of finite executions of
-`Concurrent.ProcessOver`.
+A step policy is a Boolean test on one complete step of a process
+`Interaction.Concurrent.ProcessOver`: it sees the current residual state and the path chosen for
+the step, and allows or forbids that step. A finite trace respects a policy when the policy
+allows every step of the trace. Policies express rules that can be checked step by step, such as
+scheduler rules, authorization filters, event allowlists and ticket filters. They constrain
+finite executions only. Fairness and liveness conditions on infinite runs are in
+`PolyFun/Interaction/Concurrent/Fairness.lean` and
+`PolyFun/Interaction/Concurrent/Liveness.lean`.
 
-The point of a policy here is operational rather than semantic in the liveness
-sense: it describes which concrete step paths are allowed to occur in a
-finite execution. So this layer is useful for expressing scheduler rules,
-authorization filters, event allowlists, or ticket filters that can be checked
-step by step.
+## Main definitions
 
-The closed-world `Process` API is recovered as a specialization of these
-generic definitions.
+* `Interaction.Concurrent.ProcessOver.StepPolicy`: a Boolean test on one complete process step.
+* `Interaction.Concurrent.ProcessOver.StepPolicy.byController`,
+  `Interaction.Concurrent.ProcessOver.StepPolicy.byPath`,
+  `Interaction.Concurrent.ProcessOver.StepPolicy.byEvent`,
+  `Interaction.Concurrent.ProcessOver.StepPolicy.byTicket`: policies that test the current
+  controller, the controller path, the event label or the ticket of a step.
+* `Interaction.Concurrent.ProcessOver.Trace.respects`: every step of a finite trace satisfies a
+  policy.
+* `Interaction.Concurrent.Process.StepPolicy`: the closed-world version.
+
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.Trace.respects_top`: every trace respects the policy that
+  allows every step.
 -/
 
 public section
@@ -67,7 +81,7 @@ def inter
 /--
 `byController resolve allow` constrains only the current controlling party of
 the concrete step path, after projecting the generic context into
-`StepContext`.
+`StepContext`. A step with no controller is allowed.
 -/
 def byController
     {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}

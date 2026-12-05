@@ -13,21 +13,32 @@ public import PolyFun.PFunctor.Handler.Sum
 /-!
 # Interaction trees as machines
 
-An interaction tree is itself a machine, in two ways.
+An interaction tree is itself a machine, in two ways. As a dynamical system, its state is the
+tree and it exposes the head node. As a returning computation over `F + y`, it turns silent steps
+into visible unit queries. The bounded, chunked and `IO` runners of `DynComputation` then apply
+to interaction trees, and a silent step can be counted like any other query.
 
-* `ITree.toDynSystem` reads the tree as a dynamical system over its raw polynomial
-  `ITree.Poly F α`. The state is the tree, the exposed position is its head node, and an answer
-  selects the child. Its behavior is the raw M-type tree (`ITree.behavior_toDynSystem`).
-* `ITree.toDynComputation` reads the tree as a returning computation over `F + y`, the
-  resumption-with-tau encoding of `PolyFun.ITree.ResumptionWithTau`. Silent steps become
-  visible unit queries, so the bounded, chunked and `IO` runners of `DynComputation` apply to
-  interaction trees, and a silent step can be counted like any other query. Its denotation is
-  `ITree.toResumptionWithTau` (`ITree.denote_toDynComputation`).
+## Main definitions
 
-`ITree.withSilentSteps` lifts a handler of visible events to `F + y`: it acknowledges each silent
-step with `pure ()` and never invokes the visible handler on one. Silent steps still consume the
-budget of the `toDynComputation` runners, and a finite budget makes no claim of termination or
-productivity.
+* `ITree.toDynSystem`: the tree as a dynamical system over its raw polynomial `ITree.Poly F α`.
+  The state is the tree, the exposed position is its head node, and an answer selects the child.
+* `ITree.toDynComputation`: the tree as a returning computation over `F + y`, the
+  resumption-with-tau encoding of `PolyFun.ITree.ResumptionWithTau`.
+* `ITree.withSilentSteps`: lifts a handler of the visible events `F` to `F + y`. It answers each
+  silent step with `pure PUnit.unit` and never invokes the visible handler on one.
+
+## Main statements
+
+* `ITree.behavior_toDynSystem`: the behavior of `ITree.toDynSystem` is the raw M-type tree.
+* `ITree.denote_toDynComputation`: the denotation of `ITree.toDynComputation` is
+  `ITree.toResumptionWithTau`.
+
+## Implementation notes
+
+Each silent step consumes one unit of fuel in the bounded and chunked runners of
+`ITree.toDynComputation`. A run that exhausts its budget at a query may still need more fuel.
+With `ITree.withSilentSteps`, a tree that takes silent steps forever exhausts every finite
+budget without reaching a return or invoking the visible handler.
 -/
 
 @[expose] public section
@@ -65,11 +76,12 @@ def toDynComputation :
     (toDynComputation (F := F)).denote t = toResumptionWithTau t :=
   DynSystem.DynComputation.denote_ofResumption _ _
 
-/-- Interpret visible operations by `handler` and acknowledge silent steps internally, so a
-handler for `F` runs `toDynComputation`. -/
+/-- Extend `handler : PFunctor.Handler m F` to `F + y`. A visible call goes to `handler`, and a
+silent step is answered with `pure PUnit.unit` in `m`. Use it to run `toDynComputation` with a
+handler for `F`. -/
 def withSilentSteps {m : Type uB → Type uM} [Monad m] (handler : PFunctor.Handler m F) :
     PFunctor.Handler m (F + PFunctor.y.{uA, uB}) :=
-  PFunctor.Handler.sum handler fun _ => Pure.pure PUnit.unit
+  PFunctor.Handler.sum handler ⟨fun _ => Pure.pure PUnit.unit⟩
 
 /-- Visible operations go to `handler`. The position is stated at the reduced type
 `F.A ⊕ PUnit`, the form `simp` leaves the implicit arguments of `Sum.inl` in, so the lemma fires

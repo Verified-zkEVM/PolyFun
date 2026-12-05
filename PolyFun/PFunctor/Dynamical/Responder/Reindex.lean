@@ -13,28 +13,56 @@ public import PolyFun.PFunctor.Handler.Stateful
 /-!
 # Reindexing responders along free handlers
 
-A free handler `f : PFunctor.Handler (FreeM Q) P` implements each query of
-`P` as a finite `Q`-program. Running that program against a `Q`-responder gives
-a `P`-responder with the same state space. `Responder.reindex` packages this
-contravariant action, while `runFreeDisplayed` executes a displayed free tree
-against a proof-relevant responder coalgebra.
+A free handler `f : PFunctor.Handler (FreeM Q) P` implements each query of `P` as a
+well-founded `Q`-program. Running that program against a `Q`-responder gives a `P`-responder
+with the same state space. See `PolyFun/PFunctor/Dynamical/Responder.lean` for the interface.
+`Responder.runFree` runs a free program against a responder, and `Responder.reindex` is the
+resulting contravariant action of free handlers on responders. The
+displayed versions run a displayed free tree against a proof-relevant responder coalgebra and
+reindex such coalgebras along displayed free handlers.
 
-These are the state-presented PolyFun forms of `run-mealy`, `prog→mealy`,
-`run-mealyD`, and `prog→mealyD` in Aberlé's *Compositional Program Verification
-with Polynomial Functors in Dependent Type Theory* ([Abe26] in
-`REFERENCES.md`). No new Mealy or dependent-machine record is introduced.
+## Main definitions
 
-Responder execution is defined by structural recursion, so its state and leaf
-universes are independent of the interface-direction universe.  This matters
-for terminal-coalgebra states such as `M (Q ⊸ y)`, whose universe also contains
-the interface-position universe.  The existing `Responder.equivStateful`
-bridge remains available in the homogeneous fragment where state and response
-types share a universe; it is not used to restrict the core execution API.
+* `PFunctor.Responder.runFree`: run a free program against a responder, returning its
+  value and the final state.
+* `PFunctor.Responder.reindex`: reindex a responder along a free handler.
+* `PFunctor.Responder.runFreeDisplayed`: run a displayed free tree against a proof-relevant
+  responder coalgebra, returning evidence for the value and the witness at the final state.
+* `PFunctor.Responder.reindexCoalgebra`: reindex a proof-relevant responder coalgebra along a
+  displayed free handler.
 
-The same structural boundary keeps the source and target response universes
-independent for `reindex`, `runFreeDisplayed`, and `reindexCoalgebra`.
-Theorems that explicitly call `FreeM.liftM` or compose handlers retain its
-homogeneous source/intermediate response-universe constraint.
+## Main statements
+
+* `PFunctor.Responder.runFree_reindex`: running against a reindexed responder is running the
+  program after interpreting it by the handler.
+* `PFunctor.Responder.reindex_comp`: successive reindexing agrees with reindexing by the
+  composite when the source and intermediate response universes agree.
+* `PFunctor.Responder.runFreeDisplayed_reindex`: displayed execution against a reindexed
+  coalgebra agrees with execution after substitution, after transporting the evidence along the
+  ordinary execution equality.
+
+## Implementation notes
+
+`runFree`, `reindex`, `runFreeDisplayed` and `reindexCoalgebra` are the state-presented PolyFun
+forms of `run-mealy`, `prog→mealy`, `run-mealyD` and `prog→mealyD` in Aberlé [Abe26]. They use
+the `Responder` state presentation and introduce no separate record for Mealy or dependent
+machines.
+
+Because responder execution is defined by structural recursion, its state and leaf universes
+are independent of the interface-direction universe. This matters for terminal-coalgebra states
+such as `M (Q ⊸ y)`, whose universe also contains the interface-position universe. The
+`Responder.equivStateful` bridge is available in the homogeneous fragment where state and
+response types share a universe, and the execution API does not depend on it.
+
+The same structural recursion keeps the source and target response universes independent for
+`reindex`, `runFreeDisplayed` and `reindexCoalgebra`. When a law uses `PFunctor.FreeM.liftM`,
+the program's result and query answers must share a universe. For handler composition, this
+identifies the response universes of the source and intermediate interfaces.
+
+## References
+
+Aberlé, *Compositional Program Verification with Polynomial Functors in Dependent Type Theory*
+[Abe26]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -88,9 +116,9 @@ theorem runFree_bind (R : Responder State Q)
   | lift_bind query rest ih =>
       exact ih (R.answer state query) (R.next state query)
 
-/-! In the homogeneous fragment, structural execution agrees with the existing
-Kleisli--Mealy bridge.  The bridge is a comparison theorem, not a universe
-restriction on `runFree`. -/
+/-! In the homogeneous fragment, structural execution agrees with execution through
+`Responder.toStateful`. These are comparison theorems and put no universe restriction on
+`runFree`. -/
 
 theorem runFree_eq_liftM
     {Q : PFunctor.{uA', uB}} {State : Type uB}
@@ -178,7 +206,7 @@ theorem toStateful_reindex
     {State : Type uB}
     (f : Handler (FreeM Q) P)
     (R : Responder State Q) :
-    (reindex f R).toStateful = fun query state => R.runFree (f query) state :=
+    (reindex f R).toStateful = ⟨fun query state => R.runFree (f query) state⟩ :=
   rfl
 
 @[simp]

@@ -23,9 +23,9 @@ closure, and an application runs the function, then the argument, then the closu
 `DomainInterpretation` reads the same syntax lazily instead: it passes each argument as a
 continuous function, which the algebra may apply, discard or take a least fixed point of.
 
-Renaming reads the environment through the renaming (`Term.denoteCBV_rename`). No substitution
-law holds for arbitrary terms: a substituted term would run where the variable is read, rather
-than once where it is bound.
+Renaming reads the environment through the renaming (`Term.denoteCBV_rename`). The file gives no
+substitution law for arbitrary terms: a substituted term would run where the variable is read,
+rather than once where it is bound.
 
 `Term.denoteCBV_related` is the fundamental lemma of a logical relation between a call-by-value
 interpretation and an ordinary `Interpretation`. It takes a relation `RV` between computed values
@@ -35,7 +35,32 @@ arguments to related results (`CBVInterpretation.RelatedOn`). Then every term wh
 `H` has related meanings in environments related by `Env.LiftRel RV`. Adequacy of an effectful
 reading against an ordinary one is the instance in which a computation is related to a value when
 running the computation gives a related value. Restricting `H` states the lemma for the fragment of
-terms that avoid some constructors, such as the effect-free fragment.
+terms that avoid some constructors, such as the effect-free fragment. Its right-hand side is an
+ordinary interpretation. To relate two call-by-value interpretations, read one of them as an
+ordinary algebra whose carrier at a sort is the computations in `m`
+(`CBVInterpretation.toInterpretation`); the reading has the same meaning
+(`Term.denote_toInterpretation`).
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.CBVInterpretation`: an algebra whose arguments and results are
+  computations in `m`.
+* `IPFunctor.ScopedSignature.Term.denoteCBV`: the call-by-value meaning of a term.
+* `IPFunctor.ScopedSignature.Env.pureEach`,
+  `IPFunctor.ScopedSignature.CBVInterpretation.toInterpretation`: the environment of returned
+  values, and the ordinary algebra of a call-by-value algebra.
+* `IPFunctor.ScopedSignature.CBVInterpretation.RelatedOn`: the condition that a call-by-value
+  algebra and an ordinary one send related arguments to related results at every head in `H`.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.denoteCBV_rename`: renaming a term reads its environment through
+  the renaming.
+* `IPFunctor.ScopedSignature.Term.denote_toInterpretation`: the ordinary reading of
+  `alg.toInterpretation` in an environment of returned values is the call-by-value reading of
+  `alg`.
+* `IPFunctor.ScopedSignature.Term.denoteCBV_related`: related environments give related meanings
+  for terms with heads in `H` when `pure` and the algebras preserve the relations described above.
 -/
 
 public section
@@ -86,6 +111,51 @@ theorem denoteCBV_rename (alg : CBVInterpretation σ m V) {a : S} (t : σ.Term �
     rw [ih p, Env.rename_append]
 
 end Term
+
+/-! ## The ordinary algebra of a call-by-value algebra -/
+
+section ToInterpretation
+
+variable [Pure m]
+
+/-- Each value of an environment, returned by `pure`. -/
+@[expose] def Env.pureEach (η : Env V Γ) : Env (fun a => m (V a)) Γ :=
+  fun a x => pure (η a x)
+
+/-- Returning the values of a block and of an environment by `pure` returns the values of the
+appended environment. -/
+theorem Env.append_pureEach :
+    {Ξ : List S} → (ξ : Env V Ξ) → (η : Env V Γ) →
+      Env.append (Env.pureEach (m := m) ξ) (Env.pureEach η) = Env.pureEach (Env.append ξ η)
+  | [], _, _ => rfl
+  | _ :: _, ξ, η => by
+    funext a x
+    cases x with
+    | zero => rfl
+    | succ x => exact congrFun (congrFun (Env.append_pureEach (fun _ y => ξ _ y.succ) η) a) x
+
+/-- The ordinary algebra of a call-by-value algebra: its carrier at a sort is the computations
+of values of the sort, and each bound variable receives its value by `pure`. -/
+@[expose] def CBVInterpretation.toInterpretation (alg : CBVInterpretation σ m V) :
+    Interpretation σ (fun a => m (V a)) :=
+  fun op k => alg op fun p ξ => k p (Env.pureEach ξ)
+
+/-- The ordinary reading of `alg.toInterpretation` in an environment of returned values is the
+call-by-value reading of `alg`. -/
+theorem Term.denote_toInterpretation (alg : CBVInterpretation σ m V) {a : S}
+    (t : σ.Term Γ a) (η : Env V Γ) :
+    t.denote alg.toInterpretation (Env.pureEach η) = t.denoteCBV alg η := by
+  induction t using Term.inductionOn with
+  | hvar Γ a x => rfl
+  | hnode Γ a op args ih =>
+    simp only [denote_node, denoteCBV_node]
+    change alg op _ = alg op _
+    congr 1
+    funext p ξ
+    dsimp only
+    rw [Env.append_pureEach, ih p]
+
+end ToInterpretation
 
 /-! ## Related interpretations -/
 

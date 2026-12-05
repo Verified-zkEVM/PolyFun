@@ -12,9 +12,18 @@ public import PolyFun.IPFunctor.Free.Reindex
 /-!
 # Resource bounds under changes of indexed syntax
 
-Reindexing preserves a budget read through its translated operations. The reverse
-implication requires every source response to be represented: a reindexing may
-otherwise prune branches. Leaves may change both their types and their universe.
+This file relates the roll bounds of `PolyFun/IPFunctor/Free/Bound.lean` across
+`IFreeM.reindex`, defined in `PolyFun/IPFunctor/Free/Reindex.lean`. Reindexing preserves a
+budget read through its translated operations. The reverse implication requires every source
+response to be represented: a reindexing may otherwise prune branches. Leaves may change both
+their types and their universe.
+
+## Main statements
+
+* `IPFunctor.IFreeM.IsRollBound.reindex`: reindexing preserves a roll bound read through the
+  translated constructors.
+* `IPFunctor.IFreeM.isRollBound_reindex_iff`: when every argument map is surjective,
+  reindexing also reflects the bound.
 -/
 
 public section

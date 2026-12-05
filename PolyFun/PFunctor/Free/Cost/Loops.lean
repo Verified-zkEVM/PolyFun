@@ -12,16 +12,36 @@ public import ToCslib.Data.Fin.MOfFn
 /-!
 # Charge bounds of loops
 
+This file bounds the charges of loops in the free monad: the charge bound
+`PFunctor.FreeM.IsChargeBound` of `PolyFun/PFunctor/Free/Cost.lean` and the worst-case cost
+`PFunctor.FreeM.cost` of `PolyFun/PFunctor/Free/Cost/Value.lean`.
+
 A loop over a list whose body stays within a budget per iteration stays within the sum of those
 budgets (`isChargeBound_forM`, `isChargeBound_mapM`), or `xs.length • B` for a uniform budget `B`.
 A `Fin`-indexed family run in order by `Fin.mOfFn` stays within the sum of its members' budgets
 (`isChargeBound_mOfFn`).
-The uniform form is the one for `List.foldlM` and `List.forIn`, whose bodies depend on the
-accumulated state. These are the forms that `for` loops in `do` blocks elaborate to. For worst-case
-costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn` uniformly.
+The uniform form is the one for `List.foldlM` and for `forIn` over a `List`, whose bodies depend on
+the accumulated state. These are the forms that `for` loops in `do` blocks elaborate to. For
+worst-case costs, `cost_forM_le` bounds `forM` by the sum and `cost_forIn_le` bounds `forIn`
+uniformly.
 
-Early exit in `forIn` only shortens a branch, so the bound is the same. The cost bounds are
+Early exit in `forIn` only shortens a branch, and the bound stays the same. The cost bounds are
 inequalities: a branch that ends at a call with no answer never reaches the next iteration.
+
+## Main statements
+
+- `PFunctor.FreeM.isChargeBound_forM`: a list traversal stays within the sum of its iteration
+  budgets. A uniform budget `B` gives `xs.length • B` (`isChargeBound_forM_const`).
+- `PFunctor.FreeM.isChargeBound_mapM`: the same sum bounds a traversal that collects results.
+- `PFunctor.FreeM.isChargeBound_mOfFn`: a family run in index order by `Fin.mOfFn` stays within
+  the sum of its members' budgets.
+- `PFunctor.FreeM.isChargeBound_foldlM`: a list fold stays within `xs.length • B` when each
+  iteration stays within `B` from every accumulator.
+- `PFunctor.FreeM.isChargeBound_forIn`: the same uniform bound holds for `forIn` over a list.
+- `PFunctor.FreeM.cost_forM_le`: the worst-case cost of a traversal is at most the sum of its
+  iteration costs.
+- `PFunctor.FreeM.cost_forIn_le`: the worst-case cost of `forIn` is at most `xs.length • B`
+  when each iteration costs at most `B` from every accumulator.
 -/
 
 @[expose] public section

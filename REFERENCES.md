@@ -4,6 +4,10 @@ This file centralizes the public external references cited in module
 docstrings across `PolyFun/`. When adding a new citation in shared docs,
 prefer linking here instead of duplicating partial citations inline.
 
+## Finite partitions
+
+Mathlib supplies the finite partition type, its finite universe, and the recurrence for Stirling numbers of the second kind. The local enumeration proves that the partitions of `Fin n` into `k` parts have this cardinality. [Finpartitions](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Order/Partition/Finpartition.lean) · [Stirling numbers](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Combinatorics/Enumerative/Stirling.lean)
+
 ## Foundational citations
 
 ### HS00 — Hancock and Setzer, *Interactive programs in dependent type theory*
@@ -138,8 +142,8 @@ Used in: `PolyFun/ITree/Basic.lean`, `PolyFun/ITree/Bisim/Defs.lean`,
 
 Martín Escardó and Paulo Oliva.
 *Higher-order games with dependent types*.
-*Theoretical Computer Science* 974 (2023), 114133.
-DOI: <https://doi.org/10.1016/j.tcs.2023.114133>
+*Theoretical Computer Science* 974 (2023), 114111.
+DOI: <https://doi.org/10.1016/j.tcs.2023.114111>
 
 Games as type trees; selection-functor games; dependent moves and
 strategies.
@@ -209,7 +213,43 @@ instantiation contract tracked in `docs/guides/open-systems.md`; probability and
 efficiency remain downstream obligations.
 
 Used in: `docs/guides/open-systems.md`, `PolyFun/Interaction/Open/GlobalSubroutine.lean`,
-`PolyFun/Interaction/Open/SecureEmulation.lean`.
+`PolyFun/Interaction/Open/SecureEmulation.lean`, `PolyFun/Interaction/Open/Indist.lean`,
+`PolyFun/Interaction/Open/Converter.lean`,
+`PolyFun/Interaction/Open/Categorical/Backdoor.lean`,
+`PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
+
+### BK22 — Broadbent and Karvonen, *Categorical composable cryptography*
+
+Anne Broadbent and Martti Karvonen.
+*Categorical Composable Cryptography*.
+Foundations of Software Science and Computation Structures (FoSSaCS),
+LNCS 13242, pp. 161–183, 2022.
+DOI: <https://doi.org/10.1007/978-3-030-99253-8_9>; arXiv:2105.05949.
+Extended version: *Categorical composable cryptography: extended version*,
+*Logical Methods in Computer Science* 19(4), article 30, 2023.
+DOI: <https://doi.org/10.46298/lmcs-19(4:30)2023>; arXiv:2208.13232.
+
+Formalizes the simulation paradigm of cryptography in category theory: protocols secure against
+abstract attacks form a symmetric monoidal category, an abstract model of composable security
+definitions. FKKKW26 continues this program for UC, though neither theory is an instance of the
+other.
+
+Used in: `PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
+
+### CGHR21 — Capucci, Gavranović, Hedges, Rischel, *Towards foundations of categorical cybernetics*
+
+Matteo Capucci, Bruno Gavranović, Jules Hedges, and Eigil Fjeldgren Rischel.
+*Towards Foundations of Categorical Cybernetics*.
+Applied Category Theory (ACT 2021), EPTCS 372, pp. 235–248, 2022.
+DOI: <https://doi.org/10.4204/EPTCS.372.17>; arXiv:2105.06332.
+
+Defines the bicategories `Para` of parametrised and `CoPara` of coparametrised morphisms
+(Remark 4): a coparametrised morphism `X → Y` is an object `M` and a morphism `X → M ⊗ Y`, and
+a 2-cell post-composes with a map of coparameters. Backdoored morphisms are coparametrised
+morphisms, with the coparameter on the right.
+
+Used in: `PolyFun/Interaction/Open/Categorical/Backdoor.lean`,
+`PolyFun/Interaction/Open/Categorical/SecureEmulation.lean`.
 
 ### Can20 — Canetti, *Universally Composable Security*
 
@@ -312,6 +352,38 @@ An axiomatic comparison between UC and robust compilation, including explicit
 interface and composition requirements and mechanized symbolic case studies.
 
 Used in: `docs/guides/open-systems.md`.
+
+### MR11 — Maurer and Renner, *Abstract Cryptography*
+
+Ueli Maurer and Renato Renner.
+*Abstract Cryptography*.
+Innovations in Computer Science (ICS 2011), Tsinghua University Press,
+pp. 1–21, 2011. URL: <https://crypto.ethz.ch/publications/files/MauRen11.pdf>.
+
+Constructive cryptography: a protocol constructs a resource from another when a
+converter attached to the ideal resource's adversary interface makes it
+indistinguishable from the real one. Converter emulation in
+`PolyFun/Interaction/Open/Converter.lean` has this shape over an abstract
+indistinguishability; the security notions remain downstream.
+
+Used in: `PolyFun/Interaction/Open/Converter.lean`, `docs/guides/open-systems.md`.
+
+### JSV96 — Joyal, Street, Verity, *Traced monoidal categories*
+
+André Joyal, Ross Street, and Dominic Verity.
+*Traced monoidal categories*.
+*Mathematical Proceedings of the Cambridge Philosophical Society* 119(3),
+pp. 447–468, 1996. DOI: <https://doi.org/10.1017/S0305004100074338>.
+
+The axioms of a trace on a symmetric monoidal category: naturality, dinaturality,
+vanishing, superposing and yanking. `OpenTheory.IsTraced` states some
+boundary-indexed analogues for `wire` and is not claimed to be a trace in this
+sense. In a traced category these axioms give the counterpart of the
+`par`/`wire` interchange law that parallel composition of converter emulations
+needs and that the `OpenTheory` ladder does not state.
+
+Used in: `PolyFun/Interaction/Open/OpenTheory.lean`,
+`PolyFun/Interaction/Open/Converter.lean`.
 
 ### FGMPS07 — Foster, Greenwald, Moore, Pierce, Schmitt, *Combinators for bidirectional tree transformations*
 
@@ -455,6 +527,22 @@ on the codomain representation.
 
 Used in: `PolyFun/Realizability/Quantitative/Description.lean`.
 
+### FKR20 — Forster, Kunze, Roth, *The weak call-by-value λ-calculus is reasonable for both time and space*
+
+Yannick Forster, Fabian Kunze, and Marc Roth.
+*The Weak Call-By-Value λ-Calculus is Reasonable for Both Time and Space*.
+*Proceedings of the ACM on Programming Languages* 4(POPL), January 2020
+(47th ACM SIGPLAN Symposium on Principles of Programming Languages).
+DOI: <https://doi.org/10.1145/3371095>
+
+The number of β-steps of the weak call-by-value λ-calculus L is a reasonable
+time measure. The cost language D prices its steps as in L: one unit per
+β-step, extended with primitive operations and the calls of an interface.
+
+Used in: `PolyFun/IPFunctor/Scoped/CostD/Syntax.lean`,
+`PolyFun/IPFunctor/Scoped/CostD/Semantics.lean`,
+`PolyFun/IPFunctor/Scoped/CostD/Cost.lean`.
+
 ### DH11 — Dal Lago and Hofmann, *Realizability models and implicit complexity*
 
 Ugo Dal Lago and Martin Hofmann.
@@ -580,6 +668,14 @@ codes of signatures in `PolyFun/PFunctor/Free/Code.lean` are descriptions of thi
 for program-tree signatures.
 
 Used in: `PolyFun/PFunctor/Free/Code.lean`.
+
+### Gavranović, *TensorType*
+
+In Bruno Gavranović's TensorType, a tensor's shape determines the indices of its entries.
+Its Idris 2 morphism `BinTree.inorder` visits leaves and internal nodes in left–root–right order.
+The Lean tutorial models this order with a polynomial lens and proves that each lookup in the
+vector built by its recursive traversal returns the entry selected by the lens. [TensorType morphisms](https://github.com/bgavran/TensorType/blob/7715491df8a38e121489187f0a2383523af69d47/src/Data/Container/Base/Morphism/Instances.idr)
+and [Lean traversal](Examples/Tutorials/TreeTensorTraversal.lean).
 
 ## Distributive-category citations
 

@@ -9,65 +9,82 @@ public import Mathlib.Data.Set.Functor
 public import Mathlib.Control.Monad.Writer
 
 /-!
-# Monadic Support and Exact Composition
+# Monadic support and exact composition
 
-Lean core's `MonadAttach` already provides the notion this layer needs: a predicate
-`MonadAttach.CanReturn x a`, meaning `a` is a possible return value of `x`, together with
-`attach`, which decorates a computation's results with proofs of that predicate.
-`LawfulMonadAttach` further pins `CanReturn` down as *the* strongest postcondition. This
-file adds a `Set`-valued view and optional composition laws:
+The support of a computation `x : m α` is the set of values it can return. Lean core's
+`MonadAttach` already provides the underlying notion: a predicate `MonadAttach.CanReturn x a`,
+meaning that `a` is a possible return value of `x`, together with `attach`, which decorates a
+computation's results with proofs of that predicate. `LawfulMonadAttach` pins `CanReturn` down
+as *the* strongest postcondition. This file adds a `Set`-valued view of `CanReturn`, optional
+introduction laws that make support compute along `pure` and `bind`, and three qualitative
+judgments about the outputs of a computation. Safety arguments use these judgments to state that
+every possible output is good, and reachability arguments to state that some possible output is.
 
-* `ExactMonadAttach` — additional introduction rules for `CanReturn`. Together with
-  core's elimination rules they give exact support equations for `pure` and `bind`.
-  These are properties of the monad, not a choice of a more precise return predicate.
-  For example, the constant monad `fun _ => PUnit` forgets every result and has canonical
-  empty support, even for `pure`; it is lawful but does not satisfy these extra laws.
-* `MonadAttach.support x : Set α` — the `Set`-valued view of `CanReturn`, definitionally
-  the predicate itself, so `a ∈ support x ↔ CanReturn x a` is `Iff.rfl`.
-* The qualitative judgments `AllOutputs` ("always"), `SomeOutput`, and `NoOutput`
-  ("never"), with scoped notation `x ⊨ₐ p`, `x ⊨ₛ p`, and `x ⊭ p`.
+Related files: `PolyFun/Control/Monad/Support/Instances.lean` gives the instances (`Except`,
+`SetM`, the transformers) and transport along monad lifts.
+`PolyFun/Control/Monad/Support/Indexed.lean` gives the per-run support of `StateT` and `ReaderT`.
+`PolyFun/Control/Monad/Support/Structural.lean` covers conditionals, `Option` and `Sum` cases, and
+the applicative operators `<*` and `*>`. `PolyFun/Control/Monad/Support/Loops.lean` and
+`PolyFun/Control/Monad/Support/IdLoops.lean` give loop rules, and
+`PolyFun/Control/Monad/Support/Charged.lean` gives charged monadic folds.
+`PolyFun/Control/Monad/Support/WP.lean` gives the judgments as core `WPMonad` interpretations.
 
-`ExactMonadAttach` is a proof-only extension of `LawfulMonadAttach` over the existing
-attachment data. Strong lawfulness already identifies the return predicate; weak lawfulness
-alone permits coarse predicates such as `MonadAttach.trivial`. Universal safety reasoning
-needs only the strong upstream laws. Exact composition is needed for the equations below
-and for introducing existential reachability through a bind.
+## Main definitions
+
+- `ExactMonadAttach`: introduction rules for `CanReturn` at `pure` and `bind`. Together with
+  core's elimination rules they give exact support equations.
+- `MonadAttach.support`: the `Set`-valued view of `CanReturn`. Membership `a ∈ support x` is
+  `CanReturn x a` by `Iff.rfl`.
+- `MonadAttach.AllOutputs`, `MonadAttach.SomeOutput`, `MonadAttach.NoOutput`: every, some, or no
+  possible output satisfies a predicate. The scoped notations are `x ⊨ₐ p`, `x ⊨ₛ p` and
+  `x ⊭ p`.
+
+## Main statements
+
+For a lawful monad with `ExactMonadAttach`:
+
+- `MonadAttach.support_pure` gives the singleton support of a pure value.
+- `MonadAttach.support_bind` takes the union of the continuation supports over the prefix's support.
+- `MonadAttach.support_map` takes the image of the original support.
+- `MonadAttach.canReturn_bind_iff` characterizes possible returns by an intermediate value
+  that the prefix can return and from which the continuation can return the final value.
+- `MonadAttach.allOutputs_bind` requires the judgment of every reachable continuation.
+- `MonadAttach.someOutput_bind` requires the judgment of some reachable continuation.
+
+## Implementation notes
+
+`ExactMonadAttach` is a proof-only extension of `LawfulMonadAttach` over the same
+attachment data. Its laws are properties of the monad, not a choice of a more precise return
+predicate. For example, the constant monad `fun _ => PUnit` forgets every result and has
+canonical empty support, even for `pure`. It is lawful but does not satisfy the extra laws.
+Strong lawfulness already identifies the return predicate, while weak lawfulness alone permits
+coarse predicates such as `MonadAttach.trivial`. Universal safety reasoning needs only the
+strong core laws. Exact composition is needed for the support equations and for introducing
+existential reachability through a bind.
 
 The judgments are also core weakest-precondition interpretations at the `Prop` carrier
-(`MonadAttach.toWPMonadDemonic`, `MonadAttach.toWPMonadAngelic` in
-`PolyFun.Control.Monad.Support.WP`), exact over an `ExactMonadAttach`. Both are named
+(`MonadAttach.toWPMonadDemonic` and `MonadAttach.toWPMonadAngelic`, defined in
+`PolyFun/Control/Monad/Support/WP.lean`), exact over an `ExactMonadAttach`. Both are named
 constructions rather than global instances: a support reading is one interpretation among
 several on the same monad.
 
-## Scope
+Support is a *value*-level notion: `CanReturn` does not retain the initial state or state
+changes. `StateT σ m` and `ReaderT ρ m` have `MonadAttach` instances, which quantify
+existentially over the initial state or environment. Those supports are canonical, and the
+elimination theory applies to them. They do not admit a general `ExactMonadAttach` instance, because
+flattened premises may choose unrelated indices on the two sides of a `bind`. For `StateT` this
+can let the continuation observe a state the prefix did not produce. For `ReaderT` the premises
+can use different environments. For a fixed initial state or environment, use
+`MonadAttach.StateT.supportFrom` or `MonadAttach.ReaderT.supportAt`. The lemmas
+`MonadAttach.mem_support_stateT_iff` and `MonadAttach.mem_support_readerT_iff` describe ordinary
+support by quantifying over the initial index. Supports relative to an oracle or a state belong
+at the specification layer (`PolyFun/PFunctor/Free/WP.lean`), which indexes the notion by a
+per-operation answer assignment.
 
-Support is a *value*-level notion here: `CanReturn` does not retain the initial state or
-state changes. Concretely, `StateT σ m` and `ReaderT ρ m` do
-have `MonadAttach` instances — quantifying existentially over the initial state — and those
-supports are canonical, so the elimination theory applies. They do not admit a general
-`ExactMonadAttach` instance: flattened premises may choose unrelated indices on the sides of a
-`bind`. For `StateT` this can let the continuation observe a state the prefix did not
-produce. For `ReaderT` the premises can use different environments. For a fixed initial state
-or environment, use
-`MonadAttach.StateT.supportFrom` or `MonadAttach.ReaderT.supportAt` in
-`PolyFun.Control.Monad.Support.Indexed`. The lemmas `mem_support_stateT_iff` and
-`mem_support_readerT_iff` describe ordinary support by quantifying over the initial index.
-Oracle- and state-relative supports belong at the specification layer
-(`PolyFun.PFunctor.Free.WP`), which indexes the notion by a per-operation answer assignment.
-
-A second limitation is inherited from `MonadAttach`: an instance must supply `attach`.
-Informative computable attachment is not generally available for continuation-passing
-encodings. Core therefore uses trivial, weakly lawful attachment for `StateCpsT` and
-`ExceptCpsT`; those instances do not supply the strong laws required here.
-
-## Companion modules
-
-This file keys everything on `pure` and `bind`. The instances (`Except`, `SetM`, the
-transformers) and the lift transport are in `Support/Instances.lean`; the per-run support of
-`StateT` / `ReaderT` (`mem_support_stateT_iff`, `mem_support_readerT_iff`, `supportFrom`,
-`supportAt`) in `Support/Indexed.lean`; the remaining `do`-fragment constructs (`<*`, `*>`,
-`if`, `match` on `Option` / `Sum`) in `Support/Structural.lean`; loop rules in
-`Support/Loops.lean`; and the interpretations as core `WPMonad`s in `Support/WP.lean`.
+A second limitation comes from `MonadAttach`: an instance must supply `attach`. Informative
+computable attachment is not generally available for continuation-passing encodings. Core
+therefore uses trivial, weakly lawful attachment for `StateCpsT` and `ExceptCpsT`. Those
+instances do not supply the strong laws required here.
 -/
 
 @[expose] public section
@@ -92,16 +109,15 @@ namespace MonadAttach
 
 variable {m : Type u → Type v} {α β : Type u}
 
-/-- The set of possible outputs of a monadic computation: the `Set`-valued view of
-`CanReturn`. Available for any `MonadAttach`; the structural equations are gated behind
-`ExactMonadAttach`. -/
+/-- The set of values satisfying `CanReturn x`. Any `MonadAttach` supplies this predicate.
+For a lawful monad with `ExactMonadAttach`, `support_pure`, `support_bind` and `support_map`
+compute the support from the structure of the computation. -/
 def support [MonadAttach m] (x : m α) : Set α :=
   {a | CanReturn x a}
 
 /-- Membership in `support` is `CanReturn`, definitionally.
 
-Stated as a simp lemma because `Set.ofPred` and `Set.Mem` are `implicit_reducible`: `rfl`
-and `exact` see through them, but `simp`'s reducible-transparency discharge does not. -/
+The `simp` rule exposes the return predicate directly in membership goals. -/
 @[simp, grind =]
 theorem mem_support [MonadAttach m] {x : m α} {a : α} :
     a ∈ support x ↔ CanReturn x a :=
@@ -109,25 +125,18 @@ theorem mem_support [MonadAttach m] {x : m α} {a : α} :
 
 /-! ### Automation contract
 
-Two normal forms, one per layer, chosen so the two do not fight:
+For a membership goal, `simp` rewrites `a ∈ support x` to `CanReturn x a` using
+`mem_support`. Under the exact composition laws, `canReturn_pure_iff`, `canReturn_bind_iff`
+and `canReturn_map_iff` then describe which values can be returned. All four lemmas are also
+registered with `grind`. For a set equality, `simp` uses `support_pure`, `support_bind` and
+`support_map` to express the support as a singleton, a union or an image.
 
-* **Membership normalizes to `CanReturn`.** `mem_support` is `@[simp, grind =]`, so
-  `a ∈ support x` becomes the atomic reachability predicate, and the per-monad
-  `canReturn_iff` lemmas take it the rest of the way to a concrete equation. Those
-  lemmas key on `CanReturn`, not on membership, precisely so that they extend the
-  chain rather than race `mem_support` for the same left-hand side.
-* **Set-level laws produce `support` terms.** `support_pure`, `support_bind`,
-  `support_map` are `@[simp]`, so a structural goal is first decomposed at the set
-  level and only then unfolded pointwise.
-
-`grind` tags go on the *directed, single-variable* bridges only: membership
-unfoldings and the closed-form supports of `pure`/`none`/`error`. The
-characterizations that quantify over the support — `support_eq_empty_iff`,
-`support_nonempty_iff`, and the `AllOutputs`/`SomeOutput` iffs — stay `@[simp]`-only.
-Those are saturation hazards: `grind` case-splits the iff, Skolemizes the support
-quantifier into a fresh witness, and the always-tagged `bind` expansions turn that
-witness back into more `support` terms with no finite grounding. A proof that needs
-one re-supplies it locally, as `grind [allOutputs_iff_forall_support]`.
+Use `rw [support_eq_empty_iff]` or `rw [support_nonempty_iff]` to expose the quantifier
+over possible returns. The output judgments also have explicit quantifier lemmas, such as
+`allOutputs_iff_forall_support`. Keeping these expansions opt-in lets structural rules
+act on the judgments and avoids introducing quantified witnesses during proof search.
+For example, `grind [allOutputs_iff_forall_support]` uses a hypothesis about every member
+of the support to prove an `AllOutputs` goal.
 
 ### Emptiness and branching
 
@@ -175,6 +184,7 @@ section Laws
 
 variable [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
+/-- Under exact composition, the support of `pure b` is `{b}`. -/
 @[simp]
 theorem support_pure (b : α) : support (pure b : m α) = {b} := by
   ext c
@@ -183,6 +193,8 @@ theorem support_pure (b : α) : support (pure b : m α) = {b} := by
   subst h
   exact ExactMonadAttach.canReturn_pure c
 
+/-- Under exact composition, the support of `x >>= f` is the union of the supports of `f a` over
+the possible outputs `a` of `x`. -/
 @[simp]
 theorem support_bind (x : m α) (f : α → m β) :
     support (x >>= f) = ⋃ a ∈ support x, support (f a) := by
@@ -197,29 +209,27 @@ theorem mem_support_pure {a b : α} : a ∈ support (pure b : m α) ↔ a = b :=
 
 /-! #### The structural laws on `CanReturn`
 
-The same three equations keyed on the reachability predicate rather than on set
-membership. `support_pure`/`support_bind`/`support_map` decompose a goal at the set
-level; these finish it pointwise, and they are what makes `CanReturn` a usable normal
-form rather than a dead end. Core supplies only the elimination halves
-(`eq_of_canReturn_pure`, `canReturn_bind_imp'`, `canReturn_map_imp'`); the
-introduction halves are exactly `ExactMonadAttach`'s two fields, so the equivalences
-need both classes.
+Core's elimination rules explain where a returned value came from. For example, a return from
+`x >>= f` must come from `f a` for some possible return `a` of `x`. The introduction laws of
+`ExactMonadAttach` give the converse for `pure` and `bind`. Writing `map` as a bind with a pure
+continuation gives the introduction direction for `map` as well. -/
 
-Their orientation matches the corresponding `mem_support_*` lemmas, so the two routes
-through the simp set — unfold membership first, or rewrite the set first — converge on
-the same normal form instead of racing. -/
-
+/-- Under exact composition, `pure b` can return exactly `b`. -/
 @[simp, grind =]
 theorem canReturn_pure_iff {a b : α} : CanReturn (pure b : m α) a ↔ a = b :=
   ⟨fun h => (LawfulMonadAttach.eq_of_canReturn_pure h).symm,
     fun h => by subst h; exact ExactMonadAttach.canReturn_pure _⟩
 
+/-- Under exact composition, `x >>= f` can return `b` exactly when `x` can return some `a` from
+which `f a` can return `b`. -/
 @[simp, grind =]
 theorem canReturn_bind_iff {x : m α} {f : α → m β} {b : β} :
     CanReturn (x >>= f) b ↔ ∃ a, CanReturn x a ∧ CanReturn (f a) b :=
   ⟨LawfulMonadAttach.canReturn_bind_imp',
     fun ⟨_, ha, hb⟩ => ExactMonadAttach.canReturn_bind ha hb⟩
 
+/-- Under exact composition, `g <$> x` can return `b` exactly when `x` can return some `a` with
+`g a = b`. -/
 @[simp, grind =]
 theorem canReturn_map_iff {g : α → β} {x : m α} {b : β} :
     CanReturn (g <$> x) b ↔ ∃ a, CanReturn x a ∧ g a = b :=
@@ -232,10 +242,13 @@ theorem mem_support_bind {x : m α} {f : α → m β} {b : β} :
     b ∈ support (x >>= f) ↔ ∃ a ∈ support x, b ∈ support (f a) := by
   simp
 
+/-- Under exact composition, the support of `g <$> x` is the image of the support of `x`. -/
 @[simp]
 theorem support_map (g : α → β) (x : m α) : support (g <$> x) = g '' support x := by
   grind
 
+/-- Under exact composition, the support of `f <*> x` is the union, over the possible functions
+`g` of `f`, of the images of the support of `x` under `g`. -/
 @[simp]
 theorem support_seq (f : m (α → β)) (x : m α) :
     support (f <*> x) = ⋃ g ∈ support f, g '' support x := by
@@ -247,14 +260,14 @@ end Laws
 
 /-! ## Always / some / never output judgments -/
 
-/-- Every possible output of `x` satisfies `p` — the "always true" judgment.
+/-- The "always" judgment: every possible output of `x` satisfies `p`.
 
-Stated over `CanReturn` rather than as a bounded quantifier over `support`, because the
-modality does not need to expose a `Set` in its interface. This makes the same shape easy
-to index when a flattened set of values is too coarse, as for `StateT`; the indexed
-carrier there is still the honest set of value/final-state pairs. The two unindexed
-spellings are definitionally interchangeable — `allOutputs_iff_forall_support` and
-`allOutputs_iff_forall_canReturn` are both `Iff.rfl` — so nothing downstream has to choose. -/
+It is stated over `CanReturn` rather than as a bounded quantifier over `support`, because the
+judgment does not need to expose a `Set` in its interface. The same shape is then easy to index
+when a flattened set of values is too coarse, as for `StateT`, where the indexed carrier is the
+set of reachable value and final-state pairs. The two unindexed forms are definitionally
+interchangeable: `allOutputs_iff_forall_support` and `allOutputs_iff_forall_canReturn` are both
+`Iff.rfl`. -/
 def AllOutputs [MonadAttach m] (p : α → Prop) (x : m α) : Prop :=
   ∀ a, CanReturn x a → p a
 
@@ -263,7 +276,7 @@ def AllOutputs [MonadAttach m] (p : α → Prop) (x : m α) : Prop :=
 def SomeOutput [MonadAttach m] (p : α → Prop) (x : m α) : Prop :=
   ∃ a, CanReturn x a ∧ p a
 
-/-- No possible output of `x` satisfies `p` — the "never true" judgment. -/
+/-- The "never" judgment: no possible output of `x` satisfies `p`. -/
 def NoOutput [MonadAttach m] (p : α → Prop) (x : m α) : Prop :=
   AllOutputs (fun a => ¬ p a) x
 
@@ -296,16 +309,10 @@ theorem allOutputs_iff_forall_canReturn (p : α → Prop) (x : m α) :
     AllOutputs p x ↔ ∀ a, CanReturn x a → p a :=
   Iff.rfl
 
-/-- `support` is the *equality instance* of the angelic judgment: a value is a possible
-output exactly when "some output equals it" holds.
-
-The two presentations of the layer meet here. `support` is the `Set`-valued carrier and
-`AllOutputs`/`SomeOutput` are the demonic and angelic modalities over it; this equation
-says nothing is lost by reading the carrier off the modality instead. The modality is the
-more flexible presentation: its shape can be indexed when a flattened set of values is
-too coarse, as in the `StateT` section below. It is also what the weakest-precondition
-bridges consume: `MonadAttach.toWPDemonic` and `toWPAngelic` are built from `AllOutputs` and
-`SomeOutput`, not from `support`. -/
+/-- The support of `x` consists of the values `a` for which `x` can return an output equal to
+`a`. This recovers the set of possible outputs from angelic postconditions alone.
+`StateT.supportFrom_eq_setOf_someOutputFrom` in `PolyFun.Control.Monad.Support.Indexed` uses
+the same construction to recover reachable (value, final state) pairs at a fixed initial state. -/
 theorem support_eq_setOf_someOutput (x : m α) :
     support x = {a | SomeOutput (· = a) x} :=
   Set.ext fun a => ⟨fun ha => ⟨a, ha, rfl⟩, fun ⟨_, hb, hba⟩ => hba ▸ hb⟩
@@ -339,8 +346,9 @@ theorem noOutput_mono {p q : α → Prop} (h : ∀ a, q a → p a) {x : m α}
 
 /-! #### Negation
 
-Classically, the pair is dual: the demonic judgment is the negation of the angelic one
-at the negated predicate, and conversely. Only one direction was available before. -/
+A counterexample to an all-outputs assertion is a possible output violating its predicate.
+Classically, `not_allOutputs_iff` and `not_noOutput_iff` express these negated universal
+assertions as existential judgments. -/
 
 theorem not_allOutputs_iff (p : α → Prop) (x : m α) :
     ¬ AllOutputs p x ↔ SomeOutput (fun a => ¬ p a) x := by
@@ -363,9 +371,9 @@ theorem noOutput_iff_allOutputs_not (p : α → Prop) (x : m α) :
 
 /-! #### Disjunction, conjunction, and monotonicity in the computation
 
-`allOutputs_and` was already available; these complete the square. Note the
-directions: the demonic judgment distributes over `∧` and only absorbs `∨`, and the
-angelic one is the mirror image. -/
+`AllOutputs` distributes over conjunction and `SomeOutput` over disjunction. Two existential
+assertions can have different witnesses. Likewise, every output can satisfy a disjunction
+even when neither disjunct holds for every output. -/
 
 theorem someOutput_or (p q : α → Prop) (x : m α) :
     SomeOutput (fun a => p a ∨ q a) x ↔ SomeOutput p x ∨ SomeOutput q x := by
@@ -418,11 +426,14 @@ section JudgmentLaws
 
 variable [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
+/-- Under exact composition, every output of `pure a` satisfies `p` exactly when `p a` holds. -/
 @[simp]
 theorem allOutputs_pure (p : α → Prop) (a : α) :
     AllOutputs p (pure a : m α) ↔ p a := by
   simp [AllOutputs]
 
+/-- Under exact composition, every output of `x >>= f` satisfies `p` exactly when, for every
+possible output `a` of `x`, every output of `f a` satisfies `p`. -/
 @[simp]
 theorem allOutputs_bind (p : β → Prop) (x : m α) (f : α → m β) :
     AllOutputs p (x >>= f) ↔ ∀ a ∈ support x, AllOutputs p (f a) := by
@@ -440,11 +451,14 @@ theorem allOutputs_map (p : β → Prop) (f : α → β) (x : m α) :
   change (∀ a ∈ support (f <$> x), p a) ↔ ∀ a ∈ support x, p (f a)
   simp only [support_map, Set.forall_mem_image]
 
+/-- Under exact composition, some output of `pure a` satisfies `p` exactly when `p a` holds. -/
 @[simp]
 theorem someOutput_pure (p : α → Prop) (a : α) :
     SomeOutput p (pure a : m α) ↔ p a := by
   simp [SomeOutput]
 
+/-- Under exact composition, some output of `x >>= f` satisfies `p` exactly when some possible
+output `a` of `x` has a continuation `f a` with some output satisfying `p`. -/
 @[simp]
 theorem someOutput_bind (p : β → Prop) (x : m α) (f : α → m β) :
     SomeOutput p (x >>= f) ↔ ∃ a ∈ support x, SomeOutput p (f a) := by
@@ -455,11 +469,14 @@ theorem someOutput_bind (p : β → Prop) (x : m α) (f : α → m β) :
   · rintro ⟨a, ha, b, hb, hp⟩
     exact ⟨b, mem_support_bind.mpr ⟨a, ha, hb⟩, hp⟩
 
+/-- Under exact composition, no output of `pure a` satisfies `p` exactly when `p a` fails. -/
 @[simp]
 theorem noOutput_pure (p : α → Prop) (a : α) :
     NoOutput p (pure a : m α) ↔ ¬ p a := by
   simp [NoOutput]
 
+/-- Under exact composition, no output of `x >>= f` satisfies `p` exactly when, for every possible
+output `a` of `x`, no output of `f a` satisfies `p`. -/
 @[simp]
 theorem noOutput_bind (p : β → Prop) (x : m α) (f : α → m β) :
     NoOutput p (x >>= f) ↔ ∀ a ∈ support x, NoOutput p (f a) := by

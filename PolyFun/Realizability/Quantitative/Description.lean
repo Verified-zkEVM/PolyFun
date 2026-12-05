@@ -21,11 +21,27 @@ with the same description compute the same function whenever the codomain repres
 *faithful*.
 
 Faithfulness is a parameter of the measure, not a field of the representation. For raw string
-encodings it is injectivity. A consumer that leaves it unsatisfiable obtains a measure that proves
-nothing: the counting separation in `PolyFun.Realizability.Quantitative.Counting` demands
-faithfulness at every boundary it separates, and the regression tests record both the trivial
-measure under an unsatisfiable predicate and the impossibility of any measure for the
-everything-is-free backend under a trivial one.
+encodings it is injectivity. A user who leaves it unsatisfiable obtains a measure that proves
+nothing: the counting separation in `PolyFun/Realizability/Quantitative/Counting.lean` demands
+faithfulness at every boundary it separates. Take the cost-free backend
+`PFunctor.QuantitativeStepClass.Reference.zero` at universe level 0 as an example. Under the
+unsatisfiable predicate it has a trivial measure, in which every predicate family is realizable at
+description size zero. Under the predicate that always holds it has no measure at all.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure`: a description size on realizers with
+  finitely many canonical descriptions at each size bound.
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.RealizableLE`: the functions realizable
+  within a description size.
+
+## Main statements
+
+* `PFunctor.QuantitativeStepClass.DescriptionMeasure.exists_realizableLE_covering`: against a
+  faithful codomain representation, the functions realizable within a description size lie in a
+  finite set with at most as many elements as there are canonical descriptions.
+
+## Implementation notes
 
 The description type is indexed by the two representations so that backends whose realizers have
 boundary-dependent shapes, such as circuits of a fixed width, count descriptions per boundary.

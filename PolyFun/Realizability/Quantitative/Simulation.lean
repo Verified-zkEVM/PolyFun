@@ -13,12 +13,21 @@ import Mathlib.Algebra.Order.Ring.Nat
 /-!
 # Polynomial simulation between quantitative backends
 
-`Q₁.SimulatedBy Q₂ str` translates every piece of `Q₁` code into `Q₂` code realizing the same
-function, so `Q₂` simulates `Q₁`. It controls representation sizes in both directions, and its
-cost polynomial may depend on the translated code, as in machine simulations whose overhead
-depends on tape count. Simulations compose (`SimulatedBy.id`, `SimulatedBy.comp`) and transport
-each `PolyRealizer`; family transport additionally requires uniform canonical-time and
-description bounds.
+A simulation `Q₁.SimulatedBy Q₂ str` of the backend `Q₁` by the backend `Q₂` translates every
+piece of `Q₁` code into `Q₂` code realizing the same function. It controls representation sizes in
+both directions, and its cost polynomial may depend on the translated code, as in machine
+simulations whose overhead depends on tape count. Simulations compose (`SimulatedBy.id`,
+`SimulatedBy.comp`) and transport each `PolyRealizer`. Transporting a family of realizers also
+requires uniform canonical-time and description bounds, given in
+`PolyFun/Realizability/Quantitative/FamilySimulation.lean`.
+
+## Main definitions
+
+* `PFunctor.QuantitativeStepClass.SimulatedBy`: a polynomial simulation of one backend by another.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.id`: the identity simulation of a backend by itself.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.comp`: the composite of two simulations.
+* `PFunctor.QuantitativeStepClass.SimulatedBy.polyRealizer`: the translation of a polynomial
+  realizer along a simulation.
 -/
 
 public section

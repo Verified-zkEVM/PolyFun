@@ -12,14 +12,15 @@ public import PolyFun.Control.Monad.Support.WP
 public import PolyFun.Control.Monad.Hom.WP
 
 /-!
-# Free Programs as Core Weakest-Precondition Monads
+# Free programs as core weakest-precondition monads
 
-Two ways to give `FreeM P` a core `WPMonad` interpretation, both constructions rather than
-instances (`PolyFun.PFunctor.Free.Do` registers the scoped ones):
+A core `WPMonad` structure on `FreeM P` lets `vcgen` generate verification conditions for
+Hoare triples about free programs. This file constructs two interpretations for local use.
+The support readings have their own scoped instances in `PolyFun/PFunctor/Free/Do.lean`.
 
-* **syntactically**, from a per-operation spec `Φ : OpSpec P l`: `OpSpec.toWPMonad` is the
-  ordered algebra `OpSpec.toMAlgOrdered` seen through `MAlgOrdered.toWPMonad`, and its `wp` is the
-  fold `wpFold Φ`;
+* **syntactically**, from a per-operation spec `Φ : OpSpec P l`: the `wp` of `OpSpec.toWPMonad` is
+  the fold `wpFold Φ`, built with `WP.ofApply` (`OpSpec.toWP`). It is also the interpretation of
+  the ordered algebra `OpSpec.toMAlgOrdered` (`OpSpec.toWPMonad_toMAlgOrdered`);
 * **through a handler** `s : Handler n P` into a monad already carrying a `WPMonad`:
   `FreeM.wpMonadOfHandler s` is the interpretation transported along `FreeM.liftMHom s`, and its
   `wp` is the target's `wp` of the interpreted program.
@@ -29,10 +30,42 @@ one when the target's interpretation is exact. Exactness makes the syntactic int
 on the order duals as well: `OpSpec.toUpperWPMonad` is the same interpretation over `lᵒᵈ`, whose
 triples state upper bounds on the fold.
 
+Take programs whose values lie in the universe of their answers. By the free monad's universal
+property, an exact interpretation of them is `liftM` of the transformers of its single calls into
+core's predicate-transformer monad. Conversely, every such `liftM` is exact
+(`FreeM.exactWPMonad_iff_trans_eq_liftM`). Under `OpSpec.toWPMonad Φ hΦ` the call `FreeM.lift a`
+applies `Φ a`, so the interpretation is `liftM` of the spec. The fold states the same
+interpretation for values in every universe.
+
 `wpFold_le_wp_liftM` is the soundness of per-operation specs against a handler stated over any
 core `WPMonad`; it needs only the inequational `bind` law. `wpFold_eq_wp_liftM` is its exact
-counterpart over an exact target. Over the demonic reading of the target's support they say
-which outputs the interpreted program can return (`allOutputs_liftM_of_wpFold`).
+counterpart when the target is exact and each spec equals the weakest precondition of its
+handled call. Under the demonic reading of the target's support, a spec that the handler
+validates gives a postcondition for every possible output (`allOutputs_liftM_of_wpFold`).
+
+## Main definitions
+
+* `PFunctor.OpSpec.toWP`, `PFunctor.OpSpec.toWPMonad`: the interpretation of `FreeM P` whose
+  `wp` is the fold of a monotone spec.
+* `PFunctor.OpSpec.toUpperWPMonad`: the same interpretation over the order dual, whose triples
+  state upper bounds on the fold.
+* `PFunctor.FreeM.wpMonadOfHandler`: the interpretation through a handler into a monad with a
+  core `WPMonad`.
+
+## Main statements
+
+* `PFunctor.OpSpec.toWP_wp`, `PFunctor.OpSpec.toWPMonad_wp`: the `wp` of a spec's interpretation
+  is its fold.
+* `PFunctor.OpSpec.toWPMonad_toMAlgOrdered`: a spec's interpretation is the interpretation of the
+  ordered algebra it induces.
+* `PFunctor.FreeM.exactWPMonad_iff_trans_eq_liftM`: an interpretation of free programs is exact
+  exactly when it is `liftM` of the transformers of its single calls.
+* `PFunctor.FreeM.wpFold_le_wp_liftM`: specs that lower-bound the handler's `wp` at every
+  operation give a fold below the `wp` of the interpreted program.
+* `PFunctor.FreeM.wpFold_eq_wp_liftM`: if the target interpretation and operation specs are
+  exact, the fold equals the interpreted weakest precondition.
+* `PFunctor.FreeM.allOutputs_liftM_of_wpFold`: if the handler validates the spec and the fold
+  holds, every output of the interpreted program satisfies the postcondition.
 -/
 
 @[expose] public section
@@ -49,24 +82,52 @@ namespace OpSpec
 
 variable {l : Type v} [CompleteLattice l]
 
-/-- The core interpretation of free programs induced by a monotone per-operation spec. -/
+/-- The predicate-transformer interpretation of `FreeM P α` induced by a monotone per-operation
+spec. The weakest precondition of a program is the fold of the spec over it, and the empty
+exception postcondition plays no part. -/
 @[instance_reducible]
-def toWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) : WPMonad (FreeM P) l EStack⟨⟩ :=
-  letI := Φ.toMAlgOrdered hΦ
-  MAlgOrdered.toWPMonad
+def toWP (Φ : OpSpec P l) (hΦ : Φ.Monotone) (α : Type v) : WP (FreeM P α) α l EStack⟨⟩ :=
+  WP.ofApply (fun x post _ => FreeM.wpFold Φ x post)
+    fun x _ _ _ _ hpost _ => FreeM.wpFold_mono hΦ x hpost
 
-/-- Its `wp` is the syntactic fold. -/
+/-- The value of the spec's transformer. Not `@[simp]`, like `toWPMonad_wp`. -/
+theorem toWP_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : FreeM P α) (post : α → l)
+    (epost : EStack⟨⟩) :
+    (Φ.toWP hΦ α).wp x post epost = FreeM.wpFold Φ x post :=
+  WP.ofApply_wp _ _ x post epost
+
+/-- The core interpretation of free programs induced by a monotone per-operation spec, whose
+weakest precondition is the fold of the spec (`toWPMonad_wp`). Not an instance. -/
+@[instance_reducible]
+def toWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) : WPMonad (FreeM P) l EStack⟨⟩ where
+  toLawfulMonad := inferInstance
+  toWP := Φ.toWP hΦ
+  pure_le_wp_pure a post epost := Lean.Order.PartialOrder.rel_of_eq <| by
+    rw [toWP_wp, FreeM.wpFold_pure]
+  bind_le_wp_bind x f post epost := Lean.Order.PartialOrder.rel_of_eq <| by
+    simp only [toWP_wp]
+    exact (FreeM.wpFold_bind Φ x f post).symm
+
+/-- Its `wp` is the syntactic fold. Not `@[simp]`: core's `wp` is the normal form, driven by the
+exact equations of `ExactWPMonad`. -/
 theorem toWPMonad_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : FreeM P α) (post : α → l)
     (epost : EStack⟨⟩) :
-    ((Φ.toWPMonad hΦ).toWP α).wp x post epost = FreeM.wpFold Φ x post := by
-  change (letI := Φ.toMAlgOrdered hΦ; MAlgOrdered.μ (x >>= fun a => pure (post a))) = _
-  exact FreeM.toMAlgOrdered_μ_bind_pure Φ hΦ x post
+    ((Φ.toWPMonad hΦ).toWP α).wp x post epost = FreeM.wpFold Φ x post :=
+  toWP_wp Φ hΦ x post epost
 
-/-- The syntactic interpretation is exact. -/
+/-- The syntactic interpretation is exact: the fold distributes over `pure` and `bind`. -/
 instance instExactWPMonadToWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
     @ExactWPMonad (FreeM P) l EStack⟨⟩ _ _ _ (Φ.toWPMonad hΦ) :=
-  letI := Φ.toMAlgOrdered hΦ
-  MAlgOrdered.instExactWPMonadToWPMonad
+  letI := Φ.toWPMonad hΦ
+  ExactWPMonad.of_eq
+    (fun a post epost => by rw [toWPMonad_wp, FreeM.wpFold_pure])
+    (fun x f post epost => by simp only [toWPMonad_wp]; exact FreeM.wpFold_bind Φ x f post)
+
+/-- The interpretation of a spec is the interpretation of the ordered algebra it induces. -/
+theorem toWPMonad_toMAlgOrdered (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
+    @MAlgOrdered.toWPMonad (FreeM P) l _ _ (Φ.toMAlgOrdered hΦ) _ = Φ.toWPMonad hΦ :=
+  WPMonad.ext fun _ =>
+    WP.ofApply_congr fun x post _ => FreeM.toMAlgOrdered_μ_bind_pure Φ hΦ x post
 
 /-- The upper-bound reading of a monotone per-operation spec: the syntactic interpretation over
 the order duals (`ExactWPMonad.dual`). Its triple `⦃ toDual t ⦄ x ⦃ post ⦄` states that the fold
@@ -80,10 +141,9 @@ def toUpperWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) : WPMonad (FreeM P) l�
 theorem toUpperWPMonad_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : FreeM P α)
     (post : α → lᵒᵈ) (epost : EStack⟨⟩ᵒᵈ) :
     ((Φ.toUpperWPMonad hΦ).toWP α).wp x post epost =
-      OrderDual.toDual (FreeM.wpFold Φ x fun a => OrderDual.ofDual (post a)) := by
-  change OrderDual.toDual (((Φ.toWPMonad hΦ).toWP α).wp x (fun a => OrderDual.ofDual (post a))
-    (OrderDual.ofDual epost)) = _
-  rw [toWPMonad_wp]
+      OrderDual.toDual (FreeM.wpFold Φ x fun a => OrderDual.ofDual (post a)) :=
+  letI := Φ.toWPMonad hΦ
+  (ExactWPMonad.dual_wp x post epost).trans (congrArg OrderDual.toDual (toWPMonad_wp Φ hΦ x _ _))
 
 /-- The upper-bound reading is exact. -/
 instance instExactWPMonadToUpperWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
@@ -109,7 +169,7 @@ def wpMonadOfHandler [WPMonad n Pred EPred] (s : Handler n P) : WPMonad (FreeM P
 theorem wpMonadOfHandler_wp [WPMonad n Pred EPred] (s : Handler n P) {α : Type uB}
     (x : FreeM P α) (post : α → Pred) (epost : EPred) :
     ((wpMonadOfHandler s).toWP α).wp x post epost = wp (x.liftM s) post epost :=
-  rfl
+  MonadHom.transportWP_wp _ x post epost
 
 /-- Interpretation through a handler into an exact interpretation is exact. -/
 instance instExactWPMonadWpMonadOfHandler [WPMonad n Pred EPred] [ExactWPMonad n Pred EPred]
@@ -117,6 +177,41 @@ instance instExactWPMonadWpMonadOfHandler [WPMonad n Pred EPred] [ExactWPMonad n
   MonadHom.instExactWPMonadTransportWPMonad _
 
 end Handler
+
+/-! ## Exactness by the universal property
+
+The free monad's universal property determines an exact interpretation by its single calls. At
+the universe of the answers, a monad morphism out of `FreeM P` is `liftM` of its values on the
+programs `FreeM.lift a`. An exact interpretation is a monad morphism into core's
+predicate-transformer monad (`ExactWPMonad.isMonadHom`), and `liftM` into that monad is exact
+(`isMonadHom_liftM`, `ExactWPMonad.of_isMonadHom`). For `OpSpec.toWPMonad Φ hΦ` the transformer of
+the call `FreeM.lift a` applies `Φ a` (`toWPMonad_wp`, `wpFold_lift`), so its interpretation is
+`liftM` of the spec. -/
+
+section UniversalProperty
+
+variable {Pred : Type v} {EPred : Type z} [Lean.Order.CompleteLattice Pred]
+  [Lean.Order.CompleteLattice EPred]
+
+/-- **Exact interpretations are `liftM` of their single calls.** Let the values of free programs
+lie in the universe of their answers. An interpretation of them is exact exactly when it interprets
+every program by `liftM` of one handler, which sends an operation `a` to the transformer of
+`FreeM.lift a`. -/
+theorem exactWPMonad_iff_trans_eq_liftM [WPMonad (FreeM P) Pred EPred] :
+    ExactWPMonad (FreeM P) Pred EPred ↔
+      ∀ {α : Type uB} (x : FreeM P α),
+        WP.trans x = x.liftM fun a => WP.trans (FreeM.lift (P := P) a) := by
+  refine ⟨fun _ α x => ?_, fun h => ExactWPMonad.of_isMonadHom ?_⟩
+  · calc WP.trans x = WP.trans (x.liftM FreeM.lift) := by rw [FreeM.liftM_lift_eq_self]
+      _ = x.liftM fun a => WP.trans (FreeM.lift (P := P) a) :=
+        ExactWPMonad.isMonadHom.map_pfunctorFreeMLiftM FreeM.lift x
+  · refine Cslib.IsMonadHom.mk' (fun a => ?_) fun x f => ?_
+    · rw [h, FreeM.liftM_pure]
+    · rw [h (x >>= f), h x, FreeM.liftM_bind]
+      congr 1
+      exact funext fun a => (h (f a)).symm
+
+end UniversalProperty
 
 section Soundness
 
@@ -133,7 +228,7 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
   induction x with
   | pure x =>
     rw [wpFold_pure, FreeM.liftM_pure]
-    exact WPMonad.pure_le_wp_pure x post Lean.Order.bot
+    exact WPMonad.le_wp_pure x post Lean.Order.bot
   | lift_bind a r ih =>
     change Φ a (fun b => wpFold Φ (r b) post) ≤
       wp (((FreeM.lift a).bind r).liftM s) post Lean.Order.bot
@@ -143,7 +238,7 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
       _ ≤ wp (s a) (fun b => wp ((r b).liftM s) post Lean.Order.bot) Lean.Order.bot :=
           WP.wp_monotone_post (x := s a) (eposts := Lean.Order.bot) fun b => ih b
       _ ≤ wp (s a >>= fun b => (r b).liftM s) post Lean.Order.bot :=
-          WPMonad.bind_le_wp_bind (s a) _ post Lean.Order.bot
+          WPMonad.wp_wp_le_wp_bind (s a) _ post Lean.Order.bot
 
 /-- **Exact per-operation specs give the semantic wp exactly**, over an exact core
 interpretation of the target. -/
@@ -182,11 +277,14 @@ theorem allOutputs_liftM_of_wpFold {Φ : OpSpec Q Prop} (s : Handler n Q)
     (x : FreeM Q α) (post : α → Prop) (hx : wpFold Φ x post) :
     AllOutputs post (x.liftM s) := by
   let := toWPMonadDemonic (m := n)
-  exact wpFold_le_wp_liftM (n := n) s (fun a k => h a k) x post hx
+  have hle := wpFold_le_wp_liftM (n := n) s (fun a k hk => by
+    rw [toWPMonadDemonic_wp]
+    exact h a k hk) x post hx
+  rwa [toWPMonadDemonic_wp] at hle
 
 /-- The demonic fold at the *canonical* spec already implies the interpreted guarantee, for
 every handler: a postcondition that holds at every typed response holds at every output of the
-handled operation, so the canonical spec is validated by the handler's type alone. The theorem
+handled operation. The handler's type alone therefore validates the canonical spec. The theorem
 says nothing about which responses the handler can produce. -/
 theorem allOutputs_liftM_of_allOutputs (s : Handler n Q)
     (x : FreeM Q α) (post : α → Prop) (hx : AllOutputs post x) :

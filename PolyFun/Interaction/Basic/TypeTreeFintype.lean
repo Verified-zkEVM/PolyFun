@@ -11,20 +11,26 @@ public import Mathlib.Data.Fintype.Basic
 public import PolyFun.Interaction.Basic.TypeTree
 
 /-!
-# Branching ornaments on interaction type trees
+# Finite and nonempty branching of interaction type trees
 
-`Interaction.TypeTree.Fintype tree` and `Interaction.TypeTree.Nonempty tree`
-are recursive typeclass-level ornaments asserting, respectively, that every
-move space in `tree` is finite or nonempty.
+`Interaction.TypeTree.Fintype tree` and `Interaction.TypeTree.Nonempty tree` say that every move
+space in `tree` is finite, or nonempty. Both are recursive typeclasses, which this file calls
+ornaments: each stores a witness for the move space at the root and an ornament for every
+continuation, and typeclass synthesis builds them for concrete trees.
 
-Keeping the properties separate follows `PFunctor.Fintype` and
-`OracleSpec.Fintype`: finiteness does not imply that a move is available.
-`TypeTree` has many layers of positions, so each ornament recurses into every
-subtree.
+The two properties are separate, as in `PFunctor.Fintype`: a finite move space may be empty.
+Because a `TypeTree` has a move space at every node, not only at the root, each ornament recurses
+into every subtree.
 
-Together, `TypeTree.Fintype tree` and `TypeTree.Nonempty tree` provide the
-assumptions needed by downstream uniform samplers. PolyFun itself remains
-independent of any probability monad.
+Together, `TypeTree.Fintype tree` and `TypeTree.Nonempty tree` give the assumptions that a
+uniform sampler over the tree needs. This file does not depend on any probability monad.
+
+## Main definitions
+
+* `Interaction.TypeTree.Fintype`: every move space of the tree is finite.
+* `Interaction.TypeTree.Nonempty`: every move space of the tree is nonempty.
+* `Interaction.TypeTree.Fintype.rootFintype`, `Interaction.TypeTree.Fintype.rest`: the witness at
+  the root and the ornaments of the continuations.
 -/
 
 public section
@@ -38,8 +44,7 @@ namespace Interaction
 The `.done` case holds vacuously. At a `.node X rest`, the ornament
 stores a `Fintype X` witness together with a per-branch ornament on every
 continuation `rest x`. Typeclass synthesis builds these structurally from
-concrete trees via the companion instances below, the same way
-`OracleSpec.Fintype` synthesizes from `PFunctor.Fintype`. -/
+concrete trees via the companion instances below. -/
 protected class inductive TypeTree.Fintype : TypeTree.{u} → Type (u + 1) where
   | done : TypeTree.Fintype TypeTree.done
   | node {X : Type u} (hFin : Fintype X)

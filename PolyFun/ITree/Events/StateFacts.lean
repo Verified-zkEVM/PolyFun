@@ -10,9 +10,17 @@ public import PolyFun.ITree.Bisim.Bind
 
 /-! # Laws for state interpretation
 
-Exact computation rules for `ITree.interpState` and `ITree.runState`.
-State operations take one silent step, ordinary ITree steps are preserved,
-and external events remain visible.
+This file proves exact computation rules for `ITree.interpState` and `ITree.runState`, defined
+in `PolyFun/ITree/Events/State.lean`. State operations take one silent step, ordinary silent steps
+are preserved, and external events remain visible.
+
+## Main statements
+
+* `ITree.interpState_pure`, `ITree.interpState_step`, `ITree.interpState_get`,
+  `ITree.interpState_put`, `ITree.interpState_query_external`: the computation rule for each kind
+  of node.
+* `ITree.interpState_bind`: state interpretation distributes over `bind`, threading the final
+  state of the first tree into the continuation.
 -/
 
 @[expose] public section
@@ -58,6 +66,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Answer a read with the current state and continue after one silent step. -/
 @[simp] theorem interpState_get (s : σ)
     (k : σ → ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
     interpState (query
@@ -74,6 +83,7 @@ attribute [local implicit_reducible] Sum.elim
   rw [ITree.shape'_ofShape]
   rfl
 
+/-- Run the continuation with the assigned state after one silent step. -/
 @[simp] theorem interpState_put (s s' : σ)
     (k : PUnit.{uσ + 1} →
       ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :

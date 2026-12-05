@@ -6,15 +6,34 @@ Authors: Quang Dao
 
 module
 
--- Product transports recurse through the existing append families.
+-- The product maps recurse through the append families of `PolyFun.PFunctor.Free.Path`.
 import all PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path
 
 /-!
 # Runtime append payloads
 
-Product transports preserve separate output families across a projection-indexed append.
-The identity projection theorem identifies runtime and shape paths at the identity lens.
+This file proves lemmas about appending runtime paths. The definitions live in
+`PolyFun.PFunctor.Free.Path`: `PFunctor.FreeM.PathAlong.append`, `PFunctor.FreeM.PathAlong.split`,
+`PFunctor.FreeM.PathAlong.packAppend` and the payload family `PFunctor.FreeM.PathAlong.LiftAppend`.
+The file gives their equations at `pure` and `liftBind`, and it splits and combines payloads of a
+product family across `LiftAppend`. At the identity lens, projecting a runtime path returns the
+path itself.
+
+## Main definitions
+
+- `PFunctor.FreeM.PathAlong.liftAppendProd`: split a lifted product into its two lifted
+  components.
+- `PFunctor.FreeM.PathAlong.liftAppendProdMk`: combine two lifted components into a lifted
+  product.
+
+## Main statements
+
+- `PFunctor.FreeM.projectPathAlong_id`: projecting a path along the identity lens returns it.
+- `PFunctor.FreeM.PathAlong.liftAppendProdMk_liftAppendProd`,
+  `PFunctor.FreeM.PathAlong.liftAppendProd_liftAppendProdMk`: the two maps are inverse.
+- `PFunctor.FreeM.PathAlong.liftAppendProd_packAppend`: splitting a packed product packs each
+  component.
 -/
 
 public section

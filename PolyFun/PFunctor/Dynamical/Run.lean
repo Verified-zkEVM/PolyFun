@@ -10,38 +10,54 @@ public import PolyFun.PFunctor.Dynamical.Safety
 /-!
 # Running dynamical systems
 
-The run semantics of dynamical systems: finite and infinite orbits of a general
-`p`-system, and the classical input-driven semantics of Moore machines
-(Niu–Spivak §4.1: a Moore machine consumes a sequence of inputs, threading the
-state through its transition function and observing an output at each visited
-state).
+This file gives the run semantics of dynamical systems: finite and infinite orbits of a general
+`p`-system, and the classical input-driven semantics of Moore machines. A Moore machine consumes
+a sequence of inputs, threads the state through its transition function and observes an output
+at each visited state (Niu–Spivak [NS24], §4.1). An orbit records how a state evolves when one
+direction is chosen at each step. `PolyFun/PFunctor/Dynamical/Refinement.lean` translates runs
+of an implementation into runs of a specification.
 
-For a general `p`-system:
+## Main definitions
 
-* `DynSystem.Prefix` — a finite orbit: a chosen direction at each visited
-  state, with `Prefix.last` reading off the final state visited.
-* `DynSystem.Prefix.append` — join an orbit with an orbit from its last state.
-* `DynSystem.ReachableIn` — `n`-step reachability: some length-`n` finite
-  orbit connects the two states; `ReachableIn.add` composes it and
-  `ReachableIn.split` cuts it.
-* `DynSystem.Run` — an infinite orbit: the state at each time, the direction
-  chosen there, and the proof that states follow the transition; with
-  `Run.take` truncating to a `Prefix` and `Run.eventsUpTo` / `Run.ticketsUpTo`
-  reading off labels along the way.
-* `DynSystem.Run.RelUpTo` / `DynSystem.Run.Rel` — step-by-step matching of two
-  runs by a `StepRel`.
+* `PFunctor.DynSystem.Prefix`: a finite orbit with one chosen direction per step.
+  `Prefix.last` gives the final state. `Prefix.append` joins a prefix to one from its final state.
+* `PFunctor.DynSystem.ReachableIn`: `n`-step reachability, meaning some length-`n` finite orbit
+  connects the two states. `ReachableIn.add` composes it and `ReachableIn.split` cuts it.
+* `PFunctor.DynSystem.Run`: an infinite orbit, given by the state at each time, the direction
+  chosen there and the proof that the states follow the transition. `Run.take` truncates it to
+  a `Prefix`. `Run.eventsUpTo` and `Run.ticketsUpTo` read off events and tickets using the
+  corresponding maps from `PolyFun/PFunctor/Dynamical/Safety.lean`.
+* `PFunctor.DynSystem.Run.RelUpTo`: step-by-step matching of the first `n` steps of two runs
+  by a `StepRel`.
+* `PFunctor.DynSystem.Run.Rel`: step-by-step matching of two runs at every finite length.
+* `PFunctor.MooreMachine.run`: the final state after folding `MooreMachine.transition` over a
+  list of inputs.
+* `PFunctor.MooreMachine.trace`: the list of outputs observed along the way. As in the classical
+  Moore semantics, it has one more output than inputs and includes the initial output.
+* `PFunctor.MooreMachine.outputOn`: the final output after consuming a word.
+* `PFunctor.MooreMachine.stateStream`: the state at each time when the machine is driven by an
+  infinite input stream.
+* `PFunctor.DeterministicAutomaton.Accepts`: language membership for a Boolean automaton.
+* `PFunctor.HaltingAutomaton.acceptsFrom`, `PFunctor.HaltingAutomaton.Accepts`: acceptance by a
+  halting automaton, which reaches its first accept state exactly at the end of the word.
+* `PFunctor.MooreMachine.streamRun`, `PFunctor.Closed.iterateRun`: the input-stream and
+  closed-system orbits as generic `Run`s.
 
-For Moore machines and closed systems:
+## Main statements
 
-* `MooreMachine.run` — the final state after folding `MooreMachine.transition` over
-  a list of inputs.
-* `MooreMachine.trace` — the list of outputs observed along the way (classical
-  Moore semantics: one more output than inputs, including the initial output).
-* `MooreMachine.outputOn` — the final output after consuming a word.
-* `DeterministicAutomaton.Accepts` — language membership for a Boolean automaton.
-* `MooreMachine.streamRun` / `Closed.iterateRun` — the input-stream and
-  closed-system orbits as generic `Run`s, with `state_eq_stateStream` /
-  `state_eq_iterate` identifying every generic run with them.
+* `PFunctor.MooreMachine.state_eq_stateStream`: at each time, the state of a Moore run agrees
+  with the stream driven by the run's initial state and directions.
+* `PFunctor.Closed.state_eq_iterate`: at time `n`, the state of a closed run is the `n`-th
+  iterate of its initial state.
+* `PFunctor.MooreMachine.trace_memoryless`: a memoryless machine outputs its initial state and then
+  the function's value at each input.
+* `PFunctor.MooreMachine.accepts_toHalting_iff`: the halting automaton of a Moore machine accepts a
+  word exactly when its run outputs `true` at the end of the word and `false` before.
+* `PFunctor.DynSystem.reachableIn_ofGraph_one_iff`: one step of a graph system follows one edge.
+
+## References
+
+Niu–Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -150,7 +166,7 @@ end Prefix
 /-! ## Reachability -/
 
 /-- `ReachableIn s n st st'`: the state `st'` is reachable from `st` in exactly
-`n` steps of the system `s` under some choice of directions — some length-`n`
+`n` steps of the system `s` under some choice of directions: some length-`n`
 finite orbit from `st` ends at `st'`. -/
 def ReachableIn (s : DynSystem S p) (n : ℕ) (st st' : S) : Prop :=
   ∃ pre : Prefix s st n, pre.last = st'
@@ -384,7 +400,7 @@ theorem run_append (m : MooreMachine S O I) (st : S) (is js : List I) :
 
 /-! ## Streams
 
-The behaviour of a Moore machine driven by an infinite stream of inputs
+The behavior of a Moore machine driven by an infinite stream of inputs
 `ins : ℕ → I`: the state visited at each time, the output observed there, and the
 identification with the finite `run` on every prefix. -/
 
@@ -410,6 +426,28 @@ theorem stateStream_eq_run (m : MooreMachine S O I) (st : S) (ins : ℕ → I) (
     m.stateStream st ins n = m.run st ((List.range n).map ins) := by
   induction n <;> simp_all [List.range_succ, run_append]
 
+/-! ### Memoryless machines -/
+
+/-- Started at `o`, the memoryless machine of `f` outputs `o` and then `f` of each input in turn
+(Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem trace_memoryless (f : I → O) (o : O) (is : List I) :
+    (memoryless f).trace o is = o :: is.map f := by
+  induction is generalizing o with
+  | nil => rfl
+  | cons i is ih => exact congrArg (o :: ·) (ih (f i))
+
+/-- After a word ending in `i`, the memoryless machine of `f` is in the state `f i`, whatever the
+earlier inputs and the initial state (Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem run_memoryless_append_singleton (f : I → O) (o : O) (is : List I) (i : I) :
+    (memoryless f).run o (is ++ [i]) = f i := by
+  rw [run_append]
+  rfl
+
+/-- Along an input stream, the memoryless machine of `f` outputs at time `n + 1` the value of `f`
+at the input of time `n` (Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem outputStream_memoryless_succ (f : I → O) (o : O) (ins : ℕ → I) (n : ℕ) :
+    (memoryless f).outputStream o ins (n + 1) = f (ins n) := rfl
+
 end MooreMachine
 
 namespace DeterministicAutomaton
@@ -420,17 +458,129 @@ variable {I : Type uI}
 def Accepts (a : DeterministicAutomaton Bool I) (w : List I) : Prop :=
   a.toMooreMachine.outputOn a.start w = true
 
+/-- Acceptance is decidable: it compares the final output with `true`. -/
 instance (a : DeterministicAutomaton Bool I) (w : List I) : Decidable (a.Accepts w) :=
   inferInstanceAs (Decidable (_ = true))
 
 end DeterministicAutomaton
 
+/-! ## Acceptance of halting automata -/
+
+namespace HaltingAutomaton
+
+variable {S : Type u} {A : Type uI}
+
+/-- Whether a halting automaton accepts a word from the state `st`. The word is read letter by
+letter through reject states, and an accept state is reached exactly at its end. A word that
+reaches an accept state earlier is rejected, because the automaton halts there. -/
+def acceptsFrom (h : HaltingAutomaton S A) : S → List A → Bool
+  | st, [] => (h.expose st).isRight
+  | st, a :: w => match h.out st with
+    | ⟨Sum.inl _, k⟩ => h.acceptsFrom (k a) w
+    | ⟨Sum.inr _, _⟩ => false
+
+/-- A halting automaton started at `start` accepts the word `w` (Niu–Spivak, Example 4.21
+(pp. 91–92)): the states visited along `w` reject before its end and accept at its end. -/
+def Accepts (h : HaltingAutomaton S A) (start : S) (w : List A) : Prop :=
+  h.acceptsFrom start w = true
+
+/-- Acceptance is decidable: it compares `acceptsFrom` with `true`. -/
+instance (h : HaltingAutomaton S A) (start : S) (w : List A) : Decidable (h.Accepts start w) :=
+  inferInstanceAs (Decidable (_ = true))
+
+end HaltingAutomaton
+
+namespace MooreMachine
+
+variable {S : Type u} {A : Type uI}
+
+/-- On the empty word, the halting automaton of `m` accepts from `s` exactly when `s` has output
+`true`. -/
+theorem acceptsFrom_toHalting_nil (m : MooreMachine S Bool A) (s : S) :
+    m.toHalting.acceptsFrom s [] = m.output s := by
+  rw [HaltingAutomaton.acceptsFrom]
+  dsimp only [toHalting, DynSystem.expose_mk']
+  cases m.output s <;> rfl
+
+/-- On a word `a :: w`, the halting automaton of `m` accepts from `s` exactly when `s` has output
+`false` and it accepts `w` from the successor of `s` along `a`. -/
+theorem acceptsFrom_toHalting_cons (m : MooreMachine S Bool A) (s : S) (a : A) (w : List A) :
+    m.toHalting.acceptsFrom s (a :: w) =
+      (!m.output s && m.toHalting.acceptsFrom (m.transition s a) w) := by
+  rw [HaltingAutomaton.acceptsFrom]
+  dsimp only [DynSystem.out, toHalting, DynSystem.expose_mk', DynSystem.update_mk']
+  cases m.output s <;> rfl
+
+/-- The halting automaton of `m` accepts `w` from `s` exactly when `w` ends at an output `true`
+and every proper prefix of `w` ends at an output `false` (Niu–Spivak, Example 4.21 (pp. 91–92)):
+the end of `w` is the first accept state of the run. -/
+theorem accepts_toHalting_iff (m : MooreMachine S Bool A) (s : S) (w : List A) :
+    m.toHalting.Accepts s w ↔
+      m.outputOn s w = true ∧ ∀ k < w.length, m.outputOn s (w.take k) = false := by
+  induction w generalizing s with
+  | nil => simp [HaltingAutomaton.Accepts, acceptsFrom_toHalting_nil, outputOn]
+  | cons a w ih =>
+    have hacc : m.toHalting.Accepts s (a :: w) ↔
+        m.output s = false ∧ m.toHalting.Accepts (m.transition s a) w := by
+      unfold HaltingAutomaton.Accepts
+      rw [acceptsFrom_toHalting_cons]
+      cases m.output s <;> simp
+    have hpre : (∀ k < (a :: w).length, m.outputOn s ((a :: w).take k) = false) ↔
+        m.output s = false ∧ ∀ k < w.length, m.outputOn (m.transition s a) (w.take k) = false := by
+      constructor
+      · intro hk
+        exact ⟨hk 0 (Nat.succ_pos _), fun k hk' => hk (k + 1) (Nat.succ_lt_succ hk')⟩
+      · rintro ⟨h0, hk⟩ k hk'
+        cases k with
+        | zero => exact h0
+        | succ k => exact hk k (Nat.lt_of_succ_lt_succ hk')
+    rw [hacc, hpre, ih]
+    exact and_left_comm
+
+end MooreMachine
+
+namespace DeterministicAutomaton
+
+variable {I : Type uI}
+
+/-- A Boolean deterministic automaton, read as a halting automaton from its start state, accepts
+exactly the words that it accepts and none of whose proper prefixes it accepts (Niu–Spivak,
+Example 4.21 (pp. 91–92)). -/
+theorem accepts_toHalting_iff (a : DeterministicAutomaton.{u} Bool I) (w : List I) :
+    a.toMooreMachine.toHalting.Accepts a.start w ↔
+      a.Accepts w ∧ ∀ k < w.length, ¬ a.Accepts (w.take k) := by
+  rw [MooreMachine.accepts_toHalting_iff]
+  simp only [Accepts, Bool.not_eq_true]
+
+end DeterministicAutomaton
+
+/-! ## Graph systems -/
+
+namespace DynSystem
+
+variable {V : Type uA} {E : Type uB}
+
+/-- In the system of a graph, a vertex `w` is reachable from `u` in one step exactly when some
+edge has source `u` and target `w` (Niu–Spivak, Example 4.26 (p. 93)). -/
+theorem reachableIn_ofGraph_one_iff (src tgt : E → V) (u w : V) :
+    (ofGraph src tgt).ReachableIn 1 u w ↔ ∃ e, src e = u ∧ tgt e = w := by
+  constructor
+  · rintro ⟨pre, hlast⟩
+    cases pre with
+    | step d tail =>
+      cases tail
+      exact ⟨Subtype.val d, Subtype.property d, hlast⟩
+  · rintro ⟨e, rfl, rfl⟩
+    exact ReachableIn.step (⟨e, rfl⟩ : {e' : E // src e' = src e}) (ReachableIn.refl _ _)
+
+end DynSystem
+
 /-! ## Input streams and iterates as generic runs
 
-A Moore machine's directions are the constant input set, so an input stream *is*
-a choice of direction at each time; a closed system's directions are trivial, so
-it has exactly one run from each state. The identifications below express the
-`stateStream` / `iterate` semantics as the generic `DynSystem.Run` orbits. -/
+The directions of a Moore machine are the constant input set, and an input stream is therefore
+a choice of direction at each time. A closed system has trivial directions and exactly one run
+from each state. The identifications below express the `stateStream` and `iterate` semantics
+as generic `DynSystem.Run` orbits. -/
 
 namespace MooreMachine
 
@@ -447,8 +597,9 @@ def streamRun (m : MooreMachine S O I) (st : S) (ins : ℕ → I) : DynSystem.Ru
 @[simp] theorem streamRun_dir (m : MooreMachine S O I) (st : S) (ins : ℕ → I) :
     (m.streamRun st ins).dir = ins := rfl
 
-/-- Every generic run of a Moore machine is the input-stream-driven state stream
-from its initial state: runs of Moore machines are exactly `streamRun`s. -/
+/-- The state at time `n` of a generic Moore run equals the state at time `n` of
+`MooreMachine.streamRun` with the same initial state and directions. Together with
+`MooreMachine.streamRun_dir`, this shows that the entire run equals that `streamRun`. -/
 theorem state_eq_stateStream (m : MooreMachine S O I) (run : DynSystem.Run m) (n : ℕ) :
     run.state n = m.stateStream run.initial run.dir n := by
   induction n with
@@ -469,8 +620,8 @@ def iterateRun (s : Closed S) (st : S) : DynSystem.Run s :=
 @[simp] theorem iterateRun_state (s : Closed S) (st : S) :
     (s.iterateRun st).state = s.iterate st := rfl
 
-/-- Every generic run of a closed system is the `iterate` of its initial state:
-closed systems run autonomously, so their runs are unique. -/
+/-- Every generic run of a closed system is the `iterate` of its initial state.
+Closed systems run autonomously, and their runs are therefore unique. -/
 theorem state_eq_iterate (s : Closed S) (run : DynSystem.Run s) (n : ℕ) :
     run.state n = s.iterate run.initial n := by
   induction n with

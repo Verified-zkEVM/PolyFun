@@ -7,30 +7,35 @@ module
 
 public import PolyFun.ITree.Basic
 
-/-! # Standard ITree combinators
+/-! # Standard interaction-tree combinators
 
-Definitions of the standard interaction-tree combinators that depend only on
-`bind`, `iter`, the smart constructors, and `ITree.corec`. These are the Lean
-analogues of Rocq's `Core/ITreeDefinition.v` `spin`, `forever`, `burn` and the
-helpers in `Core/KTree.v` (`map`, `cat`, `ignore`).
+This file defines the standard combinators on interaction trees: a tree that never returns,
+mapping over the results, Kleisli composition, discarding the result, repeating a tree forever
+and stripping a bounded number of silent steps. They depend only on `ITree.bind`, `ITree.iter`,
+the constructors and `ITree.corec`, from `PolyFun/ITree/Basic.lean`. They are the Lean analogues
+of `spin`, `forever`, `burn`, `map`, `cat` and `ignore` in Rocq's `Core/ITreeDefinition.v`.
 
-The list of definitions and their Rocq counterparts:
+## Main definitions
 
-| Rocq            | Lean              |
-| --------------- | ----------------- |
-| `spin`          | `ITree.diverge`   |
-| `forever t`     | `ITree.forever`   |
-| `ITree.map f t` | `ITree.map`       |
-| `ITree.cat f g` | `ITree.cat`       |
-| `ITree.ignore`  | `ITree.ignore`    |
-| `burn n t`      | `ITree.take`      |
+* `ITree.diverge`: the tree of infinitely many silent steps, which never returns (Rocq `spin`).
+* `ITree.map`: applies a function to every leaf value (Rocq `ITree.map`).
+* `ITree.cat`: Kleisli composition, `cat f g a = f a >>= g` (Rocq `ITree.cat`).
+* `ITree.ignore` returns unit in place of each leaf value (Rocq `ITree.ignore`).
+* `ITree.forever` starts the tree again after each return and discards the return value
+  (Rocq `ITree.forever`).
+* `ITree.take`: strips up to `n` silent steps from the head of a tree (Rocq `burn`).
 
-The named `map`, `cat`, and `forever` operations allow their source and target
-types to live in different universes. The `Functor` and `Applicative` instances
-on `ITree F` are derived from the `Monad` instance in `PolyFun.ITree.Basic` and
-therefore use one value universe at a time. We record the corresponding `simp`
-lemma `Functor.map = ITree.map` on that homogeneous fragment so that `simp` can
-normalise occurrences of `(· <$> ·)` to `ITree.map`.
+## Main statements
+
+* `ITree.map_eq_functor_map`: `f <$> t = ITree.map f t`, as a `simp` lemma.
+
+## Implementation notes
+
+The named `ITree.map`, `ITree.cat` and `ITree.forever` allow their source and target types to
+live in different universes. The `Functor` and `Applicative` instances on `ITree F` come from the
+`Monad` instance in `PolyFun.ITree.Basic` and therefore use one value universe at a time. On that
+homogeneous fragment, the `simp` lemma `ITree.map_eq_functor_map` normalizes `(· <$> ·)` to
+`ITree.map`.
 -/
 
 @[expose] public section
@@ -118,7 +123,7 @@ def take : Nat → ITree F α → ITree F α
 The `Functor (ITree F)` instance is derived from `Monad (ITree F)` (defined
 in `PolyFun.ITree.Basic`) and computes `Functor.map f t` as
 `t >>= (pure ∘ f)`, which is definitionally `ITree.map f t`. We expose this as
-a `simp` lemma so that ordinary `(· <$> ·)` notation is normalised to
+a `simp` lemma so that ordinary `(· <$> ·)` notation is normalized to
 `ITree.map`. -/
 
 @[simp] theorem map_eq_functor_map {α β : Type u} (f : α → β) (t : ITree F α) :

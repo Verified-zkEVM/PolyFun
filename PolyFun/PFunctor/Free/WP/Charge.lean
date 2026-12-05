@@ -14,48 +14,53 @@ public import Mathlib.Data.ENat.Lattice
 
 `OpSpec.charge c` (`PolyFun.PFunctor.Free.Cost.Value`) reads a call at `a` as costing `c a`,
 followed by its worst continuation: `c a + ⨆ b, k b`. Its fold `wpFold (OpSpec.charge c) x post`
-is the worst-case charge-to-go of `x` (`FreeM.costWith`), where `post` gives the cost of each
-leaf. This module states its `ℕ∞` laws in fold form and connects roll budgets to core triples.
-
-* `isRollBound_iff_wpFold_charge`: subtractive per-position budgets
-  (`IsRollBound x n (fun a b => c a ≤ b) (fun a b => b - c a)`) are exactly upper bounds on the
-  charge fold in `ℕ∞`, with no progress condition. `isTotalRollBound_iff_wpFold_charge` is the
-  unit-charge case.
-* `wpFold_charge_liftM_le`: a program simulated through a handler costs at most the program with
-  each call charged its handler's worst case (`handlerCost`). This is `wpFold_liftM` for the
-  charge reading, with `wpFold_charge_le` splitting off the continuation.
-* `triple_liftM_of_isRollBound`: a roll budget as a core triple. If a call at `a` admitted at
-  budget `b` turns rank `Φ b` into rank `Φ (cost a b)`, then any program within budget `b` maps
-  rank `Φ b` to the final assertion. The budget sits in the precondition rather than under a
-  supremum, which is the shape `vcgen` decomposes call by call; with a rank family carrying a
-  bad-event indicator plus the remaining budget, it is the union bound over the calls.
-  `triple_liftM_ranked` is the subtractive natural-number budget (a call at `a` consumes `c a`)
-  and `triple_liftM_ranked_total` the unit-charge one.
-* `triple_liftM_of_isChargeBound`: the same over a charge bound in any cost type, with ranks
-  indexed by the amount spent.
-* `triple_liftM_invariant`: the unranked case, in which every call preserves one assertion.
-* `wpFold_chargeUnder_liftBind_le_iff`, `wpFold_chargeUnder_liftBind_const`,
-  `wpFold_chargeUnder_liftBind_const_add`: the fold of `OpSpec.chargeUnder c allows` at a call,
-  at a general postcondition; `isRollBound_iff_wpFold_chargeUnder_true` is the case of every
-  answer allowed.
-* `wpFold_chargeUnder_pure_le`, `wpFold_chargeUnder_liftBind_le`,
-  `wpFold_chargeUnder_bind_le_add`, `wpFold_ite_le_max_enat`, `wpFold_dite_le_max_enat`: the
-  clauses of a fold rule whose bounds are natural numbers cast to `ℕ∞`.
-* `wpFold_demonicUnder_liftBind_const`: a call whose continuation ignores the answer keeps the
-  leaf invariant of the continuation.
-* `wpFold_charge_eq_chargeUnder_true`: the worst-case charge fold is the fold of `chargeUnder`
-  with every answer allowed.
-* `wpFold_chargeUnder_pi_apply`, `wpFold_chargeUnder_pi_le_iff`,
-  `wpFold_chargeUnder_price_le_sum`, `wpFold_chargeUnder_price_le`: vector charges fold
-  componentwise, and a price turns a vector bound into a scalar one.
-* `OpSpec.chargeUnder_eq`, `OpSpec.demonicUnder_eq`, `wpFold_chargeUnder_eq_restrict`: the
-  readings over allowed answers are the readings of the restriction `P.restrict allows`.
+is the worst-case cost of `x` when each leaf `r` costs `post r` in addition to the calls on the
+way to it (`FreeM.costWith`). This module states the `ℕ∞` laws of this fold and connects roll
+budgets to core triples.
 
 Under the upper-bound reading `(OpSpec.charge c).toUpperWPMonad (OpSpec.charge_mono c)`, a triple
-`⦃ toDual t ⦄ x ⦃ post ⦄` states that the charge-to-go of `x` is at most `t`.
+`⦃ toDual t ⦄ x ⦃ post ⦄` states that this worst-case cost of `x` is at most `t`.
 `PolyFun.PFunctor.Free.Do` registers the operation rule `Spec.lift_upper`. It decomposes one call:
 the continuation stays under the supremum, and rewriting with `OpSpec.toUpperWPMonad_wp` returns
 the remaining condition to the fold.
+
+The file also states the fold of `OpSpec.chargeUnder c allows` at a call
+(`wpFold_chargeUnder_liftBind_le_iff`, `wpFold_chargeUnder_liftBind_const`,
+`wpFold_chargeUnder_liftBind_const_add`). It gives the clauses of a fold rule whose bounds are
+natural numbers cast to `ℕ∞` (`wpFold_chargeUnder_pure_le`, `wpFold_chargeUnder_liftBind_le`,
+`wpFold_chargeUnder_bind_le_add`, `wpFold_ite_le_max_enat`, `wpFold_dite_le_max_enat`). A call
+whose continuation ignores the answer keeps the leaf invariant of the continuation
+(`wpFold_demonicUnder_liftBind_const`). `isRollBound_iff_wpFold_chargeUnder_true` and
+`wpFold_charge_eq_chargeUnder_true` are the case of every answer allowed.
+
+## Main statements
+
+* `PFunctor.FreeM.isRollBound_iff_wpFold_charge`: subtractive per-position budgets
+  (`IsRollBound x n (fun a b => c a ≤ b) (fun a b => b - c a)`) are exactly upper bounds on the
+  charge fold in `ℕ∞`, with zero leaf cost and no progress condition.
+* `PFunctor.FreeM.isTotalRollBound_iff_wpFold_charge`: the case of unit charge at every call.
+* `PFunctor.FreeM.wpFold_charge_liftM_le`: a program simulated through a handler costs at most
+  the program with each call charged its handler's worst case (`handlerCost`). This is
+  `wpFold_liftM` for the charge reading, with `wpFold_charge_le` splitting off the continuation.
+* `PFunctor.FreeM.triple_liftM_of_isRollBound`: a roll budget as a core triple. If a call at `a`
+  admitted at budget `b` turns rank `Φ b` into rank `Φ (cost a b)`, and every rank implies the
+  final assertion, then any program within budget `b` maps rank `Φ b` to the final assertion. The
+  budget sits in the precondition rather than under a supremum, which is the shape `vcgen`
+  decomposes call by call. With a rank family carrying a bad-event indicator plus the remaining
+  budget, it is the union bound over the calls. `triple_liftM_ranked` is the subtractive
+  natural-number budget (a call at `a` consumes
+  `c a`) and `triple_liftM_ranked_total` the unit-charge one.
+* `PFunctor.FreeM.triple_liftM_of_isChargeBound`: the same over a charge bound in any cost type,
+  with ranks indexed by the amount spent. Here only ranks within the bound must imply the final
+  assertion.
+* `PFunctor.FreeM.triple_liftM_invariant`: the unranked case, in which every call preserves one
+  assertion.
+* `PFunctor.FreeM.wpFold_chargeUnder_pi_apply`, `PFunctor.FreeM.wpFold_chargeUnder_pi_le_iff`,
+  `PFunctor.FreeM.wpFold_chargeUnder_price_le_sum`, `PFunctor.FreeM.wpFold_chargeUnder_price_le`:
+  vector charges fold componentwise, and a price turns a vector bound into a scalar one.
+* `PFunctor.OpSpec.chargeUnder_eq`, `PFunctor.OpSpec.demonicUnder_eq`,
+  `PFunctor.FreeM.wpFold_chargeUnder_eq_restrict`: the readings over allowed answers are the
+  readings of the restriction `P.restrict allows`.
 -/
 
 @[expose] public section
@@ -87,8 +92,8 @@ theorem isTotalRollBound_iff_wpFold_charge (x : FreeM P α) (n : ℕ) :
 
 /-! ## Simulation overhead -/
 
-/-- The charge fold splits off the continuation: the charge-to-go is at most the program's own
-charge plus the worst continuation value. This is `costWith_le_cost_add` in `ℕ∞`. -/
+/-- The fold with leaf costs `k` is at most the fold with zero leaf costs plus the supremum of
+`k` over the entire result type. This is `costWith_le_cost_add` in `ℕ∞`. -/
 theorem wpFold_charge_le {Q : PFunctor.{uA₂, uB₂}} (c : Q.A → ℕ∞) {β : Type v} (y : FreeM Q β)
     (k : β → ℕ∞) :
     wpFold (OpSpec.charge c) y k ≤ wpFold (OpSpec.charge c) y (fun _ => 0) + ⨆ b, k b :=

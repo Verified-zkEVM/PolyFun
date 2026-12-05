@@ -12,10 +12,37 @@ public import PolyFun.Interaction.Basic.Shape
 /-!
 # Whole-tree strategies over interaction syntax
 
-This file turns local syntax into whole-tree strategy families. It sits after
-`SyntaxOver` and `ShapeOver`: syntax describes one node, shape adds local
-continuation reindexing, and `StrategyOver` recursively interprets that syntax
-over an entire `FreeM` tree.
+A strategy for one agent tells the agent what to do at every node of a protocol tree.
+`Interaction.StrategyOver syn agent spec ctxs Out` is the strategy that local syntax `syn` induces
+on a whole tree `spec` decorated by node data `ctxs`. At a leaf it is a value of the output family
+`Out`. At a node it is the local node object that `syn` gives, whose continuations are again
+strategies for the branches the lens selects. Local syntax (`Interaction.SyntaxOver`) describes one
+node, a shape (`Interaction.ShapeOver`) adds a map on continuations, and `StrategyOver` interprets
+the syntax over a whole `FreeM` tree.
+
+Strategies are mapped by local translations of node objects (`Interaction.StrategyOver.Hom`), also
+when the node data changes (`Interaction.StrategyOver.ContextHom`). For a shape, the continuation
+map lifts to a map of leaf outputs through a whole strategy (`Interaction.ShapeOver.mapOutput`).
+
+## Main definitions
+
+* `Interaction.StrategyOver`: the whole-tree strategy induced by local syntax.
+* `Interaction.StrategyOver.Hom`, `Interaction.StrategyOver.map`: a local translation between two
+  syntaxes, and the map of whole strategies it induces, which also maps the leaf outputs.
+* `Interaction.StrategyOver.ContextHom`, `Interaction.StrategyOver.mapContext`: the same, while
+  the node data changes along a map.
+* `Interaction.StrategyOver.ShapeContextHom`: a context-changing translation between shapes that
+  commutes with continuation maps.
+* `Interaction.ShapeOver.mapOutput`: map the leaf outputs through a whole strategy of a shape.
+
+## Main statements
+
+* `Interaction.StrategyOver.forAgent`: the strategies of the syntax restricted to one agent are
+  that agent's strategies of the original syntax.
+* `Interaction.StrategyOver.comap`: the strategies of reindexed syntax are the strategies of the
+  original syntax on the mapped decoration.
+* `Interaction.StrategyOver.mapContext_mapOutput`: a shape context homomorphism, which respects
+  local continuation maps, gives a strategy map that commutes with output maps.
 -/
 
 public section
@@ -234,7 +261,7 @@ Map leaf outputs through a whole lens-executed strategy.
 
 This is the recursive global form of the local `ShapeOver.map` field. The
 runtime path index is `PathAlong l spec`, so it applies equally to plain type trees
-and to control trees such as `Oracle.TypeTree` executed through a lens.
+and to control trees over any polynomial `P` executed through a lens.
 -/
 @[implicit_reducible]
 def mapOutput

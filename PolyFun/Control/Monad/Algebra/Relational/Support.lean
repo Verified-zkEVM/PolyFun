@@ -11,17 +11,38 @@ public import PolyFun.Control.Monad.Support.WP
 /-!
 # Relational weakest preconditions from exact support
 
-This file supplies two concrete `Prop`-valued relational monad algebras for monads with
-exact support:
+For two lawful monads with exact support, this file defines two `Prop`-valued relational monad
+algebras that read a pair of programs through their sets of possible outputs:
 
 * the **demonic** algebra requires the postcondition for every pair of possible outputs;
 * the **angelic** algebra requires it for some pair of possible outputs.
 
-Both observations satisfy strict bind and are anchored to the matching unary support readings
-(`toWPMonadDemonic`, `toWPMonadAngelic`). The definitions are deliberately named rather than
-global instances because the demonic and angelic interpretations have the same instance head,
-and because other relational semantics (for example couplings) may be appropriate for the same
-monads.
+Both algebras satisfy `MAlgRelOrdered.StrictBind`, and both are `MAlgRelOrdered.Anchored` to the
+matching unary support readings `MonadAttach.toWPMonadDemonic` and
+`MonadAttach.toWPMonadAngelic`, defined in `PolyFun/Control/Monad/Support/WP.lean`.
+
+## Main definitions
+
+- `MonadAttach.mAlgRelOrderedPropDemonic`: the demonic relational support algebra.
+- `MonadAttach.mAlgRelOrderedPropAngelic`: the angelic relational support algebra.
+
+## Main statements
+
+- `MonadAttach.relWP_demonic_iff_forall_support`,
+  `MonadAttach.relWP_angelic_iff_exists_support`: the two relational weakest preconditions in
+  terms of `MonadAttach.support`.
+- `MonadAttach.strictBind_mAlgRelOrderedPropDemonic`,
+  `MonadAttach.strictBind_mAlgRelOrderedPropAngelic`: exact support makes each bind law an
+  equality.
+- `MonadAttach.anchored_mAlgRelOrderedPropDemonic`,
+  `MonadAttach.anchored_mAlgRelOrderedPropAngelic`: each algebra is anchored to the matching
+  unary reading.
+
+## Implementation notes
+
+The algebras are named definitions, not global instances. The demonic and angelic algebras have
+the same instance head, and other relational semantics, such as couplings, may suit the same
+monads. Install one with `attribute [local instance]`, together with the matching unary reading.
 -/
 
 @[expose] public section
@@ -95,10 +116,12 @@ theorem anchored_mAlgRelOrderedPropDemonic : Anchored m₁ m₂ Prop := by
   refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
   · intro α β a y post
     apply propext
+    rw [toWPMonadDemonic_wp]
     change AllOutputs (fun a' => AllOutputs (post a') y) (pure a : m₁ α) ↔ AllOutputs (post a) y
     rw [allOutputs_pure]
   · intro α β x b post
     apply propext
+    rw [toWPMonadDemonic_wp]
     change AllOutputs (fun a => AllOutputs (post a) (pure b : m₂ β)) x ↔
       AllOutputs (fun a => post a b) x
     apply allOutputs_congr
@@ -137,10 +160,12 @@ theorem anchored_mAlgRelOrderedPropAngelic : Anchored m₁ m₂ Prop := by
   refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
   · intro α β a y post
     apply propext
+    rw [toWPMonadAngelic_wp]
     change SomeOutput (fun a' => SomeOutput (post a') y) (pure a : m₁ α) ↔ SomeOutput (post a) y
     rw [someOutput_pure]
   · intro α β x b post
     apply propext
+    rw [toWPMonadAngelic_wp]
     change SomeOutput (fun a => SomeOutput (post a) (pure b : m₂ β)) x ↔
       SomeOutput (fun a => post a b) x
     apply someOutput_congr

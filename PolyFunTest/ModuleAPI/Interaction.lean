@@ -6,8 +6,11 @@ Authors: Devon Tuma
 
 module
 
+import PolyFun.Interaction.Basic.Interaction
 import PolyFun.Interaction.Basic.Sampler
+import PolyFun.Interaction.Concurrent.Control
 import PolyFun.Interaction.Concurrent.Fairness
+import PolyFun.Interaction.Multiparty.BroadcastExecution
 import PolyFun.Interaction.Multiparty.Observation
 import PolyFun.Interaction.Open.OpenProcess
 import PolyFun.Interaction.Open.OpenProcessInterleave
@@ -31,7 +34,7 @@ ordinary imports. They mirror downstream uses that otherwise tend to reach for
 
 @[expose] public section
 
-universe u v w w'
+universe u v w w' a t
 
 namespace PolyFunTest.ModuleAPI.Interaction
 
@@ -47,6 +50,117 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       let path ← TypeTree.samplePath (rest x) (samplerRest x)
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
+
+/-- A deterministic sampler plays its move at a node and continues below it. -/
+example {X : Type u} (rest : X → TypeTree.{u}) (x : X)
+    (samplerRest : ∀ x, TypeTree.Sampler Id (rest x)) :
+    Id.run (TypeTree.samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
+      ⟨x, Id.run (TypeTree.samplePath (rest x) (samplerRest x))⟩ :=
+  TypeTree.samplePath_id_node rest x samplerRest
+
+/-! ## Generic runner equations -/
+
+/-- A finished protocol runs to the empty path and collects every agent's output. -/
+example {m : Type u → Type u} [Monad m] {Agent : Type u} {Γ : TypeTree.Node.Context.{u, w}}
+    {syn : SyntaxOver (PFunctor.Lens.id TypeTree.basePFunctor) Agent Γ}
+    (I : InteractionOver (PFunctor.Lens.id TypeTree.basePFunctor) Agent Γ syn m)
+    (ctxs : PFunctor.FreeM.Displayed.Decoration Γ TypeTree.done)
+    (profile : (agent : Agent) →
+      StrategyOver syn agent TypeTree.done ctxs fun _ => PUnit.{u + 1}) :
+    InteractionOver.run ctxs profile (fun _ _ => PUnit.unit) I = pure ⟨⟨⟩, PUnit.unit⟩ :=
+  InteractionOver.run_pure _ ctxs profile _ I
+
+/-- At a node, the runner applies the one-step law and continues below the chosen direction. -/
+example {P Q : PFunctor.{u, v}} {l : PFunctor.Lens P Q} {Agent : Type a} {Γ : P.A → Type w'}
+    {syn : SyntaxOver l Agent Γ} {α : Type t}
+    {m : Type (max v a w) → Type (max v a w)} [Monad m] (I : InteractionOver l Agent Γ syn m)
+    {pos : P.A} {rest : P.B pos → PFunctor.FreeM P α} (γ : Γ pos)
+    (ctxs : (b : P.B pos) → PFunctor.FreeM.Displayed.Decoration Γ (rest b))
+    {Out : Agent → PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type w}
+    {Result : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest) → Type (max a w)}
+    (profile : (agent : Agent) →
+      StrategyOver syn agent (PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ (Out agent))
+    (collect : (path : PFunctor.FreeM.PathAlong l (PFunctor.FreeM.liftBind pos rest)) →
+      ((agent : Agent) → Out agent path) → Result path) :
+    InteractionOver.run (spec := PFunctor.FreeM.liftBind pos rest) ⟨γ, ctxs⟩ profile collect I =
+      I.interact (γ := γ)
+        (Cont := fun agent d => StrategyOver syn agent (rest (l.toFunB pos d))
+          (ctxs (l.toFunB pos d)) fun path => Out agent ⟨d, path⟩)
+        (fun agent => profile agent)
+        (fun d conts => do
+          let ⟨path, out⟩ ← InteractionOver.run (ctxs := ctxs (l.toFunB pos d))
+            (Out := fun agent path => Out agent ⟨d, path⟩)
+            (Result := fun path => Result ⟨d, path⟩) conts
+            (fun path out => collect ⟨d, path⟩ out) I
+          pure ⟨⟨d, path⟩, out⟩) :=
+  InteractionOver.run_liftBind γ ctxs profile collect I
+
+/-! ## Broadcast execution -/
+
+/-- Parties in `Type` run a tree whose moves live in `Type 1`, and the run reproduces the
+sampled path. -/
+example (spec : TypeTree.{1}) (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
+/-- Parties in `Type 1` run a tree whose moves live in `Type`; the law runs in
+`Id` at the larger universe. -/
+example (spec : TypeTree.{0}) (owners : Multiparty.Broadcast.PartyDecoration (ULift.{1} Bool) spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
+/-- A party's endpoint type under `syntaxOver` is its `Broadcast.Strategy` endpoint type. -/
+example (m : Type → Type) (spec : TypeTree.{0})
+    (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (Out : PFunctor.FreeM.Path spec → Type) :
+    StrategyOver (Multiparty.Broadcast.syntaxOver m) true spec owners Out =
+      Multiparty.Broadcast.Strategy m spec owners
+        (fun owner => Multiparty.Broadcast.view owner true) Out :=
+  Multiparty.Broadcast.strategyOver_syntaxOver m true spec owners Out
+
+/-- A pick and an observer become node objects and are recovered by `simp`. -/
+example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
+    (observe : (x : X) → Id (Cont x)) :
+    Multiparty.Broadcast.pickOf (Multiparty.Broadcast.ofPick (owner := true) rfl pick) = pick ∧
+      Multiparty.Broadcast.observeOf Bool.false_ne_true
+        (Multiparty.Broadcast.ofObserve (owner := true) Bool.false_ne_true observe) = observe := by
+  simp
+
+/-- One step of the law on the parties' shares plays the sampler's move, and every party
+continues with its share below it. -/
+example {X : Type} (rest : X → TypeTree.{0})
+    (owners : ∀ x, Multiparty.Broadcast.PartyDecoration Bool (rest x)) (x : X)
+    (sampler : ∀ x, TypeTree.Sampler Id (rest x)) {Result : Type}
+    (k : (y : X) → ((p : Bool) →
+      StrategyOver (Multiparty.Broadcast.syntaxOver Id) p (rest y) (owners y) fun _ => PUnit) →
+        Id Result) :
+    Multiparty.Broadcast.deterministic.interact (γ := true)
+        (fun p => Multiparty.Broadcast.project p (.node X rest) ⟨true, owners⟩ ⟨x, sampler⟩) k =
+      k x fun p => Multiparty.Broadcast.project p (rest x) (owners x) (sampler x) :=
+  Multiparty.Broadcast.deterministic_interact_project true rest owners x sampler k
+
+/-! ## Concurrent liveness -/
+
+example : ¬ (Concurrent.Spec.par .done .done).IsLive := by decide
+
+example : (Concurrent.Spec.par .done (.node Bool fun _ => .done)).IsLive := by decide
+
+example :
+    (Concurrent.Control.node (Party := Unit) (rest := fun _ : Bool => .done) ()
+      fun _ => .done).IsLive := by
+  decide
+
+example {Party : Type} {S : Concurrent.Spec} (control : Concurrent.Control Party S) :
+    control.IsLive ↔ S.IsLive :=
+  Concurrent.Control.isLive_iff control
 
 /-! ## Temporal and fairness laws -/
 

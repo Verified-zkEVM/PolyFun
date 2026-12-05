@@ -11,9 +11,16 @@ public import PolyFun.Realizability.Quantitative
 /-!
 # Local resource costs of machine traces
 
-The initial observation, enabled transition, and terminal observation use the realizers and
-representations stored in the quantitative machine. These equations are shared by pathwise
-resource potentials and executed finite-prefix accounting.
+The local costs of a run of a `QuantitativeRealization`: `RankedResource.queryStepCost` charges
+one enabled transition and `RankedResource.terminalCost` charges the final observation. The initial
+observation, enabled transition, and terminal observation use the realizers and representations
+stored in the quantitative machine. Pathwise resource potentials and executed finite-prefix
+accounting charge runs through these same equations.
+
+## Main statements
+
+* `PFunctor.DynSystem.DynComputation.RankedResource.executionCost_eq_init_add_trace_add_terminal`:
+  the cost of a prefix splits into initialization, the transitions and the final observation.
 -/
 
 public section

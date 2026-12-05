@@ -12,18 +12,35 @@ public import PolyFun.PFunctor.Dynamical.Run
 /-!
 # Finite prefixes and infinite runs of dynamic concurrent processes
 
-This file extends finite executions in the two directions needed for semantic
-reasoning about ongoing concurrent behavior.
+A finite trace (`Interaction.Concurrent.ProcessOver.Trace`) must end at a state with no complete
+step path. Ongoing concurrent behavior needs two other execution objects. A prefix is a finite
+initial segment of an execution that may stop at any residual state. A run is an infinite
+execution: the residual state at each time index together with the complete path chosen for the
+step at that time. Both are the dynamical-system `PFunctor.DynSystem.Prefix` and
+`PFunctor.DynSystem.Run` at the step polynomial, and they add the controller projections of
+concurrent processes. Safety, fairness, liveness and refinement statements quantify over runs.
+The closed-world `Interaction.Concurrent.Process` versions fix the node context to
+`Interaction.Concurrent.StepContext`.
 
-* `ProcessOver.Prefix` is the right notion of a finite initial segment of an
-  execution. Unlike `ProcessOver.Trace`, it may stop at any residual process
-  state, not only at a quiescent one.
-* `ProcessOver.Run` is an infinite execution, represented by the residual
-  process state at each time index together with the complete path chosen
-  for the corresponding process step.
+## Main definitions
 
-The closed-world `Process` API is recovered as a specialization of these
-generic definitions.
+* `Interaction.Concurrent.ProcessOver.Prefix`: a finite execution prefix of a given length.
+* `Interaction.Concurrent.ProcessOver.Prefix.ofTrace`: a finite trace as a prefix.
+* `Interaction.Concurrent.ProcessOver.Run`: an infinite execution.
+* `Interaction.Concurrent.ProcessOver.Run.take`: the prefix of a run of a given length.
+* `Interaction.Concurrent.ProcessOver.Run.controllerPathsUpTo`,
+  `Interaction.Concurrent.ProcessOver.Run.eventsUpTo`,
+  `Interaction.Concurrent.ProcessOver.Run.ticketsUpTo`: the controller paths, event labels and
+  tickets of the first `n` steps of a run.
+* `Interaction.Concurrent.ProcessOver.Run.RelUpTo`, `Interaction.Concurrent.ProcessOver.Run.Rel`:
+  two runs match step by step under a step relation, on the first `n` steps or on all steps.
+* `Interaction.Concurrent.Process.Prefix`, `Interaction.Concurrent.Process.Run`: the closed-world
+  versions.
+
+## Main statements
+
+* `Interaction.Concurrent.ProcessOver.Run.rel_of_pointwise`: runs whose steps match pointwise
+  match as runs.
 -/
 
 public section
@@ -40,8 +57,8 @@ from the residual process state `p`: the dynamical-system `Prefix` at the step
 polynomial, where each `step` records one complete sequential path of the
 current process step.
 
-Unlike `ProcessOver.Trace`, a `Prefix` may stop at any residual state. This
-makes it the correct finite prefix object for later infinite-run semantics.
+Unlike `ProcessOver.Trace`, a `Prefix` may stop at any residual state. The
+finite prefixes of an infinite run (`ProcessOver.Run.take`) have this type.
 -/
 abbrev Prefix
     {Γ : Interaction.TypeTree.Node.Context.{w, w₂}}

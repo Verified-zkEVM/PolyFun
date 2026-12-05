@@ -12,16 +12,37 @@ public import PolyFun.PFunctor.Dynamical.DynComputation
 /-!
 # Reactive polynomial processes
 
-A reactive process is a dynamical computation over the polynomial of local effects,
-receiving a typed input packet, sending a typed output packet, local work, and yielding
-control. Receiving has the incoming packet type as its directions: the receiver's
-continuation can depend on the actual message. Sending carries a concrete packet in its
-position and has a single continuation.
+A reactive process is a stateful component that talks to the rest of a network through a typed
+port boundary (`Interaction.PortBoundary`). At each step it calls a local effect, receives an
+input packet, sends an output packet, does one tick of local work, or yields control, until it
+returns a value or aborts. Receiving has the incoming packet type as its directions: the
+continuation can depend on the received message. Sending carries the packet in its position and
+has one continuation.
 
-`Process` and `Behavior` reuse `DynComputation` and `Resumption`. Boundary adaptation
-is an ordinary polynomial lens: input packets pull back, and output packets push forward.
-Execution policies interpret these actions separately; in particular, a tick is never
-silently identified with doing no work.
+A process is a `PFunctor.DynSystem.DynComputation` over the polynomial of these actions, and its
+behavior is a `PFunctor.Resumption`, the possibly infinite tree of its actions. Adapting the port
+boundary is a polynomial lens: input packets pull back and output packets push forward. Execution
+policies, such as the token and FIFO runners of `Interaction.Execution.ReactiveNetwork`, give the
+actions their meaning. A tick is a separate action from doing no work.
+
+## Main definitions
+
+* `Interaction.Execution.ReactiveProcess.Outcome`: a terminal outcome, a returned value or an
+  explicit abort.
+* `Interaction.Execution.ReactiveProcess.Action`: the actions of a reactive process.
+* `Interaction.Execution.ReactiveProcess.signature`: the polynomial of actions and their
+  responses.
+* `Interaction.Execution.ReactiveProcess.Process`: a reactive process with private states, an
+  initial state for each input, and terminal outcomes.
+* `Interaction.Execution.ReactiveProcess.Behavior`: the possibly infinite behavior of a process,
+  with every operation and packet.
+* `Interaction.Execution.ReactiveProcess.mapBoundary`: a process with its port boundary adapted
+  along a boundary morphism.
+
+## Main statements
+
+* `Interaction.Execution.ReactiveProcess.denote_mapBoundary`: the behavior of an adapted process
+  is the behavior of the original process mapped along the boundary lens.
 -/
 
 public section
@@ -32,17 +53,24 @@ open PFunctor
 
 /-- A terminal outcome distinguishes explicit abort from successful return. -/
 inductive Outcome (α : Type) where
-  | returned (value : α)
-  | aborted
+  | /-- The process returned `value`. -/
+    returned (value : α)
+  | /-- The process stopped with an explicit abort. -/
+    aborted
   deriving DecidableEq
 
 /-- Positions of a reactive component's operation polynomial. -/
 inductive Action (effect : PFunctor.{0, 0}) (boundary : PortBoundary) where
-  | effect (operation : effect.A)
-  | receive
-  | send (packet : Interface.Packet boundary.Out)
-  | tick
-  | yield
+  | /-- Call the local effect `operation`. The answers are `effect.B operation`. -/
+    effect (operation : effect.A)
+  | /-- Receive an input packet. The continuation depends on the packet. -/
+    receive
+  | /-- Send `packet` on the output side of the boundary. -/
+    send (packet : Interface.Packet boundary.Out)
+  | /-- Do one unit of local work. -/
+    tick
+  | /-- Give control back. -/
+    yield
 
 /-- Responses supplied to each operation. Input messages are genuine responses, while
 send, tick, and yield each have one continuation. -/
@@ -90,7 +118,8 @@ abbrev mapBoundary {input result : Type} (f : PortBoundary.Hom Δ Γ)
     (process : Process effect Δ input result) : Process effect Γ input result :=
   process.wrap (boundaryLens f)
 
-/-- The exact semantics of boundary adaptation is the existing resumption lens action. -/
+/-- The behavior of a process with an adapted boundary is the behavior of the original process
+mapped along the boundary lens by `PFunctor.Resumption.mapLens`. -/
 theorem denote_mapBoundary {input result : Type} (f : PortBoundary.Hom Δ Γ)
     (process : Process effect Δ input result) (value : input) :
     (mapBoundary f process).denote value =

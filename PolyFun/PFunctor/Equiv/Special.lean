@@ -11,22 +11,39 @@ public import PolyFun.PFunctor.Equiv.Basic
 # The normal form and special classes of polynomials
 
 Every polynomial is the sum, over its positions, of the representables at its directions:
-`Equiv.sigmaPurePower P : (Σₚ a, y^(P.B a)) ≃ₚ P` (Niu–Spivak Def 2.1, p. 25). Both of its
-component equivalences are definitional.
+`Equiv.sigmaPurePower P : (Σₚ a, y^(P.B a)) ≃ₚ P` (Niu and Spivak [NS24], Definition 2.1,
+p. 25). Both of its component equivalences are definitional.
 
-Niu–Spivak §2.2 (pp. 28–29) singles out four classes of polynomials, each defined up to
+[NS24], §2.2 (pp. 28–29), singles out four classes of polynomials, each defined up to
 isomorphism:
 
-* `IsPurePower P`: `P ≃ₚ y^A` for some `A`. The book calls these *representable*; the covariant
-  functor `Hom(A, −)` is *corepresentable* in Mathlib's terminology (`Functor.IsCorepresentable`);
-* `IsConstant P`: `P ≃ₚ C I` for some `I`;
-* `IsLinear P`: `P ≃ₚ linear I` for some `I` (Def 2.14);
-* `IsMonomial P`: `P ≃ₚ I y^ A` for some `I` and `A` (Def 2.15).
+* `IsPurePower P`: `P ≃ₚ y^A` for some `A`. The book calls these *representable*. The covariant
+  functor `Hom(A, −)` is *corepresentable* in Mathlib's terminology (`Functor.IsCorepresentable`).
+* `IsConstant P`: `P ≃ₚ C I` for some `I`.
+* `IsLinear P`: `P ≃ₚ linear I` for some `I` (Definition 2.14).
+* `IsMonomial P`: `P ≃ₚ I y^ A` for some `I` and `A` (Definition 2.15).
 
-Each class has a characterization by positions and directions (Exs 2.13, 2.17):
+Each class has a characterization by positions and directions (Exercises 2.13, 2.17):
 representables have a unique position, constants have no directions, linear polynomials have
 a unique direction at every position, and monomials have pairwise equivalent direction sets.
 The first three classes are monomials (Example 2.16).
+
+## Main definitions
+
+* `PFunctor.Equiv.sigmaPurePower`: the normal form `(Σₚ a, y^(P.B a)) ≃ₚ P`.
+* `PFunctor.IsPurePower`, `PFunctor.IsConstant`, `PFunctor.IsLinear`, `PFunctor.IsMonomial`:
+  the four special classes.
+
+## Main statements
+
+* `PFunctor.isPurePower_iff`, `PFunctor.isConstant_iff`, `PFunctor.isLinear_iff`,
+  `PFunctor.isMonomial_iff`: the characterizations by positions and directions.
+* `PFunctor.IsConstant.isMonomial`, `PFunctor.IsLinear.isMonomial`,
+  `PFunctor.IsPurePower.isMonomial`: the first three classes are monomials.
+
+## References
+
+Niu and Spivak [NS24]; see `REFERENCES.md`.
 -/
 
 @[expose] public section

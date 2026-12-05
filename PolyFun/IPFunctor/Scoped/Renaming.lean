@@ -11,11 +11,26 @@ public import PolyFun.IPFunctor.Scoped.Basic
 /-!
 # Renaming laws for typed polynomial syntax
 
+This file proves the laws of renaming for the terms and environments defined in
+`PolyFun/IPFunctor/Scoped/Basic.lean`.
 `Env.rename ρ η` reads the environment `η` through the renaming `ρ`. Renamings and
 substitutions are environments, so the same operation composes a renaming with either:
-`Env.rename ρ τ` applies `ρ` and then `τ`. Reading through `Renaming.swapBlocks`, the
-exchange of two blocks of positions, exchanges those blocks of an environment
-(`Env.rename_swapBlocks`).
+`Env.rename ρ τ` applies `ρ` and then `τ`.
+
+## Main definitions
+
+* `IPFunctor.ScopedSignature.Env.rename`: read an environment through a renaming.
+* `IPFunctor.ScopedSignature.Renaming.swapBlocks`: the exchange of two blocks of positions behind
+  a nearer one.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Env.rename_rename`: reading through two renamings is reading through
+  their composite.
+* `IPFunctor.ScopedSignature.Env.rename_swapBlocks`: reading through `Renaming.swapBlocks`
+  exchanges the two blocks of an environment.
+* `IPFunctor.ScopedSignature.Term.rename_id`: renaming a term by the identity does not change it.
+* `IPFunctor.ScopedSignature.Term.rename_rename`: successive renamings of a term compose.
 -/
 
 public section

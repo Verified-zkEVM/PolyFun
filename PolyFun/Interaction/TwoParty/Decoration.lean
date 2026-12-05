@@ -13,27 +13,41 @@ public import PolyFun.Interaction.Basic.Decoration
 public import PolyFun.Interaction.Basic.MonadDecoration
 public import PolyFun.Interaction.TwoParty.Role
 /-!
-# Role decorations and common role-based node contexts
+# Role decorations and role-based node contexts
 
-A `RoleDecoration spec` is a `Decoration` with fiber `fun _ => Role`:
-each internal node is labeled sender or receiver. It adds two-party control
-information to an ordinary interaction tree while reusing the surrounding `TypeTree` infrastructure
-(`Path`, `append`, etc.).
+This file labels the nodes of an interaction tree with roles. A `RoleDecoration spec` is a
+`Decoration` with fiber `fun _ => Role`: each internal node is labeled sender or receiver. It adds
+two-party control information to an ordinary interaction tree and reuses the `TypeTree`
+infrastructure (`Path`, `append` and so on). The file also defines the common role-based node
+contexts of two-party interaction, with and without monads attached at each node.
 
-This file also packages the most common role-based node contexts used by the
-two-party interaction layer:
-* `RoleContext` / `RoleSchema` for plain sender/receiver metadata;
-* `RoleMonadContext` for one bundled monad over each role-labeled node;
-* `RolePairedMonadContext` for paired focal/counterpart monads;
-* `RolePairedMonadContext.fst` / `RolePairedMonadContext.snd` for forgetting
-  one side of the paired monadic context.
+These contexts are ordinary inputs to `StrategyOver`: roles say which party chooses the move, and
+monad decorations say which effect each participant uses at the node.
 
-Only the plain role layer is exposed as a schema here. The monadic extensions are exported as
-realized node contexts, because `BundledMonad` lives in a higher universe than `Role`, while
-`TypeTree.Node.Schema` currently uses one fixed universe for all staged fields.
+## Main definitions
 
-These contexts are ordinary inputs to `StrategyOver`: roles say who owns the
-move, and monad decorations say which node effect is used by each participant.
+* `Interaction.TwoParty.RoleDecoration`: a sender or receiver label at each node of a
+  `TypeTree`.
+* `Interaction.TwoParty.RoleDecoration.swap`: exchange sender and receiver at every node.
+* `Interaction.TwoParty.RoleContext`, `Interaction.TwoParty.RoleSchema`: the plain role node
+  context and the singleton schema that presents it.
+* `Interaction.TwoParty.RoleMonadContext`: a role with one bundled monad at each node.
+* `Interaction.TwoParty.RolePairedMonadContext`: a role with paired focal and counterpart monads
+  at each node.
+* `Interaction.TwoParty.RolePairedMonadContext.fst`,
+  `Interaction.TwoParty.RolePairedMonadContext.snd`: forget one side of a paired monadic
+  context.
+* `Interaction.TwoParty.RoleDecoration.withMonads`,
+  `Interaction.TwoParty.RoleDecoration.withPairedMonads`: pack roles together with one monad or
+  a pair of monads per node.
+* `Interaction.TwoParty.RoleDecorationOver`: the same role labels on a free tree over any
+  polynomial `P`, with the matching `swap`, `withMonads` and `withPairedMonads`.
+
+## Implementation notes
+
+Only the plain role layer is exposed as a schema. The monadic extensions are given as realized
+node contexts, because `BundledMonad` lives in a higher universe than `Role`, while
+`TypeTree.Node.Schema` uses one fixed universe for all staged fields.
 -/
 
 public section
@@ -231,7 +245,7 @@ def RoleDecoration.swap {spec : TypeTree} (roles : RoleDecoration spec) :
 
 namespace RoleDecoration
 
-/-- View a plain monad decoration as one displayed layer over an existing role decoration. -/
+/-- View a plain monad decoration as one displayed layer over a given role decoration. -/
 @[expose]
 def monadsOver :
     (spec : TypeTree.{u}) → (roles : RoleDecoration spec) → (md : TypeTree.MonadDecoration spec) →
@@ -273,7 +287,7 @@ theorem withMonads_constant_eq_map
       funext x
       exact withMonads_constant_eq_map bm (rest x) (rRest x)
 
-/-- View a pair of monad decorations as one displayed layer over an existing role decoration. -/
+/-- View a pair of monad decorations as one displayed layer over a given role decoration. -/
 def pairedMonadsOver :
     (spec : TypeTree.{u}) → (roles : RoleDecoration spec) →
     (stratDeco : TypeTree.MonadDecoration spec) → (cptDeco : TypeTree.MonadDecoration spec) →
@@ -283,7 +297,7 @@ def pairedMonadsOver :
   | .node _ rest, ⟨_, rRest⟩, ⟨bmS, mRestS⟩, ⟨bmC, mRestC⟩ =>
       ⟨(bmS, bmC), fun x => pairedMonadsOver (rest x) (rRest x) (mRestS x) (mRestC x)⟩
 
-/-- Pack roles together with paired prover/counterpart monads into `RolePairedMonadContext`. -/
+/-- Pack roles together with paired focal/counterpart monads into `RolePairedMonadContext`. -/
 def withPairedMonads {spec : TypeTree.{u}}
     (roles : RoleDecoration spec) (stratDeco : TypeTree.MonadDecoration spec)
     (cptDeco : TypeTree.MonadDecoration spec) :

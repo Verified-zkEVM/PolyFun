@@ -12,8 +12,19 @@ public import PolyFun.Interaction.Basic.Interaction
 /-!
 # Uniform boundary slots
 
-Both participants have one action before each move. An owner's action returns a move
-and continuation; an observer's action returns an entire continuation function.
+This file gives the node syntax and the one-step execution law of the lens presentation. A
+boundary is the point before a move, or the end of the tree. Each participant has one action at
+each boundary, called its slot. An owner's slot returns a move and a continuation. An observer's
+slot returns a whole continuation function, which the move then selects from.
+
+## Main definitions
+
+* `Interaction.TwoParty.Lens.Choice`: the pure payload of a participant's slot.
+* `Interaction.TwoParty.Lens.paired`: the node syntax, with ownership read from the lens.
+* `Interaction.TwoParty.Lens.shape`: the functorial shape of `paired`.
+* `Interaction.TwoParty.Lens.Schedule.seq`: run two slots in the order a schedule gives.
+* `Interaction.TwoParty.Lens.step`: run both slots and pass the owner's move to the observer.
+* `Interaction.TwoParty.Lens.interaction`: the execution law of `paired` for a given schedule.
 -/
 
 public section

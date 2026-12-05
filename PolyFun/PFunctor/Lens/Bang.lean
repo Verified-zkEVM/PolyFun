@@ -32,23 +32,24 @@ Contemp. Math. 92, 1989).
 
 ## Main definitions
 
-* `bang` — the exponential;
-* `Lens.bangMap`, `Lens.bangCounit`, `Lens.bangComult` — its action on lenses, counit and
-  comultiplication;
-* `LensCat.bangFunctor`, `LensCat.bangComonad` — the comonad on `LensCat`;
-* `Lens.bangWeak`, `Lens.bangContr` — weakening and contraction;
-* `Lens.Equiv.seely`, `Lens.Equiv.seelyUnit` — the Seely isomorphisms `bang (P * Q) ≃ₗ bang P ⊗
-  bang Q` and `bang 1 ≃ₗ y`.
+* `PFunctor.bang`: the exponential.
+* `PFunctor.Lens.bangMap`, `PFunctor.Lens.bangCounit`, `PFunctor.Lens.bangComult`: its action on
+  lenses, counit and comultiplication.
+* `PFunctor.LensCat.bangFunctor`, `PFunctor.LensCat.bangComonad`: the comonad on `PFunctor.LensCat`.
+* `PFunctor.Lens.bangWeak`, `PFunctor.Lens.bangContr`: weakening and contraction.
+* `PFunctor.Lens.Equiv.seely`, `PFunctor.Lens.Equiv.seelyUnit`: the Seely isomorphisms `bang (P * Q)
+  ≃ₗ bang P ⊗ bang Q` and `bang 1 ≃ₗ y`.
 
-## Main results
+## Main statements
 
-* `Lens.bangMap_id`, `Lens.bangMap_comp`, `Lens.bangCounit_natural`, `Lens.bangComult_natural`,
-  `Lens.bangCounit_comult`, `Lens.bangMap_counit_comult`, `Lens.bangComult_coassoc` — the comonad
-  laws;
-* `Lens.bangContr_weak_left`, `Lens.bangContr_weak_right`, `Lens.bangContr_assoc`,
-  `Lens.bangContr_comm` and the instances `ComonObj`, `IsCommComonObj` on `TensorCat.of (bang P)`
-  — the commutative comonoid;
-* `Lens.Equiv.seely_contr` — contraction is the Seely image of the exponential of the diagonal.
+* `PFunctor.Lens.bangMap_id`, `PFunctor.Lens.bangMap_comp`, `PFunctor.Lens.bangCounit_natural`,
+  `PFunctor.Lens.bangComult_natural`, `PFunctor.Lens.bangCounit_comult`,
+  `PFunctor.Lens.bangMap_counit_comult`, `PFunctor.Lens.bangComult_coassoc`: the comonad laws.
+* `PFunctor.Lens.bangContr_weak_left`, `PFunctor.Lens.bangContr_weak_right`,
+  `PFunctor.Lens.bangContr_assoc`, `PFunctor.Lens.bangContr_comm` and the instances `ComonObj`,
+  `IsCommComonObj` on `TensorCat.of (bang P)`: the commutative comonoid.
+* `PFunctor.Lens.Equiv.seely_contr`: contraction is the Seely image of the exponential of the
+  diagonal.
 -/
 
 @[expose] public section
