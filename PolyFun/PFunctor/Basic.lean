@@ -24,7 +24,9 @@ cases `C`, `linear`, `selfMonomial`, `purePower` (`y^ B`) and `y` as reducible a
 constants `0` and `1`, the sum `P + Q` through `PFunctor.add`, the product `P * Q` through
 `PFunctor.prod`, and the extensionality lemma `PFunctor.ext`. This module adds the head and child
 equations of the abbreviations, the direction equations `add_B_inl` and `add_B_inr` of `P + Q`,
-and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child universe.
+and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child universe. Positions
+of `P + Q` and of `PFunctor.sigma F` have decidable equality when the positions of the summands, and
+the index type of `F`, do (`PFunctor.instDecidableEqAddA`, `PFunctor.sigma.instDecidableEqA`).
 
 ## Main definitions
 
@@ -40,7 +42,8 @@ and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child uni
   finite, every direction type is inhabited, and positions and directions have decidable
   equality.
 * `PFunctor.Equiv`: an equivalence `P ≃ₚ Q` of positions with an equivalence of directions at
-  each position, with `PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans`.
+  each position, with `PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans`, and
+  the equivalence `PFunctor.Equiv.idxEquiv` of answer indices.
 * `PFunctor.Lens`: a map of polynomial functors that sends positions forward and directions
   backward, written `toFunA ⇆ toFunB`.
 * `PFunctor.Chart`: a map of polynomial functors that sends positions and directions forward,
@@ -110,6 +113,12 @@ lemma add_B_inr (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) (a : Q.A) 
 lemma add_def (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
     P + Q = ⟨P.A ⊕ Q.A, @Sum.rec P.A Q.A (fun _ => Type uB) P.B Q.B⟩ := rfl
 
+/-- Positions of a sum have decidable equality when the positions of both summands do. Instance
+search does not see through `P + Q` to the sum type. -/
+instance instDecidableEqAddA {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} [DecidableEq P.A]
+    [DecidableEq Q.A] : DecidableEq (P + Q).A :=
+  inferInstanceAs (DecidableEq (P.A ⊕ Q.A))
+
 /-- The generalized sum (sigma type) of an indexed family of polynomial functors. -/
 def sigma {I : Type v} (F : I → PFunctor.{uA, uB}) : PFunctor.{max uA v, uB} :=
   ⟨Σ i, (F i).A, fun ⟨i, a⟩ => (F i).B a⟩
@@ -166,6 +175,12 @@ theorem mk.inj_iff {i j : I} {a : (F i).A} {b : (F j).A} :
 theorem mk.inj {i j : I} {a : (F i).A} {b : (F j).A} (h : mk (F := F) i a = mk j b) :
     i = j ∧ HEq a b :=
   mk.inj_iff.mp h
+
+/-- Positions of an indexed sum have decidable equality when the index type and the positions of
+every member do. Instance search does not see through `sigma` to the underlying sigma type. -/
+instance instDecidableEqA [DecidableEq I] [∀ i, DecidableEq (F i).A] :
+    DecidableEq (sigma F).A :=
+  inferInstanceAs (DecidableEq (Σ i, (F i).A))
 
 end sigma
 
@@ -393,6 +408,33 @@ def cast {P Q : PFunctor.{uA, uB}} (hA : P.A = Q.A) (hB : ∀ a, P.B a = Q.B (ca
 theorem symm_equivA_comp_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     (e : P ≃ₚ Q) : e.symm.equivA ∘ e.equivA = id := by
   simp [Equiv.symm]
+
+/-- An equivalence of polynomial functors is an equivalence of their answer indices: a position
+with an answer goes to the image position with the image answer. -/
+def idxEquiv {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) : P.Idx ≃ Q.Idx :=
+  _root_.Equiv.sigmaCongr e.equivA e.equivB
+
+@[simp] theorem idxEquiv_apply {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q)
+    (index : P.Idx) : e.idxEquiv index = ⟨e.equivA index.1, e.equivB index.1 index.2⟩ := rfl
+
+/-- The answer index at an image position is the image of the answer index at the position, with
+the answer pulled back. -/
+theorem idxEquiv_symm_mk {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q)
+    (position : P.A) (answer : Q.B (e.equivA position)) :
+    e.idxEquiv.symm ⟨e.equivA position, answer⟩ = ⟨position, (e.equivB position).symm answer⟩ :=
+  e.idxEquiv.symm_apply_eq.mpr <| congrArg (fun answer => (⟨e.equivA position, answer⟩ : Q.Idx))
+    ((e.equivB position).apply_symm_apply answer).symm
+
+/-- The position of the answer index that an equivalence pulls back is the pulled-back
+position. -/
+@[simp] theorem idxEquiv_symm_apply_fst {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
+    (e : P ≃ₚ Q) (index : Q.Idx) : (e.idxEquiv.symm index).1 = e.equivA.symm index.1 := by
+  obtain ⟨index, rfl⟩ := e.idxEquiv.surjective index
+  rw [e.idxEquiv.symm_apply_apply]
+  exact (e.equivA.symm_apply_apply index.1).symm
+
+@[simp] theorem idxEquiv_refl (P : PFunctor.{uA, uB}) :
+    (Equiv.refl P).idxEquiv = _root_.Equiv.refl P.Idx := rfl
 
 /-- Rewrite a dependent `Eq.rec` with identity to a cast on the argument. -/
 lemma eqRec_id_apply {α : Sort u} {β : α → Sort v}

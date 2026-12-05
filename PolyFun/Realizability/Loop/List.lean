@@ -44,6 +44,9 @@ implement make that call after each step of the fold and after each failed step 
   `List.foldlM` with a call to `tick` after each step.
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_findSomeM?`: the search's run implements
   `List.findSomeM?` with a call to `tick` after each failed step.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.foldlM`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.findSomeM?`: the same loops as closure
+  rules of `IsPolyRealizableBy`.
 -/
 
 public section
@@ -466,6 +469,59 @@ theorem implements_findSomeM? :
 end FindSomeM
 
 end PolyRun
+
+/-! ## Polynomial realizability of the loops -/
+
+section IsPolyRealizableBy
+
+variable [C.HasSize] [C.IsDistributive] [O : C.HasOption] [C.IsPolySize] [DecidableEq p.A]
+
+/-- A monadic left fold over `list input` from `init input`, whose step has a polynomial run, has
+a polynomial run, `PolyRun.foldlM`. The program makes the call `tick` after each step. The
+invariant is that of `PolyRun.foldlM`. -/
+theorem IsPolyRealizableBy.foldlM (hrep : IsListRep elemRep listRep) {step : α × β × ε → FreeM p β}
+    (hstep : IsPolyRealizableBy C (bd.withInput (P.prod bd.input (P.prod bd.out elemRep))) allows
+      step)
+    (htick : C.Hom (P.prod bd.input (P.prod bd.out listRep)) bd.pos fun _ ↦ tick)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {init : α → β}
+    (hinit : C.Hom bd.input bd.out init) {list : α → List ε} (hlist : C.Hom bd.input listRep list)
+    (invariant : α → β → List ε → Prop)
+    (invariant_init : ∀ input, invariant input (init input) (list input))
+    (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
+      invariant input acc (head :: tail) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, acc, head))
+          fun acc' ↦ invariant input acc' tail)
+    (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input acc rest, rest <:+ list input → invariant input acc rest →
+        HasSize.size bd.out acc ≤ bound input) :
+    IsPolyRealizableBy C bd allows fun input ↦
+      (list input).foldlM (fun acc head ↦ (step (input, acc, head)).bind fun acc' ↦
+        (FreeM.lift tick).bind fun _ ↦ FreeM.pure acc') (init input) :=
+  let ⟨R, hR⟩ := hstep
+  ⟨PolyRun.foldlM hrep R hR htick htag hinit hlist invariant invariant_init invariant_step
+    invariant_le, PolyRun.implements_foldlM hrep R hR htick htag hinit hlist invariant
+    invariant_init invariant_step invariant_le⟩
+
+/-- A monadic search over `list input`, whose step has a polynomial run, has a polynomial run,
+`PolyRun.findSomeM?`. The program makes the call `tick` after each step that returns `none`. -/
+theorem IsPolyRealizableBy.findSomeM? (hrep : IsListRep elemRep listRep)
+    (hfound : C.Hom (O.option bd.out) (S.sum (O.option bd.out) bd.out)
+      fun found ↦ found.elim (Sum.inl found) Sum.inr)
+    {step : α × ε → FreeM p (Option β)}
+    (hstep : IsPolyRealizableBy C ((bd.withInput (P.prod bd.input elemRep)).withOut
+      (O.option bd.out)) allows step)
+    (htick : C.Hom (P.prod bd.input listRep) bd.pos fun _ ↦ tick)
+    (htag : (Lens.id p).IsAdmissible C (bd.withOut (O.option bd.out)) bd.pos bd.idx)
+    {list : α → List ε} (hlist : C.Hom bd.input listRep list) :
+    IsPolyRealizableBy C (bd.withOut (O.option bd.out)) allows fun input ↦
+      (list input).findSomeM? fun head ↦ (step (input, head)).bind fun found ↦
+        found.elim ((FreeM.lift tick).bind fun _ ↦ FreeM.pure none) fun value ↦
+          FreeM.pure (some value) :=
+  let ⟨R, hR⟩ := hstep
+  ⟨PolyRun.findSomeM? hrep hfound R hR htick htag hlist,
+    PolyRun.implements_findSomeM? hrep hfound R hR htick htag hlist⟩
+
+end IsPolyRealizableBy
 
 end DynSystem.DynComputation
 

@@ -458,6 +458,7 @@ public import PolyFun.PFunctor.Handler.Meter
 public import PolyFun.PFunctor.Handler.Normalization
 public import PolyFun.PFunctor.Handler.Normalization.Attr
 public import PolyFun.PFunctor.Handler.Settled
+public import PolyFun.PFunctor.Handler.Silent
 public import PolyFun.PFunctor.Handler.StateLens
 public import PolyFun.PFunctor.Handler.Stateful
 public import PolyFun.PFunctor.Handler.Stateful.Charge
@@ -558,4 +559,5 @@ public import PolyFun.Realizability.Quantitative.TraceCost
 public import PolyFun.Realizability.Quantitative.WordClass
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
+public import PolyFun.Realizability.Silent
 public import PolyFun.Realizability.StepClass
