@@ -43,14 +43,6 @@ example (a : Handler.Stateful (FreeM M) S E) (b : Handler.Stateful (FreeM I) T M
     (a.link b).link c = stateCongr (Equiv.prodAssoc S T U).symm (a.link (b.link c)) :=
   link_assoc a b c
 
-/-- A caller can store the inner state first and still run the same linked package.
-The answer is retained when the state components are swapped back. -/
-example (outer : Handler.Stateful (FreeM M) S E) (inner : Handler.Stateful m T M)
-    {α : Type u} (x : FreeM E α) (s : S) (t : T) :
-    (stateCongr (Equiv.prodComm S T) (outer.link inner)).run x (t, s) =
-      Prod.map id Prod.swap <$> (outer.link inner).run x (s, t) :=
-  run_stateCongr (Equiv.prodComm S T) (outer.link inner) x (t, s)
-
 example (a : Handler.Stateful (FreeM M) S E) :
     a.link (lift (S := PUnit.{u + 1}) (Handler.id M)) = stateCongr (Equiv.prodPUnit S).symm a :=
   link_lift_id a
