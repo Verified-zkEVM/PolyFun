@@ -21,30 +21,31 @@ stops being the per-request law of the handler.
 
 The program `source` asks the chooser at its input word, flips the coin, asks the guesser at the
 chosen word and compares the guess with the coin. Its derivation follows the binds of the program:
-one `IsPolyRealizableBy.bindWith` per bind, one `isPolyRealizableBy_handledCall` per call, each
+one `IsPolyRealizableOn.bindWith` per bind, one `isPolyRealizableOn_handledCall` per call, each
 given a polynomial-time payload map and a polynomial-time map on the input and the typed answer,
-and `isPolyRealizableBy_ofFn` for the comparison. `IsPolyRealizableBy.isPPTOn` concludes `IsPPTOn`
-of `source` handled by the handler. The example fails if the rules stop unifying with the binds and
-calls of a program written in `do` notation, or if a rule comes to need a machine, an encoding of
-the signature or a size bound.
+and `isPolyRealizableOn_ofFn` for the comparison. Each call after the first is derived on the
+domain that `bindWith` asks for, which it unifies with. `IsPolyRealizableOn.isPPTOn` concludes
+`IsPPTOn` of `source` handled by the handler. The example fails if the rules stop unifying with the
+binds and calls of a program written in `do` notation, or if a rule comes to need a machine, an
+encoding of the signature or a size bound.
 
 The program `search` walks a list of words and returns the first word at which the guesser answers
 true. It is `List.findSomeM?` with a step that makes one call and no call between iterations.
-`IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime` puts the calls between iterations on the
-silent summand, and `IsPolyRealizableWithSilent.isPPTOn` concludes `IsPPTOn` of `search` handled by
-the handler, with no silent call in sight. The example fails if the loop rule comes to need a call
-in the program, or if the conclusion stops naming the program the user wrote.
+`IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime` puts the calls between iterations on
+the silent summand, and `IsPolyRealizableWithSilentOn.isPPTOn` concludes `IsPPTOn` of `search`
+handled by the handler, with no silent call in sight. The example fails if the loop rule comes to
+need a call in the program, or if the conclusion stops naming the program the user wrote.
 
 The program `flips` flips the fair coin of `PolyFunFrontierTest/Adequacy.lean` `n` times, for a
 count `n` in unary, and returns the parity of the flips. It is `Nat.iterateM` with a step that makes
 one call and no call between iterations, the program of the counted loop of
 `PolyFunFrontierTest/Loop.lean` without its ignored flips. The step is derived by
-`isPolyRealizableBy_call`, moved to the silent summand by `IsPolyRealizableBy.withSilent` and given
-the loop state by `IsPolyRealizableWithSilent.precomp`.
-`IsPolyRealizableWithSilent.iterateM_multiTapePolyTime` takes a trivial invariant whose results are
-single bits, and `IsPolyRealizableWithSilent.isPPTOn` concludes `IsPPTOn` of `flips` handled by the
-fair coin. The example fails if the counted loop rule gains a hypothesis that these encodings cannot
-meet together with the others.
+`isPolyRealizableOn_call`, moved to the silent summand by `IsPolyRealizableOn.withSilent` and given
+the loop state by `IsPolyRealizableWithSilentOn.precomp`.
+`IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime` takes a trivial invariant whose results
+are single bits, and `IsPolyRealizableWithSilentOn.isPPTOn` concludes `IsPPTOn` of `flips` handled
+by the fair coin. The example fails if the counted loop rule gains a hypothesis that these
+encodings cannot meet together with the others.
 -/
 
 public section
@@ -125,21 +126,21 @@ theorem source_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
     IsPPTOn encBits encBool fun word => (source word).liftM (runRequest chooser guesser) := by
   have access := requestAccess chooser guesser hchooser hguesser
-  refine IsPolyRealizableBy.isPPTOn (bd := boundary encBool) _ access.isPPTOn ?_
+  refine IsPolyRealizableOn.isPPTOn (bd := boundary encBool) _ access.isPPTOn ?_
   -- Choose at the input word.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall (bd := boundary encBits)
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall (bd := boundary encBits)
     access Kind.choose (payload := id) .id' (ComputableInPolyTime.snd _ _)) ?_
   -- Flip the coin, beside the chosen word and the input word.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall
     (bd := (boundary encBits).strongMid encBool) access Kind.coin (.const ())
     (ComputableInPolyTime.snd _ _)) ?_
   -- Guess at the chosen word, beside the coin.
-  refine IsPolyRealizableBy.bindWith (isPolyRealizableBy_handledCall
+  refine IsPolyRealizableOn.bindWith (isPolyRealizableOn_handledCall
     (bd := ((boundary encBits).strongMid encBool).strongMid encBool) access Kind.guess
     ((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.snd _ _))
     (ComputableInPolyTime.snd _ _)) ?_
   -- Compare the guess with the coin.
-  exact isPolyRealizableBy_ofFn (((ComputableInPolyTime.fst _ _).comp
+  exact isPolyRealizableOn_ofFn (((ComputableInPolyTime.fst _ _).comp
     (ComputableInPolyTime.snd _ _)).beq (ComputableInPolyTime.fst _ _))
 
 /-! ## A search with no calls between iterations -/
@@ -160,10 +161,10 @@ theorem search_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
   let bd : Boundary StepClass.multiTapePolyTime Signature (List (List Bool)) (List Bool) :=
     ⟨encList encBits, encBits, encOfEquiv presentation.equivA.symm positionEncoding,
       encOfEquiv presentation.idxEquiv.symm indexEncoding⟩
-  refine IsPolyRealizableWithSilent.isPPTOn (bd := bd.withOut (encOption encBits)) _
+  refine IsPolyRealizableWithSilentOn.isPPTOn (bd := bd.withOut (encOption encBits)) _
     access.isPPTOn ?_
-  refine IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime (bd := bd) access.position ?_
-    (list := id) .id'
+  refine IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime (bd := bd) access.position ?_
+    (list := id) .id' fun _ _ _ _ => Set.mem_univ _
   -- Guess at the word, and keep it if the guess is true.
   have hkeep : ComputableInPolyTime
       (fun pair : (List (List Bool) × List Bool) × Bool => if pair.2 then some pair.1.2 else none)
@@ -171,7 +172,7 @@ theorem search_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
     ComputableInPolyTime.ite (ComputableInPolyTime.snd _ _)
       ((ComputableInPolyTime.optionSome _).comp
         ((ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.fst _ _))) (.const none)
-  exact isPolyRealizableWithSilent_handledCall
+  exact isPolyRealizableWithSilentOn_handledCall
     (bd := (bd.withInput (encPair bd.input encBits)).withOut (encOption bd.out)) access Kind.guess
     (ComputableInPolyTime.snd _ _) hkeep
 
@@ -188,15 +189,16 @@ rule puts the calls between iterations on the silent summand. -/
 theorem flips_isPPTOn : IsPPTOn encUnary encBool fun count => (flips count).liftM fair := by
   let bd : Boundary StepClass.multiTapePolyTime Coin ℕ Bool :=
     ⟨encUnary, encBool, encUnit, coinIndex⟩
-  refine IsPolyRealizableWithSilent.isPPTOn (bd := bd) fair fair_isPPTOn ?_
-  refine IsPolyRealizableWithSilent.iterateM_multiTapePolyTime Loop.hposition ?_ (count := id) .id'
-    (.const false) (fun _ _ _ => True) (fun _ => trivial)
-    (fun _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
-    ⟨fun _ => 1, StepClass.isPolyBounded_const _ 1, fun _ parity _ _ _ => by
+  refine IsPolyRealizableWithSilentOn.isPPTOn (bd := bd) fair fair_isPPTOn ?_
+  refine IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime Loop.hposition ?_
+    (count := id) .id'
+    (.const false) (fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ _ _ _ _ => Set.mem_univ _)
+    (fun _ _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
+    ⟨fun _ => 1, StepClass.isPolyBounded_const _ 1, fun _ _ parity _ _ _ => by
       change (encBool parity).length ≤ 1
       simp⟩
   -- One flip xored into the parity, which the step reads from the loop state.
-  exact ((isPolyRealizableBy_call (bd := bd.withInput encBool)
+  exact ((isPolyRealizableOn_call (bd := bd.withInput encBool) (s := Set.univ)
     (query := fun _ => ()) (.const ()) Loop.hanswer
     (Lens.isAdmissible_id_multiTapePolyTime _ Loop.hposition)
     (PolyRun.exists_size_answer_le_of_isPPTOn _ _ fair_isPPTOn (.const ()) Loop.hanswer)).withSilent
