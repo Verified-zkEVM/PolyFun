@@ -39,6 +39,15 @@ The axiom sweep has no baseline or allowlist: `--check` fails on any `sorry`
 or non-standard axiom. Do not introduce `sorry`, `admit`, or non-standard
 axioms to finished work.
 
+The sweep reads the `.olean` files of the last successful build. A failed build leaves
+them in place for the modules it skipped, and an umbrella built before a new import
+omits that import. Before importing the roots, the sweep therefore runs
+`lake build --no-build` on them as module targets, with the Lake that `lake exe` sets in
+`LAKE`. Lake applies its rebuild check to the roots and to every module they import.
+When it would rebuild one, the sweep prints Lake's report and records `buildCurrent: false`,
+and `--check` fails. Run `lake build` for the roots, fix any errors, and sweep again.
+Lake runs in the current directory, so run the sweep from the workspace root.
+
 The sweep cannot see a declaration that was added with `debug.skipKernelTC` set:
 the kernel never checked it, and it depends on no axiom. Never set that option.
 `scripts/check-kernel-bypass.py` rejects it and the kernel's unchecked entry points
@@ -47,11 +56,14 @@ The import machinery overrides it for every declaration it adds
 ([importing typed syntax](../guides/ipfunctor.md#importing-typed-syntax)).
 
 Downstream packages can run the pinned executable with one `--root MODULE` for each
-production umbrella. With `--check`, exit status 1 identifies axiom or sorry debt and
-status 2 identifies a command, import, or I/O error. A successful check returns 0.
+production umbrella. With `--check`, exit status 1 identifies axiom or sorry debt.
+Status 3 identifies out-of-date build output, as it does for `lake build --no-build`; the
+taint counts of that run may be wrong. Status 2 identifies a command, import, or I/O error,
+including a build-output check that cannot run. A successful check returns 0.
 
-The report written with `lake exe polyfun-axiomsweep --out FILE` also carries
-`sorryGraph`. It lists every declaration in the `sorryAx` closure, internal
+The report written with `lake exe polyfun-axiomsweep --out FILE` records in
+`buildCurrent` whether Lake reported the build output of the roots up to date. It also
+carries `sorryGraph`. It lists every declaration in the `sorryAx` closure, internal
 auxiliaries included. Each entry gives the kind, the elaborated statement, whether
 the declaration uses `sorryAx` directly, and its tainted kernel dependencies.
 Downstream projects read the graph to trace inherited proof obligations. PolyFun's
@@ -116,7 +128,8 @@ the source and its result proofs.
   merge-queue candidates:
   - `build` runs the wrapper with `--axioms`.
   - `Lint (environment linters)` builds the production and example libraries
-    with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root.
+    with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root. It also
+    reports [unused imports](linting.md#commands-and-coverage) without failing.
   - `Test` builds `PolyFunTest` with `--wfail --iofail` and runs `lake test`,
     the CLI tests and both consumers.
 
@@ -140,7 +153,13 @@ the source and its result proofs.
   published on pushes to `main`. Its Lean action builds the documented roots and
   leaves the tests and environment lint to CI. The CI lint job runs the linters
   with one root per process; [lint policy](linting.md#commands-and-coverage)
-  explains why.
+  explains why. One job builds the documentation and a site root page that
+  redirects to it. A second job deploys the site and retries once after a
+  minute, because GitHub sometimes lists a finished upload late. To rerun a
+  failed deploy, use "Re-run failed jobs" within a day of the build, while its
+  artifact exists. "Re-run all jobs" uploads a second artifact, which makes the
+  deploy fail. Rerunning an older deploy after a newer one has succeeded puts
+  the older site back.
 - [Frontier](../../.github/workflows/frontier.yml): builds the nested `PolyFunFrontier`
   package on cslib-frontier's toolchain, checks its pins against cslib-frontier's
   (`PolyFunFrontier/scripts/check-pins.py`) and runs the axiom sweep over it. Every merge queue candidate runs the full check. On a PR, the job skips
@@ -149,6 +168,12 @@ the source and its result proofs.
   and [writing suggestions](write-technical-prose.md#use-the-checker) for the
   changed prose and the PR description. The suggestions are warnings and do not
   fail the job.
+
+To test a dependency change against a consumer, run **Downstream compatibility** from the
+Actions tab on `main`. Select PolyFun to build stable VCVio and VCVioFrontier, or VCVio to
+build ArkLib. Supply full commits for both repositories. The run records the pins it
+resolved and builds each package in its own checkout. After a candidate failure, a fresh
+job builds the same consumer with its original pins for comparison.
 
 All required jobs must pass on the revision under review. Retargeted or
 restacked PRs need fresh checks, including intermediate base branches. A
