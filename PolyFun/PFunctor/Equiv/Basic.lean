@@ -228,6 +228,26 @@ def punitSigma {F : PUnit → PFunctor.{uA, uB}} : sigma F ≃ₚ F PUnit.unit w
   equivA := _root_.Equiv.uniqueSigma _
   equivB := fun ⟨i, a⟩ => by cases i; exact _root_.Equiv.refl _
 
+/-- `punitSigma` sends the position `sigma.mk PUnit.unit a` to `a`. -/
+@[simp]
+theorem punitSigma_equivA_mk {F : PUnit → PFunctor.{uA, uB}} (a : (F PUnit.unit).A) :
+    (punitSigma (F := F)).equivA (sigma.mk PUnit.unit a) = a :=
+  (_root_.Equiv.uniqueSigma fun i => (F i).A).apply_symm_apply a
+
+/-- `punitSigma` reads an answer at `sigma.mk PUnit.unit a` as itself. It is not a `simp` lemma:
+the type `(sigma F).B (sigma.mk PUnit.unit a)` in its left-hand side is not in simp normal form
+(`sigma.B_mk`). -/
+@[backward_defeq]
+theorem punitSigma_equivB_symm_mk {F : PUnit → PFunctor.{uA, uB}} (a : (F PUnit.unit).A)
+    (b : (F PUnit.unit).B ((punitSigma (F := F)).equivA (sigma.mk PUnit.unit a))) :
+    ((punitSigma (F := F)).equivB (sigma.mk PUnit.unit a)).symm b = b := rfl
+
+/-- `punitSigma` reads the answer index `⟨a, b⟩` as the answer `b` at `sigma.mk PUnit.unit a`. -/
+@[simp, backward_defeq]
+theorem punitSigma_idxEquiv_symm_mk {F : PUnit → PFunctor.{uA, uB}} (a : (F PUnit.unit).A)
+    (b : (F PUnit.unit).B a) :
+    (punitSigma (F := F)).idxEquiv.symm ⟨a, b⟩ = ⟨sigma.mk PUnit.unit a, b⟩ := rfl
+
 /-- Left distributivity of sum over sigma, for an index type with exactly one element. -/
 def sumSigmaDistrib (F : I → PFunctor.{uA₂, uB₁}) [Unique I] :
     (P + sigma F : PFunctor.{max uA₁ uA₂ v, uB₁}) ≃ₚ

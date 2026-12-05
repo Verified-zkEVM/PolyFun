@@ -43,10 +43,12 @@ of the positions and answer indices, and the derivation is checked on the progra
 Some counterparts therefore ask for more than their rule:
 
 * `PPTProgram.localMap`: `isPolyRealizableOn_ofFn`.
-* `PPTProgram.call`: `isPolyRealizableOn_call`, or `isPolyRealizableOn_handledCall` for a handler
-  given by kinds of request. The rule asks only for an `IsPPTOn` proof of the handled call at its
-  own encodings.
+* `PPTProgram.call`: `isPolyRealizableOn_call`, `isPolyRealizableOn_handledCall` for a handler
+  given by kinds of request, or `isPolyRealizableOn_monomialCall` for a handler of
+  `monomial X Y`. The rule asks only for an `IsPPTOn` proof of the handled call at its own
+  encodings.
 * `PPTProgram.bindWith`: `IsPolyRealizableOn.bindWith`.
+* `PPTProgram.mapWith`: `IsPolyRealizableOn.mapWith`.
 * `PPTProgram.branch`: `IsPolyRealizableOn.branch`.
 * `PPTProgram.preprocess`: `IsPolyRealizableOn.precomp`.
 * `PPTProgram.sampleBits`: `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime`. The rule
@@ -276,8 +278,8 @@ attribute [deprecated "Derive `IsPolyRealizableOn` or `IsPolyRealizableWithSilen
   with its `isPPTOn`" (since := "2026-12-03")] PPTProgram
 attribute [deprecated "Use `isPolyRealizableOn_ofFn` or `isPolyRealizableWithSilentOn_ofFn`"
   (since := "2026-12-03")] PPTProgram.localMap
-attribute [deprecated "Use `isPolyRealizableOn_call` or `isPolyRealizableOn_handledCall`"
-  (since := "2026-12-03")] PPTProgram.call
+attribute [deprecated "Use `isPolyRealizableOn_call`, `isPolyRealizableOn_handledCall` or \
+  `isPolyRealizableOn_monomialCall`" (since := "2026-12-03")] PPTProgram.call
 attribute [deprecated "Use `IsPolyRealizableOn.bindWith` or \
   `IsPolyRealizableWithSilentOn.bindWith`" (since := "2026-12-03")] PPTProgram.bindWith
 attribute [deprecated "Use `IsPolyRealizableOn.branch` or `IsPolyRealizableWithSilentOn.branch`"
@@ -291,8 +293,7 @@ attribute [deprecated "Use `IsPolyRealizableWithSilentOn.substitute_multiTapePol
 attribute [deprecated "Use `IsPolyRealizableOn.congr` or `IsPolyRealizableWithSilentOn.congr`"
   (since := "2026-12-03")] PPTProgram.congr
 attribute [deprecated "Use `IsPolyRealizableOn.wrap`" (since := "2026-12-03")] PPTProgram.mapLens
-attribute [deprecated "Use `IsPolyRealizableOn.bindWith` with `isPolyRealizableOn_ofFn`, or \
-  `IsPolyRealizableWithSilentOn.bindWith` with `isPolyRealizableWithSilentOn_ofFn`"
+attribute [deprecated "Use `IsPolyRealizableOn.mapWith` or `IsPolyRealizableWithSilentOn.mapWith`"
   (since := "2026-12-03")] PPTProgram.mapWith
 attribute [deprecated "Use `IsPolyRealizableOn.wrap` along `Lens.inl`, or rewrite the handled \
   program with `Handler.liftM_mapLens` and `Handler.sum_comapLens_inl`" (since := "2026-12-03")]

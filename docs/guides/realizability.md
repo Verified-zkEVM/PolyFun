@@ -557,6 +557,7 @@ for it, stated on the program as a user writes it with `pure`, `<$>` and `>>=`:
 |---|---|---|---|
 | `isPolyRealizableOn_ofFn hf` | `pure (f input)` | `bd` | any |
 | `h.mapResult hg` | `g <$> program input` | `bd.withOut outRep` | that of `h` |
+| `h.mapWith hg` | `g input <$> program input` | `bd.withOut outRep` | that of `h` |
 | `h.precomp hf` | `program (f input)` | `bd.withInput inputRep` | `f ⁻¹' s` for `h` on `s` |
 | `isPolyRealizableOn_call hquery hanswer htag out_le` | `FreeM.lift (query input) >>= fun direction => pure (answer (input, ⟨query input, direction⟩))` | `bd` | any on which `out_le` holds |
 | `h₁.bindWith h₂` | `program input >>= next input` | `bd.withOut outRep` | that of `h₁` |
@@ -583,7 +584,10 @@ returns `2 ^ n`, and a run on every pair would have to bound that return by a po
 regression argues this in prose and does not prove that no such run exists. The rules for `pure` and
 for calls hold on every domain, given a bound `out_le` stated for every domain such as those of
 `PolyRun.exists_size_answer_le_of_size_idx_le`. A continuation proved by one of them takes this set
-by unification. A continuation derived on a larger set, for example one read off a demonic
+by unification. `IsPolyRealizableOn.mapWith` is built this way: its map `g` reads the pair
+`(input, value)`, and the rule is `bindWith` with the continuation `pure (g input value)` of
+`isPolyRealizableOn_ofFn`. Its conclusion keeps the `<$>` form of the program, so `g` comes from the
+program by unification. A continuation derived on a larger set, for example one read off a demonic
 postcondition of `program` through `FreeM.leavesSatisfyUnder_iff_forall_reachable`, meets the
 premise through `IsPolyRealizableOn.mono`. `IsPolyRealizableOn.congr` replaces the program by one
 equal at every input, `IsPolyRealizableOn.mono` passes to a smaller domain, and
@@ -601,10 +605,10 @@ program with these calls, and take the step on a tuple of its arguments, on its 
 silent summand `PFunctor.y`. `IsPolyRealizableWithSilentOn C bd allows dom program` says that a
 program over `p + y` with a polynomial run on `dom` erases to `program` under
 `Handler.eraseSilent p`, with the answers of `allows` at a call to `p` and every answer at the
-silent position (`allowsLeft allows`). The rules for `pure`, `<$>`, a change of input, `>>=` and
-`Sum.elim` hold for it, and its `bindWith` asks for the continuation on the set above for the
-program the user wrote. The values in that set are those that the program over `p + y` can return
-(`reachableUnder_allowsLeft_eraseSilent`).
+silent position (`allowsLeft allows`). The rules for `pure`, `<$>`, `mapWith`, a change of input,
+`>>=` and `Sum.elim` hold for it, and its `bindWith` asks for the continuation on the set above for
+the program the user wrote. The values in that set are those that the program over `p + y` can
+return (`reachableUnder_allowsLeft_eraseSilent`).
 `IsPolyRealizableWithSilentOn.foldlM`, `findSomeM?` and `iterate` derive `List.foldlM`,
 `List.findSomeM?` and `Nat.iterateM` with the user's step and no call between iterations. Their
 invariants are stated on that step and the answers `allows` admits
@@ -658,9 +662,17 @@ of the loops. `IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime` derive
 loop that draws a bit and appends it (`FreeM.sampleBits_eq_iterateM`).
 `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime` supplies the silent call, the tag test
 and the relabelling that `IsPolyRealizableWithSilentOn.substitute` asks for, and the step class reads
-an optional value with a fallback (`StepClass.HasOptionGetD`). Over an interface presented by kinds, `isPolyRealizableOn_handledCall` and
-`isPolyRealizableWithSilentOn_handledCall` are a call of one kind on every domain as a step of a
-derivation. These rules have a counterpart for each rule of the certificate `PPTProgram` in
+an optional value with a fallback (`StepClass.HasOptionGetD`). Over an interface presented by
+kinds, `isPolyRealizableOn_handledCall` and `isPolyRealizableWithSilentOn_handledCall` are a call
+of one kind on every domain as a step of a derivation. A handler of `monomial X Y` is one
+procedure on payloads, such as a sampler whose request carries its parameters.
+`Realizability/Adequacy/Monomial` presents `monomial X Y` by the one kind of `PUnit`
+(`PFunctor.Equiv.punitSigma`). `SigmaAccess.of_isPPTOn_monomial` gives its access from one
+`IsPPTOn` certificate of the handler, with answered requests encoded by `PFunctor.encMonomialIdx`
+as pairs. `isPolyRealizableOn_monomialCall` is the call `FreeM.lift (query input)` followed by
+`g input` in `<$>` form, and `isPolyRealizableOn_monomialLift` is the call alone. They take a
+polynomial-time payload map, and the first also a polynomial-time map on the input and the answer.
+These rules have a counterpart for each rule of the certificate `PPTProgram` in
 `PFunctor/Free/Realization`, which is deprecated. Some counterparts ask for more than the rule: a
 derivation's `isPPTOn` needs a certificate of the handler on every position, the word rule needs a
 derivation of the coin, and the substitution rule needs a derivation of the implementation family
@@ -722,6 +734,38 @@ the silent summand by `IsPolyRealizableOn.withSilent` and given the loop state b
 substitutes an implementation that makes two calls into a source that branches on its first call,
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
+[The monomial regression](../../PolyFunFrontier/PolyFunFrontierTest/Monomial.lean) derives a
+negated flip of the fair coin of `monomial Unit Bool` with `isPolyRealizableOn_monomialCall`. It
+also derives a call to a sampler whose request carries a precision and a description, with
+`isPolyRealizableOn_monomialLift`, followed by a map of the precision and the answer with
+`IsPolyRealizableOn.mapWith`:
+
+```lean
+theorem keygen_isPPTOn (hsample : IsPPTOn (encPair encUnary encDesc) encExp sample)
+    (hdesc : ComputableInPolyTime desc encUnary encDesc)
+    (hkey : ComputableInPolyTime (fun pair : ℕ × ℕ => publicKey pair.1 pair.2)
+      (encPair encUnary encExp) encBits) :
+    IsPPTOn encUnary encBits fun n => (keygen desc publicKey n).liftM (sampler sample) := by
+  classical
+  have access := SigmaAccess.of_isPPTOn_monomial (handler := sampler sample) hsample
+  refine IsPolyRealizableOn.isPPTOn (bd := ⟨encUnary, encBits, encPair encUnary encDesc,
+    encMonomialIdx (encPair encUnary encDesc) encExp⟩) _ access.isPPTOn ?_
+  exact (isPolyRealizableOn_monomialLift (bd := ⟨encUnary, encExp, _, _⟩) access
+    (ComputableInPolyTime.id'.prod hdesc)).mapWith hkey
+```
+
+The call names its boundary, with the answers' encoding as results, since unification cannot
+recover it from the boundary `bd.withOut encBits` of `mapWith`. Without `(bd := ...)` elaboration
+reports no type error: it runs out of heartbeats. The map `publicKey` reads the pair
+`(n, exponent)`. A map right after a call is one step, `isPolyRealizableOn_monomialCall`, whose
+boundary follows from the access and the maps, so the last two lines can be
+
+```lean
+  exact isPolyRealizableOn_monomialCall access (ComputableInPolyTime.id'.prod hdesc) hkey
+```
+
+`IsPolyRealizableOn.mapWith` is for a map after a longer derivation. The regression also derives
+`keygen` this way on every domain.
 
 ## Quantitative Realizability
 
