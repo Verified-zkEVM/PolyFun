@@ -192,11 +192,11 @@ implementation:
 | `mapResult f` | `Sum.map f id ∘ head` | `rfl` |
 | `wrap lens` | `Sum.map id lens.toFunA ∘ head` | `rfl` |
 
-**`head`, not an `output` / `expose` pair.** Splitting the readout into
-`output : State → Option β` and `expose : State → p.A` forces a `default`
+**`head`, not a `result?` / `expose` pair.** Splitting the readout into
+`result? : State → Option β` and `expose : State → p.A` forces a `default`
 convention at resolved states, and that convention breaks compositionality:
 `(M.wrap lens).expose` is *not* `lens.toFunA ∘ M.expose`, because the two
-disagree exactly at resolved states. `head` has no such wart. `output`, `expose`,
+disagree exactly at resolved states. `head` has no such wart. `result?`, `expose`,
 and `stepD` remain available as derived compatibility and execution accessors;
 they are not the canonical cost boundary.
 
@@ -266,6 +266,100 @@ three admissibility proofs — for `init`, `head`, and partial `update?`. Constr
 
 `IsRealizableWithin.isTotalRollBound` extracts a bound on the *program*'s query
 depth from the machine, and `IsRealizableWithin.isRealizableBy` drops the budget.
+
+## Polynomial Runs
+
+A `Realization` bounds one step. A machine-level class also needs the number of steps and the size
+of the state, both as functions of the input. `PolyRun C bd allows` (in
+[`Realizability/PolyRun`](../../PolyFun/Realizability/PolyRun.lean)) is a realization with:
+
+```lean
+structure PolyRun (C) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] (bd) (allows)
+    extends Realization C bd where
+  rounds : α → ℕ
+  resolves : ∀ input, machine.ResolvesInUnder allows (rounds input) (machine.init input)
+  rounds_poly : IsPolyBounded bd.input rounds
+  space : α → ℕ
+  space_le : ∀ input s, machine.ReachableUnder allows (machine.init input) s →
+    HasSize.size state s ≤ space input
+  space_poly : IsPolyBounded bd.input space
+```
+
+`HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
+`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. The class `IsPolySize` adds four laws
+on the sizes. The output of an admissible map has size polynomial in the size of its input
+(`size_hom`), and a pair has size polynomial in the sizes of its components (`size_prod_le`). The
+payload of a sum, and the value inside a present optional value, have size polynomial in the size
+of the whole value (`size_sum_payload`, `size_option_payload`). An admissible map need not reach
+that payload, since case analysis on a sum needs a map for each side and a step class need not
+have constant maps. Under these laws a bound on the size of a reachable state bounds the size of
+what an admissible step computes from it, and of the values that sums and optional values carry.
+At `StepClass.multiTapePolyTime` in `PolyFunFrontier`, sizes are encoding lengths, and
+`multiTapePolyTime.instIsPolySize` proves the four laws. `Hom.isPolyBounded_size` states this for an admissible map, and
+`isPolyBounded_size_inl`, `isPolyBounded_size_inr` and `isPolyBounded_size_some` for the
+injections into sums and optional values. In the other direction, `exists_size_le_size_inl`,
+`exists_size_le_size_inr` and `exists_size_le_size_some` bound a payload by its injection. The transition also reads the answer index, so
+`Realization.exists_size_update?_le` bounds the size of its result by a polynomial in the sizes of
+the state and the index.
+
+The rounds bound excludes a loop of exponentially many free steps, and the space bound excludes a
+value that doubles each round, which per-step admissibility allows. Every step of a
+`DynComputation` returns or exposes a query, so work between queries happens inside an admissible
+step map, or as a query to a summand with a trivial answer (a silent step), which counts as a
+round. The answer relation `allows` limits the runs a bound must cover. When `allows` admits no
+answer at some query, the bounds hold vacuously beyond it, so a machine-level theorem takes
+`allows` from a handler whose answers always exist.
+
+For a machine that implements a program, the rounds can be read off the program. By
+`Implements.resolvesInUnder_init_iff`, the machine returns within `k` rounds along allowed answers
+from the initial state of `input` exactly when `FreeM.costUnder (fun _ => 1) allows (program input)`
+is at most `k`. That unit-charge cost counts the calls on the worst allowed branch, and a call with
+no allowed answer counts once on both sides. `PolyRun.ofImplements` builds a `PolyRun` from a
+realization, a program it implements, a polynomial `rounds` that bounds this cost on every input,
+and the space fields.
+
+A run against a handler gives the handled program when the handler respects the allowed answers.
+`handler.CongrUnder allows` says that binding the handler's answer into two continuations that
+agree on the allowed answers gives the same computation. In a monad with
+`WeaklyLawfulMonadAttach`, `Handler.congrUnder_of_canReturn` derives it when every answer the
+handler can return is allowed. Every handler satisfies it when every answer is allowed
+(`Handler.congrUnder_true`). Suppose the machine implements `program` and returns within `n`
+rounds along allowed answers from the initial state of `input`. Then `Implements.runWithInput_eq`
+says that the `n`-query run is the handled program:
+
+```lean
+M.runWithInput handler n input = some <$> (program input).liftM handler
+```
+
+The same run is an iteration of one step.
+[`DynComputation/Iterate`](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean) defines
+`stutterStep handler`, which moves a state that exposes a query to its successor at the handler's
+answer and leaves a returned state where it is, and `result?`, which reads off a returned value.
+`Nat.iterateM n` runs a monadic step `n` times, and `map_result?_iterateM_stutterStep` identifies
+`M.result? <$> Nat.iterateM n (M.stutterStep handler) state` with `M.runWith handler n state`.
+`Implements.map_some_liftM_eq_iterateM` is the handled-program theorem in this form. Under the same
+condition on the handler, `exists_iterateM_stutterStep_eq_val_map` factors the iteration through
+the states that are `ReachableUnder allows` from its start. The space bound of a `PolyRun`
+therefore covers every state that the iteration from an initial state can produce.
+
+A `PolyRun` is the certificate that machine-level adequacy consumes. In
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
+at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn` for the
+handled program it implements. The proof runs the machine as a loop of `stutterStep` for a
+polynomial envelope of `rounds`, certifies the loop with cslib-frontier's `IsPPTOn.iterate_spec`
+with reachability by allowed answers as the invariant and `space` as the size bound, and reads the
+law off `Implements.map_some_liftM_eq_iterateM` at `PMF`. `Handler.isPPTOn_of_finite_cases`
+supplies the handler hypothesis for a handler that answers finitely many tagged kinds of request,
+each with a strict PPT procedure. In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
+proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws
+fair bits (`UsesFairCoins`) and reads a polynomially bounded prefix of each reply
+(`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it implements. At a draw its step samples a
+fair bit. At a call it makes one query with cslib-frontier's `IsOraclePPTOn.query_take`, which keeps
+only the prefix of the reply; the step has one branch for each of the finitely many operations.
+`IsOraclePPTOn.iterateWith_spec` certifies the loop with reachability by any answers as the
+invariant. For each stateful oracle, the law comes from `Implements.map_some_liftM_eq_iterateM` at
+`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle.
+The converse, that every `IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not proved.
 
 ## Quantitative Realizability
 
