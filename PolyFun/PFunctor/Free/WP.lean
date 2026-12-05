@@ -487,6 +487,25 @@ theorem wpFold_demonicUnder_mono_allows {allows allows' : (a : P.A) → P.B a �
   | pure a => exact h
   | lift_bind a r ih => exact fun b hb => ih b (h b (hle a b hb))
 
+/-- A postcondition that holds at every result holds under the demonic fold, whatever answers are
+allowed. -/
+theorem wpFold_demonicUnder_of_forall (allows : (a : P.A) → P.B a → Prop) {post : α → Prop}
+    (h : ∀ r, post r) (x : FreeM P α) : wpFold (OpSpec.demonicUnder allows) x post := by
+  induction x with
+  | pure r => exact h r
+  | lift_bind a r ih => exact fun b _ => ih b
+
+/-- Demonic postconditions over the same program combine by conjunction. -/
+theorem wpFold_demonicUnder_and {allows : (a : P.A) → P.B a → Prop} {x : FreeM P α}
+    {post post' : α → Prop} :
+    wpFold (OpSpec.demonicUnder allows) x (fun a => post a ∧ post' a) ↔
+      wpFold (OpSpec.demonicUnder allows) x post ∧ wpFold (OpSpec.demonicUnder allows) x post' := by
+  induction x with
+  | pure a => exact Iff.rfl
+  | lift_bind a r ih =>
+    exact ⟨fun h => ⟨fun b hb => ((ih b).1 (h b hb)).1, fun b hb => ((ih b).1 (h b hb)).2⟩,
+      fun h b hb => (ih b).2 ⟨h.1 b hb, h.2 b hb⟩⟩
+
 /-! ## Reachable outputs under an operationalization -/
 
 /-- Outputs reachable when each operation may return exactly the responses admitted by
