@@ -224,6 +224,10 @@ same application and prove that erasing its log preserves the result and memory.
 
 ## Composing effects and inspecting alternatives
 
+Use `simp only [handler_nf]` to run a state or writer handler through a conditional.
+It simplifies reads, updates, lifts, maps and sequencing, including pure results in a lawful
+base monad. For a computation defined by pattern matching, split on the scrutinee first.
+
 `Handler.sum` interprets dependent responses from either side of a coproduct. `Lens.inl` and
 `Lens.inr` embed a component program; `Handler.liftM_sum_mapLens_inl` and its right-side
 counterpart show that interpreting the embedding uses only the corresponding handler.
