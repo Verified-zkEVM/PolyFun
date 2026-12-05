@@ -478,6 +478,26 @@ reads the position of an index. `MachineRealization.ofIsPPTOn`, in `PFunctor/Fre
 chooses from the resulting `IsPPTOn` proof one finite-control fair-coin machine and one polynomial
 clock for the handled program.
 
+Over a signature with finitely many kinds of request, the handler certificate and these maps follow
+from the signature. In `Realizability/Adequacy/Sigma`, the signature is the indexed sum
+`PFunctor.sigma fun t => monomial (Payload t) (Answer t)` over a finite type of kinds, and the
+handler is `Handler.sigma` of one procedure per kind. Requests are encoded by
+`encSigma encKind encPayload`, the framed kind followed by the payload, and answered requests by
+`PFunctor.encSigmaIdx`, the framed request followed by the answer in the encoding of its kind.
+`Handler.isPPTOn_sigma` turns a strict PPT certificate for each procedure into the handler
+certificate. `SigmaAccess` bundles that certificate with the maps that calls use: reading the
+request of an answered request, building a request of each kind from its payload, and reading an
+answer of each kind. `SigmaAccess.of_isPPTOn` proves it at these encodings. `PolyRun.handledCall`
+is the call of one kind `t`, at the payload `payload input`, followed by `g (input, answer)` at
+the typed answer. It needs only that `payload` and `g` run in polynomial time, and
+`PolyRun.implements_handledCall` names its program,
+`(FreeM.lift (sigma.mk t (payload input))).bind fun answer => FreeM.pure (g (input, answer))`.
+Such calls chained by `PolyRun.seqCompWithInput` give the run of a program that makes several
+requests. A run needs `DecidableEq` on the positions, which instance search does not find through
+`PFunctor.sigma`, so a user supplies it with `inferInstanceAs (DecidableEq (Σ t, Payload t))`.
+The polynomial-time maps on dependent pairs at a fixed index that these proofs use are staged for
+cslib-frontier under `PolyFunFrontier/ToCslibFrontier/`.
+
 In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn` proves the oracle form: a polynomial run
 over cslib-frontier's word oracle interface that draws fair bits (`UsesFairCoins`) and reads a
 polynomially bounded prefix of each reply (`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it
