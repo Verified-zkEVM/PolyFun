@@ -27,9 +27,16 @@ sorts, as can happen when instantiating type variables.
 * `IPFunctor.ScopedSignature.Term.map`: translate a term along the constructor and argument
   maps, keeping the positions of the variables it translates.
 * `IPFunctor.ScopedSignature.Substitution.map`: translate each image of a substitution.
+* `IPFunctor.ScopedSignature.Term.cast` and `IPFunctor.ScopedSignature.Substitution.cast`:
+  transport along equalities of contexts and sorts.
 
-`Term.map_node` computes the translated children. `Term.map_subst` shows that substitution
-commutes with translation, including under binders.
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.map_node`: a translated constructor reads each target argument
+  from its selected source child, transported to the target binders and sort.
+* `IPFunctor.ScopedSignature.Term.map_rename`: translation commutes with renaming.
+* `IPFunctor.ScopedSignature.Term.map_subst`: translation commutes with simultaneous
+  substitution, including under binders.
 
 ## Implementation notes
 
@@ -112,7 +119,8 @@ where
     cases hs
     rfl
 
-private theorem cast_rename {Γ Δ Γ' Δ' : List S} {a b : S}
+/-- Context normalization commutes with renaming. -/
+theorem cast_rename {Γ Δ Γ' Δ' : List S} {a b : S}
     (hc : Γ = Γ') (hd : Δ = Δ') (hs : a = b) (ρ : Renaming Γ Δ) (t : σ.Term Γ a) :
     (t.rename ρ).cast hd hs = (t.cast hc hs).rename (Renaming.cast hc hd ρ) := by
   cases hc

@@ -679,9 +679,9 @@ to use the simpler native interpretation API.
 Its equations require translated child sorts and binder lists to agree.
 `Term.map` uses `IFreeM.reindex`; `fold_reindex` relates interpretation before and
 after this change. `Term.map_node` gives the translated children under their binders.
-`Term.map_subst` commutes translation with capture-avoiding substitution, using
-`Substitution.map` to translate each image at its original binding position. Sort maps may identify different sorts: variable positions
-remain distinct. This supports type instantiation of a suitable signature, but
+`Term.map_rename` and `Term.map_subst` commute translation with renaming and with
+capture-avoiding substitution. `Substitution.map` translates each image at its original binding
+position. Sort maps may identify different sorts: variable positions remain distinct. This supports type instantiation of a suitable signature, but
 does not itself supply a language's type-quantifier syntax or constraints.
 
 The [scoped-program tutorial](../../Examples/Tutorials/ScopedPrograms.lean)
