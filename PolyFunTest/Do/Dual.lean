@@ -48,5 +48,5 @@ example : ExactWPMonad Det ℕ∞ᵒᵈ EStack⟨⟩ᵒᵈ := inferInstance
 /-- Exactness is recovered from soundness on the dual. -/
 example :
     @ExactWPMonad Det ℕ∞ EStack⟨⟩ _ _ _ (toWPMonad (m := Det) (l := ℕ∞)) :=
-  ExactWPMonad.of_dual _ (letI := toWPMonad (m := Det) (l := ℕ∞); ExactWPMonad.dual)
-    fun _ _ _ => rfl
+  letI := toWPMonad (m := Det) (l := ℕ∞)
+  ExactWPMonad.of_dual _ ExactWPMonad.dual ExactWPMonad.dual_wp

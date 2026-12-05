@@ -735,6 +735,34 @@ end Equiv
 
 end Prod
 
+/-! ### Indexed sums and products -/
+
+section Indexed
+
+variable {I : Type v}
+
+/-- The map of an indexed sum sends identity charts to the identity chart. -/
+@[simp]
+theorem sigmaMap_id (F : I → PFunctor.{uA₁, uB₁}) :
+    sigmaMap (fun i => Chart.id (F i)) = Chart.id (sigma F) := rfl
+
+/-- Composition of maps of an indexed sum composes the charts at each index. -/
+theorem sigmaMap_comp_sigmaMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (c : ∀ i, Chart (F i) (G i)) (c' : ∀ i, Chart (G i) (H i)) :
+    sigmaMap c' ∘c sigmaMap c = sigmaMap (fun i => c' i ∘c c i) := rfl
+
+/-- The map of an indexed product sends identity charts to the identity chart. -/
+@[simp]
+theorem piMap_id (F : I → PFunctor.{uA₁, uB₁}) :
+    piMap (fun i => Chart.id (F i)) = Chart.id (pi F) := rfl
+
+/-- Composition of maps of an indexed product composes the charts at each index. -/
+theorem piMap_comp_piMap {F : I → PFunctor.{uA₁, uB₁}} {G : I → PFunctor.{uA₂, uB₂}}
+    {H : I → PFunctor.{uA₃, uB₃}} (c : ∀ i, Chart (F i) (G i)) (c' : ∀ i, Chart (G i) (H i)) :
+    piMap c' ∘c piMap c = piMap (fun i => c' i ∘c c i) := rfl
+
+end Indexed
+
 /-! ### ULift -/
 
 namespace Equiv

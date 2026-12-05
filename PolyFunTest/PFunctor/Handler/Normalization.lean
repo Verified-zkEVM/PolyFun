@@ -69,4 +69,62 @@ example {m : Type → Type} {α β ω : Type} [Monad m] [Monoid ω]
         (fun output => (output.1, result.2 * output.2)) <$> (next result.1).run := by
   simp only [handler_nf]
 
+section
+variable {m : Type → Type} [Monad m] [LawfulMonad m]
+
+example (n : Nat) :
+    (show StateT Nat m Bool from do
+      let k ← get
+      if k < 3 then
+        set (k + 1)
+        return true
+      else return false).run n = (if n < 3 then pure (true, n + 1) else pure (false, n)) := by
+  simp only [handler_nf]
+
+example (n : Nat) :
+    (show StateT Nat m Bool from do modify (· + 1); return true).run n = pure (true, n + 1) := by
+  simp only [handler_nf]
+
+example (n : Nat) : ((· + 1) <$> (get : StateT Nat m Nat)).run n = pure (n + 1, n) := by
+  simp only [handler_nf]
+
+example (n : Nat) (x : m Bool) :
+    (show StateT Nat m Bool from do
+      let b ← StateT.lift x
+      set (n + 1)
+      return b).run n = ((x >>= fun b => pure (b, n)) >>= fun p => pure (p.1, n + 1)) := by
+  simp only [handler_nf]
+
+example (n : Nat) : (getModify (· + 1) : StateT Nat m Nat).run n = pure (n, n + 1) := by
+  simp only [handler_nf]
+
+example (n : Nat) : (pure (· + 1) <*> (get : StateT Nat m Nat)).run n = pure (n + 1, n) := by
+  simp only [handler_nf]
+
+example (o : Option Nat) (s : Nat) :
+    (match o with
+      | some k => set k
+      | none => pure ⟨⟩ : StateT Nat m PUnit).run s = pure (⟨⟩, o.getD s) := by
+  cases o <;> simp only [handler_nf] <;> rfl
+
+example (c : Prop) [Decidable c] :
+    (if c then MonadWriter.tell [1] else pure ⟨⟩ : WriterT (List Nat) m PUnit).run =
+      (if c then pure (⟨⟩, [1]) else pure (⟨⟩, ∅)) := by
+  simp only [handler_nf]
+
+example (x : m Nat) :
+    (liftM x : WriterT (List Bool) m Nat).run = (fun a => (a, ∅)) <$> x := by
+  simp only [handler_nf]
+
+example {p : Prop} [Decidable p] (x : p → WriterT (List Nat) m Nat)
+    (y : ¬p → WriterT (List Nat) m Nat) :
+    (if h : p then x h else y h).run = if h : p then (x h).run else (y h).run := by
+  simp only [handler_nf]
+
+example {p : Prop} [Decidable p] (x : p → StateT Nat m Nat) (y : ¬p → StateT Nat m Nat) (s : Nat) :
+    (if h : p then x h else y h).run s = if h : p then (x h).run s else (y h).run s := by
+  simp only [handler_nf]
+
+end
+
 end PFunctor.Handler.Normalization.Examples

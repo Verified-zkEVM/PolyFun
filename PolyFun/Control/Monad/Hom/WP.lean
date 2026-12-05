@@ -96,13 +96,12 @@ def transportWPMonadOf {F : ∀ {α : Type u}, m α → n α} (hf : Cslib.IsMona
   toLawfulMonad := inferInstance
   toWP α := transportWPOf F α
   pure_le_wp_pure a post epost := by
-    change post a ⊑ wp (F (pure a)) post epost
-    rw [hf.map_pure]
-    exact WPMonad.pure_le_wp_pure a post epost
+    rw [transportWPOf_wp, hf.map_pure]
+    exact WPMonad.le_wp_pure a post epost
   bind_le_wp_bind x f post epost := by
-    change wp (F x) (fun a => wp (F (f a)) post epost) epost ⊑ wp (F (x >>= f)) post epost
+    simp only [transportWPOf_wp]
     rw [hf.map_bind]
-    exact WPMonad.bind_le_wp_bind (F x) (fun a => F (f a)) post epost
+    exact WPMonad.wp_wp_le_wp_bind (F x) (fun a => F (f a)) post epost
 
 /-- The bundled form of `transportWPMonadOf`. -/
 @[expose, instance_reducible]
@@ -118,10 +117,9 @@ instance instExactWPMonadTransportWPMonadOf {F : ∀ {α : Type u}, m α → n �
   let _ := transportWPMonadOf (Pred := Pred) (EPred := EPred) hf
   ExactWPMonad.of_eq
     (fun a post epost => by
-      change wp (F (pure a)) post epost = post a
-      rw [hf.map_pure, ExactWPMonad.wp_pure])
+      rw [transportWPOf_wp, hf.map_pure, ExactWPMonad.wp_pure])
     (fun x f post epost => by
-      change wp (F (x >>= f)) post epost = wp (F x) (fun a => wp (F (f a)) post epost) epost
+      simp only [transportWPOf_wp]
       rw [hf.map_bind, ExactWPMonad.wp_bind])
 
 /-- An exact interpretation pulled back along a bundled monad morphism is exact. -/

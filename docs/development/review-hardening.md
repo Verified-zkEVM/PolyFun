@@ -157,7 +157,9 @@ that no downstream consumer builds the structure with the old field name.
 The rest of the compatibility policy breaks cleanly. A module move leaves no
 `deprecated_module` shim, and a lemma with little use may be removed without an
 alias. There is no breaking-changes log, and CI builds no downstream repository,
-so a downstream project meets a break when it bumps its PolyFun pin.
+so a downstream project meets a break when it bumps its PolyFun pin. To find a break before
+merge, run the [Downstream compatibility](validation.md#ci-mapping) workflow on the
+candidate commit. It builds a downstream repository on demand.
 
 `CofreeP` and `FreeP`, like cslib's `C`, are documented exceptions to the case
 rule: they keep their capitalization because they act as notation for the
@@ -229,6 +231,8 @@ vacuous statements are narrowed or removed; they are not preserved by adding
 an opaque premise that carries the intended result.
 
 For changes that affect VCVio, validate an ordinary downstream consumer against
-the candidate PolyFun revision before merge. Stable lessons learned during a
+the candidate PolyFun revision before merge. The
+[Downstream compatibility](validation.md#ci-mapping) workflow builds and tests VCVio and
+VCVioFrontier at two exact commits. Stable lessons learned during a
 review are folded back into this page; transient per-PR status belongs in the
 pull request or tracking issue.
