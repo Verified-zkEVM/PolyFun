@@ -5,6 +5,7 @@ public import PolyFunFrontier.PFunctor.Free.DecisionTree
 public import PolyFunFrontier.PFunctor.Free.DecisionTree.LowerBound
 public import PolyFunFrontier.PFunctor.Free.Realization
 public import PolyFunFrontier.Realizability.Adequacy
+public import PolyFunFrontier.Realizability.Adequacy.Derivation
 public import PolyFunFrontier.Realizability.Adequacy.Oracle
 public import PolyFunFrontier.Realizability.Adequacy.Sigma
 public import PolyFunFrontier.Realizability.MultiTape
