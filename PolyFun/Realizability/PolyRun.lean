@@ -63,10 +63,21 @@ answers must always exist.
   polynomially bounded state on every allowed run.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofImplements`: a polynomial run whose rounds bound
   the unit-charge cost of an implemented program.
+* `PFunctor.DynSystem.DynComputation.PolyRun.ofReachableBound`: a polynomial run whose space is
+  the largest size of a reachable state, given a polynomial bound on those sizes.
 
 ## Main statements
 
+* `PFunctor.StepClass.isPolyBounded_size`, `PFunctor.StepClass.isPolyBounded_const`,
+  `PFunctor.StepClass.IsPolyBounded.mono`, `PFunctor.StepClass.IsPolyBounded.add`,
+  `PFunctor.StepClass.IsPolyBounded.mul_succ_pow`: the size and the constants are polynomially
+  bounded, and polynomial bounds are closed under smaller functions, sums and the polynomial
+  `c * (_ + 1) ^ d`.
+* `PFunctor.StepClass.IsPolyBounded.exists_le_of_size_le`: a polynomial bound in the size of an
+  argument gives one in another value that bounds that size polynomially.
 * `PFunctor.StepClass.Hom.isPolyBounded_size`: an admissible map grows sizes polynomially.
+* `PFunctor.StepClass.IsPolyBounded.comp`, `PFunctor.StepClass.IsPolyBounded.sumElim`: polynomial
+  bounds are closed under admissible maps and under case analysis on a sum.
 * `PFunctor.StepClass.isPolyBounded_size_inl`, `PFunctor.StepClass.isPolyBounded_size_inr`,
   `PFunctor.StepClass.isPolyBounded_size_some`: the injections into sums and optional values grow
   sizes polynomially.
@@ -75,6 +86,9 @@ answers must always exist.
   in the size of the injected value.
 * `PFunctor.DynSystem.DynComputation.Realization.exists_size_update?_le`: the transition's result
   has size polynomial in the sizes of the state and the answer index.
+* `PFunctor.DynSystem.DynComputation.PolyRun.exists_result_le`: a function polynomial in the size
+  of a value is polynomial in the input at every value that a polynomial run returns at a
+  reachable state.
 -/
 
 @[expose] public section
@@ -117,6 +131,64 @@ class IsPolySize (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.
   size_option_payload : ∀ {A : Type u} (a : C.Str A),
     IsPolyBounded (HasOption.option a) fun value => value.elim 0 (HasSize.size a)
 
+section IsPolyBounded
+
+variable {C : StepClass.{u, v}} [C.HasSize] {A : Type u} {a : C.Str A}
+
+/-- The encoded size is polynomially bounded in itself. -/
+theorem isPolyBounded_size (a : C.Str A) : IsPolyBounded a (HasSize.size a) :=
+  ⟨1, 1, fun x => by simp⟩
+
+/-- A constant is polynomially bounded. -/
+theorem isPolyBounded_const (a : C.Str A) (n : ℕ) : IsPolyBounded a fun _ => n :=
+  ⟨n, 0, fun _ => by simp⟩
+
+/-- A function below a polynomially bounded function is polynomially bounded. -/
+theorem IsPolyBounded.mono {f g : A → ℕ} (hg : IsPolyBounded a g) (hfg : ∀ x, f x ≤ g x) :
+    IsPolyBounded a f := by
+  obtain ⟨c, d, h⟩ := hg
+  exact ⟨c, d, fun x => (hfg x).trans (h x)⟩
+
+/-- The sum of two polynomially bounded functions is polynomially bounded. -/
+theorem IsPolyBounded.add {f g : A → ℕ} (hf : IsPolyBounded a f) (hg : IsPolyBounded a g) :
+    IsPolyBounded a fun x => f x + g x := by
+  obtain ⟨c₁, d₁, h₁⟩ := hf
+  obtain ⟨c₂, d₂, h₂⟩ := hg
+  refine ⟨c₁ + c₂, max d₁ d₂, fun x => ?_⟩
+  have hpow : ∀ d ≤ max d₁ d₂, (HasSize.size a x + 1) ^ d ≤ (HasSize.size a x + 1) ^ max d₁ d₂ :=
+    fun d hd => Nat.pow_le_pow_right (Nat.succ_pos _) hd
+  calc f x + g x ≤ c₁ * (HasSize.size a x + 1) ^ d₁ + c₂ * (HasSize.size a x + 1) ^ d₂ :=
+        Nat.add_le_add (h₁ x) (h₂ x)
+    _ ≤ c₁ * (HasSize.size a x + 1) ^ max d₁ d₂ + c₂ * (HasSize.size a x + 1) ^ max d₁ d₂ :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ (hpow _ (le_max_left _ _)))
+          (Nat.mul_le_mul_left _ (hpow _ (le_max_right _ _)))
+    _ = (c₁ + c₂) * (HasSize.size a x + 1) ^ max d₁ d₂ := by rw [add_mul]
+
+/-- A polynomial in a polynomially bounded function is polynomially bounded. -/
+theorem IsPolyBounded.mul_succ_pow {g : A → ℕ} (hg : IsPolyBounded a g) (c d : ℕ) :
+    IsPolyBounded a fun x => c * (g x + 1) ^ d := by
+  obtain ⟨c', d', h⟩ := hg
+  refine ⟨c * (c' + 1) ^ d, d' * d, fun x => ?_⟩
+  have hsucc : g x + 1 ≤ (c' + 1) * (HasSize.size a x + 1) ^ d' := by
+    rw [add_mul, one_mul]
+    exact Nat.add_le_add (h x) (Nat.one_le_pow _ _ (Nat.succ_pos _))
+  calc c * (g x + 1) ^ d ≤ c * ((c' + 1) * (HasSize.size a x + 1) ^ d') ^ d :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hsucc _)
+    _ = c * (c' + 1) ^ d * (HasSize.size a x + 1) ^ (d' * d) := by
+        rw [mul_pow, ← pow_mul, mul_assoc]
+
+/-- A function polynomially bounded in the size of its argument stays polynomially bounded when
+the size of that argument is at most a polynomially bounded function of another value. -/
+theorem IsPolyBounded.exists_le_of_size_le {B : Type u} {b : C.Str B} {g : B → ℕ}
+    (hg : IsPolyBounded b g) {bound : A → ℕ} (hbound : IsPolyBounded a bound) :
+    ∃ bound' : A → ℕ, IsPolyBounded a bound' ∧
+      ∀ x y, HasSize.size b y ≤ bound x → g y ≤ bound' x := by
+  obtain ⟨c, d, h⟩ := hg
+  exact ⟨fun x => c * (bound x + 1) ^ d, hbound.mul_succ_pow c d,
+    fun x y hy => (h y).trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (Nat.succ_le_succ hy) d))⟩
+
+end IsPolyBounded
+
 variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] [C.IsPolySize]
   {A B : Type u}
 
@@ -124,6 +196,12 @@ variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
 theorem Hom.isPolyBounded_size {a : C.Str A} {b : C.Str B} {f : A → B} (h : C.Hom a b f) :
     IsPolyBounded a fun x => HasSize.size b (f x) :=
   IsPolySize.size_hom h
+
+/-- A polynomially bounded function stays polynomially bounded after an admissible map. -/
+theorem IsPolyBounded.comp {a : C.Str A} {b : C.Str B} {g : B → ℕ} (hg : IsPolyBounded b g)
+    {f : A → B} (hf : C.Hom a b f) : IsPolyBounded a fun x => g (f x) := by
+  obtain ⟨bound, hbound, hle⟩ := hg.exists_le_of_size_le hf.isPolyBounded_size
+  exact hbound.mono fun x => hle x (f x) le_rfl
 
 /-- The left injection into a sum grows sizes polynomially. -/
 theorem isPolyBounded_size_inl (a : C.Str A) (b : C.Str B) :
@@ -157,6 +235,19 @@ theorem exists_size_le_size_some (a : C.Str A) :
     ∃ c d : ℕ, ∀ x, HasSize.size a x ≤ c * (HasSize.size (HasOption.option a) (some x) + 1) ^ d :=
   let ⟨c, d, h⟩ := IsPolySize.size_option_payload a
   ⟨c, d, fun x => h (some x)⟩
+
+/-- Case analysis of two polynomially bounded functions is polynomially bounded in the size of the
+sum, since the payload of a sum has size polynomial in the size of the sum. -/
+theorem IsPolyBounded.sumElim {a : C.Str A} {b : C.Str B} {f : A → ℕ} {g : B → ℕ}
+    (hf : IsPolyBounded a f) (hg : IsPolyBounded b g) :
+    IsPolyBounded (HasSum.sum a b) (Sum.elim f g) := by
+  obtain ⟨c₁, d₁, h₁⟩ := hf
+  obtain ⟨c₂, d₂, h₂⟩ := hg
+  have hpayload := IsPolySize.size_sum_payload a b
+  refine ((hpayload.mul_succ_pow c₁ d₁).add (hpayload.mul_succ_pow c₂ d₂)).mono ?_
+  rintro (x | y)
+  · exact (h₁ x).trans (Nat.le_add_right _ _)
+  · exact (h₂ y).trans (Nat.le_add_left _ _)
 
 end StepClass
 
@@ -230,6 +321,60 @@ def PolyRun.ofImplements (realization : Realization C bd) {program : α → Free
   space := space
   space_le := space_le
   space_poly := space_poly
+
+/-- The polynomial run of a realization whose reachable states have polynomially bounded size.
+The hypothesis `reachable_le` gives a polynomial `bound` on the size of every state reachable by
+allowed answers from the initial state. The space of the run is the largest such size, which the
+bound makes finite. -/
+noncomputable def PolyRun.ofReachableBound (realization : Realization C bd) (rounds : α → ℕ)
+    (resolves : ∀ input,
+      realization.machine.ResolvesInUnder allows (rounds input) (realization.machine.init input))
+    (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
+    (reachable_le : ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧
+      ∀ input reached,
+        realization.machine.ReachableUnder allows (realization.machine.init input) reached →
+          StepClass.HasSize.size realization.state reached ≤ bound input) :
+    PolyRun C bd allows where
+  toRealization := realization
+  rounds := rounds
+  resolves := resolves
+  rounds_poly := rounds_poly
+  space input := ⨆ reached : {reached //
+      realization.machine.ReachableUnder allows (realization.machine.init input) reached},
+    StepClass.HasSize.size realization.state reached.1
+  space_le input reached hreach := by
+    obtain ⟨bound, -, hbound⟩ := reachable_le
+    exact le_ciSup (f := fun reached : {reached //
+        realization.machine.ReachableUnder allows (realization.machine.init input) reached} =>
+          StepClass.HasSize.size realization.state reached.1)
+      ⟨bound input, by
+        rintro _ ⟨reached, rfl⟩
+        exact hbound input reached.1 reached.2⟩
+      ⟨reached, hreach⟩
+  space_poly := by
+    obtain ⟨bound, hpoly, hbound⟩ := reachable_le
+    exact hpoly.mono fun input => ciSup_le' fun reached => hbound input reached.1 reached.2
+
+/-- A function polynomially bounded in the size of a result is polynomially bounded in the input
+at every value that a polynomial run returns at a reachable state. The returning state fits the
+space bound, the readout is admissible, and the payload of the left injection into `β ⊕ p.A` has
+size polynomial in the size of the injection. -/
+theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows) {g : β → ℕ}
+    (hg : StepClass.IsPolyBounded bd.out g) :
+    ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧
+      ∀ input reached value, R.machine.ReachableUnder allows (R.machine.init input) reached →
+        R.machine.view reached = Sum.inl value → g value ≤ bound input := by
+  obtain ⟨c₁, d₁, hhead⟩ := R.head_mem.isPolyBounded_size
+  obtain ⟨c₂, d₂, hpayload⟩ := StepClass.exists_size_le_size_inl bd.out bd.pos
+  obtain ⟨bound, hbound, hle⟩ := hg.exists_le_of_size_le
+    ((R.space_poly.mul_succ_pow c₁ d₁).mul_succ_pow c₂ d₂)
+  refine ⟨bound, hbound, fun input reached value hreach hview => hle input value ?_⟩
+  refine (hpayload value).trans ?_
+  have hsize : StepClass.HasSize.size bd.head (R.machine.head reached) ≤
+      c₁ * (StepClass.HasSize.size R.state reached + 1) ^ d₁ := hhead reached
+  rw [head_eq_inl_of_view R.machine hview] at hsize
+  gcongr
+  exact hsize.trans (by gcongr; exact R.space_le input reached hreach)
 
 end DynSystem.DynComputation
 
