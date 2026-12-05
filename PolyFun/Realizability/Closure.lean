@@ -81,8 +81,8 @@ A tag test surfaces where a machine's own transition compares an answer against 
 position it exposes. Interface transport is one such place, because pulling an
 answer back along a lens must compare it against the position the lens exposes.
 That is why `wrap` takes a `Lens.IsAdmissible` hypothesis while `seqComp` takes
-none. `Realization.call` is the other: its transition performs the comparison itself, and
-it states the test as `(Lens.id p).IsAdmissible`.
+none. `Realization.call` and `Realization.loop` are others: their transitions perform the
+comparison themselves, and state the test as `(Lens.id p).IsAdmissible`.
 -/
 
 @[expose] public section
