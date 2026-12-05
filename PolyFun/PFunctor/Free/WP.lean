@@ -43,7 +43,10 @@ connected layers:
   `Q`-spec back to a `P`-spec (`OpSpec.pullback`), and folding over the substituted program is
   folding the pullback over the original (`wpFold_liftM`). Relabelling along a lens is the special
   case in which each operation is one call: folding over `x.mapLens f` is folding the spec read
-  through `f` over `x` (`wpFold_mapLens`).
+  through `f` over `x` (`wpFold_mapLens`). A handler of `P + Q` that keeps the calls to `P` and
+  answers each call to `Q`, which has one answer, at once turns folds and reachable results along
+  the answers of `allowsLeft allows`, restricted on `P` and free on `Q`, into those along `allows`
+  (`wpFold_demonicUnder_allowsLeft`, `reachableUnder_allowsLeft`).
 
 The canonical `Prop`-carrier specs `OpSpec.demonic` ("every response") and
 `OpSpec.angelic` ("some response") recover the support-based judgments of
@@ -61,6 +64,8 @@ triple with a trivial precondition, use the negated result predicate to express 
 * `PFunctor.FreeM.wpFold Φ`: the fold of the spec `Φ` over a program, its weakest precondition.
 * `PFunctor.FreeM.reachableUnder`, `PFunctor.FreeM.LeavesSatisfyUnder`: the outputs reachable
   through admitted answers, and the predicate that all of them satisfy a condition.
+* `PFunctor.allowsLeft`: the answers of a sum interface restricted on the left summand and free on
+  the right.
 * `PFunctor.OpSpec.prod`: the product of two specs, over the product of their carriers.
 * `PFunctor.OpSpec.pullback`: the spec of `P` obtained from a spec of `Q` through a handler that
   implements each operation of `P` by a free `Q`-program.
@@ -82,6 +87,8 @@ triple with a trivial precondition, use the negated result predicate to express 
 * `PFunctor.FreeM.wpFold_liftM`: folding over a substituted program is folding the pullback.
 * `PFunctor.FreeM.wpFold_mapLens`: folding over a program relabelled along a lens is folding
   the spec read through the lens.
+* `PFunctor.FreeM.wpFold_demonicUnder_allowsLeft`, `PFunctor.FreeM.reachableUnder_allowsLeft`:
+  erasing calls with one answer keeps demonic folds and reachable results.
 * `PFunctor.FreeM.wpFold_demonic_iff_allOutputs`, `PFunctor.FreeM.wpFold_angelic_iff_someOutput`:
   the demonic and angelic folds are the support judgments `AllOutputs` and `SomeOutput`.
 -/
@@ -185,6 +192,21 @@ theorem Monotone.prod {l' : Type w'} [Preorder l] [Preorder l'] {Φ : OpSpec P l
   fun a _ _ hk => ⟨hΦ a fun b => (hk b).1, hΨ a fun b => (hk b).2⟩
 
 end OpSpec
+
+/-- The answers of `P + Q` that `allows` admits at a call to `P`, with every answer allowed at a
+call to `Q`. -/
+def allowsLeft {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}}
+    (allows : (a : P.A) → P.B a → Prop) : (a : (P + Q).A) → (P + Q).B a → Prop
+  | .inl a, b => allows a b
+  | .inr _, _ => True
+
+@[simp] theorem allowsLeft_inl {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}}
+    (allows : (a : P.A) → P.B a → Prop) (a : P.A) (b : P.B a) :
+    allowsLeft (Q := Q) allows (.inl a) b ↔ allows a b := Iff.rfl
+
+@[simp] theorem allowsLeft_inr {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB}}
+    (allows : (a : P.A) → P.B a → Prop) (a : Q.A) (b : Q.B a) :
+    allowsLeft (P := P) allows (.inr a) b := trivial
 
 namespace FreeM
 
@@ -910,6 +932,64 @@ theorem _root_.PFunctor.OpSpec.pullback_pullback {Q : PFunctor.{uA₂, uB}}
       Φ.pullback fun position => (first position).liftM second := by
   funext position post
   exact (wpFold_liftM second Φ (first position) post).symm
+
+/-! ## Erasing calls with one answer -/
+
+section AllowsLeft
+
+variable {Q : PFunctor.{uA₂, uB}} {γ : Type uB}
+  (handler : (a : (P + Q).A) → FreeM P ((P + Q).B a))
+  (hinl : ∀ a, handler (.inl a) = FreeM.lift a)
+  (hinr : ∀ a, ∃ b, handler (.inr a) = pure b ∧ ∀ b', b' = b)
+  (allows : (a : P.A) → P.B a → Prop)
+
+include hinl hinr in
+/-- A demonic fold over a program over `P + Q`, with the answers of `allowsLeft allows`, is the
+demonic fold over its interpretation by a handler that keeps the calls to `P` and answers each call
+to `Q`, which has one answer, at once. -/
+theorem wpFold_demonicUnder_allowsLeft (x : FreeM (P + Q : PFunctor.{max uA uA₂, uB}) γ)
+    (post : γ → Prop) :
+    wpFold (OpSpec.demonicUnder (allowsLeft allows)) x post ↔
+      wpFold (OpSpec.demonicUnder allows) (x.liftM handler) post := by
+  have hspec : OpSpec.pullback handler (OpSpec.demonicUnder allows) =
+      OpSpec.demonicUnder (allowsLeft allows) := by
+    funext a post
+    cases a with
+    | inl a =>
+      change wpFold _ (handler (.inl a)) post = _
+      rw [hinl]
+      rfl
+    | inr a =>
+      obtain ⟨b, hb, hunique⟩ := hinr a
+      change wpFold _ (handler (.inr a)) post = _
+      rw [hb]
+      exact propext ⟨fun h b' _ => by rwa [hunique b'], fun h => h b trivial⟩
+  rw [wpFold_liftM, hspec]
+
+include hinl hinr in
+/-- The results that a program over `P + Q` can return along the answers of `allowsLeft allows`
+are those that its interpretation by a handler that keeps the calls to `P` and answers each call to
+`Q`, which has one answer, at once can return along the answers of `allows`. -/
+theorem reachableUnder_allowsLeft (x : FreeM (P + Q : PFunctor.{max uA uA₂, uB}) γ) :
+    x.reachableUnder (allowsLeft allows) = (x.liftM handler).reachableUnder allows := by
+  have hspec : OpSpec.pullback handler (OpSpec.angelicUnder allows) =
+      OpSpec.angelicUnder (allowsLeft allows) := by
+    funext a post
+    cases a with
+    | inl a =>
+      change wpFold _ (handler (.inl a)) post = _
+      rw [hinl]
+      rfl
+    | inr a =>
+      obtain ⟨b, hb, hunique⟩ := hinr a
+      change wpFold _ (handler (.inr a)) post = _
+      rw [hb]
+      exact propext ⟨fun h => ⟨b, trivial, h⟩, fun ⟨b', _, h⟩ => by rwa [hunique b'] at h⟩
+  ext result
+  change wpFold _ _ _ ↔ wpFold _ _ _
+  rw [wpFold_liftM, hspec]
+
+end AllowsLeft
 
 /-! ## The induced ordered monad algebra -/
 
