@@ -67,6 +67,8 @@ answers must always exist.
   natural-number charge bound, with unit charges, on an implemented program.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofReachableBound`: a polynomial run whose space is
   the largest size of a reachable state, given a polynomial bound on those sizes.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy`: some polynomial run has a machine that
+  implements the program.
 
 ## Main statements
 
@@ -91,6 +93,11 @@ answers must always exist.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_result_le`: a function polynomial in the size
   of a value is polynomial in the input at every value that a polynomial run returns at a
   reachable state.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.congr`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.antitone`: polynomial realizability depends
+  on the program only through its values, and survives restricting the allowed answers.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.isRealizableBy`: a program with a
+  polynomial run is realizable.
 -/
 
 @[expose] public section
@@ -398,6 +405,48 @@ theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows) {g : �
   rw [head_eq_inl_of_view R.machine hview] at hsize
   gcongr
   exact hsize.trans (by gcongr; exact R.space_le input reached hreach)
+
+/-! ## Polynomial realizability -/
+
+/-- `program` has a polynomial run: some `PolyRun C bd allows` has a machine that implements it.
+This is `IsRealizableBy` with the bounds of a polynomial run on the rounds and on the state, over
+the answers that `allows` admits. The closure rules in `PolyFun/Realizability/PolyRunClosure.lean`
+and the loop files derive it along the binds, calls, branches and loops of a program. -/
+def IsPolyRealizableBy (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
+    (bd : Boundary C p α β) (allows : ∀ position, p.B position → Prop)
+    (program : α → FreeM p β) : Prop :=
+  ∃ R : PolyRun C bd allows, R.machine.Implements program
+
+namespace IsPolyRealizableBy
+
+variable {program program' : α → FreeM p β}
+
+/-- Polynomial realizability depends on the program family only through its values. -/
+theorem congr (h : IsPolyRealizableBy C bd allows program)
+    (hprog : ∀ input, program input = program' input) :
+    IsPolyRealizableBy C bd allows program' := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨R, fun input => (hprog input) ▸ hR input⟩
+
+/-- A program with a polynomial run is realizable. -/
+theorem isRealizableBy (h : IsPolyRealizableBy C bd allows program) :
+    IsRealizableBy C bd program := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨R.toRealization, hR⟩
+
+/-- A polynomial run covers fewer allowed answers: it returns within the same rounds, and the
+states that fewer answers reach fit the same space bound. -/
+theorem antitone {allows' : ∀ position, p.B position → Prop}
+    (h : IsPolyRealizableBy C bd allows program)
+    (hallows : ∀ position direction, allows' position direction → allows position direction) :
+    IsPolyRealizableBy C bd allows' program := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨{ R with
+    resolves := fun input => (R.resolves input).antitone hallows
+    space_le := fun input reached hreach =>
+      R.space_le input reached (hreach.mono_allows hallows) }, hR⟩
+
+end IsPolyRealizableBy
 
 end DynSystem.DynComputation
 

@@ -351,8 +351,6 @@ def idxSum : polySize.Str (counter + counter).Idx
   | ⟨Sum.inl position, direction⟩ => Nat.add position direction
   | ⟨Sum.inr position, direction⟩ => Nat.add position direction
 
-instance : DecidableEq (counter + counter).A := inferInstanceAs (DecidableEq (ℕ ⊕ ℕ))
-
 theorem hinl : (Lens.inl (P := counter) (Q := counter)).IsAdmissible polySize bd posSum idxSum where
   onPos := ⟨1, 1, fun _ => le_one_mul_succ_pow_one le_rfl⟩
   onPull := ⟨1, 1, by

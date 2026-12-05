@@ -24,9 +24,9 @@ value along the second projection.
 
 The loop runs at most as many steps as a rank decreases: a number `rank input value left` that
 each step lowers along allowed answers, and that a polynomial in the size of the input bounds at the
-start. The number of steps left is a rank when each count is at most its size, as in unary. A
-binary count is not bounded by its size, and another rank must bound the steps, such as the cost
-left of a loop whose every step costs at least one.
+start. The number of steps left is a rank when each count is at most its size, as in unary
+(`IsPolyRealizableBy.iterate_of_le_size`). A binary count is not bounded by its size, and another
+rank must bound the steps, such as the cost left of a loop whose every step costs at least one.
 `StepClass.IsNatRep natRep` states what the loop needs of a representation of counts: an
 admissible test for zero with the predecessor, and a size that is monotone in the count, as it is
 in unary and in binary.
@@ -46,6 +46,10 @@ values in `Type`, so the file works at universe `0`.
 
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_iterate`: the run implements
   `Nat.iterateM` of the step followed by a call to `tick`.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.iterate`: the same loop as a closure rule
+  of `IsPolyRealizableBy`.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.iterate_of_le_size`: the rule with the
+  steps left as the rank, for counts at most their size.
 -/
 
 public section
@@ -249,7 +253,7 @@ along allowed answers, only values in it with `left` steps left. For every `left
 `rank input value left` bounds the steps that remain: a step from a value in the invariant lowers
 it along allowed answers, and a polynomial in the size of the input bounds it at `init input` and
 `count input`. The number of steps left, `fun _ _ left ↦ left`, is a rank when `count input` is
-polynomial in the size of the input. -/
+polynomial in the size of the input (`IsPolyRealizableBy.iterate_of_le_size`). -/
 noncomputable def iterate : PolyRun C bd allows :=
   loop (implements_iterateBody hrep R hstep) htick htag
     (P.pair_mem (C.id_mem bd.input) (P.pair_mem hcount hinit))
@@ -283,6 +287,70 @@ theorem implements_iterate :
     exact FreeM.liftBind_bind tick _ _
 
 end PolyRun
+
+/-! ## Polynomial realizability of the loop -/
+
+section IsPolyRealizableBy
+
+variable [C.HasSize] [C.IsDistributive] [O : C.HasOption] [C.IsPolySize] [DecidableEq p.A]
+
+/-- A step with a polynomial run, repeated `count input` times from `init input`, has a polynomial
+run, `PolyRun.iterate`. The program makes the call `tick` after each step. The invariant and the
+rank are those of `PolyRun.iterate`. -/
+theorem IsPolyRealizableBy.iterate (hrep : IsNatRep natRep) {step : α × β → FreeM p β}
+    (hstep : IsPolyRealizableBy C (bd.withInput (P.prod bd.input bd.out)) allows step)
+    (htick : C.Hom (P.prod bd.input (P.prod natRep bd.out)) bd.pos fun _ ↦ tick)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
+    (hcount : C.Hom bd.input natRep count) {init : α → β} (hinit : C.Hom bd.input bd.out init)
+    (invariant : α → β → ℕ → Prop)
+    (invariant_init : ∀ input, invariant input (init input) (count input))
+    (invariant_step : ∀ input value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+          invariant input value' left)
+    (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input value left, left ≤ count input → invariant input value left →
+        HasSize.size bd.out value ≤ bound input)
+    (rank : α → β → ℕ → ℕ)
+    (rank_step : ∀ input value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+          rank input value' left < rank input value (left + 1))
+    (rank_le : IsPolyBounded bd.input fun input ↦ rank input (init input) (count input)) :
+    IsPolyRealizableBy C bd allows fun input ↦
+      Nat.iterateM (count input) (fun value ↦ (step (input, value)).bind fun value' ↦
+        (FreeM.lift tick).bind fun _ ↦ FreeM.pure value') (init input) :=
+  let ⟨R, hR⟩ := hstep
+  ⟨PolyRun.iterate hrep R hR htick htag hcount hinit invariant invariant_init invariant_step
+    invariant_le rank rank_step rank_le, PolyRun.implements_iterate hrep R hR htick htag hcount
+    hinit invariant invariant_init invariant_step invariant_le rank rank_step rank_le⟩
+
+/-- `IsPolyRealizableBy.iterate` when every count is at most its size, as in unary: the number of
+steps left is the rank, which the size of the count bounds at the start. -/
+theorem IsPolyRealizableBy.iterate_of_le_size (hrep : IsNatRep natRep)
+    (hle : ∀ count, count ≤ HasSize.size natRep count) {step : α × β → FreeM p β}
+    (hstep : IsPolyRealizableBy C (bd.withInput (P.prod bd.input bd.out)) allows step)
+    (htick : C.Hom (P.prod bd.input (P.prod natRep bd.out)) bd.pos fun _ ↦ tick)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
+    (hcount : C.Hom bd.input natRep count) {init : α → β} (hinit : C.Hom bd.input bd.out init)
+    (invariant : α → β → ℕ → Prop)
+    (invariant_init : ∀ input, invariant input (init input) (count input))
+    (invariant_step : ∀ input value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+          invariant input value' left)
+    (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input value left, left ≤ count input → invariant input value left →
+        HasSize.size bd.out value ≤ bound input) :
+    IsPolyRealizableBy C bd allows fun input ↦
+      Nat.iterateM (count input) (fun value ↦ (step (input, value)).bind fun value' ↦
+        (FreeM.lift tick).bind fun _ ↦ FreeM.pure value') (init input) :=
+  IsPolyRealizableBy.iterate hrep hstep htick htag hcount hinit invariant invariant_init
+    invariant_step invariant_le (fun _ _ left ↦ left)
+    (fun _ _ _ _ _ ↦ FreeM.wpFold_demonicUnder_of_forall _ (fun _ ↦ Nat.lt_succ_self _) _)
+    (hcount.isPolyBounded_size.mono fun input ↦ hle (count input))
+
+end IsPolyRealizableBy
 
 end DynSystem.DynComputation
 

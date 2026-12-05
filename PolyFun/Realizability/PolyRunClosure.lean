@@ -71,6 +71,14 @@ implements. The rounds and the space bound come from those of the parts:
   `PFunctor.DynSystem.DynComputation.PolyRun.implements_inr`: the programs the combinators run.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_size_answer_le_of_size_idx_le`: a polynomial
   bound on the size of the allowed answer indices bounds the results of an admissible answer map.
+* `PFunctor.DynSystem.DynComputation.isPolyRealizableBy_ofFn`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.mapResult`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.precomp`,
+  `PFunctor.DynSystem.DynComputation.isPolyRealizableBy_call`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.bindWith`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.branch`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.wrap`: the closure rules of
+  `IsPolyRealizableBy`, one for each combinator.
 -/
 
 @[expose] public section
@@ -507,5 +515,88 @@ theorem implements_inr
 end Inr
 
 end PolyRun
+
+/-! ## Polynomial realizability
+
+Each combinator gives a closure rule of `IsPolyRealizableBy`, so that a derivation follows the
+pure values, maps, calls, binds and branches of the program it realizes, and no run is written. -/
+
+section IsPolyRealizableBy
+
+variable [DecidableEq p.A] {program : α → FreeM p β}
+
+/-- A program that returns the value of an admissible map has a polynomial run, `PolyRun.ofFn`. -/
+theorem isPolyRealizableBy_ofFn [C.IsPolySize] {f : α → β} (hf : C.Hom bd.input bd.out f) :
+    IsPolyRealizableBy C bd allows fun input => pure (f input) :=
+  ⟨PolyRun.ofFn hf, PolyRun.implements_ofFn hf⟩
+
+/-- Mapping the result of a program by an admissible map keeps a polynomial run,
+`PolyRun.mapResult`. -/
+theorem IsPolyRealizableBy.mapResult (h : IsPolyRealizableBy C bd allows program) {γ : Type u}
+    {outRep : C.Str γ} {g : β → γ} (hg : C.Hom bd.out outRep g) :
+    IsPolyRealizableBy C (bd.withOut outRep) allows fun input => g <$> program input :=
+  let ⟨R, hR⟩ := h
+  ⟨R.mapResult hg, R.implements_mapResult hg hR⟩
+
+/-- Running a program at an admissible map of the input keeps a polynomial run,
+`PolyRun.precomp`. -/
+theorem IsPolyRealizableBy.precomp [C.IsPolySize] (h : IsPolyRealizableBy C bd allows program)
+    {γ : Type u} {inputRep : C.Str γ} {f : γ → α} (hf : C.Hom inputRep bd.input f) :
+    IsPolyRealizableBy C (bd.withInput inputRep) allows fun input => program (f input) :=
+  let ⟨R, hR⟩ := h
+  ⟨R.precomp hf, R.implements_precomp hf hR⟩
+
+/-- One call computed from the input, followed by an admissible answer map, has a polynomial run,
+`PolyRun.call`. -/
+theorem isPolyRealizableBy_call [C.IsDistributive] [C.IsPolySize] {query : α → p.A}
+    {answer : α × p.Idx → β} (hquery : C.Hom bd.input bd.pos query)
+    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx)
+    (out_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input direction, allows (query input) direction →
+        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input) :
+    IsPolyRealizableBy C bd allows fun input =>
+      FreeM.lift (query input) >>= fun direction =>
+        pure (answer (input, ⟨query input, direction⟩)) :=
+  ⟨PolyRun.call hquery hanswer htag out_le, PolyRun.implements_call hquery hanswer htag out_le⟩
+
+/-- A bind whose continuation reads the input has a polynomial run when both parts have one,
+`PolyRun.seqCompWithInput`. The continuation runs on the result paired with the input,
+`(value, input)`. -/
+theorem IsPolyRealizableBy.bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u}
+    {outRep : C.Str γ} {next : α → β → FreeM p γ} (h₁ : IsPolyRealizableBy C bd allows program)
+    (h₂ : IsPolyRealizableBy C (bd.strongMid outRep) allows fun pair => next pair.2 pair.1) :
+    IsPolyRealizableBy C (bd.withOut outRep) allows fun input => program input >>= next input :=
+  let ⟨R₁, hR₁⟩ := h₁
+  let ⟨R₂, hR₂⟩ := h₂
+  ⟨R₁.seqCompWithInput R₂, R₁.implements_seqCompWithInput R₂ hR₁ hR₂⟩
+
+/-- Case analysis on an admissible sum-valued test of the input has a polynomial run when both
+branches have one, `PolyRun.branch`. -/
+theorem IsPolyRealizableBy.branch [C.IsDistributive] [C.IsPolySize] {γ δ : Type u}
+    {inputRep : C.Str γ} {testRep : C.Str δ} {test : δ → α ⊕ γ} {program₁ : α → FreeM p β}
+    {program₂ : γ → FreeM p β} (h₁ : IsPolyRealizableBy C bd allows program₁)
+    (h₂ : IsPolyRealizableBy C (bd.withInput inputRep) allows program₂)
+    (htest : C.Hom testRep (S.sum bd.input inputRep) test) :
+    IsPolyRealizableBy C (bd.withInput testRep) allows fun input =>
+      Sum.elim program₁ program₂ (test input) :=
+  let ⟨R₁, hR₁⟩ := h₁
+  let ⟨R₂, hR₂⟩ := h₂
+  ⟨R₁.branch R₂ htest, R₁.implements_branch R₂ htest hR₁ hR₂⟩
+
+/-- Relabelling a program along an admissible lens keeps a polynomial run, `PolyRun.wrap`. The
+contract pulls every answer that `allowsQ` admits back to one that `allows` admits. -/
+theorem IsPolyRealizableBy.wrap {q : PFunctor.{u, u}} [DecidableEq q.A]
+    {allowsQ : ∀ position, q.B position → Prop} {posRep : C.Str q.A} {idxRep : C.Str q.Idx}
+    {lens : Lens p q} (h : IsPolyRealizableBy C bd allows program)
+    (hlens : lens.IsAdmissible C bd posRep idxRep)
+    (contract : ∀ position direction, allowsQ (lens.toFunA position) direction →
+      allows position (lens.toFunB position direction)) :
+    IsPolyRealizableBy C (bd.withInterface posRep idxRep) allowsQ fun input =>
+      (program input).mapLens lens :=
+  let ⟨R, hR⟩ := h
+  ⟨R.wrap hlens contract, R.implements_wrap hlens contract hR⟩
+
+end IsPolyRealizableBy
 
 end PFunctor.DynSystem.DynComputation

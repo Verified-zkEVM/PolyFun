@@ -7,30 +7,40 @@ Authors: Devon Tuma
 module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Words
 
-public import PolyFunFrontier.Realizability.Adequacy
+public import PolyFunFrontier.Realizability.Adequacy.Derivation
 public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
 import PolyFun.Realizability.PolyRunClosure
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
 
 /-!
-# Polynomial runs over signatures with finitely many kinds of request
+# Polynomial runs over signatures with kinds of request
 
-A signature with finitely many kinds of request is the indexed sum
-`PFunctor.sigma fun t => monomial (Payload t) (Answer t)` over a finite type `Kind`. A request of
-kind `t` is `sigma.mk t x` for a payload `x : Payload t`, and its answer has type `Answer t`.
+A signature with kinds of request is the indexed sum
+`PFunctor.sigma fun t => monomial (Payload t) (Answer t)` over a type `Kind`. A request of kind
+`t` is `sigma.mk t x` for a payload `x : Payload t`, and its answer has type `Answer t`.
 `Handler.sigma` answers each kind with its own procedure. Requests are encoded by
 `encSigma encKind encPayload`, the framed kind followed by the payload. Answered requests are
 encoded by `PFunctor.encSigmaIdx`, the framed request followed by the answer in the encoding of its
 kind.
 
-At these encodings, what a polynomial run needs follows from the shape of the signature and one
-certificate per kind. `Handler.isPPTOn_sigma` turns strict PPT procedures for the kinds into the
-handler certificate of `PolyRun.isPPTOn`. `SigmaAccess` bundles that certificate with the
-polynomial-time maps that calls use, and `SigmaAccess.of_isPPTOn` proves it at these encodings.
-`PolyRun.handledCall` is the `PolyRun.call` of one request of a fixed kind. It takes a
-polynomial-time payload map and a polynomial-time map on the input and the typed answer, and
-supplies the tag test and the bound on results itself.
+A signature is often written as an inductive type of requests with an answer type for each
+constructor. An equivalence `e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P`
+presents such an interface `P` by kinds: it sends a payload of kind `t` to a request of `P` and
+an answer to that request back to an answer of kind `t`. Every statement below is over an interface
+with a presentation. The indexed sum is presented by `PFunctor.Equiv.refl`.
+
+What a polynomial run needs follows from the presentation and one certificate per kind.
+`Handler.isPPTOn_sigma` turns strict PPT procedures for finitely many kinds into the handler
+certificate of `PolyRun.isPPTOn`. `SigmaAccess` bundles that certificate with the polynomial-time
+maps that calls use. `SigmaAccess.of_isPPTOn` proves it for the indexed sum, and
+`SigmaAccess.of_equiv` carries it to a presented interface whose handler has the laws of the
+procedures. The encodings of the presented interface are those of the indexed sum, through the
+presentation. `PolyRun.handledCall` is the `PolyRun.call` of one request of a fixed kind. It takes
+a polynomial-time payload map and a polynomial-time map on the input and the typed answer, and
+supplies the tag test and the bound on results itself. `isPolyRealizableBy_handledCall` and
+`isPolyRealizableWithSilent_handledCall` are the same call as steps of a derivation.
 
 ## Main definitions
 
@@ -46,8 +56,13 @@ supplies the tag test and the bound on results itself.
   PPT handler at the position and index encodings.
 * `PFunctor.DynSystem.DynComputation.SigmaAccess.of_isPPTOn`: the same procedures give everything
   that calls need.
+* `PFunctor.DynSystem.DynComputation.SigmaAccess.of_equiv`: what calls need over the indexed sum
+  carries to a presented interface.
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_handledCall`: the run of a call of a fixed
   kind implements the program that makes the request and applies the map to the answer.
+* `PFunctor.DynSystem.DynComputation.isPolyRealizableBy_handledCall`,
+  `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilent_handledCall`: the call as a step of
+  a derivation.
 
 ## Implementation notes
 
@@ -55,10 +70,7 @@ supplies the tag test and the bound on results itself.
 total. It selects among the kinds whose payload type is nonempty, so it needs no hypothesis on the
 payload types. In the same way, the answer map of `PolyRun.handledCall` reads an answer of another
 kind as an arbitrary answer of the call's kind, which exists because the handler answers the
-call's request. A run needs `DecidableEq` on the positions of the signature, which instance search
-does not find through `PFunctor.sigma`: write
-`instance : DecidableEq (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A :=
-inferInstanceAs (DecidableEq (Σ t, Payload t))`.
+call's request.
 -/
 
 public section
@@ -69,8 +81,8 @@ namespace PFunctor
 
 variable {Kind : Type} {Payload Answer : Kind → Type}
 
-/-- Answered requests of a signature with finitely many kinds: the request in the encoding
-`position`, framed, followed by the answer in the encoding of its kind. -/
+/-- Answered requests of a signature with kinds: the request in the encoding `position`, framed,
+followed by the answer in the encoding of its kind. -/
 @[expose] def encSigmaIdx
     (position : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A ↪ List Bool)
     (encAnswer : ∀ t, Answer t ↪ List Bool) :
@@ -138,40 +150,41 @@ theorem _root_.PFunctor.Handler.isPPTOn_sigma [Finite Kind] (encKind : Kind ↪ 
 
 /-! ## What a call needs -/
 
-/-- What calls over a signature with finitely many kinds need at the position and index encodings
-`pos` and `idx`. It holds the handler certificate of `PolyRun.isPPTOn` and the polynomial-time maps
-that read the request of an answered request, build a request of each kind from its payload, and
-read an answer of each kind. `SigmaAccess.of_isPPTOn` proves it for `Handler.sigma` at the
-encodings `encSigma` and `PFunctor.encSigmaIdx`, and `PolyRun.handledCall` takes it. -/
-structure SigmaAccess (encPayload : ∀ t, Payload t ↪ List Bool)
-    (encAnswer : ∀ t, Answer t ↪ List Bool)
-    (handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t)))
-    (pos : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A ↪ List Bool)
-    (idx : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx ↪ List Bool) : Prop where
+/-- What calls over an interface `P` with a presentation `e` by kinds need at the position and index
+encodings `pos` and `idx`. A request of kind `t` with payload `x` is `e.equivA (sigma.mk t x)`, and
+an answered request is read through `e.idxEquiv` as a request of the indexed sum with an answer of
+its kind. `SigmaAccess` holds the handler certificate of `PolyRun.isPPTOn` and the polynomial-time
+maps that read the request of an answered request, build a request of each kind from its payload,
+and read an answer of each kind. `SigmaAccess.of_isPPTOn` and `SigmaAccess.of_equiv` prove it, and
+`PolyRun.handledCall` takes it. -/
+structure SigmaAccess {P : PFunctor.{0, 0}}
+    (e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P)
+    (encPayload : ∀ t, Payload t ↪ List Bool) (encAnswer : ∀ t, Answer t ↪ List Bool)
+    (handler : Handler ProbComp P) (pos : P.A ↪ List Bool) (idx : P.Idx ↪ List Bool) : Prop where
   /-- The handler is strict PPT at the position and index encodings. -/
-  isPPTOn : IsPPTOn pos idx fun position => (fun answer =>
-    (⟨position, answer⟩ : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx)) <$>
-      handler position
+  isPPTOn : IsPPTOn pos idx fun position => (fun answer => (⟨position, answer⟩ : P.Idx)) <$>
+    handler position
   /-- The request of an answered request is read in polynomial time. -/
-  position : ComputableInPolyTime
-    (fun index : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx => index.1) idx pos
+  position : ComputableInPolyTime (fun index : P.Idx => index.1) idx pos
   /-- A request of each kind is built from its payload in polynomial time. -/
   request (t : Kind) : ComputableInPolyTime
-    (sigma.mk (F := fun t => monomial (Payload t) (Answer t)) t) (encPayload t) pos
+    (fun payload => e.equivA (sigma.mk (F := fun t => monomial (Payload t) (Answer t)) t payload))
+    (encPayload t) pos
   /-- An answer of each kind is read in polynomial time, as an optional value that is present at
   the answered requests of that kind. -/
   answer (t : Kind) : ComputableInPolyTime
-    (fun index : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx =>
-      untag t (⟨sigma.fst index.1, index.2⟩ : Σ t, Answer t)) idx (encOption (encAnswer t))
+    (fun index : P.Idx => untag t (⟨sigma.fst (e.idxEquiv.symm index).1,
+      (e.idxEquiv.symm index).2⟩ : Σ t, Answer t)) idx (encOption (encAnswer t))
 
-/-- Strict PPT procedures, one for each of finitely many kinds, give everything that calls need at
-the encodings that frame the kind before the payload and the request before the answer. -/
+/-- Strict PPT procedures, one for each of finitely many kinds, give everything that calls over the
+indexed sum need, at the encodings that frame the kind before the payload and the request before
+the answer. -/
 theorem SigmaAccess.of_isPPTOn [Finite Kind] (encKind : Kind ↪ List Bool)
     {encPayload : ∀ t, Payload t ↪ List Bool} {encAnswer : ∀ t, Answer t ↪ List Bool}
     {procedure : ∀ t, Handler ProbComp (monomial (Payload t) (Answer t))}
     (hprocedure : ∀ t, IsPPTOn (encPayload t) (encAnswer t) (procedure t)) :
-    SigmaAccess encPayload encAnswer (Handler.sigma procedure) (encSigma encKind encPayload)
-      (encSigmaIdx (encSigma encKind encPayload) encAnswer) where
+    SigmaAccess (.refl _) encPayload encAnswer (Handler.sigma procedure)
+      (encSigma encKind encPayload) (encSigmaIdx (encSigma encKind encPayload) encAnswer) where
   isPPTOn := Handler.isPPTOn_sigma encKind hprocedure
   position := ComputableInPolyTime.sigmaFst _ _
   request t := ComputableInPolyTime.sigmaMk encKind encPayload t
@@ -182,87 +195,132 @@ theorem SigmaAccess.of_isPPTOn [Finite Kind] (encKind : Kind ↪ List Bool)
           (fun request answer => encAnswer (sigma.fst request) answer)
           fun _ _ => rfl).snd').of_enc_eq fun _ => rfl)
 
+section OfEquiv
+
+variable {P : PFunctor.{0, 0}} {encPayload : ∀ t, Payload t ↪ List Bool}
+  {encAnswer : ∀ t, Answer t ↪ List Bool}
+  {handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t))}
+  {pos : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A ↪ List Bool}
+  {idx : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx ↪ List Bool}
+
+/-- What calls over the indexed sum need carries to an interface `P` that `e` presents by kinds.
+The encodings of `P` are those of the indexed sum through `e`, and the handler of `P` answers each
+request with the law of the handler of the indexed sum, read back through `e` (`hlaw`). -/
+theorem SigmaAccess.of_equiv (access : SigmaAccess (.refl _) encPayload encAnswer handler pos idx)
+    (e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P)
+    (handlerP : Handler ProbComp P)
+    (hlaw : ∀ request, ProbComp.eval (handlerP (e.equivA request)) =
+      ProbComp.eval (e.equivB request <$> handler request)) :
+    SigmaAccess e encPayload encAnswer handlerP (encOfEquiv e.equivA.symm pos)
+      (encOfEquiv e.idxEquiv.symm idx) where
+  isPPTOn := by
+    refine ((access.isPPTOn.preprocess (prepare := e.equivA.symm)
+      (ComputableInPolyTime.of_eq fun _ => rfl)).map (f := e.idxEquiv)
+        (ComputableInPolyTime.of_eq fun index =>
+          congrArg idx (e.idxEquiv.symm_apply_apply index))).congr fun position => ?_
+    generalize hrequest : e.equivA.symm position = request
+    obtain rfl : position = e.equivA request := e.equivA.symm_apply_eq.mp hrequest
+    refine ((ProbComp.eval_map _ _).trans ((congrArg (PMF.map _) (ProbComp.eval_map _ _)).trans
+      (PMF.map_comp _ _ _))).trans ?_
+    refine Eq.trans ?_ ((ProbComp.eval_map _ _).trans (congrArg (PMF.map _) (hlaw request))).symm
+    exact ((congrArg (PMF.map fun answer => (⟨e.equivA request, answer⟩ : P.Idx))
+      (ProbComp.eval_map (e.equivB request) (handler request))).trans (PMF.map_comp _ _ _)).symm
+  position := (access.position.comp (ComputableInPolyTime.of_eq (f := e.idxEquiv.symm)
+    fun _ => rfl)).of_enc_eq fun index => by simp
+  request t := (access.request t).of_enc_eq fun _ => by simp
+  answer t := (access.answer t).comp (ComputableInPolyTime.of_eq (f := e.idxEquiv.symm)
+    fun _ => rfl)
+
+end OfEquiv
+
 /-! ## A call of a fixed kind -/
 
 section HandledCall
 
-variable {α β : Type}
+variable {P : PFunctor.{0, 0}} {α β : Type}
+  {e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P}
 
 /-- An answer of kind `t` at an input. It exists because the handler answers the request of kind
 `t` built from the input, and it is the same answer at every input. -/
 private noncomputable def defaultAnswer
-    (handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t)))
-    (t : Kind) (payload : α → Payload t) (input : α) : Answer t :=
-  Classical.choice ⟨(ProbComp.eval (handler (sigma.mk t (payload input)))).support_nonempty.some⟩
+    (e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P)
+    (handler : Handler ProbComp P) (t : Kind) (payload : α → Payload t) (input : α) : Answer t :=
+  Classical.choice ⟨(e.equivB (sigma.mk t (payload input))).symm
+    (ProbComp.eval (handler (e.equivA (sigma.mk t (payload input))))).support_nonempty.some⟩
 
 /-- The answer map of a call of kind `t`: `g` at the input and the answer of kind `t`, with the
 answer of `defaultAnswer` at an answered request of another kind. -/
 private noncomputable def callAnswer
-    (handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t)))
-    (t : Kind) (payload : α → Payload t) (g : α × Answer t → β)
-    (pair : α × (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).Idx) : β :=
-  g (pair.1, (untag t (⟨sigma.fst pair.2.1, pair.2.2⟩ : Σ t, Answer t)).getD
-    (defaultAnswer handler t payload pair.1))
+    (e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P)
+    (handler : Handler ProbComp P) (t : Kind) (payload : α → Payload t) (g : α × Answer t → β)
+    (pair : α × P.Idx) : β :=
+  g (pair.1, (untag t (⟨sigma.fst (e.idxEquiv.symm pair.2).1, (e.idxEquiv.symm pair.2).2⟩ :
+    Σ t, Answer t)).getD (defaultAnswer e handler t payload pair.1))
 
 /-- The answer map of a call reads the answer of an answered request of the call's kind. -/
-private theorem callAnswer_mk
-    (handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t)))
-    (t : Kind) (payload : α → Payload t) (g : α × Answer t → β) (input : α) (answer : Answer t) :
-    callAnswer handler t payload g (input, ⟨sigma.mk t (payload input), answer⟩) =
-      g (input, answer) := by
-  change g (input, (untag t (⟨t, answer⟩ : Σ t, Answer t)).getD _) = g (input, answer)
-  rw [untag_mk, Option.getD_some]
+private theorem callAnswer_mk (handler : Handler ProbComp P) (t : Kind) (payload : α → Payload t)
+    (g : α × Answer t → β) (input : α) (answer : P.B (e.equivA (sigma.mk t (payload input)))) :
+    callAnswer e handler t payload g (input, ⟨e.equivA (sigma.mk t (payload input)), answer⟩) =
+      g (input, (e.equivB (sigma.mk t (payload input))).symm answer) := by
+  simp only [callAnswer]
+  rw [PFunctor.Equiv.idxEquiv_symm_mk]
+  have h : untag t (⟨t, (e.equivB (sigma.mk t (payload input))).symm answer⟩ : Σ t, Answer t) =
+      some ((e.equivB (sigma.mk t (payload input))).symm answer) := untag_mk t _
+  exact congrArg (fun found => g (input, found.getD (defaultAnswer e handler t payload input))) h
 
 variable {encPayload : ∀ t, Payload t ↪ List Bool} {encAnswer : ∀ t, Answer t ↪ List Bool}
-  {bd : Boundary multiTapePolyTime (PFunctor.sigma fun t => monomial (Payload t) (Answer t)) α β}
-  {handler : Handler ProbComp (PFunctor.sigma fun t => monomial (Payload t) (Answer t))}
+  {bd : Boundary multiTapePolyTime P α β} {handler : Handler ProbComp P}
 
 /-- The answer map of a call runs in polynomial time. The answer it falls back on is the same at
 every input, so it is a constant. -/
 private theorem computableInPolyTime_callAnswer
-    (access : SigmaAccess encPayload encAnswer handler bd.pos bd.idx) (t : Kind)
+    (access : SigmaAccess e encPayload encAnswer handler bd.pos bd.idx) (t : Kind)
     (payload : α → Payload t) {g : α × Answer t → β}
     (hg : ComputableInPolyTime g (encPair bd.input (encAnswer t)) bd.out) :
-    ComputableInPolyTime (callAnswer handler t payload g) (encPair bd.input bd.idx) bd.out := by
+    ComputableInPolyTime (callAnswer e handler t payload g) (encPair bd.input bd.idx) bd.out := by
   rcases isEmpty_or_nonempty α with hα | hα
   · exact ComputableInPolyTime.of_finite _
   · obtain ⟨input₀⟩ := hα
     exact hg.comp ((ComputableInPolyTime.fst _ _).prod
       (((access.answer t).comp (ComputableInPolyTime.snd _ _)).optionGetDWithInput
-        (.const (defaultAnswer handler t payload input₀))))
+        (.const (defaultAnswer e handler t payload input₀))))
 
-variable [DecidableEq (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A]
-  (access : SigmaAccess encPayload encAnswer handler bd.pos bd.idx) (t : Kind)
-  {payload : α → Payload t} {g : α × Answer t → β}
+variable [DecidableEq P.A] (access : SigmaAccess e encPayload encAnswer handler bd.pos bd.idx)
+  (t : Kind) {payload : α → Payload t} {g : α × Answer t → β}
   (hpayload : ComputableInPolyTime payload bd.input (encPayload t))
   (hg : ComputableInPolyTime g (encPair bd.input (encAnswer t)) bd.out)
 
 /-- The polynomial run of one request of kind `t` against the handler of `access`: the request
 built from the payload `payload input`, then the value `g (input, answer)` at its typed answer. It
 is `PolyRun.call`, with the tag test from `access.position` and the bound on results from the
-handler certificate `access.isPPTOn`. The run takes one round. The answers it covers are those the
-handler can give, as in `PolyRun.isPPTOn`. -/
+handler certificate `access.isPPTOn`, and takes one round (`PolyRun.handledCall_rounds`). The
+answers it covers are those the handler can give, as in `PolyRun.isPPTOn`. -/
 noncomputable def PolyRun.handledCall : PolyRun multiTapePolyTime bd fun position answer =>
     answer ∈ (ProbComp.eval (handler position)).support :=
-  PolyRun.call (query := fun input => sigma.mk t (payload input)) ((access.request t).comp hpayload)
-    (computableInPolyTime_callAnswer access t payload hg)
+  PolyRun.call (query := fun input => e.equivA (sigma.mk t (payload input)))
+    ((access.request t).comp hpayload) (computableInPolyTime_callAnswer access t payload hg)
     (Lens.isAdmissible_id_multiTapePolyTime bd access.position)
     (PolyRun.exists_size_answer_le_of_isPPTOn bd handler access.isPPTOn
       ((access.request t).comp hpayload) (computableInPolyTime_callAnswer access t payload hg))
 
+/-- A call takes one round. -/
+@[simp] theorem PolyRun.handledCall_rounds (input : α) :
+    (PolyRun.handledCall access t hpayload hg).rounds input = 1 :=
+  PolyRun.call_rounds _ _ _ _ input
+
 /-- The run of a call of kind `t` implements the program that makes the request of kind `t` with
-payload `payload input` and returns `g` at the input and the answer. -/
+payload `payload input` and returns `g` at the input and the answer of kind `t`. -/
 theorem PolyRun.implements_handledCall :
     (PolyRun.handledCall access t hpayload hg).machine.Implements fun input =>
-      (FreeM.lift (P := PFunctor.sigma fun t => monomial (Payload t) (Answer t))
-        (sigma.mk t (payload input))).bind fun answer => FreeM.pure (g (input, answer)) := by
+      (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
+        FreeM.pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) := by
   have hprogram : (fun input =>
-      (FreeM.lift (P := PFunctor.sigma fun t => monomial (Payload t) (Answer t))
-        (sigma.mk t (payload input))).bind fun answer => FreeM.pure (g (input, answer))) =
+      (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
+        FreeM.pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer))) =
       fun input =>
-        (FreeM.lift (P := PFunctor.sigma fun t => monomial (Payload t) (Answer t))
-          (sigma.mk t (payload input))).bind fun answer => FreeM.pure
-            (callAnswer handler t payload g (input, ⟨sigma.mk t (payload input), answer⟩)) := by
+        (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
+          FreeM.pure (callAnswer e handler t payload g
+            (input, ⟨e.equivA (sigma.mk t (payload input)), answer⟩)) := by
     funext input
     congr 1
     funext answer
@@ -270,6 +328,26 @@ theorem PolyRun.implements_handledCall :
   rw [hprogram]
   exact PolyRun.implements_call ((access.request t).comp hpayload)
     (computableInPolyTime_callAnswer access t payload hg) _ _
+
+include access hpayload hg
+
+/-- A call of kind `t` is a step of a derivation: the program that makes the request of kind `t`
+with payload `payload input` and returns `g` at the input and the answer has a polynomial run over
+the answers the handler can give. -/
+theorem isPolyRealizableBy_handledCall :
+    IsPolyRealizableBy multiTapePolyTime bd
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
+        FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
+          pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
+  ⟨PolyRun.handledCall access t hpayload hg, PolyRun.implements_handledCall access t hpayload hg⟩
+
+/-- A call of kind `t` is a step of a derivation with silent calls, at the silent encodings. -/
+theorem isPolyRealizableWithSilent_handledCall :
+    IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
+        FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
+          pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
+  (isPolyRealizableBy_handledCall access t hpayload hg).withSilent access.position
 
 end HandledCall
 
