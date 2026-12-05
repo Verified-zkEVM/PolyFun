@@ -22,9 +22,10 @@ program over `p` has a polynomial run over `p + y` that makes the extra calls on
 `Handler.eraseSilent p`. The calls to `p` are allowed the answers of `allows`, and the silent calls
 every answer (`allowsLeft allows`).
 
-The closure rules follow the program: a pure value, a map of the result, a change of input, a bind,
-a branch, and the loops `List.foldlM`, `List.findSomeM?` and `Nat.iterateM` with no calls of their
-own. A polynomial run over `p` gives one with silent calls along an admissible `Lens.inl`
+The closure rules follow the program: a pure value, a map of the result, a map of the result that
+also reads the input, a change of input, a bind, a branch, and the loops `List.foldlM`,
+`List.findSomeM?` and `Nat.iterateM` with no calls of their own. A polynomial run over `p` gives
+one with silent calls along an admissible `Lens.inl`
 (`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`), which is where the calls to `p` come from.
 The preconditions of the binds and the invariants of the loops are stated on the programs the user
 writes, with the answers that `allows` admits. A fold over `p + y` under `allowsLeft allows` is
@@ -57,6 +58,8 @@ theorem for the handled program over `p + y` is therefore one for `program`.
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.bindWith`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.branch`: the closure rules of the
   combinators.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mapWith`: a map of the result
+  that also reads the input.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.foldlM`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.findSomeM?`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.iterate`: loops with no calls of
@@ -191,6 +194,20 @@ theorem bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u} {outRep : C.Str
         rw [← herase₁, ← reachableUnder_allowsLeft_eraseSilent]
         exact hpair.2⟩), fun input => by
       simp only [FreeM.liftM_bind, herase₁, herase₂]⟩
+
+/-- Mapping the result of a program by an admissible map that also reads the input keeps a
+polynomial run with silent calls on the same domain. The map reads the pair `(input, value)`, and
+the conclusion is stated in `<$>` form so that `g` comes from the program. The run is that of
+`bindWith` with the continuation `pure (g input value)`, which `isPolyRealizableWithSilentOn_ofFn`
+gives on every domain. -/
+theorem mapWith [C.IsDistributive] [C.IsPolySize]
+    (h : IsPolyRealizableWithSilentOn C bd allows s program) {γ : Type u} {outRep : C.Str γ}
+    {g : α → β → γ} (hg : C.Hom (P.prod bd.input bd.out) outRep fun pair => g pair.1 pair.2) :
+    IsPolyRealizableWithSilentOn C (bd.withOut outRep) allows s fun input =>
+      g input <$> program input :=
+  (h.bindWith (next := fun input value => pure (g input value))
+    (isPolyRealizableWithSilentOn_ofFn (C.comp_mem (P.swap_mem bd.out bd.input) hg))).congr
+      fun input => (map_eq_bind_pure_comp _ (g input) (program input)).symm
 
 /-- Case analysis on an admissible sum-valued test of the input has a polynomial run with silent
 calls when both branches have one. Its domain holds the inputs at which the payload of the test

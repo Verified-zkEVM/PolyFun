@@ -172,7 +172,8 @@ such a machine against a strict PPT handler is a probabilistic polynomial-time p
 `Realizability/Adequacy/Derivation` turns a derivation that follows a program into that statement
 for the handled program. `Realizability/Adequacy/Sigma` derives the handler certificate and the
 calls of such a run for an interface presented by finitely many kinds of request, from one strict
-PPT procedure per kind.
+PPT procedure per kind. `Realizability/Adequacy/Monomial` does the same for a monomial interface,
+one kind of request with one procedure, and states its calls in `<$>` form.
 `Realizability/Adequacy/Oracle` proves the
 oracle form over cslib-frontier's word oracle interface, for runs that draw fair bits and read a
 bounded prefix of each reply. `IPFunctor/Scoped/PolyTime` uses this instance for local

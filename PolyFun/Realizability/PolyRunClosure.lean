@@ -49,6 +49,8 @@ for. `IsPolyRealizableOn.bindWith` needs its continuation only at the pairs of a
 domain and a value the first part can return from it along allowed answers. That set is the support
 of the restricted program (`FreeM.support_restrict`, in `PolyFun/PFunctor/Free/Restrict.lean`). A
 continuation derived on a larger set meets the premise through `IsPolyRealizableOn.mono`.
+`IsPolyRealizableOn.mapWith` maps the result by an admissible map of the input and the value. It is
+`bindWith` with a pure continuation, which holds on that set as on every other.
 
 ## Main definitions
 
@@ -90,6 +92,8 @@ continuation derived on a larger set meets the premise through `IsPolyRealizable
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.branch`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.wrap`: the closure rules of
   `IsPolyRealizableOn`, one for each combinator.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mapWith`: a map of the result that also
+  reads the input, as `bindWith` with a pure continuation.
 -/
 
 @[expose] public section
@@ -620,6 +624,19 @@ theorem IsPolyRealizableOn.bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type
       hR₁.post_of_reachableUnder
         ((FreeM.leavesSatisfyUnder_iff_forall_reachable _ _ _).2 fun _ => id) hreach hview⟩,
     R₁.implements_seqCompWithInput R₂ _ hR₁ hR₂⟩
+
+/-- Mapping the result of a program by an admissible map that also reads the input keeps a
+polynomial run on the same domain. The map reads the pair `(input, value)`, and its conclusion is
+stated in `<$>` form so that `g` comes from the program. The run is `IsPolyRealizableOn.bindWith`
+with the continuation `pure (g input value)`, which `isPolyRealizableOn_ofFn` gives on the set of
+pairs `(value, input)` that `bindWith` asks for, through `HasProd.swap_mem`. -/
+theorem IsPolyRealizableOn.mapWith [C.IsDistributive] [C.IsPolySize]
+    (h : IsPolyRealizableOn C bd allows s program) {γ : Type u} {outRep : C.Str γ}
+    {g : α → β → γ} (hg : C.Hom (P.prod bd.input bd.out) outRep fun pair => g pair.1 pair.2) :
+    IsPolyRealizableOn C (bd.withOut outRep) allows s fun input => g input <$> program input :=
+  (h.bindWith (next := fun input value => pure (g input value))
+    (isPolyRealizableOn_ofFn (C.comp_mem (P.swap_mem bd.out bd.input) hg))).congr fun input =>
+      (map_eq_bind_pure_comp _ (g input) (program input)).symm
 
 /-- Case analysis on an admissible sum-valued test of the input has a polynomial run when both
 branches have one, `PolyRun.branch`. Its domain holds the inputs at which the payload of the test

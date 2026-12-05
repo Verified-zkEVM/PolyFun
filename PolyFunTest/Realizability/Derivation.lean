@@ -21,6 +21,10 @@ whose positions and answers are natural numbers, each program has a polynomial r
   notation. The second call is derived on the domain that `bindWith` asks for, the pairs of an
   input and an answer the first call can return. Restricting the allowed answers keeps the run
   (`IsPolyRealizableOn.mono_allows`);
+- the call `n` that returns `n` plus the answer, with the result multiplied by `n`, has a
+  polynomial run by `IsPolyRealizableOn.mapWith`, whose map reads the input and the value. It has
+  one with silent calls by `IsPolyRealizableWithSilentOn.mapWith`, after the call is brought in
+  along `Lens.inl`. Both are stated on an arbitrary domain `s`;
 - the call `n` whose only allowed answer is `0`, followed by `n` doublings of the answer, has a
   polynomial run by `IsPolyRealizableOn.bindWith` and `IsPolyRealizableOn.iterate_of_le_size`.
   The loop's invariant, that the value is `0`, holds at the start only on the domain that
@@ -40,7 +44,9 @@ whose positions and answers are natural numbers, each program has a polynomial r
 These checks fail if a rule stops unifying with the binds of a program in `do` notation, or if a
 rule gains a hypothesis that this class cannot meet together with the others. They also fail if
 either `bindWith` asks for its continuation at every pair of a value and an input, or if the search
-rule comes to need a call between iterations in the program.
+rule comes to need a call between iterations in the program. The `mapWith` checks fail if either
+rule stops inferring its map from a program in `<$>` form, if its map stops reading the input, or
+if it stops holding on every domain.
 -/
 
 @[expose] public section
@@ -78,6 +84,21 @@ example : IsPolyRealizableOn polySize (bd.withOut bd.out) allows Set.univ fun n 
 example : IsPolyRealizableOn polySize bd (fun _ _ => False) Set.univ fun n =>
     FreeM.lift (P := counter) n >>= fun direction => pure (n + direction) :=
   (isPolyRealizableOn_call hquery hanswer htag out_le).mono_allows fun _ _ h => h.elim
+
+/-! ## A map of the result that reads the input -/
+
+/-- Multiplying the value by the input, on the pair `(input, value)`. -/
+theorem hmul : polySize.Hom (HasProd.prod bd.input bd.out) bd.out fun x : ℕ × ℕ => x.1 * x.2 :=
+  ⟨1, 2, fun x => by
+    change x.1 * x.2 ≤ 1 * (x.1 + x.2 + 1) ^ 2
+    rw [one_mul, Nat.pow_two]
+    exact Nat.mul_le_mul (by omega) (by omega)⟩
+
+/-- Call `n` and multiply `n` plus the answer by `n`, on every domain. The map reads the input,
+which `IsPolyRealizableOn.mapResult` cannot. -/
+example {s : Set ℕ} : IsPolyRealizableOn polySize (bd.withOut bd.out) allows s fun n =>
+    (n * ·) <$> (FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)) :=
+  (isPolyRealizableOn_call hquery hanswer htag out_le).mapWith hmul
 
 /-! ## A precondition from the first part of a bind -/
 
@@ -226,5 +247,15 @@ example : IsPolyRealizableWithSilentOn polySize
     exact fun _ h => h
   · rintro _ _ _ _ _ rfl
     rfl
+
+/-! ## A map of the result that reads the input, with silent calls -/
+
+/-- The map of the result that reads the input, with silent calls, on every domain: the call
+brought in along `Lens.inl`, then `IsPolyRealizableWithSilentOn.mapWith`. -/
+example {s : Set ℕ} : IsPolyRealizableWithSilentOn polySize
+    ((bd.withInterface silentPos silentIdx).withOut bd.out) allows s fun n =>
+      (n * ·) <$> (FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)) :=
+  (IsPolyRealizableWithSilentOn.of_isPolyRealizableOn
+    (isPolyRealizableOn_call hquery hanswer htag out_le) (hinl id id)).mapWith hmul
 
 end PFunctor.DerivationTest
