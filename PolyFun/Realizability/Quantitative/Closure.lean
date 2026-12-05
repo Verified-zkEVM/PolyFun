@@ -625,12 +625,8 @@ end QuantitativeRealization
 theorem isQuantitativelyRealizableBy_ofFn {f : A → B}
     [Q.HasSum] [Q.HasOption]
     (code : Q.Realizer bd.input bd.out f) :
-    IsQuantitativelyRealizableBy Q bd fun input ↦ FreeM.pure (f input) := by
-  refine ⟨QuantitativeRealization.ofFn code, ?_⟩
-  change (DynComputation.ofFn (p := p) f).Implements _
-  intro input
-  rw [denote_ofFn]
-  simp
+    IsQuantitativelyRealizableBy Q bd fun input ↦ FreeM.pure (f input) :=
+  ⟨QuantitativeRealization.ofFn code, implements_ofFn f⟩
 
 namespace IsQuantitativelyRealizableBy
 

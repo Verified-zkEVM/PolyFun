@@ -86,7 +86,7 @@ hand.
 | `HasProd` | the core | the flattened transition has a product domain |
 | `HasSum` | the core | the one-step readout lands in a sum |
 | `HasOption` | the core | the flattened transition is *partial* |
-| `IsDistributive` | `seqComp` only | case analysis in a context |
+| `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, and the `PolyRun` combinators built on them | case analysis in a context |
 | `HasULiftProd` | interleaving closure only | `ULift` regrouping of product states |
 
 They are kept out of `StepClass` so that a cost-bearing successor can require
@@ -342,6 +342,61 @@ condition on the handler, `exists_iterateM_stutterStep_eq_val_map` factors the i
 the states that are `ReachableUnder allows` from its start. The space bound of a `PolyRun`
 therefore covers every state that the iteration from an initial state can produce.
 
+[`Realizability/PolyRunClosure`](../../PolyFun/Realizability/PolyRunClosure.lean) builds runs from
+smaller ones. Each combinator extends the realization of the same construction in
+[`Realizability/Closure`](../../PolyFun/Realizability/Closure.lean), and an `implements_` theorem
+names the program that its machine implements:
+
+| Combinator | Program | Rounds | Extra hypotheses |
+|---|---|---|---|
+| `PolyRun.ofFn hf` | `pure (f input)` | `0` | `IsPolySize` |
+| `R.mapResult hg` | `FreeM.map g (program input)` | those of `R` | none |
+| `R.precomp hf` | `program (f input)` | those of `R` at `f input` | `IsPolySize` |
+| `PolyRun.call hquery hanswer htag out_le` | one call `query input`, then `answer (input, index)` | `1` | `IsDistributive`, `IsPolySize`, the tag test `(Lens.id p).IsAdmissible`, and `out_le` |
+| `R.withInput` | `FreeM.map (·, input) (program input)` | those of `R` | `IsDistributive`, `IsPolySize` |
+| `R₁.seqComp R₂` | `(program₁ input).bind program₂` | those of `R₁`, plus the largest rounds of `R₂` at a result of `R₁` | `IsDistributive`, `IsPolySize` |
+| `R₁.seqCompWithInput R₂` | `(program input).bind fun value => next (value, input)` | as for `seqComp` | `IsDistributive`, `IsPolySize` |
+| `R₁.sumElim R₂` | `Sum.elim program₁ program₂ input` | those of the run that runs | `IsDistributive`, `IsPolySize` |
+| `R₁.branch R₂ htest` | `Sum.elim program₁ program₂ (test input)` | those of the run that runs | `IsDistributive`, `IsPolySize` |
+| `R.wrap hlens contract` | `(program input).mapLens lens` | those of `R` | `lens.IsAdmissible` and `contract` |
+
+`out_le` bounds the size of the result at every allowed answer of the call by a polynomial in the
+input. The states after the call hold those results, and an interface can allow answers of any size,
+so the space bound needs it. `PolyRun.exists_size_answer_le_of_size_idx_le` derives `out_le` from a
+polynomial bound on the size of the allowed answer indices. `out_le` can also hold when no such
+bound exists: under the relation that allows every answer, an answer map that returns the smaller of
+the input and the answer meets it. The `contract` of `wrap` pulls every answer that the new relation
+allows back to an answer that the old one allows. `PolyRun.inl` and `PolyRun.inr` are `wrap` along
+`Lens.inl` and `Lens.inr`, which embed a run into one summand of a sum of interfaces.
+`PolyRun.ofReachableBound` takes as space the largest size of a reachable state. It needs only a
+polynomial bound on those sizes, so a construction can state its bound with existential constants.
+`isPolyBounded_size`, `isPolyBounded_const`, `IsPolyBounded.mono`, `IsPolyBounded.add` and
+`IsPolyBounded.mul_succ_pow` assemble such bounds. `IsPolyBounded.comp` and
+`IsPolyBounded.sumElim` carry them along an admissible map and through a case analysis on a sum,
+and `IsPolyBounded.exists_le_of_size_le` through a polynomial bound on the size of an argument.
+
+In a sequential composition the second run starts at a result of the first, and its rounds and
+space are polynomial in the size of that result. `PolyRun.exists_result_le` bounds that size by a
+polynomial in the input. The first run's state at a return fits its space bound, the readout is
+admissible, and `exists_size_le_size_inl` bounds a returned value by its injection into
+`β ⊕ p.A`. `R₁.seqComp R₂` has as rounds those of `R₁` plus the largest rounds of `R₂` at a value
+that `R₁` returns at a reachable state, and as space the largest size of a reachable state. The
+second run reads `bd.mid outRep`, the results of the first. `R.withInput` carries the input beside
+the state of `R` and returns the pair `(value, input)`, as `DynComputation.withInput` does.
+`R₁.seqCompWithInput R₂` is `R₁.withInput.seqComp R₂`, so its second run reads `bd.strongMid outRep`,
+that same pair.
+
+`R₁.sumElim R₂` runs `R₁` on the payload of a left input and `R₂` on the payload of a right input,
+on `DynComputation.sumElim`. `R₂` has the boundary `bd.withInput inputRep`, and the composite reads
+the sum representation `S.sum bd.input inputRep`. The payload of a sum has size polynomial in the
+size of the sum, so the rounds `Sum.elim R₁.rounds R₂.rounds` stay polynomial. `R₁.branch R₂ htest`
+is `(R₁.sumElim R₂).precomp htest`, for an admissible test `test : δ → α ⊕ γ`. Each branch reads its
+payload only. A branch that also reads the input takes a test that pairs each payload with the
+input. `IsDistributive.withInput_mem` makes the paired test admissible when the original test is.
+The lemmas of
+[`DynComputation/BoundedClosure`](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean)
+give the resolution and the reachable states of each construction.
+
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves that a polynomial run
 at `StepClass.multiTapePolyTime` against a strict PPT handler is cslib-frontier's `IsPPTOn` for the
@@ -350,16 +405,25 @@ polynomial envelope of `rounds`, certifies the loop with cslib-frontier's `IsPPT
 with reachability by allowed answers as the invariant and `space` as the size bound, and reads the
 law off `Implements.map_some_liftM_eq_iterateM` at `PMF`. `Handler.isPPTOn_of_finite_cases`
 supplies the handler hypothesis for a handler that answers finitely many tagged kinds of request,
-each with a strict PPT procedure. In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn`
-proves the oracle form: a polynomial run over cslib-frontier's word oracle interface that draws
-fair bits (`UsesFairCoins`) and reads a polynomially bounded prefix of each reply
-(`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it implements. At a draw its step samples a
-fair bit. At a call it makes one query with cslib-frontier's `IsOraclePPTOn.query_take`, which keeps
-only the prefix of the reply; the step has one branch for each of the finitely many operations.
-`IsOraclePPTOn.iterateWith_spec` certifies the loop with reachability by any answers as the
-invariant. For each stateful oracle, the law comes from `Implements.map_some_liftM_eq_iterateM` at
-`StateT State PMF`, against the handler that answers draws uniformly and calls by the oracle.
-The converse, that every `IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not proved.
+each with a strict PPT procedure. The same handler certificate bounds the results of a call at the
+answers the handler can give, which is the hypothesis `out_le` of `PolyRun.call`
+(`PolyRun.exists_size_answer_le_of_isPPTOn`). `Lens.isAdmissible_id_multiTapePolyTime` gives the
+tag test of a call once the position of an index can be read off in polynomial time. A call against
+such a handler then needs only polynomial-time maps: its query, its answer map and the map that
+reads the position of an index. `MachineRealization.ofIsPPTOn`, in `PFunctor/Free/Realization`,
+chooses from the resulting `IsPPTOn` proof one finite-control fair-coin machine and one polynomial
+clock for the handled program.
+
+In `Realizability/Adequacy/Oracle`, `PolyRun.isOraclePPTOn` proves the oracle form: a polynomial run
+over cslib-frontier's word oracle interface that draws fair bits (`UsesFairCoins`) and reads a
+polynomially bounded prefix of each reply (`ReadsReplyPrefix`) is `IsOraclePPTOn` for the program it
+implements. At a draw its step samples a fair bit. At a call it makes one query with
+cslib-frontier's `IsOraclePPTOn.query_take`, which keeps only the prefix of the reply; the step has
+one branch for each of the finitely many operations. `IsOraclePPTOn.iterateWith_spec` certifies the
+loop with reachability by any answers as the invariant. For each stateful oracle, the law comes from
+`Implements.map_some_liftM_eq_iterateM` at `StateT State PMF`, against the handler that answers
+draws uniformly and calls by the oracle. The converse, that every `IsOraclePPTOn` program has the
+interaction law of a program implemented by such a run, is not proved.
 
 ## Quantitative Realizability
 
@@ -1017,7 +1081,13 @@ alone does not establish strict PPT.
   exposes, so even the identity lens's pullback performs an equality test on
   positions. Admissibility of a lens is a genuine hypothesis about the class,
   satisfiable by every realistic one but not derivable from the mixins. It is also
-  why `wrap` needs the hypothesis and `seqComp` does not.
+  why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` performs
+  the same test in its own transition, and takes `(Lens.id p).IsAdmissible` for it.
+- **`PolyRun` has no loop combinator.** Sequential composition and case analysis
+  have combinators, but a loop whose number of iterations depends on the input
+  does not. Its rounds would be the sum of the rounds of each iteration, and its
+  space bound needs the state to stay polynomial across iterations, which
+  per-iteration bounds do not give.
 - **No internal-language presentation.** The closure proofs explicitly assemble
   admissible functions using the class mixins. A term language for that plumbing
   is not part of the current API.
