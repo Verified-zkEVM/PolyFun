@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFunFrontier.Realizability.Adequacy
+public import PolyFunFrontier.Realizability.Adequacy.Sigma
 import PolyFun.Realizability.PolyRunClosure
 import PolyFunFrontier.PFunctor.Free.Realization
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
@@ -29,12 +29,19 @@ its space grow linearly with the input, and its step maps test, read and drop th
 The adequacy theorem gives the certificate of the parity program. The example fails if
 `PolyRun.isPPTOn` comes to need rounds or space bounded by a constant, or finitely many states.
 
-A toy interface has three kinds of request: a word request, a coin and a second word request. Its
-handler gets its certificate from `Handler.isPPTOn_of_finite_cases`. The two word requests are
-answered by arbitrary strict PPT procedures on words, `chooser` with a word and `guesser` with a
-bit, so each kind has its own payload and answer types. The example fails if
-`Handler.isPPTOn_of_finite_cases` stops accepting a different payload and answer type for each
-kind, or if its conclusion stops having the form of the handler hypothesis of `PolyRun.isPPTOn`.
+A toy interface has three kinds of request: a word request, a coin and a second word request. It
+is the indexed sum of one monomial per kind, and its handler is `Handler.sigma` of one procedure per
+kind. The two word requests are answered by arbitrary strict PPT procedures on words, `chooser`
+with a word and `guesser` with a bit, so each kind has its own payload and answer types.
+`SigmaAccess.of_isPPTOn` gives the handler certificate from the three procedures. The example
+fails if it stops accepting a different payload and answer type for each kind, or if its
+certificate stops having the form of the handler hypothesis of `PolyRun.isPPTOn`.
+
+A program asks the chooser at its input word, flips the coin and asks the guesser at the chosen
+word. Its run is three `PolyRun.handledCall`s chained by `PolyRun.seqCompWithInput`, each given only
+a polynomial-time payload map and a polynomial-time map on the input and the typed answer. The
+example fails if `PolyRun.handledCall` comes to need more, or if `PolyRun.implements_handledCall`
+stops naming the program that makes the request and applies the map to its answer.
 
 A run built with `PolyRun.call` asks an arbitrary strict PPT procedure on words at the input word
 and returns its answer. `Lens.isAdmissible_id_multiTapePolyTime` gives its tag test from the
@@ -259,36 +266,26 @@ theorem parityProgram_isPPTOn :
 
 /-! ## Three kinds of request -/
 
-/-- `choose w` answers a word, `coin` answers a bit and `guess w` answers a bit. -/
-abbrev Game : PFunctor.{0, 0} :=
-  ⟨List Bool ⊕ (Unit ⊕ List Bool), Sum.elim (fun _ => List Bool) (Sum.elim (fun _ => Bool)
-    fun _ => Bool)⟩
-
 /-- The three kinds of request. -/
 inductive Kind
   | choose
   | coin
   | guess
+  deriving DecidableEq
 
 instance Kind.instFinite : Finite Kind :=
   Finite.of_injective (β := Fin 3) (fun | .choose => 0 | .coin => 1 | .guess => 2) <| by
     intro a b h
     cases a <;> cases b <;> simp_all
 
-/-- A kind is encoded by its rank in a fixed enumeration. -/
-noncomputable def kindEncoding : Kind ↪ List Bool := encFinite Kind
-
-/-- The kind of a request. -/
-def kind : Game.A → Kind := Sum.elim (fun _ => .choose) (Sum.elim (fun _ => .coin) fun _ => .guess)
-
 /-- The payload each kind of request carries. -/
-def Payload : Kind → Type
+abbrev Payload : Kind → Type
   | .choose => List Bool
   | .coin => Unit
   | .guess => List Bool
 
 /-- The answer each kind of request receives. -/
-def Answer : Kind → Type
+abbrev Answer : Kind → Type
   | .choose => List Bool
   | .coin => Bool
   | .guess => Bool
@@ -303,91 +300,41 @@ def answerEncoding : ∀ t, Answer t ↪ List Bool
   | .coin => encBool
   | .guess => encBool
 
-def positionEncoding : Game.A ↪ List Bool := encSum encBits (encSum encUnit encBits)
+/-- `choose w` answers a word, `coin` answers a bit and `guess w` answers a bit. -/
+abbrev Game : PFunctor.{0, 0} := PFunctor.sigma fun t => monomial (Payload t) (Answer t)
 
-/-- The word a request carries, with the empty word at a request of the other kind. -/
-def chooseWord : Game.A → List Bool := Sum.elim id fun _ => []
+instance Payload.instDecidableEq : ∀ t, DecidableEq (Payload t)
+  | .choose | .guess => inferInstanceAs (DecidableEq (List Bool))
+  | .coin => inferInstanceAs (DecidableEq Unit)
 
-def guessWord : Game.A → List Bool := Sum.elim (fun _ => []) (Sum.elim (fun _ => []) id)
+instance : DecidableEq Game.A := inferInstanceAs (DecidableEq (Σ t, Payload t))
 
-/-- An index as a request with its answer, without the dependent pair. -/
-def indexWord : Game.Idx → (List Bool × List Bool) ⊕ (Bool ⊕ (List Bool × Bool))
-  | ⟨.inl word, answer⟩ => .inl (word, answer)
-  | ⟨.inr (.inl ()), bit⟩ => .inr (.inl bit)
-  | ⟨.inr (.inr word), bit⟩ => .inr (.inr (word, bit))
+/-- A request is encoded by its kind and payload, and an answered request by the request and the
+answer. -/
+noncomputable def positionEncoding : Game.A ↪ List Bool := encSigma (encFinite Kind) payloadEncoding
 
-/-- Rebuild an index from a request and its answer. -/
-def wordIndex : (List Bool × List Bool) ⊕ (Bool ⊕ (List Bool × Bool)) → Game.Idx
-  | .inl (word, answer) => ⟨.inl word, answer⟩
-  | .inr (.inl bit) => ⟨.inr (.inl ()), bit⟩
-  | .inr (.inr (word, bit)) => ⟨.inr (.inr word), bit⟩
-
-theorem indexWord_injective : Function.Injective indexWord :=
-  Function.LeftInverse.injective (g := wordIndex) <| by rintro ⟨_ | _ | _, _⟩ <;> rfl
-
-def indexEncoding : Game.Idx ↪ List Bool :=
-  (⟨indexWord, indexWord_injective⟩ : Game.Idx ↪ _).trans
-    (encSum (encPair encBits encBits) (encSum encBool (encPair encBits encBool)))
-
-def payload : ∀ t, Game.A → Payload t
-  | .choose => chooseWord
-  | .coin => fun _ => ()
-  | .guess => guessWord
-
-def reply : ∀ t, Game.A → Answer t → Game.Idx
-  | .choose => fun position (answer : List Bool) => ⟨.inl (chooseWord position), answer⟩
-  | .coin => fun _ (bit : Bool) => ⟨.inr (.inl ()), bit⟩
-  | .guess => fun position (bit : Bool) => ⟨.inr (.inr (guessWord position)), bit⟩
+noncomputable def indexEncoding : Game.Idx ↪ List Bool :=
+  encSigmaIdx positionEncoding answerEncoding
 
 variable (chooser : List Bool → ProbComp (List Bool)) (guesser : List Bool → ProbComp Bool)
 
-/-- The game handler: the chooser answers `choose`, a fair bit answers `coin` and the guesser
-answers `guess`. -/
-noncomputable def gameHandler : Handler ProbComp Game where
-  toFun
-    | .inl word => chooser word
-    | .inr (.inl ()) => ProbComp.uniform Bool
-    | .inr (.inr word) => guesser word
+/-- The chooser answers `choose`, a fair bit answers `coin` and the guesser answers `guess`. -/
+noncomputable def procedure : ∀ t, Handler ProbComp (monomial (Payload t) (Answer t))
+  | .choose => ⟨chooser⟩
+  | .coin => ⟨fun _ => ProbComp.uniform Bool⟩
+  | .guess => ⟨guesser⟩
 
-noncomputable def procedure : ∀ t, Payload t → ProbComp (Answer t)
-  | .choose => chooser
-  | .coin => fun _ => ProbComp.uniform Bool
-  | .guess => guesser
+noncomputable def gameHandler : Handler ProbComp Game := Handler.sigma (procedure chooser guesser)
 
-/-- The game handler is strict PPT once the chooser and the guesser are. -/
-theorem gameHandler_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
+/-- Everything a call over `Game` needs, once the chooser and the guesser are strict PPT. -/
+theorem gameAccess (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
-    IsPPTOn positionEncoding indexEncoding fun position =>
-      (fun answer => (⟨position, answer⟩ : Game.Idx)) <$> gameHandler chooser guesser position := by
-  have hchoose : ComputableInPolyTime chooseWord positionEncoding encBits :=
-    ComputableInPolyTime.sumElim .id' (.const [])
-  have hguess : ComputableInPolyTime guessWord positionEncoding encBits :=
-    ComputableInPolyTime.sumElim (.const []) (ComputableInPolyTime.sumElim (.const []) .id')
-  refine (gameHandler chooser guesser).isPPTOn_of_finite_cases (tagEncoding := kindEncoding)
-    (payloadEncoding := payloadEncoding) (answerEncoding := answerEncoding) (tag := kind)
-    (payload := payload) (procedure := procedure chooser guesser) (reply := reply)
-    (ComputableInPolyTime.sumElim (.const _) (ComputableInPolyTime.sumElim (.const _) (.const _)))
-    (fun t => ?_) (fun t => ?_) (fun t => ?_) ?_
-  · cases t
-    · exact hchoose
-    · exact ComputableInPolyTime.const ()
-    · exact hguess
-  · cases t
-    · exact hchooser
-    · exact isPPTOn_uniform_bool encUnit
-    · exact hguesser
-  · cases t
-    · exact ((ComputableInPolyTime.sumInl _ (encSum encBool (encPair encBits encBool))).comp
-        ((hchoose.comp (ComputableInPolyTime.fst _ _)).prod
-          (ComputableInPolyTime.snd _ _))).of_enc_eq fun _ => rfl
-    · exact ((ComputableInPolyTime.sumInr (encPair encBits encBits) _).comp
-        ((ComputableInPolyTime.sumInl _ (encPair encBits encBool)).comp
-          (ComputableInPolyTime.snd _ _))).of_enc_eq fun _ => rfl
-    · exact ((ComputableInPolyTime.sumInr (encPair encBits encBits) _).comp
-        ((ComputableInPolyTime.sumInr encBool _).comp
-          ((hguess.comp (ComputableInPolyTime.fst _ _)).prod
-            (ComputableInPolyTime.snd _ _)))).of_enc_eq fun _ => rfl
-  · rintro (_ | ⟨⟩ | _) <;> rfl
+    SigmaAccess payloadEncoding answerEncoding (gameHandler chooser guesser) positionEncoding
+      indexEncoding :=
+  .of_isPPTOn (encFinite Kind) fun
+    | .choose => hchooser
+    | .coin => isPPTOn_uniform_bool encUnit
+    | .guess => hguesser
 
 /-- The certificate is the handler hypothesis of `PolyRun.isPPTOn` for every polynomial run over
 `Game` at these position and index encodings. -/
@@ -398,7 +345,45 @@ example {α β : Type} {input : α ↪ List Bool} {output : β ↪ List Bool}
         answer ∈ (ProbComp.eval (gameHandler chooser guesser position)).support)
     {program : α → Game.FreeM β} (himplements : run.machine.Implements program) :
     IsPPTOn input output fun a => (program a).liftM (gameHandler chooser guesser) :=
-  PolyRun.isPPTOn _ (gameHandler_isPPTOn chooser guesser hchooser hguesser) run himplements
+  PolyRun.isPPTOn _ (gameAccess chooser guesser hchooser hguesser).isPPTOn run himplements
+
+/-- Ask the chooser at the input word, flip the coin, ask the guesser at the chosen word, and
+return whether the guess is the coin. -/
+def gameProgram (word : List Bool) : Game.FreeM Bool :=
+  (FreeM.lift (P := Game) (sigma.mk .choose word)).bind fun (chosen : List Bool) =>
+    (FreeM.lift (P := Game) (sigma.mk .coin ())).bind fun (bit : Bool) =>
+      (FreeM.lift (P := Game) (sigma.mk .guess chosen)).bind fun (guess : Bool) =>
+        FreeM.pure (bit == guess)
+
+/-- The game program, handled by the game handler, is strict PPT. Its run is three calls chained
+by `PolyRun.seqCompWithInput`: each later call reads the results before it beside the input word. -/
+theorem gameProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
+    (hguesser : IsPPTOn encBits encBool guesser) :
+    IsPPTOn encBits encBool fun word => (gameProgram word).liftM (gameHandler chooser guesser) := by
+  have access := gameAccess chooser guesser hchooser hguesser
+  let bd : Boundary StepClass.multiTapePolyTime Game (List Bool) Bool :=
+    ⟨encBits, encBool, positionEncoding, indexEncoding⟩
+  let bd₁ := bd.withOut encBits
+  let bd₂ := bd₁.strongMid encBool
+  let bd₃ := bd₂.strongMid encBool
+  -- Choose at the input word, flip the coin, and guess at the chosen word against the coin.
+  have hpayload₃ : ComputableInPolyTime (fun input : Bool × List Bool × List Bool => input.2.1)
+      bd₃.input encBits :=
+    (ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.snd _ _)
+  have hg₃ : ComputableInPolyTime
+      (fun pair : (Bool × List Bool × List Bool) × Bool => pair.1.1 == pair.2)
+      (encPair bd₃.input encBool) encBool :=
+    ((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.fst _ _)).beq
+      (ComputableInPolyTime.snd _ _)
+  let R₁ := PolyRun.handledCall (bd := bd₁) access .choose (payload := id) .id'
+    (ComputableInPolyTime.snd _ _)
+  let R₂ := PolyRun.handledCall (bd := bd₂) access .coin (.const ()) (ComputableInPolyTime.snd _ _)
+  let R₃ := PolyRun.handledCall (bd := bd₃) access .guess hpayload₃ hg₃
+  exact PolyRun.isPPTOn (bd := bd) (program := gameProgram) _ access.isPPTOn
+    (R₁.seqCompWithInput (R₂.seqCompWithInput R₃))
+    (R₁.implements_seqCompWithInput _ (PolyRun.implements_handledCall _ _ _ _)
+      (R₂.implements_seqCompWithInput R₃ (PolyRun.implements_handledCall _ _ _ _)
+        (PolyRun.implements_handledCall _ _ _ _)))
 
 /-! ## One call to a word procedure -/
 
