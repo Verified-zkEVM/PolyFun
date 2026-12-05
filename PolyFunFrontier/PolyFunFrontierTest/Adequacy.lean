@@ -124,13 +124,13 @@ def coinRealization : Realization StepClass.multiTapePolyTime coinBoundary where
 
 /-- The coin run takes one round, and every state is encoded in at most two bits. -/
 def coinRun : PolyRun StepClass.multiTapePolyTime coinBoundary
-    fun position answer => answer ∈ (ProbComp.eval (fair position)).support where
+    (fun position answer => answer ∈ (ProbComp.eval (fair position)).support) Set.univ where
   toRealization := coinRealization
   rounds _ := 1
-  resolves _ _ _ := trivial
+  resolves _ _ _ _ := trivial
   rounds_poly := ⟨1, 0, fun _ => le_rfl⟩
   space _ := 2
-  space_le _ state _ := by
+  space_le _ _ state _ := by
     change (encOption encBool state).length ≤ 2
     rcases state with _ | _ <;> simp
   space_poly := ⟨2, 0, fun _ => le_rfl⟩
@@ -237,16 +237,16 @@ private theorem parityMachine_resolvesInUnder (allows : ∀ position, Coin.B pos
 /-- The parity run takes one round per input bit. A reachable state is at most twice as long as
 the input plus two, since its unread bits are a suffix of the input. -/
 def parityRun : PolyRun StepClass.multiTapePolyTime parityBoundary
-    fun position answer => answer ∈ (ProbComp.eval (fair position)).support where
+    (fun position answer => answer ∈ (ProbComp.eval (fair position)).support) Set.univ where
   toRealization := parityRealization
   rounds word := word.length
-  resolves word := parityMachine_resolvesInUnder _ word false
+  resolves word _ := parityMachine_resolvesInUnder _ word false
   rounds_poly := ⟨1, 1, fun word => by
     change word.length ≤ 1 * (word.length + 1) ^ 1
     rw [pow_one]
     omega⟩
   space word := 2 * word.length + 2
-  space_le word state hreach := by
+  space_le word _ state hreach := by
     have hsuffix : (state : List Bool × Bool).1.length ≤ word.length :=
       (parityMachine_suffix hreach).length_le
     have hlength := length_encPair (enc₁ := encBits) (enc₂ := encBool) (state : List Bool × Bool)
@@ -364,14 +364,16 @@ theorem gameProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
       (encPair bd₃.input encBool) encBool :=
     ((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.fst _ _)).beq
       (ComputableInPolyTime.snd _ _)
-  let R₁ := PolyRun.handledCall (bd := bd₁) access .choose (payload := id) .id'
+  let R₁ := PolyRun.handledCall (bd := bd₁) (s := Set.univ) access .choose (payload := id) .id'
     (ComputableInPolyTime.snd _ _)
-  let R₂ := PolyRun.handledCall (bd := bd₂) access .coin (.const ()) (ComputableInPolyTime.snd _ _)
-  let R₃ := PolyRun.handledCall (bd := bd₃) access .guess hpayload₃ hg₃
+  let R₂ := PolyRun.handledCall (bd := bd₂) (s := Set.univ) access .coin (.const ())
+    (ComputableInPolyTime.snd _ _)
+  let R₃ := PolyRun.handledCall (bd := bd₃) (s := Set.univ) access .guess hpayload₃ hg₃
   exact PolyRun.isPPTOn (bd := bd) (program := gameProgram) _ access.isPPTOn
-    (R₁.seqCompWithInput (R₂.seqCompWithInput R₃))
-    (R₁.implements_seqCompWithInput _ (PolyRun.implements_handledCall _ _ _ _)
-      (R₂.implements_seqCompWithInput R₃ (PolyRun.implements_handledCall _ _ _ _)
+    (R₁.seqCompWithInput (R₂.seqCompWithInput R₃ fun _ _ _ _ _ _ => trivial)
+      fun _ _ _ _ _ _ => trivial)
+    (R₁.implements_seqCompWithInput _ _ (PolyRun.implements_handledCall _ _ _ _)
+      (R₂.implements_seqCompWithInput R₃ _ (PolyRun.implements_handledCall _ _ _ _)
         (PolyRun.implements_handledCall _ _ _ _)))
 
 /-! ## One call to a word procedure -/
@@ -417,7 +419,8 @@ theorem askProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser) :
   have hhandler := askHandler_isPPTOn chooser hchooser
   have htag := Lens.isAdmissible_id_multiTapePolyTime askBoundary
     ((ComputableInPolyTime.fst _ _).comp computableInPolyTime_askIndex_pair)
-  have hout := PolyRun.exists_size_answer_le_of_isPPTOn askBoundary _ hhandler hquery hanswer
+  have hout := PolyRun.exists_size_answer_le_of_isPPTOn askBoundary (s := Set.univ) _ hhandler
+    hquery hanswer
   exact PolyRun.isPPTOn (bd := askBoundary) _ hhandler (PolyRun.call hquery hanswer htag hout)
     (PolyRun.implements_call hquery hanswer htag hout)
 

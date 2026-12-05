@@ -22,13 +22,15 @@ import CslibFrontier.Computability.Probabilistic.Finite
 /-!
 # Strict PPT conclusions of derivations
 
-A derivation of `IsPolyRealizableBy` or `IsPolyRealizableWithSilent` at the step class
+A derivation of `IsPolyRealizableOn` or `IsPolyRealizableWithSilentOn` at the step class
 `StepClass.multiTapePolyTime` follows the program; this file turns it into the statement about the
-handled program. Against a handler with the certificate of `PolyRun.isPPTOn`, the handled program
-is strict PPT (`IsPolyRealizableBy.isPPTOn`, `IsPolyRealizableWithSilent.isPPTOn`), and one finite
-probabilistic machine realizes it (`IsPolyRealizableBy.machineRealization`,
-`IsPolyRealizableWithSilent.machineRealization`). The conclusions name the program the user wrote
-and the user's handler: the silent calls of the loops, the machine and its sizes do not appear.
+handled program. Against a handler with the certificate of `PolyRun.isPPTOn`, a program derived on
+every input, `Set.univ`, is strict PPT once handled (`IsPolyRealizableOn.isPPTOn`,
+`IsPolyRealizableWithSilentOn.isPPTOn`), and one finite probabilistic machine realizes it
+(`IsPolyRealizableOn.machineRealization`, `IsPolyRealizableWithSilentOn.machineRealization`). The
+conclusions name the program the user wrote and the user's handler: the silent calls of the loops,
+the machine and its sizes do not appear. The steps of a derivation may have smaller domains, such
+as the continuation of `IsPolyRealizableOn.bindWith`.
 
 The silent calls need encodings of the positions and answer indices of `p + y`. Positions are the
 tagged sum of the positions of `p` and the unit (`PFunctor.encSilentPos`), and answer indices are
@@ -41,32 +43,33 @@ answer index in polynomial time. That map gives the tag test of `p + y`
 beside `Handler.silent` follows from the certificate of the handler
 (`Handler.isPPTOn_sum_silent`).
 
-The loop rules `IsPolyRealizableWithSilent.foldlM_multiTapePolyTime`,
-`IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime` and
-`IsPolyRealizableWithSilent.iterate_multiTapePolyTime` supply the list and count encodings, the
-silent call and the tag test of the core loop rules.
+The loop rules `IsPolyRealizableWithSilentOn.foldlM_multiTapePolyTime`,
+`IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime` and
+`IsPolyRealizableWithSilentOn.iterate_multiTapePolyTime` supply the list and count encodings, the
+silent call and the tag test of the core loop rules. Their domains and invariants are those of the
+core rules.
 
 ## Main definitions
 
 * `PFunctor.encSilentPos`, `PFunctor.encSilentIdx`: the encodings of the positions and answer
   indices of `p + y`.
 * `PFunctor.DynSystem.DynComputation.Boundary.withSilent`: a boundary over `p` moved to `p + y`.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.machineRealization`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.machineRealization`: the machine
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.machineRealization`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.machineRealization`: the machine
   realization of the handled program.
 
 ## Main statements
 
 * `PFunctor.Handler.isPPTOn_sum_silent`: the certificate of a handler gives the certificate of the
   handler beside `Handler.silent`.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.withSilent`:
-  a polynomial run over `p` gives one with silent calls.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.isPPTOn`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.isPPTOn`: the handled program is
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.withSilent`:
+  a polynomial run over `p` gives one with silent calls on the same domain.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.isPPTOn`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.isPPTOn`: the handled program is
   strict PPT.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.foldlM_multiTapePolyTime`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.iterate_multiTapePolyTime`: the
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.foldlM_multiTapePolyTime`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.findSomeM?_multiTapePolyTime`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.iterate_multiTapePolyTime`: the
   loops with no calls of their own, over lists and counts in Frontier's encodings.
 -/
 
@@ -210,15 +213,16 @@ theorem _root_.PFunctor.Lens.isAdmissible_inl_silent [DecidableEq p.A]
         Sum.inr_ne_inl)
 
 variable [DecidableEq p.A] {allows : ∀ position, p.B position → Prop} {program : α → FreeM p β}
+  {s : Set α}
 
-/-- A polynomial run over `p` gives a polynomial run with silent calls at the silent encodings,
-once the position of an answer index is read in polynomial time. -/
-theorem IsPolyRealizableBy.withSilent
+/-- A polynomial run over `p` gives a polynomial run with silent calls on the same domain at the
+silent encodings, once the position of an answer index is read in polynomial time. -/
+theorem IsPolyRealizableOn.withSilent
     {bd : Boundary multiTapePolyTime p α β}
-    (h : IsPolyRealizableBy multiTapePolyTime bd allows program)
+    (h : IsPolyRealizableOn multiTapePolyTime bd allows s program)
     (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) bd.idx bd.pos) :
-    IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows program :=
-  IsPolyRealizableWithSilent.of_isPolyRealizableBy h (Lens.isAdmissible_inl_silent bd hfst)
+    IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent allows s program :=
+  IsPolyRealizableWithSilentOn.of_isPolyRealizableOn h (Lens.isAdmissible_inl_silent bd hfst)
 
 /-! ## Conclusions -/
 
@@ -230,24 +234,24 @@ variable {bd : Boundary multiTapePolyTime p α β} (handler : Handler ProbComp p
 
 include hhandler
 
-/-- A program with a polynomial run over the answers the handler can give is strict PPT against
-the handler. -/
-theorem IsPolyRealizableBy.isPPTOn
-    (h : IsPolyRealizableBy multiTapePolyTime bd (fun position answer =>
-      answer ∈ (ProbComp.eval (handler position)).support) program) :
+/-- A program with a polynomial run on every input over the answers the handler can give is
+strict PPT against the handler. -/
+theorem IsPolyRealizableOn.isPPTOn
+    (h : IsPolyRealizableOn multiTapePolyTime bd (fun position answer =>
+      answer ∈ (ProbComp.eval (handler position)).support) Set.univ program) :
     IsPPTOn bd.input bd.out fun input => (program input).liftM handler :=
   let ⟨run, hrun⟩ := h
   PolyRun.isPPTOn handler hhandler run hrun
 
-/-- A program with a polynomial run with silent calls, over the answers the handler can give, is
-strict PPT against the handler. The run over `p + y` is handled by the handler beside
-`Handler.silent`, which handles its erasure, the program, as the handler does. -/
-theorem IsPolyRealizableWithSilent.isPPTOn
-    (h : IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent (fun position answer =>
-      answer ∈ (ProbComp.eval (handler position)).support) program) :
+/-- A program with a polynomial run with silent calls on every input, over the answers the
+handler can give, is strict PPT against the handler. The run over `p + y` is handled by the handler
+beside `Handler.silent`, which handles its erasure, the program, as the handler does. -/
+theorem IsPolyRealizableWithSilentOn.isPPTOn
+    (h : IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent (fun position answer =>
+      answer ∈ (ProbComp.eval (handler position)).support) Set.univ program) :
     IsPPTOn bd.input bd.out fun input => (program input).liftM handler := by
   obtain ⟨ticked, hticked, herase⟩ := h
-  refine ((hticked.antitone (allows' := fun position answer =>
+  refine ((hticked.mono_allows (allows' := fun position answer =>
     answer ∈ (ProbComp.eval ((handler.sum Handler.silent) position)).support) ?_).isPPTOn
       (handler.sum Handler.silent) (Handler.isPPTOn_sum_silent handler hhandler)).congr
         fun input => ?_
@@ -257,18 +261,18 @@ theorem IsPolyRealizableWithSilent.isPPTOn
   · rw [Handler.liftM_sum_silent, herase]
 
 /-- The finite probabilistic machine, with its polynomial clock, that realizes a program with a
-polynomial run against the handler. -/
-noncomputable def IsPolyRealizableBy.machineRealization
-    (h : IsPolyRealizableBy multiTapePolyTime bd (fun position answer =>
-      answer ∈ (ProbComp.eval (handler position)).support) program) :
+polynomial run on every input against the handler. -/
+noncomputable def IsPolyRealizableOn.machineRealization
+    (h : IsPolyRealizableOn multiTapePolyTime bd (fun position answer =>
+      answer ∈ (ProbComp.eval (handler position)).support) Set.univ program) :
     FreeM.MachineRealization handler bd.input bd.out program :=
   FreeM.MachineRealization.ofIsPPTOn (h.isPPTOn handler hhandler)
 
 /-- The finite probabilistic machine, with its polynomial clock, that realizes a program with a
-polynomial run with silent calls against the handler. -/
-noncomputable def IsPolyRealizableWithSilent.machineRealization
-    (h : IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent (fun position answer =>
-      answer ∈ (ProbComp.eval (handler position)).support) program) :
+polynomial run with silent calls on every input against the handler. -/
+noncomputable def IsPolyRealizableWithSilentOn.machineRealization
+    (h : IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent (fun position answer =>
+      answer ∈ (ProbComp.eval (handler position)).support) Set.univ program) :
     FreeM.MachineRealization handler bd.input bd.out program :=
   FreeM.MachineRealization.ofIsPPTOn (h.isPPTOn handler hhandler)
 
@@ -281,73 +285,79 @@ section Loops
 variable {bd : Boundary multiTapePolyTime p α β}
   (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) bd.idx bd.pos)
 
-namespace IsPolyRealizableWithSilent
+namespace IsPolyRealizableWithSilentOn
 
 include hfst
 
 /-- A monadic left fold over a list in Frontier's list encoding, whose step has a polynomial run
-with silent calls, has a polynomial run with silent calls. The invariant is that of
-`IsPolyRealizableWithSilent.foldlM`. -/
+with silent calls on `t`, has a polynomial run with silent calls on `s`. The invariant and its
+hypotheses are those of `IsPolyRealizableWithSilentOn.foldlM`. -/
 theorem foldlM_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
-    {step : α → β → ε → FreeM p β}
-    (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      (bd.withInput (encPair bd.input (encPair bd.out elemEnc))).withSilent allows
+    {step : α → β → ε → FreeM p β} {t : Set (α × β × ε)}
+    (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
+      (bd.withInput (encPair bd.input (encPair bd.out elemEnc))).withSilent allows t
         fun x ↦ step x.1 x.2.1 x.2.2)
     {init : α → β} (hinit : ComputableInPolyTime init bd.input bd.out) {list : α → List ε}
     (hlist : ComputableInPolyTime list bd.input (encList elemEnc))
     (invariant : α → β → List ε → Prop)
-    (invariant_init : ∀ input, invariant input (init input) (list input))
-    (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
+    (invariant_init : ∀ input ∈ s, invariant input (init input) (list input))
+    (invariant_mem : ∀ input ∈ s, ∀ acc head tail, head :: tail <:+ list input →
+      invariant input acc (head :: tail) → (input, acc, head) ∈ t)
+    (invariant_step : ∀ input ∈ s, ∀ acc head tail, head :: tail <:+ list input →
       invariant input acc (head :: tail) →
         FreeM.wpFold (OpSpec.demonicUnder allows) (step input acc head)
           fun acc' ↦ invariant input acc' tail)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input acc rest, rest <:+ list input → invariant input acc rest →
+      ∀ input ∈ s, ∀ acc rest, rest <:+ list input → invariant input acc rest →
         HasSize.size bd.out acc ≤ bound input) :
-    IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows fun input ↦
+    IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent allows s fun input ↦
       (list input).foldlM (step input) (init input) :=
-  IsPolyRealizableWithSilent.foldlM (bd := bd.withSilent) (isListRep_encList elemEnc) hstep
+  IsPolyRealizableWithSilentOn.foldlM (bd := bd.withSilent) (isListRep_encList elemEnc) hstep
     (.const _) (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst))
-    hinit hlist invariant invariant_init invariant_step invariant_le
+    hinit hlist invariant invariant_init invariant_mem invariant_step invariant_le
 
 /-- A monadic search over a list in Frontier's list encoding, whose step has a polynomial run with
-silent calls, has a polynomial run with silent calls. -/
+silent calls on `t`, has a polynomial run with silent calls on `s`, once `hmem` puts the input with
+each element of its list in `t`. -/
 theorem findSomeM?_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
-    {step : α → ε → FreeM p (Option β)}
-    (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      ((bd.withInput (encPair bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows
+    {step : α → ε → FreeM p (Option β)} {t : Set (α × ε)}
+    (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
+      ((bd.withInput (encPair bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows t
         fun x ↦ step x.1 x.2)
-    {list : α → List ε} (hlist : ComputableInPolyTime list bd.input (encList elemEnc)) :
-    IsPolyRealizableWithSilent multiTapePolyTime (bd.withOut (encOption bd.out)).withSilent allows
-      fun input ↦ (list input).findSomeM? (step input) :=
-  IsPolyRealizableWithSilent.findSomeM? (bd := bd.withSilent) (isListRep_encList elemEnc)
+    {list : α → List ε} (hlist : ComputableInPolyTime list bd.input (encList elemEnc))
+    (hmem : ∀ input ∈ s, ∀ head ∈ list input, (input, head) ∈ t) :
+    IsPolyRealizableWithSilentOn multiTapePolyTime (bd.withOut (encOption bd.out)).withSilent allows
+      s fun input ↦ (list input).findSomeM? (step input) :=
+  IsPolyRealizableWithSilentOn.findSomeM? (bd := bd.withSilent) (isListRep_encList elemEnc)
     (optionCases_mem_multiTapePolyTime bd.out) hstep (.const _)
-    (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hlist
+    (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hlist hmem
 
-/-- A step with a polynomial run with silent calls, repeated a number of times in unary, has a
-polynomial run with silent calls. The invariant is that of
-`IsPolyRealizableWithSilent.iterate_of_le_size`, since a unary count is its own size. -/
-theorem iterate_multiTapePolyTime {step : α → β → FreeM p β}
-    (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      (bd.withInput (encPair bd.input bd.out)).withSilent allows fun x ↦ step x.1 x.2)
+/-- A step with a polynomial run with silent calls on `t`, repeated a number of times in unary, has
+a polynomial run with silent calls on `s`. The invariant and its hypotheses are those of
+`IsPolyRealizableWithSilentOn.iterate_of_le_size`, since a unary count is its own size. -/
+theorem iterate_multiTapePolyTime {step : α → β → FreeM p β} {t : Set (α × β)}
+    (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
+      (bd.withInput (encPair bd.input bd.out)).withSilent allows t fun x ↦ step x.1 x.2)
     {count : α → ℕ} (hcount : ComputableInPolyTime count bd.input encUnary) {init : α → β}
     (hinit : ComputableInPolyTime init bd.input bd.out) (invariant : α → β → ℕ → Prop)
-    (invariant_init : ∀ input, invariant input (init input) (count input))
-    (invariant_step : ∀ input value left, left + 1 ≤ count input →
+    (invariant_init : ∀ input ∈ s, invariant input (init input) (count input))
+    (invariant_mem : ∀ input ∈ s, ∀ value left, left + 1 ≤ count input →
+      invariant input value (left + 1) → (input, value) ∈ t)
+    (invariant_step : ∀ input ∈ s, ∀ value left, left + 1 ≤ count input →
       invariant input value (left + 1) →
         FreeM.wpFold (OpSpec.demonicUnder allows) (step input value) fun value' ↦
           invariant input value' left)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input value left, left ≤ count input → invariant input value left →
+      ∀ input ∈ s, ∀ value left, left ≤ count input → invariant input value left →
         HasSize.size bd.out value ≤ bound input) :
-    IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows fun input ↦
+    IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent allows s fun input ↦
       Nat.iterateM (count input) (step input) (init input) :=
-  IsPolyRealizableWithSilent.iterate_of_le_size (bd := bd.withSilent) isNatRep_encUnary
+  IsPolyRealizableWithSilentOn.iterate_of_le_size (bd := bd.withSilent) isNatRep_encUnary
     (fun count ↦ (size_encUnary count).ge) hstep (.const _)
     (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hcount hinit
-    invariant invariant_init invariant_step invariant_le
+    invariant invariant_init invariant_mem invariant_step invariant_le
 
-end IsPolyRealizableWithSilent
+end IsPolyRealizableWithSilentOn
 
 end Loops
 
