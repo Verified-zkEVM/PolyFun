@@ -119,7 +119,7 @@ continuation. -/
 
 /-- A tick of amount `w` followed by `f` adds `w` to the cost-to-go of `f`: the case of
 `PFunctor.FreeM.costWith_liftBind_const` at a tick. -/
-@[simp] theorem costWith_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α)
+theorem costWith_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α)
     (k : α → ω) : costWith q (tick w >>= f) k = w + costWith q (f PUnit.unit) k :=
   haveI : Nonempty ((Ticked P ω).B (Sum.inr w)) := ⟨PUnit.unit⟩
   PFunctor.FreeM.costWith_liftBind_const (P := Ticked P ω) (c := Sum.elim q id) (Sum.inr w)
@@ -159,7 +159,7 @@ theorem cost_eq_costWith (x : PFunctor.FreeM (Ticked P ω) α) :
   costWith_bind q x f _
 
 /-- A tick of amount `w` followed by `f` costs `w` plus the cost of `f`. -/
-@[simp] theorem cost_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α) :
+theorem cost_tick_bind (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α) :
     cost q (tick w >>= f) = w + cost q (f PUnit.unit) :=
   costWith_tick_bind q w f _
 
