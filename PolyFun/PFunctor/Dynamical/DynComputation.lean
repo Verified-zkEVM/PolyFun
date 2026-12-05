@@ -840,6 +840,37 @@ program. -/
         rfl
   exact (congrFun hsem (program input)).symm
 
+/-- A state whose behavior is the returned program `pure value` returns `value`. -/
+theorem view_eq_inl_of_behavior_eq_toResumption_pure (M : DynComputation.{u} p α β)
+    {state : M.State} {value : β}
+    (h : M.toDynSystem.behavior state = FreeM.toResumption (pure value)) :
+    M.view state = Sum.inl value := by
+  have hdest := (M.dest_behavior_view state).symm.trans
+    ((congrArg Resumption.dest h).trans (FreeM.dest_toResumption_pure value))
+  cases hview : M.view state with
+  | inl result => rw [hview] at hdest; cases hdest; rfl
+  | inr query => rw [hview] at hdest; cases hdest
+
+/-- A state whose behavior is the program `FreeM.liftBind position next` exposes the query
+`position`, and the behavior of its successor at each answer is the corresponding branch of the
+program. -/
+theorem exists_view_eq_inr_of_behavior_eq_toResumption_liftBind (M : DynComputation.{u} p α β)
+    {state : M.State} {position : p.A} {next : p.B position → FreeM p β}
+    (h : M.toDynSystem.behavior state = FreeM.toResumption (FreeM.liftBind position next)) :
+    ∃ successor : p.B position → M.State, M.view state = Sum.inr ⟨position, successor⟩ ∧
+      ∀ direction, M.toDynSystem.behavior (successor direction) =
+        FreeM.toResumption (next direction) := by
+  have hdest := (M.dest_behavior_view state).symm.trans
+    ((congrArg Resumption.dest h).trans (FreeM.dest_toResumption_liftBind position next))
+  cases hview : M.view state with
+  | inl result => rw [hview] at hdest; cases hdest
+  | inr query =>
+      rcases query with ⟨source, successor⟩
+      rw [hview] at hdest
+      have hsigma := Sum.inr.inj hdest
+      obtain rfl : source = position := (Sigma.mk.inj hsigma).1
+      exact ⟨successor, rfl, congrFun (eq_of_heq (Sigma.mk.inj hsigma).2)⟩
+
 /-- Qualitative semantic correctness of a returning dynamical computation
 with respect to a well-founded free program. Resource bounds are deliberately not
 part of this predicate. -/

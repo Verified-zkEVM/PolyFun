@@ -78,9 +78,9 @@ example (answer : Bool) : ∀ supplied : Bool,
     machine.updateFlat (some answer, ⟨(), supplied⟩) = some answer :=
   fun _ => machine.updateFlat_of_view_return rfl _
 
-example : machine.output none = none := rfl
+example : machine.result? none = none := rfl
 
-example (answer : Bool) : machine.output (some answer) = some answer := rfl
+example (answer : Bool) : machine.result? (some answer) = some answer := rfl
 
 /-! ## Finite-state realizability -/
 
@@ -187,7 +187,7 @@ variable (M : DynComputation.{0} coin Unit Bool) (g : Bool → M.State)
 
 example : (M.setInit g).head = M.head := rfl
 
-example : (M.setInit g).output = M.output := rfl
+example : (M.setInit g).result? = M.result? := rfl
 
 example (step : M.State × coin.Idx) :
     (M.setInit g).update? step = M.update? step := rfl
