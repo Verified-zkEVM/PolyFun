@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Resumption.Charge
+public import PolyFun.PFunctor.Free.Cost.Support
 
 /-!
 # Charges on dynamical computations
@@ -50,6 +51,9 @@ their silent steps as calls.
 * `PFunctor.DynSystem.DynComputation.Implements.post_of_reachableUnder`: a machine's returns at
   states reachable along allowed answers satisfy every postcondition of all the allowed returns of
   the program it implements.
+* `PFunctor.DynSystem.DynComputation.Implements.mem_of_reachableUnder`: the requests a machine
+  exposes at states reachable along allowed answers are requests that the program it implements
+  makes along those answers.
 -/
 
 @[expose] public section
@@ -187,36 +191,43 @@ theorem Implements.post_of_reachableUnder {M : DynComputation.{u} p α β}
     (hpost : FreeM.wpFold (OpSpec.demonicUnder allows) (program input) post)
     {reached : M.State} {value : β} (hreach : M.ReachableUnder allows (M.init input) reached)
     (hview : M.view reached = Sum.inl value) : post value := by
-  suffices ∀ source target, M.ReachableUnder allows source target →
-      ∀ residual : FreeM p β, M.toDynSystem.behavior source = FreeM.toResumption residual →
-        FreeM.wpFold (OpSpec.demonicUnder allows) residual post →
-          M.view target = Sum.inl value → post value from
-    this _ _ hreach _ (h input) hpost hview
-  intro source target hreach
-  induction hreach with
-  | refl =>
-      intro residual hsem hpost hview
-      cases residual with
-      | pure result =>
-          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
-          cases hview
-          exact hpost
-      | liftBind position rest =>
-          obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
-          rw [hquery] at hview
-          cases hview
-  | step hquery direction hallows _ ih =>
-      intro residual hsem hpost hview
-      cases residual with
-      | pure result =>
-          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hquery
-          cases hquery
-      | liftBind position rest =>
-          obtain ⟨successor, hquery', hrest⟩ :=
-            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
-          rw [hquery'] at hquery
-          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hquery)
-          cases eq_of_heq hsuccessor
-          exact ih (rest direction) (hrest direction) (hpost direction hallows) hview
+  obtain ⟨residual, hsem, hresidual⟩ := hreach.exists_behavior_eq_toResumption
+    (fun residual ↦ FreeM.wpFold (OpSpec.demonicUnder allows) residual post)
+    (fun _ _ direction hallows h ↦ h direction hallows) (h input) hpost
+  cases residual with
+  | pure result =>
+      rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+      cases hview
+      exact hresidual
+  | liftBind position rest =>
+      obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [hquery] at hview
+      cases hview
+
+/-! ## Requests along allowed answers -/
+
+/-- Let `M` implement `program`. A request that `M` exposes at a state it reaches from the initial
+state of `input` along allowed answers lies in `t` when every request of `program input` along
+those answers does, as `FreeM.CallsIn` of the program restricted to the allowed answers. -/
+theorem Implements.mem_of_reachableUnder {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    {allows : ∀ position, p.B position → Prop} {t : Set p.A} {input : α}
+    (hcalls : ((program input).restrict allows).CallsIn t)
+    {reached : M.State} (hreach : M.ReachableUnder allows (M.init input) reached)
+    {position : p.A} {next : p.B position → M.State}
+    (hview : M.view reached = Sum.inr ⟨position, next⟩) : position ∈ t := by
+  obtain ⟨residual, hsem, hresidual⟩ := hreach.exists_behavior_eq_toResumption
+    (fun residual ↦ (residual.restrict allows).CallsIn t)
+    (fun _ _ direction hallows h ↦ ((FreeM.callsIn_liftBind_iff _ _).mp h).2 ⟨direction, hallows⟩)
+    (h input) hcalls
+  cases residual with
+  | pure result =>
+      rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+      cases hview
+  | liftBind requested rest =>
+      obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [hquery] at hview
+      obtain ⟨rfl, -⟩ := Sigma.mk.inj (Sum.inr.inj hview)
+      exact ((FreeM.callsIn_liftBind_iff _ _).mp hresidual).1
 
 end PFunctor.DynSystem.DynComputation

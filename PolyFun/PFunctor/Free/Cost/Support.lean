@@ -241,6 +241,11 @@ theorem callsIn_iff_forall_mayCall (x : FreeM P α) :
     · intro h
       exact ⟨h a' (Or.inl rfl), fun b a hb => h a (Or.inr ⟨b, hb⟩)⟩
 
+/-- Every program calls only at positions of the whole interface. -/
+@[simp]
+theorem callsIn_univ (x : FreeM P α) : CallsIn x Set.univ :=
+  (callsIn_iff_forall_mayCall x).2 fun _ _ => Set.mem_univ _
+
 /-- A program calls only in the set of calls occurring in it; it is the least such set
 (`callsIn_iff_forall_mayCall`). -/
 theorem callsIn_setOf_mayCall (x : FreeM P α) : CallsIn x {a | x.MayCall a} :=
