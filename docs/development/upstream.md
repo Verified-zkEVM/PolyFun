@@ -152,6 +152,13 @@ The pinned Mathlib has only the vector-valued `List.Vector.mOfFn`; an upstream
 version belongs beside it. Its `vcgen` rule `Fin.Spec.mOfFn` stays in
 `PolyFun/Control/Do/MOfFn.lean`, because `ToCslib` imports no `Std.WP` module.
 
+`ToCslib/Control/Monad/Iterate.lean` defines `Nat.iterateM`, which runs a monadic step a given
+number of times. Core's `Nat.foldM` is an indexed fold over `0, …, n - 1`; `Nat.iterateM` is the
+unindexed loop, with its unfolding equations exposed. The same recursion at `OracleComp spec` is
+`Cslib.OracleComp.iterate` in cslib-frontier. A `Nat`-namespace loop belongs in core or Batteries
+beside `Nat.foldM`, not in CSLib. Remove the local definition at the pin that ships an equivalent
+loop.
+
 `ToCslib/Data/Fin/Lattice.lean` splits a supremum over `Fin (n + 1)` into its first term and the
 rest (`Fin.iSup_succ`). Mathlib unfolds suprema over `Bool`, `Option` and sums but not over `Fin`;
 `cost_bound` uses it to evaluate worst-case costs over finite answer types. It belongs beside
