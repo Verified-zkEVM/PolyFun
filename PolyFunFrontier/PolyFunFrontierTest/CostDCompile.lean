@@ -115,18 +115,15 @@ theorem exists_mul_pow_lt_two_pow (c d : ℕ) : ∃ n, c * (2 * n + 1 + 1 + 1) ^
 variable (f : List Bool → List Bool) (pr : List Bool → ℕ∞)
 
 /-- Words, with one primitive `f`. -/
-abbrev words : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := f x
+abbrev words : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => f x
 
 /-- `iter n (λ s. f s) x`, without calls. -/
 @[expose] def loop : Tm (noCalls (words f)) [.nat, .base ()] (.base ()) :=
-  CostDLoop.loop ()
+  CostDLoop.loop (B := words f) (g := ()) ()
 
 /-- A step at `st`, the primitive at `pr`. -/
-@[expose] def priceOf (st : ℕ∞) : Price (words f) ℕ∞ := ⟨st, fun _ x => pr x⟩
+@[expose] def priceOf (st : ℕ∞) : Price (words f) ℕ∞ := Price.ofBase st fun _ x => pr x
 
 theorem den_loop (n : ℕ) (x : List Bool) : (loop f).den (counterEnv n x) = pure (f^[n] x) := by
   have h : (loop f).den (counterEnv n x) =
@@ -162,9 +159,12 @@ theorem copy_satisfies :
       fun p : ℕ × List Bool =>
         ((loop id).den (counterEnv p.1 p.2)).liftM (noHandler (words id)) :=
   isPPTOn_den_of_costUnder_le (fun _ => encBits) isNatRep_encUnary (noHandler (words id))
-    (loop id) (loop_firstOrder _) (fun e => e.elim) (fun _ _ => by polytime)
+    (loop id) (loop_firstOrder _) (fun e => e.elim)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ComputableInPolyTime.id') p)
     (priceOf id (fun x => x.length) 0) (fun _ => 0) (.inr fun n => (size_encUnary n).ge)
-    (fun _ _ => ⟨0, fun _ => by simp [priceOf, encBits]⟩) (fun e => e.elim)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, fun x =>
+      show ((x.length : ℕ) : ℕ∞) ≤ ((x.length : ℕ) : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩) p)
+    (fun e => e.elim)
     (bound := fun p => p.1 * (1 + p.2.length))
     (PolyBounded.mul (PolyBounded.self.mono fun p => by simp; omega)
       (PolyBounded.self.mono fun p => by simp))
@@ -205,12 +205,14 @@ theorem doubling_polyBounded :
 result beyond the price. -/
 theorem not_doubling_hprimOut :
     ¬ ∃ c : ℕ, ∀ x : List Bool,
-      ((encBits ((words fun y => y ++ y).apply (g := ()) (h := ()) () x)).length : ℕ∞) ≤
-        (priceOf (fun y => y ++ y) (fun _ => 1) 1).prim (g := ()) (h := ()) () x + c := by
+      ((encBits ((words fun y => y ++ y).apply (a := .base ()) (b := .base ()) () x)).length :
+          ℕ∞) ≤
+        (priceOf (fun y => y ++ y) (fun _ => 1) 1).prim (a := .base ()) (b := .base ()) () x +
+          c := by
   rintro ⟨c, h⟩
   have := h (List.replicate (c + 1) true)
-  simp only [priceOf, encBits, Function.Embedding.coe_refl, id, List.length_append,
-    List.length_replicate] at this
+  simp only [priceOf, Price.ofBase, Ground.BasePrim.elim_base, Ground.baseApply, encBits,
+    Function.Embedding.coe_refl, id, List.length_append, List.length_replicate] at this
   norm_cast at this
   omega
 
@@ -231,21 +233,16 @@ end Examples
 /-! ## The loop -/
 
 /-- Words, with reversal as the one primitive. -/
-abbrev words : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := x.reverse
+abbrev words : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => x.reverse
 
 /-- One call, from words to words. -/
-abbrev oneCall : Effect words where
-  E := Unit
-  dom _ := ()
-  cod _ := ()
+abbrev oneCall : Effect words := Effect.ofBase Unit (fun _ => ()) (fun _ => ())
 
 /-- `iter n (λ s. query () (reverse s)) x`. -/
 def callLoop : Tm oneCall [.nat, .base ()] (.base ()) :=
-  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim () (Tm.var .zero)))) (Tm.var (.succ .zero))
+  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim (a := .base ()) () (Tm.var .zero))))
+    (Tm.var (.succ .zero))
 
 theorem callLoop_firstOrder : callLoop.FirstOrder := by
   unfold callLoop
@@ -306,7 +303,7 @@ theorem answer_polyTime : ComputableInPolyTime answer (encPair encBits interface
 /-! ## Prices, charges and the cost of the loop -/
 
 /-- Every step at one unit, reversal at the length of its argument. -/
-def lengthPrice : Price words ℕ∞ := ⟨1, fun _ x => x.length⟩
+def lengthPrice : Price words ℕ∞ := Price.ofBase 1 fun _ x => x.length
 
 /-- A call is charged the length of its argument. -/
 def lengthCharge (x : oneCall.toPFunctor.A) : ℕ∞ := x.2.length
@@ -317,7 +314,7 @@ def shorter (x : oneCall.toPFunctor.A) (d : oneCall.toPFunctor.B x) : Prop :=
 
 /-- The body of the loop, `query () (reverse s)`. -/
 abbrev body : Tm oneCall [.base (), .nat, .base ()] (.base ()) :=
-  Tm.query () (Tm.prim () (Tm.var .zero))
+  Tm.query () (Tm.prim (a := .base ()) () (Tm.var .zero))
 
 /-- From a word of length at most `m`, every allowed answer is again of length at most `m`, so
 each round costs at most `1 + 2 * m`. -/
@@ -376,6 +373,11 @@ theorem isPolyBounded_bound : IsPolyBounded (C := multiTapePolyTime.{0}) (encPai
   simp only [encUnary_apply, List.length_replicate, encBits_apply]
   nlinarith⟩
 
+/-- Reversal is polynomial-time. -/
+theorem reverse_polyTime :
+    ComputableInPolyTime (fun x : List Bool => x.reverse) encBits encBits := by
+  polytime
+
 /-! ## Every hypothesis at once -/
 
 example : IsPolyRealizableWithSilentOn multiTapePolyTime.{0}
@@ -394,9 +396,10 @@ example : IsPolyRealizableWithSilentOn multiTapePolyTime.{0}
     (fun _ => ⟨0, fun x d hd =>
       show ((d.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
         simpa [shorter] using hd⟩)
-    callLoop callLoop_firstOrder (fun _ _ => by polytime)
-    (fun _ _ => ⟨0, fun x =>
-      show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩)
+    callLoop callLoop_firstOrder
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => reverse_polyTime) p)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, fun x =>
+      show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩) p)
     isPolyBounded_bound costUnder_eval_callLoop_le
 
 /-! ## Strict PPT after handling -/
@@ -414,10 +417,11 @@ theorem coinAnswer_isPPTOn (e : oneCall.E) :
     (f := fun (x : List Bool) (bit : Bool) => if bit then x else []) hselect
 
 /-- Reversal, priced by the length of its argument, covers the length of its result. -/
-theorem hreverse : ∀ {g h : words.G} (p : words.Prim g h), ∃ c : ℕ, ∀ x : words.den g,
-    ((encBits (words.apply p x)).length : ℕ∞) ≤ lengthPrice.prim p x + c :=
-  fun _ => ⟨0, fun x => show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
-    simp⟩
+theorem hreverse : ∀ {a b : FOTy words.G} (p : words.Prim a b), ∃ c : ℕ, ∀ x : a.den words.den,
+    ((encData (B := words) (fun _ => encBits) b (words.apply p x)).length : ℕ∞) ≤
+      lengthPrice.prim p x + c :=
+  fun p => Ground.BasePrim.elim (fun _ _ _ => ⟨0, fun x =>
+    show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩) p
 
 /-- Every answer the coin can give is no longer than the argument of its call. -/
 theorem shorter_of_mem_support (x : oneCall.toPFunctor.A) (d : List Bool)
@@ -444,7 +448,8 @@ example : IsPPTOn (encPair encUnary encBits) encBits
     fun p : ℕ × List Bool => (callLoop.den (counterEnv p.1 p.2)).liftM coinAnswer :=
   isPPTOn_den_of_costUnder_le (B := words) (E := oneCall) (fun _ => encBits) isNatRep_encUnary
     coinAnswer callLoop callLoop_firstOrder (fun e _ => coinAnswer_isPPTOn e)
-    (fun _ _ => by polytime) lengthPrice lengthCharge (.inl le_rfl) (fun p _ => hreverse p)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => reverse_polyTime) p) lengthPrice lengthCharge
+    (.inl le_rfl) (fun p _ => hreverse p)
     (fun e _ => ⟨0, fun x d hd =>
       show ((d.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
         simpa [shorter] using shorter_of_mem_support ⟨e, x⟩ d hd⟩)
@@ -485,10 +490,12 @@ example : IsPPTOn (encPair encUnary encBits) encBits
       ((Examples.loop snoc).den (counterEnv p.1 p.2)).liftM (noHandler (Examples.words snoc)) :=
   isPPTOn_den_of_costUnder_le (fun _ => encBits) isNatRep_encUnary
     (noHandler (Examples.words snoc)) (Examples.loop snoc) (loop_firstOrder _) (fun e => e.elim)
-    (fun _ _ => by polytime) (Examples.priceOf snoc (fun s => ((s.length + 1 : ℕ) : ℕ∞)) 1)
-    (fun _ => 0) (.inl le_rfl)
-    (fun _ _ => ⟨0, fun x => show (((x ++ [true]).length : ℕ) : ℕ∞) ≤
-      ((x.length + 1 : ℕ) : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ =>
+      show ComputableInPolyTime (fun s : List Bool => s ++ [true]) encBits encBits by polytime) p)
+    (Examples.priceOf snoc (fun s => ((s.length + 1 : ℕ) : ℕ∞)) 1) (fun _ => 0) (.inl le_rfl)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, fun x =>
+      show (((x ++ [true]).length : ℕ) : ℕ∞) ≤ ((x.length + 1 : ℕ) : ℕ∞) + ((0 : ℕ) : ℕ∞) by
+        simp⟩) p)
     (fun e => e.elim)
     (PolyBounded.of_forall_le 1 2 fun p => by
       rw [length_encPair]
@@ -500,7 +507,7 @@ example : IsPPTOn (encPair encUnary encBits) encBits
 
 /-- `reverse x`, which does not read the counter. -/
 def revTerm : Tm oneCall [.nat, .base ()] (.base ()) :=
-  Tm.prim () (Tm.var (.succ .zero))
+  Tm.prim (B := words) (a := .base ()) (b := .base ()) () (Tm.var (.succ .zero))
 
 theorem revTerm_firstOrder : revTerm.FirstOrder :=
   .prim _ (.var _)
@@ -519,7 +526,8 @@ example : IsPPTOn (encPair encNat encBits) encBits
     fun p : ℕ × List Bool => (revTerm.den (counterEnv p.1 p.2)).liftM coinAnswer :=
   isPPTOn_den_of_costUnder_le (B := words) (E := oneCall) (fun _ => encBits) isNatRep_encNat
     coinAnswer revTerm revTerm_firstOrder (fun e _ => coinAnswer_isPPTOn e)
-    (fun _ _ => by polytime) lengthPrice lengthCharge (.inl le_rfl) (fun p _ => hreverse p)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => reverse_polyTime) p) lengthPrice lengthCharge
+    (.inl le_rfl) (fun p _ => hreverse p)
     (fun e _ => ⟨0, fun x d hd =>
       show ((d.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
         simpa [shorter] using shorter_of_mem_support ⟨e, x⟩ d hd⟩)

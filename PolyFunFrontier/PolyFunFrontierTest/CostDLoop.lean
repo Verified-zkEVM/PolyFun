@@ -40,21 +40,21 @@ abbrev noCalls : Effect B where
 variable {B} {E : Effect B} {g : B.G}
 
 /-- `iter n (λ s. p s) x`, for a primitive `p` from a ground code to itself. -/
-@[expose] def loop (p : B.Prim g g) : Tm E [.nat, .base g] (.base g) :=
+@[expose] def loop (p : B.Prim (.base g) (.base g)) : Tm E [.nat, .base g] (.base g) :=
   Tm.iter (Tm.var .zero) (Tm.lam (Tm.prim p (Tm.var .zero))) (Tm.var (.succ .zero))
 
-theorem loop_firstOrder (p : B.Prim g g) : (loop (E := E) p).FirstOrder := by
+theorem loop_firstOrder (p : B.Prim (.base g) (.base g)) : (loop (E := E) p).FirstOrder := by
   unfold loop
   exact .iterLam trivial (.var _) (.prim _ (.var _)) (.var _)
 
 /-- The ticked body of the loop: the price of `p` at the state, then `p` of the state. -/
-@[expose] def loopStep (π : Price B ℕ∞) (p : B.Prim g g) (s : B.den g) :
+@[expose] def loopStep (π : Price B ℕ∞) (p : B.Prim (.base g) (.base g)) (s : B.den g) :
     PFunctor.FreeM (Ticked E.toPFunctor ℕ∞) (B.den g) :=
   tick (π.prim p s) >>= fun _ => pure (B.apply p s)
 
 theorem costUnder_iterT_loopStep_bind (q : E.toPFunctor.A → ℕ∞)
     (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop) (π : Price B ℕ∞)
-    (p : B.Prim g g) (x : B.den g) (n : ℕ) {β : Type}
+    (p : B.Prim (.base g) (.base g)) (x : B.den g) (n : ℕ) {β : Type}
     (k : B.den g → PFunctor.FreeM (Ticked E.toPFunctor ℕ∞) β) :
     FreeM.costUnder (Sum.elim q id) (allowsLeft allows)
         (iterT (Runner.timed E ℕ∞) π (c := .base g) (loopStep π p) x n >>= k) =
@@ -75,7 +75,7 @@ theorem costUnder_iterT_loopStep_bind (q : E.toPFunctor.A → ℕ∞)
 none: each round costs the step and the price of the primitive at the state. -/
 theorem costUnder_eval_loop (q : E.toPFunctor.A → ℕ∞)
     (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop) (π : Price B ℕ∞)
-    (p : B.Prim g g) (n : ℕ) (x : B.den g) :
+    (p : B.Prim (.base g) (.base g)) (n : ℕ) (x : B.den g) :
     FreeM.costUnder (Sum.elim q id) (allowsLeft allows)
       ((loop (E := E) p).eval π (counterEnv n x)) =
       ∑ i ∈ Finset.range n, (π.step + π.prim p ((B.apply p)^[i] x)) := by
