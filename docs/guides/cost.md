@@ -78,7 +78,10 @@ the demonic reading:
   `isRollBoundUnder_iff_restrict`), through `wpFold_mapLens`, which reads any fold over a
   relabelled program as a fold over the original.
 - Sequencing takes a demonic postcondition on the results the first program can return along
-  allowed answers (`IsChargeBoundUnder.bind_of_le`). A free handler transfers a restricted bound
+  allowed answers (`IsChargeBoundUnder.bind_of_le`). Conversely, in a canonically ordered cost type,
+  a bound on `x >>= f` bounds `x` (`IsChargeBoundUnder.of_bind_left`), and `f a` at every result
+  `a` in `x.reachableUnder allows` (`IsChargeBoundUnder.of_bind_right_of_mem_reachableUnder`), both
+  in `PolyFun/PFunctor/Free/Cost/Support.lean`. A free handler transfers a restricted bound
   when each implementation returns only allowed source answers along the target's allowed answers
   (`IsChargeBoundUnder.liftM`).
 
@@ -544,9 +547,9 @@ handled program (`DynComputation.Implements.runWithInput_eq`). The same run is a
 step, `DynComputation.stutterStep`, with `Nat.iterateM`
 (`DynComputation.Implements.map_some_liftM_eq_iterateM`). In
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `PolyRun.isPPTOn` proves the machine-level
-adequacy theorem from a `PolyRun` to cslib-frontier's `IsPPTOn`. `PolyRun.isOraclePPTOn` proves the
-oracle form, to `IsOraclePPTOn`, for runs that draw fair bits and read a bounded prefix of each
-reply.
+adequacy theorem from a `PolyRun` on every input to cslib-frontier's `IsPPTOn`.
+`PolyRun.isOraclePPTOn` proves the oracle form, to `IsOraclePPTOn`, for runs that draw fair bits and
+read a bounded prefix of each reply.
 
 ## Other models
 

@@ -174,13 +174,14 @@ def coinCallRealization : Realization StepClass.multiTapePolyTime coinCallBounda
     · exact .const none
 
 /-- The run takes two rounds, and every state is encoded in at most three bits. -/
-def coinCallRun : PolyRun StepClass.multiTapePolyTime coinCallBoundary fun _ _ => True where
+def coinCallRun :
+    PolyRun StepClass.multiTapePolyTime coinCallBoundary (fun _ _ => True) Set.univ where
   toRealization := coinCallRealization
   rounds _ := 2
-  resolves _ _ _ _ _ := trivial
+  resolves _ _ _ _ _ _ := trivial
   rounds_poly := ⟨2, 0, fun _ => le_rfl⟩
   space _ := 3
-  space_le _ state _ := by
+  space_le _ _ state _ := by
     change (stateEncoding state).length ≤ 3
     rcases state with _ | _ | _ <;> simp
   space_poly := ⟨3, 0, fun _ => le_rfl⟩
