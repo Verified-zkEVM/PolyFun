@@ -81,9 +81,13 @@ the demonic reading:
   allowed answers (`IsChargeBoundUnder.bind_of_le`). Conversely, in a canonically ordered cost type,
   a bound on `x >>= f` bounds `x` (`IsChargeBoundUnder.of_bind_left`), and `f a` at every result
   `a` in `x.reachableUnder allows` (`IsChargeBoundUnder.of_bind_right_of_mem_reachableUnder`), both
-  in `PolyFun/PFunctor/Free/Cost/Support.lean`. A free handler transfers a restricted bound
-  when each implementation returns only allowed source answers along the target's allowed answers
-  (`IsChargeBoundUnder.liftM`).
+  in `PolyFun/PFunctor/Free/Cost/Support.lean`. In `PolyFun/PFunctor/Free/Cost/Demonic.lean`, the
+  bound on `f a` at those results is a demonic postcondition on `x`
+  (`IsChargeBoundUnder.wpFold_demonicUnder_bind`). Demonic postconditions combine by conjunction
+  (`wpFold_demonicUnder_and`, in `PolyFun/PFunctor/Free/WP.lean`), so a budget threads a demonic
+  postcondition through a sequence (`IsChargeBoundUnder.wpFold_demonicUnder_bind_of`). A free
+  handler transfers a restricted bound when each implementation returns only allowed source answers
+  along the target's allowed answers (`IsChargeBoundUnder.liftM`).
 
 ## Worst-case cost
 
@@ -116,9 +120,14 @@ distributes over suprema, a restricted budget is a bound on `costUnder`
 (`isChargeBoundUnder_iff_costUnder_le`). The restricted cost is the cost of the restricted program
 (`costUnder_eq_cost_restrict`), and sequencing charges the continuation only at results satisfying
 a demonic invariant (`costUnder_bind_le_of_wpFold`; `cost_bind_le_of_wpFold` and
-`IsChargeBound.bind_of_wpFold` without restriction). Through a handler whose implementations
+`IsChargeBound.bind_of_wpFold` without restriction). Conversely, at every result the program can
+return along allowed answers, the continuation costs at most the sequence
+(`wpFold_demonicUnder_costUnder_le_bind`). Through a handler whose implementations
 return only allowed source answers along the target's allowed answers, each call costs the
-restricted worst case of its implementation (`costUnder_liftM_le`).
+restricted worst case of its implementation (`costUnder_liftM_le`). Along a lens, the restricted
+cost of the relabelled program is the restricted cost of the original with the charge pulled back
+and, at each source call, the answers that come from an allowed target answer
+(`costUnder_mapLens`).
 
 ## Completed paths
 

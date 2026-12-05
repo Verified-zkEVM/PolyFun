@@ -483,8 +483,9 @@ at suffixes of `list input`, or at counts up to `count input`. Each step runs on
 the fold and the iteration, `invariant_mem` puts the arguments of every step in it. For the search,
 `hmem` puts the input with each element of the list in it. `PolyRun.iterate` is at universe `0`,
 where counts live. In
-`PolyFunFrontier`, `StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these
-representations for framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
+`PolyFunFrontier`, `StepClass.isListRep_encList`, `StepClass.isNatRep_encUnary` and
+`StepClass.isNatRep_encNat` give these representations for framed lists, unary numbers and binary
+numbers at `StepClass.multiTapePolyTime`, and
 `StepClass.optionCases_mem_multiTapePolyTime` gives the case analysis that the search needs.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
@@ -529,7 +530,10 @@ in polynomial time, and it takes one round (`PolyRun.handledCall_rounds`).
 `e.equivA (sigma.mk t (payload input))` and applies `g` to the input and the answer read back
 through `e.equivB`. Such calls chained by `PolyRun.seqCompWithInput` give the run of a program that
 makes several requests, and [the next section](#from-programs-to-polynomial-runs) derives the same
-without writing a run. The decidable equality on positions that a run needs is an instance on the
+without writing a run. A call rule over `P + y`, such as `isPolyRealizableWithSilentOn_call`, takes
+an answer map on the answer indices of `P + y`. `SigmaAccess.exists_answer_silent` gives one for
+each kind at the silent encoding: it reads the answer of that kind and returns a fixed answer
+elsewhere. The decidable equality on positions that a run needs is an instance on the
 indexed sum (`PFunctor.sigma.instDecidableEqA`), and a derived one on an inductive type of requests.
 The polynomial-time maps on dependent pairs at a fixed index that these proofs use are staged for
 cslib-frontier under `PolyFunFrontier/ToCslibFrontier/`.
@@ -605,10 +609,12 @@ program with these calls, and take the step on a tuple of its arguments, on its 
 silent summand `PFunctor.y`. `IsPolyRealizableWithSilentOn C bd allows dom program` says that a
 program over `p + y` with a polynomial run on `dom` erases to `program` under
 `Handler.eraseSilent p`, with the answers of `allows` at a call to `p` and every answer at the
-silent position (`allowsLeft allows`). The rules for `pure`, `<$>`, `mapWith`, a change of input,
-`>>=` and `Sum.elim` hold for it, and its `bindWith` asks for the continuation on the set above for
-the program the user wrote. The values in that set are those that the program over `p + y` can
-return (`reachableUnder_allowsLeft_eraseSilent`).
+silent position (`allowsLeft allows`). The rules for `pure`, a call, `<$>`, `mapWith`, a change of
+input, `>>=` and `Sum.elim` hold for it. The call rule `isPolyRealizableWithSilentOn_call` makes the
+call on the left summand; its answer map reads an answer index of `p + y`, and it takes the tag test
+of `p + y`. The `bindWith` of `IsPolyRealizableWithSilentOn` asks for the continuation on the set
+above for the program the user wrote. The values in that set are those that the program over `p + y`
+can return (`reachableUnder_allowsLeft_eraseSilent`).
 `IsPolyRealizableWithSilentOn.foldlM`, `findSomeM?` and `iterate` derive `List.foldlM`,
 `List.findSomeM?` and `Nat.iterateM` with the user's step and no call between iterations. Their
 invariants are stated on that step and the answers `allows` admits
