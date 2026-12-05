@@ -39,14 +39,18 @@ whose positions and answers are natural numbers, each program has a polynomial r
 - the call whose only allowed answer is `0`, followed by doublings with no call between them, has
   a polynomial run with silent calls by `IsPolyRealizableWithSilentOn.bindWith` and
   `IsPolyRealizableWithSilentOn.iterate_of_le_size`, with the loop on the domain read off the
-  program as written.
+  program as written;
+- the call `n`, answered by some `b ≤ n` and returning `n + b`, has a polynomial run with silent
+  calls by `isPolyRealizableWithSilentOn_call`, with no lens: the call is tagged by `Sum.inl`, and
+  the answer map reads an answer index of `counter + y`, with `0` at the silent answer.
 
 These checks fail if a rule stops unifying with the binds of a program in `do` notation, or if a
 rule gains a hypothesis that this class cannot meet together with the others. They also fail if
 either `bindWith` asks for its continuation at every pair of a value and an input, or if the search
-rule comes to need a call between iterations in the program. The `mapWith` checks fail if either
-rule stops inferring its map from a program in `<$>` form, if its map stops reading the input, or
-if it stops holding on every domain.
+rule comes to need a call between iterations in the program, or if the call rule with silent calls
+comes to need a lens or stops unifying with a call written with `>>=`. The `mapWith` checks fail if
+either rule stops inferring its map from a program in `<$>` form, if its map stops reading the
+input, or if it stops holding on every domain.
 -/
 
 @[expose] public section
@@ -257,5 +261,30 @@ example {s : Set ℕ} : IsPolyRealizableWithSilentOn polySize
       (n * ·) <$> (FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)) :=
   (IsPolyRealizableWithSilentOn.of_isPolyRealizableOn
     (isPolyRealizableOn_call hquery hanswer htag out_le) (hinl id id)).mapWith hmul
+
+/-! ## A call on the left summand -/
+
+/-- The answer map of the call `n` over `counter + y`: `n` plus the answer, and `0` at the silent
+answer. -/
+def answerSilent : ℕ × (counter + y.{0, 0}).Idx → ℕ
+  | (n, ⟨.inl _, direction⟩) => Nat.add n direction
+  | (_, ⟨.inr _, _⟩) => 0
+
+/-- Numbers by their value, with the silent encodings of the interface. -/
+abbrev bdCall : DynComputation.Boundary polySize (counter + y.{0, 0}) ℕ ℕ :=
+  ⟨id, id, silentPos, silentIdx⟩
+
+/-- The call `n`, answered by some `b ≤ n` and returning `n + b`, has a polynomial run with silent
+calls on every input, made on the left summand of `counter + y`. -/
+example : IsPolyRealizableWithSilentOn polySize bdCall allows Set.univ fun n =>
+    FreeM.lift (P := counter) n >>= fun direction => pure (n + direction) := by
+  refine isPolyRealizableWithSilentOn_call (bd := bdCall) (query := id) (answer := answerSilent)
+    ⟨1, 1, fun n => le_one_mul_succ_pow_one le_rfl⟩ ⟨1, 1, ?_⟩ (htagSilent _ _)
+    ⟨fun n => n + n, (isPolyBounded_size _).add (isPolyBounded_size _), ?_⟩
+  · rintro ⟨n, ⟨_ | _, direction⟩⟩
+    · exact le_one_mul_succ_pow_one (Nat.add_le_add_left (Nat.le_add_left _ _) n)
+    · exact Nat.zero_le _
+  · intro n _ direction hallows
+    exact Nat.add_le_add_left hallows n
 
 end PFunctor.DerivationTest

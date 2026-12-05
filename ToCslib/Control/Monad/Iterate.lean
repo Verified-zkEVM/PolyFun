@@ -22,6 +22,8 @@ be unfolded at its first step (`Nat.iterateM_succ_bind`).
 ## Main statements
 
 * `Nat.iterateM_succ_bind`: in a lawful monad, `n + 1` steps run one step and then `n` more.
+* `Nat.map_iterateM_of_leftInverse`: mapping the result of a loop by `h` is the loop of the step
+  conjugated by `h` and a left inverse `g` of `h`, from the image of the start under `h`.
 * `Nat.exists_iterateM_eq_val_map`: if every step from a value satisfying `p` factors through
   the subtype of `p`, then so does the whole loop. This states, without a notion of support, that
   every result of the loop satisfies `p`.
@@ -62,6 +64,18 @@ theorem iterateM_succ_bind [Monad m] [LawfulMonad m] (n : Nat) (f : α → m α)
   induction n generalizing a with
   | zero => rw [iterateM_succ, iterateM_zero, pure_bind]; exact (bind_pure (f a)).symm
   | succ n ih => rw [iterateM_succ, ih, bind_assoc]; rfl
+
+/-- Mapping the result of a loop by `h` is the loop of the step conjugated by `h` and a left inverse
+`g` of `h`, run from the image of the start. The left inverse lets each conjugated step read back
+the value that the previous step returned. -/
+theorem map_iterateM_of_leftInverse [Monad m] [LawfulMonad m] {β : Type u} {f : α → m α}
+    {g : β → α} {h : α → β} (hgh : Function.LeftInverse g h) (n : Nat) (a : α) :
+    h <$> iterateM n f a = iterateM n (fun b => h <$> f (g b)) (h a) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [iterateM_succ, iterateM_succ, ← ih, map_bind, bind_map_left]
+    simp only [hgh _]
 
 /-- If every step from a value satisfying `p` factors through the subtype of `p`, then `n` steps
 from such a value factor through it too. This states, without a notion of support, that every
