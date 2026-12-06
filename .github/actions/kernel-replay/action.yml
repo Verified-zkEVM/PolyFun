@@ -1,0 +1,41 @@
+name: Replay Lean libraries
+description: Check each built module and its imports in a fresh Lean kernel environment.
+inputs:
+  roots:
+    description: Lean umbrella module names, one per line, in the current Lake project.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Replay library environments
+      shell: bash
+      env:
+        REPLAY_ROOTS: ${{ inputs.roots }}
+      run: |
+        printf '### Kernel replay\n\n| Module | Result | Seconds |\n|---|---|---:|\n' >> "$GITHUB_STEP_SUMMARY"
+        checked=0
+        failed=0
+        while IFS= read -r root; do
+          [[ -n "$root" ]] || continue
+          if [[ ! "$root" =~ ^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$ ]]; then
+            echo "::error::Expected one Lean module name per line"
+            exit 1
+          fi
+          checked=$((checked + 1))
+          start=$SECONDS
+          echo "::group::Replay $root"
+          if lake env leanchecker --fresh "$root"; then
+            result=passed
+          else
+            result=failed
+            failed=1
+            echo "::error::Kernel replay failed for $root"
+          fi
+          echo "::endgroup::"
+          printf '| %s | %s | %s |\n' "$root" "$result" "$((SECONDS - start))" >> "$GITHUB_STEP_SUMMARY"
+        done <<< "$REPLAY_ROOTS"
+        if (( checked == 0 )); then
+          echo "::error::Supply at least one library root"
+          exit 1
+        fi
+        exit "$failed"
