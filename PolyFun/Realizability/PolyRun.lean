@@ -13,10 +13,16 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 
 A `Realization C bd` constrains each step of a machine: its initialization, its one-step readout
 and its transition are admissible in the step class `C`. It says nothing about how many steps a run
-takes or how large the hidden state grows. `PolyRun C bd allows` adds both, as functions of the
-input: every run whose answers satisfy `allows` returns within `rounds input` visible steps, and
-every state reachable on such a run has encoded size at most `space input`. Both bounds are
-polynomial in the encoded size of the input.
+takes or how large the hidden state grows. `PolyRun C bd allows dom` adds both, as functions of the
+input: from every input in `dom`, every run whose answers satisfy `allows` returns within
+`rounds input` visible steps, and every state reachable on such a run has encoded size at most
+`space input`. Both bounds are polynomial in the encoded size of the input.
+
+The set `dom` is a precondition on the input. Admissibility and the polynomial bounds concern
+every input, as does `DynComputation.Implements`, and only the two bounds on runs are asked for at
+the inputs in `dom`. A smaller set asks for less (`PolyRun.mono`), and `Set.univ` asks for them at
+every input. A bind needs its continuation only at the values that the first part can return
+(`IsPolyRealizableOn.bindWith`, in `PolyFun/Realizability/PolyRunClosure.lean`).
 
 Sizes come from `StepClass.HasSize`. The class `StepClass.IsPolySize` adds laws that tie sizes to
 the step class's structure. Admissible maps grow sizes at most polynomially. The size of a pair is
@@ -60,15 +66,16 @@ answers must always exist.
 * `PFunctor.StepClass.IsPolySize`: sizes polynomial along admissible maps, in the components of a
   pair, and for the payload of a sum or optional value in the size of the whole value.
 * `PFunctor.DynSystem.DynComputation.PolyRun`: a realization with polynomially many rounds and
-  polynomially bounded state on every allowed run.
+  polynomially bounded state on every allowed run from an input in its domain.
+* `PFunctor.DynSystem.DynComputation.PolyRun.mono`: a polynomial run on a smaller domain.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofImplements`: a polynomial run whose rounds bound
   the unit-charge cost of an implemented program.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofChargeBound`: a polynomial run whose rounds are a
   natural-number charge bound, with unit charges, on an implemented program.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofReachableBound`: a polynomial run whose space is
   the largest size of a reachable state, given a polynomial bound on those sizes.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy`: some polynomial run has a machine that
-  implements the program.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn`: some polynomial run on a domain has a
+  machine that implements the program.
 
 ## Main statements
 
@@ -92,11 +99,13 @@ answers must always exist.
   has size polynomial in the sizes of the state and the answer index.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_result_le`: a function polynomial in the size
   of a value is polynomial in the input at every value that a polynomial run returns at a
-  reachable state.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.congr`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.antitone`: polynomial realizability depends
-  on the program only through its values, and survives restricting the allowed answers.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.isRealizableBy`: a program with a
+  reachable state from an input in its domain.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.congr`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono_allows`: polynomial realizability
+  depends on the program only through its values, and survives shrinking the domain and
+  restricting the allowed answers.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.isRealizableBy`: a program with a
   polynomial run is realizable.
 -/
 
@@ -285,48 +294,63 @@ theorem Realization.exists_size_update?_le {C : StepClass.{u, v}} [C.HasProd] [C
     _ ≤ c₁ * ((c₂ + 1) * (n + 1) ^ d₂) ^ d₁ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hpair _)
     _ = c₁ * (c₂ + 1) ^ d₁ * (n + 1) ^ (d₂ * d₁) := by rw [mul_pow, ← pow_mul, mul_assoc]
 
-/-- A realization whose allowed runs take polynomially many rounds in polynomially bounded state.
+/-- A realization whose allowed runs from the inputs in `dom` take polynomially many rounds in
+polynomially bounded state.
 
 `rounds` and `space` are explicit functions of the input, so a bound computed from a program's
 cost can be recorded exactly; `rounds_poly` and `space_poly` say they are polynomial in the
-encoded size of the input. -/
+encoded size of the input. `resolves` and `space_le` hold at the inputs in `dom`, while the
+realization and the polynomial bounds concern every input. -/
 structure PolyRun (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
-    (bd : Boundary C p α β) (allows : ∀ position, p.B position → Prop)
+    (bd : Boundary C p α β) (allows : ∀ position, p.B position → Prop) (dom : Set α)
     extends Realization C bd where
-  /-- The number of visible steps within which every allowed run returns. -/
+  /-- The number of visible steps within which every allowed run from an input in `dom` returns. -/
   rounds : α → ℕ
-  /-- Every allowed run from an initial state returns within `rounds`. -/
-  resolves : ∀ input, machine.ResolvesInUnder allows (rounds input) (machine.init input)
+  /-- Every allowed run from the initial state of an input in `dom` returns within `rounds`. -/
+  resolves : ∀ input ∈ dom, machine.ResolvesInUnder allows (rounds input) (machine.init input)
   /-- The round bound is polynomial in the encoded input size. -/
   rounds_poly : StepClass.IsPolyBounded bd.input rounds
-  /-- The encoded size bound on the hidden state. -/
+  /-- The encoded size bound on the hidden state reached from an input in `dom`. -/
   space : α → ℕ
-  /-- Every state reachable by allowed answers fits the space bound. -/
-  space_le : ∀ input reached, machine.ReachableUnder allows (machine.init input) reached →
+  /-- Every state reachable by allowed answers from an input in `dom` fits the space bound. -/
+  space_le : ∀ input ∈ dom, ∀ reached, machine.ReachableUnder allows (machine.init input) reached →
     StepClass.HasSize.size state reached ≤ space input
   /-- The space bound is polynomial in the encoded input size. -/
   space_poly : StepClass.IsPolyBounded bd.input space
 
 variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
-  {bd : Boundary C p α β} {allows : ∀ position, p.B position → Prop}
+  {bd : Boundary C p α β} {allows : ∀ position, p.B position → Prop} {dom s t : Set α}
+
+/-- A polynomial run on `s` is a polynomial run on every smaller set of inputs, with the same
+realization and bounds. -/
+@[simps toRealization rounds space]
+def PolyRun.mono (R : PolyRun C bd allows s) (hts : t ⊆ s) : PolyRun C bd allows t where
+  toRealization := R.toRealization
+  rounds := R.rounds
+  resolves input hinput := R.resolves input (hts hinput)
+  rounds_poly := R.rounds_poly
+  space := R.space
+  space_le input hinput := R.space_le input (hts hinput)
+  space_poly := R.space_poly
 
 /-- The polynomial run of a realization that implements `program`, whose rounds are a polynomial
-bound on the program's calls. On every input, the unit-charge cost of `program input` over the
-allowed answers must be at most `rounds input`; that cost counts the calls on the worst allowed
+bound on the program's calls. On every input in `dom`, the unit-charge cost of `program input` over
+the allowed answers must be at most `rounds input`; that cost counts the calls on the worst allowed
 branch. The space fields are supplied directly. -/
 def PolyRun.ofImplements (realization : Realization C bd) {program : α → FreeM p β}
     (himplements : realization.machine.Implements program) (rounds : α → ℕ)
     (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
-    (cost_le : ∀ input, FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ rounds input)
+    (cost_le : ∀ input ∈ dom,
+      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ rounds input)
     (space : α → ℕ)
-    (space_le : ∀ input reached,
+    (space_le : ∀ input ∈ dom, ∀ reached,
       realization.machine.ReachableUnder allows (realization.machine.init input) reached →
         StepClass.HasSize.size realization.state reached ≤ space input)
-    (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows where
+    (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows dom where
   toRealization := realization
   rounds := rounds
-  resolves input :=
-    (himplements.resolvesInUnder_init_iff_costUnder_le allows _ input).mpr (cost_le input)
+  resolves input hinput :=
+    (himplements.resolvesInUnder_init_iff_costUnder_le allows _ input).mpr (cost_le input hinput)
   rounds_poly := rounds_poly
   space := space
   space_le := space_le
@@ -334,120 +358,130 @@ def PolyRun.ofImplements (realization : Realization C bd) {program : α → Free
 
 /-- The polynomial run of a realization that implements `program`, whose rounds are a
 natural-number charge bound with unit charges: along the allowed answers, every branch of
-`program input` makes at most `rounds input` calls. A bound on every branch, `FreeM.IsChargeBound`,
-gives this hypothesis through `FreeM.IsChargeBound.under`. The space fields are supplied directly,
-as for `PolyRun.ofImplements`. -/
+`program input` makes at most `rounds input` calls, for every input in `dom`. A bound on every
+branch, `FreeM.IsChargeBound`, gives this hypothesis through `FreeM.IsChargeBound.under`. The space
+fields are supplied directly, as for `PolyRun.ofImplements`. -/
 def PolyRun.ofChargeBound (realization : Realization C bd) {program : α → FreeM p β}
     (himplements : realization.machine.Implements program) (rounds : α → ℕ)
     (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
-    (charge_le : ∀ input, (program input).IsChargeBoundUnder (fun _ => 1) allows (rounds input))
+    (charge_le : ∀ input ∈ dom,
+      (program input).IsChargeBoundUnder (fun _ => 1) allows (rounds input))
     (space : α → ℕ)
-    (space_le : ∀ input reached,
+    (space_le : ∀ input ∈ dom, ∀ reached,
       realization.machine.ReachableUnder allows (realization.machine.init input) reached →
         StepClass.HasSize.size realization.state reached ≤ space input)
-    (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows :=
+    (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows dom :=
   PolyRun.ofImplements realization himplements rounds rounds_poly
-    (fun input => by
-      have h := (FreeM.isChargeBoundUnder_natCast_iff (R := ℕ∞)).mpr (charge_le input)
+    (fun input hinput => by
+      have h := (FreeM.isChargeBoundUnder_natCast_iff (R := ℕ∞)).mpr (charge_le input hinput)
       simp only [Nat.cast_one, Nat.cast_zero] at h
       exact FreeM.isChargeBoundUnder_iff_costUnder_le.mp h)
     space space_le space_poly
 
 /-- The polynomial run of a realization whose reachable states have polynomially bounded size.
 The hypothesis `reachable_le` gives a polynomial `bound` on the size of every state reachable by
-allowed answers from the initial state. The space of the run is the largest such size, which the
-bound makes finite. -/
+allowed answers from the initial state of an input in `dom`. The space of the run is the largest
+such size, which the bound makes finite, and zero outside `dom`. -/
 noncomputable def PolyRun.ofReachableBound (realization : Realization C bd) (rounds : α → ℕ)
-    (resolves : ∀ input,
+    (resolves : ∀ input ∈ dom,
       realization.machine.ResolvesInUnder allows (rounds input) (realization.machine.init input))
     (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
     (reachable_le : ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧
-      ∀ input reached,
+      ∀ input ∈ dom, ∀ reached,
         realization.machine.ReachableUnder allows (realization.machine.init input) reached →
           StepClass.HasSize.size realization.state reached ≤ bound input) :
-    PolyRun C bd allows where
+    PolyRun C bd allows dom where
   toRealization := realization
   rounds := rounds
   resolves := resolves
   rounds_poly := rounds_poly
-  space input := ⨆ reached : {reached //
+  space input := ⨆ reached : {reached // input ∈ dom ∧
       realization.machine.ReachableUnder allows (realization.machine.init input) reached},
     StepClass.HasSize.size realization.state reached.1
-  space_le input reached hreach := by
+  space_le input hinput reached hreach := by
     obtain ⟨bound, -, hbound⟩ := reachable_le
-    exact le_ciSup (f := fun reached : {reached //
+    exact le_ciSup (f := fun reached : {reached // input ∈ dom ∧
         realization.machine.ReachableUnder allows (realization.machine.init input) reached} =>
           StepClass.HasSize.size realization.state reached.1)
       ⟨bound input, by
         rintro _ ⟨reached, rfl⟩
-        exact hbound input reached.1 reached.2⟩
-      ⟨reached, hreach⟩
+        exact hbound input reached.2.1 reached.1 reached.2.2⟩
+      ⟨reached, hinput, hreach⟩
   space_poly := by
     obtain ⟨bound, hpoly, hbound⟩ := reachable_le
-    exact hpoly.mono fun input => ciSup_le' fun reached => hbound input reached.1 reached.2
+    exact hpoly.mono fun input => ciSup_le' fun reached =>
+      hbound input reached.2.1 reached.1 reached.2.2
 
 /-- A function polynomially bounded in the size of a result is polynomially bounded in the input
-at every value that a polynomial run returns at a reachable state. The returning state fits the
-space bound, the readout is admissible, and the payload of the left injection into `β ⊕ p.A` has
-size polynomial in the size of the injection. -/
-theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows) {g : β → ℕ}
+at every value that a polynomial run returns at a state reachable from an input in its domain. The
+returning state fits the space bound, the readout is admissible, and the payload of the left
+injection into `β ⊕ p.A` has size polynomial in the size of the injection. -/
+theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows dom) {g : β → ℕ}
     (hg : StepClass.IsPolyBounded bd.out g) :
     ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧
-      ∀ input reached value, R.machine.ReachableUnder allows (R.machine.init input) reached →
-        R.machine.view reached = Sum.inl value → g value ≤ bound input := by
+      ∀ input ∈ dom, ∀ reached value,
+        R.machine.ReachableUnder allows (R.machine.init input) reached →
+          R.machine.view reached = Sum.inl value → g value ≤ bound input := by
   obtain ⟨c₁, d₁, hhead⟩ := R.head_mem.isPolyBounded_size
   obtain ⟨c₂, d₂, hpayload⟩ := StepClass.exists_size_le_size_inl bd.out bd.pos
   obtain ⟨bound, hbound, hle⟩ := hg.exists_le_of_size_le
     ((R.space_poly.mul_succ_pow c₁ d₁).mul_succ_pow c₂ d₂)
-  refine ⟨bound, hbound, fun input reached value hreach hview => hle input value ?_⟩
+  refine ⟨bound, hbound, fun input hinput reached value hreach hview => hle input value ?_⟩
   refine (hpayload value).trans ?_
   have hsize : StepClass.HasSize.size bd.head (R.machine.head reached) ≤
       c₁ * (StepClass.HasSize.size R.state reached + 1) ^ d₁ := hhead reached
   rw [head_eq_inl_of_view R.machine hview] at hsize
   gcongr
-  exact hsize.trans (by gcongr; exact R.space_le input reached hreach)
+  exact hsize.trans (by gcongr; exact R.space_le input hinput reached hreach)
 
 /-! ## Polynomial realizability -/
 
-/-- `program` has a polynomial run: some `PolyRun C bd allows` has a machine that implements it.
-This is `IsRealizableBy` with the bounds of a polynomial run on the rounds and on the state, over
-the answers that `allows` admits. The closure rules in `PolyFun/Realizability/PolyRunClosure.lean`
-and the loop files derive it along the binds, calls, branches and loops of a program. -/
-def IsPolyRealizableBy (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
-    (bd : Boundary C p α β) (allows : ∀ position, p.B position → Prop)
+/-- `program` has a polynomial run on `dom`: some `PolyRun C bd allows dom` has a machine that
+implements it. This is `IsRealizableBy` with the bounds of a polynomial run on the rounds and on
+the state, over the answers that `allows` admits, from the inputs in `dom`. The machine implements
+the program on every input. The closure rules in `PolyFun/Realizability/PolyRunClosure.lean` and
+the loop files derive it along the binds, calls, branches and loops of a program. -/
+def IsPolyRealizableOn (C : StepClass.{u, v}) [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
+    (bd : Boundary C p α β) (allows : ∀ position, p.B position → Prop) (dom : Set α)
     (program : α → FreeM p β) : Prop :=
-  ∃ R : PolyRun C bd allows, R.machine.Implements program
+  ∃ R : PolyRun C bd allows dom, R.machine.Implements program
 
-namespace IsPolyRealizableBy
+namespace IsPolyRealizableOn
 
 variable {program program' : α → FreeM p β}
 
 /-- Polynomial realizability depends on the program family only through its values. -/
-theorem congr (h : IsPolyRealizableBy C bd allows program)
+theorem congr (h : IsPolyRealizableOn C bd allows dom program)
     (hprog : ∀ input, program input = program' input) :
-    IsPolyRealizableBy C bd allows program' := by
+    IsPolyRealizableOn C bd allows dom program' := by
   obtain ⟨R, hR⟩ := h
   exact ⟨R, fun input => (hprog input) ▸ hR input⟩
 
 /-- A program with a polynomial run is realizable. -/
-theorem isRealizableBy (h : IsPolyRealizableBy C bd allows program) :
+theorem isRealizableBy (h : IsPolyRealizableOn C bd allows dom program) :
     IsRealizableBy C bd program := by
   obtain ⟨R, hR⟩ := h
   exact ⟨R.toRealization, hR⟩
 
+/-- A polynomial run on `s` is one on every smaller set of inputs, `PolyRun.mono`. -/
+theorem mono (h : IsPolyRealizableOn C bd allows s program) (hts : t ⊆ s) :
+    IsPolyRealizableOn C bd allows t program := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨R.mono hts, hR⟩
+
 /-- A polynomial run covers fewer allowed answers: it returns within the same rounds, and the
 states that fewer answers reach fit the same space bound. -/
-theorem antitone {allows' : ∀ position, p.B position → Prop}
-    (h : IsPolyRealizableBy C bd allows program)
+theorem mono_allows {allows' : ∀ position, p.B position → Prop}
+    (h : IsPolyRealizableOn C bd allows dom program)
     (hallows : ∀ position direction, allows' position direction → allows position direction) :
-    IsPolyRealizableBy C bd allows' program := by
+    IsPolyRealizableOn C bd allows' dom program := by
   obtain ⟨R, hR⟩ := h
   exact ⟨{ R with
-    resolves := fun input => (R.resolves input).mono_allows hallows
-    space_le := fun input reached hreach =>
-      R.space_le input reached (hreach.mono_allows hallows) }, hR⟩
+    resolves := fun input hinput => (R.resolves input hinput).mono_allows hallows
+    space_le := fun input hinput reached hreach =>
+      R.space_le input hinput reached (hreach.mono_allows hallows) }, hR⟩
 
-end IsPolyRealizableBy
+end IsPolyRealizableOn
 
 end DynSystem.DynComputation
 
