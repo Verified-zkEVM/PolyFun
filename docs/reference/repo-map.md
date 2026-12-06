@@ -183,6 +183,10 @@ bounded prefix of each reply. `Realizability/Adequacy/OracleDerivation` gives th
 derivations over any interface, relabelled along a lens into the word oracle that reads a bounded
 prefix of each reply. `Realizability/Adequacy/OracleCodec` builds that lens from a cslib-frontier
 codec, so a typed program derived over its own interface is strict oracle PPT once lowered to words.
+`Realizability/Adequacy/OracleClock` gives the clocked oracle interface, whose calls carry their
+reply budget, and its lenses into the word oracle. `Realizability/Adequacy/OracleConverse` derives
+the clocked loop of an oracle PPT machine over it, so every oracle PPT program has the law of a
+derivation.
 `IPFunctor/Scoped/PolyTime` uses this instance for local
 computations denoted by typed terms. `ToCslibFrontier/` stages additions to cslib-frontier at the
 paths they would have there, and imports only cslib-frontier, CSLib and Mathlib.

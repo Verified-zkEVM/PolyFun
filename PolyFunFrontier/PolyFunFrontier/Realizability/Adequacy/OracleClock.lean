@@ -32,6 +32,12 @@ for (`PolyRun.exists_wordRun_mapLens`): it is admissible from the clocked bounda
 standard word boundary, it pulls back only the answers that `clockAllows` admits, it reads at most
 the budget of each reply, and every position becomes a fair bit or a call.
 
+`coinCallLens` relabels a clocked program into the word oracle with one more operation, `none`,
+and makes each coin the request `(none, [])`, so the relabelled program draws no coins of its own.
+It has the same four properties. Against `coinOracle oracle`, which answers `none` with a fair bit
+and every other request as `oracle`, the relabelled program runs as the program relabelled along
+`clockLens` runs against `oracle` (`runWith_coinOracle_mapLens_coinCallLens`).
+
 ## Main definitions
 
 * `PFunctor.clockedOracle`: fair coins, and calls that name the number of reply bits they read.
@@ -40,6 +46,9 @@ the budget of each reply, and every position becomes a fair bit or a call.
 * `PFunctor.DynSystem.DynComputation.clockBoundary`: the standard boundary of the clocked
   interface.
 * `PFunctor.DynSystem.DynComputation.clockLens`: the lens into the word oracle.
+* `PFunctor.DynSystem.DynComputation.coinCallLens`: the lens into the word oracle with an operation
+  `none` that answers coins, and `PFunctor.DynSystem.DynComputation.coinOracle`, which answers
+  `none` with a fair bit.
 
 ## Main statements
 
@@ -50,6 +59,9 @@ the budget of each reply, and every position becomes a fair bit or a call.
 * `PFunctor.DynSystem.DynComputation.mapLens_lift_coin`,
   `PFunctor.DynSystem.DynComputation.mapLens_lift_call`: the relabelled coin and call are
   cslib-frontier's fair bit and cut query.
+* `PFunctor.DynSystem.DynComputation.coinCallLens_isAdmissible`,
+  `PFunctor.DynSystem.DynComputation.callsIn_mapLens_coinCallLens`,
+  `PFunctor.DynSystem.DynComputation.runWith_coinOracle_mapLens_coinCallLens`: coins as requests.
 -/
 
 @[expose] public section
@@ -211,6 +223,108 @@ theorem mapLens_lift_call (call : (Operation × List Bool) × ℕ) :
 
 end Lens
 
+/-! ## Coins as requests -/
+
+section CoinRequests
+
+/-- The bit a coin reads from the reply to its request: the first bit, and `false` for the empty
+reply. -/
+def coinOfReply (reply : List Bool) : Bool :=
+  reply.headD false
+
+/-- The lens from the clocked interface into the word oracle with one more operation, `none`,
+which answers coins. A coin becomes the request `(none, [])` and reads the first bit of its reply.
+A call becomes its request under `some`, and the reply comes back cut to the call's budget. -/
+def coinCallLens : Lens (clockedOracle Operation) (wordOracle (Option Operation)) :=
+  Sum.elim (fun _ => Sum.inr (none, [])) (fun call => Sum.inr (some call.1.1, call.1.2)) ⇆ fun
+    | Sum.inl _ => coinOfReply
+    | Sum.inr call => fun reply : List Bool => reply.take call.2
+
+@[simp] theorem coinCallLens_toFunA_inl (u : Unit) :
+    (coinCallLens (Operation := Operation)).toFunA (Sum.inl u) = Sum.inr (none, []) := rfl
+
+@[simp] theorem coinCallLens_toFunA_inr (call : (Operation × List Bool) × ℕ) :
+    (coinCallLens (Operation := Operation)).toFunA (Sum.inr call) =
+      Sum.inr (some call.1.1, call.1.2) := rfl
+
+/-- Every position of the clocked interface becomes a request. -/
+theorem coinCallLens_mem_fairPositions (position : (clockedOracle Operation).A) :
+    (coinCallLens (Operation := Operation)).toFunA position ∈ fairPositions := by
+  rcases position with _ | call <;> intro n hn <;> cases hn
+
+/-- Every program over the clocked interface draws only fair bits once relabelled along
+`coinCallLens`, since it draws none. -/
+theorem callsIn_coinCallLens_fairPositions {γ : Type} (x : FreeM (clockedOracle Operation) γ) :
+    x.CallsIn ((coinCallLens (Operation := Operation)).toFunA ⁻¹' fairPositions) :=
+  (FreeM.callsIn_iff_forall_mayCall x).2 fun position _ => coinCallLens_mem_fairPositions position
+
+/-- A program relabelled along `coinCallLens` draws no coins: each of its calls is a request. -/
+theorem callsIn_mapLens_coinCallLens {γ : Type} (x : FreeM (clockedOracle Operation) γ) :
+    (x.mapLens coinCallLens).CallsIn (Set.range Sum.inr) := by
+  induction x using FreeM.rec with
+  | pure _ => trivial
+  | liftBind position rest ih =>
+      refine ⟨?_, fun direction => ih _⟩
+      rcases position with _ | call
+      · exact ⟨_, rfl⟩
+      · exact ⟨_, rfl⟩
+
+/-- A reply pulled back along `coinCallLens` is allowed. -/
+theorem clockAllows_coinCallLens (position : (clockedOracle Operation).A)
+    (direction : (wordOracle (Option Operation)).B
+      ((coinCallLens (Operation := Operation)).toFunA position)) :
+    clockAllows position ((coinCallLens (Operation := Operation)).toFunB position direction) := by
+  rcases position with _ | call
+  · trivial
+  · exact List.length_take_le _ _
+
+/-- `coinCallLens` reads one bit of the reply to a coin and at most the budget of the reply to a
+call. -/
+theorem coinCallLens_readsReplyPrefix :
+    (coinCallLens (Operation := Operation)).ReadsReplyPrefix
+      fun position => position.elim (fun _ => 1) Prod.snd := by
+  rintro (_ | call') call h reply
+  · cases h
+    cases reply <;> rfl
+  · cases h
+    exact (List.take_take ..).trans (congrArg (reply.take ·) (min_self _)) |>.symm
+
+/-- The oracle for the word oracle with the operation `none` added: it answers `none` with one
+fair bit, drawn as cslib-frontier draws a coin, and every other request as `oracle`. -/
+noncomputable def coinOracle {State : Type}
+    (oracle : Operation × List Bool → StateT State PMF (List Bool)) :
+    Option Operation × List Bool → StateT State PMF (List Bool)
+  | (none, _) => fun s =>
+      (ProbComp.unifOracle (Fintype.card Bool - 1)).map fun i => ([coinBit i], s)
+  | (some operation, request) => oracle (operation, request)
+
+/-- Against `coinOracle oracle`, a clocked program relabelled along `coinCallLens` runs as it runs
+against `oracle` relabelled along `clockLens`. -/
+theorem runWith_coinOracle_mapLens_coinCallLens {State γ : Type}
+    (oracle : Operation × List Bool → StateT State PMF (List Bool))
+    (x : FreeM (clockedOracle Operation) γ) (s : State) :
+    ProbOracleComp.runWith (coinOracle oracle) (x.mapLens coinCallLens) s =
+      ProbOracleComp.runWith oracle (x.mapLens clockLens) s := by
+  induction x generalizing s with
+  | pure _ => rfl
+  | lift_bind position rest ih =>
+      rcases position with ⟨⟩ | call
+      · change ((ProbComp.unifOracle (Fintype.card Bool - 1)).map fun i => ([coinBit i], s)).bind
+            (fun result => ProbOracleComp.runWith (coinOracle oracle)
+              ((rest (coinOfReply result.1)).mapLens coinCallLens) result.2) =
+          ((ProbComp.unifOracle (Fintype.card Bool - 1)).map (·, s)).bind
+            (fun result => ProbOracleComp.runWith oracle
+              ((rest (coinBit result.1)).mapLens clockLens) result.2)
+        rw [PMF.bind_map, PMF.bind_map]
+        exact congrArg _ (funext fun i => ih _ s)
+      · change (oracle call.1 s).bind (fun result => ProbOracleComp.runWith (coinOracle oracle)
+              ((rest (result.1.take call.2)).mapLens coinCallLens) result.2) =
+          (oracle call.1 s).bind (fun result => ProbOracleComp.runWith oracle
+              ((rest (result.1.take call.2)).mapLens clockLens) result.2)
+        exact congrArg _ (funext fun result => ih _ _)
+
+end CoinRequests
+
 /-! ## Admissibility at the standard boundaries -/
 
 section Admissible
@@ -314,6 +428,93 @@ theorem clockLens_isAdmissible (operation : Operation ↪ List Bool) (input : α
       encOption (clockIndexWordEncoding operation) (clockPullFlat (x.1, wordIndex x.2))
     rw [← map_clockIndex_pullHeadIdx_clockLens]
     cases (clockLens (Operation := Operation)).pullHeadIdx β x <;> rfl
+
+/-- The pullback of `coinCallLens` on a readout and an index read through `wordIndex`: the reply
+to `(none, [])` at a coin pulls back to its first bit, and a reply to the request of a call pulls
+back cut to the call's budget. -/
+def coinCallPullFlat :
+    (β ⊕ (Unit ⊕ ((Operation × List Bool) × ℕ))) ×
+        ((ℕ × ℕ) ⊕ ((Option Operation × List Bool) × List Bool)) →
+      Option (Bool ⊕ (((Operation × List Bool) × ℕ) × List Bool)) := fun x =>
+  x.1.elim (fun _ => none) fun position => x.2.elim (fun _ => none) fun reply => position.elim
+    (fun _ => if reply.1 = (none, []) then some (Sum.inl (coinOfReply reply.2)) else none)
+    (fun call => if reply.1 = (some call.1.1, call.1.2) then
+      some (Sum.inr (call, reply.2.take call.2)) else none)
+
+/-- The pullback of `coinCallLens`, read through `clockIndex` and `wordIndex`, is
+`coinCallPullFlat`. -/
+theorem map_clockIndex_pullHeadIdx_coinCallLens
+    (x : (β ⊕ (clockedOracle Operation).A) × (wordOracle (Option Operation)).Idx) :
+    ((coinCallLens (Operation := Operation)).pullHeadIdx β x).map clockIndex =
+      coinCallPullFlat (x.1, wordIndex x.2) := by
+  obtain ⟨head, ⟨position, direction⟩⟩ := x
+  rcases head with value | u | call
+  · rfl
+  · rcases position with n | request
+    · simp [Lens.pullHeadIdx, coinCallPullFlat]
+      rfl
+    · by_cases h : request = (none, [])
+      · subst h
+        simp only [Lens.pullHeadIdx, Sum.elim_inr, coinCallLens_toFunA_inl, ↓reduceDIte,
+          coinCallPullFlat]
+        change some (Sum.inl (coinOfReply direction)) =
+          if ((none, []) : Option Operation × List Bool) = (none, []) then
+            some (Sum.inl (coinOfReply direction)) else none
+        simp
+      · simp only [Lens.pullHeadIdx, Sum.elim_inr, coinCallLens_toFunA_inl, Sum.inr.injEq, h,
+          ↓reduceDIte, Option.map_none, coinCallPullFlat]
+        change none = if request = (none, []) then
+          some (Sum.inl (coinOfReply direction)) else none
+        simp [h]
+  · rcases position with n | request
+    · simp [Lens.pullHeadIdx, coinCallPullFlat]
+      rfl
+    · by_cases h : request = (some call.1.1, call.1.2)
+      · subst h
+        simp only [Lens.pullHeadIdx, Sum.elim_inr, coinCallLens_toFunA_inr, ↓reduceDIte,
+          coinCallPullFlat]
+        change some (Sum.inr (call, (direction : List Bool).take call.2)) =
+          if ((some call.1.1, call.1.2) : Option Operation × List Bool) =
+              (some call.1.1, call.1.2) then
+            some (Sum.inr (call, (direction : List Bool).take call.2)) else none
+        simp
+      · simp only [Lens.pullHeadIdx, Sum.elim_inr, coinCallLens_toFunA_inr, Sum.inr.injEq, h,
+          ↓reduceDIte, Option.map_none, coinCallPullFlat]
+        change none = if request = (some call.1.1, call.1.2) then
+          some (Sum.inr (call, (direction : List Bool).take call.2)) else none
+        simp [h]
+
+/-- `coinCallLens` is admissible from the clocked boundary into the standard word boundary with
+the operation `none` added. -/
+theorem coinCallLens_isAdmissible (operation : Operation ↪ List Bool) (input : α ↪ List Bool)
+    (out : β ↪ List Bool) :
+    (coinCallLens (Operation := Operation)).IsAdmissible multiTapePolyTime
+      (clockBoundary operation input out) (wordBoundary (encOption operation) input out).pos
+      (wordBoundary (encOption operation) input out).idx where
+  onPos := by
+    change ComputableInPolyTime
+      (Sum.elim (fun _ => (Sum.inr (none, []) : ℕ ⊕ (Option Operation × List Bool)))
+        fun call => Sum.inr (some call.1.1, call.1.2))
+      (clockPosEncoding operation) (encSum encUnary (encPair (encOption operation) encBits))
+    polytime
+  onPull := by
+    have hcoin : ComputableInPolyTime coinOfReply encBits encBool :=
+      ComputableInPolyTime.headD false
+    have hflat : ComputableInPolyTime (coinCallPullFlat (β := β) (Operation := Operation))
+        (encPair (encSum out (clockPosEncoding operation))
+          (wordIndexWordEncoding (encOption operation)))
+        (encOption (clockIndexWordEncoding operation)) := by
+      unfold coinCallPullFlat
+      polytime
+    have hdecode : ComputableInPolyTime (wordIndex (Operation := Option Operation))
+        (wordIndexEncoding (encOption operation)) (wordIndexWordEncoding (encOption operation)) :=
+      .of_eq fun _ => rfl
+    refine (hflat.comp ((ComputableInPolyTime.fst _ _).prod
+      (hdecode.comp (ComputableInPolyTime.snd _ _)))).of_enc_eq fun x => ?_
+    change encOption (clockIndexEncoding operation) ((coinCallLens).pullHeadIdx β x) =
+      encOption (clockIndexWordEncoding operation) (coinCallPullFlat (x.1, wordIndex x.2))
+    rw [← map_clockIndex_pullHeadIdx_coinCallLens]
+    cases (coinCallLens (Operation := Operation)).pullHeadIdx β x <;> rfl
 
 end Admissible
 

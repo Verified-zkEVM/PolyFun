@@ -54,6 +54,10 @@ is derived by the counted loop rule with that bound as its invariant.
 * `PFunctor.DynSystem.DynComputation.exists_clockedDerivation_of_isOraclePPTOn`: **the converse
   of oracle adequacy.** Every oracle PPT program has the interaction law of a program derived over
   the clocked interface and relabelled along `clockLens`.
+* `PFunctor.DynSystem.DynComputation.exists_polyRun_of_isOraclePPTOn`: the converse at runs, with
+  the premises of `PolyRun.isOraclePPTOn`.
+* `PFunctor.DynSystem.DynComputation.exists_coinRequests_of_isOraclePPTOn`: an oracle PPT
+  representative with the same law that asks the operation `none` for its coins.
 -/
 
 @[expose] public section
@@ -522,6 +526,61 @@ theorem exists_clockedDerivation_of_isOraclePPTOn (operation : Operation ↪ Lis
   refine ⟨fun a => clockRun machine (c * ((input a).length + 1) ^ d) (input a),
     isPolyRealizableWithSilentOn_clockRun machine operation hfuel, fun a State oracle s => ?_⟩
   rw [mapLens_clockRun, hlaw]
+
+/-- **The converse of oracle adequacy, at runs.** Every oracle PPT program has the interaction law
+of a program implemented by a polynomial run at the standard word boundary with the premises of
+`PolyRun.isOraclePPTOn`: the run draws fair bits, reads a prefix of each reply bounded by a
+polynomial-time limit, and covers every reply. -/
+theorem exists_polyRun_of_isOraclePPTOn (operation : Operation ↪ List Bool)
+    (h : IsOraclePPTOn input output program) :
+    ∃ (run : PolyRun multiTapePolyTime (wordBoundary operation input encBits)
+        (fun _ _ => True) Set.univ) (limit : α → ℕ)
+        (program' : α → WordOracleComp Operation (List Bool)),
+      run.UsesFairCoins ∧ ComputableInPolyTime limit input encUnary ∧
+        run.ReadsReplyPrefix limit ∧ run.machine.Implements program' ∧
+        ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
+          ProbOracleComp.runWith oracle (program' a) s =
+            ProbOracleComp.runWith oracle (output <$> program a) s := by
+  obtain ⟨derived, hderived, hlaw⟩ := exists_clockedDerivation_of_isOraclePPTOn operation h
+  have hcap : ComputableInPolyTime
+      (fun position : (clockedOracle Operation).A => position.elim (fun _ => 0) Prod.snd)
+      (clockPosEncoding operation) encUnary := by
+    polytime
+  obtain ⟨run, limit, program', hcoins, hlimit, hprefix, himplements, hlaw'⟩ :=
+    hderived.exists_wordRun_mapLens (clockLens_isAdmissible operation input encBits)
+      clockAllows_clockLens clockLens_readsReplyPrefix hcap
+      fun a => callsIn_clockLens_fairPositions _
+  exact ⟨run, limit, program', hcoins, hlimit, hprefix, himplements,
+    fun a State oracle s => (hlaw' a State oracle s).trans (hlaw a State oracle s)⟩
+
+/-- **An oracle PPT representative whose coins are requests.** Every oracle PPT program has the
+interaction law of an oracle PPT program over the word oracle with the operation `none` added that
+draws no coins of its own: where the program draws a coin, the representative asks `none`. Against
+`coinOracle oracle`, which answers `none` with a fair bit, it runs as `output <$> program` runs
+against `oracle`.
+
+The class is not closed under turning coins into requests, since a program may draw and discard
+more coins than a polynomial machine can ask for; the representative is the clocked interpreter
+of the program's certificate, whose coins are the machine's. -/
+theorem exists_coinRequests_of_isOraclePPTOn (operation : Operation ↪ List Bool)
+    (h : IsOraclePPTOn input output program) :
+    ∃ program' : α → WordOracleComp (Option Operation) (List Bool),
+      IsOraclePPTOn input encBits program' ∧ (∀ a, (program' a).CallsIn (Set.range Sum.inr)) ∧
+        ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
+          ProbOracleComp.runWith (coinOracle oracle) (program' a) s =
+            ProbOracleComp.runWith oracle (output <$> program a) s := by
+  have : Finite Operation := h.1
+  obtain ⟨derived, hderived, hlaw⟩ := exists_clockedDerivation_of_isOraclePPTOn operation h
+  have hcap : ComputableInPolyTime
+      (fun position : (clockedOracle Operation).A => position.elim (fun _ => 1) Prod.snd)
+      (clockPosEncoding operation) encUnary := by
+    polytime
+  refine ⟨fun a => (derived a).mapLens coinCallLens,
+    hderived.isOraclePPTOn_mapLens (operation := encOption operation)
+      (coinCallLens_isAdmissible operation input encBits) clockAllows_coinCallLens
+      coinCallLens_readsReplyPrefix hcap fun a => callsIn_coinCallLens_fairPositions _,
+    fun a => callsIn_mapLens_coinCallLens _, fun a State oracle s => ?_⟩
+  rw [runWith_coinOracle_mapLens_coinCallLens, hlaw]
 
 end Converse
 
