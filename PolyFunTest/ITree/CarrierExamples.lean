@@ -5,12 +5,12 @@ Authors: Quang Dao
 -/
 module
 
-public import PolyFun.ITree.Basic
+public import PolyFun.ITree.ResumptionWithTau
 
 /-!
 # Operation-first ITree carrier canaries
 
-Concrete layers and coalgebras pin the raw `F + C α + X` representation to the
+Concrete layers and coalgebras pin the raw `(F + y) + C α` representation to the
 ergonomic pure/step/query view. Boolean query children are deliberately
 distinct so a summand or continuation swap is observable.
 -/
@@ -29,6 +29,13 @@ def stepLayer : (ITree.ViewPoly coinP Nat).Obj Nat :=
 
 def queryLayer : (ITree.ViewPoly coinP Nat).Obj Nat :=
   ⟨.query PUnit.unit, fun answer => if answer then 13 else 17⟩
+
+example (t : ITree coinP Nat) : ITree.equivResumptionWithTau t = t.toM := rfl
+
+example (t : ITree coinP Nat) : ITree.ofResumptionWithTau (ITree.toResumptionWithTau t) = t := rfl
+
+example (t : ITree coinP Nat) (k : Nat → ITree coinP Bool) :
+    (ITree.bind t k).toM = PFunctor.Resumption.bind t.toM (fun a => (k a).toM) := rfl
 
 /-- Pack/unpack preserves each computational constructor. -/
 example : ITree.unpack (ITree.pack pureLayer) = pureLayer := by simp
