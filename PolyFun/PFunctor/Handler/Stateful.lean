@@ -11,15 +11,16 @@ public import PolyFun.PFunctor.Handler.Free
 /-!
 # Running stateful monadic handlers
 
-A stateful handler `PFunctor.Handler.Stateful m S q`, defined in `PolyFun/PFunctor/Handler.lean`,
-is an effectful Mealy interface for a polynomial functor `q`. Each query reads a state `S`,
-performs effects in `m`, and returns both a dependent answer and the next state. It is an
-abbreviation for `Handler (StateT S m) q`, not a second machine representation.
+`PFunctor.Handler.Stateful m S q` abbreviates `Handler (StateT S m) q`. At a query
+`a : q.A`, the handler takes the current state and produces an `m (q.B a × S)`. Returning
+the pair in one computation keeps each answer with its own successor state. For example, a
+handler in `Option` can fail before producing either, and a branching handler can give each
+possible answer a different successor.
 
-This file runs `FreeM q` programs through a stateful handler from an initial state, and
-reindexes a stateful handler along a free handler. Reindexing composes a free implementation of
-each query with an arbitrary effectful stateful handler, and `run_reindex` is the matching fusion
-law.
+`h.run x s` threads the state through the requests actually made by `x`. To run a program
+over another interface, `reindex` accepts an implementation of each source request as a free
+program of target requests. Those requests share the same handler state. The last state of
+one implementation becomes the initial state for the next (`run_reindex`).
 
 ## Main definitions
 
@@ -71,9 +72,9 @@ state. -/
 def lift (h : Handler m P) : Stateful m S P where
   toFun query := StateT.lift (h query)
 
-/-- Interpret a free program through a stateful handler from an explicit
-initial state. The result is a computation in `m` that returns the program's value and the final
-state. -/
+/-- Interpret a free program from `state`, returning its value and final handler state in `m`.
+At each request the answer selects the continuation and its paired state is passed to that
+continuation (`run_liftBind`). -/
 def run (h : Stateful m S P) {α : Type u}
     (program : FreeM P α) (state : S) : m (α × S) :=
   (program.liftM h).run state

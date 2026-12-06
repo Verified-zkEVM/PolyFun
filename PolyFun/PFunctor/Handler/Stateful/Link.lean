@@ -18,13 +18,17 @@ proofs [HARM+23].
 
 * `link outer inner` composes sequentially. Each request of `outer` produces a program over
   `M`, which `inner : Stateful m T M` then runs in any monad `m`. The combined state is
-  `S × T`, with the outer state first. For stateless handlers this is `Handler.comp` in
-  diagrammatic order.
+  `S × T`, with the outer state first. The client issues one outer request at a time.
+  Its implementation can issue zero, one or several inner requests, threading `T` through
+  those requests. The linked handler carries both final states to the next client request.
+  In the stateless case the corresponding free-handler composite is `inner.comp outer`.
 * `sumMap f g` composes in parallel over disjoint interfaces. It answers `E₁ + E₂` by
   routing each request to `f` or `g`, relabelling the imports into `I₁ + I₂` with
-  `mapLens`, on a product state.
-* `stateCongr e` transports a handler along an equivalence of states. Composition laws hold
-  up to the canonical reassociation of product states.
+  `mapLens`, on a product state. The client determines the order of requests. The unselected
+  package keeps its private state.
+* `stateCongr e` changes state coordinates. To run in the new coordinates, convert the starting
+  state with `e.symm` and map `e` over the final state (`run_stateCongr`). This gives the
+  precise comparison when two expressions for a linked package group their states differently.
 
 The laws are:
 * associativity of `link`, up to `Equiv.prodAssoc` (`link_assoc`);
@@ -46,6 +50,8 @@ The laws are:
 
 ## Main statements
 
+* `PFunctor.Handler.Stateful.run_stateCongr`: running in transported state coordinates runs the
+  original handler from the converted initial state.
 * `PFunctor.Handler.Stateful.run_link`: running a program through a linked package runs it
   through the outer package, then runs the resulting program through the inner one.
 * `PFunctor.Handler.Stateful.link_assoc`: linking is associative up to reassociation of states.
@@ -76,7 +82,8 @@ variable {I₁ : PFunctor.{uI₁, u}} {I₂ : PFunctor.{uI₂, u}}
 
 /-! ### Transport along state equivalences -/
 
-/-- Transport a stateful handler along an equivalence of states. -/
+/-- Express the handler's state in the coordinates of `T`. Each step accepts `t : T`, runs from
+`e.symm t`, and applies `e` to the successor state alongside the original answer. -/
 def stateCongr [Functor m] (e : S ≃ T) (h : Stateful m S E) : Stateful m T E where
   toFun a := StateT.mk fun t => Prod.map _root_.id e <$> (h a).run (e.symm t)
 
@@ -84,6 +91,14 @@ def stateCongr [Functor m] (e : S ≃ T) (h : Stateful m S E) : Stateful m T E w
 next state along `e`. -/
 @[simp] theorem stateCongr_apply_run [Functor m] (e : S ≃ T) (h : Stateful m S E) (a : E.A)
     (t : T) : (stateCongr e h a).run t = Prod.map _root_.id e <$> (h a).run (e.symm t) := rfl
+
+/-- Run a handler in equivalent state coordinates by converting the initial state back with
+`e.symm` and the final state forward with `e`. Answers and effects are preserved. -/
+theorem run_stateCongr [Monad m] [LawfulMonad m] (e : S ≃ T) (h : Stateful m S E)
+    {α : Type u} (x : FreeM E α) (t : T) :
+    (stateCongr e h).run x t = Prod.map _root_.id e <$> h.run x (e.symm t) := by
+  simpa using (run_map_eq_of_apply_map_eq h (stateCongr e h) e
+    (fun a s => by simp) x (e.symm t)).symm
 
 /-- Running a program whose results are mapped runs the program and maps the result. -/
 theorem run_map [Monad m] [LawfulMonad m] (h : Stateful m S E) {α β : Type u} (f : α → β)
@@ -128,7 +143,8 @@ theorem run_link [Monad m] [LawfulMonad m] (outer : Stateful (FreeM M) S E)
   rw [← run_mapBase]
   rfl
 
-/-- Linking is associative, up to the reassociation of the product state. -/
+/-- Both associations interpret the same three packages in order. Their states are
+`(S × T) × U` and `S × (T × U)`, identified by the associativity equivalence. -/
 theorem link_assoc [Monad m] [LawfulMonad m] (a : Stateful (FreeM M) S E)
     (b : Stateful (FreeM I) T M) (c : Stateful m U I) :
     (a.link b).link c = stateCongr (_root_.Equiv.prodAssoc S T U).symm (a.link (b.link c)) := by
