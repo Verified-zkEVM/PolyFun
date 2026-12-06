@@ -21,11 +21,13 @@ Default checks:
   - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/check-imports.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
+  - uv run --no-project --python 3.12 python ./scripts/check-comment-fences.py
 
 Optional checks:
   --lint    Run environment and text-style linters over production, tutorials, and case studies
   --test    Build regressions, run CLI/filesystem tests, and build both separate consumers
-  --axioms  Test axiomsweep, then enforce the zero axiom/sorry-debt gate
+  --axioms  Test and enforce the whole-library sweeps: zero axiom/sorry debt and the
+            load-time-enumeration baseline
 EOF
 }
 
@@ -75,6 +77,11 @@ echo "# Checking docs integrity"
 uv run --no-project --python 3.12 python ./scripts/test-docs-integrity.py
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 
+echo ""
+echo "# Checking comment fences"
+./scripts/test-comment-fences.sh
+uv run --no-project --python 3.12 python ./scripts/check-comment-fences.py
+
 if (( run_lint )); then
   echo ""
   echo "# Running environment linters (runLinter, one process per lintDriverArgs root)"
@@ -114,9 +121,32 @@ fi
 
 if (( run_axioms )); then
   echo ""
-  echo "# Building axiom sweep roots"
+  echo "# Building whole-library sweep roots"
   lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain \
-    PolyFunTest.IPFunctor.Scoped.Import.Toy PolyFunTest.IPFunctor.Scoped.Import.ToyImport --wfail
+    PolyFunTest.IPFunctor.Scoped.Import.Toy PolyFunTest.IPFunctor.Scoped.Import.ToyImport \
+    polyfun-initsweep --wfail
+
+  # The axiom sweep and the init sweep account for the same tree, so they share one root list.
+  SWEEP_ROOTS=(
+    --root PolyFun --root ToCslib --root ComplexityBackends
+    --root Examples.Tutorials.Requests --root Examples.Tutorials.Machines
+    --root Examples.Tutorials.IndexedPrograms --root Examples.Tutorials.InteractionTrees
+    --root Examples.Tutorials.ParallelReports --root Examples.Tutorials.VersionedRequests
+    --root Examples.Tutorials.UpdatePolicies --root Examples.Tutorials.LazyRandomOracle
+    --root Examples.Tutorials.ReviewableWorkflows --root Examples.Tutorials.FairWorkQueues
+    --root Examples.Tutorials.BoundedController --root Examples.Tutorials.LazyLanguages
+    --root Examples.Tutorials.SequentialGames
+    --root Examples.Tutorials.ScopedPrograms --root Examples.Tutorials.ScopedEffects
+    --root Examples.Tutorials.ScopedExecution --root Examples.Tutorials.ScopedFamily
+    --root Examples.Tutorials.ScopedDomains
+    --root Examples.Tutorials.ScopedVectors
+    --root Examples.Tutorials.TreeTensorTraversal --root Examples.Tutorials.TreeTensorScatter
+    --root Examples.Tutorials.TreeTensorReshape --root Examples.Tutorials.TreeTensorEuclidean
+    --root Examples.IO.Console --root Examples.IO.Storage --root Examples.Parliament
+    --root PolyFunTest.IPFunctor.Scoped.Import.Toy
+    --root PolyFunTest.IPFunctor.Scoped.Import.ToyImport
+    --root PolyFunParliamentMain
+  )
 
   echo ""
   echo "# Testing the axiom sweep tool"
@@ -124,23 +154,15 @@ if (( run_axioms )); then
 
   echo ""
   echo "# Enforcing zero axiom/sorry debt"
-  lake exe polyfun-axiomsweep --root PolyFun --root ToCslib --root ComplexityBackends \
-    --root Examples.Tutorials.Requests --root Examples.Tutorials.Machines \
-    --root Examples.Tutorials.IndexedPrograms --root Examples.Tutorials.InteractionTrees \
-    --root Examples.Tutorials.ParallelReports --root Examples.Tutorials.VersionedRequests \
-    --root Examples.Tutorials.UpdatePolicies --root Examples.Tutorials.LazyRandomOracle \
-    --root Examples.Tutorials.ReviewableWorkflows --root Examples.Tutorials.FairWorkQueues \
-    --root Examples.Tutorials.BoundedController --root Examples.Tutorials.LazyLanguages --root Examples.Tutorials.SequentialGames \
-    --root Examples.Tutorials.ScopedPrograms --root Examples.Tutorials.ScopedEffects \
-    --root Examples.Tutorials.ScopedExecution --root Examples.Tutorials.ScopedFamily \
-    --root Examples.Tutorials.ScopedDomains \
-    --root Examples.Tutorials.ScopedVectors \
-    --root Examples.Tutorials.TreeTensorTraversal --root Examples.Tutorials.TreeTensorScatter \
-    --root Examples.Tutorials.TreeTensorReshape --root Examples.Tutorials.TreeTensorEuclidean \
-    --root Examples.IO.Console --root Examples.IO.Storage --root Examples.Parliament \
-    --root PolyFunTest.IPFunctor.Scoped.Import.Toy \
-    --root PolyFunTest.IPFunctor.Scoped.Import.ToyImport \
-    --root PolyFunParliamentMain --check
+  lake exe polyfun-axiomsweep "${SWEEP_ROOTS[@]}" --check
+
+  echo ""
+  echo "# Testing the init sweep tool"
+  ./scripts/test-initsweep.sh
+
+  echo ""
+  echo "# Enforcing the load-time-enumeration baseline"
+  lake exe polyfun-initsweep "${SWEEP_ROOTS[@]}" --check
 fi
 
 echo ""
