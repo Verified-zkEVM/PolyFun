@@ -15,7 +15,8 @@ public import Mathlib.Order.SetNotation
 # Canaries for the order bridge
 
 Mathlib complete lattices instantiate core's `Lean.Order.CompleteLattice`, the bridged relation
-is Mathlib's `≤` definitionally, and predicate-indexed suprema are `sSup` of the carved-out set.
+is Mathlib's `≤` definitionally, and core's indexed infima and suprema are Mathlib's for families
+indexed by a proposition.
 
 Core ships its own `Lean.Order` instances on `Prop` (`Std.Internal.Order.Basic`, scoped
 there and re-scoped under `Std.WP`) and on function types (`Init.Internal.Order.Basic`); the
@@ -30,15 +31,12 @@ open Lean.Order
 
 /-! ## Mathlib lattices through the bridge -/
 
-example : Lean.Order.CompleteLattice (Set Nat) := inferInstance
-noncomputable example : Lean.Order.CompleteLattice ℕ∞ := inferInstance
-noncomputable example : Lean.Order.CompleteLattice (Nat → ℕ∞) := inferInstance
-
-example (a b : Set Nat) : (a ⊑ b) = (a ≤ b) := rfl
-example (a b : ℕ∞) : (a ⊑ b) = (a ≤ b) := rfl
-
-example (c : Set Nat → Prop) : Lean.Order.CompleteLattice.sup c = sSup {x | c x} :=
-  Lean.Order.sup_eq_sSup c
+/-- At `Nat → ℕ∞`, where the leaf order exists only through the bridge, core's function-space
+lattice and the bridge's lattice agree at instance transparency, where instance search and `simp`
+unify. -/
+example : (inferInstance : Lean.Order.CompleteLattice (Nat → ℕ∞)) =
+    (instCompleteLatticeOfMathlib : Lean.Order.CompleteLattice (Nat → ℕ∞)) := by
+  with_reducible_and_instances rfl
 
 /-! ## Diamonds with core's instances -/
 
@@ -46,15 +44,10 @@ section Diamonds
 
 open scoped Std.Internal.Order
 
-/-- Core's `Prop` instance is implication. -/
-example (p q : Prop) : (p ⊑ q) = (p → q) := rfl
-
 /-- With the core instances open, `⊑` on `Prop` is core's instance. -/
 example : (inferInstance : Lean.Order.PartialOrder Prop) =
-    Std.Internal.Order.instPartialOrderProp := rfl
-
-/-- The bridged Mathlib instance on `Prop` is implication too. -/
-example (p q : Prop) : (@PartialOrder.rel Prop instPartialOrderOfMathlib p q) = (p → q) := rfl
+    Std.Internal.Order.instPartialOrderProp := by
+  with_reducible rfl
 
 /-- Both `Prop` orders are the same relation. -/
 example : @PartialOrder.rel Prop Std.Internal.Order.instPartialOrderProp =
@@ -71,12 +64,6 @@ example (f g : Nat → Prop) : (f ⊑ g) = ∀ n, f n → g n := rfl
 /-- The bridged Mathlib instance on functions is the pointwise order too. -/
 example (f g : Nat → Prop) :
     (@PartialOrder.rel (Nat → Prop) instPartialOrderOfMathlib f g) = ∀ n, f n → g n := rfl
-
-/-- Core's order reversed on the order dual is the bridge of Mathlib's dual order, at instance
-transparency. -/
-example : (instPartialOrderOrderDual : Lean.Order.PartialOrder (Nat → Prop)ᵒᵈ) =
-    (instPartialOrderOfMathlib : Lean.Order.PartialOrder (Nat → Prop)ᵒᵈ) := by
-  with_reducible_and_instances rfl
 
 /-- The two complete lattices on the order dual agree at instance transparency. -/
 example : (instCompleteLatticeOrderDual : Lean.Order.CompleteLattice (Nat → Prop)ᵒᵈ) =

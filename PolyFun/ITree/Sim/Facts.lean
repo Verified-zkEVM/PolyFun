@@ -45,8 +45,8 @@ equality. It also preserves identity lenses and lens composition.
 
 The weak laws are proved by coinduction on the shared `ITree` shape. Each proof combines one-step
 `ITree.corec` unfoldings with the bisimulation laws of `PolyFun.ITree.Bisim.Bind`, notably
-`ITree.bind_weakBisim_cont` and the bind unfoldings. `ITree.mapSpec_bind` and
-`ITree.mapSpec_iter` are proved by strong bisimulation (`ITree.bisim`). The `iter` case goes
+`ITree.bind_weakBisim_cont` and the bind unfoldings. `ITree.mapSpec_bind` follows from
+`PFunctor.Resumption.mapLens_bind`. The strong bisimulation proof of `ITree.mapSpec_iter` goes
 through four private helpers that compute one `ITree.shape'` step of
 `ITree.corec (ITree.iterStep body)` for each kind of head of the input tree.
 
@@ -748,26 +748,22 @@ theorem Handler.comp_assoc_apply {E : PFunctor.{uEA, uEB}}
 
 /-! ### One-step unfoldings of `mapSpec`
 
-These are direct `ITree.corec` unfoldings using `shape'_corec_eq` and the fact
-that `shape'` is injective (`eq_of_shape'_eq`). They do **not**
-need any bisimulation tooling. -/
+These equations specialize the resumption lens laws to the visible and silent events. -/
 
 @[simp] theorem mapSpec_pure {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (r : α) :
     mapSpec φ (pure (F := E) r) = pure r := by
-  apply eq_of_shape'_eq
-  rw [mapSpec, shape'_corec_eq _ _ (mapSpecStep_pure φ r), shape'_pure]
-  congr 1
-  funext b
-  exact b.elim
+  apply toM_injective
+  exact PFunctor.Resumption.mapLens_pure (PFunctor.Lens.sumMap φ PFunctor.Lens.unitComparison) r
 
 @[simp] theorem mapSpec_step {E : PFunctor.{uEA, uEB}}
     {F : PFunctor.{uFA, uFB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (t : ITree E α) :
     mapSpec φ (step t) = step (mapSpec φ t) := by
-  apply eq_of_shape'_eq
-  rw [mapSpec, shape'_corec_eq _ _ (mapSpecStep_step φ t), shape'_step]
+  apply toM_injective
+  exact PFunctor.Resumption.mapLens_query (PFunctor.Lens.sumMap φ PFunctor.Lens.unitComparison)
+    (.inr PUnit.unit) (fun _ => t.toM)
 
 /-- Relabel a query along the lens and pull each target reply back before continuing. -/
 @[simp] theorem mapSpec_query {E : PFunctor.{uEA, uEB}}
@@ -775,8 +771,9 @@ need any bisimulation tooling. -/
     (φ : PFunctor.Lens E F) (a : E.A) (k : E.B a → ITree E α) :
     mapSpec φ (query a k) =
       query (φ.toFunA a) (fun b => mapSpec φ (k (φ.toFunB a b))) := by
-  apply eq_of_shape'_eq
-  rw [mapSpec, shape'_corec_eq _ _ (mapSpecStep_query φ a k), shape'_query]
+  apply toM_injective
+  exact PFunctor.Resumption.mapLens_query (PFunctor.Lens.sumMap φ PFunctor.Lens.unitComparison)
+    (.inl a) (fun b => (k b).toM)
 
 /-! ### Functoriality of `mapSpec` -/
 
@@ -784,24 +781,12 @@ need any bisimulation tooling. -/
 theorem mapSpec_id {E : PFunctor.{uEA, uEB}} {α : Type uα}
     (t : ITree E α) :
     mapSpec (PFunctor.Lens.id E) t = t := by
-  conv_rhs => rw [← corec_shape' t]
-  refine corec_eq_corec
-    (mapSpecStep (PFunctor.Lens.id E)) ITree.shape' Eq t t rfl ?_
-  rintro u v rfl
-  rcases h : ITree.shape' u with ⟨sh, c⟩
-  cases sh with
-  | pure r =>
-      refine ⟨.pure r, c, c, ?_, rfl, fun b => b.elim⟩
-      simp only [mapSpecStep, h]
-      congr 1
-      funext b; exact b.elim
-  | step =>
-      refine ⟨.step, c, c, ?_, rfl, fun _ => rfl⟩
-      simp only [mapSpecStep, h]
-  | query a =>
-      refine ⟨.query a, c, c, ?_, rfl, fun _ => rfl⟩
-      change mapSpecStep (PFunctor.Lens.id E) u = .mk (.query a) c
-      simp only [mapSpecStep, h]
+  apply toM_injective
+  change PFunctor.Resumption.mapLens _ t.toM = t.toM
+  rw [show (PFunctor.Lens.sumMap (PFunctor.Lens.id E) PFunctor.Lens.unitComparison :
+      PFunctor.Lens (E + PFunctor.y.{uEA, uEB}) (E + PFunctor.y.{uEA, uEB})) = PFunctor.Lens.id _ by
+    ext a <;> cases a <;> rfl]
+  exact PFunctor.Resumption.mapLens_id _
 
 /-- Computing one `shape'` step of `mapSpec`, in terms of `mapSpecStep`. -/
 theorem shape'_mapSpec {E : PFunctor.{uEA, uEB}}
@@ -809,7 +794,16 @@ theorem shape'_mapSpec {E : PFunctor.{uEA, uEB}}
     (φ : PFunctor.Lens E F) (u : ITree E α) :
     shape' (mapSpec φ u) =
       .mk (mapSpecStep φ u).fst (fun b => mapSpec φ ((mapSpecStep φ u).snd b)) := by
-  rw [mapSpec, shape'_corec_apply]
+  induction u using shape_cases with
+  | pure r => rw [mapSpec_pure, shape'_pure, mapSpecStep_pure]; congr 1; funext b; exact b.elim
+  | step t => rw [mapSpec_step, shape'_step, mapSpecStep_step]; rfl
+  | query a k => rw [mapSpec_query, shape'_query, mapSpecStep_query]; rfl
+
+/-- The resumption lens satisfies the corecursor equation for relabelling a tree. -/
+theorem mapSpec_eq_corec {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}} {α : Type uα}
+    (φ : PFunctor.Lens E F) :
+    mapSpec (α := α) φ = corec (mapSpecStep φ) :=
+  corec_unique _ _ (shape'_mapSpec φ)
 
 open scoped PFunctor in
 /-- Relabelling along a composite lens equals relabelling in two successive passes. -/
@@ -817,50 +811,16 @@ theorem mapSpec_comp {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
     {G : PFunctor.{uGA, uGB}} {α : Type uα}
     (φ : PFunctor.Lens E F) (ψ : PFunctor.Lens F G) (t : ITree E α) :
     mapSpec (ψ ∘ₗ φ) t = mapSpec ψ (mapSpec φ t) := by
-  refine corec_eq_corec
-    (mapSpecStep (ψ ∘ₗ φ)) (mapSpecStep ψ)
-    (fun u v => v = mapSpec φ u) t (mapSpec φ t) rfl ?_
-  rintro u v rfl
-  rcases h : ITree.shape' u with ⟨sh, c⟩
-  have hu : shape' u = ⟨sh, c⟩ := h
-  cases sh with
-  | pure r =>
-      refine ⟨.pure r, PEmpty.elim, PEmpty.elim, ?_, ?_, ?_⟩
-      · change mapSpecStep (ψ ∘ₗ φ) u = .mk (.pure r) PEmpty.elim
-        rw [mapSpecStep, hu]
-      · change mapSpecStep ψ (mapSpec φ u) = .mk (.pure r) PEmpty.elim
-        rw [mapSpecStep, shape'_mapSpec, mapSpecStep, hu]
-        rfl
-      · intro b; exact b.elim
-  | step =>
-      refine ⟨.step, fun _ => c PUnit.unit, fun _ => mapSpec φ (c PUnit.unit),
-        ?_, ?_, fun _ => rfl⟩
-      · change mapSpecStep (ψ ∘ₗ φ) u = .mk .step (fun _ => c PUnit.unit)
-        rw [mapSpecStep, hu]
-      · change mapSpecStep ψ (mapSpec φ u) = .mk .step (fun _ => mapSpec φ (c PUnit.unit))
-        rw [mapSpecStep, shape'_mapSpec, mapSpecStep, hu]
-        rfl
-  | query a =>
-      refine ⟨.query (ψ.toFunA (φ.toFunA a)),
-        fun b => c ((ψ ∘ₗ φ).toFunB a b),
-        fun b => mapSpec φ (c ((ψ ∘ₗ φ).toFunB a b)),
-        ?_, ?_, fun _ => rfl⟩
-      · change mapSpecStep (ψ ∘ₗ φ) u =
-          .mk (.query (ψ.toFunA (φ.toFunA a))) (fun b => c ((ψ ∘ₗ φ).toFunB a b))
-        rw [mapSpecStep, hu]
-        rfl
-      · change mapSpecStep ψ (mapSpec φ u) =
-          .mk (.query (ψ.toFunA (φ.toFunA a))) (fun b => mapSpec φ (c ((ψ ∘ₗ φ).toFunB a b)))
-        rw [mapSpecStep, shape'_mapSpec, mapSpecStep, hu]
-        rfl
+  apply toM_injective
+  change PFunctor.Resumption.mapLens _ t.toM =
+    PFunctor.Resumption.mapLens _ (PFunctor.Resumption.mapLens _ t.toM)
+  rw [PFunctor.Resumption.mapLens_mapLens]
+  congr 1
+  ext a <;> cases a <;> rfl
 
 /-! ### Monad-morphism laws for `mapSpec`
 
-`mapSpec` is a monad morphism: it distributes over `bind` and `iter`
-strictly (no τ-step insertion), in contrast to `simulate ∘ Handler.ofLens`
-which only matches `mapSpec` up to weak bisim. The proofs are by
-`ITree.bisim` with a relation that encodes the *defining equation*
-(left-hand side ↔ right-hand side) plus the trivial diagonal closure. -/
+Relabelling commutes with binding and guarded iteration as equalities. -/
 
 /-- Relabelling a sequence equals sequencing the relabelled tree and continuations. -/
 theorem mapSpec_bind {E : PFunctor.{uEA, uEB}}
@@ -868,39 +828,9 @@ theorem mapSpec_bind {E : PFunctor.{uEA, uEB}}
     (φ : PFunctor.Lens E F)
     (t : ITree E α) (k : α → ITree E β) :
     mapSpec φ (bind t k) = bind (mapSpec φ t) (fun a => mapSpec φ (k a)) := by
-  refine ITree.bisim
-    (fun (u v : ITree F β) =>
-      u = v ∨ ∃ t : ITree E α,
-        u = mapSpec φ (bind t k) ∧
-        v = bind (mapSpec φ t) (fun a => mapSpec φ (k a)))
-    ?_ _ _ (Or.inr ⟨t, rfl, rfl⟩)
-  rintro u v (rfl | ⟨t, rfl, rfl⟩)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        obtain rfl := eq_pure_of_dest h
-        rw [bind_pure_left, mapSpec_pure, bind_pure_left]
-        rcases hk : ITree.shape' (mapSpec φ (k r)) with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        obtain rfl := eq_step_of_dest h
-        rw [bind_step, mapSpec_step, mapSpec_step, bind_step]
-        refine ⟨.step,
-          fun _ => mapSpec φ (bind (c PUnit.unit) k),
-          fun _ => bind (mapSpec φ (c PUnit.unit)) (fun a => mapSpec φ (k a)),
-          shape'_step _, shape'_step _,
-          fun _ => Or.inr ⟨c PUnit.unit, rfl, rfl⟩⟩
-    | query a =>
-        obtain rfl := eq_query_of_dest h
-        rw [bind_query, mapSpec_query, mapSpec_query, bind_query]
-        refine ⟨.query (φ.toFunA a),
-          fun b => mapSpec φ (bind (c (φ.toFunB a b)) k),
-          fun b =>
-            bind (mapSpec φ (c (φ.toFunB a b))) (fun a => mapSpec φ (k a)),
-          shape'_query _ _, shape'_query _ _,
-          fun b => Or.inr ⟨c (φ.toFunB a b), rfl, rfl⟩⟩
+  apply toM_injective
+  exact PFunctor.Resumption.mapLens_bind (PFunctor.Lens.sumMap φ PFunctor.Lens.unitComparison)
+    t.toM (fun a => (k a).toM)
 
 /-! ### One-step `shape'` lemmas for `ITree.corec (iterStep _)`
 

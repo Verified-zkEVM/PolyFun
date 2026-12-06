@@ -83,7 +83,27 @@ example :
       (Term.node () (fun
         | false => Term.var (.succ .zero)
         | true => Term.var .zero) : bindsSecond.Term [0, 0] 0) := by
+  erw [Term.map_node]
   refine congrArg (Term.node (σ := bindsSecond) (Γ := [0, 0]) (a := 0) ()) (funext fun p => ?_)
+  cases p <;> rfl
+
+/-- Substitution exchanges the two ambient positions. After collapsing their sorts the bound
+variable stays nearest, while the ambient variable in the other child moves to the first slot. -/
+example :
+    let t : bindsFirst.Term [1, 2] 2 := Term.node () fun
+      | false => Term.var .zero
+      | true => Term.var (.succ .zero)
+    let θ : bindsFirst.Substitution [1, 2] [2, 1] :=
+      Env.cons (Term.var (.succ .zero)) (Env.single (Term.var .zero))
+    (t.subst θ).map collapseSwap =
+      (Term.node () (fun
+        | false => Term.var .zero
+        | true => Term.var .zero) : bindsSecond.Term [0, 0] 0) := by
+  dsimp only
+  rw [Term.map_subst]
+  erw [Term.map_node, Term.subst_node]
+  congr 1
+  funext p
   cases p <;> rfl
 
 example {Γ Δ Θ : List Ty} {a : Ty} (e : Expr Γ a)

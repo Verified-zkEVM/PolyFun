@@ -70,6 +70,8 @@ admits, for example the answers that a handler can return.
 - `PFunctor.FreeM.IsChargeBound.map`: bounds push forward along monotone additive maps.
 - `PFunctor.FreeM.isChargeBound_comp_iff`: bounds transfer both ways along additive maps that
   preserve and reflect order, such as `ℕ ↪ ℕ∞`.
+- `PFunctor.FreeM.isChargeBoundUnder_natCast_iff`: a natural-number bound along allowed answers
+  is the same bound in `ℕ∞` or any other ordered semiring of characteristic zero.
 - `PFunctor.FreeM.isChargeBound_prod_iff`: a bound on a pair of charges splits componentwise.
 - `PFunctor.FreeM.isChargeBound_pi_iff`: a bound on a family of charges splits componentwise.
 - `PFunctor.FreeM.IsChargeBound.mapLens`: a bound for the pulled-back charge transfers to the
@@ -748,6 +750,14 @@ theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
   | liftBind a r ih =>
     exact and_congr_right fun _ =>
       ⟨fun h b => (ih b.1).1 (h b.1 b.2), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
+
+/-- Natural-number budgets along allowed answers as budgets in any ordered semiring of
+characteristic zero, such as `ℕ∞`: the restricted form of `isChargeBound_natCast_iff`. -/
+theorem isChargeBoundUnder_natCast_iff {R : Type w'} [AddMonoidWithOne R] [PartialOrder R]
+    [AddLeftMono R] [ZeroLEOneClass R] [CharZero R] {x : FreeM P α} {c : P.A → ℕ} {n s : ℕ} :
+    IsChargeBoundUnder x (fun a => (c a : R)) allows n s ↔ IsChargeBoundUnder x c allows n s := by
+  rw [isChargeBoundUnder_iff_restrict, isChargeBoundUnder_iff_restrict]
+  exact isChargeBound_natCast_iff
 
 /-- A charge bound holds under every restriction of the answers. -/
 theorem IsChargeBound.under {x : FreeM P α} (h : IsChargeBound x c B s)
