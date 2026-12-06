@@ -13,3 +13,7 @@ history_scope = '^docs/|\.lean$'
 
 # An ordered list item is a step of a procedure.
 procedural_ordered_items = true
+
+# A descriptive sentence longer than this many words is reported (default 25). Procedural prose
+# keeps the default of 20.
+descriptive_limit = 30

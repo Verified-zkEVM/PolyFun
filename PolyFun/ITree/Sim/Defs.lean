@@ -32,8 +32,7 @@ query `query a c`, the interpreter runs `h a`. When the handler returns an answe
 silent step guards the simulation of `c b`. These guards keep the simulation productive even
 through a long sequence of source queries.
 
-`ITree.mapSpec` is defined directly by `ITree.corec` instead of through `ITree.simulate`, which
-avoids the silent steps that `ITree.iter` would add.
+`ITree.mapSpec` applies a resumption lens to visible events and preserves each silent step.
 
 ## References
 
@@ -121,10 +120,9 @@ of an interaction tree, leaving the leaves and silent steps untouched.
 This is the Lean analogue of Rocq's `translate (h : E ~> F) : itree E ~> itree F`.
 
 It coincides with `simulate (Handler.ofLens φ)` up to (weak) bisimulation;
-defining it directly via `ITree.corec` produces a strongly bisimilar but more
-efficient implementation that does not insert the silent step that `iter`
-would otherwise add. -/
+the resumption lens maps visible events along `φ` and carries silent steps across universes. -/
 def mapSpec (φ : PFunctor.Lens E F) : ITree E α → ITree F α :=
-  ITree.corec (F := F) (mapSpecStep φ)
+  fun tree => ofM (PFunctor.Resumption.mapLens
+    (PFunctor.Lens.sumMap φ PFunctor.Lens.unitComparison) tree.toM)
 
 end ITree

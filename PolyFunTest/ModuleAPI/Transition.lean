@@ -43,4 +43,7 @@ example (fuel state : Nat) :
     (toMachine countdown).runChunk tickHandler fuel (.inr state) =
       toChunk (run countdown fuel state) := runChunk_toMachine countdown fuel state
 
+-- The unit handler is the silent handler at `Id`, by its public body.
+example : (tickHandler : PFunctor.Handler Id PFunctor.y.{0, 0}) = PFunctor.Handler.silent := rfl
+
 end PolyFunTest.Transition

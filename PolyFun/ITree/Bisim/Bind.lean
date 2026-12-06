@@ -50,169 +50,45 @@ variable {F : PFunctor.{uFA, uFB}} {α : Type uα} {β : Type uβ}
 
 /-! ### Monad laws -/
 
-/-- Auxiliary: once `bind` has consumed the pure-leaf prefix and entered the
-"already in `k r`" half of the corec state machine (`Sum.inr`), the corec is
-the identity. -/
-private theorem corec_bindStep_inr (k : α → ITree F β) (u : ITree F β) :
-    ITree.corec (bindStep k) (Sum.inr u) = u := by
-  refine ITree.bisim
-    (fun a b => a = ITree.corec (bindStep k) (Sum.inr b)) ?_ _ _ rfl
-  rintro a b rfl
-  refine ⟨(ITree.shape' b).1,
-    fun i => ITree.corec (bindStep k) (Sum.inr ((ITree.shape' b).2 i)),
-    (ITree.shape' b).2, ?_, rfl, fun i => rfl⟩
-  rw [shape'_corec_apply]
-  rfl
+/-- Binding an immediate return applies the continuation. -/
+theorem bind_pure_left (r : α) (k : α → ITree F β) : bind (pure r) k = k r := by
+  apply toM_injective
+  exact PFunctor.Resumption.pure_bind (p := F + PFunctor.y.{uFA, uFB}) r (fun a => (k a).toM)
 
-/-- Binding an immediate return applies the continuation to its value. -/
-theorem bind_pure_left (r : α) (k : α → ITree F β) :
-    bind (pure r) k = k r := by
-  apply eq_of_shape'_eq
-  rw [bind, shape'_corec_apply, bindStep_inl]
-  change (match ITree.shape' (k r) with
-      | ⟨s, c⟩ => PFunctor.Obj.mk s
-          (fun b => ITree.corec (bindStep k) (Sum.inr (c b))) :
-      (ViewPoly F β).Obj (ITree F β)) = ITree.shape' (k r)
-  rcases hk : ITree.shape' (k r) with ⟨sk, ck⟩
-  change (PFunctor.Obj.mk sk (fun b => ITree.corec (bindStep k) (Sum.inr (ck b))) :
-      (ViewPoly F β).Obj (ITree F β)) = ⟨sk, ck⟩
-  congr 1
-  funext b
-  exact corec_bindStep_inr k (ck b)
+/-- Returning each leaf gives the original tree. -/
+theorem bind_pure_right (t : ITree F α) : bind t pure = t := by
+  apply toM_injective
+  exact PFunctor.Resumption.bind_pure (p := F + PFunctor.y.{uFA, uFB}) t.toM
 
-/-- Returning every leaf value unchanged gives the original tree. -/
-theorem bind_pure_right (t : ITree F α) :
-    bind t pure = t := by
-  conv_rhs => rw [← corec_shape' t]
-  refine corec_eq_corec
-    (bindStep (F := F) (pure : α → ITree F α)) ITree.shape'
-    (fun s u => s = Sum.inl u ∨ s = Sum.inr u) (Sum.inl t) t (Or.inl rfl) ?_
-  rintro s u (rfl | rfl)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    have hdest : ITree.shape' u = ⟨sh, c⟩ := h
-    cases sh with
-    | pure r =>
-        refine ⟨.pure r, PEmpty.elim, c, ?_, rfl, fun b => b.elim⟩
-        unfold bindStep
-        simp only [hdest]
-        change (match shape' (pure r : ITree F α) with
-            | ⟨s, c⟩ => PFunctor.Obj.mk s (fun b => Sum.inr (c b)) :
-            (ViewPoly F α).Obj _) = .mk (.pure r) PEmpty.elim
-        rw [shape'_pure]
-        change (PFunctor.Obj.mk (.pure r) (fun b : PEmpty => Sum.inr (PEmpty.elim b)) :
-            (ViewPoly F α).Obj _) = .mk (.pure r) PEmpty.elim
-        congr 1
-        funext b
-        exact b.elim
-    | step =>
-        refine ⟨.step, fun _ => Sum.inl (c PUnit.unit), c, ?_, rfl,
-                fun _ => Or.inl rfl⟩
-        unfold bindStep
-        simp only [hdest]
-    | query a =>
-        refine ⟨.query a, fun b => Sum.inl (c b), c, ?_, rfl,
-                fun _ => Or.inl rfl⟩
-        unfold bindStep
-        simp only [hdest]
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    have hdest : ITree.shape' u = ⟨sh, c⟩ := h
-    refine ⟨sh, fun b => Sum.inr (c b), c, ?_, rfl, fun _ => Or.inr rfl⟩
-    unfold bindStep
-    simp only [hdest]
+/-- Binding preserves a silent step. -/
+theorem bind_step (t : ITree F α) (k : α → ITree F β) : bind (step t) k = step (bind t k) := by
+  apply toM_injective
+  exact PFunctor.Resumption.bind_query (p := F + PFunctor.y.{uFA, uFB}) (.inr PUnit.unit)
+    (fun _ => t.toM) (fun a => (k a).toM)
 
-/-- Compute one `shape'` step of `bind` whose head is a step. -/
-theorem dest_bind_step (k : α → ITree F β) (t : ITree F α)
-    (c : PUnit → ITree F α) (h : ITree.shape' t = .mk .step c) :
-    ITree.shape' (bind t k) = .mk .step (fun _ => bind (c PUnit.unit) k) := by
-  rw [bind, shape'_corec_apply, bindStep_inl, h]
-  rfl
-
-/-- Compute one `shape'` step of `bind` whose head is a query. -/
-theorem dest_bind_query (k : α → ITree F β) (t : ITree F α) (a : F.A)
-    (c : F.B a → ITree F α) (h : ITree.shape' t = .mk (.query a) c) :
-    ITree.shape' (bind t k) = .mk (.query a) (fun b => bind (c b) k) := by
-  rw [bind, shape'_corec_apply, bindStep_inl, h]
-  rfl
-
-/-- `bind` distributes over a leading silent step. -/
-theorem bind_step (t : ITree F α) (k : α → ITree F β) :
-    bind (step t) k = step (bind t k) := by
-  apply eq_of_shape'_eq
-  rw [dest_bind_step k (step t) (fun _ => t) (shape'_step t),
-      show ITree.shape' (step (bind t k)) = .mk .step (fun _ => bind t k)
-        from shape'_step _]
-
-/-- `bind` distributes over a leading query node. -/
+/-- Binding preserves a visible query and sequences each continuation. -/
 theorem bind_query (a : F.A) (k : F.B a → ITree F α) (f : α → ITree F β) :
     bind (query a k) f = query a (fun b => bind (k b) f) := by
-  apply eq_of_shape'_eq
-  rw [dest_bind_query f (query a k) a k (shape'_query a k),
-      show ITree.shape' (query a (fun b => bind (k b) f)) =
-          .mk (.query a) (fun b => bind (k b) f) from shape'_query _ _]
+  apply toM_injective
+  exact PFunctor.Resumption.bind_query (p := F + PFunctor.y.{uFA, uFB}) (.inl a)
+    (fun b => (k b).toM) (fun x => (f x).toM)
+
+theorem dest_bind_step (k : α → ITree F β) (t : ITree F α)
+    (c : PUnit → ITree F α) (h : shape' t = .mk .step c) :
+    shape' (bind t k) = .mk .step (fun _ => bind (c PUnit.unit) k) := by
+  rw [eq_step_of_dest h, bind_step, shape'_step]
+
+theorem dest_bind_query (k : α → ITree F β) (t : ITree F α) (a : F.A)
+    (c : F.B a → ITree F α) (h : shape' t = .mk (.query a) c) :
+    shape' (bind t k) = .mk (.query a) (fun b => bind (c b) k) := by
+  rw [eq_query_of_dest h, bind_query, shape'_query]
 
 /-- Sequencing two continuations is associative as an equality of trees. -/
 theorem bind_assoc (t : ITree F α) (k : α → ITree F β) (k' : β → ITree F γ) :
     bind (bind t k) k' = bind t (fun a => bind (k a) k') := by
-  refine ITree.bisim
-    (fun (u v : ITree F γ) =>
-      u = v ∨
-      (∃ s : ITree F β, u = bind s k' ∧ v = bind s k') ∨
-      ∃ t : ITree F α,
-        u = bind (bind t k) k' ∧ v = bind t (fun a => bind (k a) k'))
-    ?_ _ _ (Or.inr (Or.inr ⟨t, rfl, rfl⟩))
-  rintro u v (rfl | ⟨s, rfl, rfl⟩ | ⟨t, rfl, rfl⟩)
-  · -- u = v case: trivially bisimilar.
-    rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · -- bind s k' on both sides: same destructor.
-    rcases h : ITree.shape' s with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have hs : s = pure r := eq_pure_of_dest h
-        clear h
-        subst hs
-        rw [bind_pure_left]
-        rcases hk : ITree.shape' (k' r) with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        refine ⟨.step, fun _ => bind (c PUnit.unit) k',
-          fun _ => bind (c PUnit.unit) k', ?_, ?_,
-          fun _ => Or.inr (.inl ⟨_, rfl, rfl⟩)⟩
-        · exact dest_bind_step k' s c h
-        · exact dest_bind_step k' s c h
-    | query a =>
-        refine ⟨.query a, fun b => bind (c b) k', fun b => bind (c b) k',
-          ?_, ?_, fun _ => Or.inr (.inl ⟨_, rfl, rfl⟩)⟩
-        · exact dest_bind_query k' s a c h
-        · exact dest_bind_query k' s a c h
-  · -- the main "associativity" case.
-    rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have ht : t = pure r := eq_pure_of_dest h
-        clear h
-        subst ht
-        rw [bind_pure_left, bind_pure_left]
-        rcases hkr : ITree.shape' (bind (k r) k') with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        have hbind : ITree.shape' (bind t k) =
-            .mk .step (fun _ => bind (c PUnit.unit) k) := dest_bind_step k t c h
-        refine ⟨.step,
-          fun _ => bind (bind (c PUnit.unit) k) k',
-          fun _ => bind (c PUnit.unit) (fun a => bind (k a) k'),
-          ?_, ?_, fun _ => Or.inr (.inr ⟨_, rfl, rfl⟩)⟩
-        · exact dest_bind_step k' (bind t k) _ hbind
-        · exact dest_bind_step (fun a => bind (k a) k') t c h
-    | query a =>
-        have hbind : ITree.shape' (bind t k) =
-            .mk (.query a) (fun b => bind (c b) k) := dest_bind_query k t a c h
-        refine ⟨.query a,
-          fun b => bind (bind (c b) k) k',
-          fun b => bind (c b) (fun a => bind (k a) k'),
-          ?_, ?_, fun _ => Or.inr (.inr ⟨_, rfl, rfl⟩)⟩
-        · exact dest_bind_query k' (bind t k) a _ hbind
-        · exact dest_bind_query (fun a => bind (k a) k') t a c h
+  apply toM_injective
+  exact PFunctor.Resumption.bind_assoc (p := F + PFunctor.y.{uFA, uFB}) t.toM
+    (fun a => (k a).toM) (fun b => (k' b).toM)
 
 /-! ### Lawful monad instance -/
 
@@ -300,21 +176,7 @@ private theorem dest_bind_pureInr_of_pure (u : ITree F γ) (r : γ)
     (h : ITree.shape' u = .mk (.pure r) c_in) :
     ITree.shape' (bind u (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ)))) =
       .mk (.pure (.inr r)) PEmpty.elim := by
-  rw [bind, shape'_corec_apply, bindStep_inl, h]
-  change (match ITree.shape' (pure (F := F) (.inr r : β ⊕ γ)) with
-      | ⟨s, c'⟩ => PFunctor.Obj.mk s
-          (fun b => ITree.corec (bindStep (fun c : γ => pure (.inr c)))
-            (.inr (c' b))) :
-      (ViewPoly F (β ⊕ γ)).Obj _) = _
-  rw [show ITree.shape' (pure (F := F) (.inr r : β ⊕ γ)) =
-    .mk (.pure (.inr r)) PEmpty.elim from shape'_pure _]
-  change (PFunctor.Obj.mk (.pure (.inr r) : Shape F (β ⊕ γ))
-    (fun b : PEmpty => ITree.corec
-      (bindStep (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ))))
-      (.inr (PEmpty.elim b))) : (ViewPoly F (β ⊕ γ)).Obj _) = .mk (.pure (.inr r)) PEmpty.elim
-  congr 1
-  funext z
-  exact z.elim
+  rw [eq_pure_of_dest h, bind_pure_left, shape'_pure]
 
 /-- Helper: `shape' (bind u (fun c => pure (.inr c)))` when `u` has a step head. -/
 private theorem dest_bind_pureInr_of_step (u : ITree F γ)
@@ -322,8 +184,7 @@ private theorem dest_bind_pureInr_of_step (u : ITree F γ)
     ITree.shape' (bind u (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ)))) =
       .mk .step (fun _ =>
         bind (c PUnit.unit) (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ)))) := by
-  rw [bind, shape'_corec_apply, bindStep_inl, h]
-  rfl
+  exact dest_bind_step _ _ _ h
 
 /-- Helper: `shape' (bind u (fun c => pure (.inr c)))` when `u` has a query head. -/
 private theorem dest_bind_pureInr_of_query (u : ITree F γ) (a : F.A)
@@ -331,8 +192,7 @@ private theorem dest_bind_pureInr_of_query (u : ITree F γ) (a : F.A)
     ITree.shape' (bind u (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ)))) =
       .mk (.query a) (fun b =>
         bind (c b) (fun c : γ => (pure (.inr c) : ITree F (β ⊕ γ)))) := by
-  rw [bind, shape'_corec_apply, bindStep_inl, h]
-  rfl
+  exact dest_bind_query _ _ _ _ h
 
 /-- Helper: `iterStep newBody (bind u (pure ∘ Sum.inr))` reduces to
 `(.mk (.pure r) PEmpty.elim)` when `u` has a pure head carrying `r`. -/
@@ -502,8 +362,8 @@ theorem iter_bind (body : β → ITree F (β ⊕ α)) (k : α → ITree F γ) (i
           fun _ => ITree.corec (iterStep newBody)
             (bind (c PUnit.unit) wrapper),
           ?_, ?_, fun _ => Or.inl ⟨c PUnit.unit, rfl, rfl⟩⟩
-        · rw [bind, shape'_corec_apply, bindStep_inl,
-              shape'_corec_apply, iterStep, h]
+        · apply dest_bind_step k _ (fun _ => corec (iterStep body) (c PUnit.unit))
+          rw [shape'_corec_apply, iterStep, h]
           rfl
         · have hdest_bind : ITree.shape' (bind t wrapper) =
               .mk .step (fun _ => bind (c PUnit.unit) wrapper) := dest_bind_step wrapper t c h
@@ -514,8 +374,8 @@ theorem iter_bind (body : β → ITree F (β ⊕ α)) (k : α → ITree F γ) (i
           fun b => bind (ITree.corec (iterStep body) (c b)) k,
           fun b => ITree.corec (iterStep newBody) (bind (c b) wrapper),
           ?_, ?_, fun b => Or.inl ⟨c b, rfl, rfl⟩⟩
-        · rw [bind, shape'_corec_apply, bindStep_inl,
-              shape'_corec_apply, iterStep, h]
+        · apply dest_bind_query
+          rw [shape'_corec_apply, iterStep, h]
           rfl
         · have hdest_bind : ITree.shape' (bind t wrapper) =
               .mk (.query a) (fun b => bind (c b) wrapper) := dest_bind_query wrapper t a c h

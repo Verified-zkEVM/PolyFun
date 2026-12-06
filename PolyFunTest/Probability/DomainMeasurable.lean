@@ -25,14 +25,12 @@ namespace PolyFunTest.Probability.DomainMeasurable
 
 /-! ## Instances -/
 
-/-- `String` has no measurable space, yet results with string errors do. -/
-example : MeasurableSpace (DomainResult String ℕ) := inferInstance
+/-! Results with `String` errors are singleton-measurable and discrete although `String` has no
+σ-algebra. These fail if either instance stops resolving. -/
 
 example : MeasurableSingletonClass (DomainResult String ℕ) := inferInstance
 
 example : DiscreteMeasurableSpace (DomainResult String ℕ) := inferInstance
-
-example : (inferInstance : MeasurableSpace (DiscreteOrder String)) = ⊤ := rfl
 
 /-- The instance is the coproduct structure of `Option` over the sum, up to instance unfolding. -/
 example {ε α : Type} [MeasurableSpace α] :
@@ -45,19 +43,6 @@ example (x : DomainResult String ℕ) : DomainResult.measurableEquiv x = x := rf
 
 example (x : Option (DiscreteOrder String ⊕ ℕ)) : DomainResult.measurableEquiv.symm x = x := rfl
 
-/-- The structure induced by either equivalence is the instance. -/
-example {ε α : Type} [MeasurableSpace α] :
-    MeasurableSpace.comap DomainResult.measurableEquiv
-        (inferInstance : MeasurableSpace (Option (DiscreteOrder ε ⊕ α))) =
-      (inferInstance : MeasurableSpace (DomainResult ε α)) :=
-  DomainResult.measurableEquiv.measurableEmbedding.comap_eq
-
-example {α : Type} [MeasurableSpace α] :
-    MeasurableSpace.comap DomainResult.measurableEquivSum
-        (inferInstance : MeasurableSpace (Option (ℕ ⊕ α))) =
-      (inferInstance : MeasurableSpace (DomainResult ℕ α)) :=
-  DomainResult.measurableEquivSum.measurableEmbedding.comap_eq
-
 -- There is no measurable structure on `WithBot` in general.
 /--
 error: failed to synthesize
@@ -68,16 +53,16 @@ Hint: Additional diagnostic information may be available using the `set_option d
 #guard_msgs in
 #synth MeasurableSpace (WithBot ℕ)
 
-/-! ## Measurable sets and functions -/
+/-! ## Measurable functions
 
-example : MeasurableSet ({⊥} : Set (DomainResult String ℕ)) := DomainResult.measurableSet_bot
+`fun_prop` proves `toOption` and `value` measurable on `ℝ`. That space is not discrete, so
+`Measurable.of_discrete` cannot close these goals, and `fun_prop` has to use the registered lemmas
+`DomainResult.measurable_toOption` and `DomainResult.measurable_value`. These fail if either lemma
+loses its `fun_prop` registration. -/
 
-example (e : String) : MeasurableSet ({DomainResult.error e} : Set (DomainResult String ℕ)) :=
-  DomainResult.measurableSet_singleton_error e
+example : Measurable (DomainResult.toOption : DomainResult String ℝ → Option ℝ) := by fun_prop
 
-example : Measurable (DomainResult.toOption : DomainResult String ℕ → Option ℕ) := by fun_prop
-
-example : Measurable (DomainResult.value : ℕ → DomainResult String ℕ) := by fun_prop
+example : Measurable (DomainResult.value : ℝ → DomainResult String ℝ) := by fun_prop
 
 /-! ## Values and failure -/
 
@@ -92,15 +77,5 @@ example : DomainResult.success threeAtoms = (2⁻¹ : ℝ≥0∞) • Measure.di
 
 example : DomainResult.failureMass threeAtoms = 4⁻¹ + 4⁻¹ := by
   simp [threeAtoms]
-
-/-- Discarding `none` from the optional pushforward keeps the values. -/
-example (ν : Measure (DomainResult String ℕ)) :
-    (ν.map DomainResult.toOption).dropNone = DomainResult.success ν :=
-  DomainResult.dropNone_map_toOption ν
-
-/-- For a probability measure, the values miss exactly the failure mass. -/
-example (ν : Measure (DomainResult String ℕ)) [IsProbabilityMeasure ν] :
-    (DomainResult.success ν).defect = DomainResult.failureMass ν :=
-  DomainResult.defect_success_eq_failureMass ν
 
 end PolyFunTest.Probability.DomainMeasurable

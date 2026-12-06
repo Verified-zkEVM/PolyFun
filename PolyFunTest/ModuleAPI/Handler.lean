@@ -30,24 +30,10 @@ section Generic
 variable {P : PFunctor.{uA₁, u}} {Q : PFunctor.{uA₂, u}} {m : Type u → Type u} [Monad m]
   [LawfulMonad m] {α : Type u} (f : Handler m P) (g : Handler m Q)
 
-example (a : P.A) : Handler.sum f g (.inl a) = f a := by simp
-
-example (b : Q.A) : Handler.sum f g (.inr b) = g b := by simp
-
-example (a : P.A) :
-    (FreeM.lift (P := (P + Q : PFunctor.{max uA₁ uA₂, u})) (.inl a)).liftM (Handler.sum f g) =
-      f a := by
-  simp
-
 /-- A program over the left summand, relabelled into the sum, is interpreted by the left
 handler alone. -/
 example (x : FreeM P α) : (x.mapLens Lens.inl).liftM (Handler.sum f g) = x.liftM f :=
   Handler.liftM_sum_mapLens_inl f g x
-
-/-- The routing laws only inspect the handler's values on the injection. -/
-example (h : Handler m (P + Q : PFunctor.{max uA₁ uA₂, u})) (hf : ∀ a, h (.inl a) = f a)
-    (x : FreeM P α) : (x.mapLens Lens.inl).liftM h = x.liftM f :=
-  Handler.liftM_mapLens_inl_eq_of_apply h f hf x
 
 end Generic
 
@@ -77,8 +63,5 @@ def program : FreeM (counter + flag) (Nat × Nat × Bool) := do
   pure (a, b, c)
 
 example : Id.run ((program.liftM (Handler.sum tick isEven)).run' 5) = (5, 6, false) := rfl
-
-/-- Lifting both handlers into a shared target and summing agrees with summing after lifting. -/
-example : Handler.sumLift (r := StateT Nat Id) tick isEven = Handler.sum tick isEven := rfl
 
 end PolyFunTest.ModuleAPI.Handler

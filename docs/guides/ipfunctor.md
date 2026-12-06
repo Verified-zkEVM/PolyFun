@@ -678,8 +678,10 @@ to use the simpler native interpretation API.
 `ScopedSignature.Hom` changes sorts, operations, and argument positions together.
 Its equations require translated child sorts and binder lists to agree.
 `Term.map` uses `IFreeM.reindex`; `fold_reindex` relates interpretation before and
-after this change. Sort maps may identify different sorts: variable positions
-remain distinct. This supports type instantiation of a suitable signature, but
+after this change. `Term.map_node` gives the translated children under their binders.
+`Term.map_rename` and `Term.map_subst` commute translation with renaming and with
+capture-avoiding substitution. `Substitution.map` translates each image at its original binding
+position. Sort maps may identify different sorts: variable positions remain distinct. This supports type instantiation of a suitable signature, but
 does not itself supply a language's type-quantifier syntax or constraints.
 
 The [scoped-program tutorial](../../Examples/Tutorials/ScopedPrograms.lean)
@@ -705,6 +707,22 @@ A let runs its bound term once, and substituting the term runs it at each occurr
 writes to the log lies outside the fragment in which the log is unchanged.
 [`Sum`](../../PolyFunTest/IPFunctor/Scoped/Sum.lean) checks the embeddings and the heads of the
 tutorial's language.
+
+The cost language D (`PolyFun/IPFunctor/Scoped/CostD/`) is a call-by-value language built this way:
+a sum of a core signature (functions, `letE`, `seq`, literals, primitive operations, pairs, sums
+and a bounded `iter`) and one `query` constructor for each operation of an effect signature. Its
+ground types and primitive operations are a parameter (`Ground`). One call-by-value algebra,
+`cbv`, reads it in a `Runner`, which says how a call runs and how a step is recorded. The
+evaluator `Tm.eval` records a tick at each application, `letE`, `seq`, branch, round of `iter` and
+primitive operation, and returns a free program over the calls and the ticks (`Ticked`). The
+denotation `Tm.den` records nothing. The price of a step and of each primitive operation at its
+argument are fields of `Price`, so the library fixes neither. `Tm.cost` is the worst-case cost
+(`PFunctor.FreeM.cost`) of the evaluation, over the answers of the calls. Erasing the ticks of the
+evaluator gives the denotation: up to a logical relation at function types (`Tm.eval_erase_rel`),
+and as an equation at a ground type (`Tm.erase_eval`) and at every type without a function type
+(`Tm.erase_eval_of_firstOrder`). The cost counts steps of this evaluator. It
+is not a bound on the time of a machine, which also depends on the size of the values a step
+handles.
 
 ## Binders that change parameter contexts
 

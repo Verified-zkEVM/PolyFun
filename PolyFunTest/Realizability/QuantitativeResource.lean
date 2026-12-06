@@ -236,7 +236,7 @@ private theorem firstTerminates (input : PUnit) :
   change queryFirst.machine.ResolvesInUnder (fun _ _ ↦ True) 1
     (queryFirst.machine.init input) at hAll
   exact DynSystem.DynComputation.ResolvesIn.terminatesFrom <|
-    (queryFirst.machine.resolvesInUnder_all_iff 1 _).mp hAll
+    (queryFirst.machine.resolvesInUnder_true_iff 1 _).mp hAll
 
 /-- The existing all-response bound gives ordinary well-founded termination of phase two. -/
 private theorem secondTerminates (input : Bool) :
@@ -245,7 +245,7 @@ private theorem secondTerminates (input : Bool) :
   change querySecond.machine.ResolvesInUnder (fun _ _ ↦ True) 1
     (querySecond.machine.init input) at hAll
   exact DynSystem.DynComputation.ResolvesIn.terminatesFrom <|
-    (querySecond.machine.resolvesInUnder_all_iff 1 _).mp hAll
+    (querySecond.machine.resolvesInUnder_true_iff 1 _).mp hAll
 
 /-- The extracted first-phase program retains the concrete query-bearing machine semantics. -/
 private noncomputable def firstProgram :
@@ -263,30 +263,6 @@ private theorem firstImplements : queryFirst.machine.Implements firstProgram :=
 private theorem secondImplements : querySecond.machine.Implements secondProgram :=
   querySecond.machine.implements_toFreeM secondTerminates
 
-/-- Rank one before the query and rank zero after receiving its typed answer. -/
-private noncomputable def firstRanked :
-    RankedRunCertificate queryFirst QuantitativeBoundedClosureTest.allowsBool where
-  rank
-    | none => 1
-    | some _ => 0
-  returns_of_rank_zero
-    | none, h => by simp at h
-    | some answer, _ => ⟨answer, rfl⟩
-  decreases := by
-    intro state position next view_eq direction _
-    cases state with
-    | none =>
-        cases position
-        cases view_eq
-        change 0 < 1
-        omega
-    | some answer =>
-        change Sum.inl answer = Sum.inr _ at view_eq
-        contradiction
-  progress := by
-    intro state position next view_eq
-    exact ⟨false, trivial⟩
-
 /-- Remaining positive cost after initialization, separated before and after the query. -/
 private def firstPotential : Option Bool → ExecutionCost
   | none => ⟨3, 1, 2, 1, 1⟩
@@ -300,12 +276,13 @@ private example : RankedResource.terminalCost queryFirst (some true) =
 private example : RankedResource.queryStepCost queryFirst none PUnit.unit true =
     ⟨2, 1, 2, 1, 1⟩ := rfl
 
-/-- A genuinely query-bearing ranked local-potential producer. -/
+/-- A genuinely query-bearing ranked local-potential producer, built on the rank-one certificate
+`QuantitativeBoundedClosureTest.firstQueryRanked`. -/
 private noncomputable def firstPotentialCertificate :
     RankedResource.PotentialCertificate queryFirst
       QuantitativeBoundedClosureTest.allowsBool
       (fun _ ↦ QuantitativeBoundedClosureTest.oneQueryBound) where
-  toRankedRunCertificate := firstRanked
+  toRankedRunCertificate := QuantitativeBoundedClosureTest.firstQueryRanked
   potential := firstPotential
   terminal_le := by
     intro state

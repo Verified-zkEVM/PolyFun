@@ -268,7 +268,8 @@ theorem wpTotal_mapSpec (hΦ : Φ.Monotone) (φ : Lens E F) (t : ITree E α) (po
   have hΨ : OpSpec.Monotone (fun a k => Φ (φ.toFunA a) (k ∘ φ.toFunB a) : OpSpec E l) :=
     fun a _ _ h => hΦ _ fun b => h _
   apply le_antisymm
-  · refine wpTotal_corec_le (mapSpecStep φ) hΦ
+  · rw [mapSpec_eq_corec φ]
+    refine wpTotal_corec_le (mapSpecStep φ) hΦ
       (Y := fun u => wpTotal (fun a k => Φ (φ.toFunA a) (k ∘ φ.toFunB a)) u post)
       (fun u => ?_) t
     induction u using shape_cases with
@@ -301,7 +302,8 @@ theorem wpPartial_mapSpec (hΦ : Φ.Monotone) (φ : Lens E F) (t : ITree E α) (
     · rw [mapSpec_step, wpPartial_step hΦ]
     · rw [mapSpec_query, wpPartial_query hΦ]
       rfl
-  · refine le_wpPartial_corec (mapSpecStep φ) hΦ
+  · rw [mapSpec_eq_corec φ]
+    refine le_wpPartial_corec (mapSpecStep φ) hΦ
       (Y := fun u => wpPartial (fun a k => Φ (φ.toFunA a) (k ∘ φ.toFunB a)) u post)
       (fun u => ?_) t
     induction u using shape_cases with
