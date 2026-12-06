@@ -31,7 +31,12 @@ open Lean.Order
 
 /-! ## Mathlib lattices through the bridge -/
 
-noncomputable example : Lean.Order.CompleteLattice (Nat → ℕ∞) := inferInstance
+/-- At `Nat → ℕ∞`, where the leaf order exists only through the bridge, core's function-space
+lattice and the bridge's lattice agree at instance transparency, where instance search and `simp`
+unify. -/
+example : (inferInstance : Lean.Order.CompleteLattice (Nat → ℕ∞)) =
+    (instCompleteLatticeOfMathlib : Lean.Order.CompleteLattice (Nat → ℕ∞)) := by
+  with_reducible_and_instances rfl
 
 /-! ## Diamonds with core's instances -/
 
@@ -41,7 +46,8 @@ open scoped Std.Internal.Order
 
 /-- With the core instances open, `⊑` on `Prop` is core's instance. -/
 example : (inferInstance : Lean.Order.PartialOrder Prop) =
-    Std.Internal.Order.instPartialOrderProp := rfl
+    Std.Internal.Order.instPartialOrderProp := by
+  with_reducible rfl
 
 /-- Both `Prop` orders are the same relation. -/
 example : @PartialOrder.rel Prop Std.Internal.Order.instPartialOrderProp =
