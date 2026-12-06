@@ -35,7 +35,7 @@ asymptotic resource bound.
 | Compose qualitative realizations | [Closure](../../PolyFun/Realizability/Closure.lean), [DynSystemClosure](../../PolyFun/Realizability/DynSystemClosure.lean) |
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
-| Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean) |
+| Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean), [polynomial runs](../../PolyFun/Realizability/PolyRunInvariance.lean) |
 | Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
@@ -802,6 +802,16 @@ result, position, and tagged-answer representations. The theorems
 witness in both directions without changing its hidden-state representation or
 query budget. This is the explicit invariance theorem needed before replacing a
 pinned cryptographic boundary encoding.
+
+Polynomial runs are invariant too, in `PolyFun/Realizability/PolyRunInvariance.lean`. There the
+run is rebuilt in each direction rather than kept, so its rounds and space bounds change
+polynomially. Translatable input encodings give the same programs with polynomial runs
+(`isPolyRealizableOn_withInput_iff`, by `precomp` along the identity, which uses
+`StepClass.IsPolySize`), and so do translatable result encodings (`isPolyRealizableOn_withOut_iff`).
+Relabelling along a lens with an admissible left inverse keeps exactly the programs with polynomial
+runs when the allowed answers correspond (`isPolyRealizableOn_mapLens_iff`, by `wrap` in both
+directions). With the identity lens admissible in both directions between two interface encodings,
+`isPolyRealizableOn_iff_of_polyTranslatable` puts the three together for whole boundaries.
 
 `DynSystem.Boundary.PolyTranslatable` is the non-returning counterpart for the
 position and flattened-index representations used by open processes. Its
