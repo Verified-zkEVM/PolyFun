@@ -439,6 +439,7 @@ public import PolyFun.PFunctor.Free.QuotientRel
 public import PolyFun.PFunctor.Free.Replicate
 public import PolyFun.PFunctor.Free.Restrict
 public import PolyFun.PFunctor.Free.Resumption
+public import PolyFun.PFunctor.Free.SampleBits
 public import PolyFun.PFunctor.Free.Sigma
 public import PolyFun.PFunctor.Free.Support
 public import PolyFun.PFunctor.Free.Universal
@@ -566,3 +567,4 @@ public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
 public import PolyFun.Realizability.Silent
 public import PolyFun.Realizability.StepClass
+public import PolyFun.Realizability.Substitute
