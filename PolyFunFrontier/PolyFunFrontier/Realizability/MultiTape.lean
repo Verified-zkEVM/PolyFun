@@ -10,6 +10,7 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sum
 
 public import PolyFun.Realizability.Closure
+public import PolyFun.Realizability.Interface
 public import PolyFun.Realizability.PolyRun
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Basic
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
@@ -35,7 +36,9 @@ The pullback of the identity lens compares the position of an answer index with 
 position. `Lens.isAdmissible_id_multiTapePolyTime` makes it admissible once that position can be
 read off an encoded index in polynomial time. This gives the tag test `htag` of `Realization.call`
 and `isRealizableBy_call`, in `PolyFun/Realizability/Closure.lean`, and of `PolyRun.call`, in
-`PolyFun/Realizability/PolyRunClosure.lean`.
+`PolyFun/Realizability/PolyRunClosure.lean`. On a represented interface alone, the same condition
+makes it tagged (`InterfaceBoundary.isTagged_multiTapePolyTime`), so it is an object of
+`RepresentedInterface multiTapePolyTime`.
 -/
 
 public section
@@ -153,5 +156,15 @@ theorem _root_.PFunctor.Lens.isAdmissible_id_multiTapePolyTime {p : PFunctor.{0,
           (ite_eq_left (decide_eq_true rfl)).symm
       · exact ((Lens.id p).pullHeadIdx_inr_of_ne β position (index := ⟨index, direction⟩) h).trans
           (ite_eq_right fun hd => h (of_decide_eq_true hd)).symm
+
+/-- At `StepClass.multiTapePolyTime`, a represented interface is tagged once the position of an
+answer index can be read off in polynomial time. -/
+theorem _root_.PFunctor.DynSystem.DynComputation.InterfaceBoundary.isTagged_multiTapePolyTime
+    {p : PFunctor.{0, 0}} [DecidableEq p.A]
+    (ib : DynSystem.DynComputation.InterfaceBoundary multiTapePolyTime p)
+    (hfst : ComputableInPolyTime (fun index : p.Idx => index.1) ib.idx ib.pos) : ib.IsTagged :=
+  DynSystem.DynComputation.InterfaceBoundary.isTagged_interface
+    (Lens.isAdmissible_id_multiTapePolyTime (α := p.A) (β := p.A)
+      ⟨ib.pos, ib.pos, ib.pos, ib.idx⟩ hfst)
 
 end PFunctor.StepClass

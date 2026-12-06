@@ -36,6 +36,7 @@ asymptotic resource bound.
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
 | Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean) |
+| Compose admissible lenses, and treat represented interfaces as a category over lenses | [Interface](../../PolyFun/Realizability/Interface.lean), [category](../../PolyFun/Realizability/Interface/Category.lean) |
 | Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
@@ -122,7 +123,10 @@ A categorical adapter should use represented types as objects, not a
 `MorphismProperty (Type u)` that forgets the representation arguments. Add such
 an adapter when a consumer needs categorical theorems, supplying the missing
 nullary structure where required; the current machine closure proofs use the
-smaller concrete interface.
+smaller concrete interface. Interfaces have such an adapter: `RepresentedInterface C`
+takes interfaces with represented positions and answer indices as objects and admissible
+lenses as morphisms, over `LensCat`
+(see [Representation Invariance And Codability](#representation-invariance-and-codability)).
 
 Distributivity is a real axiom, not a theorem: every bicartesian *closed* category
 is automatically distributive because `X × (−)` is a left adjoint, but the
@@ -810,6 +814,21 @@ partial update extension and its enabled-step law unchanged. Since
 `OpenProcess.StructuralBoundary` is this boundary at a canonical universe lift,
 the same theorem supplies representation invariance for the UC bridge.
 
+Interfaces carry representations too. An `InterfaceBoundary C p` represents the positions
+and the answer indices of `p`, and `Lens.IsInterfaceAdmissible` asks that a lens's position
+map and its answer pullback `Lens.pullIdx` be admissible between two such representations.
+In a distributive class this is `Lens.IsAdmissible` at every boundary over the source
+(`Lens.isAdmissible_iff_isInterfaceAdmissible`). Admissible lenses compose using products
+and optional values (`Lens.IsInterfaceAdmissible.comp`), and `Lens.IsAdmissible.comp` also
+uses sums. The identity lens is admissible only where the class compares encoded positions,
+so a represented interface records that as a tag (`InterfaceBoundary.IsTagged`). Tagged
+represented interfaces and admissible lenses form the category `RepresentedInterface C`,
+with a faithful functor `RepresentedInterface.forget` to `LensCat`. Its isomorphisms include
+changes of encoding: translatable position and index representations give one over the
+identity lens (`RepresentedInterface.isoOfPolyTranslatable`), so a lens admissible from one
+encoding is admissible from the other by composition. A refinement of step classes acts as a
+functor over `LensCat` (`RepresentedInterface.mapRefines`).
+
 `StepClass.PolyCodable word rep` is stronger than an injective bit encoding. It
 contains a semantic `CodeRetract` with `decode (encode value) = some value`, an
 admissibility proof for the encoder, and an admissibility proof for the partial
@@ -925,14 +944,16 @@ proofs. In particular, a syntactic query bound alone does not establish strict P
   codable *sub-interface* boundaries — a lens onto a countable interface plus
   `mapAdmissible` transport — which requires a
   concrete interface and admissibility proof from the consumer.
-- **`Lens.IsAdmissible` has no `.id` and no `.comp`.** This is not an oversight:
+- **Admissible lenses compose, but the identity lens is admissible only under a tag test.**
+  Composition needs only products, sums and optional values (`Lens.IsAdmissible.comp`).
   `pullHeadIdx` compares the incoming answer's tag against the position the lens
   exposes, so even the identity lens's pullback performs an equality test on
-  positions. Admissibility of a lens is a genuine hypothesis about the class,
+  positions. Its admissibility is a genuine hypothesis about the class,
   satisfiable by every realistic one but not derivable from the mixins. It is also
-  why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` and
+  why `wrap` needs a hypothesis and `seqComp` does not. `Realization.call` and
   `Realization.loop` perform the same test in their own transitions, and take
-  `(Lens.id p).IsAdmissible` for it.
+  `(Lens.id p).IsAdmissible` for it, which a tagged represented interface supplies
+  (`InterfaceBoundary.IsTagged.isAdmissible_id`).
 - **A loop makes one call per iteration, and its rounds bound is a product.** `PolyRun.loop` makes
   the call `tick` between two iterations, because restarting the body within one view could recurse
   without bound when the body returns at once with another loop state. The program that the loop
