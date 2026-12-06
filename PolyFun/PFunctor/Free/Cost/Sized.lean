@@ -623,11 +623,24 @@ theorem PolyCostUnder.mono_size {M : MeasuredProgram Input Result ℕ}
   let ⟨q, hq⟩ := h
   ⟨q, hq.mono_size (Polynomial.monotone_eval _) hs⟩
 
+theorem PolyCostUnder.contramap {M : MeasuredProgram Input Result ℕ}
+    {allows : (v : M.View) → (o : M.Op) → M.spec v o → Prop} {Input' : Type uI'}
+    (h : M.PolyCostUnder allows size) (g : Input' → Input) :
+    (M.contramap g).PolyCostUnder allows (size ∘ g) :=
+  let ⟨q, hq⟩ := h
+  ⟨q, hq.contramap g⟩
+
 theorem PolyOutputUnder.mono_size {resultSize : Result → ℕ} {size' : Input → ℕ}
     (h : M.PolyOutputUnder allows size resultSize) (hs : ∀ i, size i ≤ size' i) :
     M.PolyOutputUnder allows size' resultSize :=
   let ⟨q, hq⟩ := h
   ⟨q, hq.mono_size (Polynomial.monotone_eval _) hs⟩
+
+theorem PolyOutputUnder.contramap {Input' : Type uI'} {resultSize : Result → ℕ}
+    (h : M.PolyOutputUnder allows size resultSize) (g : Input' → Input) :
+    (M.contramap g).PolyOutputUnder allows (size ∘ g) resultSize :=
+  let ⟨q, hq⟩ := h
+  ⟨q, hq.contramap g⟩
 
 /-- Polynomial output sizes over allowed answers compose along `CompAllows`. -/
 theorem PolyOutputUnder.comp {outer : MeasuredProgram Mid Result ω}
@@ -694,6 +707,13 @@ theorem FamilyPolyCost.of_finite [Finite ι] {M : ∀ π, MeasuredProgram (Input
 theorem FamilyPolyCost.mono_size {M : ∀ π, MeasuredProgram (Input π) (Result π) ℕ}
     {size size' : ∀ π, Input π → ℕ} (h : FamilyPolyCost M size)
     (hs : ∀ π i, size π i ≤ size' π i) : FamilyPolyCost M size' :=
+  let ⟨q, hq⟩ := h
+  ⟨q, fun π => (hq π).mono_size (Polynomial.monotone_eval _) (hs π)⟩
+
+theorem FamilyPolyOutput.mono_size {M : ∀ π, MeasuredProgram (Input π) (Result π) ω}
+    {size size' : ∀ π, Input π → ℕ} {resultSize : ∀ π, Result π → ℕ}
+    (h : FamilyPolyOutput M size resultSize) (hs : ∀ π i, size π i ≤ size' π i) :
+    FamilyPolyOutput M size' resultSize :=
   let ⟨q, hq⟩ := h
   ⟨q, fun π => (hq π).mono_size (Polynomial.monotone_eval _) (hs π)⟩
 
