@@ -11,6 +11,7 @@ public import PolyFunFrontier.Realizability.Adequacy.Derivation
 public import PolyFunFrontier.Realizability.Adequacy.Oracle
 public import PolyFunFrontier.Realizability.Adequacy.OracleClock
 public import PolyFunFrontier.Realizability.Adequacy.OracleCodec
+public import PolyFunFrontier.Realizability.Adequacy.OracleConverse
 public import PolyFunFrontier.Realizability.Adequacy.OracleDerivation
 public import PolyFunFrontier.Realizability.Adequacy.Sigma
 public import PolyFunFrontier.Realizability.MultiTape
