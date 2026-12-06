@@ -513,14 +513,19 @@ single-variable substitution laws live in `Scoped.Renaming` and
 `Scoped.Substitution`. `Scoped.Interpretation` folds into functions of environments
 and proves `denote_rename`, `denote_subst`, and `denote_substOne` once for every
 constructor algebra. Algebras receive argument meanings as functions of new bound
-values, so entering a binder does not execute its body.
+values, so entering a binder does not execute its body. A context has finitely many
+variables, so a decidable property of every variable is decidable
+(`ScopedVar.decidableForall`), and `decide` checks a property of every entry of a concrete
+environment.
 
 A context `Ξ ++ Γ` has two blocks of positions. `x.weakenMany Ξ` moves a variable of `Γ` past
 the block `Ξ`, and `x.appendLeft Γ` keeps a variable of `Ξ` at its position in front of `Γ`.
 Reading `Env.append ξ η` through them gives `η` and `ξ` (`Env.rename_weakenMany_append`,
 `Env.rename_appendLeft_append`). Reading through an appended pair of renamings reads each block
-through its own (`Env.rename_append_renaming`), so a permutation of blocks, such as exchanging
-two, is a renaming assembled from these.
+through its own (`Env.rename_append_renaming`), so a permutation of blocks is a renaming
+assembled from these. `Renaming.swapBlocks Ξ Δ₁ Δ₂` exchanges the blocks `Δ₁` and `Δ₂` behind
+`Ξ`. Reading through it exchanges their values (`Env.rename_swapBlocks`), and a term renamed by
+it means in the exchanged environment what it meant before (`Term.denote_rename_swapBlocks`).
 
 [`Scoped.Uses`](../../PolyFun/IPFunctor/Scoped/Uses.lean) records the constructors a term uses.
 A `Head` is an operation together with its result sort, and `Term.heads t` is the set of heads
@@ -529,15 +534,20 @@ that occur in `t`, below any number of binders. It is a fold. Renaming keeps the
 (`heads_subset_heads_subst`, `heads_subst_subset`). `Term.denote_congr_of_agreeOn_heads` states
 that two interpretations that agree on the heads of `t` give `t` the same meaning. A side
 condition `h ∉ t.heads` therefore gives each consequence of not using `h` without an induction
-over terms. When every constructor has finitely many arguments, `h ∈ t.heads` and `t.heads ⊆ H`
-for a decidable set `H` are decidable, and `decide` checks them on concrete terms. Both decision
+over terms. At a constructor, `heads_node_subset_iff` splits `t.heads ⊆ H` into the condition
+on its own head and the conditions on its arguments' heads. When every constructor has finitely
+many arguments, `h ∈ t.heads` and `t.heads ⊆ H` for a decidable set `H` are decidable, and
+`decide` checks them on concrete terms. Both decision
 procedures are Boolean folds, related to `heads` by `fold_rel`. `Head` is a structure rather than
 the sigma type `(a : S) × σ.Op a`: through the sigma type, instance search would not find these
 instances for a concrete signature.
 
 [`Scoped.Sum`](../../PolyFun/IPFunctor/Scoped/Sum.lean) combines two signatures over the same
 sorts. `σ.sum τ` has the constructors of both, and `Interpretation.sum` and
-`CBVInterpretation.sum` interpret each constructor with the algebra of its summand. `Term.inl` and
+`CBVInterpretation.sum` interpret each constructor with the algebra of its summand. Both are
+reducible, so `simp` with the summands' equations normalizes the reading of a concrete term.
+Equations stated for arbitrary summands would not fire on a concrete term: `simp` indexes the
+type arguments of `Sum.inl`, which reduce to concrete operation types there. `Term.inl` and
 `Term.inr` embed the terms of a summand by `IFreeM.mapLens` along the injections
 `ScopedSignature.inl` and `ScopedSignature.inr` of the syntax polynomials. An embedded term keeps
 its meaning (`denote_inl`, `denoteCBV_inl`), by `fold_reindex`. It uses the images of its heads
