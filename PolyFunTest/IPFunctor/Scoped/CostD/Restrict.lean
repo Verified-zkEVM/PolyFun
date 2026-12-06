@@ -28,17 +28,11 @@ namespace PolyFunTest.CostDRestrict
 open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor
 
 /-- Words, with reversal as the one primitive. -/
-abbrev words : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := x.reverse
+abbrev words : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => x.reverse
 
 /-- Two operations on words. -/
-abbrev twoCalls : Effect words where
-  E := Bool
-  dom _ := ()
-  cod _ := ()
+abbrev twoCalls : Effect words := Effect.ofBase Bool (fun _ => ()) (fun _ => ())
 
 /-- The context of a counter and a word. -/
 abbrev ctx : List (Ty words.G) := [.nat, .base ()]
