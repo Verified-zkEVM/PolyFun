@@ -41,7 +41,7 @@ one call and no call between iterations, the program of the counted loop of
 `PolyFunFrontierTest/Loop.lean` without its ignored flips. The step is derived by
 `isPolyRealizableBy_call`, moved to the silent summand by `IsPolyRealizableBy.withSilent` and given
 the loop state by `IsPolyRealizableWithSilent.precomp`.
-`IsPolyRealizableWithSilent.iterate_multiTapePolyTime` takes a trivial invariant whose results are
+`IsPolyRealizableWithSilent.iterateM_multiTapePolyTime` takes a trivial invariant whose results are
 single bits, and `IsPolyRealizableWithSilent.isPPTOn` concludes `IsPPTOn` of `flips` handled by the
 fair coin. The example fails if the counted loop rule gains a hypothesis that these encodings cannot
 meet together with the others.
@@ -100,7 +100,7 @@ theorem requestAccess (hchooser : IsPPTOn encBits encBits chooser)
     SigmaAccess presentation payloadEncoding answerEncoding (runRequest chooser guesser)
       (encOfEquiv presentation.equivA.symm positionEncoding)
       (encOfEquiv presentation.idxEquiv.symm indexEncoding) :=
-  (gameAccess chooser guesser hchooser hguesser).of_equiv presentation _ fun
+  (sigmaAccess_gameHandler chooser guesser hchooser hguesser).of_equiv presentation _ fun
     | ⟨.choose, _⟩ | ⟨.coin, _⟩ | ⟨.guess, _⟩ => congrArg ProbComp.eval (id_map _).symm
 
 /-- Words as input, and requests and answered requests through the presentation. -/
@@ -189,7 +189,7 @@ theorem flips_isPPTOn : IsPPTOn encUnary encBool fun count => (flips count).lift
   let bd : Boundary StepClass.multiTapePolyTime Coin ℕ Bool :=
     ⟨encUnary, encBool, encUnit, coinIndex⟩
   refine IsPolyRealizableWithSilent.isPPTOn (bd := bd) fair fair_isPPTOn ?_
-  refine IsPolyRealizableWithSilent.iterate_multiTapePolyTime Loop.hposition ?_ (count := id) .id'
+  refine IsPolyRealizableWithSilent.iterateM_multiTapePolyTime Loop.hposition ?_ (count := id) .id'
     (.const false) (fun _ _ _ => True) (fun _ => trivial)
     (fun _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
     ⟨fun _ => 1, StepClass.isPolyBounded_const _ 1, fun _ parity _ _ _ => by

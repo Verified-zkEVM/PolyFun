@@ -37,7 +37,7 @@ open Cslib Cslib.Probability
 
 /-! ## The program and its machine -/
 
-abbrev Word := wordInterface Unit
+abbrev Word := wordOracle Unit
 
 /-- Call the oracle on the word `[bit]` and return the first bit of the reply. -/
 def callOn (bit : Bool) : Word.FreeM Bool :=

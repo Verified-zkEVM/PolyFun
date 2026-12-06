@@ -12,11 +12,11 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
 # Runs as iterations of one step: boundary cases
 
 A machine that returns after one call on answer `false` and makes a second call on answer `true`
-checks the hypotheses of `Implements.map_some_liftM_eq_iterateM`. Along the allowed answer
-`false` it returns within one round, and one step gives the handled program. With zero steps, or
-with a handler that gives the disallowed answer `true`, the iteration differs from the handled
-program. The examples fail if the theorem stops needing the round bound or `Handler.CongrUnder`,
-or if it no longer holds at its hypotheses.
+checks the hypotheses of `Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`. Along the
+allowed answer `false` it returns within one round, and one step gives the handled program. With
+zero steps, or with a handler that gives the disallowed answer `true`, the iteration differs from
+the handled program. The examples fail if the theorem stops needing the round bound or
+`Handler.CongrUnder`, or if it no longer holds at its hypotheses.
 -/
 
 @[expose] public section
@@ -45,7 +45,7 @@ def answerTrue : Handler Id branchP where
 def onlyFalse (_ : branchP.A) (answer : branchP.B false) : Prop :=
   answer = false
 
-/-! ## The hypotheses of `Implements.map_some_liftM_eq_iterateM`
+/-! ## The hypotheses of `Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`
 
 Along the allowed answers the machine returns within one round, and the handler that answers
 `false` satisfies `Handler.CongrUnder onlyFalse`. The theorem then says that one step gives the
@@ -56,17 +56,30 @@ handled program. -/
 
 theorem resolvesInUnder_branchMachine :
     branchMachine.ResolvesInUnder onlyFalse 1 (branchMachine.init ()) := by
-  refine ((implements_ofFreeM branchProgram).resolvesInUnder_init_iff onlyFalse 1 ()).mpr ?_
+  refine
+    ((implements_ofFreeM branchProgram).resolvesInUnder_init_iff_costUnder_le onlyFalse 1 ()).mpr ?_
   simp only [branchProgram, FreeM.costUnder_liftBind]
   simp [onlyFalse]
 
 theorem congrUnder_answerFalse : answerFalse.CongrUnder onlyFalse :=
   fun _ _ _ _ hfg => hfg _ rfl
 
+/-- The same certificate from the answers the handler can return: it returns only `false`. -/
+example : answerFalse.CongrUnder onlyFalse :=
+  Handler.congrUnder_of_canReturn answerFalse fun _ _ h => Eq.symm h
+
+/-- One step from the initial state stays among the states reachable along the allowed answers. -/
+example :
+    ∃ y : Id {target // branchMachine.ReachableUnder onlyFalse (branchMachine.init ()) target},
+    Nat.iterateM 1 (branchMachine.stutterStep answerFalse) (branchMachine.init ()) =
+      Subtype.val <$> y :=
+  branchMachine.exists_iterateM_stutterStep_eq_val_map answerFalse congrUnder_answerFalse 1
+    (.refl _)
+
 example : branchMachine.result? <$>
     Nat.iterateM 1 (branchMachine.stutterStep answerFalse) (branchMachine.init ()) =
       (some <$> (branchProgram ()).liftM answerFalse : Id (Option Nat)) :=
-  ((implements_ofFreeM branchProgram).map_some_liftM_eq_iterateM answerFalse
+  ((implements_ofFreeM branchProgram).map_some_liftM_eq_map_result?_iterateM_stutterStep answerFalse
     congrUnder_answerFalse resolvesInUnder_branchMachine).symm
 
 example : Id.run (branchMachine.result? <$>

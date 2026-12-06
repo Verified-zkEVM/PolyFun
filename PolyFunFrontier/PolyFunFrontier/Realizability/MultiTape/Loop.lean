@@ -27,13 +27,13 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
 /-!
 # Lists and counts for loops at polynomial time
 
-The loops over lists and counts, `PolyRun.foldlM`, `PolyRun.findSomeM?` and `PolyRun.iterate` in
+The loops over lists and counts, `PolyRun.foldlM`, `PolyRun.findSomeM?` and `PolyRun.iterateM` in
 `PolyFun/Realizability/Loop/List.lean` and `PolyFun/Realizability/Loop/Iterate.lean`, ask for a
 representation of lists or of counts with an admissible case analysis, and sizes that grow with each
 element of a list or are monotone in a count. At `StepClass.multiTapePolyTime`, Frontier's framed
 lists and unary numbers are such representations: the case analyses come from Frontier's rules for
 the optional head and the tail of a framed list, and for equality and subtraction of unary numbers.
-A unary count is its own size, so the steps left bound the steps of `PolyRun.iterate` by a
+A unary count is its own size, so the steps left bound the steps of `PolyRun.iterateM` by a
 polynomial in the size of the input. A search also dispatches on an optional value, which
 Frontier's option elimination makes admissible.
 

@@ -37,13 +37,13 @@ the tagged sum of the answer indices of `p` and the unit (`PFunctor.encSilentIdx
 calls need follows from the one map a boundary over `p` already needs: reading the position of an
 answer index in polynomial time. That map gives the tag test of `p + y`
 (`PFunctor.computableInPolyTime_fst_silent`) and the admissibility of `Lens.inl`
-(`Lens.isAdmissible_inl_silent`). The handler certificate of `PolyRun.isPPTOn` for the handler
-beside `Handler.silent` follows from the certificate of the handler
+(`Lens.isAdmissible_inl_silent`). The handler certificate of `PolyRun.isPPTOn` for
+`handler.sum Handler.silent` follows from the certificate of `handler`
 (`Handler.isPPTOn_sum_silent`).
 
 The loop rules `IsPolyRealizableWithSilent.foldlM_multiTapePolyTime`,
 `IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime` and
-`IsPolyRealizableWithSilent.iterate_multiTapePolyTime` supply the list and count encodings, the
+`IsPolyRealizableWithSilent.iterateM_multiTapePolyTime` supply the list and count encodings, the
 silent call and the tag test of the core loop rules.
 
 ## Main definitions
@@ -57,8 +57,8 @@ silent call and the tag test of the core loop rules.
 
 ## Main statements
 
-* `PFunctor.Handler.isPPTOn_sum_silent`: the certificate of a handler gives the certificate of the
-  handler beside `Handler.silent`.
+* `PFunctor.Handler.isPPTOn_sum_silent`: the certificate of a handler `handler` gives the
+  certificate of `handler.sum Handler.silent`.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.withSilent`:
   a polynomial run over `p` gives one with silent calls.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.isPPTOn`,
@@ -66,7 +66,7 @@ silent call and the tag test of the core loop rules.
   strict PPT.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.foldlM_multiTapePolyTime`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.findSomeM?_multiTapePolyTime`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.iterate_multiTapePolyTime`: the
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilent.iterateM_multiTapePolyTime`: the
   loops with no calls of their own, over lists and counts in Frontier's encodings.
 -/
 
@@ -121,7 +121,7 @@ theorem computableInPolyTime_fst_silent
   refine (hsum.comp (ComputableInPolyTime.of_eq (f := silentIdxEquiv) fun _ => rfl)).of_enc_eq ?_
   rintro ⟨_ | ⟨⟩, _⟩ <;> rfl
 
-/-! ## The handler beside the silent handler -/
+/-! ## A handler summed with the silent handler -/
 
 /-- The certificate of `PolyRun.isPPTOn` for a handler gives the certificate for
 `handler.sum Handler.silent`, at the silent encodings. -/
@@ -241,8 +241,9 @@ theorem IsPolyRealizableBy.isPPTOn
 
 /-- Let the handler be strict PPT at the boundary's position and index encodings. A program with a
 polynomial run with silent calls, over the answers the handler can give, is then strict PPT
-against the handler. The proof handles the run over `p + y` by `handler.sum Handler.silent`, which
-handles the run's erasure, the program, as the handler does. -/
+against the handler. The proof handles the program over `p + y` that the run implements by
+`handler.sum Handler.silent`, which by `Handler.liftM_sum_silent` is handling its erasure,
+`program`, by `handler`. -/
 theorem IsPolyRealizableWithSilent.isPPTOn
     (h : IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent (fun position answer =>
       answer ∈ (ProbComp.eval (handler position)).support) program) :
@@ -329,8 +330,8 @@ theorem findSomeM?_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
 
 /-- A step with a polynomial run with silent calls, repeated a number of times in unary, has a
 polynomial run with silent calls. The invariant is that of
-`IsPolyRealizableWithSilent.iterate_of_le_size`, since a unary count is its own size. -/
-theorem iterate_multiTapePolyTime {step : α → β → FreeM p β}
+`IsPolyRealizableWithSilent.iterateM_of_le_size`, since a unary count is its own size. -/
+theorem iterateM_multiTapePolyTime {step : α → β → FreeM p β}
     (hstep : IsPolyRealizableWithSilent multiTapePolyTime
       (bd.withInput (encPair bd.input bd.out)).withSilent allows fun x ↦ step x.1 x.2)
     {count : α → ℕ} (hcount : ComputableInPolyTime count bd.input encUnary) {init : α → β}
@@ -345,10 +346,12 @@ theorem iterate_multiTapePolyTime {step : α → β → FreeM p β}
         HasSize.size bd.out value ≤ bound input) :
     IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows fun input ↦
       Nat.iterateM (count input) (step input) (init input) :=
-  IsPolyRealizableWithSilent.iterate_of_le_size (bd := bd.withSilent) isNatRep_encUnary
+  IsPolyRealizableWithSilent.iterateM_of_le_size (bd := bd.withSilent) isNatRep_encUnary
     (fun count ↦ (size_encUnary count).ge) hstep (.const _)
     (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hcount hinit
     invariant invariant_init invariant_step invariant_le
+
+@[deprecated (since := "2026-12-05")] alias iterate_multiTapePolyTime := iterateM_multiTapePolyTime
 
 end IsPolyRealizableWithSilent
 

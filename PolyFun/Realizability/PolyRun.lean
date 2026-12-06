@@ -36,14 +36,14 @@ query to a summand with a trivial answer (a silent step) and counted as a round.
 For a machine that implements a program, the rounds can be read off the program. The machine
 returns within `k` rounds along allowed answers exactly when the program makes at most `k` calls
 on every allowed branch. That count is the unit-charge cost `FreeM.costUnder` over the allowed
-answers (`DynComputation.Implements.resolvesInUnder_init_iff`, in
+answers (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean`). `PolyRun.ofImplements` takes a bound on
 that cost as its hypothesis on `rounds`. If the handler does not distinguish continuations that
 agree on the allowed answers (`Handler.CongrUnder`), the `rounds input`-query run from the initial
 state gives the handled program (`DynComputation.Implements.runWithInput_eq`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`). That run is also an iteration of one
 step: `rounds input` iterations of `DynComputation.stutterStep` give the handled program
-(`DynComputation.Implements.map_some_liftM_eq_iterateM`, in
+(`DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean`). Every state that this iteration can
 produce is reachable by allowed answers (`DynComputation.exists_iterateM_stutterStep_eq_val_map`),
 so `space_le` bounds its size.
@@ -325,7 +325,8 @@ def PolyRun.ofImplements (realization : Realization C bd) {program : α → Free
     (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows where
   toRealization := realization
   rounds := rounds
-  resolves input := (himplements.resolvesInUnder_init_iff allows _ input).mpr (cost_le input)
+  resolves input :=
+    (himplements.resolvesInUnder_init_iff_costUnder_le allows _ input).mpr (cost_le input)
   rounds_poly := rounds_poly
   space := space
   space_le := space_le
@@ -442,7 +443,7 @@ theorem antitone {allows' : ∀ position, p.B position → Prop}
     IsPolyRealizableBy C bd allows' program := by
   obtain ⟨R, hR⟩ := h
   exact ⟨{ R with
-    resolves := fun input => (R.resolves input).antitone hallows
+    resolves := fun input => (R.resolves input).mono_allows hallows
     space_le := fun input reached hreach =>
       R.space_le input reached (hreach.mono_allows hallows) }, hR⟩
 

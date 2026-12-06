@@ -9,7 +9,7 @@ module
 public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.PFunctor.Handler.Sum
 public import ToCslib.Control.Monad.Iterate
-public import ToCslib.Data.PFunctor.Free.Loops
+import ToCslib.Data.PFunctor.Free.Loops
 
 /-!
 # Silent calls

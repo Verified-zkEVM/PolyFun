@@ -391,7 +391,7 @@ theorem ResolvesInUnder.mono {M : DynComputation.{u} p α β}
           exact fun direction hAllows ↦ ih (h direction hAllows) (by omega)
 
 /-- Restricting the set of admitted answers preserves relation-restricted resolution. -/
-theorem ResolvesInUnder.antitone {M : DynComputation.{u} p α β}
+theorem ResolvesInUnder.mono_allows {M : DynComputation.{u} p α β}
     {allows allows' : ∀ position, p.B position → Prop}
     (hAllows : ∀ position direction, allows' position direction → allows position direction)
     {k : ℕ} {state : M.State} (h : M.ResolvesInUnder allows k state) :
@@ -408,8 +408,10 @@ theorem ResolvesInUnder.antitone {M : DynComputation.{u} p α β}
           exact fun direction hAllows' ↦
             ih (h direction (hAllows position direction hAllows'))
 
+@[deprecated (since := "2026-12-05")] alias ResolvesInUnder.antitone := ResolvesInUnder.mono_allows
+
 /-- Allowing every typed answer recovers ordinary branchwise resolution. -/
-theorem resolvesInUnder_all_iff (M : DynComputation.{u} p α β)
+theorem resolvesInUnder_true_iff (M : DynComputation.{u} p α β)
     (k : ℕ) (state : M.State) :
     M.ResolvesInUnder (fun _ _ ↦ True) k state ↔ M.ResolvesIn k state := by
   induction k generalizing state with
@@ -422,6 +424,8 @@ theorem resolvesInUnder_all_iff (M : DynComputation.{u} p α β)
           rcases query with ⟨position, next⟩
           simp only [ResolvesInUnder, ResolvesIn, hview, true_implies]
           exact forall_congr' fun direction ↦ ih (next direction)
+
+@[deprecated (since := "2026-12-05")] alias resolvesInUnder_all_iff := resolvesInUnder_true_iff
 
 /-- Ordinary branchwise resolution implies resolution under any answer relation: restricting the
 allowed answers only weakens the universal quantification. -/

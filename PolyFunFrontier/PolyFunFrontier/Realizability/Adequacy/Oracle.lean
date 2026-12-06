@@ -22,12 +22,12 @@ import CslibFrontier.Languages.Probabilistic.Oracle.Support
 # Machine adequacy for polynomial runs over a word oracle
 
 cslib-frontier's word oracle programs draw uniform numbers and call external operations on words.
-This module proves machine adequacy for `PolyRun`s over that interface,
-`DynComputation.wordInterface`, at `StepClass.multiTapePolyTime`.
+This module proves machine adequacy for `PolyRun`s over that interface, `PFunctor.wordOracle`, at
+`StepClass.multiTapePolyTime`.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.DynComputation.wordInterface`: the interface of word oracle programs.
+* `PFunctor.wordOracle`: the interface of word oracle programs.
 * `PFunctor.DynSystem.DynComputation.WordAccess`: standard access to that interface at a boundary.
 * `PFunctor.DynSystem.DynComputation.PolyRun.UsesFairCoins`: the run draws only fair bits.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ReadsReplyPrefix`: the run reads a bounded prefix of
@@ -58,8 +58,9 @@ The law is shown for each stateful oracle. Run against the oracle, the step at a
 is `DynComputation.stutterStep` against the handler that answers draws uniformly and calls by the
 oracle. `UsesFairCoins` makes every reachable draw a draw from `Fin 2`, which a fair bit answers
 with the same law, and `ReadsReplyPrefix` lets the prefix of a reply stand for the whole reply. At
-the monad `StateT State PMF`, `DynComputation.Implements.map_some_liftM_eq_iterateM` then identifies
-the loop with the program run against the oracle (`ProbOracleComp.runWith`).
+the monad `StateT State PMF`,
+`DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep` then identifies the
+loop with the program run against the oracle (`ProbOracleComp.runWith`).
 
 The oracle hypotheses block two further failures:
 
@@ -79,30 +80,32 @@ variable {α β : Type}
 
 /-- The interface of cslib-frontier's word oracle programs: `Sum.inl n` draws uniformly from
 `Fin (n + 1)`, and `Sum.inr (op, w)` calls the external operation `op` on the word `w`. -/
-abbrev wordInterface (Operation : Type) : PFunctor.{0, 0} :=
+abbrev _root_.PFunctor.wordOracle (Operation : Type) : PFunctor.{0, 0} :=
   ⟨ℕ ⊕ (Operation × List Bool), probOracleSpec fun _ : Operation × List Bool => List Bool⟩
+
+@[deprecated (since := "2026-12-05")] alias wordInterface := PFunctor.wordOracle
 
 variable {Operation : Type} [DecidableEq Operation]
 
 /-- Standard access to the word oracle interface at a boundary: a position decodes in polynomial
 time to cslib-frontier's request form, and a reply or a fair bit encodes back as an answer. -/
-structure WordAccess (bd : Boundary multiTapePolyTime (wordInterface Operation) α β) where
+structure WordAccess (bd : Boundary multiTapePolyTime (wordOracle Operation) α β) where
   /-- The encoding of operations. -/
   operation : Operation ↪ List Bool
   /-- A position decodes to a draw size or a request. -/
-  request : ComputableInPolyTime (fun position : (wordInterface Operation).A => position) bd.pos
+  request : ComputableInPolyTime (fun position : (wordOracle Operation).A => position) bd.pos
     (encSum encUnary (encPair operation encBits))
   /-- A request with its reply encodes as an answer. -/
   reply : ComputableInPolyTime
     (fun call : (Operation × List Bool) × List Bool =>
-      (⟨Sum.inr call.1, call.2⟩ : (wordInterface Operation).Idx))
+      (⟨Sum.inr call.1, call.2⟩ : (wordOracle Operation).Idx))
     (encPair (encPair operation encBits) encBits) bd.idx
   /-- A fair bit encodes as the answer to a draw from `Fin 2`. -/
   coin : ComputableInPolyTime
-    (fun bit : Bool => (⟨Sum.inl 1, cond bit 1 0⟩ : (wordInterface Operation).Idx))
+    (fun bit : Bool => (⟨Sum.inl 1, cond bit 1 0⟩ : (wordOracle Operation).Idx))
     encBool bd.idx
 
-variable {bd : Boundary multiTapePolyTime (wordInterface Operation) α β}
+variable {bd : Boundary multiTapePolyTime (wordOracle Operation) α β}
 
 /-- Every draw on a run is a fair bit. -/
 def PolyRun.UsesFairCoins (run : PolyRun multiTapePolyTime bd fun _ _ => True) : Prop :=
@@ -201,14 +204,14 @@ private theorem reachableUnder_of_mem_support_oracleStep {limit : α → ℕ}
 interface: draws are answered uniformly and calls by `oracle`. -/
 private noncomputable abbrev runAnswers {State : Type}
     (oracle : Operation × List Bool → StateT State PMF (List Bool))
-    (position : (wordInterface Operation).A) :
-    StateT State PMF ((wordInterface Operation).B position) :=
+    (position : (wordOracle Operation).A) :
+    StateT State PMF ((wordOracle Operation).B position) :=
   OracleComp.sumHandler (fun n => StateT.lift (ProbComp.unifOracle n)) oracle position
 
 /-- The handler of the word oracle interface that gives the answers of `runAnswers oracle`. -/
 private noncomputable def runHandler {State : Type}
     (oracle : Operation × List Bool → StateT State PMF (List Bool)) :
-    Handler (StateT State PMF) (wordInterface Operation) :=
+    Handler (StateT State PMF) (wordOracle Operation) :=
   ⟨runAnswers oracle⟩
 
 variable {State : Type} (oracle : Operation × List Bool → StateT State PMF (List Bool))
@@ -316,7 +319,7 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
   refine (hloop.map (run.computableInPolyTime_getD_result? value₀)).congr
     fun input State oracle s => ?_
   -- The law: against every oracle, the loop is the program run against `runHandler oracle`.
-  have hlaw := himplements.map_some_liftM_eq_iterateM (runHandler oracle)
+  have hlaw := himplements.map_some_liftM_eq_map_result?_iterateM_stutterStep (runHandler oracle)
     (Handler.congrUnder_true _) ((run.resolves input).mono (hrounds input))
   rw [ProbOracleComp.runWith_eq_run_interpret, ProbOracleComp.runWith_eq_run_interpret,
     OracleComp.interpret_map, interpret_iterate_oracleStep run oracle hcoins hprefix input _
