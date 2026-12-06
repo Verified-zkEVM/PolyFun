@@ -42,9 +42,10 @@ fixed direction, for a state in any universe; where the universes agree it is `s
 
 * `PFunctor.DynSystem.DynComputation.map_result?_iterateM_stutterStep`: `n` steps read off by
   `result?` are the `n`-query run `runWith handler n`.
-* `PFunctor.DynSystem.DynComputation.Implements.map_some_liftM_eq_iterateM`: for a machine that
-  implements `program` and returns within `n` allowed queries, `n` steps from the initial state of
-  `input` give the handled program `program input`, with its result wrapped in `some`.
+* `PFunctor.DynSystem.DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`:
+  for a machine that implements `program` and returns within `n` allowed queries, `n` steps from the
+  initial state of `input` give the handled program `program input`, with its result wrapped in
+  `some`.
 * `PFunctor.DynSystem.DynComputation.exists_iterateM_stutterStep_eq_val_map`: every result of the
   iteration is reachable by allowed answers from the starting state.
 -/
@@ -190,8 +191,9 @@ theorem map_result?_iterateM_stutterStep (M : DynComputation.{uB} q α β) (hand
 Let `handler` not distinguish continuations that agree on the allowed answers. Then `n` steps
 from `state`, read off by `result?`, give `program` handled by `handler` with its result wrapped
 in `some`. -/
-theorem map_some_liftM_eq_iterateM_of_behavior_eq (M : DynComputation.{uB} q α β)
-    (handler : Handler m q) (hhandler : handler.CongrUnder allows) {n : ℕ} {state : M.State}
+theorem map_some_liftM_eq_map_result?_iterateM_stutterStep_of_behavior_eq
+    (M : DynComputation.{uB} q α β) (handler : Handler m q) (hhandler : handler.CongrUnder allows)
+    {n : ℕ} {state : M.State}
     {program : FreeM q β} (hsem : M.toDynSystem.behavior state = FreeM.toResumption program)
     (hres : M.ResolvesInUnder allows n state) :
     some <$> program.liftM handler =
@@ -199,18 +201,27 @@ theorem map_some_liftM_eq_iterateM_of_behavior_eq (M : DynComputation.{uB} q α 
   rw [M.map_result?_iterateM_stutterStep,
     M.runWith_eq_map_some_liftM_of_behavior_eq handler hhandler hsem hres]
 
+@[deprecated (since := "2026-12-05")]
+alias map_some_liftM_eq_iterateM_of_behavior_eq :=
+  map_some_liftM_eq_map_result?_iterateM_stutterStep_of_behavior_eq
+
 /-- Iterating `stutterStep` from an initial state gives the handled program. Let `M` implement
 `program` and return within `n` visible queries from the initial state of `input` along every
 branch of allowed answers. Let `handler` not distinguish continuations that agree on the allowed
 answers. Then `n` steps from that state, read off by `result?`, give `program input` handled by
 `handler` with its result wrapped in `some`. -/
-theorem Implements.map_some_liftM_eq_iterateM {M : DynComputation.{uB} q α β}
-    {program : α → FreeM q β} (h : M.Implements program) (handler : Handler m q)
-    (hhandler : handler.CongrUnder allows) {n : ℕ} {input : α}
+theorem Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep
+    {M : DynComputation.{uB} q α β} {program : α → FreeM q β} (h : M.Implements program)
+    (handler : Handler m q) (hhandler : handler.CongrUnder allows) {n : ℕ} {input : α}
     (hres : M.ResolvesInUnder allows n (M.init input)) :
     some <$> (program input).liftM handler =
       M.result? <$> Nat.iterateM n (M.stutterStep handler) (M.init input) :=
-  M.map_some_liftM_eq_iterateM_of_behavior_eq handler hhandler (h input) hres
+  M.map_some_liftM_eq_map_result?_iterateM_stutterStep_of_behavior_eq handler hhandler (h input)
+    hres
+
+@[deprecated (since := "2026-12-05")]
+alias Implements.map_some_liftM_eq_iterateM :=
+  Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep
 
 end Handled
 

@@ -391,12 +391,15 @@ theorem resolvesInUnder_seqComp_inr_iff (k : ℕ) (state : M₂.State) :
 
 /-- At a left state whose first machine has returned `value`, a sequential composition resolves as
 the second machine does from its initial state at `value`. -/
-theorem resolvesInUnder_seqComp_inl_of_view_eq_inl {k : ℕ} {state : M₁.State} {value : β}
+theorem resolvesInUnder_seqComp_inl_of_return_iff {k : ℕ} {state : M₁.State} {value : β}
     (hview : M₁.view state = Sum.inl value) :
     (M₁.seqComp M₂).ResolvesInUnder allows k (Sum.inl state) ↔
       M₂.ResolvesInUnder allows k (M₂.init value) :=
   resolvesInUnder_iff_of_view_eq_map (N := M₁.seqComp M₂) Sum.inr (seqComp_view_inr M₁ M₂)
     (seqComp_view_inl_of_return M₁ M₂ hview)
+
+@[deprecated (since := "2026-12-05")]
+alias resolvesInUnder_seqComp_inl_of_view_eq_inl := resolvesInUnder_seqComp_inl_of_return_iff
 
 /-- A sequential composition returns within `k₁ + k₂` queries along allowed answers from a left
 state, when the first machine returns within `k₁` from that state, and the second returns within
@@ -409,11 +412,11 @@ theorem ResolvesInUnder.seqComp_inl {k₁ k₂ : ℕ} {state : M₁.State}
   induction k₁ generalizing state with
   | zero =>
       obtain ⟨value, hview⟩ := (M₁.resolvesInUnder_zero allows state).mp h₁
-      rw [Nat.zero_add, resolvesInUnder_seqComp_inl_of_view_eq_inl hview]
+      rw [Nat.zero_add, resolvesInUnder_seqComp_inl_of_return_iff hview]
       exact h₂ state value (.refl _) hview
   | succ k₁ ih =>
       rcases hview : M₁.view state with value | ⟨position, next⟩
-      · rw [resolvesInUnder_seqComp_inl_of_view_eq_inl hview]
+      · rw [resolvesInUnder_seqComp_inl_of_return_iff hview]
         exact (h₂ state value (.refl _) hview).mono (Nat.le_add_left _ _)
       · rw [M₁.resolvesInUnder_query_succ_iff allows k₁ state position next hview] at h₁
         rw [Nat.add_right_comm, (M₁.seqComp M₂).resolvesInUnder_query_succ_iff allows _

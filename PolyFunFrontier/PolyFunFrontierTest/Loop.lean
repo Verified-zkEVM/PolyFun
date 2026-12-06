@@ -14,9 +14,9 @@ import PolyFun.Realizability.PolyRunClosure
 /-!
 # Loops of coin flips at polynomial time
 
-A run built with `PolyRun.iterate` flips the fair coin `n` times, for a count `n` written in unary,
+A run built with `PolyRun.iterateM` flips the fair coin `n` times, for a count `n` written in unary,
 and returns the parity of the flips. After each flip the loop flips once more and ignores the
-result: this is the call that `PolyRun.iterate` makes after each step. Unary counts satisfy
+result: this is the call that `PolyRun.iterateM` makes after each step. Unary counts satisfy
 `StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`, and the flips left, at most the count, are
 the loop's rank.
 
@@ -31,7 +31,7 @@ the bounds on the results of a flip come from `PolyRun.exists_size_answer_le_of_
 ignore the input, so they are runs on the value or the bit, precomposed with the second projection.
 `PolyRun.isPPTOn` then certifies both looped programs against the fair coin.
 
-The examples fail if `PolyRun.iterate` or `PolyRun.findSomeM?` gains a hypothesis that
+The examples fail if `PolyRun.iterateM` or `PolyRun.findSomeM?` gains a hypothesis that
 polynomial-time multi-tape machines cannot meet, if the Frontier representations stop matching the
 hypotheses they are stated for, or if a run stops being a `PolyRun` that `PolyRun.isPPTOn` accepts.
 -/
@@ -74,7 +74,7 @@ theorem implements_flipRun : flipRun.machine.Implements fun parity =>
 
 /-- `n` flips from `false`, with one ignored flip after each. -/
 noncomputable def flipsRun : PolyRun multiTapePolyTime countBoundary allowsFair :=
-  PolyRun.iterate (tick := ()) isNatRep_encUnary
+  PolyRun.iterateM (tick := ()) isNatRep_encUnary
     (flipRun.precomp (HasProd.snd_mem (C := multiTapePolyTime) encUnary encBool))
     (PolyRun.implements_precomp _ _ implements_flipRun) (.const ())
     (Lens.isAdmissible_id_multiTapePolyTime _ hposition) .id' (.const false)
@@ -92,7 +92,7 @@ theorem implements_flipsRun : flipsRun.machine.Implements fun count =>
       ((FreeM.lift (P := Coin) ()).bind fun flip => FreeM.pure (xor parity flip)).bind
         fun parity' => (FreeM.lift (P := Coin) ()).bind fun _ => FreeM.pure parity') false := by
   unfold flipsRun
-  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  exact PolyRun.implements_iterateM _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 /-- The looped program, handled by the fair coin, is strict PPT by machine adequacy. -/
 theorem flips_isPPTOn :

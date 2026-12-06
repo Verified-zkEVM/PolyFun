@@ -236,7 +236,7 @@ private theorem firstTerminates (input : PUnit) :
   change queryFirst.machine.ResolvesInUnder (fun _ _ ↦ True) 1
     (queryFirst.machine.init input) at hAll
   exact DynSystem.DynComputation.ResolvesIn.terminatesFrom <|
-    (queryFirst.machine.resolvesInUnder_all_iff 1 _).mp hAll
+    (queryFirst.machine.resolvesInUnder_true_iff 1 _).mp hAll
 
 /-- The existing all-response bound gives ordinary well-founded termination of phase two. -/
 private theorem secondTerminates (input : Bool) :
@@ -245,7 +245,7 @@ private theorem secondTerminates (input : Bool) :
   change querySecond.machine.ResolvesInUnder (fun _ _ ↦ True) 1
     (querySecond.machine.init input) at hAll
   exact DynSystem.DynComputation.ResolvesIn.terminatesFrom <|
-    (querySecond.machine.resolvesInUnder_all_iff 1 _).mp hAll
+    (querySecond.machine.resolvesInUnder_true_iff 1 _).mp hAll
 
 /-- The extracted first-phase program retains the concrete query-bearing machine semantics. -/
 private noncomputable def firstProgram :

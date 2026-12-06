@@ -172,6 +172,16 @@ theorem idx_le : ∃ bound : ℕ → ℕ, IsPolyBounded bd.input bound ∧
 noncomputable def callRun : PolyRun polySize bd allows :=
   PolyRun.call hquery hanswer htag (PolyRun.exists_size_answer_le_of_size_idx_le hanswer idx_le)
 
+/-- The realization of `callRun` as a run from the charge bound of its one call. -/
+noncomputable def callRunOfChargeBound : PolyRun polySize bd allows :=
+  PolyRun.ofChargeBound callRun.toRealization
+    (PolyRun.implements_call hquery hanswer htag
+      (PolyRun.exists_size_answer_le_of_size_idx_le hanswer idx_le))
+    (fun _ => 1) (isPolyBounded_const _ 1) (fun _ => by simp) callRun.space callRun.space_le
+    callRun.space_poly
+
+example (n : ℕ) : callRunOfChargeBound.rounds n = 1 := rfl
+
 theorem hsquare : polySize.Hom bd.out bd.out fun n : ℕ => n * n :=
   ⟨1, 2, fun n => by
     change n * n ≤ 1 * (n + 1) ^ 2

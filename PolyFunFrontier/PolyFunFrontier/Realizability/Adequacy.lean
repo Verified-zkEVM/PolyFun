@@ -40,9 +40,9 @@ head, calls the handler at the exposed position and applies the transition to th
 The loop runs for a polynomial clock that bounds `rounds`; a returned state stays where it is, so
 the extra steps change nothing. Every state the loop reaches is reachable by answers the handler can
 give, so `space` bounds its encoding, as cslib-frontier's loop rule `IsPPTOn.iterate_spec` requires.
-At the monad `PMF`, `DynComputation.Implements.map_some_liftM_eq_iterateM` identifies the law of the
-loop with the handled program. The parts of the loop that do not depend on the handler are separate
-lemmas, which `PolyRun.isOraclePPTOn` also uses: the clock
+At the monad `PMF`, `DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`
+identifies the law of the loop with the handled program. The parts of the loop that do not depend on
+the handler are separate lemmas, which `PolyRun.isOraclePPTOn` also uses: the clock
 (`PolyRun.exists_computableInPolyTime_rounds_le`), the space bound (`PolyRun.polyBounded_space`),
 the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
 (`Realization.computableInPolyTime_getD_result?`).
@@ -63,7 +63,9 @@ Each hypothesis blocks a known failure:
 
 * the realization pins `init`, so no advice enters the initial state;
 * `rounds_poly` excludes a loop of exponentially many free steps;
-* `space_le` excludes a value that doubles each round, which per-step admissibility allows;
+* `space_le` excludes a state that outgrows every polynomial in the input, which per-step
+  admissibility allows, such as the result of a call whose answers have no polynomial bound
+  (`not_exists_polyRun_call_snd` in PolyFun's tests);
 * the handler certificate in `PolyRun.isPPTOn` excludes a non-dyadic sampler.
 
 ## Main statements
@@ -245,7 +247,7 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
   have hcongr : (handler.mapTarget fun computation => ProbComp.eval computation).CongrUnder
       allows :=
     fun position _ f g hfg => PMF.bind_congr_on_support _ f g hfg
-  have hlaw := himplements.map_some_liftM_eq_iterateM _ hcongr
+  have hlaw := himplements.map_some_liftM_eq_map_result?_iterateM_stutterStep _ hcongr
     ((run.resolves input).mono (hrounds input))
   rw [ProbComp.eval_map, eval_iterate_stutterStep, ← PMF.monad_map_eq_map,
     ← Functor.map_map run.machine.result? (fun result => result.getD value₀),

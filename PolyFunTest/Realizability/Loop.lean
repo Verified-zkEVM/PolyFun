@@ -15,7 +15,7 @@ public import PolyFunTest.Realizability.PolyRunClosure
 
 On the fixture `polySize` of `PolyFunTest/Realizability/PolyRunClosure.lean`, over its interface
 whose positions and answers are natural numbers, with the call `0` between iterations:
-- a counter loop, `PolyRun.iterate`, repeats `n` times the call at the input `n`, answered by some
+- a counter loop, `PolyRun.iterateM`, repeats `n` times the call at the input `n`, answered by some
   `b` at most `n`, and returns the last answer. Its step reads the input. Counts are their own
   sizes, so they meet `StepClass.IsNatRep`, the value never grows past `n`, which is the
   invariant, and the steps left are the rank;
@@ -126,7 +126,7 @@ theorem implements_stepRun : stepRun.machine.Implements fun x =>
 
 /-- `n` times, the call at `n`, returning its answer. The value stays at most `n`. -/
 noncomputable def counterRun : PolyRun polySize bdCount allows :=
-  PolyRun.iterate (tick := (0 : ℕ)) natRep stepRun implements_stepRun (hzero _) (htagOf id id)
+  PolyRun.iterateM (tick := (0 : ℕ)) natRep stepRun implements_stepRun (hzero _) (htagOf id id)
     (polySize.id_mem _) (polySize.id_mem _) (fun input value _ => value ≤ input) (fun _ => le_rfl)
     (fun _ _ _ _ _ _ hallows => hallows)
     ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ _ _ hvalue => hvalue⟩
@@ -139,7 +139,7 @@ example : counterRun.machine.Implements fun n =>
       ((FreeM.lift (P := counter) n).bind fun direction => FreeM.pure direction).bind
         fun value' => (FreeM.lift (P := counter) 0).bind fun _ => FreeM.pure value') n := by
   unfold counterRun
-  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  exact PolyRun.implements_iterateM _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 /-! ## A list search -/
 

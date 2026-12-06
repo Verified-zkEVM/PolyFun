@@ -44,9 +44,9 @@ their silent steps as calls.
   the bound in both directions.
 * `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: a query
   budget is equivalent to a natural-number charge budget with unit charges.
-* `PFunctor.DynSystem.DynComputation.Implements.resolvesInUnder_init_iff`: a machine implementing
-  a program returns within `k` queries along the allowed answers exactly when the program's
-  unit-charge cost over those answers, `FreeM.costUnder`, is at most `k`.
+* `PFunctor.DynSystem.DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`: a machine
+  implementing a program returns within `k` queries along the allowed answers exactly when the
+  program's unit-charge cost over those answers, `FreeM.costUnder`, is at most `k`.
 * `PFunctor.DynSystem.DynComputation.Implements.post_of_reachableUnder`: a machine's returns at
   states reachable along allowed answers satisfy every postcondition of all the allowed returns of
   the program it implements.
@@ -164,12 +164,16 @@ theorem resolvesInUnder_iff_costUnder_le_of_behavior_eq (M : DynComputation.{u} 
 /-- Let `M` implement `program`. From the initial state of `input`, `M` returns within `k` visible
 queries along every branch of allowed answers exactly when the unit-charge cost of `program input`
 over the allowed answers is at most `k`. -/
-theorem Implements.resolvesInUnder_init_iff {M : DynComputation.{u} p α β}
+theorem Implements.resolvesInUnder_init_iff_costUnder_le {M : DynComputation.{u} p α β}
     {program : α → FreeM p β} (h : M.Implements program)
     (allows : ∀ position, p.B position → Prop) (k : ℕ) (input : α) :
     M.ResolvesInUnder allows k (M.init input) ↔
       FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ k :=
   M.resolvesInUnder_iff_costUnder_le_of_behavior_eq allows k _ _ (h input)
+
+@[deprecated (since := "2026-12-05")]
+alias Implements.resolvesInUnder_init_iff :=
+  Implements.resolvesInUnder_init_iff_costUnder_le
 
 /-! ## Returns along allowed answers -/
 

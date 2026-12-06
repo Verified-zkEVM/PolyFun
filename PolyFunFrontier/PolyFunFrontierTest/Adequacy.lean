@@ -327,7 +327,7 @@ variable (chooser : List Bool → ProbComp (List Bool)) (guesser : List Bool →
   Handler.sigma (procedure chooser guesser)
 
 /-- Everything a call over `Game` needs, once the chooser and the guesser are strict PPT. -/
-theorem gameAccess (hchooser : IsPPTOn encBits encBits chooser)
+theorem sigmaAccess_gameHandler (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
     SigmaAccess (.refl _) payloadEncoding answerEncoding (gameHandler chooser guesser)
       positionEncoding indexEncoding :=
@@ -349,7 +349,7 @@ by `PolyRun.seqCompWithInput`: each later call reads the results before it besid
 theorem gameProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
     IsPPTOn encBits encBool fun word => (gameProgram word).liftM (gameHandler chooser guesser) := by
-  have access := gameAccess chooser guesser hchooser hguesser
+  have access := sigmaAccess_gameHandler chooser guesser hchooser hguesser
   let bd : Boundary StepClass.multiTapePolyTime Game (List Bool) Bool :=
     ⟨encBits, encBool, positionEncoding, indexEncoding⟩
   let bd₁ := bd.withOut encBits

@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Realizability.Basic
+public import PolyFun.Realizability.PolyRun
 public import Mathlib.Algebra.Order.Monoid.Canonical.Defs
 
 /-!
@@ -45,6 +46,7 @@ of PPT.
 
 * `PFunctor.QuantitativeStepClass`: costed executable realizers for the admissible functions
   of a step class.
+* `PFunctor.QuantitativeStepClass.toHasSize`: the backend's encoded size as a `StepClass.HasSize`.
 * `PFunctor.QuantitativeStepClass.HasComposition`: executable identity and composition with
   an upper bound on the cost of a composite.
 * `PFunctor.ExecutionCost`: a resource record that adds work, queries, and traffic and takes
@@ -106,6 +108,13 @@ structure QuantitativeStepClass (C : StepClass.{u, v}) where
 namespace QuantitativeStepClass
 
 variable {C : StepClass.{u, v}} (Q : QuantitativeStepClass.{u, v, w} C)
+
+/-- The encoded size of a quantitative backend, as the size that `PolyRun`'s polynomial bounds
+read. -/
+abbrev toHasSize : C.HasSize := ⟨Q.size⟩
+
+theorem size_toHasSize {A : Type u} (a : C.Str A) (x : A) :
+    @StepClass.HasSize.size C Q.toHasSize A a x = Q.size a x := rfl
 
 /-- Executable identity and sequential composition for a quantitative backend.
 
@@ -998,7 +1007,7 @@ theorem RunsWithin.interfaceTraffic_le {R : QuantitativeRealization Q bd}
 theorem RunsWithin.resolvesIn {R : QuantitativeRealization Q bd}
     {bound : α → ExecutionCost} (h : R.RunsWithin bound) (input : α) :
     R.machine.ResolvesIn (bound input).queries (R.machine.init input) :=
-  (R.machine.resolvesInUnder_all_iff _ _).mp (h.2.1 input)
+  (R.machine.resolvesInUnder_true_iff _ _).mp (h.2.1 input)
 
 /-- A quantitative run satisfies syntactic progress at every trace-reachable state. -/
 theorem RunsWithin.traceProgress {R : QuantitativeRealization Q bd}

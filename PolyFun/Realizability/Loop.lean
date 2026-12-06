@@ -193,6 +193,7 @@ iterations, each followed by at most one call to `tick`. The space is the larges
 that the loop reaches. Both are polynomial because the rounds and the space of `R` are polynomial
 in the size of the loop state. The invariant is what keeps loop states from growing across
 iterations, which bounds on each iteration alone do not control. -/
+@[simps! rounds]
 noncomputable def loop (hbody : R.machine.Implements body)
     (htick : C.Hom stateRep bd.pos fun _ ↦ tick)
     (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) (hstart : C.Hom bd.input stateRep start)

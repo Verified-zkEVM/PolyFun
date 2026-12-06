@@ -140,6 +140,28 @@ def doublingAdversary : DynSystem ℕ (ℕ y^ ℕ) :=
 example : (DynSystem.closedGame countingResponder doublingAdversary).iterate (0, 5) 3
     = (3, 4) := rfl
 
+/-- The handler that answers every query `n` with `n + 1`. -/
+def succHandler : Handler Id (ℕ y^ ℕ) where
+  toFun n := n + 1
+
+/-- Three Kleisli steps of the doubling adversary against `succHandler`, as `Nat.iterateM`:
+`1 ↦ 4 ↦ 10 ↦ 22`. -/
+example : Nat.iterateM 3 (DynSystem.kleisliStep succHandler doublingAdversary) 1 =
+    (pure 22 : Id ℕ) := by
+  rw [← DynSystem.kleisliIterate_eq_iterateM]
+  rfl
+
+/-- The stateful handler that answers every query with its count and increments the count. -/
+def countingHandler : Handler (StateT ℕ Id) (ℕ y^ ℕ) where
+  toFun _ := modifyGet fun count => (count, count + 1)
+
+/-- Three steps against `countingHandler`, as `Nat.iterateM`, replay the closed game of
+`countingResponder`: `(0, 5) ↦ (1, 0) ↦ (2, 2) ↦ (3, 4)`. -/
+example : Nat.iterateM 3 (DynSystem.stepWith countingHandler doublingAdversary) (0, 5) =
+    (pure (3, 4) : Id (ℕ × ℕ)) := by
+  rw [← DynSystem.iterateWith_eq_iterateM]
+  rfl
+
 /-! ## The Moore win-bit game: `game` at `r := Bool y^ PUnit` -/
 
 /-- A challenger with a Moore win bit: the adversary wins when its query matches
