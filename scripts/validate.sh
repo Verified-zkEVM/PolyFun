@@ -89,6 +89,7 @@ if (( run_lint )); then
     Examples.Tutorials.Requests Examples.Tutorials.Machines Examples.Tutorials.IndexedPrograms \
     Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
     Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
+    Examples.Tutorials.LazyRandomOracle \
     Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
     Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
     Examples.IO.Console Examples.IO.Storage \
@@ -127,7 +128,7 @@ if (( run_axioms )); then
     --root Examples.Tutorials.Requests --root Examples.Tutorials.Machines \
     --root Examples.Tutorials.IndexedPrograms --root Examples.Tutorials.InteractionTrees \
     --root Examples.Tutorials.ParallelReports --root Examples.Tutorials.VersionedRequests \
-    --root Examples.Tutorials.UpdatePolicies \
+    --root Examples.Tutorials.UpdatePolicies --root Examples.Tutorials.LazyRandomOracle \
     --root Examples.Tutorials.ReviewableWorkflows --root Examples.Tutorials.FairWorkQueues \
     --root Examples.Tutorials.BoundedController --root Examples.Tutorials.LazyLanguages --root Examples.Tutorials.SequentialGames \
     --root Examples.Tutorials.ScopedPrograms --root Examples.Tutorials.ScopedEffects \
