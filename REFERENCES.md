@@ -55,6 +55,20 @@ interface.
 Used in: `PolyFun/Control/Monad/Indexed.lean`, `PolyFun/IPFunctor/Basic.lean`,
 `PolyFun/IPFunctor/Free/Basic.lean`.
 
+### ACU15 — Altenkirch, Chapman, Uustalu, *Monads need not be endofunctors*
+
+Thorsten Altenkirch, James Chapman, and Tarmo Uustalu.
+*Monads Need Not Be Endofunctors*.
+*Logical Methods in Computer Science* 11(1:3), 2015.
+DOI: <https://doi.org/10.2168/LMCS-11(1:3)2015>
+
+Relative monads, whose unit and extension compare objects through a functor `J` instead of
+requiring an endofunctor. The motivating example is the untyped lambda calculus over finite sets
+of variables, a relative monad over the inclusion of finite cardinals in sets. PolyFun's scoped
+terms are the typed version of this example, over the variable families of contexts.
+
+Used in: `PolyFun/Control/Monad/Relative.lean`, `PolyFun/IPFunctor/Scoped/Relative.lean`.
+
 ### NS24 — Niu and Spivak, *Polynomial Functors*
 
 Nelson Niu and David I. Spivak.
