@@ -175,8 +175,8 @@ existing test surface. A useful review experiment alone does not justify a new s
 
 ## Attribution And File Headers
 
-PolyFun uses explicit Lean file headers. Every Lean file under `PolyFun/` names one copyright
-holder, "PolyFun Contributors". [`Verified-zkEVM/ArkLib`](https://github.com/Verified-zkEVM/ArkLib)
+PolyFun uses explicit Lean file headers. The copyright line of every Lean file under `PolyFun/`
+names "PolyFun Contributors". [`Verified-zkEVM/ArkLib`](https://github.com/Verified-zkEVM/ArkLib)
 uses the same convention. The standard header is:
 
 ```lean
@@ -188,16 +188,18 @@ Authors: Author Name
 ```
 
 * `CURRENT_YEAR` is the calendar year when the file is created.
-* The first line *always* gives the copyright to "PolyFun Contributors", never to an individual.
-  The project then keeps the copyright, and the headers do not diverge as contributors change.
+* The first line *always* names "PolyFun Contributors", never an individual. The phrase is a
+  collective name for the people and organizations who have contributed to PolyFun, as recorded in
+  the Git history (see [Copyright notices](#copyright-notices)). One name keeps the headers from
+  diverging as contributors change. It does not move anyone's copyright to the project.
 * The `Authors:` line *always* names individual humans. List the people credited for the design
   and content of the file, separated by commas. This line is the human-attribution channel, and
   routine edits preserve it.
 
 Follow this attribution policy:
 
-1. **New files**: add the standard header with the current year and "PolyFun Contributors" as
-   the copyright holder. Name the credited authors on the `Authors:` line.
+1. **New files**: add the standard header with the current year and "PolyFun Contributors" on
+   the copyright line. Name the credited authors on the `Authors:` line.
 2. **Routine edits to existing files**: preserve the existing `Authors:` line. Do not rewrite
    attribution only because you edited the file. The copyright line stays "PolyFun Contributors".
 3. **Substantial rewrites or replacements**: if new content effectively replaces a file, update
@@ -426,3 +428,17 @@ check its public interfaces.
 
 This project is licensed under Apache 2.0. By contributing, you agree
 that your contributions are licensed under the same terms.
+
+### Copyright notices
+
+"PolyFun Contributors" in file headers means the people and organizations who have contributed to
+PolyFun, as recorded in the Git history of this repository (commit authors and `Co-authored-by:`
+trailers). The phrase is not a legal entity.
+
+Contributors keep the copyright in their contributions. PolyFun does not ask for a copyright
+assignment or a contributor license agreement. Each contribution is licensed to everyone under the
+Apache License 2.0 (section 5 of the license). If your employer owns the copyright in your work,
+make sure you may contribute it under these terms.
+
+The `Authors:` line credits the people responsible for the design and content of a file. It is not
+a complete list of copyright holders; the Git history is.
