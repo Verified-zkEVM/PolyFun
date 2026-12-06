@@ -63,14 +63,6 @@ namespace FreeM
 
 variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {α : Type v}
 
-/-- A postcondition that holds at every result holds under the demonic fold, whatever answers are
-allowed. -/
-theorem wpFold_demonicUnder_of_forall (allows : (a : P.A) → P.B a → Prop) {post : α → Prop}
-    (h : ∀ r, post r) (x : FreeM P α) : wpFold (OpSpec.demonicUnder allows) x post := by
-  induction x with
-  | pure r => exact h r
-  | lift_bind a r ih => exact fun b _ => ih b
-
 /-- **A demonic postcondition through a handler.** If every result each implementation can return
 along `allowsQ` is allowed by `allows`, a postcondition of `x` along `allows` is a postcondition of
 the simulated program along `allowsQ`. -/

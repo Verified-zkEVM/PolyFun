@@ -352,9 +352,12 @@ public import PolyFun.PFunctor.Dynamical.CofreeMate.FiniteProjection
 public import PolyFun.PFunctor.Dynamical.Combinators
 public import PolyFun.PFunctor.Dynamical.DynComputation
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
+public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedFold
 public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
+public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
+public import PolyFun.PFunctor.Dynamical.DynComputation.Loop
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
@@ -460,6 +463,7 @@ public import PolyFun.PFunctor.Handler.Meter
 public import PolyFun.PFunctor.Handler.Normalization
 public import PolyFun.PFunctor.Handler.Normalization.Attr
 public import PolyFun.PFunctor.Handler.Settled
+public import PolyFun.PFunctor.Handler.Silent
 public import PolyFun.PFunctor.Handler.StateLens
 public import PolyFun.PFunctor.Handler.Stateful
 public import PolyFun.PFunctor.Handler.Stateful.Charge
@@ -531,7 +535,12 @@ public import PolyFun.Realizability.Closure
 public import PolyFun.Realizability.DynSystem
 public import PolyFun.Realizability.DynSystemClosure
 public import PolyFun.Realizability.Instances
+public import PolyFun.Realizability.Loop
+public import PolyFun.Realizability.Loop.Iterate
+public import PolyFun.Realizability.Loop.List
 public import PolyFun.Realizability.Machine
+public import PolyFun.Realizability.PolyRun
+public import PolyFun.Realizability.PolyRunClosure
 public import PolyFun.Realizability.Quantitative
 public import PolyFun.Realizability.Quantitative.BoundedClosure
 public import PolyFun.Realizability.Quantitative.Carry
@@ -555,4 +564,5 @@ public import PolyFun.Realizability.Quantitative.TraceCost
 public import PolyFun.Realizability.Quantitative.WordClass
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
+public import PolyFun.Realizability.Silent
 public import PolyFun.Realizability.StepClass

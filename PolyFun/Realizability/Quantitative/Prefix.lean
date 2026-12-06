@@ -27,8 +27,9 @@ unrolling of the same machine.
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.map_returned_runPrefix`: erasing
-  state and cost from `runPrefix` gives the bounded unrolling of the machine.
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.map_result?_runPrefix`: erasing
+  the cost from `runPrefix` and reading off the reached state with `DynComputation.result?` gives
+  the bounded unrolling of the machine.
 * `PFunctor.DynSystem.DynComputation.QuantitativeRealization.runPrefix_trace`: every result of
   `runPrefix` is witnessed by an execution trace to its state with its cost.
 * `PFunctor.DynSystem.DynComputation.QuantitativeRealization.observedCost_eq_executionCost`: the
@@ -87,11 +88,9 @@ theorem runPrefix_add (R : QuantitativeRealization Q bd) (n m : ℕ)
           simp [ih, map_bind, bind_map_left, add_assoc]
 
 /-- Observe whether the reached state has returned, without consuming another query. -/
-@[expose]
+@[expose, deprecated DynComputation.result? +typeChanged (since := "2026-12-02")]
 def returned (R : QuantitativeRealization Q bd) (state : R.machine.State) : Option β :=
-  match R.machine.view state with
-  | .inl value => some value
-  | .inr _ => none
+  R.machine.result? state
 
 /-- Charge initialization and the final observation around an accumulated transition cost. -/
 @[expose]
@@ -102,14 +101,14 @@ def observedCost (R : QuantitativeRealization Q bd) (input : α)
     ExecutionCost.observe (Q.size R.state out.1) (Q.size bd.head (R.machine.head out.1))
 
 /-- Cost erasure recovers the ordinary bounded machine semantics, including unresolved `none`. -/
-theorem map_returned_runPrefix (R : QuantitativeRealization Q bd)
+theorem map_result?_runPrefix (R : QuantitativeRealization Q bd)
     (n : ℕ) (state : R.machine.State) :
-    (fun out => R.returned out.1) <$> R.runPrefix n state = R.machine.unroll n state := by
+    (fun out => R.machine.result? out.1) <$> R.runPrefix n state = R.machine.unroll n state := by
   induction n generalizing state with
-  | zero => cases hview : R.machine.view state <;> simp [runPrefix, unroll, returned, hview]
+  | zero => cases hview : R.machine.view state <;> simp [runPrefix, unroll, result?, hview]
   | succ n ih =>
       cases hview : R.machine.view state with
-      | inl value => simp [runPrefix, unroll, returned, hview]
+      | inl value => simp [runPrefix, unroll, result?, hview]
       | inr query =>
           rcases query with ⟨position, next⟩
           simp only [runPrefix, unroll, hview]
@@ -117,6 +116,9 @@ theorem map_returned_runPrefix (R : QuantitativeRealization Q bd)
           funext direction
           simpa only [FreeM.map_eq_map, Functor.map_map, Function.comp_def] using
             ih (next direction)
+
+@[deprecated map_result?_runPrefix (since := "2026-12-02")]
+alias map_returned_runPrefix := map_result?_runPrefix
 
 /-- Every returned state and transition charge is realized by an actual syntactic prefix. -/
 theorem runPrefix_trace (R : QuantitativeRealization Q bd) (n : ℕ)
@@ -145,13 +147,14 @@ theorem runPrefix_trace (R : QuantitativeRealization Q bd) (n : ℕ)
 /-- A prefix uses at most its query budget. If it is unresolved, it consumed that entire budget. -/
 theorem runPrefix_queries (R : QuantitativeRealization Q bd) (n : ℕ)
     (state : R.machine.State) :
-    AllOutputs (fun out => out.2.queries ≤ n ∧ (R.returned out.1 = none → out.2.queries = n))
+    AllOutputs
+      (fun out => out.2.queries ≤ n ∧ (R.machine.result? out.1 = none → out.2.queries = n))
       (R.runPrefix n state) := by
   induction n generalizing state with
   | zero => simp [runPrefix, allOutputs_pure]
   | succ n ih =>
       cases hview : R.machine.view state with
-      | inl value => simp [runPrefix, hview, allOutputs_pure, returned]
+      | inl value => simp [runPrefix, hview, allOutputs_pure, result?]
       | inr query =>
           rcases query with ⟨position, next⟩
           rw [runPrefix, hview, FreeM.allOutputs_liftBind]
@@ -161,7 +164,7 @@ theorem runPrefix_queries (R : QuantitativeRealization Q bd) (n : ℕ)
           obtain ⟨hle, heq⟩ := ih (next direction) tail htail
           change
             (RankedResource.queryStepCost R state position direction + tail.2).queries ≤ n + 1 ∧
-            (R.returned tail.1 = none →
+            (R.machine.result? tail.1 = none →
               (RankedResource.queryStepCost R state position direction + tail.2).queries = n + 1)
           simp only [RankedResource.queryStepCost, ExecutionCost.queries_add,
             ExecutionCost.queries_ofWork, ExecutionCost.queries_observe,

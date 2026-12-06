@@ -8,6 +8,7 @@ module
 public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.Lens.Basic
 public meta import PolyFun.Lint.HandlerApply
+import PolyFun.Control.Monad.Support
 
 /-!
 # Monadic handlers for polynomial functors
@@ -34,6 +35,8 @@ through the pulled-back handler (`PFunctor.Handler.liftM_mapLens`, in
 * `PFunctor.Handler.comapLens`: pull a handler back along a lens.
 * `PFunctor.Handler.Stateful`: a handler in `StateT S m`, which threads a state `S`.
 * `PFunctor.Handler.sigma`: combine handlers of a family into a handler of its indexed coproduct.
+* `PFunctor.Handler.CongrUnder`: a handler that does not distinguish continuations agreeing on the
+  allowed answers.
 
 ## Main statements
 
@@ -41,6 +44,8 @@ through the pulled-back handler (`PFunctor.Handler.liftM_mapLens`, in
   lens in turn.
 * `PFunctor.Handler.mapTarget_comapLens`: a change of target that commutes with `Functor.map`
   commutes with pulling back.
+* `PFunctor.Handler.congrUnder_of_canReturn`: a handler whose possible answers are all allowed
+  satisfies `CongrUnder`.
 -/
 
 @[expose] public section
@@ -195,6 +200,39 @@ theorem sigma_apply {I : Type uI} {P : I → PFunctor.{uA, u}} {m : Type u → T
     (f : (i : I) → PFunctor.Handler m (P i)) (i : I) (a : (P i).A) :
     sigma f (PFunctor.sigma.mk i a) = f i a :=
   rfl
+
+/-! ## Handlers that respect allowed answers -/
+
+section CongrUnder
+
+variable {m : Type u → Type v} {q : PFunctor.{uA, u}}
+
+/-- `handler.CongrUnder allows`: at every position, binding the handler's answer into two
+continuations that agree on the answers that `allows` accepts gives the same computation. In a
+monad with `WeaklyLawfulMonadAttach`, a handler satisfies it when every answer it can return is
+allowed (`Handler.congrUnder_of_canReturn`). -/
+def CongrUnder [Bind m] (handler : Handler m q) (allows : ∀ position, q.B position → Prop) :
+    Prop :=
+  ∀ position {γ : Type u} (f g : q.B position → m γ),
+    (∀ direction, allows position direction → f direction = g direction) →
+      handler position >>= f = handler position >>= g
+
+/-- A handler whose possible answers are all allowed does not distinguish continuations that agree
+on the allowed answers. -/
+theorem congrUnder_of_canReturn [Monad m] [LawfulMonad m] [MonadAttach m]
+    [WeaklyLawfulMonadAttach m] (handler : Handler m q) {allows : ∀ position, q.B position → Prop}
+    (h : ∀ position direction, MonadAttach.CanReturn (handler position) direction →
+      allows position direction) :
+    handler.CongrUnder allows :=
+  fun position _ _ _ hfg => MonadAttach.bind_congr_of_canReturn _ fun direction hdirection =>
+    hfg direction (h position direction hdirection)
+
+/-- Every handler satisfies `CongrUnder` when every answer is allowed: continuations that agree on
+all answers are equal. -/
+theorem congrUnder_true [Bind m] (handler : Handler m q) : handler.CongrUnder fun _ _ => True :=
+  fun _ _ _ _ hfg => congrArg _ (funext fun direction => hfg direction trivial)
+
+end CongrUnder
 
 end Handler
 

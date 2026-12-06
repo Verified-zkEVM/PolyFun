@@ -9,6 +9,7 @@ public import PolyFun.PFunctor.Dynamical.Responder
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Dynamical.Combinators
 public import PolyFun.PFunctor.Lens.Duoidal
+public import ToCslib.Control.Monad.Iterate
 
 /-!
 # Games: challengers wired against adversaries along evaluation
@@ -59,6 +60,9 @@ interface.
   steps as `kleisliStep` does and leaves the handler state unchanged.
 * `PFunctor.DynSystem.stepWith_toStateful`: at `m := Id`, a responder's stateful handler steps
   the closed game.
+* `PFunctor.DynSystem.kleisliIterate_eq_iterateM`, `PFunctor.DynSystem.iterateWith_eq_iterateM`:
+  in a lawful monad, the two runs are `Nat.iterateM` of their steps. They unfold at the first
+  step, and `Nat.iterateM` at the last.
 
 ## References
 
@@ -155,6 +159,15 @@ def kleisliIterate (h : Handler m q) (A : DynSystem S q) : ℕ → S → m S
 theorem kleisliIterate_succ (h : Handler m q) (A : DynSystem S q) (n : ℕ) (s : S) :
     kleisliIterate h A (n + 1) s = kleisliStep h A s >>= kleisliIterate h A n := rfl
 
+/-- In a lawful monad, `kleisliIterate` is `Nat.iterateM` of `kleisliStep`. -/
+theorem kleisliIterate_eq_iterateM [LawfulMonad m] (h : Handler m q) (A : DynSystem S q)
+    (n : ℕ) (s : S) : kleisliIterate h A n s = Nat.iterateM n (kleisliStep h A) s := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+      rw [kleisliIterate_succ, Nat.iterateM_succ_bind]
+      exact bind_congr ih
+
 /-- One step of a system driven by a *stateful* handler: the handler threads its
 own state `σ` alongside the system's, handler state first in the pair. -/
 def stepWith (h : Handler.Stateful m σ q) (A : DynSystem S q)
@@ -173,6 +186,15 @@ def iterateWith (h : Handler.Stateful m σ q) (A : DynSystem S q) :
 
 theorem iterateWith_succ (h : Handler (StateT σ m) q) (A : DynSystem S q) (n : ℕ) (p : σ × S) :
     iterateWith h A (n + 1) p = stepWith h A p >>= iterateWith h A n := rfl
+
+/-- In a lawful monad, `iterateWith` is `Nat.iterateM` of `stepWith`. -/
+theorem iterateWith_eq_iterateM [LawfulMonad m] (h : Handler.Stateful m σ q) (A : DynSystem S q)
+    (n : ℕ) (p : σ × S) : iterateWith h A n p = Nat.iterateM n (stepWith h A) p := by
+  induction n generalizing p with
+  | zero => rfl
+  | succ n ih =>
+      rw [iterateWith_succ, Nat.iterateM_succ_bind]
+      exact bind_congr ih
 
 /-- A stateless handler lifted into the state monad steps the system as
 `kleisliStep` does and carries the handler state unchanged. -/
