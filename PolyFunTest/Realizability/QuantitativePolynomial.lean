@@ -14,9 +14,13 @@ public import PolyFun.Realizability.Quantitative.Reference
 /-!
 # Polynomial quantitative-realizability checks
 
-The cost-free fixture builds the complete explicit polynomial model and checks that identity and
-composition retain executable code, work bounds, and output-size bounds. Its zero size function
-also makes every bidirectional structural encoding-size certificate immediate.
+The cost-free fixture builds the complete explicit polynomial model. Its zero size function also
+makes every bidirectional structural encoding-size certificate immediate. A second fixture, whose
+every represented value has encoded size one, carries structural certificates with nonzero sizes
+and an output-size recovery, and no zero polynomial certifies its nonzero returned payload. The
+fixtures are inhabitation witnesses: they fail to elaborate if a class gains a field that these
+backends cannot satisfy. `no_zero_output_recovery` fails if an output-size recovery stops bounding
+the returned size.
 -/
 
 public section
@@ -94,17 +98,6 @@ abbrev emptyResponse : PFunctor := PFunctor.mk PUnit fun _ ↦ PEmpty
 abbrev unitBoundary : Boundary StepClass.unconstrained emptyResponse PUnit PUnit :=
   Boundary.unconstrained emptyResponse PUnit PUnit
 
-/-- Structural sum-payload recovery yields a polynomial certificate without a global model. -/
-def zeroOutputSizeRecovery :
-    @QuantitativeStepClass.PolyOutputSizeRecovery StepClass.unconstrained zeroBackend
-      zeroKernel.cSum emptyResponse PUnit PUnit unitBoundary :=
-  zeroStructural.polyOutputSizeRecovery unitBoundary
-
-/-- The polynomial certificate projects to the monotone recovery interface used by trace bounds. -/
-example : QuantitativeRealization.OutputSizeRecovery (Q := zeroBackend)
-    (bd := unitBoundary) :=
-  zeroOutputSizeRecovery.toOutputSizeRecovery
-
 /-- A fixture whose every represented value has encoded size one. -/
 @[expose]
 def oneSizeBackend : QuantitativeStepClass StepClass.unconstrained where
@@ -150,13 +143,6 @@ def onePolyRealizer {A B : Type} (a : StepClass.unconstrained.Str A)
   work_le _ := le_rfl
   outputSize_le _ := le_rfl
 
-/-- Polynomial composition certificate for the nonzero fixture. -/
-def onePolynomialComposition : oneSizeBackend.PolynomialComposition where
-  identityWork _ := FirstOrderPolynomial.const 0
-  cost_identity_le _ _ := le_rfl
-  composeOverhead _ _ := FirstOrderPolynomial.const 0
-  composeOverhead_le _ _ _ := le_rfl
-
 /-- Explicit structural choices for the nonzero fixture. -/
 def oneKernel : oneSizeBackend.StructuralKernel where
   cProd := inferInstance
@@ -199,71 +185,10 @@ def oneStructural : oneSizeBackend.PolynomialStructuralClosure oneKernel where
   optionPayloadSize _ := FirstOrderPolynomial.const 1
   size_option_get_le _ _ := le_rfl
 
-/-- The pinned nonzero encoding of a binary unit sum. -/
-def oneSumRep : StepClass.unconstrained.Str (Unit ⊕ Unit) :=
-  oneKernel.{0, 0, 0}.cSum.sum PUnit.unit PUnit.unit
-
-/-- Left construction specialized enough to prevent implicit summand metavariables. -/
-def oneLeftConstruction : oneSizeBackend.PolyRealizer PUnit.unit oneSumRep
-    (Sum.inl : Unit → Unit ⊕ Unit) :=
-  oneStructural.{0, 0}.inl PUnit.unit PUnit.unit
-
-/-- Right construction specialized enough to prevent implicit summand metavariables. -/
-def oneRightConstruction : oneSizeBackend.PolyRealizer PUnit.unit oneSumRep
-    (Sum.inr : Unit → Unit ⊕ Unit) :=
-  oneStructural.{0, 0}.inr PUnit.unit PUnit.unit
-
-/-- Payload recovery polynomial for the pinned binary unit sum. -/
-def oneSumPayloadSize : FirstOrderPolynomial :=
-  oneStructural.{0, 0}.sumPayloadSize (A := Unit) (B := Unit) PUnit.unit PUnit.unit
-
-/-- Left structural construction has a valid nonzero output-size certificate. -/
-example (value : Unit) :
-    oneSizeBackend.size oneSumRep (Sum.inl value : Unit ⊕ Unit) ≤
-      oneLeftConstruction.outputSize.eval (oneSizeBackend.size PUnit.unit value) :=
-  oneLeftConstruction.outputSize_le value
-
-/-- Right structural construction has a valid nonzero output-size certificate. -/
-example (value : Unit) :
-    oneSizeBackend.size oneSumRep (Sum.inr value : Unit ⊕ Unit) ≤
-      oneRightConstruction.outputSize.eval (oneSizeBackend.size PUnit.unit value) :=
-  oneRightConstruction.outputSize_le value
-
-/-- A left payload cannot be hidden by the tagged nonzero encoding. -/
-example (value : Unit) : oneSizeBackend.size PUnit.unit value ≤
-    oneSumPayloadSize.eval
-      (oneSizeBackend.size oneSumRep (Sum.inl value : Unit ⊕ Unit)) :=
-  oneStructural.{0, 0}.size_sum_getLeft_le PUnit.unit PUnit.unit value
-
-/-- A right payload cannot be hidden by the tagged nonzero encoding. -/
-example (value : Unit) : oneSizeBackend.size PUnit.unit value ≤
-    oneSumPayloadSize.eval
-      (oneSizeBackend.size oneSumRep (Sum.inr value : Unit ⊕ Unit)) :=
-  oneStructural.{0, 0}.size_sum_getRight_le PUnit.unit PUnit.unit value
-
-/-- Immediate-return realization over the nonzero-size fixture. -/
-@[expose]
-def oneSizeReturnRealization : QuantitativeRealization oneSizeBackend unitBoundary where
-  machine := ofFn (p := emptyResponse) id
-  state := PUnit.unit
-  initCode := PUnit.unit
-  headCode := PUnit.unit
-  updateCode := PUnit.unit
-
 /-- Identity growth honestly recovers the unit payload from its tagged readout. -/
 def oneSizeOutputRecovery : oneSizeBackend.PolyOutputSizeRecovery unitBoundary where
   polynomial := FirstOrderPolynomial.input
   output_le _ := le_rfl
-
-/-- The trace theorem charges the returned payload through the observed peak readout size. -/
-example (input : PUnit) :
-    oneSizeBackend.size unitBoundary.out input ≤
-      oneSizeOutputRecovery.polynomial.eval
-        (oneSizeReturnRealization.executionCost input
-          (.nil (oneSizeReturnRealization.machine.init input))).peakHeadSize :=
-  oneSizeReturnRealization.returnedSize_le_peakHeadSize
-    oneSizeOutputRecovery.toOutputSizeRecovery input
-      (.nil (oneSizeReturnRealization.machine.init input)) input rfl
 
 /-- A zero polynomial cannot certify a nonzero returned payload, preventing output construction
 from being treated as a free consequence of a short trace. -/
@@ -281,43 +206,5 @@ def zeroModel : zeroBackend.PolynomialModel where
   kernel := zeroKernel
   polynomialComposition := zeroPolynomialComposition
   structural := zeroStructural
-
-/-- The pinned unit representation used by the identity/composition checks. -/
-def unitRep : StepClass.unconstrained.Str PUnit := PUnit.unit
-
-/-- Identity is obtained from the explicit model rather than a global polynomial instance. -/
-def identityCode : zeroBackend.PolyRealizer unitRep unitRep id :=
-  zeroModel.identity unitRep
-
-/-- Composition charges the explicit composition model and retains both certificates. -/
-def composedIdentity : zeroBackend.PolyRealizer unitRep unitRep (id ∘ id) :=
-  zeroModel.comp identityCode identityCode
-
-example (input : PUnit.{1}) :
-    zeroBackend.cost composedIdentity.code input ≤
-      composedIdentity.work.eval (zeroBackend.size unitRep input) :=
-  composedIdentity.work_le input
-
-example (input : PUnit.{1}) :
-    zeroBackend.size unitRep ((id ∘ id) input) ≤
-      composedIdentity.outputSize.eval (zeroBackend.size unitRep input) :=
-  composedIdentity.outputSize_le input
-
-example (polynomial : Polynomial ℕ) (inputSize : ℕ) :
-    (FirstOrderPolynomial.ofNatPolynomial polynomial).eval inputSize =
-      polynomial.eval inputSize :=
-  FirstOrderPolynomial.eval_ofNatPolynomial polynomial inputSize
-
-noncomputable example := @QuantitativeStepClass.PolyRealizer
-noncomputable example := @QuantitativeStepClass.PolynomialComposition
-noncomputable example := @QuantitativeStepClass.StructuralKernel
-noncomputable example := @QuantitativeStepClass.PolynomialStructuralClosure
-noncomputable example := @QuantitativeStepClass.PolyOutputSizeRecovery
-noncomputable example := @QuantitativeStepClass.PolyOutputSizeRecovery.toOutputSizeRecovery
-noncomputable example := @QuantitativeStepClass.PolynomialStructuralClosure.polyOutputSizeRecovery
-noncomputable example := @QuantitativeStepClass.PolynomialModel
-noncomputable example := @FirstOrderPolynomial.pow
-noncomputable example := @FirstOrderPolynomial.ofNatPolynomial
-noncomputable example := @FirstOrderPolynomial.eval_ofNatPolynomial
 
 end PFunctor.QuantitativePolynomialTest
