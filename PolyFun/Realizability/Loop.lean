@@ -27,11 +27,12 @@ That test is the pullback of the identity lens, as for `Realization.call` in
 
 `PolyRun.loop` runs the loop from a loop state `start input` computed from the input. It bounds the
 rounds and the space from the body's run and two facts about the loop states that the body hands
-back. An invariant on loop states, relative to the input, holds of `start input`, is kept by every
-iteration, and bounds the size of a loop state by a polynomial in the size of the input. A measure
-decreases along every iteration and is polynomial in the input at `start input`. Both facts are
-stated on the program `body` that the body's run implements.
-`DynComputation.Implements.post_of_reachableUnder`, in
+back. An invariant on loop states, relative to the input, holds of `start input` and is kept by
+every iteration. It puts every loop state in the domain of the body's run and bounds its size by a
+polynomial in the size of the input. A measure decreases along every iteration, and a polynomial
+in the size of the input bounds it at `start input`. These facts are asked for at the inputs in the
+domain of the loop's run, and the facts about iterations are stated on the program `body` that the
+body's run implements. `DynComputation.Implements.post_of_reachableUnder`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean`, carries them to the states that the machine
 reaches. The invariant is what keeps a loop state from growing across iterations, which bounds on
 each iteration alone do not control. The loop then returns within
@@ -173,83 +174,92 @@ namespace PolyRun
 
 section Loop
 
-variable [C.IsDistributive] {σ : Type u} {stateRep : C.Str σ}
-  {R : PolyRun C ((bd.withInput stateRep).withOut (S.sum stateRep bd.out)) allows}
+variable [C.IsDistributive] {σ : Type u} {stateRep : C.Str σ} {s : Set α} {t : Set σ}
+  {R : PolyRun C ((bd.withInput stateRep).withOut (S.sum stateRep bd.out)) allows t}
   {body : σ → FreeM p (σ ⊕ β)} {start : α → σ}
 
-/-- The polynomial run of a loop: `Realization.loop` on the polynomial run `R` of its body,
-started at the loop state `start input`. `R` implements `body`, a program on loop states that
-returns the next loop state or the result.
+/-- The polynomial run of a loop on the inputs in `s`: `Realization.loop` on the polynomial run `R`
+of its body, started at the loop state `start input`. `R` implements `body`, a program on loop
+states that returns the next loop state or the result, and is a run on the loop states in `t`.
 
-`invariant input` describes the loop states reached from `start input`: it holds of
-`start input`, and along allowed answers every loop state that `body` hands back from a loop state
-of `invariant input` is again one, with a smaller `measure` (`step`). It bounds the size of a loop
-state by a polynomial in the size of `input` (`invariant_le`), and `measure (start input)` is
-polynomial in that size too.
+For an input in `s`, `invariant input` describes the loop states reached from `start input`: it
+holds of `start input`, and along allowed answers every loop state that `body` hands back from a
+loop state of `invariant input` is again one, with a smaller `measure` (`step`). Its loop states lie
+in `t` (`invariant_mem`), and it bounds their size by a polynomial in the size of `input`
+(`invariant_le`). A polynomial in that size bounds `measure (start input)` too (`measure_le`).
 
-The loop returns within `(measure (start input) + 1) * (r + 1)` rounds, where `r` is the largest
-number of rounds of `R` at a loop state of `invariant input`: at most `measure (start input) + 1`
-iterations, each followed by at most one call to `tick`. The space is the largest size of a state
-that the loop reaches. Both are polynomial because the rounds and the space of `R` are polynomial
-in the size of the loop state. The invariant is what keeps loop states from growing across
-iterations, which bounds on each iteration alone do not control. -/
+From an input in `s` the loop returns within `(measure (start input) + 1) * (r + 1)` rounds, where
+`r` is the largest number of rounds of `R` at a loop state of `invariant input`: at most
+`measure (start input) + 1` iterations, each followed by at most one call to `tick`. Outside `s`
+the rounds are zero. The space is the largest size of a state that the loop reaches. Both are
+polynomial because the rounds and the space of `R` are polynomial in the size of the loop state.
+The invariant is what keeps loop states from growing across iterations, which bounds on each
+iteration alone do not control. -/
 @[simps! rounds]
 noncomputable def loop (hbody : R.machine.Implements body)
     (htick : C.Hom stateRep bd.pos fun _ ↦ tick)
     (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) (hstart : C.Hom bd.input stateRep start)
-    (invariant : α → σ → Prop) (invariant_start : ∀ input, invariant input (start input))
+    (invariant : α → σ → Prop) (invariant_start : ∀ input ∈ s, invariant input (start input))
+    (invariant_mem : ∀ input ∈ s, ∀ state, invariant input state → state ∈ t)
     (measure : σ → ℕ)
-    (step : ∀ input state, invariant input state →
+    (step : ∀ input ∈ s, ∀ state, invariant input state →
       FreeM.wpFold (OpSpec.demonicUnder allows) (body state)
         (Sum.elim (fun next ↦ invariant input next ∧ measure next < measure state) fun _ ↦ True))
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input state, invariant input state → HasSize.size stateRep state ≤ bound input)
-    (measure_poly : IsPolyBounded bd.input fun input ↦ measure (start input)) :
-    PolyRun C bd allows :=
-  have hstep : ∀ input state target next, invariant input state →
+      ∀ input ∈ s, ∀ state, invariant input state → HasSize.size stateRep state ≤ bound input)
+    (measure_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, measure (start input) ≤ bound input) :
+    PolyRun C bd allows s :=
+  have hstep : ∀ input ∈ s, ∀ state target next, invariant input state →
       R.machine.ReachableUnder allows (R.machine.init state) target →
         R.machine.view target = Sum.inl (Sum.inl next) →
           invariant input next ∧ measure next < measure state :=
-    fun input state _ next h hreach hview ↦
-      hbody.post_of_reachableUnder (step input state h) hreach hview
+    fun input hinput state _ next h hreach hview ↦
+      hbody.post_of_reachableUnder (step input hinput state h) hreach hview
   ofReachableBound ((R.toRealization.loop htick ⟨htag.onPos, htag.onPull⟩).precomp hstart)
-    (fun input ↦ (measure (start input) + 1) *
-      ((⨆ state : {state // invariant input state}, R.rounds state.1) + 1))
-    (fun input ↦ by
+    (fun input ↦ (⨆ _ : input ∈ s, measure (start input) + 1) *
+      ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1))
+    (fun input hinput ↦ by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨roundsBound, -, hrounds⟩ := R.rounds_poly.exists_le_of_size_le hboundPoly
+      rw [ciSup_pos hinput]
       refine (resolvesInUnder_setInit_iff _ allows _ _ _).mpr
         (resolvesInUnder_loop (invariant input) measure _ (fun state h ↦ ?_)
-          (fun state target next h hreach hview ↦ hstep input state target next h hreach hview)
-          (invariant_start input))
-      exact (R.resolves state).mono
-        (le_ciSup (f := fun state : {state // invariant input state} ↦ R.rounds state.1)
+          (hstep input hinput) (invariant_start input hinput))
+      exact (R.resolves state (invariant_mem input hinput state h)).mono
+        (le_ciSup (f := fun state : {state // input ∈ s ∧ invariant input state} ↦
+            R.rounds state.1)
           ⟨roundsBound input, by
             rintro _ ⟨state, rfl⟩
-            exact hrounds input state.1 (hbound input state.1 state.2)⟩ ⟨state, h⟩))
+            exact hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)⟩
+          ⟨state, hinput, h⟩))
     (by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨roundsBound, hroundsPoly, hrounds⟩ :=
         R.rounds_poly.exists_le_of_size_le hboundPoly
-      refine ((measure_poly.add hroundsPoly).mul_succ_pow 1 2).mono fun input ↦ ?_
-      have hle : (⨆ state : {state // invariant input state}, R.rounds state.1) ≤
+      obtain ⟨measureBound, hmeasurePoly, hmeasure⟩ := measure_le
+      refine ((hmeasurePoly.add hroundsPoly).mul_succ_pow 1 2).mono fun input ↦ ?_
+      have hm : (⨆ _ : input ∈ s, measure (start input) + 1) ≤ measureBound input + 1 :=
+        ciSup_le' fun hinput ↦ Nat.succ_le_succ (hmeasure input hinput)
+      have hle : (⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) ≤
           roundsBound input :=
-        ciSup_le' fun state ↦ hrounds input state.1 (hbound input state.1 state.2)
-      calc (measure (start input) + 1) *
-            ((⨆ state : {state // invariant input state}, R.rounds state.1) + 1)
-          ≤ (measure (start input) + roundsBound input + 1) *
-              (measure (start input) + roundsBound input + 1) :=
+        ciSup_le' fun state ↦ hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)
+      calc (⨆ _ : input ∈ s, measure (start input) + 1) *
+            ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1)
+          ≤ (measureBound input + roundsBound input + 1) *
+              (measureBound input + roundsBound input + 1) :=
             Nat.mul_le_mul (by omega) (by omega)
-        _ = 1 * (measure (start input) + roundsBound input + 1) ^ 2 := by rw [one_mul, sq])
+        _ = 1 * (measureBound input + roundsBound input + 1) ^ 2 := by rw [one_mul, sq])
     (by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨spaceBound, hspacePoly, hspace⟩ := R.space_poly.exists_le_of_size_le hboundPoly
-      refine ⟨spaceBound, hspacePoly, fun input reached hreach ↦ ?_⟩
+      refine ⟨spaceBound, hspacePoly, fun input hinput reached hreach ↦ ?_⟩
       obtain ⟨state, hstate, hreached⟩ := exists_of_reachableUnder_loop (invariant input)
-        (fun state target next h hreach hview ↦ (hstep input state target next h hreach hview).1)
-        (invariant_start input) ((reachableUnder_setInit_iff _ allows _ _ _).mp hreach)
-      exact (R.space_le state reached hreached).trans
-        (hspace input state (hbound input state hstate)))
+        (fun state target next h hreach hview ↦ (hstep input hinput state target next h hreach
+          hview).1)
+        (invariant_start input hinput) ((reachableUnder_setInit_iff _ allows _ _ _).mp hreach)
+      exact (R.space_le state (invariant_mem input hinput state hstate) reached hreached).trans
+        (hspace input state (hbound input hinput state hstate)))
 
 /-- The polynomial run of a loop implements every family `program` that satisfies the loop's
 unfolding equation over `body`, started at `start input`: run `body`, and at `Sum.inl next` make
@@ -257,19 +267,21 @@ the call `tick` and continue with `program next`, while at `Sum.inr value` retur
 theorem implements_loop (hbody : R.machine.Implements body)
     (htick : C.Hom stateRep bd.pos fun _ ↦ tick)
     (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) (hstart : C.Hom bd.input stateRep start)
-    (invariant : α → σ → Prop) (invariant_start : ∀ input, invariant input (start input))
+    (invariant : α → σ → Prop) (invariant_start : ∀ input ∈ s, invariant input (start input))
+    (invariant_mem : ∀ input ∈ s, ∀ state, invariant input state → state ∈ t)
     (measure : σ → ℕ)
-    (step : ∀ input state, invariant input state →
+    (step : ∀ input ∈ s, ∀ state, invariant input state →
       FreeM.wpFold (OpSpec.demonicUnder allows) (body state)
         (Sum.elim (fun next ↦ invariant input next ∧ measure next < measure state) fun _ ↦ True))
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input state, invariant input state → HasSize.size stateRep state ≤ bound input)
-    (measure_poly : IsPolyBounded bd.input fun input ↦ measure (start input))
+      ∀ input ∈ s, ∀ state, invariant input state → HasSize.size stateRep state ≤ bound input)
+    (measure_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, measure (start input) ≤ bound input)
     {program : σ → FreeM p β}
     (hprogram : ∀ state, program state = (body state).bind
       (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)) :
-    (loop hbody htick htag hstart invariant invariant_start measure step invariant_le
-      measure_poly).machine.Implements fun input ↦ program (start input) :=
+    (loop hbody htick htag hstart invariant invariant_start invariant_mem measure step invariant_le
+      measure_le).machine.Implements fun input ↦ program (start input) :=
   (hbody.loop tick hprogram).contramapInput start
 
 end Loop

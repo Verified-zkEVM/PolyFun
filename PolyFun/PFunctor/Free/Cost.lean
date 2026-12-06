@@ -84,6 +84,8 @@ admits, for example the answers that a handler can return.
   equivalent to the initial-spend check and a roll bound whose state is the amount spent.
 - `PFunctor.FreeM.isChargeBoundUnder_iff_restrict`: a restricted bound is the bound of the
   program restricted to the allowed answers.
+- `PFunctor.FreeM.IsChargeBoundUnder.of_bind_left`: with a canonical order, a bound along allowed
+  answers on a bind bounds its first part.
 -/
 
 @[expose] public section
@@ -915,6 +917,13 @@ theorem isChargeBoundUnder_iff_isRollBoundUnder (x : FreeM P α) :
     simp only [ih]
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b hb => (h.2 b hb).2⟩,
       fun h => ⟨h.2.1, fun b hb => ⟨h.2.1, h.2.2 b hb⟩⟩⟩
+
+/-- **A bound along allowed answers on a sequence bounds its first part.** -/
+theorem IsChargeBoundUnder.of_bind_left {β : Type v'} {x : FreeM P α} {f : α → FreeM P β}
+    (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s) : IsChargeBoundUnder x c allows B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact ((isChargeBoundUnder_iff_isRollBoundUnder (f a)).1 h).1
+  | liftBind a r ih => exact ⟨h.1, fun b hb => ih b (h.2 b hb)⟩
 
 end CanonicalUnder
 
