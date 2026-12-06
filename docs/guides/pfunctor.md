@@ -65,7 +65,11 @@ the linter `handlerApply` reports one that has none (see
 Handlers combine along the same constructions: `Handler.sigma` answers an
 indexed sum member by member, and `Handler.sum` (in
 [`Handler/Sum.lean`](../../PolyFun/PFunctor/Handler/Sum.lean)) routes a binary
-sum `P + Q` to one of two handlers; `f + g` is notation for it. A handler is pulled back along a lens by
+sum `P + Q` to one of two handlers; `f + g` is notation for it. `Handler.silent` answers the
+silent interface `y` with the unit, `Handler.eraseSilent` drops the silent calls of a program over
+`P + y`, and `Handler.liftM_sum_silent` relates the two
+([`Handler/Silent.lean`](../../PolyFun/PFunctor/Handler/Silent.lean)). A handler is pulled back
+along a lens by
 `Handler.comapLens`: a request is answered at its translation, and the answer is
 translated back. `Handler.liftM_mapLens` says that interpreting a program
 relabelled along a lens is interpreting the original program through the

@@ -40,7 +40,11 @@ namespace PolyFunTest.ModuleAPI.Interaction
 
 open _root_.Interaction
 
-/-! ## Sampler equations -/
+/-! ## Sampler equations
+
+The node equation of `samplePath`, with the monad's two universes distinct and a consumer's
+anonymous-constructor spelling for samplers and paths. It fails if the equation ties those
+universes or `Sampler` stops unfolding at a node through an ordinary import. -/
 
 example {m : Type u → Type v} [Monad m] {X : Type u}
     (rest : X → TypeTree.{u}) (sampler : m X)
@@ -51,14 +55,11 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
 
-/-- A deterministic sampler plays its move at a node and continues below it. -/
-example {X : Type u} (rest : X → TypeTree.{u}) (x : X)
-    (samplerRest : ∀ x, TypeTree.Sampler Id (rest x)) :
-    Id.run (TypeTree.samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
-      ⟨x, Id.run (TypeTree.samplePath (rest x) (samplerRest x))⟩ :=
-  TypeTree.samplePath_id_node rest x samplerRest
+/-! ## Generic runner equations
 
-/-! ## Generic runner equations -/
+The runner's leaf and node laws in the wrapper spelling. The leaf law fails if `TypeTree.done`
+stops being reducibly `FreeM.pure`, and the node law fails if any of its six universes is tied to
+another. -/
 
 /-- A finished protocol runs to the empty path and collects every agent's output. -/
 example {m : Type u → Type u} [Monad m] {Agent : Type u} {Γ : TypeTree.Node.Context.{u, w}}
@@ -117,15 +118,6 @@ example (spec : TypeTree.{0}) (owners : Multiparty.Broadcast.PartyDecoration (UL
       Id.run (TypeTree.samplePath spec sampler) :=
   Multiparty.Broadcast.run_project spec owners sampler
 
-/-- A party's endpoint type under `syntaxOver` is its `Broadcast.Strategy` endpoint type. -/
-example (m : Type → Type) (spec : TypeTree.{0})
-    (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
-    (Out : PFunctor.FreeM.Path spec → Type) :
-    StrategyOver (Multiparty.Broadcast.syntaxOver m) true spec owners Out =
-      Multiparty.Broadcast.Strategy m spec owners
-        (fun owner => Multiparty.Broadcast.view owner true) Out :=
-  Multiparty.Broadcast.strategyOver_syntaxOver m true spec owners Out
-
 /-- A pick and an observer become node objects and are recovered by `simp`. -/
 example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
     (observe : (x : X) → Id (Cont x)) :
@@ -134,40 +126,31 @@ example {X : Type} {Cont : X → Type} (pick : Id ((x : X) × Cont x))
         (Multiparty.Broadcast.ofObserve (owner := true) Bool.false_ne_true observe) = observe := by
   simp
 
-/-- One step of the law on the parties' shares plays the sampler's move, and every party
-continues with its share below it. -/
-example {X : Type} (rest : X → TypeTree.{0})
-    (owners : ∀ x, Multiparty.Broadcast.PartyDecoration Bool (rest x)) (x : X)
-    (sampler : ∀ x, TypeTree.Sampler Id (rest x)) {Result : Type}
-    (k : (y : X) → ((p : Bool) →
-      StrategyOver (Multiparty.Broadcast.syntaxOver Id) p (rest y) (owners y) fun _ => PUnit) →
-        Id Result) :
-    Multiparty.Broadcast.deterministic.interact (γ := true)
-        (fun p => Multiparty.Broadcast.project p (.node X rest) ⟨true, owners⟩ ⟨x, sampler⟩) k =
-      k x fun p => Multiparty.Broadcast.project p (rest x) (owners x) (sampler x) :=
-  Multiparty.Broadcast.deterministic_interact_project true rest owners x sampler k
+/-! ## Concurrent liveness
 
-/-! ## Concurrent liveness -/
+`decide` evaluates liveness through an ordinary import: a `par` of two finished sides is not live
+and a `par` with one live side is, both for specifications and for controls, where `decide`
+recurses through `par` to the node clause. These fail if a `Decidable` instance stops reducing
+outside its module or `par` liveness becomes a conjunction. -/
 
 example : ¬ (Concurrent.Spec.par .done .done).IsLive := by decide
 
 example : (Concurrent.Spec.par .done (.node Bool fun _ => .done)).IsLive := by decide
 
+/-- `decide` recurses through `par` to the node clause: one live side makes the control live, and
+two finished sides do not. -/
 example :
-    (Concurrent.Control.node (Party := Unit) (rest := fun _ : Bool => .done) ()
-      fun _ => .done).IsLive := by
+    (Concurrent.Control.par (Party := Unit) ()
+      (Concurrent.Control.node (rest := fun _ : Bool => .done) () fun _ => .done)
+      .done).IsLive := by
   decide
 
-example {Party : Type} {S : Concurrent.Spec} (control : Concurrent.Control Party S) :
-    control.IsLive ↔ S.IsLive :=
-  Concurrent.Control.isLive_iff control
+example : ¬ (Concurrent.Control.par (Party := Unit) () .done .done).IsLive := by decide
 
-/-! ## Temporal and fairness laws -/
+/-! ## Fairness laws
 
-example {P : Nat → Prop} :
-    Concurrent.ProcessOver.Run.EventuallyAlways P →
-      Concurrent.ProcessOver.Run.InfinitelyOften P :=
-  Concurrent.ProcessOver.Run.infinitelyOften_of_eventuallyAlways
+Strong fairness implies weak fairness with the node context's two universes distinct. This fails if
+`weakFair_of_strongFair` ties them. -/
 
 example {Γ : TypeTree.Node.Context.{u, v}}
     (ticketed : Concurrent.ProcessOver.Ticketed Γ)
@@ -176,14 +159,21 @@ example {Γ : TypeTree.Node.Context.{u, v}}
       Concurrent.ProcessOver.Ticketed.WeakFair ticketed run :=
   Concurrent.ProcessOver.Ticketed.weakFair_of_strongFair ticketed run
 
-/-! ## Observation factorization -/
+/-! ## Observation factorization
+
+A consumer proves `k₁ ≤ k₂` with the anonymous constructor `⟨factor, proof⟩`. This fails if the
+refinement predicate stops being exposed, the exception documented in
+`docs/development/module-api.md`. -/
 
 example {X : Type u} (k₁ k₂ : Multiparty.Observation X)
     (factor : k₂.1 → k₁.1)
     (hfactor : ∀ x, k₁.2 x = factor (k₂.2 x)) : k₁ ≤ k₂ :=
   ⟨factor, hfactor⟩
 
-/-! ## Open-process boundary traces -/
+/-! ## Open-process boundary traces
+
+The two boundary-trace equations, with party, state and move universes distinct. These fail if
+either equation ties two of them. -/
 
 example {Party : Type u} {Δ : PortBoundary} {P : Type v}
     (step : Open.OpenStep Party Δ P) (path : TypeTree.Path step.tree) :
@@ -203,7 +193,12 @@ example {Party : Type u} {Δ : PortBoundary} {X : Type w}
           (rest x) (semantics.2 x) path :=
   Open.OpenNodeContext.boundaryTrace_node rest semantics x path
 
-/-! ## Scheduled open processes -/
+/-! ## Scheduled open processes
+
+Through an ordinary import, `simp` evaluates `mass` and `process` of `withMass`, `atom` and
+`mapBoundary`, whose bodies are hidden; `rfl` shows that `scheduledOpenTheory`'s objects are
+scheduled processes; and `sourceDraw_bind` keeps the monad's universes apart. These fail if a simp
+attribute or the individual `@[expose]` is lost, or the universes are tied. -/
 
 example {m : Type w → Type w'} {Party : Type u} {Δ : PortBoundary}
     (mass : ℕ+) (process : Open.OpenProcess.{u, v, w, w'} m Party Δ) :
@@ -240,21 +235,10 @@ example {m : Type w → Type w'} [Monad m] [LawfulMonad m]
           continuation ⟨.context⟩ :=
   Open.BinaryScheduler.sourceDraw_bind scheduler first second context continuation
 
-/-! ## Routed interleaving and re-decoration -/
+/-! ## Re-decoration
 
-example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ Δ : PortBoundary}
-    (p₁ : Open.OpenProcess m Party Δ₁) (p₂ : Open.OpenProcess m Party Δ₂)
-    (f₁ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₁) (Open.OpenNodeContext Party Δ))
-    (f₂ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₂) (Open.OpenNodeContext Party Δ))
-    (c : Open.OpenNodeContext Party Δ (ULift Bool)) (σ : m (ULift Bool)) :
-    p₁.interleave p₂ f₁ f₂ c σ =
-      p₁.interleaveRouted p₂ f₁ f₂ c σ (fun _ _ s => s) (fun _ _ s => s) :=
-  Open.OpenProcess.interleave_eq_interleaveRouted p₁ p₂ f₁ f₂ c σ
-
-example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ : PortBoundary}
-    (φ : PortBoundary.Hom Δ₁ Δ₂) (op : Open.OpenProcess m Party Δ₁) :
-    op.mapBoundary φ = op.mapHom (Open.OpenNodeContext.map Party φ) :=
-  Open.OpenProcess.mapBoundary_eq_mapHom φ op
+The statement passes a state of the original process to the re-decorated one, which elaborates for
+an importer only while `OpenProcess.mapHom` stays exposed. -/
 
 example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ : PortBoundary}
     (φ : PortBoundary.Hom Δ₁ Δ₂) (op : Open.OpenProcess m Party Δ₁) (s : op.Proc)
@@ -263,36 +247,10 @@ example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ : PortBoundary}
       Open.IsSilentStep op s tr :=
   Open.OpenProcess.isSilentStep_mapHom_iff (Open.OpenNodeContext.preservesActivation_map φ) op s tr
 
-/-! ## Coherence of interleaving -/
+/-! ## Traced laws of the process model
 
-example {m : Type → Type} {Party : Type} {Δ₁ Δ₂ Δ : PortBoundary}
-    (p₁ : Open.OpenProcess m Party Δ₁) (p₂ : Open.OpenProcess m Party Δ₂)
-    {f₁ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₁) (Open.OpenNodeContext Party Δ)}
-    {f₂ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₂) (Open.OpenNodeContext Party Δ)}
-    {c : Open.OpenNodeContext Party Δ (ULift Bool)} (σ : m (ULift Bool))
-    {g₁ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₂) (Open.OpenNodeContext Party Δ)}
-    {g₂ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₁) (Open.OpenNodeContext Party Δ)}
-    {d : Open.OpenNodeContext Party Δ (ULift Bool)} (τ : m (ULift Bool))
-    (hf₁ : Open.OpenNodeContext.PreservesActivation f₁)
-    (hf₂ : Open.OpenNodeContext.PreservesActivation f₂)
-    (hg₁ : Open.OpenNodeContext.PreservesActivation g₁)
-    (hg₂ : Open.OpenNodeContext.PreservesActivation g₂)
-    (hc : c.boundary.isActivated = false) (hd : d.boundary.isActivated = false) :
-    Open.OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₂.interleave p₁ g₁ g₂ d τ) :=
-  Open.interleave_comm_activationEquiv p₁ p₂ σ τ hf₁ hf₂ hg₁ hg₂ hc hd
-
-/-! ## Traced laws of the process model -/
-
-example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) {Δ₁ Γ₁ Γ₂ Δ₃ : PortBoundary}
-    (W₁ : Open.OpenProcess m Party (PortBoundary.tensor Δ₁ Γ₁))
-    (W₂ : Open.OpenProcess m Party
-      (PortBoundary.tensor (PortBoundary.swap Γ₁) Γ₂))
-    (W₃ : Open.OpenProcess m Party
-      (PortBoundary.tensor (PortBoundary.swap Γ₂) Δ₃)) :
-    Open.OpenProcessActivationEquiv
-      ((Open.openTheory Party m σ).wire ((Open.openTheory Party m σ).wire W₁ W₂) W₃)
-      ((Open.openTheory Party m σ).wire W₁ ((Open.openTheory Party m σ).wire W₂ W₃)) :=
-  Open.openTheory_wire_assoc_activation_equiv Party m σ W₁ W₂ W₃
+The statement feeds open processes to `openTheory`'s `wire` and `par` and passes the results back
+as open processes. It elaborates only while `openTheory` stays exposed. -/
 
 example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) {Δ₁ Δ₂ Γ Δ₃ : PortBoundary}
     (W₁ : Open.OpenProcess m Party Δ₁)
@@ -308,7 +266,11 @@ example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) {Δ₁ Δ₂ Γ
         ((Open.openTheory Party m σ).par W₁ ((Open.openTheory Party m σ).wire W₂ W₃))) :=
   Open.openTheory_wire_par_superpose_activation_equiv Party m σ W₁ W₂ W₃
 
-/-! ## Sampler-level coherence -/
+/-! ## Nested scheduler draws
+
+The statement spells the nested draw with its own pattern-matching lambdas. Applying the library
+lemma checks that they stay defeq to a consumer's across the module boundary (the matcher hazard
+in `docs/development/troubleshooting.md`). -/
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] (σOut σIn : m (ULift Bool)) {α : Type}
     (h : ULift Open.OpenProcessFactorization.Leaf → m α) :
@@ -320,44 +282,10 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] (σOut σIn : m (ULift Boo
         | ⟨false⟩ => h ⟨.context⟩ :=
   Open.nestedDrawLeft_bind σOut σIn h
 
-example {m : Type → Type} [Monad m] (R : Open.MonadRelFamily m) [R.IsBindCongr] {α β : Type}
-    (x : m α) {f g : α → m β} (h : ∀ a, R.rel (f a) (g a)) :
-    R.rel (x >>= f) (x >>= g) :=
-  R.bind_congr_right x h
+/-! ## Plug factorization laws
 
-example {m : Type → Type} [Monad m] [LawfulMonad m] {Party : Type} {Δ₁ Δ₂ Δ : PortBoundary}
-    (R : Open.MonadRelFamily m)
-    (p₁ : Open.OpenProcess m Party Δ₁) (p₂ : Open.OpenProcess m Party Δ₂)
-    {f₁ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₁) (Open.OpenNodeContext Party Δ)}
-    {f₂ : TypeTree.Node.ContextHom (Open.OpenNodeContext Party Δ₂) (Open.OpenNodeContext Party Δ)}
-    {c : Open.OpenNodeContext Party Δ (ULift Bool)} (σ : m (ULift Bool))
-    {d : Open.OpenNodeContext Party Δ (ULift Bool)} (τ : m (ULift Bool))
-    (hc : Open.OpenNodeContext.IsInternalNode c) (hd : Open.OpenNodeContext.IsInternalNode d)
-    (hστ : R.rel (Open.schedulerFlip <$> σ) τ) :
-    Open.OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (p₂.interleave p₁ f₂ f₁ d τ) :=
-  Open.interleave_comm_samplerEquiv R p₁ p₂ σ τ hc hd hστ
-
-example {m : Type → Type} [Monad m] [LawfulMonad m] {Party : Type}
-    (scheduler : Open.BinaryScheduler m) (R : Open.MonadRelFamily m)
-    (coherent : scheduler.IsCoherent R) :
-    (Open.Observation.scheduledSampler Party m scheduler R).RespectsFactorization :=
-  Open.Observation.respectsFactorization_scheduledSampler Party m scheduler R coherent
-
-example {m : Type → Type} [Monad m] [LawfulMonad m] {Party : Type} (σ : m (ULift Bool))
-    (R : Open.MonadRelFamily m) (hfair : R.rel σ (Open.schedulerFlip <$> σ))
-    {Δ₁ Γ Δ₂ : PortBoundary}
-    (W₁ : Open.OpenProcess m Party (PortBoundary.tensor Δ₁ Γ))
-    (W₂ : Open.OpenProcess m Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)) :
-    Open.OpenProcessSamplerEquiv R
-      ((Open.openTheory Party m σ).wire W₁ W₂)
-      (Open.OpenProcess.mapBoundary (PortBoundary.Equiv.tensorComm Δ₂ Δ₁).toHom
-        ((Open.openTheory Party m σ).wire
-          (Open.OpenProcess.mapBoundary
-            (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂)
-          (Open.OpenProcess.mapBoundary (PortBoundary.Equiv.tensorComm Δ₁ Γ).toHom W₁))) :=
-  Open.openTheory_wire_comm_sampler_equiv Party m σ R hfair W₁ W₂
-
-/-! ## Plug factorization laws -/
+Stand-ins for VCVio's uses of `close_par_left` and `plug_comm` in `UC/Computational.lean`. They
+fail if a law is renamed or restated, which would break that call site. -/
 
 example {T : Open.OpenTheory} [Open.OpenTheory.HasPlugFactorization T]
     {Δ₁ Δ₂ : PortBoundary} (W₁ : T.Obj Δ₁) (W₂ : T.Obj Δ₂)
@@ -370,23 +298,11 @@ example {T : Open.OpenTheory} [Open.OpenTheory.HasPlugFactorization T]
     T.plug W K = T.plug K W :=
   Open.OpenTheory.plug_comm W K
 
-/-! ## Quotient theories -/
+/-! ## Free-syntax facade
 
-example {T : Open.OpenTheory} (E : Open.OpenTheory.Congruence T) {Δ : PortBoundary}
-    {W W' : T.Obj Δ} : E.cls W = E.cls W' ↔ E.rel W W' :=
-  E.cls_eq_cls
-
-example {T : Open.OpenTheory} (E : Open.OpenTheory.Congruence T)
-    [Open.OpenTheory.HasPlugFactorizationMod E] :
-    Open.OpenTheory.HasPlugFactorization (T.quotient E) :=
-  inferInstance
-
-example {T : Open.OpenTheory} (E : Open.OpenTheory.Congruence T) {Δ : PortBoundary}
-    {real ideal : T.Obj Δ} {Obs : Open.Observation (T.quotient E)} :
-    Open.Emulates (E.cls real) (E.cls ideal) Obs ↔ Open.Emulates real ideal (Obs.comap E) :=
-  Open.Emulates.quotient_iff E
-
-/-! ## Free-syntax facade -/
+These fail if `Expr.theory` stops being reducible, so that `rw` with an `Expr` law no longer
+matches the facade spelling, or if the law instance used by `interpret` carries other unit and
+identity-wire data than structural allowedness. -/
 
 example {Atom : PortBoundary → Type u} {Δ₁ Δ₂ : PortBoundary}
     (f : PortBoundary.Hom Δ₁ Δ₂) (e : (Open.OpenSyntax.Expr.theory Atom).Obj Δ₁)
@@ -395,14 +311,6 @@ example {Atom : PortBoundary → Type u} {Δ₁ Δ₂ : PortBoundary}
     ((Open.OpenSyntax.Expr.theory Atom).map f e).interpret T interp =
       T.map f (e.interpret T interp) := by
   rw [Open.OpenSyntax.Expr.interpret_map]
-
-example (Atom : PortBoundary → Type u) :
-    Open.OpenTheory.HasUnit.unit (T := Open.OpenSyntax.Expr.theory Atom) =
-      Open.OpenSyntax.Expr.unit := rfl
-
-example (Atom : PortBoundary → Type u) :
-    Open.OpenTheory.HasPlugWireFactor (Open.OpenSyntax.Expr.theory Atom) :=
-  Open.OpenSyntax.Expr.hasPlugWireFactor Atom
 
 /-- Structural allowedness uses the same unit and identity-wire data as the
 full law instance supplied to interpretation. -/
@@ -415,18 +323,16 @@ example (Atom : PortBoundary → Type u) (allowed : ∀ {Δ}, Atom Δ → Prop)
     (Open.OpenSyntax.atomSubTheory Atom allowed) Open.OpenSyntax.Expr.atom
     (fun _ ha => Open.OpenSyntax.atomSubTheory.mem_atom Atom allowed ha) he
 
-/-! ## Quotients of the process model -/
+/-! ## Quotients of the process model
+
+Instance search finds plug-wire factorization of the activation quotient; it fails if the model's
+unit, identity-wire and law instances stop meeting in one search. The sampler-congruence example
+stands in for VCVio's use in `UC/ProportionalScheduler.lean`. -/
 
 example {m : Type → Type} {Party : Type} (σ : m (ULift Bool)) :
     Open.OpenTheory.HasPlugWireFactor
       ((Open.openTheory Party m σ).quotient (Open.openTheory.activationCongruence Party m σ)) :=
   inferInstance
-
-example {m : Type → Type} {Party : Type} (σ : m (ULift Bool))
-    (c₁ c₂ : (Open.openTheory Party m σ).Closed) :
-    (Open.Observation.activation Party m σ).rel c₁ c₂ ↔
-      ((Open.Observation.eq _).comap (Open.openTheory.activationCongruence Party m σ)).rel c₁ c₂ :=
-  Open.Observation.activation_rel_iff_comap Party m σ
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] {Party : Type}
     (scheduler : Open.BinaryScheduler m) (R : Open.MonadRelFamily m) [R.IsBindCongr]

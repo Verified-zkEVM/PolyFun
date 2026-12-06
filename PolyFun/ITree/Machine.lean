@@ -8,7 +8,7 @@ module
 public import PolyFun.ITree.ResumptionWithTau
 public import PolyFun.PFunctor.Dynamical.DynComputation
 public import PolyFun.PFunctor.Dynamical.Trajectory
-public import PolyFun.PFunctor.Handler.Sum
+public import PolyFun.PFunctor.Handler.Silent
 
 /-!
 # Interaction trees as machines
@@ -24,8 +24,9 @@ to interaction trees, and a silent step can be counted like any other query.
   The state is the tree, the exposed position is its head node, and an answer selects the child.
 * `ITree.toDynComputation`: the tree as a returning computation over `F + y`, the
   resumption-with-tau encoding of `PolyFun.ITree.ResumptionWithTau`.
-* `ITree.withSilentSteps`: lifts a handler of the visible events `F` to `F + y`. It answers each
-  silent step with `pure PUnit.unit` and never invokes the visible handler on one.
+* `ITree.withSilentSteps`: lifts a handler of the visible events `F` to `F + y`, beside
+  `PFunctor.Handler.silent`. It answers each silent step with `pure PUnit.unit` and never invokes
+  the visible handler on one.
 
 ## Main statements
 
@@ -77,11 +78,11 @@ def toDynComputation :
   DynSystem.DynComputation.denote_ofResumption _ _
 
 /-- Extend `handler : PFunctor.Handler m F` to `F + y`. A visible call goes to `handler`, and a
-silent step is answered with `pure PUnit.unit` in `m`. Use it to run `toDynComputation` with a
-handler for `F`. -/
+silent step goes to `PFunctor.Handler.silent`, which answers `pure PUnit.unit` in `m`. Use it to
+run `toDynComputation` with a handler for `F`. -/
 def withSilentSteps {m : Type uB → Type uM} [Monad m] (handler : PFunctor.Handler m F) :
     PFunctor.Handler m (F + PFunctor.y.{uA, uB}) :=
-  PFunctor.Handler.sum handler ⟨fun _ => Pure.pure PUnit.unit⟩
+  handler.sum PFunctor.Handler.silent
 
 /-- Visible operations go to `handler`. The position is stated at the reduced type
 `F.A ⊕ PUnit`, the form `simp` leaves the implicit arguments of `Sum.inl` in, so the lemma fires
