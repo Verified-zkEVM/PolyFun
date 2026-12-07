@@ -44,9 +44,14 @@ returns within `k` rounds along allowed answers exactly when the program makes a
 on every allowed branch. That count is the unit-charge cost `FreeM.costUnder` over the allowed
 answers (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean`). `PolyRun.ofImplements` takes a bound on
-that cost as its hypothesis on `rounds`. If the handler does not distinguish continuations that
-agree on the allowed answers (`Handler.CongrUnder`), the `rounds input`-query run from the initial
-state gives the handled program (`DynComputation.Implements.runWithInput_eq`, in
+that cost as its hypothesis on `rounds`, and `PolyRun.costUnder_le_rounds` reads the bound back off
+a run. So a program has a polynomial run exactly when an admissible machine implements it, its
+unit-charge cost is polynomial in the input, and its reachable states have polynomial size
+(`isPolyRealizableOn_iff_exists_realization`).
+
+If the handler does not distinguish continuations that agree on the allowed answers
+(`Handler.CongrUnder`), the `rounds input`-query run from the initial state gives the handled
+program (`DynComputation.Implements.runWithInput_eq`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`). That run is also an iteration of one
 step: `rounds input` iterations of `DynComputation.stutterStep` give the handled program
 (`DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`, in
@@ -100,6 +105,11 @@ answers must always exist.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_result_le`: a function polynomial in the size
   of a value is polynomial in the input at every value that a polynomial run returns at a
   reachable state from an input in its domain.
+* `PFunctor.DynSystem.DynComputation.PolyRun.costUnder_le_rounds`: the rounds of a run that
+  implements a program bound the program's unit-charge cost.
+* `PFunctor.DynSystem.DynComputation.isPolyRealizableOn_iff_exists_realization`: a polynomial run
+  is an implementing realization with polynomial unit-charge cost and polynomially bounded
+  reachable states.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.congr`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono_allows`: polynomial realizability
@@ -434,6 +444,15 @@ theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows dom) {g
   gcongr
   exact hsize.trans (by gcongr; exact R.space_le input hinput reached hreach)
 
+/-- A polynomial run that implements `program` bounds the program's unit-charge cost over the
+allowed answers by its rounds, at every input in its domain. This is the converse direction of
+`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`, which `PolyRun.ofImplements`
+uses. -/
+theorem PolyRun.costUnder_le_rounds (R : PolyRun C bd allows dom) {program : α → FreeM p β}
+    (himplements : R.machine.Implements program) {input : α} (hinput : input ∈ dom) :
+    FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ R.rounds input :=
+  (himplements.resolvesInUnder_init_iff_costUnder_le allows _ input).mp (R.resolves input hinput)
+
 /-! ## Polynomial realizability -/
 
 /-- `program` has a polynomial run on `dom`: some `PolyRun C bd allows dom` has a machine that
@@ -482,6 +501,27 @@ theorem mono_allows {allows' : ∀ position, p.B position → Prop}
       R.space_le input hinput reached (hreach.mono_allows hallows) }, hR⟩
 
 end IsPolyRealizableOn
+
+/-- A program has a polynomial run exactly when an admissible realization implements it, the
+program's unit-charge cost over the allowed answers is polynomially bounded on the domain, and so
+is the size of every state reachable along allowed answers. The bound on rounds is a condition on
+the program alone, `FreeM.costUnder`: a machine that implements the program returns within it
+(`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`). -/
+theorem isPolyRealizableOn_iff_exists_realization {program : α → FreeM p β} :
+    IsPolyRealizableOn C bd allows dom program ↔
+      ∃ realization : Realization C bd, realization.machine.Implements program ∧
+        (∃ rounds : α → ℕ, StepClass.IsPolyBounded bd.input rounds ∧ ∀ input ∈ dom,
+          FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ rounds input) ∧
+        ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧ ∀ input ∈ dom, ∀ reached,
+          realization.machine.ReachableUnder allows (realization.machine.init input) reached →
+            StepClass.HasSize.size realization.state reached ≤ bound input := by
+  constructor
+  · rintro ⟨R, hR⟩
+    exact ⟨R.toRealization, hR,
+      ⟨R.rounds, R.rounds_poly, fun _ hinput => R.costUnder_le_rounds hR hinput⟩,
+      R.space, R.space_poly, R.space_le⟩
+  · rintro ⟨realization, hR, ⟨rounds, hpoly, hcost⟩, bound, hbound, hle⟩
+    exact ⟨PolyRun.ofImplements realization hR rounds hpoly hcost bound hle hbound, hR⟩
 
 end DynSystem.DynComputation
 
