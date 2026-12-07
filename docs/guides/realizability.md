@@ -36,6 +36,7 @@ asymptotic resource bound.
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
 | Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean), [polynomial runs](../../PolyFun/Realizability/PolyRunInvariance.lean) |
+| Carry a polynomial run to another step class | [refinements that keep sizes](../../PolyFun/Realizability/PolyRun.lean), [PolyRunInvariance](../../PolyFun/Realizability/PolyRunInvariance.lean) |
 | Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
@@ -787,6 +788,54 @@ substitutes an implementation that makes two calls into a source that branches o
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
 
+### Five notions of polynomial time
+
+Five certificates in and around the library deserve the name "polynomial time". They differ in
+what is uniform, in what the polynomial is a function of, and in whether it bounds each step or
+the whole run.
+
+| | Certificate | Where | Uniform in | Polynomial in | Bounds |
+|---|---|---|---|---|---|
+| (A) | `PPoly.IsPPolyBy` | `ComplexityBackends/CslibSingleTape/PPoly.lean` | nothing: one machine per parameter `n` | the parameter `n` | description sizes, as advice |
+| (B) | `PolynomialProgramWitness` | `Quantitative/Resource.lean` | the input | the encoded input size and the response moduli, as a second-order polynomial | the work and sizes of the realizer codes |
+| (C) | `SecurityFamily.IsOraclePPTBy` | VCVio | the input and the parameter, packed with the parameter in unary | the packed input size | as (B) |
+| (D) | `PolyRun`, `IsPolyRealizableOn` | `PolyRun.lean` | the input | the encoded input size | the rounds and the reachable state of the run; each step is admissible in the step class |
+| (E) | `IsPPTOn`, `IsOraclePPTOn` | cslib-frontier, used by PolyFunFrontier | the input | the length of the input word | the running time of one multi-tape machine |
+
+(A) is nonuniform: the certificate is a family of machines indexed by `n` with polynomially
+bounded descriptions, and its bound is a polynomial in `n` alone. (B) is uniform in the input:
+one realization, one contract on the response environment, and one second-order polynomial that
+may consult the response moduli. (C) is the cryptographic notion, which VCVio defines on top of
+(B). (D) leaves the cost of a step to the step class and bounds what the class cannot see: how
+many rounds a run takes and how large its state grows. At `StepClass.multiTapePolyTime` each step
+map is computable in polynomial time, and (D) is the certificate that the adequacy theorems
+consume. (E) is the machine-level class that those theorems conclude.
+
+Theorems between the notions:
+
+- (A) ⇒ (B) at each `n`, in `ComplexityBackends/CslibSingleTape/ProgramWitness.lean`.
+  `Witness.toPolynomialProgramWitness` turns a P/poly certificate into a program witness at
+  parameter `n` whose second-order polynomial is the constant `runBoundCost`, under the
+  total-answer contract `totalContract` and with tag-bit output recovery. The only extra
+  hypothesis is that every position admits an answer, which the progress conjunct of
+  `RunsWithinUnder` needs. Neither reverse direction is in the library: a witness at every `n`
+  carries no description bound, and (C) needs the unary parameter inside the packed encoding.
+- (D) ⇒ (E) at `StepClass.multiTapePolyTime`, in PolyFunFrontier: `PolyRun.isPPTOn`,
+  `PolyRun.isOraclePPTOn` and, along derivations, `IsPolyRealizableOn.isPPTOn`. The library has no
+  converse from (E) to (D).
+- (B) and (C) give plain realizability (`IsQuantitativelyRealizableBy.isRealizableBy`). No
+  theorem relates them to (D) or (E).
+- (D) is a condition on the program's cost: a program has a polynomial run exactly when an
+  admissible machine implements it, its unit-charge cost is polynomial in the input, and its
+  reachable states have polynomial size (`isPolyRealizableOn_iff_exists_realization`).
+
+Size-relative bounds compose because admissible maps grow sizes polynomially
+(`StepClass.IsPolySize.size_hom`). Precomposing a bound with an admissible map uses that law
+(`StepClass.IsPolyBounded.comp`), and so does bounding what a run returns by its input
+(`PolyRun.exists_result_le`), which sequencing needs. Sizes come from `StepClass.HasSize`, beside
+the step class, so a refinement of step classes carries a polynomial run only with two size
+comparisons, one in each direction (`StepClass.Refines.IsPolySized`, `PolyRun.mapRefines`).
+
 ## Representation Invariance And Codability
 
 `StepClass.PolyTranslatable a b` contains admissibility proofs for the identity
@@ -812,6 +861,17 @@ Relabelling along a lens with an admissible left inverse keeps exactly the progr
 runs when the allowed answers correspond (`isPolyRealizableOn_mapLens_iff`, by `wrap` in both
 directions). With the identity lens admissible in both directions between two interface encodings,
 `isPolyRealizableOn_iff_of_polyTranslatable` puts the three together for whole boundaries.
+
+Two results keep the machine. `PolyRun.translateBoundary` carries a run to a componentwise
+translatable boundary with the same machine, rounds and space. So
+`isPolyRealizableOn_iff_of_boundary_polyTranslatable` needs no admissible tag test. It asks instead
+for translatable encodings of positions and answer indices, which the lens form relates only
+through the identity lens's pullback.
+
+`PolyRun.mapRefines` carries a run along a refinement of step classes whose two size comparisons
+are polynomial (`StepClass.Refines.IsPolySized`). It is the counterpart of `IsRealizableBy.mono`.
+The rounds stay polynomial in the translated input size, and the translated state stays polynomial
+in the old space.
 
 `DynSystem.Boundary.PolyTranslatable` is the non-returning counterpart for the
 position and flattened-index representations used by open processes. Its
@@ -891,6 +951,11 @@ proofs. In particular, a syntactic query bound alone does not establish strict P
   answers are finitely enumerable and checkable. A class bounded only by queries carries
   information-theoretic hardness of an instance behind the interface, not computational hardness
   of a problem posed in the input.
+- **Sizes sit beside the step class.** `StepClass.HasSize` is a separate class, not part of a
+  representation, so `Refines` translates no sizes and a refinement carries polynomial runs only
+  with the comparisons of `Refines.IsPolySized`. `HasSize` has instances at
+  `StepClass.multiTapePolyTime` and in the test fixtures, and none at `finite`, `computable` or
+  `unconstrained`.
 - **A polynomial run states no running time.** It bounds rounds and space and asks for admissible
   steps. `PolyRun.isPPTOn` in PolyFunFrontier gives a machine with some polynomial clock, not an
   explicit one. For an explicit count, bound a charge of the program
