@@ -70,6 +70,8 @@ answers must always exist.
 * `PFunctor.StepClass.IsPolyBounded`: a bound polynomial in the encoded size of the argument.
 * `PFunctor.StepClass.IsPolySize`: sizes polynomial along admissible maps, in the components of a
   pair, and for the payload of a sum or optional value in the size of the whole value.
+* `PFunctor.StepClass.Refines.IsPolySized`: a refinement of step classes that changes sizes at most
+  polynomially in both directions.
 * `PFunctor.DynSystem.DynComputation.PolyRun`: a realization with polynomially many rounds and
   polynomially bounded state on every allowed run from an input in its domain.
 * `PFunctor.DynSystem.DynComputation.PolyRun.mono`: a polynomial run on a smaller domain.
@@ -91,6 +93,10 @@ answers must always exist.
   `c * (_ + 1) ^ d`.
 * `PFunctor.StepClass.IsPolyBounded.exists_le_of_size_le`: a polynomial bound in the size of an
   argument gives one in another value that bounds that size polynomially.
+* `PFunctor.StepClass.IsPolyBounded.trans`: a polynomial bound in one size is one in a second size
+  that bounds the first polynomially, possibly in another step class.
+* `PFunctor.StepClass.Refines.isPolySized_refl`, `PFunctor.StepClass.Refines.IsPolySized.trans`:
+  refinements that keep sizes include the identity and compose.
 * `PFunctor.StepClass.Hom.isPolyBounded_size`: an admissible map grows sizes polynomially.
 * `PFunctor.StepClass.IsPolyBounded.comp`, `PFunctor.StepClass.IsPolyBounded.sumElim`: polynomial
   bounds are closed under admissible maps and under case analysis on a sum.
@@ -121,7 +127,7 @@ answers must always exist.
 
 @[expose] public section
 
-universe u v
+universe u v v₂ v₃
 
 namespace PFunctor
 
@@ -215,7 +221,52 @@ theorem IsPolyBounded.exists_le_of_size_le {B : Type u} {b : C.Str B} {g : B →
   exact ⟨fun x => c * (bound x + 1) ^ d, hbound.mul_succ_pow c d,
     fun x y hy => (h y).trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (Nat.succ_le_succ hy) d))⟩
 
+/-- A function polynomially bounded in the size of its argument under `a` is polynomially bounded
+in its size under `b`, when the size under `a` is polynomially bounded in the size under `b`. The
+two representations may belong to different step classes. -/
+theorem IsPolyBounded.trans {D : StepClass.{u, v₂}} [D.HasSize] {b : D.Str A} {g : A → ℕ}
+    (hg : IsPolyBounded a g) (hab : IsPolyBounded b (HasSize.size a)) : IsPolyBounded b g := by
+  obtain ⟨c, d, h⟩ := hg
+  exact (hab.mul_succ_pow c d).mono h
+
 end IsPolyBounded
+
+/-! ## Refinements that keep sizes -/
+
+section Refines
+
+variable {C : StepClass.{u, v}} {D : StepClass.{u, v₂}} {E : StepClass.{u, v₃}}
+  [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
+  [D.HasProd] [D.HasSum] [D.HasOption] [D.HasSize]
+  [E.HasProd] [E.HasSum] [E.HasOption] [E.HasSize]
+
+/-- A refinement of step classes that changes sizes at most polynomially, in both directions: the
+size of a value under the translated representation is polynomial in its size under the original,
+and the other way round.
+
+A polynomial run translates along such a refinement (`PolyRun.mapRefines`, in
+`PolyFun/Realizability/PolyRunInvariance.lean`). The rounds and space are bounded in the size of
+the input, and the second comparison keeps them polynomial in the translated size. The size of a
+reachable state is bounded by the space, and the first comparison bounds the translated state. -/
+structure Refines.IsPolySized (Ref : C.Refines D) : Prop where
+  /-- The size under the translated representation is polynomial in the size under the original. -/
+  size_str_le : ∀ {A : Type u} (a : C.Str A), IsPolyBounded a (HasSize.size (Ref.str a))
+  /-- The size under the original representation is polynomial in the size under the
+  translation. -/
+  size_le_size_str : ∀ {A : Type u} (a : C.Str A), IsPolyBounded (Ref.str a) (HasSize.size a)
+
+/-- The identity refinement keeps sizes. -/
+theorem Refines.isPolySized_refl : (Refines.refl C).IsPolySized where
+  size_str_le a := isPolyBounded_size a
+  size_le_size_str a := isPolyBounded_size a
+
+/-- Refinements that keep sizes compose. -/
+theorem Refines.IsPolySized.trans {Ref : C.Refines D} {Ref' : D.Refines E}
+    (h : Ref.IsPolySized) (h' : Ref'.IsPolySized) : (Ref.trans Ref').IsPolySized where
+  size_str_le a := (h'.size_str_le (Ref.str a)).trans (h.size_str_le a)
+  size_le_size_str a := (h.size_le_size_str a).trans (h'.size_le_size_str (Ref.str a))
+
+end Refines
 
 variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] [C.IsPolySize]
   {A B : Type u}
