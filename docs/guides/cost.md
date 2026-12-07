@@ -50,7 +50,10 @@ fold, of `OpSpec.roll canRoll cost` (`isRollBound_iff_wpFold`).
   leaf (`isChargeBound_iff_isRollBound`, in canonically ordered monoids).
 - With natural-number charges it is the subtractive budget on what remains, which VCVio's
   `IsQueryBound` family uses (`isChargeBound_iff_isRollBound_nat`).
-  `isChargeBound_iff_isRollBound_orderedSub` is the same for vectors and pairs.
+  `isChargeBound_iff_isRollBound_orderedSub` is the same for vectors and pairs. cslib-frontier's
+  query budget `OracleComp.IsCostBounded` is this budget on the same free programs; in
+  [`PolyFunFrontier`](../../PolyFunFrontier/README.md), `OracleComp.isCostBounded_iff_isChargeBound`
+  identifies the two.
 - Unit charges give `IsTotalRollBound` (`isChargeBound_one_iff_isTotalRollBound`).
 
 Roll bounds also express protocols that are not additive, such as "never call `b` after `a`".
