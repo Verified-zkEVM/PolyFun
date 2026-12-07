@@ -788,6 +788,40 @@ substitutes an implementation that makes two calls into a source that branches o
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
 
+### From call counts to machines
+
+The cost certificates of the library form a ladder. Each rung counts more than the one below it,
+and a theorem between two rungs says when the cheaper count implies the dearer one.
+
+| Rung | Counts | Certificates | Guide |
+|---|---|---|---|
+| Calls | the requests a program makes, priced by a charge | `FreeM.IsChargeBound`, `FreeM.costUnder`, `FreeM.Path.charge` | [interaction cost](cost.md#budgets-on-free-programs) |
+| Calls through handlers | the requests of an implementation, per request of its client | `Handler.Costed`, `Handler.Counted` | [interaction cost](cost.md#layers-and-costed-implementations) |
+| Sized contracts | the same charges, bounded by a function of an input size | `MeasuredProgram.CostWithin`, `MeasuredProgram.PolyCost` | [interaction cost](cost.md#measured-and-budgeted-programs) |
+| Ticks | the calls and the priced local steps of a term of the cost language D | `CostD.Tm.cost` | [indexed functors](ipfunctor.md#binding-signatures-and-native-ir) |
+| Runs | the rounds and the reachable state of a machine with admissible steps | `PolyRun`, `IsPolyRealizableOn` | [polynomial runs](#polynomial-runs) |
+| Machines | the steps of one multi-tape machine | `IsPPTOn`, `IsOraclePPTOn` of cslib-frontier | [five notions](#five-notions-of-polynomial-time) |
+
+Theorems between the rungs:
+
+- Handlers to calls. `Handler.Costed.transfer` bounds the charge of a handled program by the
+  client's budget sent through an exchange map, and `Handler.Counted.isChargeBound_liftM_comp`
+  does so through a composite of handlers certified by count matrices.
+- Calls to sized contracts. Contracts read the charge of completed paths, and
+  `FreeM.Path.charge_le_of_isChargeBound` bounds each such charge by a budget.
+- Calls to runs, in both directions. The rounds of a machine that implements a program are the
+  program's unit-charge cost (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`).
+  `PolyRun.ofChargeBound` takes a charge bound as the rounds of a run, and
+  `PolyRun.costUnder_le_rounds` bounds the unit-charge cost by the rounds of any run.
+  `DynComputation.isPolyRealizableOn_iff_exists_realization` characterizes polynomial runs by a
+  realization, a polynomial cost and polynomially sized reachable states.
+- Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, in PolyFunFrontier.
+
+The library has no theorem from handler certificates, sized contracts or ticks to runs, from
+machines back to runs, or from expected cost to a run or a machine class. A charge bound alone
+never gives a run: the run also needs admissible steps and a bound on the reachable state, which
+no count of calls supplies.
+
 ### Five notions of polynomial time
 
 Five certificates in and around the library deserve the name "polynomial time". They differ in
