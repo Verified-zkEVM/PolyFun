@@ -680,6 +680,15 @@ answer. `RunsWithin` is the all-answers specialization. Filtered `queryCount` an
 `interfaceTraffic` are bounded for both restricted and unrestricted runs, so
 per-interface accounting cannot exceed the globally charged run.
 
+A run bound gives a polynomial run of the qualitative class
+(`Quantitative/PolyRun.lean`). `RunsWithinUnder.toPolyRun` takes the rounds of the
+`PolyRun` from the bound's query component and its space bound from the peak state size, and
+needs both to be polynomial in the encoded input size, at sizes that agree with the backend's.
+The admissible step maps bound the time of each round, so the bound's work, traffic and readout
+components are not used. `PolynomialRunBound.toPolyRun` applies it at a contract model whose
+response lengths are bounded by ordinary polynomials, where the second-order bound is polynomial
+in the input size.
+
 `Quantitative/Closure.lean` mirrors the four qualitative structural mixins with
 executable product, sum, option, and distributivity code. As in the qualitative
 layer, executable `some` is a primitive of the option mixin. With `bindContext`
@@ -770,6 +779,14 @@ strong bind cannot yet be assembled over it, and its composition overhead
 re-evaluates the second machine's polynomial at an inflated size, which is not
 additive. `cost_pair_le` charges pairing at the shared input's size only, which
 a backend that copies both results into one pair encoding cannot meet.
+
+`HasProdCost.size_prod_le` bounds the size of a pair by the sizes of its components plus a
+constant. Sizes that are lengths of an injective binary encoding cannot meet it: the
+`(n + 1) * 2 ^ n` pairs of bit strings of total length `n` would need distinct strings of length at
+most `n + K`. `HasProdCostLinear` states the same laws with a size law linear in the components.
+In [`PolyFunFrontier`](../../PolyFunFrontier/README.md), the multi-tape quantitative class
+`QuantitativeStepClass.multiTape` meets it with factor `2`, and has no `HasProdCost`
+(`multiTape_isEmpty_hasProdCost`). The strength and handler bounds take `HasProdCost`.
 
 ### Stateful handler substitution
 

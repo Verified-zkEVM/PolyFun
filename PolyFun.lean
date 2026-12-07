@@ -554,6 +554,7 @@ public import PolyFun.Realizability.Quantitative.Family
 public import PolyFun.Realizability.Quantitative.FamilySimulation
 public import PolyFun.Realizability.Quantitative.Handler
 public import PolyFun.Realizability.Quantitative.Iteration
+public import PolyFun.Realizability.Quantitative.PolyRun
 public import PolyFun.Realizability.Quantitative.Polynomial
 public import PolyFun.Realizability.Quantitative.Prefix
 public import PolyFun.Realizability.Quantitative.QueryPolynomial

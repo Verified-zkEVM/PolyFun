@@ -31,6 +31,8 @@ carry costs compactly. The bounds for the carry combinators charge the named pri
   `PFunctor.QuantitativeStepClass.HasProdCost`,
   `PFunctor.QuantitativeStepClass.HasSumCost`, `PFunctor.QuantitativeStepClass.HasOptionCost`,
   `PFunctor.QuantitativeStepClass.IsDistributiveCost`: the cost-law mixins.
+* `PFunctor.QuantitativeStepClass.HasProdCostLinear`: the product laws with a size law linear in
+  the components, which injective binary encodings can meet.
 * `PFunctor.QuantitativeStepClass.structOverhead`: one monotone envelope for the own work of every
   structural primitive.
 
@@ -103,6 +105,49 @@ class HasProdCost [P : C.HasProd] [QP : Q.HasProd] where
   cost_pair_le : ∀ {A B D : Type u} {a : C.Str A} {b : C.Str B} {d : C.Str D}
     {f : A → B} {g : A → D} (rf : Q.Realizer a b f) (rg : Q.Realizer a d g) (x : A),
     Q.cost (QP.pair rf rg) x ≤ Q.cost rf x + Q.cost rg x + overhead (Q.size a x)
+
+/-- The laws of `HasProdCost` with a linear size law: a pair is encoded within `sizeFactor` times
+the sum of its components, plus a constant. Injective binary encodings, whose sizes are lengths,
+cannot meet the constant-overhead law `HasProdCost.size_prod_le`, since there are more pairs of
+total size `n` than strings of length at most `n + K`. They can meet this law: a framed encoding
+of `x` followed by `y` has length `2 * |x| + 1 + |y|`. -/
+class HasProdCostLinear [P : C.HasProd] [QP : Q.HasProd] where
+  /-- Multiplicative size overhead of the pinned pair encoding. -/
+  sizeFactor : ℕ
+  /-- Constant size overhead of the pinned pair encoding. -/
+  sizeOverhead : ℕ
+  /-- A pair is encoded within `sizeFactor` times its components plus the constant overhead. -/
+  size_prod_le : ∀ {A B : Type u} (a : C.Str A) (b : C.Str B) (x : A) (y : B),
+    Q.size (P.prod a b) (x, y) ≤ sizeFactor * (Q.size a x + Q.size b y) + sizeOverhead
+  /-- Work envelope of the product primitives. -/
+  overhead : ℕ → ℕ
+  /-- The envelope is monotone. -/
+  monotone_overhead : Monotone overhead
+  /-- The first projection costs at most the envelope at the pair's size. -/
+  cost_fst_le : ∀ {A B : Type u} (a : C.Str A) (b : C.Str B) (z : A × B),
+    Q.cost (QP.fst a b) z ≤ overhead (Q.size (P.prod a b) z)
+  /-- The second projection costs at most the envelope at the pair's size. -/
+  cost_snd_le : ∀ {A B : Type u} (a : C.Str A) (b : C.Str B) (z : A × B),
+    Q.cost (QP.snd a b) z ≤ overhead (Q.size (P.prod a b) z)
+  /-- Pairing costs its parts plus the envelope at the shared input's size. -/
+  cost_pair_le : ∀ {A B D : Type u} {a : C.Str A} {b : C.Str B} {d : C.Str D}
+    {f : A → B} {g : A → D} (rf : Q.Realizer a b f) (rg : Q.Realizer a d g) (x : A),
+    Q.cost (QP.pair rf rg) x ≤ Q.cost rf x + Q.cost rg x + overhead (Q.size a x)
+
+/-- The constant-overhead product laws are the linear ones with factor `1`. -/
+@[instance_reducible]
+def HasProdCost.toHasProdCostLinear [P : C.HasProd] [QP : Q.HasProd] (PC : Q.HasProdCost) :
+    Q.HasProdCostLinear where
+  sizeFactor := 1
+  sizeOverhead := PC.sizeOverhead
+  size_prod_le a b x y := by
+    rw [one_mul]
+    exact PC.size_prod_le a b x y
+  overhead := PC.overhead
+  monotone_overhead := PC.monotone_overhead
+  cost_fst_le := PC.cost_fst_le
+  cost_snd_le := PC.cost_snd_le
+  cost_pair_le := PC.cost_pair_le
 
 /-- Size and work laws for sum code. Injections neither shrink nor grow a payload by more than a
 constant; case analysis costs the selected branch plus the envelope at the scrutinee's size. -/
