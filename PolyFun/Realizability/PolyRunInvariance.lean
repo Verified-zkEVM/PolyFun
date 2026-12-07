@@ -29,14 +29,23 @@ translation. Each statement is an equivalence assembled from two closure rules o
   and result encodings translate and between whose interface encodings the identity lens is
   admissible in both directions.
 
-These are the polynomial-run counterparts of `isRealizableBy_iff_of_boundary_polyTranslatable`
-in `PolyFun.Realizability.Representation`. That theorem keeps one machine. Here the run is rebuilt
-in each direction, so its rounds and space bounds change polynomially.
+The lens form rebuilds the run in each direction, so its rounds and space bounds change
+polynomially. Two further results keep the machine:
+
+* `isPolyRealizableOn_iff_of_boundary_polyTranslatable`: componentwise translatable boundaries,
+  through `PolyRun.translateBoundary`. It is the polynomial-run counterpart of
+  `isRealizableBy_iff_of_boundary_polyTranslatable` in `PolyFun.Realizability.Representation`, and
+  needs no admissible tag test, but asks for translatable encodings of all four components.
+* `IsPolyRealizableOn.mapRefines`: a refinement of step classes that keeps sizes
+  (`StepClass.Refines.IsPolySized`) carries polynomial runs, through `PolyRun.mapRefines`. It is
+  the polynomial-run counterpart of `IsRealizableBy.mono`. A refinement alone translates
+  representations and admissibility; the two size comparisons of `Refines.IsPolySized` are what
+  keep the rounds and the state bounded.
 -/
 
 @[expose] public section
 
-universe u v
+universe u v v₂
 
 namespace PFunctor.DynSystem.DynComputation
 
@@ -110,5 +119,70 @@ theorem isPolyRealizableOn_iff_of_polyTranslatable [C.IsPolySize] {bd' : Boundar
     hinput).symm.trans ?_
   exact (isPolyRealizableOn_withOut_iff
     (bd := (bd.withInterface bd'.pos bd'.idx).withInput bd'.input) hout).symm
+
+/-! ## Translated boundaries -/
+
+/-- A polynomial run for one boundary is one for every componentwise translatable boundary, with
+the same machine, state representation, rounds and space. The bounds stay polynomial because they
+are bounded in the size of the input, and translating the input encoding changes that size
+polynomially (`StepClass.IsPolySize`). -/
+@[simps toRealization rounds space]
+def PolyRun.translateBoundary [C.IsPolySize] {bd' : Boundary C p α β}
+    (h : bd.PolyTranslatable bd') (R : PolyRun C bd allows s) : PolyRun C bd' allows s where
+  toRealization := R.toRealization.translateBoundary h
+  rounds := R.rounds
+  resolves := R.resolves
+  rounds_poly := R.rounds_poly.comp h.input.backward
+  space := R.space
+  space_le := R.space_le
+  space_poly := R.space_poly.comp h.input.backward
+
+/-- Componentwise translatable boundaries give the same programs with polynomial runs, with the
+same machine in both directions (`PolyRun.translateBoundary`).
+
+Its hypotheses and those of `isPolyRealizableOn_iff_of_polyTranslatable` are incomparable. This
+one needs no tag test, since the identity lens is never applied, but asks for translatable
+encodings of positions and of answer indices. The lens form relates the interface encodings only
+through the identity lens, whose pullback compares the position of an answer with the current
+query. -/
+theorem isPolyRealizableOn_iff_of_boundary_polyTranslatable [C.IsPolySize]
+    {bd' : Boundary C p α β} (h : bd.PolyTranslatable bd') :
+    IsPolyRealizableOn C bd allows s program ↔ IsPolyRealizableOn C bd' allows s program :=
+  ⟨fun ⟨R, hR⟩ => ⟨R.translateBoundary h, hR⟩, fun ⟨R, hR⟩ => ⟨R.translateBoundary h.symm, hR⟩⟩
+
+/-! ## Refinements of step classes -/
+
+variable {D : StepClass.{u, v₂}} [D.HasProd] [D.HasSum] [D.HasOption] [D.HasSize]
+
+/-- A polynomial run translated along a refinement of step classes that keeps sizes. The machine,
+state representation and admissibility proofs are those of `Realization.mapRefines`, and the rounds
+are unchanged. The space is the largest size of a reachable state under the translated state
+representation (`PolyRun.ofReachableBound`), which `Refines.IsPolySized.size_str_le` bounds
+polynomially in the old space. -/
+noncomputable def PolyRun.mapRefines (R : PolyRun C bd allows s) (Ref : C.Refines D)
+    (hRef : Ref.IsPolySized) : PolyRun D (bd.mapRefines Ref) allows s :=
+  PolyRun.ofReachableBound (R.toRealization.mapRefines Ref) R.rounds R.resolves
+    (R.rounds_poly.trans (hRef.size_le_size_str bd.input)) <| by
+    obtain ⟨c, d, h⟩ := hRef.size_str_le R.state
+    refine ⟨fun input => c * (R.space input + 1) ^ d,
+      (R.space_poly.mul_succ_pow c d).trans (hRef.size_le_size_str bd.input), ?_⟩
+    intro input hinput reached hreach
+    exact (h reached).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left
+      (Nat.succ_le_succ (R.space_le input hinput reached hreach)) _))
+
+@[simp] theorem PolyRun.mapRefines_toRealization (R : PolyRun C bd allows s) (Ref : C.Refines D)
+    (hRef : Ref.IsPolySized) :
+    (R.mapRefines Ref hRef).toRealization = R.toRealization.mapRefines Ref := rfl
+
+@[simp] theorem PolyRun.mapRefines_rounds (R : PolyRun C bd allows s) (Ref : C.Refines D)
+    (hRef : Ref.IsPolySized) : (R.mapRefines Ref hRef).rounds = R.rounds := rfl
+
+/-- Polynomial realizability transports along a refinement of step classes that keeps sizes,
+`PolyRun.mapRefines`. Its counterpart without bounds is `IsRealizableBy.mono`. -/
+theorem IsPolyRealizableOn.mapRefines (Ref : C.Refines D) (hRef : Ref.IsPolySized)
+    (h : IsPolyRealizableOn C bd allows s program) :
+    IsPolyRealizableOn D (bd.mapRefines Ref) allows s program := by
+  obtain ⟨R, hR⟩ := h
+  exact ⟨R.mapRefines Ref hRef, hR⟩
 
 end PFunctor.DynSystem.DynComputation
