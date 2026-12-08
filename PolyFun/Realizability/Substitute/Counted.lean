@@ -56,15 +56,6 @@ open scoped BigOperators
 
 namespace PFunctor
 
-/-- Cheaper calls keep a program within budget along allowed answers. -/
-private theorem FreeM.IsChargeBoundUnder.mono_charge' {P : PFunctor.{u, u}} {α : Type u}
-    {ω : Type w} [Add ω] [Zero ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω]
-    {c c' : P.A → ω} {allows : (a : P.A) → P.B a → Prop} {B s : ω} {x : FreeM P α}
-    (h : x.IsChargeBoundUnder c allows B s) (hc : ∀ a, c' a ≤ c a) :
-    x.IsChargeBoundUnder c' allows B s :=
-  (FreeM.isChargeBoundUnder_iff_restrict x).2
-    (((FreeM.isChargeBoundUnder_iff_restrict x).1 h).mono_charge hc)
-
 namespace Handler
 
 variable {p r : PFunctor.{u, u}}
@@ -138,10 +129,10 @@ theorem isChargeBoundUnder_liftM_thenTick {impl : Handler (FreeM r) p} {tick : r
       change ∑ j, (∑ i, c position i • d i) j = _
       simp [Matrix.vecMul, dotProduct, Finset.sum_apply]
     rw [heq] at h
-    exact isChargeBoundUnder_thenTick (h.mono_charge' he)
+    exact isChargeBoundUnder_thenTick (h.mono_charge he)
   have hx' := hx.map weight
   rw [map_zero] at hx'
-  exact (hx'.mono_charge' fun position => Nat.add_le_add_left (hc position) _).liftM
+  exact (hx'.mono_charge fun position => Nat.add_le_add_left (hc position) _).liftM
     (impl.thenTick tick) hstep (wpFold_thenTick_answersUnder impl tick allows)
 
 end Handler
