@@ -786,7 +786,8 @@ constant. Sizes that are lengths of an injective binary encoding cannot meet it:
 most `n + K`. `HasProdCostLinear` states the same laws with a size law linear in the components.
 In [`PolyFunFrontier`](../../PolyFunFrontier/README.md), the multi-tape quantitative class
 `QuantitativeStepClass.multiTape` meets it with factor `2`, and has no `HasProdCost`
-(`multiTape_isEmpty_hasProdCost`). The strength and handler bounds take `HasProdCost`.
+(`multiTape_isEmpty_hasProdCost`). The structural and carry bounds of `CostLaws.lean`, the strength
+bounds and the handler bounds take `HasProdCost`.
 
 ### Stateful handler substitution
 

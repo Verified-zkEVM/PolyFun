@@ -21,6 +21,8 @@ Each cost-law mixin bounds the *own* work of a structural primitive, excluding t
 code it wraps, by a monotone function of the encoded size of the data the primitive touches: its
 input, the intermediate value of a composition, or the shared input that pairing duplicates. Size
 laws bound the encodings of pairs, injections and `some` by their components plus a constant.
+Injective binary encodings cannot meet that law for pairs; `HasProdCostLinear` states the product
+laws with a pair size linear in the components, which they can meet.
 `structOverhead`, the sum of the mixins' work envelopes, is a single monotone function that states
 carry costs compactly. The bounds for the carry combinators charge the named primitive counts
 `carryReadoutCount`, `carryReadoutWithCount` and `carryUpdateCount`.
