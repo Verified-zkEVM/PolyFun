@@ -112,7 +112,9 @@ The two readings agree in canonically ordered monoids:
 - `cost_le_of_isChargeBound` needs addition to distribute over nonempty suprema (`AddSupDistrib`,
   which holds for `ℕ∞` and pointwise, and for `ℝ≥0∞` once `ToCslib.Data.ENNReal.AddSupDistrib` is
   imported);
-- `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound in `ℕ∞`.
+- `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound in `ℕ∞`, and
+  `isChargeBoundUnder_iff_costUnder_natCast_le` reads one along allowed answers as a bound on
+  `costUnder`.
 
 A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : ℕ∞)) x`. Programs related
 by the relational lift `FreeRel` have the same cost at any charge (`FreeRel.cost_eq`, in
