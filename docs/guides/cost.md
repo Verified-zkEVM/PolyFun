@@ -534,7 +534,10 @@ answers and a price per operation.
 runs `outer`, on the sum of the two interfaces, each operation tagged with the view it belongs to.
 It realizes the composite (`run_comp`, `Realizes.comp`), and budgets add (`CostAtMost.comp`).
 `contramap` precomposes an uncharged map, and `ofFun` is the program with no operations. `BudgetedProgram f ω` bundles a measured program realizing `f` with its budget, and
-composes the same way.
+composes the same way. `ofFamily program answer cost` presents a family
+`program : Input → FreeM p Result` over one interface, with the input as its view. Its answering
+function must answer every position at every input, so it exists only when every answer type of `p`
+is inhabited or there is no input.
 
 Only the operations are charged: the view, the answering function and the code between calls are
 free, so `ofFun f` realizes any `f` at cost `0`. A cost statement therefore names its measured
@@ -609,6 +612,13 @@ closure under eventual domination and the fact that `2 ^ n` is not polynomially 
   answers. An expensive path through a disallowed answer says nothing about that contract. A
   super-polynomial lower bound therefore refutes the corresponding contract. Under `Answered`, the
   run provides the path (`PolyCostUnder.polynomiallyBounded_of_le_charge_answered`).
+- A polynomial run that implements a family gives the unit-price `PolyCostUnder` of its
+  `ofFamily`, on the subtype of the run's domain and in the encoded input size
+  (`PolyRun.polyCostUnder`, in `PolyFun/Realizability/PolyRunSized.lean`). The converse,
+  `isPolyRealizableOn_of_polyCostUnder`, also needs an admissible realization, polynomially sized
+  reachable states, and progress of the restricted programs: a contract bounds only completed paths,
+  so it ignores a call with no allowed answer and every call before it on its branch, while a run
+  counts them. See [realizability](realizability.md#from-call-counts-to-machines).
 - The generic contracts use the supplied prices, addition and order. Negative prices can cancel
   earlier charges. A reversed order, such as that of `ℕᵒᵈ`, can accept a sum above the stated
   budget in `ℕ`. Budgets can also hold for every kind over an infinite set of kinds while the

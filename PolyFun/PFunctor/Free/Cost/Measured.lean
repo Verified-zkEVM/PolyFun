@@ -21,7 +21,10 @@ program whose interface depends on a view of the input:
 `run` interprets the program through the deterministic answers, and is the output of the one path
 they pick (`run_eq_output`). `Realizes f` says that the run computes `f`. `CostAtMost B` bounds
 the charge of every completed path of every view's program, and the prices may be signed.
-`ofFun f` computes `f` with no operations at cost `0`.
+`ofFun f` computes `f` with no operations at cost `0`. `ofFamily program answer cost` presents a
+family `program : Input → FreeM p Result` over one interface, with the input as its view. Its
+answering function must answer every position at every input, so when some input exists, every
+answer type of `p` is inhabited.
 
 `comp outer inner` runs `inner`, computes `outer`'s view from the actual intermediate result, and
 runs `outer`. It does this on the sum of the two interfaces, each operation tagged with the view it
@@ -37,6 +40,8 @@ budgets graded by `Multiplicative ω`, it is a `GradedMonad`: `gbind` adds budge
 
 - `PFunctor.FreeM.MeasuredProgram`: a program for each input view, with deterministic answers
   and a price per operation.
+- `PFunctor.FreeM.MeasuredProgram.ofFamily`: the measured program of a family of free programs
+  over one interface.
 - `PFunctor.FreeM.MeasuredProgram.run`: run the program with the deterministic answers.
 - `PFunctor.FreeM.MeasuredProgram.CostAtMost`: every completed path for every view costs at
   most `B`.
@@ -129,6 +134,20 @@ theorem realizes_ofFun {Input : Type u} (f : Input → Result) : (ofFun f (ω :=
 theorem costAtMost_ofFun [Add ω] [Zero ω] [Preorder ω] {Input : Type u} (f : Input → Result) :
     (ofFun f (ω := ω)).CostAtMost 0 :=
   fun _ _ => le_rfl
+
+/-- The measured program of a family of free programs over one interface `p`: the view is the
+input, the operations are the positions of `p`, and their answers do not depend on the view.
+`answer` is the deterministic answer to every call, which a measured program must give at every
+input and position. -/
+def ofFamily {p : PFunctor.{u, u}} {Input : Type u} (program : Input → FreeM p Result)
+    (answer : Input → (a : p.A) → p.B a) (cost : p.A → ω) : MeasuredProgram Input Result ω where
+  View := Input
+  view := id
+  Op := p.A
+  spec _ := p.B
+  program := program
+  answer := answer
+  cost := cost
 
 /-- The answers of the composite interface, which does not depend on the view: each operation is
 tagged with the view it belongs to, `inner`'s or `outer`'s. -/
