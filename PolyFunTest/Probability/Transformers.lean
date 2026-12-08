@@ -103,8 +103,7 @@ example :
     (evalDist (do let b ← flip; (guard (b = true) : OptionT (FreeM Coin) Unit).run)).dropNone
         Set.univ = 2⁻¹ := by
   rw [OptionT.dropNone_evalDist_run_bind_guard_apply_univ, bind_pure_comp]
-  change prEvent ((fun b ↦ b = true) <$> flip) = 2⁻¹
-  rw [prEvent_eq_evalDist_singleton, evalDist_flip_singleton]
+  rw [evalDist_singleton_true, prEvent_eq_evalDist_singleton, evalDist_flip_singleton]
 
 /-! ## Exceptional computations -/
 
