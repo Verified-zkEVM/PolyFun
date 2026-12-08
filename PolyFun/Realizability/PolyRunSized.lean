@@ -59,14 +59,6 @@ variable {p : PFunctor.{u, u}} {α β : Type u} {C : StepClass.{u, v}}
   [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] {bd : Boundary C p α β}
   {allows : ∀ position, p.B position → Prop} {dom : Set α} {program : α → FreeM p β}
 
-/-- A unit-charge cost in `ℕ∞` at most a natural number is the natural-number charge bound with
-unit charges. -/
-private theorem isChargeBoundUnder_one_iff_costUnder_le {x : FreeM p β} {n : ℕ} :
-    x.IsChargeBoundUnder (fun _ => 1) allows n ↔
-      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows x ≤ n := by
-  rw [← FreeM.isChargeBoundUnder_natCast_iff (R := ℕ∞), Nat.cast_zero]
-  exact FreeM.isChargeBoundUnder_iff_costUnder_le
-
 /-- **Runs give sized contracts.** A polynomial run on `dom` that implements `program` gives the
 unit-price polynomial contract over allowed answers of the measured program of `program`, on the
 inputs in `dom` and in the encoded size of the input. `answer` is any deterministic answer, which
@@ -78,7 +70,9 @@ theorem PolyRun.polyCostUnder [DecidableEq p.A] (R : PolyRun C bd allows dom)
         fun input => HasSize.size bd.input input.1 := by
   obtain ⟨c, d, hrounds⟩ := R.rounds_poly
   refine ⟨Polynomial.C c * (Polynomial.X + 1) ^ d, fun input path => ?_⟩
-  have hcharge := isChargeBoundUnder_one_iff_costUnder_le.2 (R.costUnder_le_rounds hR input.2)
+  have hcharge : (program input.1).IsChargeBoundUnder (fun _ => 1) allows (R.rounds input.1) :=
+    isChargeBoundUnder_iff_costUnder_natCast_le.2 <| by
+      simpa only [Nat.cast_one] using R.costUnder_le_rounds hR input.2
   have hpath := Path.charge_le_of_isChargeBound
     ((FreeM.isChargeBoundUnder_iff_restrict _).1 hcharge) path
   rw [zero_add] at hpath
@@ -105,11 +99,13 @@ theorem isPolyRealizableOn_of_polyCostUnder [DecidableEq p.A] (realization : Rea
   refine isPolyRealizableOn_iff_exists_realization.2 ⟨realization, hR,
     ⟨fun input => q.eval (HasSize.size bd.input input), ⟨c, k, fun _ => hck _⟩,
       fun input hinput => ?_⟩, hspace⟩
-  refine isChargeBoundUnder_one_iff_costUnder_le.1
-    ((FreeM.isChargeBoundUnder_iff_restrict _).2 ?_)
-  exact Path.isChargeBound_of_forall_charge_le (hprogress input hinput) fun path => by
-    rw [zero_add]
-    exact hq ⟨input, hinput⟩ path
+  have hcharge : (program input).IsChargeBoundUnder (fun _ => 1) allows
+      (q.eval (HasSize.size bd.input input)) :=
+    (FreeM.isChargeBoundUnder_iff_restrict _).2 <|
+      Path.isChargeBound_of_forall_charge_le (hprogress input hinput) fun path => by
+        rw [zero_add]
+        exact hq ⟨input, hinput⟩ path
+  simpa only [Nat.cast_one] using isChargeBoundUnder_iff_costUnder_natCast_le.1 hcharge
 
 /-- Every reachable call of a restricted program has an allowed answer when `allows` admits an
 answer at every position, such as the answer of a measured program. -/
