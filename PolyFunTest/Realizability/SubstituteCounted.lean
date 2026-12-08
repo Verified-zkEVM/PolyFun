@@ -45,6 +45,27 @@ theorem program_isChargeBoundUnder (n : ℕ) :
       unitPrice (twoStep.answersUnder allows) fun _ => 1 :=
   ⟨fun _ => by simp, fun _ _ => fun _ => by simp⟩
 
+/-! `PolyRun.substituteDemand_rounds` rewrites only a run whose proof arguments have the types the
+lemma expects, up to reducible unfolding. `simp` and `rw` check the type of each proof argument when
+they match it. `hzero` states the tick map at `id` rather than `bd.pos`, `htag` states the tag test
+at `bd` rather than `bd.withInterface bd.pos bd.idx`, and `le_rfl` proves `1 ≤ 1` rather than
+`1 ≤ ∑ i, unitPrice position i`. Each agrees with the expected type only after unfolding `bd`,
+`Boundary.withInterface` or the sum, so the run below is built from these restatements. -/
+
+/-- The tick map `0` into `bd.pos`. -/
+theorem hzeroPos {α : Type} (inputRep : polySize.Str α) :
+    polySize.Hom inputRep bd.pos fun _ => (0 : ℕ) :=
+  hzero inputRep
+
+/-- The tag test of `bd`, at the boundary of the substituted run. -/
+theorem htagSelf :
+    (Lens.id counter).IsAdmissible polySize (bd.withInterface bd.pos bd.idx) bd.pos bd.idx :=
+  htag
+
+/-- Every call costs one unit under `unitPrice`. -/
+theorem one_le_sum_unitPrice (position : counter.A) : 1 ≤ ∑ i, unitPrice position i :=
+  le_rfl
+
 /-- The substituted program has a run with `3` rounds, from the demand of `twoStep`. -/
 example : ∃ R : PolyRun polySize (bd.withInterface bd.pos bd.idx) allows Set.univ,
     R.machine.Implements (fun n => (FreeM.lift (P := counter) n >>= fun direction =>
@@ -54,12 +75,12 @@ example : ∃ R : PolyRun polySize (bd.withInterface bd.pos bd.idx) allows Set.u
   have hcalls : ∀ input ∈ (Set.univ : Set ℕ), ((FreeM.lift (P := counter) input >>=
       fun direction => pure (input + direction)).restrict (twoStep.answersUnder allows)).CallsIn
         (Set.univ : Set counter.A) := fun _ _ => FreeM.callsIn_univ _
-  refine ⟨R.substituteDemand hR RN hRN hcalls (hzero _) htag
-      (fun _ _ => 2) twoStep_isChargeBoundUnder (fun _ => le_rfl) (fun _ => le_rfl)
+  refine ⟨R.substituteDemand hR RN hRN hcalls (hzeroPos _) htagSelf
+      (fun _ _ => 2) twoStep_isChargeBoundUnder one_le_sum_unitPrice one_le_sum_unitPrice
       (fun _ _ => 1) (fun n _ => program_isChargeBoundUnder n)
       (fun _ => isPolyBounded_const _ 1),
-    R.implements_substitute hR RN hRN hcalls (hzero _) htag,
-    fun _ => (PolyRun.substituteDemand_rounds ..).trans (by simp [Matrix.vecMul, dotProduct])⟩
+    R.implements_substitute hR RN hRN hcalls (hzeroPos _) htagSelf,
+    fun _ => by simp [PolyRun.substituteDemand_rounds, Matrix.vecMul, dotProduct]⟩
 
 /-- Along an allowed branch the substituted program makes three calls, so the rounds `3` are
 tight. -/

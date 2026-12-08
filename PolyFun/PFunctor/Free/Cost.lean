@@ -856,6 +856,17 @@ theorem IsChargeBoundUnder.mono_spent [AddRightMono ω] {x : FreeM P α}
     have hs' : s' + c a ≤ s + c a := by gcongr
     exact ⟨hs'.trans h.1, fun b hb => ih b (h.2 b hb) hs'⟩
 
+/-- Cheaper calls keep a program within budget along allowed answers: the restricted form of
+`IsChargeBound.mono_charge`. -/
+theorem IsChargeBoundUnder.mono_charge [AddLeftMono ω] [AddRightMono ω] {c' : P.A → ω}
+    {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s) (hc : ∀ a, c' a ≤ c a) :
+    IsChargeBoundUnder x c' allows B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact h
+  | liftBind a r ih =>
+    have hs : s + c' a ≤ s + c a := by gcongr; exact hc a
+    exact ⟨hs.trans h.1, fun b hb => (ih b (h.2 b hb)).mono_spent hs⟩
+
 end OrderedUnder
 
 section ShiftUnder

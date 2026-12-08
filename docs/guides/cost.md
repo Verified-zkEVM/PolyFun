@@ -310,8 +310,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
-**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`; `cost_mono` is tagged
-`@[gcongr]`.
+**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`, and the same three for
+`IsChargeBoundUnder` along allowed answers; `cost_mono` is tagged `@[gcongr]`.
 
 **Changing the cost type.**
 
