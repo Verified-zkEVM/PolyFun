@@ -323,6 +323,8 @@ the calls on the worst allowed branch, and a call with no allowed answer counts 
 `IsChargeBoundUnder (fun _ => 1) allows (rounds input)` on every input in `dom`, which says that
 every allowed branch makes at most `rounds input` calls. `FreeM.isChargeBoundUnder_natCast_iff`
 moves such a bound between `ℕ` and an ordered semiring that contains it, such as `ℕ∞`.
+`PolyRun.withRounds` takes such a bound as the new rounds of an existing run of the program, and
+keeps its realization and space.
 
 A run against a handler gives the handled program when the handler respects the allowed answers.
 `handler.CongrUnder allows` says that binding the handler's answer into two continuations that
@@ -693,6 +695,23 @@ concludes a derivation with silent calls of `(program input).liftM impl`
 calls, so a program derived only with silent calls, such as one of the loops above, is not covered.
 Substituting into such a loop can be moved into its step first, where the step is a program over
 `p`.
+
+[`Realizability/Substitute/Counted`](../../PolyFun/Realizability/Substitute/Counted.lean) reads the
+rounds of the substituted run off two cost bounds instead of `PolyRun.loop`.
+`PolyRun.substituteDemand` takes the hypotheses of `PolyRun.substitute`, a vector budget `u input`
+of `program input` over resources `ι` along the answers of `impl`, and a demand certificate of
+`impl` along `allows`: each call at `position` within `∑ i, c position i • d i` over resources
+`ι'` of `r`, as in `Handler.CostedOn.ofDemand`. Every call of `p` costs at least one unit under
+`c`, and every call of `r` at least one unit under `e`. The run keeps the realization and space of
+`PolyRun.substitute` and has the rounds `∑ j, vecMul (u input) d j + ∑ i, u input i`
+(`Handler.isChargeBoundUnder_liftM_thenTick`). The first sum counts the calls of the
+implementations, and the second the calls `tick`. The rounds count `tick` because the run makes it
+after every answer, so a call that `c` prices at zero still costs a round, and no bound in `u`
+bounds the rounds without unit domination of `c`. The certificate is asked only along `allows`,
+which an implementation whose cost depends on its answers needs, such as one that receives a length
+and then makes that many calls. `PolyRun.substituteCounted` is the case of a handler certified by a
+count matrix on every branch (`Handler.Counted`). `PolyRun.withRounds` replaces the rounds of a run
+of an implemented program by any polynomial charge bound on its calls.
 
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about the
