@@ -915,6 +915,19 @@ relates the families to `IsPPTOn`.
 that applies a primitive and the composite that `TimeRealizer.bind` builds from it, and shows that
 the one loop `iter n (λ s. s) x` over its counter is strict PPT with unary counters.
 
+At a grade in the size of the input, `GradedRealizer.isPPTOn` (in the same frontier module) reads a
+realizer between ground codes the same way, with data sized by the length of its encoding
+(`encSize`) and the bound `g.time` at the length of the encoded input. When `g.time` is
+polynomially bounded, the handled arrow is strict PPT under the same hypotheses. The time of the
+grade grows with the input, so the price and call hypotheses do not bound the results by a
+constant. Composite grades of polynomial grades are polynomial
+(`TimeGrade.polynomiallyBounded_mul_time`). One graded realizer is one term, so a family whose
+parameter is part of the input is uniform. A family with one term for each value of the
+parameter, as in CatCrypt-core, stays non-uniform at these grades.
+[`CostDGradedTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDGradedTimeAdm.lean) certifies
+doubling a word, whose results are twice as long as its inputs, and doubling twice at the grade of
+the law of sequencing.
+
 ## Binders that change parameter contexts
 
 [`ScopedFamily W S`](../../PolyFun/IPFunctor/Scoped/Family.lean) lets each child
