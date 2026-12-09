@@ -879,6 +879,25 @@ with unit `(0, 1)` and overhead `(k, 1)`. The node counts of a coproduct add, so
 are lemmas beside the gradings. Forgetting the number of nodes (`forgetSize`) is a change of cost
 model that is both lax and oplax.
 
+`CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade
+(`TimeGrade`) is a time and a size, both monotone functions `ℕ →o ℕ`. A realizer at the grade `g`
+(`GradedRealizer sz π q allows g f`) costs at most `g.time (sz a x)` at an input `x`, and each
+result of `f x` along the allowed answers has size at most `g.size (sz a x)`. The sizing `sz` of
+first-order data is a parameter, since a ground type has no length until an encoding is chosen.
+The grades form a monoid, a semidirect product: `(g₂ * g₁).time n = g₁.time n + g₂.time (g₁.size n)`
+and `(g₂ * g₁).size n = g₂.size (g₁.size n)`, with the unit of time `0` and size the identity.
+
+The laws of `GradedRealizer` hold with a bound `k` on the step price. `pure` is at `1`, and Kleisli
+composition at `g₂ * step k * g₁`. The coproduct is at `TimeGrade.case k g₁ g₂`, the larger time
+plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
+(`IsSumSize`). With free steps the composite is at `g₂ * g₁`, so the arrows admissible at each grade
+form a category graded by the monoid. A positive step price leaves the product `g₂ * step k * g₁`
+without a unit (`TimeGrade.step_mul_ne_one`).
+[`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
+The composite costs exactly its grade, while composing the times at the size of the input, without
+the size of the first result, gives less than the cost at every non-empty word. The same file shows
+that the step in the grade of a coproduct is attained.
+
 In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
 between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
 `isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at
