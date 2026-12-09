@@ -871,6 +871,23 @@ meaning is the denotation before a handler runs it, and a literal counts as one 
 of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
 realizers at the times `k` with no single time for all of them.
 
+In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
+between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
+`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at
+a constant time is therefore strict PPT once handled, under that theorem's hypotheses on the
+primitives the realizer applies and the operations it calls, when its cost is taken over answers
+that include those the handler can give (`TimeAdm.isPPTOn` takes the hypotheses at every primitive
+and operation). With the price and call hypotheses, a constant time bounds the length of what each
+primitive and call returns, so the result of such an arrow is its input or has length at most a
+constant. CatCrypt-core's polynomial-time families, which are not ported, choose one term for each
+value of a parameter. Each member that meets the hypotheses is strict PPT at its own constant time,
+so the family is non-uniform; it is uniform, one strict PPT machine that reads the parameter, when
+one term reads the parameter as its counter, the form of `isPPTOn_den_of_costUnder_le`. No theorem
+relates the families to `IsPPTOn`.
+[`CostDTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDTimeAdm.lean) certifies an arrow
+that applies a primitive and the composite that `TimeRealizer.bind` builds from it, and shows that
+the one loop `iter n (λ s. s) x` over its counter is strict PPT with unary counters.
+
 ## Binders that change parameter contexts
 
 [`ScopedFamily W S`](../../PolyFun/IPFunctor/Scoped/Family.lean) lets each child

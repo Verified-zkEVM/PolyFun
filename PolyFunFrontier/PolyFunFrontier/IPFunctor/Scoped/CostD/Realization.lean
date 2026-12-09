@@ -9,6 +9,7 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
 
 public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
+public import PolyFun.IPFunctor.Scoped.CostD.TimeAdm
 public import PolyFun.IPFunctor.Scoped.CostD.Uses
 import PolyFun.IPFunctor.Scoped.CostD.Compile
 import PolyFun.IPFunctor.Scoped.CostD.Restrict
@@ -58,6 +59,8 @@ argument about the statement, not a theorem of this file.
 
 * `IPFunctor.CostD.isPPTOn_den_of_costUnder_le`: a fixed first-order term of D whose cost over the
   handler's answers is polynomial is strict PPT after handling, under the hypotheses above.
+* `IPFunctor.CostD.TimeRealizer.isPPTOn`, `IPFunctor.CostD.TimeAdm.isPPTOn`: an arrow admissible
+  at a constant time is strict PPT after handling, under the same hypotheses.
 
 ## Implementation notes
 
@@ -81,6 +84,35 @@ binary counts for binary arithmetic from `num × num`, applied to the two number
 to a pair of two computed numbers, and under a `case` on a test for zero into `unit + unit`, and at
 unary counts for a loop of Fibonacci steps, with primitives priced by multiples of the binary
 lengths of their arguments.
+
+## Arrows admissible at a constant time
+
+`TimeRealizer.isPPTOn` reads an arrow between ground codes realized at a constant time `n`
+(`TimeRealizer`) as a term with a counter that it ignores: the realizer's term weakened to the
+context `[.nat, .base gIn]`. With unary counters and the constant bound `n`, which is polynomial,
+`isPPTOn_den_of_costUnder_le` makes the handled arrow strict PPT. It needs that theorem's
+hypotheses on the primitives the realizer applies and the operations it calls, and the realizer's
+cost must be taken over answers that include those the handler can give. The proof uses the grade
+only as a polynomial bound. `PolyFunFrontierTest/CostDTimeAdm.lean` tests an arrow that applies a
+primitive.
+
+Under the price hypothesis `hprimOut` and the call hypothesis `hcallOut`, a constant time `n` also
+bounds the length of every result of a primitive the realizer applies and of every answer it reads,
+by `n` plus a constant. So the result of such an arrow is its input, or has length at most a
+constant that depends on the realizer. This is an observation about the hypotheses, not a theorem
+here.
+
+CatCrypt-core's polynomial-time families, which are not ported, choose a term for each value of a
+parameter, at a time and a size polynomial in it. A family of realizers of that form, each meeting
+the hypotheses, gives by `TimeRealizer.isPPTOn` one strict PPT machine for each member, at the
+member's own constant time: the family is non-uniform. It is uniform, one `IsPPTOn` machine that
+reads the parameter, when one term reads the parameter as its counter, which is the form of
+`isPPTOn_den_of_costUnder_le`. No theorem here relates such families to `IsPPTOn`, because the
+members of a family need not come from one term. The loops `iter k (λ s. s) x`, one for each literal
+`k`, are realizers at the times `k` with no single time for all of them
+(`PolyFunTest.CostDTimeAdm.not_exists_grade_loopLit`), while the one loop `iter n (λ s. s) x` over
+its counter is strict PPT with unary counters
+(`PolyFunFrontierTest.CostDTimeAdm.loopCounter_isPPTOn`).
 -/
 
 public section
@@ -231,5 +263,78 @@ theorem isPPTOn_den_of_costUnder_le
   rw [← Tm.den_restrict t subset_rfl (η' := counterEnv p.1 p.2) (ζ := counterEnv p.1 p.2)
     (liftRel_lRel_toEnv (E.inclLens t.queries) [.nat, .base gIn] (p.1, p.2, PUnit.unit)),
     Handler.liftM_mapLens, hcomap]
+
+/-! ## Arrows admissible at a constant time -/
+
+open StepClass in
+/-- **A constant time grade is strict PPT.** An arrow between ground codes realized at a constant
+time `n`, over answers that include those the handler can give, is strict PPT once handled. The
+hypotheses on the primitives, the handler, the prices and the call charges are those of
+`isPPTOn_den_of_costUnder_le`, at the primitives the realizer applies and the operations it calls.
+The proof weakens the realizer's term to the context `[.nat, .base gIn]`, applies
+`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`, and runs the result on
+the pair `(0, x)`. -/
+theorem TimeRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
+    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {n : ℕ}
+    {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    (r : TimeRealizer (a := .base gIn) (b := .base gOut) π q allows n f)
+    (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
+    (hH : ∀ e ∈ r.body.queries,
+      IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ r.body.prims →
+      ComputableInPolyTime (B.apply p) (encData enc a) (encData enc b))
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ r.body.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, ((encData enc b (B.apply p x)).length : ℕ∞) ≤ π.prim p x + c)
+    (hcallOut : ∀ e ∈ r.body.queries, ∃ c : ℕ,
+      ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
+        y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
+          ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
+    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H := by
+  -- The realizer's term behind a counter, which it does not read.
+  let t : Tm E [.nat, .base gIn] (.base gOut) := r.body.rename fun _ => ScopedVar.succ
+  have henv : ∀ {Q : PFunctor.{0, 0}} (k : ℕ) (x : B.den gIn),
+      Env.rename (fun _ => ScopedVar.succ) (counterEnv (Q := Q) k x) =
+        inputEnv (a := .base gIn) x := by
+    intro Q k x
+    funext c v
+    cases v with
+    | zero => rfl
+    | succ v => cases v
+  have hq : t.queries = r.body.queries := by simp only [t, Tm.queries, Term.heads_rename]
+  have hp : t.prims = r.body.prims := by simp only [t, Tm.prims, Term.heads_rename]
+  have hppt := isPPTOn_den_of_costUnder_le enc isNatRep_encUnary H t (r.firstOrder.rename _)
+    (hq ▸ hH) (fun p h => hprim p (hp ▸ h)) π q (.inr fun k => (size_encUnary k).ge)
+    (fun p h => hprimOut p (hp ▸ h)) (hq ▸ hcallOut) (bound := fun _ => n)
+    (Turing.MultiTapeTM.PolyBounded.const n) fun p => by
+      rw [Tm.eval_rename, henv]
+      refine (FreeM.costUnder_mono_allows ?_ _).trans (r.cost_le p.2)
+      rintro (x | w) y h
+      exacts [hallows x y h, trivial]
+  refine (hppt.preprocess ((ComputableInPolyTime.const 0).prod ComputableInPolyTime.id')).congr
+    fun x => congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H) ?_)
+  rw [← r.den_eq x, Tm.den_rename, henv]
+  exact (id_map _).symm
+
+/-- **A constant time grade is strict PPT**, at every primitive and every operation: the form of
+`TimeRealizer.isPPTOn` for `TimeAdm`, whose realizer is not named. -/
+theorem TimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
+    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {n : ℕ}
+    {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    (h : TimeAdm (a := .base gIn) (b := .base gOut) π q allows n f)
+    (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
+    (hH : ∀ e, IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b),
+      ComputableInPolyTime (B.apply p) (encData enc a) (encData enc b))
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b),
+      ∃ c : ℕ, ∀ x : a.den B.den, ((encData enc b (B.apply p x)).length : ℕ∞) ≤ π.prim p x + c)
+    (hcallOut : ∀ e, ∃ c : ℕ,
+      ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
+        y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
+          ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
+    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H :=
+  h.elim fun r => r.isPPTOn enc H hallows (fun e _ => hH e) (fun p _ => hprim p)
+    (fun p _ => hprimOut p) fun e _ => hcallOut e
 
 end IPFunctor.CostD
