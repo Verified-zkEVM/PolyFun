@@ -9,7 +9,7 @@ it provides, rather than importing the whole project while developing a module.
 | Target | Purpose | Build or import |
 |---|---|---|
 | `PolyFun` | Generic polynomial, interaction, logic, and realizability library, with measure interpretations of its constructions | Default `lake build`; `import PolyFun` or a specific module |
-| `ToCslib` | Upstream staging: free-monad and loop laws, order bridge, omega-CPO fixed points, finite case compilation, `Fin`-indexed monadic sequencing, bitvector, polynomial, measure and kernel lemmas, polynomial bounds of natural-valued functions | `lake build ToCslib`; specific `ToCslib.*` imports |
+| `ToCslib` | Upstream staging: free-monad and loop laws, order bridge, omega-CPO fixed points, finite case compilation, `Fin`-indexed monadic sequencing, bitvector, polynomial, measure and kernel lemmas, polynomial bounds of natural-valued functions, the counting bound on pair encodings of bit strings | `lake build ToCslib`; specific `ToCslib.*` imports |
 | `ComplexityBackends` | Optional concrete complexity backends, one subdirectory per machine model | `lake build ComplexityBackends`; `import ComplexityBackends` or a specific `ComplexityBackends.CslibSingleTape.*` module |
 | `PolyFunExamples` | Checked tutorials, the Parliament application, and typed console forms and checked filesystem operations (`Examples/IO/`) under `Examples/` | `lake build PolyFunExamples`; `import Examples.Tutorials.Requests` |
 | `PolyFunTest` | Regression tests, adversarial cases, and ordinary-import consumers | `lake test` |

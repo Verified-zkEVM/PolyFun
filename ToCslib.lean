@@ -24,6 +24,7 @@ public import ToCslib.Data.Fin.Cases
 public import ToCslib.Data.Fin.Lattice
 public import ToCslib.Data.Fin.MOfFn
 public import ToCslib.Data.Fintype.Sum
+public import ToCslib.Data.List.PairEncoding
 public import ToCslib.Data.Nat.PolynomialBound
 public import ToCslib.Data.PFunctor.Free.Basic
 public import ToCslib.Data.PFunctor.Free.Loops
