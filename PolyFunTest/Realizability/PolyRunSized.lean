@@ -49,7 +49,7 @@ example : IsPolyRealizableOn polySize bd allows Set.univ fun n =>
     (FreeM.lift (P := counter) n).bind fun direction => FreeM.pure (n + direction) :=
   isPolyRealizableOn_of_polyCostUnder callRun.toRealization
     (PolyRun.implements_call hquery hanswer htag _) _ call_polyCostUnder
-    (fun _ _ => programProgress_restrict_of_forall_exists fun n => ⟨0, Nat.zero_le n⟩)
+    (fun _ _ => FreeM.programProgress_restrict_of_forall_exists fun n => ⟨0, Nat.zero_le n⟩)
     ⟨callRun.space, callRun.space_poly, callRun.space_le⟩
 
 /-! ## Without progress -/
