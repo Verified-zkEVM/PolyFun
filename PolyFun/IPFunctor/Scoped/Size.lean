@@ -22,6 +22,11 @@ or output size.
 
 * `IPFunctor.ScopedSignature.Term.nodeCount`: the number of variables and constructor occurrences
   in a term.
+
+## Main statements
+
+* `IPFunctor.ScopedSignature.Term.nodeCount_rename`: renaming variables does not change the number
+  of nodes.
 -/
 
 public section
@@ -43,5 +48,12 @@ variable {S : Type u} {σ : ScopedSignature.{u, v, w} S}
 @[simp] theorem nodeCount_node {Γ : List S} {a : S} (op : σ.Op a)
     (args : (p : σ.Arg op) → σ.Term (σ.binders op p ++ Γ) (σ.sort op p)) :
     (node op args).nodeCount = 1 + ∑ p, (args p).nodeCount := rfl
+
+/-- Renaming the variables of a term does not change its number of nodes. -/
+@[simp] theorem nodeCount_rename {Γ Δ : List S} {a : S} (ρ : Renaming Γ Δ) (t : σ.Term Γ a) :
+    (t.rename ρ).nodeCount = t.nodeCount := by
+  induction t using Term.inductionOn generalizing Δ with
+  | hvar => rfl
+  | hnode Γ a op args ih => simp only [rename_node, nodeCount_node, ih]
 
 end IPFunctor.ScopedSignature.Term

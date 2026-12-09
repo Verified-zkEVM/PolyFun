@@ -53,6 +53,7 @@ The two instances are:
 * `Val.toData_ofData`, `Val.ofData_toData`: the two conversions are inverse.
 * `Tm.eval_app`, `Tm.eval_letE`, `Tm.eval_seq`, `Tm.eval_prim`, `Tm.eval_case`,
   `Tm.eval_iter`, `Tm.eval_query`: the evaluator at each constructor that takes a step.
+* `Tm.eval_rename`, `Tm.den_rename`: a renamed term reads its environment through the renaming.
 
 ## Implementation notes
 
@@ -350,6 +351,17 @@ theorem eval_query (e : E.E) (x : Tm E Γ (E.dom e).toTy) :
         fun y => pure (Val.ofData (E.cod e) y) := rfl
 
 end Eval
+
+/-- The evaluator of a renamed term reads its environment through the renaming. -/
+theorem eval_rename {Δ : List (Ty B.G)} (π : Price B ω) (t : Tm E Γ a) (ρ : Renaming Γ Δ)
+    (η : Env (Val B (Ticked E.toPFunctor ω)) Δ) :
+    Tm.eval π (t.rename ρ) η = t.eval π (Env.rename ρ η) :=
+  Term.denoteCBV_rename _ t ρ η
+
+/-- The denotation of a renamed term reads its environment through the renaming. -/
+theorem den_rename {Δ : List (Ty B.G)} (t : Tm E Γ a) (ρ : Renaming Γ Δ)
+    (η : Env (Val B E.toPFunctor) Δ) : Tm.den (t.rename ρ) η = t.den (Env.rename ρ η) :=
+  Term.denoteCBV_rename _ t ρ η
 
 end Tm
 
