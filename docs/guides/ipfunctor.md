@@ -854,6 +854,23 @@ a `case` on a test for zero into `unit + unit`. In the same file a loop of Fibon
 hypotheses with unary counters. Exponentiation with a unary exponent runs in polynomial time and
 meets the other hypotheses, but fails the price hypothesis at the lengths of its arguments.
 
+`CostD/TimeAdm.lean` ports time admissibility from CatCrypt-core. A Kleisli arrow between the data
+of two first-order arities is admissible at time `n` (`TimeAdm π q allows n f`) when a term of the
+first-order fragment in a context of one variable realizes it (`TimeRealizer`): its evaluation
+costs at most the constant `n` at every input, over the answers `allows` admits, and its
+denotation, read back as data, is the arrow. `SizedTimeAdm` also bounds the number of nodes of the
+term (`Term.nodeCount`). CatCrypt-core's realizer is a closed term of function type; the closure
+`λx. body` of a realizer here costs one step more when applied
+(`TimeRealizer.costUnder_applyLam_le`). The graded laws hold with a bound `k` on the step price:
+`pure` at time `0` and size `1`, Kleisli composition at `n + k + m` and size `s + t + 1`, and the
+coproduct at `max n m + k` and size `s + t + 4`. Time adds under sequencing and takes the maximum
+under branching, while size adds under both. The module docstring lists the differences from
+CatCrypt-core: prices and call charges are parameters, the cost is taken over allowed answers, the
+meaning is the denotation before a handler runs it, and a literal counts as one node.
+[`TimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/TimeAdm.lean) shows that the step in the grade
+of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
+realizers at the times `k` with no single time for all of them.
+
 ## Binders that change parameter contexts
 
 [`ScopedFamily W S`](../../PolyFun/IPFunctor/Scoped/Family.lean) lets each child
