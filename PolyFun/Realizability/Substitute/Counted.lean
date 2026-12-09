@@ -8,19 +8,19 @@ module
 
 public import PolyFun.Realizability.Substitute
 public import PolyFun.PFunctor.Handler.CountMat
-public import PolyFun.PFunctor.Handler.CostedOn
+import PolyFun.PFunctor.Handler.CostedOn
 
 /-!
 # Substitution with rounds from a demand certificate
 
 `PolyRun.substitute` gives the run of a substituted program `(program input).liftM
-(impl.thenTick tick)` the rounds of `PolyRun.loop`: the outer run's rounds times the largest
-number of rounds of the implementation's run, plus one. This file reads the rounds instead off
-two cost bounds. The outer program is within a vector budget `u input` over resources `ι`, along
-the answers that `impl` can return. Each call at `position` is implemented within
-`∑ i, c position i • d i` over resources `ι'` of `r`, along the allowed answers of `r`: the
-certificate of `Handler.CostedOn.ofDemand` with demand matrix `d`. The composite then makes at most
-`∑ j, vecMul (u input) d j + ∑ i, u input i` calls along the allowed answers
+(impl.thenTick tick)` the rounds of `PolyRun.loop`, `(k + 1) * (m + 1)`, where `k` bounds the
+rounds of the outer run and `m` the rounds of the implementation's run at a request. This file
+reads the rounds instead off two cost bounds. The outer program is within a vector budget
+`u input` over resources `ι`, along the answers that `impl` can return. Each call at `position` is
+implemented within `∑ i, c position i • d i` over resources `ι'` of `r`, along the allowed answers
+of `r`: the certificate of `Handler.CostedOn.ofDemand` with demand matrix `d`. The composite then
+makes at most `∑ j, vecMul (u input) d j + ∑ i, u input i` calls along the allowed answers
 (`Handler.isChargeBoundUnder_liftM_thenTick`), and `PolyRun.substituteDemand` takes this as the
 rounds of the run of `PolyRun.substitute`, with its realization and space (`PolyRun.withRounds`).
 
