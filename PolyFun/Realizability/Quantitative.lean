@@ -68,6 +68,8 @@ of PPT.
 
 ## Main statements
 
+* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.exists_conforms_of_reachableUnder`: a
+  state reachable by allowed answers ends a conforming trace.
 * `PFunctor.DynSystem.DynComputation.QuantitativeRealization.RunsWithin.isTotalRollBound`:
   for an implementing realization, the query budget bounds the program's queries on every
   answer branch.
@@ -763,6 +765,17 @@ theorem cost_append_le {start middle finish : R.machine.State}
   exact ExecutionCost.add_le_add hleft hright
 
 end ExecutionTrace
+
+/-- A state reachable by allowed answers ends a conforming trace. -/
+theorem exists_conforms_of_reachableUnder {allows : ∀ position, p.B position → Prop}
+    (R : QuantitativeRealization Q bd) {start finish : R.machine.State}
+    (h : R.machine.ReachableUnder allows start finish) :
+    ∃ trace : R.ExecutionTrace start finish, trace.Conforms allows := by
+  induction h with
+  | refl state => exact ⟨.nil state, trivial⟩
+  | step hview direction hallows _ ih =>
+    obtain ⟨trace, htrace⟩ := ih
+    exact ⟨.query hview direction trace, hallows, htrace⟩
 
 /-! ## Exact pathwise bounds -/
 

@@ -32,11 +32,6 @@ ordinary polynomials bound the model's length functions (`PolynomialRunBound.toP
   polynomial run of a run bound with polynomial queries and peak state size.
 * `PFunctor.DynSystem.DynComputation.PolynomialRunBound.toPolyRun`: the polynomial run of a
   polynomial run bound, at a model whose response lengths are polynomially bounded.
-
-## Main statements
-
-* `PFunctor.DynSystem.DynComputation.QuantitativeRealization.exists_conforms_of_reachableUnder`: a
-  state reachable by allowed answers ends a conforming trace.
 -/
 
 public section
@@ -63,16 +58,6 @@ variable {p : PFunctor.{u, u}} {α β : Type u} {C : StepClass.{u, v}} [C.HasPro
   {allows : ∀ position, p.B position → Prop}
 
 namespace QuantitativeRealization
-
-/-- A state reachable by allowed answers ends a conforming trace. -/
-theorem exists_conforms_of_reachableUnder (R : QuantitativeRealization Q bd)
-    {start finish : R.machine.State} (h : R.machine.ReachableUnder allows start finish) :
-    ∃ trace : R.ExecutionTrace start finish, trace.Conforms allows := by
-  induction h with
-  | refl state => exact ⟨.nil state, trivial⟩
-  | step hview direction hallows _ ih =>
-    obtain ⟨trace, htrace⟩ := ih
-    exact ⟨.query hview direction trace, hallows, htrace⟩
 
 /-- **A polynomial run from a run bound.** Take sizes that agree with the backend's. A run bound
 whose query count and peak state size are polynomial in the encoded input size gives a `PolyRun`
@@ -105,16 +90,17 @@ variable {label : Type x} {R : QuantitativeRealization Q bd}
 /-- **A polynomial run from a polynomial run bound.** At a contract model whose response lengths
 are bounded by ordinary polynomials, the second-order bound is polynomial in the input size, and
 the realization is a `PolyRun` along the answers the model allows. -/
-def toPolyRun [C.HasSize]
+@[expose] def toPolyRun [C.HasSize]
     (hsize : ∀ {A : Type u} (a : C.Str A) (x : A), StepClass.HasSize.size a x = Q.size a x)
     (certificate : PolynomialRunBound R contract) (model : contract.Model)
     (bounds : ResponseModulus label → Polynomial ℕ)
     (hbounds : ∀ i m, model.modulus i m ≤ (bounds i).eval m) :
     PolyRun C bd model.resourceModel.allows :=
-  have hqueries := isPolyBounded_eval hsize bd.input certificate.polynomial.queries _ bounds hbounds
-  have hspace :=
-    isPolyBounded_eval hsize bd.input certificate.polynomial.peakStateSize _ bounds hbounds
-  (certificate.runsWithin model).toPolyRun hsize (by simpa using hqueries) (by simpa using hspace)
+  (certificate.runsWithin model).toPolyRun hsize
+    (by simpa using
+      isPolyBounded_eval hsize bd.input certificate.polynomial.queries _ bounds hbounds)
+    (by simpa using
+      isPolyBounded_eval hsize bd.input certificate.polynomial.peakStateSize _ bounds hbounds)
 
 end PolynomialRunBound
 
