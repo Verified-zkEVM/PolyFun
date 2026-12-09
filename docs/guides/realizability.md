@@ -818,11 +818,11 @@ Theorems between the rungs:
   `isPolyRealizableOn_of_polyCostUnder` gives a polynomial run from `PolyCostUnder`, an admissible
   realization that implements the family, polynomially sized reachable states, and progress: every
   reachable call of the restricted program has an allowed answer
-  (`programProgress_restrict_of_forall_exists`). A contract bounds the charge of completed paths,
-  which ignores a call with no allowed answer and the calls before it on its branch, while a run
-  counts every call as a round. Without progress the converse fails: a chain of `n` calls ending in
-  a call with no allowed answer meets the contract with envelope `0`, and its cost `n + 1` has no
-  bound in a size that does not grow with `n`
+  (`FreeM.programProgress_restrict_of_forall_exists`). A contract bounds the charge of completed
+  paths, which ignores a call with no allowed answer and the calls before it on its branch, while a
+  run counts every call as a round. Without progress the converse fails: a chain of `n` calls
+  ending in a call with no allowed answer meets the contract with envelope `0`, and its cost
+  `n + 1` has no bound in a size that does not grow with `n`
   ([the regression](../../PolyFunTest/Realizability/PolyRunSized.lean)).
 - Calls to runs, in both directions. The rounds of a machine that implements a program are the
   program's unit-charge cost (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`).

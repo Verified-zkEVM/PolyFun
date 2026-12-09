@@ -107,13 +107,4 @@ theorem isPolyRealizableOn_of_polyCostUnder [DecidableEq p.A] (realization : Rea
         exact hq ⟨input, hinput⟩ path
   simpa only [Nat.cast_one] using isChargeBoundUnder_iff_costUnder_natCast_le.1 hcharge
 
-/-- Every reachable call of a restricted program has an allowed answer when `allows` admits an
-answer at every position, such as the answer of a measured program. -/
-theorem programProgress_restrict_of_forall_exists {x : FreeM p β}
-    (h : ∀ position, ∃ direction, allows position direction) :
-    (x.restrict allows).ProgramProgress :=
-  @programProgress_of_nonempty (p.restrict allows) β (fun position =>
-    let ⟨direction, hdirection⟩ := h position
-    ⟨(⟨direction, hdirection⟩ : {direction // allows position direction})⟩) (x.restrict allows)
-
 end PFunctor.DynSystem.DynComputation
