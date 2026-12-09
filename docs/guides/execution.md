@@ -117,7 +117,14 @@ an exact replacement. The theorem allows the response type to depend on the requ
 ([`Handler/Free.lean`](../../PolyFun/PFunctor/Handler/Free.lean)) implements
 each request of `P` as a free program over `Q` and runs that program through
 `second : Handler m Q` in any monad `m`; `liftM_comp` factors a run through the
-composite into the two interpretations.
+composite into the two interpretations. For free handlers this is functorial:
+`Handler.substFunctor impl`
+([`Handler/Kleisli.lean`](../../PolyFun/PFunctor/Handler/Kleisli.lean)) is substitution as a
+functor `KleisliCat (FreeM P) ⥤ KleisliCat (FreeM Q)`, which sends `program : α → FreeM P β`
+to `fun x => (program x).liftM impl`. The identity free handler gives the identity functor
+(`substFunctor_id`), and `second.comp first` gives the functor of `first` followed by that
+of `second` (`substFunctor_comp`). Mathlib's `KleisliCat` has the types of one universe as
+objects, so the interfaces share their answer universe, as `Handler.comp` already requires.
 
 A stateful handler `Stateful (FreeM M) S E` is also a *package* in the sense of
 state-separating proofs: it exports `E`, keeps private state `S`, and answers

@@ -50,8 +50,9 @@ theorem for the handled program over `p + y` is therefore one for `program`.
 * `PFunctor.FreeM.wpFold_demonicUnder_allowsLeft_eraseSilent`,
   `PFunctor.FreeM.reachableUnder_allowsLeft_eraseSilent`: the demonic fold and
   the reachable values under `allowsLeft allows` are those of the erased program under `allows`.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono`: polynomial realizability
-  with silent calls survives shrinking the domain.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono_allows`: polynomial
+  realizability with silent calls survives shrinking the domain and the allowed answers.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`: a
   polynomial run over `p` along an admissible `Lens.inl`.
 * `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_ofFn`,
@@ -133,6 +134,18 @@ theorem mono {t : Set α} (h : IsPolyRealizableWithSilentOn C bd allows s progra
     IsPolyRealizableWithSilentOn C bd allows t program :=
   let ⟨ticked, hticked, herase⟩ := h
   ⟨ticked, hticked.mono hts, herase⟩
+
+/-- A polynomial run with silent calls covers fewer allowed answers:
+`IsPolyRealizableOn.mono_allows` at the answers of `allowsLeft`. -/
+theorem mono_allows {allows' : ∀ position, p.B position → Prop}
+    (h : IsPolyRealizableWithSilentOn C bd allows s program)
+    (hallows : ∀ position direction, allows' position direction → allows position direction) :
+    IsPolyRealizableWithSilentOn C bd allows' s program :=
+  let ⟨ticked, hticked, herase⟩ := h
+  ⟨ticked, hticked.mono_allows fun position direction hdirection ↦ by
+    cases position with
+    | inl position => exact hallows position direction hdirection
+    | inr position => trivial, herase⟩
 
 /-- A polynomial run over `p` gives one with silent calls on the same domain, relabelled along
 `Lens.inl`. The lens is admissible at the representations of the positions and answer indices of
