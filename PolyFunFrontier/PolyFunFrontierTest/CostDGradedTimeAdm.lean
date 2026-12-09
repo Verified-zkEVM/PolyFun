@@ -26,8 +26,8 @@ the results of an arrow to be its input or of bounded length. At a constant time
 argument about the hypotheses in the module docstring of `CostD/Realization`, not by a theorem.
 
 The realizer of doubling twice that `GradedRealizer.bind` builds is at the grade
-`dupGrade * step 1 * dupGrade`, whose time `2 * n + (1 + 2 * (2 * n))` is polynomially bounded by
-`TimeGrade.polynomiallyBounded_mul_time`, and is strict PPT (`dupTwice_isPPTOn`).
+`dupGrade + step 1 + dupGrade`, whose time `2 * n + 1 + 2 * (2 * n)` is polynomially bounded by
+`SizeGrade.polynomiallyBounded_add_time`, and is strict PPT (`dupTwice_isPPTOn`).
 
 The examples fail if `GradedRealizer.isPPTOn` gains a hypothesis that bounds the time or the
 results of an arrow by a constant, or if a realizer built by the law of sequencing leaves the
@@ -55,9 +55,9 @@ abbrev words : Ground.{0} :=
   Price.ofBase 1 fun _ x => ((2 * x.length : ℕ) : ℕ∞)
 
 /-- Time and size `2 * n`. -/
-@[expose] def dupGrade : TimeGrade :=
-  ⟨⟨fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h⟩,
-    ⟨fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h⟩⟩
+@[expose] def dupGrade : SizeGrade :=
+  ⟨fun n => 2 * n, fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h,
+    fun _ _ h => Nat.mul_le_mul_left 2 h⟩
 
 /-- The term `dup x`, in the context of one word. -/
 @[expose] def dupTerm : Tm (noCalls words) [.base ()] (.base ()) :=
@@ -124,12 +124,14 @@ theorem dupTwice_isPPTOn :
       (pure (dup x) >>= fun y => pure (dup y) :
         PFunctor.FreeM (noCalls words).toPFunctor _).liftM (noHandler words) :=
   (dupRealizer.bind dupRealizer (k := 1) le_rfl).isPPTOn (fun _ => encBits) (noHandler words)
-    (TimeGrade.polynomiallyBounded_mul_time polynomiallyBounded_dupGrade_time
-      polynomiallyBounded_dupGrade_size
-      (TimeGrade.polynomiallyBounded_mul_time (Cslib.polynomiallyBounded_iff_le.2
-        ⟨1, 0, fun _ => le_of_eq (by simp)⟩) (Cslib.polynomiallyBounded_iff_le.2
-        ⟨1, 1, fun n => by change n ≤ 1 * (n + 1) ^ 1; rw [pow_one]; omega⟩)
-        polynomiallyBounded_dupGrade_time))
+    (SizeGrade.polynomiallyBounded_add_time
+      (SizeGrade.polynomiallyBounded_add_time polynomiallyBounded_dupGrade_time
+        polynomiallyBounded_dupGrade_size (Cslib.polynomiallyBounded_iff_le.2
+          ⟨1, 0, fun _ => le_of_eq (by simp)⟩))
+      (SizeGrade.polynomiallyBounded_add_size polynomiallyBounded_dupGrade_size
+        (Cslib.polynomiallyBounded_iff_le.2
+          ⟨1, 1, fun n => by change n ≤ 1 * (n + 1) ^ 1; rw [pow_one]; omega⟩))
+      polynomiallyBounded_dupGrade_time)
     (fun _ _ _ => trivial) (fun e => e.elim)
     (fun p _ => Ground.BasePrim.elim (fun _ _ _ => dup_polyTime) p)
     (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_dup_le⟩) p) fun e => e.elim

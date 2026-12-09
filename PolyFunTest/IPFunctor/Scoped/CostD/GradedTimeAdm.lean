@@ -19,14 +19,14 @@ realizes doubling at the grade `dupGrade`, time and size `2 * n` (`dupRealizer`)
 is not bounded by a constant (`not_exists_time_dupRealizer`), so no `TimeRealizer` has this term.
 
 The realizer that `GradedRealizer.bind` builds for doubling twice is at the grade
-`dupGrade * step 1 * dupGrade`, with time `2 * n + (1 + 2 * (2 * n))`. Its cost equals that time at
+`dupGrade + step 1 + dupGrade`, with time `2 * n + 1 + 2 * (2 * n)`. Its cost equals that time at
 every input (`costUnder_eval_dupTwice`): the second doubling runs on a word of length `2 * n`.
 Composing the times without the sizes, `2 * n + 1 + 2 * n`, is less than the cost at every
 non-empty word (`not_costUnder_eval_dupTwice_le`).
 
 With a sizing that adds one for the tag of a sum (`isSumSize_wordSize`), the coproduct that
 `GradedRealizer.mapSum` builds from two realizers of `pure` at a step of one unit costs exactly
-the time `max 0 0 + 1` of its grade `case 1 1 1` (`costUnder_eval_pureSum`).
+the time `max 0 0 + 1` of its grade `case 1 0 0` (`costUnder_eval_pureSum`).
 
 The examples fail if `GradedRealizer.bind` reads the time of the second realizer at the size of the
 input instead of the size of the first result, if `GradedRealizer.bind` or `GradedRealizer.mapSum`
@@ -67,9 +67,9 @@ theorem isSumSize_wordSize : IsSumSize wordSize where
   inr_le _ _ _ := le_rfl
 
 /-- Time and size `2 * n`. -/
-@[expose] def dupGrade : TimeGrade :=
-  ⟨⟨fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h⟩,
-    ⟨fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h⟩⟩
+@[expose] def dupGrade : SizeGrade :=
+  ⟨fun n => 2 * n, fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h,
+    fun _ _ h => Nat.mul_le_mul_left 2 h⟩
 
 variable {E : Effect words} {q : E.toPFunctor.A → ℕ∞}
   {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
@@ -114,10 +114,10 @@ theorem not_exists_time_dupRealizer :
 /-! ## Doubling twice -/
 
 /-- The realizer of doubling twice that `GradedRealizer.bind` builds, at the grade
-`dupGrade * step 1 * dupGrade`. -/
+`dupGrade + step 1 + dupGrade`. -/
 @[expose] def dupTwice :
     GradedRealizer (E := E) wordSize price q allows (a := .base ()) (b := .base ())
-      (dupGrade * TimeGrade.step 1 * dupGrade) fun x => pure (dup x) >>= fun y => pure (dup y) :=
+      (dupGrade + SizeGrade.step 1 + dupGrade) fun x => pure (dup x) >>= fun y => pure (dup y) :=
   dupRealizer.bind dupRealizer le_rfl
 
 /-- Doubling twice costs the time of its grade: the first doubling, the step, and the second
@@ -126,16 +126,16 @@ theorem costUnder_eval_dupTwice (x : List Bool) :
     FreeM.costUnder (Sum.elim q id) (allowsLeft allows)
       ((dupTwice (E := E) (q := q) (allows := allows)).body.eval price
         (inputEnv (B := words) (a := .base ()) x)) =
-      (((dupGrade * TimeGrade.step 1 * dupGrade).time x.length : ℕ) : ℕ∞) := by
+      (((dupGrade + SizeGrade.step 1 + dupGrade).time x.length : ℕ) : ℕ∞) := by
   change FreeM.costUnder _ _ (Tm.eval price (Tm.letE dupTerm (dupTerm.rename _)) _) = _
   rw [Tm.eval_letE, dupTerm, Tm.eval_prim, Tm.eval_var, pure_bind, bind_assoc,
     costUnder_tick_bind, pure_bind, costUnder_tick_bind, Tm.eval_rename,
     rename_appendLeft_cons_eq_inputEnv, ← dupTerm, costUnder_eval_dupTerm]
   change ((2 * x.length : ℕ) : ℕ∞) + (1 + ((2 * (x ++ x).length : ℕ) : ℕ∞)) =
-    ((2 * x.length + (1 + 2 * (2 * x.length)) : ℕ) : ℕ∞)
+    ((2 * x.length + 1 + 2 * (2 * x.length) : ℕ) : ℕ∞)
   rw [List.length_append]
   exact_mod_cast (by omega : 2 * x.length + (1 + 2 * (x.length + x.length)) =
-    2 * x.length + (1 + 2 * (2 * x.length)))
+    2 * x.length + 1 + 2 * (2 * x.length))
 
 /-- Composing the times without the sizes bounds less than doubling twice costs, at every non-empty
 word: the second doubling runs on a word twice as long as the input. -/
@@ -146,27 +146,27 @@ theorem not_costUnder_eval_dupTwice_le (x : List Bool) (hx : x ≠ []) :
       ((dupGrade.time x.length + 1 + dupGrade.time x.length : ℕ) : ℕ∞) := by
   rw [costUnder_eval_dupTwice, Nat.cast_le]
   have := List.length_pos_iff.2 hx
-  change ¬ 2 * x.length + (1 + 2 * (2 * x.length)) ≤ 2 * x.length + 1 + 2 * x.length
+  change ¬ 2 * x.length + 1 + 2 * (2 * x.length) ≤ 2 * x.length + 1 + 2 * x.length
   omega
 
 /-! ## The step of a coproduct -/
 
 /-- The realizer that `GradedRealizer.mapSum` builds from two realizers of `pure`, at the grade
-`case 1 1 1`, whose time is `max 0 0 + 1`. -/
+`case 1 0 0`, whose time is `max 0 0 + 1`. -/
 @[expose] def pureSum :
     GradedRealizer (E := E) wordSize price q allows (a := .sum (.base ()) (.base ()))
-      (b := .sum (.base ()) (.base ())) (TimeGrade.case 1 1 1)
+      (b := .sum (.base ()) (.base ())) (SizeGrade.case 1 0 0)
       (Sum.elim (fun x => Sum.inl <$> pure x) fun y => Sum.inr <$> pure y) :=
   (GradedRealizer.pure wordSize price q allows (.base ())).mapSum isSumSize_wordSize
     (GradedRealizer.pure wordSize price q allows (.base ())) le_rfl
 
 /-- The coproduct of two realizers of `pure` costs exactly the step of its `case`, so the `+ k` in
-the time of `TimeGrade.case` is attained. -/
+the time of `SizeGrade.case` is attained. -/
 theorem costUnder_eval_pureSum (x : List Bool ⊕ List Bool) :
     FreeM.costUnder (Sum.elim q id) (allowsLeft allows)
       ((pureSum (E := E) (q := q) (allows := allows)).body.eval price
         (inputEnv (B := words) (a := .sum (.base ()) (.base ())) x)) =
-      (((TimeGrade.case 1 1 1).time (wordSize (.sum (.base ()) (.base ())) x) : ℕ) : ℕ∞) := by
+      (((SizeGrade.case 1 0 0).time (wordSize (.sum (.base ()) (.base ())) x) : ℕ) : ℕ∞) := by
   change FreeM.costUnder _ _ (Tm.eval price (Tm.case (Tm.var .zero) (Tm.inl _) (Tm.inr _)) _) = _
   rw [Tm.eval_case, Tm.eval_var, pure_bind, costUnder_tick_bind]
   rcases x with y | y

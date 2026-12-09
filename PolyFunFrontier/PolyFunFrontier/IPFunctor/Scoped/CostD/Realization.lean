@@ -70,8 +70,8 @@ argument about the statement, not a theorem of this file.
   after handling, under the same hypotheses.
 * `IPFunctor.CostD.isSumSize_encSize`: encoded lengths are a sizing for the coproduct law of
   graded realizers.
-* `IPFunctor.CostD.TimeGrade.polynomiallyBounded_mul_time`,
-  `IPFunctor.CostD.TimeGrade.polynomiallyBounded_mul_size`: composites of polynomial grades are
+* `IPFunctor.CostD.SizeGrade.polynomiallyBounded_add_time`,
+  `IPFunctor.CostD.SizeGrade.polynomiallyBounded_add_size`: composites of polynomial grades are
   polynomial.
 
 ## Implementation notes
@@ -135,9 +135,10 @@ the length of the encoding `encData enc`. Let the time of the grade be polynomia
 polynomial in the length of the encoded pair of a counter and the input. So
 `isPPTOn_den_of_costUnder_le` makes the handled arrow strict PPT under the same hypotheses. The size
 of the grade does not enter: it is what the law of sequencing reads to grade a composite. The time
-`g₁.time n + (k + g₂.time (g₁.size n))` of the composite `g₂ * step k * g₁` is polynomially bounded
-when `g₁.time`, `g₁.size` and `g₂.time` are (`TimeGrade.polynomiallyBounded_mul_time`, applied to
-`g₂ * step k` and `g₁`). `encSize enc` is a sizing for the coproduct law (`isSumSize_encSize`),
+`g₁.time n + k + g₂.time (g₁.size n)` of the composite `g₁ + step k + g₂` is polynomially bounded
+when `g₁.time`, `g₁.size` and `g₂.time` are (`SizeGrade.polynomiallyBounded_add_time`, applied to
+`g₁ + step k` and `g₂`, with `SizeGrade.polynomiallyBounded_add_size` for the size of
+`g₁ + step k`). `encSize enc` is a sizing for the coproduct law (`isSumSize_encSize`),
 since `encSum` adds one tag bit.
 
 A grade in the size of the input removes the constant bound on results. Under `hprimOut` and
@@ -422,15 +423,15 @@ theorem isSumSize_encSize (enc : ∀ g, B.den g ↪ List Bool) : IsSumSize (encS
 
 /-- The time of a composite grade is polynomially bounded when the times of both grades and the
 size of the first are: it is the first time plus the second time at the first size. -/
-theorem TimeGrade.polynomiallyBounded_mul_time {g₂ g₁ : TimeGrade}
+theorem SizeGrade.polynomiallyBounded_add_time {g₁ g₂ : SizeGrade}
     (ht₁ : Cslib.PolynomiallyBounded g₁.time) (hs₁ : Cslib.PolynomiallyBounded g₁.size)
-    (ht₂ : Cslib.PolynomiallyBounded g₂.time) : Cslib.PolynomiallyBounded (g₂ * g₁).time :=
+    (ht₂ : Cslib.PolynomiallyBounded g₂.time) : Cslib.PolynomiallyBounded (g₁ + g₂).time :=
   ht₁.add (ht₂.comp hs₁)
 
 /-- The size of a composite grade is polynomially bounded when both sizes are. -/
-theorem TimeGrade.polynomiallyBounded_mul_size {g₂ g₁ : TimeGrade}
+theorem SizeGrade.polynomiallyBounded_add_size {g₁ g₂ : SizeGrade}
     (hs₁ : Cslib.PolynomiallyBounded g₁.size) (hs₂ : Cslib.PolynomiallyBounded g₂.size) :
-    Cslib.PolynomiallyBounded (g₂ * g₁).size :=
+    Cslib.PolynomiallyBounded (g₁ + g₂).size :=
   hs₂.comp hs₁
 
 /-- **A polynomial grade is strict PPT.** An arrow between ground codes realized at a grade whose
@@ -444,7 +445,7 @@ what the laws of `GradedRealizer` use to grade a composite. -/
 theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
     (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : TimeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    {g : SizeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
     (r : GradedRealizer (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
@@ -471,7 +472,7 @@ theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
 theorem GradedTimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
     (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : TimeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    {g : SizeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
     (h : GradedTimeAdm (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
