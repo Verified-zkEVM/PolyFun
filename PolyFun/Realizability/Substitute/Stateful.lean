@@ -241,9 +241,9 @@ namespace Boundary
 variable {C : StepClass.{u, v}} [P : C.HasProd] {r : PFunctor.{u, u}}
 
 /-- The boundary of a family that answers the requests of `bd` from a state, over the interface
-`r`: a position of `bd` with a state as input, an answer index of `bd` with the next state as
-result, `stateRep` for the states, and `posRep` and `idxRep` for the positions and answer indices
-of `r`. -/
+`r`. Its input is a position of `bd` with a state, and its result an answer index of `bd` with the
+next state. `stateRep` represents the states, and `posRep` and `idxRep` the positions and answer
+indices of `r`. -/
 @[expose, implicit_reducible]
 def statefulImplementation (bd : Boundary C p α β) (stateRep : C.Str σ) (posRep : C.Str r.A)
     (idxRep : C.Str r.Idx) : Boundary C r (p.A × σ) (p.Idx × σ) :=
@@ -479,10 +479,10 @@ admits. Every request that `program input` makes along those answers lies in `t`
 from a state of `inv`, each answer at `position` comes with a next state of `inv` at most
 `growth position` larger (`hgrowth`), with `growth` polynomial in the size of the position.
 
-The loop's invariant is reachability in `R`, `inv` on the handler's state, and a bound on the size
-of that state: its size plus `G input` per round of `R` left is at most the size of `init input`
-plus `G input` per round of `R` at the start, where `G input` bounds `growth` at the requests that
-`R` exposes from `input`. It needs no subtraction, and it bounds the handler's state by the size of
+Let `G input` bound `growth` at the requests that `R` exposes from `input`. The loop's invariant is
+reachability in `R`, `inv` on the handler's state, and a bound on the size of that state: its size
+plus `G input` per round of `R` left is at most the size of `init input` plus `G input` per round
+of `R` at the start. It needs no subtraction, and it bounds the handler's state by the size of
 `init input` plus `R.rounds input * G input`. Its measure is the least number of rounds within which
 `R` returns from the outer state, which drops at each request. -/
 noncomputable def substituteStateful
