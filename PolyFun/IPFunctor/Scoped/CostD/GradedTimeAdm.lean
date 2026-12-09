@@ -219,9 +219,13 @@ variable {B : Ground.{0}} {E : Effect B}
 /-- A sizing of the data of first-order arities in which injecting a value into a sum keeps its size
 or adds one, the size of a tag. -/
 structure IsSumSize (sz : (a : FOTy B.G) → a.den B.den → ℕ) : Prop where
+  /-- A left payload is no larger than its injection. -/
   le_inl : ∀ (a b : FOTy B.G) (x : a.den B.den), sz a x ≤ sz (.sum a b) (Sum.inl x)
+  /-- A left injection is at most one larger than its payload. -/
   inl_le : ∀ (a b : FOTy B.G) (x : a.den B.den), sz (.sum a b) (Sum.inl x) ≤ sz a x + 1
+  /-- A right payload is no larger than its injection. -/
   le_inr : ∀ (a b : FOTy B.G) (y : b.den B.den), sz b y ≤ sz (.sum a b) (Sum.inr y)
+  /-- A right injection is at most one larger than its payload. -/
   inr_le : ∀ (a b : FOTy B.G) (y : b.den B.den), sz (.sum a b) (Sum.inr y) ≤ sz b y + 1
 
 /-- The largest leaf of data, under the representations of a step class, is a sizing for the
