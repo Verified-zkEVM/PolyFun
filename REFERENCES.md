@@ -98,6 +98,8 @@ the lens category and its structure (`PolyFun/PFunctor/Category.lean`,
 `PolyFun/PFunctor/InternalHom.lean`), the dynamical-systems layer in
 `PolyFun/PFunctor/Dynamical/` (Ch. 4, §7.1.5), comonoids and retrofunctors
 (`PolyFun/PFunctor/Comonoid.lean`, `PolyFun/PFunctor/Comonoid/`; Ch. 7, §8.2.4),
+the state comonoid behind stateful substitution
+(`PolyFun/Realizability/Substitute/Stateful.lean`; Example 7.19),
 the cofree comonoid (`PolyFun/PFunctor/Cofree/`; Ch. 8),
 `PolyFun/PFunctor/SubstMonoid.lean`, `PolyFun/Interaction/Basic/TypeTree.lean`,
 `PolyFun/Interaction/Basic/Telescope.lean`,
