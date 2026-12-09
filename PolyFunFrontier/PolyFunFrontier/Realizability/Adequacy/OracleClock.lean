@@ -332,10 +332,11 @@ section Admissible
 variable [DecidableEq Operation]
 
 /-- The bit of a fair draw from its value as a number. -/
-noncomputable def coinOfVal (v : ℕ) : Bool :=
+private noncomputable def coinOfVal (v : ℕ) : Bool :=
   if v = 0 then coinBit 0 else coinBit 1
 
-theorem coinOfVal_val (i : Fin (Fintype.card Bool - 1 + 1)) : coinOfVal i.val = coinBit i := by
+private theorem coinOfVal_val (i : Fin (Fintype.card Bool - 1 + 1)) :
+    coinOfVal i.val = coinBit i := by
   obtain ⟨v, hv⟩ := i
   have hv' : v < 2 := by simpa using hv
   interval_cases v
@@ -345,7 +346,7 @@ theorem coinOfVal_val (i : Fin (Fintype.card Bool - 1 + 1)) : coinOfVal i.val = 
 /-- The pullback of `clockLens` on a readout and an index read through `wordIndex`: a draw at the
 coin's position pulls back to its bit, and a reply to the request of a call pulls back cut to the
 call's budget. -/
-noncomputable def clockPullFlat :
+private noncomputable def clockPullFlat :
     (β ⊕ (Unit ⊕ ((Operation × List Bool) × ℕ))) ×
         ((ℕ × ℕ) ⊕ ((Operation × List Bool) × List Bool)) →
       Option (Bool ⊕ (((Operation × List Bool) × ℕ) × List Bool)) := fun x =>
@@ -358,7 +359,7 @@ noncomputable def clockPullFlat :
       if reply.1 = call.1 then some (Sum.inr (call, reply.2.take call.2)) else none)
 
 /-- The pullback of `clockLens`, read through `clockIndex` and `wordIndex`, is `clockPullFlat`. -/
-theorem map_clockIndex_pullHeadIdx_clockLens
+private theorem map_clockIndex_pullHeadIdx_clockLens
     (x : (β ⊕ (clockedOracle Operation).A) × (wordOracle Operation).Idx) :
     ((clockLens (Operation := Operation)).pullHeadIdx β x).map clockIndex =
       clockPullFlat (x.1, wordIndex x.2) := by
@@ -432,7 +433,7 @@ theorem clockLens_isAdmissible (operation : Operation ↪ List Bool) (input : α
 /-- The pullback of `coinCallLens` on a readout and an index read through `wordIndex`: the reply
 to `(none, [])` at a coin pulls back to its first bit, and a reply to the request of a call pulls
 back cut to the call's budget. -/
-def coinCallPullFlat :
+private def coinCallPullFlat :
     (β ⊕ (Unit ⊕ ((Operation × List Bool) × ℕ))) ×
         ((ℕ × ℕ) ⊕ ((Option Operation × List Bool) × List Bool)) →
       Option (Bool ⊕ (((Operation × List Bool) × ℕ) × List Bool)) := fun x =>
@@ -443,7 +444,7 @@ def coinCallPullFlat :
 
 /-- The pullback of `coinCallLens`, read through `clockIndex` and `wordIndex`, is
 `coinCallPullFlat`. -/
-theorem map_clockIndex_pullHeadIdx_coinCallLens
+private theorem map_clockIndex_pullHeadIdx_coinCallLens
     (x : (β ⊕ (clockedOracle Operation).A) × (wordOracle (Option Operation)).Idx) :
     ((coinCallLens (Operation := Operation)).pullHeadIdx β x).map clockIndex =
       coinCallPullFlat (x.1, wordIndex x.2) := by

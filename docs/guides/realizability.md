@@ -597,12 +597,13 @@ loop rule. Relabelled along `clockLens`, the loop is the machine's run. So
 and `exists_polyRun_of_isOraclePPTOn` gives it the law of a polynomial run with the premises of
 `PolyRun.isOraclePPTOn`.
 
-The converse equates laws against every stateful oracle, not programs. A program may draw and
-discard more coins than a polynomial machine reads, so the class is not closed under turning each
-coin into a request. `exists_coinRequests_of_isOraclePPTOn` gives instead an oracle PPT
-representative over the word oracle with an operation `none` added. The representative asks `none`
-wherever the machine draws a coin, and against an oracle that answers `none` with a fair bit
-(`coinOracle`) it runs as the program.
+The converse equates laws against every stateful oracle, not programs. Turning each coin into a
+request need not preserve the class: a program that draws and discards exponentially many coins can
+have a polynomial law, while its coin-request form would make exponentially many calls, beyond the
+query bound of `IsOraclePPTOn`. This is argued, not proved. `exists_coinRequests_of_isOraclePPTOn`
+gives instead an oracle PPT representative over the word oracle with an operation `none` added. The
+representative asks `none` wherever the machine draws a coin, and against an oracle that answers
+`none` with a fair bit (`coinOracle`) it runs as the program.
 
 ### From programs to polynomial runs
 

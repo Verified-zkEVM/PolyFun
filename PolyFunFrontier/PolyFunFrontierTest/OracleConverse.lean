@@ -15,8 +15,8 @@ import CslibFrontier.Tactic.PolyTime
 
 The converse turns an oracle PPT program into a derivation over the clocked interface with the
 same law. Forward adequacy along `clockLens` turns that derivation back into an oracle PPT
-program (`clockedDerivation_isOraclePPTOn`), so the two directions compose to the identity on the
-class (`isOraclePPTOn_roundTrip`).
+program (`clockedDerivation_isOraclePPTOn`), so the derivation the converse builds meets every
+premise of forward adequacy.
 
 At the hash chain of `PolyFunFrontierTest.OracleDerivation`, which is oracle PPT from its own
 derivation, the converse gives a representative over `wordOracle (Option Unit)` that asks `none`
@@ -54,12 +54,6 @@ theorem clockedDerivation_isOraclePPTOn (operation : Operation ↪ List Bool)
   exact ⟨derived, hderived.isOraclePPTOn_mapLens (clockLens_isAdmissible operation input encBits)
     clockAllows_clockLens clockLens_readsReplyPrefix hcap
     (fun a => callsIn_clockLens_fairPositions _), hlaw⟩
-
-/-- The converse followed by forward adequacy gives back the class. -/
-theorem isOraclePPTOn_roundTrip (operation : Operation ↪ List Bool)
-    (h : IsOraclePPTOn input output program) : IsOraclePPTOn input output program := by
-  obtain ⟨_, hderived, hlaw⟩ := clockedDerivation_isOraclePPTOn operation h
-  exact IsOraclePPTOn.iff_encoded.2 (hderived.congr hlaw)
 
 open PolyFunFrontierTest.OracleDerivation in
 /-- The hash chain has an oracle PPT representative that draws no coins of its own and runs as the

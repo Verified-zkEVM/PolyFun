@@ -6,7 +6,10 @@ Authors: Devon Tuma
 
 module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.QueryBounds
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Configuration
+-- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Configuration
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeFinitePrimitives
+-- frontier: CslibFrontier.Tactic.PolyTime
 
 public import PolyFunFrontier.Realizability.Adequacy.OracleClock
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Probabilistic.QueryBounds
@@ -151,54 +154,54 @@ variable (machine : MultiTapePTM k Bool Control Operation)
 
 /-- What the transition table reads at a configuration with a coin: the control state, the input,
 work and answer symbols, and the bit. -/
-abbrev Reading (k : ℕ) (Control Operation : Type) :=
+private abbrev Reading (k : ℕ) (Control Operation : Type) :=
   Option Control × Option Bool × (Fin k → Option Bool) × (Operation → Option Bool) × Bool
 
 /-- The encoding of a reading, by its finite components. -/
-noncomputable abbrev readingEncoding (k : ℕ) (Control Operation : Type) [Finite Control]
+private noncomputable abbrev readingEncoding (k : ℕ) (Control Operation : Type) [Finite Control]
     [Fintype Operation] : Reading k Control Operation ↪ List Bool :=
   encPair (encFinite (Option Control)) (encPair (encFinEnum (Option Bool))
     (encPair (encFinEnum (Fin k → Option Bool)) (encPair (encFinite (Operation → Option Bool))
       encBool)))
 
 /-- The reading of a configuration with a coin. -/
-def reading (cfg : FiniteConfig k Bool Control Operation) (bit : Bool) :
+private def reading (cfg : FiniteConfig k Bool Control Operation) (bit : Bool) :
     Reading k Control Operation :=
   (cfg.tapes.state, cfg.tapes.inputSymbol, cfg.tapes.workTapeSymbols, cfg.answerSymbols, bit)
 
 /-- The action the table takes at a reading, and none at a halted one. -/
-def tableAction (r : Reading k Control Operation) :
+private def tableAction (r : Reading k Control Operation) :
     Option (MultiTapeMachine.Action k Bool Control Operation) :=
   r.1.map fun control => machine.tr control r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2
 
 /-- Whether an action is a query. -/
-def isQueryAction : Option (MultiTapeMachine.Action k Bool Control Operation) → Bool
+private def isQueryAction : Option (MultiTapeMachine.Action k Bool Control Operation) → Bool
   | some (.query _ _) => true
   | _ => false
 
 /-- The configuration after a local action, and the configuration itself otherwise. -/
-def localNext : Option (MultiTapeMachine.Action k Bool Control Operation) →
+private def localNext : Option (MultiTapeMachine.Action k Bool Control Operation) →
     FiniteConfig k Bool Control Operation → FiniteConfig k Bool Control Operation
   | some (.step action symbol move), cfg => cfg.step action symbol move
   | _, cfg => cfg
 
 /-- The call of a query with budget `fuel`, and the coin otherwise. -/
-def queryPosition : Option (MultiTapeMachine.Action k Bool Control Operation) → ℕ →
+private def queryPosition : Option (MultiTapeMachine.Action k Bool Control Operation) → ℕ →
     FiniteConfig k Bool Control Operation → (clockedOracle Operation).A
   | some (.query channel _), fuel, cfg => Sum.inr ((channel, (cfg.channels channel).1), fuel)
   | _, _, _ => Sum.inl ()
 
 /-- The reply in an answer index of the clocked interface, and the empty word for a coin. -/
-def replyOf (index : (clockedOracle Operation).Idx) : List Bool :=
+private def replyOf (index : (clockedOracle Operation).Idx) : List Bool :=
   (clockIndex index).elim (fun _ => []) Prod.snd
 
 /-- The bit in an answer index of the clocked interface, and `false` for a reply. -/
-def bitOf (index : (clockedOracle Operation).Idx) : Bool :=
+private def bitOf (index : (clockedOracle Operation).Idx) : Bool :=
   (clockIndex index).elim id fun _ => false
 
 /-- The configuration after a query receives the reply in an answer index, and the configuration
 itself otherwise. -/
-def receiveNext [DecidableEq Operation] :
+private def receiveNext [DecidableEq Operation] :
     Option (MultiTapeMachine.Action k Bool Control Operation) →
       FiniteConfig k Bool Control Operation → (clockedOracle Operation).Idx →
         FiniteConfig k Bool Control Operation
@@ -213,7 +216,7 @@ def clockStepDomain (input : α ↪ List Bool) (fuel : α → ℕ) :
     Set (α × FiniteConfig k Bool Control Operation) :=
   {x | ∃ steps < fuel x.1, FiniteConfig.SpaceBound (input x.1).length steps (fuel x.1) x.2}
 
-theorem computableInPolyTime_reading [Finite Control] [Fintype Operation] :
+private theorem computableInPolyTime_reading [Finite Control] [Fintype Operation] :
     ComputableInPolyTime (fun y : Bool × α × FiniteConfig k Bool Control Operation =>
       reading y.2.2 y.1) (encPair encBool (encPair input encFiniteConfig))
       (readingEncoding k Control Operation) := by
@@ -559,9 +562,11 @@ draws no coins of its own: where the program draws a coin, the representative as
 `coinOracle oracle`, which answers `none` with a fair bit, it runs as `output <$> program` runs
 against `oracle`.
 
-The class is not closed under turning coins into requests, since a program may draw and discard
-more coins than a polynomial machine can ask for; the representative is the clocked interpreter
-of the program's certificate, whose coins are the machine's. -/
+Turning each coin into a request need not preserve the class: a program that draws and discards
+exponentially many coins can have a polynomial law, while its coin-request form would make
+exponentially many calls, beyond `IsOraclePPTOn.query_bounds`. This is argued, not proved here.
+The representative is the clocked interpreter of the program's certificate, whose coins are the
+machine's. -/
 theorem exists_coinRequests_of_isOraclePPTOn (operation : Operation ↪ List Bool)
     (h : IsOraclePPTOn input output program) :
     ∃ program' : α → WordOracleComp (Option Operation) (List Bool),
