@@ -3,6 +3,7 @@ Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Devon Tuma
 -/
+
 module
 
 public import PolyFun.PFunctor.Category
@@ -18,14 +19,13 @@ lenses admissible between the representations. These form a category, `Represent
 whose composition is `Lens.IsInterfaceAdmissible.comp`. Forgetting the representations is a
 faithful functor to `LensCat`, the category of interfaces and lenses.
 
-A change of encoding is an isomorphism in this category. When the encodings of the positions and
-of the indices translate into each other, the identity lens is one
-(`RepresentedInterface.isoOfPolyTranslatable`). A refinement of step classes acts as a functor over
-`LensCat` (`RepresentedInterface.mapRefines`).
+A change of encoding whose position and index encodings translate into each other is an
+isomorphism in this category, over the identity lens (`RepresentedInterface.isoOfPolyTranslatable`).
+A refinement of step classes acts as a functor over `LensCat` (`RepresentedInterface.mapRefines`).
 
 The objects carry the tag, the admissibility of their identity lens, because a step class need not
-compare encoded positions (`InterfaceBoundary.IsTagged`). Without it, admissible lenses compose but
-have no identities.
+compare encoded positions (`InterfaceBoundary.IsTagged`). Without it, admissible lenses still
+compose, but identity lenses need not be admissible.
 
 ## Main definitions
 
@@ -114,7 +114,7 @@ def forget : RepresentedInterface C ⥤ LensCat.{u, u} where
   map_id _ := rfl
   map_comp _ _ := rfl
 
-instance : (forget C).Faithful where
+instance faithful_forget : (forget C).Faithful where
   map_injective h := Hom.ext h
 
 /-- A change of encoding along translations of the position and index representations, as an

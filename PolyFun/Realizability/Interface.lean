@@ -3,6 +3,7 @@ Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Devon Tuma
 -/
+
 module
 
 public import PolyFun.Realizability.Closure
@@ -17,8 +18,8 @@ the step class `C`. A lens between two represented interfaces is admissible
 `C`-morphisms. This is the form of `Lens.IsAdmissible` that does not mention a machine's returned
 values. The two agree in a distributive class (`Lens.isAdmissible_iff_isInterfaceAdmissible`).
 
-Admissible lenses compose using only products and optional values
-(`Lens.IsInterfaceAdmissible.comp`, `Lens.IsAdmissible.comp`). The pullback of a composite pulls an
+Admissible lenses compose: `Lens.IsInterfaceAdmissible.comp` uses only products and optional
+values, and `Lens.IsAdmissible.comp` also uses sums. The pullback of a composite pulls an
 answer back along the outer lens and then along the inner one, and the inner comparison of
 positions always succeeds there (`Lens.pullIdx_comp`).
 
