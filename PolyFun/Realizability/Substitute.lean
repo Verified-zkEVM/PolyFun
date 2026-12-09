@@ -143,24 +143,6 @@ theorem answersUnder_sum_silent {p : PFunctor.{u, u}} {r : PFunctor.{u, u}}
 
 end Handler
 
-namespace FreeM
-
-/-- Along the answers of `allowsLeft allows`, a program over `p + y` calls `p` only in `t` when its
-erasure calls only in `t` along the answers of `allows`. -/
-private theorem callsIn_restrict_allowsLeft {p : PFunctor.{u, u}} {γ : Type u}
-    (allows : ∀ position, p.B position → Prop) {t : Set p.A} (x : FreeM (p + y.{u, u}) γ)
-    (hx : ((x.liftM (Handler.eraseSilent p)).restrict allows).CallsIn t) :
-    (x.restrict (allowsLeft allows)).CallsIn
-      {position | Sum.elim (· ∈ t) (· ∈ Set.univ) position} := by
-  induction x using FreeM.rec with
-  | pure value => exact callsIn_pure value
-  | liftBind position next ih =>
-      cases position with
-      | inl position => exact ⟨hx.1, fun direction ↦ ih direction.1 (hx.2 direction)⟩
-      | inr position => exact ⟨trivial, fun direction ↦ ih direction.1 hx⟩
-
-end FreeM
-
 namespace DynSystem.DynComputation
 
 open StepClass
