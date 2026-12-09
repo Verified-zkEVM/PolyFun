@@ -57,6 +57,12 @@ budget `B` under a charge that dominates the growth ends in a state at most `B` 
 growth at most `G`. With `Handler.Stateful.GrowsAdditively.thenTick` and
 `Handler.Stateful.answersUnder_of_thenTick` they bound the last state of the composite.
 
+Over `r + y` with the silent call as `tick`, the composite erases to
+`h.run (program input) (init input)` (`IsPolyRealizableWithSilentOn.substituteStateful`). That rule
+substitutes `h.mapLensInl`, which makes the calls of `h` as calls to `r`, and erases with
+`Handler.Stateful.liftM_eraseSilent_run_thenTick`. It takes a derivation of the program over `p`
+without silent calls.
+
 ## Main definitions
 
 * `PFunctor.Handler.Stateful.answersUnder`: the answers a stateful handler can return from the
@@ -65,6 +71,7 @@ growth at most `G`. With `Handler.Stateful.GrowsAdditively.thenTick` and
   answer.
 * `PFunctor.Handler.Stateful.GrowsAdditively`: each answer grows the handler's state by at most an
   amount that depends on the request.
+* `PFunctor.Handler.Stateful.mapLensInl`: a stateful handler relabelled into `r + y`.
 * `PFunctor.DynSystem.DynComputation.Boundary.statefulImplementation`: the boundary of a family that
   answers the requests of a boundary from a state, over another interface.
 * `PFunctor.DynSystem.DynComputation.PolyRun.substituteStatefulBody`: one iteration of the outer
@@ -81,6 +88,9 @@ growth at most `G`. With `Handler.Stateful.GrowsAdditively.thenTick` and
   implements the program run through the handler, with the call `tick` after each answer.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.substituteStateful`: the closure rule of
   stateful substitution.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substituteStateful`: the closure
+  rule with the call after each answer silent, whose conclusion names the program run through the
+  handler.
 
 ## References
 
@@ -225,6 +235,57 @@ theorem leavesSatisfyUnder_run_of_callsIn {size : σ → ℕ} {growth : p.A → 
   rw [map_zero] at hx
   exact leavesSatisfyUnder_run hh (c := fun _ => G)
     (hx.mono_charge fun _ => (one_mul G).ge) hG hstate
+
+end Handler.Stateful
+
+/-! ## Stateful handlers with silent calls -/
+
+namespace Handler.Stateful
+
+variable {p : PFunctor.{uA, u}} {r : PFunctor.{u, u}} {σ : Type u}
+
+/-- A stateful handler relabelled into `r + y` along `Lens.inl`: it makes the calls of `h` as calls
+to `r`, and no silent call. -/
+@[expose]
+def mapLensInl (h : Stateful (FreeM r) σ p) : Stateful (FreeM (r + y.{u, u})) σ p where
+  toFun position := StateT.mk fun state ↦
+    ((h position).run state).mapLens (Lens.inl (Q := y.{u, u}))
+
+@[simp] theorem run_mapLensInl_apply (h : Stateful (FreeM r) σ p) (position : p.A) (state : σ) :
+    (h.mapLensInl position).run state =
+      ((h position).run state).mapLens (Lens.inl (Q := y.{u, u})) := rfl
+
+/-- The answers that `h.mapLensInl` can return from the states of `inv`, along the allowed answers
+of `r` and every silent answer, are those of `h`. -/
+theorem answersUnder_mapLensInl (h : Stateful (FreeM r) σ p) (inv : σ → Prop)
+    (allows : ∀ position, r.B position → Prop) :
+    h.mapLensInl.answersUnder inv (allowsLeft allows) = h.answersUnder inv allows := by
+  funext position direction
+  simp only [answersUnder_iff, run_mapLensInl_apply, FreeM.reachableUnder_allowsLeft_eraseSilent,
+    liftM_mapLens_inl_eraseSilent]
+
+/-- `h.mapLensInl` grows additively along the allowed answers of `r` and every silent answer
+exactly when `h` grows additively along the allowed answers. -/
+theorem growsAdditively_mapLensInl_iff (h : Stateful (FreeM r) σ p) (inv : σ → Prop)
+    (allows : ∀ position, r.B position → Prop) (size : σ → ℕ) (growth : p.A → ℕ) :
+    h.mapLensInl.GrowsAdditively inv (allowsLeft allows) size growth ↔
+      h.GrowsAdditively inv allows size growth := by
+  simp only [growsAdditively_iff, run_mapLensInl_apply,
+    FreeM.leavesSatisfyUnder_iff_forall_reachable, FreeM.reachableUnder_allowsLeft_eraseSilent,
+    liftM_mapLens_inl_eraseSilent]
+
+/-- Running a program through `h.mapLensInl`, with the silent call after each answer, erases to
+running it through `h`. -/
+theorem liftM_eraseSilent_run_thenTick (h : Stateful (FreeM r) σ p) {β : Type u} (x : FreeM p β)
+    (state : σ) :
+    ((h.mapLensInl.thenTick (.inr PUnit.unit)).run x state).liftM (eraseSilent r) =
+      h.run x state := by
+  induction x using FreeM.rec generalizing state with
+  | pure value => rfl
+  | liftBind position next ih =>
+      rw [run_liftBind, run_liftBind, FreeM.liftM_bind, run_thenTick_apply,
+        liftM_eraseSilent_bind_tick, run_mapLensInl_apply, liftM_mapLens_inl_eraseSilent]
+      exact congrArg _ (funext fun result ↦ ih result.1 result.2)
 
 end Handler.Stateful
 
@@ -643,6 +704,40 @@ theorem IsPolyRealizableOn.substituteStateful
   ⟨R.substituteStateful hR RH hRH hcalls hinit hinv hgrowth_poly hgrowth (htick R.state) htag,
     R.implements_substituteStateful hR RH hRH hcalls hinit hinv hgrowth_poly hgrowth
       (htick R.state) htag⟩
+
+/-- Substituting a stateful handler for the requests of a program gives a polynomial run with silent
+calls of the program run through the handler. The hypotheses are those of
+`IsPolyRealizableOn.substituteStateful`, with the stateful implementation family over `r` at the
+representations `posR` and `idxR`. The run over `r + y` substitutes `h.mapLensInl`, from the
+implementation's run relabelled along `Lens.inl`, which `hlens` makes admissible, and makes the
+silent call after each answer. -/
+theorem IsPolyRealizableWithSilentOn.substituteStateful {posR : C.Str r.A} {idxR : C.Str r.Idx}
+    {posRep : C.Str (r + y.{u, u}).A} {idxRep : C.Str (r + y.{u, u}).Idx}
+    (hprogram : IsPolyRealizableOn C bd (h.answersUnder inv allows) s program)
+    (himpl : IsPolyRealizableOn C (bd.statefulImplementation stateRep posR idxR) allows
+      {x | x.1 ∈ t ∧ inv x.2} fun x ↦ (fun y ↦ ((⟨x.1, y.1⟩ : p.Idx), y.2)) <$> (h x.1).run x.2)
+    (hcalls : ∀ input ∈ s, ((program input).restrict (h.answersUnder inv allows)).CallsIn t)
+    {init : α → σ} (hinit : C.Hom bd.input stateRep init) (hinv : ∀ input ∈ s, inv (init input))
+    {growth : p.A → ℕ} (hgrowth_poly : IsPolyBounded bd.pos growth)
+    (hgrowth : h.GrowsAdditively inv allows (HasSize.size stateRep) growth)
+    (hlens : (Lens.inl (P := r) (Q := y.{u, u})).IsAdmissible C
+      (bd.statefulImplementation stateRep posR idxR) posRep idxRep)
+    (htick : ∀ {T : Type u} (rep : C.Str T),
+      C.Hom (P.prod rep stateRep) posRep fun _ ↦ (.inr PUnit.unit : (r + y.{u, u}).A))
+    (htag : (Lens.id (r + y.{u, u})).IsAdmissible C
+      ((bd.withOut (P.prod bd.out stateRep)).withInterface posRep idxRep) posRep idxRep) :
+    IsPolyRealizableWithSilentOn C
+      ((bd.withOut (P.prod bd.out stateRep)).withInterface posRep idxRep) allows s
+      fun input ↦ h.run (program input) (init input) := by
+  have himplSilent : IsPolyRealizableOn C (bd.statefulImplementation stateRep posRep idxRep)
+      (allowsLeft allows) {x | x.1 ∈ t ∧ inv x.2} fun x ↦
+        (fun y ↦ ((⟨x.1, y.1⟩ : p.Idx), y.2)) <$> (h.mapLensInl x.1).run x.2 :=
+    (himpl.wrap (allowsQ := allowsLeft allows) hlens fun _ _ hdirection ↦ hdirection).congr
+      fun x ↦ FreeM.mapLens_map _ _ _
+  rw [← Handler.Stateful.answersUnder_mapLensInl h inv allows] at hprogram hcalls
+  exact ⟨_, hprogram.substituteStateful himplSilent hcalls hinit hinv hgrowth_poly
+    ((Handler.Stateful.growsAdditively_mapLensInl_iff _ _ _ _ _).2 hgrowth) htick htag,
+    fun input ↦ Handler.Stateful.liftM_eraseSilent_run_thenTick h (program input) (init input)⟩
 
 end DynSystem.DynComputation
 

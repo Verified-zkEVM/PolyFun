@@ -749,7 +749,10 @@ polynomial in one step and exponential over `n` requests. The loop's invariant b
 the size of `init input` plus `G input` per round of the program's run, where `G input` bounds the
 growth at the requests that run exposes from `input`, and it is stated without subtraction. On
 programs, `Handler.Stateful.leavesSatisfyUnder_run_of_callsIn` gives the same bound: `k` calls at
-positions of growth at most `G` end in a state at most `k * G` larger.
+positions of growth at most `G` end in a state at most `k * G` larger. Over `r + y` with the silent
+call as `tick`, `IsPolyRealizableWithSilentOn.substituteStateful` names the program run through the
+handler, `h.run (program input) (init input)`, in its conclusion. It substitutes `h.mapLensInl`,
+which makes the calls of `h` as calls to `r`.
 
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about the
