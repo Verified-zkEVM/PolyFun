@@ -53,9 +53,10 @@ carry costs compactly. The bounds for the carry combinators charge the named pri
 The laws are *additive*: wrapped black-box code is charged exactly its own cost, and each
 primitive adds an envelope of the sizes it touches. A backend whose `composeOverhead` evaluates
 the second program's time bound at an inflated input size is not additive.
-`HasProdCost.cost_pair_le` charges pairing at the shared input's size only. A backend that copies
-both results into one pair encoding also pays for the results' sizes, which this law does not
-admit.
+`HasProdCost.cost_pair_le` charges pairing at the shared input's size only. A backend that counts
+the steps of copying both results into one pair encoding also pays for the results' sizes, which
+this law does not admit. A backend whose costs are time bounds up to a constant absorbs the copy:
+the multi-tape class `QuantitativeStepClass.multiTape` in PolyFunFrontier meets the law.
 -/
 
 @[expose] public section
