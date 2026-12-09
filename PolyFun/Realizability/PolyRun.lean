@@ -496,9 +496,9 @@ theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows dom) {g
   exact hsize.trans (by gcongr; exact R.space_le input hinput reached hreach)
 
 /-- A polynomial run that implements `program` bounds the program's unit-charge cost over the
-allowed answers by its rounds, at every input in its domain. This is the converse direction of
-`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`, which `PolyRun.ofImplements`
-uses. -/
+allowed answers by its rounds, at every input in its domain. It is the forward direction of
+`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`; `PolyRun.ofImplements` uses the
+reverse direction. -/
 theorem PolyRun.costUnder_le_rounds (R : PolyRun C bd allows dom) {program : α → FreeM p β}
     (himplements : R.machine.Implements program) {input : α} (hinput : input ∈ dom) :
     FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ R.rounds input :=
