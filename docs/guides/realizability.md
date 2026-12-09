@@ -773,12 +773,14 @@ only the strength carry from the laws; the handoff bound and the structural
 certificate remain hypotheses.
 
 The laws are additive: wrapped code is charged its own cost, and each primitive
-an envelope of the sizes it touches. Only test fixtures instantiate them. The
-single-tape backend has no executable structural code, so `withInput` and the
-strong bind cannot yet be assembled over it, and its composition overhead
-re-evaluates the second machine's polynomial at an inflated size, which is not
-additive. `cost_pair_le` charges pairing at the shared input's size only, which
-a backend that copies both results into one pair encoding cannot meet.
+an envelope of the sizes it touches. Test fixtures instantiate them, and the multi-tape class
+`QuantitativeStepClass.multiTape` in PolyFunFrontier instantiates the composition law and the
+linear product law below. The single-tape backend has no executable structural code, so
+`withInput` and the strong bind cannot yet be assembled over it, and its composition overhead
+re-evaluates the second machine's polynomial at an inflated size, which is not additive.
+`cost_pair_le` charges pairing at the shared input's size only. A backend that counts the steps of
+copying both results into one pair encoding cannot meet it; `multiTape` meets it because its costs
+are time bounds up to a constant, which absorb the copy.
 
 `HasProdCost.size_prod_le` bounds the size of a pair by the sizes of its components plus a
 constant. Sizes that are lengths of an injective binary encoding cannot meet it: the
