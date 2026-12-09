@@ -18,8 +18,9 @@ cslib-frontier proves its demand laws `Cslib.OracleComp.IsCostBounded.interpret_
 `isChargeBound_pi_iff`, they are PolyFun's vector-charge laws
 `PFunctor.Handler.isChargeBound_liftM_demand` and `isChargeBound_liftM_demand_comp`, under the same
 hypotheses and with the same budgets. The two examples below restate cslib-frontier's theorems and
-prove them from PolyFun's. They fail when either library changes the shape of its demand law, so
-that the two stop agreeing.
+prove them from PolyFun's, and each is followed by the same statement closed by cslib-frontier's
+lemma. They fail when either library changes the shape of its demand law, so that the two stop
+agreeing.
 -/
 
 @[expose] public section
@@ -55,6 +56,15 @@ example {I J : Type*} [Fintype I] {R : Type w} {target : OracleSpec.{w, v} R}
   simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hj
   exact hj
 
+/-- The statement above is cslib-frontier's `IsCostBounded.interpret_demand`. -/
+example {I J : Type*} [Fintype I] {R : Type w} {target : OracleSpec.{w, v} R}
+    (sourceCost : I → Q → ℕ) (targetCost : J → R → ℕ) (demand : I → J → ℕ)
+    {budget : I → ℕ} (handler : (q : Q) → OracleComp target (spec q))
+    (step : ∀ q j, IsCostBounded (targetCost j) (handler q) (∑ i, sourceCost i q * demand i j))
+    {p : OracleComp spec α} (bound : ∀ i, IsCostBounded (sourceCost i) p (budget i)) (j : J) :
+    IsCostBounded (targetCost j) (OracleComp.interpret handler p) (∑ i, budget i * demand i j) :=
+  IsCostBounded.interpret_demand sourceCost targetCost demand handler step bound j
+
 /-- `IsCostBounded.interpret_interpret_demand`, from `Handler.isChargeBound_liftM_demand_comp`. -/
 example {I J K : Type*} [Fintype I] [Fintype J] {R T : Type*} {mid : OracleSpec.{_, v} R}
     {target : OracleSpec.{_, v} T} (sourceCost : I → Q → ℕ) (midCost : J → R → ℕ)
@@ -78,5 +88,17 @@ example {I J K : Type*} [Fintype I] [Fintype J] {R T : Type*} {mid : OracleSpec.
   have hk := h k
   simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Finset.mul_sum] at hk ⊢
   exact hk
+
+/-- The statement above is cslib-frontier's `IsCostBounded.interpret_interpret_demand`. -/
+example {I J K : Type*} [Fintype I] [Fintype J] {R T : Type*} {mid : OracleSpec.{_, v} R}
+    {target : OracleSpec.{_, v} T} (sourceCost : I → Q → ℕ) (midCost : J → R → ℕ)
+    (targetCost : K → T → ℕ) (d : I → J → ℕ) (e : J → K → ℕ)
+    (f : (q : Q) → OracleComp mid (spec q)) (g : (r : R) → OracleComp target (mid r))
+    (hf : ∀ q j, IsCostBounded (midCost j) (f q) (∑ i, sourceCost i q * d i j))
+    (hg : ∀ r k, IsCostBounded (targetCost k) (g r) (∑ j, midCost j r * e j k))
+    {budget : I → ℕ} {p : OracleComp spec α} (hp : ∀ i, IsCostBounded (sourceCost i) p (budget i))
+    (k : K) : IsCostBounded (targetCost k) (OracleComp.interpret g (OracleComp.interpret f p))
+      (∑ i, budget i * ∑ j, d i j * e j k) :=
+  IsCostBounded.interpret_interpret_demand sourceCost midCost targetCost d e f g hf hg hp k
 
 end PolyFunFrontierTest.QueryCount
