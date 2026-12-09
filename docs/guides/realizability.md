@@ -790,8 +790,10 @@ with `sampleBits_multiTapePolyTime`.
 
 ### From call counts to machines
 
-The cost certificates of the library form a ladder. Each rung counts more than the one below it,
-and a theorem between two rungs says when the cheaper count implies the dearer one.
+The main cost certificates of the library can be arranged as a ladder, from counts of calls up to
+the running time of one machine. A theorem between two rungs says when a certificate on one gives a
+certificate on the other. The order is loose: a sized contract bounds the same charges as a call
+count, as a function of an input size.
 
 | Rung | Counts | Certificates | Guide |
 |---|---|---|---|
@@ -867,8 +869,9 @@ Size-relative bounds compose because admissible maps grow sizes polynomially
 (`StepClass.IsPolySize.size_hom`). Precomposing a bound with an admissible map uses that law
 (`StepClass.IsPolyBounded.comp`), and so does bounding what a run returns by its input
 (`PolyRun.exists_result_le`), which sequencing needs. Sizes come from `StepClass.HasSize`, beside
-the step class, so a refinement of step classes carries a polynomial run only with two size
-comparisons, one in each direction (`StepClass.Refines.IsPolySized`, `PolyRun.mapRefines`).
+the step class, so `Refines` translates no sizes. `PolyRun.mapRefines` carries a polynomial run
+along a refinement whose sizes compare polynomially in both directions
+(`StepClass.Refines.IsPolySized`).
 
 ## Representation Invariance And Codability
 
@@ -986,8 +989,8 @@ proofs. In particular, a syntactic query bound alone does not establish strict P
   information-theoretic hardness of an instance behind the interface, not computational hardness
   of a problem posed in the input.
 - **Sizes sit beside the step class.** `StepClass.HasSize` is a separate class, not part of a
-  representation, so `Refines` translates no sizes and a refinement carries polynomial runs only
-  with the comparisons of `Refines.IsPolySized`. `HasSize` has instances at
+  representation, so `Refines` translates no sizes, and `PolyRun.mapRefines` asks for the two
+  comparisons of `Refines.IsPolySized`. `HasSize` has instances at
   `StepClass.multiTapePolyTime` and in the test fixtures, and none at `finite`, `computable` or
   `unconstrained`.
 - **A polynomial run states no running time.** It bounds rounds and space and asks for admissible
