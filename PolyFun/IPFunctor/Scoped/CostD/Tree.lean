@@ -35,6 +35,8 @@ A ticked program is a free program over `Ticked P ω = P + PFunctor.linear ω`.
   cost of its continuation.
 * `cost_call_bind`: a call adds its charge to the worst continuation.
 * `costWith_le_cost_add`, `cost_bind_le`: the leaf costs split off, in an ordered monoid.
+* `cost_erase_le`, `costUnder_erase_le`: the calls of a ticked program cost no more than the
+  program, in a monoid whose least element is zero. At charge one the left side counts the calls.
 
 ## Implementation notes
 
@@ -198,5 +200,38 @@ end Ordered
 @[simp] theorem cost_call [AddMonoid ω] [CompleteLattice ω] [CanonicallyOrderedAdd ω]
     (q : P.A → ω) (a : P.A) : cost (α := no_index (P.B a)) q (call (ω := ω) a) = q a :=
   PFunctor.FreeM.cost_lift (P := Ticked P ω) (c := Sum.elim q id) (Sum.inl a)
+
+section Erase
+
+variable [AddMonoid ω] [CompleteLattice ω] [CanonicallyOrderedAdd ω] [AddLeftMono ω]
+  [AddRightMono ω] {c q : P.A → ω}
+
+/-- **Calls cost no more than the program.** Without its ticks, a ticked program costs at most what
+it costs with them, for any charge `c` of the calls that the price `q` covers. At `c = 1` the left
+side is the number of calls on the worst branch. -/
+theorem cost_erase_le (hc : c ≤ q) (x : PFunctor.FreeM (Ticked P ω) α) :
+    PFunctor.FreeM.cost c (erase x) ≤ cost q x := by
+  refine (PFunctor.FreeM.cost_liftM_le c eraseHandler x).trans (PFunctor.FreeM.cost_mono ?_ x)
+  rintro (a | w)
+  · exact (PFunctor.FreeM.cost_lift a).trans_le (hc a)
+  · exact zero_le
+
+/-- `cost_erase_le` over the allowed answers of the calls. -/
+theorem costUnder_erase_le (hc : c ≤ q) (allows : (a : P.A) → P.B a → Prop)
+    (x : PFunctor.FreeM (Ticked P ω) α) :
+    PFunctor.FreeM.costUnder c allows (erase x) ≤
+      PFunctor.FreeM.costUnder (Sum.elim q id) (allowsLeft allows) x := by
+  induction x using PFunctor.FreeM.rec with
+  | pure a => exact le_rfl
+  | liftBind a r ih =>
+    rcases a with a | w
+    · rw [PFunctor.FreeM.costUnder_liftBind]
+      exact add_le_add (hc a) (iSup₂_mono fun b _ => ih b)
+    · rw [PFunctor.FreeM.costUnder_liftBind]
+      exact (ih PUnit.unit).trans ((le_iSup₂ (f := fun b (_ : allowsLeft allows (Sum.inr w) b) =>
+        PFunctor.FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (r b))
+        PUnit.unit trivial).trans le_add_self)
+
+end Erase
 
 end IPFunctor.CostD

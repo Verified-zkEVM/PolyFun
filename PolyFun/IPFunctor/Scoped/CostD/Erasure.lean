@@ -48,6 +48,9 @@ interpretation, so the denotation is read as one, by `CBVInterpretation.toInterp
   the denotation.
 * `Tm.erase_eval`: the same at a ground type, as an equation without `Val.ofFirstOrder`.
 * `Tm.erase_eval_closed`: the same for a closed term.
+* `Tm.cost_den_le`, `Tm.costUnder_den_le`: at a first-order type, the calls of the denotation
+  cost no more than the evaluation. At charge one, the denotation makes at most as many calls as
+  the evaluation costs.
 
 ## Implementation notes
 
@@ -278,6 +281,33 @@ theorem erase_eval {g : B.G} (t : Tm E Γ (.base g)) {η : Env (Val B (Ticked E.
 theorem erase_eval_closed {g : B.G} (t : Tm E [] (.base g)) :
     erase (t.eval π Env.empty) = t.den Env.empty :=
   erase_eval π t (Env.liftRel_empty _)
+
+section CallBound
+
+variable [AddMonoid ω] [CompleteLattice ω] [CanonicallyOrderedAdd ω] [AddLeftMono ω]
+  [AddRightMono ω] {c q : E.toPFunctor.A → ω} {a : Ty B.G}
+
+/-- **Calls cost no more than evaluation.** At a first-order type, the calls of the denotation, at
+any charge `c` that the price `q` of a call covers, cost at most the evaluation of the term, which
+also pays for its steps. At `c = 1` the left side is the number of calls on the worst branch. -/
+theorem cost_den_le (ha : a.FirstOrder) (hc : c ≤ q) (t : Tm E Γ a)
+    {η : Env (Val B (Ticked E.toPFunctor ω)) Γ} {ζ : Env (Val B E.toPFunctor) Γ}
+    (hη : Env.LiftRel (VRel E ω) η ζ) :
+    PFunctor.FreeM.cost c (t.den ζ) ≤ CostD.cost q (t.eval π η) := by
+  rw [← erase_eval_of_firstOrder π ha t hη, PFunctor.FreeM.cost_map']
+  exact cost_erase_le hc _
+
+/-- `cost_den_le` over the allowed answers of the calls. -/
+theorem costUnder_den_le (ha : a.FirstOrder) (hc : c ≤ q)
+    (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop) (t : Tm E Γ a)
+    {η : Env (Val B (Ticked E.toPFunctor ω)) Γ} {ζ : Env (Val B E.toPFunctor) Γ}
+    (hη : Env.LiftRel (VRel E ω) η ζ) :
+    PFunctor.FreeM.costUnder c allows (t.den ζ) ≤
+      PFunctor.FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π η) := by
+  rw [← erase_eval_of_firstOrder π ha t hη, PFunctor.FreeM.costUnder_map']
+  exact costUnder_erase_le hc allows _
+
+end CallBound
 
 end Tm
 
