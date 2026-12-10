@@ -167,7 +167,8 @@ into `PolyFun/` once the cslib-frontier modules it uses reach CSLib. Nothing out
 `CslibFrontier` or `PolyFunFrontier`, and the root package never requires cslib-frontier
 (`scripts/check-modules.sh`), so PolyFun's dependents never resolve it.
 Within the nested package, `PFunctor/Free/Realization` interprets certified free programs as
-uniformly clocked probabilistic Turing machines. `Realizability/MultiTape` makes the deterministic
+uniformly clocked probabilistic Turing machines. `PFunctor/Free/Cost/QueryCount` identifies
+cslib-frontier's query budgets with natural-number charge bounds. `Realizability/MultiTape` makes the deterministic
 multi-tape maps a step class with products, sums, optional values, distributivity and polynomial
 sizes. `Realizability/MultiTape/Loop` gives framed lists and unary numbers as the list and count
 representations of the polynomial loops. `Realizability/Adequacy` proves that a polynomial run of
