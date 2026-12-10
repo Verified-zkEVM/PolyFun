@@ -416,6 +416,20 @@ theorem costUnder_liftBind (a : P.A) (r : P.B a → FreeM P α) :
       c a + ⨆ b, ⨆ (_ : allows a b), costUnder c allows (r b) :=
   rfl
 
+/-- Relabelling results keeps the cost over the allowed answers, since results are free. -/
+@[simp]
+theorem costUnder_map {γ : Type v'} (f : α → γ) (x : FreeM P α) :
+    costUnder c allows (FreeM.map f x) = costUnder c allows x := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih => exact congrArg (c a + ·) (iSup_congr fun b => iSup_congr fun _ => ih b)
+
+/-- `costUnder_map` for the functor notation. -/
+@[simp]
+theorem costUnder_map' (f : α → β) (x : FreeM P α) :
+    costUnder c allows (f <$> x) = costUnder c allows x :=
+  costUnder_map f x
+
 /-- With every answer allowed, the restricted cost is the worst-case cost. -/
 theorem costUnder_true (x : FreeM P α) : costUnder c (fun _ _ => True) x = cost c x := by
   rw [costUnder, OpSpec.chargeUnder_true]
