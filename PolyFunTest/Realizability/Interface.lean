@@ -40,7 +40,8 @@ theorem hinlComp : (Lens.inl ∘ₗ Lens.id counter).IsAdmissible polySize bd po
   hinl.comp htag
 
 /-- The call, relabelled along the composite. -/
-noncomputable def inlCallRun : PolyRun polySize (bd.withInterface posSum idxSum) allowsSum :=
+noncomputable def inlCallRun :
+    PolyRun polySize (bd.withInterface posSum idxSum) allowsSum Set.univ :=
   callRun.wrap hinlComp fun _ _ hallows => hallows
 
 /-! ## Represented interfaces -/
