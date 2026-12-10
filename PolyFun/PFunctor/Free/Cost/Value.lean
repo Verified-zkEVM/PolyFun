@@ -486,6 +486,14 @@ theorem wpFold_demonicUnder_costUnder_le_bind [CanonicallyOrderedAdd ω] {γ : T
 
 variable [AddLeftMono ω] [AddRightMono ω]
 
+/-- The restricted cost is monotone in the charge. -/
+@[gcongr]
+theorem costUnder_mono {c c' : P.A → ω} (hc : c ≤ c') (x : FreeM P α) :
+    costUnder c allows x ≤ costUnder c' allows x := by
+  induction x using FreeM.rec with
+  | pure a => exact le_rfl
+  | liftBind a r ih => exact add_le_add (hc a) (iSup₂_mono fun b _ => ih b)
+
 /-- Allowing fewer answers lowers the restricted cost. -/
 theorem costUnder_mono_allows (hle : ∀ a b, allows' a b → allows a b) (x : FreeM P α) :
     costUnder c allows' x ≤ costUnder c allows x := by

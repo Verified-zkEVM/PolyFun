@@ -221,16 +221,15 @@ theorem costUnder_erase_le (hc : c ≤ q) (allows : (a : P.A) → P.B a → Prop
     (x : PFunctor.FreeM (Ticked P ω) α) :
     PFunctor.FreeM.costUnder c allows (erase x) ≤
       PFunctor.FreeM.costUnder (Sum.elim q id) (allowsLeft allows) x := by
-  induction x using PFunctor.FreeM.rec with
-  | pure a => exact le_rfl
-  | liftBind a r ih =>
-    rcases a with a | w
-    · rw [PFunctor.FreeM.costUnder_liftBind]
-      exact add_le_add (hc a) (iSup₂_mono fun b _ => ih b)
-    · rw [PFunctor.FreeM.costUnder_liftBind]
-      exact (ih PUnit.unit).trans ((le_iSup₂ (f := fun b (_ : allowsLeft allows (Sum.inr w) b) =>
-        PFunctor.FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (r b))
-        PUnit.unit trivial).trans le_add_self)
+  refine (PFunctor.FreeM.costUnder_liftM_le c eraseHandler ?_ x).trans
+    (PFunctor.FreeM.costUnder_mono ?_ x)
+  · rintro (a | w)
+    · exact fun _ h => h
+    · trivial
+  · rintro (a | w)
+    · exact (PFunctor.FreeM.costUnder_le_cost _).trans
+        ((PFunctor.FreeM.cost_lift a).trans_le (hc a))
+    · exact zero_le
 
 end Erase
 
