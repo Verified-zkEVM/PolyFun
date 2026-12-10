@@ -11,12 +11,13 @@ implementation:
 | *How* does a machine perform it? | `PFunctor.DynSystem.DynComputation p α β` |
 | Do the two agree (and within what budget)? | `Implements` / `ImplementsWithin` |
 | Is the machine's *machinery* allowed? | **this subtree** |
-| What backend work is charged to its interaction prefix? | `QuantitativeRealization` |
+| How many rounds and how much space does it use? | `PolyRun` |
 
 Instances include finite-state realizability and machines with computable
-transitions. Cryptographic polynomial-time adversaries additionally require
-quantitative run bounds, fixed encodings, and backend adequacy. These are
-explicit certificates and downstream interpretation obligations.
+transitions. Polynomial time additionally needs bounds on the rounds and the space of
+a run ([Polynomial Runs](#polynomial-runs)), fixed encodings, and a theorem that relates the step
+class to a machine, which [`PolyFunFrontier`](../../PolyFunFrontier/README.md) proves for
+multi-tape Turing machines.
 
 ## Where to start
 
@@ -35,21 +36,12 @@ asymptotic resource bound.
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
 | Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean) |
-| Retain executable evidence and exact local costs | [Quantitative](../../PolyFun/Realizability/Quantitative.lean), [prefixes](../../PolyFun/Realizability/Quantitative/Prefix.lean) |
 | Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
-| Prove resource bounds and bounded iteration | [Resource](../../PolyFun/Realizability/Quantitative/Resource.lean), [Iteration](../../PolyFun/Realizability/Quantitative/Iteration.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
 `Machine.lean` and `StepClass.lean` are independent; `Basic.lean` joins them.
 `DynSystem.lean` is the non-returning substrate used by the UC bridge; it is
 also re-exported by `Basic.lean`.
-
-`QuantitativeRealization.runPrefix` returns the actual reached state and transition resource
-log. `runPrefix_trace` supplies its syntactic trace witness; `observedCost` adds initialization
-and the final observation exactly once. A prefix that has not returned consumes its full query
-budget (`runPrefix_queries`). Probability laws and expected-potential reasoning for these
-prefixes need a measure interpretation; they belong in PolyFun's measure companions or
-downstream.
 
 ## `StepClass`: A Class Of Admissible Functions
 
@@ -71,10 +63,8 @@ of `Nat`. Two deliberate choices:
 - **`Str` is data, not a proposition.** A resource bound only makes sense
   relative to a chosen representation: "`f` runs in polynomial time" is a
   statement about encoded inputs, not about the bare function.
-- **`Hom` is a proposition.** The qualitative realizability layer only asks
-  *whether* a step map is admissible. `QuantitativeStepClass` is a companion
-  refinement whose `Type`-valued `Realizer` retains executable evidence and
-  exact backend-relative cost while erasing back to `Hom`.
+- **`Hom` is a proposition.** Realizability only asks *whether* a step map is
+  admissible. It records no code and no running time for it.
 
 `StepClass.Hom.congr` transports admissibility along pointwise equality of
 functions. It is the workhorse of the closure theory: a step map of a derived
@@ -120,7 +110,7 @@ Only binary structure is required. No terminal or initial representation is
 assumed, so this is not a claim of all finite products/coproducts or an instance
 of Mathlib's categorical class. `StepClass.Distributive` additionally bundles
 optional values for the closure theory. The definitions keep chosen encodings
-explicit because quantitative costs depend on them.
+explicit because resource bounds depend on them.
 
 The ordinary-import countermodel in
 `PolyFunTest/Realizability/RepresentationBoundary.lean` represents types with
@@ -296,8 +286,7 @@ where that part runs: the continuation of a bind runs only at the values the fir
 ([below](#from-programs-to-polynomial-runs)).
 
 `HasSize` gives each represented value an encoded size, and `IsPolyBounded a f` says that
-`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more. A quantitative backend's `size` is
-such a size (`QuantitativeStepClass.toHasSize`), and `PolyRun` does not use the backend's `cost`.
+`f x ≤ c * (size a x + 1) ^ d`. `PolyRun` needs nothing more.
 The class `IsPolySize` adds four laws on the sizes. The output of an admissible map has size
 polynomial in the size of its input (`size_hom`), and a pair has size polynomial in the sizes of its
 components (`size_prod_le`). The payload of a sum, and the value inside a present optional value,
@@ -743,296 +732,6 @@ substitutes an implementation that makes two calls into a source that branches o
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
 
-## Quantitative Realizability
-
-`QuantitativeStepClass C` retains executable evidence without declaring a
-complexity class:
-
-```lean
-structure QuantitativeStepClass (C : StepClass) where
-  Realizer : C.Str A → C.Str B → (A → B) → Type w
-  size : C.Str A → A → ℕ
-  cost : Realizer a b f → A → ℕ
-  admissible : Realizer a b f → C.Hom a b f
-
-class QuantitativeStepClass.HasComposition (Q) where
-  identity : Realizer a a id
-  compose : Realizer a b f → Realizer b d g → Realizer a d (g ∘ f)
-  composeOverhead : … → A → ℕ
-  cost_compose_le : cost (compose rf rg) x ≤
-    cost rf x + cost rg (f x) + composeOverhead rf rg x
-
-class QuantitativeStepClass.HasExactComposition (Q) : Prop where
-  cost_compose_eq : cost (compose rf rg) x =
-    cost rf x + cost rg (f x) + composeOverhead rf rg x
-```
-
-The semantic function indexes its code, so correctness is intrinsic. Executable
-composition is optional: the generic closure API needs only a sound upper bound, while
-operational backends can retain their exact equation through `HasExactComposition`
-or the `ExactComposition` adapter. The cost remains relative to the chosen backend;
-an adequacy theorem must still connect that backend to a conventional Turing/RAM
-model before a downstream library calls the resulting bound polynomial time.
-
-`QuantitativeRealization` gives `init`, `head`, and enabled partial `update?`
-actual realizers. Its dependent `ExecutionTrace` records every typed
-query-answer edge. `executionCost` charges initialization once, every source
-readout and enabled update, the final readout, encoded boundary traffic, and
-peak state/readout sizes. `ExecutionTrace.Conforms allows` records that every
-answer in a prefix obeys a dependent relation. `RunsWithinUnder allows` combines
-a bound over conforming prefixes with `ResolvesInUnder` on allowed branches and
-`TraceProgressUnder` at every conformingly reachable state. The progress conjunct
-is separate because universal resolution is vacuous when the relation allows no
-answer. `RunsWithin` is the all-answers specialization. Filtered `queryCount` and
-`interfaceTraffic` are bounded for both restricted and unrestricted runs, so
-per-interface accounting cannot exceed the globally charged run.
-
-`Quantitative/Closure.lean` mirrors the four qualitative structural mixins with
-executable product, sum, option, and distributivity code. As in the qualitative
-layer, executable `some` is a primitive of the option mixin. With `bindContext`
-it gives `HasOption.strength` and `HasOption.mapContext`, the executable
-strength of `Option`, which a product-state machine needs to step one component
-while keeping the other. It constructs
-immediate-return, precomposed, result-mapped, and sequentially composed
-realizations, plus interface transport from executable lens maps. Its `seqComp`
-result is intentionally only
-`IsQuantitativelyRealizableBy`: a backend may prove bounded or polynomial
-closure after supplying bounds for its structural realizers and size encodings,
-but the generic layer does not assume those bounds.
-
-`Quantitative/BoundedClosure.lean` provides `RankedRunCertificate`, whose
-natural-valued potential decreases on every allowed response and whose explicit
-progress field prevents an empty allowed-answer relation from proving
-termination vacuously. `RankedRunCertificate.runsWithinUnder` deliberately
-keeps its pathwise backend-cost premise separate from termination. Input
-precomposition transports traces in both directions and derives its additional
-work from `cost_compose_le`. Result postcomposition also transports source and
-target traces, but its bounded theorem consumes a `MapResultCostCertificate`:
-the assembled head code and changed output encoding must be compared pathwise
-with source execution plus an explicit overhead.
-
-Bounded `seqComp` splits every composite trace into exact first- and second-phase
-source traces, including the no-silent-step handoff where the first second-phase
-query moves directly from a left state to a right state. A
-`SeqCompHandoffBound` makes the second-phase premise uniform over every
-conformingly reachable intermediate return value, while a
-`SeqCompCostCertificate` accounts for the backend's structural composition
-overhead. Together they yield the generic bounded sequential-composition
-theorem without pretending that arbitrary unreachable values have small
-encodings.
-
-### Strength and the strong bind
-
-A `seqComp` continuation sees only the first phase's result. Reductions usually
-need more: a later step reads a value the program had before an earlier call.
-`Quantitative/Strength.lean` supplies that strength at machine level.
-
-- **`QuantitativeRealization.withInput R`** realizes
-  `fun a ↦ (·, a) <$> program a`. Its machine `DynComputation.withInput` carries
-  the input in a second state component. Like `HasProd.withInput`, it pairs a
-  result with the retained input; `Boundary.withInput`, which replaces an input
-  representation, is unrelated.
-- **`seqCompWithInput R₁ R₂`** realizes the strong bind
-  `fun a ↦ program a >>= fun b ↦ next (b, a)`. Its second phase runs on
-  `Boundary.strongMid`, which reads the pair of the result and the original input.
-
-The input-retaining code is assembled from the carry combinators of
-`Quantitative/Closure.lean`: `carryReadout` for the readout, and `carryUpdate`
-(exchange, `pairRight`, then `HasOption.strength`) for the transition. The
-transition never consults the readout, so no component code runs twice.
-
-Bounds come in two layers.
-
-- **Certificates.** `WithInputCostCertificate` states per-step carry
-  allowances, required only at states reachable along conforming traces.
-  `RunsWithinUnder.withInput` charges them:
-  `ExecutionCost.withCarry` (`Quantitative/Carry.lean`) adds one initialization
-  carry, `q + 1` readout carries and `q` transition carries for `q` queries, and
-  shifts the peak sizes. Queries and traffic are unchanged, and resolution and
-  progress transfer exactly.
-- **Cost laws.** `Quantitative/CostLaws.lean` states per-primitive laws
-  (`HasCompositionCost`, `HasProdCost`, `HasSumCost`, `HasOptionCost`,
-  `IsDistributiveCost`), each bounding a structural primitive's own work by a
-  monotone envelope of the encoded sizes it touches. Under them,
-  `RunsWithinUnder.withInput_of_laws` discharges the certificate with
-  `lawCarry`: identity and pairing at initialization, `carryReadoutCount`
-  structural primitives per readout and `carryUpdateCount` per transition, each
-  charged the combined envelope `structOverhead` at a size bounded by the
-  source's peak sizes, its traffic and the input. The counts are named
-  definitions in `CostLaws.lean`, built from the counts of the combinators the
-  carry code is assembled from.
-
-`RunsWithinUnder.seqCompWithInput` combines the strength carry with
-`seqComp`'s handoff envelope and structural certificate. By
-`queries_seqCompWithInput_bound`, the strength carry adds no queries; the
-structural certificate's overhead may, since `SeqCompCostCertificate` does not
-constrain its `queries` field. `seqCompWithInput_of_strengthLaws` discharges
-only the strength carry from the laws; the handoff bound and the structural
-certificate remain hypotheses.
-
-The laws are additive: wrapped code is charged its own cost, and each primitive
-an envelope of the sizes it touches. Only test fixtures instantiate them. The
-single-tape backend has no executable structural code, so `withInput` and the
-strong bind cannot yet be assembled over it, and its composition overhead
-re-evaluates the second machine's polynomial at an inflated size, which is not
-additive. `cost_pair_le` charges pairing at the shared input's size only, which
-a backend that copies both results into one pair encoding cannot meet.
-
-### Stateful handler substitution
-
-A reduction often runs its adversary against a stateful handler that forwards
-each call, logging or counting along the way. `StatefulLens p r σ`
-(`PFunctor/Handler/StateLens.lean`) is such a handler when it answers every outer
-query with exactly one inner query. Its data is that of a lens
-`p ⊗ σy^σ → r` (`StatefulLens.equivLens`), and substitution along it is
-`Handler.Stateful.run` of its handler (`mapFreeM_eq_run`). On the program side,
-`StatefulLens.wpFold_charge_mapFreeM_le` bounds the worst-case charge of a
-substituted program by the source program's, with each call charged its
-forwarded query's worst case, the stateful counterpart of
-`wpFold_charge_liftM_le`.
-`DynComputation.wrapState` runs a machine against it as one product machine, and
-`QuantitativeRealization.wrapState` (`Quantitative/Handler.lean`) assembles that
-machine's code from the adversary's code and the lens code
-`StatefulLens.QuantitativelyAdmissible`.
-
-`RunsWithinUnder.wrapState` transfers a bound through the substitution. It needs
-two hypotheses beyond the per-step `WrapStateCostCertificate`:
-
-- a **contract**: allowed inner answers pull back to allowed outer answers;
-- **progress**: every query the adversary can still answer has an allowed inner
-  answer. Without it an empty inner contract would make the conclusion false,
-  as `PolyFunTest/Realizability/QuantitativeHandler.lean` checks.
-
-The bound `ExecutionCost.handled` keeps the adversary's query count, charges `q`
-times the per-step inner traffic, and doubles the adversary's work, because the
-product transition recomputes the adversary's readout to know which query is
-pending. `RunsWithinUnder.wrapState_of_laws` discharges the certificate from the
-cost laws and from handler invariants along conforming product runs: a
-handler-state size bound, per-call work bounds for the lens code, and a per-step
-inner-traffic bound. Its carry `handlerLawCarry` charges the named counts
-`wrapStatePullCount`, `wrapStateStepCount` and `wrapStateUpdateCount`, which are
-built from the counts of the combinators the product code is assembled from. A
-handler that may answer without an inner query, such as a cache hit, needs
-silent steps and is not covered.
-
-`Quantitative/Polynomial.lean` supplies `FirstOrderPolynomial` and
-`PolyRealizer`, which retains one executable realizer plus work and encoded
-output-size polynomials. `PolynomialComposition` proves identity and composition,
-including an explicit polynomial for `composeOverhead`. `PolynomialModel` is an
-ordinary value collecting those composition bounds with a `StructuralKernel` and
-`PolynomialStructuralClosure`; it is deliberately not a global instance.
-Structural product, sum, and option encodings carry construction and payload
-recovery bounds in both directions.
-
-`Quantitative/Resource.lean` adds the generic open-system resource boundary. A
-`ResponseResourceContract` pins how interface positions are labelled and which
-response environments are admissible; every admitted response is bounded by a
-monotone size modulus. `ExecutionCostPolynomial` places a second-order
-polynomial over each `ExecutionCost` component. The central split is deliberate:
-`PolynomialRunBound` bounds one selected realization without mentioning syntax,
-while `PolynomialProgramWitness` separately records `FreeM` implementation and
-returned-output recovery. Pure programs, ranked local potentials, and sequential
-composition have constructors that discharge the shared run-bound interface.
-These are backend-relative contracts, not a declaration of any complexity class.
-
-`QuantitativeWordClass` lifts code, size, and cost from a word-function backend
-through `WordClass` representations. Separate composition adapters lift either a
-sound composition bound or the optional exact equation. As with the qualitative
-adapter, clients must pin decodable representations rather than existentially
-select arbitrary injections.
-
-### Description measures and the counting separation
-
-`Quantitative/Description.lean` adds the third measure a complexity backend
-needs. A `DescriptionMeasure` gives every realizer a description size and, at
-each size bound and each pair of representations, a finite type of canonical
-descriptions, with the law that two realizers with the same description compute
-the same function whenever the codomain representation is *faithful*.
-Faithfulness is a parameter of the measure (injectivity, for raw string
-encodings), never a field of the representation. `RealizableLE a b d` is the set
-of functions with a realizer of description size at most `d`; against a faithful
-codomain it is covered by a finite set no larger than the number of canonical
-descriptions.
-
-`Quantitative/Counting.lean` turns the cover into the nonuniform separation: if
-every polynomial is eventually below a threshold and the description count at
-that threshold is eventually below `2 ^ |D n|`, some Boolean predicate family has
-no polynomially description-bounded realizer family
-(`exists_not_realizableLE_poly`; `exists_not_realizableLE_poly_of_card_lt` fixes
-the standard threshold `2 ^ (n / 4)`). Nothing about cost, time, or categorical
-structure enters; the growth lemmas live in
-`ToCslib/Algebra/PolynomialGrowth.lean`. The regression tests in
-`PolyFunTest/Realizability/QuantitativeDescription.lean` record the two vacuity
-canaries: the cost-free backend admits no measure against a trivial faithfulness
-predicate, and admits a trivial one, under which everything is realizable at
-size zero, against an unsatisfiable predicate. The theorem's content is therefore
-entirely the backend's description count and the faithfulness of the pinned
-boundary.
-
-### Polynomial backends and families
-
-`Quantitative/Family.lean` separates two contracts. `PolynomialTimeBackend` supplies a
-canonical polynomial `timeOf` on every realizer, an output-size envelope, and composition
-overhead, with shifted domination laws `p.eval k ≤ P.eval (n + k)`.
-`DescriptionComposition` supplies identity and subadditive composition bounds for a selected
-description measure. `PolynomialBackend` combines them for families; a time-only consumer
-needs no description measure.
-
-The canonical time law controls the second machine at hypothetical lengths produced by the
-first machine's output envelope. A per-use `PolyRealizer` alone need not bound the backend's
-chosen polynomial at those lengths. The family theorem consequently asks for uniform control
-of that polynomial and its composition overhead. This is a requirement of this certificate
-interface, not an impossibility of composing polynomially bounded functions.
-On the single-tape backend `PolynomialBackend.overhead` is zero because the two-term canonical
-time equation already includes the envelope. Its separate `HasComposition.composeOverhead`
-is a conservative allowance relative to charges at the actual intermediate value.
-
-`HasComposition` has no unit or associativity law on code. `HasExactComposition` adds the exact
-cost equation, not those laws. Likewise two associations of `FamRealizer.comp` realize the same
-function family but may choose different code and polynomial certificates. `FamRealizer.weaken`
-enlarges bounds while retaining every member; certificate equality is not a semantic law.
-
-A `FamRealizer` is one realizer per security parameter `n` with a uniform time
-bound in `n + k` (`k` the encoded input size) and a uniform description bound in
-`n` (the advice bound). The `n + k` form is the formal content of the `1^n`
-convention at this layer. Families have an identity, compose (the parameter is
-folded into the envelope's argument, so the composite is one substitution looser
-than the backend's own), and arise from `FiniteTables`, the advice primitive:
-every function out of a polynomially small finite domain with a faithful input
-representation has a realizer whose description is the size of its table. The
-single-tape backend's `EncPolyTimeFam` is this structure field for field
-(`EncPolyTimeFam.toFam`, `ofFam`), with `Backend.polynomialBackend` supplying
-the certificates and `Backend.finiteTables` the finite-table machine.
-
-### Three notions of polynomial time
-
-Three certificates in and around the library all deserve the name "polynomial
-time". They differ in what is uniform and in what the polynomial is a function
-of.
-
-| | Certificate | Uniform in | Polynomial in | Advice |
-|---|---|---|---|---|
-| (A) | `PPoly.IsPPolyBy` in `ComplexityBackends/CslibSingleTape/PPoly.lean` | nothing: one machine per parameter `n` | the parameter `n` | polynomially bounded description sizes |
-| (B) | `PolynomialProgramWitness` in `Quantitative/Resource.lean` | the input | the encoded input size and the response moduli, as a second-order polynomial | none |
-| (C) | a uniform packed certificate, VCVio's `SecurityFamily.IsOraclePPTBy` | the input and the parameter, packed with the parameter in unary | the packed input size | none |
-
-(A) is nonuniform: the certificate is a family of machines indexed by `n` with
-polynomially bounded descriptions, and its bound is a polynomial in `n` alone.
-(B) is uniform in the input: one realization, one contract on the response
-environment, and one second-order polynomial that may consult the response
-moduli. (C) is the cryptographic notion; it is in flight downstream, and
-PolyFun does not define it.
-
-`ComplexityBackends/CslibSingleTape/ProgramWitness.lean` is the bridge
-(A) ⇒ (B) at each `n`. `Witness.toPolynomialProgramWitness` turns a P/poly
-certificate into a program witness at parameter `n` whose second-order
-polynomial is the constant `runBoundCost`, under the total-answer contract
-`totalContract` and with tag-bit output recovery. The only extra hypothesis is
-that every position admits an answer, which the progress conjunct of
-`RunsWithinUnder` needs. Neither reverse direction is in the library: a witness
-at every `n` carries no description bound, and (C) needs the unary parameter
-inside the packed encoding.
-
 ## Representation Invariance And Codability
 
 `StepClass.PolyTranslatable a b` contains admissibility proofs for the identity
@@ -1108,259 +807,33 @@ scheme whose operations the word class admits, supplied as `WordPairing` and
 cslib's `PolyTimeComputable` has `id` and `comp` but no pairing or projection
 machines at all. cslib-frontier's multi-tape machines do come with pairing codecs. PolyFun does not depend
 on cslib-frontier, so instances over them belong in the nested
-[`PolyFunFrontier`](../../PolyFunFrontier/README.md) package. The `CslibSingleTape` backend supplies encoded machine families and finite-table
-constructors and uses those concrete certificates directly; it does not claim a
-complete `ofWordClass` structural instance.
+[`PolyFunFrontier`](../../PolyFunFrontier/README.md) package.
 
 `StepClass.computable` — Mathlib's `Primcodable` representations and `Computable`
 functions — is the in-repo instance that works today and exercises every mixin.
-
-## The Optional `ComplexityBackends` Library
-
-Concrete machine models live in the optional `ComplexityBackends` library, one
-self-contained subdirectory per backend, outside the generic `PolyFun` umbrella.
-The `CslibSingleTape` backend grounds the quantitative layer in cslib's
-single-tape Turing machines. Its machine half imports only cslib, Mathlib, and
-`ToCslib`:
-
-- `ComplexityBackends/CslibSingleTape/PolyTime.lean` supplies encoded single-tape
-  witnesses `EncPolyTime` with a running-time polynomial and a description size.
-- `ComplexityBackends/CslibSingleTape/BitEncoding.lean` packages injective encoding
-  families and uniform polynomial time and description bounds; its `EncPolyTimeFam`
-  is the generic `FamRealizer` over this backend.
-- `ComplexityBackends/CslibSingleTape/BasicMachines.lean` and
-  `ComplexityBackends/CslibSingleTape/Snoc.lean` build the constant, finite-table,
-  and append-bit machines behind `EncPolyTime.const`, `EncPolyTime.ofFintype`,
-  and `EncPolyTime.appendBit`.
-- `ComplexityBackends/CslibSingleTape/Counting.lean` supplies the
-  machine-theoretic half of the counting separation: canonical `d`-state tables,
-  state relabeling (`exists_tmTable_of_card_le`), determinism of runs
-  (`Outputs_unique`), and the table count at the threshold size
-  (`eventually_count_lt`).
-
-Its adapter half connects this theory to PolyFun:
-
-- `ComplexityBackends/CslibSingleTape/Description.lean` instantiates
-  `DescriptionMeasure` with the state count as description size and the tables
-  as canonical descriptions, faithfulness being injectivity of the codomain
-  encoding, and states the counting separation at the canonical bitvector and
-  optional-Boolean encodings (`Backend.exists_not_realizableLE_poly`). No uniform
-  running-time bound across input lengths is involved.
-- `ComplexityBackends/CslibSingleTape/Family.lean` supplies the canonical polynomial
-  certificates (`Backend.polynomialBackend`: certified time, envelope `1 + X + p`,
-  overhead `0`, since `timeOf_compose_le` already charges the second machine's
-  polynomial at the first machine's envelope), the finite-table primitive
-  (`Backend.finiteTables`),
-  and the round trip between `EncPolyTimeFam` and the generic families.
-
-- `ComplexityBackends/CslibSingleTape/ProgramWitness.lean` bridges the
-  nonuniform certificate to the generic program witness: at each parameter
-  `n`, `Witness.toPolynomialProgramWitness` produces a
-  `PolynomialProgramWitness` whose second-order polynomial is the constant
-  `runBoundCost`, under the total-answer contract `totalContract`. See
-  [three notions of polynomial time](#three-notions-of-polynomial-time).
-
-- `ComplexityBackends/CslibSingleTape/Adequacy.lean` proves per-step adequacy.
-  `Backend.cost_adequate` exhibits a halting run of the certified machine
-  within `Backend.quantitative.cost`; `Backend.run_length_unique` and
-  `Backend.run_length_le_cost` show that every run from the encoded input to
-  the encoded output has that one length, so the envelope can only be
-  overstated.
-
-- `ComplexityBackends/CslibSingleTape/Backend.lean` interprets `EncPolyTime` as
-  quantitative executable evidence. Its qualitative admissibility predicate is
-  unconstrained; every quantitative map still carries a concrete machine certificate.
-  Its quantitative `HasComposition` is the backend's only executable structural instance.
-  Composition is the cslib machine composite, whose `composeOverhead` evaluates the
-  second machine's polynomial at `1 + |x| + T₁(|x|)`, so composed cost is not additive
-  in the costs of the parts. Without executable product, sum, and option code, the
-  realizations `ofFn`, `seqComp`, and `wrap` do not yet apply to this backend.
-- `ComplexityBackends/CslibSingleTape/PPoly.lean` pins the input, output, position,
-  and dependent-answer encodings. `IsPPolyBy` carries initialization, combined head
-  observation, and partial-update machine families, polynomial state-length and
-  round bounds, bounded semantic implementation, and `FreeM.ProgramProgress` at
-  every reachable query (the liveness predicate in `PolyFun/PFunctor/Bound.lean`).
-  `Witness.executionWork_le_totalTime` bounds every finite execution prefix by
-  `initTime + (rounds + 1) * headTime + rounds * updateTime`, using the generic
-  trace length and additive cost lemmas in `Quantitative.lean`.
-- `ComplexityBackends/CslibSingleTape/Nontriviality.lean` extracts, from a pure
-  Boolean certificate, one composed machine per parameter (initialization
-  followed by decoded observation) whose state count is polynomially bounded, and
-  applies the counting separation.
-
-The work charge is each machine witness's certified time envelope. It excludes
-external answer computation and does not count the exact steps of a linked
-whole-program machine. No equivalence with the circuit characterization of
-P/poly is asserted. Encodings are fixed by the caller; arbitrary changes of
-encoding have no automatic complexity-preservation theorem. Precomposition and
-result mapping require supplied code families.
-
-The ordinary-import examples in
-`PolyFunTest/ComplexityBackends/CslibSingleTape/PPoly.lean` cover pure returns,
-real Boolean queries, distinct answers, mismatched update tags, nontrivial
-input/result maps, and rejection of an empty-answer query.
-`PolyFunTest/ComplexityBackends/CslibSingleTape/Basic.lean` consumes the machine
-substrate independently of PolyFun, and
-`PolyFunTest/ComplexityBackends/CslibSingleTape/Description.lean` holds the
-adversarial canaries described below. `PolyFunTest/ModuleAPI/Realizability.lean`
-and `PolyFunTest/ModuleAPI/ComplexityBackends.lean` reach both layers through
-ordinary imports. The generated `PolyFun` umbrella imports no backend, and
-`scripts/check-modules.sh` rejects any such import.
-
-## What A Certificate Cannot Fake
-
-### Interpretation obligations
-
-The generic certificate validates its selected mathematical contract. Its complexity
-interpretation additionally depends on the concrete backend and encoding: a `Realizer`
-indexed by a semantic function supplies executable computation only when the backend proves
-that connection. Likewise a backend charge may be an upper envelope rather than an actual
-step count. The single-tape adequacy theorem establishes that distinction explicitly.
-
-Representation faithfulness prevents identifying distinct outputs, but does not certify
-efficient encoding or exclude cached answers. Canonical constructors or executable
-translation certificates are required when interpreting a boundary in a conventional model.
-The raw backend product encoding is concatenation; variable-width operands need a justified
-split point or a self-delimiting codec before operational product closure can be asserted.
-
-Uniform time and description bounds on a family do not select one machine for all parameters.
-A packed witness instead has one realization on a parameter-containing input. A bridge must
-state which encoding it retains, whether it bounds reachable or all states, and whether its
-conclusion is a function family, a program witness, or a concrete machine execution.
-
-### Adversarial boundaries
-
-The quantitative layer is only as honest as the facts that pin it. What a
-dishonest prover cannot do, and where the definitions leave the burden with the
-caller:
-
-- **Understate cost.** `Backend.quantitative.cost` is the certified polynomial at
-  the encoded input length. `Backend.cost_adequate` exhibits a halting run of
-  the underlying machine within that bound, and `Backend.run_length_le_cost`
-  shows that every run reaching the encoded output stays within it; a prover
-  can only overstate.
-- **Certify a hard family.** `exists_not_isPPolyBy_pure` exhibits a family with
-  no witness at the pinned coin boundary, and the counting separation behind it
-  is generic in the description measure.
-- **Smuggle advice.** Description sizes are polynomially bounded by
-  `EncPolyTimeFam.size_le`, finite tables cost one state per encoded input bit,
-  and the description size is a projection of the witness, never chosen.
-- **Terminate vacuously.** `RunsWithinUnder` carries a progress conjunct, and
-  `rounds` is enforced through `ImplementsWithin`.
-- **Move a certificate.** `recode` and `copy` preserve size and time.
-- **Install a bogus measure.** A description measure with size zero exists only
-  under an unsatisfiable faithfulness predicate, and the separation demands
-  faithfulness at every boundary it separates.
-
-Left to the pinned boundary, and exercised by the canaries in
-`PolyFunTest/ComplexityBackends/CslibSingleTape/Description.lean`:
-
-- `EncPolyTime` is trivially inhabited against a non-injective codomain encoding
-  (the erasing machine), so faithfulness is always a hypothesis.
-- An injective, polynomially wide `BitEncFam` may still cache the function in its
-  encoding; only the canonical constructors are trustworthy, and a boundary is a
-  parameter assembled from them, never an existential.
-- The qualitative class `Hom := True` admits every function; the quantitative
-  layer is load-bearing.
-
-Still open: a whole-program linking theorem (below), completeness relative to a
-standard model (reductions may be uncertifiable, never unsound), and the
-`Type 0` pin of the single-tape description measure.
-
-## Transporting resource certificates
-
-[`QueryPolynomial.lean`](../../PolyFun/Realizability/Quantitative/QueryPolynomial.lean)
-turns polynomial upper bounds on every response modulus into ordinary polynomials for query
-counts and local work. `exists_natPolynomial_traceLength` and
-`exists_natPolynomial_executionWork` apply to every conforming finite prefix. Nested oracle
-applications become polynomial composition through `SecondOrderPolynomial.toNatPolynomial`;
-the actual response modulus need not itself be monotone for this conversion. On first-order
-syntax the substitution inverts `FirstOrderPolynomial.ofNatPolynomial`
-(`FirstOrderPolynomial.toNatPolynomial_ofNatPolynomial`).
-
-[`Recost.lean`](../../PolyFun/Realizability/Quantitative/Recost.lean) changes local work
-charges while retaining the computation, codes and representations. Trace transport preserves
-allowed responses, visible queries, traffic and peak sizes. `runsWithinUnder_recost` requires
-a pointwise decrease of local charges. With arbitrary new charges, even an immediate return
-can lose its old work bound: initialization and terminal readout are both charged. The
-recosted backend keeps the original structural code, so `seqComp_recost` recosts a composite
-part by part. Its composition instance can only charge a composite's own new cost as overhead,
-since nothing relates arbitrary new charges to each other. A pointwise decrease of charges is a
-simulation (`SimulatedBy.ofRecostLE`), which transports `PolyRealizer`s; run bounds transport
-through `runsWithinUnder_recost`.
-
-[`Simulation.lean`](../../PolyFun/Realizability/Quantitative/Simulation.lean) defines
-`Q₁.SimulatedBy Q₂ str`: every `Q₁` code translates to `Q₂` code with the same semantic
-function, so `Q₂` simulates `Q₁`. Simulations have an identity and compose
-(`SimulatedBy.id`, `SimulatedBy.comp`). Size comparisons in both directions allow each
-`PolyRealizer` to be bounded in its target input size; the lower comparison is what forbids a
-target that erases sizes (`PolyFunTest/ModuleAPI/ResourceTransport.lean` checks that the size-free
-`zero` model cannot simulate `metered`). The cost polynomial may depend on the source code,
-including its tape count. This does not by itself transport a uniform family.
-[`FamilySimulation.lean`](../../PolyFun/Realizability/Quantitative/FamilySimulation.lean)
-requires additional uniform description and canonical-time comparisons. Its time comparison
-permits polynomial dependence on source description size and controls the selected target
-envelope at every length, beyond just the lengths of actual inputs. `FamilyBound.famRealizer`
-uses only the code translation and the lower size polynomial: these two comparisons, not the
-per-code laws, carry the family bound.
-
-[`Reference.lean`](../../PolyFun/Realizability/Quantitative/Reference.lean) supplies the shared
-`metered` and `zero` arithmetic models. `toMetered` preserves any backend's charges and sizes.
-These models impose no computability restriction and serve to test accounting laws.
-
-## Uniform pure families
-
-[`CslibSingleTape/Uniform.lean`](../../ComplexityBackends/CslibSingleTape/Uniform.lean)
-fixes packed bitvector inputs with a unary parameter and separator, and similarly tagged Boolean
-outputs. `UniformPureWitness` contains one machine and fixed initialization/readout codes for
-all parameters. `ofProgramWitness` extracts those codes from a packed pure program certificate
-at that boundary. `toFam` gives a family with one time polynomial and constant description size.
-At an injective position encoding, finite-description counting proves that some Boolean family
-has no such uniform witness.
-
-This bridge is for immediate returns. It does not convert arbitrary interactive witnesses into
-P/poly. Unary framing is substantive: an output containing `n` unary bits has no polynomial
-length bound in the binary parameter length `Nat.size n`, an arithmetic fact recorded as
-`binary_no_envelope` in `PolyFunTest/ComplexityBackends/CslibSingleTape/Uniform.lean`.
-
-No `UniformPureWitness` is constructed in the library. The single-tape machines it provides
-(identity, constants, finite tables and bit appending) cannot move the unary prefix behind the
-output tag, so the uniform notion is shown non-universal but not yet inhabited.
 
 ## Known Gaps
 
 The operational dispatcher in `PFunctor/Free/HandlerMachine.lean` has executable phases,
 resumable finite prefixes and a completion bound derived from caller and handler query bounds.
-It counts administrative transitions explicitly. It is not a quantitative realizer: backend
-code for the host operations, bounded administrative normalization, encoded state sizes and
-actual work costs still require executable certificates. In particular, a syntactic query bound
-alone does not establish strict PPT.
+It counts administrative transitions explicitly. It is not a polynomial run: admissibility of the
+host operations, a bound on the administrative steps and bounds on the encoded state still need
+proofs. In particular, a syntactic query bound alone does not establish strict PPT.
 
-- **Handler substitution charges the adversary's readout twice.** The product transition of
-  `QuantitativeRealization.wrapState` recomputes the adversary's readout to learn which query is
-  pending, so `ExecutionCost.handled` doubles the adversary's work. Removing the factor needs
-  either a decoder recovering the outer query from the forwarded one or a cached readout in the
-  product state; neither is part of the current lens code.
 - **Query bounds do not charge pure computation.** `FreeM.IsRollBound` holds of every `pure`
   leaf, so `pure (f x)` meets every budget whatever Lean function `f` is. A program with no
   queries can therefore solve any search problem posed in its input, by brute force when the
   answers are finitely enumerable and checkable. A class bounded only by queries carries
   information-theoretic hardness of an instance behind the interface, not computational hardness
   of a problem posed in the input.
-- **`queries ≤ work` needs positive costs.** Each visible query adds one query and the costs of
-  that step's head and update codes to an execution's `ExecutionCost`. The inequality therefore
-  holds only for a backend whose codes cost at least one; the cost-free test fixtures run any
-  number of queries in zero work.
-- **No whole-program machine-adequacy theorem for the `CslibSingleTape` backend or the
-  quantitative layer.** At `StepClass.multiTapePolyTime`, `PolyRun.isPPTOn` and
-  `PolyRun.isOraclePPTOn` in PolyFunFrontier are whole-program adequacy theorems
-  ([Polynomial Runs](#polynomial-runs)). The `CslibSingleTape` backend
-  certifies the local step maps with cslib machines and bounds their additive
-  time envelopes. `Backend.cost_adequate` is the per-step half: each certified
-  step map has an actual halting run within its envelope, and by determinism
-  every run reaching the encoded output has that length. A compiler and linking theorem for the
-  complete interactive machine, in the sense of the reactive polynomial runtime
-  of `HUM13`, and a circuit characterization remain separate obligations.
+- **A polynomial run states no running time.** It bounds rounds and space and asks for admissible
+  steps. `PolyRun.isPPTOn` in PolyFunFrontier gives a machine with some polynomial clock, not an
+  explicit one. For an explicit count, bound a charge of the program
+  ([cost guide](cost.md)).
+- **Polynomial runs concern programs that return.** A polynomial runtime for reactive machines, in
+  the sense of `HUM13`, is not defined.
+- **No nonuniform notion.** A family of machines, one for each parameter, with polynomially bounded
+  descriptions has no definition here for interactive programs.
 - **Open-process closure is a certificate obligation.**
   `OpenProcess.IsRealizabilityClosed` consists of four first-order lens
   admissibility certificates at the pinned boundary family
@@ -1393,7 +866,7 @@ alone does not establish strict PPT.
   `OpenProcess.StructuralPFunctor` positions are (lifts of) `Σ tree : TypeTree,
   Decoration Γ tree`, and `TypeTree.node` quantifies over a whole type
   universe, so no `Fintype` or `Primcodable` representation of the full pinned
-  `StructuralBoundary` exists. Honest quantitative UC instances therefore need
+  `StructuralBoundary` exists. Honest polynomial-time UC instances therefore need
   codable *sub-interface* boundaries — a lens onto a countable interface plus
   `mapAdmissible` transport — which requires a
   concrete interface and admissibility proof from the consumer.
@@ -1423,7 +896,7 @@ alone does not establish strict PPT.
 ## References
 
 See [`REFERENCES.md`](../../REFERENCES.md) — `AM74`, `AMMS13`, `PR89`, `Uus15`,
-`PM15`, `Blum67`, `FKL22`, `DH11`, `Cob65`, `HUM13`, `GHP09` for the realizability notion, and
+`PM15`, `Blum67`, `HUM13`, `GHP09` for the realizability notion, and
 `Coc93`, `CLW93`, `Wal91`, `CF92`, `CDGH12`, `CH08`, `Clo99` for the
 distributive-category and function-algebra vocabulary; plus `NS24`, `LS25`, and
 `Abe26`.
@@ -1437,21 +910,3 @@ fixed technical term (Weihrauch 1985), where "admissible" qualifies the
 representation rather than the function class. This layer uses "admissible" in the
 sense of Petcher–Morrisett's FCF admissibility predicate — a property of a
 function, relative to chosen representations.
-
-`PureResourceCertificate.eval_polynomial` exposes the derived pure-program resource bound
-through the component code's public work and size polynomials. Consumers can inspect exact
-specializations without unfolding the resource implementation across package boundaries.
-
-### Bounded iteration
-
-`PolyFun/Realizability/Quantitative/Iteration.lean` gives a uniform `IterationCode` taking an
-encoded count and state. Its backend comparison charges each actual step code at the reached
-state, plus explicit loop administration. `PolynomialBounds` separately bounds the iteration
-count and initial-state size in the encoded input, and supplies a uniform additive growth bound.
-These premises derive a polynomial state envelope and count-times-step-work bound for the same
-code. A polynomial one-step time bound alone does not control repeated state growth.
-
-This is a certificate constructor, not an instance asserting that every backend can implement
-loops. A concrete backend must supply the iterator code and prove its local cost decomposition.
-The arithmetic regression fixture checks changing per-step costs, zero-iteration setup, and the
-rejection of unbounded doubling or a count erased from the input representation.

@@ -10,13 +10,12 @@ it provides, rather than importing the whole project while developing a module.
 |---|---|---|
 | `PolyFun` | Generic polynomial, interaction, logic, and realizability library, with measure interpretations of its constructions | Default `lake build`; `import PolyFun` or a specific module |
 | `ToCslib` | Upstream staging: free-monad and loop laws, order bridge, omega-CPO fixed points, finite case compilation, `Fin`-indexed monadic sequencing, bitvector, polynomial, measure and kernel lemmas, polynomial bounds of natural-valued functions | `lake build ToCslib`; specific `ToCslib.*` imports |
-| `ComplexityBackends` | Optional concrete complexity backends, one subdirectory per machine model | `lake build ComplexityBackends`; `import ComplexityBackends` or a specific `ComplexityBackends.CslibSingleTape.*` module |
 | `PolyFunExamples` | Checked tutorials, the Parliament application, and typed console forms and checked filesystem operations (`Examples/IO/`) under `Examples/` | `lake build PolyFunExamples`; `import Examples.Tutorials.Requests` |
 | `PolyFunTest` | Regression tests, adversarial cases, and ordinary-import consumers | `lake test` |
 | `PolyFunFrontier` (nested package) | The parts of PolyFun that need cslib-frontier, at the paths they would have in PolyFun; see [its README](../../PolyFunFrontier/README.md) | `cd PolyFunFrontier && lake build PolyFunFrontier`; never imported by the libraries above |
 
-`PolyFun.lean`, `ToCslib.lean`, and `ComplexityBackends.lean` are generated import
-indexes. The optional backends and examples are outside the `PolyFun` umbrella.
+`PolyFun.lean` and `ToCslib.lean` are generated import
+indexes. The optional examples are outside the `PolyFun` umbrella.
 `PolyFunTest` can consume examples, but production never depends on examples or tests.
 
 `PolyFunExamples` combines tutorial globs with the generated `Examples.Parliament`
@@ -72,9 +71,8 @@ Example and test imports never flow back into production.
 | Expectations and expected charges | [Expectation algebras of free programs](../../PolyFun/PFunctor/Free/Measure/Expectation.lean), [their weakest-precondition readings](../../PolyFun/PFunctor/Free/Measure/WP.lean), [integration through the fold](../../PolyFun/PFunctor/Free/Measure/Lintegral.lean), [expectation algebras of monads](../../PolyFun/Control/Monad/Measure/Expectation.lean), [expected charges](../../PolyFun/PFunctor/Free/Measure/ExpectedCharge.lean), [stateful expected charges](../../PolyFun/PFunctor/Free/Measure/StatefulExpectedCharge.lean), [weakest preconditions through stateful handlers](../../PolyFun/PFunctor/Free/WP/Upstream.lean), [a lazily sampled random oracle](../../Examples/Tutorials/LazyRandomOracle.lean), [finite expected-cost simplification](../../PolyFun/PFunctor/Free/Measure/FiniteKernel.lean), [expected charges of resumptions](../../PolyFun/PFunctor/Resumption/Measure/ExpectedCharge.lean), [stateful retry bounds](../../PolyFun/PFunctor/Resumption/Measure/Retry.lean) | [Probability](../guides/probability.md), [program logic](../guides/program-logic.md#expectation-readings-of-free-programs), [interaction cost](../guides/cost.md) |
 | Uniform measures and uniform draws | [Uniform measures](../../ToCslib/Probability/UniformOn.lean), [uniform draws](../../PolyFun/Control/Monad/Measure/Uniform.lean), [uniform answers](../../PolyFun/PFunctor/Free/Measure/Uniform.lean), [mass functions](../../ToCslib/Probability/UniformOn/PMF.lean) | [Probability](../guides/probability.md) |
 | Product measures and scoped terms over random tapes | [Guessing one coordinate of a product](../../ToCslib/MeasureTheory/Integral/Marginal.lean), [scoped terms over random tapes](../../PolyFun/IPFunctor/Scoped/Measure.lean) | [Probability](../guides/probability.md) |
-| Admissible implementations and resources | [Realizability](../../PolyFun/Realizability/Basic.lean), [polynomial runs](../../PolyFun/Realizability/PolyRun.lean), [polynomial-run combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [allowed runs along machine constructions](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean), [runs as iterations of one step](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [loop machines](../../PolyFun/PFunctor/Dynamical/DynComputation/Loop.lean), [polynomial loops](../../PolyFun/Realizability/Loop.lean), [folds and searches over lists](../../PolyFun/Realizability/Loop/List.lean), [counted iteration](../../PolyFun/Realizability/Loop/Iterate.lean), [derivations with silent calls](../../PolyFun/Realizability/Silent.lean), [substitution of programs for requests](../../PolyFun/Realizability/Substitute.lean), [quantitative certificates](../../PolyFun/Realizability/Quantitative.lean), [description measures](../../PolyFun/Realizability/Quantitative/Description.lean) | [Realizability](../guides/realizability.md) |
-| Strength, the strong bind, and structural cost laws | [Strength](../../PolyFun/Realizability/Quantitative/Strength.lean), [cost laws](../../PolyFun/Realizability/Quantitative/CostLaws.lean), [carries](../../PolyFun/Realizability/Quantitative/Carry.lean) | [Realizability](../guides/realizability.md#strength-and-the-strong-bind) |
-| Stateful handler substitution | [Handler costs](../../PolyFun/Realizability/Quantitative/Handler.lean), [product machine](../../PolyFun/PFunctor/Dynamical/DynComputation/WrapState.lean) | [Realizability](../guides/realizability.md#stateful-handler-substitution) |
+| Admissible implementations and resources | [Realizability](../../PolyFun/Realizability/Basic.lean), [polynomial runs](../../PolyFun/Realizability/PolyRun.lean), [polynomial-run combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [allowed runs along machine constructions](../../PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean), [runs as iterations of one step](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [loop machines](../../PolyFun/PFunctor/Dynamical/DynComputation/Loop.lean), [polynomial loops](../../PolyFun/Realizability/Loop.lean), [folds and searches over lists](../../PolyFun/Realizability/Loop/List.lean), [counted iteration](../../PolyFun/Realizability/Loop/Iterate.lean), [derivations with silent calls](../../PolyFun/Realizability/Silent.lean), [substitution of programs for requests](../../PolyFun/Realizability/Substitute.lean) | [Realizability](../guides/realizability.md) |
+| Stateful handler substitution | [Stateful lenses](../../PolyFun/PFunctor/Handler/StateLens.lean), [product machine](../../PolyFun/PFunctor/Dynamical/DynComputation/WrapState.lean) | [Execution](../guides/execution.md) |
 | API conventions checked by environment linters | [Handler application lemmas](../../PolyFun/Lint/HandlerApply.lean) | [Lint policy](../development/linting.md) |
 
 `Control/` also holds reusable monad, comonad, coalgebra, and LTS infrastructure: ordered,
@@ -89,16 +87,7 @@ to `StepClass` and proves admissibility by induction on the term.
 `Control/Transition` and `ITree/Transition` connect deterministic execution to
 resumable machines. Their frontend obligations are in the [interop guide](../guides/interop.md).
 `Logic/` holds small logic helpers and the `kernel_rfl` tactic, which leaves a definitional
-equation to the kernel. `Complexity/` supplies resource-bound syntax;
-concrete machine complexity lives in the optional `ComplexityBackends` library.
-
-The quantitative realizability layer separates code-local certificates from run bounds.
-`Quantitative/QueryPolynomial.lean` uses `Complexity/SecondOrderPolynomial/NatPolynomial.lean`
-to specialize response-relative bounds. `Quantitative/Recost.lean` transports traces when
-charges change; `Simulation.lean` and `FamilySimulation.lean` handle backend changes with
-explicit size, time and description comparisons. `Reference.lean` contains unrestricted
-arithmetic models. The concrete unary pure-family bridge lives in
-`ComplexityBackends/CslibSingleTape/Uniform.lean`, outside the generic umbrella.
+equation to the kernel.
 
 Indexed command substitution lives in
 [`IPFunctor/Free/Substitution.lean`](../../PolyFun/IPFunctor/Free/Substitution.lean).
@@ -140,8 +129,6 @@ flowchart TD
   D --> R[Realizability]
   R --> OR[Open.Realizability]
   OP --> OR
-  R --> AD[ComplexityBackends]
-  T -.-> AD
   I --> SF[Algebraic folds and scoped syntax]
   SF --> R
   SF --> EX[Optional examples]
@@ -151,15 +138,8 @@ flowchart TD
   EX --> TEST[Regression and consumer tests]
 ```
 
-PolyFun imports the `ToCslib` modules it needs explicitly. `ComplexityBackends`
-hosts one self-contained subdirectory per backend (`CslibSingleTape/` grounds
-encoded polynomial-time families, machine constructions, and a counting
-separation in cslib's single-tape machines, then certifies PolyFun step maps,
-bridges its P/poly certificates to per-parameter program witnesses, and proves
-per-step cost adequacy); a new backend is a sibling subdirectory, never a
-module inside `PolyFun/`.
-`ToCslib` never imports PolyFun or a backend, and PolyFun never imports a
-backend; `scripts/check-modules.sh` enforces both.
+PolyFun imports the `ToCslib` modules it needs explicitly, and `ToCslib` never imports PolyFun
+(`scripts/check-modules.sh`).
 
 `PolyFunFrontier/` is a separate Lake package on cslib-frontier's toolchain and pins. It requires
 PolyFun by path and cslib-frontier by commit. It holds what needs cslib-frontier, and a module moves
@@ -195,8 +175,7 @@ re-exports `Cslib.Foundations.Data.PFunctor.Basic`,
 `ToCslib.Data.PFunctor.Free.Basic` re-exports
 `Cslib.Foundations.Data.PFunctor.Free.Fold`, and `PolyFun.PFunctor.Free.Basic`
 re-exports `Cslib.Foundations.Data.PFunctor.Free.W`. `import Cslib` therefore
-elaborates together with `import PolyFun`, `import ToCslib` and
-`import ComplexityBackends`;
+elaborates together with `import PolyFun` and `import ToCslib`;
 [`CslibCoImport.lean`](../../PolyFunTest/ModuleAPI/CslibCoImport.lean) imports
 each owning module together with the modules that build on it.
 

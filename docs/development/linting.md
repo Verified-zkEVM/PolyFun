@@ -4,9 +4,9 @@
 
 ```bash
 lake exe cache get
-lake build PolyFun ToCslib ComplexityBackends PolyFunExamples PolyFunTest --wfail
+lake build PolyFun ToCslib PolyFunExamples PolyFunTest --wfail
 lake exe runLinter --trace PolyFun   # once for each root in lintDriverArgs
-lake exe lint-style PolyFun ToCslib ComplexityBackends \
+lake exe lint-style PolyFun ToCslib \
   Examples.Tutorials.Requests Examples.Tutorials.Machines Examples.Tutorials.IndexedPrograms \
   Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
   Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
@@ -25,7 +25,7 @@ The convenience command `./scripts/validate.sh --lint --test --axioms` runs
 production and tutorial builds with warnings fatal, environment and text-style
 linting, the test library, and the integrity/axiom checks.
 
-`PolyFun`, `ToCslib`, and `ComplexityBackends` are separate production roots. All must be named in
+`PolyFun` and `ToCslib` are separate production roots. Both must be named in
 environment linting and standalone text linting. `PolyFunExamples` is the
 additional tutorial library; its individual modules appear in `lintDriverArgs`
 because it has no umbrella. The default target is only
@@ -48,7 +48,7 @@ The checks serve different purposes:
   run.
 - `lake exe lint-style` over the roots above uses Mathlib's source-text checks,
   including Unicode. Build-time checks do not cover every text-style rule.
-- `lake shake --keep-implied --keep-prefix --keep-public PolyFun ToCslib ComplexityBackends`
+- `lake shake --keep-implied --keep-prefix --keep-public PolyFun ToCslib`
   lists imports that contribute nothing to their module.
   - `--keep-public` keeps public imports, which importing modules may rely on.
   - `--keep-implied` keeps an import that another import already implies.

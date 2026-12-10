@@ -23,7 +23,7 @@ meaning of a word in a different context:
 | Term | Technical use | Clarify when necessary |
 |---|---|---|
 | answer, response | A direction of a polynomial interface, given for a request | Use one of the two words in a passage. "Answer" is also a verb for a handler: "the handler answers the request". |
-| backend | A concrete complexity model in `ComplexityBackends`, or the model behind a quantitative realization | Write "complexity backend" or name the machine model. Do not use the word for a Lean compiler backend without a qualifier. |
+| backend | A machine model that a step class is instantiated with | Name the machine model. Do not use the word for a Lean compiler backend without a qualifier. |
 | bound | A numeric or order constraint, as a noun | As a technical verb, state the quantity that it bounds. "Bounded run" means a run with fuel or a budget. |
 | budget, fuel, charge | A query budget, a recursion limit for a run, and the cost assigned to a step | Keep the three words distinct. Name the declaration when the passage depends on it. |
 | expose | A machine exposes its current request, or `@[expose]` makes a Lean definition body public | Write "the `@[expose]` attribute" for the Lean meaning when both meanings occur. |
@@ -58,7 +58,7 @@ Introduce a longer or unfamiliar term before you use an abbreviation:
 | Interaction | type tree, decoration, role, party, strategy, sequential composition, parallel composition, open process, context |
 | Program logic | weakest precondition, support, ordered algebra, partial correctness, monad morphism |
 | Realizability | represented type, step class, admissible function, boundary, encoding, realization, resource certificate |
-| Complexity backends | complexity backend, machine model, single-tape machine, time bound, query bound, work bound |
+| Complexity | step class, polynomial run, machine model, time bound, query bound, charge bound |
 | Lean | declaration, theorem, lemma, hypothesis, docstring, namespace, typeclass, instance, module, `public section`, transparency, axiom |
 | Repository tools | branch, commit, pull request, build, linter, axiom sweep, umbrella module, consumer package, validation, CI |
 

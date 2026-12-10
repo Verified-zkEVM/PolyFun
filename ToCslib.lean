@@ -7,6 +7,7 @@ Authors: Devon Tuma, Quang Dao
 module
 
 public import ToCslib.Algebra.PolynomialGrowth
+public import ToCslib.Computability.Machines.Turing.SingleTape.Deterministic
 public import ToCslib.Control.ForIn
 public import ToCslib.Control.Loop.Array
 public import ToCslib.Control.Loop.Attr
@@ -62,9 +63,8 @@ lemmas in cslib's simp normal form, transport of loop combinators along monad mo
 least fixed points, admissible predicates, and discrete, lifted, and disjoint-sum carriers over
 Mathlib's omega-complete partial orders, finite prefix recursion, direct compilation of
 `Fin.cases`, monadic sequencing of `Fin`-indexed families, single-bit overwrites on bitvectors,
-polynomial growth against `2 ^ n`, and,
+polynomial growth against `2 ^ n`, uniqueness of the output of a single-tape Turing machine, and,
 under `MeasureTheory` and `Probability`, measure and kernel lemmas in paths that mirror Mathlib's.
-It imports core, cslib, and Mathlib only — never `PolyFun`, a concrete complexity backend, or any
-downstream oracle or cryptographic semantics. `PolyFun` imports the modules it needs explicitly;
-`ComplexityBackends` may do the same.
+It imports core, cslib, and Mathlib only — never `PolyFun` or any downstream oracle or cryptographic
+semantics. `PolyFun` imports the modules it needs explicitly.
 -/

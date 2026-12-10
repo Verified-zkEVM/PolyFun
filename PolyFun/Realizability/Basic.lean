@@ -29,8 +29,9 @@ Instantiating `C` recovers a spectrum of concrete notions from one definition:
 the trivial class gives back plain implementability, a finiteness class gives
 finite-state realizability, a computability class gives machines with computable
 transitions, and resource-constrained classes restrict the local transition maps.
-A polynomial-time adversary model additionally needs quantitative run bounds,
-fixed encodings, and backend adequacy supplied by a concrete interpretation.
+A polynomial-time adversary model additionally needs bounds on the rounds and the space of a run
+(`PFunctor.DynSystem.DynComputation.PolyRun`), fixed encodings, and a theorem that relates `C` to a
+machine model.
 
 ## Main definitions
 
