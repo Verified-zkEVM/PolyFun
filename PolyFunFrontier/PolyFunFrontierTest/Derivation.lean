@@ -8,6 +8,7 @@ module
 
 public import PolyFunFrontierTest.Adequacy
 public import PolyFunFrontierTest.Loop
+import CslibFrontier.Tactic.PPT
 
 /-!
 # Derivations that follow the program
@@ -28,6 +29,12 @@ domain that `bindWith` asks for, which it unifies with. `IsPolyRealizableOn.isPP
 `IsPPTOn` of `source` handled by the handler. The example fails if the rules stop unifying with the
 binds and calls of a program written in `do` notation, or if a rule comes to need a machine, an
 encoding of the signature or a size bound.
+
+The program `source` only binds and makes calls, so it also needs no derivation. Unfolding the
+handler's fold (`FreeM.liftM_bind`, `FreeM.liftM_lift'`, `FreeM.liftM_pure`) and the handler's
+equations (`runRequest`, the `change` step) leaves a program over the chooser, a fair bit and the
+guesser, which cslib-frontier's `ppt` certifies from the two procedures' certificates. That example
+fails if the unfolding stops reaching a plain program or `ppt` stops certifying it.
 
 The program `search` walks a list of words and returns the first word at which the guesser answers
 true. It is `List.findSomeM?` with a step that makes one call and no call between iterations.
@@ -142,6 +149,15 @@ theorem source_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
   -- Compare the guess with the coin.
   exact isPolyRealizableOn_ofFn (((ComputableInPolyTime.fst _ _).comp
     (ComputableInPolyTime.snd _ _)).beq (ComputableInPolyTime.fst _ _))
+
+/-- The same statement with no derivation: unfold the handler's fold and `runRequest`, then
+`ppt`. -/
+example (hchooser : IsPPTOn encBits encBits chooser) (hguesser : IsPPTOn encBits encBool guesser) :
+    IsPPTOn encBits encBool fun word => (source word).liftM (runRequest chooser guesser) := by
+  simp only [source, FreeM.liftM_bind, FreeM.liftM_lift', FreeM.liftM_pure]
+  change IsPPTOn encBits encBool fun word => chooser word >>= fun chosen =>
+    ProbComp.uniform Bool >>= fun bit => guesser chosen >>= fun guess => pure (bit == guess)
+  ppt
 
 /-! ## A search with no calls between iterations -/
 
