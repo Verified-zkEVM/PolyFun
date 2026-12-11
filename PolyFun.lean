@@ -1,7 +1,5 @@
 module
 
-public import PolyFun.Complexity.SecondOrderPolynomial
-public import PolyFun.Complexity.SecondOrderPolynomial.NatPolynomial
 public import PolyFun.Control.Bisimulation
 public import PolyFun.Control.Coalgebra
 public import PolyFun.Control.Coalgebra.Category
@@ -554,27 +552,6 @@ public import PolyFun.Realizability.Loop.List
 public import PolyFun.Realizability.Machine
 public import PolyFun.Realizability.PolyRun
 public import PolyFun.Realizability.PolyRunClosure
-public import PolyFun.Realizability.Quantitative
-public import PolyFun.Realizability.Quantitative.BoundedClosure
-public import PolyFun.Realizability.Quantitative.Carry
-public import PolyFun.Realizability.Quantitative.Closure
-public import PolyFun.Realizability.Quantitative.CostLaws
-public import PolyFun.Realizability.Quantitative.Counting
-public import PolyFun.Realizability.Quantitative.Description
-public import PolyFun.Realizability.Quantitative.Family
-public import PolyFun.Realizability.Quantitative.FamilySimulation
-public import PolyFun.Realizability.Quantitative.Handler
-public import PolyFun.Realizability.Quantitative.Iteration
-public import PolyFun.Realizability.Quantitative.Polynomial
-public import PolyFun.Realizability.Quantitative.Prefix
-public import PolyFun.Realizability.Quantitative.QueryPolynomial
-public import PolyFun.Realizability.Quantitative.Recost
-public import PolyFun.Realizability.Quantitative.Reference
-public import PolyFun.Realizability.Quantitative.Resource
-public import PolyFun.Realizability.Quantitative.Simulation
-public import PolyFun.Realizability.Quantitative.Strength
-public import PolyFun.Realizability.Quantitative.TraceCost
-public import PolyFun.Realizability.Quantitative.WordClass
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
 public import PolyFun.Realizability.Silent
