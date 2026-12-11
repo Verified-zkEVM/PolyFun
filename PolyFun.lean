@@ -111,6 +111,7 @@ public import PolyFun.IPFunctor.Scoped.CostD.Cost
 public import PolyFun.IPFunctor.Scoped.CostD.Erasure
 public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
 public import PolyFun.IPFunctor.Scoped.CostD.LeafBound
+public import PolyFun.IPFunctor.Scoped.CostD.Link
 public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.IPFunctor.Scoped.CostD.Syntax
