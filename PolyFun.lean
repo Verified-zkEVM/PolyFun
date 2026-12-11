@@ -1,5 +1,8 @@
 module
 
+public import PolyFun.Complexity.CostGrading.Basic
+public import PolyFun.Complexity.CostGrading.Double
+public import PolyFun.Complexity.CostGrading.SizeGrade
 public import PolyFun.Complexity.SecondOrderPolynomial
 public import PolyFun.Complexity.SecondOrderPolynomial.NatPolynomial
 public import PolyFun.Control.Bisimulation
