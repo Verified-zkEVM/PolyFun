@@ -1,5 +1,6 @@
 module
 
+public import PolyFunFrontier.IPFunctor.Scoped.CostD.Realization
 public import PolyFunFrontier.IPFunctor.Scoped.PolyTime
 public import PolyFunFrontier.PFunctor.Free.Cost.QueryCount
 public import PolyFunFrontier.PFunctor.Free.DecisionTree

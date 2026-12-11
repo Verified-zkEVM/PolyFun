@@ -41,7 +41,9 @@ presentation. `PolyRun.handledCall` is the `PolyRun.call` of one request of a fi
 a polynomial-time payload map and a polynomial-time map on the input and the typed answer, and
 supplies the tag test and the bound on results itself, on every domain of inputs.
 `isPolyRealizableOn_handledCall` and `isPolyRealizableWithSilentOn_handledCall` are the same call as
-steps of a derivation.
+steps of a derivation. A call rule over `P + y`, such as `isPolyRealizableWithSilentOn_call`, takes
+an answer map that reads the answer indices of `P + y`. `SigmaAccess.exists_answer_silent` gives
+one for each kind at the silent encoding.
 
 ## Main definitions
 
@@ -64,6 +66,8 @@ steps of a derivation.
 * `PFunctor.DynSystem.DynComputation.isPolyRealizableOn_handledCall`,
   `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_handledCall`: the call as a step
   of a derivation.
+* `PFunctor.DynSystem.DynComputation.SigmaAccess.exists_answer_silent`: a polynomial-time answer
+  map of a call of a fixed kind on the answer indices of `P + y`.
 
 ## Implementation notes
 
@@ -353,5 +357,48 @@ theorem isPolyRealizableWithSilentOn_handledCall :
   (isPolyRealizableOn_handledCall access t hpayload hg).withSilent access.position
 
 end HandledCall
+
+/-! ## The answer of a call over `P + y` -/
+
+section SilentAnswer
+
+variable {P : PFunctor.{0, 0}} {e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P}
+  {encPayload : ∀ t, Payload t ↪ List Bool} {encAnswer : ∀ t, Answer t ↪ List Bool}
+  {handler : Handler ProbComp P} {pos : P.A ↪ List Bool} {idx : P.Idx ↪ List Bool}
+
+/-- An answer map of a call of kind `t` on the answer indices of `P + y`, in the form that
+`isPolyRealizableWithSilentOn_call` takes. It runs in polynomial time on a payload paired with an
+index at the silent encoding. Paired with the payload `x` and an answer index of the request of
+kind `t` at `x`, it returns the answer of that index, read as an answer of kind `t`. -/
+theorem SigmaAccess.exists_answer_silent
+    (access : SigmaAccess e encPayload encAnswer handler pos idx) (t : Kind) :
+    ∃ answer : Payload t × (P + y.{0, 0}).Idx → Answer t,
+      ComputableInPolyTime answer (encPair (encPayload t) (encSilentIdx idx)) (encAnswer t) ∧
+        ∀ x d, answer (x, ⟨.inl (e.equivA (sigma.mk t x)), d⟩) =
+          (e.equivB (sigma.mk t x)).symm d := by
+  -- A kind without a payload needs no answer. Otherwise the handler answers a request of the kind,
+  -- which gives a fixed answer. The map reads the answer of kind `t` at an answered request of that
+  -- kind, and returns the fixed answer at every other index, the silent one included.
+  rcases isEmpty_or_nonempty (Payload t) with hempty | hnonempty
+  · exact ⟨fun pair => isEmptyElim pair.1, ComputableInPolyTime.of_finite _,
+      fun x => isEmptyElim x⟩
+  obtain ⟨x₀⟩ := hnonempty
+  obtain ⟨d₀, -⟩ := (ProbComp.eval (handler (e.equivA (sigma.mk t x₀)))).support_nonempty
+  -- The answer of kind `t` at an answered request of `P`, and none at the silent index.
+  let read (index : (P + y.{0, 0}).Idx) : Option (Answer t) :=
+    Sum.elim (fun index : P.Idx => untag t (⟨sigma.fst (e.idxEquiv.symm index).1,
+      (e.idxEquiv.symm index).2⟩ : Σ t, Answer t)) (fun _ => none) (silentIdxEquiv index)
+  have hread : ComputableInPolyTime read (encSilentIdx idx) (encOption (encAnswer t)) :=
+    (ComputableInPolyTime.sumElim (access.answer t) (.const none)).comp
+      (ComputableInPolyTime.of_eq (f := silentIdxEquiv) fun _ => rfl)
+  refine ⟨fun pair => (read pair.2).getD ((e.equivB (sigma.mk t x₀)).symm d₀),
+    (hread.comp (ComputableInPolyTime.snd _ _)).optionGetDWithInput (.const _), fun x d => ?_⟩
+  change (untag t (⟨sigma.fst (e.idxEquiv.symm ⟨e.equivA (sigma.mk t x), d⟩).1,
+    (e.idxEquiv.symm ⟨e.equivA (sigma.mk t x), d⟩).2⟩ : Σ t, Answer t)).getD _ = _
+  rw [PFunctor.Equiv.idxEquiv_symm_mk]
+  exact congrArg (fun found => found.getD ((e.equivB (sigma.mk t x₀)).symm d₀))
+    (untag_mk (Z := Answer) t ((e.equivB (sigma.mk t x)).symm d))
+
+end SilentAnswer
 
 end PFunctor.DynSystem.DynComputation
