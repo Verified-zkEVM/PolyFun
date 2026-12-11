@@ -817,12 +817,20 @@ Theorems between the rungs:
   `PolyRun.costUnder_le_rounds` bounds the unit-charge cost by the rounds of any run.
   `DynComputation.isPolyRealizableOn_iff_exists_realization` characterizes polynomial runs by a
   realization, a polynomial cost and polynomially sized reachable states.
+- Ticks to runs. For a term of D in the first-order fragment,
+  `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` gives the term's denotation a polynomial run
+  with silent calls from a polynomial cost. It also asks that the prices cover the sizes of results
+  and the call charges the sizes of answers, and conditions on the step class and the counter
+  ([indexed functors](ipfunctor.md#binding-signatures-and-native-ir)). In PolyFunFrontier,
+  `isPPTOn_den_of_costUnder_le` takes such a term, run through a strict PPT handler, to `IsPPTOn`.
 - Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, in PolyFunFrontier.
+- Machines to runs, up to law. In PolyFunFrontier, `exists_polyRun_of_isOraclePPTOn` gives every
+  program in `IsOraclePPTOn` the law of a program that a polynomial run implements. The run is of a
+  program with the same law, not of the original program.
 
-The library has no theorem from handler certificates, sized contracts or ticks to runs, from
-machines back to runs, or from expected cost to a run or a machine class. A charge bound alone
-never gives a run: the run also needs admissible steps and a bound on the reachable state, which
-no count of calls supplies.
+The library has no theorem from handler certificates or sized contracts to runs, or from expected
+cost to a run or a machine class. A charge bound alone never gives a run: the run also needs
+admissible steps and a bound on the reachable state, which no count of calls supplies.
 
 ### Five notions of polynomial time
 
