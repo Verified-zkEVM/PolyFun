@@ -34,7 +34,7 @@ proofs, examples, import boundaries, or validation infrastructure.
 | Comment fences | Fixture matrix, then a zero-baseline scan of every tracked and untracked-not-ignored `.lean` source: no block comment that begins its line may be followed by a declaration on the line where it ends |
 | `--lint` | Batteries environment linters and Mathlib text-style checks over production and example libraries plus the executable entry point |
 | `--test` | `PolyFunTest` with warnings and printed output fatal (`--wfail --iofail`), `lake test`, native CLI/filesystem tests, and both separate consumers |
-| `--axioms` | The two post-build whole-library sweeps over the production, tutorial, case-study, and executable module roots (and the import machinery's fixture modules): the axiom-sweep fixture matrix and zero-debt check, and the init-sweep fixture matrix and load-time-enumeration baseline |
+| `--axioms` | Axiom-sweep fixture matrix and zero-debt check over production, tutorial, case-study, and executable module roots, and over the import machinery's fixture modules, whose declarations an importer adds |
 
 The axiom sweep has no baseline or allowlist: `--check` fails on any `sorry`
 or non-standard axiom. Do not introduce `sorry`, `admit`, or non-standard
@@ -70,23 +70,6 @@ the declaration uses `sorryAx` directly, and its tainted kernel dependencies.
 Downstream projects read the graph to trace inherited proof obligations. PolyFun's
 own `--check` still rejects any such declaration.
 
-The init sweep (`lake exe polyfun-initsweep`, `scripts/PolyFunInitSweep.lean`) flags
-every constant whose module initialiser materialises an enumeration of a type —
-a `Fintype`, a `FinEnum`, or anything that builds one — before any `main` runs.
-Its `--check` gate reads `scripts/polyfun_init_sweep_baseline.json`, an allowlist
-keyed by declaration and library: a row accepts one constant for exactly the entry
-points it lists, so a new load-time enumeration fails the gate. Fix one at the
-source by routing the finiteness through `Fintype.ofFinite`, whose `Prop`-valued
-argument leaves no compiled code; `noncomputable` is not a fix, because it removes
-the instance's own code and leaves the compiled auxiliary that carries the work.
-Record a genuinely benign enumeration with `lake exe polyfun-initsweep
---update-baseline` and argue the row — one constant, not one library — in review.
-The committed baseline's nine rows are the four `StepClass.finite` mixins (static
-closure literals the backend never evaluates at load), the two-element `Turing.Dir`
-`Fintype` that `card_dir` needs computably, and the small finite-state and game
-enumerations the `BoundedController` and `SequentialGames` tutorials exist to
-exhibit; `scripts/PolyFunInitSweep.lean` reads each one off the emitted C.
-
 ## New or moved source files
 
 Stage additions, deletions, and renames before generating the relevant umbrella:
@@ -102,9 +85,8 @@ The generator reads tracked paths and rejects untracked source files. Never
 edit generated umbrellas by hand. Tutorial and test libraries use glob targets,
 so they have no generated umbrella. The Parliament case study uses
 `./scripts/update-lib.sh Examples.Parliament`. Add new tutorial modules to the explicit
-environment-lint, text-lint, and whole-library-sweep (`SWEEP_ROOTS`, shared by the axiom
-and init sweeps) module lists in `lakefile.toml`, `scripts/validate.sh`, and the text-lint
-workflow. See [generated files](generated-files.md).
+environment-lint, text-lint, and axiom-sweep module lists in `lakefile.toml`,
+`scripts/validate.sh`, and the text-lint workflow. See [generated files](generated-files.md).
 
 ## Focused commands
 

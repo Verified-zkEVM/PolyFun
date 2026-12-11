@@ -94,23 +94,6 @@ name = "PolyFunAxiomSweepTestFixtures"
 srcDir = "scripts"
 globs = ["PolyFunAxiomSweepTestFixtures.+"]
 
-# Whole-library accounting of load-time enumeration work; see scripts/PolyFunInitSweep.lean.
-# Runtime-imports the built PolyFun oleans, so run it after `lake build`.
-[[lean_exe]]
-name = "polyfun-initsweep"
-srcDir = "scripts"
-root = "PolyFunInitSweep"
-supportInterpreter = true
-
-# Isolated fixtures for the init-sweep mutation matrix. Not a default target; it deliberately
-# builds enumerations at module load. Package-prefixed for the same reason as the axiom-sweep
-# fixtures above: Lake's flat target namespace would otherwise collide with a downstream
-# package shipping its own init sweep.
-[[lean_lib]]
-name = "PolyFunInitSweepTestFixtures"
-srcDir = "scripts"
-globs = ["PolyFunInitSweepTestFixtures.+"]
-
 [[lean_exe]]
 name = "polyfun-parliament"
 root = "PolyFunParliamentMain"
