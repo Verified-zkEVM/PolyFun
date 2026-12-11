@@ -50,8 +50,11 @@ theorem for the handled program over `p + y` is therefore one for `program`.
 * `PFunctor.FreeM.wpFold_demonicUnder_allowsLeft_eraseSilent`,
   `PFunctor.FreeM.reachableUnder_allowsLeft_eraseSilent`: the demonic fold and
   the reachable values under `allowsLeft allows` are those of the erased program under `allows`.
-* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono`: polynomial realizability
-  with silent calls survives shrinking the domain.
+* `PFunctor.FreeM.callsIn_restrict_allowsLeft`: along the answers of `allowsLeft allows`, a program
+  over `p + y` calls `p` only at positions where its erasure calls along the answers of `allows`.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono_allows`: polynomial
+  realizability with silent calls survives shrinking the domain and the allowed answers.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`: a
   polynomial run over `p` along an admissible `Lens.inl`.
 * `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_ofFn`,
@@ -102,6 +105,21 @@ theorem _root_.PFunctor.FreeM.reachableUnder_allowsLeft_eraseSilent
   FreeM.reachableUnder_allowsLeft (Handler.eraseSilent p) (fun _ => rfl)
     (fun _ => ⟨PUnit.unit, rfl, fun _ => rfl⟩) allows x
 
+/-- Along the answers of `allowsLeft allows`, a program over `p + y` calls `p` only in `t` when its
+erasure calls only in `t` along the answers of `allows`. -/
+theorem _root_.PFunctor.FreeM.callsIn_restrict_allowsLeft
+    (allows : ∀ position, p.B position → Prop) {t : Set p.A} {γ : Type u}
+    (x : FreeM (p + y.{u, u}) γ)
+    (hx : ((x.liftM (Handler.eraseSilent p)).restrict allows).CallsIn t) :
+    (x.restrict (allowsLeft allows)).CallsIn
+      {position | Sum.elim (· ∈ t) (· ∈ Set.univ) position} := by
+  induction x using FreeM.rec with
+  | pure value => exact FreeM.callsIn_pure value
+  | liftBind position next ih =>
+      cases position with
+      | inl position => exact ⟨hx.1, fun direction ↦ ih direction.1 (hx.2 direction)⟩
+      | inr position => exact ⟨trivial, fun direction ↦ ih direction.1 hx⟩
+
 variable (C : StepClass.{u, v}) [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.HasSize]
   [DecidableEq p.A]
 
@@ -133,6 +151,18 @@ theorem mono {t : Set α} (h : IsPolyRealizableWithSilentOn C bd allows s progra
     IsPolyRealizableWithSilentOn C bd allows t program :=
   let ⟨ticked, hticked, herase⟩ := h
   ⟨ticked, hticked.mono hts, herase⟩
+
+/-- A polynomial run with silent calls covers fewer allowed answers:
+`IsPolyRealizableOn.mono_allows` at the answers of `allowsLeft`. -/
+theorem mono_allows {allows' : ∀ position, p.B position → Prop}
+    (h : IsPolyRealizableWithSilentOn C bd allows s program)
+    (hallows : ∀ position direction, allows' position direction → allows position direction) :
+    IsPolyRealizableWithSilentOn C bd allows' s program :=
+  let ⟨ticked, hticked, herase⟩ := h
+  ⟨ticked, hticked.mono_allows fun position direction hdirection ↦ by
+    cases position with
+    | inl position => exact hallows position direction hdirection
+    | inr position => trivial, herase⟩
 
 /-- A polynomial run over `p` gives one with silent calls on the same domain, relabelled along
 `Lens.inl`. The lens is admissible at the representations of the positions and answer indices of

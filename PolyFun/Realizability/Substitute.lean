@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Cost.Support
+public import PolyFun.PFunctor.Handler.Kleisli
 public import PolyFun.Realizability.Silent
 
 /-!
@@ -49,9 +50,22 @@ total one reads it with the state as the fallback, which `StepClass.HasOptionGet
 admissible. The constant call `tick` must be admissible from the outer run's state representation
 (`htick`), and the tag test of `r` is that of `Realization.loop` (`htag`).
 
-The outer program is derived over `p`, without silent calls. A program derived with silent calls,
-such as one of the loops of `PolyFun/Realizability/Silent.lean`, is not covered. A substitution
-into such a loop can be moved into its step first, where the step is a program over `p`.
+`IsPolyRealizableOn.substitute` and `IsPolyRealizableWithSilentOn.substitute` take a derivation of
+the outer program over `p`, without silent calls.
+`IsPolyRealizableWithSilentOn.substitute_silent` takes one with silent calls, such as one of the
+loops of `PolyFun/Realizability/Silent.lean` or the conclusion of an earlier substitution, so
+substitutions chain. It substitutes the handler extended to the silent summand of `p + y`, which
+answers a silent call with the unit (`Handler.answersUnder_sum_silent`), and erases the composite
+to the substituted program (`Handler.eraseSilent_comp_sum_silent_thenTick`). The implementation
+family of the extended handler branches on the positions of `p + y` (`IsPolyRealizableOn.branch`).
+The rule therefore asks that the split of their representation into those of `p` and of the silent
+position be admissible.
+
+`Handler.substFunctor impl`, the substitution as a functor of Kleisli categories, sends `program`
+to `fun input => (program input).liftM impl`. Through it the rule reads: when `impl` has a
+polynomial run, the functor sends a program with a polynomial run after erasing silent calls to
+another such program. The contract moves from `impl.answersUnder allows` to `allows`
+(`IsPolyRealizableWithSilentOn.substFunctor_map`).
 
 ## Main definitions
 
@@ -65,11 +79,16 @@ into such a loop can be moved into its step first, where the step is a program o
 
 ## Main statements
 
+* `PFunctor.Handler.answersUnder_sum_silent`: the answers of a free handler extended to the silent
+  summand.
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_substitute`: the composite implements the
   substituted program with the call `tick` after each answer.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.substitute`,
-  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substitute`: the closure rules of
-  substitution.
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substitute`,
+  `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substitute_silent`: the closure
+  rules of substitution.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.substFunctor_map`:
+  `IsPolyRealizableWithSilentOn.substitute_silent` through `Handler.substFunctor`.
 -/
 
 public section
@@ -104,6 +123,23 @@ theorem answersUnder_mapTarget_mapLens_inl {p : PFunctor.{uA, u}} {r : PFunctor.
   funext position direction
   rw [answersUnder, answersUnder, mapTarget_apply,
     FreeM.reachableUnder_allowsLeft_eraseSilent, liftM_mapLens_inl_eraseSilent]
+
+/-- Relabel a free handler into `r + y` and put `Handler.silent` beside it on the silent summand of
+`p + y`. Along the allowed answers of `r` and every silent answer, the result can return the
+answers of the handler at a call to `p`, and every answer at a silent call. -/
+theorem answersUnder_sum_silent {p : PFunctor.{u, u}} {r : PFunctor.{u, u}}
+    (impl : Handler (FreeM r) p) (allows : ∀ position, r.B position → Prop) :
+    ((impl.mapTarget fun x => x.mapLens (Lens.inl (Q := y.{u, u}))).sum
+      (silent : Handler (FreeM (r + y.{u, u})) y.{u, u})).answersUnder (allowsLeft allows) =
+      allowsLeft (impl.answersUnder allows) := by
+  funext position direction
+  cases position with
+  | inl position =>
+      exact congrFun (congrFun (answersUnder_mapTarget_mapLens_inl impl allows) position) direction
+  | inr position =>
+      refine propext (iff_of_true ?_ trivial)
+      rw [answersUnder_iff, sum_inr, silent_apply, FreeM.reachableUnder_pure]
+      rfl
 
 end Handler
 
@@ -445,6 +481,103 @@ theorem IsPolyRealizableWithSilentOn.substitute {q : PFunctor.{u, u}} [Decidable
   rw [← Handler.answersUnder_mapTarget_mapLens_inl impl allows] at h hcalls
   exact ⟨_, h.substitute himplSilent hcalls htick htag, fun input ↦ by
     rw [← Handler.liftM_comp, Handler.eraseSilent_comp_thenTick]⟩
+
+/-- Substituting a free handler over `q` into a program with a polynomial run with silent calls
+gives a polynomial run with silent calls of the substituted program. Unlike
+`IsPolyRealizableWithSilentOn.substitute`, the program's own run may make silent calls, so the
+conclusion is again a hypothesis of this rule, and substitutions chain.
+
+The program has a polynomial run with silent calls on `s`, at the representations `posP` and `idxP`
+of the positions and answer indices of `p + y`. Its contract is the answers that `impl` can return
+along the answers that `allows` admits. The implementation family has a polynomial run over `q`
+on a domain `t` that holds every request the program makes along those answers (`hcalls`). The run
+of the composite answers a call to `p` by the implementation and a silent call by the unit, and
+makes the silent call of `q + y` after each answer. Choosing between the two needs a case split on
+the positions of `p + y`, from `posP` to the sum of `bd.pos` and a representation `silentRep` of
+the silent position (`hpos`). The answer indices of `p` and the silent answer index must be
+admissible into `idxP` (`hidx`, `hsilent`). `hlens`, `htick` and `htag` are the hypotheses of
+`IsPolyRealizableWithSilentOn.substitute`.
+
+`Handler.substFunctor impl` sends `program` to `fun input ↦ (program input).liftM impl`
+(`IsPolyRealizableWithSilentOn.substFunctor_map`). Through it the rule reads: if `impl` has a
+polynomial run, then the functor sends a program with a polynomial run after erasing silent calls
+to another one. The contract changes along the way, from the answers that `impl` can return to the
+answers that `allows` admits. -/
+theorem IsPolyRealizableWithSilentOn.substitute_silent {q : PFunctor.{u, u}} [DecidableEq q.A]
+    {posQ : C.Str q.A} {idxQ : C.Str q.Idx} {posP : C.Str (p + y.{u, u}).A}
+    {idxP : C.Str (p + y.{u, u}).Idx} {silentRep : C.Str y.{u, u}.A}
+    {posRep : C.Str (q + y.{u, u}).A} {idxRep : C.Str (q + y.{u, u}).Idx}
+    {allows : ∀ position, q.B position → Prop} {impl : Handler (FreeM q) p}
+    (h : IsPolyRealizableWithSilentOn C (bd.withInterface posP idxP) (impl.answersUnder allows) s
+      program)
+    (himpl : IsPolyRealizableOn C (bd.implementation posQ idxQ) allows t fun position ↦
+      (fun direction ↦ (⟨position, direction⟩ : p.Idx)) <$> impl position)
+    (hcalls : ∀ input ∈ s, ((program input).restrict (impl.answersUnder allows)).CallsIn t)
+    (hpos : C.Hom posP (S.sum bd.pos silentRep) fun position ↦ position)
+    (hidx : C.Hom bd.idx idxP fun index ↦ (⟨.inl index.1, index.2⟩ : (p + y.{u, u}).Idx))
+    (hsilent : C.Hom silentRep idxP
+      fun position ↦ (⟨.inr position, PUnit.unit⟩ : (p + y.{u, u}).Idx))
+    (hlens : (Lens.inl (P := q) (Q := y.{u, u})).IsAdmissible C (bd.implementation posQ idxQ)
+      posRep idxRep)
+    (htick : ∀ {T : Type u} (stateRep : C.Str T),
+      C.Hom stateRep posRep fun _ ↦ (.inr PUnit.unit : (q + y.{u, u}).A))
+    (htag : (Lens.id (q + y.{u, u})).IsAdmissible C (bd.withInterface posRep idxRep) posRep
+      idxRep) :
+    IsPolyRealizableWithSilentOn C (bd.withInterface posRep idxRep) allows s fun input ↦
+      (program input).liftM impl := by
+  obtain ⟨ticked, hticked, herase⟩ := h
+  -- The implementation family of the handler extended to the silent summand, by cases on the
+  -- position: the relabelled implementation at a call to `p`, the unit at a silent call.
+  have himplSilent : IsPolyRealizableOn C
+      ((bd.withInterface posP idxP).implementation posRep idxRep) (allowsLeft allows)
+      {position | Sum.elim (· ∈ t) (· ∈ Set.univ) position} fun position ↦
+        (fun direction ↦ (⟨position, direction⟩ : (p + y.{u, u}).Idx)) <$>
+          ((impl.mapTarget fun x ↦ x.mapLens (Lens.inl (Q := y.{u, u}))).sum
+            (Handler.silent : Handler (FreeM (q + y.{u, u})) y.{u, u})) position :=
+    (((himpl.wrap (allowsQ := allowsLeft allows) hlens fun _ _ hdirection ↦ hdirection).mapResult
+      hidx).branch (isPolyRealizableOn_ofFn (s := Set.univ) hsilent) hpos).congr fun position ↦ by
+        cases position with
+        | inl position =>
+            exact (congrArg (FreeM.map _) (FreeM.mapLens_map _ _ _)).trans (FreeM.map_map _ _ _)
+        | inr position => rfl
+  have hcallsSilent : ∀ input ∈ s, ((ticked input).restrict
+      (((impl.mapTarget fun x ↦ x.mapLens (Lens.inl (Q := y.{u, u}))).sum
+        (Handler.silent : Handler (FreeM (q + y.{u, u})) y.{u, u})).answersUnder
+          (allowsLeft allows))).CallsIn {position | Sum.elim (· ∈ t) (· ∈ Set.univ) position} := by
+    intro input hinput
+    rw [Handler.answersUnder_sum_silent]
+    exact FreeM.callsIn_restrict_allowsLeft _ _ ((herase input).symm ▸ hcalls input hinput)
+  rw [← Handler.answersUnder_sum_silent] at hticked
+  exact ⟨_, hticked.substitute himplSilent hcallsSilent htick htag, fun input ↦ by
+    rw [← Handler.liftM_comp, Handler.eraseSilent_comp_sum_silent_thenTick, Handler.liftM_comp,
+      herase]⟩
+
+/-- `IsPolyRealizableWithSilentOn.substitute_silent` through `Handler.substFunctor impl`: the
+functor sends `program`, an arrow from `α` to `β` of the Kleisli category of `FreeM p`, to an arrow
+with a polynomial run with silent calls over `q + y`, under the answers that `allows` admits. -/
+theorem IsPolyRealizableWithSilentOn.substFunctor_map {q : PFunctor.{u, u}} [DecidableEq q.A]
+    {posQ : C.Str q.A} {idxQ : C.Str q.Idx} {posP : C.Str (p + y.{u, u}).A}
+    {idxP : C.Str (p + y.{u, u}).Idx} {silentRep : C.Str y.{u, u}.A}
+    {posRep : C.Str (q + y.{u, u}).A} {idxRep : C.Str (q + y.{u, u}).Idx}
+    {allows : ∀ position, q.B position → Prop} {impl : Handler (FreeM q) p}
+    (h : IsPolyRealizableWithSilentOn C (bd.withInterface posP idxP) (impl.answersUnder allows) s
+      program)
+    (himpl : IsPolyRealizableOn C (bd.implementation posQ idxQ) allows t fun position ↦
+      (fun direction ↦ (⟨position, direction⟩ : p.Idx)) <$> impl position)
+    (hcalls : ∀ input ∈ s, ((program input).restrict (impl.answersUnder allows)).CallsIn t)
+    (hpos : C.Hom posP (S.sum bd.pos silentRep) fun position ↦ position)
+    (hidx : C.Hom bd.idx idxP fun index ↦ (⟨.inl index.1, index.2⟩ : (p + y.{u, u}).Idx))
+    (hsilent : C.Hom silentRep idxP
+      fun position ↦ (⟨.inr position, PUnit.unit⟩ : (p + y.{u, u}).Idx))
+    (hlens : (Lens.inl (P := q) (Q := y.{u, u})).IsAdmissible C (bd.implementation posQ idxQ)
+      posRep idxRep)
+    (htick : ∀ {T : Type u} (stateRep : C.Str T),
+      C.Hom stateRep posRep fun _ ↦ (.inr PUnit.unit : (q + y.{u, u}).A))
+    (htag : (Lens.id (q + y.{u, u})).IsAdmissible C (bd.withInterface posRep idxRep) posRep
+      idxRep) :
+    IsPolyRealizableWithSilentOn C (bd.withInterface posRep idxRep) allows s
+      ((Handler.substFunctor impl).map (X := α) (Y := β) program) :=
+  h.substitute_silent himpl hcalls hpos hidx hsilent hlens htick htag
 
 end Rules
 

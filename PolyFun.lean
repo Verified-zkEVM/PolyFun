@@ -34,6 +34,7 @@ public import PolyFun.Control.Monad.FreeCont
 public import PolyFun.Control.Monad.Graded
 public import PolyFun.Control.Monad.Hom
 public import PolyFun.Control.Monad.Hom.IsMonadHom
+public import PolyFun.Control.Monad.Hom.Kleisli
 public import PolyFun.Control.Monad.Hom.Loops
 public import PolyFun.Control.Monad.Hom.WP
 public import PolyFun.Control.Monad.Hom.Writer
@@ -470,6 +471,7 @@ public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.PFunctor.Handler.Hint
 public import PolyFun.PFunctor.Handler.Instrumentation
 public import PolyFun.PFunctor.Handler.Instrumentation.Free
+public import PolyFun.PFunctor.Handler.Kleisli
 public import PolyFun.PFunctor.Handler.Meter
 public import PolyFun.PFunctor.Handler.Normalization
 public import PolyFun.PFunctor.Handler.Normalization.Attr

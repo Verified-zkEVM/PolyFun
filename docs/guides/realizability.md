@@ -691,10 +691,23 @@ reading an optional value with a retained fallback be admissible (`StepClass.Has
 `IsPolyRealizableWithSilentOn.substitute` puts `tick` on the silent summand. From a derivation of
 the implementation family over `q`, relabelled into `q + y` along an admissible `Lens.inl`, it
 concludes a derivation with silent calls of `(program input).liftM impl`
-(`Handler.eraseSilent_comp_thenTick`). The derivation of the program is over `p`, without silent
-calls, so a program derived only with silent calls, such as one of the loops above, is not covered.
-Substituting into such a loop can be moved into its step first, where the step is a program over
-`p`.
+(`Handler.eraseSilent_comp_thenTick`). Its derivation of the program is over `p`, without silent
+calls. `IsPolyRealizableWithSilentOn.substitute_silent` takes a derivation of the program with
+silent calls instead, at representations `posP` and `idxP` of the positions and answer indices of
+`p + y`. Such a derivation comes from one of the loops above or from an earlier substitution, so
+substitutions chain. Its run substitutes the handler extended to the silent summand,
+`(impl.mapTarget (·.mapLens Lens.inl)).sum Handler.silent`, which answers a silent call with the
+unit. The implementation family of that handler is a case split on the positions of `p + y`. The
+rule asks that the split from `posP` to the sum of `bd.pos` and a representation of the silent
+position be admissible (`hpos`). The answer indices of `p` and the silent answer index must map
+admissibly into `idxP` (`hidx`, `hsilent`). The composite erases to the substituted program
+(`Handler.eraseSilent_comp_sum_silent_thenTick`). The functor of Kleisli categories
+`Handler.substFunctor impl` sends `program` to `fun input => (program input).liftM impl`. Read
+through it, the rule says that when `impl` has a polynomial run, the functor sends a program with a
+polynomial run after erasing silent calls to another such program. The contract changes from
+`impl.answersUnder allows` to `allows` (`IsPolyRealizableWithSilentOn.substFunctor_map`).
+`IsPolyRealizableWithSilentOn.mono_allows` shrinks the contract of a conclusion to the answers of
+the next handler before the next substitution.
 
 [`Realizability/Substitute/Counted`](../../PolyFun/Realizability/Substitute/Counted.lean) reads the
 rounds of the substituted run off two cost bounds instead of `PolyRun.loop`.
