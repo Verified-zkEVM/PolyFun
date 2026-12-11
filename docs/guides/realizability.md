@@ -556,6 +556,34 @@ handler that answers draws uniformly and calls by the oracle. The converse, that
 `IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not
 proved.
 
+Programs are rarely written against the word oracle itself. In
+`Realizability/Adequacy/OracleDerivation`, `PolyRun.isOraclePPTOn_mapLens` takes a run over any
+interface `p` and a lens `lens : Lens p (wordOracle Operation)` that sends each position to a draw
+or a call on a word, and each word reply back to an answer of `p`. Four conditions on the lens make
+the relabelled program `program.mapLens lens` strict oracle PPT:
+
+* it is admissible into the standard word boundary `wordBoundary`;
+* every answer it pulls back is one the run covers;
+* it reads at most `cap position` bits of a reply, for a `cap` computed in unary in polynomial
+  time (`Lens.ReadsReplyPrefix`);
+* the program's draws become fair bits.
+
+The run relabelled along the lens has the same states, so its space bound limits `cap` at every
+reachable state (`PolyRun.exists_limit`) and `ReadsReplyPrefix` holds.
+`IsPolyRealizableWithSilentOn.isOraclePPTOn_mapLens` gives the same certificate to a derivation
+with silent calls, for the program as written: each silent call becomes a fair bit that the run
+discards, which changes no run against any oracle.
+
+A typed interface reaches the word oracle along the lens of a cslib-frontier codec, `Lens.ofCodec`
+in `Realizability/Adequacy/OracleCodec`. A query goes to its request, and a reply comes back as the
+decoding of its first `cap q` bits; cslib-frontier's `OracleCodec.toWord` is this relabelling. The
+lens is admissible from `typedBoundary` under the premises of cslib-frontier's
+`IsOraclePPTOn.queryWord`. So the derivation stays over the program's own typed interface, where
+typed answers bound the state without any bound on word replies, and
+`IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec` makes the lowered program strict oracle PPT.
+That the lowered program runs as the typed one against the codec's word oracle is handler
+transport along the lens (`runWith_wordOracle_mapLens_ofCodec`); it does not mention machines.
+
 ### From programs to polynomial runs
 
 A `PolyRun` is data: its machine, its rounds and its space. A proof that a program runs in

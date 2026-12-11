@@ -179,7 +179,11 @@ calls of such a run for an interface presented by finitely many kinds of request
 PPT procedure per kind.
 `Realizability/Adequacy/Oracle` proves the
 oracle form over cslib-frontier's word oracle interface, for runs that draw fair bits and read a
-bounded prefix of each reply. `IPFunctor/Scoped/PolyTime` uses this instance for local
+bounded prefix of each reply. `Realizability/Adequacy/OracleDerivation` gives that form to runs and
+derivations over any interface, relabelled along a lens into the word oracle that reads a bounded
+prefix of each reply. `Realizability/Adequacy/OracleCodec` builds that lens from a cslib-frontier
+codec, so a typed program derived over its own interface is strict oracle PPT once lowered to words.
+`IPFunctor/Scoped/PolyTime` uses this instance for local
 computations denoted by typed terms. `ToCslibFrontier/` stages additions to cslib-frontier at the
 paths they would have there, and imports only cslib-frontier, CSLib and Mathlib.
 
