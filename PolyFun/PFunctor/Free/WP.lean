@@ -86,7 +86,8 @@ triple with a trivial precondition, use the negated result predicate to express 
   `PFunctor.FreeM.wpFold_add_le` are the inequalities that one-call inequalities give.
 * `PFunctor.FreeM.wpFold_liftM`: folding over a substituted program is folding the pullback.
 * `PFunctor.FreeM.wpFold_mapLens`: folding over a program relabelled along a lens is folding
-  the spec read through the lens.
+  the spec read through the lens, and `PFunctor.FreeM.reachableUnder_mapLens` reads reachability
+  through it.
 * `PFunctor.FreeM.wpFold_demonicUnder_allowsLeft`, `PFunctor.FreeM.reachableUnder_allowsLeft`:
   erasing calls with one answer keeps demonic folds and reachable results.
 * `PFunctor.FreeM.wpFold_demonic_iff_allOutputs`, `PFunctor.FreeM.wpFold_angelic_iff_someOutput`:
@@ -636,6 +637,18 @@ theorem reachableUnder_functorMap (allows : (a : P.A) → P.B a → Prop)
     (function : α → β) (program : FreeM P α) :
     (function <$> program).reachableUnder allows = function '' program.reachableUnder allows :=
   reachableUnder_map allows function program
+
+/-- The values a relabelled program can return along the answers `allowsQ` of the target are those
+the program can return along the answers that some admitted answer of the target is sent to. -/
+theorem reachableUnder_mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
+    (allowsQ : (a : Q.A) → Q.B a → Prop) (x : FreeM P α) :
+    (x.mapLens l).reachableUnder allowsQ =
+      x.reachableUnder fun a b => ∃ d, allowsQ (l.toFunA a) d ∧ l.toFunB a d = b := by
+  ext result
+  change wpFold _ _ _ ↔ wpFold _ _ _
+  rw [wpFold_mapLens]
+  refine iff_of_eq (congrArg (wpFold · x _) (funext₂ fun a k => propext ?_))
+  exact ⟨fun ⟨d, hd, hk⟩ => ⟨_, ⟨d, hd, rfl⟩, hk⟩, fun ⟨_, ⟨d, hd, rfl⟩, hk⟩ => ⟨d, hd, hk⟩⟩
 
 /-- A path is admitted when every direction on it is admitted at its operation. -/
 def Path.AllowedUnder (allows : (a : P.A) → P.B a → Prop) :

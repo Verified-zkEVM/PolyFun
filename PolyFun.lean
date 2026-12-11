@@ -1,7 +1,5 @@
 module
 
-public import PolyFun.Complexity.SecondOrderPolynomial
-public import PolyFun.Complexity.SecondOrderPolynomial.NatPolynomial
 public import PolyFun.Control.Bisimulation
 public import PolyFun.Control.Coalgebra
 public import PolyFun.Control.Coalgebra.Category
@@ -105,11 +103,18 @@ public import PolyFun.IPFunctor.Scoped.Basic
 public import PolyFun.IPFunctor.Scoped.CBVInterpretation
 public import PolyFun.IPFunctor.Scoped.Certificate
 public import PolyFun.IPFunctor.Scoped.ConstantFamily
+public import PolyFun.IPFunctor.Scoped.CostD.Compile
+public import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 public import PolyFun.IPFunctor.Scoped.CostD.Cost
 public import PolyFun.IPFunctor.Scoped.CostD.Erasure
+public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
+public import PolyFun.IPFunctor.Scoped.CostD.LeafBound
+public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.IPFunctor.Scoped.CostD.Syntax
 public import PolyFun.IPFunctor.Scoped.CostD.Tree
+public import PolyFun.IPFunctor.Scoped.CostD.Unfold
+public import PolyFun.IPFunctor.Scoped.CostD.Uses
 public import PolyFun.IPFunctor.Scoped.Domain
 public import PolyFun.IPFunctor.Scoped.DomainInterpretation
 public import PolyFun.IPFunctor.Scoped.DomainRelation
@@ -130,6 +135,7 @@ public import PolyFun.IPFunctor.Scoped.Import.Submit
 public import PolyFun.IPFunctor.Scoped.Interpretation
 public import PolyFun.IPFunctor.Scoped.Measure
 public import PolyFun.IPFunctor.Scoped.Reindex
+public import PolyFun.IPFunctor.Scoped.Relative
 public import PolyFun.IPFunctor.Scoped.Renaming
 public import PolyFun.IPFunctor.Scoped.Size
 public import PolyFun.IPFunctor.Scoped.Stacked
@@ -138,6 +144,7 @@ public import PolyFun.IPFunctor.Scoped.Substitution
 public import PolyFun.IPFunctor.Scoped.Sum
 public import PolyFun.IPFunctor.Scoped.Transport
 public import PolyFun.IPFunctor.Scoped.Uses
+public import PolyFun.IPFunctor.Scoped.UsesFinite
 public import PolyFun.ITree.Basic
 public import PolyFun.ITree.Bisim.Bind
 public import PolyFun.ITree.Bisim.CrossSignature
@@ -390,8 +397,11 @@ public import PolyFun.PFunctor.Free.Code
 public import PolyFun.PFunctor.Free.CodeRel
 public import PolyFun.PFunctor.Free.Cost
 public import PolyFun.PFunctor.Free.Cost.Count
+public import PolyFun.PFunctor.Free.Cost.Demonic
 public import PolyFun.PFunctor.Free.Cost.Loops
 public import PolyFun.PFunctor.Free.Cost.Measured
+public import PolyFun.PFunctor.Free.Cost.Sized
+public import PolyFun.PFunctor.Free.Cost.Sized.Growth
 public import PolyFun.PFunctor.Free.Cost.Support
 public import PolyFun.PFunctor.Free.Cost.Tactic
 public import PolyFun.PFunctor.Free.Cost.Value
@@ -439,6 +449,7 @@ public import PolyFun.PFunctor.Free.QuotientRel
 public import PolyFun.PFunctor.Free.Replicate
 public import PolyFun.PFunctor.Free.Restrict
 public import PolyFun.PFunctor.Free.Resumption
+public import PolyFun.PFunctor.Free.SampleBits
 public import PolyFun.PFunctor.Free.Sigma
 public import PolyFun.PFunctor.Free.Support
 public import PolyFun.PFunctor.Free.Universal
@@ -541,28 +552,8 @@ public import PolyFun.Realizability.Loop.List
 public import PolyFun.Realizability.Machine
 public import PolyFun.Realizability.PolyRun
 public import PolyFun.Realizability.PolyRunClosure
-public import PolyFun.Realizability.Quantitative
-public import PolyFun.Realizability.Quantitative.BoundedClosure
-public import PolyFun.Realizability.Quantitative.Carry
-public import PolyFun.Realizability.Quantitative.Closure
-public import PolyFun.Realizability.Quantitative.CostLaws
-public import PolyFun.Realizability.Quantitative.Counting
-public import PolyFun.Realizability.Quantitative.Description
-public import PolyFun.Realizability.Quantitative.Family
-public import PolyFun.Realizability.Quantitative.FamilySimulation
-public import PolyFun.Realizability.Quantitative.Handler
-public import PolyFun.Realizability.Quantitative.Iteration
-public import PolyFun.Realizability.Quantitative.Polynomial
-public import PolyFun.Realizability.Quantitative.Prefix
-public import PolyFun.Realizability.Quantitative.QueryPolynomial
-public import PolyFun.Realizability.Quantitative.Recost
-public import PolyFun.Realizability.Quantitative.Reference
-public import PolyFun.Realizability.Quantitative.Resource
-public import PolyFun.Realizability.Quantitative.Simulation
-public import PolyFun.Realizability.Quantitative.Strength
-public import PolyFun.Realizability.Quantitative.TraceCost
-public import PolyFun.Realizability.Quantitative.WordClass
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
 public import PolyFun.Realizability.Silent
 public import PolyFun.Realizability.StepClass
+public import PolyFun.Realizability.Substitute

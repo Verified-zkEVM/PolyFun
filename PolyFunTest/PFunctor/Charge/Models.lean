@@ -10,7 +10,6 @@ public import PolyFun.PFunctor.Free.Cost.Tactic
 public import PolyFun.ITree.Charge
 public import PolyFun.IPFunctor.Free.Bound.Charge
 public import PolyFun.Interaction.Basic.TypeTree
-public import PolyFun.Realizability.Quantitative
 
 /-!
 # Charges across models of computation
@@ -23,8 +22,7 @@ Checks that one notion of charge bound covers the models PolyFun connects to fre
   charge;
 * a resumption embedding a free program has the program's bound, and indexed programs have a
   worst-case cost that unfolds call by call;
-* free silent steps of an interaction tree do not change its bound, and charged ones spend;
-* resource records (`ExecutionCost`) serve as a cost type.
+* free silent steps of an interaction tree do not change its bound, and charged ones spend.
 -/
 
 public section
@@ -96,12 +94,5 @@ example (k : Bool → ITree Coin Bool) (n s : ℕ) :
     (ITree.step (ITree.query (F := Coin) () k)).IsChargeBound (fun _ => (1 : ℕ)) n s 1 ↔
       s + 1 ≤ n ∧ (ITree.query (F := Coin) () k).IsChargeBound (fun _ => (1 : ℕ)) n (s + 1) 1 :=
   ITree.isChargeBound_step_iff_add _
-
-/-- Resource records as costs: each call is one query with three units of traffic. -/
-example : flipTwice.IsChargeBound (fun _ => ExecutionCost.query 2 1) ⟨0, 2, 6, 0, 0⟩ := by
-  simp only [flipTwice, isChargeBound_bind_iff', wpFold_lift, OpSpec.budget_apply,
-    isChargeBound_lift_iff]
-  exact ⟨⟨by decide, by decide, by decide, by decide, by decide⟩,
-    fun _ => ⟨by decide, by decide, by decide, by decide, by decide⟩⟩
 
 end PolyFunTest.ChargeModels

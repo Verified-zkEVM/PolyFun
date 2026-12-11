@@ -20,7 +20,10 @@ Sequencing laws need the continuation only where `x` can return.
 `IsChargeBound.bind_of_le_support` and `IsChargeBound.bind_support` take the continuation bound on
 the support `support x`, and `costWith_le_cost_add_support` / `cost_bind_le_support` restrict the
 worst-case cost of the continuation the same way. Conversely, a bound on `x >>= f` bounds the
-continuation at every result `x` can return (`IsChargeBound.of_bind_right_of_mem_support`).
+continuation at every result `x` can return (`IsChargeBound.of_bind_right_of_mem_support`). Along
+allowed answers, a bound on `x >>= f` bounds `x` (`IsChargeBoundUnder.of_bind_left`) and the
+continuation at every result `x` can return along those answers
+(`IsChargeBoundUnder.of_bind_right_of_mem_reachableUnder`).
 
 `PFunctor.FreeM.CallsIn x S` says that every call of `x` is at a position in `S`, and
 `PFunctor.FreeM.MayCall x a` says that a call at `a` occurs somewhere in the tree of `x`. Under
@@ -41,6 +44,8 @@ positions.
 - `PFunctor.FreeM.IsChargeBound.of_bind_right_of_mem_support`: with a canonical order, a
   bound on a bind also bounds the continuation at every reachable result, from the same
   starting spend.
+- `PFunctor.FreeM.IsChargeBoundUnder.of_bind_right_of_mem_reachableUnder`: along allowed answers,
+  a bound on a bind bounds its continuation at every result reachable along those answers.
 - `PFunctor.FreeM.IsChargeBound.liftM_of_callsIn`: free-handler transfer that needs the step
   bounds only at the positions the program calls.
 -/
@@ -136,6 +141,27 @@ theorem IsChargeBound.of_bind_right_of_mem_support {β : Type v'} {x : FreeM P �
 
 end Split
 
+section SplitUnder
+
+variable [Add ω] [Zero ω] [Preorder ω] [CanonicallyOrderedAdd ω] {c : P.A → ω}
+  {allows : (a : P.A) → P.B a → Prop} {B s : ω}
+
+/-- **A bound along allowed answers on a sequence bounds its continuation** at every result that
+the first part can return along those answers, from the amount spent before the sequence. -/
+theorem IsChargeBoundUnder.of_bind_right_of_mem_reachableUnder [AddRightMono ω] {β : Type v'}
+    {x : FreeM P α} {f : α → FreeM P β} (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s)
+    {a : α} (ha : a ∈ x.reachableUnder allows) : IsChargeBoundUnder (f a) c allows B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure y =>
+    obtain rfl : a = y := (reachableUnder_pure allows y).subset ha
+    exact h
+  | liftBind o r ih =>
+    rw [reachableUnder_liftBind] at ha
+    obtain ⟨b, hb, ha⟩ := Set.mem_iUnion₂.1 ha
+    exact (ih b (h.2 b hb) ha).mono_spent le_self_add
+
+end SplitUnder
+
 section Cost
 
 variable [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] [AddRightMono ω] {c : P.A → ω}
@@ -214,6 +240,11 @@ theorem callsIn_iff_forall_mayCall (x : FreeM P α) :
       exacts [ha, hr b a hb]
     · intro h
       exact ⟨h a' (Or.inl rfl), fun b a hb => h a (Or.inr ⟨b, hb⟩)⟩
+
+/-- Every program calls only at positions of the whole interface. -/
+@[simp]
+theorem callsIn_univ (x : FreeM P α) : CallsIn x Set.univ :=
+  (callsIn_iff_forall_mayCall x).2 fun _ _ => Set.mem_univ _
 
 /-- A program calls only in the set of calls occurring in it; it is the least such set
 (`callsIn_iff_forall_mayCall`). -/

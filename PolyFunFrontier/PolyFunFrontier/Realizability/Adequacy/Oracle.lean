@@ -35,13 +35,13 @@ This module proves machine adequacy for `PolyRun`s over that interface, `PFuncto
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.PolyRun.isOraclePPTOn`: a run over the word oracle interface
-  that samples fair bits and reads a polynomially bounded prefix of each reply gives
-  `IsOraclePPTOn` for the program it implements.
+* `PFunctor.DynSystem.DynComputation.PolyRun.isOraclePPTOn`: a run on every input over the word
+  oracle interface that samples fair bits and reads a polynomially bounded prefix of each reply
+  gives `IsOraclePPTOn` for the program it implements.
 
-The converse, that every `IsOraclePPTOn` program has the same interaction law as a program
-implemented by such a run, is not proved: it needs a polynomial-time simulation of the machine
-between two queries.
+The converse holds up to law in `PolyFunFrontier/Realizability/Adequacy/OracleConverse.lean`:
+every `IsOraclePPTOn` program has the interaction law of a program derived over the clocked oracle
+interface and relabelled along `clockLens` (`exists_clockedDerivation_of_isOraclePPTOn`).
 
 The proof of `PolyRun.isOraclePPTOn` follows the closed case, a run against a strict PPT handler,
 which is `PolyRun.isPPTOn` in `PolyFunFrontier/Realizability/Adequacy.lean`. It takes the clock, the
@@ -105,16 +105,16 @@ structure WordAccess (bd : Boundary multiTapePolyTime (wordOracle Operation) α 
     (fun bit : Bool => (⟨Sum.inl 1, cond bit 1 0⟩ : (wordOracle Operation).Idx))
     encBool bd.idx
 
-variable {bd : Boundary multiTapePolyTime (wordOracle Operation) α β}
+variable {bd : Boundary multiTapePolyTime (wordOracle Operation) α β} {dom : Set α}
 
-/-- Every draw on a run is a fair bit. -/
-def PolyRun.UsesFairCoins (run : PolyRun multiTapePolyTime bd fun _ _ => True) : Prop :=
+/-- Every draw on a run, from every input, is a fair bit. -/
+def PolyRun.UsesFairCoins (run : PolyRun multiTapePolyTime bd (fun _ _ => True) dom) : Prop :=
   ∀ input reached n, run.machine.ReachableUnder (fun _ _ => True) (run.machine.init input) reached →
     run.machine.head reached = Sum.inr (Sum.inl n) → n = 1
 
-/-- Each transition on a run reads at most `limit input` bits of a reply: replies with the same
-prefix of that length lead to the same state. -/
-def PolyRun.ReadsReplyPrefix (run : PolyRun multiTapePolyTime bd fun _ _ => True)
+/-- Each transition on a run, from every input, reads at most `limit input` bits of a reply: replies
+with the same prefix of that length lead to the same state. -/
+def PolyRun.ReadsReplyPrefix (run : PolyRun multiTapePolyTime bd (fun _ _ => True) dom)
     (limit : α → ℕ) : Prop :=
   ∀ input reached, run.machine.ReachableUnder (fun _ _ => True) (run.machine.init input) reached →
     ∀ (call : Operation × List Bool) (reply : List Bool),
@@ -125,7 +125,7 @@ def PolyRun.ReadsReplyPrefix (run : PolyRun multiTapePolyTime bd fun _ _ => True
 
 section Step
 
-variable (run : PolyRun multiTapePolyTime bd fun _ _ => True)
+variable (run : PolyRun multiTapePolyTime bd (fun _ _ => True) Set.univ)
 
 /-- The kind of request at the head of a state: `none` once the state has returned, `some none` at
 a draw, and `some (some op)` at a call of `op`. -/
@@ -287,12 +287,12 @@ private theorem interpret_iterate_oracleStep {limit : α → ℕ} (hcoins : run.
 
 end Step
 
-/-- A polynomial run over the word oracle interface is strict oracle PPT for the program it
-implements. The run covers every answer, reaches the oracle through `WordAccess`, draws only fair
-bits and reads at most `limit input` bits of each reply, where `limit` is computable in polynomial
-time with a unary result; the operations are finitely many. -/
+/-- A polynomial run on every input over the word oracle interface is strict oracle PPT for the
+program it implements. The run covers every answer, reaches the oracle through `WordAccess`, draws
+only fair bits and reads at most `limit input` bits of each reply, where `limit` is computable in
+polynomial time with a unary result; the operations are finitely many. -/
 theorem PolyRun.isOraclePPTOn [Finite Operation]
-    (run : PolyRun multiTapePolyTime bd fun _ _ => True) (access : WordAccess bd)
+    (run : PolyRun multiTapePolyTime bd (fun _ _ => True) Set.univ) (access : WordAccess bd)
     (hcoins : run.UsesFairCoins) {limit : α → ℕ}
     (hlimit : ComputableInPolyTime limit bd.input encUnary)
     (hprefix : run.ReadsReplyPrefix limit)
@@ -315,12 +315,12 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
     (fun input => .refl _)
     (fun input _ state _ hreach _ hnext =>
       reachableUnder_of_mem_support_oracleStep run hreach _ input hnext)
-    run.polyBounded_space fun input _ state _ hreach => run.space_le input state hreach
+    run.polyBounded_space fun input _ state _ hreach => run.space_le input trivial state hreach
   refine (hloop.map (run.computableInPolyTime_getD_result? value₀)).congr
     fun input State oracle s => ?_
   -- The law: against every oracle, the loop is the program run against `runHandler oracle`.
   have hlaw := himplements.map_some_liftM_eq_map_result?_iterateM_stutterStep (runHandler oracle)
-    (Handler.congrUnder_true _) ((run.resolves input).mono (hrounds input))
+    (Handler.congrUnder_true _) ((run.resolves input trivial).mono (hrounds input))
   rw [ProbOracleComp.runWith_eq_run_interpret, ProbOracleComp.runWith_eq_run_interpret,
     OracleComp.interpret_map, interpret_iterate_oracleStep run oracle hcoins hprefix input _
       (.refl _),

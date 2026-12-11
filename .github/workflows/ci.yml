@@ -203,7 +203,7 @@ jobs:
         run: lake exe cache get
 
       - name: Build production and example libraries
-        run: lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
+        run: lake build PolyFun ToCslib PolyFunExamples +PolyFunParliamentMain --wfail
 
       # Imports that contribute nothing, from `lake shake` over the production roots just built.
       # `--keep-public` keeps public imports, which importing modules may rely on. `--keep-implied`
@@ -219,7 +219,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           flags=(--keep-implied --keep-prefix --keep-public)
-          roots=(PolyFun ToCslib ComplexityBackends)
+          roots=(PolyFun ToCslib)
           log="$RUNNER_TEMP/shake.log"
           found="$RUNNER_TEMP/unused-imports.txt"
           annotate="$RUNNER_TEMP/unused-imports-changed.txt"

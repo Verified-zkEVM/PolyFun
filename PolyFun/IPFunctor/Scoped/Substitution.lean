@@ -32,6 +32,7 @@ substitution, `Substitution.weakenMany`.
   a term.
 * `IPFunctor.ScopedSignature.Term.subst_subst`: substituting by `θ` and then by `τ` is substituting
   by the images of `θ` under `τ`.
+* `IPFunctor.ScopedSignature.Term.rename_eq_subst`: renaming is substitution by variables.
 * `IPFunctor.ScopedSignature.Term.rename_subst` and
   `IPFunctor.ScopedSignature.Term.subst_rename`: a renaming after or before a substitution
   combines with it into one substitution.
@@ -150,6 +151,12 @@ theorem subst_rename {a : S} (t : σ.Term Γ a)
     congr 1
     funext a x
     exact (Substitution.liftMany_renaming ρ θ _ x).symm
+
+/-- Renaming is substitution by variables. -/
+theorem rename_eq_subst {a : S} (t : σ.Term Γ a) (ρ : Renaming Γ Δ) :
+    t.rename ρ = t.subst fun a x => var (ρ a x) := by
+  rw [← subst_id (t.rename ρ), subst_rename]
+  rfl
 
 end Term
 

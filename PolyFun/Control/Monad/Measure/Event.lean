@@ -60,19 +60,19 @@ universe u v
 
 /-- The probability that a computation returns a true proposition: the mass its successful-output
 measure puts on `True`. -/
-@[expose] noncomputable def prEvent {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
+noncomputable def prEvent {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
     ℝ≥0∞ :=
   evalDist mx {True}
 
 /-- Unfolds `prEvent` to the mass on `True`. -/
 theorem prEvent_def {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    prEvent mx = evalDist mx {True} := rfl
+    prEvent mx = evalDist mx {True} := by rw [prEvent]
 
 /-- The mass a proposition-valued computation puts on `True` is its event probability, the form
 the event laws are stated in. -/
 @[simp, grind norm]
 theorem evalDist_singleton_true {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    evalDist mx {True} = prEvent mx := rfl
+    evalDist mx {True} = prEvent mx := by rw [prEvent]
 
 /-- The probability that a computation fails or does not terminate: the defect of its
 successful-output measure with the outputs erased to `PUnit`. It needs no measurable structure on
@@ -96,7 +96,7 @@ scoped[EvalDistSemantics] notation:100 f:101 " <$>ₘ " x:100 =>
 theorem prEvent_eq_evalDist_map
     {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {α : Type} (mx : m α) (p : α → Prop) :
-    prEvent (p <$> mx) = evalDist (p <$> mx) {True} := rfl
+    prEvent (p <$> mx) = evalDist (p <$> mx) {True} := by rw [prEvent]
 
 /-- A measurable predicate returned by a computation has the probability of its event. -/
 theorem prEvent_eq_evalDist {m : Type → Type v} [Monad m] [LawfulMonad m]

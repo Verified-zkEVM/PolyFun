@@ -7,7 +7,7 @@ defaultTargets = ["PolyFun"]
 # reuse `batteries/runLinter` rather than shipping a local runner.
 lintDriver = "batteries/runLinter"
 lintDriverArgs = [
-  "PolyFun", "ToCslib", "ComplexityBackends",
+  "PolyFun", "ToCslib",
   "Examples.Tutorials.Requests", "Examples.Tutorials.Machines",
   "Examples.Tutorials.IndexedPrograms", "Examples.Tutorials.InteractionTrees",
   "Examples.Tutorials.ParallelReports", "Examples.Tutorials.VersionedRequests",
@@ -51,16 +51,10 @@ rev = "v4.36.0"
 name = "PolyFun"
 
 # Upstream staging over the pinned core, cslib, and Mathlib APIs. This target never
-# imports PolyFun or a complexity backend and is intentionally separate from the
+# imports PolyFun and is intentionally separate from the
 # generated `PolyFun` umbrella; PolyFun imports the modules it needs explicitly.
 [[lean_lib]]
 name = "ToCslib"
-
-# Optional concrete complexity backends, one subdirectory per machine model, that
-# instantiate PolyFun's quantitative realizability layer. Kept outside the `PolyFun/`
-# root so `import PolyFun` remains backend-neutral.
-[[lean_lib]]
-name = "ComplexityBackends"
 
 # Optional human-facing tutorials and executable case studies. This target name can coexist with VCVio's
 # `Examples` target. No generic `Examples` umbrella or core import is introduced.

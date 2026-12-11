@@ -35,6 +35,11 @@ handled by it is uniform probabilistic polynomial time in cslib-frontier's sense
 value is the length of its encoding (`StepClass.multiTapePolyTime.instHasSize`, in
 `PolyFunFrontier/Realizability/MultiTape.lean`).
 
+`PolyRun.isPPTOn` takes a run on every input, `Set.univ`. A run on a smaller set `dom` gives a
+program that is strict PPT on the inputs in `dom`, encoded as inputs (`PolyRun.isPPTOn_subtype`).
+Precomposed with the inclusion of `dom`, the run is a run on every input of the subtype
+(`PolyRun.precomp`), to which `PolyRun.isPPTOn` applies.
+
 The proof runs the machine as a bounded loop of `DynComputation.stutterStep`. One step reads the
 head, calls the handler at the exposed position and applies the transition to the tagged answer.
 The loop runs for a polynomial clock that bounds `rounds`; a returned state stays where it is, so
@@ -70,8 +75,10 @@ Each hypothesis blocks a known failure:
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn`: a polynomial run against a strict PPT
-  handler gives `IsPPTOn` for the handled program it implements.
+* `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn`: a polynomial run on every input against a
+  strict PPT handler gives `IsPPTOn` for the handled program it implements.
+* `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn_subtype`: a polynomial run on `dom` gives
+  `IsPPTOn` for the handled program on the inputs in `dom`.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_size_answer_le_of_isPPTOn`: polynomial-time
   query and answer maps and a strict PPT handler bound the results of a call by a polynomial in the
   input, as `PolyRun.call` requires.
@@ -109,11 +116,12 @@ theorem Realization.computableInPolyTime_getD_result? (R : Realization multiTape
   ((ComputableInPolyTime.sumElim .id' (.const value)).comp R.head_mem).of_enc_eq fun state =>
     congrArg bd.out (R.machine.head_elim_eq_getD_result? state value).symm
 
-variable {allows : ∀ position, p.B position → Prop}
+variable {allows : ∀ position, p.B position → Prop} {dom : Set α}
 
 /-- A polynomial run has a clock: a count, computed in unary in polynomial time, that bounds its
 rounds on every input. -/
-theorem PolyRun.exists_computableInPolyTime_rounds_le (run : PolyRun multiTapePolyTime bd allows) :
+theorem PolyRun.exists_computableInPolyTime_rounds_le
+    (run : PolyRun multiTapePolyTime bd allows dom) :
     ∃ count : α → ℕ, ComputableInPolyTime count bd.input encUnary ∧
       ∀ input, run.rounds input ≤ count input := by
   obtain ⟨c, d, hrounds⟩ : ∃ c d : ℕ, ∀ input,
@@ -123,7 +131,7 @@ theorem PolyRun.exists_computableInPolyTime_rounds_le (run : PolyRun multiTapePo
     (ComputableInPolyTime.encoding_length bd.input)).of_enc_eq fun input => by simp
 
 /-- The space bound of a polynomial run is polynomial in the length of the encoded input. -/
-theorem PolyRun.polyBounded_space (run : PolyRun multiTapePolyTime bd allows) :
+theorem PolyRun.polyBounded_space (run : PolyRun multiTapePolyTime bd allows dom) :
     PolyBounded (fun input => (bd.input input).length) run.space :=
   let ⟨c, d, h⟩ := run.space_poly
   PolyBounded.of_forall_le c d h
@@ -200,17 +208,17 @@ private theorem Realization.isPPTOn_stutterStep {bd : Boundary multiTapePolyTime
         (congrArg (fun next => ProbComp.eval (next <$> handler position))
           (funext fun answer => R.machine.updateFlat_of_view_query hview answer))
 
-/-- Let `run` be a polynomial run at `multiTapePolyTime` whose allowed answers are those the
-handler can return, and let it implement `program`. If the handler is strict PPT at the boundary's
-position and index encodings, which is what the machine writes and reads, then the handled program
-`fun input => (program input).liftM handler` is strict PPT at the boundary's input and output
-encodings. -/
+/-- Let `run` be a polynomial run at `multiTapePolyTime` on every input, whose allowed answers are
+those the handler can return, and let it implement `program`. If the handler is strict PPT at the
+boundary's position and index encodings, which is what the machine writes and reads, then the
+handled program `fun input => (program input).liftM handler` is strict PPT at the boundary's input
+and output encodings. -/
 theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
     (handler : Handler ProbComp p)
     (hhandler : IsPPTOn bd.pos bd.idx fun position =>
       (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position)
-    (run : PolyRun multiTapePolyTime bd fun position answer =>
-      answer ∈ (ProbComp.eval (handler position)).support)
+    (run : PolyRun multiTapePolyTime bd
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) Set.univ)
     {program : α → FreeM p β} (himplements : run.machine.Implements program) :
     IsPPTOn bd.input bd.out fun input => (program input).liftM handler := by
   rcases isEmpty_or_nonempty α with hempty | hnonempty
@@ -241,44 +249,64 @@ theorem PolyRun.isPPTOn {bd : Boundary multiTapePolyTime p α β}
     (run.isPPTOn_stutterStep handler hhandler)
     (fun input _ state => run.machine.ReachableUnder allows (run.machine.init input) state)
     (fun input => .refl _) (fun input _ state _ => hpreserve input state) run.polyBounded_space
-    fun input _ state _ hreach => run.space_le input state hreach
+    fun input _ state _ hreach => run.space_le input trivial state hreach
   refine (hloop.map (run.computableInPolyTime_getD_result? value₀)).congr fun input => ?_
   -- The law: the loop against the laws of the handler's answers is the handled program.
   have hcongr : (handler.mapTarget fun computation => ProbComp.eval computation).CongrUnder
       allows :=
     fun position _ f g hfg => PMF.bind_congr_on_support _ f g hfg
   have hlaw := himplements.map_some_liftM_eq_map_result?_iterateM_stutterStep _ hcongr
-    ((run.resolves input).mono (hrounds input))
+    ((run.resolves input trivial).mono (hrounds input))
   rw [ProbComp.eval_map, eval_iterate_stutterStep, ← PMF.monad_map_eq_map,
     ← Functor.map_map run.machine.result? (fun result => result.getD value₀),
     ← hlaw, Functor.map_map]
   exact (id_map' _).trans (ProbComp.eval_interpret handler (program input)).symm
 
+/-- A polynomial run on `dom` against a strict PPT handler is strict PPT on the inputs in `dom`,
+each encoded as an input. The run precomposed with the inclusion of `dom` is a run on every input
+of the subtype, to which `PolyRun.isPPTOn` applies. -/
+theorem PolyRun.isPPTOn_subtype {bd : Boundary multiTapePolyTime p α β} {dom : Set α}
+    (handler : Handler ProbComp p)
+    (hhandler : IsPPTOn bd.pos bd.idx fun position =>
+      (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position)
+    (run : PolyRun multiTapePolyTime bd
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) dom)
+    {program : α → FreeM p β} (himplements : run.machine.Implements program) :
+    IsPPTOn ((Function.Embedding.subtype (· ∈ dom)).trans bd.input) bd.out
+      fun input : dom => (program input).liftM handler :=
+  have hval : ComputableInPolyTime (Subtype.val : dom → α)
+      ((Function.Embedding.subtype (· ∈ dom)).trans bd.input) bd.input :=
+    .of_eq fun _ => rfl
+  PolyRun.isPPTOn (bd := bd.withInput ((Function.Embedding.subtype (· ∈ dom)).trans bd.input))
+    handler hhandler ((run.precomp hval).mono fun input _ => input.2)
+    (run.implements_precomp hval himplements)
+
 end Run
 
 /-! ## The results of a call -/
 
-/-- The polynomial bound on results that `PolyRun.call` takes as `out_le`, from polynomial-time
-query and answer maps and the strict PPT handler certificate that `PolyRun.isPPTOn` takes. The
-allowed answers are those the handler can give, as in `PolyRun.isPPTOn`. The certificate bounds
-each encoded answer index by a polynomial in the encoded position, hence in the input, and
-`PolyRun.exists_size_answer_le_of_size_idx_le` carries that bound through the answer map. -/
+/-- The polynomial bound on results that `PolyRun.call` takes as `out_le`, on every domain `s`,
+from polynomial-time query and answer maps and the strict PPT handler certificate that
+`PolyRun.isPPTOn` takes. The allowed answers are those the handler can give, as in
+`PolyRun.isPPTOn`. The certificate bounds each encoded answer index by a polynomial in the encoded
+position, hence in the input, and `PolyRun.exists_size_answer_le_of_size_idx_le` carries that
+bound through the answer map. -/
 theorem PolyRun.exists_size_answer_le_of_isPPTOn (bd : Boundary multiTapePolyTime p α β)
-    (handler : Handler ProbComp p)
+    {s : Set α} (handler : Handler ProbComp p)
     (hhandler : IsPPTOn bd.pos bd.idx fun position =>
       (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position)
     {query : α → p.A} {answer : α × p.Idx → β}
     (hquery : ComputableInPolyTime query bd.input bd.pos)
     (hanswer : ComputableInPolyTime answer (encPair bd.input bd.idx) bd.out) :
     ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
-      ∀ input direction, direction ∈ (ProbComp.eval (handler (query input))).support →
+      ∀ input ∈ s, ∀ direction, direction ∈ (ProbComp.eval (handler (query input))).support →
         HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
   obtain ⟨c, d, hle⟩ := hhandler.length_le
-  refine PolyRun.exists_size_answer_le_of_size_idx_le (bd := bd) (query := query)
+  refine PolyRun.exists_size_answer_le_of_size_idx_le (bd := bd) (s := s) (query := query)
     (allows := fun position answer => answer ∈ (ProbComp.eval (handler position)).support)
     hanswer ⟨fun input => c * (HasSize.size bd.pos (query input) + 1) ^ d,
       ((isPolyBounded_size bd.pos).mul_succ_pow c d).comp hquery,
-      fun input direction hdirection => hle (query input) _ ?_⟩
+      fun input _ direction hdirection => hle (query input) _ ?_⟩
   have hmem := (PMF.mem_support_map_iff (fun answer => (⟨query input, answer⟩ : p.Idx)) _ _).mpr
     ⟨direction, hdirection, rfl⟩
   rwa [← ProbComp.eval_map] at hmem

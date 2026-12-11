@@ -28,7 +28,11 @@ A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : �
 
 With monotone addition, the relabelled program costs at most the source program with prices
 pulled back along the lens (`cost_mapLens_le`). Equality holds when every source answer is the
-image of a target answer (`cost_mapLens_of_surjective`).
+image of a target answer (`cost_mapLens_of_surjective`). Over restricted answers the relabelled
+program costs exactly the source program with the charge pulled back and, at each source call, the
+answers that come from an allowed target answer (`costUnder_mapLens`). At every result a program
+can return along allowed answers, a continuation costs at most the sequence
+(`wpFold_demonicUnder_costUnder_le_bind`).
 Charging each call its implementation's worst-case cost bounds the cost of the interpreted
 program (`handlerCost`, `cost_liftM_le`). `PolyFun/PFunctor/Free/WP/Cost.lean` proves cost
 invariance under the relational lift of a code (`PFunctor.FreeRel.cost_eq`).
@@ -450,6 +454,22 @@ theorem costUnder_le_of_isChargeBoundUnder [CanonicallyOrderedAdd ω] [AddSupDis
       exact h.1
     · exact (add_iSup_le_iSup_add _ _).trans (iSup_le fun b => ih b.1 (h.2 b.1 b.2))
 
+/-- The continuation of a sequence costs at most the sequence, at every result that the program can
+return along allowed answers. -/
+theorem wpFold_demonicUnder_costUnder_le_bind [CanonicallyOrderedAdd ω] {γ : Type v'}
+    (x : FreeM P α) (f : α → FreeM P γ) :
+    wpFold (OpSpec.demonicUnder allows) x fun a =>
+      costUnder c allows (f a) ≤ costUnder c allows (FreeM.bind x f) := by
+  induction x using FreeM.rec with
+  | pure a => exact le_rfl
+  | liftBind a r ih =>
+    intro b hb
+    refine wpFold_mono (OpSpec.demonicUnder_mono allows) _ (fun a' h => h.trans ?_) (ih b)
+    change _ ≤ costUnder c allows (FreeM.liftBind a fun b => (r b).bind f)
+    rw [costUnder_liftBind]
+    exact le_add_left (le_iSup₂_of_le (f := fun b (_ : allows a b) =>
+      costUnder c allows (FreeM.bind (r b) f)) b hb le_rfl)
+
 variable [AddLeftMono ω] [AddRightMono ω]
 
 /-- Allowing fewer answers lowers the restricted cost. -/
@@ -560,6 +580,25 @@ theorem cost_mapLens_of_surjective {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (hl : ∀ a, Function.Surjective (l.toFunB a)) (c : Q.A → ω) (x : FreeM P α) :
     cost c (x.mapLens l) = cost (c ∘ l.toFunA) x :=
   costWith_mapLens_of_surjective l hl c x _
+
+/-- The restricted cost of a program relabelled along `l`, over the answers `allows` admits in
+`Q`, is the restricted cost of the program under the pulled-back charge, over the source answers
+that `l.toFunB` reaches from allowed target answers. Both sides take the supremum over the same
+answers, so no monotonicity of addition is needed. -/
+theorem costUnder_mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A → ω)
+    (allows : (q : Q.A) → Q.B q → Prop) (x : FreeM P α) :
+    costUnder c allows (x.mapLens l) =
+      costUnder (c ∘ l.toFunA) (fun a b => ∃ d, allows (l.toFunA a) d ∧ l.toFunB a d = b) x := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih =>
+    rw [FreeM.mapLens_liftBind, costUnder_liftBind, costUnder_liftBind]
+    refine congrArg (c (l.toFunA a) + ·) (le_antisymm ?_ ?_)
+    · exact iSup₂_le fun d hd => le_iSup₂_of_le (f := fun b (_ : ∃ d, allows (l.toFunA a) d ∧
+        l.toFunB a d = b) => costUnder (c ∘ l.toFunA) _ (r b)) (l.toFunB a d) ⟨d, hd, rfl⟩
+          (ih _).le
+    · exact iSup₂_le fun b ⟨d, hd, hb⟩ => le_iSup₂_of_le (f := fun d (_ : allows (l.toFunA a) d) =>
+        costUnder c allows ((r (l.toFunB a d)).mapLens l)) d hd (hb ▸ (ih _).ge)
 
 variable [AddLeftMono ω] [AddRightMono ω]
 

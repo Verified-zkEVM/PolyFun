@@ -39,8 +39,11 @@ maps that calls use. `SigmaAccess.of_isPPTOn` proves it for the indexed sum, and
 procedures. The encodings of the presented interface are those of the indexed sum, through the
 presentation. `PolyRun.handledCall` is the `PolyRun.call` of one request of a fixed kind. It takes
 a polynomial-time payload map and a polynomial-time map on the input and the typed answer, and
-supplies the tag test and the bound on results itself. `isPolyRealizableBy_handledCall` and
-`isPolyRealizableWithSilent_handledCall` are the same call as steps of a derivation.
+supplies the tag test and the bound on results itself, on every domain of inputs.
+`isPolyRealizableOn_handledCall` and `isPolyRealizableWithSilentOn_handledCall` are the same call as
+steps of a derivation. A call rule over `P + y`, such as `isPolyRealizableWithSilentOn_call`, takes
+an answer map that reads the answer indices of `P + y`. `SigmaAccess.exists_answer_silent` gives
+one for each kind at the silent encoding.
 
 ## Main definitions
 
@@ -60,9 +63,11 @@ supplies the tag test and the bound on results itself. `isPolyRealizableBy_handl
   carries to a presented interface.
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_handledCall`: the run of a call of a fixed
   kind implements the program that makes the request and applies the map to the answer.
-* `PFunctor.DynSystem.DynComputation.isPolyRealizableBy_handledCall`,
-  `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilent_handledCall`: the call as a step of
-  a derivation.
+* `PFunctor.DynSystem.DynComputation.isPolyRealizableOn_handledCall`,
+  `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_handledCall`: the call as a step
+  of a derivation.
+* `PFunctor.DynSystem.DynComputation.SigmaAccess.exists_answer_silent`: a polynomial-time answer
+  map of a call of a fixed kind on the answer indices of `P + y`.
 
 ## Implementation notes
 
@@ -287,17 +292,17 @@ private theorem computableInPolyTime_callAnswer
         (.const (defaultAnswer e handler t payload input₀))))
 
 variable [DecidableEq P.A] (access : SigmaAccess e encPayload encAnswer handler bd.pos bd.idx)
-  (t : Kind) {payload : α → Payload t} {g : α × Answer t → β}
+  (t : Kind) {payload : α → Payload t} {g : α × Answer t → β} {s : Set α}
   (hpayload : ComputableInPolyTime payload bd.input (encPayload t))
   (hg : ComputableInPolyTime g (encPair bd.input (encAnswer t)) bd.out)
 
-/-- The polynomial run of one request of kind `t` against the handler of `access`: the request
-built from the payload `payload input`, then the value `g (input, answer)` at its typed answer. It
-is `PolyRun.call`, with the tag test from `access.position` and the bound on results from the
-handler certificate `access.isPPTOn`, and takes one round (`PolyRun.handledCall_rounds`). The
-answers it covers are those the handler can give, as in `PolyRun.isPPTOn`. -/
-noncomputable def PolyRun.handledCall : PolyRun multiTapePolyTime bd fun position answer =>
-    answer ∈ (ProbComp.eval (handler position)).support :=
+/-- The polynomial run on `s` of one request of kind `t` against the handler of `access`: the
+request built from the payload `payload input`, then the value `g (input, answer)` at its typed
+answer. It is `PolyRun.call`, with the tag test from `access.position` and the bound on results
+from the handler certificate `access.isPPTOn`, and takes one round (`PolyRun.handledCall_rounds`).
+The answers it covers are those the handler can give, as in `PolyRun.isPPTOn`. -/
+noncomputable def PolyRun.handledCall : PolyRun multiTapePolyTime bd
+    (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) s :=
   PolyRun.call (query := fun input => e.equivA (sigma.mk t (payload input)))
     ((access.request t).comp hpayload) (computableInPolyTime_callAnswer access t payload hg)
     (Lens.isAdmissible_id_multiTapePolyTime bd access.position)
@@ -306,13 +311,13 @@ noncomputable def PolyRun.handledCall : PolyRun multiTapePolyTime bd fun positio
 
 /-- A call takes one round. -/
 @[simp] theorem PolyRun.handledCall_rounds (input : α) :
-    (PolyRun.handledCall access t hpayload hg).rounds input = 1 :=
+    (PolyRun.handledCall access t hpayload hg (s := s)).rounds input = 1 :=
   PolyRun.call_rounds _ _ _ _ input
 
 /-- The run of a call of kind `t` implements the program that makes the request of kind `t` with
 payload `payload input` and returns `g` at the input and the answer of kind `t`. -/
 theorem PolyRun.implements_handledCall :
-    (PolyRun.handledCall access t hpayload hg).machine.Implements fun input =>
+    (PolyRun.handledCall access t hpayload hg (s := s)).machine.Implements fun input =>
       (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
         FreeM.pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) := by
   have hprogram : (fun input =>
@@ -333,23 +338,67 @@ theorem PolyRun.implements_handledCall :
 include access hpayload hg
 
 /-- A call of kind `t` is a step of a derivation: the program that makes the request of kind `t`
-with payload `payload input` and returns `g` at the input and the answer has a polynomial run over
-the answers the handler can give. -/
-theorem isPolyRealizableBy_handledCall :
-    IsPolyRealizableBy multiTapePolyTime bd
-      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
+with payload `payload input` and returns `g` at the input and the answer has a polynomial run on
+every domain, over the answers the handler can give. -/
+theorem isPolyRealizableOn_handledCall :
+    IsPolyRealizableOn multiTapePolyTime bd
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) s fun input =>
         FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
           pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
   ⟨PolyRun.handledCall access t hpayload hg, PolyRun.implements_handledCall access t hpayload hg⟩
 
-/-- A call of kind `t` is a step of a derivation with silent calls, at the silent encodings. -/
-theorem isPolyRealizableWithSilent_handledCall :
-    IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent
-      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
+/-- A call of kind `t` is a step of a derivation with silent calls on every domain, at the silent
+encodings. -/
+theorem isPolyRealizableWithSilentOn_handledCall :
+    IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent
+      (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) s fun input =>
         FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
           pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
-  (isPolyRealizableBy_handledCall access t hpayload hg).withSilent access.position
+  (isPolyRealizableOn_handledCall access t hpayload hg).withSilent access.position
 
 end HandledCall
+
+/-! ## The answer of a call over `P + y` -/
+
+section SilentAnswer
+
+variable {P : PFunctor.{0, 0}} {e : PFunctor.sigma (fun t => monomial (Payload t) (Answer t)) ≃ₚ P}
+  {encPayload : ∀ t, Payload t ↪ List Bool} {encAnswer : ∀ t, Answer t ↪ List Bool}
+  {handler : Handler ProbComp P} {pos : P.A ↪ List Bool} {idx : P.Idx ↪ List Bool}
+
+/-- An answer map of a call of kind `t` on the answer indices of `P + y`, in the form that
+`isPolyRealizableWithSilentOn_call` takes. It runs in polynomial time on a payload paired with an
+index at the silent encoding. Paired with the payload `x` and an answer index of the request of
+kind `t` at `x`, it returns the answer of that index, read as an answer of kind `t`. -/
+theorem SigmaAccess.exists_answer_silent
+    (access : SigmaAccess e encPayload encAnswer handler pos idx) (t : Kind) :
+    ∃ answer : Payload t × (P + y.{0, 0}).Idx → Answer t,
+      ComputableInPolyTime answer (encPair (encPayload t) (encSilentIdx idx)) (encAnswer t) ∧
+        ∀ x d, answer (x, ⟨.inl (e.equivA (sigma.mk t x)), d⟩) =
+          (e.equivB (sigma.mk t x)).symm d := by
+  -- A kind without a payload needs no answer. Otherwise the handler answers a request of the kind,
+  -- which gives a fixed answer. The map reads the answer of kind `t` at an answered request of that
+  -- kind, and returns the fixed answer at every other index, the silent one included.
+  rcases isEmpty_or_nonempty (Payload t) with hempty | hnonempty
+  · exact ⟨fun pair => isEmptyElim pair.1, ComputableInPolyTime.of_finite _,
+      fun x => isEmptyElim x⟩
+  obtain ⟨x₀⟩ := hnonempty
+  obtain ⟨d₀, -⟩ := (ProbComp.eval (handler (e.equivA (sigma.mk t x₀)))).support_nonempty
+  -- The answer of kind `t` at an answered request of `P`, and none at the silent index.
+  let read (index : (P + y.{0, 0}).Idx) : Option (Answer t) :=
+    Sum.elim (fun index : P.Idx => untag t (⟨sigma.fst (e.idxEquiv.symm index).1,
+      (e.idxEquiv.symm index).2⟩ : Σ t, Answer t)) (fun _ => none) (silentIdxEquiv index)
+  have hread : ComputableInPolyTime read (encSilentIdx idx) (encOption (encAnswer t)) :=
+    (ComputableInPolyTime.sumElim (access.answer t) (.const none)).comp
+      (ComputableInPolyTime.of_eq (f := silentIdxEquiv) fun _ => rfl)
+  refine ⟨fun pair => (read pair.2).getD ((e.equivB (sigma.mk t x₀)).symm d₀),
+    (hread.comp (ComputableInPolyTime.snd _ _)).optionGetDWithInput (.const _), fun x d => ?_⟩
+  change (untag t (⟨sigma.fst (e.idxEquiv.symm ⟨e.equivA (sigma.mk t x), d⟩).1,
+    (e.idxEquiv.symm ⟨e.equivA (sigma.mk t x), d⟩).2⟩ : Σ t, Answer t)).getD _ = _
+  rw [PFunctor.Equiv.idxEquiv_symm_mk]
+  exact congrArg (fun found => found.getD ((e.equivB (sigma.mk t x₀)).symm d₀))
+    (untag_mk (Z := Answer) t ((e.equivB (sigma.mk t x)).symm d))
+
+end SilentAnswer
 
 end PFunctor.DynSystem.DynComputation
