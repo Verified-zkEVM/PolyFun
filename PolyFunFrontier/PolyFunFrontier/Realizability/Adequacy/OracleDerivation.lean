@@ -403,16 +403,16 @@ theorem PolyRun.exists_limit (run : PolyRun multiTapePolyTime bd allows dom) {co
 
 variable [DecidableEq Operation] {operation : Operation ↪ List Bool}
 
-/-- **Oracle adequacy along a lens.** A polynomial run on every input over an interface `p`
-relabels along a lens into the word oracle to a strict oracle PPT certificate of the relabelled
-program. The lens is admissible into the standard word boundary, every answer it pulls back is one
-the run covers, it reads at most `cap position` bits of a reply for a `cap` computed in unary in
-polynomial time, and the program's draws become fair bits.
+/-- **The run behind oracle adequacy along a lens.** A polynomial run on every input over an
+interface `p`, relabelled along a lens into the word oracle with the four properties of
+`PolyRun.isOraclePPTOn_mapLens`, is a polynomial run at the standard word boundary that covers
+every answer, draws only fair bits, reads at most `limit a` bits of each reply for a limit computed
+in unary in polynomial time, and implements the relabelled program. These are the premises of
+`PolyRun.isOraclePPTOn`.
 
-The relabelled run (`PolyRun.wrap`) covers every answer and has the same states, rounds and space.
-Its transitions read at most `limit input` bits of a reply, for the limit of `PolyRun.exists_limit`
-at the cost `cap`, so `PolyRun.isOraclePPTOn` applies. -/
-theorem PolyRun.isOraclePPTOn_mapLens [Finite Operation]
+The run is `PolyRun.wrap` along the lens, with the same states, rounds and space. The limit is
+that of `PolyRun.exists_limit` at the cost `cap`. -/
+theorem PolyRun.exists_wordRun_mapLens
     (run : PolyRun multiTapePolyTime bd allows Set.univ) {lens : Lens p (wordOracle Operation)}
     (hlens : lens.IsAdmissible multiTapePolyTime bd (wordBoundary operation bd.input bd.out).pos
       (wordBoundary operation bd.input bd.out).idx)
@@ -421,15 +421,18 @@ theorem PolyRun.isOraclePPTOn_mapLens [Finite Operation]
     (hcap : ComputableInPolyTime cap bd.pos encUnary)
     {program : α → FreeM p β} (himplements : run.machine.Implements program)
     (hcoins : ∀ a, (program a).CallsIn (lens.toFunA ⁻¹' fairPositions)) :
-    IsOraclePPTOn bd.input bd.out fun a => (program a).mapLens lens := by
+    ∃ (run' : PolyRun multiTapePolyTime (wordBoundary operation bd.input bd.out)
+        (fun _ _ => True) Set.univ) (limit : α → ℕ),
+      run'.UsesFairCoins ∧ ComputableInPolyTime limit bd.input encUnary ∧
+        run'.ReadsReplyPrefix limit ∧
+          run'.machine.Implements fun a => (program a).mapLens lens := by
   have contract : ∀ position direction, (fun _ _ => True) (lens.toFunA position) direction →
       allows position (lens.toFunB position direction) :=
     fun position direction _ => hallows position direction
   obtain ⟨limit, hlimit, hle⟩ := run.exists_limit (cost := Sum.elim (fun _ => 0) cap)
     (ComputableInPolyTime.sumElim (.const 0) hcap)
-  refine PolyRun.isOraclePPTOn (run.wrap hlens contract)
-    (wordBoundary.access operation bd.input bd.out) ?_ hlimit ?_
-    (run.implements_wrap hlens contract himplements)
+  refine ⟨run.wrap hlens contract, limit, ?_, hlimit, ?_,
+    run.implements_wrap hlens contract himplements⟩
   · intro a reached n hreach hhead
     have hreach' := ReachableUnder.of_wrap contract hreach
     have hwrap := (head_wrap run.machine lens reached).symm.trans hhead
@@ -452,6 +455,27 @@ theorem PolyRun.isOraclePPTOn_mapLens [Finite Operation]
         (reply.take (limit a))).symm)
     exact congrArg (fun pulled => pulled.bind fun index => run.machine.update? (reached, index))
       (hprefix.pullHeadIdx_take β _ hlimit' call reply)
+
+/-- **Oracle adequacy along a lens.** A polynomial run on every input over an interface `p`
+relabels along a lens into the word oracle to a strict oracle PPT certificate of the relabelled
+program. The lens is admissible into the standard word boundary, every answer it pulls back is one
+the run covers, it reads at most `cap position` bits of a reply for a `cap` computed in unary in
+polynomial time, and the program's draws become fair bits. The relabelled run is that of
+`PolyRun.exists_wordRun_mapLens`, to which `PolyRun.isOraclePPTOn` applies. -/
+theorem PolyRun.isOraclePPTOn_mapLens [Finite Operation]
+    (run : PolyRun multiTapePolyTime bd allows Set.univ) {lens : Lens p (wordOracle Operation)}
+    (hlens : lens.IsAdmissible multiTapePolyTime bd (wordBoundary operation bd.input bd.out).pos
+      (wordBoundary operation bd.input bd.out).idx)
+    (hallows : ∀ position direction, allows position (lens.toFunB position direction))
+    {cap : p.A → ℕ} (hprefix : lens.ReadsReplyPrefix cap)
+    (hcap : ComputableInPolyTime cap bd.pos encUnary)
+    {program : α → FreeM p β} (himplements : run.machine.Implements program)
+    (hcoins : ∀ a, (program a).CallsIn (lens.toFunA ⁻¹' fairPositions)) :
+    IsOraclePPTOn bd.input bd.out fun a => (program a).mapLens lens :=
+  let ⟨run', _, hcoins', hlimit, hprefix', himplements'⟩ :=
+    run.exists_wordRun_mapLens hlens hallows hprefix hcap himplements hcoins
+  PolyRun.isOraclePPTOn run' (wordBoundary.access operation bd.input bd.out) hcoins' hlimit
+    hprefix' himplements'
 
 variable {input : α ↪ List Bool} {out : β ↪ List Bool} {bound : Operation × List Bool → ℕ}
 
@@ -616,6 +640,49 @@ private theorem runWith_mapLens_silentLens {State γ : Type}
 variable {bd : Boundary multiTapePolyTime p α β} {allows : ∀ position, p.B position → Prop}
   {operation : Operation ↪ List Bool}
 
+/-- **The run behind oracle adequacy of a derivation.** A program over an interface `p` derived
+with silent calls on every input, under the hypotheses of `PolyRun.exists_wordRun_mapLens` on the
+lens, is implemented by a polynomial run at the standard word boundary with the premises of
+`PolyRun.isOraclePPTOn`. The implemented program makes each silent call a discarded fair bit, so it
+has the interaction law of the program relabelled along the lens against every oracle. -/
+theorem IsPolyRealizableWithSilentOn.exists_wordRun_mapLens [DecidableEq p.A]
+    {program : α → FreeM p β}
+    (h : IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent allows Set.univ program)
+    {lens : Lens p (wordOracle Operation)}
+    (hlens : lens.IsAdmissible multiTapePolyTime bd (wordBoundary operation bd.input bd.out).pos
+      (wordBoundary operation bd.input bd.out).idx)
+    (hallows : ∀ position direction, allows position (lens.toFunB position direction))
+    {cap : p.A → ℕ} (hprefix : lens.ReadsReplyPrefix cap)
+    (hcap : ComputableInPolyTime cap bd.pos encUnary)
+    (hcoins : ∀ a, (program a).CallsIn (lens.toFunA ⁻¹' fairPositions)) :
+    ∃ (run : PolyRun multiTapePolyTime (wordBoundary operation bd.input bd.out)
+        (fun _ _ => True) Set.univ) (limit : α → ℕ) (program' : α → WordOracleComp Operation β),
+      run.UsesFairCoins ∧ ComputableInPolyTime limit bd.input encUnary ∧
+        run.ReadsReplyPrefix limit ∧ run.machine.Implements program' ∧
+        ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
+          ProbOracleComp.runWith oracle (program' a) s =
+            ProbOracleComp.runWith oracle ((program a).mapLens lens) s := by
+  obtain ⟨ticked, ⟨run, himplements⟩, herase⟩ := h
+  have hcalls : ∀ a, (ticked a).CallsIn ((silentLens lens).toFunA ⁻¹' fairPositions) := by
+    intro a
+    refine (FreeM.callsIn_of_callsIn_liftM_eraseSilent _ ((herase a).symm ▸ hcoins a)).mono ?_
+    rintro (position | ⟨⟩) hmem
+    · exact hmem
+    · intro n hn
+      exact (Sum.inl_injective hn).symm
+  obtain ⟨run', limit, hcoins', hlimit, hprefix', himplements'⟩ :=
+    run.exists_wordRun_mapLens (silentLens_isAdmissible operation hlens)
+      (cap := Sum.elim cap fun _ => 0) (by
+        rintro (position | ⟨⟩) direction
+        · exact hallows position direction
+        · trivial) (by
+        rintro (position | ⟨⟩) call hcall reply
+        · exact hprefix position call hcall reply
+        · cases hcall) (ComputableInPolyTime.sumElim hcap (.const 0)) himplements hcalls
+  refine ⟨run', limit, _, hcoins', hlimit, hprefix', himplements', fun a State oracle s => ?_⟩
+  rw [← herase a]
+  exact runWith_mapLens_silentLens oracle lens (ticked a) s
+
 /-- **Oracle adequacy of derivations along a lens.** A program over an interface `p` derived with
 silent calls on every input is strict oracle PPT once relabelled along a lens into the word oracle,
 under the hypotheses of `PolyRun.isOraclePPTOn_mapLens`: the lens is admissible into the standard
@@ -635,26 +702,11 @@ theorem IsPolyRealizableWithSilentOn.isOraclePPTOn_mapLens [Finite Operation] [D
     {cap : p.A → ℕ} (hprefix : lens.ReadsReplyPrefix cap)
     (hcap : ComputableInPolyTime cap bd.pos encUnary)
     (hcoins : ∀ a, (program a).CallsIn (lens.toFunA ⁻¹' fairPositions)) :
-    IsOraclePPTOn bd.input bd.out fun a => (program a).mapLens lens := by
-  obtain ⟨ticked, ⟨run, himplements⟩, herase⟩ := h
-  have hcalls : ∀ a, (ticked a).CallsIn ((silentLens lens).toFunA ⁻¹' fairPositions) := by
-    intro a
-    refine (FreeM.callsIn_of_callsIn_liftM_eraseSilent _ ((herase a).symm ▸ hcoins a)).mono ?_
-    rintro (position | ⟨⟩) hmem
-    · exact hmem
-    · intro n hn
-      exact (Sum.inl_injective hn).symm
-  refine (PolyRun.isOraclePPTOn_mapLens run (silentLens_isAdmissible operation hlens) ?_
-    (cap := Sum.elim cap fun _ => 0) ?_ (ComputableInPolyTime.sumElim hcap (.const 0))
-    himplements hcalls).congr fun a State oracle s => ?_
-  · rintro (position | ⟨⟩) direction
-    · exact hallows position direction
-    · trivial
-  · rintro (position | ⟨⟩) call hcall reply
-    · exact hprefix position call hcall reply
-    · cases hcall
-  · rw [← herase a]
-    exact runWith_mapLens_silentLens oracle lens (ticked a) s
+    IsOraclePPTOn bd.input bd.out fun a => (program a).mapLens lens :=
+  let ⟨run, _, _, hcoins', hlimit, hprefix', himplements', hlaw⟩ :=
+    h.exists_wordRun_mapLens hlens hallows hprefix hcap hcoins
+  (PolyRun.isOraclePPTOn run (wordBoundary.access operation bd.input bd.out) hcoins' hlimit
+    hprefix' himplements').congr hlaw
 
 variable {input : α ↪ List Bool} {out : β ↪ List Bool} {bound : Operation × List Bool → ℕ}
 

@@ -552,9 +552,9 @@ cslib-frontier's `IsOraclePPTOn.query_take`, which keeps only the prefix of the 
 one branch for each of the finitely many operations. `IsOraclePPTOn.iterateWith_spec` certifies the
 loop with reachability by any answers as the invariant. For each stateful oracle, the law comes from
 `Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep` at `StateT State PMF`, against the
-handler that answers draws uniformly and calls by the oracle. The converse, that every
-`IsOraclePPTOn` program has the interaction law of a program implemented by such a run, is not
-proved.
+handler that answers draws uniformly and calls by the oracle. Conversely, every `IsOraclePPTOn`
+program has the interaction law of a program implemented by such a run
+(`exists_polyRun_of_isOraclePPTOn`, below).
 
 Programs are rarely written against the word oracle itself. In
 `Realizability/Adequacy/OracleDerivation`, `PolyRun.isOraclePPTOn_mapLens` takes a run over any
@@ -583,6 +583,27 @@ typed answers bound the state without any bound on word replies, and
 `IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec` makes the lowered program strict oracle PPT.
 That the lowered program runs as the typed one against the codec's word oracle is handler
 transport along the lens (`runWith_wordOracle_mapLens_ofCodec`); it does not mention machines.
+
+`Realizability/Adequacy/OracleConverse` proves the converse for derivations. The certificate of an
+`IsOraclePPTOn` program is a finite-control machine with a polynomial clock. cslib-frontier runs
+it as a loop of one step on finite configurations, with each reply cut to the clock
+(`finiteRunFrom_take_runOracle`). That loop is written over the clocked interface `clockedOracle`
+of `Realizability/Adequacy/OracleClock`, in which a call names how many reply bits it reads. The
+budget sits in the call because the clock grows with the input, and a bound fixed by the call
+alone (`replyBounded`) cannot. The loop is derived: one step by `branch`, the call rule and
+`bindWith` on the configurations within cslib-frontier's space bound, and the loop by the counted
+loop rule. Relabelled along `clockLens`, the loop is the machine's run. So
+`exists_clockedDerivation_of_isOraclePPTOn` gives every oracle PPT program the law of a derivation,
+and `exists_polyRun_of_isOraclePPTOn` gives it the law of a polynomial run with the premises of
+`PolyRun.isOraclePPTOn`.
+
+The converse equates laws against every stateful oracle, not programs. Turning each coin into a
+request need not preserve the class: a program that draws and discards exponentially many coins can
+have a polynomial law, while its coin-request form would make exponentially many calls, beyond the
+query bound of `IsOraclePPTOn`. This is argued, not proved. `exists_coinRequests_of_isOraclePPTOn`
+gives instead an oracle PPT representative over the word oracle with an operation `none` added. The
+representative asks `none` wherever the machine draws a coin, and against an oracle that answers
+`none` with a fair bit (`coinOracle`) it runs as the program.
 
 ### From programs to polynomial runs
 
