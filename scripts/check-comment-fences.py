@@ -64,9 +64,11 @@ such as `throwErrorAt ref "..."` are not recognized, and comments in their inter
 outside this gate's coverage.
 
 Scope: every Lean source the repository tracks or would track — tracked files plus untracked
-ones that are not ignored. PolyFun vendors no third-party tree; the exclusion below is kept
-as a guard so one added later is not scanned. `PolyFunFrontier/` is a nested package on its
-own toolchain, but its sources are plain text to this gate and are scanned like any other.
+ones that are not ignored. `--root DIR` checks the repository at `DIR` instead, so a project
+that depends on PolyFun can run this checker on its own sources. A top-level `third_party/`
+tree is vendored code and is excluded; PolyFun vendors none, but a repository checked with
+`--root` may. `PolyFunFrontier/` is a nested package on its own toolchain, but its sources
+are plain text to this gate and are scanned like any other.
 
 What this cannot catch. The same-line `/--` form has an uncovered layout: a comment at the
 left margin whose declaration is *indented on the next line*. The comment is the last thing
@@ -82,6 +84,7 @@ reach the string form.
 
 Usage:
     scripts/check-comment-fences.py            # every tracked/untracked Lean source
+    scripts/check-comment-fences.py --root DIR # the same, in the repository at DIR
     scripts/check-comment-fences.py PATH...    # those files, or every .lean under them
 """
 
@@ -221,11 +224,18 @@ def expand(arguments: list[str]) -> list[Path]:
 
 
 def main(arguments: list[str]) -> int:
+    root = REPOSITORY_ROOT
+    if arguments[:1] == ["--root"]:
+        if len(arguments) != 2:
+            print("comment fences: --root takes one directory and no paths.", file=sys.stderr)
+            return 2
+        root = Path(arguments[1])
+        arguments = []
     try:
         if arguments:
             paths = expand(arguments)
         else:
-            os.chdir(REPOSITORY_ROOT)
+            os.chdir(root)
             paths = tracked_lean_sources()
     except (OSError, subprocess.CalledProcessError) as error:
         # Exit 2, never 1: a broken file listing is an infrastructure failure, and must not

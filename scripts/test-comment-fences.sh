@@ -7,7 +7,7 @@
 # shape in this repository and the rule must not reach it), the literal forms that could confuse a
 # lexical scanner, the line numbering that a raw string or a gap escape would drift, the column-0
 # shapes the positional rule rejects although they are clean Lean, the shapes the rule knowingly
-# does not cover, and the file selection.
+# does not cover, and the file selection, in this repository or one named by `--root`.
 #
 # The checker takes its default file list from git, so the fixtures live in a throwaway
 # repository with the script copied into it.
@@ -346,6 +346,41 @@ expect_status 1 explicit-directory "$CHECKER" third_party
 rm third_party/vendor/Vendored.lean
 git add -A
 git commit -qm 'fixture: drop vendored source'
+
+# `--root DIR` checks the repository at DIR instead of the checker's own, with the same
+# selection: so a downstream project can run this checker over its own sources. The second
+# repository is excluded from the fixture repository, so neither listing sees the other's files.
+OTHER_REPO="$FIXTURE_REPO/other"
+mkdir -p "$OTHER_REPO/Lib" "$OTHER_REPO/third_party"
+printf 'other/\n' >> .git/info/exclude
+git -C "$OTHER_REPO" init -q .
+cat > "$OTHER_REPO/Lib/Downstream.lean" <<'LEAN'
+/-- Downstream and hiding something. -/ def downstream : Nat := 1
+LEAN
+cat > "$OTHER_REPO/third_party/Vendored.lean" <<'LEAN'
+/-- Vendored downstream. -/ def vendored : Nat := 1
+LEAN
+expect_status 1 root "$CHECKER" --root "$OTHER_REPO"
+grep -q "Lib/Downstream.lean" "$FIXTURE_REPO/root.log"
+if grep -q "Vendored" "$FIXTURE_REPO/root.log"; then
+  echo "ERROR: --root scanned the other repository's third_party tree" >&2
+  exit 1
+fi
+
+# The checker's own repository is not scanned: it holds a defect here, and the other
+# repository, once fixed, passes.
+cat > Lib/Untracked.lean <<'LEAN'
+/-- Untracked and hiding something. -/ def hidden : Nat := 1
+LEAN
+printf '/-- Downstream. -/\ndef downstream : Nat := 1\n' > "$OTHER_REPO/Lib/Downstream.lean"
+expect_status 0 root-clean "$CHECKER" --root "$OTHER_REPO"
+grep -q "OK (1 Lean sources)" "$FIXTURE_REPO/root-clean.log"
+rm Lib/Untracked.lean
+
+# `--root` takes exactly one directory, and paths cannot be combined with it.
+expect_status 2 root-missing-directory "$CHECKER" --root
+expect_status 2 root-with-paths "$CHECKER" --root "$OTHER_REPO" Lib
+rm -rf "$OTHER_REPO"
 
 # --- infrastructure failures must never read as a clean verdict ---------------------------
 
