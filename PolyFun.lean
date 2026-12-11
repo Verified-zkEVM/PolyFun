@@ -546,6 +546,8 @@ public import PolyFun.Realizability.Closure
 public import PolyFun.Realizability.DynSystem
 public import PolyFun.Realizability.DynSystemClosure
 public import PolyFun.Realizability.Instances
+public import PolyFun.Realizability.Interface
+public import PolyFun.Realizability.Interface.Category
 public import PolyFun.Realizability.Loop
 public import PolyFun.Realizability.Loop.Iterate
 public import PolyFun.Realizability.Loop.List
