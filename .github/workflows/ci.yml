@@ -101,6 +101,12 @@ jobs:
       - name: Run validation wrapper
         run: ./scripts/validate.sh --axioms
 
+      - name: Replay the PolyFun library
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/kernel-replay
+        with:
+          roots: PolyFun
+
       # Every job starts from what `main` saves, so `main` also builds the targets that only `Lint`
       # and `Test` use. Pull requests leave them to those jobs. This build only fills the caches:
       # `Lint` and `Test` report its failures and warnings, and a failure here still saves what did
@@ -198,6 +204,87 @@ jobs:
 
       - name: Build production and example libraries
         run: lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
+
+      # Imports that contribute nothing, from `lake shake` over the production roots just built.
+      # `--keep-public` keeps public imports, which importing modules may rely on. `--keep-implied`
+      # keeps an import that another import already implies, and `--keep-prefix` prefers a parent
+      # module to a more specific submodule. Advisory: the job summary lists the unused imports, a
+      # pull request gets a warning on each one in a file it changes, and the job never fails here.
+      # Shake's `add` suggestions follow from removals elsewhere, so only removals are reported.
+      # The required linters below wait for this step, so its run time is bounded.
+      - name: Report unused imports (advisory)
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          flags=(--keep-implied --keep-prefix --keep-public)
+          roots=(PolyFun ToCslib ComplexityBackends)
+          log="$RUNNER_TEMP/shake.log"
+          found="$RUNNER_TEMP/unused-imports.txt"
+          annotate="$RUNNER_TEMP/unused-imports-changed.txt"
+          status=0
+          timeout 120 lake shake --gh-style "${flags[@]}" "${roots[@]}" > "$log" 2>&1 || status=$?
+          # The log is data. Until the token line, the runner reads no workflow command in it.
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          cat "$log"
+          echo
+          echo "::$token::"
+          # Shake exits with status 1 when it has findings, and Lake exits with status 1 on an
+          # error. The scan counts only when it logged no error and its status fits its findings.
+          sed -n -e "s|^$GITHUB_WORKSPACE/||" \
+            -e '/^[^:]*:[0-9][0-9]*:[0-9][0-9]*: warning: unused import/p' "$log" > "$found"
+          count=$(wc -l < "$found")
+          failed=false
+          if [ "$status" -gt 1 ] || grep -q -E '^(error:|uncaught exception:|PANIC|INTERNAL PANIC)' "$log"; then
+            failed=true
+          elif [ "$status" -eq 1 ] && [ "$count" -eq 0 ]; then
+            failed=true
+          fi
+          # Findings in files that the pull request changes. `-z` gives each path as shake prints
+          # it, without Git's quoting.
+          : > "$annotate"
+          if [ "$failed" = false ] && [ "$EVENT" = pull_request ]; then
+            git diff --name-only -z HEAD^1 HEAD -- '*.lean' | tr '\0' '\n' > "$RUNNER_TEMP/changed.txt"
+            awk -F: 'NR == FNR { changed[$0] = 1; next } ($1 in changed)' \
+              "$RUNNER_TEMP/changed.txt" "$found" > "$annotate"
+          fi
+          listed=100
+          warned=10
+          {
+            echo '### Unused imports (advisory)'
+            echo
+            if [ "$failed" = true ]; then
+              echo "\`lake shake\` failed with status $status, so this run reports no unused imports. The step log has its output."
+            elif [ "$count" -eq 0 ]; then
+              echo 'No unused imports.'
+            else
+              echo "$count unused import(s). \`lake shake ${flags[*]} --fix ${roots[*]}\` applies shake's suggestions: it removes these imports and adds the imports that shake proposes in their place."
+              echo
+              echo '```text'
+              head -n "$listed" "$found" | while IFS=: read -r file line _; do
+                printf '%s:%s: %s\n' "$file" "$line" "$(sed -n "${line}p" "$file")"
+              done
+              echo '```'
+              if [ "$count" -gt "$listed" ]; then
+                echo
+                echo "The list shows the first $listed of $count."
+              fi
+              if [ "$(wc -l < "$annotate")" -gt "$warned" ]; then
+                echo
+                echo "$(wc -l < "$annotate") of them are in files this pull request changes. GitHub shows at most $warned warnings from one step, so the first $warned have one."
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Workflow commands read `%`, `,`, `:` and line ends in a property value, so escape them.
+          head -n "$warned" "$annotate" | awk -F: '
+            function escape(s) {
+              gsub(/%/, "%25", s); gsub(/\r/, "%0D", s); gsub(/,/, "%2C", s); gsub(/:/, "%3A", s)
+              return s
+            }
+            { printf "::warning file=%s,line=%d,col=%d,title=Unused import::lake shake finds no use for this import.\n", escape($1), $2, $3 }'
+          [ "$failed" = false ]
 
       # One process per lint root. A single `lake lint` keeps every root's imports alive and reads
       # each later root's oleans into memory instead of mapping them, so it exhausts the runner

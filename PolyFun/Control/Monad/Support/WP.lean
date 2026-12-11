@@ -41,16 +41,21 @@ This soundness property does not hold automatically for angelic or expectation r
   weakest-precondition proof bounds the support.
 - `MonadAttach.toWPMonadDemonic_triple_iff`, `MonadAttach.toWPMonadAngelic_triple_iff`: core's
   triple under each reading is the guarded "always" or "sometimes" judgment.
+- `MonadAttach.toWPMonadDemonic_wp_pure`, `MonadAttach.toWPMonadDemonic_wp_bind` and their angelic
+  counterparts: over an `ExactMonadAttach`, both readings distribute over `pure` and `bind` with
+  equality.
 - `MonadAttach.instExactWPMonadToWPMonadDemonic`, `MonadAttach.instExactWPMonadToWPMonadAngelic`:
-  over an `ExactMonadAttach`, both readings are exact.
+  over an `ExactMonadAttach`, both readings are exact, assembled from those equations.
 
 ## Implementation notes
 
 The demonic reading is conjunctive (`instWPConjunctiveToWPMonadDemonic`).
 `PolyFunTest/Do/Angelic.lean` tests the failure of conjunctivity for the angelic reading.
 Install either reading locally or in a scope. The `Prop`-valued instances depend on the
-chosen construction and apply wherever it is installed. The value lemmas `toWPMonadDemonic_wp`
-and `toWPMonadAngelic_wp` omit `@[simp]` to keep core's `wp` as the normal form.
+chosen construction and apply wherever it is installed. Both transformers are built by
+`WP.ofApply`. Their value lemmas, `toWPDemonic_wp` and `toWPAngelic_wp` and the reading forms
+`toWPMonadDemonic_wp` and `toWPMonadAngelic_wp`, are the only statements that read them, and they
+omit `@[simp]` to keep core's `wp` as the normal form.
 
 Both readings require a lawful monad. The demonic laws follow from the elimination rules for
 return values in `LawfulMonadAttach`. The angelic laws need the introduction rules of
@@ -104,27 +109,25 @@ variable {m : Type u → Type v} [MonadAttach m]
 attachment alone: `wp x post` holds when every possible output of `x` satisfies `post`. Not an
 instance. -/
 @[expose, instance_reducible]
-def toWPDemonic (α : Type u) : WP (m α) α Prop EStack⟨⟩ where
-  trans x := ⟨fun post _ => AllOutputs post x⟩
-  trans_monotone _ _ _ _ _ _ hpost := allOutputs_mono hpost
+def toWPDemonic (α : Type u) : WP (m α) α Prop EStack⟨⟩ :=
+  WP.ofApply (fun x post _ => AllOutputs post x) fun _ _ _ _ _ hpost _ => allOutputs_mono hpost
 
 /-- The value of the demonic transformer. Not `@[simp]`: core's `wp` is the normal form. -/
 theorem toWPDemonic_wp {α : Type u} (x : m α) (post : α → Prop) (epost : EStack⟨⟩) :
     (toWPDemonic (m := m) α).wp x post epost = AllOutputs post x :=
-  rfl
+  WP.ofApply_wp _ _ x post epost
 
 /-- The angelic (some-output) predicate transformer of `m α` at the `Prop` carrier, from
 attachment alone: `wp x post` holds when some possible output of `x` satisfies `post`. Not an
 instance, and deliberately without `WPConjunctive` or `LawfulWPMonadAttach` companions. -/
 @[expose, instance_reducible]
-def toWPAngelic (α : Type u) : WP (m α) α Prop EStack⟨⟩ where
-  trans x := ⟨fun post _ => SomeOutput post x⟩
-  trans_monotone _ _ _ _ _ _ hpost := someOutput_mono hpost
+def toWPAngelic (α : Type u) : WP (m α) α Prop EStack⟨⟩ :=
+  WP.ofApply (fun x post _ => SomeOutput post x) fun _ _ _ _ _ hpost _ => someOutput_mono hpost
 
 /-- The value of the angelic transformer. Not `@[simp]`: core's `wp` is the normal form. -/
 theorem toWPAngelic_wp {α : Type u} (x : m α) (post : α → Prop) (epost : EStack⟨⟩) :
     (toWPAngelic (m := m) α).wp x post epost = SomeOutput post x :=
-  rfl
+  WP.ofApply_wp _ _ x post epost
 
 end Transformers
 
@@ -140,10 +143,12 @@ def toWPMonadDemonic : WPMonad m Prop EStack⟨⟩ where
   toLawfulMonad := inferInstance
   toWP := toWPDemonic
   pure_le_wp_pure _ _ _ := by
+    rw [toWPDemonic_wp]
     intro h b hb
     cases LawfulMonadAttach.eq_of_canReturn_pure hb
     exact h
   bind_le_wp_bind _ _ _ _ := by
+    simp only [toWPDemonic_wp]
     intro h b hb
     obtain ⟨a, ha, hab⟩ := LawfulMonadAttach.canReturn_bind_imp' hb
     exact h a ha b hab
@@ -152,15 +157,16 @@ def toWPMonadDemonic : WPMonad m Prop EStack⟨⟩ where
 exact equations of `ExactWPMonad`. -/
 theorem toWPMonadDemonic_wp {α : Type u} (x : m α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadDemonic (m := m)).toWP α).wp x post epost = AllOutputs post x :=
-  rfl
+  toWPDemonic_wp x post epost
 
 /-- Core's triple under the demonic interpretation is the guarded "always" judgment. -/
 theorem toWPMonadDemonic_triple_iff {α : Type u} (x : m α) (pre : Prop) (post : α → Prop)
     (epost : EStack⟨⟩) :
     @Std.WP.Triple Prop EStack⟨⟩ (m α) α _ _ x ((toWPMonadDemonic (m := m)).toWP α)
         pre post epost ↔
-      (pre → AllOutputs post x) :=
-  WP.triple_iff _
+      (pre → AllOutputs post x) := by
+  rw [← toWPMonadDemonic_wp x post epost]
+  exact WP.triple_iff _
 
 /-- The demonic interpretation is conjunctive: "always" distributes over `∧`. -/
 instance instWPConjunctiveToWPMonadDemonic {α : Type u} (x : m α) :
@@ -175,6 +181,7 @@ instance instWPConjunctiveToWPMonadDemonic {α : Type u} (x : m α) :
 instance instLawfulWPMonadAttachToWPMonadDemonic :
     @LawfulWPMonadAttach m Prop EStack⟨⟩ _ _ _ _ _ (toWPMonadDemonic (m := m)) :=
   (WPMonad.lawfulWPMonadAttach_iff _).mpr fun {_ x P a} hcan hwp => by
+    rw [toWPMonadDemonic_wp] at hwp
     have h : AllOutputs (fun a => ⌜P a⌝) x := Lean.Order.of_top_le_prop hwp
     simpa only [Lean.Order.CompleteLattice.ofProp_prop_eq] using h a hcan
 
@@ -192,22 +199,27 @@ on the inequational stack; not an instance, and neither conjunctive nor sound in
 def toWPMonadAngelic : WPMonad m Prop EStack⟨⟩ where
   toLawfulMonad := inferInstance
   toWP := toWPAngelic
-  pure_le_wp_pure a post _ := (someOutput_pure post a).mpr
-  bind_le_wp_bind x f post _ := fun h => (someOutput_bind post x f).mpr h
+  pure_le_wp_pure a post _ := by
+    rw [toWPAngelic_wp]
+    exact (someOutput_pure post a).mpr
+  bind_le_wp_bind x f post _ := by
+    simp only [toWPAngelic_wp]
+    exact (someOutput_bind post x f).mpr
 
 /-- The value of the angelic reading. Not `@[simp]`: core's `wp` is the normal form, driven by the
 exact equations of `ExactWPMonad`. -/
 theorem toWPMonadAngelic_wp {α : Type u} (x : m α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadAngelic (m := m)).toWP α).wp x post epost = SomeOutput post x :=
-  rfl
+  toWPAngelic_wp x post epost
 
 /-- Core's triple under the angelic interpretation is the guarded "sometimes" judgment. -/
 theorem toWPMonadAngelic_triple_iff {α : Type u} (x : m α) (pre : Prop) (post : α → Prop)
     (epost : EStack⟨⟩) :
     @Std.WP.Triple Prop EStack⟨⟩ (m α) α _ _ x ((toWPMonadAngelic (m := m)).toWP α)
         pre post epost ↔
-      (pre → SomeOutput post x) :=
-  WP.triple_iff _
+      (pre → SomeOutput post x) := by
+  rw [← toWPMonadAngelic_wp x post epost]
+  exact WP.triple_iff _
 
 end Angelic
 
@@ -215,21 +227,49 @@ section Exact
 
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
+variable {α β : Type u}
+
+/-- Over an exact attachment the demonic reading distributes over `pure` with equality. -/
+theorem toWPMonadDemonic_wp_pure (a : α) (post : α → Prop) (epost : EStack⟨⟩) :
+    ((toWPMonadDemonic (m := m)).toWP α).wp (pure a) post epost = post a := by
+  rw [toWPMonadDemonic_wp]
+  exact propext (allOutputs_pure post a)
+
+/-- Over an exact attachment the demonic reading distributes over `bind` with equality. -/
+theorem toWPMonadDemonic_wp_bind (x : m α) (f : α → m β) (post : β → Prop) (epost : EStack⟨⟩) :
+    ((toWPMonadDemonic (m := m)).toWP β).wp (x >>= f) post epost =
+      ((toWPMonadDemonic (m := m)).toWP α).wp x
+        (fun a => ((toWPMonadDemonic (m := m)).toWP β).wp (f a) post epost) epost := by
+  simp only [toWPMonadDemonic_wp]
+  exact propext (allOutputs_bind post x f)
+
+/-- Over an exact attachment the angelic reading distributes over `pure` with equality. -/
+theorem toWPMonadAngelic_wp_pure (a : α) (post : α → Prop) (epost : EStack⟨⟩) :
+    ((toWPMonadAngelic (m := m)).toWP α).wp (pure a) post epost = post a := by
+  rw [toWPMonadAngelic_wp]
+  exact propext (someOutput_pure post a)
+
+/-- Over an exact attachment the angelic reading distributes over `bind` with equality. -/
+theorem toWPMonadAngelic_wp_bind (x : m α) (f : α → m β) (post : β → Prop) (epost : EStack⟨⟩) :
+    ((toWPMonadAngelic (m := m)).toWP β).wp (x >>= f) post epost =
+      ((toWPMonadAngelic (m := m)).toWP α).wp x
+        (fun a => ((toWPMonadAngelic (m := m)).toWP β).wp (f a) post epost) epost := by
+  simp only [toWPMonadAngelic_wp]
+  exact propext (someOutput_bind post x f)
+
 /-- Over an exact attachment the demonic interpretation is exact: "always" distributes over
 `pure` and `bind` with equality. -/
 instance instExactWPMonadToWPMonadDemonic :
     @ExactWPMonad m Prop EStack⟨⟩ _ _ _ (toWPMonadDemonic (m := m)) :=
   let _ := toWPMonadDemonic (m := m)
-  ExactWPMonad.of_eq (fun a post _ => propext (allOutputs_pure post a))
-    (fun x f post _ => propext (allOutputs_bind post x f))
+  ExactWPMonad.of_eq toWPMonadDemonic_wp_pure toWPMonadDemonic_wp_bind
 
 /-- Over an exact attachment the angelic interpretation is exact: "sometimes" distributes over
 `pure` and `bind` with equality. -/
 instance instExactWPMonadToWPMonadAngelic :
     @ExactWPMonad m Prop EStack⟨⟩ _ _ _ (toWPMonadAngelic (m := m)) :=
   let _ := toWPMonadAngelic (m := m)
-  ExactWPMonad.of_eq (fun a post _ => propext (someOutput_pure post a))
-    (fun x f post _ => propext (someOutput_bind post x f))
+  ExactWPMonad.of_eq toWPMonadAngelic_wp_pure toWPMonadAngelic_wp_bind
 
 end Exact
 

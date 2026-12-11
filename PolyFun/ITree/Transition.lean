@@ -8,6 +8,7 @@ module
 
 public import PolyFun.Control.Transition
 public import PolyFun.ITree.Basic
+public import PolyFun.PFunctor.Handler.Silent
 -- The adapter proof interprets the underlying finite free program.
 import all PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
@@ -34,6 +35,7 @@ chunk runner can then observe the completed result without further fuel.
 
 ## Main statements
 
+* `Control.Transition.tickHandler_eq_silent`: the unit handler is `PFunctor.Handler.silent` at `Id`.
 * `Control.Transition.runChunk_toMachine` equates running the machine from an initial state with
   the unit handler to `Control.Transition.run` at the same budget, converted to a chunk.
 -/
@@ -76,6 +78,10 @@ therefore counts transitions. -/
 `Control.Transition.toMachine` with it performs no external effect. -/
 @[expose, simps] def tickHandler : Handler Id PFunctor.y.{u, u} where
   toFun _ := PUnit.unit
+
+/-- The unit handler is the silent handler at `Id`. -/
+theorem tickHandler_eq_silent : (tickHandler : Handler Id PFunctor.y.{u, u}) = Handler.silent :=
+  rfl
 
 /-- At every fuel budget, running `Control.Transition.toMachine` from a running state with
 `Control.Transition.tickHandler` gives `Control.Transition.run` in chunk form. A returned

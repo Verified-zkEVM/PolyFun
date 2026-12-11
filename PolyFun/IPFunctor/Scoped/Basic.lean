@@ -23,7 +23,8 @@ and substitutions are the environments whose values are variables and terms. The
 lift under each argument's binders. `Term.rename` and `Term.subst` are folds of the tree that
 lift the renaming or the substitution under the binders of each argument, which makes them
 capture-avoiding. Their laws are in `PolyFun/IPFunctor/Scoped/Renaming.lean` and
-`PolyFun/IPFunctor/Scoped/Substitution.lean`.
+`PolyFun/IPFunctor/Scoped/Substitution.lean`. A context has finitely many positions, so a
+decidable property of every variable, or of every entry of an environment, is decidable.
 
 ## Main definitions
 
@@ -43,6 +44,8 @@ capture-avoiding. Their laws are in `PolyFun/IPFunctor/Scoped/Renaming.lean` and
 
 * `IPFunctor.ScopedSignature.Term.inductionOn`: structural induction on terms, with the extended
   context of each child explicit.
+* `IPFunctor.ScopedVar.decidableForall`: a decidable property of every variable of a context is
+  decidable.
 -/
 
 public section
@@ -131,6 +134,22 @@ private theorem ScopedVar.nonempty_of_mem {S : Type u} {a : S} :
 theorem nonempty_scopedVar_iff {S : Type u} {Γ : List S} {a : S} :
     Nonempty (ScopedVar Γ a) ↔ a ∈ Γ :=
   ⟨fun ⟨x⟩ => x.mem, ScopedVar.nonempty_of_mem⟩
+
+/-- A property of every variable of a context is decidable when it is decidable at each
+variable: the positions are checked from the nearest outwards. A property of every entry of an
+environment `η`, `∀ a x, q a (η a x)`, is the case `p a x := q a (η a x)`. -/
+instance ScopedVar.decidableForall {S : Type u} :
+    {Γ : List S} → {p : ∀ a, ScopedVar Γ a → Prop} → [∀ a x, Decidable (p a x)] →
+      Decidable (∀ a x, p a x)
+  | [], _, _ => isTrue fun _ x => nomatch x
+  | _ :: _, p, _ =>
+    haveI := decidableForall (p := fun a x => p a (.succ x))
+    decidable_of_iff (p _ .zero ∧ ∀ a x, p a (.succ x))
+      ⟨fun h a x => by
+        cases x with
+        | zero => exact h.1
+        | succ x => exact h.2 a x,
+        fun h => ⟨h _ .zero, fun a x => h a x.succ⟩⟩
 
 /-- Constructor shapes with explicit binding information for every argument. -/
 structure ScopedSignature (S : Type u) where
@@ -270,6 +289,14 @@ namespace Renaming
 @[simp] theorem liftMany_cons {Γ Δ : List S} (ρ : Renaming Γ Δ)
     (b : S) (Ξ : List S) {a : S} (x : ScopedVar (b :: Ξ ++ Γ) a) :
     ρ.liftMany (b :: Ξ) a x = lift (liftMany ρ Ξ) b a x := rfl
+
+/-- Exchange two adjacent blocks `Δ₁` and `Δ₂` of positions behind a block `Ξ` of nearer ones,
+which keep their places. With `Ξ = []` it exchanges the two blocks of a context, and with
+singleton blocks it exchanges the two outermost positions. -/
+@[expose] def swapBlocks (Ξ Δ₁ Δ₂ : List S) : Renaming (Ξ ++ Δ₁ ++ Δ₂) (Ξ ++ Δ₂ ++ Δ₁) :=
+  Env.append
+    (Env.append (fun _ x => (x.appendLeft Δ₂).appendLeft Δ₁) fun _ x => x.weakenMany (Ξ ++ Δ₂))
+    fun _ x => (x.weakenMany Ξ).appendLeft Δ₁
 
 end Renaming
 

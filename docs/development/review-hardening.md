@@ -157,7 +157,9 @@ that no downstream consumer builds the structure with the old field name.
 The rest of the compatibility policy breaks cleanly. A module move leaves no
 `deprecated_module` shim, and a lemma with little use may be removed without an
 alias. There is no breaking-changes log, and CI builds no downstream repository,
-so a downstream project meets a break when it bumps its PolyFun pin.
+so a downstream project meets a break when it bumps its PolyFun pin. To find a break before
+merge, run the [Downstream compatibility](validation.md#ci-mapping) workflow on the
+candidate commit. It builds a downstream repository on demand.
 
 `CofreeP` and `FreeP`, like cslib's `C`, are documented exceptions to the case
 rule: they keep their capitalization because they act as notation for the
@@ -196,10 +198,13 @@ A merge-ready change must have:
 - an explicit public API delta, including removals and instance changes;
 - no new structure that stores the data of an existing
   [canonical carrier](#canonical-carriers);
-- ordinary-import canaries for load-bearing public laws;
+- ordinary-import canaries for public laws whose use depends on an exposed
+  body, a consumer's spelling, or independent universes;
 - tests placed on the narrowest useful surface: ordinary-import canaries for
   public API, focused proof regressions beside the owning subsystem, and
   teaching examples in `Examples/` and regressions in `PolyFunTest/`;
+- tests that each fail under a change that neither the build nor the library's
+  own callers report ([tests](../../CONTRIBUTING.md#tests));
 - minimized regressions for every discovered failure or counterexample;
 - satisfiable assumptions and statements that cover their documented scope. A
   resource class or hardness hypothesis needs three witnesses: a small honest
@@ -229,6 +234,8 @@ vacuous statements are narrowed or removed; they are not preserved by adding
 an opaque premise that carries the intended result.
 
 For changes that affect VCVio, validate an ordinary downstream consumer against
-the candidate PolyFun revision before merge. Stable lessons learned during a
+the candidate PolyFun revision before merge. The
+[Downstream compatibility](validation.md#ci-mapping) workflow builds and tests VCVio and
+VCVioFrontier at two exact commits. Stable lessons learned during a
 review are folded back into this page; transient per-PR status belongs in the
 pull request or tracking issue.

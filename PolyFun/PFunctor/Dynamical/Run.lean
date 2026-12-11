@@ -38,6 +38,8 @@ of an implementation into runs of a specification.
 * `PFunctor.MooreMachine.stateStream`: the state at each time when the machine is driven by an
   infinite input stream.
 * `PFunctor.DeterministicAutomaton.Accepts`: language membership for a Boolean automaton.
+* `PFunctor.HaltingAutomaton.acceptsFrom`, `PFunctor.HaltingAutomaton.Accepts`: acceptance by a
+  halting automaton, which reaches its first accept state exactly at the end of the word.
 * `PFunctor.MooreMachine.streamRun`, `PFunctor.Closed.iterateRun`: the input-stream and
   closed-system orbits as generic `Run`s.
 
@@ -47,6 +49,11 @@ of an implementation into runs of a specification.
   with the stream driven by the run's initial state and directions.
 * `PFunctor.Closed.state_eq_iterate`: at time `n`, the state of a closed run is the `n`-th
   iterate of its initial state.
+* `PFunctor.MooreMachine.trace_memoryless`: a memoryless machine outputs its initial state and then
+  the function's value at each input.
+* `PFunctor.MooreMachine.accepts_toHalting_iff`: the halting automaton of a Moore machine accepts a
+  word exactly when its run outputs `true` at the end of the word and `false` before.
+* `PFunctor.DynSystem.reachableIn_ofGraph_one_iff`: one step of a graph system follows one edge.
 
 ## References
 
@@ -419,6 +426,28 @@ theorem stateStream_eq_run (m : MooreMachine S O I) (st : S) (ins : ℕ → I) (
     m.stateStream st ins n = m.run st ((List.range n).map ins) := by
   induction n <;> simp_all [List.range_succ, run_append]
 
+/-! ### Memoryless machines -/
+
+/-- Started at `o`, the memoryless machine of `f` outputs `o` and then `f` of each input in turn
+(Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem trace_memoryless (f : I → O) (o : O) (is : List I) :
+    (memoryless f).trace o is = o :: is.map f := by
+  induction is generalizing o with
+  | nil => rfl
+  | cons i is ih => exact congrArg (o :: ·) (ih (f i))
+
+/-- After a word ending in `i`, the memoryless machine of `f` is in the state `f i`, whatever the
+earlier inputs and the initial state (Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem run_memoryless_append_singleton (f : I → O) (o : O) (is : List I) (i : I) :
+    (memoryless f).run o (is ++ [i]) = f i := by
+  rw [run_append]
+  rfl
+
+/-- Along an input stream, the memoryless machine of `f` outputs at time `n + 1` the value of `f`
+at the input of time `n` (Niu–Spivak, Example 4.9 (p. 87)). -/
+theorem outputStream_memoryless_succ (f : I → O) (o : O) (ins : ℕ → I) (n : ℕ) :
+    (memoryless f).outputStream o ins (n + 1) = f (ins n) := rfl
+
 end MooreMachine
 
 namespace DeterministicAutomaton
@@ -434,6 +463,117 @@ instance (a : DeterministicAutomaton Bool I) (w : List I) : Decidable (a.Accepts
   inferInstanceAs (Decidable (_ = true))
 
 end DeterministicAutomaton
+
+/-! ## Acceptance of halting automata -/
+
+namespace HaltingAutomaton
+
+variable {S : Type u} {A : Type uI}
+
+/-- Whether a halting automaton accepts a word from the state `st`. The word is read letter by
+letter through reject states, and an accept state is reached exactly at its end. A word that
+reaches an accept state earlier is rejected, because the automaton halts there. -/
+def acceptsFrom (h : HaltingAutomaton S A) : S → List A → Bool
+  | st, [] => (h.expose st).isRight
+  | st, a :: w => match h.out st with
+    | ⟨Sum.inl _, k⟩ => h.acceptsFrom (k a) w
+    | ⟨Sum.inr _, _⟩ => false
+
+/-- A halting automaton started at `start` accepts the word `w` (Niu–Spivak, Example 4.21
+(pp. 91–92)): the states visited along `w` reject before its end and accept at its end. -/
+def Accepts (h : HaltingAutomaton S A) (start : S) (w : List A) : Prop :=
+  h.acceptsFrom start w = true
+
+/-- Acceptance is decidable: it compares `acceptsFrom` with `true`. -/
+instance (h : HaltingAutomaton S A) (start : S) (w : List A) : Decidable (h.Accepts start w) :=
+  inferInstanceAs (Decidable (_ = true))
+
+end HaltingAutomaton
+
+namespace MooreMachine
+
+variable {S : Type u} {A : Type uI}
+
+/-- On the empty word, the halting automaton of `m` accepts from `s` exactly when `s` has output
+`true`. -/
+theorem acceptsFrom_toHalting_nil (m : MooreMachine S Bool A) (s : S) :
+    m.toHalting.acceptsFrom s [] = m.output s := by
+  rw [HaltingAutomaton.acceptsFrom]
+  dsimp only [toHalting, DynSystem.expose_mk']
+  cases m.output s <;> rfl
+
+/-- On a word `a :: w`, the halting automaton of `m` accepts from `s` exactly when `s` has output
+`false` and it accepts `w` from the successor of `s` along `a`. -/
+theorem acceptsFrom_toHalting_cons (m : MooreMachine S Bool A) (s : S) (a : A) (w : List A) :
+    m.toHalting.acceptsFrom s (a :: w) =
+      (!m.output s && m.toHalting.acceptsFrom (m.transition s a) w) := by
+  rw [HaltingAutomaton.acceptsFrom]
+  dsimp only [DynSystem.out, toHalting, DynSystem.expose_mk', DynSystem.update_mk']
+  cases m.output s <;> rfl
+
+/-- The halting automaton of `m` accepts `w` from `s` exactly when `w` ends at an output `true`
+and every proper prefix of `w` ends at an output `false` (Niu–Spivak, Example 4.21 (pp. 91–92)):
+the end of `w` is the first accept state of the run. -/
+theorem accepts_toHalting_iff (m : MooreMachine S Bool A) (s : S) (w : List A) :
+    m.toHalting.Accepts s w ↔
+      m.outputOn s w = true ∧ ∀ k < w.length, m.outputOn s (w.take k) = false := by
+  induction w generalizing s with
+  | nil => simp [HaltingAutomaton.Accepts, acceptsFrom_toHalting_nil, outputOn]
+  | cons a w ih =>
+    have hacc : m.toHalting.Accepts s (a :: w) ↔
+        m.output s = false ∧ m.toHalting.Accepts (m.transition s a) w := by
+      unfold HaltingAutomaton.Accepts
+      rw [acceptsFrom_toHalting_cons]
+      cases m.output s <;> simp
+    have hpre : (∀ k < (a :: w).length, m.outputOn s ((a :: w).take k) = false) ↔
+        m.output s = false ∧ ∀ k < w.length, m.outputOn (m.transition s a) (w.take k) = false := by
+      constructor
+      · intro hk
+        exact ⟨hk 0 (Nat.succ_pos _), fun k hk' => hk (k + 1) (Nat.succ_lt_succ hk')⟩
+      · rintro ⟨h0, hk⟩ k hk'
+        cases k with
+        | zero => exact h0
+        | succ k => exact hk k (Nat.lt_of_succ_lt_succ hk')
+    rw [hacc, hpre, ih]
+    exact and_left_comm
+
+end MooreMachine
+
+namespace DeterministicAutomaton
+
+variable {I : Type uI}
+
+/-- A Boolean deterministic automaton, read as a halting automaton from its start state, accepts
+exactly the words that it accepts and none of whose proper prefixes it accepts (Niu–Spivak,
+Example 4.21 (pp. 91–92)). -/
+theorem accepts_toHalting_iff (a : DeterministicAutomaton.{u} Bool I) (w : List I) :
+    a.toMooreMachine.toHalting.Accepts a.start w ↔
+      a.Accepts w ∧ ∀ k < w.length, ¬ a.Accepts (w.take k) := by
+  rw [MooreMachine.accepts_toHalting_iff]
+  simp only [Accepts, Bool.not_eq_true]
+
+end DeterministicAutomaton
+
+/-! ## Graph systems -/
+
+namespace DynSystem
+
+variable {V : Type uA} {E : Type uB}
+
+/-- In the system of a graph, a vertex `w` is reachable from `u` in one step exactly when some
+edge has source `u` and target `w` (Niu–Spivak, Example 4.26 (p. 93)). -/
+theorem reachableIn_ofGraph_one_iff (src tgt : E → V) (u w : V) :
+    (ofGraph src tgt).ReachableIn 1 u w ↔ ∃ e, src e = u ∧ tgt e = w := by
+  constructor
+  · rintro ⟨pre, hlast⟩
+    cases pre with
+    | step d tail =>
+      cases tail
+      exact ⟨Subtype.val d, Subtype.property d, hlast⟩
+  · rintro ⟨e, rfl, rfl⟩
+    exact ReachableIn.step (⟨e, rfl⟩ : {e' : E // src e' = src e}) (ReachableIn.refl _ _)
+
+end DynSystem
 
 /-! ## Input streams and iterates as generic runs
 

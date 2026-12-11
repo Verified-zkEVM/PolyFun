@@ -267,46 +267,13 @@ theorem terminatesFrom_of_behavior_eq_toResumption
     M.TerminatesFrom state := by
   induction program using FreeM.induction generalizing state with
   | pure value =>
-      cases hview : M.view state with
-      | inl result => exact M.terminatesFrom_return state result hview
-      | inr query =>
-          have hdest := congrArg Resumption.dest hsem
-          have hleft := M.dest_behavior_view state
-          rw [hview] at hleft
-          have himpossible : Sum.inr (p.map M.toDynSystem.behavior query) =
-              Sum.inl value :=
-            hleft.symm.trans (hdest.trans (FreeM.dest_toResumption_pure value))
-          cases himpossible
+      exact M.terminatesFrom_return state value
+        (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)
   | lift_bind position children ih =>
-      cases hview : M.view state with
-      | inl result =>
-          have hdest := congrArg Resumption.dest hsem
-          have hleft := M.dest_behavior_view state
-          rw [hview] at hleft
-          have himpossible : Sum.inl result = Sum.inr
-              (⟨position,
-                fun direction => FreeM.toResumption (children direction)⟩ :
-                  p.Obj (Resumption p β)) :=
-            hleft.symm.trans
-              (hdest.trans (FreeM.dest_toResumption_liftBind position children))
-          cases himpossible
-      | inr query =>
-          rcases query with ⟨source, next⟩
-          have hdest := congrArg Resumption.dest hsem
-          have hleft := M.dest_behavior_view state
-          rw [hview] at hleft
-          have hdest' := hleft.symm.trans
-            (hdest.trans (FreeM.dest_toResumption_liftBind position children))
-          have hsigma := Sum.inr.inj hdest'
-          have hposition : source = position := (Sigma.mk.inj hsigma).1
-          subst position
-          have hnext :
-              (fun direction => M.toDynSystem.behavior (next direction)) =
-                fun direction => FreeM.toResumption (children direction) :=
-            eq_of_heq (Sigma.mk.inj hsigma).2
-          apply (M.terminatesFrom_query_iff state source next hview).mpr
-          intro direction
-          exact ih direction (next direction) (congrFun hnext direction)
+      obtain ⟨next, hview, hnext⟩ :=
+        M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind (next := children) hsem
+      exact (M.terminatesFrom_query_iff state position next hview).mpr fun direction =>
+        ih direction (next direction) (hnext direction)
 
 /-- Accessibility is exactly existence of a well-founded free-program
 presentation of the state's coinductive behavior. -/

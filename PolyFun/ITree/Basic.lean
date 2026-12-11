@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import PolyFun.PFunctor.Basic
-public import PolyFun.PFunctor.M
+public import PolyFun.PFunctor.Resumption
 public import PolyFun.Control.Monad.Iter
 
 /-! # Interaction trees
@@ -34,7 +34,7 @@ independent. For `α : Type uα`, the resulting tree lives in `Type (max uA uB u
 ## Main definitions
 
 * `ITree.Shape`: the kind of a node without its children: a pure leaf, a silent step, or a query.
-* `ITree.Poly`: the raw polynomial `F + C α + y` whose M-type carries the trees.
+* `ITree.Poly`: the raw polynomial `(F + y) + C α` whose M-type carries the trees.
 * `ITree.ViewPoly`: the polynomial with positions `ITree.Shape F α`, which presents one layer of
   a tree as a leaf, a silent step, or a query.
 * `ITree`: interaction trees over events `F` with leaves of type `α`.
@@ -57,7 +57,7 @@ independent. For `α : Type uα`, the resulting tree lives in `Type (max uA uB u
 
 ## Implementation notes
 
-The raw carrier is the M-type (final coalgebra) of the sum `ITree.Poly F α = F + C α + y`, with
+The raw carrier is the M-type (final coalgebra) of the sum `ITree.Poly F α = (F + y) + C α`, with
 visible queries first. `ITree F α` is a one-field structure around that carrier, with
 definitionally inverse `ITree.toM` and `ITree.ofM` maps. The separate `ITree.ViewPoly F α`
 presents each layer of a tree as a pure leaf, a silent step, or a visible query.
@@ -126,27 +126,27 @@ def ViewPoly (F : PFunctor.{uA, uB}) (α : Type uα) : PFunctor.{max uA uα, uB}
 
 /-- The polynomial whose M-type is the raw carrier of `ITree F α`.
 
-Visible queries come first, return leaves second, and silent steps third. This
-is definitionally the polynomial expression `F + C α + y`. -/
+Visible queries come first, silent steps second, and return leaves third. This
+is definitionally the polynomial expression `(F + y) + C α`. -/
 @[reducible]
 def Poly (F : PFunctor.{uA, uB}) (α : Type uα) : PFunctor.{max uA uα, uB} :=
-  F + PFunctor.C α + PFunctor.y
+  (F + PFunctor.y.{uA, uB}) + PFunctor.C α
 
 /-! ### Raw/computational one-step conversion -/
 
 variable {F : PFunctor.{uA, uB}} {α : Type uα}
 
-/-- Repack an ergonomic `Shape`-based layer as a layer of `F + C α + y`. -/
+/-- Repack an ergonomic `Shape`-based layer as a layer of `(F + y) + C α`. -/
 def pack {X : Type uS} : (ViewPoly F α).Obj X → (Poly F α).Obj X
-  | .mk (.pure value) _ => .mk (.inl (.inr value)) PEmpty.elim
-  | .mk .step next => .mk (.inr PUnit.unit) next
+  | .mk (.pure value) _ => .mk (.inr value) PEmpty.elim
+  | .mk .step next => .mk (.inl (.inr PUnit.unit)) next
   | .mk (.query position) next => .mk (.inl (.inl position)) next
 
-/-- Unpack a layer of `F + C α + y` into the ergonomic `Shape` view. -/
+/-- Unpack a layer of `(F + y) + C α` into the ergonomic `Shape` view. -/
 def unpack {X : Type uS} : (Poly F α).Obj X → (ViewPoly F α).Obj X
   | .mk (.inl (.inl position)) next => .mk (.query position) next
-  | .mk (.inl (.inr value)) _ => .mk (.pure value) PEmpty.elim
-  | .mk (.inr _) next => .mk .step next
+  | .mk (.inr value) _ => .mk (.pure value) PEmpty.elim
+  | .mk (.inl (.inr _)) next => .mk .step next
 
 @[simp] theorem unpack_pack {X : Type uS} (layer : (ViewPoly F α).Obj X) :
     unpack (pack layer) = layer := by
@@ -159,11 +159,11 @@ def unpack {X : Type uS} : (Poly F α).Obj X → (ViewPoly F α).Obj X
 @[simp] theorem pack_unpack {X : Type uS} (layer : (Poly F α).Obj X) :
     pack (unpack layer) = layer := by
   rcases layer with ⟨shape, next⟩
-  rcases shape with ⟨position | value⟩ | step
+  rcases shape with ⟨position | step⟩ | value
   · rfl
-  · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
   · cases step
     rfl
+  · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
 
 /-- The raw sum-polynomial layer is equivalent to the ergonomic ITree view. -/
 def viewEquiv {X : Type uS} : (Poly F α).Obj X ≃ (ViewPoly F α).Obj X where
@@ -176,11 +176,11 @@ def viewEquiv {X : Type uS} : (Poly F α).Obj X ≃ (ViewPoly F α).Obj X where
     (layer : (Poly F α).Obj X) :
     unpack ((Poly F α).map f layer) = (ViewPoly F α).map f (unpack layer) := by
   rcases layer with ⟨shape, next⟩
-  rcases shape with ⟨position | value⟩ | step
+  rcases shape with ⟨position | step⟩ | value
   · rfl
-  · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
   · cases step
     rfl
+  · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
 
 theorem pack_map {X : Type uS} {Y : Type uT} (f : X → Y)
     (layer : (ViewPoly F α).Obj X) :
@@ -195,7 +195,7 @@ end ITree
 
 /-- Interaction trees over events `F : PFunctor.{uA, uB}` with leaves of type
 `α : Type uα`, represented by the final coalgebra (M-type) of
-`F + PFunctor.C α + PFunctor.y`.
+`(F + PFunctor.y.{uA, uB}) + PFunctor.C α`.
 
 Event names, event answers, and returned values may live in independent
 universes. The resulting tree lives in `Type (max uA uB uα)`.
@@ -227,7 +227,7 @@ theorem toM_injective : Function.Injective (toM : ITree F α → PFunctor.M (Pol
 @[ext] theorem ext {left right : ITree F α} (h : left.toM = right.toM) : left = right :=
   toM_injective h
 
-/-- The equivalence with the raw M-type of `F + C α + y`. Both round trips
+/-- The equivalence with the raw M-type of `(F + y) + C α`. Both round trips
 hold definitionally by structure eta. -/
 def equivM : ITree F α ≃ PFunctor.M (Poly F α) where
   toFun := toM
@@ -366,8 +366,8 @@ theorem bisim (R : ITree F α → ITree F α → Prop)
     ∀ left right, R left right → left = right := by
   intro left right hrel
   apply toM_injective
-  refine PFunctor.M.bisim (fun rawLeft rawRight => R (ofM rawLeft) (ofM rawRight)) ?_
-      left.toM right.toM hrel
+  refine PFunctor.Resumption.bisim (p := F + PFunctor.y.{uA, uB})
+    (fun x y => R (ofM x) (ofM y)) ?_ hrel
   intro rawLeft rawRight hraw
   obtain ⟨shape, leftNext, rightNext, hleft, hright, hnext⟩ :=
     step (ofM rawLeft) (ofM rawRight) hraw
@@ -377,18 +377,16 @@ theorem bisim (R : ITree F α → ITree F α → Prop)
   have hrightRaw : PFunctor.M.dest rawRight =
       pack ((ViewPoly F α).map toM (.mk shape rightNext)) := by
     rw [← pack_shape' (ofM rawRight), hright]
+  have hl := congrArg (PFunctor.Resumption.unpack (p := F + PFunctor.y.{uA, uB})) hleftRaw
+  have hr := congrArg (PFunctor.Resumption.unpack (p := F + PFunctor.y.{uA, uB})) hrightRaw
   cases shape with
-  | pure value =>
-      exact ⟨.inl (.inr value), PEmpty.elim, PEmpty.elim,
-        hleftRaw, hrightRaw, fun direction => direction.elim⟩
+  | pure value => exact .pure value hl hr
   | step =>
-      exact ⟨.inr PUnit.unit, fun direction => (leftNext direction).toM,
-        fun direction => (rightNext direction).toM, hleftRaw, hrightRaw,
-        fun direction => hnext direction⟩
+    exact .query (.inr PUnit.unit) (fun d => (leftNext d).toM) (fun d => (rightNext d).toM)
+      hl hr hnext
   | query position =>
-      exact ⟨.inl (.inl position), fun direction => (leftNext direction).toM,
-        fun direction => (rightNext direction).toM, hleftRaw, hrightRaw,
-        fun direction => hnext direction⟩
+    exact .query (.inl position) (fun d => (leftNext d).toM) (fun d => (rightNext d).toM)
+      hl hr hnext
 
 /-- Finality of `ITree.corec` in the computational view. -/
 theorem corec_unique {S : Type uS} (next : S → (ViewPoly F α).Obj S)
@@ -475,44 +473,9 @@ theorem shape_cases {motive : ITree F α → Prop} (t : ITree F α)
   · rw [eq_step_of_dest h]; exact step _
   · rw [eq_query_of_dest h]; exact query a c
 
-/-! ### Monadic bind via `ITree.corec`
-
-The Rocq `bind` (`Core/ITreeDefinition.v:157-168`) is a `cofix` over `subst`.
-We translate it to `ITree.corec` by carrying a sum state: `Sum.inl t` means "we
-are still consuming the original tree `t`", `Sum.inr u` means "we have spliced
-in `k r` for some leaf `r` and are now propagating `u`'s structure". -/
-
-/-- Step transformer used by `bind`: peel off one node from the current state
-and emit the corresponding output node together with the next state. -/
-def bindStep (k : α → ITree F β) :
-    ITree F α ⊕ ITree F β → (ViewPoly F β).Obj (ITree F α ⊕ ITree F β)
-  | .inl t =>
-      match shape' t with
-      | .mk (.pure r) _ =>
-          match shape' (k r) with
-          | .mk s c => .mk s (fun b => .inr (c b))
-      | .mk .step c => .mk .step (fun _ => .inl (c PUnit.unit))
-      | .mk (.query a) c => .mk (.query a) (fun b => .inl (c b))
-  | .inr u =>
-      match shape' u with
-      | .mk s c => .mk s (fun b => .inr (c b))
-
-theorem bindStep_inl (k : α → ITree F β) (t : ITree F α) : bindStep k (.inl t) =
-      (match shape' t with
-        | .mk (.pure r) _ =>
-            match shape' (k r) with
-            | .mk s c => .mk s (fun b => .inr (c b))
-        | .mk .step c => .mk .step (fun _ => .inl (c PUnit.unit))
-        | .mk (.query a) c => .mk (.query a) (fun b => .inl (c b))) := rfl
-
-theorem bindStep_inr (k : α → ITree F β) (u : ITree F β) : bindStep k (.inr u) =
-      (match shape' u with
-        | .mk s c => .mk s (fun b => .inr (c b))) := rfl
-
-/-- Monadic bind on ITrees. `t.bind k` runs `t` until it reaches a `.pure r`
-leaf and then continues with `k r`. (Rocq `ITree.bind`.) -/
+/-- Substitute a tree at every return, preserving visible and silent events. -/
 def bind (t : ITree F α) (k : α → ITree F β) : ITree F β :=
-  corec (bindStep k) (.inl t)
+  ofM (PFunctor.Resumption.bind (p := F + PFunctor.y.{uA, uB}) t.toM (fun a => (k a).toM))
 
 /-! ### Iteration via `ITree.corec`
 
@@ -584,16 +547,6 @@ to the equational theory stated on `iter`. -/
 theorem iterM_eq_iter {β : Type uα} (body : β → ITree F (β ⊕ α)) (init : β) :
     iterM body init = iter body init :=
   rfl
-
-/-! ### Definitional unfoldings
-
-These match Rocq's `Core/ITreeDefinition.v:208-217` (`unfold_bind`,
-`unfold_iter`) but as one-step `simp` lemmas on `shape'`. The full equational
-theory (`bind_pure_left`, `bind_assoc`, `iter_unfold`, …) requires
-bisimulation reasoning and lives in `PolyFun.ITree.Bisim.*`. -/
-
-@[simp] theorem shape'_bind (t : ITree F α) (k : α → ITree F β) : shape' (bind t k) =
-      shape' (corec (bindStep k) (.inl t)) := rfl
 
 @[simp] theorem shape'_iter (body : β → ITree F (β ⊕ α)) (init : β) : shape' (iter body init) =
       shape' (corec (iterStep body) (body init)) := rfl

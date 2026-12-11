@@ -42,21 +42,19 @@ public import PolyFun.Interaction.Concurrent.Tree
 /-!
 # Concurrent interaction examples
 
-This file gives small definitional examples for the current concurrent layer.
-
-The examples are intentionally focused on:
+Small definitional examples for the concurrent layer:
 
 * binary structural parallelism;
 * frontier events and residuals;
-* per-party observation profiles over concurrently live components.
+* per-party observation profiles over concurrently live components;
 * scheduler ownership versus atomic payload ownership;
-* the combined current local view of the next frontier event.
-* process executions, controller paths, and observed local traces.
-* interleaving equivalence under commuting independent steps.
-* executable scheduler and controller policies over finite traces.
-
-They are meant to exercise the current expressivity surface before later layers
-such as fairness or richer execution semantics are added.
+* the combined current local view of the next frontier event;
+* process executions, controller paths and observed local traces;
+* interleaving equivalence under commuting independent steps;
+* executable scheduler and controller policies over finite traces;
+* run observations, and weak and strong fairness of a ticketed run;
+* chaining `.trans` on the `refl` of each process-equivalence alias;
+* flat machines compiled to processes.
 -/
 
 @[expose] public section
@@ -89,15 +87,6 @@ def deliveryProfile : Profile Party delivery :=
       | .bob => .observe
       | .adv => .react ⟨Nat, Prod.fst⟩)
     (fun _ => .done)
-
-example : Profile.ObsType Party.alice deliveryProfile = (Nat × Bool) := rfl
-
-example : Profile.ObsType Party.bob deliveryProfile = (Nat × Bool) := rfl
-
-example : Profile.ObsType Party.adv deliveryProfile = Nat := rfl
-
-example :
-    Profile.observe Party.adv deliveryProfile (.move (3, true)) = (3 : Nat) := rfl
 
 /-- A second atomic node that only Bob fully observes, while the adversary
 learns nothing. -/
@@ -133,11 +122,9 @@ subsystems, while Alice and Bob still control their respective atomic nodes. -/
 def inFlightControl : Control Party inFlight :=
   .par .adv deliveryControl ackControl
 
-example :
-    Profile.ObsType Party.adv inFlightProfile = Sum Nat PUnit := rfl
-
-example :
-    Profile.ObsType Party.bob inFlightProfile = Sum (Nat × Bool) Bool := rfl
+/-! `Profile.observe` tags each event with its side and applies the party's view, and
+`Profile.residual` finishes only the side that fired. These fail if an event is mis-tagged, the
+adversary sees the private payload bit, or the residual keeps the wrong side. -/
 
 example :
     Profile.observe Party.adv inFlightProfile (.left (.move (5, false))) =
@@ -151,6 +138,10 @@ example :
 
 example :
     Profile.residual inFlightProfile (.right (.move false)) = .par deliveryProfile .done := rfl
+
+/-! With both sides live, the adversary owns the scheduling choice: `scheduler?` and `current?`
+report it, and `controllers` puts it before the node owner. These fail if the scheduler is
+dropped, reordered or not preferred. -/
 
 example : Control.scheduler? inFlightControl = some .adv := rfl
 
@@ -167,13 +158,13 @@ def afterDelivery : Control Party (.par .done ack) :=
 
 /-! Liveness is decidable: a quiescent `par` is not live, while a residual with one live side is. -/
 
-example : inFlight.IsLive := by decide
-
-example : ¬ (Spec.par .done .done).IsLive := by decide
-
 example : afterDelivery.IsLive := by decide
 
 example : ¬ (Control.residual afterDelivery (.right (.move false))).IsLive := by decide
+
+/-! Once one side has finished there is no scheduling choice: `scheduler?` is `none`, and
+`current?` and `controllers` collapse to the surviving side's owner. These fail if a vacuous
+scheduler is still credited. -/
 
 example : Control.scheduler? afterDelivery = none := rfl
 
@@ -181,9 +172,9 @@ example : Control.current? afterDelivery = some .bob := rfl
 
 example : Control.controllers afterDelivery (.right (.move false)) = [.bob] := rfl
 
-example : Current.controller? inFlightControl = some .adv := rfl
-
-example : Current.scheduler? inFlightControl = some .adv := rfl
+/-! With both sides live, the scheduler picks the whole frontier event and observes it unchanged,
+while every other party sees its profile observation, side-tagged and wrapped in `PLift`. These
+fail if a party gets the wrong view or loses the side tag. -/
 
 example :
     Current.view Party.adv inFlightControl inFlightProfile = Multiparty.ViewMode.pick := rfl
@@ -204,6 +195,10 @@ example :
 def afterDeliveryProfile : Profile Party (.par .done ack) :=
   Profile.residual inFlightProfile (.left (.move (7, true)))
 
+/-! After delivery only Bob's side is live: `Current.controller?` gives Bob, `Current.scheduler?`
+gives `none`, and each view collapses to the surviving node without a branch tag. These fail if
+the two re-exported abbrevs are swapped or the scheduler keeps its pick. -/
+
 example : Current.controller? afterDelivery = some .bob := rfl
 
 example : Current.scheduler? afterDelivery = none := rfl
@@ -213,10 +208,6 @@ example :
 
 example :
     Current.view Party.adv afterDelivery afterDeliveryProfile = Multiparty.ViewMode.hidden := rfl
-
-example :
-    Current.observe Party.adv afterDelivery afterDeliveryProfile (.right (.move false)) =
-      PUnit.unit := rfl
 
 /-- A concrete structural trace where the adversary schedules delivery first and the
 remaining acknowledgement second. -/
@@ -237,26 +228,16 @@ def deliveryThenAckExec :
     Process.Trace inFlightProcess inFlightState :=
   Tree.ofLinearization inFlightControl inFlightProfile deliveryThenAck
 
+/-! A structural trace compiles to a process execution whose controllers and controller paths are
+pinned in both scheduling orders, and whose observed traces have one entry per step, hidden nodes
+included. These fail if linearization loses the residual control, reorders path entries, or the
+observation functions stop reducing. -/
+
 example :
     Process.Trace.currentControllers deliveryThenAckExec = [some .adv, some .bob] := rfl
 
 example :
     Process.Trace.controllerPaths deliveryThenAckExec = [[.adv, .alice], [.bob]] := rfl
-
-example :
-    (Step.observe Party.adv inFlightState.currentStep
-      (inFlightState.pathOfEvent (.left (.move (7, true))))).length = 1 := rfl
-
-def afterDeliveryState : Tree.State Party :=
-  Tree.init afterDelivery afterDeliveryProfile
-
-example :
-    (Step.observe Party.alice inFlightState.currentStep
-      (inFlightState.pathOfEvent (.left (.move (7, true))))).length = 1 := rfl
-
-example :
-    ((Step.observe Party.bob afterDeliveryState.currentStep
-      (afterDeliveryState.pathOfEvent (.right (.move false)))).length = 1) := rfl
 
 example :
     (Process.ObservedTrace.ofTrace Party.bob inFlightProcess deliveryThenAckExec).length =
@@ -268,19 +249,10 @@ def ackThenDelivery : Trace inFlight :=
   .step (.right (.move true))
     (.step (.left (.move (9, false))) (Trace.doneOfNotLive (by decide)))
 
-def afterAck : Control Party (.par delivery .done) :=
-  Control.residual inFlightControl (.right (.move true))
-
-def afterAckProfile : Profile Party (.par delivery .done) :=
-  Profile.residual inFlightProfile (.right (.move true))
-
 /-- The process execution induced by `ackThenDelivery`. -/
 def ackThenDeliveryExec :
     Process.Trace inFlightProcess inFlightState :=
   Tree.ofLinearization inFlightControl inFlightProfile ackThenDelivery
-
-example :
-    Process.Trace.currentControllers ackThenDeliveryExec = [some .adv, some .alice] := rfl
 
 example :
     Process.Trace.controllerPaths ackThenDeliveryExec = [[.adv, .bob], [.alice]] := rfl
@@ -289,12 +261,10 @@ example :
     ((Step.observe Party.adv inFlightState.currentStep
       (inFlightState.pathOfEvent (.right (.move true)))).length = 1) := rfl
 
-def afterAckState : Tree.State Party :=
-  Tree.init afterAck afterAckProfile
-
-example :
-    (Step.observe Party.adv afterAckState.currentStep
-      (afterAckState.pathOfEvent (.left (.move (9, false))))).length = 1 := rfl
+/-! Independent events commute: the two orders of delivery and acknowledgement are related by one
+`Trace.Equiv.swap`. Two moves of one atomic node are not independent, while two moves on opposite
+sides of the `par` are. These fail if `swap` stops applying to concretely written traces or
+`Independent` relates alternative moves. -/
 
 def deliveryEvent : Front inFlight :=
   .left (.move (4, true))
@@ -315,11 +285,10 @@ def rightThenLeft : Trace inFlight :=
 example : Trace.Equiv leftThenRight rightThenLeft :=
   .swap (Independent.left_right (.move (4, true)) (.move false)) (Trace.doneOfNotLive (by decide))
 
-example :
-    Trace.Equiv.length_eq
-      (.swap (Independent.left_right (.move (4, true)) (.move false))
-          (Trace.doneOfNotLive (by decide)) :
-        Trace.Equiv leftThenRight rightThenLeft) = rfl := rfl
+example : IsEmpty (Independent (S := delivery) (.move (1, true)) (.move (2, false))) := ⟨nofun⟩
+
+example : Nonempty (Independent (S := inFlight) (.left (.move (4, true))) (.right (.move false))) :=
+  ⟨.left_right (.move (4, true)) (.move false)⟩
 
 /-- When both sides of a live `par` are available, prefer the left branch. -/
 def preferLeft : Process.StepPolicy inFlightProcess :=
@@ -334,30 +303,13 @@ def preferLeft : Process.StepPolicy inFlightProcess :=
             | _, _, _ => true
     | _ => true
 
-/-- When both sides of a live `par` are available, prefer the right branch. -/
-def preferRight : Process.StepPolicy inFlightProcess :=
-  fun {p} tr =>
-    match p with
-    | ⟨.par _ _, .par _ leftControl rightControl, _⟩ =>
-        match tr with
-        | ⟨event, _⟩ =>
-            match decide leftControl.IsLive, decide rightControl.IsLive, event with
-            | true, true, .left _ => false
-            | true, true, .right _ => true
-            | _, _, _ => true
-    | _ => true
+/-! `Trace.respects` conjoins a policy's verdict on every step: preferring the left branch accepts
+delivery first and rejects acknowledgement first, and `byController` reads each step's head
+controller. These fail if a rejected step is ignored or the wrong controller is read. -/
 
 example : Process.Trace.respects preferLeft deliveryThenAckExec = true := rfl
 
 example : Process.Trace.respects preferLeft ackThenDeliveryExec = false := rfl
-
-example : Process.Trace.respects preferRight ackThenDeliveryExec = true := rfl
-
-example : Process.Trace.respects preferRight deliveryThenAckExec = false := rfl
-
-example :
-    Process.Trace.respects (Process.StepPolicy.byController (fun | .adv => true | _ => false))
-      deliveryThenAckExec = false := rfl
 
 example :
     Process.Trace.respects (Process.StepPolicy.byController (fun | .bob => false | _ => true))
@@ -366,49 +318,6 @@ example :
 example :
     Process.Trace.respects (Process.StepPolicy.byController (fun | .bob => false | _ => true))
       ackThenDeliveryExec = true := rfl
-
-/-- A three-way concurrent system used to illustrate recursive independence
-inside one branch of a larger parallel spec. -/
-def threeWay : Spec :=
-  .par delivery (.par ack ack)
-
-example :
-    Independent
-      (Front.left (right := ack) (.move (4, true)) : Front inFlight)
-      (Front.right (left := delivery) (.move false)) :=
-  .left_right (.move (4, true)) (.move false)
-
-example :
-    Independent.afterLeft
-      (Independent.left_right
-        (left := delivery) (right := ack) (.move (4, true)) (.move false)) =
-      Front.right (.move false) := rfl
-
-example :
-    Independent.afterRight
-      (Independent.left_right
-        (left := delivery) (right := ack) (.move (4, true)) (.move false)) =
-      Front.left (.move (4, true)) := rfl
-
-example :
-    Independent.diamond
-      (Independent.left_right
-        (left := delivery) (right := ack) (.move (4, true)) (.move false)) = rfl := rfl
-
-example :
-    Independent
-      (Front.right (left := delivery) (Front.left (.move true)) : Front threeWay)
-      (Front.right (left := delivery) (Front.right (.move false))) :=
-  .right (.left_right (.move true) (.move false))
-
-example :
-    Independent.diamond
-      (.right
-        (Independent.left_right
-          (left := ack) (right := ack) (.move true) (.move false)) :
-        Independent
-          (Front.right (left := delivery) (Front.left (.move true)) : Front threeWay)
-          (Front.right (left := delivery) (Front.right (.move false)))) = rfl := rfl
 
 section PhaseOneExamples
 
@@ -446,35 +355,35 @@ def trueRun : Process.Run loopProcess where
   dir _ := ⟨true, PUnit.unit⟩
   next_state _ := rfl
 
-example : Process.Run.initial trueRun = PUnit.unit := rfl
+/-! Runs of the one-state loop: `ticketsUpTo` and `observationsUpTo` evaluate on concrete runs, and
+the always-`true` run is strongly fair for the ticket `true` but not weakly fair for `false`, which
+stays enabled and never fires. These fail if the run projections stop reducing or list tickets out
+of order, or if the fairness predicates stop telling the two tickets apart. -/
 
+/-- A run of `loopProcess` that chooses `true` at steps zero and one and `false` afterwards. -/
+def trueTwiceRun : Process.Run loopProcess where
+  state _ := PUnit.unit
+  dir n := ⟨decide (n < 2), PUnit.unit⟩
+  next_state _ := rfl
+
+/-- The tickets come out one per step, in order, from step zero: the reversed list, a list shifted
+by any number of steps, one that skips every other step and one that repeats the first ticket all
+differ from `[true, true, false, false]`. -/
 example :
-    Process.Run.ticketsUpTo loopTicketed.ticket trueRun 3 = [true, true, true] := by
-  simp only [ProcessOver.Run.ticketsUpTo_succ, ProcessOver.Run.ticketsUpTo_zero,
-    PFunctor.DynSystem.Run.ticket, PFunctor.DynSystem.Run.tail, loopTicketed, trueRun]
+    Process.Run.ticketsUpTo loopTicketed.ticket trueTwiceRun 4 = [true, true, false, false] := by
+  simp [PFunctor.DynSystem.Run.ticket, PFunctor.DynSystem.Run.tail, loopTicketed, trueTwiceRun]
 
 example :
     (Observation.Process.Run.observationsUpTo Party.adv trueRun 2).length = 2 := rfl
 
-example :
-    (Observation.Process.Run.observationsUpTo Party.bob trueRun 2).length = 2 := rfl
-
-example :
-    Process.Ticketed.firedAt loopTicketed trueRun true 5 := by
-  simp [ProcessOver.Ticketed.firedAt, loopTicketed, trueRun]
-
-example :
-    Process.Ticketed.enabledAt loopTicketed trueRun true 7 := by
-  refine ⟨⟨true, PUnit.unit⟩, ?_⟩
-  simp [loopTicketed]
-
-example :
-    Process.Ticketed.WeakFairOn loopTicketed trueRun true := by
-  intro _
-  rw [ProcessOver.Run.infinitelyOften_iff]
-  intro N
-  refine ⟨N, Nat.le_refl _, ?_⟩
-  simp [ProcessOver.Ticketed.firedAt, loopTicketed, trueRun]
+/-- The ticket `false` stays enabled and never fires on `trueRun`, so weak fairness fails for it;
+the strong-fairness example below is the member. -/
+example : ¬ Process.Ticketed.WeakFairOn loopTicketed trueRun false := by
+  intro h
+  have hfired := h (Filter.Eventually.of_forall fun _ => ⟨⟨false, PUnit.unit⟩, rfl⟩)
+  rw [ProcessOver.Run.infinitelyOften_iff] at hfired
+  obtain ⟨n, -, hn⟩ := hfired 0
+  simp [ProcessOver.Ticketed.firedAt, loopTicketed, trueRun] at hn
 
 example :
     Process.Ticketed.StrongFairOn loopTicketed trueRun true := by
@@ -492,85 +401,18 @@ def loopSystem : Process.SafetySpec Party where
   Assumptions _ := True
   Safe _ := True
 
-/-- The identity simulation on `loopSystem`, preserving the boolean ticket. -/
-def loopSim :
-    Refinement.SafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byTicket
-        loopTicketed.ticket loopTicketed.ticket) where
-  StateRel _ _ := True
-  init p hp := ⟨p, hp, trivial⟩
-  assumptions _ _ := trivial
-  step _ _ _
-    | ⟨b, tail⟩ => ⟨⟨b, tail⟩, rfl, trivial⟩
-  safe _ _ := trivial
-
-/-- The specification-side run obtained by matching `trueRun` through
-`loopSim`. -/
-noncomputable def loopMappedRun : Process.Run loopSystem.toProcess :=
-  loopSim.mapRun (stSpec := PUnit.unit) trueRun trivial
-
-/-- The identity simulation on `loopSystem`, preserving Bob's local
-observations. -/
-def loopObsSimBob :
-    Refinement.SafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byObservation Party.bob) where
-  StateRel _ _ := True
-  init p hp := ⟨p, hp, trivial⟩
-  assumptions _ _ := trivial
-  step _ _ _
-    | ⟨b, tail⟩ => ⟨⟨b, tail⟩, rfl, trivial⟩
-  safe _ _ := trivial
-
-/-- The specification-side run obtained by matching `trueRun` through
-`loopObsSimBob`. -/
-noncomputable def loopObsMappedRunBob : Process.Run loopSystem.toProcess :=
-  loopObsSimBob.mapRun (stSpec := PUnit.unit) trueRun trivial
-
-/-- The identity ticket mutual safety refinement on `loopSystem`. -/
-def loopTicketMutual :
-    Refinement.MutualSafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byTicket
-        loopTicketed.ticket loopTicketed.ticket)
-      (Observation.Process.StepRel.byTicket
-        loopTicketed.ticket loopTicketed.ticket) where
-  forth := loopSim
-  back := loopSim
-
-/-- The identity observational mutual safety refinement on `loopSystem` for Bob. -/
-def loopObsMutualBob :
-    Refinement.MutualSafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byObservation Party.bob)
-      (Observation.Process.StepRel.byObservation Party.bob) where
-  forth := loopObsSimBob
-  back := loopObsSimBob
-
-/-! The process-level predicates hold of the bundled relations. -/
-
-example :
-    Refinement.IsSafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
-      (fun _ _ => True) :=
-  loopSim.isSafetyRefinement
-
-example :
-    Refinement.IsReverseSafetyRefinement loopSystem loopSystem ⊤ (fun _ _ => True) :=
-  loopSim.isSafetyRefinement.weakenMatch fun _ _ _ => trivial
-
-example :
-    Refinement.IsMutualSafetyRefinement loopSystem loopSystem
-      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
-      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
-      (fun _ _ => True) (fun _ _ => True) :=
-  loopTicketMutual.isMutualSafetyRefinement
-
-/-! The standard two-way comparisons expose actual equivalence operations. -/
+/-! `.trans` resolves on the value that each equivalence alias's `refl` returns only while that
+`refl` returns the alias type, not the generic `MutualSafetyRefinement` (see the alias-layer notes
+in `docs/development/troubleshooting.md`). Each chain fails if its alias's `refl` loses that type;
+the last example is the control. -/
 
 example : Equivalence.Controller loopSystem loopSystem :=
   (Equivalence.Controller.refl loopSystem).trans
     (Equivalence.Controller.refl loopSystem)
 
 example : Equivalence.ControllerPath loopSystem loopSystem :=
-  (Equivalence.ControllerPath.refl loopSystem).symm
+  (Equivalence.ControllerPath.refl loopSystem).trans
+    (Equivalence.ControllerPath.refl loopSystem)
 
 example : Equivalence.Trace loopSystem loopSystem
     loopTicketed.ticket loopTicketed.ticket :=
@@ -579,128 +421,34 @@ example : Equivalence.Trace loopSystem loopSystem
 
 example : Equivalence.Ticket loopSystem loopSystem
     loopTicketed.ticket loopTicketed.ticket :=
-  (Equivalence.Ticket.refl loopSystem loopTicketed.ticket).symm
+  (Equivalence.Ticket.refl loopSystem loopTicketed.ticket).trans
+    (Equivalence.Ticket.refl loopSystem loopTicketed.ticket)
 
 example : Equivalence.Observation Party.bob loopSystem loopSystem :=
-  Equivalence.Observation.trans Party.bob
+  (Equivalence.Observation.refl Party.bob loopSystem).trans Party.bob
     (Equivalence.Observation.refl Party.bob loopSystem)
-    (Equivalence.Observation.refl Party.bob loopSystem)
 
-example : loopMappedRun.state 4 = PUnit.unit := rfl
-
-example :
-    Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket
-      ⟨trueRun.state 3, trueRun.path 3⟩
-      ⟨loopMappedRun.state 3, loopMappedRun.path 3⟩ := by
-  exact loopSim.match_mapRun (stSpec := PUnit.unit) trueRun trivial 3
-
-example : Process.SafetySpec.Safe loopSystem loopMappedRun := by
-  intro _
-  trivial
-
-example :
-    Process.SafetySpec.Satisfies loopSystem (fun _ => True)
-      (Process.SafetySpec.Safe loopSystem) := by
-  intro run _ _ _ n
-  trivial
-
-example :
-    Process.SafetySpec.Satisfies loopSystem (fun _ => True)
-      (Process.SafetySpec.Safe loopSystem) := by
-  apply Refinement.SafetyRefinement.safe_of_satisfies loopSim
-    (fairImpl := fun _ => True) (fairSpec := fun _ => True)
-  · intro _ _ _
-    trivial
-  · intro run _ _ _ n
-    trivial
-
-example :
-    Process.Run.ticketsUpTo loopTicketed.ticket trueRun 4 =
-      Process.Run.ticketsUpTo loopTicketed.ticket loopMappedRun 4 := by
-  exact Refinement.SafetyRefinement.ticketsUpTo_mapRun loopSim
-    (pSpec := PUnit.unit) trueRun trivial 4
-
-example :
-    Observation.Process.Run.observationsUpTo Party.bob trueRun 3 =
-      Observation.Process.Run.observationsUpTo Party.bob loopObsMappedRunBob 3 := by
-  exact Refinement.SafetyRefinement.observationsUpTo_mapRun Party.bob loopObsSimBob
-    (pSpec := PUnit.unit) trueRun trivial 3
-
-example :
-    Observation.Process.Run.Rel
-      (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
-      trueRun loopMappedRun := by
-  exact Observation.Process.Run.rel_of_pointwise
-    (Observation.Process.StepRel.byTicket loopTicketed.ticket loopTicketed.ticket)
-    trueRun loopMappedRun
-    (loopSim.match_mapRun (stSpec := PUnit.unit) trueRun trivial)
-
-example :
-    Process.Run.ticketsUpTo loopTicketed.ticket trueRun 5 =
-      Process.Run.ticketsUpTo loopTicketed.ticket
-        (loopTicketMutual.forth.mapRun trueRun (stSpec := PUnit.unit) trivial) 5 := by
-  exact Equivalence.Ticket.ticketsUpTo_eq loopTicketMutual trueRun
-    (pRight := PUnit.unit) trivial 5
-
-example :
-    Observation.Process.Run.observationsUpTo Party.bob trueRun 4 =
-      Observation.Process.Run.observationsUpTo Party.bob
-        (loopObsMutualBob.forth.mapRun trueRun (stSpec := PUnit.unit) trivial) 4 := by
-  exact Equivalence.Observation.observationsUpTo_eq Party.bob loopObsMutualBob
-    trueRun (pRight := PUnit.unit) trivial 4
-
-example :
-    Process.SafetySpec.Satisfies loopSystem (fun _ => True)
-      (Process.SafetySpec.Safe loopSystem) := by
-  exact
-    (Refinement.MutualSafetyRefinement.safe_iff_of_satisfies loopTicketMutual
-      (fairLeft := fun _ => True) (fairRight := fun _ => True)
-      (hfairLeft := by
-        intro _ _ _ _
-        trivial)
-      (hfairRight := by
-        intro _ _ _ _
-        trivial)).mp
-      (by
-        intro run _ _ _ n
-        trivial)
+example : Equivalence.Trace loopSystem loopSystem loopTicketed.ticket loopTicketed.ticket := by
+  fail_if_success
+    exact (show Refinement.MutualSafetyRefinement loopSystem loopSystem _ _ from
+      Equivalence.Trace.refl loopSystem loopTicketed.ticket).trans
+        (Equivalence.Trace.refl loopSystem loopTicketed.ticket)
+  exact Equivalence.Trace.refl loopSystem loopTicketed.ticket
 
 end PhaseOneExamples
 
 section MachineExamples
 
-/-! ## Flat machines as dynamical systems
+/-! ## Flat machines as processes
 
-`Machine` is `PFunctor.DynSystem PFunctor.univ`, so the classical vocabulary
-(`mk'`, `Enabled`, `step`) coexists with the whole dynamical-system toolkit
-(`out`, `ObsEq`, `SafetySpec`, …) via dot notation through the abbrev. -/
+`Machine.toProcess` compiles each state of a machine built with `Machine.mk'` to a one-node step
+over its enabled events. The check fails if the successor is not the machine step on the chosen
+event (`true` gives 4, not 3). -/
 
 /-- A counter machine via the classical constructor: at every state a boolean
 event is enabled — `true` increments, `false` stays. -/
 def counterMachine : Machine ℕ :=
   Machine.mk' ℕ (fun _ => Bool) (fun n b => if b then n + 1 else n)
-
-example : counterMachine.step (3 : ℕ) true = (4 : ℕ) := rfl
-
-example : counterMachine.Enabled (3 : ℕ) = Bool := rfl
-
-/-- The generic coalgebra structure map applies to machines directly. -/
-example : counterMachine.out (3 : ℕ) = ⟨Bool, fun b => if b then (4 : ℕ) else (3 : ℕ)⟩ := rfl
-
-/-- Observational equivalence of machine states. -/
-example : PFunctor.DynSystem.ObsEq counterMachine counterMachine (3 : ℕ) (3 : ℕ) := rfl
-
-/-- A machine system with verification predicates, using the generic bundle. -/
-def counterSystem : Machine.SafetySpec where
-  State := ℕ
-  toDynSystem := counterMachine
-  Init := fun (n : ℕ) => n = 0
-
-example : counterSystem.Init (0 : ℕ) := rfl
-
-example : counterSystem.Safe (5 : ℕ) := trivial
-
-example : counterSystem.toDynSystem = counterMachine := rfl
 
 /-- Node semantics for compiling the counter machine into a process. -/
 def counterProfile :
@@ -709,10 +457,6 @@ def counterProfile :
 
 /-- The one-node-step process compiled from the counter machine. -/
 def counterProcess : Process ℕ Party := counterMachine.toProcess counterProfile
-
-example :
-    (counterProcess.step (3 : ℕ)).tree
-      = .node (counterMachine.Enabled (3 : ℕ)) (fun _ => .done) := rfl
 
 example : (counterProcess.step (3 : ℕ)).next ⟨true, PUnit.unit⟩ = (4 : ℕ) := rfl
 

@@ -20,11 +20,15 @@ substitutions are environments, so the same operation composes a renaming with e
 ## Main definitions
 
 * `IPFunctor.ScopedSignature.Env.rename`: read an environment through a renaming.
+* `IPFunctor.ScopedSignature.Renaming.swapBlocks`: the exchange of two blocks of positions behind
+  a nearer one.
 
 ## Main statements
 
 * `IPFunctor.ScopedSignature.Env.rename_rename`: reading through two renamings is reading through
   their composite.
+* `IPFunctor.ScopedSignature.Env.rename_swapBlocks`: reading through `Renaming.swapBlocks`
+  exchanges the two blocks of an environment.
 * `IPFunctor.ScopedSignature.Term.rename_id`: renaming a term by the identity does not change it.
 * `IPFunctor.ScopedSignature.Term.rename_rename`: successive renamings of a term compose.
 -/
@@ -91,6 +95,15 @@ theorem rename_append_renaming {Ξ : List S} (ρ₁ : Renaming Ξ Δ) (ρ₂ : R
     cases x with
     | zero => rfl
     | succ x => exact congrFun (congrFun (ih fun _ y => ρ₁ _ y.succ) b) x
+
+/-- Reading through the exchange of two blocks exchanges their values. -/
+@[simp] theorem rename_swapBlocks {Ξ Δ₁ Δ₂ : List S} (ξ : Env V Ξ) (η₁ : Env V Δ₁)
+    (η₂ : Env V Δ₂) :
+    rename (Renaming.swapBlocks Ξ Δ₁ Δ₂) (append (append ξ η₂) η₁) =
+      append (append ξ η₁) η₂ := by
+  rw [Renaming.swapBlocks, rename_append_renaming, rename_append_renaming,
+    rename_weakenMany_append]
+  refine congrArg₂ append (congrArg (append · η₁) ?_) ?_ <;> funext a x <;> simp
 
 end Env
 

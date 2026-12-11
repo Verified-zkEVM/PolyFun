@@ -30,9 +30,14 @@ Over discrete answers, the mass of a measurable event is the fold of its indicat
 integration spec back along a free handler integrates against the measure folds of the
 implementations (`OpSpec.lintegral_pullback`).
 
-Under subprobability answers a constant postcondition folds to at most itself
-(`wpFold_lintegral_const_le`); under probability answers it folds to itself, and a constant added
-to a postcondition passes through the fold (`wpFold_lintegral_const_add`).
+The laws of the integral at one call pass to the fold by fusion (see
+`PolyFun/PFunctor/Free/WP.lean`). Over discrete answers the fold is additive
+(`wpFold_lintegral_add`) and commutes with scaling by a constant (`wpFold_lintegral_const_mul`). For
+all answer measures it is superadditive (`le_wpFold_lintegral_add`) and commutes with scaling by a
+finite constant (`wpFold_lintegral_const_mul'`). Under subprobability answers a constant
+postcondition folds to at most itself (`wpFold_lintegral_const_le`). Under probability answers it
+folds to itself (`wpFold_lintegral_const`), and a constant added to a postcondition passes through
+the fold (`wpFold_lintegral_const_add`).
 
 ## Main definitions
 
@@ -46,6 +51,10 @@ to a postcondition passes through the fold (`wpFold_lintegral_const_add`).
   measurable postcondition equals its fold.
 * `PFunctor.FreeM.measureFold_apply_eq_wpFold`: over discrete answers, the mass of a measurable
   event is the fold of its indicator.
+* `PFunctor.FreeM.wpFold_lintegral_add`, `PFunctor.FreeM.wpFold_lintegral_const_mul`: over discrete
+  answers, the fold is additive and homogeneous in the postcondition.
+* `PFunctor.FreeM.le_wpFold_lintegral_add`, `PFunctor.FreeM.wpFold_lintegral_const_mul'`: for all
+  answer measures, the fold is superadditive and commutes with scaling by a finite constant.
 * `PFunctor.OpSpec.lintegral_pullback`: pulling the integration spec back along a free handler
   integrates against the measure folds of the implementations when both answer spaces are
   discrete.
@@ -140,41 +149,62 @@ theorem measureFold_apply_eq_wpFold [∀ a, DiscreteMeasurableSpace (P.B a)] [Me
   rw [← lintegral_indicator_one hs]
   exact lintegral_measureFold_eq_wpFold ν x (measurable_one.indicator hs)
 
-/-! ## Total mass -/
+/-! ## Laws of the fold
+
+Each law of the integral at one call passes to the fold (see `PolyFun/PFunctor/Free/WP.lean`).
+The integral is additive and homogeneous on measurable integrands, and discrete answers make every
+continuation measurable. For all answer measures the lower integral is superadditive, and it
+commutes with scaling by a finite constant. -/
+
+/-- Over discrete answers, the fold of the integration spec is additive in the postcondition. -/
+theorem wpFold_lintegral_add [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P α)
+    (f g : α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x (fun r => f r + g r) =
+      wpFold (OpSpec.lintegral ν) x f + wpFold (OpSpec.lintegral ν) x g :=
+  wpFold_add (fun _ _ _ => lintegral_add_left Measurable.of_discrete _) x f g
+
+/-- For all answer measures, the fold of the integration spec is superadditive in the
+postcondition, as the lower integral is. `wpFold_lintegral_add` gives equality over discrete
+answers. -/
+theorem le_wpFold_lintegral_add (x : FreeM P α) (f g : α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x f + wpFold (OpSpec.lintegral ν) x g ≤
+      wpFold (OpSpec.lintegral ν) x fun r => f r + g r :=
+  le_wpFold_add (OpSpec.lintegral_mono ν) (fun _ f g => le_lintegral_add f g) x f g
+
+/-- Over discrete answers, scaling the postcondition by a constant scales the fold of the
+integration spec. -/
+theorem wpFold_lintegral_const_mul [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P α)
+    (c : ℝ≥0∞) (post : α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x (fun r => c * post r) = c * wpFold (OpSpec.lintegral ν) x post :=
+  wpFold_smul (M := ℝ≥0∞) (fun _ _ => lintegral_const_mul c Measurable.of_discrete) x post
+
+/-- For all answer measures, scaling the postcondition by a finite constant scales the fold of the
+integration spec. -/
+theorem wpFold_lintegral_const_mul' (x : FreeM P α) {c : ℝ≥0∞} (hc : c ≠ ∞)
+    (post : α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x (fun r => c * post r) = c * wpFold (OpSpec.lintegral ν) x post :=
+  wpFold_smul (M := ℝ≥0∞) (fun _ k => lintegral_const_mul' c k hc) x post
 
 /-- Under subprobability answers, a constant postcondition folds to at most itself. -/
 theorem wpFold_lintegral_const_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : FreeM P α)
-    (t : ℝ≥0∞) : wpFold (OpSpec.lintegral ν) x (fun _ => t) ≤ t := by
-  induction x with
-  | pure _ => exact le_rfl
-  | lift_bind a cont ih =>
-      change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => t) ∂ν a ≤ t
-      calc ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => t) ∂ν a ≤ ∫⁻ _, t ∂ν a :=
-            lintegral_mono ih
-        _ = t * ν a Set.univ := lintegral_const t
-        _ ≤ t := mul_le_of_le_one_right' (measure_univ_le (ν a))
+    (t : ℝ≥0∞) : wpFold (OpSpec.lintegral ν) x (fun _ => t) ≤ t :=
+  wpFold_const_le (OpSpec.lintegral_mono ν) (fun a => by
+    rw [OpSpec.lintegral_apply, lintegral_const]
+    exact mul_le_of_le_one_right' (measure_univ_le (ν a))) x
+
+/-- Under probability answers, a constant postcondition folds to itself. -/
+theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x (fun _ => t) = t :=
+  wpFold_const (fun _ => by rw [OpSpec.lintegral_apply, lintegral_const, measure_univ, mul_one]) x
 
 /-- Under probability answers, a constant added to a postcondition passes through the fold. -/
 theorem wpFold_lintegral_const_add [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞)
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x (fun r => t + post r) =
-      t + wpFold (OpSpec.lintegral ν) x post := by
-  induction x with
-  | pure _ => rfl
-  | lift_bind a cont ih =>
-      change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun r => t + post r) ∂ν a =
-        t + ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) post ∂ν a
-      simp only [ih]
-      rw [lintegral_add_left measurable_const, lintegral_const, measure_univ, mul_one]
-
-/-- Under probability answers, a constant postcondition folds to itself. -/
-theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :
-    wpFold (OpSpec.lintegral ν) x (fun _ => t) = t := by
-  induction x with
-  | pure _ => rfl
-  | lift_bind a cont ih =>
-      change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => t) ∂ν a = t
-      simp only [ih, lintegral_const, measure_univ, mul_one]
+      t + wpFold (OpSpec.lintegral ν) x post :=
+  wpFold_const_add (fun _ _ => by
+    rw [OpSpec.lintegral_apply, OpSpec.lintegral_apply, lintegral_add_left measurable_const,
+      lintegral_const, measure_univ, mul_one]) x post
 
 end FreeM
 

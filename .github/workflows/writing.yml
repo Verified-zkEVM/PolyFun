@@ -6,13 +6,19 @@ name: Writing
 # The pull request body comes from its author. Pass it to the checker through an environment
 # variable. Never interpolate it into a shell command.
 
+# Findings attach to the head commit, and every run on that commit adds its own copy. So a run
+# checks only what changed: a push checks the changed prose, an edit of the body checks the body,
+# and a change of the base checks the prose against the new base. An edit of the title alone, or
+# marking a draft ready for review, runs nothing.
+
 on:
   # Check every pull request, including a stacked one whose base is a different pull request.
   pull_request:
-    types: [opened, edited, reopened, synchronize, ready_for_review]
+    types: [opened, edited, reopened, synchronize]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # An edit has its own group, so that it does not cancel the check of a push.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'edited' && 'edit' || 'push' }}
   cancel-in-progress: true
 
 permissions:
@@ -21,6 +27,7 @@ permissions:
 jobs:
   test:
     name: Test Writing Checker
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,6 +44,7 @@ jobs:
 
   writing:
     name: Check Writing (warnings only)
+    if: github.event.action != 'edited' || github.event.changes.base || github.event.changes.body
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,10 +58,14 @@ jobs:
           version: "0.13.6"
           enable-cache: false
       - name: Check the changed prose
+        if: github.event.action != 'edited' || github.event.changes.base
         env:
           BASE_REF: ${{ github.base_ref }}
         run: uv run --no-project --python 3.12 python ./scripts/check-writing.py --base "origin/${BASE_REF}" --github
       - name: Check the pull request body
+        if: >-
+          github.event.action == 'opened' || github.event.action == 'reopened'
+          || github.event.changes.body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: printf '%s\n' "$PR_BODY" | uv run --no-project --python 3.12 python ./scripts/check-writing.py --stdin body --github

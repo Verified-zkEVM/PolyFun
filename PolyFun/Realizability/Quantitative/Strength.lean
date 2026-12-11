@@ -79,27 +79,6 @@ namespace PFunctor.DynSystem.DynComputation
 
 variable {p : PFunctor.{u, u}}
 
-/-- Retaining the input preserves relation-restricted resolution exactly. -/
-theorem resolvesInUnder_withInput_iff {A B : Type u} (M : DynComputation.{u} p A B)
-    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State × A) :
-    M.withInput.ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state.1 := by
-  induction k generalizing state with
-  | zero =>
-      rw [resolvesInUnder_zero, resolvesInUnder_zero]
-      rcases hview : M.view state.1 with value | ⟨position, next⟩
-      · exact iff_of_true ⟨_, view_withInput_of_return M hview⟩ ⟨_, rfl⟩
-      · rw [view_withInput_of_query M hview]
-        simp
-  | succ k ih =>
-      rcases hview : M.view state.1 with value | ⟨position, next⟩
-      · exact iff_of_true
-          (M.withInput.resolvesInUnder_return allows _ state _ (view_withInput_of_return M hview))
-          (M.resolvesInUnder_return allows _ _ _ hview)
-      · rw [M.withInput.resolvesInUnder_query_succ_iff allows k state position _
-            (view_withInput_of_query M hview),
-          M.resolvesInUnder_query_succ_iff allows k _ position next hview]
-        exact forall_congr' fun direction ↦ imp_congr_right fun _ ↦ ih _
-
 private theorem resumption_bind_map {X Y Z : Type u} (f : X → Y) (x : Resumption p X)
     (k : Y → Resumption p Z) :
     Resumption.bind (Resumption.map f x) k = Resumption.bind x (fun value ↦ k (f value)) := by

@@ -81,6 +81,7 @@ theorem wp_restrictIic_val (c : l)
     {α : Type u} (x : m α) (post : α → Set.Iic c) (epost : EStack⟨⟩) :
     (letI := restrictIic c hc; ((toWPMonad (m := m) (l := Set.Iic c)).toWP α).wp x post epost).val =
       ((toWPMonad (m := m) (l := l)).toWP α).wp x (fun a => (post a).val) epost := by
+  simp only [toWPMonad_wp]
   change MAlgOrdered.μ (Subtype.val <$> (x >>= fun a => pure (post a))) =
     MAlgOrdered.μ (x >>= fun a => pure (post a).val)
   simp only [map_bind, map_pure]

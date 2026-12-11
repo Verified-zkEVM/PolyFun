@@ -102,19 +102,17 @@ variable (ν : (a : P.A) → Measure (P.B a)) (c : P.A → ℝ≥0∞) {α : Typ
 
 /-- Over discrete answers, the leaf costs split off: the fold with leaf costs `post` is the
 expected charge plus the integration fold of the leaf costs. Integration is additive on the
-measurable continuations that discrete answers give. -/
+measurable continuations that discrete answers give, so one call splits in this way, and
+`wpFold_add` passes the split to the fold. -/
 theorem wpFold_expectedCharge_eq_add [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P α)
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.expectedCharge ν c) x post =
       wpFold (OpSpec.expectedCharge ν c) x (fun _ => 0) + wpFold (OpSpec.lintegral ν) x post := by
-  induction x with
-  | pure _ => exact (zero_add _).symm
-  | lift_bind a cont ih =>
-      change c a + ∫⁻ b, wpFold (OpSpec.expectedCharge ν c) (cont b) post ∂ν a =
-        (c a + ∫⁻ b, wpFold (OpSpec.expectedCharge ν c) (cont b) (fun _ => 0) ∂ν a) +
-          ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) post ∂ν a
-      simp only [ih]
-      rw [lintegral_add_left Measurable.of_discrete, add_assoc]
+  have H : ∀ a (f g : P.B a → ℝ≥0∞), (OpSpec.expectedCharge ν c a fun b => f b + g b) =
+      OpSpec.expectedCharge ν c a f + OpSpec.lintegral ν a g := fun a _ _ => by
+    rw [OpSpec.expectedCharge_apply, OpSpec.expectedCharge_apply, OpSpec.lintegral_apply,
+      lintegral_add_left Measurable.of_discrete, add_assoc]
+  simpa using wpFold_add H x (fun _ => 0) post
 
 /-- Over discrete answers, the fold with a measurable leaf cost `post` is the expected charge
 plus the integral of `post` under the measure fold. -/

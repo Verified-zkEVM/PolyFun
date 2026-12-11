@@ -27,11 +27,22 @@ zero fuel. A query with no possible answers satisfies the predicate as long as f
 `program` and resolves within `k` queries from every initial state. `runWith` interprets a
 bounded run through a monadic handler.
 
+`ResolvesInUnder` and `ReachableUnder` follow only the answers that an answer relation allows.
+Suppose a machine implements a program and returns within `k` queries along the allowed answers.
+Then its `k`-query run through a handler is the handled program, provided the handler does not
+distinguish continuations that agree on those answers (`Handler.CongrUnder`). This is
+`Implements.runWithInput_eq`. `PolyFun/PFunctor/Dynamical/DynComputation/BoundedClosure.lean`
+states how the two predicates behave along the constructions of `DynComputation`.
+
 ## Main definitions
 
 * `PFunctor.DynSystem.DynComputation.unroll`: the bounded free program from a state.
 * `PFunctor.DynSystem.DynComputation.run`: the bounded free program from an input's initial state.
 * `PFunctor.DynSystem.DynComputation.ResolvesIn`: absence of a fuel cutoff from a state.
+* `PFunctor.DynSystem.DynComputation.ResolvesInUnder`: every answer branch allowed by a
+  relation has at most `k` visible queries. A pending query at positive budget satisfies this
+  predicate vacuously if the relation allows no answer.
+* `PFunctor.DynSystem.DynComputation.ReachableUnder`: the states reachable by allowed answers.
 * `PFunctor.DynSystem.DynComputation.ImplementsWithin`: implementation within the query budget
   `k`.
 * `PFunctor.DynSystem.DynComputation.runWith`: interpret a bounded run from a state through
@@ -48,6 +59,12 @@ bounded run through a monadic handler.
   implementation is implementation plus resolution within `k` from every initial state.
 * `PFunctor.DynSystem.DynComputation.ImplementsWithin.seqComp`: bounded implementations compose
   sequentially. The composite implements the bind of the programs within the sum of the budgets.
+* `PFunctor.DynSystem.DynComputation.Implements.runWithInput_eq`: if a machine implements
+  `program` and returns within `k` queries along the allowed answers, its `k`-query run through a
+  handler that satisfies `Handler.CongrUnder` for those answers is the handled program.
+* `PFunctor.DynSystem.DynComputation.ReachableUnder.exists_behavior_eq_toResumption`: if a state
+  behaves as a program of an invariant that passes from a request to each allowed continuation,
+  every state reachable from it along allowed answers behaves as a program of that invariant.
 * `PFunctor.DynSystem.DynComputation.runWith_query_succ_stateT`: with positive fuel at a query
   state, run the `StateT σ m` handler on that query. Continue with one less unit of fuel from
   the state determined by the answer and with the updated handler state.
@@ -310,6 +327,228 @@ theorem ResolvesIn.mono {M : DynComputation.{u} p α β}
           rw [M.resolvesIn_query_succ_iff j state position next hview] at h
           rw [M.resolvesIn_query_succ_iff k state position next hview]
           exact fun direction => ih (h direction) (by omega)
+
+/-! ## Resolution under an answer relation -/
+
+/-- Every answer branch allowed by `allows` returns within `k` visible queries.
+
+This is the analogue of `DynComputation.ResolvesIn` relative to the answer relation `allows`.
+Disallowed typed answers remain part of the underlying interface syntax, but they are not quantified
+over by this bound. -/
+def ResolvesInUnder (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) : ℕ → M.State → Prop
+  | 0, state => match M.view state with
+    | Sum.inl _ => True
+    | Sum.inr _ => False
+  | k + 1, state => match M.view state with
+    | Sum.inl _ => True
+    | Sum.inr ⟨position, next⟩ =>
+        ∀ direction, allows position direction → M.ResolvesInUnder allows k (next direction)
+
+/-- At budget zero, relation-restricted resolution is exactly immediate return. -/
+theorem resolvesInUnder_zero (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (state : M.State) :
+    M.ResolvesInUnder allows 0 state ↔ ∃ value, M.view state = Sum.inl value := by
+  cases hview : M.view state <;> simp [ResolvesInUnder, hview]
+
+/-- A returning state resolves under every answer relation and every budget. -/
+@[simp] theorem resolvesInUnder_return (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State) (value : β)
+    (hview : M.view state = Sum.inl value) : M.ResolvesInUnder allows k state := by
+  cases k <;> simp [ResolvesInUnder, hview]
+
+/-- A query cannot resolve with zero remaining queries, even under a restrictive relation. -/
+theorem not_resolvesInUnder_query_zero (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (state : M.State) (position : p.A)
+    (next : p.B position → M.State) (hview : M.view state = Sum.inr ⟨position, next⟩) :
+    ¬M.ResolvesInUnder allows 0 state := by
+  simp [ResolvesInUnder, hview]
+
+/-- Unfold relation-restricted resolution at a querying state. -/
+theorem resolvesInUnder_query_succ_iff (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State)
+    (position : p.A) (next : p.B position → M.State)
+    (hview : M.view state = Sum.inr ⟨position, next⟩) :
+    M.ResolvesInUnder allows (k + 1) state ↔
+      ∀ direction, allows position direction →
+        M.ResolvesInUnder allows k (next direction) := by
+  simp [ResolvesInUnder, hview]
+
+/-- Relation-restricted resolution is monotone in the available query budget. -/
+theorem ResolvesInUnder.mono {M : DynComputation.{u} p α β}
+    {allows : ∀ position, p.B position → Prop} {j k : ℕ} {state : M.State}
+    (h : M.ResolvesInUnder allows j state) (hjk : j ≤ k) :
+    M.ResolvesInUnder allows k state := by
+  induction j generalizing k state with
+  | zero =>
+      obtain ⟨value, hview⟩ := (M.resolvesInUnder_zero allows state).mp h
+      exact M.resolvesInUnder_return allows k state value hview
+  | succ j ih =>
+      obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+      cases hview : M.view state with
+      | inl value => exact M.resolvesInUnder_return allows _ state value hview
+      | inr query =>
+          rcases query with ⟨position, next⟩
+          rw [M.resolvesInUnder_query_succ_iff allows j state position next hview] at h
+          rw [M.resolvesInUnder_query_succ_iff allows k state position next hview]
+          exact fun direction hAllows ↦ ih (h direction hAllows) (by omega)
+
+/-- Restricting the set of admitted answers preserves relation-restricted resolution. -/
+theorem ResolvesInUnder.mono_allows {M : DynComputation.{u} p α β}
+    {allows allows' : ∀ position, p.B position → Prop}
+    (hAllows : ∀ position direction, allows' position direction → allows position direction)
+    {k : ℕ} {state : M.State} (h : M.ResolvesInUnder allows k state) :
+    M.ResolvesInUnder allows' k state := by
+  induction k generalizing state with
+  | zero => simpa [ResolvesInUnder] using h
+  | succ k ih =>
+      cases hview : M.view state with
+      | inl value => exact M.resolvesInUnder_return allows' _ state value hview
+      | inr query =>
+          rcases query with ⟨position, next⟩
+          rw [M.resolvesInUnder_query_succ_iff allows k state position next hview] at h
+          rw [M.resolvesInUnder_query_succ_iff allows' k state position next hview]
+          exact fun direction hAllows' ↦
+            ih (h direction (hAllows position direction hAllows'))
+
+@[deprecated (since := "2026-12-05")] alias ResolvesInUnder.antitone := ResolvesInUnder.mono_allows
+
+/-- Allowing every typed answer recovers ordinary branchwise resolution. -/
+theorem resolvesInUnder_true_iff (M : DynComputation.{u} p α β)
+    (k : ℕ) (state : M.State) :
+    M.ResolvesInUnder (fun _ _ ↦ True) k state ↔ M.ResolvesIn k state := by
+  induction k generalizing state with
+  | zero =>
+      cases hview : M.view state <;> rfl
+  | succ k ih =>
+      cases hview : M.view state with
+      | inl value => simp [ResolvesInUnder, ResolvesIn, hview]
+      | inr query =>
+          rcases query with ⟨position, next⟩
+          simp only [ResolvesInUnder, ResolvesIn, hview, true_implies]
+          exact forall_congr' fun direction ↦ ih (next direction)
+
+@[deprecated (since := "2026-12-05")] alias resolvesInUnder_all_iff := resolvesInUnder_true_iff
+
+/-- Ordinary branchwise resolution implies resolution under any answer relation: restricting the
+allowed answers only weakens the universal quantification. -/
+theorem resolvesInUnder_of_resolvesIn (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) :
+    ∀ (k : ℕ) (state : M.State), M.ResolvesIn k state → M.ResolvesInUnder allows k state := by
+  intro k
+  induction k with
+  | zero =>
+      intro state h
+      rw [resolvesInUnder_zero]
+      cases hview : M.view state with
+      | inl value => exact ⟨value, rfl⟩
+      | inr query => simp [ResolvesIn, hview] at h
+  | succ k ih =>
+      intro state h
+      cases hview : M.view state with
+      | inl value => simp [ResolvesInUnder, hview]
+      | inr query =>
+          rcases query with ⟨position, next⟩
+          simp only [ResolvesInUnder, hview]
+          intro direction _
+          have h' := h
+          simp only [ResolvesIn, hview] at h'
+          exact ih _ (h' direction)
+
+/-! ## States reachable by allowed answers -/
+
+/-- `M.ReachableUnder allows source target`: answering the queries exposed from `source` by
+answers that `allows` accepts can lead to `target`. -/
+inductive ReachableUnder (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) : M.State → M.State → Prop
+  /-- Every state reaches itself. -/
+  | refl (state : M.State) : ReachableUnder M allows state state
+  /-- An allowed answer to an exposed query continues the run. -/
+  | step {source target : M.State} {position : p.A} {next : p.B position → M.State}
+      (hview : M.view source = Sum.inr ⟨position, next⟩) (direction : p.B position)
+      (hallows : allows position direction)
+      (hreach : ReachableUnder M allows (next direction) target) :
+      ReachableUnder M allows source target
+
+section ReachableUnder
+
+variable {M : DynComputation.{u} p α β} {allows : ∀ position, p.B position → Prop}
+
+/-- Reachability by allowed answers is transitive. -/
+theorem ReachableUnder.trans {source middle target : M.State}
+    (h₁ : M.ReachableUnder allows source middle) (h₂ : M.ReachableUnder allows middle target) :
+    M.ReachableUnder allows source target := by
+  induction h₁ with
+  | refl => exact h₂
+  | step hview direction hallows _ ih => exact .step hview direction hallows (ih h₂)
+
+/-- A state reachable by allowed answers reaches the successor of its query at every allowed
+answer. -/
+theorem ReachableUnder.tail {source state : M.State} (h : M.ReachableUnder allows source state)
+    {position : p.A} {next : p.B position → M.State}
+    (hview : M.view state = Sum.inr ⟨position, next⟩) (direction : p.B position)
+    (hallows : allows position direction) :
+    M.ReachableUnder allows source (next direction) :=
+  h.trans (.step hview direction hallows (.refl _))
+
+/-- Allowing more answers reaches more states. -/
+theorem ReachableUnder.mono_allows {allows' : ∀ position, p.B position → Prop}
+    (hAllows : ∀ position direction, allows position direction → allows' position direction)
+    {source target : M.State} (h : M.ReachableUnder allows source target) :
+    M.ReachableUnder allows' source target := by
+  induction h with
+  | refl => exact .refl _
+  | step hview direction hallows _ ih =>
+      exact .step hview direction (hAllows _ direction hallows) ih
+
+/-- A returning state reaches only itself: it exposes no query to answer. -/
+theorem ReachableUnder.eq_of_view_eq_inl {source target : M.State} {value : β}
+    (h : M.ReachableUnder allows source target) (hview : M.view source = Sum.inl value) :
+    target = source := by
+  cases h with
+  | refl => rfl
+  | step hview' => rw [hview] at hview'; cases hview'
+
+/-- A state reachable by allowed answers from a state that returns within `k` rounds along allowed
+answers returns within `k` rounds along them too. -/
+theorem ResolvesInUnder.of_reachableUnder {k : ℕ} {source target : M.State}
+    (h : M.ResolvesInUnder allows k source) (hreach : M.ReachableUnder allows source target) :
+    M.ResolvesInUnder allows k target := by
+  induction hreach generalizing k with
+  | refl => exact h
+  | step hview direction hallows _ ih =>
+      cases k with
+      | zero => exact absurd h (M.not_resolvesInUnder_query_zero allows _ _ _ hview)
+      | succ k =>
+          exact (ih ((M.resolvesInUnder_query_succ_iff allows k _ _ _ hview).mp h direction
+            hallows)).mono k.le_succ
+
+/-- Let `source` behave as the program `residual`, and let `invariant` pass from a program that
+makes a request to its continuation at every allowed answer. Every state reachable from `source`
+along allowed answers behaves as a program of `invariant`. -/
+theorem ReachableUnder.exists_behavior_eq_toResumption {source target : M.State}
+    (hreach : M.ReachableUnder allows source target) (invariant : FreeM p β → Prop)
+    (hstep : ∀ position (next : p.B position → FreeM p β) direction, allows position direction →
+      invariant (FreeM.liftBind position next) → invariant (next direction))
+    {residual : FreeM p β} (hsem : M.toDynSystem.behavior source = FreeM.toResumption residual)
+    (hresidual : invariant residual) :
+    ∃ reached, M.toDynSystem.behavior target = FreeM.toResumption reached ∧ invariant reached := by
+  induction hreach generalizing residual with
+  | refl => exact ⟨residual, hsem, hresidual⟩
+  | step hview direction hallows _ ih =>
+      cases residual with
+      | pure result =>
+          rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+          cases hview
+      | liftBind position rest =>
+          obtain ⟨successor, hquery, hrest⟩ :=
+            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          rw [hquery] at hview
+          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hview)
+          cases eq_of_heq hsuccessor
+          exact ih (hrest direction) (hstep _ _ direction hallows hresidual)
+
+end ReachableUnder
 
 /-! ## Closed deterministic trajectories -/
 
@@ -949,6 +1188,54 @@ theorem ImplementsWithin.runWithInput_eq [LawfulMonad m]
   have hrun := h input
   change M.unroll k (M.init input) = FreeM.map some (program input) at hrun
   simp_all
+
+/-- Let `state` be a state whose behavior is `program` and that returns within `k` visible
+queries along every branch of allowed answers. Let `handler` not distinguish continuations that
+agree on the allowed answers. Then the `k`-query run from `state` through `handler` is `program`
+handled by `handler`, with its result wrapped in `some`. -/
+theorem runWith_eq_map_some_liftM_of_behavior_eq [LawfulMonad m] (M : DynComputation.{u} q α β)
+    (handler : Handler m q) {allows : ∀ position, q.B position → Prop}
+    (hhandler : handler.CongrUnder allows) {k : ℕ} {state : M.State} {program : FreeM q β}
+    (hsem : M.toDynSystem.behavior state = FreeM.toResumption program)
+    (hres : M.ResolvesInUnder allows k state) :
+    M.runWith handler k state = some <$> program.liftM handler := by
+  induction k generalizing state program with
+  | zero =>
+      cases program with
+      | pure value =>
+          rw [M.runWith_return handler 0 state value
+            (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
+          simp
+      | liftBind position next =>
+          obtain ⟨successor, hview, -⟩ :=
+            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          exact absurd hres (M.not_resolvesInUnder_query_zero allows state position successor hview)
+  | succ k ih =>
+      cases program with
+      | pure value =>
+          rw [M.runWith_return handler (k + 1) state value
+            (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
+          simp
+      | liftBind position next =>
+          obtain ⟨successor, hview, hnext⟩ :=
+            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+          rw [M.resolvesInUnder_query_succ_iff allows k state position successor hview] at hres
+          rw [M.runWith_query_succ handler k state position successor hview]
+          simp only [FreeM.liftM, map_bind]
+          exact hhandler position _ _ fun direction hdirection =>
+            ih (hnext direction) (hres direction hdirection)
+
+/-- Let `M` implement `program` and return within `k` visible queries from the initial state of
+`input` along every branch of allowed answers. Let `handler` not distinguish continuations that
+agree on the allowed answers. Then the `k`-query run from `input` through `handler` is
+`program input` handled by `handler`, with its result wrapped in `some`.
+`ImplementsWithin.runWithInput_eq` covers the case in which every answer is allowed. -/
+theorem Implements.runWithInput_eq [LawfulMonad m] {M : DynComputation.{u} q α β}
+    {program : α → FreeM q β} (h : M.Implements program) (handler : Handler m q)
+    {allows : ∀ position, q.B position → Prop} (hhandler : handler.CongrUnder allows) {k : ℕ}
+    {input : α} (hres : M.ResolvesInUnder allows k (M.init input)) :
+    M.runWithInput handler k input = some <$> (program input).liftM handler :=
+  M.runWith_eq_map_some_liftM_of_behavior_eq handler hhandler (h input) hres
 
 /-- The free handler exposes bounded implementation without information loss. -/
 theorem implementsWithin_iff_runWithInput_lift

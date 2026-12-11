@@ -6,8 +6,9 @@ Authors: Quang Dao
 
 module
 
-public import Mathlib.Control.Monad.Writer
 public import PolyFun.PFunctor.Handler.Normalization.Attr
+public import ToCslib.Control.Monad.StateT
+public import ToCslib.Control.Monad.Writer
 
 /-!
 # Handler normalization
@@ -26,6 +27,17 @@ normal form. Another file can add equations for its own handler combinators with
 @[expose] public section
 
 attribute [handler_nf]
+  pure_bind
+  map_pure
+  StateT.run_modify
+  StateT.run_map
+  StateT.run_seq
+  StateT.run_lift
+  StateT.run_getModify
+  StateT.run_ite
+  StateT.run_dite
+  WriterT.run_ite
+  WriterT.run_dite
   PFunctor.FreeM.liftM_pure
   PFunctor.FreeM.liftM_lift_bind
   PFunctor.FreeM.liftM_bind

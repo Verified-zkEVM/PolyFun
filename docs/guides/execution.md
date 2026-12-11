@@ -17,9 +17,11 @@ proves that a second input list can be run from the first list's final state.
 | Describe state exposure and update | `PFunctor.DynSystem` | `PolyFun.PFunctor.Dynamical.Basic` |
 | Run a Moore machine on inputs | `MooreMachine.run`, `trace` | `PolyFun.PFunctor.Dynamical.Run` |
 | Use CSLib's and Mathlib's automata theory | `MooreMachine.toFLTS`, `DeterministicAutomaton.toDA`, `toFinAcc`, `toDFA` | `PolyFun.PFunctor.Dynamical.Automata` |
+| Use the book's named systems: memoryless machines, halting automata, graphs | `MooreMachine.memoryless`, `MooreMachine.toHalting`, `HaltingAutomaton.Accepts`, `PFunctor.emanation`, `DynSystem.ofGraph` | `PolyFun.PFunctor.Dynamical.Basic`, `PolyFun.PFunctor.Dynamical.Run` |
 | Describe arbitrary prefixes and continuing runs | `DynSystem.Prefix`, `Run` | `PolyFun.PFunctor.Dynamical.Run` |
 | Initialize a return-capable machine | `DynSystem.DynComputation` | `PolyFun.PFunctor.Dynamical.DynComputation` |
 | Interpret a finite query budget | `DynComputation.runWith`, `ImplementsWithin` | `PolyFun.PFunctor.Dynamical.DynComputation.Bounded` |
+| Run a finite query budget one step at a time | `DynComputation.stutterStep`, `result?`, `Nat.iterateM`, `map_result?_iterateM_stutterStep` | `PolyFun.PFunctor.Dynamical.DynComputation.Iterate` |
 | Pause and resume a finite query budget | `Chunk`, `unrollChunk`, `runChunk`, `startChunk`, `continueChunk` | `PolyFun.PFunctor.Dynamical.DynComputation.Resumable` |
 | Run successive chunks through Lean IO | `DynComputation.runIO` | `PolyFun.PFunctor.Dynamical.DynComputation.IO` |
 | Prove safety or simulation | `SafetySpec`, `IsSimulation` | `PolyFun.PFunctor.Dynamical.Safety`, `PolyFun.PFunctor.Dynamical.Simulation` |
@@ -33,21 +35,46 @@ requests. For example, a machine may track its current phase while a handler
 maintains an external store or a log. A correctness theorem must say whether it
 preserves just the returned value or also that retained handler state.
 
-Stateful handlers compose the way effect stacks do
-([`Handler/Stateful/Combinators.lean`](../../PolyFun/PFunctor/Handler/Stateful/Combinators.lean)):
-`sum` and `sigma` run handlers for the summands of `P + Q` or of an indexed
-sum on a product state, `flatten` reassociates a handler over a stateful base
-into one product state, `mapBase` interprets a handler's base free monad through
-an outer handler, and `extend` / `extendLeft` add a passive auxiliary component
-that `fixSnd` projects away. Each has a run law relating `Stateful.run` through
-the combinator to the runs of its parts; their common core,
-`run_map_eq_of_apply_map_eq`, says that a state projection which commutes with
-every single request commutes with every run. `IsProjection`
-([`Handler/Stateful/Projection.lean`](../../PolyFun/PFunctor/Handler/Stateful/Projection.lean))
-adds an invariant: if the projection commutes with each request from states
-satisfying an invariant that every possible step preserves, read through
-`MonadAttach.support`, then it commutes with every run from such a state
-(`IsProjection.run_eq`).
+### Which state does a request see?
+
+In `h.run x s` each answer determines which request the client makes next. The state paired
+with that answer determines what the next invocation of the handler sees. This matters even
+when the caller discards the final state and keeps only the returned value.
+
+| Construction | State used to answer one request | Whole-program consequence |
+|---|---|---|
+| `Stateful.sum f g`, `Stateful.sigma f` | The tag or index selects one component. | Interleaved requests to the same component see its previous updates. |
+| `Stateful.flatten h` | The outer action uses `S` and its base action uses `T`. | `run_flatten` regroups `((value, s), t)` into `(value, (s, t))`. |
+| `Stateful.extend h aux` | Only the recorder sees the auxiliary component. | `run_extend_map_fst` drops its final value and recovers the base computation. |
+| `Stateful.fixSnd h t₀` | Every request starts with `t₀` in the second component. | A later answer can change if it originally depended on an earlier write. |
+
+In a sum, the two handlers still use the same base monad. For example, if that monad records
+a log, requests to either summand can contribute entries in the order the client issues them.
+
+Consider a handler with state `(n, d)` that answers `d / 2` and advances to
+`(n + 1, d + 2)`. From `(3, 6)`, two requests get answers `3` and `4`. Dropping `d` at the
+end keeps both answers. Fixing `d` at six gives `3` twice, although the final `n` is five in
+both runs. [Checked two-request example](../../PolyFunTest/PFunctor/Handler/Stateful/Projection.lean)
+
+### When can a caller forget or restore a component?
+
+* **Bookkeeping.** A handler extended with a log can append to it on every call. Since its
+  answers and base state updates cannot depend on the log, fixing the log at *any* value gives
+  back the base handler (`fixSnd_extend`). For bookkeeping on the left, `run_extendLeft_map_snd`
+  drops the log after a run. [Stateful combinators](../../PolyFun/PFunctor/Handler/Stateful/Combinators.lean)
+* **A redundant field that the handler reads.** In the two-request example, `d = 2 * n` is an
+  invariant. Projecting to `n` recovers a handler that answers `n` and increments it.
+  `IsProjection` asks for equality of each projected step with the base step on invariant states,
+  and for the invariant to hold at every successor in the step's support. `IsProjection.run_eq`
+  then compares whole runs. If the step equality holds everywhere, use
+  `run_map_eq_of_apply_map_eq` directly. [Projection laws](../../PolyFun/PFunctor/Handler/Stateful/Projection.lean)
+* **A read-only parameter.** Suppose a handler reads a fixed quota to compute an answer or to
+  reject a request. If every possible step starting with that quota returns it intact, the caller
+  can supply it afresh and reattach it to the final state. `run_fixSnd_of_snd_invariant` recovers
+  the full computation, including any failure. The hypothesis concerns only states with the
+  chosen quota. [Checked quota example](../../PolyFunTest/PFunctor/Handler/Stateful/Projection.lean)
+
+### Partial handlers
 
 A partial handler `p : Handler Option P`, such as a cache read as an answer
 function, *settles* a program `x` at `v` when `x.liftM p = some v`
@@ -84,6 +111,8 @@ an exact replacement. The theorem allows the response type to depend on the requ
 [Handler replay theorem](../../PolyFun/PFunctor/Handler/Hint.lean) ·
 [Proof that every common replacement returns `some false`](../../PolyFunTest/PFunctor/Handler/Hint.lean)
 
+### Composing packages
+
 `Handler.comp second first`
 ([`Handler/Free.lean`](../../PolyFun/PFunctor/Handler/Free.lean)) implements
 each request of `P` as a free program over `Q` and runs that program through
@@ -95,13 +124,20 @@ state-separating proofs: it exports `E`, keeps private state `S`, and answers
 with programs over the imported `M`
 ([`Handler/Stateful/Link.lean`](../../PolyFun/PFunctor/Handler/Stateful/Link.lean)).
 `link outer inner` runs each answer program of `outer` through `inner` in any
-monad, on the product state with the outer state first. `sumMap f g` places two
-packages side by side over `E₁ + E₂`, relabelling their imports into `I₁ + I₂`.
-Linking is associative and unital, and interchanges with parallel composition,
-each up to the canonical reassociation of product states (`link_assoc`,
-`link_lift_id`, `lift_id_link`, `sumMap_link_sum`, `sumMap_link_sumMap`).
-Reindexing a handler along a free handler is linking that handler's stateless
-package in front of it (`reindex_eq_link`).
+monad. `run_link` starts the outer program at `s` and runs its imports from `t`. The linked
+run returns `(value, (s', t'))`, with the outer state first. Use `mapBase` when the handler
+for the imports has no separate state to expose. Use `reindex` when the outer implementation
+has no state of its own (`run_reindex`, `reindex_eq_link`).
+
+`sumMap f g` places two packages side by side. A request on the left can call only left
+imports and updates only the left private state. The right-hand case is symmetric. The
+client can still alternate between the two sides and use one answer to choose the next request.
+
+The product equivalences in the composition laws describe how to compare results.
+`link_assoc` rebrackets three states, the unit laws remove a `PUnit` component, and the
+interchange laws regroup four states by package (`sumMap_link_sum`, `sumMap_link_sumMap`).
+`run_stateCongr` converts the starting and final states across such an equivalence while
+retaining the value and base effects. [Linked package laws](../../PolyFun/PFunctor/Handler/Stateful/Link.lean)
 
 A `StatefulLens` ([`Handler/StateLens.lean`](../../PolyFun/PFunctor/Handler/StateLens.lean))
 is the stateful handler that answers every request with exactly one inner
@@ -222,6 +258,10 @@ It also uses `Handler.withTraceAppend` and `WriterT.eraseHom` to instrument the
 same application and prove that erasing its log preserves the result and memory.
 
 ## Composing effects and inspecting alternatives
+
+Use `simp only [handler_nf]` to run a state or writer handler through a conditional.
+It simplifies reads, updates, lifts, maps and sequencing, including pure results in a lawful
+base monad. For a computation defined by pattern matching, split on the scrutinee first.
 
 `Handler.sum` interprets dependent responses from either side of a coproduct. `Lens.inl` and
 `Lens.inr` embed a component program; `Handler.liftM_sum_mapLens_inl` and its right-side

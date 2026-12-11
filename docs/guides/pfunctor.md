@@ -65,7 +65,11 @@ the linter `handlerApply` reports one that has none (see
 Handlers combine along the same constructions: `Handler.sigma` answers an
 indexed sum member by member, and `Handler.sum` (in
 [`Handler/Sum.lean`](../../PolyFun/PFunctor/Handler/Sum.lean)) routes a binary
-sum `P + Q` to one of two handlers; `f + g` is notation for it. A handler is pulled back along a lens by
+sum `P + Q` to one of two handlers; `f + g` is notation for it. `Handler.silent` answers the
+silent interface `y` with the unit, `Handler.eraseSilent` drops the silent calls of a program over
+`P + y`, and `Handler.liftM_sum_silent` relates the two
+([`Handler/Silent.lean`](../../PolyFun/PFunctor/Handler/Silent.lean)). A handler is pulled back
+along a lens by
 `Handler.comapLens`: a request is answered at its translation, and the answer is
 translated back. `Handler.liftM_mapLens` says that interpreting a program
 relabelled along a lens is interpreting the original program through the
@@ -77,6 +81,13 @@ into the sum along `Lens.inl` uses only the left handler
 the shape of input/output transformers and of proof-system context lenses, are
 built with `Lens.ofMonomial`, `monomialMapFst`, and `monomialMapSnd` in
 [`Lens/Monomial.lean`](../../PolyFun/PFunctor/Lens/Monomial.lean).
+
+The lens maps for sums, products, tensors and composition products, and for indexed sums
+and products, compose componentwise. To rewrite two successive maps, use
+`Lens.sumMap_comp_sumMap`, `Lens.prodMap_comp_prodMap`, `Lens.tensorMap_comp_tensorMap`,
+`Lens.compMap_comp_compMap`, `Lens.sigmaMap_comp_sigmaMap` and `Lens.piMap_comp_piMap`.
+`Lens.tensorMap_comp` and `Lens.compMap_comp` state the two monoidal laws in the other
+direction. Charts have the sum, product, tensor and indexed laws under the same names.
 
 A lens can also carry weights backward. For each output direction with nonzero weight,
 `Lens.bangWMap` adds that weight to the input direction selected by the lens. The input and

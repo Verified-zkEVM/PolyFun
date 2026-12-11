@@ -39,6 +39,8 @@ procedures are Boolean folds, related to `heads` by `fold_rel`.
 
 * `IPFunctor.ScopedSignature.Term.denote_congr_of_agreeOn_heads`: interpretations that agree on
   every head a term uses give it the same meaning.
+* `IPFunctor.ScopedSignature.Term.heads_node_subset_iff`: the heads of a constructor lie in a set
+  exactly when its own head and the heads of its arguments do.
 * `IPFunctor.ScopedSignature.Term.heads_subst_subset`: the heads of a substituted term lie in the
   heads of the term and of the substituted terms.
 -/
@@ -101,6 +103,13 @@ theorem heads_subset_heads_node (op : σ.Op a)
     (args : (p : σ.Arg op) → σ.Term (σ.binders op p ++ Γ) (σ.sort op p)) (p : σ.Arg op) :
     (args p).heads ⊆ (node op args).heads :=
   (Set.subset_iUnion (fun p => (args p).heads) p).trans (Set.subset_insert _ _)
+
+/-- The heads of a constructor lie in a set exactly when its own head and the heads of each of
+its arguments do. -/
+theorem heads_node_subset_iff (op : σ.Op a)
+    (args : (p : σ.Arg op) → σ.Term (σ.binders op p ++ Γ) (σ.sort op p)) {H : Set σ.Head} :
+    (node op args).heads ⊆ H ↔ (⟨a, op⟩ : σ.Head) ∈ H ∧ ∀ p, (args p).heads ⊆ H := by
+  simp [Set.insert_subset_iff]
 
 /-! ## Renaming and substitution -/
 

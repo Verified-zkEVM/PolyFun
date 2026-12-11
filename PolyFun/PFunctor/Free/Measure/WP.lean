@@ -106,10 +106,10 @@ that `Spec.lift_lower` states the precondition of a call as an integral. -/
 noncomputable def expectationWPMonad : WPMonad (FreeM P) ℝ≥0∞ EStack⟨⟩ :=
   OpSpec.toWPMonad (fun a k => ∫⁻ b, k b ∂ν a) (OpSpec.lintegral_mono ν)
 
-/-- The expectation reading is the interpretation of the expectation algebra, by definition. -/
+/-- The expectation reading is the interpretation of the expectation algebra. -/
 theorem expectationWPMonad_eq_toWPMonad :
     expectationWPMonad ν = @MAlgOrdered.toWPMonad (FreeM P) ℝ≥0∞ _ _ (expectationAlgebra ν) _ :=
-  rfl
+  (OpSpec.toWPMonad_toMAlgOrdered _ _).symm
 
 /-- The weakest precondition of the expectation reading is the fold of the integration spec. -/
 theorem expectationWPMonad_wp {α : Type} (x : FreeM P α) (post : α → ℝ≥0∞) (epost : EStack⟨⟩) :
@@ -276,8 +276,7 @@ theorem _root_.ExpectationWP.toWPMonad_algebra_freeM [P.AnswerMeasure]
     [∀ a, DiscreteMeasurableSpace (P.B a)] :
     @MAlgOrdered.toWPMonad (FreeM P) ℝ≥0∞ _ _ (ExpectationWP.algebra (FreeM P)) _ =
       expectationWPMonad AnswerMeasure.toMeasure := by
-  rw [ExpectationWP.algebra_freeM]
-  rfl
+  rw [ExpectationWP.algebra_freeM, expectationWPMonad_eq_toWPMonad]
 
 /-! ## The upper expectation reading under `PFunctor.AnswerMeasure` -/
 

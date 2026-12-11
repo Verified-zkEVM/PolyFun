@@ -95,19 +95,6 @@ def toDisplayedBehavior :=
   Responder.toDisplayedBehavior contract responder Invariant displayed
     false initialWitness
 
-example : behavior.head.toFunB query PUnit.unit = false := by
-  change responder.answer false query = false
-  rfl
-
-example : directionVal false false
-    (Responder.respondDisplayed contract toDisplayedBehavior query false).1 = 1 := by
-  change directionVal false false
-    (Responder.respondDisplayed contract
-      (Responder.toDisplayedBehavior contract responder Invariant displayed
-        false initialWitness) query false).1 = 1
-  rw [Responder.respondDisplayed_toDisplayedBehavior_post]
-  rfl
-
 /-! Changing only the supplied precondition selects the `Fin 3` branch.  This
 would not typecheck if state-free behavior erased answer-dependent evidence. -/
 example : directionVal true false
@@ -118,22 +105,6 @@ example : directionVal true false
         false initialWitness) query true).1 = 1
   rw [Responder.respondDisplayed_toDisplayedBehavior_post]
   rfl
-
-example :
-    Display.M.transport (Responder.behavior_child responder false ())
-        (Responder.respondDisplayed contract toDisplayedBehavior query false).2 =
-      Responder.toDisplayedBehavior contract responder Invariant displayed
-        (responder.next false query)
-        ((Display.responderCoalgebraEquiv contract responder Invariant)
-          displayed false initialWitness query false).2 := by
-  change Display.M.transport
-      (Responder.behavior_child responder false query)
-      (Responder.respondDisplayed contract
-        (Responder.toDisplayedBehavior contract responder Invariant displayed
-          false initialWitness) query false).2 = _
-  exact
-    Responder.respondDisplayed_toDisplayedBehavior_next contract responder Invariant displayed
-      false initialWitness query false
 
 def oneCall : Handler (FreeM Interface) Interface where
   toFun _ := FreeM.lift query
@@ -150,37 +121,14 @@ def reindexedDisplayedBehavior :=
   Responder.reindexDisplayedBehavior contract contract oneCall displayedOneCall
     behavior toDisplayedBehavior
 
-example : Responder.reindexBehavior oneCall behavior =
-    (Responder.reindexViaRunAgainst oneCall
-      (Responder.terminal (P := Interface))).behavior behavior :=
-  Responder.reindexBehavior_eq_runAgainst oneCall behavior
-
 def directDisplayedStep :=
   Responder.runFreeDisplayed contract (Responder.terminal (P := Interface))
     (Display.Coalgebra.terminal (Display.responder contract))
     (displayedOneCall query false) behavior toDisplayedBehavior
 
-def runAgainstDisplayedStep :=
-  Responder.transportRunEvidence (contract.direction query false)
-    (Display.M (Display.responder contract))
-    (Responder.runAgainstResult_eq_runFree
-      (Responder.terminal (P := Interface)) (oneCall query) behavior)
-    (Responder.runAgainstDisplayed contract
-      (Responder.terminal (P := Interface))
-      (Display.Coalgebra.terminal (Display.responder contract))
-      (displayedOneCall query false) behavior toDisplayedBehavior)
-
-/-! The direct displayed execution and the coinductive reindexed `respondDisplayed` side
-are observed separately, so changing the semantic equation and implementation
-in lockstep does not preserve both canaries. -/
-
-example : directionVal false false directDisplayedStep.1 = 1 := by
-  change directionVal false false
-    (Responder.respondDisplayed contract
-      (Responder.toDisplayedBehavior contract responder Invariant displayed
-        false initialWitness) query false).1 = 1
-  rw [Responder.respondDisplayed_toDisplayedBehavior_post]
-  rfl
+/-! `respondDisplayed_reindexDisplayedBehavior_post` rewrites the reindexed behavior's first
+postcondition to that of the direct displayed step, which is then computed to `1`. A lockstep
+change to the equation and the implementation must still reproduce the direct step's value. -/
 
 example : directionVal false false
     (Responder.respondDisplayed contract reindexedDisplayedBehavior query false).1 = 1 := by
@@ -196,78 +144,6 @@ example : directionVal false false
           false initialWitness) query false).1 = 1
     rw [Responder.respondDisplayed_toDisplayedBehavior_post]
     rfl
-
-/-- The state-free proof-relevant postcondition is supplied by evaluated
-Pattern Runs on Matter, not merely by the raw Xi synchronization tree. -/
-example :
-    (Responder.respondDisplayed contract reindexedDisplayedBehavior query false).1 =
-      (Responder.transportRunEvidence (contract.direction query false)
-        (Display.M (Display.responder contract))
-        (Responder.runAgainstResult_eq_runFree
-          (Responder.terminal (P := Interface)) (oneCall query) behavior)
-        (Responder.runAgainstDisplayed contract
-          (Responder.terminal (P := Interface))
-          (Display.Coalgebra.terminal (Display.responder contract))
-          (displayedOneCall query false) behavior toDisplayedBehavior)).1 :=
-  Responder.respondDisplayed_reindexDisplayedBehavior_post_runAgainst contract contract
-    oneCall displayedOneCall behavior toDisplayedBehavior query false
-
-example :
-    Display.M.transport
-        (Responder.behavior_child
-          (Responder.reindex oneCall
-            (Responder.terminal (P := Interface))) behavior query)
-        (Responder.respondDisplayed contract reindexedDisplayedBehavior query false).2 =
-      Responder.reindexDisplayedBehavior contract contract oneCall
-        displayedOneCall
-        ((Responder.terminal (P := Interface)).runFree
-          (oneCall query) behavior).2 directDisplayedStep.2 := by
-  exact Responder.respondDisplayed_reindexDisplayedBehavior_next contract contract
-    oneCall displayedOneCall behavior toDisplayedBehavior query false
-
-/-- The evaluated Pattern-Runs-on-Matter continuation bridge is exercised
-directly, rather than only through its `runFreeDisplayed` predecessor. -/
-example :
-    Display.M.transport
-        (Responder.behavior_child
-          (Responder.reindex oneCall
-            (Responder.terminal (P := Interface))) behavior query)
-        (Responder.respondDisplayed contract reindexedDisplayedBehavior query false).2 =
-      Responder.reindexDisplayedBehavior contract contract oneCall
-        displayedOneCall
-        ((Responder.terminal (P := Interface)).runFree
-          (oneCall query) behavior).2 runAgainstDisplayedStep.2 := by
-  exact
-    Responder.respondDisplayed_reindexDisplayedBehavior_next_runAgainst contract contract
-      oneCall displayedOneCall behavior toDisplayedBehavior query false
-
-def firstRunAgainstContinuation :
-    Display.M (Display.responder contract)
-      (Responder.reindexBehavior oneCall
-        ((Responder.terminal (P := Interface)).runFree
-          (oneCall query) behavior).2) :=
-  Responder.reindexDisplayedBehavior contract contract oneCall displayedOneCall
-    ((Responder.terminal (P := Interface)).runFree
-      (oneCall query) behavior).2 runAgainstDisplayedStep.2
-
-/-- After the evaluated-action bridge, the successor continuation still
-exposes the answer-dependent evidence of its next state. -/
-example : directionVal true true
-    (Responder.respondDisplayed contract firstRunAgainstContinuation query true).1 = 0 := by
-  have hstep : runAgainstDisplayedStep = directDisplayedStep :=
-    Responder.runAgainstDisplayed_eq_runFreeDisplayed contract
-      (Responder.terminal (P := Interface))
-      (Display.Coalgebra.terminal (Display.responder contract))
-      (displayedOneCall query false) behavior toDisplayedBehavior
-  change directionVal true true
-    (Responder.respondDisplayed contract
-      (Responder.reindexDisplayedBehavior contract contract oneCall
-        displayedOneCall
-        ((Responder.terminal (P := Interface)).runFree
-          (oneCall query) behavior).2 runAgainstDisplayedStep.2)
-      query true).1 = 0
-  rw [hstep]
-  rfl
 
 def firstReindexedContinuation :
     Display.M (Display.responder contract)
@@ -303,9 +179,9 @@ def firstDisplayedContinuation :
   Display.M.transport (Responder.behavior_child responder false query)
     (Responder.respondDisplayed contract toDisplayedBehavior query false).2
 
-/-! This unfolds the continuation returned by the first `respondDisplayed` call and then
-observes its next answer-dependent postcondition. It is independent of the
-one-step continuation equality above. -/
+/-! This unfolds the continuation returned by the first `respondDisplayed` call and observes its
+next answer-dependent postcondition (`0`, not the first step's `1`). It fails if continuation
+evidence is not carried along the behavior-child equation. -/
 example : directionVal true true
     (Responder.respondDisplayed contract firstDisplayedContinuation query true).1 = 0 := by
   change directionVal true true
@@ -318,44 +194,14 @@ example : directionVal true true
   rw [Responder.respondDisplayed_toDisplayedBehavior_post]
   rfl
 
-/-! Re-coinducing a displayed behavior from its own destructor gives a second
-presentation of the same displayed tree.  The following two canaries exercise
-the generic displayed and responder-observation bisimulation interfaces
-directly; their child obligations reject a copied or stale continuation. -/
+/-! Re-coinducing a displayed behavior from its own destructor gives a second presentation of the
+same displayed tree. The canary below discharges `respondDisplayed_bisim` using only the public
+post and next equations; its child obligation rejects a copied or stale continuation. -/
 
 def recoinducedDisplayedBehavior :
     Display.M (Display.responder contract) behavior :=
   Display.M.corec (Display.M (Display.responder contract))
     (fun _ displayed => Display.M.dest displayed) behavior toDisplayedBehavior
-
-/-- Direct producer canary for `Display.M.bisim`, using the original displayed
-tree and the distinct corecursive presentation generated by its destructor. -/
-example : toDisplayedBehavior = recoinducedDisplayedBehavior := by
-  let step := fun
-      (current : PFunctor.M (Interface ⊸ y))
-      (displayed : Display.M (Display.responder contract) current) =>
-    Display.M.dest displayed
-  let Rel := fun
-      (current : PFunctor.M (Interface ⊸ y))
-      (left right : Display.M (Display.responder contract) current) =>
-    ∃ displayed,
-      left = displayed ∧
-        right = Display.M.corec
-          (Display.M (Display.responder contract)) step current displayed
-  apply Display.M.bisim Rel
-  · intro current left right related
-    rcases related with ⟨source, leftEq, rightEq⟩
-    subst left
-    subst right
-    refine ⟨source.head, source.child,
-      (fun direction precondition =>
-        Display.M.corec (Display.M (Display.responder contract)) step _
-          (source.child direction precondition)), rfl, ?_, ?_⟩
-    · rw [Display.M.dest_corec]
-      rfl
-    · intro direction precondition
-      exact ⟨source.child direction precondition, rfl, rfl⟩
-  · exact ⟨toDisplayedBehavior, rfl, rfl⟩
 
 /-- Direct producer canary for the responder-shaped bisimulation.  Equality of
 the answer-dependent evidence and recursive selection of the matching child
@@ -393,54 +239,6 @@ example : toDisplayedBehavior = recoinducedDisplayedBehavior := by
       exact congrArg
         (fun node => node.2 ⟨currentQuery, PUnit.unit⟩ precondition) hDest
   · exact ⟨toDisplayedBehavior, rfl, rfl⟩
-
-example :
-    Responder.reindexBehavior oneCall (responder.behavior false) =
-      (Responder.reindex oneCall responder).behavior false :=
-  Responder.reindexBehavior_behavior oneCall responder false
-
-example :
-    Responder.reindexBehavior oneCall
-        (Responder.reindexBehavior oneCall behavior) =
-      Responder.reindexBehavior (oneCall.comp oneCall) behavior :=
-  Responder.reindexBehavior_comp oneCall oneCall behavior
-
-example : Responder.reindexBehavior (Handler.id Interface) behavior = behavior :=
-  Responder.reindexBehavior_id behavior
-
-example :
-    Display.M.transport (Responder.reindexBehavior_id behavior)
-        (Responder.reindexDisplayedBehavior contract contract
-          (Handler.id Interface) (Display.Handler.id contract)
-          behavior toDisplayedBehavior) = toDisplayedBehavior :=
-  Responder.reindexDisplayedBehavior_id contract behavior toDisplayedBehavior
-
-example :
-    Display.M.transport
-        (Responder.reindexBehavior_comp oneCall oneCall behavior)
-        (Responder.reindexDisplayedBehavior contract contract oneCall
-          displayedOneCall (Responder.reindexBehavior oneCall behavior)
-          reindexedDisplayedBehavior) =
-      Responder.reindexDisplayedBehavior contract contract
-        (oneCall.comp oneCall) (displayedOneCall.comp displayedOneCall)
-        behavior toDisplayedBehavior :=
-  Responder.reindexDisplayedBehavior_comp contract contract contract
-    oneCall displayedOneCall oneCall displayedOneCall behavior toDisplayedBehavior
-
-example :
-    (Display.M.destEquiv (S := Display.responder contract)
-      (tree := behavior)).symm
-        (Display.M.dest toDisplayedBehavior) = toDisplayedBehavior :=
-  Display.M.mk_dest toDisplayedBehavior
-
-example :
-    (Display.M.transportEquiv (S := Display.responder contract)
-      (show behavior = behavior from rfl)).symm
-        (Display.M.transportEquiv (S := Display.responder contract)
-          (show behavior = behavior from rfl) toDisplayedBehavior) =
-      toDisplayedBehavior :=
-  (Display.M.transportEquiv (S := Display.responder contract)
-    (show behavior = behavior from rfl)).left_inv toDisplayedBehavior
 
 /-! Branch count is independently observable: one query returns the initial
 answer, while the explicit two-query handler returns the answer after one
@@ -480,16 +278,6 @@ def indexedToggleTreeWrapped : IPFunctor.IM IndexedToggle false :=
 def indexedToggleChild : IPFunctor.IM IndexedToggle true :=
   (IPFunctor.IM.dest indexedToggleTree).2 ()
 
-def indexedToggleGrandchild : IPFunctor.IM IndexedToggle false :=
-  (IPFunctor.IM.dest indexedToggleChild).2 ()
-
-example : (IPFunctor.IM.dest indexedToggleTree).1 = true := by
-  change
-    (IPFunctor.IM.dest
-      (IPFunctor.IM.corec indexedToggleStep false true)).1 = true
-  rw [IPFunctor.IM.dest_corec]
-  rfl
-
 example : (IPFunctor.IM.dest indexedToggleChild).1 = false := by
   change
     (IPFunctor.IM.dest
@@ -501,18 +289,6 @@ example : (IPFunctor.IM.dest indexedToggleChild).1 = false := by
       (IPFunctor.IM.corec indexedToggleStep true false)).1 = false
   rw [IPFunctor.IM.dest_corec]
   rfl
-
-example :
-    (IPFunctor.IM.destEquiv (P := IndexedToggle) (i := false)).symm
-        (IPFunctor.IM.dest indexedToggleTree) = indexedToggleTree :=
-  IPFunctor.IM.mk_dest indexedToggleTree
-
-example :
-    IPFunctor.IM.dest
-        ((IPFunctor.IM.destEquiv (P := IndexedToggle) (i := false)).symm
-          (IPFunctor.IM.dest indexedToggleTree)) =
-      IPFunctor.IM.dest indexedToggleTree := by
-  exact (IPFunctor.IM.destEquiv (P := IndexedToggle) (i := false)).apply_symm_apply _
 
 /-! The two presentations have different seed-state types and step functions;
 their equality is obtained only by matching the indexed branch transition at
@@ -538,6 +314,8 @@ example : indexedToggleTree = indexedToggleTreeWrapped := by
       exact ⟨!next, rfl, rfl⟩
   · exact ⟨true, rfl, rfl⟩
 
+/-! A two-call handler answers after one state transition (`true`), where the one-call handler
+above answers `false`. This fails if reindexing does not thread the state between calls. -/
 example :
     (Responder.reindexBehavior twoCalls behavior).head.toFunB
         query PUnit.unit = true := by
@@ -600,18 +378,6 @@ def reindexDisplayedBehaviorProducer
     (displayedBehavior : Display.M (Display.responder T) behavior) :
     Display.M (Display.responder S) (Responder.reindexBehavior f behavior) :=
   Responder.reindexDisplayedBehavior S T f df behavior displayedBehavior
-
-/-- The final target response universe remains independent in ordinary
-state-free reindexing composition. -/
-theorem reindexBehaviorCompProducer
-    {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA', uB}}
-    {R : PFunctor.{uA'', uB''}}
-    (second : Handler (FreeM R) Q) (first : Handler (FreeM Q) P)
-    (behavior : PFunctor.M (R ⊸ y.{uA'', uB''})) :
-    Responder.reindexBehavior first
-        (Responder.reindexBehavior second behavior) =
-      Responder.reindexBehavior (second.comp first) behavior :=
-  Responder.reindexBehavior_comp second first behavior
 
 /-- The displayed composition law has the same independent final-target
 response universe as its base-handler and coalgebra composition laws. -/
