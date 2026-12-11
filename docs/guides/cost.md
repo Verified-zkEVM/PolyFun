@@ -310,8 +310,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
-**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`; `cost_mono` is tagged
-`@[gcongr]`.
+**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`, and the same three for
+`IsChargeBoundUnder` along allowed answers; `cost_mono` is tagged `@[gcongr]`.
 
 **Changing the cost type.**
 
@@ -509,7 +509,10 @@ handler whose call at `a` uses at most `∑ i, c a i • d i` is certified by it
 (`PolyFun/PFunctor/Handler/CostedOn.lean`): each implementation stays within its exchanged
 price along `allowsQ`, and every result it can return along `allowsQ` is allowed by `allowsP`. It
 has `transfer` and `comp`, and with the demand exchange it gives
-`Handler.isChargeBoundUnder_liftM_demand`.
+`Handler.isChargeBoundUnder_liftM_demand`. With unit domination at both layers, that certificate
+also bounds the calls of the program with each answer followed by a call `tick`, which is what the
+machine of `PolyRun.substitute` runs: at most `∑ j, vecMul u d j + ∑ i, u i`
+(`Handler.isChargeBoundUnder_liftM_thenTick`, in `PolyFun/Realizability/Substitute/Counted.lean`).
 
 Stateful packages have certificates in a single cost type
 (`PolyFun/PFunctor/Handler/Stateful/Charge.lean`): `Stateful.WithinCharge` bounds each call from
