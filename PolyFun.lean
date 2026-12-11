@@ -553,6 +553,7 @@ public import PolyFun.Realizability.Machine
 public import PolyFun.Realizability.PolyRun
 public import PolyFun.Realizability.PolyRunClosure
 public import PolyFun.Realizability.PolyRunInvariance
+public import PolyFun.Realizability.PolyRunSized
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
 public import PolyFun.Realizability.Silent
