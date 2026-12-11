@@ -416,6 +416,20 @@ theorem costUnder_liftBind (a : P.A) (r : P.B a → FreeM P α) :
       c a + ⨆ b, ⨆ (_ : allows a b), costUnder c allows (r b) :=
   rfl
 
+/-- Relabelling results keeps the cost over the allowed answers, since results are free. -/
+@[simp]
+theorem costUnder_map {γ : Type v'} (f : α → γ) (x : FreeM P α) :
+    costUnder c allows (FreeM.map f x) = costUnder c allows x := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih => exact congrArg (c a + ·) (iSup_congr fun b => iSup_congr fun _ => ih b)
+
+/-- `costUnder_map` for the functor notation. -/
+@[simp]
+theorem costUnder_map' (f : α → β) (x : FreeM P α) :
+    costUnder c allows (f <$> x) = costUnder c allows x :=
+  costUnder_map f x
+
 /-- With every answer allowed, the restricted cost is the worst-case cost. -/
 theorem costUnder_true (x : FreeM P α) : costUnder c (fun _ _ => True) x = cost c x := by
   rw [costUnder, OpSpec.chargeUnder_true]
@@ -471,6 +485,14 @@ theorem wpFold_demonicUnder_costUnder_le_bind [CanonicallyOrderedAdd ω] {γ : T
       costUnder c allows (FreeM.bind (r b) f)) b hb le_rfl)
 
 variable [AddLeftMono ω] [AddRightMono ω]
+
+/-- The restricted cost is monotone in the charge. -/
+@[gcongr]
+theorem costUnder_mono {c c' : P.A → ω} (hc : c ≤ c') (x : FreeM P α) :
+    costUnder c allows x ≤ costUnder c' allows x := by
+  induction x using FreeM.rec with
+  | pure a => exact le_rfl
+  | liftBind a r ih => exact add_le_add (hc a) (iSup₂_mono fun b _ => ih b)
 
 /-- Allowing fewer answers lowers the restricted cost. -/
 theorem costUnder_mono_allows (hle : ∀ a b, allows' a b → allows a b) (x : FreeM P α) :
