@@ -92,6 +92,12 @@ The implementation and its cardinality theorem use only Mathlib.
   universes, so they stay primary. A `Comonoid.{uA, uB}` presents a category whose objects lie in
   `uA` and arrows in `uB`; `Comon CompCat.{u, v}` requires positions in `max u v`, so a bridge to
   Mathlib's `Comon`/`Mon` covers only that case and does not replace the PolyFun structure.
+  `ToCslib/CategoryTheory/DoubleCategory/Thin.lean` defines thin double categories, with the
+  double category of commutative squares and that of lax squares of relations. The pinned Mathlib
+  has `CommSq`, `Square` and bicategories but no double category; `Functor/TwoSquare.lean`
+  lists the generalization to double categories as future work. The file is a candidate for
+  Mathlib at the same relative path. Remove it at the pin that provides double categories, after
+  restating `Complexity.GradedCat`'s instance against the upstream notion.
 - **Transition systems:** `Control.LTS.toLts` forgets the polynomial witness
   move. Generic relational simulation and finite-trace results use CSLib;
   dependent response witnesses and delay semantics remain explicit in PolyFun.

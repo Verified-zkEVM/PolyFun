@@ -617,6 +617,56 @@ realizability at the class "given by a finite `FreeM` term".
 
 Used in: `PolyFun/Realizability/Basic.lean`.
 
+## Cost-grading and double-category citations
+
+### Kat14 — Katsumata, *Parametric effect monads and semantics of effect systems*
+
+Shin-ya Katsumata.
+*Parametric Effect Monads and Semantics of Effect Systems*.
+In *Proceedings of the 41st ACM SIGPLAN-SIGACT Symposium on Principles of Programming
+Languages* (POPL), pp. 633–645, 2014.
+DOI: <https://doi.org/10.1145/2535838.2535846>
+
+Monads graded by a preordered monoid, where the grade of a sequence is the product of the grades.
+A cost grading of a category grades the morphisms of a category in the same way, by an additive
+monoid of grades with an overhead grade per composite.
+
+Used in: `PolyFun/Complexity/CostGrading/Basic.lean`.
+
+### Ehr63 — Ehresmann, *Catégories structurées*
+
+Charles Ehresmann.
+*Catégories structurées*.
+*Annales scientifiques de l'École Normale Supérieure* (3) 80:349–426, 1963.
+DOI: <https://doi.org/10.24033/asens.1125>
+
+Double categories: objects, vertical and horizontal arrows, and squares that paste in both
+directions.
+
+Used in: `ToCslib/CategoryTheory/DoubleCategory/Thin.lean`.
+
+### GP99 — Grandis and Paré, *Limits in double categories*
+
+Marco Grandis and Robert Paré.
+*Limits in Double Categories*.
+*Cahiers de topologie et géométrie différentielle catégoriques* 40(3):162–220, 1999.
+<http://www.numdam.org/item/CTGDC_1999__40_3_162_0/>
+
+The standard reference for the definitions and laws of double categories used in the thin case.
+
+Used in: `ToCslib/CategoryTheory/DoubleCategory/Thin.lean`.
+
+### BS76 — Brown and Spencer, *Double groupoids and crossed modules*
+
+Ronald Brown and Christopher B. Spencer.
+*Double Groupoids and Crossed Modules*.
+*Cahiers de topologie et géométrie différentielle catégoriques* 17(4):343–362, 1976.
+<http://www.numdam.org/item/CTGDC_1976__17_4_343_0/>
+
+The double category of commutative squares of a category.
+
+Used in: `ToCslib/CategoryTheory/DoubleCategory/Thin.lean`.
+
 ## Polynomial-functor and container citations
 
 ### GK13 — Gambino and Kock, *Polynomial functors and polynomial monads*
