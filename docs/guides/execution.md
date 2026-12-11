@@ -153,6 +153,9 @@ request; its substitution is `Stateful.run` of its handler (`mapFreeM_eq_run`).
 resolves within the rounds of the source machine (`resolvesInUnder_wrapState`). On programs, the
 substitution costs at most the source program with each call charged its worst forwarded request
 (`StatefulLens.wpFold_charge_mapFreeM_le`).
+A handler that answers some requests without an inner request or with several, such as a cache, is
+no stateful lens; `PolyRun.substituteStateful` substitutes any stateful handler into a polynomial
+run (see [from programs to polynomial runs](realizability.md#from-programs-to-polynomial-runs)).
 
 ## Bounds and continuing behavior
 

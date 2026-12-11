@@ -80,7 +80,7 @@ hand.
 | `HasOption` | the core | the flattened transition is *partial* |
 | `IsDistributive` | `seqComp`, `call`, `withInput`, `sumElim`, `loop`, and the `PolyRun` combinators built on them | case analysis in a context |
 | `HasULiftProd` | interleaving closure only | `ULift` regrouping of product states |
-| `HasOptionGetD` | `PolyRun.substitute` and its derivation rules | reading an optional value with a retained fallback, for the *total* transition |
+| `HasOptionGetD` | `PolyRun.substitute`, `PolyRun.substituteStateful` and their derivation rules | reading an optional value with a retained fallback, for the *total* transition |
 
 They are kept out of `StepClass` so that a cost-bearing successor can require
 different structure, and split so that each theorem asks for exactly what it
@@ -725,6 +725,34 @@ which an implementation whose cost depends on its answers needs, such as one tha
 and then makes that many calls. `PolyRun.substituteCounted` is the case of a handler certified by a
 count matrix on every branch (`Handler.Counted`). `PolyRun.withRounds` replaces the rounds of a run
 of an implemented program by any polynomial charge bound on its calls.
+
+[`Realizability/Substitute/Stateful`](../../PolyFun/Realizability/Substitute/Stateful.lean)
+substitutes a stateful handler `h : Handler.Stateful (FreeM r) σ p`, which answers each request
+from a state with a program over `r` that returns the answer and the next state. A lazily sampled
+random oracle, a cache in front of a stateless sampler, is one: it answers a recorded call without
+a call and forwards any other call once. In the category of comonoids `Cat♯`, what the answering
+side remembers is a state comonoid `σy^σ`. `PolyRun.substituteStateful` is what that reading
+becomes at the level of runs, stated in run terms because it needs the sizes of encoded states. Its
+loop state pairs a state of the program's machine with a state of the handler, so `σ` needs no
+decidable equality. An iteration runs the stateful implementation family
+`fun x => (fun y => (⟨x.1, y.1⟩, y.2)) <$> (h x.1).run x.2` at the boundary
+`bd.statefulImplementation stateRep posRep idxRep`, on the requests in `t` paired with the states
+of an invariant `inv`. The program's run covers the answers that `h` can return from states of
+`inv`, `h.answersUnder inv allows`. The composite starts the handler at `init input` and implements
+`(h.thenTick tick).run (program input) (init input)`, which returns the value with the last state
+(`PolyRun.implements_substituteStateful`, and `IsPolyRealizableOn.substituteStateful` for
+derivations). The space needs additive growth (`Handler.Stateful.GrowsAdditively`): from a state of
+`inv`, each answer at `position` comes with a next state of `inv` at most `growth position`
+larger, with `growth` polynomial in the size of the position. A polynomial bound on the next state
+in terms of the state before does not iterate, since doubling the state at each request is
+polynomial in one step and exponential over `n` requests. The loop's invariant bounds the state by
+the size of `init input` plus `G input` per round of the program's run, where `G input` bounds the
+growth at the requests that run exposes from `input`, and it is stated without subtraction. On
+programs, `Handler.Stateful.leavesSatisfyUnder_run_of_callsIn` gives the same bound: `k` calls at
+positions of growth at most `G` end in a state at most `k * G` larger. Over `r + y` with the silent
+call as `tick`, `IsPolyRealizableWithSilentOn.substituteStateful` names the program run through the
+handler, `h.run (program input) (init input)`, in its conclusion. It substitutes `h.mapLensInl`,
+which makes the calls of `h` as calls to `r`.
 
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about the

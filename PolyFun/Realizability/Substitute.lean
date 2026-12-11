@@ -185,16 +185,16 @@ variable {r : PFunctor.{u, u}} [DecidableEq p.A]
   {posRep : C.Str r.A} {idxRep : C.Str r.Idx} {tick : r.A} {impl : Handler (FreeM r) p}
   {program : α → FreeM p β}
 
-namespace PolyRun
-
-section Substitute
-
 /-- The total transition of a realization is admissible when reading an optional value with a
 retained fallback is. -/
-private theorem updateFlat_mem [C.HasOptionGetD] (R : Realization C bd) :
+theorem Realization.updateFlat_mem [C.HasOptionGetD] (R : Realization C bd) :
     C.Hom (P.prod R.state bd.idx) R.state R.machine.updateFlat :=
   (C.comp_mem (P.pair_mem R.update_mem (P.fst_mem R.state bd.idx))
     (HasOptionGetD.getD_mem R.state)).congr fun _ ↦ rfl
+
+namespace PolyRun
+
+section Substitute
 
 /-- The step of the outer machine with the answer index the implementation returns. -/
 private theorem substituteNext_mem [C.HasOptionGetD] (R : Realization C bd) :
@@ -202,7 +202,7 @@ private theorem substituteNext_mem [C.HasOptionGetD] (R : Realization C bd) :
       fun x ↦ Sum.inl (R.machine.updateFlat (x.2.2, x.1)) :=
   C.comp_mem
     (C.comp_mem (P.pair_mem (C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _)) (P.fst_mem _ _))
-      (updateFlat_mem R))
+      R.updateFlat_mem)
     (S.inl_mem R.state bd.out)
 
 /-- The case analysis of a substitution's loop state: the value of a returned state, or the request
@@ -213,6 +213,28 @@ private theorem substituteTest_mem [C.IsDistributive] (R : Realization C bd) :
   IsDistributive.withInput_mem (a := bd.out) (b := bd.pos) R.head_mem
 
 variable [C.HasSize]
+
+/-- Along an allowed answer to a request that a run exposes at a state it reaches from an input in
+its domain, the least number of rounds within which the machine returns drops. This is the measure
+of the loop of a substitution. -/
+theorem sInf_resolvesInUnder_lt {allowsP : ∀ position, p.B position → Prop}
+    (R : PolyRun C bd allowsP s) {input : α} (hinput : input ∈ s) {state : R.machine.State}
+    (hstate : R.machine.ReachableUnder allowsP (R.machine.init input) state) {position : p.A}
+    {next : p.B position → R.machine.State}
+    (hview : R.machine.view state = Sum.inr ⟨position, next⟩) {direction : p.B position}
+    (hdirection : allowsP position direction) :
+    sInf {k | R.machine.ResolvesInUnder allowsP k (next direction)} <
+      sInf {k | R.machine.ResolvesInUnder allowsP k state} := by
+  have hmem : sInf {k | R.machine.ResolvesInUnder allowsP k state} ∈
+      {k | R.machine.ResolvesInUnder allowsP k state} :=
+    Nat.sInf_mem ⟨_, (R.resolves input hinput).of_reachableUnder hstate⟩
+  generalize sInf {k | R.machine.ResolvesInUnder allowsP k state} = k at hmem
+  cases k with
+  | zero => exact absurd hmem (R.machine.not_resolvesInUnder_query_zero allowsP _ _ _ hview)
+  | succ k =>
+      exact Nat.lt_succ_of_le (Nat.sInf_le
+        ((R.machine.resolvesInUnder_query_succ_iff allowsP k _ _ _ hview).mp hmem direction
+          hdirection))
 
 /-- The loop states of a substitution that the outer machine reaches expose only requests in the
 domain of the implementation's run. -/
@@ -264,19 +286,8 @@ private theorem wpFold_substituteBody (R : PolyRun C bd (impl.answersUnder allow
         sInf {k | R.machine.ResolvesInUnder _ k
           (R.machine.updateFlat (state, ⟨position, direction⟩))} < _
       rw [R.machine.updateFlat_of_view_query hview]
-      refine ⟨hstate.tail hview direction hdirection, ?_⟩
-      have hmem : sInf {k | R.machine.ResolvesInUnder (impl.answersUnder allows) k state} ∈
-          {k | R.machine.ResolvesInUnder (impl.answersUnder allows) k state} :=
-        Nat.sInf_mem ⟨_, (R.resolves input hinput).of_reachableUnder hstate⟩
-      generalize sInf {k | R.machine.ResolvesInUnder (impl.answersUnder allows) k state} = k at hmem
-      cases k with
-      | zero =>
-          exact absurd hmem
-            (R.machine.not_resolvesInUnder_query_zero (impl.answersUnder allows) _ _ _ hview)
-      | succ k =>
-          exact Nat.lt_succ_of_le (Nat.sInf_le
-            ((R.machine.resolvesInUnder_query_succ_iff (impl.answersUnder allows) k _ _ _
-              hview).mp hmem direction hdirection))
+      exact ⟨hstate.tail hview direction hdirection,
+        R.sInf_resolvesInUnder_lt hinput hstate hview hdirection⟩
 
 variable [DecidableEq r.A] [C.IsDistributive] [C.IsPolySize] [C.HasOptionGetD]
 
