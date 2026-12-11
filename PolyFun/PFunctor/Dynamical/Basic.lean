@@ -25,7 +25,9 @@ position map is the system's `expose`, valued in the positions `p.A`, and its di
 The file also defines the concrete steps of a system and relations between the steps of two
 systems, which state how the steps of two runs must match. Moore machines,
 deterministic automata and closed systems are the special cases over a monomial interface
-`O y^ I` and over `y`.
+`O y^ I` and over `y`. The file also defines three named systems of Niu and Spivak's Chapter 4:
+memoryless Moore machines, halting automata over `y^ A + 1`, and the system of a graph over its
+emanation polynomial.
 
 ## Main definitions
 
@@ -39,6 +41,12 @@ deterministic automata and closed systems are the special cases over a monomial 
 * `PFunctor.DynSystem.Machine`: a dynamical system with its state type bundled.
 * `PFunctor.MooreMachine`: a system over `O y^ I`, with output map and transition function.
 * `PFunctor.DeterministicAutomaton`: a Moore machine with a start state.
+* `PFunctor.MooreMachine.memoryless`: the Moore machine of a function, whose next state is the
+  function's value at the last input (Example 4.9).
+* `PFunctor.HaltingAutomaton`, `PFunctor.MooreMachine.toHalting`: a system over `y^ A + 1`, and
+  the halting automaton of a Moore machine with Boolean output (Example 4.21).
+* `PFunctor.emanation`, `PFunctor.DynSystem.ofGraph`: the emanation polynomial of a graph and the
+  system that moves along its edges (Definition 4.25, Example 4.26).
 * `PFunctor.Closed`, `PFunctor.Closed.iterate`: a system over `y`, and its state after `n` steps.
 
 The combinators that build systems out of other systems (parallel product, wrappers, wiring
@@ -262,6 +270,16 @@ def mk' (out : S → O) (tr : S → I → S) : MooreMachine S O I := out ⇆ tr
 @[simp] theorem transition_mk' (out : S → O) (tr : S → I → S) :
     (mk' out tr).transition = tr := rfl
 
+/-- The **memoryless** Moore machine of a function `f : I → O` (Niu–Spivak, Example 4.9 (p. 87)).
+Its states are the outputs, it exposes its state, and on input `i` it moves to `f i`, ignoring the
+current state. Its next state therefore depends only on the last input it received. -/
+def memoryless (f : I → O) : MooreMachine O O I := mk' id fun _ i => f i
+
+@[simp] theorem output_memoryless (f : I → O) (o : O) : (memoryless f).output o = o := rfl
+
+@[simp] theorem transition_memoryless (f : I → O) (o : O) (i : I) :
+    (memoryless f).transition o i = f i := rfl
+
 end MooreMachine
 
 /-- A **deterministic automaton** over input alphabet `I` with observation set
@@ -287,6 +305,59 @@ def toMooreMachine (a : DeterministicAutomaton O I) : MooreMachine a.State O I :
   a.output ⇆ a.transition
 
 end DeterministicAutomaton
+
+/-! ## Halting automata -/
+
+/-- A **halting automaton** with states `S` over the alphabet `A` (Niu–Spivak, Example 4.21
+(pp. 91–92)): a dynamical system over `y^ A + 1`. A state exposing the left summand rejects and
+reads a letter of `A`. A state exposing the right summand `1` accepts and has no directions, so the
+automaton halts there. The book's automaton also has an initial state; here the start state is not
+part of the system, and `HaltingAutomaton.Accepts` takes it as an argument. The positions of
+`y^ A + 1` are in `Type`. -/
+abbrev HaltingAutomaton (S : Type u) (A : Type uI) : Type _ :=
+  DynSystem S ((y^ A : PFunctor.{0, uI}) + (1 : PFunctor.{0, uI}))
+
+namespace MooreMachine
+
+variable {S : Type u} {A : Type uI}
+
+/-- The halting automaton of a Moore machine with Boolean output (Niu–Spivak, Example 4.21
+(pp. 91–92)). The states with output `true` accept and halt. Every other state rejects and reads
+a letter with the machine's transition function. -/
+def toHalting (m : MooreMachine S Bool A) : HaltingAutomaton S A :=
+  DynSystem.mk' (fun s => bif m.output s then Sum.inr PUnit.unit else Sum.inl PUnit.unit)
+    fun s => match m.output s with
+      | true => fun d => PEmpty.elim d
+      | false => m.transition s
+
+end MooreMachine
+
+/-! ## Graphs as dynamical systems -/
+
+/-- The **emanation polynomial** `Σ_{v ∈ V} y^{src⁻¹(v)}` of a graph with source map `src : E → V`
+(Niu–Spivak, Example 4.26 (p. 93)). Its positions are the vertices. Its directions at a vertex `v`
+are the edges whose source is `v`. A graph in the sense of Niu–Spivak, Definition 4.25 (p. 93), is
+an edge type `E`, a vertex type `V` and source and target maps `E → V`. -/
+def emanation {V : Type uA} {E : Type uB} (src : E → V) : PFunctor.{uA, uB} :=
+  ⟨V, fun v => {e : E // src e = v}⟩
+
+namespace DynSystem
+
+variable {V : Type uA} {E : Type uB}
+
+/-- The dynamical system of a graph with source and target maps `src tgt : E → V`
+(Niu–Spivak, Example 4.26 (p. 93)). Its states are the vertices, and it exposes its state as the
+position of `emanation src`. A direction at a vertex is an edge leaving it, and the system moves
+along that edge to its target. -/
+def ofGraph (src tgt : E → V) : DynSystem V (emanation src) :=
+  mk' id fun _ e => tgt (Subtype.val e)
+
+@[simp] theorem expose_ofGraph (src tgt : E → V) (v : V) : (ofGraph src tgt).expose v = v := rfl
+
+@[simp] theorem update_ofGraph (src tgt : E → V) (v : V) (e : {e : E // src e = v}) :
+    (ofGraph src tgt).update v e = tgt e.1 := rfl
+
+end DynSystem
 
 /-! ## Closed systems, points, and sections -/
 

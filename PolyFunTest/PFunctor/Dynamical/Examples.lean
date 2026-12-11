@@ -17,8 +17,9 @@ public import PolyFun.PFunctor.Dynamical.Safety
 
 Small worked examples that exercise the `Dynamical` API and double as regression
 tests: a counter Moore machine and its finite runs, the lens round-trip, the
-wrapper/parallel combinators, a genuinely mode-dependent (non-Moore) system, and
-the closed-loop feedback / stream behaviour.
+wrapper/parallel combinators, a genuinely mode-dependent (non-Moore) system,
+the closed-loop feedback / stream behaviour, and the memoryless machines, halting
+automata and graph systems of Niu and Spivak's Chapter 4.
 -/
 
 @[expose] public section
@@ -160,6 +161,50 @@ example (st : ℕ) : counter.trajectory st = M.selfLabel (counter.behavior st) :
 /-- The ITree unfolding is the query-embedding of the behavior tree. -/
 example (st : ℕ) : counter.toITree st = M.toITree (counter.behavior st) :=
   counter.toITree_eq_toITree_behavior st
+
+/-! ## Named systems of Niu and Spivak's Chapter 4 -/
+
+/-- The memoryless machine of squaring outputs the square of each input, not a running total. -/
+example : (MooreMachine.memoryless fun n : ℕ => n * n).trace 7 [1, 2, 3] = [7, 1, 4, 9] := by
+  decide
+
+/-- From the state `9`, the memoryless machine of `n ↦ n + 1` reads `3` and `4` and ends at `5`. -/
+example : (MooreMachine.memoryless fun n : ℕ => n + 1).run 9 [3, 4] = 5 := by decide
+
+/-- From the reject state `false`, the halting automaton of the `xor` machine reads `false` and
+then `true`, and accepts at the end of the word. -/
+example : (MooreMachine.mk' id Bool.xor).toHalting.Accepts false [false, true] := by decide
+
+/-- `parity` accepts `[true, true]` (tested above), but its start state already accepts, so its
+halting automaton halts there and rejects the word. -/
+example : ¬ parity.toMooreMachine.toHalting.Accepts parity.start [true, true] := by decide
+
+/-- The rejection of `[true, true]` follows from the accepted proper prefix `[]`. -/
+example : ¬ parity.toMooreMachine.toHalting.Accepts parity.start [true, true] := fun h =>
+  ((parity.accepts_toHalting_iff _).mp h).2 0 (by decide) (by decide)
+
+/-- Sources of four edges on three vertices, numbered `0 → 1`, `1 → 2`, `2 → 0`, `0 → 2`. -/
+def edgeSource (e : Fin 4) : Fin 3 :=
+  match e.val with
+  | 1 => 1
+  | 2 => 2
+  | _ => 0
+
+/-- Targets of four edges on three vertices, numbered `0 → 1`, `1 → 2`, `2 → 0`, `0 → 2`. -/
+def edgeTarget (e : Fin 4) : Fin 3 :=
+  match e.val with
+  | 0 => 1
+  | 2 => 0
+  | _ => 2
+
+/-- The edge `3`, from `0` to `2`, makes vertex `2` reachable from `0` in one step. -/
+example : (ofGraph edgeSource edgeTarget).ReachableIn 1 0 2 :=
+  (reachableIn_ofGraph_one_iff _ _ 0 2).mpr ⟨3, by decide, by decide⟩
+
+/-- No edge runs from `1` to `0`, so vertex `0` is not reachable from `1` in one step. -/
+example : ¬ (ofGraph edgeSource edgeTarget).ReachableIn 1 1 0 := by
+  rw [reachableIn_ofGraph_one_iff]
+  decide
 
 end DynSystem.Examples
 

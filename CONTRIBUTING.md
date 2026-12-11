@@ -175,8 +175,8 @@ existing test surface. A useful review experiment alone does not justify a new s
 
 ## Attribution And File Headers
 
-PolyFun uses explicit Lean file headers. Every Lean file under `PolyFun/` names one copyright
-holder, "PolyFun Contributors". [`Verified-zkEVM/ArkLib`](https://github.com/Verified-zkEVM/ArkLib)
+PolyFun uses explicit Lean file headers. The copyright line of every Lean file under `PolyFun/`
+names "PolyFun Contributors". [`Verified-zkEVM/ArkLib`](https://github.com/Verified-zkEVM/ArkLib)
 uses the same convention. The standard header is:
 
 ```lean
@@ -188,16 +188,18 @@ Authors: Author Name
 ```
 
 * `CURRENT_YEAR` is the calendar year when the file is created.
-* The first line *always* gives the copyright to "PolyFun Contributors", never to an individual.
-  The project then keeps the copyright, and the headers do not diverge as contributors change.
+* The first line *always* names "PolyFun Contributors", never an individual. The phrase is a
+  collective name for the people and organizations who have contributed to PolyFun, as recorded in
+  the Git history (see [Copyright notices](#copyright-notices)). One name keeps the headers from
+  diverging as contributors change. It does not move anyone's copyright to the project.
 * The `Authors:` line *always* names individual humans. List the people credited for the design
   and content of the file, separated by commas. This line is the human-attribution channel, and
   routine edits preserve it.
 
 Follow this attribution policy:
 
-1. **New files**: add the standard header with the current year and "PolyFun Contributors" as
-   the copyright holder. Name the credited authors on the `Authors:` line.
+1. **New files**: add the standard header with the current year and "PolyFun Contributors" on
+   the copyright line. Name the credited authors on the `Authors:` line.
 2. **Routine edits to existing files**: preserve the existing `Authors:` line. Do not rewrite
    attribution only because you edited the file. The copyright line stays "PolyFun Contributors".
 3. **Substantial rewrites or replacements**: if new content effectively replaces a file, update
@@ -373,6 +375,36 @@ Regressions and adversarial cases belong in `PolyFunTest/`. Production libraries
 When examples rely on equations across a package boundary, add public-consumer checks in
 [the separate fixture](test/DocumentationConsumer/README.md).
 
+### Tests
+
+A test earns its place by a change that makes it fail, when neither the build nor a caller inside
+the library reports that change. Callers inside the library see definition bodies, one choice of
+universes, and the open scopes. They do not cover these cases:
+
+- a definition that computes a wrong value while its theorems still hold;
+- a definition that a tactic stops handling: a simp lemma that stops firing, or `decide` and `rfl`
+  that stop computing after a switch to well-founded recursion or `@[irreducible]`;
+- an instance path that diverges from another;
+- a law that ties two universes together, or that gains a hypothesis;
+- an interface that stops elaborating through an ordinary import.
+
+An `example` closed by the lemma that it restates, `rfl` against a definition's own body, a bare
+`inferInstance`, and a claim about the test's own fixture fail only when a name or a statement
+changes. Keep such a test only when it guards a generality that its file names, such as universes
+that must stay independent. A test that is one tactic call is different: `by decide` or `rfl` on a
+concrete input, or `by simp` on a goal a user would write, checks that the tactic still works with
+the definition. Keep one for each definition and tactic that users rely on, unless a library proof
+already runs that tactic on it.
+
+Give each bound and law a negative or boundary case: a positive example cannot show that a bound is
+tight or that a law needs its hypotheses. Put the evidence in the file when you can, as a control
+such as `fail_if_success` or `attribute [-simp] … in`. Start each group of tests with a comment or
+docstring that says what the tests check and which change they fail under, so a reader can see why
+they exist. One per section or group is enough.
+
+A test is not a consumer. A public declaration does not need a test to justify it, and a
+declaration that no test names is not unused.
+
 The `lean-example` marker in the README selects a named region from a compiled Lean module.
 Change that source and the excerpt together. The integrity checker validates excerpt equality,
 local paths, Markdown heading anchors, and module docstrings. Historical progress notes belong in
@@ -396,3 +428,17 @@ check its public interfaces.
 
 This project is licensed under Apache 2.0. By contributing, you agree
 that your contributions are licensed under the same terms.
+
+### Copyright notices
+
+"PolyFun Contributors" in file headers means the people and organizations who have contributed to
+PolyFun, as recorded in the Git history of this repository (commit authors and `Co-authored-by:`
+trailers). The phrase is not a legal entity.
+
+Contributors keep the copyright in their contributions. PolyFun does not ask for a copyright
+assignment or a contributor license agreement. Each contribution is licensed to everyone under the
+Apache License 2.0 (section 5 of the license). If your employer owns the copyright in your work,
+make sure you may contribute it under these terms.
+
+The `Authors:` line credits the people responsible for the design and content of a file. It is not
+a complete list of copyright holders; the Git history is.

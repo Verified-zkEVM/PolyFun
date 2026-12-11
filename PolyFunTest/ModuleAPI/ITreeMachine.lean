@@ -14,7 +14,7 @@ import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 
 `ITree.withSilentSteps` adapts a visible-event handler to the `F + y` interface of
 `ITree.toDynComputation`. These examples check, through ordinary imports, that its body is the
-public sum with a unit acknowledgement, that its routing laws rewrite the summands as they are
+public sum with `Handler.silent`, that its routing laws rewrite the summands as they are
 elaborated against `F + y`, and that positions, responses and the target monad keep independent
 universes.
 -/
@@ -27,7 +27,10 @@ open _root_.PFunctor
 
 variable {F : PFunctor.{uA, uB}} {m : Type uB → Type uM} [Monad m] (handler : Handler m F)
 
-/-- The body is part of the public contract: a sum with a unit acknowledgement. -/
+/-- The body is part of the public contract: a sum with `Handler.silent`, which acknowledges
+with the unit. -/
+example : ITree.withSilentSteps handler = handler.sum Handler.silent := rfl
+
 example : ITree.withSilentSteps handler = Handler.sum handler ⟨fun _ => pure PUnit.unit⟩ := rfl
 
 example (operation : F.A) :

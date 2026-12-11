@@ -98,6 +98,10 @@ ordinary `import` lines. Good canaries exercise:
 - a theorem whose implicit arguments cross universes;
 - a facade theorem by the same dot-notation path a consumer uses.
 
+A theorem restated and closed by its own name exercises none of these unless its statement needs
+an exposed body or a consumer's spelling to elaborate. Such a restatement fails only when the
+theorem is renamed or restated, so it does not belong among the canaries.
+
 An example that imports the target with `import all` tests the implementation,
 not the public API. Existing worked examples may still use `import all` for
 their own proof needs; the dedicated module canary must not.

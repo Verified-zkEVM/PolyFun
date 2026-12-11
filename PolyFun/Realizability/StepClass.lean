@@ -38,6 +38,8 @@ namespace: the interface between a step class and the machine layer is in
 * `PFunctor.StepClass.IsDistributive`: products distribute over sums, that is, case analysis
   in a context is admissible.
 * `PFunctor.StepClass.Distributive`: a bundle of the four mixins above.
+* `PFunctor.StepClass.HasOptionGetD`: reading an optional value with a retained fallback, used for
+  the total flattened transition of a machine.
 * `PFunctor.StepClass.HasULiftProd`: the `ULift` regrouping of binary products.
 * `PFunctor.StepClass.Refines`: a translation of representations that carries admissibility
   from one class to another and preserves product, sum and optional-value representations.
@@ -46,6 +48,8 @@ namespace: the interface between a step class and the machine layer is in
 
 * `PFunctor.StepClass.IsDistributive.elimCtx_mem`: case analysis in a context is admissible
   in a distributive class.
+* `PFunctor.StepClass.IsDistributive.withInput_mem`: in a distributive class, an admissible
+  sum-valued map stays admissible when each payload is paired with the argument.
 * `PFunctor.StepClass.HasOption.omapCtx_mem`: admissible maps act on the present branch of an
   optional value while retaining a context.
 
@@ -58,9 +62,9 @@ proposition because the realizability layer only ever asks *whether* a step map
 is admissible; a cost-bearing refinement, in which witnesses carry running-time
 and description-size measures, would replace it by a `Type`-valued field.
 
-The mixin classes `HasProd`, `HasSum`, `HasOption`, `IsDistributive` and `HasULiftProd` are
-kept separate from `StepClass`. Each definition that uses a step class then requires exactly
-the structure it consumes.
+The mixin classes `HasProd`, `HasSum`, `HasOption`, `HasOptionGetD`, `IsDistributive` and
+`HasULiftProd` are kept separate from `StepClass`. Each definition that uses a step class then
+requires exactly the structure it consumes.
 
 `StepClass.Refines C D` translates `C`-representations into `D`-representations
 compatibly with admissibility. A statement proved for a small class therefore
@@ -315,6 +319,15 @@ theorem HasOption.omapCtx_mem [P : C.HasProd] [O : C.HasOption]
   (O.obindCtx_mem (C.comp_mem hf (O.some_mem b))).congr fun y => by
     cases y.1 <;> rfl
 
+/-- A step class in which reading an optional value, with a retained fallback for the absent value,
+is admissible. A machine's total transition reads its partial transition this way, with the state
+as the fallback (`DynComputation.updateFlat`). The fields of `HasOption` do not give it: none of
+them returns a value that is not optional. -/
+class HasOptionGetD (C : StepClass.{u, v}) [P : C.HasProd] [O : C.HasOption] : Prop where
+  /-- Reading an optional value with a retained fallback is admissible. -/
+  getD_mem : ∀ {A : Type u} (a : C.Str A),
+    C.Hom (P.prod (O.option a) a) a fun x => x.1.getD x.2
+
 /-! ## Distributivity -/
 
 /-- A step class whose product and sum representations distribute.
@@ -366,6 +379,17 @@ theorem IsDistributive.elimCtx_mem [P : C.HasProd] [S : C.HasSum]
   intro x
   cases x with
   | mk s v => cases s <;> rfl
+
+/-- Retaining an input alongside the payload of an admissible sum-valued readout of it. This is the
+sum counterpart of `HasProd.withInput_mem`: a case analysis whose branches also read the input
+takes this map as its test. -/
+theorem IsDistributive.withInput_mem [P : C.HasProd] [S : C.HasSum] [D : C.IsDistributive]
+    {A B E : Type u} {a : C.Str A} {b : C.Str B} {e : C.Str E} {f : E → A ⊕ B}
+    (hf : C.Hom e (S.sum a b) f) :
+    C.Hom e (S.sum (P.prod a e) (P.prod b e)) fun x => Sum.map (·, x) (·, x) (f x) :=
+  (C.comp_mem (P.withInput_mem hf) (D.distrib_mem a b e)).congr fun x => by
+    change Sum.elim _ _ (f x) = _
+    cases f x <;> rfl
 
 /-- A step class with admissible binary products, sums, their distributivity
 isomorphism, and optional values. Terminal and initial representations are not required.

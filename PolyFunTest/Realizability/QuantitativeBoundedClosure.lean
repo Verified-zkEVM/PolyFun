@@ -14,13 +14,16 @@ public import PolyFun.Realizability.Quantitative.Reference
 /-!
 # Bounded quantitative-closure checks
 
-Concrete checks for ranked termination, input precomposition, result postcomposition, and bounded
-sequential composition. A zero-cost fixture exercises structural trace transport and theorem
-elaboration. A separate constant-positive fixture checks that two typed queries cross a handoff,
-retain answer-dependent state, and compose through an exact universal cost certificate. Neither
-synthetic backend is evidence that an arbitrary function is efficiently realizable;
-application-level results must provide executable code and inequalities over that code's actual
-cost.
+Concrete checks for ranked termination, result postcomposition, and bounded sequential
+composition. A zero-cost fixture checks that the empty prefix of an immediately returning first
+phase is classified at the handoff. A separate constant-positive fixture asks typed Boolean
+queries. On it a rank-one certificate has to drop its rank across a real query, and result
+postcomposition is charged through a certificate that compares nonzero costs. Its sequential
+composition checks that two typed queries cross a handoff, fall one in each phase of the
+reconstructed source, retain answer-dependent state, and compose through an exact universal cost
+certificate. Neither synthetic backend is evidence that an arbitrary function is efficiently
+realizable; application-level results must provide executable code and inequalities over that
+code's actual cost.
 -/
 
 public section
@@ -50,120 +53,7 @@ def returnRealization : QuantitativeRealization zeroBackend unitBoundary where
   headCode := PUnit.unit
   updateCode := PUnit.unit
 
-/-- Rank zero is sufficient because every state of the fixture has already returned. -/
-def returnRanked : RankedRunCertificate returnRealization (fun _ _ ↦ True) where
-  rank _ := 0
-  returns_of_rank_zero state _ := ⟨state, rfl⟩
-  decreases _ direction := nomatch direction
-  progress hview := by
-    rw [show returnRealization.machine.view _ = Sum.inl PUnit.unit by rfl] at hview
-    exact nomatch hview
-
-/-- The all-zero exact bound for the cost-free returning fixture. -/
-def zeroBound : PUnit.{1} → ExecutionCost := fun _ ↦ 0
-
-/-- The ranked certificate and exact pathwise accounting close the full restricted run bound. -/
-theorem returnRunsWithin :
-    returnRealization.RunsWithinUnder (fun _ _ ↦ True) zeroBound := by
-  apply returnRanked.runsWithinUnder zeroBound
-  · intro input finish trace htrace
-    have hview : returnRealization.machine.view
-        (returnRealization.machine.init input) = Sum.inl input := by
-      rfl
-    obtain ⟨hfinish, hcost⟩ := trace.finish_eq_and_cost_eq_zero_of_view_return hview
-    change ExecutionCost.ofWork 0 + trace.cost + ExecutionCost.ofWork 0 +
-      ExecutionCost.observe 0 0 ≤ 0
-    rw [hcost]
-    rfl
-  · intro input
-    simp [returnRanked, zeroBound]
-
-/-- Executable identity code with indices fixed for input precomposition. -/
-def unitInputCode : zeroBackend.Realizer unitBoundary.input unitBoundary.input id :=
-  PUnit.unit
-
-/-- Precomposition is immediately usable and adds only the backend's certified zero overhead. -/
-example :
-    (returnRealization.precomp unitInputCode).RunsWithinUnder (fun _ _ ↦ True)
-      (fun input ↦
-        ExecutionCost.ofWork
-            (zeroBackend.cost unitInputCode input +
-              zeroBackend.composeOverhead unitInputCode returnRealization.initCode input) +
-          zeroBound input) :=
-  returnRunsWithin.precomp unitInputCode
-
-/-- Executable identity code with indices fixed for result postcomposition. -/
-def unitResultCode : zeroBackend.Realizer unitBoundary.out unitBoundary.out id :=
-  PUnit.unit
-
-/-- Zero-overhead result mapping certificate for the cost-free fixture. -/
-def returnMapCost : MapResultCostCertificate returnRealization unitResultCode
-    (fun _ _ ↦ True) where
-  overhead _ := 0
-  cost_le := by
-    intro input finish trace htrace
-    have hview : (returnRealization.mapResult unitResultCode).machine.view
-        ((returnRealization.mapResult unitResultCode).machine.init input) = Sum.inl input := by
-      rfl
-    obtain ⟨hfinish, hcost⟩ := trace.finish_eq_and_cost_eq_zero_of_view_return hview
-    have hsourceView : returnRealization.machine.view
-        (returnRealization.machine.init input) = Sum.inl input := by
-      rfl
-    obtain ⟨_, hsourceCost⟩ :=
-      QuantitativeRealization.ExecutionTrace.finish_eq_and_cost_eq_zero_of_view_return
-        (trace.ofMapResult returnRealization unitResultCode) hsourceView
-    change ExecutionCost.ofWork 0 + trace.cost + ExecutionCost.ofWork 0 +
-        ExecutionCost.observe 0 0 ≤
-      ExecutionCost.ofWork 0 + (trace.ofMapResult returnRealization unitResultCode).cost +
-          ExecutionCost.ofWork 0 + ExecutionCost.observe 0 0 + 0
-    rw [hcost, hsourceCost]
-    rfl
-
-/-- Result postcomposition reuses source termination/progress and the explicit cost certificate. -/
-example :
-    (returnRealization.mapResult unitResultCode).RunsWithinUnder (fun _ _ ↦ True)
-      (fun input ↦ zeroBound input + returnMapCost.overhead input) :=
-  returnRunsWithin.mapResult unitResultCode returnMapCost
-
 /-! ## Bounded sequential composition -/
-
-/-- The reachable second phase of two immediate returns needs no resource envelope. -/
-def returnHandoffBound :
-    SeqCompHandoffBound returnRealization (fun _ _ ↦ True) zeroBound where
-  bound := zeroBound
-  returned_le := by
-    intro input finish trace htrace value view_eq
-    exact le_rfl
-
-/-- Structural assembly has exactly zero cost in the synthetic backend. -/
-def returnSeqCompCost :
-    SeqCompCostCertificate returnRealization returnRealization (fun _ _ ↦ True) where
-  overhead _ := 0
-  cost_le := by
-    intro input finish trace htrace
-    have hview : (returnRealization.seqComp returnRealization).machine.view
-        ((returnRealization.seqComp returnRealization).machine.init input) =
-        Sum.inl input := by
-      rfl
-    obtain ⟨hfinish, hcost⟩ := trace.finish_eq_and_cost_eq_zero_of_view_return hview
-    subst finish
-    change ExecutionCost.ofWork 0 + trace.cost + ExecutionCost.ofWork 0 +
-        ExecutionCost.observe 0 0 ≤
-      (trace.seqCompSource returnRealization returnRealization).cost input + 0
-    rw [hcost]
-    have hzero : ExecutionCost.ofWork 0 + 0 + ExecutionCost.ofWork 0 +
-        ExecutionCost.observe 0 0 = 0 := rfl
-    rw [hzero, add_zero]
-    exact ExecutionCost.zero_le _
-
-/-- The zero-cost fixture exercises the real bounded-composition theorem, including reconstructed
-resolution and syntactic progress. -/
-theorem returnSeqCompRunsWithin :
-    (returnRealization.seqComp returnRealization).RunsWithinUnder (fun _ _ ↦ True)
-      (fun input ↦
-        zeroBound input + returnHandoffBound.bound input + returnSeqCompCost.overhead input) :=
-  QuantitativeRealization.RunsWithinUnder.seqComp returnRunsWithin returnRunsWithin
-    returnHandoffBound returnSeqCompCost
 
 /-- The empty composite prefix is classified at the zero-query handoff, so the second
 initialization and readout cannot disappear from the source-cost comparison. -/
@@ -286,13 +176,6 @@ def firstQueryTrace (answer : Bool) :
   .query (position := PUnit.unit) (next := fun answer ↦ some answer)
     rfl answer (.nil (R := firstQueryRealization) (some answer))
 
-/-- A concrete second-phase trace whose initial state retains the first typed answer. -/
-def secondQueryTrace (first answer : Bool) :
-    secondQueryRealization.ExecutionTrace
-      (secondQueryRealization.machine.init first) (first, some answer) :=
-  .query (position := PUnit.unit) (next := fun answer ↦ (first, some answer))
-    rfl answer (.nil (R := secondQueryRealization) (first, some answer))
-
 /-- A two-query composite trace. The first answer changes the second machine's initial state; the
 second query then moves the composite into the right state summand. -/
 def queryCrossingTrace (first answer : Bool) :
@@ -304,9 +187,6 @@ def queryCrossingTrace (first answer : Bool) :
       (next := fun answer ↦ Sum.inr (first, some answer)) rfl answer
       (.nil (R := firstQueryRealization.seqComp secondQueryRealization)
         (Sum.inr (first, some answer))))
-
-/-- Both query transitions are visible in the fully syntactic composite trace. -/
-example : (queryCrossingTrace true false).length = 2 := rfl
 
 /-- The first typed answer is genuinely handed to phase two and affects its returned result. -/
 example :
@@ -428,10 +308,38 @@ theorem executionCost_le_unitCost {p : PFunctor.{0, 0}} [DecidableEq p.A]
   rw [executionCost_unitCost]
   exact unitCostEnvelope_mono hlength
 
-/-- The first phase has the exact one-query resource envelope. -/
+/-- Rank one before the typed query and rank zero once it is answered. The ranks are exposed,
+since the potential certificate in `QuantitativeResource.lean` builds on this certificate and
+reads them. -/
+@[expose]
+def firstQueryRanked : RankedRunCertificate firstQueryRealization allowsBool where
+  rank
+    | none => 1
+    | some _ => 0
+  returns_of_rank_zero
+    | none, h => absurd h Nat.one_ne_zero
+    | some answer, _ => ⟨answer, rfl⟩
+  decreases := by
+    intro state position next view_eq direction _
+    cases state with
+    | none =>
+        cases position
+        cases view_eq
+        exact Nat.zero_lt_one
+    | some answer =>
+        change Sum.inl answer = Sum.inr _ at view_eq
+        contradiction
+  progress _ := ⟨false, trivial⟩
+
+/-- The first phase has the exact one-query resource envelope, derived by
+`RankedRunCertificate.runsWithinUnder` from a pathwise cost bound and `firstQueryRanked`, whose
+decrease obligation is met on a real query. Rank one is the whole query budget, so the derivation
+fails if an answer has to drop the rank by more than one or if resolution needs more fuel than the
+initial rank. The potential certificate in `QuantitativeResource.lean` reaches the same theorem
+from the same rank certificate through `RankedResource.PotentialCertificate.runsWithinUnder`. -/
 theorem firstQueryRunsWithin :
     firstQueryRealization.RunsWithinUnder allowsBool (fun _ ↦ oneQueryBound) := by
-  refine ⟨?_, ?_, ?_⟩
+  apply firstQueryRanked.runsWithinUnder
   · intro input finish trace htrace
     cases input
     cases trace with
@@ -450,13 +358,7 @@ theorem firstQueryRunsWithin :
         change tail.length + 1 ≤ 1
         omega
   · intro input
-    cases input
-    apply (firstQueryMachine.resolvesInUnder_query_succ_iff allowsBool 0 none PUnit.unit
-      (fun answer ↦ some answer) rfl).mpr
-    intro direction hdirection
-    exact firstQueryMachine.resolvesInUnder_return allowsBool 0 (some direction) direction rfl
-  · intro input state trace htrace position next view_eq
-    exact ⟨false, trivial⟩
+    exact le_rfl
 
 /-- The second, answer-dependent phase has the same exact one-query resource envelope. -/
 theorem secondQueryRunsWithin :
@@ -548,13 +450,15 @@ theorem querySeqCompRunsWithin :
   QuantitativeRealization.RunsWithinUnder.seqComp firstQueryRunsWithin
     secondQueryRunsWithin queryHandoffBound querySeqCompCost
 
-/-- The mechanically reconstructed phase source preserves both concrete query steps. -/
+/-- Evaluating `seqCompSource` on the crossing trace gives the `right` source with one query in
+each phase, a split that the length law `length_seqCompSource` cannot tell from two queries in one
+phase. The phase indices of this fixture allow no other split, so the check fails when the
+decomposition stops computing through its query cases, as under well-founded recursion. -/
 example :
-    ((queryCrossingTrace true false).seqCompSource firstQueryRealization
-      secondQueryRealization).length = 2 := by
-  rw [(queryCrossingTrace true false).length_seqCompSource firstQueryRealization
-    secondQueryRealization]
-  rfl
+    match (queryCrossingTrace true false).seqCompSource firstQueryRealization
+        secondQueryRealization with
+    | .right left _ right => left.length = 1 ∧ right.length = 1 :=
+  ⟨rfl, rfl⟩
 
 /-- The derived composite resource function reduces to an explicit nonzero five-component
 bound, making the theorem usable without inspecting the certificate internals. -/
@@ -570,18 +474,40 @@ example :
   rw [← hbound]
   exact querySeqCompRunsWithin
 
-noncomputable example := @RankedRunCertificate.resolvesInUnder
-noncomputable example := @RankedRunCertificate.runsWithinUnder
-noncomputable example := @QuantitativeRealization.ExecutionTrace.toPrecomp
-noncomputable example := @QuantitativeRealization.ExecutionTrace.ofPrecomp
-noncomputable example := @QuantitativeRealization.ExecutionTrace.toMapResult
-noncomputable example := @QuantitativeRealization.ExecutionTrace.ofMapResult
-noncomputable example := @QuantitativeRealization.ExecutionTrace.seqCompAnyDecomposition
-noncomputable example := @QuantitativeRealization.ExecutionTrace.conforms_seqCompSource
-noncomputable example := @QuantitativeRealization.ExecutionTrace.length_seqCompSource
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.precomp
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.mapResult
-noncomputable example := @QuantitativeRealization.resolvesInUnder_seqComp
-noncomputable example := @QuantitativeRealization.RunsWithinUnder.seqComp
+/-! ## Result postcomposition -/
+
+/-- Executable code for `Bool.toNat` on the first phase's returned answer. Like every code of
+`unitCostBackend`, it costs one unit of work. -/
+def boolToNatCode : unitCostBackend.Realizer firstQueryBoundary.out natOutputRep Bool.toNat :=
+  PUnit.unit
+
+/-- Zero-overhead result-mapping certificate for the first phase. Every code of `unitCostBackend`
+costs one unit, so by `executionCost_unitCost` a mapped prefix and its recovered source prefix both
+cost the nonzero `unitCostEnvelope` of their common length. The certificate therefore fails if
+`MapResultCostCertificate.cost_le` charges its source side for fewer queries than the mapped prefix,
+for example against the empty source prefix, which a zero-cost backend accepts. It cannot see how
+`mapResult` charges its readout, because every code costs the same here, and it cannot see a
+recovered source that drops a query, because the endpoints of a trace fix that source on this
+fixture. -/
+def firstQueryMapCost :
+    MapResultCostCertificate firstQueryRealization boolToNatCode allowsBool where
+  overhead _ := 0
+  cost_le := by
+    intro input finish trace _
+    have hlength : ∀ {start stop : firstQueryRealization.machine.State}
+        (mapped : (firstQueryRealization.mapResult boolToNatCode).ExecutionTrace start stop),
+        (mapped.ofMapResult firstQueryRealization boolToNatCode).length = mapped.length := by
+      intro start stop mapped
+      fun_induction mapped.ofMapResult firstQueryRealization boolToNatCode <;>
+        simp [QuantitativeRealization.ExecutionTrace.length, *]
+    rw [executionCost_unitCost, executionCost_unitCost, hlength, add_zero]
+
+/-- Result postcomposition transfers the first phase's one-query bound, whose resolution passes a
+real query, through the certificate above. It fails if `RunsWithinUnder.mapResult` gains a
+hypothesis that a querying source with positive costs does not meet. -/
+example :
+    (firstQueryRealization.mapResult boolToNatCode).RunsWithinUnder allowsBool
+      (fun input ↦ oneQueryBound + firstQueryMapCost.overhead input) :=
+  firstQueryRunsWithin.mapResult boolToNatCode firstQueryMapCost
 
 end PFunctor.QuantitativeBoundedClosureTest

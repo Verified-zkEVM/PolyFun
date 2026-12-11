@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Resumption.Charge
+public import PolyFun.PFunctor.Free.Cost.Support
 
 /-!
 # Charges on dynamical computations
@@ -44,6 +45,15 @@ their silent steps as calls.
   the bound in both directions.
 * `PFunctor.DynSystem.DynComputation.implementsWithin_iff_implementsWithinCharge_one`: a query
   budget is equivalent to a natural-number charge budget with unit charges.
+* `PFunctor.DynSystem.DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`: a machine
+  implementing a program returns within `k` queries along the allowed answers exactly when the
+  program's unit-charge cost over those answers, `FreeM.costUnder`, is at most `k`.
+* `PFunctor.DynSystem.DynComputation.Implements.post_of_reachableUnder`: a machine's returns at
+  states reachable along allowed answers satisfy every postcondition of all the allowed returns of
+  the program it implements.
+* `PFunctor.DynSystem.DynComputation.Implements.mem_of_reachableUnder`: the requests a machine
+  exposes at states reachable along allowed answers are requests that the program it implements
+  makes along those answers.
 -/
 
 @[expose] public section
@@ -126,5 +136,98 @@ theorem IsChargeBound.wrap {q : PFunctor.{uA₂, uB₂}} {M : DynComputation.{u}
 theorem isChargeBound_mapResult_iff {M : DynComputation.{u} p α β} (f : β → γ) {state : M.State} :
     (M.mapResult f).IsChargeBound c B state s ↔ M.IsChargeBound c B state s := by
   simp only [IsChargeBound, unroll_mapResult, FreeM.isChargeBound_map_iff]
+
+/-! ## Allowed rounds from the unit-charge cost -/
+
+/-- A state whose behavior is `program` returns within `k` visible queries along every branch of
+allowed answers exactly when the unit-charge cost of `program` over the allowed answers is at
+most `k`. That cost counts the calls on the worst allowed branch. A call with no allowed answer
+counts once on both sides: the cost charges it, and resolution needs one unit of fuel for it. -/
+theorem resolvesInUnder_iff_costUnder_le_of_behavior_eq (M : DynComputation.{u} p α β)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (state : M.State) (program : FreeM p β)
+    (hsem : M.toDynSystem.behavior state = FreeM.toResumption program) :
+    M.ResolvesInUnder allows k state ↔
+      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows program ≤ k := by
+  induction program using FreeM.rec generalizing state k with
+  | pure value =>
+      simp [M.resolvesInUnder_return allows k state value
+        (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
+  | liftBind position next ih =>
+      obtain ⟨successor, hview, hnext⟩ :=
+        M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [FreeM.costUnder_liftBind]
+      cases k with
+      | zero => simp [M.not_resolvesInUnder_query_zero allows state position successor hview]
+      | succ k =>
+          rw [M.resolvesInUnder_query_succ_iff allows k state position successor hview,
+            Nat.cast_succ, add_comm (1 : ℕ∞), ENat.add_le_add_iff_right ENat.one_ne_top,
+            iSup₂_le_iff]
+          exact forall₂_congr fun direction _ => ih direction k (successor direction)
+            (hnext direction)
+
+/-- Let `M` implement `program`. From the initial state of `input`, `M` returns within `k` visible
+queries along every branch of allowed answers exactly when the unit-charge cost of `program input`
+over the allowed answers is at most `k`. -/
+theorem Implements.resolvesInUnder_init_iff_costUnder_le {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    (allows : ∀ position, p.B position → Prop) (k : ℕ) (input : α) :
+    M.ResolvesInUnder allows k (M.init input) ↔
+      FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ k :=
+  M.resolvesInUnder_iff_costUnder_le_of_behavior_eq allows k _ _ (h input)
+
+@[deprecated (since := "2026-12-05")]
+alias Implements.resolvesInUnder_init_iff :=
+  Implements.resolvesInUnder_init_iff_costUnder_le
+
+/-! ## Returns along allowed answers -/
+
+/-- Let `M` implement `program`. A value that `M` returns at a state it reaches from the initial
+state of `input` along allowed answers satisfies every postcondition that holds of all the returns
+of `program input` along those answers. This turns a statement about a program's returns into one
+about the machine's reachable states. -/
+theorem Implements.post_of_reachableUnder {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    {allows : ∀ position, p.B position → Prop} {post : β → Prop} {input : α}
+    (hpost : FreeM.wpFold (OpSpec.demonicUnder allows) (program input) post)
+    {reached : M.State} {value : β} (hreach : M.ReachableUnder allows (M.init input) reached)
+    (hview : M.view reached = Sum.inl value) : post value := by
+  obtain ⟨residual, hsem, hresidual⟩ := hreach.exists_behavior_eq_toResumption
+    (fun residual ↦ FreeM.wpFold (OpSpec.demonicUnder allows) residual post)
+    (fun _ _ direction hallows h ↦ h direction hallows) (h input) hpost
+  cases residual with
+  | pure result =>
+      rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+      cases hview
+      exact hresidual
+  | liftBind position rest =>
+      obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [hquery] at hview
+      cases hview
+
+/-! ## Requests along allowed answers -/
+
+/-- Let `M` implement `program`. A request that `M` exposes at a state it reaches from the initial
+state of `input` along allowed answers lies in `t` when every request of `program input` along
+those answers does, as `FreeM.CallsIn` of the program restricted to the allowed answers. -/
+theorem Implements.mem_of_reachableUnder {M : DynComputation.{u} p α β}
+    {program : α → FreeM p β} (h : M.Implements program)
+    {allows : ∀ position, p.B position → Prop} {t : Set p.A} {input : α}
+    (hcalls : ((program input).restrict allows).CallsIn t)
+    {reached : M.State} (hreach : M.ReachableUnder allows (M.init input) reached)
+    {position : p.A} {next : p.B position → M.State}
+    (hview : M.view reached = Sum.inr ⟨position, next⟩) : position ∈ t := by
+  obtain ⟨residual, hsem, hresidual⟩ := hreach.exists_behavior_eq_toResumption
+    (fun residual ↦ (residual.restrict allows).CallsIn t)
+    (fun _ _ direction hallows h ↦ ((FreeM.callsIn_liftBind_iff _ _).mp h).2 ⟨direction, hallows⟩)
+    (h input) hcalls
+  cases residual with
+  | pure result =>
+      rw [M.view_eq_inl_of_behavior_eq_toResumption_pure hsem] at hview
+      cases hview
+  | liftBind requested rest =>
+      obtain ⟨_, hquery, -⟩ := M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      rw [hquery] at hview
+      obtain ⟨rfl, -⟩ := Sigma.mk.inj (Sum.inr.inj hview)
+      exact ((FreeM.callsIn_liftBind_iff _ _).mp hresidual).1
 
 end PFunctor.DynSystem.DynComputation

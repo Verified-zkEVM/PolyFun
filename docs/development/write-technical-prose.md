@@ -31,7 +31,8 @@ uv run --no-project --python 3.12 python scripts/check-writing.py --stdin descri
 ```
 
 The checker's settings are in `scripts/check-writing.toml`: the vocabulary page, the paths that hold
-no prose, where history words count, and which prose is procedural. VCVio and ArkLib run this
+no prose, where history words count, which prose is procedural, and the sentence lengths that it
+reports. VCVio and ArkLib run this
 checker and `scripts/lean_lexer.py` from the PolyFun revision that their `lake-manifest.json` pins,
 each with its own settings file. `scripts/polyfun_scripts.py` loads the checker for them, and their
 CI checks out PolyFun's scripts with the action in `.github/actions/scripts`. A change to these

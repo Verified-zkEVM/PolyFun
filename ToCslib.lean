@@ -13,6 +13,9 @@ public import ToCslib.Control.Loop.Attr
 public import ToCslib.Control.Loop.Basic
 public import ToCslib.Control.Loop.While
 public import ToCslib.Control.Monad.HomTransport
+public import ToCslib.Control.Monad.Iterate
+public import ToCslib.Control.Monad.StateT
+public import ToCslib.Control.Monad.Writer
 public import ToCslib.Data.Array
 public import ToCslib.Data.BitVec
 public import ToCslib.Data.ByteArray
@@ -21,6 +24,7 @@ public import ToCslib.Data.Fin.Cases
 public import ToCslib.Data.Fin.Lattice
 public import ToCslib.Data.Fin.MOfFn
 public import ToCslib.Data.Fintype.Sum
+public import ToCslib.Data.Nat.PolynomialBound
 public import ToCslib.Data.PFunctor.Free.Basic
 public import ToCslib.Data.PFunctor.Free.Loops
 public import ToCslib.MeasureTheory.Function.AEMeasurable

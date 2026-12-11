@@ -100,6 +100,8 @@ def wpMonadPartial : WPMonad (ITree F) l EStack⟨⟩ :=
 /-- The total interpretation's `wp` is the total reading. -/
 theorem wpMonadTotal_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
     ((wpMonadTotal Φ hΦ).toWP α).wp t post epost = wpTotal Φ t post := by
+  let _ := mAlgOrderedTotal Φ hΦ
+  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
   change wpTotal Φ (t >>= fun a => pure (post a)) id = _
   rw [wpTotal_bind hΦ]
   congr 1
@@ -109,6 +111,8 @@ theorem wpMonadTotal_wp {α : Type uα} (t : ITree F α) (post : α → l) (epos
 /-- The partial interpretation's `wp` is the partial reading. -/
 theorem wpMonadPartial_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
     ((wpMonadPartial Φ hΦ).toWP α).wp t post epost = wpPartial Φ t post := by
+  let _ := mAlgOrderedPartial Φ hΦ
+  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
   change wpPartial Φ (t >>= fun a => pure (post a)) id = _
   rw [wpPartial_bind hΦ]
   congr 1

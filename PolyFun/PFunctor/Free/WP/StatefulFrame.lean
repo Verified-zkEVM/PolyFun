@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import Std.WP
+import PolyFun.Control.Monad.WPInstance
 
 /-!
 # Frame rules for sums of stateful handlers
@@ -74,13 +75,14 @@ theorem wp_run_frame_of_apply_map_eq {S S' : Type u} {T : Type uT}
       wp (x.liftM h') (fun a => sep (post a) F) epost := by
   intro s' hs'
   obtain ⟨s, t, rfl, hA, hF⟩ := hsep_elim _ _ _ hs'
+  rw [StateT.wp_apply_eq] at hA ⊢
   change wp (h.run x s) (fun r => post r.1 r.2) epost at hA
   change wp (h'.run x (emb t s)) (fun r => sep (post r.1) F r.2) epost
   rw [← run_map_eq_of_apply_map_eq h h' (emb t) (hemb t) x s]
   have hc : wp (h.run x s) (fun r => sep (post r.1) F (emb t r.2)) epost :=
     (show _ → _ from WP.wp_monotone_post (x := h.run x s)
       (fun r hr => hsep_intro _ _ _ _ hr hF)) hA
-  exact (show _ → _ from WPMonad.map_le_wp_map (Prod.map _root_.id (emb t))
+  exact (show _ → _ from WPMonad.wp_le_wp_map (Prod.map _root_.id (emb t))
     (h.run x s) (fun r => sep (post r.1) F r.2) epost) hc
 
 variable {S T : Type u}

@@ -28,10 +28,10 @@ public section
 open Std.WP PolyFunTest
 open scoped PolyFunTest.Det.ENatWP
 
-/-- The derived `wp` is the algebra of the mapped program, definitionally. -/
+/-- The derived `wp` is the algebra of the mapped program. -/
 example (x : Det Nat) (post : Nat → ℕ∞) (epost : EStack⟨⟩) :
     wp x post epost = MAlgOrdered.μ (x >>= fun a => pure (post a)) :=
-  rfl
+  MAlgOrdered.toWPMonad_wp x post epost
 
 /- `vcgen` decomposes a `do` block through the installed algebra. -/
 /--

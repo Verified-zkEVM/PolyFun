@@ -83,7 +83,27 @@ example :
       (Term.node () (fun
         | false => Term.var (.succ .zero)
         | true => Term.var .zero) : bindsSecond.Term [0, 0] 0) := by
+  erw [Term.map_node]
   refine congrArg (Term.node (σ := bindsSecond) (Γ := [0, 0]) (a := 0) ()) (funext fun p => ?_)
+  cases p <;> rfl
+
+/-- Substitution exchanges the two ambient positions. After collapsing their sorts the bound
+variable stays nearest, while the ambient variable in the other child moves to the first slot. -/
+example :
+    let t : bindsFirst.Term [1, 2] 2 := Term.node () fun
+      | false => Term.var .zero
+      | true => Term.var (.succ .zero)
+    let θ : bindsFirst.Substitution [1, 2] [2, 1] :=
+      Env.cons (Term.var (.succ .zero)) (Env.single (Term.var .zero))
+    (t.subst θ).map collapseSwap =
+      (Term.node () (fun
+        | false => Term.var .zero
+        | true => Term.var .zero) : bindsSecond.Term [0, 0] 0) := by
+  dsimp only
+  rw [Term.map_subst]
+  erw [Term.map_node, Term.subst_node]
+  congr 1
+  funext p
   cases p <;> rfl
 
 example {Γ Δ Θ : List Ty} {a : Ty} (e : Expr Γ a)
@@ -198,15 +218,34 @@ example :
 example {Γ Ξ : List Ty} {a : Ty} (x : ScopedVar Ξ a) : (x.appendLeft Γ).index = x.index := by
   simp
 
-/-- Exchange the blocks of `Ξ ++ Γ`. -/
-def swapBlocks (Ξ Γ : List Ty) : Renaming (Ξ ++ Γ) (Γ ++ Ξ) :=
-  Env.append (fun _ x => x.weakenMany Γ) (fun _ x => x.appendLeft Ξ)
-
-/-- Reading through the exchange exchanges the blocks of an environment. -/
+/-- With no nearer block, the exchange exchanges the two blocks of a context. -/
 example {Ξ Γ : List Ty} (ξ : Env Ty.Value Ξ) (η : Env Ty.Value Γ) :
-    Env.rename (swapBlocks Ξ Γ) (Env.append η ξ) = Env.append ξ η := by
-  rw [swapBlocks, Env.rename_append_renaming, Env.rename_weakenMany_append,
-    Env.rename_appendLeft_append]
+    Env.rename (Renaming.swapBlocks [] Ξ Γ) (Env.append η ξ) = Env.append ξ η :=
+  Env.rename_swapBlocks Env.empty ξ η
+
+/-- Exchanging the two outermost positions keeps the nearest one. -/
+example :
+    let η : Env (fun _ : Ty => Nat) ([.nat] ++ [.nat] ++ [.nat]) :=
+      Env.append (Env.append (Env.single 1) (Env.single 2)) (Env.single 3)
+    let η' : Env (fun _ : Ty => Nat) [.nat, .nat, .nat] :=
+      Env.rename (Renaming.swapBlocks [Ty.nat] [.nat] [.nat]) η
+    η' .nat .zero = 1 ∧ η' .nat (.succ .zero) = 3 ∧ η' .nat (.succ (.succ .zero)) = 2 :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- The exchange of the two outermost positions behind any block, in `simp` normal form. -/
+example {Ξ : List Ty} {b c : Ty} (w : Env Ty.Value Ξ) (x : c.Value) (y : b.Value) :
+    Env.rename (Renaming.swapBlocks Ξ [b] [c])
+        (Env.append (Env.append w (Env.single x)) (Env.single y)) =
+      Env.append (Env.append w (Env.single y)) (Env.single x) := by
+  simp
+
+/-- A term renamed by the exchange reads the exchanged environment as the original term reads
+the original one: the variable of the outer block reads `5` either way. -/
+example : ((Term.var (.succ .zero) : Expr ([] ++ [.nat] ++ [.nat]) .nat).rename
+      (Renaming.swapBlocks [] [.nat] [.nat])).denote algebra
+        (Env.append (Env.append Env.empty (Env.single 5)) (Env.single 7)) = 5 := by
+  rw [Term.denote_rename_swapBlocks]
+  rfl
 
 /-- An environment of a non-empty context is its nearest value followed by the others. -/
 example {Γ : List Ty} {a : Ty} (η : Env Ty.Value (a :: Γ)) :
@@ -217,6 +256,28 @@ example {Γ : List Ty} {a : Ty} (η : Env Ty.Value (a :: Γ)) :
 example {Ξ Γ : List Ty} (ξ : Env (fun _ : Ty => Nat) Ξ) (η : Env (fun _ : Ty => Nat) Γ)
     (hξ : ∀ a x, 0 < ξ a x) (hη : ∀ a x, 0 < η a x) : ∀ a x, 0 < Env.append ξ η a x :=
   Env.forall_append.2 ⟨hξ, hη⟩
+
+/-- Three positive entries. -/
+def positiveEntries : Env (fun _ : Ty => Nat) [.nat, .nat, .nat] :=
+  Env.cons 1 (Env.cons 2 (Env.single 3))
+
+/-- The same entries with zero at the middle position. -/
+def zeroInMiddle : Env (fun _ : Ty => Nat) [.nat, .nat, .nat] :=
+  Env.cons 1 (Env.cons 0 (Env.single 3))
+
+/-- A property of every entry of a concrete environment is decided entry by entry. -/
+example : ∀ a x, 0 < positiveEntries a x := by decide
+
+/-- One failing entry past the nearest position makes the property false. -/
+example : ¬ ∀ a x, 0 < zeroInMiddle a x := by decide
+
+/-- The empty context has no variables, so every property holds at all of them. -/
+example : ∀ a, ScopedVar ([] : List Ty) a → False := by decide
+
+/-- A property of the variables themselves. -/
+example : ∀ a (x : ScopedVar [Ty.nat, .arrow .nat .nat] a), x.index < 2 := by decide
+
+example : ¬ ∀ a (x : ScopedVar [Ty.nat, .arrow .nat .nat] a), x.index < 1 := by decide
 
 /-- A context has a variable of a sort exactly when the sort occurs in it. -/
 example : Nonempty (ScopedVar [Ty.nat, .arrow .nat .nat] (.arrow .nat .nat)) :=

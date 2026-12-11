@@ -70,6 +70,8 @@ admits, for example the answers that a handler can return.
 - `PFunctor.FreeM.IsChargeBound.map`: bounds push forward along monotone additive maps.
 - `PFunctor.FreeM.isChargeBound_comp_iff`: bounds transfer both ways along additive maps that
   preserve and reflect order, such as `ℕ ↪ ℕ∞`.
+- `PFunctor.FreeM.isChargeBoundUnder_natCast_iff`: a natural-number bound along allowed answers
+  is the same bound in `ℕ∞` or any other ordered semiring of characteristic zero.
 - `PFunctor.FreeM.isChargeBound_prod_iff`: a bound on a pair of charges splits componentwise.
 - `PFunctor.FreeM.isChargeBound_pi_iff`: a bound on a family of charges splits componentwise.
 - `PFunctor.FreeM.IsChargeBound.mapLens`: a bound for the pulled-back charge transfers to the
@@ -82,6 +84,8 @@ admits, for example the answers that a handler can return.
   equivalent to the initial-spend check and a roll bound whose state is the amount spent.
 - `PFunctor.FreeM.isChargeBoundUnder_iff_restrict`: a restricted bound is the bound of the
   program restricted to the allowed answers.
+- `PFunctor.FreeM.IsChargeBoundUnder.of_bind_left`: with a canonical order, a bound along allowed
+  answers on a bind bounds its first part.
 -/
 
 @[expose] public section
@@ -749,6 +753,14 @@ theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
     exact and_congr_right fun _ =>
       ⟨fun h b => (ih b.1).1 (h b.1 b.2), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
 
+/-- Natural-number budgets along allowed answers as budgets in any ordered semiring of
+characteristic zero, such as `ℕ∞`: the restricted form of `isChargeBound_natCast_iff`. -/
+theorem isChargeBoundUnder_natCast_iff {R : Type w'} [AddMonoidWithOne R] [PartialOrder R]
+    [AddLeftMono R] [ZeroLEOneClass R] [CharZero R] {x : FreeM P α} {c : P.A → ℕ} {n s : ℕ} :
+    IsChargeBoundUnder x (fun a => (c a : R)) allows n s ↔ IsChargeBoundUnder x c allows n s := by
+  rw [isChargeBoundUnder_iff_restrict, isChargeBoundUnder_iff_restrict]
+  exact isChargeBound_natCast_iff
+
 /-- A charge bound holds under every restriction of the answers. -/
 theorem IsChargeBound.under {x : FreeM P α} (h : IsChargeBound x c B s)
     (allows : (a : P.A) → P.B a → Prop) : IsChargeBoundUnder x c allows B s := by
@@ -905,6 +917,13 @@ theorem isChargeBoundUnder_iff_isRollBoundUnder (x : FreeM P α) :
     simp only [ih]
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b hb => (h.2 b hb).2⟩,
       fun h => ⟨h.2.1, fun b hb => ⟨h.2.1, h.2.2 b hb⟩⟩⟩
+
+/-- **A bound along allowed answers on a sequence bounds its first part.** -/
+theorem IsChargeBoundUnder.of_bind_left {β : Type v'} {x : FreeM P α} {f : α → FreeM P β}
+    (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s) : IsChargeBoundUnder x c allows B s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact ((isChargeBoundUnder_iff_isRollBoundUnder (f a)).1 h).1
+  | liftBind a r ih => exact ⟨h.1, fun b hb => ih b (h.2 b hb)⟩
 
 end CanonicalUnder
 

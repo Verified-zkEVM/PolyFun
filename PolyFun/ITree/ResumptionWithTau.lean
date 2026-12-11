@@ -14,15 +14,12 @@ public import PolyFun.PFunctor.M.Vertex
 
 An interaction tree over `P` has three kinds of node: visible queries, returns and silent steps.
 A resumption over `P + y` has the same three kinds, with the event of the `y` summand, which has
-one answer, standing for a silent step. This file packages the reordering and reassociation of the
-two underlying polynomials as an exact equivalence. Through it, results about resumptions, such as
-charge bounds and continuous interpretations, apply to interaction trees, with silent steps counted
-as calls of `y`.
+one answer, standing for a silent step. The equivalence projects and wraps their shared carrier.
+Resumption charge bounds and continuous interpretations apply to interaction trees, with silent
+steps counted as calls of `y`.
 
 ## Main definitions
 
-* `ITree.resumptionWithTauPolyEquiv` sends `(P + C α) + y` for trees to `(P + y) + C α` for
-  resumptions by swapping `C α` and `y` and regrouping the sum.
 * `ITree.toResumptionWithTau`: reads an interaction tree as a resumption over `P + y` whose `y`
   event records silent steps.
 * `ITree.ofResumptionWithTau`: reads a resumption over `P + y` as an interaction tree, with the
@@ -44,46 +41,9 @@ namespace ITree
 
 variable {P : PFunctor.{uA, uB}} {α : Type uα}
 
-/-- Reassociate the raw ITree polynomial `(P + C α) + y` as the raw
-resumption polynomial `(P + y) + C α`. -/
-def resumptionWithTauPolyEquiv :
-    PFunctor.Lens.Equiv.{max uA uα, uB, max uA uα, uB}
-      (Poly P α) ((P + PFunctor.y.{uA, uB}) + PFunctor.C α) where
-  toLens :=
-    { toFunA := fun
-        | Sum.inl (Sum.inl position) => Sum.inl (Sum.inl position)
-        | Sum.inl (Sum.inr value) => Sum.inr value
-        | Sum.inr _ => Sum.inl (Sum.inr PUnit.unit)
-      toFunB := fun shape =>
-        match shape with
-        | Sum.inl (Sum.inl _) => id
-        | Sum.inl (Sum.inr _) => id
-        | Sum.inr _ => id }
-  invLens :=
-    { toFunA := fun
-        | Sum.inl (Sum.inl position) => Sum.inl (Sum.inl position)
-        | Sum.inl (Sum.inr _) => Sum.inr PUnit.unit
-        | Sum.inr value => Sum.inl (Sum.inr value)
-      toFunB := fun shape =>
-        match shape with
-        | Sum.inl (Sum.inl _) => id
-        | Sum.inl (Sum.inr _) => id
-        | Sum.inr _ => id }
-  left_inv := by
-    ext shape direction
-    · rcases shape with (position | value) | stepPosition <;> rfl
-    · rcases shape with (position | value) | stepPosition <;> rfl
-  right_inv := by
-    ext shape direction
-    · rcases shape with (position | stepPosition) | value <;> rfl
-    · rcases shape with (position | stepPosition) | value <;> rfl
-
-/-- Regard an arbitrary ITree as a resumption whose extra `y` event records
-silent steps. -/
+/-- Read the underlying resumption, with the extra unary event recording a silent step. -/
 def toResumptionWithTau (tree : _root_.ITree P α) :
-    PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α :=
-  PFunctor.M.mapLens
-    (resumptionWithTauPolyEquiv (P := P) (α := α)).toLens tree.toM
+    PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α := tree.toM
 
 /-- One-step computational view of the resumption-with-tau encoding. -/
 theorem dest_toResumptionWithTau (tree : _root_.ITree P α) :
@@ -97,8 +57,6 @@ theorem dest_toResumptionWithTau (tree : _root_.ITree P α) :
           (.mk (Sum.inl position) fun direction =>
             toResumptionWithTau (next direction)) := by
   unfold toResumptionWithTau PFunctor.Resumption.dest
-  unfold PFunctor.M.mapLens
-  rw [PFunctor.M.dest_corec]
   rw [← ITree.pack_shape' tree]
   rcases hshape : ITree.shape' tree with ⟨shape, next⟩
   cases shape with
@@ -108,70 +66,27 @@ theorem dest_toResumptionWithTau (tree : _root_.ITree P α) :
 
 @[simp] theorem toResumptionWithTau_pure (value : α) :
     toResumptionWithTau (ITree.pure (F := P) value) =
-      PFunctor.Resumption.pure value := by
-  apply PFunctor.Resumption.eq_of_dest_eq
-  rw [dest_toResumptionWithTau, ITree.shape'_pure,
-    PFunctor.Resumption.dest_pure]
+      PFunctor.Resumption.pure value := rfl
 
 @[simp] theorem toResumptionWithTau_step (tree : _root_.ITree P α) :
     toResumptionWithTau (ITree.step tree) =
       PFunctor.Resumption.query
         (p := P + PFunctor.y.{uA, uB}) (Sum.inr PUnit.unit)
-        (fun _ => toResumptionWithTau tree) := by
-  apply PFunctor.Resumption.eq_of_dest_eq
-  rw [dest_toResumptionWithTau, ITree.shape'_step,
-    PFunctor.Resumption.dest_query]
+        (fun _ => toResumptionWithTau tree) := rfl
 
 @[simp] theorem toResumptionWithTau_query (position : P.A)
     (next : P.B position → _root_.ITree P α) :
     toResumptionWithTau (ITree.query position next) =
       PFunctor.Resumption.query
         (p := P + PFunctor.y.{uA, uB}) (Sum.inl position)
-        (fun direction => toResumptionWithTau (next direction)) := by
-  apply PFunctor.Resumption.eq_of_dest_eq
-  rw [dest_toResumptionWithTau, ITree.shape'_query,
-    PFunctor.Resumption.dest_query]
+        (fun direction => toResumptionWithTau (next direction)) := rfl
 
 /-- The exact encoding preserves substitution, including silent steps. -/
 @[simp] theorem toResumptionWithTau_bind {β : Type uβ} (tree : _root_.ITree P α)
     (next : α → _root_.ITree P β) :
     toResumptionWithTau (bind tree next) =
       PFunctor.Resumption.bind (toResumptionWithTau tree)
-        (fun value => toResumptionWithTau (next value)) := by
-  apply PFunctor.Resumption.bisim
-    (fun left right => left = right ∨ ∃ source : _root_.ITree P α,
-      left = toResumptionWithTau (bind source next) ∧
-      right = PFunctor.Resumption.bind (toResumptionWithTau source)
-        (fun value => toResumptionWithTau (next value)))
-  · rintro left right (heq | ⟨source, rfl, rfl⟩)
-    · subst left
-      rcases h : PFunctor.Resumption.dest right with value | ⟨a, rest⟩
-      · exact .pure value h h
-      · exact .query a rest rest h h (fun _ => Or.inl rfl)
-    · rcases h : shape' source with ⟨head, rest⟩
-      cases head with
-      | pure value =>
-          have heq := eq_pure_of_dest h
-          subst source
-          simp only [bind_pure_left, toResumptionWithTau_pure,
-            PFunctor.Resumption.pure_bind]
-          rcases hn : PFunctor.Resumption.dest (toResumptionWithTau (next value)) with
-            result | ⟨a, children⟩
-          · exact .pure result hn hn
-          · exact .query a children children hn hn (fun _ => Or.inl rfl)
-      | step =>
-          have heq := eq_step_of_dest h
-          subst source
-          simp only [bind_step, toResumptionWithTau_step, PFunctor.Resumption.bind_query]
-          exact .query (.inr PUnit.unit) _ _ (PFunctor.Resumption.dest_query _ _)
-            (PFunctor.Resumption.dest_query _ _) (fun _ => Or.inr ⟨_, rfl, rfl⟩)
-      | query a =>
-          have heq := eq_query_of_dest h
-          subst source
-          simp only [bind_query, toResumptionWithTau_query, PFunctor.Resumption.bind_query]
-          exact .query (.inl a) _ _ (PFunctor.Resumption.dest_query _ _)
-            (PFunctor.Resumption.dest_query _ _) (fun answer => Or.inr ⟨rest answer, rfl, rfl⟩)
-  · exact Or.inr ⟨tree, rfl, rfl⟩
+        (fun value => toResumptionWithTau (next value)) := rfl
 
 /-- Encoding the tau-free ITree associated to a resumption agrees with
 injecting its visible interface into the resumption-with-tau signature. This is
@@ -211,51 +126,28 @@ ITree step. -/
 def ofResumptionWithTau
     (computation : PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α) :
     _root_.ITree P α :=
-  ITree.ofM
-    (PFunctor.M.mapLens
-      (resumptionWithTauPolyEquiv (P := P) (α := α)).invLens computation)
+  ITree.ofM computation
 
 @[simp] theorem ofResumptionWithTau_toResumptionWithTau
     (tree : _root_.ITree P α) :
-    ofResumptionWithTau (toResumptionWithTau tree) = tree := by
-  apply ITree.ext
-  change PFunctor.M.mapLens
-      (resumptionWithTauPolyEquiv (P := P) (α := α)).invLens
-      (PFunctor.M.mapLens
-        (resumptionWithTauPolyEquiv (P := P) (α := α)).toLens tree.toM) =
-    tree.toM
-  rw [← PFunctor.M.mapLens_comp,
-    (resumptionWithTauPolyEquiv (P := P) (α := α)).left_inv,
-    PFunctor.M.mapLens_id]
+    ofResumptionWithTau (toResumptionWithTau tree) = tree := rfl
 
 @[simp] theorem toResumptionWithTau_ofResumptionWithTau
     (computation : PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α) :
-    toResumptionWithTau (ofResumptionWithTau computation) = computation := by
-  change PFunctor.M.mapLens
-      (resumptionWithTauPolyEquiv (P := P) (α := α)).toLens
-      (PFunctor.M.mapLens
-        (resumptionWithTauPolyEquiv (P := P) (α := α)).invLens computation) =
-    computation
-  rw [← PFunctor.M.mapLens_comp,
-    (resumptionWithTauPolyEquiv (P := P) (α := α)).right_inv,
-    PFunctor.M.mapLens_id]
+    toResumptionWithTau (ofResumptionWithTau computation) = computation := rfl
 
 /-- Exact equivalence between interaction trees and resumptions with an
 explicit unary tau event. -/
 def equivResumptionWithTau :
     _root_.ITree P α ≃
-      PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α where
-  toFun := toResumptionWithTau
-  invFun := ofResumptionWithTau
-  left_inv := ofResumptionWithTau_toResumptionWithTau
-  right_inv := toResumptionWithTau_ofResumptionWithTau
+      PFunctor.Resumption (P + PFunctor.y.{uA, uB}) α := equivM
 
 open PFunctor
 
 /-- Encoding silent steps explicitly preserves distinct trees. -/
 theorem toResumptionWithTau_injective :
     Function.Injective (toResumptionWithTau (P := P) (α := α)) :=
-  Function.LeftInverse.injective ofResumptionWithTau_toResumptionWithTau
+  toM_injective
 
 @[simp] theorem ofResumptionWithTau_pure (a : α) :
     ofResumptionWithTau (Resumption.pure a : Resumption (P + y.{uA, uB}) α) = pure a := by

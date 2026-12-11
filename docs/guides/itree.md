@@ -20,8 +20,10 @@ In Lean we model the event signature as a *polynomial functor*
 `F : PFunctor.{uA, uB}`: its positions are event names and its directions are
 answer types. The event-position, event-direction, and return universes are
 independent. The raw carrier is the M-type (final coalgebra) of the
-operation-first polynomial `ITree.Poly F α := F + C α + y`. `ITree F α` is
+operation-first polynomial `ITree.Poly F α := (F + y) + C α`. `ITree F α` is
 a one-field wrapper whose `toM`/`ofM` maps are definitionally inverse. The
+same carrier is `PFunctor.Resumption (F + y) α`. Bind uses resumption substitution, and
+`mapSpec` applies a lens to the visible events while preserving the unary silent event. The
 shape-indexed `ITree.ViewPoly F α` supplies the ergonomic pure/step/query view.
 
 For `α : Type uR`, the public universe contract is:
@@ -182,8 +184,9 @@ as a machine, so the dynamical-system and computation APIs apply to it.
   bounded, chunked, and `IO` runners of `DynComputation` run interaction trees,
   and a silent step can be counted like any other query. Its denotation is
   `toResumptionWithTau` (`denote_toDynComputation`).
-- `ITree.withSilentSteps handler` extends a handler for `F` to `F + y`. It
-  answers each silent step with `pure ()` without invoking `handler`
+- `ITree.withSilentSteps handler` extends a handler for `F` to `F + y`, as
+  `handler.sum Handler.silent`. It answers each silent step with `pure ()`
+  without invoking `handler`
   (`withSilentSteps_visible`, `withSilentSteps_silent`), so a visible-event
   handler runs `toDynComputation`. Silent steps still consume fuel, and a
   finite budget makes no claim of termination or productivity.
