@@ -802,7 +802,7 @@ count, as a function of an input size.
 | Sized contracts | the same charges, bounded by a function of an input size | `MeasuredProgram.CostWithin`, `MeasuredProgram.PolyCost` | [interaction cost](cost.md#measured-and-budgeted-programs) |
 | Ticks | the calls and the priced local steps of a term of the cost language D | `CostD.Tm.cost` | [indexed functors](ipfunctor.md#binding-signatures-and-native-ir) |
 | Runs | the rounds and the reachable state of a machine with admissible steps | `PolyRun`, `IsPolyRealizableOn` | [polynomial runs](#polynomial-runs) |
-| Machines | the steps of one multi-tape machine | `IsPPTOn`, `IsOraclePPTOn` of cslib-frontier | [five notions](#five-notions-of-polynomial-time) |
+| Machines | the steps of one multi-tape machine | `IsPPTOn`, `IsOraclePPTOn` of cslib-frontier | [PolyFunFrontier](../../PolyFunFrontier/README.md) |
 
 Theorems between the rungs:
 
@@ -823,7 +823,8 @@ Theorems between the rungs:
   and the call charges the sizes of answers, and conditions on the step class and the counter
   ([indexed functors](ipfunctor.md#binding-signatures-and-native-ir)). In PolyFunFrontier,
   `isPPTOn_den_of_costUnder_le` takes such a term, run through a strict PPT handler, to `IsPPTOn`.
-- Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, in PolyFunFrontier.
+- Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, and along derivations
+  `IsPolyRealizableOn.isPPTOn`, in PolyFunFrontier.
 - Machines to runs, up to law. In PolyFunFrontier, `exists_polyRun_of_isOraclePPTOn` gives every
   program in `IsOraclePPTOn` the law of a program that a polynomial run implements. The run is of a
   program with the same law, not of the original program.
@@ -832,46 +833,11 @@ The library has no theorem from handler certificates or sized contracts to runs,
 cost to a run or a machine class. A charge bound alone never gives a run: the run also needs
 admissible steps and a bound on the reachable state, which no count of calls supplies.
 
-### Five notions of polynomial time
-
-Five certificates in and around the library deserve the name "polynomial time". They differ in
-what is uniform, in what the polynomial is a function of, and in whether it bounds each step or
-the whole run.
-
-| | Certificate | Where | Uniform in | Polynomial in | Bounds |
-|---|---|---|---|---|---|
-| (A) | `PPoly.IsPPolyBy` | `ComplexityBackends/CslibSingleTape/PPoly.lean` | nothing: one machine per parameter `n` | the parameter `n` | description sizes, as advice |
-| (B) | `PolynomialProgramWitness` | `Quantitative/Resource.lean` | the input | the encoded input size and the response moduli, as a second-order polynomial | the work and sizes of the realizer codes |
-| (C) | `SecurityFamily.IsOraclePPTBy` | VCVio | the input and the parameter, packed with the parameter in unary | the packed input size | as (B) |
-| (D) | `PolyRun`, `IsPolyRealizableOn` | `PolyRun.lean` | the input | the encoded input size | the rounds and the reachable state of the run; each step is admissible in the step class |
-| (E) | `IsPPTOn`, `IsOraclePPTOn` | cslib-frontier, used by PolyFunFrontier | the input | the length of the input word | the running time of one multi-tape machine |
-
-(A) is nonuniform: the certificate is a family of machines indexed by `n` with polynomially
-bounded descriptions, and its bound is a polynomial in `n` alone. (B) is uniform in the input:
-one realization, one contract on the response environment, and one second-order polynomial that
-may consult the response moduli. (C) is the cryptographic notion, which VCVio defines on top of
-(B). (D) leaves the cost of a step to the step class and bounds what the class cannot see: how
-many rounds a run takes and how large its state grows. At `StepClass.multiTapePolyTime` each step
-map is computable in polynomial time, and (D) is the certificate that the adequacy theorems
-consume. (E) is the machine-level class that those theorems conclude.
-
-Theorems between the notions:
-
-- (A) ⇒ (B) at each `n`, in `ComplexityBackends/CslibSingleTape/ProgramWitness.lean`.
-  `Witness.toPolynomialProgramWitness` turns a P/poly certificate into a program witness at
-  parameter `n` whose second-order polynomial is the constant `runBoundCost`, under the
-  total-answer contract `totalContract` and with tag-bit output recovery. The only extra
-  hypothesis is that every position admits an answer, which the progress conjunct of
-  `RunsWithinUnder` needs. Neither reverse direction is in the library: a witness at every `n`
-  carries no description bound, and (C) needs the unary parameter inside the packed encoding.
-- (D) ⇒ (E) at `StepClass.multiTapePolyTime`, in PolyFunFrontier: `PolyRun.isPPTOn`,
-  `PolyRun.isOraclePPTOn` and, along derivations, `IsPolyRealizableOn.isPPTOn`. The library has no
-  converse from (E) to (D).
-- (B) and (C) give plain realizability (`IsQuantitativelyRealizableBy.isRealizableBy`). No
-  theorem relates them to (D) or (E).
-- (D) is a condition on the program's cost: a program has a polynomial run exactly when an
-  admissible machine implements it, its unit-charge cost is polynomial in the input, and its
-  reachable states have polynomial size (`isPolyRealizableOn_iff_exists_realization`).
+A polynomial run leaves the cost of a step to the step class and bounds what the class cannot see:
+how many rounds a run takes and how large its state grows. At `StepClass.multiTapePolyTime` each
+step map is computable in polynomial time, and a polynomial run is the certificate that the
+adequacy theorems consume. `IsPPTOn` and `IsOraclePPTOn` are the machine-level classes that those
+theorems conclude.
 
 Size-relative bounds compose because admissible maps grow sizes polynomially
 (`StepClass.IsPolySize.size_hom`). Precomposing a bound with an admissible map uses that law
