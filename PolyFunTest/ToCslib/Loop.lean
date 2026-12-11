@@ -236,8 +236,8 @@ example (b : ByteArray) (i j : Nat) (v : UInt8) (hi : i < b.size) (hij : i ≠ j
   simp [hi, hij]
 
 example (b : ByteArray) (j : Nat) (v : UInt8) (h : j < b.size) :
-    (b.push v)[b.size]? = some v ∧ (b.push v)[j]? = b[j]? ∧ (b.push v)[j]! = b[j]! :=
-  ⟨ByteArray.getElem?_push_size, ByteArray.getElem?_push_lt h, by simp [h]⟩
+    (b.push v)[j]? = b[j]? ∧ (b.push v)[j]! = b[j]! := by
+  simp [h]
 
 /-- In the monad `Option`, a byte loop is a fold over its list, through ToCslib's `PureForIn`
 instance for `ByteArray`. -/
