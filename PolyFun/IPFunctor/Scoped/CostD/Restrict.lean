@@ -24,11 +24,13 @@ The restricted term means the same once its calls are relabelled along the inclu
 `E.inclLens K`. At a function type, the values of the two readings differ in the interface of
 their programs, so the statement is a logical relation `LRel l` along a lens `l`: equality at the
 ground types, the natural numbers and unit, componentwise at products and sums, and at a function
-type, related arguments go to programs related by `FreeRel` after relabelling along `l`. It holds
-for any two runners whose steps and calls agree along the lens (`Tm.restrict_rel`), and at a
-ground type it is an equation for the denotation (`Tm.den_restrict`) and for the evaluator
-(`Tm.eval_restrict`). So the restricted term costs what the term costs, with the call charges and
-the allowed answers read through the inclusion (`Tm.costUnder_eval_restrict`).
+type, related arguments go to programs related by `FreeRel` after relabelling along `l`. At the type
+of a first-order arity it relates the values with the same data (`lRel_toTy_iff`), so a primitive
+and a call send related arguments to related results. It holds for any two runners whose steps and
+calls agree along the lens (`Tm.restrict_rel`), and at a ground type it is an equation for the
+denotation (`Tm.den_restrict`) and for the evaluator (`Tm.eval_restrict`). So the restricted term
+costs what the term costs, with the call charges and the allowed answers read through the inclusion
+(`Tm.costUnder_eval_restrict`).
 
 ## Main definitions
 
@@ -41,6 +43,8 @@ the allowed answers read through the inclusion (`Tm.costUnder_eval_restrict`).
 
 * `IPFunctor.CostD.Tm.FirstOrder.restrict`, `IPFunctor.CostD.Tm.prims_restrict_subset`:
   restriction keeps the first-order fragment and the primitives.
+* `IPFunctor.CostD.lRel_toTy_iff`: at the type of a first-order arity, the relation along a lens
+  is equality of the data.
 * `IPFunctor.CostD.Tm.restrict_rel`: the restricted term and the term are related along a lens.
 * `IPFunctor.CostD.Tm.den_restrict`, `IPFunctor.CostD.Tm.eval_restrict`: at a ground type, the
   relabelled reading of the restricted term is the reading of the term.
@@ -150,7 +154,7 @@ theorem restrict_natLit (n : ℕ) (h : (Tm.natLit (E := E) (Γ := Γ) n).queries
     (Tm.natLit n).restrict h = Tm.natLit n :=
   congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.natLit n))) (funext fun p => p.elim0)
 
-theorem restrict_prim {g h' : B.G} (p : B.Prim g h') (x : Tm E Γ (.base g))
+theorem restrict_prim {a' b' : FOTy B.G} (p : B.Prim a' b') (x : Tm E Γ a'.toTy)
     (h : (Tm.prim p x).queries ⊆ K) (hx : x.queries ⊆ K) :
     (Tm.prim p x).restrict h = Tm.prim p (x.restrict hx) :=
   rfl
@@ -197,7 +201,7 @@ theorem restrict_iter (n : Tm E Γ .nat) (f : Tm E Γ (.arr c c)) (i : Tm E Γ c
   refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.iter c))) (funext fun p => ?_)
   fin_cases p <;> rfl
 
-theorem restrict_query (e : E.E) (x : Tm E Γ (.base (E.dom e))) (h : (Tm.query e x).queries ⊆ K)
+theorem restrict_query (e : E.E) (x : Tm E Γ (E.dom e).toTy) (h : (Tm.query e x).queries ⊆ K)
     (hx : x.queries ⊆ K) :
     (Tm.query e x).restrict h =
       Tm.query (E := E.restrict K)
@@ -211,10 +215,10 @@ theorem prims_restrict_subset (t : Tm E Γ a) (h : t.queries ⊆ K) :
   induction t using Term.inductionOn with
   | hvar Γ a x => exact fun _ hx => hx.elim
   | hnode Γ a op args ih =>
-    rintro ⟨g, h', p⟩ hp
+    rintro ⟨a', b', p⟩ hp
     have hargs : ∀ i, Tm.queries (args i) ⊆ K := fun i => (queries_arg_subset op args i).trans h
     rcases op with op | op
-    · change primHead ⟨g, h', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
+    · change primHead ⟨a', b', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
         (.inl op) fun i => restrictAux K (args i) (hargs i)) at hp
       rcases (Term.mem_heads_node _ _ _).1 hp with hp | ⟨i, hi⟩
       · cases hp
@@ -223,11 +227,11 @@ theorem prims_restrict_subset (t : Tm E Γ a) (h : t.queries ⊆ K) :
     · cases op with
       | query e =>
         have he : e ∈ K := h (Term.mem_heads_node_self (σ := signature E) (.inr (.query e)) args)
-        change primHead ⟨g, h', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
+        change primHead ⟨a', b', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
           (Γ := Γ) (.inr (QueryOp.query (E := E.restrict K) ⟨e, he⟩))
           fun i => restrictAux K (args i) (hargs i)) at hp
         rcases (Term.mem_heads_node _ _ _).1 hp with hp | ⟨i, hi⟩
-        · cases hp
+        · exact (Option.some_ne_none _ (congrArg headQuery hp).symm).elim
         · exact prims_arg_subset _ args i (ih i (hargs i) hi)
 
 /-- Restriction keeps the first-order fragment. -/
@@ -298,6 +302,24 @@ along `l`. -/
   | .sum a b, v, w => Sum.LiftRel (LRel a) (LRel b) v w
   | .arr a b, v, w => ∀ x y, LRel a x y → FreeRel Q (LRel b) ((v x).mapLens l) (w y)
 
+/-- At the type of a first-order arity, two values are related along a lens exactly when they
+have the same data. -/
+theorem lRel_toTy_iff {a : FOTy B.G} {v : Val B Q' a.toTy} {w : Val B Q a.toTy} :
+    LRel l a.toTy v w ↔ Val.toData a v = Val.toData a w := by
+  induction a with
+  | base g => exact Iff.rfl
+  | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
+  | prod a b iha ihb =>
+    change LRel l a.toTy v.1 w.1 ∧ LRel l b.toTy v.2 w.2 ↔ (_, _) = (_, _)
+    rw [iha, ihb, Prod.mk.injEq]
+  | sum a b iha ihb =>
+    cases v <;> cases w <;> simp [LRel, Val.toData, iha, ihb]
+
+/-- The values of the same data are related along a lens. -/
+theorem lRel_ofData (a : FOTy B.G) (d : a.den B.den) :
+    LRel l a.toTy (Val.ofData (Q := Q') a d) (Val.ofData (Q := Q) a d) :=
+  (lRel_toTy_iff l).mpr (by rw [Val.toData_ofData, Val.toData_ofData])
+
 variable {l} {α β γ δ : Type u} {R : α → β → Prop} {R' : γ → δ → Prop}
 
 /-- Related programs continued by related continuations are related after relabelling. -/
@@ -362,8 +384,8 @@ theorem coreCBV_lRel (hstep : ∀ w, (M'.step w).mapLens l = M.step w) {a : Ty B
   | natLit n => exact .pure rfl
   | prim p =>
     refine freeRel_mapLens_bind (hk 0 _ _ h0) fun x x' hx => ?_
-    cases hx
-    exact freeRel_mapLens_seq (hstep _) (.pure rfl)
+    rw [← (lRel_toTy_iff l).mp hx]
+    exact freeRel_mapLens_seq (hstep _) (.pure (lRel_ofData l _ _))
   | unit => exact .pure trivial
   | pair a b =>
     exact freeRel_mapLens_bind (hk 0 _ _ h0) fun x x' hx =>
@@ -408,8 +430,9 @@ theorem restrict_rel (hstep : ∀ w, (M'.step w).mapLens l = M.step w)
       cases op with
       | query e =>
         refine freeRel_mapLens_bind (ih 0 _ ((Env.liftRel_empty _).append hη)) fun x x' hx => ?_
-        cases hx
-        exact freeRel_eq_iff.2 (hcall _ _)
+        rw [← (lRel_toTy_iff l).mp hx]
+        exact freeRel_mapLens_bind (freeRel_eq_iff.2 (hcall _ _)) fun _ _ hy =>
+          hy ▸ .pure (lRel_ofData l _ _)
 
 /-- At a ground type, the denotation of the restricted term with its calls relabelled along the
 inclusion is the denotation of the term, in related environments. -/

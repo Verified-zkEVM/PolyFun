@@ -16,8 +16,8 @@ the largest sum, along a branch of the evaluation, of the prices of the steps an
 the calls. A call of the operation `e` at an argument is charged by `q`. The steps that are
 priced are those of the weak call-by-value λ-calculus L of Forster, Kunze and Roth [FKR20]. Their
 prices are parameters, the fields of `Price`: `Price.step` for a β-step and `Price.prim` for a
-primitive operation at its argument. The intended instance prices a β-step at one and an
-arithmetic operation by the size of its argument.
+primitive operation at the data of its argument. The intended instance prices a β-step at one and
+an arithmetic operation by the size of its argument.
 
 Each constructor that takes a step has an equation for its cost, in which a subterm is charged
 through the cost-to-go `CostD.costWith` of its evaluation: each value the subterm can return is
@@ -192,16 +192,18 @@ section Monoid
 variable [AddMonoid ω] [CompleteLattice ω] (q : E.toPFunctor.A → ω) (π : Price B ω)
   (η : Env (Val B (Ticked E.toPFunctor ω)) Γ)
 
-/-- A primitive operation costs its argument, then its price at the value of the argument. -/
-theorem cost_prim {g h : B.G} (p : B.Prim g h) (x : Tm E Γ (.base g)) :
-    (Tm.prim p x).cost q π η = costWith q (x.eval π η) fun v => π.prim p v := by
+/-- A primitive operation costs its argument, then its price at the data of the argument. -/
+theorem cost_prim {a b : FOTy B.G} (p : B.Prim a b) (x : Tm E Γ a.toTy) :
+    (Tm.prim p x).cost q π η = costWith q (x.eval π η) fun v => π.prim p (Val.toData a v) := by
   simp only [Tm.cost, eval_prim, CostD.cost_bind, costWith_tick, CostD.cost_pure, add_zero]
 
-/-- A call costs its argument, then the charge of the call at the value of the argument, where
-the least cost is zero. -/
-theorem cost_query [CanonicallyOrderedAdd ω] (e : E.E) (x : Tm E Γ (.base (E.dom e))) :
-    (Tm.query e x).cost q π η = costWith q (x.eval π η) fun v => q ⟨e, v⟩ := by
-  simp only [Tm.cost, eval_query, CostD.cost_bind, cost_call]
+/-- A call costs its argument, then the charge of the call at the data of the argument, where the
+least cost is zero. -/
+theorem cost_query [CanonicallyOrderedAdd ω] (e : E.E) (x : Tm E Γ (E.dom e).toTy) :
+    (Tm.query e x).cost q π η =
+      costWith q (x.eval π η) fun v => q ⟨e, Val.toData (E.dom e) v⟩ := by
+  simp only [Tm.cost, eval_query, CostD.cost_bind, CostD.cost_pure, ← cost_eq_costWith,
+    cost_call]
 
 /-! ## Upper bounds -/
 
@@ -230,11 +232,12 @@ theorem cost_seq_le (e : Tm E Γ a) (body : Tm E Γ b) :
   rw [cost_seq]
   exact (costWith_le_cost_add q _ _).trans (add_le_add le_rfl (iSup_le fun _ => le_rfl))
 
-/-- A primitive operation costs at most its argument plus its price at the worst value. -/
-theorem cost_prim_le {g h : B.G} (p : B.Prim g h) (x : Tm E Γ (.base g)) :
-    (Tm.prim p x).cost q π η ≤ x.cost q π η + ⨆ v, π.prim p v := by
+/-- A primitive operation costs at most its argument plus its price at the worst data. -/
+theorem cost_prim_le {a b : FOTy B.G} (p : B.Prim a b) (x : Tm E Γ a.toTy) :
+    (Tm.prim p x).cost q π η ≤ x.cost q π η + ⨆ d, π.prim p d := by
   rw [cost_prim]
-  exact costWith_le_cost_add q _ _
+  exact (costWith_le_cost_add q _ _).trans
+    (add_le_add le_rfl (iSup_le fun v => le_iSup (π.prim p) (Val.toData a v)))
 
 /-- A `case` costs at most its scrutinee plus one step and the worse of its branches, each at
 its worst value. -/
@@ -249,12 +252,13 @@ theorem cost_case_le (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (
   | inl x => exact le_sup_of_le_left (le_iSup (fun x => l.cost q π (Env.cons x η)) x)
   | inr y => exact le_sup_of_le_right (le_iSup (fun y => r.cost q π (Env.cons y η)) y)
 
-/-- A call costs at most its argument plus the charge of the call at the worst value, where the
+/-- A call costs at most its argument plus the charge of the call at the worst data, where the
 least cost is zero. -/
-theorem cost_query_le [CanonicallyOrderedAdd ω] (e : E.E) (x : Tm E Γ (.base (E.dom e))) :
-    (Tm.query e x).cost q π η ≤ x.cost q π η + ⨆ v, q ⟨e, v⟩ := by
+theorem cost_query_le [CanonicallyOrderedAdd ω] (e : E.E) (x : Tm E Γ (E.dom e).toTy) :
+    (Tm.query e x).cost q π η ≤ x.cost q π η + ⨆ d, q ⟨e, d⟩ := by
   rw [cost_query]
-  exact costWith_le_cost_add q _ _
+  exact (costWith_le_cost_add q _ _).trans
+    (add_le_add le_rfl (iSup_le fun v => le_iSup (fun d => q ⟨e, d⟩) (Val.toData (E.dom e) v)))
 
 end Monoid
 

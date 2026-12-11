@@ -26,9 +26,15 @@ at most its size, as in unary, the rounds left are such a bound. Otherwise a ste
 one, so that the rounds left are at most the cost of the rounds left, which the budget bounds. The
 counts need only an admissible test for zero and sizes monotone in the count
 (`StepClass.IsNatRep`), as unary and binary counts have. The cost also bounds the space: a value is
-built from the leaves of the input, the literals of the term, the results of primitives and the
-answers of calls, and the prices and the call charges cover the sizes of the last two, up to a
-constant for each primitive the term applies and each operation.
+built from the leaves of the input, the literals of the term, and the leaves of the results of
+primitives and of the answers of calls, and the prices and the call charges cover the sizes of the
+last two, up to a constant for each primitive the term applies and each operation.
+
+A primitive and a call take the data of a first-order arity and return such data. The step class
+represents that data structurally (`LeafRepr.data`): a pair by its product, a value of a sum by its
+sum, the unit by `ρ.unit`, and a ground value by `ρ.ground`. The hypotheses on the primitives,
+calls and answers are stated on these representations, and an admissible map converts between a
+first-order value of D and its data (`LeafRepr.toData_mem`, `LeafRepr.ofData_mem`).
 
 The type `.nat` has no eliminator but `iter`, and its values are literals or the counter. With a
 step of price at least one and an allowed answer to every call, a loop over the counter that the
@@ -65,10 +71,11 @@ size only its charge bounds.
 The proof is an induction on `Tm.FirstOrder`, with the primitives of each subterm among those of
 the term (`Tm.prims_arg_subset`). The run follows the denotation, read on first-order values
 (`Tm.den_letE` and its siblings). A variable is a lookup (`LeafRepr.get_mem`), and a literal is a
-constant map. A primitive, a projection and an injection map the result. A `letE`, `seq`, pair,
-`case`, call or loop binds its parts (`IsPolyRealizableWithSilentOn.bindWith`). Within these binds,
-a `case` branches on the side of its scrutinee (`IsPolyRealizableWithSilentOn.branch`), a call is
-the call rule (`isPolyRealizableWithSilentOn_call`), and a loop is the loop rule
+constant map. A projection and an injection map the result, and a primitive maps it through the
+data of its argument and result. A `letE`, `seq`, pair, `case`, call or loop binds its parts
+(`IsPolyRealizableWithSilentOn.bindWith`). Within these binds, a `case` branches on the side of
+its scrutinee (`IsPolyRealizableWithSilentOn.branch`), a call is the call rule
+(`isPolyRealizableWithSilentOn_call`) at the data of its argument, and a loop is the loop rule
 (`IsPolyRealizableWithSilentOn.iterateM`). The budget of a part comes from the budget of the whole
 along the evaluator: the continuation of a bind is needed only at the results that the denotation
 can return, which are those of the evaluator (`Tm.isChargeBoundUnder_toVal_of_bind`). The loop's
@@ -160,18 +167,18 @@ variable (C : StepClass.{0, v}) [P : C.HasProd] [S : C.HasSum] [O : C.HasOption]
     (PFunctor.Lens.id (E.toPFunctor + PFunctor.y)).IsAdmissible C
       (⟨input, out, interface.pos, interface.idx⟩ :
         Boundary C (E.toPFunctor + PFunctor.y) α β) interface.pos interface.idx)
-  (hcall : ∀ e : E.E, C.Hom (ρ.ground (E.dom e)) interface.pos
+  (hcall : ∀ e : E.E, C.Hom (ρ.data (E.dom e)) interface.pos
     fun x => (Sum.inl ⟨e, x⟩ : (E.toPFunctor + PFunctor.y).A))
-  (hanswer : ∀ e : E.E, ∃ answer : B.den (E.dom e) × (E.toPFunctor + PFunctor.y).Idx →
-      B.den (E.cod e),
-    C.Hom (P.prod (ρ.ground (E.dom e)) interface.idx) (ρ.ground (E.cod e)) answer ∧
+  (hanswer : ∀ e : E.E, ∃ answer : (E.dom e).den B.den × (E.toPFunctor + PFunctor.y).Idx →
+      (E.cod e).den B.den,
+    C.Hom (P.prod (ρ.data (E.dom e)) interface.idx) (ρ.data (E.cod e)) answer ∧
       ∀ x d, answer (x, ⟨Sum.inl ⟨e, x⟩, d⟩) = d)
   (π : Price B ℕ∞) (q : E.toPFunctor.A → ℕ∞)
   (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop)
   -- The hypotheses on the rounds of a loop and on the call charges.
   (hrounds : 1 ≤ π.step ∨ ∀ n : ℕ, n ≤ StepClass.HasSize.size ρ.nat n)
-  (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : B.den (E.dom e)) (d : B.den (E.cod e)),
-    allows ⟨e, x⟩ d → (StepClass.HasSize.size (ρ.ground (E.cod e)) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
+  (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : (E.dom e).den B.den) (d : (E.cod e).den B.den),
+    allows ⟨e, x⟩ d → (ρ.leafMaxData (E.cod e) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
 
 /-- The statement proved by induction on a first-order term: for every polynomial budget `M` on the
 environments, the first-order denotation has a polynomial run with silent calls on the environments
@@ -298,40 +305,56 @@ private theorem compilesOn_case {Γ : List (Ty B.G)} {a b c : Ty B.G} {s : Tm E 
 /-! ### Calls -/
 
 include htag hcall hanswer hcallOut in
-private theorem compilesOn_query {Γ : List (Ty B.G)} (e : E.E) {x : Tm E Γ (.base (E.dom e))}
+private theorem compilesOn_query {Γ : List (Ty B.G)} (e : E.E) {x : Tm E Γ (E.dom e).toTy}
     (ihx : CompilesOn C ρ interface π q allows x) :
     CompilesOn C ρ interface π q allows (Tm.query e x) := by
-  intro hΓ _ M hM
+  intro hΓ hcod M hM
+  have hdom := (E.dom e).firstOrder_toTy
   obtain ⟨answer, hanswerMem, hanswerEq⟩ := hanswer e
   obtain ⟨c, hc⟩ := hcallOut e
-  have hMsnd : IsPolyBounded (P.prod (ρ.ground (E.dom e)) (ρ.env Γ hΓ))
-      fun pair : B.den (E.dom e) × FOEnv B Γ => M pair.2 :=
+  obtain ⟨k, d, hsize⟩ := ρ.exists_size_le _ hcod
+  have hMsnd : IsPolyBounded (P.prod (ρ.val _ hdom) (ρ.env Γ hΓ))
+      fun pair : FOVal B (E.dom e).toTy × FOEnv B Γ => M pair.2 :=
     hM.comp (P.snd_mem _ _)
-  -- The call at the argument, on the pairs of an argument and an environment whose budget covers
-  -- the charge of the call.
+  have harg : C.Hom (P.prod (ρ.val _ hdom) (ρ.env Γ hΓ)) (ρ.data (E.dom e))
+      fun pair : FOVal B (E.dom e).toTy × FOEnv B Γ => FOVal.toData _ pair.1 :=
+    C.comp_mem (P.fst_mem _ _) (ρ.toData_mem _)
+  -- The call at the data of the argument, on the pairs of an argument and an environment whose
+  -- budget covers the charge of the call. The answer is read back as a first-order value, whose
+  -- size the leaves of the answer bound.
   have hcallRun : IsPolyRealizableWithSilentOn C
-      (⟨P.prod (ρ.ground (E.dom e)) (ρ.env Γ hΓ), ρ.ground (E.cod e), interface.pos,
-        interface.idx⟩ :
-        Boundary C (E.toPFunctor + PFunctor.y) (B.den (E.dom e) × FOEnv B Γ) (B.den (E.cod e)))
-      allows {pair | q ⟨e, pair.1⟩ ≤ (M pair.2 : ℕ∞)} fun pair =>
-        PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, pair.1⟩ := by
-    refine (isPolyRealizableWithSilentOn_call (query := fun pair => (⟨e, pair.1⟩ : E.toPFunctor.A))
-      (answer := fun z => answer (z.1.1, z.2))
-      ((C.comp_mem (P.fst_mem _ _) (hcall e)).congr fun _ => rfl)
-      (C.comp_mem (P.pairRight_mem (P.fst_mem _ _)) hanswerMem) (htag _ _)
-      ⟨fun pair => M pair.2 + c, hMsnd.add (isPolyBounded_const _ c),
-        fun pair hpair d hd => ?_⟩).congr fun pair => ?_
-    · rw [hanswerEq]
-      exact_mod_cast (hc pair.1 d hd).trans (add_le_add_left hpair _)
-    · simp only [hanswerEq, bind_pure]
-  refine (((ihx hΓ trivial M hM).mono
+      (⟨P.prod (ρ.val _ hdom) (ρ.env Γ hΓ), ρ.val _ hcod, interface.pos, interface.idx⟩ :
+        Boundary C (E.toPFunctor + PFunctor.y) (FOVal B (E.dom e).toTy × FOEnv B Γ)
+          (FOVal B (E.cod e).toTy))
+      allows {pair | q ⟨e, FOVal.toData _ pair.1⟩ ≤ (M pair.2 : ℕ∞)} fun pair =>
+        PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, FOVal.toData _ pair.1⟩ >>= fun y =>
+          pure (FOVal.ofData (E.cod e) y) := by
+    refine (isPolyRealizableWithSilentOn_call
+      (query := fun pair => (⟨e, FOVal.toData _ pair.1⟩ : E.toPFunctor.A))
+      (answer := fun z => FOVal.ofData (E.cod e) (answer (FOVal.toData _ z.1.1, z.2)))
+      ((C.comp_mem harg (hcall e)).congr fun _ => rfl)
+      (C.comp_mem (C.comp_mem (P.pairRight_mem harg) hanswerMem) (ρ.ofData_mem _)) (htag _ _)
+      ⟨fun pair => k * (M pair.2 + c + 1) ^ d,
+        (hMsnd.add (isPolyBounded_const _ c)).mul_succ_pow k d,
+        fun pair hpair y hy => ?_⟩).congr fun pair => ?_
+    · simp only [hanswerEq]
+      refine (hsize _).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ ?_) _))
+      rw [LeafRepr.leafMax_ofData]
+      exact_mod_cast (hc _ y hy).trans (add_le_add_left hpair _)
+    · simp only [hanswerEq]
+  refine (((ihx hΓ hdom M hM).mono
     (within_subset_of_eval_eq_bind (Tm.eval_query π · e x) M)).bindWith
-    (next := fun _ v => PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, v⟩)
+    (next := fun _ v => PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, FOVal.toData _ v⟩ >>= fun y =>
+      pure (FOVal.ofData (E.cod e) y))
     (hcallRun.mono ?_)).congr fun η => ?_
   · rintro ⟨v, η⟩ ⟨hη, hv⟩
-    simpa [call, toVal] using
-      isChargeBoundUnder_toVal_of_mem_within (Tm.eval_query π · e x) hη hv
-  · simp [Tm.den_query, map_bind, toFO]
+    simpa [call] using ((isChargeBoundUnder_call_bind_iff _ _).1
+      (isChargeBoundUnder_toVal_of_mem_within (Tm.eval_query π · e x) hη hv)).1
+  · simp only [Tm.den_query, map_bind, bind_map_left]
+    congr 1
+    funext v
+    rw [FOVal.toData_toFO]
+    simp
 
 /-! ### Loops -/
 
@@ -355,11 +378,11 @@ private theorem toNat_lt_toNat_of_add_le {a b s : ℕ∞} {M : ℕ} (hs : 1 ≤ 
 section Prims
 
 -- The primitives that the hypotheses cover, among which are those of the term.
-variable {K : Set (Σ g h : B.G, B.Prim g h)}
-  (hprim : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ K →
-    C.Hom (ρ.ground g) (ρ.ground h) (B.apply p))
-  (hprimOut : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ K → ∃ c : ℕ, ∀ x : B.den g,
-    (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+variable {K : Set (Σ a b : FOTy B.G, B.Prim a b)}
+  (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ K →
+    C.Hom (ρ.data a) (ρ.data b) (B.apply p))
+  (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ K → ∃ c : ℕ, ∀ x : a.den B.den,
+    (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
 
 include hnat hconst htag hrounds hprimOut hcallOut in
 /-- The loop of `iter n (λ x. body) i` from its initial state, its count and the environment, on
@@ -512,10 +535,13 @@ private theorem Tm.FirstOrder.compilesOn {Γ : List (Ty B.G)} {a : Ty B.G} {t : 
   | lit g v => exact compilesOn_const hconst v fun _ _ => rfl
   | natLit n => exact compilesOn_const hconst n fun _ _ => rfl
   | unit => exact compilesOn_const hconst PUnit.unit fun _ _ => rfl
-  | @prim Γ g h p x _ ih =>
-    exact compilesOn_map (ih ((Tm.prims_arg_subset _ _ 0).trans hK)) (fun _ _ => trivial)
-      (Tm.eval_prim π · p _) (fun _ _ => hprim p (hK (Tm.mem_prims_prim p x)))
-      fun _ _ _ => by simp [Tm.den_prim, toFO]
+  | @prim Γ a b p x _ ih =>
+    exact compilesOn_map (ih ((Tm.prims_arg_subset _ _ 0).trans hK))
+      (fun _ _ => a.firstOrder_toTy) (Tm.eval_prim π · p _)
+      (f := FOVal.ofData b ∘ B.apply p ∘ FOVal.toData a)
+      (fun _ _ => C.comp_mem (C.comp_mem (ρ.toData_mem a)
+        (hprim p (hK (Tm.mem_prims_prim p x)))) (ρ.ofData_mem b))
+      fun _ _ _ => by simp [Tm.den_prim, Function.comp_def]
   | fst hp ih =>
     exact compilesOn_map (ih ((Tm.prims_arg_subset _ _ 0).trans hK))
       (fun hΓ _ => hp.type_firstOrder hΓ) (Tm.eval_fst π · _)
@@ -555,18 +581,19 @@ include hnat hconst htag hcall hanswer hrounds hcallOut in
 /-- **Polynomial runs of the first-order terms of D.** Let a step class represent the leaves of the
 values of D (`ρ`) and the counters, by sizes monotone in the count, and admit constant maps, the
 tag test of `E.toPFunctor + PFunctor.y`, the calls and answers of `E`, and the primitives that `t`
-applies. Let each count be at most its size or a step cost at least one, and let the prices cover
-the size of the result of each primitive that `t` applies and the call charges the size of each
-allowed answer, up to a constant for each primitive and each operation. Then for a first-order term
-`t` in a first-order context and a polynomial budget `M` on the environments, the first-order
-denotation of `t` has a polynomial run with silent calls on the environments whose evaluation stays
-within `M` along the allowed answers. -/
+applies, on the structural representations of their data (`LeafRepr.data`). Let each count be at
+most its size or a step cost at least one, and let the prices cover the size of each leaf of the
+result of each primitive that `t` applies and the call charges the size of each leaf of each allowed
+answer (`LeafRepr.leafMaxData`), up to a constant for each primitive and each operation. Then for
+a first-order term `t` in a first-order context and a polynomial budget `M` on the environments,
+the first-order denotation of `t` has a polynomial run with silent calls on the environments whose
+evaluation stays within `M` along the allowed answers. -/
 theorem Tm.FirstOrder.isPolyRealizableWithSilentOn {Γ : List (Ty B.G)} {a : Ty B.G}
     {t : Tm E Γ a} (ht : t.FirstOrder)
-    (hprim : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims →
-      C.Hom (ρ.ground g) (ρ.ground h) (B.apply p))
-    (hprimOut : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      C.Hom (ρ.data a) (ρ.data b) (B.apply p))
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
     (hΓ : Ty.FirstOrderCtx Γ) (ha : a.FirstOrder) {M : FOEnv B Γ → ℕ}
     (hM : IsPolyBounded (ρ.env Γ hΓ) M) :
     IsPolyRealizableWithSilentOn C
@@ -582,12 +609,13 @@ include hnat hconst htag hcall hanswer hrounds hcallOut in
 /-- **Compilation of D to polynomial runs with silent calls.** Let `t` be a fixed term of
 the first-order fragment of D, with a counter and one ground input. Suppose that a step class
 represents the leaves of its values (`ρ`) and the counters, by sizes monotone in the count, and
-admits the term's primitives, calls and answers. Suppose that each count is at most its size or a
-step costs at least one, that the prices cover the size of the result of each primitive that `t`
-applies and the call charges the size of each allowed answer, up to a constant for each primitive
-and each operation, and that the cost of the evaluation over the allowed answers is at most a
-polynomial `bound` in the size of the input. Then the denotation of `t` has a polynomial run with
-silent calls on every input.
+admits the term's primitives, calls and answers on the structural representations of their data
+(`LeafRepr.data`). Suppose that each count is at most its size or a step costs at least one, that
+the prices cover the size of each leaf of the result of each primitive that `t` applies and the call
+charges the size of each leaf of each allowed answer (`LeafRepr.leafMaxData`), up to a constant for
+each primitive and each operation, and that the cost of the evaluation over the allowed answers is
+at most a polynomial `bound` in the size of the input. Then the denotation of `t` has a polynomial
+run with silent calls on every input.
 
 With binary counts only a step price meets `hrounds`. When every call also has an allowed answer,
 no loop over the counter is then reached, so the result does not depend on the counter (see the
@@ -600,8 +628,8 @@ Each hypothesis is used by a construction or forced by a term:
 * `C.IsPolySize`, `C.IsDistributive`: the bind, branch and loop rules
   (`IsPolyRealizableWithSilentOn.bindWith`, `IsPolyRealizableWithSilentOn.branch`,
   `IsPolyRealizableWithSilentOn.iterateM`);
-* `ρ.unit`: the value of `Tm.unit` and the empty environment, `FOEnv B []`; a step class has no
-  representation of the unit of its own;
+* `ρ.unit`: the value of `Tm.unit`, the empty environment `FOEnv B []`, and the data of the unit
+  arity (`LeafRepr.data .unit`); a step class has no representation of the unit of its own;
 * `hnat`: the loop rule tests a count for zero and decrements it, and bounds the space of its state
   by the size of the count it starts from. Sizes monotone in the count meet it, unary and binary
   alike;
@@ -618,12 +646,12 @@ Each hypothesis is used by a construction or forced by a term:
   an answer index; the identity lens is not admissible from the mixins (`Lens.IsAdmissible`);
 * `hcall`, `hanswer`: the query and answer maps of the call rule. The positions of
   `E.toPFunctor` are dependent pairs, which a step class need not represent, so encoding a call
-  and reading its answer are hypotheses. The answer map of the call rule is total, and an index of
-  `E.toPFunctor + PFunctor.y` may be the silent answer, so `hanswer` fails for an operation with
-  an inhabited argument type and an empty answer type, such as an abort: such a signature needs
-  another call rule;
+  at the data of its argument and reading its answer are hypotheses. The answer map of the call rule
+  is total, and an index of `E.toPFunctor + PFunctor.y` may be the silent answer, so `hanswer` fails
+  for an operation with an inhabited argument type and an empty answer type, such as an abort: such
+  a signature needs another call rule;
 * `hprim`: the map rule `IsPolyRealizableWithSilentOn.mapResult` at `Tm.prim`, for the primitives
-  that `t` applies (`Tm.prims`);
+  that `t` applies (`Tm.prims`), between the data of their arities;
 * `hprimOut`: doubling a word at the price `1`, `iter n (λ s. s ++ s) x`, meets every other
   hypothesis, and no constant covers the length of `s ++ s` beyond that price. Its result has
   length `2 ^ n` times that of `x`, which no polynomial run returns (`PolyRun.exists_result_le`);
@@ -636,10 +664,10 @@ Each hypothesis is used by a construction or forced by a term:
 theorem Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le {gIn gOut : B.G}
     (t : Tm E [.nat, .base gIn] (.base gOut))
     (ht : t.FirstOrder)
-    (hprim : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims →
-      C.Hom (ρ.ground g) (ρ.ground h) (B.apply p))
-    (hprimOut : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      C.Hom (ρ.data a) (ρ.data b) (B.apply p))
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
     {bound : ℕ × B.den gIn → ℕ}
     (hpoly : StepClass.IsPolyBounded (P.prod ρ.nat (ρ.ground gIn)) bound)
     (hcost : ∀ p : ℕ × B.den gIn,
