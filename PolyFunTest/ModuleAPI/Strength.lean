@@ -6,21 +6,20 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.Realizability.Quantitative.Strength
+public import PolyFun.Realizability.Machine
 
 /-!
 # Machine-level strength through ordinary imports
 
 The input-retaining machine's initialization holds by `rfl`, its denotation rewrites with `simp`,
 and its partial transition rewrites with `rw [update?_withInput]`. As for the other `update?`
-equations, `simp` does not match an opaque `p.Idx` index. The carry leaves queries and traffic
-unchanged by `simp`, and the law-based transfer applies to any bounded realization. These are the
-spellings a consumer in another package uses.
+equations, `simp` does not match an opaque `p.Idx` index. These are the spellings a consumer in
+another package uses.
 -/
 
 @[expose] public section
 
-universe u v w
+universe u
 
 namespace PolyFunTest.ModuleAPI.Strength
 
@@ -40,21 +39,5 @@ example [DecidableEq p.A] (M : DynComputation.{u} p α β) (state : M.State × �
     M.withInput.update? (state, index) =
       Option.map (fun next ↦ (next, state.2)) (M.update? (state.1, index)) := by
   rw [update?_withInput]
-
-example (cost : ExecutionCost) (steps : ℕ) (c : ExecutionCost.Carry) :
-    (cost.withCarry steps c).queries = cost.queries ∧
-      (cost.withCarry steps c).traffic = cost.traffic := by
-  simp
-
-variable {C : StepClass.{u, v}} [P : C.HasProd] [S : C.HasSum] [O : C.HasOption]
-  [DecidableEq p.A] {Q : QuantitativeStepClass.{u, v, w} C} {bd : Boundary C p α β}
-  [Q.HasComposition] [Q.HasProd] [Q.HasSum] [Q.HasOption] [Q.IsDistributive]
-  [Q.HasCompositionCost] [Q.HasProdCost] [Q.HasSumCost] [Q.HasOptionCost] [Q.IsDistributiveCost]
-
-example {R : QuantitativeRealization Q bd} {allows : ∀ position, p.B position → Prop}
-    {bound : α → ExecutionCost} (h : R.RunsWithinUnder allows bound) :
-    R.withInput.RunsWithinUnder allows fun input ↦ (bound input).withCarry (bound input).queries
-      (QuantitativeRealization.lawCarry (Q := Q) (bound input) (Q.size bd.input input)) :=
-  h.withInput_of_laws
 
 end PolyFunTest.ModuleAPI.Strength

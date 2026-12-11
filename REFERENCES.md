@@ -416,20 +416,6 @@ Used in: `PolyFun/PFunctor/Lens/State.lean`,
 
 ## Realizability citations
 
-### KC96 — Kapron and Cook, *A new characterization of type-2 feasibility*
-
-Bruce M. Kapron and Stephen A. Cook.
-*A New Characterization of Type-2 Feasibility*.
-*SIAM Journal on Computing* 25(1):117–132, 1996.
-DOI: <https://doi.org/10.1137/S0097539794263452>
-
-Second-order polynomials with oracle-length applications, used here as syntax
-for bounds on adaptive open computations. PolyFun does not import the paper's
-machine-model feasibility claim; concrete backend adequacy remains an external
-obligation.
-
-Used in: `PolyFun/Complexity/SecondOrderPolynomial.lean`.
-
 The realizability layer in `PolyFun/Realizability/` recombines pieces owned by
 four separate communities; these are the canonical sources for each. No single
 source states the combination — a machine realization whose *structure maps* are
@@ -523,23 +509,7 @@ Complexity measures axiomatized rather than fixed, with a complexity class as
 the same existential shape as `IsRealizableBy`, but quantifying over a Gödel
 numbering of programs rather than over machines with constrained structure maps.
 
-Used in: `PolyFun/Realizability/Basic.lean`, `PolyFun/Realizability/Quantitative/Description.lean`.
-
-### FKL22 — Forster, Kunze, Lauermann, *Synthetic Kolmogorov complexity in Coq*
-
-Yannick Forster, Fabian Kunze, and Nils Lauermann.
-*Synthetic Kolmogorov Complexity in Coq*.
-*13th International Conference on Interactive Theorem Proving (ITP 2022)*,
-LIPIcs 237, 12:1–12:19, 2022.
-DOI: <https://doi.org/10.4230/LIPIcs.ITP.2022.12>
-
-Description size without a fixed machine: a description is any datum that
-determines a function, with the finiteness needed for counting arguments.
-`DescriptionMeasure` specialises the same idea to a finite type of canonical
-descriptions at each size bound and boundary, against a faithfulness predicate
-on the codomain representation.
-
-Used in: `PolyFun/Realizability/Quantitative/Description.lean`.
+Used in: `PolyFun/Realizability/Basic.lean`.
 
 ### FKR20 — Forster, Kunze, Roth, *The weak call-by-value λ-calculus is reasonable for both time and space*
 
@@ -557,33 +527,6 @@ Used in: `PolyFun/IPFunctor/Scoped/CostD/Syntax.lean`,
 `PolyFun/IPFunctor/Scoped/CostD/Semantics.lean`,
 `PolyFun/IPFunctor/Scoped/CostD/Cost.lean`.
 
-### DH11 — Dal Lago and Hofmann, *Realizability models and implicit complexity*
-
-Ugo Dal Lago and Martin Hofmann.
-*Realizability Models and Implicit Complexity*.
-*Theoretical Computer Science* 412(20):2029–2047, 2011.
-DOI: <https://doi.org/10.1016/j.tcs.2010.12.025>
-
-Realizers carry resource majorants from a resource monoid, and a polynomial-time
-class arises from the choice of monoid; length spaces make the size of data part
-of the realizability relation. `PolynomialBackend` is the same shape with a
-canonical polynomial per realizer and explicit envelope and overhead laws.
-
-Used in: `PolyFun/Realizability/Quantitative/Family.lean`.
-
-### Cob65 — Cobham, *The intrinsic computational difficulty of functions*
-
-Alan Cobham.
-*The Intrinsic Computational Difficulty of Functions*.
-In *Logic, Methodology and Philosophy of Science: Proceedings of the 1964
-International Congress*, North-Holland, pp. 24–30, 1965.
-
-The machine-independent characterization of polynomial time as the closure of
-initial functions under composition and limited recursion on notation.
-`FiniteTables`, `FamRealizer.id` and `FamRealizer.comp` are the initial-function
-and composition clauses; limited recursion has no generic counterpart yet.
-
-Used in: `PolyFun/Realizability/Quantitative/Family.lean`.
 ### HUM13 — Hofheinz, Unruh, Müller-Quade, *Polynomial Runtime and Composability*
 
 Dennis Hofheinz, Dominique Unruh, and Jörn Müller-Quade.
@@ -592,9 +535,7 @@ Dennis Hofheinz, Dominique Unruh, and Jörn Müller-Quade.
 DOI: <https://doi.org/10.1007/s00145-012-9127-4>
 
 Polynomial runtime for reactive, interactive machines, where the bound must
-survive composition with the environment and other machines. The whole-program
-linking theorem that PolyFun's backend still lacks is a statement of this kind;
-`Backend.cost_adequate` covers only the per-step half. Input-relative certificates
+survive composition with the environment and other machines. Input-relative certificates
 in `ReactiveNetwork/InputRelative.lean` bound a node's work by the input it
 consumes. PolyFun composes them only under a gain law (`SmallGain`), and the
 ping-pong network (`feedback_work_unbounded`) shows that without one they do not

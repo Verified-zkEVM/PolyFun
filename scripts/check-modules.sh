@@ -12,8 +12,7 @@ status=0
 # Lean sources in the production, tutorial and test libraries, plus the external consumer.
 lean_sources() {
   git ls-files -- 'PolyFun.lean' 'PolyFun/*.lean' 'ToCslib.lean' 'ToCslib/*.lean' \
-    'ComplexityBackends.lean' 'ComplexityBackends/*.lean' 'PolyFunTest/*.lean' \
-    'Examples/*.lean' 'PolyFunParliamentMain.lean' \
+    'PolyFunTest/*.lean' 'Examples/*.lean' 'PolyFunParliamentMain.lean' \
     'test/DocumentationConsumer/*.lean' 'test/ParliamentConsumer/*.lean' 'PolyFunFrontier/*.lean'
 }
 
@@ -259,24 +258,15 @@ while IFS= read -r file; do
     echo "ERROR: $file imports an example, test, or executable from a production library." >&2
     status=1
   fi
-done < <(git ls-files -- 'PolyFun.lean' 'PolyFun/*.lean' 'ToCslib.lean' 'ToCslib/*.lean' \
-  'ComplexityBackends.lean' 'ComplexityBackends/*.lean')
+done < <(git ls-files -- 'PolyFun.lean' 'PolyFun/*.lean' 'ToCslib.lean' 'ToCslib/*.lean')
 
-# Layering (docs/reference/repo-map.md): `ToCslib` is upstream staging and never imports PolyFun or
-# a complexity backend; the generic `PolyFun` library never imports a concrete complexity backend.
+# Layering (docs/reference/repo-map.md): `ToCslib` is upstream staging and never imports PolyFun.
 while IFS= read -r file; do
-  if grep -qE "${import_prefix}(PolyFun|ComplexityBackends)([[:space:]]|\.|$)" "$file"; then
-    echo "ERROR: $file imports PolyFun or ComplexityBackends from the ToCslib staging library." >&2
+  if grep -qE "${import_prefix}PolyFun([[:space:]]|\.|$)" "$file"; then
+    echo "ERROR: $file imports PolyFun from the ToCslib staging library." >&2
     status=1
   fi
 done < <(git ls-files -- 'ToCslib.lean' 'ToCslib/*.lean')
-
-while IFS= read -r file; do
-  if grep -qE "${import_prefix}ComplexityBackends([[:space:]]|\.|$)" "$file"; then
-    echo "ERROR: $file imports a concrete complexity backend from the generic PolyFun library." >&2
-    status=1
-  fi
-done < <(git ls-files -- 'PolyFun.lean' 'PolyFun/*.lean')
 
 # The cslib-frontier square (PolyFunFrontier/README.md): PolyFun requires Mathlib and CSLib only,
 # and cslib-frontier enters through the nested `PolyFunFrontier/` package alone. No module outside
@@ -315,23 +305,11 @@ if grep -qiE 'cslib-frontier|CslibFrontier' lakefile.toml lake-manifest.json; th
 fi
 
 # `import all` boundaries (docs/development/module-api.md, "Who may open whose bodies"): bodies are
-# opened only inside the library that owns them. Tests may open a complexity backend; nothing opens a
-# backend from the generic library, staging, examples, or consumers; a backend never opens `PolyFun`
-# or `ToCslib`; tests reach `PolyFun` through its public API except the grandfathered worked
-# examples listed below; ordinary-import canaries open nothing.
+# opened only inside the library that owns them. Tests reach `PolyFun` through its public API except
+# the grandfathered worked examples listed below; ordinary-import canaries open nothing.
 import_all_prefix='^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+all[[:space:]]+'
 
-for import_all_form in \
-    'import all ComplexityBackends.CslibSingleTape.Counting' \
-    'public import all ComplexityBackends' \
-    'meta import all ComplexityBackends.CslibSingleTape.PPoly' \
-    'public meta import all ComplexityBackends'; do
-  if ! grep -qE "${import_all_prefix}ComplexityBackends([[:space:]]|\.|$)" <<< "$import_all_form"; then
-    echo "ERROR: import-all matcher does not recognize: $import_all_form" >&2
-    status=1
-  fi
-done
-if grep -qE "${import_all_prefix}PolyFun([[:space:]]|\.|$)" <<< 'import all PolyFunTest.Realizability.Quantitative'; then
+if grep -qE "${import_all_prefix}PolyFun([[:space:]]|\.|$)" <<< 'import all PolyFunTest.Realizability.Loop'; then
   echo "ERROR: import-all matcher must not classify PolyFunTest imports as PolyFun imports." >&2
   status=1
 fi
@@ -343,7 +321,7 @@ for import_all_form in \
     'import all PolyFun.Interaction.Basic.Shape' \
     'public import all ToCslib.Order.Basic' \
     'meta import all Mathlib.Tactic' \
-    'public meta import all ComplexityBackends.CslibSingleTape.Basic'; do
+    'public meta import all PolyFun.Realizability.PolyRun'; do
   if ! grep -qE "${import_all_prefix}" <<< "$import_all_form"; then
     echo "ERROR: bare import-all matcher does not recognize: $import_all_form" >&2
     status=1
@@ -366,7 +344,7 @@ done
 # dependency). Bodies are opened only inside the library that owns them, and this repository owns
 # none of its dependencies; a body that module mode hides must be reached through a public
 # equation. `import all` may name only this repository's own libraries.
-own_library_pattern="${import_all_prefix}(PolyFun[[:alnum:]_]*|ToCslib|ComplexityBackends|Examples)([[:space:]]|\.|$)"
+own_library_pattern="${import_all_prefix}(PolyFun[[:alnum:]_]*|ToCslib|Examples)([[:space:]]|\.|$)"
 
 opens_external_library() {
   local opened
@@ -389,9 +367,9 @@ done
 
 for own_form in \
     'import all PolyFun.IPFunctor.Scoped.Basic' \
-    'import all PolyFunTest.Realizability.Quantitative' \
+    'import all PolyFunTest.Realizability.Loop' \
     'public import all ToCslib.Order.Basic' \
-    'meta import all ComplexityBackends.CslibSingleTape.Counting' \
+    'meta import all PolyFun.Realizability.PolyRun' \
     'import all Examples.Tutorials.Requests' \
     'import Mathlib.Data.List.Sort' \
     '-- import all Mathlib.Data.List.Sort'; do
@@ -408,30 +386,6 @@ while IFS= read -r file; do
     status=1
   fi
 done < <(git ls-files -- '*.lean')
-
-backend_import_all_allowed() {
-  case "$1" in
-    PolyFunTest/ModuleAPI/*) return 1 ;;
-    ComplexityBackends/*|PolyFunTest/*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-while IFS= read -r file; do
-  if grep -qE "${import_all_prefix}ComplexityBackends([[:space:]]|\.|$)" "$file" \
-      && ! backend_import_all_allowed "$file"; then
-    echo "ERROR: $file uses 'import all' on a complexity backend outside ComplexityBackends/ and" >&2
-    echo "PolyFunTest/ (module canaries excluded)." >&2
-    status=1
-  fi
-done < <(lean_sources)
-
-while IFS= read -r file; do
-  if grep -qE "${import_all_prefix}(PolyFun|ToCslib)([[:space:]]|\.|$)" "$file"; then
-    echo "ERROR: $file opens PolyFun or ToCslib bodies from a complexity backend." >&2
-    status=1
-  fi
-done < <(git ls-files -- 'ComplexityBackends.lean' 'ComplexityBackends/*.lean')
 
 # `ToCslib` opens nothing. Staging modules are meant to be lifted into cslib unchanged, and cslib
 # has no access to this repository's bodies, so a proof that needs an opened body is not portable.

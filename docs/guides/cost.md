@@ -15,7 +15,7 @@ answer arrives. Cost types are Mathlib's ordered additive monoids, so the same A
 - call counts in `ℕ`;
 - per-kind counts in `K → ℕ` or `K →₀ ℕ`;
 - weights in `ℕ∞`, `ℝ≥0∞` or `ℤ`;
-- records of counters such as `ExecutionCost`.
+- records of counters, ordered componentwise.
 
 As a polynomial map, a charge is a lens into the constant polynomial `C ω`, namely `Lens.toConst c`
 (`PolyFun/PFunctor/Charge.lean`). Pulling a charge back along a lens is lens composition, and the
@@ -206,8 +206,8 @@ calls a program makes and nothing else. At this layer the following are free:
 - handler state, and the cost of reading or updating it.
 
 Each free component is bounded one layer down: by a costed handler into the next interface,
-by a machine that refines the program, or by a quantitative realization, which charges backend
-work. A bound is useful only together with a statement of which layer picks up what this one
+by a machine that refines the program, or by a polynomial run, which bounds the rounds and the
+space of a machine with admissible steps. A bound is useful only together with a statement of which layer picks up what this one
 leaves free.
 
 ### Bounds as contracts

@@ -48,11 +48,10 @@ boundary. Imports flow downward and must remain acyclic.
 | `PolyFun/Interaction/Execution/` | Reactive/request networks, routing, budgets and assemblies |
 | `PolyFun/Interaction/Open/` | Open theory/syntax/processes, observations, contextual emulation and structural realizability bridge |
 | `PolyFun/Control/` | Monad/comonad/coalgebra infrastructure, LTS and program-logic kernel |
-| `PolyFun/Realizability/` | Represented types, admissible state machines, representation invariance and quantitative resource certificates |
-| `PolyFun/Complexity/`, `PolyFun/Logic/` | Generic resource-bound syntax and small logic helpers |
+| `PolyFun/Realizability/` | Represented types, admissible state machines, representation invariance and polynomial runs |
+| `PolyFun/Logic/` | Small logic helpers |
 | `PolyFun/Lint/` | Environment linters that enforce the library's API conventions |
 | `ToCslib/` | Lowest production layer: upstream staging for free-monad, loop, order, bitvector and polynomial lemmas |
-| `ComplexityBackends/` | Optional concrete complexity backends, one subdirectory per machine model (`CslibSingleTape/`), outside the generic umbrella |
 | `Examples/` | Tutorials and the Parliament case study, target `PolyFunExamples` |
 | `PolyFunTest/` | Regression tests, which may import tutorials. No production library imports them |
 | `PolyFunFrontier/` | Nested Lake package for the parts of PolyFun that need cslib-frontier, on cslib-frontier's toolchain and pins ([README](PolyFunFrontier/README.md)). Nothing else imports it |
@@ -60,9 +59,9 @@ boundary. Imports flow downward and must remain acyclic.
 Start with `PFunctor/Basic.lean`, `PFunctor/Free/Basic.lean`, `ITree/Basic.lean`,
 and `Interaction/Basic/{TypeTree,Decoration}.lean` under `PolyFun/`.
 CSLib owns `PFunctor.FreeM` and the functor-generic `Cslib.FreeM`. Extend them.
-`ToCslib` imports core, CSLib and Mathlib, never PolyFun, a backend
-or cryptography. `ComplexityBackends` imports PolyFun and `ToCslib`, and PolyFun never
-imports a backend. `scripts/check-modules.sh` enforces both directions.
+`ToCslib` imports core, CSLib and Mathlib, never PolyFun or cryptography. Whatever names a
+machine model of cslib-frontier lives in `PolyFunFrontier/`, and nothing outside it imports it.
+`scripts/check-modules.sh` enforces both.
 
 ## Semantic boundaries
 
@@ -99,8 +98,7 @@ Broad `@[expose] public section` is forbidden under `PolyFun/Interaction/`.
 `import all` opens bodies only inside the library that owns them
 (`scripts/check-modules.sh`):
 
-- Tests may open `ComplexityBackends`.
-- Nothing opens a backend from `PolyFun/`, and a backend never opens `PolyFun` or `ToCslib`.
+- `PolyFun/` modules may open a sibling, for a named definition.
 - `ToCslib/`, `Examples/`, `PolyFunParliamentMain.lean`, the consumer packages, and the
   `PolyFunTest/ModuleAPI/` canaries open nothing.
 
@@ -181,10 +179,8 @@ Read each suggestion in context. Leave clear, correct text alone.
 
 ## Generated files and scripts
 
-`PolyFun.lean`, `ToCslib.lean` and `ComplexityBackends.lean` are
-generated. Never hand-edit them. Stage new, deleted and renamed source files before
-you run `./scripts/update-lib.sh`. Pass `ToCslib` or `ComplexityBackends`
-to regenerate another umbrella. See
+`PolyFun.lean` and `ToCslib.lean` are generated. Never hand-edit them. Stage new, deleted and renamed source files before
+you run `./scripts/update-lib.sh`. Pass `ToCslib` to regenerate its umbrella. See
 [generated files](docs/development/generated-files.md).
 
 Tutorial modules use a glob target and need no generated umbrella. The optional
