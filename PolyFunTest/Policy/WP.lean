@@ -6,7 +6,6 @@ Authors: Devon Tuma
 module
 
 import PolyFunTest.Policy.WP.Check
-public import ComplexityBackends
 public import PolyFun
 public import ToCslib
 
@@ -22,15 +21,15 @@ checks the other two rules, on imports and on `vcgen`.
 
 /-- info: no global instance of an interpretation class -/
 #guard_msgs in
-#check_wp_instances PolyFun ToCslib ComplexityBackends
+#check_wp_instances PolyFun ToCslib
 
 /-- info: 23 global `@[spec]` registrations, all of rules on `specAllowlist` -/
 #guard_msgs in
-#check_wp_specs PolyFun ToCslib ComplexityBackends
+#check_wp_specs PolyFun ToCslib
 
 /-- info: every rule on `specAllowlist` is registered globally -/
 #guard_msgs in
-#check_wp_allowlist PolyFun ToCslib ComplexityBackends
+#check_wp_allowlist PolyFun ToCslib
 
 /-! ## Readings register their rules in their scopes -/
 

@@ -16,7 +16,7 @@ usage() {
 Usage: ./scripts/validate.sh [--lint] [--test] [--axioms]
 
 Default checks:
-  - lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
+  - lake build PolyFun ToCslib PolyFunExamples +PolyFunParliamentMain --wfail
   - ./scripts/check-modules.sh
   - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/check-imports.sh
@@ -53,7 +53,7 @@ for arg in "$@"; do
 done
 
 echo "# Building project"
-lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain --wfail
+lake build PolyFun ToCslib PolyFunExamples +PolyFunParliamentMain --wfail
 
 echo ""
 echo "# Checking module scopes"
@@ -85,7 +85,7 @@ if (( run_lint )); then
   for root in $lint_roots; do
     lake exe runLinter "$root"
   done
-  lake exe lint-style PolyFun ToCslib ComplexityBackends \
+  lake exe lint-style PolyFun ToCslib \
     Examples.Tutorials.Requests Examples.Tutorials.Machines Examples.Tutorials.IndexedPrograms \
     Examples.Tutorials.InteractionTrees Examples.Tutorials.ParallelReports \
     Examples.Tutorials.VersionedRequests Examples.Tutorials.UpdatePolicies \
@@ -115,7 +115,7 @@ fi
 if (( run_axioms )); then
   echo ""
   echo "# Building axiom sweep roots"
-  lake build PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain \
+  lake build PolyFun ToCslib PolyFunExamples +PolyFunParliamentMain \
     PolyFunTest.IPFunctor.Scoped.Import.Toy PolyFunTest.IPFunctor.Scoped.Import.ToyImport --wfail
 
   echo ""
@@ -124,7 +124,7 @@ if (( run_axioms )); then
 
   echo ""
   echo "# Enforcing zero axiom/sorry debt"
-  lake exe polyfun-axiomsweep --root PolyFun --root ToCslib --root ComplexityBackends \
+  lake exe polyfun-axiomsweep --root PolyFun --root ToCslib \
     --root Examples.Tutorials.Requests --root Examples.Tutorials.Machines \
     --root Examples.Tutorials.IndexedPrograms --root Examples.Tutorials.InteractionTrees \
     --root Examples.Tutorials.ParallelReports --root Examples.Tutorials.VersionedRequests \

@@ -248,7 +248,7 @@ owns the basic polynomial constructions (`A y^ B`, `C`, `linear`,
 its fold `FreeM.foldFreeM`, and the equivalence `FreeM.equivWOfIsEmpty`
 between a free monad with an empty leaf type and the W-type. PolyFun extends
 those definitions instead of introducing parallel foundational types. The [repository map](../reference/repo-map.md)
-explains the staging library `ToCslib` and the optional `ComplexityBackends`.
+explains the staging library `ToCslib`.
 
 ## CSLib's polynomial constructions
 

@@ -30,11 +30,10 @@ changes the signature/re-export boundary only.
 
 | Opener | May `import all` | May not `import all` |
 |---|---|---|
-| `PolyFun/` proof modules | sibling `PolyFun` modules, for a named definition | any `ComplexityBackends` module |
-| `ToCslib/` | nothing (upstream staging stays ordinary-import clean) | `PolyFun`, `ComplexityBackends` |
-| `ComplexityBackends/` | its own modules | `PolyFun`, `ToCslib` |
+| `PolyFun/` proof modules | sibling `PolyFun` modules, for a named definition | everything else |
+| `ToCslib/` | nothing (upstream staging stays ordinary-import clean) | everything |
 | `Examples/`, `PolyFunParliamentMain.lean`, consumer packages | nothing | everything |
-| `PolyFunTest/` worked examples | `ComplexityBackends` modules; `PolyFun` modules only in the grandfathered `PolyFunTest/Interaction/` examples listed in the script | `PolyFun` elsewhere |
+| `PolyFunTest/` worked examples | `PolyFun` modules only in the grandfathered `PolyFunTest/Interaction/` examples listed in the script | `PolyFun` elsewhere |
 | `PolyFunTest/ModuleAPI/` canaries | nothing | everything |
 | Every file in the repository | at most the modules the rows above allow | any external library: Lean core, `Std`, Batteries, Mathlib, CSLib or another dependency |
 
@@ -220,7 +219,7 @@ Mathlib's. All of it is written so that the upstream pull request is a move rath
 - a lemma with no upstream twin yet is marked `-- upstream candidate`, and a module that is a
   candidate as a whole carries the marker once, after `public section`. A staged measure
   module's marker names its Mathlib target when that is not the path its own path mirrors;
-- `ToCslib` imports core, cslib, and Mathlib only — never PolyFun or `ComplexityBackends`, and
+- `ToCslib` imports core, cslib, and Mathlib only — never PolyFun, and
   never `Std.WP`, `Std.Do`, or `Std.Tactic.Do` directly (`scripts/check-modules.sh`
   enforces both; cslib's `IsMonadHom` module brings core's `Std.Do.WP` classes in
   transitively, which the check allows). The staged measure modules import only
@@ -235,6 +234,6 @@ Mathlib's. All of it is written so that the upstream pull request is a move rath
   `CslibTests/` entry, and a staged measure module moves to the Mathlib path that its marker
   names or that its own path mirrors.
 
-Concrete machine models are not staging material: they live in the optional
-`ComplexityBackends` library above PolyFun, and PolyFun never imports them
-(`scripts/check-modules.sh` enforces this too).
+The probabilistic machines of cslib-frontier are not staging material: what needs them lives in the
+nested `PolyFunFrontier` package, which nothing else imports (`scripts/check-modules.sh` enforces this
+too).

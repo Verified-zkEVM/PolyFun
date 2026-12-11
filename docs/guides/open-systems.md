@@ -450,12 +450,12 @@ relation family `MonadRelFamily`
    coarsening. Neither is itself a cryptographic security observation.
 
 Efficiency is a separate gate. `StepClass` membership constrains which step
-functions are admissible but carries no quantitative total-cost bound.
+functions are admissible but carries no bound on a whole run.
 Allowed PPT contexts require a family-level machine witness, canonical or
 provably translatable boundary encodings, state-size accounting, and closure
 under the structural compositions consumed by `SubTheory`.
 
-For returning computations, the quantitative successor uses the canonical
+For returning computations, a polynomial run uses the canonical
 partial `update?`, not the junk-state convention `updateFlat`, so sequential
 bind remains expressible. General dynamical systems instead carry an admissible
 partial extension with an enabled-step correctness law; this avoids assuming
@@ -465,8 +465,8 @@ documented. Boundary encodings additionally need polynomial translation
 invariance and a word-level coding retraction; injectivity alone is not a
 complexity-invariant interface. The generic certificates are
 `StepClass.PolyTranslatable`, `Boundary.PolyTranslatable`, and
-`StepClass.PolyCodable`; a VCVio complexity class must instantiate their
-admissibility fields quantitatively.
+`StepClass.PolyCodable`; a step class of polynomial time must prove their
+admissibility fields.
 
 See [realizability](realizability.md) for available certificates and their
 remaining downstream obligations.

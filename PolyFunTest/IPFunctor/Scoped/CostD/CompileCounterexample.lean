@@ -34,8 +34,15 @@ bounds their rounds.
   that makes no calls (`not_tickedCompileStatement`). Its hypotheses also include an optional
   answer reader, so the form with that reader in place of `hanswer` fails too.
 
-The tests fail if a loop takes fewer rounds than these counts, or if the hypotheses of
-`CompileWithoutRoundsStatement` or `TickedCompileStatement` stop holding of their loop.
+Both statements restate the hypotheses of
+`Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le`. `CompileWithoutRoundsStatement` is
+`CompileStatementWith` with no condition on the rounds, and an example checks that
+`CompileStatementWith` at `hrounds` is the theorem. `TickedCompileStatement` repeats the hypotheses
+with `answerOf` added, and no example ties it to the theorem.
+
+The tests fail if a loop takes fewer rounds than these counts, if the hypotheses of
+`CompileWithoutRoundsStatement` or `TickedCompileStatement` stop holding of their loop, or if the
+hypotheses or the conclusion of `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` change.
 -/
 
 public section
@@ -48,11 +55,8 @@ open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor PFunctor.StepC
 /-! ## The loop -/
 
 /-- Words, with the identity as the one primitive. -/
-abbrev words : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := x
+abbrev words : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => x
 
 /-- No calls. -/
 abbrev noCalls : Effect words where
@@ -62,7 +66,9 @@ abbrev noCalls : Effect words where
 
 /-- `iter n (λ s. s) x`, with the identity primitive as the body. -/
 def loop : Tm noCalls [.nat, .base ()] (.base ()) :=
-  Tm.iter (Tm.var .zero) (Tm.lam (Tm.prim () (Tm.var .zero))) (Tm.var (.succ .zero))
+  Tm.iter (Tm.var .zero)
+    (Tm.lam (Tm.prim (B := words) (a := .base ()) (b := .base ()) () (Tm.var .zero)))
+    (Tm.var (.succ .zero))
 
 theorem loop_firstOrder : loop.FirstOrder :=
   .iterLam trivial (.var _) (.prim _ (.var _)) (.var _)
@@ -73,7 +79,7 @@ def freePrice : Price words ℕ∞ := ⟨0, fun _ _ => 0⟩
 /-- The ticked body of the loop. -/
 def loopStep (π : Price words ℕ∞) (s : List Bool) :
     PFunctor.FreeM (Ticked noCalls.toPFunctor ℕ∞) (List Bool) :=
-  tick (π.prim (g := ()) (h := ()) () s) >>= fun _ => pure s
+  tick (π.prim (a := .base ()) (b := .base ()) () s) >>= fun _ => pure s
 
 theorem eval_loop (π : Price words ℕ∞) (n : ℕ) (x : List Bool) :
     loop.eval π (counterEnv n x) =
@@ -88,7 +94,7 @@ theorem costUnder_iterT_loop_bind {β : Type} (c : (Ticked noCalls.toPFunctor �
     (k : List Bool → PFunctor.FreeM (Ticked noCalls.toPFunctor ℕ∞) β) :
     FreeM.costUnder c allows
         (iterT (Runner.timed noCalls ℕ∞) π (c := .base ()) (loopStep π) x n >>= k) =
-      n * (c (.inr π.step) + c (.inr (π.prim (g := ()) (h := ()) () x))) +
+      n * (c (.inr π.step) + c (.inr (π.prim (a := .base ()) (b := .base ()) () x))) +
         FreeM.costUnder c allows (k x) := by
   have htick (w : ℕ∞) {γ : Type} (g : PUnit → PFunctor.FreeM (Ticked noCalls.toPFunctor ℕ∞) γ) :
       FreeM.costUnder c allows (tick w >>= g) = c (.inr w) + FreeM.costUnder c allows (g ()) :=
@@ -99,7 +105,7 @@ theorem costUnder_iterT_loop_bind {β : Type} (c : (Ticked noCalls.toPFunctor �
     simp only [iterT, bind_assoc]
     rw [ih]
     change _ + FreeM.costUnder _ _ (tick π.step >>= fun _ =>
-      (tick (π.prim (g := ()) (h := ()) () x) >>= fun _ => pure x) >>= k) = _
+      (tick (π.prim (a := .base ()) (b := .base ()) () x) >>= fun _ => pure x) >>= k) = _
     rw [htick, bind_assoc, htick, pure_bind, Nat.cast_succ, add_mul, one_mul]
     simp only [add_assoc]
 
@@ -185,10 +191,7 @@ theorem isAdmissible_unconstrained {p q : PFunctor.{0, 0}} [DecidableEq q.A] {α
 /-! ## Without a bound on the rounds, a loop of calls has no polynomial run -/
 
 /-- One call, from words to words. -/
-abbrev oneCall : Effect words where
-  E := Unit
-  dom _ := ()
-  cod _ := ()
+abbrev oneCall : Effect words := Effect.ofBase Unit (fun _ => ()) (fun _ => ())
 
 /-- `iter n (λ s. query () s) x`. -/
 def callLoop : Tm oneCall [.nat, .base ()] (.base ()) :=
@@ -281,9 +284,11 @@ theorem costUnder_liftM_eraseSilent_le {P : PFunctor.{0, 0}} {α : Type}
         (_ : allowsLeft allows (.inr u) b) => FreeM.costUnder (fun _ => (1 : ℕ∞))
           (allowsLeft allows) (r b)) PUnit.unit trivial le_rfl))
 
-/-- The hypotheses of `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` without `hrounds`, at
-`C : StepClass.{0, 0}`, with its conclusion. -/
-def CompileWithoutRoundsStatement : Prop :=
+/-- The hypotheses of `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` at
+`C : StepClass.{0, 0}`, with `rounds C ρ.nat π` in place of `hrounds`, and its conclusion. -/
+def CompileStatementWith
+    (rounds : ∀ {B : Ground.{0}} (C : StepClass.{0, 0}) [C.HasSize], C.Str ℕ → Price B ℕ∞ → Prop) :
+    Prop :=
   ∀ {B : Ground.{0}} {E : Effect B} (C : StepClass.{0, 0}) [P : C.HasProd] [C.HasSum]
     [C.HasOption] [C.HasSize] [C.IsPolySize] [C.IsDistributive] [DecidableEq E.toPFunctor.A]
     (ρ : LeafRepr C B) (interface : InterfaceBoundary C (E.toPFunctor + PFunctor.y)),
@@ -293,21 +298,22 @@ def CompileWithoutRoundsStatement : Prop :=
       (PFunctor.Lens.id (E.toPFunctor + PFunctor.y)).IsAdmissible C
         (⟨input, out, interface.pos, interface.idx⟩ :
           Boundary C (E.toPFunctor + PFunctor.y) α β) interface.pos interface.idx) →
-    (∀ e : E.E, C.Hom (ρ.ground (E.dom e)) interface.pos
+    (∀ e : E.E, C.Hom (ρ.data (E.dom e)) interface.pos
       fun x => (Sum.inl ⟨e, x⟩ : (E.toPFunctor + PFunctor.y).A)) →
-    (∀ e : E.E, ∃ answer : B.den (E.dom e) × (E.toPFunctor + PFunctor.y).Idx →
-        B.den (E.cod e),
-      C.Hom (P.prod (ρ.ground (E.dom e)) interface.idx) (ρ.ground (E.cod e)) answer ∧
+    (∀ e : E.E, ∃ answer : (E.dom e).den B.den × (E.toPFunctor + PFunctor.y).Idx →
+        (E.cod e).den B.den,
+      C.Hom (P.prod (ρ.data (E.dom e)) interface.idx) (ρ.data (E.cod e)) answer ∧
         ∀ x d, answer (x, ⟨Sum.inl ⟨e, x⟩, d⟩) = d) →
     ∀ (π : Price B ℕ∞) (q : E.toPFunctor.A → ℕ∞)
       (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop),
-    (∀ e : E.E, ∃ c : ℕ, ∀ (x : B.den (E.dom e)) (d : B.den (E.cod e)),
-      allows ⟨e, x⟩ d → (StepClass.HasSize.size (ρ.ground (E.cod e)) d : ℕ∞) ≤ q ⟨e, x⟩ + c) →
+    rounds C ρ.nat π →
+    (∀ e : E.E, ∃ c : ℕ, ∀ (x : (E.dom e).den B.den) (d : (E.cod e).den B.den),
+      allows ⟨e, x⟩ d → (ρ.leafMaxData (E.cod e) d : ℕ∞) ≤ q ⟨e, x⟩ + c) →
     ∀ {gIn gOut : B.G} (t : Tm E [.nat, .base gIn] (.base gOut)), t.FirstOrder →
-    (∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims →
-      C.Hom (ρ.ground g) (ρ.ground h) (B.apply p)) →
-    (∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c) →
+    (∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      C.Hom (ρ.data a) (ρ.data b) (B.apply p)) →
+    (∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c) →
     ∀ {bound : ℕ × B.den gIn → ℕ}, StepClass.IsPolyBounded (P.prod ρ.nat (ρ.ground gIn)) bound →
     (∀ p : ℕ × B.den gIn,
       FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π (counterEnv p.1 p.2)) ≤
@@ -317,6 +323,22 @@ def CompileWithoutRoundsStatement : Prop :=
         Boundary C (E.toPFunctor + PFunctor.y) (ℕ × B.den gIn) (B.den gOut))
       allows Set.univ fun p => t.den (counterEnv p.1 p.2)
 
+/-- At `hrounds`, `CompileStatementWith` is `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le`.
+The example fails if the theorem's hypotheses or conclusion change, and then the statements in this
+file need the same change. -/
+example : CompileStatementWith fun _ _ nat π =>
+    1 ≤ π.step ∨ ∀ n : ℕ, n ≤ StepClass.HasSize.size nat n := by
+  intro B E C _ _ _ _ _ _ _ ρ interface hnat hconst htag hcall hanswer π q allows hrounds hcallOut
+    gIn gOut t ht hprim hprimOut bound hpoly hcost
+  exact Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le (C := C) (ρ := ρ)
+    (interface := interface) (π := π) (q := q) (allows := allows) hnat hconst htag hcall hanswer
+    hrounds hcallOut t ht hprim hprimOut hpoly hcost
+
+/-- The hypotheses of `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` without `hrounds`, at
+`C : StepClass.{0, 0}`, with its conclusion. -/
+def CompileWithoutRoundsStatement : Prop :=
+  CompileStatementWith fun _ _ _ _ => True
+
 /-- **Compilation without a bound on the rounds is false**, at the loop of calls with zero prices
 and charges in the unconstrained class. -/
 theorem not_compileWithoutRoundsStatement : ¬ CompileWithoutRoundsStatement := by
@@ -325,8 +347,11 @@ theorem not_compileWithoutRoundsStatement : ¬ CompileWithoutRoundsStatement := 
     ⟨PUnit.unit, PUnit.unit⟩ isNatRep_nullRepr (fun _ _ _ => trivial)
     (fun _ _ => isAdmissible_unconstrained _ _ _ _) (fun _ => trivial)
     (fun _ => ⟨answerOrArg, trivial, fun _ _ => rfl⟩) freePrice (fun _ => 0) (fun _ _ => True)
-    (fun _ => ⟨0, fun _ _ _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩) callLoop callLoop_firstOrder
-    (fun _ _ => trivial) (fun _ _ => ⟨0, fun _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩)
+    trivial (fun _ => ⟨0, fun _ _ _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩) callLoop
+    callLoop_firstOrder
+    (fun _ _ => trivial)
+    (fun p _ => Ground.BasePrim.elim
+      (fun _ _ _ => ⟨0, fun _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩) p)
     (bound := fun _ => 0) (isPolyBounded_const _ 0)
     (fun p => (costUnder_eval_callLoop_freePrice p.1 p.2).le)
   obtain ⟨c, d, hrounds⟩ := run.rounds_poly
@@ -348,7 +373,7 @@ theorem not_compileWithoutRoundsStatement : ¬ CompileWithoutRoundsStatement := 
 /-- The answer to a call of `e`, read from an answer of the interface with silent steps: the
 answer of a call of `e` itself, and nothing otherwise. -/
 def answerOf {B : Ground.{0}} {E : Effect B} [DecidableEq E.E] (e : E.E) :
-    (E.toPFunctor + PFunctor.y).Idx → Option (B.den (E.cod e))
+    (E.toPFunctor + PFunctor.y).Idx → Option ((E.cod e).den B.den)
   | ⟨.inl ⟨e', _⟩, answer⟩ => if h : e' = e then some (h ▸ answer) else none
   | ⟨.inr _, _⟩ => none
 
@@ -367,22 +392,22 @@ def TickedCompileStatement : Prop :=
       (PFunctor.Lens.id (E.toPFunctor + PFunctor.y)).IsAdmissible C
         (⟨input, out, interface.pos, interface.idx⟩ :
           Boundary C (E.toPFunctor + PFunctor.y) α β) interface.pos interface.idx) →
-    (∀ e : E.E, C.Hom (ρ.ground (E.dom e)) interface.pos
+    (∀ e : E.E, C.Hom (ρ.data (E.dom e)) interface.pos
       fun x => (Sum.inl ⟨e, x⟩ : (E.toPFunctor + PFunctor.y).A)) →
-    (∀ e : E.E, ∃ answer : B.den (E.dom e) × (E.toPFunctor + PFunctor.y).Idx →
-        B.den (E.cod e),
-      C.Hom (P.prod (ρ.ground (E.dom e)) interface.idx) (ρ.ground (E.cod e)) answer ∧
+    (∀ e : E.E, ∃ answer : (E.dom e).den B.den × (E.toPFunctor + PFunctor.y).Idx →
+        (E.cod e).den B.den,
+      C.Hom (P.prod (ρ.data (E.dom e)) interface.idx) (ρ.data (E.cod e)) answer ∧
         ∀ x d, answer (x, ⟨Sum.inl ⟨e, x⟩, d⟩) = d) →
-    (∀ e : E.E, C.Hom interface.idx (O.option (ρ.ground (E.cod e))) (answerOf e)) →
+    (∀ e : E.E, C.Hom interface.idx (O.option (ρ.data (E.cod e))) (answerOf e)) →
     ∀ (π : Price B ℕ∞) (q : E.toPFunctor.A → ℕ∞)
       (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop),
-    (∀ e : E.E, ∃ c : ℕ, ∀ (x : B.den (E.dom e)) (d : B.den (E.cod e)),
-      allows ⟨e, x⟩ d → (StepClass.HasSize.size (ρ.ground (E.cod e)) d : ℕ∞) ≤ q ⟨e, x⟩ + c) →
+    (∀ e : E.E, ∃ c : ℕ, ∀ (x : (E.dom e).den B.den) (d : (E.cod e).den B.den),
+      allows ⟨e, x⟩ d → (ρ.leafMaxData (E.cod e) d : ℕ∞) ≤ q ⟨e, x⟩ + c) →
     ∀ {gIn gOut : B.G} (t : Tm E [.nat, .base gIn] (.base gOut)), t.FirstOrder →
-    (∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims →
-      C.Hom (ρ.ground g) (ρ.ground h) (B.apply p)) →
-    (∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c) →
+    (∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      C.Hom (ρ.data a) (ρ.data b) (B.apply p)) →
+    (∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c) →
     ∀ {bound : ℕ × B.den gIn → ℕ}, StepClass.IsPolyBounded (P.prod ρ.nat (ρ.ground gIn)) bound →
     (∀ p : ℕ × B.den gIn,
       FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π (counterEnv p.1 p.2)) ≤
@@ -410,7 +435,8 @@ theorem not_tickedCompileStatement : ¬ TickedCompileStatement := by
     isNatRep_nullRepr (fun _ _ _ => trivial) (fun _ _ => isAdmissible_unconstrained _ _ _ _)
     (fun e => e.elim) (fun e => e.elim) (fun e => e.elim) freePrice (fun _ => 0) (fun _ _ => True)
     (fun e => e.elim) loop loop_firstOrder (fun _ _ => trivial)
-    (fun _ _ => ⟨0, fun _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩) (bound := fun _ => 0)
+    (fun p _ => Ground.BasePrim.elim
+      (fun _ _ _ => ⟨0, fun _ => show ((0 : ℕ) : ℕ∞) ≤ 0 + 0 by simp⟩) p) (bound := fun _ => 0)
     (isPolyBounded_const _ 0)
     (fun p => (costUnder_eval_loop_freePrice _ _ p.1 p.2).le)
 

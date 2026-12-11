@@ -6,7 +6,7 @@ vocabulary = "docs/development/writing-vocabulary.md"
 excluded_prefixes = [".lake/", "scripts/PolyFunAxiomSweepTestFixtures/", "Examples/Parliament/Fixtures/"]
 
 # Generated umbrella modules contain only imports.
-excluded_files = ["PolyFun.lean", "ToCslib.lean", "ComplexityBackends.lean", "Examples/Parliament.lean"]
+excluded_files = ["PolyFun.lean", "ToCslib.lean", "Examples/Parliament.lean"]
 
 # History words count in the library reference text: the documentation and the Lean sources.
 history_scope = '^docs/|\.lean$'

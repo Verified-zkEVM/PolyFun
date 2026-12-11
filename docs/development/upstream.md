@@ -67,8 +67,7 @@ The implementation and its cardinality theorem use only Mathlib.
   retain, with Mathlib's bundled-morphism pattern otherwise (`@[simps]` application lemmas, `@[ext]`,
   `coe_injective`); reconsider if `DFunLike` gains a coercion that is not indexed by its domain.
 - **Co-import:** neither PolyFun nor `ToCslib` redeclares a CSLib name, so
-  `import Cslib` elaborates together with `import PolyFun`, `import ToCslib`
-  and `import ComplexityBackends`. The ordinary-import canary
+  `import Cslib` elaborates together with `import PolyFun` and `import ToCslib`. The ordinary-import canary
   [`CslibCoImport.lean`](../../PolyFunTest/ModuleAPI/CslibCoImport.lean)
   imports each owning CSLib module together with the PolyFun and `ToCslib`
   modules that build on it, so a redeclared name fails the test build without
@@ -115,10 +114,11 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
-- **Complexity:** `ComplexityBackends/` holds machine-relative theory and the
-  adapters that certify PolyFun step maps with it, one subdirectory per
-  backend. Generic PolyFun does not acquire a concrete complexity backend
-  transitively through its umbrella.
+- **Complexity:** CSLib has no probabilistic machine, so the step class of multi-tape polynomial time
+  and the adequacy theorems are in the nested `PolyFunFrontier` package, over cslib-frontier. A module
+  moves into `PolyFun/` once CSLib has what it uses.
+  `ToCslib/Computability/Machines/Turing/SingleTape/Deterministic.lean` stages the uniqueness of the
+  output of CSLib's single-tape machines.
 - **Module APIs:** ordinary-import consumers should use named equations.
   Downstream `import all` is not a substitute for a missing public API.
 
