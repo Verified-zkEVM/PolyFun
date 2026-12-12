@@ -6,8 +6,8 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.Control.Monad.Measure
-public import PolyFun.Control.Monad.Algebra
+public import PolyFun.Control.Monad.Algebra.WP
+public import PolyFun.Control.Monad.Measure.Event
 
 /-!
 # The expectation algebra of a measure semantics
@@ -19,7 +19,9 @@ measure semantics. For a lawful monad, `MAlgOrdered.toWPMonad`, defined in
 interpretation. For a measurable postcondition, the precondition equals its expectation
 (`ExpectationWP.algebra_μ_bind_pure`). Failure contributes zero, and the expectation is not
 normalised by the success mass. The construction needs neither losslessness nor discrete
-outputs.
+outputs. In particular, the mass of a measurable event is the precondition of its indicator
+(`ExpectationWP.evalDist_apply_eq_wp`), and `prEvent mx` is the precondition of the indicator of
+`{True}` (`ExpectationWP.prEvent_eq_wp`).
 
 The carrier of an ordered monad algebra lies in the universe of the values of the monad, so
 `ExpectationWP.algebra` applies to monads on `Type`. `ExpectationWP.algebraULift m` is the same
@@ -38,11 +40,17 @@ integration spec (`ExpectationWP.algebra_freeM`, in `PolyFun.PFunctor.Free.Measu
 
 * `ExpectationWP.algebra_μ_bind_pure`: the algebra sends `mx >>= fun a => pure (post a)` to the
   integral of a measurable `post` under the output measure of `mx`.
+* `ExpectationWP.wp_eq_lintegral_evalDist`: the weakest precondition of a measurable postcondition
+  is its integral under the output measure.
+* `ExpectationWP.evalDist_apply_eq_wp`: the mass of a measurable event is the weakest precondition
+  of its indicator.
+* `ExpectationWP.prEvent_eq_wp`: an event probability is the weakest precondition of the indicator
+  of `{True}`.
 -/
 
 public section
 
-open MeasureTheory
+open MeasureTheory Std.WP
 open scoped ENNReal
 
 universe u v
@@ -82,6 +90,38 @@ theorem algebra_μ_bind_pure {α : Type} [MeasurableSpace α] (mx : m α) {post 
     simpa only [evalDist_pure, Function.comp_def] using Measure.measurable_dirac.comp hpost
   rw [algebra_μ, lintegral_evalDist_bind mx _ hf (g := fun y => y) measurable_id]
   simp
+
+/-- In the expectation reading of a lawful measure semantics, the weakest precondition of a
+measurable postcondition is its integral against the successful-output measure. -/
+theorem wp_eq_lintegral_evalDist [LawfulMonad m] {α : Type} [MeasurableSpace α] (mx : m α)
+    {post : α → ℝ≥0∞} (hpost : Measurable post) (epost : EStack⟨⟩) :
+    letI := algebra m
+    letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+    wp mx post epost = ∫⁻ a, post a ∂evalDist mx := by
+  let := algebra m
+  rw [MAlgOrdered.toWPMonad_wp, algebra_μ_bind_pure mx hpost]
+
+/-- **The mass of an event is a weakest precondition.** In the expectation reading of a lawful
+measure semantics, the mass that the successful-output measure of `mx` puts on a measurable set is
+the weakest precondition of the indicator of the set. -/
+theorem evalDist_apply_eq_wp [LawfulMonad m] {α : Type} [MeasurableSpace α] (mx : m α)
+    {s : Set α} (hs : MeasurableSet s) (epost : EStack⟨⟩) :
+    evalDist mx s =
+      letI := algebra m
+      letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+      wp mx (s.indicator 1) epost := by
+  rw [wp_eq_lintegral_evalDist mx (measurable_one.indicator hs), lintegral_indicator_one hs]
+
+/-- **An event probability is a weakest precondition.** In the expectation reading of a lawful
+measure semantics, the probability that `mx` returns a true proposition is the weakest
+precondition of the indicator of `{True}`: `evalDist_apply_eq_wp` at the event `{True}`. -/
+theorem prEvent_eq_wp [LawfulMonad m] (mx : m Prop) (epost : EStack⟨⟩) :
+    prEvent mx =
+      letI := algebra m
+      letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+      wp mx (Set.indicator {True} 1) epost := by
+  rw [prEvent_def]
+  exact evalDist_apply_eq_wp mx (measurableSet_singleton True) epost
 
 end Algebra
 

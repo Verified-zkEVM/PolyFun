@@ -59,7 +59,8 @@ open scoped ENNReal
 universe u v
 
 /-- The probability that a computation returns a true proposition: the mass its successful-output
-measure puts on `True`. -/
+measure puts on `True`. For a lawful monad with a lawful semantics it is the weakest precondition of
+the indicator of `{True}` in the expectation reading (`ExpectationWP.prEvent_eq_wp`). -/
 noncomputable def prEvent {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
     ℝ≥0∞ :=
   evalDist mx {True}

@@ -51,6 +51,9 @@ measure semantics.
   precondition of a measurable postcondition is its integral.
 * `PFunctor.FreeM.Expectation.le_lintegral_evalDist_of_triple`: for discrete answers and a
   measurable postcondition, a triple bounds the integral from below.
+* `PFunctor.FreeM.Expectation.evalDist_apply_eq_wp` and `PFunctor.FreeM.Expectation.prEvent_eq_wp`:
+  over discrete answers, the mass of a measurable event and the probability of a returned
+  proposition are weakest preconditions of indicators.
 * `ExpectationWP.toWPMonad_algebra_freeM`: over discrete answers, the interpretation of the
   expectation algebra of the measure semantics is the expectation reading.
 
@@ -257,6 +260,21 @@ theorem le_lintegral_evalDist_of_triple [∀ a, DiscreteMeasurableSpace (P.B a)]
     pre ≤ ∫⁻ r, post r ∂evalDist x := by
   rw [← wp_eq_lintegral_evalDist x hpost epost]
   exact h.le_wp
+
+/-- Over discrete answers, the mass that the output measure puts on a measurable set is the weakest
+precondition of the indicator of the set. -/
+theorem evalDist_apply_eq_wp [∀ a, DiscreteMeasurableSpace (P.B a)] [MeasurableSpace α]
+    (x : FreeM P α) {s : Set α} (hs : MeasurableSet s) (epost : EStack⟨⟩) :
+    evalDist x s = wp x (s.indicator 1) epost := by
+  rw [wp_eq_lintegral_evalDist x (measurable_one.indicator hs), lintegral_indicator_one hs]
+
+/-- Over discrete answers, the probability that a program returns a true proposition is the weakest
+precondition of the indicator of `{True}`. Since this is a `wp` of the scoped reading, `vcgen`
+steps it with the rules of the scope. -/
+theorem prEvent_eq_wp [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P Prop)
+    (epost : EStack⟨⟩) : prEvent x = wp x (Set.indicator {True} 1) epost := by
+  rw [prEvent_def]
+  exact evalDist_apply_eq_wp x (measurableSet_singleton True) epost
 
 /-! `open scoped PFunctor.FreeM.Expectation.Pointwise` registers the pointwise rules. With them
 `vcgen` descends through every call, with one condition per answer, at the cost of the averaging

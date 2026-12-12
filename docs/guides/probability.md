@@ -305,7 +305,15 @@ relates kernel comparison to function factorization for deterministic experiment
   [`Monad/Measure/EvalDistEq`](../../PolyFun/Control/Monad/Measure/EvalDistEq.lean)).
   `prEvent mx` is the mass that `mx : m Prop` puts on `True`, so an event `p` of `mx : m α` has
   probability `prEvent (p <$> mx)`. The measure modules define no event notation, and state the
-  event laws in this form. `prFail mx` is the probability of failure or divergence: the defect of
+  event laws in this form. For a lawful monad with a lawful semantics, the mass of a measurable
+  event is the weakest precondition of its indicator in the expectation reading,
+  `MAlgOrdered.toWPMonad` over `ExpectationWP.algebra m` (`ExpectationWP.evalDist_apply_eq_wp`), and
+  `prEvent mx` is the weakest precondition of the indicator of `{True}`
+  (`ExpectationWP.prEvent_eq_wp`). No `vcgen` rules are registered for that reading. For free
+  programs over discrete answers, `PFunctor.FreeM.Expectation.prEvent_eq_wp` states the same
+  equation in the scoped reading of `PFunctor.FreeM.Expectation`, which `vcgen` steps with the
+  rules of the scope.
+  `prFail mx` is the probability of failure or divergence: the defect of
   the output measure with the outputs erased to `PUnit`, so it needs no measurable structure and is
   defined at every universe. Under lawful semantics it is the defect in every measurable structure
   (`prFail_eq_defect`), and a lossless semantics never fails (`prFail_eq_zero_of_lossless`). A bind
