@@ -6,8 +6,8 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.Control.Monad.Measure
-public import PolyFun.Control.Monad.Algebra
+public import PolyFun.Control.Monad.Algebra.WP
+public import PolyFun.Control.Monad.Measure.Event
 
 /-!
 # The expectation algebra of a measure semantics
@@ -19,7 +19,9 @@ measure semantics. For a lawful monad, `MAlgOrdered.toWPMonad`, defined in
 interpretation. For a measurable postcondition, the precondition equals its expectation
 (`ExpectationWP.algebra_μ_bind_pure`). Failure contributes zero, and the expectation is not
 normalised by the success mass. The construction needs neither losslessness nor discrete
-outputs.
+outputs. The precondition of the indicator `propInd` is the probability of the event
+(`ExpectationWP.prEvent_eq_wp`), so core's `vcgen` steps an event probability once it is rewritten
+to that form.
 
 The carrier of an ordered monad algebra lies in the universe of the values of the monad, so
 `ExpectationWP.algebra` applies to monads on `Type`. `ExpectationWP.algebraULift m` is the same
@@ -38,6 +40,8 @@ integration spec (`ExpectationWP.algebra_freeM`, in `PolyFun.PFunctor.Free.Measu
 
 * `ExpectationWP.algebra_μ_bind_pure`: the algebra sends `mx >>= fun a => pure (post a)` to the
   integral of a measurable `post` under the output measure of `mx`.
+* `ExpectationWP.prEvent_eq_wp`: an event probability is the weakest precondition of the
+  indicator.
 -/
 
 public section
@@ -82,6 +86,19 @@ theorem algebra_μ_bind_pure {α : Type} [MeasurableSpace α] (mx : m α) {post 
     simpa only [evalDist_pure, Function.comp_def] using Measure.measurable_dirac.comp hpost
   rw [algebra_μ, lintegral_evalDist_bind mx _ hf (g := fun y => y) measurable_id]
   simp
+
+/-- **An event probability is a weakest precondition.** In the expectation reading of a lawful
+measure semantics, the probability that `mx` returns a true proposition is the weakest
+precondition of the indicator `propInd`. -/
+theorem prEvent_eq_wp [LawfulMonad m] (mx : m Prop) :
+    prEvent mx =
+      letI := algebra m
+      letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+      Std.WP.wp mx (fun P => propInd P) Lean.Order.bot := by
+  let := algebra m
+  rw [MAlgOrdered.toWPMonad_wp, algebra_μ_bind_pure mx Measurable.of_discrete, prEvent_def]
+  simp only [propInd_eq_indicator]
+  exact (lintegral_indicator_one (measurableSet_singleton True)).symm
 
 end Algebra
 

@@ -669,9 +669,12 @@ Under `PFunctor.AnswerMeasure`, the integral of a postcondition against the outp
 upper-bound triple bounds the integral (`UpperExpectation.lintegral_evalDist_le_of_triple`). Over
 discrete answers, the weakest precondition of a measurable postcondition is the integral
 (`Expectation.wp_eq_lintegral_evalDist`), and the expectation reading is the interpretation of the
-expectation algebra of the measure semantics (`ExpectationWP.toWPMonad_algebra_freeM`).
-`PolyFunTest/Do/Expectation.lean` checks the rules, pins the condition at which `vcgen` stops, and
-bounds an event's probability from above through the dual reading.
+expectation algebra of the measure semantics (`ExpectationWP.toWPMonad_algebra_freeM`). An event
+probability is the weakest precondition of the indicator `propInd` under that interpretation
+(`ExpectationWP.prEvent_eq_wp`), so the two rewrites turn a bound on `prEvent` into a goal that
+`vcgen` steps.
+`PolyFunTest/Do/Expectation.lean` checks the rules, pins the condition at which `vcgen` stops,
+steps an event's probability, and bounds one from above through the dual reading.
 
 ### Expectations through stateful handlers
 

@@ -22,6 +22,8 @@ apply to it:
 * after a call followed by more program, `vcgen` stops at the integral of the call: the remaining
   condition is pinned with `guard_target` on two flips of a fair coin, and the exact `wp` equations
   finish it;
+* an event probability is a `wp` of this reading (`ExpectationWP.prEvent_eq_wp`, with
+  `ExpectationWP.toWPMonad_algebra_freeM` naming the scoped instance), so `vcgen` steps it;
 * with the pointwise rules `Spec.lift_expectation_iInf` and `Spec.liftBind_expectation_iInf`,
   registered by `open scoped PFunctor.FreeM.Expectation.Pointwise`, `vcgen` descends through every
   call;
@@ -133,6 +135,21 @@ example : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄ := by
     Expectation.wp_lift (P := Coin)]
   rw [lintegral_fair, lintegral_fair, lintegral_fair]
   simp [ind]
+
+/- **An event is a weakest precondition.** `ExpectationWP.prEvent_eq_wp` states the probability
+that both flips come up `true` as the `wp` of the indicator, and
+`ExpectationWP.toWPMonad_algebra_freeM` names the scoped reading. `vcgen` then steps the event as it
+steps the triple above. Before the second rewrite `vcgen` has no rule for the call, since the rules
+of this scope are registered for the scoped instance. -/
+example : 2⁻¹ * 2⁻¹ ≤ prEvent ((fun b => b = true) <$> bothTrue) := by
+  rw [ExpectationWP.prEvent_eq_wp, ← Lean.Order.rel_eq_le]
+  fail_if_success vcgen [bothTrue]
+  rw [ExpectationWP.toWPMonad_algebra_freeM (P := Coin)]
+  vcgen [bothTrue]
+  simp only [binderNameHint, Lean.Order.rel_eq_le, ExactWPMonad.wp_bind, ExactWPMonad.wp_pure,
+    Expectation.wp_lift (P := Coin)]
+  rw [lintegral_fair, lintegral_fair, lintegral_fair]
+  simp [propInd]
 
 /-- Over discrete answers, the lower-bound triple bounds the event's probability from below. -/
 example (h : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄) : 2⁻¹ * 2⁻¹ ≤ ∫⁻ r, ind r ∂evalDist bothTrue :=
