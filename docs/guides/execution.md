@@ -280,3 +280,20 @@ not promised.
 typed completions. It does not ask the handler for either selected answer. **Both suffixes
 still execute their effects independently**: this is not rollback or automatic state
 isolation, so speculative callers should fork over a read-only interface.
+
+### Stopping a run at a rule
+
+A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
+read the whole prefix and the residual program. `FreeM.takeUntil program stop` runs the program to
+the first prefix at which the rule holds, or to its end, and returns that cursor.
+`Path.cut program stop path` is the same point on a complete path, with the rest of the path.
+The two agree: running to the end and cutting the path is running to the stopping point and then
+running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping
+point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerunning what is left
+after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
+run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
+one operation. A rule decides from the prefix alone. `FreeM.runUntil` is a different operation: it
+runs a program through a handler that may decline a call, with the handler's state
+([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in
+[stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), and
+[closed examples](../../PolyFunTest/PFunctor/FreeCursorStoppingExamples.lean) evaluate them.
