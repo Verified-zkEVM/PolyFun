@@ -31,6 +31,7 @@ proofs, examples, import boundaries, or validation infrastructure.
 | Kernel-check bypasses | No tracked `.lean` file sets `debug.skipKernelTC` (other than to `false`) or calls `addDeclWithoutChecking`, `addDeclCore` or `lean_add_decl`, outside comments; `PolyFunTest/Logic/KernelRfl.lean` is the one allowed file |
 | Generated imports | Generated umbrellas match the tracked source tree |
 | Documentation | Checker regressions, agent symlink, local paths and heading anchors, module docstrings, README excerpt synchronization |
+| Comment fences | Fixture matrix, then a zero-baseline scan of every tracked and untracked-not-ignored `.lean` source: no block comment that begins its line may be followed by a declaration on the line where it ends |
 | `--lint` | Batteries environment linters and Mathlib text-style checks over production and example libraries plus the executable entry point |
 | `--test` | `PolyFunTest` with warnings and printed output fatal (`--wfail --iofail`), `lake test`, native CLI/filesystem tests, and both separate consumers |
 | `--axioms` | Axiom-sweep fixture matrix and zero-debt check over production, tutorial, case-study, and executable module roots, and over the import machinery's fixture modules, whose declarations an importer adds |

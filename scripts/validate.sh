@@ -21,6 +21,7 @@ Default checks:
   - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/check-imports.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
+  - uv run --no-project --python 3.12 python ./scripts/check-comment-fences.py
 
 Optional checks:
   --lint    Run environment and text-style linters over production, tutorials, and case studies
@@ -74,6 +75,11 @@ echo ""
 echo "# Checking docs integrity"
 uv run --no-project --python 3.12 python ./scripts/test-docs-integrity.py
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
+
+echo ""
+echo "# Checking comment fences"
+./scripts/test-comment-fences.sh
+uv run --no-project --python 3.12 python ./scripts/check-comment-fences.py
 
 if (( run_lint )); then
   echo ""
