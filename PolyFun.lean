@@ -348,6 +348,7 @@ public import PolyFun.PFunctor.Display.Handler.Sigma
 public import PolyFun.PFunctor.Display.Indexed
 public import PolyFun.PFunctor.Display.Lens
 public import PolyFun.PFunctor.Display.M
+public import PolyFun.PFunctor.Display.Marks
 public import PolyFun.PFunctor.Display.Parallel
 public import PolyFun.PFunctor.Display.Parallel.Free
 public import PolyFun.PFunctor.Display.Parallel.Lens
