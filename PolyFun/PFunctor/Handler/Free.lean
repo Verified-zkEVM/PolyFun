@@ -36,6 +36,7 @@ it pulls the handler back along the lens (`comp_ofLens`).
 
 ## Main statements
 
+* `PFunctor.FreeM.liftM_id`: running a program through the identity free handler returns it.
 * `PFunctor.Handler.liftM_comp`: running a program through a composite runs it through each
   handler in turn.
 * `PFunctor.Handler.comp_assoc`: composition is associative for a lawful target monad.
@@ -157,6 +158,12 @@ theorem comp_id {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.
     second.comp (id P) = second := by
   ext a
   exact FreeM.liftM_lift second a
+
+/-- Running a program through the identity free handler returns the program. -/
+@[simp]
+theorem _root_.PFunctor.FreeM.liftM_id {P : PFunctor.{uA, u}} {α : Type u} (x : FreeM P α) :
+    x.liftM (id P) = x :=
+  FreeM.liftM_lift_eq_self x
 
 /-- Running a program through a composite handler runs it through `first`, then
 runs the resulting free program through `second`. -/

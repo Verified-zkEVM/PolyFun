@@ -161,8 +161,8 @@ example (Φ : OpSpec coinP Prop) (x : FreeM coinP Bool) (post : Bool → ULift.{
 /-! ## Interpretations that are not folds
 
 `acceptAll` gives every program the weakest precondition `True`. It satisfies core's soundness
-laws and is not exact. The first example fails if the lower bound `wpFold_ofHandler_id_le_wp` is
-read as an equation, and the second if the classification holds without exactness. -/
+laws and is not exact. For it the lower bound `wpFold_ofHandler_id_le_wp` is strict, and its
+weakest preconditions are the fold of no spec, so the classification needs exactness. -/
 
 section NotAFold
 
@@ -200,9 +200,9 @@ example :
     h ((acceptAllWP_wp (pure true : FreeM coinP Bool) (fun _ => False) Lean.Order.bot).mpr trivial)
 
 /-- `acceptAll` is the fold of no spec. -/
-example : ¬ ∃ Φ : OpSpec coinP Prop, Φ.Monotone ∧
+example : ¬ ∃ Φ : OpSpec coinP Prop,
     ∀ {α : Type} (x : FreeM coinP α) (post : α → Prop) (epost : EStack⟨⟩),
-      wp x post epost = wpFold Φ x post := fun ⟨Φ, _, h⟩ =>
+      wp x post epost = wpFold Φ x post := fun ⟨Φ, h⟩ =>
   haveI := exactWPMonad_of_wp_eq_wpFold Φ h
   (ExactWPMonad.wp_pure (m := FreeM coinP) true (fun _ => False) Lean.Order.bot).mp
     ((acceptAllWP_wp (pure true : FreeM coinP Bool) (fun _ => False) Lean.Order.bot).mpr trivial)

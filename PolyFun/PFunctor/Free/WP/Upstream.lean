@@ -42,7 +42,7 @@ In terms of specs: an interpretation specifies each call by the weakest precondi
 `FreeM.lift a`, the spec `OpSpec.ofHandler (Handler.id P)`. The fold of that spec is a lower bound
 for any interpretation (`FreeM.wpFold_ofHandler_id_le_wp`), with equality exactly for the exact
 ones (`FreeM.exactWPMonad_iff_wp_eq_wpFold_ofHandler_id`). The exact interpretations are therefore
-the folds of monotone specs, each the fold of exactly one
+the folds of specs, each the fold of exactly one, which is monotone
 (`FreeM.exactWPMonad_iff_existsUnique_wpFold`).
 
 `wpFold_le_wp_liftM` is the soundness of per-operation specs against a handler stated over any
@@ -84,15 +84,19 @@ random oracle that replays the answers in its cache is an example.
   exact, the fold equals the interpreted weakest precondition.
 * `PFunctor.FreeM.allOutputs_liftM_of_wpFold`: if the handler validates the spec and the fold
   holds, every output of the interpreted program satisfies the postcondition.
-* `PFunctor.FreeM.wpFold_ofHandler_eq_wp_liftM`: over an exact interpretation of the target, the
-  fold of a handler's spec is the weakest precondition of the interpreted program.
+* `PFunctor.FreeM.wpFold_ofHandler_le_wp_liftM`, `PFunctor.FreeM.wpFold_ofHandler_eq_wp_liftM`:
+  the fold of a handler's spec is a lower bound for the weakest precondition of the interpreted
+  program, and equals it over an exact interpretation of the target.
 * `PFunctor.FreeM.wpFold_ofHandler_id_le_wp`: the fold of an interpretation's own spec is a lower
   bound for it.
 * `PFunctor.FreeM.exactWPMonad_iff_wp_eq_wpFold_ofHandler_id`: the bound is an equation exactly
   when the interpretation is exact.
-* `PFunctor.FreeM.exactWPMonad_iff_existsUnique_wpFold`, `PFunctor.OpSpec.ofHandler_id_toWPMonad`:
-  the exact interpretations are the folds of monotone specs, each the fold of exactly one, and
-  every monotone spec is the spec of its own interpretation.
+* `PFunctor.FreeM.exactWPMonad_iff_existsUnique_wpFold`: the exact interpretations are the folds of
+  specs, each the fold of exactly one. That spec is the interpretation's own
+  (`PFunctor.OpSpec.eq_ofHandler_id_of_wp_eq_wpFold`), and it is monotone
+  (`PFunctor.OpSpec.monotone_of_wp_eq_wpFold`).
+* `PFunctor.OpSpec.ofHandler_id_toWPMonad`: a monotone spec with assertions in the universe of the
+  answers is the spec of its own interpretation.
 * `PFunctor.FreeM.wp_run_liftM_eq_wpFold`: over an exact interpretation of `m`, the weakest
   precondition of a program run from a state through a handler into `StateT σ m` is the fold of the
   handler's spec, at that state.
@@ -145,13 +149,22 @@ theorem toWPMonad_wp (Φ : OpSpec P l) (hΦ : Φ.Monotone) {α : Type v} (x : Fr
     ((Φ.toWPMonad hΦ).toWP α).wp x post epost = FreeM.wpFold Φ x post :=
   toWP_wp Φ hΦ x post epost
 
-/-- The syntactic interpretation is exact: the fold distributes over `pure` and `bind`. -/
+/-- An interpretation of free programs whose weakest preconditions are the fold of a spec is
+exact: the fold distributes over `pure` and `bind`. The values of the programs and the assertions
+may lie in any universes. -/
+theorem _root_.PFunctor.FreeM.exactWPMonad_of_wp_eq_wpFold {l : Type z} [CompleteLattice l]
+    [WPMonad (FreeM.{v, uA, uB} P) l EStack⟨⟩] (Φ : OpSpec P l)
+    (h : ∀ {α : Type v} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
+      wp x post epost = FreeM.wpFold Φ x post) :
+    ExactWPMonad (FreeM P) l EStack⟨⟩ :=
+  ExactWPMonad.of_eq (fun a post epost => by rw [h, FreeM.wpFold_pure])
+    fun x f post epost => by simp only [h, FreeM.wpFold_bind]
+
+/-- The syntactic interpretation is exact. -/
 instance instExactWPMonadToWPMonad (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
     @ExactWPMonad (FreeM P) l EStack⟨⟩ _ _ _ (Φ.toWPMonad hΦ) :=
   letI := Φ.toWPMonad hΦ
-  ExactWPMonad.of_eq
-    (fun a post epost => by rw [toWPMonad_wp, FreeM.wpFold_pure])
-    (fun x f post epost => by simp only [toWPMonad_wp]; exact FreeM.wpFold_bind Φ x f post)
+  FreeM.exactWPMonad_of_wp_eq_wpFold Φ (toWPMonad_wp Φ hΦ)
 
 /-- The interpretation of a spec is the interpretation of the ordered algebra it induces. -/
 theorem toWPMonad_toMAlgOrdered (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
@@ -288,6 +301,13 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
       _ ≤ wp (s a >>= fun b => (r b).liftM s) post Lean.Order.bot :=
           WPMonad.wp_wp_le_wp_bind (s a) _ post Lean.Order.bot
 
+/-- **The fold of a handler's spec is a lower bound** for the weakest precondition of the
+interpreted program, over any core `WPMonad` of the target. Over an exact one it is an equation
+(`wpFold_ofHandler_eq_wp_liftM`). -/
+theorem wpFold_ofHandler_le_wp_liftM (s : Handler n P) (x : FreeM P α) (post : α → l) :
+    wpFold (OpSpec.ofHandler s) x post ≤ wp (x.liftM s) post Lean.Order.bot :=
+  wpFold_le_wp_liftM s (fun _ _ => le_rfl) x post
+
 /-- **Exact per-operation specs give the semantic wp exactly**, over an exact core
 interpretation of the target. -/
 theorem wpFold_eq_wp_liftM [ExactWPMonad n l EStack⟨⟩] {Φ : OpSpec P l} (s : Handler n P)
@@ -317,9 +337,14 @@ An interpretation of free programs specifies a call by the weakest precondition 
 that makes it. This is the spec of the identity handler, `OpSpec.ofHandler (Handler.id P)`. Its
 fold is a lower bound for the interpretation (`wpFold_ofHandler_id_le_wp`), and the bound is an
 equation exactly when the interpretation is exact (`exactWPMonad_iff_wp_eq_wpFold_ofHandler_id`).
-A monotone spec is the spec of its own interpretation (`OpSpec.ofHandler_id_toWPMonad`). So the
-exact interpretations are the folds of monotone specs, each the fold of exactly one
-(`exactWPMonad_iff_existsUnique_wpFold`).
+If the weakest preconditions of an interpretation are the fold of any spec, the spec is this one
+(`OpSpec.eq_ofHandler_id_of_wp_eq_wpFold`), and it is monotone. So the exact interpretations are
+the folds of specs, each the fold of exactly one (`exactWPMonad_iff_existsUnique_wpFold`).
+
+The spec of an interpretation reads the call `FreeM.lift a`, whose value is an answer. These
+statements are therefore about programs with values in the universe of the answers. The assertions
+may lie in any universe, except in `OpSpec.ofHandler_id_toWPMonad`: `OpSpec.toWPMonad` interprets
+programs with values in the universe of its assertions.
 
 The statements compare weakest preconditions. They do not compare `WPMonad` structures: core's
 `WP` stores its transformer a second time in the field `wpTrans`, so two structures with the same
@@ -333,25 +358,16 @@ variable {l : Type v} [CompleteLattice l] [WPMonad (FreeM P) l EStack⟨⟩] {α
 
 /-- **The fold of an interpretation's own spec is a lower bound for it.** The spec reads a call
 by the weakest precondition of `FreeM.lift a`. The bound uses only the inequational laws of a core
-`WPMonad`. -/
+`WPMonad`: it is `wpFold_ofHandler_le_wp_liftM` at the identity handler. -/
 theorem wpFold_ofHandler_id_le_wp (x : FreeM P α) (post : α → l) :
     wpFold (OpSpec.ofHandler (Handler.id P)) x post ≤ wp x post Lean.Order.bot :=
-  (wpFold_le_wp_liftM (Handler.id P) (fun _ _ => le_rfl) x post).trans_eq <| by
-    rw [show x.liftM (Handler.id P) = x from FreeM.liftM_lift_eq_self x]
+  (wpFold_ofHandler_le_wp_liftM (l := l) (Handler.id P) x post).trans_eq <| by rw [liftM_id]
 
 /-- An exact interpretation is the fold of its own spec. -/
 theorem wp_eq_wpFold_ofHandler_id [ExactWPMonad (FreeM P) l EStack⟨⟩] (x : FreeM P α)
     (post : α → l) (epost : EStack⟨⟩) :
     wp x post epost = wpFold (OpSpec.ofHandler (Handler.id P)) x post := by
-  rw [wpFold_ofHandler_eq_wp_liftM, show x.liftM (Handler.id P) = x from FreeM.liftM_lift_eq_self x]
-
-/-- An interpretation whose weakest preconditions are the fold of a spec is exact. -/
-theorem exactWPMonad_of_wp_eq_wpFold (Φ : OpSpec P l)
-    (h : ∀ {α : Type uB} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
-      wp x post epost = wpFold Φ x post) :
-    ExactWPMonad (FreeM P) l EStack⟨⟩ :=
-  ExactWPMonad.of_eq (fun a post epost => by rw [h, wpFold_pure])
-    fun x f post epost => by simp only [h, wpFold_bind]
+  rw [wpFold_ofHandler_eq_wp_liftM, liftM_id]
 
 /-- **Exactness is equality with the fold.** An interpretation of free programs is exact exactly
 when its weakest preconditions equal the fold of its own spec, which bounds them from below
@@ -363,24 +379,40 @@ theorem exactWPMonad_iff_wp_eq_wpFold_ofHandler_id :
   ⟨fun _ _ x post epost => wp_eq_wpFold_ofHandler_id x post epost,
     exactWPMonad_of_wp_eq_wpFold _⟩
 
+/-- **The spec of a fold is determined.** If the weakest preconditions of an interpretation are the
+fold of a spec, the spec reads a call by the weakest precondition of `FreeM.lift a`. -/
+theorem _root_.PFunctor.OpSpec.eq_ofHandler_id_of_wp_eq_wpFold {Φ : OpSpec P l}
+    (h : ∀ {α : Type uB} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
+      wp x post epost = wpFold Φ x post) :
+    Φ = OpSpec.ofHandler (Handler.id P) := by
+  funext a k
+  rw [OpSpec.ofHandler_apply, Handler.id_apply, h, wpFold_lift]
+
+/-- A spec whose fold gives the weakest preconditions of an interpretation is monotone. -/
+theorem _root_.PFunctor.OpSpec.monotone_of_wp_eq_wpFold {Φ : OpSpec P l}
+    (h : ∀ {α : Type uB} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
+      wp x post epost = wpFold Φ x post) :
+    Φ.Monotone := by
+  rw [OpSpec.eq_ofHandler_id_of_wp_eq_wpFold h]
+  exact OpSpec.ofHandler_mono _
+
 /-- **Classification of the exact interpretations.** An interpretation of free programs is exact
-exactly when its weakest preconditions are the fold of a monotone per-operation spec. The spec is
-unique: it is `OpSpec.ofHandler (Handler.id P)`. -/
+exactly when its weakest preconditions are the fold of a per-operation spec. The spec is unique,
+`OpSpec.ofHandler (Handler.id P)`, and monotone (`OpSpec.monotone_of_wp_eq_wpFold`). -/
 theorem exactWPMonad_iff_existsUnique_wpFold :
     ExactWPMonad (FreeM P) l EStack⟨⟩ ↔
-      ∃! Φ : OpSpec P l, Φ.Monotone ∧
-        ∀ {α : Type uB} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
-          wp x post epost = wpFold Φ x post := by
-  refine ⟨fun _ => ⟨OpSpec.ofHandler (Handler.id P), ⟨OpSpec.ofHandler_mono _, fun x post epost =>
-    wp_eq_wpFold_ofHandler_id x post epost⟩, fun Φ hΦ => ?_⟩,
-    fun ⟨Φ, hΦ, _⟩ => exactWPMonad_of_wp_eq_wpFold Φ hΦ.2⟩
-  funext a k
-  rw [OpSpec.ofHandler_apply, Handler.id_apply, hΦ.2, wpFold_lift]
+      ∃! Φ : OpSpec P l, ∀ {α : Type uB} (x : FreeM P α) (post : α → l) (epost : EStack⟨⟩),
+        wp x post epost = wpFold Φ x post :=
+  ⟨fun _ => ⟨OpSpec.ofHandler (Handler.id P), fun x post epost =>
+      wp_eq_wpFold_ofHandler_id x post epost,
+      fun _ hΦ => OpSpec.eq_ofHandler_id_of_wp_eq_wpFold hΦ⟩,
+    fun ⟨Φ, hΦ, _⟩ => exactWPMonad_of_wp_eq_wpFold Φ hΦ⟩
 
 end
 
 /-- **Every monotone spec is the spec of an exact interpretation**, its own: under
-`OpSpec.toWPMonad Φ hΦ` the call at `a` has weakest precondition `Φ a`. -/
+`OpSpec.toWPMonad Φ hΦ` the call at `a` has weakest precondition `Φ a`. The assertions lie in the
+universe of the answers, where `OpSpec.toWPMonad` interprets the calls. -/
 theorem _root_.PFunctor.OpSpec.ofHandler_id_toWPMonad {l : Type uB} [CompleteLattice l]
     (Φ : OpSpec P l) (hΦ : Φ.Monotone) :
     letI := Φ.toWPMonad hΦ
