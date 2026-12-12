@@ -114,6 +114,9 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Singleton.lean` stages the lower integral of a
+  function with a value at one point, a candidate for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Add.lean`.
 - **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
   sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
   product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.

@@ -203,6 +203,20 @@ relates kernel comparison to function factorization for deterministic experiment
   of a measurable event is the fold of its indicator (`measureFold_apply_eq_wpFold`). For source
   and target interfaces with discrete answers, pulling the integration spec back along a free
   handler uses the measures of its implementations (`OpSpec.lintegral_pullback`).
+- **The expectation through a one-hole context**
+  ([`Free/Measure/Context`](../../PolyFun/PFunctor/Free/Measure/Context.lean)).
+  A one-hole context of a program reads, under `OpSpec.lintegral ν`, as an affine function of
+  the value at its hole (`Context.wpFold_lintegral`). The slope is `Context.reach ν ctx`, the
+  product of the masses of the answers taken along the context, and the constant is the reading
+  with zero at the hole. So the expectation of a program is affine in the expectation of the
+  subprogram at any hole and at any cursor (`wpFold_lintegral_plug`,
+  `Cursor.Spine.wpFold_lintegral_eq`). Two programs that differ only below a hole have
+  expectations that differ by at most the reach of the hole times the expectation there
+  (`wpFold_lintegral_plug_le_add`). The reach is the mass with which the context, run as a
+  program, ends at its hole (`Context.reach_eq_wpFold_withHole`,
+  `Context.measureFold_withHole_singleton_none`), and it is at most one under subprobability
+  answers (`Context.reach_le_one`). The answer spaces have measurable singletons, and nothing
+  else is assumed of them. The statement at one layer is `PFunctor.Obj.lintegral_snd_plug`.
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).

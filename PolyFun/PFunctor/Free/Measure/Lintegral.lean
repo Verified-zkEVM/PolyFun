@@ -192,6 +192,16 @@ theorem wpFold_lintegral_const_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : F
     rw [OpSpec.lintegral_apply, lintegral_const]
     exact mul_le_of_le_one_right' (measure_univ_le (ν a))) x
 
+/-- The zero postcondition folds to zero, for all answer measures. -/
+@[simp]
+theorem wpFold_lintegral_zero (x : FreeM P α) :
+    wpFold (OpSpec.lintegral ν) x (fun _ => 0) = 0 := by
+  induction x with
+  | pure x => rfl
+  | lift_bind a cont ih =>
+    change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => 0) ∂ν a = 0
+    simp [ih]
+
 /-- Under probability answers, a constant postcondition folds to itself. -/
 theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x (fun _ => t) = t :=

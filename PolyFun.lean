@@ -423,6 +423,7 @@ public import PolyFun.PFunctor.Free.Except
 public import PolyFun.PFunctor.Free.Fold
 public import PolyFun.PFunctor.Free.HandlerMachine
 public import PolyFun.PFunctor.Free.Measure
+public import PolyFun.PFunctor.Free.Measure.Context
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import PolyFun.PFunctor.Free.Measure.Expectation
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
@@ -458,6 +459,7 @@ public import PolyFun.PFunctor.Free.Universal
 public import PolyFun.PFunctor.Free.WP
 public import PolyFun.PFunctor.Free.WP.Budget
 public import PolyFun.PFunctor.Free.WP.Charge
+public import PolyFun.PFunctor.Free.WP.Context
 public import PolyFun.PFunctor.Free.WP.Cost
 public import PolyFun.PFunctor.Free.WP.StatefulFrame
 public import PolyFun.PFunctor.Free.WP.Upstream
