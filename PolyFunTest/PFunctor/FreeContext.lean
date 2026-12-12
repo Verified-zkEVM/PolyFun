@@ -21,7 +21,8 @@ the theorems leave open. They fail if `PFunctor.FreeM.Context.plug` does not red
 terms, or takes no decidable equality of answers. They fail if the return type shares a universe
 with the interface. They fail if one of `PFunctor.FreeM.Context.plug_append`,
 `PFunctor.FreeM.Cursor.Spine.toContext_comp`, `PFunctor.FreeM.Cursor.Spine.plug_toContext` and
-`PFunctor.FreeM.Context.toContext_toSpine` is not a `simp` lemma.
+`PFunctor.FreeM.Context.toContext_toSpine` is not a `simp` lemma. They fail if
+`PFunctor.FreeM.Context.sigmaCursorEquiv` has no equation for its two directions.
 -/
 
 @[expose] public section
@@ -158,15 +159,17 @@ example {P : PFunctor.{uA, uB}} {α : Type v} {β : Type w} [∀ a, DecidableEq 
 
 /-! ## The cursor of a context -/
 
-/-! The cursor of a context has that context, by `simp`, and the pair of a program with a
-cursor goes to its context and its residual. -/
+/-! The cursor of a context has that context, by `simp`. The pair of a program with a cursor
+goes to its context and its residual, by the equations of the equivalence. -/
 
 example : (Context.toSpine spine.toContext (.pure 7)).toContext = spine.toContext := by simp
 
 example :
-    (Context.sigmaCursorEquiv ⟨program, ⟨_, spine⟩⟩).2 = FreeM.pure 11 := rfl
+    (Context.sigmaCursorEquiv ⟨program, ⟨_, spine⟩⟩).2 = FreeM.pure 11 := by
+  rw [Context.sigmaCursorEquiv_apply]
 
 example :
-    (Context.sigmaCursorEquiv.symm (spine.toContext, .pure 7)).2.residual = FreeM.pure 7 := rfl
+    (Context.sigmaCursorEquiv.symm (spine.toContext, .pure 7)).2.residual = FreeM.pure 7 := by
+  rw [Context.sigmaCursorEquiv_symm_apply]
 
 end PFunctor.FreeM.ContextExamples
