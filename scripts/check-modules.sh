@@ -421,7 +421,6 @@ test_import_all_polyfun_allowed() {
     PolyFunTest/Interaction/Open/EmulatesFactorizationExamples.lean|\
     PolyFunTest/Interaction/Open/OpenProcessActivationExamples.lean|\
     PolyFunTest/Interaction/Open/OpenProcessCoherenceExamples.lean|\
-    PolyFunTest/Interaction/Open/SubTheoryExamples.lean|\
     PolyFunTest/Interaction/TwoParty/Examples.lean) return 0 ;;
     *) return 1 ;;
   esac

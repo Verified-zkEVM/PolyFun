@@ -961,11 +961,10 @@ parameter renaming using `fold_map_rel`. It also demonstrates an ambient value
 remaining free below a type binder and a value binder. Its `reindexAction` is the
 identity at children that keep their context and parameter renaming below a type
 binder, and it satisfies the whole substitution algebra. It has no Cryptol or cryptography
-dependency. [Public API checks](../../PolyFunTest/ModuleAPI/ScopedFamily.lean)
-and the separate documentation consumer exercise the same theorems through
-ordinary imports. The public API checks also substitute a lambda below both binder
-kinds, compare the exact term, and apply `subst_subst` and `substOne_subst_lift`
-with `reindexAction_lawful`.
+dependency. The separate documentation consumer applies `erase_parameters` and
+`parameters_rename` through ordinary imports.
+[Public API checks](../../PolyFunTest/ModuleAPI/ScopedFamily.lean) substitute a lambda
+below both binder kinds with this `reindexAction` and compare the exact term.
 
 ## Two-level binding families
 
