@@ -291,6 +291,12 @@ Three rules follow from this transparency:
   or `PEmpty`, so they apply to every `Unique PUnit` or `IsEmpty PEmpty` goal
   and can leave universe metavariables behind; instance search already finds
   the `PUnit` and `PEmpty` instances by unfolding.
+  The positions of `0` and `1` do not unfold, because the `Zero` and `One`
+  projections are not reducible. CSLib declares their instances,
+  `instIsEmptyZeroPFunctor` and `instUniqueOneA`, at child universe `0`, which
+  leaves no universe undetermined. Do not declare them again with the child
+  universe free: the later instance takes priority, and search then fails at
+  every pair of universes.
 - Write implicit type arguments on simp left-hand sides in their reduced form,
   for example `(Sum.inl op : F.A ⊕ PUnit)` rather than an ascription through
   `(F + y).A`. Simp reduces `P.B a` to the concrete direction type before it
