@@ -117,6 +117,8 @@ The implementation and its cardinality theorem use only Mathlib.
 - **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
   sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
   product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.
+  `ToCslib/Logic/Equiv/PLiftEq.lean` stages two equivalences for dependent functions on the
+  values equal to a point, which `PolyFun/PFunctor/Display/Selected.lean` uses.
 - **Complexity:** CSLib has no probabilistic machine, so the step class of multi-tape polynomial time
   and the adequacy theorems are in the nested `PolyFunFrontier` package, over cslib-frontier. A module
   moves into `PolyFun/` once CSLib has what it uses.
