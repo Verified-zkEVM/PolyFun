@@ -19,9 +19,7 @@ event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its pr
 `prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads where
 `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
 map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
-(`open scoped EvalDistSemantics`). Under a lawful semantics, `prEvent mx` is the weakest
-precondition of the indicator `propInd` in the expectation reading (`ExpectationWP.prEvent_eq_wp`,
-in `PolyFun/Control/Monad/Measure/Expectation.lean`).
+(`open scoped EvalDistSemantics`).
 
 `prFail mx` measures missing mass after erasing the outputs of `mx` to `PUnit`. This defect
 can account for failure or nontermination. The erasure works at every universe and requires no
@@ -34,7 +32,6 @@ The equations below identify an event with the measure of a set when the event i
 
 ## Main definitions
 
-* `propInd`: the indicator of a proposition, `1` when it holds and `0` otherwise.
 * `prEvent`: the probability that a proposition-valued computation returns a true proposition.
 * `prFail`: the missing mass of the output measure after erasing the returned value.
 
@@ -61,53 +58,9 @@ open scoped ENNReal
 
 universe u v
 
-/-! ## The indicator of a proposition -/
-
-open scoped Classical in
-/-- `propInd P` is `1` if `P` holds and `0` otherwise. Its weakest precondition in the expectation
-reading of a lawful measure semantics is an event probability (`ExpectationWP.prEvent_eq_wp`). -/
-@[expose] noncomputable def propInd (P : Prop) : ℝ≥0∞ := if P then 1 else 0
-
-@[simp] theorem propInd_true : propInd True = 1 := ite_eq_left trivial
-
-@[simp] theorem propInd_false : propInd False = 0 := ite_eq_right id
-
-theorem propInd_eq_ite {P : Prop} [Decidable P] : propInd P = if P then 1 else 0 := by
-  simp [propInd]
-
-/-- The indicator of a proposition is the indicator of the set `{True}`. -/
-theorem propInd_eq_indicator (P : Prop) : propInd P = ({True} : Set Prop).indicator 1 P := by
-  by_cases hP : P <;> simp [hP, propInd]
-
-open scoped Classical in
-@[simp] theorem propInd_and {P Q : Prop} : propInd (P ∧ Q) = propInd P * propInd Q := by
-  unfold propInd; split_ifs <;> simp_all
-
-open scoped Classical in
-@[gcongr] theorem propInd_mono {P Q : Prop} (h : P → Q) : propInd P ≤ propInd Q := by
-  unfold propInd; split_ifs <;> simp_all
-
-theorem propInd_le_one (P : Prop) : propInd P ≤ 1 := by
-  unfold propInd; split_ifs <;> simp
-
-open scoped Classical in
-theorem propInd_eq_one_iff {P : Prop} : propInd P = 1 ↔ P := by simp [propInd]
-
-open scoped Classical in
-theorem propInd_eq_zero_iff {P : Prop} : propInd P = 0 ↔ ¬P := by simp [propInd]
-
-open scoped Classical in
-theorem propInd_or_le {P Q : Prop} : propInd (P ∨ Q) ≤ propInd P + propInd Q := by
-  unfold propInd; split_ifs <;> simp_all
-
-open scoped Classical in
-theorem propInd_not {P : Prop} : propInd (¬P) = 1 - propInd P := by
-  unfold propInd; split_ifs <;> simp_all
-
-/-! ## Event and failure probabilities -/
-
 /-- The probability that a computation returns a true proposition: the mass its successful-output
-measure puts on `True`. -/
+measure puts on `True`. For a lawful monad with a lawful semantics it is the weakest precondition of
+the indicator of `{True}` in the expectation reading (`ExpectationWP.prEvent_eq_wp`). -/
 noncomputable def prEvent {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
     ℝ≥0∞ :=
   evalDist mx {True}
