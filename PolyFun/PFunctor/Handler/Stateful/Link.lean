@@ -161,8 +161,8 @@ theorem link_lift_id (a : Stateful (FreeM M) S E) :
       stateCongr (_root_.Equiv.prodPUnit S).symm a := by
   ext q : 1
   refine StateT.ext fun ⟨s, ⟨⟩⟩ => ?_
-  have hid : ((a q).run s).liftM (Handler.id M) = (a q).run s := FreeM.liftM_lift_eq_self _
-  simp only [link_apply_run, stateCongr_apply_run, run_lift_handler, hid, Functor.map_map,
+  simp only [link_apply_run, stateCongr_apply_run, run_lift_handler, FreeM.liftM_id,
+    Functor.map_map,
     _root_.Equiv.symm_symm, _root_.Equiv.prodPUnit_apply]
   rfl
 
