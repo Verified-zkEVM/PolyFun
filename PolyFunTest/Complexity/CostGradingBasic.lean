@@ -50,10 +50,14 @@ example : unitThree.bound (Quiver.Path.nil : Quiver.Path pt pt) = 3 := rfl
 example : unitThree.bound onePath = 1 := rfl
 example : unitThree.bound twoPath = 4 := rfl
 example : unitThree.bound (twoPath.comp twoPath) = 10 := rfl
-example : unitThree.fold (Quiver.Path.nil : Quiver.Path pt pt) = 0 := rfl
-example : unitThree.fold onePath = 3 := rfl
-example : unitThree.fold twoPath = 6 := rfl
-example : unitThree.fold (twoPath.comp twoPath) = 12 := rfl
+example : unitThree.fold (Quiver.Path.nil : Quiver.Path pt pt) = 0 := by
+  with_unfolding_all rfl
+example : unitThree.fold onePath = 3 := by
+  with_unfolding_all rfl
+example : unitThree.fold twoPath = 6 := by
+  with_unfolding_all rfl
+example : unitThree.fold (twoPath.comp twoPath) = 12 := by
+  with_unfolding_all rfl
 
 example : unitThree.fold (twoPath.comp twoPath) = unitThree.fold twoPath + unitThree.fold twoPath :=
   unitThree.fold_comp twoPath twoPath

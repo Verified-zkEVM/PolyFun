@@ -10,7 +10,9 @@ public import PolyFun.Complexity.CostGrading.Basic
 public import ToCslib.CategoryTheory.DoubleCategory.Thin
 public import Mathlib.Algebra.Order.Monoid.Unbundled.Defs
 public import Mathlib.CategoryTheory.Category.ULift
-public import Mathlib.Combinatorics.Quiver.Path
+public import Mathlib.CategoryTheory.PathCategory.Basic
+public import Mathlib.CategoryTheory.Sigma.Basic
+public import Mathlib.Combinatorics.Quiver.Path.Weight
 import Mathlib.Algebra.Order.Monoid.Unbundled.Basic
 
 /-!
@@ -25,11 +27,14 @@ composite of the top path and meets its grades when the top path does. The squar
 
 * `Complexity.GQuiv`, `Complexity.CostGrading.Meets`: paths of graded arrows, and the
   condition that each arrow is costed at its annotation.
+* `Complexity.GQuiv.eval`: the composite of a path, `composePath` after forgetting the grades.
 * `Complexity.CostGrading.bound`: the bound of a path given by the composition law, with the unit
   grade at the empty path and `Σ gᵢ + (k - 1) • overhead` at a path of `k ≥ 1` arrows.
-* `Complexity.CostGrading.fold`: the grade `Σ (gᵢ + overhead)` of a path, summed from `0`.
+* `Complexity.CostGrading.fold`: the grade `Σ (gᵢ + overhead)` of a path, the additive weight
+  `Quiver.Path.addWeight` of its arrows.
 * `Complexity.DSq`, `Complexity.HSq`: the squares over a change of model.
-* `Complexity.GradedCat`: a category with a grading, and its `ThinDoubleCategory` of models.
+* `Complexity.GradedCat`: a category with a grading, and its `ThinDoubleCategory` of models,
+  whose horizontal category is the sigma category of the path categories of the models.
 
 ## Main statements
 
@@ -76,10 +81,14 @@ variable {C : Type u₁} [Category.{v₁} C] {G : Type w₁}
   {D : Type u₂} [Category.{v₂} D] {H : Type w₂}
   {E : Type u₃} [Category.{v₃} E] {K : Type w₃}
 
-/-- The composite of the arrows of a path. -/
-def GQuiv.eval {X : GQuiv C G} : ∀ {Y : GQuiv C G}, Quiver.Path X Y → (X.as ⟶ Y.as)
-  | _, .nil => 𝟙 X.as
-  | _, .cons p e => GQuiv.eval p ≫ e.1
+/-- Forgetting the grades of the arrows. -/
+def GQuiv.forget : GQuiv C G ⥤q C where
+  obj X := X.as
+  map e := e.1
+
+/-- The composite of the arrows of a path: `composePath` after forgetting the grades. -/
+def GQuiv.eval {X Y : GQuiv C G} (p : Quiver.Path X Y) : X.as ⟶ Y.as :=
+  composePath (GQuiv.forget.mapPath p)
 
 /-- The composite of the empty path is the identity. -/
 @[simp]
@@ -101,8 +110,7 @@ theorem GQuiv.eval_toPath {X Y : GQuiv C G} (e : X ⟶ Y) : GQuiv.eval e.toPath 
 theorem GQuiv.eval_comp {X Y : GQuiv C G} (p : Quiver.Path X Y) :
     ∀ {Z : GQuiv C G} (q : Quiver.Path Y Z),
       GQuiv.eval (p.comp q) = GQuiv.eval p ≫ GQuiv.eval q
-  | _, .nil => by simp
-  | _, .cons q e => by simp [GQuiv.eval_comp p q]
+  | _, q => (congrArg composePath (GQuiv.forget.mapPath_comp p q)).trans (composePath_comp _ _)
 
 variable [Add G] [Preorder G] [Add H] [Preorder H] [Add K] [Preorder K]
 
@@ -131,23 +139,6 @@ annotation. -/
 theorem meets_cons {X Y Z : GQuiv C G} (p : Quiver.Path X Y) (e : Y ⟶ Z) :
     c.Meets (p.cons e) ↔ c.Meets p ∧ c.Costed e.1 e.2 :=
   Iff.rfl
-
-/-- The grade of a path: each annotation plus the overhead, summed from `0` at the empty path.
-A path of `k` arrows has the grade `Σ gᵢ + k • overhead` when the addition is commutative. -/
-def fold [Zero G] {X : GQuiv C G} : ∀ {Y : GQuiv C G}, Quiver.Path X Y → G
-  | _, .nil => 0
-  | _, .cons p e => fold p + e.2 + c.overhead
-
-/-- The grade of the empty path is `0`. -/
-@[simp]
-theorem fold_nil [Zero G] (X : GQuiv C G) : c.fold (Quiver.Path.nil : Quiver.Path X X) = 0 :=
-  rfl
-
-/-- The grade of a path extended by an arrow. -/
-@[simp]
-theorem fold_cons [Zero G] {X Y Z : GQuiv C G} (p : Quiver.Path X Y) (e : Y ⟶ Z) :
-    c.fold (p.cons e) = c.fold p + e.2 + c.overhead :=
-  rfl
 
 /-- The bound of a path given by the composition law. It is the unit grade at the empty path and
 the annotation at a path of one arrow. At a path of two or more arrows it adds the annotation of
@@ -367,12 +358,33 @@ variable {C : Type u₁} [Category.{v₁} C]
 
 namespace CostGrading
 
+section AddMonoid
+
+variable {G : Type w₁} [AddMonoid G] [Preorder G] (c : CostGrading C G)
+
+/-- The grade of a path: the additive weight `Quiver.Path.addWeight` of the weight
+`g + overhead` of an arrow annotated `g`. A path of `k` arrows has the grade
+`Σ gᵢ + k • overhead` when the addition is commutative. -/
+def fold {X Y : GQuiv C G} (p : Quiver.Path X Y) : G :=
+  p.addWeight fun {X Y : GQuiv C G} (e : X ⟶ Y) => e.2 + c.overhead
+
+/-- The grade of the empty path is `0`. -/
+@[simp]
+theorem fold_nil (X : GQuiv C G) : c.fold (Quiver.Path.nil : Quiver.Path X X) = 0 :=
+  Quiver.Path.addWeight_nil _ _
+
+/-- The grade of a path extended by an arrow. -/
+@[simp]
+theorem fold_cons {X Y Z : GQuiv C G} (p : Quiver.Path X Y) (e : Y ⟶ Z) :
+    c.fold (p.cons e) = c.fold p + e.2 + c.overhead :=
+  (Quiver.Path.addWeight_cons _ _ _).trans (add_assoc _ _ _).symm
+
 /-- The grade of a concatenation is the sum of the grades. -/
-theorem fold_comp {G : Type w₁} [AddMonoid G] [Preorder G] (c : CostGrading C G)
-    {X Y : GQuiv C G} (p : Quiver.Path X Y) :
-    ∀ {Z : GQuiv C G} (q : Quiver.Path Y Z), c.fold (p.comp q) = c.fold p + c.fold q
-  | _, .nil => (add_zero _).symm
-  | _, .cons q e => by simp [fold_comp c p q, add_assoc]
+theorem fold_comp {X Y Z : GQuiv C G} (p : Quiver.Path X Y) (q : Quiver.Path Y Z) :
+    c.fold (p.comp q) = c.fold p + c.fold q :=
+  Quiver.Path.addWeight_comp _ p q
+
+end AddMonoid
 
 /-- The bound of a nonempty path plus the overhead is its grade. -/
 theorem bound_cons_add_overhead {G : Type w₁} [AddCommMonoid G] [Preorder G]
@@ -409,19 +421,16 @@ attribute [instance] GradedCat.cat GradedCat.add GradedCat.preorder
 
 namespace GradedCat
 
+set_option linter.checkUnivs false in
 /-- An interface in a cost model: a model and an object of its category. -/
-structure Obj where
-  /-- The cost model. -/
-  model : GradedCat.{u, v, w}
-  /-- The object. -/
-  ob : GQuiv model.C model.G
+abbrev Obj := Σ 𝒞 : GradedCat.{u, v, w}, GQuiv 𝒞.C 𝒞.G
 
 /-- A vertical arrow: a change of model that sends the first object to the second. -/
 structure VHom (a c : Obj.{u, v, w}) where
   /-- The change of model. -/
-  Φ : GradingHom a.model.grading c.model.grading
+  Φ : GradingHom a.1.grading c.1.grading
   /-- The change of model sends the source object to the target object. -/
-  obj_eq : Φ.edge.obj a.ob = c.ob
+  obj_eq : Φ.edge.obj a.2 = c.2
 
 /-- The composite of two vertical arrows. -/
 def VHom.comp {a b c : Obj.{u, v, w}} (f : VHom a b) (g : VHom b c) : VHom a c :=
@@ -436,48 +445,20 @@ instance : Category Obj.{u, v, w} where
   comp_id _ := rfl
   assoc _ _ _ := rfl
 
-/-- A horizontal arrow: a path of grade-annotated arrows of one model. -/
-inductive HHom : Obj.{u, v, w} → Obj.{u, v, w} → Type (max u v w + 1)
-  | mk {𝒞 : GradedCat.{u, v, w}} {X Y : GQuiv 𝒞.C 𝒞.G} (p : Quiver.Path X Y) :
-    HHom ⟨𝒞, X⟩ ⟨𝒞, Y⟩
+/-- A horizontal arrow: an arrow of the sigma category of the path categories of the models, a
+path of grade-annotated arrows of one model. -/
+abbrev HHom (a b : Obj.{u, v, w}) : Type (max u v w + 1) :=
+  Sigma.SigmaHom (C := fun 𝒞 : GradedCat.{u, v, w} => Paths (GQuiv 𝒞.C 𝒞.G)) a b
 
-namespace HHom
+/-- The horizontal arrow of a path. -/
+abbrev HHom.mk {𝒞 : GradedCat.{u, v, w}} {X Y : GQuiv 𝒞.C 𝒞.G} (p : Quiver.Path X Y) :
+    HHom ⟨𝒞, X⟩ ⟨𝒞, Y⟩ :=
+  Sigma.SigmaHom.mk (C := fun 𝒞 : GradedCat.{u, v, w} => Paths (GQuiv 𝒞.C 𝒞.G)) (X := X) (Y := Y) p
 
-/-- The empty path. -/
-def id (a : Obj.{u, v, w}) : HHom a a := HHom.mk (𝒞 := a.model) (X := a.ob) Quiver.Path.nil
-
-/-- Concatenation of paths of one model. -/
-def comp : {a b c : Obj.{u, v, w}} → HHom a b → HHom b c → HHom a c
-  | _, _, _, .mk p, .mk q => .mk (p.comp q)
-
-/-- The empty path is a left unit. -/
-theorem id_comp {a b : Obj.{u, v, w}} (f : HHom a b) : (HHom.id a).comp f = f := by
-  cases f
-  simp [HHom.comp, HHom.id]
-
-/-- The empty path is a right unit. -/
-theorem comp_id {a b : Obj.{u, v, w}} (f : HHom a b) : f.comp (HHom.id b) = f := by
-  cases f
-  simp [HHom.comp, HHom.id]
-
-/-- Concatenation is associative. -/
-theorem comp_assoc {a b c d : Obj.{u, v, w}} (f : HHom a b) (g : HHom b c) (h : HHom c d) :
-    (f.comp g).comp h = f.comp (g.comp h) := by
-  cases f
-  cases g
-  cases h
-  simp [HHom.comp, Quiver.Path.comp_assoc]
-
-end HHom
-
-/-- The horizontal category: paths of grade-annotated arrows of one model. -/
-instance : Category (Hor Obj.{u, v, w}) where
-  Hom a b := HHom a b
-  id a := HHom.id a
-  comp f g := HHom.comp f g
-  id_comp f := HHom.id_comp f
-  comp_id f := HHom.comp_id f
-  assoc f g h := HHom.comp_assoc f g h
+/-- The horizontal category: the sigma category of the path categories `Paths (GQuiv 𝒞.C 𝒞.G)`
+of the models. -/
+instance : Category (Hor Obj.{u, v, w}) :=
+  inferInstanceAs (Category (Σ 𝒞 : GradedCat.{u, v, w}, Paths (GQuiv 𝒞.C 𝒞.G)))
 
 /-- The square with top `u`, left `f`, right `g` and bottom `w`: the two sides are one change
 of model, and the bottom path is a costed presentation of the image of the top path (`HSq`). -/
@@ -524,7 +505,8 @@ theorem Sq.vid {a b : Obj.{u, v, w}} (u : HHom a b) : Sq u (𝟙 a) (𝟙 b) u :
   exact ⟨rfl, HSq.of_dSq (DSq.vid _)⟩
 
 /-- The horizontal identity square. -/
-theorem Sq.hid {a c : Obj.{u, v, w}} (f : VHom a c) : Sq (HHom.id a) f f (HHom.id c) := by
+theorem Sq.hid {a c : Obj.{u, v, w}} (f : VHom a c) :
+    Sq (𝟙 (Hor.of a)) f f (𝟙 (Hor.of c)) := by
   obtain ⟨𝒞, X⟩ := a
   obtain ⟨𝒟, X'⟩ := c
   exact ⟨rfl, HSq.hid f.obj_eq⟩
