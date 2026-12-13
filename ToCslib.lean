@@ -29,6 +29,7 @@ public import ToCslib.Data.Nat.PolynomialBound
 public import ToCslib.Data.PFunctor.Free.Basic
 public import ToCslib.Data.PFunctor.Free.Loops
 public import ToCslib.MeasureTheory.Function.AEMeasurable
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Square
 public import ToCslib.MeasureTheory.Integral.Marginal
 public import ToCslib.MeasureTheory.MeasurableSpace.Except
 public import ToCslib.MeasureTheory.MeasurableSpace.Instances

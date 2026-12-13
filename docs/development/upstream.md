@@ -114,6 +114,8 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
+  lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
 - **Complexity:** CSLib has no probabilistic machine, so the step class of multi-tape polynomial time
   and the adequacy theorems are in the nested `PolyFunFrontier` package, over cslib-frontier. A module
   moves into `PolyFun/` once CSLib has what it uses.
