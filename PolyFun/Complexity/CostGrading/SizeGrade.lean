@@ -14,22 +14,25 @@ public import Mathlib.CategoryTheory.ObjectProperty.FullSubcategory
 /-!
 # Size-relative grades
 
-A size-relative grade is a pair of a time function and an output-size function of the input size,
-added by `(t, s) + (t', s') = (t + t' ∘ s, s' ∘ s)`, a monoid. The grades
-are ordered pointwise, and addition is monotone on both sides. They grade the category of sized
-types. A constant grade does not grade an unbounded scan. On types of size at most `B`, a
-size-relative grade `g` gives the constant grade `g.time B`.
+A size-relative grade is a pair of a time function, with values in an ordered cost type `ω`, and
+an output-size function of the input size, added by `(t, s) + (t', s') = (t + t' ∘ s, s' ∘ s)`, a
+monoid. This is the sum by which the sized contracts `CostWithin.comp` and `OutputWithin.comp`
+compose. The grades are ordered pointwise, and addition is monotone on both sides. They grade the
+category of sized types. A constant grade does not grade an unbounded scan. On types of size at
+most `B`, a size-relative grade `g` gives the constant grade `g.time B`. This change of model is
+not oplax for any `B` and not lax for any `B + 1`.
 
 ## Main definitions
 
-* `Complexity.SizeGrade`: a size-relative grade, with its sum and its pointwise order.
+* `Complexity.SizeGrade`: a size-relative grade over a cost type, with its sum and its pointwise
+  order.
 * `Complexity.SizedTy`: types with a size of their elements, and functions with a step count.
 * `Complexity.sizeGrading`, `Complexity.constGrading`: the size-relative and the constant
   grading of `SizedTy`.
 * `Complexity.evalAt`: the change of model that evaluates a size-relative grade at a bound on
   the sizes.
 
-## Main results
+## Main statements
 
 * `Complexity.SizedTy.scan_sized`, `Complexity.SizedTy.scan_not_const`: reading a bit string
   has a size-relative grade and no constant grade.
@@ -43,8 +46,9 @@ The declarations of this module are taken from CatCrypt-core
 `CatCryptCore/Crypto/CostDoubleSize.lean` at commit
 `6055c8d3c9d950c2af7c9abadcd62f062d5e8a01`, Copyright (c) 2026 CatCrypt Contributors, released
 under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
-CatCrypt-core orders the grades by a preorder; here the same relation is a partial order, and
-the instances `AddLeftMono` and `AddRightMono` are added.
+The instances `AddLeftMono` and `AddRightMono` are added, and over a partially ordered cost type
+the order of grades is a partial order. CatCrypt-core's time bounds are
+natural numbers; here they take values in an ordered cost type `ω`.
 -/
 
 @[expose] public section
@@ -53,12 +57,14 @@ namespace Complexity
 
 open CategoryTheory
 
-/-- A size-relative grade: a bound on the time and a bound on the size of the output, both
-monotone functions of the size of the input. -/
+universe w
+
+/-- A size-relative grade over the cost type `ω`: a bound on the time, with values in `ω`, and
+a bound on the size of the output, both monotone functions of the size of the input. -/
 @[ext]
-structure SizeGrade where
+structure SizeGrade (ω : Type w) [Preorder ω] where
   /-- The time bound at an input size. -/
-  time : ℕ → ℕ
+  time : ℕ → ω
   /-- The bound on the output size at an input size. -/
   size : ℕ → ℕ
   /-- The time bound is monotone. -/
@@ -68,53 +74,95 @@ structure SizeGrade where
 
 namespace SizeGrade
 
-instance : Zero SizeGrade := ⟨⟨fun _ => 0, _root_.id, monotone_const, monotone_id⟩⟩
+variable {ω : Type w}
+
+section Add
+
+variable [Preorder ω]
+
+/-- The zero grade: no time, and the output size equal to the input size. -/
+instance [Zero ω] : Zero (SizeGrade ω) := ⟨⟨fun _ => 0, _root_.id, monotone_const, monotone_id⟩⟩
 
 /-- Sequencing: the second time bound is read at the output size of the first. -/
-instance : Add SizeGrade :=
+instance [Add ω] [AddLeftMono ω] [AddRightMono ω] : Add (SizeGrade ω) :=
   ⟨fun a b => ⟨fun n => a.time n + b.time (a.size n), fun n => b.size (a.size n),
-    fun _ _ h => Nat.add_le_add (a.time_mono h) (b.time_mono (a.size_mono h)),
+    fun _ _ h => add_le_add (a.time_mono h) (b.time_mono (a.size_mono h)),
     fun _ _ h => b.size_mono (a.size_mono h)⟩⟩
 
+/-- The zero grade takes no time. -/
+@[simp]
+theorem zero_time [Zero ω] (n : ℕ) : (0 : SizeGrade ω).time n = 0 :=
+  rfl
+
+/-- The zero grade keeps the size. -/
+@[simp]
+theorem zero_size [Zero ω] (n : ℕ) : (0 : SizeGrade ω).size n = n :=
+  rfl
+
+/-- The time of a sum: the second time bound is read at the output size of the first. -/
+@[simp]
+theorem add_time [Add ω] [AddLeftMono ω] [AddRightMono ω] (a b : SizeGrade ω) (n : ℕ) :
+    (a + b).time n = a.time n + b.time (a.size n) :=
+  rfl
+
+/-- The output size of a sum is the composite of the output sizes. -/
+@[simp]
+theorem add_size [Add ω] [AddLeftMono ω] [AddRightMono ω] (a b : SizeGrade ω) (n : ℕ) :
+    (a + b).size n = b.size (a.size n) :=
+  rfl
+
 /-- The size-relative grades under sequencing. -/
-instance : AddMonoid SizeGrade where
+instance [AddMonoid ω] [AddLeftMono ω] [AddRightMono ω] : AddMonoid (SizeGrade ω) where
   add_assoc a b c := by
     ext n
-    · exact Nat.add_assoc _ _ _
-    · rfl
+    · simp [add_assoc]
+    · simp
   zero_add a := by
     ext n
-    · exact Nat.zero_add _
-    · rfl
+    · simp
+    · simp
   add_zero a := by
     ext n
-    · rfl
-    · rfl
+    · simp
+    · simp
   nsmul := nsmulRec
 
+end Add
+
+section Order
+
+variable [Preorder ω]
+
 /-- The pointwise order, in the time and in the size. -/
-instance : PartialOrder SizeGrade where
+instance : Preorder (SizeGrade ω) where
   le a b := (∀ n, a.time n ≤ b.time n) ∧ ∀ n, a.size n ≤ b.size n
   le_refl a := ⟨fun _ => le_rfl, fun _ => le_rfl⟩
   le_trans a b c h h' := ⟨fun n => (h.1 n).trans (h'.1 n), fun n => (h.2 n).trans (h'.2 n)⟩
-  le_antisymm _ _ h h' := SizeGrade.ext (funext fun n => le_antisymm (h.1 n) (h'.1 n))
-    (funext fun n => le_antisymm (h.2 n) (h'.2 n))
 
 /-- The order of grades is pointwise in the time and in the size. -/
-theorem le_def {g g' : SizeGrade} :
+theorem le_def {g g' : SizeGrade ω} :
     g ≤ g' ↔ (∀ n, g.time n ≤ g'.time n) ∧ ∀ n, g.size n ≤ g'.size n :=
   Iff.rfl
 
+/-- Over a partially ordered cost type the pointwise order is a partial order. -/
+instance {ω : Type w} [PartialOrder ω] : PartialOrder (SizeGrade ω) where
+  le_antisymm _ _ h h' := SizeGrade.ext (funext fun n => le_antisymm (h.1 n) (h'.1 n))
+    (funext fun n => le_antisymm (h.2 n) (h'.2 n))
+
+variable [Add ω] [AddLeftMono ω] [AddRightMono ω]
+
 /-- Adding a grade on the left is monotone. -/
-instance : AddLeftMono SizeGrade :=
-  ⟨fun g _ _ h => le_def.2 ⟨fun n => Nat.add_le_add_left ((le_def.1 h).1 (g.size n)) _,
+instance : AddLeftMono (SizeGrade ω) :=
+  ⟨fun g _ _ h => le_def.2 ⟨fun n => add_le_add le_rfl ((le_def.1 h).1 (g.size n)),
     fun n => (le_def.1 h).2 (g.size n)⟩⟩
 
 /-- Adding a grade on the right is monotone: the time and size bounds of the right summand are
 monotone. -/
-instance : AddRightMono SizeGrade :=
-  ⟨fun g _ _ h => le_def.2 ⟨fun n => Nat.add_le_add ((le_def.1 h).1 n)
+instance : AddRightMono (SizeGrade ω) :=
+  ⟨fun g _ _ h => le_def.2 ⟨fun n => add_le_add ((le_def.1 h).1 n)
     (g.time_mono ((le_def.1 h).2 n)), fun n => g.size_mono ((le_def.1 h).2 n)⟩⟩
+
+end Order
 
 end SizeGrade
 
@@ -143,7 +191,7 @@ instance : Category SizedTy where
 /-- The size-relative grading: an arrow has the grade `g` when its step count at an input of
 size `n` is at most `g.time n` and its output has size at most `g.size n`. The second clause is
 the output-size bound; the composition law uses it to read the time bound of the second arrow. -/
-def sizeGrading : CostGrading SizedTy SizeGrade where
+def sizeGrading : CostGrading SizedTy (SizeGrade ℕ) where
   Costed {X Y} f g := ∀ x, (f x).1 ≤ g.time (X.size x) ∧ Y.size (f x).2 ≤ g.size (X.size x)
   unit := 0
   overhead := 0
@@ -205,7 +253,13 @@ theorem no_sizeToConst (Φ : GradingHom sizeGrading constGrading) : Φ.F ≠ �
 def SizedTy.bdd (B : ℕ) : ObjectProperty SizedTy := fun X => ∀ x, X.size x ≤ B
 
 /-- **Evaluation at a bound on the sizes.** On the types of size at most `B`, a size-relative
-grade `g` gives the constant grade `g.time B`. -/
+grade `g` gives the constant grade `g.time B`.
+
+It is not oplax for any `B`: a first grade with output size `B + 1` followed by a linear time
+costs `B + 1` in the second step after evaluation of the composite and `B` after evaluation of
+the steps. It is not lax for any `B + 1`: a first grade with output size `0` followed by a linear
+time costs `0` in the second step after evaluation of the composite and `B + 1` after evaluation
+of the steps. -/
 def evalAt (B : ℕ) : GradingHom (sizeGrading.comap (SizedTy.bdd B).ι) constGrading where
   F := (SizedTy.bdd B).ι
   φ g := g.time B
