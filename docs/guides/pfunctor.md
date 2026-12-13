@@ -433,7 +433,10 @@ ordered marks therefore leave the second derivative (`Display.unmarkedTwoOrdered
 configuration, and `Display.ofPredicates` is an instance (`Display.ofPredicates_eq_ofMarks`).
 The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k` and `sample`. In
 `sample P` a configuration is a finite list of directions and each index is a mark, so a
-direction that occurs twice carries two marks.
+direction that occurs twice carries two marks. `Display.ContainsMarked S a G` says that the set
+`G` of directions at `a` contains every marked direction of some configuration. For `single` it
+says that `G` is nonempty, for `all` that `G` is everything, and for `subsetsOfCard k` that `G`
+has a subset of `k a` directions.
 
 ### Selected trees
 
@@ -455,7 +458,9 @@ the result is a leaf over `t` together with a leaf of the tree it holds (`Select
 `Selected.appendEquiv` states the same for `FreeM.append s₁ s₂`, whose second program reads the
 path of the first: the family over the paths of `s₁` is a family over the outputs of
 `FreeM.withPath s₁`. The game reading of a display, which says when a selected tree with
-accepting leaves exists, is in the [program logic guide](program-logic.md).
+accepting leaves exists, is in the [program logic guide](program-logic.md). The bound on the
+probability of a postcondition by the probability that a finder returns such a tree is in the
+[probability guide](probability.md).
 
 ## Comonadic structure and pairing
 

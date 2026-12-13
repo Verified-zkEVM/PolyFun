@@ -52,6 +52,12 @@ continue. -/
 def toOpSpec (S : Display.{uA, uB, uC, uD} P) : OpSpec P Prop :=
   fun a k => ∃ c : S.position a, ∀ b, Nonempty (S.direction a c b) → k b
 
+/-- A call holds exactly when the directions that continue contain every marked direction of
+some configuration. -/
+theorem toOpSpec_apply_iff (S : Display.{uA, uB, uC, uD} P) (a : P.A) (k : P.B a → Prop) :
+    S.toOpSpec a k ↔ S.ContainsMarked a {b | k b} :=
+  Iff.rfl
+
 theorem toOpSpec_mono (S : Display.{uA, uB, uC, uD} P) : S.toOpSpec.Monotone :=
   fun _ _ _ h => fun ⟨c, hc⟩ => ⟨c, fun b hb => h b (hc b hb)⟩
 
