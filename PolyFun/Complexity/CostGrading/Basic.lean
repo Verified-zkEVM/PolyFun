@@ -13,7 +13,7 @@ public import Mathlib.Order.Monotone.Basic
 /-!
 # Cost gradings of categories
 
-A cost grading of a category `C` by a preordered additive monoid `G` is a predicate
+A cost grading of a category `C` by a preordered type `G` with addition is a predicate
 `Costed f g` on the morphisms of `C` and the grades, monotone in the grade, holding at the
 identities at a unit grade and closed under composition at the sum of the grades plus an
 overhead grade. The morphisms with some grade form a multiplicative `MorphismProperty` and
@@ -21,7 +21,8 @@ hence a wide subcategory.
 
 A change of cost model (`GradingHom`) is a functor with a monotone map of grades that sends an
 arrow costed at `g` to an arrow costed at the image of `g`. No law relates the map of grades to
-the units and overheads; `GradingHom.Lax` and `GradingHom.Oplax` are the two comparisons.
+the units and overheads; `GradingHom.Lax` and `GradingHom.Oplax` are the two comparisons. The
+identity is both, and each of the two is closed under composition.
 
 ## Main definitions
 
@@ -34,10 +35,14 @@ the units and overheads; `GradingHom.Lax` and `GradingHom.Oplax` are the two com
   composite in the target model are at most, respectively at least, the translations of those in
   the source model.
 
-## Main results
+## Main statements
 
 * `Complexity.CostGrading.wide_isMultiplicative`: the costed morphisms contain the identities
   and are closed under composition.
+* `Complexity.GradingHom.lax_id`, `Complexity.GradingHom.Lax.comp`,
+  `Complexity.GradingHom.oplax_id`, `Complexity.GradingHom.Oplax.comp`: the identity change of
+  model is lax and oplax, and lax, respectively oplax, changes of model compose.
+
 ## Provenance
 
 The declarations of this module are taken from CatCrypt-core
@@ -60,10 +65,10 @@ namespace Complexity
 
 open CategoryTheory
 
-/-- A cost grading of the category `C` by the preordered additive monoid `G`: a predicate
+/-- A cost grading of the category `C` by the preordered type `G` with addition: a predicate
 `Costed f g`, monotone in the grade `g`, holding at each identity at the grade `unit`, and
 closed under composition at the sum of the grades plus the grade `overhead`. -/
-structure CostGrading (C : Type u) [Category.{v} C] (G : Type w) [AddMonoid G] [Preorder G] where
+structure CostGrading (C : Type u) [Category.{v} C] (G : Type w) [Add G] [Preorder G] where
   /-- The morphism `f` has cost at most the grade `g`. -/
   Costed : ∀ {X Y : C}, (X ⟶ Y) → G → Prop
   /-- The grade of the identities. -/
@@ -80,7 +85,7 @@ structure CostGrading (C : Type u) [Category.{v} C] (G : Type w) [AddMonoid G] [
 
 namespace CostGrading
 
-variable {C : Type u} [Category.{v} C] {G : Type w} [AddMonoid G] [Preorder G]
+variable {C : Type u} [Category.{v} C] {G : Type w} [Add G] [Preorder G]
 
 /-- The costed morphisms: those with some grade. -/
 def wide (c : CostGrading C G) : MorphismProperty C := fun _ _ f => ∃ g, c.Costed f g
@@ -108,9 +113,9 @@ end CostGrading
 
 section Hom
 
-variable {C : Type u₁} [Category.{v₁} C] {G : Type w₁} [AddMonoid G] [Preorder G]
-  {D : Type u₂} [Category.{v₂} D] {H : Type w₂} [AddMonoid H] [Preorder H]
-  {E : Type u₃} [Category.{v₃} E] {K : Type w₃} [AddMonoid K] [Preorder K]
+variable {C : Type u₁} [Category.{v₁} C] {G : Type w₁} [Add G] [Preorder G]
+  {D : Type u₂} [Category.{v₂} D] {H : Type w₂} [Add H] [Preorder H]
+  {E : Type u₃} [Category.{v₃} E] {K : Type w₃} [Add K] [Preorder K]
 
 /-- A change of cost model: a functor and a monotone map of grades such that an arrow costed at
 `g` is sent to an arrow costed at `φ g`. No law relates `φ` to the units and overheads. -/
@@ -150,6 +155,24 @@ def Lax (Φ : GradingHom c d) : Prop :=
 most the grade of the composite of the translated arrows below. -/
 def Oplax (Φ : GradingHom c d) : Prop :=
   Φ.φ c.unit ≤ d.unit ∧ ∀ g g', Φ.φ (g + g' + c.overhead) ≤ Φ.φ g + Φ.φ g' + d.overhead
+
+/-- The identity change of model is lax. -/
+theorem lax_id (c : CostGrading C G) : (GradingHom.id c).Lax :=
+  ⟨le_rfl, fun _ _ => le_rfl⟩
+
+/-- The identity change of model is oplax. -/
+theorem oplax_id (c : CostGrading C G) : (GradingHom.id c).Oplax :=
+  ⟨le_rfl, fun _ _ => le_rfl⟩
+
+/-- The composite of two lax changes of model is lax. -/
+theorem Lax.comp {Φ : GradingHom c d} {Ψ : GradingHom d e} (hΦ : Φ.Lax) (hΨ : Ψ.Lax) :
+    (Φ.comp Ψ).Lax :=
+  ⟨hΨ.1.trans (Ψ.mono hΦ.1), fun g g' => (hΨ.2 _ _).trans (Ψ.mono (hΦ.2 g g'))⟩
+
+/-- The composite of two oplax changes of model is oplax. -/
+theorem Oplax.comp {Φ : GradingHom c d} {Ψ : GradingHom d e} (hΦ : Φ.Oplax) (hΨ : Ψ.Oplax) :
+    (Φ.comp Ψ).Oplax :=
+  ⟨(Ψ.mono hΦ.1).trans hΨ.1, fun g g' => (Ψ.mono (hΦ.2 g g')).trans (hΨ.2 _ _)⟩
 
 end GradingHom
 
