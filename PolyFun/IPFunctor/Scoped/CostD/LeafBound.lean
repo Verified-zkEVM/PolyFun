@@ -14,13 +14,14 @@ public import PolyFun.IPFunctor.Scoped.CostD.Uses
 
 A first-order value of D is built from leaves: ground values and natural numbers. A run of a
 first-order term builds the leaves of its result from the leaves of its environment, the literals
-of the term, the results of primitives and the answers of calls. When the size of the result of
-each primitive the term applies exceeds its price by at most a constant of the primitive, and the
-size of each allowed answer exceeds the call's charge by at most a constant of the operation, a
-budget `b` on the evaluation bounds the last two up to these constants. So there is a constant
-`L`, from the literals and the constants of the primitives and operations the term uses, such that
-every result the evaluation returns along allowed answers within budget `b` has its leaves of size
-at most the largest of the environment's leaves and `L + b` (`Tm.FirstOrder.exists_leafMax_le`).
+of the term, the leaves of the results of primitives and those of the answers of calls. When each
+leaf of the result of each primitive the term applies exceeds its price in size by at most a
+constant of the primitive (`LeafRepr.leafMaxData`), and each leaf of each allowed answer exceeds
+the call's charge by at most a constant of the operation, a budget `b` on the evaluation bounds the
+last two up to these constants. So there is a constant `L`, from the literals and the constants of
+the primitives and operations the term uses, such that every result the evaluation returns along
+allowed answers within budget `b` has its leaves of size at most the largest of the environment's
+leaves and `L + b` (`Tm.FirstOrder.exists_leafMax_le`).
 Duplication does not grow a leaf, so the bound holds at every round of an `iter`, whatever the
 count.
 
@@ -65,11 +66,12 @@ private theorem le_max_add_of_le {x w b e : ℕ∞} {c : ℕ} (hx : x ≤ w + c)
 
 /-- The leaf bound of a term whose primitives are among those in `K` that the hypothesis covers.
 -/
-private theorem Tm.FirstOrder.exists_leafMax_le_of_subset {K : Set (Σ g h : B.G, B.Prim g h)}
-    (hprimOut : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ K → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
-    (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : B.den (E.dom e)) (d : B.den (E.cod e)),
-      allows ⟨e, x⟩ d → (StepClass.HasSize.size (ρ.ground (E.cod e)) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
+private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
+    {K : Set (Σ a b : FOTy B.G, B.Prim a b)}
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ K → ∃ c : ℕ, ∀ x : a.den B.den,
+      (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+    (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : (E.dom e).den B.den) (d : (E.cod e).den B.den),
+      allows ⟨e, x⟩ d → (ρ.leafMaxData (E.cod e) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
     {Γ : List (Ty B.G)} {a : Ty B.G} {t : Tm E Γ a} (ht : t.FirstOrder) (hK : t.prims ⊆ K)
     (hΓ : Ty.FirstOrderCtx Γ) (ha : a.FirstOrder) :
     ∃ L : ℕ, ∀ (η : FOEnv B Γ) (b : ℕ∞),
@@ -90,7 +92,7 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset {K : Set (Σ g h : B.G
     refine ⟨0, fun η m _ => ?_⟩
     change ((0 : ℕ) : ℕ∞) ≤ _
     simp
-  | @prim Γ g h p x _ _ =>
+  | @prim Γ a' b' p x _ _ =>
     obtain ⟨c, hc⟩ := hprimOut p (hK (Tm.mem_prims_prim p x))
     refine ⟨c, fun η m hb => ?_⟩
     rw [Tm.eval_prim] at hb ⊢
@@ -98,7 +100,9 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset {K : Set (Σ g h : B.G
     · exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun _ _ => trivial)
         hb.wpFold_demonicUnder_bind
     · intro _ _
-      exact le_max_add_of_le (hc v) (isChargeBoundUnder_of_tick_bind hv).1
+      change (ρ.leafMax b'.toTy (toFO b'.toTy ha _) : ℕ∞) ≤ _
+      rw [toFO_ofData, LeafRepr.leafMax_ofData]
+      exact le_max_add_of_le (hc _) (isChargeBoundUnder_of_tick_bind hv).1
   | @pair Γ a b x y hx hy ihx ihy =>
     obtain ⟨Lx, hLx⟩ := ihx ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ ha.1
     obtain ⟨Ly, hLy⟩ := ihy ((Tm.prims_arg_subset _ _ 1).trans hK) hΓ ha.2
@@ -232,20 +236,22 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset {K : Set (Σ g h : B.G
     · exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun _ _ => trivial)
         hb.wpFold_demonicUnder_bind
     · intro d hd
-      exact le_max_add_of_le (hc v d hd) (by simpa using hv.1)
+      change (ρ.leafMax (E.cod e).toTy (toFO (E.cod e).toTy ha _) : ℕ∞) ≤ _
+      rw [toFO_ofData, LeafRepr.leafMax_ofData]
+      exact le_max_add_of_le (hc _ d hd) (by simpa using hv.1)
 
-/-- **The leaf bound.** Let the result of each primitive that a first-order term applies exceed its
-price in size by at most a constant of the primitive, and each allowed answer of a call exceed the
-call's charge by at most a constant of the operation. Then the term, in a first-order context, has
-a constant `L` such that, within a budget `b` from nothing spent, every result of its evaluation
-along allowed answers has leaves of size at most the largest of the environment's leaves and
-`L + b`. -/
+/-- **The leaf bound.** Let each leaf of the result of each primitive that a first-order term
+applies exceed its price in size by at most a constant of the primitive, and each leaf of each
+allowed answer of a call exceed the call's charge by at most a constant of the operation. Then the
+term, in a first-order context, has a constant `L` such that, within a budget `b` from nothing
+spent, every result of its evaluation along allowed answers has leaves of size at most the largest
+of the environment's leaves and `L + b`. -/
 theorem Tm.FirstOrder.exists_leafMax_le
-    (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : B.den (E.dom e)) (d : B.den (E.cod e)),
-      allows ⟨e, x⟩ d → (StepClass.HasSize.size (ρ.ground (E.cod e)) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
+    (hcallOut : ∀ e : E.E, ∃ c : ℕ, ∀ (x : (E.dom e).den B.den) (d : (E.cod e).den B.den),
+      allows ⟨e, x⟩ d → (ρ.leafMaxData (E.cod e) d : ℕ∞) ≤ q ⟨e, x⟩ + c)
     {Γ : List (Ty B.G)} {a : Ty B.G} {t : Tm E Γ a} (ht : t.FirstOrder)
-    (hprimOut : ∀ {g h : B.G} (p : B.Prim g h), ⟨g, h, p⟩ ∈ t.prims → ∃ c : ℕ, ∀ x : B.den g,
-      (StepClass.HasSize.size (ρ.ground h) (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
     (hΓ : Ty.FirstOrderCtx Γ) (ha : a.FirstOrder) :
     ∃ L : ℕ, ∀ (η : FOEnv B Γ) (b : ℕ∞),
       FreeM.IsChargeBoundUnder (t.eval π (toEnv Γ η)) (Sum.elim q id) (allowsLeft allows) b →

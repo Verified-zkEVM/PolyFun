@@ -26,11 +26,12 @@ proofs, examples, import boundaries, or validation infrastructure.
 
 | Check | Scope |
 |---|---|
-| Default build | `PolyFun`, `ToCslib`, `ComplexityBackends`, `PolyFunExamples`, and `+PolyFunParliamentMain`, with `--wfail` |
+| Default build | `PolyFun`, `ToCslib`, `PolyFunExamples`, and `+PolyFunParliamentMain`, with `--wfail` |
 | Module policy | Module mode, explicit Interaction API, no production imports of examples/tests/executables, the textual core program-logic rules (`ToCslib` imports no `Std.WP`, `Std.Do`, or `Std.Tactic.Do` module, and only `PolyFunTest` calls `vcgen` or `mvcgen` or sets `experimental.vcgen`), PMF bridges (only a module `<M>/PMF.lean` beside a module `<M>.lean` directly imports Mathlib's probability mass functions, and only their `Basic` or `Monad` module), library layering (`ToCslib` imports neither `PolyFun` nor a backend, and `PolyFun` imports no backend), `import all` boundaries (tests may open backends, backends never open `PolyFun` or `ToCslib`, module canaries open nothing, no file opens an external library) |
 | Kernel-check bypasses | No tracked `.lean` file sets `debug.skipKernelTC` (other than to `false`) or calls `addDeclWithoutChecking`, `addDeclCore` or `lean_add_decl`, outside comments; `PolyFunTest/Logic/KernelRfl.lean` is the one allowed file |
 | Generated imports | Generated umbrellas match the tracked source tree |
 | Documentation | Checker regressions, agent symlink, local paths and heading anchors, module docstrings, README excerpt synchronization |
+| Comment fences | Fixture matrix, then a zero-baseline scan of every tracked and untracked-not-ignored `.lean` source: no block comment that begins its line may be followed by a declaration on the line where it ends |
 | `--lint` | Batteries environment linters and Mathlib text-style checks over production and example libraries plus the executable entry point |
 | `--test` | `PolyFunTest` with warnings and printed output fatal (`--wfail --iofail`), `lake test`, native CLI/filesystem tests, and both separate consumers |
 | `--axioms` | Axiom-sweep fixture matrix and zero-debt check over production, tutorial, case-study, and executable module roots, and over the import machinery's fixture modules, whose declarations an importer adds |
@@ -74,10 +75,9 @@ own `--check` still rejects any such declaration.
 Stage additions, deletions, and renames before generating the relevant umbrella:
 
 ```bash
-git add PolyFun ToCslib ComplexityBackends
+git add PolyFun ToCslib
 ./scripts/update-lib.sh
 ./scripts/update-lib.sh ToCslib
-./scripts/update-lib.sh ComplexityBackends
 ./scripts/validate.sh --lint --test --axioms
 ```
 
@@ -99,7 +99,7 @@ lake build polyfun-parliament --wfail
 uv run --no-project --python 3.12 python scripts/test-parliament-cli.py
 lake -d test/ParliamentConsumer build --wfail
 lake exe runLinter PolyFun   # once for each root in lintDriverArgs
-lake exe lint-style PolyFun ToCslib ComplexityBackends \
+lake exe lint-style PolyFun ToCslib \
   Examples.Tutorials.Requests Examples.Tutorials.Machines Examples.Tutorials.IndexedPrograms \
   Examples.Tutorials.InteractionTrees \
   Examples.Parliament PolyFunParliamentMain

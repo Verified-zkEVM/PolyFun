@@ -142,9 +142,10 @@ retaining the value and base effects. [Linked package laws](../../PolyFun/PFunct
 A `StatefulLens` ([`Handler/StateLens.lean`](../../PolyFun/PFunctor/Handler/StateLens.lean))
 is the stateful handler that answers every request with exactly one inner
 request; its substitution is `Stateful.run` of its handler (`mapFreeM_eq_run`).
-`DynComputation.wrapState` runs a machine against it as one product machine, and
-the [realizability guide](realizability.md#stateful-handler-substitution) bounds
-the cost of that substitution.
+`DynComputation.wrapState` runs a machine against it as one product machine, which
+resolves within the rounds of the source machine (`resolvesInUnder_wrapState`). On programs, the
+substitution costs at most the source program with each call charged its worst forwarded request
+(`StatefulLens.wpFold_charge_mapFreeM_le`).
 
 ## Bounds and continuing behavior
 

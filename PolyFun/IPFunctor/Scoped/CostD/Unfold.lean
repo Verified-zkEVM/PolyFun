@@ -147,9 +147,10 @@ theorem den_lit (g : B.G) (v : B.den g) : (Tm.lit (E := E) (Γ := Γ) g v).den �
 theorem den_natLit (n : ℕ) : (Tm.natLit (E := E) (Γ := Γ) n).den η = pure ⟨n⟩ :=
   rfl
 
-/-- Unfolding lemma of `Tm.den` at a primitive operation: the argument, then the operation. -/
-theorem den_prim {g h : B.G} (p : B.Prim g h) (x : Tm E Γ (.base g)) :
-    (Tm.prim p x).den η = x.den η >>= fun v => pure (B.apply p v) :=
+/-- Unfolding lemma of `Tm.den` at a primitive operation: the argument, then the operation at its
+data, with the result read as a value. -/
+theorem den_prim {a b : FOTy B.G} (p : B.Prim a b) (x : Tm E Γ a.toTy) :
+    (Tm.prim p x).den η = x.den η >>= fun v => pure (Val.ofData b (B.apply p (Val.toData a v))) :=
   rfl
 
 /-- Unfolding lemma of `Tm.den` at the unit. -/
@@ -200,9 +201,13 @@ theorem den_iterLam (n : Tm E Γ .nat) (body : Tm E (c :: Γ) c) (i : Tm E Γ c)
     iterT (Runner.untimed E) (Price.unit B) (fun x => body.den (Env.cons x η)) s k.down) = _
   simp only [iterT_untimed_eq_iterateM]
 
-/-- Unfolding lemma of `Tm.den` at a call: the argument, then the call at its value. -/
-theorem den_query (e : E.E) (x : Tm E Γ (.base (E.dom e))) :
-    (Tm.query e x).den η = x.den η >>= fun v => PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, v⟩ :=
+/-- Unfolding lemma of `Tm.den` at a call: the argument, then the call at its data, with the answer
+read as a value. -/
+theorem den_query (e : E.E) (x : Tm E Γ (E.dom e).toTy) :
+    (Tm.query e x).den η =
+      x.den η >>= fun v =>
+        PFunctor.FreeM.lift (P := E.toPFunctor) ⟨e, Val.toData (E.dom e) v⟩ >>= fun y =>
+          pure (Val.ofData (E.cod e) y) :=
   rfl
 
 end Den

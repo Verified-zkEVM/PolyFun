@@ -21,10 +21,14 @@ step of a given price is recorded. A value of a function type is a Kleisli arrow
 The steps that are priced are those of the weak call-by-value λ-calculus L of Forster, Kunze and
 Roth [FKR20]: an application, a `letE` (priced as the β-redex `(λx. b) e`), a `seq`, a branch of
 `case` and each iteration of `iter` cost one step of price `Price.step`; a primitive operation
-`p` at the argument `v` costs `Price.prim p v`. Variables, literals, abstractions, pairs,
+`p` at an argument with data `d` costs `Price.prim p d`. Variables, literals, abstractions, pairs,
 projections and injections are free. Both prices are fields of `Price`, and this file fixes
 neither. The intended instance prices a β-step at one and an arithmetic operation by the size of
 its argument.
+
+At the type of a first-order arity `a`, a value carries the same information as an element of the
+data `a.den B.den`, and `Val.toData` and `Val.ofData` convert between them. A primitive operation
+and a call read the data of their argument, and their result or answer is read back as a value.
 
 The two instances are:
 
@@ -36,13 +40,17 @@ The two instances are:
 
 * `Val`: the values of D at a type, for programs over an interface `Q`.
 * `Val.ofFirstOrder`: a value of a first-order type, read over another interface.
+* `Val.toData`, `Val.ofData`: the data of a value of a first-order arity, and the value of data.
 * `Price`, `Price.unit`: the prices of the steps, and the trivial price record.
+* `Price.ofBase`: the prices of a ground of operations between ground codes, from the prices of
+  its operations.
 * `Runner`, `Runner.timed`, `Runner.untimed`: how calls run and how steps are recorded.
 * `iterT`, `coreCBV`, `queryCBV`, `cbv`: the call-by-value algebra of D.
 * `Tm.eval`, `Tm.den`: the evaluator and the denotation.
 
 ## Main statements
 
+* `Val.toData_ofData`, `Val.ofData_toData`: the two conversions are inverse.
 * `Tm.eval_app`, `Tm.eval_letE`, `Tm.eval_seq`, `Tm.eval_prim`, `Tm.eval_case`,
   `Tm.eval_iter`, `Tm.eval_query`: the evaluator at each constructor that takes a step.
 
@@ -61,8 +69,8 @@ The fragment has no
 * conditional `ite`;
 * effect constructors `sample`, `get`, `set`, `fail`.
 
-Effects are calls of an effect signature (`query`); booleans are a ground type, with `case` on
-`unit ⊕ unit`.
+Effects are calls of an effect signature (`query`). A boolean is a value of a ground type, and
+`case` branches on it through a primitive operation into `sum unit unit`.
 
 ## References
 
@@ -101,18 +109,56 @@ value contains no closure, so the reading changes no data. -/
   | .sum a b, h, v => v.map (ofFirstOrder a h.1) (ofFirstOrder b h.2)
   | .arr _ _, h, _ => h.elim
 
+/-- The data of a value of the type of a first-order arity. -/
+@[expose] def Val.toData {Q : PFunctor.{u, u}} : (a : FOTy B.G) → Val B Q a.toTy → a.den B.den
+  | .base _, v => v
+  | .unit, v => v
+  | .prod a b, v => (toData a v.1, toData b v.2)
+  | .sum a b, v => v.map (toData a) (toData b)
+
+/-- The value of the data of a first-order arity. -/
+@[expose] def Val.ofData {Q : PFunctor.{u, u}} : (a : FOTy B.G) → a.den B.den → Val B Q a.toTy
+  | .base _, d => d
+  | .unit, d => d
+  | .prod a b, d => (ofData a d.1, ofData b d.2)
+  | .sum a b, d => d.map (ofData a) (ofData b)
+
+/-- The data of the value of data is that data. -/
+@[simp] theorem Val.toData_ofData {Q : PFunctor.{u, u}} :
+    (a : FOTy B.G) → (d : a.den B.den) → toData (Q := Q) a (ofData a d) = d
+  | .base _, _ | .unit, _ => rfl
+  | .prod a b, d => Prod.ext (toData_ofData a d.1) (toData_ofData b d.2)
+  | .sum a _, .inl d => congrArg Sum.inl (toData_ofData a d)
+  | .sum _ b, .inr d => congrArg Sum.inr (toData_ofData b d)
+
+/-- The value of the data of a value is that value. -/
+@[simp] theorem Val.ofData_toData {Q : PFunctor.{u, u}} :
+    (a : FOTy B.G) → (v : Val B Q a.toTy) → ofData a (toData a v) = v
+  | .base _, _ | .unit, _ => rfl
+  | .prod a b, v => Prod.ext (ofData_toData a v.1) (ofData_toData b v.2)
+  | .sum a _, .inl v => congrArg Sum.inl (ofData_toData a v)
+  | .sum _ b, .inr v => congrArg Sum.inr (ofData_toData b v)
+
 /-- The prices of the evaluation steps of D in the cost codomain `ω`. -/
 structure Price (B : Ground.{u}) (ω : Type u) where
   /-- The price of a β-step: an application, a `letE`, a `seq`, a branch, an iteration. -/
   step : ω
-  /-- The price of a primitive operation at its argument. -/
-  prim : {g h : B.G} → B.Prim g h → B.den g → ω
+  /-- The price of a primitive operation at the data of its argument. -/
+  prim : {a b : FOTy B.G} → B.Prim a b → a.den B.den → ω
+
+/-- The prices of a ground of operations between ground codes (`Ground.ofBase`): a step at
+`step`, and an operation `p : Prim g h` at `prim p` of its ground argument. -/
+@[expose] def Price.ofBase {G : Type u} {den : G → Type u} {Prim : G → G → Type u}
+    {apply : {g h : G} → Prim g h → den g → den h} {ω : Type u} (step : ω)
+    (prim : {g h : G} → Prim g h → den g → ω) : Price (Ground.ofBase G den Prim apply) ω :=
+  ⟨step, fun p => Ground.BasePrim.elim (motive := fun a _ _ => a.den den → ω)
+    (fun _ _ p => prim p) p⟩
 
 /-- How the evaluator runs in the interface `Q`: the calls of the effect signature `E`, and the
 record of a step of price `w`. A runner carries no state. -/
 structure Runner (E : Effect B) (Q : PFunctor.{u, u}) (ω : Type u) where
-  /-- Run the operation `e` at an argument. -/
-  call : (e : E.E) → B.den (E.dom e) → PFunctor.FreeM Q (B.den (E.cod e))
+  /-- Run the operation `e` at the data of an argument. -/
+  call : (e : E.E) → (E.dom e).den B.den → PFunctor.FreeM Q ((E.cod e).den B.den)
   /-- Record a step of price `w`. -/
   step : ω → PFunctor.FreeM Q PUnit
 
@@ -156,10 +202,10 @@ to right; an abstraction returns a Kleisli arrow. -/
     next 1 Env.empty
   | _, .lit _ v, _ => pure v
   | _, .natLit n, _ => pure ⟨n⟩
-  | _, .prim p, next => do
+  | _, .prim (a := a) (b := b) p, next => do
     let x ← next 0 Env.empty
-    R.step (π.prim p x)
-    pure (B.apply p x)
+    R.step (π.prim p (Val.toData a x))
+    pure (Val.ofData b (B.apply p (Val.toData a x)))
   | _, .unit, _ => pure PUnit.unit
   | _, .pair _ _, next => do
     let x ← next 0 Env.empty
@@ -189,12 +235,14 @@ to right; an abstraction returns a Kleisli arrow. -/
     let i ← next 2 Env.empty
     iterT R π f i n.down
 
-/-- The call-by-value reading of the calls: run the argument, then the operation. -/
+/-- The call-by-value reading of the calls: run the argument, then the operation at its data, and
+read the answer as a value. -/
 @[expose] def queryCBV (R : Runner E Q ω) :
     CBVInterpretation (querySignature E) (PFunctor.FreeM Q) (Val B Q)
   | _, .query e, next => do
     let x ← next 0 Env.empty
-    R.call e x
+    let y ← R.call e (Val.toData (E.dom e) x)
+    pure (Val.ofData (E.cod e) y)
 
 /-- The call-by-value reading of D in the runner `R` with the prices `π`. -/
 abbrev cbv (R : Runner E Q ω) (π : Price B ω) :
@@ -216,7 +264,7 @@ abbrev cbv (R : Runner E Q ω) (π : Price B ω) :
   rfl
 
 /-- Unfolding lemma of `Runner.timed`: a call of `e` is a call of the interface. -/
-@[simp] theorem Runner.timed_call (E : Effect B) (e : E.E) (x : B.den (E.dom e)) :
+@[simp] theorem Runner.timed_call (E : Effect B) (e : E.E) (x : (E.dom e).den B.den) :
     (Runner.timed E ω).call e x = CostD.call (P := E.toPFunctor) ⟨e, x⟩ := rfl
 
 /-- The prices of the denotation, which records no step. -/
@@ -272,10 +320,11 @@ theorem eval_seq (e : Tm E Γ a) (body : Tm E Γ b) :
       e.eval π η >>= fun _ => tick π.step >>= fun _ => body.eval π η := rfl
 
 /-- Unfolding lemma of `Tm.eval` at a primitive operation: the argument, then a tick of the
-price of the operation at the value of the argument. -/
-theorem eval_prim {g h : B.G} (p : B.Prim g h) (x : Tm E Γ (.base g)) :
+price of the operation at the data of the argument, and the result read as a value. -/
+theorem eval_prim {a b : FOTy B.G} (p : B.Prim a b) (x : Tm E Γ a.toTy) :
     (Tm.prim p x).eval π η =
-      x.eval π η >>= fun v => tick (π.prim p v) >>= fun _ => pure (B.apply p v) := rfl
+      x.eval π η >>= fun v => tick (π.prim p (Val.toData a v)) >>= fun _ =>
+        pure (Val.ofData b (B.apply p (Val.toData a v))) := rfl
 
 /-- Unfolding lemma of `Tm.eval` at a `case`: the scrutinee, one step, then the branch of its
 side. -/
@@ -293,10 +342,12 @@ theorem eval_iter (n : Tm E Γ .nat) (f : Tm E Γ (.arr c c)) (i : Tm E Γ c) :
       n.eval π η >>= fun k => f.eval π η >>= fun g => i.eval π η >>= fun v =>
         iterT (Runner.timed E ω) π g v k.down := rfl
 
-/-- Unfolding lemma of `Tm.eval` at a call: the argument, then the call at its value. -/
-theorem eval_query (e : E.E) (x : Tm E Γ (.base (E.dom e))) :
+/-- Unfolding lemma of `Tm.eval` at a call: the argument, then the call at its data, and the
+answer read as a value. -/
+theorem eval_query (e : E.E) (x : Tm E Γ (E.dom e).toTy) :
     (Tm.query e x).eval π η =
-      x.eval π η >>= fun v => CostD.call (P := E.toPFunctor) ⟨e, v⟩ := rfl
+      x.eval π η >>= fun v => CostD.call (P := E.toPFunctor) ⟨e, Val.toData (E.dom e) v⟩ >>=
+        fun y => pure (Val.ofData (E.cod e) y) := rfl
 
 end Eval
 

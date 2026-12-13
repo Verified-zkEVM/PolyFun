@@ -69,10 +69,9 @@ systems, finite mathematics, and algebraic structures over parallel APIs.
 If a reusable result is genuinely absent, keep the local result narrow and
 record the upstream search and the condition under which the local declaration
 can be deleted. PolyFun remains the correct home for polynomial, interaction,
-qualitative machine structure, and backend-relative quantitative accounting.
-Concrete machine and complexity theory lives in the optional `ComplexityBackends`
-library, one subdirectory per machine model, which bridges a concrete substrate to
-PolyFun realizability without entering the generic umbrella. Measure
+admissible machines and the bounds on their runs.
+Theorems that name a machine of cslib-frontier live in the nested `PolyFunFrontier`
+package. Measure
 interpretations live in `Measure` companions beside the constructions they interpret,
 and cryptographic policy and protocol-specific adequacy claims remain downstream.
 
