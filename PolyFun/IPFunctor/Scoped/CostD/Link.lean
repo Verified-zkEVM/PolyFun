@@ -48,6 +48,7 @@ trees and the evaluation trees of a cost language in CatCrypt-core
   `IPFunctor.CostD.TimedSim.tick_right`, `IPFunctor.CostD.TimedSim.delay_tick`,
   `IPFunctor.CostD.TimedSim.call_bind`: the rules in the form of `tick` and `call`.
 * `IPFunctor.CostD.TimedSim.bind`: the relation is closed under bind, the allowances adding.
+* `IPFunctor.CostD.TimedSim.trans` composes lenses, result relations and affine allowances.
 * `IPFunctor.CostD.TimedSim.cost_le`: the target costs at most `n` plus `K` times the source cost.
 * `IPFunctor.CostD.TimedSim.freeRel_erase`, `IPFunctor.CostD.TimedSim.map_erase`,
   `IPFunctor.CostD.TimedSim.liftM_erase`: agreement of the erased programs and of their
@@ -173,6 +174,59 @@ theorem bind {S : γ → δ → Prop} {f : α → PFunctor.FreeM (Ticked P ω) �
       _ = (q' (l.toFunA a) + ⨆ d, μ d) + m := (add_assoc _ _ _).symm
       _ ≤ (n + K • q a) + m := add_le_add hle le_rfl
       _ = n + m + K • q a := add_right_comm _ _ _
+
+/-- Chain two simulations through the same intermediate program and prices. The second factor
+scales both the first allowance and the first factor. A final answer pays for the continuation
+selected by its image under the second lens. -/
+theorem trans {U : PFunctor.{u, u}} {l' : Lens Q U} {q'' : U.A → ω} {S : β → γ → Prop}
+    {J : ℕ} {m : ω} {z : PFunctor.FreeM (Ticked U ω) γ}
+    (h : TimedSim l q q' R K n x t) (g : TimedSim l' q' q'' S J m t z) :
+    TimedSim (l' ∘ₗ l) q q'' (Relation.Comp R S) (J * K) (m + J • n) x z := by
+  induction h generalizing z m with
+  | tickSrc _ ih =>
+    refine .tickSrc ?_
+    rw [mul_comm J K, mul_nsmul, mul_comm K J, add_assoc, ← nsmul_add]
+    exact ih g
+  | pure hr =>
+    induction z generalizing m with
+    | pure => cases g with | pure hs => exact .pure ⟨_, hr, hs⟩
+    | lift_bind a k ih =>
+      cases g with
+      | tickTgt hg he =>
+        exact .tickTgt (ih _ hg) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+  | @tickTgt n r w _ _ _ hw ih =>
+    induction z generalizing m with
+    | pure =>
+      cases g with
+      | tickSrc hg =>
+        apply (ih hg).mono le_rfl
+        rw [add_assoc, add_comm (J • w), ← nsmul_add]
+        exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
+    | lift_bind a k iz =>
+      cases g with
+      | tickTgt hg he =>
+        exact .tickTgt (iz _ hg) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+      | tickSrc hg =>
+        apply (ih hg).mono le_rfl
+        rw [add_assoc, add_comm (J • w), ← nsmul_add]
+        exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
+  | @call n a k k' μ _ he ih =>
+    induction z generalizing m with
+    | pure => cases g
+    | lift_bind b f iz =>
+      cases g with
+      | tickTgt hg hw =>
+        exact .tickTgt (iz _ hg) (by rw [add_right_comm]; exact add_le_add hw le_rfl)
+      | call _ ν hg hν =>
+        let back := l'.toFunB (l.toFunA a)
+        refine .call a (fun d => ν d + J • μ (back d)) (fun d => ih _ (hg d)) ?_
+        have hs : ⨆ d, (ν d + J • μ (back d)) ≤ (⨆ d, ν d) + J • ⨆ b, μ b :=
+          iSup_le fun d => add_le_add (le_iSup ν d) (nsmul_le_nsmul_right (le_iSup μ _) J)
+        refine (add_le_add le_rfl hs).trans ?_
+        rw [← add_assoc]
+        refine (add_le_add hν le_rfl).trans ?_
+        rw [add_assoc, ← nsmul_add, mul_comm J K, mul_nsmul, add_assoc, ← nsmul_add]
+        exact add_le_add le_rfl (nsmul_le_nsmul_right he J)
 
 /-- The target costs at most the allowance plus `K` times the cost of the source. -/
 theorem cost_le (h : TimedSim l q q' R K n x t) : cost q' t ≤ n + K • cost q x := by

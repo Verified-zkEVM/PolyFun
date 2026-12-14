@@ -743,6 +743,14 @@ and as an equation at a ground type (`Tm.erase_eval`) and at every type without 
 is not a bound on the time of a machine, which also depends on the size of the values a step
 handles.
 
+`TimedSim.trans` in `CostD/Link.lean` chains two simulations with the same intermediate
+program and price function. If the first bounds cost by `n + K • T` and the second by
+`m + J • T`, the composite has allowance `m + J • n` and factor `J * K`.
+The second lens maps each answer back to the intermediate answer that selects the first
+continuation. This preserves the order of calls even when the next call depends on that
+answer. The composite inherits `cost_le` and `freeRel_erase`. For function graphs,
+`liftM_erase` gives agreement under any lawful handler.
+
 A first-order value (`FOVal`, `CostD/FirstOrderValue.lean`) is a value of D at a type without
 function types, with no interface: a ground value, the unit, a natural number, a pair or a sum. An
 environment of first-order values is a tuple, the nearest variable first (`FOEnv`). A step class
