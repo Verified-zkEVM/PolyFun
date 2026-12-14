@@ -416,6 +416,7 @@ public import PolyFun.PFunctor.Free.Cursor.Append
 public import PolyFun.PFunctor.Free.Cursor.Fork
 public import PolyFun.PFunctor.Free.Cursor.Occurrence
 public import PolyFun.PFunctor.Free.Cursor.ReplayTree
+public import PolyFun.PFunctor.Free.Cursor.Stopping
 public import PolyFun.PFunctor.Free.DeriveSig
 public import PolyFun.PFunctor.Free.Displayed
 public import PolyFun.PFunctor.Free.Displayed.Append
