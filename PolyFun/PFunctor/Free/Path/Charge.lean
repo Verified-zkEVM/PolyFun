@@ -97,6 +97,15 @@ theorem ProgramProgress.nonempty_path {x : FreeM P α} (hx : x.ProgramProgress) 
     obtain ⟨p⟩ := ih b (hr b)
     exact ⟨⟨b, p⟩⟩
 
+/-- Every reachable call of a restricted program has an allowed answer when `allows` admits an
+answer at every position, such as the answer of a measured program. -/
+theorem programProgress_restrict_of_forall_exists {allows : (a : P.A) → P.B a → Prop}
+    {x : FreeM P α} (h : ∀ position, ∃ direction, allows position direction) :
+    (x.restrict allows).ProgramProgress :=
+  @programProgress_of_nonempty (P.restrict allows) α (fun position =>
+    let ⟨direction, hdirection⟩ := h position
+    ⟨(⟨direction, hdirection⟩ : {direction // allows position direction})⟩) (x.restrict allows)
+
 namespace Path
 
 /-- The total charge of the calls along a completed path. -/
