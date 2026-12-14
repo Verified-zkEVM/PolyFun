@@ -58,9 +58,6 @@ namespace PFunctor
 
 section Basic
 
-instance : IsEmpty (A 0) := inferInstanceAs (IsEmpty PEmpty)
-instance instUniqueAOfNatOne : Unique (A 1) := inferInstanceAs (Unique PUnit)
-
 /-- The **universe polynomial functor** `Σ (T : Type u), y^ T`: positions are types,
 and the directions at a position `T` are its elements. Its extension `univ.Obj S` is
 `Σ (T : Type u), T → S`, so a dynamical system over `univ` is a transition system that

@@ -528,8 +528,7 @@ instance {a : (1 ◃ P).A} : IsEmpty ((1 ◃ P).B a) where
 
 /-- Composing the unit functor with `P` yields the unit functor. -/
 def oneComp : (1 : PFunctor.{uA, uB}) ◃ P ≃ₚ 1 where
-  equivA := (@_root_.Equiv.uniqueSigma _ (fun i => B 1 i → P.A)
-    (instUniqueAOfNatOne.{uA, uB})).trans (Equiv.pemptyArrowEquivPUnit _)
+  equivA := (_root_.Equiv.uniqueSigma fun i => B 1 i → P.A).trans (Equiv.pemptyArrowEquivPUnit _)
   equivB := fun _ => Equiv.equivPEmpty _
 
 /-- Associativity of composition -/

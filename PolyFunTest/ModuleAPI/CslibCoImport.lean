@@ -55,6 +55,18 @@ example (a : y.{uA, uB}.A) : Unique (y.{uA, uB}.B a) := inferInstance
 
 example (α : Type uA) (a : (C.{uA, uB} α).A) : IsEmpty ((C.{uA, uB} α).B a) := inferInstance
 
+/-- Instance search finds cslib's instances for the positions of `0` and `1` at any direction
+universe. cslib states them at direction universe `0`, so they leave no universe undetermined.
+The examples fail if PolyFun declares the same instances with the direction universe free: those
+take priority, and search then ends with that universe unassigned. -/
+example : IsEmpty (0 : PFunctor.{uA, uB}).A := inferInstance
+
+example : Unique (1 : PFunctor.{uA, uB}).A := inferInstance
+
+example (x : (0 : PFunctor.{uA, uB}).A) : False := isEmptyElim x
+
+example {α : Type uα} (e : α ≃ (0 : PFunctor.{uA, uB}).A) : IsEmpty α := e.isEmpty
+
 /-! ## Free programs -/
 
 /-- cslib's map-fusion law for the fold composes with `ToCslib`'s constructor-spelled node

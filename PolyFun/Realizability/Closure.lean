@@ -391,14 +391,15 @@ index pullback are `C`-morphisms.
 Two fields rather than one existential: the pullback is uniquely determined by the
 lens, so it is `Lens.pullHeadIdx` and only its admissibility is a hypothesis.
 
-Unlike `Lens.IsCartesian` this has no `.id` and no `.comp`, and that is not an
-oversight. `pullHeadIdx` compares the incoming answer's tag against the position
-the lens exposes. Even the *identity* lens's pullback therefore performs a decidable
-equality test on positions, and that is exactly the operation the rest of this layer
-is designed not to require of a step class. Admissibility of a lens is therefore a
-genuine hypothesis about the class, satisfiable by every realistic one but not
-derivable from the mixins. That is also why `seqComp` needs no such hypothesis:
-each phase's own `update?` performs its own tag test internally. -/
+Admissible lenses compose from products, sums and optional values alone
+(`Lens.IsAdmissible.comp`, in `PolyFun.Realizability.Interface`). Identities are different.
+`pullHeadIdx` compares the incoming answer's tag against the position the lens exposes, so
+even the *identity* lens's pullback performs a decidable equality test on positions, and
+that is exactly the operation the rest of this layer is designed not to require of a step
+class. The admissibility of `Lens.id p`, the tag test, is therefore a genuine hypothesis
+about the class, satisfiable by every realistic one but not derivable from the mixins.
+That is also why `seqComp` needs no such hypothesis: each phase's own `update?` performs
+its own tag test internally. -/
 structure _root_.PFunctor.Lens.IsAdmissible (C : StepClass.{u, v}) [C.HasProd]
     [C.HasSum] [C.HasOption] {p q : PFunctor.{u, u}} [DecidableEq q.A]
     {α β : Type u} (bd : Boundary C p α β) (posRep : C.Str q.A)
