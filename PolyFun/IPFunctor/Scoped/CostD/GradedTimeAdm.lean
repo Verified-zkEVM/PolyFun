@@ -6,6 +6,7 @@ Authors: Bas Spitters, Devon Tuma
 
 module
 
+public import PolyFun.Complexity.CostGrading.SizeGrade
 public import PolyFun.IPFunctor.Scoped.CostD.TimeAdm
 import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 import PolyFun.IPFunctor.Scoped.CostD.Unfold
@@ -14,8 +15,9 @@ import PolyFun.IPFunctor.Scoped.CostD.Unfold
 # Time admissibility at grades in the size of the input
 
 `TimeRealizer`, defined in `PolyFun/IPFunctor/Scoped/CostD/TimeAdm.lean`, bounds the cost of an
-arrow by one number for all inputs. A grade here is a size-relative grade (`SizeGrade`): a time,
-which bounds the cost, and a size, which bounds the size of every result, both monotone functions
+arrow by one number for all inputs. A grade here is a size-relative grade
+(`Complexity.SizeGrade ℕ`, in `PolyFun/Complexity/CostGrading/SizeGrade.lean`): a time, which
+bounds the cost, and a size, which bounds the size of every result, both monotone functions
 of the size of the input. A realizer at a grade (`GradedRealizer sz π q allows g f`) is a term of
 the first-order fragment in a context of one variable, as for `TimeRealizer`. Its evaluation at an
 input `x` costs at most `g.time (sz a x)`, its denotation, read back as data, is `f`, and each
@@ -31,7 +33,7 @@ value of a sum.
 
 ## The grades form a monoid
 
-The grades form an additive monoid that is not commutative (`SizeGrade.instAddMonoid`). The sum is
+The grades form an additive monoid that is not commutative. The sum is
 diagrammatic: `g₁ + g₂` is the grade of an arrow at `g₁` followed by an arrow at `g₂`. Its time is
 the time of `g₁` plus the time of `g₂` at the size of what `g₁` returns, and its size is the size
 of `g₂` at that size: `(g₁ + g₂).time n = g₁.time n + g₂.time (g₁.size n)` and
@@ -40,7 +42,9 @@ sizes compose as functions, and they act on the times by precomposition. The gra
 pointwise, and the sum is monotone in both arguments (`add_le_add`), since the times and sizes are
 monotone.
 
-The step of a `letE` is the grade `SizeGrade.step k`: time `k` and size the identity.
+The step of a `letE` is the grade `SizeGrade.step k`: time `k` and size the identity. It commutes
+with every grade (`SizeGrade.add_step_comm`), so the composite `g₁ + step k + g₂` is also
+`g₁ + g₂ + step k`, the composite law of a cost grading with overhead `step k`.
 
 ## The laws
 
@@ -78,10 +82,8 @@ A realizer at a grade whose time is bounded by `n` is one at time `n`
 
 ## Main definitions
 
-* `IPFunctor.CostD.SizeGrade`: a time and a size, monotone functions of the size of the input,
-  with the monoid of grades and its pointwise order.
-* `IPFunctor.CostD.SizeGrade.step`, `IPFunctor.CostD.SizeGrade.case`: the grades of a step and of
-  a `case`.
+* `Complexity.SizeGrade.step`, `Complexity.SizeGrade.case`: the grades of a step and of a
+  `case`.
 * `IPFunctor.CostD.IsSumSize`: sizings in which an injection into a sum adds at most one.
 * `IPFunctor.CostD.GradedRealizer`, `IPFunctor.CostD.GradedTimeAdm`: realizers and admissibility
   at a grade.
@@ -91,19 +93,17 @@ A realizer at a grade whose time is bounded by `n` is one at time `n`
 * `IPFunctor.CostD.GradedRealizer.pure`, `IPFunctor.CostD.GradedRealizer.bind`,
   `IPFunctor.CostD.GradedRealizer.mapSum`, `IPFunctor.CostD.gradedTimeAdm_pure`,
   `IPFunctor.CostD.gradedTimeAdm_bind`, `IPFunctor.CostD.gradedTimeAdm_mapSum`: the graded laws.
-* `IPFunctor.CostD.SizeGrade.add_step_ne_zero`: a step of positive price leaves the composite of
+* `Complexity.SizeGrade.add_step_ne_zero`: a step of positive price leaves the composite of
   grades without a unit.
+* `Complexity.SizeGrade.add_step_comm`: a step commutes with every grade.
 * `IPFunctor.CostD.LeafRepr.isSumSize_leafMaxData`: the largest leaf of data is a sizing for the
   coproduct.
 
 ## Provenance
 
-`SizeGrade`, its zero, its sum and its order are taken from CatCrypt-core
-(https://github.com/spitters/CatCrypt-core), `CatCryptCore/Crypto/CostDoubleSize.lean` at commit
-`6055c8d3c9d950c2af7c9abadcd62f062d5e8a01`, Copyright (c) 2026 CatCrypt Contributors, released
-under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`. CatCrypt-core
-orders the grades by a preorder; the partial order here has the same `≤`. There the grades grade a
-category of sized types with step counts; here they grade the realizers of D.
+The grades are CatCrypt-core's size-relative grades (https://github.com/spitters/CatCrypt-core),
+as `Complexity.SizeGrade` states them with their provenance. There they grade a category of sized
+types with step counts; here they grade the realizers of D.
 
 The realizers extend those of CatCrypt-core's time admissibility, ported in
 `PolyFun/IPFunctor/Scoped/CostD/TimeAdm.lean`, which keeps a constant bound because its cost does
@@ -115,88 +115,12 @@ public section
 
 universe v
 
-namespace IPFunctor.CostD
+namespace Complexity.SizeGrade
 
-open IPFunctor.ScopedSignature PFunctor
-
-/-! ## Grades -/
-
-/-- A size-relative grade: a bound on the time and a bound on the size of the output, both
-monotone functions of the size of the input. -/
-@[ext]
-structure SizeGrade where
-  /-- The time bound at an input size. -/
-  time : ℕ → ℕ
-  /-- The bound on the output size at an input size. -/
-  size : ℕ → ℕ
-  /-- The time bound is monotone. -/
-  time_mono : Monotone time
-  /-- The size bound is monotone. -/
-  size_mono : Monotone size
-
-namespace SizeGrade
-
-/-- The grade of `pure`: no time, and a result of the size of the input. -/
-instance instZero : Zero SizeGrade := ⟨⟨fun _ => 0, _root_.id, monotone_const, monotone_id⟩⟩
-
-/-- Sequencing: the second time bound is read at the output size of the first. -/
-instance instAdd : Add SizeGrade :=
-  ⟨fun a b => ⟨fun n => a.time n + b.time (a.size n), fun n => b.size (a.size n),
-    fun _ _ h => Nat.add_le_add (a.time_mono h) (b.time_mono (a.size_mono h)),
-    fun _ _ h => b.size_mono (a.size_mono h)⟩⟩
-
-@[simp] theorem zero_time (n : ℕ) : (0 : SizeGrade).time n = 0 :=
-  rfl
-
-@[simp] theorem zero_size (n : ℕ) : (0 : SizeGrade).size n = n :=
-  rfl
-
-@[simp] theorem add_time (g₁ g₂ : SizeGrade) (n : ℕ) :
-    (g₁ + g₂).time n = g₁.time n + g₂.time (g₁.size n) :=
-  rfl
-
-@[simp] theorem add_size (g₁ g₂ : SizeGrade) (n : ℕ) :
-    (g₁ + g₂).size n = g₂.size (g₁.size n) :=
-  rfl
-
-/-- The size-relative grades under sequencing, a monoid that is not commutative. -/
-instance instAddMonoid : AddMonoid SizeGrade where
-  add_assoc _ _ _ := by
-    ext n
-    · exact Nat.add_assoc _ _ _
-    · rfl
-  zero_add _ := by
-    ext n
-    · exact Nat.zero_add _
-    · rfl
-  add_zero _ := by
-    ext n
-    · rfl
-    · rfl
-  nsmul := nsmulRec
-
-/-- The pointwise order, in the time and in the size. -/
-instance instPartialOrder : PartialOrder SizeGrade where
-  le a b := (∀ n, a.time n ≤ b.time n) ∧ ∀ n, a.size n ≤ b.size n
-  le_refl _ := ⟨fun _ => le_rfl, fun _ => le_rfl⟩
-  le_trans _ _ _ h h' := ⟨fun n => (h.1 n).trans (h'.1 n), fun n => (h.2 n).trans (h'.2 n)⟩
-  le_antisymm _ _ h h' := SizeGrade.ext (funext fun n => le_antisymm (h.1 n) (h'.1 n))
-    (funext fun n => le_antisymm (h.2 n) (h'.2 n))
-
-theorem le_def {g g' : SizeGrade} :
-    g ≤ g' ↔ (∀ n, g.time n ≤ g'.time n) ∧ ∀ n, g.size n ≤ g'.size n :=
-  Iff.rfl
-
-instance instAddLeftMono : AddLeftMono SizeGrade :=
-  ⟨fun g _ _ h => le_def.2 ⟨fun n => Nat.add_le_add_left ((le_def.1 h).1 (g.size n)) _,
-    fun n => (le_def.1 h).2 (g.size n)⟩⟩
-
-instance instAddRightMono : AddRightMono SizeGrade :=
-  ⟨fun g _ _ h => le_def.2 ⟨fun n => Nat.add_le_add ((le_def.1 h).1 n)
-    (g.time_mono ((le_def.1 h).2 n)), fun n => g.size_mono ((le_def.1 h).2 n)⟩⟩
+/-! ## The grades of a step and of a `case` -/
 
 /-- The grade of a step of price at most `k`: time `k`, and a result of the size of the input. -/
-@[expose] def step (k : ℕ) : SizeGrade :=
+@[expose] def step (k : ℕ) : SizeGrade ℕ :=
   ⟨fun _ => k, _root_.id, monotone_const, monotone_id⟩
 
 @[simp] theorem step_time (k n : ℕ) : (step k).time n = k :=
@@ -211,27 +135,38 @@ instance instAddRightMono : AddRightMono SizeGrade :=
 /-- A step of positive price has no inverse on the left: the time of `e + step k` is at least `k`.
 So no grade is a unit for the composite `g₁ + step k + g₂`, which at `g₁ = e` and `g₂ = 0` would
 need `e + step k = 0`. -/
-theorem add_step_ne_zero {k : ℕ} (hk : k ≠ 0) (e : SizeGrade) : e + step k ≠ 0 := fun h => by
-  have := congrArg (fun g : SizeGrade => g.time 0) h
+theorem add_step_ne_zero {k : ℕ} (hk : k ≠ 0) (e : SizeGrade ℕ) : e + step k ≠ 0 := fun h => by
+  have := congrArg (fun g : SizeGrade ℕ => g.time 0) h
   simp only [add_time, step_time, zero_time] at this
   omega
 
 /-- The grade of a `case` on a sum, with a step of price at most `k`, of two arrows at `g₁` and
 `g₂`: the larger time plus `k`, and the larger size plus one, the size of a tag. -/
-@[expose] def case (k : ℕ) (g₁ g₂ : SizeGrade) : SizeGrade :=
+@[expose] def case (k : ℕ) (g₁ g₂ : SizeGrade ℕ) : SizeGrade ℕ :=
   ⟨fun n => max (g₁.time n) (g₂.time n) + k, fun n => max (g₁.size n) (g₂.size n) + 1,
     fun _ _ h => Nat.add_le_add_right (max_le_max (g₁.time_mono h) (g₂.time_mono h)) _,
     fun _ _ h => Nat.add_le_add_right (max_le_max (g₁.size_mono h) (g₂.size_mono h)) _⟩
 
-@[simp] theorem case_time (k : ℕ) (g₁ g₂ : SizeGrade) (n : ℕ) :
+@[simp] theorem case_time (k : ℕ) (g₁ g₂ : SizeGrade ℕ) (n : ℕ) :
     (case k g₁ g₂).time n = max (g₁.time n) (g₂.time n) + k :=
   rfl
 
-@[simp] theorem case_size (k : ℕ) (g₁ g₂ : SizeGrade) (n : ℕ) :
+@[simp] theorem case_size (k : ℕ) (g₁ g₂ : SizeGrade ℕ) (n : ℕ) :
     (case k g₁ g₂).size n = max (g₁.size n) (g₂.size n) + 1 :=
   rfl
 
-end SizeGrade
+/-- A step commutes with every grade: its time is constant and it keeps the size. -/
+theorem add_step_comm (g : SizeGrade ℕ) (k : ℕ) : g + step k = step k + g := by
+  ext n
+  · simp [Nat.add_comm]
+  · simp
+
+end Complexity.SizeGrade
+
+namespace IPFunctor.CostD
+
+open Complexity IPFunctor.ScopedSignature PFunctor
+
 
 /-! ## Sizes of data -/
 
@@ -303,7 +238,7 @@ Its denotation, read back as data, is `f`. Each result of `f x` along the answer
 has size at most `g.size (sz a x)`. -/
 structure GradedRealizer (sz : (a : FOTy B.G) → a.den B.den → ℕ) (π : Price B ℕ∞)
     (q : E.toPFunctor.A → ℕ∞) (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop)
-    {a b : FOTy B.G} (g : SizeGrade)
+    {a b : FOTy B.G} (g : SizeGrade ℕ)
     (f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)) where
   /-- The term, in the context of one variable. -/
   body : Tm E [a.toTy] b.toTy
@@ -322,7 +257,7 @@ structure GradedRealizer (sz : (a : FOTy B.G) → a.den B.den → ℕ) (π : Pri
 /-- Admissibility at the grade `g`: a term of the first-order fragment realizes `f` at `g`. -/
 @[expose] def GradedTimeAdm (sz : (a : FOTy B.G) → a.den B.den → ℕ) (π : Price B ℕ∞)
     (q : E.toPFunctor.A → ℕ∞) (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop)
-    {a b : FOTy B.G} (g : SizeGrade)
+    {a b : FOTy B.G} (g : SizeGrade ℕ)
     (f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)) : Prop :=
   Nonempty (GradedRealizer sz π q allows g f)
 
@@ -330,7 +265,7 @@ namespace GradedRealizer
 
 variable {sz : (a : FOTy B.G) → a.den B.den → ℕ} {π : Price B ℕ∞} {q : E.toPFunctor.A → ℕ∞}
   {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {a b c d : FOTy B.G}
-  {g g' g₁ g₂ : SizeGrade}
+  {g g' g₁ g₂ : SizeGrade ℕ}
 
 /-- A realizer at a grade is one at every larger grade. -/
 def relax {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
@@ -470,7 +405,7 @@ section Laws
 
 variable {sz : (a : FOTy B.G) → a.den B.den → ℕ} {π : Price B ℕ∞} {q : E.toPFunctor.A → ℕ∞}
   {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {a b c d : FOTy B.G}
-  {g g' g₁ g₂ : SizeGrade} {k : ℕ}
+  {g g' g₁ g₂ : SizeGrade ℕ} {k : ℕ}
   {f₁ : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
 
 theorem GradedTimeAdm.mono (h : GradedTimeAdm sz π q allows g f₁) (hg : g ≤ g') :

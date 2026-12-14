@@ -37,7 +37,7 @@ public section
 
 namespace PolyFunTest.CostDGradedTimeAdm
 
-open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor
+open Complexity IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor
 
 /-- Doubling a word. -/
 @[expose] def dup (x : List Bool) : List Bool :=
@@ -67,7 +67,7 @@ theorem isSumSize_wordSize : IsSumSize wordSize where
   inr_le _ _ _ := le_rfl
 
 /-- Time and size `2 * n`. -/
-@[expose] def dupGrade : SizeGrade :=
+@[expose] def dupGrade : SizeGrade ℕ :=
   ⟨fun n => 2 * n, fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h,
     fun _ _ h => Nat.mul_le_mul_left 2 h⟩
 

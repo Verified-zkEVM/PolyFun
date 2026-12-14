@@ -38,7 +38,7 @@ public section
 
 namespace PolyFunFrontierTest.CostDGradedTimeAdm
 
-open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor PFunctor.StepClass
+open Complexity IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor PFunctor.StepClass
   Turing.MultiTapeTM PolyFunFrontierTest.CostDLoop
 open Cslib.Probability (IsPPTOn)
 
@@ -55,7 +55,7 @@ abbrev words : Ground.{0} :=
   Price.ofBase 1 fun _ x => ((2 * x.length : ℕ) : ℕ∞)
 
 /-- Time and size `2 * n`. -/
-@[expose] def dupGrade : SizeGrade :=
+@[expose] def dupGrade : SizeGrade ℕ :=
   ⟨fun n => 2 * n, fun n => 2 * n, fun _ _ h => Nat.mul_le_mul_left 2 h,
     fun _ _ h => Nat.mul_le_mul_left 2 h⟩
 

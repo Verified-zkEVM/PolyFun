@@ -70,8 +70,8 @@ argument about the statement, not a theorem of this file.
   after handling, under the same hypotheses.
 * `IPFunctor.CostD.isSumSize_encSize`: encoded lengths are a sizing for the coproduct law of
   graded realizers.
-* `IPFunctor.CostD.SizeGrade.polynomiallyBounded_add_time`,
-  `IPFunctor.CostD.SizeGrade.polynomiallyBounded_add_size`: composites of polynomial grades are
+* `Complexity.SizeGrade.polynomiallyBounded_add_time`,
+  `Complexity.SizeGrade.polynomiallyBounded_add_size`: composites of polynomial grades are
   polynomial.
 
 ## Implementation notes
@@ -159,7 +159,7 @@ public section
 
 namespace IPFunctor.CostD
 
-open IPFunctor.ScopedSignature PFunctor Turing.MultiTapeTM
+open Complexity IPFunctor.ScopedSignature PFunctor Turing.MultiTapeTM
 open Cslib.Probability (IsPPTOn)
 
 variable {B : Ground.{0}} {E : Effect B}
@@ -423,13 +423,13 @@ theorem isSumSize_encSize (enc : ∀ g, B.den g ↪ List Bool) : IsSumSize (encS
 
 /-- The time of a composite grade is polynomially bounded when the times of both grades and the
 size of the first are: it is the first time plus the second time at the first size. -/
-theorem SizeGrade.polynomiallyBounded_add_time {g₁ g₂ : SizeGrade}
+theorem _root_.Complexity.SizeGrade.polynomiallyBounded_add_time {g₁ g₂ : SizeGrade ℕ}
     (ht₁ : Cslib.PolynomiallyBounded g₁.time) (hs₁ : Cslib.PolynomiallyBounded g₁.size)
     (ht₂ : Cslib.PolynomiallyBounded g₂.time) : Cslib.PolynomiallyBounded (g₁ + g₂).time :=
   ht₁.add (ht₂.comp hs₁)
 
 /-- The size of a composite grade is polynomially bounded when both sizes are. -/
-theorem SizeGrade.polynomiallyBounded_add_size {g₁ g₂ : SizeGrade}
+theorem _root_.Complexity.SizeGrade.polynomiallyBounded_add_size {g₁ g₂ : SizeGrade ℕ}
     (hs₁ : Cslib.PolynomiallyBounded g₁.size) (hs₂ : Cslib.PolynomiallyBounded g₂.size) :
     Cslib.PolynomiallyBounded (g₁ + g₂).size :=
   hs₂.comp hs₁
@@ -445,7 +445,7 @@ what the laws of `GradedRealizer` use to grade a composite. -/
 theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
     (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : SizeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    {g : SizeGrade ℕ} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
     (r : GradedRealizer (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
@@ -472,7 +472,7 @@ theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
 theorem GradedTimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
     (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : SizeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
+    {g : SizeGrade ℕ} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
     (h : GradedTimeAdm (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)

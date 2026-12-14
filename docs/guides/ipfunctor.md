@@ -880,8 +880,8 @@ are lemmas beside the gradings. Forgetting the number of nodes (`forgetSize`) is
 model that is both lax and oplax.
 
 `CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade is
-CatCrypt-core's size-relative grade (`SizeGrade`): a time and a size, both monotone functions
-`ℕ → ℕ`. A realizer at the grade `g` (`GradedRealizer sz π q allows g f`) costs at most
+a size-relative grade (`Complexity.SizeGrade ℕ`, from CatCrypt-core): a time and a size, both
+monotone functions `ℕ → ℕ`. A realizer at the grade `g` (`GradedRealizer sz π q allows g f`) costs at most
 `g.time (sz a x)` at an input `x`, and each result of `f x` along the allowed answers has size at
 most `g.size (sz a x)`. The sizing `sz` of first-order data is a parameter, since a ground type has
 no length until an encoding is chosen. The grades form an additive monoid that is not commutative,
@@ -894,7 +894,10 @@ composition at `g₁ + step k + g₂`. The coproduct is at `SizeGrade.case k g�
 plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
 (`IsSumSize`). With free steps the composite is at `g₁ + g₂`, so the arrows admissible at each grade
 form a category graded by the monoid. A positive step price leaves the composite `g₁ + step k + g₂`
-without a unit (`SizeGrade.add_step_ne_zero`).
+without a unit (`SizeGrade.add_step_ne_zero`). A step commutes with every grade
+(`SizeGrade.add_step_comm`), so `gradedTimeAdmGrading sz` in `CostD/TimeAdmGrading.lean` is a cost
+grading by `SizeGrade ℕ` with unit `0` and overhead `step k`; its coproduct law is the lemma
+`gradedTimeAdmGrading_mapSum`.
 [`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
 The composite costs exactly its grade, while composing the times at the size of the input, without
 the size of the first result, gives less than the cost at every non-empty word. The same file shows
