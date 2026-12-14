@@ -319,6 +319,21 @@ relates kernel comparison to function factorization for deterministic experiment
   times the expectation for each of the `k.choose 2` pairs
   (`pow_wpFold_lintegral_le_forksUntil_diverges_add`). With two branches these are the bounds
   for `forkUntil` (`wpFold_forksUntil_two`).
+- **Sampling a supply first, or calling on demand**
+  ([`Supply/Sample`](../../PolyFun/PFunctor/Supply/Sample.lean)).
+  A supply holds a list of answers at each operation. `Supply.sample positions` samples one with
+  a call for each listed position, and `Supply.runOr` runs a program against a supply and makes
+  the call once the list at a position is empty. The two ways of answering agree under every
+  specification whose calls commute and whose unused calls keep each constant
+  (`OpSpec.Commutative`, `OpSpec.Affine`, `wpFold_sample_bind_runOr`). Answers the program never
+  reads are integrated out, so no bound on its calls is needed. Over countable answers and
+  probability measures, sampling first gives the output measure of the program
+  (`measureFold_sample_bind_runOr`). A supply cut before answer `n` at `i` is a sampled supply
+  with fresh entries past the cut (`wpFold_sample_takeAt`), so a run against the supply and a
+  rerun against the cut supply with one fresh answer at `i` are two completions of a shared
+  program. The square of the mass of a set is at most the mass of that fork on pairs in the set
+  (`Supply.forkAt`, `sq_measureFold_le_measureFold_forkAt`). The cut is chosen in the supply, not
+  in the run, so no premise that a run reaches it is needed.
 - **Rewinding until a second success**
   ([`Free/Measure/Rewind`](../../PolyFun/PFunctor/Free/Measure/Rewind.lean)).
   An extractor that reruns the residual at a cut until it succeeds again runs the retry
