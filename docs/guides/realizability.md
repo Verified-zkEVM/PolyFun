@@ -811,6 +811,19 @@ Theorems between the rungs:
   does so through a composite of handlers certified by count matrices.
 - Calls to sized contracts. Contracts read the charge of completed paths, and
   `FreeM.Path.charge_le_of_isChargeBound` bounds each such charge by a budget.
+- Runs and sized contracts, in both directions (`PolyFun/Realizability/PolyRunSized.lean`). A
+  family is a measured program through `MeasuredProgram.ofFamily`, on the subtype of a domain
+  through `contramap Subtype.val`, with unit prices and the encoded input size. A polynomial run
+  that implements the family gives its `PolyCostUnder` (`PolyRun.polyCostUnder`). Conversely,
+  `isPolyRealizableOn_of_polyCostUnder` gives a polynomial run from `PolyCostUnder`, an admissible
+  realization that implements the family, polynomially sized reachable states, and progress: every
+  reachable call of the restricted program has an allowed answer
+  (`FreeM.programProgress_restrict_of_forall_exists`). A contract bounds the charge of completed
+  paths, which ignores a call with no allowed answer and the calls before it on its branch, while a
+  run counts every call as a round. Without progress the converse fails: a chain of `n` calls
+  ending in a call with no allowed answer meets the contract with envelope `0`, and its cost
+  `n + 1` has no bound in a size that does not grow with `n`
+  ([the regression](../../PolyFunTest/Realizability/PolyRunSized.lean)).
 - Calls to runs, in both directions. The rounds of a machine that implements a program are the
   program's unit-charge cost (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`).
   `PolyRun.ofChargeBound` takes a charge bound as the rounds of a run, and
@@ -829,9 +842,9 @@ Theorems between the rungs:
   program in `IsOraclePPTOn` the law of a program that a polynomial run implements. The run is of a
   program with the same law, not of the original program.
 
-The library has no theorem from handler certificates or sized contracts to runs, or from expected
-cost to a run or a machine class. A charge bound alone never gives a run: the run also needs
-admissible steps and a bound on the reachable state, which no count of calls supplies.
+The library has no theorem from handler certificates to runs, or from expected cost to a run or
+a machine class. A charge bound alone never gives a run: the run also needs admissible steps and a
+bound on the reachable state, which no count of calls supplies.
 
 A polynomial run leaves the cost of a step to the step class and bounds what the class cannot see:
 how many rounds a run takes and how large its state grows. At `StepClass.multiTapePolyTime` each

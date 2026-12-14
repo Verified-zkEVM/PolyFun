@@ -23,7 +23,8 @@ to arithmetic by `simp` (see `cost_bound`). It relates to the budget `IsChargeBo
 ordered monoids: `isChargeBound_of_cost_le` holds in general, and `cost_le_of_isChargeBound` needs
 addition to distribute over nonempty suprema (`AddSupDistrib`, which holds in `ℕ∞` and pointwise,
 from `ToCslib.Order.AddSupDistrib`, and in `ℝ≥0∞` from `ToCslib.Data.ENNReal.AddSupDistrib`).
-`isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound on the cost in `ℕ∞`.
+`isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound on the cost in `ℕ∞`,
+and `isChargeBoundUnder_iff_costUnder_natCast_le` does the same along allowed answers.
 A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : ℕ∞)) x`.
 
 With monotone addition, the relabelled program costs at most the source program with prices
@@ -58,6 +59,8 @@ invariance under the relational lift of a code (`PFunctor.FreeRel.cost_eq`).
   implies the structural charge bound.
 - `PFunctor.FreeM.isChargeBound_iff_cost_natCast_le`: a natural-number charge bound is
   equivalent to the cost with charges cast to `ℕ∞` being at most the budget.
+- `PFunctor.FreeM.isChargeBoundUnder_iff_costUnder_natCast_le`: the same along allowed answers,
+  with the restricted cost.
 - `PFunctor.FreeM.costWith_liftM_le`: charging each source call its implementation's
   worst-case cost bounds the cost of the interpreted program, with the same leaf charges.
 -/
@@ -558,6 +561,14 @@ end CostAlgebra
 theorem isChargeBound_iff_cost_natCast_le {x : FreeM P α} {c : P.A → ℕ} {n : ℕ} :
     IsChargeBound x c n ↔ cost (fun a => (c a : ℕ∞)) x ≤ n := by
   rw [← isChargeBound_natCast_iff (R := ℕ∞), Nat.cast_zero, isChargeBound_iff_cost_le]
+
+/-- A natural-number budget along allowed answers is a bound on the restricted worst-case cost in
+`ℕ∞`: the restricted form of `isChargeBound_iff_cost_natCast_le`. -/
+theorem isChargeBoundUnder_iff_costUnder_natCast_le {x : FreeM P α} {c : P.A → ℕ}
+    {allows : (a : P.A) → P.B a → Prop} {n : ℕ} :
+    IsChargeBoundUnder x c allows n ↔ costUnder (fun a => (c a : ℕ∞)) allows x ≤ n := by
+  rw [← isChargeBoundUnder_natCast_iff (R := ℕ∞), Nat.cast_zero,
+    isChargeBoundUnder_iff_costUnder_le]
 
 section CostTransfer
 
