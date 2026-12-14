@@ -824,6 +824,15 @@ the original (`wpFold_liftM`, functorial by `OpSpec.pullback_pullback`). For cha
 simulation overhead: a simulated program costs at most the original with each call charged its
 handler's worst case (`wpFold_charge_liftM_le`, `handlerCost`).
 
+Cuts before a call move through sequences and handlers (`Free/Cursor/Subst.lean`). The cut of
+`y.bind f` falls in `y` or in `f`, with the calls of `y` taken off its index
+(`wpFoldCut_bind`). If a handler makes one charged call for each charged operation of its source
+and none for the others, call `k` of the handled program falls inside the handler's program for
+call `k` of the source. The cut of the handled program is then the cut of the source program
+under the pullbacks of the three specifications, with the call at the cut read by the cut of its
+handler (`OpSpec.pullbackCut`, `wpFoldCut_liftM`; with a state, `OpSpec.statePullbackCut` and
+`wpFoldCut_run_liftM`). `cutAt_liftM` and `cutAt_run_liftM` say the same of the program cut.
+
 There are two ways to state such a bound as a core triple.
 
 - **The upper-bound reading.** `OpSpec.toUpperWPMonad` reads any monotone spec in the order dual,
