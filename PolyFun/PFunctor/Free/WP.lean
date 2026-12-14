@@ -265,6 +265,14 @@ theorem wpFold_bind (Φ : OpSpec P l) (x : FreeM P α) (f : α → FreeM P β)
     (post : β → l) :
     wpFold Φ (x >>= f) post = wpFold Φ x fun a => wpFold Φ (f a) post :=
   wpFold_bind' Φ x f post
+
+/-- The fold of a mapped program, across result universes. `wpFold_map` is the statement for
+`f <$> x`. -/
+theorem wpFold_map' {X : Type uX} {Y : Type uY} (Φ : OpSpec P l) (f : X → Y) (x : FreeM P X)
+    (post : Y → l) : wpFold Φ (FreeM.map f x) post = wpFold Φ x fun a => post (f a) := by
+  induction x with
+  | pure a => rfl
+  | lift_bind a r ih => exact congrArg (Φ a) (funext fun b => ih b)
 /-! ### The rest of the `do` fragment
 
 `wpFold` is a fold, so every combinator `do`-notation elaborates to reduces to `wpFold_bind` and

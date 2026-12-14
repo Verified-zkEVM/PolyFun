@@ -200,7 +200,8 @@ relates kernel comparison to function factorization for deterministic experiment
   two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`).
   The laws of the integral at one call pass to the fold through the generic laws of
   [`Free/WP`](../../PolyFun/PFunctor/Free/WP.lean). Over discrete answers the fold is additive
-  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_const_mul`). For all
+  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_finset_sum`,
+  `wpFold_lintegral_const_mul`). For all
   answer measures it is superadditive (`le_wpFold_lintegral_add`), as the lower integral is, and
   commutes with scaling by a finite constant (`wpFold_lintegral_const_mul'`).
   To see why `post` matters even for a pure return, give a bit the measurable sets `∅` and
@@ -250,6 +251,26 @@ relates kernel comparison to function factorization for deterministic experiment
   the answer measures (`ExpectationWP.algebra_freeM`, `ExpectationWP.algebraULift_freeM`). All of
   these algebras are definitions. `open scoped PFunctor.FreeM.Expectation` installs the algebra of
   `PFunctor.AnswerMeasure`.
+- **Forks at a stopping rule**
+  ([`Free/Measure/Fork`](../../PolyFun/PFunctor/Free/Measure/Fork.lean)).
+  A fork runs a program to a stopping point and then runs what is left twice (`forkUntil`, in
+  [`Free/Cursor/Stopping`](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean)). Under answer
+  measures of total mass at most one, and for every rule, the square of the expectation of `S`
+  is at most the expectation over the fork of the product of `S` at the two outputs
+  (`sq_wpFold_lintegral_le_forkUntil`). Over discrete answers the two runs can be asked to take
+  different answers at the stopping point (`Path.Forked.Diverges`). The square is then at most
+  the expectation over the diverging forks plus `c` times the expectation of `S`, where `c`
+  bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
+  before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
+  this bound over a finite family of rules, for the fork whose rule is chosen from the output of
+  the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
+  (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
+  specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
+  the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
+  fork share the trace of the prefix and continue with two different answers to one request
+  (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
+  exactly when it holds more than `n` calls of it
+  (`Path.head?_residual_cut_atCall_ne_none_iff`).
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
