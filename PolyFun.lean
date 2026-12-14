@@ -367,6 +367,7 @@ public import PolyFun.PFunctor.Dynamical.Bisimulation
 public import PolyFun.PFunctor.Dynamical.CofreeMate
 public import PolyFun.PFunctor.Dynamical.CofreeMate.FiniteProjection
 public import PolyFun.PFunctor.Dynamical.Combinators
+public import PolyFun.PFunctor.Dynamical.Context
 public import PolyFun.PFunctor.Dynamical.DynComputation
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
@@ -375,6 +376,7 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
 public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
 public import PolyFun.PFunctor.Dynamical.DynComputation.Loop
+public import PolyFun.PFunctor.Dynamical.DynComputation.Pause
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
@@ -533,6 +535,7 @@ public import PolyFun.PFunctor.Lens.State
 public import PolyFun.PFunctor.Lens.Universal
 public import PolyFun.PFunctor.Lens.Yoneda
 public import PolyFun.PFunctor.M
+public import PolyFun.PFunctor.M.Context
 public import PolyFun.PFunctor.M.Vertex
 public import PolyFun.PFunctor.M.WellFounded
 public import PolyFun.PFunctor.Measure

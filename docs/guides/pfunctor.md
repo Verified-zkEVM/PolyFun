@@ -457,6 +457,17 @@ returns `none` at the hole, and plugging is sequencing after it
 the hole, and its slope is the mass of the answers taken. See the
 [program logic guide](program-logic.md) and the [probability guide](probability.md).
 
+### Contexts of possibly infinite trees
+
+`PolyFun/PFunctor/M/Context.lean` applies the derivative to `M P`. An `M.Context P` is a list of
+elements of `(derivative P).Obj (M P)`, from the root to the hole, and `M.Context.plug` puts a tree
+at the hole. A vertex of a tree is such a context: `M.Vertex.toContext` reads it, plugging the
+subtree at the vertex gives the tree back (`M.Vertex.plug_toContext`), and the context determines
+the vertex (`M.Vertex.toContext_injective`). Depth, concatenation and the split at a depth are
+`length`, append, `take` and `drop` of the context. A prefix of an orbit of a system is a context
+of its behaviour tree (`DynSystem.Prefix.toContext`, `DynSystem.Prefix.plug_toContext`, in
+`PolyFun/PFunctor/Dynamical/Context.lean`), so the prefixes of a concurrent execution are too.
+
 ### Marks on directions
 
 A display `S` over `P` marks directions. A displayed position `c : S.position a` is a
