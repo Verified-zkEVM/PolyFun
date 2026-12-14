@@ -370,7 +370,10 @@ swap, and both branches of a fully branching receiver protocol.
 [`TranscriptTree`](../../PolyFunTest/Interaction/TwoParty/TranscriptTree.lean) checks
 a tree of transcripts as a [selected tree](pfunctor.md#selected-trees): one move at a request
 of the sender and `k` moves at a request of the receiver, with its transcripts as leaves and
-its split along `FreeM.append`.
+its split along `FreeM.append`. Each fork of a run at the challenge whose two branches take
+different challenges is such a tree with two challenges. When each challenge has mass at most
+`c`, the forks whose two branches accept and take different challenges have mass at least the
+square of the acceptance mass, less `c` times it.
 [`Schedule`](../../PolyFunTest/Interaction/TwoParty/Lens/Schedule.lean) checks
 trace disagreement for an effectful observer, agreement for pure observers
 at both ownership roles, and a commuting effectful counterpart seam. The

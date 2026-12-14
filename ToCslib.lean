@@ -33,6 +33,7 @@ public import ToCslib.Data.PFunctor.Free.Loops
 public import ToCslib.Logic.Equiv.PLiftEq
 public import ToCslib.Logic.Equiv.SubtypeNe
 public import ToCslib.MeasureTheory.Function.AEMeasurable
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Pow
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Singleton
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Square
 public import ToCslib.MeasureTheory.Integral.Marginal

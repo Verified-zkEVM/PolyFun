@@ -123,8 +123,11 @@ The implementation and its cardinality theorem use only Mathlib.
   `ToCslib/MeasureTheory/Integral/Lebesgue/Singleton.lean` stages the lower integral of a
   function with a value at one point, a candidate for Mathlib's
   `Mathlib/MeasureTheory/Integral/Lebesgue/Add.lean`.
-  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
-  lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Pow.lean` stages the power-mean inequality for a lower
+  integral under a measure of total mass at most one, and
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` two bounds on the square of a lower
+  integral, the first its case of the square. Both are candidates for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
   `ToCslib/Probability/Distributions/SetBernoulli.lean`
   stages finite sums for independent trials with one probability for each element, which
   `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
