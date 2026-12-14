@@ -171,6 +171,21 @@ theorem le_wpFold_lintegral_add (x : FreeM P α) (f g : α → ℝ≥0∞) :
       wpFold (OpSpec.lintegral ν) x fun r => f r + g r :=
   le_wpFold_add (OpSpec.lintegral_mono ν) (fun _ f g => le_lintegral_add f g) x f g
 
+/-- Over discrete answers, the fold of the integration spec commutes with a finite sum of
+postconditions. -/
+theorem wpFold_lintegral_finset_sum [∀ a, DiscreteMeasurableSpace (P.B a)] {ι : Type*}
+    (s : Finset ι) (x : FreeM P α) (f : ι → α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x (fun r => ∑ i ∈ s, f i r) =
+      ∑ i ∈ s, wpFold (OpSpec.lintegral ν) x (f i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    simp only [Finset.sum_empty]
+    exact wpFold_const (fun a => by rw [OpSpec.lintegral_apply, lintegral_zero]) x
+  | insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    rw [wpFold_lintegral_add, ih]
+
 /-- Over discrete answers, scaling the postcondition by a constant scales the fold of the
 integration spec. -/
 theorem wpFold_lintegral_const_mul [∀ a, DiscreteMeasurableSpace (P.B a)] (x : FreeM P α)
