@@ -129,6 +129,10 @@ The implementation and its cardinality theorem use only Mathlib.
   stages finite sums for independent trials with one probability for each element, which
   `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
   probability for every element.
+  `ToCslib/Algebra/BigOperators/Intervals.lean` stages the sum of the natural numbers below `n`,
+  cast to a semiring, as `n.choose 2`. It is the sum of the union bound along a run when each step
+  is charged once for each earlier step (`PolyFun/PFunctor/Free/Measure/Positions.lean`), and a
+  candidate for Mathlib's `Mathlib/Algebra/BigOperators/Intervals.lean`.
 - **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
   sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
   product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.

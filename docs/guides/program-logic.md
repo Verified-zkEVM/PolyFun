@@ -763,6 +763,26 @@ precondition. For `StateT S (Except ε)` the error predicate sees only the excep
 `ExceptT ε (StateM S)` it also sees the state where the exception was thrown, so the frame acts
 pointwise on the error predicate.
 
+## Sums over the cursors of a run
+
+`PolyFun/PFunctor/Free/Cursor/Sum.lean` reads a charge on cursors, a value for every position that
+a run may pass, by a specification. `FreeM.cursorSum Φ x c` is the charge at the root plus the
+reading by `Φ` of the sums below each answer. The value of a program is the sum of the charge
+that is the postcondition at the leaves (`cursorSum_leafCharge`), and a charge for each request
+is `headCharge`. The charge at the cursor where a run stops is at most the sum along the run
+(`wpFold_takeUntil_le_cursorSum`). For a monotone subadditive specification it is at most the
+charge at the root plus the sum of what each cursor expects one step ahead
+(`wpFold_takeUntil_le_add_cursorSum_ahead`): the union bound along a run.
+
+Two specifications of one program differ by a sum over cursors, in which the run up to the cursor
+is read by the first and the rest by the second (`wpFold_add_cursorSum_stepThen`); if the two
+readings of the request at each cursor differ by at most `ε cursor`, the values differ by at most
+the sum of `ε` (`wpFold_le_wpFold_add_cursorSum`). `cursorSumUntil` makes the same comparison for
+two specifications that read a state, up to a rule on cursors and states. `OpSpec.statePullback`
+(`Free/WP/StatePullback.lean`) reads a stateful handler as such a specification: folding it over
+a program is folding the original specification over the handled run (`wpFold_run_liftM`). The
+readings under answer measures are in the [probability guide](probability.md).
+
 ## Charges and budgets
 
 The cost API itself (charges, budgets, worst-case costs, and their transport through lenses and

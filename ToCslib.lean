@@ -6,6 +6,7 @@ Authors: Devon Tuma, Quang Dao
 
 module
 
+public import ToCslib.Algebra.BigOperators.Intervals
 public import ToCslib.Algebra.PolynomialGrowth
 public import ToCslib.CategoryTheory.DoubleCategory.Thin
 public import ToCslib.Computability.Machines.Turing.SingleTape.Deterministic
