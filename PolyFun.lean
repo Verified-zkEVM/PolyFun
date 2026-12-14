@@ -439,6 +439,7 @@ public import PolyFun.PFunctor.Free.Measure.Context
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import PolyFun.PFunctor.Free.Measure.Expectation
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
+public import PolyFun.PFunctor.Free.Measure.Finder
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel.Attr
 public import PolyFun.PFunctor.Free.Measure.Fork
