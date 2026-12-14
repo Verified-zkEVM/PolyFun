@@ -44,9 +44,14 @@ returns within `k` rounds along allowed answers exactly when the program makes a
 on every allowed branch. That count is the unit-charge cost `FreeM.costUnder` over the allowed
 answers (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Charge.lean`). `PolyRun.ofImplements` takes a bound on
-that cost as its hypothesis on `rounds`. If the handler does not distinguish continuations that
-agree on the allowed answers (`Handler.CongrUnder`), the `rounds input`-query run from the initial
-state gives the handled program (`DynComputation.Implements.runWithInput_eq`, in
+that cost as its hypothesis on `rounds`, and `PolyRun.costUnder_le_rounds` reads the bound back off
+a run. So a program has a polynomial run exactly when an admissible machine implements it, its
+unit-charge cost is polynomial in the input, and its reachable states have polynomial size
+(`isPolyRealizableOn_iff_exists_realization`).
+
+If the handler does not distinguish continuations that agree on the allowed answers
+(`Handler.CongrUnder`), the `rounds input`-query run from the initial state gives the handled
+program (`DynComputation.Implements.runWithInput_eq`, in
 `PolyFun/PFunctor/Dynamical/DynComputation/Bounded.lean`). That run is also an iteration of one
 step: `rounds input` iterations of `DynComputation.stutterStep` give the handled program
 (`DynComputation.Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep`, in
@@ -65,6 +70,8 @@ answers must always exist.
 * `PFunctor.StepClass.IsPolyBounded`: a bound polynomial in the encoded size of the argument.
 * `PFunctor.StepClass.IsPolySize`: sizes polynomial along admissible maps, in the components of a
   pair, and for the payload of a sum or optional value in the size of the whole value.
+* `PFunctor.StepClass.Refines.IsPolySized`: a refinement of step classes that changes sizes at most
+  polynomially in both directions.
 * `PFunctor.DynSystem.DynComputation.PolyRun`: a realization with polynomially many rounds and
   polynomially bounded state on every allowed run from an input in its domain.
 * `PFunctor.DynSystem.DynComputation.PolyRun.mono`: a polynomial run on a smaller domain.
@@ -72,6 +79,8 @@ answers must always exist.
   the unit-charge cost of an implemented program.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofChargeBound`: a polynomial run whose rounds are a
   natural-number charge bound, with unit charges, on an implemented program.
+* `PFunctor.DynSystem.DynComputation.PolyRun.withRounds`: a polynomial run of an implemented
+  program with its rounds replaced by such a charge bound, keeping its realization and space.
 * `PFunctor.DynSystem.DynComputation.PolyRun.ofReachableBound`: a polynomial run whose space is
   the largest size of a reachable state, given a polynomial bound on those sizes.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn`: some polynomial run on a domain has a
@@ -81,11 +90,16 @@ answers must always exist.
 
 * `PFunctor.StepClass.isPolyBounded_size`, `PFunctor.StepClass.isPolyBounded_const`,
   `PFunctor.StepClass.IsPolyBounded.mono`, `PFunctor.StepClass.IsPolyBounded.add`,
-  `PFunctor.StepClass.IsPolyBounded.mul_succ_pow`: the size and the constants are polynomially
-  bounded, and polynomial bounds are closed under smaller functions, sums and the polynomial
-  `c * (_ + 1) ^ d`.
+  `PFunctor.StepClass.IsPolyBounded.mul_succ_pow`, `PFunctor.StepClass.IsPolyBounded.mul_const`,
+  `PFunctor.StepClass.IsPolyBounded.sum`: the size and the constants are polynomially bounded, and
+  polynomial bounds are closed under smaller functions, sums, finite sums, constant multiples and
+  the polynomial `c * (_ + 1) ^ d`.
 * `PFunctor.StepClass.IsPolyBounded.exists_le_of_size_le`: a polynomial bound in the size of an
   argument gives one in another value that bounds that size polynomially.
+* `PFunctor.StepClass.IsPolyBounded.trans`: a polynomial bound in one size is one in a second size
+  that bounds the first polynomially, possibly in another step class.
+* `PFunctor.StepClass.Refines.isPolySized_refl`, `PFunctor.StepClass.Refines.IsPolySized.trans`:
+  refinements that keep sizes include the identity and compose.
 * `PFunctor.StepClass.Hom.isPolyBounded_size`: an admissible map grows sizes polynomially.
 * `PFunctor.StepClass.IsPolyBounded.comp`, `PFunctor.StepClass.IsPolyBounded.sumElim`: polynomial
   bounds are closed under admissible maps and under case analysis on a sum.
@@ -100,6 +114,11 @@ answers must always exist.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_result_le`: a function polynomial in the size
   of a value is polynomial in the input at every value that a polynomial run returns at a
   reachable state from an input in its domain.
+* `PFunctor.DynSystem.DynComputation.PolyRun.costUnder_le_rounds`: the rounds of a run that
+  implements a program bound the program's unit-charge cost.
+* `PFunctor.DynSystem.DynComputation.isPolyRealizableOn_iff_exists_realization`: a polynomial run
+  is an implementing realization with polynomial unit-charge cost and polynomially bounded
+  reachable states.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.congr`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.mono_allows`: polynomial realizability
@@ -111,7 +130,7 @@ answers must always exist.
 
 @[expose] public section
 
-universe u v
+universe u v v₂ v₃
 
 namespace PFunctor
 
@@ -195,6 +214,24 @@ theorem IsPolyBounded.mul_succ_pow {g : A → ℕ} (hg : IsPolyBounded a g) (c d
     _ = c * (c' + 1) ^ d * (HasSize.size a x + 1) ^ (d' * d) := by
         rw [mul_pow, ← pow_mul, mul_assoc]
 
+/-- A polynomially bounded function times a constant is polynomially bounded. -/
+theorem IsPolyBounded.mul_const {f : A → ℕ} (hf : IsPolyBounded a f) (n : ℕ) :
+    IsPolyBounded a fun x => f x * n :=
+  (hf.mul_succ_pow n 1).mono fun x => by
+    rw [pow_one, mul_comm]
+    exact Nat.mul_le_mul_left n (Nat.le_succ _)
+
+/-- A finite sum of polynomially bounded functions is polynomially bounded. -/
+theorem IsPolyBounded.sum {ι : Type*} (t : Finset ι) {f : ι → A → ℕ}
+    (hf : ∀ i ∈ t, IsPolyBounded a (f i)) : IsPolyBounded a fun x => ∑ i ∈ t, f i x := by
+  classical
+  induction t using Finset.induction_on with
+  | empty => simpa using isPolyBounded_const a 0
+  | insert i t hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact (hf i (Finset.mem_insert_self i t)).add
+      (ih fun j hj => hf j (Finset.mem_insert_of_mem hj))
+
 /-- A function polynomially bounded in the size of its argument stays polynomially bounded when
 the size of that argument is at most a polynomially bounded function of another value. -/
 theorem IsPolyBounded.exists_le_of_size_le {B : Type u} {b : C.Str B} {g : B → ℕ}
@@ -205,7 +242,52 @@ theorem IsPolyBounded.exists_le_of_size_le {B : Type u} {b : C.Str B} {g : B →
   exact ⟨fun x => c * (bound x + 1) ^ d, hbound.mul_succ_pow c d,
     fun x y hy => (h y).trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (Nat.succ_le_succ hy) d))⟩
 
+/-- A function polynomially bounded in the size of its argument under `a` is polynomially bounded
+in its size under `b`, when the size under `a` is polynomially bounded in the size under `b`. The
+two representations may belong to different step classes. -/
+theorem IsPolyBounded.trans {D : StepClass.{u, v₂}} [D.HasSize] {b : D.Str A} {g : A → ℕ}
+    (hg : IsPolyBounded a g) (hab : IsPolyBounded b (HasSize.size a)) : IsPolyBounded b g := by
+  obtain ⟨c, d, h⟩ := hg
+  exact (hab.mul_succ_pow c d).mono h
+
 end IsPolyBounded
+
+/-! ## Refinements that keep sizes -/
+
+section Refines
+
+variable {C : StepClass.{u, v}} {D : StepClass.{u, v₂}} {E : StepClass.{u, v₃}}
+  [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize]
+  [D.HasProd] [D.HasSum] [D.HasOption] [D.HasSize]
+  [E.HasProd] [E.HasSum] [E.HasOption] [E.HasSize]
+
+/-- A refinement of step classes that changes sizes at most polynomially, in both directions: the
+size of a value under the translated representation is polynomial in its size under the original,
+and the other way round.
+
+A polynomial run translates along such a refinement (`PolyRun.mapRefines`, in
+`PolyFun/Realizability/PolyRunInvariance.lean`). The rounds and space are bounded in the size of
+the input, and the second comparison keeps them polynomial in the translated size. The size of a
+reachable state is bounded by the space, and the first comparison bounds the translated state. -/
+structure Refines.IsPolySized (Ref : C.Refines D) : Prop where
+  /-- The size under the translated representation is polynomial in the size under the original. -/
+  size_str_le : ∀ {A : Type u} (a : C.Str A), IsPolyBounded a (HasSize.size (Ref.str a))
+  /-- The size under the original representation is polynomial in the size under the
+  translation. -/
+  size_le_size_str : ∀ {A : Type u} (a : C.Str A), IsPolyBounded (Ref.str a) (HasSize.size a)
+
+/-- The identity refinement keeps sizes. -/
+theorem Refines.isPolySized_refl : (Refines.refl C).IsPolySized where
+  size_str_le a := isPolyBounded_size a
+  size_le_size_str a := isPolyBounded_size a
+
+/-- Refinements that keep sizes compose. -/
+theorem Refines.IsPolySized.trans {Ref : C.Refines D} {Ref' : D.Refines E}
+    (h : Ref.IsPolySized) (h' : Ref'.IsPolySized) : (Ref.trans Ref').IsPolySized where
+  size_str_le a := (h'.size_str_le (Ref.str a)).trans (h.size_str_le a)
+  size_le_size_str a := (h.size_le_size_str a).trans (h'.size_le_size_str (Ref.str a))
+
+end Refines
 
 variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption] [C.HasSize] [C.IsPolySize]
   {A B : Type u}
@@ -378,6 +460,24 @@ def PolyRun.ofChargeBound (realization : Realization C bd) {program : α → Fre
       exact FreeM.isChargeBoundUnder_iff_costUnder_le.mp h)
     space space_le space_poly
 
+/-- The polynomial run `R` of an implemented program with its rounds replaced by another polynomial
+bound `rounds` on the program's calls, keeping the realization and the space of `R`. The bound is
+a natural-number charge bound with unit charges, as for `PolyRun.ofChargeBound`: along the allowed
+answers, every branch of `program input` makes at most `rounds input` calls, for every input in
+`dom`. -/
+@[simps toRealization rounds space]
+def PolyRun.withRounds (R : PolyRun C bd allows dom) {program : α → FreeM p β}
+    (hR : R.machine.Implements program) (rounds : α → ℕ)
+    (rounds_poly : StepClass.IsPolyBounded bd.input rounds)
+    (charge_le : ∀ input ∈ dom,
+      (program input).IsChargeBoundUnder (fun _ => 1) allows (rounds input)) :
+    PolyRun C bd allows dom :=
+  { R with
+    rounds := rounds
+    resolves := (PolyRun.ofChargeBound R.toRealization hR rounds rounds_poly charge_le R.space
+      R.space_le R.space_poly).resolves
+    rounds_poly := rounds_poly }
+
 /-- The polynomial run of a realization whose reachable states have polynomially bounded size.
 The hypothesis `reachable_le` gives a polynomial `bound` on the size of every state reachable by
 allowed answers from the initial state of an input in `dom`. The space of the run is the largest
@@ -434,6 +534,15 @@ theorem PolyRun.exists_result_le [C.IsPolySize] (R : PolyRun C bd allows dom) {g
   gcongr
   exact hsize.trans (by gcongr; exact R.space_le input hinput reached hreach)
 
+/-- A polynomial run that implements `program` bounds the program's unit-charge cost over the
+allowed answers by its rounds, at every input in its domain. It is the forward direction of
+`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`; `PolyRun.ofImplements` uses the
+reverse direction. -/
+theorem PolyRun.costUnder_le_rounds (R : PolyRun C bd allows dom) {program : α → FreeM p β}
+    (himplements : R.machine.Implements program) {input : α} (hinput : input ∈ dom) :
+    FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ R.rounds input :=
+  (himplements.resolvesInUnder_init_iff_costUnder_le allows _ input).mp (R.resolves input hinput)
+
 /-! ## Polynomial realizability -/
 
 /-- `program` has a polynomial run on `dom`: some `PolyRun C bd allows dom` has a machine that
@@ -482,6 +591,27 @@ theorem mono_allows {allows' : ∀ position, p.B position → Prop}
       R.space_le input hinput reached (hreach.mono_allows hallows) }, hR⟩
 
 end IsPolyRealizableOn
+
+/-- A program has a polynomial run exactly when an admissible realization implements it, the
+program's unit-charge cost over the allowed answers is polynomially bounded on the domain, and so
+is the size of every state reachable along allowed answers. The bound on rounds is a condition on
+the program alone, `FreeM.costUnder`: a machine that implements the program returns within it
+(`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`). -/
+theorem isPolyRealizableOn_iff_exists_realization {program : α → FreeM p β} :
+    IsPolyRealizableOn C bd allows dom program ↔
+      ∃ realization : Realization C bd, realization.machine.Implements program ∧
+        (∃ rounds : α → ℕ, StepClass.IsPolyBounded bd.input rounds ∧ ∀ input ∈ dom,
+          FreeM.costUnder (fun _ => (1 : ℕ∞)) allows (program input) ≤ rounds input) ∧
+        ∃ bound : α → ℕ, StepClass.IsPolyBounded bd.input bound ∧ ∀ input ∈ dom, ∀ reached,
+          realization.machine.ReachableUnder allows (realization.machine.init input) reached →
+            StepClass.HasSize.size realization.state reached ≤ bound input := by
+  constructor
+  · rintro ⟨R, hR⟩
+    exact ⟨R.toRealization, hR,
+      ⟨R.rounds, R.rounds_poly, fun _ hinput => R.costUnder_le_rounds hR hinput⟩,
+      R.space, R.space_poly, R.space_le⟩
+  · rintro ⟨realization, hR, ⟨rounds, hpoly, hcost⟩, bound, hbound, hle⟩
+    exact ⟨PolyRun.ofImplements realization hR rounds hpoly hcost bound hle hbound, hR⟩
 
 end DynSystem.DynComputation
 
