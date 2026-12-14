@@ -497,6 +497,14 @@ through a costed handler, and a finishing program, and the handler and the finis
 use what the setup returned. Its bound is affine in the source budget,
 `setupCost + E B + finishCost` (`CostedReduction.run_isChargeBound`).
 
+For a persistent state, use `Stateful.runReduction_isChargeBound`. The setup result selects
+the handler and its initial state. The final program receives both the client output and the
+last state. Each call has to fit its exchanged charge from every state, and the final budget
+has to cover every result and state. For example, a client with time bound `T` and query
+bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
+computations at most `t` each and two extra steps. The two bounds combine by
+`FreeM.isChargeBound_prod_iff`.
+
 Charges with values in `ι → ω` count one resource per index
 (`PolyFun/PFunctor/Handler/Demand.lean`). Worst-case vector costs are computed componentwise
 (`cost_pi_apply`, `cost_le_pi_iff`). Pricing at nonnegative prices `p`, `u ↦ ∑ i, p i * u i`

@@ -33,6 +33,9 @@ call at `a` stays within `c a` under the target charge `d` (`Stateful.WithinChar
 
 ## Main statements
 
+* `PFunctor.Handler.Stateful.runReduction_isChargeBound` adds setup and finalization costs
+  to the client budget after converting it to target units.
+
 * `PFunctor.Handler.Stateful.WithinCharge.link`: certificates compose along `link`.
 * `PFunctor.Handler.Stateful.WithinCharge.run`: a program within budget runs through a certified
   package within the same budget.
@@ -87,6 +90,22 @@ theorem WithinCharge.run {h : Stateful (FreeM M) S E} {d : M.A → ω} {c : E.A 
     (hh : h.WithinCharge d c) {α : Type u} {x : FreeM E α} {B s : ω}
     (hx : x.IsChargeBound c B s) (σ₀ : S) : (h.run x σ₀).IsChargeBound d B s :=
   hx.run_liftM h hh σ₀
+
+/-- Run a client through a stateful implementation between two fixed-budget stages.
+The setup result selects the implementation and initial state. The final stage can inspect
+the client result and the last state. Only the client's budget changes units. -/
+theorem runReduction_isChargeBound [CanonicallyOrderedAdd ω] {ν : Type*} [AddMonoid ν]
+    [Preorder ν] {σ α β : Type u} {c : E.A → ν} {d : M.A → ω} {B : ν} {A F : ω}
+    {setup : FreeM M σ} {x : FreeM E α} {h : σ → Stateful (FreeM M) S E}
+    {finish : σ → α × S → FreeM M β} (init : σ → S) (exchange : ν →+o ω)
+    (hs : setup.IsChargeBound d A) (hh : ∀ k, (h k).WithinCharge d (exchange ∘ c))
+    (hx : x.IsChargeBound c B) (hf : ∀ k r, (finish k r).IsChargeBound d F) :
+    (FreeM.bind setup fun k => FreeM.bind ((h k).run x (init k)) (finish k)).IsChargeBound
+      d (A + exchange B + F) := by
+  have hcost := hx.map exchange
+  rw [map_zero] at hcost
+  rw [add_assoc]
+  exact hs.bind fun k => ((hh k).run hcost (init k)).bind (hf k)
 
 end Stateful
 
