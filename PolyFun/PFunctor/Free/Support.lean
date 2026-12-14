@@ -6,7 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Control.Monad.Support.Instances
-public import PolyFun.PFunctor.Free.Path
+public import PolyFun.PFunctor.Free.Path.Execution
 public import Mathlib.Data.Set.Finite.Lattice
 
 /-!
@@ -264,6 +264,20 @@ theorem support_eq_range_output (s : FreeM P α) :
         refine ⟨b, ?_⟩
         rw [ih b]
         exact ⟨path, hpath⟩
+
+/-- Every path of a program is a possible output of `withPath`. -/
+theorem mem_support_withPath : (s : FreeM P α) → (path : Path s) → path ∈ support (withPath s)
+  | .pure _, _ => FreeM.CanReturn.pure PUnit.unit
+  | .liftBind a r, ⟨b, path⟩ =>
+    FreeM.CanReturn.liftBind b <| by
+      change _ ∈ support (FreeM.map _ (withPath (r b)))
+      rw [support_map]
+      exact ⟨path, mem_support_withPath (r b) path, rfl⟩
+
+/-- The possible outputs of `withPath` are all the paths of the program. -/
+@[simp]
+theorem support_withPath (s : FreeM P α) : support (withPath s) = Set.univ :=
+  Set.eq_univ_of_forall (mem_support_withPath s)
 
 /-- The support is the interpretation of the program in the powerset monad `SetM` under the
 handler that allows every answer (`Set.univ`). This presents the support as a fold over the
