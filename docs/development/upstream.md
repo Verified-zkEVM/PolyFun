@@ -119,7 +119,10 @@ The implementation and its cardinality theorem use only Mathlib.
 - **Measure staging:** the Mathlib lemmas that PolyFun's `Measure` companions need are staged
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
-  [probability](../guides/probability.md). `ToCslib/Probability/Distributions/SetBernoulli.lean`
+  [probability](../guides/probability.md).
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
+  lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/Probability/Distributions/SetBernoulli.lean`
   stages finite sums for independent trials with one probability for each element, which
   `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
   probability for every element.
