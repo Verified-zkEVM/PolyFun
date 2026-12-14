@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.IPFunctor.Scoped.CostD.TimeAdm
+public import PolyFun.IPFunctor.Scoped.CostD.TimeAdmGrading
 import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 import PolyFun.IPFunctor.Scoped.CostD.Unfold
 
@@ -24,7 +25,11 @@ Over any ground and any effect signature, with a step at one unit:
   realizers, one for each `k`, has no single time grade (`not_exists_grade_loopLit`). Each member
   is admissible at its own constant; the family is not admissible at one constant through these
   realizers. The test fails if `TimeAdm` stops grading each realizer by its own cost, for example
-  if the evaluator stopped charging the rounds of a loop.
+  if the evaluator stopped charging the rounds of a loop;
+* the gradings `timeAdmGrading` and `sizedTimeAdmGrading` have the units and overheads that their
+  docstrings state (`unit_overhead_timeAdmGrading`), so at a step of one unit the overhead `1` is
+  the cost of the composite above. The test fails if a grading changes its unit or overhead while
+  its laws still hold.
 -/
 
 public section
@@ -99,5 +104,15 @@ theorem not_exists_grade_loopLit (g : B.G) (x : B.den g) :
   have h := hn (n + 1)
   rw [loopLitRealizer, costUnder_eval_loopLit, Nat.cast_le] at h
   omega
+
+/-! ## The gradings -/
+
+/-- The identities have grade `0` and `(0, 1)`, and a composite adds `k` and `(k, 1)`. -/
+theorem unit_overhead_timeAdmGrading {k : ℕ} (hk : (unitStep B).step ≤ k) :
+    (timeAdmGrading (E := E) (unitStep B) q allows hk).unit = 0 ∧
+      (timeAdmGrading (E := E) (unitStep B) q allows hk).overhead = k ∧
+      (sizedTimeAdmGrading (E := E) (unitStep B) q allows hk).unit = (0, 1) ∧
+      (sizedTimeAdmGrading (E := E) (unitStep B) q allows hk).overhead = (k, 1) :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 end PolyFunTest.CostDTimeAdm

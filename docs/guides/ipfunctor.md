@@ -871,6 +871,14 @@ meaning is the denotation before a handler runs it, and a literal counts as one 
 of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
 realizers at the times `k` with no single time for all of them.
 
+`CostD/TimeAdmGrading.lean` states these laws as
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean) of the category `DKleisli B E`,
+whose arrows are the Kleisli arrows between the data of first-order arities. `timeAdmGrading` has
+unit `0` and overhead `k`. `sizedTimeAdmGrading` grades by pairs of a time and a number of nodes,
+with unit `(0, 1)` and overhead `(k, 1)`. The node counts of a coproduct add, so the coproduct laws
+are lemmas beside the gradings. Forgetting the number of nodes (`forgetSize`) is a change of cost
+model that is both lax and oplax.
+
 In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
 between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
 `isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at

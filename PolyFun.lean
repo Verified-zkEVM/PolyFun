@@ -116,6 +116,7 @@ public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.IPFunctor.Scoped.CostD.Syntax
 public import PolyFun.IPFunctor.Scoped.CostD.TimeAdm
+public import PolyFun.IPFunctor.Scoped.CostD.TimeAdmGrading
 public import PolyFun.IPFunctor.Scoped.CostD.Tree
 public import PolyFun.IPFunctor.Scoped.CostD.Unfold
 public import PolyFun.IPFunctor.Scoped.CostD.Uses
