@@ -497,6 +497,13 @@ through a costed handler, and a finishing program, and the handler and the finis
 use what the setup returned. Its bound is affine in the source budget,
 `setupCost + E B + finishCost` (`CostedReduction.run_isChargeBound`).
 
+Charge bounds grade the Kleisli category of `FreeM P`, in the sense of
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean): an arrow has grade `B` when
+each of its programs is within `B`, at unit and overhead `0` (`FreeM.chargeGrading`, in
+`PolyFun/PFunctor/Handler/CostGrading.lean`). A costed handler is then a change of cost model
+along substitution (`Costed.gradingHom`), with `Handler.substFunctor` as the functor and the
+exchange as the map of grades. The exchange is additive, so the change of model is lax and oplax.
+
 Charges with values in `ι → ω` count one resource per index
 (`PolyFun/PFunctor/Handler/Demand.lean`). Worst-case vector costs are computed componentwise
 (`cost_pi_apply`, `cost_le_pi_iff`). Pricing at nonnegative prices `p`, `u ↦ ∑ i, p i * u i`
