@@ -35,7 +35,9 @@ asymptotic resource bound.
 | Compose qualitative realizations | [Closure](../../PolyFun/Realizability/Closure.lean), [DynSystemClosure](../../PolyFun/Realizability/DynSystemClosure.lean) |
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
-| Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean) |
+| Change an encoding without changing admissibility | [Representation](../../PolyFun/Realizability/Representation.lean), [polynomial runs](../../PolyFun/Realizability/PolyRunInvariance.lean) |
+| Compose admissible lenses, and treat represented interfaces as a category over lenses | [Interface](../../PolyFun/Realizability/Interface.lean), [category](../../PolyFun/Realizability/Interface/Category.lean) |
+| Carry a polynomial run to another step class | [refinements that keep sizes](../../PolyFun/Realizability/PolyRun.lean), [PolyRunInvariance](../../PolyFun/Realizability/PolyRunInvariance.lean) |
 | Bound the rounds and space of a machine, including loops over lists and counts | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [combinators](../../PolyFun/Realizability/PolyRunClosure.lean), [loops](../../PolyFun/Realizability/Loop.lean), [lists](../../PolyFun/Realizability/Loop/List.lean), [counts](../../PolyFun/Realizability/Loop/Iterate.lean) |
 | Bound the rounds and space of a run, and run it as one machine | [PolyRun](../../PolyFun/Realizability/PolyRun.lean), [Iterate](../../PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean), [Polynomial Runs](#polynomial-runs) |
 
@@ -122,7 +124,10 @@ A categorical adapter should use represented types as objects, not a
 `MorphismProperty (Type u)` that forgets the representation arguments. Add such
 an adapter when a consumer needs categorical theorems, supplying the missing
 nullary structure where required; the current machine closure proofs use the
-smaller concrete interface.
+smaller concrete interface. Interfaces have such an adapter: `RepresentedInterface C`
+takes interfaces with represented positions and answer indices as objects and admissible
+lenses as morphisms, over `LensCat`
+(see [Representation Invariance And Codability](#representation-invariance-and-codability)).
 
 Distributivity is a real axiom, not a theorem: every bicartesian *closed* category
 is automatically distributive because `X × (−)` is a left adjoint, but the
@@ -323,6 +328,8 @@ the calls on the worst allowed branch, and a call with no allowed answer counts 
 `IsChargeBoundUnder (fun _ => 1) allows (rounds input)` on every input in `dom`, which says that
 every allowed branch makes at most `rounds input` calls. `FreeM.isChargeBoundUnder_natCast_iff`
 moves such a bound between `ℕ` and an ordered semiring that contains it, such as `ℕ∞`.
+`PolyRun.withRounds` takes such a bound as the new rounds of an existing run of the program, and
+keeps its realization and space.
 
 A run against a handler gives the handled program when the handler respects the allowed answers.
 `handler.CongrUnder allows` says that binding the handler's answer into two continuations that
@@ -689,10 +696,40 @@ reading an optional value with a retained fallback be admissible (`StepClass.Has
 `IsPolyRealizableWithSilentOn.substitute` puts `tick` on the silent summand. From a derivation of
 the implementation family over `q`, relabelled into `q + y` along an admissible `Lens.inl`, it
 concludes a derivation with silent calls of `(program input).liftM impl`
-(`Handler.eraseSilent_comp_thenTick`). The derivation of the program is over `p`, without silent
-calls, so a program derived only with silent calls, such as one of the loops above, is not covered.
-Substituting into such a loop can be moved into its step first, where the step is a program over
-`p`.
+(`Handler.eraseSilent_comp_thenTick`). Its derivation of the program is over `p`, without silent
+calls. `IsPolyRealizableWithSilentOn.substitute_silent` takes a derivation of the program with
+silent calls instead, at representations `posP` and `idxP` of the positions and answer indices of
+`p + y`. Such a derivation comes from one of the loops above or from an earlier substitution, so
+substitutions chain. Its run substitutes the handler extended to the silent summand,
+`(impl.mapTarget (·.mapLens Lens.inl)).sum Handler.silent`, which answers a silent call with the
+unit. The implementation family of that handler is a case split on the positions of `p + y`. The
+rule asks that the split from `posP` to the sum of `bd.pos` and a representation of the silent
+position be admissible (`hpos`). The answer indices of `p` and the silent answer index must map
+admissibly into `idxP` (`hidx`, `hsilent`). The composite erases to the substituted program
+(`Handler.eraseSilent_comp_sum_silent_thenTick`). The functor of Kleisli categories
+`Handler.substFunctor impl` sends `program` to `fun input => (program input).liftM impl`. Read
+through it, the rule says that when `impl` has a polynomial run, the functor sends a program with a
+polynomial run after erasing silent calls to another such program. The contract changes from
+`impl.answersUnder allows` to `allows` (`IsPolyRealizableWithSilentOn.substFunctor_map`).
+`IsPolyRealizableWithSilentOn.mono_allows` shrinks the contract of a conclusion to the answers of
+the next handler before the next substitution.
+
+[`Realizability/Substitute/Counted`](../../PolyFun/Realizability/Substitute/Counted.lean) reads the
+rounds of the substituted run off two cost bounds instead of `PolyRun.loop`.
+`PolyRun.substituteDemand` takes the hypotheses of `PolyRun.substitute`, a vector budget `u input`
+of `program input` over resources `ι` along the answers of `impl`, and a demand certificate of
+`impl` along `allows`: each call at `position` within `∑ i, c position i • d i` over resources
+`ι'` of `r`, as in `Handler.CostedOn.ofDemand`. Every call of `p` costs at least one unit under
+`c`, and every call of `r` at least one unit under `e`. The run keeps the realization and space of
+`PolyRun.substitute` and has the rounds `∑ j, vecMul (u input) d j + ∑ i, u input i`
+(`Handler.isChargeBoundUnder_liftM_thenTick`). The first sum counts the calls of the
+implementations, and the second the calls `tick`. The rounds count `tick` because the run makes it
+after every answer, so a call that `c` prices at zero still costs a round, and no bound in `u`
+bounds the rounds without unit domination of `c`. The certificate is asked only along `allows`,
+which an implementation whose cost depends on its answers needs, such as one that receives a length
+and then makes that many calls. `PolyRun.substituteCounted` is the case of a handler certified by a
+count matrix on every branch (`Handler.Counted`). `PolyRun.withRounds` replaces the rounds of a run
+of an implemented program by any polynomial charge bound on its calls.
 
 At `StepClass.multiTapePolyTime`, `Realizability/Adequacy/Derivation` in
 [`PolyFunFrontier`](../../PolyFunFrontier/README.md) turns a derivation into the statement about the
@@ -787,6 +824,78 @@ substitutes an implementation that makes two calls into a source that branches o
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
 
+### From call counts to machines
+
+The main cost certificates of the library can be arranged as a ladder, from counts of calls up to
+the running time of one machine. A theorem between two rungs says when a certificate on one gives a
+certificate on the other. The order is loose: a sized contract bounds the same charges as a call
+count, as a function of an input size.
+
+| Rung | Counts | Certificates | Guide |
+|---|---|---|---|
+| Calls | the requests a program makes, priced by a charge | `FreeM.IsChargeBound`, `FreeM.costUnder`, `FreeM.Path.charge` | [interaction cost](cost.md#budgets-on-free-programs) |
+| Calls through handlers | the requests of an implementation, per request of its client | `Handler.Costed`, `Handler.Counted` | [interaction cost](cost.md#layers-and-costed-implementations) |
+| Sized contracts | the same charges, bounded by a function of an input size | `MeasuredProgram.CostWithin`, `MeasuredProgram.PolyCost` | [interaction cost](cost.md#measured-and-budgeted-programs) |
+| Ticks | the calls and the priced local steps of a term of the cost language D | `CostD.Tm.cost` | [indexed functors](ipfunctor.md#binding-signatures-and-native-ir) |
+| Runs | the rounds and the reachable state of a machine with admissible steps | `PolyRun`, `IsPolyRealizableOn` | [polynomial runs](#polynomial-runs) |
+| Machines | the steps of one multi-tape machine | `IsPPTOn`, `IsOraclePPTOn` of cslib-frontier | [PolyFunFrontier](../../PolyFunFrontier/README.md) |
+
+Theorems between the rungs:
+
+- Handlers to calls. `Handler.Costed.transfer` bounds the charge of a handled program by the
+  client's budget sent through an exchange map, and `Handler.Counted.isChargeBound_liftM_comp`
+  does so through a composite of handlers certified by count matrices.
+- Calls to sized contracts. Contracts read the charge of completed paths, and
+  `FreeM.Path.charge_le_of_isChargeBound` bounds each such charge by a budget.
+- Runs and sized contracts, in both directions (`PolyFun/Realizability/PolyRunSized.lean`). A
+  family is a measured program through `MeasuredProgram.ofFamily`, on the subtype of a domain
+  through `contramap Subtype.val`, with unit prices and the encoded input size. A polynomial run
+  that implements the family gives its `PolyCostUnder` (`PolyRun.polyCostUnder`). Conversely,
+  `isPolyRealizableOn_of_polyCostUnder` gives a polynomial run from `PolyCostUnder`, an admissible
+  realization that implements the family, polynomially sized reachable states, and progress: every
+  reachable call of the restricted program has an allowed answer
+  (`FreeM.programProgress_restrict_of_forall_exists`). A contract bounds the charge of completed
+  paths, which ignores a call with no allowed answer and the calls before it on its branch, while a
+  run counts every call as a round. Without progress the converse fails: a chain of `n` calls
+  ending in a call with no allowed answer meets the contract with envelope `0`, and its cost
+  `n + 1` has no bound in a size that does not grow with `n`
+  ([the regression](../../PolyFunTest/Realizability/PolyRunSized.lean)).
+- Calls to runs, in both directions. The rounds of a machine that implements a program are the
+  program's unit-charge cost (`DynComputation.Implements.resolvesInUnder_init_iff_costUnder_le`).
+  `PolyRun.ofChargeBound` takes a charge bound as the rounds of a run, and
+  `PolyRun.costUnder_le_rounds` bounds the unit-charge cost by the rounds of any run.
+  `DynComputation.isPolyRealizableOn_iff_exists_realization` characterizes polynomial runs by a
+  realization, a polynomial cost and polynomially sized reachable states.
+- Ticks to runs. For a term of D in the first-order fragment,
+  `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` gives the term's denotation a polynomial run
+  with silent calls from a polynomial cost. It also asks that the prices cover the sizes of results
+  and the call charges the sizes of answers, and conditions on the step class and the counter
+  ([indexed functors](ipfunctor.md#binding-signatures-and-native-ir)). In PolyFunFrontier,
+  `isPPTOn_den_of_costUnder_le` takes such a term, run through a strict PPT handler, to `IsPPTOn`.
+- Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, and along derivations
+  `IsPolyRealizableOn.isPPTOn`, in PolyFunFrontier.
+- Machines to runs, up to law. In PolyFunFrontier, `exists_polyRun_of_isOraclePPTOn` gives every
+  program in `IsOraclePPTOn` the law of a program that a polynomial run implements. The run is of a
+  program with the same law, not of the original program.
+
+The library has no theorem from handler certificates to runs, or from expected cost to a run or
+a machine class. A charge bound alone never gives a run: the run also needs admissible steps and a
+bound on the reachable state, which no count of calls supplies.
+
+A polynomial run leaves the cost of a step to the step class and bounds what the class cannot see:
+how many rounds a run takes and how large its state grows. At `StepClass.multiTapePolyTime` each
+step map is computable in polynomial time, and a polynomial run is the certificate that the
+adequacy theorems consume. `IsPPTOn` and `IsOraclePPTOn` are the machine-level classes that those
+theorems conclude.
+
+Size-relative bounds compose because admissible maps grow sizes polynomially
+(`StepClass.IsPolySize.size_hom`). Precomposing a bound with an admissible map uses that law
+(`StepClass.IsPolyBounded.comp`), and so does bounding what a run returns by its input
+(`PolyRun.exists_result_le`), which sequencing needs. Sizes come from `StepClass.HasSize`, beside
+the step class, so `Refines` translates no sizes. `PolyRun.mapRefines` carries a polynomial run
+along a refinement whose sizes compare polynomially in both directions
+(`StepClass.Refines.IsPolySized`).
+
 ## Representation Invariance And Codability
 
 `StepClass.PolyTranslatable a b` contains admissibility proofs for the identity
@@ -803,12 +912,48 @@ witness in both directions without changing its hidden-state representation or
 query budget. This is the explicit invariance theorem needed before replacing a
 pinned cryptographic boundary encoding.
 
+Polynomial runs are invariant too, in `PolyFun/Realizability/PolyRunInvariance.lean`. There the
+run is rebuilt in each direction rather than kept, so its rounds and space bounds change
+polynomially. Translatable input encodings give the same programs with polynomial runs
+(`isPolyRealizableOn_withInput_iff`, by `precomp` along the identity, which uses
+`StepClass.IsPolySize`), and so do translatable result encodings (`isPolyRealizableOn_withOut_iff`).
+Relabelling along a lens with an admissible left inverse keeps exactly the programs with polynomial
+runs when the allowed answers correspond (`isPolyRealizableOn_mapLens_iff`, by `wrap` in both
+directions). With the identity lens admissible in both directions between two interface encodings,
+`isPolyRealizableOn_iff_of_polyTranslatable` puts the three together for whole boundaries.
+
+Two results keep the machine. `PolyRun.translateBoundary` carries a run to a componentwise
+translatable boundary with the same machine, rounds and space. So
+`isPolyRealizableOn_iff_of_boundary_polyTranslatable` needs no admissible tag test. It asks instead
+for translatable encodings of positions and answer indices, which the lens form relates only
+through the identity lens's pullback.
+
+`PolyRun.mapRefines` carries a run along a refinement of step classes whose two size comparisons
+are polynomial (`StepClass.Refines.IsPolySized`). It is the counterpart of `IsRealizableBy.mono`.
+The rounds stay polynomial in the translated input size, and the translated state stays polynomial
+in the old space.
+
 `DynSystem.Boundary.PolyTranslatable` is the non-returning counterpart for the
 position and flattened-index representations used by open processes. Its
 `isRealizableBy_iff_of_boundary_polyTranslatable` theorem transports the chosen
 partial update extension and its enabled-step law unchanged. Since
 `OpenProcess.StructuralBoundary` is this boundary at a canonical universe lift,
 the same theorem supplies representation invariance for the UC bridge.
+
+Interfaces carry representations too. An `InterfaceBoundary C p` represents the positions
+and the answer indices of `p`, and `Lens.IsInterfaceAdmissible` asks that a lens's position
+map and its answer pullback `Lens.pullIdx` be admissible between two such representations.
+In a distributive class this is `Lens.IsAdmissible` at every boundary over the source
+(`Lens.isAdmissible_iff_isInterfaceAdmissible`). Admissible lenses compose using products
+and optional values (`Lens.IsInterfaceAdmissible.comp`), and `Lens.IsAdmissible.comp` also
+uses sums. The identity lens is admissible only where the class compares encoded positions,
+so a represented interface records that as a tag (`InterfaceBoundary.IsTagged`). Tagged
+represented interfaces and admissible lenses form the category `RepresentedInterface C`,
+with a faithful functor `RepresentedInterface.forget` to `LensCat`. Its isomorphisms include
+changes of encoding: translatable position and index representations give one over the
+identity lens (`RepresentedInterface.isoOfPolyTranslatable`), so a lens admissible from one
+encoding is admissible from the other by composition. A refinement of step classes acts as a
+functor over `LensCat` (`RepresentedInterface.mapRefines`).
 
 `StepClass.PolyCodable word rep` is stronger than an injective bit encoding. It
 contains a semantic `CodeRetract` with `decode (encode value) = some value`, an
@@ -881,6 +1026,11 @@ proofs. In particular, a syntactic query bound alone does not establish strict P
   answers are finitely enumerable and checkable. A class bounded only by queries carries
   information-theoretic hardness of an instance behind the interface, not computational hardness
   of a problem posed in the input.
+- **Sizes sit beside the step class.** `StepClass.HasSize` is a separate class, not part of a
+  representation, so `Refines` translates no sizes, and `PolyRun.mapRefines` asks for the two
+  comparisons of `Refines.IsPolySized`. `HasSize` has instances at
+  `StepClass.multiTapePolyTime` and in the test fixtures, and none at `finite`, `computable` or
+  `unconstrained`.
 - **A polynomial run states no running time.** It bounds rounds and space and asks for admissible
   steps. `PolyRun.isPPTOn` in PolyFunFrontier gives a machine with some polynomial clock, not an
   explicit one. For an explicit count, bound a charge of the program
@@ -925,14 +1075,16 @@ proofs. In particular, a syntactic query bound alone does not establish strict P
   codable *sub-interface* boundaries — a lens onto a countable interface plus
   `mapAdmissible` transport — which requires a
   concrete interface and admissibility proof from the consumer.
-- **`Lens.IsAdmissible` has no `.id` and no `.comp`.** This is not an oversight:
+- **Admissible lenses compose, but the identity lens is admissible only under a tag test.**
+  Composition needs only products, sums and optional values (`Lens.IsAdmissible.comp`).
   `pullHeadIdx` compares the incoming answer's tag against the position the lens
   exposes, so even the identity lens's pullback performs an equality test on
-  positions. Admissibility of a lens is a genuine hypothesis about the class,
+  positions. Its admissibility is a genuine hypothesis about the class,
   satisfiable by every realistic one but not derivable from the mixins. It is also
-  why `wrap` needs the hypothesis and `seqComp` does not. `Realization.call` and
+  why `wrap` needs a hypothesis and `seqComp` does not. `Realization.call` and
   `Realization.loop` perform the same test in their own transitions, and take
-  `(Lens.id p).IsAdmissible` for it.
+  `(Lens.id p).IsAdmissible` for it, which a tagged represented interface supplies
+  (`InterfaceBoundary.IsTagged.isAdmissible_id`).
 - **A loop makes one call per iteration, and its rounds bound is a product.** `PolyRun.loop` makes
   the call `tick` between two iterations, because restarting the body within one view could recurse
   without bound when the body returns at once with another loop state. The program that the loop

@@ -111,7 +111,8 @@ lemmas in cslib's simp normal form, transport of loop combinators along monad mo
 least fixed points, admissible predicates, and discrete, lifted, and disjoint-sum carriers over
 Mathlib's omega-complete partial orders, finite prefix recursion, direct compilation of
 `Fin.cases`, monadic sequencing of `Fin`-indexed families, single-bit overwrites on bitvectors,
-polynomial growth against `2 ^ n`, uniqueness of the output of a single-tape Turing machine, and,
+polynomial growth against `2 ^ n`, uniqueness of the output of a single-tape Turing machine,
+thin double categories, and,
 under `MeasureTheory` and `Probability`, measure and kernel lemmas in paths that mirror Mathlib's.
 It imports core, cslib, and Mathlib only — never `PolyFun` or any downstream oracle or cryptographic
 semantics. `PolyFun` imports the modules it needs explicitly.
