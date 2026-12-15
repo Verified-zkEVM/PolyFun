@@ -60,6 +60,7 @@ public import ToCslib.Probability.Distributions.SetBernoulli
 public import ToCslib.Probability.Kernel.Subprobability
 public import ToCslib.Probability.UniformOn
 public import ToCslib.Probability.UniformOn.PMF
+public import ToCslib.Topology.Algebra.InfiniteSum.Option
 
 /-!
 # Extensions of the pinned cslib library
