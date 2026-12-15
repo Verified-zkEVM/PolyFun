@@ -367,6 +367,10 @@ erased challenges, dependent outputs, changing suffix shapes, and failing-sample
 replay. [`CompositionExecution`](../../PolyFunTest/Interaction/TwoParty/Lens/CompositionExecution.lean)
 checks state traces at empty, send-to-challenge, and receive seams, iteration,
 swap, and both branches of a fully branching receiver protocol.
+[`TranscriptTree`](../../PolyFunTest/Interaction/TwoParty/TranscriptTree.lean) checks
+a tree of transcripts as a [selected tree](pfunctor.md#selected-trees): one move at a request
+of the sender and `k` moves at a request of the receiver, with its transcripts as leaves and
+its split along `FreeM.append`.
 [`Schedule`](../../PolyFunTest/Interaction/TwoParty/Lens/Schedule.lean) checks
 trace disagreement for an effectful observer, agreement for pure observers
 at both ownership roles, and a commuting effectful counterpart seam. The
