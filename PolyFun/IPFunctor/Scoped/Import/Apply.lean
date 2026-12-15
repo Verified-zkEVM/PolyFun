@@ -9,7 +9,7 @@ module
 public meta import PolyFun.IPFunctor.Scoped.Import.Env
 public meta import Lean.Meta.Transform
 public meta import Lean.Meta.WHNF
-import PolyFun.IPFunctor.Scoped.StackedInterpretation
+import PolyFun.IPFunctor.Scoped.StackedInterpretation  -- shake: keep (quoted constant names)
 
 /-!
 # Printing application equations
