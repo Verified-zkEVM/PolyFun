@@ -374,6 +374,14 @@ its split along `FreeM.append`. Each fork of a run at the challenge whose two br
 different challenges is such a tree with two challenges. When each challenge has mass at most
 `c`, the forks whose two branches accept and take different challenges have mass at least the
 square of the acceptance mass, less `c` times it.
+[`RoundByRound`](../../PolyFunTest/Interaction/TwoParty/RoundByRound.lean) checks that a strategy
+of the sender and a tape of the receiver, selected trees of the two displays, play one path. It
+derives round-by-round soundness from the union bound along a run
+([expected sums over positions](probability.md#contents)): a state on cursors that the sender
+cannot make hold and that a move of the receiver makes hold with probability at most `ε` bounds
+acceptance by `q * ε`. An adversary that queries fresh moves at cursors of its choice and returns
+an accepted path whose moves of the receiver were all answers wins with probability at most
+`q * ε` (state restoration).
 [`Schedule`](../../PolyFunTest/Interaction/TwoParty/Lens/Schedule.lean) checks
 trace disagreement for an effectful observer, agreement for pure observers
 at both ownership roles, and a commuting effectful counterpart seam. The
