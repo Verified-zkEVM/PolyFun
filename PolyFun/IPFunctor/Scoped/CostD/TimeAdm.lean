@@ -114,7 +114,7 @@ variable {B : Ground.{0}} {E : Effect B}
 
 /-- Keeping the variable of a one-variable context under a binder in front of it, and reading the
 bound value there, gives the environment of the data of that value. -/
-private theorem rename_appendLeft_cons {Q : PFunctor.{0, 0}} {b : FOTy B.G} {Γ : List (Ty B.G)}
+theorem rename_appendLeft_cons_eq_inputEnv {Q : PFunctor.{0, 0}} {b : FOTy B.G} {Γ : List (Ty B.G)}
     (v : Val B Q b.toTy) (η : Env (Val B Q) Γ) :
     Env.rename (fun _ x => x.appendLeft Γ) (Env.cons v η) = inputEnv (Val.toData b v) := by
   funext c x
@@ -205,7 +205,7 @@ on the step price: the step of the `letE` that binds the result of `f`. -/
   cost_le x := by
     rw [Tm.eval_letE]
     refine (costUnder_bind_le _ _ ((k + m : ℕ) : ℕ∞) fun v => ?_).trans ?_
-    · rw [costUnder_tick_bind, Tm.eval_rename, rename_appendLeft_cons]
+    · rw [costUnder_tick_bind, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv]
       push_cast
       exact add_le_add hk (rg.cost_le _)
     · push_cast
@@ -214,7 +214,7 @@ on the step price: the step of the `letE` that binds the result of `f`. -/
   den_eq x := by
     rw [Tm.den_letE, ← rf.den_eq x, map_bind, bind_map_left]
     refine congrArg (rf.body.den (inputEnv x) >>= ·) (funext fun v => ?_)
-    rw [Tm.den_rename, rename_appendLeft_cons, rg.den_eq]
+    rw [Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, rg.den_eq]
 
 /-- The realizer `case x (inl (f x)) (inr (g x))` of the coproduct, at the maximum of the times
 plus a bound `k` on the step price: the step of the `case`. -/
@@ -238,25 +238,25 @@ plus a bound `k` on the step price: the step of the `case`. -/
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inl _) (Env.cons (Val.ofData a y) _)) ≤ _
       rw [Tm.eval_inl]
       refine (costUnder_bind_le _ _ 0 fun _ => by simp).trans ?_
-      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons, Val.toData_ofData]
+      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
       exact (rf.cost_le y).trans (by exact_mod_cast le_max_left n m)
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inr _) (Env.cons (Val.ofData c y) _)) ≤ _
       rw [Tm.eval_inr]
       refine (costUnder_bind_le _ _ 0 fun _ => by simp).trans ?_
-      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons, Val.toData_ofData]
+      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
       exact (rg.cost_le y).trans (by exact_mod_cast le_max_right n m)
   den_eq x := by
     rw [Tm.den_case, Tm.den_var, pure_bind]
     rcases x with y | y
     · change Val.toData (.sum b d) <$> Tm.den (Tm.inl _) (Env.cons (Val.ofData a y) _) =
         Sum.inl <$> f y
-      rw [Tm.den_inl, Tm.den_rename, rename_appendLeft_cons, Val.toData_ofData, ← rf.den_eq y,
-        map_bind, Functor.map_map]
+      rw [Tm.den_inl, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
+        ← rf.den_eq y, map_bind, Functor.map_map]
       exact (bind_pure_comp _ _).trans rfl
     · change Val.toData (.sum b d) <$> Tm.den (Tm.inr _) (Env.cons (Val.ofData c y) _) =
         Sum.inr <$> g y
-      rw [Tm.den_inr, Tm.den_rename, rename_appendLeft_cons, Val.toData_ofData, ← rg.den_eq y,
-        map_bind, Functor.map_map]
+      rw [Tm.den_inr, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
+        ← rg.den_eq y, map_bind, Functor.map_map]
       exact (bind_pure_comp _ _).trans rfl
 
 /-- The realizer of `pure` has one node. -/
