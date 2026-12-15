@@ -246,6 +246,14 @@ relates kernel comparison to function factorization for deterministic experiment
   terminal cursor. Comparing that reach under two families gives the coefficient-H bound of
   Patarin (`wpFold_lintegral_le_add_of_reach_le`). Its hypothesis compares answer measures that
   do not depend on the history.
+- **Pairs of calls**
+  ([`Free/Measure/Pairs`](../../PolyFun/PFunctor/Free/Measure/Pairs.lean)).
+  At each call of a set `second`, `pairCharge` counts the earlier calls of a set `first` and the
+  earlier calls of `second`. Summed along a run with at most `q₁` calls of `first` and `q₂` of
+  `second`, the counts are at most `q₂ * q₁` and `q₂.choose 2` (`cursorSum_pairCharge_le`). If the
+  next answer at a call of `second` collides with each earlier call with probability at most
+  `β`, the run meets a collision with probability at most `β * (q₂ * q₁ + q₂.choose 2)`
+  (`wpFold_lintegral_takeUntil_le_pairs`).
 - **The finder inequality for selected trees**
   ([`Free/Measure/Selected`](../../PolyFun/PFunctor/Free/Measure/Selected.lean)).
   A display marks answers, and a selected tree of a program has a subtree below each marked
