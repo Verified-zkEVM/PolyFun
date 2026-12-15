@@ -22,7 +22,8 @@ Examples here fail under each of these changes to `PolyFun.PFunctor.Derivative`:
 * an inverse of the chain rule on positions taken from bijectivity;
 * decidable equality of directions supplied classically for every polynomial functor;
 * a plug lens that does not reduce on closed terms, that has no `IsCartesian` instance, or whose
-  `y` shares the universes of the polynomial functor.
+  `y` shares the universes of the polynomial functor;
+* no equation `PFunctor.Obj.unplugEquiv_apply` or `PFunctor.Obj.unplugEquiv_symm_apply`.
 -/
 
 @[expose] public section
@@ -75,11 +76,15 @@ example : ctx.plug 20 = layer := Obj.plug_unplug layer (1 : Fin 3)
 example : ctx.plug 99 ≠ layer := fun h =>
   absurd (congrArg (fun x : P.Obj ℕ => x.snd (1 : Fin 3)) h) (by decide)
 
-/-! The equivalence returns the hole as the marked direction. -/
+/-! The equivalence returns the hole as the marked direction. Its two equations evaluate it. -/
 
-example : Obj.unplugEquiv ⟨layer, (1 : Fin 3)⟩ = (ctx, 20) := rfl
+example : Obj.unplugEquiv ⟨layer, (1 : Fin 3)⟩ = (ctx, 20) := by
+  rw [Obj.unplugEquiv_apply]
+  rfl
 
-example : (Obj.unplugEquiv.symm (ctx, 99)).2 = (1 : Fin 3) := rfl
+example : (Obj.unplugEquiv.symm (ctx, 99)).2 = (1 : Fin 3) := by
+  rw [Obj.unplugEquiv_symm_apply]
+  rfl
 
 /-! Taking a value out takes no hypothesis on the polynomial functor. Putting one back takes
 decidable equality of directions: without it `Obj.plug` does not elaborate. The second example

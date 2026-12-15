@@ -684,7 +684,7 @@ Manuscript, 2001.
 The type of one-hole contexts of a regular type, computed by the rules of differential
 calculus.
 
-Used in: `PolyFun/PFunctor/Derivative.lean`.
+Used in: `PolyFun/PFunctor/Derivative.lean`, `PolyFun/PFunctor/Free/Context.lean`.
 
 ### AAGM03 — Abbott, Altenkirch, Ghani, McBride, *Derivatives of containers*
 

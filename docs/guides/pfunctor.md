@@ -212,7 +212,7 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 |---|---|
 | Describe an interface and translate requests/replies | [Basic](../../PolyFun/PFunctor/Basic.lean), [lenses](../../PolyFun/PFunctor/Lens/Basic.lean), [charts](../../PolyFun/PFunctor/Chart/Basic.lean), [Yoneda](../../PolyFun/PFunctor/Lens/Yoneda.lean) |
 | Write and interpret a well-founded program | [FreeM](../../PolyFun/PFunctor/Free/Basic.lean), [handlers](../../PolyFun/PFunctor/Handler.lean), [first tutorial](../tutorials/first-program.md) |
-| Inspect or decorate a program | [Paths](../../PolyFun/PFunctor/Free/Path.lean), [cursors](../../PolyFun/PFunctor/Free/Cursor.lean), [stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), [displayed programs](../../PolyFun/PFunctor/Free/Displayed.lean) |
+| Inspect or decorate a program | [Paths](../../PolyFun/PFunctor/Free/Path.lean), [cursors](../../PolyFun/PFunctor/Free/Cursor.lean), [stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), [one-hole contexts](../../PolyFun/PFunctor/Free/Context.lean), [displayed programs](../../PolyFun/PFunctor/Free/Displayed.lean) |
 | Model stateful behavior | [Dynamical systems](../../PolyFun/PFunctor/Dynamical/Basic.lean), [resumable execution](execution.md#resumable-execution), [computation model guide](computation-models.md) |
 | Compare possibly infinite trees | [M-types](../../PolyFun/PFunctor/M.lean), [resumptions](../../PolyFun/PFunctor/Resumption.lean) |
 | Study the categorical structure | [Monoidal structures](../../PolyFun/PFunctor/Category/Monoidal.lean), [coherence](../../PolyFun/PFunctor/Lens/Coherence.lean), [Tensor internal hom](../../PolyFun/PFunctor/InternalHom.lean), [cartesian exponential](../../PolyFun/PFunctor/CartesianClosed.lean), [mathematical background](../reference/mathematical-background.md) |
@@ -420,6 +420,33 @@ anonymous constructor `⟨a, b⟩` and read with the sigma projections, and a di
 subtype element. Instance search does not unfold `(derivative P).B i`, so
 `instDecidableEqDerivativeB` supplies decidable equality of directions, which a value needs to
 go back into a context of `derivative (derivative P)`.
+
+`rfl` and `decide` evaluate `derivative`, `Obj.unplug`, `Obj.plug`, the plug lens and the rules
+on closed terms. `Obj.unplugEquiv` is evaluated by `Obj.unplugEquiv_apply` and
+`Obj.unplugEquiv_symm_apply`.
+
+### Contexts of free programs
+
+`PolyFun/PFunctor/Free/Context.lean` applies the derivative to free programs. A
+`FreeM.Frame P α` is an element of `(derivative P).Obj (FreeM P α)`: a request, the answer
+taken, and the programs at the other answers. A `FreeM.Context P α` is a list of frames, from
+the root to the hole. `FreeM.Context.plug ctx r` puts the program `r` at the hole. Contexts
+compose by list append (`Context.plug_append`), and `bind` and `map` act on a context frame by
+frame (`Context.bind_plug`, `Context.map_plug`).
+
+A cursor is a context that plugs back. `Cursor.Spine.toContext` reads the context of a cursor
+and takes no hypothesis. `Context.toSpine ctx r` is the cursor into `Context.plug ctx r` with
+residual `r`. By `Cursor.Spine.equivContext`, the cursors into `program` with residual `r` are
+the contexts that plug `r` to `program`. By `Context.sigmaCursorEquiv`, a program with a cursor
+is a context together with a program. Plugging compares each answer with the answer taken, so
+`Context.plug` and what depends on it take `[∀ a, DecidableEq (P.B a)]`.
+
+`rfl` and `decide` evaluate `Context.plug` and `Cursor.Spine.toContext` on closed programs. The
+two equivalences, `Context.toSpine` and `Cursor.Spine.cast` are used through their equations:
+the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
+
+`Cursor.plug` is another operation. It extends a path of the residual to a path of the
+program.
 
 ### Marks on directions
 
