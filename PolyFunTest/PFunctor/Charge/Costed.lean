@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Handler.Costed
+public import PolyFun.PFunctor.Handler.CostGrading
 public import PolyFun.PFunctor.Handler.Stateful.Charge
 public import PolyFun.PFunctor.Free.Cost.Tactic
 
@@ -21,7 +22,10 @@ Checks for `PolyFun.PFunctor.Handler.Costed` and `PolyFun.PFunctor.Handler.State
 * a budget of `q` hash queries transfers to `6 q` steps, and in value form the worst-case cost is
   at most the exchanged cost;
 * a reduction with one setup call and one finishing call has the affine bound `1 + 2 q + 1`;
-* stateful certificates compose along `link`.
+* stateful certificates compose along `link`;
+* charge bounds grade the Kleisli category at unit and overhead `0`, an arrow with one query per
+  input has grade `1` through an ordinary import, and the hash layer, as a change of cost model,
+  doubles the grade.
 -/
 
 public section
@@ -150,5 +154,26 @@ example : ((Stateful.lift (S := PUnit) hashByCompress).link countingSteps).Withi
     (fun _ => (1 : ℕ)) (fun _ => 6) := by
   refine Stateful.WithinCharge.link (d := fun _ => 3) ?_ countingSteps_withinCharge
   exact Handler.WithinCharge.lift fun _ => by cost_bound [hashByCompress]
+
+/-! ## Charge bounds as a cost grading -/
+
+/-- Charge bounds grade the Kleisli category at unit and overhead `0`. -/
+example : (FreeM.chargeGrading Hash (fun _ => (1 : ℕ))).unit = 0 ∧
+    (FreeM.chargeGrading Hash (fun _ => (1 : ℕ))).overhead = 0 :=
+  ⟨rfl, rfl⟩
+
+/-- Through an ordinary import, an arrow with one hash query per input has grade `1`. -/
+example : (FreeM.chargeGrading Hash (fun _ => (1 : ℕ))).Costed
+    (X := (Unit : CategoryTheory.KleisliCat (FreeM Hash)))
+    (Y := (Bool : CategoryTheory.KleisliCat (FreeM Hash)))
+    (fun _ => FreeM.lift (P := Hash) ()) 1 :=
+  (FreeM.chargeGrading_costed_iff _ _).2 fun _ => by cost_bound
+
+/-- As a change of cost model, the hash layer doubles the grade, and so the composite of the two
+layers multiplies it by six. -/
+example (q : ℕ) : hashLayer.gradingHom.φ q = 2 * q ∧
+    (compressLayer.comp hashLayer).gradingHom.φ q = 6 * q := by
+  simp [Costed.gradingHom, compressLayer, hashLayer]
+  omega
 
 end PolyFunTest.ChargeCosted
