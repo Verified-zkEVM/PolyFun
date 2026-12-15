@@ -37,6 +37,8 @@ power, and the chain rule for composition.
 * `PFunctor.Obj.unplugEquiv`: a layer with a marked direction is a one-hole context together
   with the value at the hole.
 * `PFunctor.Lens.derivativePlug`: the plug lens from `derivative P * y` to `P`.
+* `PFunctor.Equiv.derivativeCongr`: the derivatives of equivalent polynomial functors are
+  equivalent.
 * `PFunctor.Equiv.derivativeSumEquiv`, `PFunctor.Equiv.derivativeProdEquiv`: the sum rule and
   the product rule.
 * `PFunctor.Equiv.derivativeCEquiv`, `PFunctor.Equiv.derivativeYEquiv`,
@@ -275,6 +277,22 @@ end Lens
 /-! ## The rules of calculus -/
 
 namespace Equiv
+
+/-- The derivatives of equivalent polynomial functors are equivalent. -/
+@[expose]
+def derivativeCongr {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) :
+    derivative P ≃ₚ derivative Q where
+  equivA := _root_.Equiv.sigmaCongr e.equivA e.equivB
+  equivB i := (e.equivB i.1).subtypeEquiv fun _ => (e.equivB i.1).injective.ne_iff.symm
+
+theorem derivativeCongr_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q)
+    (i : P.Idx) : (derivativeCongr e).equivA i = ⟨e.equivA i.1, e.equivB i.1 i.2⟩ :=
+  rfl
+
+theorem coe_derivativeCongr_equivB {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
+    (e : P ≃ₚ Q) (i : P.Idx) (b : (derivative P).B i) :
+    ((derivativeCongr e).equivB i b).1 = e.equivB i.1 b.1 :=
+  rfl
 
 /-- **The sum rule.** A hole in a layer of `P + Q` is a hole in a layer of `P` or a hole in a
 layer of `Q`. -/

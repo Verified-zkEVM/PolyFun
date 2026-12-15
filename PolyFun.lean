@@ -112,6 +112,7 @@ public import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 public import PolyFun.IPFunctor.Scoped.CostD.Cost
 public import PolyFun.IPFunctor.Scoped.CostD.Erasure
 public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
+public import PolyFun.IPFunctor.Scoped.CostD.GradedTimeAdm
 public import PolyFun.IPFunctor.Scoped.CostD.LeafBound
 public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
@@ -354,6 +355,7 @@ public import PolyFun.PFunctor.Display.Handler.Sigma
 public import PolyFun.PFunctor.Display.Indexed
 public import PolyFun.PFunctor.Display.Lens
 public import PolyFun.PFunctor.Display.M
+public import PolyFun.PFunctor.Display.Marks
 public import PolyFun.PFunctor.Display.Parallel
 public import PolyFun.PFunctor.Display.Parallel.Free
 public import PolyFun.PFunctor.Display.Parallel.Lens
