@@ -11,6 +11,7 @@ public import PolyFun.PFunctor.Free.Measure.Context
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
 public import PolyFun.PFunctor.Bound
 public import ToCslib.Algebra.BigOperators.Intervals
+import ToCslib.Topology.Algebra.InfiniteSum.Option
 
 /-!
 # Expected sums over the positions of a run
@@ -74,19 +75,6 @@ theorem cursorSum_lintegral_headCharge (c : P.A → ℝ≥0∞) :
     exact congrArg (fun k : P.B a → ℝ≥0∞ => c a + ∫⁻ b, k b ∂ν a)
       (funext fun b => cursorSum_lintegral_headCharge c (next b))
 
-/-- A sum over an option type is the term at `none` plus the sum over `some`. -/
-private theorem tsum_option_eq_add {β : Type*} (f : Option β → ℝ≥0∞) :
-    ∑' o, f o = f none + ∑' b, f (some b) := by
-  classical
-  rw [tsum_eq_add_tsum_ite none]
-  congr 1
-  rw [← (Option.some_injective β).tsum_eq]
-  · simp
-  · intro o ho
-    cases o with
-    | none => simp at ho
-    | some b => exact ⟨b, rfl⟩
-
 /-- Over countable answers, the expected sum of a charge is the sum over all cursors of the reach
 of the cursor times its charge. -/
 theorem cursorSum_lintegral_eq_tsum [∀ a, Countable (P.B a)]
@@ -100,7 +88,8 @@ theorem cursorSum_lintegral_eq_tsum [∀ a, Countable (P.B a)]
     change _ = ∑ _u : PUnit.{1}, Context.reach ν ([] : Context P α) * c (Cursor.root _)
     simp
   | .liftBind a next, c => by
-    rw [cursorSum_liftBind, ← (Cursor.liftBindEquiv a next).symm.tsum_eq, tsum_option_eq_add]
+    rw [cursorSum_liftBind, ← (Cursor.liftBindEquiv a next).symm.tsum_eq,
+      tsum_option _ CompleteLattice.summable]
     change c (Cursor.root _) + ∫⁻ b, _ ∂ν a =
       Context.reach ν ([] : Context P α) * c (Cursor.root _) +
         ∑' p : (Σ b, Cursor (next b)),
