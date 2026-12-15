@@ -41,8 +41,8 @@ that a run reaches the cut: the cut is chosen in the supply, not in the run.
 
 * `PFunctor.OpSpec.Commutative`, `PFunctor.OpSpec.Affine`: two calls in either order give the
   same value; an unused call keeps a constant.
-* `PFunctor.Supply.cons`: put an answer in front at one position.
-* `PFunctor.Supply.sample`: sample a supply, one call for each listed position.
+* `PFunctor.Supply.sample`: sample a supply, one call for each listed position, putting each
+  answer in front with `PFunctor.Supply.cons`.
 * `PFunctor.Supply.runOr`: run against a supply, calling once a position runs out.
 * `PFunctor.Supply.forkAt`: a run against a sampled supply, and a rerun against the supply cut
   before answer `n` at `i` with one fresh answer there.
@@ -157,38 +157,6 @@ instance : Append (Supply P) := ⟨fun s t a => s a ++ t a⟩
 @[simp] lemma empty_append (s : Supply P) : ∅ ++ s = s := rfl
 
 variable [DecidableEq P.A] {α : Type v}
-
-/-- The dependent motive a supply's answer lists live over. -/
-private abbrev motive (P : PFunctor.{uA, uB}) : P.A → Type uB := fun a => List (P.B a)
-
-/-- Put an answer in front of the answers at position `a`. -/
-@[expose] def cons (s : Supply P) (a : P.A) (u : P.B a) : Supply P :=
-  Function.update s a (u :: s a)
-
-@[simp] lemma cons_apply_self (s : Supply P) (a : P.A) (u : P.B a) : s.cons a u a = u :: s a :=
-  Function.update_self (β := motive P) a _ s
-
-@[simp] lemma cons_apply_of_ne (s : Supply P) (a : P.A) (u : P.B a) {b : P.A} (hb : b ≠ a) :
-    s.cons a u b = s b :=
-  Function.update_of_ne (β := motive P) hb _ s
-
-/-- Taking back the front answer at `a` undoes `cons`. -/
-@[simp] lemma update_cons_self (s : Supply P) (a : P.A) (u : P.B a) :
-    (s.cons a u).update a (s a) = s := by
-  ext b
-  by_cases hb : b = a
-  · subst hb; simp
-  · simp [hb]
-
-/-- Answers put in front at two different positions do not interact. -/
-lemma cons_cons_of_ne (s : Supply P) {a b : P.A} (h : a ≠ b) (u : P.B a) (v : P.B b) :
-    (s.cons a u).cons b v = (s.cons b v).cons a u := by
-  ext c
-  by_cases hca : c = a
-  · subst hca; simp [h]
-  · by_cases hcb : c = b
-    · subst hcb; simp [hca]
-    · simp [hca, hcb]
 
 /-- An answer put in front of an appended supply goes in front of its first part. -/
 lemma cons_append (s t : Supply P) (a : P.A) (u : P.B a) : (s ++ t).cons a u = s.cons a u ++ t := by
