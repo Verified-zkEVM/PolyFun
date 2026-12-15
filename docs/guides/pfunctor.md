@@ -421,6 +421,10 @@ subtype element. Instance search does not unfold `(derivative P).B i`, so
 `instDecidableEqDerivativeB` supplies decidable equality of directions, which a value needs to
 go back into a context of `derivative (derivative P)`.
 
+`rfl` and `decide` evaluate `derivative`, `Obj.unplug`, `Obj.plug`, the plug lens and the rules
+on closed terms. `Obj.unplugEquiv` is evaluated by `Obj.unplugEquiv_apply` and
+`Obj.unplugEquiv_symm_apply`.
+
 ### Contexts of free programs
 
 `PolyFun/PFunctor/Free/Context.lean` applies the derivative to free programs. A
@@ -436,6 +440,10 @@ residual `r`. By `Cursor.Spine.equivContext`, the cursors into `program` with re
 the contexts that plug `r` to `program`. By `Context.sigmaCursorEquiv`, a program with a cursor
 is a context together with a program. Plugging compares each answer with the answer taken, so
 `Context.plug` and what depends on it take `[∀ a, DecidableEq (P.B a)]`.
+
+`rfl` and `decide` evaluate `Context.plug` and `Cursor.Spine.toContext` on closed programs. The
+two equivalences, `Context.toSpine` and `Cursor.Spine.cast` are used through their equations:
+the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
 
 `Cursor.plug` is another operation. It extends a path of the residual to a path of the
 program.
