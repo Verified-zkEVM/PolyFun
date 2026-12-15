@@ -25,8 +25,9 @@ answer gives the same result, and the remaining supply also keeps the original t
 ## Main definitions
 
 * `PFunctor.Supply`: answer lists indexed by positions.
-* `PFunctor.Supply.takeAt`, `PFunctor.Supply.addValues`, `PFunctor.Supply.setAt`: truncate,
-  extend, or substitute the answers at one position.
+* `PFunctor.Supply.takeAt`, `PFunctor.Supply.addValues`, `PFunctor.Supply.setAt`,
+  `PFunctor.Supply.cons`: truncate, extend at the back or the front, or substitute the answers at
+  one position.
 * `PFunctor.Supply.run`: run a `FreeM P` program against a supply.
 
 ## Main statements
@@ -81,6 +82,10 @@ unchanged. An out-of-range `n` leaves the supply unchanged. -/
 def setAt (s : Supply P) (a : P.A) (n : ℕ) (u : P.B a) : Supply P :=
   Function.update s a ((s a).set n u)
 
+/-- Put an answer in front of the answers at position `a`. -/
+def cons (s : Supply P) (a : P.A) (u : P.B a) : Supply P :=
+  Function.update s a (u :: s a)
+
 /-- Consume one answer from position `a`, when there is one. -/
 def pop (s : Supply P) (a : P.A) : Option (P.B a × Supply P) :=
   match s a with
@@ -121,6 +126,31 @@ private abbrev motive (P : PFunctor.{uA, uB}) : P.A → Type uB := fun a => List
 
 lemma length_setAt (s : Supply P) (a : P.A) (n : ℕ) (u : P.B a) :
     (s.setAt a n u a).length = (s a).length := by simp
+
+@[simp] lemma cons_apply_self (s : Supply P) (a : P.A) (u : P.B a) : s.cons a u a = u :: s a :=
+  Function.update_self (β := motive P) a _ s
+
+@[simp] lemma cons_apply_of_ne (s : Supply P) (a : P.A) (u : P.B a) {b : P.A} (hb : b ≠ a) :
+    s.cons a u b = s b :=
+  Function.update_of_ne (β := motive P) hb _ s
+
+/-- Taking back the front answer at `a` undoes `cons`. -/
+@[simp] lemma update_cons_self (s : Supply P) (a : P.A) (u : P.B a) :
+    (s.cons a u).update a (s a) = s := by
+  ext b
+  by_cases hb : b = a
+  · subst hb; simp
+  · simp [hb]
+
+/-- Answers put in front at two different positions do not interact. -/
+lemma cons_cons_of_ne (s : Supply P) {a b : P.A} (h : a ≠ b) (u : P.B a) (v : P.B b) :
+    (s.cons a u).cons b v = (s.cons b v).cons a u := by
+  ext c
+  by_cases hca : c = a
+  · subst hca; simp [h]
+  · by_cases hcb : c = b
+    · subst hcb; simp [hca]
+    · simp [hca, hcb]
 
 /-! ### Point substitution -/
 
