@@ -11,9 +11,10 @@ import PolyFun.PFunctor.Supply.Sample
 /-!
 # Sampling a supply first through ordinary imports
 
-The bodies of `PFunctor.OpSpec.Commutative`, `PFunctor.OpSpec.Affine`, `PFunctor.Supply.cons`,
-`PFunctor.Supply.sample`, `PFunctor.Supply.runOr` and `PFunctor.Supply.forkAt` are public, and
-the first examples evaluate them by `rfl`.
+The bodies of `PFunctor.OpSpec.Commutative`, `PFunctor.OpSpec.Affine`, `PFunctor.Supply.sample`,
+`PFunctor.Supply.runOr` and `PFunctor.Supply.forkAt` are public, and so is the body of
+`PFunctor.Supply.cons` from `PolyFun.PFunctor.Supply`, which `sample` unfolds to. The first
+examples evaluate them by `rfl`.
 
 The last examples are the uses of a consumer whose programs live in `Type`, over countable
 answers and probability measures: sampling a supply first and running against it gives the
