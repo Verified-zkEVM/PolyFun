@@ -136,6 +136,11 @@ The implementation and its cardinality theorem use only Mathlib.
   cast to a semiring, as `n.choose 2`. It is the sum of the union bound along a run when each step
   is charged once for each earlier step (`PolyFun/PFunctor/Free/Measure/Positions.lean`), and a
   candidate for Mathlib's `Mathlib/Algebra/BigOperators/Intervals.lean`.
+  `ToCslib/Topology/Algebra/InfiniteSum/Option.lean` stages an infinite product as its factor at
+  a point times the product along an injection that misses the point, and the case of an option
+  type, with additive forms `tsum_eq_add_tsum_comp` and `tsum_option`. `Positions.lean` uses the
+  latter. They are candidates for Mathlib's `Mathlib/Topology/Algebra/InfiniteSum/Basic.lean`,
+  beside `Multipliable.tprod_eq_mul_tprod_ite'`.
 - **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
   sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
   product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.
