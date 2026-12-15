@@ -122,6 +122,10 @@ The implementation and its cardinality theorem use only Mathlib.
   [probability](../guides/probability.md).
   `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
   lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/Probability/Distributions/SetBernoulli.lean`
+  stages finite sums for independent trials with one probability for each element, which
+  `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
+  probability for every element.
 - **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
   sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
   product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.

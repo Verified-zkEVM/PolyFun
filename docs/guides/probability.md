@@ -136,6 +136,15 @@ relates kernel comparison to function factorization for deterministic experiment
   mass functions: `PMF.uniformOfFinset` no longer exists, and `PMF.uniformOfFintype` and the
   `PMF.uniformOfFinset_*` lemmas are deprecated aliases of the measure `Measure.uniformOfFinset`
   and its lemmas.
+- **Independent trials on a finite type**
+  ([`Distributions/SetBernoulli`](../../ToCslib/Probability/Distributions/SetBernoulli.lean)).
+  Each element of a finite type is taken with its own probability, and the subsets are weighted
+  by products. The statements are finite sums over `ℝ≥0∞`. Mathlib's `setBernoulli` is the
+  measure for one probability shared by every element. A subset with a marked element is an
+  element that is taken together with a subset of the others
+  (`Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum`). When every subset outside a family has
+  small weight, the mean weight of the random subset is bounded through the subsets in the family
+  (`ENNReal.sum_mul_le_add_mul_sum_indicator`).
 - **Guessing one coordinate of a product**
   ([`Integral/Marginal`](../../ToCslib/MeasureTheory/Integral/Marginal.lean)).
   Under a finite product of probability measures, a measurable function that ignores coordinate
@@ -204,6 +213,26 @@ relates kernel comparison to function factorization for deterministic experiment
   of a measurable event is the fold of its indicator (`measureFold_apply_eq_wpFold`). For source
   and target interfaces with discrete answers, pulling the integration spec back along a free
   handler uses the measures of its implementations (`OpSpec.lintegral_pullback`).
+- **The finder inequality for selected trees**
+  ([`Free/Measure/Selected`](../../PolyFun/PFunctor/Free/Measure/Selected.lean)).
+  A display marks answers, and a selected tree of a program has a subtree below each marked
+  answer ([polynomial functors](pfunctor.md#selected-trees)). Over finite answers with
+  probability measures, let `obs a` bound the measure of every set of answers to `a` that
+  contains no marked set (`Display.ContainsMarked`). The slack of a program, `FreeM.slack obs t`,
+  keeps the factor `1 - obs a` of the least slack below each request. On a program that asks
+  the same requests on every path it is the product of the factors. `OpSpec.finder S ν` is the
+  probability that a finder returns a selected tree. The finder runs once below every answer. It
+  succeeds when the answers below which a run succeeded contain a marked set and an answer drawn
+  from `ν` is one of them. The finder that draws the answer first has the same probability
+  (`OpSpec.finder_apply_eq_sum_mul`). `finder_bound` bounds the weight of a postcondition by
+  `(1 - slack) + slack * p`, with `p` the fold of the finder. Without a selected tree whose leaves
+  satisfy the postcondition the finder never succeeds (`wpFold_finder_eq_zero`), so a
+  postcondition of probability above `1 - slack` has such a tree
+  (`nonempty_selected_of_one_sub_slack_lt`). The family of marks enters only through `obs`. For
+  sets of `k a` answers it is `k a - 1` times the largest measure of one answer
+  (`measure_le_of_not_containsMarked_subsetsOfCard`). With one mark the finder is the integration
+  spec (`OpSpec.finder_single`), and with every answer marked it is the product of the runs
+  (`OpSpec.finder_all`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
