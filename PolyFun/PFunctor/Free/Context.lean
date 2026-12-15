@@ -62,6 +62,14 @@ answers.
 `PFunctor.FreeM.Context` is an abbreviation of `List`. Its append and map are those of lists,
 and field notation on a context resolves to `List`, so plugging is written `Context.plug ctx r`.
 
+The bodies of `PFunctor.FreeM.Context.plug` and `PFunctor.FreeM.Cursor.Spine.toContext` are
+public, so `rfl` and `decide` evaluate them on closed programs. The bodies of
+`PFunctor.FreeM.Cursor.Spine.cast`, `PFunctor.FreeM.Context.toSpine`,
+`PFunctor.FreeM.Cursor.Spine.equivContext` and `PFunctor.FreeM.Context.sigmaCursorEquiv` are not
+public. `PFunctor.FreeM.Cursor.Spine.cast_rfl` and the `apply` lemmas of the two equivalences
+evaluate them. `PFunctor.FreeM.Context.toContext_toSpine` determines the cursor of a context,
+because its context determines a cursor.
+
 `PFunctor.FreeM.Cursor.plug` is another operation: it extends a path of the residual to a path
 of the program.
 
@@ -70,7 +78,7 @@ of the program.
 McBride [McB01]; see `REFERENCES.md`.
 -/
 
-@[expose] public section
+public section
 
 universe uA uB v w
 
@@ -98,7 +106,7 @@ variable [∀ a, DecidableEq (P.B a)]
 /-- Put the program `r` at the hole of a context. Each frame becomes a request that continues
 with the rest of the context at the answer taken, and with the frame's programs at the other
 answers. -/
-def plug : Context P α → FreeM P α → FreeM P α
+@[expose] def plug : Context P α → FreeM P α → FreeM P α
   | [], r => r
   | fr :: ctx, r =>
     FreeM.liftBind fr.fst.1 fun b => if h : b = fr.fst.2 then plug ctx r else fr.snd ⟨b, h⟩
@@ -170,7 +178,7 @@ variable {program program' middle residual : FreeM P α}
 
 /-- The context of a cursor: at each step, the request, the answer taken and the programs at
 the other answers. It takes no hypothesis. -/
-def toContext : {program residual : FreeM P α} → Spine program residual → Context P α
+@[expose] def toContext : {program residual : FreeM P α} → Spine program residual → Context P α
   | _, _, .root _ => []
   | _, _, .down (a := a) (next := next) answer tail =>
     (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.1) :: tail.toContext
@@ -233,7 +241,7 @@ def cast (h : program = program') (spine : Spine program residual) : Spine progr
   h ▸ spine
 
 @[simp]
-theorem cast_rfl (spine : Spine program residual) : spine.cast rfl = spine :=
+theorem cast_rfl (spine : Spine program residual) : spine.cast rfl = spine := by
   rfl
 
 @[simp]
@@ -314,13 +322,13 @@ def equivContext (program residual : FreeM P α) :
 
 @[simp]
 theorem equivContext_apply (spine : Spine program residual) :
-    (equivContext program residual spine : Context P α) = spine.toContext :=
+    (equivContext program residual spine : Context P α) = spine.toContext := by
   rfl
 
 @[simp]
 theorem equivContext_symm_apply
     (ctx : {ctx : Context P α // Context.plug ctx residual = program}) :
-    (equivContext program residual).symm ctx = (Context.toSpine ctx.1 residual).cast ctx.2 :=
+    (equivContext program residual).symm ctx = (Context.toSpine ctx.1 residual).cast ctx.2 := by
   rfl
 
 end Cursor.Spine
@@ -344,12 +352,12 @@ def sigmaCursorEquiv :
 
 @[simp]
 theorem sigmaCursorEquiv_apply (x : Σ program : FreeM P α, Cursor program) :
-    sigmaCursorEquiv x = (x.2.spine.toContext, x.2.residual) :=
+    sigmaCursorEquiv x = (x.2.spine.toContext, x.2.residual) := by
   rfl
 
 @[simp]
 theorem sigmaCursorEquiv_symm_apply (y : Context P α × FreeM P α) :
-    sigmaCursorEquiv.symm y = ⟨plug y.1 y.2, ⟨y.2, toSpine y.1 y.2⟩⟩ :=
+    sigmaCursorEquiv.symm y = ⟨plug y.1 y.2, ⟨y.2, toSpine y.1 y.2⟩⟩ := by
   rfl
 
 end Context
