@@ -75,6 +75,13 @@ hole.
 `PFunctor.derivative` carries no reducibility attribute. Instance search does not unfold it, so
 `PFunctor.instDecidableEqDerivativeB` states decidable equality of its directions.
 
+The bodies of `PFunctor.derivative`, `PFunctor.Obj.unplug` and `PFunctor.Obj.plug`, and of the
+lenses and the equivalences of polynomial functors in this file, are public. Types depend on
+what they compute: the type of a direction, and of the value at a direction, mentions a
+position. `rfl` and `decide` evaluate them on closed terms. The body of
+`PFunctor.Obj.unplugEquiv` is not public. `PFunctor.Obj.unplugEquiv_apply` and
+`PFunctor.Obj.unplugEquiv_symm_apply` evaluate it.
+
 The rules are equivalences `≃ₚ` and not equalities: the two sides have different types of
 positions. The product rule and the chain rule take their maps on directions from the
 complement of a point in a sum type and in a sigma type, in
@@ -86,7 +93,7 @@ McBride [McB01] and Abbott, Altenkirch, Ghani and McBride [AAGM03]. The derivati
 lens are Example 3.22 of Niu and Spivak [NS24]. See `REFERENCES.md`.
 -/
 
-@[expose] public section
+public section
 
 universe u v w uA uB uA₁ uB₁ uA₂ uB₂
 
@@ -98,7 +105,7 @@ namespace PFunctor
 directions, the hole, and its directions are the other directions of that position. An element
 of `(derivative P).Obj α` is a layer of `P` with the value at the hole missing
 (Niu–Spivak Example 3.22). -/
-def derivative (P : PFunctor.{uA, uB}) : PFunctor.{max uA uB, uB} :=
+@[expose] def derivative (P : PFunctor.{uA, uB}) : PFunctor.{max uA uB, uB} :=
   ⟨P.Idx, fun i => {b : P.B i.1 // b ≠ i.2}⟩
 
 /-- The positions of the derivative are the directions of `P`, each with its position
@@ -124,7 +131,7 @@ variable {P : PFunctor.{uA, uB}} {α : Type v} {β : Type w}
 
 /-- Take the value at direction `b` out of a layer: the one-hole context with its hole at `b`,
 and the value that was there. -/
-def unplug (x : P.Obj α) (b : P.B x.fst) : (derivative P).Obj α × α :=
+@[expose] def unplug (x : P.Obj α) (b : P.B x.fst) : (derivative P).Obj α × α :=
   (.mk ⟨x.fst, b⟩ fun b' => x.snd b'.1, x.snd b)
 
 @[simp]
@@ -150,7 +157,7 @@ variable [∀ a, DecidableEq (P.B a)]
 /-- Put the value `v` at the hole of a one-hole context. The result is a layer of `P` that has
 `v` at the hole and the context's values at the other directions. Deciding which case a
 direction is in compares it with the hole. -/
-def plug (d : (derivative P).Obj α) (v : α) : P.Obj α :=
+@[expose] def plug (d : (derivative P).Obj α) (v : α) : P.Obj α :=
   .mk d.fst.1 fun b => if h : b = d.fst.2 then v else d.snd ⟨b, h⟩
 
 @[simp]
@@ -209,12 +216,12 @@ def unplugEquiv : (Σ x : P.Obj α, P.B x.fst) ≃ (derivative P).Obj α × α w
 
 @[simp]
 theorem unplugEquiv_apply (x : Σ x : P.Obj α, P.B x.fst) :
-    unplugEquiv x = x.1.unplug x.2 :=
+    unplugEquiv x = x.1.unplug x.2 := by
   rfl
 
 @[simp]
 theorem unplugEquiv_symm_apply (y : (derivative P).Obj α × α) :
-    unplugEquiv.symm y = ⟨y.1.plug y.2, y.1.fst.2⟩ :=
+    unplugEquiv.symm y = ⟨y.1.plug y.2, y.1.fst.2⟩ := by
   rfl
 
 end Obj
@@ -227,7 +234,7 @@ namespace Lens
 On positions it forgets the hole. On directions it sends the hole to the direction of `y`, and
 each other direction to itself. Its action on objects is `PFunctor.Obj.plug`
 (`PFunctor.Lens.mapObj_derivativePlug`). -/
-def derivativePlug (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
+@[expose] def derivativePlug (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
     Lens (derivative P * y.{uA₁, uB₁} : PFunctor.{max uA uB uA₁, max uB uB₁}) P where
   toFunA := fun x => x.1.1
   toFunB := fun x b => if h : b = x.1.2 then .inr PUnit.unit else .inl ⟨b, h⟩
@@ -288,7 +295,7 @@ theorem coe_derivativeCongr_equivB {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{
 
 /-- **The sum rule.** A hole in a layer of `P + Q` is a hole in a layer of `P` or a hole in a
 layer of `Q`. -/
-def derivativeSumEquiv (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
+@[expose] def derivativeSumEquiv (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
     derivative (P + Q : PFunctor.{max uA₁ uA₂, uB}) ≃ₚ
       (derivative P + derivative Q : PFunctor.{max uA₁ uA₂ uB, uB}) where
   equivA := _root_.Equiv.sumSigmaDistrib _
@@ -306,7 +313,7 @@ theorem derivativeSumEquiv_equivA_inr (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{
 
 /-- **The product rule.** A hole in a layer of `P * Q` is a hole in the `P` part with the `Q`
 part whole, or a hole in the `Q` part with the `P` part whole. -/
-def derivativeProdEquiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
+@[expose] def derivativeProdEquiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     derivative (P * Q : PFunctor.{max uA₁ uA₂, max uB₁ uB₂}) ≃ₚ
       (derivative P * Q + P * derivative Q :
         PFunctor.{max uA₁ uA₂ uB₁ uB₂, max uB₁ uB₂}) where
@@ -334,19 +341,20 @@ theorem derivativeProdEquiv_equivA_inr (P : PFunctor.{uA₁, uB₁}) (Q : PFunct
   rfl
 
 /-- The derivative of a constant is `0`: a constant has no directions, so no holes. -/
-def derivativeCEquiv (A : Type uA) : derivative (C.{uA, uB} A) ≃ₚ (0 : PFunctor.{u, v}) where
+@[expose] def derivativeCEquiv (A : Type uA) :
+    derivative (C.{uA, uB} A) ≃ₚ (0 : PFunctor.{u, v}) where
   equivA := ⟨fun i => i.2.elim, fun e => e.elim, fun i => i.2.elim, fun e => e.elim⟩
   equivB := fun i => i.2.elim
 
 /-- The derivative of `y` is `1`: the one direction is the hole, and no direction is left. -/
-def derivativeYEquiv : derivative y.{uA, uB} ≃ₚ (1 : PFunctor.{u, v}) where
+@[expose] def derivativeYEquiv : derivative y.{uA, uB} ≃ₚ (1 : PFunctor.{u, v}) where
   equivA := ⟨fun _ => PUnit.unit, fun _ => ⟨PUnit.unit, PUnit.unit⟩, fun _ => rfl, fun _ => rfl⟩
   equivB := fun _ => ⟨fun b => (b.2 rfl).elim, fun e => e.elim, fun b => (b.2 rfl).elim,
     fun e => e.elim⟩
 
 /-- **The power rule** at a finite arity: the derivative of `A y^(n+1)` is `(A × (n+1)) y^n`.
 The hole is one of the `n + 1` directions, and `n` directions are left. -/
-def derivativeMonomialFinEquiv (A : Type uA) (n : ℕ) :
+@[expose] def derivativeMonomialFinEquiv (A : Type uA) (n : ℕ) :
     derivative (monomial A (Fin (n + 1))) ≃ₚ monomial (A × Fin (n + 1)) (Fin n) where
   equivA := ⟨fun i => (i.1, i.2), fun p => ⟨p.1, p.2⟩, fun _ => rfl, fun _ => rfl⟩
   equivB := fun i => (finSuccAboveEquiv i.2).symm
@@ -362,7 +370,7 @@ under the outer direction `u`. It gives a hole at `u` in the outer layer, which 
 positions at the other outer directions, and a hole at `c` in the inner layer at `u`. The lens
 takes no decidability hypothesis. `PFunctor.Equiv.derivativeCompEquiv` is the equivalence with
 the same forward map on positions. -/
-def derivativeComp (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
+@[expose] def derivativeComp (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Lens (derivative (P ◃ Q))
       ((derivative P ◃ Q) * derivative Q : PFunctor.{max uA₁ uA₂ uB₁ uB₂, max uB₁ uB₂}) where
   toFunA := fun x => (⟨⟨x.1.1, x.2.1⟩, fun b => x.1.2 b.1⟩, ⟨x.1.2 x.2.1, x.2.2⟩)
@@ -405,7 +413,7 @@ a hole in the inner layer at that direction. The outer context keeps the inner p
 other outer directions. The forward map on positions is that of `PFunctor.Lens.derivativeComp`.
 The inverse rebuilds the inner positions at all outer directions, by comparing each outer
 direction with the hole. -/
-def derivativeCompEquiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂})
+@[expose] def derivativeCompEquiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂})
     [∀ a, DecidableEq (P.B a)] :
     derivative (P ◃ Q) ≃ₚ
       ((derivative P ◃ Q) * derivative Q : PFunctor.{max uA₁ uA₂ uB₁ uB₂, max uB₁ uB₂}) where
