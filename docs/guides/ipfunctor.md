@@ -758,6 +758,13 @@ budget pays for a tick or a call and leaves the rest to the program that follows
 constructor of the first-order fragment (`Tm.eval_letE`, `Tm.den_letE` and their siblings); without
 ticks the denotation of a loop is `Nat.iterateM` of its body (`Tm.den_iterLam`).
 `CostD/LeafBound.lean` bounds the leaves of what the evaluator computes.
+
+`CostD/TimedSim.lean` relates a ticked program over `P` to one over `Q`: `TimedSim l q q' R K n x t`
+says the target `t` calls the image of each call of the source `x` along the lens `l`, in the same
+order, with leaves related by `R`, and charges on every path at most `n` plus `K` times those of `x`.
+The relation is how a bound on one program transfers to its translation (`TimedSim.cost_le`, closed
+under bind by `TimedSim.bind`), and the erased programs, with their interpretations by a handler,
+agree (`TimedSim.freeRel_erase`, `TimedSim.liftM_erase`).
 When prices cover the size of each primitive's result and call charges cover the size of each
 allowed answer, up to a constant for each primitive and each operation, a first-order term has a
 constant `L` such that, within a budget `b`, every result has leaves no larger than the largest of

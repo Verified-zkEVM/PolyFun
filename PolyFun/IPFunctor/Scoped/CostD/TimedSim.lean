@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 PolyFun Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: CatCrypt Contributors
+Authors: Bas Spitters
 -/
 
 module
@@ -54,6 +54,13 @@ trees and the evaluation trees of a cost language in CatCrypt-core
   interpretations.
 * `IPFunctor.CostD.TimedSim.refl`: every ticked program simulates itself along the identity lens
   at factor one and allowance zero.
+
+## Provenance
+
+The declarations of this module are taken from CatCrypt-core
+(https://github.com/spitters/CatCrypt-core), `CatCryptCore/Complexity/D/Link.lean` at commit
+`22ab2b629de6d6e479e87ef73557f3ee53aea289`, Copyright (c) 2026 CatCrypt Contributors, released
+under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
 -/
 
 public section
