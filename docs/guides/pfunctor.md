@@ -218,7 +218,7 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 | Study the categorical structure | [Monoidal structures](../../PolyFun/PFunctor/Category/Monoidal.lean), [coherence](../../PolyFun/PFunctor/Lens/Coherence.lean), [Tensor internal hom](../../PolyFun/PFunctor/InternalHom.lean), [cartesian exponential](../../PolyFun/PFunctor/CartesianClosed.lean), [mathematical background](../reference/mathematical-background.md) |
 | Relate free and cofree constructions | [Pattern runs on matter](../reference/pattern-runs-on-matter.md) |
 | Present an inductive program type as a free monad | [signature derivation](../../PolyFun/PFunctor/Free/DeriveSig.lean), [codes and relational lifts](../../PolyFun/PFunctor/Free/Code.lean), [relations between codes](../../PolyFun/PFunctor/Free/CodeRel.lean), [cost over codes](../../PolyFun/PFunctor/Free/WP/Cost.lean), [free monads modulo equations](../../PolyFun/PFunctor/Free/Quotient.lean) |
-| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean), [marks on directions](../../PolyFun/PFunctor/Display/Marks.lean) |
+| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean), [marks on directions](../../PolyFun/PFunctor/Display/Marks.lean), [selected trees](../../PolyFun/PFunctor/Display/Selected.lean) |
 | Work with Σ, Π and pullback along maps | [slices and the distributive law](../../PolyFun/PFunctor/Slice.lean), [natural models](../../PolyFun/PFunctor/NaturalModel.lean) |
 
 ### Signatures of program types
@@ -475,7 +475,34 @@ ordered marks therefore leave the second derivative (`Display.unmarkedTwoOrdered
 configuration, and `Display.ofPredicates` is an instance (`Display.ofPredicates_eq_ofMarks`).
 The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k` and `sample`. In
 `sample P` a configuration is a finite list of directions and each index is a mark, so a
-direction that occurs twice carries two marks.
+direction that occurs twice carries two marks. `Display.ContainsMarked S a G` says that the set
+`G` of directions at `a` contains every marked direction of some configuration. For `single` it
+says that `G` is nonempty, for `all` that `G` is everything, and for `subsetsOfCard k` that `G`
+has a subset of `k a` directions.
+
+### Selected trees
+
+Evaluating a display `S` down a program `t` gives a family of runs of `t`: a configuration at
+each node that is reached, and a subtree below each mark. This is the selected tree
+`Display.Selected S F t`, with a value of `F x` at each leaf that returns `x`. It is an
+abbreviation of `FreeM.Displayed (S.toDisplayedAlgebra F) t`. Each leaf follows a path of the
+program (`Selected.Leaf.path`) and holds a value over the output of that path
+(`Selected.Leaf.value`).
+
+The forms of position in a program are selected trees. One mark at every node is a path
+(`Selected.pathEquiv`), at most one mark is a cursor (`Selected.cursorEquiv`), and every
+direction marked is a value for every path (`Selected.allEquiv`). Other displays give trees of
+runs: `subsetsOfCard k` branches over `k a` answers at each call of `a`.
+
+Two programs in sequence put the selected trees of the second at the leaves of the first.
+`Selected.bindEquiv` states this for `t.bind g`, and its inverse is `Display.bind`. A leaf of
+the result is a leaf over `t` together with a leaf of the tree it holds (`Selected.Leaf.bindEquiv`).
+`Selected.appendEquiv` states the same for `FreeM.append s₁ s₂`, whose second program reads the
+path of the first: the family over the paths of `s₁` is a family over the outputs of
+`FreeM.withPath s₁`. The game reading of a display, which says when a selected tree with
+accepting leaves exists, is in the [program logic guide](program-logic.md). The bound on the
+probability of a postcondition by the probability that a finder returns such a tree is in the
+[probability guide](probability.md).
 
 ## Comonadic structure and pairing
 

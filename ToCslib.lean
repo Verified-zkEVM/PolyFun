@@ -29,6 +29,7 @@ public import ToCslib.Data.Fintype.Sum
 public import ToCslib.Data.Nat.PolynomialBound
 public import ToCslib.Data.PFunctor.Free.Basic
 public import ToCslib.Data.PFunctor.Free.Loops
+public import ToCslib.Logic.Equiv.PLiftEq
 public import ToCslib.Logic.Equiv.SubtypeNe
 public import ToCslib.MeasureTheory.Function.AEMeasurable
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Singleton
@@ -54,6 +55,7 @@ public import ToCslib.Order.OmegaCompletePartialOrder
 public import ToCslib.Order.PrefixRecursion
 public import ToCslib.Order.SumOmegaCompletePartialOrder
 public import ToCslib.Order.WithBotOmegaCompletePartialOrder
+public import ToCslib.Probability.Distributions.SetBernoulli
 public import ToCslib.Probability.Kernel.Subprobability
 public import ToCslib.Probability.UniformOn
 public import ToCslib.Probability.UniformOn.PMF

@@ -359,6 +359,7 @@ public import PolyFun.PFunctor.Display.Marks
 public import PolyFun.PFunctor.Display.Parallel
 public import PolyFun.PFunctor.Display.Parallel.Free
 public import PolyFun.PFunctor.Display.Parallel.Lens
+public import PolyFun.PFunctor.Display.Selected
 public import PolyFun.PFunctor.Dynamical.Automata
 public import PolyFun.PFunctor.Dynamical.Basic
 public import PolyFun.PFunctor.Dynamical.Behavior
@@ -444,6 +445,7 @@ public import PolyFun.PFunctor.Free.Measure.Kernel.Handler
 public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
 public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import PolyFun.PFunctor.Free.Measure.Path
+public import PolyFun.PFunctor.Free.Measure.Selected
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
 public import PolyFun.PFunctor.Free.Measure.Support
 public import PolyFun.PFunctor.Free.Measure.Uniform
@@ -471,6 +473,7 @@ public import PolyFun.PFunctor.Free.WP.Budget
 public import PolyFun.PFunctor.Free.WP.Charge
 public import PolyFun.PFunctor.Free.WP.Context
 public import PolyFun.PFunctor.Free.WP.Cost
+public import PolyFun.PFunctor.Free.WP.Selected
 public import PolyFun.PFunctor.Free.WP.StatefulFrame
 public import PolyFun.PFunctor.Free.WP.Stopping
 public import PolyFun.PFunctor.Free.WP.Upstream

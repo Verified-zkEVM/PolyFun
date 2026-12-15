@@ -37,6 +37,8 @@ therefore leave the second derivative (`PFunctor.Display.unmarkedTwoOrderedEquiv
 * `PFunctor.Display.single`, `PFunctor.Display.atMostOne`, `PFunctor.Display.all`,
   `PFunctor.Display.subsetsOfCard`, `PFunctor.Display.sample`: one marked direction, at most one,
   every direction, a set of a given size, and a finite list with repetition.
+* `PFunctor.Display.ContainsMarked`: a set of directions contains every marked direction of
+  some configuration.
 * `PFunctor.Display.andThen`: mark, then mark again among the unmarked directions.
 * `PFunctor.Display.twoOrdered`: two ordered marks on different directions.
 
@@ -150,6 +152,35 @@ def subsetsOfCard (k : P.A → ℕ) : Display.{uA, uB, uB, 0} P :=
 twice carries two marks. -/
 def sample (P : PFunctor.{uA, uB}) : Display.{uA, uB, uB, 0} P :=
   ⟨fun a => Σ n : ℕ, Fin n → P.B a, fun _ c b => {i : Fin c.1 // c.2 i = b}⟩
+
+/-! ## Sets of directions that contain the marks of a configuration -/
+
+/-- The set `G` of directions at `a` contains every marked direction of some configuration. -/
+def ContainsMarked (S : Display.{uA, uB, uC, uD} P) (a : P.A) (G : Set (P.B a)) : Prop :=
+  ∃ c : S.position a, ∀ b, Nonempty (S.direction a c b) → b ∈ G
+
+theorem ContainsMarked.mono {S : Display.{uA, uB, uC, uD} P} {a : P.A} {G G' : Set (P.B a)}
+    (h : S.ContainsMarked a G) (hG : G ⊆ G') : S.ContainsMarked a G' :=
+  let ⟨c, hc⟩ := h
+  ⟨c, fun b hb => hG (hc b hb)⟩
+
+/-- A set contains one marked direction exactly when it is nonempty. -/
+theorem containsMarked_single_iff (a : P.A) (G : Set (P.B a)) :
+    (single P).ContainsMarked a G ↔ G.Nonempty :=
+  ⟨fun ⟨c, hc⟩ => ⟨c, hc c ⟨⟨rfl⟩⟩⟩, fun ⟨c, hc⟩ => ⟨c, fun _ ⟨⟨e⟩⟩ => e ▸ hc⟩⟩
+
+/-- A set contains every direction exactly when it is the whole type. -/
+theorem containsMarked_all_iff (a : P.A) (G : Set (P.B a)) :
+    (all P).ContainsMarked a G ↔ G = Set.univ :=
+  ⟨fun ⟨_, hc⟩ => Set.eq_univ_of_forall fun b => hc b ⟨⟨⟩⟩,
+    fun h => ⟨⟨⟩, fun b _ => h ▸ Set.mem_univ b⟩⟩
+
+/-- A set contains a marked set of `k a` directions exactly when it has a subset of that
+size. -/
+theorem containsMarked_subsetsOfCard_iff (k : P.A → ℕ) (a : P.A) (G : Set (P.B a)) :
+    (subsetsOfCard k).ContainsMarked a G ↔ ∃ s : Finset (P.B a), s.card = k a ∧ ↑s ⊆ G :=
+  ⟨fun ⟨c, hc⟩ => ⟨c.1, c.2, fun b hb => hc b ⟨⟨hb⟩⟩⟩,
+    fun ⟨s, hs, hsG⟩ => ⟨⟨s, hs⟩, fun _ ⟨⟨hb⟩⟩ => hsG hb⟩⟩
 
 /-! ## One mark and the derivative -/
 
