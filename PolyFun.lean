@@ -112,6 +112,7 @@ public import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 public import PolyFun.IPFunctor.Scoped.CostD.Cost
 public import PolyFun.IPFunctor.Scoped.CostD.Erasure
 public import PolyFun.IPFunctor.Scoped.CostD.FirstOrderValue
+public import PolyFun.IPFunctor.Scoped.CostD.GradedTimeAdm
 public import PolyFun.IPFunctor.Scoped.CostD.LeafBound
 public import PolyFun.IPFunctor.Scoped.CostD.Restrict
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
