@@ -448,6 +448,15 @@ the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
 `Cursor.plug` is another operation. It extends a path of the residual to a path of the
 program.
 
+A context reads as a function on values. `Context.wpFold Φ ctx post` is the value at the root as
+a function of the value at the hole, for the fold of a specification `Φ`, and the fold of a
+plugged program is that function at the fold of the program at the hole (`wpFold_plug`,
+`Cursor.Spine.wpFold_toContext`). `Context.withHole ctx` is the context as a program that
+returns `none` at the hole, and plugging is sequencing after it
+(`Context.plug_eq_withHole_bind`). Under answer measures the reading is affine in the value at
+the hole, and its slope is the mass of the answers taken. See the
+[program logic guide](program-logic.md) and the [probability guide](probability.md).
+
 ### Marks on directions
 
 A display `S` over `P` marks directions. A displayed position `c : S.position a` is a

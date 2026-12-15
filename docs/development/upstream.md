@@ -120,6 +120,9 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Singleton.lean` stages the lower integral of a
+  function with a value at one point, a candidate for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Add.lean`.
   `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
   lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
   `ToCslib/Probability/Distributions/SetBernoulli.lean`

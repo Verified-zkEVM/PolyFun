@@ -95,10 +95,6 @@ theorem wpFold_lintegral_le_one [∀ a, IsSubprobabilityMeasure (ν a)] (x : Fre
     {f : α → ℝ≥0∞} (hf : ∀ y, f y ≤ 1) : wpFold (OpSpec.lintegral ν) x f ≤ 1 :=
   (wpFold_mono (OpSpec.lintegral_mono ν) x hf).trans (wpFold_lintegral_const_le ν x 1)
 
-private theorem wpFold_lintegral_zero' {β : Type w} (x : FreeM P β) :
-    wpFold (OpSpec.lintegral ν) x (fun _ => 0) = 0 :=
-  wpFold_const (fun a => by rw [OpSpec.lintegral_apply, lintegral_zero]) x
-
 /-! ## Two runs from one stopping point -/
 
 /-- **Two runs from one stopping point.** Under answer measures of total mass at most one, and
@@ -140,12 +136,12 @@ theorem wpFold_lintegral_forkBy_eq_forkUntil {ι : Type w} [DecidableEq ι] (pro
   rw [wpFold_rerun]
   simp only [hfst]
   cases choose (output program path) with
-  | none => simp [wpFold_lintegral_zero']
+  | none => simp
   | some j =>
     by_cases hj : j = i
     · subst hj
       simp [wpFold_rerun]
-    · simp [hj, wpFold_lintegral_zero']
+    · simp [hj]
 
 /-! ## Two runs with different answers at the stopping point -/
 
@@ -238,7 +234,7 @@ private theorem wpFold_pair_diverges {program : FreeM P α} (S : α → ℝ≥0�
     intro b₁ b₂ s₁
     by_cases h : b₁ = b₂
     · simp only [ite_eq_left h]
-      rw [Set.indicator_of_notMem (by simp [h]), wpFold_lintegral_zero']
+      rw [Set.indicator_of_notMem (by simp [h]), wpFold_lintegral_zero]
     · simp only [ite_eq_right h]
       rw [Set.indicator_of_mem (by simpa [eq_comm] using h), wpFold_lintegral_const_mul,
         wpFold_withPath_output]
