@@ -342,6 +342,7 @@ public import PolyFun.PFunctor.Comonoid
 public import PolyFun.PFunctor.Comonoid.Category
 public import PolyFun.PFunctor.Comonoid.StateTensor
 public import PolyFun.PFunctor.Comonoid.Tensor
+public import PolyFun.PFunctor.Derivative
 public import PolyFun.PFunctor.Display
 public import PolyFun.PFunctor.Display.Basic
 public import PolyFun.PFunctor.Display.Category

@@ -218,6 +218,7 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 | Study the categorical structure | [Monoidal structures](../../PolyFun/PFunctor/Category/Monoidal.lean), [coherence](../../PolyFun/PFunctor/Lens/Coherence.lean), [Tensor internal hom](../../PolyFun/PFunctor/InternalHom.lean), [cartesian exponential](../../PolyFun/PFunctor/CartesianClosed.lean), [mathematical background](../reference/mathematical-background.md) |
 | Relate free and cofree constructions | [Pattern runs on matter](../reference/pattern-runs-on-matter.md) |
 | Present an inductive program type as a free monad | [signature derivation](../../PolyFun/PFunctor/Free/DeriveSig.lean), [codes and relational lifts](../../PolyFun/PFunctor/Free/Code.lean), [relations between codes](../../PolyFun/PFunctor/Free/CodeRel.lean), [cost over codes](../../PolyFun/PFunctor/Free/WP/Cost.lean), [free monads modulo equations](../../PolyFun/PFunctor/Free/Quotient.lean) |
+| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean) |
 | Work with Σ, Π and pullback along maps | [slices and the distributive law](../../PolyFun/PFunctor/Slice.lean), [natural models](../../PolyFun/PFunctor/NaturalModel.lean) |
 
 ### Signatures of program types
@@ -390,6 +391,35 @@ child functions, without normalizing public statements to `Sigma`.
 Positions and directions which are themselves Sigma types still use the
 ordinary Sigma API. The indexed counterpart in `IPFunctor/Basic.lean` preserves
 the source fiber of each child.
+
+## Derivatives and one-hole contexts
+
+`PFunctor.derivative P` is the polynomial functor of one-hole contexts of `P`. A position is a
+position of `P` with one of its directions, the hole, and its directions are the other
+directions. An element of `(derivative P).Obj α` is a layer of `P` with the value at the hole
+missing.
+
+`Obj.unplug x b` takes the value at direction `b` out of the layer `x`, and returns the context
+and the value. It takes no hypothesis. `Obj.plug d v` puts `v` at the hole of the context `d`.
+It compares each direction with the hole, so it takes `[∀ a, DecidableEq (P.B a)]`. The two are
+inverse (`Obj.plug_unplug`, `Obj.unplug_plug`, `Obj.unplugEquiv`).
+
+`Lens.derivativePlug P` is the lens from `derivative P * y` to `P` of Niu–Spivak Example 3.22.
+It forgets the hole on positions, and it is cartesian. Its action on objects is `Obj.plug`
+(`Lens.mapObj_derivativePlug`).
+
+The rules of calculus are equivalences `≃ₚ` in `PFunctor.Equiv`: `derivativeSumEquiv`,
+`derivativeProdEquiv`, `derivativeCEquiv`, `derivativeYEquiv`, `derivativeMonomialFinEquiv` and
+`derivativeCompEquiv`. Only the chain rule takes decidable equality of directions, and only of
+the outer polynomial functor. Its forward maps form the lens `Lens.derivativeComp`, which is an
+isomorphism with no hypothesis (`Lens.derivativeComp_toFunA_bijective` and its `IsCartesian`
+instance).
+
+`derivative` has no reducibility attribute. A position of `derivative P` is built with the
+anonymous constructor `⟨a, b⟩` and read with the sigma projections, and a direction is a
+subtype element. Instance search does not unfold `(derivative P).B i`, so
+`instDecidableEqDerivativeB` supplies decidable equality of directions, which a value needs to
+go back into a context of `derivative (derivative P)`.
 
 ## Comonadic structure and pairing
 
