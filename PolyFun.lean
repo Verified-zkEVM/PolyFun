@@ -404,6 +404,7 @@ public import PolyFun.PFunctor.Equiv.Special
 public import PolyFun.PFunctor.Free.Basic
 public import PolyFun.PFunctor.Free.Code
 public import PolyFun.PFunctor.Free.CodeRel
+public import PolyFun.PFunctor.Free.Context
 public import PolyFun.PFunctor.Free.Cost
 public import PolyFun.PFunctor.Free.Cost.Count
 public import PolyFun.PFunctor.Free.Cost.Demonic

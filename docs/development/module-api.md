@@ -74,12 +74,26 @@ Use the smallest pattern that supports the intended consumer:
 | An ergonomic wrapper such as `TypeTree.node` sits over a raw constructor | Publish both the raw and wrapper-facing equations |
 | Consumers construct or destruct a proposition by its literal witness shape | Expose that predicate, or provide explicit intro/elim theorems and document that spelling |
 | Definitional equality is itself a promised interoperability feature | Add `@[expose]` to that declaration only; use `@[reducible]` only when unification must unfold it |
+| A type depends on what the definition computes: a polynomial functor, a layer `P.Obj α`, a lens or an equivalence `≃ₚ` | Expose that definition. The type of a direction mentions a position, so a statement about directions does not elaborate against a hidden body |
+| Tests and tutorials evaluate a recursive definition on closed programs by `rfl` or `decide` | Expose that definition, and say in the module docstring that evaluation is part of its contract |
 
 The `TypeTree.samplePath` and open-process boundary-trace APIs illustrate the
 recursive pattern: the bodies stay opaque, while done, raw `liftBind`, and
 `TypeTree.node` equations are public. `Observation.Refines` illustrates the
 predicate exception: its documented `⟨factor, proof⟩` witness is the API, so
 that one definition is exposed.
+
+Constructor equations do not replace evaluation for a family indexed by a
+program, such as `FreeM.Cursor.Spine`. An equation at a request matches a term
+only when the index of the term is `FreeM.liftBind a next` at reducible
+transparency. A fixture defined with `def` does not unfold there. For a
+reducible fixture, `simp` first rewrites the index with `FreeM.liftBind_eq`.
+`PolyFun/PFunctor/Derivative.lean` and `PolyFun/PFunctor/Free/Context.lean`
+follow the last two rows. Their plain functions and equivalences keep hidden
+bodies behind `apply` equations. The examples in
+`PolyFunTest/ModuleAPI/Derivative.lean` and
+`PolyFunTest/ModuleAPI/FreeContext.lean` fail if one of those bodies becomes
+public.
 
 A public `p x ↔ ...` theorem is often sufficient for rewriting, but it does not
 make constructor notation against opaque `p x` elaborate automatically. Test
