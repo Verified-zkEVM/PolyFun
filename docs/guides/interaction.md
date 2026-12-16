@@ -371,6 +371,14 @@ swap, and both branches of a fully branching receiver protocol.
 a tree of transcripts as a [selected tree](pfunctor.md#selected-trees): one move at a request
 of the sender and `k` moves at a request of the receiver, with its transcripts as leaves and
 its split along `FreeM.append`.
+[`RoundByRound`](../../PolyFunTest/Interaction/TwoParty/RoundByRound.lean) checks that a strategy
+of the sender and a tape of the receiver, selected trees of the two displays, play one path. It
+derives round-by-round soundness from the union bound along a run
+([expected sums over positions](probability.md#contents)): a state on cursors that the sender
+cannot make hold and that a move of the receiver makes hold with probability at most `ε` bounds
+acceptance by `q * ε`. An adversary that queries fresh moves at cursors of its choice and returns
+an accepted path whose moves of the receiver were all answers wins with probability at most
+`q * ε` (state restoration).
 [`Schedule`](../../PolyFunTest/Interaction/TwoParty/Lens/Schedule.lean) checks
 trace disagreement for an effectful observer, agreement for pure observers
 at both ownership roles, and a commuting effectful counterpart seam. The
