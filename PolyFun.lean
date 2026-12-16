@@ -439,6 +439,7 @@ public import PolyFun.PFunctor.Free.Except
 public import PolyFun.PFunctor.Free.Fold
 public import PolyFun.PFunctor.Free.HandlerMachine
 public import PolyFun.PFunctor.Free.Measure
+public import PolyFun.PFunctor.Free.Measure.Completions
 public import PolyFun.PFunctor.Free.Measure.Context
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import PolyFun.PFunctor.Free.Measure.Expectation
@@ -454,6 +455,7 @@ public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
 public import PolyFun.PFunctor.Free.Measure.Positions
+public import PolyFun.PFunctor.Free.Measure.Rewind
 public import PolyFun.PFunctor.Free.Measure.Selected
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
 public import PolyFun.PFunctor.Free.Measure.Support

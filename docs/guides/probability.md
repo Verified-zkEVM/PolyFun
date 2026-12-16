@@ -311,7 +311,29 @@ relates kernel comparison to function factorization for deterministic experiment
   fork share the trace of the prefix and continue with two different answers to one request
   (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
   exactly when it holds more than `n` calls of it
-  (`Path.head?_residual_cut_atCall_ne_none_iff`).
+  (`Path.head?_residual_cut_atCall_ne_none_iff`). Every fork has one shape: two runs share a
+  program and complete it with programs of the same value, and the square of the expectation
+  over the shared program is at most the expectation of the product of the two completions
+  (`sq_wpFold_lintegral_le_completions`); the fork at a rule is the case that shares the run up to
+  the stopping point.
+- **Forks with `k` branches**
+  ([`Free/Measure/Completions`](../../PolyFun/PFunctor/Free/Measure/Completions.lean)).
+  `forksUntil program stop k` runs to the stopping point and then `k` times what is left, and
+  `Path.Forks k program` are its paths. The `k`-th power of the expectation is at most the
+  expectation over the fork of the product of `S` at the `k` outputs
+  (`pow_wpFold_lintegral_le_forksUntil`, from `pow_wpFold_lintegral_le_completions`), by the
+  power-mean inequality for one measure (`MeasureTheory.pow_lintegral_le_lintegral_pow`). When
+  the branches must take pairwise different answers at the stopping point, the correction is `c`
+  times the expectation for each of the `k.choose 2` pairs
+  (`pow_wpFold_lintegral_le_forksUntil_diverges_add`). With two branches these are the bounds
+  for `forkUntil` (`wpFold_forksUntil_two`).
+- **Rewinding until a second success**
+  ([`Free/Measure/Rewind`](../../PolyFun/PFunctor/Free/Measure/Rewind.lean)).
+  An extractor that reruns the residual at a cut until it succeeds again runs the retry
+  resumption of the [cost guide](cost.md). If the success probability from the cut is `ε`, the
+  reruns take at most `1 / ε` trials in expectation, and the first run reaches the cut and
+  succeeds with probability `ε`, so the expected number of reruns is at most one
+  (`wpFold_takeUntil_mul_retry_le`).
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
