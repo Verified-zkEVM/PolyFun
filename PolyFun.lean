@@ -568,6 +568,7 @@ public import PolyFun.PFunctor.SubstMonoid
 public import PolyFun.PFunctor.SubstMonoid.Convolution
 public import PolyFun.PFunctor.SubstMonoid.Extension
 public import PolyFun.PFunctor.Supply
+public import PolyFun.PFunctor.Supply.Sample
 public import PolyFun.PFunctor.Supply.Trace
 public import PolyFun.PFunctor.Trace
 public import PolyFun.PFunctor.Wiring
