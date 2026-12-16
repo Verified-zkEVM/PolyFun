@@ -783,6 +783,18 @@ two specifications that read a state, up to a rule on cursors and states. `OpSpe
 a program is folding the original specification over the handled run (`wpFold_run_liftM`). The
 readings under answer measures are in the [probability guide](probability.md).
 
+Two specifications that agree off a set `charged` of operations differ only at its calls
+(`Free/Cursor/Calls.lean`). `wpFoldCut Φ₀ Ψ Φ₁ charged k x post` reads the run of `x` up to call
+`k` of `charged` by `Φ₀`, that call by `Ψ` and the rest by `Φ₁`; it is a fold over the program cut
+before the call (`cutAt`, with `cutAt_bind_id`). Reading the call by `Φ₁` reads the first `k`
+calls by `Φ₀`, and reading it by `Φ₀` reads the first `k + 1`, so the cuts interpolate between the
+two specifications and no counter in a state is needed. For a program with at most `q` calls of
+`charged`, the two readings differ by a sum over `k < q` of the two readings of call `k`
+(`wpFold_add_sum_wpFoldCut`). The calls of `charged` are counted in a trace
+(`TraceList.occurrencesOf`), along a path (`Path.charge`), as a bound on every run
+(`IsChargeBound`, and the subtractive `IsRollBound` that these sums take) and exactly
+(`CallsExactly`); `Free/Cursor/Counts.lean` proves the equations between these counts.
+
 ## Charges and budgets
 
 The cost API itself (charges, budgets, worst-case costs, and their transport through lenses and

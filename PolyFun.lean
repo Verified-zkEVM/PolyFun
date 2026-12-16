@@ -420,6 +420,8 @@ public import PolyFun.PFunctor.Free.Cost.Tactic
 public import PolyFun.PFunctor.Free.Cost.Value
 public import PolyFun.PFunctor.Free.Cursor
 public import PolyFun.PFunctor.Free.Cursor.Append
+public import PolyFun.PFunctor.Free.Cursor.Calls
+public import PolyFun.PFunctor.Free.Cursor.Counts
 public import PolyFun.PFunctor.Free.Cursor.Fork
 public import PolyFun.PFunctor.Free.Cursor.Occurrence
 public import PolyFun.PFunctor.Free.Cursor.ReplayTree
@@ -448,6 +450,7 @@ public import PolyFun.PFunctor.Free.Measure.Kernel.Handler
 public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
 public import PolyFun.PFunctor.Free.Measure.Leaves
 public import PolyFun.PFunctor.Free.Measure.Lintegral
+public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
 public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Selected
