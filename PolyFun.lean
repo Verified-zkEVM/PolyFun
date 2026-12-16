@@ -297,6 +297,7 @@ public import PolyFun.Interaction.Open.OpenSyntax.Interp
 public import PolyFun.Interaction.Open.OpenSyntax.Raw
 public import PolyFun.Interaction.Open.OpenTheory
 public import PolyFun.Interaction.Open.OpenTheory.Congruence
+public import PolyFun.Interaction.Open.OpenTheory.Context
 public import PolyFun.Interaction.Open.OpenTheory.Family
 public import PolyFun.Interaction.Open.OpenTheory.PlugFactorization
 public import PolyFun.Interaction.Open.OpenTheory.Quotient
@@ -419,10 +420,14 @@ public import PolyFun.PFunctor.Free.Cost.Tactic
 public import PolyFun.PFunctor.Free.Cost.Value
 public import PolyFun.PFunctor.Free.Cursor
 public import PolyFun.PFunctor.Free.Cursor.Append
+public import PolyFun.PFunctor.Free.Cursor.Calls
+public import PolyFun.PFunctor.Free.Cursor.Counts
 public import PolyFun.PFunctor.Free.Cursor.Fork
 public import PolyFun.PFunctor.Free.Cursor.Occurrence
 public import PolyFun.PFunctor.Free.Cursor.ReplayTree
 public import PolyFun.PFunctor.Free.Cursor.Stopping
+public import PolyFun.PFunctor.Free.Cursor.Subst
+public import PolyFun.PFunctor.Free.Cursor.Sum
 public import PolyFun.PFunctor.Free.DeriveSig
 public import PolyFun.PFunctor.Free.Displayed
 public import PolyFun.PFunctor.Free.Displayed.Append
@@ -444,8 +449,11 @@ public import PolyFun.PFunctor.Free.Measure.Fork
 public import PolyFun.PFunctor.Free.Measure.Kernel
 public import PolyFun.PFunctor.Free.Measure.Kernel.Handler
 public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
+public import PolyFun.PFunctor.Free.Measure.Leaves
 public import PolyFun.PFunctor.Free.Measure.Lintegral
+public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
+public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Selected
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
 public import PolyFun.PFunctor.Free.Measure.Support
@@ -475,6 +483,7 @@ public import PolyFun.PFunctor.Free.WP.Charge
 public import PolyFun.PFunctor.Free.WP.Context
 public import PolyFun.PFunctor.Free.WP.Cost
 public import PolyFun.PFunctor.Free.WP.Selected
+public import PolyFun.PFunctor.Free.WP.StatePullback
 public import PolyFun.PFunctor.Free.WP.StatefulFrame
 public import PolyFun.PFunctor.Free.WP.Stopping
 public import PolyFun.PFunctor.Free.WP.Upstream

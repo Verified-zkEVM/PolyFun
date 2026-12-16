@@ -388,6 +388,30 @@ theorem bisim (R : ITree F α → ITree F α → Prop)
     exact .query (.inl position) (fun d => (leftNext d).toM) (fun d => (rightNext d).toM)
       hl hr hnext
 
+/-- One step of an equality proof for two families of trees indexed by the same state.
+Equal trees close the proof. Matching silent steps or queries pass it to the next state,
+which can depend on the answer. -/
+inductive BisimStep {S : Type uS} (left right : S → ITree F α) :
+    ITree F α → ITree F α → Prop where
+  | refl (t : ITree F α) : BisimStep left right t t
+  | step (s : S) : BisimStep left right (ITree.step (left s)) (ITree.step (right s))
+  | query (a : F.A) (next : F.B a → S) :
+      BisimStep left right (ITree.query a fun b => left (next b))
+        (ITree.query a fun b => right (next b))
+
+/-- Prove equality by matching the constructors at each state. Both trees must take
+each silent step together. -/
+theorem bisim_of_step {S : Type uS} (left right : S → ITree F α)
+    (h : ∀ s, BisimStep left right (left s) (right s)) (s : S) : left s = right s := by
+  refine bisim (fun x y => BisimStep left right x y) ?_ _ _ (h s)
+  intro x y hxy
+  cases hxy with
+  | refl =>
+      rcases he : shape' x with ⟨a, k⟩
+      exact ⟨a, k, k, rfl, rfl, fun _ => .refl _⟩
+  | step i => exact ⟨.step, _, _, shape'_step _, shape'_step _, fun _ => h i⟩
+  | query a next => exact ⟨.query a, _, _, shape'_query _ _, shape'_query _ _, fun b => h (next b)⟩
+
 /-- Finality of `ITree.corec` in the computational view. -/
 theorem corec_unique {S : Type uS} (next : S → (ViewPoly F α).Obj S)
     (f : S → ITree F α)
