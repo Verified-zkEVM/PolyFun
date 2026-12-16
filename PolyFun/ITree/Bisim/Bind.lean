@@ -111,64 +111,40 @@ theorem iter_unfold (body : β → ITree F (β ⊕ α)) (init : β) :
         (fun rj => match rj with
           | .inl j => step (iter body j)
           | .inr r => pure r) := by
-  set kk : β ⊕ α → ITree F α := fun rj => match rj with
+  let next : β ⊕ α → ITree F α
     | .inl j => step (iter body j)
-    | .inr r => pure r with hkk
-  refine ITree.bisim
-    (fun (u v : ITree F α) =>
-      u = v ∨ ∃ t : ITree F (β ⊕ α),
-        u = ITree.corec (iterStep body) t ∧ v = bind t kk)
-    ?_ _ _ (Or.inr ⟨body init, rfl, rfl⟩)
-  rintro u v (rfl | ⟨t, rfl, rfl⟩)
-  · -- u = v case.
-    rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure rj =>
-        cases rj with
-        | inl j =>
-            have ht : t = pure (.inl j) := eq_pure_of_dest h
-            clear h
-            subst ht
-            refine ⟨.step, fun _ => iter body j, fun _ => iter body j,
-              ?_, ?_, fun _ => Or.inl rfl⟩
-            · -- The corecursor over `pure (.inl j)` exposes a step.
-              rw [shape'_corec_apply, iterStep,
-                  show ITree.shape' (pure (F := F) (.inl j : β ⊕ α)) =
-                    .mk (.pure (.inl j)) PEmpty.elim from shape'_pure _]
-              rfl
-            · rw [bind_pure_left]
-              simp_all
-        | inr r =>
-            have ht : t = pure (.inr r) := eq_pure_of_dest h
-            clear h
-            subst ht
-            refine ⟨.pure r, PEmpty.elim, PEmpty.elim, ?_, ?_, fun b => b.elim⟩
-            · rw [shape'_corec_apply, iterStep,
-                  show ITree.shape' (pure (F := F) (.inr r : β ⊕ α)) =
-                    .mk (.pure (.inr r)) PEmpty.elim from shape'_pure _]
-              congr 1
-              funext z
-              exact z.elim
-            · rw [bind_pure_left]
-              simp_all
-    | step =>
-        refine ⟨.step,
-          fun _ => ITree.corec (iterStep body) (c PUnit.unit),
-          fun _ => bind (c PUnit.unit) kk,
-          ?_, ?_, fun _ => Or.inr ⟨c PUnit.unit, rfl, rfl⟩⟩
-        · rw [shape'_corec_apply, iterStep, h]
-          rfl
-        · exact dest_bind_step kk t c h
-    | query a =>
-        refine ⟨.query a,
-          fun b => ITree.corec (iterStep body) (c b),
-          fun b => bind (c b) kk,
-          ?_, ?_, fun b => Or.inr ⟨c b, rfl, rfl⟩⟩
-        · rw [shape'_corec_apply, iterStep, h]
-          rfl
-        · exact dest_bind_query kk t a c h
+    | .inr r => pure r
+  refine bisim_of_step (corec (iterStep body)) (fun t => bind t next) ?_ (body init)
+  intro t
+  induction t using shape_cases with
+  | pure r =>
+      have h : corec (iterStep body) (pure r) = next r := by
+        apply eq_of_shape'_eq
+        rw [shape'_corec_apply, iterStep, shape'_pure]
+        cases r with
+        | inl j => exact (shape'_step (iter body j)).symm
+        | inr a =>
+            rw [show next (.inr a) = pure a from rfl, shape'_pure]
+            congr 1
+            funext b
+            exact b.elim
+      rw [h, bind_pure_left]
+      exact .refl _
+  | step u =>
+      have h : corec (iterStep body) (step u) = step (corec (iterStep body) u) := by
+        apply eq_of_shape'_eq
+        rw [shape'_corec_apply, iterStep, shape'_step, shape'_step]
+        rfl
+      rw [h, bind_step]
+      exact .step u
+  | query a c =>
+      have h : corec (iterStep body) (query a c) =
+          query a (fun b => corec (iterStep body) (c b)) := by
+        apply eq_of_shape'_eq
+        rw [shape'_corec_apply, iterStep, shape'_query, shape'_query]
+        rfl
+      rw [h, bind_query]
+      exact .query a c
 
 /-- Helper: `shape' (bind u (fun c => pure (.inr c)))` when `u` has a pure head. -/
 private theorem dest_bind_pureInr_of_pure (u : ITree F γ) (r : γ)
