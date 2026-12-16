@@ -46,7 +46,7 @@ progress conditions hold. The construction is in
 ## Implementation notes
 
 These are activation bounds. Atomic handlers and the runtime's routing, queue, scheduling,
-initialization, and output operations still require quantitative implementation witnesses.
+initialization, and output operations still need their own bounds.
 -/
 
 public section

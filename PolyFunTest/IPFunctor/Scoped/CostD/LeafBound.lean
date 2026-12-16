@@ -38,7 +38,7 @@ open PolyFunTest.CostDFirstOrder
 open PFunctor.PolyRunClosureTest (polySize)
 
 /-- Every step at one unit, reversal at the length of its argument. -/
-@[expose] def lengthPrice : Price words ℕ∞ := ⟨1, fun _ x => x.length⟩
+@[expose] def lengthPrice : Price words ℕ∞ := Price.ofBase 1 fun _ x => x.length
 
 /-- A call is charged the length of its argument. -/
 @[expose] def lengthCharge (x : oneCall.toPFunctor.A) : ℕ∞ := x.2.length
@@ -49,7 +49,8 @@ open PFunctor.PolyRunClosureTest (polySize)
 
 /-- `iter n (λ s. query () (reverse s)) x`. -/
 def callLoop : Tm oneCall ctx (.base ()) :=
-  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim () (Tm.var .zero)))) (Tm.var (.succ .zero))
+  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim (a := .base ()) () (Tm.var .zero))))
+    (Tm.var (.succ .zero))
 
 theorem callLoop_firstOrder : callLoop.FirstOrder := by
   unfold callLoop
@@ -70,27 +71,23 @@ example : ∃ L : ℕ, ∀ (η : FOEnv words ctx) (m : ℕ∞),
     (fun _ => ⟨0, fun x d hd =>
       show ((d.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
         simpa [shorter] using hd⟩)
-    (fun _ _ => ⟨0, fun x =>
-      show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩)
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, fun x =>
+      show ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by simp⟩) p)
     ctx_firstOrder trivial
 
 /-! ## A primitive the term does not apply -/
 
 /-- Words, with reversal (`true`) and doubling (`false`) as primitives. -/
-abbrev twoPrims : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Bool
-  apply p x := if p then x.reverse else x ++ x
+abbrev twoPrims : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Bool) fun p x =>
+    if p then x.reverse else x ++ x
 
 /-- One call, from words to words. -/
-abbrev oneCall₂ : Effect twoPrims where
-  E := Unit
-  dom _ := ()
-  cod _ := ()
+abbrev oneCall₂ : Effect twoPrims := Effect.ofBase Unit (fun _ => ()) (fun _ => ())
 
 /-- Reversal at the length of its argument, doubling at one unit. -/
-@[expose] def twoPrice : Price twoPrims ℕ∞ := ⟨1, fun p x => if p then x.length else 1⟩
+@[expose] def twoPrice : Price twoPrims ℕ∞ :=
+  Price.ofBase 1 fun p x => if p then x.length else 1
 
 /-- Words by their length, counters by themselves, and the unit by `0`. -/
 @[expose] def twoRepr : LeafRepr polySize twoPrims :=
@@ -98,7 +95,7 @@ abbrev oneCall₂ : Effect twoPrims where
 
 /-- `iter n (λ s. query () (reverse s)) x`, which never doubles. -/
 def revLoop : Tm oneCall₂ [.nat, .base ()] (.base ()) :=
-  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim true (Tm.var .zero))))
+  Tm.iter (Tm.var .zero) (Tm.lam (Tm.query () (Tm.prim (a := .base ()) true (Tm.var .zero))))
     (Tm.var (.succ .zero))
 
 theorem revLoop_firstOrder : revLoop.FirstOrder := by
@@ -117,14 +114,14 @@ theorem revLoop_firstOrder : revLoop.FirstOrder := by
 
 /-- Whether a head is not an application of doubling. -/
 def notDouble : (signature oneCall₂).Head → Bool
-  | ⟨_, .inl (.prim p)⟩ => p
+  | ⟨_, .inl (.prim (a := .base _) (b := .base _) p)⟩ => p
   | _ => true
 
 /-- The loop applies reversal alone, by the Boolean test of its heads. -/
-theorem revLoop_prims {g h : twoPrims.G} {p : twoPrims.Prim g h}
-    (hp : ⟨g, h, p⟩ ∈ revLoop.prims) : p = true :=
+theorem revLoop_prims {p : twoPrims.Prim (.base ()) (.base ())}
+    (hp : ⟨.base (), .base (), p⟩ ∈ revLoop.prims) : p = true :=
   (revLoop.headsSubsetB_iff {h | notDouble h = true}).1 (by decide)
-    (show primHead ⟨g, h, p⟩ ∈ revLoop.heads from hp)
+    (show primHead ⟨.base (), .base (), p⟩ ∈ revLoop.heads from hp)
 
 /-- The leaf bound holds of a term that does not apply doubling, over a ground with doubling at one
 unit, which no constant covers. -/
@@ -140,20 +137,17 @@ example : ∃ L : ℕ, ∀ (η : FOEnv twoPrims [.nat, .base ()]) (m : ℕ∞),
     (fun _ => ⟨0, fun x d hd =>
       show ((d.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞) by
         simpa [shorter₂] using hd⟩)
-    (fun p hp => ⟨0, fun x => by
+    (fun p hp => Ground.BasePrim.elim (fun _ _ p hp => ⟨0, fun x => by
       obtain rfl := revLoop_prims hp
       change ((x.reverse.length : ℕ) : ℕ∞) ≤ (x.length : ℕ∞) + ((0 : ℕ) : ℕ∞)
-      simp⟩)
+      simp⟩) p hp)
     ⟨trivial, trivial, trivial⟩ trivial
 
 /-! ## Prices that do not cover results -/
 
 /-- Words, with doubling as the one primitive. -/
-abbrev doubling : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := x ++ x
+abbrev doubling : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => x ++ x
 
 /-- No calls. -/
 abbrev noCalls : Effect doubling where
@@ -173,7 +167,7 @@ abbrev doublingCtx : List (Ty doubling.G) := [.nat, .base ()]
 
 /-- `x ++ x`, for the word `x` of the context. -/
 def doubleTerm : Tm noCalls doublingCtx (.base ()) :=
-  Tm.prim () (Tm.var (.succ .zero))
+  Tm.prim (B := doubling) (a := .base ()) (b := .base ()) () (Tm.var (.succ .zero))
 
 /-- **Doubling at one unit breaks the leaf bound.** Within a budget of one unit, doubling a word of
 length `L + 1` returns a word of length `2 * (L + 1)`, above the largest of `L + 1` and `L` plus

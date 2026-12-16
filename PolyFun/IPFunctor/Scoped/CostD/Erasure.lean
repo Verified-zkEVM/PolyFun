@@ -22,7 +22,9 @@ equality, so the erased evaluation of a term is its denotation (`Tm.erase_eval`)
 The same holds at every first-order type (`Ty.FirstOrder`: no function type). A value of such a
 type contains no closure, and `Val.ofFirstOrder` reads it as a value of the denotation. The
 relation is the graph of this reading (`vRel_iff_of_firstOrder`), so the erased evaluation of a
-term, with its value read this way, is its denotation (`Tm.erase_eval_of_firstOrder`).
+term, with its value read this way, is its denotation (`Tm.erase_eval_of_firstOrder`). At the type
+of a first-order arity, two values are related exactly when they have the same data
+(`vRel_toTy_iff`), so a primitive operation and a call send related arguments to related results.
 
 The proof is an instance of `Term.denoteCBV_related`, defined in
 `PolyFun/IPFunctor/Scoped/CBVInterpretation.lean`. Its right-hand side is an ordinary
@@ -41,6 +43,7 @@ interpretation, so the denotation is read as one, by `CBVInterpretation.toInterp
   denotation are related.
 * `vRel_iff_of_firstOrder`: at a first-order type, the relation is the graph of
   `Val.ofFirstOrder`.
+* `vRel_toTy_iff`: at the type of a first-order arity, the relation is equality of the data.
 * `Tm.erase_eval_of_firstOrder`: at a first-order type, the evaluator with its ticks erased is
   the denotation.
 * `Tm.erase_eval`: the same at a ground type, as an equation without `Val.ofFirstOrder`.
@@ -90,6 +93,24 @@ theorem vRel_iff_of_firstOrder {a : Ty B.G} (h : a.FirstOrder)
   | sum a b iha ihb =>
     cases v <;> cases w <;> simp [VRel, Val.ofFirstOrder, iha h.1, ihb h.2]
   | arr a b => exact h.elim
+
+/-- At the type of a first-order arity, two values are related exactly when they have the same
+data. -/
+theorem vRel_toTy_iff {a : FOTy B.G} {v : Val B (Ticked E.toPFunctor ω) a.toTy}
+    {w : Val B E.toPFunctor a.toTy} : VRel E ω a.toTy v w ↔ Val.toData a v = Val.toData a w := by
+  induction a with
+  | base g => exact Iff.rfl
+  | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
+  | prod a b iha ihb =>
+    change VRel E ω a.toTy v.1 w.1 ∧ VRel E ω b.toTy v.2 w.2 ↔ (_, _) = (_, _)
+    rw [iha, ihb, Prod.mk.injEq]
+  | sum a b iha ihb =>
+    cases v <;> cases w <;> simp [VRel, Val.toData, iha, ihb]
+
+/-- The values of the same data are related. -/
+theorem vRel_ofData (a : FOTy B.G) (d : a.den B.den) :
+    VRel E ω a.toTy (Val.ofData a d) (Val.ofData a d) :=
+  vRel_toTy_iff.mpr (by rw [Val.toData_ofData, Val.toData_ofData])
 
 section Rel
 
@@ -181,8 +202,8 @@ theorem coreCBV_relatedOn :
   | natLit n => exact freeRel_erase_pure rfl
   | prim p =>
     refine freeRel_erase_bind (hk 0 _ _ h0) fun x x' hx => ?_
-    cases hx
-    exact freeRel_erase_tick (freeRel_erase_pure rfl)
+    rw [vRel_toTy_iff.mp hx]
+    exact freeRel_erase_tick (freeRel_erase_pure (vRel_ofData _ _))
   | unit => exact freeRel_erase_pure trivial
   | pair a b =>
     exact freeRel_erase_bind (hk 0 _ _ h0) fun x x' hx =>
@@ -212,8 +233,8 @@ theorem queryCBV_relatedOn :
   cases op with
   | query e =>
     refine freeRel_erase_bind (hk 0 _ _ liftRel_rv_empty) fun x x' hx => ?_
-    cases hx
-    exact .liftBind _ fun _ => .pure rfl
+    rw [vRel_toTy_iff.mp hx]
+    exact .liftBind _ fun _ => .pure (vRel_ofData _ _)
 
 /-- The call-by-value reading of D is related at every head. -/
 theorem cbv_relatedOn :

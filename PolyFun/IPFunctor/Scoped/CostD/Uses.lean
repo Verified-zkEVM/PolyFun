@@ -14,7 +14,8 @@ public import PolyFun.IPFunctor.Scoped.UsesFinite
 
 A term of D is a tree of constructors, and the heads it uses (`Term.heads`) include its calls and
 its primitive operations. `Tm.queries t` is the set of operations of the effect signature that `t`
-calls, and `Tm.prims t` the set of primitive operations that `t` applies. A term calls finitely
+calls, and `Tm.prims t` the set of primitive operations that `t` applies, each given with its
+arities as `⟨a, b, p⟩` for `p : B.Prim a b`. A term calls finitely
 many operations (`Tm.queries_finite`). An argument of a constructor uses only what the
 constructor's term uses (`Tm.queries_arg_subset`, `Tm.prims_arg_subset`), and an application of a
 primitive applies it (`Tm.mem_prims_prim`), so a hypothesis on the calls or the primitives of a
@@ -51,7 +52,7 @@ variable {B : Ground.{u}} {E : Effect B}
 
 /-- The head of the calls of `e`. -/
 @[expose] def queryHead (e : E.E) : (signature E).Head :=
-  ⟨.base (E.cod e), .inr (.query e)⟩
+  ⟨(E.cod e).toTy, .inr (.query e)⟩
 
 /-- The operation of a head, if it is a call. -/
 @[expose] def headQuery : (signature E).Head → Option E.E
@@ -85,13 +86,14 @@ theorem Tm.queries_arg_subset {Γ : List (Ty B.G)} {a : Ty B.G} (op : (signature
 
 /-! ## The primitives a term applies -/
 
-/-- The head of the applications of a primitive operation. -/
-@[expose] def primHead (p : Σ g h : B.G, B.Prim g h) : (signature E).Head :=
-  ⟨.base p.2.1, .inl (.prim p.2.2)⟩
+/-- The head of the applications of a primitive operation `p : B.Prim a b`, given with its
+arities. -/
+@[expose] def primHead (p : Σ a b : FOTy B.G, B.Prim a b) : (signature E).Head :=
+  ⟨p.2.1.toTy, .inl (.prim p.2.2)⟩
 
-/-- The primitive operations a term applies. -/
+/-- The primitive operations a term applies, each with its arities. -/
 @[expose] def Tm.prims {Γ : List (Ty B.G)} {a : Ty B.G} (t : Tm E Γ a) :
-    Set (Σ g h : B.G, B.Prim g h) :=
+    Set (Σ a b : FOTy B.G, B.Prim a b) :=
   primHead ⁻¹' t.heads
 
 /-- An argument of a constructor applies only primitives that the constructor's term applies. -/
@@ -102,8 +104,8 @@ theorem Tm.prims_arg_subset {Γ : List (Ty B.G)} {a : Ty B.G} (op : (signature E
   fun _ hp => Term.heads_subset_heads_node op args p hp
 
 /-- An application of a primitive applies it. -/
-theorem Tm.mem_prims_prim {Γ : List (Ty B.G)} {g h : B.G} (p : B.Prim g h)
-    (x : Tm E Γ (.base g)) : ⟨g, h, p⟩ ∈ (Tm.prim p x).prims :=
+theorem Tm.mem_prims_prim {Γ : List (Ty B.G)} {a b : FOTy B.G} (p : B.Prim a b)
+    (x : Tm E Γ a.toTy) : ⟨a, b, p⟩ ∈ (Tm.prim p x).prims :=
   Term.mem_heads_node_self (σ := signature E) (.inl (.prim p)) fun _ => x
 
 end IPFunctor.CostD

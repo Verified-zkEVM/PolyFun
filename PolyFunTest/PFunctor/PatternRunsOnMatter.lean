@@ -6,48 +6,40 @@ Authors: Quang Dao
 module
 
 public import PolyFun.PFunctor.PatternRunsOnMatter.Module
-public import PolyFun.PFunctor.Cofree.FiniteProjection
+public import PolyFun.PFunctor.PatternRunsOnMatter.Dynamical
+import Mathlib.Tactic.FinCases
 
 /-!
 # Regression tests for pattern running on matter
 
-The decisive example below uses different branching types in the pattern and
-matter and follows two different directions in each. It detects a swapped
-tensor factor, a repeated root, a discarded continuation, or a backward map
-that records only the final edge.
+`FreeP.runOn` is natural in both generators with all eight source and target generator universes
+independent. `FreeP.xi` is natural when the pattern's directions live in the universe
+`max qA qB` that the matter polynomial `Q : PFunctor.{qA, qB}` induces.
+
+The library relates `FreeP.runOn` only to other definitions. Its equation lemmas restate its body,
+and `FreeP.runOn_eq_xi` identifies it with the universal construction `FreeP.xi`. A change that
+alters the run together with its equation lemmas, or alters both constructions alike, still builds.
+The concrete tests therefore check one run against values worked out by hand from the operational
+rule: a pattern leaf stops, a pattern node pairs its label with the label of the matter root, and a
+joint direction selects both the next pattern branch and the next matter subtree. They check the
+whole output tree, the backward map at every output path, and the states that a dynamical system
+reaches. Concrete matter mapped by `CofreeP.map` computes its labels by `rfl`.
 -/
 
 @[expose] public section
 
-universe pA pB pA' pB' qA qB qA' qB' u
+universe pA pB pA' pB' qA qB qA' qB'
 
 namespace PFunctor
 namespace PatternRunsOnMatterTest
 
-/-- The executable interaction does not identify any of the four generator
-universes. -/
-example (P : PFunctor.{pA, pB}) (Q : PFunctor.{qA, qB}) :
-    Lens (FreeP P ⊗ CofreeP Q) (FreeP (P ⊗ Q)) :=
-  FreeP.runOn P Q
-
-/-- Naturality likewise preserves all eight source/target generator
-universes. -/
+/-- Naturality preserves all eight source/target generator universes. -/
 example {P : PFunctor.{pA, pB}} {P' : PFunctor.{pA', pB'}}
     {Q : PFunctor.{qA, qB}} {Q' : PFunctor.{qA', qB'}}
     (f : Lens P P') (g : Lens Q Q') :
     FreeP.runOn P' Q' ∘ₗ (FreeP.map f ⊗ₗ CofreeP.map g) =
       FreeP.map (f ⊗ₗ g) ∘ₗ FreeP.runOn P Q :=
   FreeP.runOn_natural f g
-
-/-- The convolution/free-universal construction needs only the direction
-ceiling induced by the matter polynomial, not a square category. -/
-example (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
-    Lens (FreeP P ⊗ CofreeP Q) (FreeP (P ⊗ Q)) :=
-  FreeP.xi P Q
-
-example (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
-    FreeP.runOn P Q = FreeP.xi P Q :=
-  FreeP.runOn_eq_xi P Q
 
 example {P : PFunctor.{pA, max qA qB}}
     {P' : PFunctor.{pA', max qA' qB'}}
@@ -57,35 +49,12 @@ example {P : PFunctor.{pA, max qA qB}}
       FreeP.map (f ⊗ₗ g) ∘ₗ FreeP.xi P Q :=
   FreeP.xi_natural f g
 
-/-- A square category remains an important specialization for the module
-coherence laws. -/
-example (P Q : PFunctor.{u, u}) :
-    Lens (FreeP P ⊗ CofreeP Q) (FreeP (P ⊗ Q)) :=
-  FreeP.xi P Q
+/-! ## A concrete run
 
-example (P Q : PFunctor.{u, u}) :
-    FreeP.runOn P Q = FreeP.xi P Q :=
-  FreeP.runOn_eq_xi P Q
-
-example (P : PFunctor.{u, u}) :
-    (FreeP.map (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-        FreeP.runOn P y.{u, u}) ∘ₗ
-        (Lens.id (FreeP P) ⊗ₗ CofreeP.laxUnit.{u, u}) =
-      (Lens.Equiv.tensorY (P := FreeP P)).toLens :=
-  FreeP.runOn_unit P
-
-example (P Q R : PFunctor.{u, u}) :
-    (FreeP.runOn P (Q ⊗ R) ∘ₗ
-        (Lens.id (FreeP P) ⊗ₗ CofreeP.laxTensor Q R)) ∘ₗ
-        (Lens.Equiv.tensorAssoc
-          (P := FreeP P) (Q := CofreeP Q)
-          (R := CofreeP R)).toLens =
-      (FreeP.map
-          (Lens.Equiv.tensorAssoc
-            (P := P) (Q := Q) (R := R)).toLens ∘ₗ
-        FreeP.runOn (P ⊗ Q) R) ∘ₗ
-        (FreeP.runOn P Q ⊗ₗ Lens.id (CofreeP R)) :=
-  FreeP.runOn_assoc P Q R
+The pattern asks `false` at its root. After the answer `true` it asks `true` once more, and after
+the answer `false` it stops. The matter branches three ways at every vertex, and the label of a
+vertex records the last direction into it. Each output direction pairs a Boolean pattern direction
+with a matter direction in `Fin 3`. -/
 
 abbrev patternP : PFunctor := ⟨Bool, fun _ => Bool⟩
 
@@ -98,11 +67,6 @@ inductive MatterLabel where
 
 abbrev matterP : PFunctor := ⟨MatterLabel, fun _ => Fin 3⟩
 
-def pattern : (FreeP patternP).A :=
-  .liftBind false fun first =>
-    .liftBind first fun _ =>
-      .pure PUnit.unit
-
 def matterStep (history : List (Fin 3)) : matterP (List (Fin 3)) :=
   ⟨match history.head? with
     | none => .initial
@@ -113,69 +77,60 @@ def matterStep (history : List (Fin 3)) : matterP (List (Fin 3)) :=
 
 def matter : (CofreeP matterP).A := M.corec matterStep []
 
-def oneNode : (FreeP patternP).A :=
-  .liftBind false fun _ : Bool => .pure PUnit.unit
+def pattern : (FreeP patternP).A :=
+  .liftBind false fun
+    | true => .liftBind true fun _ => .pure PUnit.unit
+    | false => .pure PUnit.unit
 
-def oneNodeOutputPath : FreeM.Path
-    ((FreeP.runOn patternP matterP).toFunA (oneNode, matter)) :=
-  ⟨(true, 2), ⟨⟩⟩
+/-- The label of the matter vertex one edge below the root. -/
+def labelAfter : Fin 3 → MatterLabel
+  | 0 => .afterZero
+  | 1 => .afterOne
+  | _ => .afterTwo
 
-/-- Observe the root operation label of a nonempty free tree. -/
-def rootLabel {P : PFunctor} {α : Type} : FreeM P α → Option P.A
-  | .pure _ => none
-  | .liftBind operation _ => some operation
+/-- The run of `pattern` on `matter`, written out by hand. Its root pairs the two root labels.
+Below the pattern answer `true`, the second node pairs the pattern label `true` with the label of
+the matter child that the output direction selects. Below the answer `false` the run stops,
+because the pattern does. -/
+def expectedRun : FreeM (patternP ⊗ matterP) PUnit :=
+  .liftBind (false, .initial) fun
+    | (true, q) => .liftBind (true, labelAfter q) fun _ => .pure PUnit.unit
+    | (false, _) => .pure PUnit.unit
 
-/-- The forward one-node run synchronizes the pattern and matter root labels
-in the advertised tensor order. -/
-example : rootLabel
-    ((FreeP.runOn patternP matterP).toFunA (oneNode, matter)) =
-      some (false, .initial) :=
+/-! The forward map produces exactly `expectedRun`. The test fails if the run does not move the
+matter to the selected child, or gives a node the wrong pattern or matter label. It also fails if
+the run stops before the pattern does, or continues after a pattern leaf. -/
+
+example : (FreeP.runOn patternP matterP).toFunA (pattern, matter) = expectedRun := by
+  change FreeM.liftBind _ _ = FreeM.liftBind _ _
+  congr 1
+  funext ⟨p, q⟩
+  change Fin 3 at q
+  cases p <;> fin_cases q <;> rfl
+
+/-! The backward map sends each output path to the complete pattern path and to the matter vertex
+that the path's matter directions reach, in order. The directions stay symbolic, so each example
+covers every output path below one pattern answer. The test fails if the backward map returns a
+shorter vertex, such as the root or the vertex after the first edge only, or takes the edges in
+another order. The forward test cannot detect a vertex that keeps only the first edge, because the
+forward tree stays the same. -/
+
+/-- Below the answer `false` the pattern stops after one step, and the matter stops with it. -/
+example (q : Fin 3) :
+    (FreeP.runOn patternP matterP).toFunB (pattern, matter) ⟨(false, q), ⟨⟩⟩ =
+      (⟨false, ⟨⟩⟩, .child q (.root _)) :=
   rfl
 
-/-- One synchronized step pairs the two root labels and preserves the order
-of the pattern and matter directions in the backward result. -/
-example :
-    (FreeP.runOn patternP matterP).toFunB
-      (oneNode, matter) oneNodeOutputPath =
-      (⟨true, ⟨⟩⟩, .child 2 (.root _)) :=
+example (q₁ : Fin 3) (p₂ : Bool) (q₂ : Fin 3) :
+    (FreeP.runOn patternP matterP).toFunB (pattern, matter) ⟨(true, q₁), ⟨(p₂, q₂), ⟨⟩⟩⟩ =
+      (⟨true, ⟨p₂, ⟨⟩⟩⟩, .child q₁ (.child q₂ (.root _))) :=
   rfl
 
-/-- A leaf pattern terminates immediately and returns the unadvanced matter
-root through the backward map. -/
-example :
-    (FreeP.runOn patternP matterP).toFunB
-        ((FreeM.pure PUnit.unit : (FreeP patternP).A), matter)
-        ⟨⟩ =
-      (⟨⟩, .root matter) :=
-  rfl
+/-! ## Mapped matter
 
-/-- The chosen output path takes pattern branches `[false, true]` and matter
-branches `[2, 0]`. -/
-def outputPath : FreeM.Path
-    ((FreeP.runOn patternP matterP).toFunA (pattern, matter)) :=
-  ⟨(false, 2), ⟨(true, 0), ⟨⟩⟩⟩
-
-def expectedPatternPath : FreeM.Path pattern :=
-  ⟨false, ⟨true, ⟨⟩⟩⟩
-
-def expectedMatterVertex : M.Vertex matter :=
-  .child 2 (.child 0 (.root _))
-
-/-- The complete dependent backward result records both synchronized steps in
-the correct factor order. -/
-example :
-    (FreeP.runOn patternP matterP).toFunB (pattern, matter) outputPath =
-      (expectedPatternPath, expectedMatterVertex) :=
-  rfl
-
-/-- The synchronized traversal consumes exactly two matter edges before the
-finite pattern terminates. -/
-example : M.Vertex.depth expectedMatterVertex = 2 := rfl
-
-/-- Change both operation labels and pull target branches back through a
-nonidentity permutation. -/
-def patternFlip : Lens patternP patternP :=
-  (fun label => !label) ⇆ (fun _ direction => !direction)
+`rfl` computes the labels of a concrete matter tree mapped by `CofreeP.map`, at the root and at a
+child reached through a pulled-back direction. These examples fail if `M.mapLens` stops computing,
+for example because it is made irreducible. -/
 
 /-- Rotate ternary directions while changing the visible matter state. -/
 def matterRotate : Lens matterP matterP :=
@@ -186,299 +141,85 @@ def matterRotate : Lens matterP matterP :=
     | .afterTwo => .afterZero) ⇆
   (fun _ direction => (direction + 1) % 3)
 
-def mappedAction : Lens (FreeP patternP ⊗ CofreeP matterP)
-    (FreeP (patternP ⊗ matterP)) :=
-  FreeP.runOn patternP matterP ∘ₗ
-    (FreeP.map patternFlip ⊗ₗ CofreeP.map matterRotate)
+example : M.head ((CofreeP.map matterRotate).toFunA matter) = .afterOne := rfl
 
-def mappedOutputPath : FreeM.Path
-    (mappedAction.toFunA (pattern, matter)) :=
-  ⟨(false, 2), ⟨(true, 0), ⟨⟩⟩⟩
+example : M.head (M.children ((CofreeP.map matterRotate).toFunA matter) 2) = .afterTwo := rfl
 
-/-- Read a pattern path as its root-to-leaf direction sequence. -/
-def patternDirections : (tree : (FreeP patternP).A) →
-    FreeM.Path tree → List Bool
-  | .pure _, _ => []
-  | .liftBind _ rest, path =>
-      path.1 :: patternDirections (rest path.1) path.2
+attribute [local irreducible] M.mapLens in
+/-- Control: once `M.mapLens` is irreducible, `rfl` no longer computes the mapped label. -/
+example : True := by
+  fail_if_success
+    have : M.head ((CofreeP.map matterRotate).toFunA matter) = .afterOne := rfl
+  trivial
 
-/-- Observe the first direction of a matter vertex without exposing its
-dependent tail. -/
-def matterFirst : {tree : (CofreeP matterP).A} →
-    M.Vertex tree → Option (Fin 3)
-  | _, .root _ => none
-  | _, .child direction _ => some direction
+/-! ## Matter from a dynamical system
 
-/-- Read every matter direction, erasing only the dependent subtree indices. -/
-def matterDirections : {tree : (CofreeP matterP).A} →
-    M.Vertex tree → List (Fin 3)
-  | _, .root _ => []
-  | _, .child direction next => direction :: matterDirections next
+`historySystem` stores the directions it has received, most recent first, and exposes the label of
+the last one, as `matterStep` does. -/
 
-/-- The nonidentity pattern map is observable in the complete pulled-back
-pattern path: both Boolean directions are flipped. -/
-example :
-    let pulled := mappedAction.toFunB (pattern, matter) mappedOutputPath
-    patternDirections pattern pulled.1 = [true, false] := by
+def historySystem : DynSystem (List (Fin 3)) matterP :=
+  DynSystem.mk' (fun history => (matterStep history).1) fun history direction =>
+    direction :: history
+
+/-! The backward map of `FreeP.runOnSystem` labels each output path with the state that the system
+reaches when it takes the path's matter directions in order. `CofreeP.unfoldDirection` computes
+these states by well-founded recursion, so the proofs rewrite with its unfolding equations instead
+of using `rfl`. The tests fail if the label is the initial state or the state after part of the
+path, such as its first or last edge alone. They also fail if the system takes the edges in reverse
+order. -/
+
+theorem runOnSystem_historySystem_toFunB_false (state : List (Fin 3)) (q : Fin 3) :
+    (FreeP.runOnSystem patternP historySystem).toFunB (pattern, state) ⟨(false, q), ⟨⟩⟩ =
+      (⟨false, ⟨⟩⟩, [q] ++ state) := by
+  change (_, CofreeP.unfoldDirection (stateComonoid _) historySystem state (.child q (.root _))) = _
+  simp only [CofreeP.unfoldDirection_child, M.Vertex.castEquiv_root,
+    CofreeP.unfoldDirection_root]
   rfl
 
-/-- The mapped forward root observes both nonidentity label maps. -/
-example : rootLabel (mappedAction.toFunA (pattern, matter)) =
-    some (true, .afterOne) := by
+example (state : List (Fin 3)) (q₁ : Fin 3) (p₂ : Bool) (q₂ : Fin 3) :
+    (FreeP.runOnSystem patternP historySystem).toFunB (pattern, state)
+        ⟨(true, q₁), ⟨(p₂, q₂), ⟨⟩⟩⟩ =
+      (⟨true, ⟨p₂, ⟨⟩⟩⟩, [q₂, q₁] ++ state) := by
+  change (_, CofreeP.unfoldDirection (stateComonoid _) historySystem state
+    (.child q₁ (.child q₂ (.root _)))) = _
+  simp only [CofreeP.unfoldDirection_child, M.Vertex.castEquiv_child, M.Vertex.castEquiv_root,
+    CofreeP.unfoldDirection_root]
   rfl
 
-/-- The mapped matter vertex starts with the rotated source direction. -/
-example :
-    let pulled := mappedAction.toFunB (pattern, matter) mappedOutputPath
-    matterFirst pulled.2 = some 0 := by
-  change matterFirst
-      (M.Vertex.pullMapLens matterRotate matter
-        (.child 2 (.child 0 (.root _)))) = some 0
-  rw [M.Vertex.pullMapLens_child]
-  rfl
+/-! `FreeP.runOnSystem_toFunA_eq_of_obsEq` needs its hypothesis, and its conclusion covers output
+shapes only. The histories `[]` and `[0]` expose different labels, so their runs differ at the
+root. The histories `[0]` and `[0, 1]` end in the same direction, so they are observationally
+equivalent. Their runs have the same shape, but the backward map labels one output path with two
+different states. The first example fails if the output shape stops depending on the state. The
+second fails if the labels stop recording the state actually reached, for example if they record
+only what the state exposes. -/
 
-/-- Pulling through the nonidentity matter map preserves the complete
-two-edge traversal rather than truncating its dependent tail. -/
-example :
-    let pulled := mappedAction.toFunB (pattern, matter) mappedOutputPath
-    M.Vertex.depth pulled.2 = 2 := by
-  change M.Vertex.depth
-      (M.Vertex.pullMapLens matterRotate matter
-        (.child 2 (.child 0 (.root _)))) = 2
-  rw [M.Vertex.depth_pullMapLens]
-  rfl
+/-- The labels at the root of an output tree, if it has a root node. -/
+def rootLabels : FreeM (patternP ⊗ matterP) PUnit → Option (Bool × MatterLabel)
+  | .pure _ => none
+  | .liftBind labels _ => some labels
 
-/-- Both generator-level direction rotations used by the depth-two mapped
-path are pinned independently. -/
-example : matterRotate.toFunB .initial 2 = 0 := rfl
+example : (FreeP.runOnSystem patternP historySystem).toFunA (pattern, []) ≠
+    (FreeP.runOnSystem patternP historySystem).toFunA (pattern, [0]) := by
+  intro h
+  exact absurd (congrArg rootLabels h) (by decide)
 
-example : matterRotate.toFunB .afterZero 0 = 1 := rfl
+/-- Histories with the same last direction are related by a simulation. -/
+theorem historySystem_isSimulation :
+    DynSystem.IsSimulation historySystem historySystem fun h₁ h₂ => h₁.head? = h₂.head? where
+  expose_eq {h₁ h₂} h := by
+    change (matterStep h₁).1 = (matterStep h₂).1
+    simp only [matterStep, h]
+  update_rel _ _ := by
+    simp only [eq_rec_constant]
+    rfl
 
-def mappedMatter : (CofreeP matterP).A :=
-  (CofreeP.map matterRotate).toFunA matter
-
-def mappedMatterDirection :
-    (compNth matterP 2).B
-      ((CofreeP.projectionN matterP 2).toFunA mappedMatter) :=
-  ⟨2, ⟨0, PUnit.unit⟩⟩
-
-def mappedMatterVertex : M.Vertex mappedMatter :=
-  (CofreeP.projectionN matterP 2).toFunB
-    mappedMatter mappedMatterDirection
-
-/-- Both rotated directions occur in the actual mapped cofree traversal. -/
-theorem mappedMatterDirections :
-    matterDirections
-      ((CofreeP.map matterRotate).toFunB matter mappedMatterVertex) =
-        [0, 1] := by
-  let F := CofreeP.mapHom matterRotate
-  have h := congrArg
-    (fun lens : Lens (CofreeP.comonoid matterP).carrier
-        (compNth matterP 2) =>
-      lens.toFunB matter mappedMatterDirection)
-    (CofreeP.projectionN_comp_toLens F 2)
-  dsimp only [mappedMatterVertex]
-  change matterDirections
-      ((CofreeP.projectionN matterP 2 ∘ₗ F.toLens).toFunB
-        matter mappedMatterDirection) = [0, 1]
-  have hdirections := congrArg matterDirections h
-  have hrestrict :
-      CofreeP.restrict (CofreeP.comonoid matterP) F =
-        matterRotate ∘ₗ CofreeP.cogenerator matterP := by
-    dsimp only [F, CofreeP.restrict]
-    exact CofreeP.cogenerator_comp_map matterRotate
-  exact hdirections.trans (by
-    rw [hrestrict]
-    simp only [CofreeP.comonoid_carrier, compNth,
-      Lens.compNthMap_succ, Lens.compNthMap_zero,
-      Comonoid.comulN_succ, Comonoid.comulN_zero]
-    rfl)
-
-/-- The mapped interaction uses that complete cofree pullback, not merely its
-first edge and depth. -/
-example :
-    let pulled := mappedAction.toFunB (pattern, matter) mappedOutputPath
-    matterDirections pulled.2 = [0, 1] := by
-  change matterDirections
-      ((CofreeP.map matterRotate).toFunB matter mappedMatterVertex) = [0, 1]
-  exact mappedMatterDirections
-
-/-- Proposition 3.3 is exercised with observable nonidentity maps in both
-factors, rather than only identities or unit signatures. -/
-example :
-    FreeP.runOn patternP matterP ∘ₗ
-        (FreeP.map patternFlip ⊗ₗ CofreeP.map matterRotate) =
-      FreeP.map (patternFlip ⊗ₗ matterRotate) ∘ₗ
-        FreeP.runOn patternP matterP :=
-  FreeP.runOn_natural patternFlip matterRotate
-
-/-- The universal construction computes the same complete labelled object on
-the decisive depth-two input, including its backward map. -/
-example :
-    FreeP.runObj pattern matter =
-      Lens.mapObj (FreeP.xi patternP matterP)
-        (⟨(pattern, matter), id⟩ :
-          (FreeP patternP ⊗ CofreeP matterP).Obj
-            (FreeM.Path pattern × M.Vertex matter)) :=
-  FreeP.runObj_eq_mapObj_xi patternP matterP pattern matter
-
-/-- Unit coherence is operationally nontrivial on the two-node pattern. -/
-example :
-    ((FreeP.map (Lens.Equiv.tensorY (P := patternP)).toLens ∘ₗ
-        FreeP.runOn patternP y) ∘ₗ
-        (Lens.id (FreeP patternP) ⊗ₗ CofreeP.laxUnit)).toFunA
-        (pattern, PUnit.unit) = pattern :=
-  congrArg
-    (fun lens : Lens (FreeP patternP ⊗ y) (FreeP patternP) =>
-      lens.toFunA (pattern, PUnit.unit))
-    (FreeP.runOn_unit patternP)
-
-def unitAction : Lens (FreeP patternP ⊗ y.{0, 0}) (FreeP patternP) :=
-  (FreeP.map (Lens.Equiv.tensorY (P := patternP)).toLens ∘ₗ
-      FreeP.runOn patternP y) ∘ₗ
-    (Lens.id (FreeP patternP) ⊗ₗ CofreeP.laxUnit)
-
-/-- Unit coherence preserves a complete nonempty pattern path through the
-backward map, including the unit direction discarded by tensor unitor. -/
-example :
-    unitAction.toFunB (pattern, PUnit.unit) expectedPatternPath =
-      (expectedPatternPath, PUnit.unit) :=
-  rfl
-
-abbrev auxiliaryP : PFunctor := ⟨Bool, fun _ => Bool⟩
-
-def auxiliaryStep (history : List Bool) : auxiliaryP (List Bool) :=
-  ⟨history.head?.getD false, fun direction => direction :: history⟩
-
-def auxiliaryMatter : (CofreeP auxiliaryP).A :=
-  M.corec auxiliaryStep []
-
-def assocLhs :
-    Lens ((FreeP patternP ⊗ CofreeP matterP) ⊗ CofreeP auxiliaryP)
-      (FreeP (patternP ⊗ (matterP ⊗ auxiliaryP))) :=
-  (FreeP.runOn patternP (matterP ⊗ auxiliaryP) ∘ₗ
-      (Lens.id (FreeP patternP) ⊗ₗ
-        CofreeP.laxTensor matterP auxiliaryP)) ∘ₗ
-    (Lens.Equiv.tensorAssoc
-      (P := FreeP patternP) (Q := CofreeP matterP)
-      (R := CofreeP auxiliaryP)).toLens
-
-def assocRhs :
-    Lens ((FreeP patternP ⊗ CofreeP matterP) ⊗ CofreeP auxiliaryP)
-      (FreeP (patternP ⊗ (matterP ⊗ auxiliaryP))) :=
-  (FreeP.map
-      (Lens.Equiv.tensorAssoc
-        (P := patternP) (Q := matterP) (R := auxiliaryP)).toLens ∘ₗ
-      FreeP.runOn (patternP ⊗ matterP) auxiliaryP) ∘ₗ
-    (FreeP.runOn patternP matterP ⊗ₗ Lens.id (CofreeP auxiliaryP))
-
-def assocOutputPath : FreeM.Path
-    (assocRhs.toFunA ((pattern, matter), auxiliaryMatter)) :=
-  ⟨(false, (2, true)), ⟨(true, (0, false)), ⟨⟩⟩⟩
-
-def expectedAuxiliaryVertex : M.Vertex auxiliaryMatter :=
-  .child true (.child false (.root _))
-
-/-- Read every auxiliary direction, erasing only dependent subtree indices. -/
-def auxiliaryDirections : {tree : (CofreeP auxiliaryP).A} →
-    M.Vertex tree → List Bool
-  | _, .root _ => []
-  | _, .child direction next => direction :: auxiliaryDirections next
-
-def synchronizedMatter : (CofreeP (matterP ⊗ auxiliaryP)).A :=
-  (CofreeP.laxTensor matterP auxiliaryP).toFunA
-    (matter, auxiliaryMatter)
-
-def synchronizedDirection :
-    (compNth (matterP ⊗ auxiliaryP) 2).B
-      ((CofreeP.projectionN (matterP ⊗ auxiliaryP) 2).toFunA
-        synchronizedMatter) :=
-  ⟨(2, true), ⟨(0, false), PUnit.unit⟩⟩
-
-def synchronizedVertex : M.Vertex synchronizedMatter :=
-  (CofreeP.projectionN (matterP ⊗ auxiliaryP) 2).toFunB
-    synchronizedMatter synchronizedDirection
-
-/-- The cofree laxator's finite projection independently exposes both
-component direction streams through its cast-free universal equation. -/
-theorem synchronizedBackwardDirections :
-    let pulled := (CofreeP.laxTensor matterP auxiliaryP).toFunB
-      (matter, auxiliaryMatter) synchronizedVertex
-    matterDirections pulled.1 = [2, 0] ∧
-      auxiliaryDirections pulled.2 = [true, false] := by
-  let F := CofreeP.laxTensorHom matterP auxiliaryP
-  have h := congrArg
-    (fun lens : Lens
-        ((CofreeP.comonoid matterP).tensor
-          (CofreeP.comonoid auxiliaryP)).carrier
-        (compNth (matterP ⊗ auxiliaryP) 2) =>
-      lens.toFunB (matter, auxiliaryMatter) synchronizedDirection)
-    (CofreeP.projectionN_comp_toLens F 2)
-  dsimp only [synchronizedVertex]
-  change
-    matterDirections
-        ((CofreeP.projectionN (matterP ⊗ auxiliaryP) 2 ∘ₗ
-          F.toLens).toFunB
-          (matter, auxiliaryMatter) synchronizedDirection).1 = [2, 0] ∧
-      auxiliaryDirections
-        ((CofreeP.projectionN (matterP ⊗ auxiliaryP) 2 ∘ₗ
-          F.toLens).toFunB
-          (matter, auxiliaryMatter) synchronizedDirection).2 = [true, false]
-  have hmatter := congrArg (fun pair => matterDirections pair.1) h
-  have hauxiliary := congrArg (fun pair => auxiliaryDirections pair.2) h
-  constructor
-  · exact hmatter.trans (by
-      dsimp only [F, CofreeP.laxTensorHom]
-      rw [CofreeP.restrict_extend]
-      simp only [CofreeP.comonoid_carrier, Comonoid.tensor_carrier, compNth,
-        Lens.compNthMap_succ, Lens.compNthMap_zero,
-        Comonoid.comulN_succ, Comonoid.comulN_zero]
-      rfl)
-  · exact hauxiliary.trans (by
-      dsimp only [F, CofreeP.laxTensorHom]
-      rw [CofreeP.restrict_extend]
-      simp only [CofreeP.comonoid_carrier, Comonoid.tensor_carrier, compNth,
-        Lens.compNthMap_succ, Lens.compNthMap_zero,
-        Comonoid.comulN_succ, Comonoid.comulN_zero]
-      rfl)
-
-/-- The two parenthesizations compute the same depth-two output position. -/
-example : assocLhs.toFunA ((pattern, matter), auxiliaryMatter) =
-    assocRhs.toFunA ((pattern, matter), auxiliaryMatter) :=
-  rfl
-
-def assocLhsOutputPath : FreeM.Path
-    (assocLhs.toFunA ((pattern, matter), auxiliaryMatter)) :=
-  ⟨(false, (2, true)), ⟨(true, (0, false)), ⟨⟩⟩⟩
-
-/-- The cast-heavy combined route is evaluated directly, independently of
-`runOn_assoc`: it preserves the complete pattern path and both distinguishable
-matter streams. -/
-example :
-    let pulled := assocLhs.toFunB
-      ((pattern, matter), auxiliaryMatter) assocLhsOutputPath
-    patternDirections pattern pulled.1.1 = [false, true] ∧
-      matterDirections pulled.1.2 = [2, 0] ∧
-      auxiliaryDirections pulled.2 = [true, false] := by
-  dsimp only [assocLhs, assocLhsOutputPath]
-  change [false, true] = [false, true] ∧
-    matterDirections
-        ((CofreeP.laxTensor matterP auxiliaryP).toFunB
-          (matter, auxiliaryMatter) synchronizedVertex).1 = [2, 0] ∧
-      auxiliaryDirections
-        ((CofreeP.laxTensor matterP auxiliaryP).toFunB
-          (matter, auxiliaryMatter) synchronizedVertex).2 = [true, false]
-  exact ⟨rfl, synchronizedBackwardDirections⟩
-
-/-- The decisive associativity canary independently evaluates the sequential
-route, distinguishing all three direction streams. Together with the explicit
-full-lens theorem surface above, this pins the combined route as well. -/
-example :
-    assocRhs.toFunB ((pattern, matter), auxiliaryMatter)
-        assocOutputPath =
-      ((expectedPatternPath, expectedMatterVertex),
-        expectedAuxiliaryVertex) :=
-  rfl
+example : DynSystem.ObsEq historySystem historySystem [0] [0, 1] ∧
+    (FreeP.runOnSystem patternP historySystem).toFunB (pattern, [0]) ⟨(false, 0), ⟨⟩⟩ ≠
+      (FreeP.runOnSystem patternP historySystem).toFunB (pattern, [0, 1]) ⟨(false, 0), ⟨⟩⟩ := by
+  refine ⟨DynSystem.obsEq_of_isSimulation historySystem_isSimulation rfl, fun h => ?_⟩
+  rw [runOnSystem_historySystem_toFunB_false, runOnSystem_historySystem_toFunB_false] at h
+  exact absurd (congrArg Prod.snd h) (by decide)
 
 end PatternRunsOnMatterTest
 end PFunctor

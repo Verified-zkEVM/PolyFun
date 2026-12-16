@@ -20,16 +20,14 @@ in VCVio.
 | CSLib | `PFunctor.FreeM`, the functor-generic `Cslib.FreeM`, and reusable computer-science infrastructure |
 | PolyFun | Polynomial morphisms and handlers; paths and replay structure; programs, behaviors, machines, and their laws; protocol shapes; open composition; generic support/WP and realizability; measure interpretations |
 | `ToCslib` | Staged extensions of upstream interfaces: free-monad and loop laws, an order bridge, omega-CPO fixed points, bitvector, polynomial, measure and kernel lemmas |
-| `ComplexityBackends` | Optional concrete machine models and the backend-specific certificates connecting them to PolyFun realizability |
+| `PolyFunFrontier` | Nested package over cslib-frontier: the step class of multi-tape polynomial time, and the theorems from polynomial runs to strict PPT machines |
 | VCVio | Oracle computations and their probability conventions and notation, cryptographic experiments and adversary restrictions, security definitions, reductions, and concrete cryptographic applications |
 
-Generic resource accounting is already part of PolyFun. Concrete complexity
-theory lives in `ComplexityBackends`, whose cslib single-tape backend includes a
-non-uniform, boundary-pinned P/poly certificate. Such a certificate yields a generic
-`PolynomialProgramWitness` at each parameter, with a constant second-order bound
-(`Witness.toPolynomialProgramWitness`). These facts do not identify a generic
-realization with a cryptographic PPT adversary. Such an interpretation needs
-its own encoding, probability, resource, and adequacy obligations.
+Resource accounting is generic and part of PolyFun: charge bounds for programs, and polynomial runs
+over a step class. Strict probabilistic polynomial time is cslib-frontier's `IsPPTOn`. A polynomial
+run over the step class of multi-tape polynomial time gives it (`PolyRun.isPPTOn` in
+`PolyFunFrontier`), against a handler that is itself strict PPT. VCVio states families indexed by a
+security parameter and applies the same theorem.
 
 ## Vocabulary at the boundary
 
@@ -78,7 +76,7 @@ observation and allowed contexts satisfy the required laws.
 
 Put reusable polynomial, monadic, machine, and structural interaction laws in
 PolyFun. Put reusable upstream extensions in `ToCslib` while they are staged.
-Put a concrete machine model in its own subdirectory of `ComplexityBackends`.
+Put what names a machine of cslib-frontier in `PolyFunFrontier`.
 Put measure interpretations that need no security notion in PolyFun's measure companions.
 Put definitions whose meaning depends on cryptographic security in VCVio or a more
 specialized downstream library.

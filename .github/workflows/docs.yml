@@ -36,7 +36,7 @@ jobs:
           test: false
           lint: false
           build-args: >-
-            PolyFun ToCslib ComplexityBackends PolyFunExamples +PolyFunParliamentMain
+            PolyFun ToCslib PolyFunExamples +PolyFunParliamentMain
             --log-level=warning
 
       # The action copies the generated docs to `<homepage>/docs`. Without a Jekyll build

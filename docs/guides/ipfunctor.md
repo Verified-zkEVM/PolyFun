@@ -730,11 +730,23 @@ tutorial's language.
 The cost language D (`PolyFun/IPFunctor/Scoped/CostD/`) is a call-by-value language built this way:
 a sum of a core signature (functions, `letE`, `seq`, literals, primitive operations, pairs, sums
 and a bounded `iter`) and one `query` constructor for each operation of an effect signature. Its
-ground types and primitive operations are a parameter (`Ground`). One call-by-value algebra,
-`cbv`, reads it in a `Runner`, which says how a call runs and how a step is recorded. The
-evaluator `Tm.eval` records a tick at each application, `letE`, `seq`, branch, round of `iter` and
-primitive operation, and returns a free program over the calls and the ticks (`Ticked`). The
-denotation `Tm.den` records nothing. The price of a step and of each primitive operation at its
+ground types and primitive operations are a parameter (`Ground`). A primitive operation and a
+call take an argument of a first-order arity (`FOTy`: ground codes combined by unit, products and
+sums) and return a value of one. A primitive can therefore combine two computed values, and a
+primitive into `sum unit unit` gives `case` a value to branch on. Arities have no function type,
+so the data of an arity (`FOTy.den`) is built from ground values by pairs and tagged values. The
+interface of the calls, `Effect.toPFunctor`, stays a sum of monomials, one for each operation,
+whose positions and directions are the data of its arities. Operations of one ground argument
+and a ground result are the special case `base g` to `base h`, built by `Ground.ofBase` and
+`Effect.ofBase`, with prices from `Price.ofBase`. A statement about every operation of such
+a ground follows from the statement at its ground operations (`Ground.BasePrim.elim`). The
+regression [`FirstOrderArity`](../../PolyFunTest/IPFunctor/Scoped/CostD/FirstOrderArity.lean)
+subtracts a pair, branches on a zero test, charges a call at a pair, and checks
+`Ground.ofBase`. One call-by-value algebra, `cbv`, reads D in a `Runner`, which says how
+a call runs and how a step is recorded. The evaluator `Tm.eval` records a tick at
+each application, `letE`, `seq`, branch, round of `iter` and primitive operation, and
+returns a free program over the calls and the ticks (`Ticked`). The denotation `Tm.den`
+records nothing. The price of a step and of each primitive operation at the data of its
 argument are fields of `Price`, so the library fixes neither. `Tm.cost` is the worst-case cost
 (`PFunctor.FreeM.cost`) of the evaluation, over the answers of the calls. Erasing the ticks of the
 evaluator gives the denotation: up to a logical relation at function types (`Tm.eval_erase_rel`),
@@ -748,6 +760,10 @@ function types, with no interface: a ground value, the unit, a natural number, a
 environment of first-order values is a tuple, the nearest variable first (`FOEnv`). A step class
 represents first-order values from representations of their leaves (`LeafRepr`), and at a fixed
 type the size of a value and its largest leaf bound each other polynomially.
+The data of an arity has the structural representation `LeafRepr.data`: a ground code by its
+representation, a pair and a tagged value by the product and sum of the step class, and the unit by
+`ρ.unit`. Converting between that representation and the one of first-order values is admissible,
+so a primitive or a call needs to be admissible only at the representation of its arities.
 `CostD/CompileBridge.lean` relates the evaluator to the denotation where a compilation needs it.
 The two have the same first-order results (`Tm.map_toFO_erase_eval`), so a demonic postcondition
 on those results holds of one exactly when it holds of the other
@@ -757,7 +773,13 @@ budget pays for a tick or a call and leaves the rest to the program that follows
 `CostD/Semantics.lean` and `CostD/Unfold.lean` unfold the evaluator and the denotation at each
 constructor of the first-order fragment (`Tm.eval_letE`, `Tm.den_letE` and their siblings); without
 ticks the denotation of a loop is `Nat.iterateM` of its body (`Tm.den_iterLam`).
-`CostD/LeafBound.lean` bounds the leaves of what the evaluator computes.
+`CostD/LeafBound.lean` bounds the leaves of what the evaluator computes. When prices cover the
+largest leaf of each primitive's result and call charges cover the largest leaf of each allowed
+answer (`LeafRepr.leafMaxData`), up to a constant for each primitive and each operation, a
+first-order term has a constant `L` such that, within a budget `b`, every result has leaves no
+larger than the largest of the environment's leaves and `L + b` (`Tm.FirstOrder.exists_leafMax_le`).
+The bound holds at every round of an `iter`, whatever the count, because duplication does not grow
+a leaf.
 
 `CostD/TimedSim.lean` relates a ticked program over `P` to one over `Q`: `TimedSim l q q' R K n x t`
 says the target `t` calls the image of each call of the source `x` along the lens `l`, in the same
@@ -765,11 +787,6 @@ order, with leaves related by `R`, and charges on every path at most `n` plus `K
 The relation is how a bound on one program transfers to its translation (`TimedSim.cost_le`, closed
 under bind by `TimedSim.bind`), and the erased programs, with their interpretations by a handler,
 agree (`TimedSim.freeRel_erase`, `TimedSim.liftM_erase`).
-When prices cover the size of each primitive's result and call charges cover the size of each
-allowed answer, up to a constant for each primitive and each operation, a first-order term has a
-constant `L` such that, within a budget `b`, every result has leaves no larger than the largest of
-the environment's leaves and `L + b` (`Tm.FirstOrder.exists_leafMax_le`). The bound holds at every
-round of an `iter`, whatever the count, because duplication does not grow a leaf.
 
 `CostD/Uses.lean` collects the operations a term calls (`Tm.queries`) and the primitives it applies
 (`Tm.prims`). A term calls finitely many operations (`Tm.queries_finite`). The arguments of each
@@ -786,25 +803,27 @@ charges and the allowed answers read through the inclusion (`Tm.costUnder_eval_r
 machines. Take a fixed term in the first-order fragment (`Tm.FirstOrder`: no application,
 abstraction only as the body of an `iter`), and a step class that represents the leaves of its
 values, with counters whose sizes are monotone in the count, as unary and binary counters are, and
-admits the primitives the term applies (`Tm.prims`), its calls and their answers. If each count is
-at most its size or a step costs at least one, the prices cover the size of the result of each
-primitive the term applies and the call charges the size of each allowed answer, up to a constant
-for each primitive and each operation, and the cost over the allowed answers is polynomial, then the
-term's denotation has a polynomial run with silent calls on every input
-(`IsPolyRealizableWithSilentOn` at `Set.univ`). The run places its own silent calls; its rounds need
-not follow the ticks of the evaluation. Prices must cover result sizes, not growth, because
-duplication is free. The proof is an induction on the first-order fragment
-(`Tm.FirstOrder.isPolyRealizableWithSilentOn`, in the same file): in any first-order context, and
-for any polynomial budget on the environments, the denotation read on first-order values has a
-polynomial run with silent calls on the environments whose evaluation stays within the budget. The
-run follows the denotation by the rules of `IsPolyRealizableWithSilentOn`, and the budget of each
-part comes from that of the whole along the evaluator. A loop's invariant is the budget on its
-remaining rounds with the leaf bound on its state. Its rounds are bounded by the size of its count
-when each count is at most its size, and otherwise by the cost of the rounds left, which each round
-lowers by its step (`wpFold_costUnder_iterT_succ`). The theorem's docstring names, for each
-hypothesis, the construction that uses it or a term that breaks without it. With counters whose size
-does not bound the count, `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` is false without the
-step price
+admits the primitives the term applies (`Tm.prims`), its calls and their answers, each at the
+structural representations of its arities. If each count is at most its size or a step costs at
+least one, the prices cover the largest leaf of the result of each primitive the term applies and
+the call charges the largest leaf of each allowed answer, up to a constant for each primitive and
+each operation, and the cost over the allowed answers is polynomial, then the term's denotation has
+a polynomial run with silent calls on every input (`IsPolyRealizableWithSilentOn` at `Set.univ`).
+The run places its own silent calls; its rounds need not follow the ticks of the evaluation. Prices
+must cover the leaves of results, not their growth, because duplication is free. The input and the
+result of the term have ground codes; a value of a product or a sum inside the term is a tuple of
+leaves, which the run holds in the structural representation. The proof is an induction on the
+first-order fragment (`Tm.FirstOrder.isPolyRealizableWithSilentOn`, in the same file): in any
+first-order context, and for any polynomial budget on the environments, the denotation read on
+first-order values has a polynomial run with silent calls on the environments whose evaluation stays
+within the budget. The run follows the denotation by the rules of `IsPolyRealizableWithSilentOn`,
+and the budget of each part comes from that of the whole along the evaluator. A loop's invariant is
+the budget on its remaining rounds with the leaf bound on its state. Its rounds are bounded by the
+size of its count when each count is at most its size, and otherwise by the cost of the rounds left,
+which each round lowers by its step (`wpFold_costUnder_iterT_succ`). The theorem's docstring names,
+for each hypothesis, the construction that uses it or a term that breaks without it. With counters
+whose size does not bound the count, `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` is false
+without the step price
 ([`CompileCounterexample`](../../PolyFunTest/IPFunctor/Scoped/CostD/CompileCounterexample.lean)),
 and so is the statement whose machine runs the evaluation with each tick a visible step, already for
 a term that makes no calls. With binary counters the step price makes a loop over the counter cost
@@ -815,28 +834,111 @@ polynomial cost reaches no such loop and its result does not depend on the count
 
 In `PolyFunFrontier`, `isPPTOn_den_of_costUnder_le`
 ([`CostD/Realization`](../../PolyFunFrontier/PolyFunFrontier/IPFunctor/Scoped/CostD/Realization.lean))
-applies `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` at that step class. It takes a fixed
-first-order term whose primitives run in polynomial time, whose counts are at most the lengths of
-their encodings or whose step costs at least one, and whose prices and call charges cover the
-lengths of results and answers up to constants, with its counter in any encoding that meets
-`StepClass.IsNatRep`, unary or binary. The hypotheses on primitives hold only at the primitives the
-term applies. If the term's cost over the handler's answers, the ticks plus the call charges, is
-polynomial, the term is strict PPT once run through a handler that is strict PPT at each operation
-the term calls. The signature may have infinitely many operations, so the proof restricts the term
-to the finitely many it calls (`Tm.restrict`). It moves the cost and the denotation along the
-inclusion (`Tm.costUnder_eval_restrict`, `Tm.den_restrict`), and builds the handler certificate of
-the restricted signature from the certificates of its operations. The hypotheses hold together, with
-unary counters, for a loop that copies with free steps, a loop that calls, and a loop that appends
-to its state, so the leaf bound is met at a state that grows. With binary counters a polynomial cost
-bounds the rounds of every loop by a polynomial in the number of digits of the input, so, by an
-argument about the statement rather than a theorem, only a term whose result does not depend on its
-counter meets them, such as reversal of the input word. Addition, subtraction and multiplication of
-an input pair meet them too, each priced by the binary lengths of the two numbers
-([`CostDArith`](../../PolyFunFrontier/PolyFunFrontierTest/CostDArith.lean)). A primitive takes one
-ground argument, so an operation cannot combine two computed numbers; the regression applies each
-one to the input pair. In the same file a loop of Fibonacci steps meets the hypotheses with unary
-counters. Exponentiation with a unary exponent runs in polynomial time and meets the other
-hypotheses, but fails the price hypothesis at the lengths of its arguments.
+applies `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` at that step class. The encodings of
+the ground codes extend to the data of every arity by `encPair` and `encSum`, the product and sum of
+the step class, and `encUnit`, the unit of the leaf representation (`encData`). The theorem takes a
+fixed first-order term whose primitives run in polynomial time at these encodings, whose counts are
+at most the lengths of their encodings or whose step costs at least one, and whose prices and call
+charges cover the lengths of encoded results and answers up to constants, with its counter in any
+encoding that meets `StepClass.IsNatRep`, unary or binary. A leaf is at most as long as the encoding
+of the data that holds it, so these hypotheses give those of
+`Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le`. The hypotheses on primitives hold only at the
+primitives the term applies. If the term's cost over the handler's answers, the ticks plus the call
+charges, is polynomial, the term is strict PPT once run through a handler that is strict PPT at each
+operation the term calls. The signature may have infinitely many operations, so the proof restricts
+the term to the finitely many it calls (`Tm.restrict`). It moves the cost and the denotation along
+the inclusion (`Tm.costUnder_eval_restrict`, `Tm.den_restrict`), and builds the handler certificate
+of the restricted signature from the certificates of its operations. The hypotheses hold together,
+with unary counters, for a loop that copies with free steps, a loop that calls, and a loop that
+appends to its state, so the leaf bound is met at a state that grows. With binary counters a
+polynomial cost bounds the rounds of every loop by a polynomial in the number of digits of the
+input, so, by an argument about the statement rather than a theorem, only a term whose result does
+not depend on its counter meets them, such as reversal of the input word. Addition, subtraction and
+multiplication from `num × num`, each priced by the binary lengths of the two numbers, meet them too
+([`CostDArith`](../../PolyFunFrontier/PolyFunFrontierTest/CostDArith.lean)): applied to the two
+numbers of the input pair, as an addition of a product and a difference computed in the term, and in
+a `case` on a test for zero into `unit + unit`. In the same file a loop of Fibonacci steps meets the
+hypotheses with unary counters. Exponentiation with a unary exponent runs in polynomial time and
+meets the other hypotheses, but fails the price hypothesis at the lengths of its arguments.
+
+`CostD/TimeAdm.lean` ports time admissibility from CatCrypt-core. A Kleisli arrow between the data
+of two first-order arities is admissible at time `n` (`TimeAdm π q allows n f`) when a term of the
+first-order fragment in a context of one variable realizes it (`TimeRealizer`): its evaluation
+costs at most the constant `n` at every input, over the answers `allows` admits, and its
+denotation, read back as data, is the arrow. `SizedTimeAdm` also bounds the number of nodes of the
+term (`Term.nodeCount`). CatCrypt-core's realizer is a closed term of function type; the closure
+`λx. body` of a realizer here costs one step more when applied
+(`TimeRealizer.costUnder_applyLam_le`). The graded laws hold with a bound `k` on the step price:
+`pure` at time `0` and size `1`, Kleisli composition at `n + k + m` and size `s + t + 1`, and the
+coproduct at `max n m + k` and size `s + t + 4`. Time adds under sequencing and takes the maximum
+under branching, while size adds under both. The module docstring lists the differences from
+CatCrypt-core: prices and call charges are parameters, the cost is taken over allowed answers, the
+meaning is the denotation before a handler runs it, and a literal counts as one node.
+[`TimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/TimeAdm.lean) shows that the step in the grade
+of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
+realizers at the times `k` with no single time for all of them.
+
+`CostD/TimeAdmGrading.lean` states these laws as
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean) of the category `DKleisli B E`,
+whose arrows are the Kleisli arrows between the data of first-order arities. `timeAdmGrading` has
+unit `0` and overhead `k`. `sizedTimeAdmGrading` grades by pairs of a time and a number of nodes,
+with unit `(0, 1)` and overhead `(k, 1)`. The node counts of a coproduct add, so the coproduct laws
+are lemmas beside the gradings. Forgetting the number of nodes (`forgetSize`) is a change of cost
+model that is both lax and oplax.
+
+`CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade is
+a size-relative grade (`Complexity.SizeGrade ℕ`, from CatCrypt-core): a time and a size, both
+monotone functions `ℕ → ℕ`. A realizer at the grade `g` (`GradedRealizer sz π q allows g f`) costs at most
+`g.time (sz a x)` at an input `x`, and each result of `f x` along the allowed answers has size at
+most `g.size (sz a x)`. The sizing `sz` of first-order data is a parameter, since a ground type has
+no length until an encoding is chosen. The grades form an additive monoid that is not commutative,
+with a diagrammatic sum: `g₁ + g₂` runs `g₁` first, so
+`(g₁ + g₂).time n = g₁.time n + g₂.time (g₁.size n)` and `(g₁ + g₂).size n = g₂.size (g₁.size n)`.
+The unit `0` has time `0` and size the identity.
+
+The laws of `GradedRealizer` hold with a bound `k` on the step price. `pure` is at `0`, and Kleisli
+composition at `g₁ + step k + g₂`. The coproduct is at `SizeGrade.case k g₁ g₂`, the larger time
+plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
+(`IsSumSize`). With free steps the composite is at `g₁ + g₂`, so the arrows admissible at each grade
+form a category graded by the monoid. A positive step price leaves the composite `g₁ + step k + g₂`
+without a unit (`SizeGrade.add_step_ne_zero`). A step commutes with every grade
+(`SizeGrade.add_step_comm`), so `gradedTimeAdmGrading sz` in `CostD/TimeAdmGrading.lean` is a cost
+grading by `SizeGrade ℕ` with unit `0` and overhead `step k`; its coproduct law is the lemma
+`gradedTimeAdmGrading_mapSum`.
+[`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
+The composite costs exactly its grade, while composing the times at the size of the input, without
+the size of the first result, gives less than the cost at every non-empty word. The same file shows
+that the step in the grade of a coproduct is attained.
+
+In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
+between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
+`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at
+a constant time is therefore strict PPT once handled, under that theorem's hypotheses on the
+primitives the realizer applies and the operations it calls, when its cost is taken over answers
+that include those the handler can give (`TimeAdm.isPPTOn` takes the hypotheses at every primitive
+and operation). With the price and call hypotheses, a constant time bounds the length of what each
+primitive and call returns, so the result of such an arrow is its input or has length at most a
+constant. CatCrypt-core's polynomial-time families, which are not ported, choose one term for each
+value of a parameter. Each member that meets the hypotheses is strict PPT at its own constant time,
+so the family is non-uniform; it is uniform, one strict PPT machine that reads the parameter, when
+one term reads the parameter as its counter, the form of `isPPTOn_den_of_costUnder_le`. No theorem
+relates the families to `IsPPTOn`.
+[`CostDTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDTimeAdm.lean) certifies an arrow
+that applies a primitive and the composite that `TimeRealizer.bind` builds from it, and shows that
+the one loop `iter n (λ s. s) x` over its counter is strict PPT with unary counters.
+
+At a grade in the size of the input, `GradedRealizer.isPPTOn` (in the same frontier module) reads a
+realizer between ground codes the same way, with data sized by the length of its encoding
+(`encSize`) and the bound `g.time` at the length of the encoded input. When `g.time` is
+polynomially bounded, the handled arrow is strict PPT under the same hypotheses. The time of the
+grade grows with the input, so the price and call hypotheses do not bound the results by a
+constant. Composite grades of polynomial grades are polynomial
+(`SizeGrade.polynomiallyBounded_add_time`). One graded realizer is one term, so a family whose
+parameter is part of the input is uniform. A family with one term for each value of the
+parameter, as in CatCrypt-core, stays non-uniform at these grades.
+[`CostDGradedTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDGradedTimeAdm.lean) certifies
+doubling a word, whose results are twice as long as its inputs, and doubling twice at the grade of
+the law of sequencing.
 
 ## Binders that change parameter contexts
 
@@ -945,11 +1047,10 @@ parameter renaming using `fold_map_rel`. It also demonstrates an ambient value
 remaining free below a type binder and a value binder. Its `reindexAction` is the
 identity at children that keep their context and parameter renaming below a type
 binder, and it satisfies the whole substitution algebra. It has no Cryptol or cryptography
-dependency. [Public API checks](../../PolyFunTest/ModuleAPI/ScopedFamily.lean)
-and the separate documentation consumer exercise the same theorems through
-ordinary imports. The public API checks also substitute a lambda below both binder
-kinds, compare the exact term, and apply `subst_subst` and `substOne_subst_lift`
-with `reindexAction_lawful`.
+dependency. The separate documentation consumer applies `erase_parameters` and
+`parameters_rename` through ordinary imports.
+[Public API checks](../../PolyFunTest/ModuleAPI/ScopedFamily.lean) substitute a lambda
+below both binder kinds with this `reindexAction` and compare the exact term.
 
 ## Two-level binding families
 

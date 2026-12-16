@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.PFunctor.Dynamical.DynComputation
+public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Handler.StateLens
 
 /-!
@@ -31,6 +31,8 @@ result. This extends the stateless `DynComputation.wrap` from
   substitution `StatefulLens.mapResumption` of `M`'s denotation.
 * `PFunctor.DynSystem.DynComputation.Implements.wrapState_run`: if `M` implements `program`, the
   product machine implements `Handler.Stateful.run` of the lens's stateful handler on `program`.
+* `PFunctor.DynSystem.DynComputation.resolvesInUnder_wrapState`: if every allowed inner answer pulls
+  back to an allowed outer answer, the product machine resolves within the rounds of `M`.
 -/
 
 @[expose] public section
@@ -135,5 +137,29 @@ theorem Implements.wrapState_run {M : DynComputation.{u} p α β} {program : α 
     FreeM.toResumption (L.toStateful.run (program input.1) input.2)
   rw [← StatefulLens.mapFreeM_eq_run]
   exact h.wrapState L input
+
+/-! ## Resolution -/
+
+/-- Running against a stateful lens transfers relation-restricted resolution along the lens
+contract: every allowed inner answer pulls back to an allowed outer answer. -/
+theorem resolvesInUnder_wrapState (M : DynComputation.{u} p α β) (L : StatefulLens p r σ)
+    {allowsP : ∀ position, p.B position → Prop} {allowsR : ∀ position, r.B position → Prop}
+    (contract : ∀ position state answer, allowsR (L.pos (position, state)) answer →
+      allowsP position (L.answer (position, state) answer))
+    (k : ℕ) (state : M.State × σ) (h : M.ResolvesInUnder allowsP k state.1) :
+    (M.wrapState L).ResolvesInUnder allowsR k state := by
+  induction k generalizing state with
+  | zero =>
+      obtain ⟨value, hview⟩ := (M.resolvesInUnder_zero allowsP state.1).mp h
+      exact (M.wrapState L).resolvesInUnder_return allowsR 0 state _
+        (view_wrapState_of_return M L hview)
+  | succ k ih =>
+      rcases hview : M.view state.1 with value | ⟨position, next⟩
+      · exact (M.wrapState L).resolvesInUnder_return allowsR _ state _
+          (view_wrapState_of_return M L hview)
+      · rw [M.resolvesInUnder_query_succ_iff allowsP k _ position next hview] at h
+        rw [(M.wrapState L).resolvesInUnder_query_succ_iff allowsR k state _ _
+          (view_wrapState_of_query M L hview)]
+        exact fun answer hallowed ↦ ih _ (h _ (contract _ _ _ hallowed))
 
 end PFunctor.DynSystem.DynComputation

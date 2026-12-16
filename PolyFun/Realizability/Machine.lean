@@ -6,6 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
+public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
 
 /-!
 # First-order step maps of a returning dynamical computation
@@ -32,7 +33,7 @@ in `PolyFun/PFunctor/Dynamical/DynComputation/Iterate.lean`, which `result?_eq_s
 relates to `head`. `stepD` is `DynComputation.stutterStep` in `Id` when the state and the
 directions share a universe (`stepD_eq_stutterStep`). These accessors are
 useful for execution and for clients of a total transition, but they are not the compositional
-resource boundary. A quantitative realization should cost `head` and the partial
+resource boundary. A bound on the work of a run should charge `head` and the partial
 `update?` directly. Junk inputs and already-returned states then cannot acquire a
 conventional total-step cost.
 
@@ -61,6 +62,8 @@ conventional total-step cost.
   `PFunctor.DynSystem.DynComputation.update?_sumElim_inl`,
   `PFunctor.DynSystem.DynComputation.update?_sumElim_inr`: retaining the input and case analysis
   on the input step the machine that runs and keep the rest of the state.
+* `PFunctor.DynSystem.DynComputation.update?_wrapState`: the partial transition of a computation run
+  against a stateful lens pulls the answer back through the lens and updates both states.
 * `PFunctor.DynSystem.DynComputation.ofStep_step_eq_of_flat_eq`: a step function is
   determined by the `head` and `update?` it induces.
 
@@ -236,7 +239,7 @@ theorem update?_eq_of_view_eq_map [DecidableEq p.A] {δ : Type w}
 returned state leaves the state unchanged.
 
 It is derived from `update?`, so the two never disagree about which answers are
-steps. Quantitative and compositional clients should nevertheless charge
+steps. A bound on the work of a run should nevertheless charge
 `update?`: the `getD` convention deliberately erases whether a tagged answer was
 an enabled transition. -/
 def updateFlat [DecidableEq p.A] (M : DynComputation.{u} p α β)
@@ -618,6 +621,49 @@ variable {γ : Type uγ}
   update?_eq_of_view_eq_map (view_sumElim_inr M₁ M₂ state) index
 
 end SumElim
+
+/-! ## The step maps of running against a stateful lens -/
+
+section WrapState
+
+variable {p r : PFunctor.{u, u}} {α β σ : Type u}
+
+/-- The product readout returns with the handler state, or exposes the lens image of `M`'s
+query. -/
+theorem head_wrapState (M : DynComputation.{u} p α β) (L : StatefulLens p r σ)
+    (state : M.State × σ) :
+    (M.wrapState L).head state = Sum.elim (fun value ↦ Sum.inl (value, state.2))
+      (fun position ↦ Sum.inr (L.pos (position, state.2))) (M.head state.1) := by
+  rw [head_eq_sumMap_view, head_eq_sumMap_view]
+  rcases hview : M.view state.1 with value | ⟨position, next⟩
+  · rw [view_wrapState_of_return M L hview]; rfl
+  · rw [view_wrapState_of_query M L hview]; rfl
+
+/-- The product transition pulls an inner answer back through the lens, then steps `M`. -/
+theorem update?_wrapState [DecidableEq p.A] [DecidableEq r.A] (M : DynComputation.{u} p α β)
+    (L : StatefulLens p r σ) (state : M.State × σ) (index : r.Idx) :
+    (M.wrapState L).update? (state, index) =
+      (L.pullHead β ((M.head state.1, state.2), index)).bind fun pulled ↦
+        (M.update? (state.1, pulled.1)).map fun next ↦ (next, pulled.2) := by
+  obtain ⟨iposition, idirection⟩ := index
+  rcases hview : M.view state.1 with value | ⟨position, next⟩
+  · rw [update?_of_view_return (M.wrapState L) (view_wrapState_of_return M L hview),
+      head_eq_inl_of_view M hview]
+    rfl
+  · have hcomp := view_wrapState_of_query M L hview
+    rw [head_eq_inr_of_view M hview]
+    by_cases h : iposition = L.pos (position, state.2)
+    · subst h
+      rw [update?_of_view_query (M.wrapState L) hcomp idirection]
+      change _ = Option.bind (dite _ _ _) _
+      rw [dite_eq_left rfl, Option.bind_some, update?_of_view_query M hview]
+      rfl
+    · rw [update?_of_view_query_of_ne (M.wrapState L) hcomp h]
+      change none = Option.bind (dite _ _ _) _
+      rw [dite_eq_right h]
+      rfl
+
+end WrapState
 
 /-! ## Faithfulness of the flat presentation
 
