@@ -140,7 +140,7 @@ accumulator to the elements consumed so far. -/
 theorem sumList_spec (xs : List Nat) : ⦃ True ⦄ sumList xs ⦃ fun r => r = xs.sum ⦄ := by
   vcgen [sumList] invariants
     · fun pref _ s => s = pref.sum
-  all_goals simp_all
+  all_goals grind
 
 /-- The loop rule for the "always" judgment, stated without any triple. -/
 example (xs : List Nat) : AllOutputs (fun r => r = xs.sum) (sumList xs) := by

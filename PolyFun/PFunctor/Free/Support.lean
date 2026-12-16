@@ -84,7 +84,7 @@ theorem canReturn_liftBind_iff {op : P.A} {r : P.B op → FreeM P α} {a : α} :
 def attachSupp : (x : FreeM P α) → FreeM P {a : α // FreeM.CanReturn x a}
   | .pure a => .pure ⟨a, .pure a⟩
   | .liftBind op r => .liftBind op fun b =>
-      FreeM.map (fun z => ⟨z.1, .liftBind b z.2⟩) (attachSupp (r b))
+      FreeM.map (fun z => ⟨z.val, .liftBind b z.property⟩) (attachSupp (r b))
 
 /-- The `MonadAttach` structure of `FreeM P`: `CanReturn` is the return predicate and
 `attachSupp` the attachment. -/
@@ -97,7 +97,7 @@ satisfies the refinement. -/
 theorem canReturn_map_val_imp {Q : α → Prop} (x : FreeM P {a : α // Q a}) {b : α} :
     FreeM.CanReturn (Subtype.val <$> x) b → Q b := by
   induction x with
-  | pure a => intro h; cases h; exact a.2
+  | pure a => intro h; cases h; exact a.property
   | lift_bind op r ih =>
       intro h
       change FreeM.CanReturn (FreeM.liftBind op fun c => Subtype.val <$> r c) b at h

@@ -9,7 +9,7 @@ module
 public import PolyFun.PFunctor.Chart.Basic
 public import PolyFun.PFunctor.Equiv.Basic
 public import PolyFun.PFunctor.Lens.Basic
-public import Batteries.Tactic.Lint
+public import Batteries.Linter
 
 /-!
 # Typed interfaces and directed boundaries

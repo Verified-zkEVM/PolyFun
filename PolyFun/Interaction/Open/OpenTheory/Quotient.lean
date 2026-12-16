@@ -107,7 +107,7 @@ theorem quotient_plug_cls {Δ : PortBoundary} (W : T.Obj Δ) (K : T.Obj (PortBou
 @[elab_as_elim]
 theorem quotient_ind {Δ : PortBoundary} {p : (T.quotient E).Obj Δ → Prop}
     (h : ∀ W, p (E.cls W)) (q : (T.quotient E).Obj Δ) : p q :=
-  Quotient.ind' h q
+  Quotient.ind h q
 
 end Congruence
 
@@ -299,44 +299,44 @@ theorem quotient_idWire [HasIdWire T] (Γ : PortBoundary) :
 
 /-- Naturality laws modulo `E` make the quotient lawful. -/
 instance [IsLawfulMod E] : IsLawful (T.quotient E) where
-  map_id W := Quotient.inductionOn' W fun W => Quotient.sound' (IsLawfulMod.map_id (E := E) W)
+  map_id W := Quotient.inductionOn W fun W => Quotient.sound' (IsLawfulMod.map_id (E := E) W)
   map_comp g f W :=
-    Quotient.inductionOn' W fun W => Quotient.sound' (IsLawfulMod.map_comp (E := E) g f W)
+    Quotient.inductionOn W fun W => Quotient.sound' (IsLawfulMod.map_comp (E := E) g f W)
   map_par f₁ f₂ W₁ W₂ :=
-    Quotient.inductionOn₂' W₁ W₂ fun W₁ W₂ =>
+    Quotient.inductionOn₂ W₁ W₂ fun W₁ W₂ =>
       Quotient.sound' (IsLawfulMod.map_par (E := E) f₁ f₂ W₁ W₂)
   map_wire f₁ f₂ W₁ W₂ :=
-    Quotient.inductionOn₂' W₁ W₂ fun W₁ W₂ =>
+    Quotient.inductionOn₂ W₁ W₂ fun W₁ W₂ =>
       Quotient.sound' (IsLawfulMod.map_wire (E := E) f₁ f₂ W₁ W₂)
   map_plug f W K :=
-    Quotient.inductionOn₂' W K fun W K => Quotient.sound' (IsLawfulMod.map_plug (E := E) f W K)
+    Quotient.inductionOn₂ W K fun W K => Quotient.sound' (IsLawfulMod.map_plug (E := E) f W K)
 
 /-- Monoidal laws modulo `E` make the quotient monoidal. -/
 instance [HasUnit T] [IsMonoidalMod E] : IsMonoidal (T.quotient E) where
   toIsLawful := inferInstance
   toHasUnit := inferInstance
   par_assoc W₁ W₂ W₃ :=
-    Quotient.inductionOn₃' W₁ W₂ W₃ fun W₁ W₂ W₃ =>
+    Quotient.inductionOn₃ W₁ W₂ W₃ fun W₁ W₂ W₃ =>
       Quotient.sound' (IsMonoidalMod.par_assoc (E := E) W₁ W₂ W₃)
   par_comm W₁ W₂ :=
-    Quotient.inductionOn₂' W₁ W₂ fun W₁ W₂ =>
+    Quotient.inductionOn₂ W₁ W₂ fun W₁ W₂ =>
       Quotient.sound' (IsMonoidalMod.par_comm (E := E) W₁ W₂)
   par_leftUnit W :=
-    Quotient.inductionOn' W fun W => Quotient.sound' (IsMonoidalMod.par_leftUnit (E := E) W)
+    Quotient.inductionOn W fun W => Quotient.sound' (IsMonoidalMod.par_leftUnit (E := E) W)
   par_rightUnit W :=
-    Quotient.inductionOn' W fun W => Quotient.sound' (IsMonoidalMod.par_rightUnit (E := E) W)
+    Quotient.inductionOn W fun W => Quotient.sound' (IsMonoidalMod.par_rightUnit (E := E) W)
 
 /-- Wiring laws modulo `E` make the quotient traced. -/
 instance [HasUnit T] [IsTracedMod E] : IsTraced (T.quotient E) where
   toIsMonoidal := inferInstance
   wire_assoc W₁ W₂ W₃ :=
-    Quotient.inductionOn₃' W₁ W₂ W₃ fun W₁ W₂ W₃ =>
+    Quotient.inductionOn₃ W₁ W₂ W₃ fun W₁ W₂ W₃ =>
       Quotient.sound' (IsTracedMod.wire_assoc (E := E) W₁ W₂ W₃)
   wire_par_superpose W₁ W₂ W₃ :=
-    Quotient.inductionOn₃' W₁ W₂ W₃ fun W₁ W₂ W₃ =>
+    Quotient.inductionOn₃ W₁ W₂ W₃ fun W₁ W₂ W₃ =>
       Quotient.sound' (IsTracedMod.wire_par_superpose (E := E) W₁ W₂ W₃)
   wire_comm W₁ W₂ :=
-    Quotient.inductionOn₂' W₁ W₂ fun W₁ W₂ =>
+    Quotient.inductionOn₂ W₁ W₂ fun W₁ W₂ =>
       Quotient.sound' (IsTracedMod.wire_comm (E := E) W₁ W₂)
 
 /-- Compact closed laws modulo `E` make the quotient compact closed. -/
@@ -344,10 +344,10 @@ instance [HasUnit T] [HasIdWire T] [IsCompactClosedMod E] : IsCompactClosed (T.q
   toIsTraced := inferInstance
   toHasIdWire := inferInstance
   wire_idWire Γ _ W₂ :=
-    Quotient.inductionOn' W₂ fun W₂ =>
+    Quotient.inductionOn W₂ fun W₂ =>
       Quotient.sound' (IsCompactClosedMod.wire_idWire (E := E) Γ W₂)
   wire_idWire_right Γ _ W₁ :=
-    Quotient.inductionOn' W₁ fun W₁ =>
+    Quotient.inductionOn W₁ fun W₁ =>
       Quotient.sound' (IsCompactClosedMod.wire_idWire_right (E := E) Γ W₁)
   unit_eq := Quotient.sound' (IsCompactClosedMod.unit_eq (E := E))
 
@@ -356,32 +356,32 @@ instance [HasUnit T] [HasIdWire T] [HasPlugWireFactorMod E] :
     HasPlugWireFactor (T.quotient E) where
   toIsCompactClosed := inferInstance
   plug_eq_wire W K :=
-    Quotient.inductionOn₂' W K fun W K =>
+    Quotient.inductionOn₂ W K fun W K =>
       Quotient.sound' (HasPlugWireFactorMod.plug_eq_wire (E := E) W K)
   plug_par_left W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugWireFactorMod.plug_par_left (E := E) W₁ W₂ K)
   plug_wire_left W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugWireFactorMod.plug_wire_left (E := E) W₁ W₂ K)
 
 /-- Plug factorization modulo `E` gives `HasPlugFactorization` on the quotient. -/
 instance [HasPlugFactorizationMod E] : HasPlugFactorization (T.quotient E) where
   toIsLawful := inferInstance
   plug_comm W K :=
-    Quotient.inductionOn₂' W K fun W K =>
+    Quotient.inductionOn₂ W K fun W K =>
       Quotient.sound' (HasPlugFactorizationMod.plug_comm (E := E) W K)
   close_par_left W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugFactorizationMod.close_par_left (E := E) W₁ W₂ K)
   close_par_right W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugFactorizationMod.close_par_right (E := E) W₁ W₂ K)
   close_wire_left W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugFactorizationMod.close_wire_left (E := E) W₁ W₂ K)
   close_wire_right W₁ W₂ K :=
-    Quotient.inductionOn₃' W₁ W₂ K fun W₁ W₂ K =>
+    Quotient.inductionOn₃ W₁ W₂ K fun W₁ W₂ K =>
       Quotient.sound' (HasPlugFactorizationMod.close_wire_right (E := E) W₁ W₂ K)
 
 end Lift

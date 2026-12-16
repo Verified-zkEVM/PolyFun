@@ -343,7 +343,7 @@ theorem theory_wire {Atom : PortBoundary → Type u} {Δ₁ Γ Δ₂ : PortBound
 theorem theory_plug {Atom : PortBoundary → Type u} {Δ : PortBoundary}
     (e : (theory Atom).Obj Δ) (k : (theory Atom).Obj (PortBoundary.swap Δ)) :
     (theory Atom).plug e k = Expr.plug e k :=
-  Quotient.inductionOn₂' e k fun _ _ => rfl
+  Quotient.inductionOn₂ e k fun _ _ => rfl
 
 @[simp]
 theorem theory_unit {Atom : PortBoundary → Type u} :

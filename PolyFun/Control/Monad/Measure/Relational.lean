@@ -139,7 +139,7 @@ theorem le_eRelWP_of_isCoupling {m₁ : Type u → Type w₁} {m₂ : Type v →
     (c : Measure.Coupling (evalDist mx) (evalDist my)) :
     (∫⁻ z, g z.1 z.2 ∂c.joint) ≤ eRelWP mx my g :=
   le_iSup (fun c' : Measure.Coupling (evalDist mx) (evalDist my) ↦
-    ∫⁻ z, g z.1 z.2 ∂c'.1) c
+    ∫⁻ z, g z.1 z.2 ∂c'.joint) c
 
 /-- The Dirac coupling gives the expected lower bound for two pure computations. -/
 theorem le_eRelWP_pure_pure

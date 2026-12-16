@@ -146,7 +146,7 @@ def all (P : PFunctor.{uA, uB}) : Display.{uA, uB, 0, 0} P :=
 
 /-- A set of `k a` marked directions at each position `a`. -/
 def subsetsOfCard (k : P.A → ℕ) : Display.{uA, uB, uB, 0} P :=
-  ofMarks (fun a => {s : Finset (P.B a) // s.card = k a}) fun _ s b => b ∈ s.1
+  ofMarks (fun a => {s : Finset (P.B a) // s.card = k a}) fun _ s b => b ∈ s.val
 
 /-- A finite list of directions. Each index of the list is a mark, so a direction that occurs
 twice carries two marks. -/
@@ -179,7 +179,7 @@ theorem containsMarked_all_iff (a : P.A) (G : Set (P.B a)) :
 size. -/
 theorem containsMarked_subsetsOfCard_iff (k : P.A → ℕ) (a : P.A) (G : Set (P.B a)) :
     (subsetsOfCard k).ContainsMarked a G ↔ ∃ s : Finset (P.B a), s.card = k a ∧ ↑s ⊆ G :=
-  ⟨fun ⟨c, hc⟩ => ⟨c.1, c.2, fun b hb => hc b ⟨⟨hb⟩⟩⟩,
+  ⟨fun ⟨c, hc⟩ => ⟨c.val, c.property, fun b hb => hc b ⟨⟨hb⟩⟩⟩,
     fun ⟨s, hs, hsG⟩ => ⟨⟨s, hs⟩, fun _ ⟨⟨hb⟩⟩ => hsG hb⟩⟩
 
 /-! ## One mark and the derivative -/
@@ -196,7 +196,7 @@ theorem unmarkedSingleEquiv_equivA (P : PFunctor.{uA, uB}) (x : (unmarked (singl
 
 /-- On directions, the equivalence keeps the direction of `P`. -/
 theorem coe_unmarkedSingleEquiv_equivB (P : PFunctor.{uA, uB}) (x : (unmarked (single P)).A)
-    (b : (unmarked (single P)).B x) : ((unmarkedSingleEquiv P).equivB x b).1 = b.1 :=
+    (b : (unmarked (single P)).B x) : ((unmarkedSingleEquiv P).equivB x b).val = b.val :=
   rfl
 
 /-- A layer with one marked direction is the value at the mark together with a one-hole
@@ -268,7 +268,7 @@ theorem unmarkedAndThenEquiv_equivA (S : Display.{uA, uB, uC, uD} P)
 theorem coe_coe_unmarkedAndThenEquiv_equivB (S : Display.{uA, uB, uC, uD} P)
     (T : Display.{max uA uC, uB, uC', uD'} (unmarked S)) (x : (unmarked (andThen S T)).A)
     (b : (unmarked (andThen S T)).B x) :
-    (((unmarkedAndThenEquiv S T).equivB x b).1).1 = b.1 :=
+    (((unmarkedAndThenEquiv S T).equivB x b).val).val = b.val :=
   rfl
 
 /-- Two ordered marks on different directions: one mark, then one among the rest. -/
@@ -292,7 +292,7 @@ theorem unmarkedTwoOrderedEquiv_equivA (P : PFunctor.{uA, uB}) (a : P.A) (first 
 /-- On directions, the equivalence keeps the direction of `P`. -/
 theorem coe_coe_unmarkedTwoOrderedEquiv_equivB (P : PFunctor.{uA, uB})
     (x : (unmarked (twoOrdered P)).A) (b : (unmarked (twoOrdered P)).B x) :
-    (((unmarkedTwoOrderedEquiv P).equivB x b).1).1 = b.1 :=
+    (((unmarkedTwoOrderedEquiv P).equivB x b).val).val = b.val :=
   rfl
 
 end Display

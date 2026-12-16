@@ -281,8 +281,8 @@ def TauFreeLayer (observed : (ITree.ViewPoly p β).Obj (_root_.ITree p β)) : Pr
 /-- Package a tau-free tree's observation with its one-layer invariant. -/
 def tauFreeHead (state : {tree : _root_.ITree p β // ITree.TauFree tree}) :
     Σ' observed : (ITree.ViewPoly p β).Obj (_root_.ITree p β), TauFreeLayer observed :=
-  ⟨ITree.shape' state.1, by
-    simpa [TauFreeLayer, ITree.TauFreeF] using state.2.unfold⟩
+  ⟨ITree.shape' state.val, by
+    simpa [TauFreeLayer, ITree.TauFreeF] using state.property.unfold⟩
 
 /-- Decode a proof-carrying tau-free observation into a resumption layer. -/
 def ofTauFreeHead
@@ -310,7 +310,7 @@ def ofTauFreeITree (state : {tree : _root_.ITree p β // ITree.TauFree tree}) : 
 theorem ofTauFreeStep_of_shape'_pure
     (state : {tree : _root_.ITree p β // ITree.TauFree tree}) (value : β)
     (next : PEmpty → _root_.ITree p β)
-    (hshape : ITree.shape' state.1 = .mk (.pure value) next) :
+    (hshape : ITree.shape' state.val = .mk (.pure value) next) :
     ofTauFreeStep state = Sum.inl value := by
   have hhead : tauFreeHead state =
       (⟨(.mk (.pure value) next), trivial⟩ :
@@ -322,12 +322,12 @@ theorem ofTauFreeStep_of_shape'_pure
 theorem ofTauFreeStep_of_shape'_query
     (state : {tree : _root_.ITree p β // ITree.TauFree tree}) (position : p.A)
     (next : p.B position → _root_.ITree p β)
-    (hshape : ITree.shape' state.1 = .mk (.query position) next) :
+    (hshape : ITree.shape' state.val = .mk (.query position) next) :
     ofTauFreeStep state = Sum.inr ⟨position, fun direction =>
-      ⟨next direction, state.2.of_shape'_query hshape direction⟩⟩ := by
+      ⟨next direction, state.property.of_shape'_query hshape direction⟩⟩ := by
   have hhead : tauFreeHead state =
       (⟨(.mk (.query position) next),
-        fun direction => state.2.of_shape'_query hshape direction⟩ :
+        fun direction => state.property.of_shape'_query hshape direction⟩ :
         Σ' observed : (ITree.ViewPoly p β).Obj (_root_.ITree p β), TauFreeLayer observed) :=
     PSigma.mk.inj_iff.mpr ⟨hshape, proof_irrel_heq _ _⟩
   rw [ofTauFreeStep, hhead]
@@ -342,13 +342,13 @@ theorem ofTauFreeStep_of_shape'_query
 /-- Converting a tau-free tree to a resumption and back recovers the original tree. -/
 theorem toITree_ofTauFreeITree
     (state : {tree : _root_.ITree p β // ITree.TauFree tree}) :
-    toITree (ofTauFreeITree state) = state.1 := by
+    toITree (ofTauFreeITree state) = state.val := by
   refine ITree.bisim
     (fun left right : _root_.ITree p β => ∃ current,
-      left = toITree (ofTauFreeITree current) ∧ right = current.1)
+      left = toITree (ofTauFreeITree current) ∧ right = current.val)
     ?_ _ _ ⟨state, rfl, rfl⟩
   rintro left right ⟨current, rfl, rfl⟩
-  rcases hshape : ITree.shape' current.1 with ⟨shape, next⟩
+  rcases hshape : ITree.shape' current.val with ⟨shape, next⟩
   cases shape with
   | pure value =>
       refine ⟨.pure value, PEmpty.elim, next, ?_, rfl, fun direction => ?_⟩
@@ -358,10 +358,10 @@ theorem toITree_ofTauFreeITree
       · exact PEmpty.elim direction
   | step =>
       exfalso
-      exact current.2.not_of_shape'_step hshape
+      exact current.property.not_of_shape'_step hshape
   | query position =>
       have hchildren : ∀ direction, ITree.TauFree (next direction) :=
-        current.2.of_shape'_query hshape
+        current.property.of_shape'_query hshape
       refine ⟨.query position,
         fun direction => toITree
           (ofTauFreeITree ⟨next direction, hchildren direction⟩),

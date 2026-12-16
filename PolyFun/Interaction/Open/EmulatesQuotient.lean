@@ -104,9 +104,9 @@ def descend (Obs : Observation T) (hInv : ∀ {c₁ c₂ : T.Closed}, E.rel c₁
     propext ⟨fun h => Obs.equiv.trans (Obs.equiv.symm (hInv ha)) (Obs.equiv.trans h (hInv hb)),
       fun h => Obs.equiv.trans (hInv ha) (Obs.equiv.trans h (Obs.equiv.symm (hInv hb)))⟩
   equiv :=
-    ⟨fun q => Quotient.inductionOn' q fun c => Obs.equiv.refl c,
-      fun {q₁ q₂} => Quotient.inductionOn₂' q₁ q₂ fun _ _ h => Obs.equiv.symm h,
-      fun {q₁ q₂ q₃} => Quotient.inductionOn₃' q₁ q₂ q₃ fun _ _ _ h h' => Obs.equiv.trans h h'⟩
+    ⟨fun q => Quotient.inductionOn q fun c => Obs.equiv.refl c,
+      fun {q₁ q₂} => Quotient.inductionOn₂ q₁ q₂ fun _ _ h => Obs.equiv.symm h,
+      fun {q₁ q₂ q₃} => Quotient.inductionOn₃ q₁ q₂ q₃ fun _ _ _ h h' => Obs.equiv.trans h h'⟩
 
 @[simp]
 theorem descend_rel_cls (Obs : Observation T)
@@ -157,7 +157,7 @@ theorem Emulates.quotient_iff {Δ : PortBoundary} {real ideal : T.Obj Δ}
   · intro h
     exact ⟨fun K => h.compare (E.cls K)⟩
   · intro h
-    exact ⟨fun K => Quotient.inductionOn' K fun K => h.compare K⟩
+    exact ⟨fun K => Quotient.inductionOn K fun K => h.compare K⟩
 
 /-- Emulation at the congruence itself: no closing context separates `real`
 from `ideal` up to `E`. -/

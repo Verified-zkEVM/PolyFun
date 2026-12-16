@@ -53,7 +53,7 @@ example : Resumption.WellFounded (FreeM.toResumption finite) :=
   FreeM.wellFounded_toResumption finite
 
 example :
-    (FreeM.equivWellFoundedResumption finite).1 =
+    (FreeM.equivWellFoundedResumption finite).val =
       FreeM.toResumption finite := by
   simp
 

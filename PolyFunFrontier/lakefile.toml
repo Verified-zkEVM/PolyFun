@@ -30,7 +30,7 @@ name = "cslib-frontier"
 git = "https://github.com/cslib-community/cslib-frontier"
 rev = "860fbef20696ee6d4758e9ef62c2228e3ffcb19f"
 
-# Declared last, so these pins win over PolyFun's `v4.36.0` tags: Lake resolves the root's
+# Declared last, so these pins win over PolyFun's `v4.37.0` tags: Lake resolves the root's
 # requirements first, in reverse declaration order.
 [[require]]
 name = "cslib"

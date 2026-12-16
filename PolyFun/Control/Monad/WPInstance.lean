@@ -13,9 +13,9 @@ public import Std.WP
 Core's `WP` stores an interpretation as a predicate transformer for each program. `WP.ofApply`
 builds an interpretation from the function computing each weakest precondition and the proof that
 it is monotone, in the shape of core's `PredTrans.apply_mono`. It is the one place where PolyFun
-constructs a predicate transformer, and `WP.ofApply_wp` is the only lemma that reads one by
-unfolding it. Each interpretation built on it states its own value lemma through `WP.ofApply_wp`,
-and proofs about the interpretation rewrite with that value lemma.
+constructs a predicate transformer, and `WP.ofApply_wp` is the lemma that reads one back. Each
+interpretation built on it states its own value lemma through `WP.ofApply_wp`, and proofs about the
+interpretation rewrite with that value lemma.
 
 Core's `WPMonad` states its soundness laws as structure fields. PolyFun cites them through the
 lemmas `WPMonad.le_wp_pure`, `WPMonad.wp_wp_le_wp_bind`, and `WPMonad.wp_le_wp_map`.
@@ -51,9 +51,8 @@ namespace rather than core's `Std.WP`. A change in how core builds a predicate t
 states the soundness laws then changes the proofs in this file and leaves their statements, and
 the interpretations built on them, as they are.
 
-The body of `WP.ofApply` is exposed, so an importing module can still unfold an interpretation
-built on it to its value. Proofs in PolyFun rewrite with the value lemmas instead, which keeps them
-independent of how core represents a predicate transformer.
+Core keeps the function inside a `PredTrans` opaque, so no weakest precondition unfolds to its value.
+The value lemmas are the way to compute one.
 -/
 
 public section
@@ -130,8 +129,7 @@ def ofApply (apply : Prog → (Value → Pred) → EPred → Pred)
     (apply_mono : ∀ (x : Prog) {post post' : Value → Pred} {epost epost' : EPred},
       post ⊑ post' → epost ⊑ epost' → apply x post epost ⊑ apply x post' epost') :
     Std.WP.WP Prog Value Pred EPred where
-  trans x := ⟨apply x⟩
-  trans_monotone x _ _ _ _ hepost hpost := apply_mono x hpost hepost
+  trans x := PredTrans.mk (apply x) (apply_mono x)
 
 /-- The weakest precondition of `WP.ofApply apply apply_mono` is `apply`. Not `@[simp]`: each
 interpretation built on `WP.ofApply` states its own value lemma through this one. -/
@@ -140,7 +138,7 @@ theorem ofApply_wp (apply : Prog → (Value → Pred) → EPred → Pred)
       post ⊑ post' → epost ⊑ epost' → apply x post epost ⊑ apply x post' epost')
     (x : Prog) (post : Value → Pred) (epost : EPred) :
     (ofApply apply apply_mono).wp x post epost = apply x post epost :=
-  (rfl)
+  congrFun (congrFun PredTrans.apply_mk post) epost
 
 /-- Interpretations built from functions with the same values are equal. -/
 theorem ofApply_congr {apply apply' : Prog → (Value → Pred) → EPred → Pred}

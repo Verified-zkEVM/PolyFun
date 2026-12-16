@@ -58,7 +58,6 @@ example : ExactWPMonad (FreeM Coin) (ℕ → Prop) EStack⟨⟩ := inferInstance
 /- The call in the true branch returns a concrete `Bool` in tail position. -/
 example : ⦃ fun s => s = 0 ⦄ flips ⦃ fun _ s => s ≤ 3 ⦄ := by
   vcgen [flips]
-  all_goals simp_all
 
 end BudgetReading
 
