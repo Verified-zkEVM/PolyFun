@@ -445,8 +445,13 @@ is a context together with a program. Plugging compares each answer with the ans
 two equivalences, `Context.toSpine` and `Cursor.Spine.cast` are used through their equations:
 the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
 
-`Cursor.plug` is another operation. It extends a path of the residual to a path of the
-program.
+`Cursor.plug` extends a path of the residual to a path of the program. A path
+visits a cursor exactly when its event log begins with the cursor's trace
+(`Cursor.exists_plug_iff`). In a fixed program that trace determines the cursor
+(`Cursor.trace_injective`). Use `Path.exists_forked_of_trace_prefix` to recover
+a shared cursor and two continuations from a common log prefix. A prefix can
+end at a leaf. When another event follows, `Cursor.head?_eq_of_trace_plug`
+identifies the request without assuming that the answers differ.
 
 A context reads as a function on values. `Context.wpFold Φ ctx post` is the value at the root as
 a function of the value at the hole, for the fold of a specification `Φ`, and the fold of a
