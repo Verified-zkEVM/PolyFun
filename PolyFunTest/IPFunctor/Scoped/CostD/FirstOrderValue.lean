@@ -35,17 +35,11 @@ open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor PFunctor.StepC
 open PFunctor.PolyRunClosureTest (polySize)
 
 /-- Words, with reversal as the one primitive. -/
-abbrev words : Ground.{0} where
-  G := Unit
-  den _ := List Bool
-  Prim _ _ := Unit
-  apply _ x := x.reverse
+abbrev words : Ground.{0} :=
+  Ground.ofBase Unit (fun _ => List Bool) (fun _ _ => Unit) fun _ x => x.reverse
 
 /-- One call, from words to words. -/
-abbrev oneCall : Effect words where
-  E := Unit
-  dom _ := ()
-  cod _ := ()
+abbrev oneCall : Effect words := Effect.ofBase Unit (fun _ => ()) (fun _ => ())
 
 /-- The context of a counter and a word. -/
 abbrev ctx : List (Ty words.G) := [.nat, .base ()]
@@ -61,7 +55,7 @@ def pairTerm : Tm oneCall ctx pairTy :=
 
 /-- `query () (reverse x)`. -/
 def queryTerm : Tm oneCall ctx (.base ()) :=
-  Tm.query () (Tm.prim () (Tm.var (.succ .zero)))
+  Tm.query () (Tm.prim (a := .base ()) () (Tm.var (.succ .zero)))
 
 /-! ## The first-order fragment -/
 

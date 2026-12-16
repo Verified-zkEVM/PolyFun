@@ -86,11 +86,10 @@ import PolyFun.PFunctor.Free.Basic
 import PolyFun.PFunctor.Handler
 ```
 
-`import PolyFun` makes the entire generic library available. The optional
-`import ComplexityBackends` exposes the concrete complexity backends. Tutorials
+`import PolyFun` makes the entire generic library available. Tutorials
 use `import Examples.Tutorials.Requests`; their Lake target is `PolyFunExamples`.
 These are distinct targets in one package, so depending on PolyFun does not
-require building the optional examples or backends.
+require building the optional examples.
 
 ## Choose your next step
 

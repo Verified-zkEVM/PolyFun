@@ -136,6 +136,15 @@ relates kernel comparison to function factorization for deterministic experiment
   mass functions: `PMF.uniformOfFinset` no longer exists, and `PMF.uniformOfFintype` and the
   `PMF.uniformOfFinset_*` lemmas are deprecated aliases of the measure `Measure.uniformOfFinset`
   and its lemmas.
+- **Independent trials on a finite type**
+  ([`Distributions/SetBernoulli`](../../ToCslib/Probability/Distributions/SetBernoulli.lean)).
+  Each element of a finite type is taken with its own probability, and the subsets are weighted
+  by products. The statements are finite sums over `ℝ≥0∞`. Mathlib's `setBernoulli` is the
+  measure for one probability shared by every element. A subset with a marked element is an
+  element that is taken together with a subset of the others
+  (`Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum`). When every subset outside a family has
+  small weight, the mean weight of the random subset is bounded through the subsets in the family
+  (`ENNReal.sum_mul_le_add_mul_sum_indicator`).
 - **Guessing one coordinate of a product**
   ([`Integral/Marginal`](../../ToCslib/MeasureTheory/Integral/Marginal.lean)).
   Under a finite product of probability measures, a measurable function that ignores coordinate
@@ -191,7 +200,8 @@ relates kernel comparison to function factorization for deterministic experiment
   two are equal for a measurable `post` (`lintegral_measureFold_eq_wpFold`).
   The laws of the integral at one call pass to the fold through the generic laws of
   [`Free/WP`](../../PolyFun/PFunctor/Free/WP.lean). Over discrete answers the fold is additive
-  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_const_mul`). For all
+  and homogeneous in `post` (`wpFold_lintegral_add`, `wpFold_lintegral_finset_sum`,
+  `wpFold_lintegral_const_mul`). For all
   answer measures it is superadditive (`le_wpFold_lintegral_add`), as the lower integral is, and
   commutes with scaling by a finite constant (`wpFold_lintegral_const_mul'`).
   To see why `post` matters even for a pure return, give a bit the measurable sets `∅` and
@@ -203,6 +213,40 @@ relates kernel comparison to function factorization for deterministic experiment
   of a measurable event is the fold of its indicator (`measureFold_apply_eq_wpFold`). For source
   and target interfaces with discrete answers, pulling the integration spec back along a free
   handler uses the measures of its implementations (`OpSpec.lintegral_pullback`).
+- **The expectation through a one-hole context**
+  ([`Free/Measure/Context`](../../PolyFun/PFunctor/Free/Measure/Context.lean)).
+  A one-hole context of a program reads, under `OpSpec.lintegral ν`, as an affine function of
+  the value at its hole (`Context.wpFold_lintegral`). The slope is `Context.reach ν ctx`, the
+  product of the masses of the answers taken along the context, and the constant is the reading
+  with zero at the hole. So the expectation of a program is affine in the expectation of the
+  subprogram at any hole and at any cursor (`wpFold_lintegral_plug`,
+  `Cursor.Spine.wpFold_lintegral_eq`). Two programs that differ only below a hole have
+  expectations that differ by at most the reach of the hole times the expectation there
+  (`wpFold_lintegral_plug_le_add`). The reach is the mass with which the context, run as a
+  program, ends at its hole (`Context.reach_eq_wpFold_withHole`,
+  `Context.measureFold_withHole_singleton_none`), and it is at most one under subprobability
+  answers (`Context.reach_le_one`). The answer spaces have measurable singletons, and nothing
+  else is assumed of them. The statement at one layer is `PFunctor.Obj.lintegral_snd_plug`.
+- **The finder inequality for selected trees**
+  ([`Free/Measure/Selected`](../../PolyFun/PFunctor/Free/Measure/Selected.lean)).
+  A display marks answers, and a selected tree of a program has a subtree below each marked
+  answer ([polynomial functors](pfunctor.md#selected-trees)). Over finite answers with
+  probability measures, let `obs a` bound the measure of every set of answers to `a` that
+  contains no marked set (`Display.ContainsMarked`). The slack of a program, `FreeM.slack obs t`,
+  keeps the factor `1 - obs a` of the least slack below each request. On a program that asks
+  the same requests on every path it is the product of the factors. `OpSpec.finder S ν` is the
+  probability that a finder returns a selected tree. The finder runs once below every answer. It
+  succeeds when the answers below which a run succeeded contain a marked set and an answer drawn
+  from `ν` is one of them. The finder that draws the answer first has the same probability
+  (`OpSpec.finder_apply_eq_sum_mul`). `finder_bound` bounds the weight of a postcondition by
+  `(1 - slack) + slack * p`, with `p` the fold of the finder. Without a selected tree whose leaves
+  satisfy the postcondition the finder never succeeds (`wpFold_finder_eq_zero`), so a
+  postcondition of probability above `1 - slack` has such a tree
+  (`nonempty_selected_of_one_sub_slack_lt`). The family of marks enters only through `obs`. For
+  sets of `k a` answers it is `k a - 1` times the largest measure of one answer
+  (`measure_le_of_not_containsMarked_subsetsOfCard`). With one mark the finder is the integration
+  spec (`OpSpec.finder_single`), and with every answer marked it is the product of the runs
+  (`OpSpec.finder_all`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
@@ -221,6 +265,26 @@ relates kernel comparison to function factorization for deterministic experiment
   the answer measures (`ExpectationWP.algebra_freeM`, `ExpectationWP.algebraULift_freeM`). All of
   these algebras are definitions. `open scoped PFunctor.FreeM.Expectation` installs the algebra of
   `PFunctor.AnswerMeasure`.
+- **Forks at a stopping rule**
+  ([`Free/Measure/Fork`](../../PolyFun/PFunctor/Free/Measure/Fork.lean)).
+  A fork runs a program to a stopping point and then runs what is left twice (`forkUntil`, in
+  [`Free/Cursor/Stopping`](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean)). Under answer
+  measures of total mass at most one, and for every rule, the square of the expectation of `S`
+  is at most the expectation over the fork of the product of `S` at the two outputs
+  (`sq_wpFold_lintegral_le_forkUntil`). Over discrete answers the two runs can be asked to take
+  different answers at the stopping point (`Path.Forked.Diverges`). The square is then at most
+  the expectation over the diverging forks plus `c` times the expectation of `S`, where `c`
+  bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
+  before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
+  this bound over a finite family of rules, for the fork whose rule is chosen from the output of
+  the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
+  (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
+  specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
+  the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
+  fork share the trace of the prefix and continue with two different answers to one request
+  (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
+  exactly when it holds more than `n` calls of it
+  (`Path.head?_residual_cut_atCall_ne_none_iff`).
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
@@ -305,7 +369,15 @@ relates kernel comparison to function factorization for deterministic experiment
   [`Monad/Measure/EvalDistEq`](../../PolyFun/Control/Monad/Measure/EvalDistEq.lean)).
   `prEvent mx` is the mass that `mx : m Prop` puts on `True`, so an event `p` of `mx : m α` has
   probability `prEvent (p <$> mx)`. The measure modules define no event notation, and state the
-  event laws in this form. `prFail mx` is the probability of failure or divergence: the defect of
+  event laws in this form. For a lawful monad with a lawful semantics, the mass of a measurable
+  event is the weakest precondition of its indicator in the expectation reading,
+  `MAlgOrdered.toWPMonad` over `ExpectationWP.algebra m` (`ExpectationWP.evalDist_apply_eq_wp`), and
+  `prEvent mx` is the weakest precondition of the indicator of `{True}`
+  (`ExpectationWP.prEvent_eq_wp`). No `vcgen` rules are registered for that reading. For free
+  programs over discrete answers, `PFunctor.FreeM.Expectation.prEvent_eq_wp` states the same
+  equation in the scoped reading of `PFunctor.FreeM.Expectation`, which `vcgen` steps with the
+  rules of the scope.
+  `prFail mx` is the probability of failure or divergence: the defect of
   the output measure with the outputs erased to `PUnit`, so it needs no measurable structure and is
   defined at every universe. Under lawful semantics it is the defect in every measurable structure
   (`prFail_eq_defect`), and a lossless semantics never fails (`prFail_eq_zero_of_lossless`). A bind

@@ -22,6 +22,8 @@ apply to it:
 * after a call followed by more program, `vcgen` stops at the integral of the call: the remaining
   condition is pinned with `guard_target` on two flips of a fair coin, and the exact `wp` equations
   finish it;
+* an event probability is a `wp` of this reading at the indicator of `{True}`
+  (`Expectation.prEvent_eq_wp`): the exact equations compute it, and `vcgen` steps it;
 * with the pointwise rules `Spec.lift_expectation_iInf` and `Spec.liftBind_expectation_iInf`,
   registered by `open scoped PFunctor.FreeM.Expectation.Pointwise`, `vcgen` descends through every
   call;
@@ -133,6 +135,33 @@ example : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄ := by
     Expectation.wp_lift (P := Coin)]
   rw [lintegral_fair, lintegral_fair, lintegral_fair]
   simp [ind]
+
+/- **An event is a weakest precondition.** `Expectation.prEvent_eq_wp` states the probability that
+both flips come up `true` as a `wp` of the scoped reading, at the indicator of `{True}`, and the
+exact `wp` equations compute it. The equality fails if the lemma takes the indicator of another
+set. -/
+example : prEvent ((fun b => b = true) <$> bothTrue) = 2⁻¹ * 2⁻¹ := by
+  rw [Expectation.prEvent_eq_wp _ Lean.Order.bot]
+  simp only [bothTrue, ExactWPMonad.wp_map, ExactWPMonad.wp_bind, ExactWPMonad.wp_pure,
+    Expectation.wp_lift (P := Coin)]
+  rw [lintegral_fair, lintegral_fair, lintegral_fair]
+  simp
+
+/- `vcgen` steps the rewritten event as it steps the triple above, with the rules of the scope. -/
+example : 2⁻¹ * 2⁻¹ ≤ prEvent ((fun b => b = true) <$> bothTrue) := by
+  rw [Expectation.prEvent_eq_wp _ Lean.Order.bot, ← Lean.Order.rel_eq_le]
+  vcgen [bothTrue]
+  simp only [binderNameHint, Lean.Order.rel_eq_le, ExactWPMonad.wp_bind, ExactWPMonad.wp_pure,
+    Expectation.wp_lift (P := Coin)]
+  rw [lintegral_fair, lintegral_fair, lintegral_fair]
+  simp
+
+/- The statement for every lawful measure semantics, `ExpectationWP.prEvent_eq_wp`, is about the
+interpretation of the expectation algebra. On free programs over discrete answers that is the
+scoped reading (`ExpectationWP.toWPMonad_algebra_freeM`). -/
+example (x : FreeM Coin Prop) : prEvent x = wp x (Set.indicator {True} 1) Lean.Order.bot := by
+  rw [ExpectationWP.prEvent_eq_wp x Lean.Order.bot,
+    ExpectationWP.toWPMonad_algebra_freeM (P := Coin)]
 
 /-- Over discrete answers, the lower-bound triple bounds the event's probability from below. -/
 example (h : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄) : 2⁻¹ * 2⁻¹ ≤ ∫⁻ r, ind r ∂evalDist bothTrue :=

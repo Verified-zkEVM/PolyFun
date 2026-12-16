@@ -67,8 +67,7 @@ The implementation and its cardinality theorem use only Mathlib.
   retain, with Mathlib's bundled-morphism pattern otherwise (`@[simps]` application lemmas, `@[ext]`,
   `coe_injective`); reconsider if `DFunLike` gains a coercion that is not indexed by its domain.
 - **Co-import:** neither PolyFun nor `ToCslib` redeclares a CSLib name, so
-  `import Cslib` elaborates together with `import PolyFun`, `import ToCslib`
-  and `import ComplexityBackends`. The ordinary-import canary
+  `import Cslib` elaborates together with `import PolyFun` and `import ToCslib`. The ordinary-import canary
   [`CslibCoImport.lean`](../../PolyFunTest/ModuleAPI/CslibCoImport.lean)
   imports each owning CSLib module together with the PolyFun and `ToCslib`
   modules that build on it, so a redeclared name fails the test build without
@@ -92,6 +91,12 @@ The implementation and its cardinality theorem use only Mathlib.
   universes, so they stay primary. A `Comonoid.{uA, uB}` presents a category whose objects lie in
   `uA` and arrows in `uB`; `Comon CompCat.{u, v}` requires positions in `max u v`, so a bridge to
   Mathlib's `Comon`/`Mon` covers only that case and does not replace the PolyFun structure.
+  `ToCslib/CategoryTheory/DoubleCategory/Thin.lean` defines thin double categories, with the
+  double category of commutative squares and that of lax squares of relations. The pinned Mathlib
+  has `CommSq`, `Square` and bicategories but no double category; `Functor/TwoSquare.lean`
+  lists the generalization to double categories as future work. The file is a candidate for
+  Mathlib at the same relative path. Remove it at the pin that provides double categories, after
+  restating `Complexity.GradedCat`'s instance against the upstream notion.
 - **Transition systems:** `Control.LTS.toLts` forgets the polynomial witness
   move. Generic relational simulation and finite-trace results use CSLib;
   dependent response witnesses and delay semantics remain explicit in PolyFun.
@@ -115,10 +120,25 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
-- **Complexity:** `ComplexityBackends/` holds machine-relative theory and the
-  adapters that certify PolyFun step maps with it, one subdirectory per
-  backend. Generic PolyFun does not acquire a concrete complexity backend
-  transitively through its umbrella.
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Singleton.lean` stages the lower integral of a
+  function with a value at one point, a candidate for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Add.lean`.
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` stages two bounds on the square of a
+  lower integral, candidates for Mathlib's `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/Probability/Distributions/SetBernoulli.lean`
+  stages finite sums for independent trials with one probability for each element, which
+  `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
+  probability for every element.
+- **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
+  sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
+  product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.
+  `ToCslib/Logic/Equiv/PLiftEq.lean` stages two equivalences for dependent functions on the
+  values equal to a point, which `PolyFun/PFunctor/Display/Selected.lean` uses.
+- **Complexity:** CSLib has no probabilistic machine, so the step class of multi-tape polynomial time
+  and the adequacy theorems are in the nested `PolyFunFrontier` package, over cslib-frontier. A module
+  moves into `PolyFun/` once CSLib has what it uses.
+  `ToCslib/Computability/Machines/Turing/SingleTape/Deterministic.lean` stages the uniqueness of the
+  output of CSLib's single-tape machines.
 - **Module APIs:** ordinary-import consumers should use named equations.
   Downstream `import all` is not a substitute for a missing public API.
 

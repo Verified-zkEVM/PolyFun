@@ -8,6 +8,7 @@ module
 
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.Realizability.PolyRun
+import Mathlib.Tactic.FinCases
 
 /-!
 # First-order values of D
@@ -22,17 +23,25 @@ numbers, pairs and sums, and no value at a function type. `toVal` embeds it at e
 and at a first-order type `toFO` inverts the embedding (`toFO_toVal`, `toVal_toFO`). An environment
 of a context is a tuple, `FOEnv B Γ`: the value of the nearest variable paired with the rest, ending
 in the unit. It is the input of a polynomial run whose continuation reads a result paired with the
-input, as in `Boundary.strongMid`.
+input, as in `Boundary.strongMid`. The data of a first-order arity (`FOTy.den`) is a first-order
+value of its type: `FOVal.ofData` and `FOVal.toData` convert between them, and agree with
+`Val.ofData` and `Val.toData` through `toFO` and `toVal` (`toFO_ofData`, `FOVal.toData_toFO`,
+`Val.toData_toVal`).
 
 A step class represents first-order values from representations of their leaves (`LeafRepr`): the
 ground types, the natural numbers and the unit. `LeafRepr.val` builds the representation of a
 first-order type from products and sums, and `LeafRepr.env` that of a first-order context. Looking
-up a variable is admissible (`LeafRepr.get_mem`).
+up a variable is admissible (`LeafRepr.get_mem`). The data of a first-order arity has the
+structural representation `LeafRepr.data`, from the ground codes, products, sums and the unit, and
+both conversions between it and the representation of first-order values are admissible
+(`LeafRepr.toData_mem`, `LeafRepr.ofData_mem`).
 
 The size of a first-order value is controlled by its largest leaf (`LeafRepr.leafMax`): at a fixed
 type, the size of a value is polynomial in the largest size of a leaf (`LeafRepr.exists_size_le`),
 and the largest leaf is polynomial in the size of the value (`LeafRepr.isPolyBounded_leafMax`), as
-it is in the size of an environment (`LeafRepr.isPolyBounded_leafMaxEnv`).
+it is in the size of an environment (`LeafRepr.isPolyBounded_leafMaxEnv`). The largest leaf of the
+data of an arity is `LeafRepr.leafMaxData`, the largest leaf of the value of that data
+(`LeafRepr.leafMax_ofData`).
 
 ## Main definitions
 
@@ -42,19 +51,31 @@ it is in the size of an environment (`LeafRepr.isPolyBounded_leafMaxEnv`).
 * `IPFunctor.CostD.toVal`, `IPFunctor.CostD.toFO`, `IPFunctor.CostD.toEnv`,
   `IPFunctor.CostD.FOEnv.get`: the conversions and the lookup.
 * `IPFunctor.CostD.counterEnv`: the environment of a counter and one ground input.
+* `IPFunctor.CostD.FOVal.ofData`, `IPFunctor.CostD.FOVal.toData`: the data of a first-order arity
+  as a first-order value, and back.
 * `IPFunctor.CostD.LeafRepr`, `IPFunctor.CostD.LeafRepr.val`, `IPFunctor.CostD.LeafRepr.env`:
   representations of leaves, of first-order types and of first-order contexts.
-* `IPFunctor.CostD.LeafRepr.leafMax`, `IPFunctor.CostD.LeafRepr.leafMaxEnv`: the largest size of
-  a leaf.
+* `IPFunctor.CostD.LeafRepr.data`: the structural representation of the data of a first-order
+  arity.
+* `IPFunctor.CostD.LeafRepr.leafMax`, `IPFunctor.CostD.LeafRepr.leafMaxEnv`,
+  `IPFunctor.CostD.LeafRepr.leafMaxData`: the largest size of a leaf of a value, of an environment
+  and of the data of an arity.
 
 ## Main statements
 
 * `IPFunctor.CostD.Tm.FirstOrder.type_firstOrder`: a first-order term in a first-order context has a
   first-order type.
+* `IPFunctor.CostD.Tm.FirstOrder.rename`: renaming the variables of a first-order term keeps it in
+  the fragment.
 * `IPFunctor.CostD.toFO_toVal`, `IPFunctor.CostD.toVal_toFO`, `IPFunctor.CostD.toEnv_apply`,
   `IPFunctor.CostD.cons_toEnv`: the conversions are inverse, the embedded environment looks a
   variable up in the tuple, and extending it by a value extends the tuple.
+* `IPFunctor.CostD.toFO_ofData`, `IPFunctor.CostD.FOVal.toData_toFO`,
+  `IPFunctor.CostD.Val.toData_toVal`: the conversions of data agree with those of values.
 * `IPFunctor.CostD.LeafRepr.get_mem`: looking up a variable is admissible.
+* `IPFunctor.CostD.LeafRepr.toData_mem`, `IPFunctor.CostD.LeafRepr.ofData_mem`: converting between
+  the representation of data and that of first-order values is admissible.
+* `IPFunctor.CostD.LeafRepr.leafMax_ofData`: the largest leaf of data is that of its value.
 * `IPFunctor.CostD.LeafRepr.exists_size_le`, `IPFunctor.CostD.LeafRepr.isPolyBounded_leafMax`:
   the size of a first-order value and its largest leaf bound each other polynomially.
 * `IPFunctor.CostD.LeafRepr.isPolyBounded_leafMaxEnv`: the largest leaf of a first-order
@@ -87,7 +108,7 @@ inductive Tm.FirstOrder : {Γ : List (Ty B.G)} → {a : Ty B.G} → Tm E Γ a �
       e.FirstOrder → body.FirstOrder → (Tm.seq e body).FirstOrder
   | lit {Γ} (g : B.G) (v : B.den g) : (Tm.lit (E := E) (Γ := Γ) g v).FirstOrder
   | natLit {Γ} (n : ℕ) : (Tm.natLit (E := E) (Γ := Γ) n).FirstOrder
-  | prim {Γ} {g h : B.G} (p : B.Prim g h) {x : Tm E Γ (.base g)} :
+  | prim {Γ} {a b : FOTy B.G} (p : B.Prim a b) {x : Tm E Γ a.toTy} :
       x.FirstOrder → (Tm.prim p x).FirstOrder
   | unit {Γ} : (Tm.unit (E := E) (Γ := Γ)).FirstOrder
   | pair {Γ a b} {x : Tm E Γ a} {y : Tm E Γ b} :
@@ -104,7 +125,7 @@ inductive Tm.FirstOrder : {Γ : List (Ty B.G)} → {a : Ty B.G} → Tm E Γ a �
   | iterLam {Γ c} {n : Tm E Γ .nat} {body : Tm E (c :: Γ) c} {i : Tm E Γ c}
       (hc : c.FirstOrder) :
       n.FirstOrder → body.FirstOrder → i.FirstOrder → (Tm.iter n (Tm.lam body) i).FirstOrder
-  | query {Γ} (e : E.E) {x : Tm E Γ (.base (E.dom e))} :
+  | query {Γ} (e : E.E) {x : Tm E Γ (E.dom e).toTy} :
       x.FirstOrder → (Tm.query e x).FirstOrder
 
 /-- The contexts of D whose types have no function types. -/
@@ -125,7 +146,8 @@ theorem Tm.FirstOrder.type_firstOrder {Γ : List (Ty B.G)} {a : Ty B.G} {t : Tm 
   | var x => exact hΓ.of_scopedVar x
   | letE ha _ _ _ ihb => exact ihb ⟨ha, hΓ⟩
   | seq _ _ _ _ ihb => exact ihb hΓ
-  | lit | natLit | prim | unit | query => trivial
+  | lit | natLit | unit => trivial
+  | prim | query => exact FOTy.firstOrder_toTy _
   | pair _ _ ihx ihy => exact ⟨ihx hΓ, ihy hΓ⟩
   | fst _ ih => exact (ih hΓ).1
   | snd _ ih => exact (ih hΓ).2
@@ -133,6 +155,65 @@ theorem Tm.FirstOrder.type_firstOrder {Γ : List (Ty B.G)} {a : Ty B.G} {t : Tm 
   | inr ha _ ih => exact ⟨ha, ih hΓ⟩
   | case ha _ _ _ _ _ ihl => exact ihl ⟨ha, hΓ⟩
   | iterLam hc => exact hc
+
+section Rename
+
+variable {Γ Δ : List (Ty B.G)} {a b c : Ty B.G} (ρ : Renaming Γ Δ)
+
+private theorem rename_letE (e : Tm E Γ a) (body : Tm E (a :: Γ) b) :
+    (Tm.letE e body).rename ρ = Tm.letE (e.rename ρ) (body.rename (ρ.lift a)) :=
+  congrArg (Term.node (σ := signature E) (.inl (.letE a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_seq (e : Tm E Γ a) (body : Tm E Γ b) :
+    (Tm.seq e body).rename ρ = Tm.seq (e.rename ρ) (body.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.seq a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_pair (x : Tm E Γ a) (y : Tm E Γ b) :
+    (Tm.pair x y).rename ρ = Tm.pair (x.rename ρ) (y.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.pair a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_case (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (b :: Γ) c) :
+    (Tm.case s l r).rename ρ = Tm.case (s.rename ρ) (l.rename (ρ.lift a)) (r.rename (ρ.lift b)) :=
+  congrArg (Term.node (σ := signature E) (.inl (.case a b c)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_iter (n : Tm E Γ .nat) (f : Tm E Γ (.arr c c)) (i : Tm E Γ c) :
+    (Tm.iter n f i).rename ρ = Tm.iter (n.rename ρ) (f.rename ρ) (i.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.iter c)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+end Rename
+
+/-- Renaming the variables of a first-order term keeps it in the fragment. -/
+theorem Tm.FirstOrder.rename {Γ Δ : List (Ty B.G)} {a : Ty B.G} {t : Tm E Γ a}
+    (ht : t.FirstOrder) (ρ : Renaming Γ Δ) : Tm.FirstOrder (t.rename ρ) := by
+  induction ht generalizing Δ with
+  | var x => exact .var _
+  | letE ha _ _ ihe ihb => rw [rename_letE]; exact .letE ha (ihe ρ) (ihb _)
+  | seq ha _ _ ihe ihb => rw [rename_seq]; exact .seq ha (ihe ρ) (ihb ρ)
+  | lit g v =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl (.lit g v)))
+      (funext fun p => p.elim0))).mpr (.lit g v)
+  | natLit n =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl (.natLit n)))
+      (funext fun p => p.elim0))).mpr (.natLit n)
+  | prim p _ ih => exact .prim p (ih ρ)
+  | unit =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl .unit))
+      (funext fun p => p.elim0))).mpr .unit
+  | pair _ _ ihx ihy => rw [rename_pair]; exact .pair (ihx ρ) (ihy ρ)
+  | fst _ ih => exact .fst (ih ρ)
+  | snd _ ih => exact .snd (ih ρ)
+  | inl hb _ ih => exact .inl hb (ih ρ)
+  | inr ha _ ih => exact .inr ha (ih ρ)
+  | case ha hb _ _ _ ihs ihl ihr =>
+    rw [rename_case]; exact .case ha hb (ihs ρ) (ihl _) (ihr _)
+  | iterLam hc _ _ _ ihn ihb ihi =>
+    rw [rename_iter]; exact .iterLam hc (ihn ρ) (ihb (ρ.lift _)) (ihi ρ)
+  | query e _ ih => exact .query e (ih ρ)
 
 end Fragment
 
@@ -202,6 +283,41 @@ value. -/
   | .sum _ b, h, .inr v => congrArg Sum.inr (toFO_ofFirstOrder b h.2 v)
   | .arr _ _, h, _ => False.elim h
 
+/-- The first-order value of the type of a first-order arity with the given data. -/
+@[expose] def FOVal.ofData : (a : FOTy B.G) → a.den B.den → FOVal B a.toTy
+  | .base _, d => d
+  | .unit, d => d
+  | .prod a b, d => (ofData a d.1, ofData b d.2)
+  | .sum a b, d => d.map (ofData a) (ofData b)
+
+/-- The data of a first-order value of the type of a first-order arity. -/
+@[expose] def FOVal.toData : (a : FOTy B.G) → FOVal B a.toTy → a.den B.den
+  | .base _, v => v
+  | .unit, v => v
+  | .prod a b, v => (toData a v.1, toData b v.2)
+  | .sum a b, v => v.map (toData a) (toData b)
+
+/-- The first-order value of a value of data is the first-order value of that data. -/
+@[simp] theorem toFO_ofData : (a : FOTy B.G) → (h : a.toTy.FirstOrder) → (d : a.den B.den) →
+    toFO (Q := Q) a.toTy h (Val.ofData a d) = FOVal.ofData a d
+  | .base _, _, _ | .unit, _, _ => rfl
+  | .prod a b, h, d => Prod.ext (toFO_ofData a h.1 d.1) (toFO_ofData b h.2 d.2)
+  | .sum a _, h, .inl d => congrArg Sum.inl (toFO_ofData a h.1 d)
+  | .sum _ b, h, .inr d => congrArg Sum.inr (toFO_ofData b h.2 d)
+
+/-- The data of the first-order value of a value is the data of that value. -/
+@[simp] theorem FOVal.toData_toFO : (a : FOTy B.G) → (h : a.toTy.FirstOrder) →
+    (v : Val B Q a.toTy) → FOVal.toData a (toFO a.toTy h v) = Val.toData a v
+  | .base _, _, _ | .unit, _, _ => rfl
+  | .prod a b, h, v => Prod.ext (toData_toFO a h.1 v.1) (toData_toFO b h.2 v.2)
+  | .sum a _, h, .inl v => congrArg Sum.inl (toData_toFO a h.1 v)
+  | .sum _ b, h, .inr v => congrArg Sum.inr (toData_toFO b h.2 v)
+
+/-- The data of an embedded first-order value is the data of that value. -/
+@[simp] theorem Val.toData_toVal (a : FOTy B.G) (v : FOVal B a.toTy) :
+    Val.toData (Q := Q) a (toVal a.toTy v) = FOVal.toData a v := by
+  rw [← FOVal.toData_toFO a a.firstOrder_toTy, toFO_toVal]
+
 /-- The environment of D at the interface `Q` of a first-order environment. -/
 @[expose] def toEnv : (Γ : List (Ty B.G)) → FOEnv B Γ → Env (Val B Q) Γ
   | [], _ => Env.empty
@@ -257,6 +373,28 @@ variable [P : C.HasProd] [S : C.HasSum]
   | .sum a b, h => S.sum (val a h.1) (val b h.2)
   | .arr _ _, h => False.elim h
 
+/-- The representation of the data of a first-order arity: the representations of the ground
+types and of the unit, combined by products and sums. -/
+@[expose] def data : (a : FOTy B.G) → C.Str (a.den B.den)
+  | .base g => ρ.ground g
+  | .unit => ρ.unit
+  | .prod a b => P.prod (data a) (data b)
+  | .sum a b => S.sum (data a) (data b)
+
+/-- Reading the data of a first-order value is admissible. -/
+theorem toData_mem : (a : FOTy B.G) →
+    C.Hom (ρ.val a.toTy a.firstOrder_toTy) (ρ.data a) (FOVal.toData a)
+  | .base _ | .unit => C.id_mem _
+  | .prod a b => (P.map_mem (toData_mem a) (toData_mem b)).congr fun _ => rfl
+  | .sum a b => (S.map_mem (toData_mem a) (toData_mem b)).congr fun v => by cases v <;> rfl
+
+/-- The first-order value of data is admissible. -/
+theorem ofData_mem : (a : FOTy B.G) →
+    C.Hom (ρ.data a) (ρ.val a.toTy a.firstOrder_toTy) (FOVal.ofData a)
+  | .base _ | .unit => C.id_mem _
+  | .prod a b => (P.map_mem (ofData_mem a) (ofData_mem b)).congr fun _ => rfl
+  | .sum a b => (S.map_mem (ofData_mem a) (ofData_mem b)).congr fun v => by cases v <;> rfl
+
 /-- The representation of a first-order context: the product of the nearest value with the rest,
 ending in the unit. -/
 @[expose] def env : (Γ : List (Ty B.G)) → Ty.FirstOrderCtx Γ → C.Str (FOEnv B Γ)
@@ -285,6 +423,22 @@ its representation. The unit has no size here, and a sum has the leaves of its p
   | .prod a b, v => max (leafMax a v.1) (leafMax b v.2)
   | .sum a b, v => Sum.elim (leafMax a) (leafMax b) v
   | .arr _ _, v => v.elim
+
+/-- The largest size of a leaf of the data of a first-order arity: of a ground value under its
+representation. The unit has no size here, and a sum has the leaves of its payload. -/
+@[expose] def leafMaxData : (a : FOTy B.G) → a.den B.den → ℕ
+  | .base g, d => StepClass.HasSize.size (ρ.ground g) d
+  | .unit, _ => 0
+  | .prod a b, d => max (leafMaxData a d.1) (leafMaxData b d.2)
+  | .sum a b, d => Sum.elim (leafMaxData a) (leafMaxData b) d
+
+/-- The first-order value of data has the leaves of that data. -/
+@[simp] theorem leafMax_ofData : (a : FOTy B.G) → (d : a.den B.den) →
+    ρ.leafMax a.toTy (FOVal.ofData a d) = ρ.leafMaxData a d
+  | .base _, _ | .unit, _ => rfl
+  | .prod a b, d => congrArg₂ max (leafMax_ofData a d.1) (leafMax_ofData b d.2)
+  | .sum a _, .inl d => leafMax_ofData a d
+  | .sum _ b, .inr d => leafMax_ofData b d
 
 /-- The largest size of a leaf of a first-order environment. -/
 @[expose] def leafMaxEnv : (Γ : List (Ty B.G)) → FOEnv B Γ → ℕ

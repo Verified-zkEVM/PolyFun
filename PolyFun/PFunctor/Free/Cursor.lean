@@ -26,6 +26,8 @@ the program and give the visited prefix no further meaning.
 * `PFunctor.FreeM.Cursor.Spine`: the answers of a cursor, indexed by the program and the
   residual.
 * `PFunctor.FreeM.Cursor`: a cursor, a residual together with its spine.
+* `PFunctor.FreeM.Cursor.pureEquiv`, `PFunctor.FreeM.Cursor.liftBindEquiv`: the cursors into a
+  leaf and into a node, as types.
 * `PFunctor.FreeM.Cursor.comp`: continue a cursor with a cursor into its residual.
 * `PFunctor.FreeM.Cursor.trace`, `PFunctor.FreeM.Cursor.length`: the events visited before the
   residual, and their number.
@@ -259,6 +261,34 @@ theorem forall_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
   cases spine with
   | root => exact hroot
   | down answer tail => exact hdown answer ⟨residual, tail⟩
+
+/-- The cursors into a leaf: only the root. -/
+def pureEquiv (x : α) : Cursor (FreeM.pure (P := P) x) ≃ PUnit.{1} where
+  toFun _ := ⟨⟩
+  invFun _ := root _
+  left_inv := forall_pure_iff.2 rfl
+  right_inv _ := rfl
+
+/-- The cursors into a node: the root, or one answer and a cursor below it. -/
+def liftBindEquiv (a : P.A) (next : P.B a → FreeM P α) :
+    Cursor (FreeM.liftBind a next) ≃ Option (Σ answer, Cursor (next answer)) where
+  toFun
+    | ⟨_, .root _⟩ => none
+    | ⟨residual, .down answer tail⟩ => some ⟨answer, ⟨residual, tail⟩⟩
+  invFun
+    | none => root _
+    | some ⟨answer, tail⟩ => down answer tail
+  left_inv := forall_liftBind_iff.2 ⟨rfl, fun _ _ => rfl⟩
+  right_inv := by rintro (_ | ⟨answer, tail⟩) <;> rfl
+
+theorem liftBindEquiv_root (a : P.A) (next : P.B a → FreeM P α) :
+    liftBindEquiv a next (root _) = none :=
+  rfl
+
+theorem liftBindEquiv_down (a : P.A) (next : P.B a → FreeM P α) (answer : P.B a)
+    (tail : Cursor (next answer)) :
+    liftBindEquiv a next (down answer tail) = some ⟨answer, tail⟩ :=
+  rfl
 
 /-- Continue a cursor with another cursor rooted at its selected residual. -/
 def comp (cursor : Cursor program) (continuation : Cursor cursor.residual) :

@@ -15,7 +15,7 @@ and cryptographic interpretations belong to their consumers.
 | Partial representations to native values | Mathlib `Relator.LiftFun`, `Control.Semantics.RelationalContract` | Cover admissible inputs and prove output right-uniqueness (a semantic output determines its native result); irrelevant tails need not have unique representations |
 | Deterministic execution | `Control.Transition`, `Executes`, `Terminates`; `ScopedSignature.Term.denoteDomain_relatedSyntax` for adequacy | Define states/results and prove preservation or adequacy for the language; for adequacy, relate each constructor's meaning to its closed node |
 | Execution to existing machines | `Transition.tree`, `toMachine`, `runChunk_toMachine` | Choose observations and preserve any effects or errors encoded by the frontend |
-| Machine to resource certificate | `Realizability` and its quantitative interfaces | Supply the admissible backend, representation and cost laws |
+| Machine to resource certificate | `Realizability` and polynomial runs | Supply the step class, the encodings and the bounds on rounds and space |
 
 The syntax objects and effect interfaces are polynomial constructions; the
 semantic and execution boundaries have different proof obligations. Keeping

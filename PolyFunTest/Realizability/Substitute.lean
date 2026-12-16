@@ -31,6 +31,10 @@ zero (`StepClass.HasOptionGetD`). These checks fail if a substitution rule gains
 this class cannot meet together with the others, or if a rule stops accepting an implementation that
 makes more than one call.
 
+A substitution into the result of the first substitution, which has silent calls, uses
+`IsPolyRealizableWithSilentOn.substitute_silent`. `Handler.substFunctor_comp` is checked at
+independent position universes.
+
 The last check gives the implementation family a run only on the requests up to `5`. The program
 asks `5` and then asks at the answer, so it requests more than `5` only after an answer that
 `twoStep` cannot give under `allows`. It fails if the rule asks for the implementation's run on
@@ -42,7 +46,8 @@ of `twoStep`.
 
 namespace PFunctor.SubstituteTest
 
-open DynSystem DynSystem.DynComputation StepClass PolyRunClosureTest PolyRunLoopTest DerivationTest
+open CategoryTheory DynSystem DynSystem.DynComputation StepClass PolyRunClosureTest PolyRunLoopTest
+  DerivationTest
 
 /-! ## The fixture -/
 
@@ -123,6 +128,62 @@ example : IsPolyRealizableWithSilentOn polySize (bd.withInterface silentPos sile
       (FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)).liftM twoStep :=
   IsPolyRealizableWithSilentOn.substitute hprogram himpl (fun _ _ => FreeM.callsIn_univ _)
     (hinl _ _) (fun _ => ⟨0, 0, fun _ => Nat.zero_le _⟩) (htagSilent _ _)
+
+/-! ## Chained substitution
+
+`IsPolyRealizableWithSilentOn.substitute` gives the substituted program a derivation with silent
+calls, so its own rule cannot substitute into that program again. The check below substitutes
+`twoStep` into the result of the first substitution with
+`IsPolyRealizableWithSilentOn.substitute_silent`. It fails if that rule asks for a derivation of
+the outer program without silent calls, or if it gains a hypothesis that `polySize` cannot meet at
+the silent sizes. The silent position has size zero, so the case split on the positions of
+`counter + y` is the identity of `silentPos` (`hpos`).
+-/
+
+/-- The first substitution, over the answers of `twoStep`. -/
+theorem substituted : IsPolyRealizableWithSilentOn polySize (bd.withInterface silentPos silentIdx)
+    (twoStep.answersUnder allows) Set.univ fun n =>
+      (FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)).liftM twoStep :=
+  (IsPolyRealizableWithSilentOn.substitute hprogram himpl (fun _ _ => FreeM.callsIn_univ _)
+    (hinl _ _) (fun _ => ⟨0, 0, fun _ => Nat.zero_le _⟩) (htagSilent _ _)).mono_allows
+    answersUnder_twoStep
+
+/-- The positions of `counter + y` split into those of `counter` and the silent one. -/
+theorem hpos : polySize.Hom silentPos (HasSum.sum bd.pos fun _ => 0)
+    fun position : (counter + y.{0, 0}).A => (position : ℕ ⊕ PUnit) :=
+  polySize.id_mem silentPos
+
+/-- An answer index of `counter` keeps its size at the silent sizes. -/
+theorem hidx : polySize.Hom bd.idx silentIdx
+    fun index : counter.Idx => (⟨.inl index.1, index.2⟩ : (counter + y.{0, 0}).Idx) :=
+  polySize.id_mem bd.idx
+
+/-- The silent answer index has size zero. -/
+theorem hsilent : polySize.Hom (fun _ => 0) silentIdx
+    fun position : y.{0, 0}.A => (⟨.inr position, PUnit.unit⟩ : (counter + y.{0, 0}).Idx) :=
+  ⟨0, 0, fun _ => Nat.zero_le _⟩
+
+/-- Substituting `twoStep` again, into a program whose derivation makes silent calls. -/
+example : IsPolyRealizableWithSilentOn polySize (bd.withInterface silentPos silentIdx) allows
+    Set.univ fun n =>
+      ((FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)).liftM
+        twoStep).liftM twoStep :=
+  substituted.substitute_silent himpl (fun _ _ => FreeM.callsIn_univ _) hpos hidx hsilent
+    (hinl _ _) (fun _ => ⟨0, 0, fun _ => Nat.zero_le _⟩) (htagSilent _ _)
+
+/-! ## Substitution as a functor
+
+These checks fail if `Handler.substFunctor_comp` composes the functors in the other order, or ties
+the position universes of the three interfaces together. The interfaces differ, so only one order
+of `⋙` typechecks.
+-/
+
+/-- Substituting a composite of free handlers is substituting the first, then the second. -/
+example {p : PFunctor.{2, 0}} {q : PFunctor.{3, 0}} {r : PFunctor.{1, 0}}
+    (first : Handler (FreeM q) p) (second : Handler (FreeM r) q) :
+    Handler.substFunctor (second.comp first) =
+      Handler.substFunctor first ⋙ Handler.substFunctor second :=
+  Handler.substFunctor_comp second first
 
 /-! ## Universes
 

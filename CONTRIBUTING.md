@@ -253,8 +253,7 @@ normalize local fixtures, and these modules stay outside the production library.
 - Use `import all` before the corresponding regular or public import when proofs need opaque
   declaration bodies from another module. Comment which definition they unfold.
 - The library boundaries for `import all` are in [module APIs](docs/development/module-api.md),
-  and `scripts/check-modules.sh` enforces them. Tests can open `ComplexityBackends`. Backends never
-  open `PolyFun`. Module canaries open nothing.
+  and `scripts/check-modules.sh` enforces them. Module canaries open nothing.
 - Prefer `@[expose]` on individual definitions whose reduction is part of the public API. Do not
   use `@[expose] public section` in `PolyFun/Interaction/`.
 

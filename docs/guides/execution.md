@@ -117,7 +117,14 @@ an exact replacement. The theorem allows the response type to depend on the requ
 ([`Handler/Free.lean`](../../PolyFun/PFunctor/Handler/Free.lean)) implements
 each request of `P` as a free program over `Q` and runs that program through
 `second : Handler m Q` in any monad `m`; `liftM_comp` factors a run through the
-composite into the two interpretations.
+composite into the two interpretations. For free handlers this is functorial:
+`Handler.substFunctor impl`
+([`Handler/Kleisli.lean`](../../PolyFun/PFunctor/Handler/Kleisli.lean)) is substitution as a
+functor `KleisliCat (FreeM P) ⥤ KleisliCat (FreeM Q)`, which sends `program : α → FreeM P β`
+to `fun x => (program x).liftM impl`. The identity free handler gives the identity functor
+(`substFunctor_id`), and `second.comp first` gives the functor of `first` followed by that
+of `second` (`substFunctor_comp`). Mathlib's `KleisliCat` has the types of one universe as
+objects, so the interfaces share their answer universe, as `Handler.comp` already requires.
 
 A stateful handler `Stateful (FreeM M) S E` is also a *package* in the sense of
 state-separating proofs: it exports `E`, keeps private state `S`, and answers
@@ -142,9 +149,10 @@ retaining the value and base effects. [Linked package laws](../../PolyFun/PFunct
 A `StatefulLens` ([`Handler/StateLens.lean`](../../PolyFun/PFunctor/Handler/StateLens.lean))
 is the stateful handler that answers every request with exactly one inner
 request; its substitution is `Stateful.run` of its handler (`mapFreeM_eq_run`).
-`DynComputation.wrapState` runs a machine against it as one product machine, and
-the [realizability guide](realizability.md#stateful-handler-substitution) bounds
-the cost of that substitution.
+`DynComputation.wrapState` runs a machine against it as one product machine, which
+resolves within the rounds of the source machine (`resolvesInUnder_wrapState`). On programs, the
+substitution costs at most the source program with each call charged its worst forwarded request
+(`StatefulLens.wpFold_charge_mapFreeM_le`).
 
 ## Bounds and continuing behavior
 
@@ -279,3 +287,20 @@ not promised.
 typed completions. It does not ask the handler for either selected answer. **Both suffixes
 still execute their effects independently**: this is not rollback or automatic state
 isolation, so speculative callers should fork over a read-only interface.
+
+### Stopping a run at a rule
+
+A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
+read the whole prefix and the residual program. `FreeM.takeUntil program stop` runs the program to
+the first prefix at which the rule holds, or to its end, and returns that cursor.
+`Path.cut program stop path` is the same point on a complete path, with the rest of the path.
+The two agree: running to the end and cutting the path is running to the stopping point and then
+running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping
+point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerunning what is left
+after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
+run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
+one operation. A rule decides from the prefix alone. `FreeM.runUntil` is a different operation: it
+runs a program through a handler that may decline a call, with the handler's state
+([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in
+[stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), and
+[closed examples](../../PolyFunTest/PFunctor/FreeCursorStoppingExamples.lean) evaluate them.

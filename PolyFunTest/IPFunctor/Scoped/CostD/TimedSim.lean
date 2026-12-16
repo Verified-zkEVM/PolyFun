@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.IPFunctor.Scoped.CostD.Link
+public import PolyFun.IPFunctor.Scoped.CostD.TimedSim
 public import Mathlib.Data.ENat.Basic
 
 /-!

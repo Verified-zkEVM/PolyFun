@@ -15,7 +15,7 @@ answer arrives. Cost types are Mathlib's ordered additive monoids, so the same A
 - call counts in `ℕ`;
 - per-kind counts in `K → ℕ` or `K →₀ ℕ`;
 - weights in `ℕ∞`, `ℝ≥0∞` or `ℤ`;
-- records of counters such as `ExecutionCost`.
+- records of counters, ordered componentwise.
 
 As a polynomial map, a charge is a lens into the constant polynomial `C ω`, namely `Lens.toConst c`
 (`PolyFun/PFunctor/Charge.lean`). Pulling a charge back along a lens is lens composition, and the
@@ -112,7 +112,9 @@ The two readings agree in canonically ordered monoids:
 - `cost_le_of_isChargeBound` needs addition to distribute over nonempty suprema (`AddSupDistrib`,
   which holds for `ℕ∞` and pointwise, and for `ℝ≥0∞` once `ToCslib.Data.ENNReal.AddSupDistrib` is
   imported);
-- `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound in `ℕ∞`.
+- `isChargeBound_iff_cost_natCast_le` reads a natural-number budget as a bound in `ℕ∞`, and
+  `isChargeBoundUnder_iff_costUnder_natCast_le` reads one along allowed answers as a bound on
+  `costUnder`.
 
 A natural-number charge `χ` enters through its cast, `cost (fun a => (χ a : ℕ∞)) x`. Programs related
 by the relational lift `FreeRel` have the same cost at any charge (`FreeRel.cost_eq`, in
@@ -206,8 +208,8 @@ calls a program makes and nothing else. At this layer the following are free:
 - handler state, and the cost of reading or updating it.
 
 Each free component is bounded one layer down: by a costed handler into the next interface,
-by a machine that refines the program, or by a quantitative realization, which charges backend
-work. A bound is useful only together with a statement of which layer picks up what this one
+by a machine that refines the program, or by a polynomial run, which bounds the rounds and the
+space of a machine with admissible steps. A bound is useful only together with a statement of which layer picks up what this one
 leaves free.
 
 ### Bounds as contracts
@@ -310,8 +312,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
-**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`; `cost_mono` is tagged
-`@[gcongr]`.
+**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`, and the same three for
+`IsChargeBoundUnder` along allowed answers; `cost_mono` is tagged `@[gcongr]`.
 
 **Changing the cost type.**
 
@@ -495,6 +497,13 @@ through a costed handler, and a finishing program, and the handler and the finis
 use what the setup returned. Its bound is affine in the source budget,
 `setupCost + E B + finishCost` (`CostedReduction.run_isChargeBound`).
 
+Charge bounds grade the Kleisli category of `FreeM P`, in the sense of
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean): an arrow has grade `B` when
+each of its programs is within `B`, at unit and overhead `0` (`FreeM.chargeGrading`, in
+`PolyFun/PFunctor/Handler/CostGrading.lean`). A costed handler is then a change of cost model
+along substitution (`Costed.gradingHom`), with `Handler.substFunctor` as the functor and the
+exchange as the map of grades. The exchange is additive, so the change of model is lax and oplax.
+
 Charges with values in `ι → ω` count one resource per index
 (`PolyFun/PFunctor/Handler/Demand.lean`). Worst-case vector costs are computed componentwise
 (`cost_pi_apply`, `cost_le_pi_iff`). Pricing at nonnegative prices `p`, `u ↦ ∑ i, p i * u i`
@@ -509,7 +518,10 @@ handler whose call at `a` uses at most `∑ i, c a i • d i` is certified by it
 (`PolyFun/PFunctor/Handler/CostedOn.lean`): each implementation stays within its exchanged
 price along `allowsQ`, and every result it can return along `allowsQ` is allowed by `allowsP`. It
 has `transfer` and `comp`, and with the demand exchange it gives
-`Handler.isChargeBoundUnder_liftM_demand`.
+`Handler.isChargeBoundUnder_liftM_demand`. With unit domination at both layers, that certificate
+also bounds the calls of the program with each answer followed by a call `tick`, which is what the
+machine of `PolyRun.substitute` runs: at most `∑ j, vecMul u d j + ∑ i, u i`
+(`Handler.isChargeBoundUnder_liftM_thenTick`, in `PolyFun/Realizability/Substitute/Counted.lean`).
 
 Stateful packages have certificates in a single cost type
 (`PolyFun/PFunctor/Handler/Stateful/Charge.lean`): `Stateful.WithinCharge` bounds each call from
@@ -534,7 +546,10 @@ answers and a price per operation.
 runs `outer`, on the sum of the two interfaces, each operation tagged with the view it belongs to.
 It realizes the composite (`run_comp`, `Realizes.comp`), and budgets add (`CostAtMost.comp`).
 `contramap` precomposes an uncharged map, and `ofFun` is the program with no operations. `BudgetedProgram f ω` bundles a measured program realizing `f` with its budget, and
-composes the same way.
+composes the same way. `ofFamily program answer cost` presents a family
+`program : Input → FreeM p Result` over one interface, with the input as its view. Its answering
+function must answer every position at every input, so it exists only when every answer type of `p`
+is inhabited or there is no input.
 
 Only the operations are charged: the view, the answering function and the code between calls are
 free, so `ofFun f` realizes any `f` at cost `0`. A cost statement therefore names its measured
@@ -609,6 +624,13 @@ closure under eventual domination and the fact that `2 ^ n` is not polynomially 
   answers. An expensive path through a disallowed answer says nothing about that contract. A
   super-polynomial lower bound therefore refutes the corresponding contract. Under `Answered`, the
   run provides the path (`PolyCostUnder.polynomiallyBounded_of_le_charge_answered`).
+- A polynomial run that implements a family gives the unit-price `PolyCostUnder` of its
+  `ofFamily`, on the subtype of the run's domain and in the encoded input size
+  (`PolyRun.polyCostUnder`, in `PolyFun/Realizability/PolyRunSized.lean`). The converse,
+  `isPolyRealizableOn_of_polyCostUnder`, also needs an admissible realization, polynomially sized
+  reachable states, and progress of the restricted programs: a contract bounds only completed paths,
+  so it ignores a call with no allowed answer and every call before it on its branch, while a run
+  counts them. See [realizability](realizability.md#from-call-counts-to-machines).
 - The generic contracts use the supplied prices, addition and order. Negative prices can cancel
   earlier charges. A reversed order, such as that of `ℕᵒᵈ`, can accept a sum above the stated
   budget in `ℕ`. Budgets can also hold for every kind over an infinite set of kinds while the

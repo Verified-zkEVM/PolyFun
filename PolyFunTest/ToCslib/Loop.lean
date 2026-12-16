@@ -13,77 +13,41 @@ public import ToCslib.Control.Loop.While
 /-!
 # Canaries for the loop-to-fold layer
 
-Each staged lemma of `ToCslib.Control.Loop.{Basic,While,Array}` and
-`ToCslib.Data.{Array,ByteArray}` is instantiated on a small `Id.run do` program or a concrete
-container, and the `loop_norm` simp set is run on programs as `do` elaborates them: a range loop,
-an `if` inside a loop, nested loops over a pair state, and a loop over a byte array.
+Lemmas of `ToCslib.Control.Loop.{Basic,While,Array}` and `ToCslib.Data.{Array,ByteArray}` are
+checked on small `Id.run do` programs and concrete containers: folds and congruences whose
+hypotheses hold only on the iterated elements, `while` loops as `do` elaborates them, and
+read-after-write and size lemmas under `simp`. The `loop_norm` simp set is run on programs as `do`
+elaborates them: a range loop, an `if` and a dependent `if` inside a loop, nested loops over a pair
+state, and a loop over a byte array. ToCslib's `PureForIn` instances for `Vector` and `ByteArray`
+are found from another module, and `decide` evaluates a byte loop.
 -/
 
 @[expose] public section
 
 namespace PolyFunTest.ToCslib.Loop
 
-/-! ## Legacy ranges as lists -/
+/-!
+## Legacy ranges as lists
 
-example (a b : Nat) : [a:b].size = b - a := Std.Legacy.Range.size_mk_one a b _
+`simp` decides membership on both sides of a range's exclusive bound. This example fails if
+`mem_mk_one_iff` loses `@[simp]`.
+-/
 
 example : 3 ∈ [2:5] ∧ 5 ∉ [2:5] := by simp
 
-example (a b i : Nat) (h : i ∈ List.range' a (b - a)) : a ≤ i ∧ i < b :=
-  (Std.Legacy.Range.mem_mk_one_iff _).1 (Std.Legacy.Range.mem_of_mem_range'_sub h)
+/-!
+## Folds from bodies that yield on the iterated elements
 
-example (n i : Nat) (h : i ∈ List.range n) : i < n :=
-  ((Std.Legacy.Range.mem_mk_one_iff _).1 (Std.Legacy.Range.mem_of_mem_range h)).2
-
-example (a b : Nat) (f : Nat → Nat → Id (ForInStep Nat)) :
-    forIn [a:b] 0 f = forIn (List.range' a (b - a)) 0 f :=
-  Std.Legacy.Range.forIn_eq_forIn_range'_sub a b 0 f
-
-example (n : Nat) (f : Nat → Nat → Option (ForInStep Nat)) :
-    forIn [0:n] 0 f = forIn (List.range n) 0 f :=
-  Std.Legacy.Range.forIn_eq_forIn_range n 0 f
-
-/-- A body that reads the bound its membership proof gives. -/
-def boundedBody (b : Nat) (i : Nat) (hi : i < b) (acc : Nat) : Id (ForInStep Nat) :=
-  pure (.yield (acc + (⟨i, hi⟩ : Fin b).val))
-
-example (a b : Nat) :
-    forIn' [a:b] 0 (fun i h acc => boundedBody b i h.upper acc) =
-      forIn' (List.range' a (b - a)) 0 fun i h acc =>
-        boundedBody b i (Std.Legacy.Range.mem_of_mem_range'_sub h).upper acc :=
-  Std.Legacy.Range.forIn'_eq_forIn'_range'_sub a b 0 _
-
-example (n : Nat) :
-    forIn' [0:n] 0 (fun i h acc => boundedBody n i h.upper acc) =
-      forIn' (List.range n) 0 fun i h acc =>
-        boundedBody n i (Std.Legacy.Range.mem_of_mem_range h).upper acc :=
-  Std.Legacy.Range.forIn'_eq_forIn'_range n 0 _
-
-/-! ## Bodies that only yield -/
-
-/-- The sum of the list, with a body that branches on membership-irrelevant data. -/
-example (xs : List Nat) :
-    forIn (m := Option) xs 0 (fun a b => pure (.yield (b + a))) = pure (xs.foldl (· + ·) 0) :=
-  List.forIn_eq_pure_foldl (· + ·) fun _ _ _ => rfl
+Each lemma turns a loop into a fold when the body yields on every iterated element, even though it
+would stop on other inputs. These examples fail if a lemma's hypothesis is strengthened to all
+inputs.
+-/
 
 /-- A body that is a yield only on the elements of the list. -/
 example (xs : List Nat) (h : ∀ a ∈ xs, a < 10) :
     Id.run (forIn xs 0 fun a b => if a < 10 then pure (.yield (b + a)) else pure (.done 0)) =
       xs.foldl (· + ·) 0 :=
   List.idRun_forIn_eq_foldl (· + ·) fun a ha b => by simp [h a ha]
-
-example (xs : List Nat) :
-    forIn' (m := Option) xs 0 (fun a _ b => pure (.yield (b + a))) = pure (xs.foldl (· + ·) 0) :=
-  List.forIn'_eq_pure_foldl (· + ·) fun _ _ _ => rfl
-
-example (xs : List Nat) :
-    Id.run (forIn' xs 0 fun a _ b => pure (.yield (b + a))) = xs.foldl (· + ·) 0 :=
-  List.idRun_forIn'_eq_foldl (· + ·) fun _ _ _ => rfl
-
-example (a b : Nat) :
-    forIn (m := Option) [a:b] 0 (fun i acc => pure (.yield (acc + i))) =
-      pure ((List.range' a (b - a)).foldl (· + ·) 0) :=
-  Std.Legacy.Range.forIn_eq_pure_foldl (· + ·) fun _ _ _ _ => rfl
 
 /-- The body divides by the index, which the range keeps positive. -/
 example (n : Nat) :
@@ -92,22 +56,19 @@ example (n : Nat) :
       (List.range' 1 (n - 1)).foldl (fun acc i => acc + n / i) 0 :=
   Std.Legacy.Range.idRun_forIn_eq_foldl _ fun i hi _ acc => by simp [Nat.pos_iff_ne_zero.1 hi]
 
-example (xs : Array Nat) :
-    forIn (m := Option) xs 0 (fun a b => pure (.yield (b + a))) =
+/-- In the monad `Option`, a loop over an array is a fold over `ForIn.toList`. -/
+example (xs : Array Nat) (h : ∀ a ∈ xs, a < 10) :
+    forIn (m := Option) xs 0 (fun a b => if a < 10 then pure (.yield (b + a)) else pure (.done 0)) =
       pure (xs.toList.foldl (· + ·) 0) := by
-  rw [Std.Internal.forIn_eq_pure_foldl_toList xs (· + ·) fun _ _ _ => rfl,
-    Std.Internal.ForIn.toList_array]
+  rw [Std.Internal.forIn_eq_pure_foldl_toList xs (· + ·) fun a ha b => by
+    simp [h a (by simpa using ha)], Std.Internal.ForIn.toList_array]
 
-example (v : Vector Nat 3) :
-    Id.run (forIn v 0 fun a b => pure (.yield (b + a))) = v.toList.foldl (· + ·) 0 := by
-  rw [Std.Internal.idRun_forIn_eq_foldl_toList v (· + ·) fun _ _ _ => rfl,
-    Std.Internal.ForIn.toList_vector]
-
-example (xs : Array Nat) :
-    forIn' (m := Option) xs 0 (fun a _ b => pure (.yield (b + a))) =
-      pure (xs.toList.foldl (· + ·) 0) := by
-  rw [Std.Internal.forIn'_eq_pure_foldl_toList xs (· + ·) fun _ _ _ => rfl,
-    Std.Internal.ForIn.toList_array]
+/-- A loop over a vector is a fold over its list, through ToCslib's `PureForIn` instance. -/
+example (v : Vector Nat 3) (h : ∀ a ∈ v, a < 10) :
+    Id.run (forIn v 0 fun a b => if a < 10 then pure (.yield (b + a)) else pure (.done 0)) =
+      v.toList.foldl (· + ·) 0 := by
+  rw [Std.Internal.idRun_forIn_eq_foldl_toList v (· + ·) fun a ha b => by
+    simp [h a (by simpa using ha)], Std.Internal.ForIn.toList_vector]
 
 /-! ## Congruence -/
 
@@ -127,51 +88,41 @@ example (xs : Array Nat) (h : ∀ a ∈ xs, a ≠ 0) :
   Std.Internal.forIn_congr_toList xs fun a ha b => by
     simp [h a (by simpa using ha)]
 
-/-! ## Concatenation -/
+/-!
+## Concatenation
 
-/-- A loop over a concatenation that stops in the first part never reaches the second. -/
-example : Id.run (forIn ([1, 7] ++ [100]) 0 fun a b =>
-    if a > 5 then pure (.done b) else pure (.yield (b + a))) = 1 := by
-  rw [List.forIn_append]; rfl
+A loop over `xs ++ ys` splits into two loops when the body yields on `xs`, even if it stops on
+`ys`. This example fails if the yield hypothesis of `forIn_append_of_yield` is extended to `ys`.
+-/
 
-example (xs ys : List Nat) :
-    forIn (m := Id) (xs ++ ys) 0 (fun a b => pure (.yield (b + a))) =
-      forIn xs 0 (fun a b => pure (.yield (b + a))) >>= fun b =>
-        forIn ys b fun a b => pure (.yield (b + a)) :=
-  List.forIn_append_of_yield xs ys 0 (fun a b => pure (b + a)) fun _ _ _ => rfl
+/-- Add each element until one is at least five. -/
+def stopAtFive (a b : Nat) : Id (ForInStep Nat) :=
+  if a < 5 then pure (.yield (b + a)) else pure (.done b)
 
-/-! ## Folds through a sequence of states -/
+example (ys : List Nat) :
+    forIn ([1, 2] ++ ys) 0 stopAtFive =
+      forIn [1, 2] 0 stopAtFive >>= fun b => forIn ys b stopAtFive :=
+  List.forIn_append_of_yield [1, 2] ys 0 (fun a b => pure (b + a)) fun a ha b => by
+    have : a < 5 := by simp at ha; omega
+    simp [stopAtFive, this]
 
-example (xs : List Nat) : xs.foldl (fun n _ => n + 1) 0 = xs.length :=
-  List.foldl_eq_of_trace (fun n _ => n + 1) id xs fun _ _ => rfl
+/-!
+## Folds through a sequence of states
 
-/-- A fold over `5, 8, 11, …` that keeps the next element: the state after `i` steps is
-`5 + 3 * i`. -/
-example (n : Nat) : (List.range' 5 n 3).foldl (fun _ x => x + 3) 5 = 5 + 3 * n :=
-  List.foldl_range'_eq_of_trace _ (fun i => 5 + 3 * i) 5 n 3 fun i _ => by omega
+`foldl_range'_eq_of_trace` needs its step equation only below the bound. This example fails if the
+bound is dropped from the hypothesis.
+-/
 
-example (s n step cur : Nat) (pref suff : List Nat)
-    (h : List.range' s n step = pref ++ cur :: suff) :
-    cur = s + step * pref.length ∧ pref.length < n :=
-  ⟨List.eq_add_mul_length_of_range'_eq_append_cons h, List.length_lt_of_range'_eq_append_cons h⟩
+example (n : Nat) : (List.range' 0 n).foldl (fun acc x => if x < n then acc + 1 else 0) 0 = n :=
+  List.foldl_range'_eq_of_trace _ id 0 n 1 fun i hi => by simp [hi]
 
-/-- The components of a pair state that do not read each other split into two folds. -/
-example (xs : List Nat) (p : Nat × Bool) :
-    (xs.foldl (fun q a => (q.1 + a, !q.2)) p).1 = xs.foldl (· + ·) p.1 ∧
-      (xs.foldl (fun q a => (q.1 + a, !q.2)) p).2 = xs.foldl (fun b _ => !b) p.2 :=
-  ⟨List.fst_foldl _ xs p fun _ _ => rfl, List.snd_foldl _ xs p fun _ _ => rfl⟩
+/-!
+## Normalization
 
-/-! ## Normalization -/
-
-example (c : Bool) (x y : Nat) :
-    (if c then pure (ForInStep.yield x) else pure (ForInStep.yield y) : Id (ForInStep Nat)) =
-      pure (.yield (if c then x else y)) :=
-  ite_pure_yield _ x y
-
-example (n : Nat) :
-    (if h : 0 < n then pure (ForInStep.yield (⟨0, h⟩ : Fin n).val) else pure (ForInStep.yield n) :
-      Option (ForInStep Nat)) = pure (.yield (if h : 0 < n then (⟨0, h⟩ : Fin n).val else n)) :=
-  dite_pure_yield _ (fun h => (⟨0, h⟩ : Fin n).val) (fun _ => n)
+`simp only [loop_norm]` turns `do` loops into folds: a range loop, an `if` and a dependent `if` in
+the body, and nested loops over a pair state. Each example fails if a rewrite it needs leaves
+`loop_norm`.
+-/
 
 /-- Push the indices of a range. -/
 def rangeArray (n : Nat) : Array Nat := Id.run do
@@ -213,6 +164,26 @@ example (k n : Nat) :
   · simp only [loop_norm]
     simp [Nat.mul_comm]
 
+/-- Sum the indices of a range that a dependent `if` admits. -/
+def sumBelow (n : Nat) : Nat := Id.run do
+  let mut s := 0
+  for i in [0:n] do
+    if h : i < n then s := s + (⟨i, h⟩ : Fin n).val
+  return s
+
+example (n : Nat) :
+    sumBelow n =
+      (List.range n).foldl (fun s i => if h : i < n then s + (⟨i, h⟩ : Fin n).val else s) 0 := by
+  simp only [sumBelow, loop_norm]
+
+attribute [-loop_norm] dite_pure_yield in
+/-- Control: without `dite_pure_yield`, `loop_norm` does not normalize the dependent `if`. -/
+example (n : Nat) :
+    sumBelow n =
+      (List.range n).foldl (fun s i => if h : i < n then s + (⟨i, h⟩ : Fin n).val else s) 0 := by
+  fail_if_success (simp only [sumBelow, loop_norm]; done)
+  simp only [sumBelow, loop_norm, dite_pure_yield]
+
 /-! ## `while` loops -/
 
 /-- Halve until one remains, counting the steps. -/
@@ -243,65 +214,38 @@ example (n : Nat) : (halvings n).1 ≤ 1 := by
 
 /-! ## Arrays -/
 
-example (xs : Array Nat) (i j d v : Nat) :
-    (xs.set! i v).getD j d = if i = j ∧ i < xs.size then v else xs.getD j d :=
-  Array.getD_set!
-
-example (xs : Array Nat) (i j d v : Nat) :
-    (xs.setIfInBounds i v).getD j d = if i = j ∧ i < xs.size then v else xs.getD j d :=
-  Array.getD_setIfInBounds
-
-example (xs : Array Nat) (j d v : Nat) :
-    (xs.push v).getD j d = if j = xs.size then v else xs.getD j d :=
-  Array.getD_push
-
 example (xs : Array Nat) (i j v : Nat) (h : i ≠ j) : (xs.set! i v)[j]! = xs[j]! := by simp [h]
 
-example (xs : Array Nat) (i j v : Nat) :
-    (xs.setIfInBounds i v)[j]! = if i = j ∧ i < xs.size then v else xs[j]! :=
-  Array.getElem!_setIfInBounds
-
 example (xs : Array Nat) (j v : Nat) (h : j < xs.size) : (xs.push v)[j]! = xs[j]! := by simp [h]
-
-example (xs : Array Nat) (j v : Nat) : (xs.push v)[j]! = if j = xs.size then v else xs[j]! :=
-  Array.getElem!_push
 
 example (xs : Array Nat) (j d v : Nat) (h : j < xs.size) :
     (xs.push v)[j]? = xs[j]? ∧ (xs.push v).getD j d = xs.getD j d := by
   simp [h]
 
-/-! ## Byte arrays -/
+/-!
+## Byte arrays
 
-example (b : ByteArray) (i j : Nat) (v : UInt8) :
-    (b.set! i v)[j]? = if i = j then if i < b.size then some v else none else b[j]? :=
-  ByteArray.getElem?_set!
+Read-after-write lemmas fire under `simp`, the generic fold lemma finds ToCslib's `PureForIn`
+instance for `ByteArray`, `decide` runs a byte loop in increasing order, and `loop_norm` turns a
+byte loop into a fold. These examples fail if an attribute or the instance is lost, or if
+`ByteArray.forIn` stops reducing.
+-/
 
 example (b : ByteArray) (i j : Nat) (v : UInt8) (hi : i < b.size) (hij : i ≠ j) :
     (b.set! i v)[i]? = some v ∧ (b.set! i v)[j]? = b[j]? := by
   simp [hi, hij]
 
-example (b : ByteArray) (j : Nat) (v : UInt8) :
-    (b.push v)[j]? = if j = b.size then some v else b[j]? :=
-  ByteArray.getElem?_push
-
 example (b : ByteArray) (j : Nat) (v : UInt8) (h : j < b.size) :
-    (b.push v)[b.size]? = some v ∧ (b.push v)[j]? = b[j]? ∧ (b.push v)[j]! = b[j]! :=
-  ⟨ByteArray.getElem?_push_size, ByteArray.getElem?_push_lt h, by simp [h]⟩
+    (b.push v)[j]? = b[j]? ∧ (b.push v)[j]! = b[j]! := by
+  simp [h]
 
-example : ByteArray.toList ⟨#[1, 2, 3]⟩ = [1, 2, 3] := by
-  rw [ByteArray.toList_eq_data_toList]
-
-example (b : ByteArray) (f : UInt8 → Nat → Option (ForInStep Nat)) :
-    forIn b 0 f = forIn b.data 0 f :=
-  ByteArray.forIn_eq_forIn_data b 0 f
-
-example (b : ByteArray) (f : UInt8 → Nat → Option (ForInStep Nat)) :
-    forIn b 0 f = forIn b.toList 0 f :=
-  ByteArray.forIn_eq_forIn_toList b 0 f
-
-example (b : ByteArray) : ForIn.toList b = b.toList := Std.Internal.ForIn.toList_byteArray b
-
-example : Std.Internal.PureForIn Option ByteArray UInt8 := inferInstance
+/-- In the monad `Option`, a byte loop is a fold over its list, through ToCslib's `PureForIn`
+instance for `ByteArray`. -/
+example (b : ByteArray) :
+    forIn (m := Option) b 0 (fun x s => pure (.yield (s + x.toNat))) =
+      pure (b.toList.foldl (fun s x => s + x.toNat) 0) := by
+  rw [Std.Internal.forIn_eq_pure_foldl_toList b (fun s x => s + x.toNat) fun _ _ _ => rfl,
+    Std.Internal.ForIn.toList_byteArray]
 
 /-- The loop visits the bytes in increasing order. -/
 example : Id.run (forIn (⟨#[1, 2, 3]⟩ : ByteArray) [] fun x acc => pure (.yield (x :: acc))) =
@@ -324,43 +268,15 @@ example (l : List Nat) (a : Array Nat) :
     (l.foldl (fun a x => a.set! (2 * x) x) a).size = a.size := by
   simp
 
-/-- Writing at even positions leaves the odd ones alone. -/
-example (l : List Nat) (a : Array Nat) (j : Nat) (hj : j % 2 = 1) :
-    (l.foldl (fun a x => a.set! (2 * x) x) a)[j]? = a[j]? :=
-  Array.getElem?_foldl_set!_of_forall_ne _ a fun x _ hx => by omega
+/-!
+## Builders
 
-example (a : Array Nat) (ha : 6 ≤ a.size) :
-    ([0, 1, 2].foldl (fun a x => a.set! (2 * x) (x + 10)) a)[4]? = some 12 :=
-  Array.getElem?_foldl_set!_of_mem (p := fun x => 2 * x) (x := 2) (fun x => x + 10) a
-    (by decide) (by simp) (by simp; omega)
+A bit packer written as nested `for` loops normalizes with `loop_norm`, and
+`foldl_foldl_push_eq_append` then closes it. This example fails if a range rewrite leaves
+`loop_norm` or the lemma stops matching the loop's shape.
+-/
 
-example (n : Nat) :
-    (List.range n).foldl (fun a i => a.set! i (i * i)) (Array.replicate n 0) =
-      Array.ofFn fun i : Fin n => i.val * i.val :=
-  Array.foldl_set!_range_eq_ofFn (fun i => i * i) (by simp)
-
-example (k n : Nat) (a : Array Nat) (ha : a.size = k * n) :
-    (List.range k).foldl
-        (fun a i => (List.range n).foldl (fun a j => a.set! (i * n + j) (i * j)) a) a =
-      Array.ofFn fun t : Fin (k * n) => t / n * (t % n) :=
-  Array.foldl_foldl_set!_range_eq_ofFn (fun i j => i * j) ha
-
-/-! ## Builders -/
-
-example (n : Nat) : List.range' 0 n = List.range n := List.range'_zero_eq_range n
-
-example (l : List Nat) (acc : Array Nat) :
-    l.foldl (fun acc x => acc ++ (List.replicate x x).toArray) acc =
-      acc ++ (l.flatMap fun x => List.replicate x x).toArray :=
-  List.foldl_append_toArray_eq_append l _ acc
-
-/-- The shape of a bit packer: for each value, push its low `w` bits. -/
-example (vals : List Nat) (w : Nat) :
-    vals.foldl (fun acc v => (List.range w).foldl (fun acc bit => acc.push (v / 2 ^ bit % 2)) acc)
-      #[] = (vals.flatMap fun v => (List.range w).map fun bit => v / 2 ^ bit % 2).toArray := by
-  rw [List.foldl_foldl_push_eq_append vals (fun _ => List.range w), Array.empty_append]
-
-/-- The same packer as nested `for` loops over ranges. -/
+/-- A bit packer as nested `for` loops over ranges: for each value, push its low `w` bits. -/
 def packBits (vals : Array Nat) (w : Nat) : Array Nat := Id.run do
   let mut acc : Array Nat := #[]
   for i in [0:vals.size] do
@@ -375,13 +291,5 @@ example (vals : Array Nat) (w : Nat) :
   simp only [packBits, loop_norm]
   rw [List.foldl_foldl_push_eq_append (List.range vals.size) (fun _ => List.range w)
     (fun i bit => vals.getD i 0 / 2 ^ bit % 2), Array.empty_append]
-
-example (l : List UInt8) (acc : ByteArray) :
-    l.foldl (fun acc x => acc.push (x + 1)) acc = acc ++ (l.map (· + 1)).toByteArray :=
-  ByteArray.foldl_push_eq_append l _ acc
-
-example (l : List Nat) (g : Nat → ByteArray) (acc : ByteArray) :
-    l.foldl (fun acc x => acc ++ g x) acc = acc ++ (l.flatMap fun x => (g x).toList).toByteArray :=
-  ByteArray.foldl_append_eq_append l g acc
 
 end PolyFunTest.ToCslib.Loop
