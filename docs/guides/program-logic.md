@@ -301,6 +301,14 @@ transformers' constructors, lifts, and runners are listed under [Layers](#layers
 `Do/Spec.lean` registers it, and `PolyFunTest/Do/Except.lean` runs `vcgen` through a
 `try … catch` on `ExceptT String SetM`.
 
+For `o.elim x f` with an unknown option, combine a triple `hx` for `x` and
+triples `hf a` for `f a` with `hx.option_elim hf`. Supply this rule explicitly
+to `vcgen`. The precondition is the corresponding `Option.elim` on the two
+preconditions. In [the context example](../../PolyFunTest/Do/FreeM.lean),
+`none` runs the program at the hole and `some a` returns `a` immediately.
+The proof uses `FreeM.bind_eq_bind` to present the context's bind to the
+standard bind rule before invoking `vcgen`.
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That

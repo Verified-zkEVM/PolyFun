@@ -6,6 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Do
+import PolyFun.PFunctor.Free.WP.Context
 public import PolyFun.Control.Do.Normalization
 
 /-!
@@ -63,6 +64,20 @@ def flipNF : FreeM coinP Bool := (FreeM.lift (P := coinP) PUnit.unit).bind fun b
 example : ⦃ True ⦄ flipNF ⦃ fun r => r = true ∨ r = false ⦄ := by
   vcgen [flipNF]
   exact Bool.eq_false_or_eq_true _
+
+/-! ## Plugging a program into a context -/
+
+universe u v
+
+/-- If the context either reaches the hole or returns a good value, a good program
+at the hole suffices. The branch triples supply the rule for the unknown option. -/
+example {P : PFunctor.{u, v}} [∀ a, DecidableEq (P.B a)] {X : Type v}
+    (ctx : FreeM.Context P X) (r : FreeM P X) (post : X → Prop)
+    (hc : ⦃ True ⦄ FreeM.Context.withHole ctx ⦃ fun o => o.elim True post ⦄)
+    (hr : ⦃ True ⦄ r ⦃ post ⦄) :
+    ⦃ True ⦄ FreeM.Context.plug ctx r ⦃ post ⦄ := by
+  rw [FreeM.Context.plug_eq_withHole_bind, FreeM.bind_eq_bind]
+  vcgen [hc, hr.option_elim (fun x => Std.WP.Spec.pure x)]
 
 /-! ## From weakest preconditions back to supports -/
 
