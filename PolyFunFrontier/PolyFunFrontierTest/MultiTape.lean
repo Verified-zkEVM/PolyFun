@@ -15,7 +15,7 @@ The generic sum, distributivity and option rules of `StepClass` give, at
 `StepClass.multiTapePolyTime` and through an ordinary import, Frontier's polynomial-time statements
 on its own encodings. The examples fail if instance search stops finding the sum, distributivity or
 option structure at `Type`. They also fail if the representations stop unfolding to `encSum`,
-`encOption` and `encPair` outside the defining module.
+`encOption` and `encProd` outside the defining module.
 -/
 
 namespace PolyFunFrontierTest.MultiTape
@@ -34,18 +34,18 @@ example {f : α → α'} {g : β → β'} (hf : ComputableInPolyTime f ea ea')
 /-- Case analysis on the sum component of a pair that reads the other component, from
 `IsDistributive.elimCtx_mem`, which uses `distrib_mem` and `elim_mem`. -/
 example {δ : Type} {ed : δ ↪ List Bool} {f : α × ε → δ} {g : β × ε → δ}
-    (hf : ComputableInPolyTime f (encPair ea ee) ed)
-    (hg : ComputableInPolyTime g (encPair eb ee) ed) :
+    (hf : ComputableInPolyTime f (encProd ea ee) ed)
+    (hg : ComputableInPolyTime g (encProd eb ee) ed) :
     ComputableInPolyTime
       (fun x : (α ⊕ β) × ε => Sum.elim (fun l => f (l, x.2)) (fun r => g (r, x.2)) x.1)
-      (encPair (encSum ea eb) ee) ed :=
+      (encProd (encSum ea eb) ee) ed :=
   StepClass.IsDistributive.elimCtx_mem (C := StepClass.multiTapePolyTime) hf hg
 
 /-- Mapping the present branch of an option while reading a retained context, from
 `HasOption.omapCtx_mem`, which uses `obindCtx_mem` and `some_mem`. -/
-example {f : α × ε → β} (hf : ComputableInPolyTime f (encPair ea ee) eb) :
+example {f : α × ε → β} (hf : ComputableInPolyTime f (encProd ea ee) eb) :
     ComputableInPolyTime (fun y : Option α × ε => y.1.map fun a => f (a, y.2))
-      (encPair (encOption ea) ee) (encOption eb) :=
+      (encProd (encOption ea) ee) (encOption eb) :=
   StepClass.HasOption.omapCtx_mem (C := StepClass.multiTapePolyTime) hf
 
 end PolyFunFrontierTest.MultiTape

@@ -208,7 +208,8 @@ theorem _root_.PFunctor.Lens.isAdmissible_inl_silent [DecidableEq p.A]
     refine (ComputableInPolyTime.sumElimWithInput
       (value := fun x : (β ⊕ p.A) × (p + y.{0, 0}).Idx => silentIdxEquiv x.2)
       (left := fun x index => (Lens.id p).pullHeadIdx β (x.1, index)) (right := fun _ _ => none)
-      ((ComputableInPolyTime.of_eq fun _ => rfl).comp (ComputableInPolyTime.snd _ _))
+      ((ComputableInPolyTime.of_eq (f := silentIdxEquiv) fun _ => rfl).comp
+        (ComputableInPolyTime.snd _ _))
       (hid.comp (((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.fst _ _)).prod
         (ComputableInPolyTime.snd _ _))) (.const none)).of_enc_eq ?_
     rintro ⟨_ | position, _ | ⟨⟩, direction⟩
@@ -314,7 +315,7 @@ hypotheses are those of `IsPolyRealizableWithSilentOn.foldlM`. -/
 theorem foldlM_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
     {step : α → β → ε → FreeM p β} {t : Set (α × β × ε)}
     (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
-      (bd.withInput (encPair bd.input (encPair bd.out elemEnc))).withSilent allows t
+      (bd.withInput (encProd bd.input (encProd bd.out elemEnc))).withSilent allows t
         fun x ↦ step x.1 x.2.1 x.2.2)
     {init : α → β} (hinit : ComputableInPolyTime init bd.input bd.out) {list : α → List ε}
     (hlist : ComputableInPolyTime list bd.input (encList elemEnc))
@@ -341,7 +342,7 @@ each element of its list in `t`. -/
 theorem findSomeM?_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
     {step : α → ε → FreeM p (Option β)} {t : Set (α × ε)}
     (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
-      ((bd.withInput (encPair bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows t
+      ((bd.withInput (encProd bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows t
         fun x ↦ step x.1 x.2)
     {list : α → List ε} (hlist : ComputableInPolyTime list bd.input (encList elemEnc))
     (hmem : ∀ input ∈ s, ∀ head ∈ list input, (input, head) ∈ t) :
@@ -356,7 +357,7 @@ a polynomial run with silent calls on `s`. The invariant and its hypotheses are 
 `IsPolyRealizableWithSilentOn.iterateM_of_le_size`, since a unary count is its own size. -/
 theorem iterateM_multiTapePolyTime {step : α → β → FreeM p β} {t : Set (α × β)}
     (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
-      (bd.withInput (encPair bd.input bd.out)).withSilent allows t fun x ↦ step x.1 x.2)
+      (bd.withInput (encProd bd.input bd.out)).withSilent allows t fun x ↦ step x.1 x.2)
     {count : α → ℕ} (hcount : ComputableInPolyTime count bd.input encUnary) {init : α → β}
     (hinit : ComputableInPolyTime init bd.input bd.out) (invariant : α → β → ℕ → Prop)
     (invariant_init : ∀ input ∈ s, invariant input (init input) (count input))
@@ -403,15 +404,15 @@ theorem IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime {input : α �
   let bd : Boundary multiTapePolyTime p α (List Bool) := ⟨input, encBits, pos, idx⟩
   -- One step: draw a bit with the coin and append it to the word.
   have happend : ComputableInPolyTime (fun pair : Bool × (α × List Bool) => pair.2.2 ++ [pair.1])
-      (encPair encBool (encPair input encBits)) encBits :=
+      (encProd encBool (encProd input encBits)) encBits :=
     ComputableInPolyTime.bitsAppend
       ((ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.snd _ _))
       ((ComputableInPolyTime.of_eq (f := fun bit : Bool => [bit]) fun _ => rfl).comp
         (ComputableInPolyTime.fst _ _))
   have hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
-      (bd.withInput (encPair bd.input bd.out)).withSilent allows Set.univ
+      (bd.withInput (encProd bd.input bd.out)).withSilent allows Set.univ
         fun x : α × List Bool ↦ (fun bit ↦ x.2 ++ [bit]) <$> coin :=
-    (((hcoin.precomp (inputRep := encPair input encBits) (f := fun _ ↦ ()) (.const ())).bindWith
+    (((hcoin.precomp (inputRep := encProd input encBits) (f := fun _ ↦ ()) (.const ())).bindWith
       (outRep := encBits) (next := fun x bit ↦ pure (x.2 ++ [bit]))
       (isPolyRealizableWithSilentOn_ofFn happend)).mono fun _ _ ↦ Set.mem_univ _).congr
         fun x ↦ (map_eq_bind_pure_comp _ (fun bit ↦ x.2 ++ [bit]) coin).symm

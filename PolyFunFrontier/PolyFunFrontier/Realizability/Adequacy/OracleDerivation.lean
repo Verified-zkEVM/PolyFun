@@ -103,7 +103,7 @@ theorem wordIndex_injective : Function.Injective (wordIndex (Operation := Operat
 /-- The encoding of a position with its answer, given an encoding of the operations. -/
 abbrev wordIndexWordEncoding (operation : Operation ↪ List Bool) :
     (ℕ × ℕ) ⊕ ((Operation × List Bool) × List Bool) ↪ List Bool :=
-  encSum (encPair encUnary encUnary) (encPair (encPair operation encBits) encBits)
+  encSum (encProd encUnary encUnary) (encProd (encProd operation encBits) encBits)
 
 /-- The encoding of the indices of the word oracle interface. -/
 def wordIndexEncoding (operation : Operation ↪ List Bool) :
@@ -115,14 +115,14 @@ def wordIndexEncoding (operation : Operation ↪ List Bool) :
 and indices through `wordIndex`. -/
 def wordBoundary (operation : Operation ↪ List Bool) (input : α ↪ List Bool)
     (out : β ↪ List Bool) : Boundary multiTapePolyTime (wordOracle Operation) α β :=
-  ⟨input, out, encSum encUnary (encPair operation encBits), wordIndexEncoding operation⟩
+  ⟨input, out, encSum encUnary (encProd operation encBits), wordIndexEncoding operation⟩
 
 /-- The standard boundary gives standard access to the word oracle. -/
 def wordBoundary.access (operation : Operation ↪ List Bool) (input : α ↪ List Bool)
     (out : β ↪ List Bool) : WordAccess (wordBoundary operation input out) where
   operation := operation
   request := ComputableInPolyTime.id'
-  reply := (ComputableInPolyTime.sumInr (encPair encUnary encUnary) _).of_enc_eq fun _ => rfl
+  reply := (ComputableInPolyTime.sumInr (encProd encUnary encUnary) _).of_enc_eq fun _ => rfl
   coin := ComputableInPolyTime.of_finite _
 
 /-- At the standard boundary the position of an answer index is read in polynomial time, as the
@@ -134,7 +134,7 @@ theorem wordBoundary.computableInPolyTime_fst (operation : Operation ↪ List Bo
   have hflat : ComputableInPolyTime
       (Sum.elim (fun draw : ℕ × ℕ => (Sum.inl draw.1 : ℕ ⊕ (Operation × List Bool)))
         fun reply : (Operation × List Bool) × List Bool => Sum.inr reply.1)
-      (wordIndexWordEncoding operation) (encSum encUnary (encPair operation encBits)) := by
+      (wordIndexWordEncoding operation) (encSum encUnary (encProd operation encBits)) := by
     polytime
   refine (hflat.comp (ComputableInPolyTime.of_eq (f := wordIndex) fun _ => rfl)).of_enc_eq ?_
   rintro ⟨_ | _, _⟩ <;> rfl
@@ -331,13 +331,13 @@ time. -/
 theorem replyLens_isAdmissible (operation : Operation ↪ List Bool) (input : α ↪ List Bool)
     (out : β ↪ List Bool) {f : Operation × List Bool → List Bool → List Bool}
     (hf : ComputableInPolyTime (fun x : (Operation × List Bool) × List Bool => f x.1 x.2)
-      (encPair (encPair operation encBits) encBits) encBits) :
+      (encProd (encProd operation encBits) encBits) encBits) :
     (replyLens f).IsAdmissible multiTapePolyTime (wordBoundary operation input out)
       (wordBoundary operation input out).pos (wordBoundary operation input out).idx where
   onPos := ComputableInPolyTime.id'
   onPull := by
     have hflat : ComputableInPolyTime (replyPullFlat f)
-        (encPair (encSum out (encSum encUnary (encPair operation encBits)))
+        (encProd (encSum out (encSum encUnary (encProd operation encBits)))
           (wordIndexWordEncoding operation))
         (encOption (wordIndexWordEncoding operation)) := by
       unfold replyPullFlat
@@ -356,7 +356,7 @@ theorem replyLens_isAdmissible (operation : Operation ↪ List Bool) (input : α
 polynomial time with a unary result. -/
 theorem truncLens_isAdmissible (operation : Operation ↪ List Bool) (input : α ↪ List Bool)
     (out : β ↪ List Bool) {bound : Operation × List Bool → ℕ}
-    (hbound : ComputableInPolyTime bound (encPair operation encBits) encUnary) :
+    (hbound : ComputableInPolyTime bound (encProd operation encBits) encUnary) :
     (truncLens bound).IsAdmissible multiTapePolyTime (wordBoundary operation input out)
       (wordBoundary operation input out).pos (wordBoundary operation input out).idx :=
   replyLens_isAdmissible operation input out (by polytime)
@@ -486,8 +486,8 @@ draws are fair bits and the bound is computable in polynomial time with a unary 
 theorem PolyRun.isOraclePPTOn_of_replyBounded [Finite Operation]
     (run : PolyRun multiTapePolyTime (wordBoundary operation input out) (replyBounded bound)
       Set.univ)
-    (hbound : ComputableInPolyTime bound (encPair operation encBits) encUnary)
-    {program : α → WordOracleComp Operation β} (himplements : run.machine.Implements program)
+    (hbound : ComputableInPolyTime bound (encProd operation encBits) encUnary)
+    {program : α → FunctionOracleComp Operation β} (himplements : run.machine.Implements program)
     (hcoins : ∀ a, (program a).CallsIn fairPositions) :
     IsOraclePPTOn input out fun a => FreeM.mapLens (truncLens bound) (program a) :=
   PolyRun.isOraclePPTOn_mapLens run (truncLens_isAdmissible operation input out hbound)
@@ -603,7 +603,7 @@ omit [DecidableEq Operation] in
 private theorem runWith_liftBind {State γ : Type}
     (oracle : Operation × List Bool → StateT State PMF (List Bool))
     (position : (wordOracle Operation).A)
-    (rest : (wordOracle Operation).B position → WordOracleComp Operation γ) (s : State) :
+    (rest : (wordOracle Operation).B position → FunctionOracleComp Operation γ) (s : State) :
     ProbOracleComp.runWith oracle (FreeM.liftBind position rest) s =
       (OracleComp.sumHandler (m := fun α => State → PMF (α × State))
         (fun n state => (ProbComp.unifOracle n).map (·, state)) oracle position s).bind
@@ -616,9 +616,10 @@ omit [DecidableEq Operation] in
 private theorem runWith_mapLens_silentLens {State γ : Type}
     (oracle : Operation × List Bool → StateT State PMF (List Bool))
     (lens : Lens p (wordOracle Operation)) (x : FreeM (p + y.{0, 0}) γ) (s : State) :
-    ProbOracleComp.runWith oracle ((x.mapLens (silentLens lens) : WordOracleComp Operation γ)) s =
+    ProbOracleComp.runWith oracle
+        ((x.mapLens (silentLens lens) : FunctionOracleComp Operation γ)) s =
       ProbOracleComp.runWith oracle
-        (((x.liftM (Handler.eraseSilent p)).mapLens lens : WordOracleComp Operation γ)) s := by
+        (((x.liftM (Handler.eraseSilent p)).mapLens lens : FunctionOracleComp Operation γ)) s := by
   induction x generalizing s with
   | pure _ => rfl
   | lift_bind position rest ih =>
@@ -656,7 +657,7 @@ theorem IsPolyRealizableWithSilentOn.exists_wordRun_mapLens [DecidableEq p.A]
     (hcap : ComputableInPolyTime cap bd.pos encUnary)
     (hcoins : ∀ a, (program a).CallsIn (lens.toFunA ⁻¹' fairPositions)) :
     ∃ (run : PolyRun multiTapePolyTime (wordBoundary operation bd.input bd.out)
-        (fun _ _ => True) Set.univ) (limit : α → ℕ) (program' : α → WordOracleComp Operation β),
+        (fun _ _ => True) Set.univ) (limit : α → ℕ) (program' : α → FunctionOracleComp Operation β),
       run.UsesFairCoins ∧ ComputableInPolyTime limit bd.input encUnary ∧
         run.ReadsReplyPrefix limit ∧ run.machine.Implements program' ∧
         ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
@@ -715,10 +716,10 @@ at the standard boundary, is strict oracle PPT with each reply cut to the bound 
 every draw it makes is a fair bit and the bound is computable in polynomial time with a unary
 result. This is `IsPolyRealizableWithSilentOn.isOraclePPTOn_mapLens` at `truncLens bound`. -/
 theorem IsPolyRealizableWithSilentOn.isOraclePPTOn_of_replyBounded [Finite Operation]
-    {program : α → WordOracleComp Operation β}
+    {program : α → FunctionOracleComp Operation β}
     (h : IsPolyRealizableWithSilentOn multiTapePolyTime
       (wordBoundary operation input out).withSilent (replyBounded bound) Set.univ program)
-    (hbound : ComputableInPolyTime bound (encPair operation encBits) encUnary)
+    (hbound : ComputableInPolyTime bound (encProd operation encBits) encUnary)
     (hcoins : ∀ a, (program a).CallsIn fairPositions) :
     IsOraclePPTOn input out fun a => (program a).mapLens (truncLens bound) :=
   h.isOraclePPTOn_mapLens (truncLens_isAdmissible operation input out hbound)

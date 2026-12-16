@@ -160,8 +160,8 @@ private abbrev Reading (k : ℕ) (Control Operation : Type) :=
 /-- The encoding of a reading, by its finite components. -/
 private noncomputable abbrev readingEncoding (k : ℕ) (Control Operation : Type) [Finite Control]
     [Fintype Operation] : Reading k Control Operation ↪ List Bool :=
-  encPair (encFinite (Option Control)) (encPair (encFinEnum (Option Bool))
-    (encPair (encFinEnum (Fin k → Option Bool)) (encPair (encFinite (Operation → Option Bool))
+  encProd (encFinite (Option Control)) (encProd (encFinEnum (Option Bool))
+    (encProd (encFinEnum (Fin k → Option Bool)) (encProd (encFinite (Operation → Option Bool))
       encBool)))
 
 /-- The reading of a configuration with a coin. -/
@@ -218,7 +218,7 @@ def clockStepDomain (input : α ↪ List Bool) (fuel : α → ℕ) :
 
 private theorem computableInPolyTime_reading [Finite Control] [Fintype Operation] :
     ComputableInPolyTime (fun y : Bool × α × FiniteConfig k Bool Control Operation =>
-      reading y.2.2 y.1) (encPair encBool (encPair input encFiniteConfig))
+      reading y.2.2 y.1) (encProd encBool (encProd input encFiniteConfig))
       (readingEncoding k Control Operation) := by
   unfold reading
   fun_prop
@@ -229,11 +229,11 @@ theorem isPolyRealizableOn_clockStep [Fintype Operation] [DecidableEq Operation]
     (hfuel : ComputableInPolyTime fuel input encUnary) :
     IsPolyRealizableOn multiTapePolyTime
       ((clockBoundary operation input (encFiniteConfig (k := k) (State := Control)
-        (Oracle := Operation))).withInput (encPair input encFiniteConfig))
+        (Oracle := Operation))).withInput (encProd input encFiniteConfig))
       clockAllows (clockStepDomain input fuel) fun x => clockStep machine (fuel x.1) x.2 := by
   classical
   let E := encFiniteConfig (k := k) (State := Control) (Oracle := Operation)
-  let bd := (clockBoundary operation input E).withInput (encPair input E)
+  let bd := (clockBoundary operation input E).withInput (encProd input E)
   have hfst := clockBoundary.computableInPolyTime_fst operation input
     (encFiniteConfig (k := k) (State := Control) (Oracle := Operation))
   have hindex : ComputableInPolyTime (clockIndex (Operation := Operation))
@@ -268,7 +268,7 @@ theorem isPolyRealizableOn_clockStep [Fintype Operation] [DecidableEq Operation]
           · exact Nat.le_add_left _ _
           · exact Nat.le_add_right _ _⟩
   -- The pure parts of a running step, in polynomial time.
-  let I := encPair encBool (encPair input E)
+  let I := encProd encBool (encProd input E)
   have hread : ComputableInPolyTime (fun y : Bool × α × FiniteConfig k Bool Control Operation =>
       reading y.2.2 y.1) I (readingEncoding k Control Operation) :=
     computableInPolyTime_reading
@@ -310,7 +310,7 @@ theorem isPolyRealizableOn_clockStep [Fintype Operation] [DecidableEq Operation]
   have hrecv : ComputableInPolyTime
       (fun pair : (Bool × α × FiniteConfig k Bool Control Operation) ×
           (clockedOracle Operation).Idx => receiveNext (act pair.1) pair.1.2.2 pair.2)
-      (encPair I (clockIndexEncoding operation)) E := by
+      (encProd I (clockIndexEncoding operation)) E := by
     refine ComputableInPolyTime.finite_cases
       (tag := fun pair : (Bool × α × FiniteConfig k Bool Control Operation) ×
         (clockedOracle Operation).Idx => reading pair.1.2.2 pair.1.1)
@@ -393,19 +393,19 @@ theorem isPolyRealizableOn_clockStep [Fintype Operation] [DecidableEq Operation]
     (f := fun x : α × FiniteConfig k Bool Control Operation => x.2) (by polytime)
   have hrunning : ComputableInPolyTime
       (fun x : α × FiniteConfig k Bool Control Operation => x.2.tapes.state.isSome)
-      (encPair input E) encBool :=
+      (encProd input E) encBool :=
     (ComputableInPolyTime.of_finite Option.isSome).comp (by fun_prop : ComputableInPolyTime
-      (fun x : α × FiniteConfig k Bool Control Operation => x.2.tapes.state) (encPair input E)
+      (fun x : α × FiniteConfig k Bool Control Operation => x.2.tapes.state) (encProd input E)
         (encFinite (Option Control)))
-  have hhalt' : IsPolyRealizableOn multiTapePolyTime (bd.withInput (encPair input E)) clockAllows
+  have hhalt' : IsPolyRealizableOn multiTapePolyTime (bd.withInput (encProd input E)) clockAllows
       Set.univ fun x : α × FiniteConfig k Bool Control Operation => pure x.2 := hhalt
   have htest : ComputableInPolyTime
       (fun x : α × FiniteConfig k Bool Control Operation =>
         cond x.2.tapes.state.isSome (Sum.inl x) (Sum.inr x))
-      (encPair input E) (encSum (encPair input E) (encPair input E)) := by
+      (encProd input E) (encSum (encProd input E) (encProd input E)) := by
     polytime
-  refine ((IsPolyRealizableOn.branch (bd := bd) (inputRep := encPair input E)
-    (testRep := encPair input E) hrun hhalt' htest).mono ?_).congr ?_
+  refine ((IsPolyRealizableOn.branch (bd := bd) (inputRep := encProd input E)
+    (testRep := encProd input E) hrun hhalt' htest).mono ?_).congr ?_
   · intro x hx
     cases h : x.2.tapes.state.isSome
     · simp [h]
@@ -465,7 +465,7 @@ theorem isPolyRealizableWithSilentOn_clockRun [Finite Operation] [DecidableEq Op
   let bd := clockBoundary operation input E
   have hfst := clockBoundary.computableInPolyTime_fst operation input E
   have hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
-      (bd.withInput (encPair bd.input bd.out)).withSilent clockAllows (clockStepDomain input fuel)
+      (bd.withInput (encProd bd.input bd.out)).withSilent clockAllows (clockStepDomain input fuel)
       fun x => clockStep machine (fuel x.1) x.2 :=
     (isPolyRealizableOn_clockStep machine operation hfuel).withSilent hfst
   have hinit : ComputableInPolyTime
@@ -507,7 +507,7 @@ end Derivation
 section Converse
 
 variable {β : Type} [DecidableEq Operation] {input : α ↪ List Bool} {output : β ↪ List Bool}
-  {program : α → WordOracleComp Operation β}
+  {program : α → FunctionOracleComp Operation β}
 
 /-- **The converse of oracle adequacy, at derivations.** Every oracle PPT program has the
 interaction law of a program derived with silent calls over the clocked interface and relabelled
@@ -522,13 +522,14 @@ theorem exists_clockedDerivation_of_isOraclePPTOn (operation : Operation ↪ Lis
         ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
           ProbOracleComp.runWith oracle ((derived a).mapLens clockLens) s =
             ProbOracleComp.runWith oracle (output <$> program a) s := by
-  obtain ⟨_, k, Control, _, machine, c, d, hlaw⟩ := h
+  have := h.finite_operations
+  obtain ⟨k, Control, _, machine, c, d, hlaw⟩ := h.exists_halting_polyClock
   have hfuel : ComputableInPolyTime (fun a => c * ((input a).length + 1) ^ d) input encUnary := by
     have hlength := ComputableInPolyTime.encoding_length input
     polytime
   refine ⟨fun a => clockRun machine (c * ((input a).length + 1) ^ d) (input a),
     isPolyRealizableWithSilentOn_clockRun machine operation hfuel, fun a State oracle s => ?_⟩
-  rw [mapLens_clockRun, hlaw]
+  rw [mapLens_clockRun, ← (hlaw a State oracle s).1, ProbOracleComp.runWith_map]
 
 /-- **The converse of oracle adequacy, at runs.** Every oracle PPT program has the interaction law
 of a program implemented by a polynomial run at the standard word boundary with the premises of
@@ -538,7 +539,7 @@ theorem exists_polyRun_of_isOraclePPTOn (operation : Operation ↪ List Bool)
     (h : IsOraclePPTOn input output program) :
     ∃ (run : PolyRun multiTapePolyTime (wordBoundary operation input encBits)
         (fun _ _ => True) Set.univ) (limit : α → ℕ)
-        (program' : α → WordOracleComp Operation (List Bool)),
+        (program' : α → FunctionOracleComp Operation (List Bool)),
       run.UsesFairCoins ∧ ComputableInPolyTime limit input encUnary ∧
         run.ReadsReplyPrefix limit ∧ run.machine.Implements program' ∧
         ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
@@ -569,12 +570,12 @@ The representative is the clocked interpreter of the program's certificate, whos
 machine's. -/
 theorem exists_coinRequests_of_isOraclePPTOn (operation : Operation ↪ List Bool)
     (h : IsOraclePPTOn input output program) :
-    ∃ program' : α → WordOracleComp (Option Operation) (List Bool),
+    ∃ program' : α → FunctionOracleComp (Option Operation) (List Bool),
       IsOraclePPTOn input encBits program' ∧ (∀ a, (program' a).CallsIn (Set.range Sum.inr)) ∧
         ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
           ProbOracleComp.runWith (coinOracle oracle) (program' a) s =
             ProbOracleComp.runWith oracle (output <$> program a) s := by
-  have : Finite Operation := h.1
+  have := h.finite_operations
   obtain ⟨derived, hderived, hlaw⟩ := exists_clockedDerivation_of_isOraclePPTOn operation h
   have hcap : ComputableInPolyTime
       (fun position : (clockedOracle Operation).A => position.elim (fun _ => 1) Prod.snd)

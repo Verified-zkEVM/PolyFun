@@ -30,8 +30,8 @@ polynomial time (`Lens.ofCodec_isAdmissible`). Oracle adequacy along a lens then
 typed program strict oracle PPT once lowered
 (`IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec`).
 
-Against the word oracle that the codec presents for a typed oracle (`OracleCodec.wordOracle`), the
-lowered program runs as the typed program, when every encoded reply fits its cap and decoding
+Against the word oracle that the codec presents for a typed oracle (`OracleCodec.functionOracle`),
+the lowered program runs as the typed program, when every encoded reply fits its cap and decoding
 inverts encoding (`runWith_wordOracle_mapLens_ofCodec`). That is handler transport along the lens
 (`FreeM.liftM_mapLens`), and names no machine.
 
@@ -141,7 +141,7 @@ theorem typedIndex_injective : Function.Injective (typedIndex c) := by
 /-- The encoding of a flat answer index of a typed interface, given an encoding of the queries. -/
 abbrev typedIndexWordEncoding (query : Q ↪ List Bool) :
     (ℕ × ℕ) ⊕ (Q × List Bool) ↪ List Bool :=
-  encSum (encPair encUnary encUnary) (encPair query encBits)
+  encSum (encProd encUnary encUnary) (encProd query encBits)
 
 /-- The encoding of the answer indices of a typed interface. -/
 def typedIndexEncoding (query : Q ↪ List Bool) : (probOracle spec).Idx ↪ List Bool :=
@@ -236,20 +236,20 @@ the request of a query, the cap and the re-encoded decoded reply are computed in
 the premises of cslib-frontier's one-call rule `IsOraclePPTOn.queryWord`. -/
 theorem _root_.PFunctor.Lens.ofCodec_isAdmissible {query : Q ↪ List Bool}
     {operation : Op ↪ List Bool} {input : α ↪ List Bool} {out : β ↪ List Bool}
-    (henc : ComputableInPolyTime c.encodeQuery query (encPair operation encBits))
-    (hreply : ComputableInPolyTime (reencode c cap dec) (encPair query encBits) encBits) :
+    (henc : ComputableInPolyTime c.encodeQuery query (encProd operation encBits))
+    (hreply : ComputableInPolyTime (reencode c cap dec) (encProd query encBits) encBits) :
     (Lens.ofCodec c cap dec).IsAdmissible multiTapePolyTime (typedBoundary c query input out)
       (wordBoundary operation input out).pos (wordBoundary operation input out).idx where
   onPos := by
     have hflat : ComputableInPolyTime
         (Sum.elim (fun n : ℕ => (Sum.inl n : ℕ ⊕ (Op × List Bool)))
           fun q : Q => Sum.inr (c.encodeQuery q))
-        (encSum encUnary query) (encSum encUnary (encPair operation encBits)) := by
+        (encSum encUnary query) (encSum encUnary (encProd operation encBits)) := by
       polytime
     exact hflat.of_enc_eq fun position => by rcases position with _ | _ <;> rfl
   onPull := by
     have hflat : ComputableInPolyTime (codecPullFlat (β := β) c cap dec)
-        (encPair (encSum out (encSum encUnary query)) (wordIndexWordEncoding operation))
+        (encProd (encSum out (encSum encUnary query)) (wordIndexWordEncoding operation))
         (encOption (typedIndexWordEncoding query)) := by
       unfold codecPullFlat
       polytime
@@ -282,9 +282,9 @@ theorem IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec [Finite Op]
     {program : α → ProbOracleComp spec β}
     (h : IsPolyRealizableWithSilentOn multiTapePolyTime
       (typedBoundary c query input out).withSilent allows Set.univ program)
-    (henc : ComputableInPolyTime c.encodeQuery query (encPair operation encBits))
+    (henc : ComputableInPolyTime c.encodeQuery query (encProd operation encBits))
     (hcap : ComputableInPolyTime cap query encUnary)
-    (hreply : ComputableInPolyTime (reencode c cap dec) (encPair query encBits) encBits)
+    (hreply : ComputableInPolyTime (reencode c cap dec) (encProd query encBits) encBits)
     (hallows : ∀ position direction,
       allows position ((Lens.ofCodec c cap dec).toFunB position direction))
     (hcoins : ∀ a, (program a).CallsIn fairPositions) :
@@ -308,19 +308,19 @@ theorem runWith_wordOracle_mapLens_ofCodec {State γ : Type}
     (hcap : ∀ q answer, (c.encodeReply q answer).length ≤ cap q)
     (hdec : ∀ q answer, dec q (c.encodeReply q answer) = answer)
     (program : ProbOracleComp spec γ) (s : State) :
-    ProbOracleComp.runWith (c.wordOracle oracle)
-        ((program.mapLens (Lens.ofCodec c cap dec) : WordOracleComp Op γ)) s =
+    ProbOracleComp.runWith (c.functionOracle oracle)
+        ((program.mapLens (Lens.ofCodec c cap dec) : FunctionOracleComp Op γ)) s =
       ProbOracleComp.runWith oracle program s := by
   induction program generalizing s with
   | pure _ => rfl
   | liftBind position rest ih =>
       rcases position with n | q
       · exact congrArg _ (funext fun result => ih _ _)
-      · change ((c.wordOracle oracle (c.encodeQuery q)) s).bind (fun result =>
-            ProbOracleComp.runWith (c.wordOracle oracle)
+      · change ((c.functionOracle oracle (c.encodeQuery q)) s).bind (fun result =>
+            ProbOracleComp.runWith (c.functionOracle oracle)
               ((rest (dec q (result.1.take (cap q)))).mapLens (Lens.ofCodec c cap dec)) result.2) =
           (oracle q s).bind fun result => ProbOracleComp.runWith oracle (rest result.1) result.2
-        rw [OracleCodec.wordOracle_encodeQuery]
+        rw [OracleCodec.functionOracle_encodeQuery]
         change ((oracle q s).map fun result => (c.encodeReply q result.1, result.2)).bind _ = _
         rw [PMF.bind_map]
         refine congrArg _ (funext fun result => ?_)
