@@ -59,11 +59,11 @@ namespace PFunctor
 variable {P : PFunctor.{uA, uB}} {α : Type v} {l : Type w}
 
 /-- A specification is additive when each operation is additive in its continuation. -/
-@[expose] def OpSpec.Additive [Add l] (Φ : OpSpec P l) : Prop :=
+@[expose] protected def OpSpec.Additive [Add l] (Φ : OpSpec P l) : Prop :=
   ∀ (a : P.A) (k₁ k₂ : P.B a → l), Φ a (fun b => k₁ b + k₂ b) = Φ a k₁ + Φ a k₂
 
 /-- A specification is subadditive when each operation is at most additive in its continuation. -/
-@[expose] def OpSpec.Subadditive [Add l] [LE l] (Φ : OpSpec P l) : Prop :=
+@[expose] protected def OpSpec.Subadditive [Add l] [LE l] (Φ : OpSpec P l) : Prop :=
   ∀ (a : P.A) (k₁ k₂ : P.B a → l), Φ a (fun b => k₁ b + k₂ b) ≤ Φ a k₁ + Φ a k₂
 
 theorem OpSpec.Additive.subadditive [Add l] [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Additive) :
