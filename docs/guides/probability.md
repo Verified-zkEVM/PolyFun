@@ -274,6 +274,19 @@ relates kernel comparison to function factorization for deterministic experiment
   (`measure_le_of_not_containsMarked_subsetsOfCard`). With one mark the finder is the integration
   spec (`OpSpec.finder_single`), and with every answer marked it is the product of the runs
   (`OpSpec.finder_all`).
+- **The finder as a program**
+  ([`Free/Measure/Finder`](../../PolyFun/PFunctor/Free/Measure/Finder.lean)).
+  `FreeM.find S leaf t` runs the finder over the requests of `t` and uniform draws (`Draw`,
+  answered by `OpSpec.finderRun ν`), and returns a selected tree, if it finds one, with the number
+  of runs it made. At a request it runs below one answer drawn from `ν`; if that run found
+  something it searches the other answers in a uniform order, and its state is the request
+  dissected into the answers tried, with their results, and the answers not yet tried
+  ([McB08](../../REFERENCES.md)). It succeeds with the probability of the fold of
+  `OpSpec.finder S ν` (`wpFold_find_success`). The results below the answers are a sampled supply
+  read in the order of the draws, so the search is analysed by sampling first. For the display
+  of sets of `k a` answers under uniform answers, the expected number of runs is at most the fold
+  of the answer measures scaled by `k` (`wpFold_find_count_le`), the product of the thresholds
+  over a fixed list of requests (`wpFold_find_sample_count_le`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
