@@ -76,12 +76,12 @@ variable {P : PFunctor.{uA, uB}} {l : Type w}
 namespace OpSpec
 
 /-- The calls of `Φ` commute: two calls give the same value in either order. -/
-@[expose] def Commutative (Φ : OpSpec P l) : Prop :=
+@[expose] protected def Commutative (Φ : OpSpec P l) : Prop :=
   ∀ (a b : P.A) (k : P.B a → P.B b → l),
     (Φ a fun u => Φ b fun v => k u v) = Φ b fun v => Φ a fun u => k u v
 
 /-- A call of `Φ` whose answer is unused has no effect: it keeps each constant. -/
-@[expose] def Affine (Φ : OpSpec P l) : Prop :=
+@[expose] protected def Affine (Φ : OpSpec P l) : Prop :=
   ∀ (a : P.A) (t : l), (Φ a fun _ => t) = t
 
 theorem demonic_commutative : (demonic P).Commutative :=
