@@ -46,6 +46,17 @@ example [DecidableEq P.A] (target : P.A) (x : α) :
     Cursor.atCall target 0 (Cursor.root (FreeM.pure x : FreeM P α)) = false :=
   rfl
 
+/-- A common log followed by a request gives a single residual for both paths.
+The answers at that request need not differ. -/
+example {t : FreeM P α} (p q : Path t) {events s₁ s₂ : List P.Idx} {e : P.Idx}
+    (hp : (Path.trace t p).toList = events ++ e :: s₁)
+    (hq : (Path.trace t q).toList = events ++ s₂) :
+    ∃ c : Cursor t, head? c.residual = some e.1 ∧
+      ∃ i j, c.plug i = p ∧ c.plug j = q := by
+  obtain ⟨⟨c, i, j⟩, rfl, rfl, rfl⟩ :=
+    Path.exists_forked_of_trace_prefix p q (log := events) ⟨_, hp.symm⟩ ⟨_, hq.symm⟩
+  exact ⟨c, c.head?_eq_of_trace_plug i hp, i, j, rfl, rfl⟩
+
 end Bodies
 
 /-! ## Monadic spelling -/

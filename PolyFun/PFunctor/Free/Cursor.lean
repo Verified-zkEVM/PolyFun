@@ -407,6 +407,61 @@ theorem trace_plug (cursor : Cursor program) (path : Path cursor.residual) :
       cursor.trace * Path.trace cursor.residual path :=
   Spine.trace_plug cursor.spine path
 
+/-- In a fixed program the list of requests and answers determines the cursor, even when
+several branches have the same residual. -/
+theorem trace_injective : Function.Injective (trace (program := program)) := by
+  suffices ∀ c d : Cursor program, c.trace = d.trace → c = d from fun {c d} => this c d
+  induction program using FreeM.rec with
+  | pure => rw [forall_pure_iff, forall_pure_iff]; exact fun _ => rfl
+  | liftBind a next ih =>
+    rw [forall_liftBind_iff]
+    constructor
+    · rw [forall_liftBind_iff]
+      refine ⟨fun _ => rfl, fun b c h => ?_⟩
+      cases congrArg FreeMonoid.toList h
+    · intro b c
+      rw [forall_liftBind_iff]
+      constructor
+      · intro h
+        cases congrArg FreeMonoid.toList h
+      · intro b' d h
+        have head : (⟨a, b⟩ : P.Idx) = ⟨a, b'⟩ :=
+          (List.cons.inj (congrArg FreeMonoid.toList h)).1
+        have hb : b = b' := eq_of_heq (Sigma.mk.inj head).2
+        subst b'
+        rw [trace_down, trace_down] at h
+        exact congrArg (down b) (ih b c d (mul_left_cancel h))
+
+/-- A prefix of the event log picks out a cursor and the remaining path. -/
+theorem exists_of_trace_prefix (path : Path program) {log : List P.Idx}
+    (h : log <+: (Path.trace program path).toList) :
+    ∃ c : Cursor program, c.trace.toList = log ∧ ∃ tail, c.plug tail = path := by
+  induction program using FreeM.rec generalizing log with
+  | pure =>
+      have he : log = [] := List.prefix_nil.mp h
+      exact ⟨root _, he.symm, path, rfl⟩
+  | liftBind a next ih =>
+      obtain ⟨b, path⟩ := path
+      cases log with
+      | nil => exact ⟨root _, rfl, _, rfl⟩
+      | cons e l =>
+          obtain ⟨suffix, hs⟩ := h
+          obtain ⟨rfl, hl⟩ := List.cons.inj hs
+          obtain ⟨c, rfl, tail, rfl⟩ := ih b path (log := l) ⟨suffix, hl⟩
+          exact ⟨down b c, rfl, tail, rfl⟩
+
+/-- A path visits a cursor precisely when its trace begins with the cursor's trace. -/
+theorem exists_plug_iff (c : Cursor program) (path : Path program) :
+    (∃ tail, c.plug tail = path) ↔ c.trace.toList <+: (Path.trace program path).toList := by
+  constructor
+  · rintro ⟨tail, rfl⟩
+    rw [trace_plug]
+    exact ⟨_, rfl⟩
+  · intro h
+    obtain ⟨d, he, hd⟩ := exists_of_trace_prefix path h
+    have : d = c := trace_injective (congrArg FreeMonoid.ofList he)
+    exact this ▸ hd
+
 /-! ## Immediate edges and extension witnesses -/
 
 namespace Edge

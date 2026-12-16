@@ -113,75 +113,24 @@ theorem interpExcept_bind
   let next : Except ε α → ITree E (Except ε β)
     | .error e => pure (.error e)
     | .ok a => interpExcept (k a)
-  refine ITree.bisim
-    (fun (u v : ITree E (Except ε β)) =>
-      u = v ∨
-      ∃ t : ITree (ExceptE.{uε, uB} ε + E :
-          PFunctor.{max uε uEA, uB}) α,
-        u = interpExcept (bind t k) ∧
-        v = bind (interpExcept t) next)
-    ?_ _ _ (Or.inr ⟨t, rfl, rfl⟩)
-  rintro u v (rfl | ⟨t, rfl, rfl⟩)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have ht : t = pure r := eq_pure_of_dest h
-        subst ht
-        rw [bind_pure_left, interpExcept_pure, bind_pure_left]
-        rcases hk : ITree.shape' (interpExcept (k r)) with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        have ht : t = step (c PUnit.unit) := by
-          apply eq_of_shape'_eq
-          rw [h]
-          rfl
-        subst ht
-        rw [bind_step, interpExcept_step, interpExcept_step, bind_step]
-        exact ⟨.step,
-          fun _ => interpExcept (bind (c PUnit.unit) k),
-          fun _ => bind (interpExcept (c PUnit.unit)) next,
-          shape'_step _, shape'_step _,
-          fun _ => Or.inr ⟨c PUnit.unit, rfl, rfl⟩⟩
-    | query event =>
-        cases event with
-        | inl e =>
-            change PEmpty.{uB + 1} → ITree
-              (ExceptE.{uε, uB} ε + E :
-                PFunctor.{max uε uEA, uB}) α at c
-            have ht : t = query
-                (Sum.inl e : (ExceptE.{uε, uB} ε + E :
-                  PFunctor.{max uε uEA, uB}).A) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [bind_query, interpExcept_throw,
-              interpExcept_throw, bind_pure_left]
-            rcases hp : ITree.shape'
-                (pure (F := E) (Except.error e : Except ε β)) with ⟨sh', c'⟩
-            exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-        | inr e =>
-            change E.B e → ITree
-              (ExceptE.{uε, uB} ε + E :
-                PFunctor.{max uε uEA, uB}) α at c
-            have ht : t = query
-                (Sum.inr e : (ExceptE.{uε, uB} ε + E :
-                  PFunctor.{max uε uEA, uB}).A) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [bind_query, interpExcept_query_external,
-              interpExcept_query_external, bind_query]
-            exact ⟨.query e,
-              fun b => interpExcept (bind (c b) k),
-              fun b => bind (interpExcept (c b)) next,
-              shape'_query _ _, shape'_query _ _,
-              fun b => Or.inr ⟨c b, rfl, rfl⟩⟩
+  refine bisim_of_step (fun u => interpExcept (bind u k))
+    (fun u => bind (interpExcept u) next) ?_ t
+  intro u
+  induction u using shape_cases with
+  | pure r =>
+      rw [bind_pure_left, interpExcept_pure, bind_pure_left]
+      exact .refl _
+  | step u =>
+      simp only [bind_step, interpExcept_step]
+      exact .step u
+  | query a c =>
+      cases a with
+      | inl e =>
+          simp only [bind_query, interpExcept_throw, bind_pure_left]
+          exact .refl _
+      | inr e =>
+          simp only [bind_query, interpExcept_query_external]
+          exact .query e c
 
 @[simp] theorem runExcept_eq_interpExcept
     (t : ITree (ExceptE.{uε, uB} ε + E :

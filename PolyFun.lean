@@ -119,6 +119,7 @@ public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.IPFunctor.Scoped.CostD.Syntax
 public import PolyFun.IPFunctor.Scoped.CostD.TimeAdm
 public import PolyFun.IPFunctor.Scoped.CostD.TimeAdmGrading
+public import PolyFun.IPFunctor.Scoped.CostD.TimedSim
 public import PolyFun.IPFunctor.Scoped.CostD.Tree
 public import PolyFun.IPFunctor.Scoped.CostD.Unfold
 public import PolyFun.IPFunctor.Scoped.CostD.Uses
@@ -296,6 +297,7 @@ public import PolyFun.Interaction.Open.OpenSyntax.Interp
 public import PolyFun.Interaction.Open.OpenSyntax.Raw
 public import PolyFun.Interaction.Open.OpenTheory
 public import PolyFun.Interaction.Open.OpenTheory.Congruence
+public import PolyFun.Interaction.Open.OpenTheory.Context
 public import PolyFun.Interaction.Open.OpenTheory.Family
 public import PolyFun.Interaction.Open.OpenTheory.PlugFactorization
 public import PolyFun.Interaction.Open.OpenTheory.Quotient

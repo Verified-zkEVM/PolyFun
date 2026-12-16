@@ -781,6 +781,13 @@ larger than the largest of the environment's leaves and `L + b` (`Tm.FirstOrder.
 The bound holds at every round of an `iter`, whatever the count, because duplication does not grow
 a leaf.
 
+`CostD/TimedSim.lean` relates a ticked program over `P` to one over `Q`: `TimedSim l q q' R K n x t`
+says the target `t` calls the image of each call of the source `x` along the lens `l`, in the same
+order, with leaves related by `R`, and charges on every path at most `n` plus `K` times those of `x`.
+The relation is how a bound on one program transfers to its translation (`TimedSim.cost_le`, closed
+under bind by `TimedSim.bind`), and the erased programs, with their interpretations by a handler,
+agree (`TimedSim.freeRel_erase`, `TimedSim.liftM_erase`).
+
 `CostD/Uses.lean` collects the operations a term calls (`Tm.queries`) and the primitives it applies
 (`Tm.prims`). A term calls finitely many operations (`Tm.queries_finite`). The arguments of each
 constructor of D form a `Fintype` (`Tm.instFintypeArg`, in the same file), so the Boolean tests of
