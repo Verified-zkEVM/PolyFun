@@ -6,6 +6,7 @@ Authors: Devon Tuma, Quang Dao
 
 module
 
+public import ToCslib.Algebra.BigOperators.Intervals
 public import ToCslib.Algebra.PolynomialGrowth
 public import ToCslib.CategoryTheory.DoubleCategory.Thin
 public import ToCslib.Computability.Machines.Turing.SingleTape.Deterministic
@@ -59,6 +60,7 @@ public import ToCslib.Probability.Distributions.SetBernoulli
 public import ToCslib.Probability.Kernel.Subprobability
 public import ToCslib.Probability.UniformOn
 public import ToCslib.Probability.UniformOn.PMF
+public import ToCslib.Topology.Algebra.InfiniteSum.Option
 
 /-!
 # Extensions of the pinned cslib library

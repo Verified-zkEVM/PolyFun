@@ -824,3 +824,19 @@ tradition. Making the axiom visible is a consequence of this layer being
 multi-sorted and representation-indexed.
 
 Used in: `docs/guides/realizability.md`.
+
+## Probability citations
+
+### Pat08 — Patarin, *The "Coefficients H" Technique*
+
+Jacques Patarin.
+*The "Coefficients H" Technique*.
+In *Selected Areas in Cryptography (SAC 2008)*, Lecture Notes in Computer Science 5381,
+pp. 328–345, 2009.
+DOI: <https://doi.org/10.1007/978-3-642-04159-4_21>
+
+Bounds the distance between two interactions by comparing the probabilities of whole
+transcripts: a lower bound on their ratio outside a set of bad transcripts, plus the probability
+of a bad transcript.
+
+Used in: `PolyFun/PFunctor/Free/Measure/Leaves.lean`.
