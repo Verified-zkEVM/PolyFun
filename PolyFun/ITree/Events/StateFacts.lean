@@ -125,133 +125,31 @@ theorem interpState_bind {β : Type uβ}
     (s : σ) :
     interpState (bind t k) s =
       bind (interpState t s) (fun p => interpState (k p.2) p.1) := by
-  let next : σ × α → ITree E (σ × β) :=
-    fun p => interpState (k p.2) p.1
-  refine ITree.bisim
-    (fun (u v : ITree E (σ × β)) =>
-      u = v ∨
-      ∃ (s : σ)
-        (t : ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α),
-        u = interpState (bind t k) s ∧
-        v = bind (interpState t s) next)
-    ?_ _ _ (Or.inr ⟨s, t, rfl, rfl⟩)
-  rintro u v (rfl | ⟨s, t, rfl, rfl⟩)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have ht : t = pure r := eq_pure_of_dest h
-        subst ht
-        rw [bind_pure_left, interpState_pure, bind_pure_left]
-        rcases hk : ITree.shape' (interpState (k r) s) with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        have ht : t = step (c PUnit.unit) := by
-          apply eq_of_shape'_eq
-          rw [h]
-          rfl
-        subst ht
-        rw [bind_step, interpState_step, interpState_step, bind_step]
-        exact ⟨.step,
-          fun _ => interpState (bind (c PUnit.unit) k) s,
-          fun _ => bind (interpState (c PUnit.unit) s) next,
-          shape'_step _, shape'_step _,
-          fun _ => Or.inr ⟨s, c PUnit.unit, rfl, rfl⟩⟩
-    | query event =>
-        cases event with
-        | inl stateEvent =>
-            cases stateEvent with
-            | get =>
-                change σ → ITree
-                  (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α at c
-                have ht : t = query
-                    (Sum.inl StateE.Shape.get :
-                      (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) c := by
-                  apply eq_of_shape'_eq
-                  rw [h]
-                  rfl
-                subst ht
-                clear h
-                let getEvent :
-                    (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A :=
-                  Sum.inl StateE.Shape.get
-                have hLeft : ITree.shape'
-                    (interpState (bind (query getEvent c) k) s) =
-                    .mk .step (fun _ => interpState (bind (c s) k) s) := by
-                  rw [interpState, shape'_corec_apply]
-                  simp only [interpStateStep]
-                  rfl
-                have hState : ITree.shape'
-                    (interpState (query getEvent c) s) =
-                    .mk .step (fun _ => interpState (c s) s) := by
-                  rw [interpState, shape'_corec_apply]
-                  simp only [interpStateStep]
-                  rfl
-                have hRight : ITree.shape'
-                    (bind (interpState (query getEvent c) s) next) =
-                    .mk .step (fun _ => bind (interpState (c s) s) next) :=
-                  dest_bind_step next _ _ hState
-                exact ⟨.step,
-                  fun _ => interpState (bind (c s) k) s,
-                  fun _ => bind (interpState (c s) s) next,
-                  hLeft, hRight,
-                  fun _ => Or.inr ⟨s, c s, rfl, rfl⟩⟩
-            | put s' =>
-                change PUnit.{uσ + 1} → ITree
-                  (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α at c
-                have ht : t = query
-                    (Sum.inl (StateE.Shape.put s') :
-                      (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) c := by
-                  apply eq_of_shape'_eq
-                  rw [h]
-                  rfl
-                subst ht
-                clear h
-                let putEvent :
-                    (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A :=
-                  Sum.inl (StateE.Shape.put s')
-                have hLeft : ITree.shape'
-                    (interpState (bind (query putEvent c) k) s) =
-                    .mk .step (fun _ =>
-                      interpState (bind (c PUnit.unit) k) s') := by
-                  rw [interpState, shape'_corec_apply]
-                  simp only [interpStateStep]
-                  rfl
-                have hState : ITree.shape'
-                    (interpState (query putEvent c) s) =
-                    .mk .step (fun _ => interpState (c PUnit.unit) s') := by
-                  rw [interpState, shape'_corec_apply]
-                  simp only [interpStateStep]
-                  rfl
-                have hRight : ITree.shape'
-                    (bind (interpState (query putEvent c) s) next) =
-                    .mk .step (fun _ =>
-                      bind (interpState (c PUnit.unit) s') next) :=
-                  dest_bind_step next _ _ hState
-                exact ⟨.step,
-                  fun _ => interpState (bind (c PUnit.unit) k) s',
-                  fun _ => bind (interpState (c PUnit.unit) s') next,
-                  hLeft, hRight,
-                  fun _ => Or.inr ⟨s', c PUnit.unit, rfl, rfl⟩⟩
-        | inr e =>
-            change E.B e → ITree
-              (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α at c
-            have ht : t = query
-                (Sum.inr e :
-                  (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [bind_query, interpState_query_external,
-              interpState_query_external, bind_query]
-            exact ⟨.query e,
-              fun b => interpState (bind (c b) k) s,
-              fun b => bind (interpState (c b) s) next,
-              shape'_query _ _, shape'_query _ _,
-              fun b => Or.inr ⟨s, c b, rfl, rfl⟩⟩
+  refine bisim_of_step
+    (fun p : σ × ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α =>
+      interpState (bind p.2 k) p.1)
+    (fun p => bind (interpState p.2 p.1) fun q => interpState (k q.2) q.1) ?_ (s, t)
+  rintro ⟨s, t⟩
+  induction t using shape_cases with
+  | pure r =>
+      simp only [bind_pure_left, interpState_pure]
+      exact .refl _
+  | step t =>
+      simp only [bind_step, interpState_step]
+      exact .step (s, t)
+  | query a next =>
+      cases a with
+      | inl op =>
+          cases op with
+          | get =>
+              simp only [bind_query, interpState_get, bind_step]
+              exact .step (s, next s)
+          | put s' =>
+              simp only [bind_query, interpState_put, bind_step]
+              exact .step (s', next PUnit.unit)
+      | inr e =>
+          simp only [bind_query, interpState_query_external]
+          exact .query e fun b => (s, next b)
 
 @[simp] theorem runState_eq_interpState
     (t : ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α)
