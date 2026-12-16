@@ -369,6 +369,7 @@ public import PolyFun.PFunctor.Dynamical.Bisimulation
 public import PolyFun.PFunctor.Dynamical.CofreeMate
 public import PolyFun.PFunctor.Dynamical.CofreeMate.FiniteProjection
 public import PolyFun.PFunctor.Dynamical.Combinators
+public import PolyFun.PFunctor.Dynamical.Context
 public import PolyFun.PFunctor.Dynamical.DynComputation
 public import PolyFun.PFunctor.Dynamical.DynComputation.Bounded
 public import PolyFun.PFunctor.Dynamical.DynComputation.BoundedClosure
@@ -377,6 +378,7 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
 public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
 public import PolyFun.PFunctor.Dynamical.DynComputation.Loop
+public import PolyFun.PFunctor.Dynamical.DynComputation.Pause
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
@@ -439,10 +441,12 @@ public import PolyFun.PFunctor.Free.Except
 public import PolyFun.PFunctor.Free.Fold
 public import PolyFun.PFunctor.Free.HandlerMachine
 public import PolyFun.PFunctor.Free.Measure
+public import PolyFun.PFunctor.Free.Measure.Completions
 public import PolyFun.PFunctor.Free.Measure.Context
 public import PolyFun.PFunctor.Free.Measure.EvalDist
 public import PolyFun.PFunctor.Free.Measure.Expectation
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
+public import PolyFun.PFunctor.Free.Measure.Finder
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel.Attr
 public import PolyFun.PFunctor.Free.Measure.Fork
@@ -454,6 +458,7 @@ public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
 public import PolyFun.PFunctor.Free.Measure.Positions
+public import PolyFun.PFunctor.Free.Measure.Rewind
 public import PolyFun.PFunctor.Free.Measure.Selected
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
 public import PolyFun.PFunctor.Free.Measure.Support
@@ -537,6 +542,7 @@ public import PolyFun.PFunctor.Lens.State
 public import PolyFun.PFunctor.Lens.Universal
 public import PolyFun.PFunctor.Lens.Yoneda
 public import PolyFun.PFunctor.M
+public import PolyFun.PFunctor.M.Context
 public import PolyFun.PFunctor.M.Vertex
 public import PolyFun.PFunctor.M.WellFounded
 public import PolyFun.PFunctor.Measure
@@ -566,6 +572,7 @@ public import PolyFun.PFunctor.SubstMonoid
 public import PolyFun.PFunctor.SubstMonoid.Convolution
 public import PolyFun.PFunctor.SubstMonoid.Extension
 public import PolyFun.PFunctor.Supply
+public import PolyFun.PFunctor.Supply.Sample
 public import PolyFun.PFunctor.Supply.Trace
 public import PolyFun.PFunctor.Trace
 public import PolyFun.PFunctor.Wiring
