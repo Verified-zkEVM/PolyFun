@@ -100,7 +100,6 @@ def countSteps (n : Nat) : StateT Nat Id (Fin n → Nat) :=
 example (n : Nat) : ⦃ fun s => s = 0 ⦄ countSteps n ⦃ fun _ s => s = n ⦄ := by
   vcgen [countSteps] invariants
     · fun k _ s => s = k
-  simp_all
 
 /- The sequence combinators keep the first, respectively the second, value. -/
 example : ⦃ True ⦄ ((pure true : Id Bool) <* (pure 0 : Id Nat)) ⦃ fun b => b = true ⦄ := by
@@ -114,7 +113,6 @@ example : ⦃ True ⦄ ((pure 0 : Id Nat) *> (pure true : Id Bool)) ⦃ fun b =>
 example : ⦃ True ⦄ (guard (2 < 1) : OptionT Id Unit)
     ⦃ fun _ => False; estack⟨fun _ => True⟩ ⦄ := by
   vcgen
-  exact absurd ‹2 < 1› (by decide)
 
 section Lattice
 
@@ -124,7 +122,6 @@ open scoped PolyFunTest.Det.ENatWP
 example : ⦃ (3 : ℕ∞) ⦄ (do guard (1 < 2); OptionT.lift (pure 3 : Det ℕ∞) : OptionT Det ℕ∞)
     ⦃ fun n => n; estack⟨fun _ => 0⟩ ⦄ := by
   vcgen
-  exact absurd ‹¬ (1 < 2)› (by decide)
 
 end Lattice
 

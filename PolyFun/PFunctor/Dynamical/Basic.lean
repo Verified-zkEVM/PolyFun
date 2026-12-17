@@ -355,7 +355,7 @@ def ofGraph (src tgt : E → V) : DynSystem V (emanation src) :=
 @[simp] theorem expose_ofGraph (src tgt : E → V) (v : V) : (ofGraph src tgt).expose v = v := rfl
 
 @[simp] theorem update_ofGraph (src tgt : E → V) (v : V) (e : {e : E // src e = v}) :
-    (ofGraph src tgt).update v e = tgt e.1 := rfl
+    (ofGraph src tgt).update v e = tgt e.val := rfl
 
 end DynSystem
 

@@ -103,7 +103,7 @@ certificate makes polynomially many external calls on every path, counted by the
 length. -/
 theorem IsOraclePPTOn.exists_isChargeBound_and_callsIn {Operation α β : Type}
     [DecidableEq Operation] {input : α ↪ List Bool} {output : β ↪ List Bool}
-    {program : α → WordOracleComp Operation β} (h : IsOraclePPTOn input output program) :
+    {program : α → FunctionOracleComp Operation β} (h : IsOraclePPTOn input output program) :
     ∃ c d : ℕ, ∀ a,
       FreeM.IsChargeBound (program a) (Sum.elim (fun _ => 0) (fun _ => 1))
         (c * ((input a).length + 1) ^ d) ∧

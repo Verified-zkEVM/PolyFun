@@ -40,7 +40,7 @@ theorem countTrue_le (n : Nat) : ⦃ True ⦄ countTrue n ⦃ fun r => r ≤ n �
   vcgen [countTrue] invariants
     · fun pref _ k => k ≤ pref.length
   all_goals simp_all
-  omega
+  all_goals omega
 
 /-- `if let` over an optional query result. -/
 def firstOrDefault (o : Option Bool) : FreeM coinP Bool := do

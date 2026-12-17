@@ -120,7 +120,7 @@ def equivWellFoundedResumption :
 
 /-- The equivalence sends a program to its embedding `toResumption`. -/
 @[simp] theorem equivWellFoundedResumption_coe (program : FreeM P α) :
-    (equivWellFoundedResumption program).1 = toResumption program :=
+    (equivWellFoundedResumption program).val = toResumption program :=
   (toResumption_eq_toM_toWWithReturn program).symm
 
 @[simp] theorem equivWellFoundedResumption_symm_apply

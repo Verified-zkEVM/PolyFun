@@ -46,7 +46,7 @@ theorem scatter_spec [AddCommMonoid α] (r : Fin m → Fin n) (w : Vector α m) 
     (scatter r w).get i = Finsupp.mapDomain r (Finsupp.equivFunOnFinite.symm w.get) i := by
   rw [scatter, get_foldl_add, Finsupp.mapDomain_apply, Finsupp.sum_fintype _ _ (by simp)]
   change (Vector.replicate n (0 : α))[i.val] + _ = _
-  simp [Finsupp.single_apply]
+  simp [Finsupp.single_apply, eq_comm]
 
 /-- Scattering along a composite index map gives the same weights as the two successive scatters. -/
 theorem scatter_comp [AddCommMonoid α] {k : Nat} (r : Fin m → Fin n) (q : Fin k → Fin m)

@@ -184,12 +184,12 @@ theorem search_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
   -- Guess at the word, and keep it if the guess is true.
   have hkeep : ComputableInPolyTime
       (fun pair : (List (List Bool) × List Bool) × Bool => if pair.2 then some pair.1.2 else none)
-      (encPair (encPair (encList encBits) encBits) encBool) (encOption encBits) :=
+      (encProd (encProd (encList encBits) encBits) encBool) (encOption encBits) :=
     ComputableInPolyTime.ite (ComputableInPolyTime.snd _ _)
       ((ComputableInPolyTime.optionSome _).comp
         ((ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.fst _ _))) (.const none)
   exact isPolyRealizableWithSilentOn_handledCall
-    (bd := (bd.withInput (encPair bd.input encBits)).withOut (encOption bd.out)) access Kind.guess
+    (bd := (bd.withInput (encProd bd.input encBits)).withOut (encOption bd.out)) access Kind.guess
     (ComputableInPolyTime.snd _ _) hkeep
 
 /-! ## A counted loop with no calls between iterations -/

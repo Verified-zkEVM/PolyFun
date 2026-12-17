@@ -209,7 +209,7 @@ through the inclusion of directions. -/
 theorem demonicUnder_eq (allows : (a : P.A) → P.B a → Prop) :
     demonicUnder allows = fun a k => demonic (P.restrict allows) a (k ∘ Subtype.val) := by
   funext a k
-  exact propext ⟨fun h b => h b.1 b.2, fun h b hb => h ⟨b, hb⟩⟩
+  exact propext ⟨fun h b => h b.val b.property, fun h b hb => h ⟨b, hb⟩⟩
 
 end OpSpec
 

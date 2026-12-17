@@ -73,7 +73,8 @@ states how the two predicates behave along the constructions of `DynComputation`
 
 The forward implication of `resolvesIn_iff_exists_unroll_eq_map_some` uses `Classical.choice`.
 The proof extracts a residual program from each answer branch and assembles those programs into
-one `FreeM` continuation. The recursive execution and resource proofs introduce no choice.
+one `FreeM` continuation. The recursive execution and resource proofs use choice only through
+`omega`.
 The semantic comparison `unroll_eq_truncate` inherits `Classical.choice` from the M-type and
 resumption constructions.
 -/

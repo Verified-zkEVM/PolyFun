@@ -42,7 +42,7 @@ example {G : Type} [Group G] {F : G → Type → Type} [GradedMonad G F] :
 example : monadRel (pure 1 : Option Nat) (some 1) := rfl
 
 /- A lawful lift presents a Dijkstra monad whose computations at `na` lift to `na`. -/
-example : (dPure (w := Option) (d := fun na => { ma : Option _ // monadLift ma = na }) 3).1 =
+example : (dPure (w := Option) (d := fun na => { ma : Option _ // monadLift ma = na }) 3).val =
     some 3 := rfl
 
 /- A free Dijkstra computation spells its specification as binds ending in `pure`. -/

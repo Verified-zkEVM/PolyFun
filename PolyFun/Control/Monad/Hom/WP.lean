@@ -63,7 +63,6 @@ variable {m : Type u → Type v} {n : Type u → Type w}
 def transportWPOf (F : ∀ {α : Type u}, m α → n α) (α : Type u) [WP (n α) α Pred EPred] :
     WP (m α) α Pred EPred where
   trans x := WP.trans (F x)
-  trans_monotone x := WP.trans_monotone (F x)
 
 /-- The transported `wp` is the target's `wp` of the image. Not `@[simp]`: core's `wp` is the
 normal form. -/

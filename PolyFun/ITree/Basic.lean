@@ -62,7 +62,7 @@ visible queries first. `ITree F α` is a one-field structure around that carrier
 definitionally inverse `ITree.toM` and `ITree.ofM` maps. The separate `ITree.ViewPoly F α`
 presents each layer of a tree as a pure leaf, a silent step, or a visible query.
 
-Lean 4's `coinductive` keyword (as of v4.36) only builds coinductive *predicates*. There is no
+Lean 4's `coinductive` keyword (as of v4.37) only builds coinductive *predicates*. There is no
 built-in coinductive `Type`. We therefore use `PFunctor.M`, the standard Mathlib construction of
 coinductive types. The `partial_fixpoint` machinery is not a substitute either. It needs a
 monotone definition in a chain-complete order on the return type. `M F` has no such order, and the
@@ -519,14 +519,13 @@ we peel off one node and convert leaves of the form `.pure (.inl j)` into a
 silent step followed by a fresh `body j` call. -/
 
 /-- Step transformer used by `iter`. -/
-def iterStep (body : β → ITree F (β ⊕ α)) :
-    ITree F (β ⊕ α) → (ViewPoly F α).Obj (ITree F (β ⊕ α))
-  | t =>
-      match shape' t with
-      | .mk (.pure (.inl j)) _ => .mk .step (fun _ => body j)
-      | .mk (.pure (.inr r)) _ => .mk (.pure r) PEmpty.elim
-      | .mk .step c => .mk .step (fun u => c u)
-      | .mk (.query a) c => .mk (.query a) (fun b => c b)
+def iterStep (body : β → ITree F (β ⊕ α)) (t : ITree F (β ⊕ α)) :
+    (ViewPoly F α).Obj (ITree F (β ⊕ α)) :=
+  match shape' t with
+  | .mk (.pure (.inl j)) _ => .mk .step (fun _ => body j)
+  | .mk (.pure (.inr r)) _ => .mk (.pure r) PEmpty.elim
+  | .mk .step c => .mk .step (fun u => c u)
+  | .mk (.query a) c => .mk (.query a) (fun b => c b)
 
 /-- Iteration combinator. `iter body init` repeatedly invokes
 `body : β → ITree F (β ⊕ α)`; intermediate `Sum.inl j` results restart the

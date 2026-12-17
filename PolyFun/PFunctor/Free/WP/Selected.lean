@@ -74,10 +74,11 @@ theorem toOpSpec_all (P : PFunctor.{uA, uB}) : (all P).toOpSpec = OpSpec.demonic
 /-- One mark on an admitted direction is the angelic specification restricted to admitted
 directions. -/
 theorem toOpSpec_ofMarks_subtype (allows : (a : P.A) → P.B a → Prop) :
-    (ofMarks (fun a => {b : P.B a // allows a b}) fun _ c b => b = c.1).toOpSpec =
+    (ofMarks (fun a => {b : P.B a // allows a b}) fun _ c b => b = c.val).toOpSpec =
       OpSpec.angelicUnder allows :=
   funext fun _ => funext fun _ => propext
-    ⟨fun ⟨c, h⟩ => ⟨c.1, c.2, h c.1 ⟨⟨rfl⟩⟩⟩, fun ⟨b, hb, h⟩ => ⟨⟨b, hb⟩, fun _ ⟨⟨e⟩⟩ => e ▸ h⟩⟩
+    ⟨fun ⟨c, h⟩ => ⟨c.val, c.property, h c.val ⟨⟨rfl⟩⟩⟩,
+      fun ⟨b, hb, h⟩ => ⟨⟨b, hb⟩, fun _ ⟨⟨e⟩⟩ => e ▸ h⟩⟩
 
 /-- Every admitted direction marked is the demonic specification restricted to admitted
 directions. -/

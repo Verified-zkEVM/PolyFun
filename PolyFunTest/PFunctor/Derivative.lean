@@ -136,7 +136,7 @@ example :
 
 example :
     ((Equiv.derivativeSumEquiv P Q).equivB ⟨Sum.inl true, (2 : Fin 3)⟩
-      ⟨(0 : Fin 3), (by decide : (0 : Fin 3) ≠ 2)⟩).1 = (0 : Fin 3) := rfl
+      ⟨(0 : Fin 3), (by decide : (0 : Fin 3) ≠ 2)⟩).val = (0 : Fin 3) := rfl
 
 /-! ## The product rule
 
@@ -180,7 +180,7 @@ left. -/
 example : IsEmpty (derivative (C.{0, 0} Bool)).A := ⟨fun i => i.2.elim⟩
 
 example (i : (derivative y.{0, 0}).A) : IsEmpty ((derivative y.{0, 0}).B i) :=
-  ⟨fun b => b.2 rfl⟩
+  ⟨fun b => b.property rfl⟩
 
 /-! The two rules reach `0` and `1` in any universes, not only those of the polynomial functor
 that is differentiated. -/

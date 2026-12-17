@@ -57,7 +57,7 @@ theorem hposition : ComputableInPolyTime (fun index : Coin.Idx => index.1) coinI
 
 /-- The parity so far, xor the flip. -/
 theorem hanswer : ComputableInPolyTime (fun x : Bool × Coin.Idx => xor x.1 x.2.2)
-    (encPair encBool coinIndex) encBool :=
+    (encProd encBool coinIndex) encBool :=
   .of_finite _
 
 /-- One flip, xored into the parity so far. -/
@@ -113,7 +113,7 @@ def listBoundary : Boundary multiTapePolyTime Coin (List Bool) Bool :=
 /-- The bit, when the flip is true. -/
 theorem hfoundAnswer :
     ComputableInPolyTime (fun x : Bool × Coin.Idx => if x.2.2 then some x.1 else none)
-      (encPair encBool coinIndex) (encOption encBool) :=
+      (encProd encBool coinIndex) (encOption encBool) :=
   .of_finite _
 
 /-- One flip at a bit, finding the bit when the flip is true. -/

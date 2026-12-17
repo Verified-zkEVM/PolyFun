@@ -109,7 +109,7 @@ the mass of answer `true` at the second. -/
 theorem reach_spine (ν : (a : I.A) → Measure (I.B a)) :
     Context.reach ν spine.toContext = ν true {Three.one} * ν false {true} := by
   have h : spine.toContext =
-      [⟨⟨true, Three.one⟩, fun b => rootNext b.1⟩, ⟨⟨false, true⟩, fun b => innerNext b.1⟩] :=
+      [⟨⟨true, Three.one⟩, fun b => rootNext b.val⟩, ⟨⟨false, true⟩, fun b => innerNext b.val⟩] :=
     rfl
   rw [h, Context.reach_cons (P := I), Context.reach_cons (P := I), Context.reach_nil (P := I),
     mul_one]

@@ -82,10 +82,10 @@ def Hom.comp {X Y Z : A → Type u} (g : Hom Y Z) (h : Hom X Y) : Hom X Z :=
 abbrev pb (f : B → A) (X : A → Type u) : B → Type u := fun b => X (f b)
 
 /-- The dependent sum of a family over `B` along `f : B → A`. -/
-abbrev sigmaAlong (f : B → A) (Y : B → Type u) : A → Type u := fun a => Σ p : Fib f a, Y p.1
+abbrev sigmaAlong (f : B → A) (Y : B → Type u) : A → Type u := fun a => Σ p : Fib f a, Y p.val
 
 /-- The dependent product of a family over `B` along `f : B → A`. -/
-abbrev piAlong (f : B → A) (Y : B → Type u) : A → Type u := fun a => (p : Fib f a) → Y p.1
+abbrev piAlong (f : B → A) (Y : B → Type u) : A → Type u := fun a => (p : Fib f a) → Y p.val
 
 /-- The action of pullback on maps of families. -/
 def pbMap (f : B → A) {X X' : A → Type u} (h : Hom X X') : Hom (pb f X) (pb f X') :=
@@ -94,12 +94,12 @@ def pbMap (f : B → A) {X X' : A → Type u} (h : Hom X X') : Hom (pb f X) (pb 
 /-- The action of the dependent sum on maps of families. -/
 def sigmaMap (f : B → A) {Y Y' : B → Type u} (k : Hom Y Y') :
     Hom (sigmaAlong f Y) (sigmaAlong f Y') :=
-  fun _ x => ⟨x.1, k x.1.1 x.2⟩
+  fun _ x => ⟨x.1, k x.1.val x.2⟩
 
 /-- The action of the dependent product on maps of families. -/
 def piMap (f : B → A) {Y Y' : B → Type u} (k : Hom Y Y') :
     Hom (piAlong f Y) (piAlong f Y') :=
-  fun _ φ p => k p.1 (φ p)
+  fun _ φ p => k p.val (φ p)
 
 /-! ## The adjoint triple `Σ_f ⊣ f* ⊣ Π_f` -/
 
@@ -107,7 +107,7 @@ def piMap (f : B → A) {Y Y' : B → Type u} (k : Hom Y Y') :
 def sigmaAdj (f : B → A) (Y : B → Type u) (X : A → Type u) :
     Hom (sigmaAlong f Y) X ≃ Hom Y (pb f X) where
   toFun φ b y := φ (f b) ⟨⟨b, rfl⟩, y⟩
-  invFun ψ a x := cast (congrArg X x.1.2) (ψ x.1.1 x.2)
+  invFun ψ a x := cast (congrArg X x.1.property) (ψ x.1.val x.2)
   left_inv φ := by
     funext a x
     obtain ⟨⟨b, rfl⟩, y⟩ := x
@@ -129,7 +129,7 @@ theorem sigmaAdj_comp_left (f : B → A) (Y : B → Type u) {X X' : A → Type u
 /-- `f* ⊣ Π_f`: maps `f* X → Y` over `B` are maps `X → Π_f Y` over `A`. -/
 def piAdj (f : B → A) (X : A → Type u) (Y : B → Type u) :
     Hom (pb f X) Y ≃ Hom X (piAlong f Y) where
-  toFun φ a x p := φ p.1 (cast (congrArg X p.2.symm) x)
+  toFun φ a x p := φ p.val (cast (congrArg X p.property.symm) x)
   invFun ψ b x := ψ (f b) x ⟨b, rfl⟩
   left_inv φ := rfl
   right_inv ψ := by
@@ -161,7 +161,7 @@ def ofMapObjEquiv (f : B → A) (X : Type u) :
     ofMap f X ≃ sigmaAlong (fun _ : A => PUnit.unit.{u + 1})
       (piAlong f (pb (fun _ : B => PUnit.unit.{u + 1}) (fun _ => X))) PUnit.unit where
   toFun x := ⟨⟨x.1, rfl⟩, x.2⟩
-  invFun y := ⟨y.1.1, y.2⟩
+  invFun y := ⟨y.1.val, y.2⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
@@ -246,12 +246,12 @@ abbrev DistN : Type u := Σ a, piAlong g (Fib f) a
 abbrev DistM : Type u := Σ n : DistN f g, Fib g n.1
 
 /-- The evaluation map `ε : M → C`, applying the section at the point of the fibre. -/
-abbrev distEps : DistM f g → C := fun m => (m.1.2 m.2).1
+abbrev distEps : DistM f g → C := fun m => (m.1.2 m.2).val
 
 /-- The choice equivalence: a section of `Σ_f X` over the `g`-fibre of `a` is a section of
 `f` over that fibre together with a point of `X` over each value. -/
 def choiceEquiv (X : C → Type u) (a : A) :
-    piAlong g (sigmaAlong f X) a ≃ Σ s : piAlong g (Fib f) a, ∀ p, X (s p).1 where
+    piAlong g (sigmaAlong f X) a ≃ Σ s : piAlong g (Fib f) a, ∀ p, X (s p).val where
   toFun φ := ⟨fun p => (φ p).1, fun p => (φ p).2⟩
   invFun x p := ⟨x.1 p, x.2 p⟩
   left_inv _ := rfl
@@ -343,9 +343,9 @@ def objEquivSigmaPiPb (P : IPFunctor.{u, u, u, u} I J) (X : I → Type u) (j : J
 
 /-- Post-composition with `Σ_u` for `u : J → K`. -/
 def sigmaPost (u : J → K) (P : IPFunctor.{u, u, u, u} I J) : IPFunctor.{u, u, u, u} I K where
-  A k := Σ p : Fib u k, P.A p.1
-  B _ x := P.B x.1.1 x.2
-  src _ x b := P.src x.1.1 x.2 b
+  A k := Σ p : Fib u k, P.A p.val
+  B _ x := P.B x.1.val x.2
+  src _ x b := P.src x.1.val x.2 b
 
 /-- The extension of `sigmaPost u P` is `Σ_u` of the extension of `P`. -/
 def sigmaPostObjEquiv (u : J → K) (P : IPFunctor.{u, u, u, u} I J) (X : I → Type u) (k : K) :
@@ -358,9 +358,9 @@ def sigmaPostObjEquiv (u : J → K) (P : IPFunctor.{u, u, u, u} I J) (X : I → 
 /-- Post-composition with `Π_u` for `u : J → K`: a position is a section of positions over
 the `u`-fibre, a direction is a point of the fibre with a direction there. -/
 def piPost (u : J → K) (P : IPFunctor.{u, u, u, u} I J) : IPFunctor.{u, u, u, u} I K where
-  A k := (p : Fib u k) → P.A p.1
-  B k s := Σ p : Fib u k, P.B p.1 (s p)
-  src _ s d := P.src d.1.1 (s d.1) d.2
+  A k := (p : Fib u k) → P.A p.val
+  B k s := Σ p : Fib u k, P.B p.val (s p)
+  src _ s d := P.src d.1.val (s d.1) d.2
 
 /-- The extension of `piPost u P` is `Π_u` of the extension of `P` (the distributive law in
 polynomial form). -/
@@ -390,7 +390,7 @@ point of the `v`-fibre over its source. -/
 def sigmaPre (v : I' → I) (P : IPFunctor.{u, u, u, u} I J) : IPFunctor.{u, u, u, u} I' J where
   A j := Σ a : P.A j, ∀ b : P.B j a, Fib v (P.src j a b)
   B j x := P.B j x.1
-  src _ x b := (x.2 b).1
+  src _ x b := (x.2 b).val
 
 /-- The extension of `sigmaPre v P` is the extension of `P` at `Σ_v X`. -/
 def sigmaPreObjEquiv (v : I' → I) (P : IPFunctor.{u, u, u, u} I J) (X : I' → Type u) (j : J) :
@@ -405,7 +405,7 @@ point of the `v`-fibre over its source. -/
 def piPre (v : I' → I) (P : IPFunctor.{u, u, u, u} I J) : IPFunctor.{u, u, u, u} I' J where
   A := P.A
   B j a := Σ b : P.B j a, Fib v (P.src j a b)
-  src _ _ d := d.2.1
+  src _ _ d := d.2.val
 
 /-- The extension of `piPre v P` is the extension of `P` at `Π_v X`. -/
 def piPreObjEquiv (v : I' → I) (P : IPFunctor.{u, u, u, u} I J) (X : I' → Type u) (j : J) :

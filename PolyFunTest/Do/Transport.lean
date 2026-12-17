@@ -43,7 +43,8 @@ example (post : Bool → Prop) :
 /-- A handler-specific fact that the demonic semantics cannot prove. -/
 example : ⦃ True ⦄ flipTwo ⦃ fun result => result = true ⦄ := by
   refine ⟨fun _ => ?_⟩
-  change (true && true) = true
+  change wp (flipTwo.liftM chooseTrue) _ _
+  rw [Id.wp_apply_eq]
   rfl
 
 end PolyFunTest.DoTransport

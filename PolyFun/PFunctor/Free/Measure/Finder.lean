@@ -72,7 +72,7 @@ variable {P : PFunctor.{uA, uB}}
 /-- Requests for a uniform draw from a nonempty finite set of answers to a request of `P`. -/
 @[expose]
 def Draw (P : PFunctor.{uA, uB}) : PFunctor.{max uA uB, uB} :=
-  ⟨Σ a : P.A, {U : Finset (P.B a) // U.Nonempty}, fun q => q.2.1⟩
+  ⟨Σ a : P.A, {U : Finset (P.B a) // U.Nonempty}, fun q => q.2.val⟩
 
 /-- The interface of the finder's runs: the requests of `P`, and uniform draws from its sets of
 answers. -/
@@ -88,7 +88,7 @@ draw is uniform on its set. -/
 @[expose]
 noncomputable def finderRun (ν : (a : P.A) → Measure (P.B a)) : OpSpec P.withDraw ℝ≥0∞
   | .inl a => fun k => ∑ b : P.B a, ν a {b} * k b
-  | .inr q => fun k => ∑ b : q.2.1, ((q.2.1.card : ℝ≥0∞)⁻¹ * k b)
+  | .inr q => fun k => ∑ b : q.2.val, ((q.2.val.card : ℝ≥0∞)⁻¹ * k b)
 
 variable (ν : (a : P.A) → Measure (P.B a))
 
@@ -96,8 +96,8 @@ theorem finderRun_inl (a : P.A) (k : P.B a → ℝ≥0∞) :
     finderRun ν (.inl a) k = ∑ b, ν a {b} * k b :=
   rfl
 
-theorem finderRun_inr (q : (Draw P).A) (k : q.2.1 → ℝ≥0∞) :
-    finderRun ν (.inr q) k = ∑ b : q.2.1, ((q.2.1.card : ℝ≥0∞)⁻¹ * k b) :=
+theorem finderRun_inr (q : (Draw P).A) (k : q.2.val → ℝ≥0∞) :
+    finderRun ν (.inr q) k = ∑ b : q.2.val, ((q.2.val.card : ℝ≥0∞)⁻¹ * k b) :=
   rfl
 
 theorem finderRun_mono : (finderRun ν).Monotone
@@ -464,11 +464,11 @@ noncomputable def search {a : P.A} {G : P.B a → Type w}
     FreeM P.withDraw (((b : P.B a) → Option (G b)) × ℕ) :=
   if h : done (foundSet found) ∨ ¬ U.Nonempty then FreeM.pure (found, 0)
   else FreeM.liftBind (Sum.inr ⟨a, U, not_not.1 (not_or.1 h).2⟩) fun (b : U) =>
-    (child b.1).bind fun r =>
+    (child b.val).bind fun r =>
       FreeM.map (fun z => (z.1, r.2 + z.2))
-        (search child done (Function.update found b.1 r.1) (U.erase b.1))
+        (search child done (Function.update found b.val r.1) (U.erase b.val))
 termination_by U.card
-decreasing_by exact Finset.card_erase_lt_of_mem b.2
+decreasing_by exact Finset.card_erase_lt_of_mem b.property
 
 /-- **The finder at one request.** It draws an answer by the request and runs below it. If that
 run finds nothing it stops; otherwise it searches the other answers. It returns what was found
@@ -883,17 +883,17 @@ theorem wpFold_search_count_le (done : Finset (P.B a) → Prop) [DecidablePred d
             rw [resultAt_cons_of_ne s r (Finset.ne_of_mem_erase (Finset.mem_of_mem_erase hi))]
         rw [resultAt_cons_of_ne s r hjb, card_foundSet_update found (hfound b hb), Nat.sub_add_eq,
           hf, Nat.cast_add, Nat.cast_one]
-      calc ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (OpSpec.finderRun ν) ((child b.1).bind fun r =>
+      calc ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (OpSpec.finderRun ν) ((child b.val).bind fun r =>
               FreeM.map (fun z => (z.1, r.2 + z.2))
-                (search child done (Function.update found b.1 r.1) (U.erase b.1)))
+                (search child done (Function.update found b.val r.1) (U.erase b.val)))
               (fun z => (z.2 : ℝ≥0∞))
           ≤ ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (resultSpec ν child) (Supply.sample U.toList)
-              (fun s => ((resultAt s b.1).2 : ℝ≥0∞) + ∑ j ∈ U.erase b.1,
+              (fun s => ((resultAt s b.val).2 : ℝ≥0∞) + ∑ j ∈ U.erase b.val,
                 ((resultAt s j).2 : ℝ≥0∞) * (((k - (foundSet found).card -
-                  if (resultAt s b.1).1.isSome then 1 else 0 : ℕ) : ℝ≥0∞) /
-                    ((((U.erase b.1).erase j).filter fun b =>
+                  if (resultAt s b.val).1.isSome then 1 else 0 : ℕ) : ℝ≥0∞) /
+                    ((((U.erase b.val).erase j).filter fun b =>
                       (resultAt s b).1.isSome).card + 1 : ℕ))) :=
-            Finset.sum_le_sum fun b _ => mul_le_mul_right (hstep b.1 b.2) _
+            Finset.sum_le_sum fun b _ => mul_le_mul_right (hstep b.val b.property) _
         _ = wpFold (resultSpec ν child) (Supply.sample U.toList) (fun s => ∑ b ∈ U,
               (U.card : ℝ≥0∞)⁻¹ * (((resultAt s b).2 : ℝ≥0∞) + ∑ j ∈ U.erase b,
                 ((resultAt s j).2 : ℝ≥0∞) * (((k - (foundSet found).card -

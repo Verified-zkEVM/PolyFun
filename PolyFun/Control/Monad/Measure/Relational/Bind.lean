@@ -187,7 +187,7 @@ theorem lintegral_le_eRelWP_bind {m₁ : Type u → Type w₁} {m₂ : Type v �
   rw [eRelWP, evalDist_bind mx f hf, evalDist_bind my g hg]
   have h := le_iSup
     (fun joint : Measure.Coupling ((evalDist mx).bind fun a ↦ evalDist (f a))
-        ((evalDist my).bind fun b ↦ evalDist (g b)) ↦ ∫⁻ out, post out.1 out.2 ∂joint.1)
+        ((evalDist my).bind fun b ↦ evalDist (g b)) ↦ ∫⁻ out, post out.1 out.2 ∂joint.joint)
     ⟨c.joint.bind j, c.isCoupling.bind_of_aemeasurable hf hg hj hstep⟩
   simpa only [Measure.lintegral_bind hj hpost.aemeasurable] using h
 

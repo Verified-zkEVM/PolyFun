@@ -210,13 +210,14 @@ abbrev Sem (V : M.Den k₀ → Type e') (j : ScopedFamily.Judgment (fun Θ => τ
 @[expose] def alg (V : M.Den k₀ → Type e') (I : M.Interp V) :
     FoldAlgebra S.toFamily.polynomial (M.Sem V) :=
   fun _ o next ρ η =>
-    cast (congrArg V ((M.result_coh o.1.1 o.1.2 ρ o.2.2).symm.trans
-        (congrArg (·.denote M.tyAlg ρ) o.2.1)))
-      (I o.1.1 (Heads.evalAnn M.tyAlg o.1.2 ρ) (M.wf_coh o.1.1 o.1.2 ρ o.2.2) fun p ξ ηb =>
-        cast (congrArg V (M.sort_coh o.1.1 o.1.2 ρ p ξ o.2.2))
+    cast (congrArg V ((M.result_coh o.val.1 o.val.2 ρ o.property.2).symm.trans
+        (congrArg (·.denote M.tyAlg ρ) o.property.1)))
+      (I o.val.1 (Heads.evalAnn M.tyAlg o.val.2 ρ)
+          (M.wf_coh o.val.1 o.val.2 ρ o.property.2) fun p ξ ηb =>
+        cast (congrArg V (M.sort_coh o.val.1 o.val.2 ρ p ξ o.property.2))
           (next p (Env.append ξ ρ)
-            (Env.append (M.binderEnv V o.1.2 o.2.2 ρ p ξ ηb)
-              (M.ambientEnv V (H.tbind o.1.1 p) ξ ρ η))))
+            (Env.append (M.binderEnv V o.val.2 o.property.2 ρ p ξ ηb)
+              (M.ambientEnv V (H.tbind o.val.1 p) ξ ρ η))))
 
 /-- The ordinary meaning: the generic fold. -/
 @[expose] def denote (V : M.Den k₀ → Type e') (I : M.Interp V) {Θ : List K}
@@ -272,16 +273,17 @@ abbrev DomainSem (j : ScopedFamily.Judgment (fun Θ => τ.Term Θ k₀)) :=
 /-- The children of a head as a continuous function of the ambient environment. -/
 @[expose] noncomputable def children {Θ : List K} {Γ : List (τ.Term Θ k₀)} {s : τ.Term Θ k₀}
     (o : S.Op Θ s)
-    (next : (p : H.Arg o.1.1) → M.DomainSem D (S.toFamily.polynomial.src ⟨Θ, Γ, s⟩ o p))
+    (next : (p : H.Arg o.val.1) → M.DomainSem D (S.toFamily.polynomial.src ⟨Θ, Γ, s⟩ o p))
     (ρ : Env M.Den Θ) :
     Env (fun s => D (s.denote M.tyAlg ρ)) Γ →𝒄
-      ((p : H.Arg o.1.1) → (ξ : Env M.Den (H.tbind o.1.1 p)) →
-        Env D (M.bindersV o.1.1 (Heads.evalAnn M.tyAlg o.1.2 ρ) p ξ) →𝒄
-          D (M.sortV o.1.1 (Heads.evalAnn M.tyAlg o.1.2 ρ) p ξ)) :=
-  .ofFun (fun η p ξ => .ofFun (fun ηb => ContinuousHom.ofEq D (M.sort_coh o.1.1 o.1.2 ρ p ξ o.2.2)
+      ((p : H.Arg o.val.1) → (ξ : Env M.Den (H.tbind o.val.1 p)) →
+        Env D (M.bindersV o.val.1 (Heads.evalAnn M.tyAlg o.val.2 ρ) p ξ) →𝒄
+          D (M.sortV o.val.1 (Heads.evalAnn M.tyAlg o.val.2 ρ) p ξ)) :=
+  .ofFun (fun η p ξ => .ofFun (fun ηb =>
+    ContinuousHom.ofEq D (M.sort_coh o.val.1 o.val.2 ρ p ξ o.property.2)
       (next p (Env.append ξ ρ)
-        (Env.append (M.binderEnvContinuous D o.1.2 o.2.2 ρ p ξ ηb)
-          (M.ambientEnvContinuous D (H.tbind o.1.1 p) ξ ρ η)))) (by fun_prop)) (by
+        (Env.append (M.binderEnvContinuous D o.val.2 o.property.2 ρ p ξ ηb)
+          (M.ambientEnvContinuous D (H.tbind o.val.1 p) ξ ρ η)))) (by fun_prop)) (by
     apply ωScottContinuous.of_apply₂
     intro p
     apply ωScottContinuous.of_apply₂
@@ -292,14 +294,15 @@ abbrev DomainSem (j : ScopedFamily.Judgment (fun Θ => τ.Term Θ k₀)) :=
 
 theorem children_apply {Θ : List K} {Γ : List (τ.Term Θ k₀)} {s : τ.Term Θ k₀}
     (o : S.Op Θ s)
-    (next : (p : H.Arg o.1.1) → M.DomainSem D (S.toFamily.polynomial.src ⟨Θ, Γ, s⟩ o p))
-    (ρ : Env M.Den Θ) (η : Env (fun s => D (s.denote M.tyAlg ρ)) Γ) (p : H.Arg o.1.1)
-    (ξ : Env M.Den (H.tbind o.1.1 p))
-    (ηb : Env D (M.bindersV o.1.1 (Heads.evalAnn M.tyAlg o.1.2 ρ) p ξ)) :
-    M.children D o next ρ η p ξ ηb = ContinuousHom.ofEq D (M.sort_coh o.1.1 o.1.2 ρ p ξ o.2.2)
+    (next : (p : H.Arg o.val.1) → M.DomainSem D (S.toFamily.polynomial.src ⟨Θ, Γ, s⟩ o p))
+    (ρ : Env M.Den Θ) (η : Env (fun s => D (s.denote M.tyAlg ρ)) Γ) (p : H.Arg o.val.1)
+    (ξ : Env M.Den (H.tbind o.val.1 p))
+    (ηb : Env D (M.bindersV o.val.1 (Heads.evalAnn M.tyAlg o.val.2 ρ) p ξ)) :
+    M.children D o next ρ η p ξ ηb =
+      ContinuousHom.ofEq D (M.sort_coh o.val.1 o.val.2 ρ p ξ o.property.2)
       (next p (Env.append ξ ρ)
-        (Env.append (M.binderEnv D o.1.2 o.2.2 ρ p ξ ηb)
-          (M.ambientEnv D (H.tbind o.1.1 p) ξ ρ η))) := by
+        (Env.append (M.binderEnv D o.val.2 o.property.2 ρ p ξ ηb)
+          (M.ambientEnv D (H.tbind o.val.1 p) ξ ρ η))) := by
   rw [← ambientEnvContinuous_apply]
   rfl
 
@@ -307,9 +310,9 @@ theorem children_apply {Θ : List K} {Γ : List (τ.Term Θ k₀)} {s : τ.Term 
 @[expose] noncomputable def domainAlg (I : M.DomainInterp D) :
     FoldAlgebra S.toFamily.polynomial (M.DomainSem D) :=
   fun _ o next ρ =>
-    (ContinuousHom.ofEq D ((M.result_coh o.1.1 o.1.2 ρ o.2.2).symm.trans
-        (congrArg (·.denote M.tyAlg ρ) o.2.1))).comp
-      ((I o.1.1 (Heads.evalAnn M.tyAlg o.1.2 ρ) (M.wf_coh o.1.1 o.1.2 ρ o.2.2)).comp
+    (ContinuousHom.ofEq D ((M.result_coh o.val.1 o.val.2 ρ o.property.2).symm.trans
+        (congrArg (·.denote M.tyAlg ρ) o.property.1))).comp
+      ((I o.val.1 (Heads.evalAnn M.tyAlg o.val.2 ρ) (M.wf_coh o.val.1 o.val.2 ρ o.property.2)).comp
         (M.children D o next ρ))
 
 /-- The continuous meaning: the generic fold. -/
@@ -462,13 +465,13 @@ theorem denoteDomain_map (I : M.DomainInterp D) {Θ : List K} {Γ : List (τ.Ter
     simp only [domainAlg, ContinuousHom.comp_apply]
     refine (ContinuousHom.ofEq_heq _ _ _).trans
       (HEq.trans ?_ (ContinuousHom.ofEq_heq _ _ _).symm)
-    refine M.domainInterp_heq D I o.1.1 (Heads.evalAnn_subst M.tyAlg θ o.1.2 ρ') _ _ ?_
+    refine M.domainInterp_heq D I o.val.1 (Heads.evalAnn_subst M.tyAlg θ o.val.2 ρ') _ _ ?_
     intro p ξ ηb₁ ηb₂ hb
     refine (heq_of_eq (M.children_apply D _ _ _ _ _ _ _)).trans
       (HEq.trans ?_ (heq_of_eq (M.children_apply D _ _ _ _ _ _ _)).symm)
     refine (ContinuousHom.ofEq_heq _ _ _).trans
       (HEq.trans ?_ (ContinuousHom.ofEq_heq _ _ _).symm)
-    have hρ : Term.substitutionEnv M.tyAlg (Substitution.liftMany θ (H.tbind o.1.1 p))
+    have hρ : Term.substitutionEnv M.tyAlg (Substitution.liftMany θ (H.tbind o.val.1 p))
         (Env.append ξ ρ') = Env.append ξ (Term.substitutionEnv M.tyAlg θ ρ') :=
       Term.substitutionEnv_liftMany _ _ _ _ _
     refine (M.denoteDomain_cast D I _ _ _ _ _).trans ?_
@@ -477,8 +480,8 @@ theorem denoteDomain_map (I : M.DomainInterp D) {Θ : List K} {Γ : List (τ.Ter
     apply M.pointwise_castEnv_left
     apply Env.Forall₂.cast_right
     apply Env.Forall₂.append
-    · exact (S.binders_subst θ o.1.1 o.1.2 p ▸ List.length_map _).symm
-    · exact M.pointwise_binderEnv D θ o.1.2 o.2.2 ρ' p ξ ηb₁ ηb₂ hb
+    · exact (S.binders_subst θ o.val.1 o.val.2 p ▸ List.length_map _).symm
+    · exact M.pointwise_binderEnv D θ o.val.2 o.property.2 ρ' p ξ ηb₁ ηb₂ hb
     · exact M.pointwise_ambientEnv D _ θ ξ ρ' η' η hη
 
 /-- The closed case: instantiate the parameters of a term with no free values. -/
@@ -559,11 +562,11 @@ theorem denoteDomain_related {R : ∀ d, D d → V d → Prop} {I : M.DomainInte
     exact hη _ x
   · intro j o ds es hds ρ η ζ hη
     simp only [domainAlg, alg, ContinuousHom.comp_apply, ContinuousHom.ofEq_apply]
-    refine rel_cast ((M.result_coh o.1.1 o.1.2 ρ o.2.2).symm.trans
-      (congrArg (·.denote M.tyAlg ρ) o.2.1)) (hI _ _ _ _ _ fun p ξ ηb ζb hb => ?_)
+    refine rel_cast ((M.result_coh o.val.1 o.val.2 ρ o.property.2).symm.trans
+      (congrArg (·.denote M.tyAlg ρ) o.property.1)) (hI _ _ _ _ _ fun p ξ ηb ζb hb => ?_)
     rw [M.children_apply D o ds ρ η p ξ ηb]
-    exact rel_cast (M.sort_coh o.1.1 o.1.2 ρ p ξ o.2.2) (hds p _ _ _
-      ((liftRel_binderEnv o.1.2 o.2.2 ρ p ξ hb).append (liftRel_ambientEnv _ ξ ρ hη)))
+    exact rel_cast (M.sort_coh o.val.1 o.val.2 ρ p ξ o.property.2) (hds p _ _ _
+      ((liftRel_binderEnv o.val.2 o.property.2 ρ p ξ hb).append (liftRel_ambientEnv _ ξ ρ hη)))
 
 end Model
 

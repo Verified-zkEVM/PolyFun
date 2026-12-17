@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Mathlib.Order.CompletePartialOrder
 public import Mathlib.Order.FixedPoints
 public import Mathlib.Order.OmegaCompletePartialOrder
 
@@ -158,7 +159,7 @@ variable [OrderBot α] [OrderBot β]
 
 /-- The finite Kleene approximations, starting at bottom. -/
 @[expose] def approximants (f : α →𝒄 α) : Chain α :=
-  fixedPoints.iterateChain f ⊥ bot_le
+  fixedPoints.iterateChain f.toOrderHom ⊥ bot_le
 
 @[simp] theorem approximants_zero (f : α →𝒄 α) : f.approximants 0 = ⊥ := rfl
 
@@ -183,7 +184,7 @@ theorem fix_le (f : α →𝒄 α) {x : α} (h : f x ≤ x) : f.fix ≤ x :=
 
 /-- The least fixed point is the supremum of Mathlib's Kleene chain from bottom. -/
 theorem fix_eq_ωSup_iterateChain (f : α →𝒄 α) :
-    f.fix = ωSup (fixedPoints.iterateChain f ⊥ bot_le) := rfl
+    f.fix = ωSup (fixedPoints.iterateChain f.toOrderHom ⊥ bot_le) := rfl
 
 /-- The least fixed point is the least prefixed point. Together with
 `OrderHom.isLeast_lfp_le`, this identifies it with `OrderHom.lfp` whenever the

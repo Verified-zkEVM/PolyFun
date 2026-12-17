@@ -125,7 +125,7 @@ theorem costUnder_eval_loopCounter (n : ℕ) (x : List Bool) :
   exact costUnder_iterT_pure _ n
 
 theorem loopCounter_isPPTOn :
-    IsPPTOn (encPair encUnary encBits) encBits fun p : ℕ × List Bool =>
+    IsPPTOn (encProd encUnary encBits) encBits fun p : ℕ × List Bool =>
       (loopCounter.den (counterEnv p.1 p.2)).liftM (noHandler words) :=
   isPPTOn_den_of_costUnder_le (fun _ => encBits) isNatRep_encUnary (noHandler words) loopCounter
     (.iterLam trivial (.var _) (.var _) (.var _)) (fun e => e.elim)

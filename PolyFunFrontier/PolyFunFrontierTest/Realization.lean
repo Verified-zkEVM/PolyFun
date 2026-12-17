@@ -105,7 +105,7 @@ theorem consecutive_derivation :
   -- On true flip again, and on false return false, each from no input.
   have htest : ComputableInPolyTime
       (fun pair : Bool × List Bool => if pair.1 then (.inl () : Unit ⊕ Unit) else .inr ())
-      (encPair encBool encBits) (encSum encUnit encUnit) :=
+      (encProd encBool encBits) (encSum encUnit encUnit) :=
     ComputableInPolyTime.ite (ComputableInPolyTime.fst _ _) (.const _) (.const _)
   refine (((flip_call encUnit (s := Set.univ)).branch (isPolyRealizableOn_ofFn (s := Set.univ)
     (bd := coinBd encUnit encBool) (.const false)) htest).mono fun pair _ => ?_).congr ?_
@@ -115,7 +115,7 @@ theorem consecutive_derivation :
 /-- The second answer, as the answer index at the request. -/
 theorem hsecond :
     ComputableInPolyTime (fun x : (Bool × Unit) × Coin.Idx => (⟨x.1.2, x.2.2⟩ : Coin.Idx))
-      (encPair (encPair encBool encUnit) coinIndex) coinIndex :=
+      (encProd (encProd encBool encUnit) coinIndex) coinIndex :=
   .of_finite _
 
 /-- The two-read implementation returns the answer index at each request. -/
@@ -179,7 +179,7 @@ theorem word_isPPTOn :
 open IPFunctor.ScopedSignature in
 example : ComputableInPolyTime
     (fun p : List Bool × List Bool => p.2.zipWith Bool.and (p.1.zipWith Bool.or p.2))
-    (encPair encBits encBits) encBits := by
+    (encProd encBits encBits) encBits := by
   simpa only [Binary.denote_app, Binary.denote_fst, Binary.denote_snd] using
     wordTerm_polyTime (Binary.app Bool.and Binary.snd (Binary.app Bool.or Binary.fst Binary.snd))
 

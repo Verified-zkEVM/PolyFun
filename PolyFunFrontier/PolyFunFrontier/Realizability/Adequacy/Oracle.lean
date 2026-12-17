@@ -94,12 +94,12 @@ structure WordAccess (bd : Boundary multiTapePolyTime (wordOracle Operation) α 
   operation : Operation ↪ List Bool
   /-- A position decodes to a draw size or a request. -/
   request : ComputableInPolyTime (fun position : (wordOracle Operation).A => position) bd.pos
-    (encSum encUnary (encPair operation encBits))
+    (encSum encUnary (encProd operation encBits))
   /-- A request with its reply encodes as an answer. -/
   reply : ComputableInPolyTime
     (fun call : (Operation × List Bool) × List Bool =>
       (⟨Sum.inr call.1, call.2⟩ : (wordOracle Operation).Idx))
-    (encPair (encPair operation encBits) encBits) bd.idx
+    (encProd (encProd operation encBits) encBits) bd.idx
   /-- A fair bit encodes as the answer to a draw from `Fin 2`. -/
   coin : ComputableInPolyTime
     (fun bit : Bool => (⟨Sum.inl 1, cond bit 1 0⟩ : (wordOracle Operation).Idx))
@@ -142,7 +142,8 @@ private def headWord (state : run.machine.State) : List Bool :=
 answered by a fair bit, as a draw from `Fin 2`. A call of `op` queries the oracle and passes the
 first `limit input` bits of the reply to the transition. -/
 private noncomputable def oracleStep (limit : α → ℕ) :
-    Option (Option Operation) → α × run.machine.State → WordOracleComp Operation run.machine.State
+    Option (Option Operation) → α × run.machine.State →
+      FunctionOracleComp Operation run.machine.State
   | none, pair => pure pair.2
   | some none, pair =>
       (fun bit => run.machine.updateFlat (pair.2, ⟨Sum.inl 1, cond bit 1 0⟩)) <$>
@@ -158,18 +159,18 @@ request. A draw takes a fair bit. A call of each of the finitely many operations
 whose reply is cut to `limit input` bits. -/
 private theorem isOraclePPTOn_oracleStep [Finite Operation] (access : WordAccess bd) {limit : α → ℕ}
     (hlimit : ComputableInPolyTime limit bd.input encUnary) :
-    IsOraclePPTOn (encPair bd.input run.state) run.state fun pair =>
+    IsOraclePPTOn (encProd bd.input run.state) run.state fun pair =>
       oracleStep run limit (headKind run pair.2) pair := by
   have hhead : ComputableInPolyTime (fun pair : α × run.machine.State => run.machine.head pair.2)
-      (encPair bd.input run.state) (encSum bd.out bd.pos) :=
+      (encProd bd.input run.state) (encSum bd.out bd.pos) :=
     run.head_mem.comp (ComputableInPolyTime.snd _ _)
   have hkind : ComputableInPolyTime (fun pair : α × run.machine.State => headKind run pair.2)
-      (encPair bd.input run.state) (encOption (encOption access.operation)) :=
+      (encProd bd.input run.state) (encOption (encOption access.operation)) :=
     (ComputableInPolyTime.sumElim (.const none) ((ComputableInPolyTime.optionSome _).comp
       ((ComputableInPolyTime.sumElim (.const none) ((ComputableInPolyTime.optionSome _).comp
         (ComputableInPolyTime.fst _ _))).comp access.request))).comp hhead
   have hword : ComputableInPolyTime (fun pair : α × run.machine.State => headWord run pair.2)
-      (encPair bd.input run.state) encBits :=
+      (encProd bd.input run.state) encBits :=
     (ComputableInPolyTime.sumElim (.const []) ((ComputableInPolyTime.sumElim (.const [])
       (ComputableInPolyTime.snd _ _)).comp access.request)).comp hhead
   have hupdate := run.computableInPolyTime_updateFlat
@@ -283,7 +284,7 @@ private theorem interpret_iterate_oracleStep {limit : α → ℕ} (hcoins : run.
       rw [OracleComp.iterate_succ_bind, OracleComp.interpret_bind,
         interpret_oracleStep run oracle hcoins hprefix hreach, Nat.iterateM_succ_bind, hnext,
         bind_map_left, bind_map_left]
-      exact bind_congr fun reached => ih reached.2
+      exact bind_congr fun reached => ih reached.property
 
 end Step
 
@@ -296,7 +297,7 @@ theorem PolyRun.isOraclePPTOn [Finite Operation]
     (hcoins : run.UsesFairCoins) {limit : α → ℕ}
     (hlimit : ComputableInPolyTime limit bd.input encUnary)
     (hprefix : run.ReadsReplyPrefix limit)
-    {program : α → WordOracleComp Operation β} (himplements : run.machine.Implements program) :
+    {program : α → FunctionOracleComp Operation β} (himplements : run.machine.Implements program) :
     IsOraclePPTOn bd.input bd.out program := by
   rcases isEmpty_or_nonempty α with hempty | hnonempty
   · exact (ComputableInPolyTime.of_finite (encIn := bd.input) (encOut := bd.out)

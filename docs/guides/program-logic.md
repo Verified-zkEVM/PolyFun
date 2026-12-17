@@ -375,10 +375,8 @@ loops writing an array with a cursor, a decoder that returns `none` inside its l
   about the returned value, so the condition for a value returned early cannot be proved from it;
 - a plain `while` loop takes a `WhileInvariant` (`inv1`) and a `Variant` (`inv2`), and the
   variant's universe must be given (`Variant.{0, 0, 0}`), or the declaration contains a universe
-  metavariable. An intrinsic `decreasing` clause supplies the variant. An intrinsic `invariant`
-  clause works when its `exit` binder is `_`. When the clause names `exit`, its elaboration binds
-  it with a `have`, and `vcgen` fails with "unexpected let-declaration term during structural
-  definitional equality";
+  metavariable. An intrinsic `decreasing` clause supplies the variant, and an intrinsic `invariant`
+  clause supplies the invariant, whose `exit` binder says whether the loop has ended;
 - `vcgen` unfolds `Array.getD` to its `dite` form in the conditions.
 
 Use the lemmas when a loop is a fold, a fill or a builder, or when the specification is an

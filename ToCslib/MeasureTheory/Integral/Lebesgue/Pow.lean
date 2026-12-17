@@ -59,7 +59,7 @@ private theorem succ_mul_mul_pow_le (x c : ℝ≥0∞) (n : ℕ) :
   have h : ((n : NNReal) + 1) * x * c ^ n ≤ x ^ (n + 1) + n * c ^ (n + 1) := by
     rw [← NNReal.coe_le_coe]
     push_cast
-    exact succ_mul_mul_pow_le_real x.2 c.2 n
+    exact succ_mul_mul_pow_le_real x.coe_nonneg c.coe_nonneg n
   exact_mod_cast h
 
 /-- Under a measure of total mass at most one, a power of a lower integral is at most the lower

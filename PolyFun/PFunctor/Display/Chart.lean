@@ -95,7 +95,7 @@ def ofChart {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
     Display.{uA, uB, uA', uB'} P where
   position a := {q : Q.A // f.toFunA q = a}
   direction _a q b :=
-    {d : Q.B q.1 // q.2 ▸ f.toFunB q.1 d = b}
+    {d : Q.B q.val // q.property ▸ f.toFunB q.val d = b}
 
 @[simp]
 theorem ofChart_position {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
@@ -107,15 +107,15 @@ theorem ofChart_position {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
 theorem ofChart_direction {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
     (a : P.A) (q : (ofChart f).position a) (b : P.B a) :
     (ofChart f).direction a q b =
-      {d : Q.B q.1 // q.2 ▸ f.toFunB q.1 d = b} :=
+      {d : Q.B q.val // q.property ▸ f.toFunB q.val d = b} :=
   rfl
 
 /-- Forget the equality witnesses in the total polynomial of the fiber display
 of a chart. -/
 def ofChartSource {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
     Chart (ofChart f).total Q where
-  toFunA aq := aq.2.1
-  toFunB _ bd := bd.2.1
+  toFunA aq := aq.2.val
+  toFunB _ bd := bd.2.val
 
 /-- Present each source position and direction as an inhabitant of its literal
 fiber in `ofChart f`. -/
@@ -127,14 +127,14 @@ def ofChartLift {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
 @[simp]
 theorem ofChartSource_toFunA {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
     (a : P.A) (q : (ofChart f).position a) :
-    (ofChartSource f).toFunA ⟨a, q⟩ = q.1 :=
+    (ofChartSource f).toFunA ⟨a, q⟩ = q.val :=
   rfl
 
 @[simp]
 theorem ofChartSource_toFunB {Q : PFunctor.{uA', uB'}} (f : Chart Q P)
     (a : P.A) (q : (ofChart f).position a) (b : P.B a)
     (d : (ofChart f).direction a q b) :
-    (ofChartSource f).toFunB ⟨a, q⟩ ⟨b, d⟩ = d.1 :=
+    (ofChartSource f).toFunB ⟨a, q⟩ ⟨b, d⟩ = d.val :=
   rfl
 
 @[simp]
