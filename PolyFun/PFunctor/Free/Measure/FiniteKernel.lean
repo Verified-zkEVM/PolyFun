@@ -8,7 +8,6 @@ module
 
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel.Attr
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
-import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Computing expected charges of finite programs

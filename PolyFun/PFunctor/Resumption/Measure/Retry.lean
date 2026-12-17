@@ -7,7 +7,6 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Resumption.Measure.ExpectedCharge
-import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
 # Retrying a stateful Boolean trial
