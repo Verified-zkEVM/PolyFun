@@ -45,6 +45,7 @@ form for `simp`.
   exactly when it is also sound, as the same interpretation, over the order duals.
 * `Std.WP.wp_ite`, `Std.WP.wp_dite`, `Std.WP.wp_option_elim`, `Std.WP.wp_sum_elim`: `wp`
   commutes with control flow, for every `WP` interpretation.
+* `Std.WP.Triple.option_elim`: combine two branch triples into a rule for `Option.elim`.
 
 ## Implementation notes
 
@@ -311,6 +312,16 @@ theorem wp_option_elim {γ : Type z} (o : Option γ) (x : Prog) (f : γ → Prog
     (post : Value → Pred) (epost : EPred) :
     wp (o.elim x f) post epost = o.elim (wp x post epost) (fun c => wp (f c) post epost) := by
   cases o <;> rfl
+
+/-- Combine triples for the two branches of `Option.elim`. The precondition selects
+the assertion for the branch that runs. Both branches share the postconditions. -/
+theorem Triple.option_elim {γ : Type z} {x : Prog} {f : γ → Prog}
+    {pre : Pred} {preSome : γ → Pred} {post : Value → Pred} {epost : EPred}
+    (hx : Triple x pre post epost) (hf : ∀ a, Triple (f a) (preSome a) post epost)
+    (o : Option γ) : Triple (o.elim x f) (o.elim pre preSome) post epost := by
+  cases o with
+  | none => exact hx
+  | some a => exact hf a
 
 -- upstream candidate: core's `Std.WP.Basic`, beside `wp_le_wp_of_eq`.
 /-- The interpretation of `s.elim f g` eliminates `s` into the interpretations of the programs
