@@ -335,6 +335,15 @@ lets a proof normalize the residue without the whole `simp` set.
 `PolyFunTest/Do/Normalization.lean` checks each group, and `PolyFunTest/Do/{Charge,FreeM}.lean`
 apply the set to what `vcgen` leaves.
 
+## Preparing goals and evaluating exact expectations
+
+For an event bound, use `simp only [wp_goal]` to produce a triple before calling `vcgen`.
+After generation, `simp only [wp_norm]` simplifies the assertion language.
+For an equality of expectations, `simp only [wp_eval]` evaluates both sides using the
+equations of an exact interpretation and ordinary control-flow equations.
+Import `PolyFun.Control.Do.Normalization` for these sets and
+`PolyFun.Control.Do.Expectation` for the [event rules](../../PolyFunTest/Do/Expectation.lean).
+
 ## Loops in `Id.run do` code
 
 Executable code is often imperative: `Id.run do` blocks with `for` loops over `[a:b]` ranges,
@@ -646,6 +655,15 @@ the integration spec `OpSpec.lintegral ν`, which specifies a call by the integr
 of its continuation under the answer measure `ν a`. Its algebra is `expectationAlgebra ν`, and
 its lifted algebra `expectationAlgebraULift ν` applies to values in any universe. See
 [probability](probability.md).
+
+## Event bounds through core
+
+Import `PolyFun.Control.Do.Expectation`. With a lawful measure semantics, use
+`rw [ExpectationWP.Lower.le_event_iff]` on a lower bound or
+`rw [ExpectationWP.Lower.event_one_iff]` for certainty. The resulting triple uses
+the expectation of the indicator, even when failure loses mass. Open
+`scoped ExpectationWP.Lower` when stepping programs in that reading.
+For an existing triple keep the interpretation in its statement.
 
 ## Expectation readings of free programs
 
