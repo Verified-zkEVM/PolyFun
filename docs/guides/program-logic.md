@@ -269,6 +269,14 @@ To transfer an existence claim in that direction, establish that the lift retain
 witness. For a free program the all-responses fold into `SetM` retains every output,
 by `PFunctor.FreeM.support_eq_liftM_univ`.
 
+## Transformer runs
+
+Import `PolyFun.Control.Do.Run`. When the program in a weakest precondition is
+`x.run s`, use `rw [StateT.wp_run_eq]` to expose the stateful program to `vcgen`.
+The postcondition still sees the final state. Use `ReaderT.wp_run_eq` for a
+read-only environment. The [examples](../../PolyFunTest/Do/Transformers.lean)
+use the interpretation of `Id`. The equations work with any base interpretation.
+
 ## Coverage of the `do` fragment
 
 The table lists what `do`-notation elaborates to and where each construct has a rule. An entry

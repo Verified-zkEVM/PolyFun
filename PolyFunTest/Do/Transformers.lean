@@ -6,6 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Control.Do.Spec
+public import PolyFun.Control.Do.Run
 public import PolyFun.Control.Do.MOfFn
 public import PolyFunTest.Do.Fixtures
 
@@ -46,6 +47,23 @@ example : ⦃ True ⦄ ((do
       let b ← StateT.lift (pure true : Id Bool)
       set (1 : Nat)
       pure b : StateT Nat Id Bool).run' 0) ⦃ fun b => b = true ⦄ := by
+  vcgen
+
+/- Running a transformer exposes the initial state or environment to core. The
+postcondition on state observes both the returned value and the final state. -/
+example (n : Nat) : wp ((do
+    let x ← get
+    set (x + 1)
+    pure x : StateT Nat Id Nat).run n)
+    (fun z => z.1 = n ∧ z.2 = n + 1) Lean.Order.bot := by
+  rw [StateT.wp_run_eq]
+  vcgen
+
+example (n : Nat) : wp ((do
+    let x ← read
+    pure (x + 1) : ReaderT Nat Id Nat).run n)
+    (fun z => z = n + 1) Lean.Order.bot := by
+  rw [ReaderT.wp_run_eq]
   vcgen
 
 /- An `OptionT` lift succeeds; running it observes the option. -/
