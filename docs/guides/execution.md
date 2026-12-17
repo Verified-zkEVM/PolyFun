@@ -304,6 +304,7 @@ isolation, so speculative callers should fork over a read-only interface.
 A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
 read the whole prefix and the residual program. `FreeM.takeUntil program stop` runs the program to
 the first prefix at which the rule holds, or to its end, and returns that cursor.
+`mem_support_takeUntil_iff` says which cursors it can return.
 `Path.cut program stop path` is the same point on a complete path, with the rest of the path.
 The two agree: running to the end and cutting the path is running to the stopping point and then
 running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping

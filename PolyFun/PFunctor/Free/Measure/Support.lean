@@ -10,6 +10,7 @@ public import PolyFun.PFunctor.Free.Support
 public import PolyFun.Control.Monad.Measure.Countable
 public import PolyFun.Control.Monad.Measure.Relational
 public import PolyFun.PFunctor.Free.Measure.EvalDist
+public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import ToCslib.MeasureTheory.Measure.AEBind
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
@@ -23,7 +24,8 @@ singletons, every result of positive mass is a possible output
 (`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
 answer of every operation has positive mass, every possible output has positive mass
 (`measureFold_singleton_ne_zero_of_mem_support`). In that case the two sets agree
-(`support_eq_setOf_measureFold_ne_zero`).
+(`support_eq_setOf_measureFold_ne_zero`). For all answer spaces, the fold of the indicator of a
+result that is not a possible output is zero (`wpFold_lintegral_indicator_of_notMem_support`).
 
 Without full support the inclusion can be strict. An answer measure may give a reachable answer
 zero mass, and then reachability and positive probability are separate notions.
@@ -94,6 +96,19 @@ theorem support_eq_setOf_measureFold_ne_zero (hμ : ∀ a b, μ a {b} ≠ 0) (pr
     MonadAttach.support program = {v | measureFold μ program {v} ≠ 0} :=
   Set.ext fun _ => ⟨measureFold_singleton_ne_zero_of_mem_support μ hμ,
     mem_support_of_measureFold_singleton_ne_zero μ⟩
+
+omit [∀ a, DiscreteMeasurableSpace (P.B a)] [MeasurableSpace α] [MeasurableSingletonClass α] in
+/-- A result that is not a possible output has probability zero. The probability is the fold of
+the indicator of the result, so the statement needs no measurable structure on the results. -/
+theorem wpFold_lintegral_indicator_of_notMem_support {program : FreeM P α} {v : α}
+    (h : v ∉ MonadAttach.support program) :
+    wpFold (OpSpec.lintegral μ) program (({v} : Set α).indicator 1) = 0 := by
+  induction program using FreeM.rec with
+  | pure x =>
+    exact Set.indicator_of_notMem (fun hx : x = v => h (FreeM.canReturn_pure_iff.2 hx.symm)) _
+  | liftBind a cont ih =>
+    change ∫⁻ b, wpFold (OpSpec.lintegral μ) (cont b) _ ∂μ a = 0
+    simp only [ih _ fun hb => h (FreeM.mem_support_liftBind.2 ⟨_, hb⟩), lintegral_zero]
 
 /-! ## Countable support -/
 

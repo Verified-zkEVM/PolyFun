@@ -227,6 +227,19 @@ relates kernel comparison to function factorization for deterministic experiment
   `Context.measureFold_withHole_singleton_none`), and it is at most one under subprobability
   answers (`Context.reach_le_one`). The answer spaces have measurable singletons, and nothing
   else is assumed of them. The statement at one layer is `PFunctor.Obj.lintegral_snd_plug`.
+- **Where a run stops**
+  ([`Free/Measure/Stopping`](../../PolyFun/PFunctor/Free/Measure/Stopping.lean)).
+  `takeUntil x stop` runs a program to the first cursor at which a rule holds, or to its end. The
+  probability that it ends at a given cursor is the reach of the cursor
+  (`wpFold_lintegral_takeUntil_indicator`, `measureFold_takeUntil_singleton`). The cursor must be
+  one at which the run can end: the rule holds there or the program has finished, and the rule
+  holds nowhere earlier on the way (`mem_support_takeUntil_iff`). At any other cursor the
+  probability is zero (`wpFold_lintegral_indicator_of_notMem_support`). Under the rule
+  `Cursor.atCallOf charged n`, a run can end at every cursor that stands at call `n`
+  (`Cursor.mem_support_takeUntil_atCallOf`). Over countable answers, the value of a program is
+  the sum over these cursors of the reach times the value of what is left
+  (`wpFold_lintegral_eq_tsum_support_takeUntil`), and under probability measures their reaches
+  sum to one (`tsum_reach_support_takeUntil`).
 - **Expected sums over the positions of a run**
   ([`Free/Measure/Positions`](../../PolyFun/PFunctor/Free/Measure/Positions.lean),
   [`Free/Measure/Leaves`](../../PolyFun/PFunctor/Free/Measure/Leaves.lean)).
