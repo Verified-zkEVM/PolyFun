@@ -6,6 +6,7 @@ Authors: Devon Tuma, Quang Dao
 
 module
 
+public import ToCslib.Algebra.BigOperators.Intervals
 public import ToCslib.Algebra.PolynomialGrowth
 public import ToCslib.CategoryTheory.DoubleCategory.Thin
 public import ToCslib.Computability.Machines.Turing.SingleTape.Deterministic
@@ -29,7 +30,12 @@ public import ToCslib.Data.Fintype.Sum
 public import ToCslib.Data.Nat.PolynomialBound
 public import ToCslib.Data.PFunctor.Free.Basic
 public import ToCslib.Data.PFunctor.Free.Loops
+public import ToCslib.Logic.Equiv.PLiftEq
+public import ToCslib.Logic.Equiv.SubtypeNe
 public import ToCslib.MeasureTheory.Function.AEMeasurable
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Pow
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Singleton
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Square
 public import ToCslib.MeasureTheory.Integral.Marginal
 public import ToCslib.MeasureTheory.MeasurableSpace.Except
 public import ToCslib.MeasureTheory.MeasurableSpace.Instances
@@ -51,9 +57,11 @@ public import ToCslib.Order.OmegaCompletePartialOrder
 public import ToCslib.Order.PrefixRecursion
 public import ToCslib.Order.SumOmegaCompletePartialOrder
 public import ToCslib.Order.WithBotOmegaCompletePartialOrder
+public import ToCslib.Probability.Distributions.SetBernoulli
 public import ToCslib.Probability.Kernel.Subprobability
 public import ToCslib.Probability.UniformOn
 public import ToCslib.Probability.UniformOn.PMF
+public import ToCslib.Topology.Algebra.InfiniteSum.Option
 
 /-!
 # Extensions of the pinned cslib library

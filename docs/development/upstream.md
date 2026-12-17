@@ -120,6 +120,32 @@ The implementation and its cardinality theorem use only Mathlib.
   under `ToCslib/MeasureTheory/` and `ToCslib/Probability/`, in paths that mirror Mathlib's, so
   VCVio's `ToMathlib` modules of the same relative paths can re-export them. See
   [probability](../guides/probability.md).
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Singleton.lean` stages the lower integral of a
+  function with a value at one point, a candidate for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Add.lean`.
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Pow.lean` stages the power-mean inequality for a lower
+  integral under a measure of total mass at most one, and
+  `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` two bounds on the square of a lower
+  integral, the first its case of the square. Both are candidates for Mathlib's
+  `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/Probability/Distributions/SetBernoulli.lean`
+  stages finite sums for independent trials with one probability for each element, which
+  `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
+  probability for every element.
+  `ToCslib/Algebra/BigOperators/Intervals.lean` stages the sum of the natural numbers below `n`,
+  cast to a semiring, as `n.choose 2`. It is the sum of the union bound along a run when each step
+  is charged once for each earlier step (`PolyFun/PFunctor/Free/Measure/Positions.lean`), and a
+  candidate for Mathlib's `Mathlib/Algebra/BigOperators/Intervals.lean`.
+  `ToCslib/Topology/Algebra/InfiniteSum/Option.lean` stages an infinite product as its factor at
+  a point times the product along an injection that misses the point, and the case of an option
+  type, with additive forms `tsum_eq_add_tsum_comp` and `tsum_option`. `Positions.lean` uses the
+  latter. They are candidates for Mathlib's `Mathlib/Topology/Algebra/InfiniteSum/Basic.lean`,
+  beside `Multipliable.tprod_eq_mul_tprod_ite'`.
+- **Equivalences:** `ToCslib/Logic/Equiv/SubtypeNe.lean` stages the complement of a point in a
+  sum type and in a sigma type, a candidate for Mathlib's `Mathlib/Logic/Equiv/Sum.lean`. The
+  product rule and the chain rule of `PolyFun/PFunctor/Derivative.lean` use them.
+  `ToCslib/Logic/Equiv/PLiftEq.lean` stages two equivalences for dependent functions on the
+  values equal to a point, which `PolyFun/PFunctor/Display/Selected.lean` uses.
 - **Complexity:** CSLib has no probabilistic machine, so the step class of multi-tape polynomial time
   and the adequacy theorems are in the nested `PolyFunFrontier` package, over cslib-frontier. A module
   moves into `PolyFun/` once CSLib has what it uses.

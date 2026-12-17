@@ -8,6 +8,7 @@ module
 
 public import PolyFun.IPFunctor.Scoped.CostD.Semantics
 public import PolyFun.Realizability.PolyRun
+import Mathlib.Tactic.FinCases
 
 /-!
 # First-order values of D
@@ -64,6 +65,8 @@ data of an arity is `LeafRepr.leafMaxData`, the largest leaf of the value of tha
 
 * `IPFunctor.CostD.Tm.FirstOrder.type_firstOrder`: a first-order term in a first-order context has a
   first-order type.
+* `IPFunctor.CostD.Tm.FirstOrder.rename`: renaming the variables of a first-order term keeps it in
+  the fragment.
 * `IPFunctor.CostD.toFO_toVal`, `IPFunctor.CostD.toVal_toFO`, `IPFunctor.CostD.toEnv_apply`,
   `IPFunctor.CostD.cons_toEnv`: the conversions are inverse, the embedded environment looks a
   variable up in the tuple, and extending it by a value extends the tuple.
@@ -152,6 +155,65 @@ theorem Tm.FirstOrder.type_firstOrder {Γ : List (Ty B.G)} {a : Ty B.G} {t : Tm 
   | inr ha _ ih => exact ⟨ha, ih hΓ⟩
   | case ha _ _ _ _ _ ihl => exact ihl ⟨ha, hΓ⟩
   | iterLam hc => exact hc
+
+section Rename
+
+variable {Γ Δ : List (Ty B.G)} {a b c : Ty B.G} (ρ : Renaming Γ Δ)
+
+private theorem rename_letE (e : Tm E Γ a) (body : Tm E (a :: Γ) b) :
+    (Tm.letE e body).rename ρ = Tm.letE (e.rename ρ) (body.rename (ρ.lift a)) :=
+  congrArg (Term.node (σ := signature E) (.inl (.letE a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_seq (e : Tm E Γ a) (body : Tm E Γ b) :
+    (Tm.seq e body).rename ρ = Tm.seq (e.rename ρ) (body.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.seq a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_pair (x : Tm E Γ a) (y : Tm E Γ b) :
+    (Tm.pair x y).rename ρ = Tm.pair (x.rename ρ) (y.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.pair a b)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_case (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (b :: Γ) c) :
+    (Tm.case s l r).rename ρ = Tm.case (s.rename ρ) (l.rename (ρ.lift a)) (r.rename (ρ.lift b)) :=
+  congrArg (Term.node (σ := signature E) (.inl (.case a b c)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+private theorem rename_iter (n : Tm E Γ .nat) (f : Tm E Γ (.arr c c)) (i : Tm E Γ c) :
+    (Tm.iter n f i).rename ρ = Tm.iter (n.rename ρ) (f.rename ρ) (i.rename ρ) :=
+  congrArg (Term.node (σ := signature E) (.inl (.iter c)))
+    (funext fun p => by fin_cases p <;> rfl)
+
+end Rename
+
+/-- Renaming the variables of a first-order term keeps it in the fragment. -/
+theorem Tm.FirstOrder.rename {Γ Δ : List (Ty B.G)} {a : Ty B.G} {t : Tm E Γ a}
+    (ht : t.FirstOrder) (ρ : Renaming Γ Δ) : Tm.FirstOrder (t.rename ρ) := by
+  induction ht generalizing Δ with
+  | var x => exact .var _
+  | letE ha _ _ ihe ihb => rw [rename_letE]; exact .letE ha (ihe ρ) (ihb _)
+  | seq ha _ _ ihe ihb => rw [rename_seq]; exact .seq ha (ihe ρ) (ihb ρ)
+  | lit g v =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl (.lit g v)))
+      (funext fun p => p.elim0))).mpr (.lit g v)
+  | natLit n =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl (.natLit n)))
+      (funext fun p => p.elim0))).mpr (.natLit n)
+  | prim p _ ih => exact .prim p (ih ρ)
+  | unit =>
+    exact (congrArg Tm.FirstOrder (congrArg (Term.node (σ := signature E) (.inl .unit))
+      (funext fun p => p.elim0))).mpr .unit
+  | pair _ _ ihx ihy => rw [rename_pair]; exact .pair (ihx ρ) (ihy ρ)
+  | fst _ ih => exact .fst (ih ρ)
+  | snd _ ih => exact .snd (ih ρ)
+  | inl hb _ ih => exact .inl hb (ih ρ)
+  | inr ha _ ih => exact .inr ha (ih ρ)
+  | case ha hb _ _ _ ihs ihl ihr =>
+    rw [rename_case]; exact .case ha hb (ihs ρ) (ihl _) (ihr _)
+  | iterLam hc _ _ _ ihn ihb ihi =>
+    rw [rename_iter]; exact .iterLam hc (ihn ρ) (ihb (ρ.lift _)) (ihi ρ)
+  | query e _ ih => exact .query e (ih ρ)
 
 end Fragment
 

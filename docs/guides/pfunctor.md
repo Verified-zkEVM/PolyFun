@@ -212,12 +212,13 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 |---|---|
 | Describe an interface and translate requests/replies | [Basic](../../PolyFun/PFunctor/Basic.lean), [lenses](../../PolyFun/PFunctor/Lens/Basic.lean), [charts](../../PolyFun/PFunctor/Chart/Basic.lean), [Yoneda](../../PolyFun/PFunctor/Lens/Yoneda.lean) |
 | Write and interpret a well-founded program | [FreeM](../../PolyFun/PFunctor/Free/Basic.lean), [handlers](../../PolyFun/PFunctor/Handler.lean), [first tutorial](../tutorials/first-program.md) |
-| Inspect or decorate a program | [Paths](../../PolyFun/PFunctor/Free/Path.lean), [cursors](../../PolyFun/PFunctor/Free/Cursor.lean), [displayed programs](../../PolyFun/PFunctor/Free/Displayed.lean) |
+| Inspect or decorate a program | [Paths](../../PolyFun/PFunctor/Free/Path.lean), [cursors](../../PolyFun/PFunctor/Free/Cursor.lean), [stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), [one-hole contexts](../../PolyFun/PFunctor/Free/Context.lean), [displayed programs](../../PolyFun/PFunctor/Free/Displayed.lean) |
 | Model stateful behavior | [Dynamical systems](../../PolyFun/PFunctor/Dynamical/Basic.lean), [resumable execution](execution.md#resumable-execution), [computation model guide](computation-models.md) |
 | Compare possibly infinite trees | [M-types](../../PolyFun/PFunctor/M.lean), [resumptions](../../PolyFun/PFunctor/Resumption.lean) |
 | Study the categorical structure | [Monoidal structures](../../PolyFun/PFunctor/Category/Monoidal.lean), [coherence](../../PolyFun/PFunctor/Lens/Coherence.lean), [Tensor internal hom](../../PolyFun/PFunctor/InternalHom.lean), [cartesian exponential](../../PolyFun/PFunctor/CartesianClosed.lean), [mathematical background](../reference/mathematical-background.md) |
 | Relate free and cofree constructions | [Pattern runs on matter](../reference/pattern-runs-on-matter.md) |
 | Present an inductive program type as a free monad | [signature derivation](../../PolyFun/PFunctor/Free/DeriveSig.lean), [codes and relational lifts](../../PolyFun/PFunctor/Free/Code.lean), [relations between codes](../../PolyFun/PFunctor/Free/CodeRel.lean), [cost over codes](../../PolyFun/PFunctor/Free/WP/Cost.lean), [free monads modulo equations](../../PolyFun/PFunctor/Free/Quotient.lean) |
+| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean), [marks on directions](../../PolyFun/PFunctor/Display/Marks.lean), [selected trees](../../PolyFun/PFunctor/Display/Selected.lean) |
 | Work with Σ, Π and pullback along maps | [slices and the distributive law](../../PolyFun/PFunctor/Slice.lean), [natural models](../../PolyFun/PFunctor/NaturalModel.lean) |
 
 ### Signatures of program types
@@ -390,6 +391,134 @@ child functions, without normalizing public statements to `Sigma`.
 Positions and directions which are themselves Sigma types still use the
 ordinary Sigma API. The indexed counterpart in `IPFunctor/Basic.lean` preserves
 the source fiber of each child.
+
+## Derivatives and one-hole contexts
+
+`PFunctor.derivative P` is the polynomial functor of one-hole contexts of `P`. A position is a
+position of `P` with one of its directions, the hole, and its directions are the other
+directions. An element of `(derivative P).Obj α` is a layer of `P` with the value at the hole
+missing.
+
+`Obj.unplug x b` takes the value at direction `b` out of the layer `x`, and returns the context
+and the value. It takes no hypothesis. `Obj.plug d v` puts `v` at the hole of the context `d`.
+It compares each direction with the hole, so it takes `[∀ a, DecidableEq (P.B a)]`. The two are
+inverse (`Obj.plug_unplug`, `Obj.unplug_plug`, `Obj.unplugEquiv`).
+
+`Lens.derivativePlug P` is the lens from `derivative P * y` to `P` of Niu–Spivak Example 3.22.
+It forgets the hole on positions, and it is cartesian. Its action on objects is `Obj.plug`
+(`Lens.mapObj_derivativePlug`).
+
+The rules of calculus are equivalences `≃ₚ` in `PFunctor.Equiv`: `derivativeSumEquiv`,
+`derivativeProdEquiv`, `derivativeCEquiv`, `derivativeYEquiv`, `derivativeMonomialFinEquiv` and
+`derivativeCompEquiv`. `derivativeCongr` takes the derivative of an equivalence. Only the chain
+rule takes decidable equality of directions, and only of the outer polynomial functor. Its forward maps form the lens `Lens.derivativeComp`, which is an
+isomorphism with no hypothesis (`Lens.derivativeComp_toFunA_bijective` and its `IsCartesian`
+instance).
+
+`derivative` has no reducibility attribute. A position of `derivative P` is built with the
+anonymous constructor `⟨a, b⟩` and read with the sigma projections, and a direction is a
+subtype element. Instance search does not unfold `(derivative P).B i`, so
+`instDecidableEqDerivativeB` supplies decidable equality of directions, which a value needs to
+go back into a context of `derivative (derivative P)`.
+
+`rfl` and `decide` evaluate `derivative`, `Obj.unplug`, `Obj.plug`, the plug lens and the rules
+on closed terms. `Obj.unplugEquiv` is evaluated by `Obj.unplugEquiv_apply` and
+`Obj.unplugEquiv_symm_apply`.
+
+### Contexts of free programs
+
+`PolyFun/PFunctor/Free/Context.lean` applies the derivative to free programs. A
+`FreeM.Frame P α` is an element of `(derivative P).Obj (FreeM P α)`: a request, the answer
+taken, and the programs at the other answers. A `FreeM.Context P α` is a list of frames, from
+the root to the hole. `FreeM.Context.plug ctx r` puts the program `r` at the hole. Contexts
+compose by list append (`Context.plug_append`), and `bind` and `map` act on a context frame by
+frame (`Context.bind_plug`, `Context.map_plug`).
+
+A cursor is a context that plugs back. `Cursor.Spine.toContext` reads the context of a cursor
+and takes no hypothesis. `Context.toSpine ctx r` is the cursor into `Context.plug ctx r` with
+residual `r`. By `Cursor.Spine.equivContext`, the cursors into `program` with residual `r` are
+the contexts that plug `r` to `program`. By `Context.sigmaCursorEquiv`, a program with a cursor
+is a context together with a program. Plugging compares each answer with the answer taken, so
+`Context.plug` and what depends on it take `[∀ a, DecidableEq (P.B a)]`.
+
+`rfl` and `decide` evaluate `Context.plug` and `Cursor.Spine.toContext` on closed programs. The
+two equivalences, `Context.toSpine` and `Cursor.Spine.cast` are used through their equations:
+the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
+
+`Cursor.plug` extends a path of the residual to a path of the program. A path
+visits a cursor exactly when its event log begins with the cursor's trace
+(`Cursor.exists_plug_iff`). In a fixed program that trace determines the cursor
+(`Cursor.trace_injective`). Use `Path.exists_forked_of_trace_prefix` to recover
+a shared cursor and two continuations from a common log prefix. A prefix can
+end at a leaf. When another event follows, `Cursor.head?_eq_of_trace_plug`
+identifies the request without assuming that the answers differ.
+
+A context reads as a function on values. `Context.wpFold Φ ctx post` is the value at the root as
+a function of the value at the hole, for the fold of a specification `Φ`, and the fold of a
+plugged program is that function at the fold of the program at the hole (`wpFold_plug`,
+`Cursor.Spine.wpFold_toContext`). `Context.withHole ctx` is the context as a program that
+returns `none` at the hole, and plugging is sequencing after it
+(`Context.plug_eq_withHole_bind`). Under answer measures the reading is affine in the value at
+the hole, and its slope is the mass of the answers taken. See the
+[program logic guide](program-logic.md) and the [probability guide](probability.md).
+
+### Contexts of possibly infinite trees
+
+`PolyFun/PFunctor/M/Context.lean` applies the derivative to `M P`. An `M.Context P` is a list of
+elements of `(derivative P).Obj (M P)`, from the root to the hole, and `M.Context.plug` puts a tree
+at the hole. A vertex of a tree is such a context: `M.Vertex.toContext` reads it, plugging the
+subtree at the vertex gives the tree back (`M.Vertex.plug_toContext`), and the context determines
+the vertex (`M.Vertex.toContext_injective`). Depth, concatenation and the split at a depth are
+`length`, append, `take` and `drop` of the context. A prefix of an orbit of a system is a context
+of its behaviour tree (`DynSystem.Prefix.toContext`, `DynSystem.Prefix.plug_toContext`, in
+`PolyFun/PFunctor/Dynamical/Context.lean`), so the prefixes of a concurrent execution are too.
+
+### Marks on directions
+
+A display `S` over `P` marks directions. A displayed position `c : S.position a` is a
+configuration of marks at `a`, and `S.direction a c b` is the type of the marks on the direction
+`b`. `Display.total S` is the polynomial of the marks. `Display.unmarked S` is the polynomial of
+the directions without a mark, over the same positions. It takes no decidability hypothesis.
+
+The derivative is the case of one mark: `Display.unmarkedSingleEquiv` is an equivalence from
+`unmarked (single P)` to `derivative P` that is the identity on positions. A layer with one mark
+is the value at the mark together with a one-hole context (`Display.markedObjSingleEquiv`, on
+`Display.MarkedObj`). `Display.andThen S T` marks with `S` and then marks the unmarked
+directions with `T`, and its unmarked half is that of `T` (`Display.unmarkedAndThenEquiv`). Two
+ordered marks therefore leave the second derivative (`Display.unmarkedTwoOrderedEquiv`).
+
+`Display.ofMarks config marked` is the display of a predicate on directions for each
+configuration, and `Display.ofPredicates` is an instance (`Display.ofPredicates_eq_ofMarks`).
+The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k` and `sample`. In
+`sample P` a configuration is a finite list of directions and each index is a mark, so a
+direction that occurs twice carries two marks. `Display.ContainsMarked S a G` says that the set
+`G` of directions at `a` contains every marked direction of some configuration. For `single` it
+says that `G` is nonempty, for `all` that `G` is everything, and for `subsetsOfCard k` that `G`
+has a subset of `k a` directions.
+
+### Selected trees
+
+Evaluating a display `S` down a program `t` gives a family of runs of `t`: a configuration at
+each node that is reached, and a subtree below each mark. This is the selected tree
+`Display.Selected S F t`, with a value of `F x` at each leaf that returns `x`. It is an
+abbreviation of `FreeM.Displayed (S.toDisplayedAlgebra F) t`. Each leaf follows a path of the
+program (`Selected.Leaf.path`) and holds a value over the output of that path
+(`Selected.Leaf.value`).
+
+The forms of position in a program are selected trees. One mark at every node is a path
+(`Selected.pathEquiv`), at most one mark is a cursor (`Selected.cursorEquiv`), and every
+direction marked is a value for every path (`Selected.allEquiv`). Other displays give trees of
+runs: `subsetsOfCard k` branches over `k a` answers at each call of `a`.
+
+Two programs in sequence put the selected trees of the second at the leaves of the first.
+`Selected.bindEquiv` states this for `t.bind g`, and its inverse is `Display.bind`. A leaf of
+the result is a leaf over `t` together with a leaf of the tree it holds (`Selected.Leaf.bindEquiv`).
+`Selected.appendEquiv` states the same for `FreeM.append s₁ s₂`, whose second program reads the
+path of the first: the family over the paths of `s₁` is a family over the outputs of
+`FreeM.withPath s₁`. The game reading of a display, which says when a selected tree with
+accepting leaves exists, is in the [program logic guide](program-logic.md). The bound on the
+probability of a postcondition by the probability that a finder returns such a tree is in the
+[probability guide](probability.md).
 
 ## Comonadic structure and pairing
 

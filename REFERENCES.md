@@ -85,6 +85,7 @@ an adjunction; PolyFun formalizes `LawfulMonad (FreeM P)` and
 `LawfulComonad (CofreeC F)` separately.)
 
 Used in: `PolyFun/PFunctor/Trace.lean`, `PolyFun/PFunctor/Free/Path.lean`,
+`PolyFun/PFunctor/Derivative.lean`,
 the lens category and its structure (`PolyFun/PFunctor/Category.lean`,
 `PolyFun/PFunctor/Lens/Yoneda.lean`, `PolyFun/PFunctor/Lens/Universal.lean`,
 `PolyFun/PFunctor/Lens/Coherence.lean`, `PolyFun/PFunctor/Category/Monoidal.lean`, `PolyFun/PFunctor/Lens/MonoEpi.lean`,
@@ -676,6 +677,44 @@ for program-tree signatures.
 
 Used in: `PolyFun/PFunctor/Free/Code.lean`.
 
+### McB01 — McBride, *The derivative of a regular type is its type of one-hole contexts*
+
+Conor McBride.
+*The Derivative of a Regular Type is its Type of One-Hole Contexts*.
+Manuscript, 2001.
+
+The type of one-hole contexts of a regular type, computed by the rules of differential
+calculus.
+
+Used in: `PolyFun/PFunctor/Derivative.lean`, `PolyFun/PFunctor/Free/Context.lean`.
+
+### AAGM03 — Abbott, Altenkirch, Ghani, McBride, *Derivatives of containers*
+
+Michael Abbott, Thorsten Altenkirch, Neil Ghani, and Conor McBride.
+*Derivatives of Containers*.
+In *Typed Lambda Calculi and Applications (TLCA 2003)*, Lecture Notes in Computer Science,
+pp. 16–30, 2003.
+DOI: <https://doi.org/10.1007/3-540-44904-3_2>
+
+The derivative of a container: its shapes are a shape with one of its positions, and its
+positions are the other positions of that shape. The sum, product and chain rules hold for
+containers.
+
+Used in: `PolyFun/PFunctor/Derivative.lean`.
+
+### McB08 — McBride, *Clowns to the left of me, jokers to the right*
+
+Conor McBride.
+*Clowns to the Left of me, Jokers to the Right (Pearl): Dissecting Data Structures*.
+In *Proceedings of the 35th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages
+(POPL 2008)*, pp. 287–295, 2008.
+
+The dissection of a container: a shape with one position singled out, the positions before it
+holding one kind of value and those after it another. Moving the singled-out position one step is
+the traversal of the container, and a dissection with nothing on one side is the derivative.
+
+Used in: `PolyFun/PFunctor/Free/Measure/Finder.lean`.
+
 ### Gavranović, *TensorType*
 
 In Bruno Gavranović's TensorType, a tensor's shape determines the indices of its entries.
@@ -800,3 +839,19 @@ tradition. Making the axiom visible is a consequence of this layer being
 multi-sorted and representation-indexed.
 
 Used in: `docs/guides/realizability.md`.
+
+## Probability citations
+
+### Pat08 — Patarin, *The "Coefficients H" Technique*
+
+Jacques Patarin.
+*The "Coefficients H" Technique*.
+In *Selected Areas in Cryptography (SAC 2008)*, Lecture Notes in Computer Science 5381,
+pp. 328–345, 2009.
+DOI: <https://doi.org/10.1007/978-3-642-04159-4_21>
+
+Bounds the distance between two interactions by comparing the probabilities of whole
+transcripts: a lower bound on their ratio outside a set of bad transcripts, plus the probability
+of a bad transcript.
+
+Used in: `PolyFun/PFunctor/Free/Measure/Leaves.lean`.

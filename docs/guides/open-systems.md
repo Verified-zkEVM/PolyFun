@@ -75,6 +75,24 @@ from `OpenTheory`. No translation between open systems and backdoored morphisms 
 equality, a simulator sees the state, so `StateIndist.eq` cannot express hiding
 ([examples](../../PolyFunTest/Interaction/Open/Categorical/SecureEmulationExamples.lean)).
 
+## Contexts Of Open Systems
+
+A frame of an open theory is one composition step around a hole: adapting the boundary of the
+hole, or placing or wiring a fixed system beside it (`OpenTheory.Frame`). A context is a path of
+frames from the boundary of the hole to the boundary of the whole, a `Quiver.Path` in the quiver
+whose vertices are the boundaries (`OpenTheory.Hole`) and whose arrows are the frames
+(`OpenTheory.Context`, in
+[`OpenTheory/Context.lean`](../../PolyFun/Interaction/Open/OpenTheory/Context.lean)).
+`Context.fill` puts a system in the hole, and `Context.residual` turns an environment of the
+whole into an environment of the hole through the residual context formers. Contexts compose by
+`Quiver.Path.comp` (`Context.fill_comp`, `Context.residual_comp`). In a theory with plug
+factorization, closing a filled context is closing the system in the hole against the residual
+environment (`Context.close_fill`), and the same holds up to an observation that respects
+factorization (`Context.rel_close_fill`). So contextual emulation is preserved by filling any
+context (`Emulates.fill`), and its congruences under `map`, `par` and `wire` are contexts of one
+frame. A context adds proof obligations, not environments: the environment during a run is not
+modelled.
+
 ## Converter Emulation
 
 [Converter](../../PolyFun/Interaction/Open/Converter.lean) states secure emulation with the
