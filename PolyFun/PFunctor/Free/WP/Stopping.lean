@@ -32,6 +32,7 @@ are ordered at such cursors have ordered folds.
   folds.
 * `PFunctor.FreeM.wpFold_forkUntil`, `PFunctor.FreeM.wpFold_forkBy`: the folds of the two fork
   programs.
+* `PFunctor.FreeM.mem_support_takeUntil_iff`: the cursors at which a run to a rule can end.
 * `PFunctor.FreeM.some_mem_support_forkBy_iff`: the possible outputs of the fork at a rule chosen
   from the output.
 -/
@@ -124,6 +125,51 @@ theorem wpFold_forkBy {ι : Type w'} (Φ : OpSpec P l) (program : FreeM P α)
   cases choose (output program path) with
   | none => rfl
   | some i => exact wpFold_map' Φ _ _ post
+
+/-! ## Possible stopping points -/
+
+/-- The cursors at which a run to the rule `stop` can end. The rule holds there or the residual
+program has finished, and the rule holds at no earlier cursor on the way. -/
+theorem mem_support_takeUntil_iff : {x : FreeM P α} → {stop : Cursor x → Bool} → {c : Cursor x} →
+    (c ∈ MonadAttach.support (takeUntil x stop) ↔
+      (stop c = true ∨ head? c.residual = none) ∧
+        ∀ (d : Cursor x) (e : Cursor d.residual), d.comp e = c → stop d = true → d = c)
+  | .pure r, stop, c => by
+    revert c
+    refine Cursor.forall_pure_iff.2 ⟨fun _ => ⟨Or.inr rfl, ?_⟩, fun _ => canReturn_pure_iff.2 rfl⟩
+    exact Cursor.forall_pure_iff.2 fun _ _ _ => rfl
+  | .liftBind a next, stop, c => by
+    revert c
+    cases hs : stop (Cursor.root (FreeM.liftBind a next))
+    · rw [takeUntil_liftBind_of_not_stop hs]
+      refine Cursor.forall_liftBind_iff.2 ⟨iff_of_false (fun h => ?_) fun h => ?_, fun b c => ?_⟩
+      · obtain ⟨b, hb⟩ := mem_support_liftBind.1 h
+        obtain ⟨d, -, hd⟩ := (MonadAttach.canReturn_map_iff (m := FreeM P)
+          (g := Cursor.down (next := next) b)).1 hb
+        exact absurd (congrArg Cursor.length hd) (Nat.succ_ne_zero _)
+      · exact h.1.elim (fun h => Bool.false_ne_true (hs.symm.trans h)) (Option.some_ne_none _)
+      · have hmem : Cursor.down b c ∈ MonadAttach.support (FreeM.liftBind a fun b =>
+              FreeM.map (Cursor.down b) (takeUntil (next b) fun c => stop (Cursor.down b c))) ↔
+            c ∈ MonadAttach.support (takeUntil (next b) fun c => stop (Cursor.down b c)) := by
+          refine mem_support_liftBind.trans ⟨fun ⟨b', hb'⟩ => ?_, fun h => ⟨b, ?_⟩⟩
+          · obtain ⟨d, hd, hdc⟩ := (MonadAttach.canReturn_map_iff (m := FreeM P)
+              (g := Cursor.down (next := next) b')).1 hb'
+            obtain rfl : b' = b := not_not.1 fun h => Cursor.down_ne_down h d c hdc
+            exact Cursor.down_injective b' hdc ▸ hd
+          · exact (MonadAttach.canReturn_map_iff (m := FreeM P)
+              (g := Cursor.down (next := next) b)).2 ⟨c, h, rfl⟩
+        rw [hmem, mem_support_takeUntil_iff]
+        refine and_congr Iff.rfl ⟨fun h => Cursor.forall_liftBind_iff.2 ⟨fun _ _ hd =>
+          absurd (hs.symm.trans hd) Bool.false_ne_true, fun b' d e hde hd => ?_⟩,
+          fun h d e hde hd => Cursor.down_injective b
+            (h (Cursor.down b d) e (congrArg (Cursor.down b) hde) hd)⟩
+        replace hde : Cursor.down b' (d.comp e) = Cursor.down b c := hde
+        obtain rfl : b' = b := not_not.1 fun h => Cursor.down_ne_down h _ c hde
+        exact congrArg _ (h d e (Cursor.down_injective b' hde) hd)
+    · rw [takeUntil_liftBind_of_stop hs]
+      refine fun {c} => canReturn_pure_iff.trans ⟨?_, fun h => (h.2 _ c rfl hs).symm⟩
+      rintro rfl
+      exact ⟨Or.inl hs, fun d e hde _ => Cursor.eq_root_of_comp_eq_root hde⟩
 
 /-! ## Possible outputs of a fork -/
 
