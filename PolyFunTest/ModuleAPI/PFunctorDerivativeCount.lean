@@ -43,12 +43,12 @@ example (sort : (a : P.A) → P.B a → σ) (i : σ) :
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A) :
-    (partialDerivative P sort i).B x = {b : P.B x.1.1 // b ≠ x.1.2} :=
+    (partialDerivative P sort i).B x = {b : P.B x.val.1 // b ≠ x.val.2} :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A)
     (b : (partialDerivative P sort i).B x) :
-    partialDerivativeSort sort i x b = sort x.1.1 b.1 :=
+    partialDerivativeSort sort i x b = sort x.val.1 b.val :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (a : P.A) :
