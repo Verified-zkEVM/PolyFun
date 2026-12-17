@@ -58,6 +58,25 @@ example {ω : Type u} [Monoid ω] : LawfulMonadAttach (WriterT ω m) := inferIns
 
 end Lawful
 
+/-! ## From support goals to verification conditions -/
+
+section
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
+
+example : WPMonad m Prop EStack⟨⟩ := by
+  fail_if_success exact inferInstance
+  open scoped MonadAttach.DemonicWP in exact inferInstance
+
+open scoped MonadAttach.DemonicWP in
+example (x : OptionT m Nat) (h : ⦃ True ⦄ x ⦃ fun n => n < 8; estack⟨fun _ => False⟩ ⦄) :
+    ∀ o ∈ support (do let n ← x; pure (n + 1) : OptionT m Nat).run, ∃ k, o = some k ∧ k ≤ 8 := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen [h]
+  all_goals grind
+
+end
+
 -- A numeric interpretation and structural safety can describe the same computation.
 example {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m]
     [LawfulMonadAttach m] [MAlgOrdered m ℕ∞] (x : m Nat) :

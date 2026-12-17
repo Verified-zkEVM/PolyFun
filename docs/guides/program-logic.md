@@ -527,6 +527,14 @@ interpretations back along a monad morphism. None of them is a global instance. 
 `local` or `scoped` where it is intended, as `PolyFunTest/Do/{Algebra,Support,Angelic}.lean` do
 before running `vcgen` through each.
 
+### From a support goal to a weakest precondition
+
+For a goal `∀ a ∈ MonadAttach.support x, p a`, use
+`rw [MonadAttach.forall_support_iff_wp]`. This fixes the demonic reading on the base monad.
+Open `MonadAttach.DemonicWP` locally when `vcgen` needs to infer it again, for example
+when stepping a bind under `OptionT`. The [support examples](../../PolyFunTest/Do/Support.lean)
+use a local triple for the first program and check the result of the continuation.
+
 ### What the angelic reading does and does not say
 
 `wp x post` under `toWPAngelic` is may/existential reachability: some output of `x` satisfies
