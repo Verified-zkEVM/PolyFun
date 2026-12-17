@@ -33,10 +33,11 @@ This soundness property does not hold automatically for angelic or expectation r
 - `MonadAttach.toWPDemonic`, `MonadAttach.toWPAngelic`: the demonic and angelic predicate
   transformers of `m α`, whose `wp x post` is `AllOutputs post x` and `SomeOutput post x`.
 - `MonadAttach.toWPMonadDemonic`, `MonadAttach.toWPMonadAngelic`: the demonic and angelic
-  `WPMonad` interpretations built from them.
+  `WPMonad` interpretations built from them. Open `MonadAttach.DemonicWP` to select the first.
 
 ## Main statements
 
+- `MonadAttach.forall_support_iff_wp` rewrites a universal support goal for core VC generation.
 - `MonadAttach.support_subset_of_wp`, `MonadAttach.allOutputs_of_wp`: a sound
   weakest-precondition proof bounds the support.
 - `MonadAttach.toWPMonadDemonic_triple_iff`, `MonadAttach.toWPMonadAngelic_triple_iff`: core's
@@ -136,8 +137,8 @@ section Demonic
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
 
 /-- The demonic (all-outputs) interpretation at the `Prop` carrier, `toWPDemonic` with core's
-monad laws: `wp x post` holds when every possible output of `x` satisfies `post`. Not an
-instance. -/
+monad laws: `wp x post` holds when every possible output of `x` satisfies `post`. Open
+`MonadAttach.DemonicWP` to install this interpretation locally. -/
 @[expose, instance_reducible]
 def toWPMonadDemonic : WPMonad m Prop EStack⟨⟩ where
   toLawfulMonad := inferInstance
@@ -158,6 +159,20 @@ exact equations of `ExactWPMonad`. -/
 theorem toWPMonadDemonic_wp {α : Type u} (x : m α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadDemonic (m := m)).toWP α).wp x post epost = AllOutputs post x :=
   toWPDemonic_wp x post epost
+
+namespace DemonicWP
+
+-- Core infers the base interpretation again when stepping a transformer bind.
+attribute [scoped instance] MonadAttach.toWPMonadDemonic
+
+end DemonicWP
+
+open scoped DemonicWP in
+/-- Every possible output of `x` satisfies `post` exactly when its demonic weakest
+precondition holds. Use `rw [MonadAttach.forall_support_iff_wp]` before `vcgen`. -/
+theorem forall_support_iff_wp {α : Type u} (x : m α) (post : α → Prop) :
+    (∀ a ∈ support x, post a) ↔ wp x post Lean.Order.bot := by
+  rw [← allOutputs_iff_forall_support, ← toWPMonadDemonic_wp _ _ Lean.Order.bot]
 
 /-- Core's triple under the demonic interpretation is the guarded "always" judgment. -/
 theorem toWPMonadDemonic_triple_iff {α : Type u} (x : m α) (pre : Prop) (post : α → Prop)
