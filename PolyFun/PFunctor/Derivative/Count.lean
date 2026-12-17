@@ -154,7 +154,7 @@ theorem count_unmarked_subsetsOfCard [Finite P.A] [∀ a, Finite (P.B a)] (k : �
   have := fun a => Fintype.ofFinite (P.B a)
   rw [subsetsOfCard, count_unmarked_ofMarks, count_eq_sum, map_sum]
   refine Finset.sum_congr rfl fun a _ => ?_
-  rw [Finset.sum_congr rfl fun s _ => by rw [natCard_subtype_not_mem_finset, s.2]]
+  rw [Finset.sum_congr rfl fun s _ => by rw [natCard_subtype_not_mem_finset, s.property]]
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_finset_len,
     Polynomial.X_pow_eq_monomial, Polynomial.hasseDeriv_monomial, mul_one,
     Nat.card_eq_fintype_card, Polynomial.smul_monomial, smul_eq_mul, Nat.cast_id]
@@ -178,7 +178,7 @@ variable {σ : Type uσ}
 with one marked answer of sort `i`, whose answers are the other answers. -/
 @[expose] def partialDerivative (P : PFunctor.{uA, uB}) (sort : (a : P.A) → P.B a → σ) (i : σ) :
     PFunctor.{max uA uB, uB} :=
-  ⟨{x : P.Idx // sort x.1 x.2 = i}, fun x => {b : P.B x.1.1 // b ≠ x.1.2}⟩
+  ⟨{x : P.Idx // sort x.1 x.2 = i}, fun x => {b : P.B x.val.1 // b ≠ x.val.2}⟩
 
 /-- **The derivative is the sum of the partial derivatives.** A marked answer has one sort. -/
 def derivativeEquivSigma (P : PFunctor.{uA, uB}) (sort : (a : P.A) → P.B a → σ) :
@@ -206,7 +206,7 @@ def partialDerivativeSumInlEquiv (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂
 /-- The sorts of the answers of a partial derivative: those of the original answers. -/
 @[expose] def partialDerivativeSort (sort : (a : P.A) → P.B a → σ) (i : σ) :
     (x : (partialDerivative P sort i).A) → (partialDerivative P sort i).B x → σ :=
-  fun x b => sort x.1.1 b.1
+  fun x b => sort x.val.1 b.val
 
 /-- The degree of a request with sorted answers: the number of its answers of each sort. -/
 @[expose] noncomputable def degree (sort : (a : P.A) → P.B a → σ) (a : P.A) : σ →₀ ℕ :=
@@ -227,19 +227,19 @@ theorem degree_apply (sort : (a : P.A) → P.B a → σ) (a : P.A) [Finite (P.B 
     degree sort a i = Nat.card {b // sort a b = i} := by
   classical
   have := Fintype.ofFinite (P.B a)
-  rw [degree_eq_sum, Finsupp.finsetSum_apply]
-  simp only [Finsupp.single_apply]
+  rw [degree_eq_sum, sum_apply]
+  simp only [Finsupp.single_apply, eq_comm (a := i)]
   rw [Finset.sum_boole, Nat.cast_id, Nat.card_eq_fintype_card, Fintype.card_subtype]
 
 /-- Marking an answer of sort `i` removes one from the degree in `i`. -/
 theorem degree_partialDerivativeSort (sort : (a : P.A) → P.B a → σ) (i : σ) [∀ a, Finite (P.B a)]
     (x : (partialDerivative P sort i).A) :
-    degree (partialDerivativeSort sort i) x = degree sort x.1.1 - Finsupp.single i 1 := by
+    degree (partialDerivativeSort sort i) x = degree sort x.val.1 - Finsupp.single i 1 := by
   classical
   have := fun a => Fintype.ofFinite (P.B a)
-  change ∑ᶠ b : {b // b ≠ x.1.2}, Finsupp.single (sort x.1.1 b.1) 1 = _
-  rw [finsum_eq_sum_of_fintype, degree_eq_sum, Fintype.sum_eq_add_sum_subtype_ne _ x.1.2, x.2,
-    add_tsub_cancel_left]
+  change ∑ᶠ b : {b // b ≠ x.val.2}, Finsupp.single (sort x.val.1 b.val) 1 = _
+  rw [finsum_eq_sum_of_fintype, degree_eq_sum, Fintype.sum_eq_add_sum_subtype_ne _ x.val.2,
+    x.property, add_tsub_cancel_left]
 
 /-- **The count of a partial derivative is the partial derivative of the count.** -/
 theorem pderiv_mvCount [Finite P.A] [∀ a, Finite (P.B a)] (sort : (a : P.A) → P.B a → σ)
@@ -252,7 +252,7 @@ theorem pderiv_mvCount [Finite P.A] [∀ a, Finite (P.B a)] (sort : (a : P.A) �
   rw [mvCount, finsum_eq_sum_of_fintype, map_sum, mvCount]
   simp only [degree_partialDerivativeSort]
   change _ = ∑ᶠ x : {x : Σ a, P.B a // sort x.1 x.2 = i},
-    MvPolynomial.monomial (degree sort x.1.1 - Finsupp.single i 1) 1
+    MvPolynomial.monomial (degree sort x.val.1 - Finsupp.single i 1) 1
   rw [finsum_eq_sum_of_fintype,
     ← Finset.sum_subtype (Finset.univ.filter fun x : Σ a, P.B a => sort x.1 x.2 = i) (by simp)
       (fun x => MvPolynomial.monomial (degree sort x.1 - Finsupp.single i 1) (1 : ℕ)),
