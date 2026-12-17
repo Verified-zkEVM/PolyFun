@@ -8,6 +8,9 @@ module
 
 public import PolyFun.PFunctor.Free.Measure.WP
 public import PolyFun.Control.Do.Spec
+public import PolyFun.Control.Do.Normalization
+public import PolyFun.Control.Do.Expectation
+public import PolyFun.Control.Monad.Measure.Deterministic
 
 /-!
 # The expectation readings of free programs on core's `vcgen`
@@ -178,6 +181,37 @@ example [∀ a, DiscreteMeasurableSpace (P.B a)] :
   ExpectationWP.toWPMonad_algebra_freeM
 
 end Lower
+
+/-! ## A lawful semantics without a chosen interface
+
+The postcondition is an indicator. The false branch detects a mistaken indicator of the
+whole space. A missing result contributes zero even when the predicate is constant. -/
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : prEvent (pure True : m Prop) = 1 := by
+  simp only [wp_goal]
+  vcgen
+  simp [Lean.Order.rel_eq_le]
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : ¬ (1 ≤ prEvent (pure False : m Prop)) := by
+  rw [ExpectationWP.Lower.le_event_iff, Triple.iff, ExactWPMonad.wp_pure]
+  simp [Lean.Order.rel_eq_le]
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : prEvent (pure False : m Prop) = 0 := by
+  simp only [wp_eval]
+  simp
+
+-- Every returned value would satisfy the event, yet the failed computation has mass zero.
+open scoped ExpectationWP.Lower in
+example : ¬ Triple (none : Option Prop) (1 : ℝ≥0∞) (Set.indicator {True} 1)
+    Lean.Order.bot := by
+  rw [← ExpectationWP.Lower.event_one_iff, Option.prEvent_none]
+  exact zero_ne_one
 
 /-! ## The pointwise rules -/
 
