@@ -6,7 +6,8 @@ Authors: Devon Tuma
 
 module
 
-import PolyFun.PFunctor.Free.Measure.Finder
+public import PolyFun.PFunctor.Free.Measure.Finder
+meta import PolyFun.PFunctor.Free.Measure.Finder
 
 /-!
 # The finder as a program through ordinary imports
@@ -86,5 +87,30 @@ example [DecidableEq P.A] (k : P.A → ℕ) (hk : ∀ a, 1 ≤ k a)
   wpFold_find_sample_count_le ν k hk hν l leaf
 
 end Consumer
+
+/-! ## Executable selection -/
+
+/-- One Boolean request. -/
+public abbrev coin : PFunctor.{0, 0} := ⟨Unit, fun _ => Bool⟩
+
+/-- Give the first request false, then draw the greatest remaining answer. -/
+public def runCoin {α : Type} : FreeM coin.withDraw α → α
+  | .pure x => x
+  | .liftBind (.inl _) next => runCoin (next false)
+  | .liftBind (.inr ⟨_, U, h⟩) next => runCoin (next ⟨U.max' h, U.max'_mem h⟩)
+
+/-- Observe success and leaf visits on one request. -/
+public def trial (k : ℕ) (accept : Bool → Bool) : Bool × ℕ :=
+  let sel := Display.Selector.subsetsOfCard (P := coin) (fun _ => k) (fun _ => [false, true])
+    (by simp) (by intro _ b; cases b <;> simp)
+  let run := findWith (P := coin) (F := fun _ => Unit) _ sel
+    (fun b => if accept b then some () else none) (.liftBind () fun b => .pure b)
+  let result := runCoin run
+  (result.1.isSome, result.2)
+
+/-- info: [(true, 1), (true, 1), (true, 2), (false, 1), (false, 2), (false, 2)] -/
+#guard_msgs in
+#eval [trial 0 (fun _ => true), trial 1 (fun _ => true), trial 2 (fun _ => true),
+  trial 2 id, trial 2 (!·), trial 3 (fun _ => true)]
 
 end PolyFunTest.ModuleAPI.FreeMeasureFinder
