@@ -458,6 +458,7 @@ public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
 public import PolyFun.PFunctor.Free.Measure.Leaves
 public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import PolyFun.PFunctor.Free.Measure.Pairs
+public import PolyFun.PFunctor.Free.Measure.Parallel
 public import PolyFun.PFunctor.Free.Measure.Path
 public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Rewind
@@ -467,6 +468,7 @@ public import PolyFun.PFunctor.Free.Measure.Support
 public import PolyFun.PFunctor.Free.Measure.Uniform
 public import PolyFun.PFunctor.Free.Measure.WP
 public import PolyFun.PFunctor.Free.Parallel
+public import PolyFun.PFunctor.Free.Parallel.WP
 public import PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path.AppendAlong
 public import PolyFun.PFunctor.Free.Path.Bounded
