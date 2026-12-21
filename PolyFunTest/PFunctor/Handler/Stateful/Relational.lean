@@ -36,6 +36,11 @@ on forbidden requests, the obligation over all programs is false.
 
 An event-bound example with different returned values shows that the bad-event term of
 `Handler.Stateful.prEvent_run_le_add_prEvent_bad` can be needed in full.
+
+A one-frame context checks `Handler.Stateful.relWP_run_plug` with two different holes, and a
+control shows that unrelated holes give unrelated plugged runs. A shared prefix followed by
+different continuations checks `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad`, whose
+bad-event term is again needed in full.
 -/
 
 @[expose] public section
@@ -381,5 +386,56 @@ request. -/
 example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
     (answerAll.run (pure () : FreeM gated Unit) ()) (fun z₁ _ => z₁.2 = true) :=
   not_relWP_none_some (((), ()) : Unit × Unit) _
+
+/-! ## A shared context and a shared prefix
+
+`Handler.Stateful.relWP_run_plug` relates the runs of two programs plugged into one context, and
+`Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad` bounds an event after a shared prefix. The
+first check fails if the context lemma stops sending the run into the hole at the answer the frame
+takes. The control after it fails if the lemma can be applied without relating the holes. The last
+two checks fail if the bad-event term of the prefix bound is dropped. -/
+
+/-- Ask once: at `true` continue at the hole, at `false` return `0`. -/
+def askFrame : FreeM.Context boolQuery Nat :=
+  [⟨⟨(), true⟩, fun _ => pure 0⟩]
+
+/-- With `answerTrue` on both sides, the hole that returns `1` at once and the hole that asks again
+before returning `1` give runs with equal values. -/
+example (s : Bool) :
+    RelWP (answerTrue.run (askFrame.plug (pure 1)) s)
+      (answerTrue.run (askFrame.plug (FreeM.liftBind () fun _ => pure 1)) s)
+      (fun z₁ z₂ => z₁.1 = z₂.1) :=
+  Handler.Stateful.relWP_run_plug answerTrue answerTrue (· = ·)
+    (fun _ _ _ _ => relWP_some_some _ _ ⟨rfl, rfl⟩) (fun _ _ _ _ => rfl) askFrame
+    (fun s₁ _ _ => show RelWP (some ((1 : Nat), s₁)) (some ((1 : Nat), true)) _ from
+      relWP_some_some _ _ rfl) s s rfl
+
+/-- Control: holes returning `1` and `2` are unrelated, and so are the plugged runs, because
+`answerTrue` takes the frame into the hole. -/
+example : ¬RelWP (answerTrue.run (askFrame.plug (pure 1)) false)
+    (answerTrue.run (askFrame.plug (pure 2)) false) (fun z₁ z₂ => z₁.1 = z₂.1) := by
+  change ¬RelWP (some ((1 : Nat), true)) (some ((2 : Nat), true)) _
+  rw [relWP_some_some_iff]
+  decide
+
+/-- After the shared prefix `askBool`, the continuations return `true` and `false`, related up to
+the bad event that the left value is `true`. -/
+theorem prefix_event_le :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) ≤
+      prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure false) false) +
+        prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) :=
+  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad answerTrue askBool (fun _ => pure true)
+    (fun _ => pure false) (fun z => z.1 = true) (fun _ _ => relWP_some_some _ _ (Or.inl rfl))
+    (· = true) false
+
+/-- The prefix bound above is tight: the first run returns `true` with probability one, the
+second never does, and the first run ends in a bad outcome with probability one. -/
+example :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) = 1 ∧
+      prEvent ((fun z => z.1 = true) <$>
+        answerTrue.run (askBool >>= fun _ => pure false) false) = 0 := by
+  change prEvent ((fun z => z.1 = true) <$> (some (true, true) : Option (Bool × Bool))) = 1 ∧
+    prEvent ((fun z => z.1 = true) <$> (some (false, true) : Option (Bool × Bool))) = 0
+  constructor <;> simp
 
 end PolyFunTest.PFunctor.Handler.Stateful.Relational
