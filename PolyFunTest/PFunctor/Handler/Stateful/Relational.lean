@@ -39,8 +39,10 @@ An event-bound example with different returned values shows that the bad-event t
 
 A one-frame context checks `Handler.Stateful.relWP_run_plug` with two different holes, and a
 control shows that unrelated holes give unrelated plugged runs. A shared prefix followed by
-different continuations checks `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad`, whose
-bad-event term is again needed in full.
+different continuations checks `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad`, with two
+handlers whose continuations agree only from related states. For one handler
+(`Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad_self`) the bad-event term is again needed in
+full.
 -/
 
 @[expose] public section
@@ -392,8 +394,10 @@ example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
 `Handler.Stateful.relWP_run_plug` relates the runs of two programs plugged into one context, and
 `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad` bounds an event after a shared prefix. The
 first check fails if the context lemma stops sending the run into the hole at the answer the frame
-takes. The control after it fails if the lemma can be applied without relating the holes. The last
-two checks fail if the bad-event term of the prefix bound is dropped. -/
+takes. The control after it fails if the lemma can be applied without relating the holes. The check
+with `counting` and `logging` fails if the prefix bound asks for its continuations to be coupled
+from unrelated states, and the control after it shows that they are not. The last two checks fail
+if the bad-event term is dropped. -/
 
 /-- Ask once: at `true` continue at the hole, at `false` return `0`. -/
 def askFrame : FreeM.Context boolQuery Nat :=
@@ -418,15 +422,41 @@ example : ¬RelWP (answerTrue.run (askFrame.plug (pure 1)) false)
   rw [relWP_some_some_iff]
   decide
 
+/-- Ask for the count and return it. -/
+def askCount : FreeM counter Nat :=
+  FreeM.liftBind () pure
+
+/-- Ask for the count, ask again, and return the first answer. -/
+def askCountTwice : FreeM counter Nat :=
+  FreeM.liftBind () fun n => FreeM.liftBind () fun _ => pure n
+
+/-- After any shared prefix, `counting` on `askCountTwice` returns `k` at most as often as `logging`
+on `askCount`. The continuations agree because the count is the length of the log. -/
+example {β : Type} (p : FreeM counter β) (k : Nat) :
+    prEvent ((fun z => z.1 = k) <$> counting.run (p >>= fun _ => askCountTwice) 0) ≤
+      prEvent ((fun z => z.1 = k) <$> logging.run (p >>= fun _ => askCount) []) +
+        prEvent ((fun _ => False) <$> counting.run (p >>= fun _ => askCountTwice) 0) :=
+  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad counting logging (fun n l => n = l.length)
+    (fun _ n l h => relWP_some_some _ _ ⟨h, by simp [h]⟩) p
+    (fun _ n l h => show RelWP (some (n, n + 2)) (some (l.length, () :: l)) _ from
+      relWP_some_some _ _ (Or.inr fun hk => h ▸ hk)) 0 [] rfl
+
+/-- Control: from the count `1` and the empty log the same continuations return `1` and `0`. -/
+example : ¬RelWP (counting.run askCountTwice 1) (logging.run askCount [])
+    (fun z₁ z₂ => False ∨ (z₁.1 = 1 → z₂.1 = 1)) := by
+  change ¬RelWP (some (1, 3)) (some (0, [()])) _
+  rw [relWP_some_some_iff]
+  decide
+
 /-- After the shared prefix `askBool`, the continuations return `true` and `false`, related up to
 the bad event that the left value is `true`. -/
 theorem prefix_event_le :
     prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) ≤
       prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure false) false) +
         prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) :=
-  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad answerTrue askBool (fun _ => pure true)
-    (fun _ => pure false) (fun z => z.1 = true) (fun _ _ => relWP_some_some _ _ (Or.inl rfl))
-    (· = true) false
+  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad_self answerTrue askBool
+    (f₁ := fun _ => pure true) (f₂ := fun _ => pure false) (bad := fun z => z.1 = true)
+    (fun _ _ => relWP_some_some _ _ (Or.inl rfl)) (fun z => z.1 = true) false
 
 /-- The prefix bound above is tight: the first run returns `true` with probability one, the
 second never does, and the first run ends in a bad outcome with probability one. -/

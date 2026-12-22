@@ -29,9 +29,10 @@ related. It follows from the bind form, because plugging is sequencing
 (`FreeM.Context.plug_eq_withHole_bind`).
 
 Both statements hold in every `MAlgRelOrdered m₁ m₂ Prop` and use only its `pure`, monotonicity
-and `bind` rules. The per-query hypothesis is not derived from a general reflexivity rule: an
-algebra need not relate a program to itself by equality. The coupling reading for one handler
-on both sides is `Stateful.prEvent_run_bind_le_add_prEvent_bad` in
+and `bind` rules. For lawful monads the bind form is `Stateful.relWP_run` on the prefix followed by
+the `bind` rule. The induction here needs no monad laws. The per-query hypothesis is not derived
+from a general reflexivity rule: an algebra need not relate a program to itself by equality. The
+coupling reading is `Stateful.prEvent_run_bind_le_add_prEvent_bad` in
 `PolyFun.PFunctor.Handler.Stateful.Relational.Measure`.
 -/
 
