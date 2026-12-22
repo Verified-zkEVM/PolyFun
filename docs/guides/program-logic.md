@@ -274,8 +274,13 @@ by `PFunctor.FreeM.support_eq_liftM_univ`.
 Import `PolyFun.Control.Do.Run`. When the program in a weakest precondition is
 `x.run s`, use `rw [StateT.wp_run_eq]` to expose the stateful program to `vcgen`.
 The postcondition still sees the final state. Use `ReaderT.wp_run_eq` for a
-read-only environment. The [examples](../../PolyFunTest/Do/Transformers.lean)
-use the interpretation of `Id`. The equations work with any base interpretation.
+read-only environment. The equations work with any interpretation of the run's type and
+need no monad structure on the base.
+
+`vcgen` has no rule for a run, because `x.run s` unfolds to the application `x s`, which it
+cannot index. When a run is one step of a larger program, prove a triple about the run with
+one of these equations and pass it to `vcgen`, as the
+[examples](../../PolyFunTest/Do/Transformers.lean) do.
 
 ## Coverage of the `do` fragment
 

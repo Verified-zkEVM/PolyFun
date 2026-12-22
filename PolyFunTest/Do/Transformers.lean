@@ -66,6 +66,26 @@ example (n : Nat) : wp ((do
   rw [ReaderT.wp_run_eq]
   vcgen
 
+/- The equations need no monad structure on the base, only an interpretation of the run's type.
+Asking for `[Monad m]` or `[WPMonad m _ _]` in the state equation breaks this. -/
+example {m : Type → Type} [WP (m (Nat × Nat)) (Nat × Nat) Prop EStack⟨⟩] (x : StateT Nat m Nat)
+    (h : ∀ s, wp x (fun a s' => a ≤ s') Lean.Order.bot s) (n : Nat) :
+    wp (x.run n) (fun z => z.1 ≤ z.2) Lean.Order.bot := by
+  rw [StateT.wp_run_eq]
+  exact h n
+
+/- `vcgen` has no rule for a run, so a run inside a bind goes through a triple about the run. The
+continuation reads the final state, which a rule that restored the initial one would get wrong. -/
+example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (n : Nat) :
+    ⦃ True ⦄ (do
+      let z ← (do let x ← get; set (x + 1); pure x : StateT Nat m Nat).run n
+      pure z.2 : m Nat) ⦃ fun k => k = n + 1 ⦄ := by
+  have h : ⦃ True ⦄ (do let x ← get; set (x + 1); pure x : StateT Nat m Nat).run n
+      ⦃ fun z => z.2 = n + 1 ⦄ := by
+    rw [Triple.iff, StateT.wp_run_eq]
+    vcgen
+  vcgen [h]
+
 /- An `OptionT` lift succeeds; running it observes the option. -/
 example : ⦃ True ⦄ (OptionT.lift (pure true : Id Bool) : OptionT Id Bool).run
     ⦃ fun o => o = some true ⦄ := by
