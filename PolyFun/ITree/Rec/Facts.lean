@@ -116,76 +116,25 @@ theorem interpMrec_bind
     (k : α → ITree (D + E : PFunctor.{max uDA uEA, uB}) β) :
     interpMrec body (bind t k) =
       bind (interpMrec body t) (fun a => interpMrec body (k a)) := by
-  let next : α → ITree E β := fun a => interpMrec body (k a)
-  refine ITree.bisim
-    (fun (u v : ITree E β) =>
-      u = v ∨ ∃ t : ITree (D + E : PFunctor.{max uDA uEA, uB}) α,
-        u = interpMrec body (bind t k) ∧
-        v = bind (interpMrec body t) next)
-    ?_ _ _ (Or.inr ⟨t, rfl, rfl⟩)
-  rintro u v (rfl | ⟨t, rfl, rfl⟩)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have ht : t = pure r := eq_pure_of_dest h
-        subst ht
-        rw [bind_pure_left, interpMrec_pure, bind_pure_left]
-        rcases hk : shape' (interpMrec body (k r)) with ⟨sh', c'⟩
-        exact ⟨sh', c', c', rfl, rfl, fun _ => Or.inl rfl⟩
-    | step =>
-        have ht : t = step (c PUnit.unit) := by
-          apply eq_of_shape'_eq
-          rw [h]
-          rfl
-        subst ht
-        rw [bind_step, interpMrec_step, interpMrec_step, bind_step]
-        exact ⟨.step,
-          fun _ => interpMrec body (bind (c PUnit.unit) k),
-          fun _ => bind (interpMrec body (c PUnit.unit)) next,
-          shape'_step _, shape'_step _,
-          fun _ => Or.inr ⟨c PUnit.unit, rfl, rfl⟩⟩
-    | query event =>
-        cases event with
-        | inl d =>
-            change D.B d →
-              ITree (D + E : PFunctor.{max uDA uEA, uB}) α at c
-            have ht : t = query (Sum.inl d) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [bind_query, interpMrec_query_recursive,
-              interpMrec_query_recursive, bind_step]
-            have hassoc :
-                bind (body d) (fun b => bind (c b) k) =
-                  bind (bind (body d) c) k :=
-              (bind_assoc (body d) c k).symm
-            exact ⟨.step,
-              fun _ => interpMrec body
-                (bind (body d) (fun b => bind (c b) k)),
-              fun _ => bind (interpMrec body (bind (body d) c)) next,
-              shape'_step _, shape'_step _,
-              fun _ => Or.inr ⟨bind (body d) c,
-                congrArg (interpMrec body) hassoc, rfl⟩⟩
-        | inr e =>
-            change E.B e →
-              ITree (D + E : PFunctor.{max uDA uEA, uB}) α at c
-            have ht : t = query (Sum.inr e) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [bind_query, interpMrec_query_external,
-              interpMrec_query_external, bind_query]
-            exact ⟨.query e,
-              fun b => interpMrec body (bind (c b) k),
-              fun b => bind (interpMrec body (c b)) next,
-              shape'_query _ _, shape'_query _ _,
-              fun b => Or.inr ⟨c b, rfl, rfl⟩⟩
+  refine bisim_of_step (fun u => interpMrec body (bind u k))
+    (fun u => bind (interpMrec body u) fun a => interpMrec body (k a)) ?_ t
+  intro u
+  induction u using shape_cases with
+  | pure r =>
+      simp only [bind_pure_left, interpMrec_pure]
+      exact .refl _
+  | step u =>
+      simp only [bind_step, interpMrec_step]
+      exact .step u
+  | query a c =>
+      cases a with
+      | inl d =>
+          simp only [bind_query, interpMrec_query_recursive, bind_step]
+          erw [← bind_assoc (body d) c k]
+          exact .step (bind (body d) c)
+      | inr e =>
+          simp only [bind_query, interpMrec_query_external]
+          exact .query e c
 
 /-- Recursive interpretation is natural in the untouched external event
 signature. Renaming external events before or after eliminating recursive
@@ -205,85 +154,32 @@ theorem mapSpec_interpMrec {G : PFunctor.{uGA, uB}}
   let mappedBody : ∀ d : D.A,
       ITree (D + G : PFunctor.{max uDA uGA, uB}) (D.B d) :=
     fun d => mapSpec sumLens (body d)
-  refine ITree.bisim
-    (fun (u v : ITree G α) =>
-      u = v ∨
-      ∃ t : ITree (D + E : PFunctor.{max uDA uEA, uB}) α,
-        u = mapSpec φ (interpMrec body t) ∧
-        v = interpMrec mappedBody (mapSpec sumLens t))
-    ?_ _ _ (Or.inr ⟨t, rfl, rfl⟩)
-  rintro u v (rfl | ⟨t, rfl, rfl⟩)
-  · rcases h : ITree.shape' u with ⟨sh, c⟩
-    exact ⟨sh, c, c, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rcases h : ITree.shape' t with ⟨sh, c⟩
-    cases sh with
-    | pure r =>
-        have ht : t = pure r := eq_pure_of_dest h
-        subst ht
-        rw [interpMrec_pure, mapSpec_pure, mapSpec_pure, interpMrec_pure]
-        exact ⟨.pure r, PEmpty.elim, PEmpty.elim,
-          shape'_pure _, shape'_pure _, fun z => z.elim⟩
-    | step =>
-        have ht : t = step (c PUnit.unit) := by
-          apply eq_of_shape'_eq
-          rw [h]
-          rfl
-        subst ht
-        rw [interpMrec_step, mapSpec_step, mapSpec_step, interpMrec_step]
-        exact ⟨.step,
-          fun _ => mapSpec φ (interpMrec body (c PUnit.unit)),
-          fun _ => interpMrec mappedBody (mapSpec sumLens (c PUnit.unit)),
-          shape'_step _, shape'_step _,
-          fun _ => Or.inr ⟨c PUnit.unit, rfl, rfl⟩⟩
-    | query event =>
-        cases event with
-        | inl d =>
-            change D.B d →
-              ITree (D + E : PFunctor.{max uDA uEA, uB}) α at c
-            have ht : t = query
-                (Sum.inl d :
-                  (D + E : PFunctor.{max uDA uEA, uB}).A) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            have hmap :
-                mapSpec sumLens (bind (body d) c) =
-                  bind (mappedBody d) (fun b => mapSpec sumLens (c b)) := by
-              simpa only [mappedBody] using
-                mapSpec_bind (α := D.B d) (β := α) sumLens (body d) c
-            rw [interpMrec_query_recursive, mapSpec_step, mapSpec_query]
-            dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
-            rw [interpMrec_query_recursive]
-            exact ⟨.step,
-              fun _ => mapSpec φ (interpMrec body (bind (body d) c)),
-              fun _ => interpMrec mappedBody
-                (bind (mappedBody d) (fun b => mapSpec sumLens (c b))),
-              shape'_step _, shape'_step _,
-              fun _ => Or.inr ⟨bind (body d) c, rfl,
-                (congrArg (interpMrec mappedBody) hmap).symm⟩⟩
-        | inr e =>
-            change E.B e →
-              ITree (D + E : PFunctor.{max uDA uEA, uB}) α at c
-            have ht : t = query
-                (Sum.inr e :
-                  (D + E : PFunctor.{max uDA uEA, uB}).A) c := by
-              apply eq_of_shape'_eq
-              rw [h]
-              rfl
-            subst ht
-            clear h
-            rw [interpMrec_query_external, mapSpec_query, mapSpec_query]
-            dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
-            rw [interpMrec_query_external]
-            exact ⟨.query (φ.toFunA e),
-              fun b => mapSpec φ
-                (interpMrec body (c (φ.toFunB e b))),
-              fun b => interpMrec mappedBody
-                (mapSpec sumLens (c (φ.toFunB e b))),
-              shape'_query _ _, shape'_query _ _,
-              fun b => Or.inr ⟨c (φ.toFunB e b), rfl, rfl⟩⟩
+  refine bisim_of_step (fun u => mapSpec φ (interpMrec body u))
+    (fun u => interpMrec mappedBody (mapSpec sumLens u)) ?_ t
+  intro u
+  induction u using shape_cases with
+  | pure r =>
+      simp only [interpMrec_pure, mapSpec_pure]
+      exact .refl _
+  | step u =>
+      simp only [interpMrec_step, mapSpec_step]
+      exact .step u
+  | query a c =>
+      cases a with
+      | inl d =>
+          rw [interpMrec_query_recursive, mapSpec_step, mapSpec_query]
+          dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
+          rw [interpMrec_query_recursive]
+          have hmap : mapSpec sumLens (bind (body d) c) =
+              bind (mappedBody d) (fun b => mapSpec sumLens (c b)) :=
+            mapSpec_bind sumLens (body d) c
+          erw [← hmap]
+          exact .step (bind (body d) c)
+      | inr e =>
+          rw [interpMrec_query_external, mapSpec_query, mapSpec_query]
+          dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
+          rw [interpMrec_query_external]
+          exact .query (φ.toFunA e) fun b => c (φ.toFunB e b)
 
 /-! ### Recursive interpretation as a handler -/
 

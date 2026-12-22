@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Interaction.TwoParty.Lens.Signature
+public import PolyFun.PFunctor.Free.Measure.Completions
 public import PolyFun.PFunctor.Free.WP.Selected
 
 /-!
@@ -26,6 +27,10 @@ transcripts.
   accepting responses to two different challenges.
 * Two rounds in sequence. A tree of the composite is a tree of the first round whose leaves hold
   trees of the second (`PFunctor.Display.Selected.appendEquiv`).
+* A fork at the challenge. Each fork with two branches that take different challenges is a tree
+  with two challenges whose leaves are its two branches. Under answer measures of total mass at
+  most one, with each challenge of mass at most `c`, the forks whose two branches accept and take
+  different challenges have mass at least the square of the acceptance mass, less `c` times it.
 -/
 
 @[expose] public section
@@ -170,5 +175,92 @@ example (accept : Transcript × Transcript → Prop) :
         (fun p : Path sigma => Selected D (fun x => PLift (accept x)) (second p))
         (withPath sigma)) :=
   (Selected.appendEquiv D _ sigma second).nonempty_congr
+
+/-! ## A fork at the challenge -/
+
+open scoped ENNReal
+
+/-- Every set of answers is measurable. -/
+instance (a : Step) : MeasurableSpace (Sigma.B a) := ⊤
+
+instance (a : Step) : DiscreteMeasurableSpace (Sigma.B a) :=
+  ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+
+/-- Stop at the challenge. -/
+def atChallenge (cursor : Cursor sigma) : Bool :=
+  match head? cursor.residual with
+  | some .challenge => true
+  | _ => false
+
+/-- The tree with the commitment `a`, the challenges `e` and `e'`, the response `z` to `e` and
+the response `z'` to `e'`. -/
+def tree (a : Fin 2) (e e' : Fin 3) (z z' : Fin 2) (hne : e ≠ e') :
+    Selected D (fun _ => PUnit.{1}) sigma :=
+  ⟨a, fun _ _ => ⟨⟨{e, e'}, Finset.card_pair hne⟩, fun x _ =>
+    ⟨(if x = e then z else z' : Fin 2), fun _ _ => ⟨⟨⟩⟩⟩⟩⟩
+
+/-- Each fork with two branches at the challenge whose branches take different challenges is a
+tree with two challenges, and the leaves of the tree are the two branches. -/
+theorem exists_tree_of_forksUntil (p : Path (forksUntil sigma atChallenge 2))
+    (h : Path.Forks.Diverges (output _ p)) :
+    ∃ s : Selected D (fun _ => PUnit.{1}) sigma,
+      (∀ l, ∃ i, Selected.Leaf.path _ _ sigma s l = (output _ p).branch i) ∧
+      ∀ i, ∃ l, Selected.Leaf.path _ _ sigma s l = (output _ p).branch i := by
+  obtain ⟨a, e, z, e', z', ⟨⟩⟩ := p
+  have hne : e ≠ e' := h (by decide : (0 : Fin 2) ≠ 1)
+  refine ⟨tree a e e' z z' hne, ?_, ?_⟩
+  · rintro ⟨b, ⟨hb⟩, x, ⟨hx⟩, y, ⟨hy⟩, ⟨⟩⟩
+    have hpath : Selected.Leaf.path _ _ sigma (tree a e e' z z' hne)
+        ⟨b, ⟨hb⟩, x, ⟨hx⟩, y, ⟨hy⟩, ⟨⟩⟩ = (⟨b, x, y, ⟨⟩⟩ : Path sigma) := rfl
+    rw [hpath]
+    rcases Finset.mem_insert.1 hx with hxe | hx'
+    · refine ⟨0, ?_⟩
+      change _ = (⟨a, e, z, ⟨⟩⟩ : Path sigma)
+      rw [hy, hb, hxe, ite_eq_left rfl]
+    · have hxe' : x = e' := Finset.mem_singleton.1 hx'
+      refine ⟨1, ?_⟩
+      change _ = (⟨a, e', z', ⟨⟩⟩ : Path sigma)
+      rw [hy, hb, hxe', ite_eq_right (Ne.symm hne)]
+  · intro i
+    match i with
+    | ⟨0, _⟩ =>
+      exact ⟨⟨a, ⟨rfl⟩, e, ⟨Finset.mem_insert_self _ _⟩, z, ⟨(ite_eq_left rfl).symm⟩, ⟨⟩⟩, rfl⟩
+    | ⟨1, _⟩ =>
+      exact ⟨⟨a, ⟨rfl⟩, e', ⟨Finset.mem_insert_of_mem (Finset.mem_singleton_self _)⟩, z',
+        ⟨(ite_eq_right (Ne.symm hne)).symm⟩, ⟨⟩⟩, rfl⟩
+
+/-- Under answer measures of total mass at most one, with each challenge of mass at most `c`,
+the square of the acceptance mass is at most the mass of the forks at the challenge whose two
+branches accept and take different challenges, plus `c` times the acceptance mass. -/
+theorem sq_le_forksUntil_diverges_add (ν : (a : Step) → MeasureTheory.Measure (Sigma.B a))
+    [∀ a, MeasureTheory.IsSubprobabilityMeasure (ν a)] (accept : Set Transcript) {c : ℝ≥0∞}
+    (hc : ∀ b, ν .challenge {b} ≤ c) :
+    wpFold (OpSpec.lintegral (P := Sigma) ν) sigma (accept.indicator 1) ^ 2 ≤
+      wpFold (OpSpec.lintegral (P := Sigma) ν) (forksUntil sigma atChallenge 2)
+          (Set.indicator {forks | Path.Forks.Diverges forks} fun forks =>
+            ∏ i, accept.indicator 1 (output sigma (forks.branch i))) +
+        c * wpFold (OpSpec.lintegral (P := Sigma) ν) sigma (accept.indicator 1) := by
+  have hS : ∀ tr, accept.indicator (1 : Transcript → ℝ≥0∞) tr ≤ 1 := fun tr => by
+    by_cases h : tr ∈ accept
+    · rw [Set.indicator_of_mem h]
+      rfl
+    · rw [Set.indicator_of_notMem h]
+      exact zero_le_one
+  have hc' : ∀ cursor : Cursor sigma, atChallenge cursor = true →
+      ∀ a ∈ head? cursor.residual, ∀ b, ν a {b} ≤ c := by
+    intro cursor hstop a ha b
+    unfold atChallenge at hstop
+    split at hstop
+    · next heq =>
+      rw [heq, Option.mem_some_iff] at ha
+      subst ha
+      exact hc b
+    · exact absurd hstop Bool.false_ne_true
+  have hreach : ∀ path, accept.indicator (1 : Transcript → ℝ≥0∞) (output sigma path) ≠ 0 →
+      head? (Path.cut sigma atChallenge path).1.residual ≠ none := by
+    rintro ⟨a, e, z, ⟨⟩⟩ _
+    exact Option.some_ne_none _
+  have key := pow_wpFold_lintegral_le_forksUntil_diverges_add ν sigma atChallenge 1 hS hc' hreach
+  simpa using key
 
 end PolyFunTest.TranscriptTree

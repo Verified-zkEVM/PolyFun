@@ -227,6 +227,33 @@ relates kernel comparison to function factorization for deterministic experiment
   `Context.measureFold_withHole_singleton_none`), and it is at most one under subprobability
   answers (`Context.reach_le_one`). The answer spaces have measurable singletons, and nothing
   else is assumed of them. The statement at one layer is `PFunctor.Obj.lintegral_snd_plug`.
+- **Expected sums over the positions of a run**
+  ([`Free/Measure/Positions`](../../PolyFun/PFunctor/Free/Measure/Positions.lean),
+  [`Free/Measure/Leaves`](../../PolyFun/PFunctor/Free/Measure/Leaves.lean)).
+  Under answer measures, `cursorSum (OpSpec.lintegral ν) x c` is the expected sum of the charges
+  at the cursors that a run passes. Over countable answers it is the sum over all cursors of the
+  reach of the cursor times its charge (`cursorSum_lintegral_eq_tsum`), and a charge for each
+  request sums to the expected charge (`cursorSum_lintegral_headCharge`). If after `i` answers the
+  next answer leads to a bad cursor with probability at most `f i`, a run with at most `q`
+  requests meets one with probability at most `∑ i < q, f i`
+  (`wpFold_lintegral_takeUntil_le_sum_range`). With `f i = i * p` the bound is `q.choose 2 * p`
+  (`wpFold_lintegral_takeUntil_le_choose_two_mul`). Two families of answer measures whose integrals of
+  functions bounded by one differ by at most `ε a` at each request give values that differ by at
+  most the expected sum of `ε` along the run (`wpFold_lintegral_le_add_expectedCharge`), and by
+  at most `q * ε` for a constant `ε` (`wpFold_lintegral_le_add_mul`). The value of a program is
+  the sum over its cursors of the reach times the value at the leaf
+  (`wpFold_lintegral_eq_tsum_reach`), so the probability of a whole run is the reach of its
+  terminal cursor. Comparing that reach under two families gives the coefficient-H bound of
+  Patarin (`wpFold_lintegral_le_add_of_reach_le`). Its hypothesis compares answer measures that
+  do not depend on the history.
+- **Pairs of calls**
+  ([`Free/Measure/Pairs`](../../PolyFun/PFunctor/Free/Measure/Pairs.lean)).
+  At each call of a set `second`, `pairCharge` counts the earlier calls of a set `first` and the
+  earlier calls of `second`. Summed along a run with at most `q₁` calls of `first` and `q₂` of
+  `second`, the counts are at most `q₂ * q₁` and `q₂.choose 2` (`cursorSum_pairCharge_le`). If the
+  next answer at a call of `second` collides with each earlier call with probability at most
+  `β`, the run meets a collision with probability at most `β * (q₂ * q₁ + q₂.choose 2)`
+  (`wpFold_lintegral_takeUntil_le_pairs`).
 - **The finder inequality for selected trees**
   ([`Free/Measure/Selected`](../../PolyFun/PFunctor/Free/Measure/Selected.lean)).
   A display marks answers, and a selected tree of a program has a subtree below each marked
@@ -247,6 +274,19 @@ relates kernel comparison to function factorization for deterministic experiment
   (`measure_le_of_not_containsMarked_subsetsOfCard`). With one mark the finder is the integration
   spec (`OpSpec.finder_single`), and with every answer marked it is the product of the runs
   (`OpSpec.finder_all`).
+- **The finder as a program**
+  ([`Free/Measure/Finder`](../../PolyFun/PFunctor/Free/Measure/Finder.lean)).
+  `FreeM.find S leaf t` runs the finder over the requests of `t` and uniform draws (`Draw`,
+  answered by `OpSpec.finderRun ν`), and returns a selected tree, if it finds one, with the number
+  of runs it made. At a request it runs below one answer drawn from `ν`; if that run found
+  something it searches the other answers in a uniform order, and its state is the request
+  dissected into the answers tried, with their results, and the answers not yet tried
+  ([McB08](../../REFERENCES.md)). It succeeds with the probability of the fold of
+  `OpSpec.finder S ν` (`wpFold_find_success`). The results below the answers are a sampled supply
+  read in the order of the draws, so the search is analysed by sampling first. For the display
+  of sets of `k a` answers under uniform answers, the expected number of runs is at most the fold
+  of the answer measures scaled by `k` (`wpFold_find_count_le`), the product of the thresholds
+  over a fixed list of requests (`wpFold_find_sample_count_le`).
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
@@ -284,7 +324,44 @@ relates kernel comparison to function factorization for deterministic experiment
   fork share the trace of the prefix and continue with two different answers to one request
   (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
   exactly when it holds more than `n` calls of it
-  (`Path.head?_residual_cut_atCall_ne_none_iff`).
+  (`Path.head?_residual_cut_atCall_ne_none_iff`). Every fork has one shape: two runs share a
+  program and complete it with programs of the same value, and the square of the expectation
+  over the shared program is at most the expectation of the product of the two completions
+  (`sq_wpFold_lintegral_le_completions`); the fork at a rule is the case that shares the run up to
+  the stopping point.
+- **Forks with `k` branches**
+  ([`Free/Measure/Completions`](../../PolyFun/PFunctor/Free/Measure/Completions.lean)).
+  `forksUntil program stop k` runs to the stopping point and then `k` times what is left, and
+  `Path.Forks k program` are its paths. The `k`-th power of the expectation is at most the
+  expectation over the fork of the product of `S` at the `k` outputs
+  (`pow_wpFold_lintegral_le_forksUntil`, from `pow_wpFold_lintegral_le_completions`), by the
+  power-mean inequality for one measure (`MeasureTheory.pow_lintegral_le_lintegral_pow`). When
+  the branches must take pairwise different answers at the stopping point, the correction is `c`
+  times the expectation for each of the `k.choose 2` pairs
+  (`pow_wpFold_lintegral_le_forksUntil_diverges_add`). With two branches these are the bounds
+  for `forkUntil` (`wpFold_forksUntil_two`).
+- **Sampling a supply first, or calling on demand**
+  ([`Supply/Sample`](../../PolyFun/PFunctor/Supply/Sample.lean)).
+  A supply holds a list of answers at each operation. `Supply.sample positions` samples one with
+  a call for each listed position, and `Supply.runOr` runs a program against a supply and makes
+  the call once the list at a position is empty. The two ways of answering agree under every
+  specification whose calls commute and whose unused calls keep each constant
+  (`OpSpec.Commutative`, `OpSpec.Affine`, `wpFold_sample_bind_runOr`). Answers the program never
+  reads are integrated out, so no bound on its calls is needed. Over countable answers and
+  probability measures, sampling first gives the output measure of the program
+  (`measureFold_sample_bind_runOr`). A supply cut before answer `n` at `i` is a sampled supply
+  with fresh entries past the cut (`wpFold_sample_takeAt`), so a run against the supply and a
+  rerun against the cut supply with one fresh answer at `i` are two completions of a shared
+  program. The square of the mass of a set is at most the mass of that fork on pairs in the set
+  (`Supply.forkAt`, `sq_measureFold_le_measureFold_forkAt`). The cut is chosen in the supply, not
+  in the run, so no premise that a run reaches it is needed.
+- **Rewinding until a second success**
+  ([`Free/Measure/Rewind`](../../PolyFun/PFunctor/Free/Measure/Rewind.lean)).
+  An extractor that reruns the residual at a cut until it succeeds again runs the retry
+  resumption of the [cost guide](cost.md). If the success probability from the cut is `ε`, the
+  reruns take at most `1 / ε` trials in expectation, and the first run reaches the cut and
+  succeeds with probability `ε`, so the expected number of reruns is at most one
+  (`wpFold_takeUntil_mul_retry_le`).
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
