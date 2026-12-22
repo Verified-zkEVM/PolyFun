@@ -560,3 +560,23 @@ The [Parliament walkthrough](../../Examples/Parliament/Docs/walkthrough.md) appl
 APIs to legal meeting inputs, finite prefixes with event labels, safety specifications,
 and the application's resumption semantics. Its writer-handler erasure proof instantiates
 `runChunk_natural` without changing the underlying application machine.
+
+## Generating polynomials of finite runs
+
+`PFunctor.count` gives each shape weight one. `PFunctor.countWith` takes a weight
+in a semiring for each shape. With `PFunctor.ofArity cost`, the shapes are the
+possible outcomes and each has `Fin (cost outcome)` slots. The coefficient of
+degree `j` sums the weights of outcomes of cost `j` by `coeff_countWith`.
+Marking a subset of slots retains its shape's weight. The same Hasse derivative
+law therefore applies to both counts and probabilities.
+
+[FreeM.pathPolynomial](../../PolyFun/PFunctor/Free/Measure/Moments.lean) assigns each
+path a monomial. Its exponent is the natural number charged to that path. Its
+coefficient is the path probability times a reward for the result. With unit reward
+the coefficient of degree `j` gives the probability of paying exactly `j`.
+
+The Hasse derivative of order `k` at one counts ways to select `k` charged visits,
+weighted by their path masses and rewards. At order one, unit reward and path
+length give `expectedQueryCount`. At order two, a run costing one contributes no
+pairs. A run costing zero or two with equal probability has the same mean cost
+and contributes half a pair on average.
