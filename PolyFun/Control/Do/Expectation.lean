@@ -86,7 +86,8 @@ noncomputable scoped instance (priority := 1100) instMAlgOrdered : MAlgOrdered m
 exception postcondition (`EStack⟨⟩`).
 
 Opening this scope selects this reading, with values in `ℝ≥0∞`, over core instances whose values
-are `Prop`. -/
+are `Prop`. It also reads `OptionT m` and `ExceptT ε m` directly, with a failure contributing zero,
+in place of core's lift through `m`. `vcgen` then steps such a program itself, but not its run. -/
 noncomputable scoped instance (priority := 1100) instWP [LawfulMonad m] :
     Std.WP.WPMonad m ENNReal EStack⟨⟩ :=
   MAlgOrdered.toWPMonad
