@@ -36,6 +36,13 @@ on forbidden requests, the obligation over all programs is false.
 
 An event-bound example with different returned values shows that the bad-event term of
 `Handler.Stateful.prEvent_run_le_add_prEvent_bad` can be needed in full.
+
+A one-frame context checks `Handler.Stateful.relWP_run_plug` with two different holes, and a
+control shows that unrelated holes give unrelated plugged runs. A shared prefix followed by
+different continuations checks `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad`, with two
+handlers whose continuations agree only from related states. For one handler
+(`Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad_self`) the bad-event term is again needed in
+full.
 -/
 
 @[expose] public section
@@ -381,5 +388,97 @@ request. -/
 example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
     (answerAll.run (pure () : FreeM gated Unit) ()) (fun z₁ _ => z₁.2 = true) :=
   not_relWP_none_some (((), ()) : Unit × Unit) _
+
+/-! ## A shared context and a shared prefix
+
+`Handler.Stateful.relWP_run_plug` relates the runs of two programs plugged into one context. The
+control after its check shows that it needs related holes: the run takes the frame into the hole,
+and unrelated holes give unrelated runs.
+
+`Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad` bounds an event after a shared prefix. The
+check with `counting` and `logging` fails if the bound asks for its continuations to be coupled from
+unrelated states, and the control after it shows that they are not. The two bounds on continuations
+of `askBool`, one for each side, fail if the bad-event term is dropped. The last check computes both
+probabilities, and so shows that neither bound holds without the term. -/
+
+/-- Ask once: at `true` continue at the hole, at `false` return `0`. -/
+def askFrame : FreeM.Context boolQuery Nat :=
+  [⟨⟨(), true⟩, fun _ => pure 0⟩]
+
+/-- With `answerTrue` on both sides, the hole that returns `1` at once and the hole that asks again
+before returning `1` give runs with equal values. -/
+example (s : Bool) :
+    RelWP (answerTrue.run (askFrame.plug (pure 1)) s)
+      (answerTrue.run (askFrame.plug (FreeM.liftBind () fun _ => pure 1)) s)
+      (fun z₁ z₂ => z₁.1 = z₂.1) :=
+  Handler.Stateful.relWP_run_plug answerTrue answerTrue (· = ·)
+    (fun _ _ _ _ => relWP_some_some _ _ ⟨rfl, rfl⟩) (fun _ _ _ _ => rfl) askFrame
+    (fun s₁ _ _ => show RelWP (some ((1 : Nat), s₁)) (some ((1 : Nat), true)) _ from
+      relWP_some_some _ _ rfl) s s rfl
+
+/-- Control: holes returning `1` and `2` are unrelated, and so are the plugged runs, because
+`answerTrue` takes the frame into the hole. -/
+example : ¬RelWP (answerTrue.run (askFrame.plug (pure 1)) false)
+    (answerTrue.run (askFrame.plug (pure 2)) false) (fun z₁ z₂ => z₁.1 = z₂.1) := by
+  change ¬RelWP (some ((1 : Nat), true)) (some ((2 : Nat), true)) _
+  rw [relWP_some_some_iff]
+  decide
+
+/-- Ask for the count and return it. -/
+def askCount : FreeM counter Nat :=
+  FreeM.liftBind () pure
+
+/-- Ask for the count, ask again, and return the first answer. -/
+def askCountTwice : FreeM counter Nat :=
+  FreeM.liftBind () fun n => FreeM.liftBind () fun _ => pure n
+
+/-- After any shared prefix, `counting` on `askCountTwice` returns `k` at most as often as `logging`
+on `askCount`. The continuations agree because the count is the length of the log. -/
+example {β : Type} (p : FreeM counter β) (k : Nat) :
+    prEvent ((fun z => z.1 = k) <$> counting.run (p >>= fun _ => askCountTwice) 0) ≤
+      prEvent ((fun z => z.1 = k) <$> logging.run (p >>= fun _ => askCount) []) +
+        prEvent ((fun _ => False) <$> counting.run (p >>= fun _ => askCountTwice) 0) :=
+  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad counting logging (fun n l => n = l.length)
+    (fun _ n l h => relWP_some_some _ _ ⟨h, by simp [h]⟩) p
+    (fun _ n l h => show RelWP (some (n, n + 2)) (some (l.length, () :: l)) _ from
+      relWP_some_some _ _ (Or.inr fun hk => h ▸ hk)) 0 [] rfl
+
+/-- Control: from the count `1` and the empty log the same continuations return `1` and `0`. -/
+example : ¬RelWP (counting.run askCountTwice 1) (logging.run askCount [])
+    (fun z₁ z₂ => False ∨ (z₁.1 = 1 → z₂.1 = 1)) := by
+  change ¬RelWP (some (1, 3)) (some (0, [()])) _
+  rw [relWP_some_some_iff]
+  decide
+
+/-- After the shared prefix `askBool`, the continuations return `true` and `false`, related up to
+the bad event that the left value is `true`. -/
+theorem prefix_event_le :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) ≤
+      prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure false) false) +
+        prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) :=
+  Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad_self answerTrue askBool
+    (f₁ := fun _ => pure true) (f₂ := fun _ => pure false) (bad := fun z => z.1 = true)
+    (fun _ _ => relWP_some_some _ _ (Or.inl rfl)) (fun z => z.1 = true) false
+
+/-- The right-hand bound for the same continuations in the other order, with the bad event that the
+left value is `false`. -/
+theorem prefix_event_right_le :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) ≤
+      prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure false) false) +
+        prEvent ((fun z => z.1 = false) <$>
+          answerTrue.run (askBool >>= fun _ => pure false) false) :=
+  Handler.Stateful.prEvent_run_bind_right_le_add_prEvent_bad_self answerTrue askBool
+    (f₁ := fun _ => pure false) (f₂ := fun _ => pure true) (bad := fun z => z.1 = false)
+    (fun _ _ => relWP_some_some _ _ (Or.inl rfl)) (fun z => z.1 = true) false
+
+/-- Both prefix bounds are tight: the first run returns `true` with probability one, the
+second never does, and the first run ends in a bad outcome with probability one. -/
+example :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) = 1 ∧
+      prEvent ((fun z => z.1 = true) <$>
+        answerTrue.run (askBool >>= fun _ => pure false) false) = 0 := by
+  change prEvent ((fun z => z.1 = true) <$> (some (true, true) : Option (Bool × Bool))) = 1 ∧
+    prEvent ((fun z => z.1 = true) <$> (some (false, true) : Option (Bool × Bool))) = 0
+  constructor <;> simp
 
 end PolyFunTest.PFunctor.Handler.Stateful.Relational

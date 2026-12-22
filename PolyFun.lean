@@ -523,6 +523,7 @@ public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
 public import PolyFun.PFunctor.Handler.Stateful.Relational
+public import PolyFun.PFunctor.Handler.Stateful.Relational.Context
 public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFun.PFunctor.Handler.Summary
