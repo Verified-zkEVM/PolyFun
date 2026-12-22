@@ -12,8 +12,17 @@ public import Mathlib.Data.ENat.Basic
 /-!
 # Composition of timed simulations
 
-The first answer decides whether to ask a second question. Both translations flip answers,
-so the target makes the same decision as the source. The intermediate tick is paid once.
+Checks for `IPFunctor.CostD.TimedSim.trans` on programs whose first answer decides whether they ask
+a second question. Both translations flip answers, so the final program makes the same decision as
+the source.
+
+* With a tick in the intermediate and the final program, the composite has the allowance `b + 5 • a`
+  that the final tick spends. The check fails if the composite stops scaling the first allowance by
+  the second factor.
+* The composite of two graphs is the graph of the composite after `TimedSim.imp`, so the erased
+  programs agree under a handler that can fail.
+* With factor zero the source charge does not count.
+* Sharing a repeated call is not a timed simulation at any allowance.
 -/
 
 public section
@@ -22,12 +31,16 @@ open PFunctor IPFunctor.CostD
 
 namespace PolyFunTest.TimedSim
 
+/-- One question with a Boolean answer. -/
 abbrev P : PFunctor.{0, 0} := ⟨Unit, fun _ => Bool⟩
 
+/-- Keep the question and negate the answer. -/
 def flipAnswer : Lens P P := ⟨id, fun _ => Bool.not⟩
 
+/-- Questions are free. -/
 abbrev free : P.A → ℕ∞ := fun _ => 0
 
+/-- Ask once, and ask again if `f` holds of the answer. -/
 def probe (f : Bool → Bool) : FreeM (Ticked P ℕ∞) Unit := do
   let b ← call ()
   if f b then
@@ -48,6 +61,8 @@ private theorem flip (f g : Bool → Bool) (h : ∀ b, f (!b) = g b) (K : ℕ) :
     exact hz
   · exact .pure rfl
 
+/-- Two flips, with a tick of `a` in the intermediate program and one of `b + 5 • a` in the final
+program. The composite allowance is exactly the final tick. -/
 theorem twice (a b : ℕ∞) :
     TimedSim (flipAnswer ∘ₗ flipAnswer) free free (Relation.Comp Eq Eq)
       (5 * 2) (b + 5 • a) (probe id) (tick (b + 5 • a) >>= fun _ => probe id) := by
@@ -57,25 +72,27 @@ theorem twice (a b : ℕ∞) :
     (w := b + 5 • a) (n := b + 5 • a) (by rw [zero_add])).tick_left (n := b) (w := a)
   exact h₁.trans h₂
 
+/-- The composite bounds the cost of the final program. -/
 example (a b : ℕ∞) :
     cost free (tick (b + 5 • a) >>= fun _ => probe id) ≤
       b + 5 • a + (5 * 2 : ℕ) • cost free (probe id) :=
   (twice a b).cost_le
 
+/-- The composite relates leaves by a graph, so the erased programs agree under any handler. -/
 example (h : (i : P.A) → Option (P.B i)) (a b : ℕ∞) :
     (erase (tick (b + 5 • a) >>= fun _ => probe id)).liftM h = (erase (probe id)).liftM h := by
-  have ht := twice a b
-  rw [show Relation.Comp (@Eq Unit) Eq = (fun x y => id x = y) by
-    funext x y; simp [Relation.Comp]] at ht
+  have ht := (twice a b).imp (R' := fun x y => id x = y) (by rintro _ _ ⟨_, rfl, rfl⟩; rfl)
   rw [ht.liftM_erase h, id_map]
   congr 1
   funext i
   cases h i <;> simp [Lens.comp, flipAnswer]
 
+/-- A composite with factor zero and allowance zero. -/
 example : TimedSim (flipAnswer ∘ₗ Lens.id P) free free (Relation.Comp Eq Eq)
     (0 * 1) (0 + 0 • (0 : ℕ∞)) (probe id) (probe Bool.not) :=
   (TimedSim.refl (q := free) (probe id)).trans (flip id Bool.not (fun _ => rfl) 0)
 
+/-- Ask `n` times. -/
 private def repeatCall : ℕ → FreeM (Ticked P ℕ∞) Unit
   | 0 => pure ()
   | n + 1 => call () >>= fun _ => repeatCall n

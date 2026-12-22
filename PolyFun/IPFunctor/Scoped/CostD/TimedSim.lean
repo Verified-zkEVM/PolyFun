@@ -43,7 +43,8 @@ trees and the evaluation trees of a cost language in CatCrypt-core
 
 * `IPFunctor.CostD.erase_liftBind_inl`, `IPFunctor.CostD.erase_liftBind_inr`: `erase` at a call
   node and at a tick node.
-* `IPFunctor.CostD.TimedSim.mono`: weakening in the allowance and in the factor.
+* `IPFunctor.CostD.TimedSim.mono`, `IPFunctor.CostD.TimedSim.imp`: weakening in the allowance and
+  the factor, and in the relation on the leaves.
 * `IPFunctor.CostD.TimedSim.tick_left`, `IPFunctor.CostD.TimedSim.delay`,
   `IPFunctor.CostD.TimedSim.tick_right`, `IPFunctor.CostD.TimedSim.delay_tick`,
   `IPFunctor.CostD.TimedSim.call_bind`: the rules in the form of `tick` and `call`.
@@ -59,10 +60,10 @@ trees and the evaluation trees of a cost language in CatCrypt-core
 
 ## Provenance
 
-The declarations of this module other than `TimedSim.trans` are taken from CatCrypt-core
-(https://github.com/spitters/CatCrypt-core), `CatCryptCore/Complexity/D/Link.lean` at commit
-`22ab2b629de6d6e479e87ef73557f3ee53aea289`, Copyright (c) 2026 CatCrypt Contributors, released
-under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
+The declarations of this module other than `TimedSim.imp` and `TimedSim.trans` are taken from
+CatCrypt-core (https://github.com/spitters/CatCrypt-core), `CatCryptCore/Complexity/D/Link.lean`
+at commit `22ab2b629de6d6e479e87ef73557f3ee53aea289`, Copyright (c) 2026 CatCrypt Contributors,
+released under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
 -/
 
 public section
@@ -131,6 +132,16 @@ theorem mono {K' : ℕ} {n' : ω} (h : TimedSim l q q' R K n x t) (hK : K ≤ K'
       (hle.trans (add_le_add hn (nsmul_le_nsmul_left (zero_le ..) hK)))
 
 omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
+/-- Weakening: a larger relation on the leaves keeps the relation. -/
+theorem imp {R' : α → β → Prop} (h : TimedSim l q q' R K n x t) (hR : ∀ a b, R a b → R' a b) :
+    TimedSim l q q' R' K n x t := by
+  induction h with
+  | pure h => exact .pure (hR _ _ h)
+  | tickSrc _ ih => exact .tickSrc ih
+  | tickTgt _ hle ih => exact .tickTgt ih hle
+  | call a μ _ hle ih => exact .call a μ ih hle
+
+omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
 /-- A source tick of amount `w` in front, paid into the allowance. -/
 theorem tick_left {w : ω} (h : TimedSim l q q' R K (n + K • w) x t) :
     TimedSim l q q' R K n (tick w >>= fun _ => x) t :=
@@ -183,9 +194,10 @@ theorem bind {S : γ → δ → Prop} {f : α → PFunctor.FreeM (Ticked P ω) �
       _ ≤ (n + K • q a) + m := add_le_add hle le_rfl
       _ = n + m + K • q a := add_right_comm _ _ _
 
-/-- Chain two simulations through the same intermediate program and prices. The second factor
-scales both the first allowance and the first factor. A final answer pays for the continuation
-selected by its image under the second lens. -/
+/-- **Simulations compose.** Chain two simulations through the same intermediate program and prices.
+The second factor scales both the first allowance and the first factor. At a call, the final answer
+`d` continues the intermediate program at the image of `d` under the second lens, so the allowance
+of that continuation counts `J` times the first simulation's allowance at the image. -/
 theorem trans {U : PFunctor.{u, u}} {l' : Lens Q U} {q'' : U.A → ω} {S : β → γ → Prop}
     {J : ℕ} {m : ω} {z : PFunctor.FreeM (Ticked U ω) γ}
     (h : TimedSim l q q' R K n x t) (g : TimedSim l' q' q'' S J m t z) :

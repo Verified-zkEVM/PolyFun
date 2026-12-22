@@ -793,8 +793,9 @@ function. If the first bounds cost by `n + K • T` and the second by
 `m + J • T`, the composite has allowance `m + J • n` and factor `J * K`.
 The second lens maps each answer back to the intermediate answer that selects the first
 continuation. This preserves the order of calls even when the next call depends on that
-answer. The composite inherits `cost_le` and `freeRel_erase`. For function graphs,
-`liftM_erase` gives agreement under any lawful handler.
+answer. The composite inherits `cost_le` and `freeRel_erase`. Its relation on the leaves is
+`Relation.Comp R S`, which `TimedSim.imp` weakens to a relation of your choice. For function graphs,
+`liftM_erase` then gives agreement of the erased programs under any handler into a lawful monad.
 
 `CostD/Uses.lean` collects the operations a term calls (`Tm.queries`) and the primitives it applies
 (`Tm.prims`). A term calls finitely many operations (`Tm.queries_finite`). The arguments of each
