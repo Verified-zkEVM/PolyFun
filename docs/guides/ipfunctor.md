@@ -788,6 +788,15 @@ The relation is how a bound on one program transfers to its translation (`TimedS
 under bind by `TimedSim.bind`), and the erased programs, with their interpretations by a handler,
 agree (`TimedSim.freeRel_erase`, `TimedSim.liftM_erase`).
 
+`TimedSim.trans` chains two simulations with the same intermediate program and price
+function. If the first bounds cost by `n + K • T` and the second by
+`m + J • T`, the composite has allowance `m + J • n` and factor `J * K`.
+The second lens maps each answer back to the intermediate answer that selects the first
+continuation. This preserves the order of calls even when the next call depends on that
+answer. The composite inherits `cost_le` and `freeRel_erase`. Its relation on the leaves is
+`Relation.Comp R S`, which `TimedSim.imp` weakens to a relation of your choice. For function graphs,
+`liftM_erase` then gives agreement of the erased programs under any handler into a lawful monad.
+
 `CostD/Uses.lean` collects the operations a term calls (`Tm.queries`) and the primitives it applies
 (`Tm.prims`). A term calls finitely many operations (`Tm.queries_finite`). The arguments of each
 constructor of D form a `Fintype` (`Tm.instFintypeArg`, in the same file), so the Boolean tests of
