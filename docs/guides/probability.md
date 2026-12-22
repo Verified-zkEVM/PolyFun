@@ -450,7 +450,10 @@ relates kernel comparison to function factorization for deterministic experiment
   event is the weakest precondition of its indicator in the expectation reading,
   `MAlgOrdered.toWPMonad` over `ExpectationWP.algebra m` (`ExpectationWP.evalDist_apply_eq_wp`), and
   `prEvent mx` is the weakest precondition of the indicator of `{True}`
-  (`ExpectationWP.prEvent_eq_wp`). No `vcgen` rules are registered for that reading. For free
+  (`ExpectationWP.prEvent_eq_wp`). The scope `ExpectationWP.Lower` installs that reading, with its
+  laws and the rules that turn event bounds into triples
+  ([event bounds](program-logic.md#event-bounds-through-core)). No `vcgen` rules are registered for
+  it. For free
   programs over discrete answers, `PFunctor.FreeM.Expectation.prEvent_eq_wp` states the same
   equation in the scoped reading of `PFunctor.FreeM.Expectation`, which `vcgen` steps with the
   rules of the scope.
