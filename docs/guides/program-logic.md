@@ -323,6 +323,23 @@ can leave the precondition of a branch as an unassigned goal. In
 `some a` returns `a` immediately. The proof uses `FreeM.bind_eq_bind` to present the context's bind
 to the standard bind rule before invoking `vcgen`.
 
+### Opaque programs under the demonic reading
+
+`vcgen` stops at a program whose implementation is unknown. Import `PolyFun.Control.Do.Support` and
+pass `vcgen [MonadAttach.DemonicSpec.ofSupport x]` to continue past the program `x` by its support.
+Select the demonic interpretation separately, with `open scoped PFunctor.FreeM.DemonicWP` for free
+programs or `open scoped MonadAttach.DemonicWP` for any lawful monad with a support.
+
+For `x >>= f`, the rule gives the continuation a value `a` and a hypothesis
+`a ∈ MonadAttach.support x`. The rules `optionT` and `exceptT` split failures from successes and keep
+the error value. The rules `stateT` and `readerT` give a hypothesis about `x.run s` at the current
+state or environment. An opaque program under two or more transformers needs a specification of its
+own.
+
+Apply the rule to its program. It fits every program, so an unapplied rule also takes over the calls
+that `vcgen` would unfold. For that reason none is registered. For a family of programs, pass
+`fun n => ofSupport (x n)`. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean).
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That
