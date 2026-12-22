@@ -134,7 +134,7 @@ theorem wpFold_lintegral_eq_tsum_support [∀ a, Countable (P.B a)] (program : F
     (post : α → ENNReal) :
     wpFold (OpSpec.lintegral μ) program post =
       ∑' v : MonadAttach.support program,
-        wpFold (OpSpec.lintegral μ) program (({v.1} : Set α).indicator 1) * post v := by
+        wpFold (OpSpec.lintegral μ) program (({v.val} : Set α).indicator 1) * post v := by
   let _ : MeasurableSpace α := ⊤
   rw [← lintegral_measureFold_eq_wpFold μ _ Measurable.of_discrete,
     ← Measure.restrict_eq_self_of_ae_mem (ae_mem_support_measureFold μ program),

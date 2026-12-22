@@ -40,11 +40,11 @@ variable [∀ a, Countable (P.B a)] [∀ a, MeasurableSingletonClass (P.B a)]
 example (post : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x post =
       ∑' c : MonadAttach.support (takeUntil x stop),
-        Context.reach ν c.1.spine.toContext * wpFold (OpSpec.lintegral ν) c.1.residual post :=
+        Context.reach ν c.val.spine.toContext * wpFold (OpSpec.lintegral ν) c.val.residual post :=
   wpFold_lintegral_eq_tsum_support_takeUntil ν x stop post
 
 example [∀ a, IsProbabilityMeasure (ν a)] :
-    ∑' c : MonadAttach.support (takeUntil x stop), Context.reach ν c.1.spine.toContext = 1 :=
+    ∑' c : MonadAttach.support (takeUntil x stop), Context.reach ν c.val.spine.toContext = 1 :=
   tsum_reach_support_takeUntil ν x stop
 
 end Countable

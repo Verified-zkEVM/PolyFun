@@ -53,7 +53,7 @@ variable (p q : ℝ≥0∞)
 theorem reach_afterOne (b : Bool) :
     Context.reach (coin p q) (afterOne b).spine.toContext = if b then p else q := by
   have h : (afterOne b).spine.toContext =
-      [⟨⟨⟨⟩, b⟩, fun b => .liftBind ⟨⟩ fun b' => .pure (b.1, b')⟩] := rfl
+      [⟨⟨⟨⟩, b⟩, fun b => .liftBind ⟨⟩ fun b' => .pure (b.val, b')⟩] := rfl
   rw [h, Context.reach_cons (P := Coin), Context.reach_nil (P := Coin), mul_one]
   change coin p q ⟨⟩ {b} = _
   cases b <;> simp [coin]
@@ -62,8 +62,8 @@ theorem reach_afterTwo (b b' : Bool) :
     Context.reach (coin p q) (afterTwo b b').spine.toContext =
       (if b then p else q) * if b' then p else q := by
   have h : (afterTwo b b').spine.toContext =
-      [⟨⟨⟨⟩, b⟩, fun b => .liftBind ⟨⟩ fun b' => .pure (b.1, b')⟩,
-        ⟨⟨⟨⟩, b'⟩, fun b' => .pure (b, b'.1)⟩] := rfl
+      [⟨⟨⟨⟩, b⟩, fun b => .liftBind ⟨⟩ fun b' => .pure (b.val, b')⟩,
+        ⟨⟨⟨⟩, b'⟩, fun b' => .pure (b, b'.val)⟩] := rfl
   rw [h, Context.reach_cons (P := Coin), Context.reach_cons (P := Coin),
     Context.reach_nil (P := Coin), mul_one]
   change coin p q ⟨⟩ {b} * coin p q ⟨⟩ {b'} = _

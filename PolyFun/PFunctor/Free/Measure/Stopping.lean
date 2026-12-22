@@ -121,15 +121,15 @@ theorem wpFold_lintegral_takeUntil_eq_tsum (x : FreeM P α) (stop : Cursor x →
     (post : Cursor x → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) (takeUntil x stop) post =
       ∑' c : MonadAttach.support (takeUntil x stop),
-        Context.reach ν c.1.spine.toContext * post c.1 :=
+        Context.reach ν c.val.spine.toContext * post c.val :=
   (wpFold_lintegral_eq_tsum_support ν _ post).trans (tsum_congr fun c =>
-    congrArg (· * post c.1) (wpFold_lintegral_takeUntil_indicator ν c.2))
+    congrArg (· * post c.val) (wpFold_lintegral_takeUntil_indicator ν c.property))
 
 /-- Under probability measures on countable answers, the reaches of the possible stopping points
 of a run sum to one. -/
 theorem tsum_reach_support_takeUntil [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α)
     (stop : Cursor x → Bool) :
-    ∑' c : MonadAttach.support (takeUntil x stop), Context.reach ν c.1.spine.toContext = 1 := by
+    ∑' c : MonadAttach.support (takeUntil x stop), Context.reach ν c.val.spine.toContext = 1 := by
   simpa only [wpFold_lintegral_const, mul_one] using
     (wpFold_lintegral_takeUntil_eq_tsum ν x stop fun _ => 1).symm
 
@@ -139,7 +139,8 @@ theorem wpFold_lintegral_eq_tsum_support_takeUntil (x : FreeM P α) (stop : Curs
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x post =
       ∑' c : MonadAttach.support (takeUntil x stop),
-        Context.reach ν c.1.spine.toContext * wpFold (OpSpec.lintegral ν) c.1.residual post := by
+        Context.reach ν c.val.spine.toContext *
+          wpFold (OpSpec.lintegral ν) c.val.residual post := by
   rw [← wpFold_takeUntil_residual _ x stop, wpFold_lintegral_takeUntil_eq_tsum]
 
 end Countable
