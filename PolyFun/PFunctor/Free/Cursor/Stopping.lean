@@ -337,6 +337,34 @@ theorem Path.stop_cut_or_head?_residual_cut :
     · rw [Path.cut_of_stop h]
       exact Or.inl h
 
+/-- Two paths whose logs start alike are completions of one cursor.
+They may take the same answer there, or even have reached a leaf. -/
+theorem Path.exists_forked_of_trace_prefix {program : FreeM P α} (first second : Path program)
+    {log : List P.Idx} (h₁ : log <+: (Path.trace program first).toList)
+    (h₂ : log <+: (Path.trace program second).toList) :
+    ∃ f : Path.Forked program, f.1.trace.toList = log ∧ f.fst = first ∧ f.snd = second := by
+  obtain ⟨c, rfl, p, rfl⟩ := Cursor.exists_of_trace_prefix first h₁
+  obtain ⟨q, rfl⟩ := (c.exists_plug_iff second).2 h₂
+  exact ⟨⟨c, p, q⟩, rfl, rfl, rfl⟩
+
+/-- The event after a cursor's prefix identifies the next request independently of the
+rest of the path. -/
+theorem Cursor.head?_eq_of_trace_plug {program : FreeM P α} (c : Cursor program)
+    (tail : Path c.residual) {e : P.Idx} {rest : List P.Idx}
+    (h : (Path.trace program (c.plug tail)).toList = c.trace.toList ++ e :: rest) :
+    head? c.residual = some e.1 := by
+  rw [Cursor.trace_plug] at h
+  have htail : (Path.trace c.residual tail).toList = e :: rest :=
+    List.append_cancel_left h
+  generalize c.residual = t at tail htail ⊢
+  cases t using FreeM.rec with
+  | pure => cases htail
+  | liftBind a next =>
+      obtain ⟨b, _⟩ := tail
+      have he : (⟨a, b⟩ : P.Idx) = e := (List.cons.inj htail).1
+      subst e
+      rfl
+
 /-- The traces of the two paths of a diverging fork: the trace of the shared prefix, then two
 different answers to one request. -/
 theorem Path.Forked.exists_trace_eq_of_diverges {program : FreeM P α}

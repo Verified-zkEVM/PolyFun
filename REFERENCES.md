@@ -700,6 +700,19 @@ containers.
 
 Used in: `PolyFun/PFunctor/Derivative.lean`.
 
+### McB08 — McBride, *Clowns to the left of me, jokers to the right*
+
+Conor McBride.
+*Clowns to the Left of me, Jokers to the Right (Pearl): Dissecting Data Structures*.
+In *Proceedings of the 35th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages
+(POPL 2008)*, pp. 287–295, 2008.
+
+The dissection of a container: a shape with one position singled out, the positions before it
+holding one kind of value and those after it another. Moving the singled-out position one step is
+the traversal of the container, and a dissection with nothing on one side is the derivative.
+
+Used in: `PolyFun/PFunctor/Free/Measure/Finder.lean`.
+
 ### Gavranović, *TensorType*
 
 In Bruno Gavranović's TensorType, a tensor's shape determines the indices of its entries.
@@ -824,3 +837,19 @@ tradition. Making the axiom visible is a consequence of this layer being
 multi-sorted and representation-indexed.
 
 Used in: `docs/guides/realizability.md`.
+
+## Probability citations
+
+### Pat08 — Patarin, *The "Coefficients H" Technique*
+
+Jacques Patarin.
+*The "Coefficients H" Technique*.
+In *Selected Areas in Cryptography (SAC 2008)*, Lecture Notes in Computer Science 5381,
+pp. 328–345, 2009.
+DOI: <https://doi.org/10.1007/978-3-642-04159-4_21>
+
+Bounds the distance between two interactions by comparing the probabilities of whole
+transcripts: a lower bound on their ratio outside a set of bad transcripts, plus the probability
+of a bad transcript.
+
+Used in: `PolyFun/PFunctor/Free/Measure/Leaves.lean`.

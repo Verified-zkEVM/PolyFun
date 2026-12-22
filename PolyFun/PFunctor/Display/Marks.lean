@@ -35,8 +35,9 @@ therefore leave the second derivative (`PFunctor.Display.unmarkedTwoOrderedEquiv
   another type at each unmarked direction.
 * `PFunctor.Display.ofMarks`: the display of a predicate on directions, for each configuration.
 * `PFunctor.Display.single`, `PFunctor.Display.atMostOne`, `PFunctor.Display.all`,
-  `PFunctor.Display.subsetsOfCard`, `PFunctor.Display.sample`: one marked direction, at most one,
-  every direction, a set of a given size, and a finite list with repetition.
+  `PFunctor.Display.subsetsOfCard`, `PFunctor.Display.embeddingsOfCard`,
+  `PFunctor.Display.sample`: one marked direction, at most one, every direction, a set of a given
+  size, a list of a given length with no repetition, and a finite list with repetition.
 * `PFunctor.Display.ContainsMarked`: a set of directions contains every marked direction of
   some configuration.
 * `PFunctor.Display.andThen`: mark, then mark again among the unmarked directions.
@@ -147,6 +148,10 @@ def all (P : PFunctor.{uA, uB}) : Display.{uA, uB, 0, 0} P :=
 /-- A set of `k a` marked directions at each position `a`. -/
 def subsetsOfCard (k : P.A → ℕ) : Display.{uA, uB, uB, 0} P :=
   ofMarks (fun a => {s : Finset (P.B a) // s.card = k a}) fun _ s b => b ∈ s.1
+
+/-- `k a` marked directions, in order and different, at each position `a`. -/
+def embeddingsOfCard (k : P.A → ℕ) : Display.{uA, uB, uB, 0} P :=
+  ofMarks (fun a => Fin (k a) ↪ P.B a) fun _ f b => b ∈ Set.range f
 
 /-- A finite list of directions. Each index of the list is a mark, so a direction that occurs
 twice carries two marks. -/
