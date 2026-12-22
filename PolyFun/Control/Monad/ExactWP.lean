@@ -45,7 +45,8 @@ form for `simp`.
   exactly when it is also sound, as the same interpretation, over the order duals.
 * `Std.WP.wp_ite`, `Std.WP.wp_dite`, `Std.WP.wp_option_elim`, `Std.WP.wp_sum_elim`: `wp`
   commutes with control flow, for every `WP` interpretation.
-* `Std.WP.Triple.option_elim`: combine two branch triples into a rule for `Option.elim`.
+* `Std.WP.Triple.option_elim`, `Std.WP.Triple.sum_elim`: triples for the branches give a triple for
+  `Option.elim` or `Sum.elim`, for every `WP` interpretation.
 
 ## Implementation notes
 
@@ -313,8 +314,10 @@ theorem wp_option_elim {γ : Type z} (o : Option γ) (x : Prog) (f : γ → Prog
     wp (o.elim x f) post epost = o.elim (wp x post epost) (fun c => wp (f c) post epost) := by
   cases o <;> rfl
 
-/-- Combine triples for the two branches of `Option.elim`. The precondition selects
-the assertion for the branch that runs. Both branches share the postconditions. -/
+-- upstream candidate: core's `Std.WP.Triple.Basic`.
+/-- Triples for the two branches of `Option.elim` give a triple for `o.elim x f`, whose
+precondition selects the precondition of the branch that runs. `vcgen` splits a `match` but has no
+rule for `Option.elim`, so supply `hx.option_elim hf` to it. -/
 theorem Triple.option_elim {γ : Type z} {x : Prog} {f : γ → Prog}
     {pre : Pred} {preSome : γ → Pred} {post : Value → Pred} {epost : EPred}
     (hx : Triple x pre post epost) (hf : ∀ a, Triple (f a) (preSome a) post epost)
@@ -332,6 +335,19 @@ theorem wp_sum_elim {γ : Type z} {δ : Type z'} (s : γ ⊕ δ) (f : γ → Pro
     wp (s.elim f g) post epost =
       s.elim (fun c => wp (f c) post epost) (fun d => wp (g d) post epost) := by
   cases s <;> rfl
+
+-- upstream candidate: core's `Std.WP.Triple.Basic`.
+/-- Triples for the two families of branches of `Sum.elim` give a triple for `s.elim f g`, whose
+precondition selects the precondition of the branch that runs. Like `Triple.option_elim`, it is
+supplied to `vcgen` applied to the triples of the branches. -/
+theorem Triple.sum_elim {γ : Type z} {δ : Type z'} {f : γ → Prog} {g : δ → Prog}
+    {preLeft : γ → Pred} {preRight : δ → Pred} {post : Value → Pred} {epost : EPred}
+    (hf : ∀ c, Triple (f c) (preLeft c) post epost)
+    (hg : ∀ d, Triple (g d) (preRight d) post epost) (s : γ ⊕ δ) :
+    Triple (s.elim f g) (s.elim preLeft preRight) post epost := by
+  cases s with
+  | inl c => exact hf c
+  | inr d => exact hg d
 
 end Std.WP
 

@@ -77,7 +77,18 @@ example {P : PFunctor.{u, v}} [∀ a, DecidableEq (P.B a)] {X : Type v}
     (hr : ⦃ True ⦄ r ⦃ post ⦄) :
     ⦃ True ⦄ FreeM.Context.plug ctx r ⦃ post ⦄ := by
   rw [FreeM.Context.plug_eq_withHole_bind, FreeM.bind_eq_bind]
+  fail_if_success vcgen [hc, hr]
   vcgen [hc, hr.option_elim (fun x => Std.WP.Spec.pure x)]
+
+/-- An answer that chooses between two families of programs, over any interpretation of the monad.
+The specifications of the branches are not enough for `vcgen`, and their preconditions differ. -/
+example {m : Type → Type u} [Monad m] [WPMonad m Prop EStack⟨⟩] (x : m (Nat ⊕ Nat))
+    (f g : Nat → m Nat) (post : Nat → Prop)
+    (hx : ⦃ True ⦄ x ⦃ fun s => s.elim (0 < ·) (1 < ·) ⦄)
+    (hf : ∀ n, ⦃ 0 < n ⦄ f n ⦃ post ⦄) (hg : ∀ n, ⦃ 1 < n ⦄ g n ⦃ post ⦄) :
+    ⦃ True ⦄ x >>= Sum.elim f g ⦃ post ⦄ := by
+  fail_if_success vcgen [hx, hf, hg]
+  vcgen [hx, Std.WP.Triple.sum_elim hf hg]
 
 /-! ## From weakest preconditions back to supports -/
 
