@@ -75,6 +75,24 @@ example (x : OptionT m Nat) (h : ⦃ True ⦄ x ⦃ fun n => n < 8; estack⟨fun
   vcgen [h]
   all_goals grind
 
+/- A state transformer has a support of its own, so the scope could answer for it in place of core's
+lift. These fail when the scope ranks above that lift, as at the default priority. -/
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat m Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ o ∈ support (((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat (OptionT m) Nat).run' n).run), o = some n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
 end
 
 -- A numeric interpretation and structural safety can describe the same computation.

@@ -138,7 +138,8 @@ variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [Lawf
 
 /-- The demonic (all-outputs) interpretation at the `Prop` carrier, `toWPDemonic` with core's
 monad laws: `wp x post` holds when every possible output of `x` satisfies `post`. Open
-`MonadAttach.DemonicWP` to install this interpretation locally. -/
+`MonadAttach.DemonicWP` to install this interpretation locally. The scope ranks below core's lifts
+through transformers and below core's own interpretations of `Id`, `Option` and `Except ε`. -/
 @[expose, instance_reducible]
 def toWPMonadDemonic : WPMonad m Prop EStack⟨⟩ where
   toLawfulMonad := inferInstance
@@ -162,8 +163,11 @@ theorem toWPMonadDemonic_wp {α : Type u} (x : m α) (post : α → Prop) (epost
 
 namespace DemonicWP
 
--- Core infers the base interpretation again when stepping a transformer bind.
-attribute [scoped instance] MonadAttach.toWPMonadDemonic
+/- Core infers the base interpretation again when stepping a transformer bind. `WPMonad` reads the
+carrier off the monad, and this interpretation applies to every lawful monad with a support, so
+above core's lifts it would also answer for `StateT σ m` itself, with the wrong carrier. Core
+registers that lift at `low`, which is 100. -/
+attribute [scoped instance 50] MonadAttach.toWPMonadDemonic
 
 end DemonicWP
 

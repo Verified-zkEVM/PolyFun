@@ -532,8 +532,9 @@ before running `vcgen` through each.
 For a goal `∀ a ∈ MonadAttach.support x, p a`, use
 `rw [MonadAttach.forall_support_iff_wp]`. This fixes the demonic reading on the base monad.
 Open `MonadAttach.DemonicWP` locally when `vcgen` needs to infer it again, for example
-when stepping a bind under `OptionT`. The [support examples](../../PolyFunTest/Do/Support.lean)
-use a local triple for the first program and check the result of the continuation.
+when stepping a bind under `OptionT` or `StateT`. The scope ranks below core's lifts through
+transformers, and below core's own interpretations of `Id`, `Option` and `Except ε`. The
+[support examples](../../PolyFunTest/Do/Support.lean) step both transformers.
 
 ### What the angelic reading does and does not say
 
