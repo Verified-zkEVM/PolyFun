@@ -462,6 +462,7 @@ public import PolyFun.PFunctor.Free.Measure.Lintegral
 public import PolyFun.PFunctor.Free.Measure.Moments
 public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
+public import PolyFun.PFunctor.Free.Measure.PolynomialBind
 public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Rewind
 public import PolyFun.PFunctor.Free.Measure.Selected

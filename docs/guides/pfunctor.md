@@ -580,3 +580,10 @@ weighted by their path masses and rewards. At order one, unit reward and path
 length give `expectedQueryCount`. At order two, a run costing one contributes no
 pairs. A run costing zero or two with equal probability has the same mean cost
 and contributes half a pair on average.
+
+For additive prices, `FreeM.pathPolynomial_bind` sums over prefix paths.
+Multiply each prefix monomial by the polynomial for the continuation selected
+by its result. If every continuation has the same polynomial, the sum factors
+by `FreeM.pathPolynomial_bind_of_constant`. In the [coin example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean)
+a free toss chooses between no paid calls and two. Charging distinct addresses
+requires retaining a cache so that hits carry zero price.
