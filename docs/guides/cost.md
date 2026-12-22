@@ -532,15 +532,15 @@ every state. A stateless certificate lifts to it
 (`Stateful.WithinCharge.map`), and certificates compose along `Stateful.link`
 (`Stateful.WithinCharge.link`).
 
-A reduction with a persistent state has the bound `Stateful.runReduction_isChargeBound`. The setup
-result selects the package and its initial state. The final program receives both the client output
-and the last state. Each call has to fit its exchanged charge from every state, and the final budget
-has to cover every result and state. `Stateful.runReduction_isChargeBoundUnder` asks for these
-bounds only along allowed answers, from the states of an invariant that the setup establishes, and
-at outputs that satisfy a postcondition of the client. For example, a client with time bound `T`
-and query bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
-computations at most `t` each and two extra steps. The two bounds combine by
-`FreeM.isChargeBound_prod_iff`.
+`Stateful.runReduction` is a reduction with a persistent state. The setup result selects the package
+and its initial state. The final program receives both the client output and the last state. Its
+bound is `Stateful.runReduction_isChargeBound`. Each call has to fit its exchanged charge from every
+state, and the final budget has to cover every result and state.
+`Stateful.runReduction_isChargeBoundUnder` asks for these bounds only along allowed answers, from
+the states of an invariant that the setup establishes, and at outputs that satisfy a postcondition
+of the client. For example, a client with time bound `T` and query bound `q` can use the exchange
+`(T, q) ↦ T + q * (t + t + 2)` when each query costs two computations at most `t` each and two extra
+steps. The two bounds combine by `FreeM.isChargeBound_prod_iff`.
 
 ## Measured and budgeted programs
 

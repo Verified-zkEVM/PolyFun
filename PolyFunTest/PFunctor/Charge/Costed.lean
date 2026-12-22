@@ -214,7 +214,7 @@ example {P Q : PFunctor.{0, 0}} {σ α β : Type} {c : P.A → ℕ} {d : Q.A →
   have he (k : σ) : FreeM.bind ((Stateful.lift (r.handler k)).run x ())
       (fun p => r.finish k p.1) = FreeM.bind (x.liftM (r.handler k)) (r.finish k) :=
     discard_state _ _ _
-  simp only [he] at hb
+  simp only [Stateful.runReduction, he] at hb
   exact hb
 
 /-! ## A stateful reduction along an invariant
@@ -265,6 +265,49 @@ example (x : FreeM Compress Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q
     (fun _ r _ hr => (isChargeBoundUnder_true_iff _).2
       ((steps_isChargeBound_iff r.2 _ _).2 (by simpa using hr)))
   simpa using (isChargeBoundUnder_true_iff _).1 h
+
+/-! ## A stateful reduction along allowed answers
+
+Steps are allowed to answer `true` only. The package `guarded`, its setup and the final stage are
+within budget only along such answers. The check fails if `Stateful.runReduction_isChargeBoundUnder`
+bounds a stage along all answers, loses the postcondition of the setup or of the client, or takes
+every answer of the package as allowed. The control exceeds the same budget along all answers. -/
+
+/-- A step answers `true` only. -/
+@[expose] def answersTrue (_ : Unit) (b : Bool) : Prop :=
+  b = true
+
+/-- Make one step. If it answers `false`, or the state is `false`, make three more. -/
+def guarded : Stateful (FreeM Step) Bool Compress where
+  toFun _ s := FreeM.bind (FreeM.lift (P := Step) ()) fun b =>
+    if b && s then pure (true, true) else FreeM.map (fun _ => (false, false)) (steps 3)
+
+/-- The setup step gives the initial state. The final stage is free at the client output `true`, and
+makes three steps otherwise. -/
+def guardedReduction (x : FreeM Compress Bool) : FreeM Step Unit :=
+  Stateful.runReduction (FreeM.lift (P := Step) ()) (fun _ => guarded) _root_.id
+    (fun _ r => if r.1 then pure () else steps 3) x
+
+/-- Along the answers `true`, a client with `q` calls and output `true` is within `1 + q` steps. -/
+example (x : FreeM Compress Bool) (q : ℕ)
+    (hx : x.IsChargeBoundUnder (fun _ => 1) answersTrue q)
+    (hpost : wpFold (OpSpec.demonicUnder answersTrue) x (· = true)) :
+    (guardedReduction x).IsChargeBoundUnder (fun _ => 1) answersTrue (1 + q) := by
+  refine Stateful.runReduction_isChargeBoundUnder (allowsE := answersTrue) (c := fun _ => 1)
+    (inv := fun _ s => s = true) (post := (· = true)) (F := 0) _root_.id (OrderAddMonoidHom.id ℕ)
+    ⟨le_rfl, fun _ _ => le_rfl⟩ (fun _ hb => hb) ?_ ?_ hx hpost ?_
+  · rintro _ _ _ rfl
+    refine ⟨le_rfl, ?_⟩
+    rintro _ rfl
+    exact le_rfl
+  · rintro _ _ _ rfl _ rfl
+    exact ⟨rfl, rfl⟩
+  · rintro _ ⟨_, _⟩ rfl _
+    exact le_rfl
+
+/-- Control: along all answers, a client that makes one call is not within two steps. -/
+example : ¬(guardedReduction (FreeM.lift (P := Compress) ())).IsChargeBound (fun _ => (1 : ℕ)) 2 :=
+  fun h => absurd ((h.2 true).2 false).1 (by decide)
 
 /-! ## Charge bounds as a cost grading -/
 
