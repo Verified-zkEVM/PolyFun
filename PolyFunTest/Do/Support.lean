@@ -93,6 +93,32 @@ example (n : Nat) : ∀ o ∈ support (((do
   rw [MonadAttach.forall_support_iff_wp]
   vcgen
 
+/- Core interprets `Id`, `Option` and `Except ε` itself. These fail when the scope leaves one of
+those interpretations in place, as the base of the stack then disagrees with the rewritten goal. -/
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat Id Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat Option Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat (Except String) Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
 end
 
 -- A numeric interpretation and structural safety can describe the same computation.

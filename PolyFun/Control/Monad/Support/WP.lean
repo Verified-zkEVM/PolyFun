@@ -138,8 +138,8 @@ variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [Lawf
 
 /-- The demonic (all-outputs) interpretation at the `Prop` carrier, `toWPDemonic` with core's
 monad laws: `wp x post` holds when every possible output of `x` satisfies `post`. Open
-`MonadAttach.DemonicWP` to install this interpretation locally. The scope ranks below core's lifts
-through transformers and below core's own interpretations of `Id`, `Option` and `Except ε`. -/
+`MonadAttach.DemonicWP` to install this interpretation locally. The scope reads a transformer stack
+through core's lifts and its base monad demonically, `Id`, `Option` and `Except ε` included. -/
 @[expose, instance_reducible]
 def toWPMonadDemonic : WPMonad m Prop EStack⟨⟩ where
   toLawfulMonad := inferInstance
@@ -168,6 +168,23 @@ carrier off the monad, and this interpretation applies to every lawful monad wit
 above core's lifts it would also answer for `StateT σ m` itself, with the wrong carrier. Core
 registers that lift at `low`, which is 100. -/
 attribute [scoped instance 50] MonadAttach.toWPMonadDemonic
+
+/- Core interprets these three monads itself, `Option` and `Except ε` with an exception
+postcondition that a support goal lacks. The scope outranks those interpretations. -/
+
+/-- The demonic reading of `Id`. -/
+scoped instance (priority := 1100) instWPMonadId : WPMonad Id.{u} Prop EStack⟨⟩ :=
+  toWPMonadDemonic
+
+/-- The demonic reading of `Option`: `none` has no output, so it satisfies every postcondition. -/
+scoped instance (priority := 1100) instWPMonadOption : WPMonad Option.{u} Prop EStack⟨⟩ :=
+  toWPMonadDemonic
+
+/-- The demonic reading of `Except ε`: an error has no output, so it satisfies every
+postcondition. -/
+scoped instance (priority := 1100) instWPMonadExcept {ε : Type v} :
+    WPMonad (Except.{v, u} ε) Prop EStack⟨⟩ :=
+  toWPMonadDemonic
 
 end DemonicWP
 
