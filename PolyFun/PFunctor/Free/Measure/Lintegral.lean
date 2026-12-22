@@ -55,6 +55,8 @@ the fold (`wpFold_lintegral_const_add`).
   answers, the fold is additive and homogeneous in the postcondition.
 * `PFunctor.FreeM.le_wpFold_lintegral_add`, `PFunctor.FreeM.wpFold_lintegral_const_mul'`: for all
   answer measures, the fold is superadditive and commutes with scaling by a finite constant.
+* `PFunctor.FreeM.wpFold_lintegral_indicator_of_notMem_support`: for all answer measures, a result
+  that is not a possible output has probability zero.
 * `PFunctor.OpSpec.lintegral_pullback`: pulling the integration spec back along a free handler
   integrates against the measure folds of the implementations when both answer spaces are
   discrete.
@@ -206,6 +208,25 @@ theorem wpFold_lintegral_const_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : F
   wpFold_const_le (OpSpec.lintegral_mono ν) (fun a => by
     rw [OpSpec.lintegral_apply, lintegral_const]
     exact mul_le_of_le_one_right' (measure_univ_le (ν a))) x
+
+/-- The zero postcondition folds to zero, for all answer measures. -/
+@[simp]
+theorem wpFold_lintegral_zero (x : FreeM P α) :
+    wpFold (OpSpec.lintegral ν) x (fun _ => 0) = 0 := by
+  induction x with
+  | pure x => rfl
+  | lift_bind a cont ih =>
+    change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => 0) ∂ν a = 0
+    simp [ih]
+
+/-- A result that is not a possible output has probability zero, for all answer measures. The
+probability is the fold of the indicator of the result, so the statement needs no measurable
+structure on the results. -/
+theorem wpFold_lintegral_indicator_of_notMem_support {x : FreeM P α} {r : α}
+    (h : r ∉ MonadAttach.support x) :
+    wpFold (OpSpec.lintegral ν) x (({r} : Set α).indicator 1) = 0 :=
+  (wpFold_congr_of_forall_mem_support _ fun s hs =>
+    Set.indicator_of_notMem (fun hr : s = r => h (hr ▸ hs)) _).trans (wpFold_lintegral_zero ν x)
 
 /-- Under probability answers, a constant postcondition folds to itself. -/
 theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :

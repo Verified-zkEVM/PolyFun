@@ -23,6 +23,7 @@ proves that a second input list can be run from the first list's final state.
 | Interpret a finite query budget | `DynComputation.runWith`, `ImplementsWithin` | `PolyFun.PFunctor.Dynamical.DynComputation.Bounded` |
 | Run a finite query budget one step at a time | `DynComputation.stutterStep`, `result?`, `Nat.iterateM`, `map_result?_iterateM_stutterStep` | `PolyFun.PFunctor.Dynamical.DynComputation.Iterate` |
 | Pause and resume a finite query budget | `Chunk`, `unrollChunk`, `runChunk`, `startChunk`, `continueChunk` | `PolyFun.PFunctor.Dynamical.DynComputation.Resumable` |
+| Pause a bounded run where a rule holds, then resume or fork it | `runUntil`, `resume`, `forkUntil`, `runUntil_bind_resume` | `PolyFun.PFunctor.Dynamical.DynComputation.Pause` |
 | Run successive chunks through Lean IO | `DynComputation.runIO` | `PolyFun.PFunctor.Dynamical.DynComputation.IO` |
 | Prove safety or simulation | `SafetySpec`, `IsSimulation` | `PolyFun.PFunctor.Dynamical.Safety`, `PolyFun.PFunctor.Dynamical.Simulation` |
 | Refine one system by another and translate its runs | `IsForwardSimulation`, `IsSafetyRefinement`, `ForwardSimulation.mapRun` | `PolyFun.PFunctor.Dynamical.Refinement` |
@@ -190,6 +191,16 @@ The public laws connect this interface to bounded execution:
 Use `startChunk handler fuel input` to initialize a machine from its input and interpret the
 first chunk, and `continueChunk handler fuel chunk` for the next chunk of either a paused or a
 completed result. Neither requires reconstructing the machine's hidden state.
+
+`runUntil stop fuel used state` pauses a bounded run where a rule holds of the number of queries
+made and the state reached, and its `Chunk` keeps the state and the fuel left
+([pausing a bounded machine](../../PolyFun/PFunctor/Dynamical/DynComputation/Pause.lean)).
+Resuming from the pause is the bounded run (`runUntil_bind_resume`), so a fork that pauses and
+resumes twice from the saved state has the forking bound of two completions of a shared program
+(`sq_wpFold_lintegral_unroll_le_forkUntil`). Each cursor of `unroll fuel state` leaves the run
+from a reachable state with the fuel left (`exists_residual_eq_unroll`), and cutting the program
+at a depth with `FreeM.takeUntil` is pausing the machine after that many queries
+(`map_residual_takeUntil_unroll`).
 `startChunk_continueChunk` equates consecutive budgets with their sum, including the exact
 residual, and `startChunk_zero` shows that zero fuel still observes a terminal state.
 
@@ -293,14 +304,18 @@ isolation, so speculative callers should fork over a read-only interface.
 A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
 read the whole prefix and the residual program. `FreeM.takeUntil program stop` runs the program to
 the first prefix at which the rule holds, or to its end, and returns that cursor.
+`mem_support_takeUntil_iff` says which cursors it can return.
 `Path.cut program stop path` is the same point on a complete path, with the rest of the path.
 The two agree: running to the end and cutting the path is running to the stopping point and then
 running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping
 point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerunning what is left
 after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
 run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
-one operation. A rule decides from the prefix alone. `FreeM.runUntil` is a different operation: it
-runs a program through a handler that may decline a call, with the handler's state
+one operation, and `Cursor.atCallOf charged n` stops before call `n` of a set of operations
+([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). The first is the second for the set that
+holds only `target` (`Cursor.atCall_eq_atCallOf`). A rule decides from the prefix alone.
+`FreeM.runUntil` is a different operation: it runs a program through a handler that may decline
+a call, with the handler's state
 ([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in
 [stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), and
 [closed examples](../../PolyFunTest/PFunctor/FreeCursorStoppingExamples.lean) evaluate them.

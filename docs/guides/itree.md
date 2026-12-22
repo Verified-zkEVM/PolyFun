@@ -61,6 +61,16 @@ The Lean representation uses Mathlib's M-type. Familiarity with the Rocq
 library helps with the algebra, but Lean constructors and universe parameters
 follow the polynomial event interface described below.
 
+## Proving exact equality
+
+Use `ITree.bisim_of_step` when the two trees are functions of the same state.
+For instance, in `interpState_bind` the state is the pair of the current store and
+the remaining source tree. Split that tree with `ITree.shape_cases` and rewrite
+the interpreter equations. Close an equal pair with `.refl _`, match two silent
+steps with `.step s`, or match two queries with `.query a next`, where `next`
+gives the next state for each answer. A silent step on just one side cannot be
+dropped in a proof of exact equality.
+
 ## Mental model
 
 - ITrees are exactly "programs in the signature `F`, including silent

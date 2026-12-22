@@ -22,7 +22,11 @@ connected layers:
   to `a` guarantees. `FreeM.wpFold Φ` folds these per-operation specs over a free
   tree, leaving the operations uninterpreted. It is CSLib's fold `FreeM.foldFreeM` with the
   postcondition handling values (`wpFold_eq_foldFreeM`). A spec below a monotone spec at every
-  call folds below it (`wpFold_le_wpFold_of_le`). A map between carriers that relates two specs at
+  call folds below it (`wpFold_le_wpFold_of_le`). The fold reads the postcondition only at the
+  possible outputs: postconditions that agree there have the same fold
+  (`wpFold_congr_of_forall_mem_support`), and postconditions that are ordered there have ordered
+  folds for a monotone spec (`wpFold_mono_of_forall_mem_support`). A map between carriers that
+  relates two specs at
   every call relates their folds in the same way (`wpFold_fusion`). The fold of a product spec
   `OpSpec.prod` is the pair of folds (`wpFold_prod`). By fusion, laws of one call pass to the fold:
   constants (`wpFold_const`, `wpFold_const_add`), additivity (`wpFold_add`, with the inequalities
@@ -75,6 +79,9 @@ triple with a trivial precondition, use the negated result predicate to express 
 
 * `PFunctor.FreeM.wpFold_eq_foldFreeM`: `wpFold` is CSLib's fold `FreeM.foldFreeM`.
 * `PFunctor.FreeM.wpFold_le_wpFold_of_le`: a spec below a monotone spec folds below it.
+* `PFunctor.FreeM.wpFold_congr_of_forall_mem_support`,
+  `PFunctor.FreeM.wpFold_mono_of_forall_mem_support`: the fold depends on the postcondition only
+  at the possible outputs.
 * `PFunctor.FreeM.wpFold_fusion`, `PFunctor.FreeM.apply_wpFold_le_wpFold`,
   `PFunctor.FreeM.wpFold_le_apply_wpFold`: a map between carriers that commutes with two specs at
   every call, or bounds one by the other, does the same for their folds.
@@ -329,12 +336,30 @@ theorem wpFold_sum_elim {γ : Type uX} {δ : Type uY} (Φ : OpSpec P l) (s : γ 
       s.elim (fun c => wpFold Φ (f c) post) fun d => wpFold Φ (g d) post := by
   cases s <;> rfl
 
-theorem wpFold_mono [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Monotone) (x : FreeM P α)
-    {post post' : α → l} (h : ∀ a, post a ≤ post' a) :
+/-- Postconditions that agree at every possible output have the same fold, for every spec. -/
+theorem wpFold_congr_of_forall_mem_support (Φ : OpSpec P l) {x : FreeM P α} {post post' : α → l}
+    (h : ∀ a ∈ MonadAttach.support x, post a = post' a) : wpFold Φ x post = wpFold Φ x post' := by
+  induction x with
+  | pure x => exact h x (canReturn_pure_iff.2 rfl)
+  | lift_bind a r ih =>
+    exact congrArg (Φ a) (funext fun b =>
+      ih b fun c hc => h c (mem_support_liftBind.2 ⟨b, hc⟩))
+
+/-- Postconditions that are ordered at every possible output have ordered folds, for a monotone
+spec. -/
+theorem wpFold_mono_of_forall_mem_support [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Monotone)
+    {x : FreeM P α} {post post' : α → l}
+    (h : ∀ a ∈ MonadAttach.support x, post a ≤ post' a) :
     wpFold Φ x post ≤ wpFold Φ x post' := by
   induction x with
-  | pure x => exact h x
-  | lift_bind a r ih => exact hΦ a fun b => ih b
+  | pure x => exact h x (canReturn_pure_iff.2 rfl)
+  | lift_bind a r ih =>
+    exact hΦ a fun b => ih b fun c hc => h c (mem_support_liftBind.2 ⟨b, hc⟩)
+
+theorem wpFold_mono [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Monotone) (x : FreeM P α)
+    {post post' : α → l} (h : ∀ a, post a ≤ post' a) :
+    wpFold Φ x post ≤ wpFold Φ x post' :=
+  wpFold_mono_of_forall_mem_support hΦ fun a _ => h a
 
 /-- **Comparing specs.** A spec below a monotone spec at every call folds below it, for every
 program and postcondition. -/
