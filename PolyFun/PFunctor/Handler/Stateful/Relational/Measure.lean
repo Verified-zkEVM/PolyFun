@@ -43,7 +43,8 @@ coupled up to a bad event of the left outcome, the event bound holds for the two
 passes the shared prefix `p` with `Stateful.relWP_run_bind_congr`.
 `Stateful.prEvent_run_bind_le_add_prEvent_bad_self` is the case of one handler run twice from the
 same state, where every query is coupled with itself by equality
-(`ExpectationWP.relWP_refl_of_countableEvalDist`).
+(`ExpectationWP.relWP_refl_of_countableEvalDist`). Each has a form for the right side, with
+`right` in its name.
 -/
 
 public section
@@ -199,6 +200,36 @@ theorem prEvent_run_bind_le_add_prEvent_bad
   exact ((ExpectationWP.couplingAlgebra_relWP_iff _ _ _).1 h).prEvent_le_add
     .of_discrete .of_discrete .of_discrete fun _ _ h hE => (h.imp_right fun h => h hE).symm
 
+/-- **Event bound after a shared prefix, right side.** This is `prEvent_run_bind_le_add_prEvent_bad`
+with the two runs exchanged and the bad event still on the left. If the left outcome is bad, or `E₂`
+on the right implies `E₁` on the left, then `E₂` has at most the probability of `E₁` plus the
+probability that the first run ends in a bad outcome. -/
+theorem prEvent_run_bind_right_le_add_prEvent_bad
+    (h₁ : Stateful m₁ S₁ P) (h₂ : Stateful m₂ S₂ P) (R : S₁ → S₂ → Prop)
+    (step : ∀ (q : P.A) (s₁ : S₁) (s₂ : S₂), R s₁ s₂ →
+      RelWP ((h₁ q).run s₁) ((h₂ q).run s₂) (fun r₁ r₂ => r₁.1 = r₂.1 ∧ R r₁.2 r₂.2))
+    {β α₁ α₂ : Type} (p : FreeM P β) {f₁ : β → FreeM P α₁} {f₂ : β → FreeM P α₂}
+    {bad E₁ : α₁ × S₁ → Prop} {E₂ : α₂ × S₂ → Prop}
+    (hf : ∀ (b : β) (s₁ : S₁) (s₂ : S₂), R s₁ s₂ →
+      RelWP (h₁.run (f₁ b) s₁) (h₂.run (f₂ b) s₂) (fun z₁ z₂ => bad z₁ ∨ (E₂ z₂ → E₁ z₁)))
+    (s₁ : S₁) (s₂ : S₂) (hs : R s₁ s₂) :
+    prEvent (E₂ <$> h₂.run (p >>= f₂) s₂) ≤
+      prEvent (E₁ <$> h₁.run (p >>= f₁) s₁) + prEvent (bad <$> h₁.run (p >>= f₁) s₁) := by
+  have h := relWP_run_bind_congr h₁ h₂ R step p hf s₁ s₂ hs
+  let _ : MeasurableSpace (α₁ × S₁) := ⊤
+  let _ : MeasurableSpace (α₂ × S₂) := ⊤
+  exact ((ExpectationWP.couplingAlgebra_relWP_iff _ _ _).1 h).prEvent_right_le_add
+    .of_discrete .of_discrete .of_discrete fun _ _ h hE => (h.imp_right fun h => h hE).symm
+
+omit [LawfulMonad m₁] in
+/-- A query run twice from one state is coupled with itself by equality. -/
+private theorem relWP_query_self (h : Stateful m₁ S₁ P) (q : P.A) (s₁ s₂ : S₁) (hs : s₁ = s₂) :
+    RelWP ((h q).run s₁) ((h q).run s₂) (fun r₁ r₂ => r₁.1 = r₂.1 ∧ r₁.2 = r₂.2) := by
+  subst hs
+  let _ : MeasurableSpace (P.B q × S₁) := ⊤
+  exact relWP_mono (l := Prop) _ _ (fun _ _ => Prod.ext_iff.1)
+    (ExpectationWP.relWP_refl_of_countableEvalDist ((h q).run s₁))
+
 /-- **Event bound after a shared prefix, one handler.** Run one handler `h` on `p >>= f₁` and
 `p >>= f₂` from the same state. Suppose that for every value `b` of the prefix and every state, the
 runs of `f₁ b` and `f₂ b` are coupled so that the left outcome is bad or the two outcomes are
@@ -212,13 +243,25 @@ theorem prEvent_run_bind_le_add_prEvent_bad_self
     (E : α × S₁ → Prop) (s : S₁) :
     prEvent (E <$> h.run (p >>= f₁) s) ≤
       prEvent (E <$> h.run (p >>= f₂) s) + prEvent (bad <$> h.run (p >>= f₁) s) := by
-  refine prEvent_run_bind_le_add_prEvent_bad h h (· = ·) ?_ p ?_ s s rfl
-  · rintro q s _ rfl
-    let _ : MeasurableSpace (P.B q × S₁) := ⊤
-    exact relWP_mono (l := Prop) _ _ (fun _ _ => Prod.ext_iff.1)
-      (ExpectationWP.relWP_refl_of_countableEvalDist ((h q).run s))
-  · rintro b s _ rfl
-    exact relWP_mono (l := Prop) _ _ (fun _ _ => Or.imp_right fun h hE => h ▸ hE) (hf b s)
+  refine prEvent_run_bind_le_add_prEvent_bad h h (· = ·) (relWP_query_self h) p ?_ s s rfl
+  rintro b s _ rfl
+  exact relWP_mono (l := Prop) _ _ (fun _ _ => Or.imp_right fun h hE => h ▸ hE) (hf b s)
+
+/-- **Event bound after a shared prefix, one handler, right side.** Under the hypothesis of
+`prEvent_run_bind_le_add_prEvent_bad_self`, every event `E` of the outcome has at most its
+probability for the first run plus the probability that the first run ends in a bad outcome. The two
+theorems together bound the difference of the two probabilities by that of the bad event. -/
+theorem prEvent_run_bind_right_le_add_prEvent_bad_self
+    (h : Stateful m₁ S₁ P) {β α : Type} (p : FreeM P β) {f₁ f₂ : β → FreeM P α}
+    {bad : α × S₁ → Prop}
+    (hf : ∀ (b : β) (s : S₁),
+      RelWP (h.run (f₁ b) s) (h.run (f₂ b) s) (fun z₁ z₂ => bad z₁ ∨ z₁ = z₂))
+    (E : α × S₁ → Prop) (s : S₁) :
+    prEvent (E <$> h.run (p >>= f₂) s) ≤
+      prEvent (E <$> h.run (p >>= f₁) s) + prEvent (bad <$> h.run (p >>= f₁) s) := by
+  refine prEvent_run_bind_right_le_add_prEvent_bad h h (· = ·) (relWP_query_self h) p ?_ s s rfl
+  rintro b s _ rfl
+  exact relWP_mono (l := Prop) _ _ (fun _ _ => Or.imp_right fun h hE => h ▸ hE) (hf b s)
 
 end Stateful
 end Handler

@@ -391,13 +391,15 @@ example : ¬RelWP (flagOrFail.run (FreeM.liftBind false pure) true)
 
 /-! ## A shared context and a shared prefix
 
-`Handler.Stateful.relWP_run_plug` relates the runs of two programs plugged into one context, and
+`Handler.Stateful.relWP_run_plug` relates the runs of two programs plugged into one context. The
+control after its check shows that it needs related holes: the run takes the frame into the hole,
+and unrelated holes give unrelated runs.
+
 `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad` bounds an event after a shared prefix. The
-first check fails if the context lemma stops sending the run into the hole at the answer the frame
-takes. The control after it fails if the lemma can be applied without relating the holes. The check
-with `counting` and `logging` fails if the prefix bound asks for its continuations to be coupled
-from unrelated states, and the control after it shows that they are not. The last two checks fail
-if the bad-event term is dropped. -/
+check with `counting` and `logging` fails if the bound asks for its continuations to be coupled from
+unrelated states, and the control after it shows that they are not. The two bounds on continuations
+of `askBool`, one for each side, fail if the bad-event term is dropped. The last check computes both
+probabilities, and so shows that neither bound holds without the term. -/
 
 /-- Ask once: at `true` continue at the hole, at `false` return `0`. -/
 def askFrame : FreeM.Context boolQuery Nat :=
@@ -458,7 +460,18 @@ theorem prefix_event_le :
     (f₁ := fun _ => pure true) (f₂ := fun _ => pure false) (bad := fun z => z.1 = true)
     (fun _ _ => relWP_some_some _ _ (Or.inl rfl)) (fun z => z.1 = true) false
 
-/-- The prefix bound above is tight: the first run returns `true` with probability one, the
+/-- The right-hand bound for the same continuations in the other order, with the bad event that the
+left value is `false`. -/
+theorem prefix_event_right_le :
+    prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) ≤
+      prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure false) false) +
+        prEvent ((fun z => z.1 = false) <$>
+          answerTrue.run (askBool >>= fun _ => pure false) false) :=
+  Handler.Stateful.prEvent_run_bind_right_le_add_prEvent_bad_self answerTrue askBool
+    (f₁ := fun _ => pure false) (f₂ := fun _ => pure true) (bad := fun z => z.1 = false)
+    (fun _ _ => relWP_some_some _ _ (Or.inl rfl)) (fun z => z.1 = true) false
+
+/-- Both prefix bounds are tight: the first run returns `true` with probability one, the
 second never does, and the first run ends in a bad outcome with probability one. -/
 example :
     prEvent ((fun z => z.1 = true) <$> answerTrue.run (askBool >>= fun _ => pure true) false) = 1 ∧
