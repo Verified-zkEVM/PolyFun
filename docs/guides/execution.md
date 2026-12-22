@@ -312,7 +312,8 @@ point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerun
 after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
 run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
 one operation, and `Cursor.atCallOf charged n` stops before call `n` of a set of operations
-([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). A rule decides from the prefix alone.
+([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). The first is the second for the set that
+holds only `target` (`Cursor.atCall_eq_atCallOf`). A rule decides from the prefix alone.
 `FreeM.runUntil` is a different operation: it runs a program through a handler that may decline
 a call, with the handler's state
 ([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in

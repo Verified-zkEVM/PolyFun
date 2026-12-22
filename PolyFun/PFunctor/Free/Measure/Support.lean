@@ -24,15 +24,15 @@ singletons, every result of positive mass is a possible output
 (`mem_support_of_measureFold_singleton_ne_zero`). Conversely, when every
 answer of every operation has positive mass, every possible output has positive mass
 (`measureFold_singleton_ne_zero_of_mem_support`). In that case the two sets agree
-(`support_eq_setOf_measureFold_ne_zero`). For all answer spaces, the fold of the indicator of a
-result that is not a possible output is zero (`wpFold_lintegral_indicator_of_notMem_support`).
+(`support_eq_setOf_measureFold_ne_zero`).
 
 Without full support the inclusion can be strict. An answer measure may give a reachable answer
 zero mass, and then reachability and positive probability are separate notions.
 
 Countable answer types give countable support (`support_countable`). For countable discrete
 answer types and measurable output singletons, the measure fold is concentrated on that support
-(`ae_mem_support_measureFold`). Free programs over countable discrete answers
+(`ae_mem_support_measureFold`), and an expectation is a sum over it
+(`wpFold_lintegral_eq_tsum_support`). Free programs over countable discrete answers
 therefore satisfy `CountableEvalDist`, through an instance of priority 20, like the measure
 semantics it reads, so that an instance for a monad that unfolds to `FreeM` takes precedence.
 A coupling judgment about a free program on the left can then also require the left result to be
@@ -97,19 +97,6 @@ theorem support_eq_setOf_measureFold_ne_zero (hμ : ∀ a b, μ a {b} ≠ 0) (pr
   Set.ext fun _ => ⟨measureFold_singleton_ne_zero_of_mem_support μ hμ,
     mem_support_of_measureFold_singleton_ne_zero μ⟩
 
-omit [∀ a, DiscreteMeasurableSpace (P.B a)] [MeasurableSpace α] [MeasurableSingletonClass α] in
-/-- A result that is not a possible output has probability zero. The probability is the fold of
-the indicator of the result, so the statement needs no measurable structure on the results. -/
-theorem wpFold_lintegral_indicator_of_notMem_support {program : FreeM P α} {v : α}
-    (h : v ∉ MonadAttach.support program) :
-    wpFold (OpSpec.lintegral μ) program (({v} : Set α).indicator 1) = 0 := by
-  induction program using FreeM.rec with
-  | pure x =>
-    exact Set.indicator_of_notMem (fun hx : x = v => h (FreeM.canReturn_pure_iff.2 hx.symm)) _
-  | liftBind a cont ih =>
-    change ∫⁻ b, wpFold (OpSpec.lintegral μ) (cont b) _ ∂μ a = 0
-    simp only [ih _ fun hb => h (FreeM.mem_support_liftBind.2 ⟨_, hb⟩), lintegral_zero]
-
 /-! ## Countable support -/
 
 omit [∀ a, MeasurableSpace (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)] [MeasurableSpace α]
@@ -138,6 +125,22 @@ theorem ae_mem_support_measureFold [∀ a, Countable (P.B a)] (program : FreeM P
     exact Measure.ae_bind_of_ae Measurable.of_discrete
       (support_countable (FreeM.liftBind a cont)).measurableSet
       (Filter.Eventually.of_forall fun b ↦ (ih b).mono fun _ hv ↦ FreeM.CanReturn.liftBind b hv)
+
+omit [MeasurableSpace α] [MeasurableSingletonClass α] in
+/-- Over countable answers, an expectation is the sum over the possible outputs of the
+probability of each times the value there. The probability of an output is the fold of its
+indicator, so the statement needs no measurable structure on the results. -/
+theorem wpFold_lintegral_eq_tsum_support [∀ a, Countable (P.B a)] (program : FreeM P α)
+    (post : α → ENNReal) :
+    wpFold (OpSpec.lintegral μ) program post =
+      ∑' v : MonadAttach.support program,
+        wpFold (OpSpec.lintegral μ) program (({v.1} : Set α).indicator 1) * post v := by
+  let _ : MeasurableSpace α := ⊤
+  rw [← lintegral_measureFold_eq_wpFold μ _ Measurable.of_discrete,
+    ← Measure.restrict_eq_self_of_ae_mem (ae_mem_support_measureFold μ program),
+    lintegral_countable _ (support_countable program)]
+  refine tsum_congr fun v => ?_
+  rw [measureFold_apply_eq_wpFold μ _ (measurableSet_singleton _), mul_comm]
 
 /-- Over countable discrete answer types, every output measure is concentrated on the countable
 set of possible outputs. -/

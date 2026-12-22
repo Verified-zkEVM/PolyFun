@@ -19,7 +19,7 @@ its distribution. The probability of a cursor is its reach, the product of the m
 answers taken on the way to it. The cursor must be one at which the run can end
 (`PFunctor.FreeM.mem_support_takeUntil_iff`, in `PolyFun/PFunctor/Free/WP/Stopping.lean`). At any
 other cursor the probability is zero (`PFunctor.FreeM.wpFold_lintegral_indicator_of_notMem_support`,
-in `PolyFun/PFunctor/Free/Measure/Support.lean`), even if the rule holds there and the reach is
+in `PolyFun/PFunctor/Free/Measure/Lintegral.lean`), even if the rule holds there and the reach is
 positive.
 
 A cursor is a one-hole context together with the program at the hole
@@ -121,14 +121,9 @@ theorem wpFold_lintegral_takeUntil_eq_tsum (x : FreeM P α) (stop : Cursor x →
     (post : Cursor x → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) (takeUntil x stop) post =
       ∑' c : MonadAttach.support (takeUntil x stop),
-        Context.reach ν c.1.spine.toContext * post c.1 := by
-  let _ : MeasurableSpace (Cursor x) := ⊤
-  have hs := support_countable (takeUntil x stop)
-  rw [← lintegral_measureFold_eq_wpFold ν _ Measurable.of_discrete,
-    ← Measure.restrict_eq_self_of_ae_mem (ae_mem_support_measureFold ν (takeUntil x stop)),
-    lintegral_countable _ hs]
-  refine tsum_congr fun c => ?_
-  rw [measureFold_takeUntil_singleton ν (measurableSet_singleton _) c.2, mul_comm]
+        Context.reach ν c.1.spine.toContext * post c.1 :=
+  (wpFold_lintegral_eq_tsum_support ν _ post).trans (tsum_congr fun c =>
+    congrArg (· * post c.1) (wpFold_lintegral_takeUntil_indicator ν c.2))
 
 /-- Under probability measures on countable answers, the reaches of the possible stopping points
 of a run sum to one. -/

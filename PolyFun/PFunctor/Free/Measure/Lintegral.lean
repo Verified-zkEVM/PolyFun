@@ -217,6 +217,15 @@ theorem wpFold_lintegral_zero (x : FreeM P α) :
     change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => 0) ∂ν a = 0
     simp [ih]
 
+/-- A result that is not a possible output has probability zero, for all answer measures. The
+probability is the fold of the indicator of the result, so the statement needs no measurable
+structure on the results. -/
+theorem wpFold_lintegral_indicator_of_notMem_support {x : FreeM P α} {r : α}
+    (h : r ∉ MonadAttach.support x) :
+    wpFold (OpSpec.lintegral ν) x (({r} : Set α).indicator 1) = 0 :=
+  (wpFold_congr_of_forall_mem_support _ fun s hs =>
+    Set.indicator_of_notMem (fun hr : s = r => h (hr ▸ hs)) _).trans (wpFold_lintegral_zero ν x)
+
 /-- Under probability answers, a constant postcondition folds to itself. -/
 theorem wpFold_lintegral_const [∀ a, IsProbabilityMeasure (ν a)] (x : FreeM P α) (t : ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x (fun _ => t) = t :=

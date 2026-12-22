@@ -71,24 +71,6 @@ theorem wpFold_withPath_cut (Φ : OpSpec P l) (program : FreeM P α)
     (withPath_bind_cut program stop fun pointed => (pure (post pointed) : FreeM P l))
   simpa only [wpFold_bind', wpFold_pure, id] using h
 
-/-- The run to a stopping point returns a cursor at which the rule holds, or a cursor whose
-residual program has finished. So two postconditions that are ordered at such cursors have
-ordered folds, for a monotone specification. -/
-theorem wpFold_takeUntil_mono [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Monotone) :
-    (program : FreeM P α) → (stop : Cursor program → Bool) → (f g : Cursor program → l) →
-    (∀ cursor, stop cursor = true ∨ head? cursor.residual = none → f cursor ≤ g cursor) →
-    wpFold Φ (takeUntil program stop) f ≤ wpFold Φ (takeUntil program stop) g
-  | .pure x, _, _, _, h => h (Cursor.root (FreeM.pure x)) (Or.inr rfl)
-  | .liftBind a next, stop, f, g, h => by
-    cases hstop : stop (Cursor.root (FreeM.liftBind a next))
-    · rw [takeUntil_liftBind_of_not_stop hstop]
-      refine hΦ a fun answer => ?_
-      rw [wpFold_map', wpFold_map']
-      exact wpFold_takeUntil_mono hΦ (next answer) _ _ _ fun cursor hc =>
-        h (Cursor.down answer cursor) hc
-    · rw [takeUntil_liftBind_of_stop hstop]
-      exact h _ (Or.inl hstop)
-
 /-- The fold of a second run of what is left after a pointed path. -/
 theorem wpFold_rerun (Φ : OpSpec P l) {program : FreeM P α} (pointed : Path.Pointed program)
     (post : Path.Forked program → l) :
@@ -170,6 +152,15 @@ theorem mem_support_takeUntil_iff : {x : FreeM P α} → {stop : Cursor x → Bo
       refine fun {c} => canReturn_pure_iff.trans ⟨?_, fun h => (h.2 _ c rfl hs).symm⟩
       rintro rfl
       exact ⟨Or.inl hs, fun d e hde _ => Cursor.eq_root_of_comp_eq_root hde⟩
+
+/-- The run to a stopping point returns a cursor at which the rule holds, or a cursor whose
+residual program has finished. So two postconditions that are ordered at such cursors have
+ordered folds, for a monotone specification. -/
+theorem wpFold_takeUntil_mono [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Monotone)
+    (program : FreeM P α) (stop : Cursor program → Bool) (f g : Cursor program → l)
+    (h : ∀ cursor, stop cursor = true ∨ head? cursor.residual = none → f cursor ≤ g cursor) :
+    wpFold Φ (takeUntil program stop) f ≤ wpFold Φ (takeUntil program stop) g :=
+  wpFold_mono_of_forall_mem_support hΦ fun cursor hc => h cursor (mem_support_takeUntil_iff.1 hc).1
 
 /-! ## Possible outputs of a fork -/
 

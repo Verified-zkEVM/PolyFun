@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.PFunctor.Free.Cursor.Calls
+public import PolyFun.PFunctor.Free.Cursor.Counts
 public import PolyFun.PFunctor.Free.Measure.Stopping
 
 /-!
@@ -78,6 +78,15 @@ def secondFlip : Cursor flips → Bool :=
 example (b : Bool) : wpFold (OpSpec.lintegral (coin p q)) (takeUntil flips secondFlip)
     (({afterOne b} : Set (Cursor flips)).indicator 1) = if b then p else q :=
   (wpFold_lintegral_takeUntil_indicator (coin p q)
+    (Cursor.mem_support_takeUntil_atCallOf _ rfl)).trans (reach_afterOne p q b)
+
+/-- The rule for one operation is the rule for the set that holds only it, so the same
+probability holds before a call named by its operation. -/
+example (b : Bool) : wpFold (OpSpec.lintegral (coin p q))
+    (takeUntil flips (Cursor.atCall (P := Coin) PUnit.unit 1))
+    (({afterOne b} : Set (Cursor flips)).indicator 1) = if b then p else q := by
+  rw [Cursor.atCall_eq_atCallOf]
+  exact (wpFold_lintegral_takeUntil_indicator (coin p q)
     (Cursor.mem_support_takeUntil_atCallOf _ rfl)).trans (reach_afterOne p q b)
 
 /-! ## The end of the run -/
