@@ -6,6 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Control.Do.Normalization.Attr
+public import PolyFun.Control.Monad.ExactWP
 public import ToCslib.Order.LeanOrder
 public import Std.WP
 
@@ -71,3 +72,8 @@ attribute [wp_norm] OrderDual.toDual_le_toDual OrderDual.ofDual_toDual OrderDual
 
 attribute [wp_norm] Lean.Order.pushOption_some Lean.Order.pushOption_none
   Lean.Order.pushExcept_ok Lean.Order.pushExcept_error
+
+/-! ## Evaluation under an exact interpretation -/
+
+attribute [wp_eval] ExactWPMonad.wp_pure ExactWPMonad.wp_bind ExactWPMonad.wp_map
+  Std.WP.wp_ite Std.WP.wp_dite Function.comp_def
