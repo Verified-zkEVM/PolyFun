@@ -120,7 +120,7 @@ example (n : Nat) : ∀ a ∈ support ((do
   vcgen
 
 /- A triple stated on the monad itself takes the scope's reading as well. Under core's, `none` and
-an error have to meet an exception postcondition, which is false here. The two `vcgen` proofs fail
+an error have to meet an exception postcondition, which is false here. The `vcgen` proofs fail
 when the triple and the rule for `bind` disagree on the reading. -/
 open scoped MonadAttach.DemonicWP in
 example : ⦃ True ⦄ (none : Option Nat) ⦃ fun _ => False ⦄ :=
@@ -129,6 +129,12 @@ example : ⦃ True ⦄ (none : Option Nat) ⦃ fun _ => False ⦄ :=
 open scoped MonadAttach.DemonicWP in
 example (x : Option Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
     ⦃ True ⦄ (do let a ← x; pure (a + 1) : Option Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
+open scoped MonadAttach.DemonicWP in
+example (x : Id Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Id Nat) ⦃ fun r => r ≤ 8 ⦄ := by
   vcgen [hx]
   grind
 
