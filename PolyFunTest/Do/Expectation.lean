@@ -8,6 +8,9 @@ module
 
 public import PolyFun.PFunctor.Free.Measure.WP
 public import PolyFun.Control.Do.Spec
+public import PolyFun.Control.Do.Normalization
+public import PolyFun.Control.Do.Expectation
+public import PolyFun.Control.Monad.Measure.Deterministic
 
 /-!
 # The expectation readings of free programs on core's `vcgen`
@@ -22,6 +25,8 @@ apply to it:
 * after a call followed by more program, `vcgen` stops at the integral of the call: the remaining
   condition is pinned with `guard_target` on two flips of a fair coin, and the exact `wp` equations
   finish it;
+* an event probability is a `wp` of this reading at the indicator of `{True}`
+  (`Expectation.prEvent_eq_wp`): the exact equations compute it, and `vcgen` steps it;
 * with the pointwise rules `Spec.lift_expectation_iInf` and `Spec.liftBind_expectation_iInf`,
   registered by `open scoped PFunctor.FreeM.Expectation.Pointwise`, `vcgen` descends through every
   call;
@@ -134,6 +139,33 @@ example : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄ := by
   rw [lintegral_fair, lintegral_fair, lintegral_fair]
   simp [ind]
 
+/- **An event is a weakest precondition.** `Expectation.prEvent_eq_wp` states the probability that
+both flips come up `true` as a `wp` of the scoped reading, at the indicator of `{True}`, and the
+exact `wp` equations compute it. The equality fails if the lemma takes the indicator of another
+set. -/
+example : prEvent ((fun b => b = true) <$> bothTrue) = 2⁻¹ * 2⁻¹ := by
+  rw [Expectation.prEvent_eq_wp _ Lean.Order.bot]
+  simp only [bothTrue, ExactWPMonad.wp_map, ExactWPMonad.wp_bind, ExactWPMonad.wp_pure,
+    Expectation.wp_lift (P := Coin)]
+  rw [lintegral_fair, lintegral_fair, lintegral_fair]
+  simp
+
+/- `vcgen` steps the rewritten event as it steps the triple above, with the rules of the scope. -/
+example : 2⁻¹ * 2⁻¹ ≤ prEvent ((fun b => b = true) <$> bothTrue) := by
+  rw [Expectation.prEvent_eq_wp _ Lean.Order.bot, ← Lean.Order.rel_eq_le]
+  vcgen [bothTrue]
+  simp only [binderNameHint, Lean.Order.rel_eq_le, ExactWPMonad.wp_bind, ExactWPMonad.wp_pure,
+    Expectation.wp_lift (P := Coin)]
+  rw [lintegral_fair, lintegral_fair, lintegral_fair]
+  simp
+
+/- The statement for every lawful measure semantics, `ExpectationWP.prEvent_eq_wp`, is about the
+interpretation of the expectation algebra. On free programs over discrete answers that is the
+scoped reading (`ExpectationWP.toWPMonad_algebra_freeM`). -/
+example (x : FreeM Coin Prop) : prEvent x = wp x (Set.indicator {True} 1) Lean.Order.bot := by
+  rw [ExpectationWP.prEvent_eq_wp x Lean.Order.bot,
+    ExpectationWP.toWPMonad_algebra_freeM (P := Coin)]
+
 /-- Over discrete answers, the lower-bound triple bounds the event's probability from below. -/
 example (h : ⦃ 2⁻¹ * 2⁻¹ ⦄ bothTrue ⦃ ind ⦄) : 2⁻¹ * 2⁻¹ ≤ ∫⁻ r, ind r ∂evalDist bothTrue :=
   Expectation.le_lintegral_evalDist_of_triple Measurable.of_discrete h
@@ -149,6 +181,72 @@ example [∀ a, DiscreteMeasurableSpace (P.B a)] :
   ExpectationWP.toWPMonad_algebra_freeM
 
 end Lower
+
+/-! ## A lawful semantics without a chosen interface
+
+The postcondition is an indicator. The false branch detects a mistaken indicator of the
+whole space. A missing result contributes zero even when the predicate is constant. -/
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : prEvent (pure True : m Prop) = 1 := by
+  simp only [wp_goal]
+  vcgen
+  simp [Lean.Order.rel_eq_le]
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : ¬ (1 ≤ prEvent (pure False : m Prop)) := by
+  rw [ExpectationWP.Lower.le_prEvent_iff_triple, Triple.iff, ExactWPMonad.wp_pure]
+  simp [Lean.Order.rel_eq_le]
+
+open scoped ExpectationWP.Lower in
+example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] : prEvent (pure False : m Prop) = 0 := by
+  simp only [wp_eval]
+  simp
+
+-- Every returned value would satisfy the event, yet the failed computation has mass zero.
+open scoped ExpectationWP.Lower in
+example : ¬ Triple (none : Option Prop) (1 : ℝ≥0∞) (Set.indicator {True} 1)
+    Lean.Order.bot := by
+  rw [← ExpectationWP.Lower.prEvent_eq_one_iff_triple, Option.prEvent_none]
+  exact zero_ne_one
+
+/-! ## Laws that need no measurable space
+
+The laws below are about `wp` alone, so they hold for postconditions that are not measurable in the
+space at hand, and for output types with no measurable space at all. -/
+
+section NoMeasurableSpace
+
+open scoped ExpectationWP.Lower
+
+variable {m : Type → Type} [Monad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+
+/- Additivity and scaling combine with no instance on `α`. A measurability premise on either law
+would leave a side goal here. -/
+example {α : Type} (mx : m α) (f g : α → ℝ≥0∞) :
+    wp mx (fun x => 2 * f x + g x) Lean.Order.bot =
+      2 * wp mx f Lean.Order.bot + wp mx g Lean.Order.bot := by
+  rw [ExpectationWP.Lower.wp_add, ExpectationWP.Lower.wp_const_mul]
+
+/- The output measure of a coin in the trivial measurable space cannot tell the outputs apart, and
+`(· = true)` is not measurable there. The bound still applies. -/
+example (mx : m Bool) :
+    wp mx (Set.indicator {true} 1) Lean.Order.bot ≤ 1 := by
+  let _ : MeasurableSpace Bool := ⊥
+  exact ExpectationWP.Lower.wp_le_const mx (.of_forall fun b => by cases b <;> simp)
+
+/- A failed computation has expectation zero for a nonzero constant, so `wp_const_of_lossless`
+needs its hypothesis. -/
+example : wp (none : Option Nat) (fun _ => (1 : ℝ≥0∞)) Lean.Order.bot = 0 := by
+  simp
+
+example (n : Nat) : wp (pure n : Id Nat) (fun _ => (3 : ℝ≥0∞)) Lean.Order.bot = 3 := by
+  simp
+
+end NoMeasurableSpace
 
 /-! ## The pointwise rules -/
 

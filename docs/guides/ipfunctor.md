@@ -781,6 +781,13 @@ larger than the largest of the environment's leaves and `L + b` (`Tm.FirstOrder.
 The bound holds at every round of an `iter`, whatever the count, because duplication does not grow
 a leaf.
 
+`CostD/TimedSim.lean` relates a ticked program over `P` to one over `Q`: `TimedSim l q q' R K n x t`
+says the target `t` calls the image of each call of the source `x` along the lens `l`, in the same
+order, with leaves related by `R`, and charges on every path at most `n` plus `K` times those of `x`.
+The relation is how a bound on one program transfers to its translation (`TimedSim.cost_le`, closed
+under bind by `TimedSim.bind`), and the erased programs, with their interpretations by a handler,
+agree (`TimedSim.freeRel_erase`, `TimedSim.liftM_erase`).
+
 `CostD/Uses.lean` collects the operations a term calls (`Tm.queries`) and the primitives it applies
 (`Tm.prims`). A term calls finitely many operations (`Tm.queries_finite`). The arguments of each
 constructor of D form a `Fintype` (`Tm.instFintypeArg`, in the same file), so the Boolean tests of
@@ -853,6 +860,85 @@ numbers of the input pair, as an addition of a product and a difference computed
 a `case` on a test for zero into `unit + unit`. In the same file a loop of Fibonacci steps meets the
 hypotheses with unary counters. Exponentiation with a unary exponent runs in polynomial time and
 meets the other hypotheses, but fails the price hypothesis at the lengths of its arguments.
+
+`CostD/TimeAdm.lean` ports time admissibility from CatCrypt-core. A Kleisli arrow between the data
+of two first-order arities is admissible at time `n` (`TimeAdm π q allows n f`) when a term of the
+first-order fragment in a context of one variable realizes it (`TimeRealizer`): its evaluation
+costs at most the constant `n` at every input, over the answers `allows` admits, and its
+denotation, read back as data, is the arrow. `SizedTimeAdm` also bounds the number of nodes of the
+term (`Term.nodeCount`). CatCrypt-core's realizer is a closed term of function type; the closure
+`λx. body` of a realizer here costs one step more when applied
+(`TimeRealizer.costUnder_applyLam_le`). The graded laws hold with a bound `k` on the step price:
+`pure` at time `0` and size `1`, Kleisli composition at `n + k + m` and size `s + t + 1`, and the
+coproduct at `max n m + k` and size `s + t + 4`. Time adds under sequencing and takes the maximum
+under branching, while size adds under both. The module docstring lists the differences from
+CatCrypt-core: prices and call charges are parameters, the cost is taken over allowed answers, the
+meaning is the denotation before a handler runs it, and a literal counts as one node.
+[`TimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/TimeAdm.lean) shows that the step in the grade
+of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
+realizers at the times `k` with no single time for all of them.
+
+`CostD/TimeAdmGrading.lean` states these laws as
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean) of the category `DKleisli B E`,
+whose arrows are the Kleisli arrows between the data of first-order arities. `timeAdmGrading` has
+unit `0` and overhead `k`. `sizedTimeAdmGrading` grades by pairs of a time and a number of nodes,
+with unit `(0, 1)` and overhead `(k, 1)`. The node counts of a coproduct add, so the coproduct laws
+are lemmas beside the gradings. Forgetting the number of nodes (`forgetSize`) is a change of cost
+model that is both lax and oplax.
+
+`CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade is
+a size-relative grade (`Complexity.SizeGrade ℕ`, from CatCrypt-core): a time and a size, both
+monotone functions `ℕ → ℕ`. A realizer at the grade `g` (`GradedRealizer sz π q allows g f`) costs at most
+`g.time (sz a x)` at an input `x`, and each result of `f x` along the allowed answers has size at
+most `g.size (sz a x)`. The sizing `sz` of first-order data is a parameter, since a ground type has
+no length until an encoding is chosen. The grades form an additive monoid that is not commutative,
+with a diagrammatic sum: `g₁ + g₂` runs `g₁` first, so
+`(g₁ + g₂).time n = g₁.time n + g₂.time (g₁.size n)` and `(g₁ + g₂).size n = g₂.size (g₁.size n)`.
+The unit `0` has time `0` and size the identity.
+
+The laws of `GradedRealizer` hold with a bound `k` on the step price. `pure` is at `0`, and Kleisli
+composition at `g₁ + step k + g₂`. The coproduct is at `SizeGrade.case k g₁ g₂`, the larger time
+plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
+(`IsSumSize`). With free steps the composite is at `g₁ + g₂`, so the arrows admissible at each grade
+form a category graded by the monoid. A positive step price leaves the composite `g₁ + step k + g₂`
+without a unit (`SizeGrade.add_step_ne_zero`). A step commutes with every grade
+(`SizeGrade.add_step_comm`), so `gradedTimeAdmGrading sz` in `CostD/TimeAdmGrading.lean` is a cost
+grading by `SizeGrade ℕ` with unit `0` and overhead `step k`; its coproduct law is the lemma
+`gradedTimeAdmGrading_mapSum`.
+[`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
+The composite costs exactly its grade, while composing the times at the size of the input, without
+the size of the first result, gives less than the cost at every non-empty word. The same file shows
+that the step in the grade of a coproduct is attained.
+
+In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
+between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
+`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at
+a constant time is therefore strict PPT once handled, under that theorem's hypotheses on the
+primitives the realizer applies and the operations it calls, when its cost is taken over answers
+that include those the handler can give (`TimeAdm.isPPTOn` takes the hypotheses at every primitive
+and operation). With the price and call hypotheses, a constant time bounds the length of what each
+primitive and call returns, so the result of such an arrow is its input or has length at most a
+constant. CatCrypt-core's polynomial-time families, which are not ported, choose one term for each
+value of a parameter. Each member that meets the hypotheses is strict PPT at its own constant time,
+so the family is non-uniform; it is uniform, one strict PPT machine that reads the parameter, when
+one term reads the parameter as its counter, the form of `isPPTOn_den_of_costUnder_le`. No theorem
+relates the families to `IsPPTOn`.
+[`CostDTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDTimeAdm.lean) certifies an arrow
+that applies a primitive and the composite that `TimeRealizer.bind` builds from it, and shows that
+the one loop `iter n (λ s. s) x` over its counter is strict PPT with unary counters.
+
+At a grade in the size of the input, `GradedRealizer.isPPTOn` (in the same frontier module) reads a
+realizer between ground codes the same way, with data sized by the length of its encoding
+(`encSize`) and the bound `g.time` at the length of the encoded input. When `g.time` is
+polynomially bounded, the handled arrow is strict PPT under the same hypotheses. The time of the
+grade grows with the input, so the price and call hypotheses do not bound the results by a
+constant. Composite grades of polynomial grades are polynomial
+(`SizeGrade.polynomiallyBounded_add_time`). One graded realizer is one term, so a family whose
+parameter is part of the input is uniform. A family with one term for each value of the
+parameter, as in CatCrypt-core, stays non-uniform at these grades.
+[`CostDGradedTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDGradedTimeAdm.lean) certifies
+doubling a word, whose results are twice as long as its inputs, and doubling twice at the grade of
+the law of sequencing.
 
 ## Binders that change parameter contexts
 

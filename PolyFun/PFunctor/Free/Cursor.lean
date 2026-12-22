@@ -26,6 +26,8 @@ the program and give the visited prefix no further meaning.
 * `PFunctor.FreeM.Cursor.Spine`: the answers of a cursor, indexed by the program and the
   residual.
 * `PFunctor.FreeM.Cursor`: a cursor, a residual together with its spine.
+* `PFunctor.FreeM.Cursor.pureEquiv`, `PFunctor.FreeM.Cursor.liftBindEquiv`: the cursors into a
+  leaf and into a node, as types.
 * `PFunctor.FreeM.Cursor.comp`: continue a cursor with a cursor into its residual.
 * `PFunctor.FreeM.Cursor.trace`, `PFunctor.FreeM.Cursor.length`: the events visited before the
   residual, and their number.
@@ -260,6 +262,47 @@ theorem forall_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
   | root => exact hroot
   | down answer tail => exact hdown answer ⟨residual, tail⟩
 
+/-- The cursors into a leaf: only the root. -/
+def pureEquiv (x : α) : Cursor (FreeM.pure (P := P) x) ≃ PUnit.{1} where
+  toFun _ := ⟨⟩
+  invFun _ := root _
+  left_inv := forall_pure_iff.2 rfl
+  right_inv _ := rfl
+
+/-- The cursors into a node: the root, or one answer and a cursor below it. -/
+def liftBindEquiv (a : P.A) (next : P.B a → FreeM P α) :
+    Cursor (FreeM.liftBind a next) ≃ Option (Σ answer, Cursor (next answer)) where
+  toFun
+    | ⟨_, .root _⟩ => none
+    | ⟨residual, .down answer tail⟩ => some ⟨answer, ⟨residual, tail⟩⟩
+  invFun
+    | none => root _
+    | some ⟨answer, tail⟩ => down answer tail
+  left_inv := forall_liftBind_iff.2 ⟨rfl, fun _ _ => rfl⟩
+  right_inv := by rintro (_ | ⟨answer, tail⟩) <;> rfl
+
+theorem liftBindEquiv_root (a : P.A) (next : P.B a → FreeM P α) :
+    liftBindEquiv a next (root _) = none :=
+  rfl
+
+theorem liftBindEquiv_down (a : P.A) (next : P.B a → FreeM P α) (answer : P.B a)
+    (tail : Cursor (next answer)) :
+    liftBindEquiv a next (down answer tail) = some ⟨answer, tail⟩ :=
+  rfl
+
+/-- Descending through a fixed answer is injective. -/
+theorem down_injective {a : P.A} {next : P.B a → FreeM P α} (answer : P.B a) :
+    Function.Injective (down (next := next) answer) := fun c d h => by
+  simpa using (liftBindEquiv a next).symm.injective (a₁ := some ⟨answer, c⟩)
+    (a₂ := some ⟨answer, d⟩) h
+
+/-- Cursors that descend through different answers are different. -/
+theorem down_ne_down {a : P.A} {next : P.B a → FreeM P α} {answer answer' : P.B a}
+    (h : answer ≠ answer') (c : Cursor (next answer)) (d : Cursor (next answer')) :
+    down (next := next) answer c ≠ down answer' d := fun heq =>
+  h (congrArg Sigma.fst (Option.some.inj ((liftBindEquiv a next).symm.injective
+    (a₁ := some ⟨answer, c⟩) (a₂ := some ⟨answer', d⟩) heq)))
+
 /-- Continue a cursor with another cursor rooted at its selected residual. -/
 def comp (cursor : Cursor program) (continuation : Cursor cursor.residual) :
     Cursor program :=
@@ -321,6 +364,17 @@ theorem length_comp (first : Cursor program) (second : Cursor first.residual) :
     (first.comp second).length = first.length + second.length :=
   Spine.length_comp first.spine second.spine
 
+/-- Only the root can be continued to the root. -/
+theorem eq_root_of_comp_eq_root {first : Cursor program}
+    {second : Cursor first.residual} (h : first.comp second = root program) :
+    first = root program := by
+  have hlen := congrArg length h
+  rw [length_comp, length_root] at hlen
+  obtain ⟨_, spine⟩ := first
+  cases spine with
+  | root => rfl
+  | down _ _ => exact absurd (Nat.eq_zero_of_add_eq_zero_right hlen) (Nat.succ_ne_zero _)
+
 /-- Erased events visited before the selected residual. -/
 def trace (cursor : Cursor program) : PFunctor.TraceList P :=
   cursor.spine.trace
@@ -376,6 +430,61 @@ theorem trace_plug (cursor : Cursor program) (path : Path cursor.residual) :
     Path.trace program (cursor.plug path) =
       cursor.trace * Path.trace cursor.residual path :=
   Spine.trace_plug cursor.spine path
+
+/-- In a fixed program the list of requests and answers determines the cursor, even when
+several branches have the same residual. -/
+theorem trace_injective : Function.Injective (trace (program := program)) := by
+  suffices ∀ c d : Cursor program, c.trace = d.trace → c = d from fun {c d} => this c d
+  induction program using FreeM.rec with
+  | pure => rw [forall_pure_iff, forall_pure_iff]; exact fun _ => rfl
+  | liftBind a next ih =>
+    rw [forall_liftBind_iff]
+    constructor
+    · rw [forall_liftBind_iff]
+      refine ⟨fun _ => rfl, fun b c h => ?_⟩
+      cases congrArg FreeMonoid.toList h
+    · intro b c
+      rw [forall_liftBind_iff]
+      constructor
+      · intro h
+        cases congrArg FreeMonoid.toList h
+      · intro b' d h
+        have head : (⟨a, b⟩ : P.Idx) = ⟨a, b'⟩ :=
+          (List.cons.inj (congrArg FreeMonoid.toList h)).1
+        have hb : b = b' := eq_of_heq (Sigma.mk.inj head).2
+        subst b'
+        rw [trace_down, trace_down] at h
+        exact congrArg (down b) (ih b c d (mul_left_cancel h))
+
+/-- A prefix of the event log picks out a cursor and the remaining path. -/
+theorem exists_of_trace_prefix (path : Path program) {log : List P.Idx}
+    (h : log <+: (Path.trace program path).toList) :
+    ∃ c : Cursor program, c.trace.toList = log ∧ ∃ tail, c.plug tail = path := by
+  induction program using FreeM.rec generalizing log with
+  | pure =>
+      have he : log = [] := List.prefix_nil.mp h
+      exact ⟨root _, he.symm, path, rfl⟩
+  | liftBind a next ih =>
+      obtain ⟨b, path⟩ := path
+      cases log with
+      | nil => exact ⟨root _, rfl, _, rfl⟩
+      | cons e l =>
+          obtain ⟨suffix, hs⟩ := h
+          obtain ⟨rfl, hl⟩ := List.cons.inj hs
+          obtain ⟨c, rfl, tail, rfl⟩ := ih b path (log := l) ⟨suffix, hl⟩
+          exact ⟨down b c, rfl, tail, rfl⟩
+
+/-- A path visits a cursor precisely when its trace begins with the cursor's trace. -/
+theorem exists_plug_iff (c : Cursor program) (path : Path program) :
+    (∃ tail, c.plug tail = path) ↔ c.trace.toList <+: (Path.trace program path).toList := by
+  constructor
+  · rintro ⟨tail, rfl⟩
+    rw [trace_plug]
+    exact ⟨_, rfl⟩
+  · intro h
+    obtain ⟨d, he, hd⟩ := exists_of_trace_prefix path h
+    have : d = c := trace_injective (congrArg FreeMonoid.ofList he)
+    exact this ▸ hd
 
 /-! ## Immediate edges and extension witnesses -/
 

@@ -69,6 +69,33 @@ example :
   change true && true = true
   rfl
 
+/-! ## Postconditions that agree at the possible outputs
+
+A run that flips a coin and discards it returns only `true`. Two postconditions that differ at
+`false` have the same fold for every spec, where a law that compares them at every value would not
+apply. The second example is the boundary: the agreement must cover every possible output. -/
+
+/-- Flip and return `true`. -/
+def flipDiscard : FreeM coinP Bool := do
+  let _ ← FreeM.lift (P := coinP) PUnit.unit
+  pure true
+
+theorem eq_true_of_mem_support_flipDiscard {out : Bool} (h : out ∈ support flipDiscard) :
+    out = true := by
+  simpa [flipDiscard] using h
+
+example {l : Type} (Φ : OpSpec coinP l) (yes no no' : l) :
+    wpFold Φ flipDiscard (fun out => if out then yes else no) =
+      wpFold Φ flipDiscard fun out => if out then yes else no' :=
+  wpFold_congr_of_forall_mem_support Φ fun out h => by
+    simp [eq_true_of_mem_support_flipDiscard h]
+
+/-- The demonic fold of `flipTwo` separates two postconditions that agree at `true`, because
+`flipTwo` can also return `false`. -/
+example : ¬ (wpFold (OpSpec.demonic coinP) flipTwo (fun _ => True) →
+    wpFold (OpSpec.demonic coinP) flipTwo fun out => out = true) := fun h =>
+  Bool.false_ne_true (h (fun _ _ => trivial) false false)
+
 /-! ## Comparing specs and their algebras -/
 
 /-- The demonic spec is below the deterministic one, which is below the angelic one, so their
@@ -157,6 +184,63 @@ example (Φ : OpSpec coinP Prop) (x : FreeM coinP Bool) (post : Bool → Prop) :
 example (Φ : OpSpec coinP Prop) (x : FreeM coinP Bool) (post : Bool → ULift.{2} Prop) :
     (wpFold Φ.ulift x post).down = wpFold Φ x fun a => (post a).down := by
   simp
+
+/-! ## Interpretations that are not folds
+
+`acceptAll` gives every program the weakest precondition `True`. It satisfies core's soundness
+laws and is not exact. For it the lower bound `wpFold_ofHandler_id_le_wp` is strict, and its
+weakest preconditions are the fold of no spec, so the classification needs exactness. -/
+
+section NotAFold
+
+open Std.WP
+
+/-- The predicate transformers that accept every program. -/
+@[instance_reducible]
+def acceptAllWP (α : Type) : WP (FreeM coinP α) α Prop EStack⟨⟩ :=
+  WP.ofApply (fun _ _ _ => True) fun _ _ _ _ _ _ _ => Lean.Order.PartialOrder.rel_refl
+
+theorem acceptAllWP_wp {α : Type} (x : FreeM coinP α) (post : α → Prop) (epost : EStack⟨⟩) :
+    (acceptAllWP α).wp x post epost = True :=
+  WP.ofApply_wp _ _ x post epost
+
+/-- The interpretation that accepts every program. -/
+@[instance_reducible]
+def acceptAll : WPMonad (FreeM coinP) Prop EStack⟨⟩ where
+  toLawfulMonad := inferInstance
+  toWP := acceptAllWP
+  pure_le_wp_pure a post epost := by
+    rw [acceptAllWP_wp, Lean.Order.rel_eq_le]
+    exact fun _ => trivial
+  bind_le_wp_bind x f post epost := by
+    simp only [acceptAllWP_wp]
+    exact Lean.Order.PartialOrder.rel_refl
+
+attribute [local instance] acceptAll
+
+/-- At a returned value whose postcondition fails, the fold of the interpretation's own spec is
+strictly below the interpretation. -/
+example :
+    wpFold (OpSpec.ofHandler (Handler.id coinP)) (pure true : FreeM coinP Bool) (fun _ => False) <
+      wp (pure true : FreeM coinP Bool) (fun _ => False) Lean.Order.bot :=
+  lt_of_le_not_ge (wpFold_ofHandler_id_le_wp _ _) fun h =>
+    h ((acceptAllWP_wp (pure true : FreeM coinP Bool) (fun _ => False) Lean.Order.bot).mpr trivial)
+
+/-- `acceptAll` is the fold of no spec. -/
+example : ¬ ∃ Φ : OpSpec coinP Prop,
+    ∀ {α : Type} (x : FreeM coinP α) (post : α → Prop) (epost : EStack⟨⟩),
+      wp x post epost = wpFold Φ x post := fun ⟨Φ, h⟩ =>
+  haveI := exactWPMonad_of_wp_eq_wpFold Φ h
+  (ExactWPMonad.wp_pure (m := FreeM coinP) true (fun _ => False) Lean.Order.bot).mp
+    ((acceptAllWP_wp (pure true : FreeM coinP Bool) (fun _ => False) Lean.Order.bot).mpr trivial)
+
+end NotAFold
+
+/-- The lower bound holds with the assertions in a universe of their own. -/
+example {P : PFunctor.{1, 2}} {l : Type 3} [CompleteLattice l] [Std.WP.WPMonad (FreeM P) l EStack⟨⟩]
+    {α : Type 2} (x : FreeM P α) (post : α → l) :
+    wpFold (OpSpec.ofHandler (Handler.id P)) x post ≤ Std.WP.wp x post Lean.Order.bot :=
+  wpFold_ofHandler_id_le_wp x post
 
 /-! ## Handler semantics -/
 

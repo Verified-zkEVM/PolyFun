@@ -40,11 +40,14 @@ through a stateful handler whose answers depend on its cache, under the expectat
 | `PolyFun/Control/Monad/Support/Structural.lean` | Branch rules for conditionals and option and sum eliminators, and exact support rules for mapping and applicative sequencing |
 | `PolyFun/Control/Monad/Support/Loops.lean` | Invariant rules for `forIn'`/`forIn`/`foldlM`/`forM` over lists and `PureForIn` containers, for `AllOutputs` (from core's `Spec.*` and `Spec.forM_list` under the demonic reading) and `SomeOutput` (angelic) |
 | `PolyFun/Control/Monad/Support/Charged.lean` | `MonadAttach.chargedFoldlM`: a `List.foldlM` that also accumulates a state-dependent charge per event; induction over its possible results (`chargedFoldlM_induction`) and the potential method (`chargedFoldlM_le`), with a matching lower bound and constant-charge count |
-| `PolyFun/PFunctor/Free/Support.lean` | `MonadAttach`/`ExactMonadAttach` for `FreeM P` with the inductive return predicate `FreeM.CanReturn` and a computable, axiom-free `attach`; structural equations as theorems, so neither the kernel nor the elaborator evaluates a program to compare memberships in its support; coherence with `Free/Path.lean` (`support_eq_range_output`) and with the powerset fold (`support_eq_liftM_univ`) |
+| `PolyFun/PFunctor/Free/Support.lean` | `MonadAttach`/`ExactMonadAttach` for `FreeM P` with the inductive return predicate `FreeM.CanReturn` and a computable, axiom-free `attach`; structural equations as theorems, so neither the kernel nor the elaborator evaluates a program to compare memberships in its support; coherence with `Free/Path.lean` (`support_eq_range_output`) and with the powerset fold (`support_eq_liftM_univ`); every path is a possible output of `withPath` (`support_withPath`) |
 | `PolyFun/ITree/Support.lean` | `ITree.CanReturn` (a finite run returns the value) with its equations for `pure`, silent steps, queries, `bind` and `diverge`; `ITree.attach` by corecursion; `MonadAttach` and `ExactMonadAttach` for `ITree F` |
-| `PolyFun/PFunctor/Free/WP.lean` | `OpSpec P l` per-operation specs; syntactic `FreeM.wpFold` (with `demonic`/`angelic`), which is CSLib's `FreeM.foldFreeM` (`wpFold_eq_foldFreeM`); comparison of specs (`wpFold_le_wpFold_of_le`); fusion along a map between carriers (`wpFold_fusion`, `apply_wpFold_le_wpFold`, `wpFold_le_apply_wpFold`); the product spec `OpSpec.prod` and its fold (`wpFold_prod`); laws of the fold from laws of one call, by fusion: constants (`wpFold_const`, `wpFold_const_le`, `wpFold_const_add`), additivity (`wpFold_add`, `le_wpFold_add`, `wpFold_add_le`) and homogeneity (`wpFold_smul`); folding after substitution (`OpSpec.pullback`, `wpFold_liftM`, `OpSpec.pullback_pullback`); `OpSpec.toMAlgOrdered` (`toMAlgOrdered_μ_bind_pure`); the carrier lifted along `ULift` (`OpSpec.ulift`, `wpFold_ulift`); coherence of the demonic/angelic folds with the support judgments; the answer relation of a sum that allows every answer of the right summand (`PFunctor.allowsLeft`, `FreeM.wpFold_demonicUnder_allowsLeft`, `FreeM.reachableUnder_allowsLeft`) |
-| `PolyFun/PFunctor/Free/WP/Upstream.lean` | `OpSpec.toWPMonad` (the syntactic fold as a core `WPMonad`, built with `WP.ofApply` as `OpSpec.toWP`, and the interpretation of `OpSpec.toMAlgOrdered` by `toWPMonad_toMAlgOrdered`) and its upper-bound reading `OpSpec.toUpperWPMonad` over the order duals, `FreeM.wpMonadOfHandler` (transport along `liftMHom`), all exact when their source is; `FreeM.exactWPMonad_iff_trans_eq_liftM`, the universal property: an interpretation is exact exactly when it is `liftM` of the transformers of its single calls; `wpFold_le_wp_liftM`, soundness of op-specs against any core `WPMonad`, and `wpFold_eq_wp_liftM` over an exact one; the spec of a handler under the interpretation of its target (`OpSpec.ofHandler`, monotone by `ofHandler_mono`), whose fold is exact (`wpFold_ofHandler_eq_wp_liftM`), and the exact theorem for runs through a handler into `StateT σ m` (`wp_run_liftM_eq_wpFold`); `allOutputs_liftM_of_wpFold` / `allOutputs_liftM_of_allOutputs` for the support of the interpreted program |
+| `PolyFun/PFunctor/Free/WP.lean` | `OpSpec P l` per-operation specs; syntactic `FreeM.wpFold` (with `demonic`/`angelic`), which is CSLib's `FreeM.foldFreeM` (`wpFold_eq_foldFreeM`); comparison of specs (`wpFold_le_wpFold_of_le`); comparison of postconditions at the possible outputs only (`wpFold_congr_of_forall_mem_support`, and `wpFold_mono_of_forall_mem_support` for a monotone spec); fusion along a map between carriers (`wpFold_fusion`, `apply_wpFold_le_wpFold`, `wpFold_le_apply_wpFold`); the product spec `OpSpec.prod` and its fold (`wpFold_prod`); laws of the fold from laws of one call, by fusion: constants (`wpFold_const`, `wpFold_const_le`, `wpFold_const_add`), additivity (`wpFold_add`, `le_wpFold_add`, `wpFold_add_le`) and homogeneity (`wpFold_smul`); folding after substitution (`OpSpec.pullback`, `wpFold_liftM`, `OpSpec.pullback_pullback`); `OpSpec.toMAlgOrdered` (`toMAlgOrdered_μ_bind_pure`); the carrier lifted along `ULift` (`OpSpec.ulift`, `wpFold_ulift`); coherence of the demonic/angelic folds with the support judgments; the answer relation of a sum that allows every answer of the right summand (`PFunctor.allowsLeft`, `FreeM.wpFold_demonicUnder_allowsLeft`, `FreeM.reachableUnder_allowsLeft`) |
+| `PolyFun/PFunctor/Free/WP/Selected.lean` | The game reading of a display, `Display.toOpSpec`: some configuration all of whose marked directions continue. Its fold holds exactly when a selected tree exists whose leaves satisfy the postcondition (`wpFold_toOpSpec_iff`, `wpFold_toOpSpec_iff_exists_forall_leaf`). A call holds exactly when the directions that continue contain a marked set (`toOpSpec_apply_iff`). `OpSpec.angelic`, `OpSpec.demonic` and their restricted forms are the displays with one mark and with every direction marked (`toOpSpec_single`, `toOpSpec_all`, `toOpSpec_ofMarks_subtype`, `toOpSpec_ofMarks_punit`) |
+| `PolyFun/PFunctor/Free/WP/Context.lean` | The fold through a one-hole context: `Context.wpFold`, the value at the root as a function of the value at the hole, for every spec. The fold of a plugged program is the reading of the context at the fold of the program at the hole (`wpFold_plug`), and the fold of a program splits at any cursor (`Cursor.Spine.wpFold_toContext`). The reading composes along appended contexts (`Context.wpFold_append`) and is monotone under a monotone spec (`Context.wpFold_mono`). `Context.withHole` is the context as a program with `none` at the hole (`Context.plug_eq_withHole_bind`, `Context.wpFold_eq_wpFold_withHole`) |
+| `PolyFun/PFunctor/Free/WP/Upstream.lean` | `OpSpec.toWPMonad` (the syntactic fold as a core `WPMonad`, built with `WP.ofApply` as `OpSpec.toWP`, and the interpretation of `OpSpec.toMAlgOrdered` by `toWPMonad_toMAlgOrdered`) and its upper-bound reading `OpSpec.toUpperWPMonad` over the order duals, `FreeM.wpMonadOfHandler` (transport along `liftMHom`), all exact when their source is; `FreeM.exactWPMonad_iff_trans_eq_liftM`, the universal property: an interpretation is exact exactly when it is `liftM` of the transformers of its single calls; the same classification by specs: the fold of an interpretation's own spec `OpSpec.ofHandler (Handler.id P)` is a lower bound for it (`FreeM.wpFold_ofHandler_id_le_wp`), with equality exactly when it is exact (`FreeM.exactWPMonad_iff_wp_eq_wpFold_ofHandler_id`), so the exact interpretations are the folds of specs, each of exactly one, which is monotone (`FreeM.exactWPMonad_iff_existsUnique_wpFold`, `OpSpec.eq_ofHandler_id_of_wp_eq_wpFold`, `OpSpec.monotone_of_wp_eq_wpFold`, `OpSpec.ofHandler_id_toWPMonad`); `wpFold_le_wp_liftM`, soundness of op-specs against any core `WPMonad`, and `wpFold_eq_wp_liftM` over an exact one; the spec of a handler under the interpretation of its target (`OpSpec.ofHandler`, monotone by `ofHandler_mono`), whose fold is a lower bound (`wpFold_ofHandler_le_wp_liftM`) and is exact over an exact target (`wpFold_ofHandler_eq_wp_liftM`), and the exact theorem for runs through a handler into `StateT σ m` (`wp_run_liftM_eq_wpFold`); `allOutputs_liftM_of_wpFold` / `allOutputs_liftM_of_allOutputs` for the support of the interpreted program |
 | `PolyFun/PFunctor/Free/WP/Charge.lean` | The `ℕ∞` charge fold (`OpSpec.charge` and `handlerCost` live in `Free/Cost/Value.lean`): budgets as charge bounds (`isRollBound_iff_wpFold_charge`), simulation overhead (`wpFold_charge_liftM_le`); ranked simulation triples over any roll budget or charge bound (`triple_liftM_of_isRollBound`, `triple_liftM_of_isChargeBound`, with `triple_liftM_ranked` and `triple_liftM_ranked_total` for natural-number budgets) and the invariant rule `triple_liftM_invariant` |
+| `PolyFun/PFunctor/Free/WP/Stopping.lean` | The fold at a stopping rule, for every spec: the fold of a program is the fold to the stopping point of the fold of what is left (`wpFold_takeUntil_residual`), and the fold over the paths splits at the cut (`wpFold_withPath_cut`). `wpFold_takeUntil_mono` compares two postconditions that are ordered at the cursors where the rule holds or the program has finished. `wpFold_forkUntil` and `wpFold_forkBy` are the folds of the two fork programs. `mem_support_takeUntil_iff` gives the cursors at which a run to a rule can end, and `some_mem_support_forkBy_iff` the possible outputs of `forkBy`. |
 | `PolyFun/PFunctor/Free/WP/Budget.lean` | Charge bounds for `vcgen`: the budget reading `budgetWPMonad` with `isChargeBound_iff_triple` and the call rule `Spec.lift_budget`; instrumented calls as state updates (`Handler.withCharge_eq_modify`) and the completed-path reading of their triples (`Handler.triple_liftM_id_withCharge_iff`) |
 | `PolyFun/PFunctor/Free/WP/StatefulFrame.lean` | Frame rules for `Handler.Stateful.sum`: `triple_sum_inl_frame` / `triple_sum_inr_frame` (a triple under one summand extends to the sum with a predicate on the other state component conjoined), the transport lemma `wp_run_frame_of_apply_map_eq`, and core `Std.WP.WP.Frames` laws `frames_sum_inl` / `frames_sum_inr` through the operators `frameFst` / `frameSnd` |
 | `PolyFun/PFunctor/Handler/Stateful/Relational.lean` | Relational lifts of two stateful handlers with different state types, up to a bad event of the left state, in any `MAlgRelOrdered m₁ m₂ Prop`. `Handler.Stateful.relWP_run_until_bad` needs the per-query judgment only from related states whose left state is not bad. It takes the obligation after the bad step as the hypothesis `afterBad`. `relWP_run_pure_unit_of_absorbing`, `relWP_pure_unit_run` and `relWP_run_run_of_bad` derive `afterBad` from left absorption in bad states and right mass from every state. `relWP_run` is the plain lift (`bad` false). `relWP_run_until_bad_of_isRollBound` is the budgeted form: its state relation depends on a roll budget, it covers programs within that budget (`FreeM.IsRollBound`), and it needs `afterBad` only for programs within budget. `relWP_run_until_bad` is its case with a budget that admits every request. The coupling reading is in `PolyFun/PFunctor/Handler/Stateful/Relational/Measure.lean` (see [probability](probability.md)) |
@@ -266,6 +269,19 @@ To transfer an existence claim in that direction, establish that the lift retain
 witness. For a free program the all-responses fold into `SetM` retains every output,
 by `PFunctor.FreeM.support_eq_liftM_univ`.
 
+## Transformer runs
+
+Import `PolyFun.Control.Do.Run`. When the program in a weakest precondition is
+`x.run s`, use `rw [StateT.wp_run_eq]` to expose the stateful program to `vcgen`.
+The postcondition still sees the final state. Use `ReaderT.wp_run_eq` for a
+read-only environment. The equations work with any interpretation of the run's type and
+need no monad structure on the base.
+
+`vcgen` has no rule for a run, because `x.run s` unfolds to the application `x s`, which it
+cannot index. When a run is one step of a larger program, prove a triple about the run with
+one of these equations and pass it to `vcgen`, as the
+[examples](../../PolyFunTest/Do/Transformers.lean) do.
+
 ## Coverage of the `do` fragment
 
 The table lists what `do`-notation elaborates to and where each construct has a rule. An entry
@@ -278,7 +294,7 @@ with no PolyFun proof.
 | `FreeM.lift a`, `FreeM.liftBind a r`, `(FreeM.lift a).bind r` | `Spec.lift`/`Spec.liftBind`/`Spec.bind` (`Free/Do.lean`). Under the expectation readings, `Spec.lift_lower`/`Spec.liftBind_lower` and `Spec.lift_upper`/`Spec.liftBind_upper` state the integral against the answer measure, and `vcgen` stops at it ([expectation readings](#expectation-readings-of-free-programs)) | `Free/Support.lean` (`allOutputs_lift`, `allOutputs_bind`, `allOutputs_liftBind`) | via `OpSpec.toWPMonad`; `Expectation.wp_lift`/`wp_liftBind` and `UpperExpectation.wp_lift`/`wp_liftBind` (`Free/Measure/WP.lean`) | — | `wpFold_lift` / `wpFold_bind` / `wpFold_liftBind` |
 | `<*`, `*>` | `Spec.seqLeft`/`Spec.seqRight` in `Do/Spec.lean` | `Support/Structural.lean` | `ExactWP.lean` (`wp_seqLeft`/`wp_seqRight`) | `Hom.lean` | `Free/WP.lean` |
 | `if`, `if h :` | `vcgen` splits | `Support/Structural.lean` | `Std.WP.wp_ite`/`wp_dite`, for every interpretation | `mmap_ite`/`mmap_dite` | `wpFold_ite`/`wpFold_dite` |
-| `match` on `Option`/`Sum` | `vcgen` splits | `*_option_elim`/`*_sum_elim` | `Std.WP.wp_option_elim`/`wp_sum_elim`, for every interpretation | `mmap_option_elim`/`mmap_sum_elim` | `wpFold_option_elim`/`wpFold_sum_elim` |
+| `match` on `Option`/`Sum`; `Option.elim`/`Sum.elim` | `vcgen` splits a `match`. For an eliminator, supply `Triple.option_elim`/`Triple.sum_elim` applied to the triples of the branches | `*_option_elim`/`*_sum_elim` | `Std.WP.wp_option_elim`/`wp_sum_elim`, for every interpretation | `mmap_option_elim`/`mmap_sum_elim` | `wpFold_option_elim`/`wpFold_sum_elim` |
 | `for` over `List`/`Array`/ranges/`Option`/`Vector`/`ByteArray` | free (`Spec.forIn'_list`, `forIn_pure` + `PureForIn`) | `Support/Loops.lean`; in `Id`, `Support/IdLoops.lean` | via the instance | `Hom/Loops.lean` | via `OpSpec.toWPMonad` (`Free/WP/Upstream.lean`) |
 | `forM`, `foldlM` | `Spec.foldlM_list` free, `Spec.forM_list` in `Do/Spec.lean` | `Support/Loops.lean` | via the instance | `Hom/Loops.lean` | — |
 | `mapM` | `Spec.mapM_list` in `Do/Spec.lean`, with an invariant over the elements consumed, the elements remaining and the outputs so far | — | — | `Hom/Loops.lean` | — |
@@ -297,6 +313,15 @@ transformers' constructors, lifts, and runners are listed under [Layers](#layers
 `Spec.tryCatch_MonadExcept` but, unlike its twin `Spec.throw_MonadExcept`, does not tag it.
 `Do/Spec.lean` registers it, and `PolyFunTest/Do/Except.lean` runs `vcgen` through a
 `try … catch` on `ExceptT String SetM`.
+
+`vcgen` splits a `match`, but it has no rule for `o.elim x f` or `s.elim f g` with an unknown
+scrutinee, even when every branch has a triple. Give it `hx.option_elim hf`, where `hx` is a triple
+for `x` and `hf a` is one for `f a`, or `Triple.sum_elim hf hg`. The precondition is the same
+eliminator on the preconditions of the branches. Pass the rule applied to the triples: unapplied, it
+can leave the precondition of a branch as an unassigned goal. In
+[the context example](../../PolyFunTest/Do/FreeM.lean), `none` runs the program at the hole and
+`some a` returns `a` immediately. The proof uses `FreeM.bind_eq_bind` to present the context's bind
+to the standard bind rule before invoking `vcgen`.
 
 ## Normalizing verification conditions
 
@@ -331,6 +356,15 @@ to a smaller carrier, so rewriting with the set terminates. Most are also `simp`
 lets a proof normalize the residue without the whole `simp` set.
 `PolyFunTest/Do/Normalization.lean` checks each group, and `PolyFunTest/Do/{Charge,FreeM}.lean`
 apply the set to what `vcgen` leaves.
+
+## Preparing goals and evaluating exact expectations
+
+For an event bound, use `simp only [wp_goal]` to produce a triple before calling `vcgen`.
+After generation, `simp only [wp_norm]` simplifies the assertion language.
+For an equality of expectations, `simp only [wp_eval]` evaluates both sides using the
+equations of an exact interpretation and ordinary control-flow equations.
+Import `PolyFun.Control.Do.Normalization` for these sets and
+`PolyFun.Control.Do.Expectation` for the [event rules](../../PolyFunTest/Do/Expectation.lean).
 
 ## Loops in `Id.run do` code
 
@@ -524,6 +558,15 @@ interpretations back along a monad morphism. None of them is a global instance. 
 `local` or `scoped` where it is intended, as `PolyFunTest/Do/{Algebra,Support,Angelic}.lean` do
 before running `vcgen` through each.
 
+### From a support goal to a weakest precondition
+
+For a goal `∀ a ∈ MonadAttach.support x, p a`, use
+`rw [MonadAttach.forall_support_iff_wp]`. This fixes the demonic reading on the base monad.
+Open `MonadAttach.DemonicWP` locally when `vcgen` needs to infer it again, for example
+when stepping a bind under `OptionT` or `StateT`. The scope reads a stack through core's
+lifts and its base monad demonically, in place of core's own interpretations of `Id`, `Option` and
+`Except ε`. The [support examples](../../PolyFunTest/Do/Support.lean) step both transformers.
+
 ### What the angelic reading does and does not say
 
 `wp x post` under `toWPAngelic` is may/existential reachability: some output of `x` satisfies
@@ -564,7 +607,20 @@ single calls. Such an interpretation is exact exactly when it is `liftM` of the 
 the calls `FreeM.lift a` (`FreeM.exactWPMonad_iff_trans_eq_liftM`). Under
 `OpSpec.toWPMonad Φ hΦ` the call at `a` applies `Φ a`, so the interpretation of a spec is `liftM`
 of the spec. Its definition is the fold `wpFold Φ`, which gives the same interpretation for values
-in every universe, including those where `liftM` does not apply. `ToCslib.Order.LeanOrder` gives
+in every universe, including those where `liftM` does not apply. Read through specs, any
+interpretation of these programs has a spec of its own, `OpSpec.ofHandler (Handler.id P)`, which
+specifies the call at `a` by the weakest precondition of `FreeM.lift a`. The fold of that spec is
+a lower bound for the interpretation (`FreeM.wpFold_ofHandler_id_le_wp`), and the two agree
+exactly when the interpretation is exact (`FreeM.exactWPMonad_iff_wp_eq_wpFold_ofHandler_id`).
+If the weakest preconditions of an interpretation are the fold of any spec, that spec is the
+interpretation's own (`OpSpec.eq_ofHandler_id_of_wp_eq_wpFold`), and it is monotone
+(`OpSpec.monotone_of_wp_eq_wpFold`). The exact interpretations at the empty exception stack are
+therefore the folds of specs, each the fold of exactly one
+(`FreeM.exactWPMonad_iff_existsUnique_wpFold`). In the other direction, a monotone spec with
+assertions in the universe of the answers is the spec of its own interpretation
+(`OpSpec.ofHandler_id_toWPMonad`). The statement is about weakest preconditions: two `WPMonad`
+structures with the same weakest preconditions can still differ in core's `wpTrans` field.
+`ToCslib.Order.LeanOrder` gives
 `αᵒᵈ` the reverse of core's order on `α`. On a Mathlib lattice this order agrees, at instance
 transparency, with the bridge of Mathlib's own dual order.
 
@@ -631,6 +687,18 @@ of its continuation under the answer measure `ν a`. Its algebra is `expectation
 its lifted algebra `expectationAlgebraULift ν` applies to values in any universe. See
 [probability](probability.md).
 
+## Event bounds through core
+
+Import `PolyFun.Control.Do.Expectation`. With a lawful measure semantics, use
+`rw [ExpectationWP.Lower.le_prEvent_iff_triple]` on a lower bound or
+`rw [ExpectationWP.Lower.prEvent_eq_one_iff_triple]` for certainty. The resulting triple is about
+the expectation of the indicator, so mass lost to failure counts against the event. Open
+`scoped ExpectationWP.Lower` when stepping programs in that reading.
+
+The laws of this reading (`wp_add`, `wp_const_mul`, `wp_finsetSum`, `wp_iSup`) hold for every
+postcondition, with no measurable space on the outputs. `wp_const` keeps the success mass of the
+program. Under a lossless semantics `wp_const_of_lossless` drops it.
+
 ## Expectation readings of free programs
 
 `PolyFun/PFunctor/Free/Measure/WP.lean` gives free programs two readings over `ℝ≥0∞`.
@@ -669,9 +737,14 @@ Under `PFunctor.AnswerMeasure`, the integral of a postcondition against the outp
 upper-bound triple bounds the integral (`UpperExpectation.lintegral_evalDist_le_of_triple`). Over
 discrete answers, the weakest precondition of a measurable postcondition is the integral
 (`Expectation.wp_eq_lintegral_evalDist`), and the expectation reading is the interpretation of the
-expectation algebra of the measure semantics (`ExpectationWP.toWPMonad_algebra_freeM`).
-`PolyFunTest/Do/Expectation.lean` checks the rules, pins the condition at which `vcgen` stops, and
-bounds an event's probability from above through the dual reading.
+expectation algebra of the measure semantics (`ExpectationWP.toWPMonad_algebra_freeM`). The mass
+of a measurable event is then the weakest precondition of its indicator
+(`Expectation.evalDist_apply_eq_wp`), and an event probability `prEvent x` is the weakest
+precondition of the indicator of `{True}` (`Expectation.prEvent_eq_wp`). After that rewrite, and
+after `Lean.Order.rel_eq_le` turns the bound into core's order, `vcgen` steps a lower bound on
+`prEvent` with the rules of the scope.
+`PolyFunTest/Do/Expectation.lean` checks the rules, pins the condition at which `vcgen` stops,
+computes and steps an event's probability, and bounds one from above through the dual reading.
 
 ### Expectations through stateful handlers
 
@@ -742,6 +815,38 @@ precondition. For `StateT S (Except ε)` the error predicate sees only the excep
 `ExceptT ε (StateM S)` it also sees the state where the exception was thrown, so the frame acts
 pointwise on the error predicate.
 
+## Sums over the cursors of a run
+
+`PolyFun/PFunctor/Free/Cursor/Sum.lean` reads a charge on cursors, a value for every position that
+a run may pass, by a specification. `FreeM.cursorSum Φ x c` is the charge at the root plus the
+reading by `Φ` of the sums below each answer. The value of a program is the sum of the charge
+that is the postcondition at the leaves (`cursorSum_leafCharge`), and a charge for each request
+is `headCharge`. The charge at the cursor where a run stops is at most the sum along the run
+(`wpFold_takeUntil_le_cursorSum`). For a monotone subadditive specification it is at most the
+charge at the root plus the sum of what each cursor expects one step ahead
+(`wpFold_takeUntil_le_add_cursorSum_ahead`): the union bound along a run.
+
+Two specifications of one program differ by a sum over cursors, in which the run up to the cursor
+is read by the first and the rest by the second (`wpFold_add_cursorSum_stepThen`); if the two
+readings of the request at each cursor differ by at most `ε cursor`, the values differ by at most
+the sum of `ε` (`wpFold_le_wpFold_add_cursorSum`). `cursorSumUntil` makes the same comparison for
+two specifications that read a state, up to a rule on cursors and states. `OpSpec.statePullback`
+(`Free/WP/StatePullback.lean`) reads a stateful handler as such a specification: folding it over
+a program is folding the original specification over the handled run (`wpFold_run_liftM`). The
+readings under answer measures are in the [probability guide](probability.md).
+
+Two specifications that agree off a set `charged` of operations differ only at its calls
+(`Free/Cursor/Calls.lean`). `wpFoldCut Φ₀ Ψ Φ₁ charged k x post` reads the run of `x` up to call
+`k` of `charged` by `Φ₀`, that call by `Ψ` and the rest by `Φ₁`; it is a fold over the program cut
+before the call (`cutAt`, with `cutAt_bind_id`). Reading the call by `Φ₁` reads the first `k`
+calls by `Φ₀`, and reading it by `Φ₀` reads the first `k + 1`, so the cuts interpolate between the
+two specifications and no counter in a state is needed. For a program with at most `q` calls of
+`charged`, the two readings differ by a sum over `k < q` of the two readings of call `k`
+(`wpFold_add_sum_wpFoldCut`). The calls of `charged` are counted in a trace
+(`TraceList.occurrencesOf`), along a path (`Path.charge`), as a bound on every run
+(`IsChargeBound`, and the subtractive `IsRollBound` that these sums take) and exactly
+(`CallsExactly`); `Free/Cursor/Counts.lean` proves the equations between these counts.
+
 ## Charges and budgets
 
 The cost API itself (charges, budgets, worst-case costs, and their transport through lenses and
@@ -770,6 +875,15 @@ Handlers transport specifications. `OpSpec.pullback handler Φ` specifies a call
 the original (`wpFold_liftM`, functorial by `OpSpec.pullback_pullback`). For charges this bounds
 simulation overhead: a simulated program costs at most the original with each call charged its
 handler's worst case (`wpFold_charge_liftM_le`, `handlerCost`).
+
+Cuts before a call move through sequences and handlers (`Free/Cursor/Subst.lean`). The cut of
+`y.bind f` falls in `y` or in `f`, with the calls of `y` taken off its index
+(`wpFoldCut_bind`). If a handler makes one charged call for each charged operation of its source
+and none for the others, call `k` of the handled program falls inside the handler's program for
+call `k` of the source. The cut of the handled program is then the cut of the source program
+under the pullbacks of the three specifications, with the call at the cut read by the cut of its
+handler (`OpSpec.pullbackCut`, `wpFoldCut_liftM`; with a state, `OpSpec.statePullbackCut` and
+`wpFoldCut_run_liftM`). `cutAt_liftM` and `cutAt_run_liftM` say the same of the program cut.
 
 There are two ways to state such a bound as a core triple.
 

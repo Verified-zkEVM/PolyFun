@@ -312,8 +312,8 @@ on the support `support x`. Conversely, a bound on `x >>= f` bounds `f a` at eac
 `x.MayCall a` says a call at `a` occurs in the tree, and the calls that occur form the least such
 `S` (`callsIn_iff_forall_mayCall`, `callsIn_setOf_mayCall`).
 
-**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`; `cost_mono` is tagged
-`@[gcongr]`.
+**Monotonicity.** `IsChargeBound.mono`, `.mono_charge` and `.mono_spent`, and the same three for
+`IsChargeBoundUnder` along allowed answers; `cost_mono` is tagged `@[gcongr]`.
 
 **Changing the cost type.**
 
@@ -497,13 +497,12 @@ through a costed handler, and a finishing program, and the handler and the finis
 use what the setup returned. Its bound is affine in the source budget,
 `setupCost + E B + finishCost` (`CostedReduction.run_isChargeBound`).
 
-For a persistent state, use `Stateful.runReduction_isChargeBound`. The setup result selects
-the handler and its initial state. The final program receives both the client output and the
-last state. Each call has to fit its exchanged charge from every state, and the final budget
-has to cover every result and state. For example, a client with time bound `T` and query
-bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
-computations at most `t` each and two extra steps. The two bounds combine by
-`FreeM.isChargeBound_prod_iff`.
+Charge bounds grade the Kleisli category of `FreeM P`, in the sense of
+[cost gradings](../../PolyFun/Complexity/CostGrading/Basic.lean): an arrow has grade `B` when
+each of its programs is within `B`, at unit and overhead `0` (`FreeM.chargeGrading`, in
+`PolyFun/PFunctor/Handler/CostGrading.lean`). A costed handler is then a change of cost model
+along substitution (`Costed.gradingHom`), with `Handler.substFunctor` as the functor and the
+exchange as the map of grades. The exchange is additive, so the change of model is lax and oplax.
 
 Charges with values in `ι → ω` count one resource per index
 (`PolyFun/PFunctor/Handler/Demand.lean`). Worst-case vector costs are computed componentwise
@@ -519,7 +518,10 @@ handler whose call at `a` uses at most `∑ i, c a i • d i` is certified by it
 (`PolyFun/PFunctor/Handler/CostedOn.lean`): each implementation stays within its exchanged
 price along `allowsQ`, and every result it can return along `allowsQ` is allowed by `allowsP`. It
 has `transfer` and `comp`, and with the demand exchange it gives
-`Handler.isChargeBoundUnder_liftM_demand`.
+`Handler.isChargeBoundUnder_liftM_demand`. With unit domination at both layers, that certificate
+also bounds the calls of the program with each answer followed by a call `tick`, which is what the
+machine of `PolyRun.substitute` runs: at most `∑ j, vecMul u d j + ∑ i, u i`
+(`Handler.isChargeBoundUnder_liftM_thenTick`, in `PolyFun/Realizability/Substitute/Counted.lean`).
 
 Stateful packages have certificates in a single cost type
 (`PolyFun/PFunctor/Handler/Stateful/Charge.lean`): `Stateful.WithinCharge` bounds each call from
@@ -527,6 +529,14 @@ every state. A stateless certificate lifts to it
 (`Handler.WithinCharge.lift`), a change of cost type pushes it forward
 (`Stateful.WithinCharge.map`), and certificates compose along `Stateful.link`
 (`Stateful.WithinCharge.link`).
+
+For a persistent state, use `Stateful.runReduction_isChargeBound`. The setup result selects
+the handler and its initial state. The final program receives both the client output and the
+last state. Each call has to fit its exchanged charge from every state, and the final budget
+has to cover every result and state. For example, a client with time bound `T` and query
+bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
+computations at most `t` each and two extra steps. The two bounds combine by
+`FreeM.isChargeBound_prod_iff`.
 
 ## Measured and budgeted programs
 
