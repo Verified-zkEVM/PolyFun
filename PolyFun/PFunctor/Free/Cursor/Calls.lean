@@ -37,6 +37,8 @@ them.
 
 ## Main statements
 
+* `PFunctor.FreeM.Cursor.mem_support_takeUntil_atCallOf`: a run to call `n` can stop at every cursor
+  that stands at such a call.
 * `PFunctor.FreeM.wpFoldCut_liftBind_zero`, `PFunctor.FreeM.wpFoldCut_liftBind_succ`,
   `PFunctor.FreeM.wpFoldCut_liftBind_of_not`: the value of a cut, one request at a time.
 * `PFunctor.FreeM.cutAt_liftBind_zero`, `PFunctor.FreeM.cutAt_liftBind_succ`,
@@ -79,6 +81,13 @@ variable (charged : P.A → Prop) [DecidablePred charged]
 @[simp]
 theorem occurrencesOf_one : occurrencesOf charged (1 : TraceList P) = 0 :=
   rfl
+
+/-- Counts add under concatenation of traces. -/
+@[simp]
+theorem occurrencesOf_mul (first second : TraceList P) :
+    occurrencesOf charged (first * second) =
+      occurrencesOf charged first + occurrencesOf charged second := by
+  simp only [occurrencesOf, FreeMonoid.toList_mul, List.countP_append]
 
 /-- Counting after prepending an event tests only its operation. -/
 theorem occurrencesOf_of_mul (event : P.Idx) (tail : TraceList P) :
@@ -169,6 +178,26 @@ theorem occurrencesOf_trace_down_of_not {a : P.A} (h : ¬ charged a) {next : P.B
     TraceList.occurrencesOf charged (Cursor.down answer cursor).trace =
       TraceList.occurrencesOf charged cursor.trace :=
   TraceList.occurrencesOf_cons_of_neg charged h answer cursor.trace
+
+/-- A run to call `n` of the operations in `charged` can stop at every cursor that stands at such
+a call: no earlier cursor on the way stands at call `n`. -/
+theorem mem_support_takeUntil_atCallOf {x : FreeM P α} {n : ℕ} {c : Cursor x}
+    (hc : atCallOf charged n c = true) :
+    c ∈ MonadAttach.support (takeUntil x (atCallOf charged n)) := by
+  refine mem_support_takeUntil_iff.2 ⟨Or.inl hc, ?_⟩
+  rintro ⟨r, s⟩ e rfl hd
+  simp only [atCallOf, Bool.and_eq_true, decide_eq_true_eq] at hc hd
+  obtain ⟨hhead, hd⟩ := hd
+  cases r with
+  | pure _ => cases hhead
+  | liftBind a next =>
+    have ha : charged a := of_decide_eq_true hhead
+    revert e
+    refine forall_liftBind_iff.2 ⟨fun _ => (comp_root _).symm, fun b e he => ?_⟩
+    have hlt := occurrencesOf_trace_down_of_pos charged ha b e
+    have hc := he.2
+    rw [trace_comp, TraceList.occurrencesOf_mul, hd, hlt] at hc
+    omega
 
 end Cursor
 

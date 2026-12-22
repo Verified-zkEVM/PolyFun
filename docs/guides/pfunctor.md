@@ -425,6 +425,26 @@ go back into a context of `derivative (derivative P)`.
 on closed terms. `Obj.unplugEquiv` is evaluated by `Obj.unplugEquiv_apply` and
 `Obj.unplugEquiv_symm_apply`.
 
+The plug lens is universal (`PolyFun/PFunctor/Derivative/Universal.lean`). A cartesian lens
+`l : Q * y ⇆ P` sends one direction of `P` at each position to the direction of `y`, and that
+direction is a hole: `Lens.factorOf l hl : Q ⇆ derivative P` is cartesian, and
+`Lens.plugOf P g` applies `g` and then plugs. The two are inverse
+(`Lens.cartesianDerivativeEquiv`), so the derivative is the interface with one hole up to a unique
+cartesian lens.
+
+A finite interface is counted by the polynomial `∑ a, X ^ |P.B a|` in `ℕ[X]`
+(`PFunctor.count`, in `PolyFun/PFunctor/Derivative/Count.lean`). Counting turns marks into
+Mathlib's operations on polynomials: the derivative is counted by `Polynomial.derivative`
+(`count_derivative`), `k` ordered marks by the `k`-th iterated derivative
+(`count_unmarked_embeddingsOfCard`), and a set of `k` marks by the Hasse derivative
+`Polynomial.hasseDeriv k` (`count_unmarked_subsetsOfCard`). When the directions have sorts in
+`σ`, `partialDerivative P sort i` marks one direction of sort `i`, the derivative is the sum of
+the partial derivatives (`derivativeEquivSigma`), and the count in `MvPolynomial σ ℕ`
+(`mvCount`) turns the partial derivative into `MvPolynomial.pderiv i` (`pderiv_mvCount`). For a
+sum of two interfaces sorted by summand, the partial derivative in the first summand is the
+derivative of the first interface (`partialDerivativeSumInlEquiv`): a hole at a request of one
+of them.
+
 ### Contexts of free programs
 
 `PolyFun/PFunctor/Free/Context.lean` applies the derivative to free programs. A
@@ -462,6 +482,17 @@ returns `none` at the hole, and plugging is sequencing after it
 the hole, and its slope is the mass of the answers taken. See the
 [program logic guide](program-logic.md) and the [probability guide](probability.md).
 
+### Contexts of possibly infinite trees
+
+`PolyFun/PFunctor/M/Context.lean` applies the derivative to `M P`. An `M.Context P` is a list of
+elements of `(derivative P).Obj (M P)`, from the root to the hole, and `M.Context.plug` puts a tree
+at the hole. A vertex of a tree is such a context: `M.Vertex.toContext` reads it, plugging the
+subtree at the vertex gives the tree back (`M.Vertex.plug_toContext`), and the context determines
+the vertex (`M.Vertex.toContext_injective`). Depth, concatenation and the split at a depth are
+`length`, append, `take` and `drop` of the context. A prefix of an orbit of a system is a context
+of its behaviour tree (`DynSystem.Prefix.toContext`, `DynSystem.Prefix.plug_toContext`, in
+`PolyFun/PFunctor/Dynamical/Context.lean`), so the prefixes of a concurrent execution are too.
+
 ### Marks on directions
 
 A display `S` over `P` marks directions. A displayed position `c : S.position a` is a
@@ -478,7 +509,8 @@ ordered marks therefore leave the second derivative (`Display.unmarkedTwoOrdered
 
 `Display.ofMarks config marked` is the display of a predicate on directions for each
 configuration, and `Display.ofPredicates` is an instance (`Display.ofPredicates_eq_ofMarks`).
-The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k` and `sample`. In
+The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k`, `embeddingsOfCard k`
+(`k a` marks in order on different directions) and `sample`. In
 `sample P` a configuration is a finite list of directions and each index is a mark, so a
 direction that occurs twice carries two marks. `Display.ContainsMarked S a G` says that the set
 `G` of directions at `a` contains every marked direction of some configuration. For `single` it
