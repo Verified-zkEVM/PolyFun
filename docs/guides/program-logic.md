@@ -294,7 +294,7 @@ with no PolyFun proof.
 | `FreeM.lift a`, `FreeM.liftBind a r`, `(FreeM.lift a).bind r` | `Spec.lift`/`Spec.liftBind`/`Spec.bind` (`Free/Do.lean`). Under the expectation readings, `Spec.lift_lower`/`Spec.liftBind_lower` and `Spec.lift_upper`/`Spec.liftBind_upper` state the integral against the answer measure, and `vcgen` stops at it ([expectation readings](#expectation-readings-of-free-programs)) | `Free/Support.lean` (`allOutputs_lift`, `allOutputs_bind`, `allOutputs_liftBind`) | via `OpSpec.toWPMonad`; `Expectation.wp_lift`/`wp_liftBind` and `UpperExpectation.wp_lift`/`wp_liftBind` (`Free/Measure/WP.lean`) | — | `wpFold_lift` / `wpFold_bind` / `wpFold_liftBind` |
 | `<*`, `*>` | `Spec.seqLeft`/`Spec.seqRight` in `Do/Spec.lean` | `Support/Structural.lean` | `ExactWP.lean` (`wp_seqLeft`/`wp_seqRight`) | `Hom.lean` | `Free/WP.lean` |
 | `if`, `if h :` | `vcgen` splits | `Support/Structural.lean` | `Std.WP.wp_ite`/`wp_dite`, for every interpretation | `mmap_ite`/`mmap_dite` | `wpFold_ite`/`wpFold_dite` |
-| `match` on `Option`/`Sum` | `vcgen` splits | `*_option_elim`/`*_sum_elim` | `Std.WP.wp_option_elim`/`wp_sum_elim`, for every interpretation | `mmap_option_elim`/`mmap_sum_elim` | `wpFold_option_elim`/`wpFold_sum_elim` |
+| `match` on `Option`/`Sum`; `Option.elim`/`Sum.elim` | `vcgen` splits a `match`. For an eliminator, supply `Triple.option_elim`/`Triple.sum_elim` applied to the triples of the branches | `*_option_elim`/`*_sum_elim` | `Std.WP.wp_option_elim`/`wp_sum_elim`, for every interpretation | `mmap_option_elim`/`mmap_sum_elim` | `wpFold_option_elim`/`wpFold_sum_elim` |
 | `for` over `List`/`Array`/ranges/`Option`/`Vector`/`ByteArray` | free (`Spec.forIn'_list`, `forIn_pure` + `PureForIn`) | `Support/Loops.lean`; in `Id`, `Support/IdLoops.lean` | via the instance | `Hom/Loops.lean` | via `OpSpec.toWPMonad` (`Free/WP/Upstream.lean`) |
 | `forM`, `foldlM` | `Spec.foldlM_list` free, `Spec.forM_list` in `Do/Spec.lean` | `Support/Loops.lean` | via the instance | `Hom/Loops.lean` | — |
 | `mapM` | `Spec.mapM_list` in `Do/Spec.lean`, with an invariant over the elements consumed, the elements remaining and the outputs so far | — | — | `Hom/Loops.lean` | — |
@@ -313,6 +313,15 @@ transformers' constructors, lifts, and runners are listed under [Layers](#layers
 `Spec.tryCatch_MonadExcept` but, unlike its twin `Spec.throw_MonadExcept`, does not tag it.
 `Do/Spec.lean` registers it, and `PolyFunTest/Do/Except.lean` runs `vcgen` through a
 `try … catch` on `ExceptT String SetM`.
+
+`vcgen` splits a `match`, but it has no rule for `o.elim x f` or `s.elim f g` with an unknown
+scrutinee, even when every branch has a triple. Give it `hx.option_elim hf`, where `hx` is a triple
+for `x` and `hf a` is one for `f a`, or `Triple.sum_elim hf hg`. The precondition is the same
+eliminator on the preconditions of the branches. Pass the rule applied to the triples: unapplied, it
+can leave the precondition of a branch as an unassigned goal. In
+[the context example](../../PolyFunTest/Do/FreeM.lean), `none` runs the program at the hole and
+`some a` returns `a` immediately. The proof uses `FreeM.bind_eq_bind` to present the context's bind
+to the standard bind rule before invoking `vcgen`.
 
 ## Normalizing verification conditions
 

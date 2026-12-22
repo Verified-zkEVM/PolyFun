@@ -112,8 +112,8 @@ The implementation and its cardinality theorem use only Mathlib.
   `upstream candidate` comment: the `@[spec]` rules of
   `PolyFun/Control/Do/Spec.lean` with the registration of
   `Spec.tryCatch_MonadExcept`, and the control-flow equations `Std.WP.wp_ite`,
-  `wp_dite`, `wp_option_elim`, and `wp_sum_elim` of
-  `PolyFun/Control/Monad/ExactWP.lean`. The order bridge
+  `wp_dite`, `wp_option_elim`, and `wp_sum_elim` with the triples `Triple.option_elim` and
+  `Triple.sum_elim` of `PolyFun/Control/Monad/ExactWP.lean`. The order bridge
   `ToCslib/Order/LeanOrder.lean`, with its transfer lemmas in the namespace
   `LeanOrder`, is a candidate for Mathlib.
 - **Measure staging:** the Mathlib lemmas that PolyFun's `Measure` companions need are staged
