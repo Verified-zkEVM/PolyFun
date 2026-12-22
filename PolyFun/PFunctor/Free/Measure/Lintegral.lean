@@ -55,6 +55,8 @@ the fold (`wpFold_lintegral_const_add`).
   answers, the fold is additive and homogeneous in the postcondition.
 * `PFunctor.FreeM.le_wpFold_lintegral_add`, `PFunctor.FreeM.wpFold_lintegral_const_mul'`: for all
   answer measures, the fold is superadditive and commutes with scaling by a finite constant.
+* `PFunctor.FreeM.wpFold_lintegral_indicator_of_notMem_support`: for all answer measures, a result
+  that is not a possible output has probability zero.
 * `PFunctor.OpSpec.lintegral_pullback`: pulling the integration spec back along a free handler
   integrates against the measure folds of the implementations when both answer spaces are
   discrete.
