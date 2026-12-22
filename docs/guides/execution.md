@@ -304,6 +304,7 @@ isolation, so speculative callers should fork over a read-only interface.
 A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
 read the whole prefix and the residual program. `FreeM.takeUntil program stop` runs the program to
 the first prefix at which the rule holds, or to its end, and returns that cursor.
+`mem_support_takeUntil_iff` says which cursors it can return.
 `Path.cut program stop path` is the same point on a complete path, with the rest of the path.
 The two agree: running to the end and cutting the path is running to the stopping point and then
 running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping
@@ -311,7 +312,8 @@ point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerun
 after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
 run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
 one operation, and `Cursor.atCallOf charged n` stops before call `n` of a set of operations
-([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). A rule decides from the prefix alone.
+([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). The first is the second for the set that
+holds only `target` (`Cursor.atCall_eq_atCallOf`). A rule decides from the prefix alone.
 `FreeM.runUntil` is a different operation: it runs a program through a handler that may decline
 a call, with the handler's state
 ([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in
