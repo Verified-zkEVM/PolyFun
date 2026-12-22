@@ -119,6 +119,25 @@ example (n : Nat) : ∀ a ∈ support ((do
   rw [MonadAttach.forall_support_iff_wp]
   vcgen
 
+/- A triple stated on the monad itself takes the scope's reading as well. Under core's, `none` and
+an error have to meet an exception postcondition, which is false here. The two `vcgen` proofs fail
+when the triple and the rule for `bind` disagree on the reading. -/
+open scoped MonadAttach.DemonicWP in
+example : ⦃ True ⦄ (none : Option Nat) ⦃ fun _ => False ⦄ :=
+  (toWPMonadDemonic_triple_iff (none : Option Nat) _ _ _).mpr fun _ _ h => by simp at h
+
+open scoped MonadAttach.DemonicWP in
+example (x : Option Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Option Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
+open scoped MonadAttach.DemonicWP in
+example (x : Except String Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Except String Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
 end
 
 -- A numeric interpretation and structural safety can describe the same computation.
