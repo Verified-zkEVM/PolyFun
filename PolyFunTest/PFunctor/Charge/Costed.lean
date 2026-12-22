@@ -23,6 +23,8 @@ Checks for `PolyFun.PFunctor.Handler.Costed` and `PolyFun.PFunctor.Handler.State
   at most the exchanged cost;
 * a reduction with one setup call and one finishing call has the affine bound `1 + 2 q + 1`;
 * stateful certificates compose along `link`;
+* a stateful reduction adds a setup and a final stage to the exchanged client budget, and the
+  invariant form applies to a package with no charge that holds from every state;
 * charge bounds grade the Kleisli category at unit and overhead `0`, an arrow with one query per
   input has grade `1` through an ordinary import, and the hash layer, as a change of cost model,
   doubles the grade.
@@ -214,6 +216,55 @@ example {P Q : PFunctor.{0, 0}} {σ α β : Type} {c : P.A → ℕ} {d : Q.A →
     discard_state _ _ _
   simp only [he] at hb
   exact hb
+
+/-! ## A stateful reduction along an invariant
+
+The package `bouncing` makes as many steps as its state says, so no charge bounds it from every
+state. From the states `0` and `1` it stays in them. The last check fails if
+`Stateful.runReduction_isChargeBoundUnder` asks for the step bound from every state, or if it
+gives the final stage no information about the last state. -/
+
+/-- Make `n` steps. -/
+def steps : ℕ → FreeM Step Unit
+  | 0 => pure ()
+  | n + 1 => FreeM.bind (FreeM.lift (P := Step) ()) fun _ => steps n
+
+theorem steps_isChargeBound_iff (n : ℕ) :
+    ∀ B s, (steps n).IsChargeBound (fun _ => (1 : ℕ)) B s ↔ s + n ≤ B := by
+  induction n with
+  | zero => exact fun _ _ => Iff.rfl
+  | succ n ih =>
+    intro B s
+    change s + 1 ≤ B ∧ (∀ _ : Bool, (steps n).IsChargeBound (fun _ => 1) B (s + 1)) ↔ _
+    simp only [ih, forall_const]
+    omega
+
+/-- From the state `n`, make `n` steps and move to `1 - n`. -/
+def bouncing : Stateful (FreeM Step) ℕ Compress where
+  toFun _ n := FreeM.map (fun _ => (true, 1 - n)) (steps n)
+
+/-- Control: no charge bounds `bouncing` from every state. -/
+example (c : Unit → ℕ) : ¬bouncing.WithinCharge (fun _ => (1 : ℕ)) c := fun h => by
+  have := (steps_isChargeBound_iff _ _ _).1 ((isChargeBound_map_iff _ _).1 (h () (c () + 1)))
+  omega
+
+/-- From a state at most `1`, a client with `q` calls and a final stage that makes as many steps
+as the last state says are within `q + 1` steps. -/
+example (x : FreeM Compress Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q) :
+    (FreeM.bind (bouncing.run x 0) fun r => steps r.2).IsChargeBound (fun _ => 1) (q + 1) := by
+  have h := Stateful.runReduction_isChargeBoundUnder (allowsE := fun _ _ => True)
+    (allowsM := fun _ _ => True) (inv := fun _ n => n ≤ 1) (post := fun _ => True)
+    (setup := (pure () : FreeM Step Unit)) (h := fun _ => bouncing) (d := fun _ => 1)
+    (finish := fun _ r => steps r.2) (fun _ => 0) (OrderAddMonoidHom.id ℕ) (A := 0) (F := 1)
+    ((isChargeBoundUnder_true_iff _).2 (isChargeBound_pure _)) (Nat.zero_le 1)
+    (fun _ _ n hn => (isChargeBoundUnder_true_iff _).2 <|
+      (isChargeBound_map_iff _ _).2 ((steps_isChargeBound_iff n _ _).2 (by simpa using hn)))
+    (fun _ _ n _ => (wpFold_map _ _ _ _).mpr
+      (wpFold_demonicUnder_of_forall _ (fun _ => ⟨trivial, Nat.sub_le 1 n⟩) _))
+    ((isChargeBoundUnder_true_iff _).2 hx) (wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
+    (fun _ r _ hr => (isChargeBoundUnder_true_iff _).2
+      ((steps_isChargeBound_iff r.2 _ _).2 (by simpa using hr)))
+  simpa using (isChargeBoundUnder_true_iff _).1 h
 
 /-! ## Charge bounds as a cost grading -/
 

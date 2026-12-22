@@ -352,8 +352,10 @@ they compose (`WithinCharge.comp`). In value form, a simulated program costs at 
 with each call charged the worst case of its implementation, `handlerCost` (`cost_liftM_le`).
 
 **Stateful handlers.** For handlers into `StateT σ (FreeM Q)`, a step bound that holds from every
-state gives the same transfer (`IsChargeBound.run_liftM`). When the step's target charge depends
-on the state, a potential pays for it: `Path.exists_run_liftM_amortized` bounds the target charge
+state gives the same transfer (`IsChargeBound.run_liftM`). If the bound holds only from the states
+of an invariant that every call keeps, or only along allowed answers, use
+`IsChargeBoundUnder.run_liftM`. `wpFold_demonicUnder_run_liftM` then gives the invariant at the
+final state. When the step's target charge depends on the state, a potential pays for it: `Path.exists_run_liftM_amortized` bounds the target charge
 of every completed path by the source charge plus the growth of the potential. A cache whose size
 is the potential makes at most as many target calls as it grows. A handler that may pause
 (`runUntil`, returning the pending call and its continuation) has a budget form
@@ -530,11 +532,13 @@ every state. A stateless certificate lifts to it
 (`Stateful.WithinCharge.map`), and certificates compose along `Stateful.link`
 (`Stateful.WithinCharge.link`).
 
-For a persistent state, use `Stateful.runReduction_isChargeBound`. The setup result selects
-the handler and its initial state. The final program receives both the client output and the
-last state. Each call has to fit its exchanged charge from every state, and the final budget
-has to cover every result and state. For example, a client with time bound `T` and query
-bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
+A reduction with a persistent state has the bound `Stateful.runReduction_isChargeBound`. The setup
+result selects the package and its initial state. The final program receives both the client output
+and the last state. Each call has to fit its exchanged charge from every state, and the final budget
+has to cover every result and state. `Stateful.runReduction_isChargeBoundUnder` asks for these
+bounds only along allowed answers, from the states of an invariant that the setup establishes, and
+at outputs that satisfy a postcondition of the client. For example, a client with time bound `T`
+and query bound `q` can use the exchange `(T, q) ↦ T + q * (t + t + 2)` when each query costs two
 computations at most `t` each and two extra steps. The two bounds combine by
 `FreeM.isChargeBound_prod_iff`.
 
