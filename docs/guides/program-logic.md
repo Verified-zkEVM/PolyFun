@@ -659,11 +659,14 @@ its lifted algebra `expectationAlgebraULift ν` applies to values in any univers
 ## Event bounds through core
 
 Import `PolyFun.Control.Do.Expectation`. With a lawful measure semantics, use
-`rw [ExpectationWP.Lower.le_event_iff]` on a lower bound or
-`rw [ExpectationWP.Lower.event_one_iff]` for certainty. The resulting triple uses
-the expectation of the indicator, even when failure loses mass. Open
+`rw [ExpectationWP.Lower.le_prEvent_iff_triple]` on a lower bound or
+`rw [ExpectationWP.Lower.prEvent_eq_one_iff_triple]` for certainty. The resulting triple is about
+the expectation of the indicator, so mass lost to failure counts against the event. Open
 `scoped ExpectationWP.Lower` when stepping programs in that reading.
-For an existing triple keep the interpretation in its statement.
+
+The laws of this reading (`wp_add`, `wp_const_mul`, `wp_finsetSum`, `wp_iSup`) hold for every
+postcondition, with no measurable space on the outputs. `wp_const` keeps the success mass of the
+program. Under a lossless semantics `wp_const_of_lossless` drops it.
 
 ## Expectation readings of free programs
 

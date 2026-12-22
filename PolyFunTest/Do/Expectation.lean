@@ -197,7 +197,7 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
 open scoped ExpectationWP.Lower in
 example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     [LawfulEvalDistSemantics m] : ¬ (1 ≤ prEvent (pure False : m Prop)) := by
-  rw [ExpectationWP.Lower.le_event_iff, Triple.iff, ExactWPMonad.wp_pure]
+  rw [ExpectationWP.Lower.le_prEvent_iff_triple, Triple.iff, ExactWPMonad.wp_pure]
   simp [Lean.Order.rel_eq_le]
 
 open scoped ExpectationWP.Lower in
@@ -210,8 +210,43 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
 open scoped ExpectationWP.Lower in
 example : ¬ Triple (none : Option Prop) (1 : ℝ≥0∞) (Set.indicator {True} 1)
     Lean.Order.bot := by
-  rw [← ExpectationWP.Lower.event_one_iff, Option.prEvent_none]
+  rw [← ExpectationWP.Lower.prEvent_eq_one_iff_triple, Option.prEvent_none]
   exact zero_ne_one
+
+/-! ## Laws that need no measurable space
+
+The laws below are about `wp` alone, so they hold for postconditions that are not measurable in the
+space at hand, and for output types with no measurable space at all. -/
+
+section NoMeasurableSpace
+
+open scoped ExpectationWP.Lower
+
+variable {m : Type → Type} [Monad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+
+/- Additivity and scaling combine with no instance on `α`. A measurability premise on either law
+would leave a side goal here. -/
+example {α : Type} (mx : m α) (f g : α → ℝ≥0∞) :
+    wp mx (fun x => 2 * f x + g x) Lean.Order.bot =
+      2 * wp mx f Lean.Order.bot + wp mx g Lean.Order.bot := by
+  rw [ExpectationWP.Lower.wp_add, ExpectationWP.Lower.wp_const_mul]
+
+/- The output measure of a coin in the trivial measurable space cannot tell the outputs apart, and
+`(· = true)` is not measurable there. The bound still applies. -/
+example (mx : m Bool) :
+    wp mx (Set.indicator {true} 1) Lean.Order.bot ≤ 1 := by
+  let _ : MeasurableSpace Bool := ⊥
+  exact ExpectationWP.Lower.wp_le_const mx (.of_forall fun b => by cases b <;> simp)
+
+/- A failed computation has expectation zero for a nonzero constant, so `wp_const_of_lossless`
+needs its hypothesis. -/
+example : wp (none : Option Nat) (fun _ => (1 : ℝ≥0∞)) Lean.Order.bot = 0 := by
+  simp
+
+example (n : Nat) : wp (pure n : Id Nat) (fun _ => (3 : ℝ≥0∞)) Lean.Order.bot = 3 := by
+  simp
+
+end NoMeasurableSpace
 
 /-! ## The pointwise rules -/
 
