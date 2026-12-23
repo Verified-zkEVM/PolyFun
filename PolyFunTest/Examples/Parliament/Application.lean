@@ -250,7 +250,7 @@ def names : IO Unit := do
   let .ok (_, run) := committeeReport.run {} | throw (IO.userError "names: scenario failed")
   let .ok (.done result, _) := execute (script run) | throw (IO.userError "names: runtime paused")
   let output := artifacts config.metadata result.journal
-  for phrase in ["moved by Ben Okoro", "referred to the Finance Committee"] do
+  for phrase in ["Ben Okoro moved “fund the library”", "referred to the Finance Committee"] do
     unless (output.markdown.splitOn phrase).length > 1 do
       throw (IO.userError s!"names: the minutes do not say '{phrase}'")
   for phrase in ["mover 1", "committee 7"] do
@@ -346,8 +346,9 @@ def chairInMinutes : IO Unit := do
   let .ok (_, run) := Edges.chairProTem.run {} | throw (IO.userError "chair: scenario failed")
   let .ok (.done result, _) := execute (script run) | throw (IO.userError "chair: runtime paused")
   let output := artifacts config.metadata result.journal
-  let phrases := ["Meeting opened by Ben Okoro in the absence of the presiding officer",
-    "Cleo Marsh took the chair", "Ada Lindqvist took the chair", "Dev Anand took the chair"]
+  let phrases := ["called to order at 00:00 by Ben Okoro, in the absence of the presiding officer",
+    "Cleo Marsh took the chair", "Ada Lindqvist took the chair", "Dev Anand took the chair",
+    "The meeting adjourned at 00:00."]
   for phrase in phrases do
     unless (output.markdown.splitOn phrase).length > 1 do
       throw (IO.userError s!"chair: the minutes do not say '{phrase}'")
@@ -356,7 +357,7 @@ def chairInMinutes : IO Unit := do
   let .ok (_, run) := basic.run {} | throw (IO.userError "chair: scenario failed")
   let .ok (.done result, _) := execute (script run) | throw (IO.userError "chair: runtime paused")
   let regular := (artifacts config.metadata result.journal).markdown
-  unless (regular.splitOn "Meeting opened, Ada Lindqvist presiding").length > 1 do
+  unless (regular.splitOn "called to order at 00:00, Ada Lindqvist presiding.").length > 1 do
     throw (IO.userError "chair: the minutes do not name the presiding officer")
   IO.println "chairInMinutes: ok"
 
@@ -370,18 +371,69 @@ def votesInMinutes : IO Unit := do
     let output := artifacts config.metadata result.journal
     pure (output.markdown, output.json)
   let (markdown, json) ← minutes Voting.voiceVote
-  unless (markdown.splitOn "Adopted by voice vote\\. Question").length > 1 &&
+  unless (markdown.splitOn "The motion was adopted by voice vote.").length > 1 &&
       (json.splitOn "\"method\":\"voice\"").length > 1 do
     throw (IO.userError "votes: the minutes do not record the voice vote")
   let (markdown, _) ← minutes Voting.countedVote
-  unless (markdown.splitOn
-      "Not adopted by counted vote \\(2 yes, 3 no\\)\\. Question").length > 1 do
+  unless (markdown.splitOn "The motion was lost by counted vote (2 yes, 3 no).").length > 1 do
     throw (IO.userError "votes: the minutes do not record the count")
   IO.println "votesInMinutes: ok"
+
+/-- The Markdown minutes are prose: a heading for each meeting, a paragraph for each recorded
+action, a line for a meeting that has not adjourned, and the unresolved business. -/
+def proseMinutes : IO Unit := do
+  let minutes (program : Scenario Unit) : IO String := do
+    let .ok (_, run) := program.run {} | throw (IO.userError "prose: scenario failed")
+    let .ok (.done result, _) := execute (script run)
+      | throw (IO.userError "prose: runtime paused")
+    pure (artifacts config.metadata result.journal).markdown
+  let quotes (name text : String) (phrases : List String) : IO Unit := do
+    for phrase in phrases do
+      unless (text.splitOn phrase).length > 1 do
+        throw (IO.userError s!"prose: the minutes of {name} do not say '{phrase}'")
+  let count (text phrase : String) : Nat := (text.splitOn phrase).length - 1
+  -- Three meetings give three headings, and only the last is unfinished.
+  let expiry ← minutes sessionExpiration
+  quotes "session expiry" expiry ["## Meeting 0, 2026-01-15\n\n", "## Meeting 1, 2026-02-15\n\n",
+    "## Meeting 2, 2026-03-15\n\nAt 00:00, a suspended question expired: Ben Okoro moved \
+      “fund the library” (question 0).\n\n", "## Unresolved business\n\nNone.\n"]
+  unless count expiry "The meeting adjourned at 00:00." == 2 &&
+      count expiry "The meeting had not adjourned when this draft was made." == 1 do
+    throw (IO.userError "prose: wrong closing lines")
+  -- An appeal has one paragraph, which states its result. A tie sustains the chair.
+  let reversed ← minutes appeal
+  quotes "appeal" reversed ["At 00:00, the chair ruled the motion out of order \
+    (ruling 3, germaneness). Reason: scripted ruling\n\n", "Dev Anand appealed from ruling 3 \
+    (question 4). The decision of the chair was reversed by counted vote (1 yes, 2 no).\n\n",
+    "moved “fund the museum” (question 0, as amended)."]
+  let tied ← minutes appealTie
+  quotes "appeal tie" tied ["The decision of the chair was sustained by counted vote \
+    (1 yes, 1 no).", "## Unresolved business\n\n- Ben Okoro moved “fund the library” \
+    (question 0).\n"]
+  unless count reversed "ruling 3" == 2 && count tied "ruling 3" == 2 do
+    throw (IO.userError "prose: the result of an appeal is stated twice")
+  -- A later day prints its date with the time, and supplied text stays escaped.
+  let later ← minutes postponement
+  quotes "postponement" later ["The question was postponed to 2026-01-16.\n\n",
+    "At 2026-01-16 00:00, the assembly took up again the question: Ben Okoro moved"]
+  let referred ← minutes committeeReport
+  quotes "committee report" referred ["# Assembly α \\& β\n\n",
+    "\n\nBudget \\*review\\*\\n\\# not a heading\n\nDraft minutes, not approved. \
+      Source: journal revision 39.\n\nClerk: A\\. Clerk\n\n",
+    "moved to refer to the Finance Committee (question 4).",
+    "moved to amend question 0: replace 1 word starting at 2 with museum (question 2)."]
+  let unescaped : Question wordDomain := { id := 5, maker := 1, motion := .main ["# *bold*"] }
+  unless movedText initial.directory unescaped ==
+      "Ben Okoro moved “\\# \\*bold\\*” (question 5)." do
+    throw (IO.userError "prose: supplied wording is not escaped")
+  IO.println "proseMinutes: ok"
 
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: proseMinutes: ok -/
+#guard_msgs in
+#eval proseMinutes
 /-- info: shorthand: 1063 of 1068 inputs written and read back -/
 #guard_msgs in
 #eval shorthand

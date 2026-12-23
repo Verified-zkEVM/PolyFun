@@ -49,20 +49,26 @@ def escapeMarkdown (text : String) : String :=
 /-- A date and a time of day as a document prints them. -/
 def instantText (instant : Instant) : String := s!"{instant.date.iso} {instant.clock}"
 
-/-- Describe a bounded edit using its word coordinates and replacement wording. -/
-def editText (edit : WordEdit) : String :=
-  s!"replace {edit.count} words starting at {edit.start} with " ++
-    (if edit.words.isEmpty then "no words" else String.intercalate " " edit.words)
+/-- Describe a bounded edit using its word coordinates and replacement wording. `supplied`
+prepares the replacement wording for the document that prints it. -/
+def editText (edit : WordEdit) (supplied : String → String := id) : String :=
+  s!"replace {edit.count} {if edit.count == 1 then "word" else "words"} " ++
+    s!"starting at {edit.start} with " ++
+    (if edit.words.isEmpty then "no words" else supplied (String.intercalate " " edit.words))
 
-/-- Describe procedural motions without exposing wire-format constructors in a document. -/
-def motionText (names : Directory) : Motion wordDomain → String
-  | .main words => String.intercalate " " words
-  | .primary target edit => s!"Amend question {target}: {editText edit}"
+/-- Describe procedural motions without exposing wire-format constructors in a document.
+`supplied` prepares the text that the assembly supplied, a wording or a name, for the document
+that prints it. The terminal prints such text as it is, and the Markdown minutes escape it. -/
+def motionText (names : Directory) (motion : Motion wordDomain)
+    (supplied : String → String := id) : String :=
+  match motion with
+  | .main words => supplied (String.intercalate " " words)
+  | .primary target edit => s!"Amend question {target}: {editText edit supplied}"
   | .secondary target (.wording edit) =>
-    s!"Amend the replacement wording in amendment {target}: {editText edit}"
+    s!"Amend the replacement wording in amendment {target}: {editText edit supplied}"
   | .secondary target (.narrow offset count) =>
     s!"Narrow the deletion in amendment {target}: offset {offset}, {count} words"
-  | .refer committee => s!"Refer to the {names.committeeName committee}"
+  | .refer committee => s!"Refer to the {supplied (names.committeeName committee)}"
   | .postpone date => s!"Postpone to {date.iso}"
   | .previousQuestion through => s!"Close debate through question {through}"
   | .table => "Lay the pending business on the table"
@@ -96,41 +102,82 @@ def phaseText : Phase → String
   | .recessed => "in recess"
   | .adjourned => "adjourned"
 
-/-- Describe why a whole question series was suspended. -/
-def dispositionText (names : Directory) : Disposition → String
+/-- Describe why a whole question series was suspended. `supplied` prepares a name for the
+document that prints it. -/
+def dispositionText (names : Directory) (disposition : Disposition)
+    (supplied : String → String := id) : String :=
+  match disposition with
   | .tabled => "laid on the table"
   | .postponed date => s!"postponed to {date.iso}"
-  | .referred committee => s!"referred to the {names.committeeName committee}"
+  | .referred committee => s!"referred to the {supplied (names.committeeName committee)}"
 
-/-- A deterministic textual description of each action; consent and missing seconds stay
-distinct. -/
-def actionText (names : Directory) : MinuteAction wordDomain → String
-  | .opened caller true => s!"Meeting opened, {names.memberName caller} presiding."
+/-- Lower the first letter, for a description that continues a sentence. -/
+def lowerFirst (text : String) : String :=
+  match text.toList with
+  | [] => ""
+  | first :: rest => String.ofList (first.toLower :: rest)
+
+/-- A motion as the minutes cite it: the mover, the wording or a description, and the number
+of the question. The seconder is not named. Text that the assembly supplied is escaped. -/
+def movedText (names : Directory) (question : Question wordDomain) : String :=
+  let maker := escapeMarkdown (names.memberName question.maker)
+  let amended := if question.version == 0 then "" else ", as amended"
+  let cited := s!"(question {question.id}{amended})."
+  match question.motion with
+  | .main words => s!"{maker} moved “{escapeMarkdown (String.intercalate " " words)}” {cited}"
+  | .appeal request => s!"{maker} appealed from ruling {request} {cited}"
+  | motion => s!"{maker} moved to {lowerFirst (motionText names motion escapeMarkdown)} {cited}"
+
+/-- How a decision was reached. Unanimous consent and a voice vote have no numbers. -/
+def basisText : DecisionMethod → String
+  | .consent => "by unanimous consent"
+  | .voice => "by voice vote"
+  | .counted tally => s!"by counted vote ({tally.yes} yes, {tally.no} no)"
+
+/-- The paragraph of the minutes for one recorded action, if it has one. `time` is the time of
+the action as the paragraph prints it. Text that the assembly supplied is escaped, so it cannot
+create Markdown structure. The result of an appeal has no paragraph of its own. The paragraph
+for the vote on the appeal states it. -/
+def actionText (names : Directory) (time : String) : MinuteAction wordDomain → Option String
+  | .opened caller true =>
+    some (s!"The meeting was called to order at {time}, " ++
+      s!"{escapeMarkdown (names.memberName caller)} presiding.")
   | .opened caller false =>
-    s!"Meeting opened by {names.memberName caller} in the absence of the presiding officer."
-  | .chairTaken member => s!"{names.memberName member} took the chair."
-  | .decided q adopted method =>
-    let result := if q.motion.kind == .appeal then
-        if adopted then "Ruling sustained" else "Ruling reversed"
-      else if adopted then "Adopted" else "Not adopted"
-    let basis := match method with
-      | .consent => "by unanimous consent"
-      | .voice => "by voice vote"
-      | .counted tally => s!"by counted vote ({tally.yes} yes, {tally.no} no)"
-    s!"{result} {basis}. {questionText names q}"
-  | .notSeconded q => s!"Not considered for lack of a second. {questionText names q}"
-  | .withdrawn q => s!"Withdrawn with assembly permission. {questionText names q}"
+    some (s!"The meeting was called to order at {time} by " ++
+      s!"{escapeMarkdown (names.memberName caller)}, in the absence of the presiding officer.")
+  | .chairTaken member =>
+    some s!"At {time}, {escapeMarkdown (names.memberName member)} took the chair."
+  | .decided question adopted method =>
+    let result := match question.motion, adopted with
+      | .appeal _, true => "The decision of the chair was sustained"
+      | .appeal _, false => "The decision of the chair was reversed"
+      | _, true => "The motion was adopted"
+      | _, false => "The motion was lost"
+    some s!"At {time}: {movedText names question} {result} {basisText method}."
+  | .notSeconded question =>
+    some (s!"At {time}: {movedText names question} " ++
+      "The motion was not seconded and was not considered.")
+  | .withdrawn question =>
+    some (s!"At {time}: {movedText names question} " ++
+      "The motion was withdrawn by permission of the assembly.")
   | .ruled id issue answer =>
-    s!"Ruling {id} ({issueText issue}): " ++
-      s!"{if answer.allowed then "allowed" else "denied"}. {answer.reason}"
-  | .appealResolved id sustained =>
-    s!"Appeal of ruling {id}: {if sustained then "sustained" else "reversed"}."
-  | .suspended q disposition =>
-    s!"Business suspended ({dispositionText names disposition}). {questionText names q}"
-  | .resumed q => s!"Business resumed. {questionText names q}"
-  | .expired q => s!"Suspended business expired. {questionText names q}"
-  | .recessed ends => s!"Recess until {instantText ends}."
-  | .adjourned => "Meeting adjourned."
+    let finding := match issue, answer.allowed with
+      | .pointOfOrder, true => "the point of order well taken"
+      | .pointOfOrder, false => "the point of order not well taken"
+      | _, true => "the motion in order"
+      | _, false => "the motion out of order"
+    some (s!"At {time}, the chair ruled {finding} (ruling {id}, {issueText issue}). " ++
+      s!"Reason: {escapeMarkdown answer.reason}")
+  | .appealResolved .. => none
+  | .suspended question disposition =>
+    some (s!"At {time}: {movedText names question} The question was " ++
+      s!"{dispositionText names disposition escapeMarkdown}.")
+  | .resumed question =>
+    some s!"At {time}, the assembly took up again the question: {movedText names question}"
+  | .expired question =>
+    some s!"At {time}, a suspended question expired: {movedText names question}"
+  | .recessed ends => some s!"At {time}, the meeting recessed until {instantText ends}."
+  | .adjourned => some s!"The meeting adjourned at {time}."
 
 /-- One line for a recorded breach: where it happened, the rule and its citation. -/
 def flagText (flag : Flag) : String :=
@@ -154,31 +201,37 @@ def notInForceText (rules : Rules) : String :=
   | [] => ""
   | off => " Not in force: " ++ ", ".intercalate (off.map (·.name)) ++ "."
 
-/-- Render a typed block; user-supplied text cannot create Markdown structure. -/
-def renderBlock (names : Directory) : Block → String
-  | .action entry =>
-    s!"- Meeting {entry.meeting}, session {entry.session}, {instantText entry.time} " ++
-      s!"[revision {entry.revision}, event {entry.eventIndex}]: " ++
-      escapeMarkdown (actionText names entry.action) ++ "\n"
-  | .unresolved question =>
-    "- Unresolved: " ++ escapeMarkdown (questionText names question) ++ "\n"
+/-- The minutes of one meeting: a heading with its number and date, a paragraph for each
+recorded action, and a closing line if the meeting had not adjourned. An action on a later date
+than the first prints its date with its time. -/
+def renderMeeting (names : Directory) : List (MinuteEntry wordDomain) → String
+  | [] => ""
+  | first :: rest =>
+    let entries := first :: rest
+    let time (entry : MinuteEntry wordDomain) : String :=
+      if entry.time.date == first.time.date then entry.time.clock else instantText entry.time
+    s!"## Meeting {first.meeting}, {first.time.date.iso}\n\n" ++
+      String.join (entries.filterMap fun entry =>
+        (actionText names (time entry) entry.action).map (· ++ "\n\n")) ++
+      (if entries.any (·.action matches .adjourned) then ""
+        else "The meeting had not adjourned when this draft was made.\n\n")
 
-/-- Render a draft with deterministic metadata and an explicit current-meeting status. -/
+/-- Render a draft as minutes: the organization, the kind of meeting, the status of the draft,
+then each meeting in order and the business that is unresolved. -/
 def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
     String :=
-  "# Draft—unapproved\n\n" ++ escapeMarkdown metadata.organization ++ "\n\n" ++
+  let names := journal.state.directory
+  let unresolved := Parliament.unresolved journal
+  "# " ++ escapeMarkdown metadata.organization ++ "\n\n" ++
     escapeMarkdown metadata.title ++ "\n\n" ++
+    s!"Draft minutes, not approved. Source: journal revision {journal.state.revision}.\n\n" ++
     (metadata.location.map (fun value => "Location: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
     (metadata.clerk.map (fun value => "Clerk: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
-    s!"Source revision: {journal.state.revision}\n\n" ++
-    s!"Current meeting {journal.state.calendar.meeting}: " ++
-    (if journal.state.phase == .adjourned then "adjourned" else "unfinished") ++ "\n\n" ++
-    "## Recorded actions\n\n" ++
-    String.join (journal.history.entries.map
-      (fun entry => renderBlock journal.state.directory (.action entry))) ++
-    "\n## Unresolved business\n\n" ++
-    String.join ((Parliament.unresolved journal).map
-      (fun q => renderBlock journal.state.directory (.unresolved q)))
+    String.join ((journal.history.entries.splitBy (·.meeting == ·.meeting)).map
+      (renderMeeting names)) ++
+    "## Unresolved business\n\n" ++
+    (if unresolved.isEmpty then "None.\n"
+      else String.join (unresolved.map fun question => s!"- {movedText names question}\n"))
 
 /-- Canonical structured minutes, including typed actions and separately unresolved wording. -/
 def renderJson {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
@@ -235,7 +288,10 @@ theorem artifacts_reconstruction {rules : Rules} (metadata : Metadata)
   subst state₂
   have entries := History.entries_determined history₁ history₂ inputs
   constructor
-  · simp only [renderMarkdown, entries, unresolved]
+  · unfold renderMarkdown
+    dsimp only
+    rw [entries]
+    rfl
   · simp only [renderJson, lower_preserves_actions, entries, unresolved]
 
 end Parliament.App

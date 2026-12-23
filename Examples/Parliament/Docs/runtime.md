@@ -42,11 +42,36 @@ This is the authored editorial specification, not an independent formalization o
 all RONR minutes rules.
 
 `DraftMinutes journal meeting` contains exactly the entries for that meeting.
-The executable's export contains the chronological entries for the complete journal,
-each labeled with meeting/session, date, time of day, revision, and event index.
+The executable's export contains the chronological entries for the complete journal.
 This retains earlier meetings when the assembly continues. Current unresolved
 questions are listed separately; the display does not invent their eventual outcome.
 Metadata is explicitly supplied and has no claim of independent authenticity.
+
+The two payloads serve different readers. The JSON minutes label each entry with its
+meeting, session, date, time of day, revision, and event index. A program can trace an
+entry to the input that produced it. The Markdown minutes are prose for people:
+
+```markdown
+## Meeting 0, 2026-01-15
+
+The meeting was called to order at 19:00, Ada Lindqvist presiding.
+
+At 19:12: Ben Okoro moved “fund the library” (question 0). The motion was adopted by
+counted vote (2 yes, 0 no).
+
+The meeting had not adjourned when this draft was made.
+
+## Unresolved business
+
+None.
+```
+
+`renderMeeting` writes a heading for each meeting and a paragraph for each entry, on one
+line. A paragraph names the mover, quotes a main motion in the wording that was voted on,
+and says how the vote was taken. An entry on a later date than the first of its meeting
+prints the date with the time. The result of an appeal is stated in the paragraph for the
+vote on it, and has no paragraph of its own. A meeting with no adjournment among its
+entries ends with a line that says so.
 
 `lower` preserves typed actions in presentation blocks. `Artifacts metadata journal`
 carries JSON and Markdown strings plus equalities to their canonical renderings.
@@ -56,11 +81,12 @@ initial state and command history gives the same entries and requested payloads.
 `verifyArtifacts` can certify observed strings after exact comparison. The CLI
 performs the corresponding checks on raw UTF-8 bytes, avoiding newline normalization.
 
-The Markdown renderer escapes supplied syntax and control characters. JSON retains
-the modeled word arrays exactly; readable wording joins those words with spaces.
-The theorem concerns the specified renderer, not an external Markdown viewer or a
-formally verified JSON-parser implementation. Codec round trips and escaping are
-covered by execution tests.
+The Markdown renderer escapes syntax and control characters in the text that the
+assembly supplied: names, wordings and reasons. It does not escape the text that it
+writes itself. JSON retains the modeled word arrays exactly; readable wording joins
+those words with spaces. The theorem concerns the specified renderer, not an external
+Markdown viewer or a formally verified JSON-parser implementation. Codec round trips and
+escaping are covered by execution tests.
 
 ## Application protocol and storage
 

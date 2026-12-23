@@ -119,7 +119,11 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert [e['time'] for e in minutes['entries']][-1] == '2026-01-15T19:12:00'
     assert not any(e['action']['kind'] == 'ruled' for e in minutes['entries'])
     md = (first_export / 'minutes.md').read_text()
-    assert '2026-01-15 19:12 [revision 16, event 0]' in md
+    assert '## Meeting 0, 2026-01-15\n\nThe meeting was called to order at 19:00, ' in md
+    assert ('At 19:12: Ben Okoro moved “fund the library” (question 0). '
+            'The motion was adopted by counted vote (2 yes, 0 no).\n') in md
+    assert 'The meeting had not adjourned when this draft was made.' in md
+    assert md.endswith('## Unresolved business\n\nNone.\n')
     assert 'α \\& β' in md and '\\*review\\*\\n\\# literal' in md
     run('verify', meeting / 'journal.json', first_export)
     recreated = root / 'recreated'
@@ -242,7 +246,8 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     result = run('new', '--config', config_path, '--dir', ruled, text=prefix + ruling + state + rest)
     assert 'Ruling (allow, deny, cancel)' in result.stdout
     assert len(journal(ruled)['inputs']) == 18
-    assert ('Ruling 1 \\(admissibility\\): allowed\\. Within the assembly purpose\\.'
+    assert ('At 19:04, the chair ruled the motion in order (ruling 1, admissibility). '
+            'Reason: Within the assembly purpose\\.\n'
             in (exported(ruled, 18) / 'minutes.md').read_text())
     run('verify', ruled / 'journal.json', exported(ruled, 18))
 
@@ -260,8 +265,8 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
             'present') in result.stdout
     assert len(journal(announced)['inputs']) == 21
     md = (exported(announced, 21) / 'minutes.md').read_text()
-    assert 'Adopted by counted vote \\(2 yes, 1 no\\)\\. Question 0' in md
-    assert 'Not adopted by voice vote\\. Question 2' in md
+    assert '(question 0). The motion was adopted by counted vote (2 yes, 1 no).' in md
+    assert '(question 2). The motion was lost by voice vote.' in md
     methods = [e['action']['method'] for e in
                json.loads((exported(announced, 21) / 'minutes.json').read_text())['entries']
                if e['action']['kind'] == 'decided']
@@ -334,8 +339,8 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
             '[presiding-officer, RONR 47:7]') in result.stdout
     assert journal(vacant)['inputs'][4]['command'] == {'preside': {'actor': 1, 'member': 2}}
     md = (exported(vacant, 6) / 'minutes.md').read_text()
-    assert 'Meeting opened by Ben Okoro in the absence of the presiding officer\\.' in md
-    assert 'Cleo Marsh took the chair\\.' in md
+    assert ' by Ben Okoro, in the absence of the presiding officer.\n' in md
+    assert ', Cleo Marsh took the chair.\n' in md
     run('verify', vacant / 'journal.json', exported(vacant, 6))
 
     # A command that is out of order is refused, and `!` records it as it happened.

@@ -29,8 +29,16 @@ yes ben
 result
 ```
 
-It records attendance, has the chair state a motion, and adopts “fund the library.” The [sample Markdown minutes](Fixtures/draft/minutes.md) show the
-result and name the mover. The meeting remains unfinished because quitting the application is not adjournment.
+It records attendance, has the chair state a motion, and adopts “fund the library.” The
+[sample Markdown minutes](Fixtures/draft/minutes.md) read as minutes:
+
+```markdown
+The meeting was called to order at 19:00, Ada Lindqvist presiding.
+
+At 19:12: Ben Okoro moved “fund the library” (question 0). The motion was adopted by counted vote (2 yes, 0 no).
+```
+
+The meeting remains unfinished because quitting the application is not adjournment.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
 can also be verified directly:
 

@@ -1,17 +1,17 @@
-# Draft—unapproved
-
-Example Assembly
+# Example Assembly
 
 Regular meeting
 
-Source revision: 16
+Draft minutes, not approved. Source: journal revision 16.
 
-Current meeting 0: unfinished
+## Meeting 0, 2026-01-15
 
-## Recorded actions
+The meeting was called to order at 19:00, Ada Lindqvist presiding.
 
-- Meeting 0, session 0, 2026-01-15 19:00 [revision 5, event 0]: Meeting opened, Ada Lindqvist presiding\.
-- Meeting 0, session 0, 2026-01-15 19:12 [revision 16, event 0]: Adopted by counted vote \(2 yes, 0 no\)\. Question 0, version 0, moved by Ben Okoro: fund the library
+At 19:12: Ben Okoro moved “fund the library” (question 0). The motion was adopted by counted vote (2 yes, 0 no).
+
+The meeting had not adjourned when this draft was made.
 
 ## Unresolved business
 
+None.
