@@ -79,9 +79,8 @@ def scenario (name : String) (program : Scenario Unit) : IO Unit := do
   let [output] := final.exports | throw (IO.userError s!"{name}: wrong publication count")
   unless output.markdown == expected.markdown && output.json == expected.json do
     throw (IO.userError s!"{name}: wrong publication payload")
-/-- All existing accepted meeting journals are exercised through the real application protocol. -/
-def allScenarios : IO Unit := do
-  for (name, program) in [
+/-- Every meeting journal of the regression tests, by name. -/
+def scenarios : List (String × Scenario Unit) := [
     ("basic", basic), ("amendment", amendment), ("missing second", missingSecond),
     ("implied admission", impliedAdmission), ("explicit ruling", explicitRuling),
     ("debate closure", debateClosure), ("consent objection", consentObjection),
@@ -100,9 +99,69 @@ def allScenarios : IO Unit := do
     ("small board", Relaxed.smallBoard), ("relaxed override", Relaxed.relaxedOverride),
     ("unlimited debate", Relaxed.unlimitedDebate), ("voice vote", Voting.voiceVote),
     ("counted vote", Voting.countedVote), ("two-thirds count", Voting.twoThirdsCount),
-    ("announced limits", Voting.announcedLimits)] do
+    ("announced limits", Voting.announcedLimits)]
+
+/-- All accepted meeting journals are exercised through the real application protocol. -/
+def allScenarios : IO Unit := do
+  for (name, program) in scenarios do
     scenario name program
   IO.println "allScenarios: ok"
+
+/-- The shorthand writes a line for a command, and reads the line back as the same command in
+the same state. The check runs over every input of every journal. Only a secondary amendment
+and a change of meeting have no line. -/
+def shorthand : IO Unit := do
+  let mut written := 0
+  let mut total := 0
+  for (name, program) in scenarios do
+    let .ok (_, run) := program.run {} | throw (IO.userError s!"{name}: scenario failed")
+    let mut state := initial
+    for input in run.inputs do
+      total := total + 1
+      match Shorthand.write state input.command with
+      | some line =>
+        written := written + 1
+        match Shorthand.read state line with
+        | .ok command =>
+          unless command == input.command do
+            throw (IO.userError s!"{name}: '{line}' is read as another command")
+        | .error error => throw (IO.userError s!"{name}: '{line}' is not read: {error}")
+      | none =>
+        unless input.command matches .nextMeeting .. | .propose _ (.secondary ..) do
+          throw (IO.userError s!"{name}: input {total} has no line")
+      let .ok (next, _) := step run.rules state input
+        | throw (IO.userError s!"{name}: replay rejected")
+      state := next
+  -- A word names a member when it is, or begins, a word of exactly one name.
+  let names := initial.directory
+  let reads (line : String) (expected : Command wordDomain) : Bool :=
+    match Shorthand.read initial line with
+    | .ok command => command == expected
+    | .error _ => false
+  let fails (line phrase : String) : Bool :=
+    match Shorthand.read initial line with
+    | .ok _ => false
+    | .error error => (error.splitOn phrase).length > 1
+  unless reads "floor Okoro" (.requestFloor 1) && reads "floor   cl" (.requestFloor 2) &&
+      reads "floor 3" (.requestFloor 3) && reads "refer ben finance" (.propose 1 (.refer 7)) &&
+      reads "move eli fund the library" (.propose 4 (.main ["fund", "the", "library"])) &&
+      reads "amend dev 0 2 1 museum" (.propose 3 (.primary 0 ⟨2, 1, ["museum"]⟩)) &&
+      reads "postpone ada 2026-02-01" (.propose 0 (.postpone ⟨2026, 2, 1⟩)) &&
+      reads "point cleo floor the speaker strays" (.pointOfOrder 2 "the speaker strays"
+        .releaseFloor) && reads "count 3 2" (.count 0 ⟨3, 2⟩) do
+    throw (IO.userError "shorthand: a line was read as the wrong command")
+  unless fails "floor zed" "no member is named 'zed'" && fails "floor" "Usage: floor MEMBER" &&
+      fails "rule yes fine" "no request awaits a ruling" && fails "appeal ben" "no ruling" &&
+      fails "postpone ada tomorrow" "expected a date" && fails "sing" "not a verb" &&
+      fails "" "empty line" && fails "count 3" "Usage: count YES NO" do
+    throw (IO.userError "shorthand: a line that cannot be read was read")
+  unless Shorthand.memberWord names 1 == "ben" && Shorthand.memberWord names 9 == "9" &&
+      Shorthand.committeeWord names 7 == "finance" do
+    throw (IO.userError "shorthand: a name was written wrongly")
+  unless Shorthand.verbs.all (fun verb => (Shorthand.help.splitOn s!"  {verb.name}").length > 1) &&
+      (Shorthand.verbs.map (·.name)).Nodup do
+    throw (IO.userError "shorthand: the help and the table differ")
+  IO.println s!"shorthand: {written} of {total} inputs written and read back"
 
 /-- Failed writes never acknowledge the candidate, even when a backend may have stored it. -/
 def failures : IO Unit := do
@@ -323,6 +382,9 @@ def votesInMinutes : IO Unit := do
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: shorthand: 1063 of 1068 inputs written and read back -/
+#guard_msgs in
+#eval shorthand
 /-- info: votesInMinutes: ok -/
 #guard_msgs in
 #eval votesInMinutes

@@ -235,11 +235,10 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     run('verify', meeting/'journal.json', exported(broken, 26))
 
     # The chair may still rule on a motion, and the ruling is in the minutes.
-    prefix, state, rest = text.partition(command('stateQuestion', actor=0) + '\n')
+    prefix, state, rest = text.partition('state\n')
     assert state and rest
     ruled = root / 'ruled'
-    ruling = ('judge\nallow\nWithin the assembly purpose.\n' +
-              command('continueAfterRuling', actor=0) + '\n')
+    ruling = 'judge\nallow\nWithin the assembly purpose.\nproceed\n'
     result = run('new', '--config', config_path, '--dir', ruled, text=prefix + ruling + state + rest)
     assert 'Ruling (allow, deny, cancel)' in result.stdout
     assert len(journal(ruled)['inputs']) == 18
@@ -268,6 +267,43 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
                if e['action']['kind'] == 'decided']
     assert methods == [{'counted': {'tally': {'yes': 2, 'no': 1}}}, 'voice']
     run('verify', announced / 'journal.json', exported(announced, 21))
+
+    # The shorthand names members by a word of their names, and reports what it cannot read.
+    # A line of the shorthand and the JSON form of its command enter the same journal.
+    spoken = root / 'spoken'
+    lines = ['time 2026-01-15T19:00', 'help', 'here ada', 'here BEN', 'here cl', 'here 3',
+             'here zed', 'here', 'floor ben extra', 'frobnicate', 'open', 'next', 'next',
+             'move ada pave the road', '!', 'second ben', 'state', 'put', 'count 9 9',
+             'count 3 1', 'quit']
+    result = run('new', '--config', config_path, '--dir', spoken, text='\n'.join(lines) + '\n')
+    assert '  move MEMBER WORDS: a main motion with this wording' in result.stdout
+    assert '  count YES NO: the chair announces a counted vote' in result.stdout
+    assert "Input error: no member is named 'zed'. Usage: here MEMBER" in result.stdout
+    assert 'Input error: this line takes one member. Usage: here MEMBER' in result.stdout
+    assert 'Input error: this line takes one member. Usage: floor MEMBER' in result.stdout
+    assert "Input error: 'frobnicate' is not a verb of the shorthand" in result.stdout
+    assert ('Recorded revision 8 out of order: chair-impartial [RONR 43:29], '
+            'floor-required [RONR 42:2].') in result.stdout
+    assert ('Rejected: not possible: the count has more votes than there are voting members '
+            'present') in result.stdout
+    entered = [i['command'] for i in journal(spoken)['inputs']]
+    assert entered[:4] == [{'attendance': {'actor': 0, 'member': m, 'present': True}}
+                           for m in range(4)]
+    assert entered[7] == {'propose': {'actor': 0,
+                                      'motion': {'main': {'text': ['pave', 'the', 'road']}}}}
+    assert entered[-1] == {'count': {'actor': 0, 'tally': {'yes': 3, 'no': 1}}}
+    assert len(entered) == 12
+    # Two members share a first name, so the first name alone names neither.
+    twins = copy.deepcopy(config)
+    twins['members'][1]['name'] = 'Ada Okoro'
+    twins_path = root / 'twins.json'
+    twins_path.write_text(json.dumps(twins, ensure_ascii=False))
+    result = run('new', '--config', twins_path, '--dir', root / 'twins',
+                 text='here ada\nhere okoro\nhere lindqvist\nquit\n')
+    assert ("Input error: 'ada' names more than one member: Ada Lindqvist, Ada Okoro"
+            in result.stdout)
+    assert [i['command']['attendance']['member']
+            for i in journal(root / 'twins')['inputs']] == [1, 0]
 
     # Cancelled/EOF judgment prompts never manufacture a ruling.
     cancelled = root / 'cancelled'

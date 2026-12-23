@@ -158,11 +158,38 @@ committee a number and a name:
 {"id":7,"name":"Finance Committee"}
 ```
 
-Commands refer to members and committees by number. The minutes print the names, and the
-JSON minutes include both lists.
+The journal refers to members and committees by number. The minutes print the names, and
+the JSON minutes include both lists.
 
-The terminal accepts each public command name and prompts for typed parameters.
-It also accepts a complete JSON command on one line. The encoding uses named
+A line of the terminal is read in one of three ways. The first is the shorthand, which
+`Shorthand.verbs` defines:
+
+```
+here ada
+move ben fund the library
+second cleo
+state
+put
+count 7 2
+```
+
+A line is a verb and its parameters, and it enters one command. A word names a member
+when it is a word of exactly one member's name, or begins one, in any case. A number
+names the member with that number. The chair is the actor of each line that names no
+actor. A line that begins with `as MEMBER` has that member act in the chair's place, for
+example `as ben here cleo` while the chair is absent. `help` prints one line for each
+verb. The help text and the reader are computed from the same table, so they cannot
+differ.
+
+`Shorthand.write` gives a line for a command. A test checks that each such line is read
+back as the same command, over every input of every regression journal. A secondary
+amendment and the start of a new meeting have no line, and are entered as JSON.
+
+The journal stores the command and not the line. A journal therefore does not depend on
+the shorthand, and it replays when a name or a verb changes.
+
+The second way is the name of a command alone, which prompts for each typed parameter.
+The third is a complete JSON command on one line. The encoding uses named
 constructor arguments, for example:
 
 ```json

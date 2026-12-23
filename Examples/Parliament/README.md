@@ -15,8 +15,21 @@ lake exe polyfun-parliament new --config Examples/Parliament/Fixtures/assembly.j
 lake exe polyfun-parliament verify demo-meeting/journal.json demo-meeting/exports/rev-16
 ```
 
-The supplied input records attendance, has the chair state a motion, and adopts
-“fund the library.” The [sample Markdown minutes](Fixtures/draft/minutes.md) show the
+The supplied input is written in the shorthand of the terminal, one line for each thing
+that happens:
+
+```
+here ben
+open
+move ben fund the library
+second cleo
+state
+put
+yes ben
+result
+```
+
+It records attendance, has the chair state a motion, and adopts “fund the library.” The [sample Markdown minutes](Fixtures/draft/minutes.md) show the
 result and name the mover. The meeting remains unfinished because quitting the application is not adjournment.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
 can also be verified directly:
@@ -35,8 +48,10 @@ lake exe polyfun-parliament resume meeting-data
 lake exe polyfun-parliament replay meeting-data/journal.json --out reconstructed
 ```
 
-Enter `help` for guided commands, `judge` to answer an outstanding request, `export`
-to publish a draft, or `quit` to export and exit. EOF also exports without implying
+Enter `help` for the verbs of the shorthand, `judge` to answer an outstanding request,
+`export` to publish a draft, or `quit` to export and exit. A line names a member by a word
+of the member's name, so `second cleo` records a second by Cleo Marsh. A voice vote is
+`put` and then `carried` or `lost`, and a counted vote ends with `count 7 2`. EOF also exports without implying
 adjournment. `new` never resets an existing directory. Accepted commands are saved
 before acknowledgment; export revisions are immutable JSON/Markdown pairs.
 
@@ -61,6 +76,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | Start here | What it demonstrates |
 | --- | --- |
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. A handler back into rule programs takes a rule out of force. |
+| [Shorthand](App/Shorthand.lean) | One table of verbs that drives the line reader, the help text and the line writer. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and history extension only after successful persistence. |

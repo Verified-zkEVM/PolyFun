@@ -123,9 +123,11 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 40 meeting scenarios through the actual
-persistence/publication machine and compares complete states, events, reconstructed
-entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
-publication/readback failures, chunk resumption, exact amended wording, and tampering.
-`scripts/test-parliament-cli.py` exercises the compiled executable against real temporary files,
-including guided commands, live judgments, EOF, recovery, immutable exports, and locks.
+`ParliamentTest.Application` writes and reads back the shorthand for every input of the
+40 meeting scenarios. It runs all of them through the actual persistence/publication
+machine and compares complete states, events, reconstructed entries, and output
+payloads. It also tests rejected inputs, ambiguous write failures, publication/readback
+failures, chunk resumption, exact amended wording, and tampering.
+`scripts/test-parliament-cli.py` exercises the compiled executable against real
+temporary files, including guided commands, live judgments, EOF, recovery, immutable
+exports, and locks.

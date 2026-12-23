@@ -1,20 +1,20 @@
 time 2026-01-15T19:00
-{"attendance": {"actor": 0, "member": 0, "present": true}}
-{"attendance": {"actor": 0, "member": 1, "present": true}}
-{"attendance": {"actor": 0, "member": 2, "present": true}}
-{"attendance": {"actor": 0, "member": 3, "present": true}}
-{"openMeeting": {"actor": 0}}
-{"advanceBusiness": {"actor": 0}}
-{"advanceBusiness": {"actor": 0}}
+here ada
+here ben
+here cleo
+here dev
+open
+next
+next
 time 2026-01-15T19:04
-{"requestFloor": {"actor": 1}}
-{"recognize": {"actor": 0, "member": 1}}
-{"propose": {"actor": 1, "motion": {"main": {"text": ["fund", "the", "library"]}}}}
-{"second": {"actor": 2}}
-{"stateQuestion": {"actor": 0}}
+floor ben
+recognize ben
+move ben fund the library
+second cleo
+state
 time 2026-01-15T19:12
-{"openVote": {"actor": 0}}
-{"vote": {"actor": 1, "choice": "yes"}}
-{"vote": {"actor": 2, "choice": "yes"}}
-{"announce": {"actor": 0}}
+put
+yes ben
+yes cleo
+result
 quit

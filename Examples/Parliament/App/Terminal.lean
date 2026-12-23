@@ -7,9 +7,10 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.App.Machine
+public import Examples.Parliament.App.Shorthand
 import Std.Time
 
-/-! # Line-oriented terminal input, with a guided path for every modeled command -/
+/-! # Line-oriented terminal input: shorthand, guided prompts and JSON -/
 
 @[expose] public section
 
@@ -162,11 +163,13 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "resumeDue",
   "resumeRecess", "nextMeeting", "unsupported"]
 
-/-- Read one command: a JSON object, or a name followed by guided parameters. -/
-def commandLine (text : String) : IO (Except String (Command wordDomain)) := do
+/-- Read one command: a JSON object, the name of a command followed by guided parameters, or a
+line of the shorthand. -/
+def commandLine (state : AssemblyState wordDomain) (text : String) :
+    IO (Except String (Command wordDomain)) := do
   if text.startsWith "{" then return decodeJson text
   else if commandNames.contains text then (command text).run
-  else return .error "unknown action; use help"
+  else return Shorthand.read state text
 
 /-- Show actual pending wording and outstanding interpretive information before requesting input.
 A line that begins with `!` enters its command with an override of the rules of order. -/
@@ -182,7 +185,7 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
   let some text ← line
-      "Action (help, status, audit, judge, export, time, quit, command name, or JSON): "
+      "Action (help, status, audit, judge, export, time, quit, or a command): "
     | return .quit
   if text.startsWith "time " then
     return ← setClock session.clock state (text.drop 5).trimAscii.toString
@@ -192,7 +195,7 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
         pure (match ← session.last.get with
           | some previous => .ok previous
           | none => .error "no command has been entered that `!` could record")
-      else commandLine rest
+      else commandLine state rest
     match chosen with
     | .ok cmd =>
       session.last.set (some cmd)
@@ -205,8 +208,11 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
   | "status" => return .status
   | "audit" => return .audit
   | "help" =>
+    print "One line records one thing that happens. A member is named by a word of the \
+      member's name or by number.\n"
+    print (Shorthand.help ++ "\n")
+    print "Every command also has a JSON form, and guided prompts under its name:\n"
     print (String.intercalate ", " commandNames ++ "\n")
-    print "Enter a name for guided parameters, or paste a full command JSON object.\n"
     print "Each input takes the time of this machine's clock. `time YYYY-MM-DDTHH:MM` sets \
       the time by hand, and `time now` returns to the clock.\n"
     print "A command that breaches a rule of order is rejected. `!` alone enters the last \
@@ -214,7 +220,7 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
       `audit` lists the recorded breaches.\n"
     return .status
   | _ =>
-    match ← commandLine text with
+    match ← commandLine state text with
     | .ok cmd =>
       session.last.set (some cmd)
       return .command cmd
