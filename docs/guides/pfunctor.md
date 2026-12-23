@@ -37,6 +37,26 @@ Altenkirch-Ghani-Hancock-McBride-Morris 2015 (*Indexed Containers*),
 Niu–Spivak 2025 (*Polynomial Functors: A Mathematical Theory of Interaction*),
 McBride 2010 / Dagand-McBride 2014 (displayed algebras / ornaments).
 
+## Containers and polynomial functors
+
+A container and a polynomial interface specify the same data. The word
+*position* changes meaning between the two conventions.
+
+| Container terminology | Polynomial terminology | Lean and the program reading |
+|---|---|---|
+| Shape | Position | `a : P.A` is a request |
+| Position or slot in shape `a` | Direction at position `a` | `b : P.B a` is a possible reply |
+| Extension at `X` | Evaluation at `X` | `P.Obj X` pairs a request with a continuation `P.B a → X` |
+| Container morphism | Lens | `toFunA` routes requests forward and `toFunB` maps replies back |
+| Cartesian morphism | Cartesian lens | Each map on replies is bijective |
+| One-hole context | Derivative | Select a slot and retain the labels at all other slots |
+
+For example, a section `f : (a : P.A) → P.B a` fixes a reply at each request.
+`FreeM.Path.ofHandler_eq_iff_agree_positions` characterizes all sections that
+produce the same path. They agree precisely where that run looked. A second section may differ everywhere else.
+The ordered list of visited positions concatenates under bind and maps forward
+under a lens. See [the path laws](../../PolyFun/PFunctor/Free/Path/Observation.lean).
+
 ## Polynomial objects
 
 Use Mathlib's `PFunctor.Obj.mk`, `.fst`, and `.snd` for values of `P.Obj α`.
