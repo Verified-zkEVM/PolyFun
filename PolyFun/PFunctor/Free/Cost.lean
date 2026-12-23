@@ -67,6 +67,7 @@ admits, for example the answers that a handler can return.
 - `PFunctor.FreeM.IsChargeBound.mono`: increasing the budget preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_charge`: decreasing the charge preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_spent`: decreasing the initial spend preserves the bound.
+- `PFunctor.FreeM.isChargeBound_inf_iff`: two budgets for one charge are the same as their infimum.
 - `PFunctor.FreeM.IsChargeBound.map`: bounds push forward along monotone additive maps.
 - `PFunctor.FreeM.isChargeBound_comp_iff`: bounds transfer both ways along additive maps that
   preserve and reflect order, such as `ℕ ↪ ℕ∞`.
@@ -308,15 +309,6 @@ theorem isChargeBound_dite (p : Prop) [Decidable p] (x : p → FreeM P α) (y : 
 
 end Bound
 
-/-- Combine two budgets on the same charge, taking the tighter bound in each coordinate. -/
-theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω}
-    {B B' s : ω} {x : FreeM P α}
-    (h : x.IsChargeBound c B s) (h' : x.IsChargeBound c B' s) :
-    x.IsChargeBound c (B ⊓ B') s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact le_inf h h'
-  | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
-
 section OrderedBound
 
 variable [Add ω] [Zero ω] [Preorder ω] {c c' : P.A → ω} {B B' s s' : ω}
@@ -359,6 +351,20 @@ theorem IsChargeBound.bind_of_le {γ : Type v'} {x : FreeM P α} {f : α → Fre
     exact ⟨hx.1.trans hL, fun b => ih b (hx.2 b)⟩
 
 end OrderedBound
+
+/-- Two budgets for the same charge combine to their infimum. For a family of charges this takes
+the smaller budget in each coordinate. -/
+theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} (h : IsChargeBound x c B s) (h' : IsChargeBound x c B' s) :
+    IsChargeBound x c (B ⊓ B') s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact le_inf h h'
+  | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
+
+theorem isChargeBound_inf_iff [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} :
+    IsChargeBound x c (B ⊓ B') s ↔ IsChargeBound x c B s ∧ IsChargeBound x c B' s :=
+  ⟨fun h => ⟨h.mono inf_le_left, h.mono inf_le_right⟩, fun h => h.1.inf h.2⟩
 
 section ShiftBound
 

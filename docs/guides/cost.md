@@ -200,13 +200,24 @@ subadditive under concatenation (`freshCharge_mul_le`), at most the additive cha
 
 ### Observing a budget
 
-For programs over private draws and public requests, `FreeM.isChargeBound_iff_scripted` tests
-a public charge bound by running a handler with a list of reply functions. Each public call
-uses a fresh row. A repeated request may receive different replies. Private draws leave the
-script and meter alone. Every private answer must be possible and every public request must
-have a fallback reply. Under these hypotheses `Path.exists_scripted` realizes each completed
-path. By `IsChargeBound.of_scripted`, inclusion of observations transfers a budget even when the
-two programs use different private interfaces. Only the receiving draws need full support.
+Suppose a program makes private calls, whose answers it draws itself, and public calls, which its
+environment answers. `draw.scripted fallback` runs both: it draws the private answers and reads each
+public answer from the next row of a script. A row is a full reply function, and each call uses up
+one row, so a repeated request can receive a different reply. With the meter of `withCharge`, the
+environment sees what the program spends.
+
+`FreeM.isChargeBoundUnder_iff_scripted` says that this meter determines the budget: the program
+stays within `B` along the answers its draws can give exactly when no script makes a possible run
+spend more than `B`. If the draws can give every answer, this is the full charge bound
+(`FreeM.isChargeBound_iff_scripted`). Both laws need an answer at every reached call, because a run
+that gets stuck returns no meter. `FreeM.Path.exists_canReturn_scripted` gives the script for a
+completed path.
+
+Budgets therefore pass along observations. If every possible scripted result of one program is also
+a possible result of another, the first stays within every budget of the second, even when their
+private interfaces are unrelated (`FreeM.IsChargeBoundUnder.of_scripted`,
+`FreeM.IsChargeBound.of_scripted`). The results compared include the final meter. Agreement of the
+returned values alone does not bound the cost.
 
 ## Accounting boundary
 
