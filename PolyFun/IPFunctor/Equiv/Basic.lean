@@ -123,14 +123,6 @@ theorem toLens_refl (P : IPFunctor.{uI, uJ, uA₁, uB₁} I J) :
 theorem toLens_trans (e₁ : P ≃ₚ Q) (e₂ : Q ≃ₚ R) :
     (e₁.trans e₂).toLens = Lens.comp e₂.toLens e₁.toLens := rfl
 
-private theorem equivB_symm_apply_of_eq (e : P ≃ₚ Q) (j : J)
-    {a a' : P.A j} (ha : e.equivA j a = e.equivA j a') (b : P.B j a') :
-    (e.equivB j a).symm
-        ((_root_.Equiv.cast (congrArg (Q.B j) ha)).symm ((e.equivB j a') b)) =
-      _root_.cast (congrArg (P.B j) ((e.equivA j).injective ha).symm) b :=
-  PFunctor.Equiv.equivB_symm_apply_of_eq (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
-    ⟨e.equivA j, e.equivB j⟩ ha b
-
 private theorem equivB_symm_apply (e : P ≃ₚ Q) (j : J) (a : P.A j)
     (b : P.B j ((e.equivA j).symm (e.equivA j a))) :
     (e.equivB j a).symm ((e.symm.equivB j (e.equivA j a)).symm b) =
@@ -145,12 +137,6 @@ private theorem symm_equivB_symm_apply (e : P ≃ₚ Q) (j : J) (a : Q.A j)
   PFunctor.Equiv.symm_equivB_symm_apply (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
     ⟨e.equivA j, e.equivB j⟩ a b
 
-private theorem eqRec_id_apply {A : Sort*} {B : A → Sort*}
-    {a₁ a₀ : A} (h : a₁ = a₀) (x : B a₀) :
-    Eq.rec (motive := fun a _ => B a → B a₁) id h x =
-      _root_.cast (congrArg B h).symm x :=
-  PFunctor.Equiv.eqRec_id_apply h x
-
 /-- Pulling responses back through a structural equivalence and its inverse
 is the identity indexed lens. -/
 @[simp]
@@ -158,7 +144,7 @@ theorem symm_toLens_comp_toLens (e : P ≃ₚ Q) :
     Lens.comp e.symm.toLens e.toLens = Lens.id P :=
   Lens.ext _ _ (fun j => (e.equivA j).symm_apply_apply) fun j a => funext fun b =>
     (equivB_symm_apply e j a b).trans
-      (eqRec_id_apply ((e.equivA j).symm_apply_apply a).symm b).symm
+      (PFunctor.Equiv.eqRec_id_apply ((e.equivA j).symm_apply_apply a).symm b).symm
 
 /-- Pulling responses back through the inverse and then the original structural
 equivalence is the identity indexed lens. -/
@@ -167,7 +153,7 @@ theorem toLens_comp_symm_toLens (e : P ≃ₚ Q) :
     Lens.comp e.toLens e.symm.toLens = Lens.id Q :=
   Lens.ext _ _ (fun j => (e.equivA j).apply_symm_apply) fun j a => funext fun b =>
     (symm_equivB_symm_apply e j a b).trans
-      (eqRec_id_apply ((e.equivA j).apply_symm_apply a).symm b).symm
+      (PFunctor.Equiv.eqRec_id_apply ((e.equivA j).apply_symm_apply a).symm b).symm
 
 /-- Convert a structural equivalence to an isomorphism in the indexed lens
 category. -/

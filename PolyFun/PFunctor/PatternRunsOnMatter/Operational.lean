@@ -72,12 +72,6 @@ theorem runTree_liftBind (a : P.A)
   congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter)) (funext fun direction =>
     decode_relabel _ (runObj (rest direction.1) (M.children matter direction.2)))
 
-private theorem freeM_bind_map_left {R : PFunctor.{pA, pB}}
-    {α : Type u} {β : Type v} {γ : Type qA}
-    (f : α → β) (x : FreeM R α) (g : β → FreeM R γ) :
-    FreeM.bind (FreeM.map f x) g = FreeM.bind x (g ∘ f) :=
-  FreeM.bind_map f x g
-
 /-- Running a grafted pattern first runs the outer tree and then, at each
 reached leaf/vertex pair, runs the selected inner tree on the reached matter
 subtree. Both dependent path indices compose in source order. -/

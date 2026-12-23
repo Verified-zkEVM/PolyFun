@@ -109,13 +109,6 @@ private theorem right_context_route_component (left : Diagram N₁ Δ₁ result)
   all_goals simp only [parContextRight, parContextLeft, map, wire, hr, Sum.map_inl]
   all_goals rfl
 
-private theorem right_context_ingress (left : Diagram N₁ Δ₁ result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Δ₂.Out.A) (message : Δ₂.Out.B port) :
-    (left.parContextRight context).ingress ⟨port, message⟩ =
-      ⟨.inl (context.ingress ⟨.inr port, message⟩).1,
-        (context.ingress ⟨.inr port, message⟩).2⟩ := rfl
-
 attribute [local implicit_reducible] plug map wire par reindex parContextLeft parContextRight
 
 /-- Parallel closure factors through its right component under the explicit identity map. -/
@@ -186,22 +179,6 @@ private theorem right_wire_context_route_component
       | .inr ⟨.inr port, message⟩ => .inr ⟨.inl port, message⟩ := by
   rcases hr : left.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩ <;>
     simp only [wireContextRight, map, wire, hr, Sum.map_inl] <;> rfl
-
-private theorem right_wire_context_ingress_left
-    (left : Diagram N₁ (PortBoundary.tensor Δ₁ Γ) result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Γ.In.A) (message : Γ.In.B port) :
-    (left.wireContextRight context).ingress ⟨.inl port, message⟩ =
-      ⟨.inr (left.ingress ⟨.inr port, message⟩).1,
-        (left.ingress ⟨.inr port, message⟩).2⟩ := rfl
-
-private theorem right_wire_context_ingress_right
-    (left : Diagram N₁ (PortBoundary.tensor Δ₁ Γ) result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Δ₂.Out.A) (message : Δ₂.Out.B port) :
-    (left.wireContextRight context).ingress ⟨.inr port, message⟩ =
-      ⟨.inl (context.ingress ⟨.inr port, message⟩).1,
-        (context.ingress ⟨.inr port, message⟩).2⟩ := rfl
 
 attribute [local implicit_reducible] wireContextRight
 

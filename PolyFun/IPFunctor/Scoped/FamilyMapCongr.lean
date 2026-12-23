@@ -67,7 +67,7 @@ theorem map_congr (h : Hom σ τ M f) (k : Hom σ τ N g)
   induction t using Term.inductionOn generalizing b c with
   | hvar a Γ s x =>
     cases hw hr
-    exact leaf_congr x (eq_of_heq (hf hr))
+    rw [map_var, map_var, eq_of_heq (hf hr)]
   | hnode a Γ s op args ih =>
     cases hw hr
     have hfg := eq_of_heq (hf hr)
@@ -82,10 +82,4 @@ theorem map_congr (h : Hom σ τ M f) (k : Hom σ τ N g)
       cases e
       exact ih p' hr'
     exact step _ _ (hp hr op p q he) _ _ (hn hr op p q he)
-where
-  leaf_congr {a b : W} {Γ : List (S a)} {s : S a} (x : ScopedVar Γ s)
-      {F G : S a → S b} (he : F = G) :
-      HEq (var (σ := τ) (x.map F)) (var (σ := τ) (x.map G)) := by
-    cases he
-    rfl
 end IPFunctor.ScopedFamily.Term

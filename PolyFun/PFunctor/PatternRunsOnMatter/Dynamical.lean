@@ -135,16 +135,6 @@ namespace DynSystem
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}
   {S : Type uS} {α : Type uα}
 
-/-- Direct recursive normal form for pattern execution. The public `runPattern` below is
-defined through the object map of `FreeP.runOn`, by way of `FreeP.runObjects`. -/
-private def runPatternTree (system : DynSystem S Q) : FreeM P α → S →
-    FreeM (P ⊗ Q) (α × S)
-  | .pure value, state => .pure (value, state)
-  | .liftBind operation next, state =>
-      .liftBind (operation, system.expose state) fun direction =>
-        runPatternTree system (next direction.1)
-          (system.update state direction.2)
-
 /-- Run a result-labelled pattern on a dynamical system via
 the object map of `runOn`. Every output leaf contains the pattern result and
 the actual state reached at the corresponding matter vertex. -/
@@ -156,26 +146,6 @@ def runPattern (system : DynSystem S Q) (pattern : FreeM P α)
 private theorem mateObj_root_id (system : DynSystem S Q) (state : S) :
     (system.mateObj state id).2 (.root (system.mateObj state id).1) = state :=
   CofreeP.unfoldDirection_root (stateComonoid S) system state
-
-private theorem runObjectsTree_mateObj
-    (system : DynSystem S Q) (pattern : FreeM P α) (state : S) :
-    FreeP.runObjectsTree pattern (system.mateObj state id) =
-      runPatternTree system pattern state := by
-  induction pattern generalizing state with
-  | pure value =>
-      exact congrArg (fun reached => FreeM.pure (value, reached)) (mateObj_root_id system state)
-  | lift_bind operation next ih =>
-      exact congrArg (FreeM.liftBind (P := P ⊗ Q) (operation, system.expose state))
-        (funext fun direction =>
-          (congrArg (FreeP.runObjectsTree (next direction.1))
-            (system.mateObj_child state id direction.2)).trans
-            (ih direction.1 (system.update state direction.2)))
-
-private theorem runPattern_eq_runPatternTree
-    (system : DynSystem S Q) (pattern : FreeM P α) (state : S) :
-    system.runPattern pattern state = runPatternTree system pattern state := by
-  rw [runPattern, FreeP.decode_runObjects_encode]
-  exact runObjectsTree_mateObj system pattern state
 
 @[simp]
 theorem runPattern_pure (system : DynSystem S Q) (value : α) (state : S) :
