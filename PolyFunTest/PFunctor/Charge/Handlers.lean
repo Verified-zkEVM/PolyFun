@@ -335,7 +335,6 @@ example :
   refine hy.of_scripted (draw := Handler.id Coin) (other := other) (fallback := fun _ => false)
     (fun _ b => FreeM.CanReturn.liftBind b (FreeM.CanReturn.pure b))
     (programProgress_coins _) fun rows z hz => ?_
-  simp [x, y, FreeM.liftM_bind] at hz ⊢
-  exact hz.2
+  simp_all [x, y, FreeM.liftM_bind]
 
 end PolyFunTest.ChargeHandlers
