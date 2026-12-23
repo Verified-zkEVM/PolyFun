@@ -300,6 +300,13 @@ relates kernel comparison to function factorization for deterministic experiment
   of sets of `k a` answers under uniform answers, the expected number of runs is at most the fold
   of the answer measures scaled by `k` (`wpFold_find_count_le`), the product of the thresholds
   over a fixed list of requests (`wpFold_find_sample_count_le`).
+
+  For an executable program use `FreeM.findWith S sel leaf t`. A `Display.Selector S` decides
+  when the successful answers support a configuration and picks one when they do.
+  `Display.Selector.subsetsOfCard` tests the cardinality and picks the first successful answers
+  in a supplied enumeration without duplicates. The success and count theorems
+  (`wpFold_findWith_success`, `wpFold_findWith_count_le`) work for every selector.
+  `find` uses classical choice for arbitrary displays. Both programs leave draws to the handler.
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
