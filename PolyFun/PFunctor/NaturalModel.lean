@@ -99,7 +99,7 @@ def total (l : CartLens P Q) : (Σ a, P.B a) → Σ q, Q.B q :=
 def pullbackEquiv (l : CartLens P Q) :
     (Σ a, P.B a) ≃ {p : P.A × (Σ q, Q.B q) // l.toFunA p.1 = p.2.1} where
   toFun x := ⟨(x.1, l.total x), rfl⟩
-  invFun y := ⟨y.1.1, (l.fibEquiv y.1.1).symm (cast (congrArg Q.B y.2.symm) y.1.2.2)⟩
+  invFun y := ⟨y.val.1, (l.fibEquiv y.val.1).symm (cast (congrArg Q.B y.property.symm) y.val.2.2)⟩
   left_inv x := by
     obtain ⟨a, b⟩ := x
     simp only [total, Sigma.mk.injEq, heq_eq_eq, true_and]
@@ -112,7 +112,7 @@ def pullbackEquiv (l : CartLens P Q) :
 
 /-- The gap map of `pullbackEquiv` pairs the projection with the total map. -/
 theorem pullbackEquiv_apply (l : CartLens P Q) (x : Σ a, P.B a) :
-    (l.pullbackEquiv x).1 = (x.1, l.total x) :=
+    (l.pullbackEquiv x).val = (x.1, l.total x) :=
   rfl
 
 end CartLens
@@ -204,7 +204,7 @@ def lamPullbackEquiv (s : PiStructure El) :
 
 /-- The gap map of `lamPullbackEquiv` is `t ↦ (P_u(u) t, λ t)`. -/
 theorem lamPullbackEquiv_apply (s : PiStructure El) (t : univPoly El (Σ a, El a)) :
-    (s.lamPullbackEquiv t).1 = ((univPoly El).map Sigma.fst t, s.lam t) :=
+    (s.lamPullbackEquiv t).val = ((univPoly El).map Sigma.fst t, s.lam t) :=
   rfl
 
 end PiStructure

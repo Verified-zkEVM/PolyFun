@@ -365,8 +365,9 @@ def noResult : OptionT Id Nat := none
 /-- Core's `OptionT` lift over `Id` sends `none` to the failure postcondition: with failure
 postcondition `False`, even the trivial success postcondition is not established. -/
 example : ¬ Std.WP.wp noResult (fun _ => True)
-    estack⟨fun _ => False⟩ :=
-  id
+    estack⟨fun _ => False⟩ := by
+  rw [Std.WP.OptionT.wp_apply_eq, Std.WP.Id.wp_apply_eq]
+  exact id
 
 /-- The support interpretation of the transformer itself makes its empty support satisfy every
 postcondition vacuously. Core's `OptionT` instance is found before a local `WPMonad`, so the

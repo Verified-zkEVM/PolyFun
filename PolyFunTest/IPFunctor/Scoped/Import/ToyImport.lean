@@ -7,12 +7,12 @@ Authors: Devon Tuma
 module
 
 public import PolyFunTest.IPFunctor.Scoped.Import.Toy
-import Batteries.Tactic.Lint
+import Batteries.Linter
 import PolyFun.Logic.KernelRfl
 meta import Examples.Tutorials.ScopedVectors
 meta import PolyFunTest.IPFunctor.Scoped.Import.Toy
 public meta import Lean.Elab.Command
-public meta import Batteries.Tactic.Lint.Basic
+public meta import Batteries.Linter.Basic
 public meta import Lean.Compiler.NoncomputableAttr
 
 /-!
@@ -107,7 +107,7 @@ elab "#noncomputable " name:ident : command => do
 
 /-- Report the linters that a declaration's `@[nolint]` names, none without the attribute. -/
 elab "#nolint " name:ident : command => do
-  let linters := (Batteries.Tactic.Lint.nolintAttr.getParam? (← getEnv) name.getId).getD #[]
+  let linters := (Batteries.Linter.nolintAttr.getParam? (← getEnv) name.getId).getD #[]
   logInfo m!"{name.getId}: {linters.toList}"
 
 /-! ## Accepted declarations -/
@@ -118,11 +118,11 @@ toy_import "PolyFunTest/IPFunctor/Scoped/Import/fixtures/accept.json"
 
 end Accepted
 
-/-- info: 'PolyFunTest.ToyImportFixtures.Accepted.inst.accepted' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'PolyFunTest.ToyImportFixtures.Accepted.inst.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Accepted.inst.accepted
 
-/-- info: 'PolyFunTest.ToyImportFixtures.Accepted.twice.evaluate_eq' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'PolyFunTest.ToyImportFixtures.Accepted.twice.evaluate_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Accepted.twice.evaluate_eq
 
@@ -295,7 +295,7 @@ toy_import "PolyFunTest/IPFunctor/Scoped/Import/fixtures/accept.json" decide
 
 end Decided
 
-/-- info: 'PolyFunTest.ToyImportFixtures.Decided.inst.accepted' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'PolyFunTest.ToyImportFixtures.Decided.inst.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Decided.inst.accepted
 

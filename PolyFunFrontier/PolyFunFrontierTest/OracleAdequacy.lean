@@ -50,7 +50,7 @@ def coinCallFrom : Option (Bool ⊕ Bool) → Word.FreeM Bool
   | some (Sum.inr result) => FreeM.pure result
 
 /-- The program draws a fair bit, calls the oracle on it and returns the first bit of the reply. -/
-def coinCall (_ : Unit) : WordOracleComp Unit Bool := coinCallFrom none
+def coinCall (_ : Unit) : FunctionOracleComp Unit Bool := coinCallFrom none
 
 /-- The machine waits for the draw at `none`, for the reply to its call on `[bit]` at
 `some (Sum.inl bit)`, and has returned `result` at `some (Sum.inr result)`. -/
@@ -94,13 +94,13 @@ theorem indexWord_injective : Function.Injective indexWord := by
 
 /-- The encoding of the positions with their answers. -/
 abbrev indexWordEncoding : (ℕ × ℕ) ⊕ ((Unit × List Bool) × List Bool) ↪ List Bool :=
-  encSum (encPair encUnary encUnary) (encPair (encPair encUnit encBits) encBits)
+  encSum (encProd encUnary encUnary) (encProd (encProd encUnit encBits) encBits)
 
 def indexEncoding : Word.Idx ↪ List Bool :=
   (⟨indexWord, indexWord_injective⟩ : Word.Idx ↪ _).trans indexWordEncoding
 
 def coinCallBoundary : Boundary StepClass.multiTapePolyTime Word Unit Bool :=
-  ⟨encUnit, encBool, encSum encUnary (encPair encUnit encBits), indexEncoding⟩
+  ⟨encUnit, encBool, encSum encUnary (encProd encUnit encBits), indexEncoding⟩
 
 /-- The encoding of the machine's states. -/
 abbrev stateEncoding : Option (Bool ⊕ Bool) ↪ List Bool := encOption (encSum encBool encBool)
@@ -192,7 +192,7 @@ def coinCallRun :
 def coinCallAccess : WordAccess coinCallBoundary where
   operation := encUnit
   request := ComputableInPolyTime.id'
-  reply := (ComputableInPolyTime.sumInr (encPair encUnary encUnary) _).of_enc_eq fun _ => rfl
+  reply := (ComputableInPolyTime.sumInr (encProd encUnary encUnary) _).of_enc_eq fun _ => rfl
   coin := ComputableInPolyTime.of_finite _
 
 /-- The only draw is from `Fin 2`. -/

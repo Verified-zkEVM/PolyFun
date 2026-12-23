@@ -117,7 +117,7 @@ sweep has no baseline or allowlist.
 Do not disable linters to suppress errors, locally or globally. The narrow
 exception is declaration-scoped `set_option linter.checkUnivs false in` for
 mathematically intentional independent universes, with an adjacent explanation.
-Per-declaration `@[nolint ...]` needs `Batteries.Tactic.Lint` imported. The pinned
+Per-declaration `@[nolint ...]` needs `Batteries.Linter` imported. The pinned
 CSLib `topNamespace` checker is unregistered. Do not add a local replacement or
 namespace exceptions for its module-system limitations. See
 [lint policy](docs/development/linting.md).

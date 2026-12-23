@@ -37,7 +37,7 @@ variable {P : PFunctor.{uA, uB}}
 example : (Draw P).A = Σ a : P.A, {U : Finset (P.B a) // U.Nonempty} :=
   rfl
 
-example (q : (Draw P).A) : (Draw P).B q = q.2.1 :=
+example (q : (Draw P).A) : (Draw P).B q = q.2.val :=
   rfl
 
 variable [∀ a, Fintype (P.B a)] [∀ a, MeasurableSpace (P.B a)]

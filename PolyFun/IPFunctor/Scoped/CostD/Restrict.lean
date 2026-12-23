@@ -67,13 +67,13 @@ variable {B : Ground.{u}}
 /-- The effect signature with only the operations in `K`. -/
 @[expose] def Effect.restrict (E : Effect B) (K : Set E.E) : Effect B where
   E := K
-  dom e := E.dom e.1
-  cod e := E.cod e.1
+  dom e := E.dom e.val
+  cod e := E.cod e.val
 
 /-- The inclusion of the calls of a restricted effect signature. -/
 @[expose] def Effect.inclLens (E : Effect B) (K : Set E.E) :
     PFunctor.Lens (E.restrict K).toPFunctor E.toPFunctor :=
-  ⟨fun x => ⟨x.1.1, x.2⟩, fun _ d => d⟩
+  ⟨fun x => ⟨x.1.val, x.2⟩, fun _ d => d⟩
 
 variable {E : Effect B} {K : Set E.E}
 
@@ -416,7 +416,7 @@ variable {Q' Q : PFunctor.{u, u}} (l : PFunctor.Lens Q' Q) {ω : Type u}
 of the restricted term relabelled along `l` and the reading of the term are related, in related
 environments. -/
 theorem restrict_rel (hstep : ∀ w, (M'.step w).mapLens l = M.step w)
-    (hcall : ∀ e x, (M'.call e x).mapLens l = M.call e.1 x) {Γ : List (Ty B.G)} {a : Ty B.G}
+    (hcall : ∀ e x, (M'.call e x).mapLens l = M.call e.val x) {Γ : List (Ty B.G)} {a : Ty B.G}
     (t : Tm E Γ a) (h : t.queries ⊆ K) {η' : Env (Val B Q') Γ} {ζ : Env (Val B Q) Γ}
     (hη : Env.LiftRel (LRel l) η' ζ) :
     FreeRel Q (LRel l a) (((t.restrict h).denoteCBV (cbv M' π) η').mapLens l)

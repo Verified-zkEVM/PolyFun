@@ -74,7 +74,7 @@ instance Pi.addSupDistrib {ι : Type*} {ω : ι → Type w} [∀ i, Add (ω i)]
     refine iSup_le fun f => ?_
     refine le_trans ?_ (le_iSup _ (f : ∀ i, ω i))
     rw [iSup_apply]
-    exact le_iSup (fun _ : (f : ∀ i, ω i) ∈ s => (a + f) i) f.2
+    exact le_iSup (fun _ : (f : ∀ i, ω i) ∈ s => (a + f) i) f.property
 
 @[simp]
 theorem iSup_zero_eq_zero {ω : Type w} [AddZeroClass ω] [CompleteLattice ω]

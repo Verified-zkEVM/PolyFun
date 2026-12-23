@@ -175,11 +175,11 @@ abbrev Op (Θ : List K) (s : τ.Term Θ k₀) :=
 binders weakens the ambient sorts, and every other child keeps them. -/
 @[expose] def toFamily : ScopedFamily (List K) (fun Θ => τ.Term Θ k₀) where
   Op Θ s := S.Op Θ s
-  Arg o := H.Arg o.1.1
-  world {Θ} {_} o p := H.tbind o.1.1 p ++ Θ
-  ambient o p := enter (H.tbind o.1.1 p)
-  binders o p := S.binders o.1.1 o.1.2 p
-  sort o p := S.sort o.1.1 o.1.2 p
+  Arg o := H.Arg o.val.1
+  world {Θ} {_} o p := H.tbind o.val.1 p ++ Θ
+  ambient o p := enter (H.tbind o.val.1 p)
+  binders o p := S.binders o.val.1 o.val.2 p
+  sort o p := S.sort o.val.1 o.val.2 p
 
 /-- A node whose result sort is computed from its head, so the check is definitional. -/
 @[expose] def node {Θ : List K} {Γ : List (τ.Term Θ k₀)} (h : H.Shape) (a : H.Ann τ h Θ)
@@ -193,17 +193,18 @@ binders weakens the ambient sorts, and every other child keeps them. -/
 /-- Substitute type parameters in a checked head. -/
 @[expose] def Op.subst {Θ Θ' : List K} {s : τ.Term Θ k₀} (θ : τ.Substitution Θ Θ')
     (o : S.Op Θ s) : S.Op Θ' (s.subst θ) :=
-  ⟨⟨o.1.1, Heads.Ann.subst θ o.1.2⟩, by rw [← S.result_subst, o.2.1], S.wf_subst θ _ _ o.2.2⟩
+  ⟨⟨o.val.1, Heads.Ann.subst θ o.val.2⟩, by rw [← S.result_subst, o.property.1],
+    S.wf_subst θ _ _ o.property.2⟩
 
 /-- Type-parameter substitution as a family homomorphism, from the per-shape equations. -/
 @[expose] def paramHom : S.toFamily.Hom S.toFamily (fun Θ Θ' => τ.Substitution Θ Θ')
     (fun θ s => s.subst θ) where
   op := fun {_ _} θ {_} o => Op.subst S θ o
   arg := fun {_ _} _ {_} _ p => p
-  next := fun {_ _} θ {_} o p => Substitution.liftMany θ (H.tbind o.1.1 p)
-  binders := fun {_ _} θ {_} o p => S.binders_subst θ o.1.1 o.1.2 p
-  reindex := fun {_ _} θ {_} o p b => enter_sort_subst θ (H.tbind o.1.1 p) b
-  sort := fun {_ _} θ {_} o p => S.sort_subst θ o.1.1 o.1.2 p
+  next := fun {_ _} θ {_} o p => Substitution.liftMany θ (H.tbind o.val.1 p)
+  binders := fun {_ _} θ {_} o p => S.binders_subst θ o.val.1 o.val.2 p
+  reindex := fun {_ _} θ {_} o p b => enter_sort_subst θ (H.tbind o.val.1 p) b
+  sort := fun {_ _} θ {_} o p => S.sort_subst θ o.val.1 o.val.2 p
 
 /-! ## The reindexing action -/
 
@@ -217,10 +218,10 @@ weakened by `paramHom` otherwise. -/
 
 /-- Entering a child: keep the syntax, or weaken it below the child's type binders. -/
 @[expose] def reindexAction : S.toFamily.ReindexAction :=
-  fun {_ _} o p {_ _} t => S.enterTerm (H.tbind o.1.1 p) t
+  fun {_ _} o p {_ _} t => S.enterTerm (H.tbind o.val.1 p) t
 
 theorem op_heq {Θ : List K} {s₁ s₂ : τ.Term Θ k₀} (hs : s₁ = s₂) {o₁ : S.Op Θ s₁}
-    {o₂ : S.Op Θ s₂} (hc : o₁.1 = o₂.1) : HEq o₁ o₂ := by
+    {o₂ : S.Op Θ s₂} (hc : o₁.val = o₂.val) : HEq o₁ o₂ := by
   subst hs
   exact heq_of_eq (Subtype.ext hc)
 
@@ -286,7 +287,7 @@ theorem enterTerm_map_heq {Θ Θ' : List K} {Γ : List (τ.Term Θ k₀)} {b : �
 /-- Entering a child commutes with type-parameter substitution. -/
 theorem paramHom_preservesReindex :
     S.paramHom.PreservesReindex S.reindexAction S.reindexAction :=
-  fun {_ _} θ {_} o p {_ _} t => S.enterTerm_map_heq (H.tbind o.1.1 p) θ t
+  fun {_ _} θ {_} o p {_ _} t => S.enterTerm_map_heq (H.tbind o.val.1 p) θ t
 
 theorem paramHom_preservesSubstitution :
     S.paramHom.PreservesSubstitution S.reindexAction S.reindexAction :=
@@ -306,9 +307,9 @@ theorem enterTerm_subst {Θ : List K} {Γ Δ : List (τ.Term Θ k₀)} {b : τ.T
 
 /-- The derived action satisfies the whole value-substitution algebra. -/
 theorem reindexAction_lawful : ScopedFamily.ReindexAction.Lawful S.toFamily S.reindexAction where
-  vars o p _ _ x := S.enterTerm_var (H.tbind o.1.1 p) x
-  rename o p _ _ _ ρ t := S.enterTerm_rename (H.tbind o.1.1 p) ρ t
-  subst o p _ _ _ θ t := S.enterTerm_subst (H.tbind o.1.1 p) θ t
+  vars o p _ _ x := S.enterTerm_var (H.tbind o.val.1 p) x
+  rename o p _ _ _ ρ t := S.enterTerm_rename (H.tbind o.val.1 p) ρ t
+  subst o p _ _ _ θ t := S.enterTerm_subst (H.tbind o.val.1 p) θ t
 
 /-- Value substitutions compose in every stacked family. -/
 theorem subst_subst {Θ : List K} {Γ Δ Λ : List (τ.Term Θ k₀)} {s : τ.Term Θ k₀}

@@ -41,8 +41,6 @@ warning: The `vcgen` tactic is an experimental drop-in replacement for `mvcgen` 
 example (c : ℕ∞) :
     ⦃ c ⦄ (do let x ← pure 1; pure (x + 1) : Det Nat) ⦃ fun r => if r = 2 then c else ⊥ ⦄ := by
   vcgen
-  change c ≤ _
-  simp
 
 /-- Core's triple through the derived interpretation is Mathlib's order on the carrier. -/
 example (x : Det Nat) (pre : ℕ∞) (post : Nat → ℕ∞) :

@@ -96,7 +96,7 @@ example {SImpl SSpec : Type u} {impl : DynSystem SImpl p} {spec : DynSystem SSpe
     (sim : DynSystem.ForwardSimulation impl spec matchStep)
     (run : DynSystem.Run impl) {initialSpec : SSpec}
     (hrel : sim.StateRel run.initial initialSpec) :
-    (sim.matchedState run hrel 0).1 = initialSpec ∧
+    (sim.matchedState run hrel 0).val = initialSpec ∧
       (sim.mapRun run hrel).initial = initialSpec := by
   simp
 
@@ -107,9 +107,9 @@ example {SImpl SSpec : Type u} {impl : DynSystem SImpl p} {spec : DynSystem SSpe
     (sim : DynSystem.ForwardSimulation impl spec matchStep)
     (run : DynSystem.Run impl) {initialSpec : SSpec}
     (hrel : sim.StateRel run.initial initialSpec) (n : ℕ) :
-    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).1 ∧
-      (sim.matchedState run hrel (n + 1)).1 =
-        spec.update (sim.matchedState run hrel n).1 (sim.matchedDir run hrel n) := by
+    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).val ∧
+      (sim.matchedState run hrel (n + 1)).val =
+        spec.update (sim.matchedState run hrel n).val (sim.matchedDir run hrel n) := by
   simp
 
 /-- The zero- and successor-step equations for finite-prefix matching are simp
@@ -147,7 +147,7 @@ example {impl spec : DynSystem.SafetySpec.{u} p}
     (sim : DynSystem.SafetyRefinement impl spec matchStep)
     (run : DynSystem.Run impl.toDynSystem) {initialSpec : spec.State}
     (hrel : sim.StateRel run.initial initialSpec) :
-    (sim.matchedState run hrel 0).1 = initialSpec ∧
+    (sim.matchedState run hrel 0).val = initialSpec ∧
       (sim.mapRun run hrel).initial = initialSpec := by
   simp
 

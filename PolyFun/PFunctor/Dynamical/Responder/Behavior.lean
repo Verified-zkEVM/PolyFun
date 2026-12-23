@@ -774,6 +774,144 @@ theorem reindexDisplayedBehavior_id
         exact congrArg IPFunctor.IM.toM (congrArg Prod.snd hObligation)
   · exact ⟨behavior, displayedBehavior, rfl, rfl⟩
 
+/-- The shape equality behind `reindexDisplayedBehavior_comp`: reindexing in two steps and by the
+displayed Kleisli composite answers every displayed query with the same evidence. -/
+private theorem reindexDisplayedBehavior_comp_head
+    {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA', uB}}
+    {RPoly : PFunctor.{uA'', uB'}}
+    (S : Display.{uA, uB, uC, uD} P)
+    (T : Display.{uA', uB, uC', uD'} Q)
+    (U : Display.{uA'', uB', uC'', uD''} RPoly)
+    (second : Handler (FreeM RPoly) Q)
+    (dsecond : Display.Handler T U second)
+    (first : Handler (FreeM Q) P)
+    (dfirst : Display.Handler S T first)
+    (current : PFunctor.M (RPoly ⊸ y.{uA'', uB'}))
+    (displayed : Display.M (Display.responder U) current) :
+    (⟨reindexBehavior first (reindexBehavior second current),
+        (reindexDisplayedBehavior S T first dfirst (reindexBehavior second current)
+          (reindexDisplayedBehavior T U second dsecond current displayed)).head⟩ :
+      Σ tree, (Display.responder S).position tree.head) =
+    ⟨reindexBehavior (second.comp first) current,
+      (reindexDisplayedBehavior S U (second.comp first)
+        (dsecond.comp dfirst) current displayed).head⟩ := by
+  let middle := reindexDisplayedBehavior T U second dsecond
+    current displayed
+  let sequential := reindexDisplayedBehavior S T first dfirst
+    (reindexBehavior second current) middle
+  let composite := reindexDisplayedBehavior S U (second.comp first)
+    (dsecond.comp dfirst) current displayed
+  apply Sigma.ext (reindexBehavior_comp second first current)
+  apply Function.hfunext rfl
+  intro query query' hQuery
+  cases hQuery
+  apply Function.hfunext rfl
+  intro precondition precondition' hPrecondition
+  cases hPrecondition
+  let terminalR := Responder.terminal (P := RPoly)
+  let terminalD := Display.Coalgebra.terminal (Display.responder U)
+  let leftObligation :=
+    (Display.responderCoalgebraEquiv S
+      (Responder.reindex first (Responder.reindex second terminalR))
+      (Display.M (Display.responder U)))
+      (Responder.reindexCoalgebra S T first dfirst
+        (Responder.reindex second terminalR)
+        (Responder.reindexCoalgebra T U second dsecond terminalR terminalD))
+      current displayed query precondition
+  let rightObligation :=
+    (Display.responderCoalgebraEquiv S
+      (Responder.reindex (second.comp first) terminalR)
+      (Display.M (Display.responder U)))
+      (Responder.reindexCoalgebra S U (second.comp first)
+        (dsecond.comp dfirst) terminalR terminalD)
+      current displayed query precondition
+  let runEq := runFree_reindex second terminalR (first query) current
+  have hObligation :
+      transportRunEvidence (S.direction query precondition)
+          (Display.M (Display.responder U)) runEq leftObligation =
+        rightObligation := reindexCoalgebra_comp_obligation S T U
+    first dfirst second dsecond (Responder.terminal (P := RPoly))
+    (Display.Coalgebra.terminal (Display.responder U))
+    current displayed query precondition
+  let leftResult := (Responder.reindex second terminalR).runFree
+    (first query) current
+  let rightResult := terminalR.runFree ((first query).liftM second) current
+  let Evidence := fun result :
+      P.B query × PFunctor.M (RPoly ⊸ y.{uA'', uB'}) =>
+    S.direction query precondition result.1 ×
+      Display.M (Display.responder U) result.2
+  have hSigma :
+      (⟨leftResult, leftObligation⟩ : Σ result, Evidence result) =
+        ⟨rightResult, rightObligation⟩ := by
+    apply Sigma.ext runEq
+    exact (transportRunEvidence_heq _ _ runEq leftObligation).symm.trans
+      (heq_of_eq hObligation)
+  have hPost : leftObligation.1 ≍ rightObligation.1 :=
+    congr_arg_heq (fun result : Σ result, Evidence result =>
+      result.2.1) hSigma
+  let secondR := Responder.reindex second terminalR
+  let secondD := Responder.reindexCoalgebra T U second dsecond
+    terminalR terminalD
+  let outerResult := (Responder.terminal (P := Q)).runFree
+    (first query) (reindexBehavior second current)
+  let stateRun := secondR.runFree (first query) current
+  let presentedResult :
+      P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) :=
+    ⟨stateRun.1, secondR.behavior stateRun.2⟩
+  let outerEvidence := runFreeDisplayed T
+    (Responder.terminal (P := Q))
+    (Display.Coalgebra.terminal (Display.responder T))
+    (dfirst query precondition) (reindexBehavior second current) middle
+  let mappedStateEvidence :
+      S.direction query precondition presentedResult.1 ×
+        Display.M (Display.responder T)
+          presentedResult.2 :=
+    ⟨leftObligation.1,
+      toDisplayedBehavior T secondR (Display.M (Display.responder U))
+        secondD stateRun.2 leftObligation.2⟩
+  let presentationEq := runFree_terminal secondR (first query) current
+  have hPresentation :
+      transportRunEvidence (S.direction query precondition)
+          (Display.M (Display.responder T)) presentationEq outerEvidence =
+        mappedStateEvidence := by
+    have h := runFreeDisplayed_toDisplayedBehavior T secondR
+      (Display.M (Display.responder U)) secondD
+      (first query) (dfirst query precondition) current displayed
+    change transportRunEvidence _ _ presentationEq outerEvidence = _ at h
+    change transportRunEvidence _ _ presentationEq outerEvidence =
+      mappedStateEvidence
+    exact h
+  let PresentationEvidence := fun result :
+      P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) =>
+    S.direction query precondition result.1 ×
+      Display.M (Display.responder T) result.2
+  have hPresentationSigma :
+      (⟨outerResult, outerEvidence⟩ :
+        Σ result, PresentationEvidence result) =
+      ⟨presentedResult, mappedStateEvidence⟩ := by
+    apply Sigma.ext presentationEq
+    exact
+      (transportRunEvidence_heq _ _ presentationEq outerEvidence).symm.trans
+        (heq_of_eq hPresentation)
+  have hOuterPost : outerEvidence.1 ≍ leftObligation.1 :=
+    congr_arg_heq
+      (fun result : Σ result, PresentationEvidence result => result.2.1)
+      hPresentationSigma
+  have hLeft :
+      (respondDisplayed S sequential query precondition).1 = outerEvidence.1 := by
+    exact respondDisplayed_reindexDisplayedBehavior_post S T first dfirst
+      (reindexBehavior second current) middle query precondition
+  have hRight :
+      (respondDisplayed S composite query precondition).1 = rightObligation.1 := by
+    have h := respondDisplayed_reindexDisplayedBehavior_post S U
+      (second.comp first) (dsecond.comp dfirst)
+      current displayed query precondition
+    change (respondDisplayed S composite query precondition).1 = _ at h
+    change _ = rightObligation.1
+    exact h
+  exact (heq_of_eq hLeft).trans
+    (hOuterPost.trans (hPost.trans (heq_of_eq hRight.symm)))
+
 /-- Successive state-free displayed behavior reindexing agrees with reindexing
 by the displayed Kleisli composite, after the canonical equality of the
 underlying ordinary behaviors. -/
@@ -816,122 +954,8 @@ theorem reindexDisplayedBehavior_comp
       (reindexBehavior second current) middle
     let composite := reindexDisplayedBehavior S U (second.comp first)
       (dsecond.comp dfirst) current displayed
-    have hShape :
-        (⟨reindexBehavior first (reindexBehavior second current),
-            sequential.head⟩ :
-          Σ tree, (Display.responder S).position tree.head) =
-        ⟨reindexBehavior (second.comp first) current,
-          composite.head⟩ := by
-      apply Sigma.ext (reindexBehavior_comp second first current)
-      apply Function.hfunext rfl
-      intro query query' hQuery
-      cases hQuery
-      apply Function.hfunext rfl
-      intro precondition precondition' hPrecondition
-      cases hPrecondition
-      let terminalR := Responder.terminal (P := RPoly)
-      let terminalD := Display.Coalgebra.terminal (Display.responder U)
-      let leftObligation :=
-        (Display.responderCoalgebraEquiv S
-          (Responder.reindex first (Responder.reindex second terminalR))
-          (Display.M (Display.responder U)))
-          (Responder.reindexCoalgebra S T first dfirst
-            (Responder.reindex second terminalR)
-            (Responder.reindexCoalgebra T U second dsecond terminalR terminalD))
-          current displayed query precondition
-      let rightObligation :=
-        (Display.responderCoalgebraEquiv S
-          (Responder.reindex (second.comp first) terminalR)
-          (Display.M (Display.responder U)))
-          (Responder.reindexCoalgebra S U (second.comp first)
-            (dsecond.comp dfirst) terminalR terminalD)
-          current displayed query precondition
-      let runEq := runFree_reindex second terminalR (first query) current
-      have hObligation :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder U)) runEq leftObligation =
-            rightObligation := reindexCoalgebra_comp_obligation S T U
-        first dfirst second dsecond (Responder.terminal (P := RPoly))
-        (Display.Coalgebra.terminal (Display.responder U))
-        current displayed query precondition
-      let leftResult := (Responder.reindex second terminalR).runFree
-        (first query) current
-      let rightResult := terminalR.runFree ((first query).liftM second) current
-      let Evidence := fun result :
-          P.B query × PFunctor.M (RPoly ⊸ y.{uA'', uB'}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder U) result.2
-      have hSigma :
-          (⟨leftResult, leftObligation⟩ : Σ result, Evidence result) =
-            ⟨rightResult, rightObligation⟩ := by
-        apply Sigma.ext runEq
-        exact (transportRunEvidence_heq _ _ runEq leftObligation).symm.trans
-          (heq_of_eq hObligation)
-      have hPost : leftObligation.1 ≍ rightObligation.1 :=
-        congr_arg_heq (fun result : Σ result, Evidence result =>
-          result.2.1) hSigma
-      let secondR := Responder.reindex second terminalR
-      let secondD := Responder.reindexCoalgebra T U second dsecond
-        terminalR terminalD
-      let outerResult := (Responder.terminal (P := Q)).runFree
-        (first query) (reindexBehavior second current)
-      let stateRun := secondR.runFree (first query) current
-      let presentedResult :
-          P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) :=
-        ⟨stateRun.1, secondR.behavior stateRun.2⟩
-      let outerEvidence := runFreeDisplayed T
-        (Responder.terminal (P := Q))
-        (Display.Coalgebra.terminal (Display.responder T))
-        (dfirst query precondition) (reindexBehavior second current) middle
-      let mappedStateEvidence :
-          S.direction query precondition presentedResult.1 ×
-            Display.M (Display.responder T)
-              presentedResult.2 :=
-        ⟨leftObligation.1,
-          toDisplayedBehavior T secondR (Display.M (Display.responder U))
-            secondD stateRun.2 leftObligation.2⟩
-      let presentationEq := runFree_terminal secondR (first query) current
-      have hPresentation :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder T)) presentationEq outerEvidence =
-            mappedStateEvidence := by
-        have h := runFreeDisplayed_toDisplayedBehavior T secondR
-          (Display.M (Display.responder U)) secondD
-          (first query) (dfirst query precondition) current displayed
-        change transportRunEvidence _ _ presentationEq outerEvidence = _ at h
-        change transportRunEvidence _ _ presentationEq outerEvidence =
-          mappedStateEvidence
-        exact h
-      let PresentationEvidence := fun result :
-          P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder T) result.2
-      have hPresentationSigma :
-          (⟨outerResult, outerEvidence⟩ :
-            Σ result, PresentationEvidence result) =
-          ⟨presentedResult, mappedStateEvidence⟩ := by
-        apply Sigma.ext presentationEq
-        exact
-          (transportRunEvidence_heq _ _ presentationEq outerEvidence).symm.trans
-            (heq_of_eq hPresentation)
-      have hOuterPost : outerEvidence.1 ≍ leftObligation.1 :=
-        congr_arg_heq
-          (fun result : Σ result, PresentationEvidence result => result.2.1)
-          hPresentationSigma
-      have hLeft :
-          (respondDisplayed S sequential query precondition).1 = outerEvidence.1 := by
-        exact respondDisplayed_reindexDisplayedBehavior_post S T first dfirst
-          (reindexBehavior second current) middle query precondition
-      have hRight :
-          (respondDisplayed S composite query precondition).1 = rightObligation.1 := by
-        have h := respondDisplayed_reindexDisplayedBehavior_post S U
-          (second.comp first) (dsecond.comp dfirst)
-          current displayed query precondition
-        change (respondDisplayed S composite query precondition).1 = _ at h
-        change _ = rightObligation.1
-        exact h
-      exact (heq_of_eq hLeft).trans
-        (hOuterPost.trans (hPost.trans (heq_of_eq hRight.symm)))
+    have hShape := reindexDisplayedBehavior_comp_head S T U second dsecond first dfirst
+      current displayed
     let hDirection :
         (Display.mStep (Display.responder S)).B
             (reindexBehavior first (reindexBehavior second current))
