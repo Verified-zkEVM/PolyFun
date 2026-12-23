@@ -67,12 +67,6 @@ namespace TwoParty
 
 open TwoParty
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the sequential-composition lemmas below rewrite through the runner and the
-strategy family there. `implicit_reducible` (unlike `reducible`) stays
-invisible to simp validation and instance search. -/
-attribute [local implicit_reducible] run InteractionOver.runTypeTree
-
 /-- A lawful monad whose independent effects may be swapped: running `ma` and then `mb` gives
 the same result as running `mb` and then `ma`.
 

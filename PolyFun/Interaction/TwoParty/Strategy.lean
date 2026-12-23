@@ -90,12 +90,6 @@ namespace TwoParty
 variable {m : Type u → Type u}
 open TwoParty
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the runner lemmas below rewrite through the strategy family and the generic
-runner there. `implicit_reducible` (unlike `reducible`) stays invisible to
-simp validation and instance search. -/
-attribute [local implicit_reducible] InteractionOver.runTypeTree
-
 /-- The ordinary paired two-party local syntax specialized to plain type trees,
 using the identity lens on `TypeTree.basePFunctor` and roles as node metadata. -/
 @[expose, implicit_reducible]

@@ -145,11 +145,6 @@ add). The target is therefore the categorical product `*`, not the tensor `⊗`:
 the tensor combines directions multiplicatively and does not match the
 coproduct-shaped fibers here. -/
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the coproduct-splitting equations below rewrite lenses stored as `ihom`
-positions, so `ihom` must unfold there for the rewrites to type-check. -/
-attribute [local implicit_reducible] ihom
-
 /-- The positions of `[q₁ + q₂, r]` split as a product: a lens `q₁ + q₂ ⇆ r` is
 exactly a pair of lenses `(q₁ ⇆ r, q₂ ⇆ r)`, by the universal property of the
 coproduct. This is the position component of `Equiv.ihomSum`, and equally identifies

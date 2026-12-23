@@ -39,8 +39,6 @@ namespace Interaction.Execution.ReactiveProcess
 
 open PFunctor MonadAttach
 
-attribute [local implicit_reducible] signature Response
-
 /-- **A process's own conservation certificate.** Each action's charge `κ` is paid by the
 potential, plus the credit `cin` of a received packet; a send also pays the credit `cout` it
 attaches to its packet. -/

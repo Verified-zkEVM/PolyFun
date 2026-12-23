@@ -46,13 +46,6 @@ variable {D : PFunctor.{uDA, uB}} {E : PFunctor.{uEA, uB}}
 variable (body : ∀ a : D.A,
   ITree (D + E : PFunctor.{max uDA uEA, uB}) (D.B a))
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the proofs below need `(D + E).B` at `.inl`/`.inr` events to unfold there,
-which goes through the sum functor's `Sum.elim` child family.
-`implicit_reducible` restores that without touching simp or typeclass
-resolution. -/
-attribute [local implicit_reducible] Sum.elim
-
 @[simp] theorem interpMrec_pure (r : α) :
     interpMrec body (pure (F := (D + E : PFunctor.{max uDA uEA, uB})) r) = pure r :=
   eq_pure_of_dest (shape'_corec_apply (mutualRecStep body) _)

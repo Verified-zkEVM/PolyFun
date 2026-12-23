@@ -65,10 +65,6 @@ universe u v uS uA uB uA₂ uB₂ vA vB vA₂ vB₂
 
 namespace PFunctor
 
-/- Lean compares the sigma presentations of polynomial objects and indices at
-implicit transparency in the flattened maps below. -/
-attribute [local implicit_reducible] PFunctor.Idx DynSystem.wrap DynSystem.expose DynSystem.update
-
 namespace DynSystem
 
 variable {p q : PFunctor.{u, u}} {State : Type u}

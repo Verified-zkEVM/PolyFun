@@ -104,13 +104,6 @@ def toTypeTree : (n : Nat) → Chain n → TypeTree
   | n + 1, ⟨spec, cont⟩ =>
       TypeTree.substMonoid.mul.toFunA ⟨spec, fun tr => toTypeTree n (cont tr)⟩
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the flattening lemmas below equate `toTypeTree` layers with `FreeM.append`
-through the substitution monoid there. `implicit_reducible` (unlike
-`reducible`) stays invisible to simp validation and instance search. -/
-attribute [local implicit_reducible] PFunctor.FreeP.substMonoid PFunctor.FreeP.mul
-  toTypeTree
-
 @[simp, grind =]
 theorem toTypeTree_zero (c : Chain 0) : toTypeTree 0 c = TypeTree.done := rfl
 

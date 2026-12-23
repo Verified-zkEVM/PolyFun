@@ -59,11 +59,11 @@ namespace PFunctor
 namespace CartesianClosed
 
 /- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the exponential-adjunction equations below rewrite through the cartesian
+the exponential-adjunction equations below rewrite through the indexed
 product and exponential constructions there. `implicit_reducible` (unlike
 `reducible`) keeps them opaque to simp and typeclass resolution, and needs
 no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.instHMulPFunctor PFunctor.pi PFunctor.exp
+attribute [local implicit_reducible] PFunctor.pi PFunctor.exp
 
 /-- The evaluation lens `exp r q * q ⇆ r`, the counit of the cartesian
 exponential adjunction (Niu–Spivak Exercise 5.32).

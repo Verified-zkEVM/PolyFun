@@ -59,8 +59,6 @@ variable {Node result S : Type} {boundary : PortBoundary}
   {network : Network Node boundary result} [DecidableEq Node]
   {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
-attribute [local implicit_reducible] signature Response
-
 /-- Every successful activation consumes one unit, even when it performs no local transition. -/
 theorem elapsed_activate
     (impl : (node : Node) → Handler (StateT S m) (network.effect node))

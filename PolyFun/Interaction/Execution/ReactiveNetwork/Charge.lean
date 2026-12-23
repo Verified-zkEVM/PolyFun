@@ -71,8 +71,6 @@ as counted by `State.elapsed`. -/
 
 section Productive
 
-attribute [local implicit_reducible] signature Response
-
 /-- Whether activating `id` advances its local machine: the node is unfinished and, when it is
 receiving, has mail. Finished no-ops and blocked receives are administrative. -/
 @[expose] def isProductive (id : Node) (state : State network S) : Bool :=

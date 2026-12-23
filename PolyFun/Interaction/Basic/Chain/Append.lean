@@ -66,15 +66,12 @@ namespace Chain
 the concatenation lemmas below equate flattened chains with `FreeM.append`
 through the substitution monoid there. `implicit_reducible` (unlike
 `reducible`) stays invisible to simp validation and instance search. -/
-attribute [local implicit_reducible]
-  PFunctor.FreeP.substMonoid PFunctor.FreeP.mul TypeTree.Chain toTypeTree
+attribute [local implicit_reducible] PFunctor.FreeP.substMonoid TypeTree.Chain
 
 /-- Transport a chain across an equality of its round count. -/
 @[expose]
 def castRounds {m n : Nat} (h : m = n) (c : Chain m) : Chain n :=
   h ▸ c
-
-attribute [local implicit_reducible] castRounds
 
 @[simp]
 theorem castRounds_rfl {m : Nat} (c : Chain m) : castRounds rfl c = c := rfl
