@@ -7,8 +7,6 @@ Authors: Quang Dao
 module
 
 public import Mathlib.Data.PNat.Basic
--- import all: unfolds `OpenProcessSamplerEquiv`
-import all PolyFun.Interaction.Open.OpenProcessSamplerEquiv
 public import PolyFun.Interaction.Open.OpenProcessFactorization
 public import PolyFun.Interaction.Open.OpenProcessSamplerEquiv
 

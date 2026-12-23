@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The map recurses through the runtime-path families of `Path.lean`.
-import all PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path
 
 /-!
