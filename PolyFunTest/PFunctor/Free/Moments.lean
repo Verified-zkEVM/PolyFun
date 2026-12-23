@@ -73,8 +73,8 @@ private theorem coeff_toss (n : ℕ) :
 example : pathPolynomial toss (fun r => if output toss r then 2 else 0)
     (fun b => if b then 1 else 0) = Polynomial.monomial 2 (2⁻¹ : ℝ≥0∞) := by
   ext n
-  rw [coeff_toss, Polynomial.coeff_monomial, Finsupp.single_apply]
-  simp only [@eq_comm ℕ 2]
+  rw [coeff_toss]
+  grind [Polynomial.coeff_monomial]
 
 /-- Toss once, and again after heads. -/
 def tossTwice : FreeM coin Bool := toss.bind fun b => if b then toss else pure false

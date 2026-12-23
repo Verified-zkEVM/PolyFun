@@ -8,7 +8,6 @@ module
 
 public import PolyFun.PFunctor.Derivative.Count
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
-import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # The generating polynomial of a finite run
