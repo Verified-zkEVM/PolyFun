@@ -585,3 +585,28 @@ The [Parliament walkthrough](../../Examples/Parliament/Docs/walkthrough.md) appl
 APIs to legal meeting inputs, finite prefixes with event labels, safety specifications,
 and the application's resumption semantics. Its writer-handler erasure proof instantiates
 `runChunk_natural` without changing the underlying application machine.
+
+## Generating polynomials of finite runs
+
+`PFunctor.count` gives every request weight one. `PFunctor.countWith` takes a weight in a semiring
+for each request. The coefficient of degree `n` is then the total weight of the requests with `n`
+answers (`coeff_countWith`), and marking a set of `k` answers is still counted by the `k`-th Hasse
+derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the interface with
+`size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
+`size`.
+
+[`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
+completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A
+path contributes one monomial. Its exponent is the cost of the path, and its coefficient is the
+probability of the path times the reward of its result. With unit reward the coefficient of degree
+`j` is the probability of paying exactly `j` (`coeff_pathPolynomial_one`).
+
+The Hasse derivative of order `k` at one is the expected number of ways to choose `k` paid units
+(`hasseDeriv_pathPolynomial_eval_one`). At order one this is the expected charge
+(`derivative_pathPolynomial_charge_eval_one`), and `expectedQueryCount` when every request costs
+one. Order two sees more than the mean. A run that costs one has no pairs. A run that costs zero or
+two with equal probability has the same mean cost and half a pair on average.
+
+The laws take finitely many completed paths, which `FreeM.Path` has when every request has finitely
+many answers. A path that stops early stands for every tape of answers that begins with it, so
+giving all paths the same weight does not give their probabilities.

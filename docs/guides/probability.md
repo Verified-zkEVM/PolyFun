@@ -440,7 +440,9 @@ relates kernel comparison to function factorization for deterministic experiment
   To measure events on completed paths, choose a measurable space on paths and use `pathMeasure`.
   Over discrete answer spaces, both measures have mass one. A measurable length map recovers
   the query-count measure (`map_length_pathMeasure_of_measurable`), and a measurable output
-  map recovers the program denotation (`map_output_pathMeasure_of_measurable`).
+  map recovers the program denotation (`map_output_pathMeasure_of_measurable`). For the
+  distribution of a cost of the path, see
+  [generating polynomials of finite runs](pfunctor.md#generating-polynomials-of-finite-runs).
 - **Measure semantics of monads**
   ([`Monad/Measure`](../../PolyFun/Control/Monad/Measure.lean),
   [`Monad/Measure/Failure`](../../PolyFun/Control/Monad/Measure/Failure.lean),
