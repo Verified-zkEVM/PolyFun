@@ -130,6 +130,7 @@ inductive WireCommand where
   | report (actor : MemberId) (committee : CommitteeId) (question : QuestionId)
   | resumeDue (actor : MemberId) (question : QuestionId)
   | resumeRecess (actor : MemberId)
+  | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
   | unsupported (name : String)
   deriving ToJson, FromJson
@@ -163,6 +164,7 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .report a c q => .report a c q
   | .resumeDue a q => .resumeDue a q
   | .resumeRecess a => .resumeRecess a
+  | .declareAdjourned a => .declareAdjourned a
   | .nextMeeting a c n => .nextMeeting a c n
   | .unsupported name => .unsupported name
 
@@ -195,6 +197,7 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .report a c q => .report a c q
   | .resumeDue a q => .resumeDue a q
   | .resumeRecess a => .resumeRecess a
+  | .declareAdjourned a => .declareAdjourned a
   | .nextMeeting a c n => .nextMeeting a c n
   | .unsupported name => .unsupported name
 

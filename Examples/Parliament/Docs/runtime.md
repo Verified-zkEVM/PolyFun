@@ -264,6 +264,12 @@ even on a line that begins with `!`.
 A JSON command and a guided command are entered exactly, with no implied step. That is
 the way to record that a member made a motion without being recognized.
 
+A meeting ends with `adjourn MEMBER`, a motion that is seconded and voted on, or with
+`adjourned`, the chair's declaration that there is no further business. The declaration
+needs no quorum, so a meeting that has lost its quorum can still be closed. It is out of
+order while a question is pending or a member seeks the floor, and `!` records it then
+with the breach of `further-business`.
+
 `Shorthand.write` gives a line for a command. A test checks that each such line is read
 back as the same command, over every input of every regression journal. A secondary
 amendment and the start of a new meeting have no line, and are entered as JSON.

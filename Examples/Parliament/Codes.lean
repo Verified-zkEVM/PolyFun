@@ -53,7 +53,7 @@ inductive RuleCode where
   | presidingOfficer | chairSuccession | chairDebated | memberPresent | quorum
   | floorRequired | floorOccupied | chairImpartial | secondRequired | orderOfBusiness
   | precedence | undebatable | debateClosed | speechLimit | rightToDebate | chairVote
-  | voterEligible | postponeLimit | postponedNotDue
+  | voterEligible | postponeLimit | postponedNotDue | furtherBusiness
   deriving DecidableEq, Repr
 
 namespace RuleCode
@@ -63,7 +63,7 @@ def all : List RuleCode :=
   [presidingOfficer, chairSuccession, chairDebated, memberPresent, quorum, floorRequired,
     floorOccupied, chairImpartial, secondRequired, orderOfBusiness, precedence, undebatable,
     debateClosed, speechLimit, rightToDebate, chairVote, voterEligible, postponeLimit,
-    postponedNotDue]
+    postponedNotDue, furtherBusiness]
 
 /-- The stable name of a rule, used in configuration, messages and audits. -/
 def name : RuleCode → String
@@ -86,6 +86,7 @@ def name : RuleCode → String
   | voterEligible => "voter-eligible"
   | postponeLimit => "postpone-limit"
   | postponedNotDue => "postponed-not-due"
+  | furtherBusiness => "further-business"
 
 /-- The rule in one line, in this model's own words. -/
 def title : RuleCode → String
@@ -113,6 +114,9 @@ def title : RuleCode → String
   | voterEligible => "only voting members who are present vote"
   | postponeLimit => "a question is postponed no later than the next regular session"
   | postponedNotDue => "a postponed question is not taken up before its time"
+  | furtherBusiness =>
+    "the chair declares the meeting adjourned without a motion only when no business is \
+      pending and no member seeks the floor"
 
 /-- The paragraphs of RONR (12th ed.) on which the rule rests. `Docs/coverage.md` says where the
 modeled rule differs from them. -/
@@ -136,6 +140,7 @@ def cite : RuleCode → Cite
   | voterEligible => ⟨45, 56, 56⟩
   | postponeLimit => ⟨14, 6, 6⟩
   | postponedNotDue => ⟨14, 13, 13⟩
+  | furtherBusiness => ⟨21, 15, 15⟩
 
 /-- Look a rule up by its stable name. -/
 def ofName? (name : String) : Option RuleCode := all.find? (·.name == name)

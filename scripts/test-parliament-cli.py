@@ -317,7 +317,9 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
              'move ben fund the library', 'carried', 'second cleo', 'speak ben', 'speak dev',
              'yes ben cleo', 'no dev', 'result', 'move dev plant trees', 'second ben',
              'agreed', 'here ada zed', 'gone dev zed', 'yes ben',
-             '{"propose":{"actor":2,"motion":{"main":{"text":["pave"]}}}}', 'quit']
+             '{"propose":{"actor":2,"motion":{"main":{"text":["pave"]}}}}',
+             'floor cleo', 'adjourned', 'recognize cleo', 'yield cleo',
+             'time 2026-01-15T21:05', 'adjourned', 'adjourned', 'quit']
     result = run('new', '--config', config_path, '--dir', implied, text='\n'.join(lines) + '\n')
     assert 'Accepted revisions 1 to 4:\n  here ada\n  here ben\n  here cleo\n  here dev\n' in result.stdout
     assert ('Accepted revisions 8 to 10:\n  floor ben (implied)\n  recognize ben (implied)\n'
@@ -346,14 +348,23 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
                      + ['yieldFloor', 'requestFloor', 'recognize', 'speak']
                      + ['yieldFloor', 'openVote', 'vote', 'vote', 'vote', 'announce']
                      + ['requestFloor', 'recognize', 'propose', 'second']
-                     + ['stateQuestion', 'seekConsent', 'closeConsent'])
+                     + ['stateQuestion', 'seekConsent', 'closeConsent']
+                     + ['requestFloor', 'recognize', 'yieldFloor', 'declareAdjourned'])
     assert not any(i.get('override', False) for i in journal(implied)['inputs'])
-    md = (exported(implied, 32) / 'minutes.md').read_text()
+    # The chair declares the meeting adjourned only when no member seeks the floor, and once.
+    assert ('Rejected: out of order: the chair declares the meeting adjourned without a motion '
+            'only when no business is pending and no member seeks the floor '
+            '[further-business, RONR 21:15]. Enter `!` to record it as it happened'
+            ) in result.stdout
+    assert 'Rejected: not possible: ' in result.stdout
+    md = (exported(implied, 36) / 'minutes.md').read_text()
+    assert 'The meeting adjourned at 21:05.\n' in md
+    assert 'had not adjourned' not in md
     assert ('Ben Okoro moved “fund the library” (question 0). '
             'The motion was adopted by counted vote (2 yes, 1 no).') in md
     assert ('Dev Anand moved “plant trees” (question 2). '
             'The motion was adopted by unanimous consent.') in md
-    run('verify', implied / 'journal.json', exported(implied, 32))
+    run('verify', implied / 'journal.json', exported(implied, 36))
     # Two members share a first name, so the first name alone names neither.
     twins = copy.deepcopy(config)
     twins['members'][1]['name'] = 'Ada Okoro'

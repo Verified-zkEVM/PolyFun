@@ -167,6 +167,31 @@ def recessAcrossMidnight : Scenario Unit := do
   clock ⟨2026, 1, 16⟩
   send (.resumeRecess 0)
 
+/-- The chair declares the meeting adjourned without a motion. The declaration waits until no
+business is pending and no member seeks the floor. It needs no quorum, and the assembly then
+convenes its next meeting. -/
+def chairAdjourns : Scenario Unit := do
+  start
+  rejected (.declareAdjourned 1) (.breach .presidingOfficer)
+  let _ ← mainMotion
+  rejected (.declareAdjourned 0) (.breach .furtherBusiness)
+  adopt
+  send (.requestFloor 2)
+  rejected (.declareAdjourned 0) (.breach .furtherBusiness)
+  send (.recognize 0 2)
+  rejected (.declareAdjourned 0) (.breach .furtherBusiness)
+  send (.yieldFloor 2)
+  send (.attendance 0 3 false)
+  send (.attendance 0 4 false)
+  check (!(← get).state.hasQuorum rules) "the assembly kept its quorum"
+  send (.declareAdjourned 0)
+  check ((← get).state.phase == .adjourned) "the meeting was not adjourned"
+  check ((← get).events.contains (.adjourned 0)) "missing adjournment event"
+  impossible (.declareAdjourned 0) .wrongPhase
+  clock ⟨2026, 2, 15⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true)
+  check ((← get).state.phase == .dormant) "the next meeting did not convene"
+
 /-- Take a counted vote in which the member in the chair does not vote. -/
 def decide (yes no : List MemberId) : Scenario Unit := do
   send (.openVote (← presiding))
@@ -348,6 +373,9 @@ def openHandler : IO Unit := do
 /-- info: recess across midnight: 19 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "recess across midnight" recessAcrossMidnight
+/-- info: chair adjourns: 25 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "chair adjourns" chairAdjourns
 /-- info: polyfunReplay: ok -/
 #guard_msgs in
 #eval polyfunReplay

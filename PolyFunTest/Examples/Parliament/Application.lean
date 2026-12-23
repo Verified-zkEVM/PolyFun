@@ -94,6 +94,8 @@ def scenarios : List (String × Scenario Unit) := [
     ("appeal continuation", Edges.appealContinuation), ("unfinished", Edges.unfinishedBusiness),
     ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
     ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair),
+    ("chair adjourns", Edges.chairAdjourns),
+    ("adjourned over business", Irregular.adjournedOverBusiness),
     ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
     ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits),
     ("small board", Relaxed.smallBoard), ("relaxed override", Relaxed.relaxedOverride),
@@ -519,7 +521,7 @@ def lines : IO Unit := do
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes
-/-- info: shorthand: 1063 of 1068 inputs written and read back -/
+/-- info: shorthand: 1101 of 1108 inputs written and read back -/
 #guard_msgs in
 #eval shorthand
 /-- info: votesInMinutes: ok -/

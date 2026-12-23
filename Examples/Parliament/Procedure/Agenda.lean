@@ -92,6 +92,20 @@ def resumeRecess (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result 
   ensure (s.recessUntil.all (fun ends => decide (ends ≤ s.now))) .notDue
   pure ({ s with phase := .business, recessUntil := none }, [])
 
+/-- The chair declares the meeting adjourned without a motion. This is in order when no
+question is pending, no motion awaits its statement, no question of order is open, and no member
+holds or seeks the floor. It needs no quorum, so a meeting can always be closed. A declaration
+that is recorded while business is pending leaves that business as an adopted motion to adjourn
+leaves it. -/
+def declareAdjourned (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
+  chair s actor
+  business s
+  rule .furtherBusiness (s.pending.isEmpty && s.proposal.isNone && s.judgment.isNone &&
+    s.ruling.isNone && s.floor.isNone && s.requests.isEmpty)
+  pure ({ s with
+    phase := .adjourned, adjournedOn := some s.now.date, floor := none, requests := [] },
+    [.adjourned s.calendar.meeting])
+
 /-- Carry unfinished pending business separately from tabled and postponed bundles. The
 quarterly interval runs from the date of adjournment to the date of the new session. -/
 def carryPending (s : AssemblyState D) (newSession : Bool) : List (Question D) :=
@@ -180,6 +194,7 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
   | .report a c q => report rules s a c q
   | .resumeDue a q => resumeDue rules s a q
   | .resumeRecess a => resumeRecess s a
+  | .declareAdjourned a => declareAdjourned s a
   | .nextMeeting a calendar newSession => nextMeeting s a calendar newSession
   | .unsupported _ => .reject .unsupported
 

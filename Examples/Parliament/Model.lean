@@ -314,6 +314,8 @@ inductive Command (D : MotionDomain) where
   | report (actor : MemberId) (committee : CommitteeId) (question : QuestionId)
   | resumeDue (actor : MemberId) (question : QuestionId)
   | resumeRecess (actor : MemberId)
+  /-- The chair declares the meeting adjourned without a motion. -/
+  | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
   | unsupported (name : String)
   deriving DecidableEq

@@ -64,6 +64,19 @@ def chairAndVoter : Scenario Unit := do
   check ((← get).events.any (· matches .decided _ true ⟨2, 1⟩)) "the vote was not counted"
   check ((← get).flags == [.chairImpartial, .floorRequired, .voterEligible]) "wrong flags"
 
+/-- The chair declares the meeting adjourned while a question is pending. The record keeps the
+breach, and the question is still pending when the adjourned meeting convenes. -/
+def adjournedOverBusiness : Scenario Unit := do
+  start
+  let id ← mainMotion
+  rejected (.declareAdjourned 0) (.breach .furtherBusiness)
+  irregular (.declareAdjourned 0) [.furtherBusiness]
+  check ((← get).state.phase == .adjourned) "the meeting was not adjourned"
+  clock ⟨2026, 1, 16⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 2, 15⟩, meeting := 1, session := 0 } false)
+  check ((← get).state.pending.any (·.id == id)) "the pending question was lost"
+  check ((← get).flags == [.furtherBusiness]) "wrong flags"
+
 /-- No override records an act that the model cannot describe. -/
 def limits : Scenario Unit := do
   start
@@ -93,6 +106,9 @@ def limits : Scenario Unit := do
 /-- info: chair and voter: 17 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair and voter" chairAndVoter
+/-- info: adjourned over business: 15 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "adjourned over business" adjournedOverBusiness
 /-- info: limits: 10 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "limits" limits

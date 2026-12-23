@@ -151,6 +151,7 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
   | "report" => pure (.report actor (← value "Committee ID: ") (← value "Main question ID: "))
   | "resumeDue" => pure (.resumeDue actor (← value "Main question ID: "))
   | "resumeRecess" => pure (.resumeRecess actor)
+  | "declareAdjourned" => pure (.declareAdjourned actor)
   | "nextMeeting" => pure (.nextMeeting actor
       (← value "Calendar JSON (nextRegular, meeting, session, termsContinue): ")
       (← value "New session (true/false): "))
@@ -162,7 +163,7 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "lackSecond", "withdraw", "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote",
   "vote", "announce", "declare", "count", "seekConsent", "object", "closeConsent", "report",
   "resumeDue",
-  "resumeRecess", "nextMeeting", "unsupported"]
+  "resumeRecess", "declareAdjourned", "nextMeeting", "unsupported"]
 
 /-- Read one line: a JSON object, the name of a command followed by guided parameters, or a
 line of the shorthand. A JSON object and a guided command are entered exactly. A line of the
