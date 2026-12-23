@@ -98,8 +98,7 @@ variable {t s u : ITree F α}
 
 @[trans] theorem trans' (h₁ : t ≅ s) (h₂ : s ≅ u) : t ≅ u := Eq.trans h₁ h₂
 
-/-- One-step characterisation: two ITrees are strongly bisimilar iff their
-`shape'` agrees. Provable by `ITree.bisim`. -/
+/-- Strongly bisimilar trees have the same one-step unfolding `shape'`. -/
 theorem dest (h : t ≅ s) : shape' t = shape' s := congrArg shape' h
 
 end Bisim
