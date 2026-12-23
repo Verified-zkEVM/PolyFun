@@ -42,6 +42,8 @@ the calls of `x` plus the expected leaf cost. At the zero leaf cost it is the ex
   measure fold of `withPathCharge c x`. The expected-charge reading charges a call before its
   answer is drawn, and `withPathCharge` charges it on the completed path. Total mass one
   makes the two charges agree.
+* `PFunctor.FreeM.lintegral_charge_pathMeasure`: the same integral over the completed paths
+  themselves, for a measurable space chosen on them.
 * `PFunctor.FreeM.expectedQueryCount_eq_wpFold`: under discrete answers, the expected query count
   under `PFunctor.AnswerMeasure` is the expected charge with unit charge at every call.
 * `PFunctor.FreeM.wpFold_expectedCharge_liftM_le`: **expected-cost transfer**. If each
@@ -169,6 +171,17 @@ theorem lintegral_measureFold_withPathCharge [∀ a, DiscreteMeasurableSpace (P.
       wpFold (OpSpec.expectedCharge ν c) x fun _ => 0 := by
   rw [lintegral_measureFold_eq_wpFold ν _ (post := fun s => s) measurable_id]
   exact wpFold_lintegral_withPathCharge ν (AddMonoidHom.id ℝ≥0∞) c x
+
+/-- The expected charge as an integral over completed paths: the charge of the path taken, read
+through an additive map `φ` into `ℝ≥0∞`, has the expected charge `φ ∘ c` as its mean under the path
+measure. -/
+theorem lintegral_charge_pathMeasure [P.AnswerMeasure] [∀ a, DiscreteMeasurableSpace (P.B a)]
+    {ω : Type w} [AddZeroClass ω] (φ : ω →+ ℝ≥0∞) (c : P.A → ω) (x : FreeM P α)
+    [MeasurableSpace (Path x)] [DiscreteMeasurableSpace (Path x)] :
+    ∫⁻ r, φ (Path.charge c x r) ∂pathMeasure x =
+      wpFold (OpSpec.expectedCharge AnswerMeasure.toMeasure (φ ∘ c)) x fun _ => 0 := by
+  rw [← wpFold_lintegral_withPathCharge, withPathCharge, wpFold_map']
+  exact lintegral_measureFold_eq_wpFold _ _ .of_discrete
 
 /-- The expected number of calls on a completed path is the expected charge of the unit charge. -/
 theorem expectedQueryCount_eq_wpFold [P.AnswerMeasure] [∀ a, DiscreteMeasurableSpace (P.B a)]
