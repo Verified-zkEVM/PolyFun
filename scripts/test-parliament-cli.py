@@ -135,6 +135,15 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
                 answer={'allowed': True, 'reason': 'stale'}), 'quit']) + '\n'
     result = run('resume', meeting, text=invalid)
     assert 'Input error' in result.stdout and 'Rejected' in result.stdout
+    assert 'Rejected: not possible: this procedure is outside the modeled subset' in result.stdout
+    assert (meeting / 'journal.json').read_bytes() == before
+
+    # A breached rule is named with its citation, and so is every further breach.
+    breach = command('propose', actor=0, motion={'main': {'text': ['pave', 'the', 'road']}})
+    result = run('resume', meeting, text=breach + '\nquit\n')
+    assert ('Rejected: out of order: the presiding officer does not debate or make motions '
+            'while presiding [chair-impartial, RONR 43:29]; also breached: floor-required'
+            ) in result.stdout
     assert (meeting / 'journal.json').read_bytes() == before
 
     # Guided terminal actions (including structured motions) follow the same machine.

@@ -12,6 +12,7 @@ public import Examples.Parliament.App.Main
 public import Examples.Parliament.App.Memory
 public import Examples.Parliament.App.Storage
 public import Examples.Parliament.App.Terminal
+public import Examples.Parliament.Codes
 public import Examples.Parliament.Content
 public import Examples.Parliament.Engine
 public import Examples.Parliament.Foundation
@@ -22,6 +23,7 @@ public import Examples.Parliament.Minutes.Document
 public import Examples.Parliament.Minutes.History
 public import Examples.Parliament.Minutes.Render
 public import Examples.Parliament.Model
+public import Examples.Parliament.Policy
 public import Examples.Parliament.Procedure.Actions
 public import Examples.Parliament.Procedure.Agenda
 public import Examples.Parliament.Procedure.Disposition

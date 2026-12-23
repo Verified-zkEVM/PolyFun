@@ -1,0 +1,96 @@
+/-
+Copyright (c) 2026 PolyFun Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Devon Tuma
+-/
+
+module
+
+public import PolyFunTest.Examples.Parliament.Scenarios
+meta import PolyFunTest.Examples.Parliament.Scenarios
+
+/-! # Strict, lenient and propositional readings of one rule program -/
+
+open Parliament ParliamentTest
+
+@[expose] public section
+
+namespace ParliamentTest.Readings
+
+/-- A proposal that has no second, in a meeting that has since lost its quorum. -/
+def unsecondedWithoutQuorum : Scenario Unit := do
+  start
+  floorFor 1
+  send (.propose 1 (.main ["plant", "trees"]))
+  approve
+  send (.attendance 0 3 false)
+  send (.attendance 0 4 false)
+
+/-- Enforce the quorum, record a missing second, and leave the other rules enforced. -/
+def flagSeconds : Policy
+  | .secondRequired => .flag
+  | _ => .enforce
+
+/-- A small board's choice: no seconds, and a missing quorum is recorded. -/
+def smallBoard : Policy
+  | .secondRequired => .off
+  | .quorum => .flag
+  | _ => .enforce
+
+def expect (name : String) (condition : Bool) : IO Unit :=
+  unless condition do throw (IO.userError s!"readings: {name}")
+
+def readings : IO Unit := do
+  let .ok (_, run) := unsecondedWithoutQuorum.run {} | throw (IO.userError "setup failed")
+  let s := run.state
+  let state : Command wordDomain := .stateQuestion 0
+  let program := Procedure.procedure rules s state
+  -- The strict reading stops at the first breach. `breaches` lists both.
+  expect "strict" (match step rules s state with
+    | .error rejection => rejection == .breach .secondRequired
+    | .ok _ => false)
+  expect "breaches" (breaches rules s state == [.secondRequired, .quorum])
+  -- With nothing enforced the question is stated, and both breaches are on the record.
+  expect "audit" (match program.read Policy.audit with
+    | (.ok (next, _), flags) =>
+      next.pending.length == 1 && flags == [.secondRequired, .quorum]
+    | _ => false)
+  -- A breach recorded before the reading is rejected stays on the record.
+  expect "flag then enforce" (match program.read flagSeconds with
+    | (.error rejection, flags) => rejection == .breach .quorum && flags == [.secondRequired]
+    | _ => false)
+  -- A rule that is off leaves no record.
+  expect "off" (match program.read smallBoard with
+    | (.ok _, flags) => flags == [.quorum]
+    | _ => false)
+  -- No policy passes an impossibility. Member 3 has left, and a proposal is already waiting.
+  let again : Command wordDomain := .propose 3 (.main ["pave", "the", "road"])
+  expect "impossible" (match (Procedure.procedure rules s again).read Policy.audit with
+    | (.error rejection, flags) =>
+      rejection == .impossible .businessPending && flags == [.memberPresent]
+    | _ => false)
+  -- A rejection names its rule and cites it.
+  expect "describe" ((Rejection.breach .secondRequired).describe ==
+    "out of order: a motion needs a second before the chair states it \
+      [second-required, RONR 4:9-14]")
+  IO.println "readings: ok"
+
+/-- info: readings: ok -/
+#guard_msgs in
+#eval readings
+
+/-- The reading as a proposition needs no handler. A second that is in order comes from a member
+who is present and is not the chair, and it leaves the proposal seconded by that member. -/
+example (s : AssemblyState wordDomain) (actor : MemberId)
+    (result : Procedure.Result wordDomain) (h : (Procedure.second s actor).Derives result) :
+    s.isPresent actor = true ∧ actor ≠ s.chair ∧
+      ∃ q, s.proposal = some q ∧ result.1.proposal = some { q with seconder := some actor } := by
+  obtain ⟨present, -, notChair, q, proposal, -, -, rfl⟩ :
+      s.isPresent actor = true ∧ s.phase = .business ∧ actor ≠ s.chair ∧
+        ∃ q, s.proposal = some q ∧ actor ≠ q.maker ∧ q.seconder = none ∧
+          ({ s with proposal := some { q with seconder := some actor } },
+            [Event.seconded q.id actor]) = result := by
+    simpa [Procedure.second, Procedure.member, Procedure.business] using h
+  exact ⟨present, notChair, q, proposal, rfl⟩
+
+end ParliamentTest.Readings

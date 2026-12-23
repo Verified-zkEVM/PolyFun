@@ -22,8 +22,8 @@ structure ReplayError (D : MotionDomain) where
   index : Nat
   /-- First command that failed validation. -/
   command : Command D
-  /-- Rule rejection returned by that command. -/
-  error : RuleError
+  /-- Rejection returned by that command. -/
+  error : Rejection
   /-- State reached immediately before rejection. -/
   state : AssemblyState D
   /-- Successfully applied commands preceding the rejection. -/

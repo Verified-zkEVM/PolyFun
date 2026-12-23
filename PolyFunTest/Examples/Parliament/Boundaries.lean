@@ -37,11 +37,19 @@ example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := 
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide
 example : applyWordSecondary ["a", "b"] ⟨0, 2, []⟩ (.narrow 1 1) = some ⟨1, 1, []⟩ := by decide
 
+example : (RuleCode.all.map RuleCode.name).Nodup := by decide
+example (code : RuleCode) : code ∈ RuleCode.all := by cases code <;> decide
+
 noncomputable example := @MeetingP
 noncomputable example := @JudgmentSig
 noncomputable example := @Script
 noncomputable example := @boundedScript
 noncomputable example := @meetingSystem
+noncomputable example := @RuleSig
+noncomputable example := @RuleProgram.evaluate_eq_ok_iff
+noncomputable example := @RuleProgram.read_strict
+noncomputable example := @RuleProgram.read_eq_ok_nil_iff
+noncomputable example := @LegalStep.authorized
 noncomputable example := @step_iff
 noncomputable example := @replay_iff
 noncomputable example := @LegalStep.substantiveDecision_quorum

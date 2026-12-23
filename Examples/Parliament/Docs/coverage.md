@@ -27,7 +27,7 @@ through explicit configuration or a future extension, not through an invisible o
 | Sessions | Recess and resumption; adjournment; meeting/session identifiers; unfinished and suspended carryover | Explicit regular-session calendar and continuing-membership flag; §§8–9, 20–21 |
 | Records | Certified command history, contextual draft entries, exact wording versions, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
 
-Unsupported interactions return a specific rejection or `RuleError.unsupported`.
+Unsupported interactions return a specific rejection or `Impossible.unsupported`.
 `Command.unsupported name` lets a host represent an unimplemented operation without
 silently accepting it. Reconsideration, rescission, postpone indefinitely, suspension
 of rules, elections, disciplinary proceedings, and committee/small-board procedure
@@ -38,10 +38,41 @@ still concern procedural handling of those replies; no semantic-correctness theo
 is asserted. The host also supplies fair recognition, genuine response windows,
 authentication, clock accuracy, and the validity of organizational rule overrides.
 
+## Rules of order and citations
+
+A procedure checks a rule of order with `RuleProgram.rule` and a `RuleCode`. The table
+gives each code's name, the rule as this model states it, and the paragraphs of RONR
+(12th ed.) on which it rests. The last column says where the modeled rule is wider or
+narrower than the cited text.
+
+| Code | Rule as modeled | RONR | Where the model differs |
+| --- | --- | --- | --- |
+| `presiding-officer` | Only the presiding officer does this | 47:7 | One fixed chair. No chair pro tem |
+| `member-present` | Only a member recorded as present takes part | 1:4 | Presence is the recorded attendance |
+| `quorum` | Business needs a quorum | 40:6 | Recess and adjourn are the only modeled exceptions. 40:7 allows more |
+| `floor-required` | A member needs the floor to speak or to make a motion | 42:2 | |
+| `floor-occupied` | A member who has the floor is not interrupted | 42:18 | Of the interruptions that 42:18 allows, only a point of order is modeled |
+| `chair-impartial` | The presiding officer does not debate or make motions while presiding | 43:29 | 43:29 is about debate. The official FAQ 1 applies the same impartiality to making motions, and the model also applies it to seconding. The chair speaks on an appeal. The small-board rules of 49:21 are not modeled |
+| `second-required` | A motion needs a second before the chair states it | 4:9-14 | Checked when the chair states the question. 4:13, which makes a missing second immaterial once debate has begun, has no modeled case |
+| `order-of-business` | Business comes up in its class, and business that is due comes first | 41:5 | Three classes: reports, unfinished business, new business |
+| `precedence` | A motion must outrank the immediately pending question | 5:8-13 | One rank per motion kind. 6:6(3) states the rule for subsidiary motions |
+| `undebatable` | The immediately pending question is not debatable | 43:35-40 | |
+| `debate-closed` | The previous question, once ordered, stops debate, amendment and lower-ranking motions | 16:2 | The lower-ranking motions modeled are refer and postpone |
+| `speech-limit` | A member has a limited number of speeches on a question each day | 43:12 | `Rules.speechesPerQuestion` sets the number. The default is two |
+| `right-to-debate` | The question is not put while a member entitled to debate seeks the floor | 4:32 | |
+| `chair-vote` | The presiding officer votes only when the vote changes the result | 44:12 | No ballot votes |
+| `voter-eligible` | Only voting members who are present vote | 45:56 | |
+| `postpone-limit` | A question is postponed no later than the next regular session | 14:6 | The model also requires the date to fall within a quarterly interval and the membership to continue |
+| `postponed-not-due` | A postponed question is not taken up before its time | 14:13 | The two-thirds vote that 14:13 allows is not modeled |
+
+The paragraph numbers follow the 12th edition. This repository holds no text of RONR.
+
 ## Regression map
 
 `ParliamentTest.Boundaries` checks threshold edges, zero-vote outcomes, quarter/month
-boundaries, leap years, valid edits, and the exposed public API. `Scenarios` covers
+boundaries, leap years, valid edits, and the exposed public API. `Readings` runs one rule
+program under the strict reading and three policies, and proves a property of a procedure
+from its propositional reading. `Scenarios` covers
 16 complete meeting journals. `Edges` adds nine meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state

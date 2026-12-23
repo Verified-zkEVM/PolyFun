@@ -19,17 +19,6 @@ question series. Judgment requests are versioned and remain explicit in meeting 
 
 namespace Parliament
 
-/-- Explicit rejection reasons; unsupported procedures never fall through silently. -/
-inductive RuleError where
-  | unsupported | invalidConfiguration | invalidState | notMember | notChair
-  | noQuorum | wrongPhase | floorOccupied | lacksFloor | noQuestion | wrongTarget
-  | needsSecond | alreadySeconded | invalidAmendment | wrongPrecedence
-  | judgmentRequired | staleJudgment | notAppealable | tooLate | debateClosed
-  | speechLimit | speechTime | pendingSpeakers | duplicate | ineligibleVoter
-  | chairVoteIrrelevant | consentObjected | invalidDate | expired | notDue
-  | unknownCommittee | businessPending | noBusiness | terminal
-  deriving DecidableEq, Repr
-
 /-- The motion families implemented by this bounded procedure model. -/
 inductive MotionKind where
   | main | primary | secondary | refer | postpone | previousQuestion | table

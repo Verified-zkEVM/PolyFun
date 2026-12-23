@@ -68,11 +68,21 @@ def State.committed {config : Configuration} : State config → Journal wordDoma
     .publish journal _ | .notice journal .. => journal
   | .done result => result.journal
 
+/-- The notice for a rejected command: the rejection, then the names of any further rules of
+order the command breaches in this state. -/
+def rejectionNotice (rules : Rules) (state : AssemblyState wordDomain)
+    (command : Command wordDomain) (rejection : Rejection) : String :=
+  let others := (breaches rules state command).filter fun code => rejection != .breach code
+  let also := if others.isEmpty then "" else
+    "; also breached: " ++ ", ".intercalate (others.map (·.name))
+  s!"Rejected: {rejection.describe}{also}"
+
 /-- Pure validation prepares persistence; rejection retains the current certified journal. -/
 def prepare {config : Configuration} (journal : Journal wordDomain config.rules)
     (command : Command wordDomain) : State config :=
   match checkInput config.rules journal.state command with
-  | .error error => .notice journal s!"Rejected: {repr error}"
+  | .error rejection =>
+    .notice journal (rejectionNotice config.rules journal.state command rejection)
   | .ok input => .persist journal input
 
 /-- Only a successful persistence response installs the polynomial system's successor. -/

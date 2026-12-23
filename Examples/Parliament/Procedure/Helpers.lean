@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Examples.Parliament.Model
 public import Examples.Parliament.Rulebook
 
 /-! # Shared parliamentary premises and judgment continuations -/
@@ -24,15 +25,15 @@ abbrev Result (D : MotionDomain) := AssemblyState D × List Event
 
 /-- Require the configured chair's identity. -/
 def chair (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (actor == s.chair) .notChair
+  rule .presidingOfficer (actor == s.chair)
 
 /-- Require a roster member whose presence is recorded. -/
 def member (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (s.isPresent actor) .notMember
+  rule .memberPresent (s.isPresent actor)
 
 /-- Require enough eligible members to be present. -/
 def quorum (rules : Rules) (s : AssemblyState D) : RuleProgram Unit :=
-  ensure (s.hasQuorum rules) .noQuorum
+  rule .quorum (s.hasQuorum rules)
 
 /-- Require the ordinary business phase. -/
 def business (s : AssemblyState D) : RuleProgram Unit :=
@@ -45,7 +46,7 @@ def settled (s : AssemblyState D) : RuleProgram Unit := do
 
 /-- Require the actor to hold the floor. -/
 def ownsFloor (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (s.floor.any (fun f => f.member == actor)) .lacksFloor
+  rule .floorRequired (s.floor.any (fun f => f.member == actor))
 
 /-- Require and retrieve the immediately pending question. -/
 def question (s : AssemblyState D) : RuleProgram (Question D) :=
@@ -60,7 +61,7 @@ def allowsNoQuorum (motion : Motion D) : Bool :=
 /-- Require quorum unless this motion is a supported exception. -/
 def substantiveQuorum (rules : Rules) (s : AssemblyState D) (motion : Motion D) :
     RuleProgram Unit :=
-  ensure (allowsNoQuorum motion || s.hasQuorum rules) .noQuorum
+  rule .quorum (allowsNoQuorum motion || s.hasQuorum rules)
 
 /-- Count a member's speeches on this question during the current civil day. -/
 def speechCount (s : AssemblyState D) (question : QuestionId) (member : MemberId) : Nat :=
@@ -177,18 +178,18 @@ def applicable (rules : Rules) (s : AssemblyState D) (motion : Motion D) : RuleP
   match motion with
   | .main _ =>
     ensure s.pending.isEmpty .businessPending
-    ensure (s.businessClass == .newBusiness && !hasDueBusiness s) .wrongPrecedence
+    rule .orderOfBusiness (s.businessClass == .newBusiness && !hasDueBusiness s)
   | .primary target edit =>
     let q ← question s
     ensure (q.id == target) .wrongTarget
-    ensure (!q.closed) .debateClosed
+    rule .debateClosed (!q.closed)
     match q.motion with
     | .main text => ensure (D.apply text edit).isSome .invalidAmendment
     | _ => .reject .unsupported
   | .secondary target edit =>
     let q ← question s
     ensure (q.id == target) .wrongTarget
-    ensure (!q.closed) .debateClosed
+    rule .debateClosed (!q.closed)
     match q.motion with
     | .primary parent primary =>
       let main ← need (s.pending.find? (fun x => x.id == parent)) .wrongTarget
@@ -199,39 +200,41 @@ def applicable (rules : Rules) (s : AssemblyState D) (motion : Motion D) : RuleP
   | .refer committee =>
     ensure (s.committees.contains committee) .unknownCommittee
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.refer.rank && !q.closed) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.refer.rank)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
   | .postpone dueDate =>
     ensure s.ruling.isNone .unsupported
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.postpone.rank && !q.closed) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.postpone.rank)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
-    ensure (decide dueDate.Valid && s.calendar.today.ordinal < dueDate.ordinal &&
-      dueDate.ordinal ≤ s.calendar.nextRegular.ordinal &&
-      s.calendar.today.withinQuarter dueDate && s.calendar.termsContinue) .invalidDate
+    ensure (decide dueDate.Valid && s.calendar.today.ordinal < dueDate.ordinal) .invalidDate
+    rule .postponeLimit (dueDate.ordinal ≤ s.calendar.nextRegular.ordinal &&
+      s.calendar.today.withinQuarter dueDate && s.calendar.termsContinue)
   | .previousQuestion through =>
     let q ← question s
-    ensure (isDebatable s q && !q.closed) .debateClosed
+    rule .undebatable (isDebatable s q)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.id == through)) .wrongTarget
     ensure (s.pending.takeWhile (fun q => q.id != through) |>.all
       (fun q => q.motion.kind != .appeal)) .wrongTarget
   | .table =>
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.table.rank) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.table.rank)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
   | .takeFromTable target =>
     ensure s.pending.isEmpty .businessPending
     let bundle ← need (s.suspended.find? (fun b => b.id == target)) .noBusiness
     ensure (bundle.disposition == .tabled) .wrongTarget
-    ensure (s.businessClass != .reports || bundle.businessClass == .reports) .wrongPrecedence
+    rule .orderOfBusiness (s.businessClass != .reports || bundle.businessClass == .reports)
     ensure (bundle.expiresAfterSession.all (fun n => s.calendar.session ≤ n)) .expired
   | .recess endSecond =>
     ensure (s.nowSecond < endSecond) .invalidDate
-    ensure (s.activeQuestion.all (fun q => q.motion.kind.rank < MotionKind.recess.rank))
-      .wrongPrecedence
+    rule .precedence (s.activeQuestion.all (fun q => q.motion.kind.rank < MotionKind.recess.rank))
   | .adjourn =>
     ensure s.ruling.isNone .unsupported
-    ensure (s.activeQuestion.all (fun q => q.motion.kind != .adjourn)) .wrongPrecedence
+    rule .precedence (s.activeQuestion.all (fun q => q.motion.kind != .adjourn))
   | .withdrawal target =>
     let q ← need (s.pending.find? (fun q => q.id == target)) .wrongTarget
     ensure (q.motion.kind == .main || q.motion.kind == .primary ||

@@ -231,10 +231,10 @@ def Configuration.start (config : Configuration) :
     Except String (Journal wordDomain config.rules) :=
   match initializeAssembly wordDomain config.rules config.members config.chair
       config.calendar config.committees with
-  | .error error => .error s!"invalid configuration: {repr error}"
+  | .error error => .error s!"invalid configuration: {error.describe}"
   | .ok initial =>
     match Journal.start config.rules initial with
-    | .error error => .error s!"invalid initial state: {repr error}"
+    | .error error => .error s!"invalid initial state: {error.describe}"
     | .ok journal => .ok journal
 
 /-- The only persisted source of procedural truth; no saved state or event claims are loaded. -/
@@ -261,7 +261,7 @@ def WireJournal.restore (wire : WireJournal) :
   if wire.version != 1 then throw s!"unsupported journal version {wire.version}"
   let journal ← wire.config.start
   match journal.replay wire.commands with
-  | .error (index, error) => throw s!"command {index}: {repr error}"
+  | .error (index, error) => throw s!"command {index}: {error.describe}"
   | .ok result => pure result
 
 /-- Capture a committed journal for persistence; proofs and computed states stay out of the wire. -/

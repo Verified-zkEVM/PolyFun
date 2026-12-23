@@ -42,7 +42,7 @@ def speechClock : Scenario Unit := do
   send (.speak 1)
   send (.yieldFloor 1)
   floorFor 1
-  rejected (.speak 1) .speechLimit
+  rejected (.speak 1) (.breach .speechLimit)
   send (.yieldFloor 1)
   send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
   floorFor 1
@@ -57,13 +57,13 @@ def quorumAtDecision : Scenario Unit := do
   send (.vote 1 .yes)
   send (.attendance 0 3 false)
   send (.attendance 0 4 false)
-  rejected (.announce 0) .noQuorum
+  rejected (.announce 0) (.breach .quorum)
   send (.attendance 0 3 true)
   send (.announce 0)
   let _ ← mainMotion
   send (.seekConsent 0)
   send (.attendance 0 3 false)
-  rejected (.closeConsent 0) .noQuorum
+  rejected (.closeConsent 0) (.breach .quorum)
   send (.attendance 0 3 true)
   send (.closeConsent 0)
 
@@ -105,8 +105,8 @@ def appealContinuation : Scenario Unit := do
   send (.stateQuestion 0)
   let some appeal := (← get).state.activeQuestion | throw "missing appeal"
   floorFor 1
-  rejected (.propose 1 (.refer 7)) .unsupported
-  rejected (.propose 1 .adjourn) .unsupported
+  rejected (.propose 1 (.refer 7)) (.impossible .unsupported)
+  rejected (.propose 1 .adjourn) (.impossible .unsupported)
   send (.propose 1 (.previousQuestion appeal.id))
   send (.lackSecond 0)
   check ((← get).state.ruling.isSome) "unseconded subsidiary erased appeal context"
@@ -133,7 +133,7 @@ def unfinishedBusiness : Scenario Unit := do
   send (.openMeeting 0)
   check ((← get).state.businessClass == .unfinished) "lost unfinished order"
   check ((← get).state.activeQuestion.any (fun q => q.id == amendment)) "lost amendment"
-  rejected (.advanceBusiness 0) .businessPending
+  rejected (.advanceBusiness 0) (.impossible .businessPending)
   adopt
   adopt
   send (.advanceBusiness 0)
@@ -145,7 +145,7 @@ def duePrecedence : Scenario Unit := do
   adopt
   send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
   floorFor 1
-  rejected (.propose 1 (.main ["another", "motion"])) .wrongPrecedence
+  rejected (.propose 1 (.main ["another", "motion"])) (.breach .orderOfBusiness)
   send (.yieldFloor 1)
   send (.resumeDue 0 main)
   adopt
@@ -154,7 +154,7 @@ def recessAcrossMidnight : Scenario Unit := do
   start
   let _ ← move (.recess 100)
   adopt
-  rejected (.resumeRecess 0) .notDue
+  rejected (.resumeRecess 0) (.impossible .notDue)
   send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
   send (.resumeRecess 0)
 
@@ -164,7 +164,7 @@ def rejectedPrefix : IO Unit := do
   match replay rules initial commands with
   | .ok _ => throw (IO.userError "unsupported command accepted")
   | .error error =>
-    unless error.index == 2 && error.error == .unsupported &&
+    unless error.index == 2 && error.error == .impossible .unsupported &&
         error.acceptedPrefix == commands.take 2 && error.state.present == [1] do
       throw (IO.userError "replay failed to retain the correct accepted prefix")
     match replay rules initial error.acceptedPrefix with

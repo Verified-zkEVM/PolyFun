@@ -37,7 +37,7 @@ def advanceBusiness (s : AssemblyState D) (actor : MemberId) : RuleProgram (Resu
   let next ← match s.businessClass with
     | .reports => pure BusinessClass.unfinished
     | .unfinished => do
-      ensure (!hasDueBusiness s) .businessPending
+      rule .orderOfBusiness (!hasDueBusiness s)
       pure BusinessClass.newBusiness
     | .newBusiness => .reject .wrongPhase
   pure ({ s with businessClass := next }, [.businessAdvanced next])
@@ -46,7 +46,7 @@ def advanceBusiness (s : AssemblyState D) (actor : MemberId) : RuleProgram (Resu
 def attendance (s : AssemblyState D) (actor memberId : MemberId) (present : Bool) :
     RuleProgram (Result D) := do
   chair s actor
-  ensure (s.isMember memberId) .notMember
+  ensure (s.isMember memberId) .unknownMember
   let remaining := s.present.filter (· != memberId)
   let next := if present then memberId :: remaining else remaining
   pure ({ s with
@@ -78,7 +78,7 @@ def resumeDue (rules : Rules) (s : AssemblyState D) (actor : MemberId)
   let b ← need (s.suspended.find? (fun b => b.id == target)) .noBusiness
   match b.disposition with
   | .postponed dueDate =>
-    ensure (dueDate.ordinal ≤ s.calendar.today.ordinal) .notDue
+    rule .postponedNotDue (dueDate.ordinal ≤ s.calendar.today.ordinal)
     ensure (b.expiresAfterSession.all (fun n => s.calendar.session ≤ n)) .expired
     pure (restoreBundle s b, [.resumed target])
   | _ => .reject .wrongTarget

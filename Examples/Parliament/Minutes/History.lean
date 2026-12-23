@@ -61,9 +61,9 @@ structure Journal (D : MotionDomain) (rules : Rules) where
 
 /-- Start a journal only from a structurally valid assembly. -/
 def Journal.start (rules : Rules) (initial : AssemblyState D) :
-    Except RuleError (Journal D rules) :=
+    Except Rejection (Journal D rules) :=
   if h : initial.WellFormed then .ok ⟨initial, h, initial, .nil⟩
-  else .error .invalidState
+  else .error (.impossible .invalidState)
 
 /-- Extend through the existing polynomial meeting system's update operation. -/
 def Journal.accept {rules : Rules} (journal : Journal D rules)
@@ -73,13 +73,13 @@ def Journal.accept {rules : Rules} (journal : Journal D rules)
 
 /-- Validate a raw command without changing the original journal on rejection. -/
 def Journal.submit {rules : Rules} (journal : Journal D rules) (command : Command D) :
-    Except RuleError (Journal D rules) := do
+    Except Rejection (Journal D rules) := do
   let input ← checkInput rules journal.state command
   pure (journal.accept input)
 
 /-- Replay additional commands, identifying the first failing relative index. -/
 def Journal.replay {rules : Rules} (journal : Journal D rules) :
-    List (Command D) → Except (Nat × RuleError) (Journal D rules)
+    List (Command D) → Except (Nat × Rejection) (Journal D rules)
   | [] => .ok journal
   | command :: commands =>
     match journal.submit command with

@@ -30,7 +30,7 @@ example (rules : Rules) (s : AssemblyState wordDomain) :
     boundedScript rules 0 s = IPFunctor.IFreeM.pure () := rfl
 
 example (rules : Rules) (s : AssemblyState wordDomain)
-    (choose : (state : AssemblyState wordDomain) → Except RuleError (EnabledInput rules state)) :
+    (choose : (state : AssemblyState wordDomain) → Except Rejection (EnabledInput rules state)) :
     (boundedScript rules 0 s).interpret choose = .ok ⟨s, ()⟩ := rfl
 
 example (config : App.Configuration) (journal : Journal wordDomain config.rules)

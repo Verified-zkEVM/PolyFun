@@ -56,16 +56,16 @@ structure EnabledInput (rules : Rules) (s : AssemblyState D) where
 
 /-- Validate a raw command and package its legal-step certificate. -/
 def checkInput (rules : Rules) (s : AssemblyState D) (command : Command D) :
-    Except RuleError (EnabledInput rules s) :=
+    Except Rejection (EnabledInput rules s) :=
   match h : step rules s command with
   | .error error => .error error
   | .ok (next, events) => .ok ⟨command, next, events, step_sound rules s next command events h⟩
 
 /-- Ask an external handler for the outstanding judgment, then validate its concrete reply. -/
 def answerInput {m : Type → Type} [Monad m] (rules : Rules) (s : AssemblyState D)
-    (handler : JudgmentHandler D m) : m (Except RuleError (EnabledInput rules s)) := do
+    (handler : JudgmentHandler D m) : m (Except Rejection (EnabledInput rules s)) := do
   match s.judgment with
-  | none => pure (.error .judgmentRequired)
+  | none => pure (.error (.impossible .judgmentRequired))
   | some request =>
     let reply ← handler request
     pure (checkInput rules s (reply.command s.chair))

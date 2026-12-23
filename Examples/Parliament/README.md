@@ -48,6 +48,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 
 | Start here | What it demonstrates |
 | --- | --- |
+| [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose commands reconstruct the same state and events. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and legal history extension only after successful persistence. |

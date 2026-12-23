@@ -32,16 +32,49 @@ pause the saved speaker's clock; a date change releases that saved floor.
 
 ## Specification and execution
 
-`RuleProgram` is a small language with explicit rejection, Boolean premises, and a
-conclusion. `RuleProgram.Derives` is an inductive inference relation; `evaluate` is
-its executable interpreter. Their equivalence is proved by induction. Procedure
-modules author the premise programs for commands; they are the shared source of
-procedure-specific policy for both execution and derivation.
+A rule program is a free program over the interface `RuleSig`, of type
+`PFunctor.FreeM RuleSig`. The interface has two kinds of position:
 
-`LegalStep` additionally requires source integrity, actor authorization, candidate
-integrity, and independent event contracts. `step` checks those requirements and
-increments the revision on success. It exposes no intermediate replacement state or
-partial events on failure. Its correspondence theorem is:
+- `RuleOp.require code holds` checks a rule of order. It has one direction, so the
+  program continues in the same way whether or not the rule holds.
+- `RuleOp.reject reason` has no direction. The program stops there.
+
+Procedure modules write the premises of each command with four instructions. `rule`
+checks a `RuleCode`, which names a rule of order and cites RONR. `ensure` and `need`
+stop with an `Impossible` reason when the command describes no act in the current
+state, for example an amendment to a question that is not pending. `reject` stops
+unconditionally. The [coverage ledger](coverage.md#rules-of-order-and-citations) lists
+every rule code.
+
+A reading of a rule program is a handler for `RuleSig`, or a fold over the program.
+The program is the same under each one:
+
+| Reading | Definition | At a rule that does not hold |
+| --- | --- | --- |
+| Strict | `RuleProgram.strict`, run by `evaluate` | Stops with `Rejection.breach` |
+| Lenient | `RuleProgram.lenient policy`, run by `read` | Stops, records the breach and continues, or continues without a record, as the `Policy` says |
+| Diagnosis | `RuleProgram.diagnose` | Records it. The result lists every breach before the program ends |
+| Proposition | `FreeM.wpFold RuleProgram.inOrder` | Is false |
+
+Every reading stops at an `Impossible` reason, because the program has no continuation
+there. `RuleProgram.Derives` is the propositional reading at the postcondition "the
+result is `a`". Three theorems relate the readings:
+
+- `RuleProgram.evaluate_eq_ok_iff`: the strict reading returns `a` exactly when the
+  program derives `a`.
+- `RuleProgram.read_strict`: under the policy that enforces every rule, the lenient
+  reading is the strict one and records nothing.
+- `RuleProgram.read_eq_ok_nil_iff`: under a policy that turns no rule off, the lenient
+  reading returns `a` with no recorded breach exactly when the strict reading returns `a`.
+
+`step` uses the strict reading. The terminal application also runs `diagnose` on a
+rejected command, so its notice names every rule the command breaches. No accepted step
+records a breach in this release.
+
+`LegalStep` additionally requires source integrity, candidate integrity, and independent
+event contracts. `step` checks those requirements and increments the revision on
+success. It exposes no intermediate replacement state or partial events on failure.
+Its correspondence theorem is:
 
 ```lean
 step rules s command = .ok (next, events) ↔ LegalStep rules s command next events
@@ -51,6 +84,11 @@ The independent contracts include unique live question identities, valid amendme
 parents, unique voters, presence of recognized members, quorum authorization for
 substantive adopted decisions, and exact agreement of a counted decision with its
 source poll and prescribed outcome.
+
+Each procedure checks the role of its actor as a rule of order: the presiding officer,
+a member recorded as present, or a member entitled to vote. `step` has no separate
+authorization check. `LegalStep.authorized` proves that every legal step satisfies
+`Authorized`, by reading the first premises of each procedure off its rule program.
 
 The preservation theorems establish that *accepted* transitions preserve these
 contracts. The checker explicitly validates the postcondition; this release does not
@@ -118,8 +156,10 @@ production files from being omitted. CI invokes the same wrapper.
 
 To extend the model:
 
-1. Add explicit parameters and errors; extend the coverage ledger with the source section.
-2. Write procedural premises and effects, retaining contextual judgments as inputs.
+1. Add explicit parameters, rule codes and `Impossible` reasons. Extend the coverage ledger
+   with the source section and the citation of each new rule code.
+2. Write procedural premises and effects, retaining contextual judgments as inputs. Use
+   `rule` only where the rest of the program still makes sense when the rule does not hold.
 3. Extend independent contracts when the new operation introduces a new invariant.
 4. Add successful and rejecting interaction scenarios, including replay and interruptions.
 5. Export the module, document its API, and run the complete validation wrapper.

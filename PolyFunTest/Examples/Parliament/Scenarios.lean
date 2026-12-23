@@ -43,7 +43,7 @@ def send (command : Command wordDomain) : Scenario Unit := do
 def check (condition : Bool) (message : String) : Scenario Unit :=
   if condition then pure () else throw message
 
-def rejected (command : Command wordDomain) (expected : RuleError) : Scenario Unit := do
+def rejected (command : Command wordDomain) (expected : Rejection) : Scenario Unit := do
   let run ← get
   match step rules run.state command with
   | .ok _ => throw s!"expected rejection {repr expected}"
@@ -95,7 +95,7 @@ def basic : Scenario Unit := do
   let id ← mainMotion
   floorFor 1
   send (.speak 1)
-  rejected (.speak 1) .duplicate
+  rejected (.speak 1) (.impossible .duplicate)
   send (.yieldFloor 1)
   send (.openVote 0)
   send (.vote 1 .yes)
@@ -113,7 +113,8 @@ def amendment : Scenario Unit := do
   let primary ← move (.primary main ⟨2, 1, ["museum"]⟩)
   let secondary ← move (.secondary primary (.wording ⟨0, 1, ["school"]⟩))
   floorFor 1
-  rejected (.propose 1 (.secondary secondary (.wording ⟨0, 1, ["park"]⟩))) .invalidAmendment
+  rejected (.propose 1 (.secondary secondary (.wording ⟨0, 1, ["park"]⟩)))
+    (.impossible .invalidAmendment)
   send (.yieldFloor 1)
   adopt
   adopt
@@ -126,8 +127,8 @@ def missingSecond : Scenario Unit := do
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
   approve
-  rejected (.stateQuestion 0) .needsSecond
-  rejected (.second 1) .alreadySeconded
+  rejected (.stateQuestion 0) (.breach .secondRequired)
+  rejected (.second 1) (.impossible .alreadySeconded)
   send (.lackSecond 0)
   check ((← get).state.proposal.isNone) "unseconded proposal remained"
 
@@ -135,10 +136,10 @@ def debateClosure : Scenario Unit := do
   start
   let main ← mainMotion
   floorFor 1
-  rejected (.openVote 0) .floorOccupied
+  rejected (.openVote 0) (.breach .floorOccupied)
   send (.yieldFloor 1)
   send (.requestFloor 2)
-  rejected (.openVote 0) .pendingSpeakers
+  rejected (.openVote 0) (.breach .rightToDebate)
   send (.recognize 0 2)
   send (.propose 2 (.previousQuestion main))
   send (.second 3)
@@ -147,7 +148,9 @@ def debateClosure : Scenario Unit := do
   let some q := (← get).state.activeQuestion | throw "missing main"
   check q.closed "Previous Question did not close debate"
   floorFor 1
-  rejected (.speak 1) .debateClosed
+  rejected (.speak 1) (.breach .debateClosed)
+  rejected (.propose 1 (.refer 7)) (.breach .debateClosed)
+  rejected (.propose 1 (.postpone ⟨2026, 2, 1⟩)) (.breach .debateClosed)
   send (.yieldFloor 1)
   adopt
 
@@ -156,7 +159,7 @@ def consentObjection : Scenario Unit := do
   let _ ← mainMotion
   send (.seekConsent 0)
   send (.object 3)
-  rejected (.closeConsent 0) .wrongPhase
+  rejected (.closeConsent 0) (.impossible .wrongPhase)
   check ((← get).state.phase == .business) "objection did not resume ordinary procedure"
   adopt
 
@@ -181,7 +184,7 @@ def appeal : Scenario Unit := do
   send (.stateQuestion 0)
   adopt
   adopt
-  rejected (.propose 3 (.appeal r.request.id)) .tooLate
+  rejected (.propose 3 (.appeal r.request.id)) (.impossible .tooLate)
 
 def appealTie : Scenario Unit := do
   start
@@ -218,16 +221,18 @@ def staleJudgment : Scenario Unit := do
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
   let some request := (← get).state.judgment | throw "missing request"
-  rejected (.answerJudgment 0 request.id (request.revision + 1) ⟨true, "stale"⟩) .staleJudgment
+  rejected (.answerJudgment 0 request.id (request.revision + 1) ⟨true, "stale"⟩)
+    (.impossible .staleJudgment)
   send (.withdraw 1)
-  rejected (.answerJudgment 0 request.id request.revision ⟨true, "stale"⟩) .staleJudgment
+  rejected (.answerJudgment 0 request.id request.revision ⟨true, "stale"⟩)
+    (.impossible .staleJudgment)
 
 def quorumLoss : Scenario Unit := do
   start
   let _ ← mainMotion
   send (.attendance 0 3 false)
   send (.attendance 0 4 false)
-  rejected (.openVote 0) .noQuorum
+  rejected (.openVote 0) (.breach .quorum)
   let _ ← move (.recess 100) 1
   send (.openVote 0)
   send (.vote 1 .yes)
@@ -261,7 +266,7 @@ def committeeReport : Scenario Unit := do
   let primary ← move (.primary main ⟨2, 1, ["museum"]⟩)
   let _ ← move (.refer 7)
   adopt
-  rejected (.report 0 8 main) .wrongTarget
+  rejected (.report 0 8 main) (.impossible .wrongTarget)
   send (.report 0 7 main)
   check ((← get).state.activeQuestion.any (fun q => q.id == primary))
     "committee report lost pending amendment"
@@ -273,7 +278,7 @@ def postponement : Scenario Unit := do
   let main ← mainMotion
   let _ ← move (.postpone ⟨2026, 1, 16⟩)
   adopt
-  rejected (.resumeDue 0 main) .notDue
+  rejected (.resumeDue 0 main) (.breach .postponedNotDue)
   send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
   send (.resumeDue 0 main)
   adopt
@@ -300,7 +305,7 @@ def chairVote : Scenario Unit := do
   send (.vote 1 .yes)
   send (.vote 2 .yes)
   send (.vote 0 .yes)
-  rejected (.announce 0) .chairVoteIrrelevant
+  rejected (.announce 0) (.breach .chairVote)
   send (.vote 0 .abstain)
   send (.announce 0)
 
