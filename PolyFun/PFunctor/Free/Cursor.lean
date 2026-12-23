@@ -290,6 +290,19 @@ theorem liftBindEquiv_down (a : P.A) (next : P.B a → FreeM P α) (answer : P.B
     liftBindEquiv a next (down answer tail) = some ⟨answer, tail⟩ :=
   rfl
 
+/-- Descending through a fixed answer is injective. -/
+theorem down_injective {a : P.A} {next : P.B a → FreeM P α} (answer : P.B a) :
+    Function.Injective (down (next := next) answer) := fun c d h => by
+  simpa using (liftBindEquiv a next).symm.injective (a₁ := some ⟨answer, c⟩)
+    (a₂ := some ⟨answer, d⟩) h
+
+/-- Cursors that descend through different answers are different. -/
+theorem down_ne_down {a : P.A} {next : P.B a → FreeM P α} {answer answer' : P.B a}
+    (h : answer ≠ answer') (c : Cursor (next answer)) (d : Cursor (next answer')) :
+    down (next := next) answer c ≠ down answer' d := fun heq =>
+  h (congrArg Sigma.fst (Option.some.inj ((liftBindEquiv a next).symm.injective
+    (a₁ := some ⟨answer, c⟩) (a₂ := some ⟨answer', d⟩) heq)))
+
 /-- Continue a cursor with another cursor rooted at its selected residual. -/
 def comp (cursor : Cursor program) (continuation : Cursor cursor.residual) :
     Cursor program :=
@@ -350,6 +363,17 @@ theorem length_down {a : P.A} {next : P.B a → FreeM P α}
 theorem length_comp (first : Cursor program) (second : Cursor first.residual) :
     (first.comp second).length = first.length + second.length :=
   Spine.length_comp first.spine second.spine
+
+/-- Only the root can be continued to the root. -/
+theorem eq_root_of_comp_eq_root {first : Cursor program}
+    {second : Cursor first.residual} (h : first.comp second = root program) :
+    first = root program := by
+  have hlen := congrArg length h
+  rw [length_comp, length_root] at hlen
+  obtain ⟨_, spine⟩ := first
+  cases spine with
+  | root => rfl
+  | down _ _ => exact absurd (Nat.eq_zero_of_add_eq_zero_right hlen) (Nat.succ_ne_zero _)
 
 /-- Erased events visited before the selected residual. -/
 def trace (cursor : Cursor program) : PFunctor.TraceList P :=

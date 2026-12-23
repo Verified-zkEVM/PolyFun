@@ -69,6 +69,33 @@ example :
   change true && true = true
   rfl
 
+/-! ## Postconditions that agree at the possible outputs
+
+A run that flips a coin and discards it returns only `true`. Two postconditions that differ at
+`false` have the same fold for every spec, where a law that compares them at every value would not
+apply. The second example is the boundary: the agreement must cover every possible output. -/
+
+/-- Flip and return `true`. -/
+def flipDiscard : FreeM coinP Bool := do
+  let _ ← FreeM.lift (P := coinP) PUnit.unit
+  pure true
+
+theorem eq_true_of_mem_support_flipDiscard {out : Bool} (h : out ∈ support flipDiscard) :
+    out = true := by
+  simpa [flipDiscard] using h
+
+example {l : Type} (Φ : OpSpec coinP l) (yes no no' : l) :
+    wpFold Φ flipDiscard (fun out => if out then yes else no) =
+      wpFold Φ flipDiscard fun out => if out then yes else no' :=
+  wpFold_congr_of_forall_mem_support Φ fun out h => by
+    simp [eq_true_of_mem_support_flipDiscard h]
+
+/-- The demonic fold of `flipTwo` separates two postconditions that agree at `true`, because
+`flipTwo` can also return `false`. -/
+example : ¬ (wpFold (OpSpec.demonic coinP) flipTwo (fun _ => True) →
+    wpFold (OpSpec.demonic coinP) flipTwo fun out => out = true) := fun h =>
+  Bool.false_ne_true (h (fun _ _ => trivial) false false)
+
 /-! ## Comparing specs and their algebras -/
 
 /-- The demonic spec is below the deterministic one, which is below the angelic one, so their

@@ -68,6 +68,8 @@ masses, the coupling relates every `a ∈ G` to `g a` almost surely.
   coupling when the diagonal is measurable.
 * `ExpectationWP.CouplingPost.apply_le_add`: the event bound `μ s ≤ ν t + μ u`.
 * `ExpectationWP.CouplingPost.apply_right_le_add`: the event bound `ν t ≤ μ s + μ u`.
+* `ExpectationWP.RelWP.prEvent_le_add` and `ExpectationWP.RelWP.prEvent_right_le_add`: the same
+  two bounds for the event probabilities (`prEvent`) of related computations.
 * `ExpectationWP.couplingPost_dirac_right_iff`: for a predicate `p` on the left that defines a
   measurable set, a measure is coupled with a Dirac measure under `p` exactly when it has mass
   one and satisfies `p` almost everywhere.
@@ -433,6 +435,38 @@ theorem CouplingPost.apply_right_le_add {μ : Measure α} {ν : Measure β} {R :
         hle.trans (measure_union_le _ _)
     _ = μ s + μ u := by
         rw [← Measure.fst_apply hs, ← Measure.fst_apply hu, c.isCoupling.fst_eq]
+
+/-- Let `p` be an event of the left output, `q` an event of the right output, and `bad` an
+exceptional event of the left output. Suppose that every related pair with `p a` has `q b` or
+`bad a`. Then, for related computations, `p` is at most as probable as `q`, up to the probability
+of `bad`. -/
+theorem RelWP.prEvent_le_add {m₁ : Type → Type w₁} {m₂ : Type → Type w₂}
+    [Monad m₁] [Monad m₂] [LawfulMonad m₁] [LawfulMonad m₂]
+    [EvalDistSemantics m₁] [EvalDistSemantics m₂]
+    [LawfulEvalDistSemantics m₁] [LawfulEvalDistSemantics m₂]
+    {α β : Type} [MeasurableSpace α] [MeasurableSpace β] {mx : m₁ α} {my : m₂ β}
+    {R : α → β → Prop} (h : RelWP mx my R) {p bad : α → Prop} {q : β → Prop}
+    (hp : Measurable p) (hq : Measurable q) (hbad : Measurable bad)
+    (hR : ∀ a b, R a b → p a → q b ∨ bad a) :
+    prEvent (p <$> mx) ≤ prEvent (q <$> my) + prEvent (bad <$> mx) := by
+  rw [prEvent_eq_evalDist mx p hp, prEvent_eq_evalDist my q hq, prEvent_eq_evalDist mx bad hbad]
+  exact CouplingPost.apply_le_add h hp.setOf hq.setOf hbad.setOf hR
+
+/-- Let `q` be an event of the right output, `p` an event of the left output, and `bad` an
+exceptional event of the left output. Suppose that every related pair with `q b` has `p a` or
+`bad a`. Then, for related computations, `q` is at most as probable as `p`, up to the probability
+of `bad`. -/
+theorem RelWP.prEvent_right_le_add {m₁ : Type → Type w₁} {m₂ : Type → Type w₂}
+    [Monad m₁] [Monad m₂] [LawfulMonad m₁] [LawfulMonad m₂]
+    [EvalDistSemantics m₁] [EvalDistSemantics m₂]
+    [LawfulEvalDistSemantics m₁] [LawfulEvalDistSemantics m₂]
+    {α β : Type} [MeasurableSpace α] [MeasurableSpace β] {mx : m₁ α} {my : m₂ β}
+    {R : α → β → Prop} (h : RelWP mx my R) {p bad : α → Prop} {q : β → Prop}
+    (hp : Measurable p) (hq : Measurable q) (hbad : Measurable bad)
+    (hR : ∀ a b, R a b → q b → p a ∨ bad a) :
+    prEvent (q <$> my) ≤ prEvent (p <$> mx) + prEvent (bad <$> mx) := by
+  rw [prEvent_eq_evalDist mx p hp, prEvent_eq_evalDist my q hq, prEvent_eq_evalDist mx bad hbad]
+  exact CouplingPost.apply_right_le_add h hp.setOf hq.setOf hbad.setOf hR
 
 /-- Consider a relation that reads only the left side. A measure is coupled with a Dirac measure
 under this relation exactly when it has mass one and the predicate holds almost everywhere. -/

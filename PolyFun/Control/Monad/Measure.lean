@@ -41,6 +41,7 @@ observation `f`, all but one of which place no measurable space on the observed 
 * `evalDist_bind` gives the Giry bind for a measurable family of continuation measures.
 * `evalDist_bind_congr` gives equal output measures for binds with a common prefix and
   pointwise equal continuation measures. It needs no measurable space on the intermediate type.
+* `evalDist_trim`: a coarser measurable space on the outputs trims the output measure.
 * `evalDist_map`: a measurable map of the outputs denotes the pushforward measure.
 * `evalDist_pair`: two independent draws denote the product measure.
 * `lintegral_evalDist_bind` integrates a measurable reward by first integrating over each
@@ -184,6 +185,25 @@ theorem evalDist_bind_congr {m : Type u → Type v} [Monad m] [EvalDistSemantics
   have hf : Measurable fun x ↦ evalDist (f x) := comap_measurable _
   have hg : Measurable fun x ↦ evalDist (g x) := by simpa only [← h] using hf
   exact evalDist_bind_congr_ae mx f g hf hg (Filter.Eventually.of_forall h)
+
+/-- In a coarser measurable space on its outputs, a computation denotes the trim of its measure: the
+same masses, on fewer events. -/
+theorem evalDist_trim {m : Type u → Type v} [Monad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α : Type u} {M₀ M : MeasurableSpace α} (h : M₀ ≤ M) (mx : m α) :
+    (@evalDist m _ α M mx).trim h = @evalDist m _ α M₀ mx := by
+  -- Both sides are the measure of `mx >>= pure` in `M₀`, with the draw read in `M` or in `M₀`.
+  have key {β : Type u} [MeasurableSpace α] [MeasurableSpace β] {f : α → β} (hf : Measurable f) :
+      evalDist (mx >>= fun x => pure (f x)) = (evalDist mx).map f := by
+    have hd : Measurable fun x => evalDist (pure (f x) : m β) := by
+      simp only [evalDist_pure]
+      exact Measure.measurable_dirac.comp hf
+    rw [evalDist_bind mx _ hd]
+    simpa only [evalDist_pure] using Measure.bind_dirac_eq_map (evalDist mx) hf
+  have hM := @key α M M₀ id (measurable_id'' h)
+  have hM₀ := @key α M₀ M₀ id measurable_id
+  rw [← trim_eq_map h] at hM
+  rw [Measure.map_id] at hM₀
+  exact hM.symm.trans hM₀
 
 /-- `Functor.map` along a measurable function denotes the pushforward measure. -/
 theorem evalDist_map {m : Type u → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]

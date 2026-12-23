@@ -8,10 +8,13 @@ public import PolyFun.Control.Coalgebra
 public import PolyFun.Control.Coalgebra.Category
 public import PolyFun.Control.Comonad.Basic
 public import PolyFun.Control.Comonad.Instances
+public import PolyFun.Control.Do.Expectation
 public import PolyFun.Control.Do.MOfFn
 public import PolyFun.Control.Do.Normalization
 public import PolyFun.Control.Do.Normalization.Attr
+public import PolyFun.Control.Do.Run
 public import PolyFun.Control.Do.Spec
+public import PolyFun.Control.Do.Support
 public import PolyFun.Control.Domain.LazySeq
 public import PolyFun.Control.Domain.Measure
 public import PolyFun.Control.Domain.Measure.EvalDist
@@ -463,6 +466,7 @@ public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Rewind
 public import PolyFun.PFunctor.Free.Measure.Selected
 public import PolyFun.PFunctor.Free.Measure.StatefulExpectedCharge
+public import PolyFun.PFunctor.Free.Measure.Stopping
 public import PolyFun.PFunctor.Free.Measure.Support
 public import PolyFun.PFunctor.Free.Measure.Uniform
 public import PolyFun.PFunctor.Free.Measure.WP
@@ -519,6 +523,7 @@ public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
 public import PolyFun.PFunctor.Handler.Stateful.Relational
+public import PolyFun.PFunctor.Handler.Stateful.Relational.Context
 public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFun.PFunctor.Handler.Summary

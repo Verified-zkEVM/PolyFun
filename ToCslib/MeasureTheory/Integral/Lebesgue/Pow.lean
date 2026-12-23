@@ -9,7 +9,6 @@ module
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 public import ToCslib.MeasureTheory.Measure.Subprobability
 import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.Linarith
 
 /-!
 # Powers of a lower integral

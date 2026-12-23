@@ -58,6 +58,94 @@ example {ω : Type u} [Monoid ω] : LawfulMonadAttach (WriterT ω m) := inferIns
 
 end Lawful
 
+/-! ## From support goals to verification conditions -/
+
+section
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
+
+example : WPMonad m Prop EStack⟨⟩ := by
+  fail_if_success exact inferInstance
+  open scoped MonadAttach.DemonicWP in exact inferInstance
+
+open scoped MonadAttach.DemonicWP in
+example (x : OptionT m Nat) (h : ⦃ True ⦄ x ⦃ fun n => n < 8; estack⟨fun _ => False⟩ ⦄) :
+    ∀ o ∈ support (do let n ← x; pure (n + 1) : OptionT m Nat).run, ∃ k, o = some k ∧ k ≤ 8 := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen [h]
+  all_goals grind
+
+/- A state transformer has a support of its own, so the scope could answer for it in place of core's
+lift. These fail when the scope ranks above that lift, as at the default priority. -/
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat m Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ o ∈ support (((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat (OptionT m) Nat).run' n).run), o = some n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+/- Core interprets `Id`, `Option` and `Except ε` itself. These fail when the scope leaves one of
+those interpretations in place, as the base of the stack then disagrees with the rewritten goal. -/
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat Id Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat Option Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+open scoped MonadAttach.DemonicWP in
+example (n : Nat) : ∀ a ∈ support ((do
+      let x ← get
+      set (x + 1)
+      pure x : StateT Nat (Except String) Nat).run' n), a = n := by
+  rw [MonadAttach.forall_support_iff_wp]
+  vcgen
+
+/- A triple stated on the monad itself takes the scope's reading as well. Under core's, `none` and
+an error have to meet an exception postcondition, which is false here. The `vcgen` proofs fail
+when the triple and the rule for `bind` disagree on the reading. -/
+open scoped MonadAttach.DemonicWP in
+example : ⦃ True ⦄ (none : Option Nat) ⦃ fun _ => False ⦄ :=
+  (toWPMonadDemonic_triple_iff (none : Option Nat) _ _ _).mpr fun _ _ h => by simp at h
+
+open scoped MonadAttach.DemonicWP in
+example (x : Option Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Option Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
+open scoped MonadAttach.DemonicWP in
+example (x : Id Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Id Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
+open scoped MonadAttach.DemonicWP in
+example (x : Except String Nat) (hx : ⦃ True ⦄ x ⦃ fun a => a < 8 ⦄) :
+    ⦃ True ⦄ (do let a ← x; pure (a + 1) : Except String Nat) ⦃ fun r => r ≤ 8 ⦄ := by
+  vcgen [hx]
+  grind
+
+end
+
 -- A numeric interpretation and structural safety can describe the same computation.
 example {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m]
     [LawfulMonadAttach m] [MAlgOrdered m ℕ∞] (x : m Nat) :

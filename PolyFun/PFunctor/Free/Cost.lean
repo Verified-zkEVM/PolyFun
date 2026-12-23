@@ -753,6 +753,13 @@ theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
     exact and_congr_right fun _ =>
       ⟨fun h b => (ih b.val).1 (h b.val b.property), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
 
+/-- Restricted charge bounds push forward along monotone additive maps. -/
+theorem IsChargeBoundUnder.map {ω : Type w} {ω' : Type w'} [AddZeroClass ω] [Preorder ω]
+    [AddZeroClass ω'] [Preorder ω'] {c : P.A → ω} {B s : ω} {x : FreeM P α} (φ : ω →+o ω')
+    (h : IsChargeBoundUnder x c allows B s) :
+    IsChargeBoundUnder x (φ ∘ c) allows (φ B) (φ s) :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).map φ)
+
 /-- Natural-number budgets along allowed answers as budgets in any ordered semiring of
 characteristic zero, such as `ℕ∞`: the restricted form of `isChargeBound_natCast_iff`. -/
 theorem isChargeBoundUnder_natCast_iff {R : Type w'} [AddMonoidWithOne R] [PartialOrder R]
@@ -885,6 +892,19 @@ theorem IsChargeBoundUnder.add_left {x : FreeM P α} (h : IsChargeBoundUnder x c
     · rw [add_assoc]; exact ih b (h.2 b hb)
 
 end ShiftUnder
+
+/-- **Budgets add under sequencing, along allowed answers.** Every result `x` can return along them
+satisfies `post`, and each continuation at such a result has its own budget. -/
+theorem IsChargeBoundUnder.bind_of_wpFold [AddMonoid ω] [Preorder ω] [CanonicallyOrderedAdd ω]
+    [AddLeftMono ω] [AddRightMono ω] {c : P.A → ω} {B₁ B₂ s : ω} {allows : (a : P.A) → P.B a → Prop}
+    {γ : Type v'} {x : FreeM P α} {f : α → FreeM P γ} {post : α → Prop}
+    (hx : IsChargeBoundUnder x c allows B₁ s) (hpost : wpFold (OpSpec.demonicUnder allows) x post)
+    (hf : ∀ a, post a → IsChargeBoundUnder (f a) c allows B₂) :
+    IsChargeBoundUnder (FreeM.bind x f) c allows (B₁ + B₂) s := by
+  refine hx.bind_of_le hpost le_self_add fun a ha s' hs' => ?_
+  have := (hf a ha).add_left s'
+  rw [add_zero] at this
+  exact this.mono (by gcongr)
 
 section HandlerUnder
 

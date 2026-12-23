@@ -9,7 +9,6 @@ module
 public import ToCslib.MeasureTheory.MeasurableSpace.Except
 public import Mathlib.MeasureTheory.Measure.Comap
 public import Mathlib.MeasureTheory.Measure.GiryMonad
-import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Pulling an exception-valued measure back to successful results

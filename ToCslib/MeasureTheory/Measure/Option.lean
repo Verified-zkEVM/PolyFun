@@ -9,7 +9,6 @@ module
 public import ToCslib.MeasureTheory.MeasurableSpace.Option
 public import ToCslib.MeasureTheory.Measure.Subprobability
 public import Mathlib.MeasureTheory.Measure.Comap
-import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Discarding the `none` part of an option-valued measure

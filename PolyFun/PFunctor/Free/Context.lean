@@ -7,7 +7,6 @@ module
 
 public import PolyFun.PFunctor.Derivative
 public import PolyFun.PFunctor.Free.Cursor
-import PolyFun.PFunctor.Obj
 
 /-!
 # One-hole contexts of free programs
