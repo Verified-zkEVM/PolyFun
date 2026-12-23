@@ -595,6 +595,13 @@ derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the 
 `size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
 `size`.
 
+For a tuple of choices, add the sizes of the coordinates and multiply their weights.
+`PFunctor.countWith_ofArity_pi` gives the product of the coordinate polynomials over any
+commutative semiring. The choices may have different types. For example, two Boolean choices
+with weights 2 at size zero and 3 at size one give `(2 + 3X)²`. The coefficient 12 at size
+one comes from the two choices of which coordinate contributes one. In a probability model,
+the product formula requires the joint mass to factor.
+
 [`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
 completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A
 path contributes one monomial. Its exponent is the cost of the path, and its coefficient is the

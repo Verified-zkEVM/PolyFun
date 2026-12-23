@@ -112,6 +112,20 @@ theorem countWith_ofArity {ι : Type uA} [Fintype ι] (size : ι → ℕ) (weigh
   change ∑ᶠ i, Polynomial.monomial (Nat.card (Fin (size i))) (weight i) = _
   simp only [finsum_eq_sum_of_fintype, Nat.card_fin]
 
+/-- A family of independent choices has product weight and additive arity.
+Its generating polynomial factors even when each coordinate has its own type of choices. -/
+theorem countWith_ofArity_pi {S : Type*} [CommSemiring S] {ι : Type*} [Fintype ι]
+    {β : ι → Type*} [∀ i, Finite (β i)] (size : ∀ i, β i → ℕ) (w : ∀ i, β i → S) :
+    (ofArity (fun v : ∀ i, β i => ∑ i, size i (v i))).countWith (fun v => ∏ i, w i (v i)) =
+      ∏ i, (ofArity (size i)).countWith (w i) := by
+  classical
+  let _ (i : ι) := Fintype.ofFinite (β i)
+  simp only [countWith_ofArity, Fintype.prod_sum]
+  apply Finset.sum_congr rfl
+  intro v _
+  simp only [← Polynomial.C_mul_X_pow_eq_monomial, Finset.prod_mul_distrib,
+    Finset.prod_pow_eq_pow_sum, map_prod]
+
 /-- The coefficient at degree `n` is the total weight of the requests with `n` answers. -/
 theorem coeff_countWith [Fintype P.A] (weight : P.A → R) (n : ℕ) :
     (P.countWith weight).coeff n =
