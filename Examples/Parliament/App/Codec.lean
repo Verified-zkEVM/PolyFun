@@ -17,8 +17,12 @@ namespace Parliament
 
 open Lean
 
+/-- An identifier is written as its number. -/
+instance {kind : IdKind} : ToJson (Id kind) := ⟨fun id => toJson id.number⟩
+instance {kind : IdKind} : FromJson (Id kind) := ⟨fun json => Id.mk <$> fromJson? json⟩
+
 deriving instance ToJson, FromJson for Date, Vote, Threshold, Denominator, Tally,
-  Rules, Member, Calendar, WordEdit, WordSecondary, MotionKind, IssueKind, Remedy,
+  Rules, Member, Committee, Calendar, WordEdit, WordSecondary, MotionKind, IssueKind, Remedy,
   Ruling, Disposition, BusinessClass, DecisionMethod
 
 /-- Monomorphic motion encoding for the first executable's word domain. -/
@@ -34,7 +38,7 @@ inductive WireMotion where
   | recess (untilSecond : Nat)
   | adjourn
   | withdrawal (target : QuestionId)
-  | appeal (ruling : Nat)
+  | appeal (ruling : RequestId)
   deriving ToJson, FromJson
 
 /-- Erase the wire wrapper without changing any motion parameters. -/
@@ -88,7 +92,7 @@ inductive WireCommand where
   | lackSecond (actor : MemberId)
   | withdraw (actor : MemberId)
   | pointOfOrder (actor : MemberId) (reason : String) (remedy : Remedy)
-  | answerJudgment (actor request revision : Nat) (answer : Ruling)
+  | answerJudgment (actor : MemberId) (request : RequestId) (revision : Nat) (answer : Ruling)
   | continueAfterRuling (actor : MemberId)
   | openVote (actor : MemberId)
   | vote (actor : MemberId) (choice : Vote)
@@ -221,10 +225,14 @@ structure Configuration where
   /-- Initial session calendar. -/
   calendar : Calendar
   /-- Registered committees. -/
-  committees : List CommitteeId := []
+  committees : List Committee := []
   /-- Supplied document headers. -/
   metadata : Metadata
   deriving DecidableEq, ToJson, FromJson
+
+/-- The names of the configured members and committees. -/
+def Configuration.directory (config : Configuration) : Directory :=
+  ⟨config.members, config.committees⟩
 
 /-- Validated empty journal for the supplied configuration. -/
 def Configuration.start (config : Configuration) :

@@ -55,14 +55,14 @@ def editText (edit : WordEdit) : String :=
     (if edit.words.isEmpty then "no words" else String.intercalate " " edit.words)
 
 /-- Describe procedural motions without exposing wire-format constructors in a document. -/
-def motionText : Motion wordDomain → String
+def motionText (names : Directory) : Motion wordDomain → String
   | .main words => String.intercalate " " words
   | .primary target edit => s!"Amend question {target}: {editText edit}"
   | .secondary target (.wording edit) =>
     s!"Amend the replacement wording in amendment {target}: {editText edit}"
   | .secondary target (.narrow offset count) =>
     s!"Narrow the deletion in amendment {target}: offset {offset}, {count} words"
-  | .refer committee => s!"Refer to committee {committee}"
+  | .refer committee => s!"Refer to the {names.committeeName committee}"
   | .postpone date => s!"Postpone to {dateText date}"
   | .previousQuestion through => s!"Close debate through question {through}"
   | .table => "Lay the pending business on the table"
@@ -72,10 +72,11 @@ def motionText : Motion wordDomain → String
   | .withdrawal target => s!"Request permission to withdraw question {target}"
   | .appeal request => s!"Appeal ruling {request}"
 
-/-- Exact modeled main wording, or a complete readable description of a procedural motion. -/
-def questionText (question : Question wordDomain) : String :=
-  s!"Question {question.id}, version {question.version}, mover {question.maker}: " ++
-    motionText question.motion
+/-- Exact modeled main wording, or a complete readable description of a procedural motion. The
+mover is named. The seconder is not. -/
+def questionText (names : Directory) (question : Question wordDomain) : String :=
+  s!"Question {question.id}, version {question.version}, " ++
+    s!"moved by {names.memberName question.maker}: " ++ motionText names question.motion
 
 /-- Plain-language names for the interpretation categories presented to the chair. -/
 def issueText : IssueKind → String
@@ -96,14 +97,14 @@ def phaseText : Phase → String
   | .adjourned => "adjourned"
 
 /-- Describe why a whole question series was suspended. -/
-def dispositionText : Disposition → String
+def dispositionText (names : Directory) : Disposition → String
   | .tabled => "laid on the table"
   | .postponed date => s!"postponed to {dateText date}"
-  | .referred committee => s!"referred to committee {committee}"
+  | .referred committee => s!"referred to the {names.committeeName committee}"
 
 /-- A deterministic textual description of each action; consent and missing seconds stay
 distinct. -/
-def actionText : MinuteAction wordDomain → String
+def actionText (names : Directory) : MinuteAction wordDomain → String
   | .opened => "Meeting opened."
   | .decided q adopted method =>
     let result := if q.motion.kind == .appeal then
@@ -112,28 +113,29 @@ def actionText : MinuteAction wordDomain → String
     let basis := match method with
       | .consent => "by unanimous consent"
       | .counted tally => s!"by counted vote ({tally.yes} yes, {tally.no} no)"
-    s!"{result} {basis}. {questionText q}"
-  | .notSeconded q => s!"Not considered for lack of a second. {questionText q}"
-  | .withdrawn q => s!"Withdrawn with assembly permission. {questionText q}"
+    s!"{result} {basis}. {questionText names q}"
+  | .notSeconded q => s!"Not considered for lack of a second. {questionText names q}"
+  | .withdrawn q => s!"Withdrawn with assembly permission. {questionText names q}"
   | .ruled id issue answer =>
     s!"Ruling {id} ({issueText issue}): " ++
       s!"{if answer.allowed then "allowed" else "denied"}. {answer.reason}"
   | .appealResolved id sustained =>
     s!"Appeal of ruling {id}: {if sustained then "sustained" else "reversed"}."
   | .suspended q disposition =>
-    s!"Business suspended ({dispositionText disposition}). {questionText q}"
-  | .resumed q => s!"Business resumed. {questionText q}"
-  | .expired q => s!"Suspended business expired. {questionText q}"
+    s!"Business suspended ({dispositionText names disposition}). {questionText names q}"
+  | .resumed q => s!"Business resumed. {questionText names q}"
+  | .expired q => s!"Suspended business expired. {questionText names q}"
   | .recessed untilSecond => s!"Recess until clock second {untilSecond}."
   | .adjourned => "Meeting adjourned."
 
 /-- Render a typed block; user-supplied text cannot create Markdown structure. -/
-def renderBlock : Block → String
+def renderBlock (names : Directory) : Block → String
   | .action entry =>
     s!"- Meeting {entry.meeting}, session {entry.session}, {dateText entry.date}, " ++
       s!"second {entry.second} [revision {entry.revision}, event {entry.eventIndex}]: " ++
-      escapeMarkdown (actionText entry.action) ++ "\n"
-  | .unresolved question => "- Unresolved: " ++ escapeMarkdown (questionText question) ++ "\n"
+      escapeMarkdown (actionText names entry.action) ++ "\n"
+  | .unresolved question =>
+    "- Unresolved: " ++ escapeMarkdown (questionText names question) ++ "\n"
 
 /-- Render a draft with deterministic metadata and an explicit current-meeting status. -/
 def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
@@ -146,15 +148,18 @@ def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal word
     s!"Current meeting {journal.state.calendar.meeting}: " ++
     (if journal.state.phase == .adjourned then "adjourned" else "unfinished") ++ "\n\n" ++
     "## Recorded actions\n\n" ++
-    String.join (journal.history.entries.map (fun entry => renderBlock (.action entry))) ++
+    String.join (journal.history.entries.map
+      (fun entry => renderBlock journal.state.directory (.action entry))) ++
     "\n## Unresolved business\n\n" ++
-    String.join ((Parliament.unresolved journal).map (fun q => renderBlock (.unresolved q)))
+    String.join ((Parliament.unresolved journal).map
+      (fun q => renderBlock journal.state.directory (.unresolved q)))
 
 /-- Canonical structured minutes, including typed actions and separately unresolved wording. -/
 def renderJson {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
     String :=
   encodeJson (Json.mkObj [
     ("version", toJson (1 : Nat)), ("status", "draft-unapproved"), ("metadata", toJson metadata),
+    ("members", toJson journal.state.members), ("committees", toJson journal.state.committees),
     ("sourceRevision", toJson journal.state.revision),
     ("currentMeeting", toJson journal.state.calendar.meeting),
     ("adjourned", toJson (journal.state.phase == .adjourned)),

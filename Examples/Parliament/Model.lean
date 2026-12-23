@@ -38,7 +38,7 @@ inductive Motion (D : MotionDomain) where
   | recess (untilSecond : Nat)
   | adjourn
   | withdrawal (target : QuestionId)
-  | appeal (ruling : Nat)
+  | appeal (ruling : RequestId)
   deriving DecidableEq
 
 /-- Forget a motion's parameters to obtain its procedural family. -/
@@ -122,7 +122,7 @@ inductive Remedy where
 /-- A judgment concerns the exact proposal and meeting revision in its context. -/
 structure JudgmentRequest (D : MotionDomain) where
   /-- Unique request identity from the assembly's allocator. -/
-  id : Nat
+  id : RequestId
   /-- Revision at issuance, echoed by every valid reply. -/
   revision : Nat
   /-- The interpretive issue being submitted. -/
@@ -260,9 +260,9 @@ inductive Event where
   | proposed (question : QuestionId) (kind : MotionKind) (maker : MemberId)
   | seconded (question : QuestionId) (member : MemberId)
   | stated (question : QuestionId)
-  | judgmentRequested (request : Nat) (issue : IssueKind)
-  | ruled (request : Nat) (answer : Ruling)
-  | appealResolved (request : Nat) (sustained : Bool)
+  | judgmentRequested (request : RequestId) (issue : IssueKind)
+  | ruled (request : RequestId) (answer : Ruling)
+  | appealResolved (request : RequestId) (sustained : Bool)
   | voteOpened (question : QuestionId)
   | voteCast (question : QuestionId) (member : MemberId) (vote : Vote)
   | decided (question : QuestionId) (adopted : Bool) (tally : Tally)
@@ -294,7 +294,7 @@ inductive Command (D : MotionDomain) where
   | lackSecond (actor : MemberId)
   | withdraw (actor : MemberId)
   | pointOfOrder (actor : MemberId) (reason : String) (remedy : Remedy)
-  | answerJudgment (actor request revision : Nat) (answer : Ruling)
+  | answerJudgment (actor : MemberId) (request : RequestId) (revision : Nat) (answer : Ruling)
   | continueAfterRuling (actor : MemberId)
   | openVote (actor : MemberId)
   | vote (actor : MemberId) (choice : Vote)
@@ -328,8 +328,8 @@ structure AssemblyState (D : MotionDomain) where
   members : List Member
   /-- Identity authorized to perform chair commands. -/
   chair : MemberId
-  /-- Registered committee identities available for referral. -/
-  committees : List CommitteeId := []
+  /-- Registered committees available for referral. -/
+  committees : List Committee := []
   /-- Current meeting, session, and carryover calendar. -/
   calendar : Calendar
   /-- Current control phase. -/
@@ -368,7 +368,7 @@ structure AssemblyState (D : MotionDomain) where
   nowSecond : Nat := 0
   /-- Clock deadline of the current recess. -/
   recessUntil : Nat := 0
-  /-- Fresh identifier above every live question identity. -/
+  /-- A number above that of every live question and request. -/
   nextId : Nat := 0
   /-- Number of accepted transactions since initialization. -/
   revision : Nat := 0
@@ -379,6 +379,13 @@ namespace AssemblyState
 /-- Test whether an identity occurs in the configured roster. -/
 def isMember {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
   s.members.any (fun m => m.id == member)
+
+/-- The names of the assembly's members and committees. -/
+def directory {D : MotionDomain} (s : AssemblyState D) : Directory := ⟨s.members, s.committees⟩
+
+/-- Test whether an identity names a registered committee. -/
+def hasCommittee {D : MotionDomain} (s : AssemblyState D) (committee : CommitteeId) : Bool :=
+  s.committees.any (fun c => c.id == committee)
 
 /-- Test roster membership and recorded presence together. -/
 def isPresent {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
@@ -437,7 +444,7 @@ def WellFormed {D : MotionDomain} (s : AssemblyState D) : Prop :=
   (s.members.map (·.id)).Nodup ∧ s.present.Nodup ∧
   (∀ m ∈ s.present, s.isMember m = true) ∧
   (s.allQuestions.map (·.id)).Nodup ∧
-  (∀ q ∈ s.allQuestions, q.id < s.nextId) ∧
+  (∀ q ∈ s.allQuestions, q.id.number < s.nextId) ∧
   (∀ p ∈ s.poll.toList, (p.ballots.map (·.member)).Nodup) ∧
   s.calendar.Valid ∧ s.requests.Nodup ∧
   (∀ m ∈ s.requests, s.isPresent m = true) ∧

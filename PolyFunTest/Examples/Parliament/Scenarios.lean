@@ -20,11 +20,12 @@ namespace ParliamentTest
 def rules : Rules := { quorum := 4 }
 def calendar : Calendar :=
   { today := ⟨2026, 1, 15⟩, nextRegular := ⟨2026, 2, 15⟩ }
-def roster : List Member := [⟨0, true, true⟩, ⟨1, true, true⟩,
-  ⟨2, true, true⟩, ⟨3, true, true⟩, ⟨4, true, true⟩]
+def roster : List Member := [⟨0, "Ada Lindqvist", true, true⟩, ⟨1, "Ben Okoro", true, true⟩,
+  ⟨2, "Cleo Marsh", true, true⟩, ⟨3, "Dev Anand", true, true⟩, ⟨4, "Eli Novak", true, true⟩]
+def committees : List Committee := [⟨7, "Finance Committee"⟩]
 
 def initial : AssemblyState wordDomain :=
-  { members := roster, chair := 0, calendar, committees := [7] }
+  { members := roster, chair := 0, calendar, committees }
 
 structure Run where
   state : AssemblyState wordDomain := initial

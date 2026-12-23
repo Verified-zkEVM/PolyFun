@@ -120,8 +120,10 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
 /-- Show actual pending wording and outstanding interpretive information before requesting input. -/
 def readAction (state : AssemblyState wordDomain) : IO Action := do
   print s!"\nMeeting {state.calendar.meeting}; revision {state.revision}; {phaseText state.phase}\n"
-  for question in state.pending do print (questionText question ++ "\n")
-  if let some proposal := state.proposal then print ("Proposed: " ++ questionText proposal ++ "\n")
+  let names := state.directory
+  for question in state.pending do print (questionText names question ++ "\n")
+  if let some proposal := state.proposal then
+    print ("Proposed: " ++ questionText names proposal ++ "\n")
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
   let some text ← line "Action (help, status, judge, export, quit, command name, or JSON): "
@@ -147,14 +149,15 @@ def readAction (state : AssemblyState wordDomain) : IO Action := do
     else return .invalid "unknown action; use help"
 
 /-- Human interpretation is an IO response to an exact request, with explicit cancellation. -/
-def judgment (request : JudgmentRequest wordDomain) : IO (Option (JudgmentReply request)) := do
+def judgment (names : Directory) (request : JudgmentRequest wordDomain) :
+    IO (Option (JudgmentReply request)) := do
   print s!"Judgment {request.id}: {issueText request.issue}\n{request.reason}\n"
-  if let some q := request.proposal then print ("Proposal: " ++ questionText q ++ "\n")
-  for q in request.context do print ("Pending: " ++ questionText q ++ "\n")
-  for q in request.suspended do print ("Suspended: " ++ questionText q ++ "\n")
+  if let some q := request.proposal then print ("Proposal: " ++ questionText names q ++ "\n")
+  for q in request.context do print ("Pending: " ++ questionText names q ++ "\n")
+  for q in request.suspended do print ("Suspended: " ++ questionText names q ++ "\n")
   for decision in request.history.reverse do
     print s!"Prior decision ({if decision.adopted then "adopted" else "not adopted"}): \
-      {questionText decision.question}\n"
+      {questionText names decision.question}\n"
   let some text ← line "Ruling (allow, deny, cancel): " | return none
   if text == "cancel" then return none
   if text != "allow" && text != "deny" then

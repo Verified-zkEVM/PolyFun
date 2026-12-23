@@ -17,7 +17,7 @@ lake exe polyfun-parliament verify demo-meeting/journal.json demo-meeting/export
 
 The supplied input records attendance, obtains a human admissibility ruling, and adopts
 “fund the library.” The [sample Markdown minutes](Fixtures/draft/minutes.md) show the
-result. The meeting remains unfinished because quitting the application is not adjournment.
+result and name the mover. The meeting remains unfinished because quitting the application is not adjournment.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
 can also be verified directly:
 
@@ -25,8 +25,8 @@ can also be verified directly:
 lake exe polyfun-parliament verify Examples/Parliament/Fixtures/draft/journal.json Examples/Parliament/Fixtures/draft
 ```
 
-For an interactive meeting, print a configuration template, edit the organization,
-roster, quorum, and dates, then start a fresh directory:
+For an interactive meeting, print a configuration template, edit the organization, the
+names in the roster, the quorum, and the dates, then start a fresh directory:
 
 ```sh
 lake exe polyfun-parliament example-config > assembly.json

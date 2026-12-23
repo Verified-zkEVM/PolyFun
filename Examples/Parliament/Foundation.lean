@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Examples.Parliament.Ids
 public import Mathlib.Data.List.Basic
 
 /-!
@@ -18,13 +19,6 @@ not a fixed number of days. Abstention is represented separately from a cast vot
 @[expose] public section
 
 namespace Parliament
-
-/-- Stable identity of a roster member, supplied by the host. -/
-abbrev MemberId := Nat
-/-- Stable identity allocated to a proposed question. -/
-abbrev QuestionId := Nat
-/-- Stable identity of a registered committee. -/
-abbrev CommitteeId := Nat
 
 /-- A civil date. `Date.Valid` is checked at the input boundary. -/
 structure Date where
@@ -151,11 +145,45 @@ structure Rules where
 structure Member where
   /-- Stable roster identity. -/
   id : MemberId
+  /-- The member's name as the minutes print it. No rule reads it. -/
+  name : String
   /-- Whether this member has the right to vote. -/
   votes : Bool := true
   /-- Whether this member's presence contributes to quorum. -/
   countsForQuorum : Bool := true
   deriving DecidableEq, Repr
+
+/-- A committee to which business can be referred. -/
+structure Committee where
+  /-- Stable identity of the committee. -/
+  id : CommitteeId
+  /-- The committee's name as the minutes print it. No rule reads it. -/
+  name : String
+  deriving DecidableEq, Repr
+
+/-- The names that a document prints for the members and committees of an assembly. -/
+structure Directory where
+  /-- The roster, which names each member. -/
+  members : List Member := []
+  /-- The registered committees, which name themselves. -/
+  committees : List Committee := []
+  deriving DecidableEq, Repr
+
+namespace Directory
+
+/-- The name of a member. A number with no roster entry is printed as a number. -/
+def memberName (directory : Directory) (id : MemberId) : String :=
+  match directory.members.find? (fun m => m.id == id) with
+  | some m => m.name
+  | none => s!"member {id}"
+
+/-- The name of a committee. A number with no registered committee is printed as a number. -/
+def committeeName (directory : Directory) (id : CommitteeId) : String :=
+  match directory.committees.find? (fun c => c.id == id) with
+  | some c => c.name
+  | none => s!"committee {id}"
+
+end Directory
 
 /-- The session calendar is an explicit environment input. -/
 structure Calendar where

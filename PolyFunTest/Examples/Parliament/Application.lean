@@ -24,7 +24,7 @@ namespace ParliamentTest.Application
 
 /-- Configuration matching the existing regression scenarios, with text that needs escaping. -/
 def config : Configuration := {
-  rules, members := roster, chair := 0, calendar, committees := [7],
+  rules, members := roster, chair := 0, calendar, committees,
   metadata := {
     organization := "Assembly α & β", title := "Budget *review*\n# not a heading",
     clerk := some "A. Clerk" } }
@@ -142,9 +142,31 @@ def minuteBoundaries : IO Unit := do
     throw (IO.userError "Markdown escaping mismatch")
   IO.println "minuteBoundaries: ok"
 
+/-- The minutes name the mover and the committee. The JSON minutes carry the directory. -/
+def names : IO Unit := do
+  let .ok (_, run) := committeeReport.run {} | throw (IO.userError "names: scenario failed")
+  let memory : Memory := { actions := run.commands.map Action.command }
+  let .ok (.done result, _) := execute memory | throw (IO.userError "names: runtime paused")
+  let output := artifacts config.metadata result.journal
+  for phrase in ["moved by Ben Okoro", "referred to the Finance Committee"] do
+    unless (output.markdown.splitOn phrase).length > 1 do
+      throw (IO.userError s!"names: the minutes do not say '{phrase}'")
+  for phrase in ["mover 1", "committee 7"] do
+    unless (output.markdown.splitOn phrase).length == 1 do
+      throw (IO.userError s!"names: the minutes say '{phrase}'")
+  unless (output.json.splitOn "\"name\":\"Finance Committee\"").length > 1 do
+    throw (IO.userError "names: the JSON minutes omit the committee's name")
+  let unknown : Directory := {}
+  unless unknown.memberName 3 == "member 3" && unknown.committeeName 7 == "committee 7" do
+    throw (IO.userError "names: an unlisted number was not printed as a number")
+  IO.println "names: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: names: ok -/
+#guard_msgs in
+#eval names
 /-- info: failures: ok -/
 #guard_msgs in
 #eval failures

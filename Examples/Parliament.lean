@@ -16,6 +16,7 @@ public import Examples.Parliament.Codes
 public import Examples.Parliament.Content
 public import Examples.Parliament.Engine
 public import Examples.Parliament.Foundation
+public import Examples.Parliament.Ids
 public import Examples.Parliament.Interaction
 public import Examples.Parliament.Invariants
 public import Examples.Parliament.Minutes.Correspondence

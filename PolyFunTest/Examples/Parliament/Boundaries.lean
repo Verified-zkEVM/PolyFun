@@ -37,6 +37,13 @@ example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := 
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide
 example : applyWordSecondary ["a", "b"] ⟨0, 2, []⟩ (.narrow 1 1) = some ⟨1, 1, []⟩ := by decide
 
+-- The number of a question is not accepted where the number of a member is expected.
+example : True := by
+  fail_if_success have : QuestionId → MemberId := fun question => question
+  trivial
+example : (3 : MemberId) ≠ 4 := by decide
+example : (3 : QuestionId).number = 3 := rfl
+
 example : (RuleCode.all.map RuleCode.name).Nodup := by decide
 example (code : RuleCode) : code ∈ RuleCode.all := by cases code <;> decide
 

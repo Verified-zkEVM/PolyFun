@@ -12,6 +12,14 @@ rules. The chair is an externally authenticated role; the model permits a presid
 officer outside the voting membership. Present members may have distinct voting and
 quorum rights. Membership itself is fixed during a configured run.
 
+A journal writes members, questions, committees and requests for a ruling as numbers.
+`Ids` gives each number the kind of thing it names. `Id kind` is a different type for each
+kind, so a procedure cannot take the number of a question for the number of a member. A
+numeral takes the kind that its position expects.
+
+A roster entry and a committee each carry the name that documents print. No rule reads a
+name. `Directory` looks names up, and it prints a number that has no entry as a number.
+
 `Content` supplies a `MotionDomain` adapter with partial primary and secondary edit
 operations. `wordDomain` implements bounded insertion, deletion, and replacement of
 word ranges. Secondary changes edit replacement wording or narrow a deletion.

@@ -159,7 +159,7 @@ def pointOfOrder (s : AssemblyState D) (actor : MemberId) (reason : String) (rem
   ensure s.judgment.isNone .judgmentRequired
   ensure s.ruling.isNone .unsupported
   let req : JudgmentRequest D :=
-    { id := s.nextId, revision := s.revision + 1, issue := .pointOfOrder,
+    { id := ⟨s.nextId⟩, revision := s.revision + 1, issue := .pointOfOrder,
       proposal := none, context := s.pending, raisedBy := actor, reason, remedy,
       suspended := s.suspended.flatMap (·.questions), history := s.history,
       debatable := s.activeQuestion.any (fun q => isDebatable s q) }
@@ -170,7 +170,8 @@ def pointOfOrder (s : AssemblyState D) (actor : MemberId) (reason : String) (rem
     [.judgmentRequested req.id req.issue])
 
 /-- Record a reply to the exact outstanding request and question versions. -/
-def answerJudgment (s : AssemblyState D) (actor request revision : Nat) (answer : Ruling) :
+def answerJudgment (s : AssemblyState D) (actor : MemberId) (request : RequestId)
+    (revision : Nat) (answer : Ruling) :
     RuleProgram (Result D) := do
   chair s actor
   let req ← need s.judgment .staleJudgment

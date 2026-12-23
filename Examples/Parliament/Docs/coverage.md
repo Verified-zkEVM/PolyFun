@@ -7,7 +7,7 @@ through explicit configuration or a future extension, not through an invisible o
 
 | Area | Implemented behavior | Boundary / source sections |
 | --- | --- | --- |
-| Membership | Fixed roster; separate voting and quorum rights; presence updates; chair authorization | Host authenticates identities and supplies quorum; §§3, 40, 44 |
+| Membership | Fixed roster of named members; separate voting and quorum rights; presence updates; chair authorization | Host authenticates identities and supplies quorum; §§3, 40, 44 |
 | Main motion | Recognition, proposal, distinct second, external admissibility ruling, chair statement, decision | Semantic admissibility and renewal supplied by handler; §4 |
 | Amendments | Word insertion/deletion/replacement; primary and secondary targets; checked edits; versioned parent updates | No third degree; no procedural-parameter amendments, filling blanks, or separate substitute/perfection workflow; §12 |
 | Debate | Explicit floor requests and recognition; daily per-question speech count; timed speeches; saved interrupted floor | Default two speeches and 600 seconds; chair speaks only on an appeal; preference among competing recognition claims remains with the host; §§42–43 |
@@ -19,7 +19,7 @@ through explicit configuration or a future extension, not through an invisible o
 | Withdrawal | Maker withdraws before statement; afterward an unseconded request requires assembly approval | Main motions and word amendments; §33 |
 | Points of order | Save interrupted proposal/floor/poll; external ruling; prospective remedies | One outstanding review; no nested points during appeal, retroactive correction, or disciplinary system; §23 |
 | Appeals | Explicit appeal window, second, special speech count, vote on sustaining ruling, tie sustains | Context supplies debate flag; detailed unappealability/timing exceptions are not fully enumerated; §24 |
-| Referral/report | Registered committee; whole pending series retained; report restores attachments | Chair records delivery; no internal committee protocol, new report text, or committee instructions; §13 |
+| Referral/report | Registered, named committee; whole pending series retained; report restores attachments | Chair records delivery; no internal committee protocol, new report text, or committee instructions; §13 |
 | Postpone definitely | Future valid civil date within the modeled next-session/quarter limits; due-item restoration | Date granularity only; no same-day timed postponement, special orders, or parameter amendment; §14 |
 | Lay on table | Urgency ruling, ranked adoption, whole-series suspension, expiry | No use as an unchecked debate-closing shortcut; §17 |
 | Take from table | Majority vote, idle business, available bundle, restoration of adhering motions | No nested suspension of an active appeal; §34 |

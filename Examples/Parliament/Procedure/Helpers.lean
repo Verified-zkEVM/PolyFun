@@ -122,11 +122,11 @@ def hasDueBusiness (s : AssemblyState D) : Bool :=
 
 /-- Allocate a fresh question with its initial approval requirement. -/
 def newQuestion (s : AssemblyState D) (actor : MemberId) (motion : Motion D) : Question D :=
-  { id := s.nextId, maker := actor, motion, approved := !needsJudgment motion }
+  { id := ⟨s.nextId⟩, maker := actor, motion, approved := !needsJudgment motion }
 
 /-- Capture the proposed wording and surrounding business for an external judgment. -/
 def issueRequest (s : AssemblyState D) (q : Question D) : JudgmentRequest D :=
-  { id := s.nextId + 1, revision := s.revision + 1, issue := issueFor q.motion,
+  { id := ⟨s.nextId + 1⟩, revision := s.revision + 1, issue := issueFor q.motion,
     proposal := some q, context := s.pending, raisedBy := q.maker,
     suspended := s.suspended.flatMap (·.questions), history := s.history,
     reason := "Determine admissibility in the recorded context",
@@ -198,7 +198,7 @@ def applicable (rules : Rules) (s : AssemblyState D) (motion : Motion D) : RuleP
       | _ => .reject .invalidAmendment
     | _ => .reject .invalidAmendment
   | .refer committee =>
-    ensure (s.committees.contains committee) .unknownCommittee
+    ensure (s.hasCommittee committee) .unknownCommittee
     let q ← question s
     rule .precedence (q.motion.kind.rank < MotionKind.refer.rank)
     rule .debateClosed (!q.closed)

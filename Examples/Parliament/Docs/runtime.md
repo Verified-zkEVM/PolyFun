@@ -110,6 +110,17 @@ All loaders reject unknown journal versions and report the first illegal command
 zero-based index. They rebuild states and certificates instead of loading purported
 proofs, event histories, or saved states.
 
+The configuration gives each member a number, a name and two rights, and gives each
+committee a number and a name:
+
+```json
+{"id":1,"name":"Ben Okoro","votes":true,"countsForQuorum":true}
+{"id":7,"name":"Finance Committee"}
+```
+
+Commands refer to members and committees by number. The minutes print the names, and the
+JSON minutes include both lists.
+
 The terminal accepts each public command name and prompts for typed parameters.
 It also accepts a complete JSON command on one line. The encoding uses named
 constructor arguments, for example:

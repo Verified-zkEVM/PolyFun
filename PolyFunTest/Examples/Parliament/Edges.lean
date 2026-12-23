@@ -175,13 +175,14 @@ def rejectedPrefix : IO Unit := do
   IO.println "rejectedPrefix: ok"
 
 def configuration : IO Unit := do
-  match initializeAssembly wordDomain rules roster 0 calendar [7] with
+  match initializeAssembly wordDomain rules roster 0 calendar committees with
   | .ok state => unless state == initial do throw (IO.userError "wrong initial state")
   | .error _ => throw (IO.userError "valid configuration rejected")
   for invalid in [initializeAssembly wordDomain { rules with quorum := 0 } roster 0 calendar,
       initializeAssembly wordDomain rules (roster ++ roster) 0 calendar,
       initializeAssembly wordDomain rules roster 0 { calendar with today := ⟨2026, 2, 30⟩ },
-      initializeAssembly wordDomain rules roster 0 calendar [7, 7]] do
+      initializeAssembly wordDomain rules roster 0 calendar
+        [⟨7, "Finance Committee"⟩, ⟨7, "Audit Committee"⟩]] do
     match invalid with
     | .error .invalidConfiguration => pure ()
     | _ => throw (IO.userError "invalid configuration accepted")

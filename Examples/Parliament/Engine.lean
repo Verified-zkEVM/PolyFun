@@ -193,11 +193,11 @@ theorem LegalStep.countedDecision {rules : Rules} {s next : AssemblyState D}
 
 /-- Construct a validated empty session. Membership changes require a new configuration. -/
 def initializeAssembly (D : MotionDomain) (rules : Rules) (members : List Member)
-    (chair : MemberId) (calendar : Calendar) (committees : List CommitteeId := []) :
+    (chair : MemberId) (calendar : Calendar) (committees : List Committee := []) :
     Except Impossible (AssemblyState D) :=
   let s : AssemblyState D := { members, chair, calendar, committees }
   if decide s.WellFormed && rules.quorum > 0 && rules.speechesPerQuestion > 0 &&
-      rules.speechSeconds > 0 && decide committees.Nodup then .ok s
+      rules.speechSeconds > 0 && decide (committees.map (·.id)).Nodup then .ok s
   else .error .invalidConfiguration
 
 end Parliament

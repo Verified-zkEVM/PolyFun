@@ -19,10 +19,11 @@ open System
 /-- Versioned configuration template printed by the executable's `example-config` command. -/
 def exampleConfiguration : Configuration := {
   rules := { quorum := 3 },
-  members := [⟨0, true, true⟩, ⟨1, true, true⟩, ⟨2, true, true⟩, ⟨3, true, true⟩],
+  members := [⟨0, "Ada Lindqvist", true, true⟩, ⟨1, "Ben Okoro", true, true⟩,
+    ⟨2, "Cleo Marsh", true, true⟩, ⟨3, "Dev Anand", true, true⟩],
   chair := 0,
   calendar := { today := ⟨2026, 1, 15⟩, nextRegular := ⟨2026, 2, 15⟩ },
-  committees := [7],
+  committees := [⟨7, "Finance Committee"⟩],
   metadata := { organization := "Example Assembly", title := "Regular meeting" } }
 
 /-- Supported invocation forms; directories are explicit and existing meetings are never reset. -/
