@@ -59,9 +59,9 @@ private theorem coinMass (b : Bool) :
 
 /-! ## A continuation that depends on the result
 
-The polynomial is `(1 + X²) / 2`. This fails if the bind law averages the continuation apart from
-the toss, which would give the square of the polynomial of one paid request at the mean. The mean
-cost is one and the run has half a pair on average, so a pair count computed from means is wrong. -/
+The polynomial is `(1 + X²) / 2`. This fails if the bind law uses one continuation for both results
+of the toss, or charges the toss. The run has half a pair on average, while a run that always costs
+the same mean of one has none. -/
 
 theorem burst :
     pathPolynomial (toss.bind next) (Path.charge price _) (fun _ => 1) =
