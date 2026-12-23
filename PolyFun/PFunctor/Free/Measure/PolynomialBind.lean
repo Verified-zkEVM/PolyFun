@@ -7,7 +7,6 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Measure.Moments
-import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Generating polynomials of sequential programs

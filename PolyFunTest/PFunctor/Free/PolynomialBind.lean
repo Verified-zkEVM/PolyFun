@@ -59,9 +59,10 @@ private theorem coinMass (b : Bool) :
 
 /-! ## A continuation that depends on the result
 
-The polynomial is `(1 + X²) / 2`. This fails if the bind law uses one continuation for both results
-of the toss, or charges the toss. The run has half a pair on average, while a run that always costs
-the same mean of one has none. -/
+The polynomial is `(1 + X²) / 2`, with half a pair on average. A law that used one continuation for
+both results of the toss, or charged the toss, would give another value. This fails if
+`pathPolynomial_bind` asks the continuations to be alike, or for anything else that these two are
+not. -/
 
 theorem burst :
     pathPolynomial (toss.bind next) (Path.charge price _) (fun _ => 1) =
@@ -92,7 +93,9 @@ example :
 
 /-! ## Two phases that each pay once
 
-The only pair has one unit in each phase, so this fails if the product of the means is dropped. -/
+The only pair has one unit in each phase, so the pairs within the phases are zero and the product of
+the two means is the whole count. This fails if the pair law asks for more than one polynomial common
+to the continuations. -/
 
 /-- One request, whose answer is discarded. -/
 def phase : FreeM ops Unit := toss.bind fun _ => pure ()
