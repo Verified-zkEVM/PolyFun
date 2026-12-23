@@ -185,10 +185,6 @@ def transport {f g : PFunctor.Lens P Q} (h : f = g)
     transport rfl displayed = displayed :=
   rfl
 
-theorem transport_proof_irrel {g : PFunctor.Lens P Q} (h h' : f = g)
-    (displayed : Display.Lens S T f) :
-    transport h displayed = transport h' displayed := rfl
-
 @[simp] theorem transport_toPosition {g : PFunctor.Lens P Q} (h : f = g)
     (displayed : Display.Lens S T f) (a : P.A) (c : S.position a) :
     (transport h displayed).toPosition a c =

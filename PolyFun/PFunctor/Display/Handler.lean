@@ -347,14 +347,6 @@ def transport
     transport rfl df = df :=
   rfl
 
-theorem transport_proof_irrel
-    {Q : PFunctor.{uA', uB'}}
-    {S : Display.{uA, uB, uC, uD} P}
-    {T : Display.{uA', uB', uC', uD'} Q}
-    {f g : PFunctor.Handler (FreeM Q) P} (h h' : f = g)
-    (df : Display.Handler S T f) :
-    transport h df = transport h' df := rfl
-
 theorem transport_trans
     {Q : PFunctor.{uA', uB'}}
     {S : Display.{uA, uB, uC, uD} P}

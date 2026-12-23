@@ -402,10 +402,6 @@ def cast {P Q : PFunctor.{uA, uB}} (hA : P.A = Q.A) (hB : ∀ a, P.B a = Q.B (ca
   equivA := _root_.Equiv.cast hA
   equivB := fun a => _root_.Equiv.cast (hB a)
 
-theorem symm_equivA_comp_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    (e : P ≃ₚ Q) : e.symm.equivA ∘ e.equivA = id :=
-  e.equivA.symm_comp_self
-
 /-- An equivalence of polynomial functors is an equivalence of their answer indices: a position
 with an answer goes to the image position with the image answer. -/
 def idxEquiv {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) : P.Idx ≃ Q.Idx :=
