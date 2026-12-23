@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import PolyFun.PFunctor.Free.Cursor.Calls
 import PolyFun.PFunctor.Free.Measure.Fork
 
 /-!
@@ -80,3 +81,33 @@ example [∀ a, IsSubprobabilityMeasure (ν a)] (program : FreeM P α)
 end Monadic
 
 end PolyFunTest.ModuleAPI.FreeFork
+
+public section
+
+namespace PolyFunTest.ModuleAPI.Numbered
+
+open PFunctor PFunctor.FreeM
+
+abbrev P : PFunctor.{0, 0} := ⟨Bool, fun _ => Unit⟩
+@[expose] def run : FreeM P Bool :=
+  .liftBind false fun _ => .liftBind true fun _ => .liftBind true fun _ => .pure false
+@[expose] def path : Path run := ⟨(), (), (), PUnit.unit⟩
+
+example : (Path.cutAtCallOf (· = false) run 0 path).1.trace.toList.length = 0 := rfl
+example : (Path.cutAtCallOf (· = true) run 0 path).1.trace.toList.length = 1 := rfl
+example : (Path.cutAtCallOf (· = true) run 1 path).1.trace.toList.length = 2 := rfl
+example : head? (Path.cutAtCallOf (· = true) run 2 path).1.residual = none := rfl
+example : (Path.cutAtCallOf (fun _ => False) run 0 path).1.trace.toList.length = 3 := rfl
+example : Path.cutAtCallOf (· = true) run 1 path = Path.cut run (Cursor.atCall true 1) path :=
+  Path.cutAtCallOf_eq_cut_atCall _ _ _ _
+
+example (p : FreeM (⟨Unit, fun _ => Empty⟩ : PFunctor.{0, 0}) Bool) (s : Path p) :
+    Path.cutAtCallOf (fun _ => True) p 0 s = Path.cut p (Cursor.atCallOf (fun _ => True) 0) s :=
+  Path.cutAtCallOf_eq_cut _ _ _ _
+
+example (r : Path.Forked (run.map fun _ => ())) :
+    ∃ s : Path.Forked run, s.1.trace = r.1.trace ∧ head? s.1.residual = head? r.1.residual := by
+  obtain ⟨s, h, h', -⟩ := Path.Forked.exists_of_map _ run r
+  exact ⟨s, h, h'⟩
+
+end PolyFunTest.ModuleAPI.Numbered
