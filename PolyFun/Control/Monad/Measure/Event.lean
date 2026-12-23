@@ -352,7 +352,7 @@ theorem prEvent_map_le_map
 /-- An event of a pure computation is at most an event of another pure computation when the
 first event implies the second. -/
 theorem prEvent_pure_le_pure {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
-    [LawfulEvalDistSemantics m] {α β : Type} (a : α) (b : β) (p : α → Prop) (q : β → Prop)
+    [LawfulPureEvalDistSemantics m] {α β : Type} (a : α) (b : β) (p : α → Prop) (q : β → Prop)
     (h : p a → q b) : prEvent (p <$> (pure a : m α)) ≤ prEvent (q <$> (pure b : m β)) := by
   simpa only [map_pure] using prEvent_pure_mono h
 

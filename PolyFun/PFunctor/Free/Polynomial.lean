@@ -172,8 +172,8 @@ theorem encode_decode (x : (FreeP P).Obj α) : encode (decode x) = x :=
 
 /-- Binding a decoded tree depends on a leaf label only through the
 continuation selected by that label. -/
-theorem decodeAt_bind {α β : Type uB} (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α)
-    (next : α → FreeM P β) :
+theorem decodeAt_bind {α : Type uB} {β : Type v} (s : FreeM P PUnit.{uB + 1})
+    (label : FreeM.Path s → α) (next : α → FreeM P β) :
     FreeM.bind (decodeAt s label) next =
       FreeM.bind (decodeAt s id) (fun path => next (label path)) :=
   match s with
@@ -184,7 +184,7 @@ theorem decodeAt_bind {α β : Type uB} (s : FreeM P PUnit.{uB + 1}) (label : Fr
 
 /-- Decoding a grafted tree with its path split as payload is ordinary
 free-monad bind of the separately decoded outer and inner trees. -/
-theorem decodeAt_append_split {α : Type uB} (s : FreeM P PUnit.{uB + 1})
+theorem decodeAt_append_split {α : Type v} (s : FreeM P PUnit.{uB + 1})
     (next : FreeM.Path s → FreeM P PUnit.{uB + 1})
     (label : ((path : FreeM.Path s) × FreeM.Path (next path)) → α) :
     decodeAt (FreeM.append s next)

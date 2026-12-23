@@ -379,19 +379,23 @@ end ShiftBound
 
 section CanonicalBound
 
-variable [AddMonoid ω] [Preorder ω] [CanonicallyOrderedAdd ω] {c : P.A → ω} {B B₁ B₂ s : ω}
+variable [Preorder ω] {c : P.A → ω} {B B₁ B₂ s : ω}
 
-theorem isChargeBound_pure (a : α) : IsChargeBound (pure a : FreeM P α) c B :=
+theorem isChargeBound_pure [AddZeroClass ω] [CanonicallyOrderedAdd ω] (a : α) :
+    IsChargeBound (pure a : FreeM P α) c B :=
   zero_le
 
 /-- **Budgets add under sequencing.** -/
-theorem IsChargeBound.bind [AddLeftMono ω] [AddRightMono ω] {γ : Type v'} {x : FreeM P α}
-    {f : α → FreeM P γ} (hx : IsChargeBound x c B₁ s) (hf : ∀ a, IsChargeBound (f a) c B₂) :
+theorem IsChargeBound.bind [AddMonoid ω] [CanonicallyOrderedAdd ω] [AddLeftMono ω]
+    [AddRightMono ω] {γ : Type v'} {x : FreeM P α} {f : α → FreeM P γ}
+    (hx : IsChargeBound x c B₁ s) (hf : ∀ a, IsChargeBound (f a) c B₂) :
     IsChargeBound (FreeM.bind x f) c (B₁ + B₂) s := by
   refine hx.bind_of_le le_self_add fun a s' hs' => ?_
   have := (hf a).add_left s'
   rw [add_zero] at this
   exact this.mono (by gcongr)
+
+variable [Add ω] [Zero ω] [CanonicallyOrderedAdd ω]
 
 /-- A charge bound in spent-amount form is a roll bound whose budget is the amount spent. -/
 theorem isChargeBound_iff_isRollBound (x : FreeM P α) (c : P.A → ω) (B s : ω) :
