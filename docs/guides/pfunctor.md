@@ -470,6 +470,13 @@ sum of two interfaces sorted by summand, the partial derivative in the first sum
 derivative of the first interface (`partialDerivativeSumInlEquiv`): a hole at a request of one
 of them.
 
+Use `mvCountWith P sort w` to keep the joint counts when request `a` has weight `w a`.
+Setting all variables to the same indeterminate recovers `countWith` by
+`mvCountWith_diagonal`. For distinct sorts, `eval_pderiv_pderiv_mvCountWith` counts
+pairs with one answer of each sort, with each pair carrying its request's weight.
+For probability weights this is the expectation of the product of the counts,
+even when the counts are dependent.
+
 ### Contexts of free programs
 
 `PolyFun/PFunctor/Free/Context.lean` applies the derivative to free programs. A
