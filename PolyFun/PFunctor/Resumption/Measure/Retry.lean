@@ -46,7 +46,7 @@ assumes a Markov trial kernel, which returns an answer with total probability on
 
 public section
 
-open MeasureTheory ProbabilityTheory Filter
+open MeasureTheory ProbabilityTheory
 open scoped ENNReal
 
 namespace PFunctor.Resumption.Retry
