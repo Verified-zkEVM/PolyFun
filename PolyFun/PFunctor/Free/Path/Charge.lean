@@ -56,8 +56,12 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 - `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
 - `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
 - `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
+- `PFunctor.FreeM.Path.positions_joinBind`: a joined path visits the positions of its first part,
+  then those of its second.
 - `PFunctor.FreeM.Path.ofHandler_bind`: a fixed selector's path through a bind joins its paths
   through the parts.
+- `PFunctor.FreeM.Path.positions_pullMapLens`: relabelling along a lens maps the visited positions
+  forward, in order.
 - `PFunctor.FreeM.Path.charge_pullMapLens`: a path's charge after relabelling equals the
   pulled-back path's charge with prices pulled back along the lens.
 - `PFunctor.FreeM.Path.charge_pullMap`: mapping return values preserves path charges.
@@ -285,6 +289,25 @@ theorem charge_joinBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α �
     rw [ih b p q, add_assoc]
     rfl
 
+/-- The event trace of a joined path is the trace of its first part followed by the trace of its
+second. -/
+theorem trace_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (p : Path x)
+    (q : Path (f (output x p))) :
+    trace (FreeM.bind x f) (joinBind x f p q) = trace x p * trace _ q := by
+  induction x using FreeM.rec with
+  | pure a => exact (one_mul _).symm
+  | liftBind a r ih =>
+    rcases p with ⟨b, p⟩
+    exact (congrArg (FreeMonoid.of (α := P.Idx) ⟨a, b⟩ * ·) (ih b p q)).trans
+      (mul_assoc _ _ _).symm
+
+/-- A joined path visits the positions of its first part, then those of its second. -/
+theorem positions_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (p : Path x)
+    (q : Path (f (output x p))) :
+    positions (FreeM.bind x f) (joinBind x f p q) = positions x p ++ positions _ q := by
+  rw [positions, trace_joinBind, TraceList.positions_mul]
+  rfl
+
 /-- The path a fixed selector picks through a bind joins the paths it picks through the first
 program and through the continuation at that path's output. -/
 theorem ofHandler_bind {β : Type v'} (choose : (a : P.A) → P.B a) (x : FreeM P α)
@@ -322,6 +345,28 @@ theorem output_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : Fre
   | liftBind a r ih =>
     rcases q with ⟨d, q⟩
     exact ih _ q
+
+/-- A path through a program relabelled along a lens visits the images of the positions that the
+pulled-back path visits, in the same order. -/
+theorem positions_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : FreeM P α)
+    (q : Path (x.mapLens l)) :
+    positions (x.mapLens l) q = (positions x (pullMapLens l x q)).map l.toFunA := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih =>
+    rcases q with ⟨d, q⟩
+    exact congrArg (List.cons (l.toFunA a)) (ih _ q)
+
+/-- Pulling back the path that a section of the target interface selects gives the path that the
+pulled-back section selects. -/
+theorem pullMapLens_ofHandler {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
+    (choose : (a : Q.A) → Q.B a) (x : FreeM P α) :
+    pullMapLens l x (ofHandler choose (x.mapLens l)) =
+      ofHandler (fun a => l.toFunB a (choose (l.toFunA a))) x := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih =>
+    exact congrArg (Sigma.mk (β := fun b => Path (r b)) (l.toFunB a (choose (l.toFunA a)))) (ih _)
 
 theorem charge_pullMapLens [Add ω] [Zero ω] {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     {d : Q.A → ω} (x : FreeM P α) (q : Path (x.mapLens l)) :

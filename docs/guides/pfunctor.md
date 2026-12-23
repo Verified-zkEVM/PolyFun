@@ -52,10 +52,15 @@ A container and a polynomial interface specify the same data. The word
 | One-hole context | Derivative | Select a slot and retain the labels at all other slots |
 
 For example, a section `f : (a : P.A) → P.B a` fixes a reply at each request.
-`FreeM.Path.ofHandler_eq_iff_agree_positions` characterizes all sections that
-produce the same path. They agree precisely where that run looked. A second section may differ everywhere else.
-The ordered list of visited positions concatenates under bind and maps forward
-under a lens. See [the path laws](../../PolyFun/PFunctor/Free/Path/Observation.lean).
+A run of a program under `f` follows one path, and
+`FreeM.Path.ofHandler_eq_iff_agree_positions` says which other sections follow the same one:
+those that agree with `f` at every request the run made. Their replies to other requests are free.
+See [the sections that select a path](../../PolyFun/PFunctor/Free/Path/Observation.lean).
+
+The list of visited requests, in order and with repeats, concatenates under bind
+(`FreeM.Path.positions_joinBind`) and maps forward along a lens
+(`FreeM.Path.positions_pullMapLens`). Both laws hold for every completed path, whether or not a
+section selects it. See [the path calculus](../../PolyFun/PFunctor/Free/Path/Charge.lean).
 
 ## Polynomial objects
 
