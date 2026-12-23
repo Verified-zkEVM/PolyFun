@@ -6,7 +6,6 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Lens.Cartesian
-import PolyFun.PFunctor.Obj
 public import ToCslib.Logic.Equiv.SubtypeNe
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
