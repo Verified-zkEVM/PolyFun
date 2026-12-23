@@ -92,19 +92,25 @@ theorem Path.replicateSplit_replicateJoin (spec : TypeTree) :
   | n + 1, trs, ⟨i + 1, h⟩ => by
       simp [replicateSplit, replicateJoin, replicateSplit_replicateJoin spec n]
 
-theorem Path.replicateSplit_join_zero (spec : TypeTree) (n : Nat)
+theorem Path.replicateSplit_append_zero (spec : TypeTree) (n : Nat)
     (hd : Path spec) (tl : Path (spec.replicate n)) :
     Path.replicateSplit spec (n + 1)
         (PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl) ⟨0, n.succ_pos⟩ =
       hd := by
   simp [replicateSplit]
 
-theorem Path.replicateSplit_join_succ (spec : TypeTree) (n : Nat)
+@[deprecated (since := "2026-12-23")]
+alias Path.replicateSplit_join_zero := Path.replicateSplit_append_zero
+
+theorem Path.replicateSplit_append_succ (spec : TypeTree) (n : Nat)
     (hd : Path spec) (tl : Path (spec.replicate n)) (i : Fin n) :
     Path.replicateSplit spec (n + 1)
         (PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl) i.succ =
       Path.replicateSplit spec n tl i := by
   simp [replicateSplit, Fin.succ]
+
+@[deprecated (since := "2026-12-23")]
+alias Path.replicateSplit_join_succ := Path.replicateSplit_append_succ
 
 /-- Joining the rounds of a split path gives back the path. -/
 @[simp, grind =]

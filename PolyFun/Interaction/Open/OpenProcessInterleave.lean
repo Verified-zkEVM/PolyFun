@@ -333,7 +333,7 @@ theorem isSilentStep_mapHom_iff {Δ₁ Δ₂ : PortBoundary}
     (hh : OpenNodeContext.PreservesActivation h)
     (op : OpenProcess.{u, v, w, w'} m Party Δ₁) (s : op.Proc) (tr : (op.step s).tree.Path) :
     IsSilentStep (op.mapHom h) s tr ↔ IsSilentStep op s tr :=
-  isSilentDecoration_iff_map h hh _ _
+  isSilentDecoration_map_iff h hh _ _
 
 /-! ## Routed interleaving -/
 

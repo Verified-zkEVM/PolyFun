@@ -33,7 +33,7 @@ that the two position maps agree.
   `Poly(Iy, q) ≅ Set(I, q(1))` (Theorem 5.4).
 * `PFunctor.Lens.toConstEquiv`: `Lens p (C A) ≃ (p.A → A)`, the `(−)(1) ⊣ C` hom-set isomorphism
   `Poly(q, I) ≅ Set(q(1), I)` (Theorem 5.4).
-* `PFunctor.homToLinear`: `Lens p (linear A) ≃ (p.A → A) × ((a : p.A) → p.B a)`, a map of
+* `PFunctor.Lens.toLinearEquiv`: `Lens p (linear A) ≃ (p.A → A) × ((a : p.A) → p.B a)`, a map of
   positions with a section. This is the principal-monomial hom-set isomorphism
   `Poly(p, Iy^A) ≅ Set(p(1), I) × Set(A, Γ(p))` of [NS24], Corollary 5.15, at exponent `PUnit`.
   The second factor is the set of sections `Γ(p) = Poly(p, y)` (Proposition 5.12).
@@ -50,7 +50,7 @@ that the two position maps agree.
 The equivalences are plain `Equiv`s between `Lens` types and concrete types. None of these
 hom-set isomorphisms needs category-theory packaging to be useful.
 
-Both directions of `Lens.fromYEquiv` and `homToLinear` hold definitionally
+Both directions of `Lens.fromYEquiv` and `Lens.toLinearEquiv` hold definitionally
 (`PUnit`/`Prod` eta). Their inverse laws are therefore `rfl`. `Lens.toOneEquiv`
 and `Lens.toConstEquiv` need a `funext` into the empty direction type for one inverse
 law. `Lens.fromZeroEquiv` needs no `funext`: its left inverse law eliminates a
@@ -109,12 +109,14 @@ A lens `p ⇆ A·y` is a function on positions `p.A → A` together with a secti
 `(a : p.A) → p.B a` of `p` (an element `Γ(p) = Poly(p, y)`), because the single
 direction of `linear A` at each position is pulled back to a chosen direction
 of `p`. -/
-def homToLinear {A : Type uA₂} :
+def Lens.toLinearEquiv {A : Type uA₂} :
     Lens p (linear A : PFunctor.{uA₂, uB₁}) ≃ ((p.A → A) × ((a : p.A) → p.B a)) where
   toFun l := (l.toFunA, fun a => l.toFunB a PUnit.unit)
   invFun fg := Lens.toLinear fg.1 fg.2
   left_inv _ := rfl
   right_inv _ := rfl
+
+@[deprecated (since := "2026-12-23")] alias homToLinear := Lens.toLinearEquiv
 
 /-! ## Tensor gluing (Niu–Spivak Proposition 5.49) -/
 
