@@ -477,6 +477,7 @@ public import PolyFun.PFunctor.Free.Path.Bounded
 public import PolyFun.PFunctor.Free.Path.Charge
 public import PolyFun.PFunctor.Free.Path.Execution
 public import PolyFun.PFunctor.Free.Path.MapMoves
+public import PolyFun.PFunctor.Free.Path.Observation
 public import PolyFun.PFunctor.Free.Polynomial
 public import PolyFun.PFunctor.Free.Query
 public import PolyFun.PFunctor.Free.Quotient
