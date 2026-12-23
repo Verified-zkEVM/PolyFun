@@ -37,6 +37,7 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 - `PFunctor.FreeM.Path.splitBind`: split a path through a bind into a path through the first
   program and a path through the continuation chosen by its output.
 - `PFunctor.FreeM.Path.joinBind`: join those two paths into a path through the bind.
+- `PFunctor.FreeM.Path.bindEquiv`: the equivalence that the two form.
 - `PFunctor.FreeM.Path.Demand`: each implementation can return the prescribed answer on a
   completed path, with the sum of the implementation path charges equal to the target charge.
 - `PFunctor.FreeM.Path.chargeDec`: the total weight of the nodes along a completed path.
@@ -54,6 +55,7 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
   over nonempty suprema, the worst-case cost is the supremum of the completed path charges.
 - `PFunctor.FreeM.Path.splitBind_joinBind`: splitting a joined path recovers both parts.
 - `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
+- `PFunctor.FreeM.withPath_bind`: a bind run with its path runs the two parts with theirs.
 - `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
 - `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
 - `PFunctor.FreeM.Path.positions_joinBind`: a joined path visits the positions of its first part,
@@ -337,6 +339,16 @@ theorem joinBind_splitBind {β : Type v'} : (x : FreeM P α) → (f : α → Fre
   | .liftBind _ r, f, ⟨b, q⟩ => by
       simp only [splitBind, joinBind, joinBind_splitBind]
       rfl
+
+/-- The completed paths through a bind are the pairs of a completed path through the first program
+and one through the continuation at its output. -/
+@[simps]
+def bindEquiv {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
+    ((p : Path x) × Path (f (output x p))) ≃ Path (FreeM.bind x f) where
+  toFun z := joinBind x f z.1 z.2
+  invFun q := splitBind x f q
+  left_inv z := splitBind_joinBind x f z.1 z.2
+  right_inv q := joinBind_splitBind x f q
 
 theorem output_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : FreeM P α)
     (q : Path (x.mapLens l)) : output x (pullMapLens l x q) = output (x.mapLens l) q := by
@@ -643,6 +655,27 @@ theorem chargeDec_le_length_nsmul [AddMonoid ω] [Preorder ω] [AddLeftMono ω] 
     exact add_le_add hd.1 (ih b (ds b) (hd.2 b) p)
 
 end Path
+
+/-! ## Running a bind with the path taken -/
+
+/-- Running a bind and returning its path is running the first program with its path, then the
+continuation at that path's output with its own, and joining the two. -/
+theorem withPath_bind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
+    withPath (FreeM.bind x f) = FreeM.bind (withPath x) fun p =>
+      FreeM.map (Path.joinBind x f p) (withPath (f (output x p))) := by
+  induction x using FreeM.rec with
+  | pure a =>
+    change withPath (f a) = FreeM.map id (withPath (f a))
+    simp
+  | liftBind a r ih =>
+    rw [withPath_liftBind_bind]
+    change withPath (FreeM.liftBind a fun b => FreeM.bind (r b) f) = _
+    rw [withPath_liftBind]
+    refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
+    rw [ih, FreeM.map_bind]
+    refine congrArg (FreeM.bind (withPath (r b))) (funext fun p => ?_)
+    rw [← FreeM.comp_map]
+    rfl
 
 /-! ## Running with the charge of the path taken -/
 
