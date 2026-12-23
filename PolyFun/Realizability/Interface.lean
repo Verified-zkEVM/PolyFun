@@ -36,7 +36,6 @@ directions (`InterfaceBoundary.isInterfaceAdmissible_id_of_polyTranslatable`).
 
 ## Main definitions
 
-* `PFunctor.Lens.pullIdx`: the answer pullback of a lens at an exposed position.
 * `PFunctor.Lens.IsInterfaceAdmissible`: the position map and the answer pullback of a lens are
   `C`-morphisms between two represented interfaces.
 * `PFunctor.DynSystem.DynComputation.InterfaceBoundary.IsTagged`: the identity lens of a
@@ -75,16 +74,7 @@ namespace Lens
 section PullIdx
 
 variable {p : PFunctor.{uA₁, uB₁}} {q : PFunctor.{uA₂, uB₂}} {r : PFunctor.{uA₃, uB₃}}
-
-/-- The answer pullback of a lens at an exposed position. An answer at the position that the lens
-exposes for `x.1` pulls back to an answer at `x.1`. An answer at another position has no preimage.
-
-`Lens.pullHeadIdx` is this map on positions, and `none` on a returned value
-(`Lens.pullHeadIdx_inr`). -/
-def pullIdx [DecidableEq q.A] (lens : Lens p q) : p.A × q.Idx → Option p.Idx := fun x =>
-  if h : x.2.1 = lens.toFunA x.1 then some ⟨x.1, lens.toFunB x.1 (h ▸ x.2.2)⟩ else none
-
-variable [DecidableEq q.A]
+  [DecidableEq q.A]
 
 /-- An answer at the exposed position pulls back along the lens's direction map. -/
 @[simp] theorem pullIdx_toFunA (lens : Lens p q) (position : p.A)

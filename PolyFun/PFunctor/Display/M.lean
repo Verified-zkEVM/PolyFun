@@ -112,10 +112,6 @@ theorem transport_rfl (displayedTree : Display.M S tree) :
     transport (S := S) rfl displayedTree = displayedTree :=
   rfl
 
-theorem transport_proof_irrel {left right : PFunctor.M P}
-    (h h' : left = right) (displayedTree : Display.M S left) :
-    transport (S := S) h displayedTree = transport h' displayedTree := rfl
-
 theorem transport_trans {first second third : PFunctor.M P}
     (h : first = second) (h' : second = third)
     (displayedTree : Display.M S first) :

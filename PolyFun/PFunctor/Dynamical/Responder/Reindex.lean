@@ -154,15 +154,6 @@ theorem transportRunEvidence_rfl {E : Type uV}
     transportRunEvidence F I (x := x) rfl evidence = evidence :=
   rfl
 
-/-- Transported run evidence is independent of the chosen proof of a fixed
-execution equality. -/
-theorem transportRunEvidence_proof_irrel {E : Type uV}
-    (F : E → Type uE) (I : State → Type uF)
-    {x y : E × State} (h h' : x = y)
-    (evidence : F x.1 × I x.2) :
-    transportRunEvidence F I h evidence =
-      transportRunEvidence F I h' evidence := rfl
-
 /-- Successive transports of run evidence compose. -/
 theorem transportRunEvidence_trans {E : Type uV}
     (F : E → Type uE) (I : State → Type uF)

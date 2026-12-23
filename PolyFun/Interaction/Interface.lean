@@ -371,10 +371,6 @@ theorem mapPacket_mapSender {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {M
     (f : Hom I J) (g : M → N) (rp : RoutedPacket I M) :
     mapPacket f (mapSender g rp) = mapSender g (mapPacket f rp) := by rfl
 
-theorem mapSender_mapPacket {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {M N : Type wA}
-    (g : M → N) (f : Hom I J) (rp : RoutedPacket I M) :
-    mapSender g (mapPacket f rp) = mapPacket f (mapSender g rp) := by rfl
-
 end RoutedPacket
 
 namespace QueryHom

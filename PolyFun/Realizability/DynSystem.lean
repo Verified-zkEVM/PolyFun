@@ -43,6 +43,7 @@ defined in terms of the other.
 * `PFunctor.DynSystem.Realization`: a private state representation, an admissible position
   readout, and an admissible partial extension of the update on enabled directions.
 * `PFunctor.DynSystem.IsRealizableBy`: some realization exists.
+* `PFunctor.Lens.pullIdx`: the answer pullback of a lens at an exposed position.
 * `PFunctor.Lens.IsDynAdmissible`: admissibility data for transporting a realization along a
   lens.
 
@@ -186,13 +187,17 @@ abbrev IsRealizableBy (C : StepClass.{u, v}) [C.HasProd] [C.HasOption]
 
 /-! ## Interface transport -/
 
-/-- Pull a flattened target index back along a lens at a supplied source
-position.  A target index with a mismatched position tag has no preimage. -/
-def _root_.PFunctor.Lens.pullPosIdx [DecidableEq q.A] (lens : Lens p q) :
-    p.A × q.Idx → Option p.Idx := fun input =>
-  if h : input.2.1 = lens.toFunA input.1 then
-    some ⟨input.1, lens.toFunB input.1 (h ▸ input.2.2)⟩
-  else none
+/-- The answer pullback of a lens at an exposed position. An answer at the position that the lens
+exposes for `x.1` pulls back to an answer at `x.1`. An answer at another position has no preimage.
+
+`Lens.pullHeadIdx` is this map on positions, and `none` on a returned value
+(`Lens.pullHeadIdx_inr`). -/
+def _root_.PFunctor.Lens.pullIdx {p : PFunctor.{uA, uB}} {q : PFunctor.{uA₂, uB₂}}
+    [DecidableEq q.A] (lens : Lens p q) : p.A × q.Idx → Option p.Idx := fun x =>
+  if h : x.2.1 = lens.toFunA x.1 then some ⟨x.1, lens.toFunB x.1 (h ▸ x.2.2)⟩ else none
+
+@[deprecated (since := "2026-12-23")]
+alias _root_.PFunctor.Lens.pullPosIdx := PFunctor.Lens.pullIdx
 
 /-- Admissibility data required to transport a dynamical realization along a
 lens.  It constrains the position map and the flattened dependent pullback. -/

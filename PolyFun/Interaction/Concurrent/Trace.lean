@@ -86,12 +86,6 @@ theorem length_done {S : Spec} (h : Front S → False) :
 theorem length_step {S : Spec} (event : Front S) (tail : Trace (residual event)) :
     length (Trace.step event tail) = tail.length.succ := rfl
 
-/-- A `step` contributes exactly one additional frontier event to the trace
-length. -/
-theorem length_step_eq_add_one {S : Spec} (event : Front S)
-    (tail : Trace (residual event)) :
-    length (Trace.step event tail) = tail.length + 1 := rfl
-
 end Trace
 end Concurrent
 end Interaction
