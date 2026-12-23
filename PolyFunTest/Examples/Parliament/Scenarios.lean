@@ -29,6 +29,8 @@ def initial : AssemblyState wordDomain :=
   { members := roster, officer := 0, calendar, now := epoch, committees }
 
 structure Run where
+  /-- The rules of the assembly. -/
+  rules : Rules := rules
   state : AssemblyState wordDomain := initial
   /-- The clock, which gives each input its time. -/
   now : Instant := epoch
@@ -42,12 +44,16 @@ abbrev Scenario := StateT Run (Except String)
 def send (command : Command wordDomain) (override : Bool := false) : Scenario Unit := do
   let run ← get
   let input : Input wordDomain := ⟨run.now, command, override⟩
-  match step rules run.state input with
+  match step run.rules run.state input with
   | .error error => throw s!"input {run.inputs.length}: {repr error}"
   | .ok (state, events) =>
     set { run with
       state, inputs := run.inputs ++ [input], events := run.events ++ events,
-      flags := run.flags ++ flags rules run.state input }
+      flags := run.flags ++ flags run.rules run.state input }
+
+/-- Choose the rules of the assembly. A scenario does so before its first input. -/
+def under (rules : Rules) : Scenario Unit :=
+  modify fun run => { run with rules }
 
 /-- Set the clock. Later inputs take this time. -/
 def clock (date : Date) (second : Nat := 0) : Scenario Unit :=
@@ -58,14 +64,14 @@ def check (condition : Bool) (message : String) : Scenario Unit :=
 
 def rejected (command : Command wordDomain) (expected : Rejection) : Scenario Unit := do
   let run ← get
-  match step rules run.state { time := run.now, command } with
+  match step run.rules run.state { time := run.now, command } with
   | .ok _ => throw s!"expected rejection {repr expected}"
   | .error error => check (error == expected) s!"expected {repr expected}, got {repr error}"
 
 /-- Record a command that is out of order, and check the rules that the step flags. -/
 def irregular (command : Command wordDomain) (expected : List RuleCode) : Scenario Unit := do
   let run ← get
-  let found := flags rules run.state ⟨run.now, command, true⟩
+  let found := flags run.rules run.state ⟨run.now, command, true⟩
   check (found == expected) s!"expected the flags {repr expected}, got {repr found}"
   send command true
 
@@ -73,7 +79,7 @@ def irregular (command : Command wordDomain) (expected : List RuleCode) : Scenar
 def impossible (command : Command wordDomain) (expected : Impossible) : Scenario Unit := do
   let run ← get
   for override in [false, true] do
-    match step rules run.state ⟨run.now, command, override⟩ with
+    match step run.rules run.state ⟨run.now, command, override⟩ with
     | .ok _ => throw s!"expected {repr expected}"
     | .error error =>
       check (error == .impossible expected) s!"expected {repr expected}, got {repr error}"
@@ -365,7 +371,7 @@ def runScenario (name : String) (scenario : Scenario Unit) : IO Unit := do
   match scenario.run {} with
   | .error error => throw (IO.userError s!"{name}: {error}")
   | .ok (_, run) =>
-    match replay rules initial run.inputs with
+    match replay run.rules initial run.inputs with
     | .error error => throw (IO.userError s!"{name}: replay rejected at {error.index}")
     | .ok (state, events) =>
       unless state == run.state && events == run.events do

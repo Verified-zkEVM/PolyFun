@@ -26,6 +26,7 @@ The recorded rules are the `flags` of the input. No input passes an impossibilit
 * `RecordedStep.derives`: a step with no flags is derived by the strict reading.
 * `RecordedStep.override`: overriding the rules does not change a step that is in order.
 * `RecordedStep.authorized`: in a step with no flags, the actor has the role its command requires.
+* `applies_of_mem_flags`: no step is flagged for a rule that the assembly does not apply.
 -/
 
 @[expose] public section
@@ -62,14 +63,18 @@ theorem Procedure.authorized_advance {rules : Rules} {s : AssemblyState D} {now 
 premises of each procedure off its rule program. -/
 theorem Procedure.authorized_of_derives {rules : Rules} {s : AssemblyState D}
     {command : Command D} {result : Procedure.Result D}
-    (h : (Procedure.dispatch rules s command).Derives result) : Authorized s command := by
+    (h : ((Procedure.dispatch rules s command).restrict rules.applies).Derives result) :
+    Authorized s command := by
+  have required {code : RuleCode} {holds : Bool} (optional : code.optional = false)
+      (passes : (holds || !rules.applies code) = true) : holds = true := by
+    simpa [rules.applies_of_optional_eq_false optional] using passes
   cases command <;>
     first
     | exact trivial
-    | exact ((RuleProgram.derives_rule_bind _ _ _ _).mp h).1
-    | exact ((RuleProgram.derives_ensure_bind _ _ _ _).mp h).1
-    | exact ((RuleProgram.derives_rule_bind _ _ _ _).mp
-        ((RuleProgram.derives_ensure_bind _ _ _ _).mp h).2).1
+    | exact required rfl ((RuleProgram.derives_restrict_rule_bind _ _ _ _ _).mp h).1
+    | exact ((RuleProgram.derives_restrict_ensure_bind _ _ _ _ _).mp h).1
+    | exact required rfl ((RuleProgram.derives_restrict_rule_bind _ _ _ _ _).mp
+        ((RuleProgram.derives_restrict_ensure_bind _ _ _ _ _).mp h).2).1
 
 /-- The source question may be decided without quorum only for the modeled emergencies. -/
 def DecisionAuthorized (rules : Rules) (s : AssemblyState D) (id : QuestionId) : Prop :=
@@ -119,10 +124,6 @@ instance (rules : Rules) (s : AssemblyState D) (waived : List RuleCode) (events 
 order. An overriding input is read with every breach recorded. -/
 def Input.policy (input : Input D) : Policy := if input.override then .audit else .strict
 
-theorem Input.policy_ne_off (input : Input D) (code : RuleCode) : input.policy code ≠ .off := by
-  unfold Input.policy
-  split <;> simp [Policy.audit, Policy.strict]
-
 /-- The rules of order that an input breaches when it is recorded, in the order its procedure
 checks them. An input that does not override the rules has none. -/
 def flags (rules : Rules) (s : AssemblyState D) (input : Input D) : List RuleCode :=
@@ -166,6 +167,11 @@ theorem flags_eq_breaches_of_override (rules : Rules) (s : AssemblyState D)
     flags rules s input = breaches rules s input := by
   simp [flags, breaches, RuleProgram.diagnose, Input.policy, h]
 
+/-- No step is flagged for a rule of order that the assembly does not apply. -/
+theorem applies_of_mem_flags (rules : Rules) (s : AssemblyState D) (input : Input D)
+    {code : RuleCode} (h : code ∈ flags rules s input) : rules.applies code = true :=
+  RuleProgram.applies_of_mem_read_restrict rules.applies input.policy _ h
+
 theorem step_sound (rules : Rules) (s next : AssemblyState D) (input : Input D)
     (events : List Event) (h : step rules s input = .ok (next, events)) :
     RecordedStep rules s input next events := by
@@ -205,7 +211,7 @@ theorem RecordedStep.derives {rules : Rules} {s next : AssemblyState D}
   cases h with
   | record _ reading _ _ =>
     exact ⟨_, (RuleProgram.evaluate_eq_ok_iff _ _).mp
-      (RuleProgram.evaluate_eq_ok_of_read input.policy_ne_off (Prod.ext reading regular)), rfl⟩
+      (RuleProgram.evaluate_eq_ok_of_read (Prod.ext reading regular)), rfl⟩
 
 /-- A step with no flags is also the step of the same input without the override. -/
 theorem RecordedStep.strict {rules : Rules} {s next : AssemblyState D}
@@ -216,8 +222,7 @@ theorem RecordedStep.strict {rules : Rules} {s next : AssemblyState D}
     (input := { input with override := false }) rfl
   cases h with
   | record valid reading preserves safe =>
-    have strict := RuleProgram.evaluate_eq_ok_of_read input.policy_ne_off
-      (Prod.ext reading regular)
+    have strict := RuleProgram.evaluate_eq_ok_of_read (Prod.ext reading regular)
     refine .record valid ?_ preserves ?_
     · exact (congrArg Prod.fst (RuleProgram.read_strict _)).trans strict
     · rw [unflagged]
@@ -232,8 +237,7 @@ theorem RecordedStep.override {rules : Rules} {s next : AssemblyState D}
     (input := { input with override := false }) rfl
   cases h with
   | record valid reading preserves safe =>
-    have strict := RuleProgram.evaluate_eq_ok_of_read
-      (Input.policy_ne_off { input with override := false }) (Prod.ext reading regular)
+    have strict := RuleProgram.evaluate_eq_ok_of_read (Prod.ext reading regular)
     have audited := RuleProgram.read_of_evaluate_eq_ok
       (Input.policy { input with override := true }) strict
     have overridden : flags rules s { input with override := true } = [] :=
@@ -249,7 +253,7 @@ theorem RecordedStep.authorized {rules : Rules} {s next : AssemblyState D}
     Authorized s input.command := by
   obtain ⟨_, derivation, -⟩ := h.derives regular
   exact Procedure.authorized_advance (Procedure.authorized_of_derives
-    ((RuleProgram.derives_ensure_bind _ _ _ _).mp derivation).2)
+    ((RuleProgram.derives_restrict_ensure_bind _ _ _ _ _).mp derivation).2)
 
 theorem RecordedStep.wellFormed {rules : Rules} {s next : AssemblyState D}
     {input : Input D} {events : List Event}
@@ -303,7 +307,8 @@ def initializeAssembly (D : MotionDomain) (rules : Rules) (members : List Member
     (committees : List Committee := []) : Except Impossible (AssemblyState D) :=
   let s : AssemblyState D := { members, officer := chair, calendar, now, committees }
   if decide s.WellFormed && rules.quorum > 0 && rules.speechesPerQuestion > 0 &&
-      rules.speechSeconds > 0 && decide (committees.map (·.id)).Nodup then .ok s
+      rules.speechSeconds > 0 && rules.notInForce.all (·.optional) &&
+      decide (committees.map (·.id)).Nodup then .ok s
   else .error .invalidConfiguration
 
 end Parliament

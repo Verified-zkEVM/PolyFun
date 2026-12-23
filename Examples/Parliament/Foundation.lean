@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Examples.Parliament.Codes
 public import Examples.Parliament.Ids
 public import Mathlib.Data.List.Basic
 
@@ -200,9 +201,26 @@ structure Rules where
   speechesPerQuestion : Nat := 2
   /-- Maximum duration of an uninterrupted speech. -/
   speechSeconds : Nat := 600
+  /-- Rules of order that this assembly does not apply. Only a rule that is
+  `RuleCode.optional` can be listed. -/
+  notInForce : List RuleCode := []
   /-- Human-readable source of this assembly's configured rules. -/
   provenance : String := "RONR 12th edition; quorum supplied by governing rules"
   deriving DecidableEq, Repr
+
+/-- Whether the assembly applies a rule of order. A rule that is not optional always applies. -/
+def Rules.applies (rules : Rules) (code : RuleCode) : Bool :=
+  !(code.optional && rules.notInForce.contains code)
+
+/-- A rule that is not optional applies in every assembly. -/
+theorem Rules.applies_of_optional_eq_false (rules : Rules) {code : RuleCode}
+    (required : code.optional = false) : rules.applies code = true := by
+  simp [Rules.applies, required]
+
+/-- An assembly that lists no rule applies every rule. -/
+theorem Rules.applies_of_notInForce_eq_nil {rules : Rules} (none : rules.notInForce = [])
+    (code : RuleCode) : rules.applies code = true := by
+  simp [Rules.applies, none]
 
 /-- Roster entries distinguish the right to vote from counting toward a quorum. -/
 structure Member where

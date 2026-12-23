@@ -77,12 +77,22 @@ narrower than the cited text.
 
 The paragraph numbers follow the 12th edition. This repository holds no text of RONR.
 
+An assembly can take seven of these rules out of force by listing them in
+`Rules.notInForce`. RONR 49:21 relaxes four of them for a small board: `second-required`,
+`speech-limit`, `chair-impartial` and `chair-vote`. The other three, `floor-required`,
+`floor-occupied` and `right-to-debate`, are about recognition. RONR does not dispense with
+recognition, but a record that does not track who has the floor cannot check them. The
+remaining rules are always in force, and a configuration that lists one of them is
+refused. The other provisions of 49:21, informal discussion with no motion pending and a
+vote with no motion, are not modeled.
+
 ## Regression map
 
 `ParliamentTest.Boundaries` checks threshold edges, zero-vote outcomes, quarter/month
 boundaries, leap years, valid edits, and the exposed public API. `Readings` runs one rule
-program under the strict reading and three policies, and proves a property of a procedure
-from its propositional reading. `Scenarios` covers
+program under the strict reading, under two policies, and with a rule out of force, and
+proves a property of a procedure from its propositional reading. `Relaxed` adds three
+journals of assemblies that do not apply every rule. `Scenarios` covers
 16 complete meeting journals. `Edges` adds nine meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state
@@ -111,7 +121,7 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 31 meeting scenarios through the actual
+`ParliamentTest.Application` runs all 34 meeting scenarios through the actual
 persistence/publication machine and compares complete states, events, reconstructed
 entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
 publication/readback failures, chunk resumption, exact amended wording, and tampering.

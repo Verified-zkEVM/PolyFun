@@ -137,6 +137,18 @@ def cite : RuleCode → Cite
   | postponeLimit => ⟨14, 6, 6⟩
   | postponedNotDue => ⟨14, 13, 13⟩
 
+/-- Look a rule up by its stable name. -/
+def ofName? (name : String) : Option RuleCode := all.find? (·.name == name)
+
+/-- Whether an assembly may take the rule out of force by its own rules. RONR relaxes the second,
+the limit on speeches, and the chair's abstention from debate and from voting for a small board
+(49:21). A record that does not track recognition also leaves out the three rules about the
+floor. Every other rule is always in force. -/
+def optional : RuleCode → Bool
+  | secondRequired | speechLimit | chairImpartial | chairVote
+  | floorRequired | floorOccupied | rightToDebate => true
+  | _ => false
+
 end RuleCode
 
 /-- A reason a command describes no act in the current state. A rule program stops at one, and

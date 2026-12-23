@@ -76,7 +76,7 @@ The program is the same under each one:
 | Reading | Definition | At a rule that does not hold |
 | --- | --- | --- |
 | Strict | `RuleProgram.strict`, run by `evaluate` | Stops with `Rejection.breach` |
-| Lenient | `RuleProgram.lenient policy`, run by `read` | Stops, records the breach and continues, or continues without a record, as the `Policy` says |
+| Lenient | `RuleProgram.lenient policy`, run by `read` | Stops, or records the breach and continues, as the `Policy` says |
 | Diagnosis | `RuleProgram.diagnose` | Records it. The result lists every breach before the program ends |
 | Proposition | `FreeM.wpFold RuleProgram.inOrder` | Is false |
 
@@ -88,8 +88,39 @@ result is `a`". Three theorems relate the readings:
   program derives `a`.
 - `RuleProgram.read_strict`: under the policy that enforces every rule, the lenient
   reading is the strict one and records nothing.
-- `RuleProgram.read_eq_ok_nil_iff`: under a policy that turns no rule off, the lenient
-  reading returns `a` with no recorded breach exactly when the strict reading returns `a`.
+- `RuleProgram.read_eq_ok_nil_iff`: the lenient reading returns `a` with no recorded
+  breach exactly when the strict reading returns `a`.
+
+An assembly need not apply every rule of order. A small board dispenses with seconds, and
+its chair moves, debates and votes (RONR 49:21). `Rules.notInForce` lists the rules that
+an assembly does not apply, and `RuleCode.optional` says which rules can be listed. The
+choice is not a fifth reading. It is a handler from rule programs to rule programs.
+`RuleProgram.inForce applies` rewrites a check of a rule that is not in force into a
+check of a rule that holds. `RuleProgram.restrict` substitutes it through the program
+with `FreeM.liftM`. The result is a rule program, so each reading in the table applies to
+it unchanged.
+
+`Procedure.premises` is the program of an input under every rule, and
+`Procedure.procedure` is its restriction to the rules that the assembly applies. Four
+theorems describe the restriction:
+
+- `RuleProgram.wpFold_inOrder_restrict`: the restricted program is in order exactly when
+  the program is in order under `inOrderUnder applies`, which lets a rule fail when it is
+  not in force. It is the library's `FreeM.wpFold_liftM`, and `inOrderUnder applies` is
+  the pullback of `inOrder` along the handler.
+- `RuleProgram.Derives.restrict_mono`: an assembly that applies fewer rules accepts every
+  program that a stricter one accepts.
+- `Procedure.procedure_of_notInForce_eq_nil`: an assembly that lists no rule reads the
+  premises themselves.
+- `applies_of_mem_flags`: no step is flagged for a rule that the assembly does not apply.
+
+`restrict_mono` is about one program. A procedure can also read the rules in force when
+it computes a premise, and then the steps of two assemblies are not ordered. The right to
+debate is the example. A member who has used the allowed speeches is no longer entitled
+to debate, so the chair may put the question while that member seeks the floor. Without
+a limit on speeches the member is still entitled, and the question is not put. The
+scenario `Relaxed.unlimitedDebate` has a state in which the assembly with the limit opens
+the vote and the assembly without it rejects the same command.
 
 An input chooses its reading. `step` reads an input strictly unless the input sets
 `override`. It reads an overriding input under `Policy.audit`, so a rule of order that

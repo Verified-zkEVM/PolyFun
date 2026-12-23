@@ -142,8 +142,16 @@ def auditText {rules : Rules} (journal : Journal wordDomain rules) : String :=
   match journal.history.flags with
   | [] => "No recorded step breaches a rule of order."
   | flags =>
-    s!"{flags.length} recorded breaches of the rules of order:\n" ++
-      "\n".intercalate (flags.map flagText)
+    let count := if flags.length == 1 then "1 recorded breach" else
+      s!"{flags.length} recorded breaches"
+    s!"{count} of the rules of order:\n" ++ "\n".intercalate (flags.map flagText)
+
+/-- The rules of order that the assembly does not apply, as a sentence for the status notice.
+The text is empty when every rule is in force. -/
+def notInForceText (rules : Rules) : String :=
+  match RuleCode.all.filter (!rules.applies ·) with
+  | [] => ""
+  | off => " Not in force: " ++ ", ".intercalate (off.map (·.name)) ++ "."
 
 /-- Render a typed block; user-supplied text cannot create Markdown structure. -/
 def renderBlock (names : Directory) : Block → String

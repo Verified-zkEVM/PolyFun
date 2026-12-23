@@ -299,6 +299,40 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     invalid_wire.write_text(json.dumps(strict))
     assert 'input 6' in run('audit', invalid_wire, success=False).stderr
 
+    # An assembly takes optional rules out of force, and the same motion is then in order.
+    def with_rules(name, *codes):
+        path = root / f'{name}.json'
+        relaxed = dict(config, rules=dict(config['rules'], notInForce=list(codes)))
+        path.write_text(json.dumps(relaxed, ensure_ascii=False))
+        return path
+
+    board = root / 'board'
+    board_config = with_rules('board-config', 'chair-impartial', 'floor-required')
+    lines = (['time 2026-01-15T19:00'] +
+             [command('attendance', actor=0, member=m, present=True) for m in (0, 1, 2)] +
+             [command('openMeeting', actor=0)] + [command('advanceBusiness', actor=0)] * 2 +
+             [motion, 'status', 'audit', 'quit'])
+    result = run('new', '--config', board_config, '--dir', board, text='\n'.join(lines) + '\n')
+    assert 'Accepted revision 7.' in result.stdout
+    assert 'suspended bundles. Not in force: floor-required, chair-impartial.' in result.stdout
+    assert 'No recorded step breaches a rule of order.' in result.stdout
+    assert journal(board)['config']['rules']['notInForce'] == ['chair-impartial', 'floor-required']
+    assert all('override' not in i for i in journal(board)['inputs'])
+    run('verify', board / 'journal.json', exported(board, 7))
+    # The journal of the board does not replay under rules that apply every rule.
+    strict = journal(board)
+    strict['config']['rules']['notInForce'] = []
+    invalid_wire.write_text(json.dumps(strict))
+    assert 'input 6' in run('audit', invalid_wire, success=False).stderr
+    # Only an optional rule can be listed, and only by a name that exists.
+    refused = run('new', '--config', with_rules('lawless', 'quorum'), '--dir', root / 'lawless',
+                  success=False)
+    assert "the rule 'quorum' is always in force and cannot be listed in notInForce" in refused.stderr
+    refused = run('new', '--config', with_rules('unknown', 'no-such-rule'),
+                  '--dir', root / 'unknown', success=False)
+    assert "unknown rule of order 'no-such-rule'" in refused.stderr
+    assert not (root / 'lawless').exists() and not (root / 'unknown').exists()
+
     # A lock covers the live writer even though the journal itself is replaced by rename.
     live = subprocess.Popen([str(EXE), 'resume', str(meeting)], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)

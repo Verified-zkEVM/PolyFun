@@ -24,6 +24,10 @@ A reading is a handler for `RuleSig`. This module gives the strict one, `RulePro
 which stops at the first breach. `Examples/Parliament/Policy.lean` gives the readings that record
 a breach and continue.
 
+A handler can also return a rule program. `RuleProgram.restrict` substitutes one that checks a
+rule which is not in force as a rule that holds. The result has the same interface, so every
+reading applies to it.
+
 The same program also has a reading as a proposition, with no handler: `RuleProgram.inOrder`
 is a per-operation specification, and `FreeM.wpFold` folds it over the program.
 `RuleProgram.Derives` is that fold at the postcondition "the result is `a`", and
@@ -37,8 +41,15 @@ is a per-operation specification, and `FreeM.wpFold` folds it over the program.
 * `RuleProgram.strict`, `RuleProgram.evaluate`: the strict handler and its run.
 * `RuleProgram.inOrder`, `RuleProgram.Derives`: the reading as a proposition.
 
+* `RuleProgram.inForce`, `RuleProgram.restrict`: the program of an assembly that does not apply
+  every rule. It is the substitution of a handler from rule programs to rule programs.
+
 ## Main statements
 
+* `RuleProgram.wpFold_inOrder_restrict`: the restricted program is in order exactly when the
+  program is in order under the pulled-back specification.
+* `RuleProgram.Derives.restrict_mono`: an assembly that applies fewer rules accepts every
+  program that a stricter one accepts.
 * `RuleProgram.wpFold_inOrder_iff`: the fold of `inOrder` at a postcondition holds exactly when
   the strict reading returns a result that satisfies it.
 * `RuleProgram.derives_bind_iff`: a sequenced program derives a result through an intermediate
@@ -236,6 +247,142 @@ theorem derives_need_bind (value : Option α) (reason : Impossible) (next : α �
     (b : β) :
     (need value reason >>= next).Derives b ↔ ∃ a, value = some a ∧ (next a).Derives b := by
   simp [derives_bind]
+
+/-! ## Rules that are not in force -/
+
+/-- Rewrite one instruction for an assembly that applies only the rules that `applies` selects.
+A rule that is not in force is checked as a rule that holds. -/
+def inForce (applies : RuleCode → Bool) : Handler RuleProgram RuleSig where
+  toFun
+    | .require code holds => rule code (holds || !applies code)
+    | .reject reason => reject reason
+
+@[simp]
+theorem inForce_require (applies : RuleCode → Bool) (code : RuleCode) (holds : Bool) :
+    inForce applies (.require code holds) = rule code (holds || !applies code) := rfl
+
+@[simp]
+theorem inForce_reject (applies : RuleCode → Bool) (reason : Impossible) :
+    inForce applies (.reject reason) = reject reason := rfl
+
+/-- The rule program of an assembly that applies only the rules that `applies` selects. The
+result is again a rule program, so every reading passes over the other rules. -/
+def restrict (applies : RuleCode → Bool) (program : RuleProgram α) : RuleProgram α :=
+  program.liftM (inForce applies)
+
+@[simp]
+theorem restrict_pure (applies : RuleCode → Bool) (a : α) :
+    (pure a : RuleProgram α).restrict applies = pure a := rfl
+
+@[simp]
+theorem restrict_bind (applies : RuleCode → Bool) (program : RuleProgram α)
+    (next : α → RuleProgram β) :
+    (program >>= next).restrict applies =
+      program.restrict applies >>= fun a => (next a).restrict applies :=
+  FreeM.liftM_bind _ program next
+
+@[simp]
+theorem restrict_rule (applies : RuleCode → Bool) (code : RuleCode) (holds : Bool) :
+    (rule code holds).restrict applies = rule code (holds || !applies code) := by
+  simp [restrict, rule]
+
+@[simp]
+theorem restrict_reject (applies : RuleCode → Bool) (reason : Impossible) :
+    (reject reason : RuleProgram α).restrict applies = reject reason :=
+  congrArg (FreeM.liftBind (P := RuleSig) (.reject reason))
+    (funext fun impossible : Empty => impossible.elim)
+
+@[simp]
+theorem restrict_ensure (applies : RuleCode → Bool) (holds : Bool) (reason : Impossible) :
+    (ensure holds reason).restrict applies = ensure holds reason := by
+  cases holds <;> simp [ensure]
+
+@[simp]
+theorem restrict_need (applies : RuleCode → Bool) (value : Option α) (reason : Impossible) :
+    (need value reason).restrict applies = need value reason := by
+  cases value <;> simp [need]
+
+/-- Restricting a program that starts by checking a rule restricts the check and then the
+rest. -/
+theorem restrict_liftBind_require (applies : RuleCode → Bool) (code : RuleCode) (holds : Bool)
+    (continuation : Unit → RuleProgram α) :
+    restrict applies (FreeM.liftBind (P := RuleSig) (.require code holds) continuation) =
+      FreeM.liftBind (P := RuleSig) (.require code (holds || !applies code))
+        fun u => restrict applies (continuation u) := rfl
+
+/-- An assembly that applies every rule reads the program itself. -/
+theorem restrict_true (program : RuleProgram α) : program.restrict (fun _ => true) = program := by
+  induction program with
+  | pure a => rfl
+  | liftBind op continuation ih =>
+    cases op with
+    | require code holds =>
+      simp only [restrict, FreeM.liftM, inForce_require, Bool.not_true, Bool.or_false]
+      exact congrArg _ (funext fun u => ih u)
+    | reject reason =>
+      exact congrArg (FreeM.liftBind (P := RuleSig) (.reject reason))
+        (funext fun impossible : Empty => impossible.elim)
+
+/-- The specification of one instruction for an assembly that applies only the rules that
+`applies` selects. A checked rule must hold or be out of force, and a rejection never holds. -/
+def inOrderUnder (applies : RuleCode → Bool) : OpSpec RuleSig Prop
+  | .require code holds, continuation => (holds = true ∨ applies code = false) ∧ continuation ()
+  | .reject _, _ => False
+
+/-- `inOrderUnder applies` is the pullback of `inOrder` along the handler that takes rules out
+of force. -/
+theorem pullback_inForce (applies : RuleCode → Bool) :
+    inOrder.pullback (inForce applies) = inOrderUnder applies := by
+  funext op continuation
+  cases op with
+  | require code holds =>
+    cases holds <;> cases h : applies code <;>
+      simp [OpSpec.pullback, inOrderUnder, h]
+  | reject reason => rfl
+
+/-- The restricted program is in order exactly when the program is in order for the assembly.
+This is `FreeM.wpFold_liftM` for the handler that takes rules out of force. -/
+theorem wpFold_inOrder_restrict (applies : RuleCode → Bool) (program : RuleProgram α)
+    (post : α → Prop) :
+    (program.restrict applies).wpFold inOrder post ↔
+      program.wpFold (inOrderUnder applies) post := by
+  rw [restrict, FreeM.wpFold_liftM, pullback_inForce]
+
+/-- An assembly that applies fewer rules accepts every program that a stricter one accepts. -/
+theorem Derives.restrict_mono {stricter applies : RuleCode → Bool}
+    (fewer : ∀ code, applies code = true → stricter code = true) {program : RuleProgram α}
+    {a : α} (h : (program.restrict stricter).Derives a) : (program.restrict applies).Derives a := by
+  rw [Derives, wpFold_inOrder_restrict] at h ⊢
+  induction program with
+  | pure a' => exact h
+  | liftBind op continuation ih =>
+    cases op with
+    | require code holds =>
+      refine ⟨h.1.imp_right fun off => ?_, ih () h.2⟩
+      cases happlies : applies code
+      · rfl
+      · exact absurd (fewer code happlies) (by simp [off])
+    | reject reason => exact h.elim
+
+/-- Taking rules out of force never rejects a program that is in order. -/
+theorem Derives.restrict (applies : RuleCode → Bool) {program : RuleProgram α} {a : α}
+    (h : program.Derives a) : (program.restrict applies).Derives a := by
+  rw [← restrict_true program] at h
+  exact h.restrict_mono fun _ _ => rfl
+
+/-- A restricted program that starts by checking a rule derives a result exactly when the rule
+holds or is not in force, and the rest derives the result. -/
+theorem derives_restrict_rule_bind (applies : RuleCode → Bool) (code : RuleCode) (holds : Bool)
+    (next : Unit → RuleProgram β) (b : β) :
+    ((rule code holds >>= next).restrict applies).Derives b ↔
+      (holds || !applies code) = true ∧ ((next ()).restrict applies).Derives b := by
+  simp
+
+theorem derives_restrict_ensure_bind (applies : RuleCode → Bool) (holds : Bool)
+    (reason : Impossible) (next : Unit → RuleProgram β) (b : β) :
+    ((ensure holds reason >>= next).restrict applies).Derives b ↔
+      holds = true ∧ ((next ()).restrict applies).Derives b := by
+  simp
 
 end RuleProgram
 

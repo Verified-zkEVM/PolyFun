@@ -9,10 +9,12 @@ module
 public import PolyFunTest.Examples.Parliament.Scenarios
 public import PolyFunTest.Examples.Parliament.Edges
 public import PolyFunTest.Examples.Parliament.Irregular
+public import PolyFunTest.Examples.Parliament.Relaxed
 public import Examples.Parliament.App.Memory
 meta import PolyFunTest.Examples.Parliament.Scenarios
 meta import PolyFunTest.Examples.Parliament.Edges
 meta import PolyFunTest.Examples.Parliament.Irregular
+meta import PolyFunTest.Examples.Parliament.Relaxed
 meta import Examples.Parliament.App.Memory
 
 /-! # The actual application machine under deterministic and failing IO backends -/
@@ -31,13 +33,19 @@ def config : Configuration := {
     organization := "Assembly α & β", title := "Budget *review*\n# not a heading",
     clerk := some "A. Clerk" } }
 
-/-- Run a supplied backend script with enough interaction fuel for the scenario. -/
-def execute (memory : Memory) (fuel : Nat := 4096) :
+/-- Run a supplied backend script under a configuration, with enough interaction fuel for the
+scenario. -/
+def executeUnder (config : Configuration) (memory : Memory) (fuel : Nat := 4096) :
     Except String (DynComputation.Chunk (State config) (Exit config) × Memory) := do
   let journal ← config.start
   let computation :=
     DynComputation.runChunk (application config) (memoryHandler config) fuel (.ready journal)
   pure (computation.run memory)
+
+/-- Run a supplied backend script under the regression configuration. -/
+def execute (memory : Memory) (fuel : Nat := 4096) :
+    Except String (DynComputation.Chunk (State config) (Exit config) × Memory) :=
+  executeUnder config memory fuel
 
 /-- A backend that gives the application a scenario's commands, each at its recorded time. -/
 def script (run : Run) : Memory :=
@@ -47,8 +55,10 @@ def script (run : Run) : Memory :=
 /-- Compare actual state-machine execution, replay, minutes, persistence, and wire round trips. -/
 def scenario (name : String) (program : Scenario Unit) : IO Unit := do
   let .ok (_, run) := program.run {} | throw (IO.userError s!"{name}: original scenario failed")
+  let config : Configuration := { config with rules := run.rules }
   let memory := script run
-  let .ok (.done result, final) := execute memory | throw (IO.userError s!"{name}: runtime paused")
+  let .ok (.done result, final) := executeUnder config memory
+    | throw (IO.userError s!"{name}: runtime paused")
   unless result.code == 0 && result.journal.state == run.state &&
       result.journal.history.events == run.events &&
       result.journal.history.flags.map (·.rule) == run.flags do
@@ -83,7 +93,9 @@ def allScenarios : IO Unit := do
     ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
     ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair),
     ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
-    ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits)] do
+    ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits),
+    ("small board", Relaxed.smallBoard), ("relaxed override", Relaxed.relaxedOverride),
+    ("unlimited debate", Relaxed.unlimitedDebate)] do
     scenario name program
   IO.println "allScenarios: ok"
 
@@ -187,6 +199,34 @@ def names : IO Unit := do
     throw (IO.userError "names: an unlisted number was not printed as a number")
   IO.println "names: ok"
 
+/-- The status names the rules that the assembly does not apply. A configuration that takes a
+rule out of force which is not optional is refused. -/
+def rulesInForce : IO Unit := do
+  let board : Configuration := { config with rules := Relaxed.boardRules }
+  let .ok (.done _, final) := executeUnder board { actions := [.status, .quit] }
+    | throw (IO.userError "rules: runtime paused")
+  unless final.messages.any (fun message => (message.splitOn "suspended bundles. Not in force: \
+      floor-required, floor-occupied, chair-impartial, second-required, speech-limit, \
+      right-to-debate, chair-vote.").length > 1) do
+    throw (IO.userError "rules: the status does not list the rules that are not in force")
+  let .ok (.done _, strict) := execute { actions := [.status, .quit] }
+    | throw (IO.userError "rules: runtime paused")
+  if strict.messages.any (fun message => (message.splitOn "Not in force").length > 1) then
+    throw (IO.userError "rules: an assembly that applies every rule lists some")
+  let lawless : Configuration := { config with rules := { rules with notInForce := [.quorum] } }
+  unless lawless.start matches .error "invalid configuration: the rule 'quorum' is always in \
+      force and cannot be listed in notInForce" do
+    throw (IO.userError "rules: the quorum was taken out of force")
+  let wire := encodeJson board
+  unless (wire.splitOn "\"notInForce\":[\"second-required\",\"speech-limit\"").length == 2 &&
+      decodeJson (α := Configuration) wire == .ok board do
+    throw (IO.userError "rules: the configuration codec lost the rules")
+  unless (decodeJson (α := Rules) "{\"quorum\":1,\"ordinaryBasis\":\"cast\",\
+      \"speechesPerQuestion\":2,\"speechSeconds\":600,\"provenance\":\"\",\
+      \"notInForce\":[\"no-such-rule\"]}") matches .error _ do
+    throw (IO.userError "rules: an unknown rule was read")
+  IO.println "rules: ok"
+
 /-- A step that is out of order is refused, then recorded with an override. The audit lists the
 breach and the minutes do not. -/
 def audit : IO Unit := do
@@ -210,7 +250,7 @@ def audit : IO Unit := do
   let revision := run.state.revision + 1
   unless said s!"Recorded revision {revision} out of order: second-required [RONR 4:9-14]." do
     throw (IO.userError "audit: the acceptance does not name the breach")
-  unless said s!"1 recorded breaches of the rules of order:\nrevision {revision}, \
+  unless said s!"1 recorded breach of the rules of order:\nrevision {revision}, \
       2026-01-15 00:00: second-required: a motion needs a second before the chair states it \
       [RONR 4:9-14]" do
     throw (IO.userError "audit: the audit does not list the breach")
@@ -270,6 +310,9 @@ def chairInMinutes : IO Unit := do
 /-- info: audit: ok -/
 #guard_msgs in
 #eval audit
+/-- info: rules: ok -/
+#guard_msgs in
+#eval rulesInForce
 /-- info: failures: ok -/
 #guard_msgs in
 #eval failures

@@ -183,9 +183,21 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
 
 /-- The rule program of an input. Its time is valid and no earlier than the last recorded time.
 The clock is advanced to it, and then the command is read. -/
-def procedure (rules : Rules) (s : AssemblyState D) (input : Input D) : RuleProgram (Result D) := do
+def premises (rules : Rules) (s : AssemblyState D) (input : Input D) : RuleProgram (Result D) := do
   ensure (decide input.time.Valid && decide (s.now ≤ input.time)) .invalidTime
   dispatch rules (advance rules s input.time) input.command
+
+/-- The rule program of an input for this assembly: its premises, with each rule of order that
+the assembly does not apply checked as a rule that holds. -/
+def procedure (rules : Rules) (s : AssemblyState D) (input : Input D) : RuleProgram (Result D) :=
+  (premises rules s input).restrict rules.applies
+
+/-- An assembly that lists no rule reads the premises themselves. -/
+theorem procedure_of_notInForce_eq_nil {rules : Rules} (none : rules.notInForce = [])
+    (s : AssemblyState D) (input : Input D) : procedure rules s input = premises rules s input := by
+  have every : rules.applies = fun _ => true :=
+    funext (Rules.applies_of_notInForce_eq_nil none)
+  rw [procedure, every, RuleProgram.restrict_true]
 
 end Procedure
 end Parliament

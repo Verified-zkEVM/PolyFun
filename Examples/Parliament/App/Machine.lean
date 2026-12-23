@@ -126,7 +126,7 @@ def handleAction {config : Configuration} (journal : Journal wordDomain config.r
   | .status => .notice journal
       s!"Meeting {journal.state.calendar.meeting}, revision {journal.state.revision}; \
         phase {phaseText journal.state.phase}; {journal.state.pending.length} pending questions; \
-        {journal.state.suspended.length} suspended bundles."
+        {journal.state.suspended.length} suspended bundles.{notInForceText config.rules}"
   | .audit => .notice journal (auditText journal)
   | .note message => .notice journal message
   | .invalid message => .notice journal ("Input error: " ++ message)

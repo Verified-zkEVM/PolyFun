@@ -31,11 +31,8 @@ def flagSeconds : Policy
   | .secondRequired => .flag
   | _ => .enforce
 
-/-- A small board's choice: no seconds, and a missing quorum is recorded. -/
-def smallBoard : Policy
-  | .secondRequired => .off
-  | .quorum => .flag
-  | _ => .enforce
+/-- A small board's choice: motions need no second. -/
+def smallBoard : Rules := { rules with notInForce := [.secondRequired] }
 
 def expect (name : String) (condition : Bool) : IO Unit :=
   unless condition do throw (IO.userError s!"readings: {name}")
@@ -59,10 +56,18 @@ def readings : IO Unit := do
   expect "flag then enforce" (match program.read flagSeconds with
     | (.error rejection, flags) => rejection == .breach .quorum && flags == [.secondRequired]
     | _ => false)
-  -- A rule that is off leaves no record.
-  expect "off" (match program.read smallBoard with
+  -- A rule that is not in force leaves no record, and the strict reading passes it.
+  let relaxed := Procedure.procedure smallBoard s state
+  expect "not in force" (match relaxed.read Policy.audit with
     | (.ok _, flags) => flags == [.quorum]
     | _ => false)
+  expect "restricted" (relaxed.evaluate matches .error (.breach .quorum))
+  -- A rule that is not optional applies whatever the assembly lists.
+  let lawless : Rules := { rules with notInForce := RuleCode.all }
+  expect "always in force" (RuleCode.all.filter (!lawless.applies ·) ==
+    [.floorRequired, .floorOccupied, .chairImpartial, .secondRequired, .speechLimit,
+      .rightToDebate, .chairVote])
+  expect "names" (RuleCode.all.all fun code => RuleCode.ofName? code.name == some code)
   -- No policy passes an impossibility. Member 3 has left, and a proposal is already waiting.
   let again : Input wordDomain :=
     { time := run.now, command := .propose 3 (.main ["pave", "the", "road"]) }

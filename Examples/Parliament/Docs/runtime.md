@@ -132,6 +132,18 @@ revision, its time, the rule and the citation. The minutes do not contain them.
 The configuration gives `epoch`, the time at which the record begins. No input is
 earlier. Dates are written `YYYY-MM-DD` and times `YYYY-MM-DDTHH:MM:SS`.
 
+`rules.notInForce` lists the rules of order that the assembly does not apply, by name:
+
+```json
+"notInForce": ["second-required", "chair-impartial", "chair-vote", "speech-limit"]
+```
+
+A command that breaches only such rules is accepted with no override and no flag. The
+`status` action names the rules that are not in force. `new` refuses a name that is not a
+rule, and a rule that is always in force. The
+[coverage ledger](coverage.md#rules-of-order-and-citations) says which rules are optional.
+The journal stores the configuration, so replay reads each input under the same rules.
+
 Each input takes the local time of the machine's clock. The line `time
 2026-01-15T19:00` sets the time by hand, for entering a meeting from notes or for a
 reproducible script. Every later input in that run takes the set time, until another

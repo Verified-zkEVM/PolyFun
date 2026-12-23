@@ -61,6 +61,27 @@ example {rules : Rules} {initial state : AssemblyState wordDomain}
       .ok (state, history.events) :=
   history.replays_strict regular
 
+-- An assembly that lists no rule reads the premises themselves, and no step is flagged for a
+-- rule that the assembly does not apply.
+example (s : AssemblyState wordDomain) (input : Input wordDomain) :
+    Procedure.procedure { quorum := 1 } s input = Procedure.premises { quorum := 1 } s input :=
+  Procedure.procedure_of_notInForce_eq_nil rfl s input
+
+example (rules : Rules) (s : AssemblyState wordDomain) (input : Input wordDomain)
+    (h : RuleCode.secondRequired ∈ flags rules s input) :
+    RuleCode.secondRequired ∉ rules.notInForce := by
+  have applies := applies_of_mem_flags rules s input h
+  simpa [Rules.applies, RuleCode.optional] using applies
+
+example (rules : Rules) : rules.applies .quorum = true :=
+  rules.applies_of_optional_eq_false rfl
+
+-- Taking rules out of force is a substitution, and its reading as a proposition is a pullback.
+example (applies : RuleCode → Bool) (program : RuleProgram Nat) (post : Nat → Prop) :
+    (program.restrict applies).wpFold RuleProgram.inOrder post ↔
+      program.wpFold (RuleProgram.inOrderUnder applies) post :=
+  RuleProgram.wpFold_inOrder_restrict applies program post
+
 example : WordEdit.apply ["a", "b"] ⟨1, 1, ["c"]⟩ = some ["a", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide

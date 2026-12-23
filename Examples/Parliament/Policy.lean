@@ -13,8 +13,10 @@ public import Examples.Parliament.Rulebook
 
 A `Policy` gives each rule of order a `Severity`. The lenient reading `RuleProgram.lenient` is a
 second handler for the interface of rule programs. At a rule that does not hold it consults the
-policy: it stops, or records the breach and continues, or continues without a record. It always
-stops at an impossibility, because the program has no continuation there.
+policy: it stops, or records the breach and continues. It always stops at an impossibility,
+because the program has no continuation there. A rule that an assembly does not apply is
+removed from the program before any reading (`RuleProgram.restrict`), so a policy has no
+severity for it.
 
 `RuleProgram.read` runs a program under a policy. It returns the result or the rejection, and
 the breaches recorded on the way. The breaches are kept when the reading is rejected.
@@ -29,8 +31,10 @@ the breaches recorded on the way. The breaches are kept when the reading is reje
 
 * `RuleProgram.read_strict`: under the policy that enforces every rule, the lenient reading is
   the strict one and records nothing.
-* `RuleProgram.read_eq_ok_nil_iff`: under a policy that turns no rule off, a program is read
-  with a result and no recorded breach exactly when the strict reading returns that result.
+* `RuleProgram.read_eq_ok_nil_iff`: a program is read with a result and no recorded breach
+  exactly when the strict reading returns that result.
+* `RuleProgram.applies_of_mem_read_restrict`: a reading of a restricted program records only
+  rules that are in force.
 -/
 
 @[expose] public section
@@ -45,8 +49,6 @@ inductive Severity where
   | enforce
   /-- Record the breach and continue. -/
   | flag
-  /-- Continue without a record. The rule is not in force in this assembly. -/
-  | off
   deriving DecidableEq, Repr
 
 /-- An assembly's choice of severity for each rule of order. -/
@@ -66,8 +68,8 @@ namespace RuleProgram
 
 variable {α : Type}
 
-/-- The lenient reading under a policy. A rule that does not hold stops the program, is
-recorded, or is passed over, as the policy says. An impossibility always stops the program. -/
+/-- The lenient reading under a policy. A rule that does not hold stops the program or is
+recorded, as the policy says. An impossibility always stops the program. -/
 def lenient (policy : Policy) : Handler (ExceptT Rejection (StateM (List RuleCode))) RuleSig where
   toFun
     | .require code holds =>
@@ -75,7 +77,6 @@ def lenient (policy : Policy) : Handler (ExceptT Rejection (StateM (List RuleCod
       else match policy code with
         | .enforce => throw (.breach code)
         | .flag => ExceptT.lift (modify (· ++ [code]))
-        | .off => pure ()
     | .reject reason => throw (.impossible reason)
 
 @[simp]
@@ -84,8 +85,7 @@ theorem lenient_require (policy : Policy) (code : RuleCode) (holds : Bool) :
       if holds then pure ()
       else match policy code with
         | .enforce => throw (.breach code)
-        | .flag => ExceptT.lift (modify (· ++ [code]))
-        | .off => pure () := rfl
+        | .flag => ExceptT.lift (modify (· ++ [code])) := rfl
 
 @[simp]
 theorem lenient_reject (policy : Policy) (reason : Impossible) :
@@ -143,9 +143,8 @@ theorem read_of_evaluate_eq_ok (policy : Policy) {program : RuleProgram α} {a :
       · exact ih () h
     | reject reason => exact nomatch h
 
-/-- Under a policy that turns no rule off, a reading with a result and no recorded breach is a
-strict one. -/
-theorem evaluate_eq_ok_of_read {policy : Policy} (enforced : ∀ code, policy code ≠ .off)
+/-- A reading with a result and no recorded breach is a strict one. -/
+theorem evaluate_eq_ok_of_read {policy : Policy}
     {program : RuleProgram α} {a : α} (h : read policy program = (.ok a, [])) :
     program.evaluate = .ok a := by
   induction program with
@@ -159,16 +158,42 @@ theorem evaluate_eq_ok_of_read {policy : Policy} (enforced : ∀ code, policy co
         cases hp : policy code
         · simp [FreeM.liftM, hp] at h
         · simp [FreeM.liftM, hp, step] at h
-        · exact absurd hp (enforced code)
       · exact ih () h
     | reject reason => exact nomatch h
 
-/-- Under a policy that turns no rule off, a program is read with a result and no recorded
-breach exactly when the strict reading returns that result. -/
-theorem read_eq_ok_nil_iff {policy : Policy} (enforced : ∀ code, policy code ≠ .off)
-    (program : RuleProgram α) (a : α) :
+/-- A program is read with a result and no recorded breach exactly when the strict reading
+returns that result. -/
+theorem read_eq_ok_nil_iff {policy : Policy} (program : RuleProgram α) (a : α) :
     read policy program = (.ok a, []) ↔ program.evaluate = .ok a :=
-  ⟨evaluate_eq_ok_of_read enforced, read_of_evaluate_eq_ok policy⟩
+  ⟨evaluate_eq_ok_of_read, read_of_evaluate_eq_ok policy⟩
+
+/-- A reading of a restricted program records only rules that are in force. -/
+theorem applies_of_mem_read_restrict (applies : RuleCode → Bool) (policy : Policy)
+    (program : RuleProgram α) {code : RuleCode}
+    (h : code ∈ (read policy (program.restrict applies)).2) : applies code = true := by
+  induction program with
+  | pure a => exact nomatch h
+  | liftBind op continuation ih =>
+    cases op with
+    | require checked holds =>
+      have step := run_liftM_lenient policy (restrict applies (continuation ()))
+      rw [restrict_liftBind_require] at h
+      cases happlies : applies checked
+      · have passes : (holds || !applies checked) = true := by simp [happlies]
+        rw [passes] at h
+        exact ih () h
+      · cases holds
+        · cases hp : policy checked
+          · simp [read, FreeM.liftM, happlies, hp] at h
+          · simp only [read, FreeM.liftM, happlies, hp, lenient_require] at h
+            have split : code = checked ∨
+                code ∈ (read policy (restrict applies (continuation ()))).2 := by
+              simpa [step] using h
+            rcases split with rfl | rest
+            · exact happlies
+            · exact ih () rest
+        · exact ih () h
+    | reject reason => exact nomatch h
 
 end RuleProgram
 

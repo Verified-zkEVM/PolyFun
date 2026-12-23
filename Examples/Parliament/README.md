@@ -40,6 +40,9 @@ to publish a draft, or `quit` to export and exit. EOF also exports without imply
 adjournment. `new` never resets an existing directory. Accepted commands are saved
 before acknowledgment; export revisions are immutable JSON/Markdown pairs.
 
+An assembly lists the rules of order that it does not apply under `rules.notInForce` in
+its configuration. A small board, for example, lists `second-required`.
+
 A command that breaches a rule of order is rejected with the rule and its citation. Enter
 `!` to record it as it happened. `audit` then lists each recorded breach, and
 `lake exe polyfun-parliament audit demo-meeting/journal.json` does the same for a saved
@@ -57,7 +60,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 
 | Start here | What it demonstrates |
 | --- | --- |
-| [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. |
+| [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. A handler back into rule programs takes a rule out of force. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and history extension only after successful persistence. |
@@ -85,7 +88,7 @@ and exact requested draft payloads. They do not establish that all RONR rules ar
 modeled, that a human ruling is substantively correct, or that physical storage is
 durable. Formal minutes approval and correction are outside this model.
 
-Thirty-one meeting scenarios also run through the application machine. Regression
+Thirty-four meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

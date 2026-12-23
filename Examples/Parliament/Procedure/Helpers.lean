@@ -102,11 +102,13 @@ def speechLimit (rules : Rules) (s : AssemblyState D) (q : Question D) (actor : 
   if q.motion.kind == .appeal then if actor == s.chair then 2 else 1
   else rules.speechesPerQuestion
 
-/-- Determine whether a queued member remains entitled to speak on this question. -/
+/-- Determine whether a queued member remains entitled to speak on this question. The chair's
+abstention from debate and the limit on speeches end the entitlement only in an assembly that
+applies them. -/
 def canDebate (rules : Rules) (s : AssemblyState D) (q : Question D) (actor : MemberId) : Bool :=
   s.isPresent actor && isDebatable s q && !q.closed &&
-    (actor != s.chair || q.motion.kind == .appeal) &&
-    speechCount s q.id actor < speechLimit rules s q actor
+    (actor != s.chair || q.motion.kind == .appeal || !rules.applies .chairImpartial) &&
+    (speechCount s q.id actor < speechLimit rules s q actor || !rules.applies .speechLimit)
 
 /-- Choose the configured main-motion basis or prescribed procedural cast-vote basis. -/
 def denominator (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Nat :=

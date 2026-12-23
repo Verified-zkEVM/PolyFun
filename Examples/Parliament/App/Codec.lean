@@ -37,6 +37,14 @@ instance : FromJson Instant := ⟨fun json => do
   | some instant => pure instant
   | none => throw s!"expected a time as YYYY-MM-DDTHH:MM:SS, got '{text}'"⟩
 
+/-- A rule of order is written as its stable name. -/
+instance : ToJson RuleCode := ⟨fun code => toJson code.name⟩
+instance : FromJson RuleCode := ⟨fun json => do
+  let text ← (fromJson? json : Except String String)
+  match RuleCode.ofName? text with
+  | some code => pure code
+  | none => throw s!"unknown rule of order '{text}'"⟩
+
 deriving instance ToJson, FromJson for Vote, Threshold, Denominator, Tally,
   Rules, Member, Committee, Calendar, WordEdit, WordSecondary, MotionKind, IssueKind, Remedy,
   Ruling, Disposition, BusinessClass, DecisionMethod
@@ -269,13 +277,17 @@ def Configuration.directory (config : Configuration) : Directory :=
 /-- Validated empty journal for the supplied configuration. -/
 def Configuration.start (config : Configuration) :
     Except String (Journal wordDomain config.rules) :=
-  match initializeAssembly wordDomain config.rules config.members config.chair
-      config.calendar config.epoch config.committees with
-  | .error error => .error s!"invalid configuration: {error.describe}"
-  | .ok initial =>
-    match Journal.start config.rules initial with
-    | .error error => .error s!"invalid initial state: {error.describe}"
-    | .ok journal => .ok journal
+  match config.rules.notInForce.find? (!·.optional) with
+  | some code => .error s!"invalid configuration: the rule '{code.name}' is always in force \
+      and cannot be listed in notInForce"
+  | none =>
+    match initializeAssembly wordDomain config.rules config.members config.chair
+        config.calendar config.epoch config.committees with
+    | .error error => .error s!"invalid configuration: {error.describe}"
+    | .ok initial =>
+      match Journal.start config.rules initial with
+      | .error error => .error s!"invalid initial state: {error.describe}"
+      | .ok journal => .ok journal
 
 /-- The only persisted source of procedural truth; no saved state or event claims are loaded. -/
 structure WireJournal where
