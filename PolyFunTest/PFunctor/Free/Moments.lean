@@ -81,4 +81,11 @@ def tossTwice : FreeM coin Bool := toss.bind fun b => if b then toss else pure f
 
 example : Fintype.card (Path tossTwice) = 3 := by decide
 
+-- An empty family has exactly one empty outcome of weight one and zero cost.
+example :
+    (ofArity (fun x : Fin 0 → Bool => ∑ i, if x i then 1 else 0)).countWith
+        (fun x => ∏ i, if x i then (3 : ℕ) else 2) = 1 := by
+  exact (countWith_ofArity_pi (β := fun _ : Fin 0 => Bool) (fun _ b => if b then 1 else 0)
+    (fun _ b => if b then (3 : ℕ) else 2)).trans (by simp)
+
 end PolyFunTest.Moments
