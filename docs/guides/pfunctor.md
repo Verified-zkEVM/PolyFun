@@ -582,7 +582,7 @@ instances. Concrete instances share those operations, but two arbitrary class
 parameters do not assert that they agree.
 
 The [Parliament walkthrough](../../Examples/Parliament/Docs/walkthrough.md) applies these
-APIs to legal meeting inputs, finite prefixes with event labels, safety specifications,
+APIs to recorded meeting inputs, finite prefixes with event labels, safety specifications,
 and the application's resumption semantics. Its writer-handler erasure proof instantiates
 `runChunk_natural` without changing the underlying application machine.
 

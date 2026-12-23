@@ -319,6 +319,9 @@ structure Input (D : MotionDomain) where
   time : Instant
   /-- The command given at that time. -/
   command : Command D
+  /-- Record the command although it breaches rules of order. The breaches are kept as the
+  flags of the step. An input that does not override the rules is rejected at the first breach. -/
+  override : Bool := false
   deriving DecidableEq
 
 /-- Execution context saved while a point of order interrupts proceedings. -/

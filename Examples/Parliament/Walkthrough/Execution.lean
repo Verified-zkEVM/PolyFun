@@ -24,13 +24,13 @@ open PFunctor.DynSystem
 
 variable {D : MotionDomain} {rules : Rules}
 
-/-- Timed commands label the legal directions of the meeting machine. -/
+/-- Timed commands label the enabled directions of the meeting machine. -/
 def inputLabel : (meetingSystem D rules).EventMap (Input D) := fun _ input => input.input
 
 /-- Each accepted direction emits one batch of parliamentary events. -/
 def receiptLabel : (meetingSystem D rules).EventMap (List Event) := fun _ input => input.events
 
-/-- Forget domain-specific indices while retaining every chosen legal direction. -/
+/-- Forget domain-specific indices while retaining every chosen direction. -/
 def toPrefix {s last : AssemblyState D} {inputs : List (Input D)} {events : List Event} :
     MeetingPath rules s inputs last events → Prefix (meetingSystem D rules) s inputs.length
   | .nil _ => .nil
@@ -71,7 +71,7 @@ theorem prefix_wellFormed {s : AssemblyState D} {n : Nat}
     orbit.last.WellFormed := by
   induction orbit with
   | nil => exact valid
-  | step input tail ih => exact ih input.legal.wellFormed
+  | step input tail ih => exact ih input.recorded.wellFormed
 
 /-- Every finite execution from an initialized safety specification ends safely. -/
 theorem meetingSafety_safe (initial s : AssemblyState D) {n : Nat}

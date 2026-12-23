@@ -34,16 +34,20 @@ structure Run where
   now : Instant := epoch
   inputs : List (Input wordDomain) := []
   events : List Event := []
+  /-- The rules of order that the accepted inputs breach, in order. -/
+  flags : List RuleCode := []
 
 abbrev Scenario := StateT Run (Except String)
 
-def send (command : Command wordDomain) : Scenario Unit := do
+def send (command : Command wordDomain) (override : Bool := false) : Scenario Unit := do
   let run ← get
-  let input : Input wordDomain := ⟨run.now, command⟩
+  let input : Input wordDomain := ⟨run.now, command, override⟩
   match step rules run.state input with
   | .error error => throw s!"input {run.inputs.length}: {repr error}"
   | .ok (state, events) =>
-    set { run with state, inputs := run.inputs ++ [input], events := run.events ++ events }
+    set { run with
+      state, inputs := run.inputs ++ [input], events := run.events ++ events,
+      flags := run.flags ++ flags rules run.state input }
 
 /-- Set the clock. Later inputs take this time. -/
 def clock (date : Date) (second : Nat := 0) : Scenario Unit :=
@@ -54,9 +58,25 @@ def check (condition : Bool) (message : String) : Scenario Unit :=
 
 def rejected (command : Command wordDomain) (expected : Rejection) : Scenario Unit := do
   let run ← get
-  match step rules run.state ⟨run.now, command⟩ with
+  match step rules run.state { time := run.now, command } with
   | .ok _ => throw s!"expected rejection {repr expected}"
   | .error error => check (error == expected) s!"expected {repr expected}, got {repr error}"
+
+/-- Record a command that is out of order, and check the rules that the step flags. -/
+def irregular (command : Command wordDomain) (expected : List RuleCode) : Scenario Unit := do
+  let run ← get
+  let found := flags rules run.state ⟨run.now, command, true⟩
+  check (found == expected) s!"expected the flags {repr expected}, got {repr found}"
+  send command true
+
+/-- A command that cannot be recorded, with or without an override. -/
+def impossible (command : Command wordDomain) (expected : Impossible) : Scenario Unit := do
+  let run ← get
+  for override in [false, true] do
+    match step rules run.state ⟨run.now, command, override⟩ with
+    | .ok _ => throw s!"expected {repr expected}"
+    | .error error =>
+      check (error == .impossible expected) s!"expected {repr expected}, got {repr error}"
 
 def start : Scenario Unit := do
   for member in [0, 1, 2, 3, 4] do send (.attendance 0 member true)

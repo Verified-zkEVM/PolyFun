@@ -38,6 +38,29 @@ example : (Instant.mk ⟨2026, 1, 15⟩ 60) ≤ ⟨⟨2026, 1, 15⟩, 60⟩ := b
 example : ¬(Instant.mk ⟨2026, 1, 15⟩ 86400).Valid := by decide
 example : ¬(Instant.mk ⟨2026, 2, 30⟩ 0).Valid := by decide
 
+-- An input that does not override the rules has no flags, and an override leaves a step that
+-- is in order unchanged.
+example (rules : Rules) (s : AssemblyState wordDomain) (time : Instant)
+    (command : Command wordDomain) : flags rules s { time, command } = [] :=
+  flags_eq_nil_of_override_eq_false rules s rfl
+
+example (rules : Rules) (s next : AssemblyState wordDomain) (input : Input wordDomain)
+    (events : List Event) (h : RecordedStep rules s input next events)
+    (regular : flags rules s input = []) :
+    RecordedStep rules s { input with override := true } next events :=
+  (h.strict regular).override
+
+example (rules : Rules) (s next : AssemblyState wordDomain) (input : Input wordDomain)
+    (events : List Event) (h : RecordedStep rules s input next events)
+    (regular : flags rules s input = []) : Authorized s input.command :=
+  h.authorized regular
+
+example {rules : Rules} {initial state : AssemblyState wordDomain}
+    (history : History rules initial state) (regular : history.flags = []) :
+    replay rules initial (history.inputs.map fun input => { input with override := false }) =
+      .ok (state, history.events) :=
+  history.replays_strict regular
+
 example : WordEdit.apply ["a", "b"] ⟨1, 1, ["c"]⟩ = some ["a", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide
@@ -62,10 +85,10 @@ noncomputable example := @RuleSig
 noncomputable example := @RuleProgram.evaluate_eq_ok_iff
 noncomputable example := @RuleProgram.read_strict
 noncomputable example := @RuleProgram.read_eq_ok_nil_iff
-noncomputable example := @LegalStep.authorized
+noncomputable example := @RecordedStep.authorized
 noncomputable example := @step_iff
 noncomputable example := @replay_iff
-noncomputable example := @LegalStep.substantiveDecision_quorum
+noncomputable example := @RecordedStep.substantiveDecision_quorum
 noncomputable example := @MeetingPath.replays
 
 example (rules : Rules) (s : AssemblyState wordDomain) (input : EnabledInput rules s) :

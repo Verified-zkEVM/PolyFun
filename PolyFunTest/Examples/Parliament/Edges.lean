@@ -246,7 +246,7 @@ def relinquishChair : Scenario Unit := do
 def rejectedPrefix : IO Unit := do
   let commands : List (Command wordDomain) :=
     [.attendance 0 0 true, .openMeeting 0, .unsupported "reconsider", .attendance 0 2 true]
-  let inputs := commands.map (Input.mk epoch)
+  let inputs := commands.map fun command => ({ time := epoch, command } : Input wordDomain)
   match replay rules initial inputs with
   | .ok _ => throw (IO.userError "unsupported command accepted")
   | .error error =>

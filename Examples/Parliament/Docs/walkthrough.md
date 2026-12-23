@@ -1,4 +1,4 @@
-# From legal inputs to executable effects
+# From recorded inputs to executable effects
 
 Start with the [runnable meeting](../README.md#run-the-example), then read these layers
 in order. The full application remains the common example throughout: these semantic
@@ -9,7 +9,7 @@ views and instrumented handlers reuse its existing definitions.
 `JudgmentSig` is a `PFunctor`: a position is a request, and its direction type is a
 reply indexed by that exact request. `MeetingP` is an `IPFunctor.Endo` over assembly
 states. Its response is an `EnabledInput`, containing a command, successor, events,
-and a derivation that the transition is legal. Its source map selects that successor.
+and a proof that the engine records the transition. Its source map selects that successor.
 
 `Script` is an indexed free program over this interface. `Script.interpret` uses
 `IFreeM.mapM`, retaining a result whose type can depend on the final state. This is

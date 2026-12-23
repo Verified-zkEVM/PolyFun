@@ -190,11 +190,17 @@ theorem WireCommand.roundtrip (command : Command wordDomain) :
 instance : ToJson (Command wordDomain) := ⟨fun c => toJson (WireCommand.ofCommand c)⟩
 instance : FromJson (Command wordDomain) := ⟨fun j => WireCommand.toCommand <$> fromJson? j⟩
 
-/-- A timed command, as a journal stores it. -/
+/-- A timed command, as a journal stores it. The `override` field is written only when the
+input overrides the rules of order. -/
 instance : ToJson (Input wordDomain) := ⟨fun input =>
-  Json.mkObj [("time", toJson input.time), ("command", toJson input.command)]⟩
+  Json.mkObj ([("time", toJson input.time), ("command", toJson input.command)] ++
+    if input.override then [("override", toJson true)] else [])⟩
 instance : FromJson (Input wordDomain) := ⟨fun json => do
-  pure ⟨← json.getObjValAs? Instant "time", ← json.getObjValAs? (Command wordDomain) "command"⟩⟩
+  let override ← match json.getObjVal? "override" with
+    | .ok value => fromJson? value
+    | .error _ => pure false
+  pure ⟨← json.getObjValAs? Instant "time", ← json.getObjValAs? (Command wordDomain) "command",
+    override⟩⟩
 
 instance : ToJson (Question wordDomain) := ⟨fun q => Json.mkObj [
   ("id", toJson q.id), ("version", toJson q.version), ("maker", toJson q.maker),
@@ -289,7 +295,8 @@ def decodeJson {α : Type} [FromJson α] (text : String) : Except String α := d
 /-- Canonical deterministic JSON, with a final newline. -/
 def encodeJson {α : Type} [ToJson α] (value : α) : String := (toJson value).compress ++ "\n"
 
-/-- Reconstruct all certificates from versioned input, stopping at the exact illegal input. -/
+/-- Reconstruct all certificates from versioned input, stopping at the first input that is
+rejected. -/
 def WireJournal.restore (wire : WireJournal) :
     Except String (Journal wordDomain wire.config.rules) := do
   if wire.version != 2 then throw s!"unsupported journal version {wire.version}"

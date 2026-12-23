@@ -15,12 +15,12 @@ public section
 open Parliament
 
 example (rules : Rules) (s : AssemblyState wordDomain) (input : EnabledInput rules s) :
-    LegalStep rules s input.input ((meetingSystem wordDomain rules).update s input)
-      input.events := system_update_legal rules s input
+    RecordedStep rules s input.input ((meetingSystem wordDomain rules).update s input)
+      input.events := system_update_recorded rules s input
 
 example (rules : Rules) (s last : AssemblyState wordDomain)
     (inputs : List (Input wordDomain)) (events : List Event) :
-    replay rules s inputs = .ok (last, events) ↔ LegalTrace rules s inputs last events :=
+    replay rules s inputs = .ok (last, events) ↔ RecordedTrace rules s inputs last events :=
   replay_iff rules s inputs last events
 
 example : WordEdit.apply ["fund", "library"] ⟨1, 1, ["museum"]⟩ =

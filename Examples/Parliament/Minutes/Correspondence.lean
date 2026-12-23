@@ -35,11 +35,11 @@ theorem History.entries_determined {rules : Rules} {initial a b : AssemblyState 
         (replay_deterministic past.replays (by rw [parts.1]; exact otherPast.replays)).1
       subst otherSource
       have entries := ih otherPast parts.1
-      rcases input with ⟨time, command, next, events, legal⟩
-      rcases otherInput with ⟨otherTime, otherCommand, otherNext, otherEvents, otherLegal⟩
-      obtain ⟨_, same⟩ := parts
-      obtain ⟨rfl, rfl⟩ := Input.mk.inj same
-      obtain ⟨rfl, rfl⟩ := legal.deterministic otherLegal
+      rcases input with ⟨input, next, events, recorded⟩
+      rcases otherInput with ⟨otherInput, otherNext, otherEvents, otherRecorded⟩
+      have same : input = otherInput := parts.2
+      subst same
+      obtain ⟨rfl, rfl⟩ := recorded.deterministic otherRecorded
       simp only [History.entries, entries]
 
 /-- Reconstructing a journal leaves every per-meeting draft unchanged. -/

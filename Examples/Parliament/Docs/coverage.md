@@ -28,6 +28,13 @@ through explicit configuration or a future extension, not through an invisible o
 | Sessions | Recess to a stated time and resumption; adjournment; meeting/session identifiers; unfinished and suspended carryover, with the quarterly interval measured from the date of adjournment | Explicit regular-session calendar and continuing-membership flag; a new session opens only on its scheduled date; §§8–9, 20–21 |
 | Records | Certified command history, contextual draft entries, exact wording versions, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
 
+An act that breaches a rule of order can be recorded with an override. Every rule code
+in the table below can be overridden, and the audit lists each recorded breach. An
+override does not record an act that the model cannot describe. An `Impossible` reason
+always rejects, and so does a result that would break a structural contract of the
+state. The audit names the rule and its citation. It does not yet say what remedy RONR
+gives for the breach.
+
 Unsupported interactions return a specific rejection or `Impossible.unsupported`.
 `Command.unsupported name` lets a host represent an unimplemented operation without
 silently accepting it. Reconsideration, rescission, postpone indefinitely, suspension
@@ -104,7 +111,7 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 27 meeting scenarios through the actual
+`ParliamentTest.Application` runs all 31 meeting scenarios through the actual
 persistence/publication machine and compares complete states, events, reconstructed
 entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
 publication/readback failures, chunk resumption, exact amended wording, and tampering.

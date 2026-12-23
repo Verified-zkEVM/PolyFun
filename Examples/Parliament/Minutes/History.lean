@@ -34,19 +34,57 @@ def History.events {rules : Rules} {initial state : AssemblyState D} :
   | .nil => []
   | .snoc past input => past.events ++ input.events
 
-theorem History.legalTrace {rules : Rules} {initial state : AssemblyState D}
+theorem History.recordedTrace {rules : Rules} {initial state : AssemblyState D}
     (history : History rules initial state) :
-    LegalTrace rules initial history.inputs state history.events := by
+    RecordedTrace rules initial history.inputs state history.events := by
   induction history with
   | nil => exact .nil _
   | snoc past input ih =>
-    simpa [History.inputs, History.events, EnabledInput.input] using
-      ih.append (LegalTrace.cons input.legal (.nil input.next))
+    simpa [History.inputs, History.events] using
+      ih.append (RecordedTrace.cons input.recorded (.nil input.next))
 
 theorem History.replays {rules : Rules} {initial state : AssemblyState D}
     (history : History rules initial state) :
     replay rules initial history.inputs = .ok (state, history.events) :=
-  replay_complete history.legalTrace
+  replay_complete history.recordedTrace
+
+/-- A breach of a rule of order that a history records. -/
+structure Flag where
+  /-- The revision of the step that breached the rule. -/
+  revision : Nat
+  /-- The time of that step. -/
+  time : Instant
+  /-- The rule that the step breached. -/
+  rule : RuleCode
+  deriving DecidableEq, Repr
+
+/-- Every breach that the history records, in order. Only an input that overrides the rules of
+order adds any. -/
+def History.flags {rules : Rules} {initial state : AssemblyState D} :
+    History rules initial state → List Flag
+  | .nil => []
+  | .snoc past input =>
+    past.flags ++ input.flags.map fun rule => ⟨input.next.revision, input.input.time, rule⟩
+
+/-- A history with no flags is in order: the same inputs, each without its override, give the
+same trace. -/
+theorem History.strictTrace {rules : Rules} {initial state : AssemblyState D}
+    (history : History rules initial state) (regular : history.flags = []) :
+    RecordedTrace rules initial (history.inputs.map fun input => { input with override := false })
+      state history.events := by
+  induction history with
+  | nil => exact .nil _
+  | snoc past input ih =>
+    have parts : past.flags = [] ∧ input.flags = [] := by simpa [History.flags] using regular
+    simpa [History.inputs, History.events] using
+      (ih parts.1).append (RecordedTrace.cons (input.recorded.strict parts.2) (.nil input.next))
+
+/-- A history with no flags replays under the strict reading of every input. -/
+theorem History.replays_strict {rules : Rules} {initial state : AssemblyState D}
+    (history : History rules initial state) (regular : history.flags = []) :
+    replay rules initial (history.inputs.map fun input => { input with override := false }) =
+      .ok (state, history.events) :=
+  replay_complete (history.strictTrace regular)
 
 /-- An initialized assembly with its exact accepted execution history. -/
 structure Journal (D : MotionDomain) (rules : Rules) where
@@ -90,7 +128,7 @@ def Journal.replay {rules : Rules} (journal : Journal D rules) :
       | .error (index, error) => .error (index + 1, error)
 
 theorem Journal.wellFormed {rules : Rules} (journal : Journal D rules) :
-    journal.state.WellFormed := journal.history.legalTrace.wellFormed journal.initialValid
+    journal.state.WellFormed := journal.history.recordedTrace.wellFormed journal.initialValid
 
 theorem Journal.accept_inputs {rules : Rules} (journal : Journal D rules)
     (input : EnabledInput rules journal.state) :

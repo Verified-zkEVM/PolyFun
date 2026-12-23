@@ -60,6 +60,13 @@ def instant (prompt : String) : ExceptT String IO Instant := do
 /-- The time the operator has set, if any. While it is set, every input takes it. -/
 abbrev Clock := IO.Ref (Option Instant)
 
+/-- What the terminal keeps between lines. -/
+structure Session where
+  /-- The time the operator has set, if any. -/
+  clock : Clock
+  /-- The last command entered. A line that is only `!` enters it again with an override. -/
+  last : IO.Ref (Option (Command wordDomain))
+
 /-- The time of an input: the time the operator set, or else the local time of this machine. -/
 def now (clock : Clock) : IO Instant := do
   if let some time ← clock.get then return time
@@ -151,8 +158,15 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "vote", "announce", "seekConsent", "object", "closeConsent", "report", "resumeDue",
   "resumeRecess", "nextMeeting", "unsupported"]
 
-/-- Show actual pending wording and outstanding interpretive information before requesting input. -/
-def readAction (clock : Clock) (state : AssemblyState wordDomain) : IO Action := do
+/-- Read one command: a JSON object, or a name followed by guided parameters. -/
+def commandLine (text : String) : IO (Except String (Command wordDomain)) := do
+  if text.startsWith "{" then return decodeJson text
+  else if commandNames.contains text then (command text).run
+  else return .error "unknown action; use help"
+
+/-- Show actual pending wording and outstanding interpretive information before requesting input.
+A line that begins with `!` enters its command with an override of the rules of order. -/
+def readAction (session : Session) (state : AssemblyState wordDomain) : IO Action := do
   let names := state.directory
   let chair := if state.chairEmpty then "the chair is empty"
     else s!"{names.memberName state.chair} in the chair"
@@ -163,31 +177,44 @@ def readAction (clock : Clock) (state : AssemblyState wordDomain) : IO Action :=
     print ("Proposed: " ++ questionText names proposal ++ "\n")
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
-  let some text ← line "Action (help, status, judge, export, time, quit, command name, or JSON): "
+  let some text ← line
+      "Action (help, status, audit, judge, export, time, quit, command name, or JSON): "
     | return .quit
   if text.startsWith "time " then
-    return ← setClock clock state (text.drop 5).trimAscii.toString
+    return ← setClock session.clock state (text.drop 5).trimAscii.toString
+  if text.startsWith "!" then
+    let rest := (text.drop 1).trimAscii.toString
+    let chosen ← if rest.isEmpty then
+        pure (match ← session.last.get with
+          | some previous => .ok previous
+          | none => .error "no command has been entered that `!` could record")
+      else commandLine rest
+    match chosen with
+    | .ok cmd =>
+      session.last.set (some cmd)
+      return .command cmd true
+    | .error error => return .invalid error
   match text with
   | "quit" => return .quit
   | "export" => return .export
   | "judge" => return .judge
   | "status" => return .status
+  | "audit" => return .audit
   | "help" =>
     print (String.intercalate ", " commandNames ++ "\n")
     print "Enter a name for guided parameters, or paste a full command JSON object.\n"
     print "Each input takes the time of this machine's clock. `time YYYY-MM-DDTHH:MM` sets \
       the time by hand, and `time now` returns to the clock.\n"
+    print "A command that breaches a rule of order is rejected. `!` alone enters the last \
+      command again and records it with its breaches, and so does `!` before a command. \
+      `audit` lists the recorded breaches.\n"
     return .status
   | _ =>
-    if text.startsWith "{" then
-      return match decodeJson text with
-        | .ok cmd => .command cmd
-        | .error error => .invalid error
-    else if commandNames.contains text then
-      return match ← (command text).run with
-        | .ok cmd => .command cmd
-        | .error error => .invalid error
-    else return .invalid "unknown action; use help"
+    match ← commandLine text with
+    | .ok cmd =>
+      session.last.set (some cmd)
+      return .command cmd
+    | .error error => return .invalid error
 
 /-- Human interpretation is an IO response to an exact request, with explicit cancellation. -/
 def judgment (names : Directory) (request : JudgmentRequest wordDomain) :

@@ -64,11 +64,11 @@ def publishArtifacts {rules : Rules} {metadata : Metadata} (directory : FilePath
 
 /-- Execute the polynomial operations through real Lean IO. -/
 @[simps -isSimp]
-def ioHandler (config : Configuration) (directory : FilePath) (clock : Terminal.Clock) :
+def ioHandler (config : Configuration) (directory : FilePath) (session : Terminal.Session) :
     PFunctor.Handler IO (Effects config) where
   toFun effect := match effect with
-    | .read state => attempt (Terminal.readAction clock state)
-    | .clock => attempt (Terminal.now clock)
+    | .read state => attempt (Terminal.readAction session state)
+    | .clock => attempt (Terminal.now session.clock)
     | .judge request => attempt (Terminal.judgment config.directory request)
     | .tell text => attempt (Terminal.print (text ++ "\n"))
     | .persist journal => attempt (persistJournal directory (snapshot config journal))
@@ -87,7 +87,7 @@ def readJournal (path : FilePath) : IO WireJournal := do
   | .ok wire => return wire
   | .error error => throw (IO.userError ("journal parse failed: " ++ error))
 
-/-- Reconstruct a typed journal or report the illegal command location. -/
+/-- Reconstruct a typed journal or report where an input is rejected. -/
 def restoreJournal (wire : WireJournal) : IO (Journal wordDomain wire.config.rules) := do
   match wire.restore with
   | .ok journal => return journal
@@ -96,8 +96,8 @@ def restoreJournal (wire : WireJournal) : IO (Journal wordDomain wire.config.rul
 /-- Run the real application through the reusable resumable IO driver. -/
 def runTerminal (config : Configuration) (directory : FilePath)
     (journal : Journal wordDomain config.rules) : IO UInt32 := do
-  let clock ← IO.mkRef none
-  let result ← (application config).runIO (ioHandler config directory clock) (.ready journal)
+  let session : Terminal.Session := ⟨← IO.mkRef none, ← IO.mkRef none⟩
+  let result ← (application config).runIO (ioHandler config directory session) (.ready journal)
   return result.code
 
 end Parliament.App

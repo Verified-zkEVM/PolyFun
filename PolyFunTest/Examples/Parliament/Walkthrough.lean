@@ -22,11 +22,12 @@ def checkBridges : IO Unit := do
   let config := exampleConfiguration
   let .ok journal := config.start | throw (IO.userError "invalid initial configuration")
   let command := Command.attendance 0 1 true
-  let .ok input := checkInput config.rules journal.state ⟨config.epoch, command⟩
-    | throw (IO.userError "attendance should be legal")
+  let .ok input := checkInput config.rules journal.state { time := config.epoch, command }
+    | throw (IO.userError "attendance should be accepted")
   let path := MeetingPath.cons input (MeetingPath.nil input.next)
   let orbit := toPrefix path
-  unless orbit.last == input.next && orbit.events inputLabel == [⟨config.epoch, command⟩] &&
+  unless orbit.last == input.next &&
+      orbit.events inputLabel == [{ time := config.epoch, command }] &&
       (orbit.events receiptLabel).flatten == input.events do
     throw (IO.userError "generic prefix lost a domain observation")
   let backend : Memory := { actions := [.command command, .quit] }

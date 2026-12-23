@@ -8,7 +8,7 @@ module
 
 public import Examples.Parliament.Engine
 
-/-! # Replay, legal traces, and the decision register -/
+/-! # Replay, recorded traces, and the decision register -/
 
 @[expose] public section
 
@@ -45,20 +45,20 @@ def replay (rules : Rules) (s : AssemblyState D) : List (Input D) →
           index := error.index + 1, acceptedPrefix := input :: error.acceptedPrefix,
           events := events ++ error.events }
 
-/-- Inductive finite composition of legal steps, preserving event order. -/
-inductive LegalTrace (rules : Rules) : AssemblyState D → List (Input D) →
+/-- Inductive finite composition of recorded steps, preserving event order. -/
+inductive RecordedTrace (rules : Rules) : AssemblyState D → List (Input D) →
     AssemblyState D → List Event → Prop where
-  | nil (s : AssemblyState D) : LegalTrace rules s [] s []
+  | nil (s : AssemblyState D) : RecordedTrace rules s [] s []
   | cons {s mid last : AssemblyState D} {input : Input D} {inputs : List (Input D)}
       {events later : List Event}
-      (head : LegalStep rules s input mid events)
-      (tail : LegalTrace rules mid inputs last later) :
-      LegalTrace rules s (input :: inputs) last (events ++ later)
+      (head : RecordedStep rules s input mid events)
+      (tail : RecordedTrace rules mid inputs last later) :
+      RecordedTrace rules s (input :: inputs) last (events ++ later)
 
 theorem replay_sound (rules : Rules) (s : AssemblyState D) (inputs : List (Input D))
     (last : AssemblyState D) (events : List Event)
     (h : replay rules s inputs = .ok (last, events)) :
-    LegalTrace rules s inputs last events := by
+    RecordedTrace rules s inputs last events := by
   induction inputs generalizing s events with
   | nil =>
     cases h
@@ -79,7 +79,7 @@ theorem replay_sound (rules : Rules) (s : AssemblyState D) (inputs : List (Input
 
 theorem replay_complete {rules : Rules} {s last : AssemblyState D}
     {inputs : List (Input D)} {events : List Event}
-    (h : LegalTrace rules s inputs last events) :
+    (h : RecordedTrace rules s inputs last events) :
     replay rules s inputs = .ok (last, events) := by
   induction h with
   | nil s => rfl
@@ -87,23 +87,23 @@ theorem replay_complete {rules : Rules} {s last : AssemblyState D}
 
 theorem replay_iff (rules : Rules) (s : AssemblyState D) (inputs : List (Input D))
     (last : AssemblyState D) (events : List Event) :
-    replay rules s inputs = .ok (last, events) ↔ LegalTrace rules s inputs last events :=
+    replay rules s inputs = .ok (last, events) ↔ RecordedTrace rules s inputs last events :=
   ⟨replay_sound rules s inputs last events, replay_complete⟩
 
-theorem LegalTrace.wellFormed {rules : Rules} {s last : AssemblyState D}
+theorem RecordedTrace.wellFormed {rules : Rules} {s last : AssemblyState D}
     {inputs : List (Input D)} {events : List Event}
-    (h : LegalTrace rules s inputs last events) (initial : s.WellFormed) : last.WellFormed := by
+    (h : RecordedTrace rules s inputs last events) (initial : s.WellFormed) : last.WellFormed := by
   induction h with
   | nil _ => exact initial
   | cons head tail ih => exact ih head.wellFormed
 
-theorem LegalTrace.append {rules : Rules} {s mid last : AssemblyState D}
+theorem RecordedTrace.append {rules : Rules} {s mid last : AssemblyState D}
     {first second : List (Input D)} {events later : List Event}
-    (h : LegalTrace rules s first mid events) (h' : LegalTrace rules mid second last later) :
-    LegalTrace rules s (first ++ second) last (events ++ later) := by
+    (h : RecordedTrace rules s first mid events) (h' : RecordedTrace rules mid second last later) :
+    RecordedTrace rules s (first ++ second) last (events ++ later) := by
   induction h with
   | nil _ => exact h'
-  | cons head tail ih => simpa [List.append_assoc] using LegalTrace.cons head (ih h')
+  | cons head tail ih => simpa [List.append_assoc] using RecordedTrace.cons head (ih h')
 
 theorem replay_deterministic {rules : Rules} {s a b : AssemblyState D}
     {inputs : List (Input D)} {ea eb : List Event}

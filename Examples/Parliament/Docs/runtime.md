@@ -24,7 +24,7 @@ for implementing the effect it was asked to perform.
 
 `History rules initial final` contains accepted `EnabledInput` values. `Journal`
 also retains a proof that initialization is structurally valid. Its accepted update
-uses `meetingSystem.update`, and its history projects to `LegalTrace` and to an
+uses `meetingSystem.update`, and its history projects to `RecordedTrace` and to an
 exactly replayable command/event sequence. Certificates are erased from wire data.
 
 The contextual `recordAction` policy uses each accepted command and its source
@@ -70,9 +70,9 @@ every reply to a judgment request, becomes an input only after the clock effect 
 its time. A clock that fails stops the application, and the command is not recorded. A candidate successor is held as an
 `EnabledInput`; the committed journal stays unchanged until the persistence response
 succeeds. `prepare_preserves_committed`, `failed_persistence_preserves`, and
-`successful_persistence_legal`/`successful_persistence_extends` expose this contract.
+`successful_persistence_recorded`/`successful_persistence_extends` expose this contract.
 `machineStep_safe` covers every response at every application phase: acknowledged
-history either stays unchanged or extends by one certified legal input.
+history either stays unchanged or extends by one certified input.
 A publication effect must carry an `Artifacts` certificate for its journal.
 
 The directory contains:
@@ -109,9 +109,25 @@ Run `lake exe polyfun-parliament --help` for workflows, or `example-config` for 
 JSON configuration template. `new` refuses an existing meeting directory. `resume`
 validates and replays the journal before presenting input. `replay` writes exports
 without opening a live meeting; `verify` checks both files without changing them.
-All loaders reject unknown journal versions and report the first illegal command's
-zero-based index. They rebuild states and certificates instead of loading purported
-proofs, event histories, or saved states.
+`audit` lists the breaches of the rules of order that a journal records.
+All loaders reject unknown journal versions and report the zero-based index of the
+first input that is rejected. They rebuild states and certificates instead of loading
+purported proofs, event histories, or saved states.
+
+A command that breaches a rule of order is rejected, and the notice names each rule that
+it breaches. When the act happened all the same, the line `!` enters the last command
+again with an override, and `!` before a command does the same for that command. The
+step is then recorded, and the notice names the rules that it breaches:
+
+```
+Rejected: out of order: a motion needs a second before the chair states it [second-required, RONR 4:9-14]. Enter `!` to record it as it happened
+Recorded revision 12 out of order: second-required [RONR 4:9-14].
+```
+
+The journal stores the override with the input, as `"override": true`. It does not store
+the flags. Replay finds them again, and a journal that drops an override does not replay.
+The `audit` action and the `audit` subcommand list every recorded breach with its
+revision, its time, the rule and the citation. The minutes do not contain them.
 
 The configuration gives `epoch`, the time at which the record begins. No input is
 earlier. Dates are written `YYYY-MM-DD` and times `YYYY-MM-DDTHH:MM:SS`.

@@ -27,25 +27,25 @@ theorem Poll.record_replaces (poll : Poll) (member : MemberId) (old new : Vote) 
     (poll.record member old).record member new = poll.record member new := by
   simp [Poll.record, List.filter_filter]
 
-theorem LegalStep.uniqueQuestionIds {D : MotionDomain} {rules : Rules}
+theorem RecordedStep.uniqueQuestionIds {D : MotionDomain} {rules : Rules}
     {s next : AssemblyState D} {input : Input D} {events : List Event}
-    (h : LegalStep rules s input next events) : (next.allQuestions.map (·.id)).Nodup :=
+    (h : RecordedStep rules s input next events) : (next.allQuestions.map (·.id)).Nodup :=
   h.wellFormed.2.2.2.1
 
-theorem LegalStep.uniqueVoters {D : MotionDomain} {rules : Rules}
+theorem RecordedStep.uniqueVoters {D : MotionDomain} {rules : Rules}
     {s next : AssemblyState D} {input : Input D} {events : List Event}
-    (h : LegalStep rules s input next events) (poll : Poll) (hp : poll ∈ next.poll.toList) :
+    (h : RecordedStep rules s input next events) (poll : Poll) (hp : poll ∈ next.poll.toList) :
     (poll.ballots.map (·.member)).Nodup := h.wellFormed.2.2.2.2.2.1 poll hp
 
-theorem LegalStep.validAmendmentTargets {D : MotionDomain} {rules : Rules}
+theorem RecordedStep.validAmendmentTargets {D : MotionDomain} {rules : Rules}
     {s next : AssemblyState D} {input : Input D} {events : List Event}
-    (h : LegalStep rules s input next events) : AssemblyState.ValidTargets next.pending :=
+    (h : RecordedStep rules s input next events) : AssemblyState.ValidTargets next.pending :=
   h.wellFormed.2.2.2.2.2.2.2.2.2.2.1
 
 /-- Handler implementation does not affect step safety: it only selects certified directions. -/
 theorem handler_independent_safety {D : MotionDomain} (rules : Rules)
     (handler : (s : AssemblyState D) → Option (EnabledInput rules s)) (s : AssemblyState D)
     (input : EnabledInput rules s) (_h : handler s = some input) :
-    input.next.WellFormed := input.legal.wellFormed
+    input.next.WellFormed := input.recorded.wellFormed
 
 end Parliament

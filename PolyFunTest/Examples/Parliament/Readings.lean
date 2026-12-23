@@ -43,7 +43,7 @@ def expect (name : String) (condition : Bool) : IO Unit :=
 def readings : IO Unit := do
   let .ok (_, run) := unsecondedWithoutQuorum.run {} | throw (IO.userError "setup failed")
   let s := run.state
-  let state : Input wordDomain := ⟨run.now, .stateQuestion 0⟩
+  let state : Input wordDomain := { time := run.now, command := .stateQuestion 0 }
   let program := Procedure.procedure rules s state
   -- The strict reading stops at the first breach. `breaches` lists both.
   expect "strict" (match step rules s state with
@@ -64,7 +64,8 @@ def readings : IO Unit := do
     | (.ok _, flags) => flags == [.quorum]
     | _ => false)
   -- No policy passes an impossibility. Member 3 has left, and a proposal is already waiting.
-  let again : Input wordDomain := ⟨run.now, .propose 3 (.main ["pave", "the", "road"])⟩
+  let again : Input wordDomain :=
+    { time := run.now, command := .propose 3 (.main ["pave", "the", "road"]) }
   expect "impossible" (match (Procedure.procedure rules s again).read Policy.audit with
     | (.error rejection, flags) =>
       rejection == .impossible .businessPending && flags == [.memberPresent]

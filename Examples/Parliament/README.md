@@ -40,6 +40,11 @@ to publish a draft, or `quit` to export and exit. EOF also exports without imply
 adjournment. `new` never resets an existing directory. Accepted commands are saved
 before acknowledgment; export revisions are immutable JSON/Markdown pairs.
 
+A command that breaches a rule of order is rejected with the rule and its citation. Enter
+`!` to record it as it happened. `audit` then lists each recorded breach, and
+`lake exe polyfun-parliament audit demo-meeting/journal.json` does the same for a saved
+journal.
+
 Each command is recorded with the time of the machine's clock. To enter a meeting from
 notes, set the time by hand with a line such as `time 2026-01-15T19:00`. The sample
 input does so, which makes its minutes reproducible.
@@ -55,7 +60,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
-| [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and legal history extension only after successful persistence. |
+| [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and history extension only after successful persistence. |
 | [Memory handler](App/Memory.lean) and [IO handler](App/Storage.lean) | The same machine interpreted through `StateM` and real Lean `IO`. |
 | [Typed documents](Minutes/Document.lean) and [rendering](Minutes/Render.lean) | Contextual action records, exact wording versions, and canonical JSON/Markdown certificates. |
 
@@ -66,7 +71,7 @@ state describes external interaction or a test backend. These are distinct layer
 
 ## Proved walkthroughs
 
-Follow [From legal inputs to executable effects](Docs/walkthrough.md) for four focused
+Follow [From recorded inputs to executable effects](Docs/walkthrough.md) for four focused
 bridges: execution prefixes and labels, safety specifications, resumptions and tau-free
 interaction trees, and instrumentation through a writer handler. Each section names the
 actual definitions, gives its proof boundary, and is exercised by regression tests.
@@ -75,12 +80,12 @@ actual definitions, gives its proof boundary, and is exercised by regression tes
 
 Read the [coverage ledger](Docs/coverage.md), [research sources](Docs/research.md),
 [architecture](Docs/architecture.md), and [IO/minutes contract](Docs/runtime.md).
-Proofs establish behavior of the authored specification, legal history and replay,
+Proofs establish behavior of the authored specification, recorded history and replay,
 and exact requested draft payloads. They do not establish that all RONR rules are
 modeled, that a human ruling is substantively correct, or that physical storage is
 durable. Formal minutes approval and correction are outside this model.
 
-Twenty-seven meeting scenarios also run through the application machine. Regression
+Thirty-one meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

@@ -91,28 +91,52 @@ result is `a`". Three theorems relate the readings:
 - `RuleProgram.read_eq_ok_nil_iff`: under a policy that turns no rule off, the lenient
   reading returns `a` with no recorded breach exactly when the strict reading returns `a`.
 
-`step` uses the strict reading. The terminal application also runs `diagnose` on a
-rejected command, so its notice names every rule the command breaches. No accepted step
-records a breach in this release.
+An input chooses its reading. `step` reads an input strictly unless the input sets
+`override`. It reads an overriding input under `Policy.audit`, so a rule of order that
+does not hold is recorded and the reading continues. The recorded rules are the `flags`
+of the input. A meeting does not always keep its rules, and the secretary records what
+happened. A motion may be stated without a second, or a vote taken without a quorum. No
+reading passes an `Impossible` reason, so an override never records an act
+that the model cannot describe.
 
-`LegalStep` additionally requires source integrity, candidate integrity, and independent
+`RecordedStep` additionally requires source integrity, candidate integrity, and independent
 event contracts. `step` checks those requirements and increments the revision on
 success. It exposes no intermediate replacement state or partial events on failure.
 Its correspondence theorem is:
 
 ```lean
-step rules s input = .ok (next, events) ↔ LegalStep rules s input next events
+step rules s input = .ok (next, events) ↔ RecordedStep rules s input next events
 ```
+
+Four theorems say what an override changes:
+
+- `flags_eq_nil_of_override_eq_false`: an input that does not override the rules has no
+  flags.
+- `RecordedStep.strict`: a step with no flags is also the step of the same input without
+  the override.
+- `RecordedStep.override`: overriding the rules does not change a step that is in order.
+- `History.replays_strict`: a history with no flags replays under the strict reading of
+  every input.
 
 The independent contracts include unique live question identities, valid amendment
 parents, unique voters, presence of recognized members, quorum authorization for
 substantive adopted decisions, and exact agreement of a counted decision with its
-source poll and prescribed outcome.
+source poll and prescribed outcome. Two contracts restate a rule of order: an adopted
+decision needs a quorum, and a voter is eligible. Each holds unless its rule is among
+the flags of the step. The structural contracts always hold. An override that would
+break one is rejected with `invalidState`, for example a place in the queue for the
+floor for a member who is not present.
 
 Each procedure first checks the role of its actor: the occupant of the chair, a member
-recorded as present, a member entitled to vote, or a member on the roster. `step` has no separate
-authorization check. `LegalStep.authorized` proves that every legal step satisfies
-`Authorized`, by reading the first premises of each procedure off its rule program.
+recorded as present, a member entitled to vote, or a member on the roster. `step` has no
+separate authorization check. `RecordedStep.authorized` proves that every recorded step
+with no flags satisfies `Authorized`, by reading the first premises of each procedure off
+its rule program.
+
+`History.flags` lists every breach that a journal records, with the revision and the time
+of its step. The flags are not events, and the minutes do not contain them. The terminal
+application runs `diagnose` on a rejected command, so its notice names every rule the
+command breaches.
 
 The preservation theorems establish that *accepted* transitions preserve these
 contracts. The checker explicitly validates the postcondition; this release does not
@@ -148,7 +172,7 @@ people nor assumes that elapsed wall-clock time constitutes consent.
 `JudgmentSig` exposes requests and request-indexed replies as a `PFunctor`.
 `MeetingP` is an `IPFunctor.Endo` over assembly states. It has one await-input shape
 at each state; a direction is an `EnabledInput`, carrying a time, a raw command, result,
-events, and `LegalStep` certificate. `checkInput` constructs this certificate from
+events, and `RecordedStep` certificate. `checkInput` constructs this certificate from
 successful runtime validation.
 
 `Script` is `IPFunctor.IFreeM (MeetingP D rules) X s`, with a result family that may
@@ -159,7 +183,7 @@ The system is ongoing; no free-monad termination proof is used to assert meeting
 termination or fairness.
 
 `MeetingPath` records finite selected directions. Both directions of its
-correspondence with `LegalTrace` are proved. `ScriptRun` records a finite execution
+correspondence with `RecordedTrace` are proved. `ScriptRun` records a finite execution
 of an indexed script and proves that it replays. Arbitrary certified handlers
 preserve step safety but need not make progress or eventually adjourn.
 

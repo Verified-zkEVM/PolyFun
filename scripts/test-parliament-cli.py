@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     run('new', '--config', config_path, '--dir', meeting, success=False)
     assert (meeting / 'journal.json').read_bytes() == before
 
-    # Invalid JSON, illegal commands, and stale judgment replies are not journal entries.
+    # Invalid JSON, rejected commands, and stale judgment replies are not journal entries.
     invalid = '\n'.join(['{broken', command('unsupported', name='reconsider'),
         command('answerJudgment', actor=0, request=1, revision=999,
                 answer={'allowed': True, 'reason': 'stale'}), 'quit']) + '\n'
@@ -265,6 +265,39 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert 'Meeting opened by Ben Okoro in the absence of the presiding officer\\.' in md
     assert 'Cleo Marsh took the chair\\.' in md
     run('verify', vacant / 'journal.json', exported(vacant, 6))
+
+    # A command that is out of order is refused, and `!` records it as it happened.
+    irregular = root / 'irregular'
+    motion = command('propose', actor=0, motion={'main': {'text': ['pave', 'the', 'road']}})
+    lines = (['time 2026-01-15T19:00', '!'] +
+             [command('attendance', actor=0, member=m, present=True) for m in (0, 1, 2)] +
+             [command('openMeeting', actor=0)] + [command('advanceBusiness', actor=0)] * 2 +
+             [motion, '!', '!' + command('unsupported', name='reconsider'), 'audit', 'quit'])
+    result = run('new', '--config', config_path, '--dir', irregular, text='\n'.join(lines) + '\n')
+    assert 'Input error: no command has been entered that `!` could record' in result.stdout
+    assert ('[chair-impartial, RONR 43:29]; also breached: floor-required. '
+            'Enter `!` to record it as it happened') in result.stdout
+    assert ('Recorded revision 7 out of order: chair-impartial [RONR 43:29], '
+            'floor-required [RONR 42:2].') in result.stdout
+    refusal = 'Rejected: not possible: this procedure is outside the modeled subset\n'
+    assert refusal in result.stdout
+    listing = ('2 recorded breaches of the rules of order:\n'
+               'revision 7, 2026-01-15 19:00: chair-impartial: the presiding officer does not '
+               'debate or make motions while presiding [RONR 43:29]\n'
+               'revision 7, 2026-01-15 19:00: floor-required: a member needs the floor to speak '
+               'or to make a motion [RONR 42:2]\n')
+    assert listing in result.stdout
+    assert [i.get('override') for i in journal(irregular)['inputs']] == [None] * 6 + [True]
+    assert run('audit', irregular / 'journal.json').stdout == listing
+    assert 'chair-impartial' not in (exported(irregular, 7) / 'minutes.md').read_text()
+    run('verify', irregular / 'journal.json', exported(irregular, 7))
+    assert (run('audit', meeting / 'journal.json').stdout ==
+            'No recorded step breaches a rule of order.\n')
+    # Without its override the recorded breach does not replay.
+    strict = journal(irregular)
+    del strict['inputs'][-1]['override']
+    invalid_wire.write_text(json.dumps(strict))
+    assert 'input 6' in run('audit', invalid_wire, success=False).stderr
 
     # A lock covers the live writer even though the journal itself is replaced by rename.
     live = subprocess.Popen([str(EXE), 'resume', str(meeting)], stdin=subprocess.PIPE,

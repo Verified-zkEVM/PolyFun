@@ -131,6 +131,20 @@ def actionText (names : Directory) : MinuteAction wordDomain → String
   | .recessed ends => s!"Recess until {instantText ends}."
   | .adjourned => "Meeting adjourned."
 
+/-- One line for a recorded breach: where it happened, the rule and its citation. -/
+def flagText (flag : Flag) : String :=
+  s!"revision {flag.revision}, {instantText flag.time}: {flag.rule.name}: {flag.rule.title} " ++
+    s!"[RONR {flag.rule.cite}]"
+
+/-- The audit of a journal: every breach of a rule of order that it records. The minutes do not
+contain them. -/
+def auditText {rules : Rules} (journal : Journal wordDomain rules) : String :=
+  match journal.history.flags with
+  | [] => "No recorded step breaches a rule of order."
+  | flags =>
+    s!"{flags.length} recorded breaches of the rules of order:\n" ++
+      "\n".intercalate (flags.map flagText)
+
 /-- Render a typed block; user-supplied text cannot create Markdown structure. -/
 def renderBlock (names : Directory) : Block → String
   | .action entry =>

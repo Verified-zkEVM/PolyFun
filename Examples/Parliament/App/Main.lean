@@ -33,6 +33,7 @@ def usage : String :=
   "parliament resume DIR\n" ++
   "parliament replay JOURNAL --out DIR\n" ++
   "parliament verify JOURNAL EXPORT_DIR\n" ++
+  "parliament audit JOURNAL\n" ++
   "parliament example-config\n"
 
 /-- Execute the selected workflow; all interactive procedure is delegated to the application
@@ -80,6 +81,11 @@ def cli (args : List String) : IO UInt32 := do
     let journal ← restoreJournal wire
     checkExport directory (artifacts wire.config.metadata journal)
     Terminal.print s!"Verified draft revision {journal.state.revision}.\n"
+    pure 0
+  | ["audit", journalPath] =>
+    let wire ← readJournal journalPath
+    let journal ← restoreJournal wire
+    Terminal.print (auditText journal ++ "\n")
     pure 0
   | _ => Terminal.print usage; return 2
 

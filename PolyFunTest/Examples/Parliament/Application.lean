@@ -8,9 +8,11 @@ module
 
 public import PolyFunTest.Examples.Parliament.Scenarios
 public import PolyFunTest.Examples.Parliament.Edges
+public import PolyFunTest.Examples.Parliament.Irregular
 public import Examples.Parliament.App.Memory
 meta import PolyFunTest.Examples.Parliament.Scenarios
 meta import PolyFunTest.Examples.Parliament.Edges
+meta import PolyFunTest.Examples.Parliament.Irregular
 meta import Examples.Parliament.App.Memory
 
 /-! # The actual application machine under deterministic and failing IO backends -/
@@ -39,7 +41,7 @@ def execute (memory : Memory) (fuel : Nat := 4096) :
 
 /-- A backend that gives the application a scenario's commands, each at its recorded time. -/
 def script (run : Run) : Memory :=
-  { actions := run.inputs.map (fun input => Action.command input.command),
+  { actions := run.inputs.map (fun input => Action.command input.command input.override),
     times := run.inputs.map (·.time) }
 
 /-- Compare actual state-machine execution, replay, minutes, persistence, and wire round trips. -/
@@ -48,7 +50,8 @@ def scenario (name : String) (program : Scenario Unit) : IO Unit := do
   let memory := script run
   let .ok (.done result, final) := execute memory | throw (IO.userError s!"{name}: runtime paused")
   unless result.code == 0 && result.journal.state == run.state &&
-      result.journal.history.events == run.events do
+      result.journal.history.events == run.events &&
+      result.journal.history.flags.map (·.rule) == run.flags do
     throw (IO.userError s!"{name}: runtime differs from direct execution")
   unless final.persistCount == run.inputs.length && final.publishCount == 1 do
     throw (IO.userError s!"{name}: duplicated or omitted effects")
@@ -57,8 +60,9 @@ def scenario (name : String) (program : Scenario Unit) : IO Unit := do
     | throw (IO.userError s!"{name}: journal codec failed")
   unless decoded == wire do throw (IO.userError s!"{name}: codec lost command data")
   let .ok reconstructed := wire.restore | throw (IO.userError s!"{name}: replay rejected")
-  unless reconstructed.history.entries == result.journal.history.entries do
-    throw (IO.userError s!"{name}: incremental and reconstructed minutes differ")
+  unless reconstructed.history.entries == result.journal.history.entries &&
+      reconstructed.history.flags == result.journal.history.flags do
+    throw (IO.userError s!"{name}: incremental and reconstructed minutes or flags differ")
   let expected := artifacts config.metadata result.journal
   let [output] := final.exports | throw (IO.userError s!"{name}: wrong publication count")
   unless output.markdown == expected.markdown && output.json == expected.json do
@@ -77,7 +81,9 @@ def allScenarios : IO Unit := do
     ("scoped closure", Edges.scopedClosure), ("failed closure", Edges.failedClosure),
     ("appeal continuation", Edges.appealContinuation), ("unfinished", Edges.unfinishedBusiness),
     ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
-    ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair)] do
+    ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair),
+    ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
+    ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits)] do
     scenario name program
   IO.println "allScenarios: ok"
 
@@ -181,6 +187,57 @@ def names : IO Unit := do
     throw (IO.userError "names: an unlisted number was not printed as a number")
   IO.println "names: ok"
 
+/-- A step that is out of order is refused, then recorded with an override. The audit lists the
+breach and the minutes do not. -/
+def audit : IO Unit := do
+  let setup : Scenario Unit := do
+    start
+    floorFor 1
+    send (.propose 1 (.main ["plant", "trees"]))
+    approve
+  let .ok (_, run) := setup.run {} | throw (IO.userError "audit: scenario failed")
+  let before := script run
+  let memory := { before with
+    actions := before.actions ++ [.command (.stateQuestion 0), .command (.stateQuestion 0) true,
+      .audit, .quit],
+    times := before.times ++ [run.now, run.now] }
+  let .ok (.done result, final) := execute memory | throw (IO.userError "audit: runtime paused")
+  let said (phrase : String) := final.messages.any fun message =>
+    (message.splitOn phrase).length > 1
+  unless said "Rejected: out of order: a motion needs a second before the chair states it \
+      [second-required, RONR 4:9-14]. Enter `!` to record it as it happened" do
+    throw (IO.userError "audit: the rejection does not offer the override")
+  let revision := run.state.revision + 1
+  unless said s!"Recorded revision {revision} out of order: second-required [RONR 4:9-14]." do
+    throw (IO.userError "audit: the acceptance does not name the breach")
+  unless said s!"1 recorded breaches of the rules of order:\nrevision {revision}, \
+      2026-01-15 00:00: second-required: a motion needs a second before the chair states it \
+      [RONR 4:9-14]" do
+    throw (IO.userError "audit: the audit does not list the breach")
+  unless result.journal.history.flags == [⟨revision, run.now, .secondRequired⟩] do
+    throw (IO.userError "audit: wrong flags in the history")
+  let output := artifacts config.metadata result.journal
+  for phrase in ["second-required", "breach", "out of order"] do
+    unless (output.markdown.splitOn phrase).length == 1 &&
+        (output.json.splitOn phrase).length == 1 do
+      throw (IO.userError s!"audit: the minutes say '{phrase}'")
+  -- The journal stores the override, and a journal without it does not replay.
+  let wire := snapshot config result.journal
+  unless (encodeJson wire |>.splitOn "\"override\":true").length == 2 do
+    throw (IO.userError "audit: the journal does not store the override")
+  let strict : WireJournal := { wire with
+    inputs := wire.inputs.map fun (input : Input wordDomain) => { input with override := false } }
+  match strict.restore with
+  | .ok _ => throw (IO.userError "audit: a breach replayed without its override")
+  | .error _ => pure ()
+  -- A history with no flags says so.
+  let .ok (_, regular) := basic.run {} | throw (IO.userError "audit: scenario failed")
+  let .ok (.done result, _) := execute (script regular)
+    | throw (IO.userError "audit: runtime paused")
+  unless auditText result.journal == "No recorded step breaches a rule of order." do
+    throw (IO.userError "audit: a regular meeting has flags")
+  IO.println "audit: ok"
+
 /-- The minutes say who called the meeting to order and who occupied the chair. -/
 def chairInMinutes : IO Unit := do
   let .ok (_, run) := Edges.chairProTem.run {} | throw (IO.userError "chair: scenario failed")
@@ -210,6 +267,9 @@ def chairInMinutes : IO Unit := do
 /-- info: chairInMinutes: ok -/
 #guard_msgs in
 #eval chairInMinutes
+/-- info: audit: ok -/
+#guard_msgs in
+#eval audit
 /-- info: failures: ok -/
 #guard_msgs in
 #eval failures
