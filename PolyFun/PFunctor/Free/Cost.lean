@@ -352,8 +352,8 @@ theorem IsChargeBound.bind_of_le {γ : Type v'} {x : FreeM P α} {f : α → Fre
 
 end OrderedBound
 
-/-- Two budgets for the same charge combine to their infimum. For a family of charges this takes
-the smaller budget in each coordinate. -/
+/-- Two budgets for the same charge combine to their infimum. For a family of charges this is the
+infimum in each coordinate. -/
 theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
     {x : FreeM P α} (h : IsChargeBound x c B s) (h' : IsChargeBound x c B' s) :
     IsChargeBound x c (B ⊓ B') s := by
@@ -361,6 +361,7 @@ theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω
   | pure a => exact le_inf h h'
   | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
 
+/-- A program stays within the infimum of two budgets exactly when it stays within both. -/
 theorem isChargeBound_inf_iff [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
     {x : FreeM P α} :
     IsChargeBound x c (B ⊓ B') s ↔ IsChargeBound x c B s ∧ IsChargeBound x c B' s :=

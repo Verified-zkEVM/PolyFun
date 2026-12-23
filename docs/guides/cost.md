@@ -203,21 +203,23 @@ subadditive under concatenation (`freshCharge_mul_le`), at most the additive cha
 Suppose a program makes private calls, whose answers it draws itself, and public calls, which its
 environment answers. `draw.scripted fallback` runs both: it draws the private answers and reads each
 public answer from the next row of a script. A row is a full reply function, and each call uses up
-one row, so a repeated request can receive a different reply. With the meter of `withCharge`, the
-environment sees what the program spends.
+one row, so a repeated request can receive a different reply. Once the script is empty, `fallback`
+answers. The meter of `withCharge` ([lenses and handlers](#lenses-and-handlers)) records what the
+program spends.
 
 `FreeM.isChargeBoundUnder_iff_scripted` says that this meter determines the budget: the program
-stays within `B` along the answers its draws can give exactly when no script makes a possible run
-spend more than `B`. If the draws can give every answer, this is the full charge bound
-(`FreeM.isChargeBound_iff_scripted`). Both laws need an answer at every reached call, because a run
-that gets stuck returns no meter. `FreeM.Path.exists_canReturn_scripted` gives a script for every
-completed path whose private answers can be drawn.
+stays within `B` along the answers its draws can give exactly when every possible run, on every
+script, ends with at most `B` spent. If the draws can give every answer, this is the full charge
+bound (`FreeM.isChargeBound_iff_scripted`). Both laws need every private call the program reaches to
+have an answer its draw can give, because a run that gets stuck returns no meter.
+`FreeM.Path.exists_canReturn_scripted` gives a script for every completed path whose private answers
+can be drawn.
 
-Budgets therefore pass along observations. If every possible scripted result of one program is also
-a possible result of another, the first stays within every budget of the second, even when their
-private interfaces are unrelated (`FreeM.IsChargeBoundUnder.of_scripted`,
-`FreeM.IsChargeBound.of_scripted`). The results compared include the final meter. Agreement of the
-returned values alone does not bound the cost.
+Budgets therefore pass along observations. Suppose the first of two programs meets this condition
+and each of its possible results, on every script, is a possible result of the second. Then the
+first stays within every budget of the second, even when their private interfaces are unrelated
+(`FreeM.IsChargeBoundUnder.of_scripted`, `FreeM.IsChargeBound.of_scripted`). The results compared
+include the final meter. Agreement of the returned values alone does not bound the cost.
 
 ## Accounting boundary
 
