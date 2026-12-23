@@ -460,8 +460,10 @@ public import PolyFun.PFunctor.Free.Measure.Kernel.Handler
 public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
 public import PolyFun.PFunctor.Free.Measure.Leaves
 public import PolyFun.PFunctor.Free.Measure.Lintegral
+public import PolyFun.PFunctor.Free.Measure.Moments
 public import PolyFun.PFunctor.Free.Measure.Pairs
 public import PolyFun.PFunctor.Free.Measure.Path
+public import PolyFun.PFunctor.Free.Measure.PolynomialBind
 public import PolyFun.PFunctor.Free.Measure.Positions
 public import PolyFun.PFunctor.Free.Measure.Rewind
 public import PolyFun.PFunctor.Free.Measure.Selected
@@ -477,6 +479,7 @@ public import PolyFun.PFunctor.Free.Path.Bounded
 public import PolyFun.PFunctor.Free.Path.Charge
 public import PolyFun.PFunctor.Free.Path.Execution
 public import PolyFun.PFunctor.Free.Path.MapMoves
+public import PolyFun.PFunctor.Free.Path.Observation
 public import PolyFun.PFunctor.Free.Polynomial
 public import PolyFun.PFunctor.Free.Query
 public import PolyFun.PFunctor.Free.Quotient

@@ -24,7 +24,9 @@ Checks for `PolyFun.PFunctor.Handler.Charge`:
 * a caching handler makes a target call only on a miss, which grows its cache, so the amortized
   transfer bounds its target calls by the growth of the cache;
 * a pausing run makes at most as many target calls as its potential pays for, with or without a
-  charge on the source program, and a paused continuation keeps the program's budget.
+  charge on the source program, and a paused continuation keeps the program's budget;
+* scripted runs reveal the budget of a program along the answers its private draws can give, and
+  pass budgets between programs with different private interfaces.
 -/
 
 public section
@@ -225,5 +227,114 @@ example {α : Type} (k n : ℕ) (x : FreeM Keys α) (hx : x.IsChargeBound (fun _
     (hz : (Sum.inr ⟨a, kont⟩, used) ∈ MonadAttach.support (runUntil (gate k) x 0)) :
     (FreeM.liftBind a kont).IsChargeBound (fun _ => (1 : ℕ)) n :=
   hx.runUntil_paused hz
+
+/-! ## Budgets observed through scripted replies
+
+The first examples run `simp` on scripted calls and compute a run whose private draw leaves the
+script alone. The examples on `hiddenCall` show that scripted runs only see the budget along the
+answers the draws can give: the full budget needs draws that can give every answer. The `Stuck`
+example shows that both laws need an answer at every reached private call. The last example passes a
+budget between programs with different private interfaces. -/
+
+example (draw : Handler (FreeM Coin) Coin) (b : Bool) (h : MonadAttach.CanReturn (draw ()) b) :
+    MonadAttach.CanReturn (draw.scripted (E := Coin) (fun _ => false) (.inl ())) b := by
+  simpa using h
+
+example (draw : Handler (FreeM Coin) Coin) (b : Bool) :
+    MonadAttach.CanReturn (draw.scripted (E := Coin) (fun _ => false) (.inr ())) b := by
+  simp
+
+/-- The meter of the public calls: private calls are free. -/
+abbrev publicCost {I : PFunctor.{0, 0}} : (I + Coin : PFunctor.{0, 0}).A → ℕ :=
+  Sum.elim (fun _ => 0) fun _ => 1
+
+theorem programProgress_coins {α : Type} (x : FreeM (Coin + Coin) α) : x.ProgramProgress :=
+  @programProgress_of_nonempty _ _ (by rintro (a | a) <;> exact ⟨false⟩) x
+
+/-- One repeated request gets two different replies, with a private draw in between. The third row
+stays unread. -/
+example :
+    let x : FreeM (Coin + Coin) (Bool × Bool) := do
+      let a ← FreeM.lift (P := Coin + Coin) (.inr ())
+      let _ ← FreeM.lift (P := Coin + Coin) (.inl ())
+      let b ← FreeM.lift (P := Coin + Coin) (.inr ())
+      pure (a, b)
+    let draw : Handler Id Coin := ⟨fun _ => false⟩
+    ((x.liftM ((draw.scripted (E := Coin) fun _ => false).withCharge publicCost)).run 3).run
+      [fun _ => true, fun _ => false, fun _ => true] =
+        (((true, false), 5), [fun _ => true]) :=
+  rfl
+
+/-- The only public call occurs after the private answer `true`. -/
+def hiddenCall : FreeM (Coin + Coin) Unit := do
+  let b : Bool ← FreeM.lift (P := Coin + Coin) (.inl ())
+  if b then
+    let _ ← FreeM.lift (P := Coin + Coin) (.inr ())
+    pure ()
+  else pure ()
+
+theorem not_isChargeBound_hiddenCall : ¬hiddenCall.IsChargeBound publicCost 0 :=
+  fun h => Nat.not_succ_le_zero 0 (h.2 true).1
+
+/-- If the private draw always answers `false`, no script reveals the charged branch, and the
+program has budget `0` along the answers of that draw. -/
+example :
+    let draw : Handler Id Coin := ⟨fun _ => false⟩
+    hiddenCall.IsChargeBoundUnder publicCost
+      (fun a => MonadAttach.CanReturn (draw.scripted (E := Coin) (fun _ => false) a)) 0 := by
+  intro draw
+  refine (isChargeBoundUnder_iff_scripted draw _
+    (programProgress_restrict_of_forall_exists ?_)).2 fun rows z hz => ?_
+  · rintro (a | a) <;> exact ⟨false, by simp [draw, Id.run]⟩
+  · exact (hz : _ = z) ▸ le_rfl
+
+/-- If the private draw can answer `true`, some script reveals it. -/
+example :
+    let draw : Handler (FreeM Coin) Coin := Handler.id Coin
+    ∃ rows z, MonadAttach.CanReturn
+      (((hiddenCall.liftM ((draw.scripted (E := Coin) fun _ => false).withCharge publicCost)).run
+        0).run rows) z ∧ 0 < z.1.2 := by
+  intro draw
+  by_contra! h
+  exact not_isChargeBound_hiddenCall ((isChargeBound_iff_scripted draw _
+    (fun _ b => FreeM.CanReturn.liftBind b (FreeM.CanReturn.pure b))
+    (programProgress_coins _)).2 h)
+
+/-- A private interface whose only call has no answer. -/
+abbrev Stuck : PFunctor := ⟨Unit, fun _ => Empty⟩
+
+/-- A public call followed by a call that never returns costs one, but no run returns a meter. -/
+example :
+    let x : FreeM (Stuck + Coin) Unit := do
+      let _ ← FreeM.lift (P := Stuck + Coin) (.inr ())
+      let e ← FreeM.lift (P := Stuck + Coin) (.inl ())
+      nomatch (e : Empty)
+    let draw : Handler (FreeM Stuck) Stuck := Handler.id Stuck
+    ¬x.IsChargeBound publicCost 0 ∧
+      ¬x.IsChargeBoundUnder publicCost
+        (fun a => MonadAttach.CanReturn (draw.scripted (E := Coin) (fun _ => false) a)) 0 ∧
+      ∀ rows z, ¬MonadAttach.CanReturn
+        (((x.liftM ((draw.scripted (E := Coin) fun _ => false).withCharge publicCost)).run 0).run
+          rows) z := by
+  refine ⟨fun h => Nat.not_succ_le_zero 0 h.1, fun h => Nat.not_succ_le_zero 0 h.1,
+    fun rows z hz => ?_⟩
+  simp [FreeM.liftM_bind] at hz
+
+/-- A coin toss that does not affect the public calls keeps the budget of the program without it,
+which has no private calls at all and runs in another monad. -/
+example :
+    let x : FreeM (Coin + Coin) Bool := do
+      let _ ← FreeM.lift (P := Coin + Coin) (.inl ())
+      FreeM.lift (P := Coin + Coin) (.inr ())
+    x.IsChargeBound publicCost 1 := by
+  intro x
+  let y : FreeM ((0 : PFunctor.{0, 0}) + Coin) Bool :=
+    FreeM.lift (P := (0 : PFunctor.{0, 0}) + Coin) (.inr ())
+  have hy : y.IsChargeBound publicCost 1 := ⟨le_rfl, fun _ => le_rfl⟩
+  let other : Handler Id (0 : PFunctor.{0, 0}) := ⟨fun a => PEmpty.elim a⟩
+  refine hy.of_scripted (draw := Handler.id Coin) (other := other) (fallback := fun _ => false)
+    (fun _ b => FreeM.CanReturn.liftBind b (FreeM.CanReturn.pure b))
+    (programProgress_coins _) fun rows z hz => ?_
+  simp_all [x, y, FreeM.liftM_bind]
 
 end PolyFunTest.ChargeHandlers

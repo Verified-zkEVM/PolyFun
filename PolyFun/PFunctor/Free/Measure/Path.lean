@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Free.Measure
 public import PolyFun.PFunctor.Free.Path.Bounded
+public import PolyFun.PFunctor.Free.Path.Charge
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Map
 
 /-!
@@ -38,6 +39,9 @@ output map recovers the program's output measure.
 * `PFunctor.FreeM.map_length_pathMeasure`, `PFunctor.FreeM.map_output_pathMeasure`: on a
   discrete path space, the path measure pushes forward to the query-count measure and to the
   program's output measure.
+* `PFunctor.FreeM.pathMeasure_bind`, `PFunctor.FreeM.pathMeasure_joinBind`: the path of a bind is
+  drawn by drawing a path of the first program and then one of its continuation, so the
+  probability of a joined path is the product of the probabilities of its parts.
 * `PFunctor.FreeM.expectedQueryCount_le_of_isTotalRollBound`: a total roll bound on a program
   bounds its expected number of queries.
 -/
@@ -47,7 +51,7 @@ output map recovers the program's output measure.
 open MeasureTheory
 open scoped ENNReal
 
-universe u v uA
+universe u v w uA
 
 namespace PFunctor.FreeM
 
@@ -114,6 +118,46 @@ theorem map_output_pathMeasure [MeasurableSpace α] (program : FreeM P α)
     [MeasurableSpace (Path program)] [DiscreteMeasurableSpace (Path program)] :
     (pathMeasure program).map (output program) = denote program :=
   map_output_pathMeasure_of_measurable program Measurable.of_discrete
+
+/-! ## Paths of a bind -/
+
+section Bind
+
+variable {β : Type w} (x : FreeM P α) (f : α → FreeM P β)
+  [MeasurableSpace (Path x)] [DiscreteMeasurableSpace (Path x)]
+  [∀ p, MeasurableSpace (Path (f (output x p)))]
+  [∀ p, DiscreteMeasurableSpace (Path (f (output x p)))]
+  [MeasurableSpace (Path (x.bind f))]
+
+/-- The path of a bind is distributed as a path of the first program joined with a path of the
+continuation at its output. -/
+theorem pathMeasure_bind : pathMeasure (x.bind f) =
+    (pathMeasure x).bind fun p => (pathMeasure (f (output x p))).map (Path.joinBind x f p) := by
+  unfold pathMeasure
+  rw [withPath_bind, denote_bind_of_discrete]
+  exact congrArg _ (funext fun p => denote_map_of_discrete _ _)
+
+/-- The probability of a joined path is the product of the probabilities of its parts. The second
+is taken in the continuation that the first selects. -/
+theorem pathMeasure_joinBind [MeasurableSingletonClass (Path (x.bind f))] (p : Path x)
+    (q : Path (f (output x p))) : pathMeasure (x.bind f) {Path.joinBind x f p q} =
+      pathMeasure x {p} * pathMeasure (f (output x p)) {q} := by
+  have h (r : Path x) : (pathMeasure (f (output x r))).map (Path.joinBind x f r)
+      {Path.joinBind x f p q} =
+      ({p} : Set (Path x)).indicator (fun _ => pathMeasure (f (output x p)) {q}) r := by
+    rw [Measure.map_apply .of_discrete (measurableSet_singleton _)]
+    by_cases hr : r = p
+    · subst hr
+      rw [Set.indicator_of_mem rfl]
+      refine congrArg _ (Set.ext fun s => ⟨fun e => ?_, congrArg _⟩)
+      simpa using congrArg (Path.splitBind x f) e
+    · rw [Set.indicator_of_notMem hr, Set.eq_empty_of_forall_notMem (s := _ ⁻¹' _), measure_empty]
+      exact fun s e => hr (by simpa using congrArg (fun z => (Path.splitBind x f z).1) e)
+  rw [pathMeasure_bind, Measure.bind_apply (measurableSet_singleton _) .of_discrete]
+  simp only [h]
+  rw [lintegral_indicator_const (measurableSet_singleton p), mul_comm]
+
+end Bind
 
 /-! ## Exact and worst-case path lengths -/
 

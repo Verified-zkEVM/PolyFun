@@ -166,8 +166,7 @@ theorem run_run_liftM_withCharge_liftBind {ω₁ : Type u} [AddMonoid ω₁] (d 
     (((FreeM.liftBind a r).liftM (cache.withCharge d)).run t).run c =
       (cache a).run c >>= fun z =>
         (((r z.1).liftM (cache.withCharge d)).run (t + d a)).run z.2 := by
-  change (((FreeM.lift a >>= r).liftM (cache.withCharge d)).run t).run c = _
-  simp [StateT.run_bind, run_withCharge, bind_map_left]
+  rw [run_liftM_withCharge_liftBind, StateT.run_bind]
 
 /-- **Both placements on one run.** Run `x` through the cache with an outside meter `d`, from the
 amount spent `t` and the cache `c`. Every completed path `q` comes from a completed path `p` of

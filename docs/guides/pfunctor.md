@@ -37,6 +37,31 @@ Altenkirch-Ghani-Hancock-McBride-Morris 2015 (*Indexed Containers*),
 Niu–Spivak 2025 (*Polynomial Functors: A Mathematical Theory of Interaction*),
 McBride 2010 / Dagand-McBride 2014 (displayed algebras / ornaments).
 
+## Containers and polynomial functors
+
+A container and a polynomial interface specify the same data. The word
+*position* changes meaning between the two conventions.
+
+| Container terminology | Polynomial terminology | Lean and the program reading |
+|---|---|---|
+| Shape | Position | `a : P.A` is a request |
+| Position or slot in shape `a` | Direction at position `a` | `b : P.B a` is a possible reply |
+| Extension at `X` | Evaluation at `X` | `P.Obj X` pairs a request with a continuation `P.B a → X` |
+| Container morphism | Lens | `toFunA` routes requests forward and `toFunB` maps replies back |
+| Cartesian morphism | Cartesian lens | Each map on replies is bijective |
+| One-hole context | Derivative | Select a slot and retain the labels at all other slots |
+
+For example, a section `f : (a : P.A) → P.B a` fixes a reply at each request.
+A run of a program under `f` follows one path, and
+`FreeM.Path.ofHandler_eq_iff_agree_positions` says which other sections follow the same one:
+those that agree with `f` at every request the run made. Their replies to other requests are free.
+See [the sections that select a path](../../PolyFun/PFunctor/Free/Path/Observation.lean).
+
+The list of visited requests, in order and with repeats, concatenates under bind
+(`FreeM.Path.positions_joinBind`) and maps forward along a lens
+(`FreeM.Path.positions_pullMapLens`). Both laws hold for every completed path, whether or not a
+section selects it. See [the path calculus](../../PolyFun/PFunctor/Free/Path/Charge.lean).
+
 ## Polynomial objects
 
 Use Mathlib's `PFunctor.Obj.mk`, `.fst`, and `.snd` for values of `P.Obj α`.
@@ -560,3 +585,44 @@ The [Parliament walkthrough](../../Examples/Parliament/Docs/walkthrough.md) appl
 APIs to legal meeting inputs, finite prefixes with event labels, safety specifications,
 and the application's resumption semantics. Its writer-handler erasure proof instantiates
 `runChunk_natural` without changing the underlying application machine.
+
+## Generating polynomials of finite runs
+
+`PFunctor.count` gives every request weight one. `PFunctor.countWith` takes a weight in a semiring
+for each request. The coefficient of degree `n` is then the total weight of the requests with `n`
+answers (`coeff_countWith`), and marking a set of `k` answers is still counted by the `k`-th Hasse
+derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the interface with
+`size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
+`size`.
+
+[`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
+completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A
+path contributes one monomial. Its exponent is the cost of the path, and its coefficient is the
+probability of the path times the reward of its result. With unit reward the coefficient of degree
+`j` is the probability of paying exactly `j` (`coeff_pathPolynomial_one`).
+
+The Hasse derivative of order `k` at one is the expected number of ways to choose `k` paid units
+(`hasseDeriv_pathPolynomial_eval_one`). At order one this is the expected charge
+(`derivative_pathPolynomial_charge_eval_one`), and `expectedQueryCount` when every request costs
+one. Order two sees more than the mean. A run that costs one has no pairs. A run that costs zero or
+two with equal probability has the same mean cost and half a pair on average.
+
+For a sequence `p.bind f` with an additive price on requests,
+[`FreeM.pathPolynomial_bind`](../../PolyFun/PFunctor/Free/Measure/PolynomialBind.lean) sums over the
+paths of `p`: each contributes its monomial times the polynomial of the continuation that its result
+selects. Its binomial moments split in the same way (`hasseDeriv_pathPolynomial_bind_eval_one`): to
+choose `k` paid units, choose some in `p` and the rest in the continuation. If every continuation
+that `p` can select has the same polynomial, the sum is an ordinary product
+(`pathPolynomial_bind_of_constant`). With unit reward, the expected number of pairs of paid units is
+then the sum of the expected pairs within each phase and the product of the two mean costs, which
+counts the pairs with one unit on each side of the bind
+(`hasseDeriv_two_pathPolynomial_bind_of_constant`). Two phases that each cost one have one pair, and
+it comes from this last term. In the [coin
+example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean) a free toss chooses between no paid
+requests and two, so the continuation depends on the result and only the first two laws apply. The
+number of distinct requests is not an additive price: a repeated request is free only in a semantics
+that remembers earlier ones.
+
+The laws take finitely many completed paths, which `FreeM.Path` has when every request has finitely
+many answers. A path that stops early stands for every tape of answers that begins with it, so
+giving all paths the same weight does not give their probabilities.
