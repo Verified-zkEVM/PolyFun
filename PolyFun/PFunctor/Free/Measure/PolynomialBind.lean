@@ -7,143 +7,108 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Measure.Moments
-public import PolyFun.PFunctor.Free.Path.Charge
 import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Generating polynomials of sequential programs
 
-A prefix contributes its mass and charge, then selects the polynomial of its continuation
-by its output. A constant continuation polynomial gives ordinary multiplication.
+The generating polynomial (`PFunctor.FreeM.pathPolynomial`, in
+`PolyFun/PFunctor/Free/Measure/Moments.lean`) of a bind under an additive price. A path of the first
+program contributes its probability and its charge, and selects a continuation by its output, whose
+polynomial it multiplies. The laws need an additive price, since the charge of the continuation may
+not depend on what the first program already paid for.
+
+## Main statements
+
+* `PFunctor.FreeM.pathPolynomial_bind`: the polynomial of a bind as a sum over the paths of the
+  first program.
+* `PFunctor.FreeM.hasseDeriv_pathPolynomial_bind_eval_one`: the binomial moments of a bind, with no
+  condition on the continuations.
+* `PFunctor.FreeM.pathPolynomial_bind_of_constant`: the product law, when every continuation that
+  the first program can select has the same polynomial.
+* `PFunctor.FreeM.hasseDeriv_two_pathPolynomial_bind_of_constant`: in that case, the expected number
+  of pairs of paid units splits into the pairs within each phase and the product of the means.
 -/
 
 public section
+
 open MeasureTheory Polynomial
 open scoped ENNReal
 
 universe u v w x
+
 namespace PFunctor.FreeM
 
 variable {P : PFunctor.{u, v}} {α : Type w} {β : Type x}
-
-/-- Recording a sequential path amounts to joining the two recorded subpaths. -/
-theorem withPath_bind (p : FreeM P α) (f : α → FreeM P β) :
-    withPath (p.bind f) = (withPath p).bind fun r =>
-      FreeM.map (Path.joinBind p f r) (withPath (f (output p r))) := by
-  induction p using FreeM.rec with
-  | pure a =>
-    change withPath (f a) = FreeM.map id (withPath (f a))
-    simp
-  | liftBind a k ih =>
-    rw [withPath_liftBind_bind]
-    change withPath (FreeM.liftBind a (fun b => (k b).bind f)) = _
-    rw [withPath_liftBind]
-    apply congrArg (FreeM.liftBind a)
-    funext b
-    rw [ih, FreeM.map_bind]
-    apply congrArg (FreeM.bind (withPath (k b)))
-    funext r
-    rw [← FreeM.comp_map]
-    rfl
-
-/-- A path of a sequential program splits uniquely at the bind. -/
-def Path.bindEquiv (p : FreeM P α) (f : α → FreeM P β) :
-    (Σ r : Path p, Path (f (output p r))) ≃ Path (p.bind f) :=
-  ⟨fun z => Path.joinBind p f z.1 z.2, Path.splitBind p f,
-    fun ⟨_, _⟩ => Path.splitBind_joinBind _ _ _ _, Path.joinBind_splitBind p f⟩
-
-variable [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasure]
-  [∀ a, DiscreteMeasurableSpace (P.B a)] (p : FreeM P α) (f : α → FreeM P β)
+  [∀ a, MeasurableSpace (P.B a)] [P.AnswerMeasure] [∀ a, DiscreteMeasurableSpace (P.B a)]
+  (p : FreeM P α) (f : α → FreeM P β)
   [MeasurableSpace (Path p)] [DiscreteMeasurableSpace (Path p)]
-  [∀ a, MeasurableSpace (Path (f a))] [∀ a, DiscreteMeasurableSpace (Path (f a))]
+  [∀ r, MeasurableSpace (Path (f (output p r)))]
+  [∀ r, DiscreteMeasurableSpace (Path (f (output p r)))]
+  [∀ r, Finite (Path (f (output p r)))]
   [MeasurableSpace (Path (p.bind f))] [DiscreteMeasurableSpace (Path (p.bind f))]
 
-/-- When every path costs n, the generating polynomial is a single monomial. -/
-theorem pathPolynomial_of_constant_charge [Finite (Path p)] (c : P.A → ℕ) (n : ℕ)
-    (hc : ∀ r, Path.charge c p r = n) :
-    pathPolynomial p (Path.charge c p) (fun _ => 1) = Polynomial.monomial n 1 := by
-  let := Fintype.ofFinite (Path p)
-  have hm : ∑ r : Path p, pathMeasure p {r} = 1 := by
-    simp
-  simp only [pathPolynomial, countWith_ofArity, hc, one_mul, ← map_sum, hm]
-
-/-- The suffix probability is taken in the continuation selected by this prefix. -/
-theorem pathMeasure_joinBind [Finite (Path p)] (r : Path p) (s : Path (f (output p r))) :
-    pathMeasure (p.bind f) {Path.joinBind p f r s} =
-      pathMeasure p {r} * pathMeasure (f (output p r)) {s} := by
-  classical
-  let := Fintype.ofFinite (Path p)
-  unfold pathMeasure
-  rw [withPath_bind, denote_bind_of_discrete, Measure.bind_apply (measurableSet_singleton _)
-    Measurable.of_discrete.aemeasurable, lintegral_fintype, Finset.sum_eq_single r]
-  · rw [denote_map_of_discrete, Measure.map_apply Measurable.of_discrete
-      (measurableSet_singleton _), mul_comm]
-    have he : Path.joinBind p f r ⁻¹' {Path.joinBind p f r s} = {s} := by
-      ext t
-      change Path.joinBind p f r t = Path.joinBind p f r s ↔ t = s
-      refine ⟨fun h => ?_, congrArg _⟩
-      have eq := congrArg (Path.splitBind p f) h
-      simpa only [Path.splitBind_joinBind, Sigma.mk.injEq, heq_eq_eq, true_and] using eq
-    rw [he]
-  · intro t _ hne
-    rw [denote_map_of_discrete, Measure.map_apply Measurable.of_discrete
-      (measurableSet_singleton _)]
-    have he : Path.joinBind p f t ⁻¹' {Path.joinBind p f r s} = ∅ := by
-      apply Set.eq_empty_of_forall_notMem
-      intro u h
-      apply hne
-      change Path.joinBind p f t u = Path.joinBind p f r s at h
-      simpa only [Path.splitBind_joinBind] using
-        congrArg (fun z => (Path.splitBind p f z).1) h
-    rw [he, measure_empty, zero_mul]
-  · simp
-
-variable [Fintype (Path p)] [∀ a, Finite (Path (f a))]
-
-/-- Compose additive charges without forgetting the dependence of cost on output. -/
-theorem pathPolynomial_bind (c : P.A → ℕ) (h : β → ℝ≥0∞) :
-    pathPolynomial (p.bind f) (Path.charge c _) h =
+/-- Each path of the first program contributes its monomial, with its probability as coefficient,
+times the polynomial of the continuation at its output. The continuation may depend on that output,
+so its cost may be correlated with the first program's. -/
+theorem pathPolynomial_bind [Fintype (Path p)] (c : P.A → ℕ) (reward : β → ℝ≥0∞) :
+    pathPolynomial (p.bind f) (Path.charge c _) reward =
       ∑ r : Path p, Polynomial.monomial (Path.charge c p r) (pathMeasure p {r}) *
-        pathPolynomial (f (output p r)) (Path.charge c _) h := by
-  classical
-  have := fun a => Fintype.ofFinite (Path (f a))
+        pathPolynomial (f (output p r)) (Path.charge c _) reward := by
+  have := fun r => Fintype.ofFinite (Path (f (output p r)))
   let := Fintype.ofEquiv _ (Path.bindEquiv p f)
-  unfold pathPolynomial
+  simp only [pathPolynomial]
   rw [← countWith_ofArity_sigma (fun r => pathMeasure p {r}) (Path.charge c p)
-    (fun r s => h (output (f (output p r)) s) * pathMeasure (f (output p r)) {s})
-    (fun r => Path.charge c (f (output p r)))]
-  symm
-  rw [countWith_ofArity, countWith_ofArity]
-  apply Fintype.sum_equiv (Path.bindEquiv p f)
-  rintro ⟨r, s⟩
-  dsimp only [Path.bindEquiv, Equiv.coe_fn_mk]
-  rw [Path.charge_joinBind, Path.output_joinBind, pathMeasure_joinBind, mul_left_comm]
+    (fun r s => reward (output (f (output p r)) s) * pathMeasure (f (output p r)) {s})
+    (fun r => Path.charge c (f (output p r))), countWith_ofArity, countWith_ofArity,
+    ← (Path.bindEquiv p f).sum_comp]
+  refine Finset.sum_congr rfl fun z _ => ?_
+  rw [Path.bindEquiv_apply, Path.charge_joinBind, Path.output_joinBind, pathMeasure_joinBind,
+    mul_left_comm]
 
-omit [Fintype (Path p)] in
-/-- When all continuations have polynomial Q, composition multiplies by Q. -/
-theorem pathPolynomial_bind_of_constant [Finite (Path p)] (c : P.A → ℕ) (h : β → ℝ≥0∞) (Q : ℝ≥0∞[X])
-    (he : ∀ a, pathPolynomial (f a) (Path.charge c _) h = Q) :
-    pathPolynomial (p.bind f) (Path.charge c _) h =
+variable [Finite (Path p)] (c : P.A → ℕ)
+
+/-- The binomial moments of a bind. To choose `k` paid units, choose `i` in the first program and
+`j` in the continuation it selects, with `i + j = k`. The continuation's moment is averaged together
+with the number of choices in the first program, because the two may be correlated. -/
+theorem hasseDeriv_pathPolynomial_bind_eval_one (reward : β → ℝ≥0∞) (k : ℕ) :
+    (hasseDeriv k (pathPolynomial (p.bind f) (Path.charge c _) reward)).eval 1 =
+      ∫⁻ r, ∑ ij ∈ Finset.antidiagonal k, ((Path.charge c p r).choose ij.1 : ℝ≥0∞) *
+        (hasseDeriv ij.2 (pathPolynomial (f (output p r)) (Path.charge c _) reward)).eval 1
+        ∂pathMeasure p := by
+  let := Fintype.ofFinite (Path p)
+  rw [pathPolynomial_bind, map_sum, eval_finsetSum, lintegral_fintype]
+  refine Finset.sum_congr rfl fun r _ => ?_
+  rw [hasseDeriv_mul, eval_finsetSum, Finset.sum_mul]
+  refine Finset.sum_congr rfl fun ij _ => ?_
+  rw [eval_mul, hasseDeriv_monomial, eval_monomial, one_pow, mul_one, mul_right_comm]
+
+variable (Q : ℝ≥0∞[X])
+
+/-- When every continuation that the first program can select has the polynomial `Q`, the bind has
+the product of `Q` with the first program's polynomial at unit reward. -/
+theorem pathPolynomial_bind_of_constant (reward : β → ℝ≥0∞)
+    (h : ∀ r, pathPolynomial (f (output p r)) (Path.charge c _) reward = Q) :
+    pathPolynomial (p.bind f) (Path.charge c _) reward =
       pathPolynomial p (Path.charge c _) (fun _ => 1) * Q := by
   let := Fintype.ofFinite (Path p)
   rw [pathPolynomial_bind]
-  simp only [he]
+  simp only [h]
   simp only [pathPolynomial, countWith_ofArity, one_mul, Finset.sum_mul]
 
-omit [Fintype (Path p)] in
-/-- An unordered pair lies within the prefix, straddles the bind or lies within the suffix.
-The cross term factors when every continuation has the same charge distribution. -/
-theorem hasseDeriv_two_pathPolynomial_bind_of_constant [Finite (Path p)]
-    (c : P.A → ℕ) (Q : ℝ≥0∞[X])
-    (h : ∀ a, pathPolynomial (f a) (Path.charge c _) (fun _ => 1) = Q) :
-    let T := pathPolynomial p (Path.charge c p) (fun _ => 1)
-    (hasseDeriv 2 (pathPolynomial (p.bind f) (Path.charge c _) (fun _ => 1))).eval 1 =
-      (hasseDeriv 2 T).eval 1 +
-        (Polynomial.derivative T).eval 1 * (Polynomial.derivative Q).eval 1 +
+/-- An unordered pair of paid units lies within the first program, within the continuation, or has
+one unit in each. When every continuation has the same polynomial, the last kind contributes the
+product of the two mean charges. -/
+theorem hasseDeriv_two_pathPolynomial_bind_of_constant
+    (h : ∀ r, pathPolynomial (f (output p r)) (Path.charge c _) (fun _ => 1) = Q) :
+    (hasseDeriv 2 (pathPolynomial (p.bind f) (Path.charge c _) fun _ => 1)).eval 1 =
+      (hasseDeriv 2 (pathPolynomial p (Path.charge c _) fun _ => 1)).eval 1 +
+        (Polynomial.derivative (pathPolynomial p (Path.charge c _) fun _ => 1)).eval 1 *
+          (Polynomial.derivative Q).eval 1 +
         (hasseDeriv 2 Q).eval 1 := by
   obtain ⟨r⟩ := nonempty_of_isProbabilityMeasure (pathMeasure p)
-  have hq : Q.eval 1 = 1 := by rw [← h (output p r), pathPolynomial_eval_one]
-  rw [pathPolynomial_bind_of_constant p f c _ Q h, hasseDeriv_mul]
-  simp [Finset.Nat.sum_antidiagonal_succ, hq, add_comm, add_left_comm]
+  have hQ : Q.eval 1 = 1 := by rw [← h r, pathPolynomial_eval_one]
+  rw [pathPolynomial_bind_of_constant p f c Q _ h, hasseDeriv_mul]
+  simp [Finset.Nat.sum_antidiagonal_succ, hQ, add_comm, add_left_comm]
 
 end PFunctor.FreeM

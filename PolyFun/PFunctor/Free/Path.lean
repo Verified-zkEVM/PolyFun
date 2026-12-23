@@ -5,6 +5,8 @@ Authors: Quang Dao
 -/
 module
 
+public import Mathlib.Basic.Finite.Sigma
+public import Mathlib.Data.Fintype.Sigma
 public import PolyFun.PFunctor.Free.Displayed
 
 /-!
@@ -112,6 +114,19 @@ abbrev Path {α : Type v} : FreeM P α → Type uB :=
   Displayed (Path.algebra P α)
 
 namespace Path
+
+/-- A program has finitely many completed paths when every request has finitely many answers. -/
+instance instFinite [∀ a, Finite (P.B a)] (s : FreeM P α) : Finite (Path s) := by
+  induction s using FreeM.rec with
+  | pure x => exact inferInstanceAs (Finite PUnit)
+  | liftBind a rest ih => exact inferInstanceAs (Finite ((b : P.B a) × Path (rest b)))
+
+/-- Enumerate the completed paths of a program by enumerating the answers to each request. -/
+instance instFintype [∀ a, Fintype (P.B a)] : (s : FreeM P α) → Fintype (Path s)
+  | .pure _ => inferInstanceAs (Fintype PUnit)
+  | .liftBind a rest =>
+      letI := fun b => instFintype (rest b)
+      inferInstanceAs (Fintype ((b : P.B a) × Path (rest b)))
 
 /-! ### The node interface
 

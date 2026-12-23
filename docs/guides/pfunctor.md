@@ -563,34 +563,40 @@ and the application's resumption semantics. Its writer-handler erasure proof ins
 
 ## Generating polynomials of finite runs
 
-`PFunctor.count` gives each shape weight one. `PFunctor.countWith` takes a weight
-in a semiring for each shape. With `PFunctor.ofArity cost`, the shapes are the
-possible outcomes and each has `Fin (cost outcome)` slots. The coefficient of
-degree `j` sums the weights of outcomes of cost `j` by `coeff_countWith`.
-Marking a subset of slots retains its shape's weight. The same Hasse derivative
-law therefore applies to both counts and probabilities.
+`PFunctor.count` gives every request weight one. `PFunctor.countWith` takes a weight in a semiring
+for each request. The coefficient of degree `n` is then the total weight of the requests with `n`
+answers (`coeff_countWith`), and marking a set of `k` answers is still counted by the `k`-th Hasse
+derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the interface with
+`size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
+`size`.
 
-[FreeM.pathPolynomial](../../PolyFun/PFunctor/Free/Measure/Moments.lean) assigns each
-path a monomial. Its exponent is the natural number charged to that path. Its
-coefficient is the path probability times a reward for the result. With unit reward
-the coefficient of degree `j` gives the probability of paying exactly `j`.
+[`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
+completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A
+path contributes one monomial. Its exponent is the cost of the path, and its coefficient is the
+probability of the path times the reward of its result. With unit reward the coefficient of degree
+`j` is the probability of paying exactly `j` (`coeff_pathPolynomial_one`).
 
-The Hasse derivative of order `k` at one counts ways to select `k` charged visits,
-weighted by their path masses and rewards. At order one, unit reward and path
-length give `expectedQueryCount`. At order two, a run costing one contributes no
-pairs. A run costing zero or two with equal probability has the same mean cost
-and contributes half a pair on average.
+The Hasse derivative of order `k` at one is the expected number of ways to choose `k` paid units
+(`hasseDeriv_pathPolynomial_eval_one`). At order one this is the expected charge
+(`derivative_pathPolynomial_charge_eval_one`), and `expectedQueryCount` when every request costs
+one. Order two sees more than the mean. A run that costs one has no pairs. A run that costs zero or
+two with equal probability has the same mean cost and half a pair on average.
 
-For additive prices, `FreeM.pathPolynomial_bind` sums over prefix paths.
-Multiply each prefix monomial by the polynomial for the continuation selected
-by its result. If every continuation has the same polynomial, the sum factors
-by `FreeM.pathPolynomial_bind_of_constant`. In the [coin example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean)
-a free toss chooses between no paid calls and two. Charging distinct addresses
-requires retaining a cache so that hits carry zero price.
+For a sequence `p.bind f` with an additive price on requests,
+[`FreeM.pathPolynomial_bind`](../../PolyFun/PFunctor/Free/Measure/PolynomialBind.lean) sums over the
+paths of `p`: each contributes its monomial times the polynomial of the continuation that its result
+selects. Its binomial moments split in the same way (`hasseDeriv_pathPolynomial_bind_eval_one`): to
+choose `k` paid units, choose some in `p` and the rest in the continuation. If every continuation that `p` can select has the same polynomial, the sum is an ordinary
+product (`pathPolynomial_bind_of_constant`). With unit reward, the expected number of pairs of paid
+units is then the sum of the expected pairs within each phase and the product of the two mean costs,
+which counts the pairs with one unit on each side of the bind
+(`hasseDeriv_two_pathPolynomial_bind_of_constant`). Two phases that each cost one have one pair, and
+it comes from this last term. In the
+[coin example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean) a free toss chooses between no
+paid requests and two, so the continuation depends on the result and only the first two laws apply.
+The number of distinct requests is not an additive price: a repeated request is free only in a semantics
+that remembers earlier ones.
 
-With unit reward and a common continuation polynomial, use
-`FreeM.hasseDeriv_two_pathPolynomial_bind_of_constant` to count unordered pairs.
-Add the expected pairs within each phase and the product of their mean charges.
-The last term counts pairs with one visit on each side of the bind. Two phases
-that each pay once give one pair, entirely from this term. When the continuation
-law depends on the result, keep the prefix sum in `FreeM.pathPolynomial_bind`.
+The laws take finitely many completed paths, which `FreeM.Path` has when every request has finitely
+many answers. A path that stops early stands for every tape of answers that begins with it, so
+giving all paths the same weight does not give their probabilities.
