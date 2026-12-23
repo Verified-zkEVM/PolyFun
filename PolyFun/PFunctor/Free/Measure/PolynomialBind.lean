@@ -130,4 +130,20 @@ theorem pathPolynomial_bind_of_constant [Finite (Path p)] (c : P.A → ℕ) (h :
   simp only [he]
   simp only [pathPolynomial, countWith_ofArity, one_mul, Finset.sum_mul]
 
+omit [Fintype (Path p)] in
+/-- An unordered pair lies within the prefix, straddles the bind or lies within the suffix.
+The cross term factors when every continuation has the same charge distribution. -/
+theorem hasseDeriv_two_pathPolynomial_bind_of_constant [Finite (Path p)]
+    (c : P.A → ℕ) (Q : ℝ≥0∞[X])
+    (h : ∀ a, pathPolynomial (f a) (Path.charge c _) (fun _ => 1) = Q) :
+    let T := pathPolynomial p (Path.charge c p) (fun _ => 1)
+    (hasseDeriv 2 (pathPolynomial (p.bind f) (Path.charge c _) (fun _ => 1))).eval 1 =
+      (hasseDeriv 2 T).eval 1 +
+        (Polynomial.derivative T).eval 1 * (Polynomial.derivative Q).eval 1 +
+        (hasseDeriv 2 Q).eval 1 := by
+  obtain ⟨r⟩ := nonempty_of_isProbabilityMeasure (pathMeasure p)
+  have hq : Q.eval 1 = 1 := by rw [← h (output p r), pathPolynomial_eval_one]
+  rw [pathPolynomial_bind_of_constant p f c _ Q h, hasseDeriv_mul]
+  simp [Finset.Nat.sum_antidiagonal_succ, hq, add_comm, add_left_comm]
+
 end PFunctor.FreeM

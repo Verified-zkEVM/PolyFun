@@ -587,3 +587,10 @@ by its result. If every continuation has the same polynomial, the sum factors
 by `FreeM.pathPolynomial_bind_of_constant`. In the [coin example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean)
 a free toss chooses between no paid calls and two. Charging distinct addresses
 requires retaining a cache so that hits carry zero price.
+
+With unit reward and a common continuation polynomial, use
+`FreeM.hasseDeriv_two_pathPolynomial_bind_of_constant` to count unordered pairs.
+Add the expected pairs within each phase and the product of their mean charges.
+The last term counts pairs with one visit on each side of the bind. Two phases
+that each pay once give one pair, entirely from this term. When the continuation
+law depends on the result, keep the prefix sum in `FreeM.pathPolynomial_bind`.

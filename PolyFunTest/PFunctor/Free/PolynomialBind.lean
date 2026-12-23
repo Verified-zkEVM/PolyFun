@@ -80,4 +80,16 @@ theorem burst :
   rw [coinMass true, coinMass false, monomial_mul_monomial, monomial_mul_monomial,
     mul_one]
 
+def phase : FreeM ops Unit := toss.bind (fun _ => (pure () : FreeM ops Unit))
+local instance : Fintype (Path phase) := inferInstanceAs (Fintype (Σ _ : Bool, PUnit))
+
+-- Each phase pays once. The only pair straddles the bind, so dropping the cross term gives zero.
+example :
+    (hasseDeriv 2 (pathPolynomial (phase.bind fun _ => phase)
+      (Path.charge (fun _ => 1) _) (fun _ => 1))).eval 1 = 1 := by
+  have one : pathPolynomial phase (Path.charge (fun _ => 1) _) (fun _ => 1) = Polynomial.X := by
+    rw [pathPolynomial_of_constant_charge phase _ 1 (by rintro ⟨_, _⟩; rfl), monomial_one_one_eq_X]
+  rw [hasseDeriv_two_pathPolynomial_bind_of_constant phase (fun _ => phase) _ _ (fun _ => one)]
+  simp [one, hasseDeriv_X 2 (by decide)]
+
 end PolyFunTest.Burst

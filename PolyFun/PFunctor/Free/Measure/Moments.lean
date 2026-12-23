@@ -42,6 +42,12 @@ theorem hasseDeriv_pathPolynomial_eval_one (cost : Path p → ℕ) (reward : α 
 
 variable [∀ a, DiscreteMeasurableSpace (P.B a)]
 
+/-- A unit reward retains the full mass of the path distribution. -/
+@[simp] theorem pathPolynomial_eval_one (cost : Path p → ℕ) :
+    (pathPolynomial p cost (fun _ => 1)).eval 1 = 1 := by
+  let := Fintype.ofFinite (Path p)
+  simp [pathPolynomial, countWith_ofArity, eval_finsetSum, eval_monomial]
+
 /-- The first derivative gives the library's expected query count. -/
 theorem derivative_pathPolynomial_eval_one :
     (Polynomial.derivative (pathPolynomial p (Path.length p) (fun _ => 1))).eval 1 =
