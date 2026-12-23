@@ -274,9 +274,9 @@ structure WordPairing {W : Type u} (Q : (W → W) → Prop) where
   fst_mem : Q fst
   /-- The second projection is admissible. -/
   snd_mem : Q snd
-  /-- `fst` is a left inverse of pairing. -/
+  /-- `fst` recovers the first component of a pair. -/
   fst_pair : ∀ w₁ w₂, fst (pair w₁ w₂) = w₁
-  /-- `snd` is a right inverse of pairing. -/
+  /-- `snd` recovers the second component of a pair. -/
   snd_pair : ∀ w₁ w₂, snd (pair w₁ w₂) = w₂
   /-- Admissible functions can be paired. -/
   pair_mem : ∀ {f g : W → W}, Q f → Q g → Q fun w => pair (f w) (g w)

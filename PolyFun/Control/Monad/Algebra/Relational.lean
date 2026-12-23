@@ -179,13 +179,15 @@ theorem triple_bind {pre : l} {x : m₁ α} {y : m₂ β} {f : α → m₁ γ} {
     (hfg : ∀ a b, Triple (cut a b) (f a) (g b) post) : Triple pre (x >>= f) (y >>= g) post :=
   le_trans hxy ((relWP_mono x y hfg).trans (relWP_bind_le x y f g post))
 
-/-- Mapping on the left program is monotone for relational WP. -/
+/-- The relational WP of `post` with `f` applied to the left result is at most the relational WP of
+`post` for the left program mapped along `f`. -/
 theorem relWP_map_left [LawfulMonad m₁] [LawfulMonad m₂]
     (f : α → γ) (x : m₁ α) (y : m₂ β) (post : γ → β → l) :
     RelWP x y (fun a b => post (f a) b) ≤ RelWP (f <$> x) y post := by
   simpa using relWP_bind_le x y (fun a => pure (f a)) pure post
 
-/-- Mapping on the right program is monotone for relational WP. -/
+/-- The relational WP of `post` with `g` applied to the right result is at most the relational WP of
+`post` for the right program mapped along `g`. -/
 theorem relWP_map_right [LawfulMonad m₁] [LawfulMonad m₂]
     (g : β → δ) (x : m₁ α) (y : m₂ β) (post : α → δ → l) :
     RelWP x y (fun a b => post a (g b)) ≤ RelWP x (g <$> y) post := by

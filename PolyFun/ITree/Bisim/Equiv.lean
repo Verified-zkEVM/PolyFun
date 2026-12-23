@@ -113,8 +113,7 @@ end TauSteps
 
 namespace WeakBisimRel
 
-/-- Pure trees are relationally weakly bisimilar exactly when their return
-values are related. -/
+/-- Pure trees are relationally weakly bisimilar when their return values are related. -/
 theorem pure {RR : α → β → Prop} {r : α} {s : β} (h : RR r s) :
     WeakBisimRel RR (pure (F := F) r) (pure (F := F) s) :=
   fold ⟨_, _, .refl _, .refl _, .pure r s h (shape'_pure r) (shape'_pure s)⟩
