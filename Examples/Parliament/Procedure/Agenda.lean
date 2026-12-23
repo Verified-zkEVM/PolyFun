@@ -165,6 +165,13 @@ def nextMeeting (s : AssemblyState D) (actor : MemberId) (calendar : Calendar)
     recessUntil := none, adjournedOn := none, consentObjector := none },
     expired.map (fun b => .expired b.id))
 
+/-- Enter a note for the minutes. A note belongs to a meeting, so it is entered after the call
+to order and before adjournment. It needs some text. The note changes nothing in the meeting. -/
+def note (s : AssemblyState D) (text : String) : RuleProgram (Result D) := do
+  ensure (s.phase != .dormant && s.phase != .adjourned) .wrongPhase
+  ensure (text.trimAscii.toString != "") .emptyNote
+  pure (s, [.noted text])
+
 /-- The rule program of each command, read in a state whose clock is already advanced. -/
 def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (Result D)
   | .openMeeting a => openMeeting s a
@@ -196,6 +203,7 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
   | .resumeRecess a => resumeRecess s a
   | .declareAdjourned a => declareAdjourned s a
   | .nextMeeting a calendar newSession => nextMeeting s a calendar newSession
+  | .note text => note s text
   | .unsupported _ => .reject .unsupported
 
 /-- The rule program of an input. Its time is valid and no earlier than the last recorded time.

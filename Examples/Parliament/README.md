@@ -42,7 +42,8 @@ At 19:12: Ben Okoro moved “fund the library” (question 0). The motion was ad
 ```
 
 The meeting remains unfinished because quitting the application is not adjournment. The
-line `adjourned` records that the chair declared the meeting adjourned.
+line `adjourned` records that the chair declared the meeting adjourned, and
+`note The treasurer reported ...` puts a paragraph of the secretary's own into the minutes.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
 can also be verified directly:
 
@@ -119,7 +120,7 @@ and exact requested draft payloads. They do not establish that all RONR rules ar
 modeled, that a human ruling is substantively correct, or that physical storage is
 durable. Formal minutes approval and correction are outside this model.
 
-Forty-two meeting scenarios also run through the application machine. Regression
+Forty-three meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

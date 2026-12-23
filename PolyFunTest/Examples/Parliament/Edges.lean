@@ -192,6 +192,27 @@ def chairAdjourns : Scenario Unit := do
   send (.nextMeeting 0 { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true)
   check ((← get).state.phase == .dormant) "the next meeting did not convene"
 
+/-- The secretary enters notes for the minutes. A note belongs to a meeting that has been
+called to order and has not adjourned, and it changes nothing in the meeting. -/
+def notes : Scenario Unit := do
+  impossible (.note "Guests were present.") .wrongPhase
+  start
+  let before := (← get).state
+  send (.note "The treasurer reported a balance of $1,204.17.")
+  let after := (← get).state
+  check ({ after with revision := before.revision } == before) "a note changed the meeting"
+  impossible (.note "") .emptyNote
+  impossible (.note "   ") .emptyNote
+  let _ ← mainMotion
+  send (.openVote 0)
+  send (.note "A guest spoke on the library.")
+  send (.vote 1 .yes)
+  send (.vote 2 .yes)
+  send (.announce 0)
+  send (.declareAdjourned 0)
+  impossible (.note "Refreshments followed.") .wrongPhase
+  check ((← get).events.contains (.noted "A guest spoke on the library.")) "missing note"
+
 /-- Take a counted vote in which the member in the chair does not vote. -/
 def decide (yes no : List MemberId) : Scenario Unit := do
   send (.openVote (← presiding))
@@ -376,6 +397,9 @@ def openHandler : IO Unit := do
 /-- info: chair adjourns: 25 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair adjourns" chairAdjourns
+/-- info: notes: 20 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "notes" notes
 /-- info: polyfunReplay: ok -/
 #guard_msgs in
 #eval polyfunReplay

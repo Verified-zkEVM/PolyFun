@@ -29,7 +29,7 @@ says which one the model takes.
 | Take from table | Majority vote, idle business, available bundle, restoration of adhering motions | No nested suspension of an active appeal; §34 |
 | Business order | Reports, unfinished business, new business; due general orders block fresh main motions | Opening formalities, officer reports, special orders, and customized agendas deferred; §41 |
 | Sessions | Recess to a stated time and resumption; adjournment by motion or by the chair's declaration; meeting/session identifiers; unfinished and suspended carryover, with the quarterly interval measured from the date of adjournment | Explicit regular-session calendar and continuing-membership flag; a new session opens only on its scheduled date; §§8–9, 20–21 |
-| Records | Certified command history, contextual draft entries, exact wording versions, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
+| Records | Certified command history, contextual draft entries, exact wording versions, notes that the secretary enters, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
 
 An act that breaches a rule of order can be recorded with an override. Every rule code
 in the table below can be overridden, and the audit lists each recorded breach. An
@@ -98,7 +98,7 @@ program under the strict reading, under two policies, and with a rule out of for
 proves a property of a procedure from its propositional reading. `Relaxed` adds three
 journals of assemblies that do not apply every rule, and `Voting` four journals of votes
 that the chair announces. `Scenarios` covers
-18 complete meeting journals. `Edges` adds twelve meeting journals plus PolyFun-fold,
+18 complete meeting journals. `Edges` adds thirteen meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state
 and ordered event log.
@@ -127,7 +127,7 @@ bare-event `minutes` filter serves a separate event-summary API; certified draft
 use the contextual policy.
 
 `ParliamentTest.Application` writes and reads back the shorthand for every input of the
-42 meeting scenarios. It enters lines with implied steps, and checks that a refused line
+43 meeting scenarios. It enters lines with implied steps, and checks that a refused line
 enters nothing and that an override is stored only on the step that breaches a rule. It runs all of them through the actual persistence/publication
 machine and compares complete states, events, reconstructed entries, and output
 payloads. It also tests rejected inputs, ambiguous write failures, publication/readback

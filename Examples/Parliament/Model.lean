@@ -281,6 +281,8 @@ inductive Event where
   | recessed (ends : Instant)
   | adjourned (meeting : Nat)
   | businessAdvanced (businessClass : BusinessClass)
+  /-- The secretary entered a note for the minutes. -/
+  | noted (text : String)
   deriving DecidableEq, Repr
 
 /-- Input commands carry identities supplied by the host application. -/
@@ -317,6 +319,9 @@ inductive Command (D : MotionDomain) where
   /-- The chair declares the meeting adjourned without a motion. -/
   | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
+  /-- A note that the secretary enters for the minutes, such as the fact that a report was
+  given. It is no act of the assembly and it changes nothing in the meeting. -/
+  | note (text : String)
   | unsupported (name : String)
   deriving DecidableEq
 

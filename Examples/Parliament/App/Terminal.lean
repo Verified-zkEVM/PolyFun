@@ -116,6 +116,7 @@ def motion : ExceptT String IO (Motion wordDomain) := do
 /-- Guided construction covers every public procedural command. -/
 def command (name : String) : ExceptT String IO (Command wordDomain) := do
   if name == "unsupported" then return .unsupported (← required "Procedure name: ")
+  if name == "note" then return .note (← required "Text: ")
   let actor ← value "Actor member ID: "
   match name with
   | "openMeeting" => pure (.openMeeting actor)
@@ -163,7 +164,7 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "lackSecond", "withdraw", "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote",
   "vote", "announce", "declare", "count", "seekConsent", "object", "closeConsent", "report",
   "resumeDue",
-  "resumeRecess", "declareAdjourned", "nextMeeting", "unsupported"]
+  "resumeRecess", "declareAdjourned", "nextMeeting", "note", "unsupported"]
 
 /-- Read one line: a JSON object, the name of a command followed by guided parameters, or a
 line of the shorthand. A JSON object and a guided command are entered exactly. A line of the

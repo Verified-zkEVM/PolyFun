@@ -52,7 +52,7 @@ def Authorized (s : AssemblyState D) : Command D → Prop
   | .requestFloor a | .speak a | .yieldFloor a | .propose a _ | .second a |
     .withdraw a | .pointOfOrder a .. | .object a | .preside a _ => s.isPresent a = true
   | .vote a _ => s.canVote a = true
-  | .unsupported _ => True
+  | .note _ | .unsupported _ => True
 
 /-- Advancing the clock changes no one's role. -/
 theorem Procedure.authorized_advance {rules : Rules} {s : AssemblyState D} {now : Instant}

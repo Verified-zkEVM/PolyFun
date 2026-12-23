@@ -262,7 +262,10 @@ def verbs : List Verb := [
   ⟨"reconvene", "", "the chair calls the meeting back to order after a recess",
     byChair .resumeRecess⟩,
   ⟨"adjourned", "", "the chair declares the meeting adjourned, with no business pending",
-    byChair .declareAdjourned⟩]
+    byChair .declareAdjourned⟩,
+  ⟨"note", "WORDS", "a note for the minutes, such as the fact that a report was given",
+    fun | _, [] => throw "a note needs its text"
+        | _, text => pure (.note (" ".intercalate text))⟩]
 
 /-- The verb with this name. -/
 def verb? (name : String) : Option Verb := verbs.find? (·.name == name)
@@ -380,6 +383,7 @@ def line (s : AssemblyState wordDomain) : Command wordDomain → Option String
   | .resumeDue actor question => chair actor s!"resume {question}"
   | .resumeRecess actor => chair actor "reconvene"
   | .declareAdjourned actor => chair actor "adjourned"
+  | .note text => if spaced text && text != "" then some s!"note {text}" else none
   | .nextMeeting .. | .unsupported _ => none
 where
   /-- A line that the chair enters. -/
@@ -394,7 +398,7 @@ def actor : Command wordDomain → Option MemberId
     .continueAfterRuling a | .openVote a | .vote a _ | .announce a | .declare a _ | .count a _ |
     .seekConsent a | .object a | .closeConsent a | .report a .. | .resumeDue a _ |
     .resumeRecess a | .declareAdjourned a | .nextMeeting a .. => some a
-  | .unsupported _ => none
+  | .note _ | .unsupported _ => none
 
 /-- A line that enters the command in this state, when the shorthand has one. A command whose
 actor stands in for the chair is written with `as`. -/

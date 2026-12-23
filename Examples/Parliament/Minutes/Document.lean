@@ -40,6 +40,8 @@ inductive MinuteAction (D : MotionDomain) where
   | expired (question : Question D)
   | recessed (ends : Instant)
   | adjourned
+  /-- A note that the secretary entered. -/
+  | noted (text : String)
   deriving DecidableEq
 
 /-- A recordable action with its chronological and source-event coordinates. -/
@@ -96,6 +98,7 @@ def recordAction (s : AssemblyState D) (command : Command D) : Event → Option 
   | .expired id => (suspendedWording s id).map .expired
   | .recessed ends => some (.recessed ends)
   | .adjourned _ => some .adjourned
+  | .noted text => some (.noted text)
   | _ => none
 
 /-- Attach the successor boundary and event index to a contextual action. -/

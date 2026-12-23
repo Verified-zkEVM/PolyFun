@@ -94,7 +94,7 @@ def scenarios : List (String × Scenario Unit) := [
     ("appeal continuation", Edges.appealContinuation), ("unfinished", Edges.unfinishedBusiness),
     ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
     ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair),
-    ("chair adjourns", Edges.chairAdjourns),
+    ("chair adjourns", Edges.chairAdjourns), ("notes", Edges.notes),
     ("adjourned over business", Irregular.adjournedOverBusiness),
     ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
     ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits),
@@ -424,6 +424,11 @@ def proseMinutes : IO Unit := do
       Source: journal revision 39.\n\nClerk: A\\. Clerk\n\n",
     "moved to refer to the Finance Committee (question 4).",
     "moved to amend question 0: replace 1 word starting at 2 with museum (question 2)."]
+  -- A note is a paragraph of its own, in its place among the actions, with its text escaped.
+  let noted ← minutes Edges.notes
+  quotes "notes" noted ["presiding.\n\nAt 00:00: The treasurer reported a balance of \
+    \\$1,204\\.17\\.\n\n", "At 00:00: A guest spoke on the library\\.\n\nAt 00:00: Ben Okoro \
+    moved “fund the library”", "The meeting adjourned at 00:00.\n\n## Unresolved"]
   let unescaped : Question wordDomain := { id := 5, maker := 1, motion := .main ["# *bold*"] }
   unless movedText initial.directory unescaped ==
       "Ben Okoro moved “\\# \\*bold\\*” (question 5)." do
@@ -521,7 +526,7 @@ def lines : IO Unit := do
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes
-/-- info: shorthand: 1101 of 1108 inputs written and read back -/
+/-- info: shorthand: 1121 of 1128 inputs written and read back -/
 #guard_msgs in
 #eval shorthand
 /-- info: votesInMinutes: ok -/

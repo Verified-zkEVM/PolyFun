@@ -132,6 +132,7 @@ inductive WireCommand where
   | resumeRecess (actor : MemberId)
   | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
+  | note (text : String)
   | unsupported (name : String)
   deriving ToJson, FromJson
 
@@ -166,6 +167,7 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .resumeRecess a => .resumeRecess a
   | .declareAdjourned a => .declareAdjourned a
   | .nextMeeting a c n => .nextMeeting a c n
+  | .note text => .note text
   | .unsupported name => .unsupported name
 
 /-- Encode a raw command with all identities and parameters preserved. -/
@@ -199,6 +201,7 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .resumeRecess a => .resumeRecess a
   | .declareAdjourned a => .declareAdjourned a
   | .nextMeeting a c n => .nextMeeting a c n
+  | .note text => .note text
   | .unsupported name => .unsupported name
 
 theorem WireCommand.roundtrip (command : Command wordDomain) :
@@ -240,7 +243,8 @@ instance : ToJson (MinuteAction wordDomain) := ⟨fun action => match action wit
   | .resumed q => Json.mkObj [("kind", "resumed"), ("question", toJson q)]
   | .expired q => Json.mkObj [("kind", "expired"), ("question", toJson q)]
   | .recessed ends => Json.mkObj [("kind", "recessed"), ("ends", toJson ends)]
-  | .adjourned => Json.mkObj [("kind", "adjourned")]⟩
+  | .adjourned => Json.mkObj [("kind", "adjourned")]
+  | .noted text => Json.mkObj [("kind", "noted"), ("text", toJson text)]⟩
 
 instance : ToJson (MinuteEntry wordDomain) := ⟨fun e => Json.mkObj [
   ("meeting", toJson e.meeting), ("session", toJson e.session), ("time", toJson e.time),

@@ -178,6 +178,7 @@ def actionText (names : Directory) (time : String) : MinuteAction wordDomain →
     some s!"At {time}, a suspended question expired: {movedText names question}"
   | .recessed ends => some s!"At {time}, the meeting recessed until {instantText ends}."
   | .adjourned => some s!"The meeting adjourned at {time}."
+  | .noted text => some s!"At {time}: {escapeMarkdown text}"
 
 /-- One line for a recorded breach: where it happened, the rule and its citation. -/
 def flagText (flag : Flag) : String :=

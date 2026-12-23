@@ -264,6 +264,16 @@ even on a line that begins with `!`.
 A JSON command and a guided command are entered exactly, with no implied step. That is
 the way to record that a member made a motion without being recognized.
 
+`note WORDS` enters a note for the minutes: the fact that a report was given, an
+announcement, the name of a guest. A note is no act of the assembly. It changes nothing in
+the meeting, and the minutes print it as a paragraph in its place:
+
+```
+note The treasurer reported a balance of $1,204.17.
+```
+
+A note is entered between the call to order and adjournment.
+
 A meeting ends with `adjourn MEMBER`, a motion that is seconded and voted on, or with
 `adjourned`, the chair's declaration that there is no further business. The declaration
 needs no quorum, so a meeting that has lost its quorum can still be closed. It is out of

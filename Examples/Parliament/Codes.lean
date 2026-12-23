@@ -163,7 +163,7 @@ inductive Impossible where
   | noFloor | noFloorRequest | alreadySeconded | invalidAmendment | judgmentRequired
   | staleJudgment | notAppealable | tooLate | duplicate | consentObjected | invalidDate
   | invalidTime | expired | notDue | unknownCommittee | unknownMember | businessPending
-  | noBusiness | votesRecorded | invalidTally
+  | noBusiness | votesRecorded | invalidTally | emptyNote
   deriving DecidableEq, Repr
 
 /-- The reason in one line. -/
@@ -194,6 +194,7 @@ def Impossible.describe : Impossible → String
   | noBusiness => "no such business is waiting"
   | votesRecorded => "the votes of members are recorded, so the result is announced from them"
   | invalidTally => "the count has more votes than there are voting members present"
+  | emptyNote => "a note needs its text"
 
 /-- Why a strict reading of a rule program stops. -/
 inductive Rejection where
