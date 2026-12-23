@@ -67,6 +67,7 @@ admits, for example the answers that a handler can return.
 - `PFunctor.FreeM.IsChargeBound.mono`: increasing the budget preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_charge`: decreasing the charge preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_spent`: decreasing the initial spend preserves the bound.
+- `PFunctor.FreeM.isChargeBound_inf_iff`: two budgets for one charge are the same as their infimum.
 - `PFunctor.FreeM.IsChargeBound.map`: bounds push forward along monotone additive maps.
 - `PFunctor.FreeM.isChargeBound_comp_iff`: bounds transfer both ways along additive maps that
   preserve and reflect order, such as `ℕ ↪ ℕ∞`.
@@ -350,6 +351,21 @@ theorem IsChargeBound.bind_of_le {γ : Type v'} {x : FreeM P α} {f : α → Fre
     exact ⟨hx.1.trans hL, fun b => ih b (hx.2 b)⟩
 
 end OrderedBound
+
+/-- Two budgets for the same charge combine to their infimum. For a family of charges this is the
+infimum in each coordinate. -/
+theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} (h : IsChargeBound x c B s) (h' : IsChargeBound x c B' s) :
+    IsChargeBound x c (B ⊓ B') s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact le_inf h h'
+  | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
+
+/-- A program stays within the infimum of two budgets exactly when it stays within both. -/
+theorem isChargeBound_inf_iff [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} :
+    IsChargeBound x c (B ⊓ B') s ↔ IsChargeBound x c B s ∧ IsChargeBound x c B' s :=
+  ⟨fun h => ⟨h.mono inf_le_left, h.mono inf_le_right⟩, fun h => h.1.inf h.2⟩
 
 section ShiftBound
 
@@ -949,11 +965,17 @@ theorem isChargeBoundUnder_iff_isRollBoundUnder (x : FreeM P α) :
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b hb => (h.2 b hb).2⟩,
       fun h => ⟨h.2.1, fun b hb => ⟨h.2.1, h.2.2 b hb⟩⟩⟩
 
+/-- In a canonically ordered cost type, a program within budget along allowed answers has spent at
+most its budget. -/
+theorem IsChargeBoundUnder.spent_le {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s) :
+    s ≤ B :=
+  ((isChargeBoundUnder_iff_isRollBoundUnder x).1 h).1
+
 /-- **A bound along allowed answers on a sequence bounds its first part.** -/
 theorem IsChargeBoundUnder.of_bind_left {β : Type v'} {x : FreeM P α} {f : α → FreeM P β}
     (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s) : IsChargeBoundUnder x c allows B s := by
   induction x using FreeM.rec generalizing s with
-  | pure a => exact ((isChargeBoundUnder_iff_isRollBoundUnder (f a)).1 h).1
+  | pure a => exact IsChargeBoundUnder.spent_le (x := f a) h
   | liftBind a r ih => exact ⟨h.1, fun b hb => ih b (h.2 b hb)⟩
 
 end CanonicalUnder

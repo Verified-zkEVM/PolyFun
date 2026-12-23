@@ -112,6 +112,14 @@ theorem programProgress_restrict_of_forall_exists {allows : (a : P.A) → P.B a 
     let ⟨direction, hdirection⟩ := h position
     ⟨(⟨direction, hdirection⟩ : {direction // allows position direction})⟩) (x.restrict allows)
 
+/-- A restriction that admits every answer keeps an answer at every reachable call. -/
+theorem ProgramProgress.restrict_of_forall {allows : (a : P.A) → P.B a → Prop}
+    (hall : ∀ a b, allows a b) {x : FreeM P α} (hx : x.ProgramProgress) :
+    (x.restrict allows).ProgramProgress := by
+  induction x using FreeM.rec with
+  | pure a => trivial
+  | liftBind a r ih => exact ⟨hx.1.map fun b => ⟨b, hall a b⟩, fun b => ih b.val (hx.2 b.val)⟩
+
 namespace Path
 
 /-- The total charge of the calls along a completed path. -/
