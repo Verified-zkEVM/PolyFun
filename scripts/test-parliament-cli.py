@@ -102,28 +102,30 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     meeting = root / 'meeting'
     text = (ROOT / 'Examples/Parliament/Fixtures/meeting.input').read_text()
     result = run('new', '--config', config_path, '--dir', meeting, text=text)
-    assert 'Ruling (allow, deny, cancel)' in result.stdout
+    # The chair states the motion with no ruling, and the minutes have none.
+    assert 'Ruling (allow, deny, cancel)' not in result.stdout
     saved = journal(meeting)
-    assert len(saved['inputs']) == 18
+    assert len(saved['inputs']) == 16
     # Each input carries the time that the operator's `time` lines set.
     assert saved['inputs'][0]['time'] == '2026-01-15T19:00:00'
     assert saved['inputs'][-1]['time'] == '2026-01-15T19:12:00'
     assert 'Inputs take the time 2026-01-15T19:04:00' in result.stdout
-    first_export = exported(meeting, 18)
+    first_export = exported(meeting, 16)
     minutes = json.loads((first_export / 'minutes.json').read_text())
     assert minutes['status'] == 'draft-unapproved' and minutes['adjourned'] is False
     decisions = [e['action'] for e in minutes['entries'] if e['action']['kind'] == 'decided']
     assert len(decisions) == 1 and decisions[0]['adopted'] is True
     assert decisions[0]['question']['motion']['main']['text'] == ['fund', 'the', 'library']
     assert [e['time'] for e in minutes['entries']][-1] == '2026-01-15T19:12:00'
+    assert not any(e['action']['kind'] == 'ruled' for e in minutes['entries'])
     md = (first_export / 'minutes.md').read_text()
-    assert '2026-01-15 19:12 [revision 18, event 0]' in md
+    assert '2026-01-15 19:12 [revision 16, event 0]' in md
     assert 'α \\& β' in md and '\\*review\\*\\n\\# literal' in md
     run('verify', meeting / 'journal.json', first_export)
     recreated = root / 'recreated'
     run('replay', meeting / 'journal.json', '--out', recreated)
     for filename in ['minutes.md', 'minutes.json']:
-        assert (first_export / filename).read_bytes() == (exported(recreated, 18) / filename).read_bytes()
+        assert (first_export / filename).read_bytes() == (exported(recreated, 16) / filename).read_bytes()
 
     # EOF exports an unfinished draft without adding an adjournment or any other command.
     before = (meeting / 'journal.json').read_bytes()
@@ -131,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert (meeting / 'journal.json').read_bytes() == before
     # More than two IO chunks execute without losing or repeating terminal interactions.
     resumed = run('resume', meeting, text='status\n' * 150 + 'quit\n')
-    assert resumed.stdout.count('Meeting 0, revision 18; phase') == 150
+    assert resumed.stdout.count('Meeting 0, revision 16; phase') == 150
     assert (meeting / 'journal.json').read_bytes() == before
     run('new', '--config', config_path, '--dir', meeting, success=False)
     assert (meeting / 'journal.json').read_bytes() == before
@@ -158,8 +160,8 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
                         'propose', '1', 'adjourn', 'second', '2', 'stateQuestion', '0',
                         'seekConsent', '0', 'closeConsent', '0', 'quit']) + '\n'
     run('resume', meeting, text=guided)
-    assert len(journal(meeting)['inputs']) == 25
-    closed = exported(meeting, 25)
+    assert len(journal(meeting)['inputs']) == 23
+    closed = exported(meeting, 23)
     closed_data = json.loads((closed / 'minutes.json').read_text())
     assert closed_data['adjourned'] is True
     assert any(e['action'].get('method') == 'consent' for e in closed_data['entries'])
@@ -179,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert ('Rejected: not possible: the time of the input is not valid, or is earlier than '
             'the last recorded time') in result.stdout
     assert [i['time'] for i in journal(meeting)['inputs']][-3:] == ['2026-02-15T19:00:00'] * 3
-    later = exported(meeting, 28)
+    later = exported(meeting, 26)
     assert {e['meeting'] for e in json.loads((later / 'minutes.json').read_text())['entries']} == {0, 1}
     run('verify', meeting / 'journal.json', later)
 
@@ -203,7 +205,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     illegal['inputs'].append({'time': '2026-02-15T19:05:00',
                               'command': {'unsupported': {'name': 'reconsider'}}})
     invalid_wire.write_text(json.dumps(illegal))
-    assert 'input 28' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
+    assert 'input 26' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
     # A journal whose times run backwards does not replay.
     backwards = journal(meeting)
     backwards['inputs'][3]['time'] = '2026-01-15T18:59:59'
@@ -225,16 +227,28 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
 
     # An incomplete export directory stays unpublished; retry can complete it after recovery.
     broken = root / 'broken-export'
-    (broken / 'exports/.pending-28/minutes.md').mkdir(parents=True)
+    (broken / 'exports/.pending-26/minutes.md').mkdir(parents=True)
     run('replay', meeting/'journal.json', '--out', broken, success=False)
-    assert not exported(broken, 28).exists()
-    (broken / 'exports/.pending-28/minutes.md').rmdir()
+    assert not exported(broken, 26).exists()
+    (broken / 'exports/.pending-26/minutes.md').rmdir()
     run('replay', meeting/'journal.json', '--out', broken)
-    run('verify', meeting/'journal.json', exported(broken, 28))
+    run('verify', meeting/'journal.json', exported(broken, 26))
+
+    # The chair may still rule on a motion, and the ruling is in the minutes.
+    prefix, state, rest = text.partition(command('stateQuestion', actor=0) + '\n')
+    assert state and rest
+    ruled = root / 'ruled'
+    ruling = ('judge\nallow\nWithin the assembly purpose.\n' +
+              command('continueAfterRuling', actor=0) + '\n')
+    result = run('new', '--config', config_path, '--dir', ruled, text=prefix + ruling + state + rest)
+    assert 'Ruling (allow, deny, cancel)' in result.stdout
+    assert len(journal(ruled)['inputs']) == 18
+    assert ('Ruling 1 \\(admissibility\\): allowed\\. Within the assembly purpose\\.'
+            in (exported(ruled, 18) / 'minutes.md').read_text())
+    run('verify', ruled / 'journal.json', exported(ruled, 18))
 
     # Cancelled/EOF judgment prompts never manufacture a ruling.
     cancelled = root / 'cancelled'
-    prefix = text.split('judge\n')[0]
     run('new', '--config', config_path, '--dir', cancelled, text=prefix+'judge\ncancel\n')
     assert len(journal(cancelled)['inputs']) == 11
     assert not any('answerJudgment' in i['command'] for i in journal(cancelled)['inputs'])

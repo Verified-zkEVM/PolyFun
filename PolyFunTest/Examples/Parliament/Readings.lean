@@ -22,7 +22,6 @@ def unsecondedWithoutQuorum : Scenario Unit := do
   start
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
-  approve
   send (.attendance 0 3 false)
   send (.attendance 0 4 false)
 
@@ -68,12 +67,13 @@ def readings : IO Unit := do
     [.floorRequired, .floorOccupied, .chairImpartial, .secondRequired, .speechLimit,
       .rightToDebate, .chairVote])
   expect "names" (RuleCode.all.all fun code => RuleCode.ofName? code.name == some code)
-  -- No policy passes an impossibility. Member 3 has left, and a proposal is already waiting.
+  -- No policy passes an impossibility. Member 3 has left, and the chair has not yet dealt with
+  -- the motion that is waiting.
   let again : Input wordDomain :=
     { time := run.now, command := .propose 3 (.main ["pave", "the", "road"]) }
   expect "impossible" (match (Procedure.procedure rules s again).read Policy.audit with
     | (.error rejection, flags) =>
-      rejection == .impossible .businessPending && flags == [.memberPresent]
+      rejection == .impossible .judgmentRequired && flags == [.memberPresent]
     | _ => false)
   -- A rejection names its rule and cites it.
   expect "describe" ((Rejection.breach .secondRequired).describe ==

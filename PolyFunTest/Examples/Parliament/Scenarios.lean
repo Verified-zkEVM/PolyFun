@@ -102,17 +102,12 @@ def ruleOn (allowed : Bool) : Scenario Unit := do
   let some request := s.judgment | throw "no judgment request"
   send (.answerJudgment s.chair request.id request.revision ⟨allowed, "scripted ruling"⟩)
 
-def approve : Scenario Unit := do
-  ruleOn true
-  send (.continueAfterRuling (← presiding))
-
 def move (motion : Motion wordDomain) (actor : MemberId := 1)
     (seconder : MemberId := if actor == 2 then 3 else 2) : Scenario QuestionId := do
   floorFor actor
   send (.propose actor motion)
   let some q := (← get).state.proposal | throw "no proposal"
   send (.second seconder)
-  if (← get).state.judgment.isSome then approve
   send (.stateQuestion (← presiding))
   pure q.id
 
@@ -161,11 +156,37 @@ def amendment : Scenario Unit := do
   check (q.motion == .main ["fund", "the", "school"]) "amendment application was wrong"
   adopt
 
+/-- By stating the question the chair admits the motion. The open request is closed, and the
+record has no ruling. -/
+def impliedAdmission : Scenario Unit := do
+  start
+  floorFor 1
+  send (.propose 1 (.main ["plant", "trees"]))
+  check (← get).state.judgment.isSome "the chair was not asked about the motion"
+  send (.second 2)
+  send (.stateQuestion 0)
+  check (← get).state.judgment.isNone "the request outlived the statement of the question"
+  check (!(← get).events.any (· matches .ruled ..)) "a statement was recorded as a ruling"
+  adopt
+
+/-- The chair may still rule that a motion is in order. The question is stated once the time
+for an appeal has passed. -/
+def explicitRuling : Scenario Unit := do
+  start
+  floorFor 1
+  send (.propose 1 (.main ["plant", "trees"]))
+  send (.second 2)
+  ruleOn true
+  rejected (.stateQuestion 0) (.impossible .tooLate)
+  send (.continueAfterRuling 0)
+  send (.stateQuestion 0)
+  check ((← get).events.any (· matches .ruled _ ⟨true, _⟩)) "the ruling was not recorded"
+  adopt
+
 def missingSecond : Scenario Unit := do
   start
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
-  approve
   rejected (.stateQuestion 0) (.breach .secondRequired)
   rejected (.second 1) (.impossible .alreadySeconded)
   send (.lackSecond 0)
@@ -218,8 +239,7 @@ def appeal : Scenario Unit := do
   send (.vote 2 .no)
   send (.vote 3 .yes)
   send (.announce 0)
-  let some proposal := (← get).state.proposal | throw "appeal lost original proposal"
-  check proposal.approved "appeal failed to reverse ruling"
+  check (← get).state.proposal.isSome "appeal lost original proposal"
   send (.stateQuestion 0)
   adopt
   adopt
@@ -379,52 +399,58 @@ def runScenario (name : String) (scenario : Scenario Unit) : IO Unit := do
       unless decide state.WellFormed do throw (IO.userError s!"{name}: invalid final state")
       IO.println s!"{name}: {run.inputs.length} accepted inputs; replay agrees"
 
-/-- info: basic: 26 accepted inputs; replay agrees -/
+/-- info: basic: 24 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "basic" basic
-/-- info: amendment: 47 accepted inputs; replay agrees -/
+/-- info: amendment: 41 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "amendment" amendment
-/-- info: missing second: 14 accepted inputs; replay agrees -/
+/-- info: missing second: 12 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "missing second" missingSecond
-/-- info: debate closure: 36 accepted inputs; replay agrees -/
+/-- info: implied admission: 18 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "implied admission" impliedAdmission
+/-- info: explicit ruling: 20 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "explicit ruling" explicitRuling
+/-- info: debate closure: 34 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "debate closure" debateClosure
-/-- info: consent objection: 22 accepted inputs; replay agrees -/
+/-- info: consent objection: 20 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "consent objection" consentObjection
-/-- info: appeal: 39 accepted inputs; replay agrees -/
+/-- info: appeal: 37 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal" appeal
-/-- info: appeal tie: 26 accepted inputs; replay agrees -/
+/-- info: appeal tie: 24 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal tie" appealTie
-/-- info: interruption: 27 accepted inputs; replay agrees -/
+/-- info: interruption: 25 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "interruption" interruption
 /-- info: stale judgment: 12 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "stale judgment" staleJudgment
-/-- info: quorum loss: 31 accepted inputs; replay agrees -/
+/-- info: quorum loss: 29 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "quorum loss" quorumLoss
-/-- info: table and restore: 54 accepted inputs; replay agrees -/
+/-- info: table and restore: 48 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "table and restore" tableRestore
-/-- info: committee report: 45 accepted inputs; replay agrees -/
+/-- info: committee report: 39 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "committee report" committeeReport
-/-- info: postponement: 31 accepted inputs; replay agrees -/
+/-- info: postponement: 29 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "postponement" postponement
-/-- info: withdrawal: 19 accepted inputs; replay agrees -/
+/-- info: withdrawal: 17 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "withdrawal" withdrawal
-/-- info: chair vote: 33 accepted inputs; replay agrees -/
+/-- info: chair vote: 29 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair vote" chairVote
-/-- info: session expiration: 57 accepted inputs; replay agrees -/
+/-- info: session expiration: 53 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "session expiration" sessionExpiration
 

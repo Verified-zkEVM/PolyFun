@@ -37,7 +37,6 @@ def smallBoard : Scenario Unit := do
   start
   strictly (.propose 0 (.main ["buy", "a", "projector"])) .chairImpartial
   send (.propose 0 (.main ["buy", "a", "projector"]))
-  approve
   strictly (.stateQuestion 0) .secondRequired
   send (.stateQuestion 0)
   send (.openVote 0)
@@ -54,7 +53,6 @@ def relaxedOverride : Scenario Unit := do
   start
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
-  approve
   send (.attendance 0 3 false)
   send (.attendance 0 4 false)
   rejected (.stateQuestion 0) (.breach .quorum)
@@ -93,13 +91,13 @@ def configuration : IO Unit := do
     throw (IO.userError "the quorum was taken out of force")
   IO.println "configuration: ok"
 
-/-- info: small board: 18 accepted inputs; replay agrees -/
+/-- info: small board: 16 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "small board" smallBoard
-/-- info: relaxed override: 16 accepted inputs; replay agrees -/
+/-- info: relaxed override: 14 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "relaxed override" relaxedOverride
-/-- info: unlimited debate: 32 accepted inputs; replay agrees -/
+/-- info: unlimited debate: 30 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "unlimited debate" unlimitedDebate
 /-- info: configuration: ok -/

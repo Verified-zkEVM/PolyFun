@@ -315,34 +315,34 @@ def openHandler : IO Unit := do
   | _, _ => throw (IO.userError "valid external reply rejected")
   IO.println "openHandler: ok"
 
-/-- info: chair pro tem: 34 accepted inputs; replay agrees -/
+/-- info: chair pro tem: 32 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair pro tem" chairProTem
-/-- info: relinquished chair: 41 accepted inputs; replay agrees -/
+/-- info: relinquished chair: 37 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "relinquished chair" relinquishChair
-/-- info: empty poll: 17 accepted inputs; replay agrees -/
+/-- info: empty poll: 15 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "empty poll" emptyPoll
-/-- info: speech clock and interruption: 37 accepted inputs; replay agrees -/
+/-- info: speech clock and interruption: 35 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "speech clock and interruption" speechClock
-/-- info: quorum at decision: 32 accepted inputs; replay agrees -/
+/-- info: quorum at decision: 28 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "quorum at decision" quorumAtDecision
-/-- info: scoped closure: 46 accepted inputs; replay agrees -/
+/-- info: scoped closure: 42 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "scoped closure" scopedClosure
-/-- info: failed closure: 29 accepted inputs; replay agrees -/
+/-- info: failed closure: 27 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "failed closure" failedClosure
-/-- info: appeal continuation: 39 accepted inputs; replay agrees -/
+/-- info: appeal continuation: 37 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal continuation" appealContinuation
-/-- info: unfinished business: 50 accepted inputs; replay agrees -/
+/-- info: unfinished business: 46 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "unfinished business" unfinishedBusiness
-/-- info: due business precedence: 34 accepted inputs; replay agrees -/
+/-- info: due business precedence: 32 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "due business precedence" duePrecedence
 /-- info: recess across midnight: 19 accepted inputs; replay agrees -/

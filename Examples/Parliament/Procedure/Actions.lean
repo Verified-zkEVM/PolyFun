@@ -63,17 +63,22 @@ def second (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := 
   ensure q.seconder.isNone .alreadySeconded
   pure ({ s with proposal := some { q with seconder := some actor } }, [.seconded q.id actor])
 
-/-- Transfer an approved, sufficiently seconded proposal into pending business. -/
+/-- Put a sufficiently seconded proposal before the assembly. By stating the question the chair
+admits the motion, so an open request for a ruling on it is closed with no ruling. A request
+about anything else is answered first, and a ruling waits for its appeal. -/
 def stateQuestion (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
     RuleProgram (Result D) := do
   chair s actor
   business s
   let q ← need s.proposal .noQuestion
-  if q.motion.kind != .appeal then settled s
-  ensure q.approved .judgmentRequired
+  ensure (s.judgment.all fun r => r.proposal.any (·.id == q.id)) .judgmentRequired
+  if q.motion.kind != .appeal then
+    ensure (s.ruling.isNone || s.pending.any (fun q => q.motion.kind == .appeal)) .tooLate
   rule .secondRequired (q.seconder.isSome || q.motion.kind == .withdrawal)
   applicable rules s q.motion
-  pure ({ s with pending := q :: s.pending, proposal := none, floor := none }, [.stated q.id])
+  pure ({ s with
+    pending := q :: s.pending, proposal := none, floor := none, judgment := none },
+    [.stated q.id])
 
 /-- Dispose of a proposal for which no second has been supplied. -/
 def lackSecond (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do

@@ -81,6 +81,7 @@ def scenario (name : String) (program : Scenario Unit) : IO Unit := do
 def allScenarios : IO Unit := do
   for (name, program) in [
     ("basic", basic), ("amendment", amendment), ("missing second", missingSecond),
+    ("implied admission", impliedAdmission), ("explicit ruling", explicitRuling),
     ("debate closure", debateClosure), ("consent objection", consentObjection),
     ("appeal", appeal), ("appeal tie", appealTie), ("interruption", interruption),
     ("stale judgment", staleJudgment), ("quorum loss", quorumLoss),
@@ -234,7 +235,6 @@ def audit : IO Unit := do
     start
     floorFor 1
     send (.propose 1 (.main ["plant", "trees"]))
-    approve
   let .ok (_, run) := setup.run {} | throw (IO.userError "audit: scenario failed")
   let before := script run
   let memory := { before with

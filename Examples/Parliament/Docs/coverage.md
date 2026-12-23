@@ -9,7 +9,7 @@ through explicit configuration or a future extension, not through an invisible o
 | --- | --- | --- |
 | Membership | Fixed roster of named members; separate voting and quorum rights; presence updates; chair authorization | Host authenticates identities and supplies quorum; §§3, 40, 44 |
 | The chair | A regular presiding officer; the occupant hands the chair over or the officer resumes it; a member opens the meeting and the assembly fills the chair while the occupant is absent; the minutes name who opened the meeting and who took the chair | No vice-presidents and no order among substitutes; the election of a chairman pro tem is recorded as its result, without a vote; §§43, 47 |
-| Main motion | Recognition, proposal, distinct second, external admissibility ruling, chair statement, decision | Semantic admissibility and renewal supplied by handler; §4 |
+| Main motion | Recognition, proposal, distinct second, chair statement, decision. The chair admits a motion by stating it, or rules on it | Semantic admissibility and renewal supplied by handler; §4 |
 | Amendments | Word insertion/deletion/replacement; primary and secondary targets; checked edits; versioned parent updates | No third degree; no procedural-parameter amendments, filling blanks, or separate substitute/perfection workflow; §12 |
 | Debate | Explicit floor requests and recognition; daily per-question speech count; timed speeches; saved interrupted floor | Default two speeches and 600 seconds; chair speaks only on an appeal; preference among competing recognition claims remains with the host; §§42–43 |
 | Previous Question | Two-thirds threshold; specified contiguous scope; closes debate and prevents word amendment in scope | No separate limit/extend-debate motion; §16 |
@@ -93,7 +93,7 @@ boundaries, leap years, valid edits, and the exposed public API. `Readings` runs
 program under the strict reading, under two policies, and with a rule out of force, and
 proves a property of a procedure from its propositional reading. `Relaxed` adds three
 journals of assemblies that do not apply every rule. `Scenarios` covers
-16 complete meeting journals. `Edges` adds nine meeting journals plus PolyFun-fold,
+18 complete meeting journals. `Edges` adds eleven meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state
 and ordered event log.
@@ -121,7 +121,7 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 34 meeting scenarios through the actual
+`ParliamentTest.Application` runs all 36 meeting scenarios through the actual
 persistence/publication machine and compares complete states, events, reconstructed
 entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
 publication/readback failures, chunk resumption, exact amended wording, and tampering.

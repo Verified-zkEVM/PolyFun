@@ -22,7 +22,6 @@ def withoutSecond : Scenario Unit := do
   start
   floorFor 1
   send (.propose 1 (.main ["plant", "trees"]))
-  approve
   rejected (.stateQuestion 0) (.breach .secondRequired)
   irregular (.stateQuestion 0) [.secondRequired]
   -- An override changes nothing for a step that is in order.
@@ -54,7 +53,6 @@ def chairAndVoter : Scenario Unit := do
   rejected (.propose 0 (.main ["fund", "the", "library"])) (.breach .chairImpartial)
   irregular (.propose 0 (.main ["fund", "the", "library"])) [.chairImpartial, .floorRequired]
   send (.second 1)
-  approve
   send (.stateQuestion 0)
   send (.attendance 0 4 false)
   send (.openVote 0)
@@ -86,13 +84,13 @@ def limits : Scenario Unit := do
   impossible (.attendance 0 4 false) .invalidTime
   check ((← get).flags.isEmpty) "a rejected input left a flag"
 
-/-- info: without second: 18 accepted inputs; replay agrees -/
+/-- info: without second: 16 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "without second" withoutSecond
-/-- info: without quorum: 21 accepted inputs; replay agrees -/
+/-- info: without quorum: 19 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "without quorum" withoutQuorum
-/-- info: chair and voter: 19 accepted inputs; replay agrees -/
+/-- info: chair and voter: 17 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair and voter" chairAndVoter
 /-- info: limits: 10 accepted inputs; replay agrees -/

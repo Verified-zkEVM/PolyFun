@@ -145,9 +145,9 @@ def hasDueBusiness (s : AssemblyState D) : Bool :=
     | .postponed date => date.ordinal ≤ s.now.date.ordinal
     | _ => false
 
-/-- Allocate a fresh question with its initial approval requirement. -/
+/-- Allocate a fresh question. -/
 def newQuestion (s : AssemblyState D) (actor : MemberId) (motion : Motion D) : Question D :=
-  { id := ⟨s.nextId⟩, maker := actor, motion, approved := !needsJudgment motion }
+  { id := ⟨s.nextId⟩, maker := actor, motion }
 
 /-- Capture the proposed wording and surrounding business for an external judgment. -/
 def issueRequest (s : AssemblyState D) (q : Question D) : JudgmentRequest D :=
@@ -183,7 +183,7 @@ def finishRuling (s : AssemblyState D) (r : JudgmentRecord D) (allowed : Bool) :
     { base with
       proposal := base.proposal.bind fun q =>
         if q.id == proposed.id && q.version == proposed.version then
-          if allowed then some { q with approved := true } else none
+          if allowed then some q else none
         else some q }
   | none =>
     if !allowed then base

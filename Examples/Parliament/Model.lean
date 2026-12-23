@@ -93,8 +93,6 @@ structure Question (D : MotionDomain) where
   seconder : Option MemberId := none
   /-- Whether an adopted Previous Question currently closes debate. -/
   closed : Bool := false
-  /-- Whether required interpretive review has been resolved favorably. -/
-  approved : Bool := false
   deriving DecidableEq
 
 /-- The question version and outcome recorded at a decision boundary. -/

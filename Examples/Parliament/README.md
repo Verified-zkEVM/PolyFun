@@ -12,10 +12,10 @@ From the PolyFun repository root:
 ```sh
 lake build PolyFunExamples polyfun-parliament
 lake exe polyfun-parliament new --config Examples/Parliament/Fixtures/assembly.json --dir demo-meeting < Examples/Parliament/Fixtures/meeting.input
-lake exe polyfun-parliament verify demo-meeting/journal.json demo-meeting/exports/rev-18
+lake exe polyfun-parliament verify demo-meeting/journal.json demo-meeting/exports/rev-16
 ```
 
-The supplied input records attendance, obtains a human admissibility ruling, and adopts
+The supplied input records attendance, has the chair state a motion, and adopts
 “fund the library.” The [sample Markdown minutes](Fixtures/draft/minutes.md) show the
 result and name the mover. The meeting remains unfinished because quitting the application is not adjournment.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
@@ -88,7 +88,7 @@ and exact requested draft payloads. They do not establish that all RONR rules ar
 modeled, that a human ruling is substantively correct, or that physical storage is
 durable. Formal minutes approval and correction are outside this model.
 
-Thirty-four meeting scenarios also run through the application machine. Regression
+Thirty-six meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

@@ -178,7 +178,9 @@ Nested amendments use the same named-argument encoding:
 {"propose":{"actor":1,"motion":{"secondary":{"target":2,"edit":{"wording":{"edit":{"start":0,"count":1,"words":["school"]}}}}}}}
 ```
 
-`judge` displays the exact request, proposed and pending wording, suspended business,
+A motion that the chair states needs no ruling, and `judge` is not used for it. `judge`
+records a ruling on a motion or on a point of order. It
+displays the exact request, proposed and pending wording, suspended business,
 and prior decisions. The operator chooses allow/deny and supplies an explanation.
 Cancel or EOF produces no judgment command. The response becomes an ordinary
 version-checked command, and the separate appeal opportunity remains open until

@@ -11,10 +11,6 @@ time 2026-01-15T19:04
 {"recognize": {"actor": 0, "member": 1}}
 {"propose": {"actor": 1, "motion": {"main": {"text": ["fund", "the", "library"]}}}}
 {"second": {"actor": 2}}
-judge
-allow
-Within the assembly purpose.
-{"continueAfterRuling": {"actor": 0}}
 {"stateQuestion": {"actor": 0}}
 time 2026-01-15T19:12
 {"openVote": {"actor": 0}}

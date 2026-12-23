@@ -183,6 +183,12 @@ with an answer and explanation. `answerInput` invokes that handler and feeds its
 request-indexed reply through `checkInput`. Both approving and rejecting handlers
 are valid; no theorem asserts the semantic truth of either answer.
 
+A motion that needs interpretation opens a request when it is made. The chair answers it
+in one of two ways. Stating the question admits the motion: `stateQuestion` closes the
+request, and the record has no ruling. `answerJudgment` records a ruling, with its reason
+and its appeal. The chair rules when the motion is out of order, and may rule that a
+motion is in order. A point of order always ends in a ruling.
+
 Request identity and issuance revision are echoed by the reply. Live question
 identities and versions must still match. Attendance updates and seconding do not
 invalidate the request merely by advancing the overall transaction revision.
