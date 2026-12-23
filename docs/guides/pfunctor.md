@@ -606,15 +606,16 @@ For a sequence `p.bind f` with an additive price on requests,
 [`FreeM.pathPolynomial_bind`](../../PolyFun/PFunctor/Free/Measure/PolynomialBind.lean) sums over the
 paths of `p`: each contributes its monomial times the polynomial of the continuation that its result
 selects. Its binomial moments split in the same way (`hasseDeriv_pathPolynomial_bind_eval_one`): to
-choose `k` paid units, choose some in `p` and the rest in the continuation. If every continuation that `p` can select has the same polynomial, the sum is an ordinary
-product (`pathPolynomial_bind_of_constant`). With unit reward, the expected number of pairs of paid
-units is then the sum of the expected pairs within each phase and the product of the two mean costs,
-which counts the pairs with one unit on each side of the bind
+choose `k` paid units, choose some in `p` and the rest in the continuation. If every continuation
+that `p` can select has the same polynomial, the sum is an ordinary product
+(`pathPolynomial_bind_of_constant`). With unit reward, the expected number of pairs of paid units is
+then the sum of the expected pairs within each phase and the product of the two mean costs, which
+counts the pairs with one unit on each side of the bind
 (`hasseDeriv_two_pathPolynomial_bind_of_constant`). Two phases that each cost one have one pair, and
-it comes from this last term. In the
-[coin example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean) a free toss chooses between no
-paid requests and two, so the continuation depends on the result and only the first two laws apply.
-The number of distinct requests is not an additive price: a repeated request is free only in a semantics
+it comes from this last term. In the [coin
+example](../../PolyFunTest/PFunctor/Free/PolynomialBind.lean) a free toss chooses between no paid
+requests and two, so the continuation depends on the result and only the first two laws apply. The
+number of distinct requests is not an additive price: a repeated request is free only in a semantics
 that remembers earlier ones.
 
 The laws take finitely many completed paths, which `FreeM.Path` has when every request has finitely

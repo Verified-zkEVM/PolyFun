@@ -93,9 +93,9 @@ example :
 
 /-! ## Two phases that each pay once
 
-The only pair has one unit in each phase, so the pairs within the phases are zero and the product of
-the two means is the whole count. This fails if the pair law asks for more than one polynomial common
-to the continuations. -/
+The only pair has one unit in each phase, so the pairs within the phases are zero and the product
+of the two means is the whole count. This fails if the pair law asks for more than one polynomial
+common to the continuations. -/
 
 /-- One request, whose answer is discarded. -/
 def phase : FreeM ops Unit := toss.bind fun _ => pure ()
