@@ -12,14 +12,14 @@ import PolyFun.PFunctor.Derivative.Universal
 /-!
 # Counts, partial derivatives and the universal property through ordinary imports
 
-The bodies of `PFunctor.count`, `PFunctor.partialDerivative`, `PFunctor.partialDerivativeSort`,
-`PFunctor.degree`, `PFunctor.mvCount`, `PFunctor.Display.embeddingsOfCard`,
-`PFunctor.Lens.factorOf` and `PFunctor.Lens.plugOf` are public, and the first examples evaluate
-them by `rfl`.
+The bodies of `PFunctor.count`, `PFunctor.countWith`, `PFunctor.partialDerivative`,
+`PFunctor.partialDerivativeSort`, `PFunctor.degree`, `PFunctor.mvCount`,
+`PFunctor.Display.embeddingsOfCard`, `PFunctor.Lens.factorOf` and `PFunctor.Lens.plugOf` are public,
+and the first examples evaluate them by `rfl`.
 
 The last examples are the uses of a consumer whose interfaces live in `Type`: the count of the
-derivative, of ordered and unordered marks, of a partial derivative, and the correspondence
-between cartesian lenses out of `Q * y` and cartesian lenses to the derivative.
+derivative, of ordered and unordered marks, with weights too, of a partial derivative, and the
+correspondence between cartesian lenses out of `Q * y` and cartesian lenses to the derivative.
 -/
 
 universe uA uB uA₂ uB₂ uσ
@@ -36,6 +36,10 @@ section Bodies
 variable {P : PFunctor.{uA, uB}} {σ : Type uσ}
 
 example : count P = ∑ᶠ a, Polynomial.X ^ Nat.card (P.B a) :=
+  rfl
+
+example {R : Type*} [Semiring R] (weight : P.A → R) :
+    countWith P weight = ∑ᶠ a, Polynomial.monomial (Nat.card (P.B a)) (weight a) :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) :
@@ -94,6 +98,11 @@ example (k : ℕ) :
     count (Display.subsetsOfCard (P := P) fun _ => k).unmarked =
       Polynomial.hasseDeriv k (count P) :=
   count_unmarked_subsetsOfCard k
+
+example {R : Type} [Semiring R] (weight : P.A → R) (k : ℕ) :
+    countWith (Display.subsetsOfCard (P := P) fun _ => k).unmarked (fun s => weight s.1) =
+      Polynomial.hasseDeriv k (countWith P weight) :=
+  countWith_unmarked_subsetsOfCard weight k
 
 example {σ : Type} (sort : (a : P.A) → P.B a → σ) (i : σ) :
     MvPolynomial.pderiv i (mvCount P sort) =

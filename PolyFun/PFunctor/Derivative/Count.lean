@@ -85,8 +85,9 @@ variable {R : Type*} [Semiring R]
 /-- The weighted count of an interface: the sum over requests `a` of the monomial with coefficient
 `weight a` and exponent the number of answers to `a`. For a finite interface, the coefficient of
 `X ^ n` is the total weight of the requests with `n` answers (`coeff_countWith`). With a probability
-mass on the requests, it is the generating polynomial of the number of answers. Like `count`, it is
-defined for every interface, and is `0` when infinitely many requests have nonzero weight. -/
+mass on the requests, it is the generating polynomial of the number of answers. It is defined for
+every interface: an infinite answer type counts as zero answers, as in `Nat.card`, and the sum is
+`0` when infinitely many requests have nonzero weight. -/
 @[expose] noncomputable def countWith (P : PFunctor.{uA, uB}) (weight : P.A → R) : R[X] :=
   ∑ᶠ a, Polynomial.monomial (Nat.card (P.B a)) (weight a)
 
@@ -116,7 +117,7 @@ theorem coeff_countWith [Fintype P.A] (weight : P.A → R) (n : ℕ) :
     (P.countWith weight).coeff n =
       ∑ a ∈ Finset.univ.filter (fun a => Nat.card (P.B a) = n), weight a := by
   rw [countWith_eq_sum, Polynomial.finsetSum_coeff, Finset.sum_filter]
-  simp only [Polynomial.coeff_monomial, Finsupp.single_apply]
+  simp only [Polynomial.coeff_monomial, Finsupp.single_apply, eq_comm]
 
 /-- Weights multiply and arities add over a second choice, which may depend on the first: each first
 choice contributes its monomial times the weighted count of the second choices it allows. -/
