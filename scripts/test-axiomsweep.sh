@@ -35,12 +35,33 @@ expect_log() {
   fi
 }
 
+# expect_warnings LABEL WARNING...: the log of `expect_status` run LABEL holds exactly these
+# warnings, once each. The fixtures' deliberate `sorry` warnings are checked here rather than
+# printed, so a warning in the output of this script is always a regression.
+expect_warnings() {
+  local log="$FIXTURE_TMP/${1}.log"
+  shift
+  local expected="" actual
+  if (($#)); then
+    expected="$(printf 'warning: %s\n' "$@" | LC_ALL=C sort)"
+  fi
+  actual="$(grep '^warning: ' "$log" | LC_ALL=C sort || true)"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "ERROR: the warnings in $(basename "$log") differ from the expected ones" >&2
+    diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") >&2 || true
+    return 1
+  fi
+}
+
 CLEAN_REPORT="$FIXTURE_TMP/clean.json"
 TAINTED_REPORT="$FIXTURE_TMP/tainted.json"
 TAINTED_REPORT_2="$FIXTURE_TMP/tainted-2.json"
 UNIMPORTED_REPORT="$FIXTURE_TMP/unimported.json"
 
-lake build PolyFunAxiomSweepTestFixtures
+expect_status 0 fixture-build lake build PolyFunAxiomSweepTestFixtures
+expect_warnings fixture-build \
+  'scripts/PolyFunAxiomSweepTestFixtures/Tainted/DirectSorry.lean:14:7: declaration uses `sorry`' \
+  'scripts/PolyFunAxiomSweepTestFixtures/Unimported.lean:14:7: declaration uses `sorry`'
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --out "$CLEAN_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT_2"
@@ -153,7 +174,8 @@ write_root() {
 }
 write_tactic rfl
 write_root ""
-in_stale_package lake build
+expect_status 0 stale-build-fresh in_stale_package lake build
+expect_warnings stale-build-fresh
 expect_status 0 stale-fresh-check sweep_stale --check
 
 # The root's source is unchanged while an import is rebuilt: the tactic it uses now expands to
@@ -164,7 +186,8 @@ expect_status 3 stale-import-check sweep_stale --check --out "$FIXTURE_TMP/stale
 expect_log stale-import-check 'build output of the roots is out of date'
 expect_log stale-import-check -x -- '- Stale'
 expect_log stale-import-check -x '  sorryAx-tainted: 0'
-in_stale_package lake build
+expect_status 0 stale-build-sorry in_stale_package lake build
+expect_warnings stale-build-sorry 'Stale.lean:7:8: declaration uses `sorry`'
 expect_status 1 stale-import-rebuilt-check sweep_stale --check
 expect_log stale-import-rebuilt-check -x '  StaleFixture.viaTactic'
 
@@ -177,7 +200,8 @@ expect_log stale-tainted-check -x '  StaleFixture.viaTactic'
 # A failed build keeps the last successful `.olean` of every module it skips. The root comes to
 # import a module with a `sorry` whose build fails, and its old `.olean` lacks that import, so
 # the stale run counts no taint. Lake names the new import as the module it would build.
-in_stale_package lake build
+expect_status 0 stale-build-restored in_stale_package lake build
+expect_warnings stale-build-restored
 expect_status 0 stale-rebuilt-fresh-check sweep_stale --check
 cat >"$STALE_PKG/Stale/Broken.lean" <<'EOF'
 module
