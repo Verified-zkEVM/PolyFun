@@ -6,7 +6,6 @@ Authors: Devon Tuma
 module
 
 public import Std.WP
-import Batteries.Tactic.Alias
 import PolyFun.Control.Monad.WPInstance
 
 /-!

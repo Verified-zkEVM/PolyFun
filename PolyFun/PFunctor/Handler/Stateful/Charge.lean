@@ -25,17 +25,28 @@ call at `a` stays within `c a` under the target charge `d` (`Stateful.WithinChar
   stateful machine model.
 * A program within budget, run through a certified package from any state, is within the same
   budget (`Stateful.WithinCharge.run`), by `FreeM.IsChargeBound.run_liftM`.
+* A reduction runs a setup program, then the client through a package chosen by the setup result,
+  then a final program that sees the client output and the last state (`Stateful.runReduction`). Its
+  budget is the sum of the three (`Stateful.runReduction_isChargeBoundUnder`). This is the stateful
+  form of `Handler.CostedReduction.run` and its bound `Handler.CostedReduction.run_isChargeBound`.
 
 ## Main definitions
 
 * `PFunctor.Handler.Stateful.WithinCharge`: from every state, each call's program stays within
   its charge.
+* `PFunctor.Handler.Stateful.runReduction`: a client run through a package with a setup and a final
+  stage.
 
 ## Main statements
 
 * `PFunctor.Handler.Stateful.WithinCharge.link`: certificates compose along `link`.
 * `PFunctor.Handler.Stateful.WithinCharge.run`: a program within budget runs through a certified
   package within the same budget.
+* `PFunctor.Handler.Stateful.runReduction_isChargeBoundUnder`: setup, a run through a package that
+  keeps an invariant, and a final stage are within the sum of their budgets, with the budget of the
+  client exchanged for target units.
+* `PFunctor.Handler.Stateful.runReduction_isChargeBound`: the same sum when every state and every
+  answer is allowed.
 * `PFunctor.Handler.WithinCharge.lift`: a stateless certificate holds from every state.
 -/
 
@@ -87,6 +98,56 @@ theorem WithinCharge.run {h : Stateful (FreeM M) S E} {d : M.A → ω} {c : E.A 
     (hh : h.WithinCharge d c) {α : Type u} {x : FreeM E α} {B s : ω}
     (hx : x.IsChargeBound c B s) (σ₀ : S) : (h.run x σ₀).IsChargeBound d B s :=
   hx.run_liftM h hh σ₀
+
+section Reduction
+
+/-- Run a client `x` through a stateful package with a setup and a final stage. The result `k` of
+`setup` selects the package `h k` and its initial state `init k`, and `finish` sees `k`, the client
+output and the last state. -/
+abbrev runReduction {σ : Type*} {α : Type u} {β : Type*} (setup : FreeM M σ)
+    (h : σ → Stateful (FreeM M) S E) (init : σ → S) (finish : σ → α × S → FreeM M β)
+    (x : FreeM E α) : FreeM M β :=
+  FreeM.bind setup fun k => FreeM.bind ((h k).run x (init k)) (finish k)
+
+variable [CanonicallyOrderedAdd ω] {ν : Type*} [AddMonoid ν] [Preorder ν] {σ : Type*} {α : Type u}
+  {β : Type*} {c : E.A → ν} {d : M.A → ω} {B : ν} {A F : ω} {setup : FreeM M σ} {x : FreeM E α}
+  {h : σ → Stateful (FreeM M) S E} {finish : σ → α × S → FreeM M β}
+
+/-- **The budget of a stateful reduction, along an invariant.** The setup establishes the invariant
+`inv k` of the states of the package `h k`. From a state in `inv k`, each call stays within
+its exchanged charge and returns an allowed answer and a state in `inv k`. The final stage stays
+within `F` when the output satisfies `post` and the last state is in `inv k`. All bounds are along
+the allowed answers. -/
+theorem runReduction_isChargeBoundUnder {allowsE : (a : E.A) → E.B a → Prop}
+    {allowsM : (a : M.A) → M.B a → Prop} {inv : σ → S → Prop} {post : α → Prop} (init : σ → S)
+    (exchange : ν →+o ω) (hs : setup.IsChargeBoundUnder d allowsM A)
+    (hinit : FreeM.wpFold (OpSpec.demonicUnder allowsM) setup fun k => inv k (init k))
+    (hh : ∀ k a t, inv k t → ((h k a).run t).IsChargeBoundUnder d allowsM (exchange (c a)))
+    (hinv : ∀ k a t, inv k t → FreeM.wpFold (OpSpec.demonicUnder allowsM) ((h k a).run t)
+      fun r => allowsE a r.1 ∧ inv k r.2)
+    (hx : x.IsChargeBoundUnder c allowsE B)
+    (hpost : FreeM.wpFold (OpSpec.demonicUnder allowsE) x post)
+    (hf : ∀ k r, post r.1 → inv k r.2 → (finish k r).IsChargeBoundUnder d allowsM F) :
+    (runReduction setup h init finish x).IsChargeBoundUnder d allowsM (A + exchange B + F) := by
+  have hcost := hx.map exchange
+  rw [map_zero] at hcost
+  rw [add_assoc]
+  exact hs.bind_of_wpFold hinit fun k hk =>
+    (hcost.run_liftM (h k) (hh k) (hinv k) hk).bind_of_wpFold
+      (FreeM.wpFold_demonicUnder_run_liftM (h k) (hinv k) hpost hk) fun r hr => hf k r hr.1 hr.2
+
+/-- **The budget of a stateful reduction.** If each stage has a budget from every state, the
+reduction is within their sum, with the budget of the client exchanged for target units. -/
+theorem runReduction_isChargeBound (init : σ → S) (exchange : ν →+o ω)
+    (hs : setup.IsChargeBound d A) (hh : ∀ k, (h k).WithinCharge d (exchange ∘ c))
+    (hx : x.IsChargeBound c B) (hf : ∀ k r, (finish k r).IsChargeBound d F) :
+    (runReduction setup h init finish x).IsChargeBound d (A + exchange B + F) := by
+  have hcost := hx.map exchange
+  rw [map_zero] at hcost
+  rw [add_assoc]
+  exact hs.bind fun k => ((hh k).run hcost (init k)).bind (hf k)
+
+end Reduction
 
 end Stateful
 

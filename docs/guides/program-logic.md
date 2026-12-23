@@ -51,6 +51,7 @@ through a stateful handler whose answers depend on its cache, under the expectat
 | `PolyFun/PFunctor/Free/WP/Budget.lean` | Charge bounds for `vcgen`: the budget reading `budgetWPMonad` with `isChargeBound_iff_triple` and the call rule `Spec.lift_budget`; instrumented calls as state updates (`Handler.withCharge_eq_modify`) and the completed-path reading of their triples (`Handler.triple_liftM_id_withCharge_iff`) |
 | `PolyFun/PFunctor/Free/WP/StatefulFrame.lean` | Frame rules for `Handler.Stateful.sum`: `triple_sum_inl_frame` / `triple_sum_inr_frame` (a triple under one summand extends to the sum with a predicate on the other state component conjoined), the transport lemma `wp_run_frame_of_apply_map_eq`, and core `Std.WP.WP.Frames` laws `frames_sum_inl` / `frames_sum_inr` through the operators `frameFst` / `frameSnd` |
 | `PolyFun/PFunctor/Handler/Stateful/Relational.lean` | Relational lifts of two stateful handlers with different state types, up to a bad event of the left state, in any `MAlgRelOrdered m₁ m₂ Prop`. `Handler.Stateful.relWP_run_until_bad` needs the per-query judgment only from related states whose left state is not bad. It takes the obligation after the bad step as the hypothesis `afterBad`. `relWP_run_pure_unit_of_absorbing`, `relWP_pure_unit_run` and `relWP_run_run_of_bad` derive `afterBad` from left absorption in bad states and right mass from every state. `relWP_run` is the plain lift (`bad` false). `relWP_run_until_bad_of_isRollBound` is the budgeted form: its state relation depends on a roll budget, it covers programs within that budget (`FreeM.IsRollBound`), and it needs `afterBad` only for programs within budget. `relWP_run_until_bad` is its case with a budget that admits every request. The coupling reading is in `PolyFun/PFunctor/Handler/Stateful/Relational/Measure.lean` (see [probability](probability.md)) |
+| `PolyFun/PFunctor/Handler/Stateful/Relational/Context.lean` | Relational lifts past a shared part of two programs, in any `MAlgRelOrdered m₁ m₂ Prop`, from the per-query hypothesis of `relWP_run`. `Handler.Stateful.relWP_run_bind_congr` relates `p >>= f₁` and `p >>= f₂` from related continuations, under any postcondition. `relWP_run_plug` relates `ctx.plug r₁` and `ctx.plug r₂` for a one-hole context `ctx` from related holes. The coupling reading is `Handler.Stateful.prEvent_run_bind_le_add_prEvent_bad` in `Stateful/Relational/Measure.lean`, with `prEvent_run_bind_le_add_prEvent_bad_self` for one handler on both sides. Each has a form that bounds the right run, with `right` in its name |
 | `PolyFun/ITree/WP/Basic.lean` | `OpSpec` readings on interaction trees: `ITree.wpTotal` (least fixed point, total correctness; silent divergence reads `⊥`) and `ITree.wpPartial` (greatest fixed point, partial correctness; divergence reads `⊤`), with their one-step equations, induction and coinduction, the sandwich `wpTotal_le_le_wpPartial` (every solution of the equations lies between them), and bounds along `corec` |
 | `PolyFun/ITree/WP/Bind.lean` | Exact `bind` laws for both readings, `map`, loop rules for `ITree.iter` (a partial-correctness invariant rule, a total upper bound, a total variant rule), relabelling along a lens (`wpTotal_mapSpec`), and soundness of `ITree.simulate` for per-operation specs |
 | `PolyFun/ITree/WP/Bisim.lean` | Both readings are invariant under `TauSteps` and weak bisimulation, in a relational form for trees with different return types |
@@ -322,6 +323,23 @@ can leave the precondition of a branch as an unassigned goal. In
 [the context example](../../PolyFunTest/Do/FreeM.lean), `none` runs the program at the hole and
 `some a` returns `a` immediately. The proof uses `FreeM.bind_eq_bind` to present the context's bind
 to the standard bind rule before invoking `vcgen`.
+
+### Opaque programs under the demonic reading
+
+`vcgen` stops at a program whose implementation is unknown. Import `PolyFun.Control.Do.Support` and
+pass `vcgen [MonadAttach.DemonicSpec.ofSupport x]` to continue past the program `x` by its support.
+Select the demonic interpretation separately, with `open scoped PFunctor.FreeM.DemonicWP` for free
+programs or `open scoped MonadAttach.DemonicWP` for any lawful monad with a support.
+
+For `x >>= f`, the rule gives the continuation a value `a` and a hypothesis
+`a ∈ MonadAttach.support x`. The rules `optionT` and `exceptT` split failures from successes and keep
+the error value. The rules `stateT` and `readerT` give a hypothesis about `x.run s` at the current
+state or environment. An opaque program under two or more transformers needs a specification of its
+own.
+
+Apply the rule to its program. It fits every program, so an unapplied rule also takes over the calls
+that `vcgen` would unfold. For that reason none is registered. For a family of programs, pass
+`fun n => ofSupport (x n)`. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean).
 
 ## Normalizing verification conditions
 
