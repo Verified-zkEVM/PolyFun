@@ -8,7 +8,6 @@ module
 
 public import PolyFun.Realizability.Substitute
 public import PolyFun.PFunctor.Handler.CountMat
-import PolyFun.PFunctor.Handler.CostedOn
 
 /-!
 # Substitution with rounds from a demand certificate

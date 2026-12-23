@@ -186,6 +186,22 @@ scoped instance (priority := 1100) instWPMonadExcept {ε : Type v} :
     WPMonad (Except.{v, u} ε) Prop EStack⟨⟩ :=
   toWPMonadDemonic
 
+/- A triple stated on a program of one of these monads looks for `WP` alone, and core's instance for
+the monad comes before the projection from `WPMonad`. -/
+
+/-- The demonic reading of a program in `Id`. -/
+scoped instance (priority := 1100) instWPId {α : Type u} : WP (Id α) α Prop EStack⟨⟩ :=
+  instWPMonadId.toWP α
+
+/-- The demonic reading of an `Option`. -/
+scoped instance (priority := 1100) instWPOption {α : Type u} : WP (Option α) α Prop EStack⟨⟩ :=
+  instWPMonadOption.toWP α
+
+/-- The demonic reading of an `Except ε`. -/
+scoped instance (priority := 1100) instWPExcept {ε : Type v} {α : Type u} :
+    WP (Except ε α) α Prop EStack⟨⟩ :=
+  instWPMonadExcept.toWP α
+
 end DemonicWP
 
 open scoped DemonicWP in

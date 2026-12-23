@@ -8,8 +8,6 @@ module
 
 public import Mathlib.Order.Partition.Finpartition
 public import Mathlib.Combinatorics.Enumerative.Stirling
-import Mathlib.Data.Fin.Tuple.Basic
-import Mathlib.Data.Fintype.EquivFin
 
 /-!
 # Enumerating finite partitions by their number of parts

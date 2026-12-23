@@ -129,7 +129,7 @@ the source and its result proofs.
   - `build` runs the wrapper with `--axioms`.
   - `Lint (environment linters)` builds the production and example libraries
     with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root. It also
-    reports [unused imports](linting.md#commands-and-coverage) without failing.
+    fails on any [unused import](linting.md#commands-and-coverage).
   - `Test` builds `PolyFunTest` with `--wfail --iofail` and runs `lake test`,
     the CLI tests and both consumers.
 

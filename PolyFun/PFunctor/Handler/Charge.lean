@@ -32,10 +32,12 @@ and sum handlers and the bound `handlerCost_comp_le` for composites.
 ## Stateful handlers
 
 For a handler into `StateT σ (FreeM Q)` whose step bound holds from every state, the same transfer
-holds (`FreeM.IsChargeBound.run_liftM`). When the step's target charge depends on the state, a
-potential pays for it: `Path.exists_run_liftM_amortized` bounds the target charge of every
-completed path by the source charge plus the growth of the potential. Every step condition in this
-module is required from every handler state.
+holds (`FreeM.IsChargeBound.run_liftM`). `FreeM.IsChargeBoundUnder.run_liftM` asks for the step
+bound only from the states of an invariant and along allowed answers, and
+`FreeM.wpFold_demonicUnder_run_liftM` carries the invariant to the final state. When the step's
+target charge depends on the state, a potential pays for it: `Path.exists_run_liftM_amortized`
+bounds the target charge of every completed path by the source charge plus the growth of the
+potential. The other step conditions in this module are required from every handler state.
 
 ## Pausing runs
 
@@ -80,6 +82,9 @@ answers it with a fallback instead. On a program within budget neither intervene
   its first stage under the cost of the second.
 * `PFunctor.FreeM.IsChargeBound.run_liftM`: charge bounds transfer through a stateful handler
   implemented by free programs.
+* `PFunctor.FreeM.IsChargeBoundUnder.run_liftM` and `PFunctor.FreeM.wpFold_demonicUnder_run_liftM`:
+  charge bounds and postconditions along allowed answers transfer through a stateful handler that
+  keeps an invariant of its states.
 * `PFunctor.FreeM.Path.exists_run_liftM_amortized`: amortized transfer with a potential on the
   handler state.
 * `PFunctor.FreeM.IsChargeBound.runUntil`: a target budget for a pausing run, paid by a potential.
@@ -382,7 +387,49 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {α : Type uB}
 
 section Stateful
 
+/-- **A demonic postcondition through a stateful handler.** Suppose an invariant of the handler
+states is kept: from a state in `inv`, along the answers `allowsQ`, the implementation of each call
+returns only an answer allowed by `allows` and a state in `inv`. Then a postcondition of `x` along
+`allows` holds of the output of its simulation from a state in `inv`, which ends in `inv`. -/
+theorem wpFold_demonicUnder_run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
+    {allows : (a : P.A) → P.B a → Prop} {allowsQ : (q : Q.A) → Q.B q → Prop} {inv : σ → Prop}
+    (hout : ∀ a t, inv t → wpFold (OpSpec.demonicUnder allowsQ) ((h a).run t)
+      fun r => allows a r.1 ∧ inv r.2)
+    {x : FreeM P α} {post : α → Prop} (hx : wpFold (OpSpec.demonicUnder allows) x post)
+    {t : σ} (ht : inv t) :
+    wpFold (OpSpec.demonicUnder allowsQ) ((x.liftM h).run t) fun r => post r.1 ∧ inv r.2 := by
+  induction x using FreeM.rec generalizing t with
+  | pure a => exact ⟨hx, ht⟩
+  | liftBind a r ih =>
+    change wpFold _ ((h a >>= fun b => (r b).liftM h).run t) _
+    rw [StateT.run_bind, wpFold_bind]
+    exact wpFold_mono (OpSpec.demonicUnder_mono allowsQ) _
+      (fun p hp => ih p.1 (hx p.1 hp.1) hp.2) (hout a t ht)
+
 variable {ω : Type w} [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω] {B s : ω}
+
+/-- **Stateful-handler transfer along an invariant.** Suppose that from each state in `inv`, along
+the answers `allowsQ`, the implementation of each call at `a` stays within `c a` under the target
+charge `d`, and returns only an answer allowed by `allows` and a state in `inv`. Then from a state
+in `inv`, the simulation of a program within budget `B` along `allows` stays within `B` along
+`allowsQ`. -/
+theorem IsChargeBoundUnder.run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
+    {c : P.A → ω} {d : Q.A → ω} {allows : (a : P.A) → P.B a → Prop}
+    {allowsQ : (q : Q.A) → Q.B q → Prop} {inv : σ → Prop}
+    (hstep : ∀ a t, inv t → ((h a).run t).IsChargeBoundUnder d allowsQ (c a))
+    (hout : ∀ a t, inv t → wpFold (OpSpec.demonicUnder allowsQ) ((h a).run t)
+      fun r => allows a r.1 ∧ inv r.2)
+    {x : FreeM P α} (hx : x.IsChargeBoundUnder c allows B s) {t : σ} (ht : inv t) :
+    ((x.liftM h).run t).IsChargeBoundUnder d allowsQ B s := by
+  induction x using FreeM.rec generalizing s t with
+  | pure a => exact hx
+  | liftBind a r ih =>
+    change ((h a >>= fun b => (r b).liftM h).run t).IsChargeBoundUnder d allowsQ B s
+    rw [StateT.run_bind]
+    have hh := (hstep a t ht).add_left s
+    rw [add_zero] at hh
+    exact hh.bind_of_le (hout a t ht) hx.1 fun p hp s' hs' =>
+      (ih p.1 (hx.2 p.1 hp.1) hp.2).mono_spent hs'
 
 /-- **Stateful-handler transfer.** If, from every state, the implementation of each call at `a`
 stays within `c a` under the target charge `d`, then from every state the simulation of a
@@ -390,15 +437,11 @@ program within budget `B` under `c` stays within `B` under `d`. -/
 theorem IsChargeBound.run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
     {c : P.A → ω} {d : Q.A → ω} (hstep : ∀ a σ₁, ((h a).run σ₁).IsChargeBound d (c a))
     {x : FreeM P α} (hx : x.IsChargeBound c B s) (σ₀ : σ) :
-    ((x.liftM h).run σ₀).IsChargeBound d B s := by
-  induction x using FreeM.rec generalizing s σ₀ with
-  | pure a => exact hx
-  | liftBind a r ih =>
-    change ((h a >>= fun b => (r b).liftM h).run σ₀).IsChargeBound d B s
-    rw [StateT.run_bind]
-    have hh := (hstep a σ₀).add_left s
-    rw [add_zero] at hh
-    exact hh.bind_of_le hx.1 fun p s' hs' => (ih p.1 (hx.2 p.1) p.2).mono_spent hs'
+    ((x.liftM h).run σ₀).IsChargeBound d B s :=
+  (isChargeBoundUnder_true_iff _).1 <|
+    ((isChargeBoundUnder_true_iff _).2 hx).run_liftM h (inv := fun _ => True)
+      (fun a t _ => (isChargeBoundUnder_true_iff _).2 (hstep a t))
+      (fun _ _ _ => wpFold_demonicUnder_of_forall _ (fun _ => ⟨trivial, trivial⟩) _) trivial
 
 end Stateful
 

@@ -593,7 +593,8 @@ relates kernel comparison to function factorization for deterministic experiment
   If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then
   `CouplingPost.apply_le_add` gives `μ s ≤ ν t + μ u`. If every related pair with `b ∈ t` has
   `a ∈ s` or `a ∈ u`, then `CouplingPost.apply_right_le_add` gives `ν t ≤ μ s + μ u`. In both
-  bounds the error term `u` is on the left. Consider a predicate `p` on the left that defines a
+  bounds the error term `u` is on the left. For related computations, `RelWP.prEvent_le_add` and
+  `RelWP.prEvent_right_le_add` state the two bounds with `prEvent`. Consider a predicate `p` on the left that defines a
   measurable set. A measure is coupled with a Dirac measure under `p` exactly when it has mass
   one and satisfies `p` almost everywhere (`couplingPost_dirac_right_iff`).
 - **Countable support and the coupling algebra**

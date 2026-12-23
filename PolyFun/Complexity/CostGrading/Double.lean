@@ -13,7 +13,6 @@ public import Mathlib.CategoryTheory.Category.ULift
 public import Mathlib.CategoryTheory.PathCategory.Basic
 public import Mathlib.CategoryTheory.Sigma.Basic
 public import Mathlib.Combinatorics.Quiver.Path.Weight
-import Mathlib.Algebra.Order.Monoid.Unbundled.Basic
 
 /-!
 # The double category of cost gradings
