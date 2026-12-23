@@ -21,7 +21,23 @@ open Lean
 instance {kind : IdKind} : ToJson (Id kind) := ⟨fun id => toJson id.number⟩
 instance {kind : IdKind} : FromJson (Id kind) := ⟨fun json => Id.mk <$> fromJson? json⟩
 
-deriving instance ToJson, FromJson for Date, Vote, Threshold, Denominator, Tally,
+/-- A date is written as `YYYY-MM-DD`. -/
+instance : ToJson Date := ⟨fun date => toJson date.iso⟩
+instance : FromJson Date := ⟨fun json => do
+  let text ← (fromJson? json : Except String String)
+  match Date.ofIso? text with
+  | some date => pure date
+  | none => throw s!"expected a date as YYYY-MM-DD, got '{text}'"⟩
+
+/-- An instant is written as `YYYY-MM-DDTHH:MM:SS`. -/
+instance : ToJson Instant := ⟨fun instant => toJson instant.iso⟩
+instance : FromJson Instant := ⟨fun json => do
+  let text ← (fromJson? json : Except String String)
+  match Instant.ofIso? text with
+  | some instant => pure instant
+  | none => throw s!"expected a time as YYYY-MM-DDTHH:MM:SS, got '{text}'"⟩
+
+deriving instance ToJson, FromJson for Vote, Threshold, Denominator, Tally,
   Rules, Member, Committee, Calendar, WordEdit, WordSecondary, MotionKind, IssueKind, Remedy,
   Ruling, Disposition, BusinessClass, DecisionMethod
 
@@ -35,7 +51,7 @@ inductive WireMotion where
   | previousQuestion (through : QuestionId)
   | table
   | takeFromTable (target : QuestionId)
-  | recess (untilSecond : Nat)
+  | recess (ends : Instant)
   | adjourn
   | withdrawal (target : QuestionId)
   | appeal (ruling : RequestId)
@@ -51,7 +67,7 @@ def WireMotion.toMotion : WireMotion → Motion wordDomain
   | .previousQuestion through => .previousQuestion through
   | .table => .table
   | .takeFromTable target => .takeFromTable target
-  | .recess untilSecond => .recess untilSecond
+  | .recess ends => .recess ends
   | .adjourn => .adjourn
   | .withdrawal target => .withdrawal target
   | .appeal ruling => .appeal ruling
@@ -66,7 +82,7 @@ def WireMotion.ofMotion : Motion wordDomain → WireMotion
   | .previousQuestion through => .previousQuestion through
   | .table => .table
   | .takeFromTable target => .takeFromTable target
-  | .recess untilSecond => .recess untilSecond
+  | .recess ends => .recess ends
   | .adjourn => .adjourn
   | .withdrawal target => .withdrawal target
   | .appeal ruling => .appeal ruling
@@ -102,7 +118,6 @@ inductive WireCommand where
   | closeConsent (actor : MemberId)
   | report (actor : MemberId) (committee : CommitteeId) (question : QuestionId)
   | resumeDue (actor : MemberId) (question : QuestionId)
-  | advanceTime (actor : MemberId) (date : Date) (second : Nat)
   | resumeRecess (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
   | unsupported (name : String)
@@ -133,7 +148,6 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .closeConsent a => .closeConsent a
   | .report a c q => .report a c q
   | .resumeDue a q => .resumeDue a q
-  | .advanceTime a d s => .advanceTime a d s
   | .resumeRecess a => .resumeRecess a
   | .nextMeeting a c n => .nextMeeting a c n
   | .unsupported name => .unsupported name
@@ -163,7 +177,6 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .closeConsent a => .closeConsent a
   | .report a c q => .report a c q
   | .resumeDue a q => .resumeDue a q
-  | .advanceTime a d s => .advanceTime a d s
   | .resumeRecess a => .resumeRecess a
   | .nextMeeting a c n => .nextMeeting a c n
   | .unsupported name => .unsupported name
@@ -173,6 +186,12 @@ theorem WireCommand.roundtrip (command : Command wordDomain) :
 
 instance : ToJson (Command wordDomain) := ⟨fun c => toJson (WireCommand.ofCommand c)⟩
 instance : FromJson (Command wordDomain) := ⟨fun j => WireCommand.toCommand <$> fromJson? j⟩
+
+/-- A timed command, as a journal stores it. -/
+instance : ToJson (Input wordDomain) := ⟨fun input =>
+  Json.mkObj [("time", toJson input.time), ("command", toJson input.command)]⟩
+instance : FromJson (Input wordDomain) := ⟨fun json => do
+  pure ⟨← json.getObjValAs? Instant "time", ← json.getObjValAs? (Command wordDomain) "command"⟩⟩
 
 instance : ToJson (Question wordDomain) := ⟨fun q => Json.mkObj [
   ("id", toJson q.id), ("version", toJson q.version), ("maker", toJson q.maker),
@@ -192,12 +211,12 @@ instance : ToJson (MinuteAction wordDomain) := ⟨fun action => match action wit
       ("question", toJson q), ("disposition", toJson disposition)]
   | .resumed q => Json.mkObj [("kind", "resumed"), ("question", toJson q)]
   | .expired q => Json.mkObj [("kind", "expired"), ("question", toJson q)]
-  | .recessed untilSecond => Json.mkObj [("kind", "recessed"), ("untilSecond", toJson untilSecond)]
+  | .recessed ends => Json.mkObj [("kind", "recessed"), ("ends", toJson ends)]
   | .adjourned => Json.mkObj [("kind", "adjourned")]⟩
 
 instance : ToJson (MinuteEntry wordDomain) := ⟨fun e => Json.mkObj [
-  ("meeting", toJson e.meeting), ("session", toJson e.session), ("date", toJson e.date),
-  ("second", toJson e.second), ("revision", toJson e.revision), ("eventIndex", toJson e.eventIndex),
+  ("meeting", toJson e.meeting), ("session", toJson e.session), ("time", toJson e.time),
+  ("revision", toJson e.revision), ("eventIndex", toJson e.eventIndex),
   ("action", toJson e.action)]⟩
 
 namespace App
@@ -224,6 +243,8 @@ structure Configuration where
   chair : MemberId
   /-- Initial session calendar. -/
   calendar : Calendar
+  /-- The time at which the record begins. No input is earlier. -/
+  epoch : Instant
   /-- Registered committees. -/
   committees : List Committee := []
   /-- Supplied document headers. -/
@@ -238,7 +259,7 @@ def Configuration.directory (config : Configuration) : Directory :=
 def Configuration.start (config : Configuration) :
     Except String (Journal wordDomain config.rules) :=
   match initializeAssembly wordDomain config.rules config.members config.chair
-      config.calendar config.committees with
+      config.calendar config.epoch config.committees with
   | .error error => .error s!"invalid configuration: {error.describe}"
   | .ok initial =>
     match Journal.start config.rules initial with
@@ -248,11 +269,11 @@ def Configuration.start (config : Configuration) :
 /-- The only persisted source of procedural truth; no saved state or event claims are loaded. -/
 structure WireJournal where
   /-- Schema and procedure-semantics revision. -/
-  version : Nat := 1
+  version : Nat := 2
   /-- Initialization and supplied metadata. -/
   config : Configuration
-  /-- Accepted commands, in execution order. -/
-  commands : List (Command wordDomain)
+  /-- Accepted commands with their times, in execution order. -/
+  inputs : List (Input wordDomain)
   deriving DecidableEq, ToJson, FromJson
 
 /-- Decode JSON with a stable, user-visible parse error. -/
@@ -263,18 +284,18 @@ def decodeJson {α : Type} [FromJson α] (text : String) : Except String α := d
 /-- Canonical deterministic JSON, with a final newline. -/
 def encodeJson {α : Type} [ToJson α] (value : α) : String := (toJson value).compress ++ "\n"
 
-/-- Reconstruct all certificates from versioned input, stopping at the exact illegal command. -/
+/-- Reconstruct all certificates from versioned input, stopping at the exact illegal input. -/
 def WireJournal.restore (wire : WireJournal) :
     Except String (Journal wordDomain wire.config.rules) := do
-  if wire.version != 1 then throw s!"unsupported journal version {wire.version}"
+  if wire.version != 2 then throw s!"unsupported journal version {wire.version}"
   let journal ← wire.config.start
-  match journal.replay wire.commands with
-  | .error (index, error) => throw s!"command {index}: {error.describe}"
+  match journal.replay wire.inputs with
+  | .error (index, error) => throw s!"input {index}: {error.describe}"
   | .ok result => pure result
 
 /-- Capture a committed journal for persistence; proofs and computed states stay out of the wire. -/
 def snapshot (config : Configuration) (journal : Journal wordDomain config.rules) : WireJournal :=
-  ⟨1, config, journal.history.commands⟩
+  ⟨2, config, journal.history.inputs⟩
 
 end App
 end Parliament

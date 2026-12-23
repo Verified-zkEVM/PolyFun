@@ -32,6 +32,12 @@ example : ¬(Date.mk 2026 2 29).Valid := by decide
 example : ¬(Date.mk 2026 4 31).Valid := by decide
 example : ¬(Date.mk 2026 0 1).Valid := by decide
 
+example : (Instant.mk ⟨2026, 1, 15⟩ 86399) < ⟨⟨2026, 1, 16⟩, 0⟩ := by decide
+example : (Instant.mk ⟨2026, 1, 31⟩ 0) < ⟨⟨2026, 2, 1⟩, 0⟩ := by decide
+example : (Instant.mk ⟨2026, 1, 15⟩ 60) ≤ ⟨⟨2026, 1, 15⟩, 60⟩ := by decide
+example : ¬(Instant.mk ⟨2026, 1, 15⟩ 86400).Valid := by decide
+example : ¬(Instant.mk ⟨2026, 2, 30⟩ 0).Valid := by decide
+
 example : WordEdit.apply ["a", "b"] ⟨1, 1, ["c"]⟩ = some ["a", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide

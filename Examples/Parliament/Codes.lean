@@ -134,7 +134,8 @@ inductive Impossible where
   | unsupported | invalidConfiguration | invalidState | wrongPhase | noQuestion | wrongTarget
   | noFloor | noFloorRequest | alreadySeconded | invalidAmendment | judgmentRequired
   | staleJudgment | notAppealable | tooLate | duplicate | consentObjected | invalidDate
-  | expired | notDue | unknownCommittee | unknownMember | businessPending | noBusiness
+  | invalidTime | expired | notDue | unknownCommittee | unknownMember | businessPending
+  | noBusiness
   deriving DecidableEq, Repr
 
 /-- The reason in one line. -/
@@ -156,6 +157,7 @@ def Impossible.describe : Impossible → String
   | duplicate => "this is already recorded"
   | consentObjected => "a member objected to unanimous consent"
   | invalidDate => "the date or time is not valid here"
+  | invalidTime => "the time of the input is not valid, or is earlier than the last recorded time"
   | expired => "the question has passed out of the assembly's control"
   | notDue => "the set time has not arrived"
   | unknownCommittee => "no such committee is configured"

@@ -24,31 +24,41 @@ def emptyPoll : Scenario Unit := do
   send (.announce 0)
   check ((← get).events.contains (.decided id false ⟨0, 0⟩)) "empty poll adopted a motion"
 
+/-- The state as an input at the present clock time finds it. -/
+def seen : Scenario (AssemblyState wordDomain) := do
+  let run ← get
+  pure (Procedure.advance rules run.state run.now)
+
 def speechClock : Scenario Unit := do
   start
   let _ ← mainMotion
   floorFor 1
   send (.speak 1)
-  send (.advanceTime 0 calendar.today 599)
-  check ((← get).state.floor.isSome) "speech ended early"
+  clock today 599
+  check ((← seen).floor.isSome) "speech ended early"
   send (.pointOfOrder 2 "interrupt the speaker" .none)
-  send (.advanceTime 0 calendar.today 799)
+  clock today 799
   ruleOn false
   send (.continueAfterRuling 0)
   check ((← get).state.floor.isSome) "interruption charged speaker time"
-  send (.advanceTime 0 calendar.today 800)
-  check ((← get).state.floor.isNone) "speech exceeded ten minutes"
+  clock today 800
+  check ((← seen).floor.isNone) "speech exceeded ten minutes"
+  rejected (.yieldFloor 1) (.breach .floorRequired)
   floorFor 1
   send (.speak 1)
   send (.yieldFloor 1)
   floorFor 1
   rejected (.speak 1) (.breach .speechLimit)
   send (.yieldFloor 1)
-  send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
+  clock ⟨2026, 1, 16⟩
   floorFor 1
   send (.speak 1)
   send (.yieldFloor 1)
   adopt
+  clock today 0
+  rejected (.advanceBusiness 0) (.impossible .invalidTime)
+  clock ⟨2026, 1, 16⟩ 86400
+  rejected (.advanceBusiness 0) (.impossible .invalidTime)
 
 def quorumAtDecision : Scenario Unit := do
   start
@@ -126,9 +136,8 @@ def unfinishedBusiness : Scenario Unit := do
   let amendment ← move (.primary main ⟨2, 1, ["museum"]⟩)
   let _ ← move .adjourn
   adopt
-  send (.nextMeeting 0 {
-    today := ⟨2026, 2, 15⟩, nextRegular := ⟨2026, 3, 15⟩,
-    meeting := 1, session := 1 } true)
+  clock ⟨2026, 2, 15⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true)
   for member in [0, 1, 2, 3, 4] do send (.attendance 0 member true)
   send (.openMeeting 0)
   check ((← get).state.businessClass == .unfinished) "lost unfinished order"
@@ -143,7 +152,7 @@ def duePrecedence : Scenario Unit := do
   let main ← mainMotion
   let _ ← move (.postpone ⟨2026, 1, 16⟩)
   adopt
-  send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
+  clock ⟨2026, 1, 16⟩
   floorFor 1
   rejected (.propose 1 (.main ["another", "motion"])) (.breach .orderOfBusiness)
   send (.yieldFloor 1)
@@ -152,20 +161,21 @@ def duePrecedence : Scenario Unit := do
 
 def recessAcrossMidnight : Scenario Unit := do
   start
-  let _ ← move (.recess 100)
+  let _ ← move (.recess ⟨today, 100⟩)
   adopt
   rejected (.resumeRecess 0) (.impossible .notDue)
-  send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
+  clock ⟨2026, 1, 16⟩
   send (.resumeRecess 0)
 
 def rejectedPrefix : IO Unit := do
   let commands : List (Command wordDomain) :=
     [.attendance 0 1 true, .openMeeting 0, .unsupported "reconsider", .attendance 0 2 true]
-  match replay rules initial commands with
+  let inputs := commands.map (Input.mk epoch)
+  match replay rules initial inputs with
   | .ok _ => throw (IO.userError "unsupported command accepted")
   | .error error =>
     unless error.index == 2 && error.error == .impossible .unsupported &&
-        error.acceptedPrefix == commands.take 2 && error.state.present == [1] do
+        error.acceptedPrefix == inputs.take 2 && error.state.present == [1] do
       throw (IO.userError "replay failed to retain the correct accepted prefix")
     match replay rules initial error.acceptedPrefix with
     | .ok (state, events) =>
@@ -175,13 +185,16 @@ def rejectedPrefix : IO Unit := do
   IO.println "rejectedPrefix: ok"
 
 def configuration : IO Unit := do
-  match initializeAssembly wordDomain rules roster 0 calendar committees with
+  match initializeAssembly wordDomain rules roster 0 calendar epoch committees with
   | .ok state => unless state == initial do throw (IO.userError "wrong initial state")
   | .error _ => throw (IO.userError "valid configuration rejected")
-  for invalid in [initializeAssembly wordDomain { rules with quorum := 0 } roster 0 calendar,
-      initializeAssembly wordDomain rules (roster ++ roster) 0 calendar,
-      initializeAssembly wordDomain rules roster 0 { calendar with today := ⟨2026, 2, 30⟩ },
-      initializeAssembly wordDomain rules roster 0 calendar
+  for invalid in [initializeAssembly wordDomain { rules with quorum := 0 } roster 0 calendar epoch,
+      initializeAssembly wordDomain rules (roster ++ roster) 0 calendar epoch,
+      initializeAssembly wordDomain rules roster 0 calendar ⟨⟨2026, 2, 30⟩, 0⟩,
+      initializeAssembly wordDomain rules roster 0 calendar ⟨today, 86400⟩,
+      initializeAssembly wordDomain rules roster 0
+        { calendar with nextRegular := ⟨2026, 13, 1⟩ } epoch,
+      initializeAssembly wordDomain rules roster 0 calendar epoch
         [⟨7, "Finance Committee"⟩, ⟨7, "Audit Committee"⟩]] do
     match invalid with
     | .error .invalidConfiguration => pure ()
@@ -190,18 +203,18 @@ def configuration : IO Unit := do
 
 -- This interpreter consumes raw commands through PolyFun's actual IFreeM monadic fold.
 def scriptedInput (s : AssemblyState wordDomain) :
-    StateT (List (Command wordDomain)) (Except String) (EnabledInput rules s) := do
-  let commands ← get
-  let command :: rest := commands | throw "script exhausted"
+    StateT (List (Input wordDomain)) (Except String) (EnabledInput rules s) := do
+  let inputs ← get
+  let input :: rest := inputs | throw "script exhausted"
   set rest
-  match checkInput rules s command with
+  match checkInput rules s input with
   | .error error => throw s!"script rejected: {repr error}"
   | .ok input => pure input
 
 def polyfunReplay : IO Unit := do
   let .ok (_, run) := amendment.run {} | throw (IO.userError "setup failed")
-  let script := boundedScript rules run.commands.length initial
-  match (script.interpret scriptedInput).run run.commands with
+  let script := boundedScript rules run.inputs.length initial
+  match (script.interpret scriptedInput).run run.inputs with
   | .error error => throw (IO.userError error)
   | .ok (result, remaining) =>
     unless result.1 == run.state && remaining.isEmpty do
@@ -214,9 +227,9 @@ def openHandler : IO Unit := do
     floorFor 1
     send (.propose 1 (.main ["plant", "trees"]))
   let .ok (_, run) := setup.run {} | throw (IO.userError "setup failed")
-  let allowed := answerInput rules run.state
+  let allowed := answerInput rules run.state run.now
     (m := Id) ⟨fun _ => pure ⟨⟨true, "human accepts"⟩⟩⟩
-  let denied := answerInput rules run.state
+  let denied := answerInput rules run.state run.now
     (m := Id) ⟨fun _ => pure ⟨⟨false, "human rejects"⟩⟩⟩
   match allowed, denied with
   | .ok yes, .ok no =>
@@ -226,31 +239,31 @@ def openHandler : IO Unit := do
   | _, _ => throw (IO.userError "valid external reply rejected")
   IO.println "openHandler: ok"
 
-/-- info: empty poll: 17 accepted commands; replay agrees -/
+/-- info: empty poll: 17 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "empty poll" emptyPoll
-/-- info: speech clock and interruption: 41 accepted commands; replay agrees -/
+/-- info: speech clock and interruption: 37 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "speech clock and interruption" speechClock
-/-- info: quorum at decision: 32 accepted commands; replay agrees -/
+/-- info: quorum at decision: 32 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "quorum at decision" quorumAtDecision
-/-- info: scoped closure: 46 accepted commands; replay agrees -/
+/-- info: scoped closure: 46 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "scoped closure" scopedClosure
-/-- info: failed closure: 29 accepted commands; replay agrees -/
+/-- info: failed closure: 29 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "failed closure" failedClosure
-/-- info: appeal continuation: 39 accepted commands; replay agrees -/
+/-- info: appeal continuation: 39 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal continuation" appealContinuation
-/-- info: unfinished business: 50 accepted commands; replay agrees -/
+/-- info: unfinished business: 50 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "unfinished business" unfinishedBusiness
-/-- info: due business precedence: 35 accepted commands; replay agrees -/
+/-- info: due business precedence: 34 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "due business precedence" duePrecedence
-/-- info: recess across midnight: 20 accepted commands; replay agrees -/
+/-- info: recess across midnight: 19 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "recess across midnight" recessAcrossMidnight
 /-- info: polyfunReplay: ok -/

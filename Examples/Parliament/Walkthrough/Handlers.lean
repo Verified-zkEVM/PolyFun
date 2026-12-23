@@ -23,14 +23,15 @@ namespace Parliament.Walkthrough
 
 open PFunctor PFunctor.DynSystem Parliament.App
 
-/-- Stable labels for the five kinds of application interaction. -/
+/-- Stable labels for the six kinds of application interaction. -/
 inductive EffectTag where
-  | read | judge | tell | persist | publish
+  | read | clock | judge | tell | persist | publish
   deriving DecidableEq, Repr
 
 /-- Discard effect payloads while retaining their observable kind. -/
 def effectTag {config : Configuration} : Effect config → EffectTag
   | .read _ => .read
+  | .clock => .clock
   | .judge _ => .judge
   | .tell _ => .tell
   | .persist _ => .persist

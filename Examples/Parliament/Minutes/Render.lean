@@ -46,8 +46,8 @@ def escapeMarkdown (text : String) : String :=
     else if "\\`*_{}[]()<>&#!|~+-.$".contains char then ['\\', char]
     else [char])
 
-/-- Render dates without consulting the ambient clock. -/
-def dateText (date : Date) : String := s!"{date.year}-{date.month}-{date.day}"
+/-- A date and a time of day as a document prints them. -/
+def instantText (instant : Instant) : String := s!"{instant.date.iso} {instant.clock}"
 
 /-- Describe a bounded edit using its word coordinates and replacement wording. -/
 def editText (edit : WordEdit) : String :=
@@ -63,11 +63,11 @@ def motionText (names : Directory) : Motion wordDomain → String
   | .secondary target (.narrow offset count) =>
     s!"Narrow the deletion in amendment {target}: offset {offset}, {count} words"
   | .refer committee => s!"Refer to the {names.committeeName committee}"
-  | .postpone date => s!"Postpone to {dateText date}"
+  | .postpone date => s!"Postpone to {date.iso}"
   | .previousQuestion through => s!"Close debate through question {through}"
   | .table => "Lay the pending business on the table"
   | .takeFromTable target => s!"Take question {target} from the table"
-  | .recess untilSecond => s!"Recess until clock second {untilSecond}"
+  | .recess ends => s!"Recess until {instantText ends}"
   | .adjourn => "Adjourn"
   | .withdrawal target => s!"Request permission to withdraw question {target}"
   | .appeal request => s!"Appeal ruling {request}"
@@ -99,7 +99,7 @@ def phaseText : Phase → String
 /-- Describe why a whole question series was suspended. -/
 def dispositionText (names : Directory) : Disposition → String
   | .tabled => "laid on the table"
-  | .postponed date => s!"postponed to {dateText date}"
+  | .postponed date => s!"postponed to {date.iso}"
   | .referred committee => s!"referred to the {names.committeeName committee}"
 
 /-- A deterministic textual description of each action; consent and missing seconds stay
@@ -125,14 +125,14 @@ def actionText (names : Directory) : MinuteAction wordDomain → String
     s!"Business suspended ({dispositionText names disposition}). {questionText names q}"
   | .resumed q => s!"Business resumed. {questionText names q}"
   | .expired q => s!"Suspended business expired. {questionText names q}"
-  | .recessed untilSecond => s!"Recess until clock second {untilSecond}."
+  | .recessed ends => s!"Recess until {instantText ends}."
   | .adjourned => "Meeting adjourned."
 
 /-- Render a typed block; user-supplied text cannot create Markdown structure. -/
 def renderBlock (names : Directory) : Block → String
   | .action entry =>
-    s!"- Meeting {entry.meeting}, session {entry.session}, {dateText entry.date}, " ++
-      s!"second {entry.second} [revision {entry.revision}, event {entry.eventIndex}]: " ++
+    s!"- Meeting {entry.meeting}, session {entry.session}, {instantText entry.time} " ++
+      s!"[revision {entry.revision}, event {entry.eventIndex}]: " ++
       escapeMarkdown (actionText names entry.action) ++ "\n"
   | .unresolved question =>
     "- Unresolved: " ++ escapeMarkdown (questionText names question) ++ "\n"
@@ -158,7 +158,7 @@ def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal word
 def renderJson {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
     String :=
   encodeJson (Json.mkObj [
-    ("version", toJson (1 : Nat)), ("status", "draft-unapproved"), ("metadata", toJson metadata),
+    ("version", toJson (2 : Nat)), ("status", "draft-unapproved"), ("metadata", toJson metadata),
     ("members", toJson journal.state.members), ("committees", toJson journal.state.committees),
     ("sourceRevision", toJson journal.state.revision),
     ("currentMeeting", toJson journal.state.calendar.meeting),
@@ -194,20 +194,20 @@ theorem artifacts_fields {rules : Rules} (metadata : Metadata) (journal : Journa
     output.markdown = (artifacts metadata journal).markdown ∧
       output.json = (artifacts metadata journal).json := output.faithful
 
-/-- Replaying identical source commands gives byte-for-byte identical requested output strings. -/
+/-- Replaying identical source inputs gives byte-for-byte identical requested output strings. -/
 theorem artifacts_reconstruction {rules : Rules} (metadata : Metadata)
     (first second : Journal wordDomain rules) (initial : first.initial = second.initial)
-    (commands : first.history.commands = second.history.commands) :
+    (inputs : first.history.inputs = second.history.inputs) :
     renderMarkdown metadata first = renderMarkdown metadata second ∧
       renderJson metadata first = renderJson metadata second := by
   rcases first with ⟨initial₁, valid₁, state₁, history₁⟩
   rcases second with ⟨initial₂, valid₂, state₂, history₂⟩
-  dsimp at initial commands ⊢
+  dsimp at initial inputs ⊢
   subst initial₂
   have states : state₁ = state₂ :=
-    (replay_deterministic history₁.replays (by rw [commands]; exact history₂.replays)).1
+    (replay_deterministic history₁.replays (by rw [inputs]; exact history₂.replays)).1
   subst state₂
-  have entries := History.entries_determined history₁ history₂ commands
+  have entries := History.entries_determined history₁ history₂ inputs
   constructor
   · simp only [renderMarkdown, entries, unresolved]
   · simp only [renderJson, lower_preserves_actions, entries, unresolved]

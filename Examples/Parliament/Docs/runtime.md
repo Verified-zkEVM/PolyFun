@@ -43,7 +43,7 @@ all RONR minutes rules.
 
 `DraftMinutes journal meeting` contains exactly the entries for that meeting.
 The executable's export contains the chronological entries for the complete journal,
-each labeled with meeting/session, date, clock reading, revision, and event index.
+each labeled with meeting/session, date, time of day, revision, and event index.
 This retains earlier meetings when the assembly continues. Current unresolved
 questions are listed separately; the display does not invent their eventual outcome.
 Metadata is explicitly supplied and has no claim of independent authenticity.
@@ -64,8 +64,10 @@ covered by execution tests.
 
 ## Application protocol and storage
 
-The machine explicitly represents ready, judging, awaiting persistence, publishing,
-notification, and final-return phases. A candidate successor is held as an
+The machine explicitly represents ready, reading the clock, judging, awaiting
+persistence, publishing, notification, and final-return phases. Every command, and
+every reply to a judgment request, becomes an input only after the clock effect gives
+its time. A clock that fails stops the application, and the command is not recorded. A candidate successor is held as an
 `EnabledInput`; the committed journal stays unchanged until the persistence response
 succeeds. `prepare_preserves_committed`, `failed_persistence_preserves`, and
 `successful_persistence_legal`/`successful_persistence_extends` expose this contract.
@@ -75,7 +77,8 @@ A publication effect must carry an `Artifacts` certificate for its journal.
 
 The directory contains:
 
-- `journal.json`: format/semantics version 1, initial configuration, and accepted commands.
+- `journal.json`: format/semantics version 2, initial configuration, and accepted inputs.
+  Each input is a time and a command.
 - `meeting.lock`: the separate inode locked for the entire single-writer session.
 - `journal.json.pending`: staged journal replacement, ignored during recovery.
 - `exports/rev-N/minutes.json` and `minutes.md`: an immutable pair for revision N.
@@ -109,6 +112,15 @@ without opening a live meeting; `verify` checks both files without changing them
 All loaders reject unknown journal versions and report the first illegal command's
 zero-based index. They rebuild states and certificates instead of loading purported
 proofs, event histories, or saved states.
+
+The configuration gives `epoch`, the time at which the record begins. No input is
+earlier. Dates are written `YYYY-MM-DD` and times `YYYY-MM-DDTHH:MM:SS`.
+
+Each input takes the local time of the machine's clock. The line `time
+2026-01-15T19:00` sets the time by hand, for entering a meeting from notes or for a
+reproducible script. Every later input in that run takes the set time, until another
+`time` line changes it or `time now` returns to the machine's clock. A set time that is
+earlier than the last recorded time draws a warning, and the next command is rejected.
 
 The configuration gives each member a number, a name and two rights, and gives each
 committee a number and a name:

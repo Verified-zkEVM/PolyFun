@@ -30,6 +30,10 @@ structure Memory where
   actions : List Action := []
   /-- External ruling replies; exhaustion cancels the judgment prompt. -/
   rulings : List Ruling := []
+  /-- Clock readings remaining. When none remain the clock reads the configured start time. -/
+  times : List Instant := []
+  /-- Make every clock reading fail. -/
+  failClock : Bool := false
   /-- Last stored journal bytes represented as a UTF-8 string. -/
   journal : Option String := none
   /-- Immutable published payloads. -/
@@ -58,6 +62,12 @@ def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (E
         match memory.actions with
         | [] => pure (Except.ok .quit)
         | action :: rest => set { memory with actions := rest }; pure (Except.ok action)
+    | .clock => do
+        let memory ← get
+        if memory.failClock then return Except.error "injected clock failure"
+        match memory.times with
+        | [] => pure (Except.ok config.epoch)
+        | time :: rest => set { memory with times := rest }; pure (Except.ok time)
     | .judge _ => do
         let memory ← get
         match memory.rulings with

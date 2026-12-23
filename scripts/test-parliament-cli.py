@@ -2,6 +2,7 @@
 """Black-box executable tests using isolated real filesystem directories."""
 from pathlib import Path
 import copy
+import datetime
 import json
 import os
 import selectors
@@ -97,20 +98,26 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     finally:
         for process in competitors:
             stop_process(process)
-    assert journal(raced)['commands'] == []
+    assert journal(raced)['inputs'] == []
     meeting = root / 'meeting'
     text = (ROOT / 'Examples/Parliament/Fixtures/meeting.input').read_text()
     result = run('new', '--config', config_path, '--dir', meeting, text=text)
     assert 'Ruling (allow, deny, cancel)' in result.stdout
     saved = journal(meeting)
-    assert len(saved['commands']) == 18
+    assert len(saved['inputs']) == 18
+    # Each input carries the time that the operator's `time` lines set.
+    assert saved['inputs'][0]['time'] == '2026-01-15T19:00:00'
+    assert saved['inputs'][-1]['time'] == '2026-01-15T19:12:00'
+    assert 'Inputs take the time 2026-01-15T19:04:00' in result.stdout
     first_export = exported(meeting, 18)
     minutes = json.loads((first_export / 'minutes.json').read_text())
     assert minutes['status'] == 'draft-unapproved' and minutes['adjourned'] is False
     decisions = [e['action'] for e in minutes['entries'] if e['action']['kind'] == 'decided']
     assert len(decisions) == 1 and decisions[0]['adopted'] is True
     assert decisions[0]['question']['motion']['main']['text'] == ['fund', 'the', 'library']
+    assert [e['time'] for e in minutes['entries']][-1] == '2026-01-15T19:12:00'
     md = (first_export / 'minutes.md').read_text()
+    assert '2026-01-15 19:12 [revision 18, event 0]' in md
     assert 'α \\& β' in md and '\\*review\\*\\n\\# literal' in md
     run('verify', meeting / 'journal.json', first_export)
     recreated = root / 'recreated'
@@ -147,11 +154,11 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert (meeting / 'journal.json').read_bytes() == before
 
     # Guided terminal actions (including structured motions) follow the same machine.
-    guided = '\n'.join(['requestFloor', '1', 'recognize', '0', '1',
+    guided = '\n'.join(['time 2026-01-15T19:30', 'requestFloor', '1', 'recognize', '0', '1',
                         'propose', '1', 'adjourn', 'second', '2', 'stateQuestion', '0',
                         'seekConsent', '0', 'closeConsent', '0', 'quit']) + '\n'
     run('resume', meeting, text=guided)
-    assert len(journal(meeting)['commands']) == 25
+    assert len(journal(meeting)['inputs']) == 25
     closed = exported(meeting, 25)
     closed_data = json.loads((closed / 'minutes.json').read_text())
     assert closed_data['adjourned'] is True
@@ -160,11 +167,17 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
 
     # A second meeting keeps prior minutes and records new meeting identifiers.
     next_calendar = copy.deepcopy(config['calendar'])
-    next_calendar.update(today={'year': 2026, 'month': 2, 'day': 15},
-                         nextRegular={'year': 2026, 'month': 3, 'day': 15}, meeting=1, session=1)
-    restart = command('nextMeeting', actor=0, calendar=next_calendar, newSession=True) + '\n'
+    next_calendar.update(nextRegular='2026-03-15', meeting=1, session=1)
+    # The clock gives the date of the new meeting. An earlier time is refused first.
+    restart = 'time 2026-01-15T19:29\n' + command('openMeeting', actor=0) + '\n'
+    restart += 'time 2026-02-15T19:00\n'
+    restart += command('nextMeeting', actor=0, calendar=next_calendar, newSession=True) + '\n'
     restart += command('openMeeting', actor=0) + '\nquit\n'
-    run('resume', meeting, text=restart)
+    result = run('resume', meeting, text=restart)
+    assert 'This is earlier than the last recorded time, 2026-01-15T19:30:00.' in result.stdout
+    assert ('Rejected: not possible: the time of the input is not valid, or is earlier than '
+            'the last recorded time') in result.stdout
+    assert [i['time'] for i in journal(meeting)['inputs']][-2:] == ['2026-02-15T19:00:00'] * 2
     later = exported(meeting, 27)
     assert {e['meeting'] for e in json.loads((later / 'minutes.json').read_text())['entries']} == {0, 1}
     run('verify', meeting / 'journal.json', later)
@@ -186,9 +199,15 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert 'unsupported journal version' in run('replay', invalid_wire, '--out', root/'bad',
                                                success=False).stderr
     illegal = journal(meeting)
-    illegal['commands'].append({'unsupported': {'name': 'reconsider'}})
+    illegal['inputs'].append({'time': '2026-02-15T19:05:00',
+                              'command': {'unsupported': {'name': 'reconsider'}}})
     invalid_wire.write_text(json.dumps(illegal))
-    assert 'command 27' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
+    assert 'input 27' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
+    # A journal whose times run backwards does not replay.
+    backwards = journal(meeting)
+    backwards['inputs'][3]['time'] = '2026-01-15T18:59:59'
+    invalid_wire.write_text(json.dumps(backwards))
+    assert 'input 3' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
     invalid_wire.write_text('{bad')
     run('replay', invalid_wire, '--out', root/'bad', success=False)
     assert not (root/'bad').exists()
@@ -216,10 +235,18 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     cancelled = root / 'cancelled'
     prefix = text.split('judge\n')[0]
     run('new', '--config', config_path, '--dir', cancelled, text=prefix+'judge\ncancel\n')
-    assert len(journal(cancelled)['commands']) == 11
-    assert not any('answerJudgment' in c for c in journal(cancelled)['commands'])
+    assert len(journal(cancelled)['inputs']) == 11
+    assert not any('answerJudgment' in i['command'] for i in journal(cancelled)['inputs'])
     run('resume', cancelled, text='judge\n')
-    assert len(journal(cancelled)['commands']) == 11
+    assert len(journal(cancelled)['inputs']) == 11
+
+    # Without a `time` line an input takes the time of this machine's clock.
+    clocked = root / 'clocked'
+    started = datetime.datetime.now().replace(microsecond=0)
+    run('new', '--config', config_path, '--dir', clocked,
+        text=command('attendance', actor=0, member=1, present=True) + '\nquit\n')
+    stamp = datetime.datetime.fromisoformat(journal(clocked)['inputs'][0]['time'])
+    assert started <= stamp <= datetime.datetime.now()
 
     # A lock covers the live writer even though the journal itself is replaced by rename.
     live = subprocess.Popen([str(EXE), 'resume', str(meeting)], stdin=subprocess.PIPE,

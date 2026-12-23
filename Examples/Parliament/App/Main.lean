@@ -22,7 +22,8 @@ def exampleConfiguration : Configuration := {
   members := [⟨0, "Ada Lindqvist", true, true⟩, ⟨1, "Ben Okoro", true, true⟩,
     ⟨2, "Cleo Marsh", true, true⟩, ⟨3, "Dev Anand", true, true⟩],
   chair := 0,
-  calendar := { today := ⟨2026, 1, 15⟩, nextRegular := ⟨2026, 2, 15⟩ },
+  calendar := { nextRegular := ⟨2026, 2, 15⟩ },
+  epoch := ⟨⟨2026, 1, 15⟩, 19 * 3600⟩,
   committees := [⟨7, "Finance Committee"⟩],
   metadata := { organization := "Example Assembly", title := "Regular meeting" } }
 
@@ -71,7 +72,7 @@ def cli (args : List String) : IO UInt32 := do
     IO.FS.createDirAll directory
     withWriter directory do
       publishArtifacts directory journal (artifacts wire.config.metadata journal)
-      Terminal.print s!"Replayed {wire.commands.length} commands; \
+      Terminal.print s!"Replayed {wire.inputs.length} inputs; \
         exported revision {journal.state.revision}.\n"
       pure 0
   | ["verify", journalPath, directory] =>

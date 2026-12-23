@@ -64,10 +64,11 @@ def publishArtifacts {rules : Rules} {metadata : Metadata} (directory : FilePath
 
 /-- Execute the polynomial operations through real Lean IO. -/
 @[simps -isSimp]
-def ioHandler (config : Configuration) (directory : FilePath) :
+def ioHandler (config : Configuration) (directory : FilePath) (clock : Terminal.Clock) :
     PFunctor.Handler IO (Effects config) where
   toFun effect := match effect with
-    | .read state => attempt (Terminal.readAction state)
+    | .read state => attempt (Terminal.readAction clock state)
+    | .clock => attempt (Terminal.now clock)
     | .judge request => attempt (Terminal.judgment config.directory request)
     | .tell text => attempt (Terminal.print (text ++ "\n"))
     | .persist journal => attempt (persistJournal directory (snapshot config journal))
@@ -95,7 +96,8 @@ def restoreJournal (wire : WireJournal) : IO (Journal wordDomain wire.config.rul
 /-- Run the real application through the reusable resumable IO driver. -/
 def runTerminal (config : Configuration) (directory : FilePath)
     (journal : Journal wordDomain config.rules) : IO UInt32 := do
-  let result ← (application config).runIO (ioHandler config directory) (.ready journal)
+  let clock ← IO.mkRef none
+  let result ← (application config).runIO (ioHandler config directory clock) (.ready journal)
   return result.code
 
 end Parliament.App

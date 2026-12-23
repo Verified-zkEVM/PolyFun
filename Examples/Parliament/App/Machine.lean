@@ -22,11 +22,13 @@ inductive Action where
   | export
   | status
   | quit
+  | note (message : String)
   | invalid (message : String)
 
 /-- Typed application effects, interpreted by a real or simulated backend. -/
 inductive Effect (config : Configuration) where
   | read (state : AssemblyState wordDomain)
+  | clock
   | judge (request : JudgmentRequest wordDomain)
   | tell (message : String)
   | persist (journal : Journal wordDomain config.rules)
@@ -36,6 +38,7 @@ inductive Effect (config : Configuration) where
 /-- Backend failures are explicit responses, never a successful publication certificate. -/
 def Effect.Response {config : Configuration} : Effect config → Type
   | .read _ => Except String Action
+  | .clock => Except String Instant
   | .judge request => Except String (Option (JudgmentReply request))
   | .tell _ | .persist _ | .publish .. => Except String Unit
 
@@ -54,6 +57,7 @@ structure Exit (config : Configuration) where
 /-- Operational phases; a validated successor is uncommitted until persistence succeeds. -/
 inductive State (config : Configuration) where
   | ready (journal : Journal wordDomain config.rules)
+  | stamp (journal : Journal wordDomain config.rules) (command : Command wordDomain)
   | persist (journal : Journal wordDomain config.rules)
       (input : EnabledInput config.rules journal.state)
   | judge (journal : Journal wordDomain config.rules) (request : JudgmentRequest wordDomain)
@@ -64,26 +68,26 @@ inductive State (config : Configuration) where
 
 /-- Read the last acknowledged meeting state, excluding any candidate awaiting persistence. -/
 def State.committed {config : Configuration} : State config → Journal wordDomain config.rules
-  | .ready journal | .persist journal _ | .judge journal _ |
+  | .ready journal | .stamp journal _ | .persist journal _ | .judge journal _ |
     .publish journal _ | .notice journal .. => journal
   | .done result => result.journal
 
-/-- The notice for a rejected command: the rejection, then the names of any further rules of
-order the command breaches in this state. -/
+/-- The notice for a rejected input: the rejection, then the names of any further rules of
+order the input breaches in this state. -/
 def rejectionNotice (rules : Rules) (state : AssemblyState wordDomain)
-    (command : Command wordDomain) (rejection : Rejection) : String :=
-  let others := (breaches rules state command).filter fun code => rejection != .breach code
+    (input : Input wordDomain) (rejection : Rejection) : String :=
+  let others := (breaches rules state input).filter fun code => rejection != .breach code
   let also := if others.isEmpty then "" else
     "; also breached: " ++ ", ".intercalate (others.map (·.name))
   s!"Rejected: {rejection.describe}{also}"
 
 /-- Pure validation prepares persistence; rejection retains the current certified journal. -/
 def prepare {config : Configuration} (journal : Journal wordDomain config.rules)
-    (command : Command wordDomain) : State config :=
-  match checkInput config.rules journal.state command with
+    (input : Input wordDomain) : State config :=
+  match checkInput config.rules journal.state input with
   | .error rejection =>
-    .notice journal (rejectionNotice config.rules journal.state command rejection)
-  | .ok input => .persist journal input
+    .notice journal (rejectionNotice config.rules journal.state input rejection)
+  | .ok enabled => .persist journal enabled
 
 /-- Only a successful persistence response installs the polynomial system's successor. -/
 def finishPersist {config : Configuration} (journal : Journal wordDomain config.rules)
@@ -98,7 +102,7 @@ def finishPersist {config : Configuration} (journal : Journal wordDomain config.
 /-- Process one operator action without performing IO inside the procedural state machine. -/
 def handleAction {config : Configuration} (journal : Journal wordDomain config.rules) :
     Action → State config
-  | .command command => prepare journal command
+  | .command command => .stamp journal command
   | .judge => match journal.state.judgment with
     | some request => .judge journal request
     | none => .notice journal "No judgment is outstanding."
@@ -108,6 +112,7 @@ def handleAction {config : Configuration} (journal : Journal wordDomain config.r
       s!"Meeting {journal.state.calendar.meeting}, revision {journal.state.revision}; \
         phase {phaseText journal.state.phase}; {journal.state.pending.length} pending questions; \
         {journal.state.suspended.length} suspended bundles."
+  | .note message => .notice journal message
   | .invalid message => .notice journal ("Input error: " ++ message)
 
 /-- A single observable application interaction or a final return. -/
@@ -118,10 +123,13 @@ def machineStep (config : Configuration) (state : State config) :
   | .ready journal => .inr ⟨.read journal.state, fun response => match response with
       | .ok action => handleAction journal action
       | .error error => .notice journal ("Input failed: " ++ error) (some 1)⟩
+  | .stamp journal command => .inr ⟨.clock, fun response => match response with
+      | .ok now => prepare journal ⟨now, command⟩
+      | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
   | .persist journal input =>
     .inr ⟨.persist (journal.accept input), finishPersist journal input⟩
   | .judge journal request => .inr ⟨.judge request, fun response => match response with
-      | .ok (some reply) => prepare journal (reply.command journal.state.chair)
+      | .ok (some reply) => .stamp journal (reply.command journal.state.chair)
       | .ok none => .ready journal
       | .error error => .notice journal ("Judgment input failed: " ++ error) (some 1)⟩
   | .publish journal exitAfter =>
@@ -144,8 +152,8 @@ def application (config : Configuration) :
   PFunctor.DynSystem.DynComputation.ofStep (machineStep config) .ready
 
 theorem prepare_preserves_committed {config : Configuration}
-    (journal : Journal wordDomain config.rules) (command : Command wordDomain) :
-    (prepare journal command).committed = journal := by
+    (journal : Journal wordDomain config.rules) (input : Input wordDomain) :
+    (prepare journal input).committed = journal := by
   unfold prepare
   split <;> rfl
 
@@ -155,12 +163,12 @@ theorem failed_persistence_preserves {config : Configuration}
 
 theorem successful_persistence_extends {config : Configuration}
     (journal : Journal wordDomain config.rules) (input : EnabledInput config.rules journal.state) :
-    (finishPersist journal input (.ok ())).committed.history.commands =
-      journal.history.commands ++ [input.command] := rfl
+    (finishPersist journal input (.ok ())).committed.history.inputs =
+      journal.history.inputs ++ [input.input] := rfl
 
 theorem successful_persistence_legal {config : Configuration}
     (journal : Journal wordDomain config.rules) (input : EnabledInput config.rules journal.state) :
-    LegalStep config.rules journal.state input.command
+    LegalStep config.rules journal.state input.input
       (finishPersist journal input (.ok ())).committed.state input.events := input.legal
 
 theorem committed_wellFormed {config : Configuration} (state : State config) :
@@ -177,11 +185,12 @@ theorem handleAction_preserves_committed {config : Configuration}
     (journal : Journal wordDomain config.rules) (action : Action) :
     (handleAction journal action).committed = journal := by
   cases action with
-  | command command => exact prepare_preserves_committed journal command
+  | command command => rfl
   | judge => simp only [handleAction]; cases journal.state.judgment <;> rfl
   | «export» => rfl
   | status => rfl
   | quit => rfl
+  | note message => rfl
   | invalid message => rfl
 
 /-- Every response to every exposed query preserves history or adds exactly one legal step. -/
@@ -200,6 +209,14 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
       change CommitStep journal (handleAction journal action).committed
       rw [handleAction_preserves_committed]
       exact .unchanged
+  | stamp journal command =>
+    intro response
+    cases response with
+    | error error => exact .unchanged
+    | ok now =>
+      change CommitStep journal (prepare journal ⟨now, command⟩).committed
+      rw [prepare_preserves_committed]
+      exact .unchanged
   | persist journal input =>
     intro response
     cases response with
@@ -212,10 +229,7 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
     | ok answer =>
       cases answer with
       | none => exact .unchanged
-      | some reply =>
-        change CommitStep journal (prepare journal (reply.command journal.state.chair)).committed
-        rw [prepare_preserves_committed]
-        exact .unchanged
+      | some reply => exact .unchanged
   | publish journal exitAfter =>
     intro response
     cases response with

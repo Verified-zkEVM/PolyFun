@@ -24,7 +24,7 @@ namespace ParliamentTest.Application
 
 /-- Configuration matching the existing regression scenarios, with text that needs escaping. -/
 def config : Configuration := {
-  rules, members := roster, chair := 0, calendar, committees,
+  rules, members := roster, chair := 0, calendar, epoch, committees,
   metadata := {
     organization := "Assembly α & β", title := "Budget *review*\n# not a heading",
     clerk := some "A. Clerk" } }
@@ -37,15 +37,20 @@ def execute (memory : Memory) (fuel : Nat := 4096) :
     DynComputation.runChunk (application config) (memoryHandler config) fuel (.ready journal)
   pure (computation.run memory)
 
+/-- A backend that gives the application a scenario's commands, each at its recorded time. -/
+def script (run : Run) : Memory :=
+  { actions := run.inputs.map (fun input => Action.command input.command),
+    times := run.inputs.map (·.time) }
+
 /-- Compare actual state-machine execution, replay, minutes, persistence, and wire round trips. -/
 def scenario (name : String) (program : Scenario Unit) : IO Unit := do
   let .ok (_, run) := program.run {} | throw (IO.userError s!"{name}: original scenario failed")
-  let memory : Memory := { actions := run.commands.map Action.command }
+  let memory := script run
   let .ok (.done result, final) := execute memory | throw (IO.userError s!"{name}: runtime paused")
   unless result.code == 0 && result.journal.state == run.state &&
       result.journal.history.events == run.events do
     throw (IO.userError s!"{name}: runtime differs from direct execution")
-  unless final.persistCount == run.commands.length && final.publishCount == 1 do
+  unless final.persistCount == run.inputs.length && final.publishCount == 1 do
     throw (IO.userError s!"{name}: duplicated or omitted effects")
   let wire := snapshot config result.journal
   let .ok decoded := decodeJson (α := WireJournal) (encodeJson wire)
@@ -101,6 +106,21 @@ def failures : IO Unit := do
     | throw (IO.userError "rejection run did not stop")
   unless result.journal.state.revision == 0 && memory.persistCount == 0 do
     throw (IO.userError "rejected input persisted")
+  -- A command with no clock reading is not recorded.
+  let .ok (.done result, memory) := execute {
+    actions := [.command (.attendance 0 1 true)], failClock := true }
+    | throw (IO.userError "clock fault did not stop")
+  unless result.code == 1 && result.journal.state.revision == 0 && memory.persistCount == 0 do
+    throw (IO.userError "a command was recorded without a time")
+  -- An input earlier than the last recorded time is rejected, and the next one is accepted.
+  let .ok (.done result, memory) := execute {
+    actions := [.command (.attendance 0 1 true), .command (.attendance 0 2 true),
+      .command (.attendance 0 3 true), .quit],
+    times := [⟨today, 60⟩, ⟨today, 30⟩, ⟨today, 90⟩] }
+    | throw (IO.userError "clock run did not stop")
+  unless result.journal.state.present == [3, 1] && result.journal.state.now == ⟨today, 90⟩ &&
+      memory.messages.any (fun message => (message.splitOn "earlier than").length > 1) do
+    throw (IO.userError "an input out of time order was recorded")
   IO.println "failures: ok"
 
 /-- Chunk boundaries preserve every residual phase and do not repeat completed writes. -/
@@ -108,7 +128,7 @@ def chunks : IO Unit := do
   let .ok journal := config.start | throw (IO.userError "invalid config")
   let memory : Memory := { actions := [.command (.attendance 0 1 true), .quit] }
   let (first, intermediate) :=
-    ((application config).runChunk (memoryHandler config) 2 (.ready journal)).run memory
+    ((application config).runChunk (memoryHandler config) 3 (.ready journal)).run memory
   let .paused residual := first | throw (IO.userError "expected pending acknowledgement")
   unless intermediate.persistCount == 1 do throw (IO.userError "wrong first chunk")
   let (second, final) :=
@@ -121,7 +141,7 @@ def chunks : IO Unit := do
 /-- Contextual recordability distinguishes a missing second, consent, and amended wording. -/
 def minuteBoundaries : IO Unit := do
   let .ok (_, run) := missingSecond.run {} | throw (IO.userError "setup failed")
-  let .ok journal := ({ config, commands := run.commands } : WireJournal).restore
+  let .ok journal := ({ config, inputs := run.inputs } : WireJournal).restore
     | throw (IO.userError "restore failed")
   unless journal.history.entries.any (fun e => match e.action with
       | .notSeconded _ => true | _ => false) do throw (IO.userError "missing second lost")
@@ -129,7 +149,7 @@ def minuteBoundaries : IO Unit := do
       | .decided _ _ (.counted _) => true | _ => false) do
     throw (IO.userError "missing second fabricated a counted vote")
   let .ok (_, amended) := amendment.run {} | throw (IO.userError "setup failed")
-  let .ok changed := ({ config, commands := amended.commands } : WireJournal).restore
+  let .ok changed := ({ config, inputs := amended.inputs } : WireJournal).restore
     | throw (IO.userError "restore failed")
   unless changed.history.entries.any (fun e => match e.action with
       | .decided q true _ => q.motion == .main ["fund", "the", "school"] && q.version == 1
@@ -145,8 +165,7 @@ def minuteBoundaries : IO Unit := do
 /-- The minutes name the mover and the committee. The JSON minutes carry the directory. -/
 def names : IO Unit := do
   let .ok (_, run) := committeeReport.run {} | throw (IO.userError "names: scenario failed")
-  let memory : Memory := { actions := run.commands.map Action.command }
-  let .ok (.done result, _) := execute memory | throw (IO.userError "names: runtime paused")
+  let .ok (.done result, _) := execute (script run) | throw (IO.userError "names: runtime paused")
   let output := artifacts config.metadata result.journal
   for phrase in ["moved by Ben Okoro", "referred to the Finance Committee"] do
     unless (output.markdown.splitOn phrase).length > 1 do

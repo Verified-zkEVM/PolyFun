@@ -125,7 +125,7 @@ def recognize (s : AssemblyState D) (actor memberId : MemberId) : RuleProgram (R
   ensure (s.requests.contains memberId) .noFloorRequest
   ensure s.proposal.isNone .businessPending
   pure ({ s with
-    floor := some ⟨memberId, s.nowSecond, false⟩,
+    floor := some ⟨memberId, s.now, false⟩,
     requests := s.requests.filter (· != memberId) }, [.recognized memberId])
 
 /-- Begin a speech subject to debate eligibility and the daily speech count. -/
@@ -142,8 +142,8 @@ def speak (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProgram
   ensure (!floor.speaking) .duplicate
   rule .speechLimit (speechCount s q.id actor < speechLimit rules s q actor)
   pure ({ s with
-    floor := some { floor with speaking := true, sinceSecond := s.nowSecond },
-    speeches := ⟨q.id, actor, s.calendar.today⟩ :: s.speeches }, [.spoke q.id actor])
+    floor := some { floor with speaking := true, since := s.now },
+    speeches := ⟨q.id, actor, s.now.date⟩ :: s.speeches }, [.spoke q.id actor])
 
 /-- Release the actor's own floor. -/
 def yieldFloor (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do

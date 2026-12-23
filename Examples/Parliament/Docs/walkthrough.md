@@ -20,10 +20,10 @@ The ordinary `meetingSystem` uses the same source map as its update operation.
 
 [Execution](../Walkthrough/Execution.lean) defines `toPrefix`, translating a
 `MeetingPath` into PolyFun's generic `DynSystem.Prefix`. It retains every direction
-and has exactly as many steps as the command journal. The proved equations are:
+and has exactly as many steps as the journal has inputs. The proved equations are:
 
 - `toPrefix_last`: the same final assembly state.
-- `toPrefix_commands`: the same command sequence, recovered through `commandLabel`.
+- `toPrefix_inputs`: the same sequence of timed commands, recovered through `inputLabel`.
 - `toPrefix_events`: the same events after flattening the labeled receipt batches.
 
 The domain-specific path remains useful for replay and minutes; the generic prefix

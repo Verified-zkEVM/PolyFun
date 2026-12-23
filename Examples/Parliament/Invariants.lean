@@ -28,18 +28,18 @@ theorem Poll.record_replaces (poll : Poll) (member : MemberId) (old new : Vote) 
   simp [Poll.record, List.filter_filter]
 
 theorem LegalStep.uniqueQuestionIds {D : MotionDomain} {rules : Rules}
-    {s next : AssemblyState D} {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : (next.allQuestions.map (·.id)).Nodup :=
+    {s next : AssemblyState D} {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : (next.allQuestions.map (·.id)).Nodup :=
   h.wellFormed.2.2.2.1
 
 theorem LegalStep.uniqueVoters {D : MotionDomain} {rules : Rules}
-    {s next : AssemblyState D} {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) (poll : Poll) (hp : poll ∈ next.poll.toList) :
+    {s next : AssemblyState D} {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) (poll : Poll) (hp : poll ∈ next.poll.toList) :
     (poll.ballots.map (·.member)).Nodup := h.wellFormed.2.2.2.2.2.1 poll hp
 
 theorem LegalStep.validAmendmentTargets {D : MotionDomain} {rules : Rules}
-    {s next : AssemblyState D} {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : AssemblyState.ValidTargets next.pending :=
+    {s next : AssemblyState D} {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : AssemblyState.ValidTargets next.pending :=
   h.wellFormed.2.2.2.2.2.2.2.2.2.2.1
 
 /-- Handler implementation does not affect step safety: it only selects certified directions. -/

@@ -12,7 +12,7 @@ public import Mathlib.Data.List.Basic
 /-!
 # Membership, calendar dates, and exact voting arithmetic
 
-Dates are supplied by the environment. A quarterly interval uses calendar months,
+Dates and times are supplied by the environment. A quarterly interval uses calendar months,
 not a fixed number of days. Abstention is represented separately from a cast vote.
 -/
 
@@ -64,7 +64,70 @@ theorem withinQuarter_month_bound (earlier later : Date)
       later.monthIndex ≤ earlier.monthIndex + 3 := by simpa [withinQuarter] using h
   exact h'.2
 
+/-- Write a number with at least two digits. -/
+def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
+
+/-- The date as `YYYY-MM-DD`. -/
+def iso (date : Date) : String := s!"{date.year}-{twoDigits date.month}-{twoDigits date.day}"
+
+/-- Read a date written as `YYYY-MM-DD`. The result is not checked for validity. -/
+def ofIso? (text : String) : Option Date :=
+  match text.splitOn "-" with
+  | [year, month, day] => do pure ⟨← year.toNat?, ← month.toNat?, ← day.toNat?⟩
+  | _ => none
+
 end Date
+
+/-- A civil date and a time of day. The environment supplies one with every input. -/
+structure Instant where
+  /-- The civil date. -/
+  date : Date
+  /-- Seconds since midnight, fewer than 86400 when valid. -/
+  second : Nat := 0
+  deriving DecidableEq, Repr, Inhabited
+
+namespace Instant
+
+/-- The date is valid and the time of day lies within the day. -/
+def Valid (instant : Instant) : Prop := instant.date.Valid ∧ instant.second < 86400
+
+instance (instant : Instant) : Decidable instant.Valid := inferInstanceAs (Decidable (_ ∧ _))
+
+/-- Order-preserving key on valid instants; differences are not elapsed seconds. -/
+def ordinal (instant : Instant) : Nat := instant.date.ordinal * 86400 + instant.second
+
+instance : LE Instant := ⟨fun a b => a.ordinal ≤ b.ordinal⟩
+instance : LT Instant := ⟨fun a b => a.ordinal < b.ordinal⟩
+instance (a b : Instant) : Decidable (a ≤ b) := inferInstanceAs (Decidable (a.ordinal ≤ b.ordinal))
+instance (a b : Instant) : Decidable (a < b) := inferInstanceAs (Decidable (a.ordinal < b.ordinal))
+
+/-- The time of day as `HH:MM`, or as `HH:MM:SS` when the seconds are not zero. -/
+def clock (instant : Instant) : String :=
+  let minutes := s!"{Date.twoDigits (instant.second / 3600)}:" ++
+    Date.twoDigits (instant.second % 3600 / 60)
+  if instant.second % 60 == 0 then minutes else s!"{minutes}:{Date.twoDigits (instant.second % 60)}"
+
+/-- The instant as `YYYY-MM-DDTHH:MM:SS`. -/
+def iso (instant : Instant) : String :=
+  s!"{instant.date.iso}T{Date.twoDigits (instant.second / 3600)}:" ++
+    s!"{Date.twoDigits (instant.second % 3600 / 60)}:{Date.twoDigits (instant.second % 60)}"
+
+/-- Read an instant written as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`. The date is not
+checked for validity. -/
+def ofIso? (text : String) : Option Instant :=
+  match text.splitOn "T" with
+  | [date, time] => do
+    let date ← Date.ofIso? date
+    let (hour, minute, second) ← match time.splitOn ":" with
+      | [hour, minute] => pure (← hour.toNat?, ← minute.toNat?, 0)
+      | [hour, minute, second] => pure (← hour.toNat?, ← minute.toNat?, ← second.toNat?)
+      | _ => none
+    if hour < 24 && minute < 60 && second < 60 then
+      pure ⟨date, hour * 3600 + minute * 60 + second⟩
+    else none
+  | _ => none
+
+end Instant
 
 /-- An individual choice; abstention contributes to neither side of a tally. -/
 inductive Vote where
@@ -185,10 +248,8 @@ def committeeName (directory : Directory) (id : CommitteeId) : String :=
 
 end Directory
 
-/-- The session calendar is an explicit environment input. -/
+/-- The numbering and schedule of sessions. The clock supplies the date. -/
 structure Calendar where
-  /-- Current civil date supplied by the host clock. -/
-  today : Date
   /-- Monotone identifier of the current parliamentary session. -/
   session : Nat := 0
   /-- Monotone identifier of the current meeting. -/
@@ -199,10 +260,9 @@ structure Calendar where
   termsContinue : Bool := true
   deriving DecidableEq, Repr
 
-/-- Both dates are valid and the next regular date is not in the past. -/
-def Calendar.Valid (c : Calendar) : Prop :=
-  c.today.Valid ∧ c.nextRegular.Valid ∧ c.today.ordinal ≤ c.nextRegular.ordinal
+/-- The date of the next regular session is a valid date. -/
+def Calendar.Valid (c : Calendar) : Prop := c.nextRegular.Valid
 
-instance (c : Calendar) : Decidable c.Valid := inferInstanceAs (Decidable (_ ∧ _))
+instance (c : Calendar) : Decidable c.Valid := inferInstanceAs (Decidable c.nextRegular.Valid)
 
 end Parliament

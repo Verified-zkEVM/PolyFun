@@ -29,17 +29,23 @@ def Authorized (s : AssemblyState D) : Command D → Prop
   | .openMeeting a | .advanceBusiness a | .attendance a .. | .recognize a _ | .stateQuestion a |
     .lackSecond a | .answerJudgment a .. | .continueAfterRuling a | .openVote a |
     .announce a | .seekConsent a | .closeConsent a | .report a .. | .resumeDue a _ |
-    .advanceTime a .. | .resumeRecess a | .nextMeeting a .. => a = s.chair
+    .resumeRecess a | .nextMeeting a .. => a = s.chair
   | .requestFloor a | .speak a | .yieldFloor a | .propose a _ | .second a |
     .withdraw a | .pointOfOrder a .. | .object a => s.isPresent a = true
   | .vote a _ => s.canVote a = true
   | .unsupported _ => True
 
+/-- Advancing the clock changes no one's role. -/
+theorem Procedure.authorized_advance {rules : Rules} {s : AssemblyState D} {now : Instant}
+    {command : Command D} (h : Authorized (Procedure.advance rules s now) command) :
+    Authorized s command := by
+  cases command <;> exact h
+
 /-- A program that is in order has checked the role of its actor. The proof reads the first
 premises of each procedure off its rule program. -/
 theorem Procedure.authorized_of_derives {rules : Rules} {s : AssemblyState D}
     {command : Command D} {result : Procedure.Result D}
-    (h : (Procedure.procedure rules s command).Derives result) : Authorized s command := by
+    (h : (Procedure.dispatch rules s command).Derives result) : Authorized s command := by
   cases command <;>
     first
     | exact trivial
@@ -90,32 +96,32 @@ instance (rules : Rules) (s : AssemblyState D) (events : List Event) :
     Decidable (EventsSafe rules s events) := inferInstanceAs (Decidable (∀ e ∈ events, _))
 
 /-- Inference semantics: the rule program derives a candidate and its contracts hold. -/
-inductive LegalStep (rules : Rules) (s : AssemblyState D) (command : Command D) :
+inductive LegalStep (rules : Rules) (s : AssemblyState D) (input : Input D) :
     AssemblyState D → List Event → Prop where
   | derive (valid : s.WellFormed) {candidate : AssemblyState D} {events : List Event}
-      (derivation : (Procedure.procedure rules s command).Derives (candidate, events))
+      (derivation : (Procedure.procedure rules s input).Derives (candidate, events))
       (preserves : candidate.WellFormed) (safe : EventsSafe rules s events) :
-      LegalStep rules s command { candidate with revision := s.revision + 1 } events
+      LegalStep rules s input { candidate with revision := s.revision + 1 } events
 
-/-- Check a command atomically. Invalid commands produce neither state nor events. -/
-def step (rules : Rules) (s : AssemblyState D) (command : Command D) :
+/-- Check an input atomically. An invalid input produces neither state nor events. -/
+def step (rules : Rules) (s : AssemblyState D) (input : Input D) :
     Except Rejection (AssemblyState D × List Event) :=
   if !decide s.WellFormed then .error (.impossible .invalidState)
-  else match (Procedure.procedure rules s command).evaluate with
+  else match (Procedure.procedure rules s input).evaluate with
   | .error rejection => .error rejection
   | .ok (candidate, events) =>
     if decide (candidate.WellFormed ∧ EventsSafe rules s events) then
       .ok ({ candidate with revision := s.revision + 1 }, events)
     else .error (.impossible .invalidState)
 
-/-- Every rule of order the command breaches in this state, in the order its procedure checks
+/-- Every rule of order the input breaches in this state, in the order its procedure checks
 them. `step` reports only the first of them. -/
-def breaches (rules : Rules) (s : AssemblyState D) (command : Command D) : List RuleCode :=
-  (Procedure.procedure rules s command).diagnose
+def breaches (rules : Rules) (s : AssemblyState D) (input : Input D) : List RuleCode :=
+  (Procedure.procedure rules s input).diagnose
 
-theorem step_sound (rules : Rules) (s next : AssemblyState D) (command : Command D)
-    (events : List Event) (h : step rules s command = .ok (next, events)) :
-    LegalStep rules s command next events := by
+theorem step_sound (rules : Rules) (s next : AssemblyState D) (input : Input D)
+    (events : List Event) (h : step rules s input = .ok (next, events)) :
+    LegalStep rules s input next events := by
   unfold step at h
   split at h
   next hbad => contradiction
@@ -131,51 +137,54 @@ theorem step_sound (rules : Rules) (s next : AssemblyState D) (command : Command
         exact .derive valid ((RuleProgram.evaluate_eq_ok_iff _ _).mp he) checks.1 checks.2
       next hc => contradiction
 
-theorem step_complete (rules : Rules) (s next : AssemblyState D) (command : Command D)
-    (events : List Event) (h : LegalStep rules s command next events) :
-    step rules s command = .ok (next, events) := by
+theorem step_complete (rules : Rules) (s next : AssemblyState D) (input : Input D)
+    (events : List Event) (h : LegalStep rules s input next events) :
+    step rules s input = .ok (next, events) := by
   cases h with
   | derive valid derivation preserves safe =>
     simp [step, valid, (RuleProgram.evaluate_eq_ok_iff _ _).mpr derivation, preserves, safe]
 
-theorem step_iff (rules : Rules) (s next : AssemblyState D) (command : Command D)
+theorem step_iff (rules : Rules) (s next : AssemblyState D) (input : Input D)
     (events : List Event) :
-    step rules s command = .ok (next, events) ↔ LegalStep rules s command next events :=
-  ⟨step_sound rules s next command events, step_complete rules s next command events⟩
+    step rules s input = .ok (next, events) ↔ LegalStep rules s input next events :=
+  ⟨step_sound rules s next input events, step_complete rules s next input events⟩
 
 theorem LegalStep.authorized {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : Authorized s command := by
-  cases h with | derive _ derivation _ _ => exact Procedure.authorized_of_derives derivation
+    {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : Authorized s input.command := by
+  cases h with
+  | derive _ derivation _ _ =>
+    exact Procedure.authorized_advance (Procedure.authorized_of_derives
+      ((RuleProgram.derives_ensure_bind _ _ _ _).mp derivation).2)
 
 theorem LegalStep.wellFormed {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : next.WellFormed := by
+    {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : next.WellFormed := by
   cases h with
   | derive _ _ preserves _ => exact preserves
 
 theorem LegalStep.eventsSafe {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : EventsSafe rules s events := by
+    {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : EventsSafe rules s events := by
   cases h with | derive _ _ _ safe => exact safe
 
 theorem LegalStep.deterministic {rules : Rules} {s next next' : AssemblyState D}
-    {command : Command D} {events events' : List Event}
-    (h : LegalStep rules s command next events) (h' : LegalStep rules s command next' events') :
+    {input : Input D} {events events' : List Event}
+    (h : LegalStep rules s input next events) (h' : LegalStep rules s input next' events') :
     next = next' ∧ events = events' := by
-  have he := (step_complete rules s next command events h).symm.trans
-    (step_complete rules s next' command events' h')
+  have he := (step_complete rules s next input events h).symm.trans
+    (step_complete rules s next' input events' h')
   exact Prod.mk.inj (Except.ok.inj he)
 
 theorem LegalStep.revision {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event}
-    (h : LegalStep rules s command next events) : next.revision = s.revision + 1 := by
+    {input : Input D} {events : List Event}
+    (h : LegalStep rules s input next events) : next.revision = s.revision + 1 := by
   cases h
   rfl
 
 theorem LegalStep.substantiveDecision_quorum {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event} {id : QuestionId} {tally : Tally}
-    (h : LegalStep rules s command next events)
+    {input : Input D} {events : List Event} {id : QuestionId} {tally : Tally}
+    (h : LegalStep rules s input next events)
     (he : Event.decided id true tally ∈ events)
     (ordinary : ∀ q ∈ s.pending, q.id = id → Procedure.allowsNoQuorum q.motion = false) :
     s.hasQuorum rules = true := by
@@ -186,16 +195,16 @@ theorem LegalStep.substantiveDecision_quorum {rules : Rules} {s next : AssemblyS
   · exact quorum
 
 theorem LegalStep.countedDecision {rules : Rules} {s next : AssemblyState D}
-    {command : Command D} {events : List Event} {id : QuestionId} {tally : Tally}
-    {adopted : Bool} (h : LegalStep rules s command next events)
+    {input : Input D} {events : List Event} {id : QuestionId} {tally : Tally}
+    {adopted : Bool} (h : LegalStep rules s input next events)
     (voting : s.phase = .voting) (he : Event.decided id adopted tally ∈ events) :
     CountedDecision rules s id adopted tally := (h.eventsSafe _ he).2 voting
 
 /-- Construct a validated empty session. Membership changes require a new configuration. -/
 def initializeAssembly (D : MotionDomain) (rules : Rules) (members : List Member)
-    (chair : MemberId) (calendar : Calendar) (committees : List Committee := []) :
-    Except Impossible (AssemblyState D) :=
-  let s : AssemblyState D := { members, chair, calendar, committees }
+    (chair : MemberId) (calendar : Calendar) (now : Instant)
+    (committees : List Committee := []) : Except Impossible (AssemblyState D) :=
+  let s : AssemblyState D := { members, chair, calendar, now, committees }
   if decide s.WellFormed && rules.quorum > 0 && rules.speechesPerQuestion > 0 &&
       rules.speechSeconds > 0 && decide (committees.map (·.id)).Nodup then .ok s
   else .error .invalidConfiguration

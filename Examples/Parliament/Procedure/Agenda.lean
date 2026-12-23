@@ -78,75 +78,59 @@ def resumeDue (rules : Rules) (s : AssemblyState D) (actor : MemberId)
   let b ← need (s.suspended.find? (fun b => b.id == target)) .noBusiness
   match b.disposition with
   | .postponed dueDate =>
-    rule .postponedNotDue (dueDate.ordinal ≤ s.calendar.today.ordinal)
+    rule .postponedNotDue (dueDate.ordinal ≤ s.now.date.ordinal)
     ensure (b.expiresAfterSession.all (fun n => s.calendar.session ≤ n)) .expired
     pure (restoreBundle s b, [.resumed target])
   | _ => .reject .wrongTarget
-
-/-- Advance the host clock and expire any speech whose time has elapsed. -/
-def advanceTime (rules : Rules) (s : AssemblyState D) (actor : MemberId)
-    (date : Date) (second : Nat) : RuleProgram (Result D) := do
-  chair s actor
-  ensure (decide date.Valid && s.calendar.today.ordinal ≤ date.ordinal &&
-    date.ordinal ≤ s.calendar.nextRegular.ordinal) .invalidDate
-  ensure (date != s.calendar.today || s.nowSecond ≤ second) .invalidDate
-  let floor := s.floor.filter (fun f => !f.speaking ||
-    (date == s.calendar.today && second < f.sinceSecond + rules.speechSeconds))
-  let review := s.review.map fun r =>
-    { r with
-      floor := r.floor.bind fun f =>
-        if date != s.calendar.today then none
-        else some { f with sinceSecond := f.sinceSecond + (second - s.nowSecond) } }
-  pure ({ s with
-    calendar := { s.calendar with today := date }, nowSecond := second, floor, review,
-    recessUntil := if date == s.calendar.today then s.recessUntil else 0 },
-    [.timeAdvanced date second])
 
 /-- Resume business once the recess deadline has arrived. -/
 def resumeRecess (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
   chair s actor
   ensure (s.phase == .recessed) .wrongPhase
-  ensure (s.recessUntil ≤ s.nowSecond) .notDue
-  pure ({ s with phase := .business }, [])
+  ensure (s.recessUntil.all (fun ends => decide (ends ≤ s.now))) .notDue
+  pure ({ s with phase := .business, recessUntil := none }, [])
 
-/-- Carry unfinished pending business separately from tabled and postponed bundles. -/
-def carryPending (s : AssemblyState D) (calendar : Calendar) (newSession : Bool) :
-    List (Question D) :=
+/-- Carry unfinished pending business separately from tabled and postponed bundles. The
+quarterly interval runs from the date of adjournment to the date of the new session. -/
+def carryPending (s : AssemblyState D) (newSession : Bool) : List (Question D) :=
   if !newSession then s.pending
-  else if s.calendar.termsContinue && s.calendar.today.withinQuarter calendar.today then
+  else if s.calendar.termsContinue &&
+      s.adjournedOn.any (fun date => date.withinQuarter s.now.date) then
     s.pending.filterMap fun q =>
       match q.motion with
       | .previousQuestion _ => none
       | .postpone dueDate =>
-        if dueDate.ordinal ≤ calendar.today.ordinal then none else some { q with closed := false }
+        if dueDate.ordinal ≤ s.now.date.ordinal then none else some { q with closed := false }
       | _ => some { q with closed := false }
   else []
 
-/-- Advance from adjournment, carrying or expiring business under session rules. -/
+/-- Advance from adjournment, carrying or expiring business under session rules. The clock
+gives the date of the new meeting. -/
 def nextMeeting (s : AssemblyState D) (actor : MemberId) (calendar : Calendar)
     (newSession : Bool) : RuleProgram (Result D) := do
   chair s actor
   ensure (s.phase == .adjourned) .wrongPhase
-  ensure (decide calendar.Valid && s.calendar.today.ordinal ≤ calendar.today.ordinal) .invalidDate
+  ensure (decide calendar.Valid && s.now.date.ordinal ≤ calendar.nextRegular.ordinal) .invalidDate
   ensure (calendar.meeting == s.calendar.meeting + 1 &&
     calendar.session == s.calendar.session + if newSession then 1 else 0) .invalidDate
   if newSession then
-    ensure (calendar.today == s.calendar.nextRegular) .invalidDate
+    ensure (s.now.date == s.calendar.nextRegular) .invalidDate
   let live := s.suspended.filter fun b =>
     b.expiresAfterSession.all (fun n => calendar.session ≤ n) &&
       (match b.disposition with
        | .referred _ => true
        | _ => !newSession ||
-           (s.calendar.termsContinue && b.date.withinQuarter calendar.today))
+           (s.calendar.termsContinue && b.date.withinQuarter s.now.date))
   let expired := s.suspended.filter (fun b => !live.any (fun x => x.id == b.id))
   pure ({ s with
     calendar, phase := .dormant, present := [], floor := none, requests := [],
-    pending := carryPending s calendar newSession, suspended := live, proposal := none,
+    pending := carryPending s newSession, suspended := live, proposal := none,
     judgment := none, ruling := none, review := none, heldProposal := none, poll := none,
-    nowSecond := 0, consentObjector := none }, expired.map (fun b => .expired b.id))
+    recessUntil := none, adjournedOn := none, consentObjector := none },
+    expired.map (fun b => .expired b.id))
 
-/-- The rule program associated to each public command. -/
-def procedure (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (Result D)
+/-- The rule program of each command, read in a state whose clock is already advanced. -/
+def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (Result D)
   | .openMeeting a => openMeeting s a
   | .advanceBusiness a => advanceBusiness s a
   | .attendance a m p => attendance s a m p
@@ -170,10 +154,15 @@ def procedure (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram 
   | .closeConsent a => closeConsent rules s a
   | .report a c q => report rules s a c q
   | .resumeDue a q => resumeDue rules s a q
-  | .advanceTime a date second => advanceTime rules s a date second
   | .resumeRecess a => resumeRecess s a
   | .nextMeeting a calendar newSession => nextMeeting s a calendar newSession
   | .unsupported _ => .reject .unsupported
+
+/-- The rule program of an input. Its time is valid and no earlier than the last recorded time.
+The clock is advanced to it, and then the command is read. -/
+def procedure (rules : Rules) (s : AssemblyState D) (input : Input D) : RuleProgram (Result D) := do
+  ensure (decide input.time.Valid && decide (s.now ≤ input.time)) .invalidTime
+  dispatch rules (advance rules s input.time) input.command
 
 end Procedure
 end Parliament

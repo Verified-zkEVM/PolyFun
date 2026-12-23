@@ -1,3 +1,4 @@
+time 2026-01-15T19:00
 {"attendance": {"actor": 0, "member": 0, "present": true}}
 {"attendance": {"actor": 0, "member": 1, "present": true}}
 {"attendance": {"actor": 0, "member": 2, "present": true}}
@@ -5,6 +6,7 @@
 {"openMeeting": {"actor": 0}}
 {"advanceBusiness": {"actor": 0}}
 {"advanceBusiness": {"actor": 0}}
+time 2026-01-15T19:04
 {"requestFloor": {"actor": 1}}
 {"recognize": {"actor": 0, "member": 1}}
 {"propose": {"actor": 1, "motion": {"main": {"text": ["fund", "the", "library"]}}}}
@@ -14,6 +16,7 @@ allow
 Within the assembly purpose.
 {"continueAfterRuling": {"actor": 0}}
 {"stateQuestion": {"actor": 0}}
+time 2026-01-15T19:12
 {"openVote": {"actor": 0}}
 {"vote": {"actor": 1, "choice": "yes"}}
 {"vote": {"actor": 2, "choice": "yes"}}

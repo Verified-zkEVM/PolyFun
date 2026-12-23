@@ -24,7 +24,7 @@ through explicit configuration or a future extension, not through an invisible o
 | Lay on table | Urgency ruling, ranked adoption, whole-series suspension, expiry | No use as an unchecked debate-closing shortcut; §17 |
 | Take from table | Majority vote, idle business, available bundle, restoration of adhering motions | No nested suspension of an active appeal; §34 |
 | Business order | Reports, unfinished business, new business; due general orders block fresh main motions | Opening formalities, officer reports, special orders, and customized agendas deferred; §41 |
-| Sessions | Recess and resumption; adjournment; meeting/session identifiers; unfinished and suspended carryover | Explicit regular-session calendar and continuing-membership flag; §§8–9, 20–21 |
+| Sessions | Recess to a stated time and resumption; adjournment; meeting/session identifiers; unfinished and suspended carryover, with the quarterly interval measured from the date of adjournment | Explicit regular-session calendar and continuing-membership flag; a new session opens only on its scheduled date; §§8–9, 20–21 |
 | Records | Certified command history, contextual draft entries, exact wording versions, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
 
 Unsupported interactions return a specific rejection or `Impossible.unsupported`.
@@ -36,7 +36,7 @@ are outside this release.
 Interpretive replies may be wrong, biased, or inconsistent. The safety theorems
 still concern procedural handling of those replies; no semantic-correctness theorem
 is asserted. The host also supplies fair recognition, genuine response windows,
-authentication, clock accuracy, and the validity of organizational rule overrides.
+authentication, an accurate clock, and the validity of organizational rule overrides.
 
 ## Rules of order and citations
 

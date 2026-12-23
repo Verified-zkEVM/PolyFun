@@ -22,11 +22,11 @@ def checkBridges : IO Unit := do
   let config := exampleConfiguration
   let .ok journal := config.start | throw (IO.userError "invalid initial configuration")
   let command := Command.attendance 0 1 true
-  let .ok input := checkInput config.rules journal.state command
+  let .ok input := checkInput config.rules journal.state ⟨config.epoch, command⟩
     | throw (IO.userError "attendance should be legal")
   let path := MeetingPath.cons input (MeetingPath.nil input.next)
   let orbit := toPrefix path
-  unless orbit.last == input.next && orbit.events commandLabel == [command] &&
+  unless orbit.last == input.next && orbit.events inputLabel == [⟨config.epoch, command⟩] &&
       (orbit.events receiptLabel).flatten == input.events do
     throw (IO.userError "generic prefix lost a domain observation")
   let backend : Memory := { actions := [.command command, .quit] }
@@ -34,14 +34,14 @@ def checkBridges : IO Unit := do
     (((application config).runChunk (loggedHandler config) 100 (.ready journal)).run).run backend
   let .done exit := result | throw (IO.userError "instrumented application did not finish")
   unless exit.code == 0 && final.persistCount == 1 && final.publishCount == 1 &&
-      log == [.read, .persist, .tell, .read, .publish, .tell] do
+      log == [.read, .clock, .persist, .tell, .read, .publish, .tell] do
     throw (IO.userError "instrumentation changed or lost an application interaction")
   let ((failure, failedLog), failed) :=
     (((application config).runChunk (loggedHandler config) 100 (.ready journal)).run).run
       { backend with failPersistAt := some 1 }
   let .done exit := failure | throw (IO.userError "failed instrumented application did not stop")
   unless exit.code == 1 && exit.journal.state.revision == 0 && failed.persistCount == 1 &&
-      failedLog == [.read, .persist, .tell] do
+      failedLog == [.read, .clock, .persist, .tell] do
     throw (IO.userError "instrumentation changed failure behavior")
   IO.println "checkBridges: ok"
 

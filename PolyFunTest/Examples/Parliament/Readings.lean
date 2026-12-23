@@ -43,7 +43,7 @@ def expect (name : String) (condition : Bool) : IO Unit :=
 def readings : IO Unit := do
   let .ok (_, run) := unsecondedWithoutQuorum.run {} | throw (IO.userError "setup failed")
   let s := run.state
-  let state : Command wordDomain := .stateQuestion 0
+  let state : Input wordDomain := ⟨run.now, .stateQuestion 0⟩
   let program := Procedure.procedure rules s state
   -- The strict reading stops at the first breach. `breaches` lists both.
   expect "strict" (match step rules s state with
@@ -64,7 +64,7 @@ def readings : IO Unit := do
     | (.ok _, flags) => flags == [.quorum]
     | _ => false)
   -- No policy passes an impossibility. Member 3 has left, and a proposal is already waiting.
-  let again : Command wordDomain := .propose 3 (.main ["pave", "the", "road"])
+  let again : Input wordDomain := ⟨run.now, .propose 3 (.main ["pave", "the", "road"])⟩
   expect "impossible" (match (Procedure.procedure rules s again).read Policy.audit with
     | (.error rejection, flags) =>
       rejection == .impossible .businessPending && flags == [.memberPresent]
@@ -75,9 +75,30 @@ def readings : IO Unit := do
       [second-required, RONR 4:9-14]")
   IO.println "readings: ok"
 
+/-- Times print and parse in one fixed form. -/
+def times : IO Unit := do
+  let evening : Instant := ⟨⟨2026, 1, 5⟩, 68700⟩
+  expect "iso" (evening.iso == "2026-01-05T19:05:00")
+  expect "clock" (evening.clock == "19:05")
+  expect "clock seconds" ({ evening with second := 68709 }.clock == "19:05:09")
+  expect "minutes" (Instant.ofIso? "2026-01-05T19:05" == some evening)
+  expect "seconds" (Instant.ofIso? "2026-01-05T19:05:09" == some ⟨⟨2026, 1, 5⟩, 68709⟩)
+  let last : Instant := ⟨⟨2026, 12, 31⟩, 86399⟩
+  expect "round trip" (Instant.ofIso? last.iso == some last)
+  expect "hour" (Instant.ofIso? "2026-01-05T24:00").isNone
+  expect "minute" (Instant.ofIso? "2026-01-05T19:60").isNone
+  expect "separator" (Instant.ofIso? "2026-01-05 19:05").isNone
+  expect "date" (Date.ofIso? "2026-02-15" == some ⟨2026, 2, 15⟩)
+  expect "date form" (Date.ofIso? "15/02/2026").isNone
+  IO.println "times: ok"
+
 /-- info: readings: ok -/
 #guard_msgs in
 #eval readings
+
+/-- info: times: ok -/
+#guard_msgs in
+#eval times
 
 /-- The reading as a proposition needs no handler. A second that is in order comes from a member
 who is present and is not the chair, and it leaves the proposal seconded by that member. -/

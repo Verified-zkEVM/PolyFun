@@ -18,35 +18,43 @@ open Parliament
 namespace ParliamentTest
 
 def rules : Rules := { quorum := 4 }
-def calendar : Calendar :=
-  { today := ⟨2026, 1, 15⟩, nextRegular := ⟨2026, 2, 15⟩ }
+def today : Date := ⟨2026, 1, 15⟩
+def epoch : Instant := ⟨today, 0⟩
+def calendar : Calendar := { nextRegular := ⟨2026, 2, 15⟩ }
 def roster : List Member := [⟨0, "Ada Lindqvist", true, true⟩, ⟨1, "Ben Okoro", true, true⟩,
   ⟨2, "Cleo Marsh", true, true⟩, ⟨3, "Dev Anand", true, true⟩, ⟨4, "Eli Novak", true, true⟩]
 def committees : List Committee := [⟨7, "Finance Committee"⟩]
 
 def initial : AssemblyState wordDomain :=
-  { members := roster, chair := 0, calendar, committees }
+  { members := roster, chair := 0, calendar, now := epoch, committees }
 
 structure Run where
   state : AssemblyState wordDomain := initial
-  commands : List (Command wordDomain) := []
+  /-- The clock, which gives each input its time. -/
+  now : Instant := epoch
+  inputs : List (Input wordDomain) := []
   events : List Event := []
 
 abbrev Scenario := StateT Run (Except String)
 
 def send (command : Command wordDomain) : Scenario Unit := do
   let run ← get
-  match step rules run.state command with
-  | .error error => throw s!"command {run.commands.length}: {repr error}"
+  let input : Input wordDomain := ⟨run.now, command⟩
+  match step rules run.state input with
+  | .error error => throw s!"input {run.inputs.length}: {repr error}"
   | .ok (state, events) =>
-    set ({ state, commands := run.commands ++ [command], events := run.events ++ events } : Run)
+    set { run with state, inputs := run.inputs ++ [input], events := run.events ++ events }
+
+/-- Set the clock. Later inputs take this time. -/
+def clock (date : Date) (second : Nat := 0) : Scenario Unit :=
+  modify fun run => { run with now := ⟨date, second⟩ }
 
 def check (condition : Bool) (message : String) : Scenario Unit :=
   if condition then pure () else throw message
 
 def rejected (command : Command wordDomain) (expected : Rejection) : Scenario Unit := do
   let run ← get
-  match step rules run.state command with
+  match step rules run.state ⟨run.now, command⟩ with
   | .ok _ => throw s!"expected rejection {repr expected}"
   | .error error => check (error == expected) s!"expected {repr expected}, got {repr error}"
 
@@ -234,12 +242,13 @@ def quorumLoss : Scenario Unit := do
   send (.attendance 0 3 false)
   send (.attendance 0 4 false)
   rejected (.openVote 0) (.breach .quorum)
-  let _ ← move (.recess 100) 1
+  let _ ← move (.recess ⟨today, 100⟩) 1
   send (.openVote 0)
   send (.vote 1 .yes)
   send (.announce 0)
   check ((← get).state.phase == .recessed) "no-quorum recess failed"
-  send (.advanceTime 0 calendar.today 100)
+  rejected (.resumeRecess 0) (.impossible .notDue)
+  clock today 100
   send (.resumeRecess 0)
   send (.attendance 0 3 true)
   send (.openVote 0)
@@ -280,7 +289,7 @@ def postponement : Scenario Unit := do
   let _ ← move (.postpone ⟨2026, 1, 16⟩)
   adopt
   rejected (.resumeDue 0 main) (.breach .postponedNotDue)
-  send (.advanceTime 0 ⟨2026, 1, 16⟩ 0)
+  clock ⟨2026, 1, 16⟩
   send (.resumeDue 0 main)
   adopt
 
@@ -317,16 +326,14 @@ def sessionExpiration : Scenario Unit := do
   adopt
   let _ ← move .adjourn
   adopt
-  send (.nextMeeting 0 {
-    today := ⟨2026, 2, 15⟩, nextRegular := ⟨2026, 3, 15⟩,
-    meeting := 1, session := 1 } true)
+  clock ⟨2026, 2, 15⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true)
   start
   check ((← get).state.suspended.any (fun b => b.id == main)) "premature expiration"
   let _ ← move .adjourn
   adopt
-  send (.nextMeeting 0 {
-    today := ⟨2026, 3, 15⟩, nextRegular := ⟨2026, 4, 15⟩,
-    meeting := 2, session := 2 } true)
+  clock ⟨2026, 3, 15⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 4, 15⟩, meeting := 2, session := 2 } true)
   check ((← get).state.suspended.isEmpty) "expired tabled item survived"
   check ((← get).events.contains (.expired main)) "missing expiry event"
 
@@ -334,60 +341,60 @@ def runScenario (name : String) (scenario : Scenario Unit) : IO Unit := do
   match scenario.run {} with
   | .error error => throw (IO.userError s!"{name}: {error}")
   | .ok (_, run) =>
-    match replay rules initial run.commands with
+    match replay rules initial run.inputs with
     | .error error => throw (IO.userError s!"{name}: replay rejected at {error.index}")
     | .ok (state, events) =>
       unless state == run.state && events == run.events do
         throw (IO.userError s!"{name}: replay diverged")
       unless decide state.WellFormed do throw (IO.userError s!"{name}: invalid final state")
-      IO.println s!"{name}: {run.commands.length} accepted commands; replay agrees"
+      IO.println s!"{name}: {run.inputs.length} accepted inputs; replay agrees"
 
-/-- info: basic: 26 accepted commands; replay agrees -/
+/-- info: basic: 26 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "basic" basic
-/-- info: amendment: 47 accepted commands; replay agrees -/
+/-- info: amendment: 47 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "amendment" amendment
-/-- info: missing second: 14 accepted commands; replay agrees -/
+/-- info: missing second: 14 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "missing second" missingSecond
-/-- info: debate closure: 36 accepted commands; replay agrees -/
+/-- info: debate closure: 36 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "debate closure" debateClosure
-/-- info: consent objection: 22 accepted commands; replay agrees -/
+/-- info: consent objection: 22 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "consent objection" consentObjection
-/-- info: appeal: 39 accepted commands; replay agrees -/
+/-- info: appeal: 39 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal" appeal
-/-- info: appeal tie: 26 accepted commands; replay agrees -/
+/-- info: appeal tie: 26 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "appeal tie" appealTie
-/-- info: interruption: 27 accepted commands; replay agrees -/
+/-- info: interruption: 27 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "interruption" interruption
-/-- info: stale judgment: 12 accepted commands; replay agrees -/
+/-- info: stale judgment: 12 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "stale judgment" staleJudgment
-/-- info: quorum loss: 32 accepted commands; replay agrees -/
+/-- info: quorum loss: 31 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "quorum loss" quorumLoss
-/-- info: table and restore: 54 accepted commands; replay agrees -/
+/-- info: table and restore: 54 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "table and restore" tableRestore
-/-- info: committee report: 45 accepted commands; replay agrees -/
+/-- info: committee report: 45 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "committee report" committeeReport
-/-- info: postponement: 32 accepted commands; replay agrees -/
+/-- info: postponement: 31 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "postponement" postponement
-/-- info: withdrawal: 19 accepted commands; replay agrees -/
+/-- info: withdrawal: 19 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "withdrawal" withdrawal
-/-- info: chair vote: 33 accepted commands; replay agrees -/
+/-- info: chair vote: 33 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "chair vote" chairVote
-/-- info: session expiration: 57 accepted commands; replay agrees -/
+/-- info: session expiration: 57 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "session expiration" sessionExpiration
 

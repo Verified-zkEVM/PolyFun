@@ -40,6 +40,10 @@ to publish a draft, or `quit` to export and exit. EOF also exports without imply
 adjournment. `new` never resets an existing directory. Accepted commands are saved
 before acknowledgment; export revisions are immutable JSON/Markdown pairs.
 
+Each command is recorded with the time of the machine's clock. To enter a meeting from
+notes, set the time by hand with a line such as `time 2026-01-15T19:00`. The sample
+input does so, which makes its minutes reproducible.
+
 ## Read the implementation
 
 Use `import Examples.Parliament`. The declarations retain the `Parliament` namespace.
@@ -50,7 +54,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | --- | --- |
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
-| [History](Minutes/History.lean) | A certified execution history whose commands reconstruct the same state and events. |
+| [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and legal history extension only after successful persistence. |
 | [Memory handler](App/Memory.lean) and [IO handler](App/Storage.lean) | The same machine interpreted through `StateM` and real Lean `IO`. |
 | [Typed documents](Minutes/Document.lean) and [rendering](Minutes/Render.lean) | Contextual action records, exact wording versions, and canonical JSON/Markdown certificates. |

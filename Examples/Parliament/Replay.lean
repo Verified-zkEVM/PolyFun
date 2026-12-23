@@ -16,89 +16,89 @@ namespace Parliament
 
 variable {D : MotionDomain}
 
-/-- The first rejected command together with its successfully replayed prefix. -/
+/-- The first rejected input together with its successfully replayed prefix. -/
 structure ReplayError (D : MotionDomain) where
-  /-- Zero-based index of the rejected command in the supplied journal. -/
+  /-- Zero-based index of the rejected input in the supplied journal. -/
   index : Nat
-  /-- First command that failed validation. -/
-  command : Command D
-  /-- Rejection returned by that command. -/
+  /-- First input that failed validation. -/
+  input : Input D
+  /-- Rejection returned by that input. -/
   error : Rejection
   /-- State reached immediately before rejection. -/
   state : AssemblyState D
-  /-- Successfully applied commands preceding the rejection. -/
-  acceptedPrefix : List (Command D)
+  /-- Successfully applied inputs preceding the rejection. -/
+  acceptedPrefix : List (Input D)
   /-- Events produced by the accepted prefix only. -/
   events : List Event
 
 /-- Replay stops at the first rejection and preserves the accepted prefix. -/
-def replay (rules : Rules) (s : AssemblyState D) : List (Command D) →
+def replay (rules : Rules) (s : AssemblyState D) : List (Input D) →
     Except (ReplayError D) (AssemblyState D × List Event)
   | [] => .ok (s, [])
-  | command :: commands =>
-    match step rules s command with
-    | .error error => .error ⟨0, command, error, s, [], []⟩
+  | input :: inputs =>
+    match step rules s input with
+    | .error error => .error ⟨0, input, error, s, [], []⟩
     | .ok (next, events) =>
-      match replay rules next commands with
+      match replay rules next inputs with
       | .ok (last, later) => .ok (last, events ++ later)
       | .error error => .error { error with
-          index := error.index + 1, acceptedPrefix := command :: error.acceptedPrefix,
+          index := error.index + 1, acceptedPrefix := input :: error.acceptedPrefix,
           events := events ++ error.events }
 
 /-- Inductive finite composition of legal steps, preserving event order. -/
-inductive LegalTrace (rules : Rules) : AssemblyState D → List (Command D) →
+inductive LegalTrace (rules : Rules) : AssemblyState D → List (Input D) →
     AssemblyState D → List Event → Prop where
   | nil (s : AssemblyState D) : LegalTrace rules s [] s []
-  | cons {s mid last : AssemblyState D} {command : Command D} {commands : List (Command D)}
+  | cons {s mid last : AssemblyState D} {input : Input D} {inputs : List (Input D)}
       {events later : List Event}
-      (head : LegalStep rules s command mid events)
-      (tail : LegalTrace rules mid commands last later) :
-      LegalTrace rules s (command :: commands) last (events ++ later)
+      (head : LegalStep rules s input mid events)
+      (tail : LegalTrace rules mid inputs last later) :
+      LegalTrace rules s (input :: inputs) last (events ++ later)
 
-theorem replay_sound (rules : Rules) (s : AssemblyState D) (commands : List (Command D))
+theorem replay_sound (rules : Rules) (s : AssemblyState D) (inputs : List (Input D))
     (last : AssemblyState D) (events : List Event)
-    (h : replay rules s commands = .ok (last, events)) :
-    LegalTrace rules s commands last events := by
-  induction commands generalizing s events with
+    (h : replay rules s inputs = .ok (last, events)) :
+    LegalTrace rules s inputs last events := by
+  induction inputs generalizing s events with
   | nil =>
     cases h
     exact .nil _
-  | cons command commands ih =>
-    cases hs : step rules s command with
+  | cons input inputs ih =>
+    cases hs : step rules s input with
     | error error => simp [replay, hs] at h
     | ok result =>
       rcases result with ⟨mid, first⟩
-      cases ht : replay rules mid commands with
+      cases ht : replay rules mid inputs with
       | error error => simp [replay, hs, ht] at h
       | ok result =>
         rcases result with ⟨last', later⟩
         have he : (last', first ++ later) = (last, events) := by
           simpa [replay, hs, ht] using h
         cases he
-        exact .cons (step_sound rules s mid command first hs) (ih mid later ht)
+        exact .cons (step_sound rules s mid input first hs) (ih mid later ht)
 
 theorem replay_complete {rules : Rules} {s last : AssemblyState D}
-    {commands : List (Command D)} {events : List Event}
-    (h : LegalTrace rules s commands last events) :
-    replay rules s commands = .ok (last, events) := by
+    {inputs : List (Input D)} {events : List Event}
+    (h : LegalTrace rules s inputs last events) :
+    replay rules s inputs = .ok (last, events) := by
   induction h with
   | nil s => rfl
   | cons head tail ih => simp [replay, step_complete _ _ _ _ _ head, ih]
 
-theorem replay_iff (rules : Rules) (s : AssemblyState D) (commands : List (Command D))
+theorem replay_iff (rules : Rules) (s : AssemblyState D) (inputs : List (Input D))
     (last : AssemblyState D) (events : List Event) :
-    replay rules s commands = .ok (last, events) ↔ LegalTrace rules s commands last events :=
-  ⟨replay_sound rules s commands last events, replay_complete⟩
+    replay rules s inputs = .ok (last, events) ↔ LegalTrace rules s inputs last events :=
+  ⟨replay_sound rules s inputs last events, replay_complete⟩
 
 theorem LegalTrace.wellFormed {rules : Rules} {s last : AssemblyState D}
-    {commands : List (Command D)} {events : List Event}
-    (h : LegalTrace rules s commands last events) (initial : s.WellFormed) : last.WellFormed := by
+    {inputs : List (Input D)} {events : List Event}
+    (h : LegalTrace rules s inputs last events) (initial : s.WellFormed) : last.WellFormed := by
   induction h with
   | nil _ => exact initial
   | cons head tail ih => exact ih head.wellFormed
 
 theorem LegalTrace.append {rules : Rules} {s mid last : AssemblyState D}
-    {first second : List (Command D)} {events later : List Event}
+    {first second : List (Input D)} {events later : List Event}
     (h : LegalTrace rules s first mid events) (h' : LegalTrace rules mid second last later) :
     LegalTrace rules s (first ++ second) last (events ++ later) := by
   induction h with
@@ -106,28 +106,28 @@ theorem LegalTrace.append {rules : Rules} {s mid last : AssemblyState D}
   | cons head tail ih => simpa [List.append_assoc] using LegalTrace.cons head (ih h')
 
 theorem replay_deterministic {rules : Rules} {s a b : AssemblyState D}
-    {commands : List (Command D)} {ea eb : List Event}
-    (ha : replay rules s commands = .ok (a, ea)) (hb : replay rules s commands = .ok (b, eb)) :
+    {inputs : List (Input D)} {ea eb : List Event}
+    (ha : replay rules s inputs = .ok (a, ea)) (hb : replay rules s inputs = .ok (b, eb)) :
     a = b ∧ ea = eb := Prod.mk.inj (Except.ok.inj (ha.symm.trans hb))
 
 /-- A rejection retains exactly a successfully replayable prefix and the failing transaction. -/
-theorem replay_error_prefix (rules : Rules) (commands : List (Command D))
+theorem replay_error_prefix (rules : Rules) (inputs : List (Input D))
     (s : AssemblyState D) (error : ReplayError D)
-    (h : replay rules s commands = .error error) :
+    (h : replay rules s inputs = .error error) :
     replay rules s error.acceptedPrefix = .ok (error.state, error.events) ∧
-      step rules error.state error.command = .error error.error ∧
+      step rules error.state error.input = .error error.error ∧
       error.index = error.acceptedPrefix.length := by
-  induction commands generalizing s error with
+  induction inputs generalizing s error with
   | nil => simp [replay] at h
-  | cons command commands ih =>
-    cases hs : step rules s command with
+  | cons input inputs ih =>
+    cases hs : step rules s input with
     | error reason =>
       simp only [replay, hs, Except.error.injEq] at h
       subst error
       exact ⟨rfl, hs, rfl⟩
     | ok result =>
       rcases result with ⟨mid, first⟩
-      cases ht : replay rules mid commands with
+      cases ht : replay rules mid inputs with
       | ok result => simp [replay, hs, ht] at h
       | error later =>
         simp only [replay, hs, ht, Except.error.injEq] at h

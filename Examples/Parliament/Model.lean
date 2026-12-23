@@ -35,7 +35,7 @@ inductive Motion (D : MotionDomain) where
   | previousQuestion (through : QuestionId)
   | table
   | takeFromTable (target : QuestionId)
-  | recess (untilSecond : Nat)
+  | recess (ends : Instant)
   | adjourn
   | withdrawal (target : QuestionId)
   | appeal (ruling : RequestId)
@@ -212,8 +212,8 @@ structure Speech where
 structure Floor where
   /-- Recognized member holding the floor. -/
   member : MemberId
-  /-- Clock reading at recognition or speech start. -/
-  sinceSecond : Nat
+  /-- The time of recognition, or of the start of the speech. -/
+  since : Instant
   /-- Whether the recognized member has begun a counted speech. -/
   speaking : Bool := false
   deriving DecidableEq, Repr
@@ -273,9 +273,8 @@ inductive Event where
   | suspended (question : QuestionId) (disposition : Disposition)
   | resumed (question : QuestionId)
   | expired (question : QuestionId)
-  | recessed (untilSecond : Nat)
+  | recessed (ends : Instant)
   | adjourned (meeting : Nat)
-  | timeAdvanced (date : Date) (second : Nat)
   | businessAdvanced (businessClass : BusinessClass)
   deriving DecidableEq, Repr
 
@@ -304,10 +303,17 @@ inductive Command (D : MotionDomain) where
   | closeConsent (actor : MemberId)
   | report (actor : MemberId) (committee : CommitteeId) (question : QuestionId)
   | resumeDue (actor : MemberId) (question : QuestionId)
-  | advanceTime (actor : MemberId) (date : Date) (second : Nat)
   | resumeRecess (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
   | unsupported (name : String)
+  deriving DecidableEq
+
+/-- A command together with the time at which it is given. The environment supplies the time. -/
+structure Input (D : MotionDomain) where
+  /-- The time of the input. -/
+  time : Instant
+  /-- The command given at that time. -/
+  command : Command D
   deriving DecidableEq
 
 /-- Execution context saved while a point of order interrupts proceedings. -/
@@ -332,6 +338,8 @@ structure AssemblyState (D : MotionDomain) where
   committees : List Committee := []
   /-- Current meeting, session, and carryover calendar. -/
   calendar : Calendar
+  /-- The time of the latest input, or of the start of the record. -/
+  now : Instant
   /-- Current control phase. -/
   phase : Phase := .dormant
   /-- Current portion of the modeled order of business. -/
@@ -364,10 +372,10 @@ structure AssemblyState (D : MotionDomain) where
   poll : Option Poll := none
   /-- Recorded objection to the most recent consent request. -/
   consentObjector : Option MemberId := none
-  /-- Monotone seconds supplied by the host within a civil date. -/
-  nowSecond : Nat := 0
-  /-- Clock deadline of the current recess. -/
-  recessUntil : Nat := 0
+  /-- The time at which the current recess ends. -/
+  recessUntil : Option Instant := none
+  /-- The date on which the assembly last adjourned. The next meeting clears it. -/
+  adjournedOn : Option Date := none
   /-- A number above that of every live question and request. -/
   nextId : Nat := 0
   /-- Number of accepted transactions since initialization. -/
@@ -446,7 +454,7 @@ def WellFormed {D : MotionDomain} (s : AssemblyState D) : Prop :=
   (s.allQuestions.map (·.id)).Nodup ∧
   (∀ q ∈ s.allQuestions, q.id.number < s.nextId) ∧
   (∀ p ∈ s.poll.toList, (p.ballots.map (·.member)).Nodup) ∧
-  s.calendar.Valid ∧ s.requests.Nodup ∧
+  (s.calendar.Valid ∧ s.now.Valid) ∧ s.requests.Nodup ∧
   (∀ m ∈ s.requests, s.isPresent m = true) ∧
   (∀ f ∈ s.floor.toList, s.isPresent f.member = true) ∧
   ValidTargets s.pending ∧ (∀ b ∈ s.suspended, ValidTargets b.questions)

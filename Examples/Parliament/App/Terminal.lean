@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.App.Machine
+import Std.Time
 
 /-! # Line-oriented terminal input, with a guided path for every modeled command -/
 
@@ -42,9 +43,43 @@ def value {α : Type} [FromJson α] (prompt : String) : ExceptT String IO α := 
   | .ok result => pure result
   | .error error => throw error
 
-/-- Prompt for a Gregorian date in an unambiguous machine-readable form. -/
-def date : ExceptT String IO Date :=
-  value "Date as JSON {\"year\":2026,\"month\":1,\"day\":15}: "
+/-- Prompt for a Gregorian date. -/
+def date : ExceptT String IO Date := do
+  let text ← required "Date as YYYY-MM-DD: "
+  match Date.ofIso? text with
+  | some date => pure date
+  | none => throw s!"expected a date as YYYY-MM-DD, got '{text}'"
+
+/-- Prompt for a date and a time of day. -/
+def instant (prompt : String) : ExceptT String IO Instant := do
+  let text ← required prompt
+  match Instant.ofIso? text with
+  | some instant => pure instant
+  | none => throw s!"expected a time as YYYY-MM-DDTHH:MM, got '{text}'"
+
+/-- The time the operator has set, if any. While it is set, every input takes it. -/
+abbrev Clock := IO.Ref (Option Instant)
+
+/-- The time of an input: the time the operator set, or else the local time of this machine. -/
+def now (clock : Clock) : IO Instant := do
+  if let some time ← clock.get then return time
+  let wall ← Std.Time.PlainDateTime.now
+  return ⟨⟨wall.date.year.toInt.toNat, wall.date.month.toNat, wall.date.day.toNat⟩,
+    wall.time.hour.toNat * 3600 + wall.time.minute.toNat * 60 + wall.time.second.toNat⟩
+
+/-- Set or release the operator's clock. `time now` returns to the clock of this machine. -/
+def setClock (clock : Clock) (state : AssemblyState wordDomain) (text : String) : IO Action := do
+  if text == "now" then
+    clock.set none
+    return .note "Inputs take the time of this machine's clock."
+  match Instant.ofIso? text with
+  | none => return .invalid s!"expected `time now` or `time YYYY-MM-DDTHH:MM`, got '{text}'"
+  | some time =>
+    if !decide time.Valid then return .invalid s!"'{text}' is not a valid date and time"
+    clock.set (some time)
+    let warning := if time < state.now then
+      s!" This is earlier than the last recorded time, {state.now.iso}." else ""
+    return .note s!"Inputs take the time {time.iso} until the next `time` line.{warning}"
 
 /-- Guided motion construction retains structured word edits and question identities. -/
 def motion : ExceptT String IO (Motion wordDomain) := do
@@ -63,7 +98,7 @@ def motion : ExceptT String IO (Motion wordDomain) := do
   | "previousQuestion" => pure (.previousQuestion (← value "Last question ID in scope: "))
   | "table" => pure .table
   | "takeFromTable" => pure (.takeFromTable (← value "Tabled main question ID: "))
-  | "recess" => pure (.recess (← value "Recess deadline, clock seconds: "))
+  | "recess" => pure (.recess (← instant "Recess ends at (YYYY-MM-DDTHH:MM): "))
   | "adjourn" => pure .adjourn
   | "withdrawal" => pure (.withdrawal (← value "Question ID: "))
   | "appeal" => pure (.appeal (← value "Ruling request ID: "))
@@ -102,10 +137,9 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
   | "closeConsent" => pure (.closeConsent actor)
   | "report" => pure (.report actor (← value "Committee ID: ") (← value "Main question ID: "))
   | "resumeDue" => pure (.resumeDue actor (← value "Main question ID: "))
-  | "advanceTime" => pure (.advanceTime actor (← date) (← value "Clock seconds: "))
   | "resumeRecess" => pure (.resumeRecess actor)
   | "nextMeeting" => pure (.nextMeeting actor
-      (← value "Calendar JSON (today, nextRegular, meeting, session, termsContinue): ")
+      (← value "Calendar JSON (nextRegular, meeting, session, termsContinue): ")
       (← value "New session (true/false): "))
   | _ => throw "unknown command; enter help to list actions"
 
@@ -114,11 +148,11 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "recognize", "speak", "yieldFloor", "propose", "second", "stateQuestion", "lackSecond",
   "withdraw",
   "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote", "vote", "announce",
-  "seekConsent", "object", "closeConsent", "report", "resumeDue", "advanceTime", "resumeRecess",
+  "seekConsent", "object", "closeConsent", "report", "resumeDue", "resumeRecess",
   "nextMeeting", "unsupported"]
 
 /-- Show actual pending wording and outstanding interpretive information before requesting input. -/
-def readAction (state : AssemblyState wordDomain) : IO Action := do
+def readAction (clock : Clock) (state : AssemblyState wordDomain) : IO Action := do
   print s!"\nMeeting {state.calendar.meeting}; revision {state.revision}; {phaseText state.phase}\n"
   let names := state.directory
   for question in state.pending do print (questionText names question ++ "\n")
@@ -126,8 +160,10 @@ def readAction (state : AssemblyState wordDomain) : IO Action := do
     print ("Proposed: " ++ questionText names proposal ++ "\n")
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
-  let some text ← line "Action (help, status, judge, export, quit, command name, or JSON): "
+  let some text ← line "Action (help, status, judge, export, time, quit, command name, or JSON): "
     | return .quit
+  if text.startsWith "time " then
+    return ← setClock clock state (text.drop 5).trimAscii.toString
   match text with
   | "quit" => return .quit
   | "export" => return .export
@@ -136,6 +172,8 @@ def readAction (state : AssemblyState wordDomain) : IO Action := do
   | "help" =>
     print (String.intercalate ", " commandNames ++ "\n")
     print "Enter a name for guided parameters, or paste a full command JSON object.\n"
+    print "Each input takes the time of this machine's clock. `time YYYY-MM-DDTHH:MM` sets \
+      the time by hand, and `time now` returns to the clock.\n"
     return .status
   | _ =>
     if text.startsWith "{" then

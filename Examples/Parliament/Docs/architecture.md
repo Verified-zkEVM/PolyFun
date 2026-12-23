@@ -35,8 +35,15 @@ kept separately in the decision history.
 
 Dates use Gregorian month lengths. The ordering key is not an elapsed-day count.
 The quarter predicate compares absolute calendar months and permits the remainder
-of the third following month. Within-day time is an explicit host input. Interruptions
-pause the saved speaker's clock; a date change releases that saved floor.
+of the third following month.
+
+An `Input` is a command together with an `Instant`, the date and time of day at which
+the command is given. The environment supplies the time, and no command sets it. The
+rule program of an input first requires a valid time that is no earlier than the last
+recorded one. It then reads the command in the state that `Procedure.advance` gives.
+Advancing the clock releases the floor of a speech whose time has run out. An
+interruption pauses the saved speaker's clock, and a date change releases that saved
+floor. A journal whose times run backwards does not replay.
 
 ## Specification and execution
 
@@ -147,8 +154,8 @@ correspondence with `LegalTrace` are proved. `ScriptRun` records a finite execut
 of an indexed script and proves that it replays. Arbitrary certified handlers
 preserve step safety but need not make progress or eventually adjourn.
 
-`replay` processes raw commands in order. Its failure value contains the failing
-index and command, rejection reason, previous state, accepted prefix, and that
+`replay` processes raw inputs in order. Its failure value contains the failing
+index and input, rejection reason, previous state, accepted prefix, and that
 prefix's events. `replay_error_prefix` proves that the retained prefix itself
 replays successfully and that the reported command fails at the retained state.
 It also proves agreement of the index with the accepted prefix length.

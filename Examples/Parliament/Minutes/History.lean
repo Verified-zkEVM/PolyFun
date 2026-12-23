@@ -22,11 +22,11 @@ inductive History (rules : Rules) (initial : AssemblyState D) : AssemblyState D 
   | snoc {state : AssemblyState D} (past : History rules initial state)
       (input : EnabledInput rules state) : History rules initial input.next
 
-/-- The raw command journal; certificates are reconstructed rather than serialized. -/
-def History.commands {rules : Rules} {initial state : AssemblyState D} :
-    History rules initial state → List (Command D)
+/-- The raw journal of timed commands; certificates are reconstructed rather than serialized. -/
+def History.inputs {rules : Rules} {initial state : AssemblyState D} :
+    History rules initial state → List (Input D)
   | .nil => []
-  | .snoc past input => past.commands ++ [input.command]
+  | .snoc past input => past.inputs ++ [input.input]
 
 /-- Observable effects of the accepted history. -/
 def History.events {rules : Rules} {initial state : AssemblyState D} :
@@ -36,16 +36,16 @@ def History.events {rules : Rules} {initial state : AssemblyState D} :
 
 theorem History.legalTrace {rules : Rules} {initial state : AssemblyState D}
     (history : History rules initial state) :
-    LegalTrace rules initial history.commands state history.events := by
+    LegalTrace rules initial history.inputs state history.events := by
   induction history with
   | nil => exact .nil _
   | snoc past input ih =>
-    simpa [History.commands, History.events] using
+    simpa [History.inputs, History.events, EnabledInput.input] using
       ih.append (LegalTrace.cons input.legal (.nil input.next))
 
 theorem History.replays {rules : Rules} {initial state : AssemblyState D}
     (history : History rules initial state) :
-    replay rules initial history.commands = .ok (state, history.events) :=
+    replay rules initial history.inputs = .ok (state, history.events) :=
   replay_complete history.legalTrace
 
 /-- An initialized assembly with its exact accepted execution history. -/
@@ -71,30 +71,30 @@ def Journal.accept {rules : Rules} (journal : Journal D rules)
   ⟨journal.initial, journal.initialValid,
     (meetingSystem D rules).update journal.state input, .snoc journal.history input⟩
 
-/-- Validate a raw command without changing the original journal on rejection. -/
-def Journal.submit {rules : Rules} (journal : Journal D rules) (command : Command D) :
+/-- Validate a raw input without changing the original journal on rejection. -/
+def Journal.submit {rules : Rules} (journal : Journal D rules) (input : Input D) :
     Except Rejection (Journal D rules) := do
-  let input ← checkInput rules journal.state command
-  pure (journal.accept input)
+  let enabled ← checkInput rules journal.state input
+  pure (journal.accept enabled)
 
-/-- Replay additional commands, identifying the first failing relative index. -/
+/-- Replay additional inputs, identifying the first failing relative index. -/
 def Journal.replay {rules : Rules} (journal : Journal D rules) :
-    List (Command D) → Except (Nat × Rejection) (Journal D rules)
+    List (Input D) → Except (Nat × Rejection) (Journal D rules)
   | [] => .ok journal
-  | command :: commands =>
-    match journal.submit command with
+  | input :: inputs =>
+    match journal.submit input with
     | .error error => .error (0, error)
     | .ok next =>
-      match next.replay commands with
+      match next.replay inputs with
       | .ok result => .ok result
       | .error (index, error) => .error (index + 1, error)
 
 theorem Journal.wellFormed {rules : Rules} (journal : Journal D rules) :
     journal.state.WellFormed := journal.history.legalTrace.wellFormed journal.initialValid
 
-theorem Journal.accept_commands {rules : Rules} (journal : Journal D rules)
+theorem Journal.accept_inputs {rules : Rules} (journal : Journal D rules)
     (input : EnabledInput rules journal.state) :
-    (journal.accept input).history.commands = journal.history.commands ++ [input.command] := rfl
+    (journal.accept input).history.inputs = journal.history.inputs ++ [input.input] := rfl
 
 theorem Journal.accept_update {rules : Rules} (journal : Journal D rules)
     (input : EnabledInput rules journal.state) :
