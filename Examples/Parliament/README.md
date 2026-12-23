@@ -89,6 +89,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | --- | --- |
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. A handler back into rule programs takes a rule out of force. |
 | [Shorthand](App/Shorthand.lean) | One table of verbs that drives the line reader, the help text and the line writer. |
+| [Tensions](Tensions.lean) | Places where the rule text admits two readings, each with a theorem that the readings differ. |
 | [Routine steps](Routine.lean) | The steps that a command implies, journals that extend a journal, and the entry of a line as a whole. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
@@ -110,7 +111,8 @@ actual definitions, gives its proof boundary, and is exercised by regression tes
 
 ## Guarantees and boundaries
 
-Read the [coverage ledger](Docs/coverage.md), [research sources](Docs/research.md),
+Read the [coverage ledger](Docs/coverage.md), the
+[ledger of tensions in the rule text](Docs/tensions.md), [research sources](Docs/research.md),
 [architecture](Docs/architecture.md), and [IO/minutes contract](Docs/runtime.md).
 Proofs establish behavior of the authored specification, recorded history and replay,
 and exact requested draft payloads. They do not establish that all RONR rules are

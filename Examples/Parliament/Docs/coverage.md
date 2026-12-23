@@ -4,6 +4,8 @@ This is an executable RONR-inspired subset for an ordinary formal assembly. Sect
 references below locate the research basis in RONR, 12th edition; they are not claims
 that every exception in a section is implemented. Governing rules take precedence
 through explicit configuration or a future extension, not through an invisible oracle.
+Where the text admits two readings, the [ledger of tensions](tensions.md) gives both and
+says which one the model takes.
 
 | Area | Implemented behavior | Boundary / source sections |
 | --- | --- | --- |

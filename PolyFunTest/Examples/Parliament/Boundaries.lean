@@ -127,3 +127,14 @@ example (rules : Rules) (s : AssemblyState wordDomain) (input : EnabledInput rul
 
 example (rules : Rules) (s : AssemblyState wordDomain) :
     boundedScript rules 0 s = IPFunctor.IFreeM.pure () := rfl
+
+-- The ledger of tensions and the entry of a line are part of the public API.
+noncomputable example := @Tensions.passes_twoThirds_eq_literal
+noncomputable example := @Tensions.no_rank_of_amendable_recess
+noncomputable example := @Journal.enter_singleton_of_ok
+noncomputable example := @Journal.Extends.inputs
+
+/-- A vote of two to one reaches two thirds under both readings, and a vote of three to two
+under neither. -/
+example : Tensions.literalTwoThirds ⟨2, 1⟩ = true ∧ Tensions.literalTwoThirds ⟨3, 2⟩ = false := by
+  decide
