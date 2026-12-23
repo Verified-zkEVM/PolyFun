@@ -230,8 +230,7 @@ example {α : Type} (k n : ℕ) (x : FreeM Keys α) (hx : x.IsChargeBound (fun _
 
 /-! ## Budgets observed through scripted replies
 
-The first example fails if a public call does not use up its row or a private draw uses one. The
-examples on `hiddenCall` show that scripted runs only see the budget along the answers the draws can
+The first example computes a run whose private draw leaves the script alone. The examples on `hiddenCall` show that scripted runs only see the budget along the answers the draws can
 give: the full budget needs draws that can give every answer. The `Stuck` example shows that both
 laws need an answer at every reached call. The last example passes a budget between programs with
 different private interfaces. -/

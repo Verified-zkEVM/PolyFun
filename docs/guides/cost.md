@@ -210,8 +210,8 @@ environment sees what the program spends.
 stays within `B` along the answers its draws can give exactly when no script makes a possible run
 spend more than `B`. If the draws can give every answer, this is the full charge bound
 (`FreeM.isChargeBound_iff_scripted`). Both laws need an answer at every reached call, because a run
-that gets stuck returns no meter. `FreeM.Path.exists_canReturn_scripted` gives the script for a
-completed path.
+that gets stuck returns no meter. `FreeM.Path.exists_canReturn_scripted` gives a script for every
+completed path whose private answers can be drawn.
 
 Budgets therefore pass along observations. If every possible scripted result of one program is also
 a possible result of another, the first stays within every budget of the second, even when their
