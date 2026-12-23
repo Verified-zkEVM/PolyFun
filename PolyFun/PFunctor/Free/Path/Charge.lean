@@ -118,7 +118,7 @@ theorem ProgramProgress.restrict_of_forall {allows : (a : P.A) → P.B a → Pro
     (x.restrict allows).ProgramProgress := by
   induction x using FreeM.rec with
   | pure a => trivial
-  | liftBind a r ih => exact ⟨hx.1.map fun b => ⟨b, hall a b⟩, fun b => ih b.1 (hx.2 b.1)⟩
+  | liftBind a r ih => exact ⟨hx.1.map fun b => ⟨b, hall a b⟩, fun b => ih b.val (hx.2 b.val)⟩
 
 namespace Path
 
