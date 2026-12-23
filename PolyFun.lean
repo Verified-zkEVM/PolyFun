@@ -101,6 +101,7 @@ public import PolyFun.IPFunctor.Free.Traversal
 public import PolyFun.IPFunctor.Free.Tuple
 public import PolyFun.IPFunctor.Lens.Basic
 public import PolyFun.IPFunctor.M
+public import PolyFun.IPFunctor.Nested
 public import PolyFun.IPFunctor.Notation
 public import PolyFun.IPFunctor.Notation.Common
 public import PolyFun.IPFunctor.Notation.Deterministic
