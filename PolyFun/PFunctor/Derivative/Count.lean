@@ -41,6 +41,7 @@ the first interface (`PFunctor.partialDerivativeSumInlEquiv`): a hole at a call 
 * `PFunctor.countWith`: the weighted count, with a coefficient in a semiring for each request.
 * `PFunctor.ofArity`: the interface with a given number of answers to each request.
 * `PFunctor.partialDerivative`: the partial derivative in one sort of answers.
+* `PFunctor.mvCountWith`: the joint counts of several sorts under a weight on requests.
 * `PFunctor.mvCount`: the count of a finite interface with sorted answers.
 
 ## Main statements
@@ -338,28 +339,82 @@ theorem degree_partialDerivativeSort (sort : (a : P.A) → P.B a → σ) (i : σ
   rw [finsum_eq_sum_of_fintype, degree_eq_sum, Fintype.sum_eq_add_sum_subtype_ne _ x.1.2, x.2,
     add_tsub_cancel_left]
 
+variable {S : Type*} [CommSemiring S]
+
+/-- Give each request its own weight and count its answers separately by sort. -/
+@[expose] noncomputable def mvCountWith (P : PFunctor.{uA, uB})
+    (sort : (a : P.A) → P.B a → σ) (weight : P.A → S) : MvPolynomial σ S :=
+  ∑ᶠ a, MvPolynomial.monomial (degree sort a) (weight a)
+
+@[simp] theorem mvCountWith_one (sort : (a : P.A) → P.B a → σ) :
+    mvCountWith P sort (fun _ => (1 : ℕ)) = mvCount P sort := rfl
+
+/-- The joint coefficient is the total weight at the prescribed counts of all sorts. -/
+theorem coeff_mvCountWith [Fintype P.A] [DecidableEq σ] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) (d : σ →₀ ℕ) :
+    (mvCountWith P sort w).coeff d = ∑ a ∈ Finset.univ.filter (degree sort · = d), w a := by
+  simp only [mvCountWith, finsum_eq_sum_of_fintype, MvPolynomial.coeff_sum,
+    MvPolynomial.coeff_monomial, Finset.sum_filter]
+
+/-- Setting every variable to one forgets all counts. -/
+theorem eval_mvCountWith_one [Fintype P.A] (sort : (a : P.A) → P.B a → σ) (w : P.A → S) :
+    MvPolynomial.eval (fun _ => 1) (mvCountWith P sort w) = ∑ a, w a := by
+  simp [mvCountWith, finsum_eq_sum_of_fintype, MvPolynomial.eval_monomial, Finsupp.prod]
+
+/-- Identifying all variables counts the total number of answers. -/
+theorem mvCountWith_diagonal [Finite P.A] [∀ a, Finite (P.B a)]
+    (sort : (a : P.A) → P.B a → σ) (w : P.A → S) :
+    MvPolynomial.eval₂Hom Polynomial.C (fun _ => Polynomial.X) (mvCountWith P sort w) =
+      countWith P w := by
+  classical
+  have := fun a => Fintype.ofFinite (P.B a)
+  have := Fintype.ofFinite P.A
+  rw [mvCountWith, finsum_eq_sum_of_fintype, map_sum, countWith_eq_sum]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  rw [MvPolynomial.eval₂Hom_monomial, degree_eq_sum,
+    ← Finsupp.prod_finsetSum_index (fun _ => pow_zero _) (fun _ => pow_add _)]
+  simp [Finsupp.prod_single_index, Nat.card_eq_fintype_card, Polynomial.C_mul_X_pow_eq_monomial]
+
+/-- Differentiate in two distinct sorts to count pairs with one member of each sort. -/
+theorem eval_pderiv_pderiv_mvCountWith [Fintype P.A] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) {i j : σ} (h : i ≠ j) :
+    MvPolynomial.eval (fun _ => 1)
+      (MvPolynomial.pderiv j (MvPolynomial.pderiv i (mvCountWith P sort w))) =
+      ∑ a, w a * (degree sort a i : S) * degree sort a j := by
+  classical
+  simp [mvCountWith, finsum_eq_sum_of_fintype, MvPolynomial.eval_monomial, Finsupp.prod,
+    Finsupp.tsub_apply, Finsupp.single_eq_of_ne h.symm]
+
+/-- A marked answer retains the weight of its request. -/
+theorem pderiv_mvCountWith [Finite P.A] [∀ a, Finite (P.B a)]
+    (sort : (a : P.A) → P.B a → σ) (w : P.A → S) (i : σ) :
+    MvPolynomial.pderiv i (mvCountWith P sort w) =
+      mvCountWith (partialDerivative P sort i) (partialDerivativeSort sort i)
+        (fun x => w x.1.1) := by
+  classical
+  have := Fintype.ofFinite P.A
+  have := fun a => Fintype.ofFinite (P.B a)
+  rw [mvCountWith, finsum_eq_sum_of_fintype, map_sum, mvCountWith]
+  simp only [degree_partialDerivativeSort]
+  change _ = ∑ᶠ x : {x : Σ a, P.B a // sort x.1 x.2 = i},
+    MvPolynomial.monomial (degree sort x.1.1 - Finsupp.single i 1) (w x.1.1)
+  rw [finsum_eq_sum_of_fintype,
+    ← Finset.sum_subtype (Finset.univ.filter fun x : Σ a, P.B a => sort x.1 x.2 = i) (by simp)
+      (fun x => MvPolynomial.monomial (degree sort x.1 - Finsupp.single i 1) (w x.1)),
+    Finset.sum_filter, Fintype.sum_sigma]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  rw [MvPolynomial.pderiv_monomial, degree_apply]
+  change _ = ∑ b, if sort a b = i then
+    MvPolynomial.monomial (degree sort a - Finsupp.single i 1) (w a) else 0
+  rw [← Finset.sum_filter, Finset.sum_const, MvPolynomial.smul_monomial, nsmul_eq_mul,
+    Nat.card_eq_fintype_card, Fintype.card_subtype, mul_comm]
+
 /-- **The count of a partial derivative is the partial derivative of the count.** -/
 theorem pderiv_mvCount [Finite P.A] [∀ a, Finite (P.B a)] (sort : (a : P.A) → P.B a → σ)
     (i : σ) :
     MvPolynomial.pderiv i (mvCount P sort) =
       mvCount (partialDerivative P sort i) (partialDerivativeSort sort i) := by
-  classical
-  have := Fintype.ofFinite P.A
-  have := fun a => Fintype.ofFinite (P.B a)
-  rw [mvCount, finsum_eq_sum_of_fintype, map_sum, mvCount]
-  simp only [degree_partialDerivativeSort]
-  change _ = ∑ᶠ x : {x : Σ a, P.B a // sort x.1 x.2 = i},
-    MvPolynomial.monomial (degree sort x.1.1 - Finsupp.single i 1) 1
-  rw [finsum_eq_sum_of_fintype,
-    ← Finset.sum_subtype (Finset.univ.filter fun x : Σ a, P.B a => sort x.1 x.2 = i) (by simp)
-      (fun x => MvPolynomial.monomial (degree sort x.1 - Finsupp.single i 1) (1 : ℕ)),
-    Finset.sum_filter, Fintype.sum_sigma]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  rw [MvPolynomial.pderiv_monomial, one_mul, degree_apply]
-  change _ = ∑ b, if sort a b = i then
-    MvPolynomial.monomial (degree sort a - Finsupp.single i 1) (1 : ℕ) else 0
-  rw [← Finset.sum_filter, Finset.sum_const, MvPolynomial.smul_monomial, smul_eq_mul, mul_one,
-    Nat.card_eq_fintype_card, Fintype.card_subtype, Nat.cast_id]
+  simpa only [mvCountWith_one] using pderiv_mvCountWith sort (fun _ => (1 : ℕ)) i
 
 end Partial
 
