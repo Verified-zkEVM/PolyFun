@@ -35,6 +35,8 @@ writer monad.
 
 ## Main statements
 
+* `PFunctor.TraceList.occurrences_eq_length_filter`, `PFunctor.TraceList.getAt?_eq_some_iff`:
+  count and retrieve answers in the list of events at one position.
 * `PFunctor.Trace.mapChart_id`, `PFunctor.Trace.mapChart_comp`: `mapChart` is functorial.
 * `PFunctor.Trace.toMonoid_mapChart`: `toMonoid` is natural in charts.
 
@@ -230,6 +232,27 @@ theorem getAt?_of_mul {P : PFunctor.{uA, uB}} [DecidableEq P.A]
   | of_mul event tail ih =>
       rw [getAt?_of_mul, occurrences_of_mul]
       grind
+
+/-- Count the entries that remain after filtering for one position. -/
+theorem occurrences_eq_length_filter {P : PFunctor.{uA, uB}} [DecidableEq P.A]
+    (target : P.A) (events : TraceList P) :
+    occurrences target events = (events.toList.filter fun e => e.1 = target).length :=
+  List.countP_eq_length_filter
+
+/-- Lookup succeeds exactly when the filtered list has the requested event at that index. -/
+theorem getAt?_eq_some_iff {P : PFunctor.{uA, uB}} [DecidableEq P.A]
+    (events : TraceList P) (target : P.A) (n : Nat) (answer : P.B target) :
+    getAt? events target n = some answer ↔
+      (events.toList.filter fun e => e.1 = target)[n]? = some ⟨target, answer⟩ := by
+  induction events using FreeMonoid.mulRecOn generalizing n with
+  | one => simp
+  | of_mul event tail ih =>
+    rw [getAt?_of_mul, FreeMonoid.toList_of_mul]
+    rcases event with ⟨a, u⟩
+    by_cases h : a = target
+    · subst a
+      cases n <;> simp [ih, Idx]
+    · simp [h, ih]
 
 /-- The generator following a prefix is found at the prefix's occurrence count. -/
 theorem getAt?_mul_self_occurrences {P : PFunctor.{uA, uB}} [DecidableEq P.A]

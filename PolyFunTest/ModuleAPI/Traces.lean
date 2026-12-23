@@ -48,6 +48,15 @@ example {P : PFunctor.{uA, uB}} [DecidableEq P.A]
       TraceList.occurrences target first + TraceList.occurrences target second := by
   rw [TraceList.occurrences_mul]
 
+-- Read a dependent list at independent universes without changing the transparency of Idx.
+example {P : PFunctor.{uA, uB}} [DecidableEq P.A] (log : List P.Idx)
+    (a : P.A) (n : Nat) (u : P.B a)
+    (h : (log.filter fun e => e.1 = a)[n]? = some ⟨a, u⟩) :
+    n < TraceList.occurrences a (FreeMonoid.ofList log) ∧
+      TraceList.getAt? (FreeMonoid.ofList log) a n = some u := by
+  rw [TraceList.occurrences_eq_length_filter, TraceList.getAt?_eq_some_iff]
+  exact ⟨List.getElem?_eq_some_iff.mp h |>.choose, h⟩
+
 example {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (before after : TraceList P) (target : P.A) (answer : P.B target) :
     TraceList.getAt? (before * (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * after))
