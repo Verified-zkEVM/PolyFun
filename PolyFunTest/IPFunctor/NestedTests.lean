@@ -9,12 +9,14 @@ module
 public import PolyFun.IPFunctor.Nested
 
 /-!
-# Nested inductive types: rose trees and iterated nesting
+# Nested inductive types: rose trees, iterated nesting and boundary cases
 
-Lists and options as one-container families, rose trees `node : List T → T` as a nested
-signature, and the iterated nesting `node : List (Option T) → T` as a nested signature over the
-composite family. The checks exercise the equivalences with the W-type of the composite
-polynomial and with the mutual translation.
+Lists and options as one-container families, rose trees `node : List T → T` as a nested signature,
+and the iterated nesting `node : List (Option T) → T` over the composite family.
+
+`roseEquiv` identifies the encoded rose trees with a nested inductive type declared in Lean, from
+the injectivity of its constructors and its induction principle. The boundary cases are a signature
+without a base case, whose type is empty, and an algebra that is not good.
 -/
 
 @[expose] public noncomputable section
@@ -72,6 +74,71 @@ example :
   ContainerFamily.compTreeEquiv listFam optFam PUnit.unit _ PUnit.unit
 
 example : listOptSig.T ≃ listOptSig.mutualPoly.W none := listOptSig.equivMutual
+
+/-- Rose trees as a nested inductive type of Lean. -/
+inductive Rose : Type
+  /-- A node with its list of children. -/
+  | node : List Rose → Rose
+
+/-- The sorts of the mutual translation of `Rose`: rose trees, and lists of rose trees. -/
+def RoseSort : Option PUnit.{1} → Type
+  | none => Rose
+  | some _ => List Rose
+
+/-- The constructors of `Rose` and of `List Rose`, as an algebra of the mutual translation. -/
+def roseMk : ∀ {s : Option PUnit.{1}} (a : roseSig.mutualPoly.A s),
+    ((b : roseSig.mutualPoly.B s a) → RoseSort (roseSig.mutualPoly.src s a b)) → RoseSort s
+  | none, _, f => Rose.node (f (Sum.inr PUnit.unit))
+  | some _, false, _ => ([] : List Rose)
+  | some _, true, f => (f (Sum.inl PUnit.unit) :: f (Sum.inr PUnit.unit) : List Rose)
+
+theorem roseMk_isGood : IPFunctor.W.IsGood roseMk where
+  inj := by
+    rintro (_ | _) a a' f f' h
+    · refine ⟨rfl, heq_of_eq (funext fun b => ?_)⟩
+      rcases b with b | _
+      · exact b.elim
+      · exact Rose.node.inj h
+    · rcases a with _ | _ <;> rcases a' with _ | _
+      · exact ⟨rfl, heq_of_eq (funext fun b => by rcases b with b | b <;> exact b.elim)⟩
+      · exact absurd h (List.cons_ne_nil _ _).symm
+      · exact absurd h (List.cons_ne_nil _ _)
+      · refine ⟨rfl, heq_of_eq (funext fun b => ?_)⟩
+        rcases b with _ | _
+        · exact (List.cons.inj h).1
+        · exact (List.cons.inj h).2
+  ind C h := by
+    have hnil : C (some PUnit.unit) ([] : List Rose) :=
+      h (some PUnit.unit) false (fun b => by rcases b with b | b <;> exact b.elim)
+        fun b => by rcases b with b | b <;> exact b.elim
+    have hcons (r : Rose) (l : List Rose) (hr : C none r) (hl : C (some PUnit.unit) l) :
+        C (some PUnit.unit) (r :: l : List Rose) :=
+      h (some PUnit.unit) true
+        (fun | Sum.inl _ => r | Sum.inr _ => l) fun | Sum.inl _ => hr | Sum.inr _ => hl
+    have hnode (l : List Rose) (hl : C (some PUnit.unit) l) : C none (Rose.node l) :=
+      h none PUnit.unit (fun | Sum.inl b => b.elim | Sum.inr _ => l)
+        fun | Sum.inl b => b.elim | Sum.inr _ => hl
+    rintro (_ | _) x
+    · exact Rose.rec (motive_1 := C none) (motive_2 := C (some PUnit.unit)) hnode hnil hcons x
+    · exact Rose.rec_1 (motive_1 := C none) (motive_2 := C (some PUnit.unit)) hnode hnil hcons x
+
+/-- The rose trees declared in Lean are the type of the nested signature `roseSig`. -/
+def roseEquiv : Rose ≃ roseSig.T := NestSig.equivOfGood roseMk_isGood
+
+/-- Without a base case the nested type is empty: `node : List T → T → T`. -/
+def loopSig : NestSig PUnit.{1} := { roseSig with D := fun _ => PUnit }
+
+example : IsEmpty loopSig.T :=
+  ⟨NestSig.T.rec (motive_2 := fun _ _ => True) (fun _ _ _ ih _ => ih PUnit.unit)
+    fun _ _ _ _ _ _ => trivial⟩
+
+/-- The one-point algebra has the induction principle, but its constructor map is not injective. -/
+example : ¬ IPFunctor.W.IsGood (P := roseSig.mutualPoly) (X := fun _ => PUnit.{1})
+    (fun _ _ => PUnit.unit) := fun h =>
+  Bool.false_ne_true (h.inj (i := some PUnit.unit) (a := false) (a' := true)
+    (f := fun _ => PUnit.unit) (f' := fun _ => PUnit.unit) rfl).1
+
+example : IPFunctor.W.IsGood (P := roseSig.mutualPoly) IPFunctor.W.mk := IPFunctor.W.isGood_mk
 
 end PolyFunTest.Nested
 

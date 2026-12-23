@@ -11,44 +11,46 @@ public import PolyFun.IPFunctor.Basic
 # Nested inductive types as indexed W-types
 
 A nested inductive type has constructors whose fields apply a container to the type being
-defined, as in `inductive Rose | node : List Rose → Rose`. This file presents such a type as the
-W-type of a composite polynomial and proves that it is equivalent to the W-type of an indexed
-polynomial over the sorts `Option J`: the sort `none` is the block, and the sort `some j` is the
-auxiliary sort of container `j`. This is the mutual translation that Lean's kernel performs on
-nested inductives.
+defined, as in `inductive Rose | node : List Rose → Rose`. This file presents such a type in two
+ways: as the W-type of a composite polynomial, and as one sort of the W-type of an indexed
+polynomial over the sorts `Option J`. In the second, the sort `none` is the type itself and the sort
+`some j` is container `j` applied to it. This is the translation of a nested inductive type into a
+mutual block, and the recursors of the two presentations agree.
 
-* `ContainerFamily J` is a family of containers indexed by `J`, each given as the initial algebra
-  of a polynomial with element positions `E` and recursive positions `F`; a recursive position
-  may lead to another container of the family (`next`). `ContainerFamily.Tree R α j` is
-  container `j` applied to `α`. The shapes of a container may carry data.
-* `ContainerFamily.toPFunctor R j` is container `j` as a polynomial functor: its shapes are the
-  trees with unit elements and its positions are the element positions of a tree.
-  `ContainerFamily.treeEquiv` is the equivalence `R.Tree α j ≃ (R.toPFunctor j).Obj α`.
-* `NestSig J` is a nested signature: block shapes `A` (constructor and data), direct recursive
-  positions `D a`, which may be infinite, and nested positions `N a`, each under container
-  `nest a k`.
-* `NestSig.T S` is the nested inductive type. `NestSig.compPFunctor S` is the composite of the
-  block polynomial with the containers, and `NestSig.equivW` is `S.T ≃ S.compPFunctor.W`.
-* `NestSig.mutualPoly S : IPFunctor.Endo (Option J)` is the indexed polynomial of the mutual
-  translation, and `IPFunctor.W` is the indexed W-type. `NestSig.toW`/`NestSig.ofW` and the four
-  inverse laws give `NestSig.equivMutual : S.T ≃ S.mutualPoly.W none` and
-  `NestSig.equivMutualAux : S.R.Tree S.T j ≃ S.mutualPoly.W (some j)`; `NestSig.compEquivMutual` is
-  `S.compPFunctor.W ≃ S.mutualPoly.W none`.
-* `NestSig.rec_toW` and `NestSig.rec_toWAux` state that the recursor `NestSig.T.rec` of the
-  nested type is the recursor `IPFunctor.W.rec` of the indexed W-type along the equivalence.
-* `IPFunctor.W.IsGood mk` states that an algebra of an indexed polynomial has an injective
-  constructor map and the induction principle; `IPFunctor.W.equivOfGood` identifies a good
-  algebra with the indexed W-type along the fold, and `IPFunctor.W.rec_corr`/`rec_unique`
-  identify the functions with the ι-equations of the recursor. `NestSig.equivOfGood` and
-  `NestSig.equivOfGoodAux` identify a good algebra of the mutual translation with the nested
-  type and its containers. `NestSig.rec_fold_toW`/`rec_fold_toWAux`: along the fold and `toW`,
-  a function with the ι-equations of an algebra is the recursor `T.rec` of the nested type with
-  the algebra's minor premises (`NestSig.recAlg`).
-* `ContainerFamily.comp R₁ R₂ j₂` places the elements of the containers of `R₁` into
-  container `j₂` of `R₂`. `ContainerFamily.compTreeEquiv` is
-  `(R₁.comp R₂ j₂).Tree α (.inl j) ≃ R₁.Tree (R₂.Tree α j₂) j`, so iterated nesting
-  (`List (Option T)`) is a nested signature over `J₁ ⊕ J₂`, and the theorems above give its
-  translation into a mutual block over `Option (J₁ ⊕ J₂)`.
+The block has one sort and no indices. A nested occurrence is a container of the family applied to
+the block; an occurrence inside two containers is covered by `ContainerFamily.comp`.
+
+## Main definitions
+
+* `IPFunctor.W P`: the W-type of an indexed polynomial endofunctor.
+* `ContainerFamily J`: a family of containers, each the initial algebra of a polynomial, whose
+  recursive positions may lead to another container of the family. `ContainerFamily.Tree R α j` is
+  container `j` applied to `α`, and `ContainerFamily.toPFunctor R j` is container `j` as a
+  polynomial functor.
+* `ContainerFamily.comp R₁ R₂ j₂`: the family in which the elements of the containers of `R₁` lie
+  in container `j₂` of `R₂`.
+* `NestSig J`: a nested signature, and `NestSig.T S`, its nested inductive type.
+* `NestSig.compPFunctor S`: the composite of the polynomial of the block with the containers.
+* `NestSig.mutualPoly S`: the indexed polynomial of the mutual translation, over `Option J`.
+* `IPFunctor.W.IsGood mk`: the constructor map `mk` of an algebra is injective, and the algebra has
+  the induction principle for `Prop`-valued motives.
+
+## Main statements
+
+* `ContainerFamily.treeEquiv`: container `j` applied to `α` is the extension of its polynomial
+  functor.
+* `ContainerFamily.compTreeEquiv`: a container of `R₁` applied to container `j₂` of `R₂` is one
+  container of the composite family, so `List (Option T)` is a single nested occurrence.
+* `NestSig.equivW`: the nested type is the W-type of the composite polynomial.
+* `NestSig.equivMutual`, `NestSig.equivMutualAux`: the nested type, and its containers, are the
+  sorts of the W-type of the mutual translation.
+* `NestSig.recTgt_ofW`, `NestSig.rec_toW`: along these equivalences, the recursor of the nested type
+  is the recursor of the indexed W-type.
+* `IPFunctor.W.equivOfGood`: a good algebra is the indexed W-type, along the fold.
+* `IPFunctor.W.rec_unique`: on a good algebra, a function is determined by the ι-equations.
+* `NestSig.equivOfGood`: a good algebra of the mutual translation is the nested type.
+* `NestSig.rec_fold_toW`: a function on an algebra with the ι-equations is the recursor of the
+  nested type, for motives that depend on the sort only.
 
 ## References
 
@@ -56,8 +58,6 @@ Containers and the construction of strictly positive types as W-types of contain
 Abbott, Altenkirch and Ghani [AAG05]; indexed containers and their initial algebras follow
 Altenkirch, Ghani, Hancock, McBride and Morris [AGHMM15]; see `REFERENCES.md`.
 -/
-
-set_option inductive.autoPromoteIndices false
 
 @[expose] public section
 
@@ -92,7 +92,7 @@ structure ContainerFamily (J : Type uJ) where
 
 namespace ContainerFamily
 
-variable {J : Type uJ} (R : ContainerFamily J)
+variable {J : Type uJ}
 
 /-- Container `j` of the family applied to `α`: the initial algebra of the polynomial of the
 family, with elements in `α`. -/
@@ -101,7 +101,7 @@ inductive Tree (R : ContainerFamily.{u} J) (α : Type v) : J → Type (max uJ u 
   | mk (j : J) (c : R.A j) (e : R.E j c → α) (f : (b : R.F j c) → Tree R α (R.next j c b)) :
       Tree R α j
 
-variable {R}
+variable {R : ContainerFamily.{u} J}
 
 /-- The functorial action of a container on maps. -/
 def Tree.map {α : Type v} {β : Type v'} (g : α → β) : {j : J} → R.Tree α j → R.Tree β j
@@ -169,9 +169,9 @@ theorem Tree.map_fill {α : Type v} {β : Type v'} (g : α → β) :
     funext b
     exact Tree.map_fill g (f b) _
 
-/-- A node of the extension: a shape with its elements, from the elements at the element
-positions and the shapes with elements of the children. -/
-def nodeObj {α : Type v} (j : J) (c : R.A j) (e : R.E j c → α)
+/-- A node of `R.toPFunctor j` applied to `α`: a shape with its elements, from the elements at the
+element positions and the shapes with elements of the children. -/
+private def nodeObj {α : Type v} (j : J) (c : R.A j) (e : R.E j c → α)
     (ch : (b : R.F j c) → Σ s : R.Tree PUnit.{u + 1} (R.next j c b), Pos s → α) :
     Σ s : R.Tree PUnit.{u + 1} j, Pos s → α :=
   ⟨.mk j c (fun _ => PUnit.unit) (fun b => (ch b).1), fun
@@ -206,11 +206,6 @@ theorem Tree.shape_contents_fill {α : Type v} : {j : J} → (s : R.Tree PUnit.{
     congr 1
     funext b
     exact Tree.shape_contents_fill (f b) _
-
-theorem Tree.shape_contents_of_eq_fill {α : Type v} {j : J} (t : R.Tree α j)
-    (s : R.Tree PUnit.{u + 1} j) (g : Pos s → α) (h : t = Tree.fill s g) :
-    (⟨t.shape, t.contents⟩ : Σ s : R.Tree PUnit.{u + 1} j, Pos s → α) = ⟨s, g⟩ := by
-  subst h; exact Tree.shape_contents_fill s g
 
 /-- Container `j` as a polynomial functor: shapes are the trees with unit elements, positions
 are their element positions. -/
@@ -479,13 +474,6 @@ def equivMutualAux (S : NestSig J) (j : J) : S.R.Tree S.T j ≃ S.mutualPoly.W (
 
 /-! ## The recursors correspond -/
 
-/-- Dependent function extensionality up to `HEq`. -/
-theorem hfunext {α : Sort uA} {β β' : α → Sort w} {f : ∀ a, β a} {g : ∀ a, β' a}
-    (h : ∀ a, HEq (f a) (g a)) : HEq f g := by
-  have hβ : β = β' := funext fun a => type_eq_of_heq (h a)
-  subst hβ
-  exact heq_of_eq (funext fun a => eq_of_heq (h a))
-
 section RecIso
 
 variable {M1 : S.T → Sort w} {M2 : (j : J) → S.R.Tree S.T j → Sort w}
@@ -513,44 +501,37 @@ noncomputable def recW : {s : Option J} → (w : S.mutualPoly.W s) → Mot M1 M2
       fmk j c (fun x => ofW (f (Sum.inl x))) (fun b => ofW (f (Sum.inr b)))
         (fun x => ih (Sum.inl x)) fun b => ih (Sum.inr b)
 
-omit fmk in
-theorem heq_fnode {a : S.A} {rs rs' : S.D a → S.T}
-    {ns ns' : (k : S.N a) → S.R.Tree S.T (S.nest a k)} (hr : rs = rs') (hn : ns = ns')
-    {x : ∀ d, M1 (rs d)} {x' : ∀ d, M1 (rs' d)} {y : ∀ k, M2 (S.nest a k) (ns k)}
-    {y' : ∀ k, M2 (S.nest a k) (ns' k)} (hx : HEq x x') (hy : HEq y y') :
-    HEq (fnode a rs ns x y) (fnode a rs' ns' x' y') := by
-  subst hr; subst hn; cases hx; cases hy; rfl
+/-- The recursors of the nested type and of its containers, as one function on the sorts of the
+mutual translation. -/
+noncomputable def recTgt : (s : Option J) → (t : S.Tgt s) → Mot M1 M2 s t
+  | none => T.rec (motive_1 := M1) (motive_2 := M2) fnode fmk
+  | some _ => T.rec_1 (motive_1 := M1) (motive_2 := M2) fnode fmk
 
-omit fnode in
-theorem heq_fmk {j : J} {c : S.R.A j} {e e' : S.R.E j c → S.T}
-    {f f' : (b : S.R.F j c) → S.R.Tree S.T (S.R.next j c b)} (he : e = e') (hf : f = f')
-    {x : ∀ a, M1 (e a)} {x' : ∀ a, M1 (e' a)} {y : ∀ b, M2 (S.R.next j c b) (f b)}
-    {y' : ∀ b, M2 (S.R.next j c b) (f' b)} (hx : HEq x x') (hy : HEq y y') :
-    HEq (fmk j c e f x y) (fmk j c e' f' x' y') := by
-  subst he; subst hf; cases hx; cases hy; rfl
+/-- Along `ofW`, the recursors of the nested type and of its containers are the recursor of the
+indexed W-type of the mutual translation. -/
+theorem recTgt_ofW {s : Option J} (w : S.mutualPoly.W s) :
+    recTgt fnode fmk s (ofW w) = recW fnode fmk w := by
+  induction w with
+  | @mk i a f ih =>
+    rcases i with _ | j
+    · exact congrArg₂ (fnode a _ _) (funext fun d => ih (Sum.inl d))
+        (funext fun k => ih (Sum.inr k))
+    · exact congrArg₂ (fmk j a _ _) (funext fun x => ih (Sum.inl x))
+        (funext fun b => ih (Sum.inr b))
 
-mutual
-/-- The recursor of the nested type is the recursor of the indexed W-type of the mutual
-translation, at the block sort. -/
-theorem rec_toW : ∀ t : S.T,
-    HEq (T.rec (motive_1 := M1) (motive_2 := M2) fnode fmk t)
-      (recW fnode fmk (toW t) : Mot M1 M2 none (ofW (toW t)))
-  | .node a rs ns => by
-    rw [toW_node]
-    exact heq_fnode fnode (funext fun d => (ofW_toW (rs d)).symm)
-      (funext fun k => (ofW_toWAux (ns k)).symm)
-      (hfunext fun d => rec_toW (rs d)) (hfunext fun k => rec_toWAux (ns k))
-/-- The recursor of the nested type at a container is the recursor of the indexed W-type at the
-auxiliary sort. -/
-theorem rec_toWAux : ∀ {j : J} (t : S.R.Tree S.T j),
-    HEq (T.rec_1 (motive_1 := M1) (motive_2 := M2) fnode fmk t)
-      (recW fnode fmk (toWAux t) : Mot M1 M2 (some j) (ofW (toWAux t)))
-  | _, .mk j c e f => by
-    rw [toWAux_mk]
-    exact heq_fmk fmk (funext fun x => (ofW_toW (e x)).symm)
-      (funext fun b => (ofW_toWAux (f b)).symm)
-      (hfunext fun x => rec_toW (e x)) (hfunext fun b => rec_toWAux (f b))
-end
+/-- The recursor of the nested type at `t` is the recursor of the indexed W-type at `toW t`. The
+equality is heterogeneous because the motive of the second is taken at `ofW (toW t)`, which equals
+`t` by `NestSig.ofW_toW`; `NestSig.recTgt_ofW` is the statement without this. -/
+theorem rec_toW (t : S.T) :
+    HEq (T.rec (motive_1 := M1) (motive_2 := M2) fnode fmk t) (recW fnode fmk (toW t)) :=
+  (congr_arg_heq (recTgt fnode fmk none) (ofW_toW t).symm).trans
+    (heq_of_eq (recTgt_ofW fnode fmk (toW t)))
+
+/-- The recursor of the nested type at a container, as in `NestSig.rec_toW`. -/
+theorem rec_toWAux {j : J} (t : S.R.Tree S.T j) :
+    HEq (T.rec_1 (motive_1 := M1) (motive_2 := M2) fnode fmk t) (recW fnode fmk (toWAux t)) :=
+  (congr_arg_heq (recTgt fnode fmk (some j)) (ofW_toWAux t).symm).trans
+    (heq_of_eq (recTgt_ofW fnode fmk (toWAux t)))
 
 end RecIso
 
@@ -609,25 +590,20 @@ end
 
 theorem toWc_ofWc : ∀ w : S.compPFunctor.W, toWc (ofWc w) = w
   | ⟨⟨a, sh⟩, g⟩ => by
-    have h₁ : toWc (ofWc ⟨⟨a, sh⟩, g⟩) = compNode a (fun d => toWc (ofWc (g (Sum.inl d))))
-        (fun k => ⟨(toWcAux (ContainerFamily.Tree.fill (sh k) fun p =>
-            ofWc (g (Sum.inr ⟨k, p⟩)))).shape,
-          (toWcAux (ContainerFamily.Tree.fill (sh k) fun p =>
-            ofWc (g (Sum.inr ⟨k, p⟩)))).contents⟩) := by
-      rw [ofWc, toWc]
-      rfl
-    have h₂ : (⟨⟨a, sh⟩, g⟩ : S.compPFunctor.W) = compNode a (fun d => g (Sum.inl d))
-        (fun k => ⟨sh k, fun p => g (Sum.inr ⟨k, p⟩)⟩) := by
-      exact congrArg (WType.mk (β := S.compPFunctor.B) ⟨a, sh⟩)
+    have h : (⟨⟨a, sh⟩, g⟩ : S.compPFunctor.W) = compNode a (fun d => g (Sum.inl d))
+        (fun k => ⟨sh k, fun p => g (Sum.inr ⟨k, p⟩)⟩) :=
+      congrArg (WType.mk (β := S.compPFunctor.B) ⟨a, sh⟩)
         (funext fun b => by rcases b with d | ⟨k, p⟩ <;> rfl)
-    rw [h₁, h₂]
-    congr 1
-    · funext d; exact toWc_ofWc (g (Sum.inl d))
-    · funext k
-      exact ContainerFamily.Tree.shape_contents_of_eq_fill _ (sh k) _
-        ((toWcAux_eq_map _).trans ((ContainerFamily.Tree.map_fill toWc (sh k) _).trans
-          (congrArg (ContainerFamily.Tree.fill (sh k))
-            (funext fun p => toWc_ofWc (g (Sum.inr ⟨k, p⟩))))))
+    rw [ofWc, toWc]
+    refine (congrArg₂ (compNode a) (funext fun d => toWc_ofWc (g (Sum.inl d)))
+      (funext fun k => ?_)).trans h.symm
+    have ht : toWcAux (ContainerFamily.Tree.fill (sh k) fun p => ofWc (g (Sum.inr ⟨k, p⟩))) =
+        ContainerFamily.Tree.fill (sh k) fun p => g (Sum.inr ⟨k, p⟩) :=
+      (toWcAux_eq_map _).trans ((ContainerFamily.Tree.map_fill toWc (sh k) _).trans
+        (congrArg (ContainerFamily.Tree.fill (sh k))
+          (funext fun p => toWc_ofWc (g (Sum.inr ⟨k, p⟩)))))
+    exact (congrArg (ContainerFamily.treeEquiv _ _) ht).trans
+      ((ContainerFamily.treeEquiv _ _).right_inv ⟨sh k, _⟩)
 
 /-- The nested type is the W-type of the composite polynomial. -/
 def equivW (S : NestSig J) : S.T ≃ S.compPFunctor.W where
@@ -671,6 +647,11 @@ variable {mk : ∀ {i : I} (a : P.A i), ((b : P.B i a) → X (P.src i a b)) → 
 theorem fold_mk {i : I} (a : P.A i) (f : (b : P.B i a) → P.W (P.src i a b)) :
     fold mk (.mk a f) = mk a fun b => fold mk (f b) := rfl
 
+/-- The indexed W-type with its constructor is a good algebra. -/
+theorem isGood_mk : IsGood (P := P) (X := P.W) W.mk where
+  inj h := by cases h; exact ⟨rfl, HEq.rfl⟩
+  ind C h i w := by induction w with | mk a f ih => exact h _ a f ih
+
 theorem fold_injective (h : IsGood mk) {i : I} : Function.Injective (fold mk (i := i)) := by
   intro w
   induction w with
@@ -690,9 +671,12 @@ theorem fold_surjective (h : IsGood mk) {i : I} : Function.Surjective (fold mk (
   choose g hg using hf
   exact ⟨.mk a g, congrArg (mk a) (funext hg)⟩
 
-/-- A good algebra is the indexed W-type. -/
+/-- A good algebra is the indexed W-type; the equivalence is the fold. -/
 noncomputable def equivOfGood (h : IsGood mk) (i : I) : P.W i ≃ X i :=
   Equiv.ofBijective (fold mk) ⟨fold_injective h, fold_surjective h⟩
+
+@[simp] theorem equivOfGood_apply (h : IsGood mk) {i : I} (w : P.W i) :
+    equivOfGood h i w = fold mk w := rfl
 
 section Rec
 
@@ -711,8 +695,8 @@ fold. -/
 noncomputable def recFold : ∀ {i : I} (w : P.W i), Mot i (fold mk w) :=
   @W.rec _ _ (fun i w => Mot i (fold mk w)) fun a f ih => minor a (fun b => fold mk (f b)) ih
 
-/-- On a good algebra, a function with the ι-equations is the recursor of the W-type along the
-fold. -/
+/-- A function with the ι-equations is, along the fold, the recursor of the W-type. The algebra need
+not be good. -/
 theorem rec_corr {fX : ∀ i (x : X i), Mot i x} (hf : IsRec minor fX) {i : I} (w : P.W i) :
     fX i (fold mk w) = recFold minor w := by
   induction w with
@@ -746,58 +730,57 @@ noncomputable def equivOfGoodAux (h : IPFunctor.W.IsGood mk) (j : J) :
     X (some j) ≃ S.R.Tree S.T j :=
   (IPFunctor.W.equivOfGood h (some j)).symm.trans (S.equivMutualAux j).symm
 
-end NestSig
+section RecAlg
 
-namespace NestSig
+variable {C : Option J → Sort w}
+  (minor : ∀ {s : Option J} (a : S.mutualPoly.A s),
+    ((b : S.mutualPoly.B s a) → X (S.mutualPoly.src s a b)) →
+      (∀ b, C (S.mutualPoly.src s a b)) → C s)
 
-variable {J : Type uJ} {S : NestSig.{u} J} {X : Option J → Type v}
-  {mk : ∀ {s : Option J} (a : S.mutualPoly.A s),
-    ((b : S.mutualPoly.B s a) → X (S.mutualPoly.src s a b)) → X s}
-  {C : Option J → Sort w}
-  (minor : ∀ {s : Option J} (a : S.mutualPoly.A s)
-    (f : (b : S.mutualPoly.B s a) → X (S.mutualPoly.src s a b)),
-    (∀ b, (fun s (_ : X s) => C s) _ (f b)) → (fun s (_ : X s) => C s) s (mk a f))
+/-- The minor premise of the nested recursor at a block node, from the minor premise `minor` of an
+algebra of the mutual translation. -/
+abbrev algNode (mk : ∀ {s : Option J} (a : S.mutualPoly.A s),
+      ((b : S.mutualPoly.B s a) → X (S.mutualPoly.src s a b)) → X s)
+    (a : S.A) (rs : S.D a → S.T) (ns : (k : S.N a) → S.R.Tree S.T (S.nest a k))
+    (ihr : S.D a → C none) (ihn : ∀ k, C (some (S.nest a k))) : C none :=
+  minor (s := none) a
+    (fun b => IPFunctor.W.fold mk (match b with
+      | Sum.inl d => toW (rs d)
+      | Sum.inr k => toWAux (ns k)))
+    fun b => match b with
+      | Sum.inl d => ihr d
+      | Sum.inr k => ihn k
 
-/-- The recursor of the nested type with the minor premises of an algebra of the mutual
-translation, applied to the images of the children under the fold. -/
-noncomputable abbrev recAlg : (t : S.T) → C none :=
+/-- The minor premise of the nested recursor at a container node, from the minor premise `minor`
+of an algebra of the mutual translation. -/
+abbrev algMk (mk : ∀ {s : Option J} (a : S.mutualPoly.A s),
+      ((b : S.mutualPoly.B s a) → X (S.mutualPoly.src s a b)) → X s)
+    (j : J) (c : S.R.A j) (e : S.R.E j c → S.T)
+    (f : (b : S.R.F j c) → S.R.Tree S.T (S.R.next j c b))
+    (ihe : S.R.E j c → C none) (ihf : ∀ b, C (some (S.R.next j c b))) : C (some j) :=
+  minor (s := some j) c
+    (fun b => IPFunctor.W.fold mk (match b with
+      | Sum.inl x => toW (e x)
+      | Sum.inr b => toWAux (f b)))
+    fun b => match b with
+      | Sum.inl x => ihe x
+      | Sum.inr b => ihf b
+
+/-- The recursor of the nested type with the minor premise of an algebra of the mutual
+translation, applied to the images of the children under the fold. The motive `C` depends on the
+sort only. -/
+noncomputable abbrev recAlg : S.T → C none :=
   T.rec (motive_1 := fun _ => C none) (motive_2 := fun j _ => C (some j))
-    (fun a rs ns ihr ihn => minor (s := none) a
-      (fun b => IPFunctor.W.fold mk (match b with
-        | Sum.inl d => toW (rs d)
-        | Sum.inr k => toWAux (ns k)))
-      fun b => match b with
-        | Sum.inl d => ihr d
-        | Sum.inr k => ihn k)
-    (fun j c e f ihe ihf => minor (s := some j) c
-      (fun b => IPFunctor.W.fold mk (match b with
-        | Sum.inl x => toW (e x)
-        | Sum.inr b => toWAux (f b)))
-      fun b => match b with
-        | Sum.inl x => ihe x
-        | Sum.inr b => ihf b)
+    (algNode minor mk) (algMk minor mk)
 
-/-- `recAlg` at the containers. -/
-noncomputable abbrev recAlgAux : {j : J} → (t : S.R.Tree S.T j) → C (some j) :=
+/-- `NestSig.recAlg` at the containers. -/
+noncomputable abbrev recAlgAux {j : J} : S.R.Tree S.T j → C (some j) :=
   T.rec_1 (motive_1 := fun _ => C none) (motive_2 := fun j _ => C (some j))
-    (fun a rs ns ihr ihn => minor (s := none) a
-      (fun b => IPFunctor.W.fold mk (match b with
-        | Sum.inl d => toW (rs d)
-        | Sum.inr k => toWAux (ns k)))
-      fun b => match b with
-        | Sum.inl d => ihr d
-        | Sum.inr k => ihn k)
-    (fun j c e f ihe ihf => minor (s := some j) c
-      (fun b => IPFunctor.W.fold mk (match b with
-        | Sum.inl x => toW (e x)
-        | Sum.inr b => toWAux (f b)))
-      fun b => match b with
-        | Sum.inl x => ihe x
-        | Sum.inr b => ihf b)
+    (algNode minor mk) (algMk minor mk)
 
 mutual
-/-- A function on an algebra of the mutual translation with the ι-equations is, along the fold
-and `toW`, the recursor `T.rec` of the nested type. -/
+/-- A function on an algebra of the mutual translation with the ι-equations, for a motive that
+depends on the sort only, is the recursor `T.rec` of the nested type along the fold and `toW`. -/
 theorem rec_fold_toW {fX : ∀ s, X s → C s}
     (hf : IPFunctor.W.IsRec (mk := mk) (Mot := fun s _ => C s) minor fX) :
     ∀ t : S.T, fX none (IPFunctor.W.fold mk (toW t)) = recAlg (mk := mk) minor t
@@ -807,7 +790,7 @@ theorem rec_fold_toW {fX : ∀ s, X s → C s}
     rcases b with d | k
     · exact rec_fold_toW hf (rs d)
     · exact rec_fold_toWAux hf (ns k)
-/-- `rec_fold_toW` at the containers. -/
+/-- `NestSig.rec_fold_toW` at the containers. -/
 theorem rec_fold_toWAux {fX : ∀ s, X s → C s}
     (hf : IPFunctor.W.IsRec (mk := mk) (Mot := fun s _ => C s) minor fX) :
     ∀ {j : J} (t : S.R.Tree S.T j),
@@ -819,5 +802,7 @@ theorem rec_fold_toWAux {fX : ∀ s, X s → C s}
     · exact rec_fold_toW hf (e x)
     · exact rec_fold_toWAux hf (f b)
 end
+
+end RecAlg
 
 end NestSig
