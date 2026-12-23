@@ -119,7 +119,6 @@ private theorem right_context_ingress (left : Diagram N₁ Δ₁ result)
         (context.ingress ⟨.inr port, message⟩).2⟩ := rfl
 
 attribute [local implicit_reducible] plug map wire par reindex parContextLeft parContextRight
-  parContextRightEquiv
 
 /-- Parallel closure factors through its right component under the explicit identity map. -/
 theorem close_par_right (left : Diagram N₁ Δ₁ result) (right : Diagram N₂ Δ₂ result)

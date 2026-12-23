@@ -50,10 +50,6 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {α : Type v}
   | .liftBind _ rest, ⟨x, tr⟩ =>
     congrArg (Sigma.mk x) (projectPathAlong_id (rest x) tr)
 
--- Projection indices must reduce when descending to a source branch.
-attribute [local implicit_reducible] Displayed.LocalMap.toHom
-  Displayed.LocalMap.toHomFun projectPathAlongLocalMap projectPathAlong
-
 namespace PathAlong
 /-- Split a lifted product into separately lifted output payloads. -/
 @[expose] def liftAppendProd {β : Type t} (l : Lens P Q) :

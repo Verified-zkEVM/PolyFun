@@ -193,8 +193,7 @@ private theorem routed_packet_heq {α δ : Type} {β γ : α → Type} (hfamily 
   cases hpacket
   rfl
 
-attribute [local implicit_reducible] plug map wire par reindex parContextLeft parContextLeftEquiv
-  Equiv.sumComm
+attribute [local implicit_reducible] plug map wire par reindex parContextLeft
 
 /-- Parallel closure and its residual context have the same component interfaces and routes
 under the explicit identity correspondence. -/

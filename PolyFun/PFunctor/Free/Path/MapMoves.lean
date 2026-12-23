@@ -43,10 +43,6 @@ namespace PFunctor.FreeM
 variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
   {α : Type v}
 
--- Projection indices must reduce when descending to a source branch.
-attribute [local implicit_reducible] Displayed.LocalMap.toHom
-  Displayed.LocalMap.toHomFun projectPathAlongLocalMap projectPathAlong
-
 namespace PathAlong
 
 /-- A map of runtime directions from `l` to `l'` that selects the same source branch. -/

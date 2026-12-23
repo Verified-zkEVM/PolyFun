@@ -62,8 +62,6 @@ open PFunctor ReactiveProcess MonadAttach
 variable {Node result S : Type} {boundary : PortBoundary}
   {network : Network Node boundary result}
 
-attribute [local implicit_reducible] signature Response
-
 /-- Credit carried by a routed packet: its recipient's inbound credit, or its exported credit. -/
 @[expose] def destCredit (inbound : (id : Node) → Interface.Packet (network.ports id).In → ℕ)
     (exported : Interface.Packet boundary.Out → ℕ) : Destination network → ℕ

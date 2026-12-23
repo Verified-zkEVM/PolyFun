@@ -744,13 +744,6 @@ structure OpenProcess (m : Type w → Type w') (Party : Type u) (Δ : PortBounda
 
 namespace OpenProcess
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the boundary-remapping lemmas below rewrite through nodewise decoration maps
-there. `implicit_reducible` (unlike `reducible`) stays invisible to simp
-validation and instance search. -/
-attribute [local implicit_reducible] PFunctor.FreeM.Displayed.Decoration.localMap
-  PFunctor.FreeM.Displayed.LocalMap.toHom PFunctor.FreeM.Displayed.LocalMap.toHomFun
-
 /-- Structural projection onto the underlying `ProcessOver`, dropping
 the per-state sampler. The closed-world `ProcessOver` lemmas from
 `Concurrent/Process.lean` apply through this projection. -/

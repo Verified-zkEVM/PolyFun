@@ -58,9 +58,6 @@ namespace PFunctor.FreeM.HandlerMachine
 
 open MonadAttach
 
--- Constructor equations and monadic sequencing share the same polynomial bind operation.
-attribute [local implicit_reducible] FreeM.bind
-
 variable {P Q : PFunctor.{u, u}} {α : Type u}
 
 /-- A state of the machine: the caller, or one active handler with the caller's suspended

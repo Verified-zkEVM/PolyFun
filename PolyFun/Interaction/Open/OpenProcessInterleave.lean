@@ -272,14 +272,6 @@ namespace OpenProcess
 
 variable {m : Type w → Type w'} {Party : Type u}
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the equalities below rewrite through the interleaved dynamical model there.
-`implicit_reducible` (unlike `reducible`) stays invisible to simp validation and
-instance search. -/
-attribute [local implicit_reducible] PFunctor.DynSystem.expose PFunctor.DynSystem.update
-  PFunctor.DynSystem.mk' Concurrent.ProcessOver.interleave Concurrent.ProcessOver.interleaveRouted
-  Concurrent.ProcessOver.mapContext OpenProcess.interleave
-
 /-! ## Extensionality -/
 
 /-- Extensionality for `OpenProcess` when both sides share the same residual

@@ -37,13 +37,6 @@ universe pA pB qA qB u v
 
 namespace PFunctor.FreeP
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the synchronized-decoding equations below rewrite through the tensor product
-there. `implicit_reducible` (unlike `reducible`) keeps `PFunctor.tensor`
-opaque to simp and typeclass resolution, and needs no
-`allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.tensor
-
 /- Path indices are compared at implicit transparency; the node normal form
 `(FreeM.lift a).bind rest` and the constructor `FreeM.liftBind a rest` must agree there. -/
 attribute [local implicit_reducible] PFunctor.FreeM.bind PFunctor.FreeM.lift

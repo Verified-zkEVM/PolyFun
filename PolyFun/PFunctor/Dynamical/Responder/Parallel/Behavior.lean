@@ -41,12 +41,6 @@ universe uA₁ uA₂ uB uC₁ uD₁ uC₂ uD₂
 namespace PFunctor
 namespace Responder
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the parallel-behavior equations below rewrite through `parallelSum` there.
-`implicit_reducible` (unlike `reducible`) leaves simp validation and instance
-resolution untouched, and needs no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.parallelSum
-
 variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
 
 /-- Coproduct composition of state-free responder behaviors.  A query selects

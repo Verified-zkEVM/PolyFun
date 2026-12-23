@@ -85,8 +85,6 @@ variable {Node result S : Type} {boundary : PortBoundary}
   {network : Network Node boundary result} [DecidableEq Node]
   {m : Type → Type} [Monad m] [MonadAttach m]
 
-attribute [local implicit_reducible] signature Response
-
 /-- The activations a discipline can perform: token passing activates only the focus. -/
 @[expose] def Schedulable (discipline : Discipline) (id : Node) (state : State network S) : Prop :=
   match discipline with
