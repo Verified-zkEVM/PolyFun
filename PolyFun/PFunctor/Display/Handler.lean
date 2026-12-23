@@ -189,12 +189,6 @@ theorem comp_apply
 
 end Handler
 
-private theorem liftM_id_eq {E : Type uB} :
-    (t : FreeM P E) → t.liftM (fun a => FreeM.lift a) = t
-  | .pure _ => rfl
-  | .liftBind a rest =>
-      congrArg (FreeM.liftBind a) (funext fun b => liftM_id_eq (rest b))
-
 /-- Extending the identity displayed handler is the identity on displayed
 free trees, after transport along the corresponding base-tree identity law. -/
 theorem liftM_id
@@ -209,19 +203,6 @@ theorem liftM_id
   | .liftBind a rest, ⟨c, children⟩ =>
       (S.transport_liftBind F a (funext fun b => FreeM.liftM_lift_eq_self (rest b)) c _).trans <|
         congrArg (Sigma.mk c) (funext₂ fun b e => S.liftM_id (rest b) (children b e))
-
-private theorem liftM_bind_eq
-    {Q : PFunctor.{uA', uB'}}
-    {E E' : Type uB}
-    (f : PFunctor.Handler (FreeM Q) P) (g : E → FreeM P E') :
-    (t : FreeM P E) →
-      (t.bind g).liftM f = (t.liftM f).bind fun x => (g x).liftM f
-  | .pure _ => rfl
-  | .liftBind a rest =>
-      (congrArg (FreeM.bind (f a))
-        (funext fun b => liftM_bind_eq f g (rest b))).trans
-      (FreeM.bind_assoc (f a) (fun b => (rest b).liftM f)
-        (fun x => (g x).liftM f)).symm
 
 /-- Displayed handler extension preserves displayed substitution, after
 transport along the corresponding base-tree `FreeM.liftM_bind` law. -/
@@ -259,20 +240,6 @@ theorem liftM_bind
           congrArg _ <| (T.transport_bind _ _ childEq _).trans <| congrArg (T.bind _ _ _) <|
             funext₂ fun b e => S.liftM_bind T (rest b) (children b e) g dg f df
         _ = _ := T.bind_assoc_symm (f a) (df a c) k _ h _
-
-private theorem liftM_comp_eq
-    {Q : PFunctor.{uA', uB}} {R : PFunctor.{uA'', uB'}}
-    {E : Type uB}
-    (first : PFunctor.Handler (FreeM Q) P)
-    (second : PFunctor.Handler (FreeM R) Q) :
-    (t : FreeM P E) →
-      (t.liftM first).liftM second =
-        t.liftM (fun a => (first a).liftM second)
-  | .pure _ => rfl
-  | .liftBind a rest =>
-      (FreeM.liftM_bind second (first a) (fun b => (rest b).liftM first)).trans
-      (congrArg (FreeM.bind ((first a).liftM second))
-        (funext fun b => liftM_comp_eq first second (rest b)))
 
 /-- Extending two displayed handlers in sequence agrees with extending their
 displayed Kleisli composite, after transport along `FreeM.liftM_comp`. -/

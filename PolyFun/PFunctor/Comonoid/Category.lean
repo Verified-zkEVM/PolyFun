@@ -66,18 +66,6 @@ universe uA uB uA₁ uB₁ uA₂ uB₂ uR
 namespace PFunctor
 namespace Comonoid
 
-private theorem lens_toFunB_apply_eq_of_eq
-    {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    {left right : Lens P Q} (h : left = right) (position : P.A)
-    (direction : Q.B (right.toFunA position)) :
-    left.toFunB position
-        (cast (congrArg Q.B
-          (congrArg (fun lens : Lens P Q => lens.toFunA position) h).symm)
-          direction) =
-      right.toFunB position direction := by
-  subst right
-  rfl
-
 private theorem eqRec_function_apply {A : Type uA} (B : A → Type uB)
     {a b : A} (h : a = b) {R : Type uR} (f : B b → R) (x : B a) :
     (h ▸ f) x = f (cast (congrArg B h) x) := by
@@ -206,7 +194,7 @@ arrow unchanged. -/
 @[simp]
 theorem compose_identity (c : C.carrier.A) (d : C.carrier.B c) :
     compose C c d (identity C (target C c d)) = d :=
-  lens_toFunB_apply_eq_of_eq (normalized_comul_counit C) c d
+  congr_heq (congr_arg_heq (fun lens => lens.toFunB c) (normalized_comul_counit C)) .rfl
 
 /-- Composing the identity at `c` with an arrow leaving its propositionally
 equal target returns that arrow in the canonical fiber over `c`. -/

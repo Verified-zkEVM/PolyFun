@@ -62,11 +62,6 @@ namespace Multiset
 
 variable {α β : Type u}
 
-/-- The sum of a multiset of multisets of multisets is associative. -/
-private theorem join_join' (m : Multiset (Multiset (Multiset α))) :
-    m.join.join = (m.map Multiset.join).join :=
-  Multiset.sum_join
-
 /-- A multiset over a sum is the sum of its left part and its right part. -/
 theorem map_filterMap_getLeft_add_getRight (m : Multiset (α ⊕ β)) :
     (m.filterMap Sum.getLeft?).map Sum.inl + (m.filterMap Sum.getRight?).map Sum.inr = m := by
@@ -150,7 +145,7 @@ theorem bangMap_counit_comult (P : PFunctor.{uA, uB}) :
 /-- Coassociativity of the comultiplication. -/
 theorem bangComult_coassoc (P : PFunctor.{uA, uB}) :
     bangComult (bang P) ∘ₗ bangComult P = bangMap (bangComult P) ∘ₗ bangComult P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun m => Multiset.join_join' m
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Multiset.sum_join
 
 /-! ## Weakening and contraction -/
 

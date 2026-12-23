@@ -117,28 +117,6 @@ end Monadic
 
 /-! ## Iteration -/
 
-section IterStep
-
-variable (body : β → ITree F (β ⊕ α))
-
-private theorem iterStep_pure_inl (j : β) :
-    iterStep body (pure (Sum.inl j)) = .mk .step (fun _ => body j) := by
-  simp only [iterStep, shape'_pure]
-
-private theorem iterStep_pure_inr (r : α) :
-    iterStep body (pure (Sum.inr r)) = .mk (.pure r) PEmpty.elim := by
-  simp only [iterStep, shape'_pure]
-
-private theorem iterStep_step (t : ITree F (β ⊕ α)) :
-    iterStep body (step t) = .mk .step (fun _ => t) := by
-  simp only [iterStep, shape'_step]
-
-private theorem iterStep_query (a : F.A) (c : F.B a → ITree F (β ⊕ α)) :
-    iterStep body (query a c) = .mk (.query a) c := by
-  simp only [iterStep, shape'_query]
-
-end IterStep
-
 section Iter
 
 variable (hΦ : Φ.Monotone) (body : β → ITree F (β ⊕ α)) (post : α → l)
