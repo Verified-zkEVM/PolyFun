@@ -247,6 +247,28 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
             in (exported(ruled, 18) / 'minutes.md').read_text())
     run('verify', ruled / 'journal.json', exported(ruled, 18))
 
+    # A counted vote is announced by its numbers, and a voice vote by its result.
+    announced = root / 'announced'
+    second_motion = [command('requestFloor', actor=2), command('recognize', actor=0, member=2),
+                     command('propose', actor=2, motion={'main': {'text': ['pave', 'the', 'road']}}),
+                     command('second', actor=3), command('stateQuestion', actor=0),
+                     command('openVote', actor=0), command('declare', actor=0, adopted=False)]
+    lines = [command('openVote', actor=0), command('count', actor=0, tally={'yes': 4, 'no': 1}),
+             'count', '0', '2', '1'] + second_motion + ['quit']
+    result = run('new', '--config', config_path, '--dir', announced,
+                 text=prefix + state + '\n'.join(lines) + '\n')
+    assert ('Rejected: not possible: the count has more votes than there are voting members '
+            'present') in result.stdout
+    assert len(journal(announced)['inputs']) == 21
+    md = (exported(announced, 21) / 'minutes.md').read_text()
+    assert 'Adopted by counted vote \\(2 yes, 1 no\\)\\. Question 0' in md
+    assert 'Not adopted by voice vote\\. Question 2' in md
+    methods = [e['action']['method'] for e in
+               json.loads((exported(announced, 21) / 'minutes.json').read_text())['entries']
+               if e['action']['kind'] == 'decided']
+    assert methods == [{'counted': {'tally': {'yes': 2, 'no': 1}}}, 'voice']
+    run('verify', announced / 'journal.json', exported(announced, 21))
+
     # Cancelled/EOF judgment prompts never manufacture a ruling.
     cancelled = root / 'cancelled'
     run('new', '--config', config_path, '--dir', cancelled, text=prefix+'judge\ncancel\n')

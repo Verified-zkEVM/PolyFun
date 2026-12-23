@@ -152,7 +152,10 @@ Four theorems say what an override changes:
 The independent contracts include unique live question identities, valid amendment
 parents, unique voters, presence of recognized members, quorum authorization for
 substantive adopted decisions, and exact agreement of a counted decision with its
-source poll and prescribed outcome. Two contracts restate a rule of order: an adopted
+source poll and prescribed outcome. A count that the chair announces has no more votes
+than there are voting members present, and it prescribes the announced result
+(`RecordedStep.reportedCount`). A result that the chair declares with no count is the
+chair's judgment, and the model takes it as an input. Two contracts restate a rule of order: an adopted
 decision needs a quorum, and a voter is eligible. Each holds unless its rule is among
 the flags of the step. The structural contracts always hold. An override that would
 break one is rejected with `invalidState`, for example a place in the queue for the

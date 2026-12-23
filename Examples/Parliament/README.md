@@ -88,7 +88,7 @@ and exact requested draft payloads. They do not establish that all RONR rules ar
 modeled, that a human ruling is substantively correct, or that physical storage is
 durable. Formal minutes approval and correction are outside this model.
 
-Thirty-six meeting scenarios also run through the application machine. Regression
+Forty meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

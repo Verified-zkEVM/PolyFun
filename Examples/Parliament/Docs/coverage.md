@@ -13,7 +13,8 @@ through explicit configuration or a future extension, not through an invisible o
 | Amendments | Word insertion/deletion/replacement; primary and secondary targets; checked edits; versioned parent updates | No third degree; no procedural-parameter amendments, filling blanks, or separate substitute/perfection workflow; §12 |
 | Debate | Explicit floor requests and recognition; daily per-question speech count; timed speeches; saved interrupted floor | Default two speeches and 600 seconds; chair speaks only on an appeal; preference among competing recognition claims remains with the host; §§42–43 |
 | Previous Question | Two-thirds threshold; specified contiguous scope; closes debate and prevents word amendment in scope | No separate limit/extend-debate motion; §16 |
-| Open voting | Latest choice per member; changes before announcement; explicit abstention; exact majority/two-thirds arithmetic | Nonsecret binary votes only; no elections, ballot secrecy, divisions, or roll-call presentation; §§4, 44–45 |
+| Recorded voting | Latest choice per member; changes before announcement; explicit abstention; exact majority/two-thirds arithmetic | Nonsecret binary votes only; no elections or ballot secrecy; the minutes give the numbers and not the names; §§4, 44–45 |
+| Announced voting | The chair declares the result of a vote that was not counted, or announces a count by the number on each side; the count prescribes the result and fits the voting members present | The record holds the final announcement. A demand for a division is not an input: the secretary enters the result of the retaken vote. A count does not show how the chair voted, so `chair-vote` is not checked against it; §§4, 44–45 |
 | Chair voting | Nonabstaining vote accepted at announcement only when it changes the result | Ordinary formal-assembly profile; no small-board profile; §44 |
 | Unanimous consent | Chair opens an objection window; any present member can object; unopposed close adopts | Host supplies a real opportunity to object; already-stated modeled questions only; §4 |
 | Quorum | Checked at proposal, statement, opening and closing decisions; recess/adjourn exceptions | No retrospective invalidation of completed business; §40 |
@@ -92,7 +93,8 @@ vote with no motion, are not modeled.
 boundaries, leap years, valid edits, and the exposed public API. `Readings` runs one rule
 program under the strict reading, under two policies, and with a rule out of force, and
 proves a property of a procedure from its propositional reading. `Relaxed` adds three
-journals of assemblies that do not apply every rule. `Scenarios` covers
+journals of assemblies that do not apply every rule, and `Voting` four journals of votes
+that the chair announces. `Scenarios` covers
 18 complete meeting journals. `Edges` adds eleven meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state
@@ -121,7 +123,7 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 36 meeting scenarios through the actual
+`ParliamentTest.Application` runs all 40 meeting scenarios through the actual
 persistence/publication machine and compares complete states, events, reconstructed
 entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
 publication/readback failures, chunk resumption, exact amended wording, and tampering.

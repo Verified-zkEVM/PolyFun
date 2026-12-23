@@ -232,6 +232,39 @@ def announce (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProg
   let (next, events) ← dispose s adopted
   pure (next, .decided q.id adopted poll.tally :: events)
 
+/-- The premises that the announcements of an unrecorded vote share: the chair announces the
+result of the open poll on the immediately pending question, and no member's vote is
+recorded. -/
+def unrecorded (s : AssemblyState D) (actor : MemberId) : RuleProgram (Question D) := do
+  chair s actor
+  ensure (s.phase == .voting) .wrongPhase
+  let poll ← need s.poll .wrongPhase
+  let q ← question s
+  ensure (poll.question == q.id) .wrongTarget
+  ensure poll.ballots.isEmpty .votesRecorded
+  pure q
+
+/-- Announce the result of a vote that was not counted, as the chair judges it. A voice vote
+and an uncounted rising vote end this way. -/
+def declare (rules : Rules) (s : AssemblyState D) (actor : MemberId) (adopted : Bool) :
+    RuleProgram (Result D) := do
+  let q ← unrecorded s actor
+  substantiveQuorum rules s q.motion
+  let (next, events) ← dispose s adopted
+  pure (next, .declared q.id adopted none :: events)
+
+/-- Announce a counted vote by the number on each side. The result follows from the count. No
+count has more votes than there are voting members present. The quorum is checked again when
+the result is announced. -/
+def count (rules : Rules) (s : AssemblyState D) (actor : MemberId) (tally : Tally) :
+    RuleProgram (Result D) := do
+  let q ← unrecorded s actor
+  ensure (decide (tally.cast ≤ s.presentVoters)) .invalidTally
+  substantiveQuorum rules s q.motion
+  let adopted := result rules s q tally
+  let (next, events) ← dispose s adopted
+  pure (next, .declared q.id adopted (some tally) :: events)
+
 /-- Open an explicit opportunity to object to adoption without a counted vote. -/
 def seekConsent (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
     RuleProgram (Result D) := do

@@ -122,6 +122,8 @@ inductive WireCommand where
   | openVote (actor : MemberId)
   | vote (actor : MemberId) (choice : Vote)
   | announce (actor : MemberId)
+  | declare (actor : MemberId) (adopted : Bool)
+  | count (actor : MemberId) (tally : Tally)
   | seekConsent (actor : MemberId)
   | object (actor : MemberId)
   | closeConsent (actor : MemberId)
@@ -153,6 +155,8 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .openVote a => .openVote a
   | .vote a v => .vote a v
   | .announce a => .announce a
+  | .declare a adopted => .declare a adopted
+  | .count a tally => .count a tally
   | .seekConsent a => .seekConsent a
   | .object a => .object a
   | .closeConsent a => .closeConsent a
@@ -183,6 +187,8 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .openVote a => .openVote a
   | .vote a v => .vote a v
   | .announce a => .announce a
+  | .declare a adopted => .declare a adopted
+  | .count a tally => .count a tally
   | .seekConsent a => .seekConsent a
   | .object a => .object a
   | .closeConsent a => .closeConsent a

@@ -82,6 +82,16 @@ example (applies : RuleCode → Bool) (program : RuleProgram Nat) (post : Nat �
       program.wpFold (RuleProgram.inOrderUnder applies) post :=
   RuleProgram.wpFold_inOrder_restrict applies program post
 
+-- A count that a recorded step announces fits the voting members present and prescribes the
+-- announced result.
+example (rules : Rules) (s next : AssemblyState wordDomain) (input : Input wordDomain)
+    (events : List Event) (id : QuestionId) (tally : Tally) (adopted : Bool)
+    (h : RecordedStep rules s input next events)
+    (he : Event.declared id adopted (some tally) ∈ events) :
+    ∃ q ∈ s.pending, q.id = id ∧ tally.cast ≤ s.presentVoters ∧
+      adopted = Procedure.result rules s q tally :=
+  h.reportedCount he
+
 example : WordEdit.apply ["a", "b"] ⟨1, 1, ["c"]⟩ = some ["a", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨2, 0, ["c"]⟩ = some ["a", "b", "c"] := by decide
 example : WordEdit.apply ["a", "b"] ⟨1, 2, []⟩ = none := by decide

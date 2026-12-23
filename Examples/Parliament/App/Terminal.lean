@@ -140,6 +140,9 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
   | "openVote" => pure (.openVote actor)
   | "vote" => pure (.vote actor (← value "Choice as JSON string (yes/no/abstain): "))
   | "announce" => pure (.announce actor)
+  | "declare" => pure (.declare actor (← value "Adopted (true/false): "))
+  | "count" => pure (.count actor ⟨← value "Votes in the affirmative: ",
+      ← value "Votes in the negative: "⟩)
   | "seekConsent" => pure (.seekConsent actor)
   | "object" => pure (.object actor)
   | "closeConsent" => pure (.closeConsent actor)
@@ -155,7 +158,8 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
 def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance", "preside",
   "requestFloor", "recognize", "speak", "yieldFloor", "propose", "second", "stateQuestion",
   "lackSecond", "withdraw", "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote",
-  "vote", "announce", "seekConsent", "object", "closeConsent", "report", "resumeDue",
+  "vote", "announce", "declare", "count", "seekConsent", "object", "closeConsent", "report",
+  "resumeDue",
   "resumeRecess", "nextMeeting", "unsupported"]
 
 /-- Read one command: a JSON object, or a name followed by guided parameters. -/

@@ -111,14 +111,18 @@ def canDebate (rules : Rules) (s : AssemblyState D) (q : Question D) (actor : Me
     (speechCount s q.id actor < speechLimit rules s q actor || !rules.applies .speechLimit)
 
 /-- Choose the configured main-motion basis or prescribed procedural cast-vote basis. -/
-def denominator (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Nat :=
+def denominator (rules : Rules) (s : AssemblyState D) (q : Question D) (tally : Tally) : Nat :=
   -- Subsidiary and incidental motions keep their prescribed cast-vote thresholds.
   let basis := if q.motion.kind == .main then rules.ordinaryBasis else .cast
-  poll.tally.denominator basis s.presentVoters s.votingCount
+  tally.denominator basis s.presentVoters s.votingCount
+
+/-- Compute the prescribed result of a question from the number of votes on each side. -/
+def result (rules : Rules) (s : AssemblyState D) (q : Question D) (tally : Tally) : Bool :=
+  tally.passes q.motion.kind.threshold (denominator rules s q tally)
 
 /-- Compute the prescribed result from a question and its poll. -/
 def outcome (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Bool :=
-  poll.tally.passes q.motion.kind.threshold (denominator rules s q poll)
+  result rules s q poll.tally
 
 /-- Require any nonabstaining chair vote to change the computed outcome. -/
 def chairVoteRelevant (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Bool :=

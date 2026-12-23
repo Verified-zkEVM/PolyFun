@@ -21,6 +21,8 @@ namespace Parliament
 /-- How a resolved question was decided; consent never invents a tally. -/
 inductive DecisionMethod where
   | counted (tally : Tally)
+  /-- The chair announced the result of a vote that was not counted. -/
+  | voice
   | consent
   deriving DecidableEq
 
@@ -79,6 +81,9 @@ def recordAction (s : AssemblyState D) (command : Command D) : Event → Option 
     | .lackSecond _ =>
       (s.proposal.filter (fun q => q.id == id)).map .notSeconded
     | _ => none
+  | .declared id adopted count =>
+    (pendingWording s id).map fun q =>
+      .decided q adopted (match count with | some tally => .counted tally | none => .voice)
   | .consentGranted id =>
     (pendingWording s id).map (fun q => .decided q true .consent)
   | .withdrawn id => (pendingWording s id).map .withdrawn

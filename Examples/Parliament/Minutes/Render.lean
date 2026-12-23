@@ -115,6 +115,7 @@ def actionText (names : Directory) : MinuteAction wordDomain → String
       else if adopted then "Adopted" else "Not adopted"
     let basis := match method with
       | .consent => "by unanimous consent"
+      | .voice => "by voice vote"
       | .counted tally => s!"by counted vote ({tally.yes} yes, {tally.no} no)"
     s!"{result} {basis}. {questionText names q}"
   | .notSeconded q => s!"Not considered for lack of a second. {questionText names q}"

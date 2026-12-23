@@ -10,11 +10,13 @@ public import PolyFunTest.Examples.Parliament.Scenarios
 public import PolyFunTest.Examples.Parliament.Edges
 public import PolyFunTest.Examples.Parliament.Irregular
 public import PolyFunTest.Examples.Parliament.Relaxed
+public import PolyFunTest.Examples.Parliament.Voting
 public import Examples.Parliament.App.Memory
 meta import PolyFunTest.Examples.Parliament.Scenarios
 meta import PolyFunTest.Examples.Parliament.Edges
 meta import PolyFunTest.Examples.Parliament.Irregular
 meta import PolyFunTest.Examples.Parliament.Relaxed
+meta import PolyFunTest.Examples.Parliament.Voting
 meta import Examples.Parliament.App.Memory
 
 /-! # The actual application machine under deterministic and failing IO backends -/
@@ -96,7 +98,9 @@ def allScenarios : IO Unit := do
     ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
     ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits),
     ("small board", Relaxed.smallBoard), ("relaxed override", Relaxed.relaxedOverride),
-    ("unlimited debate", Relaxed.unlimitedDebate)] do
+    ("unlimited debate", Relaxed.unlimitedDebate), ("voice vote", Voting.voiceVote),
+    ("counted vote", Voting.countedVote), ("two-thirds count", Voting.twoThirdsCount),
+    ("announced limits", Voting.announcedLimits)] do
     scenario name program
   IO.println "allScenarios: ok"
 
@@ -297,9 +301,31 @@ def chairInMinutes : IO Unit := do
     throw (IO.userError "chair: the minutes do not name the presiding officer")
   IO.println "chairInMinutes: ok"
 
+/-- The minutes say how each vote was taken. A voice vote has no numbers, and a counted vote
+has the number on each side. -/
+def votesInMinutes : IO Unit := do
+  let minutes (program : Scenario Unit) : IO (String × String) := do
+    let .ok (_, run) := program.run {} | throw (IO.userError "votes: scenario failed")
+    let .ok (.done result, _) := execute (script run)
+      | throw (IO.userError "votes: runtime paused")
+    let output := artifacts config.metadata result.journal
+    pure (output.markdown, output.json)
+  let (markdown, json) ← minutes Voting.voiceVote
+  unless (markdown.splitOn "Adopted by voice vote\\. Question").length > 1 &&
+      (json.splitOn "\"method\":\"voice\"").length > 1 do
+    throw (IO.userError "votes: the minutes do not record the voice vote")
+  let (markdown, _) ← minutes Voting.countedVote
+  unless (markdown.splitOn
+      "Not adopted by counted vote \\(2 yes, 3 no\\)\\. Question").length > 1 do
+    throw (IO.userError "votes: the minutes do not record the count")
+  IO.println "votesInMinutes: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: votesInMinutes: ok -/
+#guard_msgs in
+#eval votesInMinutes
 /-- info: names: ok -/
 #guard_msgs in
 #eval names

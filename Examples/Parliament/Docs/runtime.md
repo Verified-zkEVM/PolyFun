@@ -171,6 +171,18 @@ constructor arguments, for example:
 {"vote":{"actor":1,"choice":"yes"}}
 ```
 
+A vote ends in one of three ways after `openVote`. `vote` records the vote of each
+member and `announce` counts them. `count` announces a counted vote by its numbers, and
+`declare` announces the result of a vote that was not counted:
+
+```json
+{"count":{"actor":0,"tally":{"yes":7,"no":2}}}
+{"declare":{"actor":0,"adopted":true}}
+```
+
+The minutes say "by counted vote (7 yes, 2 no)" for the first two ways and "by voice
+vote" for the third.
+
 Nested amendments use the same named-argument encoding:
 
 ```json

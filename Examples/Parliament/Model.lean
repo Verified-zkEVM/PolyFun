@@ -268,6 +268,9 @@ inductive Event where
   | voteOpened (question : QuestionId)
   | voteCast (question : QuestionId) (member : MemberId) (vote : Vote)
   | decided (question : QuestionId) (adopted : Bool) (tally : Tally)
+  /-- The chair announced the result of a vote in which the votes of members were not
+  recorded. The count is absent for a voice vote. -/
+  | declared (question : QuestionId) (adopted : Bool) (count : Option Tally)
   | consentOpened (question : QuestionId)
   | objection (question : QuestionId) (member : MemberId)
   | consentGranted (question : QuestionId)
@@ -301,6 +304,10 @@ inductive Command (D : MotionDomain) where
   | openVote (actor : MemberId)
   | vote (actor : MemberId) (choice : Vote)
   | announce (actor : MemberId)
+  /-- The chair announces the result of a vote that was not counted. -/
+  | declare (actor : MemberId) (adopted : Bool)
+  /-- The chair announces a counted vote by the number on each side. -/
+  | count (actor : MemberId) (tally : Tally)
   | seekConsent (actor : MemberId)
   | object (actor : MemberId)
   | closeConsent (actor : MemberId)

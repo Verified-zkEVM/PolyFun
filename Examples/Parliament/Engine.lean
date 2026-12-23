@@ -43,7 +43,8 @@ it (`RecordedStep.authorized`). -/
 def Authorized (s : AssemblyState D) : Command D → Prop
   | .advanceBusiness a | .recognize a _ | .stateQuestion a |
     .lackSecond a | .answerJudgment a .. | .continueAfterRuling a | .openVote a |
-    .announce a | .seekConsent a | .closeConsent a | .report a .. | .resumeDue a _ |
+    .announce a | .declare a _ | .count a _ | .seekConsent a | .closeConsent a |
+    .report a .. | .resumeDue a _ |
     .resumeRecess a => s.presides a = true
   | .openMeeting a => (s.presides a || s.chairEmpty && s.isPresent a) = true
   | .attendance a .. => (s.presides a || s.chairEmpty && s.isMember a) = true
@@ -96,12 +97,26 @@ instance (rules : Rules) (s : AssemblyState D) (id : QuestionId)
     (adopted : Bool) (tally : Tally) : Decidable (CountedDecision rules s id adopted tally) :=
   inferInstanceAs (Decidable (∃ q ∈ s.pending, ∃ poll ∈ s.poll.toList, _))
 
+/-- A count that the chair announced has no more votes than there are voting members present,
+and the announced result is the one that the count prescribes. -/
+def ReportedCount (rules : Rules) (s : AssemblyState D) (id : QuestionId)
+    (adopted : Bool) (tally : Tally) : Prop :=
+  ∃ q ∈ s.pending, q.id = id ∧ tally.cast ≤ s.presentVoters ∧
+    adopted = Procedure.result rules s q tally
+
+instance (rules : Rules) (s : AssemblyState D) (id : QuestionId)
+    (adopted : Bool) (tally : Tally) : Decidable (ReportedCount rules s id adopted tally) :=
+  inferInstanceAs (Decidable (∃ q ∈ s.pending, _))
+
 /-- Event contracts checked independently of the procedural rule program. A contract that
 restates a rule of order holds unless that rule is among the `waived` ones. -/
 def EventSafe (rules : Rules) (s : AssemblyState D) (waived : List RuleCode) : Event → Prop
   | .decided id adopted tally =>
     (adopted = true → DecisionAuthorized rules s id ∨ RuleCode.quorum ∈ waived) ∧
     (s.phase = .voting → CountedDecision rules s id adopted tally)
+  | .declared id adopted count =>
+    (adopted = true → DecisionAuthorized rules s id ∨ RuleCode.quorum ∈ waived) ∧
+    ∀ tally ∈ count, ReportedCount rules s id adopted tally
   | .consentGranted id => DecisionAuthorized rules s id ∨ RuleCode.quorum ∈ waived
   | .voteCast _ member _ => s.canVote member = true ∨ RuleCode.voterEligible ∈ waived
   | .recognized member => s.isPresent member = true
@@ -299,6 +314,14 @@ theorem RecordedStep.countedDecision {rules : Rules} {s next : AssemblyState D}
     {adopted : Bool} (h : RecordedStep rules s input next events)
     (voting : s.phase = .voting) (he : Event.decided id adopted tally ∈ events) :
     CountedDecision rules s id adopted tally := (h.eventsSafe _ he).2 voting
+
+/-- A count that a recorded step announces has no more votes than there are voting members
+present, and the announced result is the one that the count prescribes. -/
+theorem RecordedStep.reportedCount {rules : Rules} {s next : AssemblyState D}
+    {input : Input D} {events : List Event} {id : QuestionId} {tally : Tally}
+    {adopted : Bool} (h : RecordedStep rules s input next events)
+    (he : Event.declared id adopted (some tally) ∈ events) :
+    ReportedCount rules s id adopted tally := (h.eventsSafe _ he).2 tally rfl
 
 /-- Construct a validated empty session with its regular presiding officer in the chair.
 Membership changes require a new configuration. -/

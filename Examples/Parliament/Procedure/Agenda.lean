@@ -168,6 +168,8 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
   | .withdraw a => withdraw rules s a
   | .pointOfOrder a reason remedy => pointOfOrder s a reason remedy
   | .answerJudgment a request revision answer => answerJudgment s a request revision answer
+  | .declare a adopted => declare rules s a adopted
+  | .count a tally => count rules s a tally
   | .continueAfterRuling a => continueAfterRuling s a
   | .openVote a => openVote rules s a
   | .vote a v => vote s a v
