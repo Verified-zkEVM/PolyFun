@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The product maps recurse through the append families of `PolyFun.PFunctor.Free.Path`.
-import all PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path
 
 /-!

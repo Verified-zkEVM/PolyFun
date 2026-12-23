@@ -10,8 +10,6 @@ module
 import all PolyFun.Interaction.Basic.Ownership
 -- import all: unfolds `StrategyOver`, `mapOutput`, `map`, `mapContext`
 import all PolyFun.Interaction.Basic.StrategyOver
--- import all: unfolds `withMonads`
-import all PolyFun.Interaction.TwoParty.Decoration
 -- import all: unfolds `counterpart`, `paired`, `pairedMonadic`, `toCounterpartHom`
 import all PolyFun.Interaction.TwoParty.Syntax
 public import PolyFun.Interaction.Basic.Decoration
