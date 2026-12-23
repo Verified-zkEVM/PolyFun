@@ -7,6 +7,8 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.Minutes.Render
+public import Examples.Parliament.App.Shorthand
+public import Examples.Parliament.Routine
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 
 /-! # The terminal application's explicit persistence and publication protocol -/
@@ -15,9 +17,13 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 
 namespace Parliament.App
 
-/-- Operator actions are distinct from parliamentary commands and never imply adjournment. -/
+/-- Operator actions are distinct from parliamentary commands and never imply adjournment.
+`enter` gives the commands of one line. With `override`, a step that breaches a rule of order
+is recorded with its breach. With `imply`, a command is entered after the routine steps that it
+implies. -/
 inductive Action where
-  | command (command : Command wordDomain) (override : Bool := false)
+  | enter (commands : List (Command wordDomain)) (override : Bool := false)
+      (imply : Bool := false)
   | judge
   | export
   | status
@@ -58,10 +64,9 @@ structure Exit (config : Configuration) where
 /-- Operational phases; a validated successor is uncommitted until persistence succeeds. -/
 inductive State (config : Configuration) where
   | ready (journal : Journal wordDomain config.rules)
-  | stamp (journal : Journal wordDomain config.rules) (command : Command wordDomain)
-      (override : Bool := false)
-  | persist (journal : Journal wordDomain config.rules)
-      (input : EnabledInput config.rules journal.state)
+  | stamp (journal : Journal wordDomain config.rules) (commands : List (Command wordDomain))
+      (override : Bool := false) (imply : Bool := false)
+  | persist (journal : Journal wordDomain config.rules) (entered : Entered journal)
   | judge (journal : Journal wordDomain config.rules) (request : JudgmentRequest wordDomain)
   | publish (journal : Journal wordDomain config.rules) (exitAfter : Bool)
   | notice (journal : Journal wordDomain config.rules) (message : String)
@@ -74,9 +79,9 @@ def State.committed {config : Configuration} : State config → Journal wordDoma
     .publish journal _ | .notice journal .. => journal
   | .done result => result.journal
 
-/-- The notice for a rejected input: the rejection, then the names of any further rules of
-order the input breaches in this state. When the same command would be recorded with an
-override, the notice says how to enter it. -/
+/-- The text of a rejection: the reason, then the names of any further rules of order the
+input breaches in this state. When the same command would be recorded with an override, the
+text says how to enter it. -/
 def rejectionNotice (rules : Rules) (state : AssemblyState wordDomain)
     (input : Input wordDomain) (rejection : Rejection) : String :=
   let others := (breaches rules state input).filter fun code => rejection != .breach code
@@ -85,39 +90,67 @@ def rejectionNotice (rules : Rules) (state : AssemblyState wordDomain)
   let hint := match rejection, step rules state { input with override := true } with
     | .breach _, .ok _ => ". Enter `!` to record it as it happened"
     | _, _ => ""
-  s!"Rejected: {rejection.describe}{also}{hint}"
+  s!"{rejection.describe}{also}{hint}"
 
-/-- The notice for an accepted input. It names the rules of order that the input breaches. -/
-def acceptanceNotice {rules : Rules} {state : AssemblyState wordDomain}
-    (input : EnabledInput rules state) : String :=
-  match input.flags with
-  | [] => s!"Accepted revision {input.next.revision}."
-  | flags =>
-    s!"Recorded revision {input.next.revision} out of order: " ++
-      ", ".intercalate (flags.map fun code => s!"{code.name} [RONR {code.cite}]") ++ "."
+/-- The line of the shorthand for a command in a state, for a notice. -/
+def stepText (state : AssemblyState wordDomain) (command : Command wordDomain) : String :=
+  (Shorthand.write state command).getD "a command with no line"
 
-/-- Pure validation prepares persistence; rejection retains the current certified journal. -/
+/-- The notice for a line that was refused. It names the step when the line implied it or when
+other steps came before it, and it says that none of them was kept. -/
+def refusalNotice (rules : Rules) (refused : Refused wordDomain) : String :=
+  let step := stepText refused.before refused.input.command
+  let place := if refused.implied then s!" at `{step}`, a step that the line implies"
+    else if refused.entered > 0 then s!" at `{step}`" else ""
+  let nothing := if refused.entered > 0 then ". Nothing from this line was entered" else ""
+  s!"Rejected{place}: " ++
+    rejectionNotice rules refused.before refused.input refused.rejection ++ nothing
+
+/-- The rules of order that a step breaches, with their citations. -/
+def breachText (flags : List RuleCode) : String :=
+  ", ".intercalate (flags.map fun code => s!"{code.name} [RONR {code.cite}]")
+
+/-- The notice for a line that was entered. A line of one step gives its revision, and the
+rules of order that it breaches. A line of several steps lists them. -/
+def acceptanceNotice {rules : Rules} {journal : Journal wordDomain rules}
+    (entered : Entered journal) : String :=
+  match entered.steps with
+  | [] => "Nothing was entered."
+  | [step] =>
+    if step.flags.isEmpty then s!"Accepted revision {step.revision}."
+    else s!"Recorded revision {step.revision} out of order: {breachText step.flags}."
+  | first :: rest =>
+    let last := (rest.getLast?.getD first).revision
+    s!"Accepted revisions {first.revision} to {last}:" ++
+      String.join ((first :: rest).map fun step =>
+        let notes := (if step.implied then ["implied"] else []) ++
+          (if step.flags.isEmpty then [] else [s!"out of order: {breachText step.flags}"])
+        s!"\n  {stepText step.before step.command}" ++
+          (if notes.isEmpty then "" else s!" ({"; ".intercalate notes})"))
+
+/-- Pure validation prepares persistence. A line that is refused, or that enters nothing,
+retains the current certified journal. -/
 def prepare {config : Configuration} (journal : Journal wordDomain config.rules)
-    (input : Input wordDomain) : State config :=
-  match checkInput config.rules journal.state input with
-  | .error rejection =>
-    .notice journal (rejectionNotice config.rules journal.state input rejection)
-  | .ok enabled => .persist journal enabled
-
-/-- Only a successful persistence response installs the polynomial system's successor. -/
-def finishPersist {config : Configuration} (journal : Journal wordDomain config.rules)
-    (input : EnabledInput config.rules journal.state) (response : Except String Unit) :
+    (now : Instant) (commands : List (Command wordDomain)) (override imply : Bool) :
     State config :=
+  match journal.enter now override imply commands with
+  | .error refused => .notice journal (refusalNotice config.rules refused)
+  | .ok entered =>
+    if entered.steps.isEmpty then .notice journal (acceptanceNotice entered)
+    else .persist journal entered
+
+/-- Only a successful persistence response installs the extended journal. -/
+def finishPersist {config : Configuration} (journal : Journal wordDomain config.rules)
+    (entered : Entered journal) (response : Except String Unit) : State config :=
   match response with
-  | .ok () =>
-    .notice (journal.accept input) (acceptanceNotice input)
+  | .ok () => .notice entered.next (acceptanceNotice entered)
   | .error error =>
     .notice journal ("Journal persistence failed; stop and recover by replay. " ++ error) (some 1)
 
 /-- Process one operator action without performing IO inside the procedural state machine. -/
 def handleAction {config : Configuration} (journal : Journal wordDomain config.rules) :
     Action → State config
-  | .command command override => .stamp journal command override
+  | .enter commands override imply => .stamp journal commands override imply
   | .judge => match journal.state.judgment with
     | some request => .judge journal request
     | none => .notice journal "No judgment is outstanding."
@@ -139,13 +172,13 @@ def machineStep (config : Configuration) (state : State config) :
   | .ready journal => .inr ⟨.read journal.state, fun response => match response with
       | .ok action => handleAction journal action
       | .error error => .notice journal ("Input failed: " ++ error) (some 1)⟩
-  | .stamp journal command override => .inr ⟨.clock, fun response => match response with
-      | .ok now => prepare journal ⟨now, command, override⟩
+  | .stamp journal commands override imply => .inr ⟨.clock, fun response => match response with
+      | .ok now => prepare journal now commands override imply
       | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
-  | .persist journal input =>
-    .inr ⟨.persist (journal.accept input), finishPersist journal input⟩
+  | .persist journal entered =>
+    .inr ⟨.persist entered.next, finishPersist journal entered⟩
   | .judge journal request => .inr ⟨.judge request, fun response => match response with
-      | .ok (some reply) => .stamp journal (reply.command journal.state.chair)
+      | .ok (some reply) => .stamp journal [reply.command journal.state.chair]
       | .ok none => .ready journal
       | .error error => .notice journal ("Judgment input failed: " ++ error) (some 1)⟩
   | .publish journal exitAfter =>
@@ -168,40 +201,37 @@ def application (config : Configuration) :
   PFunctor.DynSystem.DynComputation.ofStep (machineStep config) .ready
 
 theorem prepare_preserves_committed {config : Configuration}
-    (journal : Journal wordDomain config.rules) (input : Input wordDomain) :
-    (prepare journal input).committed = journal := by
+    (journal : Journal wordDomain config.rules) (now : Instant)
+    (commands : List (Command wordDomain)) (override imply : Bool) :
+    (prepare journal now commands override imply).committed = journal := by
   unfold prepare
-  split <;> rfl
+  split
+  · rfl
+  · split <;> rfl
 
 theorem failed_persistence_preserves {config : Configuration}
-    (journal : Journal wordDomain config.rules) (input : EnabledInput config.rules journal.state)
-    (error : String) : (finishPersist journal input (.error error)).committed = journal := rfl
+    (journal : Journal wordDomain config.rules) (entered : Entered journal) (error : String) :
+    (finishPersist journal entered (.error error)).committed = journal := rfl
 
+/-- A line whose persistence succeeds installs exactly the journal that was persisted. -/
+theorem successful_persistence_installs {config : Configuration}
+    (journal : Journal wordDomain config.rules) (entered : Entered journal) :
+    (finishPersist journal entered (.ok ())).committed = entered.next := rfl
+
+/-- A line whose persistence succeeds adds its inputs after those of the journal. -/
 theorem successful_persistence_extends {config : Configuration}
-    (journal : Journal wordDomain config.rules) (input : EnabledInput config.rules journal.state) :
-    (finishPersist journal input (.ok ())).committed.history.inputs =
-      journal.history.inputs ++ [input.input] := rfl
-
-theorem successful_persistence_recorded {config : Configuration}
-    (journal : Journal wordDomain config.rules) (input : EnabledInput config.rules journal.state) :
-    RecordedStep config.rules journal.state input.input
-      (finishPersist journal input (.ok ())).committed.state input.events := input.recorded
+    (journal : Journal wordDomain config.rules) (entered : Entered journal) :
+    ∃ added, (finishPersist journal entered (.ok ())).committed.history.inputs =
+      journal.history.inputs ++ added := entered.grows.inputs
 
 theorem committed_wellFormed {config : Configuration} (state : State config) :
     state.committed.state.WellFormed := state.committed.wellFormed
-
-/-- The only possible changes to acknowledged history are stuttering or one certified extension. -/
-inductive CommitStep {config : Configuration} (before : Journal wordDomain config.rules) :
-    Journal wordDomain config.rules → Prop where
-  | unchanged : CommitStep before before
-  | accepted (input : EnabledInput config.rules before.state) :
-      CommitStep before (before.accept input)
 
 theorem handleAction_preserves_committed {config : Configuration}
     (journal : Journal wordDomain config.rules) (action : Action) :
     (handleAction journal action).committed = journal := by
   cases action with
-  | command command => rfl
+  | enter commands override imply => rfl
   | judge => simp only [handleAction]; cases journal.state.judgment <;> rfl
   | «export» => rfl
   | status => rfl
@@ -210,53 +240,54 @@ theorem handleAction_preserves_committed {config : Configuration}
   | note message => rfl
   | invalid message => rfl
 
-/-- Every response to every exposed query preserves history or adds exactly one recorded step. -/
+/-- Every response to every exposed query extends the acknowledged journal by recorded steps,
+or leaves it as it was. -/
 theorem machineStep_safe (config : Configuration) (state : State config) :
     match machineStep config state with
     | .inl _ => True
     | .inr ⟨_, next⟩ =>
-      ∀ response, CommitStep state.committed (next response).committed := by
+      ∀ response, state.committed.Extends (next response).committed := by
   cases state with
   | done result => trivial
   | ready journal =>
     intro response
     cases response with
-    | error error => exact .unchanged
+    | error error => exact .refl
     | ok action =>
-      change CommitStep journal (handleAction journal action).committed
+      change journal.Extends (handleAction journal action).committed
       rw [handleAction_preserves_committed]
-      exact .unchanged
-  | stamp journal command override =>
+      exact .refl
+  | stamp journal commands override imply =>
     intro response
     cases response with
-    | error error => exact .unchanged
+    | error error => exact .refl
     | ok now =>
-      change CommitStep journal (prepare journal ⟨now, command, override⟩).committed
+      change journal.Extends (prepare journal now commands override imply).committed
       rw [prepare_preserves_committed]
-      exact .unchanged
-  | persist journal input =>
+      exact .refl
+  | persist journal entered =>
     intro response
     cases response with
-    | error error => exact .unchanged
-    | ok response => cases response; exact .accepted input
+    | error error => exact .refl
+    | ok response => cases response; exact entered.grows
   | judge journal request =>
     intro response
     cases response with
-    | error error => exact .unchanged
+    | error error => exact .refl
     | ok answer =>
       cases answer with
-      | none => exact .unchanged
-      | some reply => exact .unchanged
+      | none => exact .refl
+      | some reply => exact .refl
   | publish journal exitAfter =>
     intro response
     cases response with
-    | error error => exact .unchanged
-    | ok response => cases response; exact .unchanged
+    | error error => exact .refl
+    | ok response => cases response; exact .refl
   | notice journal message exitCode =>
     intro response
     cases response with
-    | error error => exact .unchanged
-    | ok response => cases response; cases exitCode <;> exact .unchanged
+    | error error => exact .refl
+    | ok response => cases response; cases exitCode <;> exact .refl
 
 /-- Publication positions carry their own exact payload guarantee, for any backend whatsoever. -/
 theorem publish_payload {config : Configuration} (journal : Journal wordDomain config.rules)

@@ -124,7 +124,8 @@ bare-event `minutes` filter serves a separate event-summary API; certified draft
 use the contextual policy.
 
 `ParliamentTest.Application` writes and reads back the shorthand for every input of the
-40 meeting scenarios. It runs all of them through the actual persistence/publication
+40 meeting scenarios. It enters lines with implied steps, and checks that a refused line
+enters nothing and that an override is stored only on the step that breaches a rule. It runs all of them through the actual persistence/publication
 machine and compares complete states, events, reconstructed entries, and output
 payloads. It also tests rejected inputs, ambiguous write failures, publication/readback
 failures, chunk resumption, exact amended wording, and tampering.

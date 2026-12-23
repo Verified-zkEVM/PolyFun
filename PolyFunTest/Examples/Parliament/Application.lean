@@ -51,7 +51,7 @@ def execute (memory : Memory) (fuel : Nat := 4096) :
 
 /-- A backend that gives the application a scenario's commands, each at its recorded time. -/
 def script (run : Run) : Memory :=
-  { actions := run.inputs.map (fun input => Action.command input.command input.override),
+  { actions := run.inputs.map (fun input => Action.enter [input.command] input.override),
     times := run.inputs.map (·.time) }
 
 /-- Compare actual state-machine execution, replay, minutes, persistence, and wire round trips. -/
@@ -122,8 +122,8 @@ def shorthand : IO Unit := do
       | some line =>
         written := written + 1
         match Shorthand.read state line with
-        | .ok command =>
-          unless command == input.command do
+        | .ok commands =>
+          unless commands == [input.command] do
             throw (IO.userError s!"{name}: '{line}' is read as another command")
         | .error error => throw (IO.userError s!"{name}: '{line}' is not read: {error}")
       | none =>
@@ -136,7 +136,7 @@ def shorthand : IO Unit := do
   let names := initial.directory
   let reads (line : String) (expected : Command wordDomain) : Bool :=
     match Shorthand.read initial line with
-    | .ok command => command == expected
+    | .ok commands => commands == [expected]
     | .error _ => false
   let fails (line phrase : String) : Bool :=
     match Shorthand.read initial line with
@@ -165,7 +165,7 @@ def shorthand : IO Unit := do
 
 /-- Failed writes never acknowledge the candidate, even when a backend may have stored it. -/
 def failures : IO Unit := do
-  let actions := [Action.command (.attendance 0 1 true), .command (.attendance 0 2 true)]
+  let actions := [Action.enter [.attendance 0 1 true], .enter [.attendance 0 2 true]]
   for afterWrite in [false, true] do
     let .ok (.done result, memory) := execute {
       actions, failPersistAt := some 1, failAfterWrite := afterWrite }
@@ -185,20 +185,20 @@ def failures : IO Unit := do
     unless result.code == 1 && result.journal.state.revision == 2 && memory.exports.isEmpty do
       throw (IO.userError "publication failure corrupted history or reported success")
   let .ok (.done result, memory) := execute {
-    actions := [.invalid "malformed", .command (.unsupported "reconsider"), .quit] }
+    actions := [.invalid "malformed", .enter [.unsupported "reconsider"], .quit] }
     | throw (IO.userError "rejection run did not stop")
   unless result.journal.state.revision == 0 && memory.persistCount == 0 do
     throw (IO.userError "rejected input persisted")
   -- A command with no clock reading is not recorded.
   let .ok (.done result, memory) := execute {
-    actions := [.command (.attendance 0 1 true)], failClock := true }
+    actions := [.enter [.attendance 0 1 true]], failClock := true }
     | throw (IO.userError "clock fault did not stop")
   unless result.code == 1 && result.journal.state.revision == 0 && memory.persistCount == 0 do
     throw (IO.userError "a command was recorded without a time")
   -- An input earlier than the last recorded time is rejected, and the next one is accepted.
   let .ok (.done result, memory) := execute {
-    actions := [.command (.attendance 0 1 true), .command (.attendance 0 2 true),
-      .command (.attendance 0 3 true), .quit],
+    actions := [.enter [.attendance 0 1 true], .enter [.attendance 0 2 true],
+      .enter [.attendance 0 3 true], .quit],
     times := [⟨today, 60⟩, ⟨today, 30⟩, ⟨today, 90⟩] }
     | throw (IO.userError "clock run did not stop")
   unless result.journal.state.present == [3, 1] && result.journal.state.now == ⟨today, 90⟩ &&
@@ -209,7 +209,7 @@ def failures : IO Unit := do
 /-- Chunk boundaries preserve every residual phase and do not repeat completed writes. -/
 def chunks : IO Unit := do
   let .ok journal := config.start | throw (IO.userError "invalid config")
-  let memory : Memory := { actions := [.command (.attendance 0 1 true), .quit] }
+  let memory : Memory := { actions := [.enter [.attendance 0 1 true], .quit] }
   let (first, intermediate) :=
     ((application config).runChunk (memoryHandler config) 3 (.ready journal)).run memory
   let .paused residual := first | throw (IO.userError "expected pending acknowledgement")
@@ -301,7 +301,7 @@ def audit : IO Unit := do
   let .ok (_, run) := setup.run {} | throw (IO.userError "audit: scenario failed")
   let before := script run
   let memory := { before with
-    actions := before.actions ++ [.command (.stateQuestion 0), .command (.stateQuestion 0) true,
+    actions := before.actions ++ [.enter [.stateQuestion 0], .enter [.stateQuestion 0] true,
       .audit, .quit],
     times := before.times ++ [run.now, run.now] }
   let .ok (.done result, final) := execute memory | throw (IO.userError "audit: runtime paused")
@@ -428,9 +428,94 @@ def proseMinutes : IO Unit := do
     throw (IO.userError "prose: supplied wording is not escaped")
   IO.println "proseMinutes: ok"
 
+/-- A line is entered whole or not at all, with the routine steps that it implies. -/
+def lines : IO Unit := do
+  let setup : Scenario Unit := start
+  let .ok (_, run) := setup.run {} | throw (IO.userError "lines: scenario failed")
+  let before := script run
+  let wording : Motion wordDomain := .main ["plant", "trees"]
+  let entered (actions : List Action) : IO (Exit config × Memory) := do
+    let memory := { before with
+      actions := before.actions ++ actions ++ [.quit],
+      times := before.times ++ actions.map fun _ => run.now }
+    let .ok (.done result, final) := execute memory | throw (IO.userError "lines: paused")
+    pure (result, final)
+  let added (result : Exit config) : List (Input wordDomain) :=
+    result.journal.history.inputs.drop run.inputs.length
+  let said (final : Memory) (phrase : String) : Bool :=
+    final.messages.any fun message => (message.splitOn phrase).length > 1
+  -- A motion implies that its mover sought the floor and was recognized.
+  let (result, final) ← entered [.enter [.propose 1 wording] false true]
+  unless (added result).map (·.command) ==
+      [.requestFloor 1, .recognize 0 1, .propose 1 wording] &&
+      final.persistCount == before.actions.length + 1 &&
+      said final s!"Accepted revisions {run.state.revision + 1} to {run.state.revision + 3}:\
+        \n  floor ben (implied)\n  recognize ben (implied)\n  move ben plant trees" do
+    throw (IO.userError "lines: a motion does not imply recognition")
+  -- Entered exactly, the same command is rejected, and nothing is implied.
+  let (result, final) ← entered [.enter [.propose 1 wording]]
+  unless (added result).isEmpty && said final "Rejected: out of order:" &&
+      said final "floor-required" do
+    throw (IO.userError "lines: an exact entry implied a step")
+  -- A declared result implies that the question was stated and put. The motion has no
+  -- second, so the implied statement is refused and the line enters nothing.
+  let moved : Action := .enter [.propose 1 wording] false true
+  let (result, final) ← entered [moved, .enter [.declare 0 true] false true]
+  unless (added result).length == 3 && final.persistCount == before.actions.length + 1 &&
+      said final "Rejected at `state`, a step that the line implies: out of order: a motion \
+        needs a second before the chair states it [second-required, RONR 4:9-14]. Enter `!` \
+        to record it as it happened" do
+    throw (IO.userError "lines: an implied step that is out of order was not refused")
+  -- With an override, only the step that breaches a rule is recorded as an override.
+  let (result, final) ← entered [moved, .enter [.declare 0 true] true true]
+  unless ((added result).drop 3).map (fun input => (input.command, input.override)) ==
+      [(.stateQuestion 0, true), (.openVote 0, false), (.declare 0 true, false)] &&
+      result.journal.history.flags.map (·.rule) == [.secondRequired] &&
+      said final "\n  state (implied; out of order: second-required [RONR 4:9-14])\
+        \n  put (implied)\n  carried" do
+    throw (IO.userError "lines: the override is not confined to the breaching step")
+  -- A seconded motion is stated, put, and voted on by two members in one line.
+  let (result, _) ← entered [moved, .enter [.second 2],
+    .enter [.vote 1 .yes, .vote 2 .yes] false true, .enter [.announce 0] false true]
+  unless ((added result).drop 4).map (·.command) ==
+      [.stateQuestion 0, .openVote 0, .vote 1 .yes, .vote 2 .yes, .announce 0] &&
+      result.journal.state.pending.isEmpty do
+    throw (IO.userError "lines: votes do not imply that the question was put")
+  -- Unanimous consent: no objection implies that the chair stated the motion and asked.
+  let (result, _) ← entered [moved, .enter [.second 2], .enter [.closeConsent 0] false true]
+  unless ((added result).drop 4).map (·.command) ==
+      [.stateQuestion 0, .seekConsent 0, .closeConsent 0] do
+    throw (IO.userError "lines: consent does not imply the request for it")
+  -- Debate follows the statement, and a speaker yields to the next.
+  let (result, _) ← entered [moved, .enter [.second 2], .enter [.speak 1] false true,
+    .enter [.speak 2] false true, .enter [.openVote 0] false true]
+  unless ((added result).drop 4).map (·.command) ==
+      [.stateQuestion 0, .requestFloor 1, .recognize 0 1, .speak 1,
+        .yieldFloor 1, .requestFloor 2, .recognize 0 2, .speak 2, .yieldFloor 2, .openVote 0] do
+    throw (IO.userError "lines: debate does not imply the statement and the floor")
+  -- A line of several commands is entered whole or not at all.
+  let (result, final) ← entered [.enter [.attendance 0 1 false, .attendance 0 9 true]]
+  unless (added result).isEmpty && result.journal.state.present == run.state.present &&
+      said final "Rejected at `here 9`: " && said final "Nothing from this line was entered" do
+    throw (IO.userError "lines: a refused line was entered in part")
+  -- A step that is in order is not recorded as an override, and an empty line enters nothing.
+  let (result, final) ← entered [.enter [.attendance 0 1 false] true, .enter []]
+  unless (added result).map (·.override) == [false] && said final "Nothing was entered." do
+    throw (IO.userError "lines: a step in order was recorded as an override")
+  -- The shorthand reads several members as one command each.
+  unless Shorthand.read initial "here ada ben 3" ==
+      .ok [.attendance 0 0 true, .attendance 0 1 true, .attendance 0 3 true] &&
+      Shorthand.read initial "yes ben cleo" == .ok [.vote 1 .yes, .vote 2 .yes] &&
+      Shorthand.read initial "second ben cleo" != .ok [.second 1, .second 2] do
+    throw (IO.userError "lines: several members are read wrongly")
+  IO.println "lines: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: lines: ok -/
+#guard_msgs in
+#eval lines
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes

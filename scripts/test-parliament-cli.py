@@ -284,20 +284,76 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert '  move MEMBER WORDS: a main motion with this wording' in result.stdout
     assert '  count YES NO: the chair announces a counted vote' in result.stdout
     assert "Input error: no member is named 'zed'. Usage: here MEMBER" in result.stdout
-    assert 'Input error: this line takes one member. Usage: here MEMBER' in result.stdout
+    assert '  here MEMBER...: each member is present' in result.stdout
+    assert 'Input error: this line needs a member. Usage: here MEMBER...' in result.stdout
     assert 'Input error: this line takes one member. Usage: floor MEMBER' in result.stdout
     assert "Input error: 'frobnicate' is not a verb of the shorthand" in result.stdout
-    assert ('Recorded revision 8 out of order: chair-impartial [RONR 43:29], '
-            'floor-required [RONR 42:2].') in result.stdout
+    # The chair moves a motion. Recognition is implied, so the only breach is the chair's
+    # part in the business, and `!` records the whole line with that breach.
+    assert ('Rejected at `move ada pave the road`: out of order: the presiding officer does '
+            'not debate or make motions while presiding [chair-impartial, RONR 43:29]. '
+            'Enter `!` to record it as it happened. Nothing from this line was entered'
+            ) in result.stdout
+    assert ('Accepted revisions 8 to 10:\n  floor ada (implied)\n  recognize ada (implied)\n'
+            '  move ada pave the road (out of order: chair-impartial [RONR 43:29])\n'
+            ) in result.stdout
     assert ('Rejected: not possible: the count has more votes than there are voting members '
             'present') in result.stdout
     entered = [i['command'] for i in journal(spoken)['inputs']]
     assert entered[:4] == [{'attendance': {'actor': 0, 'member': m, 'present': True}}
                            for m in range(4)]
-    assert entered[7] == {'propose': {'actor': 0,
-                                      'motion': {'main': {'text': ['pave', 'the', 'road']}}}}
+    assert entered[7:10] == [
+        {'requestFloor': {'actor': 0}}, {'recognize': {'actor': 0, 'member': 0}},
+        {'propose': {'actor': 0, 'motion': {'main': {'text': ['pave', 'the', 'road']}}}}]
+    assert [i.get('override', False) for i in journal(spoken)['inputs']][7:10] == [
+        False, False, True]
     assert entered[-1] == {'count': {'actor': 0, 'tally': {'yes': 3, 'no': 1}}}
-    assert len(entered) == 12
+    assert len(entered) == 14
+
+    # A line implies the routine steps that put it in order, and is entered whole or not at
+    # all. A verb that takes a member takes several.
+    implied = root / 'implied'
+    lines = ['time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
+             'move ben fund the library', 'carried', 'second cleo', 'speak ben', 'speak dev',
+             'yes ben cleo', 'no dev', 'result', 'move dev plant trees', 'second ben',
+             'agreed', 'here ada zed', 'gone dev zed', 'yes ben',
+             '{"propose":{"actor":2,"motion":{"main":{"text":["pave"]}}}}', 'quit']
+    result = run('new', '--config', config_path, '--dir', implied, text='\n'.join(lines) + '\n')
+    assert 'Accepted revisions 1 to 4:\n  here ada\n  here ben\n  here cleo\n  here dev\n' in result.stdout
+    assert ('Accepted revisions 8 to 10:\n  floor ben (implied)\n  recognize ben (implied)\n'
+            '  move ben fund the library\n') in result.stdout
+    assert ('Rejected at `state`, a step that the line implies: out of order: a motion needs '
+            'a second before the chair states it [second-required, RONR 4:9-14]. '
+            'Enter `!` to record it as it happened\n') in result.stdout
+    assert ('Accepted revisions 12 to 15:\n  state (implied)\n  floor ben (implied)\n'
+            '  recognize ben (implied)\n  speak ben\n') in result.stdout
+    assert ('Accepted revisions 16 to 19:\n  yield ben (implied)\n  floor dev (implied)\n'
+            '  recognize dev (implied)\n  speak dev\n') in result.stdout
+    assert ('Accepted revisions 20 to 23:\n  yield dev (implied)\n  put (implied)\n'
+            '  yes ben\n  yes cleo\n') in result.stdout
+    assert ('Accepted revisions 30 to 32:\n  state (implied)\n  consent (implied)\n'
+            '  agreed\n') in result.stdout
+    assert "Input error: no member is named 'zed'. Usage: here MEMBER..." in result.stdout
+    assert "Input error: no member is named 'zed'. Usage: gone MEMBER..." in result.stdout
+    assert ('Rejected at `put`, a step that the line implies: not possible: '
+            ) in result.stdout
+    # A JSON command is entered exactly: the mover was not recognized, and nothing is implied.
+    assert 'Rejected: out of order:' in result.stdout and '[floor-required, RONR 42:2]' in result.stdout
+    names = [next(iter(i['command'])) for i in journal(implied)['inputs']]
+    assert names == (['attendance'] * 4 + ['openMeeting', 'advanceBusiness', 'advanceBusiness']
+                     + ['requestFloor', 'recognize', 'propose', 'second']
+                     + ['stateQuestion', 'requestFloor', 'recognize', 'speak']
+                     + ['yieldFloor', 'requestFloor', 'recognize', 'speak']
+                     + ['yieldFloor', 'openVote', 'vote', 'vote', 'vote', 'announce']
+                     + ['requestFloor', 'recognize', 'propose', 'second']
+                     + ['stateQuestion', 'seekConsent', 'closeConsent'])
+    assert not any(i.get('override', False) for i in journal(implied)['inputs'])
+    md = (exported(implied, 32) / 'minutes.md').read_text()
+    assert ('Ben Okoro moved “fund the library” (question 0). '
+            'The motion was adopted by counted vote (2 yes, 1 no).') in md
+    assert ('Dev Anand moved “plant trees” (question 2). '
+            'The motion was adopted by unanimous consent.') in md
+    run('verify', implied / 'journal.json', exported(implied, 32))
     # Two members share a first name, so the first name alone names neither.
     twins = copy.deepcopy(config)
     twins['members'][1]['name'] = 'Ada Okoro'
@@ -351,7 +407,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
              [command('openMeeting', actor=0)] + [command('advanceBusiness', actor=0)] * 2 +
              [motion, '!', '!' + command('unsupported', name='reconsider'), 'audit', 'quit'])
     result = run('new', '--config', config_path, '--dir', irregular, text='\n'.join(lines) + '\n')
-    assert 'Input error: no command has been entered that `!` could record' in result.stdout
+    assert 'Input error: no line has been entered that `!` could record' in result.stdout
     assert ('[chair-impartial, RONR 43:29]; also breached: floor-required. '
             'Enter `!` to record it as it happened') in result.stdout
     assert ('Recorded revision 7 out of order: chair-impartial [RONR 43:29], '

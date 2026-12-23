@@ -91,14 +91,21 @@ escaping are covered by execution tests.
 ## Application protocol and storage
 
 The machine explicitly represents ready, reading the clock, judging, awaiting
-persistence, publishing, notification, and final-return phases. Every command, and
-every reply to a judgment request, becomes an input only after the clock effect gives
-its time. A clock that fails stops the application, and the command is not recorded. A candidate successor is held as an
-`EnabledInput`; the committed journal stays unchanged until the persistence response
-succeeds. `prepare_preserves_committed`, `failed_persistence_preserves`, and
-`successful_persistence_recorded`/`successful_persistence_extends` expose this contract.
-`machineStep_safe` covers every response at every application phase: acknowledged
-history either stays unchanged or extends by one certified input.
+persistence, publishing, notification, and final-return phases. Every line, and
+every reply to a judgment request, becomes inputs only after the clock effect gives
+their time. A clock that fails stops the application, and the line is not recorded.
+
+An operator action gives the commands of one line. `Journal.enter` reads them in order at
+that one time. It returns `Entered journal`, a journal with a proof that it extends the
+committed one by recorded steps, or `Refused`, the step at which the line was refused.
+A line is therefore entered whole or not at all, and it is persisted with one write. The
+committed journal stays unchanged until the persistence response succeeds.
+`prepare_preserves_committed`, `failed_persistence_preserves`,
+`successful_persistence_installs` and `successful_persistence_extends` expose this
+contract. `machineStep_safe` covers every response at every application phase: the
+acknowledged journal after the response extends the one before it, in the sense of
+`Journal.Extends`. `Journal.Extends.inputs` says that an extension keeps the earlier
+inputs and adds inputs after them.
 A publication effect must carry an `Artifacts` certificate for its journal.
 
 The directory contains:
@@ -199,13 +206,63 @@ put
 count 7 2
 ```
 
-A line is a verb and its parameters, and it enters one command. A word names a member
+A line is a verb and its parameters. A word names a member
 when it is a word of exactly one member's name, or begins one, in any case. A number
 names the member with that number. The chair is the actor of each line that names no
 actor. A line that begins with `as MEMBER` has that member act in the chair's place, for
 example `as ben here cleo` while the chair is absent. `help` prints one line for each
 verb. The help text and the reader are computed from the same table, so they cannot
 differ.
+
+A line enters one command, with two exceptions. The first is a verb that the help shows
+with `MEMBER...`: `here`, `gone`, `yes`, `no` and `abstain`. Such a line may name several
+members, and it enters one command for each: `here ada ben cleo`.
+
+The second is that a line of the shorthand implies the routine steps that put it in
+order. `routine` computes them from the state:
+
+| The line | implies, where the state needs it |
+|---|---|
+| a motion, or a speech in debate | the earlier motion is stated, the speaker yields, the member seeks the floor and is recognized |
+| `recognize` | the earlier motion is stated, the speaker yields, the member seeks the floor |
+| `put`, `consent` | the speaker yields, the motion is stated |
+| a vote, `carried`, `lost`, `count` | the speaker yields, the motion is stated, the question is put |
+| `agreed` | the speaker yields, the motion is stated, the chair asks for unanimous consent |
+
+So a seconded motion is adopted by voice vote with three lines:
+
+```
+move ben fund the library
+second cleo
+carried
+```
+
+The terminal lists what it entered:
+
+```
+Accepted revisions 12 to 14:
+  state (implied)
+  put (implied)
+  carried
+```
+
+A command that is in order as it stands is entered alone
+(`Journal.enter_singleton_of_ok`). Otherwise the implied steps are entered before it. Each
+implied step is read by the rules of order as any other input is. If one is out of
+order, the terminal names it, and nothing from the line is entered:
+
+```
+Rejected at `state`, a step that the line implies: out of order: a motion needs a second
+before the chair states it [second-required, RONR 4:9-14]. Enter `!` to record it as it
+happened
+```
+
+`!` then enters the whole line again and records the step with its breach. Only a step
+that breaches a rule is stored as an override. A step that is in order is read strictly
+even on a line that begins with `!`.
+
+A JSON command and a guided command are entered exactly, with no implied step. That is
+the way to record that a member made a motion without being recognized.
 
 `Shorthand.write` gives a line for a command. A test checks that each such line is read
 back as the same command, over every input of every regression journal. A secondary

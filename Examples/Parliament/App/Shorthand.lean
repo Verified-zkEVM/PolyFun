@@ -21,13 +21,14 @@ reading. `read` and `help` are both computed from the table, so the help text na
 the verbs that are read. `write` is the inverse of `read` on the commands that the shorthand
 covers.
 
-A line is one command. The journal stores the command, so a journal does not depend on the
-shorthand or on the names.
+A line is one command, except that a verb whose parameters are `several` members enters one
+command for each: `here ada ben cleo`. The journal stores the commands, so a journal does not
+depend on the shorthand or on the names.
 
 ## Main definitions
 
 * `Shorthand.Verb`, `Shorthand.verbs`: the table.
-* `Shorthand.read`: the command that a line enters in a state.
+* `Shorthand.read`: the commands that a line enters in a state.
 * `Shorthand.write`: a line that enters a command in a state, when the shorthand has one.
   A command whose actor stands in for the chair is written with `as MEMBER`.
 * `Shorthand.help`: one line of help for each verb.
@@ -112,6 +113,13 @@ structure Verb where
   /-- The command that the parameters enter in a state. -/
   reading : Reading
 
+/-- The parameters of a verb that takes one member and may be given several. A line with
+several members enters one command for each, in order. -/
+def several : String := "MEMBER..."
+
+/-- Whether a line of the verb may give several members. -/
+def Verb.each (verb : Verb) : Bool := verb.parameters == several
+
 /-- A verb with no parameters, which the chair enters. -/
 def byChair (make : MemberId → Command wordDomain) : Reading
   | s, [] => pure (make s.chair)
@@ -132,12 +140,12 @@ def byMover (rest : AssemblyState wordDomain → List String → Except String (
 
 /-- The shorthand, one row for each verb. -/
 def verbs : List Verb := [
-  ⟨"here", "MEMBER", "the member is present",
+  ⟨"here", several, "each member is present",
     fun | s, [word] => (.attendance s.chair · true) <$> member s.directory word
-        | _, _ => throw "this line takes one member"⟩,
-  ⟨"gone", "MEMBER", "the member has left",
+        | _, _ => throw "this line needs a member"⟩,
+  ⟨"gone", several, "each member has left",
     fun | s, [word] => (.attendance s.chair · false) <$> member s.directory word
-        | _, _ => throw "this line takes one member"⟩,
+        | _, _ => throw "this line needs a member"⟩,
   ⟨"open", "[MEMBER]",
     "the chair, or the member in the chair's absence, calls the meeting to order",
     fun | s, [] => pure (.openMeeting s.chair)
@@ -230,9 +238,9 @@ def verbs : List Verb := [
   ⟨"proceed", "", "the time for an appeal from the ruling has passed",
     byChair .continueAfterRuling⟩,
   ⟨"put", "", "the chair puts the question to a vote", byChair .openVote⟩,
-  ⟨"yes", "MEMBER", "the member votes in the affirmative", byMember (.vote · .yes)⟩,
-  ⟨"no", "MEMBER", "the member votes in the negative", byMember (.vote · .no)⟩,
-  ⟨"abstain", "MEMBER", "the member abstains", byMember (.vote · .abstain)⟩,
+  ⟨"yes", several, "each member votes in the affirmative", byMember (.vote · .yes)⟩,
+  ⟨"no", several, "each member votes in the negative", byMember (.vote · .no)⟩,
+  ⟨"abstain", several, "each member abstains", byMember (.vote · .abstain)⟩,
   ⟨"result", "", "the chair announces the result of the recorded votes", byChair .announce⟩,
   ⟨"carried", "", "the chair declares that the affirmative has it", byChair (.declare · true)⟩,
   ⟨"lost", "", "the chair declares that the negative has it", byChair (.declare · false)⟩,
@@ -257,9 +265,10 @@ def verbs : List Verb := [
 /-- The verb with this name. -/
 def verb? (name : String) : Option Verb := verbs.find? (·.name == name)
 
-/-- The command that a line enters in a state. A line may begin with `as MEMBER`. That member
-then acts wherever the rest of the line would name the chair. -/
-def read (s : AssemblyState wordDomain) (line : String) : Except String (Command wordDomain) :=
+/-- The commands that a line enters in a state, in order. A line may begin with `as MEMBER`.
+That member then acts wherever the rest of the line would name the chair. -/
+def read (s : AssemblyState wordDomain) (line : String) :
+    Except String (List (Command wordDomain)) :=
   match words line with
   | [] => throw "an empty line enters nothing"
   | "as" :: word :: rest => do
@@ -267,13 +276,17 @@ def read (s : AssemblyState wordDomain) (line : String) : Except String (Command
     entered { s with chair := stand } rest
   | rest => entered s rest
 where
-  /-- The command that a verb and its parameters enter. -/
-  entered (s : AssemblyState wordDomain) : List String → Except String (Command wordDomain)
+  /-- The commands that a verb and its parameters enter. -/
+  entered (s : AssemblyState wordDomain) :
+      List String → Except String (List (Command wordDomain))
     | [] => throw "a line needs a verb"
     | name :: parameters =>
       match verb? name with
       | some verb =>
-        (verb.reading s parameters).mapError fun error =>
+        let commands := if verb.each && parameters.length > 1 then
+            parameters.mapM fun word => verb.reading s [word]
+          else List.singleton <$> verb.reading s parameters
+        commands.mapError fun error =>
           s!"{error}. Usage: {" ".intercalate ([verb.name, verb.parameters].filter (· != ""))}"
       | none => throw s!"'{name}' is not a verb of the shorthand; enter help to list them"
 

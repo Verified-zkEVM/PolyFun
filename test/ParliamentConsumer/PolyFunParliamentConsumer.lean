@@ -34,10 +34,10 @@ example (rules : Rules) (s : AssemblyState wordDomain)
     (boundedScript rules 0 s).interpret choose = .ok ⟨s, ()⟩ := rfl
 
 example (config : App.Configuration) (journal : Journal wordDomain config.rules)
-    (input : EnabledInput config.rules journal.state) :
-    (App.finishPersist journal input (.ok ())).committed.history.inputs =
-      journal.history.inputs ++ [input.input] :=
-  App.successful_persistence_extends journal input
+    (entered : Entered journal) :
+    ∃ added, (App.finishPersist journal entered (.ok ())).committed.history.inputs =
+      journal.history.inputs ++ added :=
+  App.successful_persistence_extends journal entered
 
 example (rules : Rules) (journal : Journal wordDomain rules) (metadata : App.Metadata)
     (payload : App.Artifacts metadata journal) :

@@ -19,15 +19,18 @@ The supplied input is written in the shorthand of the terminal, one line for eac
 that happens:
 
 ```
-here ben
+here ada ben cleo dev
 open
 move ben fund the library
 second cleo
 state
-put
-yes ben
+yes ben cleo
 result
 ```
+
+A line implies the routine steps that put it in order. `move ben ...` also records that
+Ben sought the floor and was recognized, and `yes ben cleo` records that the chair put the
+question. Each line is entered whole or not at all.
 
 It records attendance, has the chair state a motion, and adopts “fund the library.” The
 [sample Markdown minutes](Fixtures/draft/minutes.md) read as minutes:
@@ -85,6 +88,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | --- | --- |
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. A handler back into rule programs takes a rule out of force. |
 | [Shorthand](App/Shorthand.lean) | One table of verbs that drives the line reader, the help text and the line writer. |
+| [Routine steps](Routine.lean) | The steps that a command implies, journals that extend a journal, and the entry of a line as a whole. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and history extension only after successful persistence. |

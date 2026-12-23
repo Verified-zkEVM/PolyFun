@@ -65,8 +65,9 @@ abbrev Clock := IO.Ref (Option Instant)
 structure Session where
   /-- The time the operator has set, if any. -/
   clock : Clock
-  /-- The last command entered. A line that is only `!` enters it again with an override. -/
-  last : IO.Ref (Option (Command wordDomain))
+  /-- The commands of the last line entered, and whether the line implies routine steps. A
+  line that is only `!` enters them again with an override. -/
+  last : IO.Ref (Option (List (Command wordDomain) × Bool))
 
 /-- The time of an input: the time the operator set, or else the local time of this machine. -/
 def now (clock : Clock) : IO Instant := do
@@ -163,16 +164,17 @@ def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance
   "resumeDue",
   "resumeRecess", "nextMeeting", "unsupported"]
 
-/-- Read one command: a JSON object, the name of a command followed by guided parameters, or a
-line of the shorthand. -/
+/-- Read one line: a JSON object, the name of a command followed by guided parameters, or a
+line of the shorthand. A JSON object and a guided command are entered exactly. A line of the
+shorthand implies the routine steps that put it in order. -/
 def commandLine (state : AssemblyState wordDomain) (text : String) :
-    IO (Except String (Command wordDomain)) := do
-  if text.startsWith "{" then return decodeJson text
-  else if commandNames.contains text then (command text).run
-  else return Shorthand.read state text
+    IO (Except String (List (Command wordDomain) × Bool)) := do
+  if text.startsWith "{" then return (decodeJson text).map ([·], false)
+  else if commandNames.contains text then return (← (command text).run).map ([·], false)
+  else return (Shorthand.read state text).map (·, true)
 
 /-- Show actual pending wording and outstanding interpretive information before requesting input.
-A line that begins with `!` enters its command with an override of the rules of order. -/
+A line that begins with `!` is entered with an override of the rules of order. -/
 def readAction (session : Session) (state : AssemblyState wordDomain) : IO Action := do
   let names := state.directory
   let chair := if state.chairEmpty then "the chair is empty"
@@ -194,12 +196,12 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     let chosen ← if rest.isEmpty then
         pure (match ← session.last.get with
           | some previous => .ok previous
-          | none => .error "no command has been entered that `!` could record")
+          | none => .error "no line has been entered that `!` could record")
       else commandLine state rest
     match chosen with
-    | .ok cmd =>
-      session.last.set (some cmd)
-      return .command cmd true
+    | .ok (commands, imply) =>
+      session.last.set (some (commands, imply))
+      return .enter commands true imply
     | .error error => return .invalid error
   match text with
   | "quit" => return .quit
@@ -211,19 +213,23 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     print "One line records one thing that happens. A member is named by a word of the \
       member's name or by number.\n"
     print (Shorthand.help ++ "\n")
-    print "Every command also has a JSON form, and guided prompts under its name:\n"
+    print "A line implies the routine steps that put it in order: a member who moves or \
+      speaks was recognized, and a question that is voted on was stated and put. The steps \
+      are entered with the line, and the line is entered whole or not at all.\n"
+    print "Every command also has a JSON form, and guided prompts under its name. Both are \
+      entered exactly, with no implied step:\n"
     print (String.intercalate ", " commandNames ++ "\n")
-    print "Each input takes the time of this machine's clock. `time YYYY-MM-DDTHH:MM` sets \
+    print "Each line takes the time of this machine's clock. `time YYYY-MM-DDTHH:MM` sets \
       the time by hand, and `time now` returns to the clock.\n"
-    print "A command that breaches a rule of order is rejected. `!` alone enters the last \
-      command again and records it with its breaches, and so does `!` before a command. \
-      `audit` lists the recorded breaches.\n"
+    print "A step that breaches a rule of order is rejected. `!` alone enters the last \
+      line again and records each such step with its breaches, and so does `!` before a \
+      line. `audit` lists the recorded breaches.\n"
     return .status
   | _ =>
     match ← commandLine state text with
-    | .ok cmd =>
-      session.last.set (some cmd)
-      return .command cmd
+    | .ok (commands, imply) =>
+      session.last.set (some (commands, imply))
+      return .enter commands false imply
     | .error error => return .invalid error
 
 /-- Human interpretation is an IO response to an exact request, with explicit cancellation. -/

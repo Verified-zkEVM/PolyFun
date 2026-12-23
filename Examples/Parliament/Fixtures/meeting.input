@@ -1,20 +1,13 @@
 time 2026-01-15T19:00
-here ada
-here ben
-here cleo
-here dev
+here ada ben cleo dev
 open
 next
 next
 time 2026-01-15T19:04
-floor ben
-recognize ben
 move ben fund the library
 second cleo
 state
 time 2026-01-15T19:12
-put
-yes ben
-yes cleo
+yes ben cleo
 result
 quit

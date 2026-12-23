@@ -30,7 +30,7 @@ def checkBridges : IO Unit := do
       orbit.events inputLabel == [{ time := config.epoch, command }] &&
       (orbit.events receiptLabel).flatten == input.events do
     throw (IO.userError "generic prefix lost a domain observation")
-  let backend : Memory := { actions := [.command command, .quit] }
+  let backend : Memory := { actions := [.enter [command], .quit] }
   let ((result, log), final) :=
     (((application config).runChunk (loggedHandler config) 100 (.ready journal)).run).run backend
   let .done exit := result | throw (IO.userError "instrumented application did not finish")

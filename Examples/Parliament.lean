@@ -31,6 +31,7 @@ public import Examples.Parliament.Procedure.Agenda
 public import Examples.Parliament.Procedure.Disposition
 public import Examples.Parliament.Procedure.Helpers
 public import Examples.Parliament.Replay
+public import Examples.Parliament.Routine
 public import Examples.Parliament.Rulebook
 public import Examples.Parliament.Walkthrough.Behavior
 public import Examples.Parliament.Walkthrough.Execution
