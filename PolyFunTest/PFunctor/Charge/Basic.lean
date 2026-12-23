@@ -42,6 +42,14 @@ namespace PolyFunTest.Charge
 /-- Two kinds of call, each with three answers. -/
 abbrev Pq : PFunctor := ⟨Bool, fun _ => Fin 3⟩
 
+example (x : Pq.FreeM Unit) (c : Pq.A → Bool → ℕ)
+    (h : x.IsChargeBound c (fun b => if b then 2 else 1))
+    (k : x.IsChargeBound c (fun b => if b then 1 else 3)) :
+    x.IsChargeBound c (fun _ => 1) := by
+  convert h.inf k using 1
+  funext b
+  cases b <;> rfl
+
 def chgN : Pq.A → ℕ := fun a => cond a 2 1
 
 def prog : FreeM Pq Nat := do

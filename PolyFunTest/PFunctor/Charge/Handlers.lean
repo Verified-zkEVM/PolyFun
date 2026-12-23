@@ -226,4 +226,49 @@ example {α : Type} (k n : ℕ) (x : FreeM Keys α) (hx : x.IsChargeBound (fun _
     (FreeM.liftBind a kont).IsChargeBound (fun _ => (1 : ℕ)) n :=
   hx.runUntil_paused hz
 
+/-- The same request can have different replies. Private draws consume no script entry. -/
+example :
+    let x : FreeM (Coin + Coin) (Bool × Bool) := do
+      let a ← FreeM.lift (P := Coin + Coin) (.inr ())
+      let _ ← FreeM.lift (P := Coin + Coin) (.inl ())
+      let b ← FreeM.lift (P := Coin + Coin) (.inr ())
+      pure (a, b)
+    let draw : Handler Id Coin := ⟨fun _ => false⟩
+    (x.liftM (scripted draw (E := Coin) (fun _ => false) (fun _ => (1 : ℕ)))).run
+      ([fun _ => true, fun _ => false], 3) = ((true, false), [], 5) := by
+  rfl
+
+/-- The only public call occurs after the private answer `true`. -/
+def hiddenCall : FreeM (Coin + Coin) Unit := do
+  let b : Bool ← FreeM.lift (P := Coin + Coin) (.inl ())
+  if b then
+    let _ ← FreeM.lift (P := Coin + Coin) (.inr ())
+    pure ()
+  else pure ()
+
+/-- A private handler without full support can miss a charged branch on every script. -/
+example (rows : List (Unit → Bool)) :
+    let draw : Handler Id Coin := ⟨fun _ => false⟩
+    (hiddenCall.liftM (scripted draw (E := Coin) (fun _ => false) (fun _ => (1 : ℕ)))).run
+      (rows, 0) = ((), rows, 0) := by
+  rfl
+
+example : ¬hiddenCall.IsChargeBound (Sum.elim (fun _ => 0) (fun _ => 1)) 0 := by
+  intro h
+  exact Nat.not_succ_le_zero 0 (h.2 true).1
+
+/-- With both private replies available, some script witnesses positive public cost. -/
+example :
+    let draw : Handler (FreeM Coin) Coin := ⟨fun t => FreeM.lift (P := Coin) t⟩
+    ∃ rows z, MonadAttach.CanReturn
+        ((hiddenCall.liftM (scripted draw (E := Coin) (fun _ => false) (fun _ => 1))).run
+          (rows, 0)) z ∧ 0 < z.2.2 := by
+  intro draw
+  have full : ∀ a b, MonadAttach.CanReturn (draw a) b :=
+    fun _ b => FreeM.CanReturn.liftBind b (FreeM.CanReturn.pure b)
+  by_contra! h
+  have hn := (isChargeBound_iff_scripted draw full (E := Coin) (fun _ => false)
+    (fun _ => (1 : ℕ)) hiddenCall 0 0).2 h
+  exact Nat.not_succ_le_zero 0 (hn.2 true).1
+
 end PolyFunTest.ChargeHandlers

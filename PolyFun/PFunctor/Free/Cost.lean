@@ -308,6 +308,15 @@ theorem isChargeBound_dite (p : Prop) [Decidable p] (x : p → FreeM P α) (y : 
 
 end Bound
 
+/-- Combine two budgets on the same charge, taking the tighter bound in each coordinate. -/
+theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω}
+    {B B' s : ω} {x : FreeM P α}
+    (h : x.IsChargeBound c B s) (h' : x.IsChargeBound c B' s) :
+    x.IsChargeBound c (B ⊓ B') s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact le_inf h h'
+  | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
+
 section OrderedBound
 
 variable [Add ω] [Zero ω] [Preorder ω] {c c' : P.A → ω} {B B' s s' : ω}

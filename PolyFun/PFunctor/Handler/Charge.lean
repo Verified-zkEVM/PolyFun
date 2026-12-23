@@ -636,6 +636,111 @@ theorem IsChargeBound.le_of_canReturn_run_liftM_withCharge {ω : Type uB} [Add �
 
 end Growth
 
+section Observation
+
+variable {I : PFunctor.{uA, uB}} {E : PFunctor.{uB, uB}} {T : Type uB}
+  {n : Type uB → Type v} [Monad n] [LawfulMonad n] [MonadAttach n] [ExactMonadAttach n]
+  {C : Type uB} [AddMonoid C]
+
+/-- A public call consumes one row of a reply script and pays its charge. Private draws leave
+both the script and the meter alone. Different occurrences of a call may see different rows. -/
+@[simps] def scripted (draw : Handler n I) (fallback : (a : E.A) → E.B a) (c : E.A → C) :
+    Handler (StateT (List ((a : E.A) → E.B a) × C) n) (PFunctor.add I E) where
+  toFun
+  | .inl a => fun s => (·, s) <$> draw a
+  | .inr a => fun s => pure (s.1.headD fallback a, s.1.tail, s.2 + c a)
+
+/-- Every completed path can be observed by a finite public script when the private draws have
+full support. The script is exhausted on the chosen run. -/
+theorem Path.exists_scripted (draw : Handler n I) (full : ∀ a b, MonadAttach.CanReturn (draw a) b)
+    (fallback : (a : E.A) → E.B a) (c : E.A → C)
+    (x : FreeM (PFunctor.add I E) T) (p : Path x) (s : C) :
+    ∃ rows, MonadAttach.CanReturn ((x.liftM (scripted draw fallback c)).run (rows, s))
+      (output x p, [], s + charge (Sum.elim (fun _ => 0) c) x p) := by
+  classical
+  induction x using FreeM.rec generalizing s with
+  | pure t =>
+    refine ⟨[], ?_⟩
+    simp [MonadAttach.canReturn_pure_iff, output]
+  | liftBind a k ih =>
+    obtain ⟨b, p⟩ := p
+    rcases a with a | a
+    · obtain ⟨rows, h⟩ := ih b p s
+      refine ⟨rows, ?_⟩
+      change MonadAttach.CanReturn ((scripted draw fallback c (.inl a) >>= fun u =>
+        (k u).liftM (scripted draw fallback c)).run (rows, s)) _
+      rw [StateT.run_bind, MonadAttach.canReturn_bind_iff]
+      refine ⟨(b, rows, s), ?_, ?_⟩
+      · exact MonadAttach.canReturn_map_iff.mpr ⟨b, full a b, rfl⟩
+      · simp only [charge_liftBind, Sum.elim_inl, zero_add]
+        exact h
+    · obtain ⟨rows, h⟩ := ih b p (s + c a)
+      refine ⟨Function.update fallback a b :: rows, ?_⟩
+      change MonadAttach.CanReturn ((scripted draw fallback c (.inr a) >>= fun u =>
+        (k u).liftM (scripted draw fallback c)).run (Function.update fallback a b :: rows, s)) _
+      rw [StateT.run_bind, MonadAttach.canReturn_bind_iff]
+      refine ⟨(b, rows, s + c a), ?_, ?_⟩
+      · simp [scripted, StateT.run, MonadAttach.canReturn_pure_iff]
+      · simp only [charge_liftBind, Sum.elim_inr, ← add_assoc]
+        exact h
+
+variable [PartialOrder C] [AddRightMono C]
+
+/-- A structural bound bounds the public meter even if some private answers never occur. -/
+theorem IsChargeBound.le_of_scripted {x : FreeM (PFunctor.add I E) T} {c : E.A → C} {B s : C}
+    (h : x.IsChargeBound (Sum.elim (fun _ => 0) c) B s)
+    (draw : Handler n I) (fallback : (a : E.A) → E.B a)
+    (rows : List ((a : E.A) → E.B a)) (z : T × List ((a : E.A) → E.B a) × C)
+    (hz : MonadAttach.CanReturn ((x.liftM (scripted draw fallback c)).run (rows, s)) z) :
+    z.2.2 ≤ B := by
+  refine h.le_of_canReturn_run_liftM (scripted draw fallback c) Prod.snd ?_ le_rfl hz
+  rintro (a | a) state out ho
+  · obtain ⟨_, _, rfl⟩ := LawfulMonadAttach.canReturn_map_imp' ho
+    simp
+  · have he := LawfulMonadAttach.eq_of_canReturn_pure ho
+    subst out
+    exact le_rfl
+
+variable [CanonicallyOrderedAdd C]
+
+/-- A public budget can be checked on the supported results of the scripted handlers alone.
+The private draws have full support and every public request admits a reply. -/
+theorem isChargeBound_iff_scripted [∀ a, Nonempty (I.B a)] (draw : Handler n I)
+    (full : ∀ a b, MonadAttach.CanReturn (draw a) b)
+    (fallback : (a : E.A) → E.B a) (c : E.A → C)
+    (x : FreeM (PFunctor.add I E) T) (B s : C) :
+    x.IsChargeBound (Sum.elim (fun _ => 0) c) B s ↔
+    ∀ rows z, MonadAttach.CanReturn ((x.liftM (scripted draw fallback c)).run (rows, s)) z →
+      z.2.2 ≤ B := by
+  constructor
+  · intro h
+    exact h.le_of_scripted draw fallback
+  · intro h
+    have : ∀ a, Nonempty ((PFunctor.add I E : PFunctor).B a) := by
+      rintro (a | a)
+      · exact (inferInstance : Nonempty (I.B a))
+      · exact ⟨fallback a⟩
+    apply Path.isChargeBound_of_forall_charge_le (programProgress_of_nonempty x)
+    intro p
+    obtain ⟨rows, hp⟩ := Path.exists_scripted draw full fallback c x p s
+    exact h rows _ hp
+
+/-- A budget passes to a program whose observations on every script occur for the original
+program. Only the receiving program needs full support for its private draws. -/
+theorem IsChargeBound.of_scripted {J : PFunctor.{uA₂, uB}} [∀ a, Nonempty (I.B a)]
+    {x : FreeM (PFunctor.add I E) T} {y : FreeM (PFunctor.add J E) T} {c : E.A → C} {B s : C}
+    (hy : y.IsChargeBound (Sum.elim (fun _ => 0) c) B s)
+    (draw : Handler n I) (other : Handler n J)
+    (full : ∀ a b, MonadAttach.CanReturn (draw a) b) (fallback : (a : E.A) → E.B a)
+    (obs : ∀ rows z, MonadAttach.CanReturn ((x.liftM (scripted draw fallback c)).run (rows, s)) z →
+      MonadAttach.CanReturn ((y.liftM (scripted other fallback c)).run (rows, s)) z) :
+    x.IsChargeBound (Sum.elim (fun _ => 0) c) B s := by
+  apply (isChargeBound_iff_scripted draw full fallback c x B s).2
+  intro rows z hz
+  exact hy.le_of_scripted other fallback rows z (obs rows z hz)
+
+end Observation
+
 end FreeM
 
 end PFunctor

@@ -198,6 +198,16 @@ outside `K` once, however often it is called: the weighted count of distinct new
 subadditive under concatenation (`freshCharge_mul_le`), at most the additive charge
 (`freshCharge_le_charge`), and antitone in the set of known positions (`freshCharge_antitone`).
 
+### Observing a budget
+
+For programs over private draws and public requests, `FreeM.isChargeBound_iff_scripted` tests
+a public charge bound by running a handler with a list of reply functions. Each public call
+uses a fresh row. A repeated request may receive different replies. Private draws leave the
+script and meter alone. Every private answer must be possible and every public request must
+have a fallback reply. Under these hypotheses `Path.exists_scripted` realizes each completed
+path. By `IsChargeBound.of_scripted`, inclusion of observations transfers a budget even when the
+two programs use different private interfaces. Only the receiving draws need full support.
+
 ## Accounting boundary
 
 A charge bound is a bound on interface use, relative to an accounting boundary. It charges the
