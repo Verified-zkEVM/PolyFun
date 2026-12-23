@@ -269,9 +269,8 @@ lemma mapM_pure' (s : I) (x : α) : (Pure.pure x : FreeM P s α).mapM h = Pure.p
 lemma mapM_liftBind (s : I) (a : P.A s) (r : (b : P.B s a) → FreeM P (P.src s a b) α) :
     (FreeM.liftBind s a r).mapM h = h s a >>= fun b => (r b).mapM h := rfl
 
-lemma mapM_liftObj [LawfulMonad m] (s : I) (x : P.Obj (fun _ => α) s) :
-    (FreeM.liftObj s x).mapM h = h s x.1 >>= fun b => Pure.pure (x.2 b) := by
-  simp [FreeM.mapM, IFreeM.mapM]
+lemma mapM_liftObj (s : I) (x : P.Obj (fun _ => α) s) :
+    (FreeM.liftObj s x).mapM h = h s x.1 >>= fun b => Pure.pure (x.2 b) := rfl
 
 variable [LawfulMonad m]
 

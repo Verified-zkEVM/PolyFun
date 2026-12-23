@@ -306,7 +306,7 @@ namespace MAlgRelOrdered
 section Instances
 
 variable {m₁ : Type u → Type v₁} {m₂ : Type u → Type v₂} {l : Type u}
-variable [Monad m₁] [Monad m₂] [LawfulMonad m₁] [LawfulMonad m₂] [Preorder l]
+variable [Monad m₁] [Monad m₂] [Preorder l]
 variable [MAlgRelOrdered m₁ m₂ l]
 
 /-- Left `StateT` lift for heterogeneous relational algebras.
@@ -397,7 +397,7 @@ end Instances
 section FailureInstances
 
 variable {m₁ : Type u → Type v₁} {m₂ : Type u → Type v₂} {l : Type u}
-variable [Monad m₁] [Monad m₂] [LawfulMonad m₁] [LawfulMonad m₂] [Preorder l] [OrderBot l]
+variable [Monad m₁] [Monad m₂] [Preorder l] [OrderBot l]
 variable [MAlgRelOrdered m₁ m₂ l]
 
 /-- Right `OptionT` lift (interpreting `none` as `⊥`). Explicit rather than

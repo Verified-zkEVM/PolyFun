@@ -300,7 +300,7 @@ with `mapOutput packAppend`.
 This lets proofs that decompose a strategy with `splitPrefix` and `appendFlat`
 apply to a composition built with the non-flat `append`. -/
 theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput
-    {m : Type u → Type u} [Monad m] [LawfulMonad m] :
+    {m : Type u → Type u} [Monad m] [LawfulFunctor m] :
     {s₁ : TypeTree} → {s₂ : PFunctor.FreeM.Path s₁ → TypeTree} →
     {r₁ : RoleDecoration s₁} →
     {r₂ : (tr₁ : PFunctor.FreeM.Path s₁) → RoleDecoration (s₂ tr₁)} →

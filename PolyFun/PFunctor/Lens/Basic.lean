@@ -978,9 +978,10 @@ def Equiv.piPUnit {P : PFunctor.{u}} : pi (fun (_ : PUnit) => P) ≃ₗ P where
   right_inv := rfl
 
 /-- Pi of a family of zero functors over an inhabited type is the zero functor. -/
-def Equiv.piZero [Inhabited I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
+def Equiv.piZero [Nonempty I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
     pi F ≃ₗ 0 := by
-  have : IsEmpty (pi F).A := ⟨fun f => (cast (congrArg A (F_zero default)) (f default)).elim⟩
+  have : IsEmpty (pi F).A :=
+    ⟨fun f => ‹Nonempty I›.elim fun i => (cast (congrArg A (F_zero i)) (f i)).elim⟩
   refine
     { toLens := isEmptyElim ⇆ fun a => isEmptyElim a
       invLens := PEmpty.elim ⇆ fun a => PEmpty.elim a

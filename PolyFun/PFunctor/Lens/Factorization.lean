@@ -386,9 +386,10 @@ theorem subsingleton_diagonalFiller
     {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     {R : PFunctor.{uA₃, uB₃}} {S : PFunctor.{uA₄, uB₄}}
     (v : Lens P Q) (f : Lens P R) (c : Lens R S) (g : Lens Q S)
-    (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v) :
-    Subsingleton (DiagonalFiller v f c g) where
+    (hv : v.IsVertical) (hc : c.IsCartesian) : Subsingleton (DiagonalFiller v f c g) where
   allEq d₁ d₂ := by
+    have comm : c ∘ₗ f = g ∘ₗ v :=
+      (congrArg (c ∘ₗ ·) d₁.comp_left).symm.trans (congrArg (· ∘ₗ v) d₁.comp_right)
     have h : d₁.diagonal = d₂.diagonal :=
       (verticalCartesianDiagonal_unique v f c g hv hc comm d₁).trans
         (verticalCartesianDiagonal_unique v f c g hv hc comm d₂).symm
