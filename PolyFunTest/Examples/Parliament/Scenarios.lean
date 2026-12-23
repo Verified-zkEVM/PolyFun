@@ -26,7 +26,7 @@ def roster : List Member := [⟨0, "Ada Lindqvist", true, true⟩, ⟨1, "Ben Ok
 def committees : List Committee := [⟨7, "Finance Committee"⟩]
 
 def initial : AssemblyState wordDomain :=
-  { members := roster, chair := 0, calendar, now := epoch, committees }
+  { members := roster, officer := 0, calendar, now := epoch, committees }
 
 structure Run where
   state : AssemblyState wordDomain := initial
@@ -64,26 +64,30 @@ def start : Scenario Unit := do
   send (.advanceBusiness 0)
   send (.advanceBusiness 0)
 
+/-- The member in the chair. -/
+def presiding : Scenario MemberId := do pure (← get).state.chair
+
 def floorFor (member : MemberId) : Scenario Unit := do
   send (.requestFloor member)
-  send (.recognize 0 member)
+  send (.recognize (← presiding) member)
 
 def ruleOn (allowed : Bool) : Scenario Unit := do
   let s := (← get).state
   let some request := s.judgment | throw "no judgment request"
-  send (.answerJudgment 0 request.id request.revision ⟨allowed, "scripted ruling"⟩)
+  send (.answerJudgment s.chair request.id request.revision ⟨allowed, "scripted ruling"⟩)
 
 def approve : Scenario Unit := do
   ruleOn true
-  send (.continueAfterRuling 0)
+  send (.continueAfterRuling (← presiding))
 
-def move (motion : Motion wordDomain) (actor : MemberId := 1) : Scenario QuestionId := do
+def move (motion : Motion wordDomain) (actor : MemberId := 1)
+    (seconder : MemberId := if actor == 2 then 3 else 2) : Scenario QuestionId := do
   floorFor actor
   send (.propose actor motion)
   let some q := (← get).state.proposal | throw "no proposal"
-  send (.second (if actor == 2 then 3 else 2))
+  send (.second seconder)
   if (← get).state.judgment.isSome then approve
-  send (.stateQuestion 0)
+  send (.stateQuestion (← presiding))
   pure q.id
 
 def mainMotion : Scenario QuestionId := move (.main ["fund", "the", "library"])

@@ -98,6 +98,7 @@ inductive WireCommand where
   | openMeeting (actor : MemberId)
   | advanceBusiness (actor : MemberId)
   | attendance (actor member : MemberId) (present : Bool)
+  | preside (actor member : MemberId)
   | requestFloor (actor : MemberId)
   | recognize (actor member : MemberId)
   | speak (actor : MemberId)
@@ -128,6 +129,7 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .openMeeting a => .openMeeting a
   | .advanceBusiness a => .advanceBusiness a
   | .attendance a m p => .attendance a m p
+  | .preside a m => .preside a m
   | .requestFloor a => .requestFloor a
   | .recognize a m => .recognize a m
   | .speak a => .speak a
@@ -157,6 +159,7 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .openMeeting a => .openMeeting a
   | .advanceBusiness a => .advanceBusiness a
   | .attendance a m p => .attendance a m p
+  | .preside a m => .preside a m
   | .requestFloor a => .requestFloor a
   | .recognize a m => .recognize a m
   | .speak a => .speak a
@@ -198,7 +201,9 @@ instance : ToJson (Question wordDomain) := ⟨fun q => Json.mkObj [
   ("motion", toJson q.motion)]⟩
 
 instance : ToJson (MinuteAction wordDomain) := ⟨fun action => match action with
-  | .opened => Json.mkObj [("kind", "opened")]
+  | .opened caller presiding => Json.mkObj [("kind", "opened"), ("by", toJson caller),
+      ("presiding", toJson presiding)]
+  | .chairTaken member => Json.mkObj [("kind", "chairTaken"), ("member", toJson member)]
   | .decided q adopted method => Json.mkObj [("kind", "decided"),
       ("question", toJson q), ("adopted", toJson adopted), ("method", toJson method)]
   | .notSeconded q => Json.mkObj [("kind", "notSeconded"), ("question", toJson q)]

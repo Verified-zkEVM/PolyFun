@@ -172,13 +172,14 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     restart = 'time 2026-01-15T19:29\n' + command('openMeeting', actor=0) + '\n'
     restart += 'time 2026-02-15T19:00\n'
     restart += command('nextMeeting', actor=0, calendar=next_calendar, newSession=True) + '\n'
+    restart += command('attendance', actor=0, member=0, present=True) + '\n'
     restart += command('openMeeting', actor=0) + '\nquit\n'
     result = run('resume', meeting, text=restart)
     assert 'This is earlier than the last recorded time, 2026-01-15T19:30:00.' in result.stdout
     assert ('Rejected: not possible: the time of the input is not valid, or is earlier than '
             'the last recorded time') in result.stdout
-    assert [i['time'] for i in journal(meeting)['inputs']][-2:] == ['2026-02-15T19:00:00'] * 2
-    later = exported(meeting, 27)
+    assert [i['time'] for i in journal(meeting)['inputs']][-3:] == ['2026-02-15T19:00:00'] * 3
+    later = exported(meeting, 28)
     assert {e['meeting'] for e in json.loads((later / 'minutes.json').read_text())['entries']} == {0, 1}
     run('verify', meeting / 'journal.json', later)
 
@@ -202,7 +203,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     illegal['inputs'].append({'time': '2026-02-15T19:05:00',
                               'command': {'unsupported': {'name': 'reconsider'}}})
     invalid_wire.write_text(json.dumps(illegal))
-    assert 'input 27' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
+    assert 'input 28' in run('replay', invalid_wire, '--out', root/'bad', success=False).stderr
     # A journal whose times run backwards does not replay.
     backwards = journal(meeting)
     backwards['inputs'][3]['time'] = '2026-01-15T18:59:59'
@@ -224,12 +225,12 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
 
     # An incomplete export directory stays unpublished; retry can complete it after recovery.
     broken = root / 'broken-export'
-    (broken / 'exports/.pending-27/minutes.md').mkdir(parents=True)
+    (broken / 'exports/.pending-28/minutes.md').mkdir(parents=True)
     run('replay', meeting/'journal.json', '--out', broken, success=False)
-    assert not exported(broken, 27).exists()
-    (broken / 'exports/.pending-27/minutes.md').rmdir()
+    assert not exported(broken, 28).exists()
+    (broken / 'exports/.pending-28/minutes.md').rmdir()
     run('replay', meeting/'journal.json', '--out', broken)
-    run('verify', meeting/'journal.json', exported(broken, 27))
+    run('verify', meeting/'journal.json', exported(broken, 28))
 
     # Cancelled/EOF judgment prompts never manufacture a ruling.
     cancelled = root / 'cancelled'
@@ -247,6 +248,23 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
         text=command('attendance', actor=0, member=1, present=True) + '\nquit\n')
     stamp = datetime.datetime.fromisoformat(journal(clocked)['inputs'][0]['time'])
     assert started <= stamp <= datetime.datetime.now()
+
+    # The presiding officer is absent. A member opens the meeting and another takes the chair.
+    vacant = root / 'vacant'
+    absent = '\n'.join(
+        ['time 2026-01-15T19:00'] +
+        [command('attendance', actor=1, member=m, present=True) for m in (1, 2, 3)] +
+        [command('openMeeting', actor=0), command('openMeeting', actor=1),
+         'preside', '1', '2', command('advanceBusiness', actor=2), 'quit']) + '\n'
+    result = run('new', '--config', config_path, '--dir', vacant, text=absent)
+    assert 'the chair is empty' in result.stdout and 'Cleo Marsh in the chair' in result.stdout
+    assert ('Rejected: out of order: only the presiding officer does this '
+            '[presiding-officer, RONR 47:7]') in result.stdout
+    assert journal(vacant)['inputs'][4]['command'] == {'preside': {'actor': 1, 'member': 2}}
+    md = (exported(vacant, 6) / 'minutes.md').read_text()
+    assert 'Meeting opened by Ben Okoro in the absence of the presiding officer\\.' in md
+    assert 'Cleo Marsh took the chair\\.' in md
+    run('verify', vacant / 'journal.json', exported(vacant, 6))
 
     # A lock covers the live writer even though the journal itself is replaced by rename.
     live = subprocess.Popen([str(EXE), 'resume', str(meeting)], stdin=subprocess.PIPE,

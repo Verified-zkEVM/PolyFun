@@ -22,16 +22,21 @@ namespace Parliament
 
 variable {D : MotionDomain}
 
-/-- The role a command requires of its actor: the presiding officer, a member recorded as
-present, or a member entitled to vote. Every procedure checks it as a rule of order, so a legal
-step satisfies it (`LegalStep.authorized`). -/
+/-- The role a command requires of its actor: the occupant of the chair, a member recorded as
+present, a member entitled to vote, or a member on the roster. While the occupant of the chair
+is absent, a member who is present calls the meeting to order and any member on the roster
+records attendance. Every procedure checks the role first, so a legal step satisfies it
+(`LegalStep.authorized`). -/
 def Authorized (s : AssemblyState D) : Command D → Prop
-  | .openMeeting a | .advanceBusiness a | .attendance a .. | .recognize a _ | .stateQuestion a |
+  | .advanceBusiness a | .recognize a _ | .stateQuestion a |
     .lackSecond a | .answerJudgment a .. | .continueAfterRuling a | .openVote a |
     .announce a | .seekConsent a | .closeConsent a | .report a .. | .resumeDue a _ |
-    .resumeRecess a | .nextMeeting a .. => a = s.chair
+    .resumeRecess a => s.presides a = true
+  | .openMeeting a => (s.presides a || s.chairEmpty && s.isPresent a) = true
+  | .attendance a .. => (s.presides a || s.chairEmpty && s.isMember a) = true
+  | .nextMeeting a .. => s.isMember a = true
   | .requestFloor a | .speak a | .yieldFloor a | .propose a _ | .second a |
-    .withdraw a | .pointOfOrder a .. | .object a => s.isPresent a = true
+    .withdraw a | .pointOfOrder a .. | .object a | .preside a _ => s.isPresent a = true
   | .vote a _ => s.canVote a = true
   | .unsupported _ => True
 
@@ -50,7 +55,7 @@ theorem Procedure.authorized_of_derives {rules : Rules} {s : AssemblyState D}
     first
     | exact trivial
     | exact ((RuleProgram.derives_rule_bind _ _ _ _).mp h).1
-    | exact beq_iff_eq.mp ((RuleProgram.derives_rule_bind _ _ _ _).mp h).1
+    | exact ((RuleProgram.derives_ensure_bind _ _ _ _).mp h).1
     | exact ((RuleProgram.derives_rule_bind _ _ _ _).mp
         ((RuleProgram.derives_ensure_bind _ _ _ _).mp h).2).1
 
@@ -200,11 +205,12 @@ theorem LegalStep.countedDecision {rules : Rules} {s next : AssemblyState D}
     (voting : s.phase = .voting) (he : Event.decided id adopted tally ∈ events) :
     CountedDecision rules s id adopted tally := (h.eventsSafe _ he).2 voting
 
-/-- Construct a validated empty session. Membership changes require a new configuration. -/
+/-- Construct a validated empty session with its regular presiding officer in the chair.
+Membership changes require a new configuration. -/
 def initializeAssembly (D : MotionDomain) (rules : Rules) (members : List Member)
     (chair : MemberId) (calendar : Calendar) (now : Instant)
     (committees : List Committee := []) : Except Impossible (AssemblyState D) :=
-  let s : AssemblyState D := { members, chair, calendar, now, committees }
+  let s : AssemblyState D := { members, officer := chair, calendar, now, committees }
   if decide s.WellFormed && rules.quorum > 0 && rules.speechesPerQuestion > 0 &&
       rules.speechSeconds > 0 && decide (committees.map (·.id)).Nodup then .ok s
   else .error .invalidConfiguration

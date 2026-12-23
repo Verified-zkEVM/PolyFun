@@ -19,9 +19,10 @@ open RuleProgram
 
 variable {D : MotionDomain}
 
-/-- Open a configured meeting, retaining any unfinished pending series. -/
+/-- Open a configured meeting, retaining any unfinished pending series. The occupant of the
+chair calls the meeting to order. In the occupant's absence a member who is present does so. -/
 def openMeeting (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
-  chair s actor
+  rule .presidingOfficer (s.presides actor || s.chairEmpty && s.isPresent actor)
   ensure (s.phase == .dormant) .wrongPhase
   pure ({ s with
     phase := .business,
@@ -42,10 +43,11 @@ def advanceBusiness (s : AssemblyState D) (actor : MemberId) : RuleProgram (Resu
     | .newBusiness => .reject .wrongPhase
   pure ({ s with businessClass := next }, [.businessAdvanced next])
 
-/-- Update presence and release floor or queue entries for a departing member. -/
+/-- Update presence and release floor or queue entries for a departing member. The occupant of
+the chair records attendance. In the occupant's absence any member on the roster does so. -/
 def attendance (s : AssemblyState D) (actor memberId : MemberId) (present : Bool) :
     RuleProgram (Result D) := do
-  chair s actor
+  rule .presidingOfficer (s.presides actor || s.chairEmpty && s.isMember actor)
   ensure (s.isMember memberId) .unknownMember
   let remaining := s.present.filter (· != memberId)
   let next := if present then memberId :: remaining else remaining
@@ -104,11 +106,31 @@ def carryPending (s : AssemblyState D) (newSession : Bool) : List (Question D) :
       | _ => some { q with closed := false }
   else []
 
+/-- A member takes the chair. The occupant hands the chair over, or the regular presiding
+officer resumes it, or the assembly fills it while its occupant is absent. A member who holds the
+floor or seeks it gives that up on taking the chair. -/
+def preside (s : AssemblyState D) (actor memberId : MemberId) : RuleProgram (Result D) := do
+  member s actor
+  ensure (s.phase == .dormant || s.phase == .business || s.phase == .recessed) .wrongPhase
+  rule .memberPresent (s.isPresent memberId)
+  ensure (memberId != s.chair) .duplicate
+  rule .chairSuccession (s.presides actor || s.chairEmpty ||
+    actor == s.officer && memberId == s.officer)
+  rule .chairDebated (!spokeOnPending s memberId)
+  pure ({ s with
+    chair := memberId,
+    floor := s.floor.filter (fun f => f.member != memberId),
+    requests := s.requests.filter (· != memberId),
+    review := s.review.map fun r =>
+      { r with floor := r.floor.filter (fun f => f.member != memberId) } },
+    [.chairTaken memberId])
+
 /-- Advance from adjournment, carrying or expiring business under session rules. The clock
-gives the date of the new meeting. -/
+gives the date of the new meeting, and the chair returns to the regular presiding officer. Any
+member on the roster records that the assembly convenes. -/
 def nextMeeting (s : AssemblyState D) (actor : MemberId) (calendar : Calendar)
     (newSession : Bool) : RuleProgram (Result D) := do
-  chair s actor
+  ensure (s.isMember actor) .unknownMember
   ensure (s.phase == .adjourned) .wrongPhase
   ensure (decide calendar.Valid && s.now.date.ordinal ≤ calendar.nextRegular.ordinal) .invalidDate
   ensure (calendar.meeting == s.calendar.meeting + 1 &&
@@ -123,7 +145,7 @@ def nextMeeting (s : AssemblyState D) (actor : MemberId) (calendar : Calendar)
            (s.calendar.termsContinue && b.date.withinQuarter s.now.date))
   let expired := s.suspended.filter (fun b => !live.any (fun x => x.id == b.id))
   pure ({ s with
-    calendar, phase := .dormant, present := [], floor := none, requests := [],
+    calendar, chair := s.officer, phase := .dormant, present := [], floor := none, requests := [],
     pending := carryPending s newSession, suspended := live, proposal := none,
     judgment := none, ruling := none, review := none, heldProposal := none, poll := none,
     recessUntil := none, adjournedOn := none, consentObjector := none },
@@ -134,6 +156,7 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
   | .openMeeting a => openMeeting s a
   | .advanceBusiness a => advanceBusiness s a
   | .attendance a m p => attendance s a m p
+  | .preside a m => preside s a m
   | .requestFloor a => requestFloor s a
   | .recognize a m => recognize s a m
   | .speak a => speak rules s a

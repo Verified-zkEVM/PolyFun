@@ -50,23 +50,26 @@ instance : ToString Cite where
 /-- A rule of order that a meeting can observe or breach. A rule program checks one with
 `RuleProgram.rule`, and the reading of the program decides what a breach does. -/
 inductive RuleCode where
-  | presidingOfficer | memberPresent | quorum | floorRequired | floorOccupied
-  | chairImpartial | secondRequired | orderOfBusiness | precedence | undebatable
-  | debateClosed | speechLimit | rightToDebate | chairVote | voterEligible
-  | postponeLimit | postponedNotDue
+  | presidingOfficer | chairSuccession | chairDebated | memberPresent | quorum
+  | floorRequired | floorOccupied | chairImpartial | secondRequired | orderOfBusiness
+  | precedence | undebatable | debateClosed | speechLimit | rightToDebate | chairVote
+  | voterEligible | postponeLimit | postponedNotDue
   deriving DecidableEq, Repr
 
 namespace RuleCode
 
 /-- Every rule code, in the order of declaration. -/
 def all : List RuleCode :=
-  [presidingOfficer, memberPresent, quorum, floorRequired, floorOccupied, chairImpartial,
-    secondRequired, orderOfBusiness, precedence, undebatable, debateClosed, speechLimit,
-    rightToDebate, chairVote, voterEligible, postponeLimit, postponedNotDue]
+  [presidingOfficer, chairSuccession, chairDebated, memberPresent, quorum, floorRequired,
+    floorOccupied, chairImpartial, secondRequired, orderOfBusiness, precedence, undebatable,
+    debateClosed, speechLimit, rightToDebate, chairVote, voterEligible, postponeLimit,
+    postponedNotDue]
 
 /-- The stable name of a rule, used in configuration, messages and audits. -/
 def name : RuleCode → String
   | presidingOfficer => "presiding-officer"
+  | chairSuccession => "chair-succession"
+  | chairDebated => "chair-debated"
   | memberPresent => "member-present"
   | quorum => "quorum"
   | floorRequired => "floor-required"
@@ -87,6 +90,12 @@ def name : RuleCode → String
 /-- The rule in one line, in this model's own words. -/
 def title : RuleCode → String
   | presidingOfficer => "only the presiding officer does this"
+  | chairSuccession =>
+    "the chair passes from its occupant, to the regular presiding officer, or by the assembly \
+      when its occupant is absent"
+  | chairDebated =>
+    "a member who has spoken on a pending question does not take the chair until it is \
+      disposed of"
   | memberPresent => "only a member recorded as present takes part"
   | quorum => "business needs a quorum"
   | floorRequired => "a member needs the floor to speak or to make a motion"
@@ -109,6 +118,8 @@ def title : RuleCode → String
 modeled rule differs from them. -/
 def cite : RuleCode → Cite
   | presidingOfficer => ⟨47, 7, 7⟩
+  | chairSuccession => ⟨47, 11, 11⟩
+  | chairDebated => ⟨43, 29, 29⟩
   | memberPresent => ⟨1, 4, 4⟩
   | quorum => ⟨40, 6, 6⟩
   | floorRequired => ⟨42, 2, 2⟩

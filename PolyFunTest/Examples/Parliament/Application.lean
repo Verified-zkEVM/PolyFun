@@ -76,7 +76,8 @@ def allScenarios : IO Unit := do
     ("speech clock", Edges.speechClock), ("decision quorum", Edges.quorumAtDecision),
     ("scoped closure", Edges.scopedClosure), ("failed closure", Edges.failedClosure),
     ("appeal continuation", Edges.appealContinuation), ("unfinished", Edges.unfinishedBusiness),
-    ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight)] do
+    ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
+    ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair)] do
     scenario name program
   IO.println "allScenarios: ok"
 
@@ -180,12 +181,35 @@ def names : IO Unit := do
     throw (IO.userError "names: an unlisted number was not printed as a number")
   IO.println "names: ok"
 
+/-- The minutes say who called the meeting to order and who occupied the chair. -/
+def chairInMinutes : IO Unit := do
+  let .ok (_, run) := Edges.chairProTem.run {} | throw (IO.userError "chair: scenario failed")
+  let .ok (.done result, _) := execute (script run) | throw (IO.userError "chair: runtime paused")
+  let output := artifacts config.metadata result.journal
+  let phrases := ["Meeting opened by Ben Okoro in the absence of the presiding officer",
+    "Cleo Marsh took the chair", "Ada Lindqvist took the chair", "Dev Anand took the chair"]
+  for phrase in phrases do
+    unless (output.markdown.splitOn phrase).length > 1 do
+      throw (IO.userError s!"chair: the minutes do not say '{phrase}'")
+  unless (output.json.splitOn "\"kind\":\"chairTaken\",\"member\":2").length > 1 do
+    throw (IO.userError "chair: the JSON minutes omit the member who took the chair")
+  let .ok (_, run) := basic.run {} | throw (IO.userError "chair: scenario failed")
+  let .ok (.done result, _) := execute (script run) | throw (IO.userError "chair: runtime paused")
+  let regular := (artifacts config.metadata result.journal).markdown
+  unless (regular.splitOn "Meeting opened, Ada Lindqvist presiding").length > 1 do
+    throw (IO.userError "chair: the minutes do not name the presiding officer")
+  IO.println "chairInMinutes: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
 /-- info: names: ok -/
 #guard_msgs in
 #eval names
+
+/-- info: chairInMinutes: ok -/
+#guard_msgs in
+#eval chairInMinutes
 /-- info: failures: ok -/
 #guard_msgs in
 #eval failures

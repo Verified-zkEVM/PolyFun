@@ -26,7 +26,8 @@ inductive DecisionMethod where
 
 /-- Recordable actions, retaining the exact question version at their boundary. -/
 inductive MinuteAction (D : MotionDomain) where
-  | opened
+  | opened (caller : MemberId) (presiding : Bool)
+  | chairTaken (member : MemberId)
   | decided (question : Question D) (adopted : Bool) (method : DecisionMethod)
   | notSeconded (question : Question D)
   | withdrawn (question : Question D)
@@ -67,7 +68,11 @@ def suspendedWording (s : AssemblyState D) (id : QuestionId) : Option (Question 
 
 /-- The editorial policy uses the accepted command and source state, not just a bare event. -/
 def recordAction (s : AssemblyState D) (command : Command D) : Event → Option (MinuteAction D)
-  | .opened .. => some .opened
+  | .opened .. =>
+    match command with
+    | .openMeeting actor => some (.opened actor (s.presides actor))
+    | _ => none
+  | .chairTaken member => some (.chairTaken member)
   | .decided id adopted tally =>
     match command with
     | .announce _ => (pendingWording s id).map (fun q => .decided q adopted (.counted tally))

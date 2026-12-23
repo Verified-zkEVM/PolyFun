@@ -20,6 +20,15 @@ numeral takes the kind that its position expects.
 A roster entry and a committee each carry the name that documents print. No rule reads a
 name. `Directory` looks names up, and it prints a number that has no entry as a number.
 
+The state keeps the regular presiding officer and the member who occupies the chair. They
+are the same member until a `preside` command moves the chair. The occupant hands the chair
+to a member who is present. The regular presiding officer resumes the chair. While the
+occupant is absent, a member who is present calls the meeting to order, and any member on
+the roster records attendance. The assembly then puts a member in the chair. A member who has
+spoken on a pending question, or while a main question that is still pending was before the
+assembly, does not take the chair. A command of the chair needs its occupant to be present.
+At each new meeting the chair returns to the regular presiding officer.
+
 `Content` supplies a `MotionDomain` adapter with partial primary and secondary edit
 operations. `wordDomain` implements bounded insertion, deletion, and replacement of
 word ranges. Secondary changes edit replacement wording or narrow a deletion.
@@ -92,7 +101,7 @@ success. It exposes no intermediate replacement state or partial events on failu
 Its correspondence theorem is:
 
 ```lean
-step rules s command = .ok (next, events) ↔ LegalStep rules s command next events
+step rules s input = .ok (next, events) ↔ LegalStep rules s input next events
 ```
 
 The independent contracts include unique live question identities, valid amendment
@@ -100,8 +109,8 @@ parents, unique voters, presence of recognized members, quorum authorization for
 substantive adopted decisions, and exact agreement of a counted decision with its
 source poll and prescribed outcome.
 
-Each procedure checks the role of its actor as a rule of order: the presiding officer,
-a member recorded as present, or a member entitled to vote. `step` has no separate
+Each procedure first checks the role of its actor: the occupant of the chair, a member
+recorded as present, a member entitled to vote, or a member on the roster. `step` has no separate
 authorization check. `LegalStep.authorized` proves that every legal step satisfies
 `Authorized`, by reading the first premises of each procedure off its rule program.
 
@@ -138,7 +147,7 @@ people nor assumes that elapsed wall-clock time constitutes consent.
 
 `JudgmentSig` exposes requests and request-indexed replies as a `PFunctor`.
 `MeetingP` is an `IPFunctor.Endo` over assembly states. It has one await-input shape
-at each state; a direction is an `EnabledInput`, carrying a raw command, result,
+at each state; a direction is an `EnabledInput`, carrying a time, a raw command, result,
 events, and `LegalStep` certificate. `checkInput` constructs this certificate from
 successful runtime validation.
 
@@ -157,7 +166,7 @@ preserve step safety but need not make progress or eventually adjourn.
 `replay` processes raw inputs in order. Its failure value contains the failing
 index and input, rejection reason, previous state, accepted prefix, and that
 prefix's events. `replay_error_prefix` proves that the retained prefix itself
-replays successfully and that the reported command fails at the retained state.
+replays successfully and that the reported input fails at the retained state.
 It also proves agreement of the index with the accepted prefix length.
 
 ## Validation and extension
@@ -192,6 +201,6 @@ It adds a certified `History`/`Journal`, contextual `MinuteEntry` values, ordere
 PolyFun driver, explicit application phases, and real/in-memory effect handlers.
 
 This layer preserves the underlying parliamentary rules. It reconstructs all derived
-state from the stored configuration and commands, checks publication bytes by readback,
+state from the stored configuration and inputs, checks publication bytes by readback,
 and keeps filesystem success separate from the pure proof that the requested payload
 is the canonical rendering of a certified history.

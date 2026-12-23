@@ -113,6 +113,7 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
   | "advanceBusiness" => pure (.advanceBusiness actor)
   | "attendance" => pure (.attendance actor (← value "Member ID: ")
       (← value "Present (true/false): "))
+  | "preside" => pure (.preside actor (← value "ID of the member who takes the chair: "))
   | "requestFloor" => pure (.requestFloor actor)
   | "recognize" => pure (.recognize actor (← value "Member ID: "))
   | "speak" => pure (.speak actor)
@@ -144,17 +145,19 @@ def command (name : String) : ExceptT String IO (Command wordDomain) := do
   | _ => throw "unknown command; enter help to list actions"
 
 /-- All procedural names accepted by the guided terminal. -/
-def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance", "requestFloor",
-  "recognize", "speak", "yieldFloor", "propose", "second", "stateQuestion", "lackSecond",
-  "withdraw",
-  "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote", "vote", "announce",
-  "seekConsent", "object", "closeConsent", "report", "resumeDue", "resumeRecess",
-  "nextMeeting", "unsupported"]
+def commandNames : List String := ["openMeeting", "advanceBusiness", "attendance", "preside",
+  "requestFloor", "recognize", "speak", "yieldFloor", "propose", "second", "stateQuestion",
+  "lackSecond", "withdraw", "pointOfOrder", "answerJudgment", "continueAfterRuling", "openVote",
+  "vote", "announce", "seekConsent", "object", "closeConsent", "report", "resumeDue",
+  "resumeRecess", "nextMeeting", "unsupported"]
 
 /-- Show actual pending wording and outstanding interpretive information before requesting input. -/
 def readAction (clock : Clock) (state : AssemblyState wordDomain) : IO Action := do
-  print s!"\nMeeting {state.calendar.meeting}; revision {state.revision}; {phaseText state.phase}\n"
   let names := state.directory
+  let chair := if state.chairEmpty then "the chair is empty"
+    else s!"{names.memberName state.chair} in the chair"
+  print s!"\nMeeting {state.calendar.meeting}; revision {state.revision}; \
+    {phaseText state.phase}; {chair}\n"
   for question in state.pending do print (questionText names question ++ "\n")
   if let some proposal := state.proposal then
     print ("Proposed: " ++ questionText names proposal ++ "\n")

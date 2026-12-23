@@ -198,10 +198,13 @@ inductive Phase where
   | dormant | business | voting | consent | recessed | adjourned
   deriving DecidableEq, Repr, Inhabited
 
-/-- A speech occurrence retained for per-question daily limits. -/
+/-- A speech occurrence, retained for the daily limit on speeches and for the rule that a member
+who has debated a question does not preside over it. -/
 structure Speech where
   /-- Identity of the question addressed. -/
   question : QuestionId
+  /-- The main question that was pending, if any. -/
+  main : Option QuestionId
   /-- Identity of the speaker. -/
   member : MemberId
   /-- Civil date on which the speech began. -/
@@ -254,6 +257,7 @@ end Poll
 /-- Observable effects emitted only by an accepted transaction. -/
 inductive Event where
   | opened (meeting session : Nat)
+  | chairTaken (member : MemberId)
   | attendance (member : MemberId) (present : Bool)
   | recognized (member : MemberId)
   | spoke (question : QuestionId) (member : MemberId)
@@ -283,6 +287,7 @@ inductive Command (D : MotionDomain) where
   | openMeeting (actor : MemberId)
   | advanceBusiness (actor : MemberId)
   | attendance (actor member : MemberId) (present : Bool)
+  | preside (actor member : MemberId)
   | requestFloor (actor : MemberId)
   | recognize (actor member : MemberId)
   | speak (actor : MemberId)
@@ -332,8 +337,10 @@ structure ReviewContext (D : MotionDomain) where
 structure AssemblyState (D : MotionDomain) where
   /-- Fixed roster and membership rights. -/
   members : List Member
-  /-- Identity authorized to perform chair commands. -/
-  chair : MemberId
+  /-- The regular presiding officer, to whom the chair returns at each new meeting. -/
+  officer : MemberId
+  /-- The member who occupies the chair. -/
+  chair : MemberId := officer
   /-- Registered committees available for referral. -/
   committees : List Committee := []
   /-- Current meeting, session, and carryover calendar. -/
@@ -399,6 +406,13 @@ def hasCommittee {D : MotionDomain} (s : AssemblyState D) (committee : Committee
 def isPresent {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
   s.isMember member && s.present.contains member
 
+/-- The member occupies the chair and is present. -/
+def presides {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
+  member == s.chair && s.isPresent member
+
+/-- The occupant of the chair is not present. -/
+def chairEmpty {D : MotionDomain} (s : AssemblyState D) : Bool := !s.isPresent s.chair
+
 /-- Test present membership and the right to vote. -/
 def canVote {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
   s.present.contains member && s.members.any (fun m => m.id == member && m.votes)
@@ -457,7 +471,8 @@ def WellFormed {D : MotionDomain} (s : AssemblyState D) : Prop :=
   (s.calendar.Valid ∧ s.now.Valid) ∧ s.requests.Nodup ∧
   (∀ m ∈ s.requests, s.isPresent m = true) ∧
   (∀ f ∈ s.floor.toList, s.isPresent f.member = true) ∧
-  ValidTargets s.pending ∧ (∀ b ∈ s.suspended, ValidTargets b.questions)
+  ValidTargets s.pending ∧ (∀ b ∈ s.suspended, ValidTargets b.questions) ∧
+  s.isMember s.officer = true ∧ s.isMember s.chair = true
 
 instance {D : MotionDomain} (s : AssemblyState D) : Decidable s.WellFormed :=
   inferInstanceAs (Decidable (_ ∧ _))

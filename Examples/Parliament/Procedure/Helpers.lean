@@ -23,9 +23,9 @@ variable {D : MotionDomain}
 /-- Candidate state and emitted events before transaction-boundary certification. -/
 abbrev Result (D : MotionDomain) := AssemblyState D × List Event
 
-/-- Require the configured chair's identity. -/
+/-- Require the occupant of the chair, present. -/
 def chair (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  rule .presidingOfficer (actor == s.chair)
+  rule .presidingOfficer (s.presides actor)
 
 /-- Require a roster member whose presence is recorded. -/
 def member (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
@@ -68,6 +68,12 @@ def advance (rules : Rules) (s : AssemblyState D) (now : Instant) : AssemblyStat
             some { f with
               since := { f.since with second := f.since.second + (now.second - s.now.second) } }
           else none } }
+
+/-- The member has spoken on a question that is still pending, or while a main question that is
+still pending was before the assembly. -/
+def spokeOnPending (s : AssemblyState D) (memberId : MemberId) : Bool :=
+  s.speeches.any fun speech => speech.member == memberId &&
+    s.pending.any fun q => q.id == speech.question || speech.main == some q.id
 
 /-- Identify the supported recess and adjournment exceptions to quorum. -/
 def allowsNoQuorum (motion : Motion D) : Bool :=

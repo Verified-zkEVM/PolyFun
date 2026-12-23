@@ -143,7 +143,8 @@ def speak (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProgram
   rule .speechLimit (speechCount s q.id actor < speechLimit rules s q actor)
   pure ({ s with
     floor := some { floor with speaking := true, since := s.now },
-    speeches := ⟨q.id, actor, s.now.date⟩ :: s.speeches }, [.spoke q.id actor])
+    speeches := ⟨q.id, (s.pending.find? (·.motion.kind == .main)).map (·.id), actor,
+      s.now.date⟩ :: s.speeches }, [.spoke q.id actor])
 
 /-- Release the actor's own floor. -/
 def yieldFloor (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do

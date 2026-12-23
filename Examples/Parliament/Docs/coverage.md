@@ -8,6 +8,7 @@ through explicit configuration or a future extension, not through an invisible o
 | Area | Implemented behavior | Boundary / source sections |
 | --- | --- | --- |
 | Membership | Fixed roster of named members; separate voting and quorum rights; presence updates; chair authorization | Host authenticates identities and supplies quorum; §§3, 40, 44 |
+| The chair | A regular presiding officer; the occupant hands the chair over or the officer resumes it; a member opens the meeting and the assembly fills the chair while the occupant is absent; the minutes name who opened the meeting and who took the chair | No vice-presidents and no order among substitutes; the election of a chairman pro tem is recorded as its result, without a vote; §§43, 47 |
 | Main motion | Recognition, proposal, distinct second, external admissibility ruling, chair statement, decision | Semantic admissibility and renewal supplied by handler; §4 |
 | Amendments | Word insertion/deletion/replacement; primary and secondary targets; checked edits; versioned parent updates | No third degree; no procedural-parameter amendments, filling blanks, or separate substitute/perfection workflow; §12 |
 | Debate | Explicit floor requests and recognition; daily per-question speech count; timed speeches; saved interrupted floor | Default two speeches and 600 seconds; chair speaks only on an appeal; preference among competing recognition claims remains with the host; §§42–43 |
@@ -47,7 +48,9 @@ narrower than the cited text.
 
 | Code | Rule as modeled | RONR | Where the model differs |
 | --- | --- | --- | --- |
-| `presiding-officer` | Only the presiding officer does this | 47:7 | One fixed chair. No chair pro tem |
+| `presiding-officer` | Only the presiding officer does this | 47:7 | The occupant of the chair must be recorded as present. While the occupant is absent, a member who is present opens the meeting and any member on the roster records attendance |
+| `chair-succession` | The chair passes from its occupant, to the regular presiding officer, or by the assembly when its occupant is absent | 47:11 | Vice-presidents are not modeled, so the order in which substitutes are entitled to the chair is not checked. The chair returns to the regular presiding officer at each new meeting, also where an elected chairman pro tem would serve through the session. The entrance of the regular presiding officer does not move the chair by itself |
+| `chair-debated` | A member who has spoken on a pending question does not take the chair until it is disposed of | 43:29 | Applied to every change of the chair. A question that is laid on the table or postponed counts as disposed of until it is taken up again |
 | `member-present` | Only a member recorded as present takes part | 1:4 | Presence is the recorded attendance |
 | `quorum` | Business needs a quorum | 40:6 | Recess and adjourn are the only modeled exceptions. 40:7 allows more |
 | `floor-required` | A member needs the floor to speak or to make a motion | 42:2 | |
@@ -101,7 +104,7 @@ is not a new proof that every exception in RONR §48 has been implemented. The
 bare-event `minutes` filter serves a separate event-summary API; certified drafts
 use the contextual policy.
 
-`ParliamentTest.Application` runs all 25 meeting scenarios through the actual
+`ParliamentTest.Application` runs all 27 meeting scenarios through the actual
 persistence/publication machine and compares complete states, events, reconstructed
 entries, and output payloads. It also tests rejected inputs, ambiguous write failures,
 publication/readback failures, chunk resumption, exact amended wording, and tampering.

@@ -105,7 +105,10 @@ def dispositionText (names : Directory) : Disposition → String
 /-- A deterministic textual description of each action; consent and missing seconds stay
 distinct. -/
 def actionText (names : Directory) : MinuteAction wordDomain → String
-  | .opened => "Meeting opened."
+  | .opened caller true => s!"Meeting opened, {names.memberName caller} presiding."
+  | .opened caller false =>
+    s!"Meeting opened by {names.memberName caller} in the absence of the presiding officer."
+  | .chairTaken member => s!"{names.memberName member} took the chair."
   | .decided q adopted method =>
     let result := if q.motion.kind == .appeal then
         if adopted then "Ruling sustained" else "Ruling reversed"
