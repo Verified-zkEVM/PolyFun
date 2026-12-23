@@ -85,9 +85,6 @@ namespace Interaction
 open PFunctor.FreeM.Displayed (Decoration)
 namespace TwoParty
 
-variable {m : Type u → Type u}
-open TwoParty
-
 /-- The ordinary paired two-party local syntax specialized to plain type trees,
 using the identity lens on `TypeTree.basePFunctor` and roles as node metadata. -/
 @[expose, implicit_reducible]

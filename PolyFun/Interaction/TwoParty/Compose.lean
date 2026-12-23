@@ -58,14 +58,10 @@ When the focal suffix constructor has effects, they need the stronger `LawfulCom
 
 public section
 
-open LawfulMonad
-
 universe u
 
 namespace Interaction
 namespace TwoParty
-
-open TwoParty
 
 /-- A lawful monad whose independent effects may be swapped: running `ma` and then `mb` gives
 the same result as running `mb` and then `ma`.

@@ -266,7 +266,6 @@ def sigmaSumDistrib (F : I → PFunctor.{uA₂, uB₁}) [Unique I] :
       · cases (Unique.eq_default i)
         rfl
   }
-  -- exact (_root_.Equiv.sumSigmaDistrib _).symm
   equivB := fun a => by rcases a with ⟨i, fa⟩ | pa <;> exact _root_.Equiv.refl _
 
 /-- Left distributivity of product over sigma. -/
@@ -532,7 +531,6 @@ def compAssoc : (P ◃ Q) ◃ R ≃ₚ P ◃ (Q ◃ R) where
   }
   equivB := fun ⟨⟨pa, qf⟩, rf⟩ =>
     _root_.Equiv.sigmaAssoc (fun pb qb => R.B (rf ⟨pb, qb⟩))
-  -- Equiv.sigmaProdDistrib _ _
 
 /-- Composition with `y` is identity (right) -/
 def compY : P ◃ y ≃ₚ P where
