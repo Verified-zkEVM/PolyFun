@@ -285,11 +285,8 @@ example :
   intro draw
   refine (isChargeBoundUnder_iff_scripted draw _
     (programProgress_restrict_of_forall_exists ?_)).2 fun rows z hz => ?_
-  · rintro (a | a)
-    · exact ⟨false, (Handler.canReturn_scripted_inl ..).2 rfl⟩
-    · exact ⟨false, Handler.canReturn_scripted_inr ..⟩
-  · obtain rfl : z = (((), 0), rows) := hz.symm
-    exact le_rfl
+  · rintro (a | a) <;> exact ⟨false, by simp [draw, Id.run]⟩
+  · exact (hz : _ = z) ▸ le_rfl
 
 /-- If the private draw can answer `true`, some script reveals it. -/
 example :
@@ -321,11 +318,7 @@ example :
           rows) z := by
   refine ⟨fun h => Nat.not_succ_le_zero 0 h.1, fun h => Nat.not_succ_le_zero 0 h.1,
     fun rows z hz => ?_⟩
-  simp only [FreeM.liftM_bind, liftM_lift, StateT.run_bind, Handler.run_withCharge,
-    Handler.run_scripted_inr, Handler.run_scripted_inl, bind_map_left,
-    MonadAttach.canReturn_bind_iff] at hz
-  obtain ⟨-, -, e, -⟩ := hz
-  exact e.elim
+  simp [FreeM.liftM_bind] at hz
 
 /-- A coin toss that does not affect the public calls keeps the budget of the program without it,
 which has no private calls at all and runs in another monad. -/
@@ -342,11 +335,7 @@ example :
   refine hy.of_scripted (draw := Handler.id Coin) (other := other) (fallback := fun _ => false)
     (fun _ b => FreeM.CanReturn.liftBind b (FreeM.CanReturn.pure b))
     (programProgress_coins _) fun rows z hz => ?_
-  simp only [x, FreeM.liftM_bind, liftM_lift, StateT.run_bind, Handler.run_withCharge,
-    Handler.run_scripted_inl, bind_map_left, MonadAttach.canReturn_bind_iff] at hz
-  obtain ⟨-, -, hz⟩ := hz
-  obtain rfl := MonadAttach.canReturn_pure_iff.1 (show MonadAttach.CanReturn (m := FreeM Coin)
-    (pure ((rows.headD (fun _ => false) (), 1), rows.tail)) z from hz)
-  exact rfl
+  simp [x, y, FreeM.liftM_bind] at hz ⊢
+  exact hz.2
 
 end PolyFunTest.ChargeHandlers

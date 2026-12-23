@@ -965,11 +965,17 @@ theorem isChargeBoundUnder_iff_isRollBoundUnder (x : FreeM P α) :
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b hb => (h.2 b hb).2⟩,
       fun h => ⟨h.2.1, fun b hb => ⟨h.2.1, h.2.2 b hb⟩⟩⟩
 
+/-- In a canonically ordered cost type, a program within budget along allowed answers has spent at
+most its budget. -/
+theorem IsChargeBoundUnder.spent_le {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s) :
+    s ≤ B :=
+  ((isChargeBoundUnder_iff_isRollBoundUnder x).1 h).1
+
 /-- **A bound along allowed answers on a sequence bounds its first part.** -/
 theorem IsChargeBoundUnder.of_bind_left {β : Type v'} {x : FreeM P α} {f : α → FreeM P β}
     (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s) : IsChargeBoundUnder x c allows B s := by
   induction x using FreeM.rec generalizing s with
-  | pure a => exact ((isChargeBoundUnder_iff_isRollBoundUnder (f a)).1 h).1
+  | pure a => exact IsChargeBoundUnder.spent_le (x := f a) h
   | liftBind a r ih => exact ⟨h.1, fun b hb => ih b (h.2 b hb)⟩
 
 end CanonicalUnder
