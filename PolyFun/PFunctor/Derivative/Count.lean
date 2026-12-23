@@ -38,6 +38,8 @@ the first interface (`PFunctor.partialDerivativeSumInlEquiv`): a hole at a call 
 ## Main definitions
 
 * `PFunctor.count`: the count of a finite interface.
+* `PFunctor.countWith`: the weighted count, with a coefficient in a semiring for each request.
+* `PFunctor.ofArity`: the interface with a given number of answers to each request.
 * `PFunctor.partialDerivative`: the partial derivative in one sort of answers.
 * `PFunctor.mvCount`: the count of a finite interface with sorted answers.
 
@@ -48,6 +50,9 @@ the first interface (`PFunctor.partialDerivativeSumInlEquiv`): a hole at a call 
   iterated derivative.
 * `PFunctor.count_unmarked_subsetsOfCard`: sets of `k` marks are counted by the `k`-th Hasse
   derivative.
+* `PFunctor.countWith_unmarked_subsetsOfCard`: the same law with a weight on each request.
+* `PFunctor.hasseDeriv_countWith_eval_one`: at one, the `k`-th Hasse derivative of the weighted
+  count is the weighted sum of the binomial coefficients of the arities.
 * `PFunctor.derivativeEquivSigma`: the derivative is the sum of the partial derivatives.
 * `PFunctor.pderiv_mvCount`: the count of a partial derivative is the partial derivative of the
   count.
@@ -74,6 +79,74 @@ there are infinitely many requests. -/
 
 theorem count_eq_sum [Fintype P.A] : count P = ∑ a, Polynomial.X ^ Nat.card (P.B a) :=
   finsum_eq_sum_of_fintype _
+
+variable {R : Type*} [Semiring R]
+
+/-- The weighted count of an interface: the sum over requests `a` of the monomial with coefficient
+`weight a` and exponent the number of answers to `a`. For a finite interface, the coefficient of
+`X ^ n` is the total weight of the requests with `n` answers (`coeff_countWith`). With a probability
+mass on the requests, it is the generating polynomial of the number of answers. It is defined for
+every interface: an infinite answer type counts as zero answers, as in `Nat.card`, and the sum is
+`0` when infinitely many requests have nonzero weight. -/
+@[expose] noncomputable def countWith (P : PFunctor.{uA, uB}) (weight : P.A → R) : R[X] :=
+  ∑ᶠ a, Polynomial.monomial (Nat.card (P.B a)) (weight a)
+
+/-- Over finitely many requests the weighted count is a finite sum. -/
+theorem countWith_eq_sum [Fintype P.A] (weight : P.A → R) :
+    P.countWith weight = ∑ a, Polynomial.monomial (Nat.card (P.B a)) (weight a) :=
+  finsum_eq_sum_of_fintype _
+
+/-- With unit weights in `ℕ` the weighted count is `count`, for infinite interfaces too. -/
+@[simp] theorem countWith_one (P : PFunctor.{uA, uB}) :
+    P.countWith (fun _ => (1 : ℕ)) = P.count := by
+  simp only [countWith, count, Polynomial.X_pow_eq_monomial]
+
+/-- The interface with a request for each `i : ι` and `size i` answers to it. Its weighted count is
+the generating polynomial of the statistic `size` (`countWith_ofArity`). -/
+abbrev ofArity {ι : Type uA} (size : ι → ℕ) : PFunctor.{uA, 0} :=
+  ⟨ι, fun i => Fin (size i)⟩
+
+/-- The weighted count for given arities has the term `weight i * X ^ size i` for each `i`. -/
+theorem countWith_ofArity {ι : Type uA} [Fintype ι] (size : ι → ℕ) (weight : ι → R) :
+    (ofArity size).countWith weight = ∑ i, Polynomial.monomial (size i) (weight i) := by
+  change ∑ᶠ i, Polynomial.monomial (Nat.card (Fin (size i))) (weight i) = _
+  simp only [finsum_eq_sum_of_fintype, Nat.card_fin]
+
+/-- The coefficient at degree `n` is the total weight of the requests with `n` answers. -/
+theorem coeff_countWith [Fintype P.A] (weight : P.A → R) (n : ℕ) :
+    (P.countWith weight).coeff n =
+      ∑ a ∈ Finset.univ.filter (fun a => Nat.card (P.B a) = n), weight a := by
+  rw [countWith_eq_sum, Polynomial.finsetSum_coeff, Finset.sum_filter]
+  simp only [Polynomial.coeff_monomial, Finsupp.single_apply, eq_comm]
+
+/-- Weights multiply and arities add over a second choice, which may depend on the first: each first
+choice contributes its monomial times the weighted count of the second choices it allows. -/
+theorem countWith_ofArity_sigma {ι : Type uA} [Fintype ι] {κ : ι → Type uC}
+    [∀ i, Finite (κ i)] (mass : ι → R) (cost : ι → ℕ)
+    (next : ∀ i, κ i → R) (fee : ∀ i, κ i → ℕ) :
+    (ofArity (fun z : Sigma κ => cost z.1 + fee z.1 z.2)).countWith
+        (fun z : Sigma κ => mass z.1 * next z.1 z.2) =
+      ∑ i, Polynomial.monomial (cost i) (mass i) * (ofArity (fee i)).countWith (next i) := by
+  classical
+  have := fun i => Fintype.ofFinite (κ i)
+  rw [countWith_ofArity (ι := Sigma κ), Fintype.sum_sigma]
+  simp only [countWith_ofArity, Finset.mul_sum,
+    Polynomial.monomial_mul_monomial]
+
+/-- At one, the `k`-th Hasse derivative sums the weights of the requests, each multiplied by the
+number of sets of `k` of its answers. -/
+theorem hasseDeriv_countWith_eval_one [Fintype P.A] (weight : P.A → R) (k : ℕ) :
+    (Polynomial.hasseDeriv k (P.countWith weight)).eval 1 =
+      ∑ a, ((Nat.card (P.B a)).choose k : R) * weight a := by
+  simp only [countWith_eq_sum, map_sum, Polynomial.eval_finsetSum, Polynomial.hasseDeriv_monomial,
+    Polynomial.eval_monomial, one_pow, mul_one]
+
+/-- `hasseDeriv_countWith_eval_one` for given arities. -/
+theorem hasseDeriv_countWith_ofArity_eval_one {ι : Type uA} [Fintype ι]
+    (cost : ι → ℕ) (mass : ι → R) (k : ℕ) :
+    (Polynomial.hasseDeriv k ((ofArity cost).countWith mass)).eval 1 =
+      ∑ i, ((cost i).choose k : R) * mass i := by
+  simpa only [Nat.card_fin] using hasseDeriv_countWith_eval_one (P := ofArity cost) mass k
 
 /-- Equivalent interfaces have the same count. -/
 theorem count_congr {Q : PFunctor.{uA₂, uB}} (e : P ≃ₚ Q) : count P = count Q := by
@@ -104,16 +177,29 @@ theorem count_derivative [Finite P.A] [∀ a, Finite (P.B a)] :
 /-! ## Marks and their counts -/
 
 open Display in
+/-- The weighted count of the unmarked half of a display of marks, when each configuration keeps the
+weight of its request: one term for each configuration, with the number of directions it does not
+mark as exponent. -/
+theorem countWith_unmarked_ofMarks [Fintype P.A] (config : P.A → Type uC)
+    [∀ a, Fintype (config a)] (marked : (a : P.A) → config a → P.B a → Prop)
+    (weight : P.A → R) :
+    countWith (unmarked (ofMarks config marked)) (fun x => weight x.1) =
+      ∑ a, ∑ c : config a, Polynomial.monomial (Nat.card {b : P.B a // ¬ marked a c b})
+        (weight a) := by
+  change ∑ᶠ x : Σ a, config a, _ = _
+  rw [finsum_eq_sum_of_fintype, Fintype.sum_sigma]
+  refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun c _ => ?_
+  rw [Nat.card_congr (ofMarksUnmarkedBEquiv config marked ⟨a, c⟩)]
+
+open Display in
 /-- The count of the unmarked half of a display of marks: one term for each configuration, with
 the number of directions it does not mark as exponent. -/
 theorem count_unmarked_ofMarks [Fintype P.A] (config : P.A → Type uC) [∀ a, Fintype (config a)]
     (marked : (a : P.A) → config a → P.B a → Prop) :
     count (unmarked (ofMarks config marked)) =
       ∑ a, ∑ c : config a, Polynomial.X ^ Nat.card {b : P.B a // ¬ marked a c b} := by
-  change ∑ᶠ x : Σ a, config a, _ = _
-  rw [finsum_eq_sum_of_fintype, Fintype.sum_sigma]
-  refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun c _ => ?_
-  rw [Nat.card_congr (ofMarksUnmarkedBEquiv config marked ⟨a, c⟩)]
+  simpa only [countWith_one, Polynomial.X_pow_eq_monomial] using
+    countWith_unmarked_ofMarks config marked (fun _ => (1 : ℕ))
 
 private theorem natCard_subtype_not_mem_range {β : Type*} [Finite β] {k : ℕ} (f : Fin k ↪ β) :
     Nat.card {b : β // ¬ b ∈ Set.range f} = Nat.card β - k := by
@@ -145,19 +231,30 @@ theorem count_unmarked_embeddingsOfCard [Finite P.A] [∀ a, Finite (P.B a)] (k 
     Polynomial.iterate_derivative_X_pow_eq_smul, Nat.card_eq_fintype_card, Nat.cast_id]
 
 open Display in
-/-- **Sets of `k` marks are counted by the `k`-th Hasse derivative.** A request with `n` answers
-has `n.choose k` sets of `k` marks, each leaving `n - k` answers. -/
-theorem count_unmarked_subsetsOfCard [Finite P.A] [∀ a, Finite (P.B a)] (k : ℕ) :
-    count (unmarked (subsetsOfCard (P := P) fun _ => k)) = Polynomial.hasseDeriv k (count P) := by
+/-- **Sets of `k` marks are counted by the `k`-th Hasse derivative**, when each set keeps the weight
+of its request. A request with `n` answers has `n.choose k` sets of `k` marks, each leaving `n - k`
+answers. -/
+theorem countWith_unmarked_subsetsOfCard [Finite P.A] [∀ a, Finite (P.B a)]
+    (weight : P.A → R) (k : ℕ) :
+    countWith (unmarked (subsetsOfCard (P := P) fun _ => k)) (fun x => weight x.1) =
+      Polynomial.hasseDeriv k (P.countWith weight) := by
   classical
   have := Fintype.ofFinite P.A
   have := fun a => Fintype.ofFinite (P.B a)
-  rw [subsetsOfCard, count_unmarked_ofMarks, count_eq_sum, map_sum]
+  rw [subsetsOfCard, countWith_unmarked_ofMarks, countWith_eq_sum, map_sum]
   refine Finset.sum_congr rfl fun a _ => ?_
   rw [Finset.sum_congr rfl fun s _ => by rw [natCard_subtype_not_mem_finset, s.2]]
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_finset_len,
-    Polynomial.X_pow_eq_monomial, Polynomial.hasseDeriv_monomial, mul_one,
-    Nat.card_eq_fintype_card, Polynomial.smul_monomial, smul_eq_mul, Nat.cast_id]
+    Polynomial.hasseDeriv_monomial, Nat.card_eq_fintype_card, Polynomial.smul_monomial,
+    nsmul_eq_mul]
+
+open Display in
+/-- `countWith_unmarked_subsetsOfCard` for the plain count: sets of `k` marks are counted by the
+`k`-th Hasse derivative. -/
+theorem count_unmarked_subsetsOfCard [Finite P.A] [∀ a, Finite (P.B a)] (k : ℕ) :
+    count (unmarked (subsetsOfCard (P := P) fun _ => k)) = Polynomial.hasseDeriv k (count P) := by
+  simpa only [countWith_one] using
+    countWith_unmarked_subsetsOfCard (P := P) (fun _ => (1 : ℕ)) k
 
 /-- Ordered marks are counted `k!` times as often as sets of marks. -/
 theorem count_unmarked_embeddingsOfCard_eq_factorial_smul [Finite P.A] [∀ a, Finite (P.B a)]

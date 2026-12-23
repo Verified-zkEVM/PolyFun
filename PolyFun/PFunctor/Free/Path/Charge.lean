@@ -37,6 +37,7 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 - `PFunctor.FreeM.Path.splitBind`: split a path through a bind into a path through the first
   program and a path through the continuation chosen by its output.
 - `PFunctor.FreeM.Path.joinBind`: join those two paths into a path through the bind.
+- `PFunctor.FreeM.Path.bindEquiv`: the equivalence that the two form.
 - `PFunctor.FreeM.Path.Demand`: each implementation can return the prescribed answer on a
   completed path, with the sum of the implementation path charges equal to the target charge.
 - `PFunctor.FreeM.Path.chargeDec`: the total weight of the nodes along a completed path.
@@ -54,10 +55,15 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
   over nonempty suprema, the worst-case cost is the supremum of the completed path charges.
 - `PFunctor.FreeM.Path.splitBind_joinBind`: splitting a joined path recovers both parts.
 - `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
+- `PFunctor.FreeM.withPath_bind`: a bind run with its path runs the two parts with theirs.
 - `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
 - `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
+- `PFunctor.FreeM.Path.positions_joinBind`: a joined path visits the positions of its first part,
+  then those of its second.
 - `PFunctor.FreeM.Path.ofHandler_bind`: a fixed selector's path through a bind joins its paths
   through the parts.
+- `PFunctor.FreeM.Path.positions_pullMapLens`: relabelling along a lens maps the visited positions
+  forward, in order.
 - `PFunctor.FreeM.Path.charge_pullMapLens`: a path's charge after relabelling equals the
   pulled-back path's charge with prices pulled back along the lens.
 - `PFunctor.FreeM.Path.charge_pullMap`: mapping return values preserves path charges.
@@ -285,6 +291,25 @@ theorem charge_joinBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α �
     rw [ih b p q, add_assoc]
     rfl
 
+/-- The event trace of a joined path is the trace of its first part followed by the trace of its
+second. -/
+theorem trace_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (p : Path x)
+    (q : Path (f (output x p))) :
+    trace (FreeM.bind x f) (joinBind x f p q) = trace x p * trace _ q := by
+  induction x using FreeM.rec with
+  | pure a => exact (one_mul _).symm
+  | liftBind a r ih =>
+    rcases p with ⟨b, p⟩
+    exact (congrArg (FreeMonoid.of (α := P.Idx) ⟨a, b⟩ * ·) (ih b p q)).trans
+      (mul_assoc _ _ _).symm
+
+/-- A joined path visits the positions of its first part, then those of its second. -/
+theorem positions_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (p : Path x)
+    (q : Path (f (output x p))) :
+    positions (FreeM.bind x f) (joinBind x f p q) = positions x p ++ positions _ q := by
+  rw [positions, trace_joinBind, TraceList.positions_mul]
+  rfl
+
 /-- The path a fixed selector picks through a bind joins the paths it picks through the first
 program and through the continuation at that path's output. -/
 theorem ofHandler_bind {β : Type v'} (choose : (a : P.A) → P.B a) (x : FreeM P α)
@@ -315,6 +340,16 @@ theorem joinBind_splitBind {β : Type v'} : (x : FreeM P α) → (f : α → Fre
       simp only [splitBind, joinBind, joinBind_splitBind]
       rfl
 
+/-- The completed paths through a bind are the pairs of a completed path through the first program
+and one through the continuation at its output. -/
+@[simps]
+def bindEquiv {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
+    ((p : Path x) × Path (f (output x p))) ≃ Path (FreeM.bind x f) where
+  toFun z := joinBind x f z.1 z.2
+  invFun q := splitBind x f q
+  left_inv z := splitBind_joinBind x f z.1 z.2
+  right_inv q := joinBind_splitBind x f q
+
 theorem output_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : FreeM P α)
     (q : Path (x.mapLens l)) : output x (pullMapLens l x q) = output (x.mapLens l) q := by
   induction x using FreeM.rec with
@@ -322,6 +357,28 @@ theorem output_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : Fre
   | liftBind a r ih =>
     rcases q with ⟨d, q⟩
     exact ih _ q
+
+/-- A path through a program relabelled along a lens visits the images of the positions that the
+pulled-back path visits, in the same order. -/
+theorem positions_pullMapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (x : FreeM P α)
+    (q : Path (x.mapLens l)) :
+    positions (x.mapLens l) q = (positions x (pullMapLens l x q)).map l.toFunA := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih =>
+    rcases q with ⟨d, q⟩
+    exact congrArg (List.cons (l.toFunA a)) (ih _ q)
+
+/-- Pulling back the path that a section of the target interface selects gives the path that the
+pulled-back section selects. -/
+theorem pullMapLens_ofHandler {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
+    (choose : (a : Q.A) → Q.B a) (x : FreeM P α) :
+    pullMapLens l x (ofHandler choose (x.mapLens l)) =
+      ofHandler (fun a => l.toFunB a (choose (l.toFunA a))) x := by
+  induction x using FreeM.rec with
+  | pure a => rfl
+  | liftBind a r ih =>
+    exact congrArg (Sigma.mk (β := fun b => Path (r b)) (l.toFunB a (choose (l.toFunA a)))) (ih _)
 
 theorem charge_pullMapLens [Add ω] [Zero ω] {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     {d : Q.A → ω} (x : FreeM P α) (q : Path (x.mapLens l)) :
@@ -598,6 +655,27 @@ theorem chargeDec_le_length_nsmul [AddMonoid ω] [Preorder ω] [AddLeftMono ω] 
     exact add_le_add hd.1 (ih b (ds b) (hd.2 b) p)
 
 end Path
+
+/-! ## Running a bind with the path taken -/
+
+/-- Running a bind and returning its path is running the first program with its path, then the
+continuation at that path's output with its own, and joining the two. -/
+theorem withPath_bind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
+    withPath (FreeM.bind x f) = FreeM.bind (withPath x) fun p =>
+      FreeM.map (Path.joinBind x f p) (withPath (f (output x p))) := by
+  induction x using FreeM.rec with
+  | pure a =>
+    change withPath (f a) = FreeM.map id (withPath (f a))
+    simp
+  | liftBind a r ih =>
+    rw [withPath_liftBind_bind]
+    change withPath (FreeM.liftBind a fun b => FreeM.bind (r b) f) = _
+    rw [withPath_liftBind]
+    refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
+    rw [ih, FreeM.map_bind]
+    refine congrArg (FreeM.bind (withPath (r b))) (funext fun p => ?_)
+    rw [← FreeM.comp_map]
+    rfl
 
 /-! ## Running with the charge of the path taken -/
 
