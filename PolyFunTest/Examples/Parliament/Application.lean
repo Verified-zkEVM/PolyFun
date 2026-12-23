@@ -111,7 +111,7 @@ def allScenarios : IO Unit := do
 
 /-- The shorthand writes a line for a command, and reads the line back as the same command in
 the same state. The check runs over every input of every journal. Only a secondary amendment
-and a change of meeting have no line. -/
+has no line. -/
 def shorthand : IO Unit := do
   let mut written := 0
   let mut total := 0
@@ -129,7 +129,7 @@ def shorthand : IO Unit := do
             throw (IO.userError s!"{name}: '{line}' is read as another command")
         | .error error => throw (IO.userError s!"{name}: '{line}' is not read: {error}")
       | none =>
-        unless input.command matches .nextMeeting .. | .propose _ (.secondary ..) do
+        unless input.command matches .propose _ (.secondary ..) do
           throw (IO.userError s!"{name}: input {total} has no line")
       let .ok (next, _) := step run.rules state input
         | throw (IO.userError s!"{name}: replay rejected")
@@ -150,12 +150,16 @@ def shorthand : IO Unit := do
       reads "amend dev 0 2 1 museum" (.propose 3 (.primary 0 ⟨2, 1, ["museum"]⟩)) &&
       reads "postpone ada 2026-02-01" (.propose 0 (.postpone ⟨2026, 2, 1⟩)) &&
       reads "point cleo floor the speaker strays" (.pointOfOrder 2 "the speaker strays"
-        .releaseFloor) && reads "count 3 2" (.count 0 ⟨3, 2⟩) do
+        .releaseFloor) && reads "count 3 2" (.count 0 ⟨3, 2⟩) &&
+      reads "convene 2026-03-15" (.nextMeeting 0
+        { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true) &&
+      reads "convene" (.nextMeeting 0 { nextRegular := ⟨2026, 2, 15⟩, meeting := 1 } false) do
     throw (IO.userError "shorthand: a line was read as the wrong command")
   unless fails "floor zed" "no member is named 'zed'" && fails "floor" "Usage: floor MEMBER" &&
       fails "rule yes fine" "no request awaits a ruling" && fails "appeal ben" "no ruling" &&
       fails "postpone ada tomorrow" "expected a date" && fails "sing" "not a verb" &&
-      fails "" "empty line" && fails "count 3" "Usage: count YES NO" do
+      fails "" "empty line" && fails "count 3" "Usage: count YES NO" &&
+      fails "convene tomorrow" "expected a date as YYYY-MM-DD" do
     throw (IO.userError "shorthand: a line that cannot be read was read")
   unless Shorthand.memberWord names 1 == "ben" && Shorthand.memberWord names 9 == "9" &&
       Shorthand.committeeWord names 7 == "finance" do
@@ -526,7 +530,7 @@ def lines : IO Unit := do
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes
-/-- info: shorthand: 1121 of 1128 inputs written and read back -/
+/-- info: shorthand: 1127 of 1128 inputs written and read back -/
 #guard_msgs in
 #eval shorthand
 /-- info: votesInMinutes: ok -/

@@ -263,6 +263,19 @@ def verbs : List Verb := [
     byChair .resumeRecess⟩,
   ⟨"adjourned", "", "the chair declares the meeting adjourned, with no business pending",
     byChair .declareAdjourned⟩,
+  ⟨"convene", "[DATE]",
+    "after adjournment, the next regular meeting convenes, and DATE is the regular meeting \
+      after it. With no date, an adjourned meeting of the same session convenes",
+    fun | s, [] => pure (.nextMeeting s.chair
+            { s.calendar with meeting := s.calendar.meeting + 1 } false)
+        | s, [word] =>
+          match Date.ofIso? word with
+          | some date => pure (.nextMeeting s.chair
+              { s.calendar with
+                meeting := s.calendar.meeting + 1, session := s.calendar.session + 1,
+                nextRegular := date } true)
+          | none => throw s!"expected a date as YYYY-MM-DD, got '{word}'"
+        | _, _ => throw "this line takes at most one date"⟩,
   ⟨"note", "WORDS", "a note for the minutes, such as the fact that a report was given",
     fun | _, [] => throw "a note needs its text"
         | _, text => pure (.note (" ".intercalate text))⟩]
@@ -384,7 +397,14 @@ def line (s : AssemblyState wordDomain) : Command wordDomain → Option String
   | .resumeRecess actor => chair actor "reconvene"
   | .declareAdjourned actor => chair actor "adjourned"
   | .note text => if spaced text && text != "" then some s!"note {text}" else none
-  | .nextMeeting .. | .unsupported _ => none
+  | .nextMeeting actor calendar newSession =>
+    let next := { s.calendar with meeting := s.calendar.meeting + 1 }
+    if newSession then
+      chair actor s!"convene {calendar.nextRegular.iso}" |>.filter fun _ =>
+        calendar == { next with
+          session := s.calendar.session + 1, nextRegular := calendar.nextRegular }
+    else (chair actor "convene").filter fun _ => calendar == next
+  | .unsupported _ => none
 where
   /-- A line that the chair enters. -/
   chair (actor : MemberId) (text : String) : Option String :=

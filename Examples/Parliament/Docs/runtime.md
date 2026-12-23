@@ -264,6 +264,12 @@ even on a line that begins with `!`.
 A JSON command and a guided command are entered exactly, with no implied step. That is
 the way to record that a member made a motion without being recognized.
 
+After adjournment, `convene 2026-03-15` records that the assembly convenes its next
+regular meeting, and gives the date of the regular meeting after that one. The clock must
+read the date on which the new meeting was scheduled. `convene` with no date records an
+adjourned meeting, which continues the same session. The next lines are then `here ...`
+and `open`, as for the first meeting.
+
 `note WORDS` enters a note for the minutes: the fact that a report was given, an
 announcement, the name of a guest. A note is no act of the assembly. It changes nothing in
 the meeting, and the minutes print it as a paragraph in its place:

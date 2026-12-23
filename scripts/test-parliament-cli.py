@@ -177,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     # The clock gives the date of the new meeting. An earlier time is refused first.
     restart = 'time 2026-01-15T19:29\n' + command('openMeeting', actor=0) + '\n'
     restart += 'time 2026-02-15T19:00\n'
-    restart += command('nextMeeting', actor=0, calendar=next_calendar, newSession=True) + '\n'
+    restart += 'convene someday\nconvene 2026-03-15\n'
     restart += command('attendance', actor=0, member=0, present=True) + '\n'
     restart += command('openMeeting', actor=0) + '\nquit\n'
     result = run('resume', meeting, text=restart)
@@ -185,6 +185,11 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert ('Rejected: not possible: the time of the input is not valid, or is earlier than '
             'the last recorded time') in result.stdout
     assert [i['time'] for i in journal(meeting)['inputs']][-3:] == ['2026-02-15T19:00:00'] * 3
+    # `convene DATE` starts the next regular meeting, and DATE is the regular meeting after it.
+    assert ("Input error: expected a date as YYYY-MM-DD, got 'someday'. Usage: convene [DATE]"
+            in result.stdout)
+    assert journal(meeting)['inputs'][-3]['command'] == {
+        'nextMeeting': {'actor': 0, 'calendar': next_calendar, 'newSession': True}}
     later = exported(meeting, 26)
     assert {e['meeting'] for e in json.loads((later / 'minutes.json').read_text())['entries']} == {0, 1}
     run('verify', meeting / 'journal.json', later)
