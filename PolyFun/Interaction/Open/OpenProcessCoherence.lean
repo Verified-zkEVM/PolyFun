@@ -84,7 +84,7 @@ theorem isSilentStep_interleaveRouted_left_iff {Δ₁ Δ₂ Δ : PortBoundary}
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₁.step s₁).tree.Path) :
     IsSilentStep (p₁.interleaveRouted p₂ f₁ f₂ c σ r₁ r₂) (s₁, s₂) ⟨⟨true⟩, tr⟩ ↔
       IsSilentStep p₁ s₁ tr :=
-  (and_iff_right hc).trans (isSilentDecoration_iff_map f₁ hf₁ _ tr)
+  (and_iff_right hc).trans (isSilentDecoration_map_iff f₁ hf₁ _ tr)
 
 /-- A composite step scheduled to the right component is silent exactly when
 the component's step is. -/
@@ -101,7 +101,7 @@ theorem isSilentStep_interleaveRouted_right_iff {Δ₁ Δ₂ Δ : PortBoundary}
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₂.step s₂).tree.Path) :
     IsSilentStep (p₁.interleaveRouted p₂ f₁ f₂ c σ r₁ r₂) (s₁, s₂) ⟨⟨false⟩, tr⟩ ↔
       IsSilentStep p₂ s₂ tr :=
-  (and_iff_right hc).trans (isSilentDecoration_iff_map f₂ hf₂ _ tr)
+  (and_iff_right hc).trans (isSilentDecoration_map_iff f₂ hf₂ _ tr)
 
 /-- Silence of a left-scheduled step of a plain interleaving. -/
 theorem isSilentStep_interleave_left_iff {Δ₁ Δ₂ Δ : PortBoundary}
