@@ -93,10 +93,8 @@ theorem bind_assoc {α β γ : Type uB} (x : Extension M α) (f : α → Extensi
 
 /-- The substitution monoid laws make the extension a lawful monad. -/
 instance instLawfulMonad : LawfulMonad (Extension M) := LawfulMonad.mk'
-  (bind_pure_comp := by
-    intro α β f x
-    exact congrArg
-      (fun lens => Lens.mapObj lens (Obj.mk x.fst (f ∘ x.snd) : M.carrier.Obj β)) M.mul_one)
+  (bind_pure_comp := fun {_ β} f x => congrArg
+    (fun lens => Lens.mapObj lens (Obj.mk x.fst (f ∘ x.snd) : M.carrier.Obj β)) M.mul_one)
   (id_map := fun _ => rfl)
   (pure_bind := pure_bind M)
   (bind_assoc := bind_assoc M)

@@ -74,23 +74,19 @@ theorem relWP_run_until_bad_of_isRollBound [MAlgRelOrdered m₁ m₂ Prop] {B : 
     RelWP (h₁.run p s₁) (h₂.run p s₂) (fun z₁ z₂ => bad z₁.2 ∨ (z₁.1 = z₂.1 ∧ R₀ z₁.2 z₂.2)) := by
   induction p generalizing b s₁ s₂ with
   | pure x =>
-    change RelWP (pure (x, s₁) : m₁ _) (pure (x, s₂) : m₂ _) _
-    rw [relWP_pure]
-    exact hs.imp_right fun h => ⟨rfl, drop b s₁ s₂ h⟩
+    exact (relWP_pure (x, s₁) (x, s₂) _).mpr (hs.imp_right fun h => ⟨rfl, drop b s₁ s₂ h⟩)
   | lift_bind q k ih =>
-    have hp' := (FreeM.isRollBound_liftBind_iff q k b canRoll cost).1 hp
+    obtain ⟨hq, hk⟩ := (FreeM.isRollBound_liftBind_iff q k b canRoll cost).1 hp
     by_cases hb : bad s₁
-    · exact relWP_mono (l := Prop) _ _ (post := fun (z₁ : _ × S₁) _ => bad z₁.2) (fun _ _ => Or.inl)
-        (afterBad _ _ b s₁ s₂ hp hp hb)
-    · have hR : Rb b s₁ s₂ := hs.resolve_left hb
-      change RelWP (h₁.run (FreeM.liftBind q k) s₁) (h₂.run (FreeM.liftBind q k) s₂) _
+    · exact relWP_mono (l := Prop) _ _ (fun _ _ => Or.inl) (afterBad _ _ b s₁ s₂ hp hp hb)
+    · change RelWP (h₁.run (FreeM.liftBind q k) s₁) (h₂.run (FreeM.liftBind q k) s₂) _
       rw [run_liftBind, run_liftBind]
       refine relWP_bind_le (l := Prop) _ _ _ _ _
-        (relWP_mono (l := Prop) _ _ ?_ (step q b s₁ s₂ hp'.1 hR hb))
-      rintro ⟨a₁, t₁⟩ ⟨a₂, t₂⟩ (hbad | ⟨rfl, hR'⟩)
-      · exact relWP_mono (l := Prop) _ _ (post := fun (z₁ : _ × S₁) _ => bad z₁.2)
-          (fun _ _ => Or.inl) (afterBad _ _ (cost q b) t₁ t₂ (hp'.2 a₁) (hp'.2 a₂) hbad)
-      · exact ih a₁ (cost q b) (hp'.2 a₁) t₁ t₂ (Or.inr hR')
+        (relWP_mono (l := Prop) _ _ ?_ (step q b s₁ s₂ hq (hs.resolve_left hb) hb))
+      rintro ⟨a₁, t₁⟩ ⟨a₂, t₂⟩ (hbad | ⟨rfl, hR⟩)
+      · exact relWP_mono (l := Prop) _ _ (fun _ _ => Or.inl)
+          (afterBad _ _ (cost q b) t₁ t₂ (hk a₁) (hk a₂) hbad)
+      · exact ih a₁ (cost q b) (hk a₁) t₁ t₂ (Or.inr hR)
 
 /-- **Relational lift up to a bad event.** Consider each query run from related states whose left
 state is not bad. Suppose that each such run ends with the left state bad or with equal answers in
@@ -106,14 +102,13 @@ theorem relWP_run_until_bad [MAlgRelOrdered m₁ m₂ Prop]
       RelWP (h₁.run p₁ t₁) (h₂.run p₂ t₂) (fun z₁ _ => bad z₁.2))
     {α : Type} (p : FreeM P α) (s₁ : S₁) (s₂ : S₂) (hs : bad s₁ ∨ R s₁ s₂) :
     RelWP (h₁.run p s₁) (h₂.run p s₂) (fun z₁ z₂ => bad z₁.2 ∨ (z₁.1 = z₂.1 ∧ R z₁.2 z₂.2)) := by
-  have hp : ∀ {β : Type} (p : FreeM P β), p.IsRollBound () (fun _ _ => True) (fun _ _ => ()) := by
-    intro β p
+  have hp : p.IsRollBound () (fun _ _ => True) (fun _ _ => ()) := by
     induction p with
     | pure x => trivial
-    | lift_bind q k ih => exact (FreeM.isRollBound_liftBind_iff q k _ _ _).2 ⟨trivial, ih⟩
+    | lift_bind q k ih => exact ⟨trivial, ih⟩
   exact relWP_run_until_bad_of_isRollBound h₁ h₂ (fun _ => R) R bad (fun _ _ _ h => h)
-    (fun q _ s₁ s₂ _ hR hb => step q s₁ s₂ hR hb)
-    (fun p₁ p₂ _ t₁ t₂ _ _ hb => afterBad p₁ p₂ t₁ t₂ hb) p () (hp p) s₁ s₂ hs
+    (fun q _ s₁ s₂ _ => step q s₁ s₂) (fun p₁ p₂ _ t₁ t₂ _ _ => afterBad p₁ p₂ t₁ t₂)
+    p () hp s₁ s₂ hs
 
 /-- **Plain relational lift.** If each query, run from related states, returns equal answers in
 related states, then so does every program. No mass condition is needed. -/
@@ -123,10 +118,9 @@ theorem relWP_run [MAlgRelOrdered m₁ m₂ Prop]
       RelWP ((h₁ q).run s₁) ((h₂ q).run s₂) (fun r₁ r₂ => r₁.1 = r₂.1 ∧ R r₁.2 r₂.2))
     {α : Type} (p : FreeM P α) (s₁ : S₁) (s₂ : S₂) (hs : R s₁ s₂) :
     RelWP (h₁.run p s₁) (h₂.run p s₂) (fun z₁ z₂ => z₁.1 = z₂.1 ∧ R z₁.2 z₂.2) := by
-  have h := relWP_run_until_bad h₁ h₂ R (fun _ => False)
-    (fun q s₁ s₂ hR _ => relWP_mono (l := Prop) _ _ (fun _ _ h => Or.inr h) (step q s₁ s₂ hR))
-    (fun _ _ _ _ hb => hb.elim) p s₁ s₂ (Or.inr hs)
-  exact relWP_mono (l := Prop) _ _ (fun _ _ h => h.resolve_left not_false) h
+  simpa using relWP_run_until_bad h₁ h₂ R (fun _ => False)
+    (fun q s₁ s₂ hR _ => by simpa using step q s₁ s₂ hR) (fun _ _ _ _ hb => hb.elim)
+    p s₁ s₂ (Or.inr hs)
 
 /-- **Absorption on the left.** If every query from a bad left state ends in a bad state, related
 to the right computation `pure PUnit.unit`, then so does every program. -/
@@ -137,16 +131,12 @@ theorem relWP_run_pure_unit_of_absorbing [MAlgRelOrdered m₁ m₂ Prop] [Lawful
     {α : Type} (p : FreeM P α) (t : S₁) (ht : bad t) :
     RelWP (h₁.run p t) (pure PUnit.unit : m₂ PUnit) (fun z _ => bad z.2) := by
   induction p generalizing t with
-  | pure x =>
-    change RelWP (pure (x, t) : m₁ _) (pure PUnit.unit : m₂ PUnit) _
-    rw [relWP_pure]
-    exact ht
+  | pure x => exact (relWP_pure (x, t) PUnit.unit _).mpr ht
   | lift_bind q k ih =>
     change RelWP (h₁.run (FreeM.liftBind q k) t) (pure PUnit.unit : m₂ PUnit) _
     rw [run_liftBind]
-    refine relWP_bind_left_le (l := Prop) _ _ _ _ (relWP_mono (l := Prop) _ _ ?_ (absorb q t ht))
-    rintro ⟨a, t'⟩ ⟨⟩ hbad
-    exact ih a t' hbad
+    exact relWP_bind_left_le (l := Prop) _ _ _ _
+      (relWP_mono (l := Prop) _ _ (fun z _ hbad => ih z.1 z.2 hbad) (absorb q t ht))
 
 /-- **Mass on the right.** If every query, from every right state, is related to the left
 computation `pure PUnit.unit` by the trivial postcondition, then so is every program. -/
@@ -157,16 +147,12 @@ theorem relWP_pure_unit_run [MAlgRelOrdered m₁ m₂ Prop] [LawfulMonad m₁]
     {α : Type} (p : FreeM P α) (t : S₂) :
     RelWP (pure PUnit.unit : m₁ PUnit) (h₂.run p t) (fun _ _ => True) := by
   induction p generalizing t with
-  | pure x =>
-    change RelWP (pure PUnit.unit : m₁ PUnit) (pure (x, t) : m₂ _) _
-    rw [relWP_pure]
-    trivial
+  | pure x => exact (relWP_pure PUnit.unit (x, t) _).mpr trivial
   | lift_bind q k ih =>
     change RelWP (pure PUnit.unit : m₁ PUnit) (h₂.run (FreeM.liftBind q k) t) _
     rw [run_liftBind]
-    refine relWP_bind_right_le (l := Prop) _ _ _ _ (relWP_mono (l := Prop) _ _ ?_ (total q t))
-    rintro ⟨⟩ ⟨a, t'⟩ -
-    exact ih a t'
+    exact relWP_bind_right_le (l := Prop) _ _ _ _
+      (relWP_mono (l := Prop) _ _ (fun _ z _ => ih z.1 z.2) (total q t))
 
 /-- **The obligation after the bad step.** Assume left absorption from bad states
 (`relWP_run_pure_unit_of_absorbing`) and right mass from every state (`relWP_pure_unit_run`).
@@ -180,14 +166,12 @@ theorem relWP_run_run_of_bad [MAlgRelOrdered m₁ m₂ Prop] [LawfulMonad m₁] 
       RelWP (pure PUnit.unit : m₁ PUnit) ((h₂ q).run t) (fun _ _ => True))
     {α : Type} (p₁ p₂ : FreeM P α) (t₁ : S₁) (t₂ : S₂) (ht : bad t₁) :
     RelWP (h₁.run p₁ t₁) (h₂.run p₂ t₂) (fun z₁ _ => bad z₁.2) := by
-  rw [← bind_pure (h₁.run p₁ t₁), ← pure_bind PUnit.unit fun _ => h₂.run p₂ t₂]
-  refine relWP_bind_le (l := Prop) _ _ _ _ _ (relWP_mono (l := Prop) _ _ ?_
+  rw [← pure_bind PUnit.unit fun _ => h₂.run p₂ t₂]
+  refine relWP_bind_right_le (l := Prop) _ _ _ _ (relWP_mono (l := Prop) _ _ (fun z _ hz => ?_)
     (relWP_run_pure_unit_of_absorbing h₁ bad absorb p₁ t₁ ht))
-  intro z _ hz
-  have hmap := relWP_map_left (fun _ => z) (pure PUnit.unit : m₁ PUnit) (h₂.run p₂ t₂)
-    (fun z₁ _ => bad z₁.2)
+  rw [← map_pure (fun _ => z) PUnit.unit]
+  exact relWP_map_left (l := Prop) _ _ _ _
     (relWP_mono (l := Prop) _ _ (fun _ _ _ => hz) (relWP_pure_unit_run h₂ total p₂ t₂))
-  rwa [map_pure] at hmap
 
 end Stateful
 end Handler

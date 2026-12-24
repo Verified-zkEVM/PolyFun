@@ -79,23 +79,19 @@ variable {p : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ}
     | .inr ⟨position, next⟩ =>
       .liftBind position (fun answer => unrollChunk machine fuel (next answer))
 
+/-- Forgetting the residual state of a bounded chunk gives the bounded run `unroll`. -/
 theorem unrollChunk_result (machine : DynComputation.{uState} p α β) (fuel : Nat)
     (state : machine.State) :
     FreeM.map Chunk.result (unrollChunk machine fuel state) = machine.unroll fuel state := by
   induction fuel generalizing state with
   | zero =>
-    cases h : machine.view state <;> simp [unrollChunk, DynComputation.unroll, Chunk.result, h]
+    rw [unrollChunk, unroll_zero]
+    cases machine.view state <;> rfl
   | succ fuel ih =>
-    cases h : machine.view state with
-    | inl value => simp [unrollChunk, DynComputation.unroll, Chunk.result, h]
-    | inr query =>
-      rcases query with ⟨position, next⟩
-      simp only [unrollChunk, DynComputation.unroll, h]
-      change FreeM.liftBind position (fun answer =>
-        FreeM.map Chunk.result (unrollChunk machine fuel (next answer))) = _
-      congr 1
-      funext answer
-      exact ih (next answer)
+    rw [unrollChunk, unroll_succ]
+    rcases machine.view state with value | ⟨position, next⟩
+    · rfl
+    · exact congrArg (FreeM.liftBind position) (funext fun answer => ih (next answer))
 
 /-- Resume a paused computation without invoking any of its already performed queries. -/
 @[expose] def resumeChunk (machine : DynComputation.{uState} p α β) (fuel : Nat) :
@@ -103,26 +99,19 @@ theorem unrollChunk_result (machine : DynComputation.{uState} p α β) (fuel : N
   | .done value => .pure (.done value)
   | .paused state => unrollChunk machine fuel state
 
+/-- Unrolling with budget `first` and resuming with budget `second` gives the unrolling with
+budget `first + second`. -/
 theorem unrollChunk_add (machine : DynComputation.{uState} p α β) (first second : Nat)
     (state : machine.State) :
     (unrollChunk machine first state >>= resumeChunk machine second) =
       unrollChunk machine (first + second) state := by
   induction first generalizing state with
-  | zero =>
-    cases h : machine.view state with
-    | inl value => cases second <;> simp [unrollChunk, resumeChunk, h]
-    | inr query => simp [unrollChunk, resumeChunk, h]
+  | zero => cases second <;> cases h : machine.view state <;> simp [unrollChunk, resumeChunk, h]
   | succ first ih =>
-    cases h : machine.view state with
-    | inl value => simp [unrollChunk, resumeChunk, Nat.succ_add, h]
-    | inr query =>
-      rcases query with ⟨position, next⟩
-      simp only [unrollChunk, h, Nat.succ_add]
-      change FreeM.liftBind position (fun answer =>
-        unrollChunk machine first (next answer) >>= resumeChunk machine second) = _
-      congr 1
-      funext answer
-      exact ih (next answer)
+    rw [Nat.succ_add, unrollChunk, unrollChunk]
+    rcases machine.view state with value | ⟨position, next⟩
+    · rfl
+    · exact congrArg (FreeM.liftBind position) (funext fun answer => ih (next answer))
 
 theorem unrollChunk_zero (machine : DynComputation.{uState} p α β)
     (state : machine.State) :
@@ -168,19 +157,16 @@ def continueChunk {m : Type u → Type v} [Monad m] (machine : DynComputation.{u
 @[simp] theorem startChunk_eq_runChunk {m : Type u → Type v} [Monad m]
     (machine : DynComputation.{u} p α β) (handler : Handler m p) (fuel : Nat) (input : α) :
     machine.startChunk handler fuel input =
-      machine.runChunk handler fuel (machine.init input) := by unfold startChunk; rfl
+      machine.runChunk handler fuel (machine.init input) := by rfl
 
 @[simp] theorem continueChunk_done {m : Type u → Type v} [Monad m]
     (machine : DynComputation.{u} p α β) (handler : Handler m p) (fuel : Nat) (value : β) :
-    machine.continueChunk handler fuel (.done value) = pure (.done value) := by
-  unfold continueChunk
-  rfl
+    machine.continueChunk handler fuel (.done value) = pure (.done value) := by rfl
 
 @[simp] theorem continueChunk_paused {m : Type u → Type v} [Monad m]
     (machine : DynComputation.{u} p α β) (handler : Handler m p) (fuel : Nat)
     (state : machine.State) :
     machine.continueChunk handler fuel (.paused state) = machine.runChunk handler fuel state := by
-  unfold continueChunk runChunk
   rfl
 
 /-- Starting with no fuel observes a return or preserves the exact initialized state. -/
@@ -192,6 +178,7 @@ theorem startChunk_zero {m : Type u → Type v} [Monad m]
   cases h : machine.view (machine.init input) <;>
     simp [startChunk, runChunk, unrollChunk, h]
 
+/-- In a lawful monad, forgetting the residual state of an interpreted chunk gives `runWith`. -/
 theorem runChunk_result {m : Type u → Type v} [Monad m] [LawfulMonad m]
     (machine : DynComputation.{u} p α β) (handler : Handler m p)
     (fuel : Nat) (state : machine.State) :
@@ -199,6 +186,8 @@ theorem runChunk_result {m : Type u → Type v} [Monad m] [LawfulMonad m]
   rw [runChunk, ← FreeM.liftM_map, ← FreeM.map_eq_map, unrollChunk_result]
   rfl
 
+/-- In a lawful monad, running a chunk with budget `first` and interpreting its resumption with
+budget `second` runs one chunk with budget `first + second`. -/
 theorem runChunk_add {m : Type u → Type v} [Monad m] [LawfulMonad m]
     (machine : DynComputation.{u} p α β) (handler : Handler m p)
     (first second : Nat) (state : machine.State) :

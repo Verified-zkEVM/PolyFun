@@ -118,12 +118,8 @@ def responderCoalgebraEquiv (S : Display.{uA, uB, uC, uD} P) {C : Type uE} (R : 
   invFun := fun obligation state witness =>
     ⟨fun a c => (obligation state witness a c).1, fun
       | ⟨a, PUnit.unit⟩, c => (obligation state witness a c).2⟩
-  left_inv displayed := by
-    funext state witness
-    rfl
-  right_inv obligation := by
-    funext state witness a c
-    rfl
+  left_inv _ := rfl
+  right_inv _ := rfl
 
 @[simp]
 theorem responderCoalgebraEquiv_postcondition (S : Display.{uA, uB, uC, uD} P)

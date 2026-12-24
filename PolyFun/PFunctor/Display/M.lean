@@ -126,9 +126,8 @@ theorem transport_trans {first second third : PFunctor.M P}
   rfl
 
 theorem transport_injective {left right : PFunctor.M P}
-    (h : left = right) : Function.Injective (transport (S := S) h) := by
-  cases h
-  exact Function.injective_id
+    (h : left = right) : Function.Injective (transport (S := S) h) :=
+  (transportEquiv h).injective
 
 /-- Transport changes only the indexed root certificate; the sigma-erased
 coinductive tree is unchanged. -/
@@ -180,8 +179,7 @@ theorem head_mk (node : S.Obj (Display.M S) (PFunctor.M.dest tree)) :
 
 @[simp]
 theorem dest_mk (node : S.Obj (Display.M S) (PFunctor.M.dest tree)) :
-    dest (mk node) = node := by
-  rcases node with ⟨displayedShape, children⟩
+    dest (mk node) = node :=
   rfl
 
 @[simp]
@@ -198,7 +196,7 @@ theorem eq_of_dest_eq {left right : Display.M S tree}
 @[simp]
 theorem dest_inj {left right : Display.M S tree} :
     dest left = dest right ↔ left = right :=
-  ⟨eq_of_dest_eq, fun h => h ▸ rfl⟩
+  ⟨eq_of_dest_eq, congrArg dest⟩
 
 /-- Constructor/destructor equivalence for a displayed M-fiber. -/
 def destEquiv : Display.M S tree ≃
@@ -216,12 +214,8 @@ def stepEquiv (X : PFunctor.M P → Type uX) (tree : PFunctor.M P) :
     node.2 ⟨direction, displayedDirection⟩⟩
   invFun node := ⟨node.1, fun direction =>
     node.2 direction.1 direction.2⟩
-  left_inv node := by
-    rcases node with ⟨displayedShape, children⟩
-    congr
-  right_inv node := by
-    rcases node with ⟨displayedShape, children⟩
-    congr
+  left_inv _ := rfl
+  right_inv _ := rfl
 
 /-- The specialized displayed destructor is the curried view of the generic
 indexed-M destructor. -/
@@ -250,17 +244,9 @@ theorem dest_corec (X : PFunctor.M P → Type uX)
     dest (corec (S := S) X step tree state) =
       Display.Obj.map
         (fun nextTree nextState => corec (S := S) X step nextTree nextState)
-        (PFunctor.M.dest tree) (step tree state) := by
-  rcases hStep : step tree state with ⟨displayedShape, children⟩
-  rw [dest_eq_stepEquiv]
-  change stepEquiv (S := S) (Display.M S) tree
-      (IPFunctor.IM.dest
-        (IPFunctor.IM.corec
-          (fun tree state =>
-            (stepEquiv (S := S) X tree).symm (step tree state)) tree state)) = _
-  rw [IPFunctor.IM.dest_corec]
-  rw [hStep]
-  rfl
+        (PFunctor.M.dest tree) (step tree state) :=
+  congrArg (stepEquiv (Display.M S) tree) <|
+    IPFunctor.IM.dest_corec (fun tree state => (stepEquiv X tree).symm (step tree state)) tree state
 
 /-- Displayed corecursion is the unique fiberwise map commuting with the
 displayed destructors. -/
@@ -272,25 +258,16 @@ theorem corec_unique (X : PFunctor.M P → Type uX)
       dest (f tree state) =
         Display.Obj.map (fun nextTree nextState => f nextTree nextState)
           (PFunctor.M.dest tree) (step tree state)) :
-    f = fun tree state => corec (S := S) X step tree state := by
-  apply IPFunctor.IM.corec_unique
-  intro tree state
-  apply (stepEquiv (S := S) (Display.M S) tree).injective
-  rw [← dest_eq_stepEquiv, commute]
-  rcases hStep : step tree state with ⟨displayedShape, children⟩
-  rfl
+    f = fun tree state => corec (S := S) X step tree state :=
+  IPFunctor.IM.corec_unique _ f fun tree state =>
+    (stepEquiv (Display.M S) tree).injective (commute tree state)
 
 /-- Corecursing from the displayed destructor is the identity. -/
 @[simp]
 theorem corec_dest (displayedTree : Display.M S tree) :
     corec (S := S) (Display.M S) (fun _ next => dest next)
-      tree displayedTree = displayedTree := by
-  have h := corec_unique (S := S) (Display.M S)
-    (fun _ next => dest next) (fun _ next => next) (by
-      intro nextTree next
-      exact (Display.Obj.map_id (S := S)
-        (PFunctor.M.dest nextTree) next.dest).symm)
-  exact congrFun (congrFun h tree) displayedTree |>.symm
+      tree displayedTree = displayedTree :=
+  IPFunctor.IM.corec_dest displayedTree
 
 /-! ## Bisimulation -/
 
@@ -321,25 +298,13 @@ theorem bisim
     (hR : IsBisimulation (S := S) R)
     {tree : PFunctor.M P} {left right : Display.M S tree}
     (h : R tree left right) : left = right := by
-  apply IPFunctor.IM.bisim R
-  · intro current indexedLeft indexedRight hRelated
-    rcases hR current indexedLeft indexedRight hRelated with
-      ⟨displayedShape, leftChildren, rightChildren,
-        hLeftDest, hRightDest, hChildren⟩
-    refine
-      ⟨displayedShape,
-        (fun direction => leftChildren direction.1 direction.2),
-        (fun direction => rightChildren direction.1 direction.2),
-        ?_, ?_, ?_⟩
-    · apply (stepEquiv (S := S) (Display.M S) current).injective
-      rw [← dest_eq_stepEquiv, hLeftDest]
-      rfl
-    · apply (stepEquiv (S := S) (Display.M S) current).injective
-      rw [← dest_eq_stepEquiv, hRightDest]
-      rfl
-    · intro direction
-      exact hChildren direction.1 direction.2
-  · exact h
+  refine IPFunctor.IM.bisim R (fun current left right hRelated => ?_) h
+  obtain ⟨displayedShape, leftChildren, rightChildren, hLeft, hRight, hChildren⟩ :=
+    hR current left right hRelated
+  have stepInjective := (stepEquiv (S := S) (Display.M S) current).injective
+  exact ⟨displayedShape, fun direction => leftChildren direction.1 direction.2,
+    fun direction => rightChildren direction.1 direction.2, stepInjective hLeft,
+    stepInjective hRight, fun direction => hChildren direction.1 direction.2⟩
 
 /-- Two displayed corecursors are equal when a fiberwise relation on their
 seed states matches one-step displayed shapes and all corresponding children.
@@ -372,31 +337,16 @@ theorem corec_eq_corec (X : PFunctor.M P → Type uX) (Y : PFunctor.M P → Type
     ∃ x y, R current x y ∧
       left = corec (S := S) X stepX current x ∧
       right = corec (S := S) Y stepY current y
-  apply bisim relation
-  · intro current left right h
-    rcases h with ⟨currentX, currentY, hRelated, rfl, rfl⟩
-    rcases hStep current currentX currentY hRelated with
-      ⟨displayedShape, childrenX, childrenY,
-        hStepX, hStepY, hChildren⟩
-    refine
-      ⟨displayedShape,
-        (fun direction displayedDirection =>
-          corec (S := S) X stepX _
-            (childrenX direction displayedDirection)),
-        (fun direction displayedDirection =>
-          corec (S := S) Y stepY _
-            (childrenY direction displayedDirection)),
-        ?_, ?_, ?_⟩
-    · rw [dest_corec, hStepX]
-      rfl
-    · rw [dest_corec, hStepY]
-      rfl
-    · intro direction displayedDirection
-      exact
-        ⟨childrenX direction displayedDirection,
-          childrenY direction displayedDirection,
-          hChildren direction displayedDirection, rfl, rfl⟩
-  · exact ⟨x, y, hR, rfl, rfl⟩
+  refine bisim relation ?_ ⟨x, y, hR, rfl, rfl⟩
+  rintro current _ _ ⟨currentX, currentY, hRelated, rfl, rfl⟩
+  obtain ⟨displayedShape, childrenX, childrenY, hStepX, hStepY, hChildren⟩ :=
+    hStep current currentX currentY hRelated
+  exact ⟨displayedShape,
+    fun direction displayedDirection => corec X stepX _ (childrenX direction displayedDirection),
+    fun direction displayedDirection => corec Y stepY _ (childrenY direction displayedDirection),
+    (dest_corec X stepX current currentX).trans (congrArg _ hStepX),
+    (dest_corec Y stepY current currentY).trans (congrArg _ hStepY),
+    fun direction displayedDirection => ⟨_, _, hChildren direction displayedDirection, rfl, rfl⟩⟩
 
 end M
 end Display

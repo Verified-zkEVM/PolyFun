@@ -49,8 +49,7 @@ theorem foldTruncate_zero (ret : α → D) (alg : ContinuousAlgebra P D)
     (tree : Resumption P α) : foldTruncate ret alg 0 tree = match dest tree with
       | .inl value => ret value
       | .inr _ => ⊥ := by
-  unfold foldTruncate
-  rw [truncate_zero]
+  rw [foldTruncate, truncate_zero]
   cases dest tree <;> rfl
 
 /-- At depth `fuel + 1` a returned value gives its meaning, and a query applies the algebra to
@@ -60,8 +59,7 @@ theorem foldTruncate_succ (ret : α → D) (alg : ContinuousAlgebra P D)
     foldTruncate ret alg (fuel + 1) tree = match dest tree with
       | .inl value => ret value
       | .inr ⟨a, next⟩ => alg a (fun b => foldTruncate ret alg fuel (next b)) := by
-  unfold foldTruncate
-  rw [truncate_succ]
+  rw [foldTruncate, truncate_succ]
   cases dest tree <;> rfl
 
 /-- A finite fold never asserts more information than the unbounded meaning. -/
@@ -108,17 +106,12 @@ theorem foldTruncate_le_succ (ret : α → D) (alg : ContinuousAlgebra P D)
 /-- The increasing family of finite folds, simultaneously over all trees. -/
 @[expose] def truncationChain (ret : α → D) (alg : ContinuousAlgebra P D) :
     Chain (Resumption P α → D) :=
-  ⟨foldTruncate ret alg, monotone_nat_of_le_succ (fun n tree =>
-    foldTruncate_le_succ ret alg n tree)⟩
+  ⟨foldTruncate ret alg, monotone_nat_of_le_succ (foldTruncate_le_succ ret alg)⟩
 
 /-- Finite polynomial folds approximate the entire coinductive interpretation. -/
 theorem denote_eq_ωSup (ret : α → D) (alg : ContinuousAlgebra P D) :
-    denote ret alg = ωSup (truncationChain ret alg) := by
-  apply le_antisymm
-  · apply ωSup_le
-    intro n tree
-    exact le_trans (approximants_le_foldTruncate ret alg n tree)
-      (le_ωSup (truncationChain ret alg) n tree)
-  · exact ωSup_le _ _ (fun n tree => foldTruncate_le_denote ret alg n tree)
+    denote ret alg = ωSup (truncationChain ret alg) :=
+  le_antisymm (ωSup_le_ωSup_of_le fun n => ⟨n, approximants_le_foldTruncate ret alg n⟩)
+    (ωSup_le _ _ (foldTruncate_le_denote ret alg))
 
 end PFunctor.Resumption

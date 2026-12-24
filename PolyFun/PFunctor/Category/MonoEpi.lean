@@ -78,16 +78,13 @@ theorem mono_iff {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) :
     let g : Z ⟶ P :=
       Lens.fromPurePowerEquiv.symm (Obj.mk a fun e => ULift.up (∃ d, Lens.toFunB l a d = e))
     let h : Z ⟶ P := Lens.fromPurePowerEquiv.symm (Obj.mk a fun _ => ULift.up True)
-    have H : g ≫ l = h ≫ l := by
-      refine Lens.fromPurePowerEquiv.injective ?_
-      change Obj.mk _ _ = Obj.mk _ _
-      congr 1
-      funext d
-      exact congrArg ULift.up (propext ⟨fun _ => trivial, fun _ => ⟨d, rfl⟩⟩)
+    have H : g ≫ l = h ≫ l :=
+      Lens.fromPurePowerEquiv.injective <| congrArg (Obj.mk _) <| funext fun d =>
+        congrArg ULift.up (propext ⟨fun _ => trivial, fun _ => ⟨d, rfl⟩⟩)
     have hk := eq_of_heq (Obj.mk.inj (congrArg Lens.fromPurePowerEquiv
       (hl.right_cancellation g h H))).2
     have he : (∃ d, Lens.toFunB l a d = e) = True := congrArg ULift.down (congrFun hk e)
-    exact he ▸ trivial
+    exact of_eq_true he
 
 /-- The position map of an epimorphism is surjective. -/
 theorem surjective_toFunA_of_epi {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) [hl : Epi l] :
@@ -96,12 +93,11 @@ theorem surjective_toFunA_of_epi {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) [hl : Ep
   let Z : LensCat.{uA, uB} := .of (C (ULift.{uA} Prop))
   let g : Q ⟶ Z := Lens.toConstEquiv.symm fun b => ULift.up (∃ a, Lens.toFunA l a = b)
   let h : Q ⟶ Z := Lens.toConstEquiv.symm fun _ => ULift.up True
-  have H : l ≫ g = l ≫ h := by
-    refine Lens.toConstEquiv.injective (funext fun a => ?_)
-    exact congrArg ULift.up (propext ⟨fun _ => trivial, fun _ => ⟨a, rfl⟩⟩)
+  have H : l ≫ g = l ≫ h := Lens.toConstEquiv.injective <| funext fun a =>
+    congrArg ULift.up (propext ⟨fun _ => trivial, fun _ => ⟨a, rfl⟩⟩)
   have hb := congrFun (congrArg Lens.toConstEquiv (hl.left_cancellation g h H)) b
   have he : (∃ a, Lens.toFunA l a = b) = True := congrArg ULift.down hb
-  exact he ▸ trivial
+  exact of_eq_true he
 
 /-- The joint fibre maps of an epimorphism are injective. -/
 theorem injective_fiberJoint_of_epi {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) [hl : Epi l]
@@ -121,11 +117,8 @@ theorem injective_fiberJoint_of_epi {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) [hl :
     by_cases ha : Lens.toFunA l a = b
     · subst ha
       simp only [dite_true, cast_eq]
-      have := congrFun hdd ⟨a, rfl⟩
-      simp only [Lens.fiberJoint, cast_eq] at this
-      change Obj.mk _ (fun _ => Lens.toFunB l a d) = Obj.mk _ (fun _ => Lens.toFunB l a d')
-      rw [this]
-      rfl
+      have hd : Lens.toFunB l a d = Lens.toFunB l a d' := congrFun hdd ⟨a, rfl⟩
+      exact congrArg (fun e => Obj.mk _ fun _ => e) hd
     · simp only [ha, dite_false]
   have hpick := congrArg (fun g => Lens.equivPiObj g b) (hl.left_cancellation _ _ H)
   simp only [pick, Equiv.apply_symm_apply, dite_true, cast_eq] at hpick
@@ -140,9 +133,8 @@ theorem epi_iff {P Q : LensCat.{uA, uB}} (l : P ⟶ Q) :
 
 /-- A cartesian lens is a monomorphism exactly when its position map is injective. -/
 theorem mono_iff_injective_of_isCartesian {P Q : LensCat.{uA, uB}} (l : P ⟶ Q)
-    (hl : Lens.IsCartesian l) : Mono l ↔ Function.Injective (Lens.toFunA l) := by
-  rw [mono_iff]
-  exact ⟨And.left, fun h => ⟨h, fun a => (hl.bijective a).2⟩⟩
+    (hl : Lens.IsCartesian l) : Mono l ↔ Function.Injective (Lens.toFunA l) :=
+  (mono_iff l).trans (and_iff_left fun a => (hl.bijective a).2)
 
 /-- `LensCat` is balanced: a lens that is both a monomorphism and an epimorphism is an
 isomorphism. -/

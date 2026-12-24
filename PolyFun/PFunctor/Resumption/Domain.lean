@@ -63,8 +63,7 @@ abbrev ContinuousAlgebra (P : PFunctor.{uA, uB}) (D : Type uD)
   .ofFun (fun meaning tree => match dest tree with
     | .inl value => ret value
     | .inr ⟨operation, next⟩ => alg operation (fun answer => meaning (next answer))) (by
-      apply ωScottContinuous.of_apply₂
-      intro tree
+      refine ωScottContinuous.of_apply₂ fun tree => ?_
       cases dest tree with
       | inl value => exact ωScottContinuous.const
       | inr node =>
@@ -83,14 +82,14 @@ theorem denote_eq (ret : α → D) (alg : ContinuousAlgebra P D) (tree : Resumpt
   (congrFun (domainStep ret alg).map_fix tree).symm
 
 @[simp] theorem denote_pure (ret : α → D) (alg : ContinuousAlgebra P D) (value : α) :
-    denote ret alg (pure value) = ret value := by
-  rw [denote_eq, dest_pure]
+    denote ret alg (pure value) = ret value :=
+  denote_eq ret alg (pure value)
 
 @[simp] theorem denote_query (ret : α → D) (alg : ContinuousAlgebra P D) (operation : P.A)
     (next : P.B operation → Resumption P α) :
     denote ret alg (query operation next) =
-      alg operation (fun answer => denote ret alg (next answer)) := by
-  rw [denote_eq, dest_query]
+      alg operation (fun answer => denote ret alg (next answer)) :=
+  denote_eq ret alg (query operation next)
 
 /-- Any upper solution of the equations bounds the interpretation. -/
 theorem denote_le (ret : α → D) (alg : ContinuousAlgebra P D) (meaning : Resumption P α → D)
@@ -108,18 +107,15 @@ theorem denote_toResumption (ret : α → D) (alg : ContinuousAlgebra P D)
     denote ret alg (FreeM.toResumption program) =
       FreeM.foldFreeM ret (fun a => alg a) program := by
   induction program with
-  | pure value => simp
+  | pure value => exact denote_pure ret alg value
   | lift_bind operation next ih =>
-      change denote ret alg (FreeM.toResumption (.liftBind operation next)) =
-        FreeM.foldFreeM ret (fun a => alg a) (.liftBind operation next)
-      rw [FreeM.toResumption_liftBind, denote_query, FreeM.foldFreeM_liftBind]
-      exact congrArg (alg operation) (funext ih)
+      exact (denote_query ret alg operation _).trans (congrArg (alg operation) (funext ih))
 
 /-- A lens transports a continuous algebra by reindexing its answer family. -/
 @[expose] def ContinuousAlgebra.comap {Q : PFunctor} (alg : ContinuousAlgebra Q D)
     (lens : Lens P Q) : ContinuousAlgebra P D := fun a =>
-  .ofFun (fun k => alg (lens.toFunA a) (fun b => k (lens.toFunB a b))) (by
-    exact (alg (lens.toFunA a)).ωScottContinuous.comp
+  .ofFun (fun k => alg (lens.toFunA a) (fun b => k (lens.toFunB a b)))
+    ((alg (lens.toFunA a)).ωScottContinuous.comp
       (ωScottContinuous.of_apply₂ fun b => ωScottContinuous.apply (lens.toFunB a b)))
 
 /-- Interpretations are invariant under transporting an operation signature

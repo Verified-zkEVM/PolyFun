@@ -81,13 +81,9 @@ def scalarCompDistrib {A : Type uA} {p : PFunctor.{uA₁, uB₁}} {q : PFunctor.
   equivA :=
     { toFun := fun x => (x.1.1, ⟨x.1.2, fun pb => x.2 (Sum.inr pb)⟩)
       invFun := fun y => ⟨(y.1, y.2.1), Sum.elim PEmpty.elim y.2.2⟩
-      left_inv := by
-        rintro ⟨⟨a, pa⟩, f⟩
-        refine Sigma.ext rfl (heq_of_eq ?_)
-        funext x
-        cases x with
-        | inl e => exact e.elim
-        | inr pb => rfl
+      left_inv := fun x => congrArg (Sigma.mk x.1) <| funext fun
+        | .inl e => e.elim
+        | .inr _ => rfl
       right_inv := fun _ => rfl }
   equivB := fun x =>
     -- Instance search does not reduce `(C A).B _` to `PEmpty`, so the

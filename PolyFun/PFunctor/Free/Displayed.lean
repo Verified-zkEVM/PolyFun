@@ -226,12 +226,8 @@ namespace Hom
 
 @[ext]
 theorem ext (f g : Hom D E)
-    (h : ∀ s d, f s d = g s d) : f = g := by
-  cases f
-  cases g
-  congr
-  funext s d
-  exact h s d
+    (h : ∀ s d, f s d = g s d) : f = g :=
+  congrArg Hom.mk (funext fun s => funext (h s))
 
 /-- Identity morphism of a displayed family. -/
 protected def id : Hom D D where
@@ -362,12 +358,8 @@ namespace Hom
 
 @[ext]
 theorem ext {η : Displayed.Hom D E} (f g : Displayed.Over.Hom η R S)
-    (h : ∀ s d r, f s d r = g s d r) : f = g := by
-  cases f
-  cases g
-  congr
-  funext s d r
-  exact h s d r
+    (h : ∀ s d r, f s d r = g s d r) : f = g :=
+  congrArg Hom.mk (funext fun s => funext fun d => funext (h s d))
 
 /-- Identity morphism of a displayed-over family. -/
 protected def id

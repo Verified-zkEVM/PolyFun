@@ -131,10 +131,8 @@ theorem cursorSum_leafCharge [AddZeroClass l] (Φ : OpSpec P l) (post : α → l
     (x : FreeM P α) → cursorSum Φ x (fun cursor => leafCharge post cursor.residual) =
       wpFold Φ x post
   | .pure _ => rfl
-  | .liftBind a next => by
-    rw [cursorSum_liftBind, wpFold_liftBind]
-    exact (zero_add _).trans
-      (congrArg (Φ a) (funext fun b => cursorSum_leafCharge Φ post (next b)))
+  | .liftBind a next =>
+    (zero_add _).trans (congrArg (Φ a) (funext fun b => cursorSum_leafCharge Φ post (next b)))
 
 /-! ## One step ahead -/
 
@@ -152,15 +150,13 @@ theorem Cursor.Spine.residual_snoc {program : FreeM P α} {a : P.A} {next : P.B 
 @[simp]
 theorem Cursor.Spine.length_snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
     (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) :
-    (spine.snoc b).length = spine.length + 1 := by
-  rw [Cursor.Spine.snoc, Cursor.length, Cursor.Spine.length_comp]
-  rfl
+    (spine.snoc b).length = spine.length + 1 :=
+  spine.length_comp (.down b (.root (next b)))
 
 theorem Cursor.Spine.trace_snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
     (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) :
-    (spine.snoc b).trace = spine.trace * FreeMonoid.of (α := P.Idx) ⟨a, b⟩ := by
-  rw [Cursor.Spine.snoc, Cursor.trace, Cursor.Spine.trace_comp]
-  simp [Cursor.Spine.trace]
+    (spine.snoc b).trace = spine.trace * FreeMonoid.of (α := P.Idx) ⟨a, b⟩ :=
+  spine.trace_comp (.down b (.root (next b)))
 
 /-- The charge that a cursor expects one step ahead: at a request, the reading by `Φ` of the
 charges at the cursors below each answer, and zero at a leaf. -/
@@ -189,10 +185,8 @@ theorem cursorSum_eq_add_cursorSum_ahead [AddCommMonoid l] {Φ : OpSpec P l} (h�
     cursorSum Φ x c = c (Cursor.root x) + cursorSum Φ x (Cursor.ahead Φ c)
   | .pure _, _ => (add_zero _).symm
   | .liftBind a next, c => by
-    rw [cursorSum_liftBind, cursorSum_liftBind]
-    have ih := fun b =>
-      cursorSum_eq_add_cursorSum_ahead hΦ (next b) fun cursor => c (Cursor.down b cursor)
-    rw [funext ih, hΦ a]
+    rw [cursorSum_liftBind, cursorSum_liftBind,
+      funext fun b => cursorSum_eq_add_cursorSum_ahead hΦ (next b) _, hΦ a]
     simp only [Cursor.ahead_down]
     rfl
 
@@ -227,11 +221,9 @@ theorem wpFold_takeUntil_le_add_cursorSum_ahead [AddCommMonoid l] [PartialOrder 
   | .liftBind a next, stop, c => by
     cases h : stop (Cursor.root (FreeM.liftBind a next))
     · rw [takeUntil_liftBind_of_not_stop h, wpFold_liftBind, cursorSum_liftBind, h]
-      refine le_trans ?_ le_add_self
-      refine (hmono a fun b => ?_).trans (hsub a _ _)
+      refine ((hmono a fun b => ?_).trans (hsub a _ _)).trans le_add_self
       rw [wpFold_map']
-      refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub (next b) _ _).trans
-        (le_of_eq ?_)
+      refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub (next b) _ _).trans_eq ?_
       simp only [Cursor.ahead_down]
       rfl
     · rw [takeUntil_liftBind_of_stop h]
@@ -275,17 +267,14 @@ theorem Path.stop_cut_of_stop_ofPath :
     · rw [Path.cut_of_not_stop hroot]
       exact Path.stop_cut_of_stop_ofPath (next answer) (fun c => stop (Cursor.down answer c))
         path h
-    · rw [Path.cut_of_stop hroot]
-      exact hroot
+    · rwa [Path.cut_of_stop hroot]
 
 /-- The trace of the cursor at the end of a path is the trace of the path. -/
 theorem Cursor.trace_ofPath :
     (x : FreeM P α) → (path : Path x) → (Cursor.ofPath x path).trace = Path.trace x path
   | .pure _, _ => rfl
-  | .liftBind a next, ⟨answer, tail⟩ => by
-    change (Cursor.down answer (Cursor.ofPath (next answer) tail)).trace = _
-    rw [Cursor.trace_down, Cursor.trace_ofPath (next answer) tail]
-    rfl
+  | .liftBind a next, ⟨answer, tail⟩ =>
+    congrArg (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * ·) (Cursor.trace_ofPath (next answer) tail)
 
 /-- **A rule that holds at the end of a run.** For a monotone subadditive specification that reads
 each constant as at most itself, the charge `v` at the end of a run where the rule holds is at
@@ -311,7 +300,7 @@ theorem wpFold_withPath_le_cursorSum_ahead [AddCommMonoid l] [PartialOrder l]
     _ ≤ wpFold Φ (takeUntil x stop) fun cursor => if stop cursor then v else 0 :=
         wpFold_mono hmono _ fun cursor => wpFold_const_le hmono (fun a => hconst a _) _
     _ ≤ _ := by
-        refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub x stop _).trans (le_of_eq ?_)
+        refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub x stop _).trans_eq ?_
         rw [hroot]
         exact zero_add _
 
@@ -345,23 +334,7 @@ theorem wpFold_add_cursorSum_stepThen [AddCommMonoid l] {Φ₀ : OpSpec P l} (h�
     have ih := fun b => wpFold_add_cursorSum_stepThen hΦ₀ Φ₁ post (next b)
     simp only [cursorSum_liftBind, wpFold_liftBind, Cursor.residual_root, Cursor.residual_down,
       stepThen_liftBind]
-    calc Φ₁ a (fun b => wpFold Φ₁ (next b) post) +
-          (Φ₀ a (fun b => wpFold Φ₁ (next b) post) +
-            Φ₀ a fun b => cursorSum Φ₀ (next b) fun cursor =>
-              stepThen Φ₀ Φ₁ post cursor.residual)
-        = Φ₁ a (fun b => wpFold Φ₁ (next b) post) +
-            Φ₀ a (fun b => wpFold Φ₁ (next b) post +
-              cursorSum Φ₀ (next b) fun cursor => stepThen Φ₀ Φ₁ post cursor.residual) := by
-          rw [hΦ₀ a]
-      _ = Φ₁ a (fun b => wpFold Φ₁ (next b) post) +
-            Φ₀ a (fun b => wpFold Φ₀ (next b) post +
-              cursorSum Φ₀ (next b) fun cursor => stepThen Φ₁ Φ₁ post cursor.residual) := by
-          rw [funext ih]
-      _ = Φ₀ a (fun b => wpFold Φ₀ (next b) post) +
-          (Φ₁ a (fun b => wpFold Φ₁ (next b) post) +
-            Φ₀ a fun b => cursorSum Φ₀ (next b) fun cursor =>
-              stepThen Φ₁ Φ₁ post cursor.residual) := by
-          rw [hΦ₀ a, add_left_comm]
+    rw [← hΦ₀ a, funext ih, hΦ₀ a, add_left_comm]
 
 /-- If the two readings of the request at each cursor differ by at most `ε cursor`, the values of
 the program differ by at most the sum of `ε` over cursors, read by the first specification. -/
@@ -378,17 +351,8 @@ theorem wpFold_le_wpFold_add_cursorSum [AddCommMonoid l] [PartialOrder l] [IsOrd
         wpFold Φ₀ (next b) post + cursorSum Φ₀ (next b) fun cursor => ε (Cursor.down b cursor) :=
       fun b => wpFold_le_wpFold_add_cursorSum hmono hadd Φ₁ post (next b) _
         fun cursor => h (Cursor.down b cursor)
-    rw [cursorSum_liftBind, wpFold_liftBind, wpFold_liftBind]
-    calc Φ₁ a (fun b => wpFold Φ₁ (next b) post)
-        ≤ Φ₀ a (fun b => wpFold Φ₁ (next b) post) + ε (Cursor.root _) :=
-          h (Cursor.root _)
-      _ ≤ Φ₀ a (fun b => wpFold Φ₀ (next b) post +
-            cursorSum Φ₀ (next b) fun cursor => ε (Cursor.down b cursor)) +
-            ε (Cursor.root _) :=
-          add_le_add_left (hmono a ih) _
-      _ = Φ₀ a (fun b => wpFold Φ₀ (next b) post) + (ε (Cursor.root _) +
-            Φ₀ a fun b => cursorSum Φ₀ (next b) fun cursor => ε (Cursor.down b cursor)) := by
-          rw [hadd a, add_assoc, add_comm (ε _)]
+    rw [cursorSum_liftBind, wpFold_liftBind, wpFold_liftBind, add_left_comm, ← hadd a, add_comm]
+    exact (h (Cursor.root _)).trans (add_le_add_left (hmono a ih) _)
 
 /-! ## A run read by two stateful specifications, up to a stopping rule
 
@@ -417,15 +381,15 @@ cursor and state where it first holds. -/
 theorem cursorSumUntil_of_stop [Add l] (Φ : OpSpec P (S → l)) :
     (x : FreeM P α) → {stop : Cursor x → S → Bool} → (c v : Cursor x → S → l) → {s : S} →
     stop (Cursor.root x) s = true → cursorSumUntil Φ x stop c v s = v (Cursor.root x) s
-  | .pure _, _, _, _, _, h => by rw [cursorSumUntil, ite_eq_left h]
-  | .liftBind _ _, _, _, _, _, h => by rw [cursorSumUntil, ite_eq_left h]
+  | .pure _, _, _, _, _, h => ite_eq_left h
+  | .liftBind _ _, _, _, _, _, h => ite_eq_left h
 
 theorem cursorSumUntil_pure_of_not_stop [Add l] (Φ : OpSpec P (S → l)) {r : α}
     {stop : Cursor (FreeM.pure r : FreeM P α) → S → Bool}
     (c v : Cursor (FreeM.pure r : FreeM P α) → S → l) {s : S}
     (h : stop (Cursor.root (FreeM.pure r)) s = false) :
-    cursorSumUntil Φ (FreeM.pure r) stop c v s = c (Cursor.root (FreeM.pure r)) s := by
-  rw [cursorSumUntil, ite_eq_right (by rw [h]; exact Bool.false_ne_true)]
+    cursorSumUntil Φ (FreeM.pure r) stop c v s = c (Cursor.root (FreeM.pure r)) s :=
+  ite_eq_right (Bool.ne_true_of_eq_false h)
 
 theorem cursorSumUntil_liftBind_of_not_stop [Add l] (Φ : OpSpec P (S → l)) {a : P.A}
     {next : P.B a → FreeM P α} {stop : Cursor (FreeM.liftBind a next) → S → Bool}
@@ -434,8 +398,8 @@ theorem cursorSumUntil_liftBind_of_not_stop [Add l] (Φ : OpSpec P (S → l)) {a
     cursorSumUntil Φ (FreeM.liftBind a next) stop c v s =
       c (Cursor.root (FreeM.liftBind a next)) s +
         Φ a (fun b => cursorSumUntil Φ (next b) (fun k => stop (Cursor.down b k))
-          (fun k => c (Cursor.down b k)) fun k => v (Cursor.down b k)) s := by
-  rw [cursorSumUntil, ite_eq_right (by rw [h]; exact Bool.false_ne_true)]
+          (fun k => c (Cursor.down b k)) fun k => v (Cursor.down b k)) s :=
+  ite_eq_right (Bool.ne_true_of_eq_false h)
 
 /-- With a rule that never holds, the sum runs over every cursor. -/
 theorem cursorSumUntil_false [Add l] (Φ : OpSpec P (S → l)) :
@@ -462,8 +426,8 @@ theorem cursorSumUntil_eq_zero [AddMonoid l] {Φ : OpSpec P (S → l)}
     cases h : stop (Cursor.root (FreeM.liftBind a next)) s
     · have hnext : (fun b => cursorSumUntil Φ (next b) (fun k => stop (Cursor.down b k))
           (fun k => c (Cursor.down b k)) fun k => v (Cursor.down b k)) = fun _ _ => 0 :=
-        funext fun b => funext fun s' => cursorSumUntil_eq_zero hzero (next b) _ _ _
-          (fun k => hc (Cursor.down b k)) (fun k => hv (Cursor.down b k)) s'
+        funext fun b => funext <| cursorSumUntil_eq_zero hzero (next b) _ _ _
+          (fun k => hc (Cursor.down b k)) fun k => hv (Cursor.down b k)
       rw [cursorSumUntil_liftBind_of_not_stop Φ c v h, hc, zero_add, hnext, hzero]
     · rw [cursorSumUntil_of_stop Φ _ c v h, hv]
 
@@ -479,13 +443,10 @@ theorem cursorSumUntil_eq_add [AddCommMonoid l] {Φ : OpSpec P (S → l)} (hadd 
     · simp only [cursorSumUntil_of_stop Φ _ _ _ h, zero_add]
   | .liftBind a next, stop, c, v, s => by
     cases h : stop (Cursor.root (FreeM.liftBind a next)) s
-    · have ih := fun b => funext
-        (cursorSumUntil_eq_add hadd (next b) (fun k => stop (Cursor.down b k))
-          (fun k => c (Cursor.down b k)) fun k => v (Cursor.down b k))
-      simp only [cursorSumUntil_liftBind_of_not_stop Φ _ _ h]
-      rw [funext ih]
-      change _ + Φ a (fun b => _ + _) s = _
-      rw [hadd a, Pi.add_apply, zero_add, add_assoc]
+    · simp only [cursorSumUntil_liftBind_of_not_stop Φ _ _ h]
+      rw [zero_add, add_assoc, ← Pi.add_apply (Φ a _), ← hadd a]
+      exact congrArg (fun k => c (Cursor.root _) s + Φ a k s)
+        (funext fun b => funext (cursorSumUntil_eq_add hadd (next b) _ _ _))
     · simp only [cursorSumUntil_of_stop Φ _ _ _ h, zero_add]
 
 /-- **Two specifications, up to a stopping rule.** At each request reached before `stop` holds,
@@ -516,26 +477,14 @@ theorem wpFold_le_wpFold_add_cursorSumUntil [AddCommMonoid l] [PartialOrder l]
               (fun k => ε (Cursor.down b k)) (fun k => v (Cursor.down b k)) s' := by
         intro b s'
         cases hb : stop (Cursor.down b (Cursor.root (next b))) s'
-        · simp only [Bool.false_eq_true, ↓reduceIte]
-          exact wpFold_le_wpFold_add_cursorSumUntil hmono hadd Φ₁ post (next b) _ _ _
+        · exact wpFold_le_wpFold_add_cursorSumUntil hmono hadd Φ₁ post (next b) _ _ _
             (fun a' next' spine => hstep a' next' (Cursor.Spine.down b spine)) s'
-            fun hb' => absurd (hb.symm.trans hb') Bool.false_ne_true
+            fun hb' => absurd hb' (Bool.ne_true_of_eq_false hb)
         · rw [cursorSumUntil_of_stop Φ₀ (next b) _ _ hb]
-          simp only [↓reduceIte]
           exact le_add_self
-      rw [cursorSumUntil_liftBind_of_not_stop Φ₀ ε v h, wpFold_liftBind, wpFold_liftBind]
-      calc Φ₁ a (fun b => wpFold Φ₁ (next b) post) s
-          ≤ Φ₀ a (fun b s' => if stop (Cursor.down b (Cursor.root (next b))) s' then
-              v (Cursor.down b (Cursor.root (next b))) s' else wpFold Φ₁ (next b) post s') s +
-              ε (Cursor.root _) s :=
-            hstep a next (Cursor.Spine.root _) s h
-        _ ≤ Φ₀ a (fun b => wpFold Φ₀ (next b) post +
-              cursorSumUntil Φ₀ (next b) (fun k => stop (Cursor.down b k))
-                (fun k => ε (Cursor.down b k)) fun k => v (Cursor.down b k)) s +
-              ε (Cursor.root _) s :=
-            add_le_add_left (hmono a (fun b s' => ih b s') s) _
-        _ = _ := by
-            rw [hadd a, Pi.add_apply, add_assoc, add_comm (Φ₀ a _ s) (ε _ s)]
+      rw [cursorSumUntil_liftBind_of_not_stop Φ₀ ε v h, wpFold_liftBind, wpFold_liftBind,
+        add_left_comm, ← Pi.add_apply (Φ₀ a _), ← hadd a, add_comm]
+      exact (hstep a next (Cursor.Spine.root _) s h).trans (add_le_add_left (hmono a ih s) _)
     · rw [cursorSumUntil_of_stop Φ₀ _ ε v h]
       exact (hroot h).trans le_add_self
 
@@ -554,8 +503,8 @@ theorem wpFold_le_wpFold_add_cursorSumUntil_of_stepThen_le [AddCommMonoid l] [Pa
     (fun a next spine s hs => (hstep ⟨_, spine⟩ s hs).trans
       (add_le_add_left (hmono a (fun b s' => by
         cases hb : stop (spine.snoc b) s'
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact le_rfl
-        · simp only [↓reduceIte]; exact hstop (spine.snoc b) s' hb) s) _))
+        · exact le_rfl
+        · exact hstop (spine.snoc b) s' hb) s) _))
     s (hstop _ s)
 
 /-- If every state where `bad` holds reads at least `c` from continuations that are at least `c`
@@ -573,8 +522,8 @@ theorem cursorSumUntil_const_le_wpFold [AddCommMonoid l] [PartialOrder l]
       c ≤ wpFold Φ x (fun _ s => if bad s then c else 0) s := by
     intro x
     induction x using FreeM.rec with
-    | pure r => intro s hs; exact (ite_eq_left hs).ge
-    | liftBind a next ih => intro s hs; exact habs a _ s hs fun b s' hs' => ih b s' hs'
+    | pure r => exact fun s hs => (ite_eq_left hs).ge
+    | liftBind a next ih => exact fun s hs => habs a _ s hs ih
   intro x
   induction x using FreeM.rec with
   | pure r =>
@@ -586,7 +535,7 @@ theorem cursorSumUntil_const_le_wpFold [AddCommMonoid l] [PartialOrder l]
     intro s
     cases h : bad s
     · rw [cursorSumUntil_liftBind_of_not_stop Φ _ _ h, zero_add]
-      exact hmono a (fun b => ih b) s
+      exact hmono a ih s
     · rw [cursorSumUntil_of_stop Φ _ _ _ h]; exact hbad _ s h
 
 /-- **Charges before a stopping rule, bounded by a potential.** Let `V budget` be a function of

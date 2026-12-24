@@ -36,14 +36,10 @@ theorem length_le_of_isTotalRollBound (program : FreeM P α) {bound : Nat}
     (hbound : program.IsTotalRollBound bound) (path : Path program) :
     length program path ≤ bound := by
   induction program generalizing bound with
-  | pure result =>
-      exact Nat.zero_le bound
+  | pure result => exact Nat.zero_le bound
   | lift_bind position next ih =>
       rcases path with ⟨answer, tail⟩
-      rw [isTotalRollBound_lift_bind_iff] at hbound
-      change length (next answer) tail + 1 ≤ bound
-      have htail : length (next answer) tail ≤ bound - 1 :=
-        ih answer (hbound.2 answer) tail
-      omega
+      obtain ⟨hpos, hnext⟩ := (isTotalRollBound_lift_bind_iff ..).mp hbound
+      exact Nat.add_le_of_le_sub hpos (ih answer (hnext answer) tail)
 
 end PFunctor.FreeM.Path

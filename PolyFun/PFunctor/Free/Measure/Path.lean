@@ -168,9 +168,7 @@ theorem queryCountMeasure_eq_dirac_of_length_eq (program : FreeM P α) (count : 
     (hlength : ∀ path : Path program, Path.length program path = count) :
     queryCountMeasure program = Measure.dirac count := by
   let _ : MeasurableSpace (Path program) := ⊤
-  rw [← map_length_pathMeasure]
-  have hfun : Path.length program = fun _ ↦ count := funext hlength
-  rw [hfun, Measure.map_const]
+  rw [← map_length_pathMeasure, funext hlength, Measure.map_const]
   simp
 
 /-- A pointwise constant typed-path length has that exact expectation. -/
@@ -192,7 +190,7 @@ theorem expectedQueryCount_le_of_isTotalRollBound (program : FreeM P α) {bound 
   let _ : MeasurableSpace (Path program) := ⊤
   rw [expectedQueryCount, ← map_length_pathMeasure,
     MeasureTheory.lintegral_map Measurable.of_discrete Measurable.of_discrete]
-  refine (lintegral_mono (g := fun _ => (bound : ℝ≥0∞)) fun path => ?_).trans_eq (by simp)
-  exact Nat.cast_le.2 (Path.length_le_of_isTotalRollBound program hbound path)
+  exact (lintegral_mono fun path =>
+    Nat.cast_le.2 (Path.length_le_of_isTotalRollBound program hbound path)).trans_eq (by simp)
 
 end PFunctor.FreeM

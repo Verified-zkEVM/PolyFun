@@ -73,19 +73,10 @@ theorem isChargeBound_query_iff [CanonicallyOrderedAdd ω] (a : p.A)
     (next : p.B a → Resumption p β) :
     (query a next).IsChargeBound c B s ↔
       s + c a ≤ B ∧ ∀ b, (next b).IsChargeBound c B (s + c a) := by
-  constructor
-  · intro h
-    have h₁ := h 1
-    rw [truncate_query_succ] at h₁
-    exact ⟨h₁.1, fun b k => by
-      have := h (k + 1)
-      rw [truncate_query_succ] at this
-      exact this.2 b⟩
-  · rintro ⟨ha, hn⟩ (_ | k)
-    · rw [truncate_query_zero]
-      exact le_self_add.trans ha
-    · rw [truncate_query_succ]
-      exact ⟨ha, fun b => hn b k⟩
+  refine ⟨fun h => ⟨(h 1).1, fun b k => (h (k + 1)).2 b⟩, ?_⟩
+  rintro ⟨ha, hn⟩ (_ | k)
+  · exact le_self_add.trans ha
+  · exact ⟨ha, fun b => hn b k⟩
 
 /-- On the embedding of a free program, the safety reading is the `FreeM` charge bound. -/
 theorem isChargeBound_toResumption_iff [CanonicallyOrderedAdd ω] (x : FreeM p β) :
@@ -93,8 +84,7 @@ theorem isChargeBound_toResumption_iff [CanonicallyOrderedAdd ω] (x : FreeM p �
   induction x using FreeM.rec generalizing s with
   | pure a => exact isChargeBound_pure_iff a
   | liftBind a r ih =>
-    rw [FreeM.toResumption_liftBind, isChargeBound_query_iff, FreeM.isChargeBound_liftBind_iff]
-    exact and_congr_right fun _ => forall_congr' fun b => ih b
+    exact (isChargeBound_query_iff a _).trans (and_congr_right fun _ => forall_congr' fun b => ih b)
 
 /-- A resumption within budget has not overspent before its first call. -/
 theorem IsChargeBound.spent_le {r : Resumption p β} (h : r.IsChargeBound c B s) : s ≤ B := by

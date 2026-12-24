@@ -216,10 +216,8 @@ theorem decode_runObjects_encode {α : Type v} {β : Type w} (pattern : FreeM P 
   induction pattern generalizing matter with
   | pure value => rfl
   | lift_bind operation next ih =>
-      change FreeM.liftBind _ _ = FreeM.liftBind _ _
-      congr 1
-      funext direction
-      exact ih direction.1 (CofreeP.childObj matter direction.2)
+      exact congrArg (FreeM.liftBind _) (funext fun direction =>
+        ih direction.1 (CofreeP.childObj matter direction.2))
 
 /-! ## Naturality -/
 
@@ -237,123 +235,24 @@ theorem runObj_natural {P' : PFunctor.{pA', pB'}} {Q' : PFunctor.{qA', qB'}}
           ((CofreeP.map g).toFunA matter)) =
       Lens.mapObj (FreeP.map (f ⊗ₗ g)) (runObj pattern matter) := by
   induction pattern generalizing matter with
-  | pure value =>
-      cases value
-      change
-        (⟨FreeM.pure PUnit.unit,
-          fun _ =>
-            ⟨PUnit.unit,
-              M.Vertex.pullMapLens g matter
-                (.root (M.mapLens g matter))⟩⟩ :
-          (FreeP (P' ⊗ Q')).Obj
-            (FreeM.Path (FreeM.pure PUnit.unit : FreeM P PUnit) ×
-              M.Vertex matter)) =
-        (⟨FreeM.pure PUnit.unit,
-          fun _ => ⟨PUnit.unit, .root matter⟩⟩ :
-          (FreeP (P' ⊗ Q')).Obj
-            (FreeM.Path (FreeM.pure PUnit.unit : FreeM P PUnit) ×
-              M.Vertex matter))
-      rw [M.Vertex.pullMapLens_root]
+  | pure value => rfl
   | liftBind a rest ih =>
-      have hhead := M.head_mapLens g matter
-      cases hhead
-      simp only [FreeP.map_toFunA, FreeP.mapShape, CofreeP.map_toFunA,
-        FreeM.mapLens, FreeM.map, runObj, FreeP.relabel_node,
-        FreeP.mapObj_node]
-      congr 1
-      funext direction
-      rcases direction with ⟨pDirection, qDirection⟩
-      let sourceQ := M.pullDirection g matter qDirection
-      have hSourceQ :
-          sourceQ = g.toFunB (M.head matter) qDirection := by
-        dsimp only [sourceQ, M.pullDirection]
-        apply congrArg (g.toFunB (M.head matter))
-        exact eq_of_heq (cast_heq _ qDirection)
-      have hchild := M.children_mapLens g matter qDirection
-      simp only [Lens.tensorMap, Prod.map]
-      let sourceChild := M.children matter sourceQ
-      let mappedPattern := (FreeP.map f).toFunA
-        (rest (f.toFunB a pDirection))
-      let runMatterObj (x : (CofreeP Q').Obj (M.Vertex sourceChild)) :=
-        FreeP.relabel
-          (fun pulled =>
-            (⟨(FreeP.map f).toFunB
-                (rest (f.toFunB a pDirection)) pulled.1,
-              pulled.2⟩ :
-              FreeM.Path (rest (f.toFunB a pDirection)) ×
-                M.Vertex sourceChild))
-          (runLabeled mappedPattern x)
-      have hMatter := congrArg runMatterObj
-        (CofreeP.map_childObj g matter qDirection)
-      have hMatterNormalized :
-          runMatterObj
-              (.mk (M.children (M.mapLens g matter) qDirection)
-                (fun vertex => M.Vertex.pullMapLens g sourceChild
-                  (M.Vertex.castEquiv hchild vertex))) =
-            FreeP.relabel
-              (fun pulled =>
-                (⟨(FreeP.map f).toFunB
-                    (rest (f.toFunB a pDirection)) pulled.1,
-                  (CofreeP.map g).toFunB sourceChild pulled.2⟩ :
-                  FreeM.Path (rest (f.toFunB a pDirection)) ×
-                    M.Vertex sourceChild))
-              (runObj mappedPattern
-                ((CofreeP.map g).toFunA sourceChild)) := by
-        simpa only [runMatterObj, runLabeled, FreeP.relabel_relabel,
-          Function.comp_def, CofreeP.map_toFunA,
-          CofreeP.map_toFunB, Obj.fst_mk, Obj.snd_mk] using hMatter
-      have hCore := hMatterNormalized.trans
-        (ih (f.toFunB a pDirection) sourceChild)
-      have h := congrArg
-        (FreeP.relabel (fun pulled :
-            FreeM.Path (rest (f.toFunB a pDirection)) ×
-              M.Vertex sourceChild =>
-          (⟨FreeM.Path.cons a rest (f.toFunB a pDirection) pulled.1,
-              M.Vertex.child sourceQ pulled.2⟩ :
-            FreeM.Path (FreeM.liftBind a rest) × M.Vertex matter)))
-        hCore
-      let rhsAt (q : Q.B (M.head matter)) :=
-        FreeP.relabel
-          (fun pulled :
-              FreeM.Path (rest (f.toFunB a pDirection)) ×
-                M.Vertex (M.children matter q) =>
-            (⟨FreeM.Path.cons a rest (f.toFunB a pDirection) pulled.1,
-                M.Vertex.child q pulled.2⟩ :
-              FreeM.Path (FreeM.liftBind a rest) × M.Vertex matter))
-          (Lens.mapObj (FreeP.map (f ⊗ₗ g))
-            (runObj (rest (f.toFunB a pDirection))
-              (M.children matter q)))
-      have hRhs : rhsAt sourceQ =
-          rhsAt (g.toFunB (M.head matter) qDirection) :=
-        congrArg rhsAt hSourceQ
-      have hFinal := h.trans hRhs
-      simpa only [FreeP.relabel_relabel, FreeP.mapObj_relabel,
-        Function.comp_def, FreeP.map_toFunB_cons,
-        CofreeP.map_toFunB, M.Vertex.pullMapLens_child,
-        FreeP.map_toFunA, FreeP.mapShape, CofreeP.map_toFunA,
-        FreeM.mapLens_liftBind, FreeM.Path.pullMap_liftBind,
-        FreeM.Path.pullMapLens_liftBind, sourceQ, sourceChild,
-        mappedPattern, runMatterObj, runLabeled, rhsAt, hchild,
-        Lens.tensorMap, Prod.map, Obj.fst_mk, Obj.snd_mk] using hFinal
+      -- `M.mapLens` and `M.Vertex.pullMapLens` compute, so both sides are nodes by definition.
+      exact congrArg (FreeP.node (P := P' ⊗ Q') (f.toFunA a, g.toFunA (M.head matter)))
+        (funext fun direction =>
+          let pDirection := f.toFunB a direction.1
+          let qDirection := g.toFunB (M.head matter) direction.2
+          congrArg (FreeP.relabel fun pulled =>
+              (FreeM.Path.cons a rest pDirection pulled.1, M.Vertex.child qDirection pulled.2))
+            (ih pDirection (M.children matter qDirection)))
 
 /-- The Libkind and Spivak interaction is covariant in both the pattern and
 matter generators. All eight source and target universes remain independent. -/
 theorem runOn_natural {P' : PFunctor.{pA', pB'}} {Q' : PFunctor.{qA', qB'}}
     (f : Lens P P') (g : Lens Q Q') :
     runOn P' Q' ∘ₗ (FreeP.map f ⊗ₗ CofreeP.map g) =
-      FreeP.map (f ⊗ₗ g) ∘ₗ runOn P Q := by
-  let lhs := runOn P' Q' ∘ₗ (FreeP.map f ⊗ₗ CofreeP.map g)
-  let rhs := FreeP.map (f ⊗ₗ g) ∘ₗ runOn P Q
-  have hobj : ∀ input : (FreeP P ⊗ CofreeP Q).A,
-      Lens.mapObj lhs
-          (⟨input, id⟩ : (FreeP P ⊗ CofreeP Q).Obj
-            ((FreeP P ⊗ CofreeP Q).B input)) =
-        Lens.mapObj rhs
-          (⟨input, id⟩ : (FreeP P ⊗ CofreeP Q).Obj
-            ((FreeP P ⊗ CofreeP Q).B input)) := by
-    rintro ⟨pattern, matter⟩
-    exact runObj_natural f g pattern matter
-  exact Lens.ext_mapObj lhs rhs hobj
+      FreeP.map (f ⊗ₗ g) ∘ₗ runOn P Q :=
+  Lens.ext_mapObj _ _ fun (pattern, matter) => runObj_natural f g pattern matter
 
 end FreeP
 end PFunctor

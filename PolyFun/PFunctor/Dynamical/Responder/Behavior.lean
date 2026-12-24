@@ -186,25 +186,15 @@ theorem behavior_eq_of_responderMap
         mapState (right.next state operation))
     (state : State₂) :
     left.behavior (mapState state) = right.behavior state := by
-  have exposeEq (current : State₂) :
-      left.expose (mapState current) = right.expose current := by
-    apply Lens.ext
-    case h₁ => intro operation; exact Subsingleton.elim _ _
-    case h₂ =>
-      intro operation
-      funext trivial
-      cases trivial
-      exact answer_eq current operation
-  apply DynSystem.behavior_eq_of_isSimulation
-    (R := fun leftState rightState => leftState = mapState rightState)
-  · refine ⟨?_, ?_⟩
-    · grind
-    · intro leftState rightState h direction
-      subst leftState
-      have hquery := transport_ihom_direction_fst
-        (exposeEq rightState) direction
-      simp_all
-  · rfl
+  refine congrFun
+    (DynSystem.behavior_unique right (fun current => left.behavior (mapState current)) ?_) state
+  intro current
+  rw [DynSystem.dest_behavior]
+  exact congrArg₂
+    (fun answer next =>
+      (.mk (sectionLens answer) fun direction => left.behavior (next direction.1) :
+        (R ⊸ y).Obj _))
+    (funext (answer_eq current)) (funext (next_eq current))
 
 variable {P : PFunctor.{uA, uB}}
 variable {Q : PFunctor.{uA', uB'}}
@@ -222,28 +212,19 @@ theorem terminal_behavior (tree : PFunctor.M (P ⊸ y.{uA, uB})) : terminal.beha
 of the presented responder's next state. -/
 theorem behavior_child (R : Responder State P) (state : State) (query : P.A) :
     PFunctor.M.children (R.behavior state) ⟨query, PUnit.unit⟩ =
-      R.behavior (R.next state query) := by
-  change
-    (PFunctor.M.dest (R.behavior state)).2 ⟨query, PUnit.unit⟩ = _
-  rw [DynSystem.dest_behavior]
+      R.behavior (R.next state query) :=
   rfl
 
 @[simp]
 theorem terminal_answer_behavior (R : Responder State P) (state : State) (query : P.A) :
     (terminal (P := P)).answer (R.behavior state) query =
-      R.answer state query := by
-  change
-    ((PFunctor.M.dest (R.behavior state)).1).toFunB query PUnit.unit = _
-  rw [DynSystem.dest_behavior]
+      R.answer state query :=
   rfl
 
 @[simp]
 theorem terminal_next_behavior (R : Responder State P) (state : State) (query : P.A) :
     (terminal (P := P)).next (R.behavior state) query =
-      R.behavior (R.next state query) := by
-  change
-    (PFunctor.M.dest (R.behavior state)).2 ⟨query, PUnit.unit⟩ = _
-  rw [DynSystem.dest_behavior]
+      R.behavior (R.next state query) :=
   rfl
 
 /-- Executing a finite program on terminal state-free behavior preserves the
@@ -255,13 +236,7 @@ theorem runFree_terminal (R : Responder State Q)
       ⟨result.1, R.behavior result.2⟩ := by
   induction program generalizing state with
   | pure value => rfl
-  | lift_bind query next ih =>
-      change
-        (terminal (P := Q)).runFree
-            (next ((terminal (P := Q)).answer (R.behavior state) query))
-            ((terminal (P := Q)).next (R.behavior state) query) = _
-      rw [terminal_answer_behavior, terminal_next_behavior]
-      exact ih (R.answer state query) (R.next state query)
+  | lift_bind query next ih => exact ih (R.answer state query) (R.next state query)
 
 /-! ## Coinductive displayed response -/
 
@@ -286,12 +261,8 @@ def respondDisplayedEquiv
     ⟨fun query precondition => (obligation query precondition).1, fun
       | ⟨query, PUnit.unit⟩, precondition =>
           (obligation query precondition).2⟩
-  left_inv displayedBehavior := by
-    rw [← Display.M.dest_inj]
-    rfl
-  right_inv obligation := by
-    funext query precondition
-    rfl
+  left_inv displayedBehavior := Display.M.mk_dest displayedBehavior
+  right_inv _ := rfl
 
 /-- Apply one coinductive displayed responder step. -/
 def respondDisplayed
@@ -360,23 +331,14 @@ theorem respondDisplayed_bisim
     {behavior : PFunctor.M (P ⊸ y.{uA, uB})}
     {left right : Display.M (Display.responder S) behavior}
     (h : R behavior left right) : left = right := by
-  apply Display.M.bisim R
-  · intro current currentLeft currentRight hCurrent
-    have hHead : currentLeft.head = currentRight.head := by
-      funext query precondition
-      exact (hR current currentLeft currentRight hCurrent
-        query precondition).1
-    refine
-      ⟨currentLeft.head, currentLeft.child, currentRight.child,
-        rfl, ?_, ?_⟩
-    · rw [hHead]
-      rfl
-    · intro direction precondition
-      rcases direction with ⟨query, trivialDirection⟩
-      cases trivialDirection
-      exact (hR current currentLeft currentRight hCurrent
-        query precondition).2
-  · exact h
+  refine Display.M.bisim R (fun current currentLeft currentRight hCurrent => ?_) h
+  have hHead : currentLeft.head = currentRight.head := funext₂ fun query precondition =>
+    (hR current currentLeft currentRight hCurrent query precondition).1
+  refine ⟨currentLeft.head, currentLeft.child, currentRight.child, rfl, ?_,
+    fun ⟨query, _⟩ precondition =>
+      (hR current currentLeft currentRight hCurrent query precondition).2⟩
+  rw [hHead]
+  rfl
 
 /-- Turn a responder state and its current witness into the corresponding
 state-free displayed behavior. -/
@@ -399,10 +361,8 @@ theorem respondDisplayed_toDisplayedBehavior_post
     (respondDisplayed S (toDisplayedBehavior S R I displayedR state witness)
       query precondition).1 =
       ((Display.responderCoalgebraEquiv S R I) displayedR
-        state witness query precondition).1 := by
-  have h := congrArg Sigma.fst
-    (Display.Coalgebra.dest_toM R I displayedR state witness)
-  exact congrFun (congrFun h query) precondition
+        state witness query precondition).1 :=
+  rfl
 
 /-- The continuation component of state-free `respondDisplayed`, transported
 along the ordinary behavior-child equation, is the displayed behavior generated
@@ -418,17 +378,7 @@ theorem respondDisplayed_toDisplayedBehavior_next
           query precondition).2 =
       toDisplayedBehavior S R I displayedR (R.next state query)
         ((Display.responderCoalgebraEquiv S R I) displayedR
-          state witness query precondition).2 := by
-  have h := Display.Coalgebra.dest_toM R I displayedR state witness
-  have hChild := congrArg
-    (fun node => node.2 ⟨query, PUnit.unit⟩ precondition) h
-  change
-    Display.M.transport (behavior_child R state query)
-        ((Display.M.dest
-          (Display.Coalgebra.toM R I displayedR state witness)).2
-            ⟨query, PUnit.unit⟩ precondition) = _
-  rw [hChild]
-  cases behavior_child R state query
+          state witness query precondition).2 :=
   rfl
 
 /-- Executing a displayed finite program against a state-free behavior
@@ -455,40 +405,12 @@ theorem runFreeDisplayed_toDisplayedBehavior
       ⟨evidence.1,
         toDisplayedBehavior S R I displayedR result.2 evidence.2⟩ := by
   induction program generalizing state with
-  | pure value =>
-      cases displayedProgram
-      rfl
+  | pure value => rfl
   | lift_bind query next ih =>
-      rcases displayedProgram with ⟨precondition, displayedNext⟩
+      obtain ⟨precondition, displayedNext⟩ := displayedProgram
       let evidence :=
-        (Display.responderCoalgebraEquiv S R I) displayedR
-          state witness query precondition
-      have hPost := respondDisplayed_toDisplayedBehavior_post S R I displayedR
-        state witness query precondition
-      have hNext := respondDisplayed_toDisplayedBehavior_next S R I displayedR
-        state witness query precondition
-      change transportRunEvidence F (Display.M (Display.responder S))
-          (runFree_terminal R (FreeM.liftBind query next) state)
-          (runFreeDisplayed S (Responder.terminal (P := P))
-            (Display.Coalgebra.terminal (Display.responder S))
-            (displayedNext (R.answer state query)
-              (respondDisplayed S (toDisplayedBehavior S R I displayedR state witness)
-                query precondition).1)
-            ((Responder.terminal (P := P)).next (R.behavior state) query)
-            (respondDisplayed S (toDisplayedBehavior S R I displayedR state witness)
-              query precondition).2) = _
-      rw [hPost]
-      change transportRunEvidence F (Display.M (Display.responder S)) _
-          (runFreeDisplayed S (Responder.terminal (P := P))
-            (Display.Coalgebra.terminal (Display.responder S))
-            (displayedNext (R.answer state query) evidence.1)
-            (R.behavior (R.next state query))
-            (Display.M.transport (behavior_child R state query)
-              (respondDisplayed S (toDisplayedBehavior S R I displayedR state witness)
-                query precondition).2)) = _
-      rw [hNext]
-      exact ih (R.answer state query)
-        (displayedNext (R.answer state query) evidence.1)
+        Display.responderCoalgebraEquiv S R I displayedR state witness query precondition
+      exact ih (R.answer state query) (displayedNext (R.answer state query) evidence.1)
         (R.next state query) evidence.2
 
 /-- Reindex a state-free responder behavior by using it as the state of the
@@ -510,50 +432,16 @@ the presenting responder first. -/
 theorem reindexBehavior_behavior (f : Handler (FreeM Q) P)
     (R : Responder State Q) (state : State) :
     reindexBehavior f (R.behavior state) =
-      (Responder.reindex f R).behavior state := by
-  let presented : State → PFunctor.M (P ⊸ y.{uA, uB}) :=
-    fun state => reindexBehavior f (R.behavior state)
-  have hOut : ∀ state,
-      PFunctor.M.dest (presented state) =
-        (P ⊸ y.{uA, uB}).map presented
-          ((Responder.reindex f R).out state) := by
-    intro current
-    rw [show presented current =
-      (Responder.reindex f (Responder.terminal (P := Q))).behavior
-        (R.behavior current) by rfl]
-    rw [DynSystem.dest_behavior]
-    apply Sigma.ext
-    · apply Lens.ext
-      case h₁ => exact fun _ => Subsingleton.elim _ _
-      case h₂ =>
-        intro query
-        funext trivialDirection
-        cases trivialDirection
-        exact congrArg Prod.fst
-          (runFree_terminal R (f query) current)
-    · apply heq_of_eq
-      funext direction
-      rcases direction with ⟨query, trivialDirection⟩
-      cases trivialDirection
-      exact congrArg
-        (fun result =>
-          (Responder.reindex f (Responder.terminal (P := Q))).behavior
-            result.2)
-        (runFree_terminal R (f query) current)
-  exact congrFun
-    (DynSystem.behavior_unique (Responder.reindex f R) presented hOut) state
+      (Responder.reindex f R).behavior state :=
+  behavior_eq_of_responderMap (Responder.reindex f Responder.terminal) (Responder.reindex f R)
+    R.behavior
+    (fun current query => congrArg Prod.fst (runFree_terminal R (f query) current))
+    (fun current query => congrArg Prod.snd (runFree_terminal R (f query) current)) state
 
 @[simp]
 theorem reindexBehavior_id (behavior : PFunctor.M (P ⊸ y.{uA, uB})) :
     reindexBehavior (Handler.id P) behavior = behavior := by
-  calc
-    reindexBehavior (Handler.id P) behavior =
-        (Responder.reindex (Handler.id P)
-          (Responder.terminal (P := P))).behavior behavior := by
-      simpa only [terminal_behavior] using
-        (reindexBehavior_behavior (Handler.id P)
-          (Responder.terminal (P := P)) behavior)
-    _ = behavior := by rw [Responder.reindex_id, terminal_behavior]
+  rw [reindexBehavior, Responder.reindex_id, terminal_behavior]
 
 /-- State-free responder reindexing is contravariantly functorial in the
 same categorical composition order as state-presented reindexing. -/
@@ -564,20 +452,10 @@ theorem reindexBehavior_comp
     (first : Handler (FreeM Q) P)
     (behavior : PFunctor.M (RPoly ⊸ y.{uA'', uB'})) :
     reindexBehavior first (reindexBehavior second behavior) =
-      reindexBehavior (second.comp first) behavior := by
-  calc
-    reindexBehavior first (reindexBehavior second behavior) =
-        reindexBehavior first
-          ((Responder.reindex second
-            (Responder.terminal (P := RPoly))).behavior behavior) := rfl
-    _ = (Responder.reindex first
-          (Responder.reindex second
-            (Responder.terminal (P := RPoly)))).behavior behavior :=
-      reindexBehavior_behavior first
-        (Responder.reindex second (Responder.terminal (P := RPoly))) behavior
-    _ = reindexBehavior (second.comp first) behavior := by
-      rw [Responder.reindex_comp]
-      rfl
+      reindexBehavior (second.comp first) behavior :=
+  (reindexBehavior_behavior first (Responder.reindex second Responder.terminal) behavior).trans
+    (congrArg (fun R => R.behavior behavior)
+      (Responder.reindex_comp second first Responder.terminal))
 
 /-- Reindex state-free proof-relevant responder behavior through a displayed
 free handler.  The construction is the state-free semantics of
@@ -614,8 +492,8 @@ theorem reindexDisplayedBehavior_congr
         (reindexDisplayedBehavior S T f displayedF
           behavior displayedBehavior) =
       reindexDisplayedBehavior S T g displayedG behavior displayedBehavior := by
-  subst g
-  simp_all
+  subst h displayedEq
+  rfl
 
 /-- The postcondition returned by one state-free displayed reindexing step is
 exactly the postcondition produced by executing the displayed handler program
@@ -633,17 +511,7 @@ theorem respondDisplayed_reindexDisplayedBehavior_post
       query precondition).1 =
       (runFreeDisplayed T (Responder.terminal (P := Q))
         (Display.Coalgebra.terminal (Display.responder T))
-        (displayedF query precondition) behavior displayedBehavior).1 := by
-  change
-    (respondDisplayed S
-      (toDisplayedBehavior S
-        (Responder.reindex f (Responder.terminal (P := Q)))
-        (Display.M (Display.responder T))
-        (Responder.reindexCoalgebra S T f displayedF
-          (Responder.terminal (P := Q))
-          (Display.Coalgebra.terminal (Display.responder T)))
-        behavior displayedBehavior) query precondition).1 = _
-  rw [respondDisplayed_toDisplayedBehavior_post]
+        (displayedF query precondition) behavior displayedBehavior).1 :=
   rfl
 
 /-- The continuation returned by one state-free displayed reindexing step is
@@ -669,13 +537,7 @@ theorem respondDisplayed_reindexDisplayedBehavior_next
           (reindexDisplayedBehavior S T f displayedF behavior displayedBehavior)
           query precondition).2 =
       reindexDisplayedBehavior S T f displayedF result.2 displayedResult.2 :=
-  respondDisplayed_toDisplayedBehavior_next S
-    (Responder.reindex f (Responder.terminal (P := Q)))
-    (Display.M (Display.responder T))
-    (Responder.reindexCoalgebra S T f displayedF
-      (Responder.terminal (P := Q))
-      (Display.Coalgebra.terminal (Display.responder T)))
-    behavior displayedBehavior query precondition
+  rfl
 
 /-- State-free displayed behavior reindexing preserves identity handlers,
 after the canonical equality of the underlying ordinary behaviors. -/
@@ -687,92 +549,21 @@ theorem reindexDisplayedBehavior_id
         (reindexDisplayedBehavior S S (Handler.id P)
           (Display.Handler.id S) behavior displayedBehavior) =
       displayedBehavior := by
-  apply IPFunctor.IM.ext
-  rw [Display.M.toM_transport]
-  let R := fun
-      (left right : PFunctor.M
-        (Display.mStep (Display.responder S)).sigmaPFunctor) =>
-    ∃ current displayed,
-      left = (reindexDisplayedBehavior S S (Handler.id P)
-        (Display.Handler.id S) current displayed).toM ∧
-      right = displayed.toM
-  apply PFunctor.M.bisim R
-  · intro left right h
-    rcases h with ⟨current, displayed, rfl, rfl⟩
-    let reindexed := reindexDisplayedBehavior S S (Handler.id P)
-      (Display.Handler.id S) current displayed
-    have hShape :
-        (⟨reindexBehavior (Handler.id P) current, reindexed.head⟩ :
-          Σ tree, (Display.responder S).position tree.head) =
-        ⟨current, displayed.head⟩ := by
-      apply Sigma.ext (reindexBehavior_id current)
-      apply heq_of_eq
-      funext query precondition
-      change
-        (respondDisplayed S reindexed query precondition).1 =
-          (respondDisplayed S displayed query precondition).1
-      rw [respondDisplayed_reindexDisplayedBehavior_post]
-      rfl
-    let hDirection :
-        (Display.mStep (Display.responder S)).B
-            (reindexBehavior (Handler.id P) current) reindexed.head =
-          (Display.mStep (Display.responder S)).B current displayed.head :=
-      congrArg (Display.mStep (Display.responder S)).sigmaPFunctor.B hShape
-    have hDirection_rfl : hDirection = rfl := Subsingleton.elim _ _
-    let leftChildren :
-        (Display.mStep (Display.responder S)).B current displayed.head →
-          PFunctor.M
-            (Display.mStep (Display.responder S)).sigmaPFunctor :=
-      fun direction =>
-        (IPFunctor.IM.dest reindexed).2 (hDirection.symm ▸ direction) |>.toM
-    refine ⟨⟨current, displayed.head⟩, leftChildren,
-      (fun direction =>
-        (displayed.child direction.1 direction.2).toM), ?_, ?_, ?_⟩
-    · rw [IPFunctor.IM.toM_dest]
-      change
-        (⟨⟨reindexBehavior (Handler.id P) current, reindexed.head⟩,
-            fun direction => ((IPFunctor.IM.dest reindexed).2 direction).toM⟩ :
-          (Display.mStep (Display.responder S)).sigmaPFunctor.Obj
-            (PFunctor.M
-              (Display.mStep (Display.responder S)).sigmaPFunctor)) = _
-      apply Sigma.ext hShape
-      apply heq_of_eq
-      funext direction
-      unfold leftChildren
-      rw [hDirection_rfl]
-      rfl
-    · rw [IPFunctor.IM.toM_dest]
-      rfl
-    · intro direction
-      rcases direction with ⟨⟨query, trivialDirection⟩, precondition⟩
-      cases trivialDirection
-      let result := (Responder.terminal (P := P)).runFree
-        (Handler.id P query) current
-      let displayedResult := runFreeDisplayed S
-        (Responder.terminal (P := P))
-        (Display.Coalgebra.terminal (Display.responder S))
-        (Display.Handler.id S query precondition) current displayed
-      refine ⟨result.2, displayedResult.2, ?_, ?_⟩
-      · have hNext := respondDisplayed_reindexDisplayedBehavior_next S S
-          (Handler.id P) (Display.Handler.id S) current displayed
-          query precondition
-        have hToM := congrArg IPFunctor.IM.toM hNext
-        -- `simp only [Display.M.toM_transport]` does not fire here (simp
-        -- validation is blind to `implicit_reducible` indices), so the
-        -- transport is peeled off by explicit `.trans` composition instead.
-        have hToM' :=
-          (Display.M.toM_transport (S := Display.responder S) _ _).symm.trans hToM
-        unfold leftChildren
-        rw [hDirection_rfl]
-        change
-          (respondDisplayed S reindexed query precondition).2.toM = _
-        simpa only [reindexed, result, displayedResult] using hToM'
-      · have hObligation := reindexCoalgebra_id_obligation S
-          (Responder.terminal (P := P))
-          (Display.Coalgebra.terminal (Display.responder S))
-          current displayed query precondition
-        exact congrArg IPFunctor.IM.toM (congrArg Prod.snd hObligation)
-  · exact ⟨behavior, displayedBehavior, rfl, rfl⟩
+  refine respondDisplayed_bisim S
+    (fun current left right => left = Display.M.transport (reindexBehavior_id current)
+      (reindexDisplayedBehavior S S (Handler.id P) (Display.Handler.id S) current right))
+    ?_ rfl
+  rintro current _ right rfl query precondition
+  have respond_transport {tree} (h : tree = current)
+      (displayed : Display.M (Display.responder S) tree) :
+      (respondDisplayed S (displayed.transport h) query precondition).1 ≍
+          (respondDisplayed S displayed query precondition).1 ∧
+        (respondDisplayed S (displayed.transport h) query precondition).2 =
+          Display.M.transport (congrArg (·.children ⟨query, PUnit.unit⟩) h)
+            (respondDisplayed S displayed query precondition).2 := by
+    subst h
+    exact ⟨.rfl, rfl⟩
+  exact ⟨eq_of_heq (respond_transport _ _).1, (respond_transport _ _).2⟩
 
 /-- The shape equality behind `reindexDisplayedBehavior_comp`: reindexing in two steps and by the
 displayed Kleisli composite answers every displayed query with the same evidence. -/
@@ -934,184 +725,57 @@ theorem reindexDisplayedBehavior_comp
             behavior displayedBehavior)) =
       reindexDisplayedBehavior S U (second.comp first)
         (dsecond.comp dfirst) behavior displayedBehavior := by
-  apply IPFunctor.IM.ext
-  rw [Display.M.toM_transport]
-  let R := fun
-      (left right : PFunctor.M
-        (Display.mStep (Display.responder S)).sigmaPFunctor) =>
-    ∃ current displayed,
-      left = (reindexDisplayedBehavior S T first dfirst
-        (reindexBehavior second current)
+  refine respondDisplayed_bisim S (fun _ left right => ∃ current displayed,
+      left.toM = (reindexDisplayedBehavior S T first dfirst (reindexBehavior second current)
         (reindexDisplayedBehavior T U second dsecond current displayed)).toM ∧
-      right = (reindexDisplayedBehavior S U (second.comp first)
-        (dsecond.comp dfirst) current displayed).toM
-  apply PFunctor.M.bisim R
-  · intro left right h
-    rcases h with ⟨current, displayed, rfl, rfl⟩
-    let middle := reindexDisplayedBehavior T U second dsecond
-      current displayed
-    let sequential := reindexDisplayedBehavior S T first dfirst
-      (reindexBehavior second current) middle
-    let composite := reindexDisplayedBehavior S U (second.comp first)
-      (dsecond.comp dfirst) current displayed
-    have hShape := reindexDisplayedBehavior_comp_head S T U second dsecond first dfirst
-      current displayed
-    let hDirection :
-        (Display.mStep (Display.responder S)).B
-            (reindexBehavior first (reindexBehavior second current))
-            sequential.head =
-          (Display.mStep (Display.responder S)).B
-            (reindexBehavior (second.comp first) current) composite.head :=
-      congrArg (Display.mStep (Display.responder S)).sigmaPFunctor.B hShape
-    have hDirection_rfl : hDirection = rfl := Subsingleton.elim _ _
-    let leftChildren :
-        (Display.mStep (Display.responder S)).B
-            (reindexBehavior (second.comp first) current) composite.head →
-          PFunctor.M
-            (Display.mStep (Display.responder S)).sigmaPFunctor :=
-      fun direction =>
-        (IPFunctor.IM.dest sequential).2 (hDirection.symm ▸ direction) |>.toM
-    refine
-      ⟨⟨reindexBehavior (second.comp first) current, composite.head⟩,
-        leftChildren,
-        (fun direction =>
-          ((IPFunctor.IM.dest composite).2 direction).toM), ?_, ?_, ?_⟩
-    · rw [IPFunctor.IM.toM_dest]
-      change
-        (⟨⟨reindexBehavior first (reindexBehavior second current),
-              sequential.head⟩,
-            fun direction =>
-              ((IPFunctor.IM.dest sequential).2 direction).toM⟩ :
-          (Display.mStep (Display.responder S)).sigmaPFunctor.Obj
-            (PFunctor.M
-              (Display.mStep (Display.responder S)).sigmaPFunctor)) = _
-      apply Sigma.ext hShape
-      apply heq_of_eq
-      funext direction
-      unfold leftChildren
-      rw [hDirection_rfl]
-      rfl
-    · rw [IPFunctor.IM.toM_dest]
-      rfl
-    · intro direction
-      rcases direction with ⟨⟨query, trivialDirection⟩, precondition⟩
-      cases trivialDirection
-      let terminalR := Responder.terminal (P := RPoly)
-      let terminalD := Display.Coalgebra.terminal (Display.responder U)
-      let secondR := Responder.reindex second terminalR
-      let secondD := Responder.reindexCoalgebra T U second dsecond
-        terminalR terminalD
-      let outerResult := (Responder.terminal (P := Q)).runFree
-        (first query) (reindexBehavior second current)
-      let outerEvidence := runFreeDisplayed T
-        (Responder.terminal (P := Q))
-        (Display.Coalgebra.terminal (Display.responder T))
-        (dfirst query precondition) (reindexBehavior second current) middle
-      let stateRun := secondR.runFree (first query) current
-      let stateEvidence := runFreeDisplayed T secondR secondD
-        (dfirst query precondition) current displayed
-      let presentedResult :
-          P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) :=
-        ⟨stateRun.1, secondR.behavior stateRun.2⟩
-      let mappedStateEvidence :
-          S.direction query precondition presentedResult.1 ×
-            Display.M (Display.responder T) presentedResult.2 :=
-        ⟨stateEvidence.1,
-          toDisplayedBehavior T secondR (Display.M (Display.responder U))
-            secondD stateRun.2 stateEvidence.2⟩
-      let presentationEq := runFree_terminal secondR (first query) current
-      let PresentationEvidence := fun result :
-          P.B query × PFunctor.M (Q ⊸ y.{uA', uB}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder T) result.2
-      have hPresentation :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder T)) presentationEq outerEvidence =
-            mappedStateEvidence := by
-        have h := runFreeDisplayed_toDisplayedBehavior T secondR
-          (Display.M (Display.responder U)) secondD
-          (first query) (dfirst query precondition) current displayed
-        change transportRunEvidence _ _ presentationEq outerEvidence = _ at h
-        exact h
-      have hPresentationSigma :
-          (⟨outerResult, outerEvidence⟩ :
-            Σ result, PresentationEvidence result) =
-          ⟨presentedResult, mappedStateEvidence⟩ := by
-        apply Sigma.ext presentationEq
-        exact
-          (transportRunEvidence_heq _ _ presentationEq outerEvidence).symm.trans
-            (heq_of_eq hPresentation)
-      let compositeResult :=
-        terminalR.runFree ((first query).liftM second) current
-      let compositeEvidence := runFreeDisplayed U terminalR terminalD
-        (T.liftM U (first query) (dfirst query precondition) second dsecond)
-        current displayed
-      let runEq := runFree_reindex second terminalR (first query) current
-      let StateEvidence := fun result :
-          P.B query × PFunctor.M (RPoly ⊸ y.{uA'', uB'}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder U) result.2
-      have hState :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder U)) runEq stateEvidence =
-            compositeEvidence :=
-        reindexCoalgebra_comp_obligation S T U first dfirst second dsecond
-          terminalR terminalD current displayed query precondition
-      have hStateSigma :
-          (⟨stateRun, stateEvidence⟩ : Σ result, StateEvidence result) =
-            ⟨compositeResult, compositeEvidence⟩ := by
-        apply Sigma.ext runEq
-        exact (transportRunEvidence_heq _ _ runEq stateEvidence).symm.trans
-          (heq_of_eq hState)
-      let continueOuter := fun
-          result : Σ result, PresentationEvidence result =>
-        (reindexDisplayedBehavior S T first dfirst result.1.2 result.2.2).toM
-      let continueNested := fun
-          result : Σ result, StateEvidence result =>
-        (reindexDisplayedBehavior S T first dfirst
-          (reindexBehavior second result.1.2)
-          (reindexDisplayedBehavior T U second dsecond
-            result.1.2 result.2.2)).toM
-      have hPresented := congrArg continueOuter hPresentationSigma
-      have hComposed := congrArg continueNested hStateSigma
-      refine ⟨compositeResult.2, compositeEvidence.2, ?_, ?_⟩
-      · unfold leftChildren
-        rw [hDirection_rfl]
-        change (respondDisplayed S sequential query precondition).2.toM = _
-        have hOuterNext := respondDisplayed_reindexDisplayedBehavior_next S T first dfirst
-          (reindexBehavior second current) middle query precondition
-        have hOuterToM := congrArg IPFunctor.IM.toM hOuterNext
-        -- `simp only [Display.M.toM_transport]` does not fire here (simp
-        -- validation is blind to `implicit_reducible` indices), so the
-        -- transport is peeled off by explicit `.trans` composition instead.
-        have hOuterToM' :=
-          (Display.M.toM_transport (S := Display.responder S) _ _).symm.trans hOuterToM
-        calc
-          (respondDisplayed S sequential query precondition).2.toM =
-              (reindexDisplayedBehavior S T first dfirst
-                outerResult.2 outerEvidence.2).toM := by
-            simpa only [sequential, outerResult, outerEvidence] using hOuterToM'
-          _ = (reindexDisplayedBehavior S T first dfirst
-                (reindexBehavior second stateRun.2)
-                (reindexDisplayedBehavior T U second dsecond
-                  stateRun.2 stateEvidence.2)).toM := hPresented
-          _ = (reindexDisplayedBehavior S T first dfirst
-                (reindexBehavior second compositeResult.2)
-                (reindexDisplayedBehavior T U second dsecond
-                  compositeResult.2 compositeEvidence.2)).toM := hComposed
-      · have hCompositeNext := respondDisplayed_reindexDisplayedBehavior_next S U
-          (second.comp first) (dsecond.comp dfirst)
-          current displayed query precondition
-        have hCompositeToM := congrArg IPFunctor.IM.toM hCompositeNext
-        have hCompositeToM' :=
-          (Display.M.toM_transport (S := Display.responder S) _ _).symm.trans hCompositeToM
-        change (respondDisplayed S composite query precondition).2.toM = _
-        -- Lean 4.33: `Display.Handler.comp` is only `implicit_reducible`, so
-        -- its unfolding is spelled out for `simp` here.
-        simpa only [Display.Handler.comp, Display.Handler.comp_apply, Handler.comp_apply,
-          compositeResult, compositeEvidence, composite, terminalR, terminalD]
-          using hCompositeToM'
-  · exact ⟨behavior, displayedBehavior, rfl, rfl⟩
+      right.toM = (reindexDisplayedBehavior S U (second.comp first) (dsecond.comp dfirst)
+        current displayed).toM)
+    ?_ ⟨behavior, displayedBehavior, Display.M.toM_transport _ _, rfl⟩
+  rintro _ left right ⟨current, displayed, hLeft, hRight⟩ query precondition
+  -- Displayed behaviors with the same erased tree respond in the same way.
+  have respond_congr {tree tree'} {d : Display.M (Display.responder S) tree}
+      {d' : Display.M (Display.responder S) tree'} (h : d.toM = d'.toM) :
+      (respondDisplayed S d query precondition).1 ≍
+          (respondDisplayed S d' query precondition).1 ∧
+        (respondDisplayed S d query precondition).2.toM =
+          (respondDisplayed S d' query precondition).2.toM := by
+    obtain rfl : tree = tree' := d.root_eq.symm.trans ((congrArg _ h).trans d'.root_eq)
+    obtain rfl := IPFunctor.IM.ext _ _ h
+    exact ⟨.rfl, rfl⟩
+  -- Transported evidence has the same postcondition and reindexes to the same erased tree.
+  have outer_congr {x y : P.B query × PFunctor.M (Q ⊸ y.{uA', uB})} (h : x = y)
+      {e : S.direction query precondition x.1 × Display.M (Display.responder T) x.2}
+      {e' : S.direction query precondition y.1 × Display.M (Display.responder T) y.2}
+      (he : transportRunEvidence (S.direction query precondition)
+        (Display.M (Display.responder T)) h e = e') :
+      e.1 ≍ e'.1 ∧ (reindexDisplayedBehavior S T first dfirst x.2 e.2).toM =
+        (reindexDisplayedBehavior S T first dfirst y.2 e'.2).toM := by
+    subst h he
+    exact ⟨.rfl, rfl⟩
+  have nested_congr {x y : P.B query × PFunctor.M (RPoly ⊸ y.{uA'', uB'})} (h : x = y)
+      {e : S.direction query precondition x.1 × Display.M (Display.responder U) x.2}
+      {e' : S.direction query precondition y.1 × Display.M (Display.responder U) y.2}
+      (he : transportRunEvidence (S.direction query precondition)
+        (Display.M (Display.responder U)) h e = e') :
+      e.1 ≍ e'.1 ∧
+        (reindexDisplayedBehavior S T first dfirst (reindexBehavior second x.2)
+          (reindexDisplayedBehavior T U second dsecond x.2 e.2)).toM =
+        (reindexDisplayedBehavior S T first dfirst (reindexBehavior second y.2)
+          (reindexDisplayedBehavior T U second dsecond y.2 e'.2)).toM := by
+    subst h he
+    exact ⟨.rfl, rfl⟩
+  let terminalR := Responder.terminal (P := RPoly)
+  let terminalD := Display.Coalgebra.terminal (Display.responder U)
+  have hOuter := outer_congr _ (runFreeDisplayed_toDisplayedBehavior T
+    (Responder.reindex second terminalR) _
+    (Responder.reindexCoalgebra T U second dsecond terminalR terminalD)
+    (first query) (dfirst query precondition) current displayed)
+  have hNested := nested_congr _ (reindexCoalgebra_comp_obligation S T U first dfirst
+    second dsecond terminalR terminalD current displayed query precondition)
+  have ⟨hLeftPost, hLeftNext⟩ := respond_congr hLeft
+  have ⟨hRightPost, hRightNext⟩ := respond_congr hRight
+  exact ⟨eq_of_heq (hLeftPost.trans (hOuter.1.trans (hNested.1.trans hRightPost.symm))), _, _,
+    hLeftNext.trans (hOuter.2.trans hNested.2), hRightNext⟩
 
 end Responder
 end PFunctor

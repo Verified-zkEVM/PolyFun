@@ -58,14 +58,12 @@ def substFunctor (impl : Handler (FreeM Q) P) : KleisliCat (FreeM P) ⥤ Kleisli
   rfl
 
 /-- The identity free handler gives the identity functor. -/
-theorem substFunctor_id : substFunctor (Handler.id P) = 𝟭 (KleisliCat (FreeM P)) := by
-  rw [substFunctor, ← KleisliCat.map_id]
-  exact congrArg KleisliCat.map (MonadHom.ext' fun _ x => FreeM.liftM_lift_eq_self x)
+theorem substFunctor_id : substFunctor (Handler.id P) = 𝟭 (KleisliCat (FreeM P)) :=
+  congrArg KleisliCat.map FreeM.liftMHom_lift_eq_id
 
 /-- Substituting `second.comp first` is substituting `first`, then `second`. -/
 theorem substFunctor_comp (second : Handler (FreeM R) Q) (first : Handler (FreeM Q) P) :
-    substFunctor (second.comp first) = substFunctor first ⋙ substFunctor second := by
-  rw [substFunctor, substFunctor, substFunctor, ← KleisliCat.map_comp]
-  exact congrArg KleisliCat.map (MonadHom.ext' fun _ x => liftM_comp second first x)
+    substFunctor (second.comp first) = substFunctor first ⋙ substFunctor second :=
+  congrArg KleisliCat.map (FreeM.liftMHom_comp first (FreeM.liftMHom second)).symm
 
 end PFunctor.Handler

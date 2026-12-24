@@ -43,18 +43,15 @@ theorem ofHandler_eq_iff (f : (a : P.A) → P.B a) (p : FreeM P α) (r : Path p)
   induction p with
   | pure a => exact iff_of_true rfl (TraceList.directionsWithin_nil _)
   | lift_bind a k ih =>
-    change (b : P.B a) × Path (k b) at r
     obtain ⟨b, r⟩ := r
-    change (⟨f a, ofHandler f (k (f a))⟩ : (b : P.B a) × Path (k b)) = ⟨b, r⟩ ↔
-      TraceList.DirectionsWithin (P := P) (fun a => {f a})
-        (FreeMonoid.of (α := P.Idx) ⟨a, b⟩ * trace (k b) r)
-    refine Iff.trans ?_ (TraceList.directionsWithin_cons (P := P) (fun a => {f a})
+    refine .trans ?_ (TraceList.directionsWithin_cons (P := P) (fun a => {f a})
       ⟨a, b⟩ (trace (k b) r)).symm
-    change _ ↔ b = f a ∧ _
-    by_cases h : b = f a
-    · subst b
-      simp only [Sigma.mk.injEq, heq_eq_eq, true_and, ih]
-    · simp only [Sigma.mk.injEq, h, Ne.symm h, false_and]
+    constructor
+    · rintro ⟨⟩
+      exact ⟨rfl, (ih _ _).mp rfl⟩
+    · rintro ⟨h, hr⟩
+      obtain rfl : b = f a := h
+      exact congrArg (Sigma.mk (f a)) ((ih _ _).mpr hr)
 
 /-- Two sections select the same path exactly when they agree at every position that the path of
 the first one visits. Their answers elsewhere are free. -/

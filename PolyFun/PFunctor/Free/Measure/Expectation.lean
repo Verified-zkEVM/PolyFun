@@ -161,25 +161,19 @@ variable [P.AnswerMeasure] [∀ a, DiscreteMeasurableSpace (P.B a)]
 algebra of the integration spec of their answer measures. -/
 theorem _root_.ExpectationWP.algebra_freeM :
     ExpectationWP.algebra (FreeM P) = expectationAlgebra AnswerMeasure.toMeasure := by
-  have h : ∀ x : FreeM P ℝ≥0∞,
-      (ExpectationWP.algebra (FreeM P)).μ x = (expectationAlgebra AnswerMeasure.toMeasure).μ x :=
-    fun x => (expectationAlgebra_μ _ x).symm
-  unfold ExpectationWP.algebra expectationAlgebra OpSpec.toMAlgOrdered at *
+  unfold ExpectationWP.algebra expectationAlgebra OpSpec.toMAlgOrdered
   congr 1
-  exact funext h
+  exact funext fun x => (expectationAlgebra_μ _ x).symm
 
 /-- Over discrete answers, the lifted expectation algebra of the measure semantics of free programs
 is the algebra of the lifted integration spec of their answer measures. -/
 theorem _root_.ExpectationWP.algebraULift_freeM :
     ExpectationWP.algebraULift (FreeM.{v} P) = expectationAlgebraULift AnswerMeasure.toMeasure := by
-  have h : ∀ x : FreeM.{v} P (ULift.{v} ℝ≥0∞),
-      (ExpectationWP.algebraULift (FreeM.{v} P)).μ x =
-        (expectationAlgebraULift AnswerMeasure.toMeasure).μ x := fun x => by
-    rw [expectationAlgebraULift_μ, ExpectationWP.algebraULift_μ]
-    exact congrArg ULift.up (lintegral_measureFold_eq_wpFold _ x measurable_down)
-  unfold ExpectationWP.algebraULift expectationAlgebraULift OpSpec.toMAlgOrdered at *
+  unfold ExpectationWP.algebraULift expectationAlgebraULift OpSpec.toMAlgOrdered
   congr 1
-  exact funext h
+  funext x
+  exact (congrArg ULift.up (lintegral_measureFold_eq_wpFold _ x measurable_down)).trans
+    (expectationAlgebraULift_μ _ x).symm
 
 end AnswerMeasure
 

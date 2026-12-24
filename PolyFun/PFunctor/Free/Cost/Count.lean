@@ -96,8 +96,8 @@ section Basic
 variable {ω : Type w} [AddZeroClass ω] [PartialOrder ω] [CountCost ω]
 
 /-- Distinct costs have distinct counts. -/
-theorem count_injective : Function.Injective (count : ω → Kind ω →₀ ℕ) := fun _ _ h =>
-  le_antisymm (count_le_count_iff.1 h.le) (count_le_count_iff.1 h.ge)
+theorem count_injective : Function.Injective (count : ω → Kind ω →₀ ℕ) :=
+  .of_eq_imp_le fun h => count_le_count_iff.1 h.le
 
 /-- Adding a cost never decreases it. -/
 protected theorem le_self_add (a b : ω) : a ≤ a + b := by
@@ -106,10 +106,8 @@ protected theorem le_self_add (a b : ω) : a ≤ a + b := by
 
 /-- A sum of two costs is `0` only when both costs are `0`. -/
 protected theorem add_eq_zero {a b : ω} : a + b = 0 ↔ a = 0 ∧ b = 0 := by
-  refine ⟨fun h => ?_, fun ⟨ha, hb⟩ => by rw [ha, hb, add_zero]⟩
-  have hc : count a + count b = 0 := by rw [← map_add, h, map_zero]
-  obtain ⟨ha, hb⟩ := (Finsupp.add_eq_zero_iff _ _).1 hc
-  exact ⟨count_injective (ha.trans (map_zero _).symm), count_injective (hb.trans (map_zero _).symm)⟩
+  rw [← map_eq_zero_iff count count_injective, map_add, Finsupp.add_eq_zero_iff,
+    map_eq_zero_iff count count_injective, map_eq_zero_iff count count_injective]
 
 /-- The total count of all kinds is the degree of the counts. It depends on the chosen
 `CountCost` instance. For every instance, the total of a nonzero cost is positive. -/
@@ -208,18 +206,14 @@ theorem total_prod {α : Type u} {β : Type w} [AddZeroClass α] [PartialOrder �
 /-- Pointwise counts form a counting cost type exactly over finitely many kinds. Over infinitely
 many kinds, the budget `1` of every kind bounds no total. -/
 theorem nonempty_countCost_pi_iff {K : Type u} : Nonempty (CountCost (K → ℕ)) ↔ Finite K := by
-  refine ⟨fun ⟨_⟩ => ?_, fun _ => ⟨instPi⟩⟩
-  by_contra hK
-  have : Infinite K := not_finite_iff_infinite.1 hK
+  refine ⟨fun ⟨_⟩ => not_infinite_iff_finite.1 fun _ => ?_, fun _ => ⟨instPi⟩⟩
   classical
   obtain ⟨s, hs⟩ := Infinite.exists_subset_card_eq K (total (1 : K → ℕ) + 1)
   have hle : ∑ k ∈ s, Pi.single k 1 ≤ (1 : K → ℕ) := fun i => by
-    rw [Finset.sum_apply]
-    simp only [Pi.single_apply, Finset.sum_ite_eq, Pi.one_apply]
-    split_ifs <;> simp
+    simpa [Pi.single_apply] using ite_le_one le_rfl zero_le_one
   have hsum : s.card ≤ total (∑ k ∈ s, Pi.single k 1 : K → ℕ) := by
     rw [map_sum, Finset.card_eq_sum_ones]
-    exact Finset.sum_le_sum fun k _ => one_le_total_iff.2 fun h => by simpa using congrFun h k
+    exact Finset.sum_le_sum fun k _ => one_le_total_iff.2 (by simp)
   have := hsum.trans (total_le_total hle)
   omega
 
@@ -243,10 +237,7 @@ theorem charge_indicator_le_total (h : charge c x p ≤ B) :
 calls. -/
 theorem length_le_total (hc : ∀ a, c a ≠ 0) (h : charge c x p ≤ B) :
     length x p ≤ CountCost.total B := by
-  have hcalls := charge_indicator_le_total h
-  rw [show {a | c a ≠ 0} = Set.univ from Set.eq_univ_of_forall hc, Set.indicator_univ] at hcalls
-  rw [length_eq_charge_one]
-  exact hcalls
+  simpa [length_eq_charge_one, hc, Pi.one_def] using charge_indicator_le_total h
 
 end FreeM.Path
 

@@ -159,21 +159,14 @@ subtree. -/
 theorem atCallOf_down_succ {a : P.A} (h : charged a) {next : P.B a → FreeM P α} (n : ℕ)
     (answer : P.B a) (cursor : Cursor (next answer)) :
     atCallOf charged (n + 1) (Cursor.down answer cursor) = atCallOf charged n cursor := by
-  change ((head? cursor.residual).any (fun a => decide (charged a)) &&
-    decide (TraceList.occurrencesOf charged
-      (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * cursor.trace) = n + 1)) = _
-  rw [TraceList.occurrencesOf_cons_of_pos charged h]
-  exact congrArg (_ && ·) (decide_eq_decide.2 Nat.succ_inj)
+  simp only [atCallOf, residual_down, trace_down, TraceList.occurrencesOf_cons_of_pos charged h,
+    Nat.add_right_cancel_iff]
 
 /-- Below an answer to an operation outside `charged`, the calls keep their indices. -/
 theorem atCallOf_down_of_not {a : P.A} (h : ¬ charged a) {next : P.B a → FreeM P α} (n : ℕ)
     (answer : P.B a) (cursor : Cursor (next answer)) :
     atCallOf charged n (Cursor.down answer cursor) = atCallOf charged n cursor := by
-  change ((head? cursor.residual).any (fun a => decide (charged a)) &&
-    decide (TraceList.occurrencesOf charged
-      (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * cursor.trace) = n)) = _
-  rw [TraceList.occurrencesOf_cons_of_neg charged h]
-  rfl
+  rw [atCallOf, atCallOf, residual_down, trace_down, TraceList.occurrencesOf_cons_of_neg charged h]
 
 /-- Below an answer to an operation in `charged`, the trace holds one more call. -/
 theorem occurrencesOf_trace_down_of_pos {a : P.A} (h : charged a) {next : P.B a → FreeM P α}
@@ -400,17 +393,12 @@ theorem wpFoldCut_map {β : Type*} (f : α → β) (k : ℕ) (x : FreeM P α) (p
   induction x using FreeM.rec generalizing k with
   | pure r => rfl
   | liftBind a next ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => FreeM.map f (next b)) post = _
+    rw [FreeM.map_liftBind]
     by_cases hc : charged a
     · cases k with
-      | zero =>
-        rw [wpFoldCut_liftBind_zero _ _ _ hc, wpFoldCut_liftBind_zero _ _ _ hc]
-        exact congrArg (Ψ a) (funext fun b => wpFold_map' Φ₁ f (next b) post)
-      | succ k =>
-        rw [wpFoldCut_liftBind_succ _ _ _ hc, wpFoldCut_liftBind_succ _ _ _ hc]
-        exact congrArg (Φ₀ a) (funext fun b => ih b k)
-    · rw [wpFoldCut_liftBind_of_not _ _ _ hc, wpFoldCut_liftBind_of_not _ _ _ hc]
-      exact congrArg (Φ₀ a) (funext fun b => ih b k)
+      | zero => simp only [wpFoldCut_liftBind_zero _ _ _ hc, wpFold_map']
+      | succ k => simp only [wpFoldCut_liftBind_succ _ _ _ hc, ih]
+    · simp only [wpFoldCut_liftBind_of_not _ _ _ hc, ih]
 
 end Cut
 
@@ -448,22 +436,16 @@ call `k` of each continuation. -/
 theorem cutAt_liftBind_succ {a : P.A} (h : charged a) (k : ℕ) (next : P.B a → FreeM P α) :
     cutAt charged (k + 1) (FreeM.liftBind a next) =
       FreeM.liftBind a fun b => cutAt charged k (next b) := by
-  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_succ charged k a next),
-    FreeM.map_liftBind]
-  refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
-  rw [FreeM.map_map]
-  simp only [Function.comp_def, Cursor.atCallOf_down_succ charged h, Cursor.residual_down]
+  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_succ charged k a next)]
+  simp only [FreeM.map_liftBind, FreeM.map_map, Cursor.atCallOf_down_succ charged h]
   rfl
 
 /-- A program cut passes a call of an operation outside `charged` and keeps its index. -/
 theorem cutAt_liftBind_of_not {a : P.A} (h : ¬ charged a) (k : ℕ) (next : P.B a → FreeM P α) :
     cutAt charged k (FreeM.liftBind a next) =
       FreeM.liftBind a fun b => cutAt charged k (next b) := by
-  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_of_not charged h k next),
-    FreeM.map_liftBind]
-  refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
-  rw [FreeM.map_map]
-  simp only [Function.comp_def, Cursor.atCallOf_down_of_not charged h, Cursor.residual_down]
+  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_of_not charged h k next)]
+  simp only [FreeM.map_liftBind, FreeM.map_map, Cursor.atCallOf_down_of_not charged h]
   rfl
 
 variable (charged) in
@@ -482,10 +464,8 @@ theorem wpFoldCut_eq_wpFold_cutAt (Φ₀ Ψ Φ₁ : OpSpec P l) (k : ℕ) (x : F
         rw [cutAt_liftBind_zero hc]
         rfl
       | succ k =>
-        rw [wpFoldCut_liftBind_succ _ _ _ hc, cutAt_liftBind_succ hc, wpFold_liftBind]
-        exact congrArg (Φ₀ a) (funext fun b => ih b k)
-    · rw [wpFoldCut_liftBind_of_not _ _ _ hc, cutAt_liftBind_of_not hc, wpFold_liftBind]
-      exact congrArg (Φ₀ a) (funext fun b => ih b k)
+        simp only [wpFoldCut_liftBind_succ _ _ _ hc, cutAt_liftBind_succ hc, wpFold_liftBind, ih]
+    · simp only [wpFoldCut_liftBind_of_not _ _ _ hc, cutAt_liftBind_of_not hc, wpFold_liftBind, ih]
 
 end CutAt
 

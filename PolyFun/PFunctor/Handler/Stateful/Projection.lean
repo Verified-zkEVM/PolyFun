@@ -124,16 +124,11 @@ theorem run_fixSnd_of_snd_invariant [LawfulMonad m] [WeaklyLawfulMonadAttach m]
     (hfixed : ∀ a s, ∀ r ∈ support ((h a).run (s, t₀)), r.2.2 = t₀)
     {α : Type u} (x : FreeM P α) (s : S) :
     Prod.map _root_.id (fun s' => (s', t₀)) <$> (fixSnd h t₀).run x s = h.run x (s, t₀) := by
-  refine run_map_eq_of_apply_map_eq (fixSnd h t₀) h (fun s' => (s', t₀)) ?_ x s
-  intro a s
+  refine run_map_eq_of_apply_map_eq (fixSnd h t₀) h (fun s' => (s', t₀)) (fun a s => ?_) x s
   rw [fixSnd_apply_run, Functor.map_map, ← bind_pure_comp]
-  calc
-    _ = ((h a).run (s, t₀) >>= pure) := by
-      apply bind_congr_of_forall_mem_support
-      rintro ⟨b, s', t'⟩ hr
-      obtain rfl := hfixed a s (b, s', t') hr
-      rfl
-    _ = _ := bind_pure _
+  refine (bind_congr_of_forall_mem_support _ fun r hr => ?_).trans (bind_pure _)
+  rw [← hfixed a s r hr]
+  rfl
 
 end Stateful
 end Handler

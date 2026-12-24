@@ -154,14 +154,11 @@ abbrev comonAddMonoid (q : Q.A) : AddMonoid (Q.B q) :=
 theorem isCommComonObj_iff :
     Nonempty (IsCommComonObj (TensorCat.of Q)) ↔
       ∀ q (a b : Q.B q), comonAdd q a b = comonAdd q b a := by
-  constructor
-  · rintro ⟨hc⟩ q a b
-    have h := hc.comul_comm
+  refine ⟨fun ⟨hc⟩ q a b => ?_, fun hc => ⟨⟨?_⟩⟩⟩
+  · have h := hc.comul_comm
     rw [comul_eq] at h
     exact Lens.toFunB_congr h q (b, a)
-  · intro hc
-    refine ⟨⟨?_⟩⟩
-    rw [comul_eq]
+  · rw [comul_eq]
     exact Lens.ext _ _ (fun _ => rfl) fun q => funext fun b => hc q b.2 b.1
 
 /-- `comonAdd` of a commutative `⊗`-comonoid is commutative. -/
@@ -195,9 +192,7 @@ theorem comonObj_ext {c₁ c₂ : ComonObj (TensorCat.of Q)}
     (h₂ : @ComonObj.comul _ _ _ _ c₁ = @ComonObj.comul _ _ _ _ c₂) : c₁ = c₂ := by
   cases c₁
   cases c₂
-  cases h₁
-  cases h₂
-  rfl
+  congr
 
 /-- `⊗`-comonoid structures on `Q` are families of additive monoid structures on the directions
 of `Q`. -/
@@ -214,7 +209,7 @@ end OfAddMonoid
 /-- The exponential of a lens is a comonoid morphism. -/
 instance isComonHom_bangMap {P R : PFunctor.{uA, uB}} (l : Lens R P) :
     IsComonHom (M := TensorCat.of (bang R)) (N := TensorCat.of (bang P)) (Lens.bangMap l) where
-  hom_counit := Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => rfl
+  hom_counit := rfl
   hom_comul := Lens.ext _ _ (fun _ => rfl) fun a => funext fun m =>
     Multiset.map_add (l.toFunB a) m.1 m.2
 
@@ -236,7 +231,7 @@ theorem bangCounit_comp_bangLift (f : Lens Q P) : Lens.bangCounit P ∘ₗ bangL
 /-- The induced lens is a comonoid morphism. -/
 instance isComonHom_bangLift (f : Lens Q P) :
     IsComonHom (M := TensorCat.of Q) (N := TensorCat.of (bang P)) (bangLift f) where
-  hom_counit := Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => rfl
+  hom_counit := rfl
   hom_comul := by
     rw [comul_eq (Q := Q)]
     refine Lens.ext _ _ (fun _ => rfl) fun q => funext fun b => ?_
@@ -260,12 +255,9 @@ theorem eq_bangLift (f : Lens Q P) (g : Lens Q (bang P))
     exact Lens.toFunB_congr h q (m₁, m₂)
   refine Lens.ext _ _ (fun _ => rfl) fun q => funext fun m => ?_
   let _ := comonAddCommMonoid q
-  change g.toFunB q m = (m.map fun d => g.toFunB q {d}).sum
-  induction m using Multiset.induction_on with
-  | empty => exact h₀ q
-  | cons d m ih =>
-    rw [Multiset.map_cons, Multiset.sum_cons, ← ih, ← Multiset.singleton_add]
-    exact hadd q {d} m
+  let φ : Multiset (P.B (g.toFunA q)) →+ Q.B q := ⟨⟨g.toFunB q, h₀ q⟩, hadd q⟩
+  calc φ m = φ (m.map fun d => {d}).sum := by rw [Multiset.sum_map_singleton]
+    _ = (m.map fun d => φ {d}).sum := by rw [map_multiset_sum, Multiset.map_map]; rfl
 
 /-- `bang P` with its counit is the cofree commutative `⊗`-comonoid on `P` (Lafont 1988): every
 lens `f : Q ⇆ P` out of a commutative comonoid factors through the counit by a unique comonoid

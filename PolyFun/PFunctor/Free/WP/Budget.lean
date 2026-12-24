@@ -97,12 +97,7 @@ theorem lift_budget (c : P.A → ω) (B : ω) (a : P.A) (Q : P.B a → ω → Pr
       Q E := by
   refine WP.triple_of_le_wp _ fun s hs => ?_
   rw [budgetWPMonad_wp, FreeM.wpFold_lift]
-  simp only [Lean.Order.meet_apply, Lean.Order.iInf_apply] at hs
-  have h₁ : Lean.Order.PartialOrder.rel _ _ := Lean.Order.meet_le_left (s + c a ≤ B)
-    (Lean.Order.iInf fun i => Q i (s + c a))
-  have h₂ : Lean.Order.PartialOrder.rel _ _ := Lean.Order.meet_le_right (s + c a ≤ B)
-    (Lean.Order.iInf fun i => Q i (s + c a))
-  exact ⟨h₁ hs, fun b => Lean.Order.iInf_le (fun i => Q i (s + c a)) b (h₂ hs)⟩
+  simpa using hs
 
 end Spec
 
@@ -115,9 +110,8 @@ variable {P : PFunctor.{uA, uB}} {ω : Type uB}
 /-- An instrumented call adds its charge to the state and then runs the handler. -/
 theorem withCharge_eq_modify {m : Type uB → Type v} [Monad m] [LawfulMonad m] [Add ω]
     (h : Handler m P) (c : P.A → ω) (a : P.A) :
-    h.withCharge c a = (modify (· + c a) >>= fun _ => StateT.lift (h a) : StateT ω m (P.B a)) := by
-  refine StateT.ext fun s => ?_
-  simp [Handler.run_withCharge]
+    h.withCharge c a = (modify (· + c a) >>= fun _ => StateT.lift (h a) : StateT ω m (P.B a)) :=
+  StateT.ext fun s => by simp [Handler.run_withCharge]
 
 section Demonic
 
@@ -130,21 +124,13 @@ theorem triple_liftM_id_withCharge_iff [AddMonoid ω] (c : P.A → ω) {α : Typ
     (x : FreeM P α) (s : ω) (post : α → ω → Prop) :
     Triple (x.liftM ((Handler.id P).withCharge c)) (fun t => t = s) post ⊥ ↔
       ∀ p : FreeM.Path x, post (FreeM.output x p) (s + FreeM.Path.charge c x p) := by
-  rw [Triple.iff]
-  have key : ∀ t, wp (x.liftM ((Handler.id P).withCharge c)) post ⊥ t ↔
-      ∀ z ∈ MonadAttach.support ((x.liftM ((Handler.id P).withCharge c)).run t), post z.1 z.2 := by
-    intro t
+  have key (t : ω) : wp (x.liftM ((Handler.id P).withCharge c)) post ⊥ t ↔
+      ∀ p : FreeM.Path x, post (FreeM.output x p) (t + FreeM.Path.charge c x p) := by
     rw [StateT.wp_apply_eq, FreeM.DemonicWP.wp_eq_allOutputs,
-      MonadAttach.allOutputs_iff_forall_support]
-  constructor
-  · intro h p
-    exact (key s).1 (h s rfl) _ (by rw [support_run_liftM_id_withCharge]; exact ⟨p, rfl⟩)
-  · intro h t ht
-    subst ht
-    refine (key t).2 fun z hz => ?_
-    rw [support_run_liftM_id_withCharge] at hz
-    obtain ⟨p, rfl⟩ := hz
-    exact h p
+      MonadAttach.allOutputs_iff_forall_support, support_run_liftM_id_withCharge,
+      Set.forall_mem_range]
+  rw [Triple.iff]
+  exact ⟨fun h => (key s).1 (h s rfl), fun h t ht => (key t).2 (ht ▸ h)⟩
 
 end Demonic
 

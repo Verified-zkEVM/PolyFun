@@ -114,12 +114,17 @@ query continuation. -/
 @[simp] theorem dest_behavior_view (M : DynComputation.{u} p α β) (state : M.State) :
     Resumption.dest (M.toDynSystem.behavior state) =
       Sum.map (fun value : β => value) (p.map M.toDynSystem.behavior) (M.view state) := by
-  unfold Resumption.dest view
-  rw [DynSystem.dest_behavior]
-  change Resumption.unpack
-      ((p + C.{uβ, uB} β).map M.toDynSystem.behavior
-        (M.toDynSystem.out state)) = _
-  exact Resumption.unpack_map _ _
+  rw [Resumption.dest, DynSystem.dest_behavior]
+  exact Resumption.unpack_map _ (M.toDynSystem.out state)
+
+/-- State behavior is the only map that satisfies the one-step equation `dest_behavior_view`. -/
+private theorem behavior_eq_of_dest_eq (M : DynComputation.{u} p α β)
+    (f : M.State → Resumption p β)
+    (hf : ∀ state, Resumption.dest (f state) =
+      Sum.map (fun value : β => value) (p.map f) (M.view state)) (state : M.State) :
+    M.toDynSystem.behavior state = f state :=
+  congrFun ((Resumption.corec_unique _ _ (dest_behavior_view M)).trans
+    (Resumption.corec_unique _ _ hf).symm) state
 
 /-- A state map that commutes with the one-step views preserves behavior. Its graph is a
 simulation, by `isSimulation_graph`. -/
@@ -151,10 +156,8 @@ def ofFn (f : α → β) : DynComputation.{uβ} p α β where
 
 @[simp] theorem denote_ofFn (f : α → β) (input : α) :
     (ofFn (p := p) f).denote input = Resumption.pure (f input) := by
-  apply M.eq_of_dest_eq
-  unfold denote Resumption.pure ofFn
-  rw [DynSystem.dest_behavior, M.dest_mk]
-  exact Sigma.ext rfl (heq_of_eq (funext (PEmpty.elim ·)))
+  apply Resumption.eq_of_dest_eq
+  rw [denote, dest_behavior_view, view_init_ofFn, Sum.map_inl, Resumption.dest_pure]
 
 /-- The `Pure` operation is the input-independent specialization of `ofFn`. -/
 instance : Pure (DynComputation.{uβ} p α) where
@@ -177,18 +180,16 @@ theorem pure_eq_ofFn (value : β) :
       ((pure value : DynComputation.{uβ} p α β).init input) = Sum.inl value := rfl
 
 @[simp] theorem denote_pure (value : β) (input : α) :
-    (pure value : DynComputation.{uβ} p α β).denote input = Resumption.pure value := by
-  change (ofFn (p := p) (fun _ : α => value)).denote input = Resumption.pure value
-  exact denote_ofFn (fun _ : α => value) input
+    (pure value : DynComputation.{uβ} p α β).denote input = Resumption.pure value :=
+  denote_ofFn (fun _ => value) input
 
 /-- The denotation exposes exactly the computational view at the initialized
 state, recursively denoting every query continuation. -/
 @[simp] theorem dest_denote (M : DynComputation.{u} p α β) (input : α) :
     Resumption.dest (M.denote input) =
       Sum.map (fun value : β => value) (p.map M.toDynSystem.behavior)
-        (M.view (M.init input)) := by
-  unfold denote
-  exact dest_behavior_view M (M.init input)
+        (M.view (M.init input)) :=
+  dest_behavior_view M (M.init input)
 
 /-! ## Observational equivalence and variance -/
 
@@ -284,12 +285,9 @@ def mapResult {γ : Type uγ} (M : DynComputation.{u} p α β) (f : β → γ) :
     (M.mapResult f).view state = match M.view state with
       | Sum.inl value => Sum.inl (f value)
       | Sum.inr query => Sum.inr query := by
-  unfold view mapResult
-  change Resumption.unpack
-      (Lens.mapObj (mapResultLift f)
-        (M.toDynSystem.out state)) = _
-  rcases h : M.toDynSystem.out state with ⟨position, next⟩
-  rcases position with position | value <;> rfl
+  change Resumption.unpack (Lens.mapObj (mapResultLift f) (M.toDynSystem.out state)) = _
+  rw [view]
+  rcases M.toDynSystem.out state with ⟨position | value, next⟩ <;> rfl
 
 @[simp] theorem mapResult_state {γ : Type uγ} (f : β → γ)
     (M : DynComputation.{u} p α β) : (M.mapResult f).State = M.State := rfl
@@ -303,25 +301,10 @@ theorem behavior_mapResult {γ : Type uγ} (f : β → γ)
     (M : DynComputation.{u} p α β) (state : M.State) :
     (M.mapResult f).toDynSystem.behavior state =
       Resumption.map f (M.toDynSystem.behavior state) := by
-  apply Resumption.bisim
-    (fun left right => ∃ current : M.State,
-      left = (M.mapResult f).toDynSystem.behavior current ∧
-      right = Resumption.map f (M.toDynSystem.behavior current))
-  · rintro left right ⟨current, rfl, rfl⟩
-    rcases h : M.view current with value | query
-    · exact .pure (f value)
-        (by rw [dest_behavior_view, mapResult_view, h]; rfl)
-        (by simp [Resumption.map, dest_behavior_view, h])
-    · cases query with
-      | mk position next =>
-        exact .query position
-          (fun direction => (M.mapResult f).toDynSystem.behavior (next direction))
-          (fun direction => Resumption.map f
-            (M.toDynSystem.behavior (next direction)))
-          (by rw [dest_behavior_view, mapResult_view, h]; rfl)
-          (by simp [Resumption.map, dest_behavior_view, h])
-          (fun direction => ⟨next direction, rfl, rfl⟩)
-  · exact ⟨state, rfl, rfl⟩
+  refine behavior_eq_of_dest_eq (M.mapResult f)
+    (fun current => Resumption.map f (M.toDynSystem.behavior current)) (fun current => ?_) state
+  rw [Resumption.map, Resumption.dest_bind, dest_behavior_view, mapResult_view]
+  rcases M.view current with value | ⟨position, next⟩ <;> rfl
 
 @[simp] theorem mapResult_denote {γ : Type uγ} (f : β → γ)
     (M : DynComputation.{u} p α β) (input : α) :
@@ -350,12 +333,9 @@ def wrap {q : PFunctor.{uA₂, uB₂}} (M : DynComputation.{u} p α β)
       | Sum.inr ⟨position, next⟩ =>
           Sum.inr ⟨lens.toFunA position,
             fun direction => next (lens.toFunB position direction)⟩ := by
-  unfold view wrap
-  change Resumption.unpack
-      (Lens.mapObj (wrapLift lens)
-        (M.toDynSystem.out state)) = _
-  rcases h : M.toDynSystem.out state with ⟨position, next⟩
-  rcases position with position | value <;> rfl
+  change Resumption.unpack (Lens.mapObj (wrapLift lens) (M.toDynSystem.out state)) = _
+  rw [view]
+  rcases M.toDynSystem.out state with ⟨position | value, next⟩ <;> rfl
 
 @[simp] theorem wrap_state {q : PFunctor.{uA₂, uB₂}} (lens : Lens p q)
     (M : DynComputation.{u} p α β) : (M.wrap lens).State = M.State := rfl
@@ -369,26 +349,11 @@ theorem behavior_wrap {q : PFunctor.{uA₂, uB₂}} (lens : Lens p q)
     (M : DynComputation.{u} p α β) (state : M.State) :
     (M.wrap lens).toDynSystem.behavior state =
       Resumption.mapLens lens (M.toDynSystem.behavior state) := by
-  apply Resumption.bisim
-    (fun left right => ∃ current : M.State,
-      left = (M.wrap lens).toDynSystem.behavior current ∧
-      right = Resumption.mapLens lens (M.toDynSystem.behavior current))
-  · rintro left right ⟨current, rfl, rfl⟩
-    rcases h : M.view current with value | query
-    · exact .pure value
-        (by rw [dest_behavior_view, wrap_view, h]; rfl)
-        (by simp [dest_behavior_view, h])
-    · cases query with
-      | mk position next =>
-        exact .query (lens.toFunA position)
-          (fun direction => (M.wrap lens).toDynSystem.behavior
-            (next (lens.toFunB position direction)))
-          (fun direction => Resumption.mapLens lens
-            (M.toDynSystem.behavior (next (lens.toFunB position direction))))
-          (by rw [dest_behavior_view, wrap_view, h]; rfl)
-          (by simp [dest_behavior_view, h])
-          (fun direction => ⟨next (lens.toFunB position direction), rfl, rfl⟩)
-  · exact ⟨state, rfl, rfl⟩
+  refine behavior_eq_of_dest_eq (M.wrap lens)
+    (fun current => Resumption.mapLens lens (M.toDynSystem.behavior current))
+    (fun current => ?_) state
+  rw [Resumption.dest_mapLens, dest_behavior_view, wrap_view]
+  rcases M.view current with value | ⟨position, next⟩ <;> rfl
 
 @[simp] theorem wrap_denote {q : PFunctor.{uA₂, uB₂}} (lens : Lens p q)
     (M : DynComputation.{u} p α β) (input : α) :
@@ -412,12 +377,9 @@ def dimap {γ : Type uγ} {δ : Type uδ} (M : DynComputation.{u} p α β)
     (M.dimap f g).view state = match M.view state with
       | Sum.inl value => Sum.inl (g value)
       | Sum.inr query => Sum.inr query := by
-  unfold dimap mapResult contramapInput view
-  change Resumption.unpack
-      (Lens.mapObj (mapResultLift g)
-        (M.toDynSystem.out state)) = _
-  rcases h : M.toDynSystem.out state with ⟨position, next⟩
-  rcases position with position | value <;> rfl
+  refine (mapResult_view g (M.contramapInput f) state).trans ?_
+  rw [contramapInput_view]
+  cases M.view state <;> rfl
 
 @[simp] theorem dimap_denote {γ : Type uγ} {δ : Type uδ} (f : γ → α) (g : β → δ)
     (M : DynComputation.{u} p α β) (input : γ) :
@@ -428,96 +390,71 @@ def dimap {γ : Type uγ} {δ : Type uδ} (M : DynComputation.{u} p α β)
 
 private theorem mapResultLift_id :
     mapResultLift (p := p) (id : β → β) =
-      Lens.id.{max uβ uA, uB} (p + C.{uβ, uB} β) := by
-  refine Lens.ext _ _ (fun position => by cases position <;> rfl)
+      Lens.id.{max uβ uA, uB} (p + C.{uβ, uB} β) :=
+  Lens.ext _ _ (fun position => by cases position <;> rfl)
     (fun position => by cases position <;> [rfl; exact funext (·.elim)])
 
 private theorem mapResultLift_comp {γ : Type uγ} {δ : Type uδ}
     (f : β → γ) (g : γ → δ) :
     Lens.comp (mapResultLift (p := p) g) (mapResultLift (p := p) f) =
-      mapResultLift (p := p) (g ∘ f) := by
-  refine Lens.ext _ _ (fun position => by cases position <;> rfl)
+      mapResultLift (p := p) (g ∘ f) :=
+  Lens.ext _ _ (fun position => by cases position <;> rfl)
     (fun position => by cases position <;> [rfl; exact funext (·.elim)])
 
 private theorem wrapLift_id :
     wrapLift (β := β) (Lens.id p) =
-      Lens.id.{max uβ uA, uB} (p + C.{uβ, uB} β) := by
-  refine Lens.ext _ _ (fun position => by cases position <;> rfl)
+      Lens.id.{max uβ uA, uB} (p + C.{uβ, uB} β) :=
+  Lens.ext _ _ (fun position => by cases position <;> rfl)
     (fun position => by cases position <;> [rfl; exact funext (·.elim)])
 
 private theorem wrapLift_comp {q : PFunctor.{uA₂, uB₂}}
     {r : PFunctor.{uγ, uδ}} (lens₁ : Lens p q) (lens₂ : Lens q r) :
     Lens.comp (wrapLift (β := β) lens₂) (wrapLift (β := β) lens₁) =
-      wrapLift (β := β) (lens₂ ∘ₗ lens₁) := by
-  refine Lens.ext _ _ (fun position => by cases position <;> rfl)
+      wrapLift (β := β) (lens₂ ∘ₗ lens₁) :=
+  Lens.ext _ _ (fun position => by cases position <;> rfl)
     (fun position => by cases position <;> [rfl; exact funext (·.elim)])
 
 private theorem mapResultLift_wrapLift {q : PFunctor.{uA₂, uB₂}}
     {γ : Type uγ} (f : β → γ) (lens : Lens p q) :
     Lens.comp (wrapLift (β := γ) lens) (mapResultLift (p := p) f) =
-      Lens.comp (mapResultLift (p := q) f) (wrapLift (β := β) lens) := by
-  refine Lens.ext _ _ (fun position => by cases position <;> rfl)
+      Lens.comp (mapResultLift (p := q) f) (wrapLift (β := β) lens) :=
+  Lens.ext _ _ (fun position => by cases position <;> rfl)
     (fun position => by cases position <;> [rfl; exact funext (·.elim)])
 
 @[simp] theorem contramapInput_id (M : DynComputation.{u} p α β) :
-    M.contramapInput id = M := by
-  cases M
-  rfl
+    M.contramapInput id = M := rfl
 
 @[simp] theorem contramapInput_comp {γ : Type uγ} {δ : Type uδ}
     (M : DynComputation.{u} p α β) (f : γ → α) (g : δ → γ) :
     (M.contramapInput f).contramapInput g = M.contramapInput (f ∘ g) := rfl
 
 @[simp] theorem mapResult_id (M : DynComputation.{u} p α β) :
-    M.mapResult id = M := by
-  change ({ State := M.State
-            toDynSystem := Lens.comp (mapResultLift (p := p) (id : β → β)) M.toDynSystem
-            init := M.init } : DynComputation p α β) = M
-  rw [mapResultLift_id, Lens.id_comp]
+    M.mapResult id = M :=
+  congrArg (fun lens => (⟨⟨M.State, lens ∘ₗ M.toDynSystem⟩, M.init⟩ : DynComputation p α β))
+    mapResultLift_id
 
 @[simp] theorem mapResult_comp {γ : Type uγ} {δ : Type uδ}
     (M : DynComputation.{u} p α β) (f : β → γ) (g : γ → δ) :
-    (M.mapResult f).mapResult g = M.mapResult (g ∘ f) := by
-  change ({ State := M.State
-            toDynSystem := Lens.comp (Lens.comp (mapResultLift (p := p) g)
-              (mapResultLift (p := p) f)) M.toDynSystem
-            init := M.init } : DynComputation p α δ) =
-    { State := M.State
-      toDynSystem := Lens.comp (mapResultLift (p := p) (g ∘ f)) M.toDynSystem
-      init := M.init }
-  rw [mapResultLift_comp]
+    (M.mapResult f).mapResult g = M.mapResult (g ∘ f) :=
+  congrArg (fun lens => (⟨⟨M.State, lens ∘ₗ M.toDynSystem⟩, M.init⟩ : DynComputation p α δ))
+    (mapResultLift_comp f g)
 
 @[simp] theorem wrap_id (M : DynComputation.{u} p α β) :
-    M.wrap (Lens.id p) = M := by
-  change ({ State := M.State
-            toDynSystem := Lens.comp (wrapLift (β := β) (Lens.id p)) M.toDynSystem
-            init := M.init } : DynComputation p α β) = M
-  rw [wrapLift_id, Lens.id_comp]
+    M.wrap (Lens.id p) = M :=
+  congrArg (fun lens => (⟨⟨M.State, lens ∘ₗ M.toDynSystem⟩, M.init⟩ : DynComputation p α β))
+    wrapLift_id
 
 @[simp] theorem wrap_comp {q : PFunctor.{uA₂, uB₂}} {r : PFunctor.{uγ, uδ}}
     (M : DynComputation.{u} p α β) (lens₁ : Lens p q) (lens₂ : Lens q r) :
-    (M.wrap lens₁).wrap lens₂ = M.wrap (Lens.comp lens₂ lens₁) := by
-  change ({ State := M.State
-            toDynSystem := Lens.comp (Lens.comp (wrapLift (β := β) lens₂)
-              (wrapLift (β := β) lens₁)) M.toDynSystem
-            init := M.init } : DynComputation r α β) =
-    { State := M.State
-      toDynSystem := Lens.comp (wrapLift (β := β) (Lens.comp lens₂ lens₁)) M.toDynSystem
-      init := M.init }
-  rw [wrapLift_comp]
+    (M.wrap lens₁).wrap lens₂ = M.wrap (Lens.comp lens₂ lens₁) :=
+  congrArg (fun lens => (⟨⟨M.State, lens ∘ₗ M.toDynSystem⟩, M.init⟩ : DynComputation r α β))
+    (wrapLift_comp lens₁ lens₂)
 
 theorem mapResult_wrap {q : PFunctor.{uA₂, uB₂}} {γ : Type uγ}
     (M : DynComputation.{u} p α β) (f : β → γ) (lens : Lens p q) :
-    (M.mapResult f).wrap lens = (M.wrap lens).mapResult f := by
-  change ({ State := M.State
-            toDynSystem := Lens.comp (Lens.comp (wrapLift (β := γ) lens)
-              (mapResultLift (p := p) f)) M.toDynSystem
-            init := M.init } : DynComputation q α γ) =
-    { State := M.State
-      toDynSystem := Lens.comp (Lens.comp (mapResultLift (p := q) f)
-        (wrapLift (β := β) lens)) M.toDynSystem
-      init := M.init }
-  rw [mapResultLift_wrapLift]
+    (M.mapResult f).wrap lens = (M.wrap lens).mapResult f :=
+  congrArg (fun lens' => (⟨⟨M.State, lens' ∘ₗ M.toDynSystem⟩, M.init⟩ : DynComputation q α γ))
+    (mapResultLift_wrapLift f lens)
 
 @[simp] theorem dimap_id (M : DynComputation.{u} p α β) :
     M.dimap id id = M := by
@@ -532,9 +469,8 @@ theorem contramapInput_mapResult {γ : Type uγ} {δ : Type uδ}
     (M : DynComputation.{u} p α β) (f₁ : γ → α) (g₁ : β → δ)
     (f₂ : ε → γ) (g₂ : δ → ζ) :
     (M.dimap f₁ g₁).dimap f₂ g₂ =
-      M.dimap (f₁ ∘ f₂) (g₂ ∘ g₁) := by
-  unfold dimap
-  rw [contramapInput_mapResult, contramapInput_comp, mapResult_comp]
+      M.dimap (f₁ ∘ f₂) (g₂ ∘ g₁) :=
+  mapResult_comp (M.contramapInput (f₁ ∘ f₂)) g₁ g₂
 
 /-! ### Observational congruence -/
 
@@ -571,9 +507,8 @@ private theorem view_of_packedStep {S : Type u}
        toDynSystem :=
         (fun current => (Resumption.pack (step current)).1) ⇆
           fun current => (Resumption.pack (step current)).2
-       init := init } : DynComputation p α β).view state = step state := by
-  change Resumption.unpack (Resumption.pack (step state)) = step state
-  exact Resumption.unpack_pack (step state)
+       init := init } : DynComputation p α β).view state = step state :=
+  Resumption.unpack_pack (step state)
 
 /-- Run `M₁` until it returns an intermediate value, then immediately expose
 the initial view of `M₂` at that value. The sum state records which machine
@@ -617,18 +552,16 @@ def seqComp {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
             (p.map (Sum.inr : M₂.State → M₁.State ⊕ M₂.State))
             (M₂.view (M₂.init value))
       | Sum.inr query =>
-          Sum.inr (p.map (Sum.inl : M₁.State → M₁.State ⊕ M₂.State) query) := by
-  unfold seqComp
-  exact view_of_packedStep _ _ _
+          Sum.inr (p.map (Sum.inl : M₁.State → M₁.State ⊕ M₂.State) query) :=
+  view_of_packedStep _ _ _
 
 @[simp] theorem seqComp_view_inr {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p β γ) (state₂ : M₂.State) :
     (M₁.seqComp M₂).view (Sum.inr state₂) =
       Sum.map (fun result : γ => result)
         (p.map (Sum.inr : M₂.State → M₁.State ⊕ M₂.State))
-        (M₂.view state₂) := by
-  unfold seqComp
-  exact view_of_packedStep _ _ _
+        (M₂.view state₂) :=
+  view_of_packedStep _ _ _
 
 /-- At a left state whose first computation has returned `value`, the composite shows the initial
 view of the second computation at `value`. -/
@@ -667,30 +600,14 @@ private theorem seqCompSem_coalg {γ : Type uγ}
         ((M₁.seqComp M₂).view state) := by
   cases state with
   | inl state₁ =>
-      rcases h₁ : M₁.view state₁ with value | ⟨position, next⟩
-      · rcases h₂ : M₂.view (M₂.init value) with result | ⟨position, next⟩
-        · rw [seqComp_view_inl, h₁]
-          simp only [seqComp_state]
-          rw [h₂]
-          simp only [seqCompSem, Resumption.dest_bind, dest_behavior_view, h₁,
-            dest_denote, h₂, Sum.map_inl]
-        · rw [seqComp_view_inl, h₁]
-          simp only [seqComp_state]
-          rw [h₂]
-          simp only [seqCompSem, Resumption.dest_bind, dest_behavior_view, h₁,
-            dest_denote, h₂, Sum.map_inl, Sum.map_inr]
-          rfl
-      · rw [seqComp_view_inl, h₁]
-        simp only [seqCompSem, Resumption.dest_bind, dest_behavior_view, h₁,
-          Sum.map_inr]
-        rfl
+      rw [seqCompSem, Resumption.dest_bind, dest_behavior_view, seqComp_view_inl]
+      rcases M₁.view state₁ with value | ⟨position, next⟩
+      · simp only [Sum.map_inl, dest_denote]
+        rcases M₂.view (M₂.init value) with result | ⟨position, next⟩ <;> rfl
+      · rfl
   | inr state₂ =>
-      rcases h₂ : M₂.view state₂ with result | ⟨position, next⟩
-      · rw [seqComp_view_inr, h₂]
-        simp only [seqCompSem, dest_behavior_view, h₂, Sum.map_inl]
-      · rw [seqComp_view_inr, h₂]
-        simp only [seqCompSem, dest_behavior_view, h₂, Sum.map_inr]
-        rfl
+      rw [seqCompSem, dest_behavior_view, seqComp_view_inr]
+      rcases M₂.view state₂ with result | ⟨position, next⟩ <;> rfl
 
 /-- State-level semantics of sequential composition. Phase-one states denote
 resumption bind; phase-two states denote the second computation directly. -/
@@ -701,14 +618,7 @@ theorem behavior_seqComp {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
       | Sum.inl state₁ =>
           Resumption.bind (M₁.toDynSystem.behavior state₁) M₂.denote
       | Sum.inr state₂ => M₂.toDynSystem.behavior state₂ := by
-  have hsem : seqCompSem M₁ M₂ =
-      Resumption.corec (M₁.seqComp M₂).view :=
-    Resumption.corec_unique _ _ (seqCompSem_coalg M₁ M₂)
-  have hbehavior : (M₁.seqComp M₂).toDynSystem.behavior =
-      Resumption.corec (M₁.seqComp M₂).view :=
-    Resumption.corec_unique _ _ (dest_behavior_view (M₁.seqComp M₂))
-  change (M₁.seqComp M₂).toDynSystem.behavior state = seqCompSem M₁ M₂ state
-  exact congrFun (hbehavior.trans hsem.symm) state
+  exact behavior_eq_of_dest_eq (M₁.seqComp M₂) _ (seqCompSem_coalg M₁ M₂) state
 
 @[simp] theorem behavior_seqComp_inl {γ : Type uγ}
     (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p β γ)
@@ -728,9 +638,8 @@ theorem behavior_seqComp {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
 @[simp] theorem denote_seqComp {γ : Type uγ} (M₁ : DynComputation.{u} p α β)
     (M₂ : DynComputation.{v} p β γ) (input : α) :
     (M₁.seqComp M₂).denote input =
-      Resumption.bind (M₁.denote input) M₂.denote := by
-  unfold denote
-  exact behavior_seqComp_inl M₁ M₂ (M₁.init input)
+      Resumption.bind (M₁.denote input) M₂.denote :=
+  behavior_seqComp_inl M₁ M₂ (M₁.init input)
 
 /-- Sequential composition is congruent in both computations, independently
 of all four hidden-state types and universes. -/
@@ -740,8 +649,7 @@ theorem ObsEq.seqComp {γ : Type uγ}
     (h₁ : ObsEq M₁ N₁) (h₂ : ObsEq M₂ N₂) :
     ObsEq (M₁.seqComp M₂) (N₁.seqComp N₂) := by
   intro input
-  simp only [denote_seqComp]
-  exact congrArg₂ Resumption.bind (h₁ input) (funext h₂)
+  rw [denote_seqComp, denote_seqComp, h₁ input, funext h₂]
 
 /-- Sequential composition is associative up to observational equivalence;
 structural equality is intentionally not claimed because the sum states nest
@@ -751,15 +659,7 @@ theorem seqComp_assoc_obsEq {γ : Type uγ} {δ : Type uδ}
     (M₃ : DynComputation.{w} p γ δ) :
     ObsEq ((M₁.seqComp M₂).seqComp M₃) (M₁.seqComp (M₂.seqComp M₃)) := by
   intro input
-  simp only [denote_seqComp]
-  calc
-    _ = Resumption.bind (M₁.denote input)
-        (fun value => Resumption.bind (M₂.denote value) M₃.denote) :=
-      Resumption.bind_assoc (M₁.denote input) M₂.denote M₃.denote
-    _ = Resumption.bind (M₁.denote input) (M₂.seqComp M₃).denote := by
-      apply congrArg (Resumption.bind (M₁.denote input))
-      funext value
-      exact (denote_seqComp M₂ M₃ value).symm
+  simp only [denote_seqComp, funext (denote_seqComp M₂ M₃), Resumption.bind_assoc]
 
 /-- An immediate first computation is observationally input substitution. -/
 theorem ofFn_seqComp_obsEq {γ : Type uγ} (f : α → β)
@@ -774,10 +674,7 @@ theorem seqComp_ofFn_obsEq {γ : Type uγ} (M : DynComputation.{u} p α β)
     (f : β → γ) :
     ObsEq (M.seqComp (ofFn (p := p) f)) (M.mapResult f) := by
   intro input
-  simp only [denote_seqComp, mapResult_denote, Resumption.map]
-  apply congrArg (Resumption.bind (M.denote input))
-  funext value
-  exact denote_ofFn f value
+  rw [denote_seqComp, mapResult_denote, Resumption.map, funext (denote_ofFn f)]
 
 /-! ## Realizations from a raw step function -/
 
@@ -827,14 +724,11 @@ def ofResumption (semantics : α → Resumption p β) : DynComputation p α β w
 
 @[simp] theorem view_ofResumption (semantics : α → Resumption p β)
     (state : Resumption p β) :
-    (ofResumption semantics).view state = Resumption.dest state := by
-  unfold view ofResumption Resumption.dest
-  rfl
+    (ofResumption semantics).view state = Resumption.dest state := rfl
 
 @[simp] theorem denote_ofResumption (semantics : α → Resumption p β) (input : α) :
-    (ofResumption semantics).denote input = semantics input := by
-  unfold denote ofResumption
-  exact M.corec_dest _
+    (ofResumption semantics).denote input = semantics input :=
+  M.corec_dest (semantics input)
 
 /-! ## Well-founded free programs -/
 
@@ -869,33 +763,21 @@ theorem view_ofFreeM_liftBind (program : α → FreeM p β)
 program. -/
 @[simp] theorem denote_ofFreeM (program : α → FreeM p β) (input : α) :
     (ofFreeM program).denote input = FreeM.toResumption (program input) := by
-  let machine := (ofFreeM program).toDynSystem
-  have hsem : FreeM.toResumption = machine.behavior := by
-    apply DynSystem.behavior_unique machine
-    intro state
-    cases state with
-    | pure value =>
-        simp only [FreeM.toResumption, Resumption.pure, M.dest_mk]
-        change ⟨Sum.inr value, PEmpty.elim⟩ =
-          (p + C β).map FreeM.toResumption ⟨Sum.inr value, PEmpty.elim⟩
-        exact Sigma.ext rfl (heq_of_eq (funext (PEmpty.elim ·)))
-    | liftBind position next =>
-        simp only [FreeM.toResumption, Resumption.query, M.dest_mk]
-        change ⟨Sum.inl position, fun direction => FreeM.toResumption (next direction)⟩ =
-          (p + C β).map FreeM.toResumption ⟨Sum.inl position, next⟩
-        rfl
-  exact (congrFun hsem (program input)).symm
+  refine behavior_eq_of_dest_eq (ofFreeM program) FreeM.toResumption (fun state => ?_)
+    (program input)
+  cases state with
+  | pure value => exact FreeM.dest_toResumption_pure value
+  | liftBind position next => exact FreeM.dest_toResumption_liftBind position next
 
 /-- A state whose behavior is the returned program `pure value` returns `value`. -/
 theorem view_eq_inl_of_behavior_eq_toResumption_pure (M : DynComputation.{u} p α β)
     {state : M.State} {value : β}
     (h : M.toDynSystem.behavior state = FreeM.toResumption (pure value)) :
     M.view state = Sum.inl value := by
-  have hdest := (M.dest_behavior_view state).symm.trans
-    ((congrArg Resumption.dest h).trans (FreeM.dest_toResumption_pure value))
-  cases hview : M.view state with
-  | inl result => rw [hview] at hdest; cases hdest; rfl
-  | inr query => rw [hview] at hdest; cases hdest
+  have hdest := M.dest_behavior_view state
+  rw [h, FreeM.dest_toResumption_pure] at hdest
+  cases hview : M.view state <;> rw [hview] at hdest <;> cases hdest
+  rfl
 
 /-- A state whose behavior is the program `FreeM.liftBind position next` exposes the query
 `position`, and the behavior of its successor at each answer is the corresponding branch of the
@@ -906,16 +788,12 @@ theorem exists_view_eq_inr_of_behavior_eq_toResumption_liftBind (M : DynComputat
     ∃ successor : p.B position → M.State, M.view state = Sum.inr ⟨position, successor⟩ ∧
       ∀ direction, M.toDynSystem.behavior (successor direction) =
         FreeM.toResumption (next direction) := by
-  have hdest := (M.dest_behavior_view state).symm.trans
-    ((congrArg Resumption.dest h).trans (FreeM.dest_toResumption_liftBind position next))
-  cases hview : M.view state with
-  | inl result => rw [hview] at hdest; cases hdest
-  | inr query =>
-      rcases query with ⟨source, successor⟩
-      rw [hview] at hdest
-      have hsigma := Sum.inr.inj hdest
-      obtain rfl : source = position := (Sigma.mk.inj hsigma).1
-      exact ⟨successor, rfl, congrFun (eq_of_heq (Sigma.mk.inj hsigma).2)⟩
+  have hdest := M.dest_behavior_view state
+  rw [h, FreeM.dest_toResumption_liftBind] at hdest
+  rcases hview : M.view state with result | ⟨source, successor⟩ <;> rw [hview] at hdest
+  · cases hdest
+  · obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hdest)
+    exact ⟨successor, rfl, congrFun (eq_of_heq hnext).symm⟩
 
 /-- Qualitative semantic correctness of a returning dynamical computation
 with respect to a well-founded free program. Resource bounds are deliberately not
@@ -934,20 +812,15 @@ theorem ObsEq.of_implements {M : DynComputation.{u} p α β}
 program families. -/
 theorem ObsEq.implements_iff {M : DynComputation.{u} p α β}
     {N : DynComputation.{v} p α β} (h : ObsEq M N) (program : α → FreeM p β) :
-    M.Implements program ↔ N.Implements program := by
-  constructor
-  · intro hM input
-    exact (h input).symm.trans (hM input)
-  · intro hN input
-    exact (h input).trans (hN input)
+    M.Implements program ↔ N.Implements program :=
+  forall_congr' fun input => by rw [h input]
 
 /-- Qualitative implementation is contravariant in the input type. -/
 theorem Implements.contramapInput {M : DynComputation.{u} p α β}
     {program : α → FreeM p β} (h : M.Implements program)
     {γ : Type uγ} (f : γ → α) :
-    (M.contramapInput f).Implements (program ∘ f) := by
-  intro input
-  exact h (f input)
+    (M.contramapInput f).Implements (program ∘ f) :=
+  fun input => h (f input)
 
 /-- Mapping returned values transports qualitative implementation. -/
 theorem Implements.mapResult {M : DynComputation.{u} p α β}
@@ -984,23 +857,12 @@ theorem Implements.seqComp {γ : Type uγ}
     (M₁.seqComp M₂).Implements
       (fun input => FreeM.bind (program₁ input) program₂) := by
   intro input
-  rw [denote_seqComp, h₁ input]
-  calc
-    Resumption.bind (FreeM.toResumption (program₁ input)) M₂.denote =
-        Resumption.bind (FreeM.toResumption (program₁ input))
-          (fun value => FreeM.toResumption (program₂ value)) := by
-      apply congrArg (Resumption.bind (FreeM.toResumption (program₁ input)))
-      funext value
-      exact h₂ value
-    _ = FreeM.toResumption (FreeM.bind (program₁ input) program₂) :=
-      (FreeM.toResumption_bind (program₁ input) program₂).symm
+  rw [denote_seqComp, h₁ input, funext h₂, FreeM.toResumption_bind]
 
 /-- The immediately returning machine of `f` implements the programs that return `f input`. -/
 theorem implements_ofFn (f : α → β) :
-    (ofFn (p := p) f).Implements fun input ↦ FreeM.pure (f input) := by
-  intro input
-  rw [denote_ofFn]
-  rfl
+    (ofFn (p := p) f).Implements fun input ↦ FreeM.pure (f input) :=
+  denote_ofFn f
 
 @[simp] theorem implements_ofFreeM (program : α → FreeM p β) :
     Implements (ofFreeM program) program :=
@@ -1059,12 +921,8 @@ theorem view_eq_query_of_withInput_view_eq_query (M : DynComputation.{u} p α β
     M.view state.1 = Sum.inr ⟨position, fun direction ↦ (next direction).1⟩ ∧
       ∀ direction, (next direction).2 = state.2 := by
   rw [view_withInput] at h
-  rcases hview : M.view state.1 with value | ⟨position', next'⟩
-  · grind
-  · rw [hview] at h
-    have h' := Sum.inr.inj h
-    cases h'
-    exact ⟨rfl, fun _ ↦ rfl⟩
+  rcases hview : M.view state.1 with value | ⟨position', next'⟩ <;> rw [hview] at h <;> cases h
+  exact ⟨rfl, fun _ ↦ rfl⟩
 
 /-- A returning state of the input-retaining machine returns the underlying value with the
 carried input. -/
@@ -1072,31 +930,18 @@ theorem view_eq_return_of_withInput_view_eq_return (M : DynComputation.{u} p α 
     {state : M.State × α} {result : β × α} (h : M.withInput.view state = Sum.inl result) :
     M.view state.1 = Sum.inl result.1 ∧ result.2 = state.2 := by
   rw [view_withInput] at h
-  rcases hview : M.view state.1 with value | ⟨position', next'⟩
-  · grind
-  · simp_all
+  cases hview : M.view state.1 <;> rw [hview] at h <;> cases h
+  exact ⟨rfl, rfl⟩
 
 /-- State-level semantics: retaining the input attaches it to every returned value. -/
 theorem behavior_withInput (M : DynComputation.{u} p α β) (state : M.State) (input : α) :
     M.withInput.toDynSystem.behavior (state, input) =
       Resumption.map (fun value ↦ (value, input)) (M.toDynSystem.behavior state) := by
-  apply Resumption.bisim
-    (fun left right ↦ ∃ current : M.State,
-      left = M.withInput.toDynSystem.behavior (current, input) ∧
-      right = Resumption.map (fun value ↦ (value, input)) (M.toDynSystem.behavior current))
-  · rintro left right ⟨current, rfl, rfl⟩
-    rcases h : M.view current with value | ⟨position, next⟩
-    · exact .pure (value, input)
-        (by rw [dest_behavior_view, view_withInput_of_return M (state := (current, input)) h]; rfl)
-        (by simp [Resumption.map, dest_behavior_view, h])
-    · exact .query position
-        (fun direction ↦ M.withInput.toDynSystem.behavior (next direction, input))
-        (fun direction ↦ Resumption.map (fun value ↦ (value, input))
-          (M.toDynSystem.behavior (next direction)))
-        (by rw [dest_behavior_view, view_withInput_of_query M (state := (current, input)) h]; rfl)
-        (by simp [Resumption.map, dest_behavior_view, h]; rfl)
-        (fun direction ↦ ⟨next direction, rfl, rfl⟩)
-  · exact ⟨state, rfl, rfl⟩
+  refine behavior_eq_of_dest_eq M.withInput
+    (fun current ↦ Resumption.map (·, current.2) (M.toDynSystem.behavior current.1))
+    (fun current ↦ ?_) (state, input)
+  rw [Resumption.map, Resumption.dest_bind, dest_behavior_view, view_withInput]
+  rcases M.view current.1 with value | ⟨position, next⟩ <;> rfl
 
 /-- Retaining the input denotes the original denotation with each result paired with the
 input. -/
@@ -1147,14 +992,13 @@ value. -/
 theorem implements_call (query : α → p.A) (answer : (input : α) → p.B (query input) → β) :
     (call query answer).Implements fun input ↦
       (FreeM.lift (query input)).bind fun direction ↦ FreeM.pure (answer input direction) := by
-  have hreturn : ∀ value, (call query answer).toDynSystem.behavior (Sum.inr value) =
-      Resumption.pure value := fun value ↦
+  have hreturn (value : β) : (call query answer).toDynSystem.behavior (Sum.inr value) =
+      Resumption.pure value :=
     Resumption.eq_of_dest_eq (by rw [dest_behavior_view, view_call_inr, Resumption.dest_pure]; rfl)
   intro input
   apply Resumption.eq_of_dest_eq
   rw [dest_denote, call_init, view_call_inl, FreeM.dest_toResumption_lift_bind]
-  simp only [Sum.map_inr]
-  exact congrArg Sum.inr (Sigma.ext rfl (heq_of_eq (funext fun direction ↦ hreturn _)))
+  exact congrArg (fun next ↦ Sum.inr (Obj.mk (query input) next)) (funext fun _ ↦ hreturn _)
 
 /-! ## Case analysis on the input -/
 

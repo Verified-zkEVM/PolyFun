@@ -73,7 +73,8 @@ theorem wpFold_lintegral_le_add_of_reach_le (ν₀ ν₁ : (a : P.A) → Measure
   rcases h : cursor.residual with out | ⟨a, next⟩
   · by_cases hb : bad cursor
     · simp only [hb, ↓reduceIte, leafCharge]
-      exact le_add_left ((mul_le_of_le_one_right' (hpost out)).trans_eq (mul_one r₀).symm)
+      grw [hpost out]
+      exact le_add_self
     · simp only [hb, ↓reduceIte, leafCharge, mul_zero, add_zero]
       calc r₀ * post out ≤ (r₁ + ε * r₀) * post out :=
             mul_le_mul_left (hg ⟨out, h⟩ hb) _

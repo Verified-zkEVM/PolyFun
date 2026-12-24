@@ -100,10 +100,7 @@ def pullbackEquiv (l : CartLens P Q) :
     (Σ a, P.B a) ≃ {p : P.A × (Σ q, Q.B q) // l.toFunA p.1 = p.2.1} where
   toFun x := ⟨(x.1, l.total x), rfl⟩
   invFun y := ⟨y.val.1, (l.fibEquiv y.val.1).symm (cast (congrArg Q.B y.property.symm) y.val.2.2)⟩
-  left_inv x := by
-    obtain ⟨a, b⟩ := x
-    simp only [total, Sigma.mk.injEq, heq_eq_eq, true_and]
-    exact (congrArg (l.fibEquiv a).symm (cast_eq _ _)).trans ((l.fibEquiv a).symm_apply_apply b)
+  left_inv x := congrArg (Sigma.mk x.1) ((l.fibEquiv x.1).symm_apply_apply x.2)
   right_inv y := by
     obtain ⟨⟨a, q, d⟩, h⟩ := y
     dsimp only at h

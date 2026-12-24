@@ -100,7 +100,6 @@ theorem canReturn_map_val_imp {Q : α → Prop} (x : FreeM P {a : α // Q a}) {b
   | pure a => intro h; cases h; exact a.property
   | lift_bind op r ih =>
       intro h
-      change FreeM.CanReturn (FreeM.liftBind op fun c => Subtype.val <$> r c) b at h
       obtain ⟨c, hc⟩ := canReturn_liftBind_iff.mp h
       exact ih c hc
 
@@ -168,9 +167,7 @@ theorem support_bind {γ : Type v} {δ : Type w} (program : FreeM P γ) (f : γ 
   induction program with
   | pure value => simp
   | lift_bind position next ih =>
-    change support (FreeM.liftBind position fun b => FreeM.bind (next b) f) =
-      ⋃ x ∈ support (FreeM.liftBind position next), support (f x)
-    simp only [support_liftBind, ih, Set.biUnion_iUnion]
+    simp only [FreeM.bind_assoc, support_lift_bind, ih, Set.biUnion_iUnion]
 
 /-- An operation object can return exactly the outputs of its continuation. -/
 -- Prefer the public projection over unfolding `liftObj` through the generic map equation.
@@ -183,12 +180,11 @@ theorem support_liftObj (object : P.Obj α) :
 /-- A free program has a possible return when every operation has an answer. -/
 theorem support_nonempty [∀ a, Nonempty (P.B a)] (program : FreeM P α) :
     (support program).Nonempty := by
-  classical
   induction program with
-  | pure value => exact ⟨value, by simp⟩
+  | pure value => exact ⟨value, .pure value⟩
   | lift_bind position next ih =>
-    obtain ⟨value, hvalue⟩ := ih (Classical.ofNonempty : P.B position)
-    exact ⟨value, mem_support_liftBind.mpr ⟨Classical.ofNonempty, hvalue⟩⟩
+    obtain ⟨value, hvalue⟩ := ih Classical.ofNonempty
+    exact ⟨value, .liftBind _ hvalue⟩
 
 /-- A free program has finitely many possible returns when every answer type is finite. -/
 @[simp]
@@ -204,34 +200,24 @@ theorem support_finite [∀ a, Finite (P.B a)] (program : FreeM P α) :
 
 @[freeM_unfold]
 theorem allOutputs_liftBind (p : α → Prop) (a : P.A) (r : P.B a → FreeM P α) :
-    AllOutputs p (FreeM.liftBind a r) ↔ ∀ b, AllOutputs p (r b) := by
-  constructor
-  · intro h b c hc
-    exact h c (mem_support_liftBind.mpr ⟨b, hc⟩)
-  · intro h c hc
-    obtain ⟨b, hb⟩ := mem_support_liftBind.mp hc
-    exact h b c hb
+    AllOutputs p (FreeM.liftBind a r) ↔ ∀ b, AllOutputs p (r b) :=
+  ⟨fun h b c hc => h c (.liftBind b hc), fun | h, c, .liftBind b hc => h b c hc⟩
 
 @[freeM_unfold]
 theorem someOutput_liftBind (p : α → Prop) (a : P.A) (r : P.B a → FreeM P α) :
-    SomeOutput p (FreeM.liftBind a r) ↔ ∃ b, SomeOutput p (r b) := by
-  constructor
-  · rintro ⟨c, hc, hpc⟩
-    obtain ⟨b, hb⟩ := mem_support_liftBind.mp hc
-    exact ⟨b, c, hb, hpc⟩
-  · rintro ⟨b, c, hc, hpc⟩
-    exact ⟨c, mem_support_liftBind.mpr ⟨b, hc⟩, hpc⟩
+    SomeOutput p (FreeM.liftBind a r) ↔ ∃ b, SomeOutput p (r b) :=
+  ⟨fun ⟨c, .liftBind b hc, hpc⟩ => ⟨b, c, hc, hpc⟩,
+    fun ⟨b, c, hc, hpc⟩ => ⟨c, .liftBind b hc, hpc⟩⟩
 
 @[simp]
 theorem allOutputs_lift (a : P.A) (p : P.B a → Prop) :
     AllOutputs p (FreeM.lift (P := P) a) ↔ ∀ b, p b :=
-  ⟨fun h b => h b (by rw [← mem_support, support_lift]; exact Set.mem_univ b), fun h c _ => h c⟩
+  ⟨fun h b => h b (.liftBind b (.pure b)), fun h c _ => h c⟩
 
 @[simp]
 theorem someOutput_lift (a : P.A) (p : P.B a → Prop) :
     SomeOutput p (FreeM.lift (P := P) a) ↔ ∃ b, p b :=
-  ⟨fun ⟨c, _, hc⟩ => ⟨c, hc⟩,
-    fun ⟨b, hb⟩ => ⟨b, by rw [← mem_support, support_lift]; exact Set.mem_univ b, hb⟩⟩
+  ⟨fun ⟨c, _, hc⟩ => ⟨c, hc⟩, fun ⟨b, hb⟩ => ⟨b, .liftBind b (.pure b), hb⟩⟩
 
 @[freeM_unfold]
 theorem noOutput_liftBind (p : α → Prop) (a : P.A) (r : P.B a → FreeM P α) :
@@ -245,25 +231,10 @@ root-to-leaf path. -/
 theorem support_eq_range_output (s : FreeM P α) :
     support s = Set.range (FreeM.output s) := by
   induction s with
-  | pure x =>
-      ext c
-      simp only [FreeM.support_pure, Set.mem_singleton_iff, Set.mem_range]
-      exact ⟨fun h => ⟨⟨⟩, h.symm⟩, fun ⟨_, h⟩ => h.symm⟩
+  | pure x => exact (FreeM.support_pure x).trans (Set.range_const (ι := PUnit)).symm
   | lift_bind a r ih =>
-      change support (FreeM.liftBind a r) =
-        Set.range (FreeM.output (FreeM.liftBind a r))
-      rw [support_liftBind]
-      ext c
-      simp only [Set.mem_iUnion, Set.mem_range]
-      constructor
-      · rintro ⟨b, hb⟩
-        rw [ih b, Set.mem_range] at hb
-        obtain ⟨path, hpath⟩ := hb
-        exact ⟨⟨b, path⟩, hpath⟩
-      · rintro ⟨⟨b, path⟩, hpath⟩
-        refine ⟨b, ?_⟩
-        rw [ih b]
-        exact ⟨path, hpath⟩
+      exact (support_liftBind a r).trans <| (Set.iUnion_congr ih).trans
+        (Set.range_sigma_eq_iUnion_range (FreeM.output (FreeM.liftBind a r))).symm
 
 /-- Every path of a program is a possible output of `withPath`. -/
 theorem mem_support_withPath : (s : FreeM P α) → (path : Path s) → path ∈ support (withPath s)
@@ -287,21 +258,16 @@ theorem support_eq_liftM_univ {γ : Type uB} (x : FreeM P γ) :
   induction x with
   | pure a => exact FreeM.support_pure a
   | lift_bind op r ih =>
-      rw [support_lift_bind]
-      change _ = ⋃ b ∈ (Set.univ : Set (P.B op)), SetM.run ((r b).liftM _)
-      simp only [Set.mem_univ, Set.iUnion_true]
-      exact iSup_congr ih
+      exact (support_liftBind op r).trans <| (Set.iUnion_congr ih).trans (Set.biUnion_univ _).symm
 
 /-- Every possible output satisfies `p` iff the output of every root-to-leaf path satisfies `p`. -/
 theorem allOutputs_iff_forall_path (p : α → Prop) (s : FreeM P α) :
     AllOutputs p s ↔ ∀ path : FreeM.Path s, p (FreeM.output s path) := by
-  rw [allOutputs_iff_forall_support, support_eq_range_output]
-  simp
+  rw [allOutputs_iff_forall_support, support_eq_range_output, Set.forall_mem_range]
 
 /-- Some possible output satisfies `p` iff the output of some root-to-leaf path satisfies `p`. -/
 theorem someOutput_iff_exists_path (p : α → Prop) (s : FreeM P α) :
     SomeOutput p s ↔ ∃ path : FreeM.Path s, p (FreeM.output s path) := by
-  rw [someOutput_iff_exists_support, support_eq_range_output]
-  simp
+  rw [someOutput_iff_exists_support, support_eq_range_output, Set.exists_range_iff]
 
 end PFunctor.FreeM

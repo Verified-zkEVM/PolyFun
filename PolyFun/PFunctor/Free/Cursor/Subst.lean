@@ -77,22 +77,13 @@ theorem wpFoldCut_bind (y : FreeM P β) (f : β → FreeM P α) (k : ℕ) (post 
         rw [takeUntil_liftBind_of_stop (Cursor.atCallOf_root_zero charged hc next)]
         rfl
       | succ k =>
-        rw [wpFold_takeUntil_liftBind_of_not_stop Φ₀
-          (Cursor.atCallOf_root_succ charged k a next)]
-        change wpFoldCut Φ₀ Ψ Φ₁ charged (k + 1)
-          (FreeM.liftBind a fun b => (next b).bind f) post = _
-        rw [wpFoldCut_liftBind_succ _ _ _ hc]
-        refine congrArg (Φ₀ a) (funext fun b => ?_)
-        rw [ih b k]
-        simp only [Cursor.atCallOf_down_succ charged hc, Cursor.residual_down,
+        rw [wpFold_takeUntil_liftBind_of_not_stop Φ₀ (Cursor.atCallOf_root_succ charged k a next),
+          FreeM.bind, wpFoldCut_liftBind_succ _ _ _ hc]
+        simp only [ih, Cursor.atCallOf_down_succ charged hc, Cursor.residual_down,
           Cursor.occurrencesOf_trace_down_of_pos charged hc, Nat.add_sub_add_right]
-    · rw [wpFold_takeUntil_liftBind_of_not_stop Φ₀
-        (Cursor.atCallOf_root_of_not charged hc k next)]
-      change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => (next b).bind f) post = _
-      rw [wpFoldCut_liftBind_of_not _ _ _ hc]
-      refine congrArg (Φ₀ a) (funext fun b => ?_)
-      rw [ih b k]
-      simp only [Cursor.atCallOf_down_of_not charged hc, Cursor.residual_down,
+    · rw [wpFold_takeUntil_liftBind_of_not_stop Φ₀ (Cursor.atCallOf_root_of_not charged hc k next),
+        FreeM.bind, wpFoldCut_liftBind_of_not _ _ _ hc]
+      simp only [ih, Cursor.atCallOf_down_of_not charged hc, Cursor.residual_down,
         Cursor.occurrencesOf_trace_down_of_not charged hc]
 
 /-- A cut that falls after the first part of a sequence passes it: `Φ₀` reads the first part, and
@@ -104,13 +95,11 @@ theorem wpFoldCut_bind_of_le {y : FreeM P β} {n : ℕ} (hy : CallsExactly charg
   induction hy generalizing k with
   | pure x => rfl
   | @charged a h next n _ ih =>
-    obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := Nat.exists_eq_succ_of_ne_zero (by omega)
-    change wpFoldCut Φ₀ Ψ Φ₁ charged (k + 1) (FreeM.liftBind a fun b => (next b).bind f) post = _
-    rw [wpFoldCut_liftBind_succ _ _ _ h, wpFold_liftBind, Nat.add_sub_add_right]
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero (Nat.ne_zero_of_lt hk)
+    rw [FreeM.bind, wpFoldCut_liftBind_succ _ _ _ h, wpFold_liftBind, Nat.add_sub_add_right]
     exact congrArg (Φ₀ a) (funext fun b => ih b (Nat.le_of_succ_le_succ hk))
   | @other a h next n _ ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => (next b).bind f) post = _
-    rw [wpFoldCut_liftBind_of_not _ _ _ h, wpFold_liftBind]
+    rw [FreeM.bind, wpFoldCut_liftBind_of_not _ _ _ h, wpFold_liftBind]
     exact congrArg (Φ₀ a) (funext fun b => ih b hk)
 
 /-- A cut that falls inside the first part of a sequence is a cut of the first part, and `Φ₁`
@@ -122,17 +111,15 @@ theorem wpFoldCut_bind_of_lt {y : FreeM P β} {n : ℕ} (hy : CallsExactly charg
   induction hy generalizing k with
   | pure x => exact absurd hk (Nat.not_lt_zero k)
   | @charged a h next n _ ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => (next b).bind f) post = _
     cases k with
     | zero =>
-      rw [wpFoldCut_liftBind_zero _ _ _ h, wpFoldCut_liftBind_zero _ _ _ h]
+      rw [FreeM.bind, wpFoldCut_liftBind_zero _ _ _ h, wpFoldCut_liftBind_zero _ _ _ h]
       exact congrArg (Ψ a) (funext fun b => wpFold_bind' Φ₁ (next b) f post)
     | succ k =>
-      rw [wpFoldCut_liftBind_succ _ _ _ h, wpFoldCut_liftBind_succ _ _ _ h]
+      rw [FreeM.bind, wpFoldCut_liftBind_succ _ _ _ h, wpFoldCut_liftBind_succ _ _ _ h]
       exact congrArg (Φ₀ a) (funext fun b => ih b (Nat.lt_of_succ_lt_succ hk))
   | @other a h next n _ ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => (next b).bind f) post = _
-    rw [wpFoldCut_liftBind_of_not _ _ _ h, wpFoldCut_liftBind_of_not _ _ _ h]
+    rw [FreeM.bind, wpFoldCut_liftBind_of_not _ _ _ h, wpFoldCut_liftBind_of_not _ _ _ h]
     exact congrArg (Φ₀ a) (funext fun b => ih b hk)
 
 end Bind
@@ -152,15 +139,11 @@ theorem cutAt_bind_of_le {y : FreeM P β} {n : ℕ} (hy : CallsExactly charged y
   induction hy generalizing k with
   | pure x => rfl
   | @charged a h next n _ ih =>
-    obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := Nat.exists_eq_succ_of_ne_zero (by omega)
-    change cutAt charged (k + 1) (FreeM.liftBind a fun b => (next b).bind f) =
-      FreeM.liftBind a fun b => (next b).bind fun b' => cutAt charged (k + 1 - (n + 1)) (f b')
-    rw [cutAt_liftBind_succ h, Nat.add_sub_add_right]
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero (Nat.ne_zero_of_lt hk)
+    rw [FreeM.bind, cutAt_liftBind_succ h, Nat.add_sub_add_right]
     exact congrArg (FreeM.liftBind a) (funext fun b => ih b (Nat.le_of_succ_le_succ hk))
   | @other a h next n _ ih =>
-    change cutAt charged k (FreeM.liftBind a fun b => (next b).bind f) =
-      FreeM.liftBind a fun b => (next b).bind fun b' => cutAt charged (k - n) (f b')
-    rw [cutAt_liftBind_of_not h]
+    rw [FreeM.bind, cutAt_liftBind_of_not h]
     exact congrArg (FreeM.liftBind a) (funext fun b => ih b hk)
 
 /-- A program cut that falls inside the first part of a sequence is the cut of the first part,
@@ -171,17 +154,15 @@ theorem cutAt_bind_of_lt {y : FreeM P β} {n : ℕ} (hy : CallsExactly charged y
   induction hy generalizing k with
   | pure x => exact absurd hk (Nat.not_lt_zero k)
   | @charged a h next n _ ih =>
-    change cutAt charged k (FreeM.liftBind a fun b => (next b).bind f) = _
     cases k with
     | zero =>
-      rw [cutAt_liftBind_zero h, cutAt_liftBind_zero h]
+      rw [FreeM.bind, cutAt_liftBind_zero h, cutAt_liftBind_zero h]
       rfl
     | succ k =>
-      rw [cutAt_liftBind_succ h, cutAt_liftBind_succ h, FreeM.map_liftBind]
+      rw [FreeM.bind, cutAt_liftBind_succ h, cutAt_liftBind_succ h, FreeM.map_liftBind]
       exact congrArg (FreeM.liftBind a) (funext fun b => ih b (Nat.lt_of_succ_lt_succ hk))
   | @other a h next n _ ih =>
-    change cutAt charged k (FreeM.liftBind a fun b => (next b).bind f) = _
-    rw [cutAt_liftBind_of_not h, cutAt_liftBind_of_not h, FreeM.map_liftBind]
+    rw [FreeM.bind, cutAt_liftBind_of_not h, cutAt_liftBind_of_not h, FreeM.map_liftBind]
     exact congrArg (FreeM.liftBind a) (funext fun b => ih b hk)
 
 end BindProgram
@@ -208,10 +189,10 @@ theorem CallsExactly.liftM (handler : (a : P.A) → FreeM Q (P.B a)) {chargedP :
   induction hx with
   | pure r => exact .pure r
   | @charged a h next n _ ih =>
-    have h1 : CallsExactly chargedQ (handler a) 1 := by simpa only [h, ↓reduceIte] using hh a
+    have h1 : CallsExactly chargedQ (handler a) 1 := by simpa [h] using hh a
     exact h1.bind ih
   | @other a h next n _ ih =>
-    have h0 : CallsExactly chargedQ (handler a) 0 := by simpa only [h, ↓reduceIte] using hh a
+    have h0 : CallsExactly chargedQ (handler a) 0 := by simpa [h] using hh a
     exact h0.bind ih
 
 variable (handler : (a : P.A) → FreeM Q (P.B a)) (Φ₀ Ψ Φ₁ : OpSpec Q l)
@@ -229,27 +210,22 @@ theorem wpFoldCut_liftM
     wpFoldCut Φ₀ Ψ Φ₁ chargedQ k (x.liftM handler) post =
       wpFoldCut (Φ₀.pullback handler) (OpSpec.pullbackCut handler Φ₀ Ψ Φ₁ chargedQ)
         (Φ₁.pullback handler) chargedP k x post := by
-  induction x generalizing k with
+  induction x using FreeM.rec generalizing k with
   | pure r => rfl
-  | lift_bind a next ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ chargedQ k
-        ((handler a).bind fun b => (next b).liftM handler) post =
-      wpFoldCut (Φ₀.pullback handler) (OpSpec.pullbackCut handler Φ₀ Ψ Φ₁ chargedQ)
-        (Φ₁.pullback handler) chargedP k (FreeM.liftBind a next) post
+  | liftBind a next ih =>
+    change wpFoldCut Φ₀ Ψ Φ₁ chargedQ k ((handler a).bind fun b => (next b).liftM handler) post = _
     by_cases hc : chargedP a
-    · have h1 : CallsExactly chargedQ (handler a) 1 := by
-        simpa only [hc, ↓reduceIte] using hh a
+    · have h1 : CallsExactly chargedQ (handler a) 1 := by simpa [hc] using hh a
       cases k with
       | zero =>
         rw [wpFoldCut_bind_of_lt _ _ _ h1 _ Nat.zero_lt_one, wpFoldCut_liftBind_zero _ _ _ hc]
-        simp only [wpFold_liftM]
-        rfl
+        exact congrArg (wpFoldCut Φ₀ Ψ Φ₁ chargedQ 0 (handler a))
+          (funext fun b => wpFold_liftM handler Φ₁ (next b) post)
       | succ k =>
-        rw [wpFoldCut_bind_of_le _ _ _ h1 _ (Nat.succ_le_succ (Nat.zero_le k)),
+        rw [wpFoldCut_bind_of_le _ _ _ h1 _ (Nat.le_add_left 1 k),
           wpFoldCut_liftBind_succ _ _ _ hc]
         exact congrArg (wpFold Φ₀ (handler a)) (funext fun b => ih b k)
-    · have h0 : CallsExactly chargedQ (handler a) 0 := by
-        simpa only [hc, ↓reduceIte] using hh a
+    · have h0 : CallsExactly chargedQ (handler a) 0 := by simpa [hc] using hh a
       rw [wpFoldCut_bind_of_le _ _ _ h0 _ (Nat.zero_le k), wpFoldCut_liftBind_of_not _ _ _ hc]
       exact congrArg (wpFold Φ₀ (handler a)) (funext fun b => ih b k)
 
@@ -284,30 +260,23 @@ theorem wpFoldCut_run_liftM
     wpFoldCut Φ₀ Ψ Φ₁ chargedQ k ((x.liftM handler).run s) (fun z => post z.1 z.2) =
       wpFoldCut (Φ₀.statePullback handler) (OpSpec.statePullbackCut handler Φ₀ Ψ Φ₁ chargedQ)
         (Φ₁.statePullback handler) chargedP k x post s := by
-  induction x generalizing k s with
+  induction x using FreeM.rec generalizing k s with
   | pure r => rfl
-  | lift_bind a next ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ chargedQ k
-        ((handler a >>= fun b => (next b).liftM handler).run s) (fun z => post z.1 z.2) =
-      wpFoldCut (Φ₀.statePullback handler) (OpSpec.statePullbackCut handler Φ₀ Ψ Φ₁ chargedQ)
-        (Φ₁.statePullback handler) chargedP k (FreeM.liftBind a next) post s
-    rw [StateT.run_bind]
-    change wpFoldCut Φ₀ Ψ Φ₁ chargedQ k (FreeM.bind ((handler a).run s)
-      fun p : P.B a × σ => ((next p.1).liftM handler).run p.2) (fun z => post z.1 z.2) = _
+  | liftBind a next ih =>
+    change wpFoldCut Φ₀ Ψ Φ₁ chargedQ k (((handler a).run s).bind fun p =>
+      ((next p.1).liftM handler).run p.2) (fun z => post z.1 z.2) = _
     by_cases hc : chargedP a
-    · have h1 : CallsExactly chargedQ ((handler a).run s) 1 := by
-        simpa only [hc, ↓reduceIte] using hh a s
+    · have h1 : CallsExactly chargedQ ((handler a).run s) 1 := by simpa [hc] using hh a s
       cases k with
       | zero =>
         rw [wpFoldCut_bind_of_lt _ _ _ h1 _ Nat.zero_lt_one, wpFoldCut_liftBind_zero _ _ _ hc]
-        simp only [wpFold_run_liftM]
-        rfl
+        exact congrArg (wpFoldCut Φ₀ Ψ Φ₁ chargedQ 0 ((handler a).run s))
+          (funext fun p => wpFold_run_liftM handler Φ₁ (next p.1) post p.2)
       | succ k =>
-        rw [wpFoldCut_bind_of_le _ _ _ h1 _ (Nat.succ_le_succ (Nat.zero_le k)),
+        rw [wpFoldCut_bind_of_le _ _ _ h1 _ (Nat.le_add_left 1 k),
           wpFoldCut_liftBind_succ _ _ _ hc]
         exact congrArg (wpFold Φ₀ ((handler a).run s)) (funext fun p => ih p.1 k p.2)
-    · have h0 : CallsExactly chargedQ ((handler a).run s) 0 := by
-        simpa only [hc, ↓reduceIte] using hh a s
+    · have h0 : CallsExactly chargedQ ((handler a).run s) 0 := by simpa [hc] using hh a s
       rw [wpFoldCut_bind_of_le _ _ _ h0 _ (Nat.zero_le k), wpFoldCut_liftBind_of_not _ _ _ hc]
       exact congrArg (wpFold Φ₀ ((handler a).run s)) (funext fun p => ih p.1 k p.2)
 
@@ -333,35 +302,24 @@ theorem cutAt_liftM (handler : (a : P.A) → FreeM Q (P.B a)) (chargedP : P.A �
     cutAt chargedQ k (x.liftM handler) =
       ((cutAt chargedP k x).liftM handler).bind fun rest =>
         cutAt chargedQ 0 (rest.liftM handler) := by
-  induction x generalizing k with
+  induction x using FreeM.rec generalizing k with
   | pure r => rfl
-  | lift_bind a next ih =>
-    change cutAt chargedQ k ((handler a).bind fun b => (next b).liftM handler) =
-      ((cutAt chargedP k (FreeM.liftBind a next)).liftM handler).bind fun rest =>
-        cutAt chargedQ 0 (rest.liftM handler)
-    have hstep : ∀ k, (FreeM.liftM handler
-          (FreeM.liftBind a fun b => cutAt chargedP k (next b))).bind
-          (fun rest => cutAt chargedQ 0 (rest.liftM handler)) =
-        (handler a).bind fun b => cutAt chargedQ k ((next b).liftM handler) := by
-      intro k
-      change ((handler a).bind fun b => (cutAt chargedP k (next b)).liftM handler).bind _ = _
-      rw [FreeM.bind_assoc]
-      exact congrArg ((handler a).bind) (funext fun b => (ih b k).symm)
+  | liftBind a next ih =>
+    change cutAt chargedQ k ((handler a).bind fun b => (next b).liftM handler) = _
     by_cases hc : chargedP a
-    · have h1 : CallsExactly chargedQ (handler a) 1 := by
-        simpa only [hc, ↓reduceIte] using hh a
+    · have h1 : CallsExactly chargedQ (handler a) 1 := by simpa [hc] using hh a
       cases k with
       | zero =>
         rw [cutAt_liftBind_zero hc]
         rfl
       | succ k =>
-        rw [cutAt_bind_of_le h1 _ (Nat.succ_le_succ (Nat.zero_le k)), cutAt_liftBind_succ hc,
-          hstep]
-        rfl
-    · have h0 : CallsExactly chargedQ (handler a) 0 := by
-        simpa only [hc, ↓reduceIte] using hh a
-      rw [cutAt_bind_of_le h0 _ (Nat.zero_le k), cutAt_liftBind_of_not hc, hstep]
-      rfl
+        rw [cutAt_bind_of_le h1 _ (Nat.le_add_left 1 k), cutAt_liftBind_succ hc]
+        exact (congrArg (handler a).bind (funext fun b => ih b k)).trans
+          (FreeM.bind_assoc _ _ _).symm
+    · have h0 : CallsExactly chargedQ (handler a) 0 := by simpa [hc] using hh a
+      rw [cutAt_bind_of_le h0 _ (Nat.zero_le k), cutAt_liftBind_of_not hc]
+      exact (congrArg (handler a).bind (funext fun b => ih b k)).trans
+        (FreeM.bind_assoc _ _ _).symm
 
 /-- **The program cut of a program run through a stateful handler.** If the handler makes one
 charged call for each charged operation of its source and none for the others, from every state,
@@ -376,46 +334,25 @@ theorem cutAt_run_liftM {σ : Type uB} (handler : (a : P.A) → StateT σ (FreeM
     cutAt chargedQ k ((x.liftM handler).run s) =
       (((cutAt chargedP k x).liftM handler).run s).bind fun z =>
         cutAt chargedQ 0 ((z.1.liftM handler).run z.2) := by
-  induction x generalizing k s with
+  induction x using FreeM.rec generalizing k s with
   | pure r => rfl
-  | lift_bind a next ih =>
-    change cutAt chargedQ k ((handler a >>= fun b => (next b).liftM handler).run s) =
-      (((cutAt chargedP k (FreeM.liftBind a next)).liftM handler).run s).bind fun z =>
-        cutAt chargedQ 0 ((z.1.liftM handler).run z.2)
-    have hstep : ∀ k, ((FreeM.liftM handler
-          (FreeM.liftBind a fun b => cutAt chargedP k (next b))).run s).bind
-          (fun z => cutAt chargedQ 0 ((z.1.liftM handler).run z.2)) =
-        ((handler a).run s).bind fun p =>
-          cutAt chargedQ k (((next p.1).liftM handler).run p.2) := by
-      intro k
-      change ((handler a >>= fun b => (cutAt chargedP k (next b)).liftM handler).run s).bind _
-        = _
-      rw [StateT.run_bind]
-      change (FreeM.bind ((handler a).run s) fun p : P.B a × σ =>
-        ((cutAt chargedP k (next p.1)).liftM handler).run p.2).bind _ = _
-      rw [FreeM.bind_assoc]
-      exact congrArg (((handler a).run s).bind) (funext fun p => (ih p.1 k p.2).symm)
+  | liftBind a next ih =>
+    change cutAt chargedQ k (((handler a).run s).bind fun p =>
+      ((next p.1).liftM handler).run p.2) = _
     by_cases hc : chargedP a
-    · have h1 : CallsExactly chargedQ ((handler a).run s) 1 := by
-        simpa only [hc, ↓reduceIte] using hh a s
+    · have h1 : CallsExactly chargedQ ((handler a).run s) 1 := by simpa [hc] using hh a s
       cases k with
       | zero =>
         rw [cutAt_liftBind_zero hc]
         rfl
       | succ k =>
-        rw [StateT.run_bind]
-        change cutAt chargedQ (k + 1) (FreeM.bind ((handler a).run s)
-          fun p : P.B a × σ => ((next p.1).liftM handler).run p.2) = _
-        rw [cutAt_bind_of_le h1 _ (Nat.succ_le_succ (Nat.zero_le k)), cutAt_liftBind_succ hc,
-          hstep]
-        rfl
-    · have h0 : CallsExactly chargedQ ((handler a).run s) 0 := by
-        simpa only [hc, ↓reduceIte] using hh a s
-      rw [StateT.run_bind]
-      change cutAt chargedQ k (FreeM.bind ((handler a).run s)
-        fun p : P.B a × σ => ((next p.1).liftM handler).run p.2) = _
-      rw [cutAt_bind_of_le h0 _ (Nat.zero_le k), cutAt_liftBind_of_not hc, hstep]
-      rfl
+        rw [cutAt_bind_of_le h1 _ (Nat.le_add_left 1 k), cutAt_liftBind_succ hc]
+        exact (congrArg ((handler a).run s).bind (funext fun p => ih p.1 k p.2)).trans
+          (FreeM.bind_assoc _ _ _).symm
+    · have h0 : CallsExactly chargedQ ((handler a).run s) 0 := by simpa [hc] using hh a s
+      rw [cutAt_bind_of_le h0 _ (Nat.zero_le k), cutAt_liftBind_of_not hc]
+      exact (congrArg ((handler a).run s).bind (funext fun p => ih p.1 k p.2)).trans
+        (FreeM.bind_assoc _ _ _).symm
 
 end HandlerProgram
 

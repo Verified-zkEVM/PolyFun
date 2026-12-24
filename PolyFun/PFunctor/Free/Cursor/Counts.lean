@@ -45,12 +45,9 @@ variable (charged : P.A → Prop) [DecidablePred charged]
 theorem occurrencesOf_eq_charge (events : TraceList P) :
     occurrencesOf charged events =
       charge (fun event : P.Idx => if charged event.1 then 1 else 0) events := by
-  change (FreeMonoid.toList events).countP _ = ((FreeMonoid.toList events).map _).sum
-  induction FreeMonoid.toList events with
-  | nil => rfl
-  | cons event tail ih =>
-    rw [List.countP_cons, List.map_cons, List.sum_cons, ih, add_comm]
-    by_cases h : charged event.1 <;> simp [h]
+  induction events using FreeMonoid.inductionOn' with
+  | one => rfl
+  | of_mul event tail ih => rw [occurrencesOf_of_mul, charge_cons, ih, add_comm]
 
 end TraceList
 
@@ -95,21 +92,18 @@ theorem callsExactly_iff_forall_charge_eq [∀ a, Nonempty (P.B a)] {x : FreeM P
     obtain rfl : 0 = n := h PUnit.unit
     exact .pure r
   | liftBind a next ih =>
-    obtain ⟨b₀⟩ := (inferInstance : Nonempty (P.B a))
-    obtain ⟨tail₀⟩ := (programProgress_of_nonempty (next b₀)).nonempty_path
-    have h₀ := h ⟨b₀, tail₀⟩
-    rw [Path.charge_liftBind] at h₀
     by_cases hc : charged a
-    · rw [ite_eq_left hc] at h₀
+    · obtain ⟨b₀⟩ := (inferInstance : Nonempty (P.B a))
+      obtain ⟨tail₀⟩ := (programProgress_of_nonempty (next b₀)).nonempty_path
+      have h₀ := h ⟨b₀, tail₀⟩
+      rw [Path.charge_liftBind, ite_eq_left hc] at h₀
       obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
       refine .charged hc fun b => ih b fun tail => ?_
       have hb := h ⟨b, tail⟩
       rw [Path.charge_liftBind, ite_eq_left hc] at hb
       omega
-    · refine .other hc fun b => ih b fun tail => ?_
-      have hb := h ⟨b, tail⟩
-      rw [Path.charge_liftBind, ite_eq_right hc, zero_add] at hb
-      exact hb
+    · exact .other hc fun b => ih b fun tail => by
+        simpa only [Path.charge_liftBind, ite_eq_right hc, zero_add] using h ⟨b, tail⟩
 
 /-- An exact count of the calls of `charged` is a roll bound with that budget. -/
 theorem CallsExactly.isRollBound {x : FreeM P α} {n : ℕ} (h : CallsExactly charged x n) :

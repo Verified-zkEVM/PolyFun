@@ -113,11 +113,8 @@ theorem IsChargeBound.bind_of_wpFold {β : Type v'} {x : FreeM P α} {f : α →
 theorem IsChargeBound.bind_support {β : Type v'}
     {x : FreeM P α} {f : α → FreeM P β} {B₁ B₂ : ω} (hx : IsChargeBound x c B₁ s)
     (hf : ∀ a ∈ support x, IsChargeBound (f a) c B₂) :
-    IsChargeBound (FreeM.bind x f) c (B₁ + B₂) s := by
-  refine hx.bind_of_le_support le_self_add fun a ha s' hs' => ?_
-  have := (hf a ha).add_left s'
-  rw [add_zero] at this
-  exact this.mono (by gcongr)
+    IsChargeBound (FreeM.bind x f) c (B₁ + B₂) s :=
+  hx.bind_of_wpFold ((wpFold_demonic_iff_allOutputs x (· ∈ support x)).2 fun _ ha => ha) hf
 
 end CanonicalBound
 
@@ -168,24 +165,18 @@ variable [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] [AddRightMono ω] 
 
 /-- The leaf costs split off over reachable results only. -/
 theorem costWith_le_cost_add_support (x : FreeM P α) (k : α → ω) :
-    costWith c x k ≤ cost c x + ⨆ a ∈ support x, k a := by
-  induction x using FreeM.rec with
-  | pure a =>
-    exact (le_iSup₂ (f := fun a' (_ : a' ∈ support (FreeM.pure a : FreeM P α)) => k a') a
-      (FreeM.CanReturn.pure a)).trans (le_of_eq (zero_add _).symm)
-  | liftBind a r ih =>
-    rw [costWith_liftBind, cost_liftBind, add_assoc]
-    refine add_le_add le_rfl (iSup_le fun b => (ih b).trans (add_le_add
-      (le_iSup (fun b => cost c (r b)) b) (iSup₂_le fun a' ha' => ?_)))
-    exact le_iSup₂ (f := fun a' (_ : a' ∈ support (FreeM.liftBind a r)) => k a') a'
-      (FreeM.CanReturn.liftBind b ha')
+    costWith c x k ≤ cost c x + ⨆ a ∈ support x, k a :=
+  calc
+    costWith c x k ≤ costWith c x fun _ => ⨆ a ∈ support x, k a :=
+      wpFold_mono_of_forall_mem_support (OpSpec.charge_mono c) fun _ ha => le_biSup k ha
+    _ ≤ cost c x + ⨆ _ : α, ⨆ a ∈ support x, k a := costWith_le_cost_add x _
+    _ ≤ cost c x + ⨆ a ∈ support x, k a := add_le_add_right iSup_const_le _
 
 /-- The cost of a sequence is at most the cost of the first part plus the worst continuation at a
 reachable result. -/
 theorem cost_bind_le_support {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
-    cost c (FreeM.bind x f) ≤ cost c x + ⨆ a ∈ support x, cost c (f a) := by
-  rw [cost_bind]
-  exact costWith_le_cost_add_support x _
+    cost c (FreeM.bind x f) ≤ cost c x + ⨆ a ∈ support x, cost c (f a) :=
+  (cost_bind x f).trans_le (costWith_le_cost_add_support x _)
 
 end Cost
 
@@ -233,13 +224,8 @@ theorem callsIn_iff_forall_mayCall (x : FreeM P α) :
   induction x using FreeM.rec with
   | pure v => exact iff_of_true trivial fun _ h => h.elim
   | liftBind a' r ih =>
-    rw [callsIn_liftBind_iff]
-    simp only [mayCall_liftBind_iff, ih]
-    constructor
-    · rintro ⟨ha, hr⟩ a (rfl | ⟨b, hb⟩)
-      exacts [ha, hr b a hb]
-    · intro h
-      exact ⟨h a' (Or.inl rfl), fun b a hb => h a (Or.inr ⟨b, hb⟩)⟩
+    simp only [callsIn_liftBind_iff, mayCall_liftBind_iff, ih]
+    grind
 
 /-- Every program calls only at positions of the whole interface. -/
 @[simp]
@@ -277,10 +263,7 @@ theorem liftM_congr_of_callsIn {m : Type uB → Type v'} [Monad m] {α : Type uB
     x.liftM h = x.liftM h' := by
   induction x using FreeM.rec with
   | pure a => rfl
-  | liftBind a r ih =>
-    change (h a >>= fun b => (r b).liftM h) = h' a >>= fun b => (r b).liftM h'
-    rw [hh a hS.1]
-    exact bind_congr fun b => ih b (hS.2 b)
+  | liftBind a r ih => exact congrArg₂ bind (hh a hS.1) (funext fun b => ih b (hS.2 b))
 
 /-- **Free-handler transfer on the positions called.** Step certificates are needed only on
 `S`. -/

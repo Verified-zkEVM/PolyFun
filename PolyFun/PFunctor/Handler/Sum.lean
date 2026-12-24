@@ -86,15 +86,13 @@ instance instHAdd :
 
 /-- Pulling a sum handler back along the left injection gives the left handler. -/
 @[simp] theorem sum_comapLens_inl [Functor m] [LawfulFunctor m] (f : Handler m P)
-    (g : Handler m Q) : (sum f g).comapLens Lens.inl = f := by
-  ext a
-  exact id_map (f a)
+    (g : Handler m Q) : (sum f g).comapLens Lens.inl = f :=
+  Handler.ext fun a => id_map (f a)
 
 /-- Pulling a sum handler back along the right injection gives the right handler. -/
 @[simp] theorem sum_comapLens_inr [Functor m] [LawfulFunctor m] (f : Handler m P)
-    (g : Handler m Q) : (sum f g).comapLens Lens.inr = g := by
-  ext b
-  exact id_map (g b)
+    (g : Handler m Q) : (sum f g).comapLens Lens.inr = g :=
+  Handler.ext fun b => id_map (g b)
 
 /-- Changing the target monad acts independently on both component handlers. -/
 theorem mapTarget_sum {n : Type u → Type w} (transform : ∀ {α : Type u}, m α → n α)
@@ -203,11 +201,7 @@ theorem liftM_mapLens_inl_eq_of_apply (h : Handler m (P + Q : PFunctor.{max uA�
     (x.mapLens Lens.inl).liftM h = x.liftM f := by
   induction x with
   | pure _ => rfl
-  | lift_bind a next ih =>
-      change (h (.inl a) >>= fun answer => ((next answer).mapLens Lens.inl).liftM h) =
-        (f a >>= fun answer => (next answer).liftM f)
-      rw [hf a]
-      exact congrArg (fun k => f a >>= k) (funext ih)
+  | lift_bind a next ih => exact congrArg₂ bind (hf a) (funext ih)
 
 /-- Interpreting a program relabelled along `Lens.inr` through a handler that agrees with `g` on
 right positions is interpreting the original program through `g`. -/
@@ -216,11 +210,7 @@ theorem liftM_mapLens_inr_eq_of_apply (h : Handler m (P + Q : PFunctor.{max uA�
     (x.mapLens Lens.inr).liftM h = x.liftM g := by
   induction x with
   | pure _ => rfl
-  | lift_bind a next ih =>
-      change (h (.inr a) >>= fun answer => ((next answer).mapLens Lens.inr).liftM h) =
-        (g a >>= fun answer => (next answer).liftM g)
-      rw [hg a]
-      exact congrArg (fun k => g a >>= k) (funext ih)
+  | lift_bind b next ih => exact congrArg₂ bind (hg b) (funext ih)
 
 /-- Interpreting a program relabelled along `Lens.inl` through `sum f g` is interpreting the
 original program through `f`. -/

@@ -182,7 +182,7 @@ theorem takeUntil_liftBind_of_not_stop {a : P.A} {next : P.B a → FreeM P α}
       FreeM.liftBind a fun answer =>
         FreeM.map (Cursor.down answer)
           (takeUntil (next answer) fun c => stop (Cursor.down answer c)) := by
-  rw [takeUntil, ite_eq_right (by rw [h]; exact Bool.false_ne_true)]
+  rw [takeUntil, ite_eq_right (Bool.ne_true_of_eq_false h)]
 
 /-- The prefix up to the stopping point, followed by what is left, is the program. -/
 theorem takeUntil_bind_residual : (program : FreeM P α) → (stop : Cursor program → Bool) →
@@ -222,7 +222,7 @@ theorem cut_of_not_stop {a : P.A} {next : P.B a → FreeM P α}
     (path : Path (next answer)) :
     cut (FreeM.liftBind a next) stop (⟨answer, path⟩ : Path (FreeM.liftBind a next)) =
       (cut (next answer) (fun c => stop (Cursor.down answer c)) path).down answer := by
-  rw [cut, ite_eq_right (by rw [h]; exact Bool.false_ne_true)]
+  rw [cut, ite_eq_right (Bool.ne_true_of_eq_false h)]
 
 /-- Cutting a path loses nothing: the cut path stands for the path. -/
 @[simp]
@@ -253,35 +253,22 @@ theorem withPath_bind_cut {β : Type w} : (program : FreeM P α) → (stop : Cur
         (withPath cursor.residual).bind fun rest => k ⟨cursor, rest⟩
   | .pure _, _, _ => rfl
   | .liftBind a next, stop, k => by
-    rw [withPath_liftBind_bind]
     cases h : stop (Cursor.root (FreeM.liftBind a next))
-    · rw [takeUntil_liftBind_of_not_stop h]
+    · rw [withPath_liftBind_bind, takeUntil_liftBind_of_not_stop h]
       refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
-      rw [FreeM.bind_map]
-      refine Eq.trans ?_ (withPath_bind_cut (next answer) (fun c => stop (Cursor.down answer c))
-        fun pointed => k (pointed.down answer))
-      refine congrArg (FreeM.bind _) (funext fun path => ?_)
-      rw [Path.cut_of_not_stop h]
-    · rw [takeUntil_liftBind_of_stop h]
-      change _ = (withPath (FreeM.liftBind a next)).bind
-        fun rest => k ⟨Cursor.root (FreeM.liftBind a next), rest⟩
-      rw [withPath_liftBind_bind]
-      refine congrArg (FreeM.liftBind a)
-        (funext fun answer => congrArg (FreeM.bind _) (funext fun path => ?_))
-      rw [Path.cut_of_stop h]
+      simp only [Path.cut_of_not_stop h, FreeM.bind_map]
+      exact withPath_bind_cut (next answer) _ fun pointed => k (pointed.down answer)
+    · simp only [takeUntil_liftBind_of_stop h, Path.cut_of_stop h]
+      rfl
 
 /-- A complete run is a run to the stopping point, a run of what is left, and the plug. -/
 theorem withPath_eq_takeUntil_bind (program : FreeM P α) (stop : Cursor program → Bool) :
     withPath program =
       (takeUntil program stop).bind fun cursor =>
-        FreeM.map cursor.plug (withPath cursor.residual) :=
-  calc withPath program = FreeM.map id (withPath program) := (FreeM.id_map _).symm
-    _ = (withPath program).bind fun path => FreeM.pure (Path.cut program stop path).toPath :=
-      (congrArg (fun f => FreeM.map f (withPath program))
-        (funext fun path => (Path.toPath_cut program stop path).symm)).trans
-        (FreeM.bind_pure_comp _ _).symm
-    _ = _ := (withPath_bind_cut program stop fun pointed => FreeM.pure pointed.toPath).trans
-      (congrArg (FreeM.bind _) (funext fun cursor => FreeM.bind_pure_comp cursor.plug _))
+        FreeM.map cursor.plug (withPath cursor.residual) := by
+  have h := withPath_bind_cut program stop fun pointed => pure pointed.toPath
+  simp only [Path.toPath_cut, FreeM.bind_pure] at h
+  exact h.trans (congrArg (FreeM.bind _) (funext fun cursor => FreeM.bind_pure_comp cursor.plug _))
 
 /-- Run a program to the stopping point, then run what is left twice, each run with its own
 answers. -/
@@ -361,9 +348,7 @@ theorem Cursor.head?_eq_of_trace_plug {program : FreeM P α} (c : Cursor program
   | pure => cases htail
   | liftBind a next =>
       obtain ⟨b, _⟩ := tail
-      have he : (⟨a, b⟩ : P.Idx) = e := (List.cons.inj htail).1
-      subst e
-      rfl
+      exact congrArg (fun event : P.Idx => some event.1) (List.cons.inj htail).1
 
 /-- The traces of the two paths of a diverging fork: the trace of the shared prefix, then two
 different answers to one request. -/
@@ -416,21 +401,14 @@ theorem atCall_root_of_ne {a target : P.A} (h : a ≠ target) (next : P.B a → 
 theorem atCall_down_self (target : P.A) {next : P.B target → FreeM P α} (n : ℕ)
     (answer : P.B target) (cursor : Cursor (next answer)) :
     atCall target (n + 1) (Cursor.down answer cursor) = atCall target n cursor := by
-  change decide (head? cursor.residual = some target ∧
-      TraceList.occurrences target
-        (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * cursor.trace) = n + 1) =
-    decide (head? cursor.residual = some target ∧ TraceList.occurrences target cursor.trace = n)
-  rw [TraceList.occurrences_cons_self]
-  exact decide_eq_decide.2 (and_congr_right fun _ => Nat.succ_inj)
+  simp only [atCall, residual_down, trace_down, TraceList.occurrences_cons_self,
+    Nat.add_right_cancel_iff]
 
 /-- Below an answer to another operation, the calls of `target` keep their indices. -/
 theorem atCall_down_of_ne {a target : P.A} (h : a ≠ target) {next : P.B a → FreeM P α} (n : ℕ)
     (answer : P.B a) (cursor : Cursor (next answer)) :
     atCall target n (Cursor.down answer cursor) = atCall target n cursor := by
-  change decide (head? cursor.residual = some target ∧
-      TraceList.occurrences target (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * cursor.trace) = n) =
-    decide (head? cursor.residual = some target ∧ TraceList.occurrences target cursor.trace = n)
-  rw [TraceList.occurrences_cons_of_ne h]
+  rw [atCall, atCall, residual_down, trace_down, TraceList.occurrences_cons_of_ne h]
 
 /-- At a cursor where `atCall target n` holds, the residual program starts with `target`. -/
 theorem head?_residual_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
@@ -463,14 +441,12 @@ theorem Path.head?_residual_cut_atCall_ne_none_iff [DecidableEq P.A] (target : P
         rw [Path.cut_of_stop (Cursor.atCall_root_self a next)]
         exact ⟨fun _ => Nat.succ_pos _, fun _ => Option.some_ne_none a⟩
       | succ n =>
-        rw [Path.cut_of_not_stop (Cursor.atCall_root_self_succ a next n),
-          show (fun c => Cursor.atCall a (n + 1) (Cursor.down answer c)) = Cursor.atCall a n from
-            funext fun c => Cursor.atCall_down_self a n answer c, Nat.succ_lt_succ_iff]
+        rw [Path.cut_of_not_stop (Cursor.atCall_root_self_succ a next n)]
+        simp only [Cursor.atCall_down_self, Nat.succ_lt_succ_iff]
         exact Path.head?_residual_cut_atCall_ne_none_iff a n (next answer) path
     · rw [Path.trace_liftBind, TraceList.occurrences_cons_of_ne h,
-        Path.cut_of_not_stop (Cursor.atCall_root_of_ne h next n),
-        show (fun c => Cursor.atCall target n (Cursor.down answer c)) = Cursor.atCall target n from
-          funext fun c => Cursor.atCall_down_of_ne h n answer c]
+        Path.cut_of_not_stop (Cursor.atCall_root_of_ne h next n)]
+      simp only [Cursor.atCall_down_of_ne h]
       exact Path.head?_residual_cut_atCall_ne_none_iff target n (next answer) path
 
 variable {program : FreeM P α}
@@ -500,11 +476,11 @@ theorem Path.Forked.exists_of_map {β : Type*} (f : α → β) (x : FreeM P α)
     | pure => exact fun _ => rfl
     | liftBind a next ih => exact fun ⟨b, p⟩ => ih b p
   induction x using FreeM.rec with
-  | pure a => exact ⟨⟨Cursor.root _, PUnit.unit, PUnit.unit⟩, by
-      rcases r with ⟨c, p, q⟩
-      revert c p q
-      refine Cursor.forall_pure_iff.mpr ?_
-      exact fun _ _ => ⟨rfl, rfl, rfl, rfl⟩⟩
+  | pure a =>
+    refine ⟨⟨Cursor.root _, PUnit.unit, PUnit.unit⟩, ?_⟩
+    obtain ⟨c, p, q⟩ := r
+    revert c
+    exact Cursor.forall_pure_iff.mpr fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
   | liftBind a next ih =>
     rcases r with ⟨c, p, q⟩
     revert c p q

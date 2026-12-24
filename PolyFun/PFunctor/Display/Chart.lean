@@ -156,12 +156,8 @@ def ofChartTotalEquiv {Q : PFunctor.{uA', uB'}} (f : Chart Q P) :
     (ofChart f).total ≃c Q where
   toChart := ofChartSource f
   invChart := ofChartLift f
-  left_inv := by
-    ext ac bd <;> obtain ⟨a, q, hq⟩ := ac <;> cases hq
-    · rfl
-    · obtain ⟨b, d, hd⟩ := bd
-      cases hd
-      rfl
+  left_inv := Chart.ext _ _ (fun ⟨_, _, rfl⟩ => rfl) fun ⟨_, _, rfl⟩ =>
+    funext fun ⟨_, _, rfl⟩ => rfl
   right_inv := rfl
 
 end Display

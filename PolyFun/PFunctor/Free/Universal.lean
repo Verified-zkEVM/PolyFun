@@ -113,40 +113,19 @@ def foldObj (s : FreeM P PUnit.{uB + 1}) :
 
 /-- The fold `foldObjAt` with leaf labels `label` is the object whose position is `foldShape` and
 whose labels are `label ∘ foldPath`: the position-and-path pair that `foldLens` uses. -/
-theorem foldObjAt_eq {α : Type uB}
-    (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α) :
+theorem foldObjAt_eq {α : Type uB} (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α) :
     foldObjAt M l s label =
-      (Obj.mk (foldShape M l s) (label ∘ foldPath M l s) :
-        M.carrier.Obj α) := by
+      (Obj.mk (foldShape M l s) (label ∘ foldPath M l s) : M.carrier.Obj α) := by
   match s with
-  | .pure u =>
-      cases u
-      rfl
+  | .pure _ => rfl
   | .liftBind a rest =>
-      change
-        extensionHandler M l a >>= (fun d =>
-          foldObjAt M l (rest d)
-            (fun path => label (FreeM.Path.cons a rest d path))) = _
-      have hcont :
-          (fun d => foldObjAt M l (rest d)
-            (fun path => label (FreeM.Path.cons a rest d path))) =
-          (fun d =>
-            (Obj.mk (foldShape M l (rest d))
-              ((fun path => label (FreeM.Path.cons a rest d path)) ∘
-                foldPath M l (rest d)) : M.carrier.Obj α)) := by
-        funext d
-        exact foldObjAt_eq (rest d)
-          (fun path => label (FreeM.Path.cons a rest d path))
-      rw [hcont]
-      rfl
+      exact congrArg (extensionHandler M l a >>= ·) (funext fun d => foldObjAt_eq (rest d) _)
 
 /-- The fold `foldObj` is the object whose position is `foldShape` and whose labels are
 `foldPath`. This is `foldObjAt_eq` at `label = id`. -/
 theorem foldObj_eq (s : FreeM P PUnit.{uB + 1}) :
-    foldObj M l s =
-      (Obj.mk (foldShape M l s) (foldPath M l s) :
-        M.carrier.Obj (FreeM.Path s)) := by
-  simpa [foldObj, Function.comp_def] using foldObjAt_eq M l s id
+    foldObj M l s = (Obj.mk (foldShape M l s) (foldPath M l s) : M.carrier.Obj (FreeM.Path s)) :=
+  foldObjAt_eq M l s id
 
 @[simp]
 theorem foldLens_toFunA (s : (FreeP P).A) :
@@ -189,45 +168,15 @@ theorem foldLens_mul_obj
       Lens.mapObj (M.mul ∘ₗ (foldLens M l ◃ₗ foldLens M l))
         (Obj.mk x id : (FreeP P ◃ FreeP P).Obj
           ((FreeP P ◃ FreeP P).B x)) := by
-  dsimp only
   have h := foldObjAt_append_split M l s next id
-  rw [foldObjAt_eq M l (FreeM.append s next)] at h
-  have houter : foldObjAt M l s id =
-      (Obj.mk (foldShape M l s) (foldPath M l s) :
-        M.carrier.Obj (FreeM.Path s)) := by
-    simpa [Function.comp_def] using foldObjAt_eq M l s id
-  have hinner :
-      (fun path => foldObjAt M l (next path)
-        (fun inner =>
-          (⟨path, inner⟩ :
-            (outer : FreeM.Path s) × FreeM.Path (next outer)))) =
-      (fun path =>
-        (Obj.mk (foldShape M l (next path))
-          ((fun inner =>
-            (⟨path, inner⟩ :
-              (outer : FreeM.Path s) × FreeM.Path (next outer))) ∘
-            foldPath M l (next path)) :
-          M.carrier.Obj
-            ((outer : FreeM.Path s) × FreeM.Path (next outer)))) := by
-    funext path
-    exact foldObjAt_eq M l (next path) (fun inner =>
-      (⟨path, inner⟩ :
-        (outer : FreeM.Path s) × FreeM.Path (next outer)))
-  dsimp only [id] at h
-  rw [houter, hinner] at h
-  simpa [PFunctor.comp, Lens.mapObj, Lens.comp, Lens.compMap,
-    foldLens, mul,
-    SubstMonoid.Extension.bind,
-    Function.comp_def] using h
+  simp only [foldObjAt_eq] at h
+  exact h
 
 /-- The free fold preserves substitution multiplication as a full lens,
 including its backward path map. -/
 theorem foldLens_comp_mul :
-    foldLens M l ∘ₗ mul (P := P) =
-      M.mul ∘ₗ (foldLens M l ◃ₗ foldLens M l) := by
-  apply Lens.ext_mapObj
-  rintro ⟨s, next⟩
-  exact foldLens_mul_obj M l s next
+    foldLens M l ∘ₗ mul (P := P) = M.mul ∘ₗ (foldLens M l ◃ₗ foldLens M l) :=
+  Lens.ext_mapObj _ _ fun ⟨s, next⟩ => foldLens_mul_obj M l s next
 
 /-- Extend a generator lens uniquely to a substitution-monoid homomorphism
 out of the free substitution monoid. -/
@@ -239,26 +188,14 @@ def extend : SubstMonoid.Hom (substMonoid P) M where
 /-- Pointwise container form of the fact that extending a lens and then
 restricting to one-node generators recovers the original lens. -/
 theorem foldLens_comp_generator_obj (a : P.A) :
-    Lens.mapObj (foldLens M l ∘ₗ generator P)
-        (Obj.mk a id : P.Obj (P.B a)) =
-      Lens.mapObj l (Obj.mk a id : P.Obj (P.B a)) := by
-  have hinterp : foldObjAt M l
-      (FreeM.liftBind a (fun _ => FreeM.pure PUnit.unit))
-      (fun path => path.1) = extensionHandler M l a := by
-    change extensionHandler M l a >>= (fun d =>
-      (Pure.pure d : SubstMonoid.Extension M (P.B a))) =
-        extensionHandler M l a
-    exact SubstMonoid.Extension.bind_pure M (extensionHandler M l a)
-  rw [foldObjAt_eq] at hinterp
-  simpa [Lens.mapObj, Lens.comp, foldLens, generator,
-    extensionHandler, Function.comp_def] using hinterp
+    Lens.mapObj (foldLens M l ∘ₗ generator P) (Obj.mk a id : P.Obj (P.B a)) =
+      Lens.mapObj l (Obj.mk a id : P.Obj (P.B a)) :=
+  -- By definition, the left side is `extensionHandler M l a >>= pure`.
+  SubstMonoid.Extension.bind_pure M (extensionHandler M l a)
 
 /-- The free fold extends the supplied generator lens. -/
-theorem foldLens_comp_generator :
-    foldLens M l ∘ₗ generator P = l := by
-  apply Lens.ext_mapObj
-  intro a
-  exact foldLens_comp_generator_obj M l a
+theorem foldLens_comp_generator : foldLens M l ∘ₗ generator P = l :=
+  Lens.ext_mapObj _ _ (foldLens_comp_generator_obj M l)
 
 /-- Folding into the free substitution monoid with its own generator is the
 identity on every path-labelled free-tree object. -/
@@ -267,90 +204,38 @@ theorem foldObjAt_generator_eq {α : Type uB}
     foldObjAt (substMonoid P) (generator P) s label =
       (Obj.mk s label : (FreeP P).Obj α) := by
   match s with
-  | .pure u =>
-      cases u
-      rfl
+  | .pure _ => rfl
   | .liftBind a rest =>
-      change extensionHandler (substMonoid P) (generator P) a >>=
-        (fun d => foldObjAt (substMonoid P) (generator P) (rest d)
-          (fun path => label (FreeM.Path.cons a rest d path))) = _
-      have hcont :
-          (fun d => foldObjAt (substMonoid P) (generator P) (rest d)
-            (fun path => label (FreeM.Path.cons a rest d path))) =
-          (fun d =>
-            (Obj.mk (rest d) (fun path =>
-              label (FreeM.Path.cons a rest d path)) :
-              (FreeP P).Obj α)) := by
-        funext d
-        exact foldObjAt_generator_eq (rest d)
-          (fun path => label (FreeM.Path.cons a rest d path))
-      rw [hcont]
-      rfl
+      exact congrArg (extensionHandler (substMonoid P) (generator P) a >>= ·)
+        (funext fun d => foldObjAt_generator_eq (rest d) _)
 
 variable {Q : PFunctor.{uA, uB}}
 
 /-- For signatures in the same universe pair, the universal fold into the
 free target substitution monoid is the nodewise `FreeP.map`. -/
-theorem foldObjAt_generator_comp_eq (lPQ : Lens P Q)
-    {α : Type uB} (s : FreeM P PUnit.{uB + 1})
-    (label : FreeM.Path s → α) :
+theorem foldObjAt_generator_comp_eq (lPQ : Lens P Q) {α : Type uB}
+    (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α) :
     foldObjAt (substMonoid Q) (generator Q ∘ₗ lPQ) s label =
       Lens.mapObj (map lPQ) (Obj.mk s label : (FreeP P).Obj α) := by
   match s with
-  | .pure u =>
-      cases u
-      rfl
+  | .pure _ => rfl
   | .liftBind a rest =>
-      change extensionHandler (substMonoid Q) (generator Q ∘ₗ lPQ) a >>=
-        (fun d => foldObjAt (substMonoid Q) (generator Q ∘ₗ lPQ)
-          (rest d) (fun path =>
-            label (FreeM.Path.cons a rest d path))) = _
-      have hcont :
-          (fun d => foldObjAt (substMonoid Q) (generator Q ∘ₗ lPQ)
-            (rest d) (fun path =>
-              label (FreeM.Path.cons a rest d path))) =
-          (fun d => Lens.mapObj (map lPQ)
-            (Obj.mk (rest d) (fun path =>
-              label (FreeM.Path.cons a rest d path)) :
-              (FreeP P).Obj α)) := by
-        funext d
-        exact foldObjAt_generator_comp_eq lPQ (rest d)
-          (fun path => label (FreeM.Path.cons a rest d path))
-      rw [hcont]
-      rfl
+      exact congrArg (extensionHandler (substMonoid Q) (generator Q ∘ₗ lPQ) a >>= ·)
+        (funext fun d => foldObjAt_generator_comp_eq lPQ (rest d) _)
 
 /-- Lens-level form of `foldObjAt_generator_comp_eq`. -/
 theorem foldLens_generator_comp (lPQ : Lens P Q) :
-    foldLens (substMonoid Q) (generator Q ∘ₗ lPQ) = map lPQ := by
-  let hobj : ∀ s,
-      (⟨(foldLens (substMonoid Q) (generator Q ∘ₗ lPQ)).toFunA s,
-        (foldLens (substMonoid Q) (generator Q ∘ₗ lPQ)).toFunB s⟩ :
-        (FreeP Q).Obj ((FreeP P).B s)) =
-      ⟨(map lPQ).toFunA s, (map lPQ).toFunB s⟩ := fun s => by
-    have h := foldObjAt_generator_comp_eq lPQ s id
-    rw [foldObjAt_eq] at h
-    change
-      (⟨(foldLens (substMonoid Q)
-          (generator Q ∘ₗ lPQ)).toFunA s,
-        (foldLens (substMonoid Q)
-          (generator Q ∘ₗ lPQ)).toFunB s⟩ :
-        (FreeP Q).Obj ((FreeP P).B s)) =
-      ⟨(map lPQ).toFunA s, (map lPQ).toFunB s⟩ at h
-    exact h
-  apply Lens.ext_mapObj
-  exact hobj
+    foldLens (substMonoid Q) (generator Q ∘ₗ lPQ) = map lPQ :=
+  Lens.ext_mapObj _ _ fun s =>
+    (foldObjAt_eq _ _ s id).symm.trans (foldObjAt_generator_comp_eq lPQ s id)
 
 /-- `FreeP.map` packaged as the substitution-monoid homomorphism induced by
 a generator lens. -/
 def mapHom (lPQ : Lens P Q) :
     SubstMonoid.Hom (substMonoid P) (substMonoid Q) where
   toLens := map lPQ
-  map_one := by
-    rw [← foldLens_generator_comp lPQ]
-    exact foldLens_comp_one (substMonoid Q) (generator Q ∘ₗ lPQ)
-  map_mul := by
-    rw [← foldLens_generator_comp lPQ]
-    exact foldLens_comp_mul (substMonoid Q) (generator Q ∘ₗ lPQ)
+  map_one := foldLens_generator_comp lPQ ▸ foldLens_comp_one _ _
+  map_mul := foldLens_generator_comp lPQ ▸ foldLens_comp_mul _ _
 
 @[simp]
 theorem mapHom_toLens (lPQ : Lens P Q) :
@@ -375,12 +260,8 @@ theorem foldShape_append (s : FreeM P PUnit.{uB + 1})
     (next : FreeM.Path s → FreeM P PUnit.{uB + 1}) :
     foldShape M l (FreeM.append s next) =
       M.mul.toFunA
-        ⟨foldShape M l s,
-          fun direction =>
-            foldShape M l (next (foldPath M l s direction))⟩ := by
-  have h := congrArg Obj.fst (foldLens_mul_obj M l s next)
-  simpa [Lens.mapObj, Lens.comp, Lens.compMap, foldLens, mul,
-    Function.comp_def] using h
+        ⟨foldShape M l s, fun direction => foldShape M l (next (foldPath M l s direction))⟩ :=
+  congrArg Obj.fst (foldLens_mul_obj M l s next)
 
 /-! ## Restriction -/
 
@@ -404,56 +285,25 @@ theorem extensionHandler_restrict
 
 /-- Naturality of the ordinary `FreeM.liftM` fold identifies a homomorphism's
 action on a free-tree object with folding its restriction to generators. -/
-theorem hom_mapObj_eq_foldObjAt
-    (f : SubstMonoid.Hom (substMonoid P) M)
-    (s : FreeM P PUnit.{uB + 1}) {α : Type uB}
-    (label : FreeM.Path s → α) :
+theorem hom_mapObj_eq_foldObjAt (f : SubstMonoid.Hom (substMonoid P) M)
+    (s : FreeM P PUnit.{uB + 1}) {α : Type uB} (label : FreeM.Path s → α) :
     Lens.mapObj f.toLens (Obj.mk s label : (FreeP P).Obj α) =
       foldObjAt M (restrict M f) s label := by
-  have h := FreeM.liftM_natural
-    (extensionHandler (substMonoid P) (generator P))
-    f.toMonadHom (decodeAt s label)
-  have hhandler :
-      (fun a => f.toMonadHom
-        (extensionHandler (substMonoid P) (generator P) a)) =
-      extensionHandler M (restrict M f) := by
-    funext a
-    exact (extensionHandler_restrict M f a).symm
-  rw [hhandler] at h
-  change f.toMonadHom (foldObjAt (substMonoid P) (generator P) s label) =
-    foldObjAt M (restrict M f) s label at h
-  rw [foldObjAt_generator_eq] at h
-  exact h
+  rw [← foldObjAt_generator_eq]
+  exact FreeM.liftM_natural _ f.toMonadHom (decodeAt s label)
 
 /-- Extending the restriction of a free substitution-monoid homomorphism
 recovers the original homomorphism. -/
 @[simp]
-theorem extend_restrict
-    (f : SubstMonoid.Hom (substMonoid P) M) :
-    extend M (restrict M f) = f := by
-  apply SubstMonoid.Hom.ext
-  let hobj : ∀ s,
-      (⟨foldShape M (restrict M f) s,
-        foldPath M (restrict M f) s⟩ :
-        M.carrier.Obj ((FreeP P).B s)) =
-      ⟨f.toLens.toFunA s, f.toLens.toFunB s⟩ := fun s => by
-    have h := hom_mapObj_eq_foldObjAt M f s id
-    rw [foldObjAt_eq] at h
-    change (⟨f.toLens.toFunA s, f.toLens.toFunB s⟩ :
-      M.carrier.Obj ((FreeP P).B s)) =
-        ⟨foldShape M (restrict M f) s,
-          foldPath M (restrict M f) s⟩ at h
-    exact h.symm
-  apply Lens.ext_mapObj
-  exact hobj
+theorem extend_restrict (f : SubstMonoid.Hom (substMonoid P) M) : extend M (restrict M f) = f :=
+  SubstMonoid.Hom.ext _ _ <| Lens.ext_mapObj _ _ fun s =>
+    (foldObjAt_eq M _ s id).symm.trans (hom_mapObj_eq_foldObjAt M f s id).symm
 
 /-- A homomorphism out of the free substitution monoid is uniquely determined
 by its restriction to the generator polynomial. -/
 theorem extend_unique (f : SubstMonoid.Hom (substMonoid P) M)
-    (h : f.toLens ∘ₗ generator P = l) : f = extend M l := by
-  calc
-    f = extend M (restrict M f) := (extend_restrict M f).symm
-    _ = extend M l := congrArg (extend M) h
+    (h : f.toLens ∘ₗ generator P = l) : f = extend M l :=
+  (extend_restrict M f).symm.trans (congrArg (extend M) h)
 
 /-- The universal property of the free substitution monoid: homomorphisms
 out of `substMonoid P` are equivalent to lenses out of the generator

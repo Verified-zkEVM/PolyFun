@@ -235,41 +235,14 @@ private theorem bind_assoc_eq {E : Type uE} {E' : Type uE'} {E'' : Type uE''}
 
 /-- Binding every leaf to the displayed leaf constructor is the right unit,
 after transporting along the corresponding base-tree right-unit equality. -/
-theorem bind_leaf (S : Display.{uA, uB, uC, uD} P)
-    {E : Type uE} {F : E → Type uF}
+theorem bind_leaf (S : Display.{uA, uB, uC, uD} P) {E : Type uE} {F : E → Type uF}
     (t : FreeM P E) (d : FreeM.Displayed (S.toDisplayedAlgebra F) t) :
-    S.transport F (FreeM.bind_pure t)
-        (S.bind t d FreeM.pure fun x dx => S.leaf F x dx) = d := by
-  induction t with
-  | pure x =>
-      cases d
-      rfl
-  | lift_bind a rest ih =>
-      rcases d with ⟨c, children⟩
-      change S.transport F (bind_pure_eq (FreeM.liftBind a rest))
-          ⟨c, fun b e =>
-            S.bind (rest b) (children b e) FreeM.pure fun x dx =>
-              S.leaf F x dx⟩ = ⟨c, children⟩
-      have htransport :
-          S.transport F (bind_pure_eq (FreeM.liftBind a rest))
-              ⟨c, fun b e =>
-                S.bind (rest b) (children b e) FreeM.pure fun x dx =>
-                  S.leaf F x dx⟩ =
-            ⟨c, fun b e =>
-              S.transport F (bind_pure_eq (rest b))
-                (S.bind (rest b) (children b e) FreeM.pure fun x dx =>
-                  S.leaf F x dx)⟩ := by
-        exact S.transport_liftBind F a
-          (funext fun b => bind_pure_eq (rest b)) c
-          (fun b e =>
-            S.bind (rest b) (children b e) FreeM.pure fun x dx =>
-              S.leaf F x dx)
-      rw [htransport]
-      congr
-      funext b e
-      rw [S.transport_proof_irrel F (bind_pure_eq (rest b))
-        (FreeM.bind_pure (rest b))]
-      exact ih b (children b e)
+    S.transport F (FreeM.bind_pure t) (S.bind t d FreeM.pure fun x dx => S.leaf F x dx) = d :=
+  match t, d with
+  | .pure _, _ => rfl
+  | .liftBind a rest, ⟨c, children⟩ =>
+      (S.transport_liftBind F a (funext fun b => FreeM.bind_pure (rest b)) c _).trans <|
+        congrArg (Sigma.mk c) (funext₂ fun b e => S.bind_leaf (rest b) (children b e))
 
 /-- Displayed substitution is associative, with the left-associated result
 transported along `FreeM.bind_assoc` to the right-associated base tree. -/
@@ -285,43 +258,13 @@ theorem bind_assoc (S : Display.{uA, uB, uC, uD} P)
     S.transport H (FreeM.bind_assoc t g h)
         (S.bind (t.bind g) (S.bind t d g dg) h dh) =
       S.bind t d (fun x => (g x).bind h)
-        (fun x dx => S.bind (g x) (dg x dx) h dh) := by
-  induction t with
-  | pure x =>
-      cases d
-      rfl
-  | lift_bind a rest ih =>
-      rcases d with ⟨c, children⟩
-      simp only [FreeM.pure_bind] at children
-      rw [S.transport_proof_irrel H
-        (FreeM.bind_assoc ((FreeM.lift a).bind rest) g h)
-        (bind_assoc_eq g h ((FreeM.lift a).bind rest))]
-      change S.transport H (bind_assoc_eq g h (FreeM.liftBind a rest))
-          ⟨c, fun b e =>
-            S.bind ((rest b).bind g) (S.bind (rest b) (children b e) g dg) h dh⟩ =
-        ⟨c, fun b e =>
-          S.bind (rest b) (children b e) (fun x => (g x).bind h)
-            fun x dx => S.bind (g x) (dg x dx) h dh⟩
-      have htransport :
-          S.transport H (bind_assoc_eq g h (FreeM.liftBind a rest))
-              ⟨c, fun b e =>
-                S.bind ((rest b).bind g)
-                  (S.bind (rest b) (children b e) g dg) h dh⟩ =
-            ⟨c, fun b e =>
-              S.transport H (bind_assoc_eq g h (rest b))
-                (S.bind ((rest b).bind g)
-                  (S.bind (rest b) (children b e) g dg) h dh)⟩ := by
-        exact S.transport_liftBind H a
-          (funext fun b => bind_assoc_eq g h (rest b)) c
-          (fun b e =>
-            S.bind ((rest b).bind g)
-              (S.bind (rest b) (children b e) g dg) h dh)
-      rw [htransport]
-      congr
-      funext b e
-      rw [S.transport_proof_irrel H (bind_assoc_eq g h (rest b))
-        (FreeM.bind_assoc (rest b) g h)]
-      exact ih b (children b e)
+        (fun x dx => S.bind (g x) (dg x dx) h dh) :=
+  match t, d with
+  | .pure _, _ => rfl
+  | .liftBind a rest, ⟨c, children⟩ =>
+      (S.transport_liftBind H a (funext fun b => FreeM.bind_assoc (rest b) g h) c _).trans <|
+        congrArg (Sigma.mk c) <|
+          funext₂ fun b e => S.bind_assoc (rest b) (children b e) g dg h dh
 
 /-- Reverse orientation of displayed substitution associativity. -/
 theorem bind_assoc_symm (S : Display.{uA, uB, uC, uD} P)
@@ -337,9 +280,7 @@ theorem bind_assoc_symm (S : Display.{uA, uB, uC, uD} P)
         (S.bind t d (fun x => (g x).bind h)
           (fun x dx => S.bind (g x) (dg x dx) h dh)) =
       S.bind (t.bind g) (S.bind t d g dg) h dh := by
-  rw [← S.bind_assoc t d g dg h dh]
-  exact S.transport_symm_transport H (FreeM.bind_assoc t g h)
-    (S.bind (t.bind g) (S.bind t d g dg) h dh)
+  rw [← S.bind_assoc t d g dg h dh, S.transport_symm_transport]
 
 end Display
 end PFunctor

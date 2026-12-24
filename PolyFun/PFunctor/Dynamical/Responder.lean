@@ -92,25 +92,9 @@ between the responder-state and interface-direction universes. -/
 @[ext]
 theorem ext (R R' : Responder S q)
     (hAnswer : ∀ state query, R.answer state query = R'.answer state query)
-    (hNext : ∀ state query, R.next state query = R'.next state query) : R = R' := by
-  rcases R with ⟨expose, update⟩
-  rcases R' with ⟨expose', update'⟩
-  have hExpose : expose = expose' := by
-    funext state
-    apply Lens.ext
-    case h₁ =>
-      intro query
-      exact Subsingleton.elim _ _
-    case h₂ =>
-      intro query
-      funext direction
-      cases direction
-      exact hAnswer state query
-  subst expose'
-  congr
-  funext state direction
-  obtain ⟨query, ⟨⟩⟩ := direction
-  exact hNext state query
+    (hNext : ∀ state query, R.next state query = R'.next state query) : R = R' :=
+  show mk' R.answer R.next = mk' R'.answer R'.next from
+    congrArg₂ mk' (funext₂ hAnswer) (funext₂ hNext)
 
 @[simp] theorem expose_mk' (ans : (s : S) → (a : q.A) → q.B a) (nxt : S → q.A → S)
     (s : S) : DynSystem.expose (mk' ans nxt) s = sectionLens (ans s) := rfl

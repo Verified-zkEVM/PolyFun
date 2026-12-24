@@ -122,9 +122,7 @@ theorem length_comp (first : Spine program middle)
     (first.comp second).length = first.length + second.length := by
   induction first with
   | root => simp only [comp, length, Nat.zero_add]
-  | down answer tail ih =>
-      simp only [comp, length, ih]
-      omega
+  | down answer tail ih => rw [comp, length_down, length_down, ih, Nat.add_right_comm]
 
 /-- Erased events visited by a cursor spine. -/
 def trace : {program residual : FreeM P α} →
@@ -150,17 +148,13 @@ theorem trace_comp (first : Spine program middle)
     (first.comp second).trace = first.trace * second.trace := by
   induction first with
   | root => rfl
-  | down answer tail ih =>
-      simp only [comp, trace, ih]
-      rfl
+  | down answer tail ih => rw [comp, trace_down, trace_down, ih, mul_assoc]
 
 theorem length_eq_length_trace (spine : Spine program residual) :
     spine.length = spine.trace.toList.length := by
   induction spine with
   | root => rfl
-  | down answer tail ih =>
-      simp only [length, trace, ih]
-      rfl
+  | down answer tail ih => exact congrArg (· + 1) ih
 
 /-- Plug a complete path through the residual back through a cursor spine. -/
 def plug : {program residual : FreeM P α} →
@@ -245,22 +239,17 @@ theorem residual_down {a : P.A} {next : P.B a → FreeM P α}
 
 /-- The only cursor into a leaf is the root. -/
 theorem forall_pure_iff {x : α} {p : Cursor (FreeM.pure (P := P) x) → Prop} :
-    (∀ cursor, p cursor) ↔ p (root _) := by
-  refine ⟨fun h => h _, fun hroot => ?_⟩
-  rintro ⟨residual, spine⟩
-  cases spine with
-  | root => exact hroot
+    (∀ cursor, p cursor) ↔ p (root _) :=
+  ⟨fun h => h _, fun hroot ⟨_, .root _⟩ => hroot⟩
 
 /-- Every cursor into a node is the root or descends through one answer. -/
 theorem forall_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
     {p : Cursor (FreeM.liftBind a next) → Prop} :
     (∀ cursor, p cursor) ↔ p (root _) ∧ ∀ answer (tail : Cursor (next answer)),
-      p (down answer tail) := by
-  refine ⟨fun h => ⟨h _, fun _ _ => h _⟩, ?_⟩
-  rintro ⟨hroot, hdown⟩ ⟨residual, spine⟩
-  cases spine with
-  | root => exact hroot
-  | down answer tail => exact hdown answer ⟨residual, tail⟩
+      p (down answer tail) :=
+  ⟨fun h => ⟨h _, fun _ _ => h _⟩, fun
+    | ⟨hroot, _⟩, ⟨_, .root _⟩ => hroot
+    | ⟨_, hdown⟩, ⟨residual, .down answer tail⟩ => hdown answer ⟨residual, tail⟩⟩
 
 /-- The cursors into a leaf: only the root. -/
 def pureEquiv (x : α) : Cursor (FreeM.pure (P := P) x) ≃ PUnit.{1} where
@@ -328,22 +317,14 @@ theorem down_comp {a : P.A} {next : P.B a → FreeM P α}
 
 @[simp]
 theorem comp_root (cursor : Cursor program) :
-    cursor.comp (root cursor.residual) = cursor := by
-  cases cursor with
-  | mk residual spine =>
-      simp only [comp, root, Spine.comp_root]
+    cursor.comp (root cursor.residual) = cursor :=
+  congrArg (Cursor.mk cursor.residual) (Spine.comp_root cursor.spine)
 
 @[simp]
 theorem comp_assoc (first : Cursor program) (second : Cursor first.residual)
     (third : Cursor second.residual) :
-    (first.comp second).comp third = first.comp (second.comp third) := by
-  cases first with
-  | mk firstResidual firstSpine =>
-      cases second with
-      | mk secondResidual secondSpine =>
-          cases third with
-          | mk thirdResidual thirdSpine =>
-              simp only [comp, Spine.comp_assoc]
+    (first.comp second).comp third = first.comp (second.comp third) :=
+  congrArg (Cursor.mk third.residual) (Spine.comp_assoc first.spine second.spine third.spine)
 
 /-- Number of edges in a cursor. -/
 def length (cursor : Cursor program) : Nat :=
@@ -368,12 +349,9 @@ theorem length_comp (first : Cursor program) (second : Cursor first.residual) :
 theorem eq_root_of_comp_eq_root {first : Cursor program}
     {second : Cursor first.residual} (h : first.comp second = root program) :
     first = root program := by
-  have hlen := congrArg length h
-  rw [length_comp, length_root] at hlen
-  obtain ⟨_, spine⟩ := first
-  cases spine with
-  | root => rfl
-  | down _ _ => exact absurd (Nat.eq_zero_of_add_eq_zero_right hlen) (Nat.succ_ne_zero _)
+  obtain ⟨_, _ | _⟩ := first
+  · rfl
+  · exact absurd (congrArg length h) (Nat.succ_ne_zero _)
 
 /-- Erased events visited before the selected residual. -/
 def trace (cursor : Cursor program) : PFunctor.TraceList P :=
@@ -436,25 +414,14 @@ several branches have the same residual. -/
 theorem trace_injective : Function.Injective (trace (program := program)) := by
   suffices ∀ c d : Cursor program, c.trace = d.trace → c = d from fun {c d} => this c d
   induction program using FreeM.rec with
-  | pure => rw [forall_pure_iff, forall_pure_iff]; exact fun _ => rfl
+  | pure => exact forall_pure_iff.2 (forall_pure_iff.2 fun _ => rfl)
   | liftBind a next ih =>
-    rw [forall_liftBind_iff]
-    constructor
-    · rw [forall_liftBind_iff]
-      refine ⟨fun _ => rfl, fun b c h => ?_⟩
-      cases congrArg FreeMonoid.toList h
-    · intro b c
-      rw [forall_liftBind_iff]
-      constructor
-      · intro h
-        cases congrArg FreeMonoid.toList h
-      · intro b' d h
-        have head : (⟨a, b⟩ : P.Idx) = ⟨a, b'⟩ :=
-          (List.cons.inj (congrArg FreeMonoid.toList h)).1
-        have hb : b = b' := eq_of_heq (Sigma.mk.inj head).2
-        subst b'
-        rw [trace_down, trace_down] at h
-        exact congrArg (down b) (ih b c d (mul_left_cancel h))
+    refine forall_liftBind_iff.2 ⟨forall_liftBind_iff.2 ⟨fun _ => rfl, fun _ _ h => ?_⟩,
+      fun b c => forall_liftBind_iff.2 ⟨fun h => ?_, fun b' d h => ?_⟩⟩
+    · cases congrArg FreeMonoid.toList h
+    · cases congrArg FreeMonoid.toList h
+    · obtain ⟨⟨⟩, _⟩ := List.cons.inj (congrArg FreeMonoid.toList h)
+      exact congrArg (down b) (ih b c d (mul_left_cancel h))
 
 /-- A prefix of the event log picks out a cursor and the remaining path. -/
 theorem exists_of_trace_prefix (path : Path program) {log : List P.Idx}
@@ -462,8 +429,7 @@ theorem exists_of_trace_prefix (path : Path program) {log : List P.Idx}
     ∃ c : Cursor program, c.trace.toList = log ∧ ∃ tail, c.plug tail = path := by
   induction program using FreeM.rec generalizing log with
   | pure =>
-      have he : log = [] := List.prefix_nil.mp h
-      exact ⟨root _, he.symm, path, rfl⟩
+      exact ⟨root _, (List.prefix_nil.1 h).symm, path, rfl⟩
   | liftBind a next ih =>
       obtain ⟨b, path⟩ := path
       cases log with
@@ -519,14 +485,14 @@ def toCursor : {program : FreeM P α} → (edge : Edge program) → Cursor progr
 @[simp]
 theorem residual_toCursor (edge : Edge program) :
     edge.toCursor.residual = edge.residual := by
-  cases edge with
-  | mk residual witness => cases witness; rfl
+  obtain ⟨_, ⟨_⟩⟩ := edge
+  rfl
 
 @[simp]
 theorem length_toCursor (edge : Edge program) :
     edge.toCursor.length = 1 := by
-  cases edge with
-  | mk residual witness => cases witness; rfl
+  obtain ⟨_, ⟨_⟩⟩ := edge
+  rfl
 
 end Edge
 
@@ -561,26 +527,17 @@ def trans {first second third : Cursor program}
 /-- Extending a cursor adds the length of the retained continuation. -/
 theorem length_eq (extension : Extends earlier later) :
     later.length = earlier.length + extension.continuation.length :=
-  calc
-    later.length = (earlier.comp extension.continuation).length :=
-      congrArg length extension.comp_eq.symm
-    _ = earlier.length + extension.continuation.length :=
-      length_comp earlier extension.continuation
+  (congrArg length extension.comp_eq.symm).trans (length_comp earlier extension.continuation)
 
 /-- Cursor length is monotone under extension. -/
 theorem length_le (extension : Extends earlier later) :
-    earlier.length ≤ later.length := by
-  rw [extension.length_eq]
-  omega
+    earlier.length ≤ later.length :=
+  Nat.le.intro extension.length_eq.symm
 
 /-- Extending a cursor appends the continuation trace. -/
 theorem trace_eq (extension : Extends earlier later) :
     later.trace = earlier.trace * extension.continuation.trace :=
-  calc
-    later.trace = (earlier.comp extension.continuation).trace :=
-      congrArg Cursor.trace extension.comp_eq.symm
-    _ = earlier.trace * extension.continuation.trace :=
-      trace_comp earlier extension.continuation
+  (congrArg Cursor.trace extension.comp_eq.symm).trans (trace_comp earlier extension.continuation)
 
 end Extends
 
@@ -603,12 +560,8 @@ def toExtends (extension : ExtendsByOne earlier later) : Extends earlier later w
 /-- A one-edge extension increases cursor length by exactly one. -/
 theorem length_eq_add_one (extension : ExtendsByOne earlier later) :
     later.length = earlier.length + 1 :=
-  calc
-    later.length = (earlier.comp extension.edge.toCursor).length :=
-      congrArg length extension.comp_eq.symm
-    _ = earlier.length + extension.edge.toCursor.length :=
-      length_comp earlier extension.edge.toCursor
-    _ = earlier.length + 1 := by rw [Edge.length_toCursor]
+  extension.toExtends.length_eq.trans
+    (congrArg (earlier.length + ·) extension.edge.length_toCursor)
 
 end ExtendsByOne
 
@@ -632,14 +585,10 @@ theorem residual_ofPath : (program : FreeM P α) → (path : Path program) →
 @[simp]
 theorem ofPath_plug (cursor : Cursor program) (path : Path cursor.residual) :
     ofPath program (cursor.plug path) = cursor.comp (ofPath cursor.residual path) := by
-  cases cursor with
-  | mk residual spine =>
-      induction spine with
-      | root => rfl
-      | down answer tail ih =>
-          change down answer (ofPath _ (tail.plug path)) =
-            down answer ((⟨_, tail⟩ : Cursor _).comp (ofPath _ path))
-          simpa [plug, comp] using congrArg (down answer) (ih path)
+  obtain ⟨residual, spine⟩ := cursor
+  induction spine with
+  | root => rfl
+  | down answer tail ih => exact congrArg (down answer) (ih path)
 
 /-- A terminal cursor together with its selected leaf payload. -/
 structure Terminal (program : FreeM P α) where
@@ -671,13 +620,8 @@ def residualPath (terminal : Terminal program) : Path terminal.cursor.residual :
 @[simp]
 theorem ofPath_residualPath (terminal : Terminal program) :
     ofPath terminal.cursor.residual terminal.residualPath = root terminal.cursor.residual := by
-  cases terminal with
-  | mk cursor leaf residual_eq =>
-      cases cursor with
-      | mk residual spine =>
-          dsimp at residual_eq ⊢
-          subst residual
-          rfl
+  obtain ⟨⟨_, _⟩, _, ⟨⟩⟩ := terminal
+  rfl
 
 end Terminal
 
@@ -685,12 +629,9 @@ end Terminal
 terminal bundle. -/
 theorem isTerminal_iff_exists_terminal (cursor : Cursor program) :
     cursor.IsTerminal ↔
-      ∃ terminal : Terminal program, terminal.cursor = cursor := by
-  constructor
-  · rintro ⟨output, residual_eq⟩
-    exact ⟨⟨cursor, output, residual_eq⟩, rfl⟩
-  · rintro ⟨terminal, rfl⟩
-    exact terminal.isTerminal
+      ∃ terminal : Terminal program, terminal.cursor = cursor :=
+  ⟨fun ⟨output, residual_eq⟩ => ⟨⟨cursor, output, residual_eq⟩, rfl⟩,
+    fun ⟨terminal, h⟩ => h ▸ terminal.isTerminal⟩
 
 /-- Convert a complete path to the corresponding terminal cursor. -/
 def terminalOfPath : (program : FreeM P α) → Path program → Terminal program
@@ -708,10 +649,8 @@ def pathOfTerminal (terminal : Terminal program) : Path program :=
 theorem terminalOfPath_cursor : (program : FreeM P α) → (path : Path program) →
     (terminalOfPath program path).cursor = ofPath program path
   | .pure _, _ => rfl
-  | .liftBind _ next, ⟨answer, tail⟩ => by
-      change down answer (terminalOfPath (next answer) tail).cursor =
-        down answer (ofPath (next answer) tail)
-      rw [terminalOfPath_cursor]
+  | .liftBind _ next, ⟨answer, tail⟩ =>
+      congrArg (down answer) (terminalOfPath_cursor (next answer) tail)
 
 @[simp]
 theorem terminalOfPath_output : (program : FreeM P α) → (path : Path program) →
@@ -724,38 +663,23 @@ theorem pathOfTerminal_terminalOfPath :
     (program : FreeM P α) → (path : Path program) →
       pathOfTerminal (terminalOfPath program path) = path
   | .pure _, _ => rfl
-  | .liftBind a next, ⟨answer, tail⟩ => by
-      change (⟨answer, pathOfTerminal (terminalOfPath (next answer) tail)⟩ :
-        Path (FreeM.liftBind a next)) = ⟨answer, tail⟩
-      rw [pathOfTerminal_terminalOfPath]
+  | .liftBind a next, ⟨answer, tail⟩ =>
+      congrArg (fun path => (⟨answer, path⟩ : Path (FreeM.liftBind a next)))
+        (pathOfTerminal_terminalOfPath (next answer) tail)
 
 theorem Terminal.output_eq_output_pathOfTerminal (terminal : Terminal program) :
     terminal.output = FreeM.output program (pathOfTerminal terminal) := by
-  change terminal.output = FreeM.output program (terminal.cursor.plug terminal.residualPath)
-  rw [output_plug]
-  cases terminal with
-  | mk cursor leaf residual_eq =>
-      cases cursor with
-      | mk residual spine =>
-          dsimp at residual_eq ⊢
-          subst residual
-          rfl
+  obtain ⟨⟨_, spine⟩, _, ⟨⟩⟩ := terminal
+  exact (Spine.output_plug spine _).symm
 
 @[simp]
 theorem terminalOfPath_pathOfTerminal :
     (terminal : Terminal program) →
       terminalOfPath program (pathOfTerminal terminal) = terminal := by
   intro terminal
-  have cursor_eq :
-      (terminalOfPath program (pathOfTerminal terminal)).cursor = terminal.cursor := by
-    rw [terminalOfPath_cursor]
-    change ofPath program (terminal.cursor.plug terminal.residualPath) = terminal.cursor
-    rw [ofPath_plug, Terminal.ofPath_residualPath, comp_root]
-  have output_eq :
-      (terminalOfPath program (pathOfTerminal terminal)).output = terminal.output := by
-    rw [terminalOfPath_output]
-    exact (Terminal.output_eq_output_pathOfTerminal terminal).symm
-  exact Terminal.ext cursor_eq output_eq
+  apply Terminal.ext
+  · rw [terminalOfPath_cursor, pathOfTerminal, ofPath_plug, Terminal.ofPath_residualPath, comp_root]
+  · rw [terminalOfPath_output, ← Terminal.output_eq_output_pathOfTerminal]
 
 /-- Terminal cursors are equivalent to complete paths. -/
 def terminalEquivPath (program : FreeM P α) : Terminal program ≃ Path program where

@@ -154,26 +154,19 @@ theorem behavior_loop_init_eq_of_invariant (tick : p.A) {B : DynComputation.{u} 
         cases result with
         | inl next =>
             have hnext : invariant next := hleaves
-            refine .query tick (fun _ ↦ (B.loop tick).toDynSystem.behavior (B.init next))
-              (fun _ ↦ FreeM.toResumption (program next)) ?_ ?_ fun _ ↦
+            exact .query tick _ _ (by rw [dest_behavior_view, view_loop_of_continue hview]; rfl)
+              (FreeM.dest_toResumption_lift_bind tick fun _ ↦ program next) fun _ ↦
                 ⟨B.init next, body next, hB next, hclosed next hnext, rfl,
                   congrArg _ (hprogram next hnext)⟩
-            · rw [dest_behavior_view, view_loop_of_continue hview]; rfl
-            · exact FreeM.dest_toResumption_lift_bind tick fun _ ↦ program next
         | inr value =>
             exact .pure value (by rw [dest_behavior_view, view_loop_of_return hview]; rfl) rfl
     | liftBind position next =>
         obtain ⟨successor, hview, hnext⟩ :=
           B.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
-        refine .query position
-          (fun direction ↦ (B.loop tick).toDynSystem.behavior (successor direction))
-          (fun direction ↦ FreeM.toResumption ((next direction).bind
-            (Sum.elim (fun next ↦ (FreeM.lift tick).bind fun _ ↦ program next) FreeM.pure)))
-          ?_ ?_ fun direction ↦
+        exact .query position _ _ (by rw [dest_behavior_view, view_loop_of_query hview]; rfl)
+          (FreeM.dest_toResumption_liftBind position _) fun direction ↦
             ⟨successor direction, next direction, hnext direction, hleaves direction trivial,
               rfl, rfl⟩
-        · rw [dest_behavior_view, view_loop_of_query hview]; rfl
-        · exact FreeM.dest_toResumption_liftBind position _
   · exact ⟨B.init state, body state, hB state, hclosed state hstate, rfl,
       congrArg _ (hprogram state hstate)⟩
 
@@ -208,31 +201,23 @@ private theorem resolvesInUnder_loop_of_resolvesInUnder (rest : ℕ) :
           (B.loop tick).ResolvesInUnder allows rest (B.init next)) →
       (B.loop tick).ResolvesInUnder allows (rounds + 1 + rest) state := by
   intro rounds
-  induction rounds with
-  | zero =>
+  induction rounds using Nat.strong_induction_on with
+  | _ rounds ih =>
       intro state hres hrest
-      obtain ⟨result, hview⟩ := (B.resolvesInUnder_zero allows state).mp hres
-      rcases result with next | value
-      · rw [show 0 + 1 + rest = rest + 1 by omega,
-          (B.loop tick).resolvesInUnder_query_succ_iff allows rest state tick _
-            (view_loop_of_continue hview)]
-        exact fun _ _ ↦ hrest state next (.refl _) hview
-      · exact (B.loop tick).resolvesInUnder_return allows _ state value (view_loop_of_return hview)
-  | succ rounds ih =>
-      intro state hres hrest
+      rw [Nat.add_right_comm]
       rcases hview : B.view state with (next | value) | ⟨position, successor⟩
-      · rw [show rounds + 1 + 1 + rest = (rounds + 1 + rest) + 1 by omega,
-          (B.loop tick).resolvesInUnder_query_succ_iff allows _ state tick _
-            (view_loop_of_continue hview)]
-        exact fun _ _ ↦ (hrest state next (.refl _) hview).mono (by omega)
+      · rw [(B.loop tick).resolvesInUnder_query_succ_iff allows _ state tick _
+          (view_loop_of_continue hview)]
+        exact fun _ _ ↦ (hrest state next (.refl _) hview).mono (Nat.le_add_left ..)
       · exact (B.loop tick).resolvesInUnder_return allows _ state value (view_loop_of_return hview)
-      · rw [B.resolvesInUnder_query_succ_iff allows rounds state position successor hview] at hres
-        rw [show rounds + 1 + 1 + rest = (rounds + 1 + rest) + 1 by omega,
-          (B.loop tick).resolvesInUnder_query_succ_iff allows _ state position successor
-            (view_loop_of_query hview)]
-        exact fun direction hallows ↦ ih (successor direction) (hres direction hallows)
-          fun target next hreach hnext ↦
-            hrest target next (.step hview direction hallows hreach) hnext
+      · obtain _ | rounds := rounds
+        · exact absurd hres (B.not_resolvesInUnder_query_zero allows _ _ _ hview)
+        rw [B.resolvesInUnder_query_succ_iff allows rounds state position successor hview] at hres
+        rw [(B.loop tick).resolvesInUnder_query_succ_iff allows _ state position successor
+          (view_loop_of_query hview)]
+        exact fun direction hallows ↦ ih rounds rounds.lt_succ_self (successor direction)
+          (hres direction hallows) fun target next hreach ↦
+            hrest target next (.step hview direction hallows hreach)
 
 /-- **Rounds of a loop.** Let `invariant` hold of a loop state, and let every iteration from a
 loop state of `invariant` return within `rounds` calls along allowed answers and hand back only

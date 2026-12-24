@@ -64,11 +64,10 @@ theorem PolyCost.polynomiallyBounded_of_le_charge {M : MeasuredProgram Input Res
     (h : M.PolyCost size) {lower : ℕ → ℕ}
     (hlower : ∀ᶠ n in atTop, ∃ i, size i ≤ n ∧ ∃ p : Path (M.program (M.view i)),
       lower n ≤ Path.charge M.cost (M.program (M.view i)) p) :
-    PolynomiallyBounded lower := by
-  obtain ⟨q, hq⟩ := h
-  refine (polynomiallyBounded_eval q).mono (hlower.mono fun n hn => ?_)
-  obtain ⟨i, hi, p, hp⟩ := hn
-  exact hp.trans ((hq i p).trans (q.eval_mono hi))
+    PolynomiallyBounded lower :=
+  let ⟨q, hq⟩ := h
+  (polynomiallyBounded_eval q).mono (hlower.mono fun _ ⟨i, hi, p, hp⟩ =>
+    hp.trans ((hq i p).trans (q.eval_mono hi)))
 
 /-- **Lower bounds refute polynomial cost over allowed answers.** If the program has a polynomial
 contract over allowed answers and, at every sufficiently large `n`, some input of size at most `n`
@@ -80,11 +79,10 @@ theorem PolyCostUnder.polynomiallyBounded_of_le_charge {M : MeasuredProgram Inpu
     (hlower : ∀ᶠ n in atTop, ∃ i, size i ≤ n ∧
       ∃ p : Path ((M.program (M.view i)).restrict (allows (M.view i))),
         lower n ≤ Path.charge M.cost _ p) :
-    PolynomiallyBounded lower := by
-  obtain ⟨q, hq⟩ := h
-  refine (polynomiallyBounded_eval q).mono (hlower.mono fun n hn => ?_)
-  obtain ⟨i, hi, p, hp⟩ := hn
-  exact hp.trans ((hq i p).trans (q.eval_mono hi))
+    PolynomiallyBounded lower :=
+  let ⟨q, hq⟩ := h
+  (polynomiallyBounded_eval q).mono (hlower.mono fun _ ⟨i, hi, p, hp⟩ =>
+    hp.trans ((hq i p).trans (q.eval_mono hi)))
 
 /-- **Lower bounds on the run refute polynomial cost over `Answered`.** If the program has a
 polynomial contract over the answers of `answer` and, at every sufficiently large `n`, some input
@@ -93,12 +91,10 @@ theorem PolyCostUnder.polynomiallyBounded_of_le_charge_answered
     {M : MeasuredProgram Input Result ℕ} (h : M.PolyCostUnder M.Answered size) {lower : ℕ → ℕ}
     (hlower : ∀ᶠ n in atTop, ∃ i, size i ≤ n ∧ lower n ≤
       Path.charge M.cost _ (Path.ofHandler (M.answer (M.view i)) (M.program (M.view i)))) :
-    PolynomiallyBounded lower := by
-  obtain ⟨q, hq⟩ := h
-  have hrun := costWithinUnder_answered_iff.1 hq
-  refine (polynomiallyBounded_eval q).mono (hlower.mono fun n hn => ?_)
-  obtain ⟨i, hi, hp⟩ := hn
-  exact hp.trans ((hrun i).trans (q.eval_mono hi))
+    PolynomiallyBounded lower :=
+  let ⟨q, hq⟩ := h
+  (polynomiallyBounded_eval q).mono (hlower.mono fun _ ⟨i, hi, hp⟩ =>
+    hp.trans ((costWithinUnder_answered_iff.1 hq i).trans (q.eval_mono hi)))
 
 section Family
 
@@ -112,11 +108,10 @@ theorem FamilyPolyCost.polynomiallyBounded_of_le_charge
     (h : FamilyPolyCost M size) {lower : ℕ → ℕ}
     (hlower : ∀ᶠ n in atTop, ∃ π i, size π i ≤ n ∧ ∃ p : Path ((M π).program ((M π).view i)),
       lower n ≤ Path.charge (M π).cost ((M π).program ((M π).view i)) p) :
-    PolynomiallyBounded lower := by
-  obtain ⟨q, hq⟩ := h
-  refine (polynomiallyBounded_eval q).mono (hlower.mono fun n hn => ?_)
-  obtain ⟨π, i, hi, p, hp⟩ := hn
-  exact hp.trans ((hq π i p).trans (q.eval_mono hi))
+    PolynomiallyBounded lower :=
+  let ⟨q, hq⟩ := h
+  (polynomiallyBounded_eval q).mono (hlower.mono fun _ ⟨π, i, hi, p, hp⟩ =>
+    hp.trans ((hq π i p).trans (q.eval_mono hi)))
 
 /-- A family has polynomial cost exactly when its members' sized contracts share one envelope of
 polynomial growth. -/

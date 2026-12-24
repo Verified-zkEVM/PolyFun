@@ -248,11 +248,8 @@ theorem exactWPMonad_iff_trans_eq_liftM [WPMonad (FreeM P) Pred EPred] :
   · calc WP.trans x = WP.trans (x.liftM FreeM.lift) := by rw [FreeM.liftM_lift_eq_self]
       _ = x.liftM fun a => WP.trans (FreeM.lift (P := P) a) :=
         ExactWPMonad.isMonadHom.map_pfunctorFreeMLiftM FreeM.lift x
-  · refine Cslib.IsMonadHom.mk' (fun a => ?_) fun x f => ?_
-    · rw [h, FreeM.liftM_pure]
-    · rw [h (x >>= f), h x, FreeM.liftM_bind]
-      congr 1
-      exact funext fun a => (h (f a)).symm
+  · refine Cslib.IsMonadHom.mk' (fun a => by rw [h, FreeM.liftM_pure]) fun x f => ?_
+    simp only [h x, h (x >>= f), h (f _), FreeM.liftM_bind]
 
 end UniversalProperty
 
@@ -287,17 +284,12 @@ theorem wpFold_le_wp_liftM {Φ : OpSpec P l} (s : Handler n P)
     (x : FreeM P α) (post : α → l) :
     wpFold Φ x post ≤ wp (x.liftM s) post Lean.Order.bot := by
   induction x with
-  | pure x =>
-    rw [wpFold_pure, FreeM.liftM_pure]
-    exact WPMonad.le_wp_pure x post Lean.Order.bot
+  | pure x => exact WPMonad.le_wp_pure x post Lean.Order.bot
   | lift_bind a r ih =>
-    change Φ a (fun b => wpFold Φ (r b) post) ≤
-      wp (((FreeM.lift a).bind r).liftM s) post Lean.Order.bot
-    rw [bind_eq_bind, FreeM.liftM_lift_bind]
     calc Φ a (fun b => wpFold Φ (r b) post)
         ≤ wp (s a) (fun b => wpFold Φ (r b) post) Lean.Order.bot := h a _
       _ ≤ wp (s a) (fun b => wp ((r b).liftM s) post Lean.Order.bot) Lean.Order.bot :=
-          WP.wp_monotone_post (x := s a) (eposts := Lean.Order.bot) fun b => ih b
+          WP.wp_monotone_post (x := s a) (eposts := Lean.Order.bot) ih
       _ ≤ wp (s a >>= fun b => (r b).liftM s) post Lean.Order.bot :=
           WPMonad.wp_wp_le_wp_bind (s a) _ post Lean.Order.bot
 
@@ -315,12 +307,11 @@ theorem wpFold_eq_wp_liftM [ExactWPMonad n l EStack⟨⟩] {Φ : OpSpec P l} (s 
     (x : FreeM P α) (post : α → l) :
     wpFold Φ x post = wp (x.liftM s) post Lean.Order.bot := by
   induction x with
-  | pure x => rw [wpFold_pure, FreeM.liftM_pure, ExactWPMonad.wp_pure]
+  | pure x => exact (ExactWPMonad.wp_pure x post Lean.Order.bot).symm
   | lift_bind a r ih =>
-    change Φ a (fun b => wpFold Φ (r b) post) =
-      wp (((FreeM.lift a).bind r).liftM s) post Lean.Order.bot
-    rw [bind_eq_bind, FreeM.liftM_lift_bind, ExactWPMonad.wp_bind, h a]
-    exact congrArg (fun k => wp (s a) k Lean.Order.bot) (funext fun b => ih b)
+    change Φ a (fun b => wpFold Φ (r b) post) = _
+    rw [funext ih, h]
+    exact (ExactWPMonad.wp_bind (s a) _ post Lean.Order.bot).symm
 
 /-- **The fold of a handler's spec**, over an exact core interpretation of the target, is the
 weakest precondition of the interpreted program. -/

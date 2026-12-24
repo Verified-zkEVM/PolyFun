@@ -61,19 +61,8 @@ theorem not_isTerminal_iff_isNode {program : FreeM P α} (cursor : Cursor progra
     ¬ cursor.IsTerminal ↔ IsNode cursor.residual := by
   rcases cursor with ⟨residual, spine⟩
   cases residual with
-  | pure output =>
-      constructor
-      · intro notTerminal
-        exact (notTerminal ⟨output, rfl⟩).elim
-      · intro isNode
-        cases isNode
-  | liftBind a next =>
-      constructor
-      · intro _
-        exact IsNode.liftBind a next
-      · intro _ terminal
-        rcases terminal with ⟨output, residualEq⟩
-        cases residualEq
+  | pure output => exact iff_of_false (fun h => h ⟨output, rfl⟩) nofun
+  | liftBind a next => exact iff_of_true (fun ⟨_, h⟩ => nomatch h) (.liftBind a next)
 
 namespace Spine
 
@@ -155,8 +144,8 @@ theorem trace_joinRight : (program : FreeM P α) →
     (spine.joinRight program suffix path).trace =
       Path.trace program path * spine.trace
   | .pure _, _, ⟨⟩, _, _ => rfl
-  | .liftBind _ next, suffix, ⟨answer, path⟩, _, spine => by
-      exact congrArg ((FreeMonoid.of (α := P.Idx) ⟨_, answer⟩ * ·))
+  | .liftBind _ next, suffix, ⟨answer, path⟩, _, spine =>
+      congrArg ((FreeMonoid.of (α := P.Idx) ⟨_, answer⟩ * ·))
         (trace_joinRight (next answer) (fun tail => suffix ⟨answer, tail⟩)
           path spine)
 
@@ -227,24 +216,8 @@ theorem liftAppend_comp {program : FreeM P α} (first : Cursor program)
   induction spine with
   | root => rfl
   | @down a next residual answer tail ih =>
-      change
-        Cursor.down
-            (next := fun b => FreeM.append (next b)
-              (fun path => suffix ⟨b, path⟩)) answer
-            (((⟨residual, tail⟩ : Cursor (next answer)).comp second).liftAppend
-              (fun path => suffix ⟨answer, path⟩)) =
-          Cursor.down
-            (next := fun b => FreeM.append (next b)
-              (fun path => suffix ⟨b, path⟩)) answer
-            (((⟨residual, tail⟩ : Cursor (next answer)).liftAppend
-                (fun path => suffix ⟨answer, path⟩)).comp
-              (second.liftAppend
-                (fun path => suffix ⟨answer,
-                  (⟨residual, tail⟩ : Cursor (next answer)).plug path⟩)))
       exact congrArg
-        (fun cursor => Cursor.down
-          (next := fun b => FreeM.append (next b)
-            (fun path => suffix ⟨b, path⟩)) answer cursor)
+        (Cursor.down (next := fun b => FreeM.append (next b) (fun path => suffix ⟨b, path⟩)) answer)
         (ih (fun path => suffix ⟨answer, path⟩) second)
 
 /-- Follow a complete prefix path and continue with a cursor in its selected suffix. -/
@@ -284,11 +257,9 @@ theorem joinRight_comp : (program : FreeM P α) →
     (second : Cursor first.residual) →
     joinRight program suffix path (first.comp second) =
       (joinRight program suffix path first).comp second
-  | program, suffix, path, ⟨_middle, firstSpine⟩, ⟨residual, secondSpine⟩ =>
-      congrArg
-        (fun spine =>
-          (⟨residual, spine⟩ : Cursor (FreeM.append program suffix)))
-        (Spine.joinRight_comp program suffix path firstSpine secondSpine)
+  | program, suffix, path, first, second =>
+      congrArg (Cursor.mk second.residual)
+        (Spine.joinRight_comp program suffix path first.spine second.spine)
 
 @[simp]
 theorem trace_joinRight : (program : FreeM P α) →
@@ -402,21 +373,10 @@ theorem join_split : (program : FreeM P α) →
     (split program suffix cursor).join = cursor
   | .pure _, _, _ => rfl
   | .liftBind _ _, _, ⟨_, .root _⟩ => rfl
-  | .liftBind _ next, suffix, ⟨residual, .down answer tail⟩ => by
-      change
-        (AppendView.prepend answer
-          (split (next answer) (fun path => suffix ⟨answer, path⟩)
-            (⟨residual, tail⟩ : Cursor _))).join =
-          Cursor.down
-            (next := fun b => FreeM.append (next b)
-              (fun path => suffix ⟨b, path⟩)) answer
-            (⟨residual, tail⟩ : Cursor _)
-      rw [AppendView.join_prepend]
-      exact congrArg
-        (fun tailCursor => Cursor.down
-          (next := fun b => FreeM.append (next b)
-            (fun path => suffix ⟨b, path⟩)) answer tailCursor)
-        (join_split (next answer) (fun path => suffix ⟨answer, path⟩) ⟨_, tail⟩)
+  | .liftBind _ next, suffix, ⟨_, .down answer tail⟩ =>
+      (AppendView.join_prepend answer _).trans (congrArg
+        (Cursor.down (next := fun b => FreeM.append (next b) (fun path => suffix ⟨b, path⟩)) answer)
+        (join_split (next answer) (fun path => suffix ⟨answer, path⟩) ⟨_, tail⟩))
 
 theorem split_liftAppend_of_isNode {program : FreeM P α}
     (suffix : Path program → FreeM P β) (cursor : Cursor program)
@@ -427,17 +387,8 @@ theorem split_liftAppend_of_isNode {program : FreeM P α}
   | root =>
       cases isNode
       rfl
-  | @down a next residual answer tail ih =>
-      change
-        split (FreeM.liftBind a next) suffix
-            (Cursor.down
-              (next := fun b => FreeM.append (next b)
-                (fun path => suffix ⟨b, path⟩)) answer
-              ((⟨residual, tail⟩ : Cursor (next answer)).liftAppend
-                (fun path => suffix ⟨answer, path⟩))) =
-          .left (Cursor.down (next := next) answer ⟨residual, tail⟩) isNode
-      rw [split_down, ih (fun path => suffix ⟨answer, path⟩) isNode]
-      rfl
+  | down answer tail ih =>
+      exact congrArg (AppendView.prepend answer) (ih (fun path => suffix ⟨answer, path⟩) isNode)
 
 theorem split_joinRight : (program : FreeM P α) →
     (suffix : Path program → FreeM P β) →
@@ -445,10 +396,9 @@ theorem split_joinRight : (program : FreeM P α) →
     split program suffix (joinRight program suffix path cursor) =
       .right path cursor
   | .pure _, _, ⟨⟩, _ => rfl
-  | .liftBind _ next, suffix, ⟨answer, path⟩, cursor => by
-      rw [joinRight_liftBind, split_down,
-        split_joinRight (next answer) (fun tail => suffix ⟨answer, tail⟩)]
-      rfl
+  | .liftBind _ next, suffix, ⟨answer, path⟩, cursor =>
+      congrArg (AppendView.prepend answer)
+        (split_joinRight (next answer) (fun tail => suffix ⟨answer, tail⟩) path cursor)
 
 @[simp]
 theorem split_join {program : FreeM P α}
@@ -468,11 +418,8 @@ theorem joinRight_ofPath : (program : FreeM P α) →
   | .pure _, _, ⟨⟩, _ => rfl
   | .liftBind _ next, suffix, ⟨answer, path⟩, suffixPath =>
       congrArg
-        (fun cursor => Cursor.down
-          (next := fun b => FreeM.append (next b)
-            (fun tail => suffix ⟨b, tail⟩)) answer cursor)
-        (joinRight_ofPath (next answer)
-          (fun tail => suffix ⟨answer, tail⟩) path suffixPath)
+        (Cursor.down (next := fun b => FreeM.append (next b) (fun tail => suffix ⟨b, tail⟩)) answer)
+        (joinRight_ofPath (next answer) (fun tail => suffix ⟨answer, tail⟩) path suffixPath)
 
 theorem split_ofPath_append {program : FreeM P α}
     (suffix : Path program → FreeM P β)
@@ -481,8 +428,7 @@ theorem split_ofPath_append {program : FreeM P α}
       (Cursor.ofPath (FreeM.append program suffix)
         (Path.append program suffix path suffixPath)) =
       .right path (Cursor.ofPath (suffix path) suffixPath) := by
-  rw [← joinRight_ofPath]
-  exact split_joinRight program suffix path _
+  rw [← joinRight_ofPath, split_joinRight]
 
 end Cursor
 

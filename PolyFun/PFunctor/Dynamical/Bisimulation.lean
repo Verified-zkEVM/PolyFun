@@ -83,8 +83,8 @@ def toLTS (D : DynSystem S p) : Control.LTS (Σ a : p.A, Option (p.B a)) where
 theorem toLTS_deterministic (D : DynSystem S p) : D.toLTS.toLts.Deterministic := by
   constructor
   rintro state label _ _ ⟨move, h₁, rfl⟩ ⟨move', h₂, rfl⟩
-  have he : move = move' := eq_of_heq (Sigma.mk.inj_iff.mp (Option.some.inj (h₁.trans h₂.symm))).2
-  cases he
+  obtain rfl : move = move' :=
+    eq_of_heq (Sigma.mk.inj_iff.mp (Option.some.inj (h₁.trans h₂.symm))).2
   rfl
 
 /-- A move heterogeneously equal to `some d` at a different exposed position is,
@@ -111,23 +111,14 @@ theorem isSimulation_of_isStrongSimulation {D₁ : DynSystem S₁ p} {D₂ : Dyn
     DynSystem.IsSimulation D₁ D₂ rel where
   expose_eq := by
     intro s₁ s₂ hrel
-    have hstep : D₁.toLTS.Step s₁ (some ⟨D₁.expose s₁, none⟩) s₁ :=
-      ⟨none, rfl, rfl⟩
-    obtain ⟨t₂, ⟨move₂, hlabel, _⟩, _⟩ := h hrel hstep
+    obtain ⟨_, ⟨_, hlabel, _⟩, _⟩ := h hrel ⟨none, rfl, rfl⟩
     exact (Sigma.mk.inj_iff.mp (Option.some.inj hlabel)).1.symm
   update_rel := by
     intro s₁ s₂ hrel d
-    have hstep : D₁.toLTS.Step s₁ (some ⟨D₁.expose s₁, some d⟩)
-        (D₁.update s₁ d) := ⟨some d, rfl, rfl⟩
-    obtain ⟨t₂, ⟨move₂, hlabel, hnext⟩, hrel'⟩ := h hrel hstep
-    have expose_eq : D₁.expose s₁ = D₂.expose s₂ :=
-      (Sigma.mk.inj_iff.mp (Option.some.inj hlabel)).1.symm
-    have hmove : HEq move₂ (some d) :=
-      (Sigma.mk.inj_iff.mp (Option.some.inj hlabel)).2
-    have : move₂ = some (expose_eq ▸ d) := move_eq_of_heq expose_eq hmove
-    subst this
-    change D₂.update s₂ (expose_eq ▸ d) = t₂ at hnext
-    exact hnext.symm ▸ hrel'
+    obtain ⟨_, ⟨move₂, hlabel, rfl⟩, hrel'⟩ := h hrel ⟨some d, rfl, rfl⟩
+    obtain ⟨hexpose, hmove⟩ := Sigma.mk.inj_iff.mp (Option.some.inj hlabel)
+    obtain rfl : move₂ = some (hexpose.symm ▸ d) := move_eq_of_heq hexpose.symm hmove
+    exact hrel'
 
 /-- Every synchronized dynamical-system simulation induces a strong
 simulation of the labelled encodings. Thus `toLTS` neither loses nor adds
@@ -136,24 +127,16 @@ two fields of `DynSystem.IsSimulation` exactly. -/
 theorem isStrongSimulation_of_isSimulation {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p}
     {rel : S₁ → S₂ → Prop} (h : DynSystem.IsSimulation D₁ D₂ rel) :
     Control.IsStrongSimulation D₁.toLTS D₂.toLTS rel := by
-  rintro s₁ s₂ hrel label t₁ ⟨move₁, hlabel, hnext⟩
+  rintro s₁ s₂ hrel _ _ ⟨move₁, rfl, rfl⟩
   have hexpose := h.expose_eq hrel
-  subst label
-  subst t₁
   cases move₁ with
   | none =>
-      have hlabelNone :
-          some (⟨D₂.expose s₂, none⟩ : Σ a : p.A, Option (p.B a)) =
-            some (⟨D₁.expose s₁, none⟩ : Σ a : p.A, Option (p.B a)) :=
-        congrArg some (Sigma.ext hexpose.symm (option_none_heq hexpose))
-      exact ⟨s₂, ⟨none, hlabelNone, rfl⟩, hrel⟩
+      refine ⟨s₂, ⟨none, congrArg some ?_, rfl⟩, hrel⟩
+      exact Sigma.ext hexpose.symm (option_none_heq hexpose)
   | some d =>
       let d₂ := hexpose ▸ d
-      have hlabelSome :
-          some (⟨D₂.expose s₂, some d₂⟩ : Σ a : p.A, Option (p.B a)) =
-            some (⟨D₁.expose s₁, some d⟩ : Σ a : p.A, Option (p.B a)) :=
-        congrArg some (Sigma.ext hexpose.symm (option_some_cast_heq hexpose d))
-      exact ⟨D₂.update s₂ d₂, ⟨some d₂, hlabelSome, rfl⟩, h.update_rel hrel d⟩
+      refine ⟨D₂.update s₂ d₂, ⟨some d₂, congrArg some ?_, rfl⟩, h.update_rel hrel d⟩
+      exact Sigma.ext hexpose.symm (option_some_cast_heq hexpose d)
 
 /-- The generic strong-simulation condition on `toLTS` is logically
 equivalent to the native synchronized simulation condition. -/
@@ -178,8 +161,8 @@ theorem obsEq_of_forall_bisimilarityApprox {D₁ : DynSystem S₁ p} {D₂ : Dyn
     {s₁ : S₁} {s₂ : S₂}
     (h : ∀ n : ℕ, Cslib.LTS.BisimilarityApprox D₁.toLTS.toLts D₂.toLTS.toLts n s₁ s₂) :
     ObsEq D₁ D₂ s₁ s₂ := by
-  let := D₁.toLTS_deterministic
-  let := D₂.toLTS_deterministic
+  have := D₁.toLTS_deterministic
+  have := D₂.toLTS_deterministic
   obtain ⟨r, hb, hr⟩ := Control.strongBisimilar_iff_forall_bisimilarityApprox.mpr h
   exact obsEq_of_isStrongSimulation hb.forward hr
 

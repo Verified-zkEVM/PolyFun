@@ -109,8 +109,8 @@ theorem liftM_sum_silent [Monad m] [LawfulMonad m] (handler : Handler m P) {α :
 theorem liftM_eraseSilent_bind_tick {α : Type u} (x : FreeM (P + y.{uA, u}) α) :
     (x.bind fun value => (FreeM.lift (P := P + y.{uA, u}) (.inr PUnit.unit)).bind fun _ =>
       FreeM.pure value).liftM (eraseSilent P) = x.liftM (eraseSilent P) := by
-  simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, FreeM.liftM_lift]
-  exact (congrArg _ (funext fun _ => pure_bind _ _)).trans (bind_pure _)
+  rw [FreeM.bind_eq_bind, FreeM.liftM_bind]
+  exact bind_pure _
 
 /-- Answer each request with the program of `impl`, then make the call `tick`, ignore its answer
 and return the answer of `impl`. -/
@@ -153,9 +153,7 @@ theorem liftM_eraseSilent_foldlM {σ : Type u} {ε : Type w} (step : σ → ε �
       (FreeM.lift (P := P + y.{uA, u}) (.inr PUnit.unit)).bind fun _ => FreeM.pure acc')
         init).liftM (eraseSilent P) =
       list.foldlM (fun acc head => (step acc head).liftM (eraseSilent P)) init := by
-  rw [FreeM.liftM_foldlM]
-  exact congrArg (fun f => list.foldlM f init)
-    (funext fun acc => funext fun head => liftM_eraseSilent_bind_tick (step acc head))
+  simp only [FreeM.liftM_foldlM, liftM_eraseSilent_bind_tick]
 
 /-- Erasing a monadic search whose failed steps each end with a silent call runs the erased steps.
 -/
@@ -168,12 +166,8 @@ theorem liftM_eraseSilent_findSomeM? {β : Type u} {ε : Type u}
   rw [(FreeM.isMonadHom_liftM (eraseSilent P)).map_listFindSomeM?]
   refine congrArg (fun f => list.findSomeM? f) (funext fun head => ?_)
   simp only [Function.comp_apply, FreeM.bind_eq_bind, FreeM.liftM_bind]
-  refine (congrArg _ (funext fun found => ?_)).trans (bind_pure _)
-  cases found with
-  | none =>
-      simp only [Option.elim_none, FreeM.liftM_bind, FreeM.liftM_lift]
-      exact pure_bind _ _
-  | some value => rfl
+  refine (bind_congr fun found => ?_).trans (bind_pure _)
+  cases found <;> rfl
 
 /-- Erasing a repeated step that ends with a silent call repeats the erased step. -/
 theorem liftM_eraseSilent_iterateM {σ : Type u} (step : σ → FreeM (P + y.{uA, u}) σ) (count : ℕ)
@@ -185,8 +179,7 @@ theorem liftM_eraseSilent_iterateM {σ : Type u} (step : σ → FreeM (P + y.{uA
   induction count with
   | zero => rfl
   | succ count ih =>
-      rw [Nat.iterateM_succ, Nat.iterateM_succ, FreeM.liftM_bind, ih]
-      exact congrArg _ (funext fun value => liftM_eraseSilent_bind_tick (step value))
+      simp only [Nat.iterateM_succ, FreeM.liftM_bind, ih, liftM_eraseSilent_bind_tick]
 
 end Handler
 

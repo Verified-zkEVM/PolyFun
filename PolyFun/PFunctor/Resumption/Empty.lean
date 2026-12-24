@@ -48,13 +48,8 @@ def toEmptyResumption (tree : M P) : Resumption P PEmpty.{uR + 1} :=
 /-- The empty-resumption encoding preserves the current M-tree position and
 recursively encodes the child selected by each direction. -/
 @[simp] theorem dest_toEmptyResumption (tree : M P) :
-    Resumption.dest
-        (toEmptyResumption tree : Resumption P PEmpty.{uR + 1}) =
-      Sum.inr ⟨M.head tree, fun direction =>
-        toEmptyResumption (M.children tree direction)⟩ := by
-  unfold Resumption.dest toEmptyResumption
-  rw [M.dest_mapLens]
-  rfl
+    Resumption.dest (toEmptyResumption tree : Resumption P PEmpty.{uR + 1}) =
+      Sum.inr ⟨M.head tree, fun direction => toEmptyResumption (M.children tree direction)⟩ := rfl
 
 /-- Forget the impossible return case of an empty-valued resumption. -/
 def ofEmptyResumption
@@ -63,20 +58,14 @@ def ofEmptyResumption
 
 /-- Decoding an encoded behavior tree gives the tree back. -/
 @[simp] theorem ofEmptyResumption_toEmptyResumption (tree : M P) :
-    ofEmptyResumption (toEmptyResumption tree :
-      Resumption P PEmpty.{uR + 1}) = tree := by
-  unfold ofEmptyResumption toEmptyResumption
-  rw [← M.mapLens_comp,
-    (emptyResumptionPolyEquiv (P := P)).right_inv,
+    ofEmptyResumption (toEmptyResumption tree : Resumption P PEmpty.{uR + 1}) = tree := by
+  rw [ofEmptyResumption, toEmptyResumption, ← M.mapLens_comp, emptyResumptionPolyEquiv.right_inv,
     M.mapLens_id]
 
 /-- Encoding a decoded resumption gives the resumption back. -/
-@[simp] theorem toEmptyResumption_ofEmptyResumption
-    (computation : Resumption P PEmpty.{uR + 1}) :
+@[simp] theorem toEmptyResumption_ofEmptyResumption (computation : Resumption P PEmpty.{uR + 1}) :
     toEmptyResumption (ofEmptyResumption computation) = computation := by
-  unfold ofEmptyResumption toEmptyResumption
-  rw [← M.mapLens_comp,
-    (emptyResumptionPolyEquiv (P := P)).left_inv,
+  rw [ofEmptyResumption, toEmptyResumption, ← M.mapLens_comp, emptyResumptionPolyEquiv.left_inv,
     M.mapLens_id]
 
 /-- Behavior trees are equivalent to resumptions with an empty return type. -/

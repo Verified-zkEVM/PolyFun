@@ -88,11 +88,8 @@ theorem charge_apply {R : Type w} [CompleteLattice R] [Add R] (c : P.A → R) (a
 
 /-- The charge reading is monotone whenever addition is. -/
 theorem charge_mono {R : Type w} [CompleteLattice R] [Add R] [AddLeftMono R] (c : P.A → R) :
-    (charge c).Monotone := by
-  intro a k k' hk
-  change c a + ⨆ b, k b ≤ c a + ⨆ b, k' b
-  gcongr with b
-  exact hk b
+    (charge c).Monotone :=
+  fun a _ _ hk => add_le_add_right (iSup_mono hk) (c a)
 
 /-- The worst-case charge reading over the allowed answers: a call at `a` costs `c a`, followed
 by the worst continuation at an answer `b` with `allows a b`. With every answer allowed it is
@@ -182,10 +179,8 @@ theorem costWith_bind' (x : FreeM P α) (f : α → FreeM P β) (k : β → ω) 
 
 @[simp]
 theorem costWith_map {γ : Type v'} (f : α → γ) (x : FreeM P α) (k : γ → ω) :
-    costWith c (FreeM.map f x) k = costWith c x (k ∘ f) := by
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih => exact congrArg (c a + ·) (iSup_congr ih)
+    costWith c (FreeM.map f x) k = costWith c x (k ∘ f) :=
+  wpFold_map' _ f x k
 
 @[simp]
 theorem costWith_map' (f : α → β) (x : FreeM P α) (k : β → ω) :
@@ -194,19 +189,18 @@ theorem costWith_map' (f : α → β) (x : FreeM P α) (k : β → ω) :
 
 @[simp]
 theorem costWith_seq (g : FreeM P (α → β)) (x : FreeM P α) (k : β → ω) :
-    costWith c (g <*> x) k = costWith c g fun f => costWith c x (k ∘ f) := by
-  rw [seq_eq_bind_map, costWith_bind']
-  simp only [costWith_map']
+    costWith c (g <*> x) k = costWith c g fun f => costWith c x (k ∘ f) :=
+  wpFold_seq _ g x k
 
 @[simp]
 theorem costWith_seqLeft (x : FreeM P α) (y : FreeM P β) (k : α → ω) :
-    costWith c (x <* y) k = costWith c x fun a => costWith c y fun _ => k a := by
-  simp only [seqLeft_eq_bind, costWith_bind', costWith_pure]
+    costWith c (x <* y) k = costWith c x fun a => costWith c y fun _ => k a :=
+  wpFold_seqLeft _ x y k
 
 @[simp]
 theorem costWith_seqRight (x : FreeM P α) (y : FreeM P β) (k : β → ω) :
-    costWith c (x *> y) k = costWith c x fun _ => costWith c y k := by
-  rw [seqRight_eq_bind, costWith_bind']
+    costWith c (x *> y) k = costWith c x fun _ => costWith c y k :=
+  wpFold_seqRight _ x y k
 
 @[simp]
 theorem costWith_ite (p : Prop) [Decidable p] (x y : FreeM P α) (k : α → ω) :
@@ -314,9 +308,8 @@ theorem costWith_le_cost_add (x : FreeM P α) (k : α → ω) :
 
 /-- The cost of a sequence is at most the cost of the first part plus the worst continuation. -/
 theorem cost_bind_le {γ : Type v'} (x : FreeM P α) (f : α → FreeM P γ) :
-    cost c (FreeM.bind x f) ≤ cost c x + ⨆ a, cost c (f a) := by
-  rw [cost_bind]
-  exact costWith_le_cost_add x _
+    cost c (FreeM.bind x f) ≤ cost c x + ⨆ a, cost c (f a) :=
+  (cost_bind x f).trans_le (costWith_le_cost_add x _)
 
 /-- **Cost of a sequence at an invariant.** When every result of `x` satisfies `I`, the
 continuation is charged only at results satisfying `I`. -/
@@ -340,8 +333,7 @@ theorem cost_comp_le {ω' : Type w'} [AddMonoid ω'] [CompleteLattice ω'] [AddL
   | pure a => simp
   | liftBind a r ih =>
     rw [cost_liftBind, cost_liftBind, map_add]
-    exact add_le_add_right
-      (iSup_le fun b => (ih b).trans (E.monotone' (le_iSup (fun b => cost c (r b)) b))) _
+    exact add_le_add_right ((iSup_mono ih).trans E.monotone'.le_map_iSup) _
 
 @[simp]
 theorem cost_lift [CanonicallyOrderedAdd ω] (a : P.A) :
@@ -350,9 +342,8 @@ theorem cost_lift [CanonicallyOrderedAdd ω] (a : P.A) :
   rw [iSup_zero_eq_zero, add_zero]
 
 theorem cost_liftObj [CanonicallyOrderedAdd ω] (x : P.Obj α) :
-    cost c (FreeM.liftObj x) = c x.1 := by
-  change c x.1 + ⨆ _ : P.B x.1, (0 : ω) = c x.1
-  rw [iSup_zero_eq_zero, add_zero]
+    cost c (FreeM.liftObj x) = c x.1 :=
+  cost_lift x.1
 
 /-- **From the budget to the value**, where addition distributes over nonempty suprema. -/
 theorem cost_le_of_isChargeBound [CanonicallyOrderedAdd ω] [AddSupDistrib ω] {x : FreeM P α}
@@ -422,10 +413,8 @@ theorem costUnder_liftBind (a : P.A) (r : P.B a → FreeM P α) :
 /-- Relabelling results keeps the cost over the allowed answers, since results are free. -/
 @[simp]
 theorem costUnder_map {γ : Type v'} (f : α → γ) (x : FreeM P α) :
-    costUnder c allows (FreeM.map f x) = costUnder c allows x := by
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih => exact congrArg (c a + ·) (iSup_congr fun b => iSup_congr fun _ => ih b)
+    costUnder c allows (FreeM.map f x) = costUnder c allows x :=
+  wpFold_map' _ f x _
 
 /-- `costUnder_map` for the functor notation. -/
 @[simp]
@@ -435,8 +424,7 @@ theorem costUnder_map' (f : α → β) (x : FreeM P α) :
 
 /-- With every answer allowed, the restricted cost is the worst-case cost. -/
 theorem costUnder_true (x : FreeM P α) : costUnder c (fun _ _ => True) x = cost c x := by
-  rw [costUnder, OpSpec.chargeUnder_true]
-  rfl
+  rw [costUnder, OpSpec.chargeUnder_true, cost_eq_wpFold]
 
 /-- The restricted cost is the worst-case cost of the program relabelled to the allowed answers. -/
 theorem costUnder_eq_cost_restrict (x : FreeM P α) :
@@ -444,32 +432,21 @@ theorem costUnder_eq_cost_restrict (x : FreeM P α) :
   induction x using FreeM.rec with
   | pure a => rfl
   | liftBind a r ih =>
-    rw [costUnder_liftBind, iSup_subtype']
-    change _ = c a + ⨆ b : {b // allows a b},
-      cost (P := P.restrict allows) c ((r b.val).restrict allows)
-    simp only [ih]
+    exact congrArg (c a + ·) (iSup_subtype'.trans (iSup_congr fun b => ih b.val))
 
 /-- **Merging a tick over allowed answers.** A call whose answer is ignored adds its charge to what
 follows, when some answer is allowed. -/
 theorem costUnder_liftBind_const {a : P.A} (h : ∃ b, allows a b) (y : FreeM P α) :
-    costUnder c allows (FreeM.liftBind a fun _ => y) = c a + costUnder c allows y := by
-  rw [costUnder_liftBind]
-  obtain ⟨b, hb⟩ := h
-  exact congrArg (c a + ·) (le_antisymm (iSup₂_le fun _ _ => le_rfl) (le_iSup₂_of_le b hb le_rfl))
+    costUnder c allows (FreeM.liftBind a fun _ => y) = c a + costUnder c allows y :=
+  congrArg (c a + ·) (biSup_const (s := {b | allows a b}) h)
 
 /-- **From the restricted budget to the restricted value**, where addition distributes over
 nonempty suprema. -/
 theorem costUnder_le_of_isChargeBoundUnder [CanonicallyOrderedAdd ω] [AddSupDistrib ω]
     {x : FreeM P α} {B s : ω} (h : IsChargeBoundUnder x c allows B s) :
     s + costUnder c allows x ≤ B := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => simpa using h
-  | liftBind a r ih =>
-    rw [costUnder_liftBind, ← add_assoc, iSup_subtype']
-    rcases isEmpty_or_nonempty {b // allows a b} with hb | hb
-    · rw [iSup_of_empty, bot_eq_zero, add_zero]
-      exact h.1
-    · exact (add_iSup_le_iSup_add _ _).trans (iSup_le fun b => ih b.val (h.2 b.val b.property))
+  rw [costUnder_eq_cost_restrict]
+  exact cost_le_of_isChargeBound ((isChargeBoundUnder_iff_restrict x).1 h)
 
 /-- The continuation of a sequence costs at most the sequence, at every result that the program can
 return along allowed answers. -/
@@ -481,11 +458,9 @@ theorem wpFold_demonicUnder_costUnder_le_bind [CanonicallyOrderedAdd ω] {γ : T
   | pure a => exact le_rfl
   | liftBind a r ih =>
     intro b hb
-    refine wpFold_mono (OpSpec.demonicUnder_mono allows) _ (fun a' h => h.trans ?_) (ih b)
-    change _ ≤ costUnder c allows (FreeM.liftBind a fun b => (r b).bind f)
-    rw [costUnder_liftBind]
-    exact le_add_left (le_iSup₂_of_le (f := fun b (_ : allows a b) =>
-      costUnder c allows (FreeM.bind (r b) f)) b hb le_rfl)
+    refine wpFold_mono (OpSpec.demonicUnder_mono allows) _ (fun _ h => h.trans ?_) (ih b)
+    exact le_add_left (le_iSup₂ (f := fun b (_ : allows a b) =>
+      costUnder c allows (FreeM.bind (r b) f)) b hb)
 
 variable [AddLeftMono ω] [AddRightMono ω]
 
@@ -503,9 +478,7 @@ theorem costUnder_mono_allows (hle : ∀ a b, allows' a b → allows a b) (x : F
   induction x using FreeM.rec with
   | pure a => exact le_rfl
   | liftBind a r ih =>
-    rw [costUnder_liftBind, costUnder_liftBind]
-    exact add_le_add le_rfl (iSup_mono fun b => iSup_le fun hb => le_iSup_of_le (hle a b hb)
-      (ih b))
+    exact add_le_add le_rfl (iSup₂_mono' fun b hb => ⟨b, hle a b hb, ih b⟩)
 
 /-- The restricted cost is at most the worst-case cost. -/
 theorem costUnder_le_cost (x : FreeM P α) : costUnder c allows x ≤ cost c x := by
@@ -523,19 +496,16 @@ theorem wpFold_chargeUnder_le_costUnder_add {y : FreeM P β} {I : β → Prop}
     change c a + ⨆ b, ⨆ (_ : allows a b), wpFold (OpSpec.chargeUnder c allows) (r b) k ≤
       (c a + ⨆ b, ⨆ (_ : allows a b), costUnder c allows (r b)) + _
     rw [add_assoc]
-    exact add_le_add le_rfl (iSup₂_le fun b hb => (ih b (hI b hb)).trans
-      (add_le_add (le_iSup₂_of_le (f := fun b (_ : allows a b) => costUnder c allows (r b)) b hb
-        le_rfl) le_rfl))
+    exact add_le_add_right (iSup₂_le fun b hb => (ih b (hI b hb)).trans (add_le_add_left
+      (le_iSup₂ (f := fun b (_ : allows a b) => costUnder c allows (r b)) b hb) _)) _
 
 /-- **Cost of a sequence over allowed answers.** When every result `x` can return along allowed
 answers satisfies `I`, the continuation is charged only at results satisfying `I`. -/
 theorem costUnder_bind_le_of_wpFold {γ : Type v'} {x : FreeM P α} {f : α → FreeM P γ}
     {I : α → Prop} (hI : wpFold (OpSpec.demonicUnder allows) x I) :
     costUnder c allows (FreeM.bind x f) ≤
-      costUnder c allows x + ⨆ a, ⨆ (_ : I a), costUnder c allows (f a) := by
-  unfold costUnder
-  rw [wpFold_bind']
-  exact wpFold_chargeUnder_le_costUnder_add hI _
+      costUnder c allows x + ⨆ a, ⨆ (_ : I a), costUnder c allows (f a) :=
+  (wpFold_bind' _ x f _).trans_le (wpFold_chargeUnder_le_costUnder_add hI _)
 
 /-- **Simulation overhead over allowed answers.** If every result each implementation can return
 along the target's allowed answers is an allowed source answer, a simulated program costs, over the
@@ -549,25 +519,16 @@ theorem costUnder_liftM_le {Q : PFunctor.{uA₂, uB₂}} {γ : Type uB} (d : Q.A
   induction x using FreeM.rec with
   | pure a => exact le_rfl
   | liftBind a r ih =>
-    change wpFold (OpSpec.chargeUnder d allowsQ)
-      (FreeM.bind (handler a) fun b => (r b).liftM handler) (fun _ => 0) ≤ _
-    rw [wpFold_bind']
-    refine (wpFold_chargeUnder_le_costUnder_add (hout a) _).trans ?_
-    rw [costUnder_liftBind]
-    exact add_le_add le_rfl (iSup₂_mono fun b _ => ih b)
+    exact (costUnder_bind_le_of_wpFold (f := fun b => (r b).liftM handler) (hout a)).trans
+      (add_le_add_right (iSup₂_mono fun b _ => ih b) _)
 
 variable [CanonicallyOrderedAdd ω]
 
 /-- **From the restricted value to the restricted budget.** -/
 theorem isChargeBoundUnder_of_costUnder_le {x : FreeM P α} {B s : ω}
     (h : s + costUnder c allows x ≤ B) : IsChargeBoundUnder x c allows B s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => simpa using h
-  | liftBind a r ih =>
-    rw [costUnder_liftBind, ← add_assoc] at h
-    refine ⟨le_self_add.trans h, fun b hb => ih b ?_⟩
-    exact le_trans (add_le_add le_rfl
-      (le_iSup₂ (f := fun b (_ : allows a b) => costUnder c allows (r b)) b hb)) h
+  rw [costUnder_eq_cost_restrict] at h
+  exact (isChargeBoundUnder_iff_restrict x).2 (isChargeBound_of_cost_le h)
 
 /-- A restricted budget is a bound on the restricted worst-case cost. -/
 theorem isChargeBoundUnder_iff_costUnder_le [AddSupDistrib ω] {x : FreeM P α} {B : ω} :
@@ -600,14 +561,9 @@ variable [AddMonoid ω] [CompleteLattice ω]
 is the image of a target answer under `l.toFunB`. -/
 theorem costWith_mapLens_of_surjective {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (hl : ∀ a, Function.Surjective (l.toFunB a)) (c : Q.A → ω) (x : FreeM P α) (k : α → ω) :
-    costWith c (x.mapLens l) k = costWith (c ∘ l.toFunA) x k := by
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih =>
-    rw [FreeM.mapLens_liftBind, costWith_liftBind, costWith_liftBind]
-    congr 1
-    exact (hl a).iSup_comp (fun b => costWith (c ∘ l.toFunA) (r b) k) ▸
-      iSup_congr fun d => ih _
+    costWith c (x.mapLens l) k = costWith (c ∘ l.toFunA) x k :=
+  (wpFold_mapLens l _ x k).trans (congrArg (wpFold · x k) (funext₂ fun a k =>
+    congrArg (c (l.toFunA a) + ·) ((hl a).iSup_comp k)))
 
 theorem cost_mapLens_of_surjective {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (hl : ∀ a, Function.Surjective (l.toFunB a)) (c : Q.A → ω) (x : FreeM P α) :
@@ -622,29 +578,18 @@ theorem costUnder_mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A 
     (allows : (q : Q.A) → Q.B q → Prop) (x : FreeM P α) :
     costUnder c allows (x.mapLens l) =
       costUnder (c ∘ l.toFunA) (fun a b => ∃ d, allows (l.toFunA a) d ∧ l.toFunB a d = b) x := by
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih =>
-    rw [FreeM.mapLens_liftBind, costUnder_liftBind, costUnder_liftBind]
-    refine congrArg (c (l.toFunA a) + ·) (le_antisymm ?_ ?_)
-    · exact iSup₂_le fun d hd => le_iSup₂_of_le (f := fun b (_ : ∃ d, allows (l.toFunA a) d ∧
-        l.toFunB a d = b) => costUnder (c ∘ l.toFunA) _ (r b)) (l.toFunB a d) ⟨d, hd, rfl⟩
-          (ih _).le
-    · exact iSup₂_le fun b ⟨d, hd, hb⟩ => le_iSup₂_of_le (f := fun d (_ : allows (l.toFunA a) d) =>
-        costUnder c allows ((r (l.toFunB a d)).mapLens l)) d hd (hb ▸ (ih _).ge)
+  rw [costUnder, wpFold_mapLens]
+  refine congrArg (wpFold · x fun _ => 0) (funext₂ fun a k => congrArg (c (l.toFunA a) + ·) ?_)
+  exact (iSup_image (f := l.toFunB a) (t := {d | allows (l.toFunA a) d})).symm
 
 variable [AddLeftMono ω] [AddRightMono ω]
 
 /-- Relabelling along a lens costs at most the program with the pulled-back charge. -/
 theorem costWith_mapLens_le {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A → ω)
     (x : FreeM P α) (k : α → ω) :
-    costWith c (x.mapLens l) k ≤ costWith (c ∘ l.toFunA) x k := by
-  induction x using FreeM.rec with
-  | pure a => exact le_rfl
-  | liftBind a r ih =>
-    rw [FreeM.mapLens_liftBind, costWith_liftBind, costWith_liftBind]
-    exact add_le_add le_rfl (iSup_le fun d =>
-      (ih _).trans (le_iSup (fun b => costWith (c ∘ l.toFunA) (r b) k) _))
+    costWith c (x.mapLens l) k ≤ costWith (c ∘ l.toFunA) x k :=
+  (wpFold_mapLens l _ x k).trans_le (wpFold_le_wpFold_of_le (OpSpec.charge_mono (c ∘ l.toFunA))
+    (fun a k => add_le_add le_rfl (iSup_comp_le k (l.toFunB a))) x k)
 
 theorem cost_mapLens_le {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A → ω)
     (x : FreeM P α) : cost c (x.mapLens l) ≤ cost (c ∘ l.toFunA) x :=

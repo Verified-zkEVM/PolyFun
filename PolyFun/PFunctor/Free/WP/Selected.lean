@@ -59,16 +59,16 @@ theorem toOpSpec_apply_iff (S : Display.{uA, uB, uC, uD} P) (a : P.A) (k : P.B a
   Iff.rfl
 
 theorem toOpSpec_mono (S : Display.{uA, uB, uC, uD} P) : S.toOpSpec.Monotone :=
-  fun _ _ _ h => fun ⟨c, hc⟩ => ⟨c, fun b hb => h b (hc b hb)⟩
+  fun _ _ _ h ⟨c, hc⟩ => ⟨c, fun b hb => h b (hc b hb)⟩
 
 /-- One mark is the angelic specification. -/
 theorem toOpSpec_single (P : PFunctor.{uA, uB}) : (single P).toOpSpec = OpSpec.angelic P :=
-  funext fun _ => funext fun _ => propext
+  funext₂ fun _ _ => propext
     ⟨fun ⟨c, h⟩ => ⟨c, h c ⟨⟨rfl⟩⟩⟩, fun ⟨c, h⟩ => ⟨c, fun _ ⟨⟨e⟩⟩ => e ▸ h⟩⟩
 
 /-- Every direction marked is the demonic specification. -/
 theorem toOpSpec_all (P : PFunctor.{uA, uB}) : (all P).toOpSpec = OpSpec.demonic P :=
-  funext fun _ => funext fun _ => propext
+  funext₂ fun _ _ => propext
     ⟨fun ⟨_, h⟩ b => h b ⟨⟨⟩⟩, fun h => ⟨⟨⟩, fun b _ => h b⟩⟩
 
 /-- One mark on an admitted direction is the angelic specification restricted to admitted
@@ -76,7 +76,7 @@ directions. -/
 theorem toOpSpec_ofMarks_subtype (allows : (a : P.A) → P.B a → Prop) :
     (ofMarks (fun a => {b : P.B a // allows a b}) fun _ c b => b = c.val).toOpSpec =
       OpSpec.angelicUnder allows :=
-  funext fun _ => funext fun _ => propext
+  funext₂ fun _ _ => propext
     ⟨fun ⟨c, h⟩ => ⟨c.val, c.property, h c.val ⟨⟨rfl⟩⟩⟩,
       fun ⟨b, hb, h⟩ => ⟨⟨b, hb⟩, fun _ ⟨⟨e⟩⟩ => e ▸ h⟩⟩
 
@@ -85,7 +85,7 @@ directions. -/
 theorem toOpSpec_ofMarks_punit (allows : (a : P.A) → P.B a → Prop) :
     (ofMarks (fun _ : P.A => PUnit.{1}) fun a _ b => allows a b).toOpSpec =
       OpSpec.demonicUnder allows :=
-  funext fun _ => funext fun _ => propext
+  funext₂ fun _ _ => propext
     ⟨fun ⟨_, h⟩ b hb => h b ⟨⟨hb⟩⟩, fun h => ⟨⟨⟩, fun b ⟨⟨hb⟩⟩ => h b hb⟩⟩
 
 end Display
@@ -104,11 +104,8 @@ theorem wpFold_toOpSpec_iff (S : Display.{uA, uB, uC, uD} P) (post : α → Prop
   induction t with
   | pure x => exact ⟨fun h => ⟨⟨⟨h⟩⟩⟩, fun ⟨s⟩ => s.down.down⟩
   | lift_bind a r ih =>
-    constructor
-    · rintro ⟨c, h⟩
-      exact ⟨⟨c, fun b d => Classical.choice ((ih b).1 (h b ⟨d⟩))⟩⟩
-    · rintro ⟨⟨c, k⟩⟩
-      exact ⟨c, fun b ⟨d⟩ => (ih b).2 ⟨k b d⟩⟩
+    exact ⟨fun ⟨c, h⟩ => ⟨⟨c, fun b d => ((ih b).1 (h b ⟨d⟩)).some⟩⟩,
+      fun ⟨⟨c, k⟩⟩ => ⟨c, fun b ⟨d⟩ => (ih b).2 ⟨k b d⟩⟩⟩
 
 /-- The game reading holds exactly when a selected tree exists such that the path of each leaf
 has an output that satisfies the postcondition. -/

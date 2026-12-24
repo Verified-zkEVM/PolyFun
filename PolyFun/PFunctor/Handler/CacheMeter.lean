@@ -114,11 +114,9 @@ theorem exists_path_run {ω : Type w} [AddCommMonoid ω] (e : P.A → ω) (x : F
   induction x using FreeM.rec generalizing c with
   | pure v =>
     intro q
-    refine ⟨⟨⟩, rfl, ?_, ?_⟩
-    · change (0 : ω) = TraceList.freshCharge e c.keys.toFinset 1
-      simp [TraceList.freshCharge, TraceList.positions_one]
-    · change c.keys.toFinset = c.keys.toFinset ∪ ([] : List P.A).toFinset
-      simp
+    refine ⟨⟨⟩, rfl, ?_, (Finset.union_empty _).symm⟩
+    change (0 : ω) = TraceList.freshCharge e c.keys.toFinset 1
+    simp [TraceList.freshCharge]
   | liftBind a r ih =>
     rw [Stateful.run_liftBind]
     cases hc : c.dlookup a with
@@ -127,26 +125,20 @@ theorem exists_path_run {ω : Type w} [AddCommMonoid ω] (e : P.A → ω) (x : F
       intro q
       obtain ⟨p, h1, h2, h3⟩ := ih b c q
       have ha : a ∈ c.keys.toFinset :=
-        List.mem_toFinset.2 (List.dlookup_isSome.1 (by simp [hc]))
-      refine ⟨⟨b, p⟩, h1, ?_, ?_⟩
-      · rw [h2]
-        exact (freshCharge_cons_of_mem e (⟨a, b⟩ : P.Idx) ha _).symm
-      · rw [h3, FreeM.Path.positions_liftBind, List.toFinset_cons]
-        grind
+        List.mem_toFinset.2 (List.mem_keys_of_mem (List.of_mem_dlookup hc))
+      refine ⟨⟨b, p⟩, h1, h2.trans (freshCharge_cons_of_mem e ⟨a, b⟩ ha _).symm, h3.trans ?_⟩
+      rw [FreeM.Path.positions_liftBind, List.toFinset_cons, Finset.union_insert,
+        Finset.insert_eq_of_mem (Finset.mem_union_left _ ha)]
     | none =>
       rw [run_apply_of_dlookup_eq_none hc]
       rintro ⟨b, q⟩
       obtain ⟨p, h1, h2, h3⟩ := ih b (⟨a, b⟩ :: c) q
-      have ha : a ∉ c.keys.toFinset := by
-        simpa using List.dlookup_eq_none.1 hc
-      refine ⟨⟨b, p⟩, h1, ?_, ?_⟩
-      · change e a + FreeM.Path.charge e (cache.run (r b) (⟨a, b⟩ :: c)) q = _
-        rw [h2, List.keys_cons, List.toFinset_cons]
-        exact (freshCharge_cons_of_not_mem e (⟨a, b⟩ : P.Idx) ha _).symm
-      · change (FreeM.output (cache.run (r b) (⟨a, b⟩ :: c)) q).2.keys.toFinset = _
-        rw [h3, FreeM.Path.positions_liftBind, List.toFinset_cons, List.keys_cons,
-          List.toFinset_cons]
-        grind
+      have ha : a ∉ c.keys.toFinset := mt List.mem_toFinset.1 (List.dlookup_eq_none.1 hc)
+      rw [List.keys_cons, List.toFinset_cons] at h2 h3
+      refine ⟨⟨b, p⟩, h1, (congrArg (e a + ·) h2).trans
+        (freshCharge_cons_of_not_mem e ⟨a, b⟩ ha _).symm, h3.trans ?_⟩
+      rw [FreeM.Path.positions_liftBind, List.toFinset_cons, Finset.insert_union,
+        Finset.union_insert]
 
 /-- **The forwarded calls are the growth of the cache.** Along every completed path of the cached
 run, the number of forwarded calls added to the number of initial keys is the number of final
@@ -186,7 +178,7 @@ theorem exists_path_run_withCharge {ω₁ : Type u} [AddMonoid ω₁] {ω : Type
     intro q
     refine ⟨⟨⟩, rfl, (add_zero t).symm, ?_⟩
     change (0 : ω) = TraceList.freshCharge e c.keys.toFinset 1
-    simp [TraceList.freshCharge, TraceList.positions_one]
+    simp [TraceList.freshCharge]
   | liftBind a r ih =>
     rw [run_run_liftM_withCharge_liftBind]
     cases hc : c.dlookup a with
@@ -195,27 +187,17 @@ theorem exists_path_run_withCharge {ω₁ : Type u} [AddMonoid ω₁] {ω : Type
       intro q
       obtain ⟨p, h1, h2, h3⟩ := ih b (t + d a) c q
       have ha : a ∈ c.keys.toFinset :=
-        List.mem_toFinset.2 (List.dlookup_isSome.1 (by simp [hc]))
-      refine ⟨⟨b, p⟩, h1, ?_, ?_⟩
-      · rw [h2, add_assoc]
-        rfl
-      · rw [h3]
-        exact (freshCharge_cons_of_mem e (⟨a, b⟩ : P.Idx) ha _).symm
+        List.mem_toFinset.2 (List.mem_keys_of_mem (List.of_mem_dlookup hc))
+      exact ⟨⟨b, p⟩, h1, h2.trans (add_assoc ..),
+        h3.trans (freshCharge_cons_of_mem e ⟨a, b⟩ ha _).symm⟩
     | none =>
       rw [run_apply_of_dlookup_eq_none hc]
       rintro ⟨b, q⟩
       obtain ⟨p, h1, h2, h3⟩ := ih b (t + d a) (⟨a, b⟩ :: c) q
-      have ha : a ∉ c.keys.toFinset := by
-        simpa using List.dlookup_eq_none.1 hc
-      refine ⟨⟨b, p⟩, h1, ?_, ?_⟩
-      · change (FreeM.output
-          ((((r b).liftM (cache.withCharge d)).run (t + d a)).run (⟨a, b⟩ :: c)) q).1.2 = _
-        rw [h2, add_assoc]
-        rfl
-      · change e a + FreeM.Path.charge e
-          ((((r b).liftM (cache.withCharge d)).run (t + d a)).run (⟨a, b⟩ :: c)) q = _
-        rw [h3, List.keys_cons, List.toFinset_cons]
-        exact (freshCharge_cons_of_not_mem e (⟨a, b⟩ : P.Idx) ha _).symm
+      have ha : a ∉ c.keys.toFinset := mt List.mem_toFinset.1 (List.dlookup_eq_none.1 hc)
+      rw [List.keys_cons, List.toFinset_cons] at h3
+      exact ⟨⟨b, p⟩, h1, h2.trans (add_assoc ..), (congrArg (e a + ·) h3).trans
+        (freshCharge_cons_of_not_mem e ⟨a, b⟩ ha _).symm⟩
 
 end cache
 

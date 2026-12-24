@@ -132,15 +132,12 @@ theorem toContext_injective {t : M P} : Function.Injective (toContext (t := t)) 
   | root => cases vertex' with
     | root => rfl
     | child => simp at h
-  | @child t direction next ih => cases vertex' with
+  | child direction next ih => cases vertex' with
     | root => simp at h
     | child direction' next' =>
-      simp only [toContext_child, List.cons.injEq] at h
-      obtain ⟨hfr, hctx⟩ := h
-      have hdir : direction = direction' :=
-        eq_of_heq (Sigma.mk.inj_iff.1
-          (congrArg (fun fr : (derivative P).Obj (M P) => fr.fst) hfr)).2
-      subst hdir
+      obtain ⟨hframe, hctx⟩ := List.cons.inj h
+      obtain rfl : direction = direction' :=
+        eq_of_heq (Sigma.mk.inj_iff.1 (congrArg Obj.fst hframe)).2
       exact congrArg (Vertex.child direction) (ih hctx)
 
 /-- Splitting a vertex at depth `n` takes the first `n` frames of its context. -/
@@ -151,8 +148,7 @@ theorem toContext_splitAt_fst (n : ℕ) {t : M P} (vertex : Vertex t) :
   | succ n ih =>
       cases vertex with
       | root => rfl
-      | child direction next =>
-          rw [splitAt_succ_child, toContext_child, toContext_child, List.take_succ_cons, ih]
+      | child direction next => exact congrArg (List.cons _) (ih next)
 
 /-- The rest of a vertex split at depth `n` has the frames of its context after the first
 `n`. -/
@@ -163,9 +159,7 @@ theorem toContext_splitAt_snd (n : ℕ) {t : M P} (vertex : Vertex t) :
   | succ n ih =>
       cases vertex with
       | root => rfl
-      | child direction next =>
-          rw [splitAt_succ_child, toContext_child, List.drop_succ_cons]
-          exact ih next
+      | child direction next => exact ih next
 
 /-- A prefix of a vertex has a prefix of its context. -/
 theorem IsPrefix.toContext {t : M P} {initial vertex : Vertex t} (h : IsPrefix initial vertex) :

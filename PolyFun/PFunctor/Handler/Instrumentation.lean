@@ -62,13 +62,13 @@ variable {m : Type u → Type v} {n : Type u → Type w}
 theorem liftTarget_apply (n : Type u → Type w) [MonadLiftT m n]
     (handler : Handler m P) (operation : P.A) :
     handler.liftTarget n operation = liftM (handler operation) :=
-  by rfl
+  rfl
 
 /-- Lifting a handler to its current target has no effect. -/
 @[simp]
 theorem liftTarget_self (handler : Handler m P) :
     handler.liftTarget m = handler :=
-  by rfl
+  rfl
 
 /-- Run an effect before handling each operation.
 

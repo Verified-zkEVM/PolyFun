@@ -53,9 +53,8 @@ theorem wpFold_demonicUnder_of_budgetUnder {x : FreeM P α} {post : α → ω �
   induction x using FreeM.rec generalizing s with
   | pure a => exact ⟨s, le_rfl, h⟩
   | liftBind a r ih =>
-    refine fun b hb => wpFold_mono (OpSpec.demonicUnder_mono allows) _ ?_ (ih b (h.2 b hb))
-    rintro a' ⟨s', hs', hpost⟩
-    exact ⟨s', le_self_add.trans hs', hpost⟩
+    exact fun b hb => wpFold_mono (OpSpec.demonicUnder_mono allows) _
+      (fun _ ⟨s', hs', hpost⟩ => ⟨s', le_self_add.trans hs', hpost⟩) (ih b (h.2 b hb))
 
 /-- **A budget on a sequence bounds its continuation** at every result that the first part
 returns along allowed answers, from the amount spent at the start. -/

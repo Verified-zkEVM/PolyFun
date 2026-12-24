@@ -145,10 +145,7 @@ theorem seelyW_natural {P P' Q Q' : PFunctor.{uA, uB}} (l : Lens P P') (m : Lens
         (Finsupp.mapDomain (m.toFunB ab.2) st.2) =
       Finsupp.mapDomain (Sum.elim (Sum.inl ∘ l.toFunB ab.1) (Sum.inr ∘ m.toFunB ab.2))
         (Finsupp.sumElim st.1 st.2)
-    rw [Finsupp.sumElim_eq_add, Finsupp.sumElim_eq_add, Finsupp.mapDomain_add,
-      ← Finsupp.mapDomain_comp, ← Finsupp.mapDomain_comp, ← Finsupp.mapDomain_comp,
-      ← Finsupp.mapDomain_comp]
-    rfl
+    simp [Finsupp.sumElim_eq_add, Finsupp.mapDomain_add, ← Finsupp.mapDomain_comp]
 
 /-- Contraction is the Seely image of the weighted exponential of the diagonal. -/
 theorem seelyW_contr (P : PFunctor.{uA, uB}) :
@@ -156,9 +153,7 @@ theorem seelyW_contr (P : PFunctor.{uA, uB}) :
       Lens.bangWContr S P :=
   Lens.ext _ _ (fun _ => rfl) fun a => funext fun (m : (P.B a →₀ S) × (P.B a →₀ S)) => by
     change Finsupp.mapDomain (Sum.elim id id) (Finsupp.sumElim m.1 m.2) = m.1 + m.2
-    rw [Finsupp.sumElim_eq_add, Finsupp.mapDomain_add, ← Finsupp.mapDomain_comp,
-      ← Finsupp.mapDomain_comp]
-    simp [Function.comp_def]
+    simp [Finsupp.sumElim_eq_add, Finsupp.mapDomain_add, ← Finsupp.mapDomain_comp]
 
 /-! ## The multiset exponential as the weighted exponential at `ℕ` -/
 
@@ -192,16 +187,8 @@ theorem bangEquivBangW_comult (P : PFunctor.{uA, uB}) :
         (bangComult P) :=
   Lens.ext _ _ (fun _ => rfl) fun a => funext fun (ww : (P.B a →₀ ℕ) →₀ ℕ) => by
     change Finsupp.toMultiset (Finsupp.linearCombination ℕ id ww) =
-      Multiset.join (Finsupp.toMultiset (Finsupp.mapDomain Finsupp.toMultiset ww))
-    induction ww using Finsupp.induction_linear with
-    | zero => simp
-    | add f g hf hg => simp_all [Finsupp.mapDomain_add]
-    | single f n =>
-      simp only [Finsupp.linearCombination_single, Finsupp.mapDomain_single,
-        Finsupp.toMultiset_single, map_nsmul]
-      induction n with
-      | zero => simp
-      | succ n ih => simp_all [succ_nsmul, Multiset.join_add]
+      Multiset.sum (Finsupp.toMultiset (Finsupp.mapDomain Finsupp.toMultiset ww))
+    simp [Finsupp.linearCombination_apply, map_finsuppSum, Finsupp.sum_mapDomain_index, add_nsmul]
 
 /-- The comparison carries weakening of `bang` to weakening of `bangW ℕ`. -/
 theorem bangEquivBangW_weak (P : PFunctor.{uA, uB}) :

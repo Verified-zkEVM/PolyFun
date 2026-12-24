@@ -65,11 +65,8 @@ variable {P : PFunctor.{uA, uB}} {α : Type v} [∀ a, MeasurableSpace (P.B a)]
 /-- Scaling on the left passes into the integral, for all answer measures. Over discrete answers
 `wpFold_lintegral_const_mul` gives equality. -/
 theorem mul_wpFold_lintegral_le (c : ℝ≥0∞) (x : FreeM P α) (f : α → ℝ≥0∞) :
-    c * wpFold (OpSpec.lintegral ν) x f ≤ wpFold (OpSpec.lintegral ν) x fun y => c * f y := by
-  induction x with
-  | pure y => exact le_rfl
-  | lift_bind a next ih =>
-    exact (lintegral_const_mul_le c _).trans (lintegral_mono ih)
+    c * wpFold (OpSpec.lintegral ν) x f ≤ wpFold (OpSpec.lintegral ν) x fun y => c * f y :=
+  apply_wpFold_le_wpFold (c * ·) (OpSpec.lintegral_mono ν) (fun _ => lintegral_const_mul_le c) x f
 
 /-- Scaling on the right passes into the integral, for all answer measures. -/
 theorem wpFold_lintegral_mul_le (c : ℝ≥0∞) (x : FreeM P α) (f : α → ℝ≥0∞) :
@@ -90,11 +87,9 @@ theorem wpFold_lintegral_mul_wpFold_lintegral_le {β : Type*} (x : FreeM P α) (
 integral of the square. -/
 theorem sq_wpFold_lintegral_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : FreeM P α)
     (f : α → ℝ≥0∞) :
-    wpFold (OpSpec.lintegral ν) x f ^ 2 ≤ wpFold (OpSpec.lintegral ν) x fun y => f y ^ 2 := by
-  induction x with
-  | pure y => exact le_rfl
-  | lift_bind a next ih =>
-    exact (sq_lintegral_le_lintegral_sq (ν a) _).trans (lintegral_mono ih)
+    wpFold (OpSpec.lintegral ν) x f ^ 2 ≤ wpFold (OpSpec.lintegral ν) x fun y => f y ^ 2 :=
+  apply_wpFold_le_wpFold (· ^ 2) (OpSpec.lintegral_mono ν)
+    (fun a => sq_lintegral_le_lintegral_sq (ν a)) x f
 
 /-- Under answer measures of total mass at most one, a postcondition at most one has an integral
 at most one. -/
@@ -122,10 +117,8 @@ theorem sq_wpFold_lintegral_le_completions [∀ a, IsSubprobabilityMeasure (ν a
           wpFold (OpSpec.lintegral ν) (second t) fun y₂ => g₁ t y₁ * g₂ t y₂ :=
   (sq_wpFold_lintegral_le ν shared V).trans
     (wpFold_mono (OpSpec.lintegral_mono ν) shared fun t => by
-      rw [sq]
-      nth_rewrite 1 [← hfirst t]
-      rw [← hsecond t]
-      exact wpFold_lintegral_mul_wpFold_lintegral_le ν _ _ _ _)
+      simpa only [hfirst, hsecond, sq] using
+        wpFold_lintegral_mul_wpFold_lintegral_le ν (first t) (second t) (g₁ t) (g₂ t))
 
 /-! ## Two runs from one stopping point -/
 
@@ -143,11 +136,7 @@ theorem sq_wpFold_lintegral_le_forkUntil [∀ a, IsSubprobabilityMeasure (ν a)]
         wpFold (OpSpec.lintegral ν) cursor.residual S := fun cursor => by
     simp only [Cursor.output_plug, wpFold_withPath_output]
   rw [wpFold_forkUntil, ← wpFold_takeUntil_residual (OpSpec.lintegral ν) program stop S]
-  let run (cursor : Cursor program) (rest : Path cursor.residual) :=
-    S (output program (cursor.plug rest))
-  exact sq_wpFold_lintegral_le_completions ν (takeUntil program stop)
-    (fun cursor => withPath cursor.residual) (fun cursor => withPath cursor.residual) run run
-    (fun cursor => wpFold (OpSpec.lintegral ν) cursor.residual S) hrun hrun
+  exact (sq_wpFold_lintegral_le_completions ν (takeUntil program stop) _ _ _ _ _ hrun hrun :)
 
 /-! ## A rule chosen from the output -/
 
@@ -198,18 +187,10 @@ theorem wpFold_lintegral_eq_wpFold_takeUntil_stepThen (program : FreeM P α)
     intro path
     simp only [F, Path.toPath_cut]
     split_ifs with h
-    · by_contra hne
-      exact hreach path hne h
+    · exact not_not.1 fun hne => hreach path hne h
     · rfl
-  calc wpFold (OpSpec.lintegral ν) program S
-      = wpFold (OpSpec.lintegral ν) (withPath program) fun path => S (output program path) :=
-        (wpFold_withPath_output _ program S).symm
-    _ = wpFold (OpSpec.lintegral ν) (withPath program) fun path =>
-          F (Path.cut program stop path) := congrArg _ (funext hF)
-    _ = wpFold (OpSpec.lintegral ν) (takeUntil program stop) fun cursor =>
-          wpFold (OpSpec.lintegral ν) (withPath cursor.residual) fun rest => F ⟨cursor, rest⟩ :=
-        wpFold_withPath_cut _ program stop F
-    _ = _ := congrArg _ (funext fun cursor => ?_)
+  rw [← wpFold_withPath_output, funext hF, wpFold_withPath_cut _ program stop F]
+  refine congrArg _ (funext fun cursor => ?_)
   obtain ⟨residual, spine⟩ := cursor
   match residual, spine with
   | .pure x, spine => simp [F]
@@ -242,21 +223,14 @@ private theorem wpFold_pair_diverges {program : FreeM P α} (S : α → ℝ≥0�
           ⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ =
         if b₁ = b₂ then 0 else S (output (next b₁) q₁) * S (output (next b₂) q₂) := by
     intro b₁ q₁ b₂ q₂
-    have hfst : output program (Path.Forked.fst
-        (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program)) =
-        output (next b₁) q₁ :=
-      Cursor.output_plug ⟨FreeM.liftBind a next, spine⟩ (⟨b₁, q₁⟩ : Path (FreeM.liftBind a next))
-    have hsnd : output program (Path.Forked.snd
-        (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program)) =
-        output (next b₂) q₂ :=
-      Cursor.output_plug ⟨FreeM.liftBind a next, spine⟩ (⟨b₂, q₂⟩ : Path (FreeM.liftBind a next))
+    have hplug (b : P.B a) (q : Path (next b)) : output program
+        (Cursor.plug ⟨FreeM.liftBind a next, spine⟩ ⟨b, q⟩) = output (next b) q :=
+      Cursor.output_plug ⟨FreeM.liftBind a next, spine⟩ ⟨b, q⟩
     by_cases h : b₁ = b₂
-    · have hmem : (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program) ∉
-          {forked : Path.Forked program | forked.Diverges} := fun hd => hd h
-      rw [ite_eq_left h, Set.indicator_of_notMem hmem]
-    · have hmem : (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program) ∈
-          {forked : Path.Forked program | forked.Diverges} := h
-      rw [ite_eq_right h, Set.indicator_of_mem hmem, hfst, hsnd]
+    · rw [ite_eq_left h]
+      exact Set.indicator_of_notMem (not_not_intro h) _
+    · rw [ite_eq_right h, ← hplug b₁, ← hplug b₂]
+      exact Set.indicator_of_mem h _
   have hin : ∀ (b₁ b₂ : P.B a) (s₁ : ℝ≥0∞),
       wpFold (OpSpec.lintegral ν) (withPath (next b₂))
           (fun q₂ => if b₁ = b₂ then 0 else s₁ * S (output (next b₂) q₂)) =
@@ -271,14 +245,8 @@ private theorem wpFold_pair_diverges {program : FreeM P α} (S : α → ℝ≥0�
   rw [withPath_liftBind]
   simp only [wpFold_liftBind, wpFold_map', OpSpec.lintegral_apply, hw, hin]
   refine lintegral_congr fun b₁ => ?_
-  have hinner : ∀ s₁ : ℝ≥0∞,
-      ∫⁻ b₂, Set.indicator {b₁}ᶜ
-          (fun b => s₁ * wpFold (OpSpec.lintegral ν) (next b) S) b₂ ∂ν a =
-        s₁ * ∫⁻ b₂ in {b₁}ᶜ, wpFold (OpSpec.lintegral ν) (next b₂) S ∂ν a := fun s₁ => by
-    rw [lintegral_indicator (measurableSet_singleton b₁).compl,
-      lintegral_const_mul _ Measurable.of_discrete]
-  simp only [hinner]
-  rw [lintegral_const_mul _ Measurable.of_discrete]
+  simp only [lintegral_indicator (measurableSet_singleton b₁).compl,
+    lintegral_const_mul _ Measurable.of_discrete]
   simp only [mul_comm (S _)]
   rw [wpFold_lintegral_const_mul, wpFold_withPath_output, mul_comm]
 
@@ -349,9 +317,7 @@ theorem forking_bound {ι : Type w} [Fintype ι] [DecidableEq ι]
     intro i
     refine (sq_wpFold_lintegral_le_forkUntil_diverges_add ν program (stop i)
       (S := fun x => if choose x = some i then 1 else 0) (fun x => by split_ifs <;> simp)
-      (hc i) fun path hne => hreach i path (by
-        by_contra h
-        exact hne (ite_eq_right h))).trans_eq ?_
+      (hc i) fun path hne => hreach i path (ite_ne_right_iff.1 hne).1).trans_eq ?_
     congr 1
     rw [wpFold_lintegral_forkBy_eq_forkUntil]
     refine congrArg _ (funext fun forked => ?_)
@@ -359,22 +325,11 @@ theorem forking_bound {ι : Type w} [Fintype ι] [DecidableEq ι]
       by_cases h2 : choose (output program forked.snd) = some i <;>
       by_cases h3 : forked.Diverges <;>
       simp [h1, h2, h3]
-  calc ∑ i, wpFold (OpSpec.lintegral ν) program
-          (fun x => if choose x = some i then 1 else 0) ^ 2
-      ≤ ∑ i, (wpFold (OpSpec.lintegral ν) (forkBy program choose stop) (G i) +
-          c * wpFold (OpSpec.lintegral ν) program
-            (fun x => if choose x = some i then 1 else 0)) :=
-        Finset.sum_le_sum fun i _ => key i
-    _ = wpFold (OpSpec.lintegral ν) (forkBy program choose stop) (fun result => ∑ i, G i result) +
-          c * ∑ i, wpFold (OpSpec.lintegral ν) program
-            (fun x => if choose x = some i then 1 else 0) := by
-        rw [Finset.sum_add_distrib, ← wpFold_lintegral_finset_sum, Finset.mul_sum]
-    _ = _ := by
-        congr 2
-        funext result
-        cases result with
-        | none => simp [G]
-        | some r => simp [G, Finset.sum_ite_eq]
+  refine (Finset.sum_le_sum fun i _ => key i).trans_eq ?_
+  rw [Finset.sum_add_distrib, ← wpFold_lintegral_finset_sum, Finset.mul_sum]
+  congr 2
+  funext result
+  cases result <;> simp [G]
 
 end Diverges
 

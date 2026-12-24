@@ -91,19 +91,11 @@ theorem ext {left right : Display.Lens S T f}
       left.toDirection a c answer direction =
         right.toDirection a c answer (hPosition a c ▸ direction)) :
     left = right := by
-  cases left with
-  | mk leftPosition leftDirection =>
-      cases right with
-      | mk rightPosition rightDirection =>
-          have positionEq : leftPosition = rightPosition := by
-            funext a c
-            exact hPosition a c
-          subst rightPosition
-          have directionEq : leftDirection = rightDirection := by
-            funext a c answer direction
-            exact hDirection a c answer direction
-          subst rightDirection
-          rfl
+  obtain ⟨leftPosition, leftDirection⟩ := left
+  obtain ⟨rightPosition, rightDirection⟩ := right
+  obtain rfl : leftPosition = rightPosition := funext₂ hPosition
+  obtain rfl : leftDirection = rightDirection := funext fun a => funext₃ (hDirection a)
+  rfl
 
 /-- Identity fiberwise lens. -/
 def id (S : Display.{uA₁, uB₁, uC₁, uD₁} P) :
@@ -241,37 +233,21 @@ fixed base lens. -/
 theorem toTotal_injective :
     Function.Injective
       (toTotal : Display.Lens S T f → PFunctor.Lens S.total T.total) := by
-  intro left right h
-  cases left with
-  | mk leftPosition leftDirection =>
-      cases right with
-      | mk rightPosition rightDirection =>
-          simp only [toTotal] at h
-          simp only [Display.Lens.mk.injEq]
-          rw [PFunctor.Lens.mk.injEq] at h
-          have hPosition : leftPosition = rightPosition := by
-            funext a c
-            have hA := congrFun h.1 ⟨a, c⟩
-            exact eq_of_heq (Sigma.mk.inj_iff.mp hA).2
-          subst rightPosition
-          refine ⟨rfl, ?_⟩
-          have hDirection := eq_of_heq h.2
-          have hDirection' : leftDirection = rightDirection := by
-            funext a c answer direction
-            have hB := congrFun (congrFun hDirection ⟨a, c⟩)
-              ⟨answer, direction⟩
-            exact eq_of_heq (Sigma.mk.inj_iff.mp hB).2
-          cases hDirection'
-          rfl
+  rintro ⟨leftPosition, leftDirection⟩ ⟨rightPosition, rightDirection⟩ h
+  obtain ⟨hA, hB⟩ := PFunctor.Lens.mk.inj h
+  obtain rfl : leftPosition = rightPosition :=
+    funext₂ fun a c => sigma_mk_injective (congrFun hA ⟨a, c⟩)
+  obtain rfl : leftDirection = rightDirection := by
+    funext a c answer direction
+    exact sigma_mk_injective (congrFun₂ (eq_of_heq hB) ⟨a, c⟩ ⟨answer, direction⟩)
+  rfl
 
 /-- A total-polynomial equality plus equality of the base lenses recovers
 ordinary equality in the target fiber. -/
 theorem transport_eq_of_totalEq {g : PFunctor.Lens P Q} (baseEq : f = g)
     (left : Display.Lens S T f) (right : Display.Lens S T g)
-    (h : TotalEq left right) : transport baseEq left = right := by
-  apply toTotal_injective
-  rw [toTotal_transport]
-  exact h
+    (h : TotalEq left right) : transport baseEq left = right :=
+  toTotal_injective ((toTotal_transport baseEq left).trans h)
 
 @[refl] theorem TotalEq.refl (displayed : Display.Lens S T f) :
     TotalEq displayed displayed :=
@@ -345,9 +321,7 @@ theorem toHandler_comp_apply
     U₀.transport (S₀.direction a c)
         (PFunctor.Handler.congr_fun (PFunctor.Handler.ofLens_comp g₀ f₀) a)
         ((comp second first).toHandler a c) =
-      (second.toHandler.comp first.toHandler) a c := by
-  rw [U₀.transport_proof_irrel (S₀.direction a c)
-    (PFunctor.Handler.congr_fun (PFunctor.Handler.ofLens_comp g₀ f₀) a) rfl]
+      (second.toHandler.comp first.toHandler) a c :=
   rfl
 
 /-- Conversion of a composite fiberwise lens is displayed-handler
@@ -362,10 +336,8 @@ theorem toHandler_comp
     (second : Display.Lens T₀ U₀ g₀) (first : Display.Lens S₀ T₀ f₀) :
     Display.Handler.transport (PFunctor.Handler.ofLens_comp g₀ f₀)
         ((comp second first).toHandler) =
-      second.toHandler.comp first.toHandler := by
-  funext a c
-  rw [Display.Handler.transport_apply]
-  exact toHandler_comp_apply second first a c
+      second.toHandler.comp first.toHandler :=
+  rfl
 
 /-- The inverse orientation of `toHandler_comp`, convenient when a generic
 handler-composition theorem has already produced the Kleisli composite. -/
@@ -379,11 +351,7 @@ theorem toHandler_comp_symm
     (second : Display.Lens T₀ U₀ g₀) (first : Display.Lens S₀ T₀ f₀) :
     Display.Handler.transport (PFunctor.Handler.ofLens_comp g₀ f₀).symm
         (second.toHandler.comp first.toHandler) =
-      (comp second first).toHandler := by
-  rw [← toHandler_comp second first, Display.Handler.transport_trans]
-  rw [Display.Handler.transport_proof_irrel
-    ((PFunctor.Handler.ofLens_comp g₀ f₀).trans
-      (PFunctor.Handler.ofLens_comp g₀ f₀).symm) rfl]
+      (comp second first).toHandler :=
   rfl
 
 end Lens

@@ -93,8 +93,7 @@ theorem measurable_wpFold_statefulExpectedCharge (hc : ∀ a, Measurable (c a)) 
   induction x using FreeM.rec with
   | pure r => exact hpost r
   | liftBind a next ih =>
-    exact (hc a).add
-      (Measurable.lintegral_kernel (κ := K a) (measurable_from_prod_countable_right ih))
+    exact (hc a).add (measurable_from_prod_countable_right ih).lintegral_kernel
 
 /-- For a measurable postcost `post` on the final result and state, the stateful expected-charge
 fold of `x` is the fold with zero postcost (the expected charge incurred by `x`) plus the
@@ -139,14 +138,9 @@ theorem wpFold_statefulExpectedCharge_le_of_potential (d : P.A → S → ℝ≥0
     simp only [wpFold_liftBind, OpSpec.statefulExpectedCharge_apply]
     refine (add_le_add_right (lintegral_mono_ae <| (hI a s hs).mono
       (fun z hz => ih z.1 hz)) _).trans ?_
-    rw [lintegral_add_right _ (show Measurable (fun z : P.B a × S => V z.2) from
-      hV.comp measurable_snd)]
-    calc
-      _ = (d a s + ∫⁻ z, V z.2 ∂K a s) +
-          ∫⁻ z, wpFold (OpSpec.statefulExpectedCharge K c) (next z.1) post z.2 ∂K a s := by ac_rfl
-      _ ≤ _ := by simpa only [add_assoc, add_comm, add_left_comm] using
-        add_le_add_left (hstep a s hs) (∫⁻ z,
-          wpFold (OpSpec.statefulExpectedCharge K c) (next z.1) post z.2 ∂K a s)
+    rw [lintegral_add_right (g := fun z : P.B a × S => V z.2) _ (hV.comp measurable_snd),
+      add_left_comm, add_right_comm, add_comm]
+    exact add_le_add_left (hstep a s hs) _
 
 end Potential
 
@@ -180,12 +174,11 @@ theorem measureFold_run_eq_runKernel [MeasurableSpace α]
   induction x using FreeM.rec generalizing s with
   | pure r => simp
   | liftBind a next ih =>
-    rw [Handler.Stateful.run_liftBind, runKernel_liftBind]
-    change measureFold ν (FreeM.bind _ _) = _
     have hcont : Measurable (fun z : P.B a × σ => measureFold ν (h.run (next z.1) z.2)) := by
-      simpa only [ih] using (measurable_runKernel_continuation (h.toKernelHandler ν hK) next)
-    rw [measureFold_bind _ _ _ hcont]
-    exact Measure.bind_congr_right (.of_forall fun z => ih z.1 z.2)
+      simpa only [ih] using measurable_runKernel_continuation (h.toKernelHandler ν hK) next
+    rw [Handler.Stateful.run_liftBind, runKernel_liftBind]
+    exact (measureFold_bind ν _ _ hcont).trans
+      (Measure.bind_congr_right (.of_forall fun z => ih z.1 z.2))
 
 /-- Exact transfer through a stateful handler. The implementation may choose its target program
 from arbitrary private state provided its expected charge and terminal law are measurable there. -/
@@ -202,7 +195,7 @@ theorem wpFold_expectedCharge_run (hK : ∀ a, Measurable fun s => measureFold �
     simp only [ih, OpSpec.statefulExpectedCharge_apply]
     exact wpFold_expectedCharge_eq_add_lintegral ν d ((h a).run s)
       (measurable_from_prod_countable_right fun b =>
-        measurable_wpFold_statefulExpectedCharge _ _ hc (next b) (post := post) hpost)
+        measurable_wpFold_statefulExpectedCharge _ _ hc (next b) hpost)
 
 /-- Expected-cost transfer from per-call upper bounds. This pointwise version works on arbitrary
 measurable state spaces when the exact cost and the kernel of the implementation are measurable. -/
@@ -216,19 +209,16 @@ theorem wpFold_expectedCharge_run_le (hK : ∀ a, Measurable fun s => measureFol
   exact wpFold_le_wpFold_of_le (OpSpec.statefulExpectedCharge_mono _ _)
     (fun a _ t => add_le_add_left (hcall a t) _) x post s
 
-/-- Over discrete private state, a pointwise cost bound suffices. Every continuation family is
-jointly measurable, so the generic stateful fold inequality applies directly. -/
+/-- Over discrete private state, a pointwise cost bound suffices. Every function of the state is
+measurable, so `wpFold_expectedCharge_run_le` applies directly. -/
 theorem wpFold_expectedCharge_run_le_of_discrete [DiscreteMeasurableSpace σ]
     (c : P.A → σ → ℝ≥0∞) (hcall : ∀ a s, h.expectedCharge ν d a s ≤ c a s)
     (x : FreeM P α) (post : α → σ → ℝ≥0∞) (s : σ) :
     wpFold (OpSpec.expectedCharge ν d) (h.run x s) (fun z => post z.1 z.2) ≤
       wpFold (OpSpec.statefulExpectedCharge
-        (h.toKernelHandler ν (fun _ => Measurable.of_discrete)) c)
-        x post s :=
-  wpFold_run_liftM_le h (OpSpec.expectedCharge_mono ν d) (fun a k t =>
-    (wpFold_expectedCharge_eq_add_lintegral ν d ((h a).run t)
-      (post := fun z => k z.1 z.2) (measurable_from_prod_countable_right
-        fun _ => Measurable.of_discrete)).trans_le (add_le_add_left (hcall a t) _)) x post s
+        (h.toKernelHandler ν (fun _ => Measurable.of_discrete)) c) x post s :=
+  wpFold_expectedCharge_run_le ν d h _ (fun _ => .of_discrete) c hcall x post
+    (fun _ => .of_discrete) s
 
 /-- The fold with postcost `post` for `(outer.link h).run x (t, s)` equals the stateful fold
 of `outer.run x t`. The latter starts `h` at `s` and uses its exact charges and joint laws.
@@ -245,8 +235,7 @@ theorem wpFold_expectedCharge_run_link {E : PFunctor.{uS, uB}} {T : Type uB}
       wpFold (OpSpec.statefulExpectedCharge (h.toKernelHandler ν hK) (h.expectedCharge ν d))
         (outer.run x t) (fun z => post z.1 z.2) s := by
   rw [Handler.Stateful.run_link, wpFold_map]
-  exact wpFold_expectedCharge_run ν d h hK hc (outer.run x t) (fun z : α × T => post z.1 z.2)
-    (fun z => hpost z.1 z.2) s
+  exact wpFold_expectedCharge_run ν d h hK hc (outer.run x t) _ (fun z => hpost z.1 z.2) s
 
 end Transfer
 
@@ -265,14 +254,8 @@ theorem wpFold_statefulExpectedCharge_ofMeasure {α : Type v} (x : FreeM P α) (
   | liftBind a next ih =>
     simp only [wpFold_liftBind, OpSpec.expectedCharge_apply,
       OpSpec.statefulExpectedCharge_apply, ih]
-    congr 1
-    change ∫⁻ z, wpFold (OpSpec.expectedCharge ν c) (next z.1) post
-        ∂(ν a).map (fun b => (b, PUnit.unit)) = _
-    exact lintegral_map (show Measurable (fun z : P.B a × PUnit.{uS + 1} =>
-      wpFold (OpSpec.expectedCharge ν c) (next z.1) post) from
-        (Measurable.of_discrete
-          (f := fun b => wpFold (OpSpec.expectedCharge ν c) (next b) post)).comp
-          measurable_fst) (measurable_id.prodMk measurable_const)
+    exact congrArg (c a + ·)
+      (lintegral_map (measurable_from_prod_countable_left fun _ => .of_discrete) .of_discrete)
 
 end Stateless
 

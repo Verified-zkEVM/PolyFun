@@ -134,7 +134,7 @@ variable [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] [AddRightMono ω]
 theorem cost_bind_const_le {c : P.A → ω} {α : Type v} {δ : Type v} (x : FreeM P α)
     (y : FreeM P δ) :
     cost c (x >>= fun _ => y) ≤ cost c x + cost c y :=
-  (cost_bind_le x _).trans (add_le_add le_rfl (iSup_le fun _ => le_rfl))
+  (cost_bind_le x _).trans (add_le_add le_rfl iSup_const_le)
 
 /-- A `forM` loop costs at most the sum of the costs of its iterations. -/
 theorem cost_forM_le {c : P.A → ω} (xs : List γ) (f : γ → FreeM P PUnit) :

@@ -288,23 +288,18 @@ them. -/
 
 @[simp]
 theorem wpFold_map (Φ : OpSpec P l) (f : α → β) (x : FreeM P α) (post : β → l) :
-    wpFold Φ (f <$> x) post = wpFold Φ x fun a => post (f a) := by
-  induction x with
-  | pure a => rfl
-  | lift_bind a r ih => exact congrArg (Φ a) (funext fun b => ih b)
+    wpFold Φ (f <$> x) post = wpFold Φ x fun a => post (f a) :=
+  wpFold_map' Φ f x post
 
 @[simp]
 theorem wpFold_seq (Φ : OpSpec P l) (f : FreeM P (α → β)) (x : FreeM P α) (post : β → l) :
     wpFold Φ (f <*> x) post = wpFold Φ f fun g => wpFold Φ x fun a => post (g a) := by
-  induction f with
-  | pure g => exact wpFold_map Φ g x post
-  | lift_bind a r ih => exact congrArg (Φ a) (funext fun b => ih b)
+  simp only [seq_eq_bind_map, wpFold_bind, wpFold_map]
 
 @[simp]
 theorem wpFold_seqLeft (Φ : OpSpec P l) (x : FreeM P α) (y : FreeM P β) (post : α → l) :
     wpFold Φ (x <* y) post = wpFold Φ x fun a => wpFold Φ y fun _ => post a := by
-  rw [seqLeft_eq_bind, wpFold_bind]
-  simp only [wpFold_bind, wpFold_pure]
+  simp only [seqLeft_eq_bind, wpFold_bind, wpFold_pure]
 
 @[simp]
 theorem wpFold_seqRight (Φ : OpSpec P l) (x : FreeM P α) (y : FreeM P β) (post : β → l) :
@@ -529,19 +524,15 @@ theorem wpFold_mapLens {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) (Φ : OpSpec
     wpFold Φ (x.mapLens f) post = wpFold (fun a k => Φ (f.toFunA a) (k ∘ f.toFunB a)) x post := by
   induction x with
   | pure a => rfl
-  | lift_bind a r ih =>
-    change Φ (f.toFunA a) (fun d => wpFold Φ ((r (f.toFunB a d)).mapLens f) post) = _
-    simp only [ih]
-    rfl
+  | lift_bind a r ih => exact congrArg (Φ (f.toFunA a)) (funext fun d => ih (f.toFunB a d))
 
 /-- Allowing fewer answers keeps a demonic postcondition. -/
 theorem wpFold_demonicUnder_mono_allows {allows allows' : (a : P.A) → P.B a → Prop}
     (hle : ∀ a b, allows' a b → allows a b) {x : FreeM P α} {post : α → Prop}
     (h : wpFold (OpSpec.demonicUnder allows) x post) :
-    wpFold (OpSpec.demonicUnder allows') x post := by
-  induction x with
-  | pure a => exact h
-  | lift_bind a r ih => exact fun b hb => ih b (h b (hle a b hb))
+    wpFold (OpSpec.demonicUnder allows') x post :=
+  wpFold_le_wpFold_of_le (OpSpec.demonicUnder_mono allows')
+    (fun a _ hk b hb => hk b (hle a b hb)) x post h
 
 /-- A postcondition that holds at every result holds under the demonic fold, whatever answers are
 allowed. -/
@@ -558,9 +549,7 @@ theorem wpFold_demonicUnder_and {allows : (a : P.A) → P.B a → Prop} {x : Fre
       wpFold (OpSpec.demonicUnder allows) x post ∧ wpFold (OpSpec.demonicUnder allows) x post' := by
   induction x with
   | pure a => exact Iff.rfl
-  | lift_bind a r ih =>
-    exact ⟨fun h => ⟨fun b hb => ((ih b).1 (h b hb)).1, fun b hb => ((ih b).1 (h b hb)).2⟩,
-      fun h b hb => (ih b).2 ⟨h.1 b hb, h.2 b hb⟩⟩
+  | lift_bind a r ih => exact (forall₂_congr fun b _ => ih b).trans forall₂_and
 
 /-! ## Reachable outputs under an operationalization -/
 
@@ -617,10 +606,8 @@ theorem reachableUnder_bind (allows : (a : P.A) → P.B a → Prop)
     (x >>= next).reachableUnder allows =
       ⋃ result ∈ x.reachableUnder allows, (next result).reachableUnder allows := by
   ext result
-  change wpFold (OpSpec.angelicUnder allows) (x >>= next) (· = result) ↔ _
-  rw [wpFold_bind, wpFold_angelicUnder_iff_exists_reachable]
-  simp only [Set.mem_iUnion, exists_prop]
-  exact exists_congr fun a => and_congr_right fun _ => Iff.rfl
+  simp only [reachableUnder, Set.mem_ofPred_eq, wpFold_bind, Set.mem_iUnion, exists_prop]
+  exact wpFold_angelicUnder_iff_exists_reachable allows x _
 
 /-- Reachability through sequencing with independent result universes. -/
 @[simp]
@@ -630,22 +617,15 @@ theorem reachableUnder_bind' {X : Type uX} {Y : Type uY}
     (FreeM.bind program next).reachableUnder allows =
       ⋃ result ∈ program.reachableUnder allows, (next result).reachableUnder allows := by
   ext result
-  change wpFold (OpSpec.angelicUnder allows) (program.bind next) (· = result) ↔ _
-  rw [wpFold_bind', wpFold_angelicUnder_iff_exists_reachable]
-  simp only [Set.mem_iUnion, exists_prop]
-  exact exists_congr fun a => and_congr_right fun _ => Iff.rfl
+  simp only [reachableUnder, Set.mem_ofPred_eq, wpFold_bind', Set.mem_iUnion, exists_prop]
+  exact wpFold_angelicUnder_iff_exists_reachable allows program _
 
 theorem reachableUnder_mono {allows₁ allows₂ : (a : P.A) → P.B a → Prop}
     (h : ∀ position direction, allows₁ position direction → allows₂ position direction)
-    (x : FreeM P α) : x.reachableUnder allows₁ ⊆ x.reachableUnder allows₂ := by
-  intro result hresult
-  induction x with
-  | pure value => simpa using hresult
-  | lift_bind position next ih =>
-      rw [← FreeM.liftBind_eq, reachableUnder_liftBind] at hresult ⊢
-      simp only [Set.mem_iUnion, Set.mem_ofPred_eq, exists_prop] at hresult ⊢
-      obtain ⟨direction, hallowed, hchild⟩ := hresult
-      exact ⟨direction, h position direction hallowed, ih direction hchild⟩
+    (x : FreeM P α) : x.reachableUnder allows₁ ⊆ x.reachableUnder allows₂ :=
+  fun result => wpFold_le_wpFold_of_le (OpSpec.angelicUnder_mono allows₂)
+    (fun position _ ⟨direction, hallowed, hk⟩ =>
+      ⟨direction, h position direction hallowed, hk⟩) x (· = result)
 
 /-- Mapping leaf values maps the set of outputs reachable under the same responses. -/
 @[simp]
@@ -709,25 +689,14 @@ theorem mem_reachableUnder_iff_exists_path
     result ∈ x.reachableUnder allows ↔
       ∃ path : Path x, Path.AllowedUnder allows x path ∧ x.output path = result := by
   induction x with
-  | pure value =>
-      change (value = result) ↔
-        ∃ path : Path (pure value : FreeM P α),
-          Path.AllowedUnder allows (pure value) path ∧ value = result
-      constructor
-      · intro h
-        exact ⟨⟨⟩, trivial, h⟩
-      · rintro ⟨_, _, h⟩
-        exact h
+  | pure value => exact ⟨fun h => ⟨⟨⟩, trivial, h⟩, fun ⟨_, _, h⟩ => h⟩
   | lift_bind position next ih =>
-      rw [← FreeM.liftBind_eq, reachableUnder_liftBind]
-      simp only [Set.mem_iUnion, Set.mem_ofPred_eq, exists_prop]
       constructor
       · rintro ⟨direction, hallowed, hchild⟩
         obtain ⟨path, hpath, hresult⟩ := (ih direction).mp hchild
         exact ⟨⟨direction, path⟩, ⟨hallowed, hpath⟩, hresult⟩
       · rintro ⟨⟨direction, path⟩, ⟨hallowed, hpath⟩, hresult⟩
-        exact ⟨direction, hallowed,
-          (ih direction).mpr ⟨path, hpath, hresult⟩⟩
+        exact ⟨direction, hallowed, (ih direction).mpr ⟨path, hpath, hresult⟩⟩
 
 /-- Running the powerset handler gives the same reachable outputs. -/
 theorem reachableUnder_eq_liftM
@@ -736,31 +705,24 @@ theorem reachableUnder_eq_liftM
       SetM.run (x.liftM (fun position =>
         ({direction | allows position direction} : SetM _))) := by
   induction x with
-  | pure result =>
-      rw [reachableUnder_pure]
-      change {result} = SetM.run (pure result : SetM γ)
-      rfl
+  | pure result => exact reachableUnder_pure allows result
   | lift_bind position next ih =>
-      rw [← FreeM.liftBind_eq, reachableUnder_liftBind]
-      change _ = ⋃ direction ∈ {direction | allows position direction},
-        SetM.run ((next direction).liftM (fun position =>
-          ({direction | allows position direction} : SetM _)))
-      exact iSup_congr fun direction => iSup_congr fun _ => ih direction
+      exact (reachableUnder_liftBind allows position next).trans
+        (iSup_congr fun direction => iSup_congr fun _ => ih direction)
 
 /-- Full-response reachability agrees with the free tree's attachment predicate. -/
 theorem reachable_eq_support (x : FreeM P α) :
     x.reachable = MonadAttach.support x := by
   induction x with
-  | pure result => simp [reachable, reachableUnder_pure]
+  | pure result => simp [reachable]
   | lift_bind position next ih =>
       rw [reachable, ← FreeM.liftBind_eq, reachableUnder_liftBind, support_liftBind]
       simp only [Set.ofPred_true, Set.biUnion_univ]
-      exact iSup_congr fun direction => ih direction
+      exact iSup_congr ih
 
 theorem mem_reachable_iff_canReturn (x : FreeM P α) (result : α) :
     result ∈ x.reachable ↔ MonadAttach.CanReturn x result := by
-  rw [reachable_eq_support]
-  rfl
+  rw [reachable_eq_support, MonadAttach.mem_support]
 
 /-! ## Admitted-response leaf contracts -/
 
@@ -798,17 +760,8 @@ theorem leavesSatisfyUnder_map_iff (allows : (a : P.A) → P.B a → Prop)
     {X : Type uX} {Y : Type uY} (accept : Y → Prop) (function : X → Y)
     (program : FreeM P X) :
     (FreeM.map function program).LeavesSatisfyUnder allows accept ↔
-      program.LeavesSatisfyUnder allows (accept ∘ function) := by
-  induction program with
-  | pure result => rfl
-  | lift_bind position next ih =>
-      change
-        (∀ direction, allows position direction →
-          (FreeM.map function (next direction)).LeavesSatisfyUnder allows accept) ↔
-        ∀ direction, allows position direction →
-          (next direction).LeavesSatisfyUnder allows (accept ∘ function)
-      exact forall_congr' fun direction =>
-        imp_congr_right fun _ => ih direction
+      program.LeavesSatisfyUnder allows (accept ∘ function) :=
+  iff_of_eq (wpFold_map' (OpSpec.demonicUnder allows) function program accept)
 
 /-- Whole-tree result conformance composes through monadic sequencing. -/
 theorem leavesSatisfyUnder_bind_iff (allows : (a : P.A) → P.B a → Prop)
@@ -816,18 +769,8 @@ theorem leavesSatisfyUnder_bind_iff (allows : (a : P.A) → P.B a → Prop)
     (next : X → FreeM P Y) :
     (FreeM.bind program next).LeavesSatisfyUnder allows accept ↔
       program.LeavesSatisfyUnder allows
-        (fun result => (next result).LeavesSatisfyUnder allows accept) := by
-  induction program with
-  | pure result => rfl
-  | lift_bind position continuation ih =>
-      change
-        (∀ direction, allows position direction →
-          (FreeM.bind (continuation direction) next).LeavesSatisfyUnder allows accept) ↔
-        ∀ direction, allows position direction →
-          (continuation direction).LeavesSatisfyUnder allows
-            (fun result => (next result).LeavesSatisfyUnder allows accept)
-      exact forall_congr' fun direction =>
-        imp_congr_right fun _ => ih direction
+        (fun result => (next result).LeavesSatisfyUnder allows accept) :=
+  iff_of_eq (wpFold_bind' (OpSpec.demonicUnder allows) program next accept)
 
 /-- The relation-restricted demonic WP quantifies over the reachable outputs. -/
 theorem leavesSatisfyUnder_iff_forall_reachable
@@ -866,16 +809,9 @@ theorem leavesSatisfyUnder_liftM
   induction program with
   | pure result => exact hprogram
   | lift_bind position next ih =>
-      change
-        (handler position >>= fun direction =>
-          (next direction).liftM handler).LeavesSatisfyUnder innerAllows accept
-      change
-        (FreeM.bind (handler position)
-          (fun direction => (next direction).liftM handler)).LeavesSatisfyUnder
-          innerAllows accept
-      rw [leavesSatisfyUnder_bind_iff]
-      exact (hhandler position).mono fun direction hdirection =>
-        ih direction (hprogram direction hdirection)
+      exact (leavesSatisfyUnder_bind_iff innerAllows accept (handler position) _).mpr <|
+        (hhandler position).mono fun direction hdirection =>
+          ih direction (hprogram direction hdirection)
 
 /-- A free handler whose admitted outputs respect the source response constraint
 cannot introduce new reachable results. This is the operational counterpart of
@@ -903,10 +839,7 @@ theorem reachable_liftM_subset
     (program : FreeM P α) :
     (program.liftM handler).reachable ⊆ program.reachable :=
   reachableUnder_liftM_subset handler (fun _ _ => True) (fun _ _ => True)
-    (by
-      intro position
-      exact (leavesSatisfyUnder_iff_forall_reachable _ _ _).mpr
-        (fun _ _ => trivial)) program
+    (fun position => wpFold_demonicUnder_of_forall _ (fun _ => trivial) (handler position)) program
 
 /-! ### Folding after substitution -/
 
@@ -924,10 +857,8 @@ theorem wpFold_liftM (handler : (position : P.A) → FreeM Q (P.B position)) (Φ
   induction program with
   | pure result => rfl
   | lift_bind position next ih =>
-      change wpFold Φ (handler position >>= fun direction => (next direction).liftM handler)
-        post = _
-      rw [wpFold_bind]
-      exact congrArg (wpFold Φ (handler position)) (funext ih)
+      exact (wpFold_bind Φ (handler position) _ post).trans
+        (congrArg (wpFold Φ (handler position)) (funext ih))
 
 /-- **Transfer along a handler.** If, for every continuation, the fold of `Ψ` over each
 implementation is below the spec `Φ` of its call, then folding `Ψ` over the substituted program is
@@ -939,9 +870,7 @@ theorem wpFold_liftM_le [Preorder l] (handler : (position : P.A) → FreeM Q (P.
     (program : FreeM P α) (post : α → l) :
     wpFold Ψ (program.liftM handler) post ≤ wpFold Φ program post := by
   rw [wpFold_liftM]
-  induction program with
-  | pure result => exact le_rfl
-  | lift_bind position next ih => exact (h position _).trans (hΦ position ih)
+  exact wpFold_le_wpFold_of_le hΦ h program post
 
 /-- **Transfer along a stateful handler.** If, for every continuation and every state, the fold
 of `Ψ` over each implementation's run is below the spec `Φ` of its call at that state, then folding
@@ -957,13 +886,10 @@ theorem wpFold_run_liftM_le [Preorder l] {σ : Type uB}
   induction program generalizing state with
   | pure result => exact le_rfl
   | lift_bind position next ih =>
-      change wpFold Ψ ((handler position >>= fun b => (next b).liftM handler).run state)
-        (fun z => post z.1 z.2) ≤ _
-      rw [StateT.run_bind]
-      change wpFold Ψ (FreeM.bind ((handler position).run state)
+      change wpFold Ψ ((handler position).run state >>=
         fun p : P.B position × σ => ((next p.1).liftM handler).run p.2)
         (fun z => post z.1 z.2) ≤ _
-      rw [wpFold_bind']
+      rw [wpFold_bind]
       exact (wpFold_mono hΨ _ fun p : P.B position × σ => ih p.1 p.2).trans
         (h position (fun b s => wpFold Φ (next b) post s) state)
 
@@ -975,9 +901,8 @@ theorem _root_.PFunctor.OpSpec.pullback_pullback {Q : PFunctor.{uA₂, uB}}
     {R : PFunctor.{uX, uY}} (first : (position : P.A) → FreeM Q (P.B position))
     (second : (position : Q.A) → FreeM R (Q.B position)) (Φ : OpSpec R l) :
     (Φ.pullback second).pullback first =
-      Φ.pullback fun position => (first position).liftM second := by
-  funext position post
-  exact (wpFold_liftM second Φ (first position) post).symm
+      Φ.pullback fun position => (first position).liftM second :=
+  funext₂ fun position post => (wpFold_liftM second Φ (first position) post).symm
 
 /-! ## Erasing calls with one answer -/
 
@@ -1001,10 +926,7 @@ theorem wpFold_demonicUnder_allowsLeft (x : FreeM (P + Q : PFunctor.{max uA uA�
       OpSpec.demonicUnder (allowsLeft allows) := by
     funext a post
     cases a with
-    | inl a =>
-      change wpFold _ (handler (.inl a)) post = _
-      rw [hinl]
-      rfl
+    | inl a => exact congrArg (wpFold _ · post) (hinl a)
     | inr a =>
       obtain ⟨b, hb, hunique⟩ := hinr a
       change wpFold _ (handler (.inr a)) post = _
@@ -1022,10 +944,7 @@ theorem reachableUnder_allowsLeft (x : FreeM (P + Q : PFunctor.{max uA uA₂, uB
       OpSpec.angelicUnder (allowsLeft allows) := by
     funext a post
     cases a with
-    | inl a =>
-      change wpFold _ (handler (.inl a)) post = _
-      rw [hinl]
-      rfl
+    | inl a => exact congrArg (wpFold _ · post) (hinl a)
     | inr a =>
       obtain ⟨b, hb, hunique⟩ := hinr a
       change wpFold _ (handler (.inr a)) post = _
@@ -1055,10 +974,8 @@ syntactic fold. -/
 theorem toMAlgOrdered_μ_bind_pure {l : Type v} [CompleteLattice l]
     (Φ : OpSpec P l) (hΦ : Φ.Monotone) (x : FreeM P α) (post : α → l) :
     letI := Φ.toMAlgOrdered hΦ
-    MAlgOrdered.μ (x >>= fun a => pure (post a)) = wpFold Φ x post := by
-  change wpFold Φ (x >>= fun a => pure (post a)) id = _
-  rw [wpFold_bind]
-  rfl
+    MAlgOrdered.μ (x >>= fun a => pure (post a)) = wpFold Φ x post :=
+  wpFold_bind Φ x (fun a => pure (post a)) id
 
 /-! ## Coherence with the canonical support -/
 
@@ -1072,30 +989,22 @@ variable {α : Type v}
 canonical all-outputs judgment. -/
 theorem leavesSatisfyUnder_all_iff_allOutputs (x : FreeM P α) (post : α → Prop) :
     x.LeavesSatisfyUnder (fun _ _ => True) post ↔ AllOutputs post x := by
-  induction x with
-  | pure x => simp
-  | lift_bind a r ih =>
-      rw [← FreeM.liftBind_eq, leavesSatisfyUnder_liftBind, allOutputs_liftBind]
-      simp only [true_implies]
-      exact forall_congr' fun b => ih b
+  rw [leavesSatisfyUnder_iff_forall_reachable, allOutputs_iff_forall_support,
+    ← reachable_eq_support, reachable]
 
 /-- The demonic fold is the "always" judgment over the canonical support. -/
 theorem wpFold_demonic_iff_allOutputs (x : FreeM P α) (post : α → Prop) :
     wpFold (OpSpec.demonic P) x post ↔ AllOutputs post x := by
   induction x with
   | pure x => simp
-  | lift_bind a r ih =>
-      rw [wpFold_bind', wpFold_lift, ← FreeM.liftBind_eq, allOutputs_liftBind]
-      exact forall_congr' fun b => ih b
+  | lift_bind a r ih => exact (forall_congr' ih).trans (allOutputs_liftBind post a r).symm
 
 /-- The angelic fold is the "some output" judgment over the canonical support. -/
 theorem wpFold_angelic_iff_someOutput (x : FreeM P α) (post : α → Prop) :
     wpFold (OpSpec.angelic P) x post ↔ SomeOutput post x := by
   induction x with
   | pure x => simp
-  | lift_bind a r ih =>
-      rw [wpFold_bind', wpFold_lift, ← FreeM.liftBind_eq, someOutput_liftBind]
-      exact exists_congr fun b => ih b
+  | lift_bind a r ih => exact (exists_congr ih).trans (someOutput_liftBind post a r).symm
 
 /-- The demonic fold of a negated postcondition is the "never" judgment. -/
 theorem wpFold_demonic_not_iff_noOutput (x : FreeM P α) (post : α → Prop) :

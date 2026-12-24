@@ -123,12 +123,8 @@ instance runKernel.instIsSubprobabilityKernel (impl : KernelHandler P S)
   induction program with
   | pure x => exact ⟨fun state => by simp⟩
   | lift_bind a next ih =>
-      let := ih
-      refine ⟨fun state => ?_⟩
-      change ((impl a state).bind fun out => runKernel impl (next out.1) out.2) Set.univ ≤ 1
-      let := isSubprobabilityMeasure_bind (μ := impl a state)
-        (measurable_runKernel_continuation impl next).aemeasurable
-      exact measure_univ_le _
+      exact ⟨fun state => (isSubprobabilityMeasure_bind (μ := impl a state)
+        (measurable_runKernel_continuation impl next).aemeasurable).measure_univ_le'⟩
 
 /-- Stateful interpretation respects sequential substitution. -/
 theorem runKernel_bind [Countable α] [MeasurableSingletonClass α]
@@ -150,9 +146,8 @@ theorem runKernel_bind [Countable α] [MeasurableSingletonClass α]
 /-- An isolated query has exactly its supplied answer-and-state kernel. -/
 @[simp]
 theorem runKernel_lift (impl : KernelHandler P S) (a : P.A) (state : S) :
-    runKernel impl (FreeM.lift a) state = impl a state := by
-  change (impl a state).bind Measure.dirac = impl a state
-  exact Measure.bind_dirac
+    runKernel impl (FreeM.lift a) state = impl a state :=
+  Measure.bind_dirac
 
 variable {Q : PFunctor.{uQ, uB}} [∀ a, MeasurableSpace (Q.B a)]
   [∀ a, Countable (Q.B a)] [∀ a, MeasurableSingletonClass (Q.B a)]

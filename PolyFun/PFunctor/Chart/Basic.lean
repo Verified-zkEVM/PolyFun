@@ -86,10 +86,8 @@ theorem ext {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (c₁ c�
     c₁ = c₂ := by
   rcases c₁ with ⟨toFunA₁, toFunB₁⟩
   rcases c₂ with ⟨toFunA₂, toFunB₂⟩
-  have h : toFunA₁ = toFunA₂ := funext h₁
-  subst h
-  have hB : toFunB₁ = toFunB₂ := funext fun a => by simpa using h₂ a
-  subst hB
+  obtain rfl : toFunA₁ = toFunA₂ := funext h₁
+  obtain rfl : toFunB₁ = toFunB₂ := funext h₂
   rfl
 
 /-! ### Identity and composition -/
@@ -152,14 +150,8 @@ def symm {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃c
 def trans {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
     (e₁ : P ≃c Q) (e₂ : Q ≃c R) : P ≃c R :=
   ⟨e₂.toChart ∘c e₁.toChart, e₁.invChart ∘c e₂.invChart,
-    by
-      rw [comp_assoc]
-      rw (occs := [2]) [← comp_assoc]
-      simp [e₁.left_inv, e₂.left_inv],
-    by
-      rw [comp_assoc]
-      rw (occs := [2]) [← comp_assoc]
-      simp [e₁.right_inv, e₂.right_inv]⟩
+    by rw [comp_assoc, ← comp_assoc e₂.invChart, e₂.left_inv, id_comp, e₁.left_inv],
+    by rw [comp_assoc, ← comp_assoc e₁.toChart, e₁.right_inv, id_comp, e₂.right_inv]⟩
 
 /-- Chart equivalences compose in `calc` chains, across independent universes. -/
 instance instTrans :
@@ -174,13 +166,11 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunct
 
 /-- A chart equivalence is determined by its forward chart: inverses are unique. -/
 theorem toChart_injective : Function.Injective (toChart : P ≃c Q → Chart P Q) := by
-  intro e f h
-  have hinv : e.invChart = f.invChart := by
-    calc
-      e.invChart = e.invChart ∘c (f.toChart ∘c f.invChart) := by rw [f.right_inv]; rfl
-      _ = (e.invChart ∘c e.toChart) ∘c f.invChart := by rw [h]; rfl
-      _ = f.invChart := by rw [e.left_inv]; rfl
-  exact Equiv.ext h hinv
+  refine fun e f h => Equiv.ext h ?_
+  calc
+    e.invChart = e.invChart ∘c (f.toChart ∘c f.invChart) := by rw [f.right_inv, comp_id]
+    _ = (e.invChart ∘c e.toChart) ∘c f.invChart := by rw [h, comp_assoc]
+    _ = f.invChart := by rw [e.left_inv, id_comp]
 
 @[simp] theorem symm_symm (e : P ≃c Q) : e.symm.symm = e := rfl
 
@@ -445,18 +435,16 @@ def sumZero :
     Chart.Equiv.{max uA uA₁, uB, uA₁, uB} (P + (0 : PFunctor.{uA, uB})) P where
   toChart := Chart.sumPair (Chart.id P) Chart.initial
   invChart := Chart.inl
-  left_inv := by
-    ext a <;> rcases a with a | a <;> first | rfl | exact PEmpty.elim a
-  right_inv := by ext <;> rfl
+  left_inv := by ext (_ | a) <;> first | rfl | exact PEmpty.elim a
+  right_inv := rfl
 
 /-- Coproduct with `0` is identity (left) -/
 def zeroSum :
     Chart.Equiv.{max uA uA₁, uB, uA₁, uB} ((0 : PFunctor.{uA, uB}) + P) P where
   toChart := Chart.sumPair Chart.initial (Chart.id P)
   invChart := Chart.inr
-  left_inv := by
-    ext a <;> rcases a with a | a <;> first | rfl | exact PEmpty.elim a
-  right_inv := by ext <;> rfl
+  left_inv := by ext (a | _) <;> first | rfl | exact PEmpty.elim a
+  right_inv := rfl
 
 /-- Coproduct preserves equivalences: `P ≃c P' → Q ≃c Q' → P + Q ≃c P' + Q'`. -/
 def sumCongr {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
@@ -630,16 +618,12 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunct
 @[simp]
 theorem prodMap_id :
     (Chart.id P) ×c (Chart.id Q) = Chart.id.{max uA₁ uA₂, max uB₁ uB₂} (P * Q) := by
-  ext _ x
-  · rfl
-  · cases x <;> rfl
+  ext _ (_ | _) <;> rfl
 
 theorem prodMap_comp_prodMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₆}}
     (c₁ : Chart P R) (c₂ : Chart Q W) (c₁' : Chart R S) (c₂' : Chart W T) :
     (c₁' ×c c₂') ∘c (c₁ ×c c₂) = (c₁' ∘c c₁) ×c (c₂' ∘c c₂) := by
-  refine Chart.ext _ _ ?_ ?_
-  · intro _; rfl
-  · intro _; funext psum; rcases psum <;> rfl
+  ext _ (_ | _) <;> rfl
 
 namespace Equiv
 
@@ -661,14 +645,8 @@ def prodComm (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Chart.Equiv.{max uA₁ uA₂, max uB₁ uB₂, max uA₁ uA₂, max uB₁ uB₂} (P * Q) (Q * P) where
   toChart := Prod.swap ⇉ fun _ => Sum.swap
   invChart := Prod.swap ⇉ fun _ => Sum.swap
-  left_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro _; rfl
-    · intro _; funext d; rcases d <;> rfl
-  right_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro _; rfl
-    · intro _; funext d; rcases d <;> rfl
+  left_inv := by ext _ (_ | _) <;> rfl
+  right_inv := by ext _ (_ | _) <;> rfl
 
 /-- Associativity of the polynomial product. -/
 def prodAssoc :
@@ -678,18 +656,8 @@ def prodAssoc :
     (fun _ => (_root_.Equiv.sumAssoc _ _ _).toFun)
   invChart := (_root_.Equiv.prodAssoc _ _ _).invFun ⇉
     (fun _ => (_root_.Equiv.sumAssoc _ _ _).invFun)
-  left_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro _; rfl
-    · intro _; funext d; rcases d with d | d
-      · rcases d with d | d <;> rfl
-      · rfl
-  right_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro _; rfl
-    · intro _; funext d; rcases d with d | d
-      · rfl
-      · rcases d with d | d <;> rfl
+  left_inv := by ext _ ((_ | _) | _) <;> rfl
+  right_inv := by ext _ (_ | _ | _) <;> rfl
 
 /-- Polynomial-product with `0` is `0` (right). -/
 def prodZero : P * 0 ≃c 0 where
@@ -808,22 +776,17 @@ private theorem eqRec_id_apply_codomain
 
 @[simp]
 theorem symm_toChart_comp_toChart (e : P ≃ₚ Q) :
-    e.symm.toChart ∘c e.toChart = Chart.id P := by
-  refine Chart.ext _ _ (fun a => e.equivA.symm_apply_apply a) (fun a => ?_)
-  funext b
-  simp only [Chart.comp, Chart.id, toChart, Function.comp_apply]
-  rw [symm_equivB_equivB]
-  exact (eqRec_id_apply_codomain (e.equivA.symm_apply_apply a).symm b).symm
+    e.symm.toChart ∘c e.toChart = Chart.id P :=
+  Chart.ext _ _ e.equivA.symm_apply_apply fun a => funext fun b =>
+    (symm_equivB_equivB e a b).trans
+      (eqRec_id_apply_codomain (e.equivA.symm_apply_apply a).symm b).symm
 
 @[simp]
 theorem toChart_comp_symm_toChart (e : P ≃ₚ Q) :
-    e.toChart ∘c e.symm.toChart = Chart.id Q := by
-  refine Chart.ext _ _ (fun a => e.equivA.apply_symm_apply a) (fun a => ?_)
-  funext b
-  simp only [Chart.comp, Chart.id, toChart, Function.comp_apply]
-  change e.equivB (e.equivA.symm a) (e.symm.equivB a b) = _
-  rw [equivB_symm_equivB]
-  exact (eqRec_id_apply_codomain (e.equivA.apply_symm_apply a).symm b).symm
+    e.toChart ∘c e.symm.toChart = Chart.id Q :=
+  Chart.ext _ _ e.equivA.apply_symm_apply fun a => funext fun b =>
+    (equivB_symm_equivB e a b).trans
+      (eqRec_id_apply_codomain (e.equivA.apply_symm_apply a).symm b).symm
 
 /-- Convert an equivalence between two polynomial functors to a chart equivalence.
 
@@ -899,34 +862,19 @@ get cleanly here is `piPUnit` and `piZero`. -/
 def piPUnit {P : PFunctor.{uA, uB}} : pi (fun (_ : PUnit) => P) ≃c P where
   toChart := (fun f => f PUnit.unit) ⇉ (fun _ s => s.2)
   invChart := (fun pa _ => pa) ⇉ (fun _ pb => ⟨PUnit.unit, pb⟩)
-  left_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro f; funext u; cases u; rfl
-    · intro f; funext ⟨u, pb⟩; cases u; rfl
-  right_inv := by
-    refine Chart.ext _ _ ?_ ?_
-    · intro _; rfl
-    · intro _; funext _; rfl
+  left_inv := rfl
+  right_inv := rfl
 
 /-- Pi of a family of zero functors over an inhabited type is the zero functor. -/
 def piZero [Inhabited I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
     pi F ≃c 0 := by
-  have : IsEmpty (pi F).A := by
-    refine ⟨fun f => ?_⟩
-    have hf : (F default).A := f default
-    rw [F_zero (default : I)] at hf
-    exact hf.elim
+  have : IsEmpty (pi F).A :=
+    ⟨fun f => (F_zero default ▸ f default : (0 : PFunctor.{uA, uB}).A).elim⟩
   refine
     { toChart := isEmptyElim ⇉ fun a => isEmptyElim a
       invChart := PEmpty.elim ⇉ fun a => PEmpty.elim a
-      left_inv := by
-        refine Chart.ext _ _ ?_ ?_
-        · intro a; exact isEmptyElim a
-        · intro a; exact isEmptyElim a
-      right_inv := by
-        refine Chart.ext _ _ ?_ ?_
-        · intro a; exact PEmpty.elim a
-        · intro a; exact PEmpty.elim a }
+      left_inv := Chart.ext _ _ (fun a => isEmptyElim a) fun a => isEmptyElim a
+      right_inv := by ext a <;> exact PEmpty.elim a }
 
 end Chart.Equiv
 

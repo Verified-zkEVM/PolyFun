@@ -70,16 +70,13 @@ def trajectory (s : DynSystem S p) (st : S) : CofreeC p p.A :=
 are the exposed position, and the children are the successor trajectories. -/
 theorem dest_trajectory (s : DynSystem S p) (st : S) :
     M.dest (trajectory s st)
-      = .mk ((s.expose st, s.expose st)) (fun d => trajectory s (s.update st d)) := by
-  simp only [trajectory, M.dest_corec_apply, Obj.fst_mk, Obj.snd_mk]
+      = .mk ((s.expose st, s.expose st)) (fun d => trajectory s (s.update st d)) := rfl
 
 @[simp] theorem head_trajectory (s : DynSystem S p) (st : S) :
-    (trajectory s st).head = s.expose st := by
-  simp only [CofreeC.head, dest_trajectory, Obj.fst_mk]
+    (trajectory s st).head = s.expose st := rfl
 
 @[simp] theorem tail_trajectory (s : DynSystem S p) (st : S) :
-    (trajectory s st).tail = .mk (s.expose st) (fun d => trajectory s (s.update st d)) := by
-  simp only [CofreeC.tail]; rw [dest_trajectory]; rfl
+    (trajectory s st).tail = .mk (s.expose st) (fun d => trajectory s (s.update st d)) := rfl
 
 /-! ## Terminal-coalgebra behavior
 
@@ -97,8 +94,7 @@ def behavior (s : DynSystem S p) : S → M p :=
 recovers the exposed position, with each subtree the behavior of the corresponding
 successor state. -/
 @[simp] theorem dest_behavior (s : DynSystem S p) (st : S) :
-    M.dest (s.behavior st) = .mk (s.expose st) (fun d => s.behavior (s.update st d)) := by
-  simp only [behavior, M.dest_corec_apply]; rfl
+    M.dest (s.behavior st) = .mk (s.expose st) (fun d => s.behavior (s.update st d)) := rfl
 
 /-- **Bisimulation by uniqueness.** Any function into `M p` that commutes with the
 coalgebra structure map `out` agrees with `behavior` on the nose: the universal
@@ -131,11 +127,8 @@ theorem ObsEq.trans {S₁ : Type u₁} {S₂ : Type u₂} {S₃ : Type u₃} {s�
 /-- The cofree trajectory is the behavior tree relabeled with its own positions:
 the two coinductive semantics of a dynamical system carry the same information. -/
 theorem trajectory_eq_selfLabel_behavior (s : DynSystem S p) (st : S) :
-    s.trajectory st = M.selfLabel (s.behavior st) := by
-  refine congrFun (Eq.symm (M.corec_unique _ (fun st => M.selfLabel (s.behavior st)) ?_)) st
-  intro st
-  simp only [M.selfLabel, M.dest_corec_apply]
-  rfl
+    s.trajectory st = M.selfLabel (s.behavior st) :=
+  (congrFun (M.corec_unique _ (fun st => M.selfLabel (s.behavior st)) fun _ => rfl) st).symm
 
 /-! ## Closed-system spine
 
@@ -152,10 +145,8 @@ theorem next_trajectory (s : Closed S) (st : S) :
 from its `n`-th iterated state. -/
 theorem next_iterate_trajectory (s : Closed S) (st : S) (n : ℕ) :
     (CofreeC.next)^[n] (trajectory s st) = trajectory s ((s.step)^[n] st) := by
-  induction n generalizing st with
-  | zero => rfl
-  | succ n ih =>
-    rw [Function.iterate_succ_apply, next_trajectory, ih, Function.iterate_succ_apply]
+  have h : Function.Semiconj (trajectory s) s.step CofreeC.next := fun _ => rfl
+  exact (h.iterate_right n st).symm
 
 end DynSystem
 

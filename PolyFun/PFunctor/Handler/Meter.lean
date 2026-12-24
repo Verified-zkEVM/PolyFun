@@ -77,10 +77,7 @@ theorem mapHom_liftM_withChargeW [AddMonoid ω] (φ : m →ᵐ n) (h : Handler m
     {α : Type uB} (x : FreeM P α) :
     WriterT.mapHom φ (x.liftM (h.withChargeW c)) =
       x.liftM ((mapTarget (fun x => φ x) h).withChargeW c) := by
-  rw [FreeM.liftM_natural]
-  congr 1
-  funext a
-  exact mapHom_withChargeW φ h c a
+  rw [FreeM.liftM_natural, funext (mapHom_withChargeW φ h c)]
 
 /-- Charging with a running total commutes with post-composing the handler by a monad morphism. -/
 theorem mapHom_withCharge [Add ω] (φ : m →ᵐ n) (h : Handler m P) (c : P.A → ω) (a : P.A) :
@@ -93,10 +90,7 @@ theorem run_liftM_mapTarget_withCharge [Add ω] (φ : m →ᵐ n) (h : Handler m
     {α : Type uB} (x : FreeM P α) (s : ω) :
     (x.liftM ((mapTarget (fun x => φ x) h).withCharge c)).run s =
       φ ((x.liftM (h.withCharge c)).run s) := by
-  rw [← FreeM.run_liftM_mapHom]
-  congr 2
-  funext a
-  exact (mapHom_withCharge φ h c a).symm
+  rw [← FreeM.run_liftM_mapHom, funext (mapHom_withCharge φ h c)]
 
 end Naturality
 
@@ -111,7 +105,7 @@ theorem mapOutputHom_withChargeW (f : ω →+ τ) (h : Handler m P) (c : P.A →
     WriterT.mapOutputHom (AddMonoidHom.toMultiplicative f) (h.withChargeW c a) =
       h.withChargeW (f ∘ c) a := by
   apply WriterT.ext
-  simp [Functor.map_map]
+  simp
 
 /-- **Every charge of a run is its log pushed along an additive hom.** Mapping the log of a
 writer-charged run along `f` is the run charged by `f ∘ c`. -/
@@ -119,10 +113,7 @@ theorem mapOutputHom_liftM_withChargeW (f : ω →+ τ) (h : Handler m P) (c : P
     {α : Type uB} (x : FreeM P α) :
     WriterT.mapOutputHom (AddMonoidHom.toMultiplicative f) (x.liftM (h.withChargeW c)) =
       x.liftM (h.withChargeW (f ∘ c)) := by
-  rw [FreeM.liftM_natural]
-  congr 1
-  funext a
-  exact mapOutputHom_withChargeW f h c a
+  rw [FreeM.liftM_natural, funext (mapOutputHom_withChargeW f h c)]
 
 end MapOutput
 
@@ -136,7 +127,7 @@ variable [Monad m] [LawfulMonad m] [AddMonoid ω]
 theorem toStateTHom_withChargeW (h : Handler m P) (c : P.A → ω) (a : P.A) :
     WriterT.toStateTHom (h.withChargeW c a) = h.withCharge c a := by
   ext t
-  simp [Functor.map_map]
+  simp
 
 /-- **The writer and state meters agree.** From a running total `t`, the state meter of a run ends
 at `t` plus the writer meter's log of the same run. -/
@@ -144,10 +135,7 @@ theorem run_liftM_withCharge (h : Handler m P) (c : P.A → ω) {α : Type uB} (
     (t : ω) :
     (x.liftM (h.withCharge c)).run t =
       (fun p => (p.1, t + Multiplicative.toAdd p.2)) <$> (x.liftM (h.withChargeW c)).run := by
-  rw [← WriterT.run_toStateTHom, FreeM.liftM_natural]
-  congr 2
-  funext a
-  exact (toStateTHom_withChargeW h c a).symm
+  rw [← WriterT.run_toStateTHom, FreeM.liftM_natural, funext (toStateTHom_withChargeW h c)]
 
 namespace Stateful
 
@@ -165,7 +153,7 @@ theorem run_extend_eq_withChargeW (h : Stateful m S P) (c : P.A → ω) {α : Ty
   | pure a => simp
   | liftBind a r ih =>
     rw [run_liftBind, extend_apply_run]
-    simp [FreeM.liftM, ih, add_assoc, map_bind, bind_map_left]
+    simp [FreeM.liftM, ih, add_assoc]
 
 end Stateful
 

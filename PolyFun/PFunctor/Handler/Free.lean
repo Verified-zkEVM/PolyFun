@@ -126,9 +126,8 @@ theorem comapLens_ofLens
 the lens. -/
 theorem comp_ofLens {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.{uA, u}}
     {Q : PFunctor.{uA', u}} (second : Handler m Q) (l : Lens P Q) :
-    second.comp (ofLens l) = second.comapLens l := by
-  ext a
-  exact bind_pure_comp _ _
+    second.comp (ofLens l) = second.comapLens l :=
+  Handler.ext fun _ => bind_pure_comp _ _
 
 /-- Interpreting a program relabelled along a lens interprets the original program through the
 handler pulled back along the lens: `FreeM.liftM_mapLens` at a `Handler`. -/
@@ -147,17 +146,15 @@ theorem liftMHom_ofLens {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}} (l : Len
 @[simp]
 theorem id_comp {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u}}
     (first : Handler (FreeM Q) P) :
-    (id Q).comp first = first := by
-  ext a
-  exact FreeM.liftM_lift_eq_self (first a)
+    (id Q).comp first = first :=
+  Handler.ext fun a => FreeM.liftM_lift_eq_self (first a)
 
 /-- Composing the identity free handler with a handler into a lawful monad returns the handler. -/
 @[simp]
 theorem comp_id {m : Type u → Type v} [Monad m] [LawfulMonad m] {P : PFunctor.{uA, u}}
     (second : Handler m P) :
-    second.comp (id P) = second := by
-  ext a
-  exact FreeM.liftM_lift second a
+    second.comp (id P) = second :=
+  Handler.ext fun a => FreeM.liftM_lift second a
 
 /-- Running a program through the identity free handler returns the program. -/
 @[simp]
@@ -180,9 +177,8 @@ theorem comp_assoc {m : Type u → Type v} [Monad m] [LawfulMonad m]
     (third : Handler m R)
     (second : Handler (FreeM R) Q)
     (first : Handler (FreeM Q) P) :
-    (third.comp second).comp first = third.comp (second.comp first) := by
-  ext a
-  exact (FreeM.liftM_comp (first a) second third).symm
+    (third.comp second).comp first = third.comp (second.comp first) :=
+  Handler.ext fun a => liftM_comp third second (first a)
 
 end Handler
 end PFunctor
