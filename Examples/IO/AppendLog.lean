@@ -23,7 +23,7 @@ entry only after the log accepted it.
 The same program runs against a list held in `StateM` and against a file. The file holds one JSON
 value per line. The file handler checks, before it writes a line, that the line decodes to an
 entry with the same encoding. It flushes each line, which does not prove durability after a
-loss of power.
+loss of power. If a write fails, the handler cuts the file back to its earlier length.
 
 ## Main definitions
 
@@ -143,9 +143,16 @@ def load [Lean.FromJson ε] (path : FilePath) : IO (List ε) := do
     | .ok entry => pure entry
     | .error error => throw (IO.userError s!"{path}:{index + 1}: {error}")
 
+/-- Cut the file at `path` back to its first `size` bytes. -/
+def cutBack (path : FilePath) (size : Nat) : IO Unit :=
+  IO.FS.withFile path .readWrite fun handle ↦ do
+    let _ ← handle.read size.toUSize
+    handle.truncate
+
 /-- Write the line of `entry` at the end of the file and flush it. The write happens only if
-the line decodes to an entry with the same line, so every line in the file reads back as the
-entry that was recorded. -/
+the line decodes to an entry with the same line. A write can stop partway, for example on a full
+disk. The file is then cut back to its earlier length, so the next line does not join a partial
+one. If that fails too, the partial line stays and `load` reports it. -/
 def writeLine [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) (entry : ε) : IO Unit := do
   let line := encodeLine entry
   match decodeLine (ε := ε) line with
@@ -153,14 +160,19 @@ def writeLine [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) (entry : ε)
     unless encodeLine decoded == line do
       throw (IO.userError "the entry does not decode to itself")
   | .error error => throw (IO.userError s!"the entry does not decode: {error}")
-  IO.FS.withFile path .append fun handle ↦ do
-    handle.putStr (line ++ "\n")
-    handle.flush
+  let size ← if ← path.pathExists then (·.byteSize.toNat) <$> path.metadata else pure 0
+  try
+    IO.FS.withFile path .append fun handle ↦ do
+      handle.putStr (line ++ "\n")
+      handle.flush
+  catch error =>
+    cutBack path size
+    throw error
 
 /-- Answer one request against the file at `path` and the entries held in `state`. The mutex
 is held for the whole request, so the file and the held entries change together and concurrent
 appends are recorded one after another. An append that fails to write answers with the error
-and changes neither. -/
+and keeps the held entries. `writeLine` says what then happens to the file. -/
 def fileStep [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath)
     (state : Std.Mutex (List ε)) : (request : AppendLogOp ε) → IO ((AppendLog ε).B request)
   | .read => state.atomically get
