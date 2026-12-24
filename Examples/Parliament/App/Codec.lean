@@ -246,10 +246,14 @@ instance : ToJson (MinuteAction wordDomain) := ⟨fun action => match action wit
   | .adjourned => Json.mkObj [("kind", "adjourned")]
   | .noted text => Json.mkObj [("kind", "noted"), ("text", toJson text)]⟩
 
-instance : ToJson (MinuteEntry wordDomain) := ⟨fun e => Json.mkObj [
+/-- A minute entry. The `amends` field is written only for an amendment of a main motion. -/
+instance : ToJson (MinuteEntry wordDomain) := ⟨fun e => Json.mkObj ([
   ("meeting", toJson e.meeting), ("session", toJson e.session), ("time", toJson e.time),
   ("revision", toJson e.revision), ("eventIndex", toJson e.eventIndex),
-  ("action", toJson e.action)]⟩
+  ("action", toJson e.action)] ++
+    match e.amends with
+    | some text => [("amends", toJson (α := List String) text)]
+    | none => [])⟩
 
 namespace App
 

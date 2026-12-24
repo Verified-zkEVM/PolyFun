@@ -117,16 +117,36 @@ def lowerFirst (text : String) : String :=
   | [] => ""
   | first :: rest => String.ofList (first.toLower :: rest)
 
+/-- An amendment in words of the motion that it amends: what it strikes out, inserts or adds.
+An insertion is placed by the word before it, or by the first word of the motion. `supplied`
+prepares the words for the document that prints them. -/
+def amendmentText (text : List String) (edit : WordEdit) (supplied : String → String := id) :
+    String :=
+  let quoted (words : List String) : String := s!"“{supplied (" ".intercalate words)}”"
+  if 0 < edit.count then
+    s!"striking out {quoted ((text.drop edit.start).take edit.count)}" ++
+      if edit.words.isEmpty then "" else s!" and inserting {quoted edit.words}"
+  else if edit.start == text.length then s!"adding {quoted edit.words}"
+  else if edit.start == 0 then s!"inserting {quoted edit.words} before {quoted (text.take 1)}"
+  else s!"inserting {quoted edit.words} after {quoted ((text.drop (edit.start - 1)).take 1)}"
+
 /-- A motion as the minutes cite it: the mover, the wording or a description, and the number
-of the question. The seconder is not named. Text that the assembly supplied is escaped. -/
-def movedText (names : Directory) (question : Question wordDomain) : String :=
+of the question. The seconder is not named. Text that the assembly supplied is escaped. An
+amendment is worded by the motion that it amends when `amends` gives that wording. -/
+def movedText (names : Directory) (question : Question wordDomain)
+    (amends : Option (List String) := none) : String :=
   let maker := escapeMarkdown (names.memberName question.maker)
   let amended := if question.version == 0 then "" else ", as amended"
   let cited := s!"(question {question.id}{amended})."
-  match question.motion with
-  | .main words => s!"{maker} moved “{escapeMarkdown (String.intercalate " " words)}” {cited}"
-  | .appeal request => s!"{maker} appealed from ruling {request} {cited}"
-  | motion => s!"{maker} moved to {lowerFirst (motionText names motion escapeMarkdown)} {cited}"
+  match question.motion, amends with
+  | .main words, _ =>
+    s!"{maker} moved “{escapeMarkdown (String.intercalate " " words)}” {cited}"
+  | .appeal request, _ => s!"{maker} appealed from ruling {request} {cited}"
+  | .primary target edit, some text =>
+    s!"{maker} moved to amend question {target} by " ++
+      s!"{amendmentText text edit escapeMarkdown} {cited}"
+  | motion, _ =>
+    s!"{maker} moved to {lowerFirst (motionText names motion escapeMarkdown)} {cited}"
 
 /-- How a decision was reached. Unanimous consent and a voice vote have no numbers. -/
 def basisText : DecisionMethod → String
@@ -135,10 +155,11 @@ def basisText : DecisionMethod → String
   | .counted tally => s!"by counted vote ({tally.yes} yes, {tally.no} no)"
 
 /-- The paragraph of the minutes for one recorded action, if it has one. `time` is the time of
-the action as the paragraph prints it. Text that the assembly supplied is escaped, so it cannot
-create Markdown structure. The result of an appeal has no paragraph of its own. The paragraph
-for the vote on the appeal states it. -/
-def actionText (names : Directory) (time : String) : MinuteAction wordDomain → Option String
+the action as the paragraph prints it, and `amends` the wording that its question amends. Text
+that the assembly supplied is escaped, so it cannot create Markdown structure. The result of an
+appeal has no paragraph of its own. The paragraph for the vote on the appeal states it. -/
+def actionText (names : Directory) (time : String) (amends : Option (List String) := none) :
+    MinuteAction wordDomain → Option String
   | .opened caller true =>
     some (s!"The meeting was called to order at {time}, " ++
       s!"{escapeMarkdown (names.memberName caller)} presiding.")
@@ -153,12 +174,12 @@ def actionText (names : Directory) (time : String) : MinuteAction wordDomain →
       | .appeal _, false => "The decision of the chair was reversed"
       | _, true => "The motion was adopted"
       | _, false => "The motion was lost"
-    some s!"At {time}: {movedText names question} {result} {basisText method}."
+    some s!"At {time}: {movedText names question amends} {result} {basisText method}."
   | .notSeconded question =>
-    some (s!"At {time}: {movedText names question} " ++
+    some (s!"At {time}: {movedText names question amends} " ++
       "The motion was not seconded and was not considered.")
   | .withdrawn question =>
-    some (s!"At {time}: {movedText names question} " ++
+    some (s!"At {time}: {movedText names question amends} " ++
       "The motion was withdrawn by permission of the assembly.")
   | .ruled id issue answer =>
     let finding := match issue, answer.allowed with
@@ -224,7 +245,7 @@ def renderMeeting (names : Directory) : List (MinuteEntry wordDomain) → String
       if entry.time.date == first.time.date then entry.time.clock else instantText entry.time
     s!"## Meeting {first.meeting}, {first.time.date.iso}\n\n" ++
       String.join (entries.filterMap fun entry =>
-        (actionText names (time entry) entry.action).map (· ++ "\n\n")) ++
+        (actionText names (time entry) entry.amends entry.action).map (· ++ "\n\n")) ++
       (if entries.any (·.action matches .adjourned) then ""
         else "The meeting had not adjourned when this draft was made.\n\n")
 
@@ -243,7 +264,8 @@ def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal word
       (renderMeeting names)) ++
     "## Unresolved business\n\n" ++
     (if unresolved.isEmpty then "None.\n"
-      else String.join (unresolved.map fun question => s!"- {movedText names question}\n"))
+      else String.join (unresolved.map fun question =>
+        s!"- {movedText names question (amendedWording journal.state question)}\n"))
 
 /-- Canonical structured minutes, including typed actions and separately unresolved wording. -/
 def renderJson {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :

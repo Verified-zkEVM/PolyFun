@@ -31,6 +31,15 @@ The contextual `recordAction` policy uses each accepted command and its source
 state. Thus a `lackSecond` command produces a `notSeconded` entry rather than a
 fictional zero-to-zero vote. Consent has its own `DecisionMethod`, without a tally.
 An adopted amendment updates the main wording before the main decision is recorded.
+The Markdown minutes word an amendment by the motion that it amends:
+
+```markdown
+At 19:20: Dev Anand moved to amend question 0 by striking out “library” and inserting “museum” (question 2). The motion was adopted by voice vote.
+```
+
+An insertion is placed by the word before it, and words at the end are added. The entry
+of an amendment keeps the wording that it amended in `amends`, and the JSON minutes
+print the field for such an entry.
 A table/referral/postponement records a procedural decision and the resulting
 suspension, without declaring the main motion adopted.
 

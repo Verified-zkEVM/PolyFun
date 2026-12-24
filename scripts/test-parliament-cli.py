@@ -401,6 +401,17 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert edits == [{'start': 2, 'count': 1, 'words': ['museum']},
                      {'start': 4, 'count': 0, 'words': ['new']},
                      {'start': 7, 'count': 0, 'words': ['by', 'May']}]
+    # The minutes word each amendment by the motion that it amended.
+    draft = exported(phrase, len(journal(phrase)['inputs']))
+    md = (draft / 'minutes.md').read_text()
+    assert ('Dev Anand moved to amend question 0 by striking out “library” and inserting '
+            '“museum” (question 2). The motion was adopted by voice vote.') in md
+    assert 'Cleo Marsh moved to amend question 0 by inserting “new” after “and” (question 4).' in md
+    assert 'Dev Anand moved to amend question 0 by adding “by May” (question 6).' in md
+    entries = json.loads((draft / 'minutes.json').read_text())['entries']
+    assert [e['amends'] for e in entries if 'amends' in e][0] == [
+        'fund', 'the', 'library', 'and', 'the', 'park']
+    assert sum('amends' in e for e in entries) == 3
 
     # `undo` takes back the last line of the session, with the steps that it implied. The
     # journal keeps what was taken back. The corrected line takes the same revisions.

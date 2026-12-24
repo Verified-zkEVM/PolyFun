@@ -461,12 +461,32 @@ def proseMinutes : IO Unit := do
     "\n\nBudget \\*review\\*\\n\\# not a heading\n\nDraft minutes, not approved. \
       Source: journal revision 39.\n\nClerk: A\\. Clerk\n\n",
     "moved to refer to the Finance Committee (question 4).",
-    "moved to amend question 0: replace 1 word starting at 2 with museum (question 2)."]
+    "moved to amend question 0 by striking out “library” and inserting “museum” \
+      (question 2)."]
   -- A note is a paragraph of its own, in its place among the actions, with its text escaped.
   let noted ← minutes Edges.notes
   quotes "notes" noted ["presiding.\n\nAt 00:00: The treasurer reported a balance of \
     \\$1,204\\.17\\.\n\n", "At 00:00: A guest spoke on the library\\.\n\nAt 00:00: Ben Okoro \
     moved “fund the library”", "The meeting adjourned at 00:00.\n\n## Unresolved"]
+  -- An amendment is worded by the motion that it amends. Without that wording it is worded
+  -- by the numbers of the words.
+  let text := ["fund", "the", "library", "and", "the", "park"]
+  unless amendmentText text ⟨3, 3, []⟩ == "striking out “and the park”" &&
+      amendmentText text ⟨2, 1, ["*museum*"]⟩ escapeMarkdown ==
+        "striking out “library” and inserting “\\*museum\\*”" &&
+      amendmentText text ⟨6, 0, ["by", "May"]⟩ == "adding “by May”" &&
+      amendmentText text ⟨0, 0, ["fully"]⟩ == "inserting “fully” before “fund”" &&
+      amendmentText text ⟨4, 0, ["new"]⟩ == "inserting “new” after “and”" do
+    throw (IO.userError "prose: an amendment is worded wrongly")
+  let amendment : Question wordDomain :=
+    { id := 2, maker := 3, motion := .primary 0 ⟨2, 1, ["museum"]⟩ }
+  unless movedText initial.directory amendment ==
+        "Dev Anand moved to amend question 0: replace 1 word starting at 2 with museum \
+          (question 2)." &&
+      movedText initial.directory amendment (some text) ==
+        "Dev Anand moved to amend question 0 by striking out “library” and inserting \
+          “museum” (question 2)." do
+    throw (IO.userError "prose: an amendment is cited wrongly")
   let unescaped : Question wordDomain := { id := 5, maker := 1, motion := .main ["# *bold*"] }
   unless movedText initial.directory unescaped ==
       "Ben Okoro moved “\\# \\*bold\\*” (question 5)." do
