@@ -110,7 +110,7 @@ private theorem wpFold_iterateMBody {count : α → ℕ} {invariant : α → β 
   · trivial
   · obtain ⟨rfl, hle, hvalue⟩ := hstate
     exact (FreeM.wpFold_map _ _ _ _).mpr (FreeM.wpFold_mono (OpSpec.demonicUnder_mono allows) _
-      (fun value' hvalue' ↦ ⟨⟨rfl, by dsimp only at hle ⊢; omega, hvalue'.1⟩, hvalue'.2⟩)
+      (fun value' hvalue' ↦ ⟨⟨rfl, Nat.le_of_succ_le hle, hvalue'.1⟩, hvalue'.2⟩)
       (FreeM.wpFold_demonicUnder_and.2 ⟨invariant_step _ hinput value left hle hvalue,
         rank_step _ hinput value left hle hvalue⟩))
 
@@ -160,7 +160,7 @@ private theorem iterateTest_mem [C.HasSize] [C.IsDistributive] (hrep : IsNatRep 
             (C.comp_mem (P.snd_mem _ _) (C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _))))
           (P.fst_mem _ _))
         (S.inr_mem _ _)))).congr
-    fun state ↦ by by_cases h : state.2.1 = 0 <;> simp [h]
+    fun state ↦ by rcases state with ⟨_, _ | _, _⟩ <;> rfl
 
 /-! ## Sizes of the loop states -/
 
@@ -211,10 +211,9 @@ noncomputable def iterateMBody (hrep : IsNatRep natRep)
     ((R.precomp (P.fst_mem (P.prod bd.input bd.out) natRep)).withInput.mapResult
       (iterateNext_mem (bd := bd)))
     (iterateTest_mem hrep)).mono (by
-      intro state hstate
-      by_cases hzero : state.2.1 = 0
-      · simp [hzero]
-      · simpa [hzero] using hstate hzero)
+      rintro ⟨_, _ | left, _⟩ hstate
+      · trivial
+      · exact hstate left.succ_ne_zero)
 
 @[deprecated (since := "2026-12-05")] alias iterateBody := iterateMBody
 
@@ -237,11 +236,9 @@ theorem implements_iterateMBody (hrep : IsNatRep natRep)
     (implements_mapResult _ _ (implements_withInput _ (implements_precomp _ _ hstep)))
   intro state
   refine (h state).trans ?_
-  by_cases hzero : state.2.1 = 0
-  · simp only [hzero, ↓reduceIte]
-    rfl
-  · simp only [hzero, ↓reduceIte]
-    exact congrArg FreeM.toResumption (FreeM.map_map _ _ _)
+  rcases state with ⟨_, _ | _, _⟩
+  · rfl
+  · exact congrArg FreeM.toResumption (FreeM.map_map _ _ _)
 
 @[deprecated (since := "2026-12-05")] alias implements_iterateBody := implements_iterateMBody
 
@@ -315,8 +312,7 @@ theorem implements_iterateM :
   · rw [Nat.iterateM_succ_bind]
     change ((step (input, value)).bind _).bind _ = (FreeM.map _ (step (input, value))).bind _
     rw [FreeM.bind_map, FreeM.bind_assoc]
-    refine congrArg (FreeM.bind (step (input, value))) (funext fun value' ↦ ?_)
-    exact FreeM.liftBind_bind tick _ _
+    exact congrArg (FreeM.bind _) (funext fun _ ↦ FreeM.liftBind_bind tick _ _)
 
 @[deprecated (since := "2026-12-05")] alias implements_iterate := implements_iterateM
 

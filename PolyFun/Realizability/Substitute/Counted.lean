@@ -65,13 +65,10 @@ theorem isChargeBoundUnder_thenTick {ω : Type w} [AddMonoid ω] [Preorder ω]
     [CanonicallyOrderedAdd ω] [AddRightMono ω] {impl : Handler (FreeM r) p} {tick : r.A}
     {d : r.A → ω} {allows : (a : r.A) → r.B a → Prop} {position : p.A} {B : ω}
     (h : (impl position).IsChargeBoundUnder d allows B) :
-    (impl.thenTick tick position).IsChargeBoundUnder d allows (B + d tick) := by
-  rw [thenTick_apply]
-  refine h.bind_of_le (post := fun _ => True)
-    (FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _) le_self_add
-    fun _ _ spent hspent => ?_
-  have hle : spent + d tick ≤ B + d tick := add_le_add hspent le_rfl
-  exact ⟨hle, fun _ _ => hle⟩
+    (impl.thenTick tick position).IsChargeBoundUnder d allows (B + d tick) :=
+  h.bind_of_wpFold (post := fun _ => True)
+    (FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
+    fun _ _ => ⟨(zero_add _).le, fun _ _ => (zero_add _).le⟩
 
 /-- Along allowed answers, a free handler followed by the call `tick` returns only answers that the
 handler can return. -/
@@ -104,35 +101,22 @@ theorem isChargeBoundUnder_liftM_thenTick {impl : Handler (FreeM r) p} {tick : r
       (∑ j, Matrix.vecMul u (Matrix.of d) j + ∑ i, u i) := by
   -- The total of a vector over `ι'`, and the weight of a budget over `ι`: the target units it
   -- demands plus its own units.
-  let total : (ι' → ℕ) →+o ℕ :=
-    { toFun := fun v => ∑ j, v j
-      map_zero' := by simp
-      map_add' := fun v w => by simp [Finset.sum_add_distrib]
-      monotone' := fun _ _ hvw => Finset.sum_le_sum fun j _ => hvw j }
-  let weight : (ι → ℕ) →+o ℕ :=
-    { toFun := fun v => ∑ j, Matrix.vecMul v (Matrix.of d) j + ∑ i, v i
-      map_zero' := by simp
-      map_add' := fun v w => by
-        simp only [Matrix.add_vecMul, Pi.add_apply, Finset.sum_add_distrib]
-        exact add_add_add_comm _ _ _ _
-      monotone' := fun v w hvw => by
-        simp only [Matrix.vecMul, dotProduct, Matrix.of_apply]
-        exact Nat.add_le_add (Finset.sum_le_sum fun j _ => Finset.sum_le_sum fun i _ =>
-          Nat.mul_le_mul_right _ (hvw i)) (Finset.sum_le_sum fun i _ => hvw i) }
-  have hstep : ∀ position, (impl.thenTick tick position).IsChargeBoundUnder (fun _ => 1) allows
-      (∑ j, Matrix.vecMul (c position) (Matrix.of d) j + 1) := fun position => by
+  let total : (ι' → ℕ) →+o ℕ := priceHom 1 zero_le_one
+  let demand : (ι → ℕ) →+o (ι' → ℕ) := demandHom d fun _ _ => Nat.zero_le _
+  let weight : (ι → ℕ) →+o ℕ := total.comp demand + priceHom 1 zero_le_one
+  have htotal (v : ι' → ℕ) : total v = ∑ j, v j := by simp [total]
+  have hweight (v : ι → ℕ) : weight v = total (demand v) + ∑ i, v i := by simp [weight]
+  have hstep (position : p.A) : (impl.thenTick tick position).IsChargeBoundUnder (fun _ => 1) allows
+      (total (demand (c position)) + 1) := by
     have h := (hh position).map total
     rw [map_zero] at h
-    have heq : total (∑ i, c position i • d i) =
-        ∑ j, Matrix.vecMul (c position) (Matrix.of d) j := by
-      change ∑ j, (∑ i, c position i • d i) j = _
-      simp [Matrix.vecMul, dotProduct, Finset.sum_apply]
-    rw [heq] at h
-    exact isChargeBoundUnder_thenTick (h.mono_charge he)
+    exact isChargeBoundUnder_thenTick (h.mono_charge fun a => (he a).trans_eq (htotal _).symm)
+  have hdemand : demand u = Matrix.vecMul u (Matrix.of d) := (Matrix.vecMul_eq_sum u _).symm
   have hx' := hx.map weight
-  rw [map_zero] at hx'
-  exact (hx'.mono_charge fun position => Nat.add_le_add_left (hc position) _).liftM
-    (impl.thenTick tick) hstep (wpFold_thenTick_answersUnder impl tick allows)
+  rw [map_zero, hweight, htotal, hdemand] at hx'
+  refine (hx'.mono_charge fun position => ?_).liftM (impl.thenTick tick) hstep
+    (wpFold_thenTick_answersUnder impl tick allows)
+  exact (Nat.add_le_add_left (hc position) _).trans_eq (hweight _).symm
 
 end Handler
 
