@@ -103,8 +103,9 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | [Routine steps](Routine.lean) | The steps that a command implies, journals that extend a journal, and the entry of a line as a whole. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |
 | [History](Minutes/History.lean) | A certified execution history whose timed commands reconstruct the same state and events. |
+| [Effects](App/Effects.lean) | The application's effects as a sum of three interfaces: console, clock and storage. |
 | [Application machine](App/Machine.lean) | `DynComputation.ofStep`, explicit effects, and history extension only after successful persistence. |
-| [Memory handler](App/Memory.lean) and [IO handler](App/Storage.lean) | The same machine interpreted through `StateM` and real Lean `IO`. |
+| [Memory handler](App/Memory.lean) and [IO handler](App/Storage.lean) | The same machine interpreted through `StateM` and real Lean `IO`. Each backend is a `Handler.sum` of one handler for each interface. |
 | [Typed documents](Minutes/Document.lean) and [rendering](Minutes/Render.lean) | Contextual action records, exact wording versions, and canonical JSON/Markdown certificates. |
 
 The reusable `PFunctor.DynSystem.DynComputation` driver lives in core. `runChunk`
@@ -116,7 +117,8 @@ state describes external interaction or a test backend. These are distinct layer
 
 Follow [From recorded inputs to executable effects](Docs/walkthrough.md) for four focused
 bridges: execution prefixes and labels, safety specifications, resumptions and tau-free
-interaction trees, and instrumentation through a writer handler. Each section names the
+interaction trees, and a change of handler. The last replaces the handler of one
+interface and instruments the backend through a writer. Each section names the
 actual definitions, gives its proof boundary, and is exercised by regression tests.
 
 ## Guarantees and boundaries

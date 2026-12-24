@@ -7,8 +7,12 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.App.Machine
+public import PolyFun.PFunctor.Handler.Sum
 
-/-! # In-memory effect backend with explicit failure injection -/
+/-! # In-memory effect backend with explicit failure injection
+
+`Memory` is the state of the backend. Each of the three interfaces of `Effects` has a handler
+of its own over it, and `memoryHandler` is their sum. -/
 
 @[expose] public section
 
@@ -55,21 +59,15 @@ structure Memory where
   /-- Simulate a readback mismatch; no successful publication is reported. -/
   mismatchReadback : Bool := false
 
-/-- Interpret the same polynomial effects used by the real IO application. -/
+/-- Answer the console from the scripted actions and rulings, and keep each message. -/
 @[simps -isSimp]
-def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (Effects config) where
-  toFun effect := match effect with
+def consoleMemory : PFunctor.Handler (StateM Memory) ConsoleSig where
+  toFun ask := match ask with
     | .read _ => do
         let memory ← get
         match memory.actions with
         | [] => pure (Except.ok .quit)
         | action :: rest => set { memory with actions := rest }; pure (Except.ok action)
-    | .clock => do
-        let memory ← get
-        if memory.failClock then return Except.error "injected clock failure"
-        match memory.times with
-        | [] => pure (Except.ok config.epoch)
-        | time :: rest => set { memory with times := rest }; pure (Except.ok time)
     | .judge _ => do
         let memory ← get
         match memory.rulings with
@@ -81,6 +79,23 @@ def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (E
         let memory ← get
         set { memory with messages := memory.messages ++ [message] }
         pure (Except.ok ())
+
+/-- Answer the clock from the scripted readings. When none remain, the clock reads the
+configured start time. -/
+@[simps -isSimp]
+def clockMemory (config : Configuration) : PFunctor.Handler (StateM Memory) ClockSig where
+  toFun _ := do
+    let memory ← get
+    if memory.failClock then return Except.error "injected clock failure"
+    match memory.times with
+    | [] => pure (Except.ok config.epoch)
+    | time :: rest => set { memory with times := rest }; pure (Except.ok time)
+
+/-- Keep the journal and the published minutes in memory, with the injected failures. -/
+@[simps -isSimp]
+def storeMemory (config : Configuration) :
+    PFunctor.Handler (StateM Memory) (StoreSig config) where
+  toFun write := match write with
     | .persist journal => do
         let memory ← get
         let count := memory.persistCount + 1
@@ -108,5 +123,10 @@ def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (E
         | none =>
           modify fun m => { m with exports := m.exports ++ [output] }
           pure (Except.ok ())
+
+/-- Interpret the same polynomial effects that the IO application uses: the sum of the three
+backends in memory. -/
+def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (Effects config) :=
+  consoleMemory + clockMemory config + storeMemory config
 
 end Parliament.App

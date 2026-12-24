@@ -8,6 +8,7 @@ module
 
 public import Examples.Parliament.App.Terminal
 public import PolyFun.PFunctor.Dynamical.DynComputation.IO
+public import PolyFun.PFunctor.Handler.Sum
 
 /-! # IO interpretation, verified readback, and single-writer storage -/
 
@@ -83,17 +84,33 @@ def publishArtifacts {rules : Rules} {metadata : Metadata} (directory : FilePath
   IO.FS.rename staging destination
   checkExport destination payload
 
-/-- Execute the polynomial operations through real Lean IO. -/
+/-- Answer the console at the terminal. -/
 @[simps -isSimp]
-def ioHandler (config : Configuration) (directory : FilePath) (session : Terminal.Session) :
-    PFunctor.Handler IO (Effects config) where
-  toFun effect := match effect with
+def consoleIO (names : Directory) (session : Terminal.Session) :
+    PFunctor.Handler IO ConsoleSig where
+  toFun ask := match ask with
     | .read state => attempt (Terminal.readAction session state)
-    | .clock => attempt (Terminal.now session.clock)
-    | .judge request => attempt (Terminal.judgment config.directory request)
+    | .judge request => attempt (Terminal.judgment names request)
     | .tell text => attempt (Terminal.print (text ++ "\n"))
+
+/-- Read the time that the operator set, or else the clock of this machine. -/
+@[simps -isSimp]
+def clockIO (clock : Terminal.Clock) : PFunctor.Handler IO ClockSig where
+  toFun _ := attempt (Terminal.now clock)
+
+/-- Write the journal and publish the minutes in a directory. -/
+@[simps -isSimp]
+def storeIO (config : Configuration) (directory : FilePath) :
+    PFunctor.Handler IO (StoreSig config) where
+  toFun write := match write with
     | .persist journal => attempt (persistJournal directory (snapshot config journal))
     | .publish journal payload => attempt (publishArtifacts directory journal payload)
+
+/-- Execute the polynomial operations through real Lean IO: the sum of the terminal, the clock
+and the directory. -/
+def ioHandler (config : Configuration) (directory : FilePath) (session : Terminal.Session) :
+    PFunctor.Handler IO (Effects config) :=
+  consoleIO config.directory session + clockIO session.clock + storeIO config directory
 
 /-- Hold a separate lock inode while the journal name is atomically replaced. -/
 def withWriter {α : Type} (directory : FilePath) (action : IO α) : IO α :=

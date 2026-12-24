@@ -44,6 +44,21 @@ def checkBridges : IO Unit := do
   unless exit.code == 1 && exit.journal.state.revision == 0 && failed.persistCount == 1 &&
       failedLog == [.read, .clock, .persist, .tell] do
     throw (IO.userError "instrumentation changed failure behavior")
+  -- The same machine and the same scripted console, with the handler of the clock replaced.
+  let later : Instant := { config.epoch with second := config.epoch.second + 600 }
+  let scripted : Memory := { backend with times := [config.epoch] }
+  let stamped (handler : PFunctor.Handler (StateM Memory) (Effects config)) :
+      IO (List Instant × Memory) := do
+    let (result, final) := ((application config).runChunk handler 100 (.ready journal)).run scripted
+    let .done exit := result | throw (IO.userError "application did not finish")
+    pure (exit.journal.history.inputs.map (·.time), final)
+  let (own, ownMemory) ← stamped (memoryHandler config)
+  let (replaced, replacedMemory) ← stamped (memoryHandlerAt config later)
+  unless own == [config.epoch] && replaced == [later] &&
+      ownMemory.times == [] && replacedMemory.times == [config.epoch] &&
+      ownMemory.messages.length == replacedMemory.messages.length &&
+      ownMemory.exports.length == 1 && replacedMemory.exports.length == 1 do
+    throw (IO.userError "replacing the clock changed more than the time of an input")
   IO.println "checkBridges: ok"
 
 /-- info: checkBridges: ok -/

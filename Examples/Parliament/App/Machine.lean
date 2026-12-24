@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import Examples.Parliament.Minutes.Render
+public import Examples.Parliament.App.Effects
 public import Examples.Parliament.App.Options
 public import Examples.Parliament.Retraction
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
@@ -16,47 +16,6 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 @[expose] public section
 
 namespace Parliament.App
-
-/-- Operator actions are distinct from parliamentary commands and never imply adjournment.
-`enter` gives the commands of one line. With `override`, a step that breaches a rule of order
-is recorded with its breach. With `imply`, a command is entered after the routine steps that it
-implies. `undo` takes the last recorded steps back. `attempt` reads the commands of a line and
-records nothing, and `options` asks which lines are in order. -/
-inductive Action where
-  | enter (commands : List (Command wordDomain)) (override : Bool := false)
-      (imply : Bool := false)
-  | undo (steps : Nat)
-  | attempt (commands : List (Command wordDomain)) (imply : Bool := false)
-  | options
-  | judge
-  | export
-  | status
-  | audit
-  | quit
-  | note (message : String)
-  | invalid (message : String)
-
-/-- Typed application effects, interpreted by a real or simulated backend. -/
-inductive Effect (config : Configuration) where
-  | read (state : AssemblyState wordDomain)
-  | clock
-  | judge (request : JudgmentRequest wordDomain)
-  | tell (message : String)
-  | persist (journal : Journal wordDomain config.rules)
-  | publish (journal : Journal wordDomain config.rules)
-      (payload : Artifacts config.metadata journal)
-
-/-- Backend failures are explicit responses, never a successful publication certificate. -/
-def Effect.Response {config : Configuration} : Effect config → Type
-  | .read _ => Except String Action
-  | .clock => Except String Instant
-  | .judge request => Except String (Option (JudgmentReply request))
-  | .tell _ | .persist _ | .publish .. => Except String Unit
-
-/-- Polynomial effect signature shared by the IO executable and deterministic tests. -/
-def Effects (config : Configuration) : PFunctor where
-  A := Effect config
-  B := Effect.Response
 
 /-- Successful or failed application exit with its last acknowledged journal. -/
 structure Exit (config : Configuration) where
@@ -231,32 +190,36 @@ def machineStep (config : Configuration) (state : State config) :
     Exit config ⊕ (Effects config).Obj (State config) :=
   match state with
   | .done result => .inl result
-  | .ready journal => .inr ⟨.read journal.state, fun response => match response with
+  | .ready journal => .inr ⟨Effects.read journal.state, fun response => match response with
       | .ok action => handleAction journal action
       | .error error => .notice journal ("Input failed: " ++ error) (some 1)⟩
-  | .stamp journal commands override imply => .inr ⟨.clock, fun response => match response with
+  | .stamp journal commands override imply => .inr ⟨Effects.clock, fun response =>
+    match response with
       | .ok now => prepare journal now commands override imply
       | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
   | .persist journal entered =>
-    .inr ⟨.persist entered.next, finishPersist journal entered⟩
-  | .retract journal steps => .inr ⟨.persist (taken journal steps), finishRetract journal steps⟩
-  | .attempt journal commands imply => .inr ⟨.clock, fun response => match response with
+    .inr ⟨Effects.persist entered.next, finishPersist journal entered⟩
+  | .retract journal steps =>
+    .inr ⟨Effects.persist (taken journal steps), finishRetract journal steps⟩
+  | .attempt journal commands imply => .inr ⟨Effects.clock, fun response => match response with
       | .ok now => .notice journal (attemptNotice journal now commands imply)
       | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
-  | .survey journal => .inr ⟨.clock, fun response => match response with
+  | .survey journal => .inr ⟨Effects.clock, fun response => match response with
       | .ok now => .notice journal (Options.text journal now)
       | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
-  | .judge journal request => .inr ⟨.judge request, fun response => match response with
+  | .judge journal request => .inr ⟨Effects.judge request, fun response => match response with
       | .ok (some reply) => .stamp journal [reply.command journal.state.chair]
       | .ok none => .ready journal
       | .error error => .notice journal ("Judgment input failed: " ++ error) (some 1)⟩
   | .publish journal exitAfter =>
-    .inr ⟨.publish journal (artifacts config.metadata journal), fun response => match response with
+    .inr ⟨Effects.publish journal (artifacts config.metadata journal), fun response =>
+      match response with
       | .ok () => .notice journal s!"Published draft revision {journal.state.revision}."
           (if exitAfter then some 0 else none)
       | .error error => .notice journal ("Draft publication failed: " ++ error)
           (if exitAfter then some 1 else none)⟩
-  | .notice journal message exitCode => .inr ⟨.tell message, fun response => match response with
+  | .notice journal message exitCode => .inr ⟨Effects.tell message, fun response =>
+    match response with
       | .error _ => .done ⟨journal, 1⟩
       | .ok () => match exitCode with
         | some code => .done ⟨journal, code⟩

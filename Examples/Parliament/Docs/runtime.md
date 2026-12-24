@@ -4,6 +4,18 @@ The executable uses the same PolyFun application machine in production and tests
 A real handler performs terminal and filesystem operations in Lean `IO`; a
 `StateM Memory` handler supplies scripted answers and models storage failures.
 
+The machine asks through `Effects config`, the sum of three interfaces
+([Effects](../App/Effects.lean)):
+
+| Interface | Requests | Handler in `IO` | Handler in `StateM Memory` |
+|---|---|---|---|
+| `ConsoleSig` | `read`, `judge`, `tell` | `consoleIO` | `consoleMemory` |
+| `ClockSig` | the time | `clockIO` | `clockMemory` |
+| `StoreSig config` | `persist`, `publish` | `storeIO` | `storeMemory` |
+
+Each backend is the sum of its three handlers (`ioHandler`, `memoryHandler`). Every
+answer is an `Except String`, so a backend reports a failure as an answer.
+
 ## The reusable driver
 
 `PFunctor.DynSystem.DynComputation.unrollChunk` builds a finite `FreeM` interaction program from

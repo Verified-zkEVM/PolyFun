@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.App.Codec
+public import Examples.Parliament.App.Effects
 public import Examples.Parliament.App.Machine
 public import Examples.Parliament.App.Main
 public import Examples.Parliament.App.Memory
