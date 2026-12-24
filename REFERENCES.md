@@ -415,6 +415,30 @@ lens layer in `PolyFun/PFunctor/Lens/` makes dependent.
 Used in: `PolyFun/PFunctor/Lens/State.lean`,
 `PolyFun/PFunctor/Lens/Basic.lean`.
 
+### KI15 — Kiselyov and Ishii, *Freer Monads, More Extensible Effects*
+
+Oleg Kiselyov and Hiromi Ishii.
+*Freer Monads, More Extensible Effects*.
+In *Proceedings of the 2015 ACM SIGPLAN Symposium on Haskell*, pp. 94–105, 2015.
+DOI: <https://doi.org/10.1145/2804302.2804319>
+
+The freer monad over a signature of operations that need not be a functor, with handlers
+that interpret one effect and leave the others.
+
+Used in: `docs/guides/functional-programming.md`.
+
+### Swi08 — Swierstra, *Data types à la carte*
+
+Wouter Swierstra.
+*Data types à la carte*.
+*Journal of Functional Programming* 18(4), pp. 423–436, 2008.
+DOI: <https://doi.org/10.1017/S0956796808006758>
+
+Signatures as coproducts of functors, an interpreter for each summand, and a class that
+finds the injection of a summand into a sum.
+
+Used in: `docs/guides/functional-programming.md`.
+
 ## Realizability citations
 
 The realizability layer in `PolyFun/Realizability/` recombines pieces owned by
