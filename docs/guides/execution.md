@@ -216,6 +216,35 @@ physical-effect correctness claim. The
 check dependent responses, zero fuel, exact residuals, 257 IO interactions,
 and a handler failure immediately after a chunk boundary.
 
+## Effects of an application
+
+[`Examples/IO/`](../../Examples/IO/) holds small interfaces for the effects of an executable.
+Each has a handler in `IO` and a handler in `StateM`, so a test runs the same program with no
+terminal, clock or file.
+
+| Interface | Requests | Handler in `IO` | Handler in `StateM` |
+|---|---|---|---|
+| `Console` | Read a line, write text | `consoleIOHandler` | `consoleMemoryHandler` |
+| `Clock` | The current time | `clockIOHandler` | `clockMemoryHandler` |
+| `AppendLog ε` | Append an entry, read every entry | `AppendLog.openFile` | `logMemoryHandler` |
+| `Web` | An HTTP request, answered by a reply | Any `Handler IO Web`, run by `Web.serve` | Any `Handler (StateM σ) Web` |
+
+A program that keeps its state as a log of entries asks `AppendLog` to append and to read.
+An append answers `Except String Unit`, so the program can acknowledge an entry only after the
+log accepted it. `AppendLog.openFile` records one JSON value per line and holds a mutex for the
+whole of each request. It flushes each line, which does not prove durability after a loss of
+power. `logMemoryHandler` keeps the entries in a `LogMemory`. Its `refusing` flag makes every
+append fail, so a test can check what a program does when the log fails.
+[Log and clock regressions](../../PolyFunTest/IO/AppendLog.lean)
+
+`Web` is the interface of a web server: a position is a request and its direction is the
+reply. A website over an interface `p` is a `Handler (FreeM p) Web`, which answers each request
+with a program over `p` that returns the reply. `Handler.comp` composes the website with a
+handler of `p`. With a handler in `IO`, `Web.serve` answers HTTP/1.1 requests on a socket with
+the composite. With a handler in `StateM`, the composite is a function from requests to replies
+that a test calls with no socket. The server has no TLS, so a deployment puts it behind a proxy
+that terminates TLS. [Web regressions](../../PolyFunTest/IO/Web.lean)
+
 ## Deterministic language transitions
 
 `Control.Transition S R` describes a next-state function returning either a result

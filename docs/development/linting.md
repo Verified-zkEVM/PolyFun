@@ -13,7 +13,8 @@ lake exe lint-style PolyFun ToCslib \
   Examples.Tutorials.LazyRandomOracle \
   Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
   Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
-  Examples.IO.Console Examples.IO.Storage \
+  Examples.IO.Console Examples.IO.Storage Examples.IO.Clock Examples.IO.AppendLog \
+  Examples.IO.Web \
   Examples.Tutorials.ScopedPrograms Examples.Tutorials.ScopedEffects \
   Examples.Tutorials.ScopedExecution Examples.Tutorials.ScopedFamily \
   Examples.Tutorials.ScopedDomains \
