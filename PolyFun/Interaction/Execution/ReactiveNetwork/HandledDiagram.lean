@@ -182,12 +182,8 @@ theorem close_par_left (left : HandledDiagram m N₁ Δ₁ result)
     (context : HandledDiagram m K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.par right).plug context).reindex (Diagram.parContextLeftEquiv N₁ N₂ K) =
       left.plug (right.parContextLeft context) := by
-  apply HandledDiagram.ext
-  · exact Diagram.close_par_left _ _ _
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
+  refine HandledDiagram.ext (Diagram.close_par_left _ _ _) (Function.hfunext rfl ?_)
+  rintro (node | node | node) _ ⟨⟩ <;> rfl
 
 /-- Right parallel factorization retains all local interpreters. -/
 theorem close_par_right (left : HandledDiagram m N₁ Δ₁ result)
@@ -195,12 +191,8 @@ theorem close_par_right (left : HandledDiagram m N₁ Δ₁ result)
     (context : HandledDiagram m K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.par right).plug context).reindex (Diagram.parContextRightEquiv N₁ N₂ K) =
       right.plug (left.parContextRight context) := by
-  apply HandledDiagram.ext
-  · exact Diagram.close_par_right _ _ _
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
+  refine HandledDiagram.ext (Diagram.close_par_right _ _ _) (Function.hfunext rfl ?_)
+  rintro (node | node | node) _ ⟨⟩ <;> rfl
 
 /-- Left wired factorization retains all local interpreters. -/
 theorem close_wire_left (left : HandledDiagram m N₁ (PortBoundary.tensor Δ₁ Γ) result)
@@ -208,12 +200,8 @@ theorem close_wire_left (left : HandledDiagram m N₁ (PortBoundary.tensor Δ₁
     (context : HandledDiagram m K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.wire right).plug context).reindex (Diagram.parContextLeftEquiv N₁ N₂ K) =
       left.plug (right.wireContextLeft context) := by
-  apply HandledDiagram.ext
-  · exact Diagram.close_wire_left _ _ _
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
+  refine HandledDiagram.ext (Diagram.close_wire_left _ _ _) (Function.hfunext rfl ?_)
+  rintro (node | node | node) _ ⟨⟩ <;> rfl
 
 /-- Right wired factorization retains all local interpreters. -/
 theorem close_wire_right (left : HandledDiagram m N₁ (PortBoundary.tensor Δ₁ Γ) result)
@@ -221,12 +209,8 @@ theorem close_wire_right (left : HandledDiagram m N₁ (PortBoundary.tensor Δ�
     (context : HandledDiagram m K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.wire right).plug context).reindex (Diagram.parContextRightEquiv N₁ N₂ K) =
       right.plug (left.wireContextRight context) := by
-  apply HandledDiagram.ext
-  · exact Diagram.close_wire_right _ _ _
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
+  refine HandledDiagram.ext (Diagram.close_wire_right _ _ _) (Function.hfunext rfl ?_)
+  rintro (node | node | node) _ ⟨⟩ <;> rfl
 
 /-- A directly connected pair of initialized machines and their local interpreters. -/
 @[expose] def closedPair {p q : PFunctor.{0, 0}} (left : Process p Δ Unit result)
@@ -248,21 +232,13 @@ theorem atom_plug_atom {p q : PFunctor.{0, 0}} (left : Process p Δ Unit result)
     (rightHandler : Handler m q) :
     (atom left leftHandler).plug (atom right rightHandler) =
       closedPair left leftHandler right rightHandler := by
-  apply HandledDiagram.ext
-  · apply Diagram.ext
-    · rfl
-    · rfl
-    · rfl
-    · apply heq_of_eq
-      funext node packet
-      rcases node with node | node
-      · exact Diagram.plug_route_left (Diagram.atom left) (Diagram.atom right) node packet
-      · exact Diagram.plug_route_right (Diagram.atom left) (Diagram.atom right) node packet
-    · rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node <;> rfl
+  refine HandledDiagram.ext (Diagram.ext rfl rfl .rfl (heq_of_eq ?_) .rfl)
+    (Function.hfunext rfl ?_)
+  · funext node packet
+    rcases node with node | node
+    · exact Diagram.plug_route_left (Diagram.atom left) (Diagram.atom right) node packet
+    · exact Diagram.plug_route_right (Diagram.atom left) (Diagram.atom right) node packet
+  · rintro (node | node) _ ⟨⟩ <;> rfl
 
 /-- Select the one global environment after all fragments have been composed. -/
 @[expose] def network (diagram : HandledDiagram m N Δ result) (environment : N) :
@@ -301,10 +277,8 @@ theorem tokenObservation_reindex [DecidableEq N] [DecidableEq N₁]
       (fun node => diagram.handlers environment (e node)) fuel
       (initial ((diagram.network environment).reindex e) ())) = _
   rw [initial_reindex, runToken_reindex, Functor.map_map]
-  congr 1
-  funext state
-  simpa only [Function.comp_apply, Equiv.apply_symm_apply] using
-    outcome_reindex e (e.symm environment) state
+  simp only [outcome_reindex, Equiv.apply_symm_apply]
+  rfl
 
 /-- Relabeling preserves FIFO observations when the schedule follows the node bijection. -/
 theorem fifoObservation_reindex [DecidableEq N] [DecidableEq N₁]
@@ -318,10 +292,8 @@ theorem fifoObservation_reindex [DecidableEq N] [DecidableEq N₁]
       (schedule.map (Activation.reindex e))
       (initial ((diagram.network environment).reindex e) ())) = _
   rw [initial_reindex, runFIFO_reindex, Functor.map_map]
-  congr 1
-  funext state
-  simpa only [Function.comp_apply, Equiv.apply_symm_apply] using
-    outcome_reindex e (e.symm environment) state
+  simp only [outcome_reindex, Equiv.apply_symm_apply]
+  rfl
 
 variable [DecidableEq N₁] [DecidableEq N₂] [DecidableEq K]
 

@@ -75,15 +75,13 @@ theorem serialRound_eq_token
   | inr action =>
       rcases action with ⟨action, next⟩
       cases action with
-      | effect operation => simp [serialRound, activate, h, deliver, hqueue, State.addElapsed]
       | receive =>
           cases hin : state.inbox state.focus <;>
             simp [serialRound, activate, h, hin, deliver, hqueue, State.addElapsed]
       | send packet =>
           cases hr : network.route state.focus packet <;>
             simp [serialRound, activate, h, deliver, hqueue, hr, dispatch, State.addElapsed]
-      | tick => simp [serialRound, activate, h, deliver, hqueue, State.addElapsed]
-      | yield => simp [serialRound, activate, h, deliver, hqueue, State.addElapsed]
+      | _ => simp [serialRound, activate, h, deliver, hqueue, State.addElapsed]
 
 /-- The round is an actual two-activation FIFO execution. -/
 theorem serialRound_eq_runFIFO
@@ -103,15 +101,13 @@ theorem activate_addElapsed
   | inr action =>
       rcases action with ⟨action, next⟩
       cases action with
-      | effect operation => simp [activate, h, State.addElapsed, Nat.add_right_comm]
       | receive =>
           cases hin : state.inbox id <;>
             simp [activate, h, hin, State.addElapsed, Nat.add_right_comm]
       | send packet =>
           cases discipline <;> cases hr : network.route id packet <;>
             simp [activate, h, hr, dispatch, State.addElapsed, Nat.add_right_comm]
-      | tick => simp [activate, h, State.addElapsed, Nat.add_right_comm]
-      | yield => simp [activate, h, State.addElapsed, Nat.add_right_comm]
+      | _ => simp [activate, h, State.addElapsed, Nat.add_right_comm]
 
 /-- Execute a finite serial FIFO policy. Each round activates the current control holder
 and then delivers one packet. The policy reads only `focus`, never private component or
@@ -143,8 +139,7 @@ theorem runToken_addElapsed
   induction fuel generalizing state with
   | zero => simp [runToken]
   | succ fuel ih =>
-      simp only [runToken]
-      rw [activate_addElapsed, bind_map_left, map_bind]
+      simp only [runToken, activate_addElapsed, bind_map_left, map_bind]
       exact bind_congr ih
 
 /-- Continuations after a token activation need agree only on states with the unchanged
@@ -169,8 +164,7 @@ theorem activate_token_bind_congr {α : Type}
       | send packet =>
           cases hr : network.route id packet <;>
             simp only [activate, hv, hr, dispatch, pure_bind] <;> exact h _ rfl
-      | tick => simp only [activate, hv, pure_bind]; exact h _ rfl
-      | yield => simp only [activate, hv, pure_bind]; exact h _ rfl
+      | _ => simp only [activate, hv, pure_bind]; exact h _ rfl
 
 /-- From an empty pending queue, any finite serial FIFO execution agrees with token
 passing on the complete residual state, with one extra charged delivery per round. -/
@@ -184,13 +178,9 @@ theorem runSerial_eq_runToken
       rw [runSerial, serialRound_eq_token impl state hqueue, bind_map_left, runToken, map_bind]
       apply activate_token_bind_congr
       intro next hpending
-      rw [ih (next.addElapsed 1) (hpending.trans hqueue), runToken_addElapsed]
-      rw [Functor.map_map]
-      congr 1
-      funext finalState
-      simp only [State.addElapsed]
-      congr 1
-      omega
+      rw [ih (next.addElapsed 1) (hpending.trans hqueue), runToken_addElapsed, Functor.map_map]
+      simp only [State.addElapsed, Nat.add_assoc, Nat.add_comm 1]
+      rfl
 
 /-- The serial FIFO policy and token passing have equal terminal observations at
 corresponding horizons, including explicit abort and unfinished execution. -/
@@ -198,7 +188,6 @@ theorem outcome_runSerial
     (impl : (id : Node) → Handler (StateT S m) (network.effect id))
     (id : Node) (rounds : ℕ) (state : State network S) (hqueue : state.pending = []) :
     outcome id <$> runSerial impl rounds state = outcome id <$> runToken impl rounds state := by
-  rw [runSerial_eq_runToken impl rounds state hqueue]
-  simp [Functor.map_map]
+  simp [runSerial_eq_runToken impl rounds state hqueue]
 
 end Interaction.Execution.ReactiveNetwork

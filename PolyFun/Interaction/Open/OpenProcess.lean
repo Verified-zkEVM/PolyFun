@@ -175,8 +175,7 @@ theorem mapBoundary_id {Δ : PortBoundary} {X : Type w} (b : BoundaryAction Δ X
 theorem mapBoundary_comp {Δ₁ Δ₂ Δ₃ : PortBoundary} {X : Type w}
     (g : PortBoundary.Hom Δ₂ Δ₃) (f : PortBoundary.Hom Δ₁ Δ₂) (b : BoundaryAction Δ₁ X) :
     mapBoundary g (mapBoundary f b) = mapBoundary (PortBoundary.Hom.comp g f) b := by
-  simp [mapBoundary, PortBoundary.Hom.comp, Interface.Hom.comp,
-    PFunctor.Trace.mapChart_comp]
+  simp [mapBoundary, PortBoundary.Hom.comp, Interface.Hom.comp]
 
 /--
 Embed a boundary action on the left factor into the tensor boundary.
@@ -262,22 +261,14 @@ theorem mapBoundary_embedInlTensor {Δ₁ Δ₁' : PortBoundary} {Δ₂ Δ₂' :
     (f₁ : PortBoundary.Hom Δ₁ Δ₁') (f₂ : PortBoundary.Hom Δ₂ Δ₂') (b : BoundaryAction Δ₁ X) :
     (b.embedInlTensor Δ₂).mapBoundary (PortBoundary.Hom.tensor f₁ f₂) =
       (b.mapBoundary f₁).embedInlTensor Δ₂' := by
-  simp only [mapBoundary, embedInlTensor, PortBoundary.Hom.tensor]
-  congr 1
-  rw [← PFunctor.Trace.mapChart_comp, ← PFunctor.Trace.mapChart_comp]
-  exact congrArg (PFunctor.Trace.mapChart · b.emit)
-    (Interface.Hom.comp_sum_inl f₁.onOut f₂.onOut)
+  simp [mapBoundary, embedInlTensor, PortBoundary.Hom.tensor, ← PFunctor.Trace.mapChart_comp]
 
 @[simp]
 theorem mapBoundary_embedInrTensor {Δ₁ Δ₁' : PortBoundary} {Δ₂ Δ₂' : PortBoundary} {X : Type w}
     (f₁ : PortBoundary.Hom Δ₁ Δ₁') (f₂ : PortBoundary.Hom Δ₂ Δ₂') (b : BoundaryAction Δ₂ X) :
     (b.embedInrTensor Δ₁).mapBoundary (PortBoundary.Hom.tensor f₁ f₂) =
       (b.mapBoundary f₂).embedInrTensor Δ₁' := by
-  simp only [mapBoundary, embedInrTensor, PortBoundary.Hom.tensor]
-  congr 1
-  rw [← PFunctor.Trace.mapChart_comp, ← PFunctor.Trace.mapChart_comp]
-  exact congrArg (PFunctor.Trace.mapChart · b.emit)
-    (Interface.Hom.comp_sum_inr f₁.onOut f₂.onOut)
+  simp [mapBoundary, embedInrTensor, PortBoundary.Hom.tensor, ← PFunctor.Trace.mapChart_comp]
 
 @[simp]
 theorem closed_mapBoundary {Δ₁ Δ₂ : PortBoundary} {X : Type w} (φ : PortBoundary.Hom Δ₁ Δ₂)
@@ -290,12 +281,9 @@ theorem mapBoundary_wireLeft {Δ₁ Δ₁' Γ : PortBoundary} {Δ₂ Δ₂' : Po
     (b.wireLeft Δ₂).mapBoundary (PortBoundary.Hom.tensor f₁ f₂) =
       (b.mapBoundary
         (PortBoundary.Hom.tensor f₁ (PortBoundary.Hom.id Γ))).wireLeft Δ₂' := by
-  simp only [wireLeft, mapBoundary, PortBoundary.Hom.tensor, PortBoundary.Hom.id]
-  congr 1
-  simp only [PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
-  congr 1
-  funext packet
-  rcases packet with ⟨port, message⟩
+  simp only [wireLeft, mapBoundary, PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
+  congr 2
+  funext ⟨port, message⟩
   cases port <;> rfl
 
 @[simp]
@@ -306,12 +294,9 @@ theorem mapBoundary_wireRight {Δ₁ Δ₁' : PortBoundary} {Γ Δ₂ Δ₂' : P
       (b.mapBoundary
         (PortBoundary.Hom.tensor
           (PortBoundary.Hom.id (PortBoundary.swap Γ)) f₂)).wireRight Δ₁' := by
-  simp only [wireRight, mapBoundary, PortBoundary.Hom.tensor, PortBoundary.Hom.id]
-  congr 1
-  simp only [PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
-  congr 1
-  funext packet
-  rcases packet with ⟨port, message⟩
+  simp only [wireRight, mapBoundary, PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
+  congr 2
+  funext ⟨port, message⟩
   cases port <;> rfl
 
 end BoundaryAction
@@ -355,13 +340,13 @@ def mapBoundary {Party : Type u} {Δ₁ Δ₂ : PortBoundary} {X : Type w}
 @[simp]
 theorem mapBoundary_id {Party : Type u} {Δ : PortBoundary} {X : Type w}
     (ons : OpenNodeProfile Party Δ X) : mapBoundary (PortBoundary.Hom.id Δ) ons = ons := by
-  cases ons; simp [mapBoundary, BoundaryAction.mapBoundary_id]
+  simp [mapBoundary]
 
 @[simp]
 theorem mapBoundary_comp {Party : Type u} {Δ₁ Δ₂ Δ₃ : PortBoundary} {X : Type w}
     (g : PortBoundary.Hom Δ₂ Δ₃) (f : PortBoundary.Hom Δ₁ Δ₂) (ons : OpenNodeProfile Party Δ₁ X) :
     mapBoundary g (mapBoundary f ons) = mapBoundary (PortBoundary.Hom.comp g f) ons := by
-  cases ons; simp [mapBoundary, BoundaryAction.mapBoundary_comp]
+  simp [mapBoundary]
 
 end OpenNodeProfile
 
@@ -435,19 +420,12 @@ def ofProductView (Party : Type u) (Δ : PortBoundary) : TypeTree.Node.ContextHo
 @[simp]
 theorem toProductView_ofProductView (Party : Type u) (Δ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (toProductView.{u, w} Party Δ) (ofProductView Party Δ) =
-      TypeTree.Node.ContextHom.id (productView Party Δ) := by
-  funext X p
-  cases p
-  rfl
+      TypeTree.Node.ContextHom.id (productView Party Δ) := rfl
 
 @[simp]
 theorem ofProductView_toProductView (Party : Type u) (Δ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (ofProductView.{u, w} Party Δ) (toProductView Party Δ) =
-      TypeTree.Node.ContextHom.id (OpenNodeContext Party Δ) := by
-  funext X ons
-  cases ons
-  simp [TypeTree.Node.ContextHom.comp, TypeTree.Node.ContextHom.id,
-    toProductView, ofProductView]
+      TypeTree.Node.ContextHom.id (OpenNodeContext Party Δ) := rfl
 
 /--
 The forgetful map from the open-world context to the closed-world context.
@@ -484,15 +462,14 @@ def map (Party : Type u) {Δ₁ Δ₂ : PortBoundary} (φ : PortBoundary.Hom Δ�
 
 @[simp]
 theorem map_id (Party : Type u) (Δ : PortBoundary) :
-    OpenNodeContext.map.{u, w} Party (PortBoundary.Hom.id Δ) = TypeTree.Node.ContextHom.id _ := by
-  funext X ons; simp [map, TypeTree.Node.ContextHom.id]
+    OpenNodeContext.map.{u, w} Party (PortBoundary.Hom.id Δ) = TypeTree.Node.ContextHom.id _ :=
+  funext fun _ => funext OpenNodeProfile.mapBoundary_id
 
 theorem map_comp (Party : Type u) {Δ₁ Δ₂ Δ₃ : PortBoundary}
     (g : PortBoundary.Hom Δ₂ Δ₃) (f : PortBoundary.Hom Δ₁ Δ₂) : TypeTree.Node.ContextHom.comp
       (OpenNodeContext.map.{u, w} Party g) (OpenNodeContext.map Party f) =
-      OpenNodeContext.map Party (PortBoundary.Hom.comp g f) := by
-  funext X ons; simp [map, TypeTree.Node.ContextHom.comp,
-    OpenNodeProfile.mapBoundary_comp]
+      OpenNodeContext.map Party (PortBoundary.Hom.comp g f) :=
+  funext fun _ => funext (OpenNodeProfile.mapBoundary_comp g f)
 
 /--
 Embed the left factor's open-world context into the tensor boundary context.
@@ -580,10 +557,7 @@ theorem map_tensor_comp_inrTensor (Party : Type u) {Δ₁ Δ₁' Δ₂ Δ₂' : 
     OpenNodeProfile.mapBoundary]
 
 theorem close_comp_map (Party : Type u) {Δ₁ Δ₂ : PortBoundary} (φ : PortBoundary.Hom Δ₁ Δ₂) :
-    TypeTree.Node.ContextHom.comp (close.{u, w} Party Δ₂) (map Party φ) = close Party Δ₁ := by
-  funext X ons
-  simp [close, map, TypeTree.Node.ContextHom.comp,
-    OpenNodeProfile.mapBoundary, BoundaryAction.closed, BoundaryAction.mapBoundary]
+    TypeTree.Node.ContextHom.comp (close.{u, w} Party Δ₂) (map Party φ) = close Party Δ₁ := by rfl
 
 theorem map_tensor_comp_wireLeft (Party : Type u) {Δ₁ Δ₁' Γ Δ₂ Δ₂' : PortBoundary}
     (f₁ : PortBoundary.Hom Δ₁ Δ₁') (f₂ : PortBoundary.Hom Δ₂ Δ₂') : TypeTree.Node.ContextHom.comp
@@ -618,10 +592,7 @@ theorem forget_eq_prodFst_comp_toProductView (Party : Type u) (Δ : PortBoundary
     forget.{u, w} Party Δ = TypeTree.Node.ContextHom.comp
         (TypeTree.Node.Context.prodFst (StepContext Party)
           (fun X : Type w => BoundaryAction Δ X))
-        (toProductView Party Δ) := by
-  funext X ons
-  cases ons
-  rfl
+        (toProductView Party Δ) := rfl
 
 /-- `embed` is the pairing of the identity on `StepContext` with the
 constant `internal` boundary action, transported back along the bridge. -/
@@ -629,10 +600,7 @@ theorem embed_eq_ofProductView_comp_prodPair (Party : Type u) (Δ : PortBoundary
     embed.{u, w} Party Δ = TypeTree.Node.ContextHom.comp (ofProductView Party Δ)
         (TypeTree.Node.Context.prodPair
           (TypeTree.Node.ContextHom.id (StepContext Party))
-          (fun X _ => BoundaryAction.internal Δ X)) := by
-  funext X node
-  cases node
-  rfl
+          (fun X _ => BoundaryAction.internal Δ X)) := by rfl
 
 /-- `map φ` factors as the polynomial-product map of the identity on
 `StepContext` and the boundary-action transport
@@ -645,10 +613,7 @@ theorem map_eq_ofProductView_comp_prodMap_comp_toProductView
           (TypeTree.Node.Context.prodMap
             (TypeTree.Node.ContextHom.id (StepContext Party))
             (fun X (b : BoundaryAction Δ₁ X) => b.mapBoundary φ)))
-        (toProductView Party Δ₁) := by
-  funext X ons
-  cases ons
-  rfl
+        (toProductView Party Δ₁) := by rfl
 
 end OpenNodeContext
 
@@ -697,7 +662,6 @@ theorem OpenNodeContext.boundaryTrace_lift_bind {Party : Type u} {Δ : PortBound
       semantics.1.boundary.emit x *
         OpenNodeContext.boundaryTrace (Party := Party) (Δ := Δ)
           (rest x) (semantics.2 x) path := by
-  rcases semantics with ⟨node, next⟩
   rfl
 
 /-- A `TypeTree.node` emits the head boundary action and continues along the
@@ -711,7 +675,6 @@ theorem OpenNodeContext.boundaryTrace_node {Party : Type u} {Δ : PortBoundary}
       semantics.1.boundary.emit x *
         OpenNodeContext.boundaryTrace (Party := Party) (Δ := Δ)
           (rest x) (semantics.2 x) path := by
-  rcases semantics with ⟨node, next⟩
   rfl
 
 /--
@@ -949,25 +912,16 @@ theorem isSilentDecoration_iff_map {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
     (d : PFunctor.FreeM.Displayed.Decoration (OpenNodeContext Party Δ₁) spec) → (tr : spec.Path) →
     IsSilentDecoration (Decoration.map f spec d) tr ↔ IsSilentDecoration d tr
   | .done, _, _ => Iff.rfl
-  | .node _ _, ⟨ons, drest⟩, ⟨x, tr⟩ => by
-    simp only [IsSilentDecoration, Decoration.map]
-    constructor
-    · rintro ⟨h1, h2⟩
-      exact ⟨by rwa [hAct] at h1,
-        (isSilentDecoration_iff_map f hAct (drest x) tr).mp h2⟩
-    · rintro ⟨h1, h2⟩
-      exact ⟨by rwa [hAct],
-        (isSilentDecoration_iff_map f hAct (drest x) tr).mpr h2⟩
+  | .node _ _, ⟨ons, drest⟩, ⟨x, tr⟩ =>
+    and_congr (by rw [hAct]) (isSilentDecoration_iff_map f hAct (drest x) tr)
 
 /-- `IsSilentStep` is invariant under `OpenProcess.mapBoundary`: remapping
 the boundary does not change which paths are silent, because all
 boundary maps preserve `isActivated`. -/
 theorem isSilentStep_mapBoundary_iff {m : Type w → Type w'} {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
     (φ : PortBoundary.Hom Δ₁ Δ₂) (p : OpenProcess.{u, v, w, w'} m Party Δ₁) (s : p.Proc)
-    (tr : (p.step s).tree.Path) : IsSilentStep (p.mapBoundary φ) s tr ↔ IsSilentStep p s tr := by
-  apply isSilentDecoration_iff_map
-  intro X ons
-  simp [OpenNodeContext.map, OpenNodeProfile.mapBoundary, BoundaryAction.mapBoundary]
+    (tr : (p.step s).tree.Path) : IsSilentStep (p.mapBoundary φ) s tr ↔ IsSilentStep p s tr :=
+  isSilentDecoration_iff_map (OpenNodeContext.map Party φ) (fun _ _ => rfl) _ tr
 
 /-! ## Activation-labelled transition systems -/
 
@@ -1065,40 +1019,26 @@ theorem of_step_match
           rel ((p₁.step s₁).next tr₁) ((p₂.step s₂).next tr₂)) :
     OpenProcessActivationEquiv p₁ p₂ := by
   refine ⟨rel, ⟨?_, ?_⟩, leftTotal, rightTotal⟩
-  · rintro s₁ s₂ hrel label _ ⟨tr₁, hlabel, rfl⟩
+  · rintro s₁ s₂ hrel _ _ ⟨tr₁, rfl, rfl⟩
     by_cases hsilent₁ : IsSilentStep p₁ s₁ tr₁
-    · rw [p₁.activationLTS_label_of_silent s₁ tr₁ hsilent₁] at hlabel
-      subst label
-      rcases forwardSilent s₁ s₂ hrel tr₁ hsilent₁ with
-        ⟨tr₂, hsilent₂, hrel'⟩ | hstay
-      · exact ⟨_, .single ⟨tr₂,
-          p₂.activationLTS_label_of_silent s₂ tr₂ hsilent₂, rfl⟩,
-          hrel'⟩
+    · rw [p₁.activationLTS_label_of_silent s₁ tr₁ hsilent₁]
+      obtain ⟨tr₂, hsilent₂, hrel'⟩ | hstay := forwardSilent s₁ s₂ hrel tr₁ hsilent₁
+      · exact ⟨_, .single ⟨tr₂, p₂.activationLTS_label_of_silent s₂ tr₂ hsilent₂, rfl⟩, hrel'⟩
       · exact ⟨s₂, .refl, hstay⟩
-    · rw [p₁.activationLTS_label_of_not_silent s₁ tr₁ hsilent₁] at hlabel
-      subst label
-      obtain ⟨tr₂, hvisible₂, hrel'⟩ :=
-        forwardVisible s₁ s₂ hrel tr₁ hsilent₁
-      exact ⟨_, ⟨s₂, .refl,
-        ⟨tr₂, p₂.activationLTS_label_of_not_silent s₂ tr₂ hvisible₂, rfl⟩⟩,
-        hrel'⟩
-  · rintro s₂ s₁ hrel label _ ⟨tr₂, hlabel, rfl⟩
+    · rw [p₁.activationLTS_label_of_not_silent s₁ tr₁ hsilent₁]
+      obtain ⟨tr₂, hvisible₂, hrel'⟩ := forwardVisible s₁ s₂ hrel tr₁ hsilent₁
+      exact ⟨_, Control.LTS.Step.delay _
+        ⟨tr₂, p₂.activationLTS_label_of_not_silent s₂ tr₂ hvisible₂, rfl⟩, hrel'⟩
+  · rintro s₂ s₁ hrel _ _ ⟨tr₂, rfl, rfl⟩
     by_cases hsilent₂ : IsSilentStep p₂ s₂ tr₂
-    · rw [p₂.activationLTS_label_of_silent s₂ tr₂ hsilent₂] at hlabel
-      subst label
-      rcases backwardSilent s₁ s₂ hrel tr₂ hsilent₂ with
-        ⟨tr₁, hsilent₁, hrel'⟩ | hstay
-      · exact ⟨_, .single ⟨tr₁,
-          p₁.activationLTS_label_of_silent s₁ tr₁ hsilent₁, rfl⟩,
-          hrel'⟩
+    · rw [p₂.activationLTS_label_of_silent s₂ tr₂ hsilent₂]
+      obtain ⟨tr₁, hsilent₁, hrel'⟩ | hstay := backwardSilent s₁ s₂ hrel tr₂ hsilent₂
+      · exact ⟨_, .single ⟨tr₁, p₁.activationLTS_label_of_silent s₁ tr₁ hsilent₁, rfl⟩, hrel'⟩
       · exact ⟨s₁, .refl, hstay⟩
-    · rw [p₂.activationLTS_label_of_not_silent s₂ tr₂ hsilent₂] at hlabel
-      subst label
-      obtain ⟨tr₁, hvisible₁, hrel'⟩ :=
-        backwardVisible s₁ s₂ hrel tr₂ hsilent₂
-      exact ⟨_, ⟨s₁, .refl,
-        ⟨tr₁, p₁.activationLTS_label_of_not_silent s₁ tr₁ hvisible₁, rfl⟩⟩,
-        hrel'⟩
+    · rw [p₂.activationLTS_label_of_not_silent s₂ tr₂ hsilent₂]
+      obtain ⟨tr₁, hvisible₁, hrel'⟩ := backwardVisible s₁ s₂ hrel tr₂ hsilent₂
+      exact ⟨_, Control.LTS.Step.delay _
+        ⟨tr₁, p₁.activationLTS_label_of_not_silent s₁ tr₁ hvisible₁, rfl⟩, hrel'⟩
 
 end OpenProcessActivationEquiv
 

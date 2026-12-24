@@ -142,15 +142,12 @@ theorem nestedDrawLeft_bind {m : Type w → Type w'} [Monad m] [LawfulMonad m]
           | ⟨true⟩ => h ⟨.first⟩
           | ⟨false⟩ => h ⟨.second⟩
         | ⟨false⟩ => h ⟨.context⟩ := by
-  simp only [nestedDrawLeft, bind_assoc]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [pure_bind]
-  · simp only [bind_assoc]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> simp only [pure_bind]
+  rw [nestedDrawLeft, bind_assoc]
+  refine bind_congr fun
+    | ⟨true⟩ => ?_
+    | ⟨false⟩ => pure_bind _ _
+  rw [bind_assoc]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => pure_bind _ _
 
 /-- Binding the left-factored draw against a per-leaf continuation is the
 flattened two-coin computation. -/
@@ -162,15 +159,12 @@ theorem nestedDrawFactorLeft_bind {m : Type w → Type w'} [Monad m] [LawfulMona
         | ⟨false⟩ => τIn >>= fun
           | ⟨true⟩ => h ⟨.context⟩
           | ⟨false⟩ => h ⟨.second⟩ := by
-  simp only [nestedDrawFactorLeft, bind_assoc]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [bind_assoc]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> simp only [pure_bind]
-  · simp only [pure_bind]
+  rw [nestedDrawFactorLeft, bind_assoc]
+  refine bind_congr fun
+    | ⟨true⟩ => pure_bind _ _
+    | ⟨false⟩ => ?_
+  rw [bind_assoc]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => pure_bind _ _
 
 /-- Binding the right-factored draw against a per-leaf continuation is the
 flattened two-coin computation. -/
@@ -182,15 +176,12 @@ theorem nestedDrawFactorRight_bind {m : Type w → Type w'} [Monad m] [LawfulMon
         | ⟨false⟩ => τIn >>= fun
           | ⟨true⟩ => h ⟨.context⟩
           | ⟨false⟩ => h ⟨.first⟩ := by
-  simp only [nestedDrawFactorRight, bind_assoc]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [bind_assoc]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> simp only [pure_bind]
-  · simp only [pure_bind]
+  rw [nestedDrawFactorRight, bind_assoc]
+  refine bind_congr fun
+    | ⟨true⟩ => pure_bind _ _
+    | ⟨false⟩ => ?_
+  rw [bind_assoc]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => pure_bind _ _
 
 /-! ## Scheduler re-encodings -/
 
@@ -221,8 +212,8 @@ def flipInterleavePathEquiv (t₁ t₂ : TypeTree.{w}) :
   invFun := fun
     | ⟨⟨true⟩, tr⟩ => ⟨⟨false⟩, tr⟩
     | ⟨⟨false⟩, tr⟩ => ⟨⟨true⟩, tr⟩
-  left_inv := by rintro ⟨⟨b⟩, tr⟩; cases b <;> rfl
-  right_inv := by rintro ⟨⟨b⟩, tr⟩; cases b <;> rfl
+  left_inv := fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl
+  right_inv := fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl
 
 theorem flipInterleavePathEquiv_apply_true (t₁ t₂ : TypeTree.{w})
     (tr : TypeTree.Path t₁) :
@@ -256,18 +247,10 @@ def parLeftPathEquiv (t₁ t₂ tk : TypeTree.{w}) :
     | ⟨⟨true⟩, tr⟩ => ⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩
     | ⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩ => ⟨⟨false⟩, tr⟩
     | ⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩ => ⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩
-  left_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rfl
-    · obtain ⟨⟨b'⟩, tr'⟩ := tr
-      cases b' <;> rfl
-  right_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · obtain ⟨⟨b'⟩, tr'⟩ := tr
-      cases b' <;> rfl
-    · rfl
+  left_inv := fun
+    | ⟨⟨true⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨true⟩, ⟨⟨false⟩, _⟩⟩ | ⟨⟨false⟩, _⟩ => rfl
+  right_inv := fun
+    | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨false⟩, ⟨⟨false⟩, _⟩⟩ => rfl
 
 theorem parLeftPathEquiv_apply_first (t₁ t₂ tk : TypeTree.{w})
     (tr : TypeTree.Path t₁) :
@@ -305,18 +288,10 @@ def parRightPathEquiv (t₁ t₂ tk : TypeTree.{w}) :
     | ⟨⟨true⟩, tr⟩ => ⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩
     | ⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩ => ⟨⟨false⟩, tr⟩
     | ⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩ => ⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩
-  left_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rfl
-    · obtain ⟨⟨b'⟩, tr'⟩ := tr
-      cases b' <;> rfl
-  right_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · obtain ⟨⟨b'⟩, tr'⟩ := tr
-      cases b' <;> rfl
-    · rfl
+  left_inv := fun
+    | ⟨⟨true⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨true⟩, ⟨⟨false⟩, _⟩⟩ | ⟨⟨false⟩, _⟩ => rfl
+  right_inv := fun
+    | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨false⟩, ⟨⟨false⟩, _⟩⟩ => rfl
 
 theorem parRightPathEquiv_apply_first (t₁ t₂ tk : TypeTree.{w})
     (tr : TypeTree.Path t₁) :
@@ -347,22 +322,12 @@ def leftBranchPathEquiv {t₁ t₁' : TypeTree.{w}} (e : TypeTree.Path t₁ ≃ 
   invFun := fun
     | ⟨⟨true⟩, tr⟩ => ⟨⟨true⟩, e.symm tr⟩
     | ⟨⟨false⟩, tr⟩ => ⟨⟨false⟩, tr⟩
-  left_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rfl
-    · change (⟨⟨true⟩, e.symm (e tr)⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-          | ⟨true⟩ => t₁
-          | ⟨false⟩ => t₂)) = ⟨⟨true⟩, tr⟩
-      rw [Equiv.symm_apply_apply]
-  right_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rfl
-    · change (⟨⟨true⟩, e (e.symm tr)⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-          | ⟨true⟩ => t₁'
-          | ⟨false⟩ => t₂)) = ⟨⟨true⟩, tr⟩
-      rw [Equiv.apply_symm_apply]
+  left_inv := fun
+    | ⟨⟨true⟩, tr⟩ => congrArg (Sigma.mk _) (e.symm_apply_apply tr)
+    | ⟨⟨false⟩, _⟩ => rfl
+  right_inv := fun
+    | ⟨⟨true⟩, tr⟩ => congrArg (Sigma.mk _) (e.apply_symm_apply tr)
+    | ⟨⟨false⟩, _⟩ => rfl
 
 theorem leftBranchPathEquiv_apply_true {t₁ t₁' : TypeTree.{w}}
     (e : TypeTree.Path t₁ ≃ TypeTree.Path t₁') (t₂ : TypeTree.{w}) (tr : TypeTree.Path t₁) :
@@ -389,22 +354,12 @@ def rightBranchPathEquiv (t₁ : TypeTree.{w}) {t₂ t₂' : TypeTree.{w}}
   invFun := fun
     | ⟨⟨true⟩, tr⟩ => ⟨⟨true⟩, tr⟩
     | ⟨⟨false⟩, tr⟩ => ⟨⟨false⟩, e.symm tr⟩
-  left_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · change (⟨⟨false⟩, e.symm (e tr)⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-          | ⟨true⟩ => t₁
-          | ⟨false⟩ => t₂)) = ⟨⟨false⟩, tr⟩
-      rw [Equiv.symm_apply_apply]
-    · rfl
-  right_inv := by
-    rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · change (⟨⟨false⟩, e (e.symm tr)⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-          | ⟨true⟩ => t₁
-          | ⟨false⟩ => t₂')) = ⟨⟨false⟩, tr⟩
-      rw [Equiv.apply_symm_apply]
-    · rfl
+  left_inv := fun
+    | ⟨⟨true⟩, _⟩ => rfl
+    | ⟨⟨false⟩, tr⟩ => congrArg (Sigma.mk _) (e.symm_apply_apply tr)
+  right_inv := fun
+    | ⟨⟨true⟩, _⟩ => rfl
+    | ⟨⟨false⟩, tr⟩ => congrArg (Sigma.mk _) (e.apply_symm_apply tr)
 
 theorem rightBranchPathEquiv_apply_true (t₁ : TypeTree.{w}) {t₂ t₂' : TypeTree.{w}}
     (e : TypeTree.Path t₂ ≃ TypeTree.Path t₂') (tr : TypeTree.Path t₁) :
@@ -428,9 +383,8 @@ theorem samplePath_interleave_congr_scheduler (R : MonadRelFamily m)
     (samp₁ : TypeTree.Sampler m spec₁) (samp₂ : TypeTree.Sampler m spec₂) :
     R.rel
       (TypeTree.samplePath _ (TypeTree.Sampler.interleave σ' samp₁ samp₂))
-      (TypeTree.samplePath _ (TypeTree.Sampler.interleave σ samp₁ samp₂)) := by
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath]
-  exact R.bind_congr _ h
+      (TypeTree.samplePath _ (TypeTree.Sampler.interleave σ samp₁ samp₂)) :=
+  R.bind_congr _ h
 
 variable [LawfulMonad m]
 
@@ -443,11 +397,8 @@ theorem samplePath_interleave_flip {spec₁ spec₂ : TypeTree.{w}}
         TypeTree.samplePath _ (TypeTree.Sampler.interleave σ samp₁ samp₂) =
       TypeTree.samplePath _
         (TypeTree.Sampler.interleave (schedulerFlip <$> σ) samp₂ samp₁) := by
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind,
-    bind_map_left]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb <;> simp only [map_pure] <;> rfl
+  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind, bind_map_left, map_pure]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => rfl
 
 variable {t₁ t₂ tk : TypeTree.{w}}
   (samp₁ : TypeTree.Sampler m t₁) (samp₂ : TypeTree.Sampler m t₂) (sampk : TypeTree.Sampler m tk)
@@ -506,16 +457,12 @@ theorem samplePath_nestedLeft_factorLeft (σOut σIn : m (ULift.{w, 0} Bool)) :
             (TypeTree.Sampler.interleave σIn samp₁ samp₂) sampk) =
       nestedDrawLeft σOut σIn >>= factorLeftContinuation samp₁ samp₂ sampk := by
   rw [nestedDrawLeft_bind]
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [map_pure]
-    rfl
-  · simp only [TypeTree.samplePath, bind_assoc, map_pure, pure_bind]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> rfl
+  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind, map_pure]
+  refine bind_congr fun
+    | ⟨true⟩ => ?_
+    | ⟨false⟩ => rfl
+  simp only [TypeTree.samplePath, bind_assoc, pure_bind]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => rfl
 
 /-- The left-factored nesting's sample is the left-factored draw bound against
 the leaf samplers. -/
@@ -525,15 +472,11 @@ theorem samplePath_factorLeft (τOut τIn : m (ULift.{w, 0} Bool)) :
           (TypeTree.Sampler.interleave τIn sampk samp₂)) =
       nestedDrawFactorLeft τOut τIn >>= factorLeftContinuation samp₁ samp₂ sampk := by
   rw [nestedDrawFactorLeft_bind]
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [TypeTree.samplePath, bind_assoc, pure_bind]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> rfl
-  · rfl
+  refine bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => ?_
+  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, bind_assoc, pure_bind]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => rfl
 
 /-- The source nesting's sample, re-encoded onto the right-factored shape, is
 the source draw bound against the leaf samplers. -/
@@ -544,16 +487,12 @@ theorem samplePath_nestedLeft_factorRight (σOut σIn : m (ULift.{w, 0} Bool)) :
             (TypeTree.Sampler.interleave σIn samp₁ samp₂) sampk) =
       nestedDrawLeft σOut σIn >>= factorRightContinuation samp₁ samp₂ sampk := by
   rw [nestedDrawLeft_bind]
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [map_pure]
-    rfl
-  · simp only [TypeTree.samplePath, bind_assoc, map_pure, pure_bind]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> rfl
+  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind, map_pure]
+  refine bind_congr fun
+    | ⟨true⟩ => ?_
+    | ⟨false⟩ => rfl
+  simp only [TypeTree.samplePath, bind_assoc, pure_bind]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => rfl
 
 /-- The right-factored nesting's sample is the right-factored draw bound
 against the leaf samplers. -/
@@ -563,15 +502,11 @@ theorem samplePath_factorRight (τOut τIn : m (ULift.{w, 0} Bool)) :
           (TypeTree.Sampler.interleave τIn sampk samp₁)) =
       nestedDrawFactorRight τOut τIn >>= factorRightContinuation samp₁ samp₂ sampk := by
   rw [nestedDrawFactorRight_bind]
-  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath]
-  refine bind_congr fun b => ?_
-  obtain ⟨bb⟩ := b
-  cases bb
-  · simp only [TypeTree.samplePath, bind_assoc, pure_bind]
-    refine bind_congr fun b' => ?_
-    obtain ⟨bb'⟩ := b'
-    cases bb' <;> rfl
-  · rfl
+  refine bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => ?_
+  simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, bind_assoc, pure_bind]
+  exact bind_congr fun | ⟨true⟩ | ⟨false⟩ => rfl
 
 /-- Source and left-factored nested samples are related whenever their draws
 are. -/
@@ -656,27 +591,19 @@ theorem interleave_factorLeft_samplerEquiv
     OpenProcessSamplerEquiv R
       ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
       (p₁.interleave (p₃.interleave p₂ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut) := by
-  refine ⟨fun (⟨⟨s₁, s₂⟩, s₃⟩ : (p₁.Proc × p₂.Proc) × p₃.Proc)
-      (⟨s₁', s₃', s₂'⟩ : p₁.Proc × p₃.Proc × p₂.Proc) => s₁ = s₁' ∧ s₂ = s₂' ∧ s₃ = s₃',
-    ⟨?_⟩,
-    fun ⟨⟨s₁, s₂⟩, s₃⟩ => ⟨⟨s₁, s₃, s₂⟩, rfl, rfl, rfl⟩,
-    fun ⟨s₁, s₃, s₂⟩ => ⟨⟨⟨s₁, s₂⟩, s₃⟩, rfl, rfl, rfl⟩⟩
-  rintro ⟨⟨s₁, s₂⟩, s₃⟩ ⟨s₁', s₃', s₂'⟩ ⟨h1, h2, h3⟩
-  subst h1
-  subst h2
-  subst h3
+  refine ⟨fun (⟨⟨s₁, s₂⟩, s₃⟩ : (p₁.Proc × p₂.Proc) × p₃.Proc) s => (s₁, s₃, s₂) = s,
+    ⟨?_⟩, fun _ => ⟨_, rfl⟩, fun ⟨s₁, s₃, s₂⟩ => ⟨⟨⟨s₁, s₂⟩, s₃⟩, rfl⟩⟩
+  rintro ⟨⟨s₁, s₂⟩, s₃⟩ _ rfl
   refine ⟨parLeftPathEquiv (p₁.step s₁).tree (p₂.step s₂).tree (p₃.step s₃).tree,
     ?_, ?_, ?_, ?_⟩
   · -- silence: the regrouping only moves internal nodes
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
+    rintro ⟨⟨_ | _⟩, rest⟩
     · rw [parLeftPathEquiv_apply_context, isSilentStep_interleave_right_iff_decoration,
         isSilentStep_interleave_right_iff_decoration, isSilentDecoration_map_interleave_left,
         hcOut.isActivated, hdOut.isActivated, hdIn.isActivated,
         OpenNodeContext.decoration_map_map, ← h₃]
       simp
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b'
+    · obtain ⟨⟨_ | _⟩, _⟩ := rest
       · rw [parLeftPathEquiv_apply_second, isSilentStep_interleave_left_iff_decoration,
           isSilentDecoration_map_interleave_right, isSilentStep_interleave_right_iff_decoration,
           isSilentDecoration_map_interleave_right, hcOut.isActivated, hcIn.isActivated,
@@ -688,13 +615,11 @@ theorem interleave_factorLeft_samplerEquiv
           OpenNodeContext.decoration_map_map, h₁]
         simp
   · -- boundary traces: internal nodes emit nothing
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
+    rintro ⟨⟨_ | _⟩, rest⟩
     · rw [parLeftPathEquiv_apply_context, boundaryTrace_interleave_right,
         boundaryTrace_interleave_right, boundaryTrace_map_interleave_left, hcOut.emit, hdOut.emit,
         hdIn.emit, one_mul, one_mul, one_mul, OpenNodeContext.decoration_map_map, ← h₃]
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b'
+    · obtain ⟨⟨_ | _⟩, _⟩ := rest
       · rw [parLeftPathEquiv_apply_second, boundaryTrace_interleave_left,
           boundaryTrace_map_interleave_right, boundaryTrace_interleave_right,
           boundaryTrace_map_interleave_right, hcOut.emit, hcIn.emit, hdOut.emit, hdIn.emit,
@@ -704,11 +629,7 @@ theorem interleave_factorLeft_samplerEquiv
           boundaryTrace_map_interleave_left, boundaryTrace_interleave_left, hcOut.emit, hcIn.emit,
           hdOut.emit, one_mul, one_mul, one_mul, OpenNodeContext.decoration_map_map, h₁]
   · -- successors are componentwise equal after the regrouping
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
-    · exact ⟨rfl, rfl, rfl⟩
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b' <;> exact ⟨rfl, rfl, rfl⟩
+    exact fun | ⟨⟨true⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨true⟩, ⟨⟨false⟩, _⟩⟩ | ⟨⟨false⟩, _⟩ => rfl
   · -- sampled paths are related by the draw transport fact
     exact samplePath_factorLeft_rel (p₁.stepSampler s₁) (p₂.stepSampler s₂) (p₃.stepSampler s₃)
       R hσ
@@ -749,27 +670,19 @@ theorem interleave_factorRight_samplerEquiv
     OpenProcessSamplerEquiv R
       ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
       (p₂.interleave (p₃.interleave p₁ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut) := by
-  refine ⟨fun (⟨⟨s₁, s₂⟩, s₃⟩ : (p₁.Proc × p₂.Proc) × p₃.Proc)
-      (⟨s₂', s₃', s₁'⟩ : p₂.Proc × p₃.Proc × p₁.Proc) => s₁ = s₁' ∧ s₂ = s₂' ∧ s₃ = s₃',
-    ⟨?_⟩,
-    fun ⟨⟨s₁, s₂⟩, s₃⟩ => ⟨⟨s₂, s₃, s₁⟩, rfl, rfl, rfl⟩,
-    fun ⟨s₂, s₃, s₁⟩ => ⟨⟨⟨s₁, s₂⟩, s₃⟩, rfl, rfl, rfl⟩⟩
-  rintro ⟨⟨s₁, s₂⟩, s₃⟩ ⟨s₂', s₃', s₁'⟩ ⟨h1, h2, h3⟩
-  subst h1
-  subst h2
-  subst h3
+  refine ⟨fun (⟨⟨s₁, s₂⟩, s₃⟩ : (p₁.Proc × p₂.Proc) × p₃.Proc) s => (s₂, s₃, s₁) = s,
+    ⟨?_⟩, fun _ => ⟨_, rfl⟩, fun ⟨s₂, s₃, s₁⟩ => ⟨⟨⟨s₁, s₂⟩, s₃⟩, rfl⟩⟩
+  rintro ⟨⟨s₁, s₂⟩, s₃⟩ _ rfl
   refine ⟨parRightPathEquiv (p₁.step s₁).tree (p₂.step s₂).tree (p₃.step s₃).tree,
     ?_, ?_, ?_, ?_⟩
   · -- silence: the regrouping only moves internal nodes
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
+    rintro ⟨⟨_ | _⟩, rest⟩
     · rw [parRightPathEquiv_apply_context, isSilentStep_interleave_right_iff_decoration,
         isSilentStep_interleave_right_iff_decoration, isSilentDecoration_map_interleave_left,
         hcOut.isActivated, hdOut.isActivated, hdIn.isActivated,
         OpenNodeContext.decoration_map_map, ← h₃]
       simp
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b'
+    · obtain ⟨⟨_ | _⟩, _⟩ := rest
       · rw [parRightPathEquiv_apply_second, isSilentStep_interleave_left_iff_decoration,
           isSilentDecoration_map_interleave_right, isSilentStep_interleave_left_iff_decoration,
           hcOut.isActivated, hcIn.isActivated, hdOut.isActivated,
@@ -781,13 +694,11 @@ theorem interleave_factorRight_samplerEquiv
           hdOut.isActivated, hdIn.isActivated, OpenNodeContext.decoration_map_map,
           OpenNodeContext.decoration_map_map, h₁]
   · -- boundary traces: internal nodes emit nothing
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
+    rintro ⟨⟨_ | _⟩, rest⟩
     · rw [parRightPathEquiv_apply_context, boundaryTrace_interleave_right,
         boundaryTrace_interleave_right, boundaryTrace_map_interleave_left, hcOut.emit, hdOut.emit,
         hdIn.emit, one_mul, one_mul, one_mul, OpenNodeContext.decoration_map_map, ← h₃]
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b'
+    · obtain ⟨⟨_ | _⟩, _⟩ := rest
       · rw [parRightPathEquiv_apply_second, boundaryTrace_interleave_left,
           boundaryTrace_map_interleave_right, boundaryTrace_interleave_left, hcOut.emit, hcIn.emit,
           hdOut.emit, one_mul, one_mul, one_mul, OpenNodeContext.decoration_map_map, h₂]
@@ -797,11 +708,7 @@ theorem interleave_factorRight_samplerEquiv
           one_mul, one_mul, one_mul, one_mul, OpenNodeContext.decoration_map_map,
           OpenNodeContext.decoration_map_map, h₁]
   · -- successors are componentwise equal after the regrouping
-    rintro ⟨⟨b⟩, rest⟩
-    cases b
-    · exact ⟨rfl, rfl, rfl⟩
-    · obtain ⟨⟨b'⟩, rest'⟩ := rest
-      cases b' <;> exact ⟨rfl, rfl, rfl⟩
+    exact fun | ⟨⟨true⟩, ⟨⟨true⟩, _⟩⟩ | ⟨⟨true⟩, ⟨⟨false⟩, _⟩⟩ | ⟨⟨false⟩, _⟩ => rfl
   · -- sampled paths are related by the draw transport fact
     exact samplePath_factorRight_rel (p₁.stepSampler s₁) (p₂.stepSampler s₂) (p₃.stepSampler s₃)
       R hσ
@@ -819,37 +726,23 @@ theorem interleave_comm_samplerEquiv
     (hc : IsInternalNode c) (hd : IsInternalNode d)
     (hστ : R.rel (schedulerFlip <$> σ) τ) :
     OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (p₂.interleave p₁ f₂ f₁ d τ) := by
-  refine ⟨fun (⟨s₁, s₂⟩ : p₁.Proc × p₂.Proc) (⟨s₂', s₁'⟩ : p₂.Proc × p₁.Proc) =>
-      s₁ = s₁' ∧ s₂ = s₂',
-    ⟨?_⟩,
-    fun ⟨s₁, s₂⟩ => ⟨⟨s₂, s₁⟩, rfl, rfl⟩,
-    fun ⟨s₂, s₁⟩ => ⟨⟨s₁, s₂⟩, rfl, rfl⟩⟩
-  rintro ⟨s₁, s₂⟩ ⟨s₂', s₁'⟩ ⟨h1, h2⟩
-  subst h1
-  subst h2
+  refine ⟨fun (⟨s₁, s₂⟩ : p₁.Proc × p₂.Proc) s => (s₂, s₁) = s, ⟨?_⟩, fun _ => ⟨_, rfl⟩,
+    fun ⟨s₂, s₁⟩ => ⟨⟨s₁, s₂⟩, rfl⟩⟩
+  rintro ⟨s₁, s₂⟩ _ rfl
   refine ⟨flipInterleavePathEquiv (p₁.step s₁).tree (p₂.step s₂).tree, ?_, ?_, ?_, ?_⟩
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b
+  · rintro ⟨⟨_ | _⟩, tr⟩
     · rw [flipInterleavePathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
         isSilentStep_interleave_left_iff_decoration, hc.isActivated, hd.isActivated]
     · rw [flipInterleavePathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
         isSilentStep_interleave_right_iff_decoration, hc.isActivated, hd.isActivated]
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b
+  · rintro ⟨⟨_ | _⟩, tr⟩
     · rw [flipInterleavePathEquiv_apply_false, boundaryTrace_interleave_right,
         boundaryTrace_interleave_left, hc.emit, hd.emit]
     · rw [flipInterleavePathEquiv_apply_true, boundaryTrace_interleave_left,
         boundaryTrace_interleave_right, hc.emit, hd.emit]
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b <;> exact ⟨rfl, rfl⟩
-  · change R.rel
-      ((fun tr => flipInterleavePathEquiv (p₁.step s₁).tree (p₂.step s₂).tree tr) <$>
-        TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)))
-      (TypeTree.samplePath _
-        (TypeTree.Sampler.interleave τ (p₂.stepSampler s₂) (p₁.stepSampler s₁)))
-    rw [samplePath_interleave_flip]
-    exact samplePath_interleave_congr_scheduler R hστ _ _
+  · exact fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl
+  · have hflip := samplePath_interleave_flip σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)
+    exact hflip ▸ samplePath_interleave_congr_scheduler R hστ _ _
 
 /-- **Re-homing.** The same interleaving under another internal scheduler node
 and a related scheduler draw is sampler equivalent. -/
@@ -861,38 +754,10 @@ theorem interleave_rehome_samplerEquiv
     {c : OpenNodeContext.{u, w} Party Δ (ULift.{w, 0} Bool)} (σ : m (ULift.{w, 0} Bool))
     {d : OpenNodeContext.{u, w} Party Δ (ULift.{w, 0} Bool)} (τ : m (ULift.{w, 0} Bool))
     (hc : IsInternalNode c) (hd : IsInternalNode d) (hστ : R.rel σ τ) :
-    OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave p₂ f₁ f₂ d τ) := by
-  refine ⟨fun s s' => s = s', ⟨?_⟩, fun s => ⟨s, rfl⟩, fun s => ⟨s, rfl⟩⟩
-  rintro ⟨s₁, s₂⟩ _ rfl
-  refine ⟨Equiv.refl _, ?_, ?_, ?_, ?_⟩
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rw [Equiv.refl_apply, isSilentStep_interleave_right_iff_decoration,
-        isSilentStep_interleave_right_iff_decoration, hc.isActivated, hd.isActivated]
-    · rw [Equiv.refl_apply, isSilentStep_interleave_left_iff_decoration,
-        isSilentStep_interleave_left_iff_decoration, hc.isActivated, hd.isActivated]
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b
-    · rw [Equiv.refl_apply, boundaryTrace_interleave_right, boundaryTrace_interleave_right,
-        hc.emit, hd.emit]
-    · rw [Equiv.refl_apply, boundaryTrace_interleave_left, boundaryTrace_interleave_left,
-        hc.emit, hd.emit]
-  · rintro ⟨⟨b⟩, tr⟩
-    cases b <;> rfl
-  · change R.rel
-      ((fun tr => (Equiv.refl _) tr) <$>
-        TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)))
-      (TypeTree.samplePath _
-        (TypeTree.Sampler.interleave τ (p₁.stepSampler s₁) (p₂.stepSampler s₂)))
-    have heq : (fun tr => (Equiv.refl _) tr) <$>
-        TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)) =
-        TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)) := by
-      simp only [Equiv.refl_apply, id_map']
-    rw [heq]
-    exact samplePath_interleave_congr_scheduler R hστ _ _
+    OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave p₂ f₁ f₂ d τ) :=
+  -- commute twice, through the flipped draw
+  (interleave_comm_samplerEquiv R p₁ p₂ σ (schedulerFlip <$> σ) hc hd (R.refl _)).trans
+    (interleave_comm_samplerEquiv R p₂ p₁ _ τ hd hd (by simpa [schedulerFlip] using hστ))
 
 end Shapes
 
@@ -923,75 +788,40 @@ theorem OpenProcess.interleave_congr_left_samplerEquiv
     OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (q₁.interleave p₂ f₁ f₂ c σ) := by
   obtain ⟨rel, hbisim, htot₁, htot₂⟩ := h
   refine ⟨fun (⟨s₁, s₂⟩ : p₁.Proc × p₂.Proc) (⟨s₁', s₂'⟩ : q₁.Proc × p₂.Proc) =>
-      rel s₁ s₁' ∧ s₂ = s₂', ⟨?_⟩, ?_, ?_⟩
-  · rintro ⟨s₁, s₂⟩ ⟨s₁', s₂'⟩ ⟨hrel, h2⟩
-    subst h2
-    obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₁ s₁' hrel
-    refine ⟨leftBranchPathEquiv e (p₂.step s₂).tree, ?_, ?_, ?_, ?_⟩
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · rw [leftBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
-          isSilentStep_interleave_right_iff_decoration]
-      · rw [leftBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
-          isSilentStep_interleave_left_iff_decoration, isSilentDecoration_iff_map f₁ hf₁,
-          isSilentDecoration_iff_map f₁ hf₁]
-        have hs := hsil tr
-        unfold IsSilentStep at hs
-        exact and_congr Iff.rfl hs
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · rw [leftBranchPathEquiv_apply_false, boundaryTrace_interleave_right,
-          boundaryTrace_interleave_right]
-      · rw [leftBranchPathEquiv_apply_true, boundaryTrace_interleave_left,
-          boundaryTrace_interleave_left, boundaryTrace_map_of_emitsAlong hg,
-          boundaryTrace_map_of_emitsAlong hg, htr tr]
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · exact ⟨hrel, rfl⟩
-      · exact ⟨hnext tr, rfl⟩
-    · change R.rel
-        ((fun tr => leftBranchPathEquiv e (p₂.step s₂).tree tr) <$>
-          TypeTree.samplePath _
-            (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)))
-        (TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (q₁.stepSampler s₁') (p₂.stepSampler s₂)))
-      simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind]
-      refine R.bind_congr_right σ fun b => ?_
-      obtain ⟨bb⟩ := b
-      cases bb
-      · simp only [map_pure]
-        change R.rel
-          (TypeTree.samplePath _ (p₂.stepSampler s₂) >>= fun tr =>
-            pure (⟨⟨false⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (q₁.step s₁').tree
-              | ⟨false⟩ => (p₂.step s₂).tree)))
-          (TypeTree.samplePath _ (p₂.stepSampler s₂) >>= fun tr =>
-            pure (⟨⟨false⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (q₁.step s₁').tree
-              | ⟨false⟩ => (p₂.step s₂).tree)))
+      rel s₁ s₁' ∧ s₂ = s₂', ⟨?_⟩,
+    fun ⟨s₁, s₂⟩ => let ⟨s₁', hs⟩ := htot₁ s₁; ⟨⟨s₁', s₂⟩, hs, rfl⟩,
+    fun ⟨s₁', s₂⟩ => let ⟨s₁, hs⟩ := htot₂ s₁'; ⟨⟨s₁, s₂⟩, hs, rfl⟩⟩
+  rintro ⟨s₁, s₂⟩ ⟨s₁', _⟩ ⟨hrel, rfl⟩
+  obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₁ s₁' hrel
+  refine ⟨leftBranchPathEquiv e (p₂.step s₂).tree, ?_, ?_, ?_, ?_⟩
+  · rintro ⟨⟨_ | _⟩, tr⟩
+    · rw [leftBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
+        isSilentStep_interleave_right_iff_decoration]
+    · rw [leftBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
+        isSilentStep_interleave_left_iff_decoration, isSilentDecoration_iff_map f₁ hf₁,
+        isSilentDecoration_iff_map f₁ hf₁]
+      exact and_congr_right' (hsil tr)
+  · rintro ⟨⟨_ | _⟩, tr⟩
+    · rw [leftBranchPathEquiv_apply_false, boundaryTrace_interleave_right,
+        boundaryTrace_interleave_right]
+    · rw [leftBranchPathEquiv_apply_true, boundaryTrace_interleave_left,
+        boundaryTrace_interleave_left, boundaryTrace_map_of_emitsAlong hg,
+        boundaryTrace_map_of_emitsAlong hg, htr tr]
+  · exact fun
+      | ⟨⟨true⟩, tr⟩ => ⟨hnext tr, rfl⟩
+      | ⟨⟨false⟩, _⟩ => ⟨hrel, rfl⟩
+  · change R.rel (_ <$> (σ >>= _)) (σ >>= _)
+    rw [map_bind]
+    refine R.bind_congr_right σ fun
+      | ⟨true⟩ => ?_
+      | ⟨false⟩ => by
+        simp only [map_bind, map_pure]
         exact R.refl _
-      · simp only [map_pure]
-        change R.rel
-          (TypeTree.samplePath _ (p₁.stepSampler s₁) >>= fun tr =>
-            pure (⟨⟨true⟩, e tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (q₁.step s₁').tree
-              | ⟨false⟩ => (p₂.step s₂).tree)))
-          (TypeTree.samplePath _ (q₁.stepSampler s₁') >>= fun tr =>
-            pure (⟨⟨true⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (q₁.step s₁').tree
-              | ⟨false⟩ => (p₂.step s₂).tree)))
-        have h' := R.bind_congr (fun tr => pure (⟨⟨true⟩, tr⟩ :
-          TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (q₁.step s₁').tree
-              | ⟨false⟩ => (p₂.step s₂).tree))) hsam
-        rw [bind_map_left] at h'
-        exact h'
-  · rintro ⟨s₁, s₂⟩
-    obtain ⟨s₁', hs⟩ := htot₁ s₁
-    exact ⟨⟨s₁', s₂⟩, hs, rfl⟩
-  · rintro ⟨s₁', s₂⟩
-    obtain ⟨s₁, hs⟩ := htot₂ s₁'
-    exact ⟨⟨s₁, s₂⟩, hs, rfl⟩
+    have h' := R.bind_congr (fun tr => pure
+      (⟨⟨true⟩, tr⟩ : ((q₁.interleave p₂ f₁ f₂ c σ).step (s₁', s₂)).tree.Path)) hsam
+    rw [bind_map_left] at h'
+    simp only [map_bind, map_pure]
+    exact h'
 
 /-- Sampler equivalence is preserved by interleaving on the right, when the
 right injection preserves activation and relabels traces. -/
@@ -1003,75 +833,40 @@ theorem OpenProcess.interleave_congr_right_samplerEquiv
     OpenProcessSamplerEquiv R (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave q₂ f₁ f₂ c σ) := by
   obtain ⟨rel, hbisim, htot₁, htot₂⟩ := h
   refine ⟨fun (⟨s₁, s₂⟩ : p₁.Proc × p₂.Proc) (⟨s₁', s₂'⟩ : p₁.Proc × q₂.Proc) =>
-      s₁ = s₁' ∧ rel s₂ s₂', ⟨?_⟩, ?_, ?_⟩
-  · rintro ⟨s₁, s₂⟩ ⟨s₁', s₂'⟩ ⟨h1, hrel⟩
-    subst h1
-    obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₂ s₂' hrel
-    refine ⟨rightBranchPathEquiv (p₁.step s₁).tree e, ?_, ?_, ?_, ?_⟩
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · rw [rightBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
-          isSilentStep_interleave_right_iff_decoration, isSilentDecoration_iff_map f₂ hf₂,
-          isSilentDecoration_iff_map f₂ hf₂]
-        have hs := hsil tr
-        unfold IsSilentStep at hs
-        exact and_congr Iff.rfl hs
-      · rw [rightBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
-          isSilentStep_interleave_left_iff_decoration]
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · rw [rightBranchPathEquiv_apply_false, boundaryTrace_interleave_right,
-          boundaryTrace_interleave_right, boundaryTrace_map_of_emitsAlong hg,
-          boundaryTrace_map_of_emitsAlong hg, htr tr]
-      · rw [rightBranchPathEquiv_apply_true, boundaryTrace_interleave_left,
-          boundaryTrace_interleave_left]
-    · rintro ⟨⟨b⟩, tr⟩
-      cases b
-      · exact ⟨rfl, hnext tr⟩
-      · exact ⟨rfl, hrel⟩
-    · change R.rel
-        ((fun tr => rightBranchPathEquiv (p₁.step s₁).tree e tr) <$>
-          TypeTree.samplePath _
-            (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (p₂.stepSampler s₂)))
-        (TypeTree.samplePath _
-          (TypeTree.Sampler.interleave σ (p₁.stepSampler s₁) (q₂.stepSampler s₂')))
-      simp only [TypeTree.Sampler.interleave, TypeTree.samplePath, map_bind]
-      refine R.bind_congr_right σ fun b => ?_
-      obtain ⟨bb⟩ := b
-      cases bb
-      · simp only [map_pure]
-        change R.rel
-          (TypeTree.samplePath _ (p₂.stepSampler s₂) >>= fun tr =>
-            pure (⟨⟨false⟩, e tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (p₁.step s₁).tree
-              | ⟨false⟩ => (q₂.step s₂').tree)))
-          (TypeTree.samplePath _ (q₂.stepSampler s₂') >>= fun tr =>
-            pure (⟨⟨false⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (p₁.step s₁).tree
-              | ⟨false⟩ => (q₂.step s₂').tree)))
-        have h' := R.bind_congr (fun tr => pure (⟨⟨false⟩, tr⟩ :
-          TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (p₁.step s₁).tree
-              | ⟨false⟩ => (q₂.step s₂').tree))) hsam
-        rw [bind_map_left] at h'
-        exact h'
-      · simp only [map_pure]
-        change R.rel
-          (TypeTree.samplePath _ (p₁.stepSampler s₁) >>= fun tr =>
-            pure (⟨⟨true⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (p₁.step s₁).tree
-              | ⟨false⟩ => (q₂.step s₂').tree)))
-          (TypeTree.samplePath _ (p₁.stepSampler s₁) >>= fun tr =>
-            pure (⟨⟨true⟩, tr⟩ : TypeTree.Path (TypeTree.node (ULift.{w, 0} Bool) fun
-              | ⟨true⟩ => (p₁.step s₁).tree
-              | ⟨false⟩ => (q₂.step s₂').tree)))
+      s₁ = s₁' ∧ rel s₂ s₂', ⟨?_⟩,
+    fun ⟨s₁, s₂⟩ => let ⟨s₂', hs⟩ := htot₁ s₂; ⟨⟨s₁, s₂'⟩, rfl, hs⟩,
+    fun ⟨s₁, s₂'⟩ => let ⟨s₂, hs⟩ := htot₂ s₂'; ⟨⟨s₁, s₂⟩, rfl, hs⟩⟩
+  rintro ⟨s₁, s₂⟩ ⟨_, s₂'⟩ ⟨rfl, hrel⟩
+  obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₂ s₂' hrel
+  refine ⟨rightBranchPathEquiv (p₁.step s₁).tree e, ?_, ?_, ?_, ?_⟩
+  · rintro ⟨⟨_ | _⟩, tr⟩
+    · rw [rightBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
+        isSilentStep_interleave_right_iff_decoration, isSilentDecoration_iff_map f₂ hf₂,
+        isSilentDecoration_iff_map f₂ hf₂]
+      exact and_congr_right' (hsil tr)
+    · rw [rightBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
+        isSilentStep_interleave_left_iff_decoration]
+  · rintro ⟨⟨_ | _⟩, tr⟩
+    · rw [rightBranchPathEquiv_apply_false, boundaryTrace_interleave_right,
+        boundaryTrace_interleave_right, boundaryTrace_map_of_emitsAlong hg,
+        boundaryTrace_map_of_emitsAlong hg, htr tr]
+    · rw [rightBranchPathEquiv_apply_true, boundaryTrace_interleave_left,
+        boundaryTrace_interleave_left]
+  · exact fun
+      | ⟨⟨true⟩, _⟩ => ⟨rfl, hrel⟩
+      | ⟨⟨false⟩, tr⟩ => ⟨rfl, hnext tr⟩
+  · change R.rel (_ <$> (σ >>= _)) (σ >>= _)
+    rw [map_bind]
+    refine R.bind_congr_right σ fun
+      | ⟨true⟩ => by
+        simp only [map_bind, map_pure]
         exact R.refl _
-  · rintro ⟨s₁, s₂⟩
-    obtain ⟨s₂', hs⟩ := htot₁ s₂
-    exact ⟨⟨s₁, s₂'⟩, rfl, hs⟩
-  · rintro ⟨s₁, s₂'⟩
-    obtain ⟨s₂, hs⟩ := htot₂ s₂'
-    exact ⟨⟨s₁, s₂⟩, rfl, hs⟩
+      | ⟨false⟩ => ?_
+    have h' := R.bind_congr (fun tr => pure
+      (⟨⟨false⟩, tr⟩ : ((p₁.interleave q₂ f₁ f₂ c σ).step (s₁, s₂')).tree.Path)) hsam
+    rw [bind_map_left] at h'
+    simp only [map_bind, map_pure]
+    exact h'
 
 omit [LawfulMonad m] [R.IsBindCongr] in
 /-- Sampler equivalence is preserved by re-decoration along an
@@ -1084,15 +879,12 @@ theorem OpenProcess.mapHom_congr_samplerEquiv
     {p q : OpenProcess.{u, v, w, w'} m Party Δ₁} (hpq : OpenProcessSamplerEquiv R p q) :
     OpenProcessSamplerEquiv R (p.mapHom h) (q.mapHom h) := by
   obtain ⟨rel, hbisim, htot₁, htot₂⟩ := hpq
-  refine ⟨rel, ⟨?_⟩, htot₁, htot₂⟩
-  intro s₁ s₂ hrel
+  refine ⟨rel, ⟨fun s₁ s₂ hrel => ?_⟩, htot₁, htot₂⟩
   obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₁ s₂ hrel
-  refine ⟨e, ?_, ?_, hnext, hsam⟩
-  · intro tr
-    exact (isSilentStep_mapHom_iff hh p s₁ tr).trans
+  refine ⟨e, fun tr => ?_, fun tr => ?_, hnext, hsam⟩
+  · exact (isSilentStep_mapHom_iff hh p s₁ tr).trans
       ((hsil tr).trans (isSilentStep_mapHom_iff hh q s₂ (e tr)).symm)
-  · intro tr
-    exact (boundaryTrace_map_of_emitsAlong hg (p.step s₁).semantics tr).trans
+  · exact (boundaryTrace_map_of_emitsAlong hg (p.step s₁).semantics tr).trans
       ((congrArg (PFunctor.TraceList.mapPartial g) (htr tr)).trans
         (boundaryTrace_map_of_emitsAlong hg (q.step s₂).semantics (e tr)).symm)
 

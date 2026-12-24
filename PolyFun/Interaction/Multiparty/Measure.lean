@@ -57,11 +57,8 @@ theorem Refines.exists_comp_runKernel {α S : Type*}
         (d ∘ₖ Kernel.deterministic f Measurable.of_discrete) ∘ₖ
           (Kernel.deterministic fine.2 hf ∘ₖ FreeM.runKernel impl program) := by
   obtain ⟨f, hfactor⟩ := h
-  refine ⟨f, ?_⟩
-  intro Action _ d P _ _ _ impl program
-  apply FreeM.comp_runKernel_of_factor
+  refine ⟨f, fun d _ _ _ _ impl program => FreeM.comp_runKernel_of_factor _ ?_ d impl program⟩
   rw [Kernel.deterministic_comp_deterministic]
-  congr 1
-  exact funext hfactor
+  exact Kernel.deterministic_congr (funext hfactor)
 
 end Interaction.Multiparty.Observation

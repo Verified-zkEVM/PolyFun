@@ -92,8 +92,8 @@ def succEquiv (n : Nat) :
     Chain (Nat.succ n) ≃ TypeTree.stepPoly.Obj (Chain n) where
   toFun c := ⟨c.1, c.2⟩
   invFun c := ⟨c.1, c.2⟩
-  left_inv c := by cases c; rfl
-  right_inv c := by cases c; rfl
+  left_inv _ := rfl
+  right_inv _ := rfl
 
 /-- Flatten a finite approximant into a concrete `TypeTree` by iterating the
 multiplication of `TypeTree.substMonoid`. This multiplication is definitionally
@@ -149,10 +149,7 @@ def ofStateMachine {σ : Type u} (step : σ → TypeTree)
 theorem toTypeTree_replicate (spec : TypeTree) :
     (n : Nat) → toTypeTree n (Chain.replicate spec n) = spec.replicate n
   | 0 => rfl
-  | n + 1 => by
-      simp only [Chain.replicate, toTypeTree, TypeTree.substMonoid_mul_toFunA,
-        PFunctor.FreeM.replicate]
-      congr 1; funext _; exact toTypeTree_replicate spec n
+  | n + 1 => congrArg spec.append (funext fun _ => toTypeTree_replicate spec n)
 
 /-- Flattening the finite unfold of a stage-indexed coalgebra agrees with
 `TypeTree.stateChain`. -/
@@ -163,12 +160,9 @@ theorem toTypeTree_ofStateChain (Stage : Nat → Type u)
     toTypeTree n (Chain.ofStateChain Stage step next n i s) =
       PFunctor.FreeM.stateChain PUnit.unit Stage step next n i s
   | 0, _, _ => rfl
-  | n + 1, i, s => by
-      simp only [Chain.ofStateChain, toTypeTree, TypeTree.substMonoid_mul_toFunA,
-        PFunctor.FreeM.stateChain]
-      congr 1
-      funext tr
-      exact toTypeTree_ofStateChain Stage step next n (i + 1) (next i s tr)
+  | n + 1, i, s =>
+      congrArg (step i s).append
+        (funext fun tr => toTypeTree_ofStateChain Stage step next n (i + 1) (next i s tr))
 
 /-- For a homogeneous coalgebra, the clock carried by `ofStateChain` is
 observationally irrelevant already at the unflattened `Chain` level. -/
@@ -178,11 +172,9 @@ theorem ofStateChain_const_index {σ : Type u} (step : σ → TypeTree)
     Chain.ofStateChain (fun _ => σ) (fun _ => step) (fun _ => next) n i s =
       Chain.ofStateChain (fun _ => σ) (fun _ => step) (fun _ => next) n j s
   | 0, _, _, _ => rfl
-  | n + 1, i, j, s => by
-      simp only [Chain.ofStateChain]
-      congr 1
-      funext tr
-      exact ofStateChain_const_index step next n (i + 1) (j + 1) (next s tr)
+  | n + 1, i, j, s =>
+      congrArg (Sigma.mk (step s))
+        (funext fun tr => ofStateChain_const_index step next n (i + 1) (j + 1) (next s tr))
 
 /-- Converting a state-machine chain recovers `TypeTree.stateChain` with
 constant stage family and round index erased. -/
@@ -192,9 +184,7 @@ theorem toTypeTree_ofStateMachine {σ : Type u} (step : σ → TypeTree)
     toTypeTree n (Chain.ofStateMachine step next n s) =
       PFunctor.FreeM.stateChain PUnit.unit (fun _ => σ) (fun _ => step) (fun _ => next) n i s
   | n, i, s => by
-      rw [ofStateMachine,
-        ofStateChain_const_index step next n 0 i s]
-      exact toTypeTree_ofStateChain (fun _ => σ) (fun _ => step) (fun _ => next) n i s
+      rw [ofStateMachine, ofStateChain_const_index step next n 0 i s, toTypeTree_ofStateChain]
 
 /-! ## Path operations -/
 
@@ -240,12 +230,9 @@ theorem outputFamily_eq_terminal
     (n : Nat) → (c : Chain n) → (path : Path (toTypeTree n c)) →
     outputFamily Family n c path = @Family 0 PUnit.unit
   | 0, ⟨⟩, _ => rfl
-  | n + 1, ⟨spec, cont⟩, path => by
-      simp only [outputFamily]
-      rw [PFunctor.FreeM.Path.liftAppend_congr spec _ _ _
-        (fun first rest => outputFamily_eq_terminal Family n (cont first) rest)]
-      exact PFunctor.FreeM.Path.liftAppend_const (@Family 0 PUnit.unit)
-        spec _ path
+  | n + 1, ⟨spec, cont⟩, path =>
+      (PFunctor.FreeM.Path.liftAppend_split spec _ _ path).trans
+        (outputFamily_eq_terminal Family n (cont _) _)
 
 /-- Compose strategies along a chain with a path-dependent output family. The step
 function sees the current round tree packaged as the remaining chain, and returns the next

@@ -149,10 +149,8 @@ theorem deliver_reindex (e : Node' ≃ Node) (state : State network S) :
   cases h : state.pending with
   | nil => simp [deliver, State.reindex, h]
   | cons packet rest =>
-      simp only [deliver, State.reindex, h, List.map_cons]
-      change dispatch (reindexDestination network e packet)
-          (({ state with pending := rest, elapsed := state.elapsed + 1 }).reindex e) = _
-      exact dispatch_reindex e packet _
+      simpa [deliver, State.reindex, h] using
+        dispatch_reindex e packet { state with pending := rest, elapsed := state.elapsed + 1 }
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -164,9 +162,7 @@ theorem runToken_castNetwork {network' : Network Node boundary result}
     runToken (castHandlers h impl) fuel (state.castNetwork h) =
       State.castNetwork h <$> runToken impl fuel state := by
   cases h
-  change _ = id <$> _
-  simp only [id_map]
-  rfl
+  exact (id_map _).symm
 
 /-- FIFO execution commutes with equality of network presentations, keeping the schedule. -/
 theorem runFIFO_castNetwork {network' : Network Node boundary result}
@@ -176,9 +172,7 @@ theorem runFIFO_castNetwork {network' : Network Node boundary result}
     runFIFO (castHandlers h impl) schedule (state.castNetwork h) =
       State.castNetwork h <$> runFIFO impl schedule state := by
   cases h
-  change _ = id <$> _
-  simp only [id_map]
-  rfl
+  exact (id_map _).symm
 
 /-- A local activation commutes with relabeling its component and effect handler. -/
 theorem activate_reindex
@@ -192,7 +186,7 @@ theorem activate_reindex
   | inr action =>
       rcases action with ⟨action, next⟩
       cases action with
-      | effect operation =>
+      | effect _ | tick | yield =>
           simp [activate, Network.reindex, State.reindex, h,
             Function.update_comp_eq_of_injective' _ e.injective]
       | receive =>
@@ -210,12 +204,6 @@ theorem activate_reindex
                 congrArg (pure (f := m)) (dispatch_reindex e (network.route (e id) packet)
                   { state with localState := Function.update state.localState (e id) (next ())
                                elapsed := state.elapsed + 1 })
-      | tick =>
-          simp [activate, Network.reindex, State.reindex, h,
-            Function.update_comp_eq_of_injective' _ e.injective]
-      | yield =>
-          simp [activate, Network.reindex, State.reindex, h,
-            Function.update_comp_eq_of_injective' _ e.injective]
 
 /-- One scheduled FIFO operation commutes with relabeling. -/
 theorem fifoStep_reindex
@@ -240,8 +228,7 @@ theorem runFIFO_reindex
   induction schedule generalizing state with
   | nil => simp [runFIFO]
   | cons activation rest ih =>
-      simp only [List.map_cons, runFIFO, fifoStep_reindex, bind_map_left, map_bind]
-      exact bind_congr fun next => ih next
+      simp [runFIFO, fifoStep_reindex, ih]
 
 /-- Relabeling preserves token execution, including the identity selected by control transfer. -/
 theorem runToken_reindex
@@ -252,10 +239,9 @@ theorem runToken_reindex
   induction fuel generalizing state with
   | zero => simp [runToken]
   | succ fuel ih =>
-      simp only [runToken]
-      rw [activate_reindex]
-      simp only [State.reindex, Equiv.apply_symm_apply, bind_map_left, map_bind]
-      exact bind_congr fun next => ih next
+      simp only [runToken, activate_reindex, bind_map_left, map_bind]
+      simp only [State.reindex, Equiv.apply_symm_apply]
+      exact bind_congr ih
 
 /-- An equation `network.reindex e = network'` transports complete token prefixes, including
 residual private states, shared service, queued traffic, control, and consumed fuel. -/

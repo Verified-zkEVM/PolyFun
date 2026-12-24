@@ -77,8 +77,7 @@ def castRounds {m n : Nat} (h : m = n) (c : Chain m) : Chain n :=
 attribute [local implicit_reducible] castRounds
 
 @[simp]
-theorem castRounds_rfl {m : Nat} (c : Chain m) : castRounds rfl c = c :=
-  by rfl
+theorem castRounds_rfl {m : Nat} (c : Chain m) : castRounds rfl c = c := rfl
 
 @[simp]
 theorem castRounds_symm {m n : Nat} (h : m = n) (c : Chain m) :
@@ -86,11 +85,9 @@ theorem castRounds_symm {m n : Nat} (h : m = n) (c : Chain m) :
   subst n
   rfl
 
-theorem castRounds_trans {m n p : Nat} (h : m = n) (h' : n = p)
-    (c : Chain m) :
+theorem castRounds_trans {m n p : Nat} (h : m = n) (h' : n = p) (c : Chain m) :
     castRounds h' (castRounds h c) = castRounds (h.trans h') c := by
-  subst n
-  subst p
+  subst n p
   rfl
 
 /-- Transporting the round count does not change the flattened type tree. -/
@@ -116,51 +113,37 @@ theorem toTypeTree_then : {m n : Nat} → (c : Chain m) →
     (k : Path (toTypeTree m c) → Chain n) →
     toTypeTree (m + n) (Chain.then c k) =
       (toTypeTree m c).append (fun path => toTypeTree n (k path))
-  | 0, n, ⟨⟩, k => by
-      simp only [Chain.then, toTypeTree_castRounds, toTypeTree_zero]
-      rfl
+  | 0, n, _, k => toTypeTree_castRounds (Nat.zero_add n).symm (k ⟨⟩)
   | m + 1, n, ⟨tree, cont⟩, k => by
-      simp only [Chain.then, toTypeTree_castRounds, toTypeTree,
-        TypeTree.substMonoid_mul_toFunA]
+      simp only [Chain.then, toTypeTree_castRounds, toTypeTree, TypeTree.substMonoid_mul_toFunA]
       rw [PFunctor.FreeM.append_assoc]
       congr 1
       funext path
-      rw [toTypeTree_then]
-      rfl
+      exact toTypeTree_then (cont path) _
 
 /-! ## Unit laws -/
 
 /-- An empty prefix is a left unit for `Chain.then` already at the
 round-indexed presentation level. -/
 @[simp]
-theorem then_zero_left {n : Nat} (c : Chain 0)
-    (k : Path (toTypeTree 0 c) → Chain n) :
-    castRounds (Nat.zero_add n) (Chain.then c k) = k ⟨⟩ := by
-  cases c
-  exact castRounds_symm (Nat.zero_add n).symm (k ⟨⟩)
+theorem then_zero_left {n : Nat} (c : Chain 0) (k : Path (toTypeTree 0 c) → Chain n) :
+    castRounds (Nat.zero_add n) (Chain.then c k) = k ⟨⟩ :=
+  castRounds_symm (Nat.zero_add n).symm (k ⟨⟩)
 
 /-- An empty suffix is a right unit for `Chain.then` already at the
 round-indexed presentation level. -/
 @[simp]
-theorem then_zero_right : {m : Nat} → (c : Chain m) →
-    (k : Path (toTypeTree m c) → Chain 0) →
+theorem then_zero_right : {m : Nat} → (c : Chain m) → (k : Path (toTypeTree m c) → Chain 0) →
     Chain.then c k = c
-  | 0, ⟨⟩, k => by cases k ⟨⟩; rfl
-  | m + 1, ⟨tree, cont⟩, k => by
-      simp only [Chain.then, castRounds]
-      congr 1
-      funext path
-      exact then_zero_right (cont path) (fun tail =>
-        k (appendPath m ⟨tree, cont⟩ path tail))
+  | 0, _, _ => rfl
+  | _ + 1, ⟨tree, cont⟩, _ =>
+      congrArg (Sigma.mk tree) (funext fun path => then_zero_right (cont path) _)
 
 /-- An empty prefix is a left unit for `Chain.then` after flattening. -/
 @[simp]
-theorem toTypeTree_then_zero_left {n : Nat} (c : Chain 0)
-    (k : Path (toTypeTree 0 c) → Chain n) :
-    toTypeTree (0 + n) (Chain.then c k) = toTypeTree n (k ⟨⟩) := by
-  cases c
-  rw [toTypeTree_then]
-  rfl
+theorem toTypeTree_then_zero_left {n : Nat} (c : Chain 0) (k : Path (toTypeTree 0 c) → Chain n) :
+    toTypeTree (0 + n) (Chain.then c k) = toTypeTree n (k ⟨⟩) :=
+  toTypeTree_then c k
 
 /-- An empty suffix is a right unit for `Chain.then` after flattening. -/
 theorem toTypeTree_then_zero_right {m : Nat} (c : Chain m)
@@ -183,10 +166,8 @@ def thenPathEquiv {m n : Nat} (c : Chain m)
         PFunctor.FreeM.Path.append (toTypeTree m c)
           (fun path => toTypeTree n (k path)) path suffix
       left_inv := PFunctor.FreeM.Path.append_split _ _
-      right_inv := by
-        rintro ⟨path, suffix⟩
-        exact PFunctor.FreeM.Path.split_append (toTypeTree m c)
-          (fun path => toTypeTree n (k path)) path suffix }
+      right_inv := fun ⟨path, suffix⟩ =>
+        PFunctor.FreeM.Path.split_append _ (fun path => toTypeTree n (k path)) path suffix }
 
 /-- Split a path through `c.then k` at the prefix/suffix boundary. -/
 def splitThenPath {m n : Nat} (c : Chain m)
@@ -225,8 +206,8 @@ theorem appendThenPath_eq_cast_append {m n : Nat} (c : Chain m)
     appendThenPath c k path suffix =
       Equiv.cast (congrArg Path (toTypeTree_then c k)).symm
         (PFunctor.FreeM.Path.append (toTypeTree m c)
-          (fun path => toTypeTree n (k path)) path suffix) :=
-  by rfl
+          (fun path => toTypeTree n (k path)) path suffix) := by
+  rfl
 
 /-! ## Dependent output families and strategies -/
 
@@ -250,8 +231,7 @@ theorem liftThen_appendThenPath {m n : Nat} (c : Chain m)
       Path (toTypeTree n (k path)) → Type u)
     (path : Path (toTypeTree m c)) (suffix : Path (toTypeTree n (k path))) :
     liftThen c k Family (appendThenPath c k path suffix) = Family path suffix := by
-  unfold liftThen
-  rw [splitThenPath_appendThenPath]
+  rw [liftThen, splitThenPath_appendThenPath]
 
 /-- After transporting a concatenated-chain path along `toTypeTree_then`,
 `liftThen` is exactly the generic appended-tree family `Path.LiftAppend`. -/
@@ -337,49 +317,12 @@ theorem toTypeTree_then_assoc {m n p : Nat} (c : Chain m)
         (Chain.then c (fun path =>
           Chain.then (k path) (fun suffix =>
             l (appendThenPath c k path suffix)))) := by
-  rw [toTypeTree_reassoc, toTypeTree_then]
-  calc
-    (toTypeTree (m + n) (Chain.then c k)).append
-          (fun path => toTypeTree p (l path)) =
-        ((toTypeTree m c).append (fun path => toTypeTree n (k path))).append
-          (fun path => toTypeTree p
-            (l (Equiv.cast (congrArg Path (toTypeTree_then c k)).symm path))) :=
-      append_cast_prefix (toTypeTree_then c k) _
-    _ = (toTypeTree m c).append (fun path =>
-          (toTypeTree n (k path)).append (fun suffix =>
-            toTypeTree p
-              (l (Equiv.cast (congrArg Path (toTypeTree_then c k)).symm
-                (PFunctor.FreeM.Path.append (toTypeTree m c)
-                  (fun path => toTypeTree n (k path)) path suffix))))) :=
-      PFunctor.FreeM.append_assoc _ _ _
-    _ = toTypeTree (m + (n + p))
-          (Chain.then c (fun path =>
-            Chain.then (k path) (fun suffix =>
-              l (appendThenPath c k path suffix)))) := by
-      symm
-      calc
-        toTypeTree (m + (n + p))
-              (Chain.then c (fun path =>
-                Chain.then (k path) (fun suffix =>
-                  l (appendThenPath c k path suffix)))) =
-            (toTypeTree m c).append (fun path =>
-              toTypeTree (n + p)
-                (Chain.then (k path) (fun suffix =>
-                  l (appendThenPath c k path suffix)))) :=
-          toTypeTree_then c _
-        _ = (toTypeTree m c).append (fun path =>
-              (toTypeTree n (k path)).append (fun suffix =>
-                toTypeTree p (l (appendThenPath c k path suffix)))) := by
-          congr 1
-          funext path
-          exact toTypeTree_then (k path) _
-        _ = (toTypeTree m c).append (fun path =>
-              (toTypeTree n (k path)).append (fun suffix =>
-                toTypeTree p
-                  (l (Equiv.cast (congrArg Path (toTypeTree_then c k)).symm
-                    (PFunctor.FreeM.Path.append (toTypeTree m c)
-                      (fun path => toTypeTree n (k path)) path suffix))))) := by
-          rfl
+  rw [toTypeTree_reassoc, toTypeTree_then, append_cast_prefix (toTypeTree_then c k),
+    PFunctor.FreeM.append_assoc, toTypeTree_then (n := n + p)]
+  congr 1
+  funext path
+  -- The two sides index `l` by the same path: see `appendThenPath_eq_cast_append`.
+  exact (toTypeTree_then (k path) _).symm
 
 end Chain
 end TypeTree

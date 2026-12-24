@@ -70,15 +70,9 @@ variable {Node Node₁ Node₂ result : Type} {Δ Δ₁ Δ₂ Γ : PortBoundary}
     (heffect : left.effect = right.effect) (hports : left.ports = right.ports)
     (hcomponent : HEq left.component right.component)
     (hroute : HEq left.route right.route) (hingress : HEq left.ingress right.ingress) :
-    left = right := by
-  cases left
-  cases right
-  cases heffect
-  cases hports
-  cases hcomponent
-  cases hroute
-  cases hingress
-  rfl
+    left = right :=
+  match left, right, heffect, hports, hcomponent, hroute, hingress with
+  | .mk .., .mk .., rfl, rfl, .rfl, .rfl, .rfl => rfl
 
 /-- Relabel components and dependent packet recipients along an identity bijection. -/
 @[expose] def reindex (diagram : Diagram Node Δ result) (e : Node₁ ≃ Node) :

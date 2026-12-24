@@ -246,9 +246,8 @@ theorem interpret_unit {Atom : PortBoundary → Type u}
     [OpenTheory.HasPlugWireFactor T]
     (interp : ∀ {Δ : PortBoundary}, Atom Δ → T.Obj Δ) :
     (Expr.unit : Expr Atom _).interpret T interp =
-      OpenTheory.HasUnit.unit (T := T) := by
-  simp only [Expr.unit]
-  exact OpenTheory.unit_eq.symm
+      OpenTheory.HasUnit.unit (T := T) :=
+  OpenTheory.unit_eq.symm
 
 /-! ## The free lawful theory as a quotient -/
 
@@ -382,20 +381,20 @@ theorem toInterp_mk {Atom : PortBoundary → Type u} {Δ : PortBoundary}
 @[simp]
 theorem toInterp_atom {Atom : PortBoundary → Type u} {Δ : PortBoundary}
     (a : Atom Δ) :
-    (Expr.atom a).toInterp = Interp.atom (Atom := Atom) a := by
-  ext T hT interp; rfl
+    (Expr.atom a).toInterp = Interp.atom (Atom := Atom) a :=
+  rfl
 
 @[simp]
 theorem toInterp_map {Atom : PortBoundary → Type u} {Δ₁ Δ₂ : PortBoundary}
     (f : PortBoundary.Hom Δ₁ Δ₂) (e : Expr Atom Δ₁) :
     (Expr.map f e).toInterp = Interp.map f e.toInterp :=
-  Quotient.inductionOn e fun _ => Interp.ext fun _ _ _ => rfl
+  Quotient.inductionOn e fun _ => rfl
 
 @[simp]
 theorem toInterp_par {Atom : PortBoundary → Type u} {Δ₁ Δ₂ : PortBoundary}
     (e₁ : Expr Atom Δ₁) (e₂ : Expr Atom Δ₂) :
     (Expr.par e₁ e₂).toInterp = Interp.par e₁.toInterp e₂.toInterp :=
-  Quotient.inductionOn₂ e₁ e₂ fun _ _ => Interp.ext fun _ _ _ => rfl
+  Quotient.inductionOn₂ e₁ e₂ fun _ _ => rfl
 
 @[simp]
 theorem toInterp_wire {Atom : PortBoundary → Type u}
@@ -403,32 +402,24 @@ theorem toInterp_wire {Atom : PortBoundary → Type u}
     (e₁ : Expr Atom (PortBoundary.tensor Δ₁ Γ))
     (e₂ : Expr Atom (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)) :
     (Expr.wire e₁ e₂).toInterp = Interp.wire e₁.toInterp e₂.toInterp :=
-  Quotient.inductionOn₂ e₁ e₂ fun _ _ => Interp.ext fun _ _ _ => rfl
+  Quotient.inductionOn₂ e₁ e₂ fun _ _ => rfl
 
 @[simp]
 theorem toInterp_idWire {Atom : PortBoundary → Type u}
     (Γ : PortBoundary) :
-    (Expr.idWire Γ : Expr Atom _).toInterp = Interp.idWire Γ := by
-  ext T hT interp; rfl
+    (Expr.idWire Γ : Expr Atom _).toInterp = Interp.idWire Γ :=
+  rfl
 
 @[simp]
 theorem toInterp_plug {Atom : PortBoundary → Type u} {Δ : PortBoundary}
     (e : Expr Atom Δ) (k : Expr Atom (PortBoundary.swap Δ)) :
     (Expr.plug e k).toInterp = Interp.plug e.toInterp k.toInterp :=
-  Quotient.inductionOn₂ e k fun r₁ r₂ =>
-    Interp.ext fun T hT interp => by
-      change (Raw.plug r₁ r₂).interpret T interp hT.idWire =
-        T.plug (r₁.interpret T interp hT.idWire) (r₂.interpret T interp hT.idWire)
-      simp only [Raw.interpret]
-      exact (OpenTheory.plug_eq_wire (T := T)
-        (r₁.interpret T interp hT.idWire) (r₂.interpret T interp hT.idWire)).symm
+  Quotient.inductionOn₂ e k fun _ _ => Interp.ext fun _ _ _ => (OpenTheory.plug_eq_wire _ _).symm
 
 @[simp]
 theorem toInterp_unit {Atom : PortBoundary → Type u} :
-    (Expr.unit : Expr Atom _).toInterp = Interp.unit := by
-  ext T hT interp
-  change (Raw.unit (Atom := Atom)).interpret T interp hT.idWire = _
-  simp [Raw.interpret, Interp.unit, OpenTheory.unit_eq]
+    (Expr.unit : Expr Atom _).toInterp = Interp.unit :=
+  Interp.ext fun _ _ _ => OpenTheory.unit_eq.symm
 
 end Expr
 

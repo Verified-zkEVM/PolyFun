@@ -140,12 +140,8 @@ theorem Strategy.mapOutput_id {m : Type u → Type u} [Functor m] [LawfulFunctor
   induction spec with
   | done => rfl
   | node X rest ih =>
-    rcases σ with ⟨x, cont⟩
-    simp only [Strategy.mapOutput]
-    congr 1
-    calc (mapOutput (fun (p : Path (rest x)) (y : A ⟨x, p⟩) => y) ·) <$> cont
-        = id <$> cont := by congr 1; funext s; exact ih x s
-      _ = cont := LawfulFunctor.id_map cont
+    obtain ⟨x, cont⟩ := σ
+    exact congrArg (Sigma.mk x) ((congrArg (· <$> cont) (funext (ih x))).trans (id_map cont))
 
 /-- `mapOutput` respects composition of output maps (needs a lawful functor). -/
 theorem Strategy.mapOutput_comp
@@ -157,17 +153,10 @@ theorem Strategy.mapOutput_comp
   induction spec with
   | done => rfl
   | node X rest ih =>
-    rcases σ with ⟨x, cont⟩
-    simp only [Strategy.mapOutput]
-    congr 1
-    calc (mapOutput (fun (p : Path (rest x)) (y : A ⟨x, p⟩) => g ⟨x, p⟩ (f ⟨x, p⟩ y)) ·)
-              <$> cont
-        = ((mapOutput (fun p y => g ⟨x, p⟩ y) ·) ∘ (mapOutput (fun p y => f ⟨x, p⟩ y) ·))
-              <$> cont := by
-            congr 1; funext s; exact ih x (fun p y => g ⟨x, p⟩ y) (fun p y => f ⟨x, p⟩ y) s
-      _ = (mapOutput (fun p y => g ⟨x, p⟩ y) ·) <$>
-            ((mapOutput (fun p y => f ⟨x, p⟩ y) ·) <$> cont) := by
-            rw [LawfulFunctor.comp_map]
+    obtain ⟨x, cont⟩ := σ
+    exact congrArg (Sigma.mk x) <|
+      (congrArg (· <$> cont) (funext (ih x (fun p => g ⟨x, p⟩) (fun p => f ⟨x, p⟩)))).trans
+        (comp_map _ _ cont)
 
 end TypeTree
 end Interaction

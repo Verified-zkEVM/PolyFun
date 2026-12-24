@@ -159,10 +159,9 @@ def ofObservation (Obs : Observation T) : Indist T M where
   mono _ h := h
 
 @[simp]
-theorem ofObservation_rel {Obs : Observation T} {Δ : PortBoundary} {ε : M}
-    {W₁ W₂ : T.Obj Δ} :
+theorem ofObservation_rel {Obs : Observation T} {Δ : PortBoundary} {ε : M} {W₁ W₂ : T.Obj Δ} :
     (ofObservation (M := M) Obs).Rel ε W₁ W₂ ↔ Emulates W₁ W₂ Obs :=
-  ⟨id, id⟩
+  Iff.rfl
 
 /-- Contextual emulation is map-closed when `plug` is natural in the boundary. -/
 instance isMapClosed_ofObservation [OpenTheory.IsLawfulPlug T] (Obs : Observation T) :

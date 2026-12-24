@@ -112,8 +112,8 @@ Interleaving-equivalent traces have the same length.
 theorem length_eq {S : Spec} {trace₁ trace₂ : Trace S} :
     Equiv trace₁ trace₂ → trace₁.length = trace₂.length
   | .refl _ => rfl
-  | .step h => by simpa [Trace.length] using congrArg Nat.succ (length_eq h)
-  | .swap _ tail => by simp [Trace.length, Trace.length_cast]
+  | .step h => congrArg Nat.succ (length_eq h)
+  | .swap _ _ => by simp
   | .symm h => (length_eq h).symm
   | .trans h₁ h₂ => (length_eq h₁).trans (length_eq h₂)
 

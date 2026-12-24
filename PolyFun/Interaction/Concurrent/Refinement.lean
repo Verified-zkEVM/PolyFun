@@ -170,11 +170,8 @@ theorem currentControllersUpTo_mapRun {Party : Type u}
     (hrel : sim.StateRel run.initial pSpec) (n : Nat) :
     Process.Run.currentControllersUpTo run n =
       Process.Run.currentControllersUpTo (sim.mapRun run hrel) n :=
-  Observation.Process.Run.currentControllersUpTo_eq_of_relUpTo_byController
-    run (sim.mapRun run hrel)
-    (Observation.Process.Run.relUpTo_of_pointwise
-      Observation.Process.StepRel.byController
-      run (sim.mapRun run hrel) (sim.match_mapRun run hrel) n)
+  Observation.Process.Run.currentControllersUpTo_eq_of_relUpTo_byController _ _
+    (Observation.Process.Run.relUpTo_of_pointwise _ _ _ (sim.match_mapRun run hrel) n)
 
 /-- A controller-path-preserving simulation preserves the controller-path
 sequence of every finite run prefix. -/
@@ -186,11 +183,8 @@ theorem controllerPathsUpTo_mapRun {Party : Type u}
     (hrel : sim.StateRel run.initial pSpec) (n : Nat) :
     Process.Run.controllerPathsUpTo run n =
       Process.Run.controllerPathsUpTo (sim.mapRun run hrel) n :=
-  Observation.Process.Run.controllerPathsUpTo_eq_of_relUpTo_byPath
-    run (sim.mapRun run hrel)
-    (Observation.Process.Run.relUpTo_of_pointwise
-      Observation.Process.StepRel.byPath
-      run (sim.mapRun run hrel) (sim.match_mapRun run hrel) n)
+  Observation.Process.Run.controllerPathsUpTo_eq_of_relUpTo_byPath _ _
+    (Observation.Process.Run.relUpTo_of_pointwise _ _ _ (sim.match_mapRun run hrel) n)
 
 /-- An event-preserving simulation preserves the stable event sequence of every
 finite run prefix. -/
@@ -205,11 +199,8 @@ theorem eventsUpTo_mapRun {Party : Type u}
     (hrel : sim.StateRel run.initial pSpec) (n : Nat) :
     Process.Run.eventsUpTo eventImpl run n =
       Process.Run.eventsUpTo eventSpec (sim.mapRun run hrel) n :=
-  Observation.Process.Run.eventsUpTo_eq_of_relUpTo_byEvent
-    eventImpl eventSpec run (sim.mapRun run hrel)
-    (Observation.Process.Run.relUpTo_of_pointwise
-      (Observation.Process.StepRel.byEvent eventImpl eventSpec)
-      run (sim.mapRun run hrel) (sim.match_mapRun run hrel) n)
+  Observation.Process.Run.eventsUpTo_eq_of_relUpTo_byEvent _ _ _ _
+    (Observation.Process.Run.relUpTo_of_pointwise _ _ _ (sim.match_mapRun run hrel) n)
 
 /-- A ticket-preserving simulation preserves the stable ticket sequence of every
 finite run prefix. -/
@@ -224,11 +215,8 @@ theorem ticketsUpTo_mapRun {Party : Type u}
     (hrel : sim.StateRel run.initial pSpec) (n : Nat) :
     Process.Run.ticketsUpTo ticketImpl run n =
       Process.Run.ticketsUpTo ticketSpec (sim.mapRun run hrel) n :=
-  Observation.Process.Run.ticketsUpTo_eq_of_relUpTo_byTicket
-    ticketImpl ticketSpec run (sim.mapRun run hrel)
-    (Observation.Process.Run.relUpTo_of_pointwise
-      (Observation.Process.StepRel.byTicket ticketImpl ticketSpec)
-      run (sim.mapRun run hrel) (sim.match_mapRun run hrel) n)
+  Observation.Process.Run.ticketsUpTo_eq_of_relUpTo_byTicket _ _ _ _
+    (Observation.Process.Run.relUpTo_of_pointwise _ _ _ (sim.match_mapRun run hrel) n)
 
 /-- An observation-preserving simulation preserves one party's packed
 observations of every finite run prefix. -/
@@ -242,11 +230,8 @@ theorem observationsUpTo_mapRun {Party : Type u} [DecidableEq Party]
     (hrel : sim.StateRel run.initial pSpec) (n : Nat) :
     Observation.Process.Run.observationsUpTo me run n =
       Observation.Process.Run.observationsUpTo me (sim.mapRun run hrel) n :=
-  Observation.Process.Run.observationsUpTo_eq_of_relUpTo_byObservation
-    me run (sim.mapRun run hrel)
-    (Observation.Process.Run.relUpTo_of_pointwise
-      (Observation.Process.StepRel.byObservation me)
-      run (sim.mapRun run hrel) (sim.match_mapRun run hrel) n)
+  Observation.Process.Run.observationsUpTo_eq_of_relUpTo_byObservation me _ _
+    (Observation.Process.Run.relUpTo_of_pointwise _ _ _ (sim.match_mapRun run hrel) n)
 
 /--
 If the specification system satisfies safety under some fairness assumption,
@@ -273,12 +258,9 @@ theorem safe_of_satisfies
     (hspec : ProcessOver.SafetySpec.Satisfies spec fairSpec (ProcessOver.SafetySpec.Safe spec)) :
     ProcessOver.SafetySpec.Satisfies impl fairImpl (ProcessOver.SafetySpec.Safe impl) := by
   intro run hInit hAdm hFair
-  rcases sim.init run.initial hInit with ⟨pSpec, hInitSpec, hrel⟩
-  have hAdmSpec : ProcessOver.SafetySpec.Admissible spec (sim.mapRun run hrel) :=
-    admissible_mapRun sim run hrel hAdm
-  have hSafeSpec : ProcessOver.SafetySpec.Safe spec (sim.mapRun run hrel) :=
-    hspec (sim.mapRun run hrel) hInitSpec hAdmSpec (hfair run hrel hFair)
-  exact sim.safe_of_mapRun run hrel hSafeSpec
+  obtain ⟨pSpec, hInitSpec, hrel⟩ := sim.init run.initial hInit
+  exact sim.safe_of_mapRun run hrel <| hspec (sim.mapRun run hrel) hInitSpec
+    (admissible_mapRun sim run hrel hAdm) (hfair run hrel hFair)
 
 end SafetyRefinement
 

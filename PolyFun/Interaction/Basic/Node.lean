@@ -221,9 +221,7 @@ def Context.prodMap
 @[simp]
 theorem Context.prodMap_id {Γ : Context.{u, v}} {Δ : Context.{u, w}} :
     Context.prodMap (ContextHom.id Γ) (ContextHom.id Δ) =
-      ContextHom.id (Context.prod Γ Δ) := by
-  funext X p
-  rfl
+      ContextHom.id (Context.prod Γ Δ) := rfl
 
 theorem Context.prodMap_comp
     {Γ₁ : Context.{u, v}} {Γ₂ : Context.{u, w}}
@@ -232,9 +230,7 @@ theorem Context.prodMap_comp
     (g₁ : ContextHom Δ₁ Λ₁) (g₂ : ContextHom Δ₂ Λ₂)
     (f₁ : ContextHom Γ₁ Δ₁) (f₂ : ContextHom Γ₂ Δ₂) :
     ContextHom.comp (Context.prodMap g₁ g₂) (Context.prodMap f₁ f₂) =
-      Context.prodMap (ContextHom.comp g₁ f₁) (ContextHom.comp g₂ f₂) := by
-  funext X p
-  rfl
+      Context.prodMap (ContextHom.comp g₁ f₁) (ContextHom.comp g₂ f₂) := rfl
 
 /-
 Conceptually `Context.prod Γ Δ` is the constant-family case of
@@ -359,9 +355,7 @@ def SchemaMap.extend
 @[simp]
 theorem SchemaMap.extend_id
     {Γ : Context} {S : Schema Γ} {A : ∀ X, Γ X → Type v} :
-    SchemaMap.extend (SchemaMap.id S) (fun _ _ x => x) = SchemaMap.id (S.extend A) := by
-  funext X x
-  rfl
+    SchemaMap.extend (SchemaMap.id S) (fun _ _ x => x) = SchemaMap.id (S.extend A) := rfl
 
 theorem SchemaMap.extend_comp
     {Γ Δ Λ : Context}
@@ -374,9 +368,7 @@ theorem SchemaMap.extend_comp
     (gOver : ∀ X δ, B X δ → C X (g X δ)) :
     SchemaMap.comp (SchemaMap.extend g gOver) (SchemaMap.extend f fOver) =
       SchemaMap.extend (SchemaMap.comp g f)
-        (fun X γ => gOver X (f X γ) ∘ fOver X γ) := by
-  funext X x
-  rfl
+        (fun X γ => gOver X (f X γ) ∘ fOver X γ) := rfl
 
 /--
 Forget the most recently added field of a schema extension.

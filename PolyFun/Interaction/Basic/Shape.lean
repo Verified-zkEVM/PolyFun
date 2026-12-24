@@ -106,16 +106,12 @@ def comap {Δ : P.A → Type vΔ}
 
 @[simp]
 theorem comap_id (shape : ShapeOver l Agent Γ) :
-    comap (fun _ γ => γ) shape = shape := by
-  cases shape
-  rfl
+    comap (fun _ γ => γ) shape = shape := rfl
 
 theorem comap_comp {Δ : P.A → Type vΔ} {Λ : P.A → Type vΛ}
     (shape : ShapeOver l Agent Λ)
     (g : ∀ pos, Δ pos → Λ pos) (f : ∀ pos, Γ pos → Δ pos) :
-    comap f (comap g shape) = comap (fun pos => g pos ∘ f pos) shape := by
-  cases shape
-  rfl
+    comap f (comap g shape) = comap (fun pos => g pos ∘ f pos) shape := rfl
 
 end ShapeOver
 

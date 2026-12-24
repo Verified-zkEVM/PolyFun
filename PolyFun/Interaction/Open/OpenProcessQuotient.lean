@@ -87,31 +87,26 @@ def activationCongruence : (openTheory.{u, v, w, w'} Party m schedulerSampler).C
     ⟨OpenProcessActivationEquiv,
       ⟨OpenProcessActivationEquiv.refl, OpenProcessActivationEquiv.symm,
         OpenProcessActivationEquiv.trans⟩⟩
-  map_congr := by
-    intro _ _ φ _ _ h
-    exact OpenProcess.mapHom_congr (preservesActivation_map φ) h
-  par_congr := by
-    intro Δ₁ Δ₂ W₁ W₁' W₂ W₂' h₁ h₂
-    exact (OpenProcess.interleave_congr_left W₁ W₂ (preservesActivation_inlTensor Δ₁ Δ₂)
+  map_congr φ _ _ h := OpenProcess.mapHom_congr (preservesActivation_map φ) h
+  par_congr {Δ₁ Δ₂ _ _ _ _} h₁ h₂ :=
+    (OpenProcess.interleave_congr_left _ _ (preservesActivation_inlTensor Δ₁ Δ₂)
       (preservesActivation_inrTensor Δ₁ Δ₂) (schedulerNode_isActivated Party _)
       schedulerSampler h₁ schedulerSampler).trans
-      (OpenProcess.interleave_congr_right W₁' W₂ (preservesActivation_inlTensor Δ₁ Δ₂)
+      (OpenProcess.interleave_congr_right _ _ (preservesActivation_inlTensor Δ₁ Δ₂)
         (preservesActivation_inrTensor Δ₁ Δ₂) (schedulerNode_isActivated Party _)
         schedulerSampler h₂ schedulerSampler)
-  wire_congr := by
-    intro Δ₁ Γ Δ₂ W₁ W₁' W₂ W₂' h₁ h₂
-    exact (OpenProcess.interleave_congr_left W₁ W₂ (preservesActivation_wireLeft Δ₁ Γ Δ₂)
+  wire_congr {Δ₁ Γ Δ₂ _ _ _ _} h₁ h₂ :=
+    (OpenProcess.interleave_congr_left _ _ (preservesActivation_wireLeft Δ₁ Γ Δ₂)
       (preservesActivation_wireRight Δ₁ Γ Δ₂) (schedulerNode_isActivated Party _)
       schedulerSampler h₁ schedulerSampler).trans
-      (OpenProcess.interleave_congr_right W₁' W₂ (preservesActivation_wireLeft Δ₁ Γ Δ₂)
+      (OpenProcess.interleave_congr_right _ _ (preservesActivation_wireLeft Δ₁ Γ Δ₂)
         (preservesActivation_wireRight Δ₁ Γ Δ₂) (schedulerNode_isActivated Party _)
         schedulerSampler h₂ schedulerSampler)
-  plug_congr := by
-    intro Δ W W' K K' h₁ h₂
-    exact (OpenProcess.interleave_congr_left W K (preservesActivation_close Δ)
+  plug_congr {Δ _ _ _ _} h₁ h₂ :=
+    (OpenProcess.interleave_congr_left _ _ (preservesActivation_close Δ)
       (preservesActivation_close _) (schedulerNode_isActivated Party _)
       schedulerSampler h₁ schedulerSampler).trans
-      (OpenProcess.interleave_congr_right W' K (preservesActivation_close Δ)
+      (OpenProcess.interleave_congr_right _ _ (preservesActivation_close Δ)
         (preservesActivation_close _) (schedulerNode_isActivated Party _)
         schedulerSampler h₂ schedulerSampler)
 
@@ -174,9 +169,7 @@ def samplerCongruence : (openTheory.{u, v, w, w'} Party m schedulerSampler).Cong
     ⟨OpenProcessSamplerEquiv R,
       ⟨OpenProcessSamplerEquiv.refl, OpenProcessSamplerEquiv.symm,
         OpenProcessSamplerEquiv.trans⟩⟩
-  map_congr := by
-    intro _ _ φ _ _ h
-    exact openTheory_map_congr_sampler_equiv Party m schedulerSampler R φ h
+  map_congr φ _ _ h := openTheory_map_congr_sampler_equiv Party m schedulerSampler R φ h
   par_congr h₁ h₂ :=
     (openTheory_par_congr_left_sampler_equiv Party m schedulerSampler R _ h₁).trans
       (openTheory_par_congr_right_sampler_equiv Party m schedulerSampler R _ h₂)
@@ -276,54 +269,29 @@ def samplerCongruence : (scheduledOpenTheory.{u, v, w, w'} Party m scheduler).Co
       ⟨fun c => ⟨rfl, OpenProcessSamplerEquiv.refl c.process⟩,
         fun h => ⟨h.1.symm, h.2.symm⟩,
         fun h h' => ⟨h.1.trans h'.1, h.2.trans h'.2⟩⟩⟩
-  map_congr := by
-    rintro Δ₁ Δ₂ φ (W : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁)
-      (W' : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁) ⟨hm, hp⟩
+  map_congr {Δ₁ _} φ {W W' : ScheduledOpenProcess m Party Δ₁} := by
+    rintro ⟨hm, hp⟩
     simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_mapBoundary,
       ScheduledOpenProcess.process_mapBoundary]
-    exact ⟨hm, OpenProcess.mapHom_congr_samplerEquiv R (preservesActivation_map φ)
-      (emitsAlong_map φ) hp⟩
-  par_congr := by
-    rintro Δ₁ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁)
-      (W₁' : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁)
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₂)
-      (W₂' : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₂) ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
-    refine ⟨?_, ?_⟩
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave, hm₁, hm₂]
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave]
-      rw [hm₁, hm₂]
-      exact (OpenProcess.interleave_congr_left_samplerEquiv R W₁.process W₂.process
-        (preservesActivation_inlTensor Δ₁ Δ₂) (emitsAlong_inlTensor Δ₁ Δ₂) _ hp₁).trans
-        (OpenProcess.interleave_congr_right_samplerEquiv R W₁'.process W₂.process
-          (preservesActivation_inrTensor Δ₁ Δ₂) (emitsAlong_inrTensor Δ₁ Δ₂) _ hp₂)
-  wire_congr := by
-    rintro Δ₁ Γ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
-      (W₁' : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))
-      (W₂' : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)) ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
-    refine ⟨?_, ?_⟩
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave, hm₁, hm₂]
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave]
-      rw [hm₁, hm₂]
-      exact (OpenProcess.interleave_congr_left_samplerEquiv R W₁.process W₂.process
-        (preservesActivation_wireLeft Δ₁ Γ Δ₂) (emitsAlong_wireLeft Δ₁ Γ Δ₂) _ hp₁).trans
-        (OpenProcess.interleave_congr_right_samplerEquiv R W₁'.process W₂.process
-          (preservesActivation_wireRight Δ₁ Γ Δ₂) (emitsAlong_wireRight Δ₁ Γ Δ₂) _ hp₂)
-  plug_congr := by
-    rintro Δ (W : ScheduledOpenProcess.{u, v, w, w'} m Party Δ)
-      (W' : ScheduledOpenProcess.{u, v, w, w'} m Party Δ)
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ))
-      (K' : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ)) ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
-    refine ⟨?_, ?_⟩
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave, hm₁, hm₂]
-    · simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave]
-      rw [hm₁, hm₂]
-      exact (OpenProcess.interleave_congr_left_samplerEquiv R W.process K.process
-        (preservesActivation_close Δ) (emitsAlong_close Δ) _ hp₁).trans
-        (OpenProcess.interleave_congr_right_samplerEquiv R W'.process K.process
-          (preservesActivation_close _) (emitsAlong_close _) _ hp₂)
+    exact ⟨hm, openTheory_map_congr_sampler_equiv Party m (scheduler W.mass W.mass) R φ hp⟩
+  par_congr {Δ₁ Δ₂} {W₁ W₁' : ScheduledOpenProcess m Party Δ₁}
+      {W₂ W₂' : ScheduledOpenProcess m Party Δ₂} := by
+    rintro ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
+    simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
+      ScheduledOpenProcess.process_interleave, hm₁, hm₂, true_and]
+    exact (openTheory.samplerCongruence Party m _ R).par_congr hp₁ hp₂
+  wire_congr {Δ₁ Γ Δ₂} {W₁ W₁' : ScheduledOpenProcess m Party (Δ₁.tensor Γ)}
+      {W₂ W₂' : ScheduledOpenProcess m Party (Γ.swap.tensor Δ₂)} := by
+    rintro ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
+    simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
+      ScheduledOpenProcess.process_interleave, hm₁, hm₂, true_and]
+    exact (openTheory.samplerCongruence Party m _ R).wire_congr hp₁ hp₂
+  plug_congr {Δ} {W W' : ScheduledOpenProcess m Party Δ}
+      {K K' : ScheduledOpenProcess m Party Δ.swap} := by
+    rintro ⟨hm₁, hp₁⟩ ⟨hm₂, hp₂⟩
+    simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
+      ScheduledOpenProcess.process_interleave, hm₁, hm₂, true_and]
+    exact (openTheory.samplerCongruence Party m _ R).plug_congr hp₁ hp₂
 
 @[simp]
 theorem samplerCongruence_rel {Δ : PortBoundary}
@@ -338,48 +306,36 @@ commutativity of addition, the processes by the scheduled sampler laws. -/
 theorem hasPlugFactorizationMod_samplerCongruence (coherent : scheduler.IsCoherent R) :
     HasPlugFactorizationMod (samplerCongruence.{u, v, w, w'} Party m scheduler R) where
   __ := isLawfulMod_of_isLawful (samplerCongruence Party m scheduler R)
-  plug_comm := by
-    rintro Δ (W : ScheduledOpenProcess.{u, v, w, w'} m Party Δ)
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ))
-    refine ⟨?_, scheduledOpenTheory_plug_comm_sampler_equiv Party m scheduler R coherent W K⟩
-    simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave, add_comm]
-  close_par_left := by
-    rintro Δ₁ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁)
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₂)
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)))
+  plug_comm {Δ} (W : ScheduledOpenProcess m Party Δ) (K : ScheduledOpenProcess m Party Δ.swap) :=
+    ⟨by simp only [scheduledOpenTheory, ScheduledOpenProcess.mass_interleave, add_comm],
+      scheduledOpenTheory_plug_comm_sampler_equiv Party m scheduler R coherent W K⟩
+  close_par_left {Δ₁ Δ₂} (W₁ : ScheduledOpenProcess m Party Δ₁)
+      (W₂ : ScheduledOpenProcess m Party Δ₂)
+      (K : ScheduledOpenProcess m Party (Δ₁.tensor Δ₂).swap) := by
     refine ⟨?_, scheduledOpenTheory_plug_par_left_sampler_equiv Party m scheduler R coherent
       W₁ W₂ K⟩
     simp only [OpenTheory.close, OpenTheory.parContextLeft, OpenTheory.mapEquiv,
       scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
       ScheduledOpenProcess.mass_mapBoundary, add_comm, add_left_comm]
-  close_par_right := by
-    rintro Δ₁ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₁)
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party Δ₂)
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)))
+  close_par_right {Δ₁ Δ₂} (W₁ : ScheduledOpenProcess m Party Δ₁)
+      (W₂ : ScheduledOpenProcess m Party Δ₂)
+      (K : ScheduledOpenProcess m Party (Δ₁.tensor Δ₂).swap) := by
     refine ⟨?_, scheduledOpenTheory_plug_par_right_sampler_equiv Party m scheduler R coherent
       W₁ W₂ K⟩
     simp only [OpenTheory.close, OpenTheory.parContextRight, OpenTheory.mapEquiv,
       scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
       ScheduledOpenProcess.mass_mapBoundary, add_comm, add_left_comm]
-  close_wire_left := by
-    rintro Δ₁ Γ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)))
+  close_wire_left {Δ₁ Γ Δ₂} (W₁ : ScheduledOpenProcess m Party (Δ₁.tensor Γ))
+      (W₂ : ScheduledOpenProcess m Party (Γ.swap.tensor Δ₂))
+      (K : ScheduledOpenProcess m Party (Δ₁.tensor Δ₂).swap) := by
     refine ⟨?_, scheduledOpenTheory_plug_wire_left_sampler_equiv Party m scheduler R coherent
       W₁ W₂ K⟩
     simp only [OpenTheory.close, OpenTheory.wireContextLeft, OpenTheory.mapEquiv,
       scheduledOpenTheory, ScheduledOpenProcess.mass_interleave,
       ScheduledOpenProcess.mass_mapBoundary, add_comm, add_left_comm]
-  close_wire_right := by
-    rintro Δ₁ Γ Δ₂ (W₁ : ScheduledOpenProcess.{u, v, w, w'} m Party (PortBoundary.tensor Δ₁ Γ))
-      (W₂ : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))
-      (K : ScheduledOpenProcess.{u, v, w, w'} m Party
-        (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)))
+  close_wire_right {Δ₁ Γ Δ₂} (W₁ : ScheduledOpenProcess m Party (Δ₁.tensor Γ))
+      (W₂ : ScheduledOpenProcess m Party (Γ.swap.tensor Δ₂))
+      (K : ScheduledOpenProcess m Party (Δ₁.tensor Δ₂).swap) := by
     refine ⟨?_, scheduledOpenTheory_plug_wire_right_sampler_equiv Party m scheduler R coherent
       W₁ W₂ K⟩
     simp only [OpenTheory.close, OpenTheory.wireContextRight, OpenTheory.mapEquiv,

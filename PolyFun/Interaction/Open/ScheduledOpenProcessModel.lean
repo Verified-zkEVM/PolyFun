@@ -199,20 +199,11 @@ instance lawfulMap_scheduledOpenTheory (Party : Type u) (m : Type w → Type w')
     (scheduler : BinaryScheduler m) :
     OpenTheory.IsLawfulMap
       (scheduledOpenTheory.{u, v, w, w'} Party m scheduler) where
-  map_id process := by
-    cases process with
-    | mk mass process =>
-      apply ScheduledOpenProcess.ext
-      · rfl
-      · exact OpenTheory.IsLawfulMap.map_id
-          (T := openTheory Party m (scheduler mass mass)) process
-  map_comp g f process := by
-    cases process with
-    | mk mass process =>
-      apply ScheduledOpenProcess.ext
-      · rfl
-      · exact OpenTheory.IsLawfulMap.map_comp
-          (T := openTheory Party m (scheduler mass mass)) g f process
+  map_id W := ScheduledOpenProcess.ext rfl <|
+    OpenTheory.IsLawfulMap.map_id (T := openTheory Party m (scheduler W.mass W.mass)) W.process
+  map_comp g f W := ScheduledOpenProcess.ext rfl <|
+    OpenTheory.IsLawfulMap.map_comp (T := openTheory Party m (scheduler W.mass W.mass)) g f
+      W.process
 
 /-- Parallel composition in the mass-aware theory is natural in boundary
 adaptation: masses add on both sides, and the underlying process law is the
@@ -222,11 +213,9 @@ instance lawfulPar_scheduledOpenTheory (Party : Type u) (m : Type w → Type w')
     OpenTheory.IsLawfulPar
       (scheduledOpenTheory.{u, v, w, w'} Party m scheduler) where
   __ := lawfulMap_scheduledOpenTheory Party m scheduler
-  map_par f₁ f₂ W₁ W₂ := by
-    apply ScheduledOpenProcess.ext
-    · rfl
-    · exact OpenTheory.IsLawfulPar.map_par
-        (T := openTheory Party m (scheduler W₁.mass W₂.mass)) f₁ f₂ W₁.process W₂.process
+  map_par f₁ f₂ W₁ W₂ := ScheduledOpenProcess.ext rfl <|
+    OpenTheory.IsLawfulPar.map_par (T := openTheory Party m (scheduler W₁.mass W₂.mass)) f₁ f₂
+      W₁.process W₂.process
 
 /-- Wiring in the mass-aware theory is natural in the still-exposed outer
 boundaries. -/
@@ -235,11 +224,9 @@ instance lawfulWire_scheduledOpenTheory (Party : Type u) (m : Type w → Type w'
     OpenTheory.IsLawfulWire
       (scheduledOpenTheory.{u, v, w, w'} Party m scheduler) where
   __ := lawfulMap_scheduledOpenTheory Party m scheduler
-  map_wire f₁ f₂ W₁ W₂ := by
-    apply ScheduledOpenProcess.ext
-    · rfl
-    · exact OpenTheory.IsLawfulWire.map_wire
-        (T := openTheory Party m (scheduler W₁.mass W₂.mass)) f₁ f₂ W₁.process W₂.process
+  map_wire f₁ f₂ W₁ W₂ := ScheduledOpenProcess.ext rfl <|
+    OpenTheory.IsLawfulWire.map_wire (T := openTheory Party m (scheduler W₁.mass W₂.mass)) f₁ f₂
+      W₁.process W₂.process
 
 /-- Plugging in the mass-aware theory is natural in boundary adaptation. -/
 instance lawfulPlug_scheduledOpenTheory (Party : Type u) (m : Type w → Type w')
@@ -247,11 +234,9 @@ instance lawfulPlug_scheduledOpenTheory (Party : Type u) (m : Type w → Type w'
     OpenTheory.IsLawfulPlug
       (scheduledOpenTheory.{u, v, w, w'} Party m scheduler) where
   __ := lawfulMap_scheduledOpenTheory Party m scheduler
-  map_plug f W K := by
-    apply ScheduledOpenProcess.ext
-    · rfl
-    · exact OpenTheory.IsLawfulPlug.map_plug
-        (T := openTheory Party m (scheduler W.mass K.mass)) f W.process K.process
+  map_plug f W K := ScheduledOpenProcess.ext rfl <|
+    OpenTheory.IsLawfulPlug.map_plug (T := openTheory Party m (scheduler W.mass K.mass)) f
+      W.process K.process
 
 instance (Party : Type u) (m : Type w → Type w') (scheduler : BinaryScheduler m) :
     OpenTheory.IsLawful (scheduledOpenTheory.{u, v, w, w'} Party m scheduler) where

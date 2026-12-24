@@ -277,9 +277,7 @@ of its observation form, by case analysis.
 -/
 @[simp] theorem ObsType_eq_toObservation_fst {X : Type u} (v : ViewMode X) :
     v.ObsType = (toObservation v).1 := by
-  cases v with
-  | react k => rcases k with ⟨_, _⟩; rfl
-  | _ => rfl
+  cases v <;> rfl
 
 /--
 The observation `obsOf v x` agrees with the kernel projection
@@ -288,9 +286,7 @@ The observation `obsOf v x` agrees with the kernel projection
 -/
 theorem obsOf_eq_toObservation_snd {X : Type u} (v : ViewMode X) (x : X) :
     HEq (obsOf v x) ((toObservation v).2 x) := by
-  cases v with
-  | react k => rcases k with ⟨_, _⟩; rfl
-  | _ => rfl
+  cases v <;> rfl
 
 /--
 The `Action` shape of `.react ⟨Obs, toObs⟩` coincides definitionally with
@@ -300,12 +296,9 @@ This makes `.react` the universal `Action` shape: any protocol that builds
 its endpoint with `Observation.Action` can equivalently work with
 `ViewMode.Action (.react ⟨..⟩)`.
 -/
-@[simp] theorem Action_react_eq_Observation_Action {X : Type u}
-    (k : Observation X)
+@[simp] theorem Action_react_eq_Observation_Action {X : Type u} (k : Observation X)
     (m : Type u → Type u) (Cont : X → Type u) :
-    ViewMode.Action (.react k) m Cont
-      = Observation.Action k m Cont := by
-  rcases k with ⟨_, _⟩; rfl
+    ViewMode.Action (.react k) m Cont = Observation.Action k m Cont := by rfl
 
 end ViewMode
 

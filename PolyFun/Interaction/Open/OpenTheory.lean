@@ -553,7 +553,7 @@ Mapping along the identity boundary equivalence does nothing.
 @[simp]
 theorem mapEquiv_refl [IsLawfulMap T] {Δ : PortBoundary} (W : T.Obj Δ) :
     T.mapEquiv (PortBoundary.Equiv.refl Δ) W = W :=
-  map_id (T := T) (Δ := Δ) W
+  map_id W
 
 /--
 Mapping along a composite boundary equivalence is the same as mapping in two
@@ -561,9 +561,8 @@ successive equivalence-guided steps.
 -/
 theorem mapEquiv_trans [IsLawfulMap T] {Δ₁ Δ₂ Δ₃ : PortBoundary}
     (e₁ : PortBoundary.Equiv Δ₁ Δ₂) (e₂ : PortBoundary.Equiv Δ₂ Δ₃) (W : T.Obj Δ₁) :
-    T.mapEquiv (PortBoundary.Equiv.trans e₁ e₂) W = T.mapEquiv e₂ (T.mapEquiv e₁ W) := by
-  simp only [OpenTheory.mapEquiv, PortBoundary.Equiv.trans]
-  exact map_comp (T := T) e₂.toHom e₁.toHom W
+    T.mapEquiv (PortBoundary.Equiv.trans e₁ e₂) W = T.mapEquiv e₂ (T.mapEquiv e₁ W) :=
+  map_comp e₂.toHom e₁.toHom W
 
 @[simp]
 theorem mapEquiv_symm_cancel [IsLawfulMap T] {Δ₁ Δ₂ : PortBoundary}
@@ -596,8 +595,7 @@ theorem mapEquiv_par [IsLawfulPar T] {Δ₁ Δ₁' Δ₂ Δ₂' : PortBoundary}
     (W₁ : T.Obj Δ₁) (W₂ : T.Obj Δ₂) :
     T.mapEquiv (PortBoundary.Equiv.tensorCongr e₁ e₂) (T.par W₁ W₂) =
       T.par (T.mapEquiv e₁ W₁) (T.mapEquiv e₂ W₂) := by
-  simpa [OpenTheory.mapEquiv] using
-    map_par (T := T) e₁.toHom e₂.toHom W₁ W₂
+  simp [mapEquiv, map_par]
 
 /--
 Partial wiring is natural with respect to boundary adaptation.
@@ -666,9 +664,8 @@ through a second equivalence wrapper.
 theorem mapEquiv_plug [IsLawfulPlug T] {Δ₁ Δ₂ : PortBoundary}
     (e : PortBoundary.Equiv Δ₁ Δ₂) (W : T.Obj Δ₁) (K : T.Obj (PortBoundary.swap Δ₂)) :
     T.plug (T.mapEquiv e W) K =
-      T.plug W (T.map (PortBoundary.Hom.swap e.toHom) K) := by
-  simpa [OpenTheory.mapEquiv] using
-    map_plug (T := T) e.toHom W K
+      T.plug W (T.map (PortBoundary.Hom.swap e.toHom) K) :=
+  map_plug e.toHom W K
 
 /-! ### Symmetric monoidal coherence -/
 

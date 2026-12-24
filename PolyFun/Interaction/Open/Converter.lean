@@ -190,10 +190,8 @@ theorem of_dummy [OpenTheory.IsCompactClosed T] {Δ B B' : PortBoundary}
 /-- Every system converter-emulates itself at grade `0` through the identity wire. -/
 theorem refl [OpenTheory.IsCompactClosed T] (I : Indist T M) {Δ B : PortBoundary}
     (W : T.Obj (PortBoundary.tensor Δ B)) :
-    ConvEmulatesVia I 0 W W (OpenTheory.HasIdWire.idWire B) := by
-  unfold ConvEmulatesVia
-  rw [OpenTheory.wire_idWire_right]
-  exact I.refl W
+    ConvEmulatesVia I 0 W W (OpenTheory.HasIdWire.idWire B) :=
+  of_dummy (I.refl _)
 
 /-- Converter emulations compose with grades adding; the composite converter applies `S₂`
 and then `S₁`. This is the dummy-adversary step for the second emulation, with `S₁` as
@@ -248,9 +246,7 @@ theorem wire_context [OpenTheory.IsTraced T] [I.IsWireClosed] {Δ Δ' B B' : Por
     ConvEmulatesVia I ε (T.wire (Γ := PortBoundary.swap Δ) ρ real)
       (T.wire (Γ := PortBoundary.swap Δ) ρ ideal) S := by
   have h' := Indist.IsWireClosed.wire_right (Γ := PortBoundary.swap Δ) ρ h
-  unfold ConvEmulatesVia
-  rw [OpenTheory.wire_assoc]
-  exact h'
+  rwa [← OpenTheory.wire_assoc] at h'
 
 end ConvEmulatesVia
 
@@ -305,9 +301,7 @@ private theorem map_tensor_symm_cancel [OpenTheory.IsLawfulMap T] {Δ Δ' B : Po
     (e : PortBoundary.Equiv Δ Δ') (W : T.Obj (PortBoundary.tensor Δ B)) :
     T.map (PortBoundary.Hom.tensor e.symm.toHom (PortBoundary.Hom.id B))
       (T.map (PortBoundary.Hom.tensor e.toHom (PortBoundary.Hom.id B)) W) = W := by
-  rw [← OpenTheory.map_comp, ← PortBoundary.Hom.tensor_comp,
-    PortBoundary.Equiv.symm_toHom_comp_toHom, PortBoundary.Hom.id_comp,
-    PortBoundary.Hom.tensor_id, OpenTheory.map_id]
+  simp [← OpenTheory.map_comp, ← PortBoundary.Hom.tensor_comp]
 
 /-- Converter emulation is invariant under an equivalence of the honest boundary. -/
 theorem map_left_iff [OpenTheory.IsLawfulWire T] [I.IsMapClosed] {Δ Δ' B B' : PortBoundary}
@@ -315,14 +309,9 @@ theorem map_left_iff [OpenTheory.IsLawfulWire T] [I.IsMapClosed] {Δ Δ' B B' : 
     (e : PortBoundary.Equiv Δ Δ') :
     ConvEmulates I ε (T.map (PortBoundary.Hom.tensor e.toHom (PortBoundary.Hom.id B)) real)
         (T.map (PortBoundary.Hom.tensor e.toHom (PortBoundary.Hom.id B')) ideal) ↔
-      ConvEmulates I ε real ideal := by
-  constructor
-  · rintro ⟨S, h⟩
-    have h' := h.map_left e.symm.toHom
-    rw [map_tensor_symm_cancel, map_tensor_symm_cancel] at h'
-    exact h'.convEmulates
-  · rintro ⟨S, h⟩
-    exact (h.map_left e.toHom).convEmulates
+      ConvEmulates I ε real ideal :=
+  ⟨fun ⟨S, h⟩ => ⟨S, by simpa only [map_tensor_symm_cancel] using h.map_left e.symm.toHom⟩,
+    fun ⟨S, h⟩ => ⟨S, h.map_left e.toHom⟩⟩
 
 end ConvEmulates
 
@@ -381,15 +370,11 @@ theorem convEmulatesVia_ofObservation_iff
     {S : T.Obj (PortBoundary.tensor (PortBoundary.swap B') B)} :
     ConvEmulatesVia (Indist.ofObservation (M := M) Obs) ε real ideal S ↔
       ∀ K : T.Plug (PortBoundary.tensor Δ B),
-        Obs.rel (T.close real K) (T.close ideal (T.wireContextLeft S K)) := by
-  simp only [ConvEmulatesVia, Indist.ofObservation_rel]
-  constructor
-  · intro h K
-    exact Obs.equiv.trans (h.compare K)
-      (Observation.RespectsFactorization.close_wire_left ideal S K)
-  · intro h
-    exact ⟨fun K => Obs.equiv.trans (h K)
-      (Obs.equiv.symm (Observation.RespectsFactorization.close_wire_left ideal S K))⟩
+        Obs.rel (T.close real K) (T.close ideal (T.wireContextLeft S K)) :=
+  ⟨fun h K => Obs.equiv.trans ((Indist.ofObservation_rel.1 h).compare K)
+      (Observation.RespectsFactorization.close_wire_left ideal S K),
+    fun h => Indist.ofObservation_rel.2 ⟨fun K => Obs.equiv.trans (h K)
+      (Obs.equiv.symm (Observation.RespectsFactorization.close_wire_left ideal S K))⟩⟩
 
 /-- With equal backdoors, converter emulation at an observation that respects factorization
 is `UCSecure` over the simulator space of converters, each acting on contexts by
@@ -397,9 +382,8 @@ is `UCSecure` over the simulator space of converters, each acting on contexts by
 theorem convEmulates_ofObservation_iff_ucSecure {real ideal : T.Obj (PortBoundary.tensor Δ B)} :
     ConvEmulates (Indist.ofObservation (M := M) Obs) ε real ideal ↔
       UCSecure real ideal Obs (T.Obj (PortBoundary.tensor (PortBoundary.swap B) B))
-        (fun S => T.wireContextLeft S) := by
-  unfold ConvEmulates UCSecure
-  simp only [convEmulatesVia_ofObservation_iff]
+        (fun S => T.wireContextLeft S) :=
+  exists_congr fun _ => convEmulatesVia_ofObservation_iff
 
 /-- With equal backdoors, converter emulation at an observation that respects factorization
 implies the context-transformer judgment `SecurelyEmulates`, with simulator
