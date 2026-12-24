@@ -135,6 +135,11 @@ and enters a line for each verb that `?` lists. It runs all of the scenarios
 through the actual persistence/publication machine and compares complete states, events,
 reconstructed entries, and output payloads. It also tests rejected inputs, ambiguous write failures, publication/readback
 failures, chunk resumption, exact amended wording, and tampering.
+`PolyFunTest/Examples/Parliament/RandomWalk.lean` walks the rules at random from fixed
+seeds. At each step it enters one of the lines that are in order. It checks four things: no
+breach is recorded, the inputs replay to the same state, every recorded command has a line
+of the shorthand that reads back, and the minutes render. Twelve walks
+enter 1800 lines and 45 of the 48 verbs.
 `scripts/test-parliament-cli.py` runs the two transcripts of the garden club and compares
 the journal, both minutes files and the audit with the fixture, byte for byte. It also
 exercises the compiled executable against real
