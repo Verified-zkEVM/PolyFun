@@ -133,6 +133,11 @@ noncomputable example := @Tensions.passes_twoThirds_eq_literal
 noncomputable example := @Tensions.no_rank_of_amendable_recess
 noncomputable example := @Journal.enter_singleton_of_ok
 noncomputable example := @Journal.Extends.inputs
+noncomputable example := @Journal.retract_accept
+noncomputable example := @Journal.retract_inputs
+noncomputable example := @Journal.Revises.entered
+noncomputable example := @App.machineStep_safe
+noncomputable example := @App.machineStep_keeps
 
 /-- A vote of two to one reaches two thirds under both readings, and a vote of three to two
 under neither. -/

@@ -8,7 +8,7 @@ module
 
 public import Examples.Parliament.Minutes.Render
 public import Examples.Parliament.App.Shorthand
-public import Examples.Parliament.Routine
+public import Examples.Parliament.Retraction
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 
 /-! # The terminal application's explicit persistence and publication protocol -/
@@ -20,10 +20,11 @@ namespace Parliament.App
 /-- Operator actions are distinct from parliamentary commands and never imply adjournment.
 `enter` gives the commands of one line. With `override`, a step that breaches a rule of order
 is recorded with its breach. With `imply`, a command is entered after the routine steps that it
-implies. -/
+implies. `undo` takes the last recorded steps back. -/
 inductive Action where
   | enter (commands : List (Command wordDomain)) (override : Bool := false)
       (imply : Bool := false)
+  | undo (steps : Nat)
   | judge
   | export
   | status
@@ -67,6 +68,7 @@ inductive State (config : Configuration) where
   | stamp (journal : Journal wordDomain config.rules) (commands : List (Command wordDomain))
       (override : Bool := false) (imply : Bool := false)
   | persist (journal : Journal wordDomain config.rules) (entered : Entered journal)
+  | retract (journal : Journal wordDomain config.rules) (steps : Nat)
   | judge (journal : Journal wordDomain config.rules) (request : JudgmentRequest wordDomain)
   | publish (journal : Journal wordDomain config.rules) (exitAfter : Bool)
   | notice (journal : Journal wordDomain config.rules) (message : String)
@@ -75,8 +77,8 @@ inductive State (config : Configuration) where
 
 /-- Read the last acknowledged meeting state, excluding any candidate awaiting persistence. -/
 def State.committed {config : Configuration} : State config → Journal wordDomain config.rules
-  | .ready journal | .stamp journal .. | .persist journal _ | .judge journal _ |
-    .publish journal _ | .notice journal .. => journal
+  | .ready journal | .stamp journal .. | .persist journal _ | .retract journal _ |
+    .judge journal _ | .publish journal _ | .notice journal .. => journal
   | .done result => result.journal
 
 /-- The text of a rejection: the reason, then the names of any further rules of order the
@@ -147,10 +149,45 @@ def finishPersist {config : Configuration} (journal : Journal wordDomain config.
   | .error error =>
     .notice journal ("Journal persistence failed; stop and recover by replay. " ++ error) (some 1)
 
+/-- The journal with its last `steps` recorded steps taken back. Each step is noted in the
+words of the shorthand. -/
+def taken {rules : Rules} (journal : Journal wordDomain rules) (steps : Nat) :
+    Journal wordDomain rules := journal.undo stepText steps
+
+/-- The notice for steps that were taken back, in the order in which they had been entered. -/
+def retractionNotice {rules : Rules} (journal : Journal wordDomain rules) (steps : Nat) :
+    String :=
+  match ((taken journal steps).retracted.drop journal.retracted.length).reverse with
+  | [] => "Nothing was taken back."
+  | [step] => s!"Took back revision {step.revision}: {step.text}"
+  | first :: rest =>
+    let last := (rest.getLast?.getD first).revision
+    s!"Took back revisions {first.revision} to {last}:" ++
+      String.join ((first :: rest).map fun step => s!"\n  {step.text}")
+
+/-- Only a successful persistence response installs the journal without the steps. -/
+def finishRetract {config : Configuration} (journal : Journal wordDomain config.rules)
+    (steps : Nat) (response : Except String Unit) : State config :=
+  match response with
+  | .ok () => .notice (taken journal steps) (retractionNotice journal steps)
+  | .error error =>
+    .notice journal ("Journal persistence failed; stop and recover by replay. " ++ error) (some 1)
+
+/-- Take steps back when the journal has that many. -/
+def retract {config : Configuration} (journal : Journal wordDomain config.rules) (steps : Nat) :
+    State config :=
+  let recorded := journal.history.inputs.length
+  if steps == 0 then .notice journal "Nothing was taken back."
+  else if recorded < steps then
+    .notice journal (if recorded == 0 then "The journal has no recorded step to take back."
+      else s!"The journal has {recorded} recorded steps, so {steps} cannot be taken back.")
+  else .retract journal steps
+
 /-- Process one operator action without performing IO inside the procedural state machine. -/
 def handleAction {config : Configuration} (journal : Journal wordDomain config.rules) :
     Action → State config
   | .enter commands override imply => .stamp journal commands override imply
+  | .undo steps => retract journal steps
   | .judge => match journal.state.judgment with
     | some request => .judge journal request
     | none => .notice journal "No judgment is outstanding."
@@ -177,6 +214,7 @@ def machineStep (config : Configuration) (state : State config) :
       | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
   | .persist journal entered =>
     .inr ⟨.persist entered.next, finishPersist journal entered⟩
+  | .retract journal steps => .inr ⟨.persist (taken journal steps), finishRetract journal steps⟩
   | .judge journal request => .inr ⟨.judge request, fun response => match response with
       | .ok (some reply) => .stamp journal [reply.command journal.state.chair]
       | .ok none => .ready journal
@@ -224,6 +262,25 @@ theorem successful_persistence_extends {config : Configuration}
     ∃ added, (finishPersist journal entered (.ok ())).committed.history.inputs =
       journal.history.inputs ++ added := entered.grows.inputs
 
+/-- Steps whose removal is persisted are taken back, and the journal that is installed is the
+one that was persisted. -/
+theorem successful_retraction_installs {config : Configuration}
+    (journal : Journal wordDomain config.rules) (steps : Nat) :
+    (finishRetract journal steps (.ok ())).committed = taken journal steps := rfl
+
+theorem failed_retraction_preserves {config : Configuration}
+    (journal : Journal wordDomain config.rules) (steps : Nat) (error : String) :
+    (finishRetract journal steps (.error error)).committed = journal := rfl
+
+theorem retract_preserves_committed {config : Configuration}
+    (journal : Journal wordDomain config.rules) (steps : Nat) :
+    (retract journal steps).committed = journal := by
+  unfold retract
+  split
+  · rfl
+  · dsimp only
+    split <;> rfl
+
 theorem committed_wellFormed {config : Configuration} (state : State config) :
     state.committed.state.WellFormed := state.committed.wellFormed
 
@@ -232,6 +289,7 @@ theorem handleAction_preserves_committed {config : Configuration}
     (handleAction journal action).committed = journal := by
   cases action with
   | enter commands override imply => rfl
+  | undo steps => exact retract_preserves_committed journal steps
   | judge => simp only [handleAction]; cases journal.state.judgment <;> rfl
   | «export» => rfl
   | status => rfl
@@ -240,13 +298,13 @@ theorem handleAction_preserves_committed {config : Configuration}
   | note message => rfl
   | invalid message => rfl
 
-/-- Every response to every exposed query extends the acknowledged journal by recorded steps,
-or leaves it as it was. -/
+/-- Every response to every exposed query leaves the acknowledged journal as it was, adds
+recorded steps to it, or takes recorded steps back. -/
 theorem machineStep_safe (config : Configuration) (state : State config) :
     match machineStep config state with
     | .inl _ => True
     | .inr ⟨_, next⟩ =>
-      ∀ response, state.committed.Extends (next response).committed := by
+      ∀ response, state.committed.Revises (next response).committed := by
   cases state with
   | done result => trivial
   | ready journal =>
@@ -254,7 +312,7 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
     cases response with
     | error error => exact .refl
     | ok action =>
-      change journal.Extends (handleAction journal action).committed
+      change journal.Revises (handleAction journal action).committed
       rw [handleAction_preserves_committed]
       exact .refl
   | stamp journal commands override imply =>
@@ -262,14 +320,19 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
     cases response with
     | error error => exact .refl
     | ok now =>
-      change journal.Extends (prepare journal now commands override imply).committed
+      change journal.Revises (prepare journal now commands override imply).committed
       rw [prepare_preserves_committed]
       exact .refl
   | persist journal entered =>
     intro response
     cases response with
     | error error => exact .refl
-    | ok response => cases response; exact entered.grows
+    | ok response => cases response; exact entered.grows.revises
+  | retract journal steps =>
+    intro response
+    cases response with
+    | error error => exact .refl
+    | ok response => cases response; exact Journal.revises_undo stepText steps journal
   | judge journal request =>
     intro response
     cases response with
@@ -288,6 +351,19 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
     cases response with
     | error error => exact .refl
     | ok response => cases response; cases exitCode <;> exact .refl
+
+/-- No response to any exposed query loses an input. The acknowledged journal holds every
+input that it held before, in its history or among the steps that were taken back. -/
+theorem machineStep_keeps (config : Configuration) (state : State config) :
+    match machineStep config state with
+    | .inl _ => True
+    | .inr ⟨_, next⟩ =>
+      ∀ response, state.committed.entered.Subperm (next response).committed.entered := by
+  have safe := machineStep_safe config state
+  generalize machineStep config state = result at safe ⊢
+  rcases result with exit | ⟨effect, next⟩
+  · trivial
+  · exact fun response => (safe response).entered
 
 /-- Publication positions carry their own exact payload guarantee, for any backend whatsoever. -/
 theorem publish_payload {config : Configuration} (journal : Journal wordDomain config.rules)

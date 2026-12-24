@@ -68,6 +68,9 @@ structure Session where
   /-- The commands of the last line entered, and whether the line implies routine steps. A
   line that is only `!` enters them again with an override. -/
   last : IO.Ref (Option (List (Command wordDomain) × Bool))
+  /-- The revisions at which this session has asked for a line, the latest first. Each is
+  greater than the next. `undo` returns to the one before the latest. -/
+  marks : IO.Ref (List Nat)
 
 /-- The time of an input: the time the operator set, or else the local time of this machine. -/
 def now (clock : Clock) : IO Instant := do
@@ -188,9 +191,19 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     print ("Proposed: " ++ questionText names proposal ++ "\n")
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
+  session.marks.modify fun marks => state.revision :: marks.filter (· < state.revision)
   let some text ← line
-      "Action (help, status, audit, judge, export, time, quit, or a command): "
+      "Action (help, status, audit, judge, export, time, undo, quit, or a command): "
     | return .quit
+  if text == "undo" then
+    return match ← session.marks.get with
+      | latest :: before :: _ => .undo (latest - before)
+      | _ => .invalid "no line has been entered in this session that `undo` could take back. \
+          `undo N` takes back the last N recorded steps"
+  if text.startsWith "undo " then
+    return match (text.drop 5).trimAscii.toString.toNat? with
+      | some steps => .undo steps
+      | none => .invalid "expected a number of recorded steps. Usage: undo [N]"
   if text.startsWith "time " then
     return ← setClock session.clock state (text.drop 5).trimAscii.toString
   if text.startsWith "!" then
@@ -226,6 +239,10 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     print "A step that breaches a rule of order is rejected. `!` alone enters the last \
       line again and records each such step with its breaches, and so does `!` before a \
       line. `audit` lists the recorded breaches.\n"
+    print "`undo` takes back the last line that was entered in this session, with the steps \
+      that it implied. `undo N` takes back the last N recorded steps. The journal keeps what \
+      was taken back, and `audit` lists it. Use it for a slip in the record. An assembly \
+      reverses its own acts by motions.\n"
     return .status
   | _ =>
     match ← commandLine state text with

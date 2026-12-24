@@ -521,12 +521,84 @@ def lines : IO Unit := do
     throw (IO.userError "lines: several members are read wrongly")
   IO.println "lines: ok"
 
+/-- `undo` takes recorded steps back. The journal returns to what it was and keeps the steps. -/
+def undo : IO Unit := do
+  let setup : Scenario Unit := start
+  let .ok (_, run) := setup.run {} | throw (IO.userError "undo: scenario failed")
+  let before := script run
+  let revision := run.state.revision
+  let entered (actions : List Action) (failAt : Option Nat := none) :
+      IO (Exit config × Memory) := do
+    let memory := { before with
+      actions := before.actions ++ actions ++ [.quit],
+      times := before.times ++ actions.map fun _ => run.now,
+      failPersistAt := failAt.map (before.actions.length + ·) }
+    let .ok (.done result, final) := execute memory | throw (IO.userError "undo: paused")
+    pure (result, final)
+  let said (final : Memory) (phrase : String) : Bool :=
+    final.messages.any fun message => (message.splitOn phrase).length > 1
+  let moved (word : String) : Action := .enter [.propose 1 (.main ["plant", word])] false true
+  -- A line of three steps is taken back whole. The state and the inputs are those from before.
+  let (result, final) ← entered [moved "tres", .undo 3]
+  unless result.journal.history.inputs == run.inputs && result.journal.state == run.state &&
+      final.persistCount == before.actions.length + 2 do
+    throw (IO.userError "undo: the journal did not return to what it was")
+  unless result.journal.retracted.map (fun step => (step.revision, step.text)) ==
+      [(revision + 3, "move ben plant tres"), (revision + 2, "recognize ben"),
+        (revision + 1, "floor ben")] &&
+      result.journal.entered.length == run.inputs.length + 3 &&
+      said final s!"Took back revisions {revision + 1} to {revision + 3}:\
+        \n  floor ben\n  recognize ben\n  move ben plant tres" do
+    throw (IO.userError "undo: the steps that were taken back are not kept")
+  -- The stored journal gives the same journal back, with the steps that were taken back.
+  let some text := final.journal | throw (IO.userError "undo: nothing was stored")
+  let .ok (wire : WireJournal) := decodeJson text | throw (IO.userError "undo: unreadable")
+  let .ok restored := wire.restore | throw (IO.userError "undo: the stored journal is refused")
+  unless wire.inputs == run.inputs && restored.retracted == result.journal.retracted &&
+      encodeJson wire == text do
+    throw (IO.userError "undo: the stored journal differs")
+  -- A journal from which nothing was taken back is stored as before.
+  let (_, plain) ← entered []
+  unless plain.journal.all fun stored => (stored.splitOn "retracted").length == 1 do
+    throw (IO.userError "undo: a journal with nothing taken back mentions it")
+  -- The line is entered again, corrected, at the revisions that the slip had.
+  let (result, final) ← entered [moved "tres", .undo 1, moved "trees"]
+  unless result.journal.state.revision == revision + 3 &&
+      result.journal.state.proposal.map (·.motion) == some (.main ["plant", "trees"]) &&
+      result.journal.retracted.map (·.text) == ["move ben plant tres"] &&
+      said final s!"Took back revision {revision + 3}: move ben plant tres" do
+    throw (IO.userError "undo: the corrected line was not entered")
+  -- Nothing is taken back when the journal has fewer steps, or when none is asked for.
+  let (result, final) ← entered [.undo 0, .undo (run.inputs.length + 1)]
+  unless result.journal.history.inputs == run.inputs && result.journal.retracted.isEmpty &&
+      final.persistCount == before.actions.length && said final "Nothing was taken back." &&
+      said final s!"The journal has {run.inputs.length} recorded steps, so \
+        {run.inputs.length + 1} cannot be taken back." do
+    throw (IO.userError "undo: steps that the journal does not have were taken back")
+  -- A draft of a revision that was taken back is set aside. The corrected line is published
+  -- at the same revision, and the earlier draft is kept.
+  let (result, final) ← entered [moved "tres", .export, .undo 1, moved "trees"]
+  unless result.code == 0 && final.setAside.map (·.revision) == [revision + 3] &&
+      final.exports.map (·.revision) == [revision + 3] &&
+      final.exports.all (fun output => (output.markdown.splitOn "plant trees").length > 1) &&
+      final.setAside.all (fun output => (output.markdown.splitOn "plant tres").length > 1) do
+    throw (IO.userError "undo: the draft of a revision that was taken back is in the way")
+  -- When the shorter journal cannot be stored, the steps stay.
+  let (result, _) ← entered [moved "tres", .undo 3] (failAt := some 2)
+  unless result.code == 1 && result.journal.history.inputs.length == run.inputs.length + 3 &&
+      result.journal.retracted.isEmpty do
+    throw (IO.userError "undo: steps were taken back without being stored")
+  IO.println "undo: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
 /-- info: lines: ok -/
 #guard_msgs in
 #eval lines
+/-- info: undo: ok -/
+#guard_msgs in
+#eval undo
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes

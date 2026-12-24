@@ -31,11 +31,32 @@ def writeChecked (path : FilePath) (payload : String) : IO Unit := do
   unless actual == payload.toUTF8 do
     throw (IO.userError s!"readback mismatch: {path}")
 
-/-- Persist a complete journal by replacing its name only after staging and readback succeed. -/
+/-- Set aside the published drafts of revisions later than `revision`, the last revision of the
+journal. Such a draft was published before its revision was taken back. It is renamed, and it is
+never deleted or overwritten. A later draft at the same revision can then be published under the
+name of that revision. -/
+def setAsideExports (directory : FilePath) (revision : Nat) : IO Unit := do
+  let exports := directory / "exports"
+  unless ← exports.pathExists do return
+  for entry in ← exports.readDir do
+    let name := entry.fileName
+    if name.startsWith "rev-" then
+      if let some number := (name.drop 4).toString.toNat? then
+        if revision < number then
+          let mut target := exports / s!"taken-back-{name}"
+          let mut copy := 1
+          while ← target.pathExists do
+            copy := copy + 1
+            target := exports / s!"taken-back-{name}-{copy}"
+          IO.FS.rename entry.path target
+
+/-- Persist a complete journal by replacing its name only after staging and readback succeed.
+Drafts of revisions later than its last are then set aside. -/
 def persistJournal (directory : FilePath) (wire : WireJournal) : IO Unit := do
   let staging := directory / "journal.json.pending"
   writeChecked staging (encodeJson wire)
   IO.FS.rename staging (directory / "journal.json")
+  setAsideExports directory wire.inputs.length
 
 /-- Read both immutable export files and compare their exact bytes with the certified payload. -/
 def checkExport {rules : Rules} {metadata : Metadata} {journal : Journal wordDomain rules}
@@ -96,7 +117,7 @@ def restoreJournal (wire : WireJournal) : IO (Journal wordDomain wire.config.rul
 /-- Run the real application through the reusable resumable IO driver. -/
 def runTerminal (config : Configuration) (directory : FilePath)
     (journal : Journal wordDomain config.rules) : IO UInt32 := do
-  let session : Terminal.Session := ⟨← IO.mkRef none, ← IO.mkRef none⟩
+  let session : Terminal.Session := ⟨← IO.mkRef none, ← IO.mkRef none, ← IO.mkRef []⟩
   let result ← (application config).runIO (ioHandler config directory session) (.ready journal)
   return result.code
 

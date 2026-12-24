@@ -102,19 +102,34 @@ A line is therefore entered whole or not at all, and it is persisted with one wr
 committed journal stays unchanged until the persistence response succeeds.
 `prepare_preserves_committed`, `failed_persistence_preserves`,
 `successful_persistence_installs` and `successful_persistence_extends` expose this
-contract. `machineStep_safe` covers every response at every application phase: the
-acknowledged journal after the response extends the one before it, in the sense of
-`Journal.Extends`. `Journal.Extends.inputs` says that an extension keeps the earlier
-inputs and adds inputs after them.
+contract. `Journal.Extends.inputs` says that an extension keeps the earlier inputs and adds
+inputs after them.
+
+The action `undo` takes recorded steps back. `Journal.retract` returns the journal to the
+state and the certified history before its last step, and adds the input of the step to
+`Journal.retracted`. `Journal.retract_accept` says that taking back a step that was just
+recorded restores the journal, apart from that note. The journal without the steps is
+persisted with one write, and it is installed only when the write succeeds
+(`successful_retraction_installs`, `failed_retraction_preserves`).
+
+`machineStep_safe` covers every response at every application phase. The acknowledged
+journal after the response is the one before it, or adds recorded steps to it, or has
+recorded steps taken back, in the sense of `Journal.Revises`. `machineStep_keeps` follows
+from `Journal.Revises.entered`: the journal after the response holds every input that it
+held before, in its history or among the retracted steps. The application loses no input
+that it has acknowledged.
 A publication effect must carry an `Artifacts` certificate for its journal.
 
 The directory contains:
 
 - `journal.json`: format/semantics version 2, initial configuration, and accepted inputs.
-  Each input is a time and a command.
+  Each input is a time and a command. When steps were taken back, `retracted` lists them:
+  the revision that each had, its input, and the step in words. Replay reads only `inputs`.
 - `meeting.lock`: the separate inode locked for the entire single-writer session.
 - `journal.json.pending`: staged journal replacement, ignored during recovery.
 - `exports/rev-N/minutes.json` and `minutes.md`: an immutable pair for revision N.
+- `exports/taken-back-rev-N/`: a pair that was published for revision N before that
+  revision was taken back.
 - `exports/.pending-N/`: staging files that may remain after interrupted publication.
 
 A journal replacement is written and flushed to staging, checked by byte readback,
@@ -129,6 +144,11 @@ can be rewritten by a retry; an invalid existing final export produces an error.
 Export failure preserves committed meeting history. A failed explicit export returns
 to the menu; a failed exit export produces a nonzero process status.
 
+When `undo` takes back a revision that has a published pair, the pair no longer matches
+the journal. Storing the shorter journal renames the directory of the pair to
+`taken-back-rev-N`, with a number after it if that name is taken. The pair is not deleted
+or changed. A later pair for revision N is then published under `rev-N`.
+
 File write/read/rename/lock operations are opaque Lean runtime primitives. The kernel
 proof establishes which certified payload the machine requests, not physical disk
 persistence, power-loss durability, filesystem honesty, or an arbitrary handler's
@@ -142,7 +162,8 @@ Run `lake exe polyfun-parliament --help` for workflows, or `example-config` for 
 JSON configuration template. `new` refuses an existing meeting directory. `resume`
 validates and replays the journal before presenting input. `replay` writes exports
 without opening a live meeting; `verify` checks both files without changing them.
-`audit` lists the breaches of the rules of order that a journal records.
+`audit` lists the breaches of the rules of order that a journal records, and the recorded
+steps that were taken back.
 All loaders reject unknown journal versions and report the zero-based index of the
 first input that is rejected. They rebuild states and certificates instead of loading
 purported proofs, event histories, or saved states.
@@ -161,6 +182,29 @@ The journal stores the override with the input, as `"override": true`. It does n
 the flags. Replay finds them again, and a journal that drops an override does not replay.
 The `audit` action and the `audit` subcommand list every recorded breach with its
 revision, its time, the rule and the citation. The minutes do not contain them.
+
+The person who keeps the journal makes slips: a word misspelled, a vote entered for the
+wrong member. `undo` takes back the last line that was entered in the session, with the
+steps that it implied. The corrected line then takes the same revisions:
+
+```
+Accepted revisions 8 to 10:
+  floor ben (implied)
+  recognize ben (implied)
+  move ben fund the libary
+Took back revisions 8 to 10:
+  floor ben
+  recognize ben
+  move ben fund the libary
+```
+
+`undo N` takes back the last N recorded steps, whichever session entered them. The journal
+keeps what was taken back, and `audit` lists it after the breaches. Nothing is derived
+from these steps: the state, the minutes and the audit of breaches come from the inputs
+that remain.
+
+`undo` corrects the record. It is not a way to reverse what the assembly did. When the
+assembly changes its mind, the record shows the motion by which it did so.
 
 The configuration gives `epoch`, the time at which the record begins. No input is
 earlier. Dates are written `YYYY-MM-DD` and times `YYYY-MM-DDTHH:MM:SS`.

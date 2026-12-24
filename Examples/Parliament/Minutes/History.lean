@@ -86,6 +86,16 @@ theorem History.replays_strict {rules : Rules} {initial state : AssemblyState D}
       .ok (state, history.events) :=
   replay_complete (history.strictTrace regular)
 
+/-- A recorded step that was taken back. -/
+structure Retracted (D : MotionDomain) where
+  /-- The revision that the step had produced. -/
+  revision : Nat
+  /-- The input of the step. -/
+  input : Input D
+  /-- The step in words, as it was shown when it was taken back. -/
+  text : String
+  deriving DecidableEq
+
 /-- An initialized assembly with its exact accepted execution history. -/
 structure Journal (D : MotionDomain) (rules : Rules) where
   /-- Validated starting state, before any commands. -/
@@ -96,18 +106,22 @@ structure Journal (D : MotionDomain) (rules : Rules) where
   state : AssemblyState D
   /-- Certified path from initialization to the current state. -/
   history : History rules initial state
+  /-- The recorded steps that were taken back, in the order in which they were taken back.
+  Nothing is derived from them. -/
+  retracted : List (Retracted D) := []
 
 /-- Start a journal only from a structurally valid assembly. -/
 def Journal.start (rules : Rules) (initial : AssemblyState D) :
     Except Rejection (Journal D rules) :=
-  if h : initial.WellFormed then .ok ⟨initial, h, initial, .nil⟩
+  if h : initial.WellFormed then .ok ⟨initial, h, initial, .nil, []⟩
   else .error (.impossible .invalidState)
 
 /-- Extend through the existing polynomial meeting system's update operation. -/
 def Journal.accept {rules : Rules} (journal : Journal D rules)
     (input : EnabledInput rules journal.state) : Journal D rules :=
   ⟨journal.initial, journal.initialValid,
-    (meetingSystem D rules).update journal.state input, .snoc journal.history input⟩
+    (meetingSystem D rules).update journal.state input, .snoc journal.history input,
+    journal.retracted⟩
 
 /-- Validate a raw input without changing the original journal on rejection. -/
 def Journal.submit {rules : Rules} (journal : Journal D rules) (input : Input D) :

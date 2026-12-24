@@ -38,6 +38,8 @@ structure Memory where
   journal : Option String := none
   /-- Immutable published payloads. -/
   exports : List MemoryExport := []
+  /-- Published payloads of revisions that were taken back afterwards. -/
+  setAside : List MemoryExport := []
   /-- Diagnostics issued by the state machine. -/
   messages : List String := []
   /-- Persistence attempts, including failed attempts. -/
@@ -83,11 +85,15 @@ def memoryHandler (config : Configuration) : PFunctor.Handler (StateM Memory) (E
         let memory ← get
         let count := memory.persistCount + 1
         let fail := memory.failPersistAt == some count
+        let written := !fail || memory.failAfterWrite
+        let stale (output : MemoryExport) : Bool :=
+          written && journal.state.revision < output.revision
         set { memory with
           persistCount := count,
-          journal := if !fail || memory.failAfterWrite then
-            some (encodeJson (snapshot config journal))
-            else memory.journal }
+          journal := if written then some (encodeJson (snapshot config journal))
+            else memory.journal,
+          exports := memory.exports.filter (!stale ·),
+          setAside := memory.setAside ++ memory.exports.filter stale }
         if fail then pure (Except.error "injected journal failure") else pure (Except.ok ())
     | .publish journal payload => do
         let memory ← get

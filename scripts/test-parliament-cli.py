@@ -378,6 +378,52 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert ('Dev Anand moved “plant trees” (question 2). '
             'The motion was adopted by unanimous consent.') in md
     run('verify', implied / 'journal.json', exported(implied, 38))
+
+    # `undo` takes back the last line of the session, with the steps that it implied. The
+    # journal keeps what was taken back. The corrected line takes the same revisions.
+    undo = root / 'undo'
+    lines = ['undo', 'time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
+             'move ben fund the libary', 'undo', 'move ben fund the library', 'second cleo',
+             'undo 99', 'undo x', 'undo 0', 'quit']
+    result = run('new', '--config', config_path, '--dir', undo, text='\n'.join(lines) + '\n')
+    assert ('Input error: no line has been entered in this session that `undo` could take '
+            'back. `undo N` takes back the last N recorded steps') in result.stdout
+    assert ('Took back revisions 8 to 10:\n  floor ben\n  recognize ben\n'
+            '  move ben fund the libary\n') in result.stdout
+    assert 'The journal has 11 recorded steps, so 99 cannot be taken back.' in result.stdout
+    assert 'Input error: expected a number of recorded steps. Usage: undo [N]' in result.stdout
+    assert 'Nothing was taken back.' in result.stdout
+    stored = journal(undo)
+    assert len(stored['inputs']) == 11
+    assert stored['inputs'][9]['command']['propose']['motion'] == {
+        'main': {'text': ['fund', 'the', 'library']}}
+    assert [(step['revision'], step['text']) for step in stored['retracted']] == [
+        (10, 'move ben fund the libary'), (9, 'recognize ben'), (8, 'floor ben')]
+    first = exported(undo, 11)
+    run('verify', undo / 'journal.json', first)
+    # A later session takes back recorded steps by number. The draft of revision 11 was
+    # published, so it is set aside under another name and is not deleted.
+    lines = ['undo', 'undo 2', 'audit', 'move ben fund the museum', 'second dev', 'quit']
+    result = run('resume', undo, text='\n'.join(lines) + '\n')
+    assert 'no line has been entered in this session' in result.stdout
+    assert ('Took back revisions 10 to 11:\n  move ben fund the library\n  second cleo\n'
+            ) in result.stdout
+    assert ('No recorded step breaches a rule of order.\n5 recorded steps were taken back:\n'
+            'revision 10, 2026-01-15 19:00: move ben fund the libary\n') in result.stdout
+    assert 'revision 11, 2026-01-15 19:00: second cleo\n' in result.stdout
+    assert [i['command'] for i in journal(undo)['inputs'][9:]] == [
+        {'propose': {'actor': 1, 'motion': {'main': {'text': ['fund', 'the', 'museum']}}}},
+        {'second': {'actor': 3}}]
+    assert len(journal(undo)['retracted']) == 5
+    assert 'museum' in (exported(undo, 11) / 'minutes.md').read_text()
+    run('verify', undo / 'journal.json', exported(undo, 11))
+    # The draft that was set aside is what the journal said then, and is not what it says now.
+    aside = undo / 'exports' / 'taken-back-rev-11'
+    assert 'library' in (aside / 'minutes.md').read_text()
+    run('verify', undo / 'journal.json', aside, success=False)
+    # The audit of a stored journal lists what was taken back.
+    result = run('audit', undo / 'journal.json')
+    assert '5 recorded steps were taken back:' in result.stdout
     # Two members share a first name, so the first name alone names neither.
     twins = copy.deepcopy(config)
     twins['members'][1]['name'] = 'Ada Okoro'

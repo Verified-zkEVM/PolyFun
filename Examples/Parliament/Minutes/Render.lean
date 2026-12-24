@@ -185,15 +185,26 @@ def flagText (flag : Flag) : String :=
   s!"revision {flag.revision}, {instantText flag.time}: {flag.rule.name}: {flag.rule.title} " ++
     s!"[RONR {flag.rule.cite}]"
 
-/-- The audit of a journal: every breach of a rule of order that it records. The minutes do not
-contain them. -/
+/-- One line for a recorded step that was taken back: the revision it had, its time and the
+step in words. -/
+def retractedText (step : Retracted wordDomain) : String :=
+  s!"revision {step.revision}, {instantText step.input.time}: {step.text}"
+
+/-- The audit of a journal: every breach of a rule of order that it records, and every recorded
+step that was taken back. The minutes contain neither. -/
 def auditText {rules : Rules} (journal : Journal wordDomain rules) : String :=
-  match journal.history.flags with
-  | [] => "No recorded step breaches a rule of order."
-  | flags =>
-    let count := if flags.length == 1 then "1 recorded breach" else
-      s!"{flags.length} recorded breaches"
-    s!"{count} of the rules of order:\n" ++ "\n".intercalate (flags.map flagText)
+  let breaches := match journal.history.flags with
+    | [] => "No recorded step breaches a rule of order."
+    | flags =>
+      let count := if flags.length == 1 then "1 recorded breach" else
+        s!"{flags.length} recorded breaches"
+      s!"{count} of the rules of order:\n" ++ "\n".intercalate (flags.map flagText)
+  match journal.retracted with
+  | [] => breaches
+  | steps =>
+    let count := if steps.length == 1 then "1 recorded step was" else
+      s!"{steps.length} recorded steps were"
+    s!"{breaches}\n{count} taken back:\n" ++ "\n".intercalate (steps.map retractedText)
 
 /-- The rules of order that the assembly does not apply, as a sentence for the status notice.
 The text is empty when every rule is in force. -/

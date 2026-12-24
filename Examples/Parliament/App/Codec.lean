@@ -302,6 +302,12 @@ def Configuration.start (config : Configuration) :
       | .error error => .error s!"invalid initial state: {error.describe}"
       | .ok journal => .ok journal
 
+instance : ToJson (Retracted wordDomain) := ⟨fun step => Json.mkObj [
+  ("revision", toJson step.revision), ("input", toJson step.input), ("text", toJson step.text)]⟩
+instance : FromJson (Retracted wordDomain) := ⟨fun json => do
+  pure ⟨← json.getObjValAs? Nat "revision", ← json.getObjValAs? (Input wordDomain) "input",
+    ← json.getObjValAs? String "text"⟩⟩
+
 /-- The only persisted source of procedural truth; no saved state or event claims are loaded. -/
 structure WireJournal where
   /-- Schema and procedure-semantics revision. -/
@@ -310,7 +316,21 @@ structure WireJournal where
   config : Configuration
   /-- Accepted commands with their times, in execution order. -/
   inputs : List (Input wordDomain)
-  deriving DecidableEq, ToJson, FromJson
+  /-- The recorded steps that were taken back. They are kept as a note and are not replayed. -/
+  retracted : List (Retracted wordDomain) := []
+  deriving DecidableEq
+
+/-- A journal as a file stores it. The `retracted` field is written only when a step was taken
+back. -/
+instance : ToJson WireJournal := ⟨fun wire => Json.mkObj ([("version", toJson wire.version),
+  ("config", toJson wire.config), ("inputs", toJson wire.inputs)] ++
+    if wire.retracted.isEmpty then [] else [("retracted", toJson wire.retracted)])⟩
+instance : FromJson WireJournal := ⟨fun json => do
+  let retracted ← match json.getObjVal? "retracted" with
+    | .ok value => fromJson? value
+    | .error _ => pure []
+  pure ⟨← json.getObjValAs? Nat "version", ← json.getObjValAs? Configuration "config",
+    ← json.getObjValAs? (List (Input wordDomain)) "inputs", retracted⟩⟩
 
 /-- Decode JSON with a stable, user-visible parse error. -/
 def decodeJson {α : Type} [FromJson α] (text : String) : Except String α := do
@@ -328,11 +348,11 @@ def WireJournal.restore (wire : WireJournal) :
   let journal ← wire.config.start
   match journal.replay wire.inputs with
   | .error (index, error) => throw s!"input {index}: {error.describe}"
-  | .ok result => pure result
+  | .ok result => pure { result with retracted := wire.retracted }
 
 /-- Capture a committed journal for persistence; proofs and computed states stay out of the wire. -/
 def snapshot (config : Configuration) (journal : Journal wordDomain config.rules) : WireJournal :=
-  ⟨2, config, journal.history.inputs⟩
+  ⟨2, config, journal.history.inputs, journal.retracted⟩
 
 end App
 end Parliament
