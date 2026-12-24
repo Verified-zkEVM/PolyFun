@@ -431,6 +431,34 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert {entry['meeting'] for entry in minutes['entries']} == {0, 1}
     assert minutes['adjourned'] is True and len(minutes['unresolved']) == 1
 
+    # The roster is part of the record. A member is admitted by adding the member to the
+    # stored roster, and the record replays under it. A member who has acted is not removed.
+    grown = root / 'club-grown'
+    grown.mkdir()
+    stored = json.loads((club / 'journal.json').read_text())
+    stored['config']['members'].append(
+        {'id': 6, 'name': 'Gus Hale', 'votes': True, 'countsForQuorum': True})
+    (grown / 'journal.json').write_text(json.dumps(stored, ensure_ascii=False))
+    march = ['time 2026-03-12T19:00', 'convene 2026-04-09', 'here ana bo chen gus', 'open',
+             'approve 1', 'next', 'move gus plant tulips by the gate', 'resume 15', 'carried',
+             'next', 'move gus plant tulips by the gate', 'second bo', 'carried', 'adjourned',
+             'quit']
+    result = run('resume', grown, text='\n'.join(march) + '\n')
+    # The question that was postponed to this meeting comes before new business.
+    assert result.stdout.count('Rejected') == 1
+    assert ('Rejected at `move gus plant tulips by the gate`: out of order: business comes up '
+            'in its class, and business that is due comes first') in result.stdout
+    printed = run('minutes', grown / 'journal.json', '--meeting', 2).stdout
+    assert 'the minutes of meeting 1 were approved as read.' in printed
+    assert 'Gus Hale moved “plant tulips by the gate”' in printed
+    assert 'Dee Abara moved “order seeds from the co\\-op”' in printed
+    shrunk = root / 'club-shrunk'
+    shrunk.mkdir()
+    stored['config']['members'] = [m for m in stored['config']['members'] if m['id'] != 4]
+    (shrunk / 'journal.json').write_text(json.dumps(stored, ensure_ascii=False))
+    assert 'no such member is on the roster' in run(
+        'resume', shrunk, text='quit\n', success=False).stderr
+
     # An amendment names its place by words of the main motion. The journal stores numbers.
     phrase = root / 'phrase'
     lines = ['time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
