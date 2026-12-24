@@ -14,8 +14,9 @@ public import PolyFun.PFunctor.Handler
 /-!
 # Polynomial meeting and judgment interfaces
 
-Every direction of `MeetingP` is a certified legal input. An interpreter chooses
-directions during execution, including answers to the currently outstanding judgment.
+Every direction of `MeetingP` is an input with a proof that the engine records it. An
+interpreter chooses directions during execution, including answers to the outstanding
+judgment.
 The same source map drives both indexed scripts and the ongoing dynamical system.
 -/
 
@@ -44,31 +45,43 @@ def JudgmentReply.command {request : JudgmentRequest D} (reply : JudgmentReply r
     (chair : MemberId) : Command D :=
   .answerJudgment chair request.id request.revision reply.answer
 
-/-- A concrete direction includes its command, output, and inference derivation. -/
+/-- A concrete direction includes its input, output, and inference derivation. -/
 structure EnabledInput (rules : Rules) (s : AssemblyState D) where
-  /-- The concrete command selected by the environment. -/
-  command : Command D
+  /-- The timed command selected by the environment. -/
+  input : Input D
   /-- The certified successor state. -/
   next : AssemblyState D
   /-- The events produced by the selected command. -/
   events : List Event
-  legal : LegalStep rules s command next events
+  recorded : RecordedStep rules s input next events
 
-/-- Validate a raw command and package its legal-step certificate. -/
-def checkInput (rules : Rules) (s : AssemblyState D) (command : Command D) :
-    Except RuleError (EnabledInput rules s) :=
-  match h : step rules s command with
+/-- The command of a direction. -/
+abbrev EnabledInput.command {rules : Rules} {s : AssemblyState D}
+    (enabled : EnabledInput rules s) : Command D := enabled.input.command
+
+/-- The rules of order that a direction breaches. They are empty unless its input overrides the
+rules. -/
+def EnabledInput.flags {rules : Rules} {s : AssemblyState D} (enabled : EnabledInput rules s) :
+    List RuleCode := Parliament.flags rules s enabled.input
+
+/-- Validate a raw input and package the certificate of its recorded step. -/
+def checkInput (rules : Rules) (s : AssemblyState D) (input : Input D) :
+    Except Rejection (EnabledInput rules s) :=
+  match h : step rules s input with
   | .error error => .error error
-  | .ok (next, events) => .ok ⟨command, next, events, step_sound rules s next command events h⟩
+  | .ok (next, events) =>
+    .ok ⟨input, next, events, step_sound rules s next input events h⟩
 
-/-- Ask an external handler for the outstanding judgment, then validate its concrete reply. -/
+/-- Ask an external handler for the outstanding judgment, then validate its concrete reply as
+an input at the given time. -/
 def answerInput {m : Type → Type} [Monad m] (rules : Rules) (s : AssemblyState D)
-    (handler : JudgmentHandler D m) : m (Except RuleError (EnabledInput rules s)) := do
+    (now : Instant) (handler : JudgmentHandler D m) :
+    m (Except Rejection (EnabledInput rules s)) := do
   match s.judgment with
-  | none => pure (.error .judgmentRequired)
+  | none => pure (.error (.impossible .judgmentRequired))
   | some request =>
     let reply ← handler request
-    pure (checkInput rules s (reply.command s.chair))
+    pure (checkInput rules s { time := now, command := reply.command s.chair })
 
 /-- One await-input shape; the next state depends on the actual response. -/
 def MeetingP (D : MotionDomain) (rules : Rules) : IPFunctor.Endo (AssemblyState D) where
@@ -76,7 +89,7 @@ def MeetingP (D : MotionDomain) (rules : Rules) : IPFunctor.Endo (AssemblyState 
   B s _ := EnabledInput rules s
   src _ _ input := input.next
 
-/-- A finite PolyFun indexed free computation over legal meeting inputs. -/
+/-- A finite PolyFun indexed free computation over recorded meeting inputs. -/
 abbrev Script (rules : Rules) (X : AssemblyState D → Type) (s : AssemblyState D) :=
   IPFunctor.IFreeM (MeetingP D rules) X s
 
@@ -100,78 +113,79 @@ def meetingSystem (D : MotionDomain) (rules : Rules) :
 theorem system_update_eq_src (rules : Rules) (s : AssemblyState D) (input : EnabledInput rules s) :
     (meetingSystem D rules).update s input = (MeetingP D rules).src s () input := rfl
 
-theorem system_update_legal (rules : Rules) (s : AssemblyState D) (input : EnabledInput rules s) :
-    LegalStep rules s input.command ((meetingSystem D rules).update s input) input.events :=
-  input.legal
+theorem system_update_recorded (rules : Rules) (s : AssemblyState D)
+    (input : EnabledInput rules s) :
+    RecordedStep rules s input.input ((meetingSystem D rules).update s input) input.events :=
+  input.recorded
 
 theorem system_update_wellFormed (rules : Rules) (s : AssemblyState D)
     (input : EnabledInput rules s) : ((meetingSystem D rules).update s input).WellFormed :=
-  input.legal.wellFormed
+  input.recorded.wellFormed
 
 /-- A finite path through the open machine, recording the chosen directions. -/
-inductive MeetingPath (rules : Rules) : AssemblyState D → List (Command D) →
+inductive MeetingPath (rules : Rules) : AssemblyState D → List (Input D) →
     AssemblyState D → List Event → Type where
   | nil (s : AssemblyState D) : MeetingPath rules s [] s []
   | cons {s last : AssemblyState D} (input : EnabledInput rules s)
-      {commands : List (Command D)} {events : List Event}
-      (tail : MeetingPath rules input.next commands last events) :
-      MeetingPath rules s (input.command :: commands) last (input.events ++ events)
+      {inputs : List (Input D)} {events : List Event}
+      (tail : MeetingPath rules input.next inputs last events) :
+      MeetingPath rules s (input.input :: inputs) last (input.events ++ events)
 
-theorem MeetingPath.legalTrace {rules : Rules} {s last : AssemblyState D}
-    {commands : List (Command D)} {events : List Event}
-    (path : MeetingPath rules s commands last events) :
-    LegalTrace rules s commands last events := by
+theorem MeetingPath.recordedTrace {rules : Rules} {s last : AssemblyState D}
+    {inputs : List (Input D)} {events : List Event}
+    (path : MeetingPath rules s inputs last events) :
+    RecordedTrace rules s inputs last events := by
   induction path with
   | nil s => exact .nil s
-  | cons input tail ih => exact .cons input.legal ih
+  | cons input tail ih => exact .cons input.recorded ih
 
 theorem MeetingPath.replays {rules : Rules} {s last : AssemblyState D}
-    {commands : List (Command D)} {events : List Event}
-    (path : MeetingPath rules s commands last events) :
-    replay rules s commands = .ok (last, events) :=
-  replay_complete path.legalTrace
+    {inputs : List (Input D)} {events : List Event}
+    (path : MeetingPath rules s inputs last events) :
+    replay rules s inputs = .ok (last, events) :=
+  replay_complete path.recordedTrace
 
-theorem LegalTrace.hasMeetingPath {rules : Rules} {s last : AssemblyState D}
-    {commands : List (Command D)} {events : List Event}
-    (trace : LegalTrace rules s commands last events) :
-    Nonempty (MeetingPath rules s commands last events) := by
+theorem RecordedTrace.hasMeetingPath {rules : Rules} {s last : AssemblyState D}
+    {inputs : List (Input D)} {events : List Event}
+    (trace : RecordedTrace rules s inputs last events) :
+    Nonempty (MeetingPath rules s inputs last events) := by
   induction trace with
   | nil s => exact ⟨.nil s⟩
   | cons head tail ih =>
     obtain ⟨path⟩ := ih
     exact ⟨.cons ⟨_, _, _, head⟩ path⟩
 
-theorem meetingPath_iff_legalTrace (rules : Rules) (s last : AssemblyState D)
-    (commands : List (Command D)) (events : List Event) :
-    Nonempty (MeetingPath rules s commands last events) ↔
-      LegalTrace rules s commands last events :=
-  ⟨fun ⟨path⟩ => path.legalTrace, LegalTrace.hasMeetingPath⟩
+theorem meetingPath_iff_recordedTrace (rules : Rules) (s last : AssemblyState D)
+    (inputs : List (Input D)) (events : List Event) :
+    Nonempty (MeetingPath rules s inputs last events) ↔
+      RecordedTrace rules s inputs last events :=
+  ⟨fun ⟨path⟩ => path.recordedTrace, RecordedTrace.hasMeetingPath⟩
 
 /-- The observable execution of a finite indexed script. -/
 inductive ScriptRun (rules : Rules) {X : AssemblyState D → Type} :
-    {s : AssemblyState D} → Script rules X s → List (Command D) →
+    {s : AssemblyState D} → Script rules X s → List (Input D) →
     (last : AssemblyState D) → X last → List Event → Prop where
   | pure {s : AssemblyState D} (x : X s) : ScriptRun rules (.pure x) [] s x []
   | input {s last : AssemblyState D} (direction : EnabledInput rules s)
       (continuation : (input : EnabledInput rules s) → Script rules X input.next)
-      {commands : List (Command D)} {result : X last} {events : List Event}
-      (tail : ScriptRun rules (continuation direction) commands last result events) :
-      ScriptRun rules (.liftBind () continuation) (direction.command :: commands)
+      {inputs : List (Input D)} {result : X last} {events : List Event}
+      (tail : ScriptRun rules (continuation direction) inputs last result events) :
+      ScriptRun rules (.liftBind () continuation) (direction.input :: inputs)
         last result (direction.events ++ events)
 
-theorem ScriptRun.legalTrace {rules : Rules} {X : AssemblyState D → Type}
-    {s last : AssemblyState D} {script : Script rules X s} {commands : List (Command D)}
+theorem ScriptRun.recordedTrace {rules : Rules} {X : AssemblyState D → Type}
+    {s last : AssemblyState D} {script : Script rules X s} {inputs : List (Input D)}
     {result : X last} {events : List Event}
-    (run : ScriptRun rules script commands last result events) :
-    LegalTrace rules s commands last events := by
+    (run : ScriptRun rules script inputs last result events) :
+    RecordedTrace rules s inputs last events := by
   induction run with
   | pure _ => exact .nil _
-  | input direction continuation tail ih => exact .cons direction.legal ih
+  | input direction continuation tail ih => exact .cons direction.recorded ih
 
 theorem ScriptRun.replays {rules : Rules} {X : AssemblyState D → Type}
-    {s last : AssemblyState D} {script : Script rules X s} {commands : List (Command D)}
+    {s last : AssemblyState D} {script : Script rules X s} {inputs : List (Input D)}
     {result : X last} {events : List Event}
-    (run : ScriptRun rules script commands last result events) :
-    replay rules s commands = .ok (last, events) := replay_complete run.legalTrace
+    (run : ScriptRun rules script inputs last result events) :
+    replay rules s inputs = .ok (last, events) := replay_complete run.recordedTrace
 
 end Parliament

@@ -21,22 +21,29 @@ namespace Parliament
 /-- How a resolved question was decided; consent never invents a tally. -/
 inductive DecisionMethod where
   | counted (tally : Tally)
+  /-- The chair announced the result of a vote that was not counted. -/
+  | voice
   | consent
   deriving DecidableEq
 
 /-- Recordable actions, retaining the exact question version at their boundary. -/
 inductive MinuteAction (D : MotionDomain) where
-  | opened
+  | opened (caller : MemberId) (presiding : Bool)
+  | chairTaken (member : MemberId)
   | decided (question : Question D) (adopted : Bool) (method : DecisionMethod)
   | notSeconded (question : Question D)
   | withdrawn (question : Question D)
-  | ruled (request : Nat) (issue : IssueKind) (answer : Ruling)
-  | appealResolved (request : Nat) (sustained : Bool)
+  | ruled (request : RequestId) (issue : IssueKind) (answer : Ruling)
+  | appealResolved (request : RequestId) (sustained : Bool)
   | suspended (question : Question D) (disposition : Disposition)
   | resumed (question : Question D)
   | expired (question : Question D)
-  | recessed (untilSecond : Nat)
+  | recessed (ends : Instant)
   | adjourned
+  /-- A note that the secretary entered. -/
+  | noted (text : String)
+  /-- The minutes of an earlier meeting were approved, as read when `correction` is empty. -/
+  | approved (meeting : Nat) (correction : String)
   deriving DecidableEq
 
 /-- A recordable action with its chronological and source-event coordinates. -/
@@ -45,16 +52,17 @@ structure MinuteEntry (D : MotionDomain) where
   meeting : Nat
   /-- Session in which the action occurred. -/
   session : Nat
-  /-- Supplied civil date at the action boundary. -/
-  date : Date
-  /-- Supplied within-day clock reading. -/
-  second : Nat
+  /-- The time of the input that produced the action. -/
+  time : Instant
   /-- Accepted transaction revision. -/
   revision : Nat
   /-- Zero-based index within that transaction's emitted events. -/
   eventIndex : Nat
   /-- Typed action; speech text and individual ballots have no constructor. -/
   action : MinuteAction D
+  /-- The wording that the question of the action amends, when the question is an amendment of
+  a main motion. The minutes word the amendment by it. -/
+  amends : Option D.Content := none
   deriving DecidableEq
 
 variable {D : MotionDomain}
@@ -67,15 +75,39 @@ def pendingWording (s : AssemblyState D) (id : QuestionId) : Option (Question D)
 def suspendedWording (s : AssemblyState D) (id : QuestionId) : Option (Question D) :=
   (s.suspended.flatMap (·.questions)).find? (fun q => q.id == id)
 
+/-- The question that an action concerns, when it concerns one. -/
+def MinuteAction.question? : MinuteAction D → Option (Question D)
+  | .decided question .. | .notSeconded question | .withdrawn question |
+    .suspended question _ | .resumed question | .expired question => some question
+  | _ => none
+
+/-- The wording that a question amends in a state. A primary amendment amends the main motion
+that it names, when that motion is pending or awaits the chair's statement. -/
+def amendedWording (s : AssemblyState D) (question : Question D) : Option D.Content :=
+  match question.motion with
+  | .primary target _ =>
+    ((s.pending ++ s.proposal.toList).find? (·.id == target)).bind fun amended =>
+      match amended.motion with
+      | .main text => some text
+      | _ => none
+  | _ => none
+
 /-- The editorial policy uses the accepted command and source state, not just a bare event. -/
 def recordAction (s : AssemblyState D) (command : Command D) : Event → Option (MinuteAction D)
-  | .opened .. => some .opened
+  | .opened .. =>
+    match command with
+    | .openMeeting actor => some (.opened actor (s.presides actor))
+    | _ => none
+  | .chairTaken member => some (.chairTaken member)
   | .decided id adopted tally =>
     match command with
     | .announce _ => (pendingWording s id).map (fun q => .decided q adopted (.counted tally))
     | .lackSecond _ =>
       (s.proposal.filter (fun q => q.id == id)).map .notSeconded
     | _ => none
+  | .declared id adopted count =>
+    (pendingWording s id).map fun q =>
+      .decided q adopted (match count with | some tally => .counted tally | none => .voice)
   | .consentGranted id =>
     (pendingWording s id).map (fun q => .decided q true .consent)
   | .withdrawn id => (pendingWording s id).map .withdrawn
@@ -86,16 +118,18 @@ def recordAction (s : AssemblyState D) (command : Command D) : Event → Option 
     (pendingWording s id).map (fun q => .suspended q disposition)
   | .resumed id => (suspendedWording s id).map .resumed
   | .expired id => (suspendedWording s id).map .expired
-  | .recessed untilSecond => some (.recessed untilSecond)
+  | .recessed ends => some (.recessed ends)
   | .adjourned _ => some .adjourned
+  | .noted text => some (.noted text)
+  | .minutesApproved meeting correction => some (.approved meeting correction)
   | _ => none
 
 /-- Attach the successor boundary and event index to a contextual action. -/
 def recordEntry (before after : AssemblyState D) (command : Command D)
     (item : Nat × Event) : Option (MinuteEntry D) :=
   (recordAction before command item.2).map fun action =>
-    ⟨after.calendar.meeting, after.calendar.session, after.calendar.today,
-      after.nowSecond, after.revision, item.1, action⟩
+    ⟨after.calendar.meeting, after.calendar.session, after.now, after.revision, item.1, action,
+      action.question?.bind (amendedWording before)⟩
 
 /-- The document fragment generated by one accepted transaction. -/
 def receiptEntries {rules : Rules} {s : AssemblyState D} (input : EnabledInput rules s) :

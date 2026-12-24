@@ -24,7 +24,7 @@ def propose (rules : Rules) (s : AssemblyState D) (actor : MemberId) (motion : M
     RuleProgram (Result D) := do
   business s
   member s actor
-  ensure (actor != s.chair) .lacksFloor
+  rule .chairImpartial (actor != s.chair)
   match motion with
   | .appeal rulingId =>
     let r ← need s.ruling .tooLate
@@ -57,23 +57,28 @@ def propose (rules : Rules) (s : AssemblyState D) (actor : MemberId) (motion : M
 def second (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
   member s actor
   business s
-  ensure (actor != s.chair) .lacksFloor
+  rule .chairImpartial (actor != s.chair)
   let q ← need s.proposal .noQuestion
   ensure (actor != q.maker) .alreadySeconded
   ensure q.seconder.isNone .alreadySeconded
   pure ({ s with proposal := some { q with seconder := some actor } }, [.seconded q.id actor])
 
-/-- Transfer an approved, sufficiently seconded proposal into pending business. -/
+/-- Put a sufficiently seconded proposal before the assembly. By stating the question the chair
+admits the motion, so an open request for a ruling on it is closed with no ruling. A request
+about anything else is answered first, and a ruling waits for its appeal. -/
 def stateQuestion (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
     RuleProgram (Result D) := do
   chair s actor
   business s
   let q ← need s.proposal .noQuestion
-  if q.motion.kind != .appeal then settled s
-  ensure q.approved .judgmentRequired
-  ensure (q.seconder.isSome || q.motion.kind == .withdrawal) .needsSecond
+  ensure (s.judgment.all fun r => r.proposal.any (·.id == q.id)) .judgmentRequired
+  if q.motion.kind != .appeal then
+    ensure (s.ruling.isNone || s.pending.any (fun q => q.motion.kind == .appeal)) .tooLate
+  rule .secondRequired (q.seconder.isSome || q.motion.kind == .withdrawal)
   applicable rules s q.motion
-  pure ({ s with pending := q :: s.pending, proposal := none, floor := none }, [.stated q.id])
+  pure ({ s with
+    pending := q :: s.pending, proposal := none, floor := none, judgment := none },
+    [.stated q.id])
 
 /-- Dispose of a proposal for which no second has been supplied. -/
 def lackSecond (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
@@ -102,7 +107,7 @@ def withdraw (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
     settled s
     let q ← question s
     ensure (q.maker == actor) .wrongTarget
-    ensure (s.floor.all (fun f => f.member == actor)) .floorOccupied
+    rule .floorOccupied (s.floor.all (fun f => f.member == actor))
     quorum rules s
     let request := newQuestion s actor (.withdrawal q.id)
     pure ({ s with proposal := some request, floor := none, nextId := s.nextId + 1 },
@@ -121,11 +126,11 @@ def recognize (s : AssemblyState D) (actor memberId : MemberId) : RuleProgram (R
   business s
   settled s
   member s memberId
-  ensure s.floor.isNone .floorOccupied
-  ensure (s.requests.contains memberId) .lacksFloor
+  rule .floorOccupied s.floor.isNone
+  ensure (s.requests.contains memberId) .noFloorRequest
   ensure s.proposal.isNone .businessPending
   pure ({ s with
-    floor := some ⟨memberId, s.nowSecond, false⟩,
+    floor := some ⟨memberId, s.now, false⟩,
     requests := s.requests.filter (· != memberId) }, [.recognized memberId])
 
 /-- Begin a speech subject to debate eligibility and the daily speech count. -/
@@ -135,14 +140,16 @@ def speak (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProgram
   settled s
   ownsFloor s actor
   let q ← question s
-  ensure (isDebatable s q && !q.closed) .debateClosed
-  ensure (actor != s.chair || q.motion.kind == .appeal) .lacksFloor
-  let floor ← need s.floor .lacksFloor
+  rule .undebatable (isDebatable s q)
+  rule .debateClosed (!q.closed)
+  rule .chairImpartial (actor != s.chair || q.motion.kind == .appeal)
+  let floor ← need s.floor .noFloor
   ensure (!floor.speaking) .duplicate
-  ensure (speechCount s q.id actor < speechLimit rules s q actor) .speechLimit
+  rule .speechLimit (speechCount s q.id actor < speechLimit rules s q actor)
   pure ({ s with
-    floor := some { floor with speaking := true, sinceSecond := s.nowSecond },
-    speeches := ⟨q.id, actor, s.calendar.today⟩ :: s.speeches }, [.spoke q.id actor])
+    floor := some { floor with speaking := true, since := s.now },
+    speeches := ⟨q.id, (s.pending.find? (·.motion.kind == .main)).map (·.id), actor,
+      s.now.date⟩ :: s.speeches }, [.spoke q.id actor])
 
 /-- Release the actor's own floor. -/
 def yieldFloor (s : AssemblyState D) (actor : MemberId) : RuleProgram (Result D) := do
@@ -158,7 +165,7 @@ def pointOfOrder (s : AssemblyState D) (actor : MemberId) (reason : String) (rem
   ensure s.judgment.isNone .judgmentRequired
   ensure s.ruling.isNone .unsupported
   let req : JudgmentRequest D :=
-    { id := s.nextId, revision := s.revision + 1, issue := .pointOfOrder,
+    { id := ⟨s.nextId⟩, revision := s.revision + 1, issue := .pointOfOrder,
       proposal := none, context := s.pending, raisedBy := actor, reason, remedy,
       suspended := s.suspended.flatMap (·.questions), history := s.history,
       debatable := s.activeQuestion.any (fun q => isDebatable s q) }
@@ -169,7 +176,8 @@ def pointOfOrder (s : AssemblyState D) (actor : MemberId) (reason : String) (rem
     [.judgmentRequested req.id req.issue])
 
 /-- Record a reply to the exact outstanding request and question versions. -/
-def answerJudgment (s : AssemblyState D) (actor request revision : Nat) (answer : Ruling) :
+def answerJudgment (s : AssemblyState D) (actor : MemberId) (request : RequestId)
+    (revision : Nat) (answer : Ruling) :
     RuleProgram (Result D) := do
   chair s actor
   let req ← need s.judgment .staleJudgment
@@ -199,15 +207,15 @@ def openVote (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProg
   let q ← question s
   ensure (s.ruling.isNone || s.pending.any (fun q => q.motion.kind == .appeal)) .tooLate
   substantiveQuorum rules s q.motion
-  ensure s.floor.isNone .floorOccupied
-  ensure (q.closed || !isDebatable s q ||
-    !s.requests.any (fun m => canDebate rules s q m)) .pendingSpeakers
+  rule .floorOccupied s.floor.isNone
+  rule .rightToDebate (q.closed || !isDebatable s q ||
+    !s.requests.any (fun m => canDebate rules s q m))
   pure ({ s with phase := .voting, poll := some ⟨q.id, []⟩ }, [.voteOpened q.id])
 
 /-- Record or replace a present eligible member's choice before announcement. -/
 def vote (s : AssemblyState D) (actor : MemberId) (choice : Vote) : RuleProgram (Result D) := do
   ensure (s.phase == .voting) .wrongPhase
-  ensure (s.canVote actor) .ineligibleVoter
+  rule .voterEligible (s.canVote actor)
   let poll ← need s.poll .wrongPhase
   pure ({ s with poll := some (poll.record actor choice) }, [.voteCast poll.question actor choice])
 
@@ -219,10 +227,43 @@ def announce (rules : Rules) (s : AssemblyState D) (actor : MemberId) : RuleProg
   let q ← question s
   ensure (poll.question == q.id) .wrongTarget
   substantiveQuorum rules s q.motion
-  ensure (chairVoteRelevant rules s q poll) .chairVoteIrrelevant
+  rule .chairVote (chairVoteRelevant rules s q poll)
   let adopted := outcome rules s q poll
   let (next, events) ← dispose s adopted
   pure (next, .decided q.id adopted poll.tally :: events)
+
+/-- The premises that the announcements of an unrecorded vote share: the chair announces the
+result of the open poll on the immediately pending question, and no member's vote is
+recorded. -/
+def unrecorded (s : AssemblyState D) (actor : MemberId) : RuleProgram (Question D) := do
+  chair s actor
+  ensure (s.phase == .voting) .wrongPhase
+  let poll ← need s.poll .wrongPhase
+  let q ← question s
+  ensure (poll.question == q.id) .wrongTarget
+  ensure poll.ballots.isEmpty .votesRecorded
+  pure q
+
+/-- Announce the result of a vote that was not counted, as the chair judges it. A voice vote
+and an uncounted rising vote end this way. -/
+def declare (rules : Rules) (s : AssemblyState D) (actor : MemberId) (adopted : Bool) :
+    RuleProgram (Result D) := do
+  let q ← unrecorded s actor
+  substantiveQuorum rules s q.motion
+  let (next, events) ← dispose s adopted
+  pure (next, .declared q.id adopted none :: events)
+
+/-- Announce a counted vote by the number on each side. The result follows from the count. No
+count has more votes than there are voting members present. The quorum is checked again when
+the result is announced. -/
+def count (rules : Rules) (s : AssemblyState D) (actor : MemberId) (tally : Tally) :
+    RuleProgram (Result D) := do
+  let q ← unrecorded s actor
+  ensure (decide (tally.cast ≤ s.presentVoters)) .invalidTally
+  substantiveQuorum rules s q.motion
+  let adopted := result rules s q tally
+  let (next, events) ← dispose s adopted
+  pure (next, .declared q.id adopted (some tally) :: events)
 
 /-- Open an explicit opportunity to object to adoption without a counted vote. -/
 def seekConsent (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
@@ -234,7 +275,7 @@ def seekConsent (rules : Rules) (s : AssemblyState D) (actor : MemberId) :
   let q ← question s
   ensure (s.ruling.isNone || s.pending.any (fun q => q.motion.kind == .appeal)) .tooLate
   substantiveQuorum rules s q.motion
-  ensure s.floor.isNone .floorOccupied
+  rule .floorOccupied s.floor.isNone
   pure ({ s with phase := .consent, consentObjector := none }, [.consentOpened q.id])
 
 /-- End the consent attempt and return the question to ordinary consideration. -/

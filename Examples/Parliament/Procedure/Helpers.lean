@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Examples.Parliament.Model
 public import Examples.Parliament.Rulebook
 
 /-! # Shared parliamentary premises and judgment continuations -/
@@ -22,17 +23,17 @@ variable {D : MotionDomain}
 /-- Candidate state and emitted events before transaction-boundary certification. -/
 abbrev Result (D : MotionDomain) := AssemblyState D × List Event
 
-/-- Require the configured chair's identity. -/
+/-- Require the occupant of the chair, present. -/
 def chair (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (actor == s.chair) .notChair
+  rule .presidingOfficer (s.presides actor)
 
 /-- Require a roster member whose presence is recorded. -/
 def member (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (s.isPresent actor) .notMember
+  rule .memberPresent (s.isPresent actor)
 
 /-- Require enough eligible members to be present. -/
 def quorum (rules : Rules) (s : AssemblyState D) : RuleProgram Unit :=
-  ensure (s.hasQuorum rules) .noQuorum
+  rule .quorum (s.hasQuorum rules)
 
 /-- Require the ordinary business phase. -/
 def business (s : AssemblyState D) : RuleProgram Unit :=
@@ -45,11 +46,34 @@ def settled (s : AssemblyState D) : RuleProgram Unit := do
 
 /-- Require the actor to hold the floor. -/
 def ownsFloor (s : AssemblyState D) (actor : MemberId) : RuleProgram Unit :=
-  ensure (s.floor.any (fun f => f.member == actor)) .lacksFloor
+  rule .floorRequired (s.floor.any (fun f => f.member == actor))
 
 /-- Require and retrieve the immediately pending question. -/
 def question (s : AssemblyState D) : RuleProgram (Question D) :=
   need s.activeQuestion .noQuestion
+
+/-- Advance the clock to the time of an input. A speech whose time has run out releases the
+floor, and so does a speech begun on an earlier date. The clock of a speaker whom a point of
+order interrupted does not run during the interruption. -/
+def advance (rules : Rules) (s : AssemblyState D) (now : Instant) : AssemblyState D :=
+  let sameDay := now.date == s.now.date
+  { s with
+    now,
+    floor := s.floor.filter fun f =>
+      !f.speaking || (sameDay && now.second < f.since.second + rules.speechSeconds),
+    review := s.review.map fun r =>
+      { r with
+        floor := r.floor.bind fun f =>
+          if sameDay then
+            some { f with
+              since := { f.since with second := f.since.second + (now.second - s.now.second) } }
+          else none } }
+
+/-- The member has spoken on a question that is still pending, or while a main question that is
+still pending was before the assembly. -/
+def spokeOnPending (s : AssemblyState D) (memberId : MemberId) : Bool :=
+  s.speeches.any fun speech => speech.member == memberId &&
+    s.pending.any fun q => q.id == speech.question || speech.main == some q.id
 
 /-- Identify the supported recess and adjournment exceptions to quorum. -/
 def allowsNoQuorum (motion : Motion D) : Bool :=
@@ -60,12 +84,12 @@ def allowsNoQuorum (motion : Motion D) : Bool :=
 /-- Require quorum unless this motion is a supported exception. -/
 def substantiveQuorum (rules : Rules) (s : AssemblyState D) (motion : Motion D) :
     RuleProgram Unit :=
-  ensure (allowsNoQuorum motion || s.hasQuorum rules) .noQuorum
+  rule .quorum (allowsNoQuorum motion || s.hasQuorum rules)
 
 /-- Count a member's speeches on this question during the current civil day. -/
 def speechCount (s : AssemblyState D) (question : QuestionId) (member : MemberId) : Nat :=
   (s.speeches.filter (fun x => x.question == question && x.member == member &&
-    x.date == s.calendar.today)).length
+    x.date == s.now.date)).length
 
 /-- Determine debate eligibility, including the current appeal's context. -/
 def isDebatable (s : AssemblyState D) (q : Question D) : Bool :=
@@ -78,21 +102,27 @@ def speechLimit (rules : Rules) (s : AssemblyState D) (q : Question D) (actor : 
   if q.motion.kind == .appeal then if actor == s.chair then 2 else 1
   else rules.speechesPerQuestion
 
-/-- Determine whether a queued member remains entitled to speak on this question. -/
+/-- Determine whether a queued member remains entitled to speak on this question. The chair's
+abstention from debate and the limit on speeches end the entitlement only in an assembly that
+applies them. -/
 def canDebate (rules : Rules) (s : AssemblyState D) (q : Question D) (actor : MemberId) : Bool :=
   s.isPresent actor && isDebatable s q && !q.closed &&
-    (actor != s.chair || q.motion.kind == .appeal) &&
-    speechCount s q.id actor < speechLimit rules s q actor
+    (actor != s.chair || q.motion.kind == .appeal || !rules.applies .chairImpartial) &&
+    (speechCount s q.id actor < speechLimit rules s q actor || !rules.applies .speechLimit)
 
 /-- Choose the configured main-motion basis or prescribed procedural cast-vote basis. -/
-def denominator (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Nat :=
+def denominator (rules : Rules) (s : AssemblyState D) (q : Question D) (tally : Tally) : Nat :=
   -- Subsidiary and incidental motions keep their prescribed cast-vote thresholds.
   let basis := if q.motion.kind == .main then rules.ordinaryBasis else .cast
-  poll.tally.denominator basis s.presentVoters s.votingCount
+  tally.denominator basis s.presentVoters s.votingCount
+
+/-- Compute the prescribed result of a question from the number of votes on each side. -/
+def result (rules : Rules) (s : AssemblyState D) (q : Question D) (tally : Tally) : Bool :=
+  tally.passes q.motion.kind.threshold (denominator rules s q tally)
 
 /-- Compute the prescribed result from a question and its poll. -/
 def outcome (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Bool :=
-  poll.tally.passes q.motion.kind.threshold (denominator rules s q poll)
+  result rules s q poll.tally
 
 /-- Require any nonabstaining chair vote to change the computed outcome. -/
 def chairVoteRelevant (rules : Rules) (s : AssemblyState D) (q : Question D) (poll : Poll) : Bool :=
@@ -116,16 +146,16 @@ def issueFor : Motion D → IssueKind
 def hasDueBusiness (s : AssemblyState D) : Bool :=
   s.suspended.any fun b =>
     match b.disposition with
-    | .postponed date => date.ordinal ≤ s.calendar.today.ordinal
+    | .postponed date => date.ordinal ≤ s.now.date.ordinal
     | _ => false
 
-/-- Allocate a fresh question with its initial approval requirement. -/
+/-- Allocate a fresh question. -/
 def newQuestion (s : AssemblyState D) (actor : MemberId) (motion : Motion D) : Question D :=
-  { id := s.nextId, maker := actor, motion, approved := !needsJudgment motion }
+  { id := ⟨s.nextId⟩, maker := actor, motion }
 
 /-- Capture the proposed wording and surrounding business for an external judgment. -/
 def issueRequest (s : AssemblyState D) (q : Question D) : JudgmentRequest D :=
-  { id := s.nextId + 1, revision := s.revision + 1, issue := issueFor q.motion,
+  { id := ⟨s.nextId + 1⟩, revision := s.revision + 1, issue := issueFor q.motion,
     proposal := some q, context := s.pending, raisedBy := q.maker,
     suspended := s.suspended.flatMap (·.questions), history := s.history,
     reason := "Determine admissibility in the recorded context",
@@ -157,7 +187,7 @@ def finishRuling (s : AssemblyState D) (r : JudgmentRecord D) (allowed : Bool) :
     { base with
       proposal := base.proposal.bind fun q =>
         if q.id == proposed.id && q.version == proposed.version then
-          if allowed then some { q with approved := true } else none
+          if allowed then some q else none
         else some q }
   | none =>
     if !allowed then base
@@ -177,18 +207,18 @@ def applicable (rules : Rules) (s : AssemblyState D) (motion : Motion D) : RuleP
   match motion with
   | .main _ =>
     ensure s.pending.isEmpty .businessPending
-    ensure (s.businessClass == .newBusiness && !hasDueBusiness s) .wrongPrecedence
+    rule .orderOfBusiness (s.businessClass == .newBusiness && !hasDueBusiness s)
   | .primary target edit =>
     let q ← question s
     ensure (q.id == target) .wrongTarget
-    ensure (!q.closed) .debateClosed
+    rule .debateClosed (!q.closed)
     match q.motion with
     | .main text => ensure (D.apply text edit).isSome .invalidAmendment
     | _ => .reject .unsupported
   | .secondary target edit =>
     let q ← question s
     ensure (q.id == target) .wrongTarget
-    ensure (!q.closed) .debateClosed
+    rule .debateClosed (!q.closed)
     match q.motion with
     | .primary parent primary =>
       let main ← need (s.pending.find? (fun x => x.id == parent)) .wrongTarget
@@ -197,41 +227,43 @@ def applicable (rules : Rules) (s : AssemblyState D) (motion : Motion D) : RuleP
       | _ => .reject .invalidAmendment
     | _ => .reject .invalidAmendment
   | .refer committee =>
-    ensure (s.committees.contains committee) .unknownCommittee
+    ensure (s.hasCommittee committee) .unknownCommittee
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.refer.rank && !q.closed) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.refer.rank)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
   | .postpone dueDate =>
     ensure s.ruling.isNone .unsupported
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.postpone.rank && !q.closed) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.postpone.rank)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
-    ensure (decide dueDate.Valid && s.calendar.today.ordinal < dueDate.ordinal &&
-      dueDate.ordinal ≤ s.calendar.nextRegular.ordinal &&
-      s.calendar.today.withinQuarter dueDate && s.calendar.termsContinue) .invalidDate
+    ensure (decide dueDate.Valid && s.now.date.ordinal < dueDate.ordinal) .invalidDate
+    rule .postponeLimit (dueDate.ordinal ≤ s.calendar.nextRegular.ordinal &&
+      s.now.date.withinQuarter dueDate && s.calendar.termsContinue)
   | .previousQuestion through =>
     let q ← question s
-    ensure (isDebatable s q && !q.closed) .debateClosed
+    rule .undebatable (isDebatable s q)
+    rule .debateClosed (!q.closed)
     ensure (s.pending.any (fun q => q.id == through)) .wrongTarget
     ensure (s.pending.takeWhile (fun q => q.id != through) |>.all
       (fun q => q.motion.kind != .appeal)) .wrongTarget
   | .table =>
     let q ← question s
-    ensure (q.motion.kind.rank < MotionKind.table.rank) .wrongPrecedence
+    rule .precedence (q.motion.kind.rank < MotionKind.table.rank)
     ensure (s.pending.any (fun q => q.motion.kind == .main)) .wrongTarget
   | .takeFromTable target =>
     ensure s.pending.isEmpty .businessPending
     let bundle ← need (s.suspended.find? (fun b => b.id == target)) .noBusiness
     ensure (bundle.disposition == .tabled) .wrongTarget
-    ensure (s.businessClass != .reports || bundle.businessClass == .reports) .wrongPrecedence
+    rule .orderOfBusiness (s.businessClass != .reports || bundle.businessClass == .reports)
     ensure (bundle.expiresAfterSession.all (fun n => s.calendar.session ≤ n)) .expired
-  | .recess endSecond =>
-    ensure (s.nowSecond < endSecond) .invalidDate
-    ensure (s.activeQuestion.all (fun q => q.motion.kind.rank < MotionKind.recess.rank))
-      .wrongPrecedence
+  | .recess ends =>
+    ensure (decide ends.Valid && decide (s.now < ends)) .invalidDate
+    rule .precedence (s.activeQuestion.all (fun q => q.motion.kind.rank < MotionKind.recess.rank))
   | .adjourn =>
     ensure s.ruling.isNone .unsupported
-    ensure (s.activeQuestion.all (fun q => q.motion.kind != .adjourn)) .wrongPrecedence
+    rule .precedence (s.activeQuestion.all (fun q => q.motion.kind != .adjourn))
   | .withdrawal target =>
     let q ← need (s.pending.find? (fun q => q.id == target)) .wrongTarget
     ensure (q.motion.kind == .main || q.motion.kind == .primary ||
