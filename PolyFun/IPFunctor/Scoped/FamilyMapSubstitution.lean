@@ -132,10 +132,7 @@ theorem liftMany_heq {w : W} {Γ Δ Γ' Δ' Ξ Ξ' : List (S w)}
     {θ : σ.Substitution Γ Δ} {η : σ.Substitution Γ' Δ'}
     (hθ : HEq θ η) (hΞ : Ξ = Ξ') :
     HEq (liftMany θ Ξ) (liftMany η Ξ') := by
-  cases hΓ
-  cases hΔ
-  cases hΞ
-  cases eq_of_heq hθ
+  subst hΓ hΔ hΞ hθ
   rfl
 
 end Substitution
@@ -193,13 +190,12 @@ theorem Hom.PreservesReindex.preservesSubstitution (h : Hom σ τ M f)
           | h c y =>
             simp only [ScopedVar.index_map, Ambient.index_var] at hxy
             cases ScopedVar.sigma_eq_of_index_eq x y hxy
-            rw [Substitution.map_apply, Substitution.reindex_var, Substitution.reindex_var,
-              Substitution.map_apply]
-            exact compatible μ op p (θ _ x)
+            simpa only [Substitution.map_apply, Substitution.reindex_var] using
+              compatible μ op p (θ _ x)
   apply eq_of_heq
   apply (Substitution.cast_heq _ _ _).trans
   apply (Substitution.cast_heq List.map_append List.map_append _).symm.trans
-  apply (heq_of_eq (Substitution.map_liftMany _ _ _ _)).trans
+  rw [Substitution.map_liftMany]
   exact Substitution.liftMany_heq (Ambient.map_context _ _ hs Γ)
     (Ambient.map_context _ _ hs Δ) hm (h.binders μ op p)
 

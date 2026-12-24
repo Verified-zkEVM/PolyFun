@@ -70,13 +70,10 @@ theorem substitute_bind (h : CommandSubstitution P Q) {s : I} (x : IFreeM P X s)
     (g : ∀ t, X t → IFreeM P Y t) :
     (x.bind g).substitute h = (x.substitute h).bind (fun t y => (g t y).substitute h) := by
   induction x using IFreeM.inductionOn with
-  | pure _ _ => simp only [pure_bind, substitute_pure]
+  | pure _ _ => rfl
   | liftBind s a next ih =>
-      simp only [bind_liftBind, substitute_liftBind, bind_assoc]
-      congr 1
-      funext t ⟨b, e⟩
-      cases e
-      exact ih b
+      rw [substitute_liftBind, bind_assoc]
+      exact congrArg (h s a).bind (funext₂ fun | _, ⟨b, rfl⟩ => ih b)
 
 /-- Substituting the single-node trees of a lens is transport along that lens. -/
 @[simp] theorem substitute_toSubstitution (l : Lens P Q) {s : I} (x : IFreeM P X s) :

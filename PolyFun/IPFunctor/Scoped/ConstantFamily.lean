@@ -81,17 +81,12 @@ variable {σ : ScopedSignature.{u, v, w} S} {Γ : List S} {a : S}
   t.reindex (Y := fun j : Judgment S => ScopedVar j.1 j.2)
     σ.fromFamilyReindexing (fun _ x => x)
 
-@[simp] theorem fromFamily_toFamily (t : σ.Term Γ a) : fromFamily t.toFamily = t := by
-  rw [fromFamily, toFamily, IFreeM.reindex_comp]
-  exact IFreeM.reindex_id t
+@[simp] theorem fromFamily_toFamily (t : σ.Term Γ a) : fromFamily t.toFamily = t :=
+  (IFreeM.reindex_comp ..).trans (IFreeM.reindex_id t)
 
 @[simp] theorem toFamily_fromFamily (t : σ.asFamily.Term () Γ a) :
-    (fromFamily t).toFamily = t := by
-  rw [fromFamily, toFamily, IFreeM.reindex_comp]
-  have h : σ.fromFamilyReindexing.comp σ.toFamilyReindexing =
-      Reindexing.id σ.asFamily.polynomial := rfl
-  rw [h]
-  exact IFreeM.reindex_id t
+    (fromFamily t).toFamily = t :=
+  (IFreeM.reindex_comp ..).trans (IFreeM.reindex_id t)
 
 end Term
 end IPFunctor.ScopedSignature

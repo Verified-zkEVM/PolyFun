@@ -313,16 +313,11 @@ variable {σ : ScopedFamily.{u, v, w, z} W S}
   induction t using Term.inductionOn with
   | hvar w Γ a x => rfl
   | hnode w Γ a op args ih =>
-      simp only [rename_node, Ambient.mapRenaming_id]
-      congr 1
-      funext p
-      have h : (ScopedSignature.Renaming.liftMany
+      have h (p : σ.Arg op) : (ScopedSignature.Renaming.liftMany
           (Γ := (σ.ambient op p).context Γ) (fun _ x => x) (σ.binders op p) :
-          ScopedSignature.Renaming _ _) = fun _ x => x := by
-        funext a x
-        exact ScopedSignature.Renaming.liftMany_id _ x
-      rw [h]
-      exact ih p
+          ScopedSignature.Renaming _ _) = fun _ x => x :=
+        funext fun _ => funext fun x => ScopedSignature.Renaming.liftMany_id _ x
+      simp only [rename_node, Ambient.mapRenaming_id, h, ih]
 
 /-- Renaming composition commutes with every parameter and value binder. -/
 theorem rename_rename {w : W} {Γ Δ Θ : List (S w)} {a : S w} (t : σ.Term w Γ a)
@@ -334,10 +329,9 @@ theorem rename_rename {w : W} {Γ Δ Θ : List (S w)} {a : S w} (t : σ.Term w �
       simp only [rename_node]
       congr 1
       funext p
-      rw [ih p]
+      rw [ih p, Ambient.mapRenaming_comp]
       congr 1
       funext a x
-      rw [Ambient.mapRenaming_comp (σ.ambient op p) ρ τ]
       exact (ScopedSignature.Renaming.liftMany_comp _ _ _ x).symm
 
 end Term

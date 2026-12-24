@@ -118,10 +118,7 @@ variable {P : Endo.{uI, uA, uB} I} {Q : Endo.{uJ, uC, uD} J} {f : I → J}
     t.reindex (Reindexing.id P) (fun _ x => x) = t := by
   induction t with
   | pure x => rfl
-  | liftBind a next ih =>
-    simp only [reindex_liftBind, Reindexing.id]
-    congr 1
-    exact funext ih
+  | liftBind a next ih => exact congrArg (IFreeM.liftBind a) (funext ih)
 
 /-- Index transport commutes with reindexing. -/
 theorem reindex_cast (h : Reindexing P Q f) (leaf : ∀ s, X s → Y (f s))
@@ -140,10 +137,8 @@ theorem reindex_comp {K : Type uK} {R : Endo.{uK, uE, uF} K}
   induction t with
   | pure x => rfl
   | liftBind a next ih =>
-      simp only [reindex_liftBind, reindex_cast, ih, Reindexing.comp]
-      congr 1
-      funext b
-      exact transport_trans _ _ _
+      simp only [reindex_liftBind, reindex_cast, ih, transport_trans]
+      rfl
 where
   transport_trans {j k l : K} (e : j = k) (d : k = l) (t : IFreeM R Z j) :
       d ▸ (e ▸ t) = (e.trans d) ▸ t := by

@@ -104,10 +104,8 @@ def child (tree : IM P i) (direction : P.B i tree.head) :
   refine {
     toM := (PFunctor.M.dest tree).snd direction
     root_eq := wellIndexed (.root tree) direction
-    wellIndexed := fun vertex => ?_
+    wellIndexed := fun vertex => wellIndexed (.child direction vertex)
   }
-  intro nextDirection
-  exact wellIndexed (.child direction vertex) nextDirection
 
 /-- Destructor of the indexed final coalgebra. -/
 def dest (tree : IM P i) : P.Obj (IM P) i :=
@@ -123,8 +121,7 @@ def eraseObj (node : P.Obj (IM P) i) :
 destruction with the root index bundled into the shape. -/
 theorem toM_dest (tree : IM P i) :
     PFunctor.M.dest tree.toM = eraseObj (dest tree) := by
-  rcases tree with ⟨tree, rootEq, wellIndexed⟩
-  cases rootEq
+  obtain ⟨tree, rfl, _⟩ := tree
   rfl
 
 /-- Two indexed M-trees are equal when their sigma-erased trees are equal;
@@ -144,37 +141,24 @@ def mk (node : P.Obj (IM P) i) : IM P i := by
   let tree := PFunctor.M.mk underlying
   refine {
     toM := tree
-    root_eq := ?_
+    root_eq := rfl
     wellIndexed := ?_
   }
-  · simp [rootIndex, tree, underlying]
-  · intro vertex
-    cases vertex with
-    | root =>
-        simpa [tree, underlying, EdgeCoherent, rootIndex] using
-          fun direction => (children direction).root_eq
-    | child direction next =>
-        dsimp only [PFunctor.M.Vertex.subtree]
-        intro nextDirection
-        exact (children direction).wellIndexed next nextDirection
+  intro vertex
+  cases vertex with
+  | root => exact fun direction => (children direction).root_eq
+  | child direction next => exact (children direction).wellIndexed next
 
 @[simp]
-theorem head_mk (node : P.Obj (IM P) i) : (mk node).head = node.fst := by
-  rcases node with ⟨shape, children⟩
-  rfl
+theorem head_mk (node : P.Obj (IM P) i) : (mk node).head = node.fst := rfl
 
 @[simp]
-theorem dest_mk (node : P.Obj (IM P) i) : dest (mk node) = node := by
-  rcases node with ⟨shape, children⟩
-  rfl
+theorem dest_mk (node : P.Obj (IM P) i) : dest (mk node) = node := rfl
 
 @[simp]
 theorem mk_dest (tree : IM P i) : mk (dest tree) = tree := by
-  apply ext
-  rcases tree with ⟨tree, rootEq, wellIndexed⟩
-  cases rootEq
-  simp only [mk, dest, head, rootIndex]
-  exact PFunctor.M.mk_dest tree
+  obtain ⟨tree, rfl, _⟩ := tree
+  exact ext _ _ (PFunctor.M.mk_dest tree)
 
 /-- Constructor/destructor equivalence for the indexed final coalgebra. -/
 def destEquiv : IM P i ≃ P.Obj (IM P) i where
@@ -186,8 +170,8 @@ def destEquiv : IM P i ≃ P.Obj (IM P) i where
 /-- Equality of indexed M-trees follows from equality of their one-step
 destructions. -/
 theorem eq_of_dest_eq {left right : IM P i}
-    (h : dest left = dest right) : left = right := by
-  rw [← mk_dest left, ← mk_dest right, h]
+    (h : dest left = dest right) : left = right :=
+  destEquiv.injective h
 
 @[simp]
 theorem dest_inj {left right : IM P i} :
@@ -215,33 +199,12 @@ theorem corecTree_vertex
       EdgeCoherent P (PFunctor.M.Vertex.subtree vertex) := by
   intro tree hTree vertex
   induction vertex generalizing seed with
-  | root treeAt =>
-      subst treeAt
-      rcases seed with ⟨index, state⟩
-      change EdgeCoherent P
-        (PFunctor.M.corec (totalStep (P := P) step) ⟨index, state⟩)
-      simp only [EdgeCoherent, rootIndex]
-      rw [PFunctor.M.dest_corec_apply]
-      dsimp only [totalStep, PFunctor.Obj.fst_mk, PFunctor.Obj.snd_mk]
-      intro direction
-      rw [PFunctor.M.dest_corec_apply]
-      rfl
+  | root =>
+      subst hTree
+      exact fun _ => rfl
   | child direction next ih =>
-      cases hTree
-      rcases seed with ⟨index, state⟩
-      have hDest :
-          PFunctor.M.dest
-              (PFunctor.M.corec (totalStep (P := P) step) ⟨index, state⟩) =
-            .mk ⟨index, (step index state).fst⟩ (fun direction =>
-              PFunctor.M.corec (totalStep (P := P) step)
-                ⟨P.src index (step index state).fst direction,
-                  (step index state).snd direction⟩) := by
-        rw [PFunctor.M.dest_corec_apply]
-        rfl
-      cases hDest
-      exact ih
-        ⟨P.src index (step index state).fst direction,
-          (step index state).snd direction⟩ rfl
+      subst hTree
+      exact ih ((totalStep step seed).snd direction) rfl
 
 theorem corecTree_wellIndexed
     (step : (i : I) → X i → P.Obj X i) (seed : Σ i, X i) :
@@ -252,12 +215,11 @@ theorem corecTree_wellIndexed
 def corec (step : (i : I) → X i → P.Obj X i) (i : I) (state : X i) :
     IM P i := by
   let tree := PFunctor.M.corec (totalStep (P := P) step) ⟨i, state⟩
-  refine {
+  exact {
     toM := tree
-    root_eq := ?_
+    root_eq := rfl
     wellIndexed := corecTree_wellIndexed (P := P) step ⟨i, state⟩
   }
-  simp [tree, rootIndex, PFunctor.M.dest_corec_apply, totalStep]
 
 @[simp]
 theorem toM_corec (step : (i : I) → X i → P.Obj X i)
@@ -271,41 +233,8 @@ theorem toM_corec (step : (i : I) → X i → P.Obj X i)
 theorem dest_corec (step : (i : I) → X i → P.Obj X i)
     (i : I) (state : X i) :
     dest (corec (P := P) step i state) =
-      P.map (fun j next => corec (P := P) step j next) (step i state) := by
-  let tree := corec (P := P) step i state
-  rcases hStep : step i state with ⟨shape, children⟩
-  have hUnderlying :
-      PFunctor.M.dest tree.toM =
-        .mk ⟨i, shape⟩ (fun direction =>
-          (corec (P := P) step _ (children direction)).toM) := by
-    simp only [tree, toM_corec, PFunctor.M.dest_corec_apply]
-    change
-      ((.mk ⟨i, (step i state).fst⟩ (fun direction =>
-          PFunctor.M.corec (totalStep (P := P) step)
-            ⟨P.src i (step i state).fst direction,
-              (step i state).snd direction⟩)) :
-        P.sigmaPFunctor.Obj (PFunctor.M P.sigmaPFunctor)) = _
-    rw [hStep]
-    rfl
-  have hDest := (toM_dest (P := P) tree).symm.trans hUnderlying
-  have hRoot : (⟨i, tree.head⟩ : Σ j, P.A j) = ⟨i, shape⟩ :=
-    congrArg PFunctor.Obj.fst hDest
-  have hShape : tree.head = shape :=
-    eq_of_heq (Sigma.mk.inj hRoot).2
-  change Obj.mk tree.head tree.child =
-    Obj.mk shape (fun direction => corec (P := P) step _ (children direction))
-  apply IPFunctor.Obj.ext
-  · exact hShape
-  cases hShape
-  apply heq_of_eq
-  have hChildren :
-      (fun direction => (tree.child direction).toM) =
-        (fun direction =>
-          (corec (P := P) step _ (children direction)).toM) :=
-    eq_of_heq (PFunctor.Obj.mk.inj hDest).2
-  funext direction
-  apply ext
-  exact congrFun hChildren direction
+      P.map (fun j next => corec (P := P) step j next) (step i state) :=
+  rfl
 
 /-- Indexed corecursion is the unique fiberwise map commuting with the
 coalgebra destructors. -/
@@ -314,34 +243,16 @@ theorem corec_unique (step : (i : I) → X i → P.Obj X i)
     (commute : ∀ i state,
       dest (f i state) = P.map (fun j next => f j next) (step i state)) :
     f = fun i state => corec (P := P) step i state := by
-  let totalF : (Σ i, X i) → PFunctor.M P.sigmaPFunctor :=
-    fun seed => (f seed.1 seed.2).toM
-  have hTotal :
-      totalF = PFunctor.M.corec (totalStep (P := P) step) := by
-    apply PFunctor.M.corec_unique
-    rintro ⟨i, state⟩
-    change PFunctor.M.dest (f i state).toM = _
-    rw [toM_dest, commute]
-    rcases hStep : step i state with ⟨shape, children⟩
-    change
-      ((.mk ⟨i, shape⟩ (fun direction =>
-          (f _ (children direction)).toM)) :
-        P.sigmaPFunctor.Obj (PFunctor.M P.sigmaPFunctor)) =
-      .mk ⟨i, (step i state).fst⟩ (fun direction =>
-        (f _ ((step i state).snd direction)).toM)
-    rw [hStep]
-    rfl
-  funext i state
-  apply ext
-  exact congrFun hTotal ⟨i, state⟩
+  have hTotal : (fun seed : Σ i, X i => (f seed.1 seed.2).toM) =
+      PFunctor.M.corec (totalStep (P := P) step) :=
+    PFunctor.M.corec_unique _ _ fun ⟨i, state⟩ => by rw [toM_dest, commute]; rfl
+  exact funext₂ fun i state => ext _ _ (congrFun hTotal ⟨i, state⟩)
 
 /-- Corecursing from the indexed destructor is the identity. -/
 @[simp]
 theorem corec_dest (tree : IM P i) :
-    corec (P := P) (fun _ next => dest next) i tree = tree := by
-  have h := corec_unique (P := P) (fun _ next => dest next) (fun _ next => next)
-    (fun _ next => (P.map_id next.dest).symm)
-  exact congrFun (congrFun h i) tree |>.symm
+    corec (P := P) (fun _ next => dest next) i tree = tree :=
+  (congrFun₂ (corec_unique (fun _ => dest) (fun _ => id) fun _ _ => rfl) i tree).symm
 
 end Corec
 
@@ -376,24 +287,14 @@ theorem bisim
       ∃ i, ∃ left right : IM P i,
         R i left right ∧ erasedLeft = left.toM ∧ erasedRight = right.toM
   apply PFunctor.M.bisim lifted
-  · intro erasedLeft erasedRight hLifted
-    rcases hLifted with
-      ⟨index, indexedLeft, indexedRight, hRelated, rfl, rfl⟩
-    rcases hR index indexedLeft indexedRight hRelated with
-      ⟨shape, leftChildren, rightChildren,
-        hLeftDest, hRightDest, hChildren⟩
-    refine
-      ⟨⟨index, shape⟩,
-        (fun direction => (leftChildren direction).toM),
-        (fun direction => (rightChildren direction).toM), ?_, ?_, ?_⟩
-    · rw [toM_dest, hLeftDest]
-      rfl
-    · rw [toM_dest, hRightDest]
-      rfl
-    · intro direction
-      exact ⟨P.src index shape direction,
-        leftChildren direction, rightChildren direction,
-        hChildren direction, rfl, rfl⟩
+  · rintro _ _ ⟨index, left, right, hRelated, rfl, rfl⟩
+    obtain ⟨shape, leftChildren, rightChildren, hLeft, hRight, hChildren⟩ :=
+      hR index left right hRelated
+    exact ⟨⟨index, shape⟩, fun direction => (leftChildren direction).toM,
+      fun direction => (rightChildren direction).toM,
+      (toM_dest left).trans (congrArg eraseObj hLeft),
+      (toM_dest right).trans (congrArg eraseObj hRight),
+      fun direction => ⟨_, _, _, hChildren direction, rfl, rfl⟩⟩
   · exact ⟨i, left, right, h, rfl, rfl⟩
 
 end IM

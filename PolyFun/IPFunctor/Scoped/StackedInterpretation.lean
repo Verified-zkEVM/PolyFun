@@ -185,10 +185,7 @@ theorem ambientEnvContinuous_apply (D : M.Den k₀ → Type e)
     Env D (M.bindersV h (Heads.evalAnn M.tyAlg a ρ) p ξ) →𝒄
       Env (fun s => D (s.denote M.tyAlg (Env.append ξ ρ))) (S.binders h a p) :=
   .ofFun (M.binderEnv D a wf ρ p ξ) (by
-    apply ωScottContinuous.of_apply₂
-    intro s
-    apply ωScottContinuous.of_apply₂
-    intro y
+    refine ωScottContinuous.of_apply₂ fun s => ωScottContinuous.of_apply₂ fun y => ?_
     change ωScottContinuous fun ηb => Env.castCtxContinuous _ ηb _ _
     fun_prop)
 
@@ -284,12 +281,8 @@ abbrev DomainSem (j : ScopedFamily.Judgment (fun Θ => τ.Term Θ k₀)) :=
       (next p (Env.append ξ ρ)
         (Env.append (M.binderEnvContinuous D o.val.2 o.property.2 ρ p ξ ηb)
           (M.ambientEnvContinuous D (H.tbind o.val.1 p) ξ ρ η)))) (by fun_prop)) (by
-    apply ωScottContinuous.of_apply₂
-    intro p
-    apply ωScottContinuous.of_apply₂
-    intro ξ
-    apply ContinuousHom.ωScottContinuous_of_apply
-    intro ηb
+    refine ωScottContinuous.of_apply₂ fun p => ωScottContinuous.of_apply₂ fun ξ =>
+      ContinuousHom.ωScottContinuous_of_apply fun ηb => ?_
     fun_prop)
 
 theorem children_apply {Θ : List K} {Γ : List (τ.Term Θ k₀)} {s : τ.Term Θ k₀}
@@ -427,20 +420,8 @@ theorem pointwise_ambientEnv {Θ Θ' : List K} (Ξ : List K) (θ : τ.Substituti
   cases Ξ with
   | nil => exact hη
   | cons k Ξ =>
-    intro s s' x y hxy
-    revert hxy
-    induction x using ScopedFamily.Ambient.var_inductionOn (enter (k :: Ξ)) with
-    | h s₀ x₀ =>
-      induction y using ScopedFamily.Ambient.var_inductionOn (enter (k :: Ξ)) with
-      | h s₁ y₁ =>
-        induction y₁ using ScopedVar.map_inductionOn with
-        | h s₂ y₂ =>
-          intro hxy
-          rw [ScopedFamily.Ambient.index_var, ScopedFamily.Ambient.index_var,
-            ScopedVar.index_map] at hxy
-          simp only [ambientEnv, ScopedFamily.Ambient.env_var]
-          exact (cast_heq _ _).trans
-            ((hη x₀ (y₂.map _) (by rw [ScopedVar.index_map, hxy])).trans (cast_heq _ _).symm)
+    exact .reindex_left <| .reindex_right fun _ _ x y hxy =>
+      (cast_heq _ _).trans ((hη x y hxy).trans (cast_heq _ _).symm)
 
 /-- Substituting type parameters commutes with the continuous meaning, for every
 interpretation over evaluated heads. The value environments agree at every position. -/
@@ -451,16 +432,9 @@ theorem denoteDomain_map (I : M.DomainInterp D) {Θ : List K} {Γ : List (τ.Ter
     (hη : Env.Pointwise η η') :
     HEq (M.denoteDomain D I (t.map S.paramHom θ) ρ' η')
       (M.denoteDomain D I t (Term.substitutionEnv M.tyAlg θ ρ') η) := by
-  revert Θ' θ ρ' η' η hη
-  refine ScopedFamily.Term.inductionOn (σ := S.toFamily)
-    (C := fun Θ Γ s t => ∀ {Θ' : List K} (θ : τ.Substitution Θ Θ') (ρ' : Env M.Den Θ')
-      (η' : Env (fun s => D (s.denote M.tyAlg ρ')) (Γ.map (·.subst θ)))
-      (η : Env (fun s => D (s.denote M.tyAlg (Term.substitutionEnv M.tyAlg θ ρ'))) Γ),
-      Env.Pointwise η η' → HEq (M.denoteDomain D I (t.map S.paramHom θ) ρ' η')
-        (M.denoteDomain D I t (Term.substitutionEnv M.tyAlg θ ρ') η)) ?_ ?_ t
-  · intro Θ Γ s x Θ' θ ρ' η' η hη
-    exact ((Env.forall₂_iff_map.mp hη) s x).symm
-  · intro Θ Γ s o args ih Θ' θ ρ' η' η hη
+  induction t using ScopedFamily.Term.inductionOn (σ := S.toFamily) generalizing Θ' with
+  | hvar Θ Γ s x => exact ((Env.forall₂_iff_map.mp hη) s x).symm
+  | hnode Θ Γ s o args ih =>
     rw [ScopedFamily.Term.map_node, denoteDomain_node, denoteDomain_node]
     simp only [domainAlg, ContinuousHom.comp_apply]
     refine (ContinuousHom.ofEq_heq _ _ _).trans

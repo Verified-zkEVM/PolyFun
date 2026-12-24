@@ -60,8 +60,7 @@ namespace Term
 
 /-- The empty substitution leaves a closed term unchanged. -/
 @[simp] theorem subst_empty {a : S} (t : σ.Term [] a) : t.subst Env.empty = t := by
-  have h : (Env.empty : σ.Substitution [] []) = fun _ x => var x := Env.eq_empty _ |>.symm
-  rw [h, subst_id]
+  rw [← Env.eq_empty fun _ x => var x, subst_id]
 
 /-- Close a term below a block of binders by closed terms. -/
 @[expose] def instantiate {Ξ : List S} {b : S} (c : σ.Term (Ξ ++ []) b)
@@ -75,13 +74,8 @@ namespace Term
 
 /-- Below one binder, closing is single-variable substitution. -/
 theorem instantiate_single {a b : S} (c : σ.Term [a] b) (v : σ.Term [] a) :
-    c.instantiate (Env.single v) = c.substOne v := by
-  rw [instantiate, substOne]
-  congr 1
-  funext c x
-  cases x with
-  | zero => rfl
-  | succ x => exact nomatch x
+    c.instantiate (Env.single v) = c.substOne v :=
+  congrArg (fun ζ => c.subst (Env.cons v ζ)) (Env.eq_empty _).symm
 
 /-- A substitution lifted past a block of binders, then closed by closed terms, is the
 substitution that closes the block and the rest at once. -/
@@ -89,11 +83,9 @@ theorem subst_liftMany_append {Γ : List S} (θ : σ.Substitution Γ []) :
     (Ξ : List S) → (ζ : Env (σ.Term []) Ξ) → ∀ {a : S} (x : ScopedVar (Ξ ++ Γ) a),
       (Substitution.liftMany θ Ξ a x).subst (Env.append ζ Env.empty) = Env.append ζ θ a x
   | [], _, _, x => subst_empty (θ _ x)
-  | _ :: Ξ, ζ, _, .zero => rfl
-  | b :: Ξ, ζ, a, .succ x => by
-    change ((Substitution.liftMany θ Ξ a x).rename fun _ => ScopedVar.succ).subst _ = _
-    rw [subst_rename]
-    exact subst_liftMany_append θ Ξ (fun c y => ζ c y.succ) x
+  | _ :: _, _, _, .zero => rfl
+  | _ :: Ξ, ζ, _, .succ x =>
+    (subst_rename ..).trans (subst_liftMany_append θ Ξ (fun c y => ζ c y.succ) x)
 
 /-- Substituting below a block, then closing the block, substitutes once. -/
 theorem instantiate_subst_liftMany {Ξ Γ : List S} {b : S} (c : σ.Term (Ξ ++ Γ) b)
@@ -137,7 +129,6 @@ related to the term itself. -/
 theorem Term.denoteDomain_relatedSyntax_closed {R : ∀ a, V a → σ.Term [] a → Prop}
     {alg : DomainInterpretation σ V} (h : alg.RelatedSyntax R) {a : S} (t : σ.Term [] a) :
     R a (t.denoteDomain alg Env.empty) t := by
-  have ht := t.denoteDomain_relatedSyntax h (Env.liftRel_empty R)
-  rwa [subst_empty] at ht
+  simpa only [subst_empty] using t.denoteDomain_relatedSyntax h (Env.liftRel_empty R)
 
 end IPFunctor.ScopedSignature

@@ -83,12 +83,9 @@ theorem fold_fusion (f : ∀ s, D s → E s)
     (hleaf : ∀ s x, f s (leafD s x) = leafE s x)
     (halg : ∀ s a ds, f s (algD s a ds) =
       algE s a (fun b => f (P.src s a b) (ds b)))
-    {s : I} (t : IFreeM P X s) : f s (t.fold leafD algD) = t.fold leafE algE := by
-  apply fold_rel (fun s d e => f s d = e) leafD leafE algD algE hleaf _ t
-  intro s a ds es h
-  rw [halg]
-  congr 1
-  exact funext h
+    {s : I} (t : IFreeM P X s) : f s (t.fold leafD algD) = t.fold leafE algE :=
+  fold_rel (fun s d e => f s d = e) leafD leafE algD algE hleaf
+    (fun s a ds es h => by rw [halg, funext h]) t
 
 /-- The algebra fold is determined by its equations on leaves and constructors. -/
 theorem fold_unique (leaf : ∀ s, X s → D s) (alg : FoldAlgebra P D)
@@ -99,10 +96,7 @@ theorem fold_unique (leaf : ∀ s, X s → D s) (alg : FoldAlgebra P D)
     {s : I} (t : IFreeM P X s) : f s t = t.fold leaf alg := by
   induction t with
   | pure x => exact hpure _ x
-  | liftBind a next ih =>
-    rw [hnode, fold_liftBind]
-    congr 1
-    exact funext ih
+  | liftBind a next ih => rw [hnode, fold_liftBind, funext ih]
 
 /-- Folding a bind folds the first tree with leaves interpreted by folding each continuation.
 The leaf families of the tree and of the continuation and the carrier lie in independent

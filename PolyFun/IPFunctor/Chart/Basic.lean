@@ -65,12 +65,10 @@ theorem ext {P : IPFunctor.{uI, uJ, uA₁, uB₁} I J}
     {Q : IPFunctor.{uI, uJ, uA₂, uB₂} I J} (c₁ c₂ : Chart P Q)
     (hA : ∀ j a, c₁.toFunA j a = c₂.toFunA j a)
     (hB : ∀ j a, c₁.toFunB j a = (hA j a) ▸ c₂.toFunB j a) : c₁ = c₂ := by
-  rcases c₁ with ⟨toFunA₁, toFunB₁, src_eq₁⟩
-  rcases c₂ with ⟨toFunA₂, toFunB₂, src_eq₂⟩
-  have h : toFunA₁ = toFunA₂ := funext fun j => funext (hA j)
-  subst h
-  have h' : toFunB₁ = toFunB₂ := funext₂ hB
-  subst h'
+  rcases c₁ with ⟨toFunA₁, toFunB₁, _⟩
+  rcases c₂ with ⟨toFunA₂, toFunB₂, _⟩
+  obtain rfl : toFunA₁ = toFunA₂ := funext₂ hA
+  obtain rfl : toFunB₁ = toFunB₂ := funext₂ hB
   rfl
 
 /-- The identity chart. -/
@@ -85,7 +83,7 @@ def comp {P : IPFunctor.{uI, uJ, uA₁, uB₁} I J} {Q : IPFunctor.{uI, uJ, uA�
     {R : IPFunctor.{uI, uJ, uA₃, uB₃} I J} (c : Chart Q R) (c' : Chart P Q) : Chart P R where
   toFunA j := c.toFunA j ∘ c'.toFunA j
   toFunB j a := c.toFunB j (c'.toFunA j a) ∘ c'.toFunB j a
-  src_eq j a b := by simp [c.src_eq, c'.src_eq]
+  src_eq j a b := (c.src_eq j _ _).trans (c'.src_eq j a b)
 
 @[inherit_doc] scoped infixl:75 " ∘c " => IPFunctor.Chart.comp
 
@@ -144,13 +142,9 @@ def trans (e₁ : P ≃c Q) (e₂ : Q ≃c R) : P ≃c R where
   toChart := e₂.toChart ∘c e₁.toChart
   invChart := e₁.invChart ∘c e₂.invChart
   left_inv := by
-    rw [comp_assoc]
-    rw (occs := [2]) [← comp_assoc]
-    simp [e₁.left_inv, e₂.left_inv]
+    rw [comp_assoc, ← comp_assoc e₂.invChart, e₂.left_inv, id_comp, e₁.left_inv]
   right_inv := by
-    rw [comp_assoc]
-    rw (occs := [2]) [← comp_assoc]
-    simp [e₁.right_inv, e₂.right_inv]
+    rw [comp_assoc, ← comp_assoc e₁.toChart, e₁.right_inv, id_comp, e₂.right_inv]
 
 end Equiv
 

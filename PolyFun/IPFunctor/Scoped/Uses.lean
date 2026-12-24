@@ -181,12 +181,10 @@ theorem denote_congr_of_agreeOn_heads {V : S → Type z} {alg₁ alg₂ : Interp
   induction t using Term.inductionOn with
   | hvar Γ a x => rfl
   | hnode Γ a op args ih =>
+    have hargs p : (args p).denote alg₁ = (args p).denote alg₂ :=
+      ih p fun h hh => hagree h (heads_subset_heads_node op args p hh)
     funext ρ
-    simp only [denote_node]
-    rw [hagree _ (mem_heads_node_self op args)]
-    congr 1
-    funext p η
-    rw [ih p fun h hh => hagree h (heads_subset_heads_node op args p hh)]
+    simp only [denote_node, hagree _ (mem_heads_node_self op args), hargs]
 
 /-- Interpretations that agree on a set containing every head of a term give it the same
 meaning. -/
