@@ -193,13 +193,18 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
   session.marks.modify fun marks => state.revision :: marks.filter (· < state.revision)
   let some text ← line
-      "Action (help, status, audit, judge, export, time, undo, quit, or a command): "
+      "Action (help, ?, status, audit, judge, export, time, undo, quit, or a command): "
     | return .quit
   if text == "undo" then
     return match ← session.marks.get with
       | latest :: before :: _ => .undo (latest - before)
       | _ => .invalid "no line has been entered in this session that `undo` could take back. \
           `undo N` takes back the last N recorded steps"
+  if text == "?" then return .options
+  if text.startsWith "?" then
+    return match ← commandLine state (text.drop 1).trimAscii.toString with
+      | .ok (commands, imply) => .attempt commands imply
+      | .error error => .invalid error
   if text.startsWith "undo " then
     return match (text.drop 5).trimAscii.toString.toNat? with
       | some steps => .undo steps
@@ -239,6 +244,8 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     print "A step that breaches a rule of order is rejected. `!` alone enters the last \
       line again and records each such step with its breaches, and so does `!` before a \
       line. `audit` lists the recorded breaches.\n"
+    print "`?` lists the lines that are in order now. `?` before a line says what the line \
+      would enter, or why it would be rejected, and records nothing.\n"
     print "`undo` takes back the last line that was entered in this session, with the steps \
       that it implied. `undo N` takes back the last N recorded steps. The journal keeps what \
       was taken back, and `audit` lists it. Use it for a slip in the record. An assembly \

@@ -183,6 +183,39 @@ the flags. Replay finds them again, and a journal that drops an override does no
 The `audit` action and the `audit` subcommand list every recorded breach with its
 revision, its time, the rule and the citation. The minutes do not contain them.
 
+`?` lists the lines that are in order now, one verb to a line. A verb that a member enters
+names the members for whom it is in order:
+
+```
+In order now:
+  here MEMBER...: every member
+  floor MEMBER: every member
+  second MEMBER: cleo, dev
+  unseconded
+  withdraw MEMBER: ben
+  note WORDS
+```
+
+`?` before a line says what the line would enter, or why it would be rejected, and records
+nothing:
+
+```
+? yes cleo dev
+In order. Nothing was recorded. The line would enter:
+  state (implied)
+  put (implied)
+  yes cleo
+  yes dev
+```
+
+The list is computed. `Options.trials` fills the parameters of each verb with words from
+the state: each member, each committee, each question that is waiting. `Options.inOrder`
+keeps a verb when the journal would enter one of these lines, with the steps that the
+line implies. `exists_trial_of_mem_inOrder` and `mem_inOrder_of_trial` say that a verb is
+listed exactly when one of its trials would be entered. The trials are a finite sample,
+so a verb that is not listed can still be in order with other parameters, such as
+another date.
+
 The person who keeps the journal makes slips: a word misspelled, a vote entered for the
 wrong member. `undo` takes back the last line that was entered in the session, with the
 steps that it implied. The corrected line then takes the same revisions:

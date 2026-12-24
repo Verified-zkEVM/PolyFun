@@ -130,7 +130,8 @@ use the contextual policy.
 43 meeting scenarios. It enters lines with implied steps, and checks that a refused line
 enters nothing and that an override is stored only on the step that breaches a rule. It
 takes steps back, and checks that the journal returns to what it was, keeps the steps,
-and sets aside a draft of a revision that was taken back. It runs all of the scenarios
+and sets aside a draft of a revision that was taken back. In every scenario it reads
+and enters a line for each verb that `?` lists. It runs all of the scenarios
 through the actual persistence/publication machine and compares complete states, events,
 reconstructed entries, and output payloads. It also tests rejected inputs, ambiguous write failures, publication/readback
 failures, chunk resumption, exact amended wording, and tampering.

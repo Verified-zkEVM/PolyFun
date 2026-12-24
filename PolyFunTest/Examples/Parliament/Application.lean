@@ -590,9 +590,66 @@ def undo : IO Unit := do
     throw (IO.userError "undo: steps were taken back without being stored")
   IO.println "undo: ok"
 
+/-- `?` lists the lines that are in order now, and `?` before a line reads the line and records
+nothing. -/
+def options : IO Unit := do
+  let setup : Scenario Unit := start
+  let .ok (_, run) := setup.run {} | throw (IO.userError "options: scenario failed")
+  let before := script run
+  let wording : Motion wordDomain := .main ["plant", "trees"]
+  let asked : List Action := [.options, .attempt [.propose 1 wording] true,
+    .attempt [.declare 0 true] true, .attempt [.propose 1 wording]]
+  let memory := { before with
+    actions := before.actions ++ asked ++ [.quit],
+    times := before.times ++ asked.map fun _ => run.now }
+  let .ok (.done result, final) := execute memory | throw (IO.userError "options: paused")
+  let said (phrase : String) : Bool :=
+    final.messages.any fun message => (message.splitOn phrase).length > 1
+  -- Asking records nothing.
+  unless result.journal.history.inputs == run.inputs &&
+      final.persistCount == before.actions.length do
+    throw (IO.userError "options: a question about a line was recorded")
+  unless said "In order now:\n  here MEMBER...: every member" &&
+      said "\n  move MEMBER WORDS: " && said "\n  adjourned\n" && !said "\n  second MEMBER" &&
+      said "In order. Nothing was recorded. The line would enter:\
+        \n  floor ben (implied)\n  recognize ben (implied)\n  move ben plant trees" &&
+      said "Would be rejected at `put`, a step that the line implies: not possible: " &&
+      said "Would be rejected: out of order: a member needs the floor" do
+    throw (IO.userError "options: wrong answers")
+  -- The member in the chair does not move, and every other member may.
+  let listed := Options.inOrder result.journal run.now
+  let movers := ((listed.find? (·.verb.name == "move")).map (·.members)).getD []
+  unless movers.length + 1 == roster.length && !movers.contains "ada" do
+    throw (IO.userError s!"options: wrong movers {movers}")
+  -- In every scenario, each verb that is listed has a line that the shorthand reads and the
+  -- journal enters.
+  let mut lines := 0
+  for (name, program) in scenarios do
+    let .ok (_, run) := program.run {} | throw (IO.userError s!"options: {name} failed")
+    let config : Configuration := { config with rules := run.rules }
+    let .ok start := config.start | throw (IO.userError s!"options: {name} did not start")
+    let .ok journal := start.replay run.inputs
+      | throw (IO.userError s!"options: {name} did not replay")
+    for entry in Options.inOrder journal run.now do
+      let some parameters := (Options.trials journal.state run.now entry.verb).find?
+          (Options.enters journal run.now entry.verb)
+        | throw (IO.userError s!"options: {name}: {entry.verb.name} has no line")
+      let line := " ".intercalate (entry.verb.name :: parameters)
+      let .ok commands := Shorthand.read journal.state line
+        | throw (IO.userError s!"options: {name}: `{line}` is not read")
+      let .ok _ := journal.enter run.now false true commands
+        | throw (IO.userError s!"options: {name}: `{line}` is listed and is not entered")
+      lines := lines + 1
+  unless lines > 4 * scenarios.length do
+    throw (IO.userError s!"options: only {lines} lines were listed")
+  IO.println "options: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: options: ok -/
+#guard_msgs in
+#eval options
 /-- info: lines: ok -/
 #guard_msgs in
 #eval lines

@@ -45,7 +45,8 @@ The meeting remains unfinished because quitting the application is not adjournme
 line `adjourned` records that the chair declared the meeting adjourned, and
 `note The treasurer reported ...` puts a paragraph of the secretary's own into the minutes.
 `undo` takes back the last line when it was a slip, and the journal keeps what was taken
-back.
+back. `?` lists the lines that are in order now, and `?` before a line says what it would
+enter or why it would be rejected.
 The [sample JSON](Fixtures/draft/minutes.json) and [journal](Fixtures/draft/journal.json)
 can also be verified directly:
 
@@ -93,6 +94,7 @@ The Lake target is named `PolyFunExamples` so that it can coexist with VCVio's
 | [Rulebook](Rulebook.lean) and [Policy](Policy.lean) | Rule programs as `PFunctor.FreeM` over a two-position interface, read by a strict handler, a lenient handler, and `FreeM.wpFold`. A handler back into rule programs takes a rule out of force. |
 | [Shorthand](App/Shorthand.lean) | One table of verbs that drives the line reader, the help text and the line writer. |
 | [Tensions](Tensions.lean) | Places where the rule text admits two readings, each with a theorem that the readings differ. |
+| [Options](App/Options.lean) | `?`: the verbs for which some line would be entered now, computed from the table of verbs. |
 | [Retraction](Retraction.lean) | `undo`: recorded steps are taken back and kept. A journal that is revised loses no input. |
 | [Routine steps](Routine.lean) | The steps that a command implies, journals that extend a journal, and the entry of a line as a whole. |
 | [Interaction](Interaction.lean) | `PFunctor` judgment signatures, request-indexed replies, `IPFunctor.Endo`, `IFreeM.mapM`, and an ongoing `DynSystem`. |

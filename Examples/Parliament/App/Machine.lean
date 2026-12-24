@@ -7,7 +7,7 @@ Authors: Devon Tuma
 module
 
 public import Examples.Parliament.Minutes.Render
-public import Examples.Parliament.App.Shorthand
+public import Examples.Parliament.App.Options
 public import Examples.Parliament.Retraction
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 
@@ -20,11 +20,14 @@ namespace Parliament.App
 /-- Operator actions are distinct from parliamentary commands and never imply adjournment.
 `enter` gives the commands of one line. With `override`, a step that breaches a rule of order
 is recorded with its breach. With `imply`, a command is entered after the routine steps that it
-implies. `undo` takes the last recorded steps back. -/
+implies. `undo` takes the last recorded steps back. `attempt` reads the commands of a line and
+records nothing, and `options` asks which lines are in order. -/
 inductive Action where
   | enter (commands : List (Command wordDomain)) (override : Bool := false)
       (imply : Bool := false)
   | undo (steps : Nat)
+  | attempt (commands : List (Command wordDomain)) (imply : Bool := false)
+  | options
   | judge
   | export
   | status
@@ -69,6 +72,9 @@ inductive State (config : Configuration) where
       (override : Bool := false) (imply : Bool := false)
   | persist (journal : Journal wordDomain config.rules) (entered : Entered journal)
   | retract (journal : Journal wordDomain config.rules) (steps : Nat)
+  | attempt (journal : Journal wordDomain config.rules) (commands : List (Command wordDomain))
+      (imply : Bool)
+  | survey (journal : Journal wordDomain config.rules)
   | judge (journal : Journal wordDomain config.rules) (request : JudgmentRequest wordDomain)
   | publish (journal : Journal wordDomain config.rules) (exitAfter : Bool)
   | notice (journal : Journal wordDomain config.rules) (message : String)
@@ -78,7 +84,8 @@ inductive State (config : Configuration) where
 /-- Read the last acknowledged meeting state, excluding any candidate awaiting persistence. -/
 def State.committed {config : Configuration} : State config → Journal wordDomain config.rules
   | .ready journal | .stamp journal .. | .persist journal _ | .retract journal _ |
-    .judge journal _ | .publish journal _ | .notice journal .. => journal
+    .attempt journal .. | .survey journal | .judge journal _ | .publish journal _ |
+    .notice journal .. => journal
   | .done result => result.journal
 
 /-- The text of a rejection: the reason, then the names of any further rules of order the
@@ -99,13 +106,16 @@ def stepText (state : AssemblyState wordDomain) (command : Command wordDomain) :
   (Shorthand.write state command).getD "a command with no line"
 
 /-- The notice for a line that was refused. It names the step when the line implied it or when
-other steps came before it, and it says that none of them was kept. -/
-def refusalNotice (rules : Rules) (refused : Refused wordDomain) : String :=
+other steps came before it, and it says that none of them was kept. `outcome` begins the
+notice, and `kept` says whether the line was to be recorded. -/
+def refusalNotice (rules : Rules) (refused : Refused wordDomain)
+    (outcome : String := "Rejected") (kept : Bool := true) : String :=
   let step := stepText refused.before refused.input.command
   let place := if refused.implied then s!" at `{step}`, a step that the line implies"
     else if refused.entered > 0 then s!" at `{step}`" else ""
-  let nothing := if refused.entered > 0 then ". Nothing from this line was entered" else ""
-  s!"Rejected{place}: " ++
+  let nothing := if kept && refused.entered > 0 then ". Nothing from this line was entered"
+    else ""
+  s!"{outcome}{place}: " ++
     rejectionNotice rules refused.before refused.input refused.rejection ++ nothing
 
 /-- The rules of order that a step breaches, with their citations. -/
@@ -129,6 +139,19 @@ def acceptanceNotice {rules : Rules} {journal : Journal wordDomain rules}
           (if step.flags.isEmpty then [] else [s!"out of order: {breachText step.flags}"])
         s!"\n  {stepText step.before step.command}" ++
           (if notes.isEmpty then "" else s!" ({"; ".intercalate notes})"))
+
+/-- What a line would do if it were entered now. Nothing is recorded. -/
+def attemptNotice {rules : Rules} (journal : Journal wordDomain rules) (now : Instant)
+    (commands : List (Command wordDomain)) (imply : Bool) : String :=
+  match journal.enter now false imply commands with
+  | .error refused => refusalNotice rules refused "Would be rejected" false
+  | .ok entered =>
+    match entered.steps with
+    | [] => "This line would enter nothing."
+    | [_] => "In order. Nothing was recorded."
+    | steps => "In order. Nothing was recorded. The line would enter:" ++
+        String.join (steps.map fun step =>
+          s!"\n  {stepText step.before step.command}" ++ if step.implied then " (implied)" else "")
 
 /-- Pure validation prepares persistence. A line that is refused, or that enters nothing,
 retains the current certified journal. -/
@@ -188,6 +211,8 @@ def handleAction {config : Configuration} (journal : Journal wordDomain config.r
     Action → State config
   | .enter commands override imply => .stamp journal commands override imply
   | .undo steps => retract journal steps
+  | .attempt commands imply => .attempt journal commands imply
+  | .options => .survey journal
   | .judge => match journal.state.judgment with
     | some request => .judge journal request
     | none => .notice journal "No judgment is outstanding."
@@ -215,6 +240,12 @@ def machineStep (config : Configuration) (state : State config) :
   | .persist journal entered =>
     .inr ⟨.persist entered.next, finishPersist journal entered⟩
   | .retract journal steps => .inr ⟨.persist (taken journal steps), finishRetract journal steps⟩
+  | .attempt journal commands imply => .inr ⟨.clock, fun response => match response with
+      | .ok now => .notice journal (attemptNotice journal now commands imply)
+      | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
+  | .survey journal => .inr ⟨.clock, fun response => match response with
+      | .ok now => .notice journal (Options.text journal now)
+      | .error error => .notice journal ("Clock failed: " ++ error) (some 1)⟩
   | .judge journal request => .inr ⟨.judge request, fun response => match response with
       | .ok (some reply) => .stamp journal [reply.command journal.state.chair]
       | .ok none => .ready journal
@@ -290,6 +321,8 @@ theorem handleAction_preserves_committed {config : Configuration}
   cases action with
   | enter commands override imply => rfl
   | undo steps => exact retract_preserves_committed journal steps
+  | attempt commands imply => rfl
+  | options => rfl
   | judge => simp only [handleAction]; cases journal.state.judgment <;> rfl
   | «export» => rfl
   | status => rfl
@@ -333,6 +366,12 @@ theorem machineStep_safe (config : Configuration) (state : State config) :
     cases response with
     | error error => exact .refl
     | ok response => cases response; exact Journal.revises_undo stepText steps journal
+  | attempt journal commands imply =>
+    intro response
+    cases response <;> exact .refl
+  | survey journal =>
+    intro response
+    cases response <;> exact .refl
   | judge journal request =>
     intro response
     cases response with

@@ -383,8 +383,9 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     # journal keeps what was taken back. The corrected line takes the same revisions.
     undo = root / 'undo'
     lines = ['undo', 'time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
-             'move ben fund the libary', 'undo', 'move ben fund the library', 'second cleo',
-             'undo 99', 'undo x', 'undo 0', 'quit']
+             '?', 'move ben fund the libary', 'undo', 'move ben fund the library', '?',
+             '? carried', '? yes cleo dev', '? {"second":{"actor":2}}', 'second cleo',
+             '? yes cleo dev', '? frobnicate', 'undo 99', 'undo x', 'undo 0', 'quit']
     result = run('new', '--config', config_path, '--dir', undo, text='\n'.join(lines) + '\n')
     assert ('Input error: no line has been entered in this session that `undo` could take '
             'back. `undo N` takes back the last N recorded steps') in result.stdout
@@ -393,6 +394,20 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert 'The journal has 11 recorded steps, so 99 cannot be taken back.' in result.stdout
     assert 'Input error: expected a number of recorded steps. Usage: undo [N]' in result.stdout
     assert 'Nothing was taken back.' in result.stdout
+    # `?` lists the lines that are in order, and `?` before a line records nothing.
+    assert ('In order now:\n  here MEMBER...: every member\n  gone MEMBER...: every member\n'
+            '  chair MEMBER: ben, cleo, dev\n  floor MEMBER: every member\n'
+            '  recognize MEMBER: every member\n  move MEMBER WORDS: ben, cleo, dev\n'
+            ) in result.stdout
+    assert '  second MEMBER: cleo, dev\n  unseconded\n  withdraw MEMBER: ben\n' in result.stdout
+    assert '`? LINE` says what a line would enter, or why it would be rejected.' in result.stdout
+    assert ('Would be rejected at `state`, a step that the line implies: out of order: a motion '
+            'needs a second before the chair states it [second-required, RONR 4:9-14]. '
+            'Enter `!` to record it as it happened\n') in result.stdout
+    assert 'In order. Nothing was recorded.\n' in result.stdout
+    assert ('In order. Nothing was recorded. The line would enter:\n  state (implied)\n'
+            '  put (implied)\n  yes cleo\n  yes dev\n') in result.stdout
+    assert "Input error: 'frobnicate' is not a verb of the shorthand" in result.stdout
     stored = journal(undo)
     assert len(stored['inputs']) == 11
     assert stored['inputs'][9]['command']['propose']['motion'] == {

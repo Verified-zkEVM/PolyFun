@@ -10,6 +10,7 @@ public import Examples.Parliament.App.Codec
 public import Examples.Parliament.App.Machine
 public import Examples.Parliament.App.Main
 public import Examples.Parliament.App.Memory
+public import Examples.Parliament.App.Options
 public import Examples.Parliament.App.Shorthand
 public import Examples.Parliament.App.Storage
 public import Examples.Parliament.App.Terminal

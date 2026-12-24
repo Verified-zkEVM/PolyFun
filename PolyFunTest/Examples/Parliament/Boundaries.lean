@@ -138,6 +138,9 @@ noncomputable example := @Journal.retract_inputs
 noncomputable example := @Journal.Revises.entered
 noncomputable example := @App.machineStep_safe
 noncomputable example := @App.machineStep_keeps
+noncomputable example := @App.Options.enters_eq_true_iff
+noncomputable example := @App.Options.exists_trial_of_mem_inOrder
+noncomputable example := @App.Options.mem_inOrder_of_trial
 
 /-- A vote of two to one reaches two thirds under both readings, and a vote of three to two
 under neither. -/
