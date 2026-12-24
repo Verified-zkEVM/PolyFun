@@ -82,18 +82,14 @@ variable {n : Nat} {D : Type*} [OmegaCompletePartialOrder D]
 
 /-- The assembled equations depend only on earlier coordinates. -/
 theorem prefixMap_usesPrefix (step : (i : Fin n) → (Fin i.val → D) →𝒄 D) :
-    Function.UsesPrefix (prefixMap step) := by
-  intro i x y h
-  apply congrArg (step i)
-  funext j
-  exact h ⟨j.val, j.isLt.trans i.isLt⟩ j.isLt
+    Function.UsesPrefix (prefixMap step) :=
+  fun i _ _ h => congrArg (step i) (funext fun j => h _ j.isLt)
 
 /-- Well-founded evaluation satisfies the simultaneous equations. -/
 theorem prefixMap_prefixRecursion (step : (i : Fin n) → (Fin i.val → D) →𝒄 D) :
     prefixMap step (Function.prefixRecursion (fun i => step i)) =
-      Function.prefixRecursion (fun i => step i) := by
-  funext i
-  exact (Function.prefixRecursion_apply (fun i => step i) i).symm
+      Function.prefixRecursion (fun i => step i) :=
+  funext fun i => (Function.prefixRecursion_apply _ i).symm
 
 /-- The least fixed point of finite prefix equations is their computed solution. -/
 theorem prefixMap_fix [OrderBot D] (step : (i : Fin n) → (Fin i.val → D) →𝒄 D) :

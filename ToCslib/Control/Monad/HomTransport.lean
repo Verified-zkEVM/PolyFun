@@ -45,9 +45,7 @@ theorem map_listForIn' {α : Type u₁} {β : Type u} (l : List α) (init : β)
   | nil => simp [hf.map_pure]
   | cons a l ih =>
     simp only [List.forIn'_cons, hf.map_bind]
-    congr 1
-    funext r
-    cases r <;> simp [hf.map_pure, ih]
+    exact bind_congr fun r => by cases r <;> simp [hf.map_pure, ih]
 
 -- upstream candidate
 /-- A monad morphism `F` maps a `forIn` loop over a list to the same loop with `F` applied to each
@@ -55,13 +53,7 @@ step of the body. -/
 theorem map_listForIn {α : Type u₁} {β : Type u} (l : List α) (init : β)
     (f : α → β → m (ForInStep β)) :
     F (forIn l init f) = forIn l init fun a b => F (f a b) := by
-  induction l generalizing init with
-  | nil => simp [hf.map_pure]
-  | cons a l ih =>
-    simp only [List.forIn_cons, hf.map_bind]
-    congr 1
-    funext r
-    cases r <;> simp [hf.map_pure, ih]
+  simpa only [forIn'_eq_forIn] using hf.map_listForIn' l init fun a _ b => f a b
 
 /-! ## Containers iterating over a list
 

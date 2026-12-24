@@ -64,12 +64,11 @@ theorem measurableSet_option_iff [MeasurableSpace α] {s : Set (Option α)} :
 @[simp]
 theorem measurableSet_some_image [MeasurableSpace α] {s : Set α} :
     MeasurableSet (some '' s : Set (Option α)) ↔ MeasurableSet s := by
-  rw [measurableSet_option_iff,
-    Set.preimage_image_eq s (fun _ _ h => Option.some.inj h)]
+  rw [measurableSet_option_iff, Set.preimage_image_eq s (some_injective α)]
 
 /-- `some` embeds a measurable space as the successful branch of its optional extension. -/
 theorem measurableEmbedding_some [MeasurableSpace α] : MeasurableEmbedding (@some α) where
-  injective := fun _ _ h => Option.some.inj h
+  injective := some_injective α
   measurable := measurable_some
   measurableSet_image' _ hs := measurableSet_some_image.mpr hs
 
@@ -77,35 +76,19 @@ theorem measurableEmbedding_some [MeasurableSpace α] : MeasurableEmbedding (@so
 @[simp]
 theorem measurableSet_none [MeasurableSpace α] :
     MeasurableSet ({none} : Set (Option α)) := by
-  rw [measurableSet_option_iff]
-  simp only [Set.preimage, Set.mem_singleton_iff, reduceCtorEq, Set.ofPred_false,
-    MeasurableSet.empty]
+  simp [measurableSet_option_iff, Set.preimage]
 
 /-- Optional values have measurable singletons whenever the underlying values do. -/
 instance instMeasurableSingletonClass [MeasurableSpace α] [MeasurableSingletonClass α] :
     MeasurableSingletonClass (Option α) where
-  measurableSet_singleton value := by
-    change MeasurableSet (some ⁻¹' {value}) ∧
-      MeasurableSet ((fun _ : Unit => (none : Option α)) ⁻¹' {value})
-    constructor
-    · cases value with
-      | none =>
-          convert MeasurableSet.empty
-          ext x
-          simp
-      | some x =>
-          convert measurableSet_singleton x using 1
-          ext y
-          simp
-    · exact MeasurableSet.of_discrete
+  measurableSet_singleton
+    | none => measurableSet_none
+    | some x => by simpa using measurableSet_some_image.2 (measurableSet_singleton x)
 
 /-- The set of present optional values is measurable. -/
 theorem measurableSet_isSome [MeasurableSpace α] :
-    MeasurableSet {value : Option α | value.isSome} := by
-  change MeasurableSet (some ⁻¹' {value : Option α | value.isSome}) ∧
-    MeasurableSet ((fun _ : Unit => (none : Option α)) ⁻¹'
-      {value : Option α | value.isSome})
-  simp
+    MeasurableSet {value : Option α | value.isSome} :=
+  measurableSet_option_iff.2 (by simp)
 
 /-- A function out of `Option α` is measurable when its `none` and `some` branches are. -/
 theorem measurable_elim [MeasurableSpace α] [MeasurableSpace β] {f : Option α → β}
@@ -130,10 +113,7 @@ theorem measurable_map [MeasurableSpace α] [MeasurableSpace β]
 
 instance instDiscreteMeasurableSpace [MeasurableSpace α] [DiscreteMeasurableSpace α] :
     DiscreteMeasurableSpace (Option α) where
-  forall_measurableSet s := by
-    change MeasurableSet (some ⁻¹' s) ∧
-      MeasurableSet ((fun _ : Unit => (none : Option α)) ⁻¹' s)
-    exact ⟨MeasurableSet.of_discrete, MeasurableSet.of_discrete⟩
+  forall_measurableSet _ := measurableSet_option_iff.2 .of_discrete
 
 end Option
 

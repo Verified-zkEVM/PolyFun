@@ -33,13 +33,9 @@ theorem aemeasurable_of_ae_mem_countable {α : Type u} {β : Type v}
     {μ : Measure α} {s : Set α} (hs : s.Countable) (hμ : ∀ᵐ a ∂μ, a ∈ s) (f : α → β) :
     AEMeasurable f μ := by
   classical
-  let point : β := Classical.choice inferInstance
-  let g : α → β := fun a ↦ if a ∈ s then f a else point
-  have hg : Measurable g :=
-    (show Measurable (fun _ : α ↦ point) from measurable_const).measurable_of_countable_ne
-    (hs.mono fun a ha ↦ by
-      by_contra h
-      exact ha (by simp [g, h]))
-  exact ⟨g, hg, hμ.mono fun a ha ↦ by simp [g, ha]⟩
+  exact ⟨s.piecewise f fun _ ↦ Classical.arbitrary β,
+    (measurable_const (a := Classical.arbitrary β)).measurable_of_countable_ne
+      (hs.mono fun a ha ↦ by_contra fun h ↦ ha (by simp [h])),
+    hμ.mono fun a ha ↦ by simp [ha]⟩
 
 end MeasureTheory

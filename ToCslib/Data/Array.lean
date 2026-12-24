@@ -36,10 +36,7 @@ variable {α : Type u} {xs : Array α} {i j : Nat} {v d : α}
 theorem getD_setIfInBounds :
     (xs.setIfInBounds i v).getD j d = if i = j ∧ i < xs.size then v else xs.getD j d := by
   simp only [getD_eq_getD_getElem?, getElem?_setIfInBounds]
-  by_cases hij : i = j
-  · subst hij
-    by_cases hi : i < xs.size <;> simp [hi]
-  · simp [hij]
+  grind
 
 /-- Reading with a default after `set!`. -/
 theorem getD_set! :

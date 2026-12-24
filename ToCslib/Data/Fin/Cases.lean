@@ -52,8 +52,7 @@ universe u
 /-- Compile finite case analysis without evaluating unused induction hypotheses. -/
 @[csimp] theorem cases_eq_casesDirect : @Fin.cases = @casesDirect := by
   funext n motive zero succ i
-  rcases i with ⟨i, hi⟩
-  cases i <;> rfl
+  rcases i with ⟨_ | i, hi⟩ <;> rfl
 
 /-- Dependent tuple construction using direct case selection. -/
 @[expose] def consDirect {n : Nat} {α : Fin (n + 1) → Sort u}
