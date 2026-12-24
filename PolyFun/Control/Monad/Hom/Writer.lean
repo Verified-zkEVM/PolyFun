@@ -50,7 +50,7 @@ def eraseHom (empty : ω) (append : ω → ω → ω) :
   exact {
     toFun := fun _ x => Prod.fst <$> x.run
     toFun_pure' := fun a => by simp
-    toFun_bind' := fun x f => by simp [map_bind, bind_map_left] }
+    toFun_bind' := fun x f => by simp }
 
 @[simp] theorem eraseHom_apply (empty : ω) (append : ω → ω → ω)
     (x : WriterT ω m α) :
@@ -62,32 +62,20 @@ variable [Monoid ω]
 computation while the returned value and accumulated output are left unchanged. -/
 def mapHom (φ : m →ᵐ n) : WriterT ω m →ᵐ WriterT ω n where
   toFun _ x := WriterT.mk (φ x.run)
-  toFun_pure' a := by
-    apply WriterT.ext
-    simp [WriterT.run_pure]
-  toFun_bind' x y := by
-    apply WriterT.ext
-    simp only [WriterT.run_bind, WriterT.run_mk, MonadHom.mmap_bind]
-    exact bind_congr fun aw => by
-      simp only [MonadHom.mmap_map]
+  toFun_pure' a := WriterT.ext _ _ (by simp)
+  toFun_bind' x y := WriterT.ext _ _ (by simp)
 
 @[simp] lemma run_mapHom (φ : m →ᵐ n) (x : WriterT ω m α) :
     (WriterT.mapHom φ x).run = φ x.run := rfl
 
 @[simp] theorem mapHom_id :
-    WriterT.mapHom (ω := ω) (MonadHom.id m) = MonadHom.id (WriterT ω m) := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    WriterT.mapHom (ω := ω) (MonadHom.id m) = MonadHom.id (WriterT ω m) := rfl
 
 variable {n' : Type u → Type x} [Monad n'] [LawfulMonad n']
 
 @[simp] theorem mapHom_comp (G : n →ᵐ n') (F : m →ᵐ n) :
     WriterT.mapHom (ω := ω) (G ∘ᵐ F) =
-      WriterT.mapHom (ω := ω) G ∘ᵐ WriterT.mapHom (ω := ω) F := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+      WriterT.mapHom (ω := ω) G ∘ᵐ WriterT.mapHom (ω := ω) F := rfl
 
 /-! ## Changing the output -/
 
@@ -99,12 +87,8 @@ variable {M N : Type u} [Monoid M] [Monoid N]
 returned value are unchanged. -/
 def mapOutputHom (f : M →* N) : WriterT M m →ᵐ WriterT N m where
   toFun _ x := WriterT.mk (Prod.map _root_.id f <$> x.run)
-  toFun_pure' a := by
-    apply WriterT.ext
-    simp
-  toFun_bind' x y := by
-    apply WriterT.ext
-    simp [map_bind, bind_map_left]
+  toFun_pure' a := WriterT.ext _ _ (by simp)
+  toFun_bind' x y := WriterT.ext _ _ (by simp)
 
 @[simp] lemma run_mapOutputHom (f : M →* N) (x : WriterT M m α) :
     (mapOutputHom f x).run = Prod.map _root_.id f <$> x.run := rfl
@@ -127,7 +111,7 @@ def toStateTHom : WriterT (Multiplicative κ) m →ᵐ StateT κ m where
     simp
   toFun_bind' x y := by
     ext t
-    simp [map_bind, bind_map_left, add_assoc]
+    simp [add_assoc]
 
 @[simp] lemma run_toStateTHom (x : WriterT (Multiplicative κ) m α) (t : κ) :
     (toStateTHom x).run t = (fun p => (p.1, t + Multiplicative.toAdd p.2)) <$> x.run := rfl

@@ -53,13 +53,9 @@ noncomputable instance (priority := 20) instEvalDistSemanticsExceptT
     {ε : Type u} [MeasurableSpace ε] {m : Type u → Type v} [EvalDistSemantics m] :
     EvalDistSemantics (ExceptT ε m) where
   denote mx := (evalDist mx.run).comap Except.ok
-  apply_univ_le_one mx :=
-    calc
-      (evalDist mx.run).comap Except.ok Set.univ
-          = evalDist mx.run (Except.ok '' Set.univ) :=
-            Except.measurableEmbedding_ok.comap_apply _ _
-      _ ≤ evalDist mx.run Set.univ := measure_mono (Set.subset_univ _)
-      _ ≤ 1 := evalDist_apply_univ_le_one mx.run
+  apply_univ_le_one mx := by
+    rw [Except.measurableEmbedding_ok.comap_apply]
+    exact evalDist_apply_le_one mx.run _
 
 /-- Unfold the successful-output semantics to Mathlib's pullback along `Except.ok`. -/
 theorem ExceptT.evalDist_eq_comap_ok
@@ -142,42 +138,19 @@ theorem ExceptT.evalDist_map
     ExceptT.evalDist_eq_comap_ok]
 
 /-- A measurable family of full run measures suffices to compose exceptional denotations. -/
-theorem ExceptT.evalDist_bind
-    {ε : Type u} [MeasurableSpace ε] {m : Type u → Type v}
-    [Monad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
-    (mx : ExceptT ε m α) (f : α → ExceptT ε m β)
+theorem ExceptT.evalDist_bind {ε : Type u} [MeasurableSpace ε] {m : Type u → Type v} [Monad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α β : Type u} [MeasurableSpace α]
+    [MeasurableSpace β] (mx : ExceptT ε m α) (f : α → ExceptT ε m β)
     (hf : Measurable fun x => evalDist (f x).run) :
     evalDist (mx >>= f) = Measure.bind (evalDist mx) fun x => evalDist (f x) := by
-  simp_rw [ExceptT.evalDist_eq_comap_ok]
-  have hCont : (fun value : Except ε α =>
-      evalDist (match value with
-        | .ok x => (f x).run
-        | .error error => pure (Except.error error))) =
-      (fun value => match value with
-        | .error error => Measure.dirac (Except.error error)
-        | .ok x => evalDist (f x).run) := by
-    funext value
+  rw [ExceptT.evalDist_eq_comap_ok, ExceptT.run_bind, _root_.evalDist_bind mx.run]
+  · simp only [ExceptT.evalDist_eq_comap_ok]
+    rw [← Measure.comap_ok_bind (evalDist mx.run) (fun x => evalDist (f x).run) hf]
+    congr 2 with value
     cases value <;> simp only [_root_.evalDist_pure]
-  have hBindCont : Measurable fun value : Except ε α =>
-      evalDist (match value with
-        | .ok x => (f x).run
-        | .error error => pure (Except.error error)) := by
-    rw [hCont]
-    exact Except.measurable_elim
-      (Measure.measurable_dirac.comp Except.measurable_error) hf
-  have hRun : evalDist (mx >>= f).run = Measure.bind (evalDist mx.run) fun value =>
-      evalDist (match value with
-        | .ok x => (f x).run
-        | .error error => pure (Except.error error)) := by
-    rw [ExceptT.run_bind]
-    exact _root_.evalDist_bind mx.run
-      (fun value => match value with
-        | .ok x => (f x).run
-        | .error error => pure (Except.error error)) hBindCont
-  rw [hRun]
-  rw [hCont]
-  exact Measure.comap_ok_bind (evalDist mx.run) (fun x => evalDist (f x).run) hf
+  · refine Except.measurable_elim ?_ hf
+    simpa only [Function.comp_def, _root_.evalDist_pure] using
+      Measure.measurable_dirac.comp Except.measurable_error
 
 /-- Discrete intermediate values discharge the run-measurability premise of
 `ExceptT.evalDist_bind`. -/
@@ -197,9 +170,7 @@ instance (priority := 20) instLawfulEvalDistSemanticsExceptT
     LawfulEvalDistSemantics (ExceptT ε m) where
   denote_bind {α β} mα mβ mx f hf := by
     let mObs := mα ⊔ MeasurableSpace.comap (fun x ↦ evalDist (f x).run) inferInstance
-    have hId : @Measurable α α mObs mα id :=
-      Measurable.of_comap_le (by simpa only [MeasurableSpace.comap_id] using
-        (le_sup_left : mα ≤ mObs))
+    have hId : @Measurable α α mObs mα id := measurable_id'' le_sup_left
     have hRun : @Measurable α (Measure (Except ε β)) mObs _
         (fun x ↦ evalDist (f x).run) := Measurable.of_comap_le le_sup_right
     have hmap := @ExceptT.evalDist_map ε _ m _ _ _ _ α α mObs mα mx id hId

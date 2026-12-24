@@ -93,10 +93,7 @@ def wide (c : CostGrading C G) : MorphismProperty C := fun _ _ f => ∃ g, c.Cos
 /-- The costed morphisms contain the identities and are closed under composition. -/
 instance wide_isMultiplicative (c : CostGrading C G) : c.wide.IsMultiplicative where
   id_mem X := ⟨c.unit, c.id_mem X⟩
-  comp_mem _ _ hf hg := by
-    obtain ⟨g, hf⟩ := hf
-    obtain ⟨g', hg⟩ := hg
-    exact ⟨_, c.comp_mem hf hg⟩
+  comp_mem _ _ := fun ⟨_, hf⟩ ⟨_, hg⟩ => ⟨_, c.comp_mem hf hg⟩
 
 /-- The wide subcategory of the costed morphisms. -/
 abbrev Cat (c : CostGrading C G) : Type u := WideSubcategory c.wide
@@ -141,10 +138,8 @@ def comp (Φ : GradingHom c d) (Ψ : GradingHom d e) : GradingHom c e :=
   ⟨Φ.F ⋙ Ψ.F, Ψ.φ ∘ Φ.φ, Ψ.mono.comp Φ.mono, fun h => Ψ.map_costed (Φ.map_costed h)⟩
 
 /-- A change of model sends costed arrows to costed arrows. -/
-theorem map_wide (Φ : GradingHom c d) {X Y : C} {f : X ⟶ Y} (h : c.wide f) :
-    d.wide (Φ.F.map f) := by
-  obtain ⟨g, hg⟩ := h
-  exact ⟨_, Φ.map_costed hg⟩
+theorem map_wide (Φ : GradingHom c d) {X Y : C} {f : X ⟶ Y} (h : c.wide f) : d.wide (Φ.F.map f) :=
+  h.imp' Φ.φ fun _ => Φ.map_costed
 
 /-- A change of model is lax when translating the grades of two arrows and composing below costs
 at most the translation of the grade of the composite above. -/
@@ -182,12 +177,8 @@ def CostGrading.comap (F : C ⥤ D) (d : CostGrading D H) : CostGrading C H wher
   unit := d.unit
   overhead := d.overhead
   mono h hle := d.mono h hle
-  id_mem X := by
-    rw [F.map_id]
-    exact d.id_mem _
-  comp_mem hf hg := by
-    rw [F.map_comp]
-    exact d.comp_mem hf hg
+  id_mem X := by simpa using d.id_mem (F.obj X)
+  comp_mem hf hg := by simpa using d.comp_mem hf hg
 
 /-- The change of model from an induced grading: the cartesian lift of the functor. -/
 def GradingHom.ofComap (F : C ⥤ D) (d : CostGrading D H) : GradingHom (d.comap F) d :=

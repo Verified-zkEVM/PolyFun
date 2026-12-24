@@ -74,33 +74,29 @@ noncomputable def evalDist {m : Type u → Type v} [EvalDistSemantics m]
 /-- Denotation commutes with conditional choice of a computation. -/
 theorem evalDist_ite {m : Type u → Type v} [EvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] (p : Prop) [Decidable p] (mx my : m α) :
-    evalDist (if p then mx else my) = if p then evalDist mx else evalDist my := by
-  by_cases h : p <;> simp [h]
+    evalDist (if p then mx else my) = if p then evalDist mx else evalDist my :=
+  apply_ite evalDist p mx my
 
 /-- Denotation commutes with dependent conditional choice of a computation. -/
-theorem evalDist_dite {m : Type u → Type v} [EvalDistSemantics m]
-    {α : Type u} [MeasurableSpace α] (p : Prop) [Decidable p]
-    (mx : p → m α) (my : ¬p → m α) :
-    evalDist (if h : p then mx h else my h) =
-      if h : p then evalDist (mx h) else evalDist (my h) := by
-  by_cases h : p <;> simp [h]
+theorem evalDist_dite {m : Type u → Type v} [EvalDistSemantics m] {α : Type u} [MeasurableSpace α]
+    (p : Prop) [Decidable p] (mx : p → m α) (my : ¬p → m α) :
+    evalDist (if h : p then mx h else my h) = if h : p then evalDist (mx h) else evalDist (my h) :=
+  apply_dite evalDist p mx my
 
 /-- The mass of an event commutes with conditional choice of a computation. -/
 @[simp high]
 theorem evalDist_ite_apply {m : Type u → Type v} [EvalDistSemantics m]
-    {α : Type u} [MeasurableSpace α] (p : Prop) [Decidable p]
-    (mx my : m α) (s : Set α) :
-    evalDist (if p then mx else my) s = if p then evalDist mx s else evalDist my s := by
-  by_cases h : p <;> simp [h]
+    {α : Type u} [MeasurableSpace α] (p : Prop) [Decidable p] (mx my : m α) (s : Set α) :
+    evalDist (if p then mx else my) s = if p then evalDist mx s else evalDist my s :=
+  apply_ite (evalDist · s) p mx my
 
 /-- Event mass commutes with dependent conditional choice of a computation. -/
 @[simp high]
-theorem evalDist_dite_apply {m : Type u → Type v} [EvalDistSemantics m]
-    {α : Type u} [MeasurableSpace α] (p : Prop) [Decidable p]
-    (mx : p → m α) (my : ¬p → m α) (s : Set α) :
+theorem evalDist_dite_apply {m : Type u → Type v} [EvalDistSemantics m] {α : Type u}
+    [MeasurableSpace α] (p : Prop) [Decidable p] (mx : p → m α) (my : ¬p → m α) (s : Set α) :
     evalDist (if h : p then mx h else my h) s =
-      if h : p then evalDist (mx h) s else evalDist (my h) s := by
-  by_cases h : p <;> simp [h]
+      if h : p then evalDist (mx h) s else evalDist (my h) s :=
+  apply_dite (evalDist · s) p mx my
 
 /-- The successful-output mass of every computation is at most one. -/
 theorem evalDist_apply_univ_le_one {m : Type u → Type v} [EvalDistSemantics m]
@@ -201,9 +197,7 @@ theorem evalDist_trim {m : Type u → Type v} [Monad m] [EvalDistSemantics m]
     simpa only [evalDist_pure] using Measure.bind_dirac_eq_map (evalDist mx) hf
   have hM := @key α M M₀ id (measurable_id'' h)
   have hM₀ := @key α M₀ M₀ id measurable_id
-  rw [← trim_eq_map h] at hM
-  rw [Measure.map_id] at hM₀
-  exact hM.symm.trans hM₀
+  rw [trim_eq_map h, ← hM, hM₀, Measure.map_id]
 
 /-- `Functor.map` along a measurable function denotes the pushforward measure. -/
 theorem evalDist_map {m : Type u → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
@@ -212,9 +206,8 @@ theorem evalDist_map {m : Type u → Type v} [Monad m] [LawfulMonad m] [EvalDist
   have hd : Measurable fun x => evalDist (pure (f x) : m β) := by
     simp only [evalDist_pure]
     exact Measure.measurable_dirac.comp hf
-  rw [map_eq_bind_pure_comp, evalDist_bind mx (pure ∘ f) hd]
-  simp only [Function.comp_apply, evalDist_pure]
-  exact Measure.bind_dirac_eq_map (evalDist mx) hf
+  rw [← bind_pure_comp, evalDist_bind mx _ hd]
+  simpa only [evalDist_pure] using Measure.bind_dirac_eq_map (evalDist mx) hf
 
 /-- On a discrete source type, every `Functor.map` denotes a pushforward. -/
 theorem evalDist_map_of_discrete {m : Type u → Type v} [Monad m] [LawfulMonad m]
@@ -243,13 +236,10 @@ theorem evalDist_pair {m : Type u → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] (mx : m α) (my : m β) :
     evalDist (do let x ← mx; let y ← my; return (x, y)) = (evalDist mx).prod (evalDist my) := by
-  have h (x : α) :
-      evalDist (my >>= fun y => pure (x, y)) = (evalDist my).map (Prod.mk x) := by
-    simpa only [map_eq_bind_pure_comp, Function.comp_def] using
-      (evalDist_map my (measurable_const.prodMk measurable_id :
-        Measurable (Prod.mk x : β → α × β)))
-  rw [evalDist_bind mx _ (by simpa only [h] using
-    (Measurable.map_prodMk_left (ν := evalDist my)))]
+  have h (x : α) : evalDist (Prod.mk x <$> my) = (evalDist my).map (Prod.mk x) :=
+    evalDist_map my measurable_prodMk_left
+  simp only [bind_pure_comp]
+  rw [evalDist_bind mx _ (by simpa only [h] using Measurable.map_prodMk_left)]
   simp only [h, Measure.prod_eq_of_sfinite]
 
 /-- A constant continuation scales the continuation's measure by the success mass
@@ -281,11 +271,10 @@ theorem lintegral_evalDist_bind_of_aemeasurable {m : Type u → Type v} [Monad m
 
 /-- Integrating a bind first integrates each measurable continuation, then its common draw. -/
 theorem lintegral_evalDist_bind {m : Type u → Type v} [Monad m] [EvalDistSemantics m]
-    [LawfulEvalDistSemantics m] {α β : Type u} [MeasurableSpace α]
-    [MeasurableSpace β] (mx : m α) (f : α → m β)
-    (hf : Measurable fun x ↦ evalDist (f x)) {g : β → ENNReal} (hg : Measurable g) :
-    ∫⁻ y, g y ∂evalDist (mx >>= f) = ∫⁻ x, ∫⁻ y, g y ∂evalDist (f x) ∂evalDist mx := by
-  exact lintegral_evalDist_bind_of_aemeasurable mx f hf hg.aemeasurable
+    [LawfulEvalDistSemantics m] {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] (mx : m α)
+    (f : α → m β) (hf : Measurable fun x ↦ evalDist (f x)) {g : β → ENNReal} (hg : Measurable g) :
+    ∫⁻ y, g y ∂evalDist (mx >>= f) = ∫⁻ x, ∫⁻ y, g y ∂evalDist (f x) ∂evalDist mx :=
+  lintegral_evalDist_bind_of_aemeasurable mx f hf hg.aemeasurable
 
 /-- For a discrete common draw, the tower law needs no continuation measurability proof. -/
 theorem lintegral_evalDist_bind_of_discrete {m : Type u → Type v} [Monad m]
@@ -309,8 +298,8 @@ theorem lintegral_evalDist_map_of_aemeasurable {m : Type u → Type v} [Monad m]
 theorem lintegral_evalDist_map {m : Type u → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α β : Type u} [MeasurableSpace α]
     [MeasurableSpace β] (mx : m α) {f : α → β} (hf : Measurable f) {g : β → ENNReal}
-    (hg : Measurable g) : ∫⁻ y, g y ∂evalDist (f <$> mx) = ∫⁻ x, g (f x) ∂evalDist mx := by
-  exact lintegral_evalDist_map_of_aemeasurable mx hf hg.aemeasurable
+    (hg : Measurable g) : ∫⁻ y, g y ∂evalDist (f <$> mx) = ∫⁻ x, g (f x) ∂evalDist mx :=
+  lintegral_evalDist_map_of_aemeasurable mx hf hg.aemeasurable
 
 /-- On discrete source and target spaces, output-map integration needs no measurability
 proofs. -/
@@ -326,13 +315,10 @@ theorem lintegral_evalDist_map_of_discrete {m : Type u → Type v} [Monad m] [La
 mass. The observed computation's intermediate result needs no measurable-space instance. -/
 @[simp high + 1]
 theorem lintegral_evalDist_map_add_nat {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type}
-    (mx : m α) (f : α → ℕ) (c : ℕ) :
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} (mx : m α) (f : α → ℕ) (c : ℕ) :
     (∫⁻ n, (n : ENNReal) ∂evalDist ((fun x ↦ f x + c) <$> mx)) =
       (∫⁻ n, (n : ENNReal) ∂evalDist (f <$> mx)) + c * evalDist (f <$> mx) Set.univ := by
-  rw [show (fun x ↦ f x + c) <$> mx =
-    (fun n : ℕ ↦ n + c) <$> (f <$> mx) by simp [Functor.map_map],
-    lintegral_evalDist_map_of_discrete]
+  rw [← Functor.map_map f (· + c), lintegral_evalDist_map_of_discrete]
   simp [lintegral_add_right]
 
 /-- Adding a fixed natural to an observed count scales that increment by successful mass.

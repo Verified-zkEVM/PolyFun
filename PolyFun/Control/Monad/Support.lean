@@ -144,9 +144,8 @@ These need no exactness: they are about the shape of the `Set`, not about how th
 monad's operations act on it. -/
 
 theorem support_eq_empty_iff [MonadAttach m] {x : m α} :
-    support x = ∅ ↔ ∀ a, ¬ CanReturn x a := by
-  rw [Set.eq_empty_iff_forall_notMem]
-  exact Iff.rfl
+    support x = ∅ ↔ ∀ a, ¬ CanReturn x a :=
+  Set.eq_empty_iff_forall_notMem
 
 theorem support_nonempty_iff [MonadAttach m] {x : m α} :
     (support x).Nonempty ↔ ∃ a, CanReturn x a :=
@@ -186,12 +185,9 @@ variable [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 
 /-- Under exact composition, the support of `pure b` is `{b}`. -/
 @[simp]
-theorem support_pure (b : α) : support (pure b : m α) = {b} := by
-  ext c
-  refine ⟨fun h => (LawfulMonadAttach.eq_of_canReturn_pure h).symm, fun h => ?_⟩
-  rw [Set.mem_singleton_iff] at h
-  subst h
-  exact ExactMonadAttach.canReturn_pure c
+theorem support_pure (b : α) : support (pure b : m α) = {b} :=
+  Set.ext fun _ => ⟨fun h => (LawfulMonadAttach.eq_of_canReturn_pure h).symm,
+    fun h => h ▸ ExactMonadAttach.canReturn_pure _⟩
 
 /-- Under exact composition, the support of `x >>= f` is the union of the supports of `f a` over
 the possible outputs `a` of `x`. -/
@@ -199,10 +195,9 @@ the possible outputs `a` of `x`. -/
 theorem support_bind (x : m α) (f : α → m β) :
     support (x >>= f) = ⋃ a ∈ support x, support (f a) := by
   ext b
-  simp only [Set.mem_iUnion]
-  refine ⟨fun h => ?_, fun ⟨a, ha, hb⟩ => ExactMonadAttach.canReturn_bind ha hb⟩
-  obtain ⟨a, ha, hb⟩ := LawfulMonadAttach.canReturn_bind_imp' h
-  exact ⟨a, ha, hb⟩
+  simp only [Set.mem_iUnion₂, exists_prop]
+  exact ⟨LawfulMonadAttach.canReturn_bind_imp',
+    fun ⟨_, ha, hb⟩ => ExactMonadAttach.canReturn_bind ha hb⟩
 
 theorem mem_support_pure {a b : α} : a ∈ support (pure b : m α) ↔ a = b := by
   simp
@@ -216,9 +211,8 @@ continuation gives the introduction direction for `map` as well. -/
 
 /-- Under exact composition, `pure b` can return exactly `b`. -/
 @[simp, grind =]
-theorem canReturn_pure_iff {a b : α} : CanReturn (pure b : m α) a ↔ a = b :=
-  ⟨fun h => (LawfulMonadAttach.eq_of_canReturn_pure h).symm,
-    fun h => by subst h; exact ExactMonadAttach.canReturn_pure _⟩
+theorem canReturn_pure_iff {a b : α} : CanReturn (pure b : m α) a ↔ a = b := by
+  rw [← mem_support, support_pure, Set.mem_singleton_iff]
 
 /-- Under exact composition, `x >>= f` can return `b` exactly when `x` can return some `a` from
 which `f a` can return `b`. -/
@@ -232,11 +226,8 @@ theorem canReturn_bind_iff {x : m α} {f : α → m β} {b : β} :
 `g a = b`. -/
 @[simp, grind =]
 theorem canReturn_map_iff {g : α → β} {x : m α} {b : β} :
-    CanReturn (g <$> x) b ↔ ∃ a, CanReturn x a ∧ g a = b :=
-  ⟨LawfulMonadAttach.canReturn_map_imp',
-    fun ⟨a, ha, hab⟩ => hab ▸ by
-      rw [← bind_pure_comp]
-      exact ExactMonadAttach.canReturn_bind ha (ExactMonadAttach.canReturn_pure _)⟩
+    CanReturn (g <$> x) b ↔ ∃ a, CanReturn x a ∧ g a = b := by
+  simp only [← bind_pure_comp, canReturn_bind_iff, canReturn_pure_iff, eq_comm]
 
 theorem mem_support_bind {x : m α} {f : α → m β} {b : β} :
     b ∈ support (x >>= f) ↔ ∃ a ∈ support x, b ∈ support (f a) := by
@@ -252,8 +243,7 @@ theorem support_map (g : α → β) (x : m α) : support (g <$> x) = g '' suppor
 @[simp]
 theorem support_seq (f : m (α → β)) (x : m α) :
     support (f <*> x) = ⋃ g ∈ support f, g '' support x := by
-  rw [seq_eq_bind_map, support_bind]
-  simp only [support_map]
+  simp only [seq_eq_bind_map, support_bind, support_map]
 
 
 end Laws
@@ -315,13 +305,13 @@ theorem allOutputs_iff_forall_canReturn (p : α → Prop) (x : m α) :
 the same construction to recover reachable (value, final state) pairs at a fixed initial state. -/
 theorem support_eq_setOf_someOutput (x : m α) :
     support x = {a | SomeOutput (· = a) x} :=
-  Set.ext fun a => ⟨fun ha => ⟨a, ha, rfl⟩, fun ⟨_, hb, hba⟩ => hba ▸ hb⟩
+  Set.ext fun _ => exists_eq_right.symm
 
 /-- The angelic judgment at an equality predicate is membership in the support. The
 pointwise form of `support_eq_setOf_someOutput`. -/
 theorem someOutput_eq_iff_mem_support (x : m α) (a : α) :
     SomeOutput (· = a) x ↔ a ∈ support x :=
-  ⟨fun ⟨_, hb, hba⟩ => hba ▸ hb, fun ha => ⟨a, ha, rfl⟩⟩
+  exists_eq_right
 
 theorem not_someOutput_iff_noOutput (p : α → Prop) (x : m α) :
     ¬ SomeOutput p x ↔ NoOutput p x := by
@@ -329,8 +319,7 @@ theorem not_someOutput_iff_noOutput (p : α → Prop) (x : m α) :
 
 theorem allOutputs_and (p q : α → Prop) (x : m α) :
     AllOutputs (fun a => p a ∧ q a) x ↔ AllOutputs p x ∧ AllOutputs q x :=
-  ⟨fun h => ⟨fun a ha => (h a ha).1, fun a ha => (h a ha).2⟩,
-    fun ⟨hp, hq⟩ a ha => ⟨hp a ha, hq a ha⟩⟩
+  forall₂_and
 
 theorem allOutputs_mono {p q : α → Prop} (h : ∀ a, p a → q a) {x : m α}
     (hx : AllOutputs p x) : AllOutputs q x :=
@@ -352,14 +341,11 @@ assertions as existential judgments. -/
 
 theorem not_allOutputs_iff (p : α → Prop) (x : m α) :
     ¬ AllOutputs p x ↔ SomeOutput (fun a => ¬ p a) x := by
-  simp only [AllOutputs, SomeOutput, not_forall]
-  exact ⟨fun ⟨a, ha⟩ => ⟨a, by simpa using ha⟩, fun ⟨a, ha, hna⟩ => ⟨a, by simp [ha, hna]⟩⟩
+  simp [AllOutputs, SomeOutput]
 
 theorem not_noOutput_iff (p : α → Prop) (x : m α) :
     ¬ NoOutput p x ↔ SomeOutput p x := by
-  rw [NoOutput, not_allOutputs_iff]
-  exact ⟨fun h => h.imp fun _ ⟨ha, hp⟩ => ⟨ha, not_not.mp hp⟩,
-    fun h => h.imp fun _ ⟨ha, hp⟩ => ⟨ha, not_not.mpr hp⟩⟩
+  rw [← not_someOutput_iff_noOutput, not_not]
 
 theorem someOutput_iff_not_noOutput (p : α → Prop) (x : m α) :
     SomeOutput p x ↔ ¬ NoOutput p x :=
@@ -377,13 +363,7 @@ even when neither disjunct holds for every output. -/
 
 theorem someOutput_or (p q : α → Prop) (x : m α) :
     SomeOutput (fun a => p a ∨ q a) x ↔ SomeOutput p x ∨ SomeOutput q x := by
-  constructor
-  · rintro ⟨a, ha, hp | hq⟩
-    · exact Or.inl ⟨a, ha, hp⟩
-    · exact Or.inr ⟨a, ha, hq⟩
-  · rintro (⟨a, ha, hp⟩ | ⟨a, ha, hq⟩)
-    · exact ⟨a, ha, Or.inl hp⟩
-    · exact ⟨a, ha, Or.inr hq⟩
+  simp only [SomeOutput, and_or_left, exists_or]
 
 theorem allOutputs_or_of_left {p q : α → Prop} {x : m α} (h : AllOutputs p x) :
     AllOutputs (fun a => p a ∨ q a) x :=
@@ -437,19 +417,13 @@ possible output `a` of `x`, every output of `f a` satisfies `p`. -/
 @[simp]
 theorem allOutputs_bind (p : β → Prop) (x : m α) (f : α → m β) :
     AllOutputs p (x >>= f) ↔ ∀ a ∈ support x, AllOutputs p (f a) := by
-  constructor
-  · intro h a ha b hb
-    exact h b (mem_support_bind.mpr ⟨a, ha, hb⟩)
-  · intro h b hb
-    obtain ⟨a, ha, hb⟩ := mem_support_bind.mp hb
-    exact h a ha b hb
+  simp only [allOutputs_iff_forall_support, support_bind, Set.forall_mem_iUnion]
 
 /-- Mapping the returned value pulls an output assertion back along that map. -/
 @[simp]
 theorem allOutputs_map (p : β → Prop) (f : α → β) (x : m α) :
     AllOutputs p (f <$> x) ↔ AllOutputs (p ∘ f) x := by
-  change (∀ a ∈ support (f <$> x), p a) ↔ ∀ a ∈ support x, p (f a)
-  simp only [support_map, Set.forall_mem_image]
+  simp [AllOutputs]
 
 /-- Under exact composition, some output of `pure a` satisfies `p` exactly when `p a` holds. -/
 @[simp]
@@ -462,12 +436,7 @@ output `a` of `x` has a continuation `f a` with some output satisfying `p`. -/
 @[simp]
 theorem someOutput_bind (p : β → Prop) (x : m α) (f : α → m β) :
     SomeOutput p (x >>= f) ↔ ∃ a ∈ support x, SomeOutput p (f a) := by
-  constructor
-  · rintro ⟨b, hb, hp⟩
-    obtain ⟨a, ha, hb⟩ := mem_support_bind.mp hb
-    exact ⟨a, ha, b, hb, hp⟩
-  · rintro ⟨a, ha, b, hb, hp⟩
-    exact ⟨b, mem_support_bind.mpr ⟨a, ha, hb⟩, hp⟩
+  simp only [someOutput_iff_exists_support, support_bind, Set.exists_mem_iUnion, exists_prop]
 
 /-- Under exact composition, no output of `pure a` satisfies `p` exactly when `p a` fails. -/
 @[simp]

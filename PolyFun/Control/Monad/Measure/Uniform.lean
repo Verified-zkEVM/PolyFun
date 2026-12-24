@@ -122,8 +122,7 @@ theorem prFail_eq_zero (h : IsUniformOn mx s) (hs : s.Finite) (hne : s.Nonempty)
 /-- A uniform draw from an infinite or empty set always fails. -/
 theorem prFail_eq_one (h : IsUniformOn mx s) (hs : s.Infinite ∨ s = ∅) : prFail mx = 1 := by
   let : MeasurableSpace α := ⊤
-  rw [prFail_eq_defect, h.evalDist_eq, uniformOn_eq_zero.mpr hs, Measure.defect]
-  simp
+  simp [prFail_eq_defect, h.evalDist_eq, uniformOn_eq_zero.mpr hs, Measure.defect]
 
 end lawful
 
@@ -197,16 +196,14 @@ the set satisfies it. -/
 theorem prEvent_eq_zero_iff (h : IsUniformOn mx s) (hs : s.Finite) (p : α → Prop) :
     prEvent (p <$> mx) = 0 ↔ ∀ x ∈ s, ¬p x := by
   let : MeasurableSpace α := ⊤
-  rw [prEvent_eq_evalDist_of_discrete, h.evalDist_eq, uniformOn_eq_zero_iff hs,
+  simp [prEvent_eq_evalDist_of_discrete, h.evalDist_eq, uniformOn_eq_zero_iff hs,
     eq_empty_iff_forall_notMem]
-  simp
 
 /-- An event of a uniform draw from a finite set has positive probability exactly when some
 element of the set satisfies it. -/
 theorem prEvent_pos_iff (h : IsUniformOn mx s) (hs : s.Finite) (p : α → Prop) :
     0 < prEvent (p <$> mx) ↔ ∃ x ∈ s, p x := by
-  rw [pos_iff_ne_zero, Ne, h.prEvent_eq_zero_iff hs]
-  simp
+  simp [pos_iff_ne_zero, h.prEvent_eq_zero_iff hs]
 
 /-- An event of a uniform draw from a finite nonempty set has probability one exactly when every
 element of the set satisfies it. -/

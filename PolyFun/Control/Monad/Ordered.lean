@@ -112,12 +112,7 @@ scoped instance (priority := low) instDiscreteMonad (m) [Monad m] : OrderedMonad
     le_refl _ := rfl
     le_trans _ _ _ hab hbc := hab.trans hbc
   }
-  bind_mono h hf := by
-    subst h
-    rename_i f g
-    have hfg : f = g := funext hf
-    subst hfg
-    rfl
+  bind_mono h hf := congrArg₂ (· >>= ·) h (funext hf)
 
 end Discrete
 
@@ -152,10 +147,8 @@ class MonadLift.LE (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Or
 `φ.monadLift a ≤ₘ ψ.monadLift a` for every computation `a`. -/
 instance {m n} [OrderedMonad n] : Preorder (MonadLift m n) where
   le := fun φ ψ => ∀ {α : Type u} (a : m α), φ.monadLift a ≤ₘ ψ.monadLift a
-  le_refl _ := by intro α a; simp only [ge_iff_le, le_refl]
-  le_trans _ _ _ h1 h2 := by
-    intro α a
-    exact (h1 a).trans (h2 a)
+  le_refl _ _ _ := le_rfl
+  le_trans _ _ _ h1 h2 _ a := (h1 a).trans (h2 a)
 
 /-- A monad lift between ordered monads that is monotone at every result type. -/
 class OrderedMonadLift (m : semiOutParam (Type u → Type v)) (n : Type u → Type w)
@@ -175,10 +168,10 @@ attribute [simp] monadLift_mono
 
 @[simp] theorem monadLift_mono' {m n} [OrderedMonad m] [OrderedMonad n] [OrderedMonadLiftT m n]
     {α} {a b : m α} (h : a ≤ₘ b) : monadLift a ≤ₘ (monadLift b : n α) :=
-  (monadLift_mono (m := m) (n := n) (α := α)) h
+  monadLift_mono h
 
 instance {m} [OrderedMonad m] : OrderedMonadLiftT m m where
-  monadLift_mono h := by simp only [monadLift_self, h]
+  monadLift_mono h := h
 
 open OrderedMonad Discrete in
 /--
@@ -191,7 +184,7 @@ This is a definition and not an instance, because the same lift often needs a di
 -/
 @[reducible] def instDiscreteMonadLift {m n} [Monad m] [h : OrderedMonad n] [MonadLift m n] :
     OrderedMonadLift m n where
-  monadLift_mono h := by rename_i a b; have : a = b := h; simp only [this, le_refl]
+  monadLift_mono h := (congrArg monadLift h).le
 
 end MonadLift
 
@@ -217,10 +210,8 @@ theorem lawfulMonadRelation_ofOrderedMonadLiftT (m n) [Monad m] [OrderedMonad n]
     [LawfulMonadLiftT m n] :
     @LawfulMonadRelation m n _ _ (ofOrderedMonadLiftT m n) :=
   letI := ofOrderedMonadLiftT m n
-  { monadRel_pure := by
-      simp only [monadRel, liftM_pure, ge_iff_le, le_refl, implies_true]
-    monadRel_bind := fun ha hb => by
-      simp_all only [monadRel, ge_iff_le, liftM_bind, implies_true, bind_mono] }
+  { monadRel_pure a := (liftM_pure a).le
+    monadRel_bind ha hb := (liftM_bind _ _).trans_le (bind_mono ha hb) }
 
 end MonadRelation
 

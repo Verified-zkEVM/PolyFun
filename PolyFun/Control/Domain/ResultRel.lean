@@ -111,47 +111,26 @@ theorem liftRel_value_left {x : α} {r : DomainResult ε' β} :
 /-- Lifted relations are monotone in both relations. -/
 theorem LiftRel.mono {E' : ε → ε' → Prop} {R' : α → β → Prop} (hE : ∀ e e', E e e' → E' e e')
     (hR : ∀ x y, R x y → R' x y) {d : DomainResult ε α} {r : DomainResult ε' β}
-    (h : LiftRel E R d r) : LiftRel E' R' d r := by
-  induction d using inductionOn with
-  | bot => exact liftRel_bot_left.mpr (liftRel_bot_left.mp h)
-  | error e =>
-    obtain ⟨e', rfl, he⟩ := liftRel_error_left.mp h
-    exact hE e e' he
-  | value x =>
-    obtain ⟨y, rfl, hxy⟩ := liftRel_value_left.mp h
-    exact hR x y hxy
+    (h : LiftRel E R d r) : LiftRel E' R' d r :=
+  match d, r, h with
+  | none, none, _ => trivial
+  | some (.inl _), some (.inl _), h => hE _ _ h
+  | some (.inr _), some (.inr _), h => hR _ _ h
 
 /-- Swapping the results swaps the arguments of both relations. -/
 theorem LiftRel.flip {d : DomainResult ε α} {r : DomainResult ε' β} (h : LiftRel E R d r) :
-    LiftRel (fun e' e => E e e') (fun y x => R x y) r d := by
-  induction d using inductionOn with
-  | bot =>
-    obtain rfl := liftRel_bot_left.mp h
-    trivial
-  | error e =>
-    obtain ⟨e', rfl, he⟩ := liftRel_error_left.mp h
-    exact he
-  | value x =>
-    obtain ⟨y, rfl, hxy⟩ := liftRel_value_left.mp h
-    exact hxy
+    LiftRel (fun e' e => E e e') (fun y x => R x y) r d :=
+  match d, r, h with
+  | none, none, _ => trivial
+  | some (.inl _), some (.inl _), h => h
+  | some (.inr _), some (.inr _), h => h
 
 /-- Equality lifts to equality. -/
 theorem liftRel_eq_iff {d r : DomainResult ε α} : LiftRel (· = ·) (· = ·) d r ↔ d = r := by
-  constructor
-  · intro h
-    induction d using inductionOn with
-    | bot => exact (liftRel_bot_left.mp h).symm
-    | error e =>
-      obtain ⟨e', rfl, rfl⟩ := liftRel_error_left.mp h
-      rfl
-    | value x =>
-      obtain ⟨y, rfl, rfl⟩ := liftRel_value_left.mp h
-      rfl
-  · rintro rfl
-    induction d using inductionOn with
-    | bot => trivial
-    | error e => exact rfl
-    | value x => exact rfl
+  induction d using inductionOn with
+  | bot => rw [liftRel_bot_left, eq_comm]
+  | error e => simp [liftRel_error_left, eq_comm]
+  | value x => simp [liftRel_value_left, eq_comm]
 
 /-- Bottom, or a relation to the unique result with property `P`, is closed under suprema of
 chains when `R · y` is admissible for every `y`. Uniqueness lets one result serve the whole chain.
@@ -163,23 +142,16 @@ theorem admissible_bot_or_liftRel [OmegaCompletePartialOrder α] {P : DomainResu
     intro c hc
     obtain ⟨r, hr, hcr⟩ := hc 0
     obtain ⟨y, rfl, -⟩ := liftRel_value_left.mp hcr
-    refine ⟨value y, hr, (liftRel_value_value _ _).mpr (hR y c fun n => ?_)⟩
+    refine ⟨value y, hr, hR y c fun n => ?_⟩
     obtain ⟨r', hr', hcr'⟩ := hc n
-    rw [hP r' (value y) hr' hr] at hcr'
-    exact (liftRel_value_value _ _).mp hcr'
-  have h := (Admissible.sum (admissible_discrete fun e : DiscreteOrder ε =>
-    ∃ r, P r ∧ LiftRel E R (error e.value : DomainResult ε α) r) hvalue).withBot
-  have heq : (fun d : DomainResult ε α => d = ⊥ ∨ ∃ r, P r ∧ LiftRel E R d r) =
-      WithBot.recBotCoe True (Sum.elim
-        (fun e : DiscreteOrder ε => ∃ r, P r ∧ LiftRel E R (error e.value : DomainResult ε α) r)
-        fun x => ∃ r, P r ∧ LiftRel E R (value x : DomainResult ε α) r) := by
-    funext d
-    induction d using inductionOn with
-    | bot => exact propext ⟨fun _ => trivial, fun _ => Or.inl rfl⟩
-    | error e => exact propext (or_iff_right (error_ne_bot e))
-    | value x => exact propext (or_iff_right (value_ne_bot x))
-  rw [heq]
-  exact h
+    rwa [hP r' (value y) hr' hr] at hcr'
+  convert (Admissible.sum (admissible_discrete fun e : DiscreteOrder ε =>
+    ∃ r, P r ∧ LiftRel E R (error e.value : DomainResult ε α) r) hvalue).withBot using 1
+  funext d
+  induction d using inductionOn with
+  | bot => exact propext ⟨fun _ => trivial, fun _ => Or.inl rfl⟩
+  | error e => exact propext (or_iff_right (error_ne_bot e))
+  | value x => exact propext (or_iff_right (value_ne_bot x))
 
 /-! ## Approximation by a result that may give up -/
 
@@ -232,14 +204,13 @@ theorem approx_bind {Y β : Type*} [OmegaCompletePartialOrder X] [OmegaCompleteP
     {Q : Y → β → Prop} {F : X →𝒄 DomainResult ε Y} {d : DomainResult ε X} {r : DomainResult ε α}
     {g : α → DomainResult ε β} (hd : Approx P d r) (hF : ∀ x w, P x w → Approx Q (F x) (g w)) :
     Approx Q (bind F d) (bindPlain r g) := by
-  match r, hd with
-  | none, _ => trivial
-  | some (.inl e), hd =>
-    change d = some (.inl e) at hd
-    subst hd
+  induction r using inductionOn with
+  | bot => trivial
+  | error e =>
+    obtain rfl := approx_error.mp hd
     rfl
-  | some (.inr w), ⟨x, hd, hx⟩ =>
-    subst hd
+  | value w =>
+    obtain ⟨x, rfl, hx⟩ := hd
     exact hF x w hx
 
 /-- Demanding two approximated results, left first, and combining approximated values gives
@@ -250,24 +221,9 @@ theorem approx_bind₂ {Y Z β γ : Type*} [OmegaCompletePartialOrder X]
     {y : DomainResult ε Y} {x' : DomainResult ε α} {y' : DomainResult ε β}
     {g : α → β → DomainResult ε γ} (hx : Approx P x x') (hy : Approx Q y y')
     (hF : ∀ a b u v, P a u → Q b v → Approx S (F a b) (g u v)) :
-    Approx S (bind₂ F x y) (bindPlain x' fun u => bindPlain y' fun v => g u v) := by
-  match x', hx with
-  | none, _ => trivial
-  | some (.inl e), hx =>
-    change x = some (.inl e) at hx
-    subst hx
-    rfl
-  | some (.inr u), ⟨a, ha, hau⟩ =>
-    subst ha
-    match y', hy with
-    | none, _ => trivial
-    | some (.inl e), hy =>
-      change y = some (.inl e) at hy
-      subst hy
-      rfl
-    | some (.inr v), ⟨b, hb, hbv⟩ =>
-      subst hb
-      exact hF a b u v hau hbv
+    Approx S (bind₂ F x y) (bindPlain x' fun u => bindPlain y' fun v => g u v) :=
+  approx_bind (F := (bindContinuous.comp F).swapArgs y) hx fun a u hau =>
+    approx_bind hy fun b v hbv => hF a b u v hau hbv
 
 /-- Applying an approximated function value gives an approximated result. The function values are
 related by `T`, and applying `T`-related values to `x` and to `y` gives approximated results

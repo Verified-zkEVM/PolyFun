@@ -92,10 +92,9 @@ theorem run_forIn_list_of_const_inv {xs : List ι} {init : β} {f : ι → β �
     (inv : β → Prop) (step : ∀ cur ∈ xs, ∀ b, inv b → inv (f cur b).run.value)
     (hinit : inv init) : inv (forIn xs init f).run :=
   run_forIn_list_of_inv (fun _ _ b => inv b)
-    (fun _ cur _ h b hb => by
-      have := step cur (by rw [h]; exact List.mem_append_right _ List.mem_cons_self) b hb
-      revert this
-      cases (f cur b).run <;> exact id)
+    (fun _ cur _ h b hb => match (f cur b).run, step cur (by simp [h]) b hb with
+      | .yield _, hb' => hb'
+      | .done _, hb' => hb')
     hinit
 
 /-- `run_forIn_list_of_inv` for every container whose loop is the loop over the list
@@ -108,11 +107,10 @@ theorem run_forIn_of_pureForIn {ρ : Type w'} [ForIn Id.{u} ρ ι] [ForIn Id.{w}
       match (f cur b).run with
       | .yield b' => inv (pref ++ [cur]) suff b'
       | .done b' => inv (ForIn.toList xs) [] b')
-    (hinit : inv [] (ForIn.toList xs) init) : inv (ForIn.toList xs) [] (forIn xs init f).run :=
-  MonadAttach.allOutputs_forIn_of_pureForIn xs inv
-    (fun pref cur suff h b hb _ hr =>
-      (MonadAttach.Id.canReturn_iff.1 hr) ▸ step pref cur suff h b hb)
-    hinit _ (MonadAttach.Id.canReturn_iff.2 rfl)
+    (hinit : inv [] (ForIn.toList xs) init) :
+    inv (ForIn.toList xs) [] (forIn xs init f).run := by
+  rw [Std.Internal.PureForIn.forIn_eq]
+  exact run_forIn_list_of_inv inv step hinit
 
 /-! ## Loops that only yield under an invariant -/
 
@@ -128,7 +126,7 @@ theorem run_forIn_list_eq_foldl_of_inv {xs : List ι} {init : β} {f : ι → β
     (fun pref cur suff h b ⟨hb, hbeq⟩ => by
       obtain ⟨hf, hinv⟩ := step pref cur suff h b hb
       rw [hf]
-      exact ⟨hinv, by rw [List.foldl_append, ← hbeq]; rfl⟩)
+      exact ⟨hinv, by simp [hbeq]⟩)
     ⟨hinit, rfl⟩
   exact this.2
 
@@ -170,24 +168,17 @@ theorem run_forIn_list_earlyReturn_of_inv {ρ σ : Type u} {xs : List ι} {init 
     (fun pref suff s => match s with
       | (none, b) => onContinue pref suff b
       | (some r, b) => suff = [] ∧ onReturn r b)
-    (fun pref cur suff h s hs => by
-      obtain ⟨x, b⟩ := s
-      cases x with
-      | some r => exact absurd hs.1 (List.cons_ne_nil _ _)
-      | none =>
-        have hstep := step pref cur suff h b hs
-        revert hstep
-        cases (f cur (none, b)).run with
-        | yield s' => obtain ⟨_ | r, b'⟩ := s' <;> exact id
-        | done s' =>
-          obtain ⟨_ | r, b'⟩ := s'
-          · exact id
-          · exact fun h => ⟨rfl, h⟩)
+    (fun pref cur suff h s hs => match s, hs with
+      | (some _, _), hs => absurd hs.1 (List.cons_ne_nil _ _)
+      | (none, b), hs => match (f cur (none, b)).run, step pref cur suff h b hs with
+        | .yield (none, _), hb' => hb'
+        | .yield (some _, _), hr => hr
+        | .done (none, _), hb' => hb'
+        | .done (some _, _), hr => ⟨rfl, hr⟩)
     hinit
-  revert this
-  rcases (forIn xs (none, init) f).run with ⟨_ | r, b⟩
-  · exact id
-  · exact fun h => h.2
+  match (forIn xs (none, init) f).run, this with
+  | (none, _), hb => exact hb
+  | (some _, _), hr => exact hr.2
 
 /-- `run_forIn_list_earlyReturn_of_inv` for every container whose loop is the loop over
 `ForIn.toList`. -/
@@ -252,9 +243,8 @@ theorem run_bind_forIn_earlyReturn_of_pureForIn {ρ σ τ : Type u} {γ : Type w
     P (forIn xs (none, init) f >>= k).run := by
   have h := run_forIn_earlyReturn_of_pureForIn xs onContinue onReturn step hinit
   change P (k (forIn xs (none, init) f).run).run
-  revert h
-  rcases (forIn xs (none, init) f).run with ⟨_ | r, b⟩
-  · exact hcontinue b
-  · exact hreturn r b
+  match (forIn xs (none, init) f).run, h with
+  | (none, b), hb => exact hcontinue b hb
+  | (some r, b), hr => exact hreturn r b hr
 
 end Id

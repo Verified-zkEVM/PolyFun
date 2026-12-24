@@ -117,6 +117,6 @@ instance instIndexedMonadOfMonad (m : Type u → Type v) [Monad m] :
 instance instLawfulIndexedMonadOfLawfulMonad (m : Type u → Type v)
     [Monad m] [LawfulMonad m] :
     LawfulIndexedMonad Unit (fun _ _ => m) where
-  ipure_ibind a f := by simp [ipure, ibind]
-  ibind_ipure x := by simp [ipure, ibind]
-  ibind_assoc x f g := by simp [ibind, bind_assoc]
+  ipure_ibind a f := pure_bind a f
+  ibind_ipure x := bind_pure x
+  ibind_assoc x f g := bind_assoc x f g

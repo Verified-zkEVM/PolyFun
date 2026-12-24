@@ -63,9 +63,7 @@ right output must satisfy the relational postcondition. -/
 def mAlgRelOrderedPropDemonic : MAlgRelOrdered m₁ m₂ Prop where
   rwp x y post := AllOutputs (fun a => AllOutputs (post a) y) x
   rwp_pure _ _ _ := by simp
-  rwp_mono hpost := by
-    intro h a ha b hb
-    exact hpost a b (h a ha b hb)
+  rwp_mono hpost := allOutputs_mono fun a => allOutputs_mono (hpost a)
   rwp_bind_le x y f g post := by
     intro h c hc d hd
     obtain ⟨a, ha, hc⟩ := mem_support_bind.mp hc
@@ -78,9 +76,7 @@ satisfy the relational postcondition. -/
 def mAlgRelOrderedPropAngelic : MAlgRelOrdered m₁ m₂ Prop where
   rwp x y post := SomeOutput (fun a => SomeOutput (post a) y) x
   rwp_pure _ _ _ := by simp
-  rwp_mono hpost := by
-    rintro ⟨a, ha, b, hb, hab⟩
-    exact ⟨a, ha, b, hb, hpost a b hab⟩
+  rwp_mono hpost := someOutput_mono fun a => someOutput_mono (hpost a)
   rwp_bind_le x y f g post := by
     rintro ⟨a, ha, b, hb, c, hc, d, hd, hcd⟩
     exact ⟨c, mem_support_bind.mpr ⟨a, ha, hc⟩,
@@ -97,36 +93,19 @@ theorem relWP_demonic_iff_forall_support {α β : Type} (x : m₁ α) (y : m₂ 
   Iff.rfl
 
 /-- Exact support makes the demonic relational bind law an equality. -/
-theorem strictBind_mAlgRelOrderedPropDemonic : StrictBind m₁ m₂ Prop := by
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  apply propext
-  constructor
-  · intro h c hc d hd
-    obtain ⟨a, ha, hc⟩ := mem_support_bind.mp hc
-    obtain ⟨b, hb, hd⟩ := mem_support_bind.mp hd
-    exact h a ha b hb c hc d hd
-  · intro h a ha b hb c hc d hd
-    exact h c (mem_support_bind.mpr ⟨a, ha, hc⟩)
-      d (mem_support_bind.mpr ⟨b, hb, hd⟩)
+theorem strictBind_mAlgRelOrderedPropDemonic : StrictBind m₁ m₂ Prop where
+  rwp_bind x y f g post := propext ⟨relWP_bind_le x y f g post, fun h a ha b hb c hc d hd =>
+    h c (mem_support_bind.mpr ⟨a, ha, hc⟩) d (mem_support_bind.mpr ⟨b, hb, hd⟩)⟩
 
 /-- The demonic relational support algebra is anchored to the demonic unary support
 reading on both sides. -/
-theorem anchored_mAlgRelOrderedPropDemonic : Anchored m₁ m₂ Prop := by
-  refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
-  · intro α β a y post
-    apply propext
+theorem anchored_mAlgRelOrderedPropDemonic : Anchored m₁ m₂ Prop where
+  rwp_pure_left a y post := by
     rw [toWPMonadDemonic_wp]
-    change AllOutputs (fun a' => AllOutputs (post a') y) (pure a : m₁ α) ↔ AllOutputs (post a) y
-    rw [allOutputs_pure]
-  · intro α β x b post
-    apply propext
+    exact propext (allOutputs_pure (fun a => AllOutputs (post a) y) a)
+  rwp_pure_right x b post := by
     rw [toWPMonadDemonic_wp]
-    change AllOutputs (fun a => AllOutputs (post a) (pure b : m₂ β)) x ↔
-      AllOutputs (fun a => post a b) x
-    apply allOutputs_congr
-    intro a
-    exact allOutputs_pure (post a) b
+    exact propext (allOutputs_congr (fun a => allOutputs_pure (post a) b) x)
 
 end Demonic
 
@@ -141,36 +120,22 @@ theorem relWP_angelic_iff_exists_support {α β : Type} (x : m₁ α) (y : m₂ 
   Iff.rfl
 
 /-- Exact support makes the angelic relational bind law an equality. -/
-theorem strictBind_mAlgRelOrderedPropAngelic : StrictBind m₁ m₂ Prop := by
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  apply propext
-  constructor
-  · rintro ⟨a, ha, b, hb, c, hc, d, hd, hcd⟩
-    exact ⟨c, mem_support_bind.mpr ⟨a, ha, hc⟩,
-      d, mem_support_bind.mpr ⟨b, hb, hd⟩, hcd⟩
-  · rintro ⟨c, hc, d, hd, hcd⟩
+theorem strictBind_mAlgRelOrderedPropAngelic : StrictBind m₁ m₂ Prop where
+  rwp_bind x y f g post := propext ⟨relWP_bind_le x y f g post, by
+    rintro ⟨c, hc, d, hd, hcd⟩
     obtain ⟨a, ha, hc⟩ := mem_support_bind.mp hc
     obtain ⟨b, hb, hd⟩ := mem_support_bind.mp hd
-    exact ⟨a, ha, b, hb, c, hc, d, hd, hcd⟩
+    exact ⟨a, ha, b, hb, c, hc, d, hd, hcd⟩⟩
 
 /-- The angelic relational support algebra is anchored to the angelic unary support
 reading on both sides. -/
-theorem anchored_mAlgRelOrderedPropAngelic : Anchored m₁ m₂ Prop := by
-  refine { rwp_pure_left := ?_, rwp_pure_right := ?_ }
-  · intro α β a y post
-    apply propext
+theorem anchored_mAlgRelOrderedPropAngelic : Anchored m₁ m₂ Prop where
+  rwp_pure_left a y post := by
     rw [toWPMonadAngelic_wp]
-    change SomeOutput (fun a' => SomeOutput (post a') y) (pure a : m₁ α) ↔ SomeOutput (post a) y
-    rw [someOutput_pure]
-  · intro α β x b post
-    apply propext
+    exact propext (someOutput_pure (fun a => SomeOutput (post a) y) a)
+  rwp_pure_right x b post := by
     rw [toWPMonadAngelic_wp]
-    change SomeOutput (fun a => SomeOutput (post a) (pure b : m₂ β)) x ↔
-      SomeOutput (fun a => post a b) x
-    apply someOutput_congr
-    intro a
-    exact someOutput_pure (post a) b
+    exact propext (someOutput_congr (fun a => someOutput_pure (post a) b) x)
 
 end Angelic
 

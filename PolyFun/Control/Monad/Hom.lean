@@ -103,9 +103,8 @@ variable {m : Type u → Type v} [Monad m]
 
 /-- Extensionality for monad homomorphisms: two morphisms agreeing on every argument at every
 type are equal. -/
-@[ext] protected theorem ext' {F G : m →ᵐ n}
-    (h : ∀ α (x : m α), F x = G x) : F = G :=
-  MonadHom.ext (funext fun α => funext fun x => h α x)
+@[ext] protected theorem ext' {F G : m →ᵐ n} (h : ∀ α (x : m α), F x = G x) : F = G :=
+  MonadHom.ext (funext₂ h)
 
 @[grind =] lemma mmap_pure (F : m →ᵐ n) (x : α) : F (pure x) = pure x :=
   F.toFun_pure' x
@@ -120,7 +119,7 @@ type are equal. -/
     F (g <$> x) = g <$> F x := by simp [monad_norm]
 
 @[simp] lemma mmap_seq [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n) (x : m (α → β)) (y : m α) :
-    F (x <*> y) = F x <*> F y := by simp [seq_eq_bind_map, F.mmap_bind, F.mmap_map]
+    F (x <*> y) = F x <*> F y := by simp [seq_eq_bind_map]
 
 @[simp] lemma mmap_seqLeft [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n) (x : m α) (y : m β) :
     F (x <* y) = F x <* F y := by simp [seqLeft_eq]
@@ -155,8 +154,8 @@ def ofLift (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Monad n]
 /-- The identity morphism between a monad and itself. -/
 def id (m : Type u → Type v) [Monad m] : m →ᵐ m where
   toFun _ mx := mx
-  toFun_pure' _ := by simp
-  toFun_bind' _ _ := by simp
+  toFun_pure' _ := rfl
+  toFun_bind' _ _ := rfl
 
 @[simp, grind =] lemma id_apply (mx : m α) : MonadHom.id m mx = mx := rfl
 
@@ -209,19 +208,12 @@ def mapHom (φ : m →ᵐ n) : StateT σ m →ᵐ StateT σ n where
     (StateT.mapHom φ x).run s = φ (x.run s) := rfl
 
 @[simp] theorem mapHom_id :
-    StateT.mapHom (σ := σ) (MonadHom.id m) = MonadHom.id (StateT σ m) := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    StateT.mapHom (σ := σ) (MonadHom.id m) = MonadHom.id (StateT σ m) := rfl
 
 variable {n' : Type u → Type x} [Monad n']
 
 @[simp] theorem mapHom_comp (G : n →ᵐ n') (F : m →ᵐ n) :
-    StateT.mapHom (σ := σ) (G ∘ᵐ F) =
-      StateT.mapHom (σ := σ) G ∘ᵐ StateT.mapHom (σ := σ) F := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    StateT.mapHom (σ := σ) (G ∘ᵐ F) = StateT.mapHom (σ := σ) G ∘ᵐ StateT.mapHom (σ := σ) F := rfl
 
 end StateT
 
@@ -239,19 +231,13 @@ def mapHom (φ : m →ᵐ n) : ReaderT ρ m →ᵐ ReaderT ρ n where
     (ReaderT.mapHom φ x).run r = φ (x.run r) := rfl
 
 @[simp] theorem mapHom_id :
-    ReaderT.mapHom (ρ := ρ) (MonadHom.id m) = MonadHom.id (ReaderT ρ m) := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    ReaderT.mapHom (ρ := ρ) (MonadHom.id m) = MonadHom.id (ReaderT ρ m) := rfl
 
 variable {n' : Type u → Type x} [Monad n']
 
 @[simp] theorem mapHom_comp (G : n →ᵐ n') (F : m →ᵐ n) :
     ReaderT.mapHom (ρ := ρ) (G ∘ᵐ F) =
-      ReaderT.mapHom (ρ := ρ) G ∘ᵐ ReaderT.mapHom (ρ := ρ) F := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+      ReaderT.mapHom (ρ := ρ) G ∘ᵐ ReaderT.mapHom (ρ := ρ) F := rfl
 
 end ReaderT
 
@@ -263,33 +249,19 @@ variable {m : Type u → Type v} {n : Type u → Type w} [Monad m] [Monad n] {α
 monad morphism commutes with `pure`, so `none` is carried to `none`. -/
 def mapHom (φ : m →ᵐ n) : OptionT m →ᵐ OptionT n where
   toFun _ x := OptionT.mk (φ x.run)
-  toFun_pure' a := by
-    apply OptionT.ext
-    simp [OptionT.run_pure]
-  toFun_bind' x y := by
-    apply OptionT.ext
-    have h : ∀ a : Option _, φ (a.elim (pure none) fun b => (y b).run)
-        = a.elim (pure none) fun b => φ ((y b).run) := by
-      intro a; cases a <;> simp
-    simp only [OptionT.run_bind, OptionT.mk, Option.elimM, MonadHom.mmap_bind, h]
-    rfl
+  toFun_pure' a := OptionT.ext (by simp)
+  toFun_bind' x y := OptionT.ext (by simp [Option.elimM])
 
 @[simp] lemma run_mapHom (φ : m →ᵐ n) (x : OptionT m α) :
     (OptionT.mapHom φ x).run = φ x.run := rfl
 
 @[simp] theorem mapHom_id :
-    OptionT.mapHom (MonadHom.id m) = MonadHom.id (OptionT m) := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    OptionT.mapHom (MonadHom.id m) = MonadHom.id (OptionT m) := rfl
 
 variable {n' : Type u → Type x} [Monad n']
 
 @[simp] theorem mapHom_comp (G : n →ᵐ n') (F : m →ᵐ n) :
-    OptionT.mapHom (G ∘ᵐ F) = OptionT.mapHom G ∘ᵐ OptionT.mapHom F := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    OptionT.mapHom (G ∘ᵐ F) = OptionT.mapHom G ∘ᵐ OptionT.mapHom F := rfl
 
 end OptionT
 
@@ -301,9 +273,7 @@ variable {m : Type u → Type v} {n : Type u → Type w} [Monad m] [Monad n] {ε
 survives because a monad morphism preserves `pure`. -/
 def mapHom (φ : m →ᵐ n) : ExceptT ε m →ᵐ ExceptT ε n where
   toFun _ x := ExceptT.mk (φ x.run)
-  toFun_pure' a := by
-    apply ExceptT.ext
-    simp [ExceptT.run_pure]
+  toFun_pure' a := ExceptT.ext (by simp)
   toFun_bind' x y := by
     apply ExceptT.ext
     simp only [ExceptT.run_bind, ExceptT.mk, MonadHom.mmap_bind]
@@ -315,18 +285,12 @@ def mapHom (φ : m →ᵐ n) : ExceptT ε m →ᵐ ExceptT ε n where
     (ExceptT.mapHom φ x).run = φ x.run := rfl
 
 @[simp] theorem mapHom_id :
-    ExceptT.mapHom (ε := ε) (MonadHom.id m) = MonadHom.id (ExceptT ε m) := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+    ExceptT.mapHom (ε := ε) (MonadHom.id m) = MonadHom.id (ExceptT ε m) := rfl
 
 variable {n' : Type u → Type x} [Monad n']
 
 @[simp] theorem mapHom_comp (G : n →ᵐ n') (F : m →ᵐ n) :
     ExceptT.mapHom (ε := ε) (G ∘ᵐ F) =
-      ExceptT.mapHom (ε := ε) G ∘ᵐ ExceptT.mapHom (ε := ε) F := by
-  apply MonadHom.ext'
-  intro α x
-  rfl
+      ExceptT.mapHom (ε := ε) G ∘ᵐ ExceptT.mapHom (ε := ε) F := rfl
 
 end ExceptT

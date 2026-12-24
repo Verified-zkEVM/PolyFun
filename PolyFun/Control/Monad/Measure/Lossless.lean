@@ -67,18 +67,15 @@ variable {m : Type u → Type v} [Monad m] [EvalDistSemantics m] [LawfulEvalDist
 /-- A measurable output map preserves losslessness on the chosen output spaces. -/
 theorem evalDist.isProbabilityMeasure_map [LawfulMonad m]
     (mx : m α) [IsProbabilityMeasure (evalDist mx)] {f : α → β} (hf : Measurable f) :
-    IsProbabilityMeasure (evalDist (f <$> mx)) := by
-  constructor
-  rw [evalDist_map_apply_univ mx hf, measure_univ]
+    IsProbabilityMeasure (evalDist (f <$> mx)) :=
+  ⟨by rw [evalDist_map_apply_univ mx hf, measure_univ]⟩
 
 /-- A lossless computation followed by almost everywhere lossless continuations is lossless. -/
 theorem evalDist.isProbabilityMeasure_bind_of_ae (mx : m α) (f : α → m β)
     [IsProbabilityMeasure (evalDist mx)] (hf : Measurable fun a ↦ evalDist (f a))
     (hprob : ∀ᵐ a ∂evalDist mx, IsProbabilityMeasure (evalDist (f a))) :
     IsProbabilityMeasure (evalDist (mx >>= f)) := by
-  rw [evalDist_bind mx f hf]
-  refine ⟨?_⟩
-  rw [Measure.bind_apply MeasurableSet.univ hf.aemeasurable]
+  rw [isProbabilityMeasure_iff, evalDist_bind_apply_univ mx f hf]
   exact lintegral_eq_const (hprob.mono fun _ ha ↦ ha.measure_univ)
 
 /-- For a lossless input, losslessness after bind means almost everywhere lossless continuation. -/
@@ -86,23 +83,13 @@ theorem evalDist.isProbabilityMeasure_bind_iff (mx : m α) (f : α → m β)
     [IsProbabilityMeasure (evalDist mx)] (hf : Measurable fun a ↦ evalDist (f a)) :
     IsProbabilityMeasure (evalDist (mx >>= f)) ↔
       ∀ᵐ a ∂evalDist mx, IsProbabilityMeasure (evalDist (f a)) := by
-  simp only [isProbabilityMeasure_iff, evalDist_bind mx f hf,
-    Measure.bind_apply MeasurableSet.univ hf.aemeasurable]
-  have hfinite : (∫⁻ a, evalDist (f a) Set.univ ∂evalDist mx) ≠ ⊤ :=
-    ne_top_of_le_ne_top (by simp : (1 : ENNReal) ≠ ⊤) <| by
-      calc
-        (∫⁻ a, evalDist (f a) Set.univ ∂evalDist mx) ≤ ∫⁻ _ : α, 1 ∂evalDist mx :=
-          lintegral_mono fun a ↦ evalDist_apply_univ_le_one (f a)
-        _ = 1 := by simp
-  have h : (∫⁻ a, evalDist (f a) Set.univ ∂evalDist mx) = 1 ↔
-      (fun a ↦ evalDist (f a) Set.univ) =ᵐ[evalDist mx] (fun _ ↦ 1) := by
-    simpa only [lintegral_const, measure_univ, mul_one] using
-      lintegral_eq_iff_ae_eq_of_ae_le
-        (μ := evalDist mx) (f := fun a ↦ evalDist (f a) Set.univ) (g := fun _ ↦ 1)
-        hfinite
-        measurable_const.aemeasurable
-        (Filter.Eventually.of_forall fun a ↦ evalDist_apply_univ_le_one (f a))
-  exact h
+  have hfinite : ∫⁻ a, evalDist (f a) Set.univ ∂evalDist mx ≠ ⊤ := by
+    rw [← evalDist_bind_apply_univ mx f hf]
+    exact measure_ne_top _ _
+  simp only [isProbabilityMeasure_iff, evalDist_bind_apply_univ mx f hf]
+  simpa only [lintegral_const, measure_univ, mul_one, Filter.EventuallyEq] using
+    lintegral_eq_iff_ae_eq_of_ae_le hfinite aemeasurable_const
+      (.of_forall fun a ↦ evalDist_apply_univ_le_one (f a))
 
 /-- On a discrete intermediate space, a lossless computation followed by continuations that are
 all lossless is lossless. No measurability proof for the continuation is needed. -/

@@ -54,9 +54,8 @@ applying the structure map to `Subtype.val <$> x` gives a value at most `c`. -/
 theorem μ_map_val_le {c : l}
     (hc : ∀ {α : Type u} (x : m α), MAlgOrdered.μ (x >>= fun _ => pure c) ≤ c)
     (x : m (Set.Iic c)) : MAlgOrdered.μ (Subtype.val <$> x) ≤ c := by
-  refine le_trans ?_ (hc x)
   rw [map_eq_pure_bind]
-  exact MAlgOrdered.μ_bind_mono _ _ (fun a => by simp only [μ_pure]; exact a.property) x
+  exact (μ_bind_pure_mono x fun a => a.property).trans (hc x)
 
 /-- Restrict an ordered monad algebra to the lower set of a bound `c` that every program
 respects. -/
@@ -65,13 +64,9 @@ def restrictIic (c : l)
     (hc : ∀ {α : Type u} (x : m α), MAlgOrdered.μ (x >>= fun _ => pure c) ≤ c) :
     MAlgOrdered m (Set.Iic c) where
   μ x := ⟨MAlgOrdered.μ (Subtype.val <$> x), μ_map_val_le hc x⟩
-  μ_pure x := by
-    apply Subtype.ext
-    simp only [map_pure, μ_pure]
+  μ_pure x := Subtype.ext (by simp only [map_pure, μ_pure])
   μ_bind_mono f g h x := by
-    change MAlgOrdered.μ (Subtype.val <$> (x >>= f)) ≤ MAlgOrdered.μ (Subtype.val <$> (x >>= g))
-    simp only [map_bind]
-    exact MAlgOrdered.μ_bind_mono _ _ (fun a => h a) x
+    simpa only [Subtype.mk_le_mk, map_bind] using MAlgOrdered.μ_bind_mono _ _ h x
 
 /-- Core's `wp` through the restricted algebra is the original `wp` of the postcondition's
 underlying values. -/
@@ -95,8 +90,7 @@ theorem restrictIic_triple_iff (c : l)
       @Std.WP.Triple l EStack⟨⟩ (m α) α _ _ x (toWP α) pre.val
         (fun a => (post a).val) epost := by
   let _ := restrictIic c hc
-  rw [toWP_triple_iff, toWP_triple_iff]
-  change pre.val ≤ MAlgOrdered.μ (Subtype.val <$> (x >>= fun a => pure (post a))) ↔ _
-  simp only [map_bind, map_pure]
+  rw [WP.triple_iff, WP.triple_iff, ← wp_restrictIic_val c hc]
+  rfl
 
 end MAlgOrdered

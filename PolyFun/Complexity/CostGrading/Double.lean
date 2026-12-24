@@ -209,10 +209,7 @@ theorem eval_map (Φ : GradingHom c d) {X Y : GQuiv C G} (p : Quiver.Path X Y) :
     GQuiv.eval (Φ.edge.mapPath p) = Φ.F.map (GQuiv.eval p) := by
   induction p with
   | nil => exact (Φ.F.map_id _).symm
-  | cons p a ih =>
-    change GQuiv.eval (Φ.edge.mapPath p) ≫ Φ.F.map a.1 = Φ.F.map (GQuiv.eval p ≫ a.1)
-    rw [ih]
-    exact (Φ.F.map_comp _ _).symm
+  | cons p a ih => exact (congrArg (· ≫ Φ.F.map a.1) ih).trans (Φ.F.map_comp _ _).symm
 
 /-- Along a lax change of model the bound below is at most the translation of the bound above. -/
 theorem bound_map_le [AddRightMono H] (Φ : GradingHom c d) (hΦ : Φ.Lax)
@@ -257,12 +254,10 @@ namespace DSq
 variable {c : CostGrading C G} {d : CostGrading D H} {e : CostGrading E K}
 
 /-- Horizontal pasting. -/
-theorem hcomp {Φ : GradingHom c d} {X Y Z : GQuiv C G} {p : Quiver.Path X Y}
-    {p' : Quiver.Path Y Z} {q : Quiver.Path (Φ.edge.obj X) (Φ.edge.obj Y)}
-    {q' : Quiver.Path (Φ.edge.obj Y) (Φ.edge.obj Z)} (s : DSq Φ p q) (s' : DSq Φ p' q') :
-    DSq Φ (p.comp p') (q.comp q') := by
-  refine ⟨?_, fun h => (d.meets_comp _ _).2
-    ⟨s.2 ((c.meets_comp _ _).1 h).1, s'.2 ((c.meets_comp _ _).1 h).2⟩⟩
+theorem hcomp {Φ : GradingHom c d} {X Y Z : GQuiv C G} {p : Quiver.Path X Y} {p' : Quiver.Path Y Z}
+    {q : Quiver.Path (Φ.edge.obj X) (Φ.edge.obj Y)} {q' : Quiver.Path (Φ.edge.obj Y) (Φ.edge.obj Z)}
+    (s : DSq Φ p q) (s' : DSq Φ p' q') : DSq Φ (p.comp p') (q.comp q') := by
+  refine ⟨?_, fun h => (d.meets_comp _ _).2 (((c.meets_comp _ _).1 h).imp s.2 s'.2)⟩
   rw [GQuiv.eval_comp, GQuiv.eval_comp, s.1, s'.1]
   exact (Φ.F.map_comp _ _).symm
 
@@ -343,9 +338,8 @@ theorem vcomp {Φ : GradingHom c d} {Ψ : GradingHom d e} {X Y : GQuiv C G}
 
 /-- The horizontal identity square. -/
 theorem hid {Φ : GradingHom c d} {X : GQuiv C G} {X' : GQuiv D H} (hX : Φ.edge.obj X = X') :
-    HSq Φ (Quiver.Path.nil : Quiver.Path X X) (Quiver.Path.nil : Quiver.Path X' X') := by
-  subst hX
-  exact of_dSq (DSq.hid Φ X)
+    HSq Φ (Quiver.Path.nil : Quiver.Path X X) (Quiver.Path.nil : Quiver.Path X' X') :=
+  hX ▸ of_dSq (DSq.hid Φ X)
 
 end HSq
 
@@ -433,7 +427,7 @@ structure VHom (a c : Obj.{u, v, w}) where
 
 /-- The composite of two vertical arrows. -/
 def VHom.comp {a b c : Obj.{u, v, w}} (f : VHom a b) (g : VHom b c) : VHom a c :=
-  ⟨f.Φ.comp g.Φ, by rw [← g.obj_eq, ← f.obj_eq]; rfl⟩
+  ⟨f.Φ.comp g.Φ, (congrArg g.Φ.edge.obj f.obj_eq).trans g.obj_eq⟩
 
 /-- The vertical category: interfaces and changes of model. -/
 instance : Category Obj.{u, v, w} where
@@ -471,15 +465,7 @@ theorem Sq.vcomp {a b c d c' d' : Obj.{u, v, w}} {u : HHom a b} {f : VHom a c} {
   cases u
   cases w
   cases z
-  obtain ⟨Φ, hf⟩ := f
-  obtain ⟨Φ', hg⟩ := g
-  obtain ⟨Ψ, hf'⟩ := f'
-  obtain ⟨Ψ', hg'⟩ := g'
-  obtain ⟨h1, h2⟩ := s
-  obtain ⟨h3, h4⟩ := t
-  dsimp only at h1 h3
-  subst h1 h3
-  exact ⟨rfl, HSq.vcomp h2 h4⟩
+  exact ⟨congrArg₂ GradingHom.comp s.1 t.1, HSq.vcomp s.2 t.2⟩
 
 /-- Horizontal pasting. -/
 theorem Sq.hcomp {a b b' c d d' : Obj.{u, v, w}} {u : HHom a b} {f : VHom a c} {g : VHom b d}
@@ -489,14 +475,7 @@ theorem Sq.hcomp {a b b' c d d' : Obj.{u, v, w}} {u : HHom a b} {f : VHom a c} {
   cases u'
   cases w
   cases w'
-  obtain ⟨Φ, hf⟩ := f
-  obtain ⟨Φ', hg⟩ := g
-  obtain ⟨Φ'', hk⟩ := k
-  obtain ⟨h1, h2⟩ := s
-  obtain ⟨h3, h4⟩ := s'
-  dsimp only at h1 h3
-  subst h1 h3
-  exact ⟨rfl, HSq.hcomp h2 h4⟩
+  exact ⟨s.1.trans s'.1, HSq.hcomp s.2 (s.1 ▸ s'.2)⟩
 
 /-- The vertical identity square. -/
 theorem Sq.vid {a b : Obj.{u, v, w}} (u : HHom a b) : Sq u (𝟙 a) (𝟙 b) u := by

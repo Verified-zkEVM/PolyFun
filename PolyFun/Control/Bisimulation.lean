@@ -233,12 +233,9 @@ variable (L : LTS.{uObs, uState, uMove} Obs)
     L.toLts.Tr s label t ↔ L.Step s label t := Iff.rfl
 
 /-- Finite move types give the relational projection finitely many successors at each label. -/
-theorem LTS.toLts_imageFinite_of_finite_moves [∀ s, Finite (L.Move s)] : L.toLts.ImageFinite := by
-  intro s label
-  apply Set.Finite.to_subtype
-  apply (Set.finite_range (L.next s)).subset
-  rintro t ⟨move, _, hnext⟩
-  exact ⟨move, hnext⟩
+theorem LTS.toLts_imageFinite_of_finite_moves [∀ s, Finite (L.Move s)] : L.toLts.ImageFinite :=
+  fun s _ => Set.Finite.to_subtype <| (Set.finite_range (L.next s)).subset
+    fun _ ⟨move, _, hnext⟩ => ⟨move, hnext⟩
 
 /-- The silent closure is cslib's `τ`-closure. -/
 @[simp] theorem LTS.τSTr_toLts {s t : L.State} :
@@ -249,25 +246,11 @@ differ in shape (one is a match on the label, the other an inductive), but
 describe the same relation. -/
 theorem LTS.sTr_toLts_iff {s t : L.State} {label : Option Obs} :
     L.toLts.STr s label t ↔ L.WeakStep s label t := by
-  constructor
-  · rintro (_ | ⟨hpre, hstep, hpost⟩)
-    · exact Relation.ReflTransGen.refl
-    · cases label with
-      | none => exact (hpre.trans (Relation.ReflTransGen.single hstep)).trans hpost
-      | some obs => exact ⟨_, _, hpre, hstep, hpost⟩
-  · intro h
-    cases label with
-    | none =>
-        induction h with
-        | refl => exact .refl
-        | tail _ hlast ih =>
-            cases ih with
-            | refl => exact .tr Relation.ReflTransGen.refl hlast Relation.ReflTransGen.refl
-            | tr hpre hstep hpost =>
-                exact .tr hpre hstep (hpost.trans (Relation.ReflTransGen.single hlast))
-    | some obs =>
-        obtain ⟨before, after, hpre, hvis, hpost⟩ := h
-        exact .tr hpre hvis hpost
+  cases label with
+  | none => exact L.toLts.sTr_τSTr_iff
+  | some obs =>
+      exact ⟨fun | .tr hpre hvis hpost => ⟨_, _, hpre, hvis, hpost⟩,
+        fun ⟨_, _, hpre, hvis, hpost⟩ => .tr hpre hvis hpost⟩
 
 /-- Saturating the projection exposes exactly the weak transitions. -/
 theorem LTS.saturate_toLts_tr_iff {s t : L.State} {label : Option Obs} :
@@ -286,15 +269,13 @@ theorem isStrongSimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
 saturated projection of the second, whose transitions are the weak transitions. -/
 theorem isWeakSimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
-    IsWeakSimulation L₁ L₂ rel ↔
-      Cslib.LTS.IsSimulation L₁.toLts L₂.toLts.saturate rel := by
-  constructor
-  · exact fun h _ _ hrel _ _ hstep =>
+    IsWeakSimulation L₁ L₂ rel ↔ Cslib.LTS.IsSimulation L₁.toLts L₂.toLts.saturate rel :=
+  ⟨fun h _ _ hrel _ _ hstep =>
       let ⟨t₂, hw, hr⟩ := h hrel hstep
-      ⟨t₂, L₂.sTr_toLts_iff.mpr hw, hr⟩
-  · exact fun h _ _ hrel _ _ hstep =>
+      ⟨t₂, L₂.sTr_toLts_iff.mpr hw, hr⟩,
+    fun h _ _ hrel _ _ hstep =>
       let ⟨t₂, hs, hr⟩ := h hrel _ _ hstep
-      ⟨t₂, L₂.sTr_toLts_iff.mp hs, hr⟩
+      ⟨t₂, L₂.sTr_toLts_iff.mp hs, hr⟩⟩
 
 namespace IsStrongSimulation
 
@@ -318,10 +299,10 @@ protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
 /-- Strong simulation is, in particular, delay simulation. -/
 protected theorem toDelay {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop}
-    (h : IsStrongSimulation L₁ L₂ rel) : IsDelaySimulation L₁ L₂ rel := by
-  intro s₁ s₂ hrel label t₁ hstep
-  obtain ⟨t₂, hmatch, hrelt⟩ := h hrel hstep
-  exact ⟨t₂, hmatch.delay, hrelt⟩
+    (h : IsStrongSimulation L₁ L₂ rel) : IsDelaySimulation L₁ L₂ rel :=
+  fun hrel _ _ hstep =>
+    let ⟨t₂, hmatch, hrelt⟩ := h hrel hstep
+    ⟨t₂, hmatch.delay, hrelt⟩
 
 end IsStrongSimulation
 
@@ -345,18 +326,16 @@ theorem silentSteps {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
       exact ⟨t₂, LTS.SilentSteps.trans L₂ hprefix₂ hlast₂, hrelTarget⟩
 
 /-- A delay simulation lifts a delay transition to a delay transition. -/
-theorem delayStep {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop}
-    (h : IsDelaySimulation L₁ L₂ rel) {s₁ t₁ : L₁.State} {s₂ : L₂.State}
-    {label : Option Obs} (hrel : rel s₁ s₂) (hstep : L₁.DelayStep s₁ label t₁) :
+theorem delayStep {L₁ : LTS.{uObs, uState₁, uMove₁} Obs} {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
+    {rel : L₁.State → L₂.State → Prop} (h : IsDelaySimulation L₁ L₂ rel) {s₁ t₁ : L₁.State}
+    {s₂ : L₂.State} {label : Option Obs} (hrel : rel s₁ s₂) (hstep : L₁.DelayStep s₁ label t₁) :
     ∃ t₂, L₂.DelayStep s₂ label t₂ ∧ rel t₁ t₂ := by
   cases label with
   | none => exact h.silentSteps hrel hstep
   | some obs =>
       obtain ⟨middle₁, hsilent₁, hvis₁⟩ := hstep
       obtain ⟨middle₂, hsilent₂, hrelMiddle⟩ := h.silentSteps hrel hsilent₁
-      obtain ⟨t₂, hvisible₂, hrelTarget⟩ := h hrelMiddle hvis₁
-      obtain ⟨before₂, hmoreSilent₂, hvis₂⟩ := hvisible₂
+      obtain ⟨t₂, ⟨before₂, hmoreSilent₂, hvis₂⟩, hrelTarget⟩ := h hrelMiddle hvis₁
       exact ⟨t₂, ⟨before₂, LTS.SilentSteps.trans L₂ hsilent₂ hmoreSilent₂, hvis₂⟩,
         hrelTarget⟩
 
@@ -391,15 +370,12 @@ theorem silentSteps {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
   (isWeakSimulation_iff.mp h).follow_internal hrel hsteps
 
 /-- A weak simulation lifts a weak transition to a weak transition. -/
-theorem weakStep {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop}
-    (h : IsWeakSimulation L₁ L₂ rel) {s₁ t₁ : L₁.State} {s₂ : L₂.State}
-    {label : Option Obs} (hrel : rel s₁ s₂) (hstep : L₁.WeakStep s₁ label t₁) :
+theorem weakStep {L₁ : LTS.{uObs, uState₁, uMove₁} Obs} {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
+    {rel : L₁.State → L₂.State → Prop} (h : IsWeakSimulation L₁ L₂ rel) {s₁ t₁ : L₁.State}
+    {s₂ : L₂.State} {label : Option Obs} (hrel : rel s₁ s₂) (hstep : L₁.WeakStep s₁ label t₁) :
     ∃ t₂, L₂.WeakStep s₂ label t₂ ∧ rel t₁ t₂ := by
-  obtain ⟨t₂, hmatch, htarget⟩ :=
-    (isWeakSimulation_iff.mp h).isSimulation_saturate_left.follow hrel
-      (L₁.sTr_toLts_iff.mpr hstep)
-  exact ⟨t₂, L₂.sTr_toLts_iff.mp hmatch, htarget⟩
+  simpa only [LTS.saturate_toLts_tr_iff] using
+    (isWeakSimulation_iff.mp h).isSimulation_saturate_left.follow hrel (L₁.sTr_toLts_iff.mpr hstep)
 
 /-- Weak simulations compose through their relational composite. -/
 protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
@@ -417,12 +393,11 @@ end IsWeakSimulation
 
 /-- Delay simulation is, in particular, weak simulation. -/
 theorem IsDelaySimulation.toWeak {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
-    {rel : L₁.State → L₂.State → Prop} (h : IsDelaySimulation L₁ L₂ rel) :
-    IsWeakSimulation L₁ L₂ rel := by
-  intro s₁ s₂ hrel label t₁ hstep
-  obtain ⟨t₂, hmatch, hrelt⟩ := h hrel hstep
-  exact ⟨t₂, hmatch.weak, hrelt⟩
+    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop}
+    (h : IsDelaySimulation L₁ L₂ rel) : IsWeakSimulation L₁ L₂ rel :=
+  fun hrel _ _ hstep =>
+    let ⟨t₂, hmatch, hrelt⟩ := h hrel hstep
+    ⟨t₂, hmatch.weak, hrelt⟩
 
 /-! ## Relation-local bisimulations -/
 
@@ -463,18 +438,13 @@ protected theorem symm {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     IsStrongBisimulation L₂ L₁ (flip rel) := ⟨h.backward, h.forward⟩
 
 /-- Strong bisimulations compose by relational composition. -/
-protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
-    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs}
-    {r₁₂ : L₁.State → L₂.State → Prop} {r₂₃ : L₂.State → L₃.State → Prop}
-    (h₁₂ : IsStrongBisimulation L₁ L₂ r₁₂)
-    (h₂₃ : IsStrongBisimulation L₂ L₃ r₂₃) :
-    IsStrongBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) := by
-  refine ⟨IsStrongSimulation.comp h₁₂.forward h₂₃.forward, ?_⟩
-  rintro s₃ s₁ ⟨s₂, hr₁₂, hr₂₃⟩ label t₃ hstep₃
-  obtain ⟨t₂, hstep₂, hrt₂₃⟩ := h₂₃.backward hr₂₃ hstep₃
-  obtain ⟨t₁, hstep₁, hrt₁₂⟩ := h₁₂.backward hr₁₂ hstep₂
-  exact ⟨t₁, hstep₁, t₂, hrt₁₂, hrt₂₃⟩
+protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs} {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
+    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs} {r₁₂ : L₁.State → L₂.State → Prop}
+    {r₂₃ : L₂.State → L₃.State → Prop} (h₁₂ : IsStrongBisimulation L₁ L₂ r₁₂)
+    (h₂₃ : IsStrongBisimulation L₂ L₃ r₂₃) : IsStrongBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) :=
+  ⟨IsStrongSimulation.comp h₁₂.forward h₂₃.forward, by
+    rw [Relation.flip_comp]
+    exact IsStrongSimulation.comp h₂₃.backward h₁₂.backward⟩
 
 /-- Every strong bisimulation is a delay bisimulation. -/
 protected theorem toDelay {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
@@ -488,9 +458,7 @@ namespace IsDelayBisimulation
 
 /-- Equality is a delay bisimulation on any labelled transition system. -/
 protected theorem refl (L : LTS Obs) : IsDelayBisimulation L L Eq :=
-  ⟨IsDelaySimulation.refl L, by
-    rintro s _ rfl label t hstep
-    exact ⟨t, LTS.Step.delay L hstep, rfl⟩⟩
+  (IsStrongBisimulation.refl L).toDelay
 
 /-- Reversing a delay bisimulation relation gives a delay bisimulation in the
 opposite direction. -/
@@ -500,19 +468,13 @@ protected theorem symm {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     IsDelayBisimulation L₂ L₁ (flip rel) := ⟨h.backward, h.forward⟩
 
 /-- Delay bisimulations compose by relational composition. -/
-protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
-    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs}
-    {r₁₂ : L₁.State → L₂.State → Prop} {r₂₃ : L₂.State → L₃.State → Prop}
-    (h₁₂ : IsDelayBisimulation L₁ L₂ r₁₂)
-    (h₂₃ : IsDelayBisimulation L₂ L₃ r₂₃) :
-    IsDelayBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) := by
-  refine ⟨IsDelaySimulation.comp h₁₂.forward h₂₃.forward, ?_⟩
-  rintro s₃ s₁ ⟨s₂, hr₁₂, hr₂₃⟩ label t₃ hstep₃
-  obtain ⟨t₂, hstep₂, hrt₂₃⟩ := h₂₃.backward hr₂₃ hstep₃
-  obtain ⟨t₁, hstep₁, hrt₁₂⟩ :=
-    IsDelaySimulation.delayStep h₁₂.backward hr₁₂ hstep₂
-  exact ⟨t₁, hstep₁, t₂, hrt₁₂, hrt₂₃⟩
+protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs} {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
+    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs} {r₁₂ : L₁.State → L₂.State → Prop}
+    {r₂₃ : L₂.State → L₃.State → Prop} (h₁₂ : IsDelayBisimulation L₁ L₂ r₁₂)
+    (h₂₃ : IsDelayBisimulation L₂ L₃ r₂₃) : IsDelayBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) :=
+  ⟨IsDelaySimulation.comp h₁₂.forward h₂₃.forward, by
+    rw [Relation.flip_comp]
+    exact IsDelaySimulation.comp h₂₃.backward h₁₂.backward⟩
 
 /-- Every delay bisimulation is a weak bisimulation. -/
 protected theorem toWeak {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
@@ -526,9 +488,7 @@ namespace IsWeakBisimulation
 
 /-- Equality is a weak bisimulation on any labelled transition system. -/
 protected theorem refl (L : LTS Obs) : IsWeakBisimulation L L Eq :=
-  ⟨IsWeakSimulation.refl L, by
-    rintro s _ rfl label t hstep
-    exact ⟨t, (LTS.Step.delay L hstep).weak, rfl⟩⟩
+  (IsDelayBisimulation.refl L).toWeak
 
 /-- Reversing a weak bisimulation relation gives a weak bisimulation in the
 opposite direction. -/
@@ -538,19 +498,13 @@ protected theorem symm {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     IsWeakBisimulation L₂ L₁ (flip rel) := ⟨h.backward, h.forward⟩
 
 /-- Weak bisimulations compose by relational composition. -/
-protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
-    {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
-    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs}
-    {r₁₂ : L₁.State → L₂.State → Prop} {r₂₃ : L₂.State → L₃.State → Prop}
-    (h₁₂ : IsWeakBisimulation L₁ L₂ r₁₂)
-    (h₂₃ : IsWeakBisimulation L₂ L₃ r₂₃) :
-    IsWeakBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) := by
-  refine ⟨IsWeakSimulation.comp h₁₂.forward h₂₃.forward, ?_⟩
-  rintro s₃ s₁ ⟨s₂, hr₁₂, hr₂₃⟩ label t₃ hstep₃
-  obtain ⟨t₂, hstep₂, hrt₂₃⟩ := h₂₃.backward hr₂₃ hstep₃
-  obtain ⟨t₁, hstep₁, hrt₁₂⟩ :=
-    IsWeakSimulation.weakStep h₁₂.backward hr₁₂ hstep₂
-  exact ⟨t₁, hstep₁, t₂, hrt₁₂, hrt₂₃⟩
+protected theorem comp {L₁ : LTS.{uObs, uState₁, uMove₁} Obs} {L₂ : LTS.{uObs, uState₂, uMove₂} Obs}
+    {L₃ : LTS.{uObs, uState₃, uMove₃} Obs} {r₁₂ : L₁.State → L₂.State → Prop}
+    {r₂₃ : L₂.State → L₃.State → Prop} (h₁₂ : IsWeakBisimulation L₁ L₂ r₁₂)
+    (h₂₃ : IsWeakBisimulation L₂ L₃ r₂₃) : IsWeakBisimulation L₁ L₃ (Relation.Comp r₁₂ r₂₃) :=
+  ⟨IsWeakSimulation.comp h₁₂.forward h₂₃.forward, by
+    rw [Relation.flip_comp]
+    exact IsWeakSimulation.comp h₂₃.backward h₁₂.backward⟩
 
 end IsWeakBisimulation
 
@@ -599,9 +553,9 @@ namespace StrongBisimilar
 /-- Strongly bisimilar states are delay bisimilar. -/
 protected theorem toDelay {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {s₁ : L₁.State} {s₂ : L₂.State}
-    (h : StrongBisimilar L₁ L₂ s₁ s₂) : DelayBisimilar L₁ L₂ s₁ s₂ := by
-  obtain ⟨rel, hb, hrel⟩ := h
-  exact ⟨rel, hb.toDelay, hrel⟩
+    (h : StrongBisimilar L₁ L₂ s₁ s₂) : DelayBisimilar L₁ L₂ s₁ s₂ :=
+  let ⟨rel, hb, hrel⟩ := h
+  ⟨rel, hb.toDelay, hrel⟩
 
 end StrongBisimilar
 
@@ -632,9 +586,9 @@ namespace DelayBisimilar
 /-- Delay-bisimilar states are weakly bisimilar. -/
 protected theorem toWeak {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {s₁ : L₁.State} {s₂ : L₂.State}
-    (h : DelayBisimilar L₁ L₂ s₁ s₂) : WeakBisimilar L₁ L₂ s₁ s₂ := by
-  obtain ⟨rel, hb, hrel⟩ := h
-  exact ⟨rel, hb.toWeak, hrel⟩
+    (h : DelayBisimilar L₁ L₂ s₁ s₂) : WeakBisimilar L₁ L₂ s₁ s₂ :=
+  let ⟨rel, hb, hrel⟩ := h
+  ⟨rel, hb.toWeak, hrel⟩
 
 end DelayBisimilar
 
@@ -712,9 +666,9 @@ itself. -/
 /-- Whole-system strong equivalence implies whole-system delay equivalence. -/
 protected theorem toDelay {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} (h : StrongBisimulationEquivalent L₁ L₂) :
-    DelayBisimulationEquivalent L₁ L₂ := by
-  obtain ⟨rel, hb, htotal⟩ := h
-  exact ⟨rel, hb.toDelay, htotal⟩
+    DelayBisimulationEquivalent L₁ L₂ :=
+  let ⟨rel, hb, hrel⟩ := h
+  ⟨rel, hb.toDelay, hrel⟩
 
 end StrongBisimulationEquivalent
 
@@ -746,9 +700,9 @@ itself. -/
 /-- Whole-system delay equivalence implies whole-system weak equivalence. -/
 protected theorem toWeak {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} (h : DelayBisimulationEquivalent L₁ L₂) :
-    WeakBisimulationEquivalent L₁ L₂ := by
-  obtain ⟨rel, hb, htotal⟩ := h
-  exact ⟨rel, hb.toWeak, htotal⟩
+    WeakBisimulationEquivalent L₁ L₂ :=
+  let ⟨rel, hb, hrel⟩ := h
+  ⟨rel, hb.toWeak, hrel⟩
 
 end DelayBisimulationEquivalent
 
@@ -793,16 +747,11 @@ section Cslib
 /-- A strong bisimulation is a cslib bisimulation between the two projections. -/
 theorem isStrongBisimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
-    IsStrongBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsBisimulation L₁.toLts L₂.toLts rel := by
-  constructor
-  · exact fun h _ _ hrel _ =>
-      ⟨fun _ hstep => h.forward hrel hstep, fun _ hstep => h.backward hrel hstep⟩
-  · intro h
-    constructor
-    · intro s₁ s₂ hrel label t₁ hstep
-      exact (h hrel label).1 t₁ hstep
-    · intro s₂ s₁ hrel label t₂ hstep
-      exact (h hrel label).2 t₂ hstep
+    IsStrongBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsBisimulation L₁.toLts L₂.toLts rel :=
+  ⟨fun h => Cslib.LTS.IsBisimulation.isSimulation_iff.mpr
+      ⟨isStrongSimulation_iff.mp h.forward, isStrongSimulation_iff.mp h.backward⟩,
+    fun h => ⟨isStrongSimulation_iff.mpr h.isSimulation,
+      isStrongSimulation_iff.mpr h.flip_isSimulation⟩⟩
 
 /-- Two states are strongly bisimilar exactly when they are cslib-bisimilar in the
 projections. -/
@@ -828,21 +777,11 @@ theorem strongBisimilar_iff_forall_bisimilarityApprox {L₁ : LTS.{uObs, uState�
 challenge is a single transition and the answer a weak one. -/
 theorem isWeakBisimulation_iff_isSWBisimulation {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
-    IsWeakBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsSWBisimulation L₁.toLts L₂.toLts rel := by
-  constructor
-  · refine fun h _ _ hrel _ => ⟨fun _ hstep => ?_, fun _ hstep => ?_⟩
-    · obtain ⟨t₂, hw, hr⟩ := h.forward hrel hstep
-      exact ⟨t₂, L₂.sTr_toLts_iff.mpr hw, hr⟩
-    · obtain ⟨t₁, hw, hr⟩ := h.backward hrel hstep
-      exact ⟨t₁, L₁.sTr_toLts_iff.mpr hw, hr⟩
-  · intro h
-    constructor
-    · intro s₁ s₂ hrel label t₁ hstep
-      obtain ⟨t₂, hs, hr⟩ := (h hrel label).1 t₁ hstep
-      exact ⟨t₂, L₂.sTr_toLts_iff.mp hs, hr⟩
-    · intro s₂ s₁ hrel label t₂ hstep
-      obtain ⟨t₁, hs, hr⟩ := (h hrel label).2 t₂ hstep
-      exact ⟨t₁, L₁.sTr_toLts_iff.mp hs, hr⟩
+    IsWeakBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsSWBisimulation L₁.toLts L₂.toLts rel :=
+  ⟨fun h => Cslib.LTS.IsSWBisimulation.iff_isSimulation.mpr
+      ⟨isWeakSimulation_iff.mp h.forward, isWeakSimulation_iff.mp h.backward⟩,
+    fun h => ⟨isWeakSimulation_iff.mpr h.isSimulation,
+      isWeakSimulation_iff.mpr h.isSimulation_flip⟩⟩
 
 /-- Weak bisimulation in the single-challenge sense of this file coincides with
 bisimulation of the saturated systems.  This is Sangiorgi's Lemma 4.2.10, proved

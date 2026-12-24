@@ -56,7 +56,7 @@ universe u v w
 
 namespace MonadAttach
 
-variable {m : Type u → Type v} {α β : Type u}
+variable {m : Type u → Type v} {α : Type u}
 
 /-! ## Using support as a monad lift
 
@@ -147,29 +147,18 @@ instance instMonadAttachSetM : MonadAttach SetM where
 
 /-- `SetM` attachment is lawful: its return predicate is exactly set membership. -/
 instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
-  map_attach {_ x} := by
-    change Subtype.val '' (Set.univ : Set {a // a ∈ SetM.run x}) = x
-    ext a
-    simp [SetM.run]
-  canReturn_map_imp {_ _ _ _} h := by
-    obtain ⟨z, -, hz⟩ := h
-    exact hz ▸ z.property
+  map_attach {_ x} := Subtype.coe_image_univ (SetM.run x)
+  canReturn_map_imp := fun ⟨z, _, hz⟩ => hz ▸ z.property
 
 /-- `Id` has exact support: its only possible output is its value. -/
 instance instExactMonadAttachId : ExactMonadAttach Id where
   canReturn_pure _ := rfl
-  canReturn_bind h h' := by
-    simp only [CanReturn, Id.run] at *
-    subst h
-    exact h'
+  canReturn_bind ha hb := by cases ha; exact hb
 
 /-- `Option` has exact support: `some a` can return `a`, and `none` returns nothing. -/
 instance instExactMonadAttachOption : ExactMonadAttach Option where
   canReturn_pure _ := rfl
-  canReturn_bind {_ _ _ _ _ _} h h' := by
-    simp only [CanReturn] at *
-    subst h
-    simpa using h'
+  canReturn_bind ha hb := by cases ha; exact hb
 
 /-- `Except ε` has exact support: `Except.ok a` can return `a`, and an error returns nothing. -/
 instance instExactMonadAttachExcept {ε : Type u} : ExactMonadAttach (Except ε) where
@@ -185,33 +174,15 @@ variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [Exac
 
 /-- Over a lawful base with exact support, `OptionT` has exact support. -/
 instance instExactMonadAttachOptionT : ExactMonadAttach (OptionT m) where
-  canReturn_pure {α} a := by
-    change CanReturn ((pure a : OptionT m α)).run (some a)
-    rw [OptionT.run_pure]
-    exact ExactMonadAttach.canReturn_pure _
-  canReturn_bind {α β x f a b} h h' := by
-    change CanReturn ((x >>= f : OptionT m β)).run (some b)
-    have hrun : ((x >>= f : OptionT m β)).run = x.run >>= fun o =>
-        match o with
-        | some c => (f c).run
-        | none => pure none := rfl
-    rw [hrun]
-    exact ExactMonadAttach.canReturn_bind (a := some a) h h'
+  canReturn_pure a := ExactMonadAttach.canReturn_pure (m := m) (some a)
+  canReturn_bind {_ _ _ _ a _} ha hb :=
+    ExactMonadAttach.canReturn_bind (m := m) (a := some a) ha hb
 
 /-- Over a lawful base with exact support, `ExceptT` has exact support. -/
 instance instExactMonadAttachExceptT {ε : Type u} : ExactMonadAttach (ExceptT ε m) where
-  canReturn_pure {α} a := by
-    change CanReturn ((pure a : ExceptT ε m α)).run (Except.ok a)
-    rw [ExceptT.run_pure]
-    exact ExactMonadAttach.canReturn_pure _
-  canReturn_bind {α β x f a b} h h' := by
-    change CanReturn ((x >>= f : ExceptT ε m β)).run (Except.ok b)
-    have hrun : ((x >>= f : ExceptT ε m β)).run = x.run >>= fun e =>
-        match e with
-        | Except.ok c => (f c).run
-        | Except.error e => pure (Except.error e) := rfl
-    rw [hrun]
-    exact ExactMonadAttach.canReturn_bind (a := Except.ok a) h h'
+  canReturn_pure a := ExactMonadAttach.canReturn_pure (m := m) (Except.ok a)
+  canReturn_bind {_ _ _ _ a _} ha hb :=
+    ExactMonadAttach.canReturn_bind (m := m) (a := Except.ok a) ha hb
 
 /-! ### Per-monad unfoldings
 
@@ -227,10 +198,8 @@ theorem Id.canReturn_iff {x : Id α} {a : α} : CanReturn x a ↔ x.run = a :=
   Iff.rfl
 
 @[simp]
-theorem Id.support_eq_singleton (x : Id α) : support x = {x.run} := by
-  ext a
-  rw [mem_support, Id.canReturn_iff, Set.mem_singleton_iff]
-  exact eq_comm
+theorem Id.support_eq_singleton (x : Id α) : support x = {x.run} :=
+  Set.ext fun _ => eq_comm
 
 @[simp, grind =]
 theorem Option.canReturn_iff {x : Option α} {a : α} : CanReturn x a ↔ x = some a :=
@@ -239,13 +208,11 @@ theorem Option.canReturn_iff {x : Option α} {a : α} : CanReturn x a ↔ x = so
 @[simp, grind =]
 theorem Option.support_some (a : α) : support (some a) = {a} := by
   ext b
-  rw [mem_support, Option.canReturn_iff, Set.mem_singleton_iff]
-  exact ⟨fun h => (Option.some.inj h).symm, fun h => by rw [h]⟩
+  simp [eq_comm]
 
 @[simp, grind =]
 theorem Option.support_none : support (none : Option α) = ∅ := by
   ext b
-  rw [mem_support, Option.canReturn_iff]
   simp
 
 @[simp, grind =]
@@ -256,14 +223,12 @@ theorem Except.canReturn_iff {ε : Type u} {x : Except ε α} {a : α} :
 @[simp, grind =]
 theorem Except.support_ok {ε : Type u} (a : α) : support (Except.ok a : Except ε α) = {a} := by
   ext b
-  rw [mem_support, Except.canReturn_iff, Set.mem_singleton_iff]
-  exact ⟨fun h => (Except.ok.inj h).symm, fun h => by rw [h]⟩
+  simp [eq_comm]
 
 @[simp, grind =]
 theorem Except.support_error {ε : Type u} (e : ε) :
     support (Except.error e : Except ε α) = ∅ := by
   ext b
-  rw [mem_support, Except.canReturn_iff]
   simp
 
 @[simp, grind =]
@@ -322,15 +287,12 @@ variable [LawfulMonad m] [Monoid ω]
 with weakly lawful attachment. -/
 instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     WeaklyLawfulMonadAttach (WriterT ω m) where
-  map_attach {α x} := by
+  map_attach {_ x} := by
     refine WriterT.ext _ _ ?_
     rw [WriterT.run_map]
-    have hrun : (MonadAttach.attach x : WriterT ω m (Subtype (CanReturn x))).run
-        = (fun p : Subtype (CanReturn x.run) =>
-            ((⟨p.val.1, ⟨p.val.2, p.property⟩⟩ : Subtype (CanReturn x)), p.val.2))
-          <$> MonadAttach.attach x.run := rfl
-    rw [hrun, Functor.map_map]
-    simpa [Function.comp_def] using WeaklyLawfulMonadAttach.map_attach (m := m) (x := x.run)
+    change _ <$> _ <$> MonadAttach.attach x.run = x.run
+    rw [Functor.map_map]
+    exact WeaklyLawfulMonadAttach.map_attach
 
 /-- With a monoid for the log, `WriterT` has lawful attachment over a lawful monad with
 lawful attachment. -/
@@ -339,24 +301,16 @@ instance instLawfulMonadAttachWriterT [LawfulMonadAttach m] :
   canReturn_map_imp {α P x a} h := by
     obtain ⟨w, hw⟩ := h
     rw [WriterT.run_map] at hw
-    obtain ⟨q, -, hqa⟩ := LawfulMonadAttach.canReturn_map_imp' hw
-    obtain ⟨⟨v, hv⟩, w'⟩ := q
-    cases hqa
+    obtain ⟨⟨⟨_, hv⟩, _⟩, -, ⟨⟩⟩ := LawfulMonadAttach.canReturn_map_imp' hw
     exact hv
 
 /-- Over a base monad with exact support, `pure` witnesses the unit log. For `bind`, a
 prefix log `w₁` and a continuation log `w₂` witness the combined log `w₁ * w₂`. -/
 instance instExactMonadAttachWriterT [ExactMonadAttach m] : ExactMonadAttach (WriterT ω m) where
   canReturn_pure {α} a := ⟨1, ExactMonadAttach.canReturn_pure _⟩
-  canReturn_bind {α β x f a b} h h' := by
-    obtain ⟨w₁, hw₁⟩ := h
-    obtain ⟨w₂, hw₂⟩ := h'
-    refine ⟨w₁ * w₂, ?_⟩
-    change CanReturn (x.run >>= fun p => (fun q => (q.1, p.2 * q.2)) <$> (f p.1).run) (b, w₁ * w₂)
-    refine ExactMonadAttach.canReturn_bind (a := (a, w₁)) hw₁ ?_
-    have hmem : ((b, w₂) : β × ω) ∈ support (f a).run := hw₂
-    have himg := Set.mem_image_of_mem (fun q : β × ω => (q.1, w₁ * q.2)) hmem
-    rwa [← support_map] at himg
+  canReturn_bind {_ _ _ _ _ b} := fun ⟨w₁, hw₁⟩ ⟨w₂, hw₂⟩ => ⟨w₁ * w₂, by
+    rw [WriterT.run_bind]
+    exact ExactMonadAttach.canReturn_bind hw₁ (canReturn_map_iff.mpr ⟨(b, w₂), hw₂, rfl⟩)⟩
 
 end WriterT
 

@@ -59,12 +59,9 @@ noncomputable instance (priority := 20) instEvalDistSemanticsOptionT
     {m : Type u → Type v} [EvalDistSemantics m] :
     EvalDistSemantics (OptionT m) where
   denote mx := (evalDist mx.run).comap some
-  apply_univ_le_one mx :=
-    calc
-      (evalDist mx.run).comap some Set.univ = evalDist mx.run (some '' Set.univ) :=
-        Option.measurableEmbedding_some.comap_apply _ _
-      _ ≤ evalDist mx.run Set.univ := measure_mono (Set.subset_univ _)
-      _ ≤ 1 := evalDist_apply_univ_le_one mx.run
+  apply_univ_le_one mx := by
+    rw [← Measure.dropNone_eq_comap_some]
+    exact measure_univ_le _
 
 /-- Unfold the successful-output semantics to Mathlib's pullback along `some`. -/
 theorem OptionT.evalDist_eq_comap_some
@@ -94,20 +91,16 @@ theorem OptionT.evalDist_apply
 theorem OptionT.evalDist_apply_univ
     {m : Type u → Type v} [EvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] (mx : OptionT m α) :
-    evalDist mx Set.univ = evalDist mx.run {value | value.isSome} :=
-  by
-    rw [OptionT.evalDist_apply]
-    congr 1
-    ext value
-    cases value <;> simp
+    evalDist mx Set.univ = evalDist mx.run {value | value.isSome} := by
+  rw [OptionT.evalDist_eq_dropNone, Measure.dropNone_apply_univ]
 
 /-- Pure optional computations have Dirac successful-output semantics. -/
 theorem OptionT.evalDist_pure
     {m : Type u → Type v} [Monad m] [EvalDistSemantics m] [LawfulPureEvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] (x : α) :
     evalDist (pure x : OptionT m α) = Measure.dirac x := by
-  rw [OptionT.evalDist_eq_comap_some, OptionT.run_pure, _root_.evalDist_pure,
-    ← Measure.dropNone_eq_comap_some, Measure.dropNone_dirac_some]
+  rw [OptionT.evalDist_eq_dropNone, OptionT.run_pure, _root_.evalDist_pure,
+    Measure.dropNone_dirac_some]
 
 /-- Optional semantics preserves pure whenever the base semantics does. -/
 instance (priority := 20) instLawfulPureEvalDistSemanticsOptionT
@@ -119,9 +112,8 @@ instance (priority := 20) instLawfulPureEvalDistSemanticsOptionT
 theorem OptionT.evalDist_failure
     {m : Type u → Type v} [Monad m] [EvalDistSemantics m] [LawfulPureEvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] : evalDist (failure : OptionT m α) = 0 := by
-  rw [OptionT.evalDist_eq_comap_some,
-    show (failure : OptionT m α).run = pure none from rfl, _root_.evalDist_pure,
-    ← Measure.dropNone_eq_comap_some, Measure.dropNone_dirac_none]
+  rw [OptionT.evalDist_eq_dropNone, OptionT.run_failure, _root_.evalDist_pure,
+    Measure.dropNone_dirac_none]
 
 /-- Optional failure has zero measure whenever the base semantics preserves pure. -/
 instance (priority := 20) instLawfulFailureEvalDistSemanticsOptionT
@@ -136,9 +128,8 @@ theorem OptionT.evalDist_lift
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type u} [MeasurableSpace α] (mx : m α) :
     evalDist (OptionT.lift mx) = evalDist mx := by
-  rw [OptionT.evalDist_eq_comap_some, OptionT.run_lift,
-    LawfulMonad.bind_pure_comp, _root_.evalDist_map mx Option.measurable_some,
-    Option.measurableEmbedding_some.comap_map]
+  rw [OptionT.evalDist_eq_dropNone, OptionT.run_lift, LawfulMonad.bind_pure_comp,
+    _root_.evalDist_map mx Option.measurable_some, Measure.dropNone_map_some]
 
 /-- A monadic lift into the optional monad preserves the successful-output measure. -/
 @[simp]
@@ -173,8 +164,8 @@ theorem OptionT.evalDist_map
     {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
     (mx : OptionT m α) (f : α → β) (hf : Measurable f) :
     evalDist (f <$> mx) = (evalDist mx).map f := by
-  simp only [OptionT.evalDist_eq_comap_some, ← Measure.dropNone_eq_comap_some]
-  rw [OptionT.run_map, _root_.evalDist_map mx.run (by fun_prop), Measure.dropNone_map _ f hf]
+  rw [OptionT.evalDist_eq_dropNone, OptionT.evalDist_eq_dropNone, OptionT.run_map,
+    _root_.evalDist_map mx.run (by fun_prop), Measure.dropNone_map _ f hf]
 
 /-- A measurable family of full run measures suffices to compose optional denotations. -/
 theorem OptionT.evalDist_bind
@@ -184,22 +175,15 @@ theorem OptionT.evalDist_bind
     (mx : OptionT m α) (f : α → OptionT m β)
     (hf : Measurable fun x => evalDist (f x).run) :
     evalDist (mx >>= f) = Measure.bind (evalDist mx) fun x => evalDist (f x) := by
-  simp_rw [OptionT.evalDist_eq_comap_some]
-  simp_rw [← Measure.dropNone_eq_comap_some]
   have hCont : (fun value : Option α =>
       evalDist (value.elim (pure none) fun x => (f x).run)) =
       (fun value => value.elim (Measure.dirac none) fun x => evalDist (f x).run) := by
     funext value
-    cases value <;> simp only [Option.elim_none, Option.elim_some, _root_.evalDist_pure]
-  have hBindCont : Measurable fun value : Option α =>
-      evalDist (value.elim (pure none) fun x => (f x).run) := by
-    rw [hCont]
-    exact Option.measurable_elim' _ hf
+    cases value <;> simp
+  simp only [OptionT.evalDist_eq_dropNone]
   rw [OptionT.run_bind, Option.elimM,
-    _root_.evalDist_bind mx.run
-      (fun value => value.elim (pure none) fun x => (f x).run) hBindCont]
-  rw [hCont]
-  exact Measure.dropNone_bind (evalDist mx.run) (fun x => evalDist (f x).run) hf
+    _root_.evalDist_bind mx.run _ (hCont ▸ Option.measurable_elim' _ hf), hCont,
+    Measure.dropNone_bind _ _ hf]
 
 /-- Discrete intermediate values discharge the run-measurability premise of
 `OptionT.evalDist_bind`. -/
@@ -219,11 +203,9 @@ instance (priority := 20) instLawfulEvalDistSemanticsOptionT
     LawfulEvalDistSemantics (OptionT m) where
   denote_bind {α β} mα mβ mx f hf := by
     let mObs := mα ⊔ MeasurableSpace.comap (fun x ↦ evalDist (f x).run) inferInstance
-    have hId : @Measurable α α mObs mα id :=
-      Measurable.of_comap_le (by simpa only [MeasurableSpace.comap_id] using
-        (le_sup_left : mα ≤ mObs))
-    have hRun : @Measurable α (Measure (Option β)) mObs _
-        (fun x ↦ evalDist (f x).run) := Measurable.of_comap_le le_sup_right
+    have hId : @Measurable α α mObs mα id := measurable_id'' le_sup_left
+    have hRun : @Measurable α (Measure (Option β)) mObs _ fun x ↦ evalDist (f x).run :=
+      Measurable.of_comap_le le_sup_right
     have hmap := @OptionT.evalDist_map m _ _ _ _ α α mObs mα mx id hId
     rw [id_map] at hmap
     rw [hmap, @Measure.bind_map α α mObs mα β mβ _ _ _
@@ -240,25 +222,15 @@ theorem OptionT.dropNone_evalDist_run_bind_guard_apply_univ
     {α : Type} (mx : m α) (p : α → Prop) [DecidablePred p] :
     (evalDist (do let x ← mx; (guard (p x) : OptionT m Unit).run)).dropNone Set.univ =
       evalDist (do let x ← mx; pure (p x)) {True} := by
-  let : MeasurableSpace α := MeasurableSpace.comap p inferInstance
-  have hp : Measurable p := comap_measurable p
-  have hpSet : MeasurableSet {x | p x} := by
-    simpa only [Set.preimage, Set.mem_singleton_iff, eq_iff_iff, iff_true] using
-      hp (measurableSet_singleton True)
-  have hselect : Measurable fun x ↦ if p x then some () else none :=
-    Measurable.ite hpSet measurable_const measurable_const
+  let : MeasurableSpace α := ⊤
   have hrun : (do let x ← mx; (guard (p x) : OptionT m Unit).run) =
       (do let x ← mx; pure (if p x then some () else none)) := by
-    apply bind_congr
-    intro x
+    refine bind_congr fun x ↦ ?_
     by_cases hx : p x <;> simp [hx]
-  rw [Measure.dropNone_apply_univ, hrun, LawfulMonad.bind_pure_comp,
-    LawfulMonad.bind_pure_comp]
-  rw [_root_.evalDist_map_apply mx hselect Option.measurableSet_isSome,
-    _root_.evalDist_map_apply mx hp (measurableSet_singleton True)]
-  congr 1
-  ext x
-  simp
+  rw [Measure.dropNone_apply_univ, hrun, LawfulMonad.bind_pure_comp, LawfulMonad.bind_pure_comp,
+    evalDist_map_apply_of_discrete mx _ Option.measurableSet_isSome,
+    evalDist_map_apply_of_discrete mx _ (measurableSet_singleton True)]
+  simp [Set.preimage]
 
 /-! ## Events of optional computations -/
 
@@ -301,17 +273,11 @@ theorem prEvent_bind_guard {m : Type → Type v} [Monad m] [LawfulMonad m]
     {α : Type} (mx : m α) (p q : α → Prop) [DecidablePred p] :
     prEvent (OptionT.lift mx >>= fun x ↦ (fun _ ↦ q x) <$>ₘ (guard (p x) : OptionT m Unit)) =
       prEvent ((fun x ↦ p x ∧ q x) <$> mx) := by
-  classical
   let : MeasurableSpace α := ⊤
-  have h (x : α) : prEvent ((fun _ ↦ q x) <$>ₘ (guard (p x) : OptionT m Unit)) =
-      if p x ∧ q x then 1 else 0 := by
-    by_cases hp : p x <;> by_cases hq : q x <;> simp [guard, hp, hq]
-  rw [prEvent_bind_of_discrete, OptionT.evalDist_lift]
-  simp_rw [h]
-  rw [prEvent_eq_evalDist_of_discrete]
-  simpa only [Set.indicator_apply, Pi.one_apply, Set.mem_ofPred_eq] using
-    lintegral_indicator_one (μ := evalDist mx)
-      (MeasurableSet.of_discrete (s := {x | p x ∧ q x}))
+  rw [prEvent_bind_of_discrete, OptionT.evalDist_lift, prEvent_eq_evalDist_of_discrete,
+    ← lintegral_indicator_one .of_discrete]
+  refine lintegral_congr fun x ↦ ?_
+  by_cases hp : p x <;> by_cases hq : q x <;> simp [guard, hp, hq]
 
 /-- A lifted draw followed by a guard puts its successful event mass at the unit output. -/
 @[simp↓ high]

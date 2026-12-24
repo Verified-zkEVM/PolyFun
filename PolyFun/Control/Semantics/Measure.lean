@@ -59,8 +59,7 @@ implementation's pushforward. -/
 theorem Correspondence.map_meaning (f : Correspondence input output) (μ : Measure A)
     (houtput : Measurable output) (himplementation : Measurable f.implementation) :
     μ.map (f.meaning ∘ input) = (μ.map f.implementation).map output := by
-  have hcomp : f.meaning ∘ input = output ∘ f.implementation := funext f.correct
-  rw [hcomp, Measure.map_map houtput himplementation]
+  rw [f.meaning_comp, Measure.map_map houtput himplementation]
 
 /-- A `CorrespondsOn` fact on the admissible inputs gives the pushforward equation of
 `Correspondence.map_meaning` when almost every input is admissible. -/
@@ -70,7 +69,7 @@ theorem CorrespondsOn.map_meaning_ae {valid : A → Prop} {meaning : D → E} {i
     (himplementation : Measurable implementation) :
     μ.map (meaning ∘ input) = (μ.map implementation).map output := by
   rw [Measure.map_map houtput himplementation]
-  exact Measure.map_congr (hvalid.mono fun x hx ↦ h x hx)
+  exact Measure.map_congr (hvalid.mono h)
 
 end measure
 
@@ -86,8 +85,8 @@ theorem Correspondence.success_map_meaning
     (f : Correspondence input (DomainResult.valueEmbedding : B ↪ DomainResult ε B))
     {μ : Measure A} (himplementation : AEMeasurable f.implementation μ) :
     DomainResult.success (μ.map (f.meaning ∘ input)) = μ.map f.implementation := by
-  have hcomp : f.meaning ∘ input = DomainResult.value ∘ f.implementation := funext f.correct
-  rw [hcomp, ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
+  rw [f.meaning_comp, DomainResult.coe_valueEmbedding,
+    ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
     DomainResult.success_map_value]
 
 /-- A decoded correspondence's encoded meaning pushes a measure on native inputs to a measure with
@@ -96,8 +95,8 @@ theorem Correspondence.failureMass_map_meaning
     (f : Correspondence input (DomainResult.valueEmbedding : B ↪ DomainResult ε B))
     {μ : Measure A} (himplementation : AEMeasurable f.implementation μ) :
     DomainResult.failureMass (μ.map (f.meaning ∘ input)) = 0 := by
-  have hcomp : f.meaning ∘ input = DomainResult.value ∘ f.implementation := funext f.correct
-  rw [hcomp, ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
+  rw [f.meaning_comp, DomainResult.coe_valueEmbedding,
+    ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
     DomainResult.failureMass_map_value]
 
 /-- A decoded `CorrespondsOn` fact gives the values of `Correspondence.success_map_meaning` when
@@ -108,7 +107,7 @@ theorem CorrespondsOn.success_map_meaning_ae {valid : A → Prop} {meaning : D �
     {μ : Measure A} (hvalid : ∀ᵐ x ∂μ, valid x) (himplementation : AEMeasurable implementation μ) :
     DomainResult.success (μ.map (meaning ∘ input)) = μ.map implementation := by
   have hmap : μ.map (meaning ∘ input) = μ.map (DomainResult.value ∘ implementation) :=
-    Measure.map_congr (hvalid.mono fun x hx ↦ h x hx)
+    Measure.map_congr (hvalid.mono h)
   rw [hmap, ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
     DomainResult.success_map_value]
 
@@ -119,7 +118,7 @@ theorem CorrespondsOn.failureMass_map_meaning_ae {valid : A → Prop}
     {μ : Measure A} (hvalid : ∀ᵐ x ∂μ, valid x) (himplementation : AEMeasurable implementation μ) :
     DomainResult.failureMass (μ.map (meaning ∘ input)) = 0 := by
   have hmap : μ.map (meaning ∘ input) = μ.map (DomainResult.value ∘ implementation) :=
-    Measure.map_congr (hvalid.mono fun x hx ↦ h x hx)
+    Measure.map_congr (hvalid.mono h)
   rw [hmap, ← DomainResult.measurable_value.aemeasurable.map_map_of_aemeasurable himplementation,
     DomainResult.failureMass_map_value]
 
