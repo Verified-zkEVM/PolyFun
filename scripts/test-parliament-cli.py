@@ -401,7 +401,11 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert edits == [{'start': 2, 'count': 1, 'words': ['museum']},
                      {'start': 4, 'count': 0, 'words': ['new']},
                      {'start': 7, 'count': 0, 'words': ['by', 'May']}]
-    # The minutes word each amendment by the motion that it amended.
+    # The terminal and the minutes word each amendment by the motion that it amended.
+    assert ('Question 2, version 0, moved by Dev Anand: Amend question 0 by striking out '
+            '“library” and inserting “museum”\n') in result.stdout
+    assert ('Proposed: Question 4, version 0, moved by Cleo Marsh: Amend question 0 by '
+            'inserting “new” after “and”\n') in result.stdout
     draft = exported(phrase, len(journal(phrase)['inputs']))
     md = (draft / 'minutes.md').read_text()
     assert ('Dev Anand moved to amend question 0 by striking out “library” and inserting '

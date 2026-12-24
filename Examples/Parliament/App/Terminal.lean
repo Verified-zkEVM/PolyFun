@@ -186,9 +186,11 @@ def readAction (session : Session) (state : AssemblyState wordDomain) : IO Actio
     else s!"{names.memberName state.chair} in the chair"
   print s!"\nMeeting {state.calendar.meeting}; revision {state.revision}; \
     {phaseText state.phase}; {chair}\n"
-  for question in state.pending do print (questionText names question ++ "\n")
+  let worded (question : Question wordDomain) : String :=
+    questionText names question (amendedWording state question)
+  for question in state.pending do print (worded question ++ "\n")
   if let some proposal := state.proposal then
-    print ("Proposed: " ++ questionText names proposal ++ "\n")
+    print ("Proposed: " ++ worded proposal ++ "\n")
   if let some request := state.judgment then
     print s!"Judgment {request.id}, issuance revision {request.revision}: {request.reason}\n"
   session.marks.modify fun marks => state.revision :: marks.filter (· < state.revision)

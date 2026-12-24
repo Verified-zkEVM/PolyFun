@@ -78,11 +78,29 @@ def motionText (names : Directory) (motion : Motion wordDomain)
   | .withdrawal target => s!"Request permission to withdraw question {target}"
   | .appeal request => s!"Appeal ruling {request}"
 
+/-- An amendment in words of the motion that it amends: what it strikes out, inserts or adds.
+An insertion is placed by the word before it, or by the first word of the motion. `supplied`
+prepares the words for the document that prints them. -/
+def amendmentText (text : List String) (edit : WordEdit) (supplied : String → String := id) :
+    String :=
+  let quoted (words : List String) : String := s!"“{supplied (" ".intercalate words)}”"
+  if 0 < edit.count then
+    s!"striking out {quoted ((text.drop edit.start).take edit.count)}" ++
+      if edit.words.isEmpty then "" else s!" and inserting {quoted edit.words}"
+  else if edit.start == text.length then s!"adding {quoted edit.words}"
+  else if edit.start == 0 then s!"inserting {quoted edit.words} before {quoted (text.take 1)}"
+  else s!"inserting {quoted edit.words} after {quoted ((text.drop (edit.start - 1)).take 1)}"
+
 /-- Exact modeled main wording, or a complete readable description of a procedural motion. The
-mover is named. The seconder is not. -/
-def questionText (names : Directory) (question : Question wordDomain) : String :=
+mover is named. The seconder is not. An amendment is worded by the motion that it amends when
+`amends` gives that wording. -/
+def questionText (names : Directory) (question : Question wordDomain)
+    (amends : Option (List String) := none) : String :=
+  let described := match question.motion, amends with
+    | .primary target edit, some text => s!"Amend question {target} by {amendmentText text edit}"
+    | motion, _ => motionText names motion
   s!"Question {question.id}, version {question.version}, " ++
-    s!"moved by {names.memberName question.maker}: " ++ motionText names question.motion
+    s!"moved by {names.memberName question.maker}: " ++ described
 
 /-- Plain-language names for the interpretation categories presented to the chair. -/
 def issueText : IssueKind → String
@@ -116,19 +134,6 @@ def lowerFirst (text : String) : String :=
   match text.toList with
   | [] => ""
   | first :: rest => String.ofList (first.toLower :: rest)
-
-/-- An amendment in words of the motion that it amends: what it strikes out, inserts or adds.
-An insertion is placed by the word before it, or by the first word of the motion. `supplied`
-prepares the words for the document that prints them. -/
-def amendmentText (text : List String) (edit : WordEdit) (supplied : String → String := id) :
-    String :=
-  let quoted (words : List String) : String := s!"“{supplied (" ".intercalate words)}”"
-  if 0 < edit.count then
-    s!"striking out {quoted ((text.drop edit.start).take edit.count)}" ++
-      if edit.words.isEmpty then "" else s!" and inserting {quoted edit.words}"
-  else if edit.start == text.length then s!"adding {quoted edit.words}"
-  else if edit.start == 0 then s!"inserting {quoted edit.words} before {quoted (text.take 1)}"
-  else s!"inserting {quoted edit.words} after {quoted ((text.drop (edit.start - 1)).take 1)}"
 
 /-- A motion as the minutes cite it: the mover, the wording or a description, and the number
 of the question. The seconder is not named. Text that the assembly supplied is escaped. An
