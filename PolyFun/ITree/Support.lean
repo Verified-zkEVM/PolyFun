@@ -76,35 +76,31 @@ end CanReturn
   refine ⟨fun h => ?_, fun h => h ▸ .of_pure r⟩
   cases h with
   | pure h => rw [shape'_pure] at h; cases h; rfl
-  | step h => rw [shape'_pure] at h; cases h
-  | query h => rw [shape'_pure] at h; cases h
+  | step h | query h => rw [shape'_pure] at h; cases h
 
 /-- A silent step preserves the possible outputs of its continuation. -/
 @[simp] theorem canReturn_step_iff {t : ITree F α} {r : α} :
     CanReturn (step t) r ↔ CanReturn t r := by
   refine ⟨fun h => ?_, .of_step⟩
   cases h with
-  | pure h => rw [shape'_step] at h; cases h
   | step h hr => rw [shape'_step] at h; cases h; exact hr
-  | query h => rw [shape'_step] at h; cases h
+  | pure h | query h => rw [shape'_step] at h; cases h
 
 /-- A query can return a value exactly when some answer branch can return it. -/
 @[simp] theorem canReturn_query_iff {a : F.A} {k : F.B a → ITree F α} {r : α} :
     CanReturn (query a k) r ↔ ∃ b, CanReturn (k b) r := by
   refine ⟨fun h => ?_, fun ⟨b, hb⟩ => .of_query b hb⟩
   cases h with
-  | pure h => rw [shape'_query] at h; cases h
-  | step h => rw [shape'_query] at h; cases h
   | query h b hr => rw [shape'_query] at h; cases h; exact ⟨b, hr⟩
+  | pure h | step h => rw [shape'_query] at h; cases h
 
 /-- Silent divergence returns nothing. -/
 theorem not_canReturn_diverge (r : α) : ¬ CanReturn (diverge : ITree F α) r := by
   intro h
   generalize hd : (diverge : ITree F α) = t at h
   induction h with
-  | pure h => subst hd; rw [shape'_diverge] at h; cases h
   | step h _ ih => subst hd; rw [shape'_diverge] at h; cases h; exact ih rfl
-  | query h => subst hd; rw [shape'_diverge] at h; cases h
+  | pure h | query h => subst hd; rw [shape'_diverge] at h; cases h
 
 /-- The possible outputs of a sequence are the possible outputs of the continuation at the
 possible outputs of the first part. -/
@@ -142,7 +138,7 @@ theorem canReturn_bind_iff {t : ITree F α} {k : α → ITree F β} {b : β} :
         exact ⟨a, .of_query b' ha, hk⟩
   · rintro ⟨a, ha, hb⟩
     induction ha with
-    | pure h => rw [eq_pure_of_dest h, bind_pure_left]; exact hb
+    | pure h => rwa [eq_pure_of_dest h, bind_pure_left]
     | step h _ ih => rw [eq_step_of_dest h, bind_step]; exact (ih hb).of_step
     | query h b' _ ih => rw [eq_query_of_dest h, bind_query]; exact .of_query b' (ih hb)
 
@@ -198,24 +194,18 @@ end AttachStep
 
 /-- Forgetting the proofs recovers the tree. -/
 theorem map_attach (t : ITree F α) : Subtype.val <$> attach t = t := by
-  rw [← bind_pure_comp]
-  change bind (attach t) (fun s => pure s.val) = t
-  suffices h : ∀ u, bind (corec (attachStep t) u) (fun s => pure s.val) = u.val from
-    h ⟨t, fun _ h => h⟩
-  intro u
-  refine bisim (fun x y => x = y ∨
-      ∃ u, x = bind (corec (attachStep t) u) (fun s => pure s.val) ∧ y = u.val) ?_ _ _
-    (.inr ⟨u, rfl, rfl⟩)
-  rintro x y (rfl | ⟨u, rfl, rfl⟩)
-  · exact ⟨_, _, _, rfl, rfl, fun _ => .inl rfl⟩
-  · obtain ⟨u, hu⟩ := u
-    rcases h : shape' u with ⟨r | _ | a, c⟩
-    · rw [corec_attachStep_of_pure h, bind_pure_left]
-      exact ⟨.pure r, PEmpty.elim, c, shape'_pure r, rfl, fun d => d.elim⟩
-    · rw [corec_attachStep_of_step h, bind_step]
-      exact ⟨.step, _, c, shape'_step _, rfl, fun _ => .inr ⟨_, rfl, rfl⟩⟩
-    · rw [corec_attachStep_of_query h, bind_query]
-      exact ⟨.query a, _, c, shape'_query _ _, rfl, fun _ => .inr ⟨_, rfl, rfl⟩⟩
+  refine bisim_of_step (fun u => bind (corec (attachStep t) u) fun s => pure s.val) Subtype.val
+    (fun ⟨u, hu⟩ => ?_) ⟨t, fun _ h => h⟩
+  induction u using shape_cases with
+  | pure r =>
+    rw [corec_attachStep_of_pure (shape'_pure r), bind_pure_left]
+    exact .refl _
+  | step u =>
+    rw [corec_attachStep_of_step (shape'_step u), bind_step]
+    exact .step (Subtype.mk u _)
+  | query a k =>
+    rw [corec_attachStep_of_query (shape'_query a k), bind_query]
+    exact .query a fun b => Subtype.mk (k b) _
 
 /-- Interaction trees attach their possible outputs: `MonadAttach.CanReturn` is
 `ITree.CanReturn`. -/
@@ -230,8 +220,6 @@ theorem canReturn_eq : (MonadAttach.CanReturn : ITree F α → α → Prop) = Ca
 instance instExactMonadAttach : ExactMonadAttach (ITree F) where
   map_attach := map_attach _
   canReturn_map_imp {_ P x a} h := by
-    change CanReturn (Subtype.val <$> x) a at h
-    rw [← bind_pure_comp] at h
     obtain ⟨s, _, hs⟩ := canReturn_bind_iff.mp h
     rw [canReturn_pure_iff.mp hs]
     exact s.property

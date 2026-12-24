@@ -71,83 +71,43 @@ include hΦ hpost
 have related postconditions. -/
 theorem WeakBisimRel.wpTotal_le {t : ITree F α} {s : ITree F β} (h : t ≈[RR] s) :
     wpTotal Φ t post ≤ wpTotal Φ s post' := by
-  refine (wpTotal_le_of_wpStepFun_le
-    (X := fun t => ⨅ (s : ITree F β) (_ : t ≈[RR] s), wpTotal Φ s post') ?_ t).trans
-    (iInf_le_of_le s (iInf_le _ h))
-  intro t
-  refine le_iInf₂ fun s h => ?_
+  let X : ITree F α → l := fun t => ⨅ (s : ITree F β) (_ : t ≈[RR] s), wpTotal Φ s post'
+  have hX {t s} (h : t ≈[RR] s) : X t ≤ wpTotal Φ s post' := iInf₂_le_of_le s h le_rfl
+  refine (wpTotal_le_of_wpStepFun_le (X := X) (fun t => le_iInf₂ fun s h => ?_) t).trans (hX h)
   induction t using shape_cases with
   | step t =>
     rw [wpStepFun_step]
-    exact iInf_le_of_le s (iInf_le _ (h.tauSteps_left (.step _ (shape'_step t) (.refl t))))
+    exact hX (h.tauSteps_left (.one _ (shape'_step t)))
   | pure r =>
     rw [wpStepFun_pure]
     obtain ⟨t'', s'', ht'', hs'', hm⟩ := h.dest
     rw [TauSteps.rigid_of_pure r (shape'_pure r) ht''] at hm
     rw [TauSteps.wpTotal_eq hΦ hs'']
     cases hm with
-    | pure r₁ r' hrr ht hs =>
-      rw [shape'_pure] at ht
-      cases ht
+    | pure _ r' hrr ht hs =>
+      cases (shape'_pure r).symm.trans ht
       rw [eq_pure_of_dest hs, wpTotal_pure hΦ]
       exact hpost _ _ hrr
-    | query _ _ _ ht => rw [shape'_pure] at ht; cases ht
-    | tau _ _ ht => rw [shape'_pure] at ht; cases ht
+    | query _ _ _ ht | tau _ _ ht => cases ht
   | query a c =>
     rw [wpStepFun_query]
     obtain ⟨t'', s'', ht'', hs'', hm⟩ := h.dest
     rw [TauSteps.rigid_of_query a c (shape'_query a c) ht''] at hm
     rw [TauSteps.wpTotal_eq hΦ hs'']
     cases hm with
-    | pure _ _ _ ht => rw [shape'_query] at ht; cases ht
-    | query a₁ c₁ c₁' ht hs hc =>
-      rw [shape'_query] at ht
-      cases ht
+    | query _ _ c' ht hs hc =>
+      cases (shape'_query a c).symm.trans ht
       rw [eq_query_of_dest hs, wpTotal_query hΦ]
-      exact hΦ a fun b => iInf_le_of_le (c₁' b) (iInf_le _ (hc b))
-    | tau _ _ ht => rw [shape'_query] at ht; cases ht
+      exact hΦ a fun b => hX (hc b)
+    | pure _ _ _ ht | tau _ _ ht => cases ht
 
 /-- Partial correctness transfers along a relational weak bisimulation whose related return
 values have related postconditions. -/
 theorem WeakBisimRel.wpPartial_le {t : ITree F α} {s : ITree F β} (h : t ≈[RR] s) :
-    wpPartial Φ t post ≤ wpPartial Φ s post' := by
-  refine (le_iSup_of_le t (le_iSup (fun _ : t ≈[RR] s => wpPartial Φ t post) h)).trans
-    (le_wpPartial_of_le_wpStepFun
-      (X := fun s => ⨆ (t : ITree F α) (_ : t ≈[RR] s), wpPartial Φ t post) ?_ s)
-  intro s
-  refine iSup₂_le fun t h => ?_
-  induction s using shape_cases with
-  | step s =>
-    rw [wpStepFun_step]
-    exact le_iSup_of_le t (le_iSup (fun _ : t ≈[RR] s => wpPartial Φ t post)
-      (h.step_absorb_right _ (shape'_step s)))
-  | pure r' =>
-    rw [wpStepFun_pure]
-    obtain ⟨t'', s'', ht'', hs'', hm⟩ := h.dest
-    rw [TauSteps.rigid_of_pure r' (shape'_pure r') hs''] at hm
-    rw [TauSteps.wpPartial_eq hΦ ht'']
-    cases hm with
-    | pure r r₁ hrr ht hs =>
-      rw [shape'_pure] at hs
-      cases hs
-      rw [eq_pure_of_dest ht, wpPartial_pure hΦ]
-      exact hpost _ _ hrr
-    | query _ _ _ _ hs => rw [shape'_pure] at hs; cases hs
-    | tau _ _ _ hs => rw [shape'_pure] at hs; cases hs
-  | query a c' =>
-    rw [wpStepFun_query]
-    obtain ⟨t'', s'', ht'', hs'', hm⟩ := h.dest
-    rw [TauSteps.rigid_of_query a c' (shape'_query a c') hs''] at hm
-    rw [TauSteps.wpPartial_eq hΦ ht'']
-    cases hm with
-    | pure _ _ _ _ hs => rw [shape'_query] at hs; cases hs
-    | query a₁ c₁ c₁' ht hs hc =>
-      rw [shape'_query] at hs
-      cases hs
-      rw [eq_query_of_dest ht, wpPartial_query hΦ]
-      exact hΦ a fun b => le_iSup_of_le (c₁ b)
-        (le_iSup (fun _ : c₁ b ≈[RR] c' b => wpPartial Φ (c₁ b) post) (hc b))
-    | tau _ _ _ hs => rw [shape'_query] at hs; cases hs
+    wpPartial Φ t post ≤ wpPartial Φ s post' :=
+  -- In the order dual, the partial reading is the total reading and the two trees swap roles.
+  have hdual : OpSpec.Monotone (l := lᵒᵈ) Φ := fun a _ _ h => hΦ a h
+  WeakBisimRel.wpTotal_le hdual (fun b a hab => hpost a b hab) h.symm
 
 end Rel
 

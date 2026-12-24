@@ -60,49 +60,21 @@ variable {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
 relation. -/
 theorem mapSpec (φ : PFunctor.Lens E F) (t : ITree E α) :
     CrossSignatureWeakBisim (EventSignatureRel.ofLens φ) Eq t (ITree.mapSpec φ t) := by
-  refine coinduct (EventSignatureRel.ofLens φ) Eq
-    (fun x y => ∃ t : ITree E α, x = t ∧ y = ITree.mapSpec φ t) ?_
-    ⟨t, rfl, rfl⟩
-  rintro x y ⟨t, hxt, hyt⟩
-  subst x
-  subst y
-  rcases ht : shape' t with ⟨sh, c⟩
-  cases sh with
+  refine coinduct (EventSignatureRel.ofLens φ) Eq (fun x y => y = ITree.mapSpec φ x) ?_ rfl
+  rintro t _ rfl
+  refine ⟨_, _, .refl _, .refl _, ?_⟩
+  induction t using shape_cases with
   | pure r =>
-      have ht' : t = ITree.pure r := by
-        apply eq_of_shape'_eq
-        rw [ht, shape'_pure]
-        congr 1
-        funext z
-        exact z.elim
-      subst t
       rw [ITree.mapSpec_pure]
-      exact ⟨_, _, .refl _, .refl _,
-        CrossSignatureWeakBisim.HeadMatch.pure r r rfl (shape'_pure r) (shape'_pure r)⟩
-  | step =>
-      have ht' : t = ITree.step (c PUnit.unit) := by
-        apply eq_of_shape'_eq
-        rw [ht, shape'_step]
-        rfl
-      subst t
+      exact .pure r r rfl (shape'_pure r) (shape'_pure r)
+  | step t =>
       rw [ITree.mapSpec_step]
-      exact ⟨_, _, .refl _, .refl _,
-        CrossSignatureWeakBisim.HeadMatch.tau _ _ (shape'_step _) (shape'_step _)
-          ⟨c PUnit.unit, rfl, rfl⟩⟩
-  | query a =>
-      have ht' : t = ITree.query a c := by
-        apply eq_of_shape'_eq
-        rw [ht, shape'_query]
-        rfl
-      subst t
+      exact .tau _ _ (shape'_step _) (shape'_step _) rfl
+  | query a k =>
       rw [ITree.mapSpec_query]
-      refine ⟨_, _, .refl _, .refl _, ?_⟩
-      refine CrossSignatureWeakBisim.HeadMatch.query a (φ.toFunA a) rfl c
-        (fun y => ITree.mapSpec φ (c (φ.toFunB a y)))
-        (shape'_query a c) (shape'_query _ _) ?_
-      intro x y hxy
-      subst x
-      exact ⟨c (φ.toFunB a y), rfl, rfl⟩
+      refine .query a (φ.toFunA a) rfl _ _ (shape'_query a k) (shape'_query _ _) ?_
+      rintro _ y rfl
+      rfl
 
 end CrossSignatureWeakBisim
 

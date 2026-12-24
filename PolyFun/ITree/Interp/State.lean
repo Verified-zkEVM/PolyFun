@@ -102,8 +102,7 @@ private theorem stateLoop_get (k : σ → ITree (StateE σ + E : PFunctor.{u, u}
 private theorem stateLoop_put (k : PUnit → ITree (StateE σ + E : PFunctor.{u, u}) α)
     (s s' : σ) :
     stateLoop (E := E) (query (.inl (.put s')) k, s) = pure (.inl (k PUnit.unit, s')) := by
-  have hset : (set s' : StateT σ (ITree E) PUnit).run s = Pure.pure (PUnit.unit, s') := rfl
-  simp [stateLoop, StateT.stateBody, ITree.map, StateE.stateHandler, StateE.handler, hset,
+  simp [stateLoop, StateT.stateBody, ITree.map, StateE.stateHandler, StateE.handler,
     bind_pure_left, pure_eq_pure]
 
 private theorem stateLoop_external (e : E.A) (k : E.B e → ITree (StateE σ + E : PFunctor.{u, u}) α)
@@ -119,67 +118,42 @@ theorem interpState_weakBisimRel_interp (t : ITree (StateE σ + E : PFunctor.{u,
       ((interp (StateE.stateHandler (σ := σ) (E := E)) t).run s) := by
   rw [interp, StateT.run_iterM]
   change WeakBisimRel _ (interpState t s) (iter stateLoop (t, s))
-  refine WeakBisimRel.coinduct _ (fun x y =>
-      (∃ t s, x = interpState t s ∧ y = iter stateLoop (t, s)) ∨
-      (∃ t s, x = interpState t s ∧ y = step (iter stateLoop (t, s))))
-    ?_ (Or.inl ⟨t, s, rfl, rfl⟩)
-  rintro x y hxy
-  obtain ⟨t, s, rfl, hy⟩ : ∃ t s, x = interpState t s ∧ TauSteps y (iter stateLoop (t, s)) := by
-    rcases hxy with ⟨t, s, rfl, rfl⟩ | ⟨t, s, rfl, rfl⟩
-    · exact ⟨t, s, rfl, TauSteps.refl _⟩
-    · exact ⟨t, s, rfl, TauSteps.step _ (shape'_step _) (TauSteps.refl _)⟩
-  rcases ht : shape' t with ⟨sh, c⟩
-  cases sh with
+  refine WeakBisimRel.coinduct _
+    (fun x y => ∃ t s, x = interpState t s ∧ TauSteps y (iter stateLoop (t, s)))
+    ?_ ⟨t, s, rfl, .refl _⟩
+  rintro x y ⟨t, s, rfl, hy⟩
+  induction t using shape_cases with
   | pure r =>
-    obtain rfl := eq_pure_of_dest ht
     rw [iter_unfold, stateLoop_pure, bind_pure_left] at hy
     rw [interpState_pure]
-    exact ⟨pure (s, r), pure (r, s), TauSteps.refl _, hy,
-      MatchRel.pure (s, r) (r, s) ⟨rfl, rfl⟩ (shape'_pure _) (shape'_pure _)⟩
-  | step =>
-    obtain rfl := eq_step_of_dest ht
+    exact ⟨_, _, .refl _, hy, .pure _ _ ⟨rfl, rfl⟩ (shape'_pure _) (shape'_pure _)⟩
+  | step t =>
     rw [iter_unfold, stateLoop_step, bind_pure_left] at hy
     rw [interpState_step]
-    exact ⟨step (interpState (c PUnit.unit) s), step (iter stateLoop (c PUnit.unit, s)),
-      TauSteps.refl _, hy, MatchRel.tau _ _ (shape'_step _) (shape'_step _)
-        (Or.inl ⟨c PUnit.unit, s, rfl, rfl⟩)⟩
-  | query a =>
-    obtain rfl := eq_query_of_dest ht
-    rcases a with e | e
-    · cases e with
-      | get =>
-        rw [iter_unfold, stateLoop_get, bind_pure_left] at hy
-        rw [interpState_get]
-        exact ⟨step (interpState (c s) s), step (iter stateLoop (c s, s)),
-          TauSteps.refl _, hy, MatchRel.tau _ _ (shape'_step _) (shape'_step _)
-            (Or.inl ⟨c s, s, rfl, rfl⟩)⟩
-      | put s' =>
-        rw [iter_unfold, stateLoop_put, bind_pure_left] at hy
-        rw [interpState_put]
-        exact ⟨step (interpState (c PUnit.unit) s'), step (iter stateLoop (c PUnit.unit, s')),
-          TauSteps.refl _, hy, MatchRel.tau _ _ (shape'_step _) (shape'_step _)
-            (Or.inl ⟨c PUnit.unit, s', rfl, rfl⟩)⟩
+    exact ⟨_, _, .refl _, hy, .tau _ _ (shape'_step _) (shape'_step _) ⟨t, s, rfl, .refl _⟩⟩
+  | query a k =>
+    rcases a with (_ | s') | e
+    · rw [iter_unfold, stateLoop_get, bind_pure_left] at hy
+      rw [interpState_get]
+      exact ⟨_, _, .refl _, hy, .tau _ _ (shape'_step _) (shape'_step _) ⟨k s, s, rfl, .refl _⟩⟩
+    · rw [iter_unfold, stateLoop_put, bind_pure_left] at hy
+      rw [interpState_put]
+      exact ⟨_, _, .refl _, hy,
+        .tau _ _ (shape'_step _) (shape'_step _) ⟨k PUnit.unit, s', rfl, .refl _⟩⟩
     · rw [iter_unfold, stateLoop_external, bind_query] at hy
       simp only [bind_pure_left] at hy
       rw [interpState_query_external]
-      exact ⟨query e (fun b => interpState (c b) s),
-        query e (fun b => step (iter stateLoop (c b, s))), TauSteps.refl _, hy,
-        MatchRel.query e _ _ (shape'_query _ _) (shape'_query _ _)
-          (fun b => Or.inr ⟨c b, s, rfl, rfl⟩)⟩
+      exact ⟨_, _, .refl _, hy, .query e _ _ (shape'_query _ _) (shape'_query _ _)
+        fun b => ⟨k b, s, rfl, .one _ (shape'_step _)⟩⟩
 
 /-- `interpState` is interpretation through the state handler with the returned pair swapped,
 up to weak bisimulation. -/
 theorem interpState_weakBisim_interp (t : ITree (StateE σ + E : PFunctor.{u, u}) α) (s : σ) :
     WeakBisim (interpState t s)
       (ITree.map Prod.swap ((interp (StateE.stateHandler (σ := σ) (E := E)) t).run s)) := by
-  have h := interpState_weakBisimRel_interp t s
-  have h' := map_weakBisimRel (SS := Eq) (f := id) (g := Prod.swap) h fun p q hpq => by
-    rcases p with ⟨s', a⟩; rcases q with ⟨a', s''⟩
-    rcases hpq with ⟨h1, h2⟩
-    simp only at h1 h2
-    subst h1 h2
-    rfl
-  simpa [ITree.map, bind_pure_right] using h'
+  have h := map_weakBisimRel (SS := Eq) id Prod.swap (interpState_weakBisimRel_interp t s)
+    fun _ _ hpq => Prod.ext hpq.1 hpq.2
+  simpa [ITree.map, bind_pure_right] using h
 
 end Bridge
 

@@ -81,7 +81,7 @@ theorem isChargeBound_step_iff_add [CanonicallyOrderedAdd ω] (t : ITree F α) :
 theorem isChargeBound_step_iff [CanonicallyOrderedAdd ω] (t : ITree F α) :
     (ITree.step t).IsChargeBound c B s ↔ t.IsChargeBound c B s := by
   rw [isChargeBound_step_iff_add, add_zero]
-  exact ⟨fun h => h.2, fun h => ⟨PFunctor.Resumption.IsChargeBound.spent_le h, h⟩⟩
+  exact and_iff_right_of_imp PFunctor.Resumption.IsChargeBound.spent_le
 
 /-- The bound of a tree is the bound of its machine over `F + y`, whose silent steps are calls
 of `y` charged `tau`. -/

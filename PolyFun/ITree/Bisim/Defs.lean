@@ -100,8 +100,7 @@ variable {t s u : ITree F α}
 
 /-- One-step characterisation: two ITrees are strongly bisimilar iff their
 `shape'` agrees. Provable by `ITree.bisim`. -/
-theorem dest (h : t ≅ s) : shape' t = shape' s := by
-  cases h; rfl
+theorem dest (h : t ≅ s) : shape' t = shape' s := congrArg shape' h
 
 end Bisim
 
@@ -133,7 +132,7 @@ theorem trans {t s u : ITree F α} (h₁ : TauSteps t s) (h₂ : TauSteps s u) :
 /-- Stripping one step is available when the head is a step. -/
 theorem one {t : ITree F α} (c : PUnit.{uFB + 1} → ITree F α)
     (ht : shape' t = .mk .step c) : TauSteps t (c PUnit.unit) :=
-  TauSteps.step (t' := c PUnit.unit) c ht (TauSteps.refl _)
+  .step c ht (.refl _)
 
 /-- The `.step` relation is deterministic on step-headed trees. -/
 theorem cont_eq {t : ITree F α} {c c' : PUnit.{uFB + 1} → ITree F α}
@@ -147,12 +146,11 @@ theorem linear {t a b : ITree F α}
     TauSteps a b ∨ TauSteps b a := by
   induction ha generalizing b with
   | refl _ => exact Or.inl hb
-  | @step t t' c ht hr ih =>
+  | step c ht hr ih =>
       cases hb with
-      | refl _ => exact Or.inr (TauSteps.step (t' := t') c ht hr)
-      | @step _ _ c' ht' hr' =>
-          have hcc : c = c' := cont_eq ht ht'
-          subst hcc
+      | refl _ => exact Or.inr (.step c ht hr)
+      | step c' ht' hr' =>
+          obtain rfl := cont_eq ht ht'
           exact ih hr'
 
 end TauSteps
@@ -339,8 +337,7 @@ theorem coinduct (RR : α → β → Prop) (R : ITree F α → ITree F β → Pr
 theorem unfold {RR : α → β → Prop} {t : ITree F α} {s : ITree F β}
     (h : WeakBisimRel RR t s) : WeakBisimRelF RR (WeakBisimRel RR) t s := by
   obtain ⟨R, hcl, hR⟩ := h
-  obtain ⟨t', s', ht, hs, hm⟩ := hcl _ _ hR
-  exact ⟨t', s', ht, hs, hm.mono (fun x y hxy => ⟨R, hcl, hxy⟩)⟩
+  exact (hcl t s hR).mono fun _ _ hxy => ⟨R, hcl, hxy⟩
 
 /-- Extract the stripped-heads relational match witness. -/
 theorem dest {RR : α → β → Prop} {t : ITree F α} {s : ITree F β}
@@ -351,13 +348,8 @@ theorem dest {RR : α → β → Prop} {t : ITree F α} {s : ITree F β}
 
 /-- Folding rule for relational weak bisimulation. -/
 theorem fold {RR : α → β → Prop} {t : ITree F α} {s : ITree F β}
-    (h : WeakBisimRelF RR (WeakBisimRel RR) t s) : WeakBisimRel RR t s := by
-  obtain ⟨t', s', ht, hs, hm⟩ := h
-  refine coinduct RR (fun a b => WeakBisimRel RR a b ∨ (a = t ∧ b = s))
-    ?_ (Or.inr ⟨rfl, rfl⟩)
-  rintro a b (hab | ⟨rfl, rfl⟩)
-  · exact (unfold hab).mono (fun x y hxy => Or.inl hxy)
-  · exact ⟨t', s', ht, hs, hm.mono (fun x y hxy => Or.inl hxy)⟩
+    (h : WeakBisimRelF RR (WeakBisimRel RR) t s) : WeakBisimRel RR t s :=
+  coinduct RR _ (fun _ _ hab => hab.mono fun _ _ => unfold) h
 
 /-- Monotonicity in the relation used to compare pure leaves. -/
 theorem mono_result {RR RR' : α → β → Prop}
@@ -426,13 +418,8 @@ theorem dest {t s : ITree F α} (h : t ≈ s) :
 
 /-- Folding rule: supplying a `WeakBisimF WeakBisim`-match recovers
 `WeakBisim`. -/
-theorem fold {t s : ITree F α} (h : WeakBisimF WeakBisim t s) : t ≈ s := by
-  obtain ⟨t', s', ht, hs, hm⟩ := h
-  refine coinduct (fun a b => a ≈ b ∨
-      (a = t ∧ b = s)) ?_ (Or.inr ⟨rfl, rfl⟩)
-  rintro a b (hab | ⟨rfl, rfl⟩)
-  · exact (unfold hab).mono (fun x y hxy => Or.inl hxy)
-  · exact ⟨t', s', ht, hs, hm.mono (fun x y hxy => Or.inl hxy)⟩
+theorem fold {t s : ITree F α} (h : WeakBisimF WeakBisim t s) : t ≈ s :=
+  WeakBisimRel.fold h.toWeakBisimRelF
 
 end WeakBisim
 

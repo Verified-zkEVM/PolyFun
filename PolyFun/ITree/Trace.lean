@@ -169,109 +169,49 @@ def LTSRel : Option (ITree F α) → Option (ITree F α) → Prop
 namespace LTSRel
 
 theorem symm {left right : Option (ITree F α)}
-    (h : LTSRel left right) : LTSRel right left := by
-  cases left with
-  | none =>
-      cases right <;> simp_all [LTSRel]
-  | some t =>
-      cases right with
-      | none => simp_all [LTSRel]
-      | some s => exact WeakBisim.symm h
+    (h : LTSRel left right) : LTSRel right left :=
+  match left, right, h with
+  | none, none, _ => trivial
+  | some _, some _, h => WeakBisim.symm h
 
 end LTSRel
 
 /-- ITree weak bisimulation is a weak simulation on the derived LTS. -/
 theorem weakBisim_isWeakSimulation :
     Control.IsWeakSimulation (toLTS F α) (toLTS F α) LTSRel := by
-  intro left right hrel label target transition
-  cases left with
-  | none =>
-      rcases transition with ⟨move, _, _⟩
-      cases move
-  | some t =>
-      cases right with
-      | none => simp_all [LTSRel]
-      | some s =>
-          change WeakBisim t s at hrel
-          rcases transition with ⟨move, hlabel, hnext⟩
-          cases move with
-          | step _ c head =>
-              subst label
-              subst target
-              have ht : t = step (c PUnit.unit) := by
-                apply eq_of_shape'_eq
-                exact head.trans (shape'_step (c PUnit.unit)).symm
-              rw [ht] at hrel
-              have hcont : WeakBisim (c PUnit.unit) s :=
-                (step_weakBisim (c PUnit.unit)).symm.trans hrel
-              exact ⟨some s, .refl, hcont⟩
-          | ret _ result head =>
-              subst label
-              subst target
-              obtain ⟨t', s', ht', hs', matched⟩ := WeakBisim.dest hrel
-              have ht'eq : t' = t := TauSteps.rigid_of_pure result head ht'
-              subst t'
-              cases matched with
-              | pure observed htMatch hsMatch =>
-                  have heq :
-                      ((.mk (Shape.pure observed) PEmpty.elim) :
-                        (ViewPoly F α).Obj (ITree F α)) =
-                      .mk (Shape.pure result) PEmpty.elim :=
-                    htMatch.symm.trans head
-                  have hresult : observed = result :=
-                    Shape.pure.inj (PFunctor.Obj.mk.inj heq).1
-                  subst observed
-                  exact ⟨none,
-                    ⟨some s', none, hs'.toLTSSilentSteps,
-                      toLTS_visibleStep_of_pure result hsMatch, .refl⟩,
-                    trivial⟩
-              | query _ _ _ htMatch _ _ =>
-                  exfalso
-                  rw [head] at htMatch
-                  cases htMatch
-              | tau _ _ htMatch _ _ =>
-                  exfalso
-                  rw [head] at htMatch
-                  cases htMatch
-          | event _ a c head reply =>
-              subst label
-              subst target
-              obtain ⟨t', s', ht', hs', matched⟩ := WeakBisim.dest hrel
-              have ht'eq : t' = t := TauSteps.rigid_of_query a c head ht'
-              subst t'
-              cases matched with
-              | pure _ htMatch _ =>
-                  exfalso
-                  rw [head] at htMatch
-                  cases htMatch
-              | query observed ct cs htMatch hsMatch hcont =>
-                  have heq :
-                      ((.mk (Shape.query observed) (ct)) :
-                        (ViewPoly F α).Obj (ITree F α)) =
-                      .mk (Shape.query a) c := htMatch.symm.trans head
-                  have ha : observed = a :=
-                    Shape.query.inj (PFunctor.Obj.mk.inj heq).1
-                  subst observed
-                  have hc : ct = c := eq_of_heq (PFunctor.Obj.mk.inj heq).2
-                  subst ct
-                  exact ⟨some (cs reply),
-                    ⟨some s', some (cs reply), hs'.toLTSSilentSteps,
-                      toLTS_visibleStep_of_query a cs hsMatch reply, .refl⟩,
-                    hcont reply⟩
-              | tau _ _ htMatch _ _ =>
-                  exfalso
-                  rw [head] at htMatch
-                  cases htMatch
+  rintro (_ | t) (_ | s) hrel _ _ ⟨move, rfl, rfl⟩
+  · cases move
+  · exact hrel.elim
+  · exact hrel.elim
+  · cases move with
+    | step _ c head =>
+        exact ⟨some s, .refl, WeakBisim.tauSteps_weakBisim_left hrel (.one c head)⟩
+    | ret _ result head =>
+        obtain ⟨t', s', ht', hs', matched⟩ := WeakBisim.dest hrel
+        obtain rfl := TauSteps.rigid_of_pure result head ht'
+        cases matched with
+        | pure observed htMatch hsMatch =>
+            cases head.symm.trans htMatch
+            exact ⟨none, ⟨some s', none, hs'.toLTSSilentSteps,
+              toLTS_visibleStep_of_pure result hsMatch, .refl⟩, trivial⟩
+        | query _ _ _ htMatch | tau _ _ htMatch => cases head.symm.trans htMatch
+    | event _ a c head reply =>
+        obtain ⟨t', s', ht', hs', matched⟩ := WeakBisim.dest hrel
+        obtain rfl := TauSteps.rigid_of_query a c head ht'
+        cases matched with
+        | query observed ct cs htMatch hsMatch hcont =>
+            cases head.symm.trans htMatch
+            exact ⟨some (cs reply), ⟨some s', some (cs reply), hs'.toLTSSilentSteps,
+              toLTS_visibleStep_of_query a cs hsMatch reply, .refl⟩, hcont reply⟩
+        | pure _ htMatch | tau _ _ htMatch => cases head.symm.trans htMatch
 
 /-- The lifted relation is a weak bisimulation on the derived LTS. -/
 theorem weakBisim_isLTSWeakBisimulation :
     Control.IsWeakBisimulation (toLTS F α) (toLTS F α) LTSRel where
   forward := weakBisim_isWeakSimulation
-  backward := by
-    intro left right hrel label target transition
-    obtain ⟨matched, weakStep, hmatched⟩ :=
-      weakBisim_isWeakSimulation (LTSRel.symm hrel) transition
-    exact ⟨matched, weakStep, LTSRel.symm hmatched⟩
+  backward hrel _ _ transition :=
+    let ⟨matched, weakStep, hmatched⟩ := weakBisim_isWeakSimulation (LTSRel.symm hrel) transition
+    ⟨matched, weakStep, LTSRel.symm hmatched⟩
 
 /-! ## Finite trace semantics -/
 
@@ -281,30 +221,18 @@ def traces (t : ITree F α) : Set (List (Observation F α)) :=
 
 private theorem silentSteps_from_none
     {target : Option (ITree F α)}
-    (steps : (toLTS F α).SilentSteps none target) : target = none := by
-  induction steps with
-  | refl => rfl
-  | tail _ last ih =>
-      subst ih
-      rcases last with ⟨move, _, _⟩
-      cases move
+    (steps : (toLTS F α).SilentSteps none target) : target = none :=
+  (Relation.reflTransGen_iff_eq fun _ ⟨move, _, _⟩ => nomatch move).mp steps
 
 private theorem silentSteps_from_pure (result : α)
     {target : Option (ITree F α)}
     (steps : (toLTS F α).SilentSteps (some (pure result)) target) :
     target = some (pure result) := by
-  induction steps with
-  | refl => rfl
-  | tail _ last ih =>
-      subst ih
-      rcases last with ⟨move, hlabel, _⟩
-      cases move with
-      | step _ _ head =>
-          exfalso
-          rw [shape'_pure] at head
-          cases head
-      | event _ _ _ _ _ => cases hlabel
-      | ret _ _ _ => cases hlabel
+  refine (Relation.reflTransGen_iff_eq ?_).mp steps
+  rintro _ ⟨move, hlabel, _⟩
+  cases move with
+  | step _ _ head => rw [shape'_pure] at head; cases head
+  | event | ret => cases hlabel
 
 private theorem visibleStep_from_pure (result : α)
     {observation : Observation F α} {target : Option (ITree F α)}
@@ -312,11 +240,8 @@ private theorem visibleStep_from_pure (result : α)
     observation = .ret result ∧ target = none := by
   rcases step with ⟨move, hlabel, hnext⟩
   cases move with
-  | step _ _ _ => cases hlabel
-  | event _ _ _ head _ =>
-      exfalso
-      rw [shape'_pure] at head
-      cases head
+  | step => cases hlabel
+  | event _ _ _ head => rw [shape'_pure] at head; cases head
   | ret _ observed head =>
       rw [shape'_pure] at head
       cases head
@@ -328,21 +253,12 @@ private theorem weakTrace_from_none_aux
     {target : Option (ITree F α)}
     (hsource : source = none)
     (trace : (toLTS F α).WeakTrace source observations target) :
-    observations = [] ∧ target = none :=
-  Control.LTS.WeakTrace.rec
-    (motive := fun initial obs final _ =>
-      initial = none → obs = [] ∧ final = none)
-    (fun s hs => ⟨rfl, hs⟩)
-    (fun {s middle t} {obs observations}
-        (head : (toLTS F α).WeakStep s (some obs) middle)
-        (_ : (toLTS F α).WeakTrace middle observations t) _ hs => by
-      subst s
-      rcases head with ⟨before, after, hpre, hvis, _⟩
-      have : before = none := silentSteps_from_none hpre
-      subst before
-      rcases hvis with ⟨move, _, _⟩
-      cases move)
-    trace hsource
+    observations = [] ∧ target = none := by
+  rcases trace with _ | ⟨⟨before, after, hpre, ⟨move, _, _⟩, _⟩, _⟩
+  · exact ⟨rfl, hsource⟩
+  · subst hsource
+    obtain rfl := silentSteps_from_none hpre
+    cases move
 
 private theorem weakTrace_from_none
     {observations : List (Observation F α)}
@@ -357,29 +273,15 @@ private theorem weakTrace_from_pure_aux (result : α)
     {target : Option (ITree F α)}
     (hsource : source = some (pure result))
     (trace : (toLTS F α).WeakTrace source observations target) :
-    observations = [] ∨ observations = [.ret result] :=
-  Control.LTS.WeakTrace.rec
-    (motive := fun initial obs _ _ =>
-      initial = some (pure result) →
-        obs = [] ∨ obs = [.ret result])
-    (fun _ _ => Or.inl rfl)
-    (fun {s middle t} {obs observations}
-        (head : (toLTS F α).WeakStep s (some obs) middle)
-        (tail : (toLTS F α).WeakTrace middle observations t) _ hs => by
-      subst s
-      rcases head with ⟨before, after, hpre, hvis, hpost⟩
-      have hbefore : before = some (pure (F := F) result) :=
-        silentSteps_from_pure result hpre
-      subst before
-      obtain ⟨hobs, hafter⟩ := visibleStep_from_pure result hvis
-      subst obs
-      subst after
-      have hmiddle : middle = none := silentSteps_from_none hpost
-      subst middle
-      obtain ⟨hrest, _⟩ := weakTrace_from_none tail
-      subst observations
-      exact Or.inr rfl)
-    trace hsource
+    observations = [] ∨ observations = [.ret result] := by
+  rcases trace with _ | ⟨⟨before, after, hpre, hvis, hpost⟩, tail⟩
+  · exact Or.inl rfl
+  · subst hsource
+    obtain rfl := silentSteps_from_pure result hpre
+    obtain ⟨rfl, rfl⟩ := visibleStep_from_pure result hvis
+    obtain rfl := silentSteps_from_none hpost
+    obtain ⟨rfl, _⟩ := weakTrace_from_none tail
+    exact Or.inr rfl
 
 /-- Weakly bisimilar ITrees have exactly the same finite observations. -/
 theorem traces_eq_of_weakBisim {t s : ITree F α} (h : WeakBisim t s) :
@@ -394,20 +296,17 @@ theorem traces_eq_of_weakBisim {t s : ITree F α} (h : WeakBisim t s) :
 
 /-- A pure return contributes its terminal return observation. -/
 theorem ret_mem_traces (result : α) :
-    [.ret result] ∈ traces (pure (F := F) result) := by
-  refine ⟨none, .cons ?_
-    (Control.LTS.WeakTrace.nil (L := toLTS F α) none)⟩
-  exact ((toLTS_visibleStep_pure result).delay).weak
+    [.ret result] ∈ traces (pure (F := F) result) :=
+  ⟨none, .cons (toLTS_visibleStep_pure result).delay.weak (.nil (L := toLTS F α) none)⟩
 
 /-- A completed event/reply interaction can be prepended to every trace of
 the selected continuation. -/
 theorem event_cons_mem_traces (a : F.A) (k : F.B a → ITree F α)
     (reply : F.B a) {observations : List (Observation F α)}
     (h : observations ∈ traces (k reply)) :
-    .event a reply :: observations ∈ traces (query a k) := by
-  obtain ⟨target, tail⟩ := h
-  exact ⟨target,
-    .cons ((toLTS_visibleStep_query a k reply).delay.weak) tail⟩
+    .event a reply :: observations ∈ traces (query a k) :=
+  let ⟨target, tail⟩ := h
+  ⟨target, .cons (toLTS_visibleStep_query a k reply).delay.weak tail⟩
 
 /-- Exact finite traces of a pure tree: either the empty prefix or its single
 terminal-return observation. -/
@@ -415,11 +314,9 @@ terminal-return observation. -/
     (observations : List (Observation F α)) :
     observations ∈ traces (pure (F := F) result) ↔
       observations = [] ∨ observations = [.ret result] := by
-  constructor
-  · rintro ⟨target, trace⟩
-    exact weakTrace_from_pure_aux result rfl trace
-  · rintro (rfl | rfl)
-    · exact nil_mem_traces _
-    · exact ret_mem_traces result
+  refine ⟨fun ⟨_, trace⟩ => weakTrace_from_pure_aux result rfl trace, ?_⟩
+  rintro (rfl | rfl)
+  · exact nil_mem_traces _
+  · exact ret_mem_traces result
 
 end ITree

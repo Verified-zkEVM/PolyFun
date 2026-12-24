@@ -97,25 +97,15 @@ def wpMonadPartial : WPMonad (ITree F) l EStack⟨⟩ :=
 
 /-- The total interpretation's `wp` is the total reading. -/
 theorem wpMonadTotal_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
-    ((wpMonadTotal Φ hΦ).toWP α).wp t post epost = wpTotal Φ t post := by
+    ((wpMonadTotal Φ hΦ).toWP α).wp t post epost = wpTotal Φ t post :=
   let _ := mAlgOrderedTotal Φ hΦ
-  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
-  change wpTotal Φ (t >>= fun a => pure (post a)) id = _
-  rw [wpTotal_bind hΦ]
-  congr 1
-  funext a
-  exact wpTotal_pure hΦ (post a)
+  (MAlgOrdered.toWPMonad_wp t post epost).trans (wpTotal_map hΦ post t id)
 
 /-- The partial interpretation's `wp` is the partial reading. -/
 theorem wpMonadPartial_wp {α : Type uα} (t : ITree F α) (post : α → l) (epost : EStack⟨⟩) :
-    ((wpMonadPartial Φ hΦ).toWP α).wp t post epost = wpPartial Φ t post := by
+    ((wpMonadPartial Φ hΦ).toWP α).wp t post epost = wpPartial Φ t post :=
   let _ := mAlgOrderedPartial Φ hΦ
-  refine (MAlgOrdered.toWPMonad_wp t post epost).trans ?_
-  change wpPartial Φ (t >>= fun a => pure (post a)) id = _
-  rw [wpPartial_bind hΦ]
-  congr 1
-  funext a
-  exact wpPartial_pure hΦ (post a)
+  (MAlgOrdered.toWPMonad_wp t post epost).trans (wpPartial_map hΦ post t id)
 
 /-- The total interpretation is exact. -/
 instance instExactWPMonadWpMonadTotal :
@@ -140,16 +130,14 @@ spec. -/
 theorem toWPMonadDemonic_wp_eq_wpPartial (t : ITree F α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((MonadAttach.toWPMonadDemonic (m := ITree F)).toWP α).wp t post epost =
       wpPartial (OpSpec.demonic F) t post := by
-  rw [MonadAttach.toWPMonadDemonic_wp]
-  exact propext wpPartial_demonic_iff_allOutputs.symm
+  rw [MonadAttach.toWPMonadDemonic_wp, wpPartial_demonic_iff_allOutputs]
 
 /-- On interaction trees, the angelic support reading is total correctness under the angelic
 spec. -/
 theorem toWPMonadAngelic_wp_eq_wpTotal (t : ITree F α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((MonadAttach.toWPMonadAngelic (m := ITree F)).toWP α).wp t post epost =
       wpTotal (OpSpec.angelic F) t post := by
-  rw [MonadAttach.toWPMonadAngelic_wp]
-  exact propext wpTotal_angelic_iff_someOutput.symm
+  rw [MonadAttach.toWPMonadAngelic_wp, wpTotal_angelic_iff_someOutput]
 
 end Support
 

@@ -253,8 +253,7 @@ theorem wpTotal_query (a : F.A) (k : F.B a → ITree F α) :
   rw [wpTotal_eq_wpStepFun hΦ, wpStepFun_query]
 
 theorem wpTotal_lift (a : F.A) (post : F.B a → l) : wpTotal Φ (lift a) post = Φ a post := by
-  rw [lift, wpTotal_query hΦ]
-  simp only [wpTotal_pure hΦ]
+  simp only [lift, wpTotal_query hΦ, wpTotal_pure hΦ]
 
 theorem wpPartial_pure (r : α) : wpPartial Φ (pure r) post = post r := by
   rw [wpPartial_eq_wpStepFun hΦ, wpStepFun_pure]
@@ -267,8 +266,7 @@ theorem wpPartial_query (a : F.A) (k : F.B a → ITree F α) :
   rw [wpPartial_eq_wpStepFun hΦ, wpStepFun_query]
 
 theorem wpPartial_lift (a : F.A) (post : F.B a → l) : wpPartial Φ (lift a) post = Φ a post := by
-  rw [lift, wpPartial_query hΦ]
-  simp only [wpPartial_pure hΦ]
+  simp only [lift, wpPartial_query hΦ, wpPartial_pure hΦ]
 
 /-- Total correctness implies partial correctness. The hypothesis is needed: for a spec that
 negates its continuation, the infinite query tree reads `True` totally and `False` partially. -/
@@ -312,16 +310,12 @@ theorem wpTotal_corec_le (hΦ : Φ.Monotone) {Y : S → l}
     wpTotal Φ (corec next s) post ≤ Y s := by
   refine (wpTotal_le_of_wpStepFun_le
     (X := fun u => ⨅ (s : S) (_ : corec next s = u), Y s) ?_ (corec next s)).trans ?_
-  · intro u
-    refine le_iInf₂ fun s hs => ?_
+  · refine fun u => le_iInf₂ fun s hs => ?_
     subst hs
     rw [wpStepFun_corec]
-    refine (wpLayer_mono hΦ post ?_ (next s)).trans (hY s)
-    refine fun s' => ?_
-    change (⨅ (s'' : S) (_ : corec next s'' = corec next s'), Y s'') ≤ Y s'
-    exact iInf_le_of_le s' (iInf_le _ rfl)
-  · change (⨅ (s' : S) (_ : corec next s' = corec next s), Y s') ≤ Y s
-    exact iInf_le_of_le s (iInf_le _ rfl)
+    refine (wpLayer_mono hΦ post (fun s' => ?_) (next s)).trans (hY s)
+    exact iInf₂_le_of_le s' rfl le_rfl
+  · exact iInf₂_le_of_le s rfl le_rfl
 
 /-- A postfixed point of a coalgebra's equations bounds the partial reading of the trees it
 generates. -/
@@ -330,16 +324,12 @@ theorem le_wpPartial_corec (hΦ : Φ.Monotone) {Y : S → l}
     Y s ≤ wpPartial Φ (corec next s) post := by
   refine le_trans ?_ (le_wpPartial_of_le_wpStepFun
     (X := fun u => ⨆ (s : S) (_ : corec next s = u), Y s) ?_ (corec next s))
-  · change Y s ≤ ⨆ (s' : S) (_ : corec next s' = corec next s), Y s'
-    exact le_iSup_of_le s (le_iSup (fun _ : corec next s = corec next s => Y s) rfl)
-  · intro u
-    refine iSup₂_le fun s hs => ?_
+  · exact le_iSup₂_of_le s rfl le_rfl
+  · refine fun u => iSup₂_le fun s hs => ?_
     subst hs
     rw [wpStepFun_corec]
-    refine (hY s).trans (wpLayer_mono hΦ post ?_ (next s))
-    refine fun s' => ?_
-    change Y s' ≤ ⨆ (s'' : S) (_ : corec next s'' = corec next s'), Y s''
-    exact le_iSup_of_le s' (le_iSup (fun _ : corec next s' = corec next s' => Y s') rfl)
+    refine (hY s).trans (wpLayer_mono hΦ post (fun s' => ?_) (next s))
+    exact le_iSup₂_of_le s' rfl le_rfl
 
 /-- The total reading along a coalgebra solves the coalgebra's equations. -/
 theorem wpTotal_corec (hΦ : Φ.Monotone) (s : S) :

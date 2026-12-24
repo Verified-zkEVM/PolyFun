@@ -53,9 +53,8 @@ theorem stateBody_interpStep_step (tree : ITree P A) (s : S) :
 /-- A query passes its answer and updated state to the next source residual. -/
 theorem stateBody_interpStep_query (a : P.A) (next : P.B a → ITree P A) (s : S) :
     StateT.stateBody (interpStep h) (query a next, s) =
-      (h a s >>= fun out => ITree.pure (.inl (next out.1, out.2))) := by
-  simp [StateT.stateBody, ITree.map, bind_assoc, bind_pure_left]
-  rfl
+      (h a s >>= fun out => ITree.pure (.inl (next out.1, out.2))) :=
+  Functor.map_map _ _ (h a s)
 
 /-- Running stateful interpretation from `s` iterates over pairs of the remaining source tree
 and the state, starting at `(tree, s)`. -/

@@ -39,84 +39,34 @@ resolution. -/
 attribute [local implicit_reducible] Sum.elim
 
 @[simp] theorem interpState_pure (s : σ) (r : α) :
-    interpState (E := E)
-      (pure (F := (StateE σ + E : PFunctor.{max uσ uEA, uσ})) r) s =
-      pure (s, r) := by
-  have hstep : interpStateStep
-      (s, pure (F := (StateE σ + E : PFunctor.{max uσ uEA, uσ})) r) =
-      .mk (.pure (s, r)) PEmpty.elim := by
-    simp [interpStateStep]
-  apply eq_of_shape'_eq
-  rw [interpState, shape'_corec_eq _ _ hstep]
-  unfold ITree.pure
-  rw [ITree.shape'_ofShape]
-  congr 1
-  funext b
-  exact b.elim
+    interpState (E := E) (pure (F := (StateE σ + E : PFunctor.{max uσ uEA, uσ})) r) s =
+      pure (s, r) :=
+  eq_pure_of_dest (shape'_corec_apply interpStateStep _)
 
 @[simp] theorem interpState_step (s : σ)
     (t : ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
-    interpState (step t) s = step (interpState t s) := by
-  have hstep : interpStateStep (s, step t) =
-      .mk .step (fun _ => (s, t)) := by
-    simp [interpStateStep]
-  apply eq_of_shape'_eq
-  rw [interpState, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+    interpState (step t) s = step (interpState t s) :=
+  eq_of_shape'_eq (shape'_corec_apply interpStateStep _)
 
 /-- Answer a read with the current state and continue after one silent step. -/
 @[simp] theorem interpState_get (s : σ)
     (k : σ → ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
-    interpState (query
-      (Sum.inl (α := StateE.Shape σ) (β := E.A) StateE.Shape.get) k) s =
-      step (interpState (k s) s) := by
-  have hstep : interpStateStep (s, query
-      (Sum.inl StateE.Shape.get :
-        (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) k) =
-      .mk .step (fun _ => (s, k s)) := by
-    simp [interpStateStep]
-  apply eq_of_shape'_eq
-  rw [interpState, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+    interpState (query (Sum.inl (α := StateE.Shape σ) (β := E.A) StateE.Shape.get) k) s =
+      step (interpState (k s) s) :=
+  eq_of_shape'_eq (shape'_corec_apply interpStateStep _)
 
 /-- Run the continuation with the assigned state after one silent step. -/
 @[simp] theorem interpState_put (s s' : σ)
-    (k : PUnit.{uσ + 1} →
-      ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
-    interpState (query
-      (Sum.inl (α := StateE.Shape σ) (β := E.A) (StateE.Shape.put s')) k) s =
-      step (interpState (k PUnit.unit) s') := by
-  have hstep : interpStateStep
-      (s, query
-        (Sum.inl (StateE.Shape.put s') :
-          (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) k) =
-      .mk .step (fun _ => (s', k PUnit.unit)) := by
-    simp [interpStateStep]
-  apply eq_of_shape'_eq
-  rw [interpState, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+    (k : PUnit.{uσ + 1} → ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
+    interpState (query (Sum.inl (α := StateE.Shape σ) (β := E.A) (StateE.Shape.put s')) k) s =
+      step (interpState (k PUnit.unit) s') :=
+  eq_of_shape'_eq (shape'_corec_apply interpStateStep _)
 
 @[simp] theorem interpState_query_external (s : σ) (e : E.A)
-    (k : E.B e →
-      ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
-    interpState (query
-      (Sum.inr (α := StateE.Shape σ) (β := E.A) e) k) s =
-      query e (fun b => interpState (k b) s) := by
-  have hstep : interpStateStep (s, query
-      (Sum.inr e : (StateE σ + E : PFunctor.{max uσ uEA, uσ}).A) k) =
-      .mk (.query e) (fun b => (s, k b)) := by
-    simp [interpStateStep]
-  apply eq_of_shape'_eq
-  rw [interpState, shape'_corec_eq _ _ hstep]
-  unfold ITree.query
-  rw [ITree.shape'_ofShape]
-  rfl
+    (k : E.B e → ITree (StateE σ + E : PFunctor.{max uσ uEA, uσ}) α) :
+    interpState (query (Sum.inr (α := StateE.Shape σ) (β := E.A) e) k) s =
+      query e (fun b => interpState (k b) s) :=
+  eq_of_shape'_eq (shape'_corec_apply interpStateStep _)
 
 /-- State interpretation is the canonical state-transformer monad morphism. -/
 theorem interpState_bind {β : Type uβ}
