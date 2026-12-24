@@ -34,8 +34,8 @@ program through it.
 **The rules are data.** A rule of order is a free program, so the example reads it in
 more than one way. The strict reading rejects at the first breach. The lenient reading
 records the breach and goes on, which is how a meeting that departed from the rules is
-still recorded. The specification `inOrder` folds the same program into a proposition,
-and `wpFold_inOrder_iff` proves that the fold holds at a postcondition exactly when the
+still recorded. The specification `inOrder` folds the same program into a proposition.
+`wpFold_inOrder_iff` proves that the fold holds at a postcondition exactly when the
 strict reading returns a result that satisfies it.
 
 **A record survives a rejection only below `ExceptT`.** `lenient` runs in
