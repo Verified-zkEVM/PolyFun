@@ -192,6 +192,17 @@ the flags. Replay finds them again, and a journal that drops an override does no
 The `audit` action and the `audit` subcommand list every recorded breach with its
 revision, its time, the rule and the citation. The minutes do not contain them.
 
+Under each breach the audit says what can still be done about it (`RuleCode.standing`):
+
+| Class | Meaning | Rules |
+|---|---|---|
+| `cured` | The breach stopped mattering when the business went on (RONR 4:13) | `second-required` |
+| `continuing` | A point of order can still be raised. Business without a quorum is void unless it is ratified (40:6, 40:12). A vote by a person who may not vote breaches a fundamental principle (45:56, 23:6) | `quorum`, `voter-eligible` |
+| `waived` | A point of order had to be raised at the time (23:5) | every other rule |
+
+The classes are this model's reading of RONR 23:5–6. The audit does not look for a point
+of order in the journal, and it does not check that the cure took place.
+
 `?` lists the lines that are in order now, one verb to a line. A verb that a member enters
 names the members for whom it is in order:
 

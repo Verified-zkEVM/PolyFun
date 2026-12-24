@@ -564,8 +564,10 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     listing = ('2 recorded breaches of the rules of order:\n'
                'revision 7, 2026-01-15 19:00: chair-impartial: the presiding officer does not '
                'debate or make motions while presiding [RONR 43:29]\n'
+               '  waived: unless a point of order was raised at the time [RONR 23:5]\n'
                'revision 7, 2026-01-15 19:00: floor-required: a member needs the floor to speak '
-               'or to make a motion [RONR 42:2]\n')
+               'or to make a motion [RONR 42:2]\n'
+               '  waived: unless a point of order was raised at the time [RONR 23:5]\n')
     assert listing in result.stdout
     assert [i.get('override') for i in journal(irregular)['inputs']] == [None] * 6 + [True]
     assert run('audit', irregular / 'journal.json').stdout == listing

@@ -155,8 +155,16 @@ Accepted revisions 49 to 51:
 ```
 
 The minutes show the motion and its result. They do not show the breach. `audit` lists
-every breach, for whoever has to decide whether a point of order or a ratification is
-called for.
+every breach and says what can still be done about it:
+
+```
+revision 49, 2026-01-08 19:31: second-required: a motion needs a second before the chair states it [RONR 4:9-14]
+  cured: the lack of a second stops mattering once debate begins or a vote is taken [RONR 4:13]
+```
+
+A breach is `cured`, `waived` unless a point of order was raised at the time, or
+`continuing`. Business without a quorum continues: it is void unless the assembly
+ratifies it.
 
 A line that describes something impossible is rejected whatever you do. An example is a
 second when no motion has been made. `!` does not record it.

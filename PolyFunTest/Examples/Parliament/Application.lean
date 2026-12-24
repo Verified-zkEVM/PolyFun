@@ -698,9 +698,34 @@ def options : IO Unit := do
     throw (IO.userError s!"options: only {lines} lines were listed")
   IO.println "options: ok"
 
+/-- The audit says what can still be done about each recorded breach. -/
+def standing : IO Unit := do
+  unless RuleCode.all.filter (·.standing == .cured) == [.secondRequired] &&
+      RuleCode.all.filter (·.standing == .continuing) == [.quorum, .voterEligible] &&
+      RuleCode.all.all (fun rule => (rule.remedy.splitOn "[RONR ").length == 2) do
+    throw (IO.userError "standing: the rules are classed wrongly")
+  let audited (program : Scenario Unit) : IO String := do
+    let .ok (_, run) := program.run {} | throw (IO.userError "standing: scenario failed")
+    let config : Configuration := { config with rules := run.rules }
+    let .ok start := config.start | throw (IO.userError "standing: no start")
+    let .ok journal := start.replay run.inputs | throw (IO.userError "standing: no replay")
+    pure (auditText journal)
+  let count (text phrase : String) : Nat := (text.splitOn phrase).length - 1
+  -- Two decisions without a quorum continue, and a motion without a second is cured.
+  let quorum ← audited Irregular.withoutQuorum
+  let second ← audited Irregular.withoutSecond
+  unless count quorum "\n  continuing: the action is void unless the assembly ratifies it" == 2 &&
+      count second "\n  cured: the lack of a second stops mattering" == 1 &&
+      count second "continuing" == 0 do
+    throw (IO.userError "standing: the audit classes a breach wrongly")
+  IO.println "standing: ok"
+
 /-- info: allScenarios: ok -/
 #guard_msgs in
 #eval allScenarios
+/-- info: standing: ok -/
+#guard_msgs in
+#eval standing
 /-- info: options: ok -/
 #guard_msgs in
 #eval options

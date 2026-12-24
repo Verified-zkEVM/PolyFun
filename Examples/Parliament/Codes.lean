@@ -156,6 +156,50 @@ def optional : RuleCode → Bool
 
 end RuleCode
 
+/-- What can still be done about a recorded breach of a rule. RONR requires a point of order at
+the time of the breach (23:5), and excepts breaches that continue (23:6). The classes are this
+model's reading of those paragraphs. -/
+inductive Standing where
+  /-- The breach stopped mattering when the business went on. -/
+  | cured
+  /-- A point of order had to be raised at the time. -/
+  | waived
+  /-- The breach continues, and a point of order can still be raised. -/
+  | continuing
+  deriving DecidableEq, Repr
+
+/-- The class in one word, as the audit prints it. -/
+def Standing.name : Standing → String
+  | .cured => "cured"
+  | .waived => "waived"
+  | .continuing => "continuing"
+
+namespace RuleCode
+
+/-- What can still be done about a recorded breach of the rule. The lack of a second stops
+mattering once debate begins (4:13). Business without a quorum is void (40:6), and a vote by a
+person who may not vote breaches a fundamental principle (45:56). Both continue. A breach of any
+other rule had to be raised at the time. -/
+def standing : RuleCode → Standing
+  | secondRequired => .cured
+  | quorum | voterEligible => .continuing
+  | _ => .waived
+
+/-- The standing of a breach of the rule in one line, with the paragraphs of RONR that it rests
+on. -/
+def remedy : RuleCode → String
+  | secondRequired =>
+    "the lack of a second stops mattering once debate begins or a vote is taken [RONR 4:13]"
+  | quorum =>
+    "the action is void unless the assembly ratifies it, and a point of order can still be \
+      raised on clear proof that no quorum was present [RONR 40:6, 40:12]"
+  | voterEligible =>
+    "only members who are present vote, as a fundamental principle, so a point of order can \
+      still be raised [RONR 45:56, 23:6]"
+  | _ => "unless a point of order was raised at the time [RONR 23:5]"
+
+end RuleCode
+
 /-- A reason a command describes no act in the current state. A rule program stops at one, and
 no reading can pass it: the program has no continuation there. -/
 inductive Impossible where

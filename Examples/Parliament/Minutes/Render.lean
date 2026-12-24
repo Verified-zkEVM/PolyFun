@@ -206,10 +206,11 @@ def actionText (names : Directory) (time : String) (amends : Option (List String
   | .adjourned => some s!"The meeting adjourned at {time}."
   | .noted text => some s!"At {time}: {escapeMarkdown text}"
 
-/-- One line for a recorded breach: where it happened, the rule and its citation. -/
+/-- A recorded breach in two lines: where it happened with the rule and its citation, and then
+what can still be done about it. -/
 def flagText (flag : Flag) : String :=
   s!"revision {flag.revision}, {instantText flag.time}: {flag.rule.name}: {flag.rule.title} " ++
-    s!"[RONR {flag.rule.cite}]"
+    s!"[RONR {flag.rule.cite}]\n  {flag.rule.standing.name}: {flag.rule.remedy}"
 
 /-- One line for a recorded step that was taken back: the revision it had, its time and the
 step in words. -/

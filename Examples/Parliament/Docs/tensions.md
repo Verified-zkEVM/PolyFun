@@ -147,9 +147,10 @@ the chair puts the question and announces the result all the same. The journal r
 the decision as adopted, and it records two breaches of `quorum`.
 
 **The model.** The record keeps both facts. The decision takes effect in the state, the
-minutes print it, and `audit` lists the breaches with their revisions. Nothing in the
-model voids the decision. Whoever reads the audit decides whether to raise the point of
-order or to ratify the action.
+minutes print it, and `audit` lists the breaches with their revisions. The audit classes
+each as `continuing`: the action is void unless the assembly ratifies it, and a point of
+order can still be raised. Nothing in the model voids the decision. Whoever reads the
+audit decides whether to raise the point of order or to ratify the action.
 
 ## 8. A motion without a second, after debate
 
@@ -162,5 +163,6 @@ an audit that omits it are both faithful to the text.
 **Witness.** The journal `Irregular.withoutSecond`. The chair states a motion that has no
 second, the assembly adopts it, and the journal records one breach of `second-required`.
 
-**The model.** The breach stays in the audit. The model does not mark it as cured. An
+**The model.** The breach stays in the audit, which classes it as `cured` by 4:13. The
+model does not check that debate began or that a vote was taken after the breach. An
 assembly that does not require seconds lists `second-required` under `notInForce`.
