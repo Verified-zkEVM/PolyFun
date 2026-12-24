@@ -134,30 +134,24 @@ def Realization.precomp (R : Realization C bd) {γ : Type u} {inputRep : C.Str �
     (hf : C.Hom inputRep bd.input f) : Realization C (bd.withInput inputRep) where
   machine := R.machine.contramapInput f
   state := R.state
-  init_mem := by
-    change C.Hom inputRep R.state (R.machine.init ∘ f)
-    exact C.comp_mem hf R.init_mem
+  init_mem := (C.comp_mem hf R.init_mem :)
   head_mem := R.head_mem
   update_mem := R.update_mem
 
 /-- Input precomposition along an admissible map, realized by `Realization.precomp`. -/
 theorem IsRealizableBy.precomp {γ : Type u} {inputRep : C.Str γ} {f : γ → α}
     (h : IsRealizableBy C bd program) (hf : C.Hom inputRep bd.input f) :
-    IsRealizableBy C (bd.withInput inputRep) fun input => program (f input) := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.precomp hf, hR.contramapInput f⟩
+    IsRealizableBy C (bd.withInput inputRep) fun input => program (f input) :=
+  let ⟨R, hR⟩ := h
+  ⟨R.precomp hf, hR.contramapInput f⟩
 
 /-- Input precomposition preserves the query budget: reindexing inputs performs
 no queries of its own. -/
 theorem IsRealizableWithin.precomp {γ : Type u} {inputRep : C.Str γ} {f : γ → α}
-    {k : ℕ} (h : IsRealizableWithin C bd program k)
-    (hf : C.Hom inputRep bd.input f) :
-    IsRealizableWithin C (bd.withInput inputRep) (fun input => program (f input)) k := by
-  obtain ⟨R, hR⟩ := h
-  rw [implementsWithin_iff_implements_and_bound] at hR
-  refine ⟨R.precomp hf, ?_⟩
-  rw [implementsWithin_iff_implements_and_bound]
-  exact ⟨hR.1.contramapInput f, fun input => hR.2 (f input)⟩
+    {k : ℕ} (h : IsRealizableWithin C bd program k) (hf : C.Hom inputRep bd.input f) :
+    IsRealizableWithin C (bd.withInput inputRep) (fun input => program (f input)) k :=
+  let ⟨R, hR⟩ := h
+  ⟨R.precomp hf, fun input => (R.machine.run_setInit _ k input).trans (hR (f input))⟩
 
 /-! ## Result postcomposition -/
 
@@ -179,24 +173,19 @@ def Realization.mapResult (R : Realization C bd) {γ : Type u} {outRep : C.Str �
 /-- Postcomposition on results along an admissible map, realized by `Realization.mapResult`. -/
 theorem IsRealizableBy.mapResult {γ : Type u} {outRep : C.Str γ} {g : β → γ}
     (h : IsRealizableBy C bd program) (hg : C.Hom bd.out outRep g) :
-    IsRealizableBy C (bd.withOut outRep)
-      fun input => FreeM.map g (program input) := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.mapResult hg, hR.mapResult g⟩
+    IsRealizableBy C (bd.withOut outRep) fun input => FreeM.map g (program input) :=
+  let ⟨R, hR⟩ := h
+  ⟨R.mapResult hg, hR.mapResult g⟩
 
 /-- Postcomposition on results preserves the query budget: mapping a returned
 value performs no queries of its own. -/
 theorem IsRealizableWithin.mapResult {γ : Type u} {outRep : C.Str γ} {g : β → γ}
-    {k : ℕ} (h : IsRealizableWithin C bd program k)
-    (hg : C.Hom bd.out outRep g) :
-    IsRealizableWithin C (bd.withOut outRep)
-      (fun input => FreeM.map g (program input)) k := by
-  obtain ⟨R, hR⟩ := h
-  rw [implementsWithin_iff_implements_and_bound] at hR
-  refine ⟨R.mapResult hg, ?_⟩
-  rw [implementsWithin_iff_implements_and_bound]
-  refine ⟨hR.1.mapResult g, fun input => ?_⟩
-  exact (FreeM.isRollBound_map_iff (program input) g k _ _).mpr (hR.2 input)
+    {k : ℕ} (h : IsRealizableWithin C bd program k) (hg : C.Hom bd.out outRep g) :
+    IsRealizableWithin C (bd.withOut outRep) (fun input => FreeM.map g (program input)) k :=
+  let ⟨R, hR⟩ := h
+  let ⟨himplements, hbound⟩ := (implementsWithin_iff_implements_and_bound ..).mp hR
+  ⟨R.mapResult hg, (implementsWithin_iff_implements_and_bound ..).mpr
+    ⟨himplements.mapResult g, fun input => (FreeM.isRollBound_map_iff ..).mpr (hbound input)⟩⟩
 
 /-! ## Sequential composition -/
 
@@ -217,65 +206,41 @@ def Realization.seqComp (R₁ : Realization C bd)
     Realization C (bd.withOut outRep) where
   machine := R₁.machine.seqComp R₂.machine
   state := S.sum R₁.state R₂.state
-  init_mem := by
-    refine (C.comp_mem R₁.init_mem (S.inl_mem R₁.state R₂.state)).congr ?_
-    intro input
-    rfl
-  head_mem := by
-    refine (S.elim_mem
+  init_mem := (C.comp_mem R₁.init_mem (S.inl_mem R₁.state R₂.state) :)
+  head_mem :=
+    (S.elim_mem
       (C.comp_mem R₁.head_mem
-        (S.elim_mem (C.comp_mem R₂.init_mem R₂.head_mem)
-          (S.inr_mem outRep bd.pos)))
-      R₂.head_mem).congr ?_
-    intro state
-    cases state with
-    | inl state₁ => exact (head_seqComp_inl R₁.machine R₂.machine state₁).symm
-    | inr state₂ => exact (head_seqComp_inr R₁.machine R₂.machine state₂).symm
+        (S.elim_mem (C.comp_mem R₂.init_mem R₂.head_mem) (S.inr_mem outRep bd.pos)))
+      R₂.head_mem).congr fun
+      | .inl state₁ => (head_seqComp_inl R₁.machine R₂.machine state₁).symm
+      | .inr state₂ => (head_seqComp_inr R₁.machine R₂.machine state₂).symm
   update_mem := by
     -- The right summand: advance the second phase and re-tag the result.
-    have hRight : C.Hom (P.prod R₂.state bd.idx)
-        (StepClass.HasOption.option (S.sum R₁.state R₂.state))
-        (fun x => Option.map Sum.inr (R₂.machine.update? x)) :=
-      C.comp_mem R₂.update_mem
-        (StepClass.HasOption.omap_mem (S.inr_mem R₁.state R₂.state))
+    have hRight : C.Hom (P.prod R₂.state bd.idx) (O.option (S.sum R₁.state R₂.state))
+        fun x => Option.map Sum.inr (R₂.machine.update? x) :=
+      C.comp_mem R₂.update_mem (O.omap_mem (S.inr_mem R₁.state R₂.state))
     -- The left summand, first phase still exposing a query.
     have hQuery : C.Hom (P.prod bd.pos (P.prod R₁.state bd.idx))
-        (StepClass.HasOption.option (S.sum R₁.state R₂.state))
-        (fun y => Option.map Sum.inl (R₁.machine.update? y.2)) :=
+        (O.option (S.sum R₁.state R₂.state))
+        fun y => Option.map Sum.inl (R₁.machine.update? y.2) :=
       C.comp_mem (P.snd_mem bd.pos (P.prod R₁.state bd.idx))
-        (C.comp_mem R₁.update_mem
-          (StepClass.HasOption.omap_mem (S.inl_mem R₁.state R₂.state)))
+        (C.comp_mem R₁.update_mem (O.omap_mem (S.inl_mem R₁.state R₂.state)))
     -- The left summand, first phase already returned: hand over to the second.
     have hHandoff : C.Hom (P.prod bd.out (P.prod R₁.state bd.idx))
-        (StepClass.HasOption.option (S.sum R₁.state R₂.state))
-        (fun y => Option.map Sum.inr
-          (R₂.machine.update? (R₂.machine.init y.1, y.2.2))) :=
-      C.comp_mem
-        (P.pair_mem
-          (C.comp_mem (P.fst_mem bd.out (P.prod R₁.state bd.idx)) R₂.init_mem)
-          (C.comp_mem (P.snd_mem bd.out (P.prod R₁.state bd.idx))
-            (P.snd_mem R₁.state bd.idx)))
-        hRight
+        (O.option (S.sum R₁.state R₂.state))
+        fun y => Option.map Sum.inr (R₂.machine.update? (R₂.machine.init y.1, y.2.2)) :=
+      C.comp_mem (P.map_mem R₂.init_mem (P.snd_mem R₁.state bd.idx)) hRight
     -- Splitting on the first phase's readout, retaining the state and the index.
-    have hLeft : C.Hom (P.prod R₁.state bd.idx)
-        (StepClass.HasOption.option (S.sum R₁.state R₂.state))
-        (fun x => Sum.elim
-          (fun value => Option.map Sum.inr
-            (R₂.machine.update? (R₂.machine.init value, x.2)))
-          (fun _ : p.A => Option.map Sum.inl (R₁.machine.update? x))
-          (R₁.machine.head x.1)) :=
-      C.comp_mem
-        (P.withInput_mem (C.comp_mem (P.fst_mem R₁.state bd.idx) R₁.head_mem))
-        (StepClass.IsDistributive.elimCtx_mem hHandoff hQuery)
+    have hLeft : C.Hom (P.prod R₁.state bd.idx) (O.option (S.sum R₁.state R₂.state))
+        fun x => Sum.elim
+          (fun value => Option.map Sum.inr (R₂.machine.update? (R₂.machine.init value, x.2)))
+          (fun _ : p.A => Option.map Sum.inl (R₁.machine.update? x)) (R₁.machine.head x.1) :=
+      C.comp_mem (P.withInput_mem (C.comp_mem (P.fst_mem R₁.state bd.idx) R₁.head_mem))
+        (D.elimCtx_mem hHandoff hQuery)
     -- Splitting on the state summand.
-    refine (StepClass.IsDistributive.elimCtx_mem hLeft hRight).congr ?_
-    intro x
-    obtain ⟨state, index⟩ := x
-    cases state with
-    | inl state₁ =>
-        exact (update?_seqComp_inl R₁.machine R₂.machine state₁ index).symm
-    | inr state₂ =>
-        exact (update?_seqComp_inr R₁.machine R₂.machine state₂ index).symm
+    exact (D.elimCtx_mem hLeft hRight).congr fun
+      | (.inl state₁, index) => (update?_seqComp_inl R₁.machine R₂.machine state₁ index).symm
+      | (.inr state₂, index) => (update?_seqComp_inr R₁.machine R₂.machine state₂ index).symm
 
 /-- **Closure under `bind`.** A realization of the first phase and a realization of
 the second compose into a realization of their sequential composition,
@@ -286,11 +251,10 @@ and shares its interface. Distributivity is what the composite transition needs,
 and only there: the readout side needs no products at all. -/
 theorem IsRealizableBy.seqComp (h₁ : IsRealizableBy C bd program₁)
     (h₂ : IsRealizableBy C (bd.mid outRep) program₂) :
-    IsRealizableBy C (bd.withOut outRep)
-      fun input => FreeM.bind (program₁ input) program₂ := by
-  obtain ⟨R₁, hR₁⟩ := h₁
-  obtain ⟨R₂, hR₂⟩ := h₂
-  exact ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
+    IsRealizableBy C (bd.withOut outRep) fun input => FreeM.bind (program₁ input) program₂ :=
+  let ⟨R₁, hR₁⟩ := h₁
+  let ⟨R₂, hR₂⟩ := h₂
+  ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
 
 /-- Sequential composition of bounded realizations, with additive budgets. The
 query budget is exactly the one the underlying `ImplementsWithin.seqComp`
@@ -299,10 +263,10 @@ theorem IsRealizableWithin.seqComp {k₁ k₂ : ℕ}
     (h₁ : IsRealizableWithin C bd program₁ k₁)
     (h₂ : IsRealizableWithin C (bd.mid outRep) program₂ k₂) :
     IsRealizableWithin C (bd.withOut outRep)
-      (fun input => FreeM.bind (program₁ input) program₂) (k₁ + k₂) := by
-  obtain ⟨R₁, hR₁⟩ := h₁
-  obtain ⟨R₂, hR₂⟩ := h₂
-  exact ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
+      (fun input => FreeM.bind (program₁ input) program₂) (k₁ + k₂) :=
+  let ⟨R₁, hR₁⟩ := h₁
+  let ⟨R₂, hR₂⟩ := h₂
+  ⟨R₁.seqComp R₂, hR₁.seqComp hR₂⟩
 
 end SeqComp
 
@@ -334,14 +298,11 @@ def Realization.withInput (R : Realization C bd) :
   update_mem := by
     have hexchange : C.Hom (P.prod (P.prod R.state bd.input) bd.idx)
         (P.prod (P.prod R.state bd.idx) bd.input) fun x ↦ ((x.1.1, x.2), x.1.2) :=
-      P.pair_mem
-        (P.pair_mem (C.comp_mem (P.fst_mem _ bd.idx) (P.fst_mem R.state bd.input))
-          (P.snd_mem _ bd.idx))
+      P.pair_mem (P.pairRight_mem (P.fst_mem R.state bd.input))
         (C.comp_mem (P.fst_mem _ bd.idx) (P.snd_mem R.state bd.input))
-    refine (C.comp_mem hexchange (C.comp_mem (P.pairRight_mem R.update_mem)
-      (StepClass.HasOption.omapCtx_mem (C.id_mem (P.prod R.state bd.input))))).congr ?_
-    rintro ⟨⟨state, input⟩, index⟩
-    exact (update?_withInput R.machine (state, input) index).symm
+    exact (C.comp_mem hexchange (C.comp_mem (P.pairRight_mem R.update_mem)
+      (O.omapCtx_mem (C.id_mem (P.prod R.state bd.input))))).congr fun x ↦
+        (update?_withInput R.machine x.1 x.2).symm
 
 end WithInput
 
@@ -361,18 +322,16 @@ def Realization.sumElim (R₁ : Realization C bd) (R₂ : Realization C (bd.with
   machine := R₁.machine.sumElim R₂.machine
   state := S.sum R₁.state R₂.state
   init_mem := StepClass.HasSum.map_mem R₁.init_mem R₂.init_mem
-  head_mem := by
-    refine (S.elim_mem R₁.head_mem R₂.head_mem).congr ?_
-    rintro (state | state)
-    · exact (head_sumElim_inl R₁.machine R₂.machine state).symm
-    · exact (head_sumElim_inr R₁.machine R₂.machine state).symm
-  update_mem := by
-    refine (StepClass.IsDistributive.elimCtx_mem
+  head_mem :=
+    (S.elim_mem R₁.head_mem R₂.head_mem).congr fun
+      | .inl state => (head_sumElim_inl R₁.machine R₂.machine state).symm
+      | .inr state => (head_sumElim_inr R₁.machine R₂.machine state).symm
+  update_mem :=
+    (StepClass.IsDistributive.elimCtx_mem
       (C.comp_mem R₁.update_mem (O.omap_mem (S.inl_mem R₁.state R₂.state)))
-      (C.comp_mem R₂.update_mem (O.omap_mem (S.inr_mem R₁.state R₂.state)))).congr ?_
-    rintro ⟨state | state, index⟩
-    · exact (update?_sumElim_inl R₁.machine R₂.machine state index).symm
-    · exact (update?_sumElim_inr R₁.machine R₂.machine state index).symm
+      (C.comp_mem R₂.update_mem (O.omap_mem (S.inr_mem R₁.state R₂.state)))).congr fun
+      | (.inl state, index) => (update?_sumElim_inl R₁.machine R₂.machine state index).symm
+      | (.inr state, index) => (update?_sumElim_inr R₁.machine R₂.machine state index).symm
 
 end SumElim
 
@@ -426,29 +385,19 @@ def Realization.wrap (R : Realization C bd) {posRep : C.Str q.A} {idxRep : C.Str
   head_mem := (C.comp_mem R.head_mem
       (S.map_mem (C.id_mem bd.out) hlens.onPos)).congr fun state =>
     (head_wrap R.machine lens state).symm
-  update_mem := by
-    refine (C.comp_mem
-      (P.withInput_mem (C.comp_mem (P.pairRight_mem R.head_mem) hlens.onPull))
-      (StepClass.HasOption.obindCtx_mem
-        (C.comp_mem
-          (P.pair_mem
-            (C.comp_mem (P.snd_mem bd.idx (P.prod R.state idxRep))
-              (P.fst_mem R.state idxRep))
-            (P.fst_mem bd.idx (P.prod R.state idxRep)))
-          R.update_mem))).congr ?_
-    intro x
-    obtain ⟨state, index⟩ := x
-    obtain ⟨iposition, idirection⟩ := index
-    exact (update?_wrap R.machine lens state iposition idirection).symm
+  update_mem :=
+    (C.comp_mem
+      (P.pair_mem (C.comp_mem (P.pairRight_mem R.head_mem) hlens.onPull) (P.fst_mem R.state idxRep))
+      (O.obindCtx_mem (C.comp_mem (P.swap_mem bd.idx R.state) R.update_mem))).congr
+      fun ⟨state, position, direction⟩ =>
+        (update?_wrap R.machine lens state position direction).symm
 
 /-- Interface transport along an admissible lens, realized by `Realization.wrap`. -/
-theorem IsRealizableBy.wrap {lens : Lens p q}
-    (hlens : lens.IsAdmissible C bd posRep idxRep)
+theorem IsRealizableBy.wrap {lens : Lens p q} (hlens : lens.IsAdmissible C bd posRep idxRep)
     (h : IsRealizableBy C bd program) :
-    IsRealizableBy C (bd.withInterface posRep idxRep)
-      fun input => (program input).mapLens lens := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.wrap hlens, hR.wrap lens⟩
+    IsRealizableBy C (bd.withInterface posRep idxRep) fun input => (program input).mapLens lens :=
+  let ⟨R, hR⟩ := h
+  ⟨R.wrap hlens, hR.wrap lens⟩
 
 /-- Interface transport preserves the query budget: a lens relabels positions and
 reindexes directions, leaving the branching structure alone. -/
@@ -456,12 +405,11 @@ theorem IsRealizableWithin.wrap {lens : Lens p q} {k : ℕ}
     (hlens : lens.IsAdmissible C bd posRep idxRep)
     (h : IsRealizableWithin C bd program k) :
     IsRealizableWithin C (bd.withInterface posRep idxRep)
-      (fun input => (program input).mapLens lens) k := by
-  obtain ⟨R, hR⟩ := h
-  rw [implementsWithin_iff_implements_and_bound] at hR
-  refine ⟨R.wrap hlens, ?_⟩
-  rw [implementsWithin_iff_implements_and_bound]
-  exact ⟨hR.1.wrap lens, fun input => FreeM.isTotalRollBound_mapLens lens _ (hR.2 input)⟩
+      (fun input => (program input).mapLens lens) k :=
+  let ⟨R, hR⟩ := h
+  let ⟨himplements, hbound⟩ := (implementsWithin_iff_implements_and_bound ..).mp hR
+  ⟨R.wrap hlens, (implementsWithin_iff_implements_and_bound ..).mpr
+    ⟨himplements.wrap lens, fun input => FreeM.isTotalRollBound_mapLens lens _ (hbound input)⟩⟩
 
 end Wrap
 
@@ -487,42 +435,35 @@ def Realization.call (hquery : C.Hom bd.input bd.pos query)
     DynComputation.call query fun input direction ↦ answer (input, ⟨query input, direction⟩)
   state := S.sum bd.input bd.out
   init_mem := S.inl_mem bd.input bd.out
-  head_mem := by
-    refine (S.elim_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos))
-      (S.inl_mem bd.out bd.pos)).congr ?_
-    intro state
-    cases state <;> simp [head_eq_sumMap_view]
+  head_mem :=
+    (S.elim_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos)) (S.inl_mem bd.out bd.pos)).congr fun
+      | .inl input => (head_eq_inr_of_view _ (view_call_inl _ _ input)).symm
+      | .inr value => (head_eq_inl_of_view _ (view_call_inr _ _ value)).symm
   update_mem := by
     -- Before the call: check the tag against the call, then return the answer map's value.
     have hguard : C.Hom (P.prod bd.input bd.idx) (P.prod (O.option bd.idx) bd.input)
         fun x ↦ ((Lens.id p).pullHeadIdx β (Sum.inr (query x.1), x.2), x.1) :=
-      (P.pair_mem (C.comp_mem (P.pairRight_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos)))
-        htag.onPull) (P.fst_mem bd.input bd.idx)).congr fun _ ↦ rfl
+      P.pair_mem (C.comp_mem (P.pairRight_mem (C.comp_mem hquery (S.inr_mem bd.out bd.pos)))
+        htag.onPull) (P.fst_mem bd.input bd.idx)
     have hreturn : C.Hom (P.prod bd.idx bd.input) (S.sum bd.input bd.out)
         fun y ↦ Sum.inr (answer (y.2, y.1)) :=
-      (C.comp_mem (P.swap_mem bd.idx bd.input)
-        (C.comp_mem hanswer (S.inr_mem bd.input bd.out))).congr fun _ ↦ rfl
+      (C.comp_mem (P.swap_mem bd.idx bd.input) (C.comp_mem hanswer (S.inr_mem bd.input bd.out)) :)
     have hbefore : C.Hom (P.prod bd.input bd.idx) (O.option (S.sum bd.input bd.out))
         fun x ↦ ((Lens.id p).pullHeadIdx β (Sum.inr (query x.1), x.2)).map
           fun index ↦ Sum.inr (answer (x.1, index)) :=
-      (C.comp_mem hguard (StepClass.HasOption.omapCtx_mem hreturn)).congr fun _ ↦ rfl
+      C.comp_mem hguard (O.omapCtx_mem hreturn)
     -- After the call: the machine has returned and takes no step.
     refine (StepClass.IsDistributive.elimCtx_mem hbefore
       (O.none_mem (P.prod bd.out bd.idx) (S.sum bd.input bd.out))).congr ?_
-    rintro ⟨state, position, direction⟩
-    cases state with
-    | inl input =>
-        by_cases h : position = query input
-        · subst h
-          rw [update?_of_view_query _ (view_call_inl _ _ input) direction]
-          exact congrArg (Option.map _)
-            ((Lens.id p).pullHeadIdx_inr_toFunA β (query input) direction)
-        · refine (congrArg (Option.map _)
-            ((Lens.id p).pullHeadIdx_inr_of_ne β (query input) h)).trans ?_
-          exact (update?_of_view_query_of_ne _ (view_call_inl _ _ input)
-            (index := ⟨position, direction⟩) h).symm
-    | inr value =>
-        exact (update?_of_view_return _ (view_call_inr _ _ value) _).symm
+    rintro ⟨input | value, position, direction⟩
+    · by_cases h : position = query input
+      · subst h
+        rw [update?_of_view_query _ (view_call_inl _ _ input) direction]
+        exact congrArg (Option.map _) ((Lens.id p).pullHeadIdx_inr_toFunA β (query input) direction)
+      · rw [update?_of_view_query_of_ne _ (view_call_inl _ _ input)
+          (index := ⟨position, direction⟩) h]
+        exact congrArg (Option.map _) ((Lens.id p).pullHeadIdx_inr_of_ne β (query input) h)
+    · exact (update?_of_view_return _ (view_call_inr _ _ value) _).symm
 
 /-- A single call whose query and answer map are admissible is realizable, by
 `Realization.call`, when the identity lens is admissible. -/
@@ -559,16 +500,16 @@ def Realization.mapRefines (R : Realization C bd) (Ref : C.Refines D) :
 an admissible machine for a small class is one for every larger class,
 `Realization.mapRefines`. -/
 theorem IsRealizableBy.mono (Ref : C.Refines D) (h : IsRealizableBy C bd program) :
-    IsRealizableBy D (bd.mapRefines Ref) program := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.mapRefines Ref, hR⟩
+    IsRealizableBy D (bd.mapRefines Ref) program :=
+  let ⟨R, hR⟩ := h
+  ⟨R.mapRefines Ref, hR⟩
 
 /-- Bounded realizability transports along a refinement of step classes. -/
 theorem IsRealizableWithin.mono' {k : ℕ} (Ref : C.Refines D)
     (h : IsRealizableWithin C bd program k) :
-    IsRealizableWithin D (bd.mapRefines Ref) program k := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.mapRefines Ref, hR⟩
+    IsRealizableWithin D (bd.mapRefines Ref) program k :=
+  let ⟨R, hR⟩ := h
+  ⟨R.mapRefines Ref, hR⟩
 
 end DynSystem.DynComputation
 
