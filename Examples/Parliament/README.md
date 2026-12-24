@@ -66,6 +66,7 @@ lake exe polyfun-parliament example-config > assembly.json
 lake exe polyfun-parliament new --config assembly.json --dir meeting-data
 lake exe polyfun-parliament resume meeting-data
 lake exe polyfun-parliament replay meeting-data/journal.json --out reconstructed
+lake exe polyfun-parliament minutes meeting-data/journal.json --meeting 0
 ```
 
 Enter `help` for the verbs of the shorthand, `judge` to answer an outstanding request,
