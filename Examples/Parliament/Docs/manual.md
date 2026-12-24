@@ -86,6 +86,8 @@ count 4 1
 | No member objects to unanimous consent | `agreed` |
 | A member moves to refer, postpone or lay on the table | `refer chen grounds`, `postpone fay 2026-03-12`, `table dee` |
 | A committee reports a question back | `report grounds 4` |
+| The chair takes up a postponed question that is due | `resume 15` |
+| A member moves to take a question from the table | `take dee 4` |
 | A member raises a point of order, and the chair rules | `point dee none REASON`, `rule no REASON`, `proceed` |
 | A member moves to recess or to adjourn | `recess bo 2026-01-08T20:00`, `adjourn fay` |
 | The chair declares the meeting adjourned | `adjourned` |
@@ -256,6 +258,36 @@ add chen at the library
 second dee
 agreed
 ```
+
+A question that was postponed to this meeting comes before new business. The program
+rejects a new main motion until the chair takes the question up with `resume`, and `?`
+lists that line.
+
+## When the membership changes
+
+The roster is part of the record. `journal.json` has it under `config.members`. To admit a
+member between meetings, add the member there with a number that is not in use, and open
+the record again:
+
+```json
+{"id": 6, "name": "Gus Hale", "votes": true, "countsForQuorum": true}
+```
+
+`resume` replays the whole record under the new roster before it asks for a line, and it
+refuses a record that does not replay. So a member who has acted cannot be removed and
+cannot lose the vote. Keep a copy of the file before you edit it. When the membership
+changes in one of those ways, start a new record.
+
+## What the program does not model
+
+Record it with a note, in the words that the minutes should carry:
+
+```
+note Dee Abara was elected treasurer by ballot, 4 votes to 1.
+```
+
+The program does not check a note, and a note has no effect on later lines. A motion that
+a note records as rescinded is still adopted as far as the program knows.
 
 ## Limits
 
