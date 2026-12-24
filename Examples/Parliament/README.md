@@ -133,7 +133,7 @@ modeled, that a human ruling is substantively correct, or that physical storage 
 durable. A correction of the minutes is recorded and is not applied to them, and a change
 to approved minutes is outside this model.
 
-Forty-three meeting scenarios also run through the application machine. Regression
+Forty-four meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,
 chunk resumption, EOF, multi-meeting history, and real filesystem recovery.
 

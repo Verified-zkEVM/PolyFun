@@ -35,8 +35,8 @@ An act that breaches a rule of order can be recorded with an override. Every rul
 in the table below can be overridden, and the audit lists each recorded breach. An
 override does not record an act that the model cannot describe. An `Impossible` reason
 always rejects, and so does a result that would break a structural contract of the
-state. The audit names the rule and its citation. It does not yet say what remedy RONR
-gives for the breach.
+state. The audit names the rule and its citation, and says what can still be done about
+the breach ([runtime](runtime.md#terminal-and-wire-input)).
 
 Unsupported interactions return a specific rejection or `Impossible.unsupported`.
 `Command.unsupported name` lets a host represent an unimplemented operation without
@@ -98,7 +98,8 @@ program under the strict reading, under two policies, and with a rule out of for
 proves a property of a procedure from its propositional reading. `Relaxed` adds three
 journals of assemblies that do not apply every rule, and `Voting` four journals of votes
 that the chair announces. `Scenarios` covers
-18 complete meeting journals. `Edges` adds thirteen meeting journals plus PolyFun-fold,
+18 complete meeting journals. `Irregular` adds five journals of meetings that breach a rule.
+`Edges` adds fourteen meeting journals plus PolyFun-fold,
 external-handler, replay-error, and invalid-configuration checks. Every successful
 scenario replays its accepted command journal and compares the entire final state
 and ordered event log.
@@ -127,7 +128,7 @@ bare-event `minutes` filter serves a separate event-summary API; certified draft
 use the contextual policy.
 
 `ParliamentTest.Application` writes and reads back the shorthand for every input of the
-43 meeting scenarios. It enters lines with implied steps, and checks that a refused line
+44 meeting scenarios. It enters lines with implied steps, and checks that a refused line
 enters nothing and that an override is stored only on the step that breaches a rule. It
 takes steps back, and checks that the journal returns to what it was, keeps the steps,
 and sets aside a draft of a revision that was taken back. In every scenario it reads
