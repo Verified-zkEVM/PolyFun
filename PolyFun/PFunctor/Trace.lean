@@ -251,8 +251,14 @@ theorem getAt?_eq_some_iff {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     rcases event with ⟨a, u⟩
     by_cases h : a = target
     · subst a
-      cases n <;> simp [ih, Idx]
-    · simp [h, ih]
+      rw [dite_eq_left rfl, List.filter_cons_of_pos (by simp only [decide_true])]
+      cases n with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq, Idx, Sigma.mk.injEq, heq_eq_eq,
+          true_and]
+      | succ n => exact ih n
+    · rw [dite_eq_right h, List.filter_cons_of_neg (by simpa only [decide_eq_true_eq] using h)]
+      exact ih n
 
 /-- The generator following a prefix is found at the prefix's occurrence count. -/
 theorem getAt?_mul_self_occurrences {P : PFunctor.{uA, uB}} [DecidableEq P.A]
