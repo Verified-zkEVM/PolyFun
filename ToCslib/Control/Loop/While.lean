@@ -52,8 +52,7 @@ theorem forIn_eq_of_trace [Monad m] [LawfulMonad m] [Lean.Order.MonadTail m]
   induction k with
   | zero =>
     intro i hi
-    rw [Nat.add_zero] at hi
-    subst hi
+    obtain rfl : i = n := hi
     rw [hu, hdone, pure_bind]
   | succ k ih =>
     intro i hi

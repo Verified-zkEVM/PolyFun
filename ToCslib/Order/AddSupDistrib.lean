@@ -57,10 +57,8 @@ class AddSupDistrib (ω : Type w) [Add ω] [CompleteLattice ω] : Prop where
 /-- Over a nonempty index type, `a + ⨆ i, f i ≤ ⨆ i, a + f i`. This is
 `AddSupDistrib.add_sSup_le` for the range of `f`. -/
 theorem add_iSup_le_iSup_add {ω : Type w} [Add ω] [CompleteLattice ω] [AddSupDistrib ω]
-    {ι : Sort*} [Nonempty ι] (a : ω) (f : ι → ω) : a + ⨆ i, f i ≤ ⨆ i, a + f i := by
-  rw [← sSup_range]
-  refine (AddSupDistrib.add_sSup_le a (Set.range_nonempty f)).trans ?_
-  exact iSup₂_le fun _ ⟨i, hi⟩ => hi ▸ le_iSup (fun i => a + f i) i
+    {ι : Sort*} [Nonempty ι] (a : ω) (f : ι → ω) : a + ⨆ i, f i ≤ ⨆ i, a + f i :=
+  (AddSupDistrib.add_sSup_le a (Set.range_nonempty f)).trans_eq iSup_range
 
 instance : AddSupDistrib ℕ∞ where
   add_sSup_le _ _ hs := (ENat.add_sSup hs).le
@@ -69,12 +67,8 @@ instance Pi.addSupDistrib {ι : Type*} {ω : ι → Type w} [∀ i, Add (ω i)]
     [∀ i, CompleteLattice (ω i)] [∀ i, AddSupDistrib (ω i)] : AddSupDistrib (∀ i, ω i) where
   add_sSup_le a s hs i := by
     have : Nonempty s := hs.to_subtype
-    rw [Pi.add_apply, sSup_apply, iSup_apply]
-    refine (add_iSup_le_iSup_add (a i) fun f : s => (f : ∀ i, ω i) i).trans ?_
-    refine iSup_le fun f => ?_
-    refine le_trans ?_ (le_iSup _ (f : ∀ i, ω i))
-    rw [iSup_apply]
-    exact le_iSup (fun _ : (f : ∀ i, ω i) ∈ s => (a + f) i) f.property
+    simpa only [Pi.add_apply, sSup_apply, iSup_apply, iSup_subtype'] using
+      add_iSup_le_iSup_add (a i) fun f : s => (f : ∀ i, ω i) i
 
 @[simp]
 theorem iSup_zero_eq_zero {ω : Type w} [AddZeroClass ω] [CompleteLattice ω]

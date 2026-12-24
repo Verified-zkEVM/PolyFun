@@ -93,11 +93,10 @@ instance Kernel.const.instIsSubprobabilityKernel (μ : Measure β) [IsSubprobabi
     IsSubprobabilityKernel (Kernel.const α μ) :=
   ⟨fun _ => by simpa using MeasureTheory.measure_univ_le μ⟩
 
-instance Kernel.restrict.instIsSubprobabilityKernel (κ : Kernel α β)
-    [IsSubprobabilityKernel κ] {s : Set β} (hs : MeasurableSet s) :
-    IsSubprobabilityKernel (κ.restrict hs) := ⟨fun a => by
+instance Kernel.restrict.instIsSubprobabilityKernel (κ : Kernel α β) [IsSubprobabilityKernel κ]
+    {s : Set β} (hs : MeasurableSet s) : IsSubprobabilityKernel (κ.restrict hs) := ⟨fun a => by
   rw [Kernel.restrict_apply' κ hs a MeasurableSet.univ]
-  exact (measure_mono (Set.subset_univ _)).trans (κ.measure_univ_le a)⟩
+  exact κ.measure_le_one a _⟩
 
 instance Kernel.map.instIsSubprobabilityKernel (κ : Kernel α β)
     [IsSubprobabilityKernel κ] (f : β → γ) :
@@ -112,30 +111,21 @@ instance Kernel.comap.instIsSubprobabilityKernel (κ : Kernel α β)
     IsSubprobabilityKernel (κ.comap f hf) :=
   ⟨fun a => by simpa using κ.measure_univ_le (f a)⟩
 
-instance Kernel.comp.instIsSubprobabilityKernel (η : Kernel β γ)
-    [IsSubprobabilityKernel η] (κ : Kernel α β) [IsSubprobabilityKernel κ] :
-    IsSubprobabilityKernel (η ∘ₖ κ) := ⟨fun a => by
+instance Kernel.comp.instIsSubprobabilityKernel (η : Kernel β γ) [IsSubprobabilityKernel η]
+    (κ : Kernel α β) [IsSubprobabilityKernel κ] : IsSubprobabilityKernel (η ∘ₖ κ) := ⟨fun a => by
   rw [Kernel.comp_apply]
-  let := MeasureTheory.isSubprobabilityMeasure_bind (μ := κ a) η.aemeasurable
-  exact MeasureTheory.measure_univ_le ((κ a).bind η)⟩
+  exact (isSubprobabilityMeasure_bind η.aemeasurable).measure_univ_le'⟩
 
-instance Kernel.prod.instIsSubprobabilityKernel (κ : Kernel α β)
-    [IsSubprobabilityKernel κ] (η : Kernel α γ) [IsSubprobabilityKernel η] :
-    IsSubprobabilityKernel (κ ×ₖ η) := ⟨fun a => by
-  rw [← Set.univ_prod_univ, Kernel.prod_apply_prod]
-  calc
-    κ a Set.univ * η a Set.univ ≤ 1 * 1 :=
-      mul_le_mul' (κ.measure_univ_le a) (η.measure_univ_le a)
-    _ = 1 := one_mul 1⟩
+instance Kernel.prod.instIsSubprobabilityKernel (κ : Kernel α β) [IsSubprobabilityKernel κ]
+    (η : Kernel α γ) [IsSubprobabilityKernel η] : IsSubprobabilityKernel (κ ×ₖ η) := ⟨fun a => by
+  rw [Kernel.prod_apply]
+  exact MeasureTheory.measure_univ_le _⟩
 
-instance Kernel.pow.instIsSubprobabilityKernel (κ : Kernel α α)
-    [IsSubprobabilityKernel κ] (n : ℕ) : IsSubprobabilityKernel (κ ^ n) := by
+instance Kernel.pow.instIsSubprobabilityKernel (κ : Kernel α α) [IsSubprobabilityKernel κ] (n : ℕ) :
+    IsSubprobabilityKernel (κ ^ n) := by
   induction n with
-  | zero =>
-      change IsSubprobabilityKernel (Kernel.id : Kernel α α)
-      infer_instance
+  | zero => exact inferInstanceAs (IsSubprobabilityKernel Kernel.id)
   | succ n ih =>
-      let _ : IsSubprobabilityKernel (κ ^ n) := ih
       rw [Kernel.pow_add κ n 1, pow_one]
       infer_instance
 

@@ -49,22 +49,17 @@ namespace PMF
 /-- The measure of a probability mass function is uniform on a finite set exactly when it gives each
 point of the set mass `1 / #s` and every other point mass zero. -/
 theorem toMeasure_eq_uniformOn_iff [DecidableEq α] (p : PMF α) (s : Finset α) :
-    p.toMeasure = uniformOn (s : Set α) ↔
-      ∀ a, p a = if a ∈ s then (s.card : ℝ≥0∞)⁻¹ else 0 := by
+    p.toMeasure = uniformOn (s : Set α) ↔ ∀ a, p a = if a ∈ s then (s.card : ℝ≥0∞)⁻¹ else 0 := by
   refine ⟨fun h a ↦ ?_, fun h ↦ ?_⟩
   · rw [← p.toMeasure_apply_singleton a (measurableSet_singleton a), h,
       uniformOn_finset_apply_singleton]
   · classical
     ext t ht
-    have hst : (s : Set α) ∩ t = ↑(s.filter (· ∈ t)) := by ext; simp
-    have hp : t.indicator p = (↑(s.filter (· ∈ t)) : Set α).indicator
-        fun _ ↦ (s.card : ℝ≥0∞)⁻¹ := by
-      ext x
-      by_cases hxt : x ∈ t <;> simp [hxt, h x, Set.indicator_apply]
-    rw [p.toMeasure_apply ht, hp, ← tsum_subtype,
-      Finset.tsum_subtype' _ fun _ ↦ (s.card : ℝ≥0∞)⁻¹, Finset.sum_const,
-      nsmul_eq_mul, ← uniformOn_inter_self s.finite_toSet, hst, uniformOn_apply_finset,
-      Finset.inter_filter, Finset.inter_self, div_eq_mul_inv]
+    have hp : ∑' x, t.indicator p x = ∑ x ∈ s with x ∈ t, (s.card : ℝ≥0∞)⁻¹ := by
+      rw [tsum_eq_sum (s := s) fun a ha ↦ by simp [h, ha], Finset.sum_filter]
+      exact Finset.sum_congr rfl fun x hx ↦ by simp [indicator_apply, h, hx]
+    rw [p.toMeasure_apply ht, hp, Finset.sum_const, nsmul_eq_mul, ← div_eq_mul_inv]
+    exact (uniformOn_finset_apply_setOf s (· ∈ t)).symm
 
 /-- A probability mass function on a finite type is the uniform measure on the whole space exactly
 when it gives every point mass `1 / |α|`. -/

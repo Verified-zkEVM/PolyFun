@@ -84,8 +84,8 @@ theorem measurable_dropNone :
   Measure.measurable_bind' measurable_dropNoneKernel
 
 @[simp]
-theorem dropNone_zero : dropNone (0 : Measure (Option α)) = 0 := by
-  simp [dropNone, Measure.bind_zero_left]
+theorem dropNone_zero : dropNone (0 : Measure (Option α)) = 0 :=
+  Measure.bind_zero_left _
 
 @[simp]
 theorem dropNone_dirac_none :
@@ -105,9 +105,7 @@ theorem dropNone_apply (μ : Measure (Option α)) {s : Set α} (hs : MeasurableS
     (lintegral_indicator_one (Option.measurableSet_some_image.mpr hs))
   cases value with
   | none => simp [Set.indicator]
-  | some x =>
-      rw [Measure.dirac_apply' x hs]
-      by_cases hx : x ∈ s <;> simp [Set.indicator, hx]
+  | some x => simp [hs, Set.indicator_image (Option.some_injective α)]
 
 /-- Discarding `none` is Mathlib's measure pullback along the measurable embedding `some`. -/
 theorem dropNone_eq_comap_some (μ : Measure (Option α)) :
@@ -124,10 +122,9 @@ theorem dropNone_map_some (μ : Measure α) : (μ.map some).dropNone = μ := by
 theorem dropNone_map {β : Type*} [MeasurableSpace β]
     (μ : Measure (Option α)) (f : α → β) (hf : Measurable f) :
     (μ.map (Option.map f)).dropNone = μ.dropNone.map f := by
-  have hOption : Measurable (Option.map f) := by fun_prop
   ext s hs
   rw [dropNone_apply _ hs,
-    Measure.map_apply hOption (Option.measurableSet_some_image.mpr hs),
+    Measure.map_apply (Option.measurable_map hf) (Option.measurableSet_some_image.mpr hs),
     Measure.map_apply hf hs, dropNone_apply _ (hf hs)]
   congr 1
   ext value
@@ -151,11 +148,8 @@ theorem dropNone_bind {β : Type*} [MeasurableSpace β]
   filter_upwards with value
   cases value with
   | none =>
-      simp only [Option.elim_none]
-      rw [Measure.dirac_bind measurable_dropNoneKernel, Measure.bind_zero_left]
-  | some x =>
-      simp only [Option.elim_some]
-      rw [Measure.dirac_bind hDropF]
+      rw [Option.elim_none, Measure.dirac_bind measurable_dropNoneKernel, Measure.bind_zero_left]
+  | some x => rw [Option.elim_some, Measure.dirac_bind hDropF]
 
 /-- The success mass at `x` is the original mass at `some x`.
 
@@ -163,22 +157,13 @@ This is the computation rule that carries a pointwise mass statement across `dro
 theorem dropNone_apply_singleton [MeasurableSingletonClass α]
     (μ : Measure (Option α)) (x : α) :
     dropNone μ {x} = μ {some x} := by
-  rw [dropNone, Measure.bind_apply (measurableSet_singleton x)
-    measurable_dropNoneKernel.aemeasurable]
-  refine Eq.trans (lintegral_congr (g := Set.indicator {some x} 1) ?_) ?_
-  · rintro (_ | y)
-    · simp
-    · by_cases hy : y = x <;> simp [hy]
-  · exact lintegral_indicator_one (measurableSet_singleton (some x))
+  rw [dropNone_apply μ (measurableSet_singleton x), Set.image_singleton]
 
 /-- Discarding `none` cannot increase the total mass. -/
 theorem dropNone_apply_univ_le (μ : Measure (Option α)) :
     dropNone μ Set.univ ≤ μ Set.univ := by
-  rw [dropNone, Measure.bind_apply MeasurableSet.univ measurable_dropNoneKernel.aemeasurable,
-    ← lintegral_one]
-  apply lintegral_mono
-  intro value
-  cases value <;> simp
+  rw [dropNone_apply μ MeasurableSet.univ]
+  exact measure_mono (Set.subset_univ _)
 
 /-- Discarding the absent outcomes of a subprobability measure preserves its mass bound. -/
 instance dropNone.instIsSubprobabilityMeasure (μ : Measure (Option α))
@@ -190,32 +175,25 @@ theorem lintegral_dropNone (μ : Measure (Option α)) {g : α → ENNReal} (hg :
     ∫⁻ x, g x ∂dropNone μ = ∫⁻ o, o.elim 0 g ∂μ := by
   rw [dropNone, Measure.lintegral_bind measurable_dropNoneKernel.aemeasurable hg.aemeasurable]
   refine lintegral_congr fun o => ?_
-  cases o with
-  | none => simp
-  | some x => simp [lintegral_dirac' x hg]
+  cases o <;> simp [lintegral_dirac' _ hg]
 
 /-- The total mass left after discarding `none` is the mass of the present outcomes. -/
 theorem dropNone_apply_univ (μ : Measure (Option α)) :
     dropNone μ Set.univ = μ {value | value.isSome} := by
-  rw [← lintegral_one, lintegral_dropNone μ measurable_const,
-    ← lintegral_indicator_one Option.measurableSet_isSome]
-  apply lintegral_congr
-  intro value
-  cases value <;> simp [Set.indicator]
+  rw [dropNone_apply μ MeasurableSet.univ]
+  congr 1
+  ext value
+  cases value <;> simp
 
 /-- A measure on optional values is determined by its present outcomes and the mass of `none`. -/
 theorem ext_dropNone {μ ν : Measure (Option α)} (hsome : μ.dropNone = ν.dropNone)
     (hnone : μ {none} = ν {none}) : μ = ν := by
   ext s hs
-  have hsplit : s = some '' (some ⁻¹' s) ∪ (s ∩ {none}) := by
+  have hsplit : s \ {none} = some '' (some ⁻¹' s) := by
     ext (_ | x) <;> simp
-  have hdisjoint : Disjoint (some '' (some ⁻¹' s)) (s ∩ {none}) := by
-    rw [Set.disjoint_left]
-    rintro _ ⟨x, -, rfl⟩ ⟨-, h⟩
-    simp at h
   have hpresent : MeasurableSet (some ⁻¹' s) := Option.measurableSet_option_iff.1 hs
-  have hnoneSet : MeasurableSet (s ∩ {none}) := hs.inter Option.measurableSet_none
-  rw [hsplit, measure_union hdisjoint hnoneSet, measure_union hdisjoint hnoneSet,
+  rw [← measure_inter_add_sdiff s Option.measurableSet_none,
+    ← measure_inter_add_sdiff s Option.measurableSet_none, hsplit,
     ← dropNone_apply μ hpresent, ← dropNone_apply ν hpresent, hsome]
   by_cases h : none ∈ s
   · rw [Set.inter_eq_right.2 (Set.singleton_subset_iff.2 h), hnone]
@@ -236,17 +214,12 @@ noncomputable def withFailure (μ : Measure α) : Measure (Option α) :=
 @[simp]
 theorem withFailure_apply_univ (μ : Measure α) (hμ : μ Set.univ ≤ 1) :
     withFailure μ Set.univ = 1 := by
-  rw [withFailure, add_apply, Measure.map_apply Option.measurable_some MeasurableSet.univ,
-    smul_apply, Measure.dirac_apply' none MeasurableSet.univ]
-  simp only [Set.preimage_univ, Set.indicator_of_mem (Set.mem_univ none), Pi.one_apply,
-    smul_eq_mul, mul_one]
-  simpa [add_comm] using tsub_add_cancel_of_le hμ
+  simp [withFailure, Measure.map_apply Option.measurable_some, add_tsub_cancel_of_le hμ]
 
 /-- The failure completion of a subprobability measure is a probability measure. -/
 theorem withFailure_isProbabilityMeasure (μ : Measure α) (hμ : μ Set.univ ≤ 1) :
-    IsProbabilityMeasure (withFailure μ) := by
-  rw [isProbabilityMeasure_iff]
-  exact withFailure_apply_univ μ hμ
+    IsProbabilityMeasure (withFailure μ) :=
+  ⟨withFailure_apply_univ μ hμ⟩
 
 /-- Completing a subprobability measure with its missing mass is a probability measure. -/
 instance withFailure.instIsProbabilityMeasure (μ : Measure α) [IsSubprobabilityMeasure μ] :
@@ -256,22 +229,12 @@ instance withFailure.instIsProbabilityMeasure (μ : Measure α) [IsSubprobabilit
 /-- The mass of the explicit failure outcome is exactly the missing mass. -/
 theorem withFailure_apply_none (μ : Measure α) :
     withFailure μ {none} = 1 - μ Set.univ := by
-  rw [withFailure, add_apply,
-    Measure.map_apply Option.measurable_some Option.measurableSet_none,
-    smul_apply, Measure.dirac_apply' none Option.measurableSet_none]
-  rw [show some ⁻¹' ({none} : Set (Option α)) = ∅ by ext y; simp]
-  rw [Set.indicator_of_mem (Set.mem_singleton none)]
-  simp only [measure_empty, Pi.one_apply, smul_eq_mul, zero_add, mul_one]
+  simp [withFailure, Measure.map_apply Option.measurable_some, Set.preimage]
 
 /-- Failure completion preserves the mass of every successful singleton. -/
 theorem withFailure_apply_some [MeasurableSingletonClass α] (μ : Measure α) (x : α) :
     withFailure μ {some x} = μ {x} := by
-  rw [withFailure, add_apply,
-    Measure.map_apply Option.measurable_some (measurableSet_singleton (some x)),
-    smul_apply, Measure.dirac_apply' none (measurableSet_singleton (some x))]
-  rw [show some ⁻¹' ({some x} : Set (Option α)) = {x} by ext y; simp]
-  rw [Set.indicator_of_notMem (by simp)]
-  simp only [smul_zero, add_zero]
+  simp [withFailure, Measure.map_apply Option.measurable_some, Set.preimage]
 
 /-- Discarding the failure outcome of a completion recovers the completed measure. -/
 @[simp]
@@ -279,7 +242,7 @@ theorem dropNone_withFailure (μ : Measure α) : μ.withFailure.dropNone = μ :=
   ext s hs
   rw [dropNone_apply _ hs, withFailure, add_apply, smul_apply,
     Option.measurableEmbedding_some.map_apply,
-    Set.preimage_image_eq s (fun _ _ h => Option.some.inj h),
+    Set.preimage_image_eq s (Option.some_injective α),
     Measure.dirac_apply' none (Option.measurableSet_some_image.2 hs)]
   simp
 
@@ -292,8 +255,8 @@ theorem withFailure_dropNone (μ : Measure (Option α)) [IsProbabilityMeasure μ
   have hpresent : {value : Option α | value.isSome} = ({none} : Set (Option α))ᶜ := by
     ext (_ | x) <;> simp
   rw [withFailure_apply_none, dropNone_apply_univ, hpresent,
-    measure_compl Option.measurableSet_none (measure_ne_top _ _), measure_univ,
-    ENNReal.sub_sub_cancel ENNReal.one_ne_top (prob_le_one)]
+    prob_compl_eq_one_sub Option.measurableSet_none,
+    ENNReal.sub_sub_cancel ENNReal.one_ne_top prob_le_one]
 
 /-- Finite selector fibers of optional outputs have total mass at most the mass of present
 outputs. Only the fibers need be measurable; the selector's target needs no measurable space. -/
@@ -301,7 +264,6 @@ lemma sum_apply_option_map_eq_some_le_isSome {γ : Type*} [Fintype γ]
     (μ : Measure (Option α)) (select : α → Option γ)
     (hselect : ∀ k, MeasurableSet {r : Option α | r.map select = some (some k)}) :
     ∑ k : γ, μ {r | r.map select = some (some k)} ≤ μ {r | r.isSome} := by
-  classical
   have hdisjoint : Pairwise fun i j : γ ↦ Disjoint
       {r : Option α | r.map select = some (some i)}
       {r : Option α | r.map select = some (some j)} := by
@@ -309,9 +271,7 @@ lemma sum_apply_option_map_eq_some_le_isSome {γ : Type*} [Fintype γ]
     refine Set.disjoint_left.mpr fun r hi hj ↦ hij ?_
     simpa only [Option.some.injEq] using hi.symm.trans hj
   rw [← tsum_fintype (L := .unconditional _), ← measure_iUnion hdisjoint hselect]
-  apply measure_mono
-  intro r hr
-  obtain ⟨k, hk⟩ := Set.mem_iUnion.mp hr
+  refine measure_mono (Set.iUnion_subset fun k r hk ↦ ?_)
   cases r <;> simp_all
 
 end MeasureTheory.Measure

@@ -86,22 +86,18 @@ theorem eq_of_same_fibers {n k : Nat} (p q : Code n k)
     obtain ⟨s, hs⟩ := p.surjective_signal i
     cases q with
     | join q j =>
-      have pq := ih q (fun s t => by simpa [signal] using hf s.succ t.succ)
-      subst q
-      have he := (hf 0 s.succ).1 (by simp [signal, hs])
-      have hji : j = i := by simpa [signal, hs] using he
+      obtain rfl := ih q fun s t => by simpa [signal] using hf s.succ t.succ
+      have hji : j = i := by simpa [signal, hs] using (hf 0 s.succ).1 (by simp [signal, hs])
       rw [hji]
     | fresh q =>
       have he := (hf 0 s.succ).1 (by simp [signal, hs])
-      simp [signal] at he
-      exact (Fin.succ_ne_zero _ he.symm).elim
+      simp [signal, (Fin.succ_ne_zero _).symm] at he
   | fresh p ih =>
     cases q with
     | join q j =>
       obtain ⟨s, hs⟩ := q.surjective_signal j
       have he := (hf 0 s.succ).2 (by simp [signal, hs])
-      simp [signal] at he
-      exact (Fin.succ_ne_zero _ he.symm).elim
+      simp [signal, (Fin.succ_ne_zero _).symm] at he
     | fresh q =>
       exact congrArg fresh (ih q (fun s t => by simpa [signal] using hf s.succ t.succ))
 
@@ -135,16 +131,10 @@ theorem nodup_all (n k : Nat) : (all n k).Nodup := by
       rw [all, List.nodup_append, List.nodup_flatMap]
       refine ⟨⟨fun p _ => List.Nodup.map (fun i j hij => (join.inj hij).2) (List.nodup_finRange _),
         (ih _).imp (fun {p q} hpq => ?_)⟩, List.Nodup.map (fun _ _ => fresh.inj) (ih _), ?_⟩
-      · apply List.disjoint_left.mpr
-        rintro _ hm hn
-        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hm
-        obtain ⟨j, _, eq⟩ := List.mem_map.mp hn
-        exact hpq (join.inj eq).1.symm
-      · intro x hx y hy
-        obtain ⟨p, _, hx⟩ := List.mem_flatMap.mp hx
-        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx
+      · simp [List.disjoint_left, hpq.symm]
+      · rintro _ hx _ hy rfl
         obtain ⟨q, _, rfl⟩ := List.mem_map.mp hy
-        exact fun h => by cases h
+        simp at hx
 
 /-- An arbitrary assignment of labels factors through one of the canonical partitions by
 an injection of occupied blocks into the original label type. -/
@@ -181,8 +171,8 @@ theorem length_all (n k : Nat) : (all n k).length = Nat.stirlingSecond n k := by
 
 /-- Membership in a code's part is equality of the two signal values. -/
 theorem mem_part_iff {n k : Nat} (p : Code n k) (i j : Fin n) :
-    i ∈ p.toFinpartition.part j ↔ p.signal i = p.signal j := by
-  exact (@Finpartition.mem_part_ofSetoid_iff_rel _ _ j _ (Setoid.ker p.signal)
+    i ∈ p.toFinpartition.part j ↔ p.signal i = p.signal j :=
+  (@Finpartition.mem_part_ofSetoid_iff_rel _ _ j _ (Setoid.ker p.signal)
     (fun a b => decEq (p.signal a) (p.signal b)) i).trans eq_comm
 
 /-- Distinct canonical codes at a fixed block count give distinct finpartitions. -/
@@ -195,29 +185,23 @@ theorem toFinpartition_injective {n k : Nat} :
 
 /-- The number of parts equals the block count carried by a code. -/
 theorem card_parts {n k : Nat} (p : Code n k) : p.toFinpartition.parts.card = k := by
-  classical
-  let rep (i : Fin k) := (p.surjective_signal i).choose
-  have hrep (i) : p.signal (rep i) = i := (p.surjective_signal i).choose_spec
-  let block (i : Fin k) : p.toFinpartition.parts :=
-    ⟨p.toFinpartition.part (rep i), p.toFinpartition.part_mem.mpr (Finset.mem_univ _)⟩
+  choose rep hrep using p.surjective_signal
   have eqpart (i j : Fin n) :
       p.toFinpartition.part i = p.toFinpartition.part j ↔ p.signal i = p.signal j :=
     (p.toFinpartition.mem_part_iff_part_eq_part (Finset.mem_univ _) (Finset.mem_univ _)).symm.trans
       (p.mem_part_iff _ _)
-  have inj : Function.Injective block := by
-    intro i j h
-    simpa [hrep] using (eqpart (rep i) (rep j)).1 (congrArg Subtype.val h)
-  have surj : Function.Surjective block := by
-    rintro ⟨s, hs⟩
-    obtain ⟨x, _, hx⟩ := p.toFinpartition.part_surjOn hs
-    refine ⟨p.signal x, Subtype.ext ?_⟩
-    exact ((eqpart _ _).2 (hrep _)).trans hx
-  simpa using (Fintype.card_congr (Equiv.ofBijective block ⟨inj, surj⟩)).symm
+  have card_eq := Finset.card_nbij (s := Finset.univ) (t := p.toFinpartition.parts)
+    (fun i => p.toFinpartition.part (rep i))
+    (fun _ _ => p.toFinpartition.part_mem.mpr (Finset.mem_univ _))
+    (fun i _ j _ h => by simpa [hrep] using (eqpart (rep i) (rep j)).1 h)
+    (fun s hs => by
+      obtain ⟨x, _, rfl⟩ := p.toFinpartition.part_surjOn hs
+      exact ⟨p.signal x, Finset.mem_coe.mpr (Finset.mem_univ _), (eqpart _ _).2 (hrep _)⟩)
+  simpa using card_eq.symm
 
 /-- Every finpartition has a code with as many labels as occupied parts. -/
 theorem exists_toFinpartition {n : Nat} (P : Finpartition (Finset.univ : Finset (Fin n))) :
     ∃ p : Code n P.parts.card, p.toFinpartition = P := by
-  classical
   let names := Fintype.equivFin P.parts
   let block (i : Fin n) : P.parts := ⟨P.part i, P.part_mem.mpr (Finset.mem_univ _)⟩
   obtain ⟨k, p, e, he⟩ := factors (fun i => names (block i))
@@ -230,17 +214,11 @@ theorem exists_toFinpartition {n : Nat} (P : Finpartition (Finset.univ : Finset 
       _ ↔ block j = block i := names.injective.eq_iff
       _ ↔ P.part j = P.part i := Subtype.ext_iff
   have eq : p.toFinpartition = P := by
+    have image_part (Q : Finpartition (Finset.univ : Finset (Fin n))) :
+        Q.part '' (Finset.univ : Finset (Fin n)) = Q.parts :=
+      Q.part_surjOn.image_eq_of_mapsTo fun _ hi => Q.part_mem.mpr hi
     apply Finpartition.ext
-    ext s
-    constructor
-    · intro hs
-      obtain ⟨i, _, rfl⟩ := p.toFinpartition.part_surjOn hs
-      rw [part_eq]
-      exact P.part_mem.mpr (Finset.mem_univ _)
-    · intro hs
-      obtain ⟨i, _, rfl⟩ := P.part_surjOn hs
-      rw [← part_eq]
-      exact p.toFinpartition.part_mem.mpr (Finset.mem_univ _)
+    rw [← Finset.coe_inj, ← image_part, ← image_part, funext part_eq]
   have hk : k = P.parts.card := p.card_parts.symm.trans (congrArg (fun Q => Q.parts.card) eq)
   subst k
   exact ⟨p, eq⟩
@@ -274,10 +252,7 @@ theorem length_allWithCard (n k : Nat) : (allWithCard n k).length = Nat.stirling
 theorem card_subtype_card_parts (n k : Nat) :
     Fintype.card {P : Finpartition (Finset.univ : Finset (Fin n)) // P.parts.card = k} =
       Nat.stirlingSecond n k := by
-  calc
-    _ = (allWithCard n k).toFinset.card :=
-      Fintype.card_of_finset' (p := { P | P.parts.card = k }) _ (fun P => by
-        simpa using (mem_allWithCard_iff (k := k) P))
-    _ = _ := (List.toFinset_card_of_nodup (nodup_allWithCard n k)).trans (length_allWithCard n k)
+  rw [Fintype.card_of_subtype (allWithCard n k).toFinset (by simp [mem_allWithCard_iff]),
+    List.toFinset_card_of_nodup (nodup_allWithCard n k), length_allWithCard]
 
 end Finpartition

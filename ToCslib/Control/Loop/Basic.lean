@@ -63,8 +63,8 @@ theorem size_mk_one (a b : Nat) (h : 0 < 1) :
 /-- Membership in a range with unit step. -/
 @[simp]
 theorem mem_mk_one_iff {a b i : Nat} (h : 0 < 1) :
-    i ∈ ({ start := a, stop := b, step := 1, step_pos := h } : Range) ↔ a ≤ i ∧ i < b := by
-  refine ⟨fun hi => ⟨hi.lower, hi.upper⟩, fun ⟨h₁, h₂⟩ => ⟨h₁, h₂, Nat.mod_one _⟩⟩
+    i ∈ ({ start := a, stop := b, step := 1, step_pos := h } : Range) ↔ a ≤ i ∧ i < b :=
+  ⟨fun hi => ⟨hi.lower, hi.upper⟩, fun ⟨h₁, h₂⟩ => ⟨h₁, h₂, Nat.mod_one _⟩⟩
 
 theorem mem_of_mem_range'_sub {a b i : Nat} (h : i ∈ List.range' a (b - a)) : i ∈ [a:b] := by
   rw [List.mem_range'_1] at h
@@ -111,11 +111,8 @@ theorem forIn_eq_pure_foldl [Monad m] [LawfulMonad m] {xs : List α} {init : β}
     {f : α → β → m (ForInStep β)} (g : β → α → β)
     (h : ∀ a ∈ xs, ∀ b, f a b = pure (.yield (g b a))) :
     forIn xs init f = pure (xs.foldl g init) := by
-  induction xs generalizing init with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [forIn_cons, h x mem_cons_self, pure_bind, foldl_cons]
-    exact ih fun a ha => h a (mem_cons_of_mem x ha)
+  rw [← forIn'_eq_forIn xs init (fun a _ b => f a b) f fun _ _ _ => rfl,
+    forIn'_eq_forIn xs init _ _ h, forIn_pure_yield_eq_foldl]
 
 /-- `forIn_eq_pure_foldl` read through `Id.run`. -/
 theorem idRun_forIn_eq_foldl {xs : List α} {init : β} {f : α → β → Id (ForInStep β)}
@@ -129,8 +126,7 @@ theorem forIn'_eq_pure_foldl [Monad m] [LawfulMonad m] {xs : List α} {init : β
     {f : (a : α) → a ∈ xs → β → m (ForInStep β)} (g : β → α → β)
     (h : ∀ a (ha : a ∈ xs) b, f a ha b = pure (.yield (g b a))) :
     forIn' xs init f = pure (xs.foldl g init) := by
-  rw [forIn'_eq_forIn xs init f (fun a b => pure (.yield (g b a))) h]
-  exact forIn_eq_pure_foldl g fun _ _ _ => rfl
+  rw [forIn'_eq_forIn xs init f _ h, forIn_pure_yield_eq_foldl]
 
 /-- `forIn'_eq_pure_foldl` read through `Id.run`. -/
 theorem idRun_forIn'_eq_foldl {xs : List α} {init : β}
@@ -145,8 +141,7 @@ theorem idRun_forIn'_eq_foldl {xs : List α} {init : β}
 theorem forIn_congr [Monad m] {xs : List α} {init : β} {f g : α → β → m (ForInStep β)}
     (h : ∀ a ∈ xs, ∀ b, f a b = g a b) : forIn xs init f = forIn xs init g := by
   rw [← forIn'_eq_forIn xs init (fun a _ b => f a b) f fun _ _ _ => rfl,
-    ← forIn'_eq_forIn xs init (fun a _ b => g a b) g fun _ _ _ => rfl]
-  exact forIn'_congr rfl rfl fun a ha b => h a ha b
+    forIn'_eq_forIn xs init _ g h]
 
 /-! ## Concatenation -/
 
@@ -165,11 +160,7 @@ theorem forIn_append [Monad m] [LawfulMonad m] (xs ys : List α) (init : β)
   refine bind_congr fun r => ?_
   cases r with
   | yield b => exact (forIn_eq_foldlM f b).symm
-  | done b =>
-    dsimp only
-    induction ys with
-    | nil => simp
-    | cons y ys ih => simpa using ih
+  | done b => induction ys <;> simp_all
 
 /-- When the body only yields on `xs`, a loop over `xs ++ ys` is the loop over `ys` started from
 the state the loop over `xs` returns. -/
@@ -211,22 +202,16 @@ depend on the second component of the state, is the fold of the first components
 @[loop_norm]
 theorem fst_foldl {γ : Type w} {δ : Type v} (F : γ × δ → α → γ × δ) (xs : List α) (p : γ × δ)
     (h : ∀ q a, (F q a).1 = (F (q.1, p.2) a).1) :
-    (xs.foldl F p).1 = xs.foldl (fun c a => (F (c, p.2) a).1) p.1 := by
-  suffices ∀ q : γ × δ, (xs.foldl F q).1 = xs.foldl (fun c a => (F (c, p.2) a).1) q.1 from this p
-  induction xs with
-  | nil => intro q; rfl
-  | cons x xs ih => intro q; rw [foldl_cons, ih, foldl_cons, h]
+    (xs.foldl F p).1 = xs.foldl (fun c a => (F (c, p.2) a).1) p.1 :=
+  (foldl_hom Prod.fst fun q a => (h q a).symm).symm
 
 /-- The second component of a left fold over pairs, when the second component of each step does
 not depend on the first component of the state, is the fold of the second components. -/
 @[loop_norm]
 theorem snd_foldl {γ : Type w} {δ : Type v} (F : γ × δ → α → γ × δ) (xs : List α) (p : γ × δ)
     (h : ∀ q a, (F q a).2 = (F (p.1, q.2) a).2) :
-    (xs.foldl F p).2 = xs.foldl (fun c a => (F (p.1, c) a).2) p.2 := by
-  suffices ∀ q : γ × δ, (xs.foldl F q).2 = xs.foldl (fun c a => (F (p.1, c) a).2) q.2 from this p
-  induction xs with
-  | nil => intro q; rfl
-  | cons x xs ih => intro q; rw [foldl_cons, ih, foldl_cons, h]
+    (xs.foldl F p).2 = xs.foldl (fun c a => (F (p.1, c) a).2) p.2 :=
+  (foldl_hom Prod.snd fun q a => (h q a).symm).symm
 
 /-- The element at position `pref.length` of `List.range' s n step` is `s + step * pref.length`,
 as the verification conditions of a loop over a range need. -/

@@ -69,38 +69,32 @@ theorem measurableSet_except_iff [MeasurableSpace ε] [MeasurableSpace α]
 theorem measurableSet_error_image [MeasurableSpace ε] [MeasurableSpace α]
     {s : Set ε} :
     MeasurableSet (Except.error '' s : Set (Except ε α)) ↔ MeasurableSet s := by
-  rw [measurableSet_except_iff,
-    Set.preimage_image_eq s (fun _ _ h => Except.error.inj h)]
   have hok : Except.ok ⁻¹' (Except.error '' s : Set (Except ε α)) = ∅ := by
-    ext value
+    ext
     simp
-  rw [hok]
-  simp
+  simp [measurableSet_except_iff, hok, Set.preimage_image_eq s fun _ _ => Except.error.inj]
 
 /-- The image of a measurable set under `Except.ok` is measurable. -/
 @[simp]
 theorem measurableSet_ok_image [MeasurableSpace ε] [MeasurableSpace α]
     {s : Set α} :
     MeasurableSet (Except.ok '' s : Set (Except ε α)) ↔ MeasurableSet s := by
-  rw [measurableSet_except_iff,
-    Set.preimage_image_eq s (fun _ _ h => Except.ok.inj h)]
   have herror : Except.error ⁻¹' (Except.ok '' s : Set (Except ε α)) = ∅ := by
-    ext error
+    ext
     simp
-  rw [herror]
-  simp
+  simp [measurableSet_except_iff, herror, Set.preimage_image_eq s fun _ _ => Except.ok.inj]
 
 /-- `Except.error` embeds the error branch into the coproduct measurable space. -/
 theorem measurableEmbedding_error [MeasurableSpace ε] [MeasurableSpace α] :
     MeasurableEmbedding (@Except.error ε α) where
-  injective := fun _ _ h => Except.error.inj h
+  injective _ _ := Except.error.inj
   measurable := measurable_error
   measurableSet_image' _ hs := measurableSet_error_image.mpr hs
 
 /-- `Except.ok` embeds the successful branch into the coproduct measurable space. -/
 theorem measurableEmbedding_ok [MeasurableSpace ε] [MeasurableSpace α] :
     MeasurableEmbedding (@Except.ok ε α) where
-  injective := fun _ _ h => Except.ok.inj h
+  injective _ _ := Except.ok.inj
   measurable := measurable_ok
   measurableSet_image' _ hs := measurableSet_ok_image.mpr hs
 
@@ -121,8 +115,6 @@ theorem measurable_map [MeasurableSpace ε] [MeasurableSpace α] [MeasurableSpac
 instance instDiscreteMeasurableSpace [MeasurableSpace ε] [MeasurableSpace α]
     [DiscreteMeasurableSpace ε] [DiscreteMeasurableSpace α] :
     DiscreteMeasurableSpace (Except ε α) where
-  forall_measurableSet s := by
-    change MeasurableSet (error ⁻¹' s) ∧ MeasurableSet (ok ⁻¹' s)
-    exact ⟨MeasurableSet.of_discrete, MeasurableSet.of_discrete⟩
+  forall_measurableSet _ := measurableSet_except_iff.2 ⟨.of_discrete, .of_discrete⟩
 
 end Except

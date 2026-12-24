@@ -87,9 +87,8 @@ theorem exists_iterateM_eq_val_map [Monad m] [LawfulMonad m] {p : α → Prop} {
   | zero => exact ⟨pure ⟨a, ha⟩, by simp⟩
   | succ n ih =>
     obtain ⟨y, hy⟩ := ih
-    have hstep (b : {b // p b}) : ∃ z : m {b // p b}, f b.1 = Subtype.val <$> z := hf b.1 b.2
-    refine ⟨y >>= fun b => Classical.choose (hstep b), ?_⟩
+    refine ⟨y >>= fun b => (hf b.1 b.2).choose, ?_⟩
     rw [iterateM_succ, hy, bind_map_left, map_bind]
-    exact bind_congr fun b => Classical.choose_spec (hstep b)
+    exact bind_congr fun b => (hf b.1 b.2).choose_spec
 
 end Nat

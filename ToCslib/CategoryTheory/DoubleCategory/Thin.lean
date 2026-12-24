@@ -232,16 +232,9 @@ abbrev relCategory : Category.{max u' 0} C where
   Hom a c := X a → X c → Prop
   id _ := (· = ·)
   comp r s := Relation.Comp r s
-  id_comp r := by
-    funext x y; apply propext
-    exact ⟨fun ⟨_, h, hr⟩ => h ▸ hr, fun hr => ⟨x, rfl, hr⟩⟩
-  comp_id r := by
-    funext x y; apply propext
-    exact ⟨fun ⟨_, hr, h⟩ => h ▸ hr, fun hr => ⟨y, hr, rfl⟩⟩
-  assoc r s t := by
-    funext x y; apply propext
-    exact ⟨fun ⟨m, ⟨n, hr, hs⟩, ht⟩ => ⟨n, hr, m, hs, ht⟩,
-      fun ⟨n, hr, m, hs, ht⟩ => ⟨m, ⟨n, hr, hs⟩, ht⟩⟩
+  id_comp _ := Relation.eq_comp
+  comp_id _ := Relation.comp_eq
+  assoc _ _ _ := Relation.comp_assoc
 
 variable [Category.{w} (Hor C)]
 
@@ -286,9 +279,7 @@ abbrev ofRelSemantics (S : RelSemantics X) :
       obtain ⟨x₁, hu, hg⟩ := s x y m hf hw
       obtain ⟨x₂, hu', hk⟩ := s' x₁ m y' hg hw'
       exact ⟨x₂, by rw [S.sem_comp]; exact ⟨x₁, hu, hu'⟩, hk⟩
-    vid := by
-      intro a b u x y y' hxy hw
-      exact ⟨y', hxy ▸ hw, rfl⟩
+    vid := fun _ _ _ y' hxy hw => ⟨y', hxy ▸ hw, rfl⟩
     hid := by
       intro a c f x y y' hf hid
       rw [S.sem_id] at hid

@@ -67,11 +67,7 @@ theorem sum_powerset_prod_mul_prod_sdiff_mul_sum (p q : ι → R) (s : Finset ι
         rw [hs, sum_powerset_insert (notMem_erase i s), h0, zero_add, mul_sum]
         refine sum_congr rfl fun t ht => ?_
         have hit : i ∉ t := fun hit => notMem_erase i s (mem_powerset.1 ht hit)
-        have hsd : s \ insert i t = s.erase i \ t := by
-          ext x
-          simp only [mem_sdiff, mem_insert, mem_erase]
-          tauto
-        rw [ite_eq_left (mem_insert_self i t), prod_insert hit, hsd]
+        rw [ite_eq_left (mem_insert_self i t), prod_insert hit, sdiff_insert, ← erase_sdiff_comm]
         ring
 
 /-- Take each `i ∈ s` with weight `p i` and leave it out with weight `q i`, where
@@ -100,23 +96,18 @@ theorem sum_prod_mul_prod_compl_one_sub (p : B → ℝ≥0∞) (hp : ∀ b, p b 
 
 /-- Take each element with probability `p b`. The mean weight of the subset is the sum of
 `w b * p b`. -/
-theorem sum_prod_mul_prod_compl_one_sub_mul_sum (p : B → ℝ≥0∞) (hp : ∀ b, p b ≤ 1)
-    (w : B → ℝ≥0∞) :
-    ∑ R : Finset B, (∏ b ∈ R, p b) * (∏ b ∈ Rᶜ, (1 - p b)) * ∑ b ∈ R, w b =
-      ∑ b, w b * p b := by
-  have h := Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum_eq p (fun b => 1 - p b) Finset.univ
-    (fun b _ => add_tsub_cancel_of_le (hp b)) w
-  simp only [Finset.powerset_univ, ← Finset.compl_eq_univ_sdiff] at h
-  rw [h]
-  exact Finset.sum_congr rfl fun b _ => mul_comm _ _
+theorem sum_prod_mul_prod_compl_one_sub_mul_sum (p : B → ℝ≥0∞) (hp : ∀ b, p b ≤ 1) (w : B → ℝ≥0∞) :
+    ∑ R : Finset B, (∏ b ∈ R, p b) * (∏ b ∈ Rᶜ, (1 - p b)) * ∑ b ∈ R, w b = ∑ b, w b * p b := by
+  simpa only [Finset.powerset_univ, ← Finset.compl_eq_univ_sdiff, mul_comm (w _)] using
+    Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum_eq p (fun b => 1 - p b) Finset.univ
+      (fun b _ => add_tsub_cancel_of_le (hp b)) w
 
 /-- Take each element with probability `p b`, and let `w` be weights with total at most one.
 If every subset outside the family `good` has weight at most `obs`, the mean weight of the
 subset is at most `obs` plus `1 - obs` times the mean weight of the subset on the event that it
 is in `good`. -/
-theorem sum_mul_le_add_mul_sum_indicator (w p : B → ℝ≥0∞) (hw : ∑ b, w b ≤ 1)
-    (hp : ∀ b, p b ≤ 1) (good : Set (Finset B)) {obs : ℝ≥0∞}
-    (hobs : ∀ R : Finset B, R ∉ good → ∑ b ∈ R, w b ≤ obs) :
+theorem sum_mul_le_add_mul_sum_indicator (w p : B → ℝ≥0∞) (hw : ∑ b, w b ≤ 1) (hp : ∀ b, p b ≤ 1)
+    (good : Set (Finset B)) {obs : ℝ≥0∞} (hobs : ∀ R : Finset B, R ∉ good → ∑ b ∈ R, w b ≤ obs) :
     ∑ b, w b * p b ≤ obs + (1 - obs) *
       ∑ R : Finset B, (∏ b ∈ R, p b) * (∏ b ∈ Rᶜ, (1 - p b)) *
         good.indicator (fun R => ∑ b ∈ R, w b) R := by
@@ -129,9 +120,8 @@ theorem sum_mul_le_add_mul_sum_indicator (w p : B → ℝ≥0∞) (hw : ∑ b, w
     by_cases hR : R ∈ good
     · rw [Set.indicator_of_mem hR]
       rcases le_total obs 1 with hobs1 | hobs1
-      · calc ∑ b ∈ R, w b = (obs + (1 - obs)) * ∑ b ∈ R, w b := by
-              rw [add_tsub_cancel_of_le hobs1, one_mul]
-          _ = obs * ∑ b ∈ R, w b + (1 - obs) * ∑ b ∈ R, w b := add_mul _ _ _
+      · calc ∑ b ∈ R, w b = obs * ∑ b ∈ R, w b + (1 - obs) * ∑ b ∈ R, w b := by
+              rw [← add_mul, add_tsub_cancel_of_le hobs1, one_mul]
           _ ≤ obs + (1 - obs) * ∑ b ∈ R, w b := by
               gcongr
               exact mul_le_of_le_one_right' hR1
