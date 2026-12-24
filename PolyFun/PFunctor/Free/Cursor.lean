@@ -646,17 +646,21 @@ def pathOfTerminal (terminal : Terminal program) : Path program :=
   terminal.cursor.plug terminal.residualPath
 
 @[simp]
-theorem terminalOfPath_cursor : (program : FreeM P α) → (path : Path program) →
+theorem cursor_terminalOfPath : (program : FreeM P α) → (path : Path program) →
     (terminalOfPath program path).cursor = ofPath program path
   | .pure _, _ => rfl
   | .liftBind _ next, ⟨answer, tail⟩ =>
-      congrArg (down answer) (terminalOfPath_cursor (next answer) tail)
+      congrArg (down answer) (cursor_terminalOfPath (next answer) tail)
+
+@[deprecated (since := "2026-12-23")] alias terminalOfPath_cursor := cursor_terminalOfPath
 
 @[simp]
-theorem terminalOfPath_output : (program : FreeM P α) → (path : Path program) →
+theorem output_terminalOfPath : (program : FreeM P α) → (path : Path program) →
     (terminalOfPath program path).output = output program path
   | .pure _, _ => rfl
-  | .liftBind _ next, ⟨answer, tail⟩ => terminalOfPath_output (next answer) tail
+  | .liftBind _ next, ⟨answer, tail⟩ => output_terminalOfPath (next answer) tail
+
+@[deprecated (since := "2026-12-23")] alias terminalOfPath_output := output_terminalOfPath
 
 @[simp]
 theorem pathOfTerminal_terminalOfPath :
@@ -678,8 +682,8 @@ theorem terminalOfPath_pathOfTerminal :
       terminalOfPath program (pathOfTerminal terminal) = terminal := by
   intro terminal
   apply Terminal.ext
-  · rw [terminalOfPath_cursor, pathOfTerminal, ofPath_plug, Terminal.ofPath_residualPath, comp_root]
-  · rw [terminalOfPath_output, ← Terminal.output_eq_output_pathOfTerminal]
+  · rw [cursor_terminalOfPath, pathOfTerminal, ofPath_plug, Terminal.ofPath_residualPath, comp_root]
+  · rw [output_terminalOfPath, ← Terminal.output_eq_output_pathOfTerminal]
 
 /-- Terminal cursors are equivalent to complete paths. -/
 def terminalEquivPath (program : FreeM P α) : Terminal program ≃ Path program where

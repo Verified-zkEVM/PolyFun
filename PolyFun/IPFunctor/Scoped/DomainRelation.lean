@@ -93,7 +93,7 @@ theorem fixGroup_forall₂ [∀ a, OmegaCompletePartialOrder (V a)] [∀ a, Orde
       (.ofFun fun q : Env V Ξ × Env W (Ξ.map f) => (q.1 a x, q.2 (f a) (x.map f)))
   exact hadm.fix_induction₂ (p := Forall₂ R) _ _
     (forall₂_iff_map.mpr fun a _ => hbot a)
-    (fun ξ ψ hr => forall₂_ofFin (List.length_map f).symm _ _ (h ξ ψ hr))
+    (fun ξ ψ hr => forall₂_ofFin _ _ (h ξ ψ hr))
 
 /-! ## Pointed domains related by equations -/
 

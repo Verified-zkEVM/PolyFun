@@ -31,13 +31,6 @@ namespace ITree
 
 variable {σ : Type uσ} {E : PFunctor.{uEA, uσ}} {α : Type uα}
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the proofs below need `(StateE σ + E).B` at `.inl`/`.inr` events to unfold
-there, which goes through the sum functor's `Sum.elim` child family.
-`implicit_reducible` restores that without touching simp or typeclass
-resolution. -/
-attribute [local implicit_reducible] Sum.elim
-
 @[simp] theorem interpState_pure (s : σ) (r : α) :
     interpState (E := E) (pure (F := (StateE σ + E : PFunctor.{max uσ uEA, uσ})) r) s =
       pure (s, r) :=

@@ -37,13 +37,6 @@ universe pA pB qA qB u v
 
 namespace PFunctor.FreeP
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the synchronized-decoding equations below rewrite through the tensor product
-there. `implicit_reducible` (unlike `reducible`) keeps `PFunctor.tensor`
-opaque to simp and typeclass resolution, and needs no
-`allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.tensor
-
 /- Path indices are compared at implicit transparency; the node normal form
 `(FreeM.lift a).bind rest` and the constructor `FreeM.liftBind a rest` must agree there. -/
 attribute [local implicit_reducible] PFunctor.FreeM.bind PFunctor.FreeM.lift
@@ -78,12 +71,6 @@ theorem runTree_liftBind (a : P.A)
             (M.children matter direction.2))) :=
   congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter)) (funext fun direction =>
     decode_relabel _ (runObj (rest direction.1) (M.children matter direction.2)))
-
-private theorem freeM_bind_map_left {R : PFunctor.{pA, pB}}
-    {α : Type u} {β : Type v} {γ : Type qA}
-    (f : α → β) (x : FreeM R α) (g : β → FreeM R γ) :
-    FreeM.bind (FreeM.map f x) g = FreeM.bind x (g ∘ f) :=
-  FreeM.bind_map f x g
 
 /-- Running a grafted pattern first runs the outer tree and then, at each
 reached leaf/vertex pair, runs the selected inner tree on the reached matter

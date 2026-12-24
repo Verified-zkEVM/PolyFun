@@ -51,12 +51,6 @@ universe uA₁ uB₁ uC₁ uD₁ uA₂ uB₂ uC₂ uD₂
 namespace PFunctor
 namespace Display
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the fiberwise lens equations below rewrite through `Display.total` there.
-`implicit_reducible` (unlike `reducible`) keeps it opaque to simp and
-typeclass resolution, and needs no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] Display.total
-
 /-- A fiberwise lift of an ordinary polynomial lens between two displays. -/
 structure Lens
     {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
@@ -190,10 +184,6 @@ def transport {f g : PFunctor.Lens P Q} (h : f = g)
 @[simp] theorem transport_rfl (displayed : Display.Lens S T f) :
     transport rfl displayed = displayed :=
   rfl
-
-theorem transport_proof_irrel {g : PFunctor.Lens P Q} (h h' : f = g)
-    (displayed : Display.Lens S T f) :
-    transport h displayed = transport h' displayed := rfl
 
 @[simp] theorem transport_toPosition {g : PFunctor.Lens P Q} (h : f = g)
     (displayed : Display.Lens S T f) (a : P.A) (c : S.position a) :

@@ -99,7 +99,7 @@ variable {Node Node' result S : Type} {boundary : PortBoundary}
   | .node id => .node (e.symm id)
   | .deliver => .deliver
 
-attribute [local implicit_reducible] signature Response Network.reindex State.reindex
+attribute [local implicit_reducible] Network.reindex
 
 /-- Reading a relabeled node recovers the same return, abort, or unfinished observation. -/
 @[simp] theorem outcome_reindex {network : Network Node boundary result} (e : Node' ≃ Node)

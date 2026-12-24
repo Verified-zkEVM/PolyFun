@@ -71,11 +71,6 @@ namespace PFunctor
 
 namespace DynSystem.DynComputation
 
-/- The resolution lemmas for `seqComp` below rewrite through its views, and Lean compares the
-types of assigned metavariables at implicit transparency. `implicit_reducible` unfolds `seqComp`
-there and leaves simp and instance resolution alone, as in `DynComputation/Bounded.lean`. -/
-attribute [local implicit_reducible] DynComputation.seqComp
-
 variable {p : PFunctor.{uA, uB}} {α : Type uα} {β : Type uβ}
 
 /-! ## Initialization and results -/

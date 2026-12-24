@@ -20,7 +20,7 @@ each input.
 * `Relation.ReflTransGen.unique_of_deterministic`: under a deterministic relation, two irreducible
   points reachable from one source coincide.
 * `Cslib.Turing.BiTape.mk₁_injective`: distinct lists give distinct initial tapes.
-* `Cslib.Turing.SingleTapeTM.Outputs_unique`: the output of a halting run is unique.
+* `Cslib.Turing.SingleTapeTM.outputs_unique`: the output of a halting run is unique.
 * `Cslib.Turing.SingleTapeTM.PolyTimeComputable.outputs`: a polynomial-time witness outputs its
   function on every input.
 -/
@@ -52,13 +52,15 @@ theorem not_transitionRelation_haltCfg (tm : SingleTapeTM Symbol) (l : List Symb
   nofun
 
 /-- The output list of a halting machine run is unique: the machine is deterministic. -/
-theorem Outputs_unique (tm : SingleTapeTM Symbol) {l l₁ l₂ : List Symbol}
+theorem outputs_unique (tm : SingleTapeTM Symbol) {l l₁ l₂ : List Symbol}
     (h1 : tm.Outputs l l₁) (h2 : tm.Outputs l l₂) : l₁ = l₂ :=
   have hcfg : tm.haltCfg l₁ = tm.haltCfg l₂ :=
     Relation.ReflTransGen.unique_of_deterministic
       (fun hab hac => Option.some.inj (hab.symm.trans hac)) h1 h2
       (not_transitionRelation_haltCfg tm l₁) (not_transitionRelation_haltCfg tm l₂)
   BiTape.mk₁_injective (congrArg Cfg.BiTape hcfg)
+
+@[deprecated (since := "2026-12-23")] alias Outputs_unique := outputs_unique
 
 /-- A polynomial-time machine halts with the correct output on every input. -/
 theorem PolyTimeComputable.outputs {f : List Symbol → List Symbol}

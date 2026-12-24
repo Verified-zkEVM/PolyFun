@@ -865,11 +865,11 @@ def piPUnit {P : PFunctor.{uA, uB}} : pi (fun (_ : PUnit) => P) ≃c P where
   left_inv := rfl
   right_inv := rfl
 
-/-- Pi of a family of zero functors over an inhabited type is the zero functor. -/
-def piZero [Inhabited I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
+/-- Pi of a family of zero functors over a nonempty type is the zero functor. -/
+def piZero [Nonempty I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
     pi F ≃c 0 := by
   have : IsEmpty (pi F).A :=
-    ⟨fun f => (F_zero default ▸ f default : (0 : PFunctor.{uA, uB}).A).elim⟩
+    ⟨fun f => ‹Nonempty I›.elim fun i => (F_zero i ▸ f i : (0 : PFunctor.{uA, uB}).A).elim⟩
   refine
     { toChart := isEmptyElim ⇉ fun a => isEmptyElim a
       invChart := PEmpty.elim ⇉ fun a => PEmpty.elim a

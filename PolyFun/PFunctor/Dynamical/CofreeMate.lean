@@ -53,12 +53,6 @@ universe uS uA uB uα
 namespace PFunctor
 namespace DynSystem
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the mate equations below rewrite through these constants there.
-`implicit_reducible` (unlike `reducible`) leaves simp validation and instance
-resolution untouched, and needs no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] Comonoid.identity Comonoid.target Comonoid.compose Lens.mapObj
-
 variable {S : Type uS} {P : PFunctor.{uA, uB}} {α : Type uα}
 
 /-! ## Generic coiteration and behavior -/
@@ -109,9 +103,6 @@ finite vertex records `label` applied to the state reached there. -/
 def mateObj (system : DynSystem S P) (state : S) (label : S → α) : (CofreeP P).Obj α :=
   Lens.mapObj (CofreeP.unfoldLens (stateComonoid S) system)
     (Obj.mk state label : (selfMonomial S).Obj α)
-
--- `mateObj_child` rewrites through `mateObj` in the type of a bound direction.
-attribute [local implicit_reducible] mateObj
 
 /-- The unlabeled shape underlying `mateObj` is the behavior tree. -/
 @[simp]

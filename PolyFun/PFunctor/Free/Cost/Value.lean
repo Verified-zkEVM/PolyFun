@@ -359,7 +359,7 @@ theorem cost_le_of_isChargeBound [CanonicallyOrderedAdd ω] [AddSupDistrib ω] {
 
 section Canonical
 
-variable [AddLeftMono ω] [AddRightMono ω] [CanonicallyOrderedAdd ω]
+variable [AddLeftMono ω] [CanonicallyOrderedAdd ω]
 
 /-- **From the value to the budget.** A bound on the worst-case cost is a structural charge
 bound, with the same starting spend. With zero starting spend and addition distributing over
@@ -372,7 +372,7 @@ theorem isChargeBound_of_cost_le {x : FreeM P α} {B s : ω} (h : s + cost c x �
   | liftBind a r ih =>
     rw [cost_liftBind, ← add_assoc] at h
     refine ⟨le_self_add.trans h, fun b => ih b ?_⟩
-    exact le_trans (add_le_add le_rfl (le_iSup (fun b => cost c (r b)) b)) h
+    exact (add_le_add_right (le_iSup (fun b => cost c (r b)) b) _).trans h
 
 theorem IsChargeBound.of_cost_le {x : FreeM P α} {B : ω} (h : cost c x ≤ B) :
     IsChargeBound x c B :=
@@ -462,11 +462,11 @@ theorem wpFold_demonicUnder_costUnder_le_bind [CanonicallyOrderedAdd ω] {γ : T
     exact le_add_left (le_iSup₂ (f := fun b (_ : allows a b) =>
       costUnder c allows (FreeM.bind (r b) f)) b hb)
 
-variable [AddLeftMono ω] [AddRightMono ω]
+variable [AddLeftMono ω]
 
 /-- The restricted cost is monotone in the charge. -/
 @[gcongr]
-theorem costUnder_mono {c c' : P.A → ω} (hc : c ≤ c') (x : FreeM P α) :
+theorem costUnder_mono [AddRightMono ω] {c c' : P.A → ω} (hc : c ≤ c') (x : FreeM P α) :
     costUnder c allows x ≤ costUnder c' allows x := by
   induction x using FreeM.rec with
   | pure a => exact le_rfl
@@ -478,12 +478,27 @@ theorem costUnder_mono_allows (hle : ∀ a b, allows' a b → allows a b) (x : F
   induction x using FreeM.rec with
   | pure a => exact le_rfl
   | liftBind a r ih =>
-    exact add_le_add le_rfl (iSup₂_mono' fun b hb => ⟨b, hle a b hb, ih b⟩)
+    exact add_le_add_right (iSup₂_mono' fun b hb => ⟨b, hle a b hb, ih b⟩) _
 
 /-- The restricted cost is at most the worst-case cost. -/
 theorem costUnder_le_cost (x : FreeM P α) : costUnder c allows x ≤ cost c x := by
   rw [← costUnder_true]
   exact costUnder_mono_allows (fun _ _ _ => trivial) x
+
+/-- **From the restricted value to the restricted budget.** -/
+theorem isChargeBoundUnder_of_costUnder_le [CanonicallyOrderedAdd ω] {x : FreeM P α}
+    {B s : ω} (h : s + costUnder c allows x ≤ B) : IsChargeBoundUnder x c allows B s := by
+  rw [costUnder_eq_cost_restrict] at h
+  exact (isChargeBoundUnder_iff_restrict x).2 (isChargeBound_of_cost_le h)
+
+/-- A restricted budget is a bound on the restricted worst-case cost. -/
+theorem isChargeBoundUnder_iff_costUnder_le [CanonicallyOrderedAdd ω] [AddSupDistrib ω]
+    {x : FreeM P α} {B : ω} :
+    IsChargeBoundUnder x c allows B ↔ costUnder c allows x ≤ B :=
+  ⟨fun h => by simpa using costUnder_le_of_isChargeBoundUnder h,
+    fun h => isChargeBoundUnder_of_costUnder_le (by rwa [zero_add])⟩
+
+variable [AddRightMono ω]
 
 /-- The restricted fold splits off the continuation at the results the program can return along
 allowed answers. -/
@@ -521,20 +536,6 @@ theorem costUnder_liftM_le {Q : PFunctor.{uA₂, uB₂}} {γ : Type uB} (d : Q.A
   | liftBind a r ih =>
     exact (costUnder_bind_le_of_wpFold (f := fun b => (r b).liftM handler) (hout a)).trans
       (add_le_add_right (iSup₂_mono fun b _ => ih b) _)
-
-variable [CanonicallyOrderedAdd ω]
-
-/-- **From the restricted value to the restricted budget.** -/
-theorem isChargeBoundUnder_of_costUnder_le {x : FreeM P α} {B s : ω}
-    (h : s + costUnder c allows x ≤ B) : IsChargeBoundUnder x c allows B s := by
-  rw [costUnder_eq_cost_restrict] at h
-  exact (isChargeBoundUnder_iff_restrict x).2 (isChargeBound_of_cost_le h)
-
-/-- A restricted budget is a bound on the restricted worst-case cost. -/
-theorem isChargeBoundUnder_iff_costUnder_le [AddSupDistrib ω] {x : FreeM P α} {B : ω} :
-    IsChargeBoundUnder x c allows B ↔ costUnder c allows x ≤ B :=
-  ⟨fun h => by simpa using costUnder_le_of_isChargeBoundUnder h,
-    fun h => isChargeBoundUnder_of_costUnder_le (by rwa [zero_add])⟩
 
 end Under
 
@@ -582,20 +583,20 @@ theorem costUnder_mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A 
   refine congrArg (wpFold · x fun _ => 0) (funext₂ fun a k => congrArg (c (l.toFunA a) + ·) ?_)
   exact (iSup_image (f := l.toFunB a) (t := {d | allows (l.toFunA a) d})).symm
 
-variable [AddLeftMono ω] [AddRightMono ω]
+variable [AddLeftMono ω]
 
 /-- Relabelling along a lens costs at most the program with the pulled-back charge. -/
 theorem costWith_mapLens_le {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A → ω)
     (x : FreeM P α) (k : α → ω) :
     costWith c (x.mapLens l) k ≤ costWith (c ∘ l.toFunA) x k :=
   (wpFold_mapLens l _ x k).trans_le (wpFold_le_wpFold_of_le (OpSpec.charge_mono (c ∘ l.toFunA))
-    (fun a k => add_le_add le_rfl (iSup_comp_le k (l.toFunB a))) x k)
+    (fun a k => add_le_add_right (iSup_comp_le k (l.toFunB a)) _) x k)
 
 theorem cost_mapLens_le {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) (c : Q.A → ω)
     (x : FreeM P α) : cost c (x.mapLens l) ≤ cost (c ∘ l.toFunA) x :=
   costWith_mapLens_le l c x _
 
-variable {Q : PFunctor.{uA₂, uB₂}} {α : Type uB}
+variable [AddRightMono ω] {Q : PFunctor.{uA₂, uB₂}} {α : Type uB}
 
 /-- The worst-case cost of a handler's implementation of the call at `a`. -/
 noncomputable def handlerCost [Add ω] [Zero ω] (d : Q.A → ω)

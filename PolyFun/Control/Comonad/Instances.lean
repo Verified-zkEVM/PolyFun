@@ -361,9 +361,11 @@ termination_by z => z.right.length
 def duplicate (z : Zipper α) : Zipper (Zipper α) :=
   ⟨iterateLeft z, z, iterateRight z⟩
 
-theorem map_comp (f : α → β) (g : β → γ) (z : Zipper α) :
+theorem map_map (f : α → β) (g : β → γ) (z : Zipper α) :
     map g (map f z) = map (g ∘ f) z := by
   simp
+
+@[deprecated (since := "2026-12-23")] alias map_comp := map_map
 
 /-- Reading the focus of each leftward context recovers the stored left list. -/
 theorem iterateLeft_map_extract (ls : List α) (f : α) (rs : List α) :
@@ -479,7 +481,7 @@ instance : LawfulComonad Zipper where
     simp [Extend.extend, Extract.extract, iterateLeft_map_extract, iterateRight_map_extract]
   extract_extend _ _ := rfl
   extend_assoc z f g := by
-    simp only [Extend.extend, duplicate_map', duplicate_duplicate', map_comp]
+    simp only [Extend.extend, duplicate_map', duplicate_duplicate', map_map]
     rfl
 
 end List.Zipper

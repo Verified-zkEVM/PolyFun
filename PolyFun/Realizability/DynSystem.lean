@@ -65,10 +65,6 @@ universe u v uS uA uB uA₂ uB₂ vA vB vA₂ vB₂
 
 namespace PFunctor
 
-/- Lean compares the sigma presentations of polynomial objects and indices at
-implicit transparency in the flattened maps below. -/
-attribute [local implicit_reducible] PFunctor.Idx DynSystem.wrap DynSystem.expose DynSystem.update
-
 namespace DynSystem
 
 variable {p q : PFunctor.{u, u}} {State : Type u}
@@ -189,14 +185,6 @@ abbrev IsRealizableBy (C : StepClass.{u, v}) [C.HasProd] [C.HasOption]
   Nonempty (Realization C bd system)
 
 /-! ## Interface transport -/
-
-/-- Pull a flattened target index back along a lens at a supplied source
-position.  A target index with a mismatched position tag has no preimage. -/
-def _root_.PFunctor.Lens.pullPosIdx [DecidableEq q.A] (lens : Lens p q) :
-    p.A × q.Idx → Option p.Idx := fun input =>
-  if h : input.2.1 = lens.toFunA input.1 then
-    some ⟨input.1, lens.toFunB input.1 (h ▸ input.2.2)⟩
-  else none
 
 /-- Admissibility data required to transport a dynamical realization along a
 lens.  It constrains the position map and the flattened dependent pullback. -/

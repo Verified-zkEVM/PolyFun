@@ -186,12 +186,6 @@ section ClosedComposites
 
 variable (Party : Type u)
 
-attribute [local simp] TypeTree.Node.ContextHom.comp OpenNodeContext.close
-  OpenNodeContext.inlTensor OpenNodeContext.inrTensor OpenNodeContext.map
-  OpenNodeContext.wireLeft OpenNodeContext.wireRight OpenNodeProfile.mapBoundary
-  BoundaryAction.closed BoundaryAction.embedInlTensor BoundaryAction.embedInrTensor
-  BoundaryAction.mapBoundary BoundaryAction.wireLeft BoundaryAction.wireRight
-
 theorem close_comp_inlTensor (Δ₁ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (OpenNodeContext.inlTensor Party Δ₁ Δ₂) =

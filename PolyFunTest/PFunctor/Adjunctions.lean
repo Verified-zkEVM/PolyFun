@@ -12,7 +12,7 @@ public import PolyFun.PFunctor.Adjunctions
 
 Regression tests exercising the Niu–Spivak §5.1 hom-isomorphisms
 `Lens.fromZeroEquiv`, `Lens.toOneEquiv`, `Lens.fromYEquiv`, `Lens.toConstEquiv`, and
-`homToLinear` on the small concrete polynomial `qBool = Bool y^Bool`.
+`Lens.toLinearEquiv` on the small concrete polynomial `qBool = Bool y^Bool`.
 -/
 
 @[expose] public section
@@ -32,7 +32,7 @@ example {p : PFunctor.{u, u}} : Lens p (1 : PFunctor.{u, u}) ≃ PUnit := Lens.t
 example {p : PFunctor.{u, u}} : Lens y.{u, u} p ≃ p.A := Lens.fromYEquiv
 example {p : PFunctor.{u, u}} {A : Type u} : Lens p (C A) ≃ (p.A → A) := Lens.toConstEquiv
 example {p : PFunctor.{u, u}} {A : Type u} :
-    Lens p (linear A) ≃ ((p.A → A) × ((a : p.A) → p.B a)) := homToLinear
+    Lens p (linear A) ≃ ((p.A → A) × ((a : p.A) → p.B a)) := Lens.toLinearEquiv
 
 /-! ## `0` is initial and `1` is terminal -/
 
@@ -77,19 +77,20 @@ example (f : Bool → Nat) : ((Lens.toConstEquiv (p := qBool) (A := Nat)).symm f
 example (f : qBool.A → Nat) :
     Lens.toConstEquiv (p := qBool) ((Lens.toConstEquiv (p := qBool) (A := Nat)).symm f) = f := rfl
 
-/-! ## `homToLinear`: a lens `p ⇆ A·y` is a position map plus a section -/
+/-! ## `Lens.toLinearEquiv`: a lens `p ⇆ A·y` is a position map plus a section -/
 
 /-- The forward map splits into the position map and the chosen section. -/
 example (f : qBool.A → Nat) (s : (a : qBool.A) → qBool.B a) :
-    homToLinear (Lens.toLinear f s : Lens qBool (linear Nat)) = (f, s) := rfl
+    Lens.toLinearEquiv (Lens.toLinear f s : Lens qBool (linear Nat)) = (f, s) := rfl
 
 /-- The inverse reassembles the position map and section into a lens. -/
 example (f : Bool → Nat) (s : (a : qBool.A) → qBool.B a) :
-    ((homToLinear (p := qBool) (A := Nat)).symm (f, s)).toFunA = f := rfl
+    ((Lens.toLinearEquiv (p := qBool) (A := Nat)).symm (f, s)).toFunA = f := rfl
 
 /-- Round-trip through a `(position map, section)` pair is the identity. -/
 example (f : qBool.A → Nat) (s : (a : qBool.A) → qBool.B a) :
-    homToLinear (p := qBool) ((homToLinear (p := qBool) (A := Nat)).symm (f, s)) = (f, s) := rfl
+    Lens.toLinearEquiv (p := qBool) ((Lens.toLinearEquiv (p := qBool) (A := Nat)).symm (f, s)) =
+      (f, s) := rfl
 
 /-! ## Tensor gluing -/
 

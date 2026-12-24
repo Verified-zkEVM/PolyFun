@@ -152,13 +152,6 @@ def interpretSubTheory (Atom : PortBoundary → Type u) {T : OpenTheory.{v}}
   mem_par h₁ h₂ := by simpa only [Expr.interpret_par] using D.mem_par h₁ h₂
   mem_wire h₁ h₂ := by simpa only [Expr.interpret_wire] using D.mem_wire h₁ h₂
 
-instance isPlugClosed_interpretSubTheory (Atom : PortBoundary → Type u) {T : OpenTheory.{v}}
-    [OpenTheory.HasPlugWireFactor T] (D : SubTheory T)
-    (interp : ∀ {Δ : PortBoundary}, Atom Δ → T.Obj Δ) :
-    (interpretSubTheory Atom D interp).IsPlugClosed where
-  mem_plug h₁ h₂ := by
-    simpa only [Expr.interpret_plug] using SubTheory.IsPlugClosed.mem_plug h₁ h₂
-
 instance isStructural_interpretSubTheory (Atom : PortBoundary → Type u) {T : OpenTheory.{v}}
     [OpenTheory.HasPlugWireFactor T] (D : SubTheory T) [D.IsStructural]
     (interp : ∀ {Δ : PortBoundary}, Atom Δ → T.Obj Δ) :

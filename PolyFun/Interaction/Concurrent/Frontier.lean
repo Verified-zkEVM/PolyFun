@@ -85,8 +85,8 @@ def residual : {S : Spec} → Front S → Spec
 /--
 If a concurrent spec is not live, then its frontier type is empty.
 
-This packages the structural fact that `Spec.IsLive` holds exactly when a
-concurrent spec still exposes enabled frontier events.
+The converse fails: `Spec.IsLive` holds at an atomic node even if its move type is empty, and
+such a node exposes no frontier events.
 -/
 theorem isEmpty_of_not_live : {S : Spec} → ¬ S.IsLive → Front S → False
   | .done, _, event => nomatch event

@@ -8,8 +8,6 @@ module
 
 -- import all: unfolds `Sampler.interleave`, `samplePath`
 import all PolyFun.Interaction.Basic.Sampler
--- import all: unfolds `IsSilentStep`
-import all PolyFun.Interaction.Open.OpenProcess
 -- import all: unfolds `OpenProcessSamplerEquiv`
 import all PolyFun.Interaction.Open.OpenProcessSamplerEquiv
 public import PolyFun.Interaction.Basic.Sampler
@@ -798,8 +796,8 @@ theorem OpenProcess.interleave_congr_left_samplerEquiv
     · rw [leftBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
         isSilentStep_interleave_right_iff_decoration]
     · rw [leftBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
-        isSilentStep_interleave_left_iff_decoration, isSilentDecoration_iff_map f₁ hf₁,
-        isSilentDecoration_iff_map f₁ hf₁]
+        isSilentStep_interleave_left_iff_decoration, isSilentDecoration_map_iff f₁ hf₁,
+        isSilentDecoration_map_iff f₁ hf₁]
       exact and_congr_right' (hsil tr)
   · rintro ⟨⟨_ | _⟩, tr⟩
     · rw [leftBranchPathEquiv_apply_false, boundaryTrace_interleave_right,
@@ -841,8 +839,8 @@ theorem OpenProcess.interleave_congr_right_samplerEquiv
   refine ⟨rightBranchPathEquiv (p₁.step s₁).tree e, ?_, ?_, ?_, ?_⟩
   · rintro ⟨⟨_ | _⟩, tr⟩
     · rw [rightBranchPathEquiv_apply_false, isSilentStep_interleave_right_iff_decoration,
-        isSilentStep_interleave_right_iff_decoration, isSilentDecoration_iff_map f₂ hf₂,
-        isSilentDecoration_iff_map f₂ hf₂]
+        isSilentStep_interleave_right_iff_decoration, isSilentDecoration_map_iff f₂ hf₂,
+        isSilentDecoration_map_iff f₂ hf₂]
       exact and_congr_right' (hsil tr)
     · rw [rightBranchPathEquiv_apply_true, isSilentStep_interleave_left_iff_decoration,
         isSilentStep_interleave_left_iff_decoration]

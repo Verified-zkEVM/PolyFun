@@ -54,16 +54,6 @@ universe uA uB u
 namespace PFunctor
 namespace CofreeP
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the depth calculations below rewrite finite-projection directions whose
-types are indexed through `M.Vertex.depth`, `compNth`, and the composition
-product, which must unfold there for the rewrites to type-check.
-`implicit_reducible` (unlike `reducible`) keeps them opaque to simp and
-typeclass resolution, and needs no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible]
-  M.Vertex.depth compNth Lens.comp Lens.compMap cogenerator comul M.Vertex.subtree M.head
-  M.children
-
 /-! ## Structural finite projections -/
 
 /-- The depth-`n` finite projection of a cofree polynomial tree.

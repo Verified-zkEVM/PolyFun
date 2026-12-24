@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The map recurses through the runtime-path families of `Path.lean`.
-import all PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path
 
 /-!
@@ -42,10 +40,6 @@ universe uA uB uA₂ uB₂ uA₃ uB₃ v
 namespace PFunctor.FreeM
 variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
   {α : Type v}
-
--- Projection indices must reduce when descending to a source branch.
-attribute [local implicit_reducible] Displayed.LocalMap.toHom
-  Displayed.LocalMap.toHomFun projectPathAlongLocalMap projectPathAlong
 
 namespace PathAlong
 

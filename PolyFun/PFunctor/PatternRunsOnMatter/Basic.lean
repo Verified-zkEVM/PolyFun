@@ -57,13 +57,6 @@ universe pA pB pA' pB' qA qB qA' qB' v w
 
 namespace PFunctor
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the synchronized-run definitions below rewrite through the tensor product
-there. `implicit_reducible` (unlike `reducible`) keeps `PFunctor.tensor`
-opaque to simp and typeclass resolution, and needs no
-`allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.tensor
-
 namespace FreeP
 
 variable {P : PFunctor.{pA, pB}} {Q : PFunctor.{qA, qB}}

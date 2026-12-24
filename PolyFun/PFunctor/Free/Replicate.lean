@@ -173,7 +173,7 @@ theorem PathAlong.replicateSplit_replicateJoin (l : Lens P Q) (a : α) (spec : F
       exact replicateSplit_replicateJoin l a spec n (fun i => trs i.succ)
         ⟨i, Nat.lt_of_succ_lt_succ h⟩
 
-theorem PathAlong.replicateSplit_join_zero (l : Lens P Q) (a : α) (spec : FreeM P α) (n : Nat)
+theorem PathAlong.replicateSplit_append_zero (l : Lens P Q) (a : α) (spec : FreeM P α) (n : Nat)
     (hd : PathAlong l spec) (tl : PathAlong l (FreeM.replicate a spec n)) :
     PathAlong.replicateSplit l a spec (n + 1)
         (PFunctor.FreeM.PathAlong.append l spec (fun _ => FreeM.replicate a spec n) hd tl)
@@ -181,12 +181,18 @@ theorem PathAlong.replicateSplit_join_zero (l : Lens P Q) (a : α) (spec : FreeM
       hd := by
   simp [replicateSplit, PFunctor.FreeM.PathAlong.split_append]
 
-theorem PathAlong.replicateSplit_join_succ (l : Lens P Q) (a : α) (spec : FreeM P α) (n : Nat)
+@[deprecated (since := "2026-12-23")]
+alias PathAlong.replicateSplit_join_zero := PathAlong.replicateSplit_append_zero
+
+theorem PathAlong.replicateSplit_append_succ (l : Lens P Q) (a : α) (spec : FreeM P α) (n : Nat)
     (hd : PathAlong l spec) (tl : PathAlong l (FreeM.replicate a spec n)) (i : Fin n) :
     PathAlong.replicateSplit l a spec (n + 1)
         (PFunctor.FreeM.PathAlong.append l spec (fun _ => FreeM.replicate a spec n) hd tl) i.succ =
       PathAlong.replicateSplit l a spec n tl i := by
   simp [replicateSplit, PFunctor.FreeM.PathAlong.split_append, Fin.succ]
+
+@[deprecated (since := "2026-12-23")]
+alias PathAlong.replicateSplit_join_succ := PathAlong.replicateSplit_append_succ
 
 @[simp, grind =]
 theorem PathAlong.replicateJoin_replicateSplit (l : Lens P Q) (a : α) (spec : FreeM P α) (n : Nat)

@@ -173,9 +173,6 @@ variable {m : Type → Type} {N N₁ N₂ K result : Type} {Δ Δ₁ Δ₂ Γ : 
     | .inl node => context.handler node
     | .inr node => left.handler node
 
-attribute [local implicit_reducible] reindex par wire plug parContextLeft parContextRight
-  wireContextLeft wireContextRight
-
 /-- Parallel factorization retains the actual interpretations of all component operations. -/
 theorem close_par_left (left : HandledDiagram m N₁ Δ₁ result)
     (right : HandledDiagram m N₂ Δ₂ result)
@@ -223,8 +220,6 @@ theorem close_wire_right (left : HandledDiagram m N₁ (PortBoundary.tensor Δ�
   handler
     | .inl _ => leftHandler
     | .inr _ => rightHandler
-
-attribute [local implicit_reducible] atom closedPair
 
 /-- Closing two atoms gives the directly connected pair, with no intermediate relay component. -/
 theorem atom_plug_atom {p q : PFunctor.{0, 0}} (left : Process p Δ Unit result)

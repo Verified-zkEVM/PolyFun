@@ -58,20 +58,10 @@ When the focal suffix constructor has effects, they need the stronger `LawfulCom
 
 public section
 
-open LawfulMonad
-
 universe u
 
 namespace Interaction
 namespace TwoParty
-
-open TwoParty
-
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the sequential-composition lemmas below rewrite through the runner and the
-strategy family there. `implicit_reducible` (unlike `reducible`) stays
-invisible to simp validation and instance search. -/
-attribute [local implicit_reducible] run InteractionOver.runTypeTree
 
 /-- A lawful monad whose independent effects may be swapped: running `ma` and then `mb` gives
 the same result as running `mb` and then `ma`.
@@ -310,7 +300,7 @@ with `mapOutput packAppend`.
 This lets proofs that decompose a strategy with `splitPrefix` and `appendFlat`
 apply to a composition built with the non-flat `append`. -/
 theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput
-    {m : Type u → Type u} [Monad m] [LawfulMonad m] :
+    {m : Type u → Type u} [Monad m] [LawfulFunctor m] :
     {s₁ : TypeTree} → {s₂ : PFunctor.FreeM.Path s₁ → TypeTree} →
     {r₁ : RoleDecoration s₁} →
     {r₂ : (tr₁ : PFunctor.FreeM.Path s₁) → RoleDecoration (s₂ tr₁)} →

@@ -151,9 +151,11 @@ theorem support_nonempty_iff [MonadAttach m] {x : m α} :
     (support x).Nonempty ↔ ∃ a, CanReturn x a :=
   Iff.rfl
 
-theorem not_mem_support_iff [MonadAttach m] {x : m α} {a : α} :
+theorem notMem_support_iff [MonadAttach m] {x : m α} {a : α} :
     a ∉ support x ↔ ¬ CanReturn x a :=
   Iff.rfl
+
+@[deprecated (since := "2026-12-23")] alias not_mem_support_iff := notMem_support_iff
 
 /-- Continuations agreeing on possible returns produce the same computation. -/
 theorem bind_congr_of_canReturn [Monad m] [LawfulMonad m] [MonadAttach m]

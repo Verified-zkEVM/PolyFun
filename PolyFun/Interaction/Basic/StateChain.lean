@@ -42,8 +42,8 @@ the chain API without an external state type, which keeps the continuation insid
 
 * `Interaction.TypeTree.replicate_eq_stateChain`: `replicate` is a state chain with trivial
   state.
-* `Interaction.TypeTree.Path.stateChainUnjoin_join`,
-  `Interaction.TypeTree.Path.stateChainJoin_unjoin`: joining and unjoining are inverse.
+* `Interaction.TypeTree.Path.stateChainUnjoin_stateChainJoin`,
+  `Interaction.TypeTree.Path.stateChainJoin_stateChainUnjoin`: joining and unjoining are inverse.
 -/
 
 public section
@@ -168,7 +168,7 @@ def Path.stateChainUnjoin (Stage : Nat → Type u) (spec : (i : Nat) → Stage i
 
 /-- `stateChainUnjoin` after `stateChainJoin` is the identity on telescope paths. -/
 @[simp]
-theorem Path.stateChainUnjoin_join
+theorem Path.stateChainUnjoin_stateChainJoin
     {Stage : Nat → Type u} {spec : (i : Nat) → Stage i → TypeTree}
     {advance : (i : Nat) → (s : Stage i) → Path (spec i s) → Stage (i + 1)} :
     (n : Nat) → (i : Nat) → (s : Stage i) →
@@ -179,12 +179,15 @@ theorem Path.stateChainUnjoin_join
   | n + 1, i, s, ⟨tr₁, rest⟩ => by
       dsimp only [stateChainJoin, stateChainUnjoin]
       rw [stateChainSplit_stateChainAppend]
-      exact congrArg (Sigma.mk tr₁) (stateChainUnjoin_join n _ _ rest)
+      exact congrArg (Sigma.mk tr₁) (stateChainUnjoin_stateChainJoin n _ _ rest)
+
+@[deprecated (since := "2026-12-23")]
+alias Path.stateChainUnjoin_join := Path.stateChainUnjoin_stateChainJoin
 
 /-- `stateChainJoin` after `stateChainUnjoin` is the identity on combined state chain
 paths. -/
 @[simp]
-theorem Path.stateChainJoin_unjoin
+theorem Path.stateChainJoin_stateChainUnjoin
     {Stage : Nat → Type u} {spec : (i : Nat) → Stage i → TypeTree}
     {advance : (i : Nat) → (s : Stage i) → Path (spec i s) → Stage (i + 1)} :
     (n : Nat) → (i : Nat) → (s : Stage i) →
@@ -194,8 +197,11 @@ theorem Path.stateChainJoin_unjoin
   | 0, _, _, ⟨⟩ => rfl
   | n + 1, i, s, tr => by
       dsimp only [Path.stateChainUnjoin, Path.stateChainJoin]
-      rw [stateChainJoin_unjoin n (i + 1)]
+      rw [stateChainJoin_stateChainUnjoin n (i + 1)]
       exact PFunctor.FreeM.Path.append_split _ _ tr
+
+@[deprecated (since := "2026-12-23")]
+alias Path.stateChainJoin_unjoin := Path.stateChainJoin_stateChainUnjoin
 
 /-- Lift a family indexed by the path telescope to a family on the combined
 state chain path. Uses `PFunctor.FreeM.Path.LiftAppend` at each stage. Rewriting with

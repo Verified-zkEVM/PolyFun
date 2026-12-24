@@ -29,10 +29,12 @@ namespace MeasureTheory
 /-- Every function is almost everywhere measurable when the input measure concentrates on a
 countable set of measurable singleton points. -/
 theorem aemeasurable_of_ae_mem_countable {α : Type u} {β : Type v}
-    [MeasurableSpace α] [MeasurableSingletonClass α] [MeasurableSpace β] [Nonempty β]
+    [MeasurableSpace α] [MeasurableSingletonClass α] [MeasurableSpace β]
     {μ : Measure α} {s : Set α} (hs : s.Countable) (hμ : ∀ᵐ a ∂μ, a ∈ s) (f : α → β) :
     AEMeasurable f μ := by
   classical
+  cases isEmpty_or_nonempty β
+  · exact (measurable_of_subsingleton_codomain f).aemeasurable
   exact ⟨s.piecewise f fun _ ↦ Classical.arbitrary β,
     (measurable_const (a := Classical.arbitrary β)).measurable_of_countable_ne
       (hs.mono fun a ha ↦ by_contra fun h ↦ ha (by simp [h])),

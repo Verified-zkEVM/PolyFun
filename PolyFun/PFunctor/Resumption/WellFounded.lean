@@ -40,8 +40,6 @@ universe uA uB uα
 
 namespace PFunctor
 
-attribute [local implicit_reducible] PFunctor.W PFunctor.W.head PFunctor.W.children
-
 namespace Resumption
 
 variable {P : PFunctor.{uA, uB}} {α : Type uα}

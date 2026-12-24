@@ -40,8 +40,6 @@ namespace Interaction.Execution.ReactiveNetwork
 
 open PFunctor ReactiveProcess MonadAttach
 
-attribute [local implicit_reducible] signature Response
-
 variable {Node result S : Type} {boundary : PortBoundary}
   {network : Network Node boundary result}
 

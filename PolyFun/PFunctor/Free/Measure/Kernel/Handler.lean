@@ -192,8 +192,7 @@ end KernelHandler
 namespace FreeM
 
 variable {P : PFunctor.{uA, uB}} [∀ a, MeasurableSpace (P.B a)]
-  [∀ a, DiscreteMeasurableSpace (P.B a)] [∀ a, Countable (P.B a)]
-  [∀ a, MeasurableSingletonClass (P.B a)] (ν : (a : P.A) → Measure (P.B a))
+  [∀ a, Countable (P.B a)] [∀ a, MeasurableSingletonClass (P.B a)] (ν : (a : P.A) → Measure (P.B a))
   {α : Type uR} [MeasurableSpace α]
 
 /-- The kernel interpretation under the stateless kernel of answer measures is the measure fold,

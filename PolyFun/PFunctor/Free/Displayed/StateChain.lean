@@ -104,11 +104,6 @@ theorem stateChainFamily_zero {a : α} {Stage : Nat → Type w}
     (path : Path (FreeM.stateChain a Stage s advance 0 i state)) :
     StateChainFamily (advance := advance) Family 0 i state path = Family i state := rfl
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the path-family lemma below rewrites along a `stateChain` layer there.
-`implicit_reducible` (unlike `reducible`) stays invisible to simp
-validation and instance search. -/
-attribute [local implicit_reducible] FreeM.stateChain in
 /-- A constant family is unaffected by `StateChainFamily`. -/
 theorem stateChainFamily_const {a : α} {Stage : Nat → Type w}
     {s : (i : Nat) → Stage i → FreeM P α}

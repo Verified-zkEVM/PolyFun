@@ -81,8 +81,6 @@ open PFunctor ReactiveProcess MonadAttach
 variable {Node result S : Type} {boundary : PortBoundary}
   {network : Network Node boundary result}
 
-attribute [local implicit_reducible] signature Response
-
 section
 
 variable [DecidableEq Node]
