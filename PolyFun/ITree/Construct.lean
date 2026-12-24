@@ -56,9 +56,8 @@ def diverge : ITree F α :=
     PUnit.unit
 
 @[simp] theorem shape'_diverge :
-    shape' (diverge (F := F) (α := α)) = .mk .step (fun _ => diverge) := by
-  unfold diverge
-  rw [shape'_corec_eq _ _ rfl]
+    shape' (diverge (F := F) (α := α)) = .mk .step (fun _ => diverge) :=
+  shape'_corec_eq _ _ rfl
 
 @[simp] theorem shape_diverge :
     shape (diverge (F := F) (α := α)) = .step := by

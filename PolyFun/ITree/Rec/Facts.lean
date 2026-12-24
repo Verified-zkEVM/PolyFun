@@ -54,60 +54,24 @@ resolution. -/
 attribute [local implicit_reducible] Sum.elim
 
 @[simp] theorem interpMrec_pure (r : α) :
-    interpMrec body
-      (pure (F := (D + E : PFunctor.{max uDA uEA, uB})) r) = pure r := by
-  have hstep :
-      mutualRecStep body
-          (pure (F := (D + E : PFunctor.{max uDA uEA, uB})) r) =
-        .mk (.pure r) PEmpty.elim := by
-    simp [mutualRecStep]
-  apply eq_of_shape'_eq
-  rw [interpMrec, shape'_corec_eq _ _ hstep]
-  unfold ITree.pure
-  rw [ITree.shape'_ofShape]
-  congr 1
-  funext b
-  exact b.elim
+    interpMrec body (pure (F := (D + E : PFunctor.{max uDA uEA, uB})) r) = pure r :=
+  eq_pure_of_dest (shape'_corec_apply (mutualRecStep body) _)
 
-@[simp] theorem interpMrec_step
-    (t : ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
-    interpMrec body (step t) = step (interpMrec body t) := by
-  have hstep : mutualRecStep body (step t) =
-      .mk .step (fun _ => t) := by
-    simp [mutualRecStep]
-  apply eq_of_shape'_eq
-  rw [interpMrec, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+@[simp] theorem interpMrec_step (t : ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
+    interpMrec body (step t) = step (interpMrec body t) :=
+  eq_of_shape'_eq (shape'_corec_apply (mutualRecStep body) _)
 
 /-- Guard a recursive call by one silent step, then interpret its body and continuation. -/
 @[simp] theorem interpMrec_query_recursive (d : D.A)
     (k : D.B d → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
-    interpMrec body (query (.inl d) k) =
-      step (interpMrec body (bind (body d) k)) := by
-  have hstep : mutualRecStep body (query (.inl d) k) =
-      .mk .step (fun _ => bind (body d) k) := by
-    simp [mutualRecStep]
-  apply eq_of_shape'_eq
-  rw [interpMrec, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+    interpMrec body (query (.inl d) k) = step (interpMrec body (bind (body d) k)) :=
+  eq_of_shape'_eq (shape'_corec_apply (mutualRecStep body) _)
 
 /-- Keep an external query and interpret its continuation at each answer. -/
 @[simp] theorem interpMrec_query_external (e : E.A)
     (k : E.B e → ITree (D + E : PFunctor.{max uDA uEA, uB}) α) :
-    interpMrec body (query (.inr e) k) =
-      query e (fun b => interpMrec body (k b)) := by
-  have hstep : mutualRecStep body (query (.inr e) k) =
-      .mk (.query e) k := by
-    simp [mutualRecStep]
-  apply eq_of_shape'_eq
-  rw [interpMrec, shape'_corec_eq _ _ hstep]
-  unfold ITree.query
-  rw [ITree.shape'_ofShape]
-  rfl
+    interpMrec body (query (.inr e) k) = query e (fun b => interpMrec body (k b)) :=
+  eq_of_shape'_eq (shape'_corec_apply (mutualRecStep body) _)
 
 /-- Recursive interpretation is a monad morphism: it commutes with bind
 exactly, including across recursive calls. -/
@@ -130,8 +94,7 @@ theorem interpMrec_bind
       cases a with
       | inl d =>
           simp only [bind_query, interpMrec_query_recursive, bind_step]
-          erw [← bind_assoc (body d) c k]
-          exact .step (bind (body d) c)
+          exact bind_assoc (body d) c k ▸ .step (bind (body d) c)
       | inr e =>
           simp only [bind_query, interpMrec_query_external]
           exact .query e c
@@ -170,11 +133,7 @@ theorem mapSpec_interpMrec {G : PFunctor.{uGA, uB}}
           rw [interpMrec_query_recursive, mapSpec_step, mapSpec_query]
           dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
           rw [interpMrec_query_recursive]
-          have hmap : mapSpec sumLens (bind (body d) c) =
-              bind (mappedBody d) (fun b => mapSpec sumLens (c b)) :=
-            mapSpec_bind sumLens (body d) c
-          erw [← hmap]
-          exact .step (bind (body d) c)
+          exact mapSpec_bind sumLens (body d) c ▸ .step (bind (body d) c)
       | inr e =>
           rw [interpMrec_query_external, mapSpec_query, mapSpec_query]
           dsimp [sumLens, PFunctor.Lens.sumMap, PFunctor.Lens.id]
@@ -201,35 +160,18 @@ def recursiveHandler :
 /-- Interpreting a lifted recursive event agrees with the canonical recursive
 handler up to the productivity guard inserted by `interpMrec`. -/
 theorem interpMrec_lift_inl (d : D.A) :
-    WeakBisim
-      (interpMrec body
-        (lift (F := (D + E : PFunctor.{max uDA uEA, uB})) (.inl d)))
+    WeakBisim (interpMrec body (lift (F := (D + E : PFunctor.{max uDA uEA, uB})) (.inl d)))
       (recursiveHandler body (.inl d)) := by
-  have hbind :
-      bind (body d)
-          (fun b : D.B d =>
-            pure (F := (D + E : PFunctor.{max uDA uEA, uB})) b) =
-        body d :=
-    bind_pure_right (body d)
-  rw [lift, interpMrec_query_recursive]
-  change WeakBisim
-    (step (interpMrec body
-      (bind (body d) (fun b : D.B d =>
-        pure (F := (D + E : PFunctor.{max uDA uEA, uB})) b))))
-    (mutualRec body d)
-  rw [hbind]
+  rw [lift, interpMrec_query_recursive, show bind (body d) pure = body d from bind_pure_right _]
   exact step_weakBisim _
 
 /-- Interpreting a lifted external event forwards it through the canonical
 recursive handler. The trees are equal before promotion to weak
 bisimulation. -/
 theorem interpMrec_lift_inr (e : E.A) :
-    WeakBisim
-      (interpMrec body
-        (lift (F := (D + E : PFunctor.{max uDA uEA, uB})) (.inr e)))
+    WeakBisim (interpMrec body (lift (F := (D + E : PFunctor.{max uDA uEA, uB})) (.inr e)))
       (recursiveHandler body (.inr e)) := by
-  rw [lift, interpMrec_query_external, recursiveHandler_inr]
-  simp only [interpMrec_pure, Handler.id, lift]
+  simp only [lift, interpMrec_query_external, interpMrec_pure, recursiveHandler_inr, Handler.id]
   exact WeakBisim.refl _
 
 /-- Definition bridge: `mutualRec` is the recursive interpreter applied to

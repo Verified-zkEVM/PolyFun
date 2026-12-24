@@ -108,17 +108,8 @@ private theorem iterM_phaseBody_inl (t : ITree E α) :
   refine LawfulMonadIter.iter_uniform (Sum.elim (fun s => bind s k) id) (phaseBody h k)
     (interpStep h) (fun x => eqv_of_eq ?_) (.inl t)
   rcases x with s | u
-  · rcases hs : shape' s with ⟨sh, c⟩
-    cases sh with
-    | pure a =>
-      obtain rfl := eq_pure_of_dest hs
-      simp [phaseBody, phaseView, bind_pure_left, Functor.map_map]
-    | step =>
-      obtain rfl := eq_step_of_dest hs
-      simp [phaseBody, phaseView, bind_step]
-    | query e =>
-      obtain rfl := eq_query_of_dest hs
-      simp [phaseBody, phaseView, bind_query, Functor.map_map]
+  · induction s using shape_cases <;>
+      simp [phaseBody, phaseView, bind_pure_left, bind_step, bind_query, Functor.map_map]
   · simp [phaseBody, Functor.map_map]
 
 omit [MonadIter m] [LawfulMonadIter m] in
@@ -132,19 +123,15 @@ private theorem nestedBody_flatten (x : ITree E α ⊕ ITree E β)
     (hrr : ∀ r, K (.inr (.inr r)) = Pure.pure (.inr r)) :
     nestedBody h k x >>= K = phaseBody h k x := by
   rcases x with s | u
-  · rcases hs : shape' s with ⟨sh, c⟩
-    cases sh with
+  · induction s using shape_cases with
     | pure a =>
-      obtain rfl := eq_pure_of_dest hs
       simp only [nestedBody, phaseBody, phaseView, shape'_pure, map_eq_pure_bind,
         LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
       exact bind_congr fun y => by cases y <;> simp [hrl, hrr]
-    | step =>
-      obtain rfl := eq_step_of_dest hs
+    | step s =>
       simp only [nestedBody, phaseBody, phaseView, shape'_step, LawfulMonad.pure_bind]
       exact hl _
-    | query e =>
-      obtain rfl := eq_query_of_dest hs
+    | query e c =>
       simp only [nestedBody, phaseBody, phaseView, shape'_query, map_eq_pure_bind,
         LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
       exact bind_congr fun b => hl _
@@ -159,40 +146,17 @@ private theorem iterM_nestedBody_inl (t : ITree E α) :
       (interp h t >>= fun a => (fun y => Sum.map Sum.inr id y) <$> interpStep h (k a)) := by
   refine eqv_trans (eqv_symm (LawfulMonadIter.iter_uniform Sum.inl (firstBody h k)
     (nestedBody h k) (fun s => eqv_of_eq ?_) t)) ?_
-  · rcases hs : shape' s with ⟨sh, c⟩
-    cases sh with
-    | pure a =>
-      obtain rfl := eq_pure_of_dest hs
-      simp only [nestedBody, firstBody, shape'_pure, Functor.map_map, Sum.map_inr, id_eq]
-    | step =>
-      obtain rfl := eq_step_of_dest hs
-      simp only [nestedBody, firstBody, shape'_step, map_pure, Sum.map_inl]
-    | query e =>
-      obtain rfl := eq_query_of_dest hs
-      simp only [nestedBody, firstBody, shape'_query, Functor.map_map, Sum.map_inl]
+  · induction s using shape_cases <;> simp [nestedBody, firstBody, Functor.map_map]
   · refine eqv_trans ?_ (eqv_symm (LawfulMonadIter.iter_natural (interpStep h) _ t))
     refine LawfulMonadIter.iter_eqv (fun s => eqv_of_eq ?_) t
-    rcases hs : shape' s with ⟨sh, c⟩
-    cases sh with
-    | pure a =>
-      obtain rfl := eq_pure_of_dest hs
-      simp only [firstBody, shape'_pure, interpStep_pure, map_eq_pure_bind, LawfulMonad.bind_assoc,
-        LawfulMonad.pure_bind]
-    | step =>
-      obtain rfl := eq_step_of_dest hs
-      simp only [firstBody, shape'_step, interpStep_step, LawfulMonad.pure_bind]
-    | query e =>
-      obtain rfl := eq_query_of_dest hs
-      simp only [firstBody, shape'_query, interpStep_query, map_eq_pure_bind,
-        LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
+    induction s using shape_cases <;> simp [firstBody]
 
 /-- The nested loop from the second phase is the interpretation of the residual. -/
 private theorem iterM_iterM_nestedBody_inr (u : ITree E β) :
     Eqv (iterM (iterM (nestedBody h k)) (.inr u)) (interp h u) := by
   refine eqv_symm (LawfulMonadIter.iter_uniform Sum.inr (interpStep h) (iterM (nestedBody h k))
     (fun u => ?_) u)
-  refine eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq ?_)
-  simp only [nestedBody, map_eq_pure_bind, LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
+  exact eqv_trans (LawfulMonadIter.iter_unfold _ _) (eqv_of_eq (by simp [nestedBody]))
 
 /-- Interpreting a sequence agrees with sequencing the interpretations up to iteration
 equivalence. -/
@@ -207,7 +171,7 @@ theorem interp_bind (t : ITree E α) :
   refine eqv_trans (bind_eqv (iterM_nestedBody_inl h k t) fun _ => eqv_refl _) ?_
   rw [LawfulMonad.bind_assoc]
   refine bind_eqv (eqv_refl _) fun a => ?_
-  refine eqv_trans (eqv_of_eq (bind_map_left _ _ _)) ?_
+  rw [bind_map_left]
   refine eqv_trans (bind_eqv (eqv_refl _) fun y => ?_)
     (eqv_symm (LawfulMonadIter.iter_unfold (interpStep h) (k a)))
   rcases y with u | r

@@ -37,6 +37,7 @@ there, which goes through the sum functor's `Sum.elim` child family.
 resolution. -/
 attribute [local implicit_reducible] Sum.elim
 
+/-- Interpreting a return gives its value as `Except.ok`. -/
 @[simp] theorem interpExcept_pure (r : α) :
     interpExcept (ε := ε) (E := E)
       (pure (F := (ExceptE.{uε, uB} ε + E :
@@ -47,56 +48,35 @@ attribute [local implicit_reducible] Sum.elim
         PFunctor.{max uε uEA, uB})) r) =
       .mk (.pure (.ok r)) PEmpty.elim := by
     simp [interpExceptStep]
-  apply eq_of_shape'_eq
-  rw [interpExcept, shape'_corec_eq _ _ hstep]
-  unfold ITree.pure
-  rw [ITree.shape'_ofShape]
-  congr 1
-  funext b
-  exact b.elim
+  exact eq_pure_of_dest (shape'_corec_eq _ _ hstep)
 
+/-- Interpreting a silent step gives a silent step before the interpreted continuation. -/
 @[simp] theorem interpExcept_step
     (t : ITree (ExceptE.{uε, uB} ε + E :
       PFunctor.{max uε uEA, uB}) α) :
     interpExcept (step t) = step (interpExcept t) := by
-  have hstep : interpExceptStep (step t) =
-      .mk .step (fun _ => t) := by
+  have hstep : interpExceptStep (step t) = .mk .step (fun _ => t) := by
     simp [interpExceptStep]
-  apply eq_of_shape'_eq
-  rw [interpExcept, shape'_corec_eq _ _ hstep]
-  unfold ITree.step
-  rw [ITree.shape'_ofShape]
-  rfl
+  exact eq_step_of_dest (c := fun _ => interpExcept t) (shape'_corec_eq _ _ hstep)
 
 /-- Interpreting a throw immediately returns the error. -/
 @[simp] theorem interpExcept_throw (e : ε)
     (k : PEmpty.{uB + 1} →
       ITree (ExceptE.{uε, uB} ε + E : PFunctor.{max uε uEA, uB}) α) :
     interpExcept (query (Sum.inl (α := ε) (β := E.A) e) k) = pure (.error e) := by
-  have hstep : interpExceptStep (query (.inl e) k) =
-      .mk (.pure (.error e)) PEmpty.elim := by
+  have hstep : interpExceptStep (query (.inl e) k) = .mk (.pure (.error e)) PEmpty.elim := by
     simp [interpExceptStep]
-  apply eq_of_shape'_eq
-  rw [interpExcept, shape'_corec_eq _ _ hstep]
-  unfold ITree.pure
-  rw [ITree.shape'_ofShape]
-  congr 1
-  funext b
-  exact b.elim
+  exact eq_pure_of_dest (shape'_corec_eq _ _ hstep)
 
+/-- Interpreting an external event leaves it visible and interprets each continuation. -/
 @[simp] theorem interpExcept_query_external (e : E.A)
     (k : E.B e →
       ITree (ExceptE.{uε, uB} ε + E : PFunctor.{max uε uEA, uB}) α) :
     interpExcept (query (Sum.inr (α := ε) (β := E.A) e) k) =
       query e (fun b => interpExcept (k b)) := by
-  have hstep : interpExceptStep (query (.inr e) k) =
-      .mk (.query e) k := by
+  have hstep : interpExceptStep (query (.inr e) k) = .mk (.query e) k := by
     simp [interpExceptStep]
-  apply eq_of_shape'_eq
-  rw [interpExcept, shape'_corec_eq _ _ hstep]
-  unfold ITree.query
-  rw [ITree.shape'_ofShape]
-  rfl
+  exact eq_query_of_dest (shape'_corec_eq _ _ hstep)
 
 /-- Exception interpretation is the canonical exception-transformer monad
 morphism: a prior error bypasses the continuation. -/

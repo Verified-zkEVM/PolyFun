@@ -158,11 +158,9 @@ def unpack {X : Type uS} : (Poly F α).Obj X → (ViewPoly F α).Obj X
 
 @[simp] theorem pack_unpack {X : Type uS} (layer : (Poly F α).Obj X) :
     pack (unpack layer) = layer := by
-  rcases layer with ⟨shape, next⟩
-  rcases shape with ⟨position | step⟩ | value
+  rcases layer with ⟨(position | step) | value, next⟩
   · rfl
-  · cases step
-    rfl
+  · rfl
   · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
 
 /-- The raw sum-polynomial layer is equivalent to the ergonomic ITree view. -/
@@ -175,11 +173,9 @@ def viewEquiv {X : Type uS} : (Poly F α).Obj X ≃ (ViewPoly F α).Obj X where
 @[simp] theorem unpack_map {X : Type uS} {Y : Type uT} (f : X → Y)
     (layer : (Poly F α).Obj X) :
     unpack ((Poly F α).map f layer) = (ViewPoly F α).map f (unpack layer) := by
-  rcases layer with ⟨shape, next⟩
-  rcases shape with ⟨position | step⟩ | value
+  rcases layer with ⟨(position | step) | value, next⟩
   · rfl
-  · cases step
-    rfl
+  · rfl
   · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
 
 theorem pack_map {X : Type uS} {Y : Type uT} (f : X → Y)
@@ -251,28 +247,20 @@ def ofShape (layer : (ViewPoly F α).Obj (ITree F α)) : ITree F α :=
   ofM (PFunctor.M.mk (pack ((ViewPoly F α).map toM layer)))
 
 private theorem viewMap_ofM_toM (layer : (ViewPoly F α).Obj (ITree F α)) :
-    (ViewPoly F α).map ofM ((ViewPoly F α).map toM layer) = layer := by
-  rw [PFunctor.map_map]
-  exact (ViewPoly F α).id_map layer
+    (ViewPoly F α).map ofM ((ViewPoly F α).map toM layer) = layer := rfl
 
 private theorem viewMap_toM_ofM
     (layer : (ViewPoly F α).Obj (PFunctor.M (Poly F α))) :
-    (ViewPoly F α).map toM ((ViewPoly F α).map ofM layer) = layer := by
-  rw [PFunctor.map_map]
-  exact (ViewPoly F α).id_map layer
+    (ViewPoly F α).map toM ((ViewPoly F α).map ofM layer) = layer := rfl
 
 /-- Destructing a tree assembled from one ergonomic shape layer recovers
 that layer. This mirrors the constructor/destructor equation for `PFunctor.M`. -/
 @[simp] theorem shape'_ofShape (layer : (ViewPoly F α).Obj (ITree F α)) :
     shape' (ofShape layer) = layer := by
-  unfold shape' ofShape
-  rw [PFunctor.M.dest_mk, unpack_pack]
-  exact viewMap_ofM_toM layer
+  rw [ofShape, shape', PFunctor.M.dest_mk, unpack_pack, viewMap_ofM_toM]
 
 @[simp] theorem ofShape_shape' (tree : ITree F α) : ofShape (shape' tree) = tree := by
-  apply toM_injective
-  unfold ofShape shape'
-  rw [viewMap_toM_ofM, pack_unpack, PFunctor.M.mk_dest]
+  rw [ofShape, shape', viewMap_toM_ofM, pack_unpack, PFunctor.M.mk_dest]
 
 /-! ### Smart constructors -/
 
@@ -294,24 +282,21 @@ remains accessible via `shape'`. -/
 def shape (t : ITree F α) : Shape F α :=
   (shape' t).fst
 
-@[simp] theorem shape'_pure (r : α) : shape' (pure (F := F) r) = .mk (.pure r) PEmpty.elim := by
-  rw [pure, shape'_ofShape]
+@[simp] theorem shape'_pure (r : α) : shape' (pure (F := F) r) = .mk (.pure r) PEmpty.elim :=
+  shape'_ofShape _
 
-@[simp] theorem shape'_step (t : ITree F α) : shape' (step t) = .mk .step (fun _ => t) := by
-  rw [step, shape'_ofShape]
+@[simp] theorem shape'_step (t : ITree F α) : shape' (step t) = .mk .step (fun _ => t) :=
+  shape'_ofShape _
 
 @[simp] theorem shape'_query (a : F.A) (k : F.B a → ITree F α) :
     shape' (query a k) = .mk (.query a) k :=
   shape'_ofShape _
 
-@[simp] theorem shape_pure (r : α) : shape (pure (F := F) r) = .pure r := by
-  rw [shape, shape'_pure, PFunctor.Obj.fst_mk]
+@[simp] theorem shape_pure (r : α) : shape (pure (F := F) r) = .pure r := rfl
 
-@[simp] theorem shape_step (t : ITree F α) : shape (step t) = .step := by
-  rw [shape, shape'_step, PFunctor.Obj.fst_mk]
+@[simp] theorem shape_step (t : ITree F α) : shape (step t) = .step := rfl
 
-@[simp] theorem shape_query (a : F.A) (k : F.B a → ITree F α) : shape (query a k) = .query a := by
-  rw [shape, shape'_query, PFunctor.Obj.fst_mk]
+@[simp] theorem shape_query (a : F.A) (k : F.B a → ITree F α) : shape (query a k) = .query a := rfl
 
 /-! ### Corecursion and coinduction -/
 
@@ -326,12 +311,8 @@ theorem shape'_corec_apply {S : Type uS} (next : S → (ViewPoly F α).Obj S) (s
     shape' (corec next seed) =
       .mk ((next seed).fst) (fun direction => corec next ((next seed).snd direction)) := by
   unfold shape' corec
-  rw [PFunctor.M.dest_corec]
-  rcases h : next seed with ⟨shape, children⟩
-  cases shape with
-  | pure value => exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun direction => direction.elim))
-  | step => rfl
-  | query position => rfl
+  rw [PFunctor.M.dest_corec, unpack_map, unpack_pack]
+  rfl
 
 theorem shape'_corec_eq {S : Type uS} {shape : (ViewPoly F α).A}
     {children : (ViewPoly F α).B shape → S}
@@ -344,15 +325,11 @@ theorem shape'_corec_eq {S : Type uS} {shape : (ViewPoly F α).A}
 /-- Recover the raw destructor by repacking `shape'` and unwrapping its children. -/
 theorem pack_shape' (tree : ITree F α) :
     pack ((ViewPoly F α).map toM (shape' tree)) = PFunctor.M.dest tree.toM := by
-  unfold shape'
-  rw [viewMap_toM_ofM, pack_unpack]
+  rw [shape', viewMap_toM_ofM, pack_unpack]
 
 /-- The computational destructor is injective. -/
-theorem eq_of_shape'_eq {left right : ITree F α} (h : shape' left = shape' right) :
-    left = right := by
-  apply toM_injective
-  apply PFunctor.M.eq_of_dest_eq
-  rw [← pack_shape' left, ← pack_shape' right, h]
+theorem eq_of_shape'_eq {left right : ITree F α} (h : shape' left = shape' right) : left = right :=
+  Function.LeftInverse.injective ofShape_shape' h
 
 @[simp] theorem shape'_inj {left right : ITree F α} :
     shape' left = shape' right ↔ left = right :=
@@ -366,27 +343,17 @@ theorem bisim (R : ITree F α → ITree F α → Prop)
     ∀ left right, R left right → left = right := by
   intro left right hrel
   apply toM_injective
-  refine PFunctor.Resumption.bisim (p := F + PFunctor.y.{uA, uB})
-    (fun x y => R (ofM x) (ofM y)) ?_ hrel
+  refine PFunctor.M.bisim (fun x y => R (ofM x) (ofM y)) ?_ _ _ hrel
   intro rawLeft rawRight hraw
-  obtain ⟨shape, leftNext, rightNext, hleft, hright, hnext⟩ :=
-    step (ofM rawLeft) (ofM rawRight) hraw
-  have hleftRaw : PFunctor.M.dest rawLeft =
-      pack ((ViewPoly F α).map toM (.mk shape leftNext)) := by
-    rw [← pack_shape' (ofM rawLeft), hleft]
-  have hrightRaw : PFunctor.M.dest rawRight =
-      pack ((ViewPoly F α).map toM (.mk shape rightNext)) := by
-    rw [← pack_shape' (ofM rawRight), hright]
-  have hl := congrArg (PFunctor.Resumption.unpack (p := F + PFunctor.y.{uA, uB})) hleftRaw
-  have hr := congrArg (PFunctor.Resumption.unpack (p := F + PFunctor.y.{uA, uB})) hrightRaw
+  obtain ⟨shape, leftNext, rightNext, hleft, hright, hnext⟩ := step _ _ hraw
+  have hl : PFunctor.M.dest rawLeft = pack ((ViewPoly F α).map toM (.mk shape leftNext)) := by
+    rw [← hleft, pack_shape']
+  have hr : PFunctor.M.dest rawRight = pack ((ViewPoly F α).map toM (.mk shape rightNext)) := by
+    rw [← hright, pack_shape']
   cases shape with
-  | pure value => exact .pure value hl hr
-  | step =>
-    exact .query (.inr PUnit.unit) (fun d => (leftNext d).toM) (fun d => (rightNext d).toM)
-      hl hr hnext
-  | query position =>
-    exact .query (.inl position) (fun d => (leftNext d).toM) (fun d => (rightNext d).toM)
-      hl hr hnext
+  | pure value => exact ⟨.inr value, _, _, hl, hr, fun direction => direction.elim⟩
+  | step => exact ⟨.inl (.inr PUnit.unit), _, _, hl, hr, hnext⟩
+  | query position => exact ⟨.inl (.inl position), _, _, hl, hr, hnext⟩
 
 /-- One step of an equality proof for two families of trees indexed by the same state.
 Equal trees close the proof. Matching silent steps or queries pass it to the next state,
@@ -406,39 +373,28 @@ theorem bisim_of_step {S : Type uS} (left right : S → ITree F α)
   refine bisim (fun x y => BisimStep left right x y) ?_ _ _ (h s)
   intro x y hxy
   cases hxy with
-  | refl =>
-      rcases he : shape' x with ⟨a, k⟩
-      exact ⟨a, k, k, rfl, rfl, fun _ => .refl _⟩
+  | refl => exact ⟨_, _, _, rfl, rfl, fun _ => .refl _⟩
   | step i => exact ⟨.step, _, _, shape'_step _, shape'_step _, fun _ => h i⟩
   | query a next => exact ⟨.query a, _, _, shape'_query _ _, shape'_query _ _, fun b => h (next b)⟩
 
 /-- Finality of `ITree.corec` in the computational view. -/
-theorem corec_unique {S : Type uS} (next : S → (ViewPoly F α).Obj S)
-    (f : S → ITree F α)
-    (hf : ∀ state, shape' (f state) = (ViewPoly F α).map f (next state)) :
-    f = corec next := by
-  have hraw : (fun state => (f state).toM) =
-      PFunctor.M.corec (fun state => pack (next state)) := by
-    apply PFunctor.M.corec_unique
-    intro state
-    rw [← pack_shape' (f state), hf, pack_map, pack_map, PFunctor.map_map]
-    rfl
-  funext state
-  apply toM_injective
-  exact congrFun hraw state
+theorem corec_unique {S : Type uS} (next : S → (ViewPoly F α).Obj S) (f : S → ITree F α)
+    (hf : ∀ state, shape' (f state) = (ViewPoly F α).map f (next state)) : f = corec next := by
+  have hraw : (fun state => (f state).toM) = PFunctor.M.corec (fun state => pack (next state)) :=
+    PFunctor.M.corec_unique _ _ fun state => by
+      rw [← pack_shape' (f state), hf]
+      exact pack_map (fun state => (f state).toM) (next state)
+  exact funext fun state => toM_injective (congrFun hraw state)
 
 /-- Corecursing from `shape'` reconstructs the original tree. -/
 @[simp] theorem corec_shape' (tree : ITree F α) : corec shape' tree = tree := by
-  have h := corec_unique (F := F) (α := α) shape' id
-    (fun current => (ViewPoly F α).id_map (shape' current) |>.symm)
+  have h := corec_unique shape' id fun current => ((ViewPoly F α).id_map (shape' current)).symm
   exact (congrFun h tree).symm
 
 /-- Relational comparison of two ITree corecursors. -/
 theorem corec_eq_corec {S : Type uS} {T : Type uT}
-    (leftStep : S → (ViewPoly F α).Obj S)
-    (rightStep : T → (ViewPoly F α).Obj T)
-    (R : S → T → Prop) (leftSeed : S) (rightSeed : T)
-    (hseed : R leftSeed rightSeed)
+    (leftStep : S → (ViewPoly F α).Obj S) (rightStep : T → (ViewPoly F α).Obj T)
+    (R : S → T → Prop) (leftSeed : S) (rightSeed : T) (hseed : R leftSeed rightSeed)
     (hstep : ∀ left right, R left right → ∃ shape leftNext rightNext,
       leftStep left = .mk shape leftNext ∧ rightStep right = .mk shape rightNext ∧
         ∀ direction, R (leftNext direction) (rightNext direction)) :
@@ -447,43 +403,32 @@ theorem corec_eq_corec {S : Type uS} {T : Type uT}
     ∃ leftState rightState, R leftState rightState ∧
       left = corec leftStep leftState ∧ right = corec rightStep rightState
   refine bisim Srel ?_ _ _ ⟨leftSeed, rightSeed, hseed, rfl, rfl⟩
-  rintro left right ⟨leftState, rightState, hrel, rfl, rfl⟩
-  obtain ⟨shape, leftNext, rightNext, hleft, hright, hnext⟩ :=
-    hstep leftState rightState hrel
-  refine ⟨shape, fun direction => corec leftStep (leftNext direction),
-    fun direction => corec rightStep (rightNext direction), ?_, ?_, ?_⟩
-  · exact shape'_corec_eq leftStep leftState hleft
-  · exact shape'_corec_eq rightStep rightState hright
-  · exact fun direction => ⟨leftNext direction, rightNext direction, hnext direction, rfl, rfl⟩
+  rintro _ _ ⟨leftState, rightState, hrel, rfl, rfl⟩
+  obtain ⟨shape, leftNext, rightNext, hleft, hright, hnext⟩ := hstep leftState rightState hrel
+  exact ⟨shape, _, _, shape'_corec_eq leftStep leftState hleft,
+    shape'_corec_eq rightStep rightState hright,
+    fun direction => ⟨leftNext direction, rightNext direction, hnext direction, rfl, rfl⟩⟩
 
 /-! ### Destructor-injectivity helpers -/
 
 /-- A tree whose `shape'` exposes a `.pure` head is that pure leaf. The
 direction continuation over the empty fiber is irrelevant. -/
-theorem eq_pure_of_dest {t : ITree F α} {r : α}
-    {c : (ViewPoly F α).B (.pure r) → ITree F α}
+theorem eq_pure_of_dest {t : ITree F α} {r : α} {c : (ViewPoly F α).B (.pure r) → ITree F α}
     (h : shape' t = .mk (.pure r) c) : t = pure r := by
-  apply eq_of_shape'_eq
-  rw [h, shape'_pure]
-  change ((.mk (.pure r) c) : (ViewPoly F α).Obj _) = .mk (.pure r) PEmpty.elim
-  congr 1
-  funext z
-  exact z.elim
+  obtain rfl : c = PEmpty.elim := funext fun direction => direction.elim
+  exact eq_of_shape'_eq (h.trans (shape'_pure r).symm)
 
 /-- A tree whose `shape'` exposes a `.step` head is a silent step in
 front of its unique subtree. -/
 theorem eq_step_of_dest {t : ITree F α} {c : (ViewPoly F α).B .step → ITree F α}
-    (h : shape' t = .mk .step c) : t = step (c PUnit.unit) := by
-  apply eq_of_shape'_eq
-  rw [h, shape'_step]
+    (h : shape' t = .mk .step c) : t = step (c PUnit.unit) :=
+  eq_of_shape'_eq (h.trans (shape'_step (c PUnit.unit)).symm)
 
 /-- A tree whose `shape'` exposes a `.query a` head is that visible
 query with its continuation. -/
-theorem eq_query_of_dest {t : ITree F α} {a : F.A}
-    {c : (ViewPoly F α).B (.query a) → ITree F α}
-    (h : shape' t = .mk (.query a) c) : t = query a c := by
-  apply eq_of_shape'_eq
-  rw [h, shape'_query]
+theorem eq_query_of_dest {t : ITree F α} {a : F.A} {c : (ViewPoly F α).B (.query a) → ITree F α}
+    (h : shape' t = .mk (.query a) c) : t = query a c :=
+  eq_of_shape'_eq (h.trans (shape'_query a c).symm)
 
 /-- Case analysis on the head of a tree, for `Prop`-valued motives: a pure leaf, a silent step, or
 a visible query. Use it as `induction t using ITree.shape_cases`; it is not registered as the
@@ -575,7 +520,6 @@ theorem iterM_eq_iter {β : Type uα} (body : β → ITree F (β ⊕ α)) (init 
       shape' (corec (iterStep body) (body init)) := rfl
 
 @[simp] theorem shape_lift (a : F.A) :
-    shape (α := no_index (F.B a)) (lift (F := F) a) = .query a := by
-  rw [lift, shape_query]
+    shape (α := no_index (F.B a)) (lift (F := F) a) = .query a := rfl
 
 end ITree

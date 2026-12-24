@@ -102,10 +102,7 @@ theorem denote_le_of_approximants_le (ret : α → D) (alg : ContinuousAlgebra P
     (h : ∀ n, (domainStep ret alg).approximants n tree ≤ bound) :
     denote ret alg tree ≤ bound := by
   rw [denote_eq_fix]
-  apply ωSup_le
-  intro n
-  simpa only [Chain.coe_map, Function.comp_apply, Pi.evalOrderHom, OrderHom.coe_mk,
-    Function.eval] using h n
+  exact ωSup_le _ _ h
 
 /-- The denotation satisfies the one-step interpretation equations. -/
 theorem denote_eq (ret : α → D) (alg : ContinuousAlgebra P D) (tree : ITree P α) :
@@ -186,13 +183,7 @@ theorem TauSteps.approximants_le (ret : α → D) (alg : ContinuousAlgebra P D)
       | succ n =>
           have hs : (domainStep ret alg).approximants (n + 1) t =
               (domainStep ret alg).approximants n (next PUnit.unit) := by
-            rw [ContinuousHom.approximants_succ]
-            change (match shape' t with
-              | .mk (.pure v) _ => ret v
-              | .mk .step k => (domainStep ret alg).approximants n (k PUnit.unit)
-              | .mk (.query a) k => alg a
-                  (fun b => (domainStep ret alg).approximants n (k b))) = _
-            rw [ht]
+            simp only [ContinuousHom.approximants_succ, domainStep, ContinuousHom.ofFun_apply, ht]
           rw [hs]
           exact le_trans ((domainStep ret alg).approximants.monotone (Nat.le_succ n) _) ih
 
@@ -205,28 +196,21 @@ theorem WeakBisim.approximants_le_denote (ret : α → D) (alg : ContinuousAlgeb
   | succ n ih =>
       obtain ⟨t', s', ht, hs, hm⟩ := h.dest
       apply le_trans (ht.approximants_le ret alg (n + 1))
-      rw [hs.denote_eq ret alg]
-      rw [ContinuousHom.approximants_succ]
+      rw [hs.denote_eq ret alg, ITree.denote_eq]
+      simp only [ContinuousHom.approximants_succ, domainStep, ContinuousHom.ofFun_apply]
       cases hm with
-      | pure r ht hs => simp [domainStep, ht, ITree.denote_eq, hs]
+      | pure r ht hs => rw [ht, hs]
       | query a c c' ht hs hcc =>
-          change (match shape' t' with
-            | .mk (.pure v) _ => ret v
-            | .mk .step k => (domainStep ret alg).approximants n (k PUnit.unit)
-            | .mk (.query a) k => alg a
-                (fun b => (domainStep ret alg).approximants n (k b))) ≤ _
-          rw [ht, ITree.denote_eq, hs]
+          rw [ht, hs]
           exact (alg a).monotone (fun b => ih (hcc b))
       | tau c c' ht hs hcc =>
-          change (domainStep ret alg ((domainStep ret alg).approximants n)) t' ≤ _
-          simp only [domainStep, ContinuousHom.ofFun_apply, ht]
-          rw [ITree.denote_eq, hs]
+          rw [ht, hs]
           exact ih hcc
 
 /-- Weak bisimulation preserves every continuous-algebra denotation. -/
 theorem WeakBisim.denote_eq (ret : α → D) (alg : ContinuousAlgebra P D)
-    {t s : ITree P α} (h : WeakBisim t s) : denote ret alg t = denote ret alg s := by
-  exact le_antisymm
+    {t s : ITree P α} (h : WeakBisim t s) : denote ret alg t = denote ret alg s :=
+  le_antisymm
     (denote_le_of_approximants_le ret alg t _ (h.approximants_le_denote ret alg))
     (denote_le_of_approximants_le ret alg s _ (h.symm.approximants_le_denote ret alg))
 

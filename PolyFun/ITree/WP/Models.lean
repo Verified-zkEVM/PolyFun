@@ -58,13 +58,10 @@ theorem wpTotal_toITree (x : FreeM F α) (post : α → l) :
 
 /-- On a finite program, partial correctness is the fold of the spec. -/
 theorem wpPartial_toITree (x : FreeM F α) (post : α → l) :
-    wpPartial Φ (FreeM.toITree x) post = FreeM.wpFold Φ x post := by
-  induction x with
-  | pure a =>
-    rw [FreeM.toITree_pure, wpPartial_pure hΦ, FreeM.wpFold_pure]
-  | lift_bind a r ih =>
-    rw [← FreeM.liftBind_eq, FreeM.toITree_liftBind, wpPartial_query hΦ, FreeM.wpFold_liftBind]
-    exact congrArg (Φ a) (funext ih)
+    wpPartial Φ (FreeM.toITree x) post = FreeM.wpFold Φ x post :=
+  -- The partial reading is the total reading in the order dual.
+  have hdual : OpSpec.Monotone (l := lᵒᵈ) Φ := fun a _ _ h => hΦ a h
+  wpTotal_toITree hdual x post
 
 end Free
 
@@ -81,37 +78,25 @@ include hΦ
 `ULift.down`. A reading valued in a small universe, such as `Prop`, so reaches the result universe
 that `MAlgOrdered` needs. -/
 theorem wpTotal_ulift (t : ITree F α) (post : α → ULift.{w'} l) :
-    wpTotal Φ.ulift t post = ⟨wpTotal Φ t fun a => (post a).down⟩ := by
-  apply le_antisymm
-  · refine wpTotal_le_of_wpStepFun_le
+    wpTotal Φ.ulift t post = ⟨wpTotal Φ t fun a => (post a).down⟩ :=
+  le_antisymm
+    (wpTotal_le_of_wpStepFun_le
       (X := fun t => (⟨wpTotal Φ t fun a => (post a).down⟩ : ULift.{w'} l))
-      (le_of_eq (wpStepFun_eq_self _ _ (fun r => ?_) (fun t => ?_) (fun a k => ?_))) t
-    · rw [wpTotal_pure hΦ]
-    · rw [wpTotal_step hΦ]
-    · rw [wpTotal_query hΦ]
-      rfl
-  · exact wpTotal_le_of_wpStepFun_le (X := fun t => (wpTotal Φ.ulift t post).down)
-      (le_of_eq (wpStepFun_eq_self _ _
+      (wpStepFun_eq_self _ _
+        (fun r => by rw [wpTotal_pure hΦ])
+        (fun t => by rw [wpTotal_step hΦ])
+        (fun a k => by rw [wpTotal_query hΦ]; rfl)).le t)
+    (wpTotal_le_of_wpStepFun_le (X := fun t => (wpTotal Φ.ulift t post).down)
+      (wpStepFun_eq_self _ _
         (fun r => by rw [wpTotal_pure hΦ.ulift])
         (fun t => by rw [wpTotal_step hΦ.ulift])
-        (fun a k => by rw [wpTotal_query hΦ.ulift]; rfl))) t
+        (fun a k => by rw [wpTotal_query hΦ.ulift]; rfl)).le t)
 
 /-- Reading a lifted spec partially is lifting the partial reading. -/
 theorem wpPartial_ulift (t : ITree F α) (post : α → ULift.{w'} l) :
-    wpPartial Φ.ulift t post = ⟨wpPartial Φ t fun a => (post a).down⟩ := by
-  apply le_antisymm
-  · exact le_wpPartial_of_le_wpStepFun (X := fun t => (wpPartial Φ.ulift t post).down)
-      (le_of_eq (wpStepFun_eq_self _ _
-        (fun r => by rw [wpPartial_pure hΦ.ulift])
-        (fun t => by rw [wpPartial_step hΦ.ulift])
-        (fun a k => by rw [wpPartial_query hΦ.ulift]; rfl)).symm) t
-  · refine le_wpPartial_of_le_wpStepFun
-      (X := fun t => (⟨wpPartial Φ t fun a => (post a).down⟩ : ULift.{w'} l))
-      (le_of_eq (wpStepFun_eq_self _ _ (fun r => ?_) (fun t => ?_) (fun a k => ?_)).symm) t
-    · rw [wpPartial_pure hΦ]
-    · rw [wpPartial_step hΦ]
-    · rw [wpPartial_query hΦ]
-      rfl
+    wpPartial Φ.ulift t post = ⟨wpPartial Φ t fun a => (post a).down⟩ :=
+  have hdual : OpSpec.Monotone (l := lᵒᵈ) Φ := fun a _ _ h => hΦ a h
+  wpTotal_ulift hdual t post
 
 end ULift
 
@@ -145,20 +130,17 @@ theorem domainStep_eq_wpStepFun (post : α → l) :
     ⇑(domainStep post alg) = wpStepFun alg.toOpSpec post := by
   funext X t
   simp only [domainStep, ContinuousHom.ofFun_apply, wpStepFun]
-  rcases shape' t with ⟨head, next⟩
-  cases head <;> rfl
+  rcases shape' t with ⟨_ | _ | _, _⟩ <;> rfl
 
 /-- The continuous denotation is the total reading of the algebra, read as a spec: both are least
 solutions of the same one-step equations. -/
 theorem denote_eq_wpTotal (post : α → l) (t : ITree F α) :
-    denote post alg t = wpTotal alg.toOpSpec t post := by
-  rw [denote_eq_fix]
-  have hfix : (domainStep post alg).fix = (wpStep alg.toOpSpec_monotone post).lfp := by
-    refine (ContinuousHom.isLeast_fix (domainStep post alg)).unique ?_
-    have h := OrderHom.isLeast_lfp_le (wpStep alg.toOpSpec_monotone post)
-    simpa only [wpStep, OrderHom.coe_mk, ← domainStep_eq_wpStepFun] using h
-  rw [hfix]
-  rfl
+    denote post alg t = wpTotal alg.toOpSpec t post :=
+  le_antisymm
+    (denote_le post alg (wpTotal alg.toOpSpec · post)
+      (by rw [domainStep_eq_wpStepFun, wpStepFun_wpTotal alg.toOpSpec_monotone]) t)
+    (wpTotal_le_of_wpStepFun_le (wpStepFun_eq_self _ _
+      (denote_pure post alg) (denote_step post alg) (denote_query post alg)).le t)
 
 end Denote
 

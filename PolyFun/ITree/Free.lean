@@ -50,22 +50,17 @@ def toITree (program : FreeM E α) : _root_.ITree E α :=
   Resumption.toITree (toResumption program)
 
 @[simp] theorem toITree_pure (value : α) :
-    toITree (pure value : FreeM E α) = ITree.pure value := by
-  simp [toITree]
+    toITree (pure value : FreeM E α) = ITree.pure value :=
+  Resumption.toITree_pure value
 
-theorem toITree_liftBind (position : E.A)
-    (next : E.B position → FreeM E α) :
+theorem toITree_liftBind (position : E.A) (next : E.B position → FreeM E α) :
     toITree (FreeM.liftBind position next) =
-      ITree.query position fun direction => toITree (next direction) := by
-  unfold toITree
-  rw [FreeM.toResumption_liftBind,
-    Resumption.toITree_query]
+      ITree.query position fun direction => toITree (next direction) :=
+  Resumption.toITree_query position _
 
 @[simp] theorem toITree_lift (position : E.A) :
     toITree (FreeM.lift position) = ITree.lift position := by
-  rw [FreeM.lift, toITree_liftBind]
-  simp only [toITree_pure]
-  rfl
+  simp only [FreeM.lift, toITree_liftBind, toITree_pure, ITree.lift]
 
 @[simp] theorem toITree_bind (program : FreeM E α)
     (next : α → FreeM E β) :
@@ -110,14 +105,7 @@ theorem exists_toITree_iff (tree : _root_.ITree E α) :
       ∃ computation : Resumption E α,
         Resumption.WellFounded computation ∧
           Resumption.toITree computation = tree := by
-  constructor
-  · rintro ⟨program, rfl⟩
-    exact ⟨toResumption program, wellFounded_toResumption program, rfl⟩
-  · rintro ⟨computation, wellFounded, rfl⟩
-    let program := equivWellFoundedResumption.symm ⟨computation, wellFounded⟩
-    refine ⟨program, ?_⟩
-    unfold toITree
-    rw [equivWellFoundedResumption_symm_apply computation wellFounded]
+  simp only [← exists_toResumption_iff, exists_exists_eq_and, toITree]
 
 /-- The finite-program embedding as a monad homomorphism. -/
 def toITreeHom : FreeM E →ᵐ _root_.ITree E where
@@ -167,21 +155,9 @@ theorem toITree_liftM_weakBisim
       exact ITree.WeakBisim.refl _
   | lift_bind position next ih =>
       change ITree.WeakBisim
-        (toITree (FreeM.bind (handler position)
-          (fun direction => (next direction).liftM handler)))
-        (ITree.simulate (ITree.Handler.ofFree handler)
-          (toITree (FreeM.liftBind position next)))
+        (toITree (FreeM.bind (handler position) fun direction => (next direction).liftM handler))
+        (ITree.simulate (ITree.Handler.ofFree handler) (toITree (FreeM.liftBind position next)))
       rw [toITree_bind, toITree_liftBind]
-      have hcontinuations :
-          ITree.WeakBisim
-            (ITree.bind (toITree (handler position))
-              (fun direction => toITree ((next direction).liftM handler)))
-            (ITree.bind (ITree.Handler.ofFree handler position)
-              (fun direction => ITree.simulate (ITree.Handler.ofFree handler)
-                (toITree (next direction)))) :=
-        ITree.bind_weakBisim_cont ih
-      exact hcontinuations.trans
-        (ITree.simulate_query (ITree.Handler.ofFree handler) position
-          (fun direction => toITree (next direction))).symm
+      exact (ITree.bind_weakBisim_cont ih).trans (ITree.simulate_query _ position _).symm
 
 end PFunctor.FreeM
