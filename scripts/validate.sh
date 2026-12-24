@@ -98,7 +98,7 @@ if (( run_lint )); then
     Examples.Tutorials.LazyRandomOracle \
     Examples.Tutorials.ReviewableWorkflows Examples.Tutorials.FairWorkQueues \
     Examples.Tutorials.BoundedController Examples.Tutorials.LazyLanguages Examples.Tutorials.SequentialGames \
-    Examples.IO.Console Examples.IO.Storage \
+    Examples.IO.Console Examples.IO.Storage Examples.IO.Clock Examples.IO.AppendLog \
     Examples.Tutorials.ScopedPrograms Examples.Tutorials.ScopedEffects \
     Examples.Tutorials.ScopedExecution Examples.Tutorials.ScopedFamily \
     Examples.Tutorials.ScopedDomains \
@@ -143,7 +143,8 @@ if (( run_axioms )); then
     --root Examples.Tutorials.ScopedVectors \
     --root Examples.Tutorials.TreeTensorTraversal --root Examples.Tutorials.TreeTensorScatter \
     --root Examples.Tutorials.TreeTensorReshape --root Examples.Tutorials.TreeTensorEuclidean \
-    --root Examples.IO.Console --root Examples.IO.Storage --root Examples.Parliament \
+    --root Examples.IO.Console --root Examples.IO.Storage \
+    --root Examples.IO.Clock --root Examples.IO.AppendLog --root Examples.Parliament \
     --root PolyFunTest.IPFunctor.Scoped.Import.Toy \
     --root PolyFunTest.IPFunctor.Scoped.Import.ToyImport \
     --root PolyFunParliamentMain --check

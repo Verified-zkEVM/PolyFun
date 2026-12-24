@@ -20,7 +20,7 @@ lintDriverArgs = [
   "Examples.Tutorials.LazyLanguages", "Examples.Tutorials.SequentialGames",
   "Examples.Tutorials.TreeTensorTraversal", "Examples.Tutorials.TreeTensorScatter", "Examples.Tutorials.TreeTensorReshape",
   "Examples.Tutorials.TreeTensorEuclidean",
-  "Examples.IO.Console", "Examples.IO.Storage",
+  "Examples.IO.Console", "Examples.IO.Storage", "Examples.IO.Clock", "Examples.IO.AppendLog",
   "Examples.Parliament", "PolyFunParliamentMain"
 ]
 testDriver = "PolyFunTest"
