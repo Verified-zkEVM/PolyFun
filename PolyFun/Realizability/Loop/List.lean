@@ -406,8 +406,7 @@ theorem implements_foldlM :
   · change ((step (input, acc, head)).bind _).bind _ =
       (FreeM.map _ (step (input, acc, head))).bind _
     rw [FreeM.bind_map, FreeM.bind_assoc]
-    refine congrArg (FreeM.bind (step (input, acc, head))) (funext fun acc' ↦ ?_)
-    exact FreeM.liftBind_bind tick _ _
+    exact congrArg (FreeM.bind _) (funext fun _ ↦ FreeM.liftBind_bind tick _ _)
 
 end FoldlM
 
@@ -514,10 +513,7 @@ theorem implements_findSomeM? :
   · rw [List.findSomeM?_cons]
     change ((step (input, head)).bind _).bind _ = (FreeM.map _ (step (input, head))).bind _
     rw [FreeM.bind_map, FreeM.bind_assoc]
-    refine congrArg (FreeM.bind (step (input, head))) (funext fun found ↦ ?_)
-    rcases found with _ | _
-    · exact FreeM.liftBind_bind tick _ _
-    · rfl
+    exact congrArg (FreeM.bind _) (funext fun found ↦ by cases found <;> rfl)
 
 end FindSomeM
 

@@ -127,9 +127,8 @@ theorem _root_.PFunctor.Lens.pullChoicePosIdx_enabled [DecidableEq r.A]
     (d : r.B (lens.toFunA a)) :
     lens.pullChoicePosIdx (a, ⟨lens.toFunA a, d⟩) =
       some ((lens.toFunB a d).elim
-        (fun d₁ => Sum.inl ⟨a.1, d₁⟩) (fun d₂ => Sum.inr ⟨a.2, d₂⟩)) := by
-  unfold Lens.pullChoicePosIdx
-  rw [dite_eq_left rfl]
+        (fun d₁ => Sum.inl ⟨a.1, d₁⟩) (fun d₂ => Sum.inr ⟨a.2, d₂⟩)) :=
+  dite_eq_left rfl
 
 /-! ## The fused product-state combinator -/
 
@@ -147,9 +146,7 @@ def Realization.choiceProd
     (hlens : lens.IsChoiceAdmissible C left right target) :
     Realization C target ((s.choiceProd t).wrap lens) where
   state := P.prod R₁.state R₂.state
-  expose_mem :=
-    (C.comp_mem (P.map_mem R₁.expose_mem R₂.expose_mem) hlens.onPos).congr
-      fun _ => rfl
+  expose_mem := (C.comp_mem (P.map_mem R₁.expose_mem R₂.expose_mem) hlens.onPos :)
   update? := fun y =>
     (hlens.pull? ((s.expose y.1.1, t.expose y.1.2), y.2)).bind fun i =>
       i.elim
@@ -157,87 +154,38 @@ def Realization.choiceProd
         (fun i₂ => (R₂.update? (y.1.2, i₂)).map fun n => (y.1.1, n))
   update_mem := by
     have hpull : C.Hom (P.prod (P.prod R₁.state R₂.state) target.idx)
-        (StepClass.HasOption.option (Su.sum left.idx right.idx))
+        (O.option (Su.sum left.idx right.idx))
         fun y => hlens.pull? ((s.expose y.1.1, t.expose y.1.2), y.2) :=
-      (C.comp_mem
-        (P.map_mem (P.map_mem R₁.expose_mem R₂.expose_mem)
-          (C.id_mem target.idx))
-        hlens.onPull).congr fun _ => rfl
-    have hpullState : C.Hom (P.prod (P.prod R₁.state R₂.state) target.idx)
-        (P.prod (StepClass.HasOption.option (Su.sum left.idx right.idx))
-          (P.prod R₁.state R₂.state))
-        fun y => (hlens.pull? ((s.expose y.1.1, t.expose y.1.2), y.2), y.1) :=
-      P.pair_mem hpull (P.fst_mem _ _)
+      C.comp_mem (P.pairRight_mem (P.map_mem R₁.expose_mem R₂.expose_mem)) hlens.onPull
     have hleft : C.Hom (P.prod left.idx (P.prod R₁.state R₂.state))
-        (StepClass.HasOption.option (P.prod R₁.state R₂.state))
+        (O.option (P.prod R₁.state R₂.state))
         fun x => (R₁.update? (x.2.1, x.1)).map fun n => (n, x.2.2) := by
       have hreorder : C.Hom (P.prod left.idx (P.prod R₁.state R₂.state))
-          (P.prod (P.prod R₁.state left.idx) R₂.state)
-          fun x => ((x.2.1, x.1), x.2.2) :=
-        P.pair_mem
-          (P.pair_mem
-            ((C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _)).congr fun _ => rfl)
-            (P.fst_mem _ _))
-          ((C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _)).congr fun _ => rfl)
-      have hstep : C.Hom (P.prod (P.prod R₁.state left.idx) R₂.state)
-          (P.prod (StepClass.HasOption.option R₁.state) R₂.state)
-          (Prod.map R₁.update? id) :=
-        P.map_mem R₁.update_mem (C.id_mem R₂.state)
-      have hrepack : C.Hom
-          (P.prod (StepClass.HasOption.option R₁.state) R₂.state)
-          (StepClass.HasOption.option (P.prod R₁.state R₂.state))
-          fun y => y.1.map fun j => (j, y.2) :=
-        StepClass.HasOption.omapCtx_mem
-          (P.pair_mem (P.fst_mem _ _) (P.snd_mem _ _))
-      exact (C.comp_mem hreorder (C.comp_mem hstep hrepack)).congr fun _ => rfl
+          (P.prod (P.prod R₁.state left.idx) R₂.state) fun x => ((x.2.1, x.1), x.2.2) :=
+        P.pair_mem (P.pair_mem (C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _)) (P.fst_mem _ _))
+          (C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _))
+      exact C.comp_mem hreorder
+        (C.comp_mem (P.pairRight_mem R₁.update_mem) (O.omapCtx_mem (C.id_mem _)))
     have hright : C.Hom (P.prod right.idx (P.prod R₁.state R₂.state))
-        (StepClass.HasOption.option (P.prod R₁.state R₂.state))
+        (O.option (P.prod R₁.state R₂.state))
         fun x => (R₂.update? (x.2.2, x.1)).map fun n => (x.2.1, n) := by
       have hreorder : C.Hom (P.prod right.idx (P.prod R₁.state R₂.state))
-          (P.prod (P.prod R₂.state right.idx) R₁.state)
-          fun x => ((x.2.2, x.1), x.2.1) :=
-        P.pair_mem
-          (P.pair_mem
-            ((C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _)).congr fun _ => rfl)
-            (P.fst_mem _ _))
-          ((C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _)).congr fun _ => rfl)
-      have hstep : C.Hom (P.prod (P.prod R₂.state right.idx) R₁.state)
-          (P.prod (StepClass.HasOption.option R₂.state) R₁.state)
-          (Prod.map R₂.update? id) :=
-        P.map_mem R₂.update_mem (C.id_mem R₁.state)
-      have hrepack : C.Hom
-          (P.prod (StepClass.HasOption.option R₂.state) R₁.state)
-          (StepClass.HasOption.option (P.prod R₁.state R₂.state))
-          fun y => y.1.map fun j => (y.2, j) :=
-        StepClass.HasOption.omapCtx_mem
-          (P.pair_mem (P.snd_mem _ _) (P.fst_mem _ _))
-      exact (C.comp_mem hreorder (C.comp_mem hstep hrepack)).congr fun _ => rfl
-    have hroute : C.Hom
-        (P.prod (Su.sum left.idx right.idx) (P.prod R₁.state R₂.state))
-        (StepClass.HasOption.option (P.prod R₁.state R₂.state))
-        fun x => Sum.elim
-          (fun i₁ => (R₁.update? (x.2.1, i₁)).map fun n => (n, x.2.2))
-          (fun i₂ => (R₂.update? (x.2.2, i₂)).map fun n => (x.2.1, n)) x.1 :=
-      StepClass.IsDistributive.elimCtx_mem hleft hright
-    exact (C.comp_mem hpullState
-      (StepClass.HasOption.obindCtx_mem hroute)).congr fun y => rfl
+          (P.prod (P.prod R₂.state right.idx) R₁.state) fun x => ((x.2.2, x.1), x.2.1) :=
+        P.pair_mem (P.pair_mem (C.comp_mem (P.snd_mem _ _) (P.snd_mem _ _)) (P.fst_mem _ _))
+          (C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _))
+      exact C.comp_mem hreorder
+        (C.comp_mem (P.pairRight_mem R₂.update_mem) (O.omapCtx_mem (P.swap_mem _ _)))
+    exact C.comp_mem (P.pair_mem hpull (P.fst_mem _ _))
+      (O.obindCtx_mem (StepClass.IsDistributive.elimCtx_mem hleft hright))
   update?_enabled := by
     intro st direction
-    change r.B (lens.toFunA (s.expose st.1, t.expose st.2)) at direction
-    change (hlens.pull? ((s.expose st.1, t.expose st.2),
-        ⟨lens.toFunA (s.expose st.1, t.expose st.2), direction⟩)).bind _ =
-      some (((s.choiceProd t).wrap lens).update st direction)
-    rw [hlens.pull?_enabled, Option.bind_some]
-    have hupdate : ((s.choiceProd t).wrap lens).update st direction =
-        Sum.elim (fun d => (s.update st.1 d, st.2))
-          (fun d => (st.1, t.update st.2 d))
-          (lens.toFunB (s.expose st.1, t.expose st.2) direction) := rfl
-    rw [hupdate]
+    refine (congrArg (Option.bind · _)
+      (hlens.pull?_enabled (s.expose st.1, t.expose st.2) direction)).trans ?_
+    change Sum.elim _ _ (Sum.elim _ _ (lens.toFunB (s.expose st.1, t.expose st.2) direction)) =
+      some (Sum.elim _ _ (lens.toFunB (s.expose st.1, t.expose st.2) direction))
     rcases lens.toFunB (s.expose st.1, t.expose st.2) direction with d₁ | d₂
-    · rw [Sum.elim_inl, Sum.elim_inl, R₁.update?_enabled, Option.map_some]
-      rfl
-    · rw [Sum.elim_inr, Sum.elim_inr, R₂.update?_enabled, Option.map_some]
-      rfl
+    · exact congrArg (Option.map _) (R₁.update?_enabled st.1 d₁)
+    · exact congrArg (Option.map _) (R₂.update?_enabled st.2 d₂)
 
 /-! ## The universe-normalized combinator -/
 
@@ -266,70 +214,23 @@ theorem IsRealizableBy.ulift_wrapChoiceProd
     IsRealizableBy C target (DynSystem.ulift ((s.choiceProd t).wrap lens)) := by
   obtain ⟨R₁⟩ := h₁
   obtain ⟨R₂⟩ := h₂
+  let R := R₁.choiceProd R₂ hlens
+  have hdown := U.down_mem R₁.state R₂.state
   refine ⟨{
-    state := StepClass.HasULiftProd.uliftProd R₁.state R₂.state
-    expose_mem :=
-      (C.comp_mem (StepClass.HasULiftProd.down_mem R₁.state R₂.state)
-        (R₁.choiceProd R₂ hlens).expose_mem).congr fun _ => rfl
-    update? := fun y =>
-      ((R₁.choiceProd R₂ hlens).update?
-          ((ULift.up y.1.down.1, ULift.up y.1.down.2), y.2)).map
-        fun x => ULift.up (x.1.down, x.2.down)
-    update_mem :=
-      (C.comp_mem
-        (C.comp_mem
-          (P.map_mem (StepClass.HasULiftProd.down_mem R₁.state R₂.state)
-            (C.id_mem target.idx))
-          (R₁.choiceProd R₂ hlens).update_mem)
-        (StepClass.HasOption.omap_mem
-          (StepClass.HasULiftProd.up_mem R₁.state R₂.state))).congr
-        fun _ => rfl
-    update?_enabled := ?_ }⟩
-  intro st direction
-  change (PFunctor.ulift.{uA, uB, max uS uB, max uS uA} r).B
-    ((Lens.comp lens.uliftMap (Lens.uliftProd p q)).toFunA
-      ((DynSystem.ulift s).expose (ULift.up st.down.1),
-        (DynSystem.ulift t).expose (ULift.up st.down.2))) at direction
-  change ((hlens.pull?
-      (((DynSystem.ulift s).expose (ULift.up st.down.1),
-          (DynSystem.ulift t).expose (ULift.up st.down.2)),
-        ⟨(Lens.comp lens.uliftMap (Lens.uliftProd p q)).toFunA
-          ((DynSystem.ulift s).expose (ULift.up st.down.1),
-            (DynSystem.ulift t).expose (ULift.up st.down.2)),
-          direction⟩)).bind fun i =>
-    i.elim
-      (fun i₁ => (R₁.update? (ULift.up st.down.1, i₁)).map
-        fun n => (n, ULift.up st.down.2))
-      (fun i₂ => (R₂.update? (ULift.up st.down.2, i₂)).map
-        fun n => (ULift.up st.down.1, n))).map
-      (fun x => ULift.up (x.1.down, x.2.down)) =
-    some ((DynSystem.ulift ((s.choiceProd t).wrap lens)).update st direction)
-  rw [hlens.pull?_enabled, Option.bind_some]
-  have hRHS : (DynSystem.ulift ((s.choiceProd t).wrap lens)).update st
-        direction =
-      ULift.up (Sum.elim (fun d => (s.update st.down.1 d, st.down.2))
-        (fun d => (st.down.1, t.update st.down.2 d))
-        (lens.toFunB (s.expose st.down.1, t.expose st.down.2)
-          direction.down)) := rfl
-  rw [hRHS]
-  have hB' : (Lens.comp lens.uliftMap (Lens.uliftProd p q)).toFunB
-      ((DynSystem.ulift s).expose (ULift.up st.down.1),
-        (DynSystem.ulift t).expose (ULift.up st.down.2)) direction =
-      (lens.toFunB (s.expose st.down.1, t.expose st.down.2)
-          direction.down).elim
-        (fun d₁ => Sum.inl (ULift.up d₁)) (fun d₂ => Sum.inr (ULift.up d₂)) :=
-    rfl
-  rw [hB']
-  rcases lens.toFunB (s.expose st.down.1, t.expose st.down.2) direction.down
-    with d₁ | d₂
-  · exact congrArg
-      (fun o => Option.map (fun x => ULift.up (x.1.down, x.2.down))
-        (Option.map (fun n => (n, ULift.up st.down.2)) o))
-      (R₁.update?_enabled (ULift.up st.down.1) (ULift.up d₁))
-  · exact congrArg
-      (fun o => Option.map (fun x => ULift.up (x.1.down, x.2.down))
-        (Option.map (fun n => (ULift.up st.down.1, n)) o))
-      (R₂.update?_enabled (ULift.up st.down.2) (ULift.up d₂))
+    state := U.uliftProd R₁.state R₂.state
+    expose_mem := (C.comp_mem hdown R.expose_mem :)
+    update? := fun y => (R.update? ((ULift.up y.1.down.1, ULift.up y.1.down.2), y.2)).map
+      fun x : ULift S × ULift T => ULift.up (x.1.down, x.2.down)
+    update_mem := C.comp_mem (C.comp_mem (P.pairRight_mem hdown) R.update_mem)
+      (O.omap_mem (U.up_mem R₁.state R₂.state))
+    update?_enabled := fun st direction => ?_ }⟩
+  refine (congrArg (Option.map _) (R.update?_enabled
+    (ULift.up st.down.1, ULift.up st.down.2) direction)).trans (congrArg some ?_)
+  -- Both updates split on the side that `lens` selects, before or after lifting.
+  change ULift.up (Prod.map _ _ (Sum.elim _ _ (Sum.elim _ _
+      (lens.toFunB (s.expose st.down.1, t.expose st.down.2) direction.down)))) =
+    ULift.up (Sum.elim _ _ (lens.toFunB (s.expose st.down.1, t.expose st.down.2) direction.down))
+  rcases lens.toFunB (s.expose st.down.1, t.expose st.down.2) direction.down with d₁ | d₂ <;> rfl
 
 /-- Realizability is closed under a wrapped asynchronous choice, given a
 choice-admissibility certificate for the lens. -/
@@ -341,10 +242,10 @@ theorem IsRealizableBy.wrapChoiceProd
     {lens : Lens (PFunctor.prod p q) r}
     (h₁ : IsRealizableBy C left s) (h₂ : IsRealizableBy C right t)
     (hlens : lens.IsChoiceAdmissible C left right target) :
-    IsRealizableBy C target ((s.choiceProd t).wrap lens) := by
-  obtain ⟨R₁⟩ := h₁
-  obtain ⟨R₂⟩ := h₂
-  exact ⟨R₁.choiceProd R₂ hlens⟩
+    IsRealizableBy C target ((s.choiceProd t).wrap lens) :=
+  let ⟨R₁⟩ := h₁
+  let ⟨R₂⟩ := h₂
+  ⟨R₁.choiceProd R₂ hlens⟩
 
 end DynSystem
 

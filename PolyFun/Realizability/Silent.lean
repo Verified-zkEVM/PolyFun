@@ -159,10 +159,9 @@ theorem mono_allows {allows' : ∀ position, p.B position → Prop}
     (hallows : ∀ position direction, allows' position direction → allows position direction) :
     IsPolyRealizableWithSilentOn C bd allows' s program :=
   let ⟨ticked, hticked, herase⟩ := h
-  ⟨ticked, hticked.mono_allows fun position direction hdirection ↦ by
-    cases position with
-    | inl position => exact hallows position direction hdirection
-    | inr position => trivial, herase⟩
+  ⟨ticked, hticked.mono_allows fun
+    | .inl position, direction, hdirection => hallows position direction hdirection
+    | .inr _, _, _ => trivial, herase⟩
 
 /-- A polynomial run over `p` gives one with silent calls on the same domain, relabelled along
 `Lens.inl`. The lens is admissible at the representations of the positions and answer indices of
@@ -206,9 +205,7 @@ theorem isPolyRealizableWithSilentOn_call [C.IsDistributive] [C.IsPolySize] {que
         pure (answer (input, ⟨.inl (query input), direction⟩)) :=
   ⟨fun input => FreeM.lift (P := p + y.{u, u}) (.inl (query input)) >>= fun direction =>
       pure (answer (input, ⟨.inl (query input), direction⟩)),
-    isPolyRealizableOn_call hquery hanswer htag out_le, fun input => by
-      simp only [FreeM.liftM_bind, FreeM.liftM_lift, FreeM.liftM_pure]
-      rfl⟩
+    isPolyRealizableOn_call hquery hanswer htag out_le, fun _ => rfl⟩
 
 namespace IsPolyRealizableWithSilentOn
 
@@ -318,9 +315,7 @@ theorem foldlM (hrep : IsListRep elemRep listRep) {step : α → β → ε → F
         ((herase (input, acc, head)).symm ▸
           invariant_step input hinput acc head tail hsuffix hinv))
     invariant_le, fun input => by
-      rw [Handler.liftM_eraseSilent_foldlM]
-      exact congrArg (fun f => (list input).foldlM f (init input))
-        (funext fun acc => funext fun head => herase (input, acc, head))⟩
+      simp only [Handler.liftM_eraseSilent_foldlM, herase]⟩
 
 /-- A monadic search over `list input`, whose step has a polynomial run with silent calls on `t`,
 has a polynomial run with silent calls on `s`. The domain `t` contains each input in `s` paired
@@ -341,9 +336,7 @@ theorem findSomeM? (hrep : IsListRep elemRep listRep)
       (list input).findSomeM? (step input) :=
   let ⟨ticked, hticked, herase⟩ := hstep
   ⟨_, hticked.findSomeM? hrep hfound htick htag hlist hmem, fun input => by
-    rw [Handler.liftM_eraseSilent_findSomeM?]
-    exact congrArg (fun f => (list input).findSomeM? f)
-      (funext fun head => herase (input, head))⟩
+    simp only [Handler.liftM_eraseSilent_findSomeM?, herase]⟩
 
 end IsPolyRealizableWithSilentOn
 
@@ -401,9 +394,7 @@ theorem IsPolyRealizableWithSilentOn.iterateM (hrep : IsNatRep natRep)
       (FreeM.wpFold_demonicUnder_allowsLeft_eraseSilent allows _ _).mpr
         ((herase (input, value)).symm ▸ rank_step input hinput value left hleft hinv))
     rank_le, fun input => by
-      rw [Handler.liftM_eraseSilent_iterateM]
-      exact congrArg (fun f => Nat.iterateM (count input) f (init input))
-        (funext fun value => herase (input, value))⟩
+      simp only [Handler.liftM_eraseSilent_iterateM, herase]⟩
 
 /-- `IsPolyRealizableWithSilentOn.iterateM` when every count is at most its size, as in unary: the
 number of steps left is the rank, which the size of the count bounds at the start. -/

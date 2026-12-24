@@ -180,55 +180,28 @@ cannot be phrased without them. -/
 def computable : StepClass.{u, u} where
   Str := Primcodable
   Hom {A B} a b f := @Computable A B a b f
-  id_mem {A} a := by
-    let : Primcodable A := a
-    exact Computable.id
-  comp_mem {A B D} {a b d} {f g} hf hg := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    let : Primcodable D := d
-    have hf' : Computable f := hf
-    have hg' : Computable g := hg
-    exact hg'.comp hf'
+  id_mem {A} a := @Computable.id A a
+  comp_mem {A B D} {a b d} {f g} hf hg := @Computable.comp A B D a b d g f hg hf
 
 instance : (computable.{u}).HasProd where
   prod {A B} a b := @Primcodable.prod A B a b
-  fst_mem {A B} a b := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    exact Computable.fst
-  snd_mem {A B} a b := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    exact Computable.snd
-  pair_mem {A B D} {a b d} {f g} hf hg := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    let : Primcodable D := d
-    have hf' : Computable f := hf
-    have hg' : Computable g := hg
-    exact hf'.pair hg'
+  fst_mem {A B} a b := @Computable.fst A B a b
+  snd_mem {A B} a b := @Computable.snd A B a b
+  pair_mem {A B D} {a b d} {f g} hf hg := @Computable.pair A B D a b d f g hf hg
 
 instance : (computable.{u}).HasSum where
   sum {A B} a b := @Primcodable.sum A B a b
-  inl_mem {A B} a b := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    exact Primrec.sumInl.to_comp
-  inr_mem {A B} a b := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    exact Primrec.sumInr.to_comp
+  inl_mem {A B} a b := @Computable.sumInl A B a b
+  inr_mem {A B} a b := @Computable.sumInr A B a b
   elim_mem {A B D} {a b d} {f g} hf hg := by
     let : Primcodable A := a
     let : Primcodable B := b
     let : Primcodable D := d
     have hf' : Computable f := hf
     have hg' : Computable g := hg
-    refine Computable.of_eq (Computable.sumCasesOn Computable.id
-      (hf'.comp Computable.snd).to₂ (hg'.comp Computable.snd).to₂) ?_
-    intro x
-    cases x <;> rfl
+    exact (Computable.sumCasesOn .id (hf'.comp .snd).to₂ (hg'.comp .snd).to₂).of_eq fun
+      | .inl _ => rfl
+      | .inr _ => rfl
 
 instance : (computable.{u}).HasOption where
   option {A} a := @Primcodable.option A a
@@ -236,28 +209,15 @@ instance : (computable.{u}).HasOption where
     let : Primcodable A := a
     let : Primcodable B := b
     have hf' : Computable f := hf
-    refine Computable.of_eq
-      (Computable.option_map Computable.id (hf'.comp Computable.snd).to₂) ?_
-    intro x
-    cases x <;> rfl
-  none_mem {A B} a b := by
-    let : Primcodable A := a
-    let : Primcodable B := b
-    exact Computable.const none
+    exact Computable.option_map .id (hf'.comp .snd).to₂
+  none_mem {A B} a b := @Computable.const A (Option B) a (@Primcodable.option B b) none
   obindCtx_mem {A B E} {a b e} {k} hk := by
     let : Primcodable A := a
     let : Primcodable B := b
     let : Primcodable E := e
     have hk' : Computable k := hk
-    refine Computable.of_eq
-      (Computable.option_bind Computable.fst
-        (hk'.comp (Computable.pair Computable.snd
-          (Computable.snd.comp Computable.fst))).to₂) ?_
-    intro y
-    cases y.1 <;> rfl
-  some_mem {A} a := by
-    let : Primcodable A := a
-    exact Computable.option_some
+    exact Computable.option_bind .fst (hk'.comp (.pair .snd (.comp .snd .fst))).to₂
+  some_mem {A} a := @Computable.option_some A a
 
 -- Independent universes, as in `StepClass.HasULiftProd` itself.
 instance : (computable.{max s t}).HasULiftProd.{s, t} where
@@ -291,12 +251,11 @@ instance : (computable.{u}).IsDistributive where
     let : Primcodable A := a
     let : Primcodable B := b
     let : Primcodable I := i
-    refine Computable.of_eq (Computable.sumCasesOn Computable.fst
-      (Primrec.sumInl.to_comp.comp (Computable.pair Computable.snd
-        (Computable.snd.comp Computable.fst))).to₂
-      (Primrec.sumInr.to_comp.comp (Computable.pair Computable.snd
-        (Computable.snd.comp Computable.fst))).to₂) ?_
-    rintro ⟨x | x, j⟩ <;> rfl
+    exact (Computable.sumCasesOn .fst
+      (Computable.sumInl.comp (.pair .snd (.comp .snd .fst))).to₂
+      (Computable.sumInr.comp (.pair .snd (.comp .snd .fst))).to₂).of_eq fun
+        | (.inl _, _) => rfl
+        | (.inr _, _) => rfl
 
 /-! ## The bridge from a class of word functions -/
 
@@ -382,10 +341,8 @@ def ofWordClass (W : Type u) (Q : (W → W) → Prop) (hid : Q id)
   Str A := { encode : A → W // Function.Injective encode }
   Hom eA eB f := ∃ q : W → W, Q q ∧ ∀ x, q (eA.val x) = eB.val (f x)
   id_mem _ := ⟨id, hid, fun _ => rfl⟩
-  comp_mem := by
-    rintro A B D a b d f g ⟨qf, hqf, hfEq⟩ ⟨qg, hqg, hgEq⟩
-    refine ⟨qg ∘ qf, hcomp hqf hqg, fun x => ?_⟩
-    simp only [Function.comp_apply, hfEq, hgEq]
+  comp_mem := fun ⟨qf, hqf, hf⟩ ⟨qg, hqg, hg⟩ =>
+    ⟨qg ∘ qf, hcomp hqf hqg, fun x => (congrArg qg (hf x)).trans (hg _)⟩
 
 /-- All the word-level data a monomorphic class needs in order to be a
 distributive step class: identity and composition closure, a pairing codec, a
@@ -418,40 +375,27 @@ abbrev ofWordClass.hasProd {W : Type u} {Q : (W → W) → Prop} {hid : Q id}
     {hcomp : ∀ {f g : W → W}, Q f → Q g → Q (g ∘ f)}
     (P : WordPairing Q) : (ofWordClass W Q hid hcomp).HasProd where
   prod a b :=
-    ⟨fun x => P.pair (a.val x.1) (b.val x.2), by
-      rintro ⟨x₁, x₂⟩ ⟨y₁, y₂⟩ h
-      obtain ⟨h₁, h₂⟩ := P.pair_inj _ _ _ _ h
-      exact Prod.ext (a.property h₁) (b.property h₂)⟩
+    ⟨fun x => P.pair (a.val x.1) (b.val x.2), fun _ _ h =>
+      let ⟨h₁, h₂⟩ := P.pair_inj _ _ _ _ h
+      Prod.ext (a.property h₁) (b.property h₂)⟩
   fst_mem _ _ := ⟨P.fst, P.fst_mem, fun _ => P.fst_pair _ _⟩
   snd_mem _ _ := ⟨P.snd, P.snd_mem, fun _ => P.snd_pair _ _⟩
-  pair_mem := by
-    rintro A B D a b d f g ⟨qf, hqf, hfEq⟩ ⟨qg, hqg, hgEq⟩
-    refine ⟨fun w => P.pair (qf w) (qg w), P.pair_mem hqf hqg, fun x => ?_⟩
-    grind
+  pair_mem := fun ⟨qf, hqf, hf⟩ ⟨qg, hqg, hg⟩ =>
+    ⟨fun w => P.pair (qf w) (qg w), P.pair_mem hqf hqg, fun x => congrArg₂ P.pair (hf x) (hg x)⟩
 
 /-- Sums for a word class, from a tagging scheme. -/
 abbrev ofWordClass.hasSum {W : Type u} {Q : (W → W) → Prop} {hid : Q id}
     {hcomp : ∀ {f g : W → W}, Q f → Q g → Q (g ∘ f)}
     (T : WordTagging Q) : (ofWordClass W Q hid hcomp).HasSum where
   sum a b :=
-    ⟨Sum.elim (fun x => T.inl (a.val x)) fun y => T.inr (b.val y), by
-      rintro (x | x) (y | y) h
-      · exact congrArg Sum.inl (a.property (T.inl_inj h))
-      · exact absurd h (T.inl_ne_inr _ _)
-      · exact absurd h.symm (T.inl_ne_inr _ _)
-      · exact congrArg Sum.inr (b.property (T.inr_inj h))⟩
+    ⟨Sum.elim (fun x => T.inl (a.val x)) fun y => T.inr (b.val y),
+      (T.inl_inj.comp a.property).sumElim (T.inr_inj.comp b.property) fun _ _ => T.inl_ne_inr _ _⟩
   inl_mem _ _ := ⟨T.inl, T.inl_mem, fun _ => rfl⟩
   inr_mem _ _ := ⟨T.inr, T.inr_mem, fun _ => rfl⟩
-  elim_mem := by
-    rintro A B D a b d f g ⟨qf, hqf, hfEq⟩ ⟨qg, hqg, hgEq⟩
-    refine ⟨T.elim qf qg, T.elim_mem hqf hqg, fun x => ?_⟩
-    cases x with
-    | inl x =>
-        change T.elim qf qg (T.inl (a.val x)) = d.val (f x)
-        rw [T.elim_inl, hfEq]
-    | inr y =>
-        change T.elim qf qg (T.inr (b.val y)) = d.val (g y)
-        rw [T.elim_inr, hgEq]
+  elim_mem := fun ⟨qf, hqf, hf⟩ ⟨qg, hqg, hg⟩ =>
+    ⟨T.elim qf qg, T.elim_mem hqf hqg, fun
+      | .inl x => (T.elim_inl qf qg _).trans (hf x)
+      | .inr y => (T.elim_inr qf qg _).trans (hg y)⟩
 
 section WordClassInstances
 
@@ -470,65 +414,34 @@ the distinguished word.
 inspect the tag of the first component while retaining the second. -/
 instance WordClass.instHasOption : V.toStepClass.HasOption where
   option a :=
-    ⟨fun o => o.elim (V.tagging.inr V.tagging.pt) fun x => V.tagging.inl (a.val x), by
-      rintro (_ | x) (_ | y) h
-      · rfl
-      · exact absurd h.symm (V.tagging.inl_ne_inr _ _)
-      · exact absurd h (V.tagging.inl_ne_inr _ _)
-      · exact congrArg some (a.property (V.tagging.inl_inj h))⟩
-  omap_mem := by
-    rintro A B a b f ⟨qf, hqf, hfEq⟩
-    refine ⟨V.tagging.elim (fun w => V.tagging.inl (qf w)) V.tagging.inr,
-      V.tagging.elim_mem (V.comp_mem hqf V.tagging.inl_mem) V.tagging.inr_mem, fun o => ?_⟩
-    cases o with
-    | none =>
-        change V.tagging.elim _ _ (V.tagging.inr V.tagging.pt) = V.tagging.inr V.tagging.pt
-        rw [V.tagging.elim_inr]
-    | some x =>
-        change V.tagging.elim _ _ (V.tagging.inl (a.val x)) = V.tagging.inl (b.val (f x))
-        rw [V.tagging.elim_inl, hfEq]
-  none_mem a b :=
+    ⟨fun o => o.elim (V.tagging.inr V.tagging.pt) fun x => V.tagging.inl (a.val x), fun
+      | none, none, _ => rfl
+      | none, some _, h => absurd h.symm (V.tagging.inl_ne_inr _ _)
+      | some _, none, h => absurd h (V.tagging.inl_ne_inr _ _)
+      | some _, some _, h => congrArg some (a.property (V.tagging.inl_inj h))⟩
+  omap_mem := fun ⟨qf, hqf, hf⟩ =>
+    ⟨V.tagging.elim (fun w => V.tagging.inl (qf w)) V.tagging.inr,
+      V.tagging.elim_mem (V.comp_mem hqf V.tagging.inl_mem) V.tagging.inr_mem, fun
+      | none => V.tagging.elim_inr _ _ _
+      | some x => (V.tagging.elim_inl _ _ _).trans (congrArg V.tagging.inl (hf x))⟩
+  none_mem _ _ :=
     ⟨fun _ => V.tagging.inr V.tagging.pt,
       V.comp_mem V.tagging.const_mem V.tagging.inr_mem, fun _ => rfl⟩
-  some_mem a := ⟨V.tagging.inl, V.tagging.inl_mem, fun _ => rfl⟩
-  obindCtx_mem := by
-    rintro A B E a b e k ⟨qk, hqk, hkEq⟩
-    refine ⟨V.tagging.elim qk (fun _ => V.tagging.inr V.tagging.pt) ∘
-        V.distributor.distrib,
+  some_mem _ := ⟨V.tagging.inl, V.tagging.inl_mem, fun _ => rfl⟩
+  obindCtx_mem := fun ⟨qk, hqk, hk⟩ =>
+    ⟨V.tagging.elim qk (fun _ => V.tagging.inr V.tagging.pt) ∘ V.distributor.distrib,
       V.comp_mem V.distributor.distrib_mem
-        (V.tagging.elim_mem hqk (V.comp_mem V.tagging.const_mem V.tagging.inr_mem)),
-      fun y => ?_⟩
-    obtain ⟨o, v⟩ := y
-    cases o with
-    | none =>
-        change V.tagging.elim _ _
-          (V.distributor.distrib (V.pairing.pair (V.tagging.inr V.tagging.pt)
-            (e.val v))) = V.tagging.inr V.tagging.pt
-        rw [V.distributor.distrib_inr, V.tagging.elim_inr]
-    | some j =>
-        change V.tagging.elim _ _
-          (V.distributor.distrib (V.pairing.pair (V.tagging.inl (a.val j))
-            (e.val v))) = _
-        rw [V.distributor.distrib_inl, V.tagging.elim_inl]
-        exact hkEq (j, v)
+        (V.tagging.elim_mem hqk (V.comp_mem V.tagging.const_mem V.tagging.inr_mem)), fun
+      | (none, _) => (congrArg _ (V.distributor.distrib_inr _ _)).trans (V.tagging.elim_inr _ _ _)
+      | (some j, v) => (congrArg _ (V.distributor.distrib_inl _ _)).trans
+          ((V.tagging.elim_inl _ _ _).trans (hk (j, v)))⟩
 
 /-- Distributivity for a word class: exactly the tag-past-pairing
 rearrangement. -/
 instance WordClass.instIsDistributive : V.toStepClass.IsDistributive where
-  distrib_mem a b i := by
-    refine ⟨V.distributor.distrib, V.distributor.distrib_mem, fun x => ?_⟩
-    obtain ⟨s, v⟩ := x
-    cases s with
-    | inl l =>
-        change V.distributor.distrib
-            (V.pairing.pair (V.tagging.inl (a.val l)) (i.val v)) =
-          V.tagging.inl (V.pairing.pair (a.val l) (i.val v))
-        rw [V.distributor.distrib_inl]
-    | inr r =>
-        change V.distributor.distrib
-            (V.pairing.pair (V.tagging.inr (b.val r)) (i.val v)) =
-          V.tagging.inr (V.pairing.pair (b.val r) (i.val v))
-        rw [V.distributor.distrib_inr]
+  distrib_mem _ _ _ := ⟨V.distributor.distrib, V.distributor.distrib_mem, fun
+    | (.inl _, _) => V.distributor.distrib_inl _ _
+    | (.inr _, _) => V.distributor.distrib_inr _ _⟩
 
 end WordClassInstances
 
@@ -557,9 +470,7 @@ noncomputable def _root_.PFunctor.Lens.IsDynAdmissible.unconstrained
     lens.IsDynAdmissible StepClass.unconstrained
       (Boundary.unconstrained p) (Boundary.unconstrained q) := by
   classical
-  refine ⟨True.intro, lens.pullPosIdx, True.intro, ?_⟩
-  intro position direction
-  simp [Lens.pullPosIdx]
+  exact ⟨True.intro, lens.pullPosIdx, True.intro, fun _ _ => dite_eq_left rfl⟩
 
 /-- Every dynamical system is structurally realizable in the unconstrained
 class.  Classical equality is used only to choose a partial extension on junk

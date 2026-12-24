@@ -71,11 +71,10 @@ theorem isPolyRealizableOn_mapLens_iff {q : PFunctor.{u, u}} [DecidableEq q.A]
       allowsQ position (e'.toFunB position direction)) :
     IsPolyRealizableOn C (bd.withInterface posRep idxRep) allowsQ s
         (fun input => (program input).mapLens e) ↔
-      IsPolyRealizableOn C bd allows s program := by
-  refine ⟨fun h => ?_, fun h => h.wrap he contract⟩
-  have hback := h.wrap he' contract'
-  simp only [FreeM.mapLens_mapLens, hinv, FreeM.mapLens_id] at hback
-  exact hback
+      IsPolyRealizableOn C bd allows s program :=
+  ⟨fun h => (h.wrap he' contract').congr fun input => by
+      rw [FreeM.mapLens_mapLens, hinv, FreeM.mapLens_id],
+    fun h => h.wrap he contract⟩
 
 /-! ## Inputs and results -/
 
@@ -89,14 +88,9 @@ theorem isPolyRealizableOn_withInput_iff [C.IsPolySize] {inputRep : C.Str α}
 /-- Translatable result encodings give the same programs with polynomial runs. -/
 theorem isPolyRealizableOn_withOut_iff {outRep : C.Str β} (h : PolyTranslatable bd.out outRep) :
     IsPolyRealizableOn C (bd.withOut outRep) allows s program ↔
-      IsPolyRealizableOn C bd allows s program := by
-  refine ⟨fun hrun => ?_, fun hrun => ?_⟩
-  · have hmap := hrun.mapResult h.backward
-    simp only [id_map] at hmap
-    exact hmap
-  · have hmap := hrun.mapResult h.forward
-    simp only [id_map] at hmap
-    exact hmap
+      IsPolyRealizableOn C bd allows s program :=
+  ⟨fun hrun => (hrun.mapResult h.backward).congr fun input => id_map (program input),
+    fun hrun => (hrun.mapResult h.forward).congr fun input => id_map (program input)⟩
 
 /-! ## Whole boundaries -/
 
@@ -110,15 +104,12 @@ theorem isPolyRealizableOn_iff_of_polyTranslatable [C.IsPolySize] {bd' : Boundar
     IsPolyRealizableOn C bd allows s program ↔ IsPolyRealizableOn C bd' allows s program := by
   have hinterface : IsPolyRealizableOn C (bd.withInterface bd'.pos bd'.idx) allows s program ↔
       IsPolyRealizableOn C bd allows s program := by
-    have h := isPolyRealizableOn_mapLens_iff (s := s) (program := program) (allows := allows)
-      (allowsQ := allows) rfl hid hid' (fun _ _ h => h) (fun _ _ h => h)
-    simp only [FreeM.mapLens_id] at h
-    exact h
-  refine hinterface.symm.trans ?_
-  refine (isPolyRealizableOn_withInput_iff (bd := bd.withInterface bd'.pos bd'.idx)
-    hinput).symm.trans ?_
-  exact (isPolyRealizableOn_withOut_iff
-    (bd := (bd.withInterface bd'.pos bd'.idx).withInput bd'.input) hout).symm
+    simpa only [FreeM.mapLens_id] using isPolyRealizableOn_mapLens_iff (s := s)
+      (program := program) (allowsQ := allows) rfl hid hid' (fun _ _ h => h) (fun _ _ h => h)
+  exact hinterface.symm.trans <|
+    (isPolyRealizableOn_withInput_iff (bd := bd.withInterface bd'.pos bd'.idx) hinput).symm.trans
+      (isPolyRealizableOn_withOut_iff
+        (bd := (bd.withInterface bd'.pos bd'.idx).withInput bd'.input) hout).symm
 
 /-! ## Translated boundaries -/
 
@@ -163,12 +154,9 @@ noncomputable def PolyRun.mapRefines (R : PolyRun C bd allows s) (Ref : C.Refine
     (hRef : Ref.IsPolySized) : PolyRun D (bd.mapRefines Ref) allows s :=
   PolyRun.ofReachableBound (R.toRealization.mapRefines Ref) R.rounds R.resolves
     (R.rounds_poly.trans (hRef.size_le_size_str bd.input)) <| by
-    obtain ⟨c, d, h⟩ := hRef.size_str_le R.state
-    refine ⟨fun input => c * (R.space input + 1) ^ d,
-      (R.space_poly.mul_succ_pow c d).trans (hRef.size_le_size_str bd.input), ?_⟩
-    intro input hinput reached hreach
-    exact (h reached).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left
-      (Nat.succ_le_succ (R.space_le input hinput reached hreach)) _))
+    obtain ⟨bound, hbound, hle⟩ := (hRef.size_str_le R.state).exists_le_of_size_le R.space_poly
+    exact ⟨bound, hbound.trans (hRef.size_le_size_str bd.input), fun input hinput reached hreach =>
+      hle input reached (R.space_le input hinput reached hreach)⟩
 
 @[simp] theorem PolyRun.mapRefines_toRealization (R : PolyRun C bd allows s) (Ref : C.Refines D)
     (hRef : Ref.IsPolySized) :
@@ -181,8 +169,8 @@ noncomputable def PolyRun.mapRefines (R : PolyRun C bd allows s) (Ref : C.Refine
 `PolyRun.mapRefines`. Its counterpart without bounds is `IsRealizableBy.mono`. -/
 theorem IsPolyRealizableOn.mapRefines (Ref : C.Refines D) (hRef : Ref.IsPolySized)
     (h : IsPolyRealizableOn C bd allows s program) :
-    IsPolyRealizableOn D (bd.mapRefines Ref) allows s program := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R.mapRefines Ref hRef, hR⟩
+    IsPolyRealizableOn D (bd.mapRefines Ref) allows s program :=
+  let ⟨R, hR⟩ := h
+  ⟨R.mapRefines Ref hRef, hR⟩
 
 end PFunctor.DynSystem.DynComputation

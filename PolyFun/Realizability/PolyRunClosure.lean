@@ -122,14 +122,10 @@ theorem exists_size_answer_le_of_size_idx_le [C.IsPolySize] {query : α → p.A}
       ∀ input ∈ s, ∀ direction, allows (query input) direction →
         HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
   obtain ⟨idxBound, hidxPoly, hidx⟩ := idx_le
-  obtain ⟨c₁, d₁, h₁⟩ := hanswer.isPolyBounded_size
-  obtain ⟨c₂, d₂, h₂⟩ := IsPolySize.size_prod_le bd.input bd.idx
-  refine ⟨fun input => c₁ * (c₂ * (HasSize.size bd.input input + idxBound input + 1) ^ d₂ + 1) ^ d₁,
-    (((isPolyBounded_size bd.input).add hidxPoly).mul_succ_pow c₂ d₂).mul_succ_pow c₁ d₁,
-    fun input hinput direction hallows => (h₁ _).trans ?_⟩
-  dsimp only
-  gcongr
-  refine (h₂ _ _).trans ?_
+  obtain ⟨c, d, hpair⟩ := IsPolySize.size_prod_le bd.input bd.idx
+  obtain ⟨bound, hbound, hle⟩ := hanswer.isPolyBounded_size.exists_le_of_size_le
+    (((isPolyBounded_size bd.input).add hidxPoly).mul_succ_pow c d)
+  refine ⟨bound, hbound, fun input hinput direction hallows => hle input _ ((hpair _ _).trans ?_)⟩
   gcongr
   exact hidx input hinput direction hallows
 
@@ -237,16 +233,13 @@ noncomputable def call (hquery : C.Hom bd.input bd.pos query)
   ofReachableBound (Realization.call hquery hanswer htag) (fun _ => 1)
     (fun input _ => resolvesInUnder_call _ _ allows input) (isPolyBounded_const bd.input 1) (by
       obtain ⟨outBound, houtPoly, hout⟩ := out_le
-      obtain ⟨c, d, hinr⟩ := isPolyBounded_size_inr bd.input bd.out
-      refine ⟨fun input => HasSize.size (S.sum bd.input bd.out) (Sum.inl input) +
-          c * (outBound input + 1) ^ d,
-        (isPolyBounded_size_inl bd.input bd.out).add (houtPoly.mul_succ_pow c d),
-        fun input hinput reached hreach => ?_⟩
+      obtain ⟨bound, hbound, hinr⟩ :=
+        (isPolyBounded_size_inr bd.input bd.out).exists_le_of_size_le houtPoly
+      refine ⟨fun input => HasSize.size (S.sum bd.input bd.out) (Sum.inl input) + bound input,
+        (isPolyBounded_size_inl bd.input bd.out).add hbound, fun input hinput reached hreach => ?_⟩
       rcases eq_inl_or_exists_of_reachableUnder_call hreach with rfl | ⟨direction, hallows, rfl⟩
       · exact Nat.le_add_right _ _
-      · refine le_add_left ((hinr _).trans ?_)
-        gcongr
-        exact hout input hinput direction hallows)
+      · exact le_add_left (hinr input _ (hout input hinput direction hallows)))
 
 /-- The run of a single call implements the program that makes the call and returns the answer
 map's value. -/
@@ -283,11 +276,9 @@ noncomputable def withInput (R : PolyRun C bd allows s) :
       obtain ⟨c, d, hpair⟩ := IsPolySize.size_prod_le R.state bd.input
       refine ⟨fun input => c * (R.space input + HasSize.size bd.input input + 1) ^ d,
         (R.space_poly.add (isPolyBounded_size bd.input)).mul_succ_pow c d,
-        fun input hinput reached hreach => ?_⟩
-      obtain ⟨hR, hcarried⟩ := (reachableUnder_withInput_iff R.machine allows _ _).mp hreach
-      obtain ⟨state, carried⟩ := reached
-      dsimp only at hR hcarried
-      subst hcarried
+        fun input hinput ⟨state, carried⟩ hreach => ?_⟩
+      obtain ⟨hR, rfl : carried = input⟩ :=
+        (reachableUnder_withInput_iff R.machine allows _ _).mp hreach
       refine (hpair state carried).trans ?_
       dsimp only
       gcongr
@@ -323,11 +314,8 @@ noncomputable def seqComp (R₁ : PolyRun C bd allows s) {t : Set β}
       obtain ⟨bound, -, hle⟩ := R₁.exists_result_le R₂.rounds_poly
       refine ResolvesInUnder.seqComp_inl (R₁.resolves input hinput)
         fun reached value hreach hview =>
-          (R₂.resolves value (hret input hinput reached value hreach hview)).mono ?_
-      refine le_ciSup (f := fun value : {value // input ∈ s ∧ ∃ reached,
-          R₁.machine.ReachableUnder allows (R₁.machine.init input) reached ∧
-            R₁.machine.view reached = Sum.inl value} => R₂.rounds value.val)
-        ⟨bound input, ?_⟩ ⟨value, hinput, reached, hreach, hview⟩
+          (R₂.resolves value (hret input hinput reached value hreach hview)).mono <|
+            le_ciSup_of_le ⟨bound input, ?_⟩ ⟨value, hinput, reached, hreach, hview⟩ le_rfl
       rintro _ ⟨⟨value, hinput, reached, hreach, hview⟩, rfl⟩
       exact hle input hinput reached value hreach hview)
     (by
@@ -336,21 +324,19 @@ noncomputable def seqComp (R₁ : PolyRun C bd allows s) {t : Set β}
       rintro ⟨value, hinput, reached, hreach, hview⟩
       exact hle input hinput reached value hreach hview)
     (by
-      obtain ⟨c₁, d₁, hinl⟩ := isPolyBounded_size_inl R₁.state R₂.state
-      obtain ⟨c₂, d₂, hinr⟩ := isPolyBounded_size_inr R₁.state R₂.state
       obtain ⟨bound, hbound, hle⟩ := R₁.exists_result_le R₂.space_poly
-      refine ⟨fun input => c₁ * (R₁.space input + 1) ^ d₁ + c₂ * (bound input + 1) ^ d₂,
-        (R₁.space_poly.mul_succ_pow c₁ d₁).add (hbound.mul_succ_pow c₂ d₂),
+      obtain ⟨bound₁, hbound₁, hinl⟩ :=
+        (isPolyBounded_size_inl R₁.state R₂.state).exists_le_of_size_le R₁.space_poly
+      obtain ⟨bound₂, hbound₂, hinr⟩ :=
+        (isPolyBounded_size_inr R₁.state R₂.state).exists_le_of_size_le hbound
+      refine ⟨fun input => bound₁ input + bound₂ input, hbound₁.add hbound₂,
         fun input hinput target hreach => ?_⟩
       rcases exists_or_exists_of_reachableUnder_seqComp_inl hreach with
         ⟨reached, hreached, rfl⟩ | ⟨reached, value, reached₂, hreached, hview, hreached₂, rfl⟩
-      · refine le_add_right ((hinl reached).trans ?_)
-        gcongr
-        exact R₁.space_le input hinput reached hreached
-      · refine le_add_left ((hinr reached₂).trans ?_)
-        gcongr
-        exact (R₂.space_le value (hret input hinput reached value hreached hview) reached₂
-          hreached₂).trans (hle input hinput reached value hreached hview))
+      · exact le_add_right (hinl input reached (R₁.space_le input hinput reached hreached))
+      · exact le_add_left (hinr input reached₂ <|
+          (R₂.space_le value (hret input hinput reached value hreached hview) reached₂
+            hreached₂).trans (hle input hinput reached value hreached hview)))
 
 /-- Sequential composition implements the bind of the implemented programs. -/
 theorem implements_seqComp (R₁ : PolyRun C bd allows s) {t : Set β}
@@ -374,11 +360,10 @@ noncomputable def seqCompWithInput (R₁ : PolyRun C bd allows s) {t : Set (β �
       R₁.machine.ReachableUnder allows (R₁.machine.init input) reached →
         R₁.machine.view reached = Sum.inl value → (value, input) ∈ t) :
     PolyRun C (bd.withOut outRep) allows s :=
-  R₁.withInput.seqComp R₂ fun input hinput reached value hreach hview => by
-    obtain ⟨hR, hcarried⟩ := (reachableUnder_withInput_iff R₁.machine allows _ _).mp hreach
-    obtain ⟨hview, hvalue⟩ := R₁.machine.view_eq_return_of_withInput_view_eq_return hview
-    rw [← Prod.mk.eta (p := value), hvalue, hcarried]
-    exact hret input hinput reached.1 value.1 hR hview
+  R₁.withInput.seqComp R₂ fun _ hinput reached ⟨value, _⟩ hreach hview => by
+    obtain ⟨hR, rfl⟩ := (reachableUnder_withInput_iff R₁.machine allows _ _).mp hreach
+    obtain ⟨hview, rfl⟩ := R₁.machine.view_eq_return_of_withInput_view_eq_return hview
+    exact hret reached.2 hinput reached.1 value hR hview
 
 /-- Sequential composition that keeps the input implements the bind whose continuation reads the
 input. -/
@@ -390,12 +375,9 @@ theorem implements_seqCompWithInput (R₁ : PolyRun C bd allows s) {t : Set (β 
     {program : α → FreeM p β} {next : β × α → FreeM p γ} (h₁ : R₁.machine.Implements program)
     (h₂ : R₂.machine.Implements next) :
     (R₁.seqCompWithInput R₂ hret).machine.Implements fun input =>
-      (program input).bind fun value => next (value, input) := by
-  intro input
-  refine (R₁.withInput.implements_seqComp R₂ _ (R₁.implements_withInput h₁) h₂ input).trans ?_
-  dsimp only
-  rw [FreeM.bind_map]
-  rfl
+      (program input).bind fun value => next (value, input) := fun input =>
+  (R₁.withInput.implements_seqComp R₂ _ (R₁.implements_withInput h₁) h₂ input).trans <|
+    congrArg FreeM.toResumption (FreeM.bind_map _ (program input) next)
 
 end SeqComp
 
@@ -422,22 +404,16 @@ noncomputable def sumElim (R₁ : PolyRun C bd allows s)
       · exact (resolvesInUnder_sumElim_inr_iff _ _).mpr (R₂.resolves input hinput))
     (R₁.rounds_poly.sumElim R₂.rounds_poly)
     (by
-      obtain ⟨c₁, d₁, hinl⟩ := isPolyBounded_size_inl R₁.state R₂.state
-      obtain ⟨c₂, d₂, hinr⟩ := isPolyBounded_size_inr R₁.state R₂.state
-      refine ⟨Sum.elim (fun input => c₁ * (R₁.space input + 1) ^ d₁)
-          (fun input => c₂ * (R₂.space input + 1) ^ d₂),
-        (R₁.space_poly.mul_succ_pow c₁ d₁).sumElim (R₂.space_poly.mul_succ_pow c₂ d₂), ?_⟩
+      obtain ⟨bound₁, hbound₁, hinl⟩ :=
+        (isPolyBounded_size_inl R₁.state R₂.state).exists_le_of_size_le R₁.space_poly
+      obtain ⟨bound₂, hbound₂, hinr⟩ :=
+        (isPolyBounded_size_inr R₁.state R₂.state).exists_le_of_size_le R₂.space_poly
+      refine ⟨Sum.elim bound₁ bound₂, hbound₁.sumElim hbound₂, ?_⟩
       rintro (input | input) hinput target hreach
       · obtain ⟨reached, hreached, rfl⟩ := exists_of_reachableUnder_sumElim_inl hreach
-        refine (hinl reached).trans ?_
-        dsimp only [Sum.elim_inl]
-        gcongr
-        exact R₁.space_le input hinput reached hreached
+        exact hinl input reached (R₁.space_le input hinput reached hreached)
       · obtain ⟨reached, hreached, rfl⟩ := exists_of_reachableUnder_sumElim_inr hreach
-        refine (hinr reached).trans ?_
-        dsimp only [Sum.elim_inr]
-        gcongr
-        exact R₂.space_le input hinput reached hreached)
+        exact hinr input reached (R₂.space_le input hinput reached hreached))
 
 /-- Case analysis on a sum input implements the case analysis of the implemented programs. -/
 theorem implements_sumElim (R₁ : PolyRun C bd allows s)

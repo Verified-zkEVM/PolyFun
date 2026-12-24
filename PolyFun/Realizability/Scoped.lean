@@ -57,11 +57,9 @@ theorem Env.Admissible.empty : Env.Admissible C repr input (fun _ => Env.empty) 
 /-- Binding a value computed admissibly from the input keeps an environment admissible. -/
 theorem Env.Admissible.cons {s : S} {ρ : ι → Env V Γ} {value : ι → V s}
     (hρ : Env.Admissible C repr input ρ) (hv : C.Hom input (repr s) value) :
-    Env.Admissible C repr input (fun i => Env.cons (value i) (ρ i)) := by
-  intro a x
-  cases x with
-  | zero => exact hv
-  | succ x => exact hρ x
+    Env.Admissible C repr input (fun i => Env.cons (value i) (ρ i))
+  | _, .zero => hv
+  | _, .succ x => hρ x
 
 /-- Appending an admissible block of bindings keeps an environment admissible. -/
 theorem Env.Admissible.append {ξ : ι → Env V Δ} {ρ : ι → Env V Γ}
@@ -91,8 +89,8 @@ theorem Term.denote_admissible {alg : Interpretation σ V} {s : S} (t : σ.Term 
   induction t using Term.inductionOn with
   | hvar Γ s x => exact hρ x
   | hnode Γ s op args ih =>
-    apply h input op (fun p i η => (args p).denote alg (Env.append η (ρ i)))
-    exact fun p ξ hξ => ih p (hξ.append hρ)
+    exact h input op (fun p i η => (args p).denote alg (Env.append η (ρ i)))
+      fun p ξ hξ => ih p (hξ.append hρ)
 
 namespace Binary
 
@@ -148,9 +146,8 @@ theorem preservesAdmissible {Op : Type v} {A : Type z} {applyOp : Op → A → A
     {repr : C.Str A} [P : C.HasProd]
     (h : ∀ op, C.Hom (P.prod repr repr) repr (fun p => applyOp op p.1 p.2)) :
     Interpretation.PreservesAdmissible (σ := signature Op) (algebra applyOp) C
-      (fun _ => repr) := by
-  intro ι input s op args hargs
-  exact C.comp_mem (P.pair_mem (hargs false (fun _ => Env.empty) Env.Admissible.empty)
+      (fun _ => repr) := fun _ _ op _ hargs =>
+  C.comp_mem (P.pair_mem (hargs false (fun _ => Env.empty) Env.Admissible.empty)
     (hargs true (fun _ => Env.empty) Env.Admissible.empty)) (h op)
 
 /-- Reading either variable of a pair is an admissible projection. -/
