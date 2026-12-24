@@ -52,7 +52,7 @@ Niu and Spivak [NS24]; see `REFERENCES.md`.
 
 @[expose] public section
 
-universe u v w uA uB
+universe uA uB
 
 namespace PFunctor
 

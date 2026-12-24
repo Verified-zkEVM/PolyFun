@@ -263,11 +263,14 @@ theorem wpFold_sample_congr : ∀ {positions : List P.A} {f g : Supply P → l},
       · simp [hba, hs, Ne.symm hba]
 
 /-- A sampled supply has no answers at positions that are not listed. -/
-theorem wpFold_sample_congr_of_not_mem {positions : List P.A} {f g : Supply P → l}
+theorem wpFold_sample_congr_of_notMem {positions : List P.A} {f g : Supply P → l}
     (h : ∀ s : Supply P, (∀ b, b ∉ positions → s b = []) → f s = g s) :
     FreeM.wpFold Φ (sample positions) f = FreeM.wpFold Φ (sample positions) g :=
   wpFold_sample_congr fun s hs => h s fun b hb =>
     List.eq_nil_of_length_eq_zero ((hs b).trans (List.count_eq_zero_of_not_mem hb))
+
+@[deprecated (since := "2026-12-23")]
+alias wpFold_sample_congr_of_not_mem := wpFold_sample_congr_of_notMem
 
 /-- Sampling the entries of two lists in turn samples the appended supply. -/
 theorem wpFold_sample_append : ∀ (positions positions' : List P.A) (f : Supply P → l),
@@ -366,7 +369,7 @@ theorem wpFold_sample_runOr_append (hc : Φ.Commutative) (ha : Φ.Affine) :
                   Φ a fun u => FreeM.wpFold Φ (runOr (next u) (base ++ s)) fun z => post z.1 := by
               rw [runOr_liftBind_of_nil next (by simp [hb, hs a hmem])]
               rfl
-            rw [wpFold_sample_congr_of_not_mem hcall, ← FreeM.apply_wpFold_comm hc]
+            rw [wpFold_sample_congr_of_notMem hcall, ← FreeM.apply_wpFold_comm hc]
             exact congrArg (Φ a) (funext fun u =>
               wpFold_sample_runOr_append hc ha (next u) post base positions)
 

@@ -865,7 +865,7 @@ def piPUnit {P : PFunctor.{uA, uB}} : pi (fun (_ : PUnit) => P) ≃c P where
   left_inv := rfl
   right_inv := rfl
 
-/-- Pi of a family of zero functors over an inhabited type is the zero functor. -/
+/-- Pi of a family of zero functors over a nonempty type is the zero functor. -/
 def piZero [Nonempty I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
     pi F ≃c 0 := by
   have : IsEmpty (pi F).A :=

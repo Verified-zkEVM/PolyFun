@@ -470,7 +470,7 @@ noncomputable def _root_.PFunctor.Lens.IsDynAdmissible.unconstrained
     lens.IsDynAdmissible StepClass.unconstrained
       (Boundary.unconstrained p) (Boundary.unconstrained q) := by
   classical
-  exact ⟨True.intro, lens.pullIdx, True.intro, fun _ _ => dite_eq_left rfl⟩
+  exact ⟨True.intro, lens.pullIdx, True.intro, fun _ _ => lens.pullIdx_toFunA _ _⟩
 
 /-- Every dynamical system is structurally realizable in the unconstrained
 class.  Classical equality is used only to choose a partial extension on junk

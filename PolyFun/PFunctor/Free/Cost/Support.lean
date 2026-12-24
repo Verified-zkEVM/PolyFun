@@ -120,7 +120,7 @@ end CanonicalBound
 
 section Split
 
-variable [AddMonoid ω] [Preorder ω] [AddRightMono ω] [CanonicallyOrderedAdd ω] {c : P.A → ω}
+variable [Add ω] [Zero ω] [Preorder ω] [AddRightMono ω] [CanonicallyOrderedAdd ω] {c : P.A → ω}
   {s : ω}
 
 /-- **A bound on a sequence bounds its continuation** at every result that the first part can

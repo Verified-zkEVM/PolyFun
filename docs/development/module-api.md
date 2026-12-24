@@ -134,9 +134,9 @@ When hardening an older broadly exposed module, apply the same process in
 reverse: inventory real consumers, publish laws for load-bearing reductions,
 add canaries, and only then narrow exposure. The whole-file `@[expose] public
 section`s in `PFunctor/`, `IPFunctor/`, `ITree/`, `Control/` and most of
-`Realizability/` are a standing decision, not a target: every `import all`
-inside `PFunctor/` and `IPFunctor/` opens a module that is already fully
-exposed, so nothing there depends on hidden bodies today. Narrow a module only
+`Realizability/` are a standing decision, not a target: no module
+inside `PFunctor/` or `IPFunctor/` uses `import all`, so nothing there
+depends on hidden bodies today. Narrow a module only
 after recording in its docstring whether definitional computation is part of
 its contract; the per-directory status and the migration of `Realizability/`
 are tracked in issue #244.

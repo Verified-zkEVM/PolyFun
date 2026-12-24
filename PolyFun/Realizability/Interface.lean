@@ -45,8 +45,6 @@ directions (`InterfaceBoundary.isInterfaceAdmissible_id_of_polyTranslatable`).
 
 ## Main statements
 
-* `PFunctor.Lens.pullIdx_comp`: the pullback of a composite is the pullback along the outer lens,
-  bound into the pullback along the inner one.
 * `PFunctor.Lens.IsInterfaceAdmissible.comp` and `PFunctor.Lens.IsAdmissible.comp`: admissible
   lenses compose. Both need only `HasProd`, `HasSum` and `HasOption`.
 * `PFunctor.Lens.isAdmissible_iff_isInterfaceAdmissible`: in a distributive class, a lens is
@@ -63,51 +61,19 @@ directions (`InterfaceBoundary.isInterfaceAdmissible_id_of_polyTranslatable`).
 
 @[expose] public section
 
-universe u v v₂ uA₁ uB₁ uA₂ uB₂ uA₃ uB₃
+universe u v v₂ uA₁ uB₁ uA₂ uB₂
 
 namespace PFunctor
 
-/-! ## The answer pullback at a position -/
+/-! ## The answer pullback of a readout -/
 
 namespace Lens
 
-section PullIdx
-
-variable {p : PFunctor.{uA₁, uB₁}} {q : PFunctor.{uA₂, uB₂}} {r : PFunctor.{uA₃, uB₃}}
-  [DecidableEq q.A]
-
-/-- An answer at the exposed position pulls back along the lens's direction map. -/
-@[simp] theorem pullIdx_toFunA (lens : Lens p q) (position : p.A)
-    (direction : q.B (lens.toFunA position)) :
-    lens.pullIdx (position, ⟨lens.toFunA position, direction⟩) =
-      some ⟨position, lens.toFunB position direction⟩ :=
-  dite_eq_left rfl
-
-/-- An answer at another position has no preimage. -/
-theorem pullIdx_of_ne (lens : Lens p q) (position : p.A) {index : q.Idx}
-    (hne : index.1 ≠ lens.toFunA position) : lens.pullIdx (position, index) = none :=
-  dite_eq_right hne
-
 /-- The pullback of a machine's readout is the pullback at a position. -/
-@[simp] theorem pullHeadIdx_inr (lens : Lens p q) (β : Type*) (position : p.A) (index : q.Idx) :
+@[simp] theorem pullHeadIdx_inr {p : PFunctor.{uA₁, uB₁}} {q : PFunctor.{uA₂, uB₂}}
+    [DecidableEq q.A] (lens : Lens p q) (β : Type*) (position : p.A) (index : q.Idx) :
     lens.pullHeadIdx β (Sum.inr position, index) = lens.pullIdx (position, index) :=
   rfl
-
-/-- The pullback of a composite pulls an answer back along the outer lens, then along the inner
-lens. The inner comparison of positions succeeds whenever the outer one does, so no answer is lost
-or gained. -/
-theorem pullIdx_comp [DecidableEq r.A] (l : Lens q r) (l' : Lens p q) (x : p.A × r.Idx) :
-    (l ∘ₗ l').pullIdx x = (l.pullIdx (l'.toFunA x.1, x.2)).bind fun j => l'.pullIdx (x.1, j) := by
-  obtain ⟨position, index, direction⟩ := x
-  by_cases h : index = l.toFunA (l'.toFunA position)
-  · subst h
-    rw [pullIdx_toFunA l]
-    exact (pullIdx_toFunA (l ∘ₗ l') position direction).trans
-      (pullIdx_toFunA l' position (l.toFunB (l'.toFunA position) direction)).symm
-  · rw [pullIdx_of_ne l _ h, Option.bind_none]
-    exact pullIdx_of_ne (l ∘ₗ l') position h
-
-end PullIdx
 
 end Lens
 
