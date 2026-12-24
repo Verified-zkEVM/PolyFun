@@ -255,19 +255,50 @@ def renderMeeting (names : Directory) : List (MinuteEntry wordDomain) → String
       (if entries.any (·.action matches .adjourned) then ""
         else "The meeting had not adjourned when this draft was made.\n\n")
 
-/-- Render a draft as minutes: the organization, the kind of meeting, the status of the draft,
-then each meeting in order and the business that is unresolved. -/
+/-- The head of a draft. It gives the organization, the kind of meeting, and the status of the
+draft with the revision of the journal that it comes from. The place and the clerk follow when
+they are given. -/
+def renderHead (metadata : Metadata) (revision : Nat) : String :=
+  "# " ++ escapeMarkdown metadata.organization ++ "\n\n" ++
+    escapeMarkdown metadata.title ++ "\n\n" ++
+    s!"Draft minutes, not approved. Source: journal revision {revision}.\n\n" ++
+    (metadata.location.map (fun value => "Location: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
+    (metadata.clerk.map (fun value => "Clerk: " ++ escapeMarkdown value ++ "\n\n")).getD ""
+
+/-- The recorded actions of a journal, one list for each meeting, in order. -/
+def meetingEntries {rules : Rules} (journal : Journal wordDomain rules) :
+    List (List (MinuteEntry wordDomain)) :=
+  journal.history.entries.splitBy (·.meeting == ·.meeting)
+
+/-- The draft minutes of one meeting: the head of the draft and that meeting. The result is
+`none` when the journal records no action of a meeting with that number. The business that is
+unresolved belongs to the whole journal, and `renderMarkdown` prints it. -/
+def renderMeetingMarkdown {rules : Rules} (metadata : Metadata)
+    (journal : Journal wordDomain rules) (meeting : Nat) : Option String :=
+  ((meetingEntries journal).find? fun entries =>
+      entries.head?.map (·.meeting) == some meeting).map fun entries =>
+    renderHead metadata journal.state.revision ++ renderMeeting journal.state.directory entries
+
+/-- The draft minutes of one meeting print the head of the draft and one of the meetings that
+the whole draft prints. -/
+theorem renderMeetingMarkdown_eq_some {rules : Rules} {metadata : Metadata}
+    {journal : Journal wordDomain rules} {meeting : Nat} {text : String}
+    (printed : renderMeetingMarkdown metadata journal meeting = some text) :
+    ∃ entries ∈ meetingEntries journal,
+      text = renderHead metadata journal.state.revision ++
+        renderMeeting journal.state.directory entries := by
+  unfold renderMeetingMarkdown at printed
+  rcases Option.map_eq_some_iff.mp printed with ⟨entries, found, rfl⟩
+  exact ⟨entries, List.mem_of_find?_eq_some found, rfl⟩
+
+/-- Render a draft as minutes: the head, then each meeting in order and the business that is
+unresolved. -/
 def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
     String :=
   let names := journal.state.directory
   let unresolved := Parliament.unresolved journal
-  "# " ++ escapeMarkdown metadata.organization ++ "\n\n" ++
-    escapeMarkdown metadata.title ++ "\n\n" ++
-    s!"Draft minutes, not approved. Source: journal revision {journal.state.revision}.\n\n" ++
-    (metadata.location.map (fun value => "Location: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
-    (metadata.clerk.map (fun value => "Clerk: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
-    String.join ((journal.history.entries.splitBy (·.meeting == ·.meeting)).map
-      (renderMeeting names)) ++
+  renderHead metadata journal.state.revision ++
+    String.join ((meetingEntries journal).map (renderMeeting names)) ++
     "## Unresolved business\n\n" ++
     (if unresolved.isEmpty then "None.\n"
       else String.join (unresolved.map fun question =>
@@ -328,7 +359,7 @@ theorem artifacts_reconstruction {rules : Rules} (metadata : Metadata)
   subst state₂
   have entries := History.entries_determined history₁ history₂ inputs
   constructor
-  · unfold renderMarkdown
+  · unfold renderMarkdown meetingEntries
     dsimp only
     rw [entries]
     rfl

@@ -198,13 +198,18 @@ At 19:21: Bo Lindgren moved “buy a wheelbarrow for at most \$150” (question 
 `minutes.json` has the same entries as data, each with the revision of the journal that it
 comes from. The club's [minutes](../Fixtures/garden-club/minutes.md) cover both meetings.
 
-Three commands read a record without changing it:
+Four commands read a record without changing it:
 
 ```sh
+parliament minutes club/journal.json                      # print the draft minutes
+parliament minutes club/journal.json --meeting 1          # print the minutes of one meeting
 parliament verify club/journal.json club/exports/rev-61   # the minutes are what the journal gives
 parliament audit club/journal.json                        # breaches, and steps that were taken back
 parliament replay club/journal.json --out copy            # write the minutes again from the journal
 ```
+
+`minutes --meeting` prints the head of the draft and that meeting. It leaves out the list
+of unresolved business, which belongs to the whole record.
 
 `verify` replays the journal under the rules and compares both files byte for byte. A
 journal or minutes that someone edited by hand does not pass.

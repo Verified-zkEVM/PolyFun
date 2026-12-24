@@ -399,6 +399,20 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
         assert (exported(record, 105) / name).read_bytes() == (club / name).read_bytes(), name
     assert run('audit', record / 'journal.json').stdout == (club / 'audit.txt').read_text()
     run('verify', club / 'journal.json', club)
+    # `minutes` prints the draft of the whole journal, or of one meeting under the same head.
+    whole = (club / 'minutes.md').read_text()
+    assert run('minutes', club / 'journal.json').stdout == whole
+    head, first, second = whole.split('## Meeting ')
+    second = second.split('## Unresolved business')[0]
+    assert run('minutes', club / 'journal.json', '--meeting', 0).stdout == (
+        head + '## Meeting ' + first)
+    assert run('minutes', club / 'journal.json', '--meeting', 1).stdout == (
+        head + '## Meeting ' + second)
+    result = run('minutes', club / 'journal.json', '--meeting', 4, success=False)
+    assert ('the journal records no action of meeting 4. It records meeting 0, 1'
+            in result.stderr)
+    assert 'expected the number of a meeting' in run(
+        'minutes', club / 'journal.json', '--meeting', 'x', success=False).stderr
     minutes = json.loads((club / 'minutes.json').read_text())
     assert {entry['meeting'] for entry in minutes['entries']} == {0, 1}
     assert minutes['adjourned'] is True and len(minutes['unresolved']) == 1

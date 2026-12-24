@@ -185,6 +185,9 @@ validates and replays the journal before presenting input. `replay` writes expor
 without opening a live meeting; `verify` checks both files without changing them.
 `audit` lists the breaches of the rules of order that a journal records, and the recorded
 steps that were taken back.
+`minutes` prints the draft minutes of a journal, and `minutes JOURNAL --meeting NUMBER`
+prints the head of the draft and one meeting (`renderMeetingMarkdown`). By
+`renderMeetingMarkdown_eq_some`, that meeting is one of those that the whole draft prints.
 All loaders reject unknown journal versions and report the zero-based index of the
 first input that is rejected. They rebuild states and certificates instead of loading
 purported proofs, event histories, or saved states.

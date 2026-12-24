@@ -34,6 +34,7 @@ def usage : String :=
   "parliament replay JOURNAL --out DIR\n" ++
   "parliament verify JOURNAL EXPORT_DIR\n" ++
   "parliament audit JOURNAL\n" ++
+  "parliament minutes JOURNAL [--meeting NUMBER]\n" ++
   "parliament example-config\n"
 
 /-- Execute the selected workflow; all interactive procedure is delegated to the application
@@ -87,6 +88,24 @@ def cli (args : List String) : IO UInt32 := do
     let journal ← restoreJournal wire
     Terminal.print (auditText journal ++ "\n")
     pure 0
+  | ["minutes", journalPath] =>
+    let wire ← readJournal journalPath
+    let journal ← restoreJournal wire
+    Terminal.print (renderMarkdown wire.config.metadata journal)
+    pure 0
+  | ["minutes", journalPath, "--meeting", number] =>
+    let wire ← readJournal journalPath
+    let journal ← restoreJournal wire
+    let some meeting := number.toNat?
+      | throw (IO.userError s!"expected the number of a meeting, got '{number}'")
+    match renderMeetingMarkdown wire.config.metadata journal meeting with
+    | some text => Terminal.print text; pure 0
+    | none =>
+      let recorded := (meetingEntries journal).filterMap fun entries =>
+        entries.head?.map (toString ·.meeting)
+      throw (IO.userError (s!"the journal records no action of meeting {meeting}. " ++
+        (if recorded.isEmpty then "It records no meeting"
+          else "It records meeting " ++ ", ".intercalate recorded)))
   | _ => Terminal.print usage; return 2
 
 /-- Convert backend failures to a visible diagnostic and nonzero process status. -/

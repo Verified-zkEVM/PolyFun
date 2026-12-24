@@ -726,6 +726,28 @@ def standing : IO Unit := do
 /-- info: standing: ok -/
 #guard_msgs in
 #eval standing
+
+/-- The draft of one meeting is the head and that meeting, and the whole draft is the head, the
+meetings in order and the unresolved business. -/
+def printedMeetings : IO Unit := do
+  let .ok (_, run) := Edges.unfinishedBusiness.run {}
+    | throw (IO.userError "printed: no scenario")
+  let config : Configuration := { config with rules := run.rules }
+  let .ok start := config.start | throw (IO.userError "printed: no start")
+  let .ok journal := start.replay run.inputs | throw (IO.userError "printed: no replay")
+  let head := renderHead config.metadata journal.state.revision
+  let numbers := (meetingEntries journal).filterMap (·.head?.map (·.meeting))
+  let parts := numbers.filterMap (renderMeetingMarkdown config.metadata journal)
+  unless numbers == [0, 1] && parts.length == 2 && parts.all (·.startsWith head) &&
+      (renderMarkdown config.metadata journal).startsWith
+        (head ++ String.join (parts.map fun part => (part.drop head.length).toString)) &&
+      (renderMeetingMarkdown config.metadata journal 2).isNone do
+    throw (IO.userError "printed: the meetings do not make up the draft")
+  IO.println "printedMeetings: ok"
+
+/-- info: printedMeetings: ok -/
+#guard_msgs in
+#eval printedMeetings
 /-- info: options: ok -/
 #guard_msgs in
 #eval options
