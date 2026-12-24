@@ -37,8 +37,8 @@ inspects boundary traffic. A communicating composition supplies routes that
 deliver the packets emitted along the path, while the composition laws of
 `OpenProcessModel` concern the trivially routed instance.
 
-`OpenProcess.ext_of_step_eq` and `OpenProcess.heq_step_of_processOver_eq` are
-the extensionality helpers that lift `ProcessOver` equalities to open processes.
+`OpenProcess.ext_of_step_eq` is the extensionality helper that lifts `ProcessOver` equalities to
+open processes.
 
 ## Main definitions
 
@@ -289,15 +289,6 @@ theorem ext_of_step_eq {Δ : PortBoundary} {Proc : Type v}
       OpenProcess.mk Proc step₂ stepSampler₂ := by
   subst hstep hsampler; rfl
 
-/-- Derive step equality (as a function) from a `ProcessOver` equality
-between two processes on the same residual state space. -/
-theorem heq_step_of_processOver_eq.{v₀, w₀, w₂}
-    {Proc : Type v₀} {Γ : Interaction.TypeTree.Node.Context.{w₀, w₂}}
-    {P₁ P₂ : Concurrent.ProcessOver.{v₀, w₀, w₂} Proc Γ}
-    (h : P₁ = P₂) :
-    HEq P₁.step P₂.step :=
-  h ▸ HEq.rfl
-
 /-! ## Re-decoration along a context hom -/
 
 /-- Re-decorate every step of an open process along a node-context hom,
@@ -424,7 +415,7 @@ theorem mapHom_interleaveRouted {Δ₁ Δ₂ Δ Δ' : PortBoundary}
       p₁.interleaveRouted p₂
         (TypeTree.Node.ContextHom.comp g f₁) (TypeTree.Node.ContextHom.comp g f₂)
         (g _ schedulerCtx) schedulerSampler route₁ route₂ :=
-  ext_of_step_eq (eq_of_heq <| heq_step_of_processOver_eq <|
+  ext_of_step_eq (congrArg (β := _ → StepOver _ _) ProcessOver.step <|
     ProcessOver.mapContext_interleaveRouted p₁.toProcess p₂.toProcess f₁ f₂ schedulerCtx
       route₁ route₂ g) HEq.rfl
 
@@ -447,7 +438,7 @@ theorem interleaveRouted_mapHom_left {Δ₁ Δ₁' Δ₂ Δ : PortBoundary}
     (p₁.mapHom g₁).interleaveRouted p₂ f₁ f₂ schedulerCtx schedulerSampler route₁ route₂ =
       p₁.interleaveRouted p₂ (TypeTree.Node.ContextHom.comp f₁ g₁) f₂
         schedulerCtx schedulerSampler route₁ route₂ :=
-  ext_of_step_eq (eq_of_heq <| heq_step_of_processOver_eq <|
+  ext_of_step_eq (congrArg (β := _ → StepOver _ _) ProcessOver.step <|
     ProcessOver.interleaveRouted_mapContext_left p₁.toProcess p₂.toProcess g₁ f₁ f₂ schedulerCtx
       route₁ route₂) HEq.rfl
 
@@ -470,7 +461,7 @@ theorem interleaveRouted_mapHom_right {Δ₁ Δ₂ Δ₂' Δ : PortBoundary}
     p₁.interleaveRouted (p₂.mapHom g₂) f₁ f₂ schedulerCtx schedulerSampler route₁ route₂ =
       p₁.interleaveRouted p₂ f₁ (TypeTree.Node.ContextHom.comp f₂ g₂)
         schedulerCtx schedulerSampler route₁ route₂ :=
-  ext_of_step_eq (eq_of_heq <| heq_step_of_processOver_eq <|
+  ext_of_step_eq (congrArg (β := _ → StepOver _ _) ProcessOver.step <|
     ProcessOver.interleaveRouted_mapContext_right p₁.toProcess p₂.toProcess g₂ f₁ f₂ schedulerCtx
       route₁ route₂) HEq.rfl
 

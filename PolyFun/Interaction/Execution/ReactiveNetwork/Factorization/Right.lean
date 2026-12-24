@@ -109,7 +109,7 @@ private theorem right_context_route_component (left : Diagram N₁ Δ₁ result)
   all_goals simp only [parContextRight, parContextLeft, map, wire, hr, Sum.map_inl]
   all_goals rfl
 
-attribute [local implicit_reducible] plug map wire par reindex parContextLeft parContextRight
+attribute [local implicit_reducible] plug map wire par parContextLeft parContextRight
 
 /-- Parallel closure factors through its right component under the explicit identity map. -/
 theorem close_par_right (left : Diagram N₁ Δ₁ result) (right : Diagram N₂ Δ₂ result)

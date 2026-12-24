@@ -380,8 +380,8 @@ theorem verticalCartesianDiagonal_unique
     (diagonalFiller_toFunA_unique v f c g hv hc comm d)
     (d.comp_right.trans (verticalCartesianDiagonal_comp_right v f c g hv hc comm).symm)
 
-/-- Orthogonality in bundled form: a vertical/cartesian square has exactly one
-diagonal filler. -/
+/-- Uniqueness in bundled form: a square with a vertical left side and a cartesian right side has
+at most one diagonal filler. -/
 theorem subsingleton_diagonalFiller
     {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     {R : PFunctor.{uA₃, uB₃}} {S : PFunctor.{uA₄, uB₄}}
