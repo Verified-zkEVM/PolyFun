@@ -138,6 +138,37 @@ def byMover (rest : AssemblyState wordDomain → List String → Except String (
     pure (.propose mover (← rest s parameters))
   | _, [] => throw "this line needs the member who makes the motion"
 
+/-- The main motion that an amendment by phrase changes, with its wording: the main motion that
+is pending, or the one that was made and awaits the chair's statement. -/
+def amendable (s : AssemblyState wordDomain) : Except String (QuestionId × List String) :=
+  let main (question : Question wordDomain) : Option (QuestionId × List String) :=
+    match question.motion with
+    | .main text => some (question.id, text)
+    | _ => none
+  match (s.pending ++ s.proposal.toList).findSome? main with
+  | some found => pure found
+  | none => throw "no main motion is pending"
+
+/-- The place of a phrase in a wording: the index of its first word. The phrase must occur
+exactly once, so that the amendment names one place. -/
+def locate (text phrase : List String) : Except String Nat :=
+  let said := " ".intercalate phrase
+  let places := (List.range (text.length + 1 - phrase.length)).filter fun start =>
+    (text.drop start).take phrase.length == phrase
+  match phrase, places with
+  | [], _ => throw "an amendment needs the words of the motion that it names"
+  | _, [start] => pure start
+  | _, [] => throw s!"the motion does not contain '{said}'"
+  | _, _ => throw s!"'{said}' occurs more than once in the motion. Enter the amendment with \
+      `amend` and the numbers of the words"
+
+/-- A verb that amends the pending main motion at a place that its words name. `place` reads
+the words after the mover against the wording of the motion. -/
+def byPhrase (place : List String → List String → Except String WordEdit) : Reading :=
+  byMover fun s parameters => do
+    let (target, text) ← amendable s
+    pure (.primary target (← place text parameters))
+
 /-- The shorthand, one row for each verb. -/
 def verbs : List Verb := [
   ⟨"here", several, "each member is present",
@@ -173,6 +204,28 @@ def verbs : List Verb := [
         pure (.primary ⟨← number "the question" target⟩
           ⟨← number "the first word" start, ← number "the count of words" count, text⟩)
       | _, _ => throw "an amendment needs a question, a first word and a count of words"⟩,
+  ⟨"strike", "MEMBER PHRASE [insert WORDS]",
+    "amend the main motion: strike out PHRASE, and insert WORDS in its place if they are given",
+    byPhrase fun text parameters => do
+      let struck := parameters.takeWhile (· != "insert")
+      let inserted := (parameters.dropWhile (· != "insert")).drop 1
+      if parameters.contains "insert" && inserted.isEmpty then
+        throw "say which words to insert"
+      pure ⟨← locate text struck, struck.length, inserted⟩⟩,
+  ⟨"insert", "MEMBER WORDS after|before PHRASE",
+    "amend the main motion: insert WORDS after or before PHRASE",
+    byPhrase fun text parameters => do
+      let side (word : String) : Bool := word == "after" || word == "before"
+      let inserted := parameters.takeWhile (!side ·)
+      if inserted.isEmpty then throw "say which words to insert"
+      match parameters.dropWhile (!side ·) with
+      | "after" :: anchor => pure ⟨(← locate text anchor) + anchor.length, 0, inserted⟩
+      | "before" :: anchor => pure ⟨← locate text anchor, 0, inserted⟩
+      | _ => throw "say where to insert: after or before words of the motion"⟩,
+  ⟨"add", "MEMBER WORDS", "amend the main motion: add WORDS at its end",
+    byPhrase fun
+      | _, [] => throw "say which words to add"
+      | text, added => pure ⟨text.length, 0, added⟩⟩,
   ⟨"refer", "MEMBER COMMITTEE", "refer the pending question to the committee",
     byMover fun | s, [word] => .refer <$> committee s.directory word
                 | _, _ => throw "a referral needs one committee"⟩,
@@ -317,6 +370,31 @@ def help : String :=
 /-- Free text that the shorthand writes and reads back: words with one space between them. -/
 def spaced (text : String) : Bool := " ".intercalate (words text) == text
 
+/-- An amendment as a line that names its place by words of the motion: `strike`, `insert` or
+`add`. An insertion is placed after the words before it, or before the words after it, with as
+few words as name one place. There is such a line when it reads back as the same amendment. -/
+def phrased (s : AssemblyState wordDomain) (actor : MemberId) (target : QuestionId)
+    (edit : WordEdit) : Option String := do
+  let (id, text) ← (amendable s).toOption
+  guard (id == target)
+  let mover := memberWord s.directory actor
+  let inserted := " ".intercalate edit.words
+  let phrase (start count : Nat) : String := " ".intercalate ((text.drop start).take count)
+  let candidates : List String :=
+    if 0 < edit.count then
+      [s!"strike {mover} {phrase edit.start edit.count}" ++
+        if edit.words.isEmpty then "" else s!" insert {inserted}"]
+    else if edit.start == text.length then [s!"add {mover} {inserted}"]
+    else
+      ((List.range edit.start).map fun less =>
+        s!"insert {mover} {inserted} after {phrase (edit.start - less - 1) (less + 1)}") ++
+      ((List.range (text.length - edit.start)).map fun more =>
+        s!"insert {mover} {inserted} before {phrase edit.start (more + 1)}")
+  candidates.find? fun candidate =>
+    match read s candidate with
+    | .ok [command] => command == .propose actor (.primary target edit)
+    | _ => false
+
 /-- A line with no `as` that enters the command in this state, when there is one. The chair is
 the actor of each line that names no actor. -/
 def line (s : AssemblyState wordDomain) : Command wordDomain → Option String
@@ -345,9 +423,10 @@ def line (s : AssemblyState wordDomain) : Command wordDomain → Option String
       else none
     | .primary target edit =>
       if edit.words.all (fun word => words word == [word]) then
-        some (" ".intercalate
+        let numbered := " ".intercalate
           (["amend", mover, toString target, toString edit.start, toString edit.count] ++
-            edit.words))
+            edit.words)
+        some ((phrased s actor target edit).getD numbered)
       else none
     | .secondary .. => none
     | .refer referred => some s!"refer {mover} {committeeWord s.directory referred}"

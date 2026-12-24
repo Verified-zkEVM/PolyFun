@@ -161,6 +161,40 @@ def shorthand : IO Unit := do
       fails "" "empty line" && fails "count 3" "Usage: count YES NO" &&
       fails "convene tomorrow" "expected a date as YYYY-MM-DD" do
     throw (IO.userError "shorthand: a line that cannot be read was read")
+  -- An amendment names its place by words of the main motion. The words must name one place.
+  let text := ["fund", "the", "library", "and", "the", "park"]
+  let moved : AssemblyState wordDomain :=
+    { initial with proposal := some { id := 0, maker := 1, motion := .main text } }
+  let amends (line : String) (edit : WordEdit) : Bool :=
+    match Shorthand.read moved line with
+    | .ok commands => commands == [.propose 3 (.primary 0 edit)] &&
+        Shorthand.write moved (.propose 3 (.primary 0 edit)) == some line
+    | .error _ => false
+  let refused (line phrase : String) : Bool :=
+    match Shorthand.read moved line with
+    | .ok _ => false
+    | .error error => (error.splitOn phrase).length > 1
+  unless amends "strike dev library insert museum" ⟨2, 1, ["museum"]⟩ &&
+      amends "strike dev and the park" ⟨3, 3, []⟩ &&
+      amends "insert dev new after fund the" ⟨2, 0, ["new"]⟩ &&
+      amends "insert dev fully before fund" ⟨0, 0, ["fully"]⟩ &&
+      amends "add dev by May" ⟨6, 0, ["by", "May"]⟩ do
+    throw (IO.userError "shorthand: an amendment by phrase was read or written wrongly")
+  -- An insertion is written with the fewest words that name its place, and a place that no
+  -- words name is written by numbers.
+  unless Shorthand.read moved "insert dev new before the park" ==
+        .ok [.propose 3 (.primary 0 ⟨4, 0, ["new"]⟩)] &&
+      Shorthand.write moved (.propose 3 (.primary 0 ⟨4, 0, ["new"]⟩)) ==
+        some "insert dev new after and" &&
+      Shorthand.write moved (.propose 3 (.primary 0 ⟨1, 1, []⟩)) == some "amend dev 0 1 1" do
+    throw (IO.userError "shorthand: an amendment was written in a form that names no place")
+  unless refused "strike dev the" "'the' occurs more than once in the motion" &&
+      refused "strike dev museum" "the motion does not contain 'museum'" &&
+      refused "strike dev library insert" "say which words to insert" &&
+      refused "insert dev public" "say where to insert" &&
+      refused "add dev" "say which words to add" &&
+      fails "strike dev library" "no main motion is pending" do
+    throw (IO.userError "shorthand: an amendment that names no place was read")
   unless Shorthand.memberWord names 1 == "ben" && Shorthand.memberWord names 9 == "9" &&
       Shorthand.committeeWord names 7 == "finance" do
     throw (IO.userError "shorthand: a name was written wrongly")

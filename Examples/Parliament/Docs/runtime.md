@@ -363,9 +363,27 @@ needs no quorum, so a meeting that has lost its quorum can still be closed. It i
 order while a question is pending or a member seeks the floor, and `!` records it then
 with the breach of `further-business`.
 
+An amendment names its place by words of the main motion:
+
+```
+strike dev library insert museum
+insert cleo new after fund the
+add dev by May
+```
+
+`strike MEMBER PHRASE` strikes out the phrase, and `insert WORDS` after it puts the words
+in its place. `insert MEMBER WORDS after PHRASE`, or `before PHRASE`, inserts words.
+`add MEMBER WORDS` puts them at the end. These are the forms of amendment in RONR §12.
+The phrase must occur exactly once in the motion, so that it names one place. When it
+occurs more than once, the terminal says so. `amend MEMBER QUESTION START COUNT [WORDS]`
+then gives the place by the numbers of the words. The journal stores the numbers in
+either case.
+
 `Shorthand.write` gives a line for a command. A test checks that each such line is read
-back as the same command, over every input of every regression journal. A secondary
-amendment and the start of a new meeting have no line, and are entered as JSON.
+back as the same command, over every input of every regression journal. An amendment is
+written by phrase when some phrase names its place, with the fewest words that do. A
+secondary amendment has no line, and neither has the start of a meeting whose calendar
+`convene` does not compute. They are entered as JSON.
 
 The journal stores the command and not the line. A journal therefore does not depend on
 the shorthand, and it replays when a name or a verb changes.

@@ -44,6 +44,7 @@ At 19:12: Ben Okoro moved “fund the library” (question 0). The motion was ad
 The meeting remains unfinished because quitting the application is not adjournment. The
 line `adjourned` records that the chair declared the meeting adjourned, and
 `note The treasurer reported ...` puts a paragraph of the secretary's own into the minutes.
+`strike dev library insert museum` amends the motion by its own words.
 `undo` takes back the last line when it was a slip, and the journal keeps what was taken
 back. `?` lists the lines that are in order now, and `?` before a line says what it would
 enter or why it would be rejected.

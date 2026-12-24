@@ -379,6 +379,29 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
             'The motion was adopted by unanimous consent.') in md
     run('verify', implied / 'journal.json', exported(implied, 38))
 
+    # An amendment names its place by words of the main motion. The journal stores numbers.
+    phrase = root / 'phrase'
+    lines = ['time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
+             'move ben fund the library and the park', 'second cleo', 'strike dev the',
+             'strike dev library insert museum', 'second ben', 'carried',
+             'insert cleo new before the park', 'second ben', 'carried',
+             'add dev by May', 'second ben', 'carried', 'quit']
+    result = run('new', '--config', config_path, '--dir', phrase, text='\n'.join(lines) + '\n')
+    assert ("Input error: 'the' occurs more than once in the motion. Enter the amendment with "
+            '`amend` and the numbers of the words. Usage: strike MEMBER PHRASE [insert WORDS]'
+            ) in result.stdout
+    assert '  strike dev library insert museum\n' in result.stdout
+    # The notice writes the insertion with the fewest words that name its place.
+    assert '  insert cleo new after and\n' in result.stdout
+    assert '  add dev by May\n' in result.stdout
+    assert ('Question 0, version 3, moved by Ben Okoro: fund the museum and new the park by May'
+            ) in result.stdout
+    edits = [i['command']['propose']['motion']['primary']['edit']
+             for i in journal(phrase)['inputs'] if 'primary' in str(i['command'])]
+    assert edits == [{'start': 2, 'count': 1, 'words': ['museum']},
+                     {'start': 4, 'count': 0, 'words': ['new']},
+                     {'start': 7, 'count': 0, 'words': ['by', 'May']}]
+
     # `undo` takes back the last line of the session, with the steps that it implied. The
     # journal keeps what was taken back. The corrected line takes the same revisions.
     undo = root / 'undo'

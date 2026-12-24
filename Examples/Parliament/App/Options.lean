@@ -39,6 +39,13 @@ def samples (s : AssemblyState wordDomain) (now : Instant) (parameter : String) 
   | "QUESTION" =>
     ((s.pending ++ s.proposal.toList).map (·.id) ++ s.suspended.map (·.id)).map
       fun id => [toString id]
+  | "PHRASE" =>
+    -- A word of the main motion that occurs once names a place in it.
+    match amendable s with
+    | .ok (_, text) => ((text.filter fun word => text.count word == 1).take 1).map ([·])
+    | .error _ => []
+  | "after|before" => [["after"], ["before"]]
+  | "[insert" | "WORDS]" => [[]]
   | "DATE" => [date]
   | "[DATE]" => [[], date]
   | "TIME" =>
