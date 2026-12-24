@@ -120,7 +120,7 @@ theorem HFreeRel.bind {γ : Type w} {γ' : Type w'} {R : α → β → Prop} {R'
 /-- Leaves are related by the heterogeneous lift exactly when their results are. -/
 theorem hFreeRel_pure_iff {R : α → β → Prop} {a : α} {b : β} :
     HFreeRel S R (.pure a : P.FreeM α) (.pure b : Q.FreeM β) ↔ R a b :=
-  ⟨fun h => by cases h; assumption, HFreeRel.pure⟩
+  ⟨fun | .pure h => h, .pure⟩
 
 /-- Two nodes are related by the heterogeneous lift exactly when their positions are related and
 their continuations are related at related directions. -/
@@ -128,7 +128,7 @@ theorem hFreeRel_liftBind_iff {R : α → β → Prop} {a : P.A} {a' : Q.A}
     {k : P.B a → P.FreeM α} {k' : Q.B a' → Q.FreeM β} :
     HFreeRel S R (.liftBind a k) (.liftBind a' k') ↔
       S.pos a a' ∧ ∀ d d', S.dir a a' d d' → HFreeRel S R (k d) (k' d') :=
-  ⟨fun h => by cases h; grind, fun h => .liftBind h.1 h.2⟩
+  ⟨fun | .liftBind hpos h => ⟨hpos, h⟩, fun ⟨hpos, h⟩ => .liftBind hpos h⟩
 
 /-- A leaf and a node are not related by the heterogeneous lift. -/
 theorem not_hFreeRel_pure_liftBind {R : α → β → Prop} {a : α} {a' : Q.A}
@@ -159,13 +159,13 @@ def SigRel.sum {P₁ Q₁ : PFunctor.{u, v}} {P₂ Q₂ : PFunctor.{u', v'}} (S 
 /-- The componentwise relation of two identity signature relations is an identity. -/
 theorem SigRel.IsId.sum {P₁ Q₁ : PFunctor.{u, v}} {S : SigRel P₁ P₁} {T : SigRel Q₁ Q₁}
     (hS : S.IsId) (hT : T.IsId) : (S.sum T).IsId where
-  pos_iff a a' := by
-    rcases a with a | a <;> rcases a' with a' | a' <;>
-      simp [SigRel.sum, hS.pos_iff, hT.pos_iff]
-  dir_iff a d d' := by
-    rcases a with a | a
-    · exact hS.dir_iff a d d'
-    · exact hT.dir_iff a d d'
+  pos_iff
+    | .inl a, .inl a' => (hS.pos_iff a a').trans Sum.inl.inj_iff.symm
+    | .inr a, .inr a' => (hT.pos_iff a a').trans Sum.inr.inj_iff.symm
+    | .inl _, .inr _ | .inr _, .inl _ => ⟨nofun, nofun⟩
+  dir_iff
+    | .inl a => hS.dir_iff a
+    | .inr a => hT.dir_iff a
 
 /-- A relation between two operation codes of the same shape: a relation between the types of
 corresponding fields, continued at related field values, and a relation between the direction
@@ -212,8 +212,7 @@ theorem refl_isId (o : OpCode.{u, v}) : (refl o).toSigRel.IsId := by
     · constructor
       · rintro ⟨rfl, h⟩
         rw [((ih s).pos_iff p p').1 h]
-      · intro h
-        cases h
+      · rintro ⟨⟩
         exact ⟨rfl, ((ih s).pos_iff p p).2 rfl⟩
     · exact ⟨fun h => ((ih s).dir_iff p d d').1 (h rfl),
         fun h _ => ((ih s).dir_iff p d d').2 h⟩

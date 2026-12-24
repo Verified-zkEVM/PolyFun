@@ -88,8 +88,7 @@ theorem positions_of {P : PFunctor.{uA, uB}} (event : P.Idx) :
 /-- Concatenating traces preserves the order and multiplicity of positions. -/
 @[simp]
 theorem positions_mul {P : PFunctor.{uA, uB}} (first second : TraceList P) :
-    positions (first * second) = positions first ++ positions second := by
-  simp only [positions, FreeMonoid.toList_mul, List.map_append]
+    positions (first * second) = positions first ++ positions second := List.map_append
 
 /-- Every event in a trace carries a direction allowed at its position.
 
@@ -103,7 +102,7 @@ def DirectionsWithin {P : PFunctor.{uA, uB}}
 @[simp]
 theorem directionsWithin_nil {P : PFunctor.{uA, uB}} (allowed : (a : P.A) → Set (P.B a)) :
     DirectionsWithin allowed (1 : TraceList P) :=
-  fun _ event_mem => absurd event_mem List.not_mem_nil
+  List.forall_mem_nil _
 
 @[simp]
 theorem directionsWithin_cons {P : PFunctor.{uA, uB}}
@@ -147,8 +146,7 @@ theorem occurrences_cons_of_ne {P : PFunctor.{uA, uB}} [DecidableEq P.A]
 theorem occurrences_mul {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (target : P.A) (first second : TraceList P) :
     occurrences target (first * second) =
-      occurrences target first + occurrences target second := by
-  simp only [occurrences, FreeMonoid.toList_mul, List.countP_append]
+      occurrences target first + occurrences target second := List.countP_append
 
 /-- Counting after prepending a monoid generator tests only its position. -/
 theorem occurrences_of_mul {P : PFunctor.{uA, uB}} [DecidableEq P.A]
@@ -175,16 +173,12 @@ where
 theorem getAt?_cons_zero {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (event : P.Idx) (tail : TraceList P) (target : P.A) :
     getAt? (FreeMonoid.of event * tail) target 0 =
-      if h : event.1 = target then some (h ▸ event.2) else getAt? tail target 0 := by
-  rcases event with ⟨a, answer⟩
-  rfl
+      if h : event.1 = target then some (h ▸ event.2) else getAt? tail target 0 := rfl
 
 theorem getAt?_cons_succ {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (event : P.Idx) (tail : TraceList P) (target : P.A) (n : Nat) :
     getAt? (FreeMonoid.of event * tail) target (n + 1) =
-      if event.1 = target then getAt? tail target n else getAt? tail target (n + 1) := by
-  rcases event with ⟨a, answer⟩
-  rfl
+      if event.1 = target then getAt? tail target n else getAt? tail target (n + 1) := rfl
 
 @[simp] theorem getAt?_nil {P : PFunctor.{uA, uB}} [DecidableEq P.A] (target : P.A) (n : Nat) :
     getAt? (1 : TraceList P) target n = none := rfl
@@ -192,15 +186,13 @@ theorem getAt?_cons_succ {P : PFunctor.{uA, uB}} [DecidableEq P.A]
 @[simp] theorem getAt?_cons_self_zero {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (target : P.A) (answer : P.B target) (tail : TraceList P) :
     getAt? (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * tail) target 0 = some answer := by
-  rw [getAt?_cons_zero]
-  simp
+  simp [getAt?_cons_zero]
 
 @[simp] theorem getAt?_cons_self_succ {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (target : P.A) (answer : P.B target) (tail : TraceList P) (n : Nat) :
     getAt? (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * tail) target (n + 1) =
       getAt? tail target n := by
-  rw [getAt?_cons_succ]
-  simp
+  simp [getAt?_cons_succ]
 
 @[simp] theorem getAt?_cons_of_ne {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     {a target : P.A} (hne : a ≠ target) (answer : P.B a) (tail : TraceList P) (n : Nat) :
@@ -216,7 +208,6 @@ theorem getAt?_of_mul {P : PFunctor.{uA, uB}} [DecidableEq P.A]
         | 0 => some (h ▸ event.2)
         | k + 1 => getAt? tail target k
       else getAt? tail target n := by
-  rcases event with ⟨a, answer⟩
   cases n <;> rfl
 
 /-- A dependent trace lookup succeeds exactly for the counted occurrences. -/
@@ -224,9 +215,7 @@ theorem getAt?_of_mul {P : PFunctor.{uA, uB}} [DecidableEq P.A]
     (events : TraceList P) (target : P.A) (n : Nat) :
     (getAt? events target n).isSome ↔ n < occurrences target events := by
   induction events using FreeMonoid.mulRecOn generalizing n with
-  | one =>
-      change false = true ↔ n < 0
-      simp
+  | one => simp
   | of_mul event tail ih =>
       rw [getAt?_of_mul, occurrences_of_mul]
       grind
@@ -262,15 +251,13 @@ theorem toList_mapPartial {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB
 
 theorem mapPartial_mul {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     (f : Idx P → Option (Idx Q)) (a b : TraceList P) :
-    mapPartial f (a * b) = mapPartial f a * mapPartial f b := by
-  apply FreeMonoid.ext
-  simp only [toList_mapPartial, FreeMonoid.toList_mul, List.filterMap_append]
+    mapPartial f (a * b) = mapPartial f a * mapPartial f b :=
+  congrArg FreeMonoid.ofList List.filterMap_append
 
 @[simp]
 theorem mapPartial_some {P : PFunctor.{uA, uB}} (t : TraceList P) :
-    mapPartial (fun i => some i) t = t := by
-  apply FreeMonoid.ext
-  simp only [toList_mapPartial, List.filterMap_some]
+    mapPartial (fun i => some i) t = t :=
+  congrArg FreeMonoid.ofList List.filterMap_some
 
 @[simp]
 theorem mapPartial_none {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
@@ -282,9 +269,8 @@ theorem mapPartial_none {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB�
 theorem mapPartial_mapPartial {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     {R : PFunctor.{uA₃, uB₃}} (g : Idx Q → Option (Idx R))
     (f : Idx P → Option (Idx Q)) (t : TraceList P) :
-    mapPartial g (mapPartial f t) = mapPartial (fun i => (f i).bind g) t := by
-  apply FreeMonoid.ext
-  simp only [toList_mapPartial, List.filterMap_filterMap]
+    mapPartial g (mapPartial f t) = mapPartial (fun i => (f i).bind g) t :=
+  congrArg FreeMonoid.ofList List.filterMap_filterMap
 
 end TraceList
 
@@ -340,31 +326,24 @@ def toMonoid {ω : Type w} [Monoid ω] (φ : Idx P → ω) : Trace P X → Contr
 /-! ### Functoriality of `mapPartial` and `mapChart` -/
 
 @[simp] theorem mapPartial_some (t : Trace P X) :
-    mapPartial (fun i => some i) t = t := by
-  funext x
-  exact TraceList.mapPartial_some (t x)
+    mapPartial (fun i => some i) t = t :=
+  funext fun x => TraceList.mapPartial_some (t x)
 
 theorem mapPartial_mapPartial (g : Idx Q → Option (Idx R)) (f : Idx P → Option (Idx Q))
     (t : Trace P X) :
-    mapPartial g (mapPartial f t) = mapPartial (fun i => (f i).bind g) t := by
-  funext x
-  exact TraceList.mapPartial_mapPartial g f (t x)
+    mapPartial g (mapPartial f t) = mapPartial (fun i => (f i).bind g) t :=
+  funext fun x => TraceList.mapPartial_mapPartial g f (t x)
 
 @[simp]
-theorem mapPartial_none (t : Trace P X) : mapPartial (Q := Q) (fun _ => none) t = 1 := by
-  funext x
-  exact TraceList.mapPartial_none (t x)
+theorem mapPartial_none (t : Trace P X) : mapPartial (Q := Q) (fun _ => none) t = 1 :=
+  funext fun x => TraceList.mapPartial_none (t x)
 
 @[simp] theorem mapChart_id (t : Trace P X) : mapChart (Chart.id P) t = t :=
   mapPartial_some t
 
 @[simp] theorem mapChart_comp (g : Chart Q R) (f : Chart P Q) (t : Trace P X) :
-    mapChart (g ∘c f) t = mapChart g (mapChart f t) := by
-  change mapPartial (fun i => some (Chart.mapIdx (g ∘c f) i)) t =
-    mapPartial (fun i => some (Chart.mapIdx g i))
-      (mapPartial (fun i => some (Chart.mapIdx f i)) t)
-  rw [mapPartial_mapPartial]
-  rfl
+    mapChart (g ∘c f) t = mapChart g (mapChart f t) :=
+  (mapPartial_mapPartial (some ∘ Chart.mapIdx g) (some ∘ Chart.mapIdx f) t).symm
 
 /-! ### Trivial-trace lemmas
 
@@ -388,11 +367,7 @@ naturality square. -/
     (φ : Chart P Q) (t : Trace P X) :
     toMonoid ψ (mapChart φ t) = toMonoid (ψ ∘ Chart.mapIdx φ) t := by
   funext x
-  change FreeMonoid.lift ψ
-      (TraceList.mapPartial (some ∘ Chart.mapIdx φ) (t x)) =
-        FreeMonoid.lift (ψ ∘ Chart.mapIdx φ) (t x)
-  rw [FreeMonoid.lift_apply, TraceList.toList_mapPartial,
-    List.filterMap_eq_map (f := Chart.mapIdx φ), FreeMonoid.lift_apply, List.map_map]
+  simp [FreeMonoid.lift_apply]
 
 end Trace
 

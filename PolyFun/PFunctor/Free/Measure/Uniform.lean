@@ -45,11 +45,8 @@ theorem nonempty (a : P.A) : Nonempty (P.B a) :=
 /-- An answer type whose answer measure is uniform is finite, because the uniform measure on an
 infinite type is zero. Not an instance, for the reason given at `nonempty`. -/
 theorem finite_of_toMeasure_eq_uniformOn {a : P.A}
-    (h : toMeasure a = uniformOn Set.univ) : Finite (P.B a) := by
-  have hne : uniformOn (Set.univ : Set (P.B a)) Set.univ ≠ 0 := by
-    rw [← h, measure_univ]
-    exact one_ne_zero
-  exact Set.finite_univ_iff.mp (finite_of_uniformOn_ne_zero hne)
+    (h : toMeasure a = uniformOn Set.univ) : Finite (P.B a) :=
+  Set.finite_univ_iff.1 (finite_of_uniformOn_ne_zero (t := Set.univ) (by simp [← h]))
 
 end AnswerMeasure
 

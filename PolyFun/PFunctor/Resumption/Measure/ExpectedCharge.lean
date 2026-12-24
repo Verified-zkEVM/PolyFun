@@ -83,8 +83,7 @@ theorem expectedCharge_eq_iSup (tree : Resumption P α) (post : α → S → ℝ
 theorem monotone_wpFold_expectedCharge_truncate (tree : Resumption P α) (post : α → S → ℝ≥0∞) :
     Monotone fun n => FreeM.wpFold (OpSpec.statefulExpectedCharge K c) (truncate n tree)
       (fun result => result.elim (fun _ => 0) post) := by
-  apply monotone_nat_of_le_succ
-  intro n
+  refine monotone_nat_of_le_succ fun n => ?_
   induction n generalizing tree with
   | zero =>
     rw [truncate_zero, truncate_succ]
@@ -95,10 +94,7 @@ theorem monotone_wpFold_expectedCharge_truncate (tree : Resumption P α) (post :
     rw [truncate_succ, truncate_succ (n + 1)]
     rcases dest tree with x | ⟨a, next⟩
     · rfl
-    · simp only [FreeM.wpFold_liftBind]
-      intro s
-      simp only [OpSpec.statefulExpectedCharge_apply]
-      exact add_le_add_right (lintegral_mono fun z : P.B a × S => ih (next z.1) z.2) _
+    · exact OpSpec.statefulExpectedCharge_mono K c a fun b => ih (next b)
 
 /-- A per-operation potential bounds incurred costs through the limit. Unfinished prefixes
 carry zero terminal credit, so their nonnegative residual potential may be discarded. -/
@@ -108,9 +104,7 @@ theorem expectedCharge_le_of_potential (d : P.A → S → ℝ≥0∞) (I : S →
     (tree : Resumption P α) (post : α → S → ℝ≥0∞) {s : S} (hs : I s) :
     expectedCharge K d tree (fun r t => post r t + V t) s ≤
       expectedCharge K c tree post s + V s := by
-  rw [expectedCharge_eq_iSup]
-  apply iSup_le
-  intro n
+  refine iSup_le fun n => ?_
   let f (r : Option α) := r.elim (fun _ : S => (0 : ℝ≥0∞)) post
   refine le_trans ?_ ((FreeM.wpFold_statefulExpectedCharge_le_of_potential K c d I V hV hI
     hstep (truncate n tree) f hs).trans (add_le_add_left ?_ _))
@@ -143,36 +137,27 @@ instance MeasurableExpectation.instOrderBot : OrderBot (MeasurableExpectation S)
     ContinuousAlgebra P (MeasurableExpectation S) :=
   fun a => .ofFun (fun k => ⟨OpSpec.statefulExpectedCharge K c a (fun b => (k b).val),
     (hc a).add (measurable_from_prod_countable_right fun b => (k b).property).lintegral_kernel⟩) (by
-      refine ωScottContinuous.of_monotone_map_ωSup ⟨?_, ?_⟩
-      · intro f g h s
-        exact add_le_add_right (lintegral_mono fun z : P.B a × S => h z.1 z.2) _
-      · intro ch
-        apply Subtype.ext
-        funext s
-        change (c a s + ∫⁻ z, ⨆ n, ((ch n) z.1).val z.2 ∂K a s) =
-          ⨆ n, c a s + ∫⁻ z, ((ch n) z.1).val z.2 ∂K a s
-        rw [lintegral_iSup, ENNReal.add_iSup]
-        · exact fun n => measurable_from_prod_countable_right fun b => ((ch n) b).property
-        · exact fun i j h z => ch.monotone h z.1 z.2)
+      refine ωScottContinuous.of_monotone_map_ωSup
+        ⟨fun _ _ h => OpSpec.statefulExpectedCharge_mono K c a h,
+          fun ch => Subtype.ext (funext fun s => ?_)⟩
+      change (c a s + ∫⁻ z, ⨆ n, ((ch n) z.1).val z.2 ∂K a s) =
+        ⨆ n, c a s + ∫⁻ z, ((ch n) z.1).val z.2 ∂K a s
+      rw [lintegral_iSup, ENNReal.add_iSup]
+      · exact fun n => measurable_from_prod_countable_right fun b => ((ch n) b).property
+      · exact fun i j h z => ch.monotone h z.1 z.2)
 
 @[simp] theorem statefulExpectedChargeAlgebra_apply (hc : ∀ a, Measurable (c a)) (a : P.A)
     (k : P.B a → MeasurableExpectation S) (s : S) :
     (statefulExpectedChargeAlgebra K c hc a k).val s =
-      c a s + ∫⁻ z, (k z.1).val z.2 ∂K a s := by
-  exact OpSpec.statefulExpectedCharge_apply K c a (fun b => (k b).val) s
+      c a s + ∫⁻ z, (k z.1).val z.2 ∂K a s := rfl
 
 private theorem foldAlg_eq (hc : ∀ a, Measurable (c a)) {β : Type*}
     (ret : β → MeasurableExpectation S) (x : FreeM P β) :
     (FreeM.foldFreeM ret (fun a => statefulExpectedChargeAlgebra K c hc a) x).val =
       FreeM.wpFold (OpSpec.statefulExpectedCharge K c) x (fun b => (ret b).val) := by
   induction x with
-  | pure x => simp
-  | lift_bind a next ih =>
-    change (FreeM.foldFreeM ret (fun a => statefulExpectedChargeAlgebra K c hc a)
-      (FreeM.liftBind a next)).val =
-      FreeM.wpFold _ (FreeM.liftBind a next) _
-    rw [FreeM.foldFreeM_liftBind, FreeM.wpFold_liftBind]
-    exact congrArg (OpSpec.statefulExpectedCharge K c a) (funext ih)
+  | pure x => rfl
+  | lift_bind a next ih => exact congrArg (OpSpec.statefulExpectedCharge K c a) (funext ih)
 
 /-- Prefix expectations compute the least continuous-algebra interpretation of the tree. -/
 theorem expectedCharge_eq_denote (hc : ∀ a, Measurable (c a)) (tree : Resumption P α)
@@ -180,10 +165,7 @@ theorem expectedCharge_eq_denote (hc : ∀ a, Measurable (c a)) (tree : Resumpti
     expectedCharge K c tree post =
       (denote (fun x => ⟨post x, hpost x⟩) (statefulExpectedChargeAlgebra K c hc) tree).val := by
   rw [denote_eq_ωSup]
-  funext s
-  unfold expectedCharge
-  congr 1
-  funext n
+  refine funext fun s => iSup_congr fun n => ?_
   change _ = (FreeM.foldFreeM (fun r : Option α => r.elim ⊥ (fun x => ⟨post x, hpost x⟩))
     (fun a => statefulExpectedChargeAlgebra K c hc a) (truncate n tree)).val s
   rw [foldAlg_eq]

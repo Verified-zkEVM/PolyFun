@@ -160,9 +160,7 @@ def ihomSumAEquiv (q₁ : PFunctor.{qA₁, qB}) (q₂ : PFunctor.{qA₂, qB})
   toFun f := (f ∘ₗ Lens.inl, f ∘ₗ Lens.inr)
   invFun p := Lens.sumPair p.1 p.2
   left_inv f := Lens.comp_inl_inr f
-  right_inv p := by
-    obtain ⟨a, b⟩ := p
-    simp only [Lens.sumPair_comp_inl, Lens.sumPair_comp_inr]
+  right_inv _ := rfl
 
 /-- The position bijection together with the fiber splitting, packaged as a
 `PFunctor.Equiv`: over a lens `f : q₁ + q₂ ⇆ r` the sigma of `r`-directions over

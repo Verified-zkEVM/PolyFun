@@ -125,18 +125,13 @@ theorem cartesian_le_rlp_vertical : cartesian.{uA, uB} ≤ vertical.rlp :=
 theorem isIso_iff_isVertical_and_isCartesian {P Q : LensCat.{uA, uB}} (f : P ⟶ Q) :
     IsIso f ↔ Lens.IsVertical f ∧ Lens.IsCartesian f := by
   rw [← Lens.exists_equiv_toLens_iff]
-  constructor
-  · intro _
-    exact ⟨Iso.toLensEquiv (asIso f), rfl⟩
-  · rintro ⟨e, rfl⟩
-    exact (Iso.mk e).isIso_hom
+  exact ⟨fun _ => ⟨Iso.toLensEquiv (asIso f), rfl⟩, fun ⟨e, he⟩ => he ▸ (Iso.mk e).isIso_hom⟩
 
 /-- The isomorphisms of `LensCat` are exactly the morphisms that are both vertical and
 cartesian. -/
 theorem isomorphisms_eq_vertical_inf_cartesian :
-    isomorphisms LensCat.{uA, uB} = vertical ⊓ cartesian := by
-  ext _ _ f
-  exact isIso_iff_isVertical_and_isCartesian f
+    isomorphisms LensCat.{uA, uB} = vertical ⊓ cartesian :=
+  MorphismProperty.ext _ _ fun _ _ => isIso_iff_isVertical_and_isCartesian
 
 end LensCat
 

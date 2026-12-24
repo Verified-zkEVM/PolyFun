@@ -42,13 +42,8 @@ variable {p : PFunctor.{uA, u}} {m : Type u → Type v} [Monad m] [LawfulMonad m
 theorem fst_map_run_liftM_withTraceAppend (handler : Handler m p)
     (trace : (a : p.A) → p.B a → ω) (program : FreeM p α) :
     Prod.fst <$> (FreeM.liftM (handler.withTraceAppend trace) program).run =
-      FreeM.liftM handler program := by
-  change WriterT.eraseHom (∅ : ω) (· ++ ·)
-    (FreeM.liftM (handler.withTraceAppend trace) program) = _
-  rw [FreeM.liftM_natural]
-  congr 1
-  funext operation
-  simp [withTraceAppend_apply]
+      FreeM.liftM handler program :=
+  (FreeM.liftM_natural _ (WriterT.eraseHom (∅ : ω) (· ++ ·)) program).trans (by simp)
 
 /-- Forgetting the log of any handler into a writer recovers the run of the handler with its logs
 forgotten. -/

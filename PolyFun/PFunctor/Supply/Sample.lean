@@ -103,7 +103,7 @@ variable [∀ a, MeasurableSpace (P.B a)]
 /-- Probability measures make the integration spec affine. -/
 theorem lintegral_affine (ν : (a : P.A) → Measure (P.B a)) [∀ a, IsProbabilityMeasure (ν a)] :
     (OpSpec.lintegral ν).Affine :=
-  fun a t => by simp [lintegral_const]
+  fun a t => by simp
 
 /-- Over countable answers with measurable singletons, the integration spec is commutative: an
 integral over two answers is a double sum, and the sums exchange. -/
@@ -234,9 +234,7 @@ theorem wpFold_runOr_empty {Φ : OpSpec P l} (post : α → l) : ∀ x : FreeM P
 and ends in the same place. -/
 theorem runOr_eq_pure_of_run_eq_some : ∀ (x : FreeM P α) {s : Supply P} {r : α} {s' : Supply P},
     run x s = some (r, s') → runOr x s = FreeM.pure (r, s')
-  | .pure y, s, r, s', h => by
-      rw [show run (FreeM.pure y : FreeM P α) s = some (y, s) from rfl, Option.some.injEq] at h
-      rw [← h]; rfl
+  | .pure _, _, _, _, rfl => rfl
   | .liftBind a next, s, r, s', h => by
       cases hs : s a with
       | nil => rw [run_liftBind_of_nil next hs] at h; simp at h
@@ -262,7 +260,7 @@ theorem wpFold_sample_congr : ∀ {positions : List P.A} {f g : Supply P → l},
       refine congrArg (Φ a) (funext fun u => wpFold_sample_congr fun s hs => h _ fun b => ?_)
       by_cases hba : b = a
       · subst hba; simp [hs]
-      · simp [cons_apply_of_ne s a u hba, hs, Ne.symm hba]
+      · simp [hba, hs, Ne.symm hba]
 
 /-- A sampled supply has no answers at positions that are not listed. -/
 theorem wpFold_sample_congr_of_not_mem {positions : List P.A} {f g : Supply P → l}
@@ -278,11 +276,8 @@ theorem wpFold_sample_append : ∀ (positions positions' : List P.A) (f : Supply
         FreeM.wpFold Φ (sample positions') fun t => f (s ++ t)
   | [], _, _ => rfl
   | a :: positions, positions', f => by
-      rw [List.cons_append, wpFold_sample_cons, wpFold_sample_cons]
-      exact congrArg (Φ a) (funext fun u => (wpFold_sample_append positions positions' _).trans
-        (congrArg (FreeM.wpFold Φ (sample positions)) (funext fun s =>
-          congrArg (FreeM.wpFold Φ (sample positions')) (funext fun t => by
-            rw [cons_append]))))
+      simp only [List.cons_append, wpFold_sample_cons, wpFold_sample_append positions positions',
+        cons_append]
 
 /-- Under a commutative specification, a sampled supply is its first answer at a listed position
 followed by the supply sampled for the other entries. -/
@@ -295,12 +290,9 @@ theorem wpFold_sample_of_mem (hΦ : Φ.Commutative) {a : P.A} :
       · subst hba
         rw [List.erase_cons_head, wpFold_sample_cons]
       · have ha' : a ∈ positions := (List.mem_cons.mp ha).resolve_left (Ne.symm hba)
-        rw [List.erase_cons_tail (by simpa using hba), wpFold_sample_cons]
-        refine (congrArg (Φ b) (funext fun v => wpFold_sample_of_mem hΦ ha' _)).trans
-          ((hΦ a b _).symm.trans (congrArg (Φ a) (funext fun u => ?_)))
-        refine (congrArg (Φ b) (funext fun v => ?_)).trans (wpFold_sample_cons b _ _).symm
-        exact congrArg (FreeM.wpFold Φ (sample (positions.erase a)))
-          (funext fun s => congrArg f (cons_cons_of_ne s (Ne.symm hba) u v))
+        simp only [List.erase_cons_tail (show ¬(b == a) by simpa using hba), wpFold_sample_cons,
+          wpFold_sample_of_mem hΦ ha', cons_cons_of_ne _ (Ne.symm hba)]
+        exact hΦ b a _
 
 /-- Under a commutative specification, the order of the listed positions does not matter. -/
 theorem wpFold_sample_perm (hΦ : Φ.Commutative) : ∀ {positions positions' : List P.A},
@@ -308,11 +300,9 @@ theorem wpFold_sample_perm (hΦ : Φ.Commutative) : ∀ {positions positions' : 
       FreeM.wpFold Φ (sample positions) f = FreeM.wpFold Φ (sample positions') f
   | positions, [], h, _ => by rw [List.perm_nil.mp h]
   | positions, a :: positions', h, f => by
-      have ha : a ∈ positions := h.symm.subset List.mem_cons_self
-      have h' : (positions.erase a).Perm positions' :=
-        ((List.perm_cons_erase ha).symm.trans h).cons_inv
+      obtain ⟨ha, h'⟩ := List.cons_perm_iff_perm_erase.mp h.symm
       rw [wpFold_sample_of_mem hΦ ha, wpFold_sample_cons]
-      exact congrArg (Φ a) (funext fun u => wpFold_sample_perm hΦ h' _)
+      exact congrArg (Φ a) (funext fun u => wpFold_sample_perm hΦ h'.symm _)
 
 /-- **The answers past a cut are fresh.** Under a commutative specification, a sampled supply cut
 before answer `n` at `i`, together with the whole supply, is a supply `T` sampled with at most
@@ -329,27 +319,23 @@ theorem wpFold_sample_takeAt (hΦ : Φ.Commutative) (positions : List P.A) (i : 
         List.replicate (positions.count i - n) i)) := by
     rw [← List.replicate_add, show min n (positions.count i) + (positions.count i - n) =
       positions.count i by omega]
-    refine (List.filter_append_perm (fun b => decide (b ≠ i)) positions).symm.trans ?_
-    refine List.Perm.append_left _ (List.Perm.of_eq ?_)
-    simpa using List.filter_eq (l := positions) i
+    simpa [List.filter_eq] using (List.filter_append_perm (fun b => decide (b ≠ i)) positions).symm
   rw [wpFold_sample_perm hΦ hperm, ← List.append_assoc, wpFold_sample_append]
   refine wpFold_sample_congr fun t ht => wpFold_sample_congr fun r hr => ?_
   congr 1
-  ext b
+  ext b : 1
   by_cases hb : b = i
   · subst hb
     have hti : (t b).length = min n (positions.count b) := by
-      rw [ht, List.count_append, List.count_eq_zero_of_not_mem (by simp),
-        List.count_replicate_self, zero_add]
-    have hrb : (r b).length = positions.count b - n := by rw [hr, List.count_replicate_self]
-    have hnil : List.take (n - (t b).length) (r b) = [] := by
-      rcases Nat.eq_zero_or_pos (n - (t b).length) with h0 | h0
-      · rw [h0, List.take_zero]
-      · rw [List.eq_nil_of_length_eq_zero (show (r b).length = 0 by omega), List.take_nil]
-    simp only [takeAt_apply_self, append_apply, List.take_append,
-      List.take_of_length_le (show (t b).length ≤ n by omega), hnil, List.append_nil]
-  · have hr0 : r b = [] := List.eq_nil_of_length_eq_zero (by
-      rw [hr, List.count_replicate, ite_eq_right (by simpa using Ne.symm hb)])
+      simp [ht, List.count_eq_zero_of_not_mem]
+    have hrb : (r b).length = positions.count b - n := by simp [hr]
+    rw [takeAt_apply_self, append_apply]
+    rcases le_total n (positions.count b) with hn | hn
+    · exact List.take_left' (hti.trans (min_eq_left hn))
+    · rw [List.eq_nil_of_length_eq_zero (hrb.trans (Nat.sub_eq_zero_of_le hn)), List.append_nil,
+        List.take_of_length_le (hti.trans_le (min_le_left ..))]
+  · have hr0 : r b = [] :=
+      List.eq_nil_of_length_eq_zero (by simp [hr, List.count_replicate, Ne.symm hb])
     simp [hb, hr0]
 
 /-- **Sampled answers after a supply.** Under a commutative affine specification, running a
@@ -365,27 +351,24 @@ theorem wpFold_sample_runOr_append (hc : Φ.Commutative) (ha : Φ.Affine) :
       cases hb : base a with
       | cons u us =>
           rw [runOr_liftBind_of_cons next hb]
-          refine Eq.trans ?_
-            (wpFold_sample_runOr_append hc ha (next u) post (base.update a us) positions)
-          refine congrArg (FreeM.wpFold Φ (sample positions)) (funext fun s => ?_)
-          rw [runOr_liftBind_of_cons next (show (base ++ s) a = u :: (us ++ s a) by simp [hb]),
-            update_append]
+          have hs (s : Supply P) : (base ++ s) a = u :: (us ++ s a) := by simp [hb]
+          simp only [runOr_liftBind_of_cons next (hs _), update_append]
+          exact wpFold_sample_runOr_append hc ha (next u) post (base.update a us) positions
       | nil =>
           rw [runOr_liftBind_of_nil next hb]
           by_cases hmem : a ∈ positions
           · rw [wpFold_sample_of_mem hc hmem]
-            refine congrArg (Φ a) (funext fun u => Eq.trans ?_
-              (wpFold_sample_runOr_append hc ha (next u) post base (positions.erase a)))
-            exact congrArg (FreeM.wpFold Φ (sample (positions.erase a)))
-              (funext fun s => by rw [append_cons_of_nil hb, runOr_liftBind_cons])
-          · refine (wpFold_sample_congr_of_not_mem (g := fun s => Φ a fun u =>
-              FreeM.wpFold Φ (runOr (next u) (base ++ s)) fun z => post z.1) fun s hs => ?_).trans
-                ((FreeM.apply_wpFold_comm hc a (sample positions) fun u s =>
-                  FreeM.wpFold Φ (runOr (next u) (base ++ s)) fun z => post z.1).symm.trans
-                  (congrArg (Φ a) (funext fun u =>
-                    wpFold_sample_runOr_append hc ha (next u) post base positions)))
-            rw [runOr_liftBind_of_nil next (show (base ++ s) a = [] by simp [hb, hs a hmem])]
-            rfl
+            simp only [append_cons_of_nil hb, runOr_liftBind_cons]
+            exact congrArg (Φ a) (funext fun u =>
+              wpFold_sample_runOr_append hc ha (next u) post base (positions.erase a))
+          · have hcall (s : Supply P) (hs : ∀ b, b ∉ positions → s b = []) :
+                FreeM.wpFold Φ (runOr (FreeM.liftBind a next) (base ++ s)) (fun z => post z.1) =
+                  Φ a fun u => FreeM.wpFold Φ (runOr (next u) (base ++ s)) fun z => post z.1 := by
+              rw [runOr_liftBind_of_nil next (by simp [hb, hs a hmem])]
+              rfl
+            rw [wpFold_sample_congr_of_not_mem hcall, ← FreeM.apply_wpFold_comm hc]
+            exact congrArg (Φ a) (funext fun u =>
+              wpFold_sample_runOr_append hc ha (next u) post base positions)
 
 /-- **Sampling first is calling on demand.** Under a commutative affine specification, sampling a
 supply and running a program against it, with calls once a position runs out, gives the value
@@ -402,18 +385,16 @@ theorem apply_wpFold_runOr_addValues (hc : Φ.Commutative) (ha : Φ.Affine) (x :
     (post : α → l) (s : Supply P) (a : P.A) :
     (Φ a fun u => FreeM.wpFold Φ (runOr x (s.addValues [u])) fun z => post z.1) =
       FreeM.wpFold Φ (runOr x s) fun z => post z.1 := by
-  refine Eq.trans ?_ (wpFold_sample_runOr_append hc ha x post s [a])
-  exact congrArg (Φ a) (funext fun u => by rw [addValues_eq_append]; rfl)
+  simp only [addValues_eq_append]
+  exact wpFold_sample_runOr_append hc ha x post s [a]
 
 /-- `wpFold_sample_runOr` as one program: sample, run, keep the result. -/
 theorem wpFold_sample_bind_runOr (hc : Φ.Commutative) (ha : Φ.Affine) (positions : List P.A)
     (x : FreeM P α) (post : α → l) :
     FreeM.wpFold Φ ((sample positions).bind fun s => FreeM.map Prod.fst (runOr x s)) post =
       FreeM.wpFold Φ x post := by
-  rw [FreeM.wpFold_bind']
-  exact (congrArg (FreeM.wpFold Φ (sample positions)) (funext fun s =>
-    FreeM.wpFold_map' Φ Prod.fst (runOr x s) post)).trans
-      (wpFold_sample_runOr hc ha x post positions)
+  simp only [FreeM.wpFold_bind', FreeM.wpFold_map']
+  exact wpFold_sample_runOr hc ha x post positions
 
 /-- **Output measures.** Over countable answers with measurable singletons and probability
 answer measures, sampling a supply first and running against it gives the output measure of
@@ -440,11 +421,9 @@ theorem measureFold_sample_bind_runOr_append [∀ a, MeasurableSpace (P.B a)]
         ((sample positions).bind fun s => FreeM.map Prod.fst (runOr x (base ++ s))) =
       FreeM.measureFold ν (FreeM.map Prod.fst (runOr x base)) := by
   ext S hS
-  rw [FreeM.measureFold_apply_eq_wpFold ν _ hS, FreeM.measureFold_apply_eq_wpFold ν _ hS,
-    FreeM.wpFold_bind', FreeM.wpFold_map']
-  exact (congrArg (FreeM.wpFold _ (sample positions)) (funext fun s =>
-    FreeM.wpFold_map' _ Prod.fst _ _)).trans (wpFold_sample_runOr_append
-      (OpSpec.lintegral_commutative ν) (OpSpec.lintegral_affine ν) x _ base positions)
+  simp only [FreeM.measureFold_apply_eq_wpFold ν _ hS, FreeM.wpFold_bind', FreeM.wpFold_map']
+  exact wpFold_sample_runOr_append (OpSpec.lintegral_commutative ν) (OpSpec.lintegral_affine ν)
+    x _ base positions
 
 /-! ## Two runs on a shared supply -/
 
@@ -494,8 +473,8 @@ theorem sq_wpFold_lintegral_le_sample_takeAt_addValues [∀ a, MeasurableSpace (
       FreeM.wpFold (OpSpec.lintegral ν) x f :=
     calc FreeM.wpFold (OpSpec.lintegral ν) (sample ps₁) V
         = FreeM.wpFold (OpSpec.lintegral ν) (sample ps₁) fun t =>
-            FreeM.wpFold (OpSpec.lintegral ν) (sample ps₂) fun r => V (t ++ r) :=
-          congrArg (FreeM.wpFold _ _) (funext fun t => (hfresh t).symm)
+            FreeM.wpFold (OpSpec.lintegral ν) (sample ps₂) fun r => V (t ++ r) := by
+          simp only [hfresh]
       _ = FreeM.wpFold (OpSpec.lintegral ν) (sample positions) V :=
           (wpFold_sample_takeAt hc positions i n fun _ s => V s).symm
       _ = FreeM.wpFold (OpSpec.lintegral ν) x f := wpFold_sample_runOr hc ha x f positions
@@ -507,8 +486,8 @@ theorem sq_wpFold_lintegral_le_sample_takeAt_addValues [∀ a, MeasurableSpace (
   rw [← hval]
   refine (FreeM.sq_wpFold_lintegral_le_completions ν (sample ps₁) first second
     (fun _ z => f z.1) (fun _ z => f z.1) V (fun t => (FreeM.wpFold_bind' _ _ _ _).trans (hfresh t))
-    (fun t => apply_wpFold_runOr_addValues hc ha x f t i)).trans (le_of_eq ?_)
-  refine (congrArg (FreeM.wpFold _ _) (funext fun t => FreeM.wpFold_bind' _ _ _ _)).trans ?_
+    fun t => apply_wpFold_runOr_addValues hc ha x f t i).trans_eq ?_
+  simp only [first, FreeM.wpFold_bind']
   exact (wpFold_sample_takeAt hc positions i n fun t s =>
     FreeM.wpFold (OpSpec.lintegral ν) (runOr x s) fun z₁ =>
       ∫⁻ u, FreeM.wpFold (OpSpec.lintegral ν) (runOr x (t.addValues [u]))
@@ -534,18 +513,11 @@ theorem sq_measureFold_le_measureFold_forkAt [∀ a, MeasurableSpace (P.B a)]
     FreeM.measureFold ν x S ^ 2 ≤ FreeM.measureFold ν (forkAt positions x i n) (S ×ˢ S) := by
   rw [FreeM.measureFold_apply_eq_wpFold ν x hS,
     FreeM.measureFold_apply_eq_wpFold ν _ (hS.prod hS)]
+  simp only [forkAt, FreeM.wpFold_bind', FreeM.wpFold_map', FreeM.wpFold_liftBind]
   refine (sq_wpFold_lintegral_le_sample_takeAt_addValues ν positions x i n
-    (S.indicator 1)).trans (le_of_eq ?_)
-  rw [forkAt, FreeM.wpFold_bind']
-  refine congrArg (FreeM.wpFold _ _) (funext fun s => ?_)
-  rw [FreeM.wpFold_bind', FreeM.wpFold_map']
-  refine congrArg (FreeM.wpFold _ _) (funext fun z₁ => ?_)
-  rw [FreeM.wpFold_liftBind]
-  refine congrArg (fun k => ∫⁻ u, k u ∂ν i) (funext fun u => ?_)
-  rw [FreeM.wpFold_bind', FreeM.wpFold_map']
-  refine congrArg (FreeM.wpFold _ _) (funext fun z₂ => ?_)
-  by_cases h₁ : z₁.1 ∈ S <;> by_cases h₂ : z₂.1 ∈ S <;>
-    simp [FreeM.wpFold_pure, Set.indicator, h₁, h₂]
+    (S.indicator 1)).trans_eq ?_
+  simp only [← Set.indicator_prod_one]
+  rfl
 
 end Supply
 

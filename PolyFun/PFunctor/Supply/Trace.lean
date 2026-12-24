@@ -78,23 +78,20 @@ def runPath : (program : FreeM P α) → Supply P → Option (FreeM.Path program
 
 lemma runPath_liftBind_of_nil {a : P.A} (next : P.B a → FreeM P α) {s : Supply P} (hs : s a = []) :
     runPath (FreeM.liftBind a next) s = none := by
-  rw [runPath]; rw [hs]
+  rw [runPath, hs]
 
 lemma runPath_liftBind_of_cons {a : P.A} (next : P.B a → FreeM P α) {s : Supply P} {u : P.B a}
     {us : List (P.B a)} (hs : s a = u :: us) :
     runPath (FreeM.liftBind a next) s
       = (runPath (next u) (s.update a us)).map fun r => (⟨u, r.1⟩, r.2) := by
-  rw [runPath]; rw [hs]; rfl
+  rw [runPath, hs, update]
 
 /-- **`run` is `runPath` with the path forgotten.** Reading the leaf off the selected path recovers
 exactly the value the plain run returns, so every statement about `runPath` is a statement about
 `run`. -/
 theorem run_eq_map_runPath : ∀ (program : FreeM P α) (s : Supply P),
     run program s = (runPath program s).map fun r => (FreeM.output program r.1, r.2)
-  | .pure y, s => by
-      rw [show run (FreeM.pure y : FreeM P α) s = some (y, s) from rfl,
-        show runPath (FreeM.pure y : FreeM P α) s = some (⟨⟩, s) from rfl]
-      rfl
+  | .pure _, _ => rfl
   | .liftBind a next, s => by
       cases hs : s a with
       | nil => rw [run_liftBind_of_nil next hs, runPath_liftBind_of_nil next hs]; rfl
@@ -110,30 +107,18 @@ is that position's list with one answer dropped per event the executed trace has
 theorem apply_eq_drop_occurrences : ∀ (program : FreeM P α) {s s' : Supply P}
     {path : FreeM.Path program}, runPath program s = some (path, s') → ∀ b : P.A,
       s' b = (s b).drop (TraceList.occurrences b (FreeM.Path.trace program path))
-  | .pure y, s, s', path, h, b => by
-      rw [show runPath (FreeM.pure y : FreeM P α) s = some (⟨⟩, s) from rfl, Option.some.injEq,
-        Prod.mk.injEq] at h
-      obtain ⟨-, rfl⟩ := h
-      rfl
+  | .pure _, _, _, _, rfl, _ => rfl
   | .liftBind a next, s, s', path, h, b => by
-      classical
       cases hs : s a with
       | nil => rw [runPath_liftBind_of_nil next hs] at h; simp at h
       | cons u us =>
           rw [runPath_liftBind_of_cons next hs, Option.map_eq_some_iff] at h
-          obtain ⟨r, hrec, heq⟩ := h
-          obtain ⟨tail, s''⟩ := r
-          simp only [Prod.mk.injEq] at heq
-          obtain ⟨rfl, rfl⟩ := heq
-          have hih := apply_eq_drop_occurrences (next u) hrec b
+          obtain ⟨⟨tail, s''⟩, hrec, ⟨⟩⟩ := h
+          refine (apply_eq_drop_occurrences (next u) hrec b).trans ?_
+          rw [FreeM.Path.trace_liftBind, TraceList.occurrences_of_mul]
           by_cases hb : b = a
-          · subst hb
-            rw [hih, update_apply_self, FreeM.Path.trace_liftBind,
-              TraceList.occurrences_of_mul]
-            simp [hs]
-          · rw [hih, update_apply_of_ne _ _ _ hb, FreeM.Path.trace_liftBind,
-              TraceList.occurrences_of_mul]
-            simp [Ne.symm hb]
+          · subst hb; simp [hs]
+          · simp [hb, Ne.symm hb]
 
 /-- At every occurrence reached by a successful run, looking up the answer in the trace gives
 the answer from the same position and index in the supply. -/
@@ -141,65 +126,41 @@ theorem getAt?_trace_runPath (program : FreeM P α) : ∀ (b : P.A) (n : Nat) (s
     (path : FreeM.Path program), runPath program s = some (path, s') →
       n < TraceList.occurrences b (FreeM.Path.trace program path) →
         TraceList.getAt? (FreeM.Path.trace program path) b n = (s b)[n]? := by
-  classical
-  induction program with
-  | pure y =>
-      intro b n s s' path h hn
-      rw [runPath_pure, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      simp at hn
-  | lift_bind a next ih =>
-      intro b n s s' path h hn
-      -- The recursor presents the node as `(FreeM.lift a).bind next`; name it by its constructor.
-      replace h : runPath (FreeM.liftBind a next) s = some (path, s') := h
-      replace hn : n < TraceList.occurrences b
-        (FreeM.Path.trace (FreeM.liftBind a next) path) := hn
-      suffices hgoal : TraceList.getAt? (FreeM.Path.trace (FreeM.liftBind a next) path) b n
-          = (s b)[n]? from hgoal
+  intro b n s s' path h hn
+  match program with
+  | .pure _ => exact absurd hn (Nat.not_lt_zero n)
+  | .liftBind a next =>
       cases hs : s a with
       | nil => rw [runPath_liftBind_of_nil next hs] at h; simp at h
       | cons u us =>
-          rw [runPath_liftBind_of_cons next hs] at h
-          obtain ⟨r, hrec, heq⟩ := Option.map_eq_some_iff.mp h
-          obtain ⟨tail, s''⟩ := r
-          simp only at heq
-          obtain ⟨rfl, rfl⟩ := heq
-          rw [FreeM.Path.trace_liftBind] at hn ⊢
-          by_cases hb : b = a
+          rw [runPath_liftBind_of_cons next hs, Option.map_eq_some_iff] at h
+          obtain ⟨⟨tail, s''⟩, hrec, ⟨⟩⟩ := h
+          rw [FreeM.Path.trace_liftBind, TraceList.occurrences_of_mul] at hn
+          rw [FreeM.Path.trace_liftBind, TraceList.getAt?_of_mul]
+          by_cases hb : a = b
           · subst hb
             cases n with
-            | zero => simp [TraceList.getAt?_of_mul, hs]
+            | zero => simp [hs]
             | succ n =>
-                simp only [TraceList.occurrences_of_mul, ↓reduceIte] at hn
-                have hih := ih u b n (s.update b us) s' tail hrec (by omega)
-                simp [TraceList.getAt?_of_mul, hih, hs]
-          · simp only [TraceList.occurrences_of_mul, Ne.symm hb, ↓reduceIte, Nat.add_zero] at hn
-            have hih := ih u b n (s.update a us) s' tail hrec hn
-            simp [TraceList.getAt?_of_mul, Ne.symm hb, hih, update_apply_of_ne _ _ _ hb]
+                have hih := getAt?_trace_runPath (next u) a n _ s'' tail hrec (by simpa using hn)
+                simp [hih, hs]
+          · have hih := getAt?_trace_runPath (next u) b n _ s'' tail hrec (by simpa [hb] using hn)
+            simp [hih, hb, Ne.symm hb]
 
 /-- A run never reads more answers at a position than the supply offers there. -/
 theorem occurrences_le_length {program : FreeM P α} {s s' : Supply P} {path : FreeM.Path program}
     (h : runPath program s = some (path, s')) (b : P.A) :
     TraceList.occurrences b (FreeM.Path.trace program path) ≤ (s b).length := by
-  rcases Nat.eq_zero_or_pos (TraceList.occurrences b (FreeM.Path.trace program path)) with hz | hp
-  · omega
-  · have hlt : TraceList.occurrences b (FreeM.Path.trace program path) - 1 <
-        TraceList.occurrences b (FreeM.Path.trace program path) := by omega
-    have hsome := TraceList.getAt?_isSome_iff_lt_occurrences
-      (events := FreeM.Path.trace program path) (target := b)
-      (n := TraceList.occurrences b (FreeM.Path.trace program path) - 1) |>.mpr hlt
-    rw [getAt?_trace_runPath program b _ s s' path h hlt] at hsome
-    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
-    obtain ⟨hlt', -⟩ := List.getElem?_eq_some_iff.mp hx
-    omega
+  by_contra! hlt
+  have hsome := (TraceList.getAt?_isSome_iff_lt_occurrences _ b _).mpr hlt
+  simp [getAt?_trace_runPath program b _ s s' path h hlt] at hsome
 
 /-- The run's consumption, as a length. -/
 theorem length_add_occurrences {program : FreeM P α} {s s' : Supply P} {path : FreeM.Path program}
     (h : runPath program s = some (path, s')) (b : P.A) :
     (s' b).length + TraceList.occurrences b (FreeM.Path.trace program path) = (s b).length := by
-  have hle := occurrences_le_length h b
-  rw [apply_eq_drop_occurrences program h b, List.length_drop]
-  omega
+  rw [apply_eq_drop_occurrences program h b, List.length_drop,
+    Nat.sub_add_cancel (occurrences_le_length h b)]
 
 /-! ### Substitution is substitution at an occurrence -/
 
@@ -211,9 +172,7 @@ theorem getAt?_trace_runPath_setAt {path : FreeM.Path program}
     (h : runPath program (s.setAt a n u) = some (path, s'))
     (hocc : n < TraceList.occurrences a (FreeM.Path.trace program path)) :
     TraceList.getAt? (FreeM.Path.trace program path) a n = some u := by
-  have hle := occurrences_le_length h a
-  rw [length_setAt] at hle
-  have hn : n < (s a).length := lt_of_lt_of_le hocc hle
+  have hn : n < (s a).length := by simpa using hocc.trans_le (occurrences_le_length h a)
   rw [getAt?_trace_runPath program a n _ s' path h hocc, getElem?_setAt_self s a u hn]
 
 /-- At each other index reached at the edited position, a successful run on the edited supply

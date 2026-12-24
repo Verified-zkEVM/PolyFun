@@ -95,9 +95,8 @@ def comp [AddLeftMono ω''] [AddRightMono ω''] {Q : PFunctor.{uA₂, uB}} {c : 
   handler := g.handler.comp f.handler
   exchange := g.exchange.comp f.exchange
   certificate a := by
-    have h := (f.certificate a).map g.exchange
-    rw [map_zero] at h
-    exact h.liftM g.handler g.certificate
+    have h := ((f.certificate a).map g.exchange).liftM g.handler g.certificate
+    rwa [map_zero] at h
 
 /-- The exchange of a composite is the composite of the exchanges. -/
 @[simp]
@@ -129,12 +128,10 @@ variable [AddMonoid ω] [CompleteLattice ω] [AddMonoid ω'] [CompleteLattice ω
 exchange of the original's worst-case cost. -/
 theorem Costed.cost_liftM_le {c : P.A → ω} {d : Q.A → ω'} (f : Costed P Q c d)
     {α : Type uB} (x : FreeM P α) :
-    FreeM.cost d (x.liftM f.handler) ≤ f.exchange (FreeM.cost c x) := by
-  refine (FreeM.cost_liftM_le d f.handler x).trans
-    ((FreeM.cost_mono (fun a => ?_) x).trans (FreeM.cost_comp_le f.exchange c x))
-  have h := FreeM.cost_le_of_isChargeBound (f.certificate a)
-  rw [zero_add] at h
-  exact h
+    FreeM.cost d (x.liftM f.handler) ≤ f.exchange (FreeM.cost c x) :=
+  (FreeM.cost_liftM_le d f.handler x).trans <|
+    (FreeM.cost_mono (fun a => FreeM.isChargeBound_iff_cost_le.1 (f.certificate a)) x).trans <|
+      FreeM.cost_comp_le f.exchange c x
 
 end Value
 
@@ -192,10 +189,9 @@ theorem bound_mono (r : CostedReduction P Q c d σ α β) : Monotone r.bound :=
 `setupCost + E B + finishCost`. -/
 theorem run_isChargeBound (r : CostedReduction P Q c d σ α β) {x : FreeM P α} {B : ω}
     (hx : x.IsChargeBound c B) : (r.run x).IsChargeBound d (r.bound B) := by
-  have hmid : ∀ k, (x.liftM (r.handler k)).IsChargeBound d (r.exchange B) := fun k => by
+  have hmid k : (x.liftM (r.handler k)).IsChargeBound d (r.exchange B) := by
     have h := (r.toCosted k).transfer hx
-    rw [map_zero] at h
-    exact h
+    rwa [map_zero] at h
   have := r.setup_le.bind fun k => (hmid k).bind (r.finish_le k)
   rwa [← add_assoc] at this
 

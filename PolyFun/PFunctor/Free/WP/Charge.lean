@@ -86,9 +86,8 @@ theorem isRollBound_iff_wpFold_charge (c : P.A → ℕ) (x : FreeM P α) (n : �
 
 /-- Total roll bounds are unit-charge bounds. -/
 theorem isTotalRollBound_iff_wpFold_charge (x : FreeM P α) (n : ℕ) :
-    IsTotalRollBound x n ↔ wpFold (OpSpec.charge fun _ => (1 : ℕ∞)) x (fun _ => 0) ≤ n := by
-  have := isRollBound_iff_wpFold_charge (fun _ => 1) x n
-  simpa [IsTotalRollBound, Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using this
+    IsTotalRollBound x n ↔ wpFold (OpSpec.charge fun _ => (1 : ℕ∞)) x (fun _ => 0) ≤ n :=
+  isRollBound_iff_wpFold_charge (fun _ => 1) x n
 
 /-! ## Simulation overhead -/
 
@@ -121,9 +120,7 @@ theorem triple_liftM_invariant (handler : (a : P.A) → n (P.B a)) (I : Pred) (E
     Triple (x.liftM handler) I (fun _ => I) E := by
   induction x with
   | pure x => exact Triple.pure x Lean.Order.PartialOrder.rel_refl
-  | lift_bind a r ih =>
-    change Triple (handler a >>= fun u => (r u).liftM handler) _ _ E
-    exact Triple.bind _ _ _ (hstep a) ih
+  | lift_bind a r ih => exact Triple.bind (handler a) _ _ (hstep a) ih
 
 /-- **Ranked simulation** over any roll budget. If a call at `a` admitted at budget `b` turns rank
 `Φ b` into rank `Φ (cost a b)`, and every rank entails the final assertion `Φ₀`, then a program
@@ -140,9 +137,7 @@ theorem triple_liftM_of_isRollBound {B : Type*} (handler : (a : P.A) → n (P.B 
   induction x generalizing b with
   | pure x => exact Triple.pure x (hdrop b)
   | lift_bind a r ih =>
-    rw [isRollBound_lift_bind_iff] at hx
-    change Triple (handler a >>= fun u => (r u).liftM handler) _ _ E
-    exact Triple.bind _ _ _ (hstep a b hx.1) fun u => ih u (cost a b) (hx.2 u)
+    exact Triple.bind (handler a) _ _ (hstep a b hx.1) fun u => ih u (cost a b) (hx.2 u)
 
 /-- **Ranked simulation over a charge bound**, in spent-amount form and over any cost type. If a
 call at `a` admitted with `s` spent turns rank `Φ s` into rank `Φ (s + c a)`, and every rank
@@ -155,11 +150,10 @@ theorem triple_liftM_of_isChargeBound {ω : Type*} [Add ω] [LE ω] [Zero ω]
     (hdrop : ∀ s, s ≤ B → Lean.Order.PartialOrder.rel (Φ s) Φ₀)
     (x : FreeM P α) (s : ω) (hx : x.IsChargeBound c B s) :
     Triple (x.liftM handler) (Φ s) (fun _ => Φ₀) E := by
-  induction x using FreeM.rec generalizing s with
+  induction x generalizing s with
   | pure x => exact Triple.pure x (hdrop s hx)
-  | liftBind a r ih =>
-    change Triple (handler a >>= fun u => (r u).liftM handler) _ _ E
-    exact Triple.bind _ _ _ (hstep a s hx.1) fun u => ih u (s + c a) (hx.2 u)
+  | lift_bind a r ih =>
+    exact Triple.bind (handler a) _ _ (hstep a s hx.1) fun u => ih u (s + c a) (hx.2 u)
 
 /-- **Ranked simulation.** If every call at `a` consumes `c a` units of rank, then a program
 within budget `k` maps rank `k` to rank `0`, after dropping unspent rank. -/
@@ -169,20 +163,17 @@ theorem triple_liftM_ranked (handler : (a : P.A) → n (P.B a)) (c : P.A → ℕ
     (hdrop : ∀ k, Lean.Order.PartialOrder.rel (Φ k) (Φ 0))
     (x : FreeM P α) (k : ℕ)
     (hx : IsRollBound x k (fun a b => c a ≤ b) (fun a b => b - c a)) :
-    Triple (x.liftM handler) (Φ k) (fun _ => Φ 0) E := by
-  refine triple_liftM_of_isRollBound handler Φ (Φ 0) E (fun a b hb => ?_) hdrop x k hx
-  obtain ⟨j, rfl⟩ : ∃ j, b = j + c a := ⟨b - c a, (Nat.sub_add_cancel hb).symm⟩
-  rw [Nat.add_sub_cancel]
-  exact hstep a j
+    Triple (x.liftM handler) (Φ k) (fun _ => Φ 0) E :=
+  triple_liftM_of_isRollBound handler Φ (Φ 0) E
+    (fun a b hb => by simpa [Nat.sub_add_cancel hb] using hstep a (b - c a)) hdrop x k hx
 
 /-- Ranked simulation with unit charges, under a total roll bound. -/
 theorem triple_liftM_ranked_total (handler : (a : P.A) → n (P.B a)) (Φ : ℕ → Pred) (E : EPred)
     (hstep : ∀ a k, Triple (handler a) (Φ (k + 1)) (fun _ => Φ k) E)
     (hdrop : ∀ k, Lean.Order.PartialOrder.rel (Φ k) (Φ 0))
     (x : FreeM P α) (k : ℕ) (hx : IsTotalRollBound x k) :
-    Triple (x.liftM handler) (Φ k) (fun _ => Φ 0) E := by
-  refine triple_liftM_ranked handler (fun _ => 1) Φ E hstep hdrop x k ?_
-  simpa [IsTotalRollBound, Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using hx
+    Triple (x.liftM handler) (Φ k) (fun _ => Φ 0) E :=
+  triple_liftM_ranked handler (fun _ => 1) Φ E hstep hdrop x k hx
 
 end Ranked
 
@@ -199,17 +190,14 @@ through the inclusion of directions. -/
 theorem chargeUnder_eq {R : Type w} [CompleteLattice R] [Add R] (c : P.A → R)
     (allows : (a : P.A) → P.B a → Prop) :
     chargeUnder c allows =
-      fun a k => charge (P := P.restrict allows) c a (k ∘ Subtype.val) := by
-  funext a k
-  rw [chargeUnder_apply]
-  exact congrArg (c a + ·) iSup_subtype'
+      fun a k => charge (P := P.restrict allows) c a (k ∘ Subtype.val) :=
+  funext₂ fun a _ => congrArg (c a + ·) iSup_subtype'
 
 /-- `demonicUnder allows` is the demonic reading of the restriction, with the continuation read
 through the inclusion of directions. -/
 theorem demonicUnder_eq (allows : (a : P.A) → P.B a → Prop) :
-    demonicUnder allows = fun a k => demonic (P.restrict allows) a (k ∘ Subtype.val) := by
-  funext a k
-  exact propext ⟨fun h b => h b.val b.property, fun h b hb => h ⟨b, hb⟩⟩
+    demonicUnder allows = fun a k => demonic (P.restrict allows) a (k ∘ Subtype.val) :=
+  funext₂ fun _ _ => propext ⟨fun h b => h b.val b.property, fun h b hb => h ⟨b, hb⟩⟩
 
 end OpSpec
 
@@ -231,22 +219,12 @@ theorem wpFold_chargeUnder_liftBind_le_iff (c : P.A → ℕ) (allows : (a : P.A)
       c a ≤ n ∧ ∀ b, allows a b →
         wpFold (OpSpec.chargeUnder (fun a => (c a : ℕ∞)) allows) (r b) post ≤
           ((n - c a : ℕ) : ℕ∞) := by
-  rw [wpFold_liftBind, OpSpec.chargeUnder_apply]
-  constructor
-  · intro h
-    have hc : c a ≤ n := by exact_mod_cast le_self_add.trans h
-    refine ⟨hc, fun b hb => ?_⟩
-    have h' : (c a : ℕ∞) + wpFold (OpSpec.chargeUnder (fun a => (c a : ℕ∞)) allows) (r b) post ≤
-        (c a : ℕ∞) + ((n - c a : ℕ) : ℕ∞) := by
-      rw [← Nat.cast_add, Nat.add_sub_cancel' hc]
-      refine le_trans ?_ h
-      gcongr
-      exact le_iSup₂_of_le (f := fun b (_ : allows a b) =>
-        wpFold (OpSpec.chargeUnder (fun a => (c a : ℕ∞)) allows) (r b) post) b hb le_rfl
-    exact (ENat.add_le_add_iff_left (ENat.natCast_ne_top _)).1 h'
-  · rintro ⟨hc, hr⟩
-    calc _ ≤ (c a : ℕ∞) + ((n - c a : ℕ) : ℕ∞) := by gcongr; exact iSup₂_le hr
-      _ = n := by rw [← Nat.cast_add, Nat.add_sub_cancel' hc]
+  rw [wpFold_liftBind, OpSpec.chargeUnder_apply, ← iSup₂_le_iff]
+  refine ⟨fun h => ⟨Nat.cast_le.1 (le_self_add.trans h), ?_⟩, fun ⟨hc, hr⟩ => ?_⟩
+  · rw [ENat.natCast_sub]
+    exact ENat.le_sub_of_add_le_left (ENat.natCast_ne_top _) h
+  · rw [← Nat.add_sub_cancel' hc, Nat.cast_add]
+    exact add_le_add le_rfl hr
 
 /-- A call at `a` whose continuation ignores the answer costs `c a` plus the continuation, when
 `a` has an allowed answer. This is `costUnder_liftBind_const` at a general postcondition. -/
@@ -254,10 +232,8 @@ theorem wpFold_chargeUnder_liftBind_const {R : Type w} [CompleteLattice R] [Add 
     (c : P.A → R) (allows : (a : P.A) → P.B a → Prop) (a : P.A) {b : P.B a} (hb : allows a b)
     (y : FreeM P α) (post : α → R) :
     wpFold (OpSpec.chargeUnder c allows) (FreeM.liftBind a fun _ => y) post =
-      c a + wpFold (OpSpec.chargeUnder c allows) y post := by
-  rw [wpFold_liftBind, OpSpec.chargeUnder_apply]
-  exact congrArg (c a + ·)
-    (le_antisymm (iSup₂_le fun _ _ => le_rfl) (le_iSup₂_of_le b hb le_rfl))
+      c a + wpFold (OpSpec.chargeUnder c allows) y post :=
+  congrArg (c a + ·) (le_antisymm (iSup₂_le fun _ _ => le_rfl) (le_iSup₂_of_le b hb le_rfl))
 
 /-- Ticks merge: a call at `a` with charge `c a₁ + c a₂` whose continuation ignores the answer
 has the fold of a call at `a₁` followed by a call at `a₂`, when each has an allowed answer. -/
@@ -308,7 +284,7 @@ theorem wpFold_chargeUnder_liftBind_le (c : P.A → ℕ) (allows : (a : P.A) →
     wpFold (OpSpec.chargeUnder (fun a => (c a : ℕ∞)) allows) (FreeM.liftBind a r) post ≤
       ((m + n : ℕ) : ℕ∞) := by
   rw [wpFold_liftBind, OpSpec.chargeUnder_apply, Nat.cast_add]
-  exact add_le_add (by exact_mod_cast hc) (iSup₂_le hr)
+  exact add_le_add (Nat.cast_le.2 hc) (iSup₂_le hr)
 
 /-- The bind clause with natural-number bounds: a bound `m` of `x` and a bound `n` of `f a` at
 every return `a` satisfying the leaf invariant `I` of `x` add to a bound of `x.bind f`. Only `x`
@@ -335,8 +311,8 @@ theorem wpFold_ite_le_max_enat (Φ : OpSpec P ℕ∞) (p : Prop) [Decidable p] (
     (post : X → ℕ∞) {m n : ℕ} (hx : wpFold Φ x post ≤ (m : ℕ∞)) (hy : wpFold Φ y post ≤ (n : ℕ∞)) :
     wpFold Φ (if p then x else y) post ≤ ((max m n : ℕ) : ℕ∞) := by
   split
-  · exact hx.trans (by exact_mod_cast le_max_left m n)
-  · exact hy.trans (by exact_mod_cast le_max_right m n)
+  · exact hx.trans (Nat.cast_le.2 (le_max_left m n))
+  · exact hy.trans (Nat.cast_le.2 (le_max_right m n))
 
 /-- A dependent `if` of programs is bounded in `ℕ∞` by the maximum of the bounds of its
 branches. -/
@@ -345,8 +321,8 @@ theorem wpFold_dite_le_max_enat (Φ : OpSpec P ℕ∞) (p : Prop) [Decidable p] 
     (hy : ∀ h, wpFold Φ (y h) post ≤ (n : ℕ∞)) :
     wpFold Φ (if h : p then x h else y h) post ≤ ((max m n : ℕ) : ℕ∞) := by
   split
-  · exact (hx _).trans (by exact_mod_cast le_max_left m n)
-  · exact (hy _).trans (by exact_mod_cast le_max_right m n)
+  · exact (hx _).trans (Nat.cast_le.2 (le_max_left m n))
+  · exact (hy _).trans (Nat.cast_le.2 (le_max_right m n))
 
 /-- The worst-case charge fold is the charge fold with every answer allowed: the `wpFold` form of
 `OpSpec.chargeUnder_true`. -/
@@ -374,14 +350,9 @@ theorem wpFold_chargeUnder_pi_apply {ι : Type*} {R : Type w} [CompleteLattice R
     (c : P.A → ι → R) (allows : (a : P.A) → P.B a → Prop) (x : FreeM P α) (post : α → ι → R)
     (i : ι) :
     wpFold (OpSpec.chargeUnder c allows) x post i =
-      wpFold (OpSpec.chargeUnder (fun a => c a i) allows) x (fun r => post r i) := by
-  induction x with
-  | pure r => rfl
-  | lift_bind a r ih =>
-    change (c a + ⨆ b, ⨆ (_ : allows a b), wpFold (OpSpec.chargeUnder c allows) (r b) post) i =
-      c a i + ⨆ b, ⨆ (_ : allows a b),
-        wpFold (OpSpec.chargeUnder (fun a => c a i) allows) (r b) (fun r => post r i)
-    simp only [Pi.add_apply, iSup_apply, ih]
+      wpFold (OpSpec.chargeUnder (fun a => c a i) allows) x (fun r => post r i) :=
+  wpFold_fusion (· i) (fun a k => by
+    simp only [OpSpec.chargeUnder_apply, Pi.add_apply, iSup_apply]) x post
 
 /-- A vector bound on the charge fold is the family of the component bounds, each a bound on the
 scalar charge fold at the component of the charge. -/
@@ -399,19 +370,12 @@ theorem wpFold_chargeUnder_price_le_sum {ι : Type*} [Fintype ι] (c : P.A → �
     wpFold (OpSpec.chargeUnder (fun a => ∑ i, p i * c a i) allows) x
         (fun r => ∑ i, p i * post r i) ≤
       ∑ i, p i * wpFold (OpSpec.chargeUnder c allows) x post i := by
-  induction x with
-  | pure r => exact le_rfl
-  | lift_bind a r ih =>
-    change (∑ i, p i * c a i) + ⨆ b, ⨆ (_ : allows a b),
-        wpFold (OpSpec.chargeUnder (fun a => ∑ i, p i * c a i) allows) (r b)
-          (fun r => ∑ i, p i * post r i) ≤
-      ∑ i, p i * (c a + ⨆ b, ⨆ (_ : allows a b),
-        wpFold (OpSpec.chargeUnder c allows) (r b) post) i
-    simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
-    refine add_le_add le_rfl (iSup₂_le fun b hb => (ih b).trans ?_)
-    refine Finset.sum_le_sum fun i _ => mul_le_mul_right ?_ (p i)
-    exact le_iSup₂_of_le (f := fun b (_ : allows a b) =>
-      wpFold (OpSpec.chargeUnder c allows) (r b) post) b hb le_rfl i
+  refine wpFold_le_apply_wpFold (Φ := OpSpec.chargeUnder c allows)
+    (Ψ := OpSpec.chargeUnder _ allows) (fun u : ι → ℕ∞ => ∑ i, p i * u i)
+    (fun a _ _ h => add_le_add_right (iSup₂_mono fun b _ => h b) _) (fun a k => ?_) x post
+  simp only [OpSpec.chargeUnder_apply, Pi.add_apply, mul_add, Finset.sum_add_distrib]
+  refine add_le_add_right (iSup₂_le fun b hb => Finset.sum_le_sum fun i _ => ?_) _
+  exact mul_le_mul_right (le_iSup₂ (f := fun b (_ : allows a b) => k b) b hb i) (p i)
 
 /-- **Pricing a vector bound.** If the charge fold at the vector charge `c` is at most `u`, then
 at every price `p` the charge fold at `fun a => ∑ i, p i * c a i` is at most

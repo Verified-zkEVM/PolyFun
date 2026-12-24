@@ -114,16 +114,8 @@ theorem wpFold_map (Φ : OpSpec P l) (f : α → β) (ctx : Context P α) (post 
   induction ctx with
   | nil => rfl
   | cons fr ctx ih =>
-    change Φ fr.fst.1 (fun b =>
-        if h : b = fr.fst.2 then wpFold Φ (ctx.map ((derivative P).map (FreeM.map f))) post x
-        else FreeM.wpFold Φ (FreeM.map f (fr.snd ⟨b, h⟩)) post) =
-      Φ fr.fst.1 fun b =>
-        if h : b = fr.fst.2 then wpFold Φ ctx (fun a => post (f a)) x
-        else FreeM.wpFold Φ (fr.snd ⟨b, h⟩) fun a => post (f a)
-    refine congrArg (Φ fr.fst.1) (funext fun b => ?_)
-    split
-    · exact ih
-    · exact FreeM.wpFold_map Φ f _ post
+    exact congrArg (Φ fr.fst.1) (funext fun b : P.B fr.fst.1 =>
+      dite_congr rfl (fun _ => ih) fun _ => FreeM.wpFold_map Φ f _ post)
 
 /-- Under a monotone specification, the reading of a context is monotone in the value at the
 hole. -/
@@ -155,9 +147,7 @@ theorem wpFold_plug (Φ : OpSpec P l) (ctx : Context P α) (r : FreeM P α) (pos
   | nil => rfl
   | cons fr ctx ih =>
     rw [Context.plug_cons, wpFold_liftBind, Context.wpFold_cons, ← ih]
-    exact congrArg (Φ fr.fst.1) (funext fun b =>
-      apply_dite (wpFold Φ · post) (b = fr.fst.2) (fun _ => Context.plug ctx r)
-        fun h => fr.snd ⟨b, h⟩)
+    exact congrArg (Φ fr.fst.1) (funext fun b => wpFold_dite ..)
 
 /-- The fold of a program is the reading of the context of a cursor applied to the fold of its
 residual. -/
@@ -193,18 +183,10 @@ theorem withHole_cons (fr : Frame P α) (ctx : Context P α) :
 continues with `r` at the hole. -/
 theorem plug_eq_withHole_bind (ctx : Context P α) (r : FreeM P α) :
     plug ctx r = (withHole ctx).bind fun o => o.elim r pure := by
-  induction ctx with
-  | nil => rfl
-  | cons fr ctx ih =>
-    rw [plug_cons, withHole_cons]
-    change _ = FreeM.liftBind fr.fst.1 fun b =>
-      (if h : b = fr.fst.2 then withHole ctx else (fr.snd ⟨b, h⟩).map some).bind
-        fun o => o.elim r pure
-    refine congrArg (FreeM.liftBind fr.fst.1) (funext fun b => ?_)
-    split
-    · exact ih
-    · rw [FreeM.bind_map]
-      exact (FreeM.bind_pure _).symm
+  have h : (·.bind fun o => o.elim r pure) ∘ FreeM.map some = (id : FreeM P α → FreeM P α) :=
+    funext fun x => (FreeM.bind_map ..).trans (FreeM.bind_pure x)
+  rw [withHole, bind_plug, List.map_map, PFunctor.map_comp_map, h]
+  exact congrArg (plug · r) (List.map_id ctx).symm
 
 /-- The reading of a context is the fold of its program, with the value `x` at the hole. -/
 theorem wpFold_eq_wpFold_withHole (Φ : OpSpec P l) (ctx : Context P α) (post : α → l) (x : l) :

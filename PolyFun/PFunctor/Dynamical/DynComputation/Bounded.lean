@@ -149,46 +149,20 @@ theorem unroll_eq_truncate (M : DynComputation.{u} p α β)
   induction k generalizing state with
   | zero =>
       rw [unroll_zero, Resumption.truncate_zero, dest_behavior_view]
-      cases hview : M.view state with
-      | inl value => rfl
-      | inr query => rfl
+      cases M.view state <;> rfl
   | succ k ih =>
       rw [unroll_succ, Resumption.truncate_succ, dest_behavior_view]
-      cases hview : M.view state with
-      | inl value => rfl
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          apply congrArg (FreeM.liftBind position)
-          funext direction
-          exact ih (next direction)
+      rcases M.view state with value | ⟨position, next⟩
+      · rfl
+      · exact congrArg (FreeM.liftBind position) (funext fun direction => ih (next direction))
 
 /-- Fuelled unrolling commutes with interface transport along a lens. -/
 theorem unroll_wrap {q : PFunctor.{uA₂, uB₂}} (M : DynComputation.{u} p α β)
     (lens : Lens p q) (k : ℕ) (state : M.State) :
     (M.wrap lens).unroll k state = FreeM.mapLens lens (M.unroll k state) := by
-  induction k generalizing state with
-  | zero =>
-      cases hview : M.view state with
-      | inl value =>
-          simp_all
-      | inr query =>
-          obtain ⟨position, next⟩ := query
-          rw [M.unroll_query_zero state position next hview,
-            (M.wrap lens).unroll_query_zero state (lens.toFunA position)
-              (fun direction => next (lens.toFunB position direction)) (by simp [hview])]
-          exact (FreeM.mapLens_pure lens none).symm
-  | succ k ih =>
-      cases hview : M.view state with
-      | inl value =>
-          simp_all
-      | inr query =>
-          obtain ⟨position, next⟩ := query
-          rw [M.unroll_query_succ k state position next hview,
-            (M.wrap lens).unroll_query_succ k state (lens.toFunA position)
-              (fun direction => next (lens.toFunB position direction)) (by simp [hview])]
-          rw [FreeM.mapLens_liftBind]
-          exact congrArg (FreeM.liftBind (lens.toFunA position))
-            (funext fun direction => ih (next (lens.toFunB position direction)))
+  induction k generalizing state <;>
+    rcases hview : M.view state with value | ⟨position, next⟩ <;>
+      simp [unroll, FreeM.mapLens_liftBind, -FreeM.liftBind_eq, *]
 
 /-- Run a bounded computation from its input-selected initial state. -/
 def run (M : DynComputation.{u} p α β) (k : ℕ) (input : α) :
@@ -201,9 +175,8 @@ theorem run_eq_truncate (M : DynComputation.{u} p α β)
   M.unroll_eq_truncate k (M.init input)
 
 @[simp] theorem run_ofFn (f : α → β) (k : ℕ) (input : α) :
-    (ofFn (p := p) f).run k input = FreeM.pure (some (f input)) := by
-  apply unroll_return
-  exact view_init_ofFn f input
+    (ofFn (p := p) f).run k input = FreeM.pure (some (f input)) :=
+  unroll_return _ k _ _ (view_init_ofFn f input)
 
 /-- Every executable unrolling has total roll bound equal to its fuel. -/
 theorem isTotalRollBound_unroll (M : DynComputation.{u} p α β)
@@ -219,18 +192,34 @@ computation: replacing the initialization leaves it untouched, mapping the
 returned value maps the optional result, and interface transport along a lens
 transports the resulting syntax along the same lens.
 
-The `setInit` and `mapResult` proofs are fuel inductions rather than definitional
+The `setInit` and `mapResult` proofs rest on fuel inductions rather than definitional
 equalities, because `unroll` is defined by cases on the computation's one-step
 view and so does not reduce until that view is exposed. Interface transport uses
 the public `unroll_wrap` law above.
 -/
 
+/-- A state map that commutes with the one-step views preserves bounded unrolling. -/
+private theorem unroll_eq_of_view_eq_map {δ : Type uγ} {M : DynComputation.{u} p α β}
+    {N : DynComputation.{v} p δ β} (f : M.State → N.State)
+    (hf : ∀ state, N.view (f state) = Sum.map id (p.map f) (M.view state)) (k : ℕ)
+    (state : M.State) : N.unroll k (f state) = M.unroll k state := by
+  induction k generalizing state with
+  | zero =>
+      rw [unroll_zero, unroll_zero, hf]
+      cases M.view state <;> rfl
+  | succ k ih =>
+      rw [unroll_succ, unroll_succ, hf]
+      rcases M.view state with value | ⟨position, next⟩
+      · rfl
+      · exact congrArg (FreeM.liftBind position) (funext fun direction => ih (next direction))
+
 /-- Replacing the initialization map leaves bounded unrolling from a hidden state
 unchanged: the two computations share `toMachine`, hence share their views. -/
 theorem unroll_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
     (g : γ → M.State) (k : ℕ) (state : M.State) :
-    (M.setInit g).unroll k state = M.unroll k state := by
-  rw [(M.setInit g).unroll_eq_truncate, M.unroll_eq_truncate, setInit_behavior]
+    (M.setInit g).unroll k state = M.unroll k state :=
+  unroll_eq_of_view_eq_map (M := M) (N := M.setInit g) id
+    (fun state => by change M.view state = _; rcases M.view state with _ | _ <;> rfl) k state
 
 theorem run_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
     (g : γ → M.State) (k : ℕ) (input : γ) :
@@ -242,28 +231,8 @@ theorem run_setInit {γ : Type uγ} (M : DynComputation.{u} p α β)
     (f : β → γ) (k : ℕ) (state : M.State) :
     (M.mapResult f).unroll k state =
       FreeM.map (Option.map f) (M.unroll k state) := by
-  induction k generalizing state with
-  | zero =>
-      cases hview : M.view state with
-      | inl value =>
-          simp_all
-      | inr query =>
-          obtain ⟨position, next⟩ := query
-          rw [M.unroll_query_zero state position next hview,
-            (M.mapResult f).unroll_query_zero state position next (by simp [hview])]
-          simpa only [Option.map_none, FreeM.pure_eq_pure] using
-            (FreeM.map_pure (P := p) (Option.map f) none).symm
-  | succ k ih =>
-      cases hview : M.view state with
-      | inl value =>
-          rw [M.unroll_return (k + 1) state value hview,
-            (M.mapResult f).unroll_return (k + 1) state (f value) (by simp [hview])]
-          exact (FreeM.map_pure (Option.map f) (some value)).symm
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [M.unroll_query_succ k state position next hview,
-            (M.mapResult f).unroll_query_succ k state position next (by simp [hview])]
-          simp_all
+  induction k generalizing state <;>
+    rcases hview : M.view state with value | ⟨position, next⟩ <;> simp [unroll, *]
 
 @[simp] theorem run_mapResult {γ : Type uγ} (M : DynComputation.{u} p α β)
     (f : β → γ) (k : ℕ) (input : α) :
@@ -419,15 +388,8 @@ theorem resolvesInUnder_true_iff (M : DynComputation.{u} p α β)
     (k : ℕ) (state : M.State) :
     M.ResolvesInUnder (fun _ _ ↦ True) k state ↔ M.ResolvesIn k state := by
   induction k generalizing state with
-  | zero =>
-      cases hview : M.view state <;> rfl
-  | succ k ih =>
-      cases hview : M.view state with
-      | inl value => simp [ResolvesInUnder, ResolvesIn, hview]
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          simp only [ResolvesInUnder, ResolvesIn, hview, true_implies]
-          exact forall_congr' fun direction ↦ ih (next direction)
+  | zero => exact Iff.rfl
+  | succ k ih => simp only [ResolvesInUnder, ResolvesIn, ih, true_implies]
 
 @[deprecated (since := "2026-12-05")] alias resolvesInUnder_all_iff := resolvesInUnder_true_iff
 
@@ -435,26 +397,8 @@ theorem resolvesInUnder_true_iff (M : DynComputation.{u} p α β)
 allowed answers only weakens the universal quantification. -/
 theorem resolvesInUnder_of_resolvesIn (M : DynComputation.{u} p α β)
     (allows : ∀ position, p.B position → Prop) :
-    ∀ (k : ℕ) (state : M.State), M.ResolvesIn k state → M.ResolvesInUnder allows k state := by
-  intro k
-  induction k with
-  | zero =>
-      intro state h
-      rw [resolvesInUnder_zero]
-      cases hview : M.view state with
-      | inl value => exact ⟨value, rfl⟩
-      | inr query => simp [ResolvesIn, hview] at h
-  | succ k ih =>
-      intro state h
-      cases hview : M.view state with
-      | inl value => simp [ResolvesInUnder, hview]
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          simp only [ResolvesInUnder, hview]
-          intro direction _
-          have h' := h
-          simp only [ResolvesIn, hview] at h'
-          exact ih _ (h' direction)
+    ∀ (k : ℕ) (state : M.State), M.ResolvesIn k state → M.ResolvesInUnder allows k state :=
+  fun k state h => ((M.resolvesInUnder_true_iff k state).mpr h).mono_allows fun _ _ _ => trivial
 
 /-! ## States reachable by allowed answers -/
 
@@ -545,8 +489,7 @@ theorem ReachableUnder.exists_behavior_eq_toResumption {source target : M.State}
           obtain ⟨successor, hquery, hrest⟩ :=
             M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
           rw [hquery] at hview
-          obtain ⟨rfl, hsuccessor⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-          cases eq_of_heq hsuccessor
+          cases hview
           exact ih (hrest direction) (hstep _ _ direction hallows hresidual)
 
 end ReachableUnder
@@ -601,36 +544,21 @@ theorem resolvesIn_iff_exists_le_closedStutterIterate_return
       ∃ j ≤ k, ∃ value, M.view (M.closedStutterIterate state j) = Sum.inl value := by
   induction k generalizing state with
   | zero =>
-      rw [M.resolvesIn_zero state]
-      simp only [Nat.le_zero, exists_eq_left, closedStutterIterate_zero]
+      simp only [M.resolvesIn_zero state, Nat.le_zero, exists_eq_left, closedStutterIterate_zero]
   | succ k ih =>
-      cases hview : M.view state with
-      | inl value =>
-          constructor
-          · intro _
-            exact ⟨0, by omega, value, by simpa using hview⟩
-          · intro _
-            exact M.resolvesIn_return (k + 1) state value hview
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [M.resolvesIn_query_succ_iff k state position next hview]
-          constructor
-          · intro hnext
-            obtain ⟨j, hj, value, hreturn⟩ := (ih (next PUnit.unit)).mp (hnext PUnit.unit)
-            exact ⟨j + 1, by omega, value, by
-              rw [M.closedStutterIterate_succ state j,
-                M.closedStutterStep_query state position next hview]
-              exact hreturn⟩
-          · rintro ⟨j, hj, value, hreturn⟩ direction
-            have hdirection : direction = PUnit.unit := Subsingleton.elim _ _
-            subst direction
-            apply (ih (next PUnit.unit)).mpr
-            cases j with
-            | zero => simp [hview] at hreturn
-            | succ j =>
-                exact ⟨j, by omega, value, by
-                  simpa only [closedStutterIterate_succ,
-                    M.closedStutterStep_query state position next hview] using hreturn⟩
+      rcases hview : M.view state with value | ⟨position, next⟩
+      · exact iff_of_true (M.resolvesIn_return (k + 1) state value hview)
+          ⟨0, by omega, value, hview⟩
+      · have hstep := M.closedStutterStep_query state position next hview
+        rw [M.resolvesIn_query_succ_iff k state position next hview]
+        constructor
+        · intro hnext
+          obtain ⟨j, hj, value, hreturn⟩ := (ih (next PUnit.unit)).mp (hnext PUnit.unit)
+          exact ⟨j + 1, by omega, value, by rwa [closedStutterIterate_succ, hstep]⟩
+        · rintro ⟨_ | j, hj, value, hreturn⟩ ⟨⟩
+          · simp [hview] at hreturn
+          · rw [closedStutterIterate_succ, hstep] at hreturn
+            exact (ih (next PUnit.unit)).mpr ⟨j, by omega, value, hreturn⟩
 
 /-- A closed deterministic computation eventually resolves exactly when its
 stuttering trajectory reaches a returned state. -/
@@ -653,30 +581,20 @@ theorem resolvesIn_of_unroll_eq_map_some {M : DynComputation.{u} p α β} :
     ∀ {k : ℕ} {state : M.State} {program : FreeM p β},
       M.unroll k state = FreeM.map some program → M.ResolvesIn k state
   | 0, state, program, h => by
-      cases hview : M.view state with
-      | inl value => exact M.resolvesIn_return 0 state value hview
-      | inr query =>
-          rw [unroll_query_zero M state query.1 query.2 hview] at h
-          cases program with
-          | pure value => cases h
-          | liftBind position next => cases h
+      rcases hview : M.view state with value | ⟨position, next⟩
+      · exact M.resolvesIn_return 0 state value hview
+      · rw [M.unroll_query_zero state position next hview] at h
+        cases program <;> cases h
   | k + 1, state, program, h => by
-      cases hview : M.view state with
-      | inl value => exact M.resolvesIn_return (k + 1) state value hview
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [unroll_query_succ M k state position next hview] at h
-          cases program with
-          | pure value => simp at h
-          | liftBind source children =>
-              obtain ⟨hposition, hchildren⟩ :=
-                (FreeM.liftBind_inj position source
-                  (fun direction => M.unroll k (next direction))
-                  (fun direction => FreeM.map some (children direction))).mp h
-              subst source
-              rw [M.resolvesIn_query_succ_iff k state position next hview]
-              exact fun direction =>
-                resolvesIn_of_unroll_eq_map_some (congrFun hchildren direction)
+      rcases hview : M.view state with value | ⟨position, next⟩
+      · exact M.resolvesIn_return (k + 1) state value hview
+      · rw [M.unroll_query_succ k state position next hview] at h
+        cases program with
+        | pure value => cases h
+        | liftBind source children =>
+            obtain ⟨rfl, hchildren⟩ := (FreeM.liftBind_inj _ _ _ _).mp h
+            rw [M.resolvesIn_query_succ_iff k state position next hview]
+            exact fun direction => resolvesIn_of_unroll_eq_map_some (congrFun hchildren direction)
 
 /-- A resolution proof supplies a bounded-depth value tree whose leaves are all
 successful. Classical choice is isolated here to assemble the dependent
@@ -686,21 +604,16 @@ theorem unroll_eq_map_some_of_resolvesIn {M : DynComputation.{u} p α β} :
       ∃ program : FreeM p β, M.unroll k state = FreeM.map some program
   | 0, state, h => by
       obtain ⟨value, hview⟩ := (M.resolvesIn_zero state).mp h
-      exact ⟨FreeM.pure value, by rw [unroll_return M 0 state value hview]; rfl⟩
+      exact ⟨FreeM.pure value, M.unroll_return 0 state value hview⟩
   | k + 1, state, h => by
-      cases hview : M.view state with
-      | inl value =>
-          exact ⟨FreeM.pure value, by simp_all⟩
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          have hnext : ∀ direction, M.ResolvesIn k (next direction) :=
-            (M.resolvesIn_query_succ_iff k state position next hview).mp h
-          classical
-          choose program hprogram using fun direction =>
-            unroll_eq_map_some_of_resolvesIn (hnext direction)
-          exact ⟨FreeM.liftBind position program, by
-            rw [unroll_query_succ M k state position next hview]
-            exact congrArg (FreeM.liftBind position) (funext hprogram)⟩
+      rcases hview : M.view state with value | ⟨position, next⟩
+      · exact ⟨FreeM.pure value, M.unroll_return (k + 1) state value hview⟩
+      · rw [M.resolvesIn_query_succ_iff k state position next hview] at h
+        choose program hprogram using fun direction =>
+          unroll_eq_map_some_of_resolvesIn (h direction)
+        refine ⟨FreeM.liftBind position program, ?_⟩
+        rw [M.unroll_query_succ k state position next hview]
+        exact congrArg (FreeM.liftBind position) (funext hprogram)
 
 /-- Resolution within `k` is exactly absence of `none` leaves in the
 `k`-query unrolling. -/
@@ -717,9 +630,7 @@ theorem unroll_eq_map_some_iff (M : DynComputation.{u} p α β)
     M.unroll k state = FreeM.map some program ↔
       M.toDynSystem.behavior state = FreeM.toResumption program ∧
         program.IsTotalRollBound k := by
-  rw [M.unroll_eq_truncate]
-  exact Resumption.truncate_eq_map_some_iff k
-    (M.toDynSystem.behavior state) program
+  rw [M.unroll_eq_truncate, Resumption.truncate_eq_map_some_iff]
 
 /-- Internal leaf check used to keep the fixed-program resolution API
 constructive without exporting a generic leaf predicate. -/
@@ -743,46 +654,30 @@ private theorem noCutoff_unroll_iff (M : DynComputation.{u} p α β)
     NoCutoff (M.unroll k state) ↔ M.ResolvesIn k state := by
   induction k generalizing state with
   | zero =>
-      cases hview : M.view state with
-      | inl value =>
-          rw [M.unroll_return 0 state value hview, noCutoff_pure]
-          simp [ResolvesIn, hview]
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [M.unroll_query_zero state position next hview, noCutoff_pure]
-          simp [ResolvesIn, hview]
+      rw [unroll_zero, ResolvesIn]
+      cases M.view state <;> simp [noCutoff_pure, -FreeM.pure_eq_pure]
   | succ k ih =>
-      cases hview : M.view state with
-      | inl value =>
-          rw [M.unroll_return (k + 1) state value hview, noCutoff_pure]
-          simp [ResolvesIn, hview]
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [M.unroll_query_succ k state position next hview,
-            noCutoff_liftBind,
-            M.resolvesIn_query_succ_iff k state position next hview]
-          exact forall_congr' fun direction => ih (next direction)
+      rw [unroll_succ, ResolvesIn]
+      rcases M.view state with value | ⟨position, next⟩
+      · simp [noCutoff_pure, -FreeM.pure_eq_pure]
+      · exact forall_congr' fun direction => ih (next direction)
 
 private theorem noCutoff_truncate_toResumption_iff
     (program : FreeM p β) (k : ℕ) :
     NoCutoff (Resumption.truncate k (FreeM.toResumption program)) ↔
       program.IsTotalRollBound k := by
-  induction program using FreeM.induction generalizing k with
+  induction program using FreeM.rec generalizing k with
   | pure value =>
-      rw [FreeM.toResumption_pure, Resumption.truncate_pure, noCutoff_pure]
+      rw [FreeM.pure_eq_pure, FreeM.toResumption_pure, Resumption.truncate_pure, noCutoff_pure]
       simp
-  | lift_bind position next ih =>
+  | liftBind position next ih =>
+      rw [FreeM.toResumption_liftBind, FreeM.isTotalRollBound_liftBind_iff]
       cases k with
       | zero =>
-          rw [Resumption.truncate_zero, FreeM.dest_toResumption_lift_bind,
-            FreeM.isTotalRollBound_lift_bind_iff]
-          rw [noCutoff_pure]
+          rw [Resumption.truncate_query_zero, noCutoff_pure]
           simp
       | succ k =>
-          rw [Resumption.truncate_succ, FreeM.dest_toResumption_lift_bind,
-            FreeM.isTotalRollBound_lift_bind_iff]
-          simp only [noCutoff_liftBind, Nat.zero_lt_succ,
-            Nat.add_sub_cancel, true_and]
+          rw [Resumption.truncate_query_succ, noCutoff_liftBind, and_iff_right k.succ_pos]
           exact forall_congr' fun direction => ih direction k
 
 /-- Under supplied well-founded-program semantics, branchwise resolution is
@@ -805,22 +700,16 @@ theorem unroll_eq_of_resolvesIn {M : DynComputation.{u} p α β}
   induction j generalizing k state with
   | zero =>
       obtain ⟨value, hview⟩ := (M.resolvesIn_zero state).mp h
-      rw [M.unroll_return k state value hview,
-        M.unroll_return 0 state value hview]
+      rw [M.unroll_return k state value hview, M.unroll_return 0 state value hview]
   | succ j ih =>
       obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-      cases hview : M.view state with
-      | inl value =>
-          rw [M.unroll_return (k + 1) state value hview,
-            M.unroll_return (j + 1) state value hview]
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          rw [M.unroll_query_succ k state position next hview,
-            M.unroll_query_succ j state position next hview]
-          apply congrArg (FreeM.liftBind position)
-          funext direction
-          apply ih ((M.resolvesIn_query_succ_iff j state position next hview).mp h direction)
-          omega
+      rcases hview : M.view state with value | ⟨position, next⟩
+      · rw [M.unroll_return (k + 1) state value hview, M.unroll_return (j + 1) state value hview]
+      · rw [M.resolvesIn_query_succ_iff j state position next hview] at h
+        rw [M.unroll_query_succ k state position next hview,
+          M.unroll_query_succ j state position next hview]
+        exact congrArg (FreeM.liftBind position)
+          (funext fun direction => ih (h direction) (by omega))
 
 /-! ## Bounded sequential composition -/
 
@@ -829,35 +718,8 @@ execution of the second computation. -/
 theorem unroll_seqComp_inr {γ : Type uγ}
     (M₁ : DynComputation.{u} p α β) (M₂ : DynComputation.{v} p β γ)
     (k : ℕ) (state₂ : M₂.State) :
-    (M₁.seqComp M₂).unroll k (Sum.inr state₂) = M₂.unroll k state₂ := by
-  induction k generalizing state₂ with
-  | zero =>
-      cases hview : M₂.view state₂ with
-      | inl result => simp_all
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          have hcomposite : (M₁.seqComp M₂).view (Sum.inr state₂) =
-              Sum.inr ⟨position, fun direction => Sum.inr (next direction)⟩ := by
-            rw [seqComp_view_inr]
-            simp only [seqComp_state]
-            rw [hview]
-            rfl
-          rw [(M₁.seqComp M₂).unroll_query_zero _ position _ hcomposite,
-            M₂.unroll_query_zero state₂ position next hview]
-  | succ k ih =>
-      cases hview : M₂.view state₂ with
-      | inl result => simp_all
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          have hcomposite : (M₁.seqComp M₂).view (Sum.inr state₂) =
-              Sum.inr ⟨position, fun direction => Sum.inr (next direction)⟩ := by
-            rw [seqComp_view_inr]
-            simp only [seqComp_state]
-            rw [hview]
-            rfl
-          rw [(M₁.seqComp M₂).unroll_query_succ k _ position _ hcomposite,
-            M₂.unroll_query_succ k state₂ position next hview]
-          simp_all
+    (M₁.seqComp M₂).unroll k (Sum.inr state₂) = M₂.unroll k state₂ :=
+  unroll_eq_of_view_eq_map (N := M₁.seqComp M₂) Sum.inr (seqComp_view_inr M₁ M₂) k state₂
 
 /-- If the first phase returns at its current state, the composite immediately
 executes the second phase with the same fuel; no query or silent step is added. -/
@@ -867,26 +729,11 @@ theorem unroll_seqComp_inl_of_return {γ : Type uγ}
     (hview : M₁.view state₁ = Sum.inl value) :
     (M₁.seqComp M₂).unroll k (Sum.inl state₁) =
       M₂.unroll k (M₂.init value) := by
-  cases hview₂ : M₂.view (M₂.init value) with
-  | inl result => simp_all
-  | inr query =>
-      rcases query with ⟨position, next⟩
-      have hcomposite : (M₁.seqComp M₂).view (Sum.inl state₁) =
-          Sum.inr ⟨position, fun direction => Sum.inr (next direction)⟩ := by
-        rw [seqComp_view_inl, hview]
-        simp only [seqComp_state]
-        rw [hview₂]
-        rfl
-      cases k with
-      | zero =>
-          rw [(M₁.seqComp M₂).unroll_query_zero _ position _ hcomposite,
-            M₂.unroll_query_zero _ position next hview₂]
-      | succ k =>
-          rw [(M₁.seqComp M₂).unroll_query_succ k _ position _ hcomposite,
-            M₂.unroll_query_succ k _ position next hview₂]
-          apply congrArg (FreeM.liftBind position)
-          funext direction
-          exact unroll_seqComp_inr M₁ M₂ k (next direction)
+  have hhandoff : (M₁.seqComp M₂).view (Sum.inl state₁) =
+      (M₁.seqComp M₂).view (Sum.inr (M₂.init value)) := by
+    rw [seqComp_view_inl_of_return M₁ M₂ hview, seqComp_view_inr]
+  rw [← unroll_seqComp_inr M₁ M₂]
+  cases k <;> rw [unroll, unroll, hhandoff]
 
 /-- A visible first-phase query consumes one composite fuel unit and keeps the
 continuation in the first phase. -/
@@ -897,12 +744,8 @@ theorem unroll_seqComp_inl_of_query {γ : Type uγ}
     (hview : M₁.view state₁ = Sum.inr ⟨position, next⟩) :
     (M₁.seqComp M₂).unroll (k + 1) (Sum.inl state₁) =
       FreeM.liftBind position fun direction =>
-        (M₁.seqComp M₂).unroll k (Sum.inl (next direction)) := by
-  have hcomposite : (M₁.seqComp M₂).view (Sum.inl state₁) =
-      Sum.inr ⟨position, fun direction => Sum.inl (next direction)⟩ := by
-    rw [seqComp_view_inl, hview]
-    rfl
-  exact (M₁.seqComp M₂).unroll_query_succ k _ position _ hcomposite
+        (M₁.seqComp M₂).unroll k (Sum.inl (next direction)) :=
+  (M₁.seqComp M₂).unroll_query_succ k _ position _ (seqComp_view_inl_of_query M₁ M₂ hview)
 
 /-- Resolution in a handed-off state is exactly resolution in the second
 computation. -/
@@ -943,37 +786,24 @@ theorem ResolvesIn.seqComp_inl {γ : Type uγ}
   induction k₁ generalizing state₁ with
   | zero =>
       obtain ⟨value, hview⟩ := (M₁.resolvesIn_zero state₁).mp h₁
-      simpa using
-        (resolvesIn_seqComp_inl_of_return_iff M₁ M₂ k₂ state₁ value hview).mpr
-          (h₂ value)
+      rw [Nat.zero_add, resolvesIn_seqComp_inl_of_return_iff M₁ M₂ k₂ state₁ value hview]
+      exact h₂ value
   | succ k₁ ih =>
-      cases hview : M₁.view state₁ with
-      | inl value =>
-          apply (resolvesIn_seqComp_inl_of_return_iff M₁ M₂
-            ((k₁ + 1) + k₂) state₁ value hview).mpr
-          exact (h₂ value).mono (by omega)
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          have hnext :=
-            (M₁.resolvesIn_query_succ_iff k₁ state₁ position next hview).mp h₁
-          have hcomposite : (M₁.seqComp M₂).view (Sum.inl state₁) =
-              Sum.inr ⟨position, fun direction => Sum.inl (next direction)⟩ := by
-            rw [seqComp_view_inl, hview]
-            rfl
-          rw [show (k₁ + 1) + k₂ = (k₁ + k₂) + 1 by omega,
-            (M₁.seqComp M₂).resolvesIn_query_succ_iff
-              (k₁ + k₂) _ position _ hcomposite]
-          exact fun direction => ih (hnext direction)
+      rcases hview : M₁.view state₁ with value | ⟨position, next⟩
+      · rw [resolvesIn_seqComp_inl_of_return_iff M₁ M₂ _ state₁ value hview]
+        exact (h₂ value).mono (Nat.le_add_left ..)
+      · rw [M₁.resolvesIn_query_succ_iff k₁ state₁ position next hview] at h₁
+        rw [Nat.add_right_comm, (M₁.seqComp M₂).resolvesIn_query_succ_iff _ _ position _
+          (seqComp_view_inl_of_query M₁ M₂ hview)]
+        exact fun direction => ih (h₁ direction)
 
 /-- Initial-state resolution budgets compose additively. -/
 theorem ResolvesIn.seqComp_init {γ : Type uγ}
     {M₁ : DynComputation.{u} p α β} {M₂ : DynComputation.{v} p β γ}
     {k₁ k₂ : ℕ} {input : α} (h₁ : M₁.ResolvesIn k₁ (M₁.init input))
     (h₂ : ∀ value, M₂.ResolvesIn k₂ (M₂.init value)) :
-    (M₁.seqComp M₂).ResolvesIn (k₁ + k₂)
-      ((M₁.seqComp M₂).init input) := by
-  change (M₁.seqComp M₂).ResolvesIn (k₁ + k₂) (Sum.inl (M₁.init input))
-  exact h₁.seqComp_inl h₂
+    (M₁.seqComp M₂).ResolvesIn (k₁ + k₂) ((M₁.seqComp M₂).init input) :=
+  h₁.seqComp_inl h₂
 
 /-- Exact additive syntactic execution law under phase-resolution
 certificates. The `none` branch is retained in the syntax but is unreachable
@@ -990,30 +820,18 @@ theorem unroll_seqComp_inl_of_resolvesIn {γ : Type uγ}
   induction k₁ generalizing state₁ with
   | zero =>
       obtain ⟨value, hview⟩ := (M₁.resolvesIn_zero state₁).mp h₁
-      simp only [Nat.zero_add]
-      rw [unroll_seqComp_inl_of_return M₁ M₂ k₂ state₁ value hview,
+      rw [Nat.zero_add, unroll_seqComp_inl_of_return M₁ M₂ k₂ state₁ value hview,
         M₁.unroll_return 0 state₁ value hview]
       rfl
   | succ k₁ ih =>
-      cases hview : M₁.view state₁ with
-      | inl value =>
-          rw [unroll_seqComp_inl_of_return M₁ M₂ ((k₁ + 1) + k₂)
-              state₁ value hview,
-            M₁.unroll_return (k₁ + 1) state₁ value hview]
-          change M₂.unroll ((k₁ + 1) + k₂) (M₂.init value) =
-            M₂.unroll k₂ (M₂.init value)
-          exact M₂.unroll_eq_of_resolvesIn (h₂ value) (by omega)
-      | inr query =>
-          rcases query with ⟨position, next⟩
-          have hnext :=
-            (M₁.resolvesIn_query_succ_iff k₁ state₁ position next hview).mp h₁
-          rw [show (k₁ + 1) + k₂ = (k₁ + k₂) + 1 by omega,
-            unroll_seqComp_inl_of_query M₁ M₂ (k₁ + k₂) state₁ position next hview,
-            M₁.unroll_query_succ k₁ state₁ position next hview]
-          change FreeM.liftBind position _ = FreeM.liftBind position _
-          apply congrArg (FreeM.liftBind position)
-          funext direction
-          exact ih (hnext direction)
+      rcases hview : M₁.view state₁ with value | ⟨position, next⟩
+      · rw [unroll_seqComp_inl_of_return M₁ M₂ _ state₁ value hview,
+          M₁.unroll_return (k₁ + 1) state₁ value hview]
+        exact unroll_eq_of_resolvesIn (h₂ value) (Nat.le_add_left ..)
+      · rw [M₁.resolvesIn_query_succ_iff k₁ state₁ position next hview] at h₁
+        rw [Nat.add_right_comm, unroll_seqComp_inl_of_query M₁ M₂ _ state₁ position next hview,
+          M₁.unroll_query_succ k₁ state₁ position next hview]
+        exact congrArg (FreeM.liftBind position) (funext fun direction => ih (h₁ direction))
 
 /-- Input-level specialization of additive bounded sequential execution. -/
 theorem run_seqComp {γ : Type uγ}
@@ -1038,22 +856,8 @@ theorem implementsWithin_iff_implements_and_bound
     (M : DynComputation.{u} p α β) (program : α → FreeM p β) (k : ℕ) :
     M.ImplementsWithin program k ↔
       M.Implements program ∧ ∀ input, (program input).IsTotalRollBound k := by
-  constructor
-  · intro h
-    constructor
-    · intro input
-      exact ((Resumption.truncate_eq_map_some_iff k
-        (M.denote input) (program input)).mp (by
-          rw [← M.run_eq_truncate k input]
-          exact h input)).1
-    · intro input
-      exact ((Resumption.truncate_eq_map_some_iff k
-        (M.denote input) (program input)).mp (by
-          rw [← M.run_eq_truncate k input]
-          exact h input)).2
-  · rintro ⟨himplements, hbound⟩ input
-    rw [M.run_eq_truncate, himplements input]
-    exact Resumption.truncate_toResumption_eq_map_some (hbound input)
+  simp only [ImplementsWithin, Implements, run_eq_truncate, Resumption.truncate_eq_map_some_iff,
+    forall_and]
 
 /-- Bounded implementation is equivalently qualitative implementation plus
 branchwise resolution of every initial state. No branch witnesses are selected;
@@ -1063,11 +867,8 @@ theorem implementsWithin_iff_implements_and_resolvesIn
     M.ImplementsWithin program k ↔
       M.Implements program ∧ ∀ input, M.ResolvesIn k (M.init input) := by
   rw [implementsWithin_iff_implements_and_bound]
-  apply and_congr_right
-  intro himplements
-  exact forall_congr' fun input =>
-    (M.resolvesIn_iff_isTotalRollBound_of_behavior_eq k (M.init input)
-      (program input) (himplements input)).symm
+  exact and_congr_right fun himplements => forall_congr' fun input =>
+    (M.resolvesIn_iff_isTotalRollBound_of_behavior_eq k _ _ (himplements input)).symm
 
 /-- Every bounded implementation supplies its operational resolution
 certificate. -/
@@ -1090,9 +891,9 @@ theorem implementsWithin_of_isSimulation (M : DynComputation.{u} p α β)
     (simulation : IsSimulation M.toDynSystem (ofFreeM program).toDynSystem R)
     (init_rel : ∀ input, R (M.init input) (program input)) (k : ℕ)
     (hbound : ∀ input, (program input).IsTotalRollBound k) :
-    M.ImplementsWithin program k := by
-  rw [implementsWithin_iff_implements_and_bound]
-  exact ⟨implements_of_isSimulation M program R simulation init_rel, hbound⟩
+    M.ImplementsWithin program k :=
+  (implementsWithin_iff_implements_and_bound M program k).mpr
+    ⟨implements_of_isSimulation M program R simulation init_rel, hbound⟩
 
 /-- Bounded implementations compose sequentially with additive budgets. -/
 theorem ImplementsWithin.seqComp {γ : Type uγ}
@@ -1103,9 +904,7 @@ theorem ImplementsWithin.seqComp {γ : Type uγ}
     (M₁.seqComp M₂).ImplementsWithin
       (fun input => FreeM.bind (program₁ input) program₂) (k₁ + k₂) := by
   rw [implementsWithin_iff_implements_and_bound] at h₁ h₂ ⊢
-  exact ⟨h₁.1.seqComp h₂.1,
-    fun input => FreeM.isTotalRollBound_bind (ob := program₂)
-      (h₁.2 input) (fun value => h₂.2 value)⟩
+  exact ⟨h₁.1.seqComp h₂.1, fun input => FreeM.isTotalRollBound_bind (h₁.2 input) h₂.2⟩
 
 /-! ## Monad-parametric bounded runs -/
 
@@ -1144,28 +943,23 @@ def runWithInput (M : DynComputation.{u} q α β) (handler : Handler m q)
 theorem runWith_return (M : DynComputation.{u} q α β)
     (handler : Handler m q) (k : ℕ) (state : M.State) (value : β)
     (hview : M.view state = Sum.inl value) :
-    M.runWith handler k state = pure (some value) := by
-  unfold runWith
-  simp_all
+    M.runWith handler k state = pure (some value) :=
+  congrArg (FreeM.liftM handler) (M.unroll_return k state value hview)
 
 theorem runWith_query_zero (M : DynComputation.{u} q α β)
     (handler : Handler m q) (state : M.State) (position : q.A)
     (next : q.B position → M.State)
     (hview : M.view state = Sum.inr ⟨position, next⟩) :
-    M.runWith handler 0 state = pure none := by
-  unfold runWith
-  rw [unroll_query_zero M state position next hview]
-  rfl
+    M.runWith handler 0 state = pure none :=
+  congrArg (FreeM.liftM handler) (M.unroll_query_zero state position next hview)
 
 theorem runWith_query_succ (M : DynComputation.{u} q α β)
     (handler : Handler m q) (k : ℕ) (state : M.State)
     (position : q.A) (next : q.B position → M.State)
     (hview : M.view state = Sum.inr ⟨position, next⟩) :
     M.runWith handler (k + 1) state =
-      handler position >>= fun direction => M.runWith handler k (next direction) := by
-  unfold runWith
-  rw [unroll_query_succ M k state position next hview]
-  rfl
+      handler position >>= fun direction => M.runWith handler k (next direction) :=
+  congrArg (FreeM.liftM handler) (M.unroll_query_succ k state position next hview)
 
 /-- Once every branch has returned, interpreting with additional fuel gives
 the same monadic computation. No monad laws are needed: the syntax is equal
@@ -1173,9 +967,8 @@ before interpretation. -/
 theorem runWith_eq_of_resolvesIn (M : DynComputation.{u} q α β)
     (handler : Handler m q) {j k : ℕ} {state : M.State}
     (h : M.ResolvesIn j state) (hjk : j ≤ k) :
-    M.runWith handler k state = M.runWith handler j state := by
-  unfold runWith
-  rw [M.unroll_eq_of_resolvesIn h hjk]
+    M.runWith handler k state = M.runWith handler j state :=
+  congrArg (FreeM.liftM handler) (unroll_eq_of_resolvesIn h hjk)
 
 /-- Reading a bounded implementation through any lawful handler is exactly
 the handler interpretation of its well-founded source program, with successful
@@ -1184,11 +977,8 @@ theorem ImplementsWithin.runWithInput_eq [LawfulMonad m]
     {M : DynComputation.{u} q α β} {program : α → FreeM q β} {k : ℕ}
     (h : M.ImplementsWithin program k) (handler : Handler m q) (input : α) :
     M.runWithInput handler k input =
-      some <$> FreeM.liftM handler (program input) := by
-  unfold runWithInput runWith
-  have hrun := h input
-  change M.unroll k (M.init input) = FreeM.map some (program input) at hrun
-  simp_all
+      some <$> FreeM.liftM handler (program input) :=
+  (congrArg (FreeM.liftM handler) (h input)).trans (FreeM.liftM_map some handler (program input))
 
 /-- Let `state` be a state whose behavior is `program` and that returns within `k` visible
 queries along every branch of allowed answers. Let `handler` not distinguish continuations that
@@ -1200,31 +990,22 @@ theorem runWith_eq_map_some_liftM_of_behavior_eq [LawfulMonad m] (M : DynComputa
     (hsem : M.toDynSystem.behavior state = FreeM.toResumption program)
     (hres : M.ResolvesInUnder allows k state) :
     M.runWith handler k state = some <$> program.liftM handler := by
-  induction k generalizing state program with
-  | zero =>
-      cases program with
-      | pure value =>
-          rw [M.runWith_return handler 0 state value
-            (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
-          simp
-      | liftBind position next =>
-          obtain ⟨successor, hview, -⟩ :=
-            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+  induction program using FreeM.rec generalizing k state with
+  | pure value =>
+      rw [M.runWith_return handler k state value
+        (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
+      exact (map_pure some value).symm
+  | liftBind position next ih =>
+      obtain ⟨successor, hview, hnext⟩ :=
+        M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      cases k with
+      | zero =>
           exact absurd hres (M.not_resolvesInUnder_query_zero allows state position successor hview)
-  | succ k ih =>
-      cases program with
-      | pure value =>
-          rw [M.runWith_return handler (k + 1) state value
-            (M.view_eq_inl_of_behavior_eq_toResumption_pure hsem)]
-          simp
-      | liftBind position next =>
-          obtain ⟨successor, hview, hnext⟩ :=
-            M.exists_view_eq_inr_of_behavior_eq_toResumption_liftBind hsem
+      | succ k =>
           rw [M.resolvesInUnder_query_succ_iff allows k state position successor hview] at hres
-          rw [M.runWith_query_succ handler k state position successor hview]
-          simp only [FreeM.liftM, map_bind]
+          rw [M.runWith_query_succ handler k state position successor hview, FreeM.liftM, map_bind]
           exact hhandler position _ _ fun direction hdirection =>
-            ih (hnext direction) (hres direction hdirection)
+            ih direction (hnext direction) (hres direction hdirection)
 
 /-- Let `M` implement `program` and return within `k` visible queries from the initial state of
 `input` along every branch of allowed answers. Let `handler` not distinguish continuations that
@@ -1252,9 +1033,8 @@ theorem runWith_seqComp_inr {δ : Type uβ}
     (M₁ : DynComputation.{u} q α β) (M₂ : DynComputation.{v} q β δ)
     (handler : Handler m q) (k : ℕ) (state₂ : M₂.State) :
     (M₁.seqComp M₂).runWith handler k (Sum.inr state₂) =
-      M₂.runWith handler k state₂ := by
-  unfold runWith
-  rw [unroll_seqComp_inr]
+      M₂.runWith handler k state₂ :=
+  congrArg (FreeM.liftM handler) (unroll_seqComp_inr M₁ M₂ k state₂)
 
 /-- Handler interpretation preserves the exact additive sequential-execution
 law under phase-resolution certificates. -/
@@ -1267,19 +1047,9 @@ theorem runWithInput_seqComp [LawfulMonad m] {δ : Type uβ}
       M₁.runWithInput handler k₁ input >>= fun result => match result with
         | none => pure none
         | some value => M₂.runWithInput handler k₂ value := by
-  change FreeM.liftM handler ((M₁.seqComp M₂).run (k₁ + k₂) input) =
-    FreeM.liftM handler (M₁.run k₁ input) >>= fun result => match result with
-      | none => pure none
-      | some value => FreeM.liftM handler (M₂.run k₂ value)
-  rw [run_seqComp M₁ M₂ k₁ k₂ input h₁ h₂]
-  change FreeM.liftM handler
-      (M₁.run k₁ input >>= fun result => match result with
-        | none => FreeM.pure none
-        | some value => M₂.run k₂ value) = _
-  rw [FreeM.liftM_bind]
-  apply bind_congr
-  intro result
-  cases result <;> rfl
+  refine (congrArg (FreeM.liftM handler) (run_seqComp M₁ M₂ k₁ k₂ input h₁ h₂)).trans ?_
+  rw [FreeM.bind_eq_bind, FreeM.liftM_bind]
+  exact bind_congr fun result => by cases result <;> rfl
 
 /-- State-transformer form of the query branch. It executes exactly the query
 exposed by `view`; terminal states deliberately have no corresponding `p` step. -/
@@ -1290,9 +1060,8 @@ theorem runWith_query_succ_stateT
     (hview : M.view state = Sum.inr ⟨position, next⟩) (handlerState : σ) :
     (M.runWith handler (k + 1) state).run handlerState =
       handler position handlerState >>= fun result =>
-        (M.runWith handler k (next result.1)).run result.2 := by
-  rw [M.runWith_query_succ handler k state position next hview]
-  rfl
+        (M.runWith handler k (next result.1)).run result.2 :=
+  congrArg (StateT.run · handlerState) (M.runWith_query_succ handler k state position next hview)
 
 end RunWith
 

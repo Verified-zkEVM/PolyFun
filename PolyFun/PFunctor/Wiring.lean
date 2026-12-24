@@ -365,15 +365,12 @@ theorem eval_substitute
       eval implementation (substitute replacement wiring) a := by
   induction wiring with
   | input i =>
-      exact (FreeM.liftM_lift
+      exact FreeM.liftM_lift
         (PFunctor.Handler.sigma fun i => eval implementation (replacement i))
-        (PFunctor.sigma.mk i a))
+        (PFunctor.sigma.mk i a)
   | box b children ih =>
-      simp only [substitute, eval]
-      rw [FreeM.liftM_comp]
-      congr
-      funext ia
-      exact ih ia.1 ia.2
+      exact (FreeM.liftM_comp (implementation b a) _ _).trans
+        (congrArg (implementation b a).liftM (funext fun x => ih x.1 x.2))
 
 /-- Displayed evaluation commutes with wiring substitution. The left side
 first evaluates the outer displayed wiring and then evaluates each displayed
@@ -442,50 +439,22 @@ theorem evalDisplayed_substitute
           implementation displayedImplementation
             (Displayed.substitute domDisplay codDisplay inputDisplay inputDisplay'
               replacement displayedReplacement (displayedChildren port)))
-      let childEq : PFunctor.Handler.comp second first = final := by
-        ext x : 1
-        exact eval_substitute implementation replacement (children x.1) x.2
-      let totalEq :=
-        (FreeM.liftM_comp (implementation b a) first second).trans
-          (congrArg (fun k : PFunctor.Handler _ _ => (implementation b a).liftM k) childEq)
-      rw [(Display.sigma inputDisplay').transport_proof_irrel
-        ((codDisplay b).direction a c)
-        (eval_substitute implementation replacement (.box b children) a)
-        totalEq]
-      change (Display.sigma inputDisplay').transport
-          ((codDisplay b).direction a c) totalEq
-          (dsecond.comp (dfirst.comp (displayedImplementation b)) a c) =
-        dfinal.comp (displayedImplementation b) a c
+      have childEq : PFunctor.Handler.comp second first = final :=
+        PFunctor.Handler.ext fun x => eval_substitute implementation replacement (children x.1) x.2
+      let T := Display.sigma inputDisplay'
+      have liftEq := congrArg (fun k : PFunctor.Handler _ _ => (implementation b a).liftM k) childEq
       calc
-        _ = (Display.sigma inputDisplay').transport
-              ((codDisplay b).direction a c)
-              (congrArg (fun k : PFunctor.Handler _ _ => (implementation b a).liftM k) childEq)
-              ((Display.sigma inputDisplay').transport
-                ((codDisplay b).direction a c)
-                (FreeM.liftM_comp (implementation b a) first second)
+        _ = T.transport _ liftEq
+              (T.transport _ (FreeM.liftM_comp (implementation b a) first second)
                 (dsecond.comp (dfirst.comp (displayedImplementation b)) a c)) :=
-          ((Display.sigma inputDisplay').transport_trans
-            ((codDisplay b).direction a c)
-            (FreeM.liftM_comp (implementation b a) first second)
-            (congrArg (fun k : PFunctor.Handler _ _ => (implementation b a).liftM k)
-              childEq) _).symm
-        _ = (Display.sigma inputDisplay').transport
-              ((codDisplay b).direction a c)
-              (congrArg (fun k : PFunctor.Handler _ _ => (implementation b a).liftM k) childEq)
-              ((dsecond.comp dfirst).comp (displayedImplementation b) a c) := by
-          congr 1
-          exact Display.Handler.comp_assoc_apply
-            (displayedImplementation b) dfirst dsecond a c
-        _ = _ := by
-          exact (Display.sigma (domDisplay b)).liftM_congr
-            (Display.sigma inputDisplay') (implementation b a)
-            (displayedImplementation b a c) childEq
-            (dsecond.comp dfirst) dfinal (fun x dx => by
-              rw [(Display.sigma inputDisplay').transport_proof_irrel
-                ((Display.sigma (domDisplay b)).direction x dx)
-                (PFunctor.Handler.congr_fun childEq x)
-                (eval_substitute implementation replacement (children x.1) x.2)]
-              exact ih x.1 x.2 dx)
+          (T.transport_trans _ _ liftEq _).symm
+        _ = T.transport _ liftEq ((dsecond.comp dfirst).comp (displayedImplementation b) a c) :=
+          congrArg (T.transport _ liftEq)
+            (Display.Handler.comp_assoc_apply (displayedImplementation b) dfirst dsecond a c)
+        _ = _ :=
+          (Display.sigma (domDisplay b)).liftM_congr T (implementation b a)
+            (displayedImplementation b a c) childEq (dsecond.comp dfirst) dfinal
+            fun x dx => ih x.1 x.2 dx
 
 end Wiring
 end PFunctor

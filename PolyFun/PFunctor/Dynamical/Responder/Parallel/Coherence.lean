@@ -38,31 +38,11 @@ braiding. -/
 theorem mapBehavior_parallel_comm (left : PFunctor.M (P ⊸ y.{uA₁, uB}))
     (right : PFunctor.M (Q ⊸ y.{uA₂, uB})) :
     mapBehavior (PFunctor.Lens.parallelSumComm P Q) (parallelBehavior right left) =
-      parallelBehavior left right := by
-  let swapped := Responder.parallel (Responder.terminal (P := Q))
-    (Responder.terminal (P := P))
-  let normal := Responder.parallel (Responder.terminal (P := P))
-    (Responder.terminal (P := Q))
-  let mapped := Responder.reindex
-    (PFunctor.Handler.ofLens (PFunctor.Lens.parallelSumComm P Q)) swapped
-  have hBehavior : mapped.behavior (right, left) =
-      normal.behavior (left, right) := by
-    apply behavior_eq_of_responderMap mapped normal Prod.swap _ _ (left, right)
-    · intro state operation
-      rw [Responder.answer_reindex, runFree_ofLens]
-      cases operation <;> rfl
-    · intro state operation
-      rw [Responder.next_reindex, runFree_ofLens]
-      exact parallel_next_comm (Responder.terminal (P := P))
-        (Responder.terminal (P := Q)) state operation
-  calc
-    mapBehavior (PFunctor.Lens.parallelSumComm P Q)
-        (parallelBehavior right left) = mapped.behavior (right, left) :=
-      reindexBehavior_behavior
-        (PFunctor.Handler.ofLens (PFunctor.Lens.parallelSumComm P Q))
-        swapped (right, left)
-    _ = normal.behavior (left, right) := hBehavior
-    _ = parallelBehavior left right := rfl
+      parallelBehavior left right :=
+  (reindexBehavior_behavior _ _ _).trans <|
+    behavior_eq_of_responderMap _ (parallel terminal terminal) Prod.swap
+      (fun _ operation => by cases operation <;> rfl) (parallel_next_comm terminal terminal)
+      (left, right)
 
 /-- The right zero interface is a unit for state-free parallel behavior after
 reindexing by the structural unitor. -/
@@ -70,70 +50,11 @@ theorem mapBehavior_parallel_zero_right (left : PFunctor.M (P ⊸ y.{uA₁, uB})
     mapBehavior (PFunctor.Lens.parallelSumZero P :
         PFunctor.Lens (P ∥ (0 : PFunctor.{uA₂, uB})) P) left =
       parallelBehavior left (zeroBehavior : PFunctor.M
-        ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) := by
-  let base := Responder.terminal (P := P)
-  let empty := (Responder.zero :
-    Responder PUnit.{1} (0 : PFunctor.{uA₂, uB}))
-  let parallel := Responder.parallel base empty
-  let mapped := Responder.reindex
-    (PFunctor.Handler.ofLens
-      (PFunctor.Lens.parallelSumZero P :
-        PFunctor.Lens (P ∥ (0 : PFunctor.{uA₂, uB})) P)) base
-  have hBehavior : mapped.behavior left =
-      parallel.behavior
-        (left, PUnit.unit) := by
-    apply behavior_eq_of_responderMap mapped parallel Prod.fst _ _
-      (left, PUnit.unit)
-    · intro state operation
-      rw [Responder.answer_reindex, runFree_ofLens]
-      cases operation with
-      | left operation => rfl
-      | right impossible => exact impossible.elim
-      | both operation impossible => exact impossible.elim
-    · intro state operation
-      rw [Responder.next_reindex, runFree_ofLens]
-      cases operation with
-      | left operation => rfl
-      | right impossible => exact impossible.elim
-      | both operation impossible => exact impossible.elim
-  let terminalParallel := Responder.parallel base
-    (Responder.terminal (P := (0 : PFunctor.{uA₂, uB})))
-  have hPresentation : parallel.behavior (left, PUnit.unit) =
-      terminalParallel.behavior (left, empty.behavior PUnit.unit) := by
-    apply behavior_eq_of_responderMap parallel terminalParallel
-      (fun state => (state.1, PUnit.unit)) _ _
-      (left, empty.behavior PUnit.unit)
-    · intro state operation
-      cases operation with
-      | left operation => rfl
-      | right impossible => exact impossible.elim
-      | both operation impossible => exact impossible.elim
-    · intro state operation
-      cases operation with
-      | left operation => rfl
-      | right impossible => exact impossible.elim
-      | both operation impossible => exact impossible.elim
-  calc
-    mapBehavior
-        (PFunctor.Lens.parallelSumZero P :
-          PFunctor.Lens (P ∥ (0 : PFunctor.{uA₂, uB})) P) left =
-      mapBehavior
-        (PFunctor.Lens.parallelSumZero P :
-          PFunctor.Lens (P ∥ (0 : PFunctor.{uA₂, uB})) P)
-        (base.behavior left) := by rw [terminal_behavior]
-    _ = mapped.behavior left :=
-        reindexBehavior_behavior
-          (PFunctor.Handler.ofLens
-            (PFunctor.Lens.parallelSumZero P :
-              PFunctor.Lens (P ∥ (0 : PFunctor.{uA₂, uB})) P))
-          base left
-    _ = parallel.behavior
-        (left, PUnit.unit) := hBehavior
-    _ = terminalParallel.behavior (left, empty.behavior PUnit.unit) :=
-      hPresentation
-    _ = parallelBehavior left
-        (zeroBehavior : PFunctor.M
-          ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) := rfl
+        ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) :=
+  behavior_eq_of_responderMap (reindex _ terminal) (parallel terminal terminal) Prod.fst
+    (fun | _, .left _ => rfl | _, .right q => q.elim | _, .both _ q => q.elim)
+    (fun | _, .left _ => rfl | _, .right q => q.elim | _, .both _ q => q.elim)
+    (left, zeroBehavior)
 
 /-- The left zero interface is a unit for state-free parallel behavior after
 reindexing by the structural unitor. -/
@@ -141,68 +62,11 @@ theorem mapBehavior_parallel_zero_left (right : PFunctor.M (P ⊸ y.{uA₁, uB})
     mapBehavior (PFunctor.Lens.zeroParallelSum P :
         PFunctor.Lens ((0 : PFunctor.{uA₂, uB}) ∥ P) P) right =
       parallelBehavior (zeroBehavior : PFunctor.M
-        ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) right := by
-  let base := Responder.terminal (P := P)
-  let empty := (Responder.zero :
-    Responder PUnit.{1} (0 : PFunctor.{uA₂, uB}))
-  let parallel := Responder.parallel empty base
-  let mapped := Responder.reindex
-    (PFunctor.Handler.ofLens
-      (PFunctor.Lens.zeroParallelSum P :
-        PFunctor.Lens ((0 : PFunctor.{uA₂, uB}) ∥ P) P)) base
-  have hBehavior : mapped.behavior right =
-      parallel.behavior (PUnit.unit, right) := by
-    apply behavior_eq_of_responderMap mapped parallel Prod.snd _ _
-      (PUnit.unit, right)
-    · intro state operation
-      rw [Responder.answer_reindex, runFree_ofLens]
-      cases operation with
-      | left impossible => exact impossible.elim
-      | right operation => rfl
-      | both impossible operation => exact impossible.elim
-    · intro state operation
-      rw [Responder.next_reindex, runFree_ofLens]
-      cases operation with
-      | left impossible => exact impossible.elim
-      | right operation => rfl
-      | both impossible operation => exact impossible.elim
-  let terminalParallel := Responder.parallel
-    (Responder.terminal (P := (0 : PFunctor.{uA₂, uB}))) base
-  have hPresentation : parallel.behavior (PUnit.unit, right) =
-      terminalParallel.behavior (empty.behavior PUnit.unit, right) := by
-    apply behavior_eq_of_responderMap parallel terminalParallel
-      (fun state => (PUnit.unit, state.2)) _ _
-      (empty.behavior PUnit.unit, right)
-    · intro state operation
-      cases operation with
-      | left impossible => exact impossible.elim
-      | right operation => rfl
-      | both impossible operation => exact impossible.elim
-    · intro state operation
-      cases operation with
-      | left impossible => exact impossible.elim
-      | right operation => rfl
-      | both impossible operation => exact impossible.elim
-  calc
-    mapBehavior
-        (PFunctor.Lens.zeroParallelSum P :
-          PFunctor.Lens ((0 : PFunctor.{uA₂, uB}) ∥ P) P) right =
-      mapBehavior
-        (PFunctor.Lens.zeroParallelSum P :
-          PFunctor.Lens ((0 : PFunctor.{uA₂, uB}) ∥ P) P)
-        (base.behavior right) := by rw [terminal_behavior]
-    _ = mapped.behavior right :=
-      reindexBehavior_behavior
-        (PFunctor.Handler.ofLens
-          (PFunctor.Lens.zeroParallelSum P :
-            PFunctor.Lens ((0 : PFunctor.{uA₂, uB}) ∥ P) P))
-        base right
-    _ = parallel.behavior (PUnit.unit, right) := hBehavior
-    _ = terminalParallel.behavior (empty.behavior PUnit.unit, right) :=
-      hPresentation
-    _ = parallelBehavior
-        (zeroBehavior : PFunctor.M
-          ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) right := rfl
+        ((0 : PFunctor.{uA₂, uB}) ⊸ y.{uA₂, uB})) right :=
+  behavior_eq_of_responderMap (reindex _ terminal) (parallel terminal terminal) Prod.snd
+    (fun | _, .left q => q.elim | _, .right _ => rfl | _, .both q _ => q.elim)
+    (fun | _, .left q => q.elim | _, .right _ => rfl | _, .both q _ => q.elim)
+    (zeroBehavior, right)
 
 /-- Parallel state-free behavior associates after reindexing by the interface
 associator. -/
@@ -211,92 +75,25 @@ theorem mapBehavior_parallel_assoc {R : PFunctor.{uA₃, uB}} (left : PFunctor.M
     mapBehavior (PFunctor.Lens.parallelSumAssoc P Q R)
         (parallelBehavior left (parallelBehavior middle right)) =
       parallelBehavior (parallelBehavior left middle) right := by
-  let pResponder := Responder.terminal (P := P)
-  let qResponder := Responder.terminal (P := Q)
-  let rResponder := Responder.terminal (P := R)
-  let rightAssociated := Responder.parallel pResponder
-    (Responder.parallel qResponder rResponder)
-  let leftAssociated := Responder.parallel
-    (Responder.parallel pResponder qResponder) rResponder
-  let mapped := Responder.reindex
-    (PFunctor.Handler.ofLens
-      (PFunctor.Lens.parallelSumAssoc P Q R)) rightAssociated
-  let reassocState :
-      ((PFunctor.M (P ⊸ y.{uA₁, uB}) ×
-          PFunctor.M (Q ⊸ y.{uA₂, uB})) ×
-        PFunctor.M (R ⊸ y.{uA₃, uB})) →
-      (PFunctor.M (P ⊸ y.{uA₁, uB}) ×
-        (PFunctor.M (Q ⊸ y.{uA₂, uB}) ×
-          PFunctor.M (R ⊸ y.{uA₃, uB}))) :=
-    fun state => (state.1.1, (state.1.2, state.2))
-  have hBehavior :
-      mapped.behavior (reassocState ((left, middle), right)) =
-        leftAssociated.behavior ((left, middle), right) := by
-    apply behavior_eq_of_responderMap mapped leftAssociated reassocState _ _
-      ((left, middle), right)
-    · intro state operation
-      rw [Responder.answer_reindex, runFree_ofLens]
-      cases operation with
-      | left operation => cases operation <;> rfl
-      | right operation => rfl
-      | both operation rightOperation => cases operation <;> rfl
-    · intro state operation
-      rw [Responder.next_reindex, runFree_ofLens]
-      cases operation with
-      | left operation => cases operation <;> rfl
-      | right operation => rfl
-      | both operation rightOperation => cases operation <;> rfl
-  let rightPresentation := Responder.parallel pResponder
-    (Responder.terminal (P := Q ∥ R))
-  have hRightPresentation :
-      rightPresentation.behavior
-          (left, parallelBehavior middle right) =
-        rightAssociated.behavior (left, (middle, right)) := by
-    apply behavior_eq_of_responderMap rightPresentation rightAssociated
-      (fun state => (state.1, parallelBehavior state.2.1 state.2.2)) _ _
-      (left, (middle, right))
-    · intro state operation
-      dsimp [rightPresentation, rightAssociated, pResponder,
-        qResponder, rResponder]
-      cases operation <;> simp [parallelBehavior]
-    · intro state operation
-      dsimp [rightPresentation, rightAssociated, pResponder,
-        qResponder, rResponder]
-      cases operation <;> simp [parallelBehavior]
-  let leftPresentation := Responder.parallel
-    (Responder.terminal (P := P ∥ Q)) rResponder
-  have hLeftPresentation :
-      leftPresentation.behavior
-          (parallelBehavior left middle, right) =
-        leftAssociated.behavior ((left, middle), right) := by
-    apply behavior_eq_of_responderMap leftPresentation leftAssociated
-      (fun state => (parallelBehavior state.1.1 state.1.2, state.2)) _ _
-      ((left, middle), right)
-    · intro state operation
-      dsimp [leftPresentation, leftAssociated, pResponder,
-        qResponder, rResponder]
-      cases operation <;> simp [parallelBehavior]
-    · intro state operation
-      dsimp [leftPresentation, leftAssociated, pResponder,
-        qResponder, rResponder]
-      cases operation <;> simp [parallelBehavior]
+  let associator := PFunctor.Handler.ofLens (PFunctor.Lens.parallelSumAssoc P Q R)
+  let rightAssociated := parallel (terminal (P := P))
+    (parallel (terminal (P := Q)) (terminal (P := R)))
+  let leftAssociated := parallel (parallel (terminal (P := P)) (terminal (P := Q)))
+    (terminal (P := R))
   calc
-    mapBehavior (PFunctor.Lens.parallelSumAssoc P Q R)
-        (parallelBehavior left (parallelBehavior middle right)) =
-      mapBehavior (PFunctor.Lens.parallelSumAssoc P Q R)
-        (rightAssociated.behavior (left, (middle, right))) :=
-      congrArg (mapBehavior (PFunctor.Lens.parallelSumAssoc P Q R))
-        hRightPresentation
-    _ =
-      mapped.behavior (reassocState ((left, middle), right)) :=
-        reindexBehavior_behavior
-          (PFunctor.Handler.ofLens
-            (PFunctor.Lens.parallelSumAssoc P Q R))
-          rightAssociated (reassocState ((left, middle), right))
-    _ = leftAssociated.behavior ((left, middle), right) := hBehavior
-    _ = leftPresentation.behavior
-        (parallelBehavior left middle, right) := hLeftPresentation.symm
-    _ = parallelBehavior (parallelBehavior left middle) right := rfl
+    _ = reindexBehavior associator (rightAssociated.behavior (left, (middle, right))) := by
+      rw [parallel_behavior, terminal_behavior]
+      rfl
+    _ = (reindex associator rightAssociated).behavior (left, (middle, right)) :=
+      reindexBehavior_behavior _ _ _
+    _ = leftAssociated.behavior ((left, middle), right) :=
+      behavior_eq_of_responderMap (reindex associator rightAssociated) leftAssociated
+        (fun state => (state.1.1, (state.1.2, state.2)))
+        (fun _ operation => by rcases operation with (_ | _ | _) | _ | ⟨_ | _ | _, _⟩ <;> rfl)
+        (parallel_next_assoc terminal terminal terminal) ((left, middle), right)
+    _ = parallelBehavior (parallelBehavior left middle) right := by
+      rw [parallel_behavior, terminal_behavior]
+      rfl
 
 end Responder
 end PFunctor

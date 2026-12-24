@@ -60,59 +60,12 @@ private theorem runObj_unit (P : PFunctor.{u, u})
       (.mk pattern (fun path => (path, PUnit.unit)) :
         (FreeP P).Obj (FreeM.Path pattern × PUnit.{u + 1})) := by
   induction pattern with
-  | pure value =>
-      cases value
-      rfl
+  | pure value => rfl
   | liftBind a rest ih =>
-      rw [runObj_liftBind, FreeP.relabel_node, FreeP.mapObj_node]
-      rw [← FreeP.node_paths a rest (fun path => (path, PUnit.unit))]
-      congr 1
-      funext direction
-      change P.B a at direction
-      change Lens.mapObj (FreeP.map
-          (Lens.Equiv.tensorY (P := P)).toLens)
-          (FreeP.relabel (fun pulled => (pulled.1, PUnit.unit))
-            (FreeP.relabel
-              (fun pulled =>
-                (FreeM.Path.cons a rest direction pulled.1,
-                  M.Vertex.child
-                    (t := (CofreeP.laxUnit.{u, u}).toFunA
-                      (PUnit.unit : y.{u, u}.A))
-                    PUnit.unit pulled.2))
-              (runObj (rest direction)
-                (M.children
-                  ((CofreeP.laxUnit.{u, u}).toFunA
-                    (PUnit.unit : y.{u, u}.A)) PUnit.unit)))) = _
-      rw [FreeP.relabel_relabel, FreeP.mapObj_relabel]
-      change FreeP.relabel
-          (fun pulled =>
-            (FreeM.Path.cons a rest direction pulled.1, PUnit.unit))
-          (Lens.mapObj (FreeP.map
-              (Lens.Equiv.tensorY (P := P)).toLens)
-            (runObj (rest direction)
-              (M.children
-                ((CofreeP.laxUnit.{u, u}).toFunA
-                  (PUnit.unit : y.{u, u}.A)) PUnit.unit))) = _
-      rw [CofreeP.laxUnit_children]
-      have ih' :
-          FreeP.relabel (fun pulled => (pulled.1, PUnit.unit))
-              (Lens.mapObj (FreeP.map
-                (Lens.Equiv.tensorY (P := P)).toLens)
-                (runObj (rest direction)
-                  ((CofreeP.laxUnit.{u, u}).toFunA
-                    (PUnit.unit : y.{u, u}.A)))) =
-            (.mk (rest direction) (fun path => (path, PUnit.unit)) :
-              (FreeP P).Obj
-                (FreeM.Path (rest direction) × PUnit.{u + 1})) := by
-        rw [← FreeP.mapObj_relabel]
-        exact ih direction
-      have hi := congrArg
-        (FreeP.relabel (P := P)
-          (fun pulled : FreeM.Path (rest direction) × PUnit.{u + 1} =>
-            (FreeM.Path.cons a rest direction pulled.1, pulled.2)))
-        ih'
-      simpa only [FreeP.relabel_relabel, FreeP.mapObj_relabel,
-        FreeP.relabel, PFunctor.map, Obj.fst_mk, Obj.snd_mk, Function.comp_def] using hi
+      exact congrArg (FreeP.node a) (funext fun direction => congrArg
+        (FreeP.relabel fun pulled : FreeM.Path (rest direction) × PUnit.{u + 1} =>
+          (FreeM.Path.cons a rest direction pulled.1, pulled.2))
+        (ih direction))
 
 private def unitLhs (P : PFunctor.{u, u}) :
     Lens (FreeP P ⊗ y.{u, u}) (FreeP P) :=
@@ -129,51 +82,16 @@ private theorem unitObj (P : PFunctor.{u, u})
       Lens.mapObj (Lens.Equiv.tensorY (P := FreeP P)).toLens
         (⟨(pattern, (PUnit.unit : y.{u, u}.A)), id⟩ :
           (FreeP P ⊗ y.{u, u}).Obj
-            (FreeM.Path pattern × PUnit.{u + 1})) := by
-  change Lens.mapObj (FreeP.map
-      (Lens.Equiv.tensorY (P := P)).toLens)
-      (FreeP.relabel
-        (fun pulled =>
-          (pulled.1,
-            (CofreeP.laxUnit.{u, u}).toFunB
-              (PUnit.unit : y.{u, u}.A) pulled.2))
-        (runObj pattern
-          ((CofreeP.laxUnit.{u, u}).toFunA
-            (PUnit.unit : y.{u, u}.A)))) =
-    (.mk pattern (fun path => (path, PUnit.unit)) :
-      (FreeP P).Obj (FreeM.Path pattern × PUnit.{u + 1}))
-  have hlabel :
-      (fun pulled : FreeM.Path pattern ×
-          M.Vertex ((CofreeP.laxUnit.{u, u}).toFunA
-            (PUnit.unit : y.{u, u}.A)) =>
-        (pulled.1,
-          (CofreeP.laxUnit.{u, u}).toFunB
-            (PUnit.unit : y.{u, u}.A) pulled.2)) =
-      (fun pulled => (pulled.1, PUnit.unit)) := by
-    funext pulled
-    exact Prod.ext rfl (CofreeP.laxUnit_toFunB pulled.2)
-  rw [hlabel]
-  exact runObj_unit P pattern
+            (FreeM.Path pattern × PUnit.{u + 1})) :=
+  runObj_unit P pattern
 
 /-- Right-unit coherence for the executable pattern action. -/
 theorem runOn_unit (P : PFunctor.{u, u}) :
     (FreeP.map (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
         runOn P y.{u, u}) ∘ₗ
         (Lens.id (FreeP P) ⊗ₗ CofreeP.laxUnit.{u, u}) =
-      (Lens.Equiv.tensorY (P := FreeP P)).toLens := by
-  let lhs := unitLhs P
-  let rhs := (Lens.Equiv.tensorY (P := FreeP P)).toLens
-  have hobj : ∀ input : (FreeP P ⊗ y.{u, u}).A,
-      Lens.mapObj lhs
-          (⟨input, id⟩ : (FreeP P ⊗ y.{u, u}).Obj
-            ((FreeP P ⊗ y.{u, u}).B input)) =
-        Lens.mapObj rhs
-          (⟨input, id⟩ : (FreeP P ⊗ y.{u, u}).Obj
-            ((FreeP P ⊗ y.{u, u}).B input)) := by
-    rintro ⟨pattern, xPosition⟩
-    cases xPosition
-    exact unitObj P pattern
-  exact Lens.ext_mapObj lhs rhs hobj
+      (Lens.Equiv.tensorY (P := FreeP P)).toLens :=
+  Lens.ext_mapObj _ _ fun (pattern, _) => unitObj P pattern
 
 /-- Right-unit coherence for the universal interaction. -/
 theorem xi_unit (P : PFunctor.{u, u}) :
@@ -181,8 +99,7 @@ theorem xi_unit (P : PFunctor.{u, u}) :
         xi P y.{u, u}) ∘ₗ
         (Lens.id (FreeP P) ⊗ₗ CofreeP.laxUnit.{u, u}) =
       (Lens.Equiv.tensorY (P := FreeP P)).toLens := by
-  rw [← runOn_eq_xi P y.{u, u}]
-  exact runOn_unit P
+  simpa only [runOn_eq_xi] using runOn_unit P
 
 /-! ## Associativity -/
 
@@ -212,10 +129,8 @@ private theorem laxTensorVertexObj_child (Q R : PFunctor.{u, u})
             M.Vertex (M.children matterR direction.2)))
     ⟨mappedChild.1, fun next =>
       let pulled := mappedChild.2 next
-      (.child direction.1 pulled.1, .child direction.2 pulled.2)⟩ := by
-  simpa only [laxTensorVertexObj, vertexPairObj, Lens.mapObj, Obj.fst, Obj.snd, Obj.mk,
-    Function.comp_apply, id_eq] using
-    CofreeP.laxTensor_childObj Q R matterQ matterR direction
+      (.child direction.1 pulled.1, .child direction.2 pulled.2)⟩ :=
+  CofreeP.laxTensor_childObj Q R matterQ matterR direction
 
 private theorem runObj_assoc (P Q R : PFunctor.{u, u})
     (pattern : (FreeP P).A) (matterQ : (CofreeP Q).A)
@@ -230,102 +145,34 @@ private theorem runObj_assoc (P Q R : PFunctor.{u, u})
           (runObj (runObj pattern matterQ).1 matterR)) := by
   induction pattern generalizing matterQ matterR with
   | pure value =>
-      cases value
-      change (⟨FreeM.pure PUnit.unit, fun _ =>
-        ((PUnit.unit,
-          ((CofreeP.laxTensor Q R).toFunB (matterQ, matterR)
-            (.root ((CofreeP.laxTensor Q R).toFunA
-              (matterQ, matterR)))).1),
-          ((CofreeP.laxTensor Q R).toFunB (matterQ, matterR)
-            (.root ((CofreeP.laxTensor Q R).toFunA
-              (matterQ, matterR)))).2)⟩ :
-        (FreeP (P ⊗ (Q ⊗ R))).Obj
-          ((FreeM.Path (FreeM.pure PUnit.unit) × M.Vertex matterQ) ×
-            M.Vertex matterR)) = _
-      rw [CofreeP.laxTensor_toFunB_root]
-      rfl
+      refine Obj.ext rfl (heq_of_eq (funext fun _ => ?_))
+      exact congrArg (fun vertices => ((PUnit.unit, vertices.1), vertices.2))
+        (CofreeP.laxTensor_toFunB_root Q R matterQ matterR)
   | liftBind a rest ih =>
-      rw [FreeP.runLabeled_liftBind, FreeP.relabel_node]
-      simp only [runObj_liftBind, FreeP.relabel_relabel]
-      rw [FreeP.runObj_node]
-      simp only [FreeP.mapObj_relabel]
-      let rightChildren := fun direction :
-          (P.B a × Q.B (M.head matterQ)) × R.B (M.head matterR) =>
-        FreeP.relabel
-          (fun pulled =>
-            (FreeM.Path.cons (P := P ⊗ Q) (a, M.head matterQ)
-                (fun d : P.B a × Q.B (M.head matterQ) =>
-                  (FreeP.relabel
-                    (fun pulled =>
-                      (FreeM.Path.cons a rest d.1 pulled.1,
-                        M.Vertex.child d.2 pulled.2))
-                    (runObj (rest d.1)
-                      (M.children matterQ d.2))).1)
-                direction.1 pulled.1,
-              M.Vertex.child direction.2 pulled.2))
-          (runObj
-            (FreeP.relabel
-              (fun pulled =>
-                (FreeM.Path.cons a rest direction.1.1 pulled.1,
-                  M.Vertex.child direction.1.2 pulled.2))
-              (runObj (rest direction.1.1)
-                (M.children matterQ direction.1.2))).1
-            (M.children matterR direction.2))
-      have hmap := FreeP.mapObj_node
-        (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens
-        ((a, M.head matterQ), M.head matterR) rightChildren
-      -- Lean 4.33: `M.head (laxTensorVertexObj ..)` equals
-      -- `(M.head matterQ, M.head matterR)` only propositionally (`laxTensor_head`),
-      -- not definitionally. The proof destructs the head equation before rewriting.
-      have hmap' :
-          Lens.mapObj (FreeP.map
-              (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens)
-              (FreeP.node ((a, M.head matterQ), M.head matterR) rightChildren) =
-            FreeP.node (a, (M.head matterQ, M.head matterR)) (fun direction =>
-              Lens.mapObj (FreeP.map
-                  (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens)
-                (rightChildren ((direction.1, direction.2.1), direction.2.2))) := by
-        rfl
-      conv_rhs =>
-        change FreeP.relabel _
-          (Lens.mapObj (FreeP.map
-              (Lens.Equiv.tensorAssoc
-                (P := P) (Q := Q) (R := R)).toLens)
-            (FreeP.node ((a, M.head matterQ), M.head matterR)
-              rightChildren))
-      rw [hmap']
-      rw [FreeP.relabel_node]
-      have hhead : M.head (laxTensorVertexObj matterQ matterR).1 =
-          (M.head matterQ, M.head matterR) := by
-        exact CofreeP.laxTensor_head Q R matterQ matterR
-      cases hhead
-      congr 1
-      funext direction
-      change P.B a × (Q.B (M.head matterQ) × R.B (M.head matterR)) at direction
-      rcases direction with ⟨patternDirection, matterQDirection, matterRDirection⟩
-      have hchild := laxTensorVertexObj_child Q R matterQ matterR
-        (matterQDirection, matterRDirection)
-      have hrun := congrArg (runLabeled (rest patternDirection)) hchild
-      refine (congrArg (FreeP.relabel (P := P ⊗ (Q ⊗ R)) _) hrun).trans ?_
-      simp only [runLabeled, FreeP.relabel_relabel, Function.comp_def]
-      have ihChild := ih patternDirection
-        (M.children matterQ matterQDirection)
-        (M.children matterR matterRDirection)
-      have wrapped := congrArg
-        (FreeP.relabel (P := P ⊗ (Q ⊗ R))
-          (fun pulled =>
-            ((FreeM.Path.cons a rest patternDirection pulled.1.1,
-                M.Vertex.child matterQDirection pulled.1.2),
-              M.Vertex.child matterRDirection pulled.2)))
-        ihChild
-      simpa only [runLabeled, FreeP.relabel_relabel,
-        FreeP.mapObj_relabel, FreeP.relabel, PFunctor.map,
-        Function.comp_def, laxTensorVertexObj, vertexPairObj,
-        rightChildren, Lens.mapObj, Obj.fst, Obj.snd, Obj.mk, Function.comp_apply, id_eq,
-        Lens.Equiv.tensorAssoc_toFunA, Lens.Equiv.tensorAssoc_toFunB,
-        Equiv.prodAssoc_apply, Equiv.prodAssoc_symm_apply,
-        FreeP.node, FreeM.Path.cons, FreeM.Path.head,
-        FreeM.Path.tail] using wrapped
+      -- `hpair` moves the paired matter to its child, and `hchild` runs the selected children.
+      have hpair (direction : P.B a × Q.B (M.head matterQ) × R.B (M.head matterR)) :=
+        congrArg
+          (fun child => FreeP.relabel (P := P ⊗ (Q ⊗ R))
+            (fun pulled : FreeM.Path (rest direction.1) × M.Vertex matterQ × M.Vertex matterR =>
+              ((FreeM.Path.cons a rest direction.1 pulled.1, pulled.2.1), pulled.2.2))
+            (runLabeled (rest direction.1) child))
+          (laxTensorVertexObj_child Q R matterQ matterR direction.2)
+      have hchild (direction : P.B a × Q.B (M.head matterQ) × R.B (M.head matterR)) :=
+        congrArg
+          (FreeP.relabel (P := P ⊗ (Q ⊗ R)) fun pulled :
+              (FreeM.Path (rest direction.1) × M.Vertex (M.children matterQ direction.2.1)) ×
+                M.Vertex (M.children matterR direction.2.2) =>
+            ((FreeM.Path.cons a rest direction.1 pulled.1.1,
+                M.Vertex.child direction.2.1 pulled.1.2),
+              M.Vertex.child direction.2.2 pulled.2))
+          (ih direction.1 (M.children matterQ direction.2.1) (M.children matterR direction.2.2))
+      -- The two rewriting steps hold by `rfl`. They align the terms, so that unification is fast.
+      rw [runLabeled_liftBind, FreeP.relabel_node, runObj_liftBind, FreeP.runObj_node,
+        FreeP.relabel_node, FreeP.mapObj_node]
+      refine congrArg (FreeP.node (P := P ⊗ (Q ⊗ R)) (a, (M.head matterQ, M.head matterR)))
+        (funext fun direction => ((hpair direction).trans (hchild direction)).trans ?_)
+      simp only [FreeP.mapObj_relabel, FreeP.relabel_relabel]
+      rfl
 
 /-- Associativity coherence for the executable pattern action. -/
 theorem runOn_assoc (P Q R : PFunctor.{u, u}) :
@@ -338,38 +185,9 @@ theorem runOn_assoc (P Q R : PFunctor.{u, u}) :
           (Lens.Equiv.tensorAssoc
             (P := P) (Q := Q) (R := R)).toLens ∘ₗ
         runOn (P ⊗ Q) R) ∘ₗ
-        (runOn P Q ⊗ₗ Lens.id (CofreeP R)) := by
-  let lhs :=
-    (runOn P (Q ⊗ R) ∘ₗ
-        (Lens.id (FreeP P) ⊗ₗ CofreeP.laxTensor Q R)) ∘ₗ
-      (Lens.Equiv.tensorAssoc
-        (P := FreeP P) (Q := CofreeP Q)
-        (R := CofreeP R)).toLens
-  let rhs :=
-    (FreeP.map
-        (Lens.Equiv.tensorAssoc
-          (P := P) (Q := Q) (R := R)).toLens ∘ₗ
-      runOn (P ⊗ Q) R) ∘ₗ
-      (runOn P Q ⊗ₗ Lens.id (CofreeP R))
-  have hobj : ∀ input : ((FreeP P ⊗ CofreeP Q) ⊗ CofreeP R).A,
-      Lens.mapObj lhs
-          (⟨input, id⟩ : ((FreeP P ⊗ CofreeP Q) ⊗ CofreeP R).Obj
-            (((FreeP P ⊗ CofreeP Q) ⊗ CofreeP R).B input)) =
-        Lens.mapObj rhs
-          (⟨input, id⟩ : ((FreeP P ⊗ CofreeP Q) ⊗ CofreeP R).Obj
-            (((FreeP P ⊗ CofreeP Q) ⊗ CofreeP R).B input)) := by
-    rintro ⟨⟨pattern, matterQ⟩, matterR⟩
-    change FreeP.relabel
-        (fun pulled => ((pulled.1, pulled.2.1), pulled.2.2))
-        (runLabeled pattern (laxTensorVertexObj matterQ matterR)) =
-      Lens.mapObj (FreeP.map
-          (Lens.Equiv.tensorAssoc
-            (P := P) (Q := Q) (R := R)).toLens)
-        (FreeP.relabel
-          (fun pulled => ((runObj pattern matterQ).2 pulled.1, pulled.2))
-          (runObj (runObj pattern matterQ).1 matterR))
-    exact runObj_assoc P Q R pattern matterQ matterR
-  exact Lens.ext_mapObj lhs rhs hobj
+        (runOn P Q ⊗ₗ Lens.id (CofreeP R)) :=
+  Lens.ext_mapObj _ _ fun ((pattern, matterQ), matterR) =>
+    runObj_assoc P Q R pattern matterQ matterR
 
 /-- Associativity coherence for the universal interaction. -/
 theorem xi_assoc (P Q R : PFunctor.{u, u}) :
@@ -383,9 +201,7 @@ theorem xi_assoc (P Q R : PFunctor.{u, u}) :
             (P := P) (Q := Q) (R := R)).toLens ∘ₗ
         xi (P ⊗ Q) R) ∘ₗ
         (xi P Q ⊗ₗ Lens.id (CofreeP R)) := by
-  rw [← runOn_eq_xi P (Q ⊗ R), ← runOn_eq_xi (P ⊗ Q) R,
-    ← runOn_eq_xi P Q]
-  exact runOn_assoc P Q R
+  simpa only [runOn_eq_xi] using runOn_assoc P Q R
 
 end FreeP
 end PFunctor

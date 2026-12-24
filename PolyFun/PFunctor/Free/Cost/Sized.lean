@@ -333,11 +333,7 @@ theorem pullMapLens_restrict_answered (M : MeasuredProgram Input Result ω) (v :
     fun _ => ⟨fun ⟨_, h₁⟩ ⟨_, h₂⟩ => Subtype.ext (h₁.trans h₂.symm)⟩
   rw [Subsingleton.elim q (Path.ofHandler (P := PFunctor.restrict ⟨M.Op, M.spec v⟩ (M.Answered v))
     (fun a => ⟨M.answer v a, rfl⟩) _)]
-  generalize M.program v = x
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih =>
-    exact congrArg (fun p => (⟨M.answer v a, p⟩ : Path (FreeM.liftBind a r))) (ih _)
+  exact Path.pullMapLens_ofHandler _ _ _
 
 /-- Over the answers of `answer`, the cost contract bounds the charge of the path of the run. -/
 theorem costWithinUnder_answered_iff [Add ω] [Zero ω] [LE ω] {envelope : ℕ → ω} :
@@ -440,11 +436,7 @@ theorem CostWithinUnder.comp [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddR
     (outer.comp inner).CostWithinUnder (CompAllows outer inner innerAllows outerAllows) size
       fun n => innerEnvelope n + outerEnvelope (growth n) := by
   intro i
-  change ∀ q : Path (((outer.comp inner).program (inner.view i)).restrict
-      (CompAllows outer inner innerAllows outerAllows (inner.view i))),
-    Path.charge _ (((outer.comp inner).program (inner.view i)).restrict
-      (CompAllows outer inner innerAllows outerAllows (inner.view i))) q ≤ _
-  rw [restrict_program_comp]
+  rw [show (outer.comp inner).view i = inner.view i from rfl, restrict_program_comp]
   exact Path.charge_bind_mapLens_le_of_output _ _ _ _ (fun _ => rfl) (fun _ _ => rfl) (hi i)
     fun p q => (ho _ q).trans (hoe (hg i p))
 
@@ -460,11 +452,7 @@ theorem OutputWithinUnder.comp {outer : MeasuredProgram Mid Result ω}
     (outer.comp inner).OutputWithinUnder (CompAllows outer inner innerAllows outerAllows) size
       resultSize (outerGrowth ∘ innerGrowth) := by
   intro i
-  change ∀ q : Path (((outer.comp inner).program (inner.view i)).restrict
-      (CompAllows outer inner innerAllows outerAllows (inner.view i))),
-    resultSize (output (((outer.comp inner).program (inner.view i)).restrict
-      (CompAllows outer inner innerAllows outerAllows (inner.view i))) q) ≤ _
-  rw [restrict_program_comp]
+  rw [show (outer.comp inner).view i = inner.view i from rfl, restrict_program_comp]
   intro q
   obtain ⟨p, r, hq⟩ := Path.exists_output_bind_mapLens _ _ _ _ q
   exact (congrArg resultSize hq).trans_le ((ho _ r).trans (hoe (hi i p)))
@@ -481,11 +469,9 @@ theorem CostWithin.mapCost {ω' : Type w'} [AddMonoid ω] [AddMonoid ω'] [Preor
 theorem costWithin_pi_iff {K : Type uK} {ν : Type w} [AddMonoid ν] [Preorder ν]
     {M : MeasuredProgram Input Result (K → ν)} {envelope : ℕ → K → ν} :
     M.CostWithin size envelope ↔
-      ∀ k, (M.mapCost fun c => c k).CostWithin size fun n => envelope n k := by
-  constructor
-  · exact fun h k i p =>
-      (Path.charge_apply M.cost (M.program (M.view i)) p k).symm.trans_le (h i p k)
-  · exact fun h i p k => (Path.charge_apply M.cost (M.program (M.view i)) p k).trans_le (h k i p)
+      ∀ k, (M.mapCost fun c => c k).CostWithin size fun n => envelope n k :=
+  ⟨fun h k i p => (Path.charge_apply M.cost (M.program (M.view i)) p k).symm.trans_le (h i p k),
+    fun h i p k => (Path.charge_apply M.cost (M.program (M.view i)) p k).trans_le (h k i p)⟩
 
 /-- Over a finite set of kinds, the per-kind envelopes add up to an envelope of the program priced
 by the sum of its per-kind prices. -/
@@ -493,11 +479,8 @@ theorem costWithin_finsetSum {K : Type uK} {ν : Type w} [AddCommMonoid ν] [Par
     [IsOrderedAddMonoid ν] {M : MeasuredProgram Input Result (K → ν)} (s : Finset K)
     {envelope : K → ℕ → ν} (h : ∀ k ∈ s, (M.mapCost fun c => c k).CostWithin size (envelope k)) :
     (M.mapCost fun c => ∑ k ∈ s, c k).CostWithin size fun n => ∑ k ∈ s, envelope k n :=
-  fun i (p : Path (M.program (M.view i))) => by
-    change Path.charge (fun o => ∑ k ∈ s, M.cost o k) (M.program (M.view i)) p ≤
-      ∑ k ∈ s, envelope k (size i)
-    rw [Path.charge_finsetSum]
-    exact Finset.sum_le_sum fun k hk => h k hk i p
+  fun i p => (Path.charge_finsetSum s (fun k => (M.mapCost fun c => c k).cost) _ p).trans_le
+    (Finset.sum_le_sum fun k hk => h k hk i p)
 
 /-! ## Polynomial contracts -/
 
@@ -548,8 +531,7 @@ theorem PolyOutput.comp {outer : MeasuredProgram Mid Result ω}
     (outer.comp inner).PolyOutput size resultSize := by
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
-  exact ⟨p.comp q, (hp.comp (Polynomial.monotone_eval _) hq).mono fun n => by
-    simp [Polynomial.eval_comp]⟩
+  exact ⟨p.comp q, (hp.comp (Polynomial.monotone_eval _) hq).mono fun _ => Polynomial.eval_comp.ge⟩
 
 /-- Polynomial contracts compose when the inner output size grows polynomially. -/
 theorem PolyCost.comp {outer : MeasuredProgram Mid Result ℕ} {inner : MeasuredProgram Input Mid ℕ}
@@ -558,8 +540,7 @@ theorem PolyCost.comp {outer : MeasuredProgram Mid Result ℕ} {inner : Measured
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
   obtain ⟨r, hr⟩ := hg
-  exact ⟨q + p.comp r, (hp.comp (Polynomial.monotone_eval _) hq hr).mono fun n => by
-    simp [Polynomial.eval_comp]⟩
+  exact ⟨q + p.comp r, (hp.comp (Polynomial.monotone_eval _) hq hr).mono fun _ => by simp⟩
 
 /-! ## Polynomial contracts over allowed answers -/
 
@@ -654,8 +635,7 @@ theorem PolyOutputUnder.comp {outer : MeasuredProgram Mid Result ω}
       resultSize := by
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
-  exact ⟨p.comp q, (hp.comp (Polynomial.monotone_eval _) hq).mono fun n => by
-    simp [Polynomial.eval_comp]⟩
+  exact ⟨p.comp q, (hp.comp (Polynomial.monotone_eval _) hq).mono fun _ => Polynomial.eval_comp.ge⟩
 
 /-- Polynomial contracts over allowed answers compose along `CompAllows` when the inner output
 size over allowed answers grows polynomially. -/
@@ -670,8 +650,7 @@ theorem PolyCostUnder.comp {outer : MeasuredProgram Mid Result ℕ}
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
   obtain ⟨r, hr⟩ := hg
-  exact ⟨q + p.comp r, (hp.comp (Polynomial.monotone_eval _) hq hr).mono fun n => by
-    simp [Polynomial.eval_comp]⟩
+  exact ⟨q + p.comp r, (hp.comp (Polynomial.monotone_eval _) hq hr).mono fun _ => by simp⟩
 
 /-! ## Families -/
 
@@ -727,8 +706,8 @@ theorem FamilyPolyCost.comp {outer : ∀ π, MeasuredProgram (Mid π) (Result π
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
   obtain ⟨r, hr⟩ := hg
-  exact ⟨q + p.comp r, fun π => ((hp π).comp (Polynomial.monotone_eval _) (hq π)
-    (hr π)).mono fun n => by simp [Polynomial.eval_comp]⟩
+  exact ⟨q + p.comp r, fun π =>
+    ((hp π).comp (Polynomial.monotone_eval _) (hq π) (hr π)).mono fun _ => by simp⟩
 
 /-- Families with polynomial output sizes compose memberwise. -/
 theorem FamilyPolyOutput.comp {outer : ∀ π, MeasuredProgram (Mid π) (Result π) ω}
@@ -738,8 +717,8 @@ theorem FamilyPolyOutput.comp {outer : ∀ π, MeasuredProgram (Mid π) (Result 
     FamilyPolyOutput (fun π => (outer π).comp (inner π)) size resultSize := by
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
-  exact ⟨p.comp q, fun π => ((hp π).comp (Polynomial.monotone_eval _) (hq π)).mono
-    fun n => by simp [Polynomial.eval_comp]⟩
+  exact ⟨p.comp q, fun π =>
+    ((hp π).comp (Polynomial.monotone_eval _) (hq π)).mono fun _ => Polynomial.eval_comp.ge⟩
 
 /-- One natural-number polynomial `q` bounds the charges of the declared operations of every member
 `M π` of a parameter-indexed family, restricted to the answers `allows π` admits. On each input `i`
@@ -779,8 +758,8 @@ theorem FamilyPolyCostUnder.comp {outer : ∀ π, MeasuredProgram (Mid π) (Resu
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
   obtain ⟨r, hr⟩ := hg
-  exact ⟨q + p.comp r, fun π => ((hp π).comp (Polynomial.monotone_eval _) (hq π)
-    (hr π)).mono fun n => by simp [Polynomial.eval_comp]⟩
+  exact ⟨q + p.comp r, fun π =>
+    ((hp π).comp (Polynomial.monotone_eval _) (hq π) (hr π)).mono fun _ => by simp⟩
 
 /-- Families with polynomial output sizes over allowed answers compose memberwise along
 `CompAllows`. -/
@@ -796,8 +775,8 @@ theorem FamilyPolyOutputUnder.comp {outer : ∀ π, MeasuredProgram (Mid π) (Re
       resultSize := by
   obtain ⟨p, hp⟩ := ho
   obtain ⟨q, hq⟩ := hi
-  exact ⟨p.comp q, fun π => ((hp π).comp (Polynomial.monotone_eval _) (hq π)).mono
-    fun n => by simp [Polynomial.eval_comp]⟩
+  exact ⟨p.comp q, fun π =>
+    ((hp π).comp (Polynomial.monotone_eval _) (hq π)).mono fun _ => Polynomial.eval_comp.ge⟩
 
 end Family
 

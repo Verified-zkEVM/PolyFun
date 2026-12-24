@@ -133,12 +133,7 @@ theorem decode_node (a : P.A)
 @[simp]
 theorem decode_encode : (s : FreeM P α) → decode (encode s) = s
   | .pure _ => rfl
-  | .liftBind a rest => by
-      change FreeM.liftBind a (fun b => decode (encode (rest b))) =
-        FreeM.liftBind a rest
-      apply congrArg (FreeM.liftBind a)
-      funext b
-      exact decode_encode (rest b)
+  | .liftBind a rest => congrArg (FreeM.liftBind a) (funext fun b => decode_encode (rest b))
 
 /-- Collapse a free polynomial over the identity polynomial `y` by selecting
 the sole direction at every node of its underlying unary tree. -/
@@ -149,128 +144,60 @@ def collapseUnit : Lens (FreeP y.{uA, uB}) y.{uA, uB} where
 
 /-- The payload selected by `collapseUnit` is the leaf read by
 `FreeM.collapseUnit` after decoding. -/
-theorem collapseUnit_mapObj {E : Type v}
-    (x : (FreeP y.{uA, uB}).Obj E) :
-    (Lens.mapObj collapseUnit x).snd PUnit.unit =
-      FreeM.collapseUnit (FreeP.decode x) := by
+theorem collapseUnit_mapObj {E : Type v} (x : (FreeP y.{uA, uB}).Obj E) :
+    (Lens.mapObj collapseUnit x).snd PUnit.unit = FreeM.collapseUnit (FreeP.decode x) := by
   cases x using PFunctor.Obj.rec with | mk tree label =>
   induction tree with
-  | pure value =>
-      cases value
-      rfl
-  | liftBind operation next ih =>
-      cases operation
-      change label ⟨PUnit.unit,
-          FreeM.Path.ofHandler (fun _ => PUnit.unit)
-            (next PUnit.unit)⟩ =
-        FreeM.collapseUnit
-          (FreeP.decodeAt (next PUnit.unit)
-            (fun path => label ⟨PUnit.unit, path⟩))
-      exact ih PUnit.unit (fun path => label ⟨PUnit.unit, path⟩)
+  | pure value => rfl
+  | liftBind operation next ih => exact ih PUnit.unit (fun path => label ⟨PUnit.unit, path⟩)
 
 /-- Constructing a node from the childwise restrictions of a path labelling
 recovers the original labelled node. -/
-theorem node_paths (a : P.A)
-    (rest : P.B a → FreeM P PUnit.{uB + 1})
+theorem node_paths (a : P.A) (rest : P.B a → FreeM P PUnit.{uB + 1})
     (label : FreeM.Path (FreeM.liftBind a rest) → α) :
     node a (fun b =>
       (PFunctor.Obj.mk (rest b) (fun path => label (FreeM.Path.cons a rest b path)))) =
-      .mk (.liftBind a rest) label := by
-  refine PFunctor.Obj.ext (by rfl) ?_
-  apply heq_of_eq
-  funext path
-  rcases path with ⟨b, path⟩
+      .mk (.liftBind a rest) label :=
   rfl
 
-theorem encode_decodeAt (s : FreeM P PUnit.{uB + 1})
-    (label : FreeM.Path s → α) :
-    encode (decodeAt s label) = .mk s label := by
+theorem encode_decodeAt (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α) :
+    encode (decodeAt s label) = .mk s label :=
   match s with
-  | .pure u =>
-      cases u
-      refine PFunctor.Obj.ext (by rfl) ?_
-      apply heq_of_eq
-      funext path
-      cases path
-      rfl
-  | .liftBind a rest =>
-      change
-        node a (fun b => encode (decodeAt (rest b)
-          (fun path => label (FreeM.Path.cons a rest b path)))) =
-        .mk (.liftBind a rest) label
-      have hchildren :
-          (fun b => encode (decodeAt (rest b)
-            (fun path => label (FreeM.Path.cons a rest b path)))) =
-          (fun b => (PFunctor.Obj.mk (rest b)
-            (fun path => label (FreeM.Path.cons a rest b path)))) := by
-        funext b
-        exact encode_decodeAt (rest b)
-          (fun path => label (FreeM.Path.cons a rest b path))
-      rw [hchildren]
-      exact node_paths a rest label
+  | .pure _ => rfl
+  | .liftBind a rest => congrArg (node a) (funext fun b => encode_decodeAt (rest b) _)
 
 @[simp]
-theorem encode_decode (x : (FreeP P).Obj α) : encode (decode x) = x := by
-  cases x using PFunctor.Obj.rec with | mk s label =>
-  exact encode_decodeAt s label
+theorem encode_decode (x : (FreeP P).Obj α) : encode (decode x) = x :=
+  encode_decodeAt x.fst x.snd
 
 /-- Binding a decoded tree depends on a leaf label only through the
 continuation selected by that label. -/
-theorem decodeAt_bind {α β : Type uB}
-    (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α)
+theorem decodeAt_bind {α β : Type uB} (s : FreeM P PUnit.{uB + 1}) (label : FreeM.Path s → α)
     (next : α → FreeM P β) :
     FreeM.bind (decodeAt s label) next =
-      FreeM.bind (decodeAt s id) (fun path => next (label path)) := by
+      FreeM.bind (decodeAt s id) (fun path => next (label path)) :=
   match s with
-  | .pure u =>
-      cases u
-      rfl
-  | .liftBind a rest =>
-      simp only [decodeAt, FreeM.bind]
-      apply congrArg (FreeM.liftBind a)
-      funext d
-      calc
-        FreeM.bind
-            (decodeAt (rest d)
-              (fun path => label (FreeM.Path.cons a rest d path))) next =
-            FreeM.bind (decodeAt (rest d) id) (fun path =>
-              next (label (FreeM.Path.cons a rest d path))) :=
-          decodeAt_bind (rest d)
-            (fun path => label (FreeM.Path.cons a rest d path)) next
-        _ = FreeM.bind
-            (decodeAt (rest d)
-              (fun path => FreeM.Path.cons a rest d path))
-            (fun path => next (label path)) :=
-          (decodeAt_bind (rest d)
-            (fun path => FreeM.Path.cons a rest d path)
-            (fun path => next (label path))).symm
+  | .pure _ => rfl
+  | .liftBind a rest => congrArg (FreeM.liftBind a) (funext fun d =>
+      (decodeAt_bind (rest d) (fun path => label (FreeM.Path.cons a rest d path)) next).trans
+        (decodeAt_bind (rest d) (FreeM.Path.cons a rest d) (fun path => next (label path))).symm)
 
 /-- Decoding a grafted tree with its path split as payload is ordinary
 free-monad bind of the separately decoded outer and inner trees. -/
-theorem decodeAt_append_split {α : Type uB}
-    (s : FreeM P PUnit.{uB + 1})
+theorem decodeAt_append_split {α : Type uB} (s : FreeM P PUnit.{uB + 1})
     (next : FreeM.Path s → FreeM P PUnit.{uB + 1})
     (label : ((path : FreeM.Path s) × FreeM.Path (next path)) → α) :
     decodeAt (FreeM.append s next)
         (fun path => label (FreeM.Path.split s next path)) =
       FreeM.bind (decodeAt s id) (fun path =>
-        decodeAt (next path) (fun inner => label ⟨path, inner⟩)) := by
+        decodeAt (next path) (fun inner => label ⟨path, inner⟩)) :=
   match s with
-  | .pure u =>
-      cases u
-      rfl
-  | .liftBind a rest =>
-      simp only [decodeAt, FreeM.bind]
-      apply congrArg (FreeM.liftBind a)
-      funext d
-      exact (decodeAt_append_split (rest d)
-          (fun path => next (FreeM.Path.cons a rest d path))
-          (fun pair => label
-            ⟨FreeM.Path.cons a rest d pair.1, pair.2⟩)).trans
-        (decodeAt_bind (rest d)
-          (fun path => FreeM.Path.cons a rest d path)
-          (fun path => decodeAt (next path)
-            (fun inner => label ⟨path, inner⟩))).symm
+  | .pure _ => rfl
+  | .liftBind a rest => congrArg (FreeM.liftBind a) (funext fun d =>
+      (decodeAt_append_split (rest d) (fun path => next (FreeM.Path.cons a rest d path))
+        (fun pair => label ⟨FreeM.Path.cons a rest d pair.1, pair.2⟩)).trans
+        (decodeAt_bind (rest d) (FreeM.Path.cons a rest d)
+          (fun path => decodeAt (next path) (fun inner => label ⟨path, inner⟩))).symm)
 
 /-- Labelling the leaves of an unlabelled `P`-tree is equivalent to an
 ordinary free-monad computation. -/
@@ -294,21 +221,13 @@ theorem relabel_eq_map {β : Type w} (f : α → β) (x : (FreeP P).Obj α) :
 
 /-- Decoding after relabelling is ordinary free-monad mapping. -/
 @[simp]
-theorem decode_relabel {β : Type w} (f : α → β)
-    (x : (FreeP P).Obj α) :
+theorem decode_relabel {β : Type w} (f : α → β) (x : (FreeP P).Obj α) :
     decode (relabel f x) = FreeM.map f (decode x) := by
   cases x using PFunctor.Obj.rec with | mk shape labels =>
   induction shape with
-  | pure value =>
-      cases value
-      rfl
+  | pure value => rfl
   | liftBind a rest ih =>
-      simp only [decode, decodeAt, relabel, PFunctor.map_eq, PFunctor.Obj.fst_mk,
-        PFunctor.Obj.snd_mk, FreeM.map]
-      apply congrArg (FreeM.liftBind a)
-      funext direction
-      exact ih direction
-        (fun path => labels (FreeM.Path.cons a rest direction path))
+      exact congrArg (FreeM.liftBind a) (funext fun direction => ih direction _)
 
 @[simp]
 theorem relabel_node {β : Type w} (f : α → β) (a : P.A)
@@ -394,15 +313,10 @@ theorem decode_map (l : Lens P Q) (x : (FreeP P).Obj α) :
     decode (Lens.mapObj (map l) x) = (decode x).mapLens l := by
   cases x using PFunctor.Obj.rec with | mk s label =>
   induction s with
-  | pure u =>
-      cases u
-      rfl
+  | pure u => rfl
   | liftBind a rest ih =>
-      simp only [Lens.mapObj, map, mapShape, decode, PFunctor.Obj.fst_mk,
-        PFunctor.Obj.snd_mk, decodeAt, FreeM.mapLens]
-      apply congrArg (FreeM.liftBind (l.toFunA a))
-      funext d
-      exact ih (l.toFunB a d) (fun path ↦ label ⟨l.toFunB a d, path⟩)
+      exact congrArg (FreeM.liftBind (l.toFunA a)) (funext fun d =>
+        ih (l.toFunB a d) (fun path ↦ label ⟨l.toFunB a d, path⟩))
 
 /-- Pointwise container form of the identity law for `FreeP.map`. Packaging
 the mapped shape together with its pulled-back path avoids exposing a cast in
@@ -410,86 +324,22 @@ the public functor law. -/
 theorem map_obj_id (s : (FreeP P).A) :
     (.mk (mapShape (Lens.id P) s) ((map (Lens.id P)).toFunB s) :
       (FreeP P).Obj (FreeM.Path s)) =
-    .mk s id := by
-  match s with
-  | .pure u =>
-      cases u
-      refine PFunctor.Obj.ext (by rfl) ?_
-      apply heq_of_eq
-      funext path
-      cases path
-      rfl
-  | .liftBind a rest =>
-      change
-        node a (fun b => relabel (FreeM.Path.cons a rest b)
-          (.mk (mapShape (Lens.id P) (rest b))
-            ((map (Lens.id P)).toFunB (rest b)) :
-              (FreeP P).Obj (FreeM.Path (rest b)))) =
-        .mk (.liftBind a rest) id
-      have hchildren :
-          (fun b => relabel (FreeM.Path.cons a rest b)
-            (.mk (mapShape (Lens.id P) (rest b))
-              ((map (Lens.id P)).toFunB (rest b)) :
-                (FreeP P).Obj (FreeM.Path (rest b)))) =
-          (fun b => (.mk (rest b) (FreeM.Path.cons a rest b) :
-            (FreeP P).Obj (FreeM.Path (FreeM.liftBind a rest)))) := by
-        funext b
-        exact congrArg (relabel (FreeM.Path.cons a rest b))
-          (map_obj_id (rest b))
-      rw [hchildren]
-      exact node_paths a rest id
+    .mk s id :=
+  objEquiv.injective ((decode_map (Lens.id P) (.mk s id)).trans (FreeM.mapLens_id _))
 
 @[simp]
 theorem map_id : map (Lens.id P) = Lens.id (FreeP P) :=
   Lens.ext_mapObj _ _ map_obj_id
 
 /-- Pointwise container form of composition preservation for `FreeP.map`. -/
-theorem map_obj_comp (l₂ : Lens Q R) (l₁ : Lens P Q)
-    (s : (FreeP P).A) :
-    (.mk ((map l₂ ∘ₗ map l₁).toFunA s)
-        ((map l₂ ∘ₗ map l₁).toFunB s) :
+theorem map_obj_comp (l₂ : Lens Q R) (l₁ : Lens P Q) (s : (FreeP P).A) :
+    (.mk ((map l₂ ∘ₗ map l₁).toFunA s) ((map l₂ ∘ₗ map l₁).toFunB s) :
       (FreeP R).Obj (FreeM.Path s)) =
-    .mk ((map (l₂ ∘ₗ l₁)).toFunA s)
-      ((map (l₂ ∘ₗ l₁)).toFunB s) := by
-  match s with
-  | .pure u =>
-      cases u
-      refine PFunctor.Obj.ext (by rfl) ?_
-      apply heq_of_eq
-      funext path
-      cases path
-      rfl
-  | .liftBind a rest =>
-      change
-        node (l₂.toFunA (l₁.toFunA a)) (fun d =>
-          relabel
-            (FreeM.Path.cons a rest
-              (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d)))
-            (.mk ((map l₂ ∘ₗ map l₁).toFunA
-                (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d))))
-              ((map l₂ ∘ₗ map l₁).toFunB
-                (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d)))) :
-              (FreeP R).Obj
-                (FreeM.Path
-                  (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d)))))) =
-        node (l₂.toFunA (l₁.toFunA a)) (fun d =>
-          relabel
-            (FreeM.Path.cons a rest
-              (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d)))
-            (.mk ((map (l₂ ∘ₗ l₁)).toFunA
-                (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d))))
-              ((map (l₂ ∘ₗ l₁)).toFunB
-                (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d)))) :
-              (FreeP R).Obj
-                (FreeM.Path
-                  (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d))))))
-      congr 1
-      funext d
-      exact congrArg
-        (relabel (FreeM.Path.cons a rest
-          (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d))))
-        (map_obj_comp l₂ l₁
-          (rest (l₁.toFunB a (l₂.toFunB (l₁.toFunA a) d))))
+    .mk ((map (l₂ ∘ₗ l₁)).toFunA s) ((map (l₂ ∘ₗ l₁)).toFunB s) := by
+  refine objEquiv.injective ?_
+  change decode (Lens.mapObj (map l₂) (Lens.mapObj (map l₁) (.mk s id))) =
+    decode (Lens.mapObj (map (l₂ ∘ₗ l₁)) (.mk s id))
+  rw [decode_map, decode_map, decode_map, FreeM.mapLens_mapLens]
 
 /-- Mapping preserves lens composition. This is intentionally not a simp
 lemma: `Lens.mapObj_comp` already selects the canonical normal form for
@@ -537,21 +387,14 @@ def nest (x : (FreeP P ◃ FreeP P).Obj α) : (FreeP P).Obj (FreeM P α) :=
 /-- Multiplication of labelled free polynomials corresponds under `objEquiv`
 to joining the nested decoded free-monad computation. -/
 theorem decode_mul (x : (FreeP P ◃ FreeP P).Obj α) :
-    decode (Lens.mapObj (mul (P := P)) x) =
-      FreeM.bind (decode (nest x)) id := by
+    decode (Lens.mapObj (mul (P := P)) x) = FreeM.bind (decode (nest x)) id := by
   cases x using PFunctor.Obj.rec with | mk position label =>
   rcases position with ⟨s, middle⟩
   induction s with
-  | pure u =>
-      cases u
-      rfl
+  | pure u => rfl
   | liftBind a rest ih =>
-      simp only [Lens.mapObj, mul, nest, decode, PFunctor.Obj.fst_mk,
-        PFunctor.Obj.snd_mk, decodeAt, FreeM.bind]
-      apply congrArg (FreeM.liftBind a)
-      funext b
-      exact ih b (fun path ↦ middle ⟨b, path⟩)
-        (fun pair ↦ label ⟨⟨b, pair.1⟩, pair.2⟩)
+      exact congrArg (FreeM.liftBind a) (funext fun b =>
+        ih b (fun path ↦ middle ⟨b, path⟩) (fun pair ↦ label ⟨⟨b, pair.1⟩, pair.2⟩))
 
 protected theorem one_mul :
     Lens.comp
@@ -568,43 +411,11 @@ theorem mul_one_obj (s : (FreeP P).A) :
           (Lens.compMap (Lens.id (FreeP P)) (one (P := P))))
         Lens.Equiv.compY.invLens
     (.mk (composite.toFunA s) (composite.toFunB s) :
-      (FreeP P).Obj (FreeM.Path s)) = .mk s id := by
-  dsimp only
+      (FreeP P).Obj (FreeM.Path s)) = .mk s id :=
   match s with
-  | .pure u =>
-      cases u
-      refine PFunctor.Obj.ext (by rfl) ?_
-      apply heq_of_eq
-      funext path
-      cases path
-      rfl
-  | .liftBind a rest =>
-      change
-        node a (fun b => relabel (FreeM.Path.cons a rest b)
-          (let composite :=
-            Lens.comp
-              (Lens.comp (mul (P := P))
-                (Lens.compMap (Lens.id (FreeP P)) (one (P := P))))
-              Lens.Equiv.compY.invLens
-           (.mk (composite.toFunA (rest b)) (composite.toFunB (rest b)) :
-             (FreeP P).Obj (FreeM.Path (rest b))))) =
-        .mk (.liftBind a rest) id
-      have hchildren :
-          (fun b => relabel (FreeM.Path.cons a rest b)
-            (let composite :=
-              Lens.comp
-                (Lens.comp (mul (P := P))
-                  (Lens.compMap (Lens.id (FreeP P)) (one (P := P))))
-                Lens.Equiv.compY.invLens
-             (.mk (composite.toFunA (rest b)) (composite.toFunB (rest b)) :
-               (FreeP P).Obj (FreeM.Path (rest b))))) =
-          (fun b => (.mk (rest b) (FreeM.Path.cons a rest b) :
-            (FreeP P).Obj (FreeM.Path (FreeM.liftBind a rest)))) := by
-        funext b
-        exact congrArg (relabel (FreeM.Path.cons a rest b))
-          (mul_one_obj (rest b))
-      rw [hchildren]
-      exact node_paths a rest id
+  | .pure _ => rfl
+  | .liftBind a rest => congrArg (node a) (funext fun b =>
+      congrArg (relabel (FreeM.Path.cons a rest b)) (mul_one_obj (rest b)))
 
 protected theorem mul_one :
     Lens.comp
@@ -638,42 +449,18 @@ theorem mul_assoc_obj
         ((mulAssocLeft (P := P)).toFunB x) :
       (FreeP P).Obj (((FreeP P ◃ FreeP P) ◃ FreeP P).B x)) =
     .mk ((mulAssocRight (P := P)).toFunA x)
-      ((mulAssocRight (P := P)).toFunB x) := by
-  dsimp only
+      ((mulAssocRight (P := P)).toFunB x) :=
   match s with
-  | .pure u =>
-      cases u
-      rfl
+  | .pure _ => rfl
   | .liftBind a rest =>
       let child (b : P.B a) : ((FreeP P ◃ FreeP P) ◃ FreeP P).A :=
         ⟨⟨rest b, fun path => middle (FreeM.Path.cons a rest b path)⟩,
-          fun pair => inner
-            ⟨FreeM.Path.cons a rest b pair.1, pair.2⟩⟩
-      let embed (b : P.B a) :
-          ((FreeP P ◃ FreeP P) ◃ FreeP P).B (child b) →
-          ((FreeP P ◃ FreeP P) ◃ FreeP P).B
-            ⟨⟨FreeM.liftBind a rest, middle⟩, inner⟩ :=
-        fun direction =>
-          ⟨⟨FreeM.Path.cons a rest b direction.1.1,
-            direction.1.2⟩, direction.2⟩
-      change
-        node a (fun b => relabel (embed b)
-          (.mk ((mulAssocLeft (P := P)).toFunA (child b))
-            ((mulAssocLeft (P := P)).toFunB (child b)) :
-            (FreeP P).Obj
-              (((FreeP P ◃ FreeP P) ◃ FreeP P).B (child b)))) =
-        node a (fun b => relabel (embed b)
-          (.mk ((mulAssocRight (P := P)).toFunA (child b))
-            ((mulAssocRight (P := P)).toFunB (child b)) :
-            (FreeP P).Obj
-              (((FreeP P ◃ FreeP P) ◃ FreeP P).B (child b))))
-      congr 1
-      funext b
-      exact congrArg (relabel (embed b))
-        (mul_assoc_obj (rest b)
-          (fun path => middle (FreeM.Path.cons a rest b path))
-          (fun pair => inner
-            ⟨FreeM.Path.cons a rest b pair.1, pair.2⟩))
+          fun pair => inner ⟨FreeM.Path.cons a rest b pair.1, pair.2⟩⟩
+      let embed (b : P.B a) (direction : ((FreeP P ◃ FreeP P) ◃ FreeP P).B (child b)) :
+          ((FreeP P ◃ FreeP P) ◃ FreeP P).B ⟨⟨FreeM.liftBind a rest, middle⟩, inner⟩ :=
+        ⟨⟨FreeM.Path.cons a rest b direction.1.1, direction.1.2⟩, direction.2⟩
+      congrArg (node a) (funext fun b =>
+        congrArg (relabel (embed b)) (mul_assoc_obj (rest b) (child b).1.2 (child b).2))
 
 protected theorem mul_assoc : mulAssocLeft (P := P) = mulAssocRight (P := P) :=
   Lens.ext_mapObj _ _ fun x => mul_assoc_obj x.1.1 x.1.2 x.2

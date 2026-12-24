@@ -151,14 +151,14 @@ variable {P : PFunctor.{u, v}} {α : Type w} {β : Type w'} {γ : Type w''}
 /-- Leaves are related exactly when their results are. -/
 theorem freeRel_pure_iff {R : α → β → Prop} {a : α} {b : β} :
     FreeRel P R (.pure a) (.pure b) ↔ R a b :=
-  ⟨fun h => by cases h; assumption, .pure⟩
+  ⟨fun | .pure h => h, .pure⟩
 
 /-- Two nodes are related exactly when they have the same position and related
 continuations. -/
 theorem freeRel_liftBind_iff {R : α → β → Prop} {a : P.A} {k : P.B a → P.FreeM α}
     {k' : P.B a → P.FreeM β} :
     FreeRel P R (.liftBind a k) (.liftBind a k') ↔ ∀ d, FreeRel P R (k d) (k' d) :=
-  ⟨fun h => by cases h; assumption, .liftBind a⟩
+  ⟨fun | .liftBind _ h => h, .liftBind a⟩
 
 /-- The relational lift is monotone in the relation. -/
 theorem FreeRel.mono {R S : α → β → Prop} (h : ∀ a b, R a b → S a b) {x : P.FreeM α}
@@ -185,7 +185,7 @@ theorem freeRel_graph_iff {f : α → β} {x : P.FreeM α} {y : P.FreeM β} :
   constructor
   · intro h
     induction h with
-    | pure hab => rw [← hab]; rfl
+    | pure hab => exact congrArg FreeM.pure hab
     | liftBind a _ ih => exact congrArg (FreeM.liftBind a) (funext ih)
   · rintro rfl
     induction x with

@@ -92,8 +92,7 @@ def lensEquivEquivIso {P Q : LensCat.{uA, uB}} : (P.toPFunctor ≃ₗ Q.toPFunct
 
 /-- `1` is terminal in `LensCat`. -/
 def isTerminalOne : IsTerminal (LensCat.of (1 : PFunctor.{uA, uB})) :=
-  IsTerminal.ofUniqueHom (fun _ => Lens.terminal) fun _ _ =>
-    Lens.ext _ _ (fun _ => rfl) fun _ => funext fun d => d.elim
+  IsTerminal.ofUniqueHom (fun _ => Lens.terminal) fun _ => Lens.uniqueToOne.uniq
 
 /-- The product cone `P * Q` with its two projections. -/
 def prodFan (P Q : LensCat.{uA, uB}) : BinaryFan P Q :=

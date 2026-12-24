@@ -193,23 +193,9 @@ theorem PathAlong.replicateJoin_replicateSplit (l : Lens P Q) (a : α) (spec : F
     (tr : PathAlong l (FreeM.replicate a spec n)) :
     PathAlong.replicateJoin l a spec n (PathAlong.replicateSplit l a spec n tr) = tr := by
   induction n with
-  | zero => cases tr; rfl
+  | zero => rfl
   | succ n ih =>
-    let hd := (PFunctor.FreeM.PathAlong.split l spec (fun _ => FreeM.replicate a spec n) tr).1
-    let tl := (PFunctor.FreeM.PathAlong.split l spec (fun _ => FreeM.replicate a spec n) tr).2
-    have htr :
-        tr = PFunctor.FreeM.PathAlong.append l spec (fun _ => FreeM.replicate a spec n) hd tl :=
-      (PFunctor.FreeM.PathAlong.append_split l spec (fun _ => FreeM.replicate a spec n) tr).symm
-    rw [htr, replicateJoin]
-    congr 1
-    · simpa using replicateSplit_join_zero l a spec n hd tl
-    · have hfns :
-          (fun i => PathAlong.replicateSplit l a spec (n + 1)
-              (PathAlong.append l spec (fun _ => FreeM.replicate a spec n) hd tl) i.succ) =
-            PathAlong.replicateSplit l a spec n tl := by
-        funext i
-        exact replicateSplit_join_succ l a spec n hd tl i
-      rw [hfns, ih]
+    exact (congrArg (PathAlong.append l spec _ _) (ih _)).trans (PathAlong.append_split l spec _ tr)
 
 
 /-- Splitting a cons recovers both rounds. -/

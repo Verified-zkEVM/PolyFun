@@ -31,12 +31,8 @@ variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
 /-- Coproduct composition is the one-sided restriction of parallel
 composition along the canonical lens from `P + Q` to `P ∥ Q`. -/
 theorem sum_eq_reindex_parallel (left : Responder State₁ P) (right : Responder State₂ Q) :
-    sum left right = reindex (Handler.ofLens (Lens.sumToParallel P Q)) (parallel left right) := by
-  apply Responder.ext
-  · intro state query
-    cases query <;> rfl
-  · intro state query
-    cases query <;> rfl
+    sum left right = reindex (Handler.ofLens (Lens.sumToParallel P Q)) (parallel left right) :=
+  Responder.ext _ _ (fun | _, .inl _ | _, .inr _ => rfl) (fun | _, .inl _ | _, .inr _ => rfl)
 
 /-- Running a left-embedded program advances only the left responder. -/
 theorem runFree_left (left : Responder State₁ P) (right : Responder State₂ Q) {E : Type uE}
@@ -95,31 +91,17 @@ theorem reindex_parallel {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
     reindex (Handler.parallel leftHandler rightHandler)
         (parallel left right) =
       parallel (reindex leftHandler left) (reindex rightHandler right) := by
-  apply Responder.ext
-  · intro state query
-    cases query with
-    | left operation =>
-        exact congrArg Prod.fst
-          (runFree_left left right (leftHandler operation) state.1 state.2)
-    | right operation =>
-        exact congrArg Prod.fst
-          (runFree_right left right (rightHandler operation) state.1 state.2)
-    | both leftOperation rightOperation =>
-        exact congrArg Prod.fst
-          (runFree_parallel left right (leftHandler leftOperation)
-            (rightHandler rightOperation) state.1 state.2)
-  · intro state query
-    cases query with
-    | left operation =>
-        exact congrArg Prod.snd
-          (runFree_left left right (leftHandler operation) state.1 state.2)
-    | right operation =>
-        exact congrArg Prod.snd
-          (runFree_right left right (rightHandler operation) state.1 state.2)
-    | both leftOperation rightOperation =>
-        exact congrArg Prod.snd
-          (runFree_parallel left right (leftHandler leftOperation)
-            (rightHandler rightOperation) state.1 state.2)
+  have hRun state : ∀ query,
+      (parallel left right).runFree (Handler.parallel leftHandler rightHandler query) state =
+        ((parallel (reindex leftHandler left) (reindex rightHandler right)).answer state query,
+          (parallel (reindex leftHandler left) (reindex rightHandler right)).next state query)
+    | .left operation => runFree_left left right (leftHandler operation) state.1 state.2
+    | .right operation => runFree_right left right (rightHandler operation) state.1 state.2
+    | .both leftOperation rightOperation =>
+        runFree_parallel left right (leftHandler leftOperation) (rightHandler rightOperation)
+          state.1 state.2
+  exact Responder.ext _ _ (fun state query => congrArg Prod.fst (hRun state query))
+    (fun state query => congrArg Prod.snd (hRun state query))
 
 end Responder
 end PFunctor

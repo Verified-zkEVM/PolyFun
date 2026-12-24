@@ -371,15 +371,12 @@ theorem restrict_ofOver
   | down answer tail ih =>
       exact ih (d.2 answer) (r.2 answer)
 
-theorem toOver_restrict
-    {A : (a : P.A) → Γ a → Type w₃}
-    {program : FreeM P α} (cursor : Cursor program)
-    (d : Decoration (Context.extend Γ A) program) :
+theorem toOver_restrict {A : (a : P.A) → Γ a → Type w₃} {program : FreeM P α}
+    (cursor : Cursor program) (d : Decoration (Context.extend Γ A) program) :
     toOver cursor.residual (Decoration.restrict cursor d) =
       ⟨Decoration.restrict cursor (toOver program d).1,
         Decoration.Over.restrict cursor (toOver program d).1 (toOver program d).2⟩ := by
-  rw [← ofOver_toOver program d, restrict_ofOver, toOver_ofOver,
-    toOver_ofOver program (toOver program d).1 (toOver program d).2]
+  rw [← toOver_ofOver cursor.residual, ← restrict_ofOver, ofOver_toOver]
 
 end Decoration
 

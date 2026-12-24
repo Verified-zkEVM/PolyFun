@@ -119,20 +119,8 @@ def Hom.comp {M N O : SubstMonoid.{uA, uB}} (f : Hom M N) (g : Hom N O) : Hom M 
   map_one := by
     rw [Lens.comp_assoc, f.map_one, g.map_one]
   map_mul := by
-    calc
-      (g.toLens ∘ₗ f.toLens) ∘ₗ M.mul =
-          g.toLens ∘ₗ (f.toLens ∘ₗ M.mul) := rfl
-      _ = g.toLens ∘ₗ (N.mul ∘ₗ (f.toLens ◃ₗ f.toLens)) := by
-        rw [f.map_mul]
-      _ = (g.toLens ∘ₗ N.mul) ∘ₗ (f.toLens ◃ₗ f.toLens) := rfl
-      _ = (O.mul ∘ₗ (g.toLens ◃ₗ g.toLens)) ∘ₗ
-          (f.toLens ◃ₗ f.toLens) := by
-        rw [g.map_mul]
-      _ = O.mul ∘ₗ ((g.toLens ◃ₗ g.toLens) ∘ₗ
-          (f.toLens ◃ₗ f.toLens)) := rfl
-      _ = O.mul ∘ₗ ((g.toLens ∘ₗ f.toLens) ◃ₗ
-          (g.toLens ∘ₗ f.toLens)) := by
-        rw [Lens.compMap_comp]
+    rw [Lens.comp_assoc, f.map_mul, ← Lens.comp_assoc, g.map_mul, Lens.comp_assoc,
+      Lens.compMap_comp]
 
 @[simp] theorem Hom.id_toLens (M : SubstMonoid.{uA, uB}) :
     (Hom.id M).toLens = Lens.id M.carrier := rfl

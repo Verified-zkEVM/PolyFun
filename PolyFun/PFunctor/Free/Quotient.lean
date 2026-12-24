@@ -190,10 +190,7 @@ theorem pure_bind' {α β : Type v} (a : α) (f : α → QFreeM T β) : bind (pu
 
 /-- Right unit law of the quotient. -/
 theorem bind_pure' {α : Type v} (q : QFreeM T α) : bind q (fun a => pure a) = q :=
-  Quotient.inductionOn q fun y => by
-    change bind (mk y) (fun a => mk (.pure a)) = mk y
-    rw [bind_mk_mk]
-    exact congrArg mk (FreeM.bind_pure y)
+  Quotient.inductionOn q fun y => (bind_mk_mk y FreeM.pure).trans (congrArg mk (FreeM.bind_pure y))
 
 /-- Associativity of the quotient's bind. -/
 theorem bind_assoc' {α β γ : Type v} (q : QFreeM T α) (f : α → QFreeM T β)
@@ -228,11 +225,7 @@ theorem liftM_eq_of_cong {M : Type uB → Type v} [Monad M] [LawfulMonad M]
     {h : (a : P.A) → M (P.B a)} (hT : T.Validates h) {α : Type uB} {y y' : P.FreeM α}
     (hy : T.Cong y y') : y.liftM h = y'.liftM h := by
   induction hy with
-  | ax e σ =>
-    have h₁ := FreeM.liftM_bind (interp := h) (T.lhs e) σ
-    have h₂ := FreeM.liftM_bind (interp := h) (T.rhs e) σ
-    rw [hT e] at h₁
-    exact h₁.trans h₂.symm
+  | ax e σ => simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, hT e]
   | refl => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
@@ -265,9 +258,7 @@ theorem isMonadHom_lift :
   refine Cslib.IsMonadHom.mk' (fun a => rfl) fun q f => ?_
   obtain ⟨y, rfl⟩ := exists_mk q
   obtain ⟨F, rfl⟩ := exists_mk_fun f
-  change lift h hT (bind (mk y) fun a => mk (F a)) = _
-  rw [bind_mk_mk, lift_mk]
-  exact FreeM.liftM_bind (interp := h) y F
+  exact (congrArg (lift h hT) (bind_mk_mk y F)).trans (FreeM.liftM_bind (interp := h) y F)
 
 /-- Uniqueness: a map on the quotient whose composite with the class map interprets `h` is the
 interpretation. -/
@@ -280,19 +271,14 @@ theorem liftM_op {α : Type uB} (y : P.FreeM α) :
     y.liftM (m := QFreeM.{uA, uB, uB, w} T) (fun a => (op a : QFreeM T (P.B a))) = mk y := by
   induction y using FreeM.rec with
   | pure a => rfl
-  | liftBind a k ih =>
-    change bind (op a) (fun u => (k u).liftM fun a => (op a : QFreeM T (P.B a))) = _
-    simp only [ih]
-    exact bind_mk_mk _ _
+  | liftBind a k ih => exact (congrArg (bind (op a)) (funext ih)).trans (bind_mk_mk _ k)
 
 /-- The generic operations of the quotient validate `T`: the quotient is a model of `T`. -/
 theorem op_validates :
     T.Validates (M := QFreeM.{uA, uB, uB, w} T) fun a => (op a : QFreeM T (P.B a)) := by
   intro e
-  rw [liftM_op, liftM_op]
-  exact (congrArg mk (FreeM.bind_pure (T.lhs e))).symm.trans
-    ((sound (EqTheory.Cong.ax (T := T) e FreeM.pure)).trans
-      (congrArg mk (FreeM.bind_pure (T.rhs e))))
+  simpa only [liftM_op, FreeM.pure_eq_pure, FreeM.bind_pure] using
+    sound (EqTheory.Cong.ax (T := T) e FreeM.pure)
 
 end QFreeM
 
@@ -406,10 +392,8 @@ theorem fold_unique {α : Type v} {X : Type w} (η : α → X) (φ : Q.Obj X →
   | pure a => exact hu₁ a
   | liftBind a k ih =>
     rw [← alg_mk]
-    refine (hu₂ _).trans ((congrArg φ ?_).trans (fold_alg η φ _).symm)
-    change (⟨a, Quot.mk _ fun v => u (QFreeM.mk (k v))⟩ : Q.Obj X) =
-      ⟨a, Quot.mk _ fun v => fold η φ (QFreeM.mk (k v))⟩
-    simp only [ih]
+    refine (hu₂ _).trans (.trans ?_ (fold_alg η φ _).symm)
+    exact congrArg (fun f => φ ⟨a, Quot.mk _ f⟩) (funext ih)
 
 end QContainer
 

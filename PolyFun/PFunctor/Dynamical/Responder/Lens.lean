@@ -81,9 +81,8 @@ def mapBehavior (f : PFunctor.Lens P Q)
 
 @[simp] theorem mapBehavior_id
     (behavior : PFunctor.M (P ⊸ y.{uA₁, uB₁})) :
-    mapBehavior (PFunctor.Lens.id P) behavior = behavior := by
-  unfold mapBehavior
-  rw [PFunctor.Handler.ofLens_id, reindexBehavior_id]
+    mapBehavior (PFunctor.Lens.id P) behavior = behavior :=
+  reindexBehavior_id behavior
 
 /-- One-step behavior reindexing respects lens composition. -/
 theorem mapBehavior_comp
@@ -92,9 +91,8 @@ theorem mapBehavior_comp
     (first : PFunctor.Lens P Q) (second : PFunctor.Lens Q R)
     (behavior : PFunctor.M (R ⊸ y.{uA₃, uB₃})) :
     mapBehavior first (mapBehavior second behavior) =
-      mapBehavior (second ∘ₗ first) behavior := by
-  unfold mapBehavior
-  rw [reindexBehavior_comp, ← PFunctor.Handler.ofLens_comp]
+      mapBehavior (second ∘ₗ first) behavior :=
+  reindexBehavior_comp (PFunctor.Handler.ofLens second) (PFunctor.Handler.ofLens first) behavior
 
 /-- Reindex displayed state-free behavior along a displayed polynomial lens. -/
 def mapDisplayedBehavior
@@ -121,7 +119,7 @@ theorem mapDisplayedBehavior_transport
         (mapDisplayedBehavior df first displayed) =
       mapDisplayedBehavior df second (Display.M.transport h displayed) := by
   cases h
-  rw [Display.M.transport_rfl, Display.M.transport_rfl]
+  rfl
 
 /-- Displayed one-step behavior reindexing preserves the identity lens, after
 the canonical equality of the underlying ordinary behaviors. -/
@@ -153,39 +151,10 @@ theorem mapDisplayedBehavior_comp
         (mapDisplayedBehavior first (mapBehavior secondBase behavior)
           (mapDisplayedBehavior second behavior displayedBehavior)) =
       mapDisplayedBehavior (Display.Lens.comp second first)
-        behavior displayedBehavior := by
-  let firstHandler := PFunctor.Handler.ofLens firstBase
-  let secondHandler := PFunctor.Handler.ofLens secondBase
-  let compositeHandler := PFunctor.Handler.ofLens (secondBase ∘ₗ firstBase)
-  let kleisliHandler := secondHandler.comp firstHandler
-  let handlerEq : compositeHandler = kleisliHandler :=
-    PFunctor.Handler.ofLens_comp secondBase firstBase
-  let nestedBehavior := reindexBehavior firstHandler
-    (reindexBehavior secondHandler behavior)
-  let compositeBehavior := reindexBehavior compositeHandler behavior
-  let kleisliBehavior := reindexBehavior kleisliHandler behavior
-  let nestedEq : nestedBehavior = kleisliBehavior :=
-    reindexBehavior_comp secondHandler firstHandler behavior
-  let handlerBehaviorEq : compositeBehavior = kleisliBehavior :=
-    reindexBehavior_congr handlerEq behavior
-  let desiredEq : nestedBehavior = compositeBehavior :=
-    nestedEq.trans handlerBehaviorEq.symm
-  rw [Display.M.transport_proof_irrel
-    (mapBehavior_comp firstBase secondBase behavior) desiredEq]
-  rw [← Display.M.transport_trans]
-  change Display.M.transport handlerBehaviorEq.symm
-      (Display.M.transport nestedEq
-        (reindexDisplayedBehavior S T firstHandler first.toHandler
-          (reindexBehavior secondHandler behavior)
-          (reindexDisplayedBehavior T U secondHandler second.toHandler
-            behavior displayedBehavior))) = _
-  rw [reindexDisplayedBehavior_comp S T U
-    secondHandler second.toHandler firstHandler first.toHandler
-    behavior displayedBehavior]
-  exact reindexDisplayedBehavior_congr S U handlerEq.symm
-    (second.toHandler.comp first.toHandler)
-    (Display.Lens.comp second first).toHandler
-    (Display.Lens.toHandler_comp_symm second first)
+        behavior displayedBehavior :=
+  reindexDisplayedBehavior_comp S T U
+    (PFunctor.Handler.ofLens secondBase) second.toHandler
+    (PFunctor.Handler.ofLens firstBase) first.toHandler
     behavior displayedBehavior
 
 theorem respondDisplayed_mapDisplayedBehavior_post
@@ -203,12 +172,7 @@ theorem respondDisplayed_mapDisplayedBehavior_post
           (f.toFunA operation))
         (respondDisplayed T displayedBehavior (f.toFunA operation)
           (df.toPosition operation contract)).1 :=
-  (respondDisplayed_reindexDisplayedBehavior_post S T
-    (PFunctor.Handler.ofLens f) (df.toHandler)
-    behavior displayedBehavior operation contract).trans
-      (congrArg Prod.fst
-        (runFreeDisplayed_ofLens df behavior displayedBehavior
-          operation contract))
+  rfl
 
 theorem respondDisplayed_mapDisplayedBehavior_next
     {S : Display.{uA₁, uB₁, uC₁, uD₁} P}
@@ -228,13 +192,8 @@ theorem respondDisplayed_mapDisplayedBehavior_next
         ((Responder.terminal (P := Q)).runFree
           (PFunctor.Handler.ofLens f operation) behavior).2
         (respondDisplayed T displayedBehavior (f.toFunA operation)
-          (df.toPosition operation contract)).2 := by
-  have h := respondDisplayed_reindexDisplayedBehavior_next S T
-    (PFunctor.Handler.ofLens f) (df.toHandler)
-    behavior displayedBehavior operation contract
-  rw [runFreeDisplayed_ofLens] at h
-  unfold mapDisplayedBehavior mapBehavior
-  exact h
+          (df.toPosition operation contract)).2 :=
+  rfl
 
 end Responder
 end PFunctor

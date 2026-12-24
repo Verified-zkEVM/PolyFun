@@ -55,9 +55,8 @@ variable {α : Sort u} {β : α → Sort v} {γ : α → Sort v}
 
 lemma heq_forall_iff (h : ∀ a, β a = γ a) {f : (a : α) → β a} {g : (a : α) → γ a} :
     f ≍ g ↔ ∀ a, (f a) ≍ (g a) := by
-  have := funext h
-  subst this
-  aesop
+  obtain rfl : β = γ := funext h
+  simp [funext_iff]
 
 end find_home
 
@@ -79,19 +78,16 @@ theorem ext {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (l₁ l�
     l₁ = l₂ := by
   rcases l₁ with ⟨toFunA₁, _⟩
   rcases l₂ with ⟨toFunA₂, _⟩
-  have h : toFunA₁ = toFunA₂ := funext h₁
-  subst h
-  simp_all only [mk.injEq, heq_eq_eq, true_and]
-  simpa using funext h₂
+  obtain rfl : toFunA₁ = toFunA₂ := funext h₁
+  exact congrArg (mk _) (funext h₂)
 
 /-- Heterogeneous extensionality for lenses: equal position maps and
 heterogeneously equal direction maps identify two lenses. Useful when the
 direction families are equal only after rewriting along the position map. -/
 theorem ext_heq {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (l₁ l₂ : Lens P Q)
-    (hA : l₁.toFunA = l₂.toFunA) (hB : l₁.toFunB ≍ l₂.toFunB) : l₁ = l₂ := by
-  cases l₁
-  cases l₂
-  grind
+    (hA : l₁.toFunA = l₂.toFunA) (hB : l₁.toFunB ≍ l₂.toFunB) : l₁ = l₂ :=
+  match l₁, l₂, hA, hB with
+  | ⟨_, _⟩, ⟨_, _⟩, rfl, .rfl => rfl
 
 /-- The identity lens -/
 @[reducible]
@@ -130,15 +126,10 @@ theorem mapObj_comp {P : PFunctor.{uA₁, uB₁}}
 equipped with its identity direction labelling. This packages the dependent
 position equality and direction-map transport needed by `Lens.ext`. -/
 theorem ext_mapObj {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (l₁ l₂ : Lens P Q)
-    (h : ∀ a, mapObj l₁ (Obj.mk a id : P.Obj (P.B a)) = mapObj l₂ (Obj.mk a id)) : l₁ = l₂ := by
-  let hA : ∀ a, l₁.toFunA a = l₂.toFunA a :=
-    fun a => congrArg Obj.fst (h a)
-  refine Lens.ext _ _ hA ?_
-  intro a
-  apply eq_of_heq
-  have hraw : l₁.toFunB a ≍ l₂.toFunB a :=
+    (h : ∀ a, mapObj l₁ (Obj.mk a id : P.Obj (P.B a)) = mapObj l₂ (Obj.mk a id)) : l₁ = l₂ :=
+  have hA a : l₁.toFunA a = l₂.toFunA a := congrArg Obj.fst (h a)
+  ext_heq _ _ (funext hA) <| (heq_forall_iff fun a => by rw [hA]).2 fun a =>
     (Sigma.ext_iff.mp (h a)).2
-  grind
 
 @[simp]
 theorem id_comp {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) :
@@ -186,14 +177,8 @@ def symm {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃�
 def trans {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
     (e₁ : P ≃ₗ Q) (e₂ : Q ≃ₗ R) : P ≃ₗ R :=
   ⟨e₂.toLens ∘ₗ e₁.toLens, e₁.invLens ∘ₗ e₂.invLens,
-    by
-      rw [comp_assoc]
-      rw (occs := [2]) [← comp_assoc]
-      simp [e₁.left_inv, e₂.left_inv],
-    by
-      rw [comp_assoc]
-      rw (occs := [2]) [← comp_assoc]
-      simp [e₁.right_inv, e₂.right_inv]⟩
+    by rw [comp_assoc, ← comp_assoc e₂.invLens, e₂.left_inv, id_comp, e₁.left_inv],
+    by rw [comp_assoc, ← comp_assoc e₁.toLens, e₁.right_inv, id_comp, e₂.right_inv]⟩
 
 /-- Lens equivalences compose in `calc` chains, across independent universes. -/
 instance instTrans :
@@ -209,12 +194,8 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunct
 /-- A lens equivalence is determined by its forward lens: inverses are unique. -/
 theorem toLens_injective : Function.Injective (toLens : P ≃ₗ Q → Lens P Q) := by
   intro e f h
-  have hinv : e.invLens = f.invLens := by
-    calc
-      e.invLens = e.invLens ∘ₗ (f.toLens ∘ₗ f.invLens) := by rw [f.right_inv]; rfl
-      _ = (e.invLens ∘ₗ e.toLens) ∘ₗ f.invLens := by rw [h]; rfl
-      _ = f.invLens := by rw [e.left_inv]; rfl
-  exact Equiv.ext h hinv
+  refine Equiv.ext h ?_
+  rw [← comp_id e.invLens, ← f.right_inv, ← comp_assoc, ← h, e.left_inv, id_comp]
 
 @[simp] theorem symm_symm (e : P ≃ₗ Q) : e.symm.symm = e := rfl
 
@@ -243,12 +224,7 @@ end Equiv
 /-- Cancel postcomposition with the forward lens of a lens equivalence. -/
 theorem cancel_toLens {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
     (e : P ≃ₗ Q) {f g : Lens R P} (h : e.toLens ∘ₗ f = e.toLens ∘ₗ g) : f = g := by
-  calc
-    f = e.invLens ∘ₗ (e.toLens ∘ₗ f) := by
-      rw [← comp_assoc, e.left_inv, id_comp]
-    _ = e.invLens ∘ₗ (e.toLens ∘ₗ g) :=
-      congrArg (e.invLens ∘ₗ ·) h
-    _ = g := by rw [← comp_assoc, e.left_inv, id_comp]
+  simpa [← comp_assoc, e.left_inv] using congrArg (e.invLens ∘ₗ ·) h
 
 /-- The (unique) initial lens from the zero functor to any functor `P`. -/
 def initial {P : PFunctor.{uA, uB}} : Lens 0 P :=
@@ -541,28 +517,16 @@ def sumZero :
     Lens.Equiv.{max uA uA₁, uB, uA₁, uB} (P + (0 : PFunctor.{uA, uB})) P where
   toLens := Lens.sumPair (Lens.id P) Lens.initial
   invLens := Lens.inl
-  left_inv := by
-    ext a <;> rcases a with a | a
-    · rfl
-    · exact PEmpty.elim a
-    · rfl
-    · exact PEmpty.elim a
-  right_inv := by
-    ext <;> rfl
+  left_inv := by ext (_ | ⟨⟨⟩⟩) <;> rfl
+  right_inv := rfl
 
 /-- Coproduct with `0` is identity (left) -/
 def zeroCoprod :
     Lens.Equiv.{max uA uA₁, uB, uA₁, uB} ((0 : PFunctor.{uA, uB}) + P) P where
   toLens := Lens.sumPair Lens.initial (Lens.id P)
   invLens := Lens.inr
-  left_inv := by
-    ext a <;> rcases a with a | a
-    · exact PEmpty.elim a
-    · rfl
-    · exact PEmpty.elim a
-    · rfl
-  right_inv := by
-    ext <;> rfl
+  left_inv := by ext (⟨⟨⟩⟩ | _) <;> rfl
+  right_inv := rfl
 
 end Equiv
 
@@ -583,9 +547,7 @@ theorem snd_comp_prodMap (l₁ : Lens P R) (l₂ : Lens Q W) :
 
 theorem prodMap_comp_prodPair (l₁ : Lens Q W) (l₂ : Lens R V) (f : Lens P Q) (g : Lens P R) :
     (l₁ ×ₗ l₂) ∘ₗ Lens.prodPair f g = Lens.prodPair (l₁ ∘ₗ f) (l₂ ∘ₗ g) := by
-  ext a x
-  · rfl
-  · cases x <;> rfl
+  ext _ (_ | _) <;> rfl
 
 @[simp]
 theorem fst_comp_prodPair (f : Lens P Q) (g : Lens P R) :
@@ -598,31 +560,23 @@ theorem snd_comp_prodPair (f : Lens P Q) (g : Lens P R) :
 /-- A lens into a product is the pairing of its composites with the two projections. -/
 theorem comp_fst_snd (h : Lens.{uA₁, uB₁, max uA₂ uA₃, max uB₂ uB₃} P (Q * R)) :
     Lens.prodPair (Lens.fst ∘ₗ h) (Lens.snd ∘ₗ h) = h := by
-  ext a x
-  · rfl
-  · cases x <;> rfl
+  ext _ (_ | _) <;> rfl
 
 /-- Composition of product maps acts componentwise on both factors. -/
 theorem prodMap_comp_prodMap {S : PFunctor.{uA₅, uB₅}} {T : PFunctor.{uA₆, uB₆}}
     (l₁ : Lens P R) (l₂ : Lens Q W) (l₁' : Lens R S) (l₂' : Lens W T) :
     (l₁' ×ₗ l₂') ∘ₗ (l₁ ×ₗ l₂) = (l₁' ∘ₗ l₁) ×ₗ (l₂' ∘ₗ l₂) := by
-  ext a b
-  · rfl
-  · cases b <;> rfl
+  ext _ (_ | _) <;> rfl
 
 @[simp]
 theorem prodMap_id :
     Lens.prodMap (Lens.id P) (Lens.id Q) = Lens.id.{max uA₁ uA₂, max uB₁ uB₂} (P * Q) := by
-  ext a x
-  · rfl
-  · cases x <;> rfl
+  ext _ (_ | _) <;> rfl
 
 @[simp]
 theorem prodPair_fst_snd :
     Lens.prodPair Lens.fst Lens.snd = Lens.id.{max uA₁ uA₂, max uB₁ uB₂} (P * Q) := by
-  ext a x
-  · rfl
-  · cases x <;> rfl
+  ext _ (_ | _) <;> rfl
 
 namespace Equiv
 
@@ -631,14 +585,8 @@ def prodComm (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Lens.Equiv.{max uA₁ uA₂, max uB₁ uB₂, max uA₁ uA₂, max uB₁ uB₂} (P * Q) (Q * P) where
   toLens := Prod.swap ⇆ fun _ => Sum.elim Sum.inr Sum.inl
   invLens := Prod.swap ⇆ fun _ => Sum.elim Sum.inr Sum.inl
-  left_inv := by
-    ext _ b
-    · rfl
-    · cases b <;> rfl
-  right_inv := by
-    ext _ b
-    · rfl
-    · cases b <;> rfl
+  left_inv := by ext _ (_ | _) <;> rfl
+  right_inv := by ext _ (_ | _) <;> rfl
 
 @[simp]
 theorem prodComm_symm : (prodComm P Q).symm = prodComm Q P := rfl
@@ -652,66 +600,40 @@ def prodAssoc : Lens.Equiv.{max uA₁ uA₂ uA₃, max uB₁ uB₂ uB₃, max uA
               (fun _ => (_root_.Equiv.sumAssoc _ _ _).invFun)
   invLens := (_root_.Equiv.prodAssoc P.A Q.A R.A).invFun ⇆
                (fun _ => _root_.Equiv.sumAssoc _ _ _)
-  left_inv := by
-    ext _ b
-    · rfl
-    · rcases b with b | _
-      · cases b <;> rfl
-      · rfl
-  right_inv := by
-    ext _ b
-    · rfl
-    · rcases b with _ | b
-      · rfl
-      · cases b <;> rfl
+  left_inv := by ext _ ((_ | _) | _) <;> rfl
+  right_inv := by ext _ (_ | _ | _) <;> rfl
 
 /-- Product with `1` is identity (right) -/
 def prodOne :
     Lens.Equiv.{max uA₁ uA₂, max uB₁ uB₂, uA₁, uB₁} (P * (1 : PFunctor.{uA₂, uB₂})) P where
   toLens := Prod.fst ⇆ fun _ => Sum.inl
   invLens := (·, PUnit.unit) ⇆ fun _ => Sum.elim id PEmpty.elim
-  left_inv := by
-    ext _ b
-    · rfl
-    · rcases b with _ | b
-      · rfl
-      · cases b
-  right_inv := by
-    ext <;> rfl
+  left_inv := by ext _ (_ | ⟨⟨⟩⟩) <;> rfl
+  right_inv := rfl
 
 /-- Product with `1` is identity (left) -/
 def oneProd :
     Lens.Equiv.{max uA₁ uA₂, max uB₁ uB₂, uA₁, uB₁} ((1 : PFunctor.{uA₂, uB₂}) * P) P where
   toLens := Prod.snd ⇆ fun _ => Sum.inr
   invLens := (PUnit.unit, ·) ⇆ fun _ => Sum.elim PEmpty.elim id
-  left_inv := by
-    ext _ b
-    · rfl
-    · rcases b with b | _
-      · cases b
-      · rfl
-  right_inv := by
-    ext <;> rfl
+  left_inv := by ext _ (⟨⟨⟩⟩ | _) <;> rfl
+  right_inv := rfl
 
 /-- Product with `0` is zero (right) -/
 def prodZero :
     Lens.Equiv.{max uA₁ uA₂, max uB₁ uB₂, uA₁, uB₁} (P * (0 : PFunctor.{uA₂, uB₂})) 0 where
   toLens := (fun a => PEmpty.elim a.2) ⇆ fun _ => PEmpty.elim
   invLens := PEmpty.elim ⇆ fun pe => PEmpty.elim pe
-  left_inv := by
-    ext ⟨_, a⟩ _ <;> exact PEmpty.elim a
-  right_inv := by
-    ext ⟨_, _⟩
+  left_inv := by ext ⟨_, ⟨⟩⟩
+  right_inv := by ext ⟨⟩
 
 /-- Product with `0` is zero (left) -/
 def zeroProd :
     Lens.Equiv.{max uA₁ uA₂, max uB₁ uB₂, uA₁, uB₁} ((0 : PFunctor.{uA₂, uB₂}) * P) 0 where
   toLens := (fun (pa, _) => PEmpty.elim pa) ⇆ fun _ => PEmpty.elim
   invLens := PEmpty.elim ⇆ fun pe => PEmpty.elim pe
-  left_inv := by
-    ext ⟨a, _⟩ <;> exact PEmpty.elim a
-  right_inv := by
-    ext ⟨_, _⟩
+  left_inv := by ext ⟨⟨⟩, _⟩
+  right_inv := by ext ⟨⟩
 
 variable {R : PFunctor.{uA₃, uB₂}}
 
@@ -875,19 +797,15 @@ def yTensor : y ⊗ P ≃ₗ P where
 def zeroTensor : 0 ⊗ P ≃ₗ 0 where
   toLens := (fun a => PEmpty.elim a.1) ⇆ fun _ => PEmpty.elim
   invLens := PEmpty.elim ⇆ fun a => PEmpty.elim a
-  left_inv := by
-    ext ⟨a, _⟩ <;> exact PEmpty.elim a
-  right_inv := by
-    ext a <;> exact PEmpty.elim a
+  left_inv := by ext ⟨⟨⟩, _⟩
+  right_inv := by ext ⟨⟩
 
 /-- Tensor product with `0` is zero (right) -/
 def tensorZero : P ⊗ 0 ≃ₗ 0 where
   toLens := (fun a => PEmpty.elim a.2) ⇆ fun _ => PEmpty.elim
   invLens := PEmpty.elim ⇆ fun a => PEmpty.elim a
-  left_inv := by
-    ext ⟨_, b⟩ <;> exact PEmpty.elim b
-  right_inv := by
-    ext a <;> exact PEmpty.elim a
+  left_inv := by ext ⟨_, ⟨⟩⟩
+  right_inv := by ext ⟨⟩
 
 variable {R : PFunctor.{uA₃, uB₂}}
 
@@ -923,25 +841,18 @@ def unitComparison : Lens y.{uA₁, uB₁} y.{uA₂, uB₂} :=
 /-- Naturality of the left tensor unitor. The unit component is the canonical
 comparison between the independently instantiated source and target copies of
 `y`. -/
-theorem yTensor_natural
-    {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    (f : Lens P Q) :
+theorem yTensor_natural {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) :
     f ∘ₗ (Equiv.yTensor (P := P)).toLens =
       (Equiv.yTensor (P := Q)).toLens ∘ₗ
-        ((unitComparison : Lens y.{uA₁, uB₁} y.{uA₂, uB₂}) ⊗ₗ f) := by
-  rfl
+        ((unitComparison : Lens y.{uA₁, uB₁} y.{uA₂, uB₂}) ⊗ₗ f) := rfl
 
 /-- Naturality of the right tensor unitor. The unit component is the canonical
 comparison between the independently instantiated source and target copies of
 `y`. -/
-theorem tensorY_natural
-    {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    (f : Lens P Q) :
+theorem tensorY_natural {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) :
     f ∘ₗ (Equiv.tensorY (P := P)).toLens =
       (Equiv.tensorY (P := Q)).toLens ∘ₗ
-        (f ⊗ₗ
-          (unitComparison : Lens y.{uA₁, uB₁} y.{uA₂, uB₂})) := by
-  rfl
+        (f ⊗ₗ (unitComparison : Lens y.{uA₁, uB₁} y.{uA₂, uB₂})) := rfl
 
 /-- Naturality of the tensor associator across lenses whose source and target
 polynomials may occupy six independent universe pairs. -/
@@ -953,8 +864,7 @@ theorem tensorAssoc_natural
     (f ⊗ₗ (g ⊗ₗ h)) ∘ₗ
         (Equiv.tensorAssoc (P := P₁) (Q := Q₁) (R := R₁)).toLens =
       (Equiv.tensorAssoc (P := P₂) (Q := Q₂) (R := R₂)).toLens ∘ₗ
-        ((f ⊗ₗ g) ⊗ₗ h) := by
-  rfl
+        ((f ⊗ₗ g) ⊗ₗ h) := rfl
 
 end Tensor
 
@@ -968,33 +878,11 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
 def toLensEquiv (e : P ≃ₚ Q) : P ≃ₗ Q where
   toLens := e.equivA ⇆ (fun a => (e.equivB a).symm)
   invLens := e.symm.equivA ⇆ (fun a => (e.symm.equivB a).symm)
-  left_inv := by
-    simp only [Lens.comp, Lens.id]
-    ext a b
-    · simp [PFunctor.Equiv.symm]
-    · simp only [Function.comp_apply]
-      have hb :
-          (e.equivB a).symm ((e.symm.equivB (e.equivA a)).symm b) =
-            _root_.cast (congrArg P.B (e.equivA.symm_apply_apply a)) b := by
-        simp only [PFunctor.Equiv.symm]
-        exact (equivB_symm_apply (e := e) (a := a) (b := b))
-      have h0 : a = e.equivA.symm (e.equivA a) := (e.equivA.symm_apply_apply a).symm
-      have hr := eqRec_id_apply (β := P.B) (h := h0) (x := b)
-      exact hb.trans hr.symm
-  right_inv := by
-    simp only [Lens.comp, Lens.id]
-    ext a b
-    · simp [PFunctor.Equiv.symm]
-    · simp only [Function.comp_apply]
-      have hb :
-          (e.symm.equivB a).symm ((e.equivB (e.symm.equivA a)).symm b) =
-            _root_.cast (congrArg Q.B (e.equivA.apply_symm_apply a)) b := by
-        simp only [PFunctor.Equiv.symm]
-        exact (symm_equivB_symm_apply (e := e) (a := a) (b := b))
-      have h0 : a = e.equivA (e.equivA.symm a) :=
-        (_root_.Equiv.symm_apply_eq e.equivA).mp rfl
-      have hr := eqRec_id_apply (β := Q.B) (h := h0) (x := b)
-      exact hb.trans hr.symm
+  left_inv := Lens.ext _ _ e.equivA.symm_apply_apply fun a => funext fun b =>
+    (equivB_symm_apply e a b).trans (eqRec_id_apply (e.equivA.symm_apply_apply a).symm b).symm
+  right_inv := Lens.ext _ _ e.equivA.apply_symm_apply fun a => funext fun b =>
+    (symm_equivB_symm_apply e a b).trans
+      (eqRec_id_apply (e.equivA.apply_symm_apply a).symm b).symm
 
 end Equiv
 
@@ -1092,18 +980,12 @@ def Equiv.piPUnit {P : PFunctor.{u}} : pi (fun (_ : PUnit) => P) ≃ₗ P where
 /-- Pi of a family of zero functors over an inhabited type is the zero functor. -/
 def Equiv.piZero [Inhabited I] {F : I → PFunctor.{uA, uB}} (F_zero : ∀ i, F i = 0) :
     pi F ≃ₗ 0 := by
-  have : IsEmpty (pi F).A := by
-    refine ⟨fun f => ?_⟩
-    have hf : (F default).A := f default
-    rw [F_zero (default : I)] at hf
-    exact hf.elim
+  have : IsEmpty (pi F).A := ⟨fun f => (cast (congrArg A (F_zero default)) (f default)).elim⟩
   refine
     { toLens := isEmptyElim ⇆ fun a => isEmptyElim a
       invLens := PEmpty.elim ⇆ fun a => PEmpty.elim a
-      left_inv := by
-        ext a <;> exact isEmptyElim a
-      right_inv := by
-        ext a <;> exact PEmpty.elim a }
+      left_inv := by ext a <;> exact isEmptyElim a
+      right_inv := by ext ⟨⟩ }
 
 end Pi
 

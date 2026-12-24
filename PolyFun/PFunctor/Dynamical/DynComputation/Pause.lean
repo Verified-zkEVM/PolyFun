@@ -94,26 +94,18 @@ theorem runUntil_bind_resume (stop : ℕ → M.State → Bool) :
   induction fuel with
   | zero =>
       intro used state
-      by_cases hs : stop used state
-      · rw [runUntil, ite_eq_left hs]
-        rfl
-      · rw [runUntil, ite_eq_right hs]
-        rcases hv : M.view state with value | ⟨position, next⟩
-        · rw [M.unroll_return 0 state value hv]
-          rfl
-        · rw [M.unroll_query_zero state position next hv]
-          rfl
+      rw [runUntil, unroll_zero]
+      split
+      · rfl
+      · cases M.view state <;> rfl
   | succ fuel ih =>
       intro used state
-      by_cases hs : stop used state
-      · rw [runUntil, ite_eq_left hs]
-        rfl
-      · rw [runUntil, ite_eq_right hs]
-        rcases hv : M.view state with value | ⟨position, next⟩
-        · rw [M.unroll_return (fuel + 1) state value hv]
-          rfl
-        · rw [M.unroll_query_succ fuel state position next hv]
-          exact congrArg (FreeM.liftBind position) (funext fun direction =>
+      rw [runUntil, unroll_succ]
+      split
+      · rfl
+      · rcases M.view state with value | ⟨position, next⟩
+        · rfl
+        · exact congrArg (FreeM.liftBind position) (funext fun direction =>
             ih (used + 1) (next direction))
 
 /-- Run the machine until `stop` holds, then resume twice from where it paused. The result is the
@@ -139,15 +131,10 @@ theorem sq_wpFold_lintegral_unroll_le_forkUntil (stop : ℕ → M.State → Bool
     FreeM.wpFold (OpSpec.lintegral ν) (M.unroll fuel state) post ^ 2 ≤
       FreeM.wpFold (OpSpec.lintegral ν) (M.forkUntil stop fuel state)
         fun z => post z.2.1 * post z.2.2 := by
-  rw [← M.runUntil_bind_resume stop fuel 0 state, FreeM.wpFold_bind']
-  refine (FreeM.sq_wpFold_lintegral_le_completions ν _ M.resume M.resume (fun _ => post)
-    (fun _ => post) (fun t => FreeM.wpFold (OpSpec.lintegral ν) (M.resume t) post)
-    (fun _ => rfl) (fun _ => rfl)).trans_eq ?_
-  rw [forkUntil, FreeM.wpFold_bind']
-  refine congrArg _ (funext fun t => ?_)
-  rw [FreeM.wpFold_bind']
-  refine congrArg _ (funext fun y₁ => ?_)
-  rw [FreeM.wpFold_map']
+  rw [← M.runUntil_bind_resume stop fuel 0 state]
+  simp only [forkUntil, FreeM.wpFold_bind', FreeM.wpFold_map']
+  exact FreeM.sq_wpFold_lintegral_le_completions ν _ M.resume M.resume (fun _ => post)
+    (fun _ => post) _ (fun _ => rfl) (fun _ => rfl)
 
 end Fork
 
@@ -160,25 +147,20 @@ theorem exists_residual_eq_unroll {x r : FreeM p (Option β)} (spine : FreeM.Cur
       ∃ state', M.ReachableUnder (fun _ _ => True) state state' ∧ spine.length ≤ fuel ∧
         r = M.unroll (fuel - spine.length) state' := by
   induction spine with
-  | root x =>
-      intro fuel state hx
-      exact ⟨state, .refl state, Nat.zero_le _, by simpa using hx⟩
+  | root x => exact fun fuel state hx => ⟨state, .refl state, Nat.zero_le _, hx⟩
   | @down a next residual answer tail ih =>
       intro fuel state hx
       rcases hv : M.view state with value | ⟨position, next'⟩
       · rw [M.unroll_return fuel state value hv] at hx
-        exact absurd hx (by simp)
+        cases hx
       rcases fuel with _ | fuel
       · rw [M.unroll_query_zero state position next' hv] at hx
-        exact absurd hx (by simp)
+        cases hx
       rw [M.unroll_query_succ fuel state position next' hv] at hx
-      obtain ⟨rfl, hnext⟩ := (FreeM.liftBind_inj _ _ _ _).1 hx
-      obtain ⟨state', hreach, hlen, hr⟩ := ih fuel (next' answer) (congrFun hnext answer)
-      refine ⟨state', .step hv answer trivial hreach, ?_, ?_⟩
-      · rw [FreeM.Cursor.Spine.length_down]
-        omega
-      · rw [FreeM.Cursor.Spine.length_down, Nat.add_sub_add_right]
-        exact hr
+      cases hx
+      obtain ⟨state', hreach, hlen, hr⟩ := ih fuel (next' answer) rfl
+      refine ⟨state', .step hv answer trivial hreach, Nat.succ_le_succ hlen, ?_⟩
+      rwa [FreeM.Cursor.Spine.length_down, Nat.add_sub_add_right]
 
 /-- **A cut of a bounded run at a depth is a pause of the machine at that depth.** Cutting
 `M.unroll fuel state` at the first cursor of depth `n - used` and keeping what is left gives the
@@ -187,53 +169,30 @@ theorem map_residual_takeUntil_unroll (n : ℕ) :
     ∀ (fuel used : ℕ) (state : M.State) (x : FreeM p (Option β)), x = M.unroll fuel state →
       FreeM.map FreeM.Cursor.residual (FreeM.takeUntil x fun c => decide (n ≤ used + c.length)) =
         FreeM.map M.resume (M.runUntil (fun used _ => decide (n ≤ used)) fuel used state) := by
-  have hpos : ∀ (fuel used : ℕ) (state : M.State) (x : FreeM p (Option β)),
-      x = M.unroll fuel state → n ≤ used →
-      FreeM.map FreeM.Cursor.residual (FreeM.takeUntil x fun c => decide (n ≤ used + c.length)) =
-        FreeM.map M.resume (M.runUntil (fun used _ => decide (n ≤ used)) fuel used state) := by
-    intro fuel used state x hx hs
-    have hroot : (FreeM.takeUntil x fun c => decide (n ≤ used + c.length)) =
-        FreeM.pure (FreeM.Cursor.root x) := by
-      cases x with
-      | pure => rfl
-      | liftBind => exact FreeM.takeUntil_liftBind_of_stop (by simpa using hs)
-    rw [hroot]
-    cases fuel <;> rw [runUntil, ite_eq_left (decide_eq_true hs)] <;> subst hx <;> rfl
   intro fuel
   induction fuel with
   | zero =>
-      intro used state x hx
+      rintro used state _ rfl
       by_cases hs : n ≤ used
-      · exact hpos 0 used state x hx hs
-      rw [runUntil, ite_eq_right (by simpa using hs)]
-      rcases hv : M.view state with value | ⟨position, next⟩
-      · rw [M.unroll_return 0 state value hv] at hx
-        subst hx
+      · rw [FreeM.takeUntil_of_stop_root _ (by simpa using hs), runUntil,
+          ite_eq_left (by simpa using hs)]
         rfl
-      · rw [M.unroll_query_zero state position next hv] at hx
-        subst hx
-        rfl
+      · rw [runUntil, ite_eq_right (by simpa using hs), unroll_zero]
+        cases M.view state <;> rfl
   | succ fuel ih =>
-      intro used state x hx
+      rintro used state _ rfl
       by_cases hs : n ≤ used
-      · exact hpos (fuel + 1) used state x hx hs
-      rw [runUntil, ite_eq_right (by simpa using hs)]
-      rcases hv : M.view state with value | ⟨position, next⟩
-      · rw [M.unroll_return (fuel + 1) state value hv] at hx
-        subst hx
+      · rw [FreeM.takeUntil_of_stop_root _ (by simpa using hs), runUntil,
+          ite_eq_left (by simpa using hs)]
         rfl
-      · rw [M.unroll_query_succ fuel state position next hv] at hx
-        subst hx
-        rw [FreeM.takeUntil_liftBind_of_not_stop (by simpa using hs)]
-        refine congrArg (FreeM.liftBind position) (funext fun direction => ?_)
-        rw [FreeM.map_map]
-        have hstop : ∀ c : FreeM.Cursor (M.unroll fuel (next direction)),
-            used + (FreeM.Cursor.down (next := fun d => M.unroll fuel (next d)) direction
-              c).length = used + 1 + c.length := fun c => by
-          rw [FreeM.Cursor.length_down]
-          omega
-        simp only [hstop]
-        exact ih (used + 1) (next direction) _ rfl
+      · rw [runUntil, ite_eq_right (by simpa using hs), unroll_succ]
+        rcases M.view state with value | ⟨position, next⟩
+        · rfl
+        · rw [FreeM.takeUntil_liftBind_of_not_stop (by simpa using hs)]
+          refine congrArg (FreeM.liftBind position) (funext fun direction => ?_)
+          rw [FreeM.map_map, ← ih (used + 1) (next direction) _ rfl]
+          simp only [FreeM.Cursor.length_down, Nat.add_assoc, Nat.add_comm 1]
+          rfl
 
 /-- The cursor form of `exists_residual_eq_unroll`. -/
 theorem exists_cursor_residual_eq_unroll (fuel : ℕ) (state : M.State)

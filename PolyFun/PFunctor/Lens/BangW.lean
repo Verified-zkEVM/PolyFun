@@ -74,11 +74,8 @@ theorem bangWMap_id : bangWMap (S := S) (Lens.id P) = Lens.id (bangW S P) :=
 /-- The weighted exponential preserves composition. -/
 theorem bangWMap_comp (m : Lens Q R) (l : Lens P Q) :
     bangWMap (S := S) (m ∘ₗ l) = bangWMap (S := S) m ∘ₗ bangWMap (S := S) l :=
-  Lens.ext _ _ (fun _ => rfl) fun a =>
-    funext fun (w : R.B (m.toFunA (l.toFunA a)) →₀ S) => by
-    change Finsupp.mapDomain (l.toFunB a ∘ m.toFunB (l.toFunA a)) w =
-      Finsupp.mapDomain (l.toFunB a) (Finsupp.mapDomain (m.toFunB (l.toFunA a)) w)
-    exact Finsupp.mapDomain_comp
+  Lens.ext _ _ (fun _ => rfl) fun a => funext fun _ =>
+    Finsupp.mapDomain_comp (f := m.toFunB (l.toFunA a)) (g := l.toFunB a)
 
 /-- Evaluating additive labels on the accumulated input weights gives the same total as
 evaluating the labels transported by `mapObj` on the output weights. -/
@@ -122,9 +119,8 @@ theorem bangWComult_natural (l : Lens P Q) :
 /-- Left counit law of the weighted exponential. -/
 theorem bangWCounit_comult (P : PFunctor.{uA, uB}) :
     bangWCounit S (bangW S P) ∘ₗ bangWComult S P = Lens.id (bangW S P) :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (w : P.B a →₀ S) => by
-    change Finsupp.linearCombination S id (Finsupp.single w (1 : S)) = w
-    simp [Finsupp.linearCombination_single]
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun w =>
+    (Finsupp.linearCombination_single S 1 w).trans (one_smul S w)
 
 /-- Right counit law of the weighted exponential. -/
 theorem bangWMap_counit_comult (P : PFunctor.{uA, uB}) :
@@ -133,7 +129,7 @@ theorem bangWMap_counit_comult (P : PFunctor.{uA, uB}) :
     change Finsupp.linearCombination S id
       (Finsupp.mapDomain (fun d => Finsupp.single d (1 : S)) w) = w
     rw [Finsupp.linearCombination_mapDomain]
-    induction w using Finsupp.induction_linear <;> simp_all [Finsupp.linearCombination_single]
+    simp [Finsupp.linearCombination_apply]
 
 /-- Coassociativity of the comultiplication of the weighted exponential. -/
 theorem bangWComult_coassoc (P : PFunctor.{uA, uB}) :

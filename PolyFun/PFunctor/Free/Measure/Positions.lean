@@ -115,7 +115,7 @@ theorem cursorSum_lintegral_le_sum_range [∀ a, IsSubprobabilityMeasure (ν a)]
   | .pure _, _, _, _, _, h => (h _).trans zero_le
   | .liftBind a next, c, f, q, hq, h => by
     obtain ⟨hpos, hnext⟩ := (isTotalRollBound_liftBind_iff a next q).1 hq
-    obtain ⟨q, rfl⟩ : ∃ q', q = q' + 1 := ⟨q - 1, by omega⟩
+    obtain ⟨q, rfl⟩ := Nat.exists_eq_add_one.2 hpos
     rw [cursorSum_liftBind, Finset.sum_range_succ', add_comm]
     refine add_le_add ?_ (h (Cursor.root _))
     calc ∫⁻ b, cursorSum (OpSpec.lintegral ν) (next b) (fun cursor => c (Cursor.down b cursor)) ∂ν a
@@ -126,6 +126,21 @@ theorem cursorSum_lintegral_le_sum_range [∀ a, IsSubprobabilityMeasure (ν a)]
       _ ≤ ∑ i ∈ Finset.range q, f (i + 1) := by
           rw [lintegral_const]
           exact mul_le_of_le_one_right' (measure_univ_le (ν a))
+
+/-- The chance that the next answer makes `bad` hold is a charge of at most `f i` at each request
+reached after `i` answers. -/
+private theorem ahead_le_headCharge {x : FreeM P α} {bad : Cursor x → Bool} {f : ℕ → ℝ≥0∞}
+    (hstep : ∀ (a : P.A) (next : P.B a → FreeM P α)
+      (spine : Cursor.Spine x (FreeM.liftBind a next)), bad ⟨_, spine⟩ = false →
+      ∫⁻ b, (if bad (spine.snoc b) then 1 else 0) ∂ν a ≤ f spine.length) (cursor : Cursor x) :
+    (if bad cursor then 0 else
+        Cursor.ahead (OpSpec.lintegral ν) (fun c => if bad c then 1 else 0) cursor) ≤
+      headCharge (fun _ => f cursor.length) cursor.residual := by
+  cases hb : bad cursor
+  · match cursor, hb with
+    | ⟨.pure _, _⟩, _ => exact le_rfl
+    | ⟨.liftBind a next, spine⟩, hb => exact hstep a next spine hb
+  · exact zero_le
 
 /-- A union bound along the run. Suppose `bad` fails at the root, and at every request reached
 after `i` answers where `bad` fails, the next answer leads to a cursor where `bad` holds with
@@ -139,39 +154,12 @@ theorem wpFold_lintegral_takeUntil_le_sum_range [∀ a, DiscreteMeasurableSpace 
       bad ⟨_, spine⟩ = false →
       ∫⁻ b, (if bad (spine.snoc b) then 1 else 0) ∂ν a ≤ f spine.length) →
     wpFold (OpSpec.lintegral ν) (takeUntil x bad) (fun cursor => if bad cursor then 1 else 0) ≤
-      ∑ i ∈ Finset.range q, f i
-  | .pure _, bad, _, _, _, hroot, _ => by
-    change (if bad (Cursor.root _) then (1 : ℝ≥0∞) else 0) ≤ _
-    rw [hroot]
-    exact zero_le
-  | .liftBind a next, bad, f, q, hq, hroot, hstep => by
-    obtain ⟨hpos, hnext⟩ := (isTotalRollBound_liftBind_iff a next q).1 hq
-    obtain ⟨q, rfl⟩ : ∃ q', q = q' + 1 := ⟨q - 1, by omega⟩
-    rw [takeUntil_liftBind_of_not_stop hroot, wpFold_liftBind, Finset.sum_range_succ',
-      OpSpec.lintegral_apply]
-    calc ∫⁻ b, wpFold (OpSpec.lintegral ν)
-            (FreeM.map (Cursor.down b) (takeUntil (next b) fun c => bad (Cursor.down b c)))
-            (fun cursor => if bad cursor then 1 else 0) ∂ν a
-        ≤ ∫⁻ b, ((if bad (Cursor.down b (Cursor.root (next b))) then 1 else 0) +
-            ∑ i ∈ Finset.range q, f (i + 1)) ∂ν a := by
-          refine lintegral_mono fun b => ?_
-          rw [wpFold_map']
-          cases hb : bad (Cursor.down b (Cursor.root (next b)))
-          · exact (wpFold_lintegral_takeUntil_le_sum_range (next b) _ (fun i => f (i + 1)) q
-              (hnext b) hb fun a' next' spine => hstep a' next' (Cursor.Spine.down b spine)).trans
-              le_add_self
-          · rw [takeUntil_of_stop_root (next b) hb]
-            change (if bad (Cursor.down b (Cursor.root (next b))) then (1 : ℝ≥0∞) else 0) ≤ _
-            rw [hb]
-            exact le_self_add
-      _ = ∫⁻ b, (if bad (Cursor.down b (Cursor.root (next b))) then 1 else 0) ∂ν a +
-            ∫⁻ _, ∑ i ∈ Finset.range q, f (i + 1) ∂ν a :=
-          lintegral_add_left Measurable.of_discrete _
-      _ ≤ f 0 + ∑ i ∈ Finset.range q, f (i + 1) := by
-          refine add_le_add (hstep a next (Cursor.Spine.root _) hroot) ?_
-          rw [lintegral_const]
-          exact mul_le_of_le_one_right' (measure_univ_le (ν a))
-      _ = _ := add_comm _ _
+      ∑ i ∈ Finset.range q, f i := by
+  intro x bad f q hq hroot hstep
+  refine (wpFold_takeUntil_le_add_cursorSum_ahead (OpSpec.lintegral_mono ν)
+    (OpSpec.lintegral_additive ν).subadditive x bad _).trans ?_
+  rw [ite_eq_right (Bool.ne_true_of_eq_false hroot), zero_add]
+  exact cursorSum_lintegral_le_sum_range ν x _ f q hq (ahead_le_headCharge ν hstep)
 
 /-- A union bound over the complete runs of a program. Under the hypotheses of
 `wpFold_lintegral_takeUntil_le_sum_range`, the cursor at the end of a run satisfies `bad` with
@@ -185,23 +173,10 @@ theorem wpFold_lintegral_withPath_le_sum_range [∀ a, DiscreteMeasurableSpace (
     wpFold (OpSpec.lintegral ν) (withPath x)
         (fun path => if bad (Cursor.ofPath x path) then 1 else 0) ≤
       ∑ i ∈ Finset.range q, f i := by
-  refine le_trans ?_ (wpFold_lintegral_takeUntil_le_sum_range ν x bad f q hq hroot hstep)
-  calc wpFold (OpSpec.lintegral ν) (withPath x)
-          (fun path => if bad (Cursor.ofPath x path) then 1 else 0)
-      ≤ wpFold (OpSpec.lintegral ν) (withPath x)
-          (fun path => if bad (Path.cut x bad path).1 then 1 else 0) := by
-        refine wpFold_mono (OpSpec.lintegral_mono ν) _ fun path => ?_
-        by_cases h : bad (Cursor.ofPath x path) = true
-        · rw [ite_eq_left h, ite_eq_left (Path.stop_cut_of_stop_ofPath x bad path h)]
-        · rw [ite_eq_right h]
-          exact zero_le
-    _ = wpFold (OpSpec.lintegral ν) (takeUntil x bad) fun cursor =>
-          wpFold (OpSpec.lintegral ν) (withPath cursor.residual) fun _ =>
-            if bad cursor then 1 else 0 :=
-        wpFold_withPath_cut (OpSpec.lintegral ν) x bad fun pointed =>
-          if bad pointed.1 then 1 else 0
-    _ ≤ _ := wpFold_mono (OpSpec.lintegral_mono ν) _ fun cursor =>
-        wpFold_lintegral_const_le ν _ _
+  exact (wpFold_withPath_le_cursorSum_ahead (OpSpec.lintegral_mono ν)
+    (OpSpec.lintegral_additive ν).subadditive (fun a => wpFold_lintegral_const_le ν (FreeM.lift a))
+    x bad 1 hroot).trans
+      (cursorSum_lintegral_le_sum_range ν x _ f q hq (ahead_le_headCharge ν hstep))
 
 /-- The union bound when each earlier answer makes the next answer bad with probability at most
 `p`: if after `i` answers the next answer leads to a cursor where `bad` holds with probability at

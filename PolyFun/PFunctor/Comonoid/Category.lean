@@ -128,23 +128,9 @@ def target (c : C.carrier.A) (d : C.carrier.B c) : C.carrier.A :=
 /-- `IsStateSystem`, stated through the position action of comultiplication, is equivalent to
 bijectivity of the target map `target C c` at every object `c`. -/
 theorem isStateSystem_iff_target_bijective :
-    C.IsStateSystem ↔
-      ∀ c : C.carrier.A, Function.Bijective (target C c) := by
-  constructor
-  · intro h c
-    let e := _root_.Equiv.cast
-      (congrArg C.carrier.B (comul_toFunA_fst C c).symm)
-    change Function.Bijective ((C.comul.toFunA c).2 ∘ e)
-    exact Function.Bijective.comp (h.bijective c) e.bijective
-  · intro h
-    constructor
-    intro c
-    let e := _root_.Equiv.cast
-      (congrArg C.carrier.B (comul_toFunA_fst C c).symm)
-    have hTarget := h c
-    change Function.Bijective ((C.comul.toFunA c).2 ∘ e) at hTarget
-    simpa only [Function.comp_def, Equiv.apply_symm_apply] using
-      Function.Bijective.comp hTarget e.symm.bijective
+    C.IsStateSystem ↔ ∀ c : C.carrier.A, Function.Bijective (target C c) :=
+  ⟨fun h c => (h.bijective c).comp (_root_.Equiv.cast _).bijective,
+    fun h => ⟨fun c => (Function.Bijective.of_comp_iff _ (_root_.Equiv.cast _).bijective).1 (h c)⟩⟩
 
 /-- The position action of comultiplication is canonically the source object
 paired with the target of every outgoing arrow. -/
@@ -153,9 +139,7 @@ theorem comul_toFunA (c : C.carrier.A) :
   apply Sigma.ext (comul_toFunA_fst C c)
   apply Function.hfunext (congrArg C.carrier.B (comul_toFunA_fst C c))
   intro rawDirection canonicalDirection hDirection
-  apply heq_of_eq
-  unfold target
-  exact congrArg ((C.comul.toFunA c).2) ((cast_eq_iff_heq).2 hDirection.symm).symm
+  exact heq_of_eq (congrArg (C.comul.toFunA c).2 (cast_eq_iff_heq.2 hDirection.symm).symm)
 
 /-- Compose an arrow `d` leaving `c` with an arrow `e` leaving the target of
 `d`, in path order. -/
@@ -183,14 +167,9 @@ private def normalizedComul : Lens C.carrier (C.carrier ◃ C.carrier) where
   toFunA c := ⟨c, target C c⟩
   toFunB c direction := compose C c direction.1 direction.2
 
-private theorem normalizedComul_eq : normalizedComul C = C.comul := by
-  refine Lens.ext _ _ (fun c => (comul_toFunA C c).symm) ?_
-  intro c
-  funext direction
-  unfold normalizedComul compose
-  rw [eqRec_function_apply (h := (comul_toFunA C c).symm)]
-  rcases direction with ⟨d, e⟩
-  rfl
+private theorem normalizedComul_eq : normalizedComul C = C.comul :=
+  Lens.ext _ _ (fun c => (comul_toFunA C c).symm) fun c => funext fun direction =>
+    (eqRec_function_apply _ (comul_toFunA C c).symm _ direction).symm
 
 private theorem normalized_comul_counit :
     Lens.Equiv.compY.toLens ∘ₗ
@@ -218,56 +197,25 @@ private theorem normalized_comul_assoc :
 @[simp]
 theorem target_identity (c : C.carrier.A) :
     target C c (identity C c) = c := by
-  have h := congrArg (fun lens : Lens C.carrier C.carrier => lens.toFunA c)
-    C.counit_comul
-  change (C.comul.toFunA c).2
-      (C.counit.toFunB (C.comul.toFunA c).1 PUnit.unit) = c at h
-  change (C.comul.toFunA c).2
-      (cast (congrArg C.carrier.B (comul_toFunA_fst C c).symm)
-        (identity C c)) = c
-  rw [← identity_transport C (comul_toFunA_fst C c)]
-  exact h
+  have h : (C.comul.toFunA c).2 (identity C (C.comul.toFunA c).1) = c :=
+    congrArg (fun lens => lens.toFunA c) C.counit_comul
+  rwa [identity_transport C (comul_toFunA_fst C c)] at h
 
 /-- Composing an outgoing arrow with the identity at its target leaves the
 arrow unchanged. -/
 @[simp]
 theorem compose_identity (c : C.carrier.A) (d : C.carrier.B c) :
-    compose C c d (identity C (target C c d)) = d := by
-  change
-    (Lens.Equiv.compY.toLens ∘ₗ
-        (Lens.id C.carrier ◃ₗ C.counit) ∘ₗ
-      normalizedComul C).toFunB c d = d
-  exact lens_toFunB_apply_eq_of_eq (normalized_comul_counit C) c d
+    compose C c d (identity C (target C c d)) = d :=
+  lens_toFunB_apply_eq_of_eq (normalized_comul_counit C) c d
 
 /-- Composing the identity at `c` with an arrow leaving its propositionally
 equal target returns that arrow in the canonical fiber over `c`. -/
 theorem identity_compose_eq_cast (c : C.carrier.A)
     (e : C.carrier.B (target C c (identity C c))) :
     compose C c (identity C c) e =
-      cast (congrArg C.carrier.B (target_identity C c)) e := by
-  have h := congrArg
-    (fun lens : Lens C.carrier C.carrier =>
-      Lens.mapObj lens
-        (⟨c, id⟩ : C.carrier.Obj (C.carrier.B c)))
-    (normalized_counit_comul C)
-  change
-    (⟨target C c (identity C c),
-      fun direction => compose C c (identity C c) direction⟩ :
-      C.carrier.Obj (C.carrier.B c)) = ⟨c, id⟩ at h
-  have hFunctions :
-      (fun direction => compose C c (identity C c) direction) ≍
-        (fun direction : C.carrier.B c => direction) :=
-    (Sigma.ext_iff.mp h).2
-  have hInput : e ≍
       cast (congrArg C.carrier.B (target_identity C c)) e :=
-    (cast_heq (congrArg C.carrier.B (target_identity C c)) e).symm
-  exact @congr_heq
-    (C.carrier.B (target C c (identity C c))) (C.carrier.B c)
-    (C.carrier.B c)
-    (fun direction => compose C c (identity C c) direction)
-    (fun direction => direction) e
-    (cast (congrArg C.carrier.B (target_identity C c)) e)
-    hFunctions hInput
+  (congr_heq (congr_arg_heq (fun lens => lens.toFunB c) (normalized_counit_comul C))
+    (cast_heq (congrArg C.carrier.B (target_identity C c)) e).symm :)
 
 /-- Canonical-fiber form of left identity. -/
 @[simp]
@@ -282,25 +230,8 @@ theorem identity_compose (c : C.carrier.A) (e : C.carrier.B c) :
 theorem target_compose (c : C.carrier.A) (d : C.carrier.B c)
     (e : C.carrier.B (target C c d)) :
     target C c (compose C c d e) = target C (target C c d) e := by
-  have h := congrArg (fun lens => lens.toFunA c)
-    (normalized_comul_assoc C)
-  change
-    (⟨c, fun d => ⟨target C c d,
-      fun e => target C c (compose C c d e)⟩⟩ :
-      (C.carrier ◃ (C.carrier ◃ C.carrier)).A) =
-    ⟨c, fun d => ⟨target C c d,
-      fun e => target C (target C c d) e⟩⟩ at h
-  have hOuter :
-      (fun d : C.carrier.B c =>
-        (⟨target C c d,
-          fun e => target C c (compose C c d e)⟩ :
-          (C.carrier ◃ C.carrier).A)) =
-      (fun d : C.carrier.B c =>
-        (⟨target C c d,
-          fun e => target C (target C c d) e⟩ :
-          (C.carrier ◃ C.carrier).A)) := by
-    exact eq_of_heq (Sigma.ext_iff.mp h).2
-  have hAtDirection := congrFun hOuter d
+  have h := congrArg (fun lens => lens.toFunA c) (normalized_comul_assoc C)
+  have hAtDirection := congrFun (eq_of_heq (Sigma.ext_iff.mp h).2) d
   exact congrFun (eq_of_heq (Sigma.ext_iff.mp hAtDirection).2) e
 
 /-- Composition of outgoing arrows is associative. The final arrow is
@@ -312,126 +243,18 @@ theorem compose_assoc (c : C.carrier.A) (d : C.carrier.B c)
     compose C c (compose C c d e)
         (cast (congrArg C.carrier.B (target_compose C c d e).symm) f) =
       compose C c d (compose C (target C c d) e f) := by
-  let leftTargets (d : C.carrier.B c) :
-      C.carrier.B (target C c d) → C.carrier.A :=
-    fun e => target C c (compose C c d e)
-  let rightTargets (d : C.carrier.B c) :
-      C.carrier.B (target C c d) → C.carrier.A :=
-    target C (target C c d)
-  let targetEq (d : C.carrier.B c) :
-      leftTargets d = rightTargets d :=
-    funext fun e => target_compose C c d e
-  let leftChildren (d : C.carrier.B c) :
-      (C.carrier ◃ C.carrier).A :=
-    ⟨target C c d, leftTargets d⟩
-  let rightChildren (d : C.carrier.B c) :
-      (C.carrier ◃ C.carrier).A :=
-    ⟨target C c d, rightTargets d⟩
-  let childrenEq : leftChildren = rightChildren := by grind
-  let leftPosition :
-      (C.carrier ◃ (C.carrier ◃ C.carrier)).A :=
-    ⟨c, leftChildren⟩
-  let rightPosition :
-      (C.carrier ◃ (C.carrier ◃ C.carrier)).A :=
-    ⟨c, rightChildren⟩
-  let positionEq : leftPosition = rightPosition :=
-    congrArg
-      (fun current =>
-        (⟨c, current⟩ :
-          (C.carrier ◃ (C.carrier ◃ C.carrier)).A))
-      childrenEq
-  let leftDirection :
-      (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        leftPosition :=
-    ⟨d, ⟨e,
-      cast (congrArg C.carrier.B
-        (target_compose C c d e).symm) f⟩⟩
-  let rightDirection :
-      (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        rightPosition :=
-    ⟨d, ⟨e, f⟩⟩
-  have hTransport :
-      cast (congrArg (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        positionEq) leftDirection = rightDirection := by
-    let innerLeft : (C.carrier ◃ C.carrier).B (leftChildren d) :=
-      ⟨e, cast (congrArg C.carrier.B
-        (target_compose C c d e).symm) f⟩
-    let innerRight : (C.carrier ◃ C.carrier).B (rightChildren d) :=
-      ⟨e, f⟩
-    change
-      cast (congrArg (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        (congrArg
-          (fun current =>
-            (⟨c, current⟩ :
-              (C.carrier ◃ (C.carrier ◃ C.carrier)).A))
-          childrenEq))
-        (⟨d, innerLeft⟩ :
-          (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-            (⟨c, leftChildren⟩ :
-              (C.carrier ◃ (C.carrier ◃ C.carrier)).A)) =
-      (⟨d, innerRight⟩ :
-        (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-          (⟨c, rightChildren⟩ :
-            (C.carrier ◃ (C.carrier ◃ C.carrier)).A))
-    have hAtDirection : congrFun childrenEq d =
-        congrArg
-          (fun current =>
-            (⟨target C c d, current⟩ :
-              (C.carrier ◃ C.carrier).A))
-          (targetEq d) := Subsingleton.elim _ _
-    have hAtTarget : congrFun (targetEq d) e =
-        target_compose C c d e := Subsingleton.elim _ _
-    have hInner :
-        cast (congrArg (C.carrier ◃ C.carrier).B
-          (congrFun childrenEq d)) innerLeft = innerRight := by
-      rw [hAtDirection]
-      -- A `calc` through `cast_comp_direction` does not elaborate: its
-      -- intermediate type needs unfolding beyond implicit transparency to pick
-      -- the `Trans` instance. The cast is discharged by rewriting instead.
-      rw [cast_comp_direction]
-      · grind
-      · exact targetEq d
-    calc
-      _ =
-          (⟨d, cast (congrArg (C.carrier ◃ C.carrier).B
-            (congrFun childrenEq d)) innerLeft⟩ :
-            (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-              (⟨c, rightChildren⟩ :
-                (C.carrier ◃ (C.carrier ◃ C.carrier)).A)) :=
-        cast_comp_direction
-          (P := C.carrier) (Q := C.carrier ◃ C.carrier)
-          c childrenEq d innerLeft
-      _ = ⟨d, innerRight⟩ := by
-        exact congrArg
-          (fun next =>
-            (⟨d, next⟩ :
-              (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-                (⟨c, rightChildren⟩ :
-                  (C.carrier ◃ (C.carrier ◃ C.carrier)).A)))
-          hInner
-  have h := lens_toFunB_apply_eq_of_eq (normalized_comul_assoc C).symm c
-    leftDirection
-  have hPosition :
-      congrArg
-        (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        (congrArg
-          (fun lens => lens.toFunA c)
-          (normalized_comul_assoc C).symm).symm =
-      congrArg
-        (C.carrier ◃ (C.carrier ◃ C.carrier)).B positionEq :=
-    Subsingleton.elim _ _
-  have hTransportActual :
-      cast (congrArg
-        (C.carrier ◃ (C.carrier ◃ C.carrier)).B
-        (congrArg (fun lens => lens.toFunA c)
-          (normalized_comul_assoc C).symm).symm) leftDirection =
-        rightDirection := by grind
-  rw [hTransportActual] at h
-  change compose C c d (compose C (target C c d) e f) =
-    compose C c (compose C c d e)
-      (cast (congrArg C.carrier.B
-        (target_compose C c d e).symm) f) at h
-  exact h.symm
+  -- The two direction types differ only in the family of inner targets, so generalize it.
+  have hDirection (targets : (d : C.carrier.B c) → C.carrier.B (target C c d) → C.carrier.A)
+      (hTargets : targets = fun d => target C (target C c d))
+      (f' : C.carrier.B (targets d e)) (hf : f' ≍ f) :
+      (⟨d, e, f'⟩ : (C.carrier ◃ (C.carrier ◃ C.carrier)).B ⟨c, fun d => ⟨_, targets d⟩⟩) ≍
+        (⟨d, e, f⟩ : (C.carrier ◃ (C.carrier ◃ C.carrier)).B
+          ⟨c, fun d => ⟨_, target C (target C c d)⟩⟩) := by
+    subst hTargets hf
+    rfl
+  exact (congr_heq (congr_arg_heq (fun lens => lens.toFunB c) (normalized_comul_assoc C))
+    (hDirection _ (funext fun d => funext (target_compose C c d)) _
+      (cast_heq (congrArg C.carrier.B (target_compose C c d e).symm) f)) :)
 
 /-! ## Retrofunctor laws -/
 
@@ -455,15 +278,7 @@ theorem Hom.map_target (F : Hom C D) (c : C.carrier.A)
     (d : D.carrier.B (F.toLens.toFunA c)) :
     F.toLens.toFunA (target C c (F.toLens.toFunB c d)) =
       target D (F.toLens.toFunA c) d := by
-  have h := congrArg (fun lens => lens.toFunA c)
-    (F.map_normalizedComul)
-  change
-    (⟨F.toLens.toFunA c,
-      target D (F.toLens.toFunA c)⟩ :
-      (D.carrier ◃ D.carrier).A) =
-    ⟨F.toLens.toFunA c, fun d =>
-      F.toLens.toFunA
-        (target C c (F.toLens.toFunB c d))⟩ at h
+  have h := congrArg (fun lens => lens.toFunA c) F.map_normalizedComul
   exact (congrFun (eq_of_heq (Sigma.ext_iff.mp h).2) d).symm
 
 /-- A retrofunctor pulls a composite back to the composite of the pulled-back
@@ -476,61 +291,11 @@ theorem Hom.map_compose (F : Hom C D) (c : C.carrier.A)
       compose C c (F.toLens.toFunB c d)
         (F.toLens.toFunB (target C c (F.toLens.toFunB c d))
           (cast (congrArg D.carrier.B (F.map_target c d).symm) e)) := by
-  let leftTargets :
-      D.carrier.B (F.toLens.toFunA c) → D.carrier.A :=
-    target D (F.toLens.toFunA c)
-  let rightTargets :
-      D.carrier.B (F.toLens.toFunA c) → D.carrier.A :=
-    fun d => F.toLens.toFunA
-      (target C c (F.toLens.toFunB c d))
-  let targetsEq : leftTargets = rightTargets :=
+  have hTargets : target D (F.toLens.toFunA c) =
+      fun d => F.toLens.toFunA (target C c (F.toLens.toFunB c d)) :=
     funext fun d => (F.map_target c d).symm
-  let leftPosition : (D.carrier ◃ D.carrier).A :=
-    ⟨F.toLens.toFunA c, leftTargets⟩
-  let rightPosition : (D.carrier ◃ D.carrier).A :=
-    ⟨F.toLens.toFunA c, rightTargets⟩
-  let positionEq : leftPosition = rightPosition :=
-    congrArg
-      (fun current =>
-        (⟨F.toLens.toFunA c, current⟩ :
-          (D.carrier ◃ D.carrier).A)) targetsEq
-  let leftDirection :
-      (D.carrier ◃ D.carrier).B
-        leftPosition :=
-    ⟨d, e⟩
-  let rightDirection :
-      (D.carrier ◃ D.carrier).B
-        rightPosition :=
-    ⟨d, cast (congrArg D.carrier.B
-      (F.map_target c d).symm) e⟩
-  have hTransport :
-      cast (congrArg (D.carrier ◃ D.carrier).B
-        positionEq)
-        leftDirection = rightDirection := by
-    have hCast := cast_comp_direction
-      (P := D.carrier) (Q := D.carrier)
-      (F.toLens.toFunA c) targetsEq d e
-    convert hCast using 1
-  have h := lens_toFunB_apply_eq_of_eq
-    (F.map_normalizedComul).symm c leftDirection
-  have hPosition :
-      congrArg (D.carrier ◃ D.carrier).B
-        (congrArg (fun lens => lens.toFunA c)
-          (F.map_normalizedComul).symm).symm =
-      congrArg (D.carrier ◃ D.carrier).B
-        positionEq :=
-    Subsingleton.elim _ _
-  have hTransportActual :
-      cast (congrArg (D.carrier ◃ D.carrier).B
-        (congrArg (fun lens => lens.toFunA c)
-          (F.map_normalizedComul).symm).symm) leftDirection =
-        rightDirection := by grind
-  rw [hTransportActual] at h
-  change compose C c (F.toLens.toFunB c d)
-      (F.toLens.toFunB (target C c (F.toLens.toFunB c d))
-        (cast (congrArg D.carrier.B (F.map_target c d).symm) e)) =
-    F.toLens.toFunB c (compose D (F.toLens.toFunA c) d e) at h
-  exact h.symm
+  exact (congr_heq (congr_arg_heq (fun lens => lens.toFunB c) F.map_normalizedComul)
+    (heq_of_cast_eq _ (cast_comp_direction (F.toLens.toFunA c) hTargets d e)) :)
 
 /-! ## Constructing retrofunctors from category laws -/
 
@@ -549,71 +314,16 @@ private theorem normalizedComul_natural_of_categoryLaws
             (cast (congrArg D.carrier.B (mapTarget c d).symm) e))) :
     normalizedComul D ∘ₗ F =
       (F ◃ₗ F) ∘ₗ normalizedComul C := by
-  let hobj : ∀ c : C.carrier.A,
-      Lens.mapObj (normalizedComul D ∘ₗ F)
-          (⟨c, id⟩ : C.carrier.Obj (C.carrier.B c)) =
-        Lens.mapObj ((F ◃ₗ F) ∘ₗ normalizedComul C)
-          (⟨c, id⟩ : C.carrier.Obj (C.carrier.B c)) := fun c => by
-    let leftTargets :
-        D.carrier.B (F.toFunA c) → D.carrier.A :=
-      target D (F.toFunA c)
-    let rightTargets :
-        D.carrier.B (F.toFunA c) → D.carrier.A :=
-      fun d => F.toFunA (target C c (F.toFunB c d))
-    let targetsEq : leftTargets = rightTargets :=
-      funext fun d => (mapTarget c d).symm
-    let leftPosition : (D.carrier ◃ D.carrier).A :=
-      ⟨F.toFunA c, leftTargets⟩
-    let rightPosition : (D.carrier ◃ D.carrier).A :=
-      ⟨F.toFunA c, rightTargets⟩
-    let positionEq : leftPosition = rightPosition :=
-      congrArg
-        (fun current =>
-          (⟨F.toFunA c, current⟩ :
-            (D.carrier ◃ D.carrier).A))
-        targetsEq
-    apply Sigma.ext positionEq
-    apply Function.hfunext
-      (congrArg (D.carrier ◃ D.carrier).B positionEq)
-    intro leftDirection rightDirection hDirection
-    have hcast :
-        cast (congrArg (D.carrier ◃ D.carrier).B positionEq)
-            leftDirection = rightDirection :=
-      (cast_eq_iff_heq).2 hDirection
-    rcases leftDirection with ⟨d, e⟩
-    let canonical : (D.carrier ◃ D.carrier).B rightPosition :=
-      ⟨d, cast (congrArg D.carrier.B (mapTarget c d).symm) e⟩
-    have hcanonical :
-        cast (congrArg (D.carrier ◃ D.carrier).B positionEq)
-            (⟨d, e⟩ : (D.carrier ◃ D.carrier).B leftPosition) =
-          canonical := by
-      have hCast := cast_comp_direction
-        (P := D.carrier) (Q := D.carrier)
-        (F.toFunA c) targetsEq d e
-      convert hCast using 1
-    have hright : canonical = rightDirection :=
-      hcanonical.symm.trans hcast
-    subst rightDirection
-    apply heq_of_eq
-    rw [hcanonical]
-    dsimp only [Lens.mapObj, Lens.comp, normalizedComul, Lens.compMap]
-    change F.toFunB c (compose D (F.toFunA c) d e) =
-      compose C c (F.toFunB c d)
-        (F.toFunB (target C c (F.toFunB c d))
-          (cast (congrArg D.carrier.B (mapTarget c d).symm) e))
-    exact mapCompose c d e
-  let hA : ∀ c,
-      (normalizedComul D ∘ₗ F).toFunA c =
-        ((F ◃ₗ F) ∘ₗ normalizedComul C).toFunA c :=
-    fun c => congrArg Sigma.fst (hobj c)
-  refine Lens.ext _ _ hA ?_
+  have hTargets (c : C.carrier.A) : target D (F.toFunA c) =
+      fun d => F.toFunA (target C c (F.toFunB c d)) :=
+    funext fun d => (mapTarget c d).symm
+  apply Lens.ext_mapObj
   intro c
-  apply eq_of_heq
-  have hraw :
-      (normalizedComul D ∘ₗ F).toFunB c ≍
-        ((F ◃ₗ F) ∘ₗ normalizedComul C).toFunB c :=
-    (Sigma.ext_iff.mp (hobj c)).2
-  grind
+  apply Sigma.ext (congrArg (Sigma.mk (F.toFunA c)) (hTargets c))
+  apply Function.hfunext (congrArg (fun t => (D.carrier ◃ D.carrier).B ⟨_, t⟩) (hTargets c))
+  rintro ⟨d, e⟩ rightDirection hDirection
+  obtain rfl := (cast_comp_direction _ (hTargets c) d e).symm.trans (cast_eq_iff_heq.2 hDirection)
+  exact heq_of_eq (mapCompose c d e)
 
 /-- Construct a comonoid homomorphism from a carrier lens satisfying the three
 outgoing-category laws of a retrofunctor. This is the converse of
@@ -635,12 +345,7 @@ def Hom.ofCategoryLaws (F : Lens C.carrier D.carrier)
             (cast (congrArg D.carrier.B (mapTarget c d).symm) e))) :
     Hom C D where
   toLens := F
-  map_counit := by
-    refine Lens.ext _ _ (fun _ => rfl) ?_
-    intro c
-    funext direction
-    cases direction
-    exact mapIdentity c
+  map_counit := Lens.ext _ _ (fun _ => rfl) fun c => funext fun _ => mapIdentity c
   map_comul := by
     simpa only [normalizedComul_eq] using
       normalizedComul_natural_of_categoryLaws F mapTarget mapCompose

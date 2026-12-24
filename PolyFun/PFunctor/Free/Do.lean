@@ -142,7 +142,7 @@ open DemonicWP
 the postcondition of every response. Registered in the scope `PFunctor.FreeM.DemonicWP`. -/
 theorem lift (a : P.A) (Q : P.B a → Prop) (E : EStack⟨⟩) :
     Triple (FreeM.lift (P := P) a) (∀ b, Q b) Q E :=
-  ⟨by rw [wp_eq_allOutputs]; exact fun h b _ => h b⟩
+  ⟨by rw [wp_eq_allOutputs]; exact (allOutputs_lift a Q).mpr⟩
 
 /-- A node written with the constructor: every continuation must meet the postcondition.
 Registered in the scope `PFunctor.FreeM.DemonicWP`. -/
@@ -161,9 +161,7 @@ open AngelicWP
 the scope `PFunctor.FreeM.AngelicWP`. -/
 theorem lift_angelic (a : P.A) (Q : P.B a → Prop) (E : EStack⟨⟩) :
     Triple (FreeM.lift (P := P) a) (∃ b, Q b) Q E :=
-  ⟨by
-    rw [wp_eq_someOutput]
-    exact fun ⟨b, hb⟩ => ⟨b, by rw [← mem_support, support_lift]; exact Set.mem_univ b, hb⟩⟩
+  ⟨by rw [wp_eq_someOutput]; exact (someOutput_lift a Q).mpr⟩
 
 end Angelic
 

@@ -185,13 +185,8 @@ theorem ReachableIn.step {s : DynSystem S p} {n : ℕ} {st st' : S}
   exact ⟨.step d pre, hpre⟩
 
 @[simp] theorem reachableIn_zero_iff {s : DynSystem S p} {st st' : S} :
-    s.ReachableIn 0 st st' ↔ st' = st := by
-  constructor
-  · rintro ⟨pre, hpre⟩
-    cases pre
-    exact hpre.symm
-  · rintro rfl
-    exact .refl s _
+    s.ReachableIn 0 st st' ↔ st' = st :=
+  ⟨fun ⟨.nil, hlast⟩ => hlast.symm, fun h => ⟨.nil, h.symm⟩⟩
 
 /-- Reachability composes, with the second orbit's length first, as in `Prefix.append`. -/
 theorem ReachableIn.add' {s : DynSystem S p} {m n : ℕ} {st mid st' : S}
@@ -332,23 +327,13 @@ theorem relUpTo_of_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ :
 /-- Prefix matching is equivalent to pointwise matching at every index in the
 prefix. This is the elimination form of `RelUpTo`; unlike
 `relUpTo_of_pointwise`, it requires no hypothesis about later steps. -/
-theorem relUpTo_iff_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ : Run s₂)
-    (n : ℕ) :
-    RelUpTo rel r₁ r₂ n ↔
-      ∀ k, k < n → rel ⟨r₁.state k, r₁.dir k⟩ ⟨r₂.state k, r₂.dir k⟩ := by
+theorem relUpTo_iff_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ : Run s₂) (n : ℕ) :
+    RelUpTo rel r₁ r₂ n ↔ ∀ k, k < n → rel ⟨r₁.state k, r₁.dir k⟩ ⟨r₂.state k, r₂.dir k⟩ := by
   induction n generalizing r₁ r₂ with
   | zero => simp
   | succ n ih =>
-      constructor
-      · rintro ⟨hhead, htail⟩ k hk
-        cases k with
-        | zero => exact hhead
-        | succ k =>
-            exact (ih r₁.tail r₂.tail).mp htail k (Nat.lt_of_succ_lt_succ hk)
-      · intro h
-        exact ⟨h 0 (Nat.zero_lt_succ n),
-          (ih r₁.tail r₂.tail).mpr fun k hk =>
-            h k.succ (Nat.succ_lt_succ hk)⟩
+      rw [relUpTo_succ, ih, Nat.forall_lt_succ_left]
+      rfl
 
 /-- Pointwise step matching implies full run matching. -/
 theorem rel_of_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ : Run s₂)
@@ -358,13 +343,9 @@ theorem rel_of_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ : Run
 /-- Full run matching is equivalent to matching the two concrete steps at
 every time index. -/
 theorem rel_iff_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ : Run s₂) :
-    Rel rel r₁ r₂ ↔
-      ∀ n, rel ⟨r₁.state n, r₁.dir n⟩ ⟨r₂.state n, r₂.dir n⟩ := by
-  constructor
-  · intro h n
-    exact (relUpTo_iff_pointwise rel r₁ r₂ (n + 1)).mp (h (n + 1)) n
-      (Nat.lt_succ_self n)
-  · exact rel_of_pointwise rel r₁ r₂
+    Rel rel r₁ r₂ ↔ ∀ n, rel ⟨r₁.state n, r₁.dir n⟩ ⟨r₂.state n, r₂.dir n⟩ :=
+  ⟨fun h n => (relUpTo_iff_pointwise rel r₁ r₂ (n + 1)).mp (h (n + 1)) n n.lt_succ_self,
+    rel_of_pointwise rel r₁ r₂⟩
 
 end Run
 
@@ -439,9 +420,8 @@ theorem trace_memoryless (f : I → O) (o : O) (is : List I) :
 /-- After a word ending in `i`, the memoryless machine of `f` is in the state `f i`, whatever the
 earlier inputs and the initial state (Niu–Spivak, Example 4.9 (p. 87)). -/
 theorem run_memoryless_append_singleton (f : I → O) (o : O) (is : List I) (i : I) :
-    (memoryless f).run o (is ++ [i]) = f i := by
-  rw [run_append]
-  rfl
+    (memoryless f).run o (is ++ [i]) = f i :=
+  run_append (memoryless f) o is [i]
 
 /-- Along an input stream, the memoryless machine of `f` outputs at time `n + 1` the value of `f`
 at the input of time `n` (Niu–Spivak, Example 4.9 (p. 87)). -/
@@ -520,22 +500,10 @@ theorem accepts_toHalting_iff (m : MooreMachine S Bool A) (s : S) (w : List A) :
   induction w generalizing s with
   | nil => simp [HaltingAutomaton.Accepts, acceptsFrom_toHalting_nil, outputOn]
   | cons a w ih =>
-    have hacc : m.toHalting.Accepts s (a :: w) ↔
-        m.output s = false ∧ m.toHalting.Accepts (m.transition s a) w := by
-      unfold HaltingAutomaton.Accepts
-      rw [acceptsFrom_toHalting_cons]
-      cases m.output s <;> simp
-    have hpre : (∀ k < (a :: w).length, m.outputOn s ((a :: w).take k) = false) ↔
-        m.output s = false ∧ ∀ k < w.length, m.outputOn (m.transition s a) (w.take k) = false := by
-      constructor
-      · intro hk
-        exact ⟨hk 0 (Nat.succ_pos _), fun k hk' => hk (k + 1) (Nat.succ_lt_succ hk')⟩
-      · rintro ⟨h0, hk⟩ k hk'
-        cases k with
-        | zero => exact h0
-        | succ k => exact hk k (Nat.lt_of_succ_lt_succ hk')
-    rw [hacc, hpre, ih]
-    exact and_left_comm
+    -- Split off the head letter on both sides.
+    rw [HaltingAutomaton.Accepts, acceptsFrom_toHalting_cons, Bool.and_eq_true, Bool.not_eq_true',
+      List.length_cons, Nat.forall_lt_succ_left]
+    exact (and_congr_right fun _ => ih (m.transition s a)).trans and_left_comm
 
 end MooreMachine
 
@@ -549,8 +517,7 @@ Example 4.21 (pp. 91–92)). -/
 theorem accepts_toHalting_iff (a : DeterministicAutomaton.{u} Bool I) (w : List I) :
     a.toMooreMachine.toHalting.Accepts a.start w ↔
       a.Accepts w ∧ ∀ k < w.length, ¬ a.Accepts (w.take k) := by
-  rw [MooreMachine.accepts_toHalting_iff]
-  simp only [Accepts, Bool.not_eq_true]
+  simp [MooreMachine.accepts_toHalting_iff, Accepts]
 
 end DeterministicAutomaton
 
@@ -563,15 +530,9 @@ variable {V : Type uA} {E : Type uB}
 /-- In the system of a graph, a vertex `w` is reachable from `u` in one step exactly when some
 edge has source `u` and target `w` (Niu–Spivak, Example 4.26 (p. 93)). -/
 theorem reachableIn_ofGraph_one_iff (src tgt : E → V) (u w : V) :
-    (ofGraph src tgt).ReachableIn 1 u w ↔ ∃ e, src e = u ∧ tgt e = w := by
-  constructor
-  · rintro ⟨pre, hlast⟩
-    cases pre with
-    | step d tail =>
-      cases tail
-      exact ⟨Subtype.val d, Subtype.property d, hlast⟩
-  · rintro ⟨e, rfl, rfl⟩
-    exact ReachableIn.step (⟨e, rfl⟩ : {e' : E // src e' = src e}) (ReachableIn.refl _ _)
+    (ofGraph src tgt).ReachableIn 1 u w ↔ ∃ e, src e = u ∧ tgt e = w :=
+  ⟨fun ⟨.step ⟨e, hsrc⟩ .nil, htgt⟩ => ⟨e, hsrc, htgt⟩,
+    fun ⟨e, hsrc, htgt⟩ => ⟨.step ⟨e, hsrc⟩ .nil, htgt⟩⟩
 
 end DynSystem
 

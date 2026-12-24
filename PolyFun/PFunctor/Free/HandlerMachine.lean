@@ -127,29 +127,19 @@ queries, their adaptive order and the handler's dependent answer type. -/
 theorem runPrefix_resume (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) :
     (runPrefix impl fuel phase >>= fun out => denote impl out.phase) = denote impl phase := by
-  induction fuel generalizing phase with
-  | zero => simp [runPrefix]
-  | succ fuel ih =>
-      cases phase with
-      | caller program =>
-          cases program with
-          | pure value => simp [runPrefix, denote]
-          | liftBind a next =>
-              simpa [runPrefix, Prefix.admin, bind_map_left, denote] using
-                ih (.handler a (impl a) next)
-      | handler a program next =>
-          cases program with
-          | pure answer =>
-              simpa [runPrefix, Prefix.admin, bind_map_left, denote] using
-                ih (.caller (next answer))
-          | liftBind b rest =>
-              simp only [runPrefix, denote]
-              apply congrArg (FreeM.liftBind b)
-              funext answer
-              change (Prefix.query <$> runPrefix impl fuel (.handler a (rest answer) next) >>=
-                fun out => denote impl out.phase) = denote impl (.handler a (rest answer) next)
-              rw [bind_map_left]
-              exact ih (.handler a (rest answer) next)
+  match fuel, phase with
+  | 0, _ => simp [runPrefix]
+  | _ + 1, .caller (.pure _) => simp [runPrefix, denote]
+  | fuel + 1, .caller (.liftBind a next) =>
+      simpa [runPrefix, Prefix.admin, denote] using
+        runPrefix_resume impl fuel (.handler a (impl a) next)
+  | fuel + 1, .handler _ (.pure answer) next =>
+      simpa [runPrefix, Prefix.admin, denote] using
+        runPrefix_resume impl fuel (.caller (next answer))
+  | fuel + 1, .handler a (.liftBind b rest) next =>
+      exact congrArg (FreeM.liftBind b) <| funext fun answer =>
+        (bind_map_left Prefix.query _ fun out => denote impl out.phase).trans
+          (runPrefix_resume impl fuel (.handler a (rest answer) next))
 
 /-- For every prefix returned by `runPrefix impl fuel phase`, the sum of the administrative
 and query counters is at most `fuel`. -/
@@ -157,35 +147,19 @@ theorem runPrefix_transitions (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) :
     AllOutputs (fun out => out.administrative + out.queries ≤ fuel)
       (runPrefix impl fuel phase) := by
-  induction fuel generalizing phase with
-  | zero => simp [runPrefix, allOutputs_pure]
-  | succ fuel ih =>
-      cases phase with
-      | caller program =>
-          cases program with
-          | pure value => simp [runPrefix, allOutputs_pure]
-          | liftBind a next =>
-              rw [runPrefix, allOutputs_map]
-              intro out hout
-              have h := ih (.handler a (impl a) next) out hout
-              change out.administrative + 1 + out.queries ≤ fuel + 1
-              omega
-      | handler a program next =>
-          cases program with
-          | pure answer =>
-              rw [runPrefix, allOutputs_map]
-              intro out hout
-              have h := ih (.caller (next answer)) out hout
-              change out.administrative + 1 + out.queries ≤ fuel + 1
-              omega
-          | liftBind b rest =>
-              rw [runPrefix, allOutputs_liftBind]
-              intro answer
-              rw [allOutputs_map]
-              intro out hout
-              have h := ih (.handler a (rest answer) next) out hout
-              change out.administrative + (out.queries + 1) ≤ fuel + 1
-              omega
+  match fuel, phase with
+  | 0, _ | _ + 1, .caller (.pure _) => simp [runPrefix, allOutputs_pure]
+  | fuel + 1, .caller (.liftBind a next) =>
+      simpa [runPrefix, Function.comp_def, Prefix.admin, Nat.add_right_comm _ 1] using
+        runPrefix_transitions impl fuel (.handler a (impl a) next)
+  | fuel + 1, .handler _ (.pure answer) next =>
+      simpa [runPrefix, Function.comp_def, Prefix.admin, Nat.add_right_comm _ 1] using
+        runPrefix_transitions impl fuel (.caller (next answer))
+  | fuel + 1, .handler a (.liftBind b rest) next =>
+      rw [runPrefix, allOutputs_liftBind]
+      intro answer
+      simpa [Function.comp_def, Prefix.query, ← Nat.add_assoc] using
+        runPrefix_transitions impl fuel (.handler a (rest answer) next)
 
 /-- A sufficient fuel budget from total roll bounds (`IsTotalRollBound`). For a caller with
 bound `n`, the predicate requires `n * (handlerLimit + 2) ≤ fuel`, allowing entry, return and
@@ -207,54 +181,26 @@ theorem runPrefix_complete_of_budget (impl : (a : P.A) → FreeM Q (P.B a))
     (fuel : ℕ) (phase : Phase P Q α) (hbudget : Budget handlerLimit phase fuel) :
     AllOutputs (fun out => ∃ value, out.phase = Phase.caller (FreeM.pure value))
       (runPrefix impl fuel phase) := by
-  induction fuel generalizing phase with
-  | zero =>
-      cases phase with
-      | caller program =>
-          obtain ⟨n, hprogram, hsize⟩ := hbudget
-          cases program with
-          | pure value => simp [runPrefix, allOutputs_pure]
-          | liftBind a next =>
-              have hpos := Nat.mul_pos hprogram.1 (show 0 < handlerLimit + 2 by omega)
-              omega
-      | handler a program next =>
-          obtain ⟨n, k, _, _, hsize⟩ := hbudget
-          omega
-  | succ fuel ih =>
-      cases phase with
-      | caller program =>
-          obtain ⟨n, hprogram, hsize⟩ := hbudget
-          cases program with
-          | pure value => simp [runPrefix, allOutputs_pure]
-          | liftBind a next =>
-              rw [isTotalRollBound_liftBind_iff] at hprogram
-              obtain ⟨hpos, hnext⟩ := hprogram
-              cases n with
-              | zero => omega
-              | succ n =>
-                  rw [runPrefix, allOutputs_map]
-                  apply ih (.handler a (impl a) next)
-                  refine ⟨n, handlerLimit, himpl a, ?_, ?_⟩
-                  · simpa using hnext
-                  · simp only [Nat.succ_mul] at hsize
-                    omega
-      | handler a program next =>
-          obtain ⟨n, k, hprogram, hnext, hsize⟩ := hbudget
-          cases program with
-          | pure answer =>
-              rw [runPrefix, allOutputs_map]
-              exact ih (.caller (next answer)) ⟨n, hnext answer, by omega⟩
-          | liftBind b rest =>
-              rw [isTotalRollBound_liftBind_iff] at hprogram
-              obtain ⟨hpos, hrest⟩ := hprogram
-              cases k with
-              | zero => omega
-              | succ k =>
-                  rw [runPrefix, allOutputs_liftBind]
-                  intro answer
-                  rw [allOutputs_map]
-                  exact ih (.handler a (rest answer) next)
-                    ⟨n, k, by simpa using hrest answer, hnext, by omega⟩
+  -- The budget rules out the omitted cases.
+  match fuel, phase, hbudget with
+  | 0, .caller (.pure _), _ | _ + 1, .caller (.pure _), _ => simp [runPrefix, allOutputs_pure]
+  | 0, .caller (.liftBind _ _), ⟨_, ⟨hpos, _⟩, hsize⟩ =>
+      exact absurd hsize (Nat.mul_pos hpos (Nat.succ_pos _)).not_ge
+  | fuel + 1, .caller (.liftBind a next), ⟨n + 1, ⟨_, hnext⟩, hsize⟩ =>
+      rw [runPrefix, allOutputs_map]
+      rw [Nat.succ_mul] at hsize
+      exact runPrefix_complete_of_budget impl handlerLimit himpl fuel (.handler a (impl a) next)
+        ⟨n, handlerLimit, himpl a, hnext, by omega⟩
+  | fuel + 1, .handler _ (.pure answer) next, ⟨n, _, _, hnext, hsize⟩ =>
+      rw [runPrefix, allOutputs_map]
+      exact runPrefix_complete_of_budget impl handlerLimit himpl fuel (.caller (next answer))
+        ⟨n, hnext answer, by omega⟩
+  | fuel + 1, .handler a (.liftBind b rest) next, ⟨n, k + 1, ⟨_, hrest⟩, hnext, hsize⟩ =>
+      rw [runPrefix, allOutputs_liftBind]
+      intro answer
+      rw [allOutputs_map]
+      exact runPrefix_complete_of_budget impl handlerLimit himpl fuel
+        (.handler a (rest answer) next) ⟨n, k, hrest answer, hnext, by omega⟩
 
 /-- If the caller makes at most `calls` calls and every handler makes at most `inner` queries,
 with `calls * (inner + 2)` fuel every returned prefix contains a caller that has returned. The
@@ -272,24 +218,13 @@ over `Q` preserves the inner queries and their order. -/
 theorem map_result_runPrefix (impl : (a : P.A) → FreeM Q (P.B a))
     (program : FreeM P α) (calls inner : ℕ)
     (hprogram : program.IsTotalRollBound calls) (himpl : ∀ a, (impl a).IsTotalRollBound inner) :
-    (fun out => result out.phase) <$>
-        runPrefix impl (calls * (inner + 2)) (.caller program) =
+    (fun out => result out.phase) <$> runPrefix impl (calls * (inner + 2)) (.caller program) =
       some <$> program.liftM impl := by
-  let execution := runPrefix impl (calls * (inner + 2)) (.caller program)
-  have hcomplete := runPrefix_complete impl program calls inner hprogram himpl
-  calc
-    (fun out => result out.phase) <$> execution =
-        execution >>= (fun out => some <$> denote impl out.phase) := by
-      rw [← LawfulMonad.bind_pure_comp]
-      rw [← WeaklyLawfulMonadAttach.attach_bind_val (x := execution),
-        ← WeaklyLawfulMonadAttach.attach_bind_val (x := execution)]
-      apply bind_congr
-      intro out
-      obtain ⟨value, hvalue⟩ := hcomplete out.val out.property
-      rw [hvalue]
-      rfl
-    _ = some <$> program.liftM impl := by
-      rw [← _root_.map_bind, runPrefix_resume]
-      rfl
+  change _ = some <$> denote impl (.caller program)
+  rw [← runPrefix_resume impl (calls * (inner + 2)), _root_.map_bind, ← LawfulMonad.bind_pure_comp]
+  refine bind_congr_of_canReturn _ fun out hout => ?_
+  obtain ⟨value, hvalue⟩ := runPrefix_complete impl program calls inner hprogram himpl out hout
+  rw [hvalue]
+  rfl
 
 end PFunctor.FreeM.HandlerMachine

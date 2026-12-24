@@ -403,8 +403,8 @@ def cast {P Q : PFunctor.{uA, uB}} (hA : P.A = Q.A) (hB : ∀ a, P.B a = Q.B (ca
   equivB := fun a => _root_.Equiv.cast (hB a)
 
 theorem symm_equivA_comp_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    (e : P ≃ₚ Q) : e.symm.equivA ∘ e.equivA = id := by
-  simp [Equiv.symm]
+    (e : P ≃ₚ Q) : e.symm.equivA ∘ e.equivA = id :=
+  e.equivA.symm_comp_self
 
 /-- An equivalence of polynomial functors is an equivalence of their answer indices: a position
 with an answer goes to the image position with the image answer. -/
@@ -425,10 +425,7 @@ theorem idxEquiv_symm_mk {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB�
 /-- The position of the answer index that an equivalence pulls back is the pulled-back
 position. -/
 @[simp] theorem idxEquiv_symm_apply_fst {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
-    (e : P ≃ₚ Q) (index : Q.Idx) : (e.idxEquiv.symm index).1 = e.equivA.symm index.1 := by
-  obtain ⟨index, rfl⟩ := e.idxEquiv.surjective index
-  rw [e.idxEquiv.symm_apply_apply]
-  exact (e.equivA.symm_apply_apply index.1).symm
+    (e : P ≃ₚ Q) (index : Q.Idx) : (e.idxEquiv.symm index).1 = e.equivA.symm index.1 := rfl
 
 @[simp] theorem idxEquiv_refl (P : PFunctor.{uA, uB}) :
     (Equiv.refl P).idxEquiv = _root_.Equiv.refl P.Idx := rfl
@@ -445,60 +442,39 @@ lemma equivB_symm_apply_of_eq (e : P ≃ₚ Q) {a a' : P.A} (ha : e.equivA a = e
     (b : P.B a') :
     (e.equivB a).symm ((_root_.Equiv.cast (congrArg Q.B ha)).symm ((e.equivB a') b)) =
       _root_.cast (congrArg P.B (e.equivA.injective ha).symm) b := by
-  have ha' : a = a' := e.equivA.injective ha
-  cases ha'
+  obtain rfl := e.equivA.injective ha
   simp
 
 /-- Cast-normalization helper for `symm.equivB` under equal `symm.equivA` images. -/
 lemma symm_equivB_symm_apply_of_eq (e : P ≃ₚ Q) {a a' : Q.A}
     (ha : e.symm.equivA a = e.symm.equivA a') (b : Q.B a') :
     (e.symm.equivB a).symm ((_root_.Equiv.cast (congrArg P.B ha)).symm ((e.symm.equivB a') b)) =
-      _root_.cast (congrArg Q.B (e.symm.equivA.injective ha).symm) b := by
-  simpa using equivB_symm_apply_of_eq (e := e.symm) (a := a) (a' := a') (ha := ha) (b := b)
+      _root_.cast (congrArg Q.B (e.symm.equivA.injective ha).symm) b :=
+  equivB_symm_apply_of_eq e.symm ha b
 
 /-- Specialized cast-normalization for `e` followed by `e.symm`. -/
 lemma equivB_symm_apply (e : P ≃ₚ Q) (a : P.A) (b : P.B (e.equivA.symm (e.equivA a))) :
     (e.equivB a).symm ((e.symm.equivB (e.equivA a)).symm b) =
-      _root_.cast (congrArg P.B (e.equivA.symm_apply_apply a)) b := by
-  have hEqA : e.equivA a = e.equivA (e.equivA.symm (e.equivA a)) := by
-    simp
-  simp only [PFunctor.Equiv.symm]
-  exact equivB_symm_apply_of_eq (e := e)
-    (a := a) (a' := e.equivA.symm (e.equivA a))
-    (ha := hEqA) (b := b)
+      _root_.cast (congrArg P.B (e.equivA.symm_apply_apply a)) b :=
+  equivB_symm_apply_of_eq e (e.equivA.apply_symm_apply (e.equivA a)).symm b
 
 /-- Specialized cast-normalization for `e.symm` followed by `e`. -/
 lemma symm_equivB_symm_apply (e : P ≃ₚ Q) (a : Q.A) (b : Q.B (e.equivA (e.equivA.symm a))) :
     (e.symm.equivB a).symm ((e.equivB (e.equivA.symm a)).symm b) =
-      _root_.cast (congrArg Q.B (e.equivA.apply_symm_apply a)) b := by
-  change ((_root_.Equiv.cast (congrArg Q.B ((_root_.Equiv.symm_apply_eq e.equivA).mp rfl))).symm
-      ((e.equivB (e.equivA.symm a)) ((e.equivB (e.equivA.symm a)).symm b))) = _
-  rw [_root_.Equiv.apply_symm_apply (e.equivB (e.equivA.symm a)) b]
-  change _root_.cast (congrArg Q.B ((_root_.Equiv.symm_apply_eq e.equivA).mp rfl)).symm b =
-    _root_.cast (congrArg Q.B (e.equivA.apply_symm_apply a)) b
-  simp
+      _root_.cast (congrArg Q.B (e.equivA.apply_symm_apply a)) b :=
+  congrArg (_root_.cast _) ((e.equivB (e.equivA.symm a)).apply_symm_apply b)
 
 /-- Applying `equivB` and then `symm.equivB` gives a cast. -/
 lemma symm_equivB_equivB (e : P ≃ₚ Q) (a : P.A) (b : P.B a) :
     e.symm.equivB (e.equivA a) (e.equivB a b) =
-      _root_.cast (congrArg P.B (e.equivA.symm_apply_apply a).symm) b := by
-  change (((_root_.Equiv.cast _).trans
-    (e.equivB (e.equivA.symm (e.equivA a))).symm) (e.equivB a b)) = _
-  simp only [_root_.Equiv.trans_apply]
-  exact equivB_symm_apply_of_eq e
-    (a := e.equivA.symm (e.equivA a)) (a' := a)
-    (ha := e.equivA.apply_symm_apply _) (b := b)
+      _root_.cast (congrArg P.B (e.equivA.symm_apply_apply a).symm) b :=
+  equivB_symm_apply_of_eq e (e.equivA.apply_symm_apply (e.equivA a)) b
 
 /-- Applying `symm.equivB` and then `equivB` gives a cast. -/
-lemma equivB_symm_equivB (e : P ≃ₚ Q) (a : Q.A)
-    (b : Q.B a) :
+lemma equivB_symm_equivB (e : P ≃ₚ Q) (a : Q.A) (b : Q.B a) :
     e.equivB (e.equivA.symm a) (e.symm.equivB a b) =
-      _root_.cast
-        (congrArg Q.B (e.equivA.apply_symm_apply a).symm) b := by
-  change ((e.equivB (e.equivA.symm a)))
-    (((_root_.Equiv.cast _).trans
-      (e.equivB (e.equivA.symm a)).symm) b) = _
-  simp [_root_.Equiv.trans_apply]
+      _root_.cast (congrArg Q.B (e.equivA.apply_symm_apply a).symm) b :=
+  (e.equivB (e.equivA.symm a)).apply_symm_apply _
 
 end Equiv
 

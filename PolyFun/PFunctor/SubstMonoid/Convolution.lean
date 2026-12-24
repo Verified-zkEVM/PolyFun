@@ -81,22 +81,10 @@ private theorem action_assoc (C : Comonoid.{cA, cB})
         actionMap C (p ◃ q) r =
       (Lens.id (p ⊗ C.carrier) ◃ₗ actionMap C q r) ∘ₗ
         actionMap C p (q ◃ r) ∘ₗ
-        (Lens.Equiv.compAssoc.toLens ⊗ₗ Lens.id C.carrier) := by
-  change
-    (Lens.id (p ⊗ C.carrier) ◃ₗ
-        Lens.duoidalLens q r C.carrier C.carrier) ∘ₗ
-      Lens.duoidalLens p (q ◃ r) C.carrier
-        (C.carrier ◃ C.carrier) ∘ₗ
-      (Lens.Equiv.compAssoc.toLens ⊗ₗ
-        (Lens.Equiv.compAssoc.toLens ∘ₗ
-          (C.comul ◃ₗ Lens.id C.carrier) ∘ₗ C.comul)) =
-    (Lens.id (p ⊗ C.carrier) ◃ₗ
-        Lens.duoidalLens q r C.carrier C.carrier) ∘ₗ
-      Lens.duoidalLens p (q ◃ r) C.carrier
-        (C.carrier ◃ C.carrier) ∘ₗ
-      (Lens.Equiv.compAssoc.toLens ⊗ₗ
-        ((Lens.id C.carrier ◃ₗ C.comul) ∘ₗ C.comul))
-  rw [C.comul_assoc]
+        (Lens.Equiv.compAssoc.toLens ⊗ₗ Lens.id C.carrier) :=
+  congrArg (fun l => (Lens.id (p ⊗ C.carrier) ◃ₗ Lens.duoidalLens q r C.carrier C.carrier) ∘ₗ
+    Lens.duoidalLens p (q ◃ r) C.carrier (C.carrier ◃ C.carrier) ∘ₗ
+      (Lens.Equiv.compAssoc.toLens ⊗ₗ l)) C.comul_assoc
 
 /-- The unique lens from the post-action composition unit to the universe
 instance required by `M.one`. It carries no mathematical data; it only
@@ -150,15 +138,10 @@ private theorem one_mul_factor (C : Comonoid.{cA, cB})
         actionMap C y (ihom C.carrier M.carrier) ∘ₗ
         (Lens.Equiv.yComp.invLens ⊗ₗ Lens.id C.carrier) =
       Lens.Equiv.yComp.invLens ∘ₗ
-        Lens.eval C.carrier M.carrier := by
-  apply Lens.cancel_toLens Lens.Equiv.yComp
-  change
-    Lens.eval C.carrier M.carrier ∘ₗ
-        (Lens.id (ihom C.carrier M.carrier) ⊗ₗ
-          (Lens.Equiv.yComp.toLens ∘ₗ
-            (C.counit ◃ₗ Lens.id C.carrier) ∘ₗ C.comul)) =
-      Lens.eval C.carrier M.carrier
-  rw [C.counit_comul, Lens.tensorMap_id, Lens.comp_id]
+        Lens.eval C.carrier M.carrier :=
+  Lens.cancel_toLens Lens.Equiv.yComp <| congrArg
+    (fun l => Lens.eval C.carrier M.carrier ∘ₗ (Lens.id (ihom C.carrier M.carrier) ⊗ₗ l))
+    C.counit_comul
 
 private theorem mul_one_factor (C : Comonoid.{cA, cB})
     (M : SubstMonoid.{mA, mB}) :
@@ -167,15 +150,10 @@ private theorem mul_one_factor (C : Comonoid.{cA, cB})
         actionMap C (ihom C.carrier M.carrier) y ∘ₗ
         (Lens.Equiv.compY.invLens ⊗ₗ Lens.id C.carrier) =
       Lens.Equiv.compY.invLens ∘ₗ
-        Lens.eval C.carrier M.carrier := by
-  apply Lens.cancel_toLens Lens.Equiv.compY
-  change
-    Lens.eval C.carrier M.carrier ∘ₗ
-        (Lens.id (ihom C.carrier M.carrier) ⊗ₗ
-          (Lens.Equiv.compY.toLens ∘ₗ
-            (Lens.id C.carrier ◃ₗ C.counit) ∘ₗ C.comul)) =
-      Lens.eval C.carrier M.carrier
-  rw [C.comul_counit, Lens.tensorMap_id, Lens.comp_id]
+        Lens.eval C.carrier M.carrier :=
+  Lens.cancel_toLens Lens.Equiv.compY <| congrArg
+    (fun l => Lens.eval C.carrier M.carrier ∘ₗ (Lens.id (ihom C.carrier M.carrier) ⊗ₗ l))
+    C.comul_counit
 
 private theorem convolution_mul_assoc_raw (C : Comonoid.{cA, cB})
     (M : SubstMonoid.{mA, mB}) :
@@ -186,62 +164,19 @@ private theorem convolution_mul_assoc_raw (C : Comonoid.{cA, cB})
         (((Lens.id (ihom C.carrier M.carrier) ◃ₗ
             Lens.curry (convolutionMulRaw C M)) ∘ₗ
           Lens.Equiv.compAssoc.toLens) ⊗ₗ Lens.id C.carrier) := by
+  let I := ihom C.carrier M.carrier
+  let ev : Lens (I ⊗ C.carrier) M.carrier := Lens.eval C.carrier M.carrier
   calc
-    _ = M.mul ∘ₗ (M.mul ◃ₗ Lens.id M.carrier) ∘ₗ
-        ((Lens.eval C.carrier M.carrier ◃ₗ
-            Lens.eval C.carrier M.carrier) ◃ₗ
-          Lens.eval C.carrier M.carrier) ∘ₗ
-        (actionMap C (ihom C.carrier M.carrier)
-            (ihom C.carrier M.carrier) ◃ₗ
-          Lens.id (ihom C.carrier M.carrier ⊗ C.carrier)) ∘ₗ
-        actionMap C
-          (ihom C.carrier M.carrier ◃ ihom C.carrier M.carrier)
-          (ihom C.carrier M.carrier) := rfl
-    _ = (M.mul ∘ₗ (Lens.id M.carrier ◃ₗ M.mul) ∘ₗ
-          Lens.Equiv.compAssoc.toLens) ∘ₗ
-        ((Lens.eval C.carrier M.carrier ◃ₗ
-            Lens.eval C.carrier M.carrier) ◃ₗ
-          Lens.eval C.carrier M.carrier) ∘ₗ
-        (actionMap C (ihom C.carrier M.carrier)
-            (ihom C.carrier M.carrier) ◃ₗ
-          Lens.id (ihom C.carrier M.carrier ⊗ C.carrier)) ∘ₗ
-        actionMap C
-          (ihom C.carrier M.carrier ◃ ihom C.carrier M.carrier)
-          (ihom C.carrier M.carrier) :=
-      congrArg
-        (fun l => l ∘ₗ
-          ((Lens.eval C.carrier M.carrier ◃ₗ
-              Lens.eval C.carrier M.carrier) ◃ₗ
-            Lens.eval C.carrier M.carrier) ∘ₗ
-          (actionMap C (ihom C.carrier M.carrier)
-              (ihom C.carrier M.carrier) ◃ₗ
-            Lens.id (ihom C.carrier M.carrier ⊗ C.carrier)) ∘ₗ
-          actionMap C
-            (ihom C.carrier M.carrier ◃ ihom C.carrier M.carrier)
-            (ihom C.carrier M.carrier)) M.mul_assoc
-    _ = M.mul ∘ₗ (Lens.id M.carrier ◃ₗ M.mul) ∘ₗ
-        (Lens.eval C.carrier M.carrier ◃ₗ
-          (Lens.eval C.carrier M.carrier ◃ₗ
-            Lens.eval C.carrier M.carrier)) ∘ₗ
-        (Lens.Equiv.compAssoc.toLens ∘ₗ
-          (actionMap C (ihom C.carrier M.carrier)
-              (ihom C.carrier M.carrier) ◃ₗ
-            Lens.id (ihom C.carrier M.carrier ⊗ C.carrier)) ∘ₗ
-          actionMap C
-            (ihom C.carrier M.carrier ◃ ihom C.carrier M.carrier)
-            (ihom C.carrier M.carrier)) := rfl
-    _ = M.mul ∘ₗ (Lens.id M.carrier ◃ₗ M.mul) ∘ₗ
-        (Lens.eval C.carrier M.carrier ◃ₗ
-          (Lens.eval C.carrier M.carrier ◃ₗ
-            Lens.eval C.carrier M.carrier)) ∘ₗ
-        ((Lens.id (ihom C.carrier M.carrier ⊗ C.carrier) ◃ₗ
-            actionMap C (ihom C.carrier M.carrier)
-              (ihom C.carrier M.carrier)) ∘ₗ
-          actionMap C (ihom C.carrier M.carrier)
-            (ihom C.carrier M.carrier ◃ ihom C.carrier M.carrier) ∘ₗ
-          (Lens.Equiv.compAssoc.toLens ⊗ₗ Lens.id C.carrier)) := by
+    _ = (M.mul ∘ₗ (M.mul ◃ₗ Lens.id M.carrier)) ∘ₗ ((ev ◃ₗ ev) ◃ₗ ev) ∘ₗ
+        (actionMap C I I ◃ₗ Lens.id (I ⊗ C.carrier)) ∘ₗ actionMap C (I ◃ I) I := rfl
+    _ = (M.mul ∘ₗ (Lens.id M.carrier ◃ₗ M.mul)) ∘ₗ (ev ◃ₗ (ev ◃ₗ ev)) ∘ₗ
+        (Lens.Equiv.compAssoc.toLens ∘ₗ (actionMap C I I ◃ₗ Lens.id (I ⊗ C.carrier)) ∘ₗ
+          actionMap C (I ◃ I) I) := by
+      rw [M.mul_assoc]
+      rfl
+    _ = _ := by
       rw [action_assoc]
-    _ = _ := rfl
+      rfl
 
 /-! ## The convolution monoid -/
 
@@ -255,12 +190,6 @@ def convolution (C : Comonoid.{cA, cB}) (M : SubstMonoid.{mA, mB}) :
   mul := Lens.curry (convolutionMulRaw C M)
   one_mul := by
     apply Lens.curryEquiv.symm.injective
-    change
-      convolutionMulRaw C M ∘ₗ
-          (((Lens.curry (convolutionOneRaw C M) ◃ₗ
-              Lens.id (ihom C.carrier M.carrier)) ∘ₗ
-            Lens.Equiv.yComp.invLens) ⊗ₗ Lens.id C.carrier) =
-        Lens.eval C.carrier M.carrier
     calc
       _ = M.mul ∘ₗ (M.one ◃ₗ Lens.id M.carrier) ∘ₗ
           (((compositionUnitMap C M ∘ₗ actionUnit C M) ◃ₗ
@@ -272,17 +201,10 @@ def convolution (C : Comonoid.{cA, cB}) (M : SubstMonoid.{mA, mB}) :
           Lens.eval C.carrier M.carrier := by
         rw [one_mul_factor]
         rfl
-      _ = Lens.eval C.carrier M.carrier := by
-        simpa only [Lens.id_comp] using congrArg
-          (fun l => l ∘ₗ Lens.eval C.carrier M.carrier) M.one_mul
+      _ = Lens.eval C.carrier M.carrier :=
+        congrArg (fun l => l ∘ₗ Lens.eval C.carrier M.carrier) M.one_mul
   mul_one := by
     apply Lens.curryEquiv.symm.injective
-    change
-      convolutionMulRaw C M ∘ₗ
-          (((Lens.id (ihom C.carrier M.carrier) ◃ₗ
-              Lens.curry (convolutionOneRaw C M)) ∘ₗ
-            Lens.Equiv.compY.invLens) ⊗ₗ Lens.id C.carrier) =
-        Lens.eval C.carrier M.carrier
     calc
       _ = M.mul ∘ₗ (Lens.id M.carrier ◃ₗ M.one) ∘ₗ
           ((Lens.eval C.carrier M.carrier ◃ₗ
@@ -294,19 +216,10 @@ def convolution (C : Comonoid.{cA, cB}) (M : SubstMonoid.{mA, mB}) :
           Lens.eval C.carrier M.carrier := by
         rw [mul_one_factor]
         rfl
-      _ = Lens.eval C.carrier M.carrier := by
-        simpa only [Lens.id_comp] using congrArg
-          (fun l => l ∘ₗ Lens.eval C.carrier M.carrier) M.mul_one
+      _ = Lens.eval C.carrier M.carrier :=
+        congrArg (fun l => l ∘ₗ Lens.eval C.carrier M.carrier) M.mul_one
   mul_assoc := by
     apply Lens.curryEquiv.symm.injective
-    change
-      convolutionMulRaw C M ∘ₗ
-          ((Lens.curry (convolutionMulRaw C M) ◃ₗ
-            Lens.id (ihom C.carrier M.carrier)) ⊗ₗ Lens.id C.carrier) =
-        convolutionMulRaw C M ∘ₗ
-          (((Lens.id (ihom C.carrier M.carrier) ◃ₗ
-              Lens.curry (convolutionMulRaw C M)) ∘ₗ
-            Lens.Equiv.compAssoc.toLens) ⊗ₗ Lens.id C.carrier)
     exact convolution_mul_assoc_raw C M
 
 @[simp]

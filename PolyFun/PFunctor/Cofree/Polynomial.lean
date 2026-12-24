@@ -110,24 +110,17 @@ theorem dest_decode (x : (CofreeP P).Obj α) :
     M.dest (decode x) =
       .mk ((x.snd (.root x.fst), M.head x.fst)) (fun direction =>
         decode (.mk (M.children x.fst direction) (fun vertex =>
-          x.snd (.child direction vertex)))) := by
-  simpa only [decode, decodeStep, Obj.fst_mk, Obj.snd_mk] using M.dest_corec_apply decodeStep x
+          x.snd (.child direction vertex)))) :=
+  M.dest_corec_apply decodeStep x
 
 /-- Decoding and then erasing preserves the exact unlabelled M-type shape. -/
 @[simp]
 theorem erase_decode (x : (CofreeP P).Obj α) :
     erase (decode x) = x.fst := by
-  rw [erase, decode, M.mapLens_corec]
-  conv_rhs => rw [← M.corec_dest x.fst]
-  refine M.corec_eq_corec
-    (fun state => Lens.mapObj (forgetLabels P α) (decodeStep state))
-    M.dest (fun state tree => state.fst = tree) x x.fst rfl ?_
-  rintro state _ rfl
-  refine ⟨M.head state.fst,
-    fun direction =>
-      ((.mk (M.children state.fst direction) (fun vertex =>
-        state.snd (.child direction vertex))) : (CofreeP P).Obj α),
-    fun direction => M.children state.fst direction, rfl, rfl, fun _ => rfl⟩
+  have h : (fun state : (CofreeP P).Obj α => state.fst) =
+      M.corec fun state => Lens.mapObj (forgetLabels P α) (decodeStep state) :=
+    M.corec_unique _ _ fun _ => rfl
+  rw [erase, decode, M.mapLens_corec, ← h]
 
 /-- The root of `decode x` contains exactly the root label and polynomial
 shape stored by `x`. -/
@@ -162,18 +155,12 @@ theorem pullDirection_decode (x : (CofreeP P).Obj α)
     M.pullDirection (forgetLabels P α) (decode x)
         (M.castDirection (erase_decode x).symm direction) =
       toDecodeDirection x direction := by
-  unfold M.pullDirection M.castDirection toDecodeDirection
-  simp_all
+  simp [M.pullDirection, M.castDirection, toDecodeDirection]
 
 @[simp]
 theorem encode_root_label (tree : CofreeC P α) :
-    (encode tree).snd (.root (erase tree)) = CofreeC.head tree := by
-  change CofreeC.head
-      (M.Vertex.subtree
-        (M.Vertex.pullMapLens (forgetLabels P α) tree
-          (.root (erase tree)))) = CofreeC.head tree
-  unfold erase
-  simp_all
+    (encode tree).snd (.root (erase tree)) = CofreeC.head tree :=
+  rfl
 
 /-- Restricting an encoding to one erased child is exactly the encoding of
 the corresponding source child. -/
@@ -184,164 +171,77 @@ theorem encode_child (tree : CofreeC P α)
       (CofreeP P).Obj α) =
     encode (M.children tree
       (M.pullDirection (forgetLabels P α) tree direction)) := by
-  let childEq := M.children_mapLens (forgetLabels P α) tree direction
-  apply Obj.ext
-  · exact childEq
-  apply Function.hfunext (congrArg M.Vertex childEq)
+  have childEq := M.children_mapLens (forgetLabels P α) tree direction
+  refine Obj.ext childEq (Function.hfunext (congrArg M.Vertex childEq) ?_)
   intro leftVertex rightVertex hVertex
-  have hcast : cast (congrArg M.Vertex childEq) leftVertex = rightVertex :=
-    (cast_eq_iff_heq).2 hVertex
-  subst rightVertex
-  apply heq_of_eq
-  change CofreeC.head
-      (M.Vertex.subtree
-        (M.Vertex.pullMapLens (forgetLabels P α) tree
-          (.child direction leftVertex))) =
-    CofreeC.head
-      (M.Vertex.subtree
-        (M.Vertex.pullMapLens (forgetLabels P α)
-          (M.children tree
-            (M.pullDirection (forgetLabels P α) tree direction))
-          (cast (congrArg M.Vertex childEq) leftVertex)))
-  rw [M.Vertex.pullMapLens_child]
-  rfl
+  obtain rfl : cast (congrArg M.Vertex childEq) leftVertex = rightVertex :=
+    cast_eq_iff_heq.2 hVertex
+  exact heq_of_eq (congrArg (fun vertex => CofreeC.head (M.Vertex.subtree vertex))
+    (M.Vertex.pullMapLens_child (forgetLabels P α) tree direction leftVertex) :)
 
 /-- `encode` is a coalgebra morphism from a labelled cofree tree to the
 vertex-decoration coalgebra used by `decode`. -/
 theorem decodeStep_encode (tree : CofreeC P α) :
     decodeStep (encode tree) =
       (constProd P α).map encode (M.dest tree) := by
-  let hPosition : (decodeStep (encode tree)).fst = (M.dest tree).fst := by
-    apply Prod.ext
-    · exact encode_root_label tree
-    · exact M.head_mapLens (forgetLabels P α) tree
-  apply Obj.ext
-  · exact hPosition
-  apply Function.hfunext
-    (congrArg (constProd P α).B hPosition)
+  have hPosition : (decodeStep (encode tree)).fst = (M.dest tree).fst :=
+    Prod.ext (encode_root_label tree) (M.head_mapLens (forgetLabels P α) tree)
+  have hB := congrArg (constProd P α).B hPosition
+  refine Obj.ext hPosition (Function.hfunext hB ?_)
   intro leftDirection rightDirection hDirection
-  apply heq_of_eq
-  have hSource :
-      M.pullDirection (forgetLabels P α) tree leftDirection =
-        rightDirection := by
-    change cast
-      (congrArg P.B
-        (M.head_mapLens (forgetLabels P α) tree)) leftDirection =
-      rightDirection
-    grind
-  calc
-    (decodeStep (encode tree)).snd leftDirection =
-        encode (M.children tree
-          (M.pullDirection (forgetLabels P α) tree leftDirection)) :=
-      encode_child tree leftDirection
-    _ = encode (M.children tree rightDirection) := by rw [hSource]
-    _ = ((constProd P α).map encode (M.dest tree)).snd rightDirection :=
-      rfl
+  obtain rfl : M.pullDirection (forgetLabels P α) tree leftDirection = rightDirection :=
+    eq_of_heq ((cast_heq hB leftDirection).trans hDirection)
+  exact heq_of_eq (encode_child tree leftDirection)
 
 private theorem encode_decode_label (x : (CofreeP P).Obj α)
     (vertex : M.Vertex x.fst) :
     (encode (decode x)).snd
         (cast (congrArg M.Vertex (erase_decode x).symm) vertex) =
       x.snd vertex := by
-  cases x using Obj.rec with
-  | mk tree labels =>
-      change M.Vertex tree at vertex
-      induction vertex with
-      | root tree =>
-          let x : (CofreeP P).Obj α := .mk tree labels
-          have hcast :
-              cast (congrArg M.Vertex (erase_decode x).symm) (.root tree) =
-                .root (erase (decode x)) :=
-            M.Vertex.castEquiv_root (erase_decode x).symm
-          change (encode (decode x)).snd
-            (cast (congrArg M.Vertex (erase_decode x).symm) (.root tree)) =
-              labels (.root tree)
-          calc
-            (encode (decode x)).snd
-                (cast (congrArg M.Vertex (erase_decode x).symm) (.root tree)) =
-                (encode (decode x)).snd (.root (erase (decode x))) :=
-              congrArg (encode (decode x)).snd hcast
-            _ = CofreeC.head (decode x) := encode_root_label (decode x)
-            _ = labels (.root tree) := congrArg Prod.fst (head_decode x)
-      | child direction next ih =>
-          let x : (CofreeP P).Obj α := .mk _ labels
-          let erasedDirection :=
-            M.castDirection (erase_decode x).symm direction
-          let childShapeEq :=
-            M.children_castDirection (erase_decode x).symm direction
-          let erasedNext :=
-            cast (congrArg M.Vertex childShapeEq) next
-          have hvertex :
-              cast (congrArg M.Vertex (erase_decode x).symm)
-                  (.child direction next) =
-                .child erasedDirection erasedNext :=
-            M.Vertex.castEquiv_child (erase_decode x).symm direction next
-          change (encode (decode x)).snd
-              (cast (congrArg M.Vertex (erase_decode x).symm)
-                (.child direction next)) =
-            labels (.child direction next)
-          calc
-            (encode (decode x)).snd
-                (cast (congrArg M.Vertex (erase_decode x).symm)
-                  (.child direction next)) =
-                (encode (decode x)).snd
-                  (.child erasedDirection erasedNext) :=
-              congrArg (encode (decode x)).snd hvertex
-            _ = (encode (decode (childObj x direction))).snd
-                  (cast (congrArg M.Vertex
-                    (erase_decode (childObj x direction)).symm) next) := by
-              have hobj := encode_child (decode x) erasedDirection
-              have hpull := pullDirection_decode x direction
-              change M.pullDirection (forgetLabels P α) (decode x)
-                  erasedDirection = toDecodeDirection x direction at hpull
-              rw [hpull, children_decode] at hobj
-              have hfunctions := (Obj.ext_iff.mp hobj).2
-              have hvertices : erasedNext ≍
-                  cast (congrArg M.Vertex
-                    (erase_decode (childObj x direction)).symm) next :=
-                (cast_heq _ next).trans (cast_heq _ next).symm
-              have happ := congr_heq hfunctions hvertices
-              exact happ
-            _ = labels (.child direction next) := by
-              simpa only [x, childObj, Obj.fst_mk, Obj.snd_mk] using
-                ih (fun vertex => labels (.child direction vertex))
+  cases x using Obj.rec with | mk tree labels =>
+  change M.Vertex tree at vertex
+  induction vertex with
+  | root tree =>
+      let x : (CofreeP P).Obj α := .mk tree labels
+      calc
+        _ = (encode (decode x)).snd (.root (erase (decode x))) :=
+          congrArg (encode (decode x)).snd (M.Vertex.castEquiv_root (erase_decode x).symm)
+        _ = CofreeC.head (decode x) := encode_root_label (decode x)
+        _ = labels (.root tree) := congrArg Prod.fst (head_decode x)
+  | child direction next ih =>
+      let x : (CofreeP P).Obj α := .mk _ labels
+      let erasedDirection := M.castDirection (erase_decode x).symm direction
+      have hobj := encode_child (decode x) erasedDirection
+      rw [pullDirection_decode, children_decode] at hobj
+      calc
+        _ = (encode (decode x)).snd (.child erasedDirection (M.Vertex.castEquiv
+              (M.children_castDirection (erase_decode x).symm direction) next)) :=
+          congrArg (encode (decode x)).snd
+            (M.Vertex.castEquiv_child (erase_decode x).symm direction next)
+        _ = (encode (decode (childObj x direction))).snd
+              (M.Vertex.castEquiv (erase_decode (childObj x direction)).symm next) :=
+          (congr_heq (Obj.ext_iff.mp hobj).2
+            ((M.Vertex.castEquiv_heq _ next).trans (M.Vertex.castEquiv_heq _ next).symm) :)
+        _ = labels (.child direction next) := ih fun vertex => labels (.child direction vertex)
 
 /-- Decoding and then re-encoding preserves the exact unlabelled tree and
 every finite vertex label. -/
 @[simp]
 theorem encode_decode (x : (CofreeP P).Obj α) :
     encode (decode x) = x := by
-  apply Obj.ext
-  · exact (erase_decode x)
-  apply Function.hfunext (congrArg M.Vertex (erase_decode x))
+  refine Obj.ext (erase_decode x) (Function.hfunext (congrArg M.Vertex (erase_decode x)) ?_)
   intro leftVertex rightVertex hVertex
-  have hBack :
-      cast (congrArg M.Vertex (erase_decode x).symm) rightVertex =
-        leftVertex :=
-    (cast_eq_iff_heq).2 hVertex.symm
-  apply heq_of_eq
-  calc
-    (encode (decode x)).snd leftVertex =
-        (encode (decode x)).snd
-          (cast (congrArg M.Vertex (erase_decode x).symm) rightVertex) :=
-      congrArg (encode (decode x)).snd hBack.symm
-    _ = x.snd rightVertex := encode_decode_label x rightVertex
+  obtain rfl : cast (congrArg M.Vertex (erase_decode x).symm) rightVertex = leftVertex :=
+    cast_eq_iff_heq.2 hVertex.symm
+  exact heq_of_eq (encode_decode_label x rightVertex)
 
 /-- Encoding and then decoding a type-level cofree tree is the identity. -/
 @[simp]
 theorem decode_encode (tree : CofreeC P α) :
     decode (encode tree) = tree := by
-  change M.corec decodeStep (encode tree) = tree
-  conv_rhs => rw [← M.corec_dest tree]
-  refine M.corec_eq_corec decodeStep M.dest
-    (fun state source => state = encode source)
-    (encode tree) tree rfl ?_
-  rintro _ source rfl
-  rcases hdest : M.dest source with ⟨shape, children⟩
-  refine ⟨shape, fun direction => encode (children direction), children,
-    ?_, rfl, fun _ => rfl⟩
-  rw [decodeStep_encode, hdest]
-  rfl
+  have h : (fun source : CofreeC P α => decode (encode source)) = M.corec M.dest :=
+    M.corec_unique _ _ fun source => by rw [decode, M.dest_corec, decodeStep_encode]; rfl
+  exact (congrFun h tree).trans (M.corec_dest tree)
 
 /-- Pointwise, the extension of the cofree polynomial is represented by the
 ordinary type-level cofree comonad. The file proves no naturality statement
@@ -391,8 +291,7 @@ theorem map_childObj {Q : PFunctor.{uA₂, uB₂}} (lens : Lens P Q)
       (CofreeP Q).Obj (M.Vertex sourceChild)) =
       .mk (M.mapLens lens sourceChild) (M.Vertex.pullMapLens lens sourceChild) := by
   dsimp only
-  let childEq := M.children_mapLens lens tree direction
-  cases childEq
+  cases M.children_mapLens lens tree direction
   rfl
 
 /-- Pointwise container form of identity preservation for `CofreeP.map`. -/
@@ -400,30 +299,15 @@ private theorem map_obj_id (tree : (CofreeP P).A) :
     ((.mk ((map (Lens.id P)).toFunA tree) ((map (Lens.id P)).toFunB tree)) :
       (CofreeP P).Obj (M.Vertex tree)) =
     .mk tree id := by
-  let hPosition := M.mapLens_id tree
-  apply Obj.ext
-  · exact hPosition
-  apply Function.hfunext (congrArg M.Vertex hPosition)
+  have hPosition := M.mapLens_id tree
+  refine Obj.ext hPosition (Function.hfunext (congrArg M.Vertex hPosition) ?_)
   intro leftVertex rightVertex hVertex
-  have hcast :
-      cast (congrArg M.Vertex hPosition) leftVertex = rightVertex :=
-    (cast_eq_iff_heq).2 hVertex
-  apply heq_of_eq
-  calc
-    (map (Lens.id P)).toFunB tree leftVertex =
-        cast (congrArg M.Vertex hPosition) leftVertex :=
-      M.Vertex.pullMapLens_id tree leftVertex
-    _ = rightVertex := hcast
+  exact heq_of_eq ((M.Vertex.pullMapLens_id tree leftVertex).trans (cast_eq_iff_heq.2 hVertex))
 
 /-- Mapping along the identity lens is the identity. -/
 @[simp]
-theorem map_id : map (Lens.id P) = Lens.id (CofreeP P) := by
-  apply Lens.ext_mapObj
-  intro tree
-  change
-    ((.mk ((map (Lens.id P)).toFunA tree) ((map (Lens.id P)).toFunB tree)) :
-      (CofreeP P).Obj (M.Vertex tree)) = .mk tree id
-  exact map_obj_id tree
+theorem map_id : map (Lens.id P) = Lens.id (CofreeP P) :=
+  Lens.ext_mapObj _ _ map_obj_id
 
 variable {Q : PFunctor.{uA₂, uB₂}}
 
@@ -433,41 +317,19 @@ private theorem map_obj_comp {R : PFunctor.{uA₃, uB₃}}
     ((.mk ((map g ∘ₗ map f).toFunA tree) ((map g ∘ₗ map f).toFunB tree)) :
       (CofreeP R).Obj (M.Vertex tree)) =
     .mk ((map (g ∘ₗ f)).toFunA tree) ((map (g ∘ₗ f)).toFunB tree) := by
-  let hPosition := (M.mapLens_comp g f tree).symm
-  apply Obj.ext
-  · exact hPosition
-  apply Function.hfunext (congrArg M.Vertex hPosition)
+  have hPosition := (M.mapLens_comp g f tree).symm
+  refine Obj.ext hPosition (Function.hfunext (congrArg M.Vertex hPosition) ?_)
   intro leftVertex rightVertex hVertex
-  have hBack :
-      cast (congrArg M.Vertex (M.mapLens_comp g f tree)) rightVertex =
-        leftVertex :=
-    (cast_eq_iff_heq).2 hVertex.symm
-  apply heq_of_eq
-  change M.Vertex.pullMapLens f tree
-      (M.Vertex.pullMapLens g (M.mapLens f tree) leftVertex) =
-    M.Vertex.pullMapLens (g ∘ₗ f) tree rightVertex
-  calc
-    M.Vertex.pullMapLens f tree
-        (M.Vertex.pullMapLens g (M.mapLens f tree) leftVertex) =
-        M.Vertex.pullMapLens f tree
-          (M.Vertex.pullMapLens g (M.mapLens f tree)
-            (cast (congrArg M.Vertex (M.mapLens_comp g f tree))
-              rightVertex)) := by rw [hBack]
-    _ = (map (g ∘ₗ f)).toFunB tree rightVertex :=
-      (M.Vertex.pullMapLens_comp g f tree rightVertex).symm
+  obtain rfl : cast (congrArg M.Vertex hPosition.symm) rightVertex = leftVertex :=
+    cast_eq_iff_heq.2 hVertex.symm
+  exact heq_of_eq (M.Vertex.pullMapLens_comp g f tree rightVertex).symm
 
 /-- Mapping preserves lens composition. This is intentionally not a simp
 lemma: `Lens.mapObj_comp` owns the canonical object-level normal form. -/
 theorem map_comp_map {R : PFunctor.{uA₃, uB₃}}
     (g : Lens Q R) (f : Lens P Q) :
-    map g ∘ₗ map f = map (g ∘ₗ f) := by
-  apply Lens.ext_mapObj
-  intro tree
-  change
-    ((.mk ((map g ∘ₗ map f).toFunA tree) ((map g ∘ₗ map f).toFunB tree)) :
-      (CofreeP R).Obj (M.Vertex tree)) =
-    .mk ((map (g ∘ₗ f)).toFunA tree) ((map (g ∘ₗ f)).toFunB tree)
-  exact map_obj_comp g f tree
+    map g ∘ₗ map f = map (g ∘ₗ f) :=
+  Lens.ext_mapObj _ _ (map_obj_comp g f)
 
 /-! ## Substitution-comonoid structure -/
 
@@ -518,11 +380,8 @@ theorem comul_counit :
     Lens.Equiv.compY.toLens ∘ₗ
         (Lens.id (CofreeP P) ◃ₗ counit (P := P)) ∘ₗ
       comul (P := P) =
-    Lens.id (CofreeP P) := by
-  ext tree
-  · rfl
-  · rename_i vertex
-    exact M.Vertex.append_root_right vertex
+    Lens.id (CofreeP P) :=
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext M.Vertex.append_root_right
 
 /-- The left-associated composite of cofree-tree comultiplication. -/
 private def comulAssocLeft :
@@ -555,15 +414,8 @@ turns the child case into ordinary payload relabelling. -/
 private theorem comul_assoc_at {tree : M P} : (first : M.Vertex tree) →
     comulAssocLeftAt first = comulAssocRightAt first
   | .root _ => rfl
-  | .child direction next => by
-      change
-        (CofreeP P ◃ CofreeP P).map (M.Vertex.child direction)
-            (comulAssocLeftAt next) =
-          (CofreeP P ◃ CofreeP P).map (M.Vertex.child direction)
-            (comulAssocRightAt next)
-      exact congrArg
-        ((CofreeP P ◃ CofreeP P).map (M.Vertex.child direction))
-        (comul_assoc_at next)
+  | .child direction next =>
+      congrArg ((CofreeP P ◃ CofreeP P).map (M.Vertex.child direction)) (comul_assoc_at next)
 
 /-- Assemble a three-level object from the two-level object below each first
 vertex. -/
@@ -578,11 +430,8 @@ private def comulAssocNode (tree : M P)
 private theorem comul_assoc_obj (tree : M P) :
     ((.mk ((comulAssocLeft (P := P)).toFunA tree) ((comulAssocLeft (P := P)).toFunB tree)) :
       (CofreeP P ◃ (CofreeP P ◃ CofreeP P)).Obj (M.Vertex tree)) =
-    .mk ((comulAssocRight (P := P)).toFunA tree) ((comulAssocRight (P := P)).toFunB tree) := by
-  change comulAssocNode tree comulAssocLeftAt =
-    comulAssocNode tree comulAssocRightAt
-  exact congrArg (comulAssocNode tree)
-    (funext fun first => comul_assoc_at first)
+    .mk ((comulAssocRight (P := P)).toFunA tree) ((comulAssocRight (P := P)).toFunB tree) :=
+  congrArg (comulAssocNode tree) (funext comul_assoc_at)
 
 /-- Cofree comultiplication is coassociative: selecting a subtree and then a
 subtree inside it is the same as selecting the concatenated vertex. -/
@@ -591,16 +440,8 @@ theorem comul_assoc :
           (comul (P := P) ◃ₗ Lens.id (CofreeP P)) ∘ₗ
         comul (P := P) =
       (Lens.id (CofreeP P) ◃ₗ comul (P := P)) ∘ₗ
-        comul (P := P) := by
-  change comulAssocLeft (P := P) = comulAssocRight (P := P)
-  apply Lens.ext_mapObj
-  intro tree
-  change
-    ((.mk ((comulAssocLeft (P := P)).toFunA tree) ((comulAssocLeft (P := P)).toFunB tree)) :
-      (CofreeP P ◃ (CofreeP P ◃ CofreeP P)).Obj
-        (M.Vertex tree)) =
-    .mk ((comulAssocRight (P := P)).toFunA tree) ((comulAssocRight (P := P)).toFunB tree)
-  exact comul_assoc_obj tree
+        comul (P := P) :=
+  Lens.ext_mapObj _ _ comul_assoc_obj
 
 /-- The cofree substitution comonoid generated by `P`. -/
 def comonoid (P : PFunctor.{uA, uB}) :
@@ -653,9 +494,8 @@ attribute [local implicit_reducible] comonoid comul counit Lens.comp
 This theorem uses the common-generator-universe specialization chosen for
 `mapHom`; the underlying `CofreeP.map` remains heterogeneous. -/
 theorem map_counit {Q : PFunctor.{uA, uB}} (lens : Lens P Q) :
-    (comonoid Q).counit ∘ₗ map lens = (comonoid P).counit := by
-  ext tree
-  · rfl
+    (comonoid Q).counit ∘ₗ map lens = (comonoid P).counit :=
+  rfl
 
 private theorem map_comul_obj {Q : PFunctor.{uA, uB}}
     (lens : Lens P Q) (tree : M P) :
@@ -665,81 +505,25 @@ private theorem map_comul_obj {Q : PFunctor.{uA, uB}}
       (CofreeP Q ◃ CofreeP Q).Obj (M.Vertex tree)) =
     .mk (right.toFunA tree) (right.toFunB tree) := by
   dsimp only
-  let hChildren :
-      (fun vertex : M.Vertex (M.mapLens lens tree) =>
-        M.Vertex.subtree vertex) =
-      (fun vertex : M.Vertex (M.mapLens lens tree) =>
-        M.mapLens lens
-          (M.Vertex.subtree (M.Vertex.pullMapLens lens tree vertex))) := by simp_all
-  let hPosition :
-      ((comonoid Q).comul ∘ₗ map lens).toFunA tree =
-        ((map lens ◃ₗ map lens) ∘ₗ
-          (comonoid P).comul).toFunA tree := by
-    exact congrArg
-      (fun current =>
-        (⟨M.mapLens lens tree, current⟩ :
-          (CofreeP Q ◃ CofreeP Q).A)) hChildren
-  apply Obj.ext
-  · exact hPosition
-  apply Function.hfunext (congrArg (CofreeP Q ◃ CofreeP Q).B hPosition)
-  intro leftDirection rightDirection hDirection
-  have hcast :
-      cast (congrArg (CofreeP Q ◃ CofreeP Q).B hPosition)
-        leftDirection = rightDirection :=
-    (cast_eq_iff_heq).2 hDirection
-  change
-    cast (congrArg (CofreeP Q ◃ CofreeP Q).B
-      (congrArg
-        (fun current =>
-          (⟨M.mapLens lens tree, current⟩ :
-            (CofreeP Q ◃ CofreeP Q).A)) hChildren))
-      leftDirection = rightDirection at hcast
-  let transportedNext :=
-    M.Vertex.castEquiv (congrFun hChildren leftDirection.1)
-      leftDirection.2
-  let canonical :
-      (CofreeP Q ◃ CofreeP Q).B
-        ⟨M.mapLens lens tree, fun vertex => M.mapLens lens
-            (M.Vertex.subtree
-              (M.Vertex.pullMapLens lens tree vertex))⟩ :=
-    .mk leftDirection.1 transportedNext
-  have hcanonical :
-      cast (congrArg (CofreeP Q ◃ CofreeP Q).B
-        (congrArg
-          (fun current =>
-            (⟨M.mapLens lens tree, current⟩ :
-              (CofreeP Q ◃ CofreeP Q).A)) hChildren))
-        leftDirection = canonical :=
-    cast_composite_direction (M.mapLens lens tree) hChildren
-      leftDirection.1 leftDirection.2
-  have hright : canonical = rightDirection := hcanonical.symm.trans hcast
-  clear hDirection hcast hcanonical
-  subst rightDirection
-  dsimp only [canonical, transportedNext]
-  rcases leftDirection with ⟨vertex, next⟩
-  apply heq_of_eq
-  change M.Vertex.pullMapLens lens tree (M.Vertex.append vertex next) =
-    M.Vertex.append (M.Vertex.pullMapLens lens tree vertex)
-      (M.Vertex.pullMapLens lens
-        (M.Vertex.subtree (M.Vertex.pullMapLens lens tree vertex))
-        (M.Vertex.castEquiv (congrFun hChildren vertex) next))
-  rw [M.Vertex.pullMapLens_append]
+  have hChildren : M.Vertex.subtree = fun vertex : M.Vertex (M.mapLens lens tree) =>
+      M.mapLens lens (M.Vertex.subtree (M.Vertex.pullMapLens lens tree vertex)) :=
+    funext fun vertex => (M.Vertex.subtree_pullMapLens lens tree vertex).symm
+  have hPosition := congrArg
+    (fun current => (⟨M.mapLens lens tree, current⟩ : (CofreeP Q ◃ CofreeP Q).A)) hChildren
+  refine Obj.ext hPosition
+    (Function.hfunext (congrArg (CofreeP Q ◃ CofreeP Q).B hPosition) ?_)
+  rintro ⟨vertex, next⟩ rightDirection hDirection
+  -- `rightDirection` is `⟨vertex, next⟩` with `next` transported along `hChildren`.
+  obtain rfl := (cast_composite_direction (M.mapLens lens tree) hChildren vertex next).symm.trans
+    (cast_eq_iff_heq.2 hDirection)
+  exact heq_of_eq (M.Vertex.pullMapLens_append lens tree vertex next)
 
 /-- Mapping cofree trees along a generating lens preserves vertex
 concatenation, hence cofree comultiplication. -/
 theorem map_comul {Q : PFunctor.{uA, uB}} (lens : Lens P Q) :
     (comonoid Q).comul ∘ₗ map lens =
-      (map lens ◃ₗ map lens) ∘ₗ (comonoid P).comul := by
-  apply Lens.ext_mapObj
-  intro tree
-  change
-    ((.mk (((comonoid Q).comul ∘ₗ map lens).toFunA tree)
-      (((comonoid Q).comul ∘ₗ map lens).toFunB tree)) :
-      (CofreeP Q ◃ CofreeP Q).Obj (M.Vertex tree)) =
-    .mk (((map lens ◃ₗ map lens) ∘ₗ
-        (comonoid P).comul).toFunA tree) (((map lens ◃ₗ map lens) ∘ₗ
-        (comonoid P).comul).toFunB tree)
-  exact map_comul_obj lens tree
+      (map lens ◃ₗ map lens) ∘ₗ (comonoid P).comul :=
+  Lens.ext_mapObj _ _ (map_comul_obj lens)
 
 /-- The cofree-comonoid action on a generating lens, as a comonoid morphism. Unlike `map`,
 which allows `P` and `Q` in different universes, `mapHom` takes `P` and `Q` in one universe

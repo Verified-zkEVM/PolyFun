@@ -119,7 +119,7 @@ def id (P : PFunctor.{uA, uB}) (c : P.A → ω) (allows : (a : P.A) → P.B a �
     CostedOn P P c allows c allows where
   handler := Handler.id P
   exchange := OrderAddMonoidHom.id ω
-  certificate a := (FreeM.isChargeBoundUnder_lift_iff a).2 (by rw [zero_add]; exact le_rfl)
+  certificate a := (FreeM.isChargeBoundUnder_lift_iff a).2 (zero_add _).le
   allowed _ := fun _ hb => hb
 
 /-- Costed handlers over allowed answers compose: implement by `f`, then implement `f`'s target
@@ -132,9 +132,8 @@ def comp [AddLeftMono ω''] [AddRightMono ω''] {Q : PFunctor.{uA₂, uB}} {c : 
   handler := g.handler.comp f.handler
   exchange := g.exchange.comp f.exchange
   certificate a := by
-    have h := (f.certificate a).map g.exchange
-    rw [map_zero] at h
-    exact h.liftM g.handler g.certificate g.allowed
+    have h := ((f.certificate a).map g.exchange).liftM g.handler g.certificate g.allowed
+    rwa [map_zero] at h
   allowed a := FreeM.wpFold_demonicUnder_liftM g.handler g.allowed (f.allowed a)
 
 /-- **Transfer over allowed answers.** A program within budget `B` along `allowsP`, simulated

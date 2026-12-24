@@ -54,8 +54,7 @@ theorem isTotalRollBound_foldr (position : p.A)
       rw [FreeM.foldr_zero]
       exact FreeM.isTotalRollBound_pure (readout accumulator) 0
   | succ rounds induction =>
-      rw [FreeM.foldr_succ]
-      simp only [← FreeM.liftBind_eq]
+      rw [FreeM.foldr_succ, FreeM.isTotalRollBound_lift_bind_iff]
       exact ⟨Nat.succ_pos rounds, fun answer ↦ induction (step accumulator rounds answer)⟩
 
 end FreeM
@@ -109,17 +108,13 @@ theorem unroll_boundedFold (position : p.A)
           (⟨remaining, Nat.lt_succ_of_le withinRounds⟩, accumulator) =
         FreeM.foldr position step (some ∘ readout) remaining accumulator
   | 0, fuel, _, accumulator, _ => by
-      rw [(boundedFold position step readout rounds).unroll_return fuel _
-        (readout accumulator)
-        (view_boundedFold_zero position step readout rounds rfl)]
-      simp only [FreeM.foldr_zero, Function.comp_apply, FreeM.pure_eq_pure]
+      rw [FreeM.foldr_zero]
+      exact unroll_return _ fuel _ _ (view_boundedFold_zero position step readout rounds rfl)
   | remaining + 1, 0, _, _, enoughFuel => absurd enoughFuel (by omega)
   | remaining + 1, fuel + 1, withinRounds, accumulator, enoughFuel => by
       rw [(boundedFold position step readout rounds).unroll_query_succ fuel _
-        position _ (view_boundedFold_succ position step readout rounds
-          (current := ⟨_, accumulator⟩) (by simp)),
+        position _ (view_boundedFold_succ position step readout rounds remaining.succ_ne_zero),
         FreeM.foldr_succ]
-      simp only [← FreeM.liftBind_eq]
       exact congrArg (FreeM.liftBind position)
         (funext fun answer =>
           unroll_boundedFold position step readout rounds remaining fuel

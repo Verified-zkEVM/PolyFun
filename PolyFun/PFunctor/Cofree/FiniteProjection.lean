@@ -118,11 +118,8 @@ theorem depth_projectionN_toFunB (P : PFunctor.{uA, uB}) :
       (direction :
         (compNth P n).B ((projectionN P n).toFunA tree)) →
       M.Vertex.depth ((projectionN P n).toFunB tree direction) = n
-  | 0, tree, direction => by
-      simp only [projectionN_zero_toFunB, M.Vertex.depth_root]
-  | n + 1, tree, direction => by
-      simp only [projectionN_succ_toFunB, M.Vertex.depth_child,
-        depth_projectionN_toFunB P n]
+  | 0, _, _ => rfl
+  | n + 1, _, direction => congrArg (· + 1) (depth_projectionN_toFunB P n _ direction.2)
 
 /-! ## Low-depth coherence -/
 
@@ -158,45 +155,9 @@ theorem projectionN_eq_compNthMap_comp_comulN
   induction n with
   | zero => rfl
   | succ n ih =>
-      rw [projectionN, Comonoid.comulN_succ, Lens.compNthMap_succ, ih]
-      have hmap :
-          cogenerator P ◃ₗ
-              ((cogenerator P).compNthMap n ∘ₗ
-                (comonoid P).comulN n) =
-            (cogenerator P ◃ₗ (cogenerator P).compNthMap n) ∘ₗ
-              (Lens.id (CofreeP P) ◃ₗ (comonoid P).comulN n) := by
-        change
-          ((cogenerator P ∘ₗ Lens.id (CofreeP P)) ◃ₗ
-              ((cogenerator P).compNthMap n ∘ₗ
-                (comonoid P).comulN n)) = _
-        exact Lens.compMap_comp
-          (Lens.id (CofreeP P)) ((comonoid P).comulN n)
-          (cogenerator P) ((cogenerator P).compNthMap n)
-      have houter := congrArg (fun lens => lens ∘ₗ comul) hmap
-      have hassoc := Lens.comp_assoc
-        (cogenerator P ◃ₗ (cogenerator P).compNthMap n)
-        (Lens.id (CofreeP P) ◃ₗ (comonoid P).comulN n)
-        comul
-      have houter' :
-          (cogenerator P ◃ₗ
-              ((cogenerator P).compNthMap n ∘ₗ
-                (comonoid P).comulN n)) ∘ₗ comul =
-            ((cogenerator P ◃ₗ
-                (cogenerator P).compNthMap n) ∘ₗ
-              (Lens.id (CofreeP P) ◃ₗ
-                (comonoid P).comulN n)) ∘ₗ comul := by
-        simpa only [comonoid_carrier, comonoid_comul] using houter
-      have hassoc' :
-          ((cogenerator P ◃ₗ
-              (cogenerator P).compNthMap n) ∘ₗ
-            (Lens.id (CofreeP P) ◃ₗ
-              (comonoid P).comulN n)) ∘ₗ comul =
-            (cogenerator P ◃ₗ
-              (cogenerator P).compNthMap n) ∘ₗ
-              ((Lens.id (CofreeP P) ◃ₗ
-                (comonoid P).comulN n) ∘ₗ comul) := by
-        simpa only [comonoid_carrier, comonoid_comul] using hassoc
-      exact houter'.trans hassoc'
+      rw [projectionN, ih]
+      -- `Lens.compMap_comp` and `Lens.comp_assoc` are definitional.
+      rfl
 
 /-- A retrofunctor into the cofree comonoid commutes with every finite
 projection.  This is the structural form of the finite-run equation, with the
@@ -207,25 +168,13 @@ theorem projectionN_comp_toLens
     projectionN P n ∘ₗ hom.toLens =
       (restrict C hom).compNthMap n ∘ₗ C.comulN n := by
   rw [projectionN_eq_compNthMap_comp_comulN]
-  change ((cogenerator P).compNthMap n ∘ₗ
-      (comonoid P).comulN n) ∘ₗ hom.toLens = _
   calc
-    _ = (cogenerator P).compNthMap n ∘ₗ
-          ((comonoid P).comulN n ∘ₗ hom.toLens) :=
+    _ = (cogenerator P).compNthMap n ∘ₗ ((comonoid P).comulN n ∘ₗ hom.toLens) :=
       Lens.comp_assoc _ _ _
-    _ = (cogenerator P).compNthMap n ∘ₗ
-          (hom.toLens.compNthMap n ∘ₗ C.comulN n) := by
-      simpa only [comonoid_carrier] using
-        congrArg (fun lens => (cogenerator P).compNthMap n ∘ₗ lens)
-          (hom.map_comulN n)
-    _ = ((cogenerator P).compNthMap n ∘ₗ
-          hom.toLens.compNthMap n) ∘ₗ C.comulN n :=
-      (Lens.comp_assoc _ _ _).symm
-    _ = (cogenerator P ∘ₗ hom.toLens).compNthMap n ∘ₗ
-          C.comulN n := by
-      exact congrArg (fun lens => lens ∘ₗ C.comulN n)
-        (Lens.compNthMap_comp (cogenerator P) hom.toLens n).symm
-    _ = _ := rfl
+    _ = (cogenerator P).compNthMap n ∘ₗ (hom.toLens.compNthMap n ∘ₗ C.comulN n) :=
+      congrArg ((cogenerator P).compNthMap n ∘ₗ ·) (hom.map_comulN n)
+    _ = (cogenerator P ∘ₗ hom.toLens).compNthMap n ∘ₗ C.comulN n :=
+      congrArg (· ∘ₗ C.comulN n) (Lens.compNthMap_comp (cogenerator P) hom.toLens n).symm
 
 /-- **Niu–Spivak Proposition 8.49.** Projecting the cofree extension of a
 generator lens to depth `n` is its `n`-step run. -/

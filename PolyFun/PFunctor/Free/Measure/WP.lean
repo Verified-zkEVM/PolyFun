@@ -163,8 +163,7 @@ theorem Spec.lift_expectation_iInf {P : PFunctor.{uA, 0}} [∀ a, MeasurableSpac
   let inst := expectationWPMonad ν
   refine ⟨?_⟩
   rw [expectationWPMonad_wp, wpFold_lift, OpSpec.lintegral_apply, LeanOrder.iInf_eq_iInf]
-  calc ⨅ b, Q b = ∫⁻ _, ⨅ b, Q b ∂ν a := by simp
-    _ ≤ ∫⁻ b, Q b ∂ν a := lintegral_mono fun b => iInf_le Q b
+  exact iInf_le_lintegral Q
 
 /-- Under probability answer measures, a lower bound on the weakest preconditions of the
 continuations of a node at every answer bounds its expectation. Registered in the scope
@@ -176,12 +175,7 @@ theorem Spec.liftBind_expectation_iInf [∀ a, IsProbabilityMeasure (ν a)] {α 
   let inst := expectationWPMonad ν
   refine ⟨?_⟩
   simp only [expectationWPMonad_wp, LeanOrder.iInf_eq_iInf]
-  change ⨅ b, wpFold (OpSpec.lintegral ν) (r b) Q ≤
-    ∫⁻ b, wpFold (OpSpec.lintegral ν) (r b) Q ∂ν a
-  calc ⨅ b, wpFold (OpSpec.lintegral ν) (r b) Q
-        = ∫⁻ _, ⨅ b, wpFold (OpSpec.lintegral ν) (r b) Q ∂ν a := by simp
-    _ ≤ ∫⁻ b, wpFold (OpSpec.lintegral ν) (r b) Q ∂ν a :=
-        lintegral_mono fun b => iInf_le (fun b => wpFold (OpSpec.lintegral ν) (r b) Q) b
+  exact iInf_le_lintegral fun b => wpFold (OpSpec.lintegral ν) (r b) Q
 
 end Readings
 
@@ -257,9 +251,8 @@ the output measure from below. -/
 theorem le_lintegral_evalDist_of_triple [∀ a, DiscreteMeasurableSpace (P.B a)]
     [MeasurableSpace α] {x : FreeM P α} {pre : ℝ≥0∞} {post : α → ℝ≥0∞} {epost : EStack⟨⟩}
     (hpost : Measurable post) (h : Triple x pre post epost) :
-    pre ≤ ∫⁻ r, post r ∂evalDist x := by
-  rw [← wp_eq_lintegral_evalDist x hpost epost]
-  exact h.le_wp
+    pre ≤ ∫⁻ r, post r ∂evalDist x :=
+  h.le_wp.trans_eq (wp_eq_lintegral_evalDist x hpost epost)
 
 /-- Over discrete answers, the mass that the output measure puts on a measurable set is the weakest
 precondition of the indicator of the set. -/

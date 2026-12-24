@@ -44,8 +44,7 @@ theorem reindexViaRunAgainst_parallel
       Responder.parallel
         (reindexViaRunAgainst leftHandler left)
         (reindexViaRunAgainst rightHandler right) := by
-  rw [reindexViaRunAgainst_eq_reindex, reindex_parallel,
-    reindexViaRunAgainst_eq_reindex, reindexViaRunAgainst_eq_reindex]
+  simp only [reindexViaRunAgainst_eq_reindex, reindex_parallel]
 
 end Responder
 end PFunctor

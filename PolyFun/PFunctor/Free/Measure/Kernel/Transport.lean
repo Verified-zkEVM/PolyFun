@@ -66,19 +66,16 @@ theorem map_runKernel_state (impl : KernelHandler P S) (target : KernelHandler P
     (runKernel impl program state).map (fun out => (out.1, observe out.2)) =
       runKernel target program (observe state) := by
   have hm : Measurable (fun out : α × S => (out.1, observe out.2)) :=
-    measurable_fst.prodMk (hobserve.comp measurable_snd)
+    measurable_id.prodMap hobserve
   have hq (a : P.A) : Measurable (fun out : P.B a × S => (out.1, observe out.2)) :=
-    measurable_fst.prodMk (hobserve.comp measurable_snd)
+    measurable_id.prodMap hobserve
   induction program generalizing state with
   | pure x => simp only [runKernel_pure, Measure.map_dirac' hm]
   | lift_bind a next ih =>
-      rw [← FreeM.liftBind_eq, runKernel_liftBind, runKernel_liftBind]
-      rw [Measure.map_bind (measurable_runKernel_continuation impl next).aemeasurable
-        hm.aemeasurable]
-      rw [Measure.bind_congr_right ((hinvariant a state hstate).mono fun out hout =>
-        ih out.1 hout)]
-      rw [← Measure.bind_map (hq a).aemeasurable
-        (measurable_runKernel_continuation target next).aemeasurable,
-        hstep a state hstate]
+      rw [← FreeM.liftBind_eq, runKernel_liftBind, runKernel_liftBind,
+        Measure.map_bind (measurable_runKernel_continuation impl next).aemeasurable hm.aemeasurable,
+        Measure.bind_congr_right ((hinvariant a state hstate).mono fun out hout => ih out.1 hout),
+        ← Measure.bind_map (hq a).aemeasurable
+          (measurable_runKernel_continuation target next).aemeasurable, hstep a state hstate]
 
 end PFunctor.FreeM

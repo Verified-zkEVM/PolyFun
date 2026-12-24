@@ -75,22 +75,15 @@ theorem runTree_liftBind (a : P.A)
             (FreeM.Path.cons a rest direction.1 pulled.1,
               M.Vertex.child direction.2 pulled.2))
           (runTree (rest direction.1)
-            (M.children matter direction.2))) := by
-  unfold runTree
-  rw [runObj_liftBind, decode_node]
-  apply congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter))
-  funext direction
-  change P.B a × Q.B (M.head matter) at direction
-  rw [decode_relabel]
+            (M.children matter direction.2))) :=
+  congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter)) (funext fun direction =>
+    decode_relabel _ (runObj (rest direction.1) (M.children matter direction.2)))
 
 private theorem freeM_bind_map_left {R : PFunctor.{pA, pB}}
     {α : Type u} {β : Type v} {γ : Type qA}
     (f : α → β) (x : FreeM R α) (g : β → FreeM R γ) :
-    FreeM.bind (FreeM.map f x) g = FreeM.bind x (g ∘ f) := by
-  induction x with
-  | pure value => rfl
-  | lift_bind operation continuation ih =>
-      exact congrArg (FreeM.liftBind operation) (funext ih)
+    FreeM.bind (FreeM.map f x) g = FreeM.bind x (g ∘ f) :=
+  FreeM.bind_map f x g
 
 /-- Running a grafted pattern first runs the outer tree and then, at each
 reached leaf/vertex pair, runs the selected inner tree on the reached matter
@@ -107,25 +100,12 @@ theorem runTree_append
               M.Vertex.append pulled.2 inner.2))
           (runTree (next pulled.1) (M.Vertex.subtree pulled.2))) := by
   induction pattern generalizing matter with
-  | pure value =>
-      cases value
-      simp only [FreeM.append, FreeM.Path.append]
-      change runTree (next PUnit.unit) matter =
-        FreeM.map id (runTree (next PUnit.unit) matter)
-      exact (FreeM.id_map _).symm
+  | pure value => exact (FreeM.id_map _).symm
   | liftBind a rest ih =>
       simp only [FreeM.append, runTree_liftBind, FreeM.bind]
-      apply congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter))
-      funext direction
-      change P.B a × Q.B (M.head matter) at direction
-      rw [freeM_bind_map_left,
-        ih direction.1 (fun path => next ⟨direction.1, path⟩)
-          (M.children matter direction.2), FreeM.map_bind]
-      apply congrArg (FreeM.bind
-        (runTree (rest direction.1) (M.children matter direction.2)))
-      funext pulled
-      rw [← FreeM.comp_map]
-      rfl
+      refine congrArg (FreeM.liftBind (P := P ⊗ Q) (a, M.head matter)) (funext fun direction => ?_)
+      rw [FreeM.bind_map, ih, FreeM.map_bind]
+      exact congrArg (FreeM.bind _) (funext fun pulled => (FreeM.comp_map _ _ _).symm)
 
 /-- The curried interaction map preserves substitution-monoid multiplication: running after
 pattern grafting is convolution multiplication of the two runs. -/
@@ -171,17 +151,8 @@ theorem runWithHandler_liftBind [LawfulMonad m]
               (FreeM.Path.cons a rest direction.1 pulled.1,
                 M.Vertex.child direction.2 pulled.2) := by
   rw [runWithHandler, runTree_liftBind]
-  simp only [FreeM.liftM]
-  apply bind_congr
-  intro direction
-  change P.B a × Q.B (M.head matter) at direction
-  change FreeM.liftM handler
-      ((fun pulled =>
-        (FreeM.Path.cons a rest direction.1 pulled.1,
-          M.Vertex.child direction.2 pulled.2)) <$>
-        runTree (rest direction.1) (M.children matter direction.2)) = _
-  rw [FreeM.liftM_map, LawfulMonad.bind_pure_comp]
-  rfl
+  exact bind_congr fun direction =>
+    (FreeM.liftM_map _ handler _).trans (LawfulMonad.bind_pure_comp _ _).symm
 
 /-- Running a grafted pattern with a handler runs the outer pattern, then the selected inner
 pattern on the reached matter subtree. -/
@@ -197,16 +168,9 @@ theorem runWithHandler_append [LawfulMonad m]
             pure
               (FreeM.Path.append pattern next pulled.1 inner.1,
                 M.Vertex.append pulled.2 inner.2) := by
-  unfold runWithHandler
-  rw [runTree_append, FreeM.bind_eq_bind, FreeM.liftM_bind]
-  apply bind_congr
-  intro pulled
-  change FreeM.liftM handler
-      ((fun inner =>
-        (FreeM.Path.append pattern next pulled.1 inner.1,
-          M.Vertex.append pulled.2 inner.2)) <$>
-        runTree (next pulled.1) (M.Vertex.subtree pulled.2)) = _
-  rw [FreeM.liftM_map, LawfulMonad.bind_pure_comp]
+  rw [runWithHandler, runTree_append, FreeM.bind_eq_bind, FreeM.liftM_bind]
+  exact bind_congr fun pulled =>
+    (FreeM.liftM_map _ handler _).trans (LawfulMonad.bind_pure_comp _ _).symm
 
 end Handler
 

@@ -106,14 +106,13 @@ theorem measureFold_apply_univ_le_one [∀ a, IsSubprobabilityMeasure (μ a)] [M
   induction program with
   | pure _ => simp
   | lift_bind a cont ih =>
-      change measureFold μ (FreeM.liftBind a cont) Set.univ ≤ 1
+      rw [← liftBind_eq]
       by_cases h : AEMeasurable (fun b => measureFold μ (cont b)) (μ a)
-      · rw [measureFold_liftBind μ a cont h, Measure.bind_apply MeasurableSet.univ h]
-        calc (∫⁻ b, measureFold μ (cont b) Set.univ ∂μ a) ≤ ∫⁻ _b, 1 ∂μ a := lintegral_mono ih
-          _ = μ a Set.univ := by simp
-          _ ≤ 1 := measure_univ_le (μ a)
-      · simp only [measureFold_liftBind_of_not_aemeasurable μ a cont h, FunLike.coe_zero,
-          Pi.zero_apply, zero_le]
+      · have (b : P.B a) : IsSubprobabilityMeasure (measureFold μ (cont b)) := ⟨ih b⟩
+        rw [measureFold_liftBind μ a cont h]
+        exact (isSubprobabilityMeasure_bind h).measure_univ_le'
+      · rw [measureFold_liftBind_of_not_aemeasurable μ a cont h]
+        simp
 
 /-- Subprobability answer measures fold to a subprobability measure. -/
 instance isSubprobabilityMeasure_measureFold [∀ a, IsSubprobabilityMeasure (μ a)]
@@ -132,12 +131,9 @@ theorem isProbabilityMeasure_measureFold_liftBind [MeasurableSpace α] (a : P.A)
     (hMeasurable : AEMeasurable (fun b => measureFold μ (cont b)) (μ a))
     (hProbability : ∀ᵐ b ∂μ a, IsProbabilityMeasure (measureFold μ (cont b))) :
     IsProbabilityMeasure (measureFold μ (FreeM.liftBind a cont)) := by
-  rw [measureFold_liftBind μ a cont hMeasurable]
   refine ⟨?_⟩
-  rw [Measure.bind_apply MeasurableSet.univ hMeasurable]
-  calc (∫⁻ b, measureFold μ (cont b) Set.univ ∂μ a) = ∫⁻ _b, 1 ∂μ a :=
-        lintegral_congr_ae (hProbability.mono fun b hb => by have := hb; exact measure_univ)
-    _ = 1 := by simp
+  rw [measureFold_liftBind μ a cont hMeasurable, Measure.bind_apply .univ hMeasurable]
+  exact lintegral_eq_const (hProbability.mono fun _ hb => hb.measure_univ)
 
 variable [∀ a, DiscreteMeasurableSpace (P.B a)]
 
@@ -158,24 +154,21 @@ theorem measureFold_bind [MeasurableSpace α] [MeasurableSpace β] (program : Fr
     measureFold μ (FreeM.bind program f) =
       Measure.bind (measureFold μ program) fun x => measureFold μ (f x) := by
   induction program with
-  | pure x => simpa using (Measure.dirac_bind hf x).symm
+  | pure x => exact (Measure.dirac_bind hf x).symm
   | lift_bind a cont ih =>
-      change measureFold μ (FreeM.liftBind a (fun b => (cont b).bind f)) =
-        Measure.bind (measureFold μ (FreeM.liftBind a cont)) (fun x => measureFold μ (f x))
-      rw [measureFold_liftBind μ _ _ Measurable.of_discrete.aemeasurable,
-        measureFold_liftBind μ _ _ Measurable.of_discrete.aemeasurable]
-      rw [Measure.bind_bind (Measurable.of_discrete).aemeasurable hf.aemeasurable]
-      exact Measure.bind_congr_right (Filter.Eventually.of_forall fun b => ih b)
+      rw [liftBind_bind, ← liftBind_eq, ← liftBind_eq,
+        measureFold_liftBind μ _ _ Measurable.of_discrete.aemeasurable,
+        measureFold_liftBind μ _ _ Measurable.of_discrete.aemeasurable,
+        Measure.bind_bind Measurable.of_discrete.aemeasurable hf.aemeasurable]
+      simp only [ih]
 
 /-- The fold turns a measurable map of results into the pushforward measure. -/
 theorem measureFold_map_of_measurable [MeasurableSpace α] [MeasurableSpace β]
     (program : FreeM P α) (f : α → β) (hf : Measurable f) :
     measureFold μ (FreeM.map f program) = (measureFold μ program).map f := by
-  rw [← FreeM.bind_pure_comp f program, measureFold_bind μ program (pure ∘ f)]
-  · simpa only [Function.comp_apply, measureFold_pure] using
-      Measure.bind_dirac_eq_map (measureFold μ program) hf
-  · change Measurable (Measure.dirac ∘ f)
-    exact Measure.measurable_dirac.comp hf
+  rw [← FreeM.bind_pure_comp,
+    measureFold_bind μ program (pure ∘ f) (Measure.measurable_dirac.comp hf)]
+  exact Measure.bind_dirac_eq_map _ hf
 
 /-- **Substitution is pullback.** Folding a program simulated by a free handler under answer
 measures `ν` is folding the source program under the measures the implementations fold to. This
@@ -189,11 +182,9 @@ theorem measureFold_liftM {Q : PFunctor.{uQ, u}} [∀ b, MeasurableSpace (Q.B b)
   induction program with
   | pure x => rfl
   | lift_bind a cont ih =>
-      change measureFold ν (FreeM.bind (handler a) fun b => (cont b).liftM handler) =
-        measureFold (fun a => measureFold ν (handler a)) (FreeM.liftBind a cont)
-      rw [measureFold_bind ν _ _ Measurable.of_discrete,
-        measureFold_liftBind _ a cont Measurable.of_discrete.aemeasurable]
-      exact Measure.bind_congr_right (Filter.Eventually.of_forall fun b => ih b)
+      rw [← liftBind_eq, measureFold_liftBind _ a cont Measurable.of_discrete.aemeasurable]
+      simp only [← ih]
+      exact measureFold_bind ν (handler a) _ Measurable.of_discrete
 
 end MeasureFold
 
@@ -292,18 +283,12 @@ theorem denote_map_of_discrete [MeasurableSpace α] [DiscreteMeasurableSpace α]
 denotes the product of their measures. -/
 theorem denote_bind_bind_prod_mk_eq_prod [MeasurableSpace α] [DiscreteMeasurableSpace α]
     [MeasurableSpace β] (left : FreeM P α) (right : FreeM P β) :
-    denote (FreeM.bind left fun x =>
-      FreeM.bind right fun y => pure (x, y)) =
-        (denote left).prod (denote right) := by
-  rw [denote_bind_of_discrete left, Measure.prod_eq_of_sfinite]
-  exact Measure.bind_congr_right (Filter.Eventually.of_forall fun x => by
-    change denote (FreeM.bind right fun y => pure (x, y)) =
-      Measure.map (Prod.mk x) (denote right)
-    rw [denote_bind right (fun y => pure (x, y))]
-    · simpa only [denote_pure] using
-        Measure.bind_dirac_eq_map (denote right) (by fun_prop)
-    · change Measurable (Measure.dirac ∘ Prod.mk x)
-      exact Measure.measurable_dirac.comp (by fun_prop))
+    denote (FreeM.bind left fun x => FreeM.bind right fun y => pure (x, y)) =
+      (denote left).prod (denote right) := by
+  have hpair (x : α) : (FreeM.bind right fun y => pure (x, y)) = FreeM.map (Prod.mk x) right :=
+    FreeM.bind_pure_comp (Prod.mk x) right
+  simp only [denote_bind_of_discrete left, hpair, Measure.prod_eq_of_sfinite,
+    denote_map_of_measurable right _ measurable_prodMk_left]
 
 end FreeM
 

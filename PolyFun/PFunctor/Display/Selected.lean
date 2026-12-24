@@ -139,10 +139,8 @@ theorem path_eq_fst_pathSigmaEquiv (F : α → Type uF) : (t : FreeM P α) →
     (s : Selected (single P) F t) → (l : Leaf (single P) F t s) →
     Leaf.path (single P) F t s l = (pathSigmaEquiv F t s).1
   | .pure _, _, _ => rfl
-  | .liftBind _ rest, ⟨_, k⟩, ⟨b, ⟨h⟩, l⟩ => by
-    subst h
-    exact congrArg (fun p => (⟨b, p⟩ : FreeM.Path (FreeM.liftBind _ rest)))
-      (path_eq_fst_pathSigmaEquiv F (rest b) (k b ⟨rfl⟩) l)
+  | .liftBind _ rest, ⟨b, k⟩, ⟨_, ⟨rfl⟩, l⟩ =>
+    congrArg (Sigma.mk b) (path_eq_fst_pathSigmaEquiv F (rest b) (k b ⟨rfl⟩) l)
 
 /-! ## At most one mark at every node: a cursor -/
 
@@ -239,8 +237,13 @@ theorem Leaf.output_path_bindEquiv (g : α → FreeM P β) : (t : FreeM P α) �
     (s : Selected S G (t.bind g)) → (l : Leaf S G (t.bind g) s) →
     FreeM.output (t.bind g) (Leaf.path S G (t.bind g) s l) =
       FreeM.output _ (Leaf.path S G _ _ (Leaf.bindEquiv S G g t s l).2)
-  | .pure _, _, _ => rfl
-  | .liftBind _ rest, ⟨_, k⟩, ⟨b, d, l⟩ => Leaf.output_path_bindEquiv g (rest b) (k b d) l
+  | .pure _, _, _ => by rfl
+  | .liftBind a rest, ⟨c, k⟩, ⟨b, d, l⟩ => by
+    have h : Leaf.bindEquiv S G g (.liftBind a rest) ⟨c, k⟩ ⟨b, d, l⟩ =
+        ⟨⟨b, d, (Leaf.bindEquiv S G g (rest b) (k b d) l).1⟩,
+          (Leaf.bindEquiv S G g (rest b) (k b d) l).2⟩ := by rfl
+    rw [h]
+    exact Leaf.output_path_bindEquiv g (rest b) (k b d) l
 
 /-- A selected tree of `FreeM.append s₁ s₂` is a selected tree of `s₁` whose leaves hold selected
 trees of `s₂` at the path of the leaf. The family over the paths of `s₁` is a family over the
@@ -276,7 +279,7 @@ def Leaf.sampleEquiv (F : α → Type uF) (a : P.A) (rest : P.B a → FreeM P α
       Σ i : Fin n, Leaf (sample P) F (rest (f i)) (k (f i) ⟨i, rfl⟩) where
   toFun := fun ⟨_, ⟨i, h⟩, l⟩ => ⟨i, by subst h; exact l⟩
   invFun := fun ⟨i, l⟩ => ⟨f i, ⟨i, rfl⟩, l⟩
-  left_inv := by rintro ⟨_, ⟨i, rfl⟩, l⟩; rfl
+  left_inv := by rintro ⟨_, ⟨_, rfl⟩, _⟩; rfl
   right_inv _ := rfl
 
 end Selected

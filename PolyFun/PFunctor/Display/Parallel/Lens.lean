@@ -620,13 +620,8 @@ theorem parallelSumZero_natural_totalEq
     TotalEq
       (comp (parallelSumZero T)
         (parallelSumMap displayed (id Display.zero)))
-      (comp displayed (parallelSumZero S)) := by
-  apply PFunctor.Lens.ext_mapObj
-  rintro ⟨operation, contract⟩
-  cases operation with
-  | left _ => rfl
-  | right impossible => exact impossible.elim
-  | both _ impossible => exact impossible.elim
+      (comp displayed (parallelSumZero S)) :=
+  PFunctor.Lens.ext_mapObj _ _ fun | ⟨.left _, _⟩ => rfl
 
 /-- Naturality of the displayed right unitor, as an equality of fiberwise lenses after transport
 along the base law `PFunctor.Lens.parallelSumZero_natural`. -/
@@ -651,13 +646,8 @@ theorem zeroParallelSum_natural_totalEq
     TotalEq
       (comp (zeroParallelSum T)
         (parallelSumMap (id Display.zero) displayed))
-      (comp displayed (zeroParallelSum S)) := by
-  apply PFunctor.Lens.ext_mapObj
-  rintro ⟨operation, contract⟩
-  cases operation with
-  | left impossible => exact impossible.elim
-  | right _ => rfl
-  | both impossible _ => exact impossible.elim
+      (comp displayed (zeroParallelSum S)) :=
+  PFunctor.Lens.ext_mapObj _ _ fun | ⟨.right _, _⟩ => rfl
 
 /-- Naturality of the displayed left unitor, as an equality of fiberwise lenses after transport
 along the base law `PFunctor.Lens.zeroParallelSum_natural`. -/
@@ -746,21 +736,15 @@ theorem parallelSumAssoc_pentagon_totalEq
         (comp (parallelSumAssoc S (Display.parallelSum T U) W)
           (parallelSumMap (parallelSumAssoc S T U) (id W))))
       (comp (parallelSumAssoc S T (Display.parallelSum U W))
-        (parallelSumAssoc (Display.parallelSum S T) U W)) := by
-  apply PFunctor.Lens.ext_mapObj
-  rintro ⟨operation, contract⟩
-  cases operation with
-  | left pqr =>
-      cases pqr with
-      | left pq => cases pq <;> rfl
-      | right _ => rfl
-      | both pq _ => cases pq <;> rfl
-  | right _ => rfl
-  | both pqr _ =>
-      cases pqr with
-      | left pq => cases pq <;> rfl
-      | right _ => rfl
-      | both pq _ => cases pq <;> rfl
+        (parallelSumAssoc (Display.parallelSum S T) U W)) :=
+  PFunctor.Lens.ext_mapObj _ _ fun
+    | ⟨.left (.left pq), _⟩ => by cases pq <;> rfl
+    | ⟨.left (.right _), _⟩ => by rfl
+    | ⟨.left (.both pq _), _⟩ => by cases pq <;> rfl
+    | ⟨.right _, _⟩ => by rfl
+    | ⟨.both (.left pq) _, _⟩ => by cases pq <;> rfl
+    | ⟨.both (.right _) _, _⟩ => by rfl
+    | ⟨.both (.both pq _) _, _⟩ => by cases pq <;> rfl
 
 /-- Mac Lane's pentagon for the displayed forward associator, as an equality of fiberwise lenses
 after transport along the base law `PFunctor.Lens.parallelSumAssoc_pentagon`. -/
@@ -840,21 +824,11 @@ theorem parallelSum_triangle_totalEq
               (Display.zero : Display (0 : PFunctor.{uA₄, uB})) T) T
             (PFunctor.Lens.zeroParallelSum Q)))
         (parallelSumAssoc S
-          (Display.zero : Display (0 : PFunctor.{uA₄, uB})) T)) := by
-  apply PFunctor.Lens.ext_mapObj
-  rintro ⟨operation, contract⟩
-  cases operation with
-  | left pz =>
-      cases pz with
-      | left _ => rfl
-      | right impossible => exact impossible.elim
-      | both _ impossible => exact impossible.elim
-  | right _ => rfl
-  | both pz _ =>
-      cases pz with
-      | left _ => rfl
-      | right impossible => exact impossible.elim
-      | both _ impossible => exact impossible.elim
+          (Display.zero : Display (0 : PFunctor.{uA₄, uB})) T)) :=
+  PFunctor.Lens.ext_mapObj _ _ fun
+    | ⟨.left (.left _), _⟩ => by rfl
+    | ⟨.right _, _⟩ => by rfl
+    | ⟨.both (.left _) _, _⟩ => by rfl
 
 /-- Triangle coherence for the displayed unitors and associator, as an equality of fiberwise lenses
 after transport along the base law `PFunctor.Lens.parallelSum_triangle`. -/

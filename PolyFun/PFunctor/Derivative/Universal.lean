@@ -57,7 +57,7 @@ noncomputable def holeOf (q : Q.A) : P.B (l.toFunA (q, PUnit.unit)) :=
 
 theorem toFunB_holeOf (q : Q.A) :
     l.toFunB (q, PUnit.unit) (holeOf l hl q) = Sum.inr PUnit.unit :=
-  _root_.Equiv.ofBijective_apply_symm_apply _ _ _
+  cartesianDirectionEquiv_toFunB_symm l hl _ _
 
 /-- The hole is the only direction sent to the direction of `y`. -/
 theorem eq_holeOf_of_toFunB_eq_inr (q : Q.A) {b : P.B (l.toFunA (q, PUnit.unit))}
@@ -87,9 +87,9 @@ theorem factorOf_isCartesian : (factorOf l hl).IsCartesian where
   bijective q := by
     refine ⟨fun b b' h => Subtype.ext ((hl.bijective _).1 ?_), fun x => ?_⟩
     · exact (inl_restOf l hl q b).symm.trans ((congrArg Sum.inl h).trans (inl_restOf l hl q b'))
-    · let e := _root_.Equiv.ofBijective _ (hl.bijective (q, PUnit.unit))
-      refine ⟨⟨e.symm (Sum.inl x), fun h => Sum.inl_ne_inr (e.symm.injective h)⟩, ?_⟩
-      exact Sum.inl_injective ((inl_restOf l hl q _).trans (e.apply_symm_apply _))
+    · let e := cartesianDirectionEquiv l hl (q, PUnit.unit)
+      exact ⟨⟨e.symm (Sum.inl x), fun h => Sum.inl_ne_inr (e.symm.injective h)⟩,
+        Sum.inl_injective ((inl_restOf l hl q _).trans (e.apply_symm_apply _))⟩
 
 end Factor
 
@@ -113,30 +113,18 @@ direction as the lens sends it. -/
 theorem toFunB_plugOf (g : Lens Q (derivative P)) (q : Q.A) (u : PUnit.{uA₂ + 1})
     (b : P.B (g.toFunA q).1) :
     (plugOf P g).toFunB (q, u) b =
-      if h : b = (g.toFunA q).2 then Sum.inr PUnit.unit else Sum.inl (g.toFunB q ⟨b, h⟩) := by
-  by_cases h : b = (g.toFunA q).2
-  · rw [dite_eq_left h]
-    change Sum.elim _ _ (dite (b = (g.toFunA q).2) _ _) = _
-    simp only [h, ↓reduceDIte]
-    rfl
-  · rw [dite_eq_right h]
-    change Sum.elim _ _ (dite (b = (g.toFunA q).2) _ _) = _
-    simp only [h, ↓reduceDIte]
-    rfl
+      if h : b = (g.toFunA q).2 then Sum.inr PUnit.unit else Sum.inl (g.toFunB q ⟨b, h⟩) :=
+  apply_dite ((g ×ₗ Lens.id y.{uA₂, uB₂}).toFunB (q, u)) (b = (g.toFunA q).2)
+    (fun _ => Sum.inr PUnit.unit) fun h => Sum.inl ⟨b, h⟩
 
 /-- **A cartesian lens out of `Q * y` factors through the plug lens.** -/
 theorem plugOf_factorOf (l : Lens (Q * y.{uA₂, uB₂}) P) (hl : l.IsCartesian) :
     plugOf P (factorOf l hl) = l := by
-  refine Lens.ext _ _ (fun _ => rfl) fun qu => funext fun b => ?_
-  obtain ⟨q, u⟩ := qu
+  refine Lens.ext _ _ (fun _ => rfl) fun ⟨q, u⟩ => funext fun b => ?_
   refine (toFunB_plugOf (factorOf l hl) q u b).trans ?_
-  change _ = l.toFunB (q, u) b
-  by_cases h : b = holeOf l hl q
-  · have h' : b = ((factorOf l hl).toFunA q).2 := h
-    simp only [h', ↓reduceDIte]
-    exact (toFunB_holeOf l hl q).symm
-  · have h' : ¬ b = ((factorOf l hl).toFunA q).2 := h
-    exact (dite_eq_right h').trans (inl_restOf l hl q ⟨b, h⟩)
+  obtain rfl | h := eq_or_ne b (holeOf l hl q)
+  · exact (dite_eq_left rfl).trans (toFunB_holeOf l hl q).symm
+  · exact (dite_eq_right h).trans (inl_restOf l hl q ⟨b, h⟩)
 
 theorem holeOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartesian) (q : Q.A) :
     holeOf (plugOf P g) hpl q = (g.toFunA q).2 :=
@@ -146,27 +134,16 @@ theorem holeOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartesia
 /-- **The factor is unique**: the lens to the derivative that `plugOf P g` gives is `g`. -/
 theorem factorOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartesian) :
     factorOf (plugOf P g) hpl = g := by
-  have key : ∀ q (x : {b : P.B (g.toFunA q).1 // b ≠ holeOf (plugOf P g) hpl q})
-      (hx : x.val ≠ (g.toFunA q).2),
-      restOf (plugOf P g) hpl q x = g.toFunB q ⟨x.val, hx⟩ := fun q x hx =>
-    Sum.inl_injective ((inl_restOf _ hpl q x).trans
-      ((toFunB_plugOf g q _ x.val).trans (dite_eq_right hx)))
-  obtain ⟨gA, gB⟩ := g
-  have hA : (fun q => (⟨(gA q).1, holeOf (plugOf P ⟨gA, gB⟩) hpl q⟩ : P.Idx)) = gA :=
-    funext fun q => Sigma.ext rfl (heq_of_eq (holeOf_plugOf _ hpl q))
-  refine Lens.ext_heq _ _ hA (Function.hfunext rfl fun q q' hq => ?_)
-  cases hq
-  refine Function.hfunext (congrArg (fun x : P.Idx => {b : P.B x.1 // b ≠ x.2}) (congrFun hA q))
-    fun x x' hx => heq_of_eq ?_
-  have hval : x.val = x'.val := by
-    have h := congrFun hA q
-    revert x x'
-    change ∀ (x : {b : P.B (gA q).1 // b ≠ holeOf (plugOf P ⟨gA, gB⟩) hpl q})
-      (x' : {b : P.B (gA q).1 // b ≠ (gA q).2}), x ≍ x' → x.val = x'.val
-    rw [holeOf_plugOf _ hpl q]
-    intro x x' hx
-    exact congrArg Subtype.val (eq_of_heq hx)
-  refine (key q x (hval ▸ x'.property)).trans (congrArg (gB q) (Subtype.ext hval))
+  refine Lens.ext_mapObj _ _ fun q => ?_
+  -- The type of `restOf` mentions the hole, so generalize it before rewriting the hole.
+  suffices h : ∀ r : {b : P.B (g.toFunA q).1 // b ≠ holeOf (plugOf P g) hpl q} → Q.B q,
+      (∀ x hx, r x = g.toFunB q ⟨x.val, hx⟩) →
+        (Obj.mk ⟨(g.toFunA q).1, holeOf (plugOf P g) hpl q⟩ r : (derivative P).Obj (Q.B q)) =
+          Obj.mk (g.toFunA q) (g.toFunB q) from
+    h _ fun x hx => Sum.inl_injective <| (inl_restOf _ hpl q x).trans <|
+      (toFunB_plugOf g q _ x.val).trans (dite_eq_right hx)
+  rw [holeOf_plugOf g hpl q]
+  exact fun r hr => congrArg (Obj.mk (g.toFunA q)) (funext fun x => hr x x.property)
 
 end Plug
 

@@ -60,14 +60,11 @@ theorem liftM_eq_pure_of_liftM_eq_some {m : Type uB → Type v} [Monad m] [Lawfu
     (p : Handler Option P) (h : Handler m P) (hp : ∀ a b, p a = some b → h a = pure b)
     {x : FreeM P α} {v : α} (hx : x.liftM p = some v) : x.liftM h = pure v := by
   induction x using FreeM.rec generalizing v with
-  | pure a =>
-    cases Option.some.inj hx
-    rfl
+  | pure a => exact congrArg pure (Option.some.inj hx)
   | liftBind a r ih =>
     obtain ⟨b, hb, hr⟩ := exists_eq_some_of_liftM_liftBind_eq_some p hx
     change h a >>= (fun b => (r b).liftM h) = pure v
-    rw [hp a b hb, LawfulMonad.pure_bind]
-    exact ih b hr
+    rw [hp a b hb, LawfulMonad.pure_bind, ih b hr]
 
 /-- **Settled programs stay settled under extension.** If `q` answers as `p` wherever `p` answers,
 a program that `p` settles at `v` is settled by `q` at `v`. -/
@@ -83,14 +80,11 @@ theorem run_liftM_eq_pure_of_liftM_eq_some {m : Type uB → Type v} [Monad m] [L
     (hp : ∀ a b, p a = some b → (h a).run s = pure (b, s))
     {x : FreeM P α} {v : α} (hx : x.liftM p = some v) : (x.liftM h).run s = pure (v, s) := by
   induction x using FreeM.rec generalizing v with
-  | pure a =>
-    cases Option.some.inj hx
-    rfl
+  | pure a => exact congrArg (fun a => pure (a, s)) (Option.some.inj hx)
   | liftBind a r ih =>
     obtain ⟨b, hb, hr⟩ := exists_eq_some_of_liftM_liftBind_eq_some p hx
     change (h a >>= fun b => (r b).liftM h).run s = pure (v, s)
-    rw [StateT.run_bind, hp a b hb, LawfulMonad.pure_bind]
-    exact ih b hr
+    rw [StateT.run_bind, hp a b hb, LawfulMonad.pure_bind, ih b hr]
 
 /-- **The charge of a settled run.** Charging a partial handler in a writer, a program that it
 settles at `v` returns `v` and logs the charge of the path it follows. That path is the path of

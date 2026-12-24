@@ -103,9 +103,7 @@ def prodEquiv (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) (X : T
     (P * Q).Obj X ≃ P.Obj X × Q.Obj X where
   toFun x := (Obj.mk x.fst.1 (x.snd ∘ Sum.inl), Obj.mk x.fst.2 (x.snd ∘ Sum.inr))
   invFun xy := Obj.mk (xy.1.fst, xy.2.fst) (Sum.elim xy.1.snd xy.2.snd)
-  left_inv x := by
-    induction x using Obj.rec with
-    | mk a f => exact Obj.ext rfl (heq_of_eq (funext fun d => by cases d <;> rfl))
+  left_inv x := Obj.ext rfl (heq_of_eq (Sum.elim_comp_inl_inr x.snd))
   right_inv _ := rfl
 
 end Obj
@@ -152,11 +150,7 @@ product of `F` in `Poly` (Niu–Spivak Prop 3.56). -/
 def piEquiv : Lens P (pi F) ≃ ∀ i, Lens P (F i) where
   toFun l i := piProj i ∘ₗ l
   invFun := piForall
-  left_inv l := by
-    ext a d
-    · rfl
-    · cases d
-      rfl
+  left_inv _ := rfl
   right_inv _ := rfl
 
 /-- The pairing `piForall l` is the only lens into `pi F` whose projections are `l`. -/

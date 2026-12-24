@@ -189,10 +189,7 @@ lemma setAt_eq_addValues_drop (s : Supply P) (a : P.A) {n : ℕ} (u : P.B a)
     (hn : n < (s a).length) :
     s.setAt a n u = ((s.takeAt a n).addValues [u]).addValues ((s a).drop (n + 1)) := by
   ext b; by_cases hb : b = a
-  · subst hb
-    simp only [setAt_apply_self, addValues_apply_self, takeAt_apply_self]
-    rw [List.set_eq_take_append_cons_drop]
-    simp [hn]
+  · subst hb; simp [List.set_eq_take_append_cons_drop, hn]
   · simp [hb]
 
 /-! ### Running a program against a supply -/
@@ -214,12 +211,12 @@ def run : FreeM P α → Supply P → Option (α × Supply P)
 
 lemma run_liftBind_of_nil {a : P.A} (next : P.B a → FreeM P α) {s : Supply P} (hs : s a = []) :
     run (FreeM.liftBind a next) s = none := by
-  rw [run]; rw [hs]
+  rw [run, hs]
 
 lemma run_liftBind_of_cons {a : P.A} (next : P.B a → FreeM P α) {s : Supply P} {u : P.B a}
     {us : List (P.B a)} (hs : s a = u :: us) :
     run (FreeM.liftBind a next) s = run (next u) (s.update a us) := by
-  rw [run]; rw [hs]; rfl
+  rw [run, hs, update]
 
 private lemma addValues_update_self (s : Supply P) (a : P.A) (vs us : List (P.B a)) :
     (s.addValues us).update a (vs ++ us) = (s.update a vs).addValues us :=
@@ -243,26 +240,19 @@ those answers to its remaining supply at that position. -/
 theorem run_addValues : ∀ (program : FreeM P α) {s : Supply P} {a : P.A} (us : List (P.B a))
     {x : α} {s' : Supply P}, run program s = some (x, s') →
       run program (s.addValues us) = some (x, s'.addValues us)
-  | .pure y, s, a, us, x, s', h => by
-      rw [show run (FreeM.pure y : FreeM P α) s = some (y, s) from rfl, Option.some.injEq,
-        Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      rfl
+  | .pure _, _, _, _, _, _, rfl => rfl
   | .liftBind b next, s, a, us, x, s', h => by
-      classical
       cases hs : s b with
       | nil => rw [run_liftBind_of_nil next hs] at h; simp at h
       | cons v vs =>
           rw [run_liftBind_of_cons next hs] at h
           by_cases hb : b = a
           · subst hb
-            have hcons : (s.addValues us) b = v :: (vs ++ us) := by
-              rw [addValues_apply_self, hs, List.cons_append]
-            rw [run_liftBind_of_cons next hcons, addValues_update_self s b vs us]
+            have hcons : s.addValues us b = v :: (vs ++ us) := by simp [hs]
+            rw [run_liftBind_of_cons next hcons, addValues_update_self]
             exact run_addValues (next v) us h
-          · have hcons : (s.addValues us) b = v :: vs := by
-              rw [addValues_apply_of_ne _ _ (Ne.symm fun h' => hb h'.symm), hs]
-            rw [run_liftBind_of_cons next hcons, addValues_update_of_ne s hb vs us]
+          · have hcons : s.addValues us b = v :: vs := by simp [hb, hs]
+            rw [run_liftBind_of_cons next hcons, addValues_update_of_ne s hb]
             exact run_addValues (next v) us h
 
 /-- Suppose `n` is in range at position `a` and the run succeeds with the list truncated at `n`

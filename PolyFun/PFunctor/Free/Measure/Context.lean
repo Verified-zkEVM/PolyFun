@@ -94,12 +94,8 @@ theorem reach_append (ctx₁ ctx₂ : Context P α) :
 
 /-- The reach of a context depends only on its requests and on the answers taken. -/
 theorem reach_map (g : FreeM P α → FreeM P β) (ctx : Context P α) :
-    reach ν (ctx.map ((derivative P).map g)) = reach ν ctx := by
-  induction ctx with
-  | nil => simp
-  | cons fr ctx ih =>
-    rw [List.map_cons, reach_cons, reach_cons, ih]
-    rfl
+    reach ν (ctx.map ((derivative P).map g)) = reach ν ctx :=
+  congrArg List.prod List.map_map
 
 /-- Under subprobability answers, the reach of a context is at most one. -/
 theorem reach_le_one [∀ a, IsSubprobabilityMeasure (ν a)] (ctx : Context P α) :
@@ -121,9 +117,8 @@ variable [∀ a, DecidableEq (P.B a)]
 theorem wpFold_lintegral_zero (ctx : Context P α) :
     wpFold (OpSpec.lintegral ν) ctx (fun _ => 0) 0 = 0 := by
   rw [wpFold_eq_wpFold_withHole]
-  have h : (fun o : Option α => o.elim (0 : ℝ≥0∞) fun _ => 0) = fun _ => 0 :=
-    funext fun o => by cases o <;> rfl
-  rw [h, FreeM.wpFold_lintegral_zero]
+  convert FreeM.wpFold_lintegral_zero ν (withHole ctx) with o
+  cases o <;> rfl
 
 variable [∀ a, MeasurableSingletonClass (P.B a)]
 

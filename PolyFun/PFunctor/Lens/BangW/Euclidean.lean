@@ -66,8 +66,7 @@ private theorem inner_toLp_finsupp {ι : Type*} [Fintype ι] (x : EuclideanSpace
     (w : ι →₀ ℝ) :
     ⟪x, WithLp.toLp 2 (w : ι → ℝ)⟫ =
       Finsupp.liftAddHom (fun i => AddMonoidHom.mulRight (x i)) w := by
-  rw [Finsupp.liftAddHom_apply, Finsupp.sum_fintype _ _ (by simp)]
-  simp [PiLp.inner_apply, mul_comm]
+  simp [Finsupp.sum_fintype, PiLp.inner_apply, mul_comm]
 
 variable [Fintype (P.B a)] [Fintype (Q.B (l.toFunA a))]
 
@@ -76,8 +75,7 @@ output coordinates adds their weights at the common input coordinate. -/
 theorem euclideanGather_adjoint (w : Q.B (l.toFunA a) →₀ ℝ) :
     (l.euclideanGather a).adjoint (WithLp.toLp 2 (w : _ → ℝ)) =
       WithLp.toLp 2 (⇑((bangWMap (S := ℝ) l).toFunB a w)) := by
-  apply ext_inner_left ℝ
-  intro v
+  refine ext_inner_left ℝ fun v => ?_
   rw [ContinuousLinearMap.adjoint_inner_right, inner_toLp_finsupp, inner_toLp_finsupp]
   exact (l.liftAddHom_bangWMap (PFunctor.Obj.mk a fun i => AddMonoidHom.mulRight (v i)) w).symm
 
