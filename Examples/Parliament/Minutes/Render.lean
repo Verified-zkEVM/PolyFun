@@ -205,6 +205,9 @@ def actionText (names : Directory) (time : String) (amends : Option (List String
   | .recessed ends => some s!"At {time}, the meeting recessed until {instantText ends}."
   | .adjourned => some s!"The meeting adjourned at {time}."
   | .noted text => some s!"At {time}: {escapeMarkdown text}"
+  | .approved meeting correction =>
+    some (s!"At {time}, the minutes of meeting {meeting} were approved" ++
+      (if correction == "" then " as read." else s!" as corrected: {escapeMarkdown correction}"))
 
 /-- A recorded breach in two lines: where it happened with the rule and its citation, and then
 what can still be done about it. -/
@@ -243,13 +246,19 @@ def notInForceText (rules : Rules) : String :=
 /-- The minutes of one meeting: a heading with its number and date, a paragraph for each
 recorded action, and a closing line if the meeting had not adjourned. An action on a later date
 than the first prints its date with its time. -/
-def renderMeeting (names : Directory) : List (MinuteEntry wordDomain) → String
+def renderMeeting (names : Directory) (approval : Option (Instant × String) := none) :
+    List (MinuteEntry wordDomain) → String
   | [] => ""
   | first :: rest =>
     let entries := first :: rest
     let time (entry : MinuteEntry wordDomain) : String :=
       if entry.time.date == first.time.date then entry.time.clock else instantText entry.time
-    s!"## Meeting {first.meeting}, {first.time.date.iso}\n\n" ++
+    let status := match approval with
+      | none => ""
+      | some (approved, correction) =>
+        "These minutes were approved" ++ (if correction == "" then "" else " as corrected") ++
+          s!" on {approved.date.iso}.\n\n"
+    s!"## Meeting {first.meeting}, {first.time.date.iso}\n\n" ++ status ++
       String.join (entries.filterMap fun entry =>
         (actionText names (time entry) entry.amends entry.action).map (· ++ "\n\n")) ++
       (if entries.any (·.action matches .adjourned) then ""
@@ -258,10 +267,11 @@ def renderMeeting (names : Directory) : List (MinuteEntry wordDomain) → String
 /-- The head of a draft. It gives the organization, the kind of meeting, and the status of the
 draft with the revision of the journal that it comes from. The place and the clerk follow when
 they are given. -/
-def renderHead (metadata : Metadata) (revision : Nat) : String :=
+def renderHead (metadata : Metadata) (revision : Nat)
+    (status : String := "Draft minutes, not approved.") : String :=
   "# " ++ escapeMarkdown metadata.organization ++ "\n\n" ++
     escapeMarkdown metadata.title ++ "\n\n" ++
-    s!"Draft minutes, not approved. Source: journal revision {revision}.\n\n" ++
+    s!"{status} Source: journal revision {revision}.\n\n" ++
     (metadata.location.map (fun value => "Location: " ++ escapeMarkdown value ++ "\n\n")).getD "" ++
     (metadata.clerk.map (fun value => "Clerk: " ++ escapeMarkdown value ++ "\n\n")).getD ""
 
@@ -270,26 +280,64 @@ def meetingEntries {rules : Rules} (journal : Journal wordDomain rules) :
     List (List (MinuteEntry wordDomain)) :=
   journal.history.entries.splitBy (·.meeting == ·.meeting)
 
-/-- The draft minutes of one meeting: the head of the draft and that meeting. The result is
-`none` when the journal records no action of a meeting with that number. The business that is
-unresolved belongs to the whole journal, and `renderMarkdown` prints it. -/
+/-- The approval of the minutes of a meeting, if a list of recorded actions holds one. It gives
+the time of the approval and the correction, which is empty when the minutes were approved as
+read. -/
+def approvalOf (entries : List (MinuteEntry wordDomain)) (meeting : Nat) :
+    Option (Instant × String) :=
+  entries.findSome? fun entry => match entry.action with
+    | .approved approved correction =>
+      if approved == meeting then some (entry.time, correction) else none
+    | _ => none
+
+/-- The meetings among `numbers` whose minutes a list of recorded actions approves. -/
+def approvedAmong (entries : List (MinuteEntry wordDomain)) (numbers : List Nat) : List Nat :=
+  numbers.filter fun meeting => (approvalOf entries meeting).isSome
+
+/-- The section of one meeting in the minutes, with the approval of its minutes if `recorded`,
+the recorded actions of the whole journal, holds one. -/
+def meetingSection (names : Directory) (recorded entries : List (MinuteEntry wordDomain)) :
+    String :=
+  renderMeeting names ((entries.head?.map (·.meeting)).bind (approvalOf recorded)) entries
+
+/-- The status of the minutes for the head of the document, from the recorded actions of the
+whole journal. With no approval the whole document is a draft. Otherwise the status names the
+meetings whose minutes are approved and those whose minutes are not. -/
+def statusText (recorded : List (MinuteEntry wordDomain)) : String :=
+  let numbers := (recorded.splitBy (·.meeting == ·.meeting)).filterMap (·.head?.map (·.meeting))
+  let approved := approvedAmong recorded numbers
+  let list (meetings : List Nat) : String := "meeting " ++ ", ".intercalate (meetings.map toString)
+  if approved.isEmpty then "Draft minutes, not approved."
+  else s!"Minutes. Approved: {list approved}." ++
+    (match numbers.filter (!approved.contains ·) with
+     | [] => ""
+     | rest => s!" Not approved: {list rest}.")
+
+/-- The minutes of one meeting: the head of the document and that meeting. The head says
+whether the minutes of that meeting are approved. The result is `none` when the journal records
+no action of a meeting with that number. The business that is unresolved belongs to the whole
+journal, and `renderMarkdown` prints it. -/
 def renderMeetingMarkdown {rules : Rules} (metadata : Metadata)
     (journal : Journal wordDomain rules) (meeting : Nat) : Option String :=
   ((meetingEntries journal).find? fun entries =>
       entries.head?.map (·.meeting) == some meeting).map fun entries =>
-    renderHead metadata journal.state.revision ++ renderMeeting journal.state.directory entries
+    let status := match approvalOf journal.history.entries meeting with
+      | some (approved, _) => s!"Minutes of meeting {meeting}, approved on {approved.date.iso}."
+      | none => "Draft minutes, not approved."
+    renderHead metadata journal.state.revision status ++
+      meetingSection journal.state.directory journal.history.entries entries
 
-/-- The draft minutes of one meeting print the head of the draft and one of the meetings that
-the whole draft prints. -/
+/-- The minutes of one meeting print a head and the section of one of the meetings that the
+whole document prints. -/
 theorem renderMeetingMarkdown_eq_some {rules : Rules} {metadata : Metadata}
     {journal : Journal wordDomain rules} {meeting : Nat} {text : String}
     (printed : renderMeetingMarkdown metadata journal meeting = some text) :
-    ∃ entries ∈ meetingEntries journal,
-      text = renderHead metadata journal.state.revision ++
-        renderMeeting journal.state.directory entries := by
+    ∃ entries ∈ meetingEntries journal, ∃ status,
+      text = renderHead metadata journal.state.revision status ++
+        meetingSection journal.state.directory journal.history.entries entries := by
   unfold renderMeetingMarkdown at printed
   rcases Option.map_eq_some_iff.mp printed with ⟨entries, found, rfl⟩
-  exact ⟨entries, List.mem_of_find?_eq_some found, rfl⟩
+  exact ⟨entries, List.mem_of_find?_eq_some found, _, rfl⟩
 
 /-- Render a draft as minutes: the head, then each meeting in order and the business that is
 unresolved. -/
@@ -297,8 +345,9 @@ def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal word
     String :=
   let names := journal.state.directory
   let unresolved := Parliament.unresolved journal
-  renderHead metadata journal.state.revision ++
-    String.join ((meetingEntries journal).map (renderMeeting names)) ++
+  renderHead metadata journal.state.revision (statusText journal.history.entries) ++
+    String.join ((meetingEntries journal).map
+      (meetingSection names journal.history.entries)) ++
     "## Unresolved business\n\n" ++
     (if unresolved.isEmpty then "None.\n"
       else String.join (unresolved.map fun question =>
@@ -307,14 +356,18 @@ def renderMarkdown {rules : Rules} (metadata : Metadata) (journal : Journal word
 /-- Canonical structured minutes, including typed actions and separately unresolved wording. -/
 def renderJson {rules : Rules} (metadata : Metadata) (journal : Journal wordDomain rules) :
     String :=
-  encodeJson (Json.mkObj [
-    ("version", toJson (2 : Nat)), ("status", "draft-unapproved"), ("metadata", toJson metadata),
+  encodeJson (Json.mkObj ([
+    ("version", toJson (2 : Nat)), ("status", "draft-unapproved"),
+    ("metadata", toJson metadata),
     ("members", toJson journal.state.members), ("committees", toJson journal.state.committees),
     ("sourceRevision", toJson journal.state.revision),
     ("currentMeeting", toJson journal.state.calendar.meeting),
     ("adjourned", toJson (journal.state.phase == .adjourned)),
     ("entries", toJson (blockActions (lower journal))),
-    ("unresolved", toJson (Parliament.unresolved journal))])
+    ("unresolved", toJson (Parliament.unresolved journal))] ++
+    (match journal.state.approvedMinutes with
+     | [] => []
+     | approved => [("approvedMinutes", toJson approved)])))
 
 -- The certificate uniquely fixes both fields, so constructor injectivity adds no useful rule.
 set_option genInjectivity false in

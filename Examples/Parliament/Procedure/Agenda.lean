@@ -172,6 +172,22 @@ def note (s : AssemblyState D) (text : String) : RuleProgram (Result D) := do
   ensure (text.trimAscii.toString != "") .emptyNote
   pure (s, [.noted text])
 
+/-- Declare the minutes of an earlier meeting approved, as read or with a correction
+(RONR 41:9–12). The chair declares it with a quorum present and no question pending. The
+minutes of a meeting are approved once. A later change to them is a motion to amend something
+previously adopted (48:15), which this model does not have. -/
+def approveMinutes (rules : Rules) (s : AssemblyState D) (actor : MemberId) (meeting : Nat)
+    (correction : String) : RuleProgram (Result D) := do
+  chair s actor
+  business s
+  settled s
+  ensure (meeting < s.calendar.meeting) .noSuchMinutes
+  ensure (!s.approvedMinutes.contains meeting) .minutesApproved
+  quorum rules s
+  rule .orderOfBusiness (s.pending.isEmpty && s.proposal.isNone)
+  pure ({ s with approvedMinutes := s.approvedMinutes ++ [meeting] },
+    [.minutesApproved meeting correction])
+
 /-- The rule program of each command, read in a state whose clock is already advanced. -/
 def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (Result D)
   | .openMeeting a => openMeeting s a
@@ -204,6 +220,7 @@ def dispatch (rules : Rules) (s : AssemblyState D) : Command D → RuleProgram (
   | .declareAdjourned a => declareAdjourned s a
   | .nextMeeting a calendar newSession => nextMeeting s a calendar newSession
   | .note text => note s text
+  | .approveMinutes a meeting correction => approveMinutes rules s a meeting correction
   | .unsupported _ => .reject .unsupported
 
 /-- The rule program of an input. Its time is valid and no earlier than the last recorded time.

@@ -329,6 +329,13 @@ def verbs : List Verb := [
                 nextRegular := date } true)
           | none => throw s!"expected a date as YYYY-MM-DD, got '{word}'"
         | _, _ => throw "this line takes at most one date"⟩,
+  ⟨"approve", "MEETING [WORDS]",
+    "the chair declares the minutes of an earlier meeting approved, as read or with the \
+      correction that WORDS gives",
+    fun | _, [] => throw "this line takes the number of a meeting"
+        | s, word :: correction =>
+          (.approveMinutes s.chair · (" ".intercalate correction)) <$>
+            number "the meeting" word⟩,
   ⟨"note", "WORDS", "a note for the minutes, such as the fact that a report was given",
     fun | _, [] => throw "a note needs its text"
         | _, text => pure (.note (" ".intercalate text))⟩]
@@ -475,6 +482,9 @@ def line (s : AssemblyState wordDomain) : Command wordDomain → Option String
   | .resumeDue actor question => chair actor s!"resume {question}"
   | .resumeRecess actor => chair actor "reconvene"
   | .declareAdjourned actor => chair actor "adjourned"
+  | .approveMinutes actor meeting correction =>
+    if correction == "" then chair actor s!"approve {meeting}"
+    else if spaced correction then chair actor s!"approve {meeting} {correction}" else none
   | .note text => if spaced text && text != "" then some s!"note {text}" else none
   | .nextMeeting actor calendar newSession =>
     let next := { s.calendar with meeting := s.calendar.meeting + 1 }
@@ -496,7 +506,7 @@ def actor : Command wordDomain → Option MemberId
     .lackSecond a | .withdraw a | .pointOfOrder a .. | .answerJudgment a .. |
     .continueAfterRuling a | .openVote a | .vote a _ | .announce a | .declare a _ | .count a _ |
     .seekConsent a | .object a | .closeConsent a | .report a .. | .resumeDue a _ |
-    .resumeRecess a | .declareAdjourned a | .nextMeeting a .. => some a
+    .resumeRecess a | .declareAdjourned a | .nextMeeting a .. | .approveMinutes a .. => some a
   | .note _ | .unsupported _ => none
 
 /-- A line that enters the command in this state, when the shorthand has one. A command whose

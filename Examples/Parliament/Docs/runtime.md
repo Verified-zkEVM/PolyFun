@@ -392,6 +392,23 @@ note The treasurer reported a balance of $1,204.17.
 
 A note is entered between the call to order and adjournment.
 
+`approve MEETING [WORDS]` records the chair's declaration that the minutes of an earlier
+meeting are approved (RONR 41:9–12). Without words they are approved as read. With words
+they are approved as corrected, and the words give the correction:
+
+```
+approve 0
+approve 0 the treasurer reported a balance of $1,240.17
+```
+
+The declaration needs the chair, a quorum, and no pending question. The minutes of a
+meeting are approved once, at a later meeting (`Procedure.approveMinutes`). After it, the
+head of the document names the meetings whose minutes are approved, and the section of
+the approved meeting says so with the date. `minutes.json` lists the meetings under
+`approvedMinutes`. The program records a correction and does not apply it: the minutes of
+the meeting still print what the journal records. A change to minutes that are approved
+(48:15) is not modeled.
+
 A meeting ends with `adjourn MEMBER`, a motion that is seconded and voted on, or with
 `adjourned`, the chair's declaration that there is no further business. The declaration
 needs no quorum, so a meeting that has lost its quorum can still be closed. It is out of
@@ -463,5 +480,5 @@ not authenticated facts.
 
 `export` and `quit` are application actions, never parliamentary motions. EOF behaves
 as `quit` and produces an unfinished draft unless adjournment was actually recorded.
-No approval, correction, signature, network multi-user service, or formal minutes
-adoption procedure is modeled.
+No signature and no network multi-user service is modeled. A correction of the minutes is
+recorded as words and is not applied to them.

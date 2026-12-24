@@ -213,6 +213,30 @@ def notes : Scenario Unit := do
   impossible (.note "Refreshments followed.") .wrongPhase
   check ((← get).events.contains (.noted "A guest spoke on the library.")) "missing note"
 
+/-- The chair declares the minutes of an earlier meeting approved. The minutes of a meeting are
+approved once, at a later meeting, with a quorum and with no question pending. -/
+def approval : Scenario Unit := do
+  start
+  impossible (.approveMinutes 0 0 "") .noSuchMinutes
+  send (.declareAdjourned 0)
+  clock ⟨2026, 2, 15⟩
+  send (.nextMeeting 0 { nextRegular := ⟨2026, 3, 15⟩, meeting := 1, session := 1 } true)
+  for member in [0, 1, 2, 3] do send (.attendance 0 member true)
+  send (.openMeeting 0)
+  rejected (.approveMinutes 1 0 "") (.breach .presidingOfficer)
+  impossible (.approveMinutes 0 1 "") .noSuchMinutes
+  send (.attendance 0 3 false)
+  rejected (.approveMinutes 0 0 "") (.breach .quorum)
+  send (.attendance 0 3 true)
+  send (.advanceBusiness 0)
+  send (.advanceBusiness 0)
+  let _ ← mainMotion
+  rejected (.approveMinutes 0 0 "") (.breach .orderOfBusiness)
+  irregular (.approveMinutes 0 0 "the vote was 3 to 1") [.orderOfBusiness]
+  impossible (.approveMinutes 0 0 "") .minutesApproved
+  check ((← get).state.approvedMinutes == [0]) "the approval was not kept"
+  check ((← get).events.contains (.minutesApproved 0 "the vote was 3 to 1")) "missing approval"
+
 /-- Take a counted vote in which the member in the chair does not vote. -/
 def decide (yes no : List MemberId) : Scenario Unit := do
   send (.openVote (← presiding))
@@ -400,6 +424,9 @@ def openHandler : IO Unit := do
 /-- info: notes: 20 accepted inputs; replay agrees -/
 #guard_msgs in
 #eval runScenario "notes" notes
+/-- info: approval: 25 accepted inputs; replay agrees -/
+#guard_msgs in
+#eval runScenario "approval" approval
 /-- info: polyfunReplay: ok -/
 #guard_msgs in
 #eval polyfunReplay

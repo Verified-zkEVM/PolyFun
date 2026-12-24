@@ -45,7 +45,7 @@ def Authorized (s : AssemblyState D) : Command D → Prop
     .lackSecond a | .answerJudgment a .. | .continueAfterRuling a | .openVote a |
     .announce a | .declare a _ | .count a _ | .seekConsent a | .closeConsent a |
     .report a .. | .resumeDue a _ |
-    .resumeRecess a | .declareAdjourned a => s.presides a = true
+    .resumeRecess a | .declareAdjourned a | .approveMinutes a .. => s.presides a = true
   | .openMeeting a => (s.presides a || s.chairEmpty && s.isPresent a) = true
   | .attendance a .. => (s.presides a || s.chairEmpty && s.isMember a) = true
   | .nextMeeting a .. => s.isMember a = true

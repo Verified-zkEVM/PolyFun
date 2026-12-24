@@ -11,7 +11,7 @@ journal, the minutes and the audit with the files in that directory.
 The program covers a subset of RONR. The [coverage ledger](coverage.md) lists what it
 models, and the [ledger of tensions](tensions.md) lists the places where it had to choose
 a reading. It does not replace a parliamentarian, and its minutes are drafts until the
-assembly approves them.
+assembly approves them at a later meeting.
 
 ## Set up
 
@@ -74,7 +74,8 @@ count 4 1
 | Members arrive or leave | `here ana bo`, `gone eli` |
 | The chair calls the meeting to order | `open` |
 | The chair passes to the next class of business | `next` |
-| A report is given, an announcement is made, the minutes are approved | `note WORDS` |
+| A report is given, an announcement is made | `note WORDS` |
+| The chair declares the minutes of an earlier meeting approved | `approve 0`, `approve 0 CORRECTION` |
 | A member makes a main motion | `move bo buy a wheelbarrow` |
 | A member seconds it | `second chen` |
 | A member speaks in debate | `speak bo` |
@@ -229,7 +230,23 @@ here ana bo chen dee fay
 open
 ```
 
-The clock must read the date for which the meeting was scheduled. Business that was
+The clock must read the date for which the meeting was scheduled.
+
+The first business is usually the minutes of the last meeting. `approve 0` records that
+the chair declared the minutes of meeting 0 approved as read. With words after the
+number, they are approved as corrected, and the words say what was corrected:
+
+```
+approve 0 the treasurer reported a balance of $1,240.17
+```
+
+From then on the minutes of meeting 0 say that they are approved, and
+`parliament minutes club/journal.json --meeting 0` prints them under the head "Minutes of
+meeting 0, approved on 2026-02-12." The program records the correction. It does not
+change what the minutes of meeting 0 print. The approval of a meeting that is not in the
+record, such as the club's December meeting, is entered as a note.
+
+Business that was
 referred, postponed or laid on the table at an earlier meeting is still in the record. In
 February the club took up the motion that it had referred:
 
@@ -248,5 +265,7 @@ agreed
   has no elections, no reconsideration and no rescission.
 - The minutes give each amendment its own paragraph. RONR 48:4 asks for less.
 - A note is free text. The program does not check it.
+- A correction of the minutes is recorded in words and is not applied. Minutes that are
+  approved cannot be changed later.
 - The journal is a file. The program detects an edit that breaks the rules or that
   disagrees with published minutes. It does not prove who wrote the file.

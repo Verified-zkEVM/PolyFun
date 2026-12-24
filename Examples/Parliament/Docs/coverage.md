@@ -29,7 +29,7 @@ says which one the model takes.
 | Take from table | Majority vote, idle business, available bundle, restoration of adhering motions | No nested suspension of an active appeal; §34 |
 | Business order | Reports, unfinished business, new business; due general orders block fresh main motions | Opening formalities, officer reports, special orders, and customized agendas deferred; §41 |
 | Sessions | Recess to a stated time and resumption; adjournment by motion or by the chair's declaration; meeting/session identifiers; unfinished and suspended carryover, with the quarterly interval measured from the date of adjournment | Explicit regular-session calendar and continuing-membership flag; a new session opens only on its scheduled date; §§8–9, 20–21 |
-| Records | Certified command history, contextual draft entries, exact wording versions, notes that the secretary enters, canonical JSON/Markdown, replay verification | Unapproved drafts for the bounded policy; approval/correction and full editorial RONR compliance remain outside the model; §48 |
+| Records | Certified command history, contextual draft entries, exact wording versions, notes that the secretary enters, canonical JSON/Markdown, replay verification; the chair's declaration that the minutes of an earlier meeting are approved, as read or with a correction given in words (41:9–12) | The text of a correction is recorded and is not applied to the minutes; a change to approved minutes (48:15), approval by a committee, and full editorial RONR compliance remain outside the model; §48 |
 
 An act that breaches a rule of order can be recorded with an override. Every rule code
 in the table below can be overridden, and the audit lists each recorded breach. An

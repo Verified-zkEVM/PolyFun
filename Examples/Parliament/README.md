@@ -1,8 +1,8 @@
 # Parliament: an executable PolyFun case study
 
 This example runs a bounded model of Robert's Rules of Order Newly Revised
-(12th edition), records human judgments, and produces typed, unapproved draft
-minutes. It demonstrates how certified transitions become an executable application
+(12th edition), records human judgments, and produces typed draft minutes that a
+later meeting can approve. It demonstrates how certified transitions become an executable application
 through polynomial interfaces and interchangeable handlers.
 
 To keep the minutes of a meeting with it, read the [manual](Docs/manual.md). It follows a
@@ -134,7 +134,8 @@ Read the [manual](Docs/manual.md), the [coverage ledger](Docs/coverage.md), the
 Proofs establish behavior of the authored specification, recorded history and replay,
 and exact requested draft payloads. They do not establish that all RONR rules are
 modeled, that a human ruling is substantively correct, or that physical storage is
-durable. Formal minutes approval and correction are outside this model.
+durable. A correction of the minutes is recorded and is not applied to them, and a change
+to approved minutes is outside this model.
 
 Forty-three meeting scenarios also run through the application machine. Regression
 tests include failure before and after a write, stale judgments, tampered exports,

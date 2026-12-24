@@ -131,6 +131,7 @@ inductive WireCommand where
   | resumeDue (actor : MemberId) (question : QuestionId)
   | resumeRecess (actor : MemberId)
   | declareAdjourned (actor : MemberId)
+  | approveMinutes (actor : MemberId) (meeting : Nat) (correction : String)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
   | note (text : String)
   | unsupported (name : String)
@@ -166,6 +167,7 @@ def WireCommand.toCommand : WireCommand → Command wordDomain
   | .resumeDue a q => .resumeDue a q
   | .resumeRecess a => .resumeRecess a
   | .declareAdjourned a => .declareAdjourned a
+  | .approveMinutes a meeting correction => .approveMinutes a meeting correction
   | .nextMeeting a c n => .nextMeeting a c n
   | .note text => .note text
   | .unsupported name => .unsupported name
@@ -200,6 +202,7 @@ def WireCommand.ofCommand : Command wordDomain → WireCommand
   | .resumeDue a q => .resumeDue a q
   | .resumeRecess a => .resumeRecess a
   | .declareAdjourned a => .declareAdjourned a
+  | .approveMinutes a meeting correction => .approveMinutes a meeting correction
   | .nextMeeting a c n => .nextMeeting a c n
   | .note text => .note text
   | .unsupported name => .unsupported name
@@ -244,7 +247,9 @@ instance : ToJson (MinuteAction wordDomain) := ⟨fun action => match action wit
   | .expired q => Json.mkObj [("kind", "expired"), ("question", toJson q)]
   | .recessed ends => Json.mkObj [("kind", "recessed"), ("ends", toJson ends)]
   | .adjourned => Json.mkObj [("kind", "adjourned")]
-  | .noted text => Json.mkObj [("kind", "noted"), ("text", toJson text)]⟩
+  | .noted text => Json.mkObj [("kind", "noted"), ("text", toJson text)]
+  | .approved meeting correction => Json.mkObj [("kind", "minutesApproved"),
+      ("meeting", toJson meeting), ("correction", toJson correction)]⟩
 
 /-- A minute entry. The `amends` field is written only for an amendment of a main motion. -/
 instance : ToJson (MinuteEntry wordDomain) := ⟨fun e => Json.mkObj ([

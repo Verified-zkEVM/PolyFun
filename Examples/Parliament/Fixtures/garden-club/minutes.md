@@ -2,13 +2,15 @@
 
 Regular meeting
 
-Draft minutes, not approved. Source: journal revision 105.
+Minutes. Approved: meeting 0. Not approved: meeting 1. Source: journal revision 105.
 
 Location: Riverside Library, Room 2
 
 Clerk: Fay Okafor
 
 ## Meeting 0, 2026-01-08
+
+These minutes were approved as corrected on 2026-02-12.
 
 The meeting was called to order at 19:02, Ana Reyes presiding.
 
@@ -34,7 +36,7 @@ The meeting adjourned at 19:40.
 
 The meeting was called to order at 19:00, Ana Reyes presiding.
 
-At 19:00: The minutes of the January meeting were approved as corrected: the wheelbarrow motion was made by Bo Lindgren\.
+At 19:00, the minutes of meeting 0 were approved as corrected: the treasurer reported a balance of \$1,240\.17
 
 At 19:05, the assembly took up again the question: Fay Okafor moved “hold the plant sale on May 9” (question 4).
 

@@ -283,6 +283,8 @@ inductive Event where
   | businessAdvanced (businessClass : BusinessClass)
   /-- The secretary entered a note for the minutes. -/
   | noted (text : String)
+  /-- The minutes of a meeting were approved, as read when `correction` is empty. -/
+  | minutesApproved (meeting : Nat) (correction : String)
   deriving DecidableEq, Repr
 
 /-- Input commands carry identities supplied by the host application. -/
@@ -319,6 +321,9 @@ inductive Command (D : MotionDomain) where
   /-- The chair declares the meeting adjourned without a motion. -/
   | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
+  /-- The chair declares the minutes of an earlier meeting approved. `correction` is the
+  correction that the assembly made, and it is empty when the minutes are approved as read. -/
+  | approveMinutes (actor : MemberId) (meeting : Nat) (correction : String)
   /-- A note that the secretary enters for the minutes, such as the fact that a report was
   given. It is no act of the assembly and it changes nothing in the meeting. -/
   | note (text : String)
@@ -398,6 +403,8 @@ structure AssemblyState (D : MotionDomain) where
   recessUntil : Option Instant := none
   /-- The date on which the assembly last adjourned. The next meeting clears it. -/
   adjournedOn : Option Date := none
+  /-- The meetings whose minutes the assembly has approved, in the order of approval. -/
+  approvedMinutes : List Nat := []
   /-- A number above that of every live question and request. -/
   nextId : Nat := 0
   /-- Number of accepted transactions since initialization. -/
