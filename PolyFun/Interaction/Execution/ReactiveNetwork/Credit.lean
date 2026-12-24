@@ -142,7 +142,6 @@ theorem sum_frame [Fintype Node] {β : Node → Type} (F : (i : Node) → β i �
     ← Finset.add_sum_erase _ (fun i => F i (g i)) (Finset.mem_univ t)]
   have hrest : ∑ i ∈ Finset.univ.erase t, F i (g' i) = ∑ i ∈ Finset.univ.erase t, F i (g i) :=
     Finset.sum_congr rfl fun i hi => by rw [h i (Finset.ne_of_mem_erase hi)]
-  rw [hrest]
   omega
 
 variable [DecidableEq Node]
@@ -161,19 +160,16 @@ theorem held_dispatch (destination : Destination network) (state : State network
         (l.map (credit.inbound i)).sum) state.inbox
         (Function.update state.inbox target (state.inbox target ++ [packet])) target
         (fun i hi => Function.update_of_ne hi _ _)
-    simp only [Function.update_self, List.map_append, List.sum_append, List.map_cons,
-      List.map_nil, List.sum_cons, List.sum_nil, add_zero] at hframe
+    simp only [Function.update_self, List.map_append, List.sum_append, List.map_singleton,
+      List.sum_singleton] at hframe
     simp only [held, dispatch, dest, destCredit]
     omega
-  · simp only [held, dispatch, dest, destCredit, List.map_append, List.sum_append,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-    omega
+  · simp [held, dispatch, dest, destCredit, add_assoc]
 
 /-- An external input adds exactly the credit the caller funds. -/
 theorem held_input (packet : Interface.Packet boundary.In) (state : State network S) :
-    credit.held (input packet state) = credit.held state + credit.ingress packet := by
-  rw [input, held_dispatch]
-  rfl
+    credit.held (input packet state) = credit.held state + credit.ingress packet :=
+  credit.held_dispatch (.inl (network.ingress packet)) state
 
 /-- A FIFO delivery moves credit from the queue to a mailbox or the output trace. -/
 theorem held_deliver (state : State network S) :
@@ -218,11 +214,7 @@ theorem localState_activate_of_ne
       cases discipline <;> cases hr : network.route id packet <;>
         simp only [activate, hv, hr, dispatch, canReturn_pure_iff] at h <;> subst next <;>
         exact Function.update_of_ne hi _ _
-    | tick =>
-      simp only [activate, hv, canReturn_pure_iff] at h
-      subst next
-      exact Function.update_of_ne hi _ _
-    | yield =>
+    | tick | yield =>
       simp only [activate, hv, canReturn_pure_iff] at h
       subst next
       exact Function.update_of_ne hi _ _
@@ -236,12 +228,11 @@ theorem activate_of_finished
     (h : CanReturn (activate impl discipline id state) next) :
     next.focus = network.environment ∧ next.localState = state.localState ∧
       next.inbox = state.inbox ∧ next.pending = state.pending ∧ next.output = state.output := by
-  unfold outcome at hout
   rcases hv : (network.component id).view (state.localState id) with result | ⟨action, cont⟩
   · simp only [activate, hv, canReturn_pure_iff] at h
     subst next
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · simp [hv] at hout
+  · simp [outcome, hv] at hout
 
 /-- Held credit changes by at most what the acting node emits minus what it consumes. -/
 theorem CreditModel.held_activate [Fintype Node] (credit : CreditModel network)
@@ -253,20 +244,17 @@ theorem CreditModel.held_activate [Fintype Node] (credit : CreditModel network)
   rcases hv : (network.component id).view (state.localState id) with value | ⟨action, cont⟩
   · simp only [activate, hv, canReturn_pure_iff] at h
     subst next
-    simp only [CreditModel.consumed, CreditModel.emitted, hv]
-    simp [CreditModel.held]
+    simp [CreditModel.consumed, CreditModel.emitted, hv, CreditModel.held]
   · cases action with
     | effect operation =>
       simp only [activate, hv, canReturn_bind_iff, canReturn_pure_iff] at h
       obtain ⟨⟨answer, service⟩, _, rfl⟩ := h
-      simp only [CreditModel.consumed, CreditModel.emitted, hv]
-      simp [CreditModel.held]
+      simp [CreditModel.consumed, CreditModel.emitted, hv, CreditModel.held]
     | receive =>
       rcases hq : state.inbox id with _ | ⟨packet, rest⟩
       · simp only [activate, hv, hq, canReturn_pure_iff] at h
         subst next
-        simp only [CreditModel.consumed, CreditModel.emitted, hv, hq]
-        simp [CreditModel.held]
+        simp [CreditModel.consumed, CreditModel.emitted, hv, hq, CreditModel.held]
       · simp only [activate, hv, hq, canReturn_pure_iff] at h
         subst next
         have hframe := sum_frame (fun i (l : List (Interface.Packet (network.ports i).In)) =>
@@ -279,32 +267,17 @@ theorem CreditModel.held_activate [Fintype Node] (credit : CreditModel network)
     | send packet =>
       have hroute : credit.dest (network.route id packet) ≤ credit.outbound id packet :=
         credit.route_le id packet
-      have hemit : credit.emitted id state = credit.outbound id packet := by
-        simp only [CreditModel.emitted, hv]
-      have hcons : credit.consumed id state = 0 := by
-        simp only [CreditModel.consumed, hv]
-      rw [hemit, hcons]
-      cases discipline
-      · simp only [activate, hv, canReturn_pure_iff] at h
-        subst next
-        rw [credit.held_dispatch]
-        simp only [CreditModel.held]
+      simp only [CreditModel.consumed, CreditModel.emitted, hv]
+      cases discipline <;> simp only [activate, hv, canReturn_pure_iff] at h <;> subst next
+      · rw [credit.held_dispatch]
+        exact Nat.add_le_add_left hroute _
+      · simp only [CreditModel.held, List.map_append, List.sum_append, List.map_singleton,
+          List.sum_singleton]
         omega
-      · simp only [activate, hv, canReturn_pure_iff] at h
-        subst next
-        simp only [CreditModel.held, List.map_append, List.map_cons, List.map_nil, List.sum_append,
-          List.sum_cons, List.sum_nil, add_zero]
-        omega
-    | tick =>
+    | tick | yield =>
       simp only [activate, hv, canReturn_pure_iff] at h
       subst next
-      simp only [CreditModel.consumed, CreditModel.emitted, hv]
-      simp [CreditModel.held]
-    | yield =>
-      simp only [activate, hv, canReturn_pure_iff] at h
-      subst next
-      simp only [CreditModel.consumed, CreditModel.emitted, hv]
-      simp [CreditModel.held]
+      simp [CreditModel.consumed, CreditModel.emitted, hv, CreditModel.held]
 
 end Activate
 

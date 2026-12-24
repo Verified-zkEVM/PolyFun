@@ -402,9 +402,7 @@ theorem length_ofTrace
     {p : process.Proc} → (trace : Trace process p) →
       (ofTrace me resolve process trace).length = trace.length
   | _, .done _ => rfl
-  | _, .step _ tail => by
-      simpa [ObservedTrace.ofTrace, ObservedTrace.length, Trace.length] using
-        congrArg Nat.succ (length_ofTrace (me := me) resolve process tail)
+  | _, .step _ tail => congrArg Nat.succ (length_ofTrace resolve process tail)
 
 end ObservedTrace
 
@@ -529,10 +527,7 @@ theorem length_ofTrace {Party : Type u} [DecidableEq Party]
     {me : Party} {P : Type v} (process : Process P Party) :
     {p : process.Proc} → (trace : Process.Trace process p) →
       (ofTrace me process trace).length = trace.length :=
-  ProcessOver.ObservedTrace.length_ofTrace
-    (me := me)
-    (resolve := Interaction.TypeTree.Node.ContextHom.id (StepContext Party))
-    process
+  ProcessOver.ObservedTrace.length_ofTrace _ process
 
 end ObservedTrace
 

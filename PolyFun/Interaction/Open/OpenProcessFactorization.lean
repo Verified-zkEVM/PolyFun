@@ -41,8 +41,8 @@ Each proof is a chain of the coherence shapes in `OpenProcessCoherence`: after t
 normalization equalities push every `mapBoundary` into the injections, the
 source `plug (compose W₁ W₂) K` is reassociated to nest the absorbed component
 with the context, and the inner pair is commuted under
-`OpenProcess.interleave_congr_right`. The `_right` variants first commute the
-composite under `OpenProcess.interleave_congr_left`.
+`OpenProcess.interleave_congr_right`. The `_right` variants instead commute both
+plugs with `openTheory_plug_comm_activation_equiv` and reassociate between them.
 
 `OpenProcessFactorization.sourceSchedule`, `leftSchedule`, and `rightSchedule`
 record the scheduler truth tables of the two sides, indexed by the leaf type
@@ -122,37 +122,24 @@ theorem openTheory_plug_par_left_activation_equiv
             K
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom W₂)))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
+  simp only [openTheory, OpenProcess.mapBoundary_eq_mapHom, OpenProcess.mapHom_interleave,
     OpenProcess.interleave_mapHom_right]
-  have hK : OpenNodeContext.PreservesActivation
-      ((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₁)).toHom).comp
-        (OpenNodeContext.wireLeft Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
-          PortBoundary.empty)) :=
-    (preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)
-  have hW₂ : OpenNodeContext.PreservesActivation
-      (((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₁)).toHom).comp
-        (OpenNodeContext.wireRight Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
-          PortBoundary.empty)).comp
-        (OpenNodeContext.map.{u, w} Party
-          (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom)) :=
-    ((preservesActivation_map _).comp (preservesActivation_wireRight _ _ _)).comp
-      (preservesActivation_map _)
+  have hmap := preservesActivation_map.{u, w} (Party := Party)
+    (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₁)).toHom
+  have hK := hmap.comp (preservesActivation_wireLeft _ (PortBoundary.swap Δ₂) _)
+  have hW₂ := (hmap.comp (preservesActivation_wireRight _ (PortBoundary.swap Δ₂) _)).comp
+    (preservesActivation_map (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom)
   exact (interleave_assoc_activationEquiv W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     (preservesActivation_inlTensor Δ₁ Δ₂) (preservesActivation_inrTensor Δ₁ Δ₂)
     (preservesActivation_close _) (preservesActivation_close _) hW₂ hK
     (preservesActivation_close Δ₁) (preservesActivation_close _)
     (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)
-    (map_schedulerNode_isActivated Party
-      (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₁)).toHom)
-      (schedulerNode_isActivated Party _)).trans
+    (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)).trans
     (OpenProcess.interleave_congr_right W₁ _ (preservesActivation_close Δ₁)
       (preservesActivation_close _) (schedulerNode_isActivated Party _) schedulerSampler
       (interleave_comm_activationEquiv W₂ K schedulerSampler schedulerSampler hW₂ hK hK hW₂
-        (map_schedulerNode_isActivated Party _) (map_schedulerNode_isActivated Party _))
+        (schedulerNode_isActivated Party _) (map_schedulerNode_isActivated Party _))
       schedulerSampler)
 
 /-- Closing a wired composition factors through its left factor, up to
@@ -182,18 +169,12 @@ theorem openTheory_plug_wire_left_activation_equiv
           K
           (OpenProcess.mapBoundary
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
-  have hK : OpenNodeContext.PreservesActivation
-      (OpenNodeContext.wireLeft.{u, w} Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
-        (PortBoundary.swap Γ)) :=
-    preservesActivation_wireLeft _ _ _
-  have hW₂ : OpenNodeContext.PreservesActivation
-      ((OpenNodeContext.wireRight.{u, w} Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
-        (PortBoundary.swap Γ)).comp
-        (OpenNodeContext.map.{u, w} Party
-          (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom)) :=
-    (preservesActivation_wireRight _ _ _).comp (preservesActivation_map _)
+  simp only [openTheory, OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
+  have hK := preservesActivation_wireLeft.{u, w} (Party := Party)
+    (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂) (PortBoundary.swap Γ)
+  have hW₂ := (preservesActivation_wireRight.{u, w} (Party := Party)
+    (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂) (PortBoundary.swap Γ)).comp
+    (preservesActivation_map (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom)
   exact (interleave_assoc_activationEquiv W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     (preservesActivation_wireLeft Δ₁ Γ Δ₂) (preservesActivation_wireRight Δ₁ Γ Δ₂)
@@ -231,49 +212,22 @@ theorem openTheory_plug_par_right_activation_equiv
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₁).symm.toHom W₁)))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
-  have hK : OpenNodeContext.PreservesActivation
-      (((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₂)).toHom).comp
-        (OpenNodeContext.wireLeft Party (PortBoundary.swap Δ₂) (PortBoundary.swap Δ₁)
-          PortBoundary.empty)).comp
-        (OpenNodeContext.map.{u, w} Party
-          (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom)) :=
-    ((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp
-      (preservesActivation_map _)
-  have hW₁ : OpenNodeContext.PreservesActivation
-      (((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₂)).toHom).comp
-        (OpenNodeContext.wireRight Party (PortBoundary.swap Δ₂) (PortBoundary.swap Δ₁)
-          PortBoundary.empty)).comp
-        (OpenNodeContext.map.{u, w} Party
-          (PortBoundary.Equiv.tensorEmptyRight Δ₁).symm.toHom)) :=
-    ((preservesActivation_map _).comp (preservesActivation_wireRight _ _ _)).comp
-      (preservesActivation_map _)
-  exact ((OpenProcess.interleave_congr_left _ K (preservesActivation_close _)
-    (preservesActivation_close _) (schedulerNode_isActivated Party _) schedulerSampler
-    (interleave_comm_activationEquiv W₁ W₂ schedulerSampler schedulerSampler
-      (preservesActivation_inlTensor Δ₁ Δ₂) (preservesActivation_inrTensor Δ₁ Δ₂)
-      (preservesActivation_inrTensor Δ₁ Δ₂) (preservesActivation_inlTensor Δ₁ Δ₂)
-      (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _))
-    schedulerSampler).trans
-    (interleave_assoc_activationEquiv W₂ W₁ K schedulerSampler schedulerSampler
-      schedulerSampler schedulerSampler
-      (preservesActivation_inrTensor Δ₁ Δ₂) (preservesActivation_inlTensor Δ₁ Δ₂)
-      (preservesActivation_close _) (preservesActivation_close _) hW₁ hK
-      (preservesActivation_close Δ₂) (preservesActivation_close _)
-      (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)
-      (map_schedulerNode_isActivated Party
-      (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₂)).toHom)
-      (schedulerNode_isActivated Party _))).trans
-    (OpenProcess.interleave_congr_right W₂ _ (preservesActivation_close Δ₂)
-      (preservesActivation_close _) (schedulerNode_isActivated Party _) schedulerSampler
-      (interleave_comm_activationEquiv W₁ K schedulerSampler schedulerSampler hW₁ hK hK hW₁
-        (map_schedulerNode_isActivated Party _) (map_schedulerNode_isActivated Party _))
-      schedulerSampler)
+  refine (openTheory_plug_comm_activation_equiv Party m schedulerSampler _ K).trans (.trans ?_
+    (openTheory_plug_comm_activation_equiv Party m schedulerSampler
+      (Δ := PortBoundary.swap Δ₂) _ W₂))
+  simp only [openTheory, OpenProcess.mapBoundary_eq_mapHom, OpenProcess.mapHom_interleave,
+    OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  exact (interleave_assoc_activationEquiv K W₁ W₂ schedulerSampler schedulerSampler
+    schedulerSampler schedulerSampler
+    (((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp
+      (preservesActivation_map _))
+    (((preservesActivation_map _).comp (preservesActivation_wireRight _ _ _)).comp
+      (preservesActivation_map _))
+    (preservesActivation_close _) (preservesActivation_close _)
+    (preservesActivation_inlTensor Δ₁ Δ₂) (preservesActivation_inrTensor Δ₁ Δ₂)
+    (preservesActivation_close _) (preservesActivation_close _)
+    (map_schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)
+    (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)).symm
 
 /-- Closing a wired composition factors through its right factor, up to
 activation equivalence. The mirror of
@@ -298,43 +252,21 @@ theorem openTheory_plug_wire_right_activation_equiv
               (PortBoundary.Equiv.tensorComm
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             W₁))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
+  refine (openTheory_plug_comm_activation_equiv Party m schedulerSampler _ K).trans (.trans ?_
+    (openTheory_plug_comm_activation_equiv Party m schedulerSampler
+      (Δ := PortBoundary.swap (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂)) _ W₂))
+  simp only [openTheory, OpenProcess.mapBoundary_eq_mapHom, OpenProcess.mapHom_interleave,
     OpenProcess.interleave_mapHom_left]
-  have hK : OpenNodeContext.PreservesActivation
-      (((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₂) Γ).toHom).comp
-        (OpenNodeContext.wireLeft Party (PortBoundary.swap Δ₂) (PortBoundary.swap Δ₁) Γ)).comp
-        (OpenNodeContext.map.{u, w} Party
-          (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom)) :=
-    ((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp
-      (preservesActivation_map _)
-  have hW₁ : OpenNodeContext.PreservesActivation
-      ((OpenNodeContext.map.{u, w} Party
-        (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₂) Γ).toHom).comp
-        (OpenNodeContext.wireRight Party (PortBoundary.swap Δ₂) (PortBoundary.swap Δ₁) Γ)) :=
-    (preservesActivation_map _).comp (preservesActivation_wireRight _ _ _)
-  exact ((OpenProcess.interleave_congr_left _ K (preservesActivation_close _)
-    (preservesActivation_close _) (schedulerNode_isActivated Party _) schedulerSampler
-    (interleave_comm_activationEquiv W₁ W₂ schedulerSampler schedulerSampler
-      (preservesActivation_wireLeft Δ₁ Γ Δ₂) (preservesActivation_wireRight Δ₁ Γ Δ₂)
-      (preservesActivation_wireRight Δ₁ Γ Δ₂) (preservesActivation_wireLeft Δ₁ Γ Δ₂)
-      (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _))
-    schedulerSampler).trans
-    (interleave_assoc_activationEquiv W₂ W₁ K schedulerSampler schedulerSampler
-      schedulerSampler schedulerSampler
-      (preservesActivation_wireRight Δ₁ Γ Δ₂) (preservesActivation_wireLeft Δ₁ Γ Δ₂)
-      (preservesActivation_close _) (preservesActivation_close _) hW₁ hK
-      (preservesActivation_close _) (preservesActivation_close _)
-      (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)
-      (map_schedulerNode_isActivated Party
-      (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₂) Γ).toHom)
-      (schedulerNode_isActivated Party _))).trans
-    (OpenProcess.interleave_congr_right W₂ _ (preservesActivation_close _)
-      (preservesActivation_close _) (schedulerNode_isActivated Party _) schedulerSampler
-      (interleave_comm_activationEquiv W₁ K schedulerSampler schedulerSampler hW₁ hK hK hW₁
-        (map_schedulerNode_isActivated Party _) (map_schedulerNode_isActivated Party _))
-      schedulerSampler)
+  exact (interleave_assoc_activationEquiv K W₁ W₂ schedulerSampler schedulerSampler
+    schedulerSampler schedulerSampler
+    (((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp
+      (preservesActivation_map _))
+    ((preservesActivation_map _).comp (preservesActivation_wireRight _ _ _))
+    (preservesActivation_close _) (preservesActivation_close _)
+    (preservesActivation_wireLeft Δ₁ Γ Δ₂) (preservesActivation_wireRight Δ₁ Γ Δ₂)
+    (preservesActivation_close _) (preservesActivation_close _)
+    (map_schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)
+    (schedulerNode_isActivated Party _) (schedulerNode_isActivated Party _)).symm
 
 end Open
 end Interaction

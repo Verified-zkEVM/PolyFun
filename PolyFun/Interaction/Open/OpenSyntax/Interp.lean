@@ -220,80 +220,23 @@ abbrev theory (Atom : PortBoundary → Type u) : OpenTheory.{max (u + 2) 4} wher
 
 instance lawfulMap (Atom : PortBoundary → Type u) :
     OpenTheory.IsLawfulMap (Interp.theory Atom) where
-  map_id := by
-    intro Δ W
-    change Interp Atom Δ at W
-    change Interp.map (PortBoundary.Hom.id Δ) W = W
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.map]
-  map_comp := by
-    intro Δ₁ Δ₂ Δ₃ g f W
-    change Interp Atom Δ₁ at W
-    change Interp.map (PortBoundary.Hom.comp g f) W = Interp.map g (Interp.map f W)
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map] using
-      OpenTheory.map_comp (T := T) g f (W.run T hT interp)
+  map_id W := Interp.ext fun T hT interp => OpenTheory.map_id (W.run T hT interp)
+  map_comp g f W := Interp.ext fun T hT interp => OpenTheory.map_comp g f (W.run T hT interp)
 
 instance lawfulPar (Atom : PortBoundary → Type u) :
     OpenTheory.IsLawfulPar (Interp.theory Atom) where
-  map_id := OpenTheory.IsLawfulMap.map_id (T := Interp.theory Atom)
-  map_comp := OpenTheory.IsLawfulMap.map_comp (T := Interp.theory Atom)
-  map_par := by
-    intro Δ₁ Δ₁' Δ₂ Δ₂' f₁ f₂ W₁ W₂
-    change Interp Atom Δ₁ at W₁
-    change Interp Atom Δ₂ at W₂
-    change
-      Interp.map (PortBoundary.Hom.tensor f₁ f₂) (Interp.par W₁ W₂) =
-        Interp.par (Interp.map f₁ W₁) (Interp.map f₂ W₂)
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map, Interp.par] using
-      OpenTheory.map_par (T := T) f₁ f₂ (W₁.run T hT interp) (W₂.run T hT interp)
+  map_par f₁ f₂ W₁ W₂ := Interp.ext fun T hT interp =>
+    OpenTheory.map_par f₁ f₂ (W₁.run T hT interp) (W₂.run T hT interp)
 
 instance lawfulWire (Atom : PortBoundary → Type u) :
     OpenTheory.IsLawfulWire (Interp.theory Atom) where
-  map_id := OpenTheory.IsLawfulMap.map_id (T := Interp.theory Atom)
-  map_comp := OpenTheory.IsLawfulMap.map_comp (T := Interp.theory Atom)
-  map_wire := by
-    intro Δ₁ Δ₁' Γ Δ₂ Δ₂' f₁ f₂ W₁ W₂
-    change Interp Atom (PortBoundary.tensor Δ₁ Γ) at W₁
-    change Interp Atom (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) at W₂
-    change
-      Interp.map (PortBoundary.Hom.tensor f₁ f₂) (Interp.wire W₁ W₂) =
-        Interp.wire
-          (Interp.map (PortBoundary.Hom.tensor f₁ (PortBoundary.Hom.id Γ)) W₁)
-          (Interp.map
-            (PortBoundary.Hom.tensor
-              (PortBoundary.Hom.id (PortBoundary.swap Γ))
-              f₂)
-            W₂)
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map, Interp.wire] using
-      OpenTheory.map_wire (T := T) f₁ f₂ (W₁.run T hT interp) (W₂.run T hT interp)
+  map_wire f₁ f₂ W₁ W₂ := Interp.ext fun T hT interp =>
+    OpenTheory.map_wire f₁ f₂ (W₁.run T hT interp) (W₂.run T hT interp)
 
 instance lawfulPlug (Atom : PortBoundary → Type u) :
     OpenTheory.IsLawfulPlug (Interp.theory Atom) where
-  map_id := OpenTheory.IsLawfulMap.map_id (T := Interp.theory Atom)
-  map_comp := OpenTheory.IsLawfulMap.map_comp (T := Interp.theory Atom)
-  map_plug := by
-    intro Δ₁ Δ₂ f W K
-    change Interp Atom Δ₁ at W
-    change Interp Atom (PortBoundary.swap Δ₂) at K
-    change
-      Interp.plug (Interp.map f W) K =
-        Interp.plug W (Interp.map (PortBoundary.Hom.swap f) K)
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map, Interp.plug] using
-      OpenTheory.map_plug (T := T) f (W.run T hT interp) (K.run T hT interp)
+  map_plug f W K := Interp.ext fun T hT interp =>
+    OpenTheory.map_plug f (W.run T hT interp) (K.run T hT interp)
 
 instance lawful (Atom : PortBoundary → Type u) : OpenTheory.IsLawful (Interp.theory Atom) where
 
@@ -306,146 +249,38 @@ instance hasIdWire (Atom : PortBoundary → Type u) :
 
 instance isMonoidal (Atom : PortBoundary → Type u) :
     OpenTheory.IsMonoidal (Interp.theory Atom) where
-  par_assoc := by
-    intro Δ₁ Δ₂ Δ₃ W₁ W₂ W₃
-    change Interp Atom Δ₁ at W₁
-    change Interp Atom Δ₂ at W₂
-    change Interp Atom Δ₃ at W₃
-    change
-      Interp.map (PortBoundary.Equiv.tensorAssoc Δ₁ Δ₂ Δ₃).toHom
-        (Interp.par (Interp.par W₁ W₂) W₃) =
-      Interp.par W₁ (Interp.par W₂ W₃)
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map, Interp.par] using
-      OpenTheory.par_assoc (T := T) (W₁.run T hT interp)
-        (W₂.run T hT interp) (W₃.run T hT interp)
-  par_comm := by
-    intro Δ₁ Δ₂ W₁ W₂
-    change Interp Atom Δ₁ at W₁
-    change Interp Atom Δ₂ at W₂
-    change
-      Interp.map (PortBoundary.Equiv.tensorComm Δ₁ Δ₂).toHom
-        (Interp.par W₁ W₂) =
-      Interp.par W₂ W₁
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simpa [Interp.map, Interp.par] using
-      OpenTheory.par_comm (T := T) (W₁.run T hT interp) (W₂.run T hT interp)
-  par_leftUnit := by
-    intro Δ W
-    change Interp Atom Δ at W
-    change
-      Interp.map (PortBoundary.Equiv.tensorEmptyLeft Δ).toHom
-        (Interp.par Interp.unit W) = W
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.map, Interp.par, Interp.unit]
-  par_rightUnit := by
-    intro Δ W
-    change Interp Atom Δ at W
-    change
-      Interp.map (PortBoundary.Equiv.tensorEmptyRight Δ).toHom
-        (Interp.par W Interp.unit) = W
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.map, Interp.par, Interp.unit]
+  par_assoc W₁ W₂ W₃ := Interp.ext fun T hT interp =>
+    OpenTheory.par_assoc (W₁.run T hT interp) (W₂.run T hT interp) (W₃.run T hT interp)
+  par_comm W₁ W₂ := Interp.ext fun T hT interp =>
+    OpenTheory.par_comm (W₁.run T hT interp) (W₂.run T hT interp)
+  par_leftUnit W := Interp.ext fun T hT interp => OpenTheory.par_leftUnit (W.run T hT interp)
+  par_rightUnit W := Interp.ext fun T hT interp => OpenTheory.par_rightUnit (W.run T hT interp)
 
 instance isTraced (Atom : PortBoundary → Type u) :
     OpenTheory.IsTraced (Interp.theory Atom) where
-  wire_assoc := by
-    intro Δ₁ Γ₁ Γ₂ Δ₃ W₁ W₂ W₃
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp only [Interp.wire]
-    exact OpenTheory.wire_assoc (T := T)
-      (W₁.run T hT interp) (W₂.run T hT interp) (W₃.run T hT interp)
-  wire_par_superpose := by
-    intro Δ₁ Δ₂ Γ Δ₃ W₁ W₂ W₃
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp only [Interp.wire, Interp.map, Interp.par]
-    exact OpenTheory.wire_par_superpose (T := T)
-      (W₁.run T hT interp) (W₂.run T hT interp) (W₃.run T hT interp)
-  wire_comm := by
-    intro Δ₁ Γ Δ₂ W₁ W₂
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp only [Interp.wire, Interp.map]
-    exact OpenTheory.wire_comm (T := T)
-      (W₁.run T hT interp) (W₂.run T hT interp)
+  wire_assoc W₁ W₂ W₃ := Interp.ext fun T hT interp =>
+    OpenTheory.wire_assoc (W₁.run T hT interp) (W₂.run T hT interp) (W₃.run T hT interp)
+  wire_par_superpose W₁ W₂ W₃ := Interp.ext fun T hT interp =>
+    OpenTheory.wire_par_superpose (W₁.run T hT interp) (W₂.run T hT interp) (W₃.run T hT interp)
+  wire_comm W₁ W₂ := Interp.ext fun T hT interp =>
+    OpenTheory.wire_comm (W₁.run T hT interp) (W₂.run T hT interp)
 
 instance isCompactClosed (Atom : PortBoundary → Type u) :
     OpenTheory.IsCompactClosed (Interp.theory Atom) where
-  wire_idWire := by
-    intro Γ Δ₂ W₂
-    change Interp Atom (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) at W₂
-    change
-      Interp.wire (Interp.idWire Γ) W₂ = W₂
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.wire, Interp.idWire]
-  wire_idWire_right := by
-    intro Γ Δ₁ W₁
-    change Interp Atom (PortBoundary.tensor Δ₁ Γ) at W₁
-    change
-      Interp.wire W₁ (Interp.idWire Γ) = W₁
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.wire, Interp.idWire]
-  unit_eq := by
-    change
-      Interp.unit = Interp.map
-        (PortBoundary.Equiv.tensorEmptyLeft PortBoundary.empty).toHom
-        (Interp.idWire PortBoundary.empty)
-    refine Interp.ext ?_
-    intro T hT interp
-    simp only [Interp.unit, Interp.map, Interp.idWire]
-    exact @OpenTheory.unit_eq T hT.toIsCompactClosed
+  wire_idWire _ _ W₂ := Interp.ext fun T hT interp =>
+    OpenTheory.wire_idWire (W₂.run T hT interp)
+  wire_idWire_right _ _ W₁ := Interp.ext fun T hT interp =>
+    OpenTheory.wire_idWire_right (W₁.run T hT interp)
+  unit_eq := Interp.ext fun _ _ _ => OpenTheory.unit_eq
 
 instance hasPlugWireFactor (Atom : PortBoundary → Type u) :
     OpenTheory.HasPlugWireFactor (Interp.theory Atom) where
-  plug_eq_wire := by
-    intro Δ W K
-    change Interp Atom Δ at W
-    change Interp Atom (PortBoundary.swap Δ) at K
-    change
-      Interp.plug W K =
-        Interp.map (PortBoundary.Equiv.tensorEmptyLeft PortBoundary.empty).toHom
-          (Interp.wire
-            (Interp.map (PortBoundary.Equiv.tensorEmptyLeft Δ).symm.toHom W)
-            (Interp.map (PortBoundary.Equiv.tensorEmptyRight
-              (PortBoundary.swap Δ)).symm.toHom K))
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp [Interp.plug, Interp.map, Interp.wire,
-      OpenTheory.plug_eq_wire (T := T) (W.run T hT interp) (K.run T hT interp)]
-  plug_par_left := by
-    intro Δ₁ Δ₂ W₁ W₂ K
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp only [Interp.plug, Interp.par, Interp.map, Interp.wire]
-    exact OpenTheory.plug_par_left (T := T)
-      (W₁.run T hT interp) (W₂.run T hT interp) (K.run T hT interp)
-  plug_wire_left := by
-    intro Δ₁ Γ Δ₂ W₁ W₂ K
-    refine Interp.ext ?_
-    intro T hT interp
-    have : OpenTheory.HasPlugWireFactor T := hT
-    simp only [Interp.plug, Interp.wire, Interp.map]
-    exact OpenTheory.plug_wire_left (T := T)
-      (W₁.run T hT interp) (W₂.run T hT interp) (K.run T hT interp)
+  plug_eq_wire W K := Interp.ext fun T hT interp =>
+    OpenTheory.plug_eq_wire (W.run T hT interp) (K.run T hT interp)
+  plug_par_left W₁ W₂ K := Interp.ext fun T hT interp =>
+    OpenTheory.plug_par_left (W₁.run T hT interp) (W₂.run T hT interp) (K.run T hT interp)
+  plug_wire_left W₁ W₂ K := Interp.ext fun T hT interp =>
+    OpenTheory.plug_wire_left (W₁.run T hT interp) (W₂.run T hT interp) (K.run T hT interp)
 
 end Interp
 

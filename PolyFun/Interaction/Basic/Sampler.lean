@@ -117,7 +117,6 @@ theorem samplePath_id_node {X : Type w} (rest : X → TypeTree.{w}) (x : X)
     (samplerRest : ∀ x, Sampler Id (rest x)) :
     Id.run (samplePath (TypeTree.node X rest) ⟨x, samplerRest⟩) =
       ⟨x, Id.run (samplePath (rest x) (samplerRest x))⟩ := by
-  rw [samplePath_node]
   rfl
 
 /--

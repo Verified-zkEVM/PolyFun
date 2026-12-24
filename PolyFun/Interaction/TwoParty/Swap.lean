@@ -47,13 +47,7 @@ open TwoParty
 @[simp, grind =]
 theorem RoleDecoration.swap_swap : (spec : TypeTree) → (roles : RoleDecoration spec) →
     roles.swap.swap = roles := by
-  intro spec roles
-  unfold RoleDecoration.swap
-  rw [PFunctor.FreeM.Displayed.Decoration.map_comp]
-  rw [show (fun _ => Role.swap ∘ Role.swap) = (fun _ r => r) by
-    funext _ r
-    exact Role.swap_swap r]
-  exact PFunctor.FreeM.Displayed.Decoration.map_id spec roles
+  simp [RoleDecoration.swap, PFunctor.FreeM.Displayed.Decoration.map_comp, Function.comp_def]
 
 /-- Swapping commutes with appended role decorations. -/
 theorem RoleDecoration.swap_append {s₁ : TypeTree.{u}} {s₂ : PFunctor.FreeM.Path s₁ → TypeTree.{u}}

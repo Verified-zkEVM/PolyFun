@@ -110,9 +110,7 @@ certificate. -/
     (c : Conserving impl discipline charge credit invariant) :
     InputRelative impl discipline charge credit invariant where
   pot := c.pot
-  step id state next hinv hsched h := by
-    have := c.step id state next hinv hsched h
-    omega
+  step id state next hinv hsched h := Nat.le_of_add_right_le (c.step id state next hinv hsched h)
 
 end
 
@@ -139,14 +137,9 @@ theorem CreditModel.consumed_reweight (credit : CreditModel network) (w : Node �
     (state : State network S) :
     (credit.reweight w).consumed id state = w id * credit.consumed id state := by
   unfold CreditModel.consumed
-  rcases (network.component id).view (state.localState id) with value | ⟨action, cont⟩
-  · simp
-  · cases action with
-    | receive =>
-      cases state.inbox id with
-      | nil => simp
-      | cons packet rest => rfl
-    | _ => simp
+  split
+  · split <;> rfl
+  · rfl
 
 /-- **The gain law** with exchange rates `w`: every rate is at least one, and at every send the
 recipient-valued credit of the routed packet plus the step's charge is at most `w id` times the
@@ -176,40 +169,17 @@ variable [DecidableEq Node]
     Conserving impl discipline charge (credit.reweight w) invariant where
   pot id s := w id * r.pot id s
   step id state next hinv hsched h := by
-    have hir := r.step id state next hinv hsched h
-    have hmul := Nat.mul_le_mul_left (w id) hir
+    have hmul := Nat.mul_le_mul_left (w id) (r.step id state next hinv hsched h)
     rw [Nat.mul_add, Nat.mul_add] at hmul
+    have hemit : (credit.reweight w).emitted id state + charge (.node id) state ≤
+        w id * charge (.node id) state := by
+      unfold CreditModel.emitted
+      split
+      · next packet cont hv => exact hgain.2 id state packet cont hinv hsched hv
+      · rw [Nat.zero_add]
+        exact Nat.le_mul_of_pos_left _ (hgain.1 id)
     rw [CreditModel.consumed_reweight]
-    have hw : charge (.node id) state ≤ w id * charge (.node id) state :=
-      Nat.le_mul_of_pos_left _ (hgain.1 id)
-    rcases hv : (network.component id).view (state.localState id) with value | ⟨action, cont⟩
-    · have he : (credit.reweight w).emitted id state = 0 := by
-        simp only [CreditModel.emitted, hv]
-      omega
-    · cases action with
-      | send packet =>
-        have he : (credit.reweight w).emitted id state =
-            weightedDest credit w (network.route id packet) := by
-          simp only [CreditModel.emitted, hv]
-          rfl
-        have hg := hgain.2 id state packet cont hinv hsched hv
-        omega
-      | effect operation =>
-        have he : (credit.reweight w).emitted id state = 0 := by
-          simp only [CreditModel.emitted, hv]
-        omega
-      | receive =>
-        have he : (credit.reweight w).emitted id state = 0 := by
-          simp only [CreditModel.emitted, hv]
-        omega
-      | tick =>
-        have he : (credit.reweight w).emitted id state = 0 := by
-          simp only [CreditModel.emitted, hv]
-        omega
-      | yield =>
-        have he : (credit.reweight w).emitted id state = 0 := by
-          simp only [CreditModel.emitted, hv]
-        omega
+    omega
 
 /-- **Small-gain soundness.** Along any open token execution from the initial state, work is at
 most the rate-weighted initial potentials plus the rate-weighted ingress credit. -/
@@ -243,13 +213,9 @@ theorem smallGain_two {discipline : Discipline} {charge : Charge network S}
     SmallGain discipline charge credit invariant (fun _ => 2) := by
   refine ⟨fun _ => Nat.le_succ 1, fun id state packet cont hinv hsched hv => ?_⟩
   have := half id state packet cont hinv hsched hv
-  rcases hr : network.route id packet with ⟨target, q⟩ | q
-  · rw [hr] at this
-    simp only [destCredit] at this
-    simp only [weightedDest]
-    omega
-  · simp only [weightedDest]
-    omega
+  revert this
+  rcases network.route id packet with ⟨target, q⟩ | q <;>
+    simp only [destCredit, weightedDest] <;> omega
 
 /-! ## Acyclic networks -/
 
@@ -266,28 +232,23 @@ theorem smallGain_two {discipline : Discipline} {charge : Charge network S}
 
 private theorem pow_level_gain (g a b c q : ℕ) (hlt : a < b) (hq : q ≤ g * c) :
     (g + 1) ^ a * q + c ≤ (g + 1) ^ b * c := by
-  have hpow : (g + 1) ^ (a + 1) ≤ (g + 1) ^ b := Nat.pow_le_pow_right (by omega) hlt
-  have hone : 1 ≤ (g + 1) ^ a := Nat.one_le_pow _ _ (by omega)
-  have h1 : (g + 1) ^ a * q ≤ (g + 1) ^ a * (g * c) := Nat.mul_le_mul_left _ hq
-  have h2 : (g + 1) ^ a * (g * c) + c ≤ (g + 1) ^ (a + 1) * c := by
-    rw [pow_succ]
-    have : c ≤ (g + 1) ^ a * c := Nat.le_mul_of_pos_left _ hone
-    calc (g + 1) ^ a * (g * c) + c ≤ (g + 1) ^ a * (g * c) + (g + 1) ^ a * c := by omega
-      _ = (g + 1) ^ a * (g + 1) * c := by ring
-  have h3 : (g + 1) ^ (a + 1) * c ≤ (g + 1) ^ b * c := Nat.mul_le_mul_right _ hpow
-  omega
+  calc (g + 1) ^ a * q + c ≤ (g + 1) ^ a * (g * c) + (g + 1) ^ a * c :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ hq)
+          (Nat.le_mul_of_pos_left _ (Nat.pow_pos g.succ_pos))
+    _ = (g + 1) ^ (a + 1) * c := by ring
+    _ ≤ (g + 1) ^ b * c := Nat.mul_le_mul_right _ (Nat.pow_le_pow_right g.succ_pos hlt)
 
 /-- **Acyclic composition.** The rates `(g + 1) ^ level` satisfy the gain law. -/
 theorem Acyclic.smallGain {discipline : Discipline} {charge : Charge network S}
     {credit : CreditModel network} {invariant : State network S → Prop}
     {level : Node → ℕ} {g : ℕ} (hacyclic : Acyclic discipline charge credit invariant level g) :
     SmallGain discipline charge credit invariant (fun id => (g + 1) ^ level id) := by
-  refine ⟨fun _ => Nat.one_le_pow _ _ (by omega), fun id state packet cont hinv hsched hv => ?_⟩
+  have hpos (id : Node) : 1 ≤ (g + 1) ^ level id := Nat.pow_pos g.succ_pos
+  refine ⟨hpos, fun id state packet cont hinv hsched hv => ?_⟩
   rcases hr : network.route id packet with ⟨target, q⟩ | q
   · obtain ⟨hlt, hq⟩ := hacyclic id state packet cont hinv hsched hv target q hr
-    simp only [weightedDest]
     exact pow_level_gain g _ _ _ _ hlt hq
-  · simp only [weightedDest, zero_add]
-    exact Nat.le_mul_of_pos_left _ (Nat.one_le_pow _ _ (by omega))
+  · rw [weightedDest, Nat.zero_add]
+    exact Nat.le_mul_of_pos_left _ (hpos id)
 
 end Interaction.Execution.ReactiveNetwork

@@ -184,52 +184,22 @@ instance (priority := 100) hasPlugFactorization_of_hasPlugWireFactor
     [HasPlugWireFactor T] : HasPlugFactorization T where
   toIsLawful := inferInstance
   plug_comm W K := by
-    rw [OpenTheory.plug_eq_wire W K, OpenTheory.plug_eq_wire K W,
-      OpenTheory.wire_comm]
-    congr 1
-    simp only [OpenTheory.mapEquiv]
-    rw [← OpenTheory.map_comp, ← OpenTheory.map_comp]
-    have hcomm : (PortBoundary.Equiv.tensorComm
-        PortBoundary.empty PortBoundary.empty).toHom =
-        PortBoundary.Hom.id _ := by
-      apply PortBoundary.Hom.ext <;>
-        exact PFunctor.Chart.ext _ _
-          (fun a => PEmpty.elim (Sum.elim id id a))
-          (fun a => PEmpty.elim (Sum.elim id id a))
-    rw [hcomm, OpenTheory.map_id]
-    congr 1 <;> congr 1 <;> apply PortBoundary.Hom.ext
-    all_goals
-      exact PFunctor.Chart.ext _ _
-        (fun a => by
-          first
-          | cases a with
-            | inl x => first | exact PEmpty.elim x | rfl
-            | inr x => first | exact PEmpty.elim x | rfl
-          | rfl)
-        (fun a => by
-          first
-          | cases a with
-            | inl x => first | exact PEmpty.elim x | rfl
-            | inr x => first | exact PEmpty.elim x | rfl
-          | rfl)
+    rw [plug_eq_wire W K, plug_eq_wire K W, wire_comm]
+    simp only [mapEquiv, ← map_comp]
+    -- The remaining boundary maps agree pointwise; the cases of an empty summand are vacuous.
+    congr 3 <;> ext a <;> try rcases a with a | a
+    all_goals first | exact PEmpty.elim a | rfl
   close_par_left W₁ W₂ K := OpenTheory.plug_par_left W₁ W₂ K
   close_par_right W₁ W₂ K := by
-    simp only [OpenTheory.close]
-    rw [← OpenTheory.par_comm W₂ W₁, OpenTheory.map_plug, OpenTheory.plug_par_left]
-    unfold parContextRight
-    simp only [OpenTheory.mapEquiv]
-    congr 3
+    rw [close, ← par_comm W₂ W₁, mapEquiv_plug]
+    exact plug_par_left W₂ W₁ _
   close_wire_left W₁ W₂ K := OpenTheory.plug_wire_left W₁ W₂ K
   close_wire_right {Δ₁} {Γ} {Δ₂} W₁ W₂ K := by
-    simp only [OpenTheory.close]
-    rw [OpenTheory.wire_comm, OpenTheory.map_plug, OpenTheory.plug_wire_left,
-      OpenTheory.map_plug]
-    unfold wireContextRight
-    simp only [OpenTheory.mapEquiv]
-    congr 1
-    congr 1
-    rw [← OpenTheory.map_comp]
-    erw [PortBoundary.Equiv.tensorComm_comp_tensorComm Δ₁ Γ, OpenTheory.map_id]
+    have h : T.mapEquiv (PortBoundary.Equiv.tensorComm Γ Δ₁)
+        (T.mapEquiv (PortBoundary.Equiv.tensorComm Δ₁ Γ) W₁) = W₁ := by
+      simp [mapEquiv, ← map_comp]
+    conv_rhs => rw [← h]
+    rw [close, wire_comm, mapEquiv_plug, plug_wire_left, mapEquiv_plug]
     rfl
 
 /-! ## The laws as theorems -/

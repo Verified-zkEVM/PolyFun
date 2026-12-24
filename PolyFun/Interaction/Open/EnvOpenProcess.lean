@@ -184,14 +184,12 @@ theorem envAction_comapEvent {Event' : Type uE} (g : Event → Event')
 
 @[simp]
 theorem comapEvent_id (E : EnvOpenProcess.{u, uE, v, w, w'} m Party Δ Event State) :
-    comapEvent (id : Event → Event) E = E := by
-  cases E; simp [comapEvent]
+    comapEvent (id : Event → Event) E = E := rfl
 
 @[simp]
 theorem comapEvent_comapEvent {Event' Event'' : Type uE} (h : Event → Event') (g : Event' → Event'')
     (E : EnvOpenProcess.{u, uE, v, w, w'} m Party Δ Event'' State) :
-    comapEvent h (comapEvent g E) = comapEvent (g ∘ h) E := by
-  cases E; simp [comapEvent]
+    comapEvent h (comapEvent g E) = comapEvent (g ∘ h) E := rfl
 
 /--
 Replace the env action wholesale, retargeting the wrapper to another

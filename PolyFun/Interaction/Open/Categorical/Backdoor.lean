@@ -164,8 +164,7 @@ theorem hom_ext {f g : BdHom X Y} {σ τ : f ⟶ g} (h : σ.hom = τ.hom) : σ =
 @[expose] def isoOfBd {f g : BdHom X Y} (c : f.bd ≅ g.bd) (h : f.hom ≫ Y ◁ c.hom = g.hom) :
     f ≅ g where
   hom := ⟨c.hom, h⟩
-  inv := ⟨c.inv, by rw [← h, Category.assoc, ← whiskerLeft_comp, c.hom_inv_id,
-    whiskerLeft_id, Category.comp_id]⟩
+  inv := ⟨c.inv, by simp [← h]⟩
 
 /-- An invertible 2-cell gives an isomorphism of backdoors. -/
 @[expose] def bdIso {f g : BdHom X Y} (e : f ≅ g) : f.bd ≅ g.bd where
@@ -207,10 +206,8 @@ theorem equiv_iff_nonempty_iso {f g : BdHom X Y} : f.Equiv g ↔ Nonempty (f ≅
 /-- Equivalence of backdoored morphisms is an equivalence relation. -/
 theorem equiv_equivalence : _root_.Equivalence (Equiv (X := X) (Y := Y)) where
   refl f := equiv_iff_nonempty_iso.2 ⟨Iso.refl f⟩
-  symm h := equiv_iff_nonempty_iso.2 ⟨(Classical.choice (equiv_iff_nonempty_iso.1 h)).symm⟩
-  trans h₁ h₂ := equiv_iff_nonempty_iso.2
-    ⟨Classical.choice (equiv_iff_nonempty_iso.1 h₁) ≪≫
-      Classical.choice (equiv_iff_nonempty_iso.1 h₂)⟩
+  symm := fun ⟨c, h⟩ => ⟨c.symm, (isoOfBd c h).inv.w⟩
+  trans := fun ⟨c₁, h₁⟩ ⟨c₂, h₂⟩ => ⟨c₁ ≪≫ c₂, (isoOfBd c₁ h₁ ≪≫ isoOfBd c₂ h₂).hom.w⟩
 
 /-- The setoid of backdoored morphisms under (III.1). -/
 instance setoid (X Y : C) : Setoid (BdHom X Y) := ⟨Equiv, equiv_equivalence⟩
@@ -232,18 +229,18 @@ theorem Equiv.comp {f f' : BdHom X Y} {g g' : BdHom Y Z} (hf : f.Equiv f') (hg :
 /-! ## Unit and associativity laws up to (III.1) -/
 
 theorem id_comp_equiv (f : BdHom X Y) : ((id X).comp f).Equiv f :=
-  ⟨ρ_ f.bd, by dsimp only [comp_hom, id_hom, comp_bd, id_bd]; monoidal⟩
+  ⟨ρ_ f.bd, by simp⟩
 
 theorem comp_id_equiv (f : BdHom X Y) : (f.comp (id Y)).Equiv f :=
-  ⟨λ_ f.bd, by dsimp only [comp_hom, id_hom, comp_bd, id_bd]; monoidal⟩
+  ⟨λ_ f.bd, by simp⟩
 
 theorem comp_assoc_equiv {W : C} (f : BdHom X Y) (g : BdHom Y Z) (h : BdHom Z W) :
     ((f.comp g).comp h).Equiv (f.comp (g.comp h)) :=
-  ⟨(α_ h.bd g.bd f.bd).symm, by dsimp only [comp_hom, comp_bd, Iso.symm_hom]; monoidal⟩
+  ⟨(α_ h.bd g.bd f.bd).symm, by simp⟩
 
 theorem ofHom_comp_equiv (f : X ⟶ Y) (g : Y ⟶ Z) :
     ((ofHom f).comp (ofHom g)).Equiv (ofHom (f ≫ g)) :=
-  ⟨λ_ (𝟙_ C), by dsimp only [comp_hom, ofHom_hom, comp_bd, ofHom_bd]; monoidal⟩
+  ⟨λ_ (𝟙_ C), by simp⟩
 
 end BdHom
 

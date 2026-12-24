@@ -126,10 +126,9 @@ theorem mono (Atom : PortBoundary → Type u)
     {A₁ A₂ : ∀ {Δ : PortBoundary}, Atom Δ → Prop}
     (h : ∀ {Δ : PortBoundary} (a : Atom Δ), A₁ a → A₂ a) :
     atomSubTheory Atom A₁ ≤ atomSubTheory Atom A₂ :=
-  SubTheory.generated_mono fun _ _ hg => by
-    cases hg with
-    | atom ha => exact AllowedGen.atom (h _ ha)
-    | idWire Γ => exact AllowedGen.idWire Γ
+  SubTheory.generated_mono fun
+    | _, _, .atom ha => .atom (h _ ha)
+    | _, _, .idWire Γ => .idWire Γ
 
 end atomSubTheory
 
@@ -192,12 +191,11 @@ theorem mem_interpret_of_atoms (Atom : PortBoundary → Type u)
     {Δ : PortBoundary} {e : Expr Atom Δ} (he : (atomSubTheory Atom A).mem e) :
     D.mem (e.interpret T interp) :=
   SubTheory.mem_of_le
-    (SubTheory.generated_le (interpretSubTheory Atom D interp) fun _ _ hg => by
+    (SubTheory.generated_le (interpretSubTheory Atom D interp) fun
       -- Both `Expr.interpret_atom` and `Expr.interpret_idWire` hold by `rfl`,
       -- so each generator case is discharged definitionally.
-      cases hg with
-      | atom ha => exact hA _ ha
-      | idWire Γ => exact SubTheory.IsStructural.mem_idWire (D := D) Γ)
+      | _, _, .atom ha => hA _ ha
+      | _, _, .idWire Γ => SubTheory.IsStructural.mem_idWire (D := D) Γ)
     he
 
 /-- The whole allowed class transfers at once: `atomSubTheory` sits inside the

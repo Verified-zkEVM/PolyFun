@@ -212,10 +212,9 @@ theorem IsSimulator.isDummySimulator {sim : ∀ B : C, (f.bd ⊗ r.bd ⟶ B) →
 
 /-- Secure emulation is the existence of a simulator for the dummy adversary. -/
 theorem secureEmulation_iff_exists_isDummySimulator :
-    SecureEmulation E r s f ↔ ∃ b, IsDummySimulator E r s f b := by
-  refine ⟨fun h => ?_, fun ⟨_, h⟩ => h.secureEmulation⟩
-  obtain ⟨_, h⟩ := secureEmulation_iff_exists_isSimulator.1 h
-  exact ⟨_, h.isDummySimulator⟩
+    SecureEmulation E r s f ↔ ∃ b, IsDummySimulator E r s f b :=
+  ⟨fun h => let ⟨_, h⟩ := secureEmulation_iff_exists_isSimulator.1 h; ⟨_, h.isDummySimulator⟩,
+    fun ⟨_, h⟩ => h.secureEmulation⟩
 
 /-- Corollary III.9 of FKKKW26: if the security equation (III.5) holds for one adversary `a` with
 simulator `b`, and `ā` undoes `a` on the real world up to `E`, (III.10), then `b ≫ ā` simulates
@@ -241,14 +240,9 @@ variable {r r' : BdHom (𝟙_ C) X} {s s' : BdHom (𝟙_ C) Y} {f f' : BdHom X Y
 theorem IsSimulator.congr (er : r ≅ r') (es : s ≅ s') (ef : f ≅ f')
     {sim : ∀ B : C, (f.bd ⊗ r.bd ⟶ B) → (s.bd ⟶ B)} (h : IsSimulator E r s f sim) :
     IsSimulator E r' s' f'
-      (fun B a => es.inv.hom ≫ sim B ((ef.hom.hom ⊗ₘ er.hom.hom) ≫ a)) := by
-  intro B a
-  refine StateIndist.of_eq (h B ((ef.hom.hom ⊗ₘ er.hom.hom) ≫ a)) ?_ ?_
-  · have hw := (BdHom.hcomp er.hom ef.hom).w
-    dsimp only [BdHom.comp_hom, BdHom.comp_bd, BdHom.hcomp_hom] at hw ⊢
-    simp only [← hw, whiskerLeft_comp, Category.assoc]
-  · dsimp only
-    rw [whiskerLeft_comp, CoParaCell.w_assoc]
+      (fun B a => es.inv.hom ≫ sim B ((ef.hom.hom ⊗ₘ er.hom.hom) ≫ a)) :=
+  fun B a => StateIndist.of_eq (h B ((ef.hom.hom ⊗ₘ er.hom.hom) ≫ a))
+    (by rw [← (BdHom.hcomp er.hom ef.hom).w]; simp) (by simp)
 
 /-- Proposition III.6 of FKKKW26: secure emulation depends only on the classes of the resources
 and the protocol under (III.1). -/
@@ -274,12 +268,12 @@ def BdCat.SecureEmulation (r : BdCat.of (𝟙_ C) ⟶ BdCat.of X) (s : BdCat.of 
   ∃ (r' : BdHom (𝟙_ C) X) (s' : BdHom (𝟙_ C) Y) (f' : BdHom X Y),
     BdCat.mk r' = r ∧ BdCat.mk s' = s ∧ BdCat.mk f' = f ∧ Categorical.SecureEmulation E r' s' f'
 
-theorem BdCat.secureEmulation_mk_iff {r : BdHom (𝟙_ C) X} {s : BdHom (𝟙_ C) Y}
-    {f : BdHom X Y} :
+theorem BdCat.secureEmulation_mk_iff {r : BdHom (𝟙_ C) X} {s : BdHom (𝟙_ C) Y} {f : BdHom X Y} :
     BdCat.SecureEmulation E (BdCat.mk r) (BdCat.mk s) (BdCat.mk f) ↔
-      Categorical.SecureEmulation E r s f := by
-  refine ⟨fun ⟨r', s', f', hr, hs, hf, h⟩ => ?_, fun h => ⟨r, s, f, rfl, rfl, rfl, h⟩⟩
-  exact h.congr (BdCat.mk_eq_mk_iff.1 hr) (BdCat.mk_eq_mk_iff.1 hs) (BdCat.mk_eq_mk_iff.1 hf)
+      Categorical.SecureEmulation E r s f :=
+  ⟨fun ⟨_, _, _, hr, hs, hf, h⟩ =>
+      h.congr (mk_eq_mk_iff.1 hr) (mk_eq_mk_iff.1 hs) (mk_eq_mk_iff.1 hf),
+    fun h => ⟨r, s, f, rfl, rfl, rfl, h⟩⟩
 
 /-! ## Composition -/
 
@@ -299,8 +293,7 @@ theorem IsDummySimulator.whisker {f : BdHom X Y} {b : s.bd ⟶ f.bd ⊗ r.bd}
     (h : IsDummySimulator E r s f b) (g : BdHom Y Z) :
     IsDummySimulator E r (s.comp g) (f.comp g) (g.bd ◁ b ≫ (α_ g.bd f.bd r.bd).inv) := by
   refine StateIndist.of_eq (E.rel_comp h (g.hom ▷ _ ≫ (α_ _ _ _).hom ≫ Z ◁ (α_ _ _ _).inv)) ?_ ?_
-  · dsimp only [BdHom.comp_hom, BdHom.comp_bd]
-    monoidal
+  · simp
   · dsimp only [BdHom.comp_hom, BdHom.comp_bd]
     rw [Category.assoc, whisker_exchange_assoc]
     monoidal
@@ -313,8 +306,7 @@ theorem IsDummySimulator.comp {f : BdHom X Y} {g : BdHom Y Z} {bf : s.bd ⟶ f.b
     (hg : IsDummySimulator E s t g bg) :
     IsDummySimulator E r t (f.comp g) (bg ≫ g.bd ◁ bf ≫ (α_ g.bd f.bd r.bd).inv) :=
   StateIndist.trans (hf.whisker g)
-    (StateIndist.of_eq (E.rel_comp hg (Z ◁ (g.bd ◁ bf ≫ (α_ _ _ _).inv))) rfl
-      (by dsimp only [BdHom.comp_bd]; simp only [Category.assoc, whiskerLeft_comp]))
+    (StateIndist.of_eq (E.rel_comp hg (Z ◁ (g.bd ◁ bf ≫ (α_ _ _ _).inv))) rfl (by simp))
 
 theorem SecureEmulation.comp {f : BdHom X Y} {g : BdHom Y Z} (hf : SecureEmulation E r s f)
     (hg : SecureEmulation E s t g) : SecureEmulation E r t (f.comp g) := by
@@ -329,8 +321,7 @@ theorem IsDummySimulator.uc_composition {r s : BdHom (𝟙_ C) X} {b : s.bd ⟶ 
     (h : IsDummySimulator E r s (BdHom.id X) b) (f : BdHom X Y) :
     IsDummySimulator E r (s.comp f) f (f.bd ◁ (b ≫ (λ_ r.bd).hom)) := by
   refine StateIndist.of_eq (E.rel_comp h (X ◁ (λ_ r.bd).hom ≫ f.hom ▷ r.bd ≫ (α_ _ _ _).hom)) ?_ ?_
-  · dsimp only [BdHom.comp_hom, BdHom.id_hom, BdHom.id_bd]
-    monoidal
+  · simp
   · dsimp only [BdHom.comp_hom, BdHom.comp_bd, BdHom.id_bd]
     rw [Category.assoc, ← whiskerLeft_comp_assoc, whisker_exchange_assoc]
     monoidal
@@ -365,10 +356,9 @@ theorem isDummySimulator_eq_iff {b : s.bd ⟶ f.bd ⊗ r.bd} :
 /-- At equality, `f` is a secure emulation `r → s` exactly when there is a coPara 2-cell from the
 ideal world `s` to the real world `r.comp f`. -/
 theorem secureEmulation_eq_iff_nonempty_cell :
-    SecureEmulation (StateIndist.eq C) r s f ↔ Nonempty (s ⟶ r.comp f) := by
-  rw [secureEmulation_iff_exists_isDummySimulator]
-  exact ⟨fun ⟨b, h⟩ => ⟨⟨b, (isDummySimulator_eq_iff.1 h)⟩⟩,
-    fun ⟨σ⟩ => ⟨σ.hom, σ.isDummySimulator⟩⟩
+    SecureEmulation (StateIndist.eq C) r s f ↔ Nonempty (s ⟶ r.comp f) :=
+  secureEmulation_iff_exists_isDummySimulator.trans
+    ⟨fun ⟨b, h⟩ => ⟨⟨b, isDummySimulator_eq_iff.1 h⟩⟩, fun ⟨σ⟩ => ⟨σ.hom, σ.isDummySimulator⟩⟩
 
 end CoPara
 

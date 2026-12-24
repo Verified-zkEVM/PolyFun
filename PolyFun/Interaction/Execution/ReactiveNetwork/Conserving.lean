@@ -136,19 +136,15 @@ theorem total_activate [LawfulMonad m] [ExactMonadAttach m] [Fintype Node]
 theorem total_input [Fintype Node] (c : Conserving impl discipline charge credit invariant)
     (packet : Interface.Packet boundary.In) (state : State network S) :
     c.total (input packet state) = c.total state + credit.ingress packet := by
-  have hloc : (input packet state).localState = state.localState := by
-    simp only [input, dispatch]
-  simp only [total, hloc, credit.held_input]
-  omega
+  have hloc : (input packet state).localState = state.localState := rfl
+  simp only [total, hloc, credit.held_input, Nat.add_assoc]
 
 /-- A FIFO delivery moves credit without changing the network potential. -/
 theorem total_deliver [Fintype Node] (c : Conserving impl discipline charge credit invariant)
     (state : State network S) : c.total (deliver state) = c.total state := by
   have hloc : (deliver state).localState = state.localState := by
     unfold deliver
-    cases state.pending with
-    | nil => rfl
-    | cons destination rest => cases destination <;> rfl
+    rcases state.pending with _ | ⟨_ | _, rest⟩ <;> rfl
   simp only [total, hloc, credit.held_deliver]
 
 /-- The initial network potential is the sum of the initial node potentials. -/
@@ -166,7 +162,6 @@ theorem charge_eq_zero_of_finished [ExactMonadAttach m]
     {id : Node} {state : State network S} {value : Outcome result}
     (hinv : invariant state) (hsched : Schedulable discipline id state)
     (hout : outcome id state = some value) : charge (.node id) state = 0 := by
-  unfold outcome at hout
   rcases hv : (network.component id).view (state.localState id) with result | ⟨action, cont⟩
   · have h : CanReturn (activate impl discipline id state)
         { state with elapsed := state.elapsed + 1, focus := network.environment } := by
@@ -175,7 +170,7 @@ theorem charge_eq_zero_of_finished [ExactMonadAttach m]
     have hstep := c.step id state _ hinv hsched h
     simp only [CreditModel.emitted, CreditModel.consumed, hv] at hstep
     omega
-  · simp [hv] at hout
+  · simp [outcome, hv] at hout
 
 /-- Conservation forces blocked receives, which change nothing, to be free. -/
 theorem charge_eq_zero_of_blocked [ExactMonadAttach m]
@@ -231,12 +226,7 @@ private theorem sum_deliveryAllowance (δ : ℕ) (schedule : List (Activation No
   induction schedule with
   | nil => simp
   | cons activation rest ih =>
-    cases activation with
-    | node id => simp [deliveryAllowance, ih]
-    | deliver =>
-      simp only [List.map_cons, deliveryAllowance, List.sum_cons, ih, List.count_cons_self,
-        Nat.mul_succ]
-      omega
+    cases activation <;> simp [deliveryAllowance, ih, Nat.mul_add, Nat.add_comm]
 
 end Executions
 
@@ -256,10 +246,9 @@ theorem work_runToken_le (c : Conserving impl .token charge credit invariant)
     {work : ℕ} (hinv : invariant state)
     (h : CanReturn (runTokenCharged impl charge fuel state) (next, work)) :
     work + c.total next ≤ c.total state := by
-  have := chargedFoldlM_le invariant c.total (fun _ => 0)
-    (fun _ s s' hs hstep => ⟨preserves s s' hs hstep, by
-      simpa using c.total_activate hs rfl hstep⟩) _ state next work hinv h
-  simpa using this.2
+  simpa using (chargedFoldlM_le invariant c.total (fun _ => 0)
+    (fun _ s s' hs hstep => ⟨preserves s s' hs hstep, c.total_activate hs rfl hstep⟩)
+    _ state next work hinv h).2
 
 /-- For a returned FIFO run from an invariant state, work plus the final total is at most the
 starting total plus a bound for each delivery activation. FIFO steps must preserve the
@@ -273,17 +262,16 @@ theorem work_runFIFO_le (c : Conserving impl .fifo charge credit invariant)
     (hinv : invariant state)
     (h : CanReturn (runFIFOCharged impl charge schedule state) (next, work)) :
     work + c.total next ≤ c.total state + δ * schedule.count .deliver := by
-  have := chargedFoldlM_le invariant c.total (deliveryAllowance δ)
-    (fun activation s s' hs hstep => ⟨preserves activation s s' hs hstep, by
-      cases activation with
-      | node id => simpa [deliveryAllowance] using c.total_activate hs trivial hstep
-      | deliver =>
-        have heq : s' = deliver s := canReturn_pure_iff.mp hstep
-        subst heq
-        rw [c.total_deliver]
-        simpa [deliveryAllowance] using hdeliver s hs⟩) _ state next work hinv h
   rw [← sum_deliveryAllowance]
-  exact this.2
+  refine (chargedFoldlM_le invariant c.total (deliveryAllowance δ)
+    (fun activation s s' hs hstep => ⟨preserves activation s s' hs hstep, ?_⟩)
+    _ state next work hinv h).2
+  cases activation with
+  | node id => exact c.total_activate hs trivial hstep
+  | deliver =>
+    obtain rfl : s' = deliver s := canReturn_pure_iff.mp hstep
+    rw [c.total_deliver]
+    exact Nat.add_le_add_left (hdeliver s hs) _
 
 /-- **Open soundness.** Along any interleaving of inputs and token activations, work plus the
 final network potential is at most the initial potential plus the funded ingress credit. -/
@@ -298,13 +286,9 @@ theorem work_runTokenOpen_le (c : Conserving impl .token charge credit invariant
     (fun event s s' hs hstep => ?_) _ state next work hinv h).2
   cases event with
   | input packet =>
-    have heq : s' = input packet s := canReturn_pure_iff.mp hstep
-    subst heq
-    refine ⟨preserves_input packet s hs, ?_⟩
-    simp [tokenEventCharge, CreditModel.funded, c.total_input]
-  | step =>
-    exact ⟨preserves s s' hs hstep, by
-      simpa [tokenEventCharge, CreditModel.funded] using c.total_activate hs rfl hstep⟩
+    obtain rfl : s' = input packet s := canReturn_pure_iff.mp hstep
+    exact ⟨preserves_input packet s hs, (c.total_input packet s).le⟩
+  | step => exact ⟨preserves s s' hs hstep, c.total_activate hs rfl hstep⟩
 
 /-- **The headline bound.** From the initial state, the total weighted work of any open token
 execution is at most the sum of the nodes' initial potentials plus the funded ingress credit. -/
@@ -336,52 +320,27 @@ extra unit pays for handing control back. -/
   rank state := 2 * c.total state +
     if state.focus ≠ network.environment ∧ (outcome state.focus state).isSome then 1 else 0
   zero state hinv hz := by
-    cases henv : outcome network.environment state with
-    | some value => exact ⟨value, rfl⟩
-    | none =>
-      exfalso
-      have hf : outcome state.focus state = none := by
-        by_cases heq : state.focus = network.environment
-        · rw [heq]
-          exact henv
-        · cases hfo : outcome state.focus state with
-          | none => rfl
-          | some value =>
-            rw [hfo] at hz
-            simp [heq] at hz
-      obtain ⟨next, h⟩ := progress state hinv
-      have htot := c.total_activate hinv rfl h
-      have hpos := positive state hinv hf
-      have hbonus : (if state.focus ≠ network.environment ∧ (outcome state.focus state).isSome
-          then 1 else 0) = 0 := by simp [hf]
+    obtain ⟨next, h⟩ := progress state hinv
+    have htot := c.total_activate hinv rfl h
+    obtain hf | ⟨value, hf⟩ := (outcome state.focus state).eq_none_or_eq_some
+    · have hpos := positive state hinv hf
       omega
+    · have henv : state.focus = network.environment := by
+        by_contra hne
+        simp [hne, hf] at hz
+      exact ⟨value, henv ▸ hf⟩
   preserves := preserves
   decreases state next hinv henv h := by
-    have hle : (if next.focus ≠ network.environment ∧ (outcome next.focus next).isSome
-        then 1 else 0) ≤ 1 := by split_ifs <;> omega
-    obtain hf | ⟨value, hf⟩ : outcome state.focus state = none ∨
-        ∃ value, outcome state.focus state = some value := by
-      cases outcome state.focus state
-      · exact .inl rfl
-      · exact .inr ⟨_, rfl⟩
+    obtain hf | ⟨value, hf⟩ := (outcome state.focus state).eq_none_or_eq_some
     · have htot := c.total_activate hinv rfl h
       have hpos := positive state hinv hf
-      have hbonus : (if state.focus ≠ network.environment ∧ (outcome state.focus state).isSome
-          then 1 else 0) = 0 := by simp [hf]
-      omega
-    · have hne : state.focus ≠ network.environment := by
-        intro heq
-        rw [heq, henv] at hf
-        cases hf
+      split_ifs <;> omega
+    · have hne : state.focus ≠ network.environment := fun heq => by simp [heq, henv] at hf
       obtain ⟨hfocus, hloc, hinbox, hpend, hout⟩ :=
         activate_of_finished impl .token state.focus state next value hf h
       have htot : c.total next = c.total state := by
         simp only [total, hloc, credit.held_congr hinbox hpend hout]
-      have hbonus : (if state.focus ≠ network.environment ∧ (outcome state.focus state).isSome
-          then 1 else 0) = 1 := by simp [hf, hne]
-      have hbonus' : (if next.focus ≠ network.environment ∧ (outcome next.focus next).isSome
-          then 1 else 0) = 0 := by simp [hfocus]
-      omega
+      simp [hf, hne, hfocus, htot]
   progress := progress
 
 /-- When only the environment can hold the focus while finished, the network potential itself is
@@ -397,25 +356,20 @@ a global token rank. -/
     TokenBudgetCertificate impl invariant where
   rank := c.total
   zero state hinv hz := by
-    cases henv : outcome network.environment state with
-    | some value => exact ⟨value, rfl⟩
-    | none =>
-      exfalso
-      have hf : outcome state.focus state = none := by
-        by_cases heq : state.focus = network.environment
-        · rw [heq]
-          exact henv
-        · exact ready state hinv heq
-      obtain ⟨next, h⟩ := progress state hinv
-      have htot := c.total_activate hinv rfl h
-      have hpos := positive state hinv hf
+    obtain ⟨next, h⟩ := progress state hinv
+    have htot := c.total_activate hinv rfl h
+    obtain hf | ⟨value, hf⟩ := (outcome state.focus state).eq_none_or_eq_some
+    · have hpos := positive state hinv hf
       omega
+    · have henv : state.focus = network.environment := by
+        by_contra hne
+        simp [ready state hinv hne] at hf
+      exact ⟨value, henv ▸ hf⟩
   preserves := preserves
   decreases state next hinv henv h := by
     have hf : outcome state.focus state = none := by
       by_cases heq : state.focus = network.environment
-      · rw [heq]
-        exact henv
+      · rwa [heq]
       · exact ready state hinv heq
     have htot := c.total_activate hinv rfl h
     have hpos := positive state hinv hf

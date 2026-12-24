@@ -61,10 +61,7 @@ docstring. -/
 def Observation.activation :
     Observation (openTheory.{u, v, w, w'} Party m schedulerSampler) where
   rel := OpenProcessActivationEquiv
-  equiv :=
-    ⟨fun p => OpenProcessActivationEquiv.refl p,
-      OpenProcessActivationEquiv.symm,
-      OpenProcessActivationEquiv.trans⟩
+  equiv := ⟨.refl, .symm, .trans⟩
 
 @[simp]
 theorem Observation.activation_rel

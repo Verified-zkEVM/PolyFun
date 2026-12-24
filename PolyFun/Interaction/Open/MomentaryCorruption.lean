@@ -178,33 +178,25 @@ def applyRefresh (m : M) (cs : State M) : State M where
   epoch := Function.update cs.epoch m (cs.epoch m + 1)
 
 @[simp] theorem corrupted_applyCompromise_self (m : M) (cs : State M) :
-    (applyCompromise m cs).corrupted m = true := by
-  simp [applyCompromise]
+    (applyCompromise m cs).corrupted m = true := Function.update_self ..
 
-theorem corrupted_applyCompromise_of_ne
-    {m m' : M} (h : m' ≠ m) (cs : State M) :
-    (applyCompromise m cs).corrupted m' = cs.corrupted m' := by
-  simp [applyCompromise, Function.update_of_ne h]
+theorem corrupted_applyCompromise_of_ne {m m' : M} (h : m' ≠ m) (cs : State M) :
+    (applyCompromise m cs).corrupted m' = cs.corrupted m' := Function.update_of_ne h ..
 
 @[simp] theorem corrupted_applyRefresh_self (m : M) (cs : State M) :
-    (applyRefresh m cs).corrupted m = false := by
-  simp [applyRefresh]
+    (applyRefresh m cs).corrupted m = false := Function.update_self ..
 
-theorem corrupted_applyRefresh_of_ne
-    {m m' : M} (h : m' ≠ m) (cs : State M) :
-    (applyRefresh m cs).corrupted m' = cs.corrupted m' := by
-  simp [applyRefresh, Function.update_of_ne h]
+theorem corrupted_applyRefresh_of_ne {m m' : M} (h : m' ≠ m) (cs : State M) :
+    (applyRefresh m cs).corrupted m' = cs.corrupted m' := Function.update_of_ne h ..
 
 @[simp] theorem epoch_applyCompromise (m : M) (cs : State M) :
     (applyCompromise m cs).epoch = cs.epoch := rfl
 
 @[simp] theorem epoch_applyRefresh_self (m : M) (cs : State M) :
-    (applyRefresh m cs).epoch m = cs.epoch m + 1 := by
-  simp [applyRefresh]
+    (applyRefresh m cs).epoch m = cs.epoch m + 1 := Function.update_self ..
 
 theorem epoch_applyRefresh_of_ne {m m' : M} (h : m' ≠ m) (cs : State M) :
-    (applyRefresh m cs).epoch m' = cs.epoch m' := by
-  simp [applyRefresh, Function.update_of_ne h]
+    (applyRefresh m cs).epoch m' = cs.epoch m' := Function.update_of_ne h ..
 
 theorem compromised_applyCompromise_self_currentEpoch (m : M) (cs : State M) :
     (applyCompromise m cs).compromised m (cs.epoch m) = true := by

@@ -92,9 +92,8 @@ theorem ofCongruence_rel {c₁ c₂ : T.Closed} : (ofCongruence E).rel c₁ c₂
 
 /-- Equality on the quotient pulls back to the congruence. -/
 theorem comap_eq_rel {c₁ c₂ : T.Closed} :
-    ((Observation.eq (T.quotient E)).comap E).rel c₁ c₂ ↔ E.rel c₁ c₂ := by
-  rw [comap_rel, Observation.eq_rel]
-  exact E.cls_eq_cls
+    ((Observation.eq (T.quotient E)).comap E).rel c₁ c₂ ↔ E.rel c₁ c₂ :=
+  eq_rel.trans E.cls_eq_cls
 
 /-- Push an `E`-invariant observation forward to the quotient. -/
 @[expose]
@@ -152,12 +151,8 @@ end Observation
 the pulled-back observation. -/
 theorem Emulates.quotient_iff {Δ : PortBoundary} {real ideal : T.Obj Δ}
     {Obs : Observation (T.quotient E)} :
-    Emulates (E.cls real) (E.cls ideal) Obs ↔ Emulates real ideal (Obs.comap E) := by
-  constructor
-  · intro h
-    exact ⟨fun K => h.compare (E.cls K)⟩
-  · intro h
-    exact ⟨fun K => Quotient.inductionOn K fun K => h.compare K⟩
+    Emulates (E.cls real) (E.cls ideal) Obs ↔ Emulates real ideal (Obs.comap E) :=
+  ⟨fun h => ⟨fun K => h.compare (E.cls K)⟩, fun h => ⟨E.quotient_ind h.compare⟩⟩
 
 /-- Emulation at the congruence itself: no closing context separates `real`
 from `ideal` up to `E`. -/
@@ -165,11 +160,8 @@ theorem Emulates.ofCongruence_iff {Δ : PortBoundary} {real ideal : T.Obj Δ} :
     Emulates real ideal (Observation.ofCongruence E) ↔
       Emulates (E.cls real) (E.cls ideal) (Observation.eq (T.quotient E)) := by
   rw [Emulates.quotient_iff]
-  constructor
-  · intro h
-    exact ⟨fun K => (Observation.comap_eq_rel E).mpr (h.compare K)⟩
-  · intro h
-    exact ⟨fun K => (Observation.comap_eq_rel E).mp (h.compare K)⟩
+  exact ⟨fun h => ⟨fun K => (Observation.comap_eq_rel E).mpr (h.compare K)⟩,
+    fun h => ⟨fun K => (Observation.comap_eq_rel E).mp (h.compare K)⟩⟩
 
 end Open
 end Interaction

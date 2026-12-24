@@ -70,12 +70,8 @@ variable [DecidableEq Client] [DecidableEq Client']
 private theorem update_rename (e : Client ≃ Client') (clients : Client → ClientState p α)
     (id : Client) (next : ClientState p α) :
     Function.update (fun id => clients (e.symm id)) (e id) next =
-      fun id' => Function.update clients id next (e.symm id') := by
-  funext id'
-  by_cases h : id' = e id
-  · subst id'; simp
-  · have h' : e.symm id' ≠ id := fun heq => h (by simpa using congrArg e heq)
-    simp [Function.update_of_ne h, Function.update_of_ne h']
+      fun id' => Function.update clients id next (e.symm id') :=
+  (Function.update_comp_equiv clients e.symm id next).symm
 
 /-- Emission commutes with relabeling, including the client's waiting continuation. -/
 theorem emit_rename (e : Client ≃ Client') (id : Client) (state : State Client p α S) :
@@ -84,15 +80,13 @@ theorem emit_rename (e : Client ≃ Client') (id : Client) (state : State Client
     simp [State.rename]
   cases h : state.clients id with
   | waiting ticket a next =>
-      rw [emit_waiting (e id) (state.rename e) ticket a next (hrename.trans h),
-        emit_waiting id state ticket a next h]
+      rw [emit_waiting _ _ _ _ _ (hrename.trans h), emit_waiting _ _ _ _ _ h]
   | ready program =>
       cases program with
       | pure value =>
           rw [emit_ready_pure (hrename.trans h), emit_ready_pure h]
       | liftBind a next =>
-          rw [emit_ready_lift_bind (a := a) (next := next) (hrename.trans h),
-            emit_ready_lift_bind (a := a) (next := next) h]
+          rw [emit_ready_lift_bind (hrename.trans h), emit_ready_lift_bind h]
           simp [State.rename, Envelope.rename, update_rename]
 
 variable [DecidableEq p.A]
@@ -107,8 +101,7 @@ theorem accept_rename (e : Client ≃ Client') (ticket : ℕ)
   | ready program => simp [accept, State.rename, h]
   | waiting expected a next =>
       by_cases ht : ticket = expected <;> by_cases ha : packet.1 = a <;>
-        simp [accept, State.rename, h, ht, ha, update_rename,
-          Interface.RoutedPacket.mapSender_mk]
+        simp [accept, State.rename, h, ht, ha, update_rename]
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -143,9 +136,6 @@ theorem run_rename (impl : Handler (StateT S m) p) (e : Client ≃ Client')
   induction schedule generalizing state with
   | nil => simp [run]
   | cons action rest ih =>
-      simp only [List.map_cons, run, step_rename, bind_map_left, map_bind]
-      congr 1
-      funext next
-      exact ih next
+      simp [run, step_rename, ih]
 
 end Interaction.Execution.RequestNetwork

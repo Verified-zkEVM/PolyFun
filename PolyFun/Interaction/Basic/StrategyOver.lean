@@ -214,13 +214,8 @@ theorem forAgent
     StrategyOver (SyntaxOver.forAgent syn agent) PUnit.unit spec ctxs Out =
       StrategyOver syn agent spec ctxs Out
   | .pure _, _, _ => rfl
-  | .liftBind pos rest, ⟨γ, ctxs⟩, Out => by
-      change syn.Node agent pos γ _ = syn.Node agent pos γ _
-      congr 1
-      funext d
-      exact forAgent syn agent
-        (ctxs := ctxs (l.toFunB pos d))
-        (Out := fun path => Out ⟨d, path⟩)
+  | .liftBind pos _, ⟨γ, ctxs⟩, _ =>
+      congrArg (syn.Node agent pos γ) (funext fun d => forAgent syn agent (ctxs (l.toFunB pos d)))
 
 /--
 Whole-tree families for `SyntaxOver.comap f syn` are exactly families for `syn`
@@ -235,11 +230,8 @@ theorem comap {Δ : P.A → Type vΔ}
     StrategyOver (SyntaxOver.comap f syn) agent spec ctxs Out =
       StrategyOver syn agent spec (Decoration.map f spec ctxs) Out
   | _, .pure _, _, _ => rfl
-  | agent, .liftBind pos rest, ⟨γ, ctxs⟩, Out => by
-      simp only [StrategyOver, SyntaxOver.comap]
-      congr 1
-      funext d
-      exact comap syn f (agent := agent) (ctxs := ctxs (l.toFunB pos d))
+  | agent, .liftBind pos _, ⟨γ, ctxs⟩, _ =>
+      congrArg (syn.Node agent pos (f pos γ)) (funext fun d => comap syn f (ctxs (l.toFunB pos d)))
 
 end StrategyOver
 
@@ -303,26 +295,9 @@ theorem _root_.Interaction.StrategyOver.mapContext_mapOutput
       ShapeOver.mapOutput shape₂ (ctxs := Decoration.map φ spec ctxs) f
         (StrategyOver.mapContext η.toContextHom (ctxs := ctxs) strat)
   | PFunctor.FreeM.pure _, _, _, _, _, _ => rfl
-  | PFunctor.FreeM.liftBind pos rest, ⟨_, ctxs⟩, _, _, f, stratNode => by
-      simp only [StrategyOver.mapContext, ShapeOver.mapOutput]
-      exact η.mapNode_map
-        (fun d =>
-          ShapeOver.mapOutput shape₁ (ctxs := ctxs (l.toFunB pos d))
-            (fun path => f ⟨d, path⟩))
-        (fun d =>
-          StrategyOver.mapContext η.toContextHom
-            (ctxs := ctxs (l.toFunB pos d)))
-        (fun d =>
-          StrategyOver.mapContext η.toContextHom
-            (ctxs := ctxs (l.toFunB pos d)))
-        (fun d =>
-          ShapeOver.mapOutput shape₂
-            (ctxs := Decoration.map φ (rest (l.toFunB pos d)) (ctxs (l.toFunB pos d)))
-            (fun path => f ⟨d, path⟩))
-        (fun d x =>
-          StrategyOver.mapContext_mapOutput η (ctxs := ctxs (l.toFunB pos d))
-            (fun path => f ⟨d, path⟩) x)
-        stratNode
+  | PFunctor.FreeM.liftBind _ _, ⟨_, _⟩, _, _, f, stratNode =>
+      η.mapNode_map _ _ _ _
+        (fun d => StrategyOver.mapContext_mapOutput η (fun path => f ⟨d, path⟩)) stratNode
 
 /--
 Whole-tree families for `ShapeOver.comap f shape` are exactly families for

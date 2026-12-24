@@ -340,44 +340,38 @@ theorem Equiv.interpret_eq {Atom : PortBoundary → Type u} {Δ : PortBoundary} 
   | refl => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
-  | map_id => simp [interpret]
-  | map_comp => simp [interpret, OpenTheory.map_comp]
-  | map_par => simp [interpret, OpenTheory.map_par]
-  | map_wire => simp [interpret, OpenTheory.map_wire]
+  | map_id => exact OpenTheory.map_id _
+  | map_comp => exact OpenTheory.map_comp _ _ _
+  | map_par => exact OpenTheory.map_par _ _ _ _
+  | map_wire => exact OpenTheory.map_wire _ _ _ _
   | map_plug =>
     simp only [Raw.plug, interpret_map, interpret_wire]
-    rw [← OpenTheory.plug_eq_wire (T := T), ← OpenTheory.plug_eq_wire (T := T)]
-    exact OpenTheory.map_plug (T := T) _ _ _
-  | par_assoc => simp [interpret, OpenTheory.par_assoc]
-  | par_comm => simp [interpret, OpenTheory.par_comm]
+    rw [← OpenTheory.plug_eq_wire, ← OpenTheory.plug_eq_wire]
+    exact OpenTheory.map_plug _ _ _
+  | par_assoc => exact OpenTheory.par_assoc _ _ _
+  | par_comm => exact OpenTheory.par_comm _ _
   | par_leftUnit =>
-    simp only [interpret]
-    rw [← OpenTheory.unit_eq (T := T)]
-    exact OpenTheory.par_leftUnit _
+    exact (congrArg (fun u => T.map _ (T.par u _)) OpenTheory.unit_eq.symm).trans
+      (OpenTheory.par_leftUnit _)
   | par_rightUnit =>
-    simp only [interpret]
-    rw [← OpenTheory.unit_eq (T := T)]
-    exact OpenTheory.par_rightUnit _
-  | wire_idWire => simp [interpret, OpenTheory.wire_idWire]
-  | wire_idWire_right => simp [interpret, OpenTheory.wire_idWire_right]
-  | wire_assoc => simp only [interpret_wire]; exact OpenTheory.wire_assoc _ _ _
-  | wire_par_superpose =>
-    simp only [interpret_wire, interpret_map, interpret_par]
-    exact OpenTheory.wire_par_superpose _ _ _
-  | wire_comm =>
-    simp only [interpret_wire, interpret_map]
-    exact OpenTheory.wire_comm _ _
+    exact (congrArg (fun u => T.map _ (T.par _ u)) OpenTheory.unit_eq.symm).trans
+      (OpenTheory.par_rightUnit _)
+  | wire_idWire => exact OpenTheory.wire_idWire _
+  | wire_idWire_right => exact OpenTheory.wire_idWire_right _
+  | wire_assoc => exact OpenTheory.wire_assoc _ _ _
+  | wire_par_superpose => exact OpenTheory.wire_par_superpose _ _ _
+  | wire_comm => exact OpenTheory.wire_comm _ _
   | plug_par_left =>
-    simp only [Raw.plug, interpret_map, interpret_wire, interpret_par]
-    rw [← OpenTheory.plug_eq_wire (T := T), ← OpenTheory.plug_eq_wire (T := T)]
+    simp only [Raw.plug, interpret_map, interpret_par, interpret_wire]
+    rw [← OpenTheory.plug_eq_wire, ← OpenTheory.plug_eq_wire]
     exact OpenTheory.plug_par_left _ _ _
   | plug_wire_left =>
     simp only [Raw.plug, interpret_map, interpret_wire]
-    rw [← OpenTheory.plug_eq_wire (T := T), ← OpenTheory.plug_eq_wire (T := T)]
+    rw [← OpenTheory.plug_eq_wire, ← OpenTheory.plug_eq_wire]
     exact OpenTheory.plug_wire_left _ _ _
-  | congr_map _ ih => simp only [interpret_map]; rw [ih]
-  | congr_par _ _ ih₁ ih₂ => simp only [interpret_par]; rw [ih₁, ih₂]
-  | congr_wire _ _ ih₁ ih₂ => simp only [interpret_wire]; rw [ih₁, ih₂]
+  | congr_map _ ih => exact congrArg (T.map _) ih
+  | congr_par _ _ ih₁ ih₂ => exact congrArg₂ T.par ih₁ ih₂
+  | congr_wire _ _ ih₁ ih₂ => exact congrArg₂ T.wire ih₁ ih₂
 
 attribute [symm] Equiv.symm
 attribute [trans] Equiv.trans
@@ -418,9 +412,7 @@ constructor of the congruence closure. -/
 @[expose]
 def congruence (Atom : PortBoundary → Type u) : (theory Atom).Congruence where
   setoid := Raw.setoid Atom
-  map_congr := by
-    intro _ _ φ _ _ h
-    exact Equiv.congr_map h
+  map_congr _ _ _ h := Equiv.congr_map h
   par_congr h₁ h₂ := Equiv.congr_par h₁ h₂
   wire_congr h₁ h₂ := Equiv.congr_wire h₁ h₂
   plug_congr h₁ h₂ :=

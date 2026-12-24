@@ -76,36 +76,23 @@ instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
 /-- `IsLawfulPar` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulPar (T i)] : IsLawfulPar (pi T) where
-  map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
-  map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
   map_par f₁ f₂ W₁ W₂ :=
     funext fun i => OpenTheory.map_par (T := T i) f₁ f₂ (W₁ i) (W₂ i)
 
 /-- `IsLawfulWire` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulWire (T i)] : IsLawfulWire (pi T) where
-  map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
-  map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
   map_wire f₁ f₂ W₁ W₂ :=
     funext fun i => OpenTheory.map_wire (T := T i) f₁ f₂ (W₁ i) (W₂ i)
 
 /-- `IsLawfulPlug` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawfulPlug (T i)] : IsLawfulPlug (pi T) where
-  map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
-  map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
   map_plug f W K := funext fun i => OpenTheory.map_plug (T := T i) f (W i) (K i)
 
 /-- `IsLawful` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}
     [∀ i, IsLawful (T i)] : IsLawful (pi T) where
-  map_id W := funext fun i => OpenTheory.map_id (T := T i) (W i)
-  map_comp g f W := funext fun i => OpenTheory.map_comp (T := T i) g f (W i)
-  map_par f₁ f₂ W₁ W₂ :=
-    funext fun i => OpenTheory.map_par (T := T i) f₁ f₂ (W₁ i) (W₂ i)
-  map_wire f₁ f₂ W₁ W₂ :=
-    funext fun i => OpenTheory.map_wire (T := T i) f₁ f₂ (W₁ i) (W₂ i)
-  map_plug f W K := funext fun i => OpenTheory.map_plug (T := T i) f (W i) (K i)
 
 /-- `IsMonoidal` lifts pointwise from the components to `pi T`. -/
 instance {ι : Type v} {T : ι → Open.OpenTheory.{u}}

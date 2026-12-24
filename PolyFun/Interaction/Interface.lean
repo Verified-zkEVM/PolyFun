@@ -351,37 +351,29 @@ theorem mapSender_mk {I : Interface.{uA, uB}} {M N : Type wA}
 
 @[simp]
 theorem mapPacket_id {I : Interface.{uA, uB}} {M : Type wA} (rp : RoutedPacket I M) :
-    mapPacket (Hom.id I) rp = rp := by
-  cases rp
-  simp [mapPacket]
+    mapPacket (Hom.id I) rp = rp := by rfl
 
 @[simp]
 theorem mapPacket_comp {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {K : Interface.{wA, wB}}
     {M : Type wA} (g : Hom J K) (f : Hom I J) (rp : RoutedPacket I M) :
-    mapPacket g (mapPacket f rp) = mapPacket (Hom.comp g f) rp := by
-  cases rp
-  simp [mapPacket]
+    mapPacket g (mapPacket f rp) = mapPacket (Hom.comp g f) rp := by rfl
 
 @[simp]
 theorem mapSender_id {I : Interface.{uA, uB}} {M : Type wA} (rp : RoutedPacket I M) :
-    mapSender (id : M → M) rp = rp := by
-  cases rp; rfl
+    mapSender (id : M → M) rp = rp := by rfl
 
 @[simp]
 theorem mapSender_comp {I : Interface.{uA, uB}} {M N O : Type wA}
     (h : N → O) (g : M → N) (rp : RoutedPacket I M) :
-    mapSender h (mapSender g rp) = mapSender (h ∘ g) rp := by
-  cases rp; rfl
+    mapSender h (mapSender g rp) = mapSender (h ∘ g) rp := by rfl
 
 theorem mapPacket_mapSender {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {M N : Type wA}
     (f : Hom I J) (g : M → N) (rp : RoutedPacket I M) :
-    mapPacket f (mapSender g rp) = mapSender g (mapPacket f rp) := by
-  cases rp; rfl
+    mapPacket f (mapSender g rp) = mapSender g (mapPacket f rp) := by rfl
 
 theorem mapSender_mapPacket {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {M N : Type wA}
     (g : M → N) (f : Hom I J) (rp : RoutedPacket I M) :
-    mapSender g (mapPacket f rp) = mapPacket f (mapSender g rp) := by
-  cases rp; rfl
+    mapSender g (mapPacket f rp) = mapPacket f (mapSender g rp) := by rfl
 
 end RoutedPacket
 
@@ -456,18 +448,12 @@ theorem comp_assoc {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {K : Interf
 
 @[simp]
 theorem mapQuery_id {I : Interface.{uA, uB}} {α : Type wA} :
-    mapQuery (α := α) (id I) = fun q => q := by
-  funext q
-  cases q
-  rfl
+    mapQuery (α := α) (id I) = fun q => q := by rfl
 
 @[simp]
 theorem mapQuery_comp {I : Interface.{uA, uB}} {J : Interface.{vA, vB}} {K : Interface.{wA, wB}}
     {α : Type wA} (g : QueryHom J K) (f : QueryHom I J) :
-    mapQuery (α := α) (comp g f) = mapQuery (α := α) g ∘ mapQuery (α := α) f := by
-  funext q
-  cases q
-  rfl
+    mapQuery (α := α) (comp g f) = mapQuery (α := α) g ∘ mapQuery (α := α) f := by rfl
 
 end QueryHom
 
@@ -552,14 +538,12 @@ theorem mapPacket_inr (I₁ : Interface.{uA, uB}) (I₂ : Interface.{vA, uB}) (p
 @[simp]
 theorem comp_sum_inl {I₁ : Interface.{uA, uB}} {I₂ : Interface.{vA, uB}} {J₁ : Interface.{wA, uB}}
     {J₂ : Interface.{wB, uB}} (f₁ : Hom I₁ J₁) (f₂ : Hom I₂ J₂) :
-    comp (sum f₁ f₂) (inl I₁ I₂) = comp (inl J₁ J₂) f₁ := by
-  ext a <;> rfl
+    comp (sum f₁ f₂) (inl I₁ I₂) = comp (inl J₁ J₂) f₁ := by rfl
 
 @[simp]
 theorem comp_sum_inr {I₁ : Interface.{uA, uB}} {I₂ : Interface.{vA, uB}} {J₁ : Interface.{wA, uB}}
     {J₂ : Interface.{wB, uB}} (f₁ : Hom I₁ J₁) (f₂ : Hom I₂ J₂) :
-    comp (sum f₁ f₂) (inr I₁ I₂) = comp (inr J₁ J₂) f₂ := by
-  ext a <;> rfl
+    comp (sum f₁ f₂) (inr I₁ I₂) = comp (inr J₁ J₂) f₂ := by rfl
 
 end Hom
 
@@ -577,15 +561,15 @@ abbrev sum {I₁ : Interface.{uA, uB}} {I₂ : Interface.{vA, uB}} {J₁ : Inter
   PFunctor.Lens.sumMap f₁ f₂
 
 theorem sum_id {I₁ : Interface.{uA, uB}} {I₂ : Interface.{vA, uB}} :
-    sum (id I₁) (id I₂) = id (Interface.sum I₁ I₂) := by
-  ext a <;> cases a <;> rfl
+    sum (id I₁) (id I₂) = id (Interface.sum I₁ I₂) :=
+  PFunctor.Lens.sumMap_id
 
 theorem sum_comp {I₁ : Interface.{uA, uB}} {I₂ : Interface.{vA, uB}} {J₁ : Interface.{wA, vB}}
     {J₂ : Interface.{wB, vB}} {K₁ : Interface} {K₂ : Interface}
     (g₁ : QueryHom J₁ K₁) (f₁ : QueryHom I₁ J₁)
     (g₂ : QueryHom J₂ K₂) (f₂ : QueryHom I₂ J₂) :
-    sum (comp g₁ f₁) (comp g₂ f₂) = comp (sum g₁ g₂) (sum f₁ f₂) := by
-  ext a <;> cases a <;> rfl
+    sum (comp g₁ f₁) (comp g₂ f₂) = comp (sum g₁ g₂) (sum f₁ f₂) :=
+  (PFunctor.Lens.sumMap_comp_sumMap f₁ f₂ g₁ g₂).symm
 
 end QueryHom
 
@@ -800,8 +784,7 @@ are equal.
 @[ext]
 theorem ext {Δ₁ Δ₂ : PortBoundary} (f g : Hom Δ₁ Δ₂) (hIn : f.onIn = g.onIn)
     (hOut : f.onOut = g.onOut) : f = g := by
-  cases f
-  simp_all
+  cases f; cases g; congr
 
 /--
 Combine two boundary adaptations side by side.
@@ -844,54 +827,32 @@ def comp {Δ₁ Δ₂ Δ₃ : PortBoundary} (g : Hom Δ₂ Δ₃) (f : Hom Δ₁
   onOut := Interface.Hom.comp g.onOut f.onOut
 
 @[simp]
-theorem id_comp {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : comp (id Δ₂) f = f := by
-  cases f
-  simp [comp, id]
+theorem id_comp {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : comp (id Δ₂) f = f := rfl
 
 @[simp]
-theorem comp_id {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : comp f (id Δ₁) = f := by
-  cases f
-  simp [comp, id]
+theorem comp_id {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : comp f (id Δ₁) = f := rfl
 
 theorem comp_assoc {Δ₁ Δ₂ Δ₃ Δ₄ : PortBoundary} (h : Hom Δ₃ Δ₄) (g : Hom Δ₂ Δ₃) (f : Hom Δ₁ Δ₂) :
-    comp h (comp g f) = comp (comp h g) f := by
-  cases f
-  cases g
-  cases h
-  simp [comp, Interface.Hom.comp_assoc]
+    comp h (comp g f) = comp (comp h g) f := rfl
 
 @[simp]
 theorem tensor_id {Δ₁ Δ₂ : PortBoundary} :
-    tensor (id Δ₁) (id Δ₂) = id (PortBoundary.tensor Δ₁ Δ₂) := by
-  cases Δ₁
-  cases Δ₂
-  simp [tensor, id, Interface.Hom.sum_id]
-  constructor <;> rfl
+    tensor (id Δ₁) (id Δ₂) = id (PortBoundary.tensor Δ₁ Δ₂) :=
+  ext _ _ Interface.Hom.sum_id Interface.Hom.sum_id
 
 theorem tensor_comp {Δ₁ Δ₂ Δ₃ Δ₄ Δ₁' Δ₂' : PortBoundary} (g₁ : Hom Δ₁' Δ₃) (f₁ : Hom Δ₁ Δ₁')
     (g₂ : Hom Δ₂' Δ₄) (f₂ : Hom Δ₂ Δ₂') :
-    tensor (comp g₁ f₁) (comp g₂ f₂) = comp (tensor g₁ g₂) (tensor f₁ f₂) := by
-  cases f₁
-  cases f₂
-  cases g₁
-  cases g₂
-  simp only [tensor, comp, Interface.Hom.sum_comp]
+    tensor (comp g₁ f₁) (comp g₂ f₂) = comp (tensor g₁ g₂) (tensor f₁ f₂) :=
+  ext _ _ (Interface.Hom.sum_comp ..) (Interface.Hom.sum_comp ..)
 
 @[simp]
-theorem swap_id {Δ : PortBoundary} : swap (id Δ) = id (PortBoundary.swap Δ) := by
-  cases Δ
-  rfl
+theorem swap_id {Δ : PortBoundary} : swap (id Δ) = id (PortBoundary.swap Δ) := rfl
 
 theorem swap_comp {Δ₁ Δ₂ Δ₃ : PortBoundary} (g : Hom Δ₂ Δ₃) (f : Hom Δ₁ Δ₂) :
-    swap (comp g f) = comp (swap f) (swap g) := by
-  cases f
-  cases g
-  rfl
+    swap (comp g f) = comp (swap f) (swap g) := rfl
 
 @[simp]
-theorem swap_swap {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : swap (swap f) = f := by
-  cases f
-  rfl
+theorem swap_swap {Δ₁ Δ₂ : PortBoundary} (f : Hom Δ₁ Δ₂) : swap (swap f) = f := rfl
 
 end Hom
 
@@ -965,10 +926,8 @@ forward boundary adaptations on each factor.
 -/
 @[simp]
 theorem toHom_tensorCongr {Δ₁ Δ₁' Δ₂ Δ₂' : PortBoundary} (e₁ : Equiv Δ₁ Δ₁') (e₂ : Equiv Δ₂ Δ₂') :
-    (tensorCongr e₁ e₂).toHom = PortBoundary.Hom.tensor e₁.toHom e₂.toHom := by
-  apply PortBoundary.Hom.ext
-  · exact Interface.Equiv.toHom_sumCongr e₁.onIn e₂.onIn
-  · exact Interface.Equiv.toHom_sumCongr e₁.onOut e₂.onOut
+    (tensorCongr e₁ e₂).toHom = PortBoundary.Hom.tensor e₁.toHom e₂.toHom :=
+  Hom.ext _ _ (Interface.Equiv.toHom_sumCongr ..) (Interface.Equiv.toHom_sumCongr ..)
 
 /--
 Swapping the direction of boundaries preserves equivalence.
@@ -1016,34 +975,25 @@ abbrev swapSwap (Δ : PortBoundary) : Equiv (PortBoundary.swap (PortBoundary.swa
 
 @[simp]
 theorem symm_toHom_comp_toHom {Δ₁ Δ₂ : PortBoundary} (e : PortBoundary.Equiv Δ₁ Δ₂) :
-    Hom.comp e.symm.toHom e.toHom = Hom.id Δ₁ := by
-  apply Hom.ext
-  · exact PFunctor.Equiv.toChart_comp_symm_toChart e.onIn
-  · exact PFunctor.Equiv.symm_toChart_comp_toChart e.onOut
+    Hom.comp e.symm.toHom e.toHom = Hom.id Δ₁ :=
+  Hom.ext _ _ (PFunctor.Equiv.toChart_comp_symm_toChart e.onIn)
+    (PFunctor.Equiv.symm_toChart_comp_toChart e.onOut)
 
 @[simp]
 theorem toHom_comp_symm_toHom {Δ₁ Δ₂ : PortBoundary} (e : PortBoundary.Equiv Δ₁ Δ₂) :
-    Hom.comp e.toHom e.symm.toHom = Hom.id Δ₂ := by
-  apply Hom.ext
-  · exact PFunctor.Equiv.symm_toChart_comp_toChart e.onIn
-  · exact PFunctor.Equiv.toChart_comp_symm_toChart e.onOut
+    Hom.comp e.toHom e.symm.toHom = Hom.id Δ₂ :=
+  Hom.ext _ _ (PFunctor.Equiv.symm_toChart_comp_toChart e.onIn)
+    (PFunctor.Equiv.toChart_comp_symm_toChart e.onOut)
 
 @[simp]
 theorem tensorComm_comp_tensorComm (Δ₁ Δ₂ : PortBoundary) :
     Hom.comp (tensorComm Δ₂ Δ₁).toHom (tensorComm Δ₁ Δ₂).toHom = Hom.id _ := by
-  apply Hom.ext
-  all_goals {
-    refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-    · cases a <;> rfl
-    · funext b; cases a <;> rfl
-  }
+  apply Hom.ext <;> ext a <;> cases a <;> rfl
 
 end Equiv
 
 @[simp]
-theorem swap_swap (Δ : PortBoundary) : Δ.swap.swap = Δ := by
-  cases Δ
-  rfl
+theorem swap_swap (Δ : PortBoundary) : Δ.swap.swap = Δ := rfl
 
 end PortBoundary
 
