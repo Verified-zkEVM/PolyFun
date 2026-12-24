@@ -77,8 +77,7 @@ variable {m : Type → Type} [Monad m]
 /-- Returning produces no response traffic and retains the private service state. -/
 @[simp] theorem loggedRun_pure (impl : Handler (StateT S m) p) (id : Client)
     (value : α) (service : S) :
-    loggedRun impl id (pure value) service = pure ((value, []), service) := by
-  rfl
+    loggedRun impl id (pure value) service = pure ((value, []), service) := rfl
 
 variable [LawfulMonad m]
 
@@ -89,8 +88,6 @@ theorem loggedRun_liftBind (impl : Handler (StateT S m) p) (id : Client)
       let (answer, service') ← (impl a).run service
       let (out, service'') ← loggedRun impl id (next answer) service'
       pure ((out.1, ⟨id, ⟨a, answer⟩⟩ :: out.2), service'')) := by
-  change ((impl.withTraceAppend _ a >>= fun answer =>
-    FreeM.liftM (impl.withTraceAppend _) (next answer)).run).run service = _
   simp [loggedRun]
 
 /-- Erasing the standard trace instrumentation recovers plain stateful handler interpretation. -/
@@ -98,11 +95,9 @@ theorem map_loggedRun (impl : Handler (StateT S m) p)
     (id : Client) (program : FreeM p α) (service : S) :
     (fun out => (out.1.1, out.2)) <$> loggedRun impl id program service =
       (FreeM.liftM impl program).run service := by
-  have h := congrArg (fun action : StateT S m α => action.run service)
+  simpa [loggedRun] using congrArg (·.run service)
     (Handler.fst_map_run_liftM_withTraceAppend impl
-      (fun a answer => ([⟨id, ⟨a, answer⟩⟩] :
-        List (Interface.RoutedPacket p Client))) program)
-  simpa [loggedRun] using h
+      (fun a answer => [(⟨id, ⟨a, answer⟩⟩ : Interface.RoutedPacket p Client)]) program)
 
 end
 
@@ -136,33 +131,18 @@ theorem run_serialSchedule (impl : Handler (StateT S m) p) (id : Client)
   induction program generalizing n state with
   | pure value =>
       rw [run_serialSchedule_return impl id n state value hclient hqueue]
-      simp only [loggedRun_pure, pure_bind, List.length_nil, Nat.add_zero, List.append_nil]
-      congr 1
-      rw [← hclient, Function.update_eq_self]
-      cases state
-      simp_all
+      simp [← hclient, ← hqueue]
   | lift_bind a next ih =>
       rw [FreeM.isTotalRollBound_lift_bind_iff] at hbound
       cases n with
-      | zero => exact False.elim (Nat.lt_irrefl 0 hbound.1)
+      | zero => exact absurd hbound.1 (Nat.lt_irrefl 0)
       | succ n =>
-          rw [serialSchedule, run_append, run_roundtrip impl id state a next hclient hqueue]
-          change _ = (do
-            let out ← loggedRun impl id (.liftBind a next) state.service
-            pure { state with
-              clients := Function.update state.clients id (.ready (pure out.1.1))
-              service := out.2
-              queue := []
-              nextTicket := state.nextTicket + out.1.2.length
-              transcript := state.transcript ++ out.1.2 })
-          rw [loggedRun_liftBind]
+          rw [serialSchedule, run_append, run_roundtrip impl id state a next hclient hqueue,
+            show (FreeM.lift a).bind next = .liftBind a next from rfl, loggedRun_liftBind]
           simp only [bind_assoc, pure_bind]
-          congr 1
-          funext answer
-          rcases answer with ⟨answer, service⟩
-          rw [ih answer n (by simpa using hbound.2 answer) _ (by simp) rfl]
-          simp [List.length_cons, List.append_assoc, Nat.add_assoc, Nat.add_comm,
-            Function.update_idem]
+          refine bind_congr fun ⟨answer, service⟩ => ?_
+          rw [ih answer n (hbound.2 answer) _ (by simp) rfl]
+          simp [Nat.add_assoc, Nat.add_comm]
 
 /-- Start a single adaptive client with no pending traffic or prior transcript. -/
 @[expose] def initial (program : FreeM p α) (service : S) : State Unit p α S :=
@@ -199,8 +179,6 @@ theorem map_serialObservation (impl : Handler (StateT S m) p)
     (service : S) :
     (fun out => (out.1.1, out.2)) <$> serialObservation impl n program service =
       (fun out => (some out.1, out.2)) <$> (FreeM.liftM impl program).run service := by
-  rw [serialObservation_eq_loggedRun impl n program hbound service,
-    ← map_loggedRun impl () program service]
-  simp only [Functor.map_map]
+  simp [serialObservation_eq_loggedRun impl n program hbound, ← map_loggedRun impl ()]
 
 end Interaction.Execution.RequestNetwork

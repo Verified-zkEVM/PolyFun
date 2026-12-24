@@ -160,10 +160,8 @@ theorem withPairedMonads_map_fst :
         (withPairedMonads (P := P) (α := α) roles stratDeco cptDeco) =
       withMonads (P := P) (α := α) roles stratDeco
   | .pure _, _, _, _ => rfl
-  | .liftBind _ rest, ⟨role, rRest⟩, ⟨bmS, mRestS⟩, ⟨bmC, mRestC⟩ => by
-      simp only [withPairedMonads, withMonads, monadsOver, pairedMonadsOver,
-        Decoration.ofOver]
-      exact Prod.ext rfl (funext fun b => withPairedMonads_map_fst
+  | .liftBind _ rest, ⟨_, rRest⟩, ⟨_, mRestS⟩, ⟨_, mRestC⟩ =>
+      congrArg (Prod.mk _) (funext fun b => withPairedMonads_map_fst
         (s := rest b) (roles := rRest b) (stratDeco := mRestS b) (cptDeco := mRestC b))
 
 @[simp]
@@ -174,10 +172,8 @@ theorem withPairedMonads_map_snd :
         (withPairedMonads (P := P) (α := α) roles stratDeco cptDeco) =
       withMonads (P := P) (α := α) roles cptDeco
   | .pure _, _, _, _ => rfl
-  | .liftBind _ rest, ⟨role, rRest⟩, ⟨bmS, mRestS⟩, ⟨bmC, mRestC⟩ => by
-      simp only [withPairedMonads, withMonads, monadsOver, pairedMonadsOver,
-        Decoration.ofOver]
-      exact Prod.ext rfl (funext fun b => withPairedMonads_map_snd
+  | .liftBind _ rest, ⟨_, rRest⟩, ⟨_, mRestS⟩, ⟨_, mRestC⟩ =>
+      congrArg (Prod.mk _) (funext fun b => withPairedMonads_map_snd
         (s := rest b) (roles := rRest b) (stratDeco := mRestS b) (cptDeco := mRestC b))
 
 end RoleDecorationOver
@@ -271,21 +267,8 @@ theorem withMonads_constant_eq_map
     RoleDecoration.withMonads roles (TypeTree.MonadDecoration.constant bm spec) =
       Decoration.map (RoleContext.withMonad bm) spec roles
   | .done, _ => rfl
-  | .node _ rest, ⟨role, rRest⟩ => by
-      simp only [RoleDecoration.withMonads, RoleDecoration.monadsOver,
-        TypeTree.MonadDecoration.constant, MonadDecoration.constant,
-        Decoration.ofOver]
-      change
-        (⟨⟨role, bm⟩,
-          fun x =>
-            RoleDecoration.withMonads (rRest x)
-              (TypeTree.MonadDecoration.constant bm (rest x))⟩ :
-          Decoration RoleMonadContext (TypeTree.node _ rest)) =
-          ⟨⟨role, bm⟩,
-            fun x => Decoration.map (RoleContext.withMonad bm) (rest x) (rRest x)⟩
-      congr
-      funext x
-      exact withMonads_constant_eq_map bm (rest x) (rRest x)
+  | .node _ rest, ⟨_, rRest⟩ =>
+      congrArg (Prod.mk _) (funext fun x => withMonads_constant_eq_map bm (rest x) (rRest x))
 
 /-- View a pair of monad decorations as one displayed layer over a given role decoration. -/
 def pairedMonadsOver :
@@ -312,11 +295,8 @@ theorem withPairedMonads_map_fst :
         (RoleDecoration.withPairedMonads roles stratDeco cptDeco) =
       RoleDecoration.withMonads roles stratDeco
   | .done, _, _, _ => rfl
-  | .node _ rest, ⟨role, rRest⟩, ⟨bmS, mRestS⟩, ⟨bmC, mRestC⟩ => by
-      simp only [RoleDecoration.withPairedMonads, RoleDecoration.withMonads,
-        RoleDecoration.monadsOver, RoleDecoration.pairedMonadsOver,
-        RolePairedMonadContext.fst]
-      exact Prod.ext rfl (funext fun x => withPairedMonads_map_fst
+  | .node _ rest, ⟨_, rRest⟩, ⟨_, mRestS⟩, ⟨_, mRestC⟩ =>
+      congrArg (Prod.mk _) (funext fun x => withPairedMonads_map_fst
         (spec := rest x) (roles := rRest x) (stratDeco := mRestS x) (cptDeco := mRestC x))
 
 @[simp]
@@ -327,11 +307,8 @@ theorem withPairedMonads_map_snd :
         (RoleDecoration.withPairedMonads roles stratDeco cptDeco) =
       RoleDecoration.withMonads roles cptDeco
   | .done, _, _, _ => rfl
-  | .node _ rest, ⟨role, rRest⟩, ⟨bmS, mRestS⟩, ⟨bmC, mRestC⟩ => by
-      simp only [RoleDecoration.withPairedMonads, RoleDecoration.withMonads,
-        RoleDecoration.monadsOver, RoleDecoration.pairedMonadsOver,
-        RolePairedMonadContext.snd]
-      exact Prod.ext rfl (funext fun x => withPairedMonads_map_snd
+  | .node _ rest, ⟨_, rRest⟩, ⟨_, mRestS⟩, ⟨_, mRestC⟩ =>
+      congrArg (Prod.mk _) (funext fun x => withPairedMonads_map_snd
         (spec := rest x) (roles := rRest x) (stratDeco := mRestS x) (cptDeco := mRestC x))
 
 end RoleDecoration

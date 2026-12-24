@@ -131,11 +131,8 @@ private theorem context_route_left (right : Diagram N₂ Δ₂ result)
       | .inr ⟨.inl port, message⟩ => .inr ⟨port, message⟩
       | .inr ⟨.inr port, message⟩ =>
           .inl ⟨.inr (right.ingress ⟨port, message⟩).1, (right.ingress ⟨port, message⟩).2⟩ := by
-  rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-  · simp only [parContextLeft, map, wire, hr, Sum.map_inl]
-    rfl
-  · rcases port with port | port <;>
-      simp only [parContextLeft, map, wire, hr] <;> rfl
+  rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩ <;>
+    simp only [parContextLeft, map, wire, hr, Sum.map_inl] <;> rfl
 
 private theorem context_route_right (right : Diagram N₂ Δ₂ result)
     (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
@@ -205,52 +202,32 @@ theorem close_par_left (left : Diagram N₁ Δ₁ result) (right : Diagram N₂ 
     (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.par right).plug context).reindex (parContextLeftEquiv N₁ N₂ K) =
       left.plug (right.parContextLeft context) := by
-  apply Diagram.ext
-  · funext node
-    rcases node with node | node | node <;> rfl
-  · funext node
-    rcases node with node | node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node
+  refine Diagram.ext (funext ?_) (funext ?_) (Function.hfunext rfl ?_) (Function.hfunext rfl ?_)
+    (Function.hfunext rfl fun packet _ _ => packet.1.elim)
+  · rintro (_ | _ | _) <;> rfl
+  · rintro (_ | _ | _) <;> rfl
+  · rintro (_ | _ | _) _ ⟨⟩ <;> rfl
+  · rintro (node | node | node) _ ⟨⟩
     all_goals
       apply Function.hfunext rfl
-      intro packet packet' hpacket
+      intro packet _ hpacket
       cases hpacket
     case' inl.refl =>
       change Interface.Packet (left.ports node).Out at packet
       rcases hr : left.route node packet with ⟨target, response⟩ | ⟨port, message⟩
     case' inr.inl.refl =>
       change Interface.Packet (context.ports node).Out at packet
-      rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-      case' inr => rcases port with port | port
+      rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩
     case' inr.inr.refl =>
       change Interface.Packet (right.ports node).Out at packet
       rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port, message⟩
     all_goals
       simp only [reindex, parContextLeftEquiv_left, parContextLeftEquiv_context,
-        parContextLeftEquiv_right]
-      simp only [plug_route_left (left.par right) context,
-        plug_route_right (left.par right) context,
-        plug_route_left left (right.parContextLeft context),
-        plug_route_right left (right.parContextLeft context),
-        par_route_left left right, par_route_right left right,
-        context_route_left right context, context_route_right right context,
-        hr, Sum.map_inl, context_ingress right context,
-        par_ingress_left left right, par_ingress_right left right,
-        packet_left, packet_right, packet_context]
-      apply routed_packet_heq
-      · funext target
-        rcases target with target | target | target <;> rfl
-      · rfl
-  · apply Function.hfunext rfl
-    intro packet _ _
-    exact packet.1.elim
+        parContextLeftEquiv_right, plug_route_left, plug_route_right, par_route_left,
+        par_route_right, context_route_left, context_route_right, hr, Sum.map_inl, packet_left,
+        packet_right, packet_context]
+      refine routed_packet_heq (funext ?_) _ _ _ .rfl
+      rintro (_ | _ | _) <;> rfl
 
 private theorem swap_node_left (node : N₁) :
     Equiv.sumComm N₂ N₁ (.inr node) = .inl node := rfl
@@ -276,22 +253,15 @@ private theorem swap_packet_right {β : (N₁ ⊕ N₂) → Type}
 theorem plug_comm (left : Diagram N₁ Δ₁ result)
     (right : Diagram N₂ (PortBoundary.swap Δ₁) result) :
     (left.plug right).reindex (Equiv.sumComm N₂ N₁) = right.plug left := by
-  apply Diagram.ext
-  · funext node
-    rcases node with node | node <;> rfl
-  · funext node
-    rcases node with node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node
+  refine Diagram.ext (funext ?_) (funext ?_) (Function.hfunext rfl ?_) (Function.hfunext rfl ?_)
+    (Function.hfunext rfl fun packet _ _ => packet.1.elim)
+  · rintro (_ | _) <;> rfl
+  · rintro (_ | _) <;> rfl
+  · rintro (_ | _) _ ⟨⟩ <;> rfl
+  · rintro (node | node) _ ⟨⟩
     all_goals
       apply Function.hfunext rfl
-      intro packet packet' hpacket
+      intro packet _ hpacket
       cases hpacket
     case' inl.refl =>
       change Interface.Packet (right.ports node).Out at packet
@@ -300,38 +270,24 @@ theorem plug_comm (left : Diagram N₁ Δ₁ result)
       change Interface.Packet (left.ports node).Out at packet
       rcases hr : left.route node packet with ⟨target, response⟩ | response
     all_goals
-      simp only [reindex, swap_node_left, swap_node_right]
-      simp only [plug_route_left left right, plug_route_right left right,
-        plug_route_left right left, plug_route_right right left, hr, Sum.map_inl,
-        swap_packet_left, swap_packet_right]
-      apply routed_packet_heq
-      · funext target
-        rcases target with target | target <;> rfl
-      · rfl
-  · apply Function.hfunext rfl
-    intro packet _ _
-    exact packet.1.elim
+      simp only [reindex, swap_node_left, swap_node_right, plug_route_left, plug_route_right, hr,
+        Sum.map_inl, swap_packet_left, swap_packet_right]
+      refine routed_packet_heq (funext ?_) _ _ _ .rfl
+      rintro (_ | _) <;> rfl
 
 /-- Boundary adaptation can be moved into the closing context without changing any machine. -/
 theorem map_plug (f : PortBoundary.Hom Δ₁ Δ₂) (left : Diagram N₁ Δ₁ result)
     (context : Diagram K (PortBoundary.swap Δ₂) result) :
     (left.map f).plug context = left.plug (context.map f.swap) := by
-  apply Diagram.ext
-  · rfl
-  · rfl
-  · rfl
-  · apply heq_of_eq
-    funext node packet
-    rcases node with node | node
-    · rw [plug_route_left, plug_route_left]
-      rcases hr : left.route node packet with ⟨target, response⟩ | response <;>
-        simp only [map, hr, Sum.map_inl, Sum.map_inr] <;> rfl
-    · rw [plug_route_right, plug_route_right]
-      rcases hr : context.route node packet with ⟨target, response⟩ | response <;>
-        simp only [map, hr, Sum.map_inl, Sum.map_inr] <;> rfl
-  · apply Function.hfunext rfl
-    intro packet _ _
-    exact packet.1.elim
+  refine Diagram.ext rfl rfl .rfl (heq_of_eq ?_) (heq_of_eq (funext fun packet => packet.1.elim))
+  funext node packet
+  rcases node with node | node
+  · rw [plug_route_left, plug_route_left]
+    simp only [map]
+    cases left.route node packet <;> rfl
+  · rw [plug_route_right, plug_route_right]
+    simp only [map]
+    cases context.route node packet <;> rfl
 
 variable {Γ : PortBoundary}
 
@@ -355,10 +311,9 @@ private theorem wire_context_route_left
       | .inr ⟨.inr port, message⟩ =>
           .inl ⟨.inr (right.ingress ⟨.inr port, message⟩).1,
             (right.ingress ⟨.inr port, message⟩).2⟩ := by
-  rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-  · simp only [wireContextLeft, wire, hr]
-  · rcases port with port | port <;> simp only [wireContextLeft, wire, hr]
-    rfl
+  rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩ <;>
+    simp only [wireContextLeft, wire, hr]
+  rfl
 
 private theorem wire_context_route_right
     (right : Diagram N₂ (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) result)
@@ -371,11 +326,8 @@ private theorem wire_context_route_right
       | .inr ⟨.inr port, message⟩ =>
           .inl ⟨.inl (context.ingress ⟨.inr port, message⟩).1,
             (context.ingress ⟨.inr port, message⟩).2⟩ := by
-  rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-  · simp only [wireContextLeft, wire, map, hr, Sum.map_inl]
-    rfl
-  · rcases port with port | port <;>
-      simp only [wireContextLeft, wire, map, hr] <;> rfl
+  rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩ <;>
+    simp only [wireContextLeft, wire, map, hr, Sum.map_inl] <;> rfl
 
 private theorem wire_context_ingress_left
     (right : Diagram N₂ (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) result)
@@ -403,52 +355,31 @@ theorem close_wire_left
     (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result) :
     ((left.wire right).plug context).reindex (parContextLeftEquiv N₁ N₂ K) =
       left.plug (right.wireContextLeft context) := by
-  apply Diagram.ext
-  · funext node
-    rcases node with node | node | node <;> rfl
-  · funext node
-    rcases node with node | node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node <;> rfl
-  · apply Function.hfunext rfl
-    intro node node' hnode
-    cases hnode
-    rcases node with node | node | node
+  refine Diagram.ext (funext ?_) (funext ?_) (Function.hfunext rfl ?_) (Function.hfunext rfl ?_)
+    (Function.hfunext rfl fun packet _ _ => packet.1.elim)
+  · rintro (_ | _ | _) <;> rfl
+  · rintro (_ | _ | _) <;> rfl
+  · rintro (_ | _ | _) _ ⟨⟩ <;> rfl
+  · rintro (node | node | node) _ ⟨⟩
     all_goals
       apply Function.hfunext rfl
-      intro packet packet' hpacket
+      intro packet _ hpacket
       cases hpacket
     case' inl.refl =>
       change Interface.Packet (left.ports node).Out at packet
-      rcases hr : left.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-      case' inr => rcases port with port | port
+      rcases hr : left.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩
     case' inr.inl.refl =>
       change Interface.Packet (context.ports node).Out at packet
-      rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-      case' inr => rcases port with port | port
+      rcases hr : context.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩
     case' inr.inr.refl =>
       change Interface.Packet (right.ports node).Out at packet
-      rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port, message⟩
-      case' inr => rcases port with port | port
+      rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩
     all_goals
       simp only [reindex, parContextLeftEquiv_left, parContextLeftEquiv_context,
-        parContextLeftEquiv_right]
-      simp only [plug_route_left (left.wire right) context,
-        plug_route_right (left.wire right) context,
-        plug_route_left left (right.wireContextLeft context),
-        plug_route_right left (right.wireContextLeft context)]
-      simp only [wire_context_route_left right context, wire_context_route_right right context,
-        wire_context_ingress_left right context, wire_context_ingress_right right context,
-        wire, hr, Sum.map_inl, packet_left, packet_right, packet_context]
-      apply routed_packet_heq
-      · funext target
-        rcases target with target | target | target <;> rfl
-      · rfl
-  · apply Function.hfunext rfl
-    intro packet _ _
-    exact packet.1.elim
+        parContextLeftEquiv_right, plug_route_left, plug_route_right, wire_context_route_left,
+        wire_context_route_right, wire, hr, Sum.map_inl, packet_left, packet_right, packet_context]
+      refine routed_packet_heq (funext ?_) _ _ _ .rfl
+      rintro (_ | _ | _) <;> rfl
 
 end Diagram
 
@@ -463,9 +394,8 @@ theorem close_par_left (left : Diagram N₁ Δ₁ result) (right : Diagram N₂ 
     (((left.par right).plug context).withEnvironment (.inr environment)).reindex
         (Diagram.parContextLeftEquiv N₁ N₂ K) =
       (left.plug (right.parContextLeft context)).withEnvironment (.inr (.inl environment)) := by
-  change (((left.par right).plug context).reindex
-      (Diagram.parContextLeftEquiv N₁ N₂ K)).withEnvironment (.inr (.inl environment)) = _
-  rw [Diagram.close_par_left]
+  rw [← Diagram.close_par_left]
+  rfl
 
 /-- Wired factorization preserves the single environment selected in the closing context. -/
 theorem close_wire_left {Γ : PortBoundary}
@@ -476,9 +406,8 @@ theorem close_wire_left {Γ : PortBoundary}
     (((left.wire right).plug context).withEnvironment (.inr environment)).reindex
         (Diagram.parContextLeftEquiv N₁ N₂ K) =
       (left.plug (right.wireContextLeft context)).withEnvironment (.inr (.inl environment)) := by
-  change (((left.wire right).plug context).reindex
-      (Diagram.parContextLeftEquiv N₁ N₂ K)).withEnvironment (.inr (.inl environment)) = _
-  rw [Diagram.close_wire_left]
+  rw [← Diagram.close_wire_left]
+  rfl
 
 end Network
 

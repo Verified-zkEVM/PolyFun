@@ -116,20 +116,10 @@ theorem mapContext_interleaveRouted
       p₁.interleaveRouted p₂
         (Interaction.TypeTree.Node.ContextHom.comp g f₁)
         (Interaction.TypeTree.Node.ContextHom.comp g f₂)
-        (g _ sched) route₁ route₂ := by
-  simp only [mapContext, interleaveRouted, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  rw [PFunctor.FreeM.Displayed.Decoration.map_liftBind]
-  congr 1; funext ⟨b⟩
-  cases b
-  · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        g f₂ _ _
-  · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        g f₁ _ _
+        (g _ sched) route₁ route₂ :=
+  ofStep_congr fun _ => congrArg (StepOver.mk _ · _) <| Prod.ext rfl <| funext fun
+    | ⟨true⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _
+    | ⟨false⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _
 
 /-- Pre-composing both operands with `mapContext` distributes into the
 `interleaveRouted` injections via `ContextHom.comp`. The routes are the same
@@ -148,20 +138,12 @@ theorem interleaveRouted_mapContext
       p₁.interleaveRouted p₂
         (Interaction.TypeTree.Node.ContextHom.comp f₁ g₁)
         (Interaction.TypeTree.Node.ContextHom.comp f₂ g₂)
-        sched route₁ route₂ := by
-  simp only [mapContext, interleaveRouted, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b
-    · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₂ g₂ _ _
-    · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₁ g₁ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        sched route₁ route₂ :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _
+      | ⟨false⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 /-- Specialization of `interleaveRouted_mapContext` to the left operand. -/
 theorem interleaveRouted_mapContext_left
@@ -175,17 +157,12 @@ theorem interleaveRouted_mapContext_left
     (route₁ : Route p₁ P₂) (route₂ : Route p₂ P₁) :
     (p₁.mapContext g₁).interleaveRouted p₂ f₁ f₂ sched route₁ route₂ =
       p₁.interleaveRouted p₂
-        (Interaction.TypeTree.Node.ContextHom.comp f₁ g₁) f₂ sched route₁ route₂ := by
-  simp only [mapContext, interleaveRouted, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b <;> dsimp
-    exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₁ g₁ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        (Interaction.TypeTree.Node.ContextHom.comp f₁ g₁) f₂ sched route₁ route₂ :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _
+      | ⟨false⟩ => rfl))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 /-- Specialization of `interleaveRouted_mapContext` to the right operand. -/
 theorem interleaveRouted_mapContext_right
@@ -199,17 +176,12 @@ theorem interleaveRouted_mapContext_right
     (route₁ : Route p₁ P₂) (route₂ : Route p₂ P₁) :
     p₁.interleaveRouted (p₂.mapContext g₂) f₁ f₂ sched route₁ route₂ =
       p₁.interleaveRouted p₂ f₁
-        (Interaction.TypeTree.Node.ContextHom.comp f₂ g₂) sched route₁ route₂ := by
-  simp only [mapContext, interleaveRouted, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b <;> dsimp
-    exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₂ g₂ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        (Interaction.TypeTree.Node.ContextHom.comp f₂ g₂) sched route₁ route₂ :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => PFunctor.FreeM.Displayed.Decoration.map_comp _ _ _ _))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 end ProcessOver
 end Concurrent

@@ -442,20 +442,10 @@ theorem mapContext_interleave
       p₁.interleave p₂
         (Interaction.TypeTree.Node.ContextHom.comp g f₁)
         (Interaction.TypeTree.Node.ContextHom.comp g f₂)
-        (g _ sched) := by
-  simp only [mapContext, interleave, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  rw [PFunctor.FreeM.Displayed.Decoration.map_liftBind]
-  congr 1; funext ⟨b⟩
-  cases b
-  · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        g f₂ _ _
-  · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        g f₁ _ _
+        (g _ sched) :=
+  ofStep_congr fun _ => congrArg (StepOver.mk _ · _) <| Prod.ext rfl <| funext fun
+    | ⟨true⟩ => Decoration.map_comp _ _ _ _
+    | ⟨false⟩ => Decoration.map_comp _ _ _ _
 
 /-- Pre-composing both operands with `mapContext` distributes into the
 `interleave` injections via `ContextHom.comp`. -/
@@ -472,20 +462,12 @@ theorem interleave_mapContext
       p₁.interleave p₂
         (Interaction.TypeTree.Node.ContextHom.comp f₁ g₁)
         (Interaction.TypeTree.Node.ContextHom.comp f₂ g₂)
-        sched := by
-  simp only [mapContext, interleave, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b
-    · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₂ g₂ _ _
-    · exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₁ g₁ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        sched :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => Decoration.map_comp _ _ _ _
+      | ⟨false⟩ => Decoration.map_comp _ _ _ _))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 /-- Specialization of `interleave_mapContext` when only the left operand
 is pre-composed with `mapContext`. -/
@@ -501,17 +483,12 @@ theorem interleave_mapContext_left
       p₁.interleave p₂
         (Interaction.TypeTree.Node.ContextHom.comp f₁ g₁)
         f₂
-        sched := by
-  simp only [mapContext, interleave, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b <;> dsimp
-    exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₁ g₁ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        sched :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => Decoration.map_comp _ _ _ _
+      | ⟨false⟩ => rfl))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 /-- Specialization of `interleave_mapContext` when only the right operand
 is pre-composed with `mapContext`. -/
@@ -527,17 +504,12 @@ theorem interleave_mapContext_right
       p₁.interleave p₂
         f₁
         (Interaction.TypeTree.Node.ContextHom.comp f₂ g₂)
-        sched := by
-  simp only [mapContext, interleave, StepOver.mapContext]
-  refine ofStep_congr fun ⟨s₁, s₂⟩ => ?_
-  dsimp only [ofStep, PFunctor.DynSystem.expose_mk', PFunctor.DynSystem.update_mk']
-  congr 1
-  · congr 1; funext ⟨b⟩
-    cases b <;> dsimp
-    exact PFunctor.FreeM.Displayed.Decoration.map_comp
-        (P := Interaction.TypeTree.basePFunctor) (α := PUnit.{w+1})
-        f₂ g₂ _ _
-  · funext ⟨⟨b⟩, tr⟩; cases b <;> rfl
+        sched :=
+  ofStep_congr fun _ => congrArg₂ (StepOver.mk _)
+    (Prod.ext rfl (funext fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => Decoration.map_comp _ _ _ _))
+    (funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl)
 
 /--
 The wiring lens implementing scheduler-tagged interleaving: at a pair of
@@ -580,15 +552,9 @@ theorem interleave_eq_wrap_choiceProd
     (schedulerCtx : Δ (ULift.{w} Bool)) :
     p₁.interleave p₂ f₁ f₂ schedulerCtx
       = PFunctor.DynSystem.wrap (interleaveLens f₁ f₂ schedulerCtx)
-          (PFunctor.DynSystem.choiceProd p₁ p₂) := by
-  refine Eq.trans (ofStep_congr fun (s₁, s₂) => ?_)
-    (ofStep_step (PFunctor.DynSystem.wrap (interleaveLens f₁ f₂ schedulerCtx)
-      (PFunctor.DynSystem.choiceProd p₁ p₂)))
-  change _ = StepOver.mk _ _ _
-  refine congrArg (StepOver.mk _ _) ?_
-  funext tr
-  obtain ⟨⟨b⟩, tail⟩ := tr
-  cases b <;> rfl
+          (PFunctor.DynSystem.choiceProd p₁ p₂) :=
+  PFunctor.Lens.ext _ _ (fun _ => rfl) fun _ =>
+    funext fun | ⟨⟨true⟩, _⟩ | ⟨⟨false⟩, _⟩ => rfl
 
 /--
 A stable external label for each complete step path of a process: the

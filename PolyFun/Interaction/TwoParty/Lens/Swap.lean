@@ -52,9 +52,8 @@ open FreeM (PathAlong)
 /-- Swapping the ownership polynomial twice is the identity lens. -/
 theorem rolePoly.swapLens_involutive :
     rolePoly.swapLens.comp rolePoly.swapLens = PFunctor.Lens.id rolePoly.{u} := by
-  apply PFunctor.Lens.ext
-  · intro a; cases a with | mk role X => cases role <;> rfl
-  · intro a; cases a with | mk role X => cases role <;> rfl
+  exact PFunctor.Lens.ext _ _ (fun | (.sender, _) | (.receiver, _) => rfl)
+    (fun | (.sender, _) | (.receiver, _) => rfl)
 
 variable {P : PFunctor.{uA, uB}}
 
@@ -66,9 +65,8 @@ variable {P : PFunctor.{uA, uB}}
 
 /-- Ownership swapping is an involution on source lenses. -/
 @[simp] theorem swapLens_swapLens (l : PFunctor.Lens P rolePoly.{u}) :
-    swapLens (swapLens l) = l := by
-  change rolePoly.swapLens.comp (rolePoly.swapLens.comp l) = l
-  rw [← PFunctor.Lens.comp_assoc, rolePoly.swapLens_involutive, PFunctor.Lens.id_comp]
+    swapLens (swapLens l) = l :=
+  congrArg (PFunctor.Lens.comp · l) rolePoly.swapLens_involutive
 
 /-- Exchange local participant payloads when ownership is swapped. -/
 @[expose] def Choice.swap {X : Type u} {A : X → Type u}
@@ -119,18 +117,13 @@ theorem run_swap [Monad m] [LawfulMonad m] (s : FreeM P PUnit.{u + 1})
     simp only [run, Strategy.swap, FreeM.pure_eq_pure, runWith_done,
       Schedule.seq, bind_assoc, pure_bind]
   | liftBind a rest ih =>
-    change runWith .focalFirst (.liftBind a rest) (Strategy.swap c) (Strategy.swap p) = _
-    rw [runWith_node (l := swapLens l), runWith_node (l := l)]
-    simp only [interaction, Strategy.swap, owner_swapLens,
-      step_bind]
+    rw [run_node, runWith_node]
+    simp only [interaction, Strategy.swap, owner_swapLens, step_bind]
     rw [step_swap_map]
     congr 1
     funext x pn cn
-    have ih' := ih (l.toFunB a x) pn cn
-    simp only [run] at ih'
-    refine (congrArg (fun action => action >>= fun result =>
-      pure (⟨⟨x, result.1⟩, result.2⟩ :
-        (tr : PathAlong l (.liftBind a rest)) × OutC tr × OutP tr)) ih').trans ?_
+    rw [ih ((swapLens l).toFunB a x) pn cn]
     simp only [bind_assoc, pure_bind]
+    rfl
 
 end Interaction.TwoParty.Lens

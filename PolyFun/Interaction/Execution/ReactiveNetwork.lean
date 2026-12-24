@@ -106,17 +106,9 @@ structure State (network : Network Node boundary result) (S : Type) where
     (hlocal : left.localState = right.localState) (hinbox : left.inbox = right.inbox)
     (hservice : left.service = right.service) (hpending : left.pending = right.pending)
     (houtput : left.output = right.output) (hfocus : left.focus = right.focus)
-    (helapsed : left.elapsed = right.elapsed) : left = right := by
-  cases left
-  cases right
-  cases hlocal
-  cases hinbox
-  cases hservice
-  cases hpending
-  cases houtput
-  cases hfocus
-  cases helapsed
-  rfl
+    (helapsed : left.elapsed = right.elapsed) : left = right :=
+  match left, right, hlocal, hinbox, hservice, hpending, houtput, hfocus, helapsed with
+  | .mk .., .mk .., rfl, rfl, rfl, rfl, rfl, rfl, rfl => rfl
 
 /-- Initial state with no traffic and the environment holding control. -/
 @[expose] def initial (network : Network Node boundary result) (service : S) : State network S :=

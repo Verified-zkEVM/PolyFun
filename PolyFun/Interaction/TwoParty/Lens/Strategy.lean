@@ -61,15 +61,13 @@ variable {P : PFunctor.{uA, uB}} (l : PFunctor.Lens P rolePoly.{u})
 
 /-- A pure right action commutes with every action in a lawful monad. -/
 theorem ActionsCommute.pure_right {m : Type u → Type u} [Monad m] [LawfulMonad m]
-    {A B : Type u} (p : m A) (b : B) : ActionsCommute p (pure b) := by
-  intro R k
-  simp only [LawfulMonad.pure_bind]
+    {A B : Type u} (p : m A) (b : B) : ActionsCommute p (pure b) :=
+  fun _ _ => by simp only [LawfulMonad.pure_bind]
 
 /-- A pure left action commutes with every action in a lawful monad. -/
 theorem ActionsCommute.pure_left {m : Type u → Type u} [Monad m] [LawfulMonad m]
-    {A B : Type u} (a : A) (c : m B) : ActionsCommute (pure a) c := by
-  intro R k
-  simp only [LawfulMonad.pure_bind]
+    {A B : Type u} (a : A) (c : m B) : ActionsCommute (pure a) c :=
+  fun _ _ => by simp only [LawfulMonad.pure_bind]
 
 /-- The unique trivial context decoration. Ownership is carried only by the lens. -/
 @[expose, implicit_reducible] def contexts : (s : FreeM P PUnit.{u + 1}) →
@@ -133,8 +131,7 @@ variable {l} {m : Type u → Type u}
 @[simp] theorem Strategy.joinSlot_splitSlot [Monad m] [LawfulMonad m]
     {agent : Participant.{u}} {s : FreeM P PUnit.{u + 1}} {Out : PathAlong l s → Type u}
     (p : Strategy l m agent s Out) : Strategy.joinSlot (Strategy.splitSlot p) = p := by
-  cases s <;> simp only [Strategy.joinSlot, Strategy.splitSlot, bind_map_left, id_eq]
-  all_goals exact bind_pure p
+  cases s <;> exact (bind_map_left pure p id).trans (bind_pure p)
 
 /-- Participant-indexed terminal payloads. -/
 @[expose, implicit_reducible] def participantOutputFamily {s : FreeM P PUnit.{u + 1}}
@@ -210,13 +207,10 @@ theorem runWith_node [Monad m] [LawfulMonad m] (order : Schedule)
           let ⟨tr, outP, outC⟩ ← runWith order (rest (l.toFunB a x))
             (cont .focal) (cont .counterpart)
           pure ⟨⟨x, tr⟩, outP, outC⟩) := by
-  cases order <;> simp only [runWith, InteractionOver.run_liftBind, contexts, interaction]
-  all_goals
-    simp only [step_bind]
-    congr 1
-    funext x p c
-    simp only [Schedule.seq, LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
-    rfl
+  simp only [runWith, InteractionOver.run_liftBind, contexts, interaction, step_bind]
+  congr 1
+  funext x p c
+  cases order <;> simp only [Schedule.seq, LawfulMonad.bind_assoc, LawfulMonad.pure_bind] <;> rfl
 
 /-- Focal-first execution at a leaf runs both terminal actions. -/
 @[simp] theorem run_done [Monad m] [LawfulMonad m]
@@ -289,26 +283,19 @@ theorem run_splitSlot [Monad m] [LawfulMonad m] (s : FreeM P PUnit.{u + 1})
   induction s using FreeM.rec with
   | pure a => rfl
   | liftBind a rest ih =>
-    simp only [PureEnd.mapOutput]
-    have hf : (fun x => PureEnd.mapOutput (m := m) (agent := agent)
-        (A := fun tr => Out ⟨x, tr⟩) (s := rest (l.toFunB a x)) (fun _ y => y)) =
-        (fun _ next => next) := by
-      funext x next
-      exact ih _ next
-    exact (congrArg (fun f => Choice.map agent (owner l a) f <$> p) hf).trans
-      ((congrArg (fun f => f <$> p) (Choice.map_id agent (owner l a))).trans (id_map p))
+    calc
+      _ = Choice.map agent (owner l a) (fun _ next => next) <$> p :=
+        congrArg (Choice.map agent (owner l a) · <$> p) (funext fun _ => funext (ih _))
+      _ = p := by rw [Choice.map_id, LawfulFunctor.id_map]
 
 /-- Mapping identity over the terminal action preserves a strategy. -/
 @[simp] theorem Strategy.mapOutput_id [Functor m] [LawfulFunctor m]
     {agent : Participant.{u}} {s : FreeM P PUnit.{u + 1}}
     {Out : PathAlong l s → Type u} (p : Strategy l m agent s Out) :
     Strategy.mapOutput (fun _ x => x) p = p := by
-  unfold Strategy.mapOutput
-  have hf : (fun tr => Functor.map (fun x : Out tr => x) (f := m)) =
-      (fun _ x => x) := by
-    funext tr x
-    exact id_map x
-  rw [hf, PureEnd.mapOutput_id]
+  have hf : (fun tr => Functor.map (fun x : Out tr => x) (f := m)) = fun _ x => x :=
+    funext fun _ => funext id_map
+  rw [Strategy.mapOutput, hf, PureEnd.mapOutput_id]
 
 /-- Mapping both terminal outputs preserves the transcript and every scheduled effect. -/
 theorem runWith_mapOutput_mapOutput [Monad m] [LawfulMonad m]
@@ -415,9 +402,7 @@ theorem Choice.Rel.mono {X : Type u} {A B : X → Type u} (role : Role)
     {p : Choice .focal role X A} {c : Choice .counterpart role X B}
     (h : Choice.Rel role rel p c) (imp : ∀ x a b, rel x a b → rel' x a b) :
     Choice.Rel role rel' p c := by
-  cases role with
-  | sender => exact imp _ _ _ h
-  | receiver => exact imp _ _ _ h
+  cases role <;> exact imp _ _ _ h
 
 /-- The slots of a focal strategy and a counterpart commute throughout the tree. Under this
 condition the two schedules give the same run (`runWith_focalFirst_eq_counterpartFirst`).
@@ -450,14 +435,8 @@ theorem step_exchange [Monad m] [LawfulMonad m]
     (hk : ∀ i j, Choice.Rel role (fun x a b => k₁ x a b = k₂ x a b) (pn i) (cn j)) :
     step role .focalFirst (pn <$> pa) (cn <$> ca) k₁ =
       step role .counterpartFirst (pn <$> pa) (cn <$> ca) k₂ := by
-  cases role <;> simp only [step, Schedule.seq, bind_map_left]
-  all_goals
-    rw [h]
-    congr 1
-    funext j
-    congr 1
-    funext i
-    exact hk i j
+  cases role <;> simp only [step, Schedule.seq, bind_map_left] <;>
+    exact (h _ _).trans (bind_congr fun j => bind_congr fun i => hk i j)
 
 /-- Recursively commuting boundary slots make the two schedules agree. -/
 theorem runWith_focalFirst_eq_counterpartFirst [Monad m] [LawfulMonad m]
@@ -473,11 +452,8 @@ theorem runWith_focalFirst_eq_counterpartFirst [Monad m] [LawfulMonad m]
   | liftBind a rest ih =>
     obtain ⟨I, J, pa, ca, pn, cn, rfl, rfl, hc, hr⟩ := h
     simp only [runWith_node, interaction]
-    apply step_exchange _ pa ca pn cn _ _ hc
-    intro i j
-    apply (hr i j).mono
-    intro x p c hnext
-    rw [ih _ p c hnext]
+    exact step_exchange _ pa ca pn cn _ _ hc fun i j =>
+      (hr i j).mono _ fun x p c hnext => by rw [ih _ p c hnext]
 
 /-- The observer's slot is pure at every node, and the counterpart's terminal action is pure
 at each leaf. This condition implies `SlotsCommute` (`PureObservers.slotsCommute`).
@@ -512,15 +488,10 @@ theorem PureObservers.slotsCommute [Monad m] [LawfulMonad m]
     exact ActionsCommute.pure_right _ _
   | liftBind a rest ih =>
     obtain ⟨I, J, pa, ca, pn, cn, hp, hc, hpure, hr⟩ := h
-    refine ⟨I, J, pa, ca, pn, cn, hp, hc, ?_, ?_⟩
-    · cases hrole : owner l a <;> simp only [hrole] at hpure
-      · obtain ⟨j, rfl⟩ := hpure
-        exact ActionsCommute.pure_right _ _
-      · obtain ⟨i, rfl⟩ := hpure
-        exact ActionsCommute.pure_left _ _
-    · intro i j
-      exact Choice.Rel.mono (owner l a) (hr i j)
-        (fun x _ _ hnext => ih (l.toFunB a x) hnext)
+    refine ⟨I, J, pa, ca, pn, cn, hp, hc, ?_, fun i j => (hr i j).mono _ fun _ _ _ => ih _⟩
+    split at hpure <;> obtain ⟨_, rfl⟩ := hpure
+    · exact ActionsCommute.pure_right _ _
+    · exact ActionsCommute.pure_left _ _
 
 /-- Schedules agree when observers react purely and the counterpart ends purely. -/
 theorem runWith_eq_of_pureObservers [Monad m] [LawfulMonad m]

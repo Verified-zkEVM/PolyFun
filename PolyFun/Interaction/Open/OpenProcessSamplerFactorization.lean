@@ -195,30 +195,22 @@ attribute [local simp] TypeTree.Node.ContextHom.comp OpenNodeContext.close
 theorem close_comp_inlTensor (Δ₁ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (OpenNodeContext.inlTensor Party Δ₁ Δ₂) =
-      OpenNodeContext.close Party Δ₁ := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ₁ := by rfl
 
 theorem close_comp_inrTensor (Δ₁ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (OpenNodeContext.inrTensor Party Δ₁ Δ₂) =
-      OpenNodeContext.close Party Δ₂ := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ₂ := by rfl
 
 theorem close_comp_wireLeft (Δ₁ Γ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (OpenNodeContext.wireLeft Party Δ₁ Γ Δ₂) =
-      OpenNodeContext.close Party (PortBoundary.tensor Δ₁ Γ) := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party (PortBoundary.tensor Δ₁ Γ) := by rfl
 
 theorem close_comp_wireRight (Δ₁ Γ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (OpenNodeContext.wireRight Party Δ₁ Γ Δ₂) =
-      OpenNodeContext.close Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) := by rfl
 
 /-- The closing context after adapting a wired pair on the left is the
 closing context of the pair's left factor. -/
@@ -227,9 +219,7 @@ theorem close_comp_map_comp_wireLeft {Δ₁ Γ Δ₂ Δ : PortBoundary}
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party Δ)
         (TypeTree.Node.ContextHom.comp (OpenNodeContext.map Party φ)
           (OpenNodeContext.wireLeft Party Δ₁ Γ Δ₂)) =
-      OpenNodeContext.close Party (PortBoundary.tensor Δ₁ Γ) := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party (PortBoundary.tensor Δ₁ Γ) := by rfl
 
 /-- The closing context after adapting a wired pair on the right, and the
 right factor before wiring, is the closing context of that factor. -/
@@ -241,9 +231,7 @@ theorem close_comp_map_comp_wireRight_comp_map {Δ₁ Γ Δ₂ Δ Δ' : PortBoun
           (TypeTree.Node.ContextHom.comp (OpenNodeContext.map Party φ)
             (OpenNodeContext.wireRight Party Δ₁ Γ Δ₂))
           (OpenNodeContext.map Party ψ)) =
-      OpenNodeContext.close Party Δ' := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ' := by rfl
 
 /-- The closing context after adapting a wired pair on the left, and the
 left factor before wiring, is the closing context of that factor. -/
@@ -255,9 +243,7 @@ theorem close_comp_map_comp_wireLeft_comp_map {Δ₁ Γ Δ₂ Δ Δ' : PortBound
           (TypeTree.Node.ContextHom.comp (OpenNodeContext.map Party φ)
             (OpenNodeContext.wireLeft Party Δ₁ Γ Δ₂))
           (OpenNodeContext.map Party ψ)) =
-      OpenNodeContext.close Party Δ' := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ' := by rfl
 
 /-- The closing context after adapting a wired pair on the right is the
 closing context of the pair's right factor. -/
@@ -266,9 +252,7 @@ theorem close_comp_map_comp_wireRight {Δ₁ Γ Δ₂ Δ : PortBoundary}
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party Δ)
         (TypeTree.Node.ContextHom.comp (OpenNodeContext.map Party φ)
           (OpenNodeContext.wireRight Party Δ₁ Γ Δ₂)) =
-      OpenNodeContext.close Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) := by rfl
 
 /-- The closing context after wiring and adapting the right factor is the
 closing context of that factor. -/
@@ -277,9 +261,7 @@ theorem close_comp_wireRight_comp_map {Δ₁ Γ Δ₂ Δ' : PortBoundary}
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (TypeTree.Node.ContextHom.comp (OpenNodeContext.wireRight Party Δ₁ Γ Δ₂)
           (OpenNodeContext.map Party ψ)) =
-      OpenNodeContext.close Party Δ' := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ' := by rfl
 
 /-- The closing context after wiring and adapting the left factor is the
 closing context of that factor. -/
@@ -288,9 +270,7 @@ theorem close_comp_wireLeft_comp_map {Δ₁ Γ Δ₂ Δ' : PortBoundary}
     TypeTree.Node.ContextHom.comp (OpenNodeContext.close.{u, w} Party (PortBoundary.tensor Δ₁ Δ₂))
         (TypeTree.Node.ContextHom.comp (OpenNodeContext.wireLeft Party Δ₁ Γ Δ₂)
           (OpenNodeContext.map Party ψ)) =
-      OpenNodeContext.close Party Δ' := by
-  funext X ons
-  simp
+      OpenNodeContext.close Party Δ' := by rfl
 
 /-! ### Tensor equivalences reindex the injections
 
@@ -307,11 +287,7 @@ theorem map_tensorComm_comp_inlTensor (Δ₁ Δ₂ : PortBoundary) :
     OpenNodeProfile.mapBoundary, OpenNodeContext.inlTensor, BoundaryAction.embedInlTensor,
     BoundaryAction.mapBoundary, OpenNodeContext.inrTensor, BoundaryAction.embedInrTensor,
     OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
-  rw [← PFunctor.Trace.mapChart_comp]
-  refine congrArg (PFunctor.Trace.mapChart · ons.boundary.emit) ?_
-  refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-  · rfl
-  · funext b; rfl
+  exact (PFunctor.Trace.mapChart_comp _ _ _).symm
 
 theorem map_tensorComm_comp_inrTensor (Δ₁ Δ₂ : PortBoundary) :
     TypeTree.Node.ContextHom.comp
@@ -323,11 +299,7 @@ theorem map_tensorComm_comp_inrTensor (Δ₁ Δ₂ : PortBoundary) :
     OpenNodeProfile.mapBoundary, OpenNodeContext.inlTensor, BoundaryAction.embedInlTensor,
     BoundaryAction.mapBoundary, OpenNodeContext.inrTensor, BoundaryAction.embedInrTensor,
     OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
-  rw [← PFunctor.Trace.mapChart_comp]
-  refine congrArg (PFunctor.Trace.mapChart · ons.boundary.emit) ?_
-  refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-  · rfl
-  · funext b; rfl
+  exact (PFunctor.Trace.mapChart_comp _ _ _).symm
 
 theorem map_tensorAssoc_comp_inlTensor_comp_inlTensor (Δ₁ Δ₂ Δ₃ : PortBoundary) :
     TypeTree.Node.ContextHom.comp
@@ -341,10 +313,7 @@ theorem map_tensorAssoc_comp_inlTensor_comp_inlTensor (Δ₁ Δ₂ Δ₃ : PortB
     OpenNodeProfile.mapBoundary, OpenNodeContext.inlTensor, BoundaryAction.embedInlTensor,
     BoundaryAction.mapBoundary, OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
   rw [← PFunctor.Trace.mapChart_comp, ← PFunctor.Trace.mapChart_comp]
-  refine congrArg (PFunctor.Trace.mapChart · ons.boundary.emit) ?_
-  refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-  · rfl
-  · funext b; rfl
+  rfl
 
 theorem map_tensorAssoc_comp_inlTensor_comp_inrTensor (Δ₁ Δ₂ Δ₃ : PortBoundary) :
     TypeTree.Node.ContextHom.comp
@@ -362,10 +331,7 @@ theorem map_tensorAssoc_comp_inlTensor_comp_inrTensor (Δ₁ Δ₂ Δ₃ : PortB
     OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
   rw [← PFunctor.Trace.mapChart_comp, ← PFunctor.Trace.mapChart_comp,
     ← PFunctor.Trace.mapChart_comp]
-  refine congrArg (PFunctor.Trace.mapChart · ons.boundary.emit) ?_
-  refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-  · rfl
-  · funext b; rfl
+  rfl
 
 theorem map_tensorAssoc_comp_inrTensor (Δ₁ Δ₂ Δ₃ : PortBoundary) :
     TypeTree.Node.ContextHom.comp
@@ -379,10 +345,7 @@ theorem map_tensorAssoc_comp_inrTensor (Δ₁ Δ₂ Δ₃ : PortBoundary) :
     OpenNodeProfile.mapBoundary, OpenNodeContext.inrTensor, BoundaryAction.embedInrTensor,
     BoundaryAction.mapBoundary, OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
   rw [← PFunctor.Trace.mapChart_comp, ← PFunctor.Trace.mapChart_comp]
-  refine congrArg (PFunctor.Trace.mapChart · ons.boundary.emit) ?_
-  refine PFunctor.Chart.ext _ _ (fun a => ?_) (fun a => ?_)
-  · rfl
-  · funext b; rfl
+  rfl
 
 /-- Commuting a wire's two factors turns the left wiring of the swapped right
 factor into the right wiring of the original. -/
@@ -398,8 +361,8 @@ theorem map_tensorComm_comp_wireLeft_comp_map_tensorComm (Δ₁ Γ Δ₂ : PortB
   simp only [TypeTree.Node.ContextHom.comp, Function.comp_apply, OpenNodeContext.map,
     OpenNodeProfile.mapBoundary, BoundaryAction.mapBoundary, OpenNodeContext.wireLeft,
     BoundaryAction.wireLeft, OpenNodeContext.wireRight, BoundaryAction.wireRight,
-    OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
-  simp only [PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
+    OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and,
+    PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
   congr 1
   funext packet
   rcases packet with ⟨(_ | _), _⟩ <;> rfl
@@ -417,8 +380,8 @@ theorem map_tensorComm_comp_wireRight_comp_map_tensorComm (Δ₁ Γ Δ₂ : Port
   simp only [TypeTree.Node.ContextHom.comp, Function.comp_apply, OpenNodeContext.map,
     OpenNodeProfile.mapBoundary, BoundaryAction.mapBoundary, OpenNodeContext.wireLeft,
     BoundaryAction.wireLeft, OpenNodeContext.wireRight, BoundaryAction.wireRight,
-    OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and]
-  simp only [PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
+    OpenNodeProfile.mk.injEq, BoundaryAction.mk.injEq, true_and,
+    PFunctor.Trace.mapChart, PFunctor.Trace.mapPartial_mapPartial]
   congr 1
   funext packet
   rcases packet with ⟨(_ | _), _⟩ <;> rfl
@@ -453,9 +416,8 @@ theorem openTheory_plug_comm_sampler_equiv [Monad m] [LawfulMonad m]
     (K : OpenProcess.{u, v, w, w'} m Party (PortBoundary.swap Δ)) :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).plug W K)
-      ((openTheory Party m schedulerSampler).plug K W) := by
-  simp only [openTheory]
-  exact interleave_comm_samplerEquiv R W K schedulerSampler schedulerSampler
+      ((openTheory Party m schedulerSampler).plug K W) :=
+  interleave_comm_samplerEquiv R W K schedulerSampler schedulerSampler
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _) (R.symm hfair)
 
 /-! ## Sampler-aware left factorizations -/
@@ -489,17 +451,15 @@ theorem openTheory_plug_par_left_sampler_equiv [Monad m] [LawfulMonad m]
             K
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom W₂)))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_right]
+  simp only [openTheory, OpenProcess.mapBoundary_interleave]
+  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
   exact interleave_factorLeft_samplerEquiv R W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     (close_comp_inlTensor Party Δ₁ Δ₂)
     ((close_comp_inrTensor Party Δ₁ Δ₂).trans
-      (close_comp_map_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₁)
-        (Γ := PortBoundary.swap Δ₂) (Δ₂ := PortBoundary.empty) _ _).symm)
+      (close_comp_map_comp_wireRight_comp_map Party _ _).symm)
     (close_comp_map_comp_wireLeft Party (Δ₁ := PortBoundary.swap Δ₁) (Γ := PortBoundary.swap Δ₂)
-      (Δ₂ := PortBoundary.empty) _).symm
+      _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close hσ
@@ -527,14 +487,12 @@ theorem openTheory_plug_wire_left_sampler_equiv [Monad m] [LawfulMonad m]
           K
           (OpenProcess.mapBoundary
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
+  simp only [openTheory, OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
   exact interleave_factorLeft_samplerEquiv R W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     (close_comp_wireLeft Party Δ₁ Γ Δ₂)
     ((close_comp_wireRight Party Δ₁ Γ Δ₂).trans
-      (close_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₁)
-        (Γ := PortBoundary.swap Δ₂) (Δ₂ := PortBoundary.swap Γ) _).symm)
+      (close_comp_wireRight_comp_map Party _).symm)
     (close_comp_wireLeft Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
       (PortBoundary.swap Γ)).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
@@ -568,19 +526,15 @@ theorem openTheory_plug_par_right_sampler_equiv [Monad m] [LawfulMonad m]
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₁).symm.toHom W₁)))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  simp only [openTheory, OpenProcess.mapBoundary_interleave]
+  simp only [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_left,
+    OpenProcess.interleave_mapHom_right]
   exact interleave_factorRight_samplerEquiv R W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     ((close_comp_inlTensor Party Δ₁ Δ₂).trans
-      (close_comp_map_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-        (Γ := PortBoundary.swap Δ₁) (Δ₂ := PortBoundary.empty) _ _).symm)
+      (close_comp_map_comp_wireRight_comp_map Party _ _).symm)
     (close_comp_inrTensor Party Δ₁ Δ₂)
-    (close_comp_map_comp_wireLeft_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-      (Γ := PortBoundary.swap Δ₁) (Δ₂ := PortBoundary.empty)
-      (Δ' := PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) _ _).symm
+    (close_comp_map_comp_wireLeft_comp_map Party _ _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close hσ
@@ -611,18 +565,14 @@ theorem openTheory_plug_wire_right_sampler_equiv [Monad m] [LawfulMonad m]
               (PortBoundary.Equiv.tensorComm
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             W₁))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_left]
+  simp only [openTheory, OpenProcess.mapBoundary_interleave]
+  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_left]
   exact interleave_factorRight_samplerEquiv R W₁ W₂ K schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler
     ((close_comp_wireLeft Party Δ₁ Γ Δ₂).trans
-      (close_comp_map_comp_wireRight Party (Δ₁ := PortBoundary.swap Δ₂)
-        (Γ := PortBoundary.swap Δ₁) (Δ₂ := Γ) _).symm)
+      (close_comp_map_comp_wireRight Party (Γ := PortBoundary.swap Δ₁) _).symm)
     (close_comp_wireRight Party Δ₁ Γ Δ₂)
-    (close_comp_map_comp_wireLeft_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-      (Γ := PortBoundary.swap Δ₁) (Δ₂ := Γ)
-      (Δ' := PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) _ _).symm
+    (close_comp_map_comp_wireLeft_comp_map Party _ _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close hσ
@@ -645,8 +595,7 @@ theorem openTheory_par_comm_sampler_equiv [Monad m] [LawfulMonad m]
       (OpenProcess.mapBoundary (PortBoundary.Equiv.tensorComm Δ₁ Δ₂).toHom
         ((openTheory Party m schedulerSampler).par W₁ W₂))
       ((openTheory Party m schedulerSampler).par W₂ W₁) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, map_tensorComm_comp_inlTensor,
+  simp only [openTheory, OpenProcess.mapBoundary_interleave, map_tensorComm_comp_inlTensor,
     map_tensorComm_comp_inrTensor]
   exact interleave_comm_samplerEquiv R W₁ W₂ schedulerSampler schedulerSampler
     ((isInternalNode_schedulerNode Party _).map _) (isInternalNode_schedulerNode Party _)
@@ -670,8 +619,7 @@ theorem openTheory_par_assoc_sampler_equiv [Monad m] [LawfulMonad m]
           ((openTheory Party m schedulerSampler).par W₁ W₂) W₃))
       ((openTheory Party m schedulerSampler).par W₁
         ((openTheory Party m schedulerSampler).par W₂ W₃)) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
+  simp only [openTheory, OpenProcess.mapBoundary_interleave]
   exact interleave_assoc_samplerEquiv R W₁ W₂ W₃ schedulerSampler schedulerSampler
     schedulerSampler schedulerSampler schedulerSampler
     (map_tensorAssoc_comp_inlTensor_comp_inlTensor Party Δ₁ Δ₂ Δ₃)
@@ -700,10 +648,9 @@ theorem openTheory_wire_comm_sampler_equiv [Monad m] [LawfulMonad m]
           (OpenProcess.mapBoundary
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂)
           (OpenProcess.mapBoundary (PortBoundary.Equiv.tensorComm Δ₁ Γ).toHom W₁))) := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right,
+  simp only [openTheory, OpenProcess.mapBoundary_interleave]
+  simp only [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_left,
+    OpenProcess.interleave_mapHom_right,
     map_tensorComm_comp_wireLeft_comp_map_tensorComm,
     map_tensorComm_comp_wireRight_comp_map_tensorComm]
   exact interleave_comm_samplerEquiv R W₁ W₂ schedulerSampler schedulerSampler
@@ -728,10 +675,8 @@ theorem openTheory_map_congr_sampler_equiv [Monad m] (R : MonadRelFamily m)
     (h : OpenProcessSamplerEquiv R W W') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).map φ W)
-      ((openTheory Party m schedulerSampler).map φ W') := by
-  simp only [openTheory]
-  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.mapBoundary_eq_mapHom]
-  exact OpenProcess.mapHom_congr_samplerEquiv R (preservesActivation_map φ) (emitsAlong_map φ) h
+      ((openTheory Party m schedulerSampler).map φ W') :=
+  OpenProcess.mapHom_congr_samplerEquiv R (preservesActivation_map φ) (emitsAlong_map φ) h
 
 variable [Monad m] [LawfulMonad m] (R : MonadRelFamily m) [R.IsBindCongr]
 
@@ -742,9 +687,8 @@ theorem openTheory_par_congr_left_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     (h : OpenProcessSamplerEquiv R W₁ W₁') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).par W₁ W₂)
-      ((openTheory Party m schedulerSampler).par W₁' W₂) := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
+      ((openTheory Party m schedulerSampler).par W₁' W₂) :=
+  OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_inlTensor Δ₁ Δ₂) (emitsAlong_inlTensor Δ₁ Δ₂) schedulerSampler h
 
 /-- With a bind-congruent relation family, parallel composition preserves
@@ -754,9 +698,8 @@ theorem openTheory_par_congr_right_sampler_equiv {Δ₁ Δ₂ : PortBoundary}
     (h : OpenProcessSamplerEquiv R W₂ W₂') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).par W₁ W₂)
-      ((openTheory Party m schedulerSampler).par W₁ W₂') := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
+      ((openTheory Party m schedulerSampler).par W₁ W₂') :=
+  OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_inrTensor Δ₁ Δ₂) (emitsAlong_inrTensor Δ₁ Δ₂) schedulerSampler h
 
 /-- With a bind-congruent relation family, wiring preserves
@@ -767,9 +710,8 @@ theorem openTheory_wire_congr_left_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary}
     (h : OpenProcessSamplerEquiv R W₁ W₁') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).wire W₁ W₂)
-      ((openTheory Party m schedulerSampler).wire W₁' W₂) := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
+      ((openTheory Party m schedulerSampler).wire W₁' W₂) :=
+  OpenProcess.interleave_congr_left_samplerEquiv R W₁ W₂
     (preservesActivation_wireLeft Δ₁ Γ Δ₂) (emitsAlong_wireLeft Δ₁ Γ Δ₂) schedulerSampler h
 
 /-- With a bind-congruent relation family, wiring preserves
@@ -780,9 +722,8 @@ theorem openTheory_wire_congr_right_sampler_equiv {Δ₁ Γ Δ₂ : PortBoundary
     (h : OpenProcessSamplerEquiv R W₂ W₂') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).wire W₁ W₂)
-      ((openTheory Party m schedulerSampler).wire W₁ W₂') := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
+      ((openTheory Party m schedulerSampler).wire W₁ W₂') :=
+  OpenProcess.interleave_congr_right_samplerEquiv R W₁ W₂
     (preservesActivation_wireRight Δ₁ Γ Δ₂) (emitsAlong_wireRight Δ₁ Γ Δ₂) schedulerSampler h
 
 /-- With a bind-congruent relation family, plugging preserves
@@ -793,9 +734,8 @@ theorem openTheory_plug_congr_left_sampler_equiv {Δ : PortBoundary}
     (h : OpenProcessSamplerEquiv R W W') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).plug W K)
-      ((openTheory Party m schedulerSampler).plug W' K) := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_left_samplerEquiv R W K
+      ((openTheory Party m schedulerSampler).plug W' K) :=
+  OpenProcess.interleave_congr_left_samplerEquiv R W K
     (preservesActivation_close Δ) (emitsAlong_close Δ) schedulerSampler h
 
 /-- With a bind-congruent relation family, plugging preserves
@@ -806,9 +746,8 @@ theorem openTheory_plug_congr_right_sampler_equiv {Δ : PortBoundary}
     (h : OpenProcessSamplerEquiv R K K') :
     OpenProcessSamplerEquiv R
       ((openTheory Party m schedulerSampler).plug W K)
-      ((openTheory Party m schedulerSampler).plug W K') := by
-  simp only [openTheory]
-  exact OpenProcess.interleave_congr_right_samplerEquiv R W K
+      ((openTheory Party m schedulerSampler).plug W K') :=
+  OpenProcess.interleave_congr_right_samplerEquiv R W K
     (preservesActivation_close _) (emitsAlong_close _) schedulerSampler h
 
 end Congruence

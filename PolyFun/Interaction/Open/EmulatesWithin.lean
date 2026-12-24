@@ -164,9 +164,7 @@ theorem map_invariance [OpenTheory.IsLawfulPlug T] {D : SubTheory T} {Δ₁ Δ�
     (h : EmulatesWithin D real ideal Obs) :
     EmulatesWithin D (T.map f real) (T.map f ideal) Obs :=
   ⟨fun K hK => by
-    simp only [OpenTheory.close,
-      OpenTheory.map_plug f real K, OpenTheory.map_plug f ideal K]
-    exact h.compare _ (D.mem_map _ hK)⟩
+    simpa only [OpenTheory.close, OpenTheory.map_plug] using h.compare _ (D.mem_map _ hK)⟩
 
 end EmulatesWithin
 

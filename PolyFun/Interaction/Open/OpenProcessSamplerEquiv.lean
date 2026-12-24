@@ -99,12 +99,8 @@ def MonadRelFamily.eq (m : Type w → Type w') [Monad m] : MonadRelFamily m wher
   refl _ := rfl
   symm h := h.symm
   trans hxy hyz := hxy.trans hyz
-  map_congr := by
-    intro _ _ f _ _ h
-    exact congrArg (fun z => f <$> z) h
-  bind_congr := by
-    intro _ _ _ _ f h
-    exact congrArg (fun z => z >>= f) h
+  map_congr f _ _ h := congrArg (f <$> ·) h
+  bind_congr f h := congrArg (· >>= f) h
 
 /-- The exact relation is computation equality. -/
 @[simp]
@@ -117,11 +113,11 @@ instantiation the equivalence still requires a one-to-one path matching,
 silence preservation, and boundary-trace preservation. -/
 def MonadRelFamily.top (m : Type w → Type w') [Monad m] : MonadRelFamily m where
   rel _ _ := True
-  refl := by intros; trivial
-  symm := by intros; trivial
-  trans := by intros; trivial
-  map_congr := by intros; trivial
-  bind_congr := by intros; trivial
+  refl _ := trivial
+  symm _ := trivial
+  trans _ _ := trivial
+  map_congr _ _ _ _ := trivial
+  bind_congr _ _ := trivial
 
 /-- The everything-relation holds between any two computations. -/
 @[simp]
@@ -149,16 +145,11 @@ theorem MonadRelFamily.bind_congr_right {m : Type w → Type w'} [Monad m]
 
 instance MonadRelFamily.eq_isBindCongr {m : Type w → Type w'} [Monad m] :
     (MonadRelFamily.eq m).IsBindCongr where
-  bind_congr_right := by
-    intro α β x f g h
-    exact (MonadRelFamily.eq_rel _ _).mpr
-      (congrArg (x >>= ·) (funext fun a => (MonadRelFamily.eq_rel _ _).mp (h a)))
+  bind_congr_right x _ _ h := congrArg (x >>= ·) (funext h)
 
 instance MonadRelFamily.top_isBindCongr {m : Type w → Type w'} [Monad m] :
     (MonadRelFamily.top m).IsBindCongr where
-  bind_congr_right := by
-    intro α β x f g _
-    exact MonadRelFamily.top_rel _ _
+  bind_congr_right _ _ _ _ := trivial
 
 /-! ## Sampler bisimulation -/
 
@@ -207,13 +198,7 @@ protected theorem refl (p : OpenProcess.{u, v, w, w'} m Party Δ) :
     OpenProcessSamplerEquiv R p p := by
   refine ⟨Eq, ⟨?_⟩, fun s => ⟨s, rfl⟩, fun s => ⟨s, rfl⟩⟩
   rintro s _ rfl
-  refine ⟨Equiv.refl _, fun _ => Iff.rfl, fun _ => rfl, fun _ => rfl, ?_⟩
-  have heq : (fun tr => (Equiv.refl (TypeTree.Path (p.step s).tree)) tr) <$>
-      TypeTree.samplePath (p.step s).tree (p.stepSampler s) =
-      TypeTree.samplePath (p.step s).tree (p.stepSampler s) := by
-    simp
-  rw [heq]
-  exact R.refl _
+  exact ⟨Equiv.refl _, fun _ => Iff.rfl, fun _ => rfl, fun _ => rfl, by simpa using R.refl _⟩
 
 /-- Sampler equivalence is symmetric. -/
 protected theorem symm
@@ -221,29 +206,13 @@ protected theorem symm
     {p₂ : OpenProcess.{u, v₂, w, w'} m Party Δ}
     (h : OpenProcessSamplerEquiv R p₁ p₂) : OpenProcessSamplerEquiv R p₂ p₁ := by
   obtain ⟨rel, hbisim, htot₁, htot₂⟩ := h
-  refine ⟨fun s₂ s₁ => rel s₁ s₂, ⟨?_⟩,
-    fun s₂ => htot₂ s₂, fun s₁ => htot₁ s₁⟩
-  intro s₂ s₁ hrel
+  refine ⟨fun s₂ s₁ => rel s₁ s₂, ⟨fun s₂ s₁ hrel => ?_⟩, htot₂, htot₁⟩
   obtain ⟨e, hsil, htr, hnext, hsam⟩ := hbisim.step_equiv s₁ s₂ hrel
-  refine ⟨e.symm, ?_, ?_, ?_, ?_⟩
-  · intro tr
-    have h' := hsil (e.symm tr)
-    rw [Equiv.apply_symm_apply] at h'
-    exact h'.symm
-  · intro tr
-    have h' := htr (e.symm tr)
-    rw [Equiv.apply_symm_apply] at h'
-    exact h'.symm
-  · intro tr
-    have := hnext (e.symm tr)
-    rwa [Equiv.apply_symm_apply] at this
-  · have h' := R.map_congr (fun tr => e.symm tr) (R.symm hsam)
-    have heq : (fun tr => e.symm tr) <$> ((fun tr => e tr) <$>
-        TypeTree.samplePath (p₁.step s₁).tree (p₁.stepSampler s₁)) =
-        TypeTree.samplePath (p₁.step s₁).tree (p₁.stepSampler s₁) := by
-      simp [Functor.map_map]
-    rw [heq] at h'
-    exact h'
+  refine ⟨e.symm, fun tr => ?_, fun tr => ?_, fun tr => ?_, ?_⟩
+  · simpa using (hsil (e.symm tr)).symm
+  · simpa using (htr (e.symm tr)).symm
+  · simpa using hnext (e.symm tr)
+  · simpa using R.map_congr e.symm (R.symm hsam)
 
 /-- Sampler equivalence composes transitively. -/
 protected theorem trans
@@ -259,21 +228,9 @@ protected theorem trans
   · rintro s₁ s₃ ⟨s₂, hr₁₂, hr₂₃⟩
     obtain ⟨e₁, hsil₁, htr₁, hnext₁, hsam₁⟩ := hb₁₂.step_equiv s₁ s₂ hr₁₂
     obtain ⟨e₂, hsil₂, htr₂, hnext₂, hsam₂⟩ := hb₂₃.step_equiv s₂ s₃ hr₂₃
-    refine ⟨e₁.trans e₂, ?_, ?_, ?_, ?_⟩
-    · intro tr
-      exact (hsil₁ tr).trans (hsil₂ (e₁ tr))
-    · intro tr
-      exact (htr₁ tr).trans (htr₂ (e₁ tr))
-    · intro tr
-      exact ⟨(p₂.step s₂).next (e₁ tr), hnext₁ tr, hnext₂ (e₁ tr)⟩
-    · have h' := R.map_congr (fun tr => e₂ tr) hsam₁
-      have heq : (fun tr => e₂ tr) <$> ((fun tr => e₁ tr) <$>
-          TypeTree.samplePath (p₁.step s₁).tree (p₁.stepSampler s₁)) =
-          (fun tr => (e₁.trans e₂) tr) <$>
-            TypeTree.samplePath (p₁.step s₁).tree (p₁.stepSampler s₁) := by
-        simp [Functor.map_map]
-      rw [heq] at h'
-      exact R.trans h' hsam₂
+    refine ⟨e₁.trans e₂, fun tr => (hsil₁ tr).trans (hsil₂ (e₁ tr)),
+      fun tr => (htr₁ tr).trans (htr₂ (e₁ tr)), fun tr => ⟨_, hnext₁ tr, hnext₂ (e₁ tr)⟩, ?_⟩
+    simpa using R.trans (R.map_congr e₂ hsam₁) hsam₂
   · intro s₁
     obtain ⟨s₂, hr₁₂⟩ := h₁₂tot₁ s₁
     obtain ⟨s₃, hr₂₃⟩ := h₂₃tot₁ s₂
@@ -294,33 +251,16 @@ theorem toActivationEquiv
     {p₂ : OpenProcess.{u, v₂, w, w'} m Party Δ}
     (h : OpenProcessSamplerEquiv R p₁ p₂) :
     OpenProcessActivationEquiv p₁ p₂ := by
+  classical
   obtain ⟨rel, hbisim, htot₁, htot₂⟩ := h
   refine ⟨rel, Control.IsStrongBisimulation.toDelay ⟨?_, ?_⟩, htot₁, htot₂⟩
-  · rintro s₁ s₂ hrel label t₁ ⟨tr, hlabel, hnext⟩
-    obtain ⟨e, hsil, _, hnextrel, _⟩ := hbisim.step_equiv s₁ s₂ hrel
-    refine ⟨(p₂.step s₂).next (e tr), ⟨e tr, ?_, rfl⟩, hnext ▸ hnextrel tr⟩
-    by_cases hs : IsSilentStep p₁ s₁ tr
-    · rw [OpenProcess.activationLTS_label_of_silent p₂ s₂ (e tr)
-        ((hsil tr).mp hs), ← hlabel,
-        OpenProcess.activationLTS_label_of_silent p₁ s₁ tr hs]
-    · rw [OpenProcess.activationLTS_label_of_not_silent p₂ s₂ (e tr)
-        (fun hc => hs ((hsil tr).mpr hc)), ← hlabel,
-        OpenProcess.activationLTS_label_of_not_silent p₁ s₁ tr hs]
-  · rintro s₂ s₁ hrel label t₂ ⟨tr, hlabel, hnext⟩
-    obtain ⟨e, hsil, _, hnextrel, _⟩ := hbisim.step_equiv s₁ s₂ hrel
-    refine ⟨(p₁.step s₁).next (e.symm tr), ⟨e.symm tr, ?_, rfl⟩, ?_⟩
-    · by_cases hs : IsSilentStep p₂ s₂ tr
-      · have hs₁ : IsSilentStep p₁ s₁ (e.symm tr) :=
-          (hsil (e.symm tr)).mpr ((Equiv.apply_symm_apply e tr).symm ▸ hs)
-        rw [OpenProcess.activationLTS_label_of_silent p₁ s₁ _ hs₁, ← hlabel,
-          OpenProcess.activationLTS_label_of_silent p₂ s₂ tr hs]
-      · have hs₁ : ¬ IsSilentStep p₁ s₁ (e.symm tr) := fun hc =>
-          hs ((Equiv.apply_symm_apply e tr) ▸ (hsil (e.symm tr)).mp hc)
-        rw [OpenProcess.activationLTS_label_of_not_silent p₁ s₁ _ hs₁,
-          ← hlabel,
-          OpenProcess.activationLTS_label_of_not_silent p₂ s₂ tr hs]
-    · have h' := (Equiv.apply_symm_apply e tr) ▸ hnextrel (e.symm tr)
-      exact hnext ▸ h'
+  · rintro s₁ s₂ hrel _ _ ⟨tr, rfl, rfl⟩
+    obtain ⟨e, hsil, _, hnext, _⟩ := hbisim.step_equiv s₁ s₂ hrel
+    exact ⟨_, ⟨e tr, if_congr (hsil tr).symm rfl rfl, rfl⟩, hnext tr⟩
+  · rintro s₂ s₁ hrel _ _ ⟨tr, rfl, rfl⟩
+    obtain ⟨e, hsil, _, hnext, _⟩ := hbisim.step_equiv s₁ s₂ hrel
+    obtain ⟨tr, rfl⟩ := e.surjective tr
+    exact ⟨_, ⟨tr, if_congr (hsil tr) rfl rfl, rfl⟩, hnext tr⟩
 
 end OpenProcessSamplerEquiv
 

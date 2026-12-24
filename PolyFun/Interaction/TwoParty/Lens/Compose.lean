@@ -178,15 +178,10 @@ theorem run_compFlat_appendFlatM [Monad m] [LawfulMonad m]
       LawfulMonad.pure_bind, PathAlong.append_pure]
     congr 1
     funext mid
-    simp only [run_splitSlot_joinSlot]
-    simp only [bind_map_left]
-    have comm := h mid ((tr : PathAlong l ((FreeM.pure (P := P) PUnit.unit).append s₂)) ×
-      OutP tr × OutC tr) (fun next oc => do
-      let ⟨tail, op, outC⟩ ← run (s₂ (projectPathAlong l (.pure PUnit.unit) ⟨⟩)) next (g ⟨⟩ oc)
-      pure ⟨PathAlong.append l (.pure PUnit.unit) s₂ ⟨⟩ tail, op, outC⟩)
-    simp only [FreeM.pure_eq_pure, bind_assoc, run_splitSlot, PathAlong.append_pure,
-      Sigma.eta, Prod.eta, bind_pure] at comm
-    convert comm using 1 <;> first | rfl | simp only [Sigma.eta, Prod.eta, bind_pure]
+    simp only [run_splitSlot_joinSlot, bind_map_left, Sigma.eta, Prod.eta, bind_pure]
+    have comm := h mid _ fun next oc => run _ next (g ⟨⟩ oc)
+    simp only [bind_assoc, run_splitSlot] at comm
+    exact comm
   | liftBind a rest ih =>
     obtain ⟨checked, rfl⟩ := h
     simp only [Focal.compFlat, Counterpart.appendFlatM, PureEnd.graft,
@@ -213,9 +208,7 @@ theorem SeamCommutes.toStrategy [Monad m] [LawfulMonad m]
         (fun tail => OutP (PathAlong.append l s₁ s₂ tr tail)))) :
     SeamCommutes c.toStrategy f := by
   induction s₁ using FreeM.rec with
-  | pure a =>
-    intro mid
-    exact ActionsCommute.pure_right _ _
+  | pure a => exact fun _ => ActionsCommute.pure_right _ _
   | liftBind a rest ih =>
     refine ⟨Choice.map .counterpart (owner l a) (fun x next =>
       ⟨next.toStrategy, ih (l.toFunB a x)
@@ -307,8 +300,7 @@ theorem run_compFlat_appendFlat [Monad m] [LawfulMonad m]
     cases a
     simp only [Focal.compFlat, Counterpart.appendFlat, PureEnd.graft,
       PureEnd.toStrategy, PureEnd.mapOutput, run_joinSlot, FreeM.pure_eq_pure, run_done,
-      bind_assoc, pure_bind, PathAlong.append_pure]
-    simp only [Sigma.eta, Prod.eta, bind_pure]
+      bind_assoc, pure_bind, PathAlong.append_pure, Sigma.eta, Prod.eta, bind_pure]
     rfl
   | liftBind a rest ih =>
     simp only [Focal.compFlat, Counterpart.appendFlat, PureEnd.graft,
@@ -333,20 +325,15 @@ theorem Focal.compFlat_splitPrefix [Monad m] [LawfulMonad m]
     Focal.compFlat (Focal.splitPrefix (s₁ := s₁) p) (fun _ next => pure next) = p := by
   induction s₁ using FreeM.rec with
   | pure a =>
-    simp only [Focal.compFlat, PureEnd.graft, Focal.splitPrefix, bind_pure]
-    exact Strategy.joinSlot_splitSlot p
+    simp only [Focal.compFlat, PureEnd.graft, Focal.splitPrefix, bind_pure,
+      Strategy.joinSlot_splitSlot]
   | liftBind a rest ih =>
     simp only [Focal.compFlat, PureEnd.graft, Focal.splitPrefix, Functor.map_map]
     simp only [← Function.comp_def, Choice.map_comp]
-    have hf : (fun x next => Focal.compFlat (m := m)
-        (Focal.splitPrefix (s₁ := rest (l.toFunB a x))
-          (s₂ := fun tr => s₂ ⟨l.toFunB a x, tr⟩)
-          (Out := fun tr => Out ⟨x, tr⟩) next)
-        (fun _ next => pure next)) = (fun _ next => next) := by
-      funext x next
-      exact ih _ next
-    exact (congrArg (fun f => Choice.map .focal (owner l a) f <$> p) hf).trans
-      ((congrArg (fun f => f <$> p) (Choice.map_id .focal (owner l a))).trans (id_map p))
+    calc
+      _ = Choice.map .focal (owner l a) (fun _ next => next) <$> p :=
+        congrArg (Choice.map .focal (owner l a) · <$> p) (funext fun _ => funext (ih _))
+      _ = p := by rw [Choice.map_id, id_map]
 
 /-- Decompose an arbitrary focal strategy using its actual suffix strategy and private memory. -/
 theorem run_appendFlat_splitPrefix [Monad m] [LawfulMonad m]

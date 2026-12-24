@@ -75,11 +75,8 @@ private theorem view_behavior_query (id : Node) (state : State network S)
     (next : Response action → (network.component id).State)
     (h : (network.component id).view (state.localState id) = .inr ⟨action, next⟩) :
     (network.behavior.component id).view (state.behavior.localState id) =
-      .inr ⟨action, fun answer => (network.component id).toDynSystem.behavior (next answer)⟩ := by
-  change (DynComputation.ofResumption _).view _ = _
-  simp only [DynComputation.view_ofResumption, State.behavior]
-  rw [DynComputation.dest_behavior_view, h]
-  rfl
+      .inr ⟨action, fun answer => (network.component id).toDynSystem.behavior (next answer)⟩ :=
+  (DynComputation.dest_behavior_view _ (state.localState id)).trans (congrArg (Sum.map _ _) h)
 
 variable [DecidableEq Node]
 
@@ -88,10 +85,9 @@ private theorem behavior_update (state : State network S) (id : Node)
     (fun id' => (network.component id').toDynSystem.behavior
       (Function.update state.localState id next id')) =
       Function.update (fun id' => (network.component id').toDynSystem.behavior
-        (state.localState id')) id ((network.component id).toDynSystem.behavior next) := by
-  funext id'
-  exact Function.apply_update (fun id => (network.component id).toDynSystem.behavior)
-    state.localState id next id'
+        (state.localState id')) id ((network.component id).toDynSystem.behavior next) :=
+  funext <| Function.apply_update (fun id => (network.component id).toDynSystem.behavior)
+    state.localState id next
 
 /-- Delivering a packet does not depend on the private representation of its receiver. -/
 theorem dispatch_behavior (packet : Destination network) (state : State network S) :
@@ -105,7 +101,8 @@ theorem deliver_behavior (state : State network S) :
   cases h : state.pending with
   | nil => simp [deliver, State.behavior, h]
   | cons packet rest =>
-      cases packet <;> simp [deliver, State.behavior, Network.behavior, h, dispatch]
+      simp only [deliver, State.behavior, h]
+      exact dispatch_behavior packet { state with pending := rest, elapsed := state.elapsed + 1 }
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -116,29 +113,16 @@ theorem activate_behavior
     (discipline : Discipline) (id : Node) (state : State network S) :
     activate (network := network.behavior) impl discipline id state.behavior =
       State.behavior <$> activate impl discipline id state := by
-  cases h : (network.component id).view (state.localState id) with
-  | inl value => simp [activate, Network.behavior, State.behavior, h]
-  | inr action =>
-      rcases action with ⟨action, next⟩
-      have hb := view_behavior_query id state action next h
-      cases action with
-      | effect operation =>
-          simp only [activate, hb, h]
-          simp [Network.behavior, State.behavior, behavior_update]
-      | receive =>
-          simp only [activate, hb, h]
-          cases hin : state.inbox id <;>
-            simp [Network.behavior, State.behavior, hin, behavior_update]
-      | send packet =>
-          simp only [activate, hb, h]
-          cases discipline <;> cases hr : network.route id packet <;>
-            simp [Network.behavior, State.behavior, hr, dispatch, behavior_update]
-      | tick =>
-          simp only [activate, hb, h]
-          simp [State.behavior, behavior_update]
-      | yield =>
-          simp only [activate, hb, h]
-          simp [Network.behavior, State.behavior, behavior_update]
+  rcases h : (network.component id).view (state.localState id) with value | ⟨action, next⟩
+  · simp [activate, Network.behavior, State.behavior, h]
+  · have hb := view_behavior_query id state action next h
+    cases action <;> simp only [activate, hb, h]
+    case receive =>
+      cases hin : state.inbox id <;> simp [Network.behavior, State.behavior, hin, behavior_update]
+    case send packet =>
+      cases discipline <;> cases hr : network.route id packet <;>
+        simp [Network.behavior, State.behavior, hr, dispatch, behavior_update]
+    all_goals simp [Network.behavior, State.behavior, behavior_update]
 
 /-- One FIFO operation is adequate at exact behavior. -/
 theorem fifoStep_behavior
@@ -160,7 +144,7 @@ theorem runFIFO_behavior
   | nil => simp [runFIFO]
   | cons activation rest ih =>
       simp only [runFIFO, fifoStep_behavior, bind_map_left, map_bind]
-      exact bind_congr fun next => ih next
+      exact bind_congr ih
 
 /-- Every finite token prefix has the same exact behavior and execution data. -/
 theorem runToken_behavior
@@ -172,6 +156,6 @@ theorem runToken_behavior
   | zero => simp [runToken]
   | succ fuel ih =>
       simp only [runToken, activate_behavior, bind_map_left, map_bind]
-      exact bind_congr fun next => ih next
+      exact bind_congr ih
 
 end Interaction.Execution.ReactiveNetwork

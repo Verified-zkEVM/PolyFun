@@ -145,13 +145,10 @@ theorem map_id {S : Type u → Type v} :
     (spec : TypeTree) → (roles : RoleDecoration spec) → (rr : Role.Refine S spec roles) →
     map (fun X (s : S X) => s) spec roles rr = rr
   | .done, _, _ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [map]; congr 1; funext x
-      exact map_id (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, rr => by
-      funext x
-      simp only [map]
-      exact map_id (rest x) (rRest x) (rr x)
+  | .node _ rest, ⟨.sender, rRest⟩, ⟨_, rr⟩ =>
+      congrArg (Prod.mk _) (funext fun x => map_id (rest x) (rRest x) (rr x))
+  | .node _ rest, ⟨.receiver, rRest⟩, rr =>
+      funext fun x => map_id (rest x) (rRest x) (rr x)
 
 theorem map_comp {S : Type u → Type v} {T : Type u → Type w} {U : Type u → Type w₂}
     (g : ∀ X, T X → U X) (f : ∀ X, S X → T X) :
@@ -159,13 +156,10 @@ theorem map_comp {S : Type u → Type v} {T : Type u → Type w} {U : Type u →
     map g spec roles (map f spec roles rr) =
       map (fun X => g X ∘ f X) spec roles rr
   | .done, _, _ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [map]; congr 1; funext x
-      exact map_comp g f (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, rr => by
-      funext x
-      simp only [map]
-      exact map_comp g f (rest x) (rRest x) (rr x)
+  | .node _ rest, ⟨.sender, rRest⟩, ⟨_, rr⟩ =>
+      congrArg (Prod.mk _) (funext fun x => map_comp g f (rest x) (rRest x) (rr x))
+  | .node _ rest, ⟨.receiver, rRest⟩, rr =>
+      funext fun x => map_comp g f (rest x) (rRest x) (rr x)
 
 /-- Mapping sender fibers commutes with appending refinements. -/
 theorem map_append {S T : Type u → Type v} (f : ∀ X, S X → T X)
@@ -182,16 +176,8 @@ theorem map_append {S T : Type u → Type v} (f : ∀ X, S X → T X)
   | node X rest ih =>
     rcases rd₁ with ⟨role, rRest⟩
     cases role with
-    | sender =>
-      rcases sd₁ with ⟨_s, rr⟩
-      simp only [append, map]
-      refine Prod.ext rfl ?_
-      funext x
-      exact ih x (rr x) (fun p => sd₂ ⟨x, p⟩)
-    | receiver =>
-      simp only [append, map]
-      funext x
-      exact ih x (sd₁ x) (fun p => sd₂ ⟨x, p⟩)
+    | sender => exact congrArg (Prod.mk _) (funext fun x => ih x (sd₁.2 x) fun p => sd₂ ⟨x, p⟩)
+    | receiver => exact funext fun x => ih x (sd₁ x) fun p => sd₂ ⟨x, p⟩
 
 /-- Mapping sender fibers commutes with replicating a refinement. -/
 theorem map_replicate {S T : Type u → Type v} (f : ∀ X, S X → T X)
@@ -206,11 +192,7 @@ theorem map_replicate {S T : Type u → Type v} (f : ∀ X, S X → T X)
   | zero => rfl
   | succ n ih =>
     simp only [replicate, PFunctor.FreeM.replicate_succ,
-      PFunctor.FreeM.Displayed.Decoration.replicate_succ]
-    rw [map_append f sd (fun _ => replicate sd n)]
-    refine congrArg (append (map f spec roles sd)) ?_
-    funext _
-    exact ih
+      PFunctor.FreeM.Displayed.Decoration.replicate_succ, map_append, ih]
 
 /-- Mapping sender fibers commutes with chaining refinements along a state chain. -/
 theorem map_stateChain {S T : Type u → Type v} (f : ∀ X, S X → T X)
@@ -228,12 +210,7 @@ theorem map_stateChain {S T : Type u → Type v} (f : ∀ X, S X → T X)
   | 0, _, _ => rfl
   | n + 1, i, s => by
       simp only [PFunctor.FreeM.stateChain_succ, stateChain,
-        PFunctor.FreeM.Displayed.Decoration.stateChain_succ]
-      rw [map_append f (sdeco i s)
-            (fun tr => stateChain sdeco n (i + 1) (advance i s tr))]
-      refine congrArg (append (map f (spec i s) (roles i s) (sdeco i s))) ?_
-      funext tr
-      exact map_stateChain f sdeco n (i + 1) (advance i s tr)
+        PFunctor.FreeM.Displayed.Decoration.stateChain_succ, map_append, map_stateChain f sdeco n]
 
 /-- Present a role refinement as a displayed decoration, attaching the sender
 data at each node to the underlying role decoration. Inverse to
@@ -268,17 +245,9 @@ theorem toDecorationOver_ofDecorationOver {S : Type u → Type v} :
       (dr : Decoration.Over (fun _ => Role) (fun X r => Role.SenderData S X r) spec roles),
       toDecorationOver spec roles (ofDecorationOver spec roles dr) = dr
   | .done, _, ⟨⟩ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [toDecorationOver, ofDecorationOver]
-      congr 1
-      funext x
-      exact toDecorationOver_ofDecorationOver (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, ⟨u, rr⟩ => by
-      cases u
-      simp only [toDecorationOver, ofDecorationOver]
-      congr 1
-      funext x
-      exact toDecorationOver_ofDecorationOver (rest x) (rRest x) (rr x)
+  | .node _ rest, ⟨.sender, rRest⟩, ⟨_, rr⟩ | .node _ rest, ⟨.receiver, rRest⟩, ⟨_, rr⟩ =>
+      congrArg (Prod.mk _)
+        (funext fun x => toDecorationOver_ofDecorationOver (rest x) (rRest x) (rr x))
 
 @[simp]
 theorem ofDecorationOver_toDecorationOver {S : Type u → Type v} :
@@ -286,15 +255,11 @@ theorem ofDecorationOver_toDecorationOver {S : Type u → Type v} :
       (rr : Role.Refine S spec roles),
       ofDecorationOver spec roles (toDecorationOver spec roles rr) = rr
   | .done, _, ⟨⟩ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [toDecorationOver, ofDecorationOver]
-      congr 1
-      funext x
-      exact ofDecorationOver_toDecorationOver (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, rr => by
-      funext x
-      simp only [toDecorationOver, ofDecorationOver]
-      exact ofDecorationOver_toDecorationOver (rest x) (rRest x) (rr x)
+  | .node _ rest, ⟨.sender, rRest⟩, ⟨_, rr⟩ =>
+      congrArg (Prod.mk _)
+        (funext fun x => ofDecorationOver_toDecorationOver (rest x) (rRest x) (rr x))
+  | .node _ rest, ⟨.receiver, rRest⟩, rr =>
+      funext fun x => ofDecorationOver_toDecorationOver (rest x) (rRest x) (rr x)
 
 /-- Canonical equivalence with `Decoration.Over` at fiber `SenderData`. -/
 def equivDecorationOver {S : Type u → Type v}
@@ -312,37 +277,17 @@ theorem toDecorationOver_map {S T : Type u → Type v} (f : ∀ X, S X → T X) 
       Decoration.Over.map (fun X r => Role.SenderData.map f X r) spec roles
         (toDecorationOver spec roles rr)
   | .done, _, _ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [toDecorationOver, map, Decoration.Over.map]
-      congr 1; funext x
-      exact toDecorationOver_map f (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, rr => by
-      simp only [toDecorationOver, map, Decoration.Over.map]
-      congr 1; funext x
-      exact toDecorationOver_map f (rest x) (rRest x) (rr x)
+  | .node _ rest, ⟨.sender, rRest⟩, ⟨_, rr⟩ | .node _ rest, ⟨.receiver, rRest⟩, rr =>
+      congrArg (Prod.mk _) (funext fun x => toDecorationOver_map f (rest x) (rRest x) (rr x))
 
 theorem ofDecorationOver_map {S T : Type u → Type v} (f : ∀ X, S X → T X) :
     (spec : TypeTree) → (roles : RoleDecoration spec) →
     (dr : Decoration.Over (fun _ => Role) (fun X r => Role.SenderData S X r) spec roles) →
     ofDecorationOver spec roles
         (Decoration.Over.map (fun X r => Role.SenderData.map f X r) spec roles dr) =
-      map f spec roles (ofDecorationOver spec roles dr)
-  | .done, _, _ => rfl
-  | .node _ rest, ⟨.sender, rRest⟩, ⟨s, rr⟩ => by
-      simp only [ofDecorationOver, Decoration.Over.map,
-        PFunctor.FreeM.Displayed.Decoration.Over.fiberLocalMap,
-        PFunctor.FreeM.Displayed.Over.FiberLocalMap.toHom,
-        PFunctor.FreeM.Displayed.Over.FiberLocalMap.toHomFun, map]
-      congr 1; funext x
-      exact ofDecorationOver_map f (rest x) (rRest x) (rr x)
-  | .node _ rest, ⟨.receiver, rRest⟩, ⟨u, rr⟩ => by
-      cases u
-      funext x
-      simp only [ofDecorationOver, Decoration.Over.map,
-        PFunctor.FreeM.Displayed.Decoration.Over.fiberLocalMap,
-        PFunctor.FreeM.Displayed.Over.FiberLocalMap.toHom,
-        PFunctor.FreeM.Displayed.Over.FiberLocalMap.toHomFun, map]
-      exact ofDecorationOver_map f (rest x) (rRest x) (rr x)
+      map f spec roles (ofDecorationOver spec roles dr) := fun spec roles dr => by
+  rw [← ofDecorationOver_toDecorationOver spec roles (map f spec roles _), toDecorationOver_map,
+    toDecorationOver_ofDecorationOver]
 
 end Role.Refine
 end TwoParty

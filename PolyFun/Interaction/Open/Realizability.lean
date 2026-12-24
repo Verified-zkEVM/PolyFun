@@ -117,25 +117,14 @@ abbrev IsStructurallyRealizableBy
 realizability across `OpenProcess.mapBoundary`. -/
 theorem IsStructurallyRealizableBy.mapBoundary
     {m : Type w → Type w'} {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
-    {C : PFunctor.StepClass.{max u v (w + 1), r}} [C.HasProd]
-    [C.HasOption]
+    {C : PFunctor.StepClass.{max u v (w + 1), r}} [C.HasProd] [C.HasOption]
     {source : StructuralBoundary.{u, v, w, r} C Party Δ₁}
     {target : StructuralBoundary.{u, v, w, r} C Party Δ₂}
-    {process : OpenProcess.{u, v, w, w'} m Party Δ₁}
-    {φ : PortBoundary.Hom Δ₁ Δ₂}
-    (hlens : (structuralMapLens.{u, v, w} Party φ).IsDynAdmissible
-      C source target)
+    {process : OpenProcess.{u, v, w, w'} m Party Δ₁} {φ : PortBoundary.Hom Δ₁ Δ₂}
+    (hlens : (structuralMapLens.{u, v, w} Party φ).IsDynAdmissible C source target)
     (h : process.IsStructurallyRealizableBy C source) :
-    (process.mapBoundary φ).IsStructurallyRealizableBy C target := by
-  have hsys : PFunctor.DynSystem.ulift (process.mapBoundary φ).toProcess =
-      (PFunctor.DynSystem.ulift process.toProcess).wrap
-        (structuralMapLens.{u, v, w} Party φ) :=
-    (congrArg PFunctor.DynSystem.ulift (toProcess_mapBoundary φ process)).trans
-      (PFunctor.DynSystem.ulift_wrap process.toProcess
-        (StepOver.mapContextLens (OpenNodeContext.map.{u, w} Party φ)))
-  unfold IsStructurallyRealizableBy
-  rw [hsys]
-  exact h.wrap hlens
+    (process.mapBoundary φ).IsStructurallyRealizableBy C target :=
+  PFunctor.DynSystem.IsRealizableBy.wrap hlens h
 
 /-! ## Direct closure contract -/
 
@@ -212,6 +201,22 @@ variable {m : Type w → Type w'} {Party : Type u}
   [inst : IsRealizabilityClosed.{u, v, w, r} Party C bd]
   (schedulerSampler : m (ULift.{w, 0} Bool))
 
+omit inst in
+private theorem interleave_mem {Δ₁ Δ₂ Δ : PortBoundary}
+    {left : OpenProcess.{u, v, w, w'} m Party Δ₁}
+    {right : OpenProcess.{u, v, w, w'} m Party Δ₂}
+    (h₁ : left.IsStructurallyRealizableBy C (bd Δ₁))
+    (h₂ : right.IsStructurallyRealizableBy C (bd Δ₂))
+    {f₁ : TypeTree.Node.ContextHom (OpenNodeContext.{u, w} Party Δ₁) (OpenNodeContext Party Δ)}
+    {f₂ : TypeTree.Node.ContextHom (OpenNodeContext.{u, w} Party Δ₂) (OpenNodeContext Party Δ)}
+    {scheduler : OpenNodeContext.{u, w} Party Δ (ULift.{w, 0} Bool)}
+    (h : (structuralInterleaveLens.{u, v, w} Party f₁ f₂ scheduler).IsChoiceAdmissible
+      C (bd Δ₁) (bd Δ₂) (bd Δ)) :
+    (left.interleave right f₁ f₂ scheduler schedulerSampler).IsStructurallyRealizableBy
+      C (bd Δ) := by
+  rw [IsStructurallyRealizableBy, toProcess_interleave, ProcessOver.interleave_eq_wrap_choiceProd]
+  exact h₁.ulift_wrapChoiceProd h₂ h
+
 /-- Parallel composition preserves direct structural realizability. -/
 theorem par_mem {Δ₁ Δ₂ : PortBoundary}
     {left : OpenProcess.{u, v, w, w'} m Party Δ₁}
@@ -219,21 +224,8 @@ theorem par_mem {Δ₁ Δ₂ : PortBoundary}
     (h₁ : left.IsStructurallyRealizableBy C (bd Δ₁))
     (h₂ : right.IsStructurallyRealizableBy C (bd Δ₂)) :
     ((openTheory Party m schedulerSampler).par left right).IsStructurallyRealizableBy
-      C (bd (PortBoundary.tensor Δ₁ Δ₂)) := by
-  have hsys : PFunctor.DynSystem.ulift
-      ((openTheory Party m schedulerSampler).par left right).toProcess =
-      PFunctor.DynSystem.ulift
-        ((left.toProcess.choiceProd right.toProcess).wrap
-          (ProcessOver.interleaveLens
-            (OpenNodeContext.inlTensor Party Δ₁ Δ₂)
-            (OpenNodeContext.inrTensor Party Δ₁ Δ₂)
-            (schedulerNode Party (PortBoundary.tensor Δ₁ Δ₂)))) :=
-    congrArg PFunctor.DynSystem.ulift
-      ((toProcess_interleave left right _ _ _ schedulerSampler).trans
-        (ProcessOver.interleave_eq_wrap_choiceProd _ _ _ _ _))
-  unfold IsStructurallyRealizableBy
-  rw [hsys]
-  exact h₁.ulift_wrapChoiceProd h₂ (inst.parAdmissible Δ₁ Δ₂)
+      C (bd (PortBoundary.tensor Δ₁ Δ₂)) :=
+  interleave_mem schedulerSampler h₁ h₂ (inst.parAdmissible Δ₁ Δ₂)
 
 /-- Wiring a shared boundary preserves direct structural realizability. -/
 theorem wire_mem {Δ₁ Γ Δ₂ : PortBoundary}
@@ -244,21 +236,8 @@ theorem wire_mem {Δ₁ Γ Δ₂ : PortBoundary}
     (h₂ : right.IsStructurallyRealizableBy C
       (bd (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂))) :
     ((openTheory Party m schedulerSampler).wire left right).IsStructurallyRealizableBy
-      C (bd (PortBoundary.tensor Δ₁ Δ₂)) := by
-  have hsys : PFunctor.DynSystem.ulift
-      ((openTheory Party m schedulerSampler).wire left right).toProcess =
-      PFunctor.DynSystem.ulift
-        ((left.toProcess.choiceProd right.toProcess).wrap
-          (ProcessOver.interleaveLens
-            (OpenNodeContext.wireLeft Party Δ₁ Γ Δ₂)
-            (OpenNodeContext.wireRight Party Δ₁ Γ Δ₂)
-            (schedulerNode Party (PortBoundary.tensor Δ₁ Δ₂)))) :=
-    congrArg PFunctor.DynSystem.ulift
-      ((toProcess_interleave left right _ _ _ schedulerSampler).trans
-        (ProcessOver.interleave_eq_wrap_choiceProd _ _ _ _ _))
-  unfold IsStructurallyRealizableBy
-  rw [hsys]
-  exact h₁.ulift_wrapChoiceProd h₂ (inst.wireAdmissible Δ₁ Γ Δ₂)
+      C (bd (PortBoundary.tensor Δ₁ Δ₂)) :=
+  interleave_mem schedulerSampler h₁ h₂ (inst.wireAdmissible Δ₁ Γ Δ₂)
 
 /-- Closing an allowed process against an allowed context preserves direct
 structural realizability. -/
@@ -268,21 +247,8 @@ theorem plug_mem {Δ : PortBoundary}
     (h₁ : process.IsStructurallyRealizableBy C (bd Δ))
     (h₂ : context.IsStructurallyRealizableBy C (bd (PortBoundary.swap Δ))) :
     ((openTheory Party m schedulerSampler).plug process context).IsStructurallyRealizableBy
-      C (bd PortBoundary.empty) := by
-  have hsys : PFunctor.DynSystem.ulift
-      ((openTheory Party m schedulerSampler).plug process context).toProcess =
-      PFunctor.DynSystem.ulift
-        ((process.toProcess.choiceProd context.toProcess).wrap
-          (ProcessOver.interleaveLens
-            (OpenNodeContext.close Party Δ)
-            (OpenNodeContext.close Party (PortBoundary.swap Δ))
-            (schedulerNode Party PortBoundary.empty))) :=
-    congrArg PFunctor.DynSystem.ulift
-      ((toProcess_interleave process context _ _ _ schedulerSampler).trans
-        (ProcessOver.interleave_eq_wrap_choiceProd _ _ _ _ _))
-  unfold IsStructurallyRealizableBy
-  rw [hsys]
-  exact h₁.ulift_wrapChoiceProd h₂ (inst.plugAdmissible Δ)
+      C (bd PortBoundary.empty) :=
+  interleave_mem schedulerSampler h₁ h₂ (inst.plugAdmissible Δ)
 
 end IsRealizabilityClosed
 
@@ -365,11 +331,7 @@ theorem generatedRealizableSubTheory_le_realizableSubTheory
     [OpenProcess.IsRealizabilityClosed.{u, v, w, r} Party C bd] :
     generatedRealizableSubTheory Party C bd schedulerSampler ≤
       realizableSubTheory Party C bd schedulerSampler :=
-  by
-    unfold generatedRealizableSubTheory
-    apply SubTheory.plugGenerated_le
-    intro _ _ h
-    exact h
+  SubTheory.plugGenerated_le (realizableSubTheory Party C bd schedulerSampler) fun _ _ h => h
 
 /-- Under the direct closure contract the generated and direct sub-theories
 allow exactly the same systems. -/

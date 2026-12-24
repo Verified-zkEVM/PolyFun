@@ -190,50 +190,15 @@ private theorem _root_.Interaction.StrategyOver.TwoParty.Focal.compFlat_eq_pure_
         (fun tr₂ => Output (PFunctor.FreeM.Path.append s₁ s₂ tr₁ tr₂))) :
     StrategyOver.TwoParty.Focal.compFlat strat₁ (fun tr₁ mid => pure (f tr₁ mid)) =
       pure (StrategyOver.TwoParty.Focal.compFlatPure strat₁ f) := by
-  let rec go
-      (s₁ : TypeTree) (r₁ : RoleDecoration s₁)
-      {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}
-      {r₂ : (tr₁ : PFunctor.FreeM.Path s₁) → RoleDecoration (s₂ tr₁)}
-      {Mid : PFunctor.FreeM.Path s₁ → Type u}
-      {Output : PFunctor.FreeM.Path (s₁.append s₂) → Type u}
-      (strat₁ : StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal s₁ r₁ Mid)
-      (f : (tr₁ : PFunctor.FreeM.Path s₁) → Mid tr₁ →
-        StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal (s₂ tr₁) (r₂ tr₁)
-          (fun tr₂ => Output (PFunctor.FreeM.Path.append s₁ s₂ tr₁ tr₂))) :
-      StrategyOver.TwoParty.Focal.compFlat strat₁ (fun tr₁ mid => pure (f tr₁ mid)) =
-        pure (StrategyOver.TwoParty.Focal.compFlatPure strat₁ f) := by
-    match s₁, r₁ with
-    | .done, r₁ =>
-        cases r₁
-        rfl
-    | .node X rest, ⟨.sender, rRest⟩ =>
-        rw [StrategyOver.TwoParty.Focal.compFlat.eq_2]
-        congr 1
-        apply bind_congr
-        intro xc
-        cases xc with
-        | mk x next =>
-            simp only [bind_pure_comp]
-            have hgo := go (rest x) (rRest x)
-              (s₂ := fun tr₁ => s₂ ⟨x, tr₁⟩)
-              (r₂ := fun tr₁ => r₂ ⟨x, tr₁⟩)
-              (Output := fun tr => Output ⟨x, tr⟩)
-              next
-              (fun tr₁ mid => f ⟨x, tr₁⟩ mid)
-            exact (congrArg (fun z => Sigma.mk x <$> z) hgo).trans (map_pure _ _)
-    | .node _ rest, ⟨.receiver, rRest⟩ =>
-        rw [StrategyOver.TwoParty.Focal.compFlat.eq_3]
-        congr 1
-        funext x
-        refine congrArg (fun k => strat₁ x >>= k) ?_
-        funext next
-        exact go (rest x) (rRest x)
-          (s₂ := fun tr₁ => s₂ ⟨x, tr₁⟩)
-          (r₂ := fun tr₁ => r₂ ⟨x, tr₁⟩)
-          (Output := fun tr => Output ⟨x, tr⟩)
-          next
-          (fun tr₁ mid => f ⟨x, tr₁⟩ mid)
-  exact go s₁ r₁ strat₁ f
+  match s₁, r₁ with
+  | .done, _ => rfl
+  | .node _ _, ⟨.sender, _⟩ =>
+      refine congrArg pure (bind_congr fun ⟨x, next⟩ => ?_)
+      exact (congrArg (· >>= _) (compFlat_eq_pure_compFlatPure
+        (Output := fun tr => Output ⟨x, tr⟩) next _)).trans (pure_bind _ _)
+  | .node _ _, ⟨.receiver, _⟩ =>
+      exact congrArg pure <| funext fun x => bind_congr fun next =>
+        compFlat_eq_pure_compFlatPure (Output := fun tr => Output ⟨x, tr⟩) next _
 
 /-- Extract the first-phase role-aware strategy from a strategy on a composed
 interaction. At each first-phase path `tr₁`, the remainder is the
@@ -275,80 +240,19 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Focal.compFlat_splitPrefix
     StrategyOver.TwoParty.Focal.compFlat
       (StrategyOver.TwoParty.Focal.splitPrefix (s₂ := s₂) (r₁ := r₁) (r₂ := r₂) strat)
       (fun _ strat₂ => pure strat₂) = pure strat := by
-  let rec go
-      (s₁ : TypeTree) (r₁ : RoleDecoration s₁)
-      {s₂ : PFunctor.FreeM.Path s₁ → TypeTree}
-      {r₂ : (tr₁ : PFunctor.FreeM.Path s₁) → RoleDecoration (s₂ tr₁)}
-      {Output : PFunctor.FreeM.Path (s₁.append s₂) → Type u}
-      (strat : StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-        (s₁.append s₂) (r₁.append r₂) Output) :
-      StrategyOver.TwoParty.Focal.compFlat
-        (StrategyOver.TwoParty.Focal.splitPrefix (s₂ := s₂) (r₁ := r₁) (r₂ := r₂) strat)
-        (fun _ strat₂ => pure strat₂) = pure strat := by
-    match s₁, r₁ with
-    | .done, r₁ =>
-        cases r₁
-        rfl
-    | .node X rest, ⟨.sender, rRest⟩ =>
-        rw [StrategyOver.TwoParty.Focal.compFlat.eq_2,
-          StrategyOver.TwoParty.Focal.splitPrefix.eq_2]
-        refine congrArg pure ?_
-        have hmain :
-          (do
-            let a ← strat
-            let rest_1 ←
-              StrategyOver.TwoParty.Focal.compFlat
-                (StrategyOver.TwoParty.Focal.splitPrefix
-                  (s₂ := fun p => s₂ ⟨a.1, p⟩)
-                  (r₁ := rRest a.1)
-                  (r₂ := fun p => r₂ ⟨a.1, p⟩) a.2)
-                (fun _ strat₂ => pure strat₂)
-            pure ⟨a.1, rest_1⟩) = strat >>= pure := by
-                refine congrArg (fun k => strat >>= k) ?_
-                funext xc
-                rcases xc with ⟨x, tail⟩
-                let Suffix : X → Type u := fun y =>
-                  StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) TwoParty.Participant.focal
-                    ((fun b => PFunctor.FreeM.append (rest b) (fun path => s₂ ⟨b, path⟩)) y)
-                    ((fun y =>
-                      PFunctor.FreeM.Displayed.Decoration.append
-                        (P := TypeTree.basePFunctor) (α := PUnit.{u+1}) (β := PUnit.{u+1})
-                        (rRest y) (fun p => r₂ ⟨y, p⟩)) y)
-                    (fun tr => Output ⟨y, tr⟩)
-                have hgo :
-                    (StrategyOver.TwoParty.Focal.compFlat
-                      (StrategyOver.TwoParty.Focal.splitPrefix tail)
-                      (fun _ strat₂ => pure strat₂)) = pure tail :=
-                  go (rest x) (rRest x)
-                    (s₂ := fun p => s₂ ⟨x, p⟩)
-                    (r₂ := fun p => r₂ ⟨x, p⟩) tail
-                exact (congrArg (fun a => (do let rest ← a; pure (Sigma.mk (β := Suffix) x rest)))
-                  hgo).trans (pure_bind tail _)
-        refine (bind_map_left _ strat _).trans ?_
-        exact hmain.trans (bind_pure strat)
-    | .node _ rest, ⟨.receiver, rRest⟩ =>
-        refine congrArg pure ?_
-        funext x
-        simp only [StrategyOver.TwoParty.Focal.splitPrefix.eq_3]
-        have hcont :
-            strat x >>= (fun next =>
-              StrategyOver.TwoParty.Focal.compFlat
-                (StrategyOver.TwoParty.Focal.splitPrefix
-                  (s₂ := fun p => s₂ ⟨x, p⟩)
-                  (r₁ := rRest x)
-                  (r₂ := fun p => r₂ ⟨x, p⟩) next)
-                (fun _ strat₂ => pure strat₂)) =
-              strat x >>= fun next => pure next := by
-          refine congrArg (fun k => strat x >>= k) ?_
-          funext next
-          exact go (rest x) (rRest x)
-            (s₂ := fun p => s₂ ⟨x, p⟩)
-            (r₂ := fun p => r₂ ⟨x, p⟩) next
-        refine (bind_map_left
-          (StrategyOver.TwoParty.Focal.splitPrefix (s₂ := fun p => s₂ ⟨x, p⟩)
-            (r₁ := rRest x) (r₂ := fun p => r₂ ⟨x, p⟩)) (strat x) _).trans ?_
-        exact hcont.trans (bind_pure (strat x))
-  exact go s₁ r₁ strat
+  match s₁, r₁ with
+  | .done, _ => rfl
+  | .node _ _, ⟨.sender, _⟩ =>
+      refine congrArg pure ((bind_map_left _ strat _).trans (.trans ?_ (bind_pure strat)))
+      refine bind_congr fun ⟨x, tail⟩ => ?_
+      have ih := compFlat_splitPrefix (s₂ := fun p => s₂ ⟨x, p⟩)
+        (Output := fun tr => Output ⟨x, tr⟩) tail
+      exact (congrArg (· >>= _) ih).trans (pure_bind _ _)
+  | .node _ _, ⟨.receiver, _⟩ =>
+      refine congrArg pure (funext fun x => ?_)
+      refine (bind_map_left _ (strat x) _).trans (.trans ?_ (bind_pure (strat x)))
+      exact bind_congr fun tail => compFlat_splitPrefix (s₂ := fun p => s₂ ⟨x, p⟩)
+        (Output := fun tr => Output ⟨x, tr⟩) tail
 
 /-- Compose counterparts along `PFunctor.FreeM.append` with a two-argument output family
 lifted through `PFunctor.FreeM.Path.LiftAppend`. The continuation maps the first phase's
@@ -421,22 +325,14 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.append_eq_appendFla
       StrategyOver.TwoParty.Counterpart.appendFlat c₁ (fun tr₁ o =>
         StrategyOver.TwoParty.Counterpart.mapOutput
           (fun tr₂ x => PFunctor.FreeM.Path.packAppend s₁ s₂ F tr₁ tr₂ x) (c₂ tr₁ o))
-  | .done, _, _, _, _, _, c₁, c₂ => by
-      simp only [StrategyOver.TwoParty.Counterpart.append,
-        StrategyOver.TwoParty.Counterpart.appendFlat, PFunctor.FreeM.Path.packAppend]
-      exact (StrategyOver.TwoParty.Counterpart.mapOutput_id _).symm
-  | .node _ rest, _, ⟨.sender, rRest⟩, _, _, _, c₁, c₂ => by
-      funext x
-      refine congrArg (fun k => c₁ x >>= k) ?_
-      funext cRest
-      exact congrArg pure
-        (append_eq_appendFlat_mapOutput cRest (fun p o => c₂ ⟨x, p⟩ o))
-  | .node _ rest, _, ⟨.receiver, rRest⟩, _, _, _, c₁, c₂ => by
-      simp only [StrategyOver.TwoParty.Counterpart.append,
-        StrategyOver.TwoParty.Counterpart.appendFlat]
-      congr 1; funext ⟨x, cRest⟩; congr 1
-      simp only [PFunctor.FreeM.Path.packAppend]; congr 1
-      exact append_eq_appendFlat_mapOutput cRest (fun p o => c₂ ⟨x, p⟩ o)
+  | .done, _, _, _, _, _, c₁, c₂ =>
+      (StrategyOver.TwoParty.Counterpart.mapOutput_id (c₂ ⟨⟩ c₁)).symm
+  | .node _ _, _, ⟨.sender, _⟩, _, _, _, c₁, c₂ =>
+      funext fun x => bind_congr (x := c₁ x) fun cRest =>
+        congrArg pure (append_eq_appendFlat_mapOutput cRest fun p o => c₂ ⟨x, p⟩ o)
+  | .node _ _, _, ⟨.receiver, _⟩, _, _, _, c₁, c₂ =>
+      bind_congr (x := c₁) fun ⟨x, cRest⟩ => congrArg (pure <| Sigma.mk x ·)
+        (append_eq_appendFlat_mapOutput cRest fun p o => c₂ ⟨x, p⟩ o)
 
 /-- `StrategyOver.TwoParty.Focal.comp` equals `compFlat` composed with
 `mapOutput packAppend` on the suffix strategy produced by the continuation. -/
@@ -457,41 +353,15 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Focal.comp_eq_compFlat_mapOutpu
         let strat₂ ← f tr₁ mid
         pure (StrategyOver.TwoParty.Focal.mapOutput
           (fun tr₂ x => PFunctor.FreeM.Path.packAppend s₁ s₂ F tr₁ tr₂ x) strat₂))
-  | .done, s₂, r₁, r₂, Mid, F, strat₁, f => by
-      simp only [StrategyOver.TwoParty.Focal.comp, StrategyOver.TwoParty.Focal.compFlat,
-        PFunctor.FreeM.Path.packAppend]
-      symm
-      calc
-        (do
-          let strat₂ ← f ⟨⟩ strat₁
-          pure (StrategyOver.TwoParty.Focal.mapOutput (fun tr₂ x => x) strat₂)) =
-            (fun strat₂ =>
-              StrategyOver.TwoParty.Focal.mapOutput (fun tr₂ x => x) strat₂) <$>
-              f ⟨⟩ strat₁ := bind_pure_comp _ _
-        _ = (fun strat₂ => strat₂) <$> f ⟨⟩ strat₁ := by simp_all
-        _ = f ⟨⟩ strat₁ := LawfulFunctor.id_map _
-  | .node X rest, s₂, ⟨.sender, rRest⟩, r₂, Mid, F, strat₁, f => by
-      simp only [StrategyOver.TwoParty.Focal.comp, StrategyOver.TwoParty.Focal.compFlat]
-      refine congrArg pure ?_
-      apply bind_congr
-      intro xc
-      cases xc with
-      | mk x next =>
-          let Tail : X → Type u := fun x =>
-            StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-              (PFunctor.FreeM.append (rest x) (fun path => s₂ ⟨x, path⟩))
-              (PFunctor.FreeM.Displayed.Decoration.append (rRest x)
-                (fun path => r₂ ⟨x, path⟩))
-              (fun tr => PFunctor.FreeM.Path.LiftAppend (TypeTree.node X rest) s₂ F ⟨x, tr⟩)
-          exact congrArg (fun z => z >>= fun tail => pure (⟨x, tail⟩ : (x : X) × Tail x))
-            (comp_eq_compFlat_mapOutput next (fun p o => f ⟨x, p⟩ o))
-  | .node X rest, s₂, ⟨.receiver, rRest⟩, r₂, Mid, F, strat₁, f => by
-      simp only [StrategyOver.TwoParty.Focal.comp, StrategyOver.TwoParty.Focal.compFlat]
-      refine congrArg pure ?_
-      funext x
-      apply bind_congr
-      intro next
-      exact comp_eq_compFlat_mapOutput next (fun p o => f ⟨x, p⟩ o)
+  | .done, _, _, _, _, _, strat₁, f =>
+      (bind_pure (f ⟨⟩ strat₁)).symm.trans <| bind_congr fun strat₂ =>
+        congrArg pure (StrategyOver.TwoParty.Focal.mapOutput_id strat₂).symm
+  | .node _ _, _, ⟨.sender, _⟩, _, _, _, _, f =>
+      congrArg pure <| bind_congr fun ⟨x, next⟩ =>
+        congrArg (· >>= _) (comp_eq_compFlat_mapOutput next fun p o => f ⟨x, p⟩ o)
+  | .node _ _, _, ⟨.receiver, _⟩, _, _, _, _, f =>
+      congrArg pure <| funext fun x => bind_congr fun next =>
+        comp_eq_compFlat_mapOutput next fun p o => f ⟨x, p⟩ o
 
 /-- Executing a flat composed strategy/counterpart factors into first executing
 the prefix interaction and then executing the suffix continuation. This version takes a pure
@@ -551,11 +421,7 @@ theorem run_compFlat_appendFlat_pure
             run (s₂ r₁.1) (r₂ r₁.1) (f r₁.1 r₁.2.1) (cpt₂ r₁.1 r₁.2.2)
           g ⟨PFunctor.FreeM.Path.append s₁ s₂ r₁.1 r₂.1, r₂.2.1, r₂.2.2⟩) := by
     match s₁, r₁ with
-    | .done, r₁ =>
-        cases r₁
-        rw [@run_done m (inferInstanceAs (Monad m)) _ _ strat₁ cpt₁]
-        simp [monad_norm, StrategyOver.TwoParty.Focal.compFlatPure,
-          StrategyOver.TwoParty.Counterpart.appendFlat.eq_1, TypeTree.done]
+    | .done, _ => exact Eq.symm (pure_bind (m := m) _ _)
     | .node X rest, ⟨.sender, rRest⟩ =>
         simp only [StrategyOver.TwoParty.Focal.compFlatPure,
           StrategyOver.TwoParty.Counterpart.appendFlat,
@@ -563,51 +429,11 @@ theorem run_compFlat_appendFlat_pure
           run, InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
           InteractionOver.TwoParty.paired, participantProfile, collectParticipantOutputs,
           participantOutputFamily, monad_norm]
-        let mapStrat :
-            ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-              (rest x) (rRest x) (fun tr => MidP ⟨x, tr⟩)) →
-            ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-              (PFunctor.FreeM.append (rest x) (fun path => s₂ ⟨x, path⟩))
-              (PFunctor.FreeM.Displayed.Decoration.append (rRest x)
-                (fun path => r₂ ⟨x, path⟩))
-              (fun tr => OutputP ⟨x, tr⟩)) :=
-          fun a => ⟨a.1, StrategyOver.TwoParty.Focal.compFlatPure a.2
-            (fun tr₁ mid => f ⟨a.1, tr₁⟩ mid)⟩
-        apply bind_congr
-        intro xc
-        cases xc with
-        | mk x next =>
-            let mapCpt :
-                StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-                  (rest x) (rRest x) (fun tr => MidC ⟨x, tr⟩) →
-                StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-                  (PFunctor.FreeM.append (rest x) (fun path => s₂ ⟨x, path⟩))
-                  (PFunctor.FreeM.Displayed.Decoration.append (rRest x)
-                    (fun path => r₂ ⟨x, path⟩))
-                  (fun tr => OutputC ⟨x, tr⟩) :=
-              fun a => StrategyOver.TwoParty.Counterpart.appendFlat a
-                (fun p o => cpt₂ ⟨x, p⟩ o)
-            apply bind_congr
-            intro cNext
-            let addPrefix :
-                ((tr : PFunctor.FreeM.Path (PFunctor.FreeM.append (rest x)
-                  (fun path => s₂ ⟨x, path⟩))) ×
-                  (fun tr => OutputP ⟨x, tr⟩) tr ×
-                  (fun tr => OutputC ⟨x, tr⟩) tr) →
-                ((tr : PFunctor.FreeM.Path
-                  (PFunctor.FreeM.append (TypeTree.node X rest) s₂)) ×
-                  OutputP tr × OutputC tr) :=
-              fun a => ⟨⟨x, a.1⟩, a.2.1, a.2.2⟩
-            exact go (rest x) (rRest x)
-              (s₂ := fun path => s₂ ⟨x, path⟩)
-              (r₂ := fun path => r₂ ⟨x, path⟩)
-              (OutputP := fun tr => OutputP ⟨x, tr⟩)
-              (OutputC := fun tr => OutputC ⟨x, tr⟩)
-              next
-              (fun tr₁ mid => f ⟨x, tr₁⟩ mid)
-              cNext
-              (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
-              (fun a => g (addPrefix a))
+        refine bind_congr fun ⟨x, next⟩ => bind_congr fun cNext => ?_
+        exact go (rest x) (rRest x)
+          (OutputP := fun tr => OutputP ⟨x, tr⟩) (OutputC := fun tr => OutputC ⟨x, tr⟩)
+          next (fun tr₁ mid => f ⟨x, tr₁⟩ mid) cNext (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
+          (fun a => g ⟨⟨x, a.1⟩, a.2.1, a.2.2⟩)
     | .node X rest, ⟨.receiver, rRest⟩ =>
         simp only [StrategyOver.TwoParty.Focal.compFlatPure,
           StrategyOver.TwoParty.Counterpart.appendFlat,
@@ -615,53 +441,13 @@ theorem run_compFlat_appendFlat_pure
           run, InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
           InteractionOver.TwoParty.paired, participantProfile, collectParticipantOutputs,
           participantOutputFamily, monad_norm]
-        let mapCpt :
-            ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-              (rest x) (rRest x) (fun tr => MidC ⟨x, tr⟩)) →
-            ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-              (PFunctor.FreeM.append (rest x) (fun path => s₂ ⟨x, path⟩))
-              (PFunctor.FreeM.Displayed.Decoration.append (rRest x)
-                (fun path => r₂ ⟨x, path⟩))
-              (fun tr => OutputC ⟨x, tr⟩)) :=
-          fun a => ⟨a.1, StrategyOver.TwoParty.Counterpart.appendFlat a.2
-            (fun p o => cpt₂ ⟨a.1, p⟩ o)⟩
-        apply bind_congr
-        intro xc
-        cases xc with
-        | mk x cNext =>
-            let mapStrat :
-                StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-                  (rest x) (rRest x) (fun tr => MidP ⟨x, tr⟩) →
-                StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-                  (PFunctor.FreeM.append (rest x) (fun path => s₂ ⟨x, path⟩))
-                  (PFunctor.FreeM.Displayed.Decoration.append (rRest x)
-                    (fun path => r₂ ⟨x, path⟩))
-                  (fun tr => OutputP ⟨x, tr⟩) :=
-              fun a => StrategyOver.TwoParty.Focal.compFlatPure a
-                (fun tr₁ mid => f ⟨x, tr₁⟩ mid)
-            apply bind_congr
-            intro next
-            let addPrefix :
-                ((tr : PFunctor.FreeM.Path (PFunctor.FreeM.append (rest x)
-                  (fun path => s₂ ⟨x, path⟩))) ×
-                  (fun tr => OutputP ⟨x, tr⟩) tr ×
-                  (fun tr => OutputC ⟨x, tr⟩) tr) →
-                ((tr : PFunctor.FreeM.Path
-                  (PFunctor.FreeM.append (TypeTree.node X rest) s₂)) ×
-                  OutputP tr × OutputC tr) :=
-              fun a => ⟨⟨x, a.1⟩, a.2.1, a.2.2⟩
-            exact go (rest x) (rRest x)
-              (s₂ := fun path => s₂ ⟨x, path⟩)
-              (r₂ := fun path => r₂ ⟨x, path⟩)
-              (OutputP := fun tr => OutputP ⟨x, tr⟩)
-              (OutputC := fun tr => OutputC ⟨x, tr⟩)
-              next
-              (fun tr₁ mid => f ⟨x, tr₁⟩ mid)
-              cNext
-              (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
-              (fun a => g (addPrefix a))
+        refine bind_congr fun ⟨x, cNext⟩ => bind_congr fun next => ?_
+        exact go (rest x) (rRest x)
+          (OutputP := fun tr => OutputP ⟨x, tr⟩) (OutputC := fun tr => OutputC ⟨x, tr⟩)
+          next (fun tr₁ mid => f ⟨x, tr₁⟩ mid) cNext (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
+          (fun a => g ⟨⟨x, a.1⟩, a.2.1, a.2.2⟩)
   rw [StrategyOver.TwoParty.Focal.compFlat_eq_pure_compFlatPure strat₁ f]
-  simpa [monad_norm] using go s₁ r₁ strat₁ f cpt₁ cpt₂ pure
+  simpa using go s₁ r₁ strat₁ f cpt₁ cpt₂ pure
 
 /-- Executing a flat composed strategy/counterpart factors into first executing
 the prefix interaction and then executing the suffix continuation. This version takes an
@@ -722,11 +508,7 @@ theorem run_compFlat_appendFlat
             run (s₂ r₁.1) (r₂ r₁.1) strat₂ (cpt₂ r₁.1 r₁.2.2)
           g ⟨PFunctor.FreeM.Path.append s₁ s₂ r₁.1 r₂.1, r₂.2.1, r₂.2.2⟩) := by
     match s₁, r₁ with
-    | .done, r₁ =>
-        cases r₁
-        rw [@run_done m (inferInstanceAs (Monad m)) _ _ strat₁ cpt₁]
-        simp [monad_norm, StrategyOver.TwoParty.Focal.compFlat.eq_1,
-          StrategyOver.TwoParty.Counterpart.appendFlat.eq_1, TypeTree.done]
+    | .done, _ => exact Eq.symm (pure_bind (m := m) _ _)
     | .node X rest, ⟨.sender, rRest⟩ =>
         simp only [StrategyOver.TwoParty.Focal.compFlat,
           StrategyOver.TwoParty.Counterpart.appendFlat,
@@ -734,11 +516,8 @@ theorem run_compFlat_appendFlat
           run, InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
           InteractionOver.TwoParty.paired, participantProfile, collectParticipantOutputs,
           participantOutputFamily, monad_norm]
-        apply bind_congr
-        rintro ⟨x, next⟩
-        refine (LawfulCommMonad.bind_comm _ _ _).trans ?_
-        apply bind_congr
-        intro cNext
+        refine bind_congr fun ⟨x, next⟩ =>
+          (LawfulCommMonad.bind_comm _ _ _).trans <| bind_congr fun cNext => ?_
         exact go (rest x) (rRest x)
           (OutputP := fun tr => OutputP ⟨x, tr⟩) (OutputC := fun tr => OutputC ⟨x, tr⟩)
           next (fun tr₁ mid => f ⟨x, tr₁⟩ mid) cNext (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
@@ -750,15 +529,12 @@ theorem run_compFlat_appendFlat
           run, InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
           InteractionOver.TwoParty.paired, participantProfile, collectParticipantOutputs,
           participantOutputFamily, monad_norm]
-        apply bind_congr
-        rintro ⟨x, cNext⟩
-        apply bind_congr
-        intro next
+        refine bind_congr fun ⟨x, cNext⟩ => bind_congr fun next => ?_
         exact go (rest x) (rRest x)
           (OutputP := fun tr => OutputP ⟨x, tr⟩) (OutputC := fun tr => OutputC ⟨x, tr⟩)
           next (fun tr₁ mid => f ⟨x, tr₁⟩ mid) cNext (fun tr₁ out => cpt₂ ⟨x, tr₁⟩ out)
           (fun a => g ⟨⟨x, a.1⟩, a.2.1, a.2.2⟩)
-  simpa [monad_norm] using go s₁ r₁ strat₁ f cpt₁ cpt₂ pure
+  simpa using go s₁ r₁ strat₁ f cpt₁ cpt₂ pure
 
 /-- Executing a factored composed strategy/counterpart (using `comp` and
 `StrategyOver.TwoParty.Counterpart.append`) factors into first executing the
@@ -792,21 +568,9 @@ theorem run_comp_append
         pure ⟨PFunctor.FreeM.Path.append s₁ s₂ tr₁ tr₂,
           PFunctor.FreeM.Path.packAppend s₁ s₂ FP tr₁ tr₂ outP,
           PFunctor.FreeM.Path.packAppend s₁ s₂ FC tr₁ tr₂ outC⟩) := by
-    rw [StrategyOver.TwoParty.Focal.comp_eq_compFlat_mapOutput]
-    rw [StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput]
-    simpa [monad_norm, run_mapOutput_mapOutput] using
-      (run_compFlat_appendFlat
-        (s₁ := s₁) (s₂ := s₂) (r₁ := r₁) (r₂ := r₂)
-        (strat₁ := strat₁)
-        (f := fun tr₁ mid => do
-          let strat₂ ← f tr₁ mid
-          pure (StrategyOver.TwoParty.Focal.mapOutput
-            (fun tr₂ x => PFunctor.FreeM.Path.packAppend s₁ s₂ FP tr₁ tr₂ x) strat₂))
-        (cpt₁ := cpt₁)
-        (cpt₂ := fun tr₁ out =>
-          StrategyOver.TwoParty.Counterpart.mapOutput
-            (fun tr₂ x => PFunctor.FreeM.Path.packAppend s₁ s₂ FC tr₁ tr₂ x)
-            (cpt₂ tr₁ out)))
+  rw [StrategyOver.TwoParty.Focal.comp_eq_compFlat_mapOutput,
+    StrategyOver.TwoParty.Counterpart.append_eq_appendFlat_mapOutput, run_compFlat_appendFlat]
+  simp [run_mapOutput_mapOutput]
 
 /-- Role swapping commutes with replication. -/
 theorem RoleDecoration.swap_replicate {spec : TypeTree}

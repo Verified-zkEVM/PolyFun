@@ -73,45 +73,36 @@ scheduler calls of `plug (compose W₁ W₂) K`. -/
 theorem sourceDraw_eq_nestedDrawLeft (scheduler : BinaryScheduler m)
     (first second context : ℕ+) :
     sourceDraw scheduler first second context =
-      nestedDrawLeft (scheduler (first + second) context) (scheduler first second) := by
-  unfold sourceDraw nestedDrawLeft
-  refine congrArg (_ >>= ·) (funext fun outer => ?_)
-  obtain ⟨b⟩ := outer
-  cases b
-  · rfl
-  · refine congrArg (_ >>= ·) (funext fun inner => ?_)
-    obtain ⟨b'⟩ := inner
-    cases b' <;> rfl
+      nestedDrawLeft (scheduler (first + second) context) (scheduler first second) :=
+  bind_congr fun
+    | ⟨true⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
+    | ⟨false⟩ => rfl
 
 /-- The left-factored mass-aware draw is the left-factored nesting's draw at
 the two scheduler calls of `plug W₁ (wire K W₂)`. -/
 theorem leftDraw_eq_nestedDrawFactorLeft (scheduler : BinaryScheduler m)
     (first second context : ℕ+) :
     leftDraw scheduler first second context =
-      nestedDrawFactorLeft (scheduler first (context + second)) (scheduler context second) := by
-  unfold leftDraw nestedDrawFactorLeft
-  refine congrArg (_ >>= ·) (funext fun outer => ?_)
-  obtain ⟨b⟩ := outer
-  cases b
-  · refine congrArg (_ >>= ·) (funext fun inner => ?_)
-    obtain ⟨b'⟩ := inner
-    cases b' <;> rfl
-  · rfl
+      nestedDrawFactorLeft (scheduler first (context + second)) (scheduler context second) :=
+  bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
 
 /-- The right-factored mass-aware draw is the right-factored nesting's draw at
 the two scheduler calls of `plug W₂ (wire K W₁)`. -/
 theorem rightDraw_eq_nestedDrawFactorRight (scheduler : BinaryScheduler m)
     (first second context : ℕ+) :
     rightDraw scheduler first second context =
-      nestedDrawFactorRight (scheduler second (context + first)) (scheduler context first) := by
-  unfold rightDraw nestedDrawFactorRight
-  refine congrArg (_ >>= ·) (funext fun outer => ?_)
-  obtain ⟨b⟩ := outer
-  cases b
-  · refine congrArg (_ >>= ·) (funext fun inner => ?_)
-    obtain ⟨b'⟩ := inner
-    cases b' <;> rfl
-  · rfl
+      nestedDrawFactorRight (scheduler second (context + first)) (scheduler context first) :=
+  bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
 
 /-- Binding the source-shaped mass-aware draw against a continuation exposes
 the two scheduler calls used by the nested process sampler. -/
@@ -125,15 +116,12 @@ theorem sourceDraw_bind [LawfulMonad m]
             if inner.down then h ⟨.first⟩ else h ⟨.second⟩
         else
           h ⟨.context⟩ := by
-  simp only [sourceDraw, bind_assoc]
-  refine bind_congr fun outer => ?_
-  obtain ⟨choice⟩ := outer
-  cases choice
-  · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
-  · simp only [↓reduceIte, bind_assoc]
-    refine bind_congr fun inner => ?_
-    obtain ⟨choice⟩ := inner
-    cases choice <;> simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
+  rw [sourceDraw_eq_nestedDrawLeft, nestedDrawLeft_bind]
+  exact bind_congr fun
+    | ⟨true⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
+    | ⟨false⟩ => rfl
 
 /-- Binding the left-factored mass-aware draw exposes the scheduler calls used
 by the left-reassociated process sampler. -/
@@ -147,15 +135,12 @@ theorem leftDraw_bind [LawfulMonad m]
         else
           scheduler context second >>= fun inner =>
             if inner.down then h ⟨.context⟩ else h ⟨.second⟩ := by
-  simp only [leftDraw, bind_assoc]
-  refine bind_congr fun outer => ?_
-  obtain ⟨choice⟩ := outer
-  cases choice
-  · simp only [Bool.false_eq_true, ↓reduceIte, bind_assoc]
-    refine bind_congr fun inner => ?_
-    obtain ⟨choice⟩ := inner
-    cases choice <;> simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
-  · simp only [↓reduceIte, pure_bind]
+  rw [leftDraw_eq_nestedDrawFactorLeft, nestedDrawFactorLeft_bind]
+  exact bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
 
 /-- Binding the right-factored mass-aware draw exposes the scheduler calls
 used by the right-reassociated process sampler. -/
@@ -169,15 +154,12 @@ theorem rightDraw_bind [LawfulMonad m]
         else
           scheduler context first >>= fun inner =>
             if inner.down then h ⟨.context⟩ else h ⟨.first⟩ := by
-  simp only [rightDraw, bind_assoc]
-  refine bind_congr fun outer => ?_
-  obtain ⟨choice⟩ := outer
-  cases choice
-  · simp only [Bool.false_eq_true, ↓reduceIte, bind_assoc]
-    refine bind_congr fun inner => ?_
-    obtain ⟨choice⟩ := inner
-    cases choice <;> simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
-  · simp only [↓reduceIte, pure_bind]
+  rw [rightDraw_eq_nestedDrawFactorRight, nestedDrawFactorRight_bind]
+  exact bind_congr fun
+    | ⟨true⟩ => rfl
+    | ⟨false⟩ => bind_congr fun
+      | ⟨true⟩ => rfl
+      | ⟨false⟩ => rfl
 
 /-! ### Coherence in the form the shapes consume -/
 
@@ -315,10 +297,9 @@ theorem scheduledOpenTheory_plug_par_left_sampler_equiv (coherent : scheduler.Is
   exact interleave_factorLeft_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     (close_comp_inlTensor Party Δ₁ Δ₂)
     ((close_comp_inrTensor Party Δ₁ Δ₂).trans
-      (close_comp_map_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₁)
-        (Γ := PortBoundary.swap Δ₂) (Δ₂ := PortBoundary.empty) _ _).symm)
+      (close_comp_map_comp_wireRight_comp_map Party _ _).symm)
     (close_comp_map_comp_wireLeft Party (Δ₁ := PortBoundary.swap Δ₁) (Γ := PortBoundary.swap Δ₂)
-      (Δ₂ := PortBoundary.empty) _).symm
+      _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close
@@ -386,17 +367,14 @@ theorem scheduledOpenTheory_plug_par_right_sampler_equiv (coherent : scheduler.I
   simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave,
     ScheduledOpenProcess.process_mapBoundary, ScheduledOpenProcess.mass_interleave,
     ScheduledOpenProcess.mass_mapBoundary]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
+    OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_left,
+    OpenProcess.interleave_mapHom_right]
   exact interleave_factorRight_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     ((close_comp_inlTensor Party Δ₁ Δ₂).trans
-      (close_comp_map_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-        (Γ := PortBoundary.swap Δ₁) (Δ₂ := PortBoundary.empty) _ _).symm)
+      (close_comp_map_comp_wireRight_comp_map Party _ _).symm)
     (close_comp_inrTensor Party Δ₁ Δ₂)
-    (close_comp_map_comp_wireLeft_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-      (Γ := PortBoundary.swap Δ₁) (Δ₂ := PortBoundary.empty)
-      (Δ' := PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) _ _).symm
+    (close_comp_map_comp_wireLeft_comp_map Party _ _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close
@@ -433,12 +411,9 @@ theorem scheduledOpenTheory_plug_wire_right_sampler_equiv (coherent : scheduler.
     OpenProcess.interleave_mapHom_left]
   exact interleave_factorRight_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     ((close_comp_wireLeft Party Δ₁ Γ Δ₂).trans
-      (close_comp_map_comp_wireRight Party (Δ₁ := PortBoundary.swap Δ₂)
-        (Γ := PortBoundary.swap Δ₁) (Δ₂ := Γ) _).symm)
+      (close_comp_map_comp_wireRight Party (Γ := PortBoundary.swap Δ₁) _).symm)
     (close_comp_wireRight Party Δ₁ Γ Δ₂)
-    (close_comp_map_comp_wireLeft_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
-      (Γ := PortBoundary.swap Δ₁) (Δ₂ := Γ)
-      (Δ' := PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) _ _).symm
+    (close_comp_map_comp_wireLeft_comp_map Party _ _).symm
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _).close
     (isInternalNode_schedulerNode Party _)
     ((isInternalNode_schedulerNode Party _).map _).close
