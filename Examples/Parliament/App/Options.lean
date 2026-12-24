@@ -51,6 +51,9 @@ def samples (s : AssemblyState wordDomain) (now : Instant) (parameter : String) 
   | "TIME" =>
     let later := now.second + 600
     [[({ now with second := if later < 86400 then later else now.second } : Instant).iso]]
+  | "MEETING" =>
+    ((List.range s.calendar.meeting).filter (!s.approvedMinutes.contains ·)).map
+      fun meeting => [toString meeting]
   | "START" | "NO" => [["0"]]
   | "COUNT" | "YES" => [["1"]]
   | "REMEDY" => remedies.map fun entry => [entry.1]

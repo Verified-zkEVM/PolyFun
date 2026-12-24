@@ -95,6 +95,7 @@ def scenarios : List (String × Scenario Unit) := [
     ("due precedence", Edges.duePrecedence), ("midnight recess", Edges.recessAcrossMidnight),
     ("chair pro tem", Edges.chairProTem), ("relinquished chair", Edges.relinquishChair),
     ("chair adjourns", Edges.chairAdjourns), ("notes", Edges.notes),
+    ("approval", Edges.approval),
     ("adjourned over business", Irregular.adjournedOverBusiness),
     ("without second", Irregular.withoutSecond), ("without quorum", Irregular.withoutQuorum),
     ("chair and voter", Irregular.chairAndVoter), ("limits", Irregular.limits),
@@ -468,6 +469,12 @@ def proseMinutes : IO Unit := do
   quotes "notes" noted ["presiding.\n\nAt 00:00: The treasurer reported a balance of \
     \\$1,204\\.17\\.\n\n", "At 00:00: A guest spoke on the library\\.\n\nAt 00:00: Ben Okoro \
     moved “fund the library”", "The meeting adjourned at 00:00.\n\n## Unresolved"]
+  -- An approval is a paragraph of the meeting that made it. The head and the approved meeting
+  -- say that its minutes are approved, and the draft of one meeting has its own head.
+  let approved ← minutes Edges.approval
+  quotes "approval" approved ["Minutes. Approved: meeting 0. Not approved: meeting 1. Source:",
+    "## Meeting 0, 2026-01-15\n\nThese minutes were approved as corrected on 2026-02-15.\n\n",
+    "the minutes of meeting 0 were approved as corrected: the vote was 3 to 1\n\n"]
   -- An amendment is worded by the motion that it amends. Without that wording it is worded
   -- by the numbers of the words.
   let text := ["fund", "the", "library", "and", "the", "park"]
@@ -760,7 +767,7 @@ def printedMeetings : IO Unit := do
 /-- info: proseMinutes: ok -/
 #guard_msgs in
 #eval proseMinutes
-/-- info: shorthand: 1127 of 1128 inputs written and read back -/
+/-- info: shorthand: 1152 of 1153 inputs written and read back -/
 #guard_msgs in
 #eval shorthand
 /-- info: votesInMinutes: ok -/

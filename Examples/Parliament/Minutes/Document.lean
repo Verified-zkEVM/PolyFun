@@ -42,6 +42,8 @@ inductive MinuteAction (D : MotionDomain) where
   | adjourned
   /-- A note that the secretary entered. -/
   | noted (text : String)
+  /-- The minutes of an earlier meeting were approved, as read when `correction` is empty. -/
+  | approved (meeting : Nat) (correction : String)
   deriving DecidableEq
 
 /-- A recordable action with its chronological and source-event coordinates. -/
@@ -119,6 +121,7 @@ def recordAction (s : AssemblyState D) (command : Command D) : Event → Option 
   | .recessed ends => some (.recessed ends)
   | .adjourned _ => some .adjourned
   | .noted text => some (.noted text)
+  | .minutesApproved meeting correction => some (.approved meeting correction)
   | _ => none
 
 /-- Attach the successor boundary and event index to a contextual action. -/

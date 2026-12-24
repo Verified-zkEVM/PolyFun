@@ -404,16 +404,30 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
     assert run('minutes', club / 'journal.json').stdout == whole
     head, first, second = whole.split('## Meeting ')
     second = second.split('## Unresolved business')[0]
+    # February approved the minutes of January as corrected. The head of the whole document
+    # names both meetings, and the head of one meeting gives the status of that meeting.
+    status = 'Minutes. Approved: meeting 0. Not approved: meeting 1.'
+    assert status in head
+    assert first.startswith('0, 2026-01-08\n\nThese minutes were approved as corrected on '
+                            '2026-02-12.\n\n')
+    assert ('the minutes of meeting 0 were approved as corrected: the treasurer reported a '
+            'balance of \\$1,240\\.17\n') in second
     assert run('minutes', club / 'journal.json', '--meeting', 0).stdout == (
-        head + '## Meeting ' + first)
+        head.replace(status, 'Minutes of meeting 0, approved on 2026-02-12.')
+        + '## Meeting ' + first)
     assert run('minutes', club / 'journal.json', '--meeting', 1).stdout == (
-        head + '## Meeting ' + second)
+        head.replace(status, 'Draft minutes, not approved.') + '## Meeting ' + second)
+    # The minutes of a meeting are approved at a later meeting.
+    result = run('new', '--config', club / 'assembly.json', '--dir', root / 'club-early',
+                 text='here ana bo chen dee\nopen\napprove 0\n? approve 0\nquit\n')
+    assert result.stdout.count('only the minutes of an earlier meeting are approved') == 2
     result = run('minutes', club / 'journal.json', '--meeting', 4, success=False)
     assert ('the journal records no action of meeting 4. It records meeting 0, 1'
             in result.stderr)
     assert 'expected the number of a meeting' in run(
         'minutes', club / 'journal.json', '--meeting', 'x', success=False).stderr
     minutes = json.loads((club / 'minutes.json').read_text())
+    assert minutes['approvedMinutes'] == [0]
     assert {entry['meeting'] for entry in minutes['entries']} == {0, 1}
     assert minutes['adjourned'] is True and len(minutes['unresolved']) == 1
 

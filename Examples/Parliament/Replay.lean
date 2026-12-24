@@ -142,7 +142,7 @@ def decisionRegister (s : AssemblyState D) : List (DecisionRecord D) := s.histor
 def Event.isMinute : Event → Bool
   | .proposed .. | .stated _ | .ruled .. | .appealResolved .. | .decided .. |
     .consentGranted _ | .withdrawn _ | .suspended .. | .resumed _ | .expired _ |
-    .opened .. | .recessed _ | .adjourned _ | .noted _ => true
+    .opened .. | .recessed _ | .adjourned _ | .noted _ | .minutesApproved .. => true
   | _ => false
 
 /-- Project a journal's events to its decision and business register. -/
