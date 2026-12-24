@@ -129,23 +129,15 @@ theorem traverse_comp (f : Traversal P Q S) (g : Traversal Q R T)
         ⟨j, s, r⟩ := by
   induction t generalizing j k with
   | pure x => rfl
-  | liftBind a next ih =>
-      simp only [traverse_liftBind, Traversal.comp]
-      congr 1
-      funext b
-      exact ih _ _ _
+  | liftBind a next ih => exact congrArg (IFreeM.liftBind _) (funext fun b => ih _ _ _)
 
 /-- An identity traversal only transports the tree to the equal target index. -/
 @[simp] theorem traverse_identity {i j} (t : IFreeM P X i) (s : PLift (i = j)) :
     t.traverse (Traversal.identity P) (fun s x => .pure (s.down ▸ x)) s = s.down ▸ t := by
-  rcases s with ⟨e⟩
-  cases e
+  obtain ⟨rfl⟩ := s
   induction t with
   | pure x => rfl
-  | liftBind a next ih =>
-      simp only [traverse_liftBind, Traversal.identity]
-      congr 1
-      exact funext ih
+  | liftBind a next ih => exact congrArg (IFreeM.liftBind a) (funext ih)
 
 /-- An interpretation after traversal is a fold carrying the traversal state. -/
 theorem fold_traverse {V : J → Type uV} (f : Traversal P Q S)
@@ -178,9 +170,7 @@ theorem fold_traverse_rel {D : I → Type uZ} {V : J → Type uV} (f : Traversal
     Rel s (t.fold sourceVars sourceAlg) ((t.traverse f leaf s).fold targetVars targetAlg) := by
   induction t generalizing j with
   | pure x => exact hvar s x
-  | liftBind a next ih =>
-      simp only [traverse_liftBind, fold_liftBind]
-      exact hnode s a _ _ (fun b => ih _ _)
+  | liftBind a next ih => exact hnode s a _ _ (fun b => ih _ _)
 
 /-- Traversing along a reindexing with pure leaves reindexes the tree and transports it
 to the recorded target index. -/
@@ -194,12 +184,7 @@ to the recorded target index. -/
       rfl
   | liftBind a next ih =>
       rcases s with ⟨rfl⟩
-      change IFreeM.liftBind (h.op _ a)
-          (fun b => (next (h.arg _ a b)).traverse h.toTraversal _ ⟨h.source _ a b⟩) =
-        IFreeM.liftBind (h.op _ a) (fun b => h.source _ a b ▸ (next (h.arg _ a b)).reindex h leaf)
-      congr 1
-      funext b
-      exact ih _ _
+      exact congrArg (IFreeM.liftBind (h.op _ a)) (funext fun b => ih _ ⟨h.source _ a b⟩)
 
 /-- At the translated index itself, traversal along a reindexing is reindexing. -/
 theorem traverse_toTraversal_rfl {f : I → J} (h : Reindexing P Q f)

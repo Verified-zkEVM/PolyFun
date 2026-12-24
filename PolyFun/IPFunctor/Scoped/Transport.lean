@@ -63,21 +63,15 @@ theorem cast_succ {Γ Δ : List S} (h : Γ = Δ) {a b : S} (x : ScopedVar Γ a) 
 theorem map_id {Γ : List S} {a : S} (x : ScopedVar Γ a) :
     x.map id = (List.map_id Γ).symm ▸ x := by
   induction x with
-  | @zero Γ a => exact (cast_zero (List.map_id Γ).symm a).symm
-  | @succ Γ a b x ih =>
-      change succ (x.map id) = (congrArg (b :: ·) (List.map_id Γ).symm ▸ succ x)
-      rw [cast_succ, ih]
+  | zero => exact (cast_zero (List.map_id _).symm _).symm
+  | succ x ih => exact (congrArg succ ih).trans (cast_succ (List.map_id _).symm x).symm
 
 /-- Composing sort maps retains the original binding position. -/
-theorem map_map {U : Type w} (f : S → T) (g : T → U)
-    {Γ : List S} {a : S} (x : ScopedVar Γ a) :
+theorem map_map {U : Type w} (f : S → T) (g : T → U) {Γ : List S} {a : S} (x : ScopedVar Γ a) :
     (List.map_map ▸ (x.map f).map g) = x.map (g ∘ f) := by
   induction x with
-  | @zero Γ a => exact cast_zero List.map_map _
-  | @succ Γ a b x ih =>
-      change (congrArg (g (f b) :: ·) (List.map_map (l := Γ)) ▸
-        succ ((x.map f).map g)) = succ (x.map (g ∘ f))
-      rw [cast_succ (List.map_map (l := Γ)), ih]
+  | zero => exact cast_zero List.map_map _
+  | succ x ih => exact (cast_succ List.map_map _).trans (congrArg succ ih)
 
 /-- Every variable in a mapped context comes from its original binding position. -/
 @[elab_as_elim] theorem map_inductionOn (f : S → T) {Γ : List S}
@@ -147,17 +141,10 @@ theorem reindex_comp {U : Type w} (f : S → T) (g : T → U) {V : U → Type x}
 
 /-- Equal sort maps and positionwise equal values give the same lookup. -/
 theorem reindex_heq {f g : S → T} {V U : T → Type w} {Γ : List S}
-    (hf : f = g) (hV : V = U)
-    {η : Env (fun a => V (f a)) Γ} {θ : Env (fun a => U (g a)) Γ}
-    (h : ∀ a (x : ScopedVar Γ a), HEq (η a x) (θ a x)) :
-    HEq (reindex f η) (reindex g θ) := by
-  cases hf
-  cases hV
-  have he : η = θ := by
-    funext a x
-    exact eq_of_heq (h a x)
-  cases he
-  rfl
+    (hf : f = g) (hV : V = U) {η : Env (fun a => V (f a)) Γ} {θ : Env (fun a => U (g a)) Γ}
+    (h : ∀ a (x : ScopedVar Γ a), HEq (η a x) (θ a x)) : HEq (reindex f η) (reindex g θ) := by
+  subst hf hV
+  exact heq_of_eq (congrArg (reindex f) (funext₂ fun a x => eq_of_heq (h a x)))
 
 /-- Context transport preserves lookup at the corresponding binding position. -/
 theorem cast_apply {V : S → Type z} {Γ Δ : List S} (h : Γ = Δ) (η : Env V Γ)
@@ -231,24 +218,20 @@ theorem map_heq {f g : S → T} (h : f = g) (ρ : Renaming Γ Δ) :
 theorem map_lift (f : S → T) (ρ : Renaming Γ Δ) (a : S) :
     map f (lift ρ a) = lift (map f ρ) (f a) := by
   funext b x
-  induction x using ScopedVar.map_inductionOn f with
-  | h b x =>
-      rw [map_apply]
-      cases x <;> simp only [lift, ScopedVar.map, map_apply]
+  cases x with
+  | zero => rfl
+  | succ x =>
+    exact (Env.reindex_postcomp f (fun _ x => (ρ _ x).map f) (fun _ => ScopedVar.succ) x).symm
 
 /-- Mapping sorts commutes with lifting under a block of value binders. -/
 theorem map_liftMany (f : S → T) (ρ : Renaming Γ Δ) (Ξ : List S) :
-    cast List.map_append List.map_append (map f (liftMany ρ Ξ)) =
-      liftMany (map f ρ) (Ξ.map f) := by
+    cast List.map_append List.map_append (map f (liftMany ρ Ξ)) = liftMany (map f ρ) (Ξ.map f) := by
   induction Ξ with
   | nil => rfl
   | cons a Ξ ih =>
-      change cast (congrArg (f a :: ·) List.map_append)
-        (congrArg (f a :: ·) List.map_append) (map f (lift (liftMany ρ Ξ) a)) = _
-      rw [map_lift, cast_lift
-        (show (Ξ ++ Γ).map f = Ξ.map f ++ Γ.map f from List.map_append)
-        (show (Ξ ++ Δ).map f = Ξ.map f ++ Δ.map f from List.map_append), ih]
-      rfl
+      change cast _ _ (map f (lift (liftMany ρ Ξ) a)) = lift (liftMany (map f ρ) (Ξ.map f)) (f a)
+      rw [map_lift, ← ih]
+      exact cast_lift _ _ _ (f a)
 
 /-- Mapping a renaming twice agrees with composing the sort maps. -/
 theorem map_map {U : Type w} (f : S → T) (g : T → U) (ρ : Renaming Γ Δ) :
@@ -256,19 +239,15 @@ theorem map_map {U : Type w} (f : S → T) (g : T → U) (ρ : Renaming Γ Δ) :
   funext b x
   induction x using ScopedVar.map_inductionOn (g ∘ f) with
   | h a x =>
-      change cast _ _ _ (g (f a)) _ = map (g ∘ f) ρ (g (f a)) _
-      rw [← ScopedVar.map_map f g x, cast_apply, map_apply, map_apply,
-        ScopedVar.map_map f g (ρ a x), ScopedVar.map_map f g x]
-      exact (map_apply (g ∘ f) ρ x).symm
+      rw [map_apply (g ∘ f) ρ x, ← ScopedVar.map_map f g x, ← ScopedVar.map_map f g (ρ a x),
+        ← map_apply f ρ x, ← map_apply g (map f ρ)]
+      exact cast_apply _ _ _ _
 
 /-- Lifting respects equality of the two contexts and the fresh binding block. -/
 theorem liftMany_heq {Γ' Δ' Ξ Ξ' : List S} (hΓ : Γ = Γ') (hΔ : Δ = Δ')
     {ρ : Renaming Γ Δ} {τ : Renaming Γ' Δ'} (hρ : HEq ρ τ) (hΞ : Ξ = Ξ') :
     HEq (liftMany ρ Ξ) (liftMany τ Ξ') := by
-  cases hΓ
-  cases hΔ
-  cases hΞ
-  cases eq_of_heq hρ
+  subst hΓ hΔ hΞ hρ
   rfl
 
 /-- Renamings between equal contexts that produce the same binding positions are
@@ -278,10 +257,8 @@ theorem heq_of_index {Γ' Δ' : List S} (hΓ : Γ = Γ') (hΔ : Δ = Δ') {ρ : 
     (h : ∀ a b (x : ScopedVar Γ a) (y : ScopedVar Γ' b), x.index = y.index →
       (ρ a x).index = (τ b y).index) : HEq ρ τ := by
   subst hΓ hΔ
-  apply heq_of_eq
-  funext a x
-  exact eq_of_heq (Sigma.mk.inj_iff.mp
-    (ScopedVar.sigma_eq_of_index_eq (ρ a x) (τ a x) (h a a x x rfl))).2
+  exact heq_of_eq (funext₂ fun a x =>
+    sigma_mk_injective (ScopedVar.sigma_eq_of_index_eq _ _ (h a a x x rfl)))
 
 @[simp] theorem map_id (f : S → T) :
     map f (fun _ x => x : Renaming Γ Γ) = fun _ x => x := by

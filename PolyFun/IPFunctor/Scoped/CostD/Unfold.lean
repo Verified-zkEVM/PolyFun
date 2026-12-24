@@ -53,9 +53,7 @@ theorem iterT_untimed_eq_iterateM {c : Ty B.G} (π : Price B PUnit)
     iterT (Runner.untimed E) π f i n = Nat.iterateM n f i := by
   induction n with
   | zero => rfl
-  | succ n ih =>
-    rw [iterT_succ, ih, Nat.iterateM_succ]
-    exact congrArg (Nat.iterateM n f i >>= ·) (funext fun s => pure_bind _ _)
+  | succ n ih => exact congrArg (· >>= f) ih
 
 /-- A loop of `n + 1` rounds records one step, runs the body once, and then runs `n` rounds from
 its result. -/
@@ -63,10 +61,8 @@ theorem iterT_succ' (R : Runner E Q ω) (π : Price B ω) {c : Ty B.G} (f : Val 
     (i : Val B Q c) (n : ℕ) :
     iterT R π f i (n + 1) = (R.step π.step >>= fun _ => f i) >>= fun s => iterT R π f s n := by
   induction n generalizing i with
-  | zero => simp only [iterT_succ, iterT_zero, pure_bind, bind_pure]
-  | succ n ih =>
-    rw [iterT_succ, ih, bind_assoc]
-    simp only [iterT_succ]
+  | zero => exact (bind_pure _).symm
+  | succ n ih => rw [iterT_succ, ih, bind_assoc]; rfl
 
 end Loop
 
@@ -186,9 +182,7 @@ theorem den_inr (y : Tm E Γ b) :
 theorem den_case (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (b :: Γ) c) :
     (Tm.case s l r).den η =
       s.den η >>= Sum.elim (fun x => l.den (Env.cons x η)) (fun y => r.den (Env.cons y η)) := by
-  change s.den η >>= _ = s.den η >>= _
-  congr 1
-  funext v
+  refine congrArg (s.den η >>= ·) (funext fun v => ?_)
   cases v <;> rfl
 
 /-- Unfolding lemma of `Tm.den` at an `iter` of an abstraction: the counter and the seed, then
@@ -197,9 +191,8 @@ theorem den_iterLam (n : Tm E Γ .nat) (body : Tm E (c :: Γ) c) (i : Tm E Γ c)
     (Tm.iter n (Tm.lam body) i).den η =
       n.den η >>= fun k => i.den η >>= fun s =>
         Nat.iterateM k.down (fun x => body.den (Env.cons x η)) s := by
-  change n.den η >>= (fun k => i.den η >>= fun s =>
-    iterT (Runner.untimed E) (Price.unit B) (fun x => body.den (Env.cons x η)) s k.down) = _
-  simp only [iterT_untimed_eq_iterateM]
+  simp only [← iterT_untimed_eq_iterateM (Price.unit B)]
+  rfl
 
 /-- Unfolding lemma of `Tm.den` at a call: the argument, then the call at its data, with the answer
 read as a value. -/

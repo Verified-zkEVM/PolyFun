@@ -11,7 +11,6 @@ public import PolyFun.IPFunctor.Scoped.CostD.Uses
 public import PolyFun.IPFunctor.Scoped.Size
 import PolyFun.IPFunctor.Scoped.CostD.CompileBridge
 import PolyFun.IPFunctor.Scoped.CostD.Unfold
-import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Time admissibility over D
@@ -170,7 +169,7 @@ variable {π : Price B ℕ∞} {q : E.toPFunctor.A → ℕ∞}
 /-- A realizer at time `n` is one at every larger time. -/
 def relax {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
     (r : TimeRealizer π q allows n f) (h : n ≤ m) : TimeRealizer π q allows m f :=
-  { r with cost_le := fun x => (r.cost_le x).trans (by exact_mod_cast h) }
+  { r with cost_le := fun x => (r.cost_le x).trans (Nat.cast_le.2 h) }
 
 /-- Applying the closure of `λx. body` to an input costs at most one step more than the body: the
 closure evaluates at no cost, and the application takes one step. This is the cost that
@@ -204,16 +203,15 @@ on the step price: the step of the `letE` that binds the result of `f`. -/
   firstOrder := .letE (FOTy.firstOrder_toTy b) rf.firstOrder (rg.firstOrder.rename _)
   cost_le x := by
     rw [Tm.eval_letE]
-    refine (costUnder_bind_le _ _ ((k + m : ℕ) : ℕ∞) fun v => ?_).trans ?_
+    refine (costUnder_bind_le _ _ (k + m) fun v => ?_).trans ?_
     · rw [costUnder_tick_bind, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv]
-      push_cast
       exact add_le_add hk (rg.cost_le _)
     · push_cast
       rw [add_assoc]
       exact add_le_add (rf.cost_le x) le_rfl
   den_eq x := by
     rw [Tm.den_letE, ← rf.den_eq x, map_bind, bind_map_left]
-    refine congrArg (rf.body.den (inputEnv x) >>= ·) (funext fun v => ?_)
+    refine bind_congr fun v => ?_
     rw [Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, rg.den_eq]
 
 /-- The realizer `case x (inl (f x)) (inr (g x))` of the coproduct, at the maximum of the times
@@ -230,21 +228,17 @@ plus a bound `k` on the step price: the step of the `case`. -/
     (.inl (FOTy.firstOrder_toTy d) (rf.firstOrder.rename _))
     (.inr (FOTy.firstOrder_toTy b) (rg.firstOrder.rename _))
   cost_le x := by
-    rw [Tm.eval_case, Tm.eval_var, pure_bind, costUnder_tick_bind]
-    push_cast
-    rw [add_comm ((max n m : ℕ) : ℕ∞)]
+    rw [Tm.eval_case, Tm.eval_var, pure_bind, costUnder_tick_bind, add_comm (max n m), Nat.cast_add]
     refine add_le_add hk ?_
     rcases x with y | y
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inl _) (Env.cons (Val.ofData a y) _)) ≤ _
-      rw [Tm.eval_inl]
-      refine (costUnder_bind_le _ _ 0 fun _ => by simp).trans ?_
-      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
-      exact (rf.cost_le y).trans (by exact_mod_cast le_max_left n m)
+      rw [Tm.eval_inl, bind_pure_comp, FreeM.costUnder_map', Tm.eval_rename,
+        rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (rf.cost_le y).trans (Nat.cast_le.2 (le_max_left n m))
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inr _) (Env.cons (Val.ofData c y) _)) ≤ _
-      rw [Tm.eval_inr]
-      refine (costUnder_bind_le _ _ 0 fun _ => by simp).trans ?_
-      rw [add_zero, Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
-      exact (rg.cost_le y).trans (by exact_mod_cast le_max_right n m)
+      rw [Tm.eval_inr, bind_pure_comp, FreeM.costUnder_map', Tm.eval_rename,
+        rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (rg.cost_le y).trans (Nat.cast_le.2 (le_max_right n m))
   den_eq x := by
     rw [Tm.den_case, Tm.den_var, pure_bind]
     rcases x with y | y
@@ -252,12 +246,12 @@ plus a bound `k` on the step price: the step of the `case`. -/
         Sum.inl <$> f y
       rw [Tm.den_inl, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
         ← rf.den_eq y, map_bind, Functor.map_map]
-      exact (bind_pure_comp _ _).trans rfl
+      exact bind_pure_comp _ _
     · change Val.toData (.sum b d) <$> Tm.den (Tm.inr _) (Env.cons (Val.ofData c y) _) =
         Sum.inr <$> g y
       rw [Tm.den_inr, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
         ← rg.den_eq y, map_bind, Functor.map_map]
-      exact (bind_pure_comp _ _).trans rfl
+      exact bind_pure_comp _ _
 
 /-- The realizer of `pure` has one node. -/
 theorem nodeCount_pure : (TimeRealizer.pure π q allows a).body.nodeCount = 1 :=
@@ -269,10 +263,9 @@ theorem nodeCount_bind {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B
     (rf : TimeRealizer π q allows n f) (rg : TimeRealizer π q allows m g) {k : ℕ}
     (hk : π.step ≤ k) :
     (rf.bind rg hk).body.nodeCount = rf.body.nodeCount + rg.body.nodeCount + 1 := by
-  change 1 + Finset.sum (Finset.univ : Finset (Fin 2)) _ = _
-  rw [Fin.sum_univ_two]
-  exact (congrArg (fun t => 1 + (Term.nodeCount rf.body + t))
-    (Term.nodeCount_rename (σ := signature E) _ rg.body)).trans (by omega)
+  change 1 + (rf.body.nodeCount + Term.nodeCount (rg.body.rename _)) = _
+  rw [Term.nodeCount_rename (σ := signature E)]
+  omega
 
 /-- The realizer of a coproduct has the nodes of both realizers, the variable, the two injections
 and the `case`. -/
@@ -281,12 +274,9 @@ theorem nodeCount_mapSum {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den
     (rf : TimeRealizer π q allows n f) (rg : TimeRealizer π q allows m g) {k : ℕ}
     (hk : π.step ≤ k) :
     (rf.mapSum rg hk).body.nodeCount = rf.body.nodeCount + rg.body.nodeCount + 4 := by
-  change 1 + Finset.sum (Finset.univ : Finset (Fin 3)) _ = _
-  rw [Fin.sum_univ_three]
-  change 1 + (1 + (1 + Finset.sum (Finset.univ : Finset (Fin 1))
-      fun _ => Term.nodeCount (rf.body.rename _)) +
-    (1 + Finset.sum (Finset.univ : Finset (Fin 1)) fun _ => Term.nodeCount (rg.body.rename _))) = _
-  simp only [Finset.univ_unique, Finset.sum_singleton, Term.nodeCount_rename]
+  change 1 + (1 + (1 + Term.nodeCount (rf.body.rename _) + (1 + Term.nodeCount (rg.body.rename _))))
+    = _
+  simp only [Term.nodeCount_rename]
   omega
 
 end TimeRealizer

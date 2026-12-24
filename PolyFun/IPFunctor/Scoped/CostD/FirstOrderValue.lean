@@ -257,6 +257,7 @@ variable {Q : PFunctor.{0, 0}}
   | .sum a b, h, v => Sum.map (toFO a h.1) (toFO b h.2) v
   | .arr _ _, h, _ => False.elim h
 
+/-- The first-order value of an embedded first-order value is that value. -/
 @[simp] theorem toFO_toVal : (a : Ty B.G) → (h : a.FirstOrder) → (v : FOVal B a) →
     toFO (Q := Q) a h (toVal a v) = v
   | .base _, _, _ | .unit, _, _ | .nat, _, _ => rfl
@@ -265,6 +266,7 @@ variable {Q : PFunctor.{0, 0}}
   | .sum _ b, h, .inr v => congrArg Sum.inr (toFO_toVal b h.2 v)
   | .arr _ _, h, _ => False.elim h
 
+/-- Embedding the first-order value of a value of a first-order type gives that value back. -/
 @[simp] theorem toVal_toFO : (a : Ty B.G) → (h : a.FirstOrder) → (v : Val B Q a) →
     toVal a (toFO a h v) = v
   | .base _, _, _ | .unit, _, _ | .nat, _, _ => rfl
@@ -480,13 +482,9 @@ private theorem PolyIn.add {α : Type} {f f' g : α → ℕ} (hf : PolyIn f g) (
     PolyIn (fun x => f x + f' x) g := by
   obtain ⟨c, d, hc⟩ := hf
   obtain ⟨c', d', hc'⟩ := hf'
-  refine ⟨c + c', max d d', fun x => ?_⟩
-  have hpow : ∀ e ≤ max d d', (g x + 1) ^ e ≤ (g x + 1) ^ max d d' :=
-    fun e he => Nat.pow_le_pow_right (Nat.succ_pos _) he
-  calc f x + f' x ≤ c * (g x + 1) ^ max d d' + c' * (g x + 1) ^ max d d' :=
-        Nat.add_le_add ((hc x).trans (Nat.mul_le_mul_left _ (hpow _ (le_max_left _ _))))
-          ((hc' x).trans (Nat.mul_le_mul_left _ (hpow _ (le_max_right _ _))))
-    _ = (c + c') * (g x + 1) ^ max d d' := by rw [add_mul]
+  refine ⟨c + c', max d d', fun x => (Nat.add_le_add (hc x) (hc' x)).trans ?_⟩
+  rw [add_mul]
+  gcongr <;> omega
 
 private theorem PolyIn.sumElim {α β : Type} {f g : α → ℕ} {f' g' : β → ℕ} (h : PolyIn f g)
     (h' : PolyIn f' g') : PolyIn (Sum.elim f f') (Sum.elim g g') := by
@@ -513,26 +511,20 @@ variable [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.IsPolySize]
 theorem exists_size_le : (a : Ty B.G) → (h : a.FirstOrder) →
     ∃ c d : ℕ, ∀ v, HasSize.size (ρ.val a h) v ≤ c * (ρ.leafMax a v + 1) ^ d
   | .base _, _ => PolyIn.self _
-  | .unit, _ => ⟨HasSize.size ρ.unit PUnit.unit, 0, fun v => by cases v; simp [val]⟩
+  | .unit, _ => ⟨HasSize.size ρ.unit PUnit.unit, 0, fun _ => by simp [val]⟩
   | .nat, _ => PolyIn.self _
-  | .prod a b, h => by
-    obtain hpair := IsPolySize.size_prod_le (ρ.val a h.1) (ρ.val b h.2)
-    have hsum : PolyIn (fun v : FOVal B a × FOVal B b =>
-        HasSize.size (ρ.val a h.1) v.1 + HasSize.size (ρ.val b h.2) v.2)
-        (ρ.leafMax (.prod a b)) :=
-      PolyIn.add ((PolyIn.comp (exists_size_le a h.1) Prod.fst).mono fun _ => le_max_left _ _)
-        ((PolyIn.comp (exists_size_le b h.2) Prod.snd).mono fun _ => le_max_right _ _)
-    obtain ⟨c, d, hc⟩ := hpair
-    exact PolyIn.trans ⟨c, d, fun v => hc v.1 v.2⟩ hsum
-  | .sum a b, h => by
-    obtain ⟨c₁, d₁, h₁⟩ := isPolyBounded_size_inl (ρ.val a h.1) (ρ.val b h.2)
-    obtain ⟨c₂, d₂, h₂⟩ := isPolyBounded_size_inr (ρ.val a h.1) (ρ.val b h.2)
-    have hl : PolyIn (fun v => HasSize.size (S.sum (ρ.val a h.1) (ρ.val b h.2)) (Sum.inl v))
-        (ρ.leafMax a) := PolyIn.trans ⟨c₁, d₁, h₁⟩ (exists_size_le a h.1)
-    have hr : PolyIn (fun v => HasSize.size (S.sum (ρ.val a h.1) (ρ.val b h.2)) (Sum.inr v))
-        (ρ.leafMax b) := PolyIn.trans ⟨c₂, d₂, h₂⟩ (exists_size_le b h.2)
-    obtain ⟨c, d, hc⟩ := hl.sumElim hr
-    exact ⟨c, d, fun v => by cases v with | inl x => exact hc (.inl x) | inr y => exact hc (.inr y)⟩
+  | .prod a b, h =>
+    let ⟨c, d, hc⟩ := IsPolySize.size_prod_le (ρ.val a h.1) (ρ.val b h.2)
+    PolyIn.trans ⟨c, d, fun v => hc v.1 v.2⟩
+      (((PolyIn.comp (exists_size_le a h.1) Prod.fst).mono fun _ => le_max_left _ _).add
+        ((PolyIn.comp (exists_size_le b h.2) Prod.snd).mono fun _ => le_max_right _ _))
+  | .sum a b, h =>
+    have hl := PolyIn.trans (isPolyBounded_size_inl (ρ.val a h.1) (ρ.val b h.2))
+      (exists_size_le a h.1)
+    have hr := PolyIn.trans (isPolyBounded_size_inr (ρ.val a h.1) (ρ.val b h.2))
+      (exists_size_le b h.2)
+    let ⟨c, d, hc⟩ := hl.sumElim hr
+    ⟨c, d, fun | .inl x => hc (.inl x) | .inr y => hc (.inr y)⟩
   | .arr _ _, h => False.elim h
 
 /-- The largest size of a leaf of a first-order value is polynomial in the size of the value. -/

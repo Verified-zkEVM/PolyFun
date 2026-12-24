@@ -54,14 +54,10 @@ theorem isRollBound_reindex_iff (h : Reindexing P Q f) (leaf : ∀ s, X s → Y 
     (x.reindex h leaf).IsRollBound b canRoll cost ↔
       x.IsRollBound b (fun s a => canRoll (f s) (h.op s a))
         (fun s a => cost (f s) (h.op s a)) := by
-  refine ⟨?_, IsRollBound.reindex h leaf⟩
-  intro hx
   induction x using IFreeM.inductionOn generalizing b with
-  | pure _ _ => trivial
+  | pure _ _ => exact Iff.rfl
   | liftBind s a next ih =>
-      rw [reindex_liftBind, isRollBound_liftBind_iff] at hx
-      refine ⟨hx.1, fun answer => ?_⟩
-      obtain ⟨target, rfl⟩ := hargs s a answer
-      exact ih _ _ ((isRollBound_cast _ _ _).mp (hx.2 target))
+      simp only [reindex_liftBind, isRollBound_liftBind_iff, isRollBound_cast, ih,
+        (hargs s a).forall]
 
 end IPFunctor.IFreeM

@@ -230,14 +230,14 @@ theorem cost_letE_le (e : Tm E Γ a) (body : Tm E (a :: Γ) b) :
 theorem cost_seq_le (e : Tm E Γ a) (body : Tm E Γ b) :
     (Tm.seq e body).cost q π η ≤ e.cost q π η + (π.step + body.cost q π η) := by
   rw [cost_seq]
-  exact (costWith_le_cost_add q _ _).trans (add_le_add le_rfl (iSup_le fun _ => le_rfl))
+  exact (costWith_le_cost_add q _ _).trans (add_le_add le_rfl iSup_const_le)
 
 /-- A primitive operation costs at most its argument plus its price at the worst data. -/
 theorem cost_prim_le {a b : FOTy B.G} (p : B.Prim a b) (x : Tm E Γ a.toTy) :
     (Tm.prim p x).cost q π η ≤ x.cost q π η + ⨆ d, π.prim p d := by
   rw [cost_prim]
   exact (costWith_le_cost_add q _ _).trans
-    (add_le_add le_rfl (iSup_le fun v => le_iSup (π.prim p) (Val.toData a v)))
+    (add_le_add le_rfl (iSup_comp_le (π.prim p) (Val.toData a)))
 
 /-- A `case` costs at most its scrutinee plus one step and the worse of its branches, each at
 its worst value. -/
@@ -246,11 +246,8 @@ theorem cost_case_le (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (
       s.cost q π η + (π.step +
         ((⨆ x, l.cost q π (Env.cons x η)) ⊔ ⨆ y, r.cost q π (Env.cons y η))) := by
   rw [cost_case]
-  refine (costWith_le_cost_add q _ _).trans
-    (add_le_add le_rfl (iSup_le fun v => add_le_add le_rfl ?_))
-  cases v with
-  | inl x => exact le_sup_of_le_left (le_iSup (fun x => l.cost q π (Env.cons x η)) x)
-  | inr y => exact le_sup_of_le_right (le_iSup (fun y => r.cost q π (Env.cons y η)) y)
+  exact (costWith_le_cost_add q _ _).trans (add_le_add le_rfl
+    (iSup_le fun v => add_le_add le_rfl ((le_iSup _ v).trans_eq iSup_sum)))
 
 /-- A call costs at most its argument plus the charge of the call at the worst data, where the
 least cost is zero. -/
@@ -258,7 +255,7 @@ theorem cost_query_le [CanonicallyOrderedAdd ω] (e : E.E) (x : Tm E Γ (E.dom e
     (Tm.query e x).cost q π η ≤ x.cost q π η + ⨆ d, q ⟨e, d⟩ := by
   rw [cost_query]
   exact (costWith_le_cost_add q _ _).trans
-    (add_le_add le_rfl (iSup_le fun v => le_iSup (fun d => q ⟨e, d⟩) (Val.toData (E.dom e) v)))
+    (add_le_add le_rfl (iSup_comp_le (fun d => q ⟨e, d⟩) (Val.toData (E.dom e))))
 
 end Monoid
 

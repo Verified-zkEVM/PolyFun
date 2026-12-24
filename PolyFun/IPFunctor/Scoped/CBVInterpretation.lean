@@ -104,11 +104,7 @@ theorem denoteCBV_rename (alg : CBVInterpretation σ m V) {a : S} (t : σ.Term �
     (t.rename ρ).denoteCBV alg η = t.denoteCBV alg (Env.rename ρ η) := by
   induction t using Term.inductionOn generalizing Δ with
   | hvar Γ a x => rfl
-  | hnode Γ a op args ih =>
-    simp only [rename_node, denoteCBV_node]
-    congr 1
-    funext p ξ
-    rw [ih p, Env.rename_append]
+  | hnode Γ a op args ih => simp only [rename_node, denoteCBV_node, ih, Env.rename_append]
 
 end Term
 
@@ -132,7 +128,7 @@ theorem Env.append_pureEach :
     funext a x
     cases x with
     | zero => rfl
-    | succ x => exact congrFun (congrFun (Env.append_pureEach (fun _ y => ξ _ y.succ) η) a) x
+    | succ x => exact congrFun₂ (Env.append_pureEach (fun _ y => ξ _ y.succ) η) a x
 
 /-- The ordinary algebra of a call-by-value algebra: its carrier at a sort is the computations
 of values of the sort, and each bound variable receives its value by `pure`. -/
@@ -148,12 +144,8 @@ theorem Term.denote_toInterpretation (alg : CBVInterpretation σ m V) {a : S}
   induction t using Term.inductionOn with
   | hvar Γ a x => rfl
   | hnode Γ a op args ih =>
-    simp only [denote_node, denoteCBV_node]
-    change alg op _ = alg op _
-    congr 1
-    funext p ξ
-    dsimp only
-    rw [Env.append_pureEach, ih p]
+    simp only [denote_node, denoteCBV_node, CBVInterpretation.toInterpretation,
+      Env.append_pureEach, ih]
 
 end ToInterpretation
 

@@ -73,13 +73,9 @@ theorem Forall₂.imp {R' : ∀ a b, V a → W b → Prop} (hR : ∀ a b x y, R 
 /-- Related fresh bindings extend related environments. -/
 theorem Forall₂.cons {η : Env V Γ} {ζ : Env W Δ} (h : Forall₂ R η ζ)
     {a : S} {b : T} {x : V a} {y : W b} (hxy : R a b x y) :
-    Forall₂ R (cons x η) (cons y ζ) := by
-  intro c d v w he
-  cases v <;> cases w
-  · exact hxy
-  · simp only [ScopedVar.index] at he; omega
-  · simp only [ScopedVar.index] at he; omega
-  · exact h _ _ (Nat.add_right_cancel he)
+    Forall₂ R (cons x η) (cons y ζ)
+  | _, _, .zero, .zero, _ => hxy
+  | _, _, .succ v, .succ w, he => h v w (Nat.add_right_cancel he)
 
 /-- Transporting a context retains the relation on the source side. -/
 theorem Forall₂.cast_left {Γ' : List S} (hc : Γ = Γ')
@@ -95,29 +91,19 @@ theorem Forall₂.cast_right {Δ' : List T} (hc : Δ = Δ')
 
 /-- A relation contained in equality at each sort forces equal environments. -/
 theorem Forall₂.eq {R : ∀ a b, V a → V b → Prop} (hR : ∀ a x y, R a a x y → x = y)
-    {η ζ : Env V Γ} (h : Forall₂ R η ζ) : η = ζ := by
-  funext a x
-  exact hR _ _ _ (h x x rfl)
+    {η ζ : Env V Γ} (h : Forall₂ R η ζ) : η = ζ :=
+  funext fun _ => funext fun x => hR _ _ _ (h x x rfl)
 
 /-- Appending related blocks of equal length preserves positions. -/
 theorem Forall₂.append {Ξ : List S} {Ψ : List T} (hl : Ξ.length = Ψ.length)
     {ξ : Env V Ξ} {ψ : Env W Ψ} {η : Env V Γ} {ζ : Env W Δ}
     (hx : Forall₂ R ξ ψ) (he : Forall₂ R η ζ) :
     Forall₂ R (append ξ η) (append ψ ζ) := by
-  induction Ξ generalizing Ψ with
-  | nil =>
-    cases Ψ with
-    | nil => exact he
-    | cons => simp only [List.length_cons, List.length_nil] at hl; omega
-  | cons a Ξ ih =>
-    cases Ψ with
-    | nil => simp only [List.length_cons, List.length_nil] at hl; omega
-    | cons b Ψ =>
-      apply Forall₂.cons
-      · apply ih (Nat.add_right_cancel hl)
-        intro s t x y hi
-        exact hx (.succ x) (.succ y) (congrArg (· + 1) hi)
-      · exact hx .zero .zero rfl
+  match Ξ, Ψ with
+  | [], [] => exact he
+  | _ :: _, _ :: _ =>
+    exact (Forall₂.append (Nat.add_right_cancel hl) (fun _ _ x y hi =>
+      hx (.succ x) (.succ y) (congrArg (· + 1) hi)) he).cons (hx .zero .zero rfl)
 
 /-- Against a mapped context, the relation is the one at each mapped position. -/
 theorem forall₂_iff_map {f : S → T} {η : Env V Γ} {ζ : Env W (Γ.map f)} :
@@ -137,7 +123,7 @@ theorem Forall₂.reindex_right {U : Type w} {X : U → Type z''} {f : T → U}
   induction y using ScopedVar.map_inductionOn f with
   | h b y =>
     rw [reindex_map]
-    exact h x y (by simpa only [ScopedVar.index_map] using he)
+    exact h x y (he.trans (ScopedVar.index_map f y))
 
 /-- Reindexing the source preserves a relation read at the mapped sorts. -/
 theorem Forall₂.reindex_left {U : Type w} {X : U → Type z''} {f : S → U}
@@ -165,17 +151,12 @@ theorem forall₂_ofFin {Ξ : List S} {Ψ : List T} (hl : Ξ.length = Ψ.length)
     (xs : (i : Fin Ξ.length) → V Ξ[i]) (ys : (j : Fin Ψ.length) → W Ψ[j])
     (h : ∀ i j, i.val = j.val → R _ _ (xs i) (ys j)) :
     Forall₂ R (ofFin xs) (ofFin ys) := by
-  induction Ξ generalizing Ψ with
-  | nil => intro a b x; exact nomatch x
-  | cons a Ξ ih =>
-    cases Ψ with
-    | nil => simp only [List.length_cons, List.length_nil] at hl; omega
-    | cons b Ψ =>
-      rw [ofFin_cons, ofFin_cons]
-      apply Forall₂.cons
-      · exact ih (Nat.add_right_cancel hl) _ _
-          (fun i j he => h i.succ j.succ (congrArg (· + 1) he))
-      · exact h 0 0 rfl
+  match Ξ, Ψ with
+  | [], [] => exact fun _ _ x => nomatch x
+  | _ :: _, _ :: _ =>
+    rw [ofFin_cons, ofFin_cons]
+    exact (forall₂_ofFin (Nat.add_right_cancel hl) _ _ fun i j he =>
+      h i.succ j.succ (congrArg (· + 1) he)).cons (h 0 0 rfl)
 
 /-! ## Relations over one context -/
 
@@ -196,11 +177,9 @@ theorem liftRel_empty (R : ∀ a, V a → V' a → Prop) :
 /-- Related fresh bindings extend related environments. -/
 theorem LiftRel.cons {R : ∀ a, V a → V' a → Prop} {η : Env V Γ} {ζ : Env V' Γ}
     (h : LiftRel R η ζ) {a : S} {x : V a} {y : V' a} (hxy : R a x y) :
-    LiftRel R (cons x η) (cons y ζ) := by
-  intro b v
-  cases v
-  · exact hxy
-  · exact h _ _
+    LiftRel R (cons x η) (cons y ζ)
+  | _, .zero => hxy
+  | _, .succ v => h _ v
 
 /-- Related blocks of fresh bindings extend related environments. -/
 theorem LiftRel.append {R : ∀ a, V a → V' a → Prop} {Ξ : List S} {ξ : Env V Ξ}
@@ -249,9 +228,8 @@ theorem apply_heq_of_heq {Γ' : List S} (hΓ : Γ = Γ') {η : Env V Γ} {ζ : E
     (h : HEq η ζ) {a b : S} (x : ScopedVar Γ a) (y : ScopedVar Γ' b) (hi : x.index = y.index) :
     HEq (η a x) (ζ b y) := by
   subst hΓ
-  cases eq_of_heq h
-  cases ScopedVar.sigma_eq_of_index_eq x y hi
-  rfl
+  cases h
+  exact pointwise_refl η x y hi
 
 /-- Environments of equal contexts and value families that agree at every binding position
 are heterogeneously equal. -/

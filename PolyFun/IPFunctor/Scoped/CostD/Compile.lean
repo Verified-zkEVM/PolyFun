@@ -131,10 +131,8 @@ variable {π : Price B ℕ∞} {q : E.toPFunctor.A → ℕ∞}
 that budget on `x`. -/
 private theorem within_subset_of_eval_eq_bind (heval : ∀ η, t.eval π η = x.eval π η >>= k η)
     (M : FOEnv B Γ → ℕ) : Within π q allows t M ⊆ Within π q allows x M := fun η hη => by
-  have h : FreeM.IsChargeBoundUnder (t.eval π (toEnv Γ η)) (Sum.elim q id) (allowsLeft allows)
-      (M η : ℕ∞) := hη
-  rw [heval] at h
-  exact h.of_bind_left
+  simp only [Set.mem_ofPred_eq, heval] at hη
+  exact hη.of_bind_left
 
 /-- Within a budget on a term whose evaluation starts with that of `x`, the rest is within the
 budget at every first-order result that the denotation of `x` can return along the allowed
@@ -145,10 +143,8 @@ private theorem isChargeBoundUnder_toVal_of_mem_within
     (hv : v ∈ (toFO a ha <$> x.den (toEnv Γ η)).reachableUnder allows) :
     FreeM.IsChargeBoundUnder (k (toEnv Γ η) (toVal a v)) (Sum.elim q id) (allowsLeft allows)
       (M η : ℕ∞) := by
-  have h : FreeM.IsChargeBoundUnder (t.eval π (toEnv Γ η)) (Sum.elim q id) (allowsLeft allows)
-      (M η : ℕ∞) := hη
-  rw [heval] at h
-  exact Tm.isChargeBoundUnder_toVal_of_bind π h hv
+  simp only [Set.mem_ofPred_eq, heval] at hη
+  exact Tm.isChargeBoundUnder_toVal_of_bind π hη hv
 
 end Budget
 
@@ -291,16 +287,12 @@ private theorem compilesOn_case {Γ : List (Ty B.G)} {a b c : Ty B.G} {s : Tm E 
   · rintro ⟨v, η⟩ ⟨hη, hv⟩
     have h := (isChargeBoundUnder_of_tick_bind
       (isChargeBoundUnder_toVal_of_mem_within (Tm.eval_case π · s l r) hη hv)).2
-    cases v with
-    | inl x => exact h
-    | inr y => exact h
+    cases v <;> exact h
   · rintro ⟨v | v, η⟩ <;> rfl
   · simp only [Tm.den_case, map_bind, bind_map_left]
     congr 1
     funext v
-    cases v with
-    | inl x => simp [toFO, ← cons_toEnv ha]
-    | inr y => simp [toFO, ← cons_toEnv hb]
+    cases v <;> simp [toFO, ← cons_toEnv ha, ← cons_toEnv hb]
 
 /-! ### Calls -/
 
@@ -362,16 +354,9 @@ private theorem compilesOn_query {Γ : List (Ty B.G)} (e : E.E) {x : Tm E Γ (E.
 `a`. -/
 private theorem toNat_lt_toNat_of_add_le {a b s : ℕ∞} {M : ℕ} (hs : 1 ≤ s) (h : s + a ≤ b)
     (hb : b ≤ M) : a.toNat < b.toNat := by
-  have hb' : b ≠ ⊤ := ne_top_of_le_ne_top (ENat.natCast_ne_top M) hb
-  have ha' : a ≠ ⊤ := ne_top_of_le_ne_top hb' (le_add_self.trans h)
-  lift b to ℕ using hb'
-  lift a to ℕ using ha'
-  have h1 : ((1 + a : ℕ) : ℕ∞) ≤ b := by
-    push_cast
-    exact (add_le_add_left hs _).trans h
-  simp only [ENat.toNat_natCast]
-  have := Nat.cast_le.1 h1
-  omega
+  lift b to ℕ using ne_top_of_le_ne_top (ENat.natCast_ne_top M) hb
+  lift a to ℕ using ne_top_of_le_ne_top (ENat.natCast_ne_top b) (le_add_self.trans h)
+  exact Nat.one_add_le_iff.1 (by exact_mod_cast (add_le_add_left hs _).trans h)
 
 /-! ### Primitives -/
 
@@ -482,8 +467,7 @@ private theorem compilesOn_loop {Γ : List (Ty B.G)} {c : Ty B.G} {body : Tm E (
   · have hw₂ : ρ.leafMax c (toFO c hc w) ≤
         max (ρ.leafMaxEnv (c :: Γ) (value, input.2.2)) (L + M input.2.2) := by
       have h := hw.2
-      rw [← Nat.cast_add, ← Nat.mono_cast.map_max] at h
-      exact Nat.cast_le.1 h
+      rwa [← Nat.cast_add, ← Nat.mono_cast.map_max, Nat.cast_le] at h
     have hinv₂ := hinv.2
     simp only [LeafRepr.leafMaxEnv, leafBound] at hw₂ hinv₂ ⊢
     omega
@@ -511,12 +495,8 @@ private theorem compilesOn_iterLam {Γ : List (Ty B.G)} {c : Ty B.G} {n : Tm E �
   · rintro ⟨s, k, η⟩ ⟨⟨hη, hk⟩, hs⟩
     exact Tm.isChargeBoundUnder_toVal_of_bind π
       (isChargeBoundUnder_toVal_of_mem_within (Tm.eval_iterLam π · n body i) hη hk) hs
-  · simp only [Tm.den_iterLam, map_bind, bind_map_left]
-    congr 1
-    funext k
-    congr 1
-    funext s
-    rw [Nat.map_iterateM_of_leftInverse (g := toVal c) (toVal_toFO c hc)]
+  · simp only [Tm.den_iterLam, map_bind, bind_map_left,
+      Nat.map_iterateM_of_leftInverse (toVal_toFO c hc)]
     rfl
 
 /-! ### The induction -/
@@ -685,11 +665,10 @@ theorem Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le {gIn gOut : B.G}
   have hinput : C.Hom (P.prod ρ.nat (ρ.ground gIn)) (ρ.env _ hΓ)
       fun p : ℕ × B.den gIn => (p.1, p.2, PUnit.unit) :=
     P.pair_mem (P.fst_mem _ _) (P.pair_mem (P.snd_mem _ _) (hconst _ _ _))
-  refine (((ht.isPolyRealizableWithSilentOn C ρ interface hnat hconst htag hcall hanswer π q allows
+  exact (((ht.isPolyRealizableWithSilentOn C ρ interface hnat hconst htag hcall hanswer π q allows
     hrounds hcallOut hprim hprimOut hΓ trivial hM).precomp hinput).mono fun p _ =>
-      FreeM.isChargeBoundUnder_of_costUnder_le ?_).congr fun p => id_map _
-  rw [zero_add]
-  exact hcost p
+      FreeM.isChargeBoundUnder_of_costUnder_le ((zero_add _).trans_le (hcost p))).congr
+        fun p => id_map _
 
 end Compile
 

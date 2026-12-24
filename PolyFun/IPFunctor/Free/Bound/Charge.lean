@@ -43,9 +43,8 @@ variable {I : Type uI} {P : Endo.{uI, uA, uB} I} {X : I → Type v} {s : I}
 
 /-- The indexed natural-number charge bound is the spent-amount charge bound of the erasure. -/
 theorem isChargeBound_iff_toSigmaFreeM (x : IFreeM P X s) (c : (s : I) → P.A s → ℕ) (n : ℕ) :
-    x.IsChargeBound c n ↔ (toSigmaFreeM P x).IsChargeBound (fun a => c a.1 a.2) n := by
-  rw [PFunctor.FreeM.isChargeBound_iff_isRollBound_nat]
-  rfl
+    x.IsChargeBound c n ↔ (toSigmaFreeM P x).IsChargeBound (fun a => c a.1 a.2) n :=
+  (PFunctor.FreeM.isChargeBound_iff_isRollBound_nat ..).symm
 
 /-- The worst-case cost of an indexed program: the cost of its erasure, with each call charged at
 its state. -/
