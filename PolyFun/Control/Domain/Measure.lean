@@ -67,14 +67,10 @@ theorem success_apply_univ : success ν Set.univ = ν (Set.range value) := by
 /-- The failure mass is the mass of bottom plus the mass of the errors. -/
 theorem failureMass_eq_measure_bot_add_measure_range_error :
     failureMass ν = ν {⊥} + ν (Set.range error) := by
-  have hne : ∀ (e : ε) (x : α), (error e : DomainResult ε α) ≠ value x :=
-    fun e x h => value_ne_error x e h.symm
   have hsplit : (Set.range (value : α → DomainResult ε α))ᶜ = {⊥} ∪ Set.range error := by
     ext d
-    induction d using inductionOn <;> simp [hne]
-  have hdisjoint : Disjoint ({⊥} : Set (DomainResult ε α)) (Set.range error) :=
-    Set.disjoint_singleton_left.2 fun ⟨e, he⟩ => error_ne_bot e he
-  rw [failureMass, hsplit, measure_union hdisjoint measurableSet_range_error]
+    induction d using inductionOn <;> simp [(value_ne_error _ _).symm]
+  rw [failureMass, hsplit, measure_union (by simp) measurableSet_range_error]
 
 /-- The values and the failures together carry the total mass. -/
 theorem success_apply_univ_add_failureMass : success ν Set.univ + failureMass ν = ν Set.univ := by
@@ -98,9 +94,8 @@ theorem defect_success [IsSubprobabilityMeasure ν] :
     (success ν).defect = ν.defect + failureMass ν := by
   have htotal : success ν Set.univ + failureMass ν ≤ 1 :=
     (success_apply_univ_add_failureMass ν).trans_le (measure_univ_le ν)
-  have hcancel : AddLECancellable (success ν Set.univ) := ENNReal.cancel_of_ne (measure_ne_top _ _)
   rw [Measure.defect, Measure.defect, ← success_apply_univ_add_failureMass ν, ← tsub_tsub,
-    tsub_add_cancel_of_le (hcancel.le_tsub_of_add_le_left htotal)]
+    tsub_add_cancel_of_le (ENNReal.le_sub_of_add_le_left (measure_ne_top _ _) htotal)]
 
 /-- For a probability measure, the mass that `success ν` is missing is the failure mass. -/
 theorem defect_success_eq_failureMass [IsProbabilityMeasure ν] :

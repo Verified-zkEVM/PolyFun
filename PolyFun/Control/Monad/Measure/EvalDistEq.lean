@@ -110,8 +110,7 @@ structure on their outputs. -/
 theorem evalDist_eq [MeasurableSpace α] {mx : m α} {my : m' α} (h : EvalDistEq mx my) :
     evalDist mx = evalDist my := by
   ext s hs
-  have hp : Measurable fun x : α ↦ x ∈ s := measurableSet_setOfPred.mp hs
-  simpa using (prEvent_eq_evalDist mx _ hp).symm.trans ((h _).trans (prEvent_eq_evalDist my _ hp))
+  simpa [prEvent_eq_evalDist _ _ hs.mem] using h (· ∈ s)
 
 /-- Computations with the same output measure in a discrete structure are equal in
 distribution. -/
@@ -131,8 +130,7 @@ theorem _root_.evalDistEq_iff_forall_prEvent_eq_output [Countable α] {mx : m α
       ∀ x, prEvent ((fun y ↦ y = x) <$> mx) = prEvent ((fun y ↦ y = x) <$> my) := by
   let : MeasurableSpace α := ⊤
   refine ⟨fun h x ↦ h (· = x), fun h ↦ of_evalDist_eq (Measure.ext_of_singleton fun x ↦ ?_)⟩
-  rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton]
-  exact h x
+  simpa only [prEvent_eq_evalDist_singleton] using h x
 
 /-- Binds of computations and continuations equal in distribution are equal in distribution. -/
 theorem bind {mx : m α} {my : m' α} (h : EvalDistEq mx my) {f : α → m β} {g : α → m' β}

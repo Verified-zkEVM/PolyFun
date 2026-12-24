@@ -130,14 +130,14 @@ variable [Monad m] [LawfulMonad m] [ExactMonadAttach m]
 /-- From `s`, `pure a` reaches only the pair `(a, s)`. -/
 @[simp, grind =]
 theorem StateT.supportFrom_pure {σ : Type u} (s : σ) (a : α) :
-    StateT.supportFrom s (pure a : StateT σ m α) = {(a, s)} := by
-  rw [StateT.supportFrom, StateT.run_pure, support_pure]
+    StateT.supportFrom s (pure a : StateT σ m α) = {(a, s)} :=
+  support_pure (a, s)
 
 /-- In any environment, `pure a` reaches only `a`. -/
 @[simp, grind =]
 theorem ReaderT.supportAt_pure {ρ : Type u} (r : ρ) (a : α) :
-    ReaderT.supportAt r (pure a : ReaderT ρ m α) = {a} := by
-  rw [ReaderT.supportAt, ReaderT.run_pure, support_pure]
+    ReaderT.supportAt r (pure a : ReaderT ρ m α) = {a} :=
+  support_pure a
 
 /-- Each reachable pair `(a, s')` supplies both arguments for the rest of the run. The
 continuation `f a` starts in `s'`. Taking the union of its outcomes gives the exact bind law
@@ -146,18 +146,16 @@ from exact support in the base monad. -/
 theorem StateT.supportFrom_bind {σ : Type u} (s : σ) (x : StateT σ m α)
     (f : α → StateT σ m β) :
     StateT.supportFrom s (x >>= f)
-      = ⋃ p ∈ StateT.supportFrom s x, StateT.supportFrom p.2 (f p.1) := by
-  rw [StateT.supportFrom, StateT.run_bind, support_bind]
-  rfl
+      = ⋃ p ∈ StateT.supportFrom s x, StateT.supportFrom p.2 (f p.1) :=
+  support_bind (x.run s) fun p => (f p.1).run p.2
 
 /-- The environment version, where the same `r` is threaded to both sides. -/
 @[simp]
 theorem ReaderT.supportAt_bind {ρ : Type u} (r : ρ) (x : ReaderT ρ m α)
     (f : α → ReaderT ρ m β) :
     ReaderT.supportAt r (x >>= f)
-      = ⋃ a ∈ ReaderT.supportAt r x, ReaderT.supportAt r (f a) := by
-  rw [ReaderT.supportAt, ReaderT.run_bind, support_bind]
-  rfl
+      = ⋃ a ∈ ReaderT.supportAt r x, ReaderT.supportAt r (f a) :=
+  support_bind (x.run r) fun a => (f a).run r
 
 /-- Mapping the value maps the first component of each reachable pair and keeps the final
 state. -/
@@ -170,9 +168,8 @@ theorem StateT.supportFrom_map {σ : Type u} (s : σ) (g : α → β) (x : State
 
 @[simp]
 theorem ReaderT.supportAt_map {ρ : Type u} (r : ρ) (g : α → β) (x : ReaderT ρ m α) :
-    ReaderT.supportAt r (g <$> x) = g '' ReaderT.supportAt r x := by
-  rw [ReaderT.supportAt, ReaderT.run_map, support_map]
-  rfl
+    ReaderT.supportAt r (g <$> x) = g '' ReaderT.supportAt r x :=
+  support_map g (x.run r)
 
 end
 
@@ -209,7 +206,7 @@ scoped notation:50 x:51 " ⊭[" s "] " p:51 => MonadAttach.StateT.NoOutputFrom s
 counterpart of `support_eq_setOf_someOutput`. -/
 theorem StateT.supportFrom_eq_setOf_someOutputFrom {σ : Type u} (s : σ) (x : StateT σ m α) :
     StateT.supportFrom s x = {q | StateT.SomeOutputFrom s (fun a s' => (a, s') = q) x} :=
-  Set.ext fun q => ⟨fun hq => ⟨q, hq, rfl⟩, fun ⟨_, hb, hbq⟩ => hbq ▸ hb⟩
+  Set.ext fun _ => exists_eq_right.symm
 
 section
 
@@ -233,30 +230,23 @@ theorem StateT.someOutputFrom_pure {σ : Type u} (s : σ) (p : α → σ → Pro
 theorem StateT.allOutputsFrom_bind {σ : Type u} (s : σ) (p : β → σ → Prop)
     (x : StateT σ m α) (f : α → StateT σ m β) :
     StateT.AllOutputsFrom s p (x >>= f)
-      ↔ ∀ q ∈ StateT.supportFrom s x, StateT.AllOutputsFrom q.2 p (f q.1) := by
-  constructor
-  · intro h q hq a ha
-    exact h a (by rw [StateT.supportFrom_bind]; exact Set.mem_biUnion hq ha)
-  · intro h a ha
-    rw [StateT.supportFrom_bind] at ha
-    obtain ⟨q, hq, ha'⟩ := Set.mem_iUnion₂.mp ha
-    exact h q hq a ha'
+      ↔ ∀ q ∈ StateT.supportFrom s x, StateT.AllOutputsFrom q.2 p (f q.1) :=
+  allOutputs_bind (fun q : β × σ => p q.1 q.2) (x.run s) fun q => (f q.1).run q.2
 
 /-- The indexed angelic bind rule. -/
 @[simp]
 theorem StateT.someOutputFrom_bind {σ : Type u} (s : σ) (p : β → σ → Prop)
     (x : StateT σ m α) (f : α → StateT σ m β) :
     StateT.SomeOutputFrom s p (x >>= f)
-      ↔ ∃ q ∈ StateT.supportFrom s x, StateT.SomeOutputFrom q.2 p (f q.1) := by
-  simp only [StateT.SomeOutputFrom, StateT.supportFrom_bind, Set.mem_iUnion, exists_prop]
-  tauto
+      ↔ ∃ q ∈ StateT.supportFrom s x, StateT.SomeOutputFrom q.2 p (f q.1) :=
+  someOutput_bind (fun q : β × σ => p q.1 q.2) (x.run s) fun q => (f q.1).run q.2
 
 end
 
 theorem StateT.not_someOutputFrom_iff_noOutputFrom {σ : Type u} (s : σ) (p : α → σ → Prop)
     (x : StateT σ m α) :
-    ¬ StateT.SomeOutputFrom s p x ↔ StateT.NoOutputFrom s p x := by
-  simp [StateT.SomeOutputFrom, StateT.NoOutputFrom, StateT.AllOutputsFrom]
+    ¬ StateT.SomeOutputFrom s p x ↔ StateT.NoOutputFrom s p x :=
+  not_someOutput_iff_noOutput (fun q : α × σ => p q.1 q.2) (x.run s)
 
 theorem StateT.allOutputsFrom_mono {σ : Type u} {s : σ} {p q : α → σ → Prop}
     (h : ∀ a s', p a s' → q a s') {x : StateT σ m α}

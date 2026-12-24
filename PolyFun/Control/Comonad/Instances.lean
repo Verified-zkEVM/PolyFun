@@ -50,19 +50,19 @@ instance : Comonad Id where
 -- Lawfulness Proofs for Id
 
 instance : LawfulCoapplicative Id where
-  id_map := by simp [Functor.map]
-  comp_map := by simp [Functor.map]
-  map_const := by simp [Functor.mapConst, Functor.map]
-  coseqLeft_eq := by simp [CoseqLeft.coseqLeft, coseqLeft, Functor.map, coseq]
-  coseqRight_eq := by simp [CoseqRight.coseqRight, coseqRight, Functor.map, coseq]
-  coseq_assoc := by simp [coseq, Functor.map, Equiv.prodAssoc]
-  map_coseq := by simp [coseq, Functor.map]
+  id_map _ := rfl
+  comp_map _ _ _ := rfl
+  map_const := rfl
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
+  coseq_assoc _ _ _ := rfl
+  map_coseq _ _ _ _ := rfl
 
 instance : LawfulComonad Id where
-  map_eq_extend_extract := by simp [Functor.map, extend, Extract.extract]
-  extend_extract := by simp [extend, Extract.extract]
-  extract_extend := by simp [extract, extend]
-  extend_assoc := by simp [extend]
+  map_eq_extend_extract _ _ := rfl
+  extend_extract _ := rfl
+  extract_extend _ _ := rfl
+  extend_assoc _ _ _ := rfl
 
 end Id
 
@@ -96,33 +96,23 @@ instance : Comonad (Prod ε) where
 -- Lawfulness Proofs for Prod ε
 
 instance : LawfulFunctor (Prod ε) where
-  id_map := by simp [Functor.map]
-  comp_map := by simp [Functor.map]
-  map_const := by simp [Functor.mapConst, Functor.map]
+  id_map _ := rfl
+  comp_map _ _ _ := rfl
+  map_const := rfl
 
 instance : LawfulCoapplicative (Prod ε) where
   -- Inherits LawfulFunctor proofs
-  coseqLeft_eq := by intros; simp [coseqLeft]
-  coseqRight_eq := by intros; simp [coseqRight]
-  coseq_assoc := by
-    intros α β γ wa wb wc
-    apply Prod.ext
-    · -- first component: the shared environment
-      simp only [coseq, Functor.map]
-    · -- second component: the reassociated values
-      simp only [coseq, Functor.map, Equiv.prodAssoc_apply]
-  map_coseq := by
-    intro _ _ _ _ f g wa wb
-    cases wa
-    cases wb
-    rfl
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
+  coseq_assoc _ _ _ := rfl
+  map_coseq _ _ _ _ := rfl
 
 instance : LawfulComonad (Prod ε) where
   -- Inherits LawfulFunctor proofs
-  map_eq_extend_extract := by simp [Functor.map, extend, extract]
-  extend_extract := by simp [extend, extract]
-  extract_extend := by simp [extract, extend]
-  extend_assoc := by simp [extend]
+  map_eq_extend_extract _ _ := rfl
+  extend_extract _ := rfl
+  extract_extend _ _ := rfl
+  extend_assoc _ _ _ := rfl
 
 end Prod
 
@@ -177,7 +167,6 @@ end NonEmptyList
 
 -- Define instances for Stream
 namespace Stream'
-variable {α β γ : Type u}
 
 instance instFunctorStream : Functor Stream' where
   map := Stream'.map
@@ -204,53 +193,24 @@ instance : Comonad Stream' where
 -- Lawfulness Proofs for Stream'
 
 instance : LawfulFunctor Stream' where
-  id_map := by
-    intros α s; apply Stream'.ext; intro n
-    simp [Functor.map, Stream'.map, Stream'.get]
-  comp_map := by
-    intros α β γ g h s; apply Stream'.ext; intro n
-    simp [Functor.map, Stream'.map, Stream'.get, Function.comp_apply]
-  map_const := by
-    intros
-    simp [Functor.mapConst, Functor.map]
+  id_map _ := rfl
+  comp_map _ _ _ := rfl
+  map_const := rfl
 
 instance : LawfulCoapplicative Stream' where
-  coseqLeft_eq := by
-    intros α β s₁ s₂; apply Stream'.ext; intro n
-    -- Explicitly state the default definition in simp
-    simp [CoseqLeft.coseqLeft, Functor.map, coseq, Stream'.map, Stream'.zip, Stream'.get]
-  coseqRight_eq := by
-    intros α β s₁ s₂; apply Stream'.ext; intro n
-    -- Explicitly state the default definition in simp
-    simp [CoseqRight.coseqRight, Functor.map, coseq, Stream'.map, Stream'.zip, Stream'.get]
-  coseq_assoc := by
-    intros α β γ s₁ s₂ s₃; apply Stream'.ext; intro n
-    simp only [Functor.map, coseq, Stream'.map, Stream'.get, Stream'.zip, Equiv.prodAssoc_apply]
-  map_coseq := by
-    intro _ _ _ _ f g s₁ s₂
-    apply Stream'.ext
-    intro n
-    simp only [Functor.map, coseq, Stream'.map, Stream'.get, Stream'.zip]
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
+  coseq_assoc _ _ _ := rfl
+  map_coseq _ _ _ _ := rfl
 
 instance : LawfulComonad Stream' where
-  map_eq_extend_extract := by
-    intros α β f s; apply Stream'.ext; intro n
-    simp [Functor.map, extend, extract, Stream'.map, Stream'.get, Stream'.head, Stream'.drop,
-      Function.comp_apply]
-  extend_extract := by
-    intros wa f
-    apply Stream'.ext
-    intro n
-    simp [extend, extract, Stream'.head, Stream'.get, Stream'.drop]
-  extract_extend := by
-    intros wa
-    simp [extend, extract, Stream'.head, Stream'.get]
-  extend_assoc := by
-    intros α β γ s f g
+  map_eq_extend_extract f s := funext fun n => congrArg f (Stream'.head_drop s n).symm
+  extend_extract s := funext (Stream'.head_drop s)
+  extract_extend _ _ := rfl
+  extend_assoc s f g := by
     ext n
-    simp only [extend, Stream'.get]
-    congr 1; ext m
-    simp [Stream'.get, Stream'.drop, Nat.add_comm n m]
+    simp only [extend, Stream'.get, Stream'.drop_drop, Nat.add_comm n]
+    rfl
 
 end Stream'
 
@@ -284,40 +244,19 @@ instance : Comonad NonEmptyList where
 -- Lawfulness proofs for NonEmptyList
 
 instance : LawfulFunctor NonEmptyList where
-  id_map := by
-    intro α ⟨hd, tl⟩
-    simp only [Functor.map, map, id, List.map_id_fun]
-  comp_map := by
-    intros
-    simp [Functor.map, NonEmptyList.map_map]
-  map_const := by
-    intro
-    simp [Functor.map, Functor.mapConst]
+  id_map nel := congrArg (mk nel.head) (List.map_id nel.tail)
+  comp_map g h nel := (map_map g h nel).symm
+  map_const := rfl
 
 instance : LawfulCoapplicative NonEmptyList where
-  coseqLeft_eq := by
-    intros
-    simp [CoseqLeft.coseqLeft, Functor.map, NonEmptyList.map]
-  coseqRight_eq := by
-    intros
-    simp [CoseqRight.coseqRight, Functor.map, NonEmptyList.map]
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
   coseq_assoc := by
     intro _ _ _ ⟨ha, la⟩ ⟨hb, lb⟩ ⟨hc, lc⟩
     simp only [Functor.map, coseq, zip, NonEmptyList.map, Equiv.prodAssoc_apply]
     congr 1
-    induction la generalizing lb lc with
-    | nil => simp [List.zip]
-    | cons h t ih =>
-      cases lb with
-      | nil => simp [List.zip]
-      | cons h2 t2 =>
-        cases lc with
-        | nil => simp [List.zip]
-        | cons h3 t3 => simp_all
-  map_coseq := by
-    intro _ _ _ _ f g ⟨ha, la⟩ ⟨hb, lb⟩
-    simp only [Functor.map, coseq, zip, NonEmptyList.map, List.zip_map]
-    rfl
+    apply List.ext_getElem <;> simp [Nat.min_assoc]
+  map_coseq f g wa wb := congrArg (mk (f wa.head, g wb.head)) List.zip_map.symm
 
 theorem filterMap_fromList?_tails_map (f : α → β) (l : List α) :
     List.map (fun nel : NonEmptyList α => f nel.head)
@@ -339,10 +278,8 @@ theorem filterMap_fromList?_tails_map_list (f : α → β) (l : List α) :
   | cons h t ih => simp [List.tails, fromList?, map, ih]
 
 theorem tails_map (f : α → β) (nel : NonEmptyList α) :
-    tails (map f nel) = map (map f) (tails nel) := by
-  obtain ⟨h, t⟩ := nel
-  simp only [tails, map]; congr 1
-  exact filterMap_fromList?_tails_map_list f t
+    tails (map f nel) = map (map f) (tails nel) :=
+  congrArg (mk (map f nel)) (filterMap_fromList?_tails_map_list f nel.tail)
 
 theorem filterMap_fromList?_tails_tails (l : List α) :
     List.filterMap NonEmptyList.fromList? (List.tails
@@ -352,30 +289,16 @@ theorem filterMap_fromList?_tails_tails (l : List α) :
   | nil => rfl
   | cons h t ih => simp only [List.tails, List.filterMap, fromList?, List.map, tails, ih]
 
-theorem tails_tails (nel : NonEmptyList α) : tails (tails nel) = map tails (tails nel) := by
-  obtain ⟨h, t⟩ := nel
-  simp only [tails, map]; congr 1
-  exact filterMap_fromList?_tails_tails t
+theorem tails_tails (nel : NonEmptyList α) : tails (tails nel) = map tails (tails nel) :=
+  congrArg (mk (tails nel)) (filterMap_fromList?_tails_tails nel.tail)
 
 instance : LawfulComonad NonEmptyList where
-  map_eq_extend_extract := by
-    intro _ _ f ⟨h, t⟩
-    simp only [Functor.map, extend, extract, tails, map, Function.comp]
-    congr 1
-    exact (filterMap_fromList?_tails_map f t).symm
-  extend_extract := by
-    intro _ ⟨h, t⟩
-    simp only [extend, extract, tails, map]
-    congr 1
-    exact filterMap_fromList?_tails_head t
-  extract_extend := by
-    intro _ _ ⟨h, t⟩ f
-    simp [extend, extract, tails, map]
-  extend_assoc := by
-    intro _ _ _ ⟨h, t⟩ f g
-    simp only [extend]
-    rw [tails_map f (tails ⟨h, t⟩), map_map (map f) g, tails_tails ⟨h, t⟩,
-      map_map tails (g ∘ map f)]
+  map_eq_extend_extract f nel :=
+    congrArg (mk (f nel.head)) (filterMap_fromList?_tails_map f nel.tail).symm
+  extend_extract nel := congrArg (mk nel.head) (filterMap_fromList?_tails_head nel.tail)
+  extract_extend _ _ := rfl
+  extend_assoc nel f g := by
+    simp only [extend, tails_map, tails_tails, map_map]
     rfl
 
 end NonEmptyList
@@ -460,13 +383,13 @@ theorem iterateLeft_map (f : α → β) (ls : List α) (c : α) (rs : List α) :
     iterateLeft (map f ⟨ls, c, rs⟩) = List.map (map f) (iterateLeft ⟨ls, c, rs⟩) := by
   induction ls generalizing c rs with
   | nil => simp [iterateLeft]
-  | cons l ls' ih => simp only [map, iterateLeft, List.map]; exact congrArg _ (ih l (c :: rs))
+  | cons l ls' ih => simpa [iterateLeft] using ih l (c :: rs)
 
 theorem iterateRight_map (f : α → β) (ls : List α) (c : α) (rs : List α) :
     iterateRight (map f ⟨ls, c, rs⟩) = List.map (map f) (iterateRight ⟨ls, c, rs⟩) := by
   induction rs generalizing ls c with
   | nil => simp [iterateRight]
-  | cons r rs' ih => simp only [map, iterateRight, List.map]; exact congrArg _ (ih (c :: ls) r)
+  | cons r rs' ih => simpa [iterateRight] using ih (c :: ls) r
 
 theorem duplicate_map (f : α → β) (l : List α) (c : α) (r : List α) :
     duplicate (map f ⟨l, c, r⟩) = map (map f) (duplicate ⟨l, c, r⟩) := by
@@ -480,22 +403,14 @@ theorem iterateLeft_duplicate (ls : List α) (c : α) (rs : List α) :
     List.map duplicate (iterateLeft ⟨ls, c, rs⟩) := by
   induction ls generalizing c rs with
   | nil => simp [iterateLeft]
-  | cons l ls' ih =>
-    simp only [iterateLeft, List.map]
-    congr 1
-    · simp [duplicate, iterateRight]
-    · convert ih l (c :: rs) using 2; simp [iterateRight]
+  | cons l ls' ih => simpa [iterateLeft, iterateRight] using ih l (c :: rs)
 
 theorem iterateRight_duplicate (ls : List α) (c : α) (rs : List α) :
     iterateRight ⟨iterateLeft ⟨ls, c, rs⟩, ⟨ls, c, rs⟩, iterateRight ⟨ls, c, rs⟩⟩ =
     List.map duplicate (iterateRight ⟨ls, c, rs⟩) := by
   induction rs generalizing ls c with
   | nil => simp [iterateRight]
-  | cons r rs' ih =>
-    simp only [iterateRight, List.map]
-    congr 1
-    · simp [duplicate, iterateLeft]
-    · convert ih (c :: ls) r using 2; simp [iterateLeft]
+  | cons r rs' ih => simpa [iterateLeft, iterateRight] using ih (c :: ls) r
 
 theorem duplicate_duplicate (l : List α) (c : α) (r : List α) :
     duplicate (duplicate ⟨l, c, r⟩) = map duplicate (duplicate ⟨l, c, r⟩) := by
@@ -506,13 +421,13 @@ theorem duplicate_duplicate (l : List α) (c : α) (r : List α) :
 
 /-- Mapping a zipper maps every context in its duplication. -/
 theorem duplicate_map' (f : α → β) (z : Zipper α) :
-    duplicate (map f z) = map (map f) (duplicate z) := by
-  cases z; exact duplicate_map _ _ _ _
+    duplicate (map f z) = map (map f) (duplicate z) :=
+  duplicate_map f z.left z.focus z.right
 
 /-- Duplicating contexts twice agrees with duplicating each individual context. -/
 theorem duplicate_duplicate' (z : Zipper α) :
-    duplicate (duplicate z) = map duplicate (duplicate z) := by
-  cases z; exact duplicate_duplicate _ _ _
+    duplicate (duplicate z) = map duplicate (duplicate z) :=
+  duplicate_duplicate z.left z.focus z.right
 
 /-- Pair two zippers element-wise, truncating to the shorter side. -/
 def coseq (za : Zipper α) (zb : Zipper β) : Zipper (α × β) :=
@@ -540,33 +455,15 @@ instance : Comonad Zipper where
 instance : LawfulFunctor Zipper where
   id_map := by intro _ ⟨l, f, r⟩; simp [Functor.map, map]
   comp_map := by intro _ _ _ g h ⟨l, f, r⟩; simp [Functor.map, map, List.map_map]
-  map_const := by intros; rfl
+  map_const := rfl
 
 instance : LawfulCoapplicative Zipper where
-  coseqLeft_eq := by intros; rfl
-  coseqRight_eq := by intros; rfl
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
   coseq_assoc := by
     intro _ _ _ ⟨la, fa, ra⟩ ⟨lb, fb, rb⟩ ⟨lc, fc, rc⟩
     simp only [Functor.map, Coseq.coseq, coseq, map, Equiv.prodAssoc_apply]
-    congr 1
-    · induction la generalizing lb lc with
-      | nil => simp [List.zip]
-      | cons h t ih =>
-        cases lb with
-        | nil => simp [List.zip]
-        | cons h2 t2 =>
-          cases lc with
-          | nil => simp [List.zip]
-          | cons h3 t3 => simp_all
-    · induction ra generalizing rb rc with
-      | nil => simp [List.zip]
-      | cons h t ih =>
-        cases rb with
-        | nil => simp [List.zip]
-        | cons h2 t2 =>
-          cases rc with
-          | nil => simp [List.zip]
-          | cons h3 t3 => simp_all
+    congr 1 <;> apply List.ext_getElem <;> simp [Nat.min_assoc]
   map_coseq := by
     intro _ _ _ _ f g ⟨la, fa, ra⟩ ⟨lb, fb, rb⟩
     simp only [Functor.map, Coseq.coseq, coseq, map, List.zip_map]
@@ -575,25 +472,14 @@ instance : LawfulCoapplicative Zipper where
 instance : LawfulComonad Zipper where
   map_eq_extend_extract := by
     intro _ _ f ⟨l, c, r⟩
-    simp only [Functor.map, Extend.extend, Extract.extract, duplicate, map, Function.comp,
-      extract]
-    congr 1
-    · rw [← List.map_map, iterateLeft_map_extract]
-    · rw [← List.map_map, iterateRight_map_extract]
+    simp [Functor.map, Extend.extend, Extract.extract, ← List.map_map, iterateLeft_map_extract,
+      iterateRight_map_extract]
   extend_extract := by
     intro _ ⟨l, c, r⟩
-    simp only [Extend.extend, Extract.extract, duplicate, map]
-    congr 1
-    · exact iterateLeft_map_extract l c r
-    · exact iterateRight_map_extract l c r
-  extract_extend := by
-    intro _ _ ⟨l, c, r⟩ f
-    simp [Extend.extend, Extract.extract, duplicate, map, extract]
-  extend_assoc := by
-    intro _ _ _ z f g
-    change map g (duplicate (map f (duplicate z))) =
-        map (fun w'a => g (map f (duplicate w'a))) (duplicate z)
-    rw [duplicate_map', duplicate_duplicate', map_comp, map_comp]
+    simp [Extend.extend, Extract.extract, iterateLeft_map_extract, iterateRight_map_extract]
+  extract_extend _ _ := rfl
+  extend_assoc z f g := by
+    simp only [Extend.extend, duplicate_map', duplicate_duplicate', map_comp]
     rfl
 
 end List.Zipper
@@ -653,37 +539,24 @@ instance instComonad [Comonad w] : Comonad (EnvT e w) where
 -- Lawfulness proofs, derived from the base comonad `w`
 
 instance instLawfulFunctor [Functor w] [LawfulFunctor w] : LawfulFunctor (EnvT e w) where
-  id_map := by intros α wa; cases wa; simp [Functor.map, id_map]
-  comp_map := by intros α β γ g h wa; cases wa; simp [Functor.map, comp_map]
-  map_const := by intros; rfl
+  id_map wa := congrArg (mk · wa.env) (id_map wa.runEnvT)
+  comp_map g h wa := congrArg (mk · wa.env) (comp_map g h wa.runEnvT)
+  map_const := rfl
 
 instance instLawfulCoapplicative [Coapplicative w] [LawfulCoapplicative w] :
     LawfulCoapplicative (EnvT e w) where
   -- Requires LawfulFunctor w
-  coseqLeft_eq := by intros α β wa wb; cases wa; cases wb; simp [coseqLeft, Functor.map,
-    Coseq.coseq]
-  coseqRight_eq := by intros α β wa wb; cases wa; cases wb; simp [coseqRight, Functor.map,
-    Coseq.coseq]
-  coseq_assoc := by
-    intro _ _ _ ⟨ra, ea⟩ ⟨rb, eb⟩ ⟨rc, ec⟩
-    simp only [Functor.map, Coseq.coseq]
-    exact congrArg (EnvT.mk · ea) (coseq_assoc ra rb rc)
-  map_coseq := by
-    intro _ _ _ _ f g ⟨ra, ea⟩ ⟨rb, eb⟩
-    simp only [Functor.map, Coseq.coseq]
-    exact congrArg (EnvT.mk · ea) (map_coseq f g ra rb)
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
+  coseq_assoc wa wb wc :=
+    congrArg (mk · wa.env) (coseq_assoc wa.runEnvT wb.runEnvT wc.runEnvT)
+  map_coseq f g wa wb := congrArg (mk · wa.env) (map_coseq f g wa.runEnvT wb.runEnvT)
 
 instance instLawfulComonad [Comonad w] [LawfulComonad w] : LawfulComonad (EnvT e w) where
-  map_eq_extend_extract := by
-    intro _ _ f ⟨r, e⟩
-    simp only [Functor.map, Extend.extend, Extract.extract, Function.comp]
-    exact congrArg (EnvT.mk · e) (map_eq_extend_extract f r)
-  extend_extract := by intros α wa; cases wa; simp [extend, extract, extend_extract]
-  extract_extend := by intros α β wa f; cases wa; simp [extend, extract, extract_extend]
-  extend_assoc := by
-    intro _ _ _ ⟨r, e⟩ f g
-    simp only [Extend.extend]
-    exact congrArg (EnvT.mk · e) (extend_assoc r _ _)
+  map_eq_extend_extract f wa := congrArg (mk · wa.env) (map_eq_extend_extract f wa.runEnvT)
+  extend_extract wa := congrArg (mk · wa.env) (extend_extract wa.runEnvT)
+  extract_extend wa _ := extract_extend wa.runEnvT _
+  extend_assoc wa _ _ := congrArg (mk · wa.env) (extend_assoc wa.runEnvT _ _)
 
 end EnvT
 
@@ -740,60 +613,38 @@ instance instComonad [Comonad w] : Comonad (StoreT s w) where
 -- Lawfulness proofs, derived from the base comonad `w`
 
 instance instLawfulFunctor [Functor w] [LawfulFunctor w] : LawfulFunctor (StoreT s w) where
-  id_map := by intros α wa; cases wa; simp [Functor.map]
-  comp_map := by intros α β γ g h wa; cases wa; simp [Functor.map, Function.comp_assoc]
-  map_const := by intros; rfl
+  id_map wa := congrArg (mk · wa.pos) (id_map wa.runStoreT)
+  comp_map g h wa := congrArg (mk · wa.pos) (comp_map (g ∘ ·) (h ∘ ·) wa.runStoreT)
+  map_const := rfl
 
 instance instLawfulCoapplicative [Coapplicative w] [LawfulCoapplicative w] :
     LawfulCoapplicative (StoreT s w) where
-  coseqLeft_eq := by intros; rfl
-  coseqRight_eq := by intros; rfl
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
   coseq_assoc := by
     intro α β γ ⟨ra, pa⟩ ⟨rb, pb⟩ ⟨rc, pc⟩
     simp only [Functor.map, Coseq.coseq]
-    have hLeft := map_coseq
-      (fun x : (s → α) × (s → β) => fun s' => (x.1 s', x.2 s'))
-      (id : (s → γ) → (s → γ))
+    have hLeft := map_coseq (fun (x : (s → α) × (s → β)) s' => (x.1 s', x.2 s')) id
       (Coseq.coseq ra rb) rc
-    simp only [id_map] at hLeft
-    rw [← hLeft]
-    have hRight := map_coseq
-      (id : (s → α) → (s → α))
-      (fun x : (s → β) × (s → γ) => fun s' => (x.1 s', x.2 s'))
+    have hRight := map_coseq id (fun (x : (s → β) × (s → γ)) s' => (x.1 s', x.2 s'))
       ra (Coseq.coseq rb rc)
-    simp only [id_map] at hRight
-    rw [← hRight]
-    repeat rw [← comp_map]
-    simpa [Function.comp_def] using
-      congrArg
-        (Functor.map
-          (fun p : (s → α) × ((s → β) × (s → γ)) =>
-            fun s' => (p.1 s', (p.2.1 s', p.2.2 s'))))
-        (coseq_assoc ra rb rc)
+    rw [id_map] at hLeft hRight
+    rw [← hLeft, ← hRight, ← coseq_assoc ra rb rc]
+    simp only [← comp_map]
+    rfl
   map_coseq := by
     intro α β α' β' f g ⟨ra, pa⟩ ⟨rb, pb⟩
     simp only [Functor.map, Coseq.coseq]
     rw [← map_coseq (fun h : s → α => f ∘ h) (fun h : s → β => g ∘ h) ra rb]
-    repeat rw [← comp_map]
+    simp only [← comp_map]
     rfl
 
 instance instLawfulComonad [Comonad w] [LawfulComonad w] : LawfulComonad (StoreT s w) where
-  map_eq_extend_extract := by
-    intro _ _ f ⟨r, p⟩
-    change StoreT.mk _ _ = StoreT.mk _ _
-    congr 1
-    rw [map_eq_extend_extract (f := fun g => f ∘ g)]; rfl
-  extend_extract := by
-    intro _ ⟨r, p⟩
-    change StoreT.mk _ _ = StoreT.mk _ _
-    congr 1
-    exact extend_extract r
-  extract_extend := by intros α β wa f; cases wa; simp [extend, extract, extract_extend]
-  extend_assoc := by
-    intro _ _ _ ⟨r, p⟩ f g
-    change StoreT.mk _ _ = StoreT.mk _ _
-    congr 1
-    exact extend_assoc r _ _
+  map_eq_extend_extract f wa :=
+    congrArg (mk · wa.pos) (map_eq_extend_extract (f ∘ ·) wa.runStoreT)
+  extend_extract wa := congrArg (mk · wa.pos) (extend_extract wa.runStoreT)
+  extract_extend wa _ := congrFun (extract_extend wa.runStoreT _) wa.pos
+  extend_assoc wa _ _ := congrArg (mk · wa.pos) (extend_assoc wa.runStoreT _ _)
 
 end StoreT
 

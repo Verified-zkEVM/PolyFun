@@ -83,7 +83,7 @@ variable {S₁ S₂ S₃ : Type u} {A : Coalg F S₁} {B : Coalg F S₂} {C : Co
 
 instance : FunLike (Coalg.Hom A B) S₁ S₂ where
   coe := Coalg.Hom.toFun
-  coe_injective f g h := by cases f; cases g; congr
+  coe_injective | ⟨_, _⟩, ⟨_, _⟩, rfl => rfl
 
 @[ext]
 theorem ext {f g : Coalg.Hom A B} (h : ∀ x, f x = g x) : f = g :=
@@ -94,17 +94,15 @@ variable [LawfulFunctor F]
 /-- The identity coalgebra morphism. -/
 def id (A : Coalg F S₁) : Coalg.Hom A A where
   toFun := _root_.id
-  comm := by funext x; simp [Function.comp, id_map]
+  comm := funext fun x => id_map (A.out x)
 
 /-- Composition of coalgebra morphisms. -/
 def comp (g : Coalg.Hom B C) (f : Coalg.Hom A B) : Coalg.Hom A C where
   toFun := g.toFun ∘ f.toFun
   comm := by
     funext x
-    have hf := congrFun f.comm x
-    have hg := congrFun g.comm (f.toFun x)
-    simp only [Function.comp_apply] at hf hg ⊢
-    rw [comp_map, hf, hg]
+    have hf : f.toFun <$> A.out x = B.out (f.toFun x) := congrFun f.comm x
+    exact (comp_map ..).trans (hf ▸ congrFun g.comm (f.toFun x))
 
 @[simp]
 theorem id_apply (x : S₁) : (Coalg.Hom.id A) x = x := rfl

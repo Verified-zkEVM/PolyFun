@@ -42,9 +42,10 @@ namespace Option
 
 /-- A lawful lift commutes with `Option.elimM`. -/
 @[simp]
-theorem monadLift_elimM [Monad m] [Monad n] [MonadLift m n] [LawfulMonadLift m n] (x : m (Option α)) (y : m β) (z : α → m β) :
-      monadLift (Option.elimM x y z) =
-        Option.elimM (monadLift x : n (Option α)) (monadLift y) (fun x => monadLift (z x)) :=
-  (monadLift_bind _ _).trans (by congr; funext x; cases x <;> rfl)
+theorem monadLift_elimM [Monad m] [Monad n] [MonadLift m n] [LawfulMonadLift m n]
+    (x : m (Option α)) (y : m β) (z : α → m β) :
+    monadLift (Option.elimM x y z) =
+      Option.elimM (monadLift x : n (Option α)) (monadLift y) (fun x => monadLift (z x)) :=
+  (monadLift_bind _ _).trans (_root_.bind_congr fun o => by cases o <;> rfl)
 
 end Option

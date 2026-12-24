@@ -147,9 +147,9 @@ namespace LawfulGradedMonad
 instance ofLawfulMonad (m : Type u → Type v)
     [Monad m] [LawfulMonad m] :
     LawfulGradedMonad Unit (fun _ => m) where
-  gpure_gbind a f := by simp [gpure, gbind]
-  gbind_gpure x := by simp [gpure, gbind]
-  gbind_assoc x f g := by simp [gbind, bind_assoc]
+  gpure_gbind a f := pure_bind a f
+  gbind_gpure x := bind_pure x
+  gbind_assoc x f g := bind_assoc x f g
 
 end LawfulGradedMonad
 
@@ -255,7 +255,7 @@ instance toIndexedMonad : IndexedMonad G (IxF F) where
   ibind {α β i j k} x f := by
     change F (i⁻¹ * k) β
     have hij : i⁻¹ * k = i⁻¹ * j * (j⁻¹ * k) := by
-      rw [mul_assoc, ← mul_assoc j, mul_inv_cancel, one_mul]
+      rw [mul_assoc, mul_inv_cancel_left]
     rw [hij]
     exact gbind x f
 

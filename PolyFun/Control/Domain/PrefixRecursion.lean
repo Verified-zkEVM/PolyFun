@@ -75,10 +75,8 @@ theorem generateStep_fix_eq
     (hprefix : Function.UsesPrefix (fun xs => body (value xs)))
     (result : Fin n → D) (hresult : body (value result) = result) :
     (generateStep body).fix = value result := by
-  let xs := body (generateStep body).fix
-  have hx : (generateStep body).fix = value xs := generateStep_fix_value body
-  have hfix : body (value xs) = xs := by rw [← hx]
-  exact hx.trans (congrArg value (hprefix.fixedPoint_unique hfix hresult))
+  have hx := generateStep_fix_value body
+  rw [hx, hprefix.fixedPoint_unique (congrArg body hx.symm) hresult]
 
 /-- If `body (value xs)` follows `step` on each strict prefix of `xs`, the least fixed point
 returns the array computed by finite prefix recursion. -/
@@ -86,14 +84,9 @@ theorem generateStep_fix_eq_prefixRecursion
     (body : DomainResult ε (Fin n → D) →𝒄 (Fin n → D))
     (step : (i : Fin n) → (Fin i.val → D) →𝒄 D)
     (hbody : ∀ xs, body (value xs) = ContinuousHom.prefixMap step xs) :
-    (generateStep body).fix = value (Function.prefixRecursion (fun i => step i)) := by
-  let xs := body (generateStep body).fix
-  have hx : (generateStep body).fix = value xs := generateStep_fix_value body
-  have hfix : ContinuousHom.prefixMap step xs = xs := by
-    rw [← hbody, ← hx]
-  have heq := (ContinuousHom.prefixMap_usesPrefix step).fixedPoint_unique hfix
-    (ContinuousHom.prefixMap_prefixRecursion step)
-  exact hx.trans (congrArg value heq)
+    (generateStep body).fix = value (Function.prefixRecursion (fun i => step i)) :=
+  generateStep_fix_eq body (by simpa only [hbody] using ContinuousHom.prefixMap_usesPrefix step) _
+    ((hbody _).trans (ContinuousHom.prefixMap_prefixRecursion step))
 
 end DomainResult
 
@@ -115,15 +108,15 @@ theorem Productive.usesPrefix_mask (hstep : Productive n step) :
     Function.UsesPrefix fun xs => mask n fun i => step i xs := by
   intro i p q hpq
   simp only [mask_apply]
-  split
-  · exact hstep i ‹_› p q hpq
+  split_ifs with hi
+  · exact hstep i hi p q hpq
   · rfl
 
 /-- The elements of a sequence in the stream form of `step` solve the masked stream equations. -/
 theorem index_eq_mask_of_eq_mk {Xs : LazySeq ε X}
     (hX : Xs = mk n fun i => step i fun j => index j Xs) :
     (fun j => index j Xs) = mask n fun i => step i fun j => index j Xs :=
-  funext fun j => (congrArg (index j) hX).trans rfl
+  funext fun j => congrArg (index j) hX
 
 /-- A sequence in stream form returns its elements. -/
 theorem eq_value_of_eq_mk {Xs : LazySeq ε X}
@@ -146,9 +139,8 @@ theorem eq_mk_of_productive (hstep : Productive n step) {ws : ℕ → DomainResu
   have hws : (mask n fun i => step i (mask n ws)) = mask n ws := by
     funext i
     simp only [mask_apply]
-    split
-    · rename_i hi
-      rw [hstep i hi _ ws fun j hj => by simp [mask_apply, below_of_lt hi hj], hw i hi]
+    split_ifs with hi
+    · rw [hstep i hi _ ws fun j hj => by simp [mask_apply, below_of_lt hi hj], hw i hi]
     · rfl
   rw [eq_value_of_eq_mk hX,
     hstep.usesPrefix_mask.fixedPoint_unique (index_eq_mask_of_eq_mk hX).symm hws]

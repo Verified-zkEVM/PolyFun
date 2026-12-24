@@ -107,13 +107,7 @@ theorem dataContract_iff_relationalContract (input : A ↪ D) (output : B ↪ E)
     DataContract input output meaning pre post ↔
       RelationalContract (fun d x => input x = d) (fun e y => output y = e)
         meaning pre post := by
-  constructor
-  · intro h x d hx hd
-    obtain ⟨y, hy, hp⟩ := h x hx
-    exact ⟨y, hd ▸ hy.symm, hp⟩
-  · intro h x hx
-    obtain ⟨y, hy, hp⟩ := h x (input x) hx rfl
-    exact ⟨y, hy.symm, hp⟩
+  simp [DataContract, RelationalContract, eq_comm]
 
 /-- A semantic function agrees with a native implementation on admissible inputs. -/
 @[expose] def CorrespondsOn (input : A ↪ D) (output : B ↪ E) (valid : A → Prop)
@@ -133,32 +127,25 @@ theorem mono (h : CorrespondsOn input output valid meaning implementation)
 /-- Change the implementation using equality only on admissible inputs. -/
 theorem congr (h : CorrespondsOn input output valid meaning implementation)
     {other : A → B} (he : ∀ x, valid x → implementation x = other x) :
-    CorrespondsOn input output valid meaning other := by
-  intro x hx
-  rw [h x hx, he x hx]
+    CorrespondsOn input output valid meaning other :=
+  fun x hx => he x hx ▸ h x hx
 
 /-- Compose correspondences when the first implementation establishes the next domain. -/
 theorem comp (h : CorrespondsOn input output valid meaning implementation)
     {final : C ↪ F} {valid' : B → Prop} {meaning' : E → F} {implementation' : B → C}
     (next : CorrespondsOn output final valid' meaning' implementation')
     (admissible : ∀ x, valid x → valid' (implementation x)) :
-    CorrespondsOn input final valid (meaning' ∘ meaning) (implementation' ∘ implementation) := by
-  intro x hx
-  change meaning' (meaning (input x)) = final (implementation' (implementation x))
-  rw [h x hx, next _ (admissible x hx)]
+    CorrespondsOn input final valid (meaning' ∘ meaning) (implementation' ∘ implementation) :=
+  fun x hx => by simp [h x hx, next _ (admissible x hx)]
 
 /-- Transfer arbitrary preconditions and postconditions through a faithful encoding. -/
 theorem contract_iff (h : CorrespondsOn input output valid meaning implementation)
     (pre : A → Prop) (post : A → B → Prop) (admissible : ∀ x, pre x → valid x) :
     DataContract input output meaning pre post ↔ ∀ x, pre x → post x (implementation x) := by
   rw [dataContract_iff_relationalContract]
-  apply RelationalContract.iff_of_liftFun pre post
-  · intro d x hx
-    exact hx.1 ▸ (h x (admissible x hx.2)).symm
-  · intro x _
-    exact ⟨input x, rfl⟩
-  · intro e y y' hy hy'
-    exact output.injective (hy.trans hy'.symm)
+  exact RelationalContract.iff_of_liftFun pre post
+    (fun _ x ⟨hd, hx⟩ => hd ▸ (h x (admissible x hx)).symm) (fun x _ => ⟨input x, rfl⟩)
+    fun _ _ _ hy hy' => output.injective (hy.trans hy'.symm)
 
 /-- Equality to a represented result reflects equality of native results. -/
 theorem eq_iff (h : CorrespondsOn input output valid meaning implementation)
@@ -176,11 +163,8 @@ theorem of_liftFun {Rin : D → W → Prop} {Rout : E → W' → Prop} {eval : W
     (represents : ∀ x, valid x → Rin (input x) (nativeIn x))
     (determines : ∀ y e, Rout e (nativeOut y) → e = output y)
     (total : ∀ x, valid x → eval (nativeIn x) = nativeOut (implementation x)) :
-    CorrespondsOn input output valid meaning implementation := by
-  intro x hx
-  apply determines
-  rw [← total x hx]
-  exact fundamental (represents x hx)
+    CorrespondsOn input output valid meaning implementation :=
+  fun x hx => determines _ _ (total x hx ▸ fundamental (represents x hx))
 
 /-- A meaning read back by `decode` corresponds to an implementation on admissible inputs. The
 premises are those of `of_liftFun` with two changes. The fundamental lemma relates the undecoded
@@ -309,9 +293,7 @@ output enters only the proof of correctness. -/
     (f : Correspondence input output) : Correspondence input final where
   meaning := g.meaning ∘ f.meaning
   implementation := g.implementation ∘ f.implementation
-  correct x := by
-    change g.meaning (f.meaning (input x)) = final (g.implementation (f.implementation x))
-    rw [f.correct, g.correct]
+  correct x := by simp [f.correct, g.correct]
 
 /-- The meaning of a composite correspondence is the composite meaning. -/
 theorem comp_meaning {final : C ↪ F} (g : Correspondence output final)

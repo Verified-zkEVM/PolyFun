@@ -59,8 +59,8 @@ variable {F : Type u → Type u} [_root_.Functor F] [LawfulFunctor F] {S T U : T
 /-- Coalgebra morphisms correspond by keeping their underlying function. -/
 @[expose] def Hom.endofunctorEquiv (A : Coalg F S) (B : Coalg F T) :
     Hom A B ≃ (A.toEndofunctorCoalgebra ⟶ B.toEndofunctorCoalgebra) where
-  toFun f := ⟨↾f.toFun, by ext x; exact congrFun f.comm x⟩
-  invFun f := ⟨f.f.hom, by funext x; exact ConcreteCategory.congr_hom f.h x⟩
+  toFun f := ⟨↾f.toFun, ConcreteCategory.hom_ext _ _ (congrFun f.comm)⟩
+  invFun f := ⟨f.f.hom, funext (ConcreteCategory.congr_hom f.h)⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
