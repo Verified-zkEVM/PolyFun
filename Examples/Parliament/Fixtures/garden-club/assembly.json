@@ -1,0 +1,19 @@
+{
+  "calendar": {"meeting": 0, "nextRegular": "2026-02-12", "session": 0, "termsContinue": true},
+  "chair": 0,
+  "committees": [{"id": 1, "name": "Grounds Committee"}],
+  "epoch": "2026-01-08T19:00:00",
+  "members": [
+    {"countsForQuorum": true, "id": 0, "name": "Ana Reyes", "votes": true},
+    {"countsForQuorum": true, "id": 1, "name": "Bo Lindgren", "votes": true},
+    {"countsForQuorum": true, "id": 2, "name": "Chen Wei", "votes": true},
+    {"countsForQuorum": true, "id": 3, "name": "Dee Abara", "votes": true},
+    {"countsForQuorum": true, "id": 4, "name": "Eli Novak", "votes": true},
+    {"countsForQuorum": true, "id": 5, "name": "Fay Okafor", "votes": true}
+  ],
+  "metadata": {"clerk": "Fay Okafor", "location": "Riverside Library, Room 2",
+    "organization": "Riverside Garden Club", "title": "Regular meeting"},
+  "rules": {"notInForce": [], "ordinaryBasis": "cast",
+    "provenance": "RONR 12th edition; quorum set by the bylaws", "quorum": 4,
+    "speechSeconds": 600, "speechesPerQuestion": 2}
+}

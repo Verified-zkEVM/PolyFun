@@ -5,6 +5,9 @@ This example runs a bounded model of Robert's Rules of Order Newly Revised
 minutes. It demonstrates how certified transitions become an executable application
 through polynomial interfaces and interchangeable handlers.
 
+To keep the minutes of a meeting with it, read the [manual](Docs/manual.md). It follows a
+[club of six](Fixtures/garden-club) through two meetings.
+
 ## Run the example
 
 From the PolyFun repository root:
@@ -118,7 +121,7 @@ actual definitions, gives its proof boundary, and is exercised by regression tes
 
 ## Guarantees and boundaries
 
-Read the [coverage ledger](Docs/coverage.md), the
+Read the [manual](Docs/manual.md), the [coverage ledger](Docs/coverage.md), the
 [ledger of tensions in the rule text](Docs/tensions.md), [research sources](Docs/research.md),
 [architecture](Docs/architecture.md), and [IO/minutes contract](Docs/runtime.md).
 Proofs establish behavior of the authored specification, recorded history and replay,

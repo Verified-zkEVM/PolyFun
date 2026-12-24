@@ -135,6 +135,8 @@ and enters a line for each verb that `?` lists. It runs all of the scenarios
 through the actual persistence/publication machine and compares complete states, events,
 reconstructed entries, and output payloads. It also tests rejected inputs, ambiguous write failures, publication/readback
 failures, chunk resumption, exact amended wording, and tampering.
-`scripts/test-parliament-cli.py` exercises the compiled executable against real
+`scripts/test-parliament-cli.py` runs the two transcripts of the garden club and compares
+the journal, both minutes files and the audit with the fixture, byte for byte. It also
+exercises the compiled executable against real
 temporary files, including guided commands, live judgments, EOF, recovery, immutable
 exports, and locks.

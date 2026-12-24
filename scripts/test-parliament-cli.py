@@ -379,6 +379,30 @@ with tempfile.TemporaryDirectory(prefix='parliament-cli-') as temporary:
             'The motion was adopted by unanimous consent.') in md
     run('verify', implied / 'journal.json', exported(implied, 38))
 
+    # The garden club: two meetings from the transcripts that the manual quotes. The journal,
+    # the minutes and the audit are the files of the fixture, byte for byte.
+    club = ROOT / 'Examples/Parliament/Fixtures/garden-club'
+    record = root / 'club'
+    result = run('new', '--config', club / 'assembly.json', '--dir', record,
+                 text=(club / 'january.input').read_text())
+    assert 'Took back revisions 46 to 48:' in result.stdout
+    assert ('Rejected at `move bo buy seeds`: out of order: business needs a quorum '
+            '[quorum, RONR 40:6].') in result.stdout
+    assert '  recess MEMBER TIME: bo, fay\n  adjourn MEMBER: bo, fay\n' in result.stdout
+    assert '  move MEMBER WORDS' not in result.stdout.split('business needs a quorum')[1]
+    assert result.stdout.rstrip().endswith('Published draft revision 61.')
+    run('verify', record / 'journal.json', exported(record, 61))
+    result = run('resume', record, text=(club / 'february.input').read_text())
+    assert 'Rejected' not in result.stdout and 'Input error' not in result.stdout
+    assert (record / 'journal.json').read_bytes() == (club / 'journal.json').read_bytes()
+    for name in ['minutes.md', 'minutes.json']:
+        assert (exported(record, 105) / name).read_bytes() == (club / name).read_bytes(), name
+    assert run('audit', record / 'journal.json').stdout == (club / 'audit.txt').read_text()
+    run('verify', club / 'journal.json', club)
+    minutes = json.loads((club / 'minutes.json').read_text())
+    assert {entry['meeting'] for entry in minutes['entries']} == {0, 1}
+    assert minutes['adjourned'] is True and len(minutes['unresolved']) == 1
+
     # An amendment names its place by words of the main motion. The journal stores numbers.
     phrase = root / 'phrase'
     lines = ['time 2026-01-15T19:00', 'here ada ben cleo dev', 'open', 'next', 'next',
