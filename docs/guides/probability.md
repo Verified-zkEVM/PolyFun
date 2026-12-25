@@ -43,12 +43,12 @@ the measure modules supply measure-valued instances of those parameters.
 The measure interpretation of a construction lives in a `Measure` companion beside it, in the
 measure home of its area. An area is a directory that holds one kind of construction, together with
 its subdirectories. In `PolyFun/`, the areas with measure modules are `PFunctor/` (polynomial
-interfaces), `PFunctor/Free/` (free programs), `PFunctor/Wiring/` (polynomial wiring),
-`Control/Monad/` (monads), `Control/Domain/` (partial results), `Control/Semantics/` (correspondences),
-`Interaction/Multiparty/` (observations) and `IPFunctor/Scoped/` (scoped syntax). A measure
-interpretation of another kind of construction starts a new area. Each such area has one measure
-home: `<area>/Measure.lean` holds the area's main measure module, and `<area>/Measure/` holds the
-others.
+interfaces), `PFunctor/Free/` (free programs), `PFunctor/Resumption/` (resumptions),
+`PFunctor/Wiring/` (polynomial wiring), `Control/Monad/` (monads), `Control/Domain/` (partial
+results), `Control/Semantics/` (correspondences), `Interaction/Multiparty/` (observations) and
+`IPFunctor/Scoped/` (scoped syntax). A measure interpretation of another kind of construction starts
+a new area. Each such area has one measure home: `<area>/Measure.lean` holds the area's main measure
+module, and `<area>/Measure/` holds the others.
 
 A subdirectory of an area uses the area's home, unless it is an area itself. Free programs
 therefore have one home: a measure reading of their paths, weakest preconditions or costs
