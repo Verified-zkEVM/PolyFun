@@ -573,6 +573,7 @@ public import PolyFun.PFunctor.Resumption.Domain
 public import PolyFun.PFunctor.Resumption.DomainLaws
 public import PolyFun.PFunctor.Resumption.DomainTruncate
 public import PolyFun.PFunctor.Resumption.Empty
+public import PolyFun.PFunctor.Resumption.Measure
 public import PolyFun.PFunctor.Resumption.Measure.ExpectedCharge
 public import PolyFun.PFunctor.Resumption.Measure.Retry
 public import PolyFun.PFunctor.Resumption.Truncate
