@@ -7,7 +7,6 @@ Authors: Devon Tuma
 module
 
 public import Mathlib.MeasureTheory.Measure.GiryMonad
-import Mathlib.Basic.ENNReal.BigOperators
 
 /-!
 # Monotone operations and limits of measures
