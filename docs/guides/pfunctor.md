@@ -406,6 +406,12 @@ observations, including repeated inputs. Prefer these over mapping a bare `Sigma
 the event carrier, and build or destructure paths through `Path.cons` / `Path.head` /
 `Path.tail` rather than the anonymous constructor and projections of the underlying sigma.
 
+For a log stored as a list, pass `FreeMonoid.ofList log` to the trace operations.
+`TraceList.occurrences_eq_length_filter` gives the length after filtering by position.
+`TraceList.getAt?_eq_some_iff` identifies a successful lookup with the corresponding
+entry of that filtered list. Use these equations explicitly when crossing to a list.
+For reasoning within traces, the multiplication and generator laws keep the trace intact.
+
 ## Object equality
 
 Use Mathlib's `PFunctor.Obj.mk`, `Obj.fst`, `Obj.snd`, and `Obj.rec` when
