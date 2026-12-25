@@ -334,6 +334,7 @@ public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.Bound
 public import PolyFun.PFunctor.CartesianClosed
 public import PolyFun.PFunctor.Category
+public import PolyFun.PFunctor.Category.Coclosure
 public import PolyFun.PFunctor.Category.Factorization
 public import PolyFun.PFunctor.Category.MonoEpi
 public import PolyFun.PFunctor.Category.Monoidal
@@ -539,6 +540,7 @@ public import PolyFun.PFunctor.Lens.BangW.Euclidean
 public import PolyFun.PFunctor.Lens.BangWSeely
 public import PolyFun.PFunctor.Lens.Basic
 public import PolyFun.PFunctor.Lens.Cartesian
+public import PolyFun.PFunctor.Lens.Coclosure
 public import PolyFun.PFunctor.Lens.Coherence
 public import PolyFun.PFunctor.Lens.Composite
 public import PolyFun.PFunctor.Lens.DillerNahm
