@@ -524,6 +524,7 @@ public import PolyFun.PFunctor.Handler.Stateful
 public import PolyFun.PFunctor.Handler.Stateful.Charge
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
 public import PolyFun.PFunctor.Handler.Stateful.Link
+public import PolyFun.PFunctor.Handler.Stateful.System
 public import PolyFun.PFunctor.Handler.Stateful.Projection
 public import PolyFun.PFunctor.Handler.Stateful.Relational
 public import PolyFun.PFunctor.Handler.Stateful.Relational.Context
