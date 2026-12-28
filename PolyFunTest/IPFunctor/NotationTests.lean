@@ -163,6 +163,18 @@ example :
         (do let k := 17; pure k : IPFunctor.FreeM demoQ PUnit.unit Nat)
     = PFunctor.FreeM.pure (P := demoQ.toPFunctor) 17 := rfl
 
+example (x : PFunctor.FreeM demoQ.toPFunctor Nat) :
+    IPFunctor.FreeM.erase demoQ PUnit.unit
+      ((IPFunctor.FreeM.eraseEquiv demoQ PUnit.unit).symm x) = x :=
+  (IPFunctor.FreeM.eraseEquiv demoQ PUnit.unit).apply_symm_apply x
+
+example (x : IPFunctor.FreeM demoQ PUnit.unit Nat)
+    (k : PUnit → Nat → IPFunctor.FreeM demoQ PUnit.unit Bool) :
+    IPFunctor.FreeM.erase demoQ PUnit.unit (x.bind k) =
+      (IPFunctor.FreeM.erase demoQ PUnit.unit x >>= fun n =>
+        IPFunctor.FreeM.erase demoQ PUnit.unit (k PUnit.unit n)) :=
+  IPFunctor.FreeM.erase_bind x k
+
 section Regression
 
 -- Other monads still elaborate via the builtin elaborator. These confirm
