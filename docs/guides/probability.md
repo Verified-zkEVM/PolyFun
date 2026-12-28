@@ -337,7 +337,12 @@ relates kernel comparison to function factorization for deterministic experiment
   bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
   before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
   this bound over a finite family of rules, for the fork whose rule is chosen from the output of
-  the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
+  the first run (`forkBy`).
+  For a finite selector, `FreeM.forking_bound_mul` collects the selector masses into
+  a product bound by finite Cauchy–Schwarz. The loss term uses the same atom cap as
+  `FreeM.forking_bound`. The numerical lemma `ENNReal.le_mul_add_rpow_of_mul_tsub_le`
+  solves that inequality when the number of indices is positive.
+  Restricted to one rule, that fork is the fork at the rule
   (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
   specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
   the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
