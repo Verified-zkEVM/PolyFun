@@ -182,6 +182,56 @@ theorem wpFold_lintegral_takeUntil_other [∀ a, DiscreteMeasurableSpace (P.B a)
       exact other_self (Cursor.root (FreeM.liftBind a next))
         (fun d => wpFold (OpSpec.lintegral ν) d.residual post)
 
+/-- Two independent runs either stop at distinct cursors or at the same cursor. In
+the second term the outer fold already pays for reaching the first stop. Only the
+second run contributes the extra reach factor. -/
+theorem sq_wpFold_lintegral_eq_takeUntil_pair [∀ a, DiscreteMeasurableSpace (P.B a)]
+    (x : FreeM P α) (stop : Cursor x → Bool) (post : α → ℝ≥0∞) :
+    let value := fun c : Cursor x => wpFold (OpSpec.lintegral ν) c.residual post
+    wpFold (OpSpec.lintegral ν) x post ^ 2 =
+      (wpFold (OpSpec.lintegral ν) (takeUntil x stop) fun c =>
+        value c * wpFold (OpSpec.lintegral ν) (takeUntil x stop) (Set.indicator {c}ᶜ value)) +
+      wpFold (OpSpec.lintegral ν) (takeUntil x stop) fun c =>
+        Context.reach ν c.spine.toContext * value c ^ 2 := by
+  classical
+  intro value
+  rw [← wpFold_lintegral_add, sq]
+  conv => lhs; rhs; rw [← wpFold_takeUntil_residual _ x stop post]
+  rw [← wpFold_lintegral_const_mul]
+  apply wpFold_congr_of_forall_mem_support
+  intro c hc
+  dsimp only [value]
+  rw [wpFold_lintegral_takeUntil_other ν post hc, c.spine.wpFold_lintegral_eq ν post]
+  ring
+
+/-- The one-request specialization of the context split. The mass at a repeated
+answer is the atom mass times the square of the continuation value. -/
+theorem sq_wpFold_lintegral_liftBind_eq [∀ a, DiscreteMeasurableSpace (P.B a)]
+    (a : P.A) (next : P.B a → FreeM P α) (post : α → ℝ≥0∞) :
+    let g := fun b => wpFold (OpSpec.lintegral ν) (next b) post
+    (∫⁻ b, g b ∂ν a) ^ 2 =
+      (∫⁻ b, ∫⁻ d in {b}ᶜ, g b * g d ∂ν a ∂ν a) + ∫⁻ b, ν a {b} * g b ^ 2 ∂ν a := by
+  classical
+  intro g
+  rw [sq, ← lintegral_const_mul _ Measurable.of_discrete,
+    ← lintegral_add_left Measurable.of_discrete]
+  refine lintegral_congr fun b => ?_
+  have split : (∫⁻ d, g d ∂ν a) = ν a {b} * g b + ∫⁻ d in {b}ᶜ, g d ∂ν a := by
+    let spine := Cursor.Spine.down (next := next) b (.root (next b))
+    change wpFold (OpSpec.lintegral ν) (FreeM.liftBind a next) post = _
+    rw [spine.wpFold_lintegral_eq ν post, ← lintegral_indicator (measurableSet_singleton b).compl]
+    simp only [spine, Cursor.Spine.toContext_down, Cursor.Spine.toContext_root,
+      Context.reach_cons, Context.reach_nil, mul_one, Context.wpFold_cons, Context.wpFold_nil]
+    refine congrArg (ν a {b} * g b + ·) ?_
+    change (∫⁻ d, (if _ : d = b then 0 else g d) ∂ν a) = _
+    exact lintegral_congr fun d => by
+      by_cases h : d = b
+      · subst d
+        rw [dite_eq_left rfl, other_self]
+      · rw [dite_eq_right h, Set.indicator_of_mem (show d ∈ ({b} : Set _)ᶜ from h)]
+  rw [split, lintegral_const_mul _ Measurable.of_discrete]
+  ring
+
 /-! ## Sums over the stopping points -/
 
 section Countable
