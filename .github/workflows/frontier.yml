@@ -100,8 +100,19 @@ jobs:
         run: lake build PolyFunFrontier PolyFunFrontierTest
 
       - name: Enforce zero axiom and sorry debt
-        run: >-
-          lake exe polyfun-axiomsweep --root PolyFunFrontier --root PolyFunFrontierTest --check
+        shell: bash
+        run: |
+          # The test library is a glob. The sweep imports each test module by name.
+          roots=(--root PolyFunFrontier)
+          while IFS= read -r -d '' file; do
+            module=${file%.lean}
+            roots+=(--root "${module//\//.}")
+          done < <(find PolyFunFrontierTest -name '*.lean' -print0)
+          if (( ${#roots[@]} == 2 )); then
+            echo 'No Frontier test modules found' >&2
+            exit 1
+          fi
+          lake exe polyfun-axiomsweep "${roots[@]}" --check
 
       - name: Measure fresh kernel replay
         if: github.event_name == 'workflow_dispatch' && inputs.replay_frontier
