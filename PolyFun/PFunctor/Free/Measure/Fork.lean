@@ -91,10 +91,9 @@ integral of the square. -/
 theorem sq_wpFold_lintegral_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : FreeM P α)
     (f : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) x f ^ 2 ≤ wpFold (OpSpec.lintegral ν) x fun y => f y ^ 2 := by
-  induction x with
-  | pure y => exact le_rfl
-  | lift_bind a next ih =>
-    exact (sq_lintegral_le_lintegral_sq (ν a) _).trans (lintegral_mono ih)
+  exact wpFold_rel (fun u v : ℝ≥0∞ => u ^ 2 ≤ v)
+    (fun a k _ hk => (sq_lintegral_le_lintegral_sq (ν a) k).trans
+      (lintegral_mono hk)) x (fun _ => le_rfl)
 
 /-- Under answer measures of total mass at most one, a postcondition at most one has an integral
 at most one. -/
