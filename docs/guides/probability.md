@@ -345,7 +345,21 @@ relates kernel comparison to function factorization for deterministic experiment
   before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
   this bound over a finite family of rules, for the fork whose rule is chosen from the output of
   the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
-  (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
+  (`wpFold_lintegral_forkBy_eq_forkUntil`). For discrete answers,
+  `wpFold_lintegral_forkBy_diverges` computes the mass of divergent pairs selecting the
+  same index. It sums `replyDivergence` over the stops. Each summand integrates the
+  product of continuation values at distinct replies to a single stopped request.
+  This identity needs neither a reachability hypothesis nor a bound on the measure.
+
+  For a numbered call, [trace replay](../../PolyFun/PFunctor/Supply/Replay.lean)
+  implements that fork from a log. `TraceList.beforeAt?` keeps every earlier
+  request and reply, including those at other positions. `forkByTrace` reruns the
+  program from its root with that supply, issuing live requests from the selected
+  call onward. It checks both replies and the second selection after the run.
+  An absent occurrence yields no pair. `forkByTrace_eq_forkBy` identifies the
+  resulting program with the path fork followed by classification.
+  `forkByTrace_map` allows a projection of the returned values whenever the
+  selection can be computed from them. The folds of the fork programs for every
   specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
   the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
   fork share the trace of the prefix and continue with two different answers to one request
