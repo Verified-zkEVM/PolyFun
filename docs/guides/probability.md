@@ -190,6 +190,9 @@ relates kernel comparison to function factorization for deterministic experiment
   map out of a discrete result type (`denote_bind_of_discrete`, `denote_map_of_discrete`), and two
   independent runs, the first with a discrete result type, denote the product measure
   (`denote_bind_bind_prod_mk_eq_prod`).
+  A lens transports an answer law by pushing each target answer through its reply map.
+  `FreeM.measureFold_mapLens` gives this law for a whole program. When the pushed
+  measures agree with the source measures, use `FreeM.denote_mapLens`.
 - **Expectations through the fold**
   ([`Free/Measure/Lintegral`](../../PolyFun/PFunctor/Free/Measure/Lintegral.lean)).
   `OpSpec.lintegral ν` specifies a call at `a` by the integral of its continuation under `ν a`. Its
