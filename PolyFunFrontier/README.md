@@ -88,7 +88,7 @@ cd PolyFunFrontier
 lake exe cache get                          # Mathlib's cache; CSLib and cslib-frontier build from source
 python3 scripts/check-pins.py               # Python 3.11 or newer
 lake build PolyFunFrontier PolyFunFrontierTest
-lake exe polyfun-axiomsweep --root PolyFunFrontier --check   # PolyFun's zero-debt gate
+lake exe polyfun-axiomsweep --root PolyFunFrontier --root PolyFunFrontierTest --check   # PolyFun's zero-debt gate
 ```
 
 Work on this package in its own git worktree. Its path dependency on `..` builds PolyFun into the

@@ -16,6 +16,11 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
+    inputs:
+      replay_frontier:
+        description: Replay PolyFunFrontier in a fresh kernel and report elapsed time and peak memory
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -96,7 +101,14 @@ jobs:
 
       - name: Enforce zero axiom and sorry debt
         run: >-
-          lake exe polyfun-axiomsweep --root PolyFunFrontier --check
+          lake exe polyfun-axiomsweep --root PolyFunFrontier --root PolyFunFrontierTest --check
+
+      - name: Measure fresh kernel replay
+        if: github.event_name == 'workflow_dispatch' && inputs.replay_frontier
+        run: |
+          /usr/bin/time -a -o "$GITHUB_STEP_SUMMARY" \
+            -f 'PolyFunFrontier replay took %e s, peak RSS %M KiB, exit %x' \
+            lake env leanchecker --fresh PolyFunFrontier
 
       - name: Save dependency cache
         if: success() && github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'
