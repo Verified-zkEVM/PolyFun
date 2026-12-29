@@ -332,7 +332,12 @@ relates kernel comparison to function factorization for deterministic experiment
   measures of total mass at most one, and for every rule, the square of the expectation of `S`
   is at most the expectation over the fork of the product of `S` at the two outputs
   (`sq_wpFold_lintegral_le_forkUntil`). Over discrete answers the two runs can be asked to take
-  different answers at the stopping point (`Path.Forked.Diverges`). The square is then at most
+  different answers at the stopping point (`Path.Forked.Diverges`). At that request the
+  one-hole context isolates the weight of the matching reply. Its contribution is the atom
+  mass times the squared continuation value, averaged over first replies and stopping points
+  (`replyAgreement`). The second moment splits exactly into this term and the diverging forks
+  (`wpFold_takeUntil_sq_eq_forkUntil_add_agreement`). For an output-selected rule,
+  `forking_bound_with_agreement` keeps the sum of these terms. The square is then at most
   the expectation over the diverging forks plus `c` times the expectation of `S`, where `c`
   bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
   before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
