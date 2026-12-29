@@ -223,24 +223,26 @@ theorem wpFold_lintegral_eq_wpFold_takeUntil_stepThen (program : FreeM P α)
 
 variable [∀ a, DiscreteMeasurableSpace (P.B a)]
 
-/-- The integral over two runs of a program that starts with a request, of the product of `S` at
-the two outputs on the pairs of runs with different first answers, as an integral over the pairs
-of distinct answers. -/
-private theorem wpFold_pair_diverges {program : FreeM P α} (S : α → ℝ≥0∞) (a : P.A)
-    (next : P.B a → FreeM P α) (spine : Cursor.Spine program (FreeM.liftBind a next)) :
+/-- Restrict the two completions at a request to a relation on their first answers. -/
+private theorem wpFold_pair_restrict {program : FreeM P α} (S : α → ℝ≥0∞) (a : P.A)
+    (next : P.B a → FreeM P α) (spine : Cursor.Spine program (FreeM.liftBind a next))
+    (T : Set (Path.Forked program)) (U : P.B a → Set (P.B a))
+    (hTU : ∀ (b₁ : P.B a) (q₁ : Path (next b₁)) (b₂ : P.B a) (q₂ : Path (next b₂)),
+      (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program) ∈ T ↔
+        b₂ ∈ U b₁) :
     (wpFold (OpSpec.lintegral ν) (withPath (FreeM.liftBind a next)) fun first =>
       wpFold (OpSpec.lintegral ν) (withPath (FreeM.liftBind a next)) fun second =>
-        Set.indicator {forked : Path.Forked program | forked.Diverges}
+        Set.indicator T
           (fun forked => S (output program forked.fst) * S (output program forked.snd))
           ⟨⟨FreeM.liftBind a next, spine⟩, first, second⟩) =
-      ∫⁻ b₁, ∫⁻ b₂ in {b₁}ᶜ, wpFold (OpSpec.lintegral ν) (next b₁) S *
+      ∫⁻ b₁, ∫⁻ b₂ in U b₁, wpFold (OpSpec.lintegral ν) (next b₁) S *
         wpFold (OpSpec.lintegral ν) (next b₂) S ∂ν a ∂ν a := by
   classical
   have hw : ∀ (b₁ : P.B a) (q₁ : Path (next b₁)) (b₂ : P.B a) (q₂ : Path (next b₂)),
-      Set.indicator {forked : Path.Forked program | forked.Diverges}
+      Set.indicator T
           (fun forked => S (output program forked.fst) * S (output program forked.snd))
           ⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ =
-        if b₁ = b₂ then 0 else S (output (next b₁) q₁) * S (output (next b₂) q₂) := by
+        if b₂ ∈ U b₁ then S (output (next b₁) q₁) * S (output (next b₂) q₂) else 0 := by
     intro b₁ q₁ b₂ q₂
     have hfst : output program (Path.Forked.fst
         (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program)) =
@@ -250,32 +252,27 @@ private theorem wpFold_pair_diverges {program : FreeM P α} (S : α → ℝ≥0�
         (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program)) =
         output (next b₂) q₂ :=
       Cursor.output_plug ⟨FreeM.liftBind a next, spine⟩ (⟨b₂, q₂⟩ : Path (FreeM.liftBind a next))
-    by_cases h : b₁ = b₂
-    · have hmem : (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program) ∉
-          {forked : Path.Forked program | forked.Diverges} := fun hd => hd h
-      rw [ite_eq_left h, Set.indicator_of_notMem hmem]
-    · have hmem : (⟨⟨FreeM.liftBind a next, spine⟩, ⟨b₁, q₁⟩, ⟨b₂, q₂⟩⟩ : Path.Forked program) ∈
-          {forked : Path.Forked program | forked.Diverges} := h
-      rw [ite_eq_right h, Set.indicator_of_mem hmem, hfst, hsnd]
+    by_cases h : b₂ ∈ U b₁
+    · rw [ite_eq_left h, Set.indicator_of_mem ((hTU _ _ _ _).2 h), hfst, hsnd]
+    · rw [ite_eq_right h, Set.indicator_of_notMem (mt (hTU _ _ _ _).1 h)]
   have hin : ∀ (b₁ b₂ : P.B a) (s₁ : ℝ≥0∞),
       wpFold (OpSpec.lintegral ν) (withPath (next b₂))
-          (fun q₂ => if b₁ = b₂ then 0 else s₁ * S (output (next b₂) q₂)) =
-        Set.indicator {b₁}ᶜ (fun b => s₁ * wpFold (OpSpec.lintegral ν) (next b) S) b₂ := by
+          (fun q₂ => if b₂ ∈ U b₁ then s₁ * S (output (next b₂) q₂) else 0) =
+        Set.indicator (U b₁) (fun b => s₁ * wpFold (OpSpec.lintegral ν) (next b) S) b₂ := by
     intro b₁ b₂ s₁
-    by_cases h : b₁ = b₂
+    by_cases h : b₂ ∈ U b₁
     · simp only [ite_eq_left h]
-      rw [Set.indicator_of_notMem (by simp [h]), wpFold_lintegral_zero]
+      rw [Set.indicator_of_mem h, wpFold_lintegral_const_mul, wpFold_withPath_output]
     · simp only [ite_eq_right h]
-      rw [Set.indicator_of_mem (by simpa [eq_comm] using h), wpFold_lintegral_const_mul,
-        wpFold_withPath_output]
+      rw [Set.indicator_of_notMem h, wpFold_lintegral_zero]
   rw [withPath_liftBind]
   simp only [wpFold_liftBind, wpFold_map', OpSpec.lintegral_apply, hw, hin]
   refine lintegral_congr fun b₁ => ?_
   have hinner : ∀ s₁ : ℝ≥0∞,
-      ∫⁻ b₂, Set.indicator {b₁}ᶜ
+      ∫⁻ b₂, Set.indicator (U b₁)
           (fun b => s₁ * wpFold (OpSpec.lintegral ν) (next b) S) b₂ ∂ν a =
-        s₁ * ∫⁻ b₂ in {b₁}ᶜ, wpFold (OpSpec.lintegral ν) (next b₂) S ∂ν a := fun s₁ => by
-    rw [lintegral_indicator (measurableSet_singleton b₁).compl,
+        s₁ * ∫⁻ b₂ in U b₁, wpFold (OpSpec.lintegral ν) (next b₂) S ∂ν a := fun s₁ => by
+    rw [lintegral_indicator (show MeasurableSet (U b₁) from .of_discrete),
       lintegral_const_mul _ Measurable.of_discrete]
   simp only [hinner]
   rw [lintegral_const_mul _ Measurable.of_discrete]
@@ -289,6 +286,24 @@ the chosen request. Runs ending before a request contribute zero. -/
   wpFold (OpSpec.lintegral ν) (takeUntil program stop) fun cursor =>
     stepThen (P := P) (fun a g => ∫⁻ b, ν a {b} * g b ^ 2 ∂ν a)
       (OpSpec.lintegral ν) S cursor.residual
+
+/-- The agreement term counts exactly the forks with a request and two equal answers.
+A pair at a leaf has no answer and is excluded. -/
+theorem replyAgreement_eq_wpFold_forkUntil
+    (program : FreeM P α) (stop : Cursor program → Bool) (S : α → ℝ≥0∞) :
+    replyAgreement ν program stop S =
+      wpFold (OpSpec.lintegral ν) (forkUntil program stop)
+        (Set.indicator {r | head? r.1.residual ≠ none ∧ ¬r.Diverges}
+          fun r => S (output program r.fst) * S (output program r.snd)) := by
+  rw [wpFold_forkUntil, replyAgreement]
+  refine congrArg _ (funext fun ⟨residual, spine⟩ => ?_)
+  match residual, spine with
+  | .pure x, spine => simp [stepThen, Set.indicator]
+  | .liftBind a next, spine =>
+    rw [wpFold_pair_restrict ν S a next spine _ (fun b => {b})
+      (fun b₁ _ b₂ _ => show some a ≠ none ∧ ¬b₁ ≠ b₂ ↔ b₂ = b₁ by simp [eq_comm])]
+    refine lintegral_congr fun b => ?_
+    rw [lintegral_singleton, sq, mul_comm]
 
 /-- The second moment at a shared stopping prefix splits exactly into divergent
 and equal-answer contributions. -/
@@ -305,7 +320,8 @@ theorem wpFold_takeUntil_sq_eq_forkUntil_add_agreement
   match residual, spine with
   | .pure x, spine => simp [stepThen, Set.indicator, Path.Forked.Diverges]
   | .liftBind a next, spine =>
-    rw [wpFold_pair_diverges]
+    rw [wpFold_pair_restrict ν S a next spine _ (fun b => {b}ᶜ)
+      (fun b₁ _ b₂ _ => show b₁ ≠ b₂ ↔ b₂ ≠ b₁ from ne_comm)]
     exact sq_wpFold_lintegral_liftBind_eq ν a next S
 
 /-- The fork inequality with the actual equal-answer mass, without an atom bound. -/
