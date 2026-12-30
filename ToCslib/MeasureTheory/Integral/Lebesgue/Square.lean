@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
+public import Mathlib.MeasureTheory.Integral.MeanInequalities
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Pow
 
 /-!
@@ -66,3 +67,35 @@ theorem sq_lintegral_le_lintegral_offDiag_add [DiscreteMeasurableSpace β] (μ :
     _ = _ := by rw [lintegral_const_mul _ Measurable.of_discrete]
 
 end MeasureTheory
+
+open scoped ENNReal
+open MeasureTheory
+
+namespace ENNReal
+
+/-- Finite Cauchy–Schwarz for nonnegative extended reals, including the empty sum. -/
+theorem sq_sum_div_card_le {ι : Type*} (s : Finset ι) (f : ι → ℝ≥0∞) :
+    (∑ i ∈ s, f i) ^ 2 / (s.card : ℝ≥0∞) ≤ ∑ i ∈ s, f i ^ 2 := by
+  let : MeasurableSpace ι := ⊤
+  let μ : Measure ι := ∑ i ∈ s, Measure.dirac i
+  have h := pow_le_pow_left₀ zero_le (lintegral_mul_le_Lp_mul_Lq μ
+    Real.HolderConjugate.two_two (Measurable.of_discrete (f := f)).aemeasurable
+      (aemeasurable_const (b := (1 : ℝ≥0∞)))) 2
+  simp only [Pi.mul_apply, mul_one, one_rpow, lintegral_one, one_div, mul_pow,
+    ← rpow_two, rpow_inv_rpow (by norm_num : (2 : ℝ) ≠ 0)] at h
+  apply ENNReal.div_le_of_le_mul'
+  simpa [μ, lintegral_finsetSum_measure, lintegral_dirac, sum_apply, mul_comm] using h
+
+/-- Solve the product bound for the original mass. Truncated subtraction also covers
+the case where the mass is already at most the collision allowance. -/
+theorem le_mul_add_rpow_of_mul_tsub_le {x q c p : ℝ≥0∞} (hq : q ≠ 0) (hq' : q ≠ ⊤)
+    (h : x * (x / q - c) ≤ p) : x ≤ q * c + (q * p) ^ (1 / 2 : ℝ) := by
+  rw [add_comm, ← tsub_le_iff_right, one_div, ENNReal.le_rpow_inv_iff (by norm_num : (0 : ℝ) < 2),
+    ENNReal.rpow_two, sq]
+  calc
+    _ ≤ x * (x - q * c) := mul_le_mul_left tsub_le_self _
+    _ = q * (x * (x / q - c)) := by
+      rw [mul_left_comm q, ENNReal.mul_sub (fun _ _ => hq'), ENNReal.mul_div_cancel hq hq']
+    _ ≤ _ := mul_le_mul_right h _
+
+end ENNReal

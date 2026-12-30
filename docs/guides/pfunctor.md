@@ -406,6 +406,12 @@ observations, including repeated inputs. Prefer these over mapping a bare `Sigma
 the event carrier, and build or destructure paths through `Path.cons` / `Path.head` /
 `Path.tail` rather than the anonymous constructor and projections of the underlying sigma.
 
+For a log stored as a list, pass `FreeMonoid.ofList log` to the trace operations.
+`TraceList.occurrences_eq_length_filter` gives the length after filtering by position.
+`TraceList.getAt?_eq_some_iff` identifies a successful lookup with the corresponding
+entry of that filtered list. Use these equations explicitly when crossing to a list.
+For reasoning within traces, the multiplication and generator laws keep the trace intact.
+
 ## Object equality
 
 Use Mathlib's `PFunctor.Obj.mk`, `Obj.fst`, `Obj.snd`, and `Obj.rec` when
@@ -594,6 +600,13 @@ answers (`coeff_countWith`), and marking a set of `k` answers is still counted b
 derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the interface with
 `size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
 `size`.
+
+For a tuple of choices, add the sizes of the coordinates and multiply their weights.
+`PFunctor.countWith_ofArity_pi` gives the product of the coordinate polynomials over any
+commutative semiring. The choices may have different types. For example, two Boolean choices
+with weights 2 at size zero and 3 at size one give `(2 + 3X)²`. The coefficient 12 at size
+one comes from the two choices of which coordinate contributes one. In a probability model,
+the product formula requires the joint mass to factor.
 
 [`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
 completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A

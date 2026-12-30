@@ -45,6 +45,7 @@ public import ToCslib.MeasureTheory.Measure.AEBind
 public import ToCslib.MeasureTheory.Measure.Coupling
 public import ToCslib.MeasureTheory.Measure.Coupling.Bind
 public import ToCslib.MeasureTheory.Measure.Except
+public import ToCslib.MeasureTheory.Measure.Monotone
 public import ToCslib.MeasureTheory.Measure.Option
 public import ToCslib.MeasureTheory.Measure.Prop
 public import ToCslib.MeasureTheory.Measure.Subprobability
