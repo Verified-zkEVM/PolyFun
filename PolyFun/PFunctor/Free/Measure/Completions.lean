@@ -157,10 +157,9 @@ theorem pow_wpFold_lintegral_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : Fre
     (f : α → ℝ≥0∞) (n : ℕ) :
     wpFold (OpSpec.lintegral ν) x f ^ (n + 1) ≤
       wpFold (OpSpec.lintegral ν) x fun y => f y ^ (n + 1) := by
-  induction x with
-  | pure y => exact le_rfl
-  | lift_bind a next ih =>
-    exact (pow_lintegral_le_lintegral_pow (ν a) _ n).trans (lintegral_mono ih)
+  exact wpFold_rel (fun u v : ℝ≥0∞ => u ^ (n + 1) ≤ v)
+    (fun a k _ hk => (pow_lintegral_le_lintegral_pow (ν a) k n).trans
+      (lintegral_mono hk)) x (fun _ => le_rfl)
 
 /-- The product of the integrals of `k` programs is at most the integral of the product over
 their runs one after another, for all answer measures. -/

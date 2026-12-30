@@ -7,7 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Free.Cursor.Counts
-public import PolyFun.PFunctor.Free.Measure.Stopping
+public import PolyFun.PFunctor.Free.Measure.Fork
 
 /-!
 # Where a run stops: regression tests
@@ -110,5 +110,33 @@ example : wpFold (OpSpec.lintegral (coin p q)) (takeUntil flips fun _ => true)
 
 example : Context.reach (coin p q) (afterOne true).spine.toContext = p :=
   reach_afterOne p q true
+
+/-! ## Equal replies at a biased request -/
+
+private noncomputable def biased := coin (3 / 4) (1 / 4)
+
+private def oneFlip : FreeM Coin Bool := .liftBind ⟨⟩ fun b => .pure b
+
+-- At a leaf, the two completions return the same value without answering any request.
+example : replyAgreement biased (.pure true) (fun _ => true) (fun _ => 1) = 0 := by
+  simp [replyAgreement]
+  rfl
+
+example : replyAgreement biased oneFlip (fun _ => true) (fun _ => 1) = 5 / 8 := by
+  unfold replyAgreement oneFlip
+  rw [takeUntil_liftBind_of_stop (by rfl)]
+  change (∫⁻ b, biased ⟨⟩ {b} * (1 : ℝ≥0∞) ^ 2 ∂biased ⟨⟩) = _
+  suffices (3 / 4 : ℝ≥0∞) * (3 / 4) + 1 / 4 * (1 / 4) = 5 / 8 by
+    simpa [biased, coin, lintegral_add_measure, lintegral_smul_measure, lintegral_dirac] using this
+  apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+  rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
+  norm_num [ENNReal.toReal_mul, ENNReal.toReal_div]
+
+example : (∫⁻ b, ∫⁻ _ in {b}ᶜ, (1 : ℝ≥0∞) ∂biased ⟨⟩ ∂biased ⟨⟩) = 3 / 8 := by
+  suffices (3 / 4 : ℝ≥0∞) * (1 / 4) + 1 / 4 * (3 / 4) = 3 / 8 by
+    simpa [biased, coin, lintegral_add_measure, lintegral_smul_measure, lintegral_dirac] using this
+  apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+  rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
+  norm_num [ENNReal.toReal_mul, ENNReal.toReal_div]
 
 end PFunctor.FreeM.MeasureStoppingExamples
