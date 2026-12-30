@@ -484,7 +484,9 @@ private theorem PolyIn.add {α : Type} {f f' g : α → ℕ} (hf : PolyIn f g) (
   obtain ⟨c', d', hc'⟩ := hf'
   refine ⟨c + c', max d d', fun x => (Nat.add_le_add (hc x) (hc' x)).trans ?_⟩
   rw [add_mul]
-  gcongr <;> omega
+  exact Nat.add_le_add
+    (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_left _ _)))
+    (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_right _ _)))
 
 private theorem PolyIn.sumElim {α β : Type} {f g : α → ℕ} {f' g' : β → ℕ} (h : PolyIn f g)
     (h' : PolyIn f' g') : PolyIn (Sum.elim f f') (Sum.elim g g') := by
