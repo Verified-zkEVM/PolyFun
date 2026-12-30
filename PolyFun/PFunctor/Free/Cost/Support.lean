@@ -170,7 +170,7 @@ theorem costWith_le_cost_add_support (x : FreeM P α) (k : α → ω) :
     costWith c x k ≤ costWith c x fun _ => ⨆ a ∈ support x, k a :=
       wpFold_mono_of_forall_mem_support (OpSpec.charge_mono c) fun _ ha => le_biSup k ha
     _ ≤ cost c x + ⨆ _ : α, ⨆ a ∈ support x, k a := costWith_le_cost_add x _
-    _ ≤ cost c x + ⨆ a ∈ support x, k a := add_le_add_right iSup_const_le _
+    _ ≤ cost c x + ⨆ a ∈ support x, k a := add_le_add_right (iSup_le fun _ => le_rfl) _
 
 /-- The cost of a sequence is at most the cost of the first part plus the worst continuation at a
 reachable result. -/
@@ -225,7 +225,10 @@ theorem callsIn_iff_forall_mayCall (x : FreeM P α) :
   | pure v => exact iff_of_true trivial fun _ h => h.elim
   | liftBind a' r ih =>
     simp only [callsIn_liftBind_iff, mayCall_liftBind_iff, ih]
-    grind
+    constructor
+    · rintro ⟨ha, hr⟩ a (rfl | ⟨b, hb⟩)
+      exacts [ha, hr b a hb]
+    · exact fun h => ⟨h a' (Or.inl rfl), fun b a hb => h a (Or.inr ⟨b, hb⟩)⟩
 
 /-- Every program calls only at positions of the whole interface. -/
 @[simp]

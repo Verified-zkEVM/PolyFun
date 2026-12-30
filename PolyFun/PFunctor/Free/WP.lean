@@ -998,8 +998,11 @@ variable {α : Type v}
 canonical all-outputs judgment. -/
 theorem leavesSatisfyUnder_all_iff_allOutputs (x : FreeM P α) (post : α → Prop) :
     x.LeavesSatisfyUnder (fun _ _ => True) post ↔ AllOutputs post x := by
-  rw [leavesSatisfyUnder_iff_forall_reachable, allOutputs_iff_forall_support,
-    ← reachable_eq_support, reachable]
+  induction x with
+  | pure x => simp
+  | lift_bind a r ih =>
+    rw [← FreeM.liftBind_eq, leavesSatisfyUnder_liftBind, allOutputs_liftBind]
+    simpa only [true_implies] using forall_congr' ih
 
 /-- The demonic fold is the "always" judgment over the canonical support. -/
 theorem wpFold_demonic_iff_allOutputs (x : FreeM P α) (post : α → Prop) :
