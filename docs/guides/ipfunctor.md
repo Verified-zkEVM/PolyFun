@@ -147,6 +147,10 @@ The induction principle (`IPFunctor.FreeM.inductionOn`) takes a state-indexed
 motive `C : ∀ s, IPFunctor.FreeM P s α → Prop` — necessary because `liftBind`'s
 continuation lands at a different state from its parent.
 
+On an interface with a unique index, `IPFunctor.FreeM.eraseEquiv` identifies
+indexed programs with ordinary trees. The equation `IPFunctor.FreeM.erase_bind`
+transports sequencing. It uses uniqueness at each leaf to choose the continuation.
+
 ### `IPFunctor.FreeM₂ P s t α` (terminal-state marker)
 
 A tree where *all* leaves are at the same post-state `t`. The leaf payload
