@@ -70,8 +70,13 @@ variable [DecidableEq Client] [DecidableEq Client']
 private theorem update_rename (e : Client ≃ Client') (clients : Client → ClientState p α)
     (id : Client) (next : ClientState p α) :
     Function.update (fun id => clients (e.symm id)) (e id) next =
-      fun id' => Function.update clients id next (e.symm id') :=
-  (Function.update_comp_equiv clients e.symm id next).symm
+      fun id' => Function.update clients id next (e.symm id') := by
+  funext id'
+  by_cases h : id' = e id
+  · subst id'
+    simp
+  · have h' : e.symm id' ≠ id := fun heq => h (by simpa using congrArg e heq)
+    simp [Function.update_of_ne h, Function.update_of_ne h']
 
 /-- Emission commutes with relabeling, including the client's waiting continuation. -/
 theorem emit_rename (e : Client ≃ Client') (id : Client) (state : State Client p α S) :

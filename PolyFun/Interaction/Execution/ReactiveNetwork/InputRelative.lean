@@ -137,9 +137,11 @@ theorem CreditModel.consumed_reweight (credit : CreditModel network) (w : Node �
     (state : State network S) :
     (credit.reweight w).consumed id state = w id * credit.consumed id state := by
   unfold CreditModel.consumed
-  split
-  · split <;> rfl
+  rcases (network.component id).view (state.localState id) with _ | ⟨action, _⟩
   · rfl
+  cases action with
+  | receive => cases state.inbox id <;> rfl
+  | _ => rfl
 
 /-- **The gain law** with exchange rates `w`: every rate is at least one, and at every send the
 recipient-valued credit of the routed packet plus the step's charge is at most `w id` times the
@@ -173,11 +175,14 @@ variable [DecidableEq Node]
     rw [Nat.mul_add, Nat.mul_add] at hmul
     have hemit : (credit.reweight w).emitted id state + charge (.node id) state ≤
         w id * charge (.node id) state := by
+      have idle : 0 + charge (.node id) state ≤ w id * charge (.node id) state :=
+        (Nat.zero_add _).trans_le (Nat.le_mul_of_pos_left _ (hgain.1 id))
       unfold CreditModel.emitted
-      split
-      · next packet cont hv => exact hgain.2 id state packet cont hinv hsched hv
-      · rw [Nat.zero_add]
-        exact Nat.le_mul_of_pos_left _ (hgain.1 id)
+      rcases hv : (network.component id).view (state.localState id) with _ | ⟨action, cont⟩
+      · exact idle
+      cases action with
+      | send packet => exact hgain.2 id state packet cont hinv hsched hv
+      | _ => exact idle
     rw [CreditModel.consumed_reweight]
     omega
 
