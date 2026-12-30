@@ -55,40 +55,28 @@ theorem optionT {m : Type → Type v} [Monad m] [LawfulMonad m] [MonadAttach m]
     {epost : (Unit → Prop) × EStack⟨⟩} :
     ⦃ (none ∈ support x.run → epost.1 ()) ∧ (∀ a, some a ∈ support x.run → post a) ⦄
       x ⦃ post; epost ⦄ := by
-  constructor
-  rw [Std.WP.OptionT.wp_apply_eq]
-  intro h
-  apply (toWPMonadDemonic_wp x.run (Lean.Order.pushOption post epost.1) _).mpr
-  rintro (_ | a) hx
-  · exact h.1 hx
-  · exact h.2 a hx
+  refine ⟨fun ⟨hnone, hsome⟩ => ?_⟩
+  rw [Std.WP.OptionT.wp_apply_eq, toWPMonadDemonic_wp]
+  rintro (_ | a)
+  exacts [hnone, hsome a]
 
 /-- Each possible error keeps its payload when checking the exception postcondition. -/
 theorem exceptT (x : ExceptT ε m α) (post : α → Prop) {epost : (ε → Prop) × EStack⟨⟩} :
     ⦃ (∀ e, .error e ∈ support x.run → epost.1 e) ∧ (∀ a, .ok a ∈ support x.run → post a) ⦄
       x ⦃ post; epost ⦄ := by
-  constructor
-  rw [Std.WP.ExceptT.wp_apply_eq]
-  intro h
-  apply (toWPMonadDemonic_wp x.run (Lean.Order.pushExcept post epost.1) _).mpr
-  rintro (e | a) hx
-  · exact h.1 e hx
-  · exact h.2 a hx
+  refine ⟨fun ⟨herror, hok⟩ => ?_⟩
+  rw [Std.WP.ExceptT.wp_apply_eq, toWPMonadDemonic_wp]
+  rintro (e | a)
+  exacts [herror e, hok a]
 
 /-- From the current state, every possible value and final state satisfies the postcondition. -/
 theorem stateT (x : StateT σ m α) (post : α → σ → Prop) {epost : EStack⟨⟩} :
-    ⦃ fun s => ∀ r ∈ support (x.run s), post r.1 r.2 ⦄ x ⦃ post; epost ⦄ := by
-  constructor
-  intro s h
-  rw [Std.WP.StateT.wp_apply_eq]
-  exact (toWPMonadDemonic_wp (x.run s) (fun r => post r.1 r.2) epost).mpr h
+    ⦃ fun s => ∀ r ∈ support (x.run s), post r.1 r.2 ⦄ x ⦃ post; epost ⦄ :=
+  ⟨fun s h => by rwa [Std.WP.StateT.wp_apply_eq, toWPMonadDemonic_wp]⟩
 
 /-- In the current environment, every possible value satisfies the postcondition. -/
 theorem readerT (x : ReaderT ρ m α) (post : α → ρ → Prop) {epost : EStack⟨⟩} :
-    ⦃ fun r => ∀ a ∈ support (x.run r), post a r ⦄ x ⦃ post; epost ⦄ := by
-  constructor
-  intro r h
-  rw [Std.WP.ReaderT.wp_apply_eq]
-  exact (toWPMonadDemonic_wp (x.run r) (fun a => post a r) epost).mpr h
+    ⦃ fun r => ∀ a ∈ support (x.run r), post a r ⦄ x ⦃ post; epost ⦄ :=
+  ⟨fun r h => by rwa [Std.WP.ReaderT.wp_apply_eq, toWPMonadDemonic_wp]⟩
 
 end MonadAttach.DemonicSpec

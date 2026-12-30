@@ -64,9 +64,8 @@ theorem Spec.mOfFn {n : ℕ} {f : Fin n → m α} (inv : MOfFnInvariant α Pred)
   | succ n ih =>
     rw [Fin.mOfFn_succ]
     refine Triple.bind _ _ _ (step 0 n.succ_pos Fin.elim0) fun a => ?_
-    have h₁ : (Fin.snoc (α := fun _ => α) Fin.elim0 a : Fin 1 → α) =
-        Fin.cons (α := fun _ => α) a Fin.elim0 :=
-      funext fun i => by rw [Fin.fin_one_eq_zero i]; rfl
+    have h₁ : (Fin.snoc (α := fun _ => α) Fin.elim0 a : Fin 1 → α) = Fin.cons a Fin.elim0 :=
+      funext fun 0 => rfl
     rw [h₁]
     refine Triple.bind _ _ _
       (ih (fun k w => inv (k + 1) (Fin.cons a w)) fun k hk w => ?_)

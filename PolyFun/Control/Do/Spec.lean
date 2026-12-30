@@ -83,20 +83,13 @@ theorem Spec.forM_list {xs : List α} {f : α → m PUnit} (inv : Invariant α P
     Triple (forM xs f) (inv [] xs ⟨⟩) (fun _ => inv xs [] ⟨⟩) epost := by
   suffices h : ∀ pref suff, xs = pref ++ suff →
       Triple (forM suff f) (inv pref suff ⟨⟩) (fun _ => inv xs [] ⟨⟩) epost from h [] xs rfl
-  intro pref suff
+  intro pref suff hxs
   induction suff generalizing pref with
   | nil =>
-    intro hxs
-    simp only [List.forM_nil]
-    refine Triple.pure _ ?_
-    simp only [List.append_nil] at hxs
-    subst hxs
-    exact Lean.Order.PartialOrder.rel_refl
+    obtain rfl : xs = pref := by simpa using hxs
+    exact Triple.pure _ Lean.Order.PartialOrder.rel_refl
   | cons x suff ih =>
-    intro hxs
-    simp only [List.forM_cons]
-    exact Triple.bind (f x) (fun _ => forM suff f) (fun _ => inv (pref ++ [x]) suff ⟨⟩)
-      (step pref x suff hxs) (fun _ => ih (pref ++ [x]) (by simp [hxs]))
+    exact Triple.bind _ _ _ (step pref x suff hxs) fun _ => ih (pref ++ [x]) (by simp [hxs])
 
 /-! ## `OptionT`
 
@@ -168,10 +161,9 @@ theorem Spec.mk_StateT (f : σ → m (α × σ)) (post : α → σ → Pred) {ep
 /-- Running a `StateT` computation at a state and discarding the final state. -/
 @[spec]
 theorem Spec.run'_StateT (x : StateT σ m α) (s : σ) (post : α → Pred) {epost : EPred} :
-    ⦃ wp x (fun a _ => post a) epost s ⦄ x.run' s ⦃ post; epost ⦄ :=
-  ⟨by
-    rw [StateT.wp_apply_eq]
-    exact WPMonad.wp_le_wp_map (fun p : α × σ => p.1) (x.run s) post epost⟩
+    ⦃ wp x (fun a _ => post a) epost s ⦄ x.run' s ⦃ post; epost ⦄ := by
+  rw [StateT.wp_apply_eq]
+  exact Spec.map Prod.fst (x.run s)
 
 end StateT
 
@@ -295,29 +287,10 @@ theorem Spec.mapM_list {xs : List α} {f : α → m β} (inv : Invariant α (Lis
       ⦃ inv pref (cur :: suff) bs ⦄ f cur
         ⦃ fun b => inv (pref ++ [cur]) suff (bs ++ [b]); epost ⦄) :
     ⦃ inv [] xs [] ⦄ xs.mapM f ⦃ fun bs => inv xs [] bs; epost ⦄ := by
-  suffices h : ∀ pref suff bs, xs = pref ++ suff →
-      ⦃ inv pref suff bs ⦄ suff.mapM f ⦃ fun bs' => inv xs [] (bs ++ bs'); epost ⦄ by
-    simpa using h [] xs [] rfl
-  intro pref suff
-  induction suff generalizing pref with
-  | nil =>
-    intro bs hxs
-    simp only [List.mapM_nil]
-    refine Triple.pure _ ?_
-    simp only [List.append_nil] at hxs
-    subst hxs
-    simp only [List.append_nil]
-    exact PartialOrder.rel_refl
-  | cons x suff ih =>
-    intro bs hxs
-    simp only [List.mapM_cons]
-    refine Triple.bind (f x) _ (fun b => inv (pref ++ [x]) suff (bs ++ [b]))
-      (step pref x suff bs hxs) fun b => ?_
-    refine Triple.bind (suff.mapM f) _ (fun bs' => inv xs [] (bs ++ [b] ++ bs'))
-      (ih (pref ++ [x]) (bs ++ [b]) (by simp [hxs])) fun bs' => ?_
-    refine Triple.pure _ ?_
-    simp only [List.append_assoc, List.singleton_append]
-    exact PartialOrder.rel_refl
+  rw [List.mapM_eq_reverse_foldlM_cons]
+  refine Triple.map _ _ (Spec.foldlM_list (fun pref suff (acc : List β) => inv pref suff acc.reverse)
+    fun pref cur suff hxs acc => Triple.map _ _ ?_)
+  simpa using step pref cur suff acc.reverse hxs
 
 end mapM
 
@@ -332,22 +305,16 @@ variable {m : Type u → Type v} {Pred : Type w} {EPred : Type z}
 /-- `x <* y` runs both and keeps the first value. -/
 @[spec]
 theorem Spec.seqLeft (x : m α) (y : m β) (post : α → Pred) {epost : EPred} :
-    ⦃ wp x (fun a => wp y (fun _ => post a) epost) epost ⦄ (x <* y) ⦃ post; epost ⦄ :=
-  ⟨by
-    rw [seqLeft_eq]
-    refine PartialOrder.rel_trans ?_ (Spec.seq (Function.const β <$> x) y).le_wp
-    exact WPMonad.wp_le_wp_map (Function.const β) x
-      (fun f => wp y (fun a => post (f a)) epost) epost⟩
+    ⦃ wp x (fun a => wp y (fun _ => post a) epost) epost ⦄ (x <* y) ⦃ post; epost ⦄ := by
+  rw [seqLeft_eq]
+  exact Triple.seq _ y (Triple.map _ x ⟨PartialOrder.rel_refl⟩)
 
 /-- `x *> y` runs both and keeps the second value. -/
 @[spec]
 theorem Spec.seqRight (x : m α) (y : m β) (post : β → Pred) {epost : EPred} :
-    ⦃ wp x (fun _ => wp y post epost) epost ⦄ (x *> y) ⦃ post; epost ⦄ :=
-  ⟨by
-    rw [seqRight_eq]
-    refine PartialOrder.rel_trans ?_ (Spec.seq (Function.const α id <$> x) y).le_wp
-    exact WPMonad.wp_le_wp_map (Function.const α id) x
-      (fun f => wp y (fun a => post (f a)) epost) epost⟩
+    ⦃ wp x (fun _ => wp y post epost) epost ⦄ (x *> y) ⦃ post; epost ⦄ := by
+  rw [seqRight_eq]
+  exact Triple.seq _ y (Triple.map _ x ⟨PartialOrder.rel_refl⟩)
 
 end seq
 

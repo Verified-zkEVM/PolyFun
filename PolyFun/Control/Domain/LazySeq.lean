@@ -84,17 +84,11 @@ namespace LazySeq
 
 /-- `below` decides the order of `ℕ∞`. -/
 theorem below_eq_true_iff {n : ℕ∞} {i : ℕ} : below n i = true ↔ (i : ℕ∞) < n := by
-  induction n using ENat.recTopCoe with
-  | top => simp
-  | coe n => rw [below_natCast, decide_eq_true_iff, ENat.natCast_lt_natCast]
+  cases n <;> simp [ENat.natCast_lt_natCast]
 
 /-- Positions before a position below `n` are below `n`. -/
-theorem below_of_lt {n : ℕ∞} {i j : ℕ} (hi : below n i) (hj : j < i) : below n j := by
-  induction n using ENat.recTopCoe with
-  | top => rfl
-  | coe n =>
-    simp only [below_natCast, decide_eq_true_eq] at hi ⊢
-    omega
+theorem below_of_lt {n : ℕ∞} {i j : ℕ} (hi : below n i) (hj : j < i) : below n j :=
+  below_eq_true_iff.2 <| (ENat.natCast_lt_natCast.2 hj).trans (below_eq_true_iff.1 hi)
 
 /-! ## Construction and indexing -/
 
@@ -152,16 +146,8 @@ every position at or past `n` holds bottom. -/
     apply ωScottContinuous.of_apply₂
     intro j
     by_cases h : j < n
-    · have : (fun xs : Fin n → E => (List.ofFn xs).getD j ⊥) = fun xs => xs ⟨j, h⟩ := by
-        funext xs
-        simp [h]
-      rw [this]
-      exact ωScottContinuous.apply _
-    · have : (fun xs : Fin n → E => (List.ofFn xs).getD j ⊥) = fun _ => ⊥ := by
-        funext xs
-        simp [h]
-      rw [this]
-      exact ωScottContinuous.const)
+    · simpa [h] using ωScottContinuous.apply (⟨j, h⟩ : Fin n)
+    · simp [h])
 
 theorem elems_apply {E : Type*} [OmegaCompletePartialOrder E] [OrderBot E] (n : ℕ)
     (xs : Fin n → E) (j : ℕ) : elems n xs j = if h : j < n then xs ⟨j, h⟩ else ⊥ := by
@@ -179,8 +165,7 @@ theorem ofFn_eq_mk (n : ℕ) (xs : Fin n → DomainResult ε X) :
   rw [ofFn_apply, mk_apply]
   congr 1
   funext j
-  rw [elems_apply]
-  by_cases h : j < n <;> simp [h]
+  by_cases h : j < n <;> simp [elems_apply, h]
 
 /-- Demand a sequence's spine and nothing else. -/
 @[expose] noncomputable def spine : LazySeq ε X →𝒄 DomainResult ε (DiscreteOrder Unit) :=
@@ -301,18 +286,13 @@ theorem encList_le_value_iff (enc : β → DomainResult ε X) (ys : List β)
     (xs : ℕ → DomainResult ε X) :
     encList enc ys ≤ value xs ↔ ∀ i (hi : i < ys.length), enc ys[i] ≤ xs i := by
   rw [encList, DomainResult.value_le_value_iff]
-  refine ⟨fun h i hi => ?_, fun h i => ?_⟩
-  · simpa [hi] using h i
-  · by_cases hi : i < ys.length
-    · simpa [hi] using h i hi
-    · simp [hi]
+  refine forall_congr' fun i => ?_
+  by_cases hi : i < ys.length <;> simp [hi]
 
 theorem encList_ofFn_le_value_iff {n : ℕ} (enc : β → DomainResult ε X) (ys : Fin n → β)
     (xs : ℕ → DomainResult ε X) :
     encList enc (List.ofFn ys) ≤ value xs ↔ ∀ i : Fin n, enc (ys i) ≤ xs i := by
-  rw [encList_le_value_iff]
-  exact ⟨fun h i => by simpa using h i (by simp),
-    fun h i hi => by simpa using h ⟨i, by simpa using hi⟩⟩
+  simp only [encList_le_value_iff, Fin.forall_iff, List.length_ofFn, List.getElem_ofFn]
 
 end Order
 
@@ -338,21 +318,12 @@ theorem encList_eq_mk (enc : β → DomainResult ε X) (xs : List β) :
 theorem encList_injective {enc : β → DomainResult ε X} (henc : Function.Injective enc)
     (hbot : ∀ x, enc x ≠ ⊥) : Function.Injective (encList enc) := by
   intro xs ys h
-  have hi : ∀ i, index i (encList enc xs) = index i (encList enc ys) := fun i => by rw [h]
-  have hlen : xs.length = ys.length := by
-    by_contra hne
-    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := hi xs.length
-      rw [index_encList_of_le enc xs _ le_rfl, index_encList enc ys _ hlt] at this
-      exact hbot _ this.symm
-    · have := hi ys.length
-      rw [index_encList_of_le enc ys _ le_rfl, index_encList enc xs _ hlt] at this
-      exact hbot _ this
-  apply List.ext_getElem hlen
-  intro i h₁ h₂
-  have := hi i
-  rw [index_encList enc xs i h₁, index_encList enc ys i h₂] at this
-  exact henc this
+  refine List.ext_getElem? fun i => ?_
+  replace h := congrArg (index i) h
+  rcases Nat.lt_or_ge i xs.length with hx | hx <;> rcases Nat.lt_or_ge i ys.length with hy | hy <;>
+    simp only [index_encList, index_encList_of_le, List.getElem?_eq_getElem,
+      List.getElem?_eq_none, hx, hy] at h ⊢
+  exacts [congrArg some (henc h), (hbot _ h).elim, (hbot _ h.symm).elim]
 
 /-- A constant stream masked at `n` is the encoding of `n` copies. -/
 theorem mk_const_eq_encList_replicate (enc : β → DomainResult ε X) (n : ℕ) (v : β) :
@@ -383,10 +354,7 @@ theorem zipWith_encList (encX : β → DomainResult ε X) (encY : γ → DomainR
   rw [encList, encList, zipWith_value, mk_apply, encList]
   congr 1
   funext i
-  by_cases h : i < xs.length
-  · have h' : i < ys.length := hlen ▸ h
-    simp [h, h', hf]
-  · simp [h]
+  by_cases h : i < xs.length <;> simp [h, ← hlen, hf]
 
 /-- Taking a prefix of an encoded list is the encoded prefix. -/
 theorem reindex_id_encList (enc : β → DomainResult ε X) (xs : List β) (front : ℕ) :
@@ -394,37 +362,21 @@ theorem reindex_id_encList (enc : β → DomainResult ε X) (xs : List β) (fron
   rw [reindex_apply, mk_apply, encList, encList]
   congr 1
   funext i
-  rw [below_natCast]
-  by_cases hi : i < front
-  · simp [hi]
-  · simp [hi]
+  by_cases hi : i < front <;> simp [hi]
 
 /-- Dropping a prefix of an encoded list is the encoded suffix. -/
 theorem reindex_add_encList (enc : β → DomainResult ε X) (xs : List β) (front : ℕ) :
     reindex (xs.length - front : ℕ) (fun i => front + i) (encList enc xs) =
       encList enc (xs.drop front) := by
-  rw [reindex_apply, mk_apply, encList, encList]
-  congr 1
-  funext i
-  rw [below_natCast]
-  by_cases hi : i < xs.length - front
-  · have h' : front + i < xs.length := by omega
-    simp [hi, h']
-  · simp [hi]
+  simp only [reindex_apply, mk_apply, encList, index_value, below_natCast]
+  grind
 
 /-- Appending encoded lists is the encoded append. -/
 theorem append_encList (enc : β → DomainResult ε X) (l r : List β) :
     append l.length ((l.length + r.length : ℕ) : ℕ∞) (encList enc l) (encList enc r) =
       encList enc (l ++ r) := by
   simp only [append_apply, mk_apply, encList, index_value, below_natCast]
-  congr 1
-  funext i
-  by_cases hl : i < l.length
-  · simp [hl, List.getElem_append_left hl, Nat.lt_add_right]
-  · by_cases hr : i < l.length + r.length
-    · have hr' : i - l.length < r.length := by omega
-      simp [hl, hr, hr', List.getElem_append_right (Nat.not_lt.mp hl)]
-    · simp [hr]
+  grind
 
 end Encoding
 

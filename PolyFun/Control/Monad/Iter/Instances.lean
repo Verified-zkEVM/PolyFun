@@ -205,21 +205,15 @@ instance instLawfulMonadIter : LawfulMonadIter (StateT σ m) where
   eqv_refl _ _ := eqv_refl _
   eqv_symm h s := eqv_symm (h s)
   eqv_trans h₁ h₂ s := eqv_trans (h₁ s) (h₂ s)
-  bind_eqv hxy hfg s := by
-    simp only [StateT.run_bind]
-    exact bind_eqv (hxy s) fun p => hfg p.1 p.2
-  iter_eqv {α β} {f g} hfg init s := by
-    rw [run_iterM, run_iterM]
-    exact iter_eqv (fun p => map_eqv _ (hfg p.1 p.2)) (init, s)
+  bind_eqv hxy hfg s := bind_eqv (hxy s) fun p => hfg p.1 p.2
+  iter_eqv {_ _ f g} hfg init s :=
+    iter_eqv (f := stateBody f) (g := stateBody g) (fun p => map_eqv _ (hfg p.1 p.2)) (init, s)
   iter_unfold body init s := by
-    rw [run_iterM]
     refine eqv_trans (iter_unfold (stateBody body) (init, s)) (eqv_of_eq ?_)
     simp only [stateBody_eq, StateT.run_bind, bind_assoc, pure_bind]
     refine bind_congr fun q => ?_
-    rcases q with ⟨_ | _, s'⟩ <;> simp only [Sum.map_inl, Sum.map_inr, StateT.run_pure,
-      run_iterM]
+    rcases q with ⟨_ | _, s'⟩ <;> rfl
   iter_natural body k init s := by
-    rw [StateT.run_bind, run_iterM, run_iterM]
     refine eqv_trans (iter_natural (stateBody body) (fun q => (k q.1).run q.2) (init, s))
       (eqv_of_eq (congrArg (iterM · (init, s)) (funext fun p => ?_)))
     simp only [stateBody_eq, StateT.run_bind, bind_assoc, pure_bind]
@@ -244,7 +238,6 @@ instance instLawfulMonadIter : LawfulMonadIter (StateT σ m) where
   iter_codiagonal {α β} body init s := by
     let inner : α × σ → m ((α × σ) ⊕ ((α × σ) ⊕ (β × σ))) := fun p =>
       (fun q => Sum.map (·, q.2) (Sum.map (·, q.2) (·, q.2)) q.1) <$> (body p.1).run p.2
-    rw [run_iterM, run_iterM]
     refine eqv_trans (iter_eqv (fun p => ?_) (init, s))
       (eqv_trans (iter_codiagonal inner (init, s))
         (eqv_of_eq (congrArg (iterM · (init, s)) (funext fun p => ?_))))
@@ -260,7 +253,6 @@ instance instLawfulMonadIter : LawfulMonadIter (StateT σ m) where
       refine bind_congr fun q => ?_
       rcases q with ⟨_ | _ | _, s'⟩ <;> simp
   iter_uniform φ f g h init s := by
-    rw [run_iterM, run_iterM]
     refine iter_uniform (Prod.map φ id) (stateBody f) (stateBody g) (fun p => ?_) (init, s)
     refine eqv_trans (map_eqv _ (h p.1 p.2)) (eqv_of_eq ?_)
     simp only [stateBody, StateT.run_map, Functor.map_map]
@@ -291,14 +283,11 @@ instance instLawfulMonadIter : LawfulMonadIter (ExceptT ε m) where
   eqv_refl _ := eqv_refl _
   eqv_symm h := eqv_symm h
   eqv_trans h₁ h₂ := eqv_trans h₁ h₂
-  bind_eqv hxy hfg := by
-    simp only [ExceptT.run_bind]
-    exact bind_eqv hxy fun value => by cases value with
-      | error e => exact eqv_refl _
-      | ok a => exact hfg a
+  bind_eqv hxy hfg := bind_eqv hxy fun
+    | .error _ => eqv_refl _
+    | .ok a => hfg a
   iter_eqv hfg init := iter_eqv (fun b => map_eqv _ (hfg b)) init
   iter_unfold body init := by
-    rw [run_iterM]
     refine eqv_trans (iter_unfold (exceptBody body) init) (eqv_of_eq ?_)
     simp only [exceptBody_eq, ExceptT.run_bind, bind_assoc]
     refine bind_congr fun value => ?_
@@ -309,11 +298,10 @@ instance instLawfulMonadIter : LawfulMonadIter (ExceptT ε m) where
       (eqv_of_eq (congrArg (iterM · init) (funext fun b => ?_)))
     simp only [exceptBody_eq, ExceptT.run_bind, bind_assoc]
     refine bind_congr fun value => ?_
-    rcases value with e | (next | result)
-    · simp only [pure_bind]
-    · simp only [pure_bind, ExceptT.run_pure]
-    · simp only [pure_bind, ExceptT.run_bind, ExceptT.run_pure, bind_assoc]
-      grind
+    rcases value with e | (_ | _) <;>
+      simp only [pure_bind, ExceptT.run_bind, ExceptT.run_pure, bind_assoc]
+    -- Only the exit branch is left, where both sides run `k`.
+    exact bind_congr fun v => by cases v <;> simp only [pure_bind]
   iter_dinatural f g init := by
     rw [ExceptT.run_bind, run_iterM]
     refine eqv_trans (eqv_of_eq (congrArg (iterM · init) (funext fun a => ?_)))
@@ -338,7 +326,6 @@ instance instLawfulMonadIter : LawfulMonadIter (ExceptT ε m) where
         | .ok (.inl next) => .inl next
         | .ok (.inr (.inl next)) => .inr (.inl next)
         | .ok (.inr (.inr result)) => .inr (.inr (.ok result))) <$> (body a).run
-    rw [run_iterM]
     refine eqv_trans (iter_eqv (fun a => ?_) init)
       (eqv_trans (iter_codiagonal inner init)
         (eqv_of_eq (congrArg (iterM · init) (funext fun a => ?_))))
@@ -353,7 +340,6 @@ instance instLawfulMonadIter : LawfulMonadIter (ExceptT ε m) where
       refine bind_congr fun value => ?_
       rcases value with e | (_ | _ | _) <;> simp only [ExceptT.run_pure, pure_bind]
   iter_uniform φ f g h init := by
-    rw [run_iterM, run_iterM]
     refine iter_uniform φ (exceptBody f) (exceptBody g) (fun b => ?_) init
     refine eqv_trans (map_eqv _ (h b)) (eqv_of_eq ?_)
     simp only [exceptBody, ExceptT.run_map, Functor.map_map]
@@ -384,14 +370,11 @@ instance instLawfulMonadIter : LawfulMonadIter (OptionT m) where
   eqv_refl _ := eqv_refl _
   eqv_symm h := eqv_symm h
   eqv_trans h₁ h₂ := eqv_trans h₁ h₂
-  bind_eqv hxy hfg := by
-    simp only [OptionT.run_bind]
-    exact bind_eqv hxy fun value => by cases value with
-      | none => exact eqv_refl _
-      | some a => exact hfg a
+  bind_eqv hxy hfg := bind_eqv hxy fun
+    | none => eqv_refl _
+    | some a => hfg a
   iter_eqv hfg init := iter_eqv (fun b => map_eqv _ (hfg b)) init
   iter_unfold body init := by
-    rw [run_iterM]
     refine eqv_trans (iter_unfold (optionBody body) init) (eqv_of_eq ?_)
     simp only [optionBody_eq, OptionT.run_bind, Option.elimM, bind_assoc]
     refine bind_congr fun value => ?_
@@ -403,12 +386,11 @@ instance instLawfulMonadIter : LawfulMonadIter (OptionT m) where
       (eqv_of_eq (congrArg (iterM · init) (funext fun b => ?_)))
     simp only [optionBody_eq, OptionT.run_bind, Option.elimM, bind_assoc]
     refine bind_congr fun value => ?_
-    rcases value with _ | (next | result)
-    · simp only [Option.elim, pure_bind]
-    · simp only [Option.elim, pure_bind, OptionT.run_pure]
-    · simp only [Option.elim, pure_bind, OptionT.run_bind, Option.elimM,
-        OptionT.run_pure, bind_assoc]
-      grind
+    rcases value with _ | (_ | _) <;>
+      simp only [Option.elim, Option.elimM, pure_bind, OptionT.run_bind, OptionT.run_pure,
+        bind_assoc]
+    -- Only the exit branch is left, where both sides run `k`.
+    exact bind_congr fun v => by cases v <;> simp only [pure_bind]
   iter_dinatural f g init := by
     rw [OptionT.run_bind, Option.elimM, run_iterM]
     refine eqv_trans (eqv_of_eq (congrArg (iterM · init) (funext fun a => ?_)))
@@ -433,7 +415,6 @@ instance instLawfulMonadIter : LawfulMonadIter (OptionT m) where
         | some (.inl next) => .inl next
         | some (.inr (.inl next)) => .inr (.inl next)
         | some (.inr (.inr result)) => .inr (.inr (some result))) <$> (body a).run
-    rw [run_iterM]
     refine eqv_trans (iter_eqv (fun a => ?_) init)
       (eqv_trans (iter_codiagonal inner init)
         (eqv_of_eq (congrArg (iterM · init) (funext fun a => ?_))))
@@ -448,7 +429,6 @@ instance instLawfulMonadIter : LawfulMonadIter (OptionT m) where
       refine bind_congr fun value => ?_
       rcases value with _ | (_ | _ | _) <;> simp only [Option.elim, OptionT.run_pure, pure_bind]
   iter_uniform φ f g h init := by
-    rw [run_iterM, run_iterM]
     refine iter_uniform φ (optionBody f) (optionBody g) (fun b => ?_) init
     refine eqv_trans (map_eqv _ (h b)) (eqv_of_eq ?_)
     simp only [optionBody, OptionT.run_map, Functor.map_map]

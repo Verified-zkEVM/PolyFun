@@ -68,11 +68,8 @@ theorem CouplingPost.bind {γ : Type x} {δ : Type y}
       Measure.IsCoupling (j z) (k z.1) (l z.2) ∧ ∀ᵐ out ∂j z, S out.1 out.2) :
     CouplingPost (μ.bind k) (ν.bind l) S := by
   obtain ⟨c, hc⟩ := hinit
-  have hm := hc.mono fun z hz => (hstep z hz).1
-  refine ⟨c.bind hk hl hj hm, ?_⟩
-  change ∀ᵐ z ∂(c.bind hk hl hj hm).joint, S z.1 z.2
-  rw [Measure.Coupling.bind_joint]
-  exact Measure.ae_bind_of_ae hj hS (hc.mono fun z hz => (hstep z hz).2)
+  exact ⟨⟨c.joint.bind j, c.isCoupling.bind hk hl hj (hc.mono fun z hz => (hstep z hz).1)⟩,
+    Measure.ae_bind_of_ae hj hS (hc.mono fun z hz => (hstep z hz).2)⟩
 
 /-- The sequential relational rule for any two monads with lawful measure semantics. -/
 theorem relWP_bind {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
@@ -163,13 +160,10 @@ theorem CouplingPost.bind_of_countable_of_ae_mem {γ : Type x} {δ : Type y}
   have hpost : MeasurableSet {z : γ × δ | (z.1 ∈ p ∧ z.2 ∈ q) ∧ S z.1 z.2} :=
     Set.Countable.measurableSet ((hp.prod hq).mono fun _ hz ↦ hz.1)
   have hstep' : ∀ a ∈ s, ∀ b ∈ t, R a b →
-      CouplingPost (k a) (l b) (fun x y ↦ (x ∈ p ∧ y ∈ q) ∧ S x y) := by
-    intro a ha b hb hR
-    obtain ⟨c, hc⟩ := hstep a ha b hb hR
-    exact ⟨c, (c.isCoupling.ae_mem_prod hp.measurableSet hq.measurableSet
-      (hkp a ha) (hlq b hb)).and hc⟩
-  exact (hinit.bind_of_countable hs ht hμ hν hk hl hpost hstep').mono
-    fun _ _ h ↦ h.2
+      CouplingPost (k a) (l b) (fun x y ↦ (x ∈ p ∧ y ∈ q) ∧ S x y) := fun a ha b hb hR ↦
+    let ⟨c, hc⟩ := hstep a ha b hb hR
+    ⟨c, (c.isCoupling.ae_mem_prod hp.measurableSet hq.measurableSet (hkp a ha) (hlq b hb)).and hc⟩
+  exact (hinit.bind_of_countable hs ht hμ hν hk hl hpost hstep').mono fun _ _ h ↦ h.2
 
 /-- Quantitative bind obtains a lower bound from any almost everywhere measurable family of
 conditional couplings. No maximum or measurable choice of optimizers is assumed. -/
@@ -185,10 +179,7 @@ theorem lintegral_le_eRelWP_bind {m₁ : Type u → Type w₁} {m₂ : Type v �
     (∫⁻ z, ∫⁻ out, post out.1 out.2 ∂j z ∂c.joint) ≤
       eRelWP (mx >>= f) (my >>= g) post := by
   rw [eRelWP, evalDist_bind mx f hf, evalDist_bind my g hg]
-  have h := le_iSup
-    (fun joint : Measure.Coupling ((evalDist mx).bind fun a ↦ evalDist (f a))
-        ((evalDist my).bind fun b ↦ evalDist (g b)) ↦ ∫⁻ out, post out.1 out.2 ∂joint.joint)
-    ⟨c.joint.bind j, c.isCoupling.bind_of_aemeasurable hf hg hj hstep⟩
-  simpa only [Measure.lintegral_bind hj hpost.aemeasurable] using h
+  exact le_iSup_of_le ⟨c.joint.bind j, c.isCoupling.bind_of_aemeasurable hf hg hj hstep⟩
+    (Measure.lintegral_bind hj hpost.aemeasurable).ge
 
 end ExpectationWP

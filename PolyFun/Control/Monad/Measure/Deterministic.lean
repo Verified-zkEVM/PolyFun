@@ -144,8 +144,8 @@ instance (priority := 20) instLawfulEvalDistSemanticsExcept {ε : Type u} :
 
 /-- An absent optional result makes every event impossible. -/
 @[simp, grind =]
-theorem Option.prEvent_none : prEvent (none : Option Prop) = 0 := by
-  rw [prEvent_def, Option.evalDist_none, FunLike.coe_zero, Pi.zero_apply]
+theorem Option.prEvent_none : prEvent (none : Option Prop) = 0 :=
+  prEvent_failure_prop
 
 /-- A present optional proposition has probability one exactly when it holds. -/
 @[simp, grind =]

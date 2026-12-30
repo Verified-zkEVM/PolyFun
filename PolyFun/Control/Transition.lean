@@ -93,9 +93,7 @@ theorem executes_iff_terminates (state : S) (result : R) :
     | zero => cases hn
     | succ n ih =>
         cases hs : next state with
-        | inl out =>
-            have : out = result := by simpa [run, hs] using hn
-            exact .done (this ▸ hs)
+        | inl out => exact .done (by simpa [run, hs] using hn)
         | inr state' => exact .next hs (ih state' (by simpa [run, hs] using hn))
 
 /-- Deterministic execution has a unique terminating result. -/
@@ -110,8 +108,7 @@ theorem Executes.unique {state : S} {left right : R}
       cases hr with
       | done h' => cases h.symm.trans h'
       | next h' tail =>
-          have heq := Sum.inr.inj (h.symm.trans h')
-          subst heq
+          cases h.symm.trans h'
           exact ih tail
 
 /-- Equal next transitions have the same terminating executions. -/
@@ -129,11 +126,8 @@ theorem Executes.meaning {D : Type*} (stateMeaning : S → D) (resultMeaning : R
     {state : S} {result : R} (h : Executes next state result) :
     stateMeaning state = resultMeaning result := by
   induction h with
-  | @done state result hs => simpa [hs] using preserve state
-  | @next state state' result hs _ ih =>
-      have he : stateMeaning state = stateMeaning state' := by
-        simpa [hs] using preserve state
-      exact he.trans ih
+  | @done state _ hs => simpa [hs] using preserve state
+  | @next state _ _ hs _ ih => simpa [hs, ih] using preserve state
 
 end Transition
 end Control

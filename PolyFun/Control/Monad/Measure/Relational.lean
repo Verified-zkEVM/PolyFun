@@ -112,10 +112,9 @@ noncomputable def eRelWP {m₁ : Type u → Type w₁} {m₂ : Type v → Type w
 
 /-- Postcondition monotonicity for measure couplings. -/
 theorem CouplingPost.mono {μ : Measure α} {ν : Measure β} {R S : α → β → Prop}
-    (h : CouplingPost μ ν R) (hRS : ∀ a b, R a b → S a b) :
-    CouplingPost μ ν S := by
-  obtain ⟨c, hc⟩ := h
-  exact ⟨c, hc.mono fun z hz => hRS z.1 z.2 hz⟩
+    (h : CouplingPost μ ν R) (hRS : ∀ a b, R a b → S a b) : CouplingPost μ ν S :=
+  let ⟨c, hc⟩ := h
+  ⟨c, hc.mono fun z hz => hRS z.1 z.2 hz⟩
 
 /-- Implication of relations preserves a measure-theoretic relational judgment. -/
 theorem relWP_mono {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
@@ -128,11 +127,9 @@ theorem relWP_mono {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
 @[gcongr low]
 theorem eRelWP_mono {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [EvalDistSemantics m₁] [EvalDistSemantics m₂]
-    (mx : m₁ α) (my : m₂ β) {g h : α → β → ℝ≥0∞}
-    (hgh : ∀ a b, g a b ≤ h a b) :
-    eRelWP mx my g ≤ eRelWP mx my h := by
-  refine iSup_mono fun c => ?_
-  exact lintegral_mono fun z => hgh z.1 z.2
+    (mx : m₁ α) (my : m₂ β) {g h : α → β → ℝ≥0∞} (hgh : ∀ a b, g a b ≤ h a b) :
+    eRelWP mx my g ≤ eRelWP mx my h :=
+  iSup_mono fun _ => lintegral_mono fun z => hgh z.1 z.2
 
 /-- Integrating the reward under any one coupling gives a lower bound on `eRelWP`. -/
 theorem le_eRelWP_of_isCoupling {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
@@ -140,25 +137,17 @@ theorem le_eRelWP_of_isCoupling {m₁ : Type u → Type w₁} {m₂ : Type v →
     (mx : m₁ α) (my : m₂ β) (g : α → β → ℝ≥0∞)
     (c : Measure.Coupling (evalDist mx) (evalDist my)) :
     (∫⁻ z, g z.1 z.2 ∂c.joint) ≤ eRelWP mx my g :=
-  le_iSup (fun c' : Measure.Coupling (evalDist mx) (evalDist my) ↦
-    ∫⁻ z, g z.1 z.2 ∂c'.joint) c
+  le_iSup_of_le c le_rfl
 
 /-- The Dirac coupling gives the expected lower bound for two pure computations. -/
 theorem le_eRelWP_pure_pure
     {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [Monad m₁] [Monad m₂] [EvalDistSemantics m₁] [EvalDistSemantics m₂]
     [LawfulPureEvalDistSemantics m₁] [LawfulPureEvalDistSemantics m₂]
-    (a : α) (b : β) (g : α → β → ℝ≥0∞)
-    (hg : Measurable fun z : α × β => g z.1 z.2) :
+    (a : α) (b : β) (g : α → β → ℝ≥0∞) (hg : Measurable fun z : α × β => g z.1 z.2) :
     g a b ≤ eRelWP (pure a : m₁ α) (pure b : m₂ β) g := by
   rw [eRelWP, evalDist_pure, evalDist_pure]
-  have h := le_iSup
-    (fun c : Measure.Coupling (Measure.dirac a) (Measure.dirac b) ↦
-      ∫⁻ z, g z.1 z.2 ∂c.joint)
-    (Measure.Coupling.dirac a b)
-  rw [Measure.Coupling.dirac_joint] at h
-  rw [lintegral_dirac' (a, b) hg] at h
-  exact h
+  exact le_iSup_of_le (Measure.Coupling.dirac a b) (lintegral_dirac' (a, b) hg).ge
 
 /-- Pure computations satisfy a measurable relation that holds at their returned pair. -/
 theorem relWP_pure_pure
@@ -169,27 +158,22 @@ theorem relWP_pure_pure
     (hMeasurable : MeasurableSet {z : α × β | R z.1 z.2}) (hR : R a b) :
     RelWP (pure a : m₁ α) (pure b : m₂ β) R := by
   simp only [RelWP, evalDist_pure]
-  refine ⟨Measure.Coupling.dirac a b, ?_⟩
-  exact (ae_dirac_iff hMeasurable).2 hR
+  exact ⟨Measure.Coupling.dirac a b, (ae_dirac_iff hMeasurable).2 hR⟩
 
 /-- When the diagonal is measurable, the diagonal coupling witnesses almost-sure equality. -/
-theorem couplingPost_refl [MeasurableEq α] (μ : Measure α) : CouplingPost μ μ (· = ·) := by
-  refine ⟨Measure.Coupling.refl μ, ?_⟩
-  exact (ae_map_iff (μ := μ) (measurable_id.prodMk measurable_id).aemeasurable
-    (measurableSet_eq_fun measurable_fst measurable_snd)).2
-    (Filter.Eventually.of_forall fun _ => rfl)
+theorem couplingPost_refl [MeasurableEq α] (μ : Measure α) : CouplingPost μ μ (· = ·) :=
+  ⟨Measure.Coupling.refl μ, (ae_map_iff (by fun_prop)
+    (measurableSet_eq_fun measurable_fst measurable_snd)).2 (.of_forall fun _ => rfl)⟩
 
 /-- Countable concentration suffices for reflexivity even when equality is not globally
 measurable in the product space. -/
 theorem couplingPost_refl_of_ae_mem_countable [MeasurableSingletonClass α]
     (μ : Measure α) {s : Set α} (hs : s.Countable) (hμ : ∀ᵐ a ∂μ, a ∈ s) :
     CouplingPost μ μ (· = ·) := by
-  have hevent : MeasurableSet {z : α × α | (z.1 ∈ s ∧ z.2 ∈ s) ∧ z.1 = z.2} :=
-    Set.Countable.measurableSet ((hs.prod hs).mono fun _ hz ↦ hz.1)
-  refine ⟨Measure.Coupling.refl μ, ?_⟩
-  rw [Measure.Coupling.refl_joint]
-  exact ((ae_map_iff (μ := μ) (measurable_id.prodMk measurable_id).aemeasurable
-    hevent).2 (hμ.mono fun _ ha ↦ ⟨⟨ha, ha⟩, rfl⟩)).mono fun _ h ↦ h.2
+  have hdiag : ∀ᵐ z ∂(Measure.Coupling.refl μ).joint, z ∈ (fun a ↦ (a, a)) '' s :=
+    (ae_map_iff (by fun_prop) (hs.image _).measurableSet).2
+      (hμ.mono fun _ ha ↦ Set.mem_image_of_mem _ ha)
+  exact ⟨Measure.Coupling.refl μ, hdiag.mono fun _ ⟨_, _, hz⟩ ↦ hz ▸ rfl⟩
 
 /-- With a measurable diagonal, a computation is related to itself by equality. -/
 theorem relWP_refl {m : Type u → Type w₁} [EvalDistSemantics m] [MeasurableEq α] (mx : m α) :
@@ -212,9 +196,8 @@ theorem eRelWP_zero {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
 /-- Coupling semantics cannot relate unequal successful-output masses. -/
 theorem not_relWP_of_mass_ne {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
     [EvalDistSemantics m₁] [EvalDistSemantics m₂] (mx : m₁ α) (my : m₂ β)
-    (h : evalDist mx Set.univ ≠ evalDist my Set.univ) (R : α → β → Prop) : ¬RelWP mx my R := by
-  rintro ⟨c, _⟩
-  exact h c.isCoupling.apply_univ_eq
+    (h : evalDist mx Set.univ ≠ evalDist my Set.univ) (R : α → β → Prop) : ¬RelWP mx my R :=
+  fun ⟨c, _⟩ ↦ h c.isCoupling.apply_univ_eq
 
 /-- The quantitative supremum is zero when unequal masses leave no coupling witnesses. -/
 theorem eRelWP_eq_zero_of_mass_ne {m₁ : Type u → Type w₁} {m₂ : Type v → Type w₂}
@@ -246,18 +229,15 @@ theorem eRelWP_pure_pure [MeasurableSingletonClass α] [MeasurableSingletonClass
     [LawfulPureEvalDistSemantics m₁] [LawfulPureEvalDistSemantics m₂]
     (a : α) (b : β) (g : α → β → ℝ≥0∞) :
     eRelWP (pure a : m₁ α) (pure b : m₂ β) g = g a b := by
-  rw [eRelWP, evalDist_pure, evalDist_pure]
-  apply le_antisymm
-  · refine iSup_le fun c ↦ ?_
-    apply le_of_eq
+  -- Every coupling of two Dirac measures gives the reward the same integral.
+  have h (c : Measure.Coupling (Measure.dirac a) (Measure.dirac b)) :
+      ∫⁻ z, g z.1 z.2 ∂c.joint = g a b :=
     calc
-      (∫⁻ z, g z.1 z.2 ∂c.joint) = ∫⁻ _ : α × β, g a b ∂c.joint :=
+      _ = ∫⁻ _, g a b ∂c.joint :=
         lintegral_congr_ae ((c.isCoupling.ae_eq_pair_of_dirac a b).mono fun z hz ↦ by rw [hz])
-      _ = g a b := by
-        rw [lintegral_const, c.isCoupling.joint_apply_univ_eq_left, measure_univ, mul_one]
-  · simpa only [Measure.Coupling.dirac_joint, lintegral_dirac] using le_iSup
-      (fun c : Measure.Coupling (Measure.dirac a) (Measure.dirac b) ↦
-        ∫⁻ z, g z.1 z.2 ∂c.joint) (Measure.Coupling.dirac a b)
+      _ = g a b := by rw [lintegral_const, measure_univ, mul_one]
+  have : Nonempty (Measure.Coupling (Measure.dirac a) (Measure.dirac b)) := ⟨.dirac a b⟩
+  rw [eRelWP, evalDist_pure, evalDist_pure, iSup_congr h, ciSup_const]
 
 /-- With measurable singletons, two pure computations satisfy `R` exactly when their
 returned values do. -/
@@ -268,14 +248,10 @@ theorem relWP_pure_pure_iff [MeasurableSingletonClass α] [MeasurableSingletonCl
     [LawfulPureEvalDistSemantics m₁] [LawfulPureEvalDistSemantics m₂]
     (a : α) (b : β) (R : α → β → Prop) :
     RelWP (pure a : m₁ α) (pure b : m₂ β) R ↔ R a b := by
-  rw [RelWP, evalDist_pure, evalDist_pure, CouplingPost]
-  constructor
-  · rintro ⟨c, hc⟩
-    have hpair := c.isCoupling.ae_eq_pair_of_dirac a b
-    obtain ⟨z, hz, hR⟩ := (hpair.and hc).exists
-    simpa [hz] using hR
-  · intro hR
-    exact ⟨Measure.Coupling.dirac a b, by simp [hR]⟩
+  rw [RelWP, evalDist_pure, evalDist_pure]
+  refine ⟨fun ⟨c, hc⟩ ↦ ?_, fun hR ↦ ⟨Measure.Coupling.dirac a b, by simp [hR]⟩⟩
+  obtain ⟨_, rfl, hR⟩ := ((c.isCoupling.ae_eq_pair_of_dirac a b).and hc).exists
+  exact hR
 
 /-! ## Total mass, pushforwards and functional composition -/
 
@@ -300,12 +276,8 @@ the left side. The predicate need not be measurable. -/
 theorem CouplingPost.and_of_ae_left {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
     {p : α → Prop} (h : CouplingPost μ ν R) (hp : ∀ᵐ a ∂μ, p a) :
     CouplingPost μ ν (fun a b => p a ∧ R a b) := by
-  obtain ⟨c, hc⟩ := h
-  have hfst : ∀ᵐ z ∂c.joint, p z.1 := by
-    apply ae_of_ae_map measurable_fst.aemeasurable
-    rw [show c.joint.map Prod.fst = μ from c.isCoupling.fst_eq]
-    exact hp
-  exact ⟨c, hfst.and hc⟩
+  obtain ⟨⟨c, rfl, hsnd⟩, hc⟩ := h
+  exact ⟨⟨c, rfl, hsnd⟩, (ae_of_ae_map measurable_fst.aemeasurable hp).and hc⟩
 
 /-- **Coupling from domination.** Let `G` be a measurable event of the left side and `g` a
 measurable map. Suppose that the image of `μ` restricted to `G` under `g` is at most `ν`. Suppose
@@ -316,8 +288,6 @@ theorem couplingPost_of_map_restrict_le [MeasurableEq β] {μ : Measure α} {ν 
     (hle : (μ.restrict G).map g ≤ ν) (hmass : μ Set.univ = ν Set.univ) :
     CouplingPost μ ν (fun a b => a ∈ G → b = g a) := by
   have : IsFiniteMeasure μ := ⟨by rw [hmass]; exact measure_lt_top ν _⟩
-  have : IsFiniteMeasure ((μ.restrict G).map g) := isFiniteMeasure_of_le ν hle
-  have : IsFiniteMeasure (ν - (μ.restrict G).map g) := isFiniteMeasure_of_le ν Measure.sub_le
   have hmass' : (μ.restrict Gᶜ) Set.univ = (ν - (μ.restrict G).map g) Set.univ := by
     rw [Measure.restrict_apply_univ, Measure.sub_apply MeasurableSet.univ hle,
       measure_compl hG (measure_ne_top μ G), hmass, Measure.map_apply hg MeasurableSet.univ,
@@ -325,19 +295,15 @@ theorem couplingPost_of_map_restrict_le [MeasurableEq β] {μ : Measure α} {ν 
   have h₁ := Measure.IsCoupling.graph (μ.restrict G) hg
   have h₂ := Measure.IsCoupling.smul_prod (μ.restrict Gᶜ) (ν - (μ.restrict G).map g) hmass'
   have hS : MeasurableSet {z : α × β | z.1 ∈ G → z.2 = g z.1} :=
-    (hG.preimage measurable_fst).compl.union
-      (measurableSet_eq_fun measurable_snd (hg.comp measurable_fst)) |>.congr
-      (by ext z; simp [imp_iff_not_or])
+    (hG.preimage measurable_fst).imp (measurableSet_eq_fun measurable_snd (by fun_prop))
   refine ⟨⟨(μ.restrict G).map (fun a => (a, g a)) + ((μ.restrict Gᶜ) Set.univ)⁻¹ •
     (μ.restrict Gᶜ).prod (ν - (μ.restrict G).map g), ⟨?_, ?_⟩⟩, ?_⟩
   · rw [Measure.fst_add, h₁.fst_eq, h₂.fst_eq, Measure.restrict_add_restrict_compl hG]
   · rw [Measure.snd_add, h₁.snd_eq, h₂.snd_eq, add_comm, Measure.sub_add_cancel_of_le hle]
   · refine ae_add_measure_iff.2 ⟨?_, ?_⟩
-    · exact (ae_map_iff (measurable_id.prodMk hg).aemeasurable hS).2
-        (Filter.Eventually.of_forall fun _ _ => rfl)
-    · filter_upwards [h₂.ae_mem_prod hG.compl MeasurableSet.univ (ae_restrict_mem hG.compl)
-        (Filter.Eventually.of_forall fun _ => Set.mem_univ _)] with z hz hzG
-      exact absurd hzG hz.1
+    · exact (ae_map_iff (by fun_prop) hS).2 (.of_forall fun _ _ => rfl)
+    · exact (h₂.ae_mem_prod hG.compl .univ (ae_restrict_mem hG.compl)
+        (.of_forall fun _ => trivial)).mono fun _ hz hzG => absurd hzG hz.1
 
 /-- **Coupling from a joint computation.** Suppose that a computation of pairs has the law of `mx`
 in its first component and the law of `my` in its second. Suppose also that its pairs satisfy
@@ -350,9 +316,9 @@ theorem relWP_of_joint {α β : Type u} [MeasurableSpace α] [MeasurableSpace β
     {R : α → β → Prop} (mj : m₃ (α × β)) (h₁ : evalDist (Prod.fst <$> mj) = evalDist mx)
     (h₂ : evalDist (Prod.snd <$> mj) = evalDist my) (hR : ∀ᵐ z ∂evalDist mj, R z.1 z.2) :
     RelWP mx my R := by
-  refine ⟨⟨evalDist mj, ⟨?_, ?_⟩⟩, hR⟩
-  · rw [Measure.fst, ← evalDist_map mj measurable_fst, h₁]
-  · rw [Measure.snd, ← evalDist_map mj measurable_snd, h₂]
+  rw [evalDist_map mj measurable_fst] at h₁
+  rw [evalDist_map mj measurable_snd] at h₂
+  exact ⟨⟨evalDist mj, h₁, h₂⟩, hR⟩
 
 variable {γ : Type w} {δ : Type x} [MeasurableSpace γ] [MeasurableSpace δ]
 
@@ -361,12 +327,9 @@ measurable and implied on the image of the source relation. -/
 theorem CouplingPost.map {μ : Measure α} {ν : Measure β} {R : α → β → Prop}
     (h : CouplingPost μ ν R) {f : α → γ} {g : β → δ} (hf : Measurable f) (hg : Measurable g)
     {S : γ → δ → Prop} (hS : MeasurableSet {z : γ × δ | S z.1 z.2})
-    (hRS : ∀ a b, R a b → S (f a) (g b)) : CouplingPost (μ.map f) (ν.map g) S := by
-  obtain ⟨c, hc⟩ := h
-  have hpair : Measurable fun z : α × β ↦ (f z.1, g z.2) :=
-    (hf.comp measurable_fst).prodMk (hg.comp measurable_snd)
-  exact ⟨c.map f g hf hg, (ae_map_iff hpair.aemeasurable hS).2
-    (hc.mono fun z hz ↦ hRS z.1 z.2 hz)⟩
+    (hRS : ∀ a b, R a b → S (f a) (g b)) : CouplingPost (μ.map f) (ν.map g) S :=
+  let ⟨c, hc⟩ := h
+  ⟨c.map f g hf hg, (ae_map_iff (by fun_prop) hS).2 (hc.mono fun z hz ↦ hRS z.1 z.2 hz)⟩
 
 /-- A coupling of `μ` and `ν` composes with a coupling of `ν` and `ρ` concentrated on the graph of
 a measurable map `g`. The composite relation is any measurable relation implied by `R a b` at
@@ -408,16 +371,10 @@ theorem CouplingPost.apply_le_add {μ : Measure α} {ν : Measure β} {R : α �
     (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
     (ht : MeasurableSet t) (hu : MeasurableSet u)
     (hR : ∀ a b, R a b → a ∈ s → b ∈ t ∨ a ∈ u) : μ s ≤ ν t + μ u := by
-  obtain ⟨c, hc⟩ := h
-  have hle : c.joint (Prod.fst ⁻¹' s) ≤ c.joint (Prod.snd ⁻¹' t ∪ Prod.fst ⁻¹' u) :=
-    measure_mono_ae (hc.mono fun z hz hzs => hR z.1 z.2 hz hzs)
-  calc μ s = c.joint (Prod.fst ⁻¹' s) := by
-        rw [← Measure.fst_apply hs, c.isCoupling.fst_eq]
-    _ ≤ c.joint (Prod.snd ⁻¹' t) + c.joint (Prod.fst ⁻¹' u) :=
-        hle.trans (measure_union_le _ _)
-    _ = ν t + μ u := by
-        rw [← Measure.snd_apply ht, ← Measure.fst_apply hu, c.isCoupling.snd_eq,
-          c.isCoupling.fst_eq]
+  obtain ⟨⟨c, rfl, rfl⟩, hc⟩ := h
+  rw [Measure.fst_apply hs, Measure.snd_apply ht, Measure.fst_apply hu]
+  refine (measure_mono_ae ?_).trans (measure_union_le _ _)
+  exact hc.mono fun z hz hzs => hR z.1 z.2 hz hzs
 
 /-- Let `t` be an event of the right side, and let `s` and `u` be events of the left side, with
 `u` exceptional. Suppose that every related pair with `b ∈ t` has `a ∈ s` or `a ∈ u`.
@@ -426,15 +383,10 @@ theorem CouplingPost.apply_right_le_add {μ : Measure α} {ν : Measure β} {R :
     (h : CouplingPost μ ν R) {s u : Set α} {t : Set β} (hs : MeasurableSet s)
     (ht : MeasurableSet t) (hu : MeasurableSet u)
     (hR : ∀ a b, R a b → b ∈ t → a ∈ s ∨ a ∈ u) : ν t ≤ μ s + μ u := by
-  obtain ⟨c, hc⟩ := h
-  have hle : c.joint (Prod.snd ⁻¹' t) ≤ c.joint (Prod.fst ⁻¹' s ∪ Prod.fst ⁻¹' u) :=
-    measure_mono_ae (hc.mono fun z hz hzt => hR z.1 z.2 hz hzt)
-  calc ν t = c.joint (Prod.snd ⁻¹' t) := by
-        rw [← Measure.snd_apply ht, c.isCoupling.snd_eq]
-    _ ≤ c.joint (Prod.fst ⁻¹' s) + c.joint (Prod.fst ⁻¹' u) :=
-        hle.trans (measure_union_le _ _)
-    _ = μ s + μ u := by
-        rw [← Measure.fst_apply hs, ← Measure.fst_apply hu, c.isCoupling.fst_eq]
+  obtain ⟨⟨c, rfl, rfl⟩, hc⟩ := h
+  rw [Measure.snd_apply ht, Measure.fst_apply hs, Measure.fst_apply hu]
+  refine (measure_mono_ae ?_).trans (measure_union_le _ _)
+  exact hc.mono fun z hz hzt => hR z.1 z.2 hz hzt
 
 /-- Let `p` be an event of the left output, `q` an event of the right output, and `bad` an
 exceptional event of the left output. Suppose that every related pair with `p a` has `q b` or
@@ -474,19 +426,12 @@ theorem couplingPost_dirac_right_iff {μ : Measure α} {b : β} {p : α → Prop
     (hp : MeasurableSet {a | p a}) :
     CouplingPost μ (Measure.dirac b) (fun a _ => p a) ↔ μ Set.univ = 1 ∧ ∀ᵐ a ∂μ, p a := by
   constructor
-  · rintro ⟨c, hc⟩
-    refine ⟨by simpa using c.isCoupling.apply_univ_eq, ?_⟩
-    have hfst : ∀ᵐ a ∂c.joint.fst, p a := by
-      rw [Measure.fst]
-      exact (ae_map_iff measurable_fst.aemeasurable hp).2 hc
-    rwa [c.isCoupling.fst_eq] at hfst
+  · rintro ⟨⟨c, hcoup⟩, hc⟩
+    obtain rfl := hcoup.fst_eq
+    exact ⟨by simpa using hcoup.apply_univ_eq, (ae_map_iff measurable_fst.aemeasurable hp).2 hc⟩
   · rintro ⟨hμ, hae⟩
     have : IsFiniteMeasure μ := ⟨by simp [hμ]⟩
-    have huniv : μ Set.univ = (Measure.dirac b) Set.univ := by simp [hμ]
-    refine ⟨⟨_, Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv⟩, ?_⟩
-    exact ((Measure.IsCoupling.smul_prod μ (Measure.dirac b) huniv).ae_mem_prod hp
-      MeasurableSet.univ hae (Filter.Eventually.of_forall fun _ => Set.mem_univ _)).mono
-      fun _ hz => hz.1
+    exact ((couplingPost_true_iff.2 (by simp [hμ])).and_of_ae_left hae).mono fun _ _ h => h.1
 
 end ExpectationWP
 
@@ -516,9 +461,8 @@ theorem of_relWP_eq {_ : MeasurableSpace α} [DiscreteMeasurableSpace α]
 /-- Computations equal in distribution are related by equality in every structure with a
 measurable diagonal; the diagonal coupling is the witness. -/
 theorem relWP_eq [MeasurableSpace α] [MeasurableEq α] (h : EvalDistEq mx my) :
-    RelWP mx my (· = ·) := by
-  rw [RelWP, h.evalDist_eq]
-  exact couplingPost_refl _
+    RelWP mx my (· = ·) :=
+  couplingPost_eq_iff.2 h.evalDist_eq
 
 /-- Computations equal in distribution are related by equality when the output measure has
 measurable singletons and is concentrated on a countable set. -/

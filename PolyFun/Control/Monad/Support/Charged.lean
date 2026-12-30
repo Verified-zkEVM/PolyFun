@@ -88,16 +88,12 @@ theorem chargedFoldlM_induction {step : E → σ → m σ} {charge : E → σ �
   induction es with
   | nil =>
     intro s fin w h
-    have heq := LawfulMonadAttach.eq_of_canReturn_pure h
-    simp only [Prod.mk.injEq] at heq
-    obtain ⟨rfl, rfl⟩ := heq
-    exact nil _
+    cases LawfulMonadAttach.eq_of_canReturn_pure h
+    exact nil s
   | cons e es ih =>
     intro s fin w h
     obtain ⟨mid, hmid, hrest⟩ := LawfulMonadAttach.canReturn_bind_imp' h
-    obtain ⟨⟨fin', w'⟩, hrun, heq⟩ := LawfulMonadAttach.canReturn_map_imp' hrest
-    simp only [Prod.mk.injEq] at heq
-    obtain ⟨rfl, rfl⟩ := heq
+    obtain ⟨_, hrun, ⟨⟩⟩ := LawfulMonadAttach.canReturn_map_imp' hrest
     exact cons e es s mid _ _ hmid (ih mid _ _ hrun)
 
 /-- **The potential method.** If, from every invariant state, each possible step keeps the
@@ -142,9 +138,7 @@ theorem chargedFoldlM_const {step : E → σ → m σ} (c : ℕ) :
     ∀ (es : List E) (s s' : σ) (w : ℕ),
       CanReturn (chargedFoldlM step (fun _ _ => c) es s) (s', w) → w = c * es.length :=
   chargedFoldlM_induction (motive := fun es _ _ w => w = c * es.length) (fun _ => by simp)
-    fun _ _ _ _ _ _ _ ih => by
-      rw [ih, List.length_cons, Nat.mul_succ]
-      omega
+    fun _ _ _ _ _ _ _ ih => by rw [ih, List.length_cons, Nat.mul_add_one, Nat.add_comm]
 
 /-- **Ledger bound.** If every possible step from an invariant state keeps the invariant and a
 ledger grows by at least the step's charge, every possible result's charge is at most the ledger's
@@ -169,10 +163,6 @@ theorem canReturn_foldlM_iff_chargedFoldlM [LawfulMonad m] [MonadAttach m] [Exac
     CanReturn (es.foldlM (fun s e => step e s) s) s' ↔
       ∃ w, CanReturn (chargedFoldlM step charge es s) (s', w) := by
   rw [← map_fst_chargedFoldlM step charge, canReturn_map_iff]
-  constructor
-  · rintro ⟨⟨t, w⟩, h, rfl⟩
-    exact ⟨w, h⟩
-  · rintro ⟨w, h⟩
-    exact ⟨(s', w), h, rfl⟩
+  simp only [Prod.exists, exists_and_right, exists_eq_right]
 
 end MonadAttach

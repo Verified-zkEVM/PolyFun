@@ -119,13 +119,12 @@ def map [MulOneClass ω] [MulOneClass ω'] (φ : ω →* ω') (t : Trace ω X) :
     map φ (precomp f t) = precomp f (map φ t) := rfl
 
 @[simp] theorem map_one [MulOneClass ω] [MulOneClass ω'] (φ : ω →* ω') :
-    map φ (1 : Trace ω X) = 1 := by
-  funext x; exact φ.map_one
+    map φ (1 : Trace ω X) = 1 :=
+  funext fun _ => φ.map_one
 
-@[simp] theorem map_mul [MulOneClass ω] [MulOneClass ω'] (φ : ω →* ω')
-    (t s : Trace ω X) :
-    map φ (t * s) = map φ t * map φ s := by
-  funext x; exact φ.map_mul _ _
+@[simp] theorem map_mul [MulOneClass ω] [MulOneClass ω'] (φ : ω →* ω') (t s : Trace ω X) :
+    map φ (t * s) = map φ t * map φ s :=
+  funext fun _ => φ.map_mul _ _
 
 /--
 Bundle `map φ` as a monoid homomorphism on the trace monoid.

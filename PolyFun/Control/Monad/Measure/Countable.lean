@@ -47,9 +47,7 @@ class CountableEvalDist (m : Type u → Type v) [EvalDistSemantics m] : Prop whe
 theorem MeasureTheory.Measure.exists_countable_ae_mem_dirac {α : Type u} [MeasurableSpace α]
     [MeasurableSingletonClass α] (x : α) :
     ∃ s : Set α, s.Countable ∧ ∀ᵐ y ∂Measure.dirac x, y ∈ s :=
-  ⟨{x}, Set.countable_singleton x, by
-    rw [ae_dirac_eq]
-    exact Filter.eventually_pure.2 rfl⟩
+  ⟨{x}, Set.countable_singleton x, by simp⟩
 
 /-- The zero measure is concentrated on the empty set. -/
 theorem MeasureTheory.Measure.exists_countable_ae_mem_zero {α : Type u} [MeasurableSpace α] :

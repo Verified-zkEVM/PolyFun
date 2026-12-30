@@ -162,44 +162,34 @@ theorem relWP_bind_le (x : m₁ α) (y : m₂ β) (f : α → m₁ γ) (g : β �
 postcondition. -/
 theorem triple_conseq {pre pre' : l} {x : m₁ α} {y : m₂ β} {post post' : α → β → l}
     (hpre : pre' ≤ pre) (hpost : ∀ a b, post a b ≤ post' a b) :
-    Triple pre x y post → Triple pre' x y post' := by
-  intro hxy
-  exact le_trans hpre (le_trans hxy (relWP_mono x y hpost))
+    Triple pre x y post → Triple pre' x y post' :=
+  fun hxy => (hpre.trans hxy).trans (relWP_mono x y hpost)
 
 /-- Two `pure` programs satisfy a triple whose precondition is at most the postcondition at
 their values. -/
-theorem triple_pure
-    {pre : l} {a : α} {b : β} {post : α → β → l}
-    (hpre : pre ≤ post a b) :
-    Triple pre (pure a : m₁ α) (pure b : m₂ β) post := by
-  simpa [Triple, relWP_pure] using hpre
+theorem triple_pure {pre : l} {a : α} {b : β} {post : α → β → l} (hpre : pre ≤ post a b) :
+    Triple pre (pure a : m₁ α) (pure b : m₂ β) post :=
+  hpre.trans_eq (relWP_pure a b post).symm
 
 /-- The two-sided sequencing rule: if `x` and `y` establish the intermediate relation `cut`, and
 the continuations `f a` and `g b` establish `post` from `cut a b` for all `a` and `b`, then the
 two binds establish `post`. -/
-theorem triple_bind {pre : l} {x : m₁ α} {y : m₂ β}
-    {f : α → m₁ γ} {g : β → m₂ δ}
-    {cut : α → β → l} {post : γ → δ → l}
-    (hxy : Triple pre x y cut)
-    (hfg : ∀ a b, Triple (cut a b) (f a) (g b) post) :
-    Triple pre (x >>= f) (y >>= g) post := by
-  have hcut : pre ≤ RelWP x y (fun a b => RelWP (f a) (g b) post) :=
-    le_trans hxy (relWP_mono x y hfg)
-  exact le_trans hcut (relWP_bind_le x y f g post)
+theorem triple_bind {pre : l} {x : m₁ α} {y : m₂ β} {f : α → m₁ γ} {g : β → m₂ δ}
+    {cut : α → β → l} {post : γ → δ → l} (hxy : Triple pre x y cut)
+    (hfg : ∀ a b, Triple (cut a b) (f a) (g b) post) : Triple pre (x >>= f) (y >>= g) post :=
+  le_trans hxy ((relWP_mono x y hfg).trans (relWP_bind_le x y f g post))
 
 /-- Mapping on the left program is monotone for relational WP. -/
 theorem relWP_map_left [LawfulMonad m₁] [LawfulMonad m₂]
     (f : α → γ) (x : m₁ α) (y : m₂ β) (post : γ → β → l) :
     RelWP x y (fun a b => post (f a) b) ≤ RelWP (f <$> x) y post := by
-  have hbind := relWP_bind_le x y (fun a => pure (f a)) (fun b => pure b) post
-  simpa [Functor.map, bind_pure_comp, relWP_pure] using hbind
+  simpa using relWP_bind_le x y (fun a => pure (f a)) pure post
 
 /-- Mapping on the right program is monotone for relational WP. -/
 theorem relWP_map_right [LawfulMonad m₁] [LawfulMonad m₂]
     (g : β → δ) (x : m₁ α) (y : m₂ β) (post : α → δ → l) :
     RelWP x y (fun a b => post a (g b)) ≤ RelWP x (g <$> y) post := by
-  have hbind := relWP_bind_le x y (fun a => pure a) (fun b => pure (g b)) post
-  simpa [Functor.map, bind_pure_comp, relWP_pure] using hbind
+  simpa using relWP_bind_le x y pure (fun b => pure (g b)) post
 
 /-- `Triple` form of `relWP_map_left`. -/
 theorem triple_map_left [LawfulMonad m₁] [LawfulMonad m₂]
@@ -229,39 +219,27 @@ direct consequences of `relWP_bind_le` and lawful right-unit.
 theorem relWP_bind_left_le [LawfulMonad m₂]
     (x : m₁ α) (f : α → m₁ γ) (y : m₂ β) (post : γ → β → l) :
     RelWP x y (fun a b => RelWP (f a) (pure b : m₂ β) post) ≤ RelWP (x >>= f) y post := by
-  have h := relWP_bind_le (γ := γ) (δ := β) x y f (fun b : β => (pure b : m₂ β)) post
-  simpa [bind_pure] using h
+  simpa using relWP_bind_le x y f pure post
 
 /-- Asynchronous bind on the right: the left side performs no bind step. -/
 theorem relWP_bind_right_le [LawfulMonad m₁]
     (x : m₁ α) (y : m₂ β) (g : β → m₂ δ) (post : α → δ → l) :
     RelWP x y (fun a b => RelWP (pure a : m₁ α) (g b) post) ≤ RelWP x (y >>= g) post := by
-  have h := relWP_bind_le (γ := α) (δ := δ) x y (fun a : α => (pure a : m₁ α)) g post
-  simpa [bind_pure] using h
+  simpa using relWP_bind_le x y pure g post
 
 /-- `Triple` form of `relWP_bind_left_le`: chain a left-side `bind` against
 a right-side that stays inert. -/
-theorem triple_bind_left [LawfulMonad m₂]
-    {pre : l} {x : m₁ α} {y : m₂ β} {f : α → m₁ γ}
-    {cut : α → β → l} {post : γ → β → l}
-    (hxy : Triple pre x y cut)
-    (hf : ∀ a b, Triple (cut a b) (f a) (pure b : m₂ β) post) :
-    Triple pre (x >>= f) y post := by
-  have hcut : pre ≤ RelWP x y (fun a b => RelWP (f a) (pure b : m₂ β) post) :=
-    le_trans hxy (relWP_mono x y hf)
-  exact le_trans hcut (relWP_bind_left_le x f y post)
+theorem triple_bind_left [LawfulMonad m₂] {pre : l} {x : m₁ α} {y : m₂ β} {f : α → m₁ γ}
+    {cut : α → β → l} {post : γ → β → l} (hxy : Triple pre x y cut)
+    (hf : ∀ a b, Triple (cut a b) (f a) (pure b : m₂ β) post) : Triple pre (x >>= f) y post :=
+  le_trans hxy ((relWP_mono x y hf).trans (relWP_bind_left_le x f y post))
 
 /-- `Triple` form of `relWP_bind_right_le`: chain a right-side `bind` against
 a left-side that stays inert. -/
-theorem triple_bind_right [LawfulMonad m₁]
-    {pre : l} {x : m₁ α} {y : m₂ β} {g : β → m₂ δ}
-    {cut : α → β → l} {post : α → δ → l}
-    (hxy : Triple pre x y cut)
-    (hg : ∀ a b, Triple (cut a b) (pure a : m₁ α) (g b) post) :
-    Triple pre x (y >>= g) post := by
-  have hcut : pre ≤ RelWP x y (fun a b => RelWP (pure a : m₁ α) (g b) post) :=
-    le_trans hxy (relWP_mono x y hg)
-  exact le_trans hcut (relWP_bind_right_le x y g post)
+theorem triple_bind_right [LawfulMonad m₁] {pre : l} {x : m₁ α} {y : m₂ β} {g : β → m₂ δ}
+    {cut : α → β → l} {post : α → δ → l} (hxy : Triple pre x y cut)
+    (hg : ∀ a b, Triple (cut a b) (pure a : m₁ α) (g b) post) : Triple pre x (y >>= g) post :=
+  le_trans hxy ((relWP_mono x y hg).trans (relWP_bind_right_le x y g post))
 
 /-! ### Structural pure rules
 
@@ -301,28 +279,23 @@ theorem triple_dite {p : Prop} [Decidable p] {pre : l}
   grind
 
 /-- `Option.elim` with the same scrutinee on both sides. -/
-theorem triple_option_elim {α' : Type u} (oa : Option α') {pre : l}
-    {x : m₁ α} {x' : α' → m₁ α}
-    {y : m₂ β} {y' : α' → m₂ β}
-    {post : α → β → l}
-    (h_none : oa = none → Triple pre x y post)
+theorem triple_option_elim {α' : Type u} (oa : Option α') {pre : l} {x : m₁ α} {x' : α' → m₁ α}
+    {y : m₂ β} {y' : α' → m₂ β} {post : α → β → l} (h_none : oa = none → Triple pre x y post)
     (h_some : ∀ a, oa = some a → Triple pre (x' a) (y' a) post) :
     Triple pre (oa.elim x x') (oa.elim y y') post := by
   cases oa with
-  | none => simpa using h_none rfl
-  | some a => simpa using h_some a rfl
+  | none => exact h_none rfl
+  | some a => exact h_some a rfl
 
 /-- `Sum.elim` with the same scrutinee on both sides. -/
-theorem triple_sum_elim {α' β' : Type u} (s : α' ⊕ β') {pre : l}
-    {x : α' → m₁ α} {x' : β' → m₁ α}
-    {y : α' → m₂ β} {y' : β' → m₂ β}
-    {post : α → β → l}
+theorem triple_sum_elim {α' β' : Type u} (s : α' ⊕ β') {pre : l} {x : α' → m₁ α} {x' : β' → m₁ α}
+    {y : α' → m₂ β} {y' : β' → m₂ β} {post : α → β → l}
     (h_inl : ∀ a, s = .inl a → Triple pre (x a) (y a) post)
     (h_inr : ∀ b, s = .inr b → Triple pre (x' b) (y' b) post) :
     Triple pre (s.elim x x') (s.elim y y') post := by
   cases s with
-  | inl a => simpa using h_inl a rfl
-  | inr b => simpa using h_inr b rfl
+  | inl a => exact h_inl a rfl
+  | inr b => exact h_inr b rfl
 
 end MAlgRelOrdered
 
@@ -345,16 +318,9 @@ noncomputable def stateTLeft (σ : Type u) :
   rwp x y post := fun s =>
     MAlgRelOrdered.rwp (x.run s) y (fun xs b => post xs.1 b xs.2)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro s
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun xs b => hpost xs.1 b xs.2)
-  rwp_bind_le x y f g post := by
-    intro s
-    simpa [StateT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x.run s) (y := y)
-        (f := fun xs => (f xs.1).run xs.2) (g := g)
-        (post := fun zs d => post zs.1 d zs.2))
+  rwp_mono hpost := fun s => MAlgRelOrdered.rwp_mono fun xs b => hpost xs.1 b xs.2
+  rwp_bind_le x y f g post := fun s =>
+    MAlgRelOrdered.rwp_bind_le (x.run s) y (fun xs => (f xs.1).run xs.2) g _
 
 /-- Right `StateT` lift for heterogeneous relational algebras. See
 `stateTLeft` for why transformer-side choices are explicit. -/
@@ -364,16 +330,9 @@ noncomputable def stateTRight (σ : Type u) :
   rwp x y post := fun s =>
     MAlgRelOrdered.rwp x (y.run s) (fun a ys => post a ys.1 ys.2)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro s
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun a ys => hpost a ys.1 ys.2)
-  rwp_bind_le x y f g post := by
-    intro s
-    simpa [StateT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x) (y := y.run s)
-        (f := f) (g := fun ys => (g ys.1).run ys.2)
-        (post := fun c td => post c td.1 td.2))
+  rwp_mono hpost := fun s => MAlgRelOrdered.rwp_mono fun a ys => hpost a ys.1 ys.2
+  rwp_bind_le x y f g post := fun s =>
+    MAlgRelOrdered.rwp_bind_le x (y.run s) f (fun ys => (g ys.1).run ys.2) _
 
 /-- Two-sided `StateT` lift: both sides carry their own state.
 The postcondition takes both output values and both final states. This named
@@ -385,17 +344,11 @@ noncomputable def stateTBoth (σ₁ σ₂ : Type u) :
     MAlgRelOrdered.rwp (x.run s₁) (y.run s₂)
       (fun p₁ p₂ => post p₁.1 p₂.1 p₁.2 p₂.2)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro s₁ s₂
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      (fun p₁ p₂ => hpost p₁.1 p₂.1 p₁.2 p₂.2)
-  rwp_bind_le x y f g post := by
-    intro s₁ s₂
-    simpa [StateT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x.run s₁) (y := y.run s₂)
-        (f := fun p₁ => (f p₁.1).run p₁.2) (g := fun p₂ => (g p₂.1).run p₂.2)
-        (post := fun p₁ p₂ => post p₁.1 p₂.1 p₁.2 p₂.2))
+  rwp_mono hpost := fun s₁ s₂ =>
+    MAlgRelOrdered.rwp_mono fun p₁ p₂ => hpost p₁.1 p₂.1 p₁.2 p₂.2
+  rwp_bind_le x y f g post := fun s₁ s₂ =>
+    MAlgRelOrdered.rwp_bind_le (x.run s₁) (y.run s₂)
+      (fun p₁ => (f p₁.1).run p₁.2) (fun p₂ => (g p₂.1).run p₂.2) _
 
 /-- Left `ReaderT` lift for heterogeneous relational algebras.
 
@@ -408,16 +361,9 @@ noncomputable def readerTLeft (ρ : Type u) :
   rwp x y post := fun r =>
     MAlgRelOrdered.rwp (x.run r) y (fun a b => post a b r)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro r
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      (fun a b => hpost a b r)
-  rwp_bind_le x y f g post := by
-    intro r
-    simpa [ReaderT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x.run r) (y := y) (f := fun a => (f a).run r) (g := g)
-        (post := fun c d => post c d r))
+  rwp_mono hpost := fun r => MAlgRelOrdered.rwp_mono fun a b => hpost a b r
+  rwp_bind_le x y f g post := fun r =>
+    MAlgRelOrdered.rwp_bind_le (x.run r) y (fun a => (f a).run r) g _
 
 /-- Right `ReaderT` lift for heterogeneous relational algebras. See `readerTLeft` for
 why transformer-side choices are explicit. -/
@@ -427,16 +373,9 @@ noncomputable def readerTRight (ρ : Type u) :
   rwp x y post := fun r =>
     MAlgRelOrdered.rwp x (y.run r) (fun a b => post a b r)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro r
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      (fun a b => hpost a b r)
-  rwp_bind_le x y f g post := by
-    intro r
-    simpa [ReaderT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x) (y := y.run r) (f := f) (g := fun b => (g b).run r)
-        (post := fun c d => post c d r))
+  rwp_mono hpost := fun r => MAlgRelOrdered.rwp_mono fun a b => hpost a b r
+  rwp_bind_le x y f g post := fun r =>
+    MAlgRelOrdered.rwp_bind_le x (y.run r) f (fun b => (g b).run r) _
 
 /-- Two-sided `ReaderT` lift: each computation is run in its own environment, and the
 postcondition can inspect both environments in left-to-right order. -/
@@ -446,17 +385,10 @@ noncomputable def readerTBoth (ρ₁ ρ₂ : Type u) :
   rwp x y post := fun r₁ r₂ =>
     MAlgRelOrdered.rwp (x.run r₁) (y.run r₂) (fun a b => post a b r₁ r₂)
   rwp_pure a b post := by simp
-  rwp_mono hpost := by
-    intro r₁ r₂
-    exact MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      (fun a b => hpost a b r₁ r₂)
-  rwp_bind_le x y f g post := by
-    intro r₁ r₂
-    simpa [ReaderT.run_bind] using
-      (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-        (x := x.run r₁) (y := y.run r₂)
-        (f := fun a => (f a).run r₁) (g := fun b => (g b).run r₂)
-        (post := fun c d => post c d r₁ r₂))
+  rwp_mono hpost := fun r₁ r₂ => MAlgRelOrdered.rwp_mono fun a b => hpost a b r₁ r₂
+  rwp_bind_le x y f g post := fun r₁ r₂ =>
+    MAlgRelOrdered.rwp_bind_le (x.run r₁) (y.run r₂)
+      (fun a => (f a).run r₁) (fun b => (g b).run r₂) _
 
 end Instances
 
@@ -474,39 +406,17 @@ noncomputable def optionTRight :
   rwp x y post :=
     MAlgRelOrdered.rwp x y.run (fun a ob =>
       Lean.Order.pushOption (post a) (fun _ => ⊥) ob)
-  rwp_pure a b post := by
-    simp
-  rwp_mono hpost :=
-    MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun a ob => by
-      cases ob with
-      | none => exact le_rfl
-      | some b => simpa using hpost a b)
-  rwp_bind_le {α β γ δ} x y f g post := by
-    let collapse : γ → Option δ → l := fun c od =>
-      Lean.Order.pushOption (post c) (fun _ => ⊥) od
-    let gRun : Option β → m₂ (Option δ) := fun ob =>
-      Option.elim ob (pure none) (fun b => (g b).run)
-    have hmono :
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x y.run
-          (fun a ob =>
-            Lean.Order.pushOption
-              (fun b => MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a) (g b).run collapse)
-              (fun _ => ⊥) ob)
-        ≤
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x y.run (fun a ob =>
-          MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a) (gRun ob) collapse) := by
-      apply MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      intro a ob
-      cases ob with
-      | none =>
-          simp [gRun, collapse]
-      | some b =>
-          simp [gRun]
-    exact le_trans hmono <|
-      by
-        simpa [OptionT.run_bind, Option.elimM, gRun, collapse] using
-          (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-            x y.run f gRun collapse)
+  rwp_pure a b post := by simp
+  rwp_mono hpost := MAlgRelOrdered.rwp_mono fun a ob => by
+    cases ob with
+    | none => exact le_rfl
+    | some b => exact hpost a b
+  rwp_bind_le x y f g post := by
+    refine le_trans (MAlgRelOrdered.rwp_mono fun a ob => ?_)
+      (MAlgRelOrdered.rwp_bind_le x y.run f _ _)
+    cases ob with
+    | none => exact bot_le
+    | some b => exact le_rfl
 
 /-- Left `OptionT` lift (interpreting `none` as `⊥`). Explicit rather than
 global to avoid left/right transformer diamonds. -/
@@ -516,49 +426,17 @@ noncomputable def optionTLeft :
   rwp x y post :=
     MAlgRelOrdered.rwp x.run y (fun oa b =>
       Lean.Order.pushOption (fun a => post a b) (fun _ => ⊥) oa)
-  rwp_pure a b post := by
-    simp
-  rwp_mono hpost :=
-    MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun oa b => by
-      cases oa with
-      | none => exact le_rfl
-      | some a => simpa using hpost a b)
-  rwp_bind_le {α β γ δ} x y f g post := by
-    let collapse : Option γ → δ → l := fun oa b =>
-      Lean.Order.pushOption (fun a => post a b) (fun _ => ⊥) oa
-    let fRun : Option α → m₁ (Option γ) := fun oa =>
-      Option.elim oa (pure none) (fun a => (f a).run)
-    have hmono :
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y
-          (fun oa b =>
-            Lean.Order.pushOption
-              (fun a => MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a).run (g b) collapse)
-              (fun _ => ⊥) oa)
-        ≤
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y (fun oa b =>
-          MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (fRun oa) (g b) collapse) := by
-      apply MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      intro oa b
-      cases oa with
-      | none =>
-          simp [fRun, collapse]
-      | some a =>
-          simp [fRun]
-    have hmono' :
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y
-          (fun oa b =>
-            Lean.Order.pushOption
-              (fun a => MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a).run (g b) collapse)
-              (fun _ => ⊥) oa)
-        ≤
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y (fun oa b =>
-          MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (fRun oa) (g b) collapse) := by
-      simpa [collapse] using hmono
-    exact le_trans hmono' <|
-      by
-        simpa [OptionT.run_bind, Option.elimM, fRun, collapse] using
-          (MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-            x.run y fRun g collapse)
+  rwp_pure a b post := by simp
+  rwp_mono hpost := MAlgRelOrdered.rwp_mono fun oa b => by
+    cases oa with
+    | none => exact le_rfl
+    | some a => exact hpost a b
+  rwp_bind_le x y f g post := by
+    refine le_trans (MAlgRelOrdered.rwp_mono fun oa b => ?_)
+      (MAlgRelOrdered.rwp_bind_le x.run y _ g _)
+    cases oa with
+    | none => exact bot_le
+    | some a => exact le_rfl
 
 /-- Right `ExceptT` lift (interpreting exceptions as `⊥`). Explicit rather
 than global to avoid left/right transformer diamonds. -/
@@ -568,41 +446,17 @@ noncomputable def exceptTRight (ε : Type u) :
   rwp x y post :=
     MAlgRelOrdered.rwp x y.run (fun a eb =>
       Lean.Order.pushExcept (post a) (fun _ => ⊥) eb)
-  rwp_pure a b post := by
-    simp
-  rwp_mono hpost :=
-    MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun a eb => by
-      cases eb with
-      | error e => exact le_rfl
-      | ok b => simpa using hpost a b)
-  rwp_bind_le {α β γ δ} x y f g post := by
-    let collapse : γ → Except ε δ → l := fun c ed =>
-      Lean.Order.pushExcept (post c) (fun _ => ⊥) ed
-    let gRun : Except ε β → m₂ (Except ε δ) := fun eb =>
-      match eb with
-      | Except.ok b => (g b).run
-      | Except.error e => pure (Except.error e)
-    have hmono :
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x y.run
-          (fun a eb =>
-            Lean.Order.pushExcept
-              (fun b => MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a) (g b).run collapse)
-              (fun _ => ⊥) eb)
-        ≤
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x y.run (fun a eb =>
-          MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a) (gRun eb) collapse) := by
-      apply MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      intro a eb
-      cases eb with
-      | error e =>
-          simp [gRun, collapse]
-      | ok b =>
-          simp [gRun]
-    exact le_trans hmono <|
-      by
-        convert MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-          x y.run f gRun collapse using 1
-        rfl
+  rwp_pure a b post := by simp
+  rwp_mono hpost := MAlgRelOrdered.rwp_mono fun a eb => by
+    cases eb with
+    | error e => exact le_rfl
+    | ok b => exact hpost a b
+  rwp_bind_le x y f g post := by
+    refine le_trans (MAlgRelOrdered.rwp_mono fun a eb => ?_)
+      (MAlgRelOrdered.rwp_bind_le x y.run f (ExceptT.bindCont g) _)
+    cases eb with
+    | error e => exact bot_le
+    | ok b => exact le_rfl
 
 /-- Left `ExceptT` lift (interpreting exceptions as `⊥`). Explicit rather
 than global to avoid left/right transformer diamonds. -/
@@ -612,41 +466,17 @@ noncomputable def exceptTLeft (ε : Type u) :
   rwp x y post :=
     MAlgRelOrdered.rwp x.run y (fun ea b =>
       Lean.Order.pushExcept (fun a => post a b) (fun _ => ⊥) ea)
-  rwp_pure a b post := by
-    simp
-  rwp_mono hpost :=
-    MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l) (fun ea b => by
-      cases ea with
-      | error e => exact le_rfl
-      | ok a => simpa using hpost a b)
-  rwp_bind_le {α β γ δ} x y f g post := by
-    let collapse : Except ε γ → δ → l := fun ec d =>
-      Lean.Order.pushExcept (fun c => post c d) (fun _ => ⊥) ec
-    let fRun : Except ε α → m₁ (Except ε γ) := fun ea =>
-      match ea with
-      | Except.ok a => (f a).run
-      | Except.error e => pure (Except.error e)
-    have hmono :
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y
-          (fun ea b =>
-            Lean.Order.pushExcept
-              (fun a => MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (f a).run (g b) collapse)
-              (fun _ => ⊥) ea)
-        ≤
-        MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) x.run y (fun ea b =>
-          MAlgRelOrdered.rwp (m₁ := m₁) (m₂ := m₂) (l := l) (fRun ea) (g b) collapse) := by
-      apply MAlgRelOrdered.rwp_mono (m₁ := m₁) (m₂ := m₂) (l := l)
-      intro ea b
-      cases ea with
-      | error e =>
-          simp [fRun, collapse]
-      | ok a =>
-          simp [fRun]
-    exact le_trans hmono <|
-      by
-        convert MAlgRelOrdered.rwp_bind_le (m₁ := m₁) (m₂ := m₂) (l := l)
-          x.run y fRun g collapse using 1
-        rfl
+  rwp_pure a b post := by simp
+  rwp_mono hpost := MAlgRelOrdered.rwp_mono fun ea b => by
+    cases ea with
+    | error e => exact le_rfl
+    | ok a => exact hpost a b
+  rwp_bind_le x y f g post := by
+    refine le_trans (MAlgRelOrdered.rwp_mono fun ea b => ?_)
+      (MAlgRelOrdered.rwp_bind_le x.run y (ExceptT.bindCont f) g _)
+    cases ea with
+    | error e => exact bot_le
+    | ok a => exact le_rfl
 
 end FailureInstances
 
@@ -710,86 +540,49 @@ theorem strictBind_stateTLeft [StrictBind m₁ m₂ l] (σ : Type u) :
     letI := stateTLeft (m₁ := m₁) (m₂ := m₂) (l := l) σ
     StrictBind (StateT σ m₁) m₂ (σ → l) := by
   let := stateTLeft (m₁ := m₁) (m₂ := m₂) (l := l) σ
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext s
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x.run s) (y := y) (f := fun xs => (f xs.1).run xs.2) (g := g)
-    (post := fun zs d => post zs.1 d zs.2)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext fun s =>
+    StrictBind.rwp_bind (x.run s) y (fun xs => (f xs.1).run xs.2) g _⟩
 
 /-- Strictness lifts through the named right `StateT` algebra. -/
 theorem strictBind_stateTRight [StrictBind m₁ m₂ l] (σ : Type u) :
     letI := stateTRight (m₁ := m₁) (m₂ := m₂) (l := l) σ
     StrictBind m₁ (StateT σ m₂) (σ → l) := by
   let := stateTRight (m₁ := m₁) (m₂ := m₂) (l := l) σ
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext s
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x) (y := y.run s) (f := f) (g := fun ys => (g ys.1).run ys.2)
-    (post := fun c td => post c td.1 td.2)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext fun s =>
+    StrictBind.rwp_bind x (y.run s) f (fun ys => (g ys.1).run ys.2) _⟩
 
 /-- Strictness lifts through the named two-sided `StateT` algebra. -/
 theorem strictBind_stateTBoth [StrictBind m₁ m₂ l] (σ₁ σ₂ : Type u) :
     letI := stateTBoth (m₁ := m₁) (m₂ := m₂) (l := l) σ₁ σ₂
     StrictBind (StateT σ₁ m₁) (StateT σ₂ m₂) (σ₁ → σ₂ → l) := by
   let := stateTBoth (m₁ := m₁) (m₂ := m₂) (l := l) σ₁ σ₂
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext s₁ s₂
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x.run s₁) (y := y.run s₂)
-    (f := fun p₁ => (f p₁.1).run p₁.2) (g := fun p₂ => (g p₂.1).run p₂.2)
-    (post := fun p₁ p₂ => post p₁.1 p₂.1 p₁.2 p₂.2)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext₂ fun s₁ s₂ =>
+    StrictBind.rwp_bind (x.run s₁) (y.run s₂)
+      (fun p₁ => (f p₁.1).run p₁.2) (fun p₂ => (g p₂.1).run p₂.2) _⟩
 
 /-- Strictness lifts through the named left `ReaderT` algebra. -/
 theorem strictBind_readerTLeft [StrictBind m₁ m₂ l] (ρ : Type u) :
     letI := readerTLeft (m₁ := m₁) (m₂ := m₂) (l := l) ρ
     StrictBind (ReaderT ρ m₁) m₂ (ρ → l) := by
   let := readerTLeft (m₁ := m₁) (m₂ := m₂) (l := l) ρ
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext r
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x.run r) (y := y) (f := fun a => (f a).run r) (g := g)
-    (post := fun c d => post c d r)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext fun r =>
+    StrictBind.rwp_bind (x.run r) y (fun a => (f a).run r) g _⟩
 
 /-- Strictness lifts through the named right `ReaderT` algebra. -/
 theorem strictBind_readerTRight [StrictBind m₁ m₂ l] (ρ : Type u) :
     letI := readerTRight (m₁ := m₁) (m₂ := m₂) (l := l) ρ
     StrictBind m₁ (ReaderT ρ m₂) (ρ → l) := by
   let := readerTRight (m₁ := m₁) (m₂ := m₂) (l := l) ρ
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext r
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x) (y := y.run r) (f := f) (g := fun b => (g b).run r)
-    (post := fun c d => post c d r)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext fun r =>
+    StrictBind.rwp_bind x (y.run r) f (fun b => (g b).run r) _⟩
 
 /-- Strictness lifts through the named two-sided `ReaderT` algebra. -/
 theorem strictBind_readerTBoth [StrictBind m₁ m₂ l] (ρ₁ ρ₂ : Type u) :
     letI := readerTBoth (m₁ := m₁) (m₂ := m₂) (l := l) ρ₁ ρ₂
     StrictBind (ReaderT ρ₁ m₁) (ReaderT ρ₂ m₂) (ρ₁ → ρ₂ → l) := by
   let := readerTBoth (m₁ := m₁) (m₂ := m₂) (l := l) ρ₁ ρ₂
-  refine { rwp_bind := ?_ }
-  intro α β γ δ x y f g post
-  funext r₁ r₂
-  have h := StrictBind.rwp_bind (m₁ := m₁) (m₂ := m₂) (l := l)
-    (x := x.run r₁) (y := y.run r₂)
-    (f := fun a => (f a).run r₁) (g := fun b => (g b).run r₂)
-    (post := fun c d => post c d r₁ r₂)
-  convert h using 1
-  rfl
+  exact ⟨fun x y f g _ => funext₂ fun r₁ r₂ =>
+    StrictBind.rwp_bind (x.run r₁) (y.run r₂) (fun a => (f a).run r₁) (fun b => (g b).run r₂) _⟩
 
 end StrictBindInstances
 
@@ -953,31 +746,29 @@ is a Dirac, relational reasoning about exceptions becomes unary reasoning about 
 @[simp] theorem rwpExc_pure_left (a : α) (y : ExceptT ε₂ m₂ β)
     (post : Except ε₁ α → Except ε₂ β → l) :
     rwpExc (pure a : ExceptT ε₁ m₁ α) y post =
-      wp y.run (post (Except.ok a)) Lean.Order.bot := by
-  rw [rwpExc_def, ExceptT.run_pure, Anchored.rwp_pure_left]
+      wp y.run (post (Except.ok a)) Lean.Order.bot :=
+  Anchored.rwp_pure_left _ _ _
 
 /-- Anchoring on the right, symmetrically. -/
 @[simp] theorem rwpExc_pure_right (x : ExceptT ε₁ m₁ α) (b : β)
     (post : Except ε₁ α → Except ε₂ β → l) :
     rwpExc x (pure b : ExceptT ε₂ m₂ β) post =
-      wp x.run (fun ea => post ea (Except.ok b)) Lean.Order.bot := by
-  rw [rwpExc_def, ExceptT.run_pure, Anchored.rwp_pure_right]
+      wp x.run (fun ea => post ea (Except.ok b)) Lean.Order.bot :=
+  Anchored.rwp_pure_right _ _ _
 
 /-- Anchoring also collapses `rwpExc` when the left side throws immediately. -/
 @[simp] theorem rwpExc_throw_left (e : ε₁) (y : ExceptT ε₂ m₂ β)
     (post : Except ε₁ α → Except ε₂ β → l) :
     rwpExc (ExceptT.mk (pure (Except.error e)) : ExceptT ε₁ m₁ α) y post =
-      wp y.run (post (Except.error e)) Lean.Order.bot := by
-  change MAlgRelOrdered.rwp (pure (Except.error e) : m₁ (Except ε₁ α)) y.run post = _
-  rw [Anchored.rwp_pure_left]
+      wp y.run (post (Except.error e)) Lean.Order.bot :=
+  Anchored.rwp_pure_left _ _ _
 
 /-- Anchoring also collapses `rwpExc` when the right side throws immediately. -/
 @[simp] theorem rwpExc_throw_right (x : ExceptT ε₁ m₁ α) (e : ε₂)
     (post : Except ε₁ α → Except ε₂ β → l) :
     rwpExc x (ExceptT.mk (pure (Except.error e)) : ExceptT ε₂ m₂ β) post =
-      wp x.run (fun ea => post ea (Except.error e)) Lean.Order.bot := by
-  change MAlgRelOrdered.rwp x.run (pure (Except.error e) : m₂ (Except ε₂ β)) post = _
-  rw [Anchored.rwp_pure_right]
+      wp x.run (fun ea => post ea (Except.error e)) Lean.Order.bot :=
+  Anchored.rwp_pure_right _ _ _
 
 end AnchoredExc
 

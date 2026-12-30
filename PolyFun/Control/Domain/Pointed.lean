@@ -113,10 +113,7 @@ theorem hom_heq {D E : PointedDomain.{u}} {F G : PointedDomain.{v}}
     (h : ∀ x y, HEq x y → HEq (f x) (g y)) : HEq f g := by
   cases hD
   cases hF
-  apply heq_of_eq
-  apply OmegaCompletePartialOrder.ContinuousHom.ext
-  intro x
-  exact eq_of_heq (h x x HEq.rfl)
+  exact heq_of_eq (OmegaCompletePartialOrder.ContinuousHom.ext _ _ fun x => eq_of_heq (h x x .rfl))
 
 /-- Continuous unfolding maps that agree on corresponding arguments across equal domains have
 heterogeneously equal least fixed points. -/
@@ -126,8 +123,7 @@ theorem fix_heq {D E : PointedDomain.{u}} (hD : D = E)
     (h : ∀ x y, HEq x y → HEq (f x) (g y)) :
     HEq f.fix g.fix := by
   cases hD
-  exact congr_arg_heq (fun k : OmegaCompletePartialOrder.ContinuousHom D D => k.fix)
-    (eq_of_heq (hom_heq rfl rfl f g h))
+  rw [eq_of_heq (hom_heq rfl rfl f g h)]
 
 /-- Corresponding components form corresponding dependent semantic families. -/
 theorem pi_heq {I : Type v} {D E : I → PointedDomain.{u}} (hD : ∀ i, D i = E i)

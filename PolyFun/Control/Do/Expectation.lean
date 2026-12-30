@@ -120,12 +120,8 @@ theorem wp_mono (mx : m α) {f g : α → ENNReal} (hfg : ∀ x, f x ≤ g x) :
 /-- The weakest precondition of a measurable postcondition is its integral against the output
 measure. -/
 theorem wp_eq_lintegral [MeasurableSpace α] (mx : m α) (post : α → ENNReal)
-    (hpost : Measurable post) : wp mx post Lean.Order.bot = ∫⁻ x, post x ∂(evalDist mx) := by
-  have hf : Measurable (fun x ↦ (evalDist (pure (post x) : m ENNReal))) := by
-    simpa only [evalDist_pure, Function.comp_def] using Measure.measurable_dirac.comp hpost
-  rw [MAlgOrdered.toWP_wp, μ_eq_lintegral,
-    lintegral_evalDist_bind mx (fun x ↦ pure (post x)) hf (g := fun y ↦ y) measurable_id]
-  simp
+    (hpost : Measurable post) : wp mx post Lean.Order.bot = ∫⁻ x, post x ∂(evalDist mx) :=
+  (MAlgOrdered.toWP_wp mx post _).trans (algebra_μ_bind_pure mx hpost)
 
 /-- The weakest precondition of any postcondition is its integral against the output measure in
 the discrete measurable space, where every function is measurable. -/
@@ -137,9 +133,8 @@ theorem wp_eq_lintegral_top (mx : m α) (post : α → ENNReal) :
 @[simp]
 theorem wp_const [MeasurableSpace α] (mx : m α) (c : ENNReal)
     (epost : EStack⟨⟩ := Lean.Order.bot) :
-    wp mx (fun _ ↦ c) epost = c * (evalDist mx) Set.univ := by
-  change wp mx (fun _ ↦ c) Lean.Order.bot = _
-  rw [wp_eq_lintegral mx _ measurable_const, lintegral_const]
+    wp mx (fun _ ↦ c) epost = c * (evalDist mx) Set.univ :=
+  (wp_eq_lintegral mx _ measurable_const).trans (lintegral_const c)
 
 /-- When no computation of `m` loses mass, a constant postcondition is its own weakest
 precondition. -/
@@ -191,8 +186,7 @@ theorem wp_le_mul_mass [MeasurableSpace α] (mx : m α) {post : α → ENNReal} 
 /-- A postcondition bounded by `c` at almost every output has weakest precondition at most `c`. -/
 theorem wp_le_const [MeasurableSpace α] (mx : m α) {post : α → ENNReal} {c : ENNReal}
     (hpost : ∀ᵐ x ∂(evalDist mx), post x ≤ c) : wp mx post Lean.Order.bot ≤ c :=
-  (wp_le_mul_mass mx hpost).trans <|
-    (mul_le_mul' le_rfl (evalDist_apply_univ_le_one mx)).trans_eq (mul_one c)
+  (wp_le_mul_mass mx hpost).trans (mul_le_of_le_one_right' (evalDist_apply_univ_le_one mx))
 
 /-- An a.e. bound `f ≤ c + g` gives `wp mx f ≤ c * (evalDist mx) Set.univ + wp mx g`. The
 constant is scaled by the success mass, which is below one when `mx` fails with positive
@@ -223,8 +217,7 @@ fails with positive probability satisfies neither side. -/
 @[wp_goal low]
 theorem prEvent_eq_one_iff_triple (mx : m Prop) :
     prEvent mx = 1 ↔ Triple mx 1 (Set.indicator {True} 1) Lean.Order.bot := by
-  rw [← le_prEvent_iff_triple]
-  exact ⟨fun h => h.ge, fun h => le_antisymm (prEvent_le_one _) h⟩
+  rw [← le_prEvent_iff_triple, (prEvent_le_one mx).ge_iff_eq]
 
 end Lower
 end ExpectationWP

@@ -224,18 +224,15 @@ theorem toWPMonadDemonic_triple_iff {α : Type u} (x : m α) (pre : Prop) (post 
 instance instWPConjunctiveToWPMonadDemonic {α : Type u} (x : m α) :
     @WPConjunctive (m α) α Prop EStack⟨⟩ _ _ ((toWPMonadDemonic (m := m)).toWP α) x :=
   (WP.wpConjunctive_iff _ x).mpr fun Q₁ Q₂ _ _ => by
-    simp only [toWPMonadDemonic_wp, Lean.Order.meet_prop_eq_and]
-    rintro ⟨h₁, h₂⟩ a ha
-    rw [Lean.Order.meet_apply, Lean.Order.meet_prop_eq_and]
-    exact ⟨h₁ a ha, h₂ a ha⟩
+    simp only [toWPMonadDemonic_wp, AllOutputs, Lean.Order.meet_apply, Lean.Order.meet_prop_eq_and]
+    exact (allOutputs_and Q₁ Q₂ x).mpr
 
 /-- The demonic interpretation is sound in core's sense: `CanReturn` is exactly the support. -/
 instance instLawfulWPMonadAttachToWPMonadDemonic :
     @LawfulWPMonadAttach m Prop EStack⟨⟩ _ _ _ _ _ (toWPMonadDemonic (m := m)) :=
   (WPMonad.lawfulWPMonadAttach_iff _).mpr fun {_ x P a} hcan hwp => by
-    rw [toWPMonadDemonic_wp] at hwp
-    have h : AllOutputs (fun a => ⌜P a⌝) x := Lean.Order.of_top_le_prop hwp
-    simpa only [Lean.Order.CompleteLattice.ofProp_prop_eq] using h a hcan
+    simp only [toWPMonadDemonic_wp, Lean.Order.CompleteLattice.ofProp_prop_eq] at hwp
+    exact Lean.Order.of_top_le_prop hwp a hcan
 
 end Demonic
 
@@ -284,8 +281,7 @@ variable {α β : Type u}
 /-- Over an exact attachment the demonic reading distributes over `pure` with equality. -/
 theorem toWPMonadDemonic_wp_pure (a : α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadDemonic (m := m)).toWP α).wp (pure a) post epost = post a := by
-  rw [toWPMonadDemonic_wp]
-  exact propext (allOutputs_pure post a)
+  rw [toWPMonadDemonic_wp, allOutputs_pure]
 
 /-- Over an exact attachment the demonic reading distributes over `bind` with equality. -/
 theorem toWPMonadDemonic_wp_bind (x : m α) (f : α → m β) (post : β → Prop) (epost : EStack⟨⟩) :
@@ -298,8 +294,7 @@ theorem toWPMonadDemonic_wp_bind (x : m α) (f : α → m β) (post : β → Pro
 /-- Over an exact attachment the angelic reading distributes over `pure` with equality. -/
 theorem toWPMonadAngelic_wp_pure (a : α) (post : α → Prop) (epost : EStack⟨⟩) :
     ((toWPMonadAngelic (m := m)).toWP α).wp (pure a) post epost = post a := by
-  rw [toWPMonadAngelic_wp]
-  exact propext (someOutput_pure post a)
+  rw [toWPMonadAngelic_wp, someOutput_pure]
 
 /-- Over an exact attachment the angelic reading distributes over `bind` with equality. -/
 theorem toWPMonadAngelic_wp_bind (x : m α) (f : α → m β) (post : β → Prop) (epost : EStack⟨⟩) :

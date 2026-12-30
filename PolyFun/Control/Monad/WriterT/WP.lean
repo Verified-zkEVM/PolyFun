@@ -130,18 +130,11 @@ def wpMonadOf (empty : ω) (append : ω → ω → ω)
   exact {
     toLawfulMonad := inferInstance
     toWP _ := wpInstOf append
-    pure_le_wp_pure := fun {α} x post epost w => by
-      rw [wpInstOf_apply_eq]
-      change post x w ⊑ wp (pure (x, empty) : m (α × ω))
-        (fun p => post p.1 (append w p.2)) epost
-      simpa only [right_id] using
+    pure_le_wp_pure := fun x post epost w => by
+      simpa [wpInstOf_apply_eq, right_id] using
         WPMonad.le_wp_pure (m := m) (x, empty) (fun p => post p.1 (append w p.2)) epost
     bind_le_wp_bind := fun {α β} x f post epost w => by
-      simp only [wpInstOf_apply_eq]
-      change wp x.run (fun p => wp (f p.1).run
-        (fun q => post q.1 (append (append w p.2) q.2)) epost) epost ⊑
-          wp (x.run >>= fun p => (fun q : β × ω => (q.1, append p.2 q.2)) <$> (f p.1).run)
-            (fun q => post q.1 (append w q.2)) epost
+      simp only [wpInstOf_apply_eq, run_bind]
       refine Lean.Order.PartialOrder.rel_trans (WP.wp_monotone_post (x := x.run) fun p => ?_)
         (WPMonad.wp_wp_le_wp_bind x.run _ _ epost)
       simpa only [assoc] using WPMonad.wp_le_wp_map (fun q : β × ω => (q.1, append p.2 q.2))
@@ -158,19 +151,8 @@ instance instExactWPMonadWpMonadOf [ExactWPMonad m Pred EPred] (empty : ω) (app
   let := WriterT.monad (M := m) empty append
   let := wpMonadOf (m := m) (Pred := Pred) (EPred := EPred) empty append right_id assoc
   exact ExactWPMonad.of_eq
-    (fun {α} x post epost => by
-      funext w
-      rw [wpInstOf_apply_eq]
-      change wp (pure (x, empty) : m (α × ω)) (fun p => post p.1 (append w p.2)) epost = post x w
-      rw [ExactWPMonad.wp_pure, right_id])
-    (fun {α β} x f post epost => by
-      funext w
-      simp only [wpInstOf_apply_eq]
-      change wp (x.run >>= fun p => (fun q : β × ω => (q.1, append p.2 q.2)) <$> (f p.1).run)
-          (fun q => post q.1 (append w q.2)) epost =
-        wp x.run (fun p => wp (f p.1).run
-          (fun q => post q.1 (append (append w p.2) q.2)) epost) epost
-      simp only [ExactWPMonad.wp_bind, ExactWPMonad.wp_map, assoc])
+    (fun _ _ _ => by funext; simp [wpInstOf_apply_eq, right_id])
+    (fun _ _ _ _ => by funext; simp [wpInstOf_apply_eq, assoc])
 
 /-- Writing a log fragment extends the accumulated log with the chosen append operation. -/
 theorem le_wp_tell_of (append : ω → ω → ω) (out : ω)
@@ -265,19 +247,13 @@ theorem wp_apply_eq (x : WriterT ω m α) (post : α → ω → Pred) (epost : E
 /-- Writing to the log advances the accumulated log the postcondition sees. -/
 theorem le_wp_tell (out : ω) (post : PUnit → ω → Pred) (epost : EPred) :
     (fun w => post ⟨⟩ (w * out)) ⊑ wp (MonadWriter.tell out : WriterT ω m PUnit) post epost :=
-  fun w => by
-    rw [wp_apply_eq]
-    exact WPMonad.le_wp_pure (m := m) (⟨⟩, out) (fun p => post p.1 (w * p.2)) epost
+  le_wp_tell_of (· * ·) out post epost
 
 /-- A lifted base computation writes nothing. -/
 theorem le_wp_monadLift (x : m α) (post : α → ω → Pred) (epost : EPred) :
     (fun w => wp x (fun a => post a w) epost) ⊑
       wp (MonadLift.monadLift x : WriterT ω m α) post epost :=
-  fun w => by
-    rw [wp_apply_eq]
-    have h := WPMonad.wp_le_wp_map (fun a => (a, (1 : ω))) x (fun p => post p.1 (w * p.2)) epost
-    simp only [mul_one] at h
-    exact h
+  le_wp_liftTell_of 1 (· * ·) mul_one x post epost
 
 /-- The multiplicative reading of a writer built from a base computation of pairs. Not
 `@[simp]`: `simp` proves it from `wp_apply_eq` and `WriterT.run_mk`. -/
@@ -288,8 +264,8 @@ theorem wp_mk_apply_eq (x : m (α × ω)) (post : α → ω → Pred) (epost : E
 
 /-- Running a writer computation from the empty log. -/
 theorem wp_run_eq (x : WriterT ω m α) (post : α × ω → Pred) (epost : EPred) :
-    wp x.run post epost = wp x (fun a w => post (a, w)) epost 1 := by
-  simp only [wp_apply_eq, one_mul]
+    wp x.run post epost = wp x (fun a w => post (a, w)) epost 1 :=
+  wp_run_eq_of 1 (· * ·) one_mul x post epost
 
 end WriterT
 

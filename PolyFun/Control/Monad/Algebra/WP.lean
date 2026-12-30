@@ -123,8 +123,7 @@ theorem toWP_wp_bind [LawfulMonad m] (x : m α) (f : α → m β) (post : β →
     (epost : EStack⟨⟩) :
     (toWP β).wp (x >>= f) post epost =
       (toWP α).wp x (fun a => (toWP β).wp (f a) post epost) epost := by
-  simp only [toWP_wp]
-  exact μ_bind_bind_pure x f post
+  simp only [toWP_wp, μ_bind_bind_pure]
 
 /-- An ordered monad algebra is a core weakest-precondition monad, with its soundness laws
 holding as equations (`instExactWPMonadToWPMonad`). Not an instance. -/
