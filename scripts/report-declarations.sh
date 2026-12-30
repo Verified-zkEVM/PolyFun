@@ -43,9 +43,11 @@ if [[ ! -s $before || ! -f $cache/tree || $(cat "$cache/tree") != "$(git rev-par
   git worktree add --quiet --detach "$scratch/base" "$BASE_SHA"
   trap 'git worktree remove "$scratch/base"; rm -rf "$scratch"' EXIT
   before="$scratch/base.json"
-  mkdir -p "$scratch/base/.lake/build/lib"
+  mkdir -p "$scratch/base/.lake"
   ln -s "$PWD/.lake/packages" "$scratch/base/.lake/packages"
-  cp -R .lake/build/lib/lean "$scratch/base/.lake/build/lib/"
+  # Lake also checks the generated C files in ir. Without those, even an unchanged
+  # module rebuilds. The per-machine setup files are optional and much larger.
+  tar --exclude='*.setup.json' -cf - .lake/build/lib/lean .lake/build/ir | tar -xf - -C "$scratch/base"
   (
     cd "$scratch/base"
     lake build PolyFun ToCslib
