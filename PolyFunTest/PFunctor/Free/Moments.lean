@@ -81,4 +81,23 @@ def tossTwice : FreeM coin Bool := toss.bind fun b => if b then toss else pure f
 
 example : Fintype.card (Path tossTwice) = 3 := by decide
 
+/-! ## Weighted products -/
+
+-- Two Boolean choices of weights 2 and 3 have total weight 12 at cost one.
+example :
+    ((ofArity (fun x : Fin 2 → Bool => ∑ i, if x i then 1 else 0)).countWith
+      (fun x => ∏ i, if x i then (3 : ℕ) else 2)).coeff 1 = 12 := by
+  rw [countWith_ofArity_pi (β := fun _ : Fin 2 => Bool) (fun _ b => if b then 1 else 0)
+    (fun _ b => if b then (3 : ℕ) else 2)]
+  simp only [countWith_ofArity, Fintype.sum_bool, Fin.prod_univ_two, add_mul, mul_add,
+    monomial_mul_monomial, coeff_add, coeff_monomial]
+  norm_num
+
+-- An empty family has exactly one empty outcome of weight one and zero cost.
+example :
+    (ofArity (fun x : Fin 0 → Bool => ∑ i, if x i then 1 else 0)).countWith
+        (fun x => ∏ i, if x i then (3 : ℕ) else 2) = 1 := by
+  exact (countWith_ofArity_pi (β := fun _ : Fin 0 => Bool) (fun _ b => if b then 1 else 0)
+    (fun _ b => if b then (3 : ℕ) else 2)).trans (by simp)
+
 end PolyFunTest.Moments

@@ -503,6 +503,12 @@ only returned failures incur the cost of another trial. The [retry module](../..
 states these bounds, and its [regressions](../../PolyFunTest/Probability/Retry.lean) compute both
 coin examples and the boundary cases.
 
+For packages with private state, `Handler.Stateful.Counted.ofNatDemand` checks a
+matrix one request and initial state at a time. The same certificate applies to
+arbitrary programs by `isChargeBound_run`. Link two packages with `Counted.link`
+and apply `isChargeBound_run_link` to multiply the matrices. A stateless package
+enters either side of a link through `Counted.lift`.
+
 ## Layers and costed implementations
 
 A cost argument usually spans layers. A specification is priced by its calls, an algorithm
