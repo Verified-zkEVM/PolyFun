@@ -104,8 +104,10 @@ theorem isChargeBoundUnder_liftM_thenTick {impl : Handler (FreeM r) p} {tick : r
   let total : (ι' → ℕ) →+o ℕ := priceHom 1 zero_le_one
   let demand : (ι → ℕ) →+o (ι' → ℕ) := demandHom d fun _ _ => Nat.zero_le _
   let weight : (ι → ℕ) →+o ℕ := total.comp demand + priceHom 1 zero_le_one
-  have htotal (v : ι' → ℕ) : total v = ∑ j, v j := by simp [total]
-  have hweight (v : ι → ℕ) : weight v = total (demand v) + ∑ i, v i := by simp [weight]
+  have htotal (v : ι' → ℕ) : total v = ∑ j, v j :=
+    (priceHom_apply 1 zero_le_one v).trans (by simp)
+  have hweight (v : ι → ℕ) : weight v = total (demand v) + ∑ i, v i :=
+    congrArg (total (demand v) + ·) ((priceHom_apply 1 zero_le_one v).trans (by simp))
   have hstep (position : p.A) : (impl.thenTick tick position).IsChargeBoundUnder (fun _ => 1) allows
       (total (demand (c position)) + 1) := by
     have h := (hh position).map total
