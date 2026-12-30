@@ -90,15 +90,16 @@ python3 scripts/check-pins.py               # Python 3.11 or newer
 lake build PolyFunFrontier PolyFunFrontierTest
 
 # The test library is a glob. The sweep imports each test module by name.
-roots=(--root PolyFunFrontier)
-while IFS= read -r -d '' file; do
-  module=${file%.lean}
-  roots+=(--root "${module//\//.}")
-done < <(find PolyFunFrontierTest -name '*.lean' -print0)
-if (( ${#roots[@]} == 2 )); then
+tests=$(find PolyFunFrontierTest -name '*.lean') || exit 1
+if [[ -z "$tests" ]]; then
   echo 'No Frontier test modules found' >&2
   exit 1
 fi
+roots=(--root PolyFunFrontier)
+while IFS= read -r file; do
+  module=${file%.lean}
+  roots+=(--root "${module//\//.}")
+done <<< "$tests"
 lake exe polyfun-axiomsweep "${roots[@]}" --check
 ```
 
