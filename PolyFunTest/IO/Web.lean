@@ -80,10 +80,11 @@ def webChecks : IO Unit := do
     Web.parseCookies "beer=abc; theme=a=b;flag" == [("beer", "abc"), ("theme", "a=b")]
   let request := Web.Request.ofHttp <|
     (Std.Http.Request.new.method .post |>.uri! "/people/al%20ice?q=a+b&flag"
-      |>.header! "Cookie" "beer=abc").line
+      |>.header! "Cookie" "beer=abc" |>.header! "Cookie" "theme=a=b").line
   check "a request line is read" <|
     request.method == .post && request.path == ["people", "al ice"] &&
-      request.query == [("q", "a b"), ("flag", "")] && request.cookies == [("beer", "abc")]
+      request.query == [("q", "a b"), ("flag", "")] &&
+      request.cookies == [("beer", "abc"), ("theme", "a=b")]
   check "a valid header field is accepted" <|
     (Web.Reply.redirect "/" [("Set-Cookie", "beer=abc; Path=/")]).toHttp.isSome
   check "a header value with a line break is rejected" <|

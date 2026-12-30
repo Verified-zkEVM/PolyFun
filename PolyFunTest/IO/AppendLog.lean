@@ -15,10 +15,9 @@ meta import Examples.IO.Clock
 # An append-only log and a clock held in memory
 
 The log handler in `StateM` records appends in order, and a refusing log answers with an error
-and keeps its entries. The deterministic clock advances by one second at each reading. The line
-format of the file handler decodes each entry that it encodes and rejects a damaged line. A log
-file reads back in order after it is opened again, and a file with a partial last line is
-refused until it is cut back.
+and keeps its entries. The deterministic clock advances by one second at each reading. The file
+handler rejects entries that cannot round-trip through JSON and files with a partial last line.
+After a failed append, it accepts more entries only if it can confirm the earlier contents.
 -/
 
 public section
@@ -99,6 +98,27 @@ def fileChecks : IO Unit := IO.FS.withTempDir fun dir ↦ do
   let status : Except String Unit ← counter (.append 2)
   unless status.isOk && (← AppendLog.load (ε := Nat) counts) == [1, 2] do
     throw (IO.userError "the two numbers did not remain separate")
+  -- Both `some none` and `none` encode as JSON null, which decodes to `none`.
+  let options := dir / "options.jsonl"
+  let recorder ← AppendLog.openFile (ε := Option (Option Nat)) options
+  let rejected : Except String Unit ← recorder (.append (some none))
+  let entries : List (Option (Option Nat)) ← recorder .read
+  unless !rejected.isOk && entries.isEmpty && !(← options.pathExists) do
+    throw (IO.userError "a lossy encoding changed the log")
+  let accepted : Except String Unit ← recorder (.append none)
+  unless accepted.isOk && (← AppendLog.load (ε := Option (Option Nat)) options) == [none] do
+    throw (IO.userError "a rejected entry prevented a later valid append")
+  -- Make both writing and checking the file fail. Restoring the path alone cannot
+  -- tell the handler what happened to the failed write.
+  let blocked := dir / "blocked"
+  let unavailable ← AppendLog.openFile (ε := Nat) blocked
+  IO.FS.createDir blocked
+  let first : Except String Unit ← unavailable (.append 1)
+  IO.FS.removeDir blocked
+  let second : Except String Unit ← unavailable (.append 2)
+  let kept : List Nat ← unavailable .read
+  unless !first.isOk && !second.isOk && kept.isEmpty && !(← blocked.pathExists) do
+    throw (IO.userError "the handler continued after an unverified write")
   IO.println "append log file: ok"
 
 /-- info: append log file: ok -/

@@ -21,8 +21,8 @@ order of recording. An append answers with an explicit failure, so a program ack
 entry only after the log accepted it.
 
 The same program runs against a list held in `StateM` and against a file. Each JSON record
-ends in a newline. The file handler checks, before it writes a line, that the line decodes
-to an entry with the same encoding. It flushes each line, which does not prove durability
+ends in a newline. Before writing a line, the file handler decodes it and checks that it
+recovers the original entry. It flushes each line, which does not prove durability
 after a loss of power. If a write fails, the handler tries to cut the file back to its
 earlier length.
 
@@ -58,9 +58,9 @@ inductive AppendLogOp (ε : Type) where
   /-- Ask for every recorded entry, oldest first. -/
   | read
 
-/-- The append-only log interface. An append answers `Except.ok ()` when the log recorded the
-entry and `Except.error` with a reason when it did not. A read answers with the recorded
-entries, oldest first. -/
+/-- The append-only log interface. An append answers `Except.ok ()` when the handler accepts
+the entry and `Except.error` when it cannot confirm the append. A read answers with the
+accepted entries, oldest first. -/
 def AppendLog (ε : Type) : PFunctor where
   A := AppendLogOp ε
   B
@@ -150,18 +150,21 @@ def load [Lean.FromJson ε] (path : FilePath) : IO (List ε) := do
 /-- Cut the file at `path` back to its first `size` bytes. -/
 def cutBack (path : FilePath) (size : Nat) : IO Unit :=
   IO.FS.withFile path .readWrite fun handle ↦ do
-    let _ ← handle.read size.toUSize
+    let prefixBytes ← handle.read size.toUSize
+    unless prefixBytes.size == size do
+      throw (IO.userError s!"{path}: could not read the first {size} bytes")
     handle.truncate
 
 /-- Append one record and flush it. The caller must start with an empty file or a log that
-ends in a newline. The write happens only if the record decodes to an entry with the same
-encoding. A write can stop partway, for example on a full disk. The handler then cuts the file
-back to its earlier length. If that also fails, `load` rejects an unterminated line. -/
-def writeLine [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) (entry : ε) : IO Unit := do
+ends in a newline. The write happens only if the record decodes to the original entry.
+A write can stop partway, for example on a full disk. The handler then tries to cut the file
+back to its earlier length. -/
+def writeLine [Lean.ToJson ε] [Lean.FromJson ε] [DecidableEq ε]
+    (path : FilePath) (entry : ε) : IO Unit := do
   let line := encodeLine entry
   match decodeLine (ε := ε) line with
   | .ok decoded =>
-    unless encodeLine decoded == line do
+    unless decoded = entry do
       throw (IO.userError "the entry does not decode to itself")
   | .error error => throw (IO.userError s!"the entry does not decode: {error}")
   let size ← if ← path.pathExists then (·.byteSize.toNat) <$> path.metadata else pure 0
@@ -173,24 +176,32 @@ def writeLine [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) (entry : ε)
     cutBack path size
     throw error
 
-/-- Answer one request against the file at `path` and the entries held in `state`. The mutex
-is held for the whole request, so the file and the held entries change together and concurrent
-appends are recorded one after another. An append that fails to write answers with the error
-and keeps the held entries. `writeLine` says what then happens to the file. -/
-def fileStep [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath)
-    (state : Std.Mutex (List ε)) : (request : AppendLogOp ε) → IO ((AppendLog ε).B request)
-  | .read => state.atomically get
-  | .append entry => Storage.attempt <| state.atomically do
-    writeLine path entry
-    modify (· ++ [entry])
+/-- Serialize requests with a mutex. After a failed append, check that the file still
+contains exactly the accepted entries. If that check fails, keep serving reads from memory
+and refuse further appends so a later write cannot join a partial record. -/
+def fileStep [Lean.ToJson ε] [Lean.FromJson ε] [DecidableEq ε] (path : FilePath)
+    (state : Std.Mutex (LogMemory ε)) : (request : AppendLogOp ε) → IO ((AppendLog ε).B request)
+  | .read => state.atomically do return (← get).entries
+  | .append entry => state.atomically do
+    let log ← get
+    if log.refusing then return .error "the log needs recovery"
+    match ← Storage.attempt (writeLine path entry) with
+    | .ok () =>
+      set { log with entries := log.entries ++ [entry] }
+      return .ok ()
+    | .error error =>
+      let saved ← Storage.attempt (load (ε := ε) path)
+      unless saved.toOption = some log.entries do
+        set { log with refusing := true }
+        return .error s!"{error}. Could not verify the log after the failed append"
+      return .error error
 
-/-- Open the log file at `path` and return a handler in `IO` for it. The entries are read once,
-when the log is opened, and are then held in memory. Only one process may have a given file
-open: hold `Examples.IO.Storage.withLock` on a neighbouring lock file for as long as the
-handler is in use. -/
-def openFile [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) :
+/-- Load the entries into memory and reread the file after a failed append. Use only one
+handler per file. Hold `Examples.IO.Storage.withLock` on a neighbouring lock file for as
+long as the handler is in use. -/
+def openFile [Lean.ToJson ε] [Lean.FromJson ε] [DecidableEq ε] (path : FilePath) :
     IO (PFunctor.Handler IO (AppendLog ε)) := do
-  let state ← Std.Mutex.new (← load path)
+  let state ← Std.Mutex.new ({ entries := ← load path } : LogMemory ε)
   return { toFun := fileStep path state }
 
 end AppendLog

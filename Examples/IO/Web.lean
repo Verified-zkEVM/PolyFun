@@ -111,9 +111,8 @@ def Request.ofHttp (head : Std.Http.Request.Head) : Request where
       | none => some ""
       | some value => value.decode
     return (← name.decode, value)
-  cookies := match head.headers.get? Std.Http.Header.Name.cookie with
-    | some value => parseCookies (toString value)
-    | none => []
+  cookies := ((head.headers.getAll? Std.Http.Header.Name.cookie).getD #[]).toList.flatMap
+    fun value ↦ parseCookies (toString value)
 
 /-- Build the HTTP response of a reply. The result is `none` when a header name or value is not
 valid in HTTP, for example a value that holds a line break. -/
