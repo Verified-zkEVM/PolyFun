@@ -74,10 +74,8 @@ instance ofEquiv_isVeryWellBehaved (e : σ ≃ τ) : (ofEquiv e).IsVeryWellBehav
 
 /-- The state lens of `e` followed by that of `e.symm` is the identity state lens. -/
 theorem ofEquiv_symm_comp_ofEquiv (e : σ ≃ τ) :
-    (ofEquiv e.symm).comp (ofEquiv e) = State.id σ := by
-  change ((fun s => e.symm (e s)) ⇆ fun _ d => e.symm (e d) : State σ σ) = Lens.id _
-  rw [funext e.symm_apply_apply]
-  simp only [Equiv.symm_apply_apply]
+    (ofEquiv e.symm).comp (ofEquiv e) = State.id σ :=
+  Lens.ext_heq _ _ (funext e.symm_apply_apply) (heq_of_eq (funext₂ fun _ => e.symm_apply_apply))
 
 end Lens.State
 
@@ -153,9 +151,9 @@ def tensorIso {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂
     (g : C₂ ≅ D₂) : tensor C₁ C₂ ≅ tensor D₁ D₂ where
   hom := Hom.tensor f.hom g.hom
   inv := Hom.tensor f.inv g.inv
-  hom_inv_id := (Hom.tensor_comp f.hom f.inv g.hom g.inv).symm.trans
+  hom_inv_id := (Hom.tensor_comp _ _ _ _).symm.trans
     ((congrArg₂ Hom.tensor f.hom_inv_id g.hom_inv_id).trans (Hom.tensor_id _ _))
-  inv_hom_id := (Hom.tensor_comp f.inv f.hom g.inv g.hom).symm.trans
+  inv_hom_id := (Hom.tensor_comp _ _ _ _).symm.trans
     ((congrArg₂ Hom.tensor f.inv_hom_id g.inv_hom_id).trans (Hom.tensor_id _ _))
 
 @[simp] theorem tensorIso_hom {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂, uB₂}}

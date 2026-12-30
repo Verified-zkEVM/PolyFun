@@ -42,21 +42,16 @@ theorem denote_fusion (ret : α → D) (alg : ContinuousAlgebra P D)
     (target : ContinuousAlgebra P E) (f : D →𝒄 E) (hbot : f ⊥ = ⊥)
     (halg : ∀ a k, f (alg a k) = target a (fun b => f (k b))) (tree : Resumption P α) :
     f (denote ret alg tree) = denote (fun a => f (ret a)) target tree := by
-  let post : (Resumption P α → D) →𝒄 (Resumption P α → E) :=
-    .ofFun (fun meaning t => f (meaning t)) (by
-      exact ωScottContinuous.of_apply₂ fun t => f.ωScottContinuous.comp
-        (ωScottContinuous.apply t))
+  let post : (Resumption P α → D) →𝒄 (Resumption P α → E) := .ofFun fun meaning t => f (meaning t)
   have hstrict : post ⊥ = ⊥ := funext fun _ => hbot
   have comm (meaning : Resumption P α → D) :
       post (domainStep ret alg meaning) =
         domainStep (fun a => f (ret a)) target (post meaning) := by
     funext t
-    change f (match dest t with
-      | .inl a => ret a
-      | .inr ⟨a, next⟩ => alg a (fun b => meaning (next b))) = _
-    rcases ht : dest t with a | ⟨a, next⟩
-    · simp [post, domainStep, ht]
-    · simpa [post, domainStep, ht] using halg a (fun b => meaning (next b))
+    simp only [post, ContinuousHom.ofFun_apply, domainStep]
+    rcases dest t with a | ⟨a, next⟩
+    · rfl
+    · exact halg a fun b => meaning (next b)
   exact congrFun ((domainStep ret alg).fix_fusion
     (domainStep (fun a => f (ret a)) target) post hstrict comm) tree
 
@@ -64,37 +59,25 @@ theorem denote_fusion (ret : α → D) (alg : ContinuousAlgebra P D)
 theorem denote_bind (ret : β → D) (alg : ContinuousAlgebra P D)
     (tree : Resumption P α) (next : α → Resumption P β) :
     denote ret alg (bind tree next) = denote (fun a => denote ret alg (next a)) alg tree := by
-  let rhs := denote (fun a => denote ret alg (next a)) alg
-  have lower : rhs ≤ fun t => denote ret alg (bind t next) := by
-    apply denote_le
-    intro t
-    rcases ht : dest t with a | ⟨a, children⟩
-    · have he : t = pure a := eq_of_dest_eq (ht.trans (dest_pure a).symm)
-      simp [he]
-    · rw [denote_eq ret alg, dest_bind, ht]
-  have upper (n : ℕ) (t : Resumption P α) :
-      (domainStep ret alg).approximants n (bind t next) ≤ rhs t := by
+  have upper (n : ℕ) (t : Resumption P α) : (domainStep ret alg).approximants n (bind t next) ≤
+      denote (fun a => denote ret alg (next a)) alg t := by
     induction n generalizing t with
     | zero => exact bot_le
     | succ n ih =>
       rcases ht : dest t with a | ⟨a, children⟩
-      · have he : t = pure a := eq_of_dest_eq (ht.trans (dest_pure a).symm)
-        rw [he, pure_bind]
-        change _ ≤ denote (fun a => denote ret alg (next a)) alg (pure a)
-        rw [denote_pure]
+      · obtain rfl : t = pure a := eq_of_dest_eq ht
+        rw [pure_bind, denote_pure]
         exact (domainStep ret alg).approximants_le_fix (n + 1) (next a)
-      · rw [ContinuousHom.approximants_succ]
-        change (match dest (bind t next) with
-          | .inl b => ret b
-          | .inr ⟨q, k⟩ => alg q (fun b => (domainStep ret alg).approximants n (k b))) ≤ _
-        rw [dest_bind, ht]
-        change alg a (fun b => (domainStep ret alg).approximants n (bind (children b) next)) ≤ _
-        conv_rhs =>
-          dsimp only [rhs]
-          rw [denote_eq, ht]
+      · obtain rfl : t = query a children := eq_of_dest_eq ht
+        rw [bind_query, denote_query, ContinuousHom.approximants_succ]
         exact (alg a).monotone fun b => ih (children b)
-  apply le_antisymm _ (lower tree)
-  change (ωSup (domainStep ret alg).approximants) (bind tree next) ≤ rhs tree
-  exact ωSup_le _ _ (fun n => upper n tree)
+  apply le_antisymm
+  · change (ωSup (domainStep ret alg).approximants) (bind tree next) ≤ _
+    exact ωSup_le _ _ (fun n => upper n tree)
+  · refine denote_le _ alg (fun t => denote ret alg (bind t next)) (fun t => ?_) tree
+    rw [denote_eq ret alg, dest_bind]
+    rcases dest t with a | _
+    · exact (denote_eq ret alg (next a)).le
+    · exact le_rfl
 
 end PFunctor.Resumption

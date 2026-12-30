@@ -81,12 +81,8 @@ theorem wpFold_lintegral_takeUntil_indicator [∀ a, MeasurableSingletonClass (P
           rw [Set.indicator_of_mem (Set.mem_singleton _),
             ← wpFold_lintegral_takeUntil_indicator hd]
           refine congrArg _ (funext fun e => ?_)
-          by_cases he : e = d
-          · rw [he, Set.indicator_of_mem (Set.mem_singleton _),
-              Set.indicator_of_mem (Set.mem_singleton _)]
-            rfl
-          · rw [Set.indicator_of_notMem fun h => he (Cursor.down_injective b' h),
-              Set.indicator_of_notMem he]
+          rw [← Set.image_singleton, Set.indicator_image (Cursor.down_injective b')]
+          rfl
         · rw [Set.indicator_of_notMem h]
           exact (congrArg _ (funext fun e =>
             Set.indicator_of_notMem (Cursor.down_ne_down h e d) _)).trans

@@ -92,9 +92,7 @@ theorem relWP_run_plug [MAlgRelOrdered m₁ m₂ Prop] [∀ a, DecidableEq (P.B 
   refine relWP_run_bind_congr h₁ h₂ R step ctx.withHole ?_ s₁ s₂ hs
   rintro (_ | a) t₁ t₂ hR
   · exact hr t₁ t₂ hR
-  · change RelWP (pure (a, t₁) : m₁ _) (pure (a, t₂) : m₂ _) Q
-    rw [relWP_pure]
-    exact hQ a t₁ t₂ hR
+  · exact (relWP_pure (a, t₁) (a, t₂) Q).mpr (hQ a t₁ t₂ hR)
 
 end Stateful
 end Handler

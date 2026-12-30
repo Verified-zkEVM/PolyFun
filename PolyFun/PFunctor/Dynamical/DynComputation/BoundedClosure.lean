@@ -86,11 +86,8 @@ theorem resolvesInUnder_setInit_iff (M : DynComputation.{u} p α β)
     (allows : ∀ position, p.B position → Prop) {γ : Type uγ} (init : γ → M.State) (k : ℕ)
     (state : M.State) :
     (M.setInit init).ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state := by
-  induction k generalizing state with
-  | zero => simp [resolvesInUnder_zero]
-  | succ k ih =>
-    rcases hview : M.view state with value | ⟨position, next⟩ <;>
-      simp [ResolvesInUnder, hview, ih]
+  induction k generalizing state <;>
+    rcases hview : M.view state with value | ⟨position, next⟩ <;> simp [ResolvesInUnder, *]
 
 /-- Replacing only the initialization leaves reachability by allowed answers unchanged. -/
 theorem reachableUnder_setInit_iff (M : DynComputation.{u} p α β)
@@ -98,19 +95,11 @@ theorem reachableUnder_setInit_iff (M : DynComputation.{u} p α β)
     (source target : M.State) :
     (M.setInit init).ReachableUnder allows source target ↔
       M.ReachableUnder allows source target := by
-  constructor
-  · revert source target
-    suffices ∀ source target : (M.setInit init).State,
-        (M.setInit init).ReachableUnder allows source target →
-          M.ReachableUnder allows source target from this
-    intro source target h
-    induction h with
-    | refl => exact .refl _
-    | step hview direction hallows _ ih => exact .step hview direction hallows ih
-  · intro h
-    induction h with
-    | refl => exact .refl _
-    | step hview direction hallows _ ih => exact .step hview direction hallows ih
+  -- `induction` needs the indices at the state type of the machine in the hypothesis.
+  change (M.setInit init).State at source target
+  constructor <;> intro h <;> induction h with
+  | refl => exact .refl _
+  | step hview direction hallows _ ih => exact .step hview direction hallows ih
 
 /-- Mapping returned values preserves relation-restricted resolution exactly.
 
@@ -128,22 +117,15 @@ theorem reachableUnder_mapResult_iff {γ : Type uγ} {f : β → γ} (M : DynCom
     (allows : ∀ position, p.B position → Prop) (source target : M.State) :
     (M.mapResult f).ReachableUnder allows source target ↔
       M.ReachableUnder allows source target := by
-  constructor
-  · revert source target
-    suffices ∀ source target : (M.mapResult f).State,
-        (M.mapResult f).ReachableUnder allows source target →
-          M.ReachableUnder allows source target from this
-    intro source target h
-    induction h with
+  change (M.mapResult f).State at source target
+  constructor <;> intro h
+  · induction h with
     | refl => exact .refl _
-    | @step source _ position next hview direction hallows _ ih =>
-        refine .step (next := next) ?_ direction hallows ih
+    | step hview direction hallows _ ih =>
         rw [mapResult_view] at hview
-        rcases hsource : M.view source with value | query <;> rw [hsource] at hview
-        · cases hview
-        · exact congrArg Sum.inr (Sum.inr.inj hview)
-  · intro h
-    induction h with
+        split at hview <;> cases hview
+        exact .step ‹M.view _ = _› direction hallows ih
+  · induction h with
     | refl => exact .refl _
     | step hview direction hallows _ ih =>
         exact .step (by rw [mapResult_view, hview]) direction hallows ih
@@ -156,20 +138,13 @@ theorem resolvesInUnder_withInput_iff (M : DynComputation.{u} p α β)
     M.withInput.ResolvesInUnder allows k state ↔ M.ResolvesInUnder allows k state.1 := by
   induction k generalizing state with
   | zero =>
-      rw [resolvesInUnder_zero, resolvesInUnder_zero]
-      rcases hview : M.view state.1 with value | ⟨position, next⟩
-      · exact iff_of_true ⟨_, view_withInput_of_return M hview⟩ ⟨_, rfl⟩
-      · rw [view_withInput_of_query M hview]
-        simp
+      rw [ResolvesInUnder, ResolvesInUnder, view_withInput]
+      cases M.view state.1 <;> exact Iff.rfl
   | succ k ih =>
-      rcases hview : M.view state.1 with value | ⟨position, next⟩
-      · exact iff_of_true
-          (M.withInput.resolvesInUnder_return allows _ state _ (view_withInput_of_return M hview))
-          (M.resolvesInUnder_return allows _ _ _ hview)
-      · rw [M.withInput.resolvesInUnder_query_succ_iff allows k state position _
-            (view_withInput_of_query M hview),
-          M.resolvesInUnder_query_succ_iff allows k _ position next hview]
-        exact forall_congr' fun direction ↦ imp_congr_right fun _ ↦ ih _
+      rw [ResolvesInUnder, ResolvesInUnder, view_withInput]
+      rcases M.view state.1 with value | ⟨position, next⟩
+      · exact Iff.rfl
+      · exact forall₂_congr fun direction _ ↦ ih (next direction, state.2)
 
 /-- Retaining the input preserves reachability by allowed answers: the first component moves as a
 state of `M` does, and the carried input never changes. -/
@@ -178,10 +153,8 @@ theorem reachableUnder_withInput_iff (M : DynComputation.{u} p α β)
     M.withInput.ReachableUnder allows source target ↔
       M.ReachableUnder allows source.1 target.1 ∧ target.2 = source.2 := by
   constructor
-  · revert source target
-    suffices ∀ source target : M.withInput.State, M.withInput.ReachableUnder allows source target →
-        M.ReachableUnder allows source.1 target.1 ∧ target.2 = source.2 from this
-    intro source target h
+  · intro h
+    change M.withInput.State at source target
     induction h with
     | refl => exact ⟨.refl _, rfl⟩
     | step hview direction hallows _ ih =>
@@ -189,9 +162,7 @@ theorem reachableUnder_withInput_iff (M : DynComputation.{u} p α β)
         exact ⟨.step hM direction hallows ih.1, ih.2.trans (hnext direction)⟩
   · obtain ⟨source, input⟩ := source
     obtain ⟨target, input'⟩ := target
-    rintro ⟨h, hinput⟩
-    dsimp only at h hinput
-    subst hinput
+    rintro ⟨h : M.ReachableUnder allows source target, rfl : input' = input⟩
     induction h with
     | refl => exact .refl _
     | step hview direction hallows _ ih =>
@@ -233,21 +204,13 @@ theorem ReachableUnder.of_wrap {M : DynComputation.{u} p α β} {lens : Lens p q
       allowsP position (lens.toFunB position direction))
     {source target : M.State} (h : (M.wrap lens).ReachableUnder allowsQ source target) :
     M.ReachableUnder allowsP source target := by
-  revert source target
-  suffices ∀ source target : (M.wrap lens).State,
-      (M.wrap lens).ReachableUnder allowsQ source target →
-        M.ReachableUnder allowsP source target from this
-  intro source target h
+  change (M.wrap lens).State at source target
   induction h with
   | refl => exact .refl _
-  | @step source _ position next hview direction hallows _ ih =>
+  | step hview direction hallows _ ih =>
       rw [wrap_view] at hview
-      rcases hsource : M.view source with value | ⟨source_position, source_next⟩ <;>
-        rw [hsource] at hview
-      · cases hview
-      · obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-        cases eq_of_heq hnext
-        exact .step hsource _ (contract _ _ hallows) ih
+      split at hview <;> cases hview
+      exact .step ‹M.view _ = _› _ (contract _ _ hallows) ih
 
 end Wrap
 
@@ -257,10 +220,7 @@ end Wrap
 theorem resolvesInUnder_call (query : α → p.A) (answer : (input : α) → p.B (query input) → β)
     (allows : ∀ position, p.B position → Prop) (input : α) :
     (call query answer).ResolvesInUnder allows 1 (Sum.inl input) := by
-  rw [(call query answer).resolvesInUnder_query_succ_iff allows 0 _ _ _
-    (view_call_inl query answer input)]
-  exact fun direction _ ↦ (call query answer).resolvesInUnder_return allows 0 _ _
-    (view_call_inr query answer _)
+  simp [ResolvesInUnder]
 
 /-- From the state before its call, the call machine reaches only that state and the results at
 the allowed answers. -/
@@ -270,19 +230,11 @@ theorem eq_inl_or_exists_of_reachableUnder_call {query : α → p.A}
     (h : (call query answer).ReachableUnder allows (Sum.inl input) target) :
     target = Sum.inl input ∨
       ∃ direction, allows (query input) direction ∧ target = Sum.inr (answer input direction) := by
-  suffices ∀ source target : (call query answer).State,
-      (call query answer).ReachableUnder allows source target → source = Sum.inl input →
-        target = Sum.inl input ∨
-          ∃ direction, allows (query input) direction ∧
-            target = Sum.inr (answer input direction) from this _ _ h rfl
-  intro source target h hsource
-  cases h with
-  | refl => exact .inl hsource
-  | step hview direction hallows hreach =>
-      subst hsource
+  match h with
+  | .refl _ => exact .inl rfl
+  | .step hview direction hallows hreach =>
       rw [view_call_inl] at hview
-      obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-      cases eq_of_heq hnext
+      cases hview
       exact .inr ⟨direction, hallows, hreach.eq_of_view_eq_inl (view_call_inr query answer _)⟩
 
 /-! ## Machines that follow another machine's views -/
@@ -300,18 +252,13 @@ theorem resolvesInUnder_iff_of_view_eq_map (f : M.State → N.State)
     N.ResolvesInUnder allows k x ↔ M.ResolvesInUnder allows k state := by
   induction k generalizing x state with
   | zero =>
-      rw [resolvesInUnder_zero, resolvesInUnder_zero, hx]
-      rcases M.view state with value | ⟨position, next⟩ <;> simp
+      rw [ResolvesInUnder, ResolvesInUnder, hx]
+      cases M.view state <;> exact Iff.rfl
   | succ k ih =>
-      rcases hview : M.view state with value | ⟨position, next⟩
-      · rw [hview] at hx
-        exact iff_of_true (N.resolvesInUnder_return allows _ x value hx)
-          (M.resolvesInUnder_return allows _ state value hview)
-      · rw [hview] at hx
-        rw [N.resolvesInUnder_query_succ_iff allows k x position
-            (fun direction ↦ f (next direction)) hx,
-          M.resolvesInUnder_query_succ_iff allows k state position next hview]
-        exact forall_congr' fun direction ↦ imp_congr_right fun _ ↦ ih (hf (next direction))
+      rw [ResolvesInUnder, ResolvesInUnder, hx]
+      rcases M.view state with value | ⟨position, next⟩
+      · exact Iff.rfl
+      · exact forall₂_congr fun direction _ ↦ ih (hf (next direction))
 
 /-- A state of `N` whose view is that of a state of `M`, mapped along a state map that commutes
 with the views, reaches only itself and the images of the states that the state of `M` reaches. -/
@@ -322,16 +269,13 @@ theorem eq_or_exists_of_reachableUnder_of_view_eq_map (f : M.State → N.State)
     target = x ∨ ∃ reached, M.ReachableUnder allows state reached ∧ target = f reached := by
   induction h generalizing state with
   | refl => exact .inl rfl
-  | @step source _ position next hview direction hallows _ ih =>
-      rcases hstate : M.view state with value | ⟨position', next'⟩ <;>
-        rw [hstate, hview] at hx
-      · cases hx
-      · obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hx)
-        cases eq_of_heq hnext
-        refine .inr ?_
-        rcases ih (hf (next' direction)) with rfl | ⟨reached, hreach, rfl⟩
-        · exact ⟨next' direction, .step hstate direction hallows (.refl _), rfl⟩
-        · exact ⟨reached, .step hstate direction hallows hreach, rfl⟩
+  | step hview direction hallows _ ih =>
+      rcases hstate : M.view state with value | ⟨position, next⟩ <;>
+        rw [hstate, hview] at hx <;> cases hx
+      refine .inr ?_
+      rcases ih (hf (next direction)) with rfl | ⟨reached, hreach, rfl⟩
+      · exact ⟨next direction, .step hstate direction hallows (.refl _), rfl⟩
+      · exact ⟨reached, .step hstate direction hallows hreach, rfl⟩
 
 end ViewMap
 
@@ -358,21 +302,17 @@ theorem resolvesInUnder_sumElim_inr_iff (k : ℕ) (state : M₂.State) :
 machine's reachable states. -/
 theorem exists_of_reachableUnder_sumElim_inl {state : M₁.State} {target : M₁.State ⊕ M₂.State}
     (h : (M₁.sumElim M₂).ReachableUnder allows (Sum.inl state) target) :
-    ∃ reached, M₁.ReachableUnder allows state reached ∧ target = Sum.inl reached := by
-  rcases eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inl (view_sumElim_inl M₁ M₂)
-    (view_sumElim_inl M₁ M₂ state) h with rfl | hreached
-  · exact ⟨state, .refl _, rfl⟩
-  · exact hreached
+    ∃ reached, M₁.ReachableUnder allows state reached ∧ target = Sum.inl reached :=
+  (eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inl (view_sumElim_inl M₁ M₂)
+    (view_sumElim_inl M₁ M₂ state) h).elim (fun htarget ↦ ⟨state, .refl _, htarget⟩) id
 
 /-- From a right state, case analysis on the input reaches only the right states of the second
 machine's reachable states. -/
 theorem exists_of_reachableUnder_sumElim_inr {state : M₂.State} {target : M₁.State ⊕ M₂.State}
     (h : (M₁.sumElim M₂).ReachableUnder allows (Sum.inr state) target) :
-    ∃ reached, M₂.ReachableUnder allows state reached ∧ target = Sum.inr reached := by
-  rcases eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inr (view_sumElim_inr M₁ M₂)
-    (view_sumElim_inr M₁ M₂ state) h with rfl | hreached
-  · exact ⟨state, .refl _, rfl⟩
-  · exact hreached
+    ∃ reached, M₂.ReachableUnder allows state reached ∧ target = Sum.inr reached :=
+  (eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inr (view_sumElim_inr M₁ M₂)
+    (view_sumElim_inr M₁ M₂ state) h).elim (fun htarget ↦ ⟨state, .refl _, htarget⟩) id
 
 end SumElim
 
@@ -419,9 +359,8 @@ theorem ResolvesInUnder.seqComp_inl {k₁ k₂ : ℕ} {state : M₁.State}
       · rw [resolvesInUnder_seqComp_inl_of_return_iff hview]
         exact (h₂ state value (.refl _) hview).mono (Nat.le_add_left _ _)
       · rw [M₁.resolvesInUnder_query_succ_iff allows k₁ state position next hview] at h₁
-        rw [Nat.add_right_comm, (M₁.seqComp M₂).resolvesInUnder_query_succ_iff allows _
-          (Sum.inl state) position (fun direction ↦ Sum.inl (next direction))
-          (by rw [seqComp_view_inl, hview]; rfl)]
+        rw [Nat.add_right_comm, (M₁.seqComp M₂).resolvesInUnder_query_succ_iff allows _ _ position _
+          (seqComp_view_inl_of_query M₁ M₂ hview)]
         exact fun direction hallows ↦ ih (h₁ direction hallows) fun reached value hreach hreturn ↦
           h₂ reached value (.step hview direction hallows hreach) hreturn
 
@@ -429,11 +368,9 @@ theorem ResolvesInUnder.seqComp_inl {k₁ k₂ : ℕ} {state : M₁.State}
 machine's reachable states. -/
 theorem exists_of_reachableUnder_seqComp_inr {state : M₂.State} {target : M₁.State ⊕ M₂.State}
     (h : (M₁.seqComp M₂).ReachableUnder allows (Sum.inr state) target) :
-    ∃ reached, M₂.ReachableUnder allows state reached ∧ target = Sum.inr reached := by
-  rcases eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inr (seqComp_view_inr M₁ M₂)
-    (seqComp_view_inr M₁ M₂ state) h with rfl | hreached
-  · exact ⟨state, .refl _, rfl⟩
-  · exact hreached
+    ∃ reached, M₂.ReachableUnder allows state reached ∧ target = Sum.inr reached :=
+  (eq_or_exists_of_reachableUnder_of_view_eq_map Sum.inr (seqComp_view_inr M₁ M₂)
+    (seqComp_view_inr M₁ M₂ state) h).elim (fun htarget ↦ ⟨state, .refl _, htarget⟩) id
 
 /-- From a left state, a sequential composition reaches the left states of the first machine's
 reachable states, and the right states of the states that the second machine reaches from its
@@ -445,28 +382,23 @@ theorem exists_or_exists_of_reachableUnder_seqComp_inl {state : M₁.State}
       ∃ reached value reached₂, M₁.ReachableUnder allows state reached ∧
         M₁.view reached = Sum.inl value ∧ M₂.ReachableUnder allows (M₂.init value) reached₂ ∧
           target = Sum.inr reached₂ := by
-  suffices ∀ source target : (M₁.seqComp M₂).State,
-      (M₁.seqComp M₂).ReachableUnder allows source target → ∀ state, source = Sum.inl state →
-        (∃ reached, M₁.ReachableUnder allows state reached ∧ target = Sum.inl reached) ∨
-          ∃ reached value reached₂, M₁.ReachableUnder allows state reached ∧
-            M₁.view reached = Sum.inl value ∧ M₂.ReachableUnder allows (M₂.init value) reached₂ ∧
-              target = Sum.inr reached₂ from this _ _ h state rfl
-  intro source target h
-  induction h with
-  | refl => rintro state rfl; exact .inl ⟨state, .refl _, rfl⟩
-  | @step source _ position next hview direction hallows hreach ih =>
-      rintro state rfl
-      rcases hstate : M₁.view state with value | ⟨position₁, next₁⟩
+  -- `induction` needs both indices to be variables of the composite's state type.
+  change (M₁.seqComp M₂).State at target
+  obtain ⟨source, hsource⟩ : ∃ source : (M₁.seqComp M₂).State, source = Sum.inl state := ⟨_, rfl⟩
+  rw [← hsource] at h
+  induction h generalizing state with
+  | refl => exact .inl ⟨state, .refl _, hsource⟩
+  | step hview direction hallows hreach ih =>
+      subst hsource
+      rcases hstate : M₁.view state with value | ⟨position, next⟩
       · rcases eq_or_exists_of_reachableUnder_of_view_eq_map (N := M₁.seqComp M₂) Sum.inr
           (seqComp_view_inr M₁ M₂) (seqComp_view_inl_of_return M₁ M₂ hstate)
-          (.step hview direction hallows hreach) with
-          rfl | ⟨reached₂, hreach₂, rfl⟩
+          (.step hview direction hallows hreach) with rfl | ⟨reached₂, hreach₂, rfl⟩
         · exact .inl ⟨state, .refl _, rfl⟩
         · exact .inr ⟨state, value, reached₂, .refl _, hstate, hreach₂, rfl⟩
-      · rw [seqComp_view_inl, hstate] at hview
-        obtain ⟨rfl, hnext⟩ := Sigma.mk.inj (Sum.inr.inj hview)
-        cases eq_of_heq hnext
-        rcases ih (next₁ direction) rfl with ⟨reached, hreached, rfl⟩ |
+      · rw [seqComp_view_inl_of_query M₁ M₂ hstate] at hview
+        cases hview
+        rcases ih rfl with ⟨reached, hreached, rfl⟩ |
           ⟨reached, value, reached₂, hreached, hreturn, hreach₂, rfl⟩
         · exact .inl ⟨reached, .step hstate direction hallows hreached, rfl⟩
         · exact .inr ⟨reached, value, reached₂, .step hstate direction hallows hreached, hreturn,

@@ -66,16 +66,14 @@ structure IsSimulation (D₁ : DynSystem S₁ p) (D₂ : DynSystem S₂ p)
 the two states have the same behavior tree; hence they are observationally
 equivalent (`ObsEq`). Proved by the terminal-coalgebra bisimulation principle. -/
 theorem behavior_eq_of_isSimulation {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p}
-    {R : S₁ → S₂ → Prop} (hsim : IsSimulation D₁ D₂ R)
-    {s₁ : S₁} {s₂ : S₂} (h : R s₁ s₂) :
+    {R : S₁ → S₂ → Prop} (hsim : IsSimulation D₁ D₂ R) {s₁ : S₁} {s₂ : S₂} (h : R s₁ s₂) :
     D₁.behavior s₁ = D₂.behavior s₂ := by
-  refine M.corec_eq_corec D₁.out D₂.out R s₁ s₂ h (fun x y hxy => ?_)
-  have he : D₁.expose x = D₂.expose y := hsim.expose_eq hxy
-  refine ⟨D₁.expose x, D₁.update x, fun d => D₂.update y (he ▸ d), rfl, ?_,
-    hsim.update_rel hxy⟩
-  simp only [DynSystem.out]
-  refine Sigma.ext he.symm (Function.hfunext (congrArg p.B he.symm) fun a a' hab => ?_)
-  exact heq_of_eq (congrArg (D₂.update y) (eq_of_heq (hab.trans (eqRec_heq he a').symm)))
+  have out_eq (y : S₂) {a : p.A} (ha : a = D₂.expose y) :
+      D₂.out y = .mk a fun d => D₂.update y (ha ▸ d) := by
+    subst ha
+    rfl
+  exact M.corec_eq_corec D₁.out D₂.out R s₁ s₂ h fun x y hxy =>
+    ⟨_, _, _, rfl, out_eq y (hsim.expose_eq hxy), hsim.update_rel hxy⟩
 
 /-- Simulation-related states are observationally equivalent. -/
 theorem obsEq_of_isSimulation {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p}
@@ -89,14 +87,13 @@ theorem obsEq_of_isSimulation {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p
 simulation: coalgebra morphisms are the functional forward simulations. -/
 theorem isSimulation_graph {D₁ : DynSystem S₁ p} {D₂ : DynSystem S₂ p} (f : S₁ → S₂)
     (hf : ∀ st, D₂.out (f st) = p.map f (D₁.out st)) :
-    IsSimulation D₁ D₂ (fun st₁ st₂ => f st₁ = st₂) := by
-  have hexpose : ∀ st, D₂.expose (f st) = D₁.expose st :=
-    fun st => congrArg Sigma.fst (hf st)
-  have hupdate : ∀ st, HEq (D₂.update (f st)) (f ∘ D₁.update st) :=
-    fun st => congr_arg_heq Sigma.snd (hf st)
-  refine ⟨fun {st₁ st₂} h => h ▸ (hexpose st₁).symm, fun {st₁ st₂} h d => ?_⟩
-  subst h
-  exact (congr_heq (hupdate st₁) (eqRec_heq _ d)).symm
+    IsSimulation D₁ D₂ (fun st₁ st₂ => f st₁ = st₂) where
+  expose_eq := by
+    rintro st _ rfl
+    exact (congrArg Sigma.fst (hf st)).symm
+  update_rel := by
+    rintro st _ rfl d
+    exact (congr_heq (congr_arg_heq Sigma.snd (hf st)) (eqRec_heq _ d)).symm
 
 /-- A coalgebra morphism between the state coalgebras of two `p`-systems is a
 functional simulation: its graph is a simulation. -/

@@ -72,9 +72,8 @@ noncomputable def ofFun (step : (a : P.A) → S → P.B a × S) (hstep : ∀ a, 
 /-- The Dirac kernel handler of a measurable step is Markov. -/
 instance ofFun.instIsMarkovKernel (step : (a : P.A) → S → P.B a × S)
     (hstep : ∀ a, Measurable (step a)) (a : P.A) :
-    IsMarkovKernel (β := no_index (P.B a × S)) (ofFun step hstep a) := by
-  unfold ofFun
-  infer_instance
+    IsMarkovKernel (β := no_index (P.B a × S)) (ofFun step hstep a) :=
+  Kernel.isMarkovKernel_deterministic (hstep a)
 
 end KernelHandler
 
@@ -138,18 +137,16 @@ omit [∀ a, Countable (P.B a)] [∀ a, MeasurableSingletonClass (P.B a)] in
 /-- Pulling a Markov kernel handler back along a free handler gives a Markov kernel handler. -/
 instance comap.instIsMarkovKernel (impl : KernelHandler Q S) [∀ b, IsMarkovKernel (impl b)]
     (handler : (a : P.A) → FreeM Q (P.B a)) (a : P.A) :
-    IsMarkovKernel (β := no_index (P.B a × S)) (impl.comap handler a) := by
-  unfold comap
-  infer_instance
+    IsMarkovKernel (β := no_index (P.B a × S)) (impl.comap handler a) :=
+  FreeM.runKernel.instIsMarkovKernel impl (handler a)
 
 omit [∀ a, Countable (P.B a)] [∀ a, MeasurableSingletonClass (P.B a)] in
 /-- Pulling a subprobability kernel handler back along a free handler gives a subprobability
 kernel handler. -/
 instance comap.instIsSubprobabilityKernel (impl : KernelHandler Q S)
     [∀ b, IsSubprobabilityKernel (impl b)] (handler : (a : P.A) → FreeM Q (P.B a)) (a : P.A) :
-    IsSubprobabilityKernel (β := no_index (P.B a × S)) (impl.comap handler a) := by
-  unfold comap
-  infer_instance
+    IsSubprobabilityKernel (β := no_index (P.B a × S)) (impl.comap handler a) :=
+  FreeM.runKernel.instIsSubprobabilityKernel impl (handler a)
 
 omit [∀ a, Countable (P.B a)] [∀ a, MeasurableSingletonClass (P.B a)] in
 /-- Pulling a kernel handler back along two free handlers in turn is pulling it back along their
@@ -204,21 +201,17 @@ paired with the unit state. -/
 theorem runKernel_ofMeasure (program : FreeM P α) (state : PUnit.{uS + 1}) :
     runKernel (KernelHandler.ofMeasure ν) program state =
       (measureFold ν program).map fun x => (x, state) := by
-  have hpair : ∀ {β : Type uR} [MeasurableSpace β] (u : PUnit.{uS + 1}),
-      Measurable fun x : β => (x, u) := fun _ => measurable_id.prodMk measurable_const
   induction program using FreeM.rec with
   | pure x =>
-      change runKernel _ (pure x) state = (measureFold ν (pure x)).map _
-      rw [runKernel_pure, measureFold_pure, Measure.map_dirac' (hpair state)]
+      exact (runKernel_pure _ x state).trans (Measure.map_dirac' measurable_prodMk_right x).symm
   | liftBind a next ih =>
       rw [runKernel_liftBind, measureFold_liftBind ν a next Measurable.of_discrete.aemeasurable]
       simp only [KernelHandler.ofMeasure, Kernel.const_apply]
       rw [Measure.bind_map (f := fun b : P.B a => (b, PUnit.unit))
-          (measurable_id.prodMk measurable_const).aemeasurable
+          measurable_prodMk_right.aemeasurable
           (measurable_runKernel_continuation _ next).aemeasurable,
-        Measure.map_bind Measurable.of_discrete.aemeasurable (hpair state).aemeasurable]
-      refine Measure.bind_congr_right (Filter.Eventually.of_forall fun b => ?_)
-      exact ih b
+        Measure.map_bind Measurable.of_discrete.aemeasurable measurable_prodMk_right.aemeasurable]
+      exact Measure.bind_congr_right (Filter.Eventually.of_forall ih)
 
 end FreeM
 

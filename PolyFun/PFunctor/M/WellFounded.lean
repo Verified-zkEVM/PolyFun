@@ -72,17 +72,11 @@ theorem wellFounded_iff_of_dest (tree : M P) (position : P.A)
     (next : P.B position → M P) (h : M.dest tree = ⟨position, next⟩) :
     WellFounded tree ↔ ∀ direction, WellFounded (next direction) := by
   constructor
-  · intro accessibility direction
-    exact accessibility.inv (child_of_dest tree position next direction h)
-  · intro children
-    constructor
-    rintro child ⟨position', next', direction, hdest, rfl⟩
-    have hstep : (⟨position', next'⟩ : P.Obj (M P)) = ⟨position, next⟩ :=
-      hdest.symm.trans h
-    have hposition : position' = position := (Sigma.mk.inj hstep).1
-    subst position'
-    have hnext : next' = next := eq_of_heq (Sigma.mk.inj hstep).2
-    subst next'
+  · exact fun accessibility direction =>
+      accessibility.inv (child_of_dest tree position next direction h)
+  · refine fun children => ⟨_, ?_⟩
+    rintro _ ⟨_, _, direction, hdest, rfl⟩
+    cases hdest.symm.trans h
     exact children direction
 
 end M
@@ -117,9 +111,8 @@ def mapLens (lens : Lens P Q) : P.W → Q.W
       mapLens (second ∘ₗ first) tree := by
   induction tree with
   | mk position next ih =>
-      apply congrArg (WType.mk (second.toFunA (first.toFunA position)))
-      funext direction
-      exact ih (first.toFunB position (second.toFunB (first.toFunA position) direction))
+      exact congrArg (WType.mk (second.toFunA (first.toFunA position)))
+        (funext fun direction => ih _)
 
 /-- Regard a well-founded polynomial tree as an M-type tree. -/
 def toM : P.W → P.M
@@ -137,33 +130,15 @@ attribute [local implicit_reducible] toM mapLens
 /-- Every embedded W-tree is accessible under the M-type child relation. -/
 theorem wellFounded_toM (tree : P.W) : M.WellFounded (toM tree) := by
   induction tree with
-  | mk position next ih =>
-      constructor
-      rintro child ⟨position', next', direction, hdest, rfl⟩
-      rw [dest_toM] at hdest
-      have hposition : position = position' := (Sigma.mk.inj hdest).1
-      subst position'
-      have hnext : (fun d => toM (next d)) = next' :=
-        eq_of_heq (Sigma.mk.inj hdest).2
-      subst next'
-      exact ih direction
+  | mk position next ih => exact (M.wellFounded_iff_of_dest _ _ _ (dest_toM _)).2 ih
 
 /-- Mapping a W-tree and then embedding it agrees with mapping its M-tree. -/
 theorem toM_mapLens (lens : Lens P Q) (tree : P.W) :
     toM (mapLens lens tree) = M.mapLens lens (toM tree) := by
   induction tree with
   | mk position next ih =>
-      apply M.eq_of_dest_eq
-      change
-        (⟨lens.toFunA position, fun direction =>
-          toM (mapLens lens (next (lens.toFunB position direction)))⟩ : Q.Obj (M Q)) =
-        ⟨lens.toFunA position, fun direction =>
-          M.mapLens lens (toM (next (lens.toFunB position direction)))⟩
-      apply Sigma.ext
-      · rfl
-      · apply heq_of_eq
-        funext direction
-        exact ih (lens.toFunB position direction)
+      exact M.eq_of_dest_eq (congrArg (Obj.mk (lens.toFunA position))
+        (funext fun direction => ih (lens.toFunB position direction)))
 
 end W
 
@@ -207,10 +182,7 @@ theorem toW_proof_irrel (tree : M P) (first second : WellFounded tree) :
   induction tree with
   | mk position next ih =>
       rw [toW_eq]
-      cases (W.dest_toM (P := P) (WType.mk position next)).symm
-      apply congrArg (WType.mk position)
-      funext direction
-      exact (toW_proof_irrel _ _ _).trans (ih direction)
+      exact congrArg (WType.mk position) (funext ih)
 
 /-- Embedding the extracted W-type tree of an accessible M-type tree gives it back. -/
 theorem toM_toW (tree : M P) (accessibility : WellFounded tree) :
@@ -218,14 +190,8 @@ theorem toM_toW (tree : M P) (accessibility : WellFounded tree) :
   induction accessibility with
   | intro current below ih =>
       rw [toW_eq current (Acc.intro current below)]
-      apply M.eq_of_dest_eq
-      rw [W.dest_toM]
-      apply Sigma.ext
-      · rfl
-      · apply heq_of_eq
-        funext direction
-        exact ih ((M.dest current).2 direction)
-          (child_of_dest current (M.dest current).1 (M.dest current).2 direction rfl)
+      exact M.eq_of_dest_eq (congrArg (Obj.mk (M.dest current).1) (funext fun direction =>
+        ih ((M.dest current).2 direction) (child_of_dest current _ _ direction rfl)))
 
 end M
 

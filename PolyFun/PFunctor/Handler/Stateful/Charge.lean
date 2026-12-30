@@ -156,9 +156,8 @@ variable {S : Type u} {E : PFunctor.{uE, u}} {M : PFunctor.{uM, uMB}} {ω : Type
 /-- A stateless certificate holds from every state of the lifted package. -/
 theorem WithinCharge.lift [AddZeroClass ω] [Preorder ω] {h : Handler (FreeM M) E}
     {d : M.A → ω} {c : E.A → ω} (hh : h.WithinCharge d c) :
-    (Stateful.lift (S := S) h).WithinCharge d c := by
-  intro a s
-  simpa [Stateful.lift] using hh a
+    (Stateful.lift (S := S) h).WithinCharge d c := fun a s => by
+  simpa using hh a
 
 end Handler
 

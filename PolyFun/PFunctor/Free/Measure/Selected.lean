@@ -127,9 +127,7 @@ theorem finder_apply_eq_sum_mul [∀ a, MeasurableSingletonClass (P.B a)] (a : P
         ∑ b ∈ R, {R : Finset (P.B a) | S.ContainsMarked a R}.indicator 1 R * ν a {b} := by
     intro R
     rw [← Finset.mul_sum, sum_measure_singleton]
-    by_cases hR : R ∈ {R : Finset (P.B a) | S.ContainsMarked a R}
-    · rw [Set.indicator_of_mem hR, Set.indicator_of_mem hR, Pi.one_apply, one_mul]
-    · rw [Set.indicator_of_notMem hR, Set.indicator_of_notMem hR, zero_mul]
+    by_cases hR : S.ContainsMarked a R <;> simp [hR]
   have hpoint := Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum k (fun b => 1 - k b)
     Finset.univ fun R b => {R : Finset (P.B a) | S.ContainsMarked a R}.indicator 1 R * ν a {b}
   simp only [Finset.powerset_univ, ← Finset.compl_eq_univ_sdiff] at hpoint
@@ -157,11 +155,9 @@ theorem finder_single [∀ a, MeasurableSingletonClass (P.B a)] (a : P.A) {k : P
         (fun R => ν a R) R = ∑ b ∈ R, ν a {b} := by
     intro R
     rw [sum_measure_singleton]
-    by_cases hR : R ∈ {R : Finset (P.B a) | (Display.single P).ContainsMarked a R}
-    · rw [Set.indicator_of_mem hR]
-    · rw [Set.indicator_of_notMem hR]
-      rw [Set.mem_ofPred_eq, Display.containsMarked_single_iff, Set.not_nonempty_iff_eq_empty] at hR
-      rw [hR, measure_empty]
+    refine Set.indicator_apply_eq_self.2 fun hR => ?_
+    rw [Set.mem_ofPred_eq, Display.containsMarked_single_iff, Set.not_nonempty_iff_eq_empty] at hR
+    rw [hR, measure_empty]
   simp only [finder_apply, hterm]
   rw [ENNReal.sum_prod_mul_prod_compl_one_sub_mul_sum k hk, OpSpec.lintegral_apply,
     lintegral_fintype]
@@ -171,14 +167,9 @@ theorem finder_single [∀ a, MeasurableSingletonClass (P.B a)] (a : P.A) {k : P
 theorem finder_all [∀ a, IsProbabilityMeasure (ν a)] (a : P.A) (k : P.B a → ℝ≥0∞) :
     finder (Display.all P) ν a k = ∏ b, k b := by
   rw [finder_apply, Finset.sum_eq_single Finset.univ]
-  · rw [Set.indicator_of_mem
-      (show Finset.univ ∈ {R : Finset (P.B a) | (Display.all P).ContainsMarked a R} from
-        (Display.containsMarked_all_iff a _).2 Finset.coe_univ),
-      Finset.compl_univ, Finset.prod_empty, mul_one, Finset.coe_univ, measure_univ, mul_one]
+  · simp [Display.containsMarked_all_iff]
   · intro R _ hR
-    rw [Set.indicator_of_notMem, mul_zero]
-    rw [Set.mem_ofPred_eq, Display.containsMarked_all_iff, Finset.coe_eq_univ]
-    exact hR
+    simp [Display.containsMarked_all_iff, hR]
   · exact fun h => absurd (Finset.mem_univ _) h
 
 end OpSpec
@@ -246,11 +237,9 @@ private theorem sum_mul_le_of_forall_le {B : Type*} [Fintype B] (w v s f : B →
     (hv : ∀ b, v b ≤ (1 - s b) + s b * f b) {o F : ℝ≥0∞}
     (hF : ∑ b, w b * f b ≤ o + (1 - o) * F) :
     ∑ b, w b * v b ≤ (1 - (1 - o) * ⨅ b, s b) + (1 - o) * (⨅ b, s b) * F := by
-  have hB : Nonempty B := by
-    by_contra hB
-    rw [not_nonempty_iff] at hB
-    simp at hw
-  set m : ℝ≥0∞ := ⨅ b, s b with hm_def
+  have hB : Nonempty B :=
+    Finset.univ_nonempty_iff.1 (Finset.nonempty_of_sum_ne_zero (hw.trans_ne one_ne_zero))
+  set m : ℝ≥0∞ := ⨅ b, s b
   have hm : ∀ b, m ≤ s b := fun b => iInf_le s b
   have hm1 : m ≤ 1 := (hm (Classical.arbitrary B)).trans (hs _)
   rcases le_total o 1 with ho | ho
@@ -312,12 +301,10 @@ theorem wpFold_finder_eq_zero {f : α → ℝ≥0∞} :
     by_cases hR : R ∈ {R : Finset (P.B a) | S.ContainsMarked a R}
     · obtain ⟨c, hc⟩ := hR
       -- Some marked answer has no selected tree below it.
-      have hex : ∃ b, Nonempty (S.direction a c b) ∧
+      obtain ⟨b, hb, hno⟩ : ∃ b, Nonempty (S.direction a c b) ∧
           ¬ (r b).wpFold S.toOpSpec (fun x => f x ≠ 0) := by
-        by_contra hne
-        push Not at hne
+        by_contra! hne
         exact h ⟨c, hne⟩
-      obtain ⟨b, hb, hno⟩ := hex
       rw [Finset.prod_eq_zero (Finset.mem_coe.1 (hc b hb)) (wpFold_finder_eq_zero (r b) hno),
         zero_mul, zero_mul]
     · rw [Set.indicator_of_notMem hR, mul_zero]
@@ -392,11 +379,8 @@ theorem wpFold_toOpSpec_of_one_sub_slack_lt [∀ a, IsProbabilityMeasure (ν a)]
     (post : α → Prop) [DecidablePred post] (t : FreeM P α)
     (h : 1 - slack obs t < t.wpFold (OpSpec.lintegral ν) fun x => if post x then 1 else 0) :
     t.wpFold S.toOpSpec post := by
-  have hgame := wpFold_toOpSpec_ne_zero_of_one_sub_slack_lt S ν hobs
+  simpa using wpFold_toOpSpec_ne_zero_of_one_sub_slack_lt S ν hobs
     (f := fun x => if post x then 1 else 0) (fun x => by split <;> simp) t h
-  have hpost : (fun x => (if post x then (1 : ℝ≥0∞) else 0) ≠ 0) = post :=
-    funext fun x => by by_cases hx : post x <;> simp [hx]
-  rwa [hpost] at hgame
 
 /-- **The existence threshold.** A program that satisfies a postcondition with probability above
 one minus its slack has a selected tree whose leaves satisfy the postcondition. -/

@@ -174,68 +174,37 @@ def tensorGlue (left : Lens (p ⊗ linear q.A) r) (right : Lens (linear p.A ⊗ 
     (right : Lens (linear p.A ⊗ q) r) (positions : left.toFunA = right.toFunA)
     (pq : p.A × q.A) :
     (tensorGlue left right positions).toFunA pq = left.toFunA pq := by
-  rcases left with ⟨leftA, leftB⟩
-  rcases right with ⟨rightA, rightB⟩
-  dsimp at positions
-  subst rightA
-  rfl
+  cases left; cases right; cases positions; rfl
 
 @[simp] theorem tensorGlue_toFunB_fst (left : Lens (p ⊗ linear q.A) r)
     (right : Lens (linear p.A ⊗ q) r) (positions : left.toFunA = right.toFunA)
     (pq : p.A × q.A) (d : r.B ((tensorGlue left right positions).toFunA pq)) :
     ((tensorGlue left right positions).toFunB pq d).1 =
       (left.toFunB pq (tensorGlue_toFunA left right positions pq ▸ d)).1 := by
-  rcases left with ⟨leftA, leftB⟩
-  rcases right with ⟨rightA, rightB⟩
-  dsimp at positions
-  subst rightA
-  rfl
+  cases left; cases right; cases positions; rfl
 
 @[simp] theorem tensorGlue_toFunB_snd (left : Lens (p ⊗ linear q.A) r)
     (right : Lens (linear p.A ⊗ q) r) (positions : left.toFunA = right.toFunA)
     (pq : p.A × q.A) (d : r.B ((tensorGlue left right positions).toFunA pq)) :
     ((tensorGlue left right positions).toFunB pq d).2 =
       (right.toFunB pq (positions ▸ tensorGlue_toFunA left right positions pq ▸ d)).2 := by
-  rcases left with ⟨leftA, leftB⟩
-  rcases right with ⟨rightA, rightB⟩
-  dsimp at positions
-  subst rightA
-  rfl
+  cases left; cases right; cases positions; rfl
 
 /-- The left view of a glued lens is the supplied left lens. -/
 @[simp] theorem tensorLeftView_tensorGlue (left : Lens (p ⊗ linear q.A) r)
     (right : Lens (linear p.A ⊗ q) r) (positions : left.toFunA = right.toFunA) :
     tensorLeftView (tensorGlue left right positions) = left := by
-  rcases left with ⟨leftA, leftB⟩
-  rcases right with ⟨rightA, rightB⟩
-  dsimp at positions
-  subst rightA
-  refine Lens.ext _ _ (fun _ => rfl) (fun pq => ?_)
-  funext d
-  apply Prod.ext
-  · rfl
-  · exact PUnit.ext _ _
+  cases left; cases right; cases positions; rfl
 
 /-- The right view of a glued lens is the supplied right lens. -/
 @[simp] theorem tensorRightView_tensorGlue (left : Lens (p ⊗ linear q.A) r)
     (right : Lens (linear p.A ⊗ q) r) (positions : left.toFunA = right.toFunA) :
     tensorRightView (tensorGlue left right positions) = right := by
-  rcases left with ⟨leftA, leftB⟩
-  rcases right with ⟨rightA, rightB⟩
-  dsimp at positions
-  subst rightA
-  refine Lens.ext _ _ (fun _ => rfl) (fun pq => ?_)
-  funext d
-  apply Prod.ext
-  · exact PUnit.ext _ _
-  · rfl
+  cases left; cases right; cases positions; rfl
 
 /-- Gluing the two canonical one-sided views of a lens recovers that lens. -/
 @[simp] theorem tensorGlue_tensorLeftView_tensorRightView (l : Lens (p ⊗ q) r) :
-    tensorGlue (tensorLeftView l) (tensorRightView l) rfl = l := by
-  refine Lens.ext _ _ (fun _ => rfl) (fun pq => ?_)
-  funext d
-  exact Prod.eta (l.toFunB pq d)
+    tensorGlue (tensorLeftView l) (tensorRightView l) rfl = l := rfl
 
 /-- The tensor-gluing universal property as an equivalence: lenses out of a
 tensor are exactly pairs of ordinary one-sided lenses whose position maps
@@ -247,11 +216,9 @@ def tensorGlueEquiv : Lens (p ⊗ q) r ≃
   toFun l := ⟨(tensorLeftView l, tensorRightView l), rfl⟩
   invFun views := tensorGlue views.val.1 views.val.2 views.property
   left_inv := tensorGlue_tensorLeftView_tensorRightView
-  right_inv views := by
-    apply Subtype.ext
-    apply Prod.ext
-    · exact tensorLeftView_tensorGlue views.val.1 views.val.2 views.property
-    · exact tensorRightView_tensorGlue views.val.1 views.val.2 views.property
+  right_inv views := Subtype.ext <| Prod.ext
+    (tensorLeftView_tensorGlue views.val.1 views.val.2 views.property)
+    (tensorRightView_tensorGlue views.val.1 views.val.2 views.property)
 
 end Lens
 

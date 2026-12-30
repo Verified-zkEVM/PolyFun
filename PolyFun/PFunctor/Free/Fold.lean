@@ -64,8 +64,8 @@ theorem foldl_eq_map_fin_foldlM (position : P.A)
 @[simp, freeM_unfold]
 theorem foldl_zero (position : P.A) (step : state → Nat → P.B position → state)
     (readout : state → output) (accumulator : state) :
-    foldl position step readout 0 accumulator = pure (readout accumulator) :=
-  by simp only [foldl, Fin.foldlM_zero, FreeM.map_pure]
+    foldl position step readout 0 accumulator = pure (readout accumulator) := by
+  simp [foldl]
 
 @[simp, freeM_unfold]
 theorem foldl_succ (position : P.A) (step : state → Nat → P.B position → state)
@@ -76,13 +76,7 @@ theorem foldl_succ (position : P.A) (step : state → Nat → P.B position → s
           (fun current round nextAnswer => step current (round + 1) nextAnswer)
           readout rounds (step accumulator 0 answer) := by
   rw [foldl, Fin.foldlM_succ]
-  simp only [Fin.val_zero]
-  rw [← FreeM.bind_eq_bind, FreeM.map_bind]
-  simp only [FreeM.liftBind_bind, FreeM.pure_bind]
-  apply congrArg (fun next => (FreeM.lift position).bind next)
-  funext answer
-  rw [foldl]
-  congr 2
+  rfl
 
 /-- Repeatedly ask `position`, folding its answers into an accumulator from
 index `rounds - 1` down to `0`, then apply `readout` to the final accumulator. -/
@@ -109,8 +103,8 @@ theorem foldr_eq_map_fin_foldrM (position : P.A)
 @[simp, freeM_unfold]
 theorem foldr_zero (position : P.A) (step : state → Nat → P.B position → state)
     (readout : state → output) (accumulator : state) :
-    foldr position step readout 0 accumulator = pure (readout accumulator) :=
-  by simp only [foldr, Fin.foldrM_zero, FreeM.map_pure]
+    foldr position step readout 0 accumulator = pure (readout accumulator) := by
+  simp [foldr]
 
 @[simp, freeM_unfold]
 theorem foldr_succ (position : P.A) (step : state → Nat → P.B position → state)
@@ -119,13 +113,7 @@ theorem foldr_succ (position : P.A) (step : state → Nat → P.B position → s
       (FreeM.lift position).bind fun answer =>
         foldr position step readout rounds (step accumulator rounds answer) := by
   rw [foldr, Fin.foldrM_succ_last]
-  simp only [Fin.val_last]
-  rw [← FreeM.bind_eq_bind, FreeM.map_bind]
-  simp only [FreeM.liftBind_bind, FreeM.pure_bind]
-  apply congrArg (fun next => (FreeM.lift position).bind next)
-  funext answer
-  rw [foldr]
-  congr 2
+  rfl
 
 /-- Mapping the result of a left interaction fold is equivalent to composing
 the map into its final readout. -/
@@ -134,13 +122,8 @@ theorem map_foldl (f : output → output₂) (position : P.A)
     (step : state → Nat → P.B position → state) (readout : state → output)
     (rounds : Nat) (accumulator : state) :
     FreeM.map f (foldl position step readout rounds accumulator) =
-      foldl position step (f ∘ readout) rounds accumulator := by
-  induction rounds generalizing accumulator step with
-  | zero => simp only [foldl_zero, FreeM.map_pure, Function.comp_apply]
-  | succ rounds induction =>
-      rw [foldl_succ, foldl_succ, FreeM.map_bind]
-      exact congrArg (fun next => (FreeM.lift position).bind next)
-        (funext fun answer => induction _ _)
+      foldl position step (f ∘ readout) rounds accumulator :=
+  FreeM.map_map f readout _
 
 /-- Mapping the result of a right interaction fold is equivalent to composing
 the map into its final readout. -/
@@ -149,12 +132,7 @@ theorem map_foldr (f : output → output₂) (position : P.A)
     (step : state → Nat → P.B position → state) (readout : state → output)
     (rounds : Nat) (accumulator : state) :
     FreeM.map f (foldr position step readout rounds accumulator) =
-      foldr position step (f ∘ readout) rounds accumulator := by
-  induction rounds generalizing accumulator with
-  | zero => simp only [foldr_zero, FreeM.map_pure, Function.comp_apply]
-  | succ rounds induction =>
-      rw [foldr_succ, foldr_succ, FreeM.map_bind]
-      exact congrArg (fun next => (FreeM.lift position).bind next)
-        (funext fun answer => induction _)
+      foldr position step (f ∘ readout) rounds accumulator :=
+  FreeM.map_map f readout _
 
 end PFunctor.FreeM

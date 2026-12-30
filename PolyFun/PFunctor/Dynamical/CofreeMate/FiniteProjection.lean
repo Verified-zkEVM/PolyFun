@@ -44,9 +44,7 @@ theorem projectionN_comp_cofreeMate {S : Type u} {P : PFunctor.{u, u}}
     (system : DynSystem S P) (n : ℕ) :
     CofreeP.projectionN P n ∘ₗ system.cofreeMate.toLens =
       system.nStep n := by
-  change CofreeP.projectionN P n ∘ₗ
-      (CofreeP.extend (stateComonoid S) system).toLens = system.nStep n
-  rw [CofreeP.projectionN_comp_extend, nStep_eq]
+  rw [cofreeMate, CofreeP.projectionN_comp_extend, nStep_eq]
 
 /-- At depth two, finite projection recovers the two-step system `Lens.speedup`
 after removing the innermost right composition unit. -/

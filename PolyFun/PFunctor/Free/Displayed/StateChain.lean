@@ -118,12 +118,10 @@ theorem stateChainFamily_const {a : α} {Stage : Nat → Type w}
     (path : Path (FreeM.stateChain a Stage s advance n i state)) →
     StateChainFamily (advance := advance) (fun _ _ => β) n i state path = β
   | 0, _, _, _ => rfl
-  | n + 1, i, state, path => by
-      simp only [StateChainFamily]
-      rw [Path.liftAppend_congr (s i state) _ _ _
-        (fun path₁ pathRest =>
-          stateChainFamily_const β n (i + 1) (advance i state path₁) pathRest)]
-      exact Path.liftAppend_const β (s i state) _ path
+  | n + 1, i, state, path =>
+      (Path.liftAppend_congr (s i state) _ _ _ (fun path₁ pathRest =>
+        stateChainFamily_const β n (i + 1) (advance i state path₁) pathRest) path).trans
+        (Path.liftAppend_const β (s i state) _ path)
 
 end Path
 
@@ -236,13 +234,10 @@ theorem map_stateChain {Γ : P.A → Type w₂}
       Decoration.Over.stateChain
         (fun j t => Decoration.Over.map η (s j t) (deco j t) (rDeco j t)) n i state
   | 0, _, _ => rfl
-  | n + 1, i, state => by
-      change Decoration.Over.map η ((s i state).append _) _
-          (Decoration.Over.append (rDeco i state) _) = _
-      rw [Decoration.Over.map_append η (s i state) _
-            (deco i state) _ (rDeco i state) _]
-      congr 1; funext path
-      exact map_stateChain η rDeco n (i + 1) (advance i state path)
+  | n + 1, i, state =>
+      (Decoration.Over.map_append η (s i state) _ (deco i state) _ (rDeco i state) _).trans <|
+        congrArg (Decoration.Over.append _) <| funext fun path =>
+          map_stateChain η rDeco n (i + 1) (advance i state path)
 
 end Over
 
@@ -260,12 +255,10 @@ theorem map_stateChain {Γ : P.A → Type w₂} {Δ : P.A → Type w₃}
       Decoration.stateChain
         (fun j t => Decoration.map f (s j t) (deco j t)) n i state
   | 0, _, _ => rfl
-  | n + 1, i, state => by
-      change Decoration.map f ((s i state).append _)
-          (Decoration.append (deco i state) _) = _
-      rw [Decoration.map_append f (s i state) _ (deco i state) _]
-      congr 1; funext path
-      exact map_stateChain f deco n (i + 1) (advance i state path)
+  | n + 1, i, state =>
+      (Decoration.map_append f (s i state) _ (deco i state) _).trans <|
+        congrArg (Decoration.append _) <| funext fun path =>
+          map_stateChain f deco n (i + 1) (advance i state path)
 
 end Decoration
 end Displayed

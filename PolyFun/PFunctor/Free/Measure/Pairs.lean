@@ -60,9 +60,7 @@ the program started. It is zero at a call outside `second` and at a leaf. -/
 theorem pairCharge_root (r g : ℝ≥0∞) (m₁ m₂ : ℕ) (a : P.A) (next : P.B a → FreeM P α) :
     pairCharge first second r g m₁ m₂ (Cursor.root (FreeM.liftBind a next)) =
       (if second a then 1 else 0) * (r + m₁ + g * m₂) := by
-  unfold pairCharge
-  rw [Cursor.trace_root, TraceList.occurrencesOf_one, TraceList.occurrencesOf_one, Nat.add_zero,
-    Nat.add_zero]
+  simp only [pairCharge, Cursor.trace_root, TraceList.occurrencesOf_one, Nat.add_zero]
   rfl
 
 /-- Below an answer, the charge counts the call just made among the earlier calls. -/
@@ -71,26 +69,13 @@ theorem pairCharge_down (r g : ℝ≥0∞) (m₁ m₂ : ℕ) {a : P.A} {next : P
     pairCharge first second r g m₁ m₂ (Cursor.down b cursor) =
       pairCharge first second r g (m₁ + if first a then 1 else 0)
         (m₂ + if second a then 1 else 0) cursor := by
-  have h₁ : m₁ + TraceList.occurrencesOf first (Cursor.down b cursor).trace =
-      (m₁ + if first a then 1 else 0) + TraceList.occurrencesOf first cursor.trace := by
-    by_cases h : first a
-    · rw [Cursor.occurrencesOf_trace_down_of_pos first h]
-      simp only [h, ↓reduceIte]
-      omega
-    · rw [Cursor.occurrencesOf_trace_down_of_not first h]
-      simp only [h, ↓reduceIte]
-      omega
-  have h₂ : m₂ + TraceList.occurrencesOf second (Cursor.down b cursor).trace =
-      (m₂ + if second a then 1 else 0) + TraceList.occurrencesOf second cursor.trace := by
-    by_cases h : second a
-    · rw [Cursor.occurrencesOf_trace_down_of_pos second h]
-      simp only [h, ↓reduceIte]
-      omega
-    · rw [Cursor.occurrencesOf_trace_down_of_not second h]
-      simp only [h, ↓reduceIte]
-      omega
-  unfold pairCharge
-  rw [h₁, h₂]
+  have hcount (charged : P.A → Prop) [DecidablePred charged] (m : ℕ) :
+      m + TraceList.occurrencesOf charged (Cursor.down b cursor).trace =
+        (m + if charged a then 1 else 0) + TraceList.occurrencesOf charged cursor.trace := by
+    split_ifs with h
+    · rw [Cursor.occurrencesOf_trace_down_of_pos charged h, Nat.add_right_comm, Nat.add_assoc]
+    · rw [Cursor.occurrencesOf_trace_down_of_not charged h, Nat.add_zero]
+  rw [pairCharge, hcount, hcount]
   rfl
 
 /-- The arithmetic of one step of `cursorSum_pairCharge_le`. -/
@@ -104,23 +89,20 @@ private theorem pairs_step (r g : ℝ≥0∞) (m₁ m₂ q₁ q₂ : ℕ) (f s :
           g * (((if s then q₂ - 1 else q₂ : ℕ).choose 2 : ℕ) : ℝ≥0∞)) ≤
       q₂ * (r + m₁ + g * m₂) + q₂ * q₁ + g * ((q₂.choose 2 : ℕ) : ℝ≥0∞) := by
   by_cases hsa : s <;> by_cases hfa : f <;> simp only [hsa, hfa, ↓reduceIte]
-  all_goals
-    have hq₂ : s → 0 < q₂ := fun h => hs.resolve_left (not_not.2 h)
-    have hq₁ : f → 0 < q₁ := fun h => hf.resolve_left (not_not.2 h)
-  · obtain ⟨n, rfl⟩ : ∃ n, q₂ = n + 1 := ⟨q₂ - 1, by have := hq₂ hsa; omega⟩
-    obtain ⟨k, rfl⟩ : ∃ k, q₁ = k + 1 := ⟨q₁ - 1, by have := hq₁ hfa; omega⟩
+  · obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one.2 (hs.resolve_left (not_not.2 hsa))
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_one.2 (hf.resolve_left (not_not.2 hfa))
     rw [Nat.choose_succ_succ', Nat.choose_one_right]
     simp only [Nat.add_sub_cancel]
     push_cast
     calc _ ≤ _ + ((k : ℝ≥0∞) + 1) := le_self_add
       _ = _ := by ring
-  · obtain ⟨n, rfl⟩ : ∃ n, q₂ = n + 1 := ⟨q₂ - 1, by have := hq₂ hsa; omega⟩
+  · obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one.2 (hs.resolve_left (not_not.2 hsa))
     rw [Nat.choose_succ_succ', Nat.choose_one_right]
     simp only [Nat.add_sub_cancel, Nat.add_zero]
     push_cast
     calc _ ≤ _ + (q₁ : ℝ≥0∞) := le_self_add
       _ = _ := by ring
-  · obtain ⟨k, rfl⟩ : ∃ k, q₁ = k + 1 := ⟨q₁ - 1, by have := hq₁ hfa; omega⟩
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_one.2 (hf.resolve_left (not_not.2 hfa))
     simp only [Nat.add_sub_cancel, Nat.add_zero]
     push_cast
     exact le_of_eq (by ring)
@@ -179,7 +161,7 @@ theorem wpFold_lintegral_takeUntil_le_pairs [∀ a, DiscreteMeasurableSpace (P.B
   rw [hroot]
   simp only [Bool.false_eq_true, ↓reduceIte, zero_add]
   refine (cursorSum_mono (OpSpec.lintegral_mono ν) x fun cursor => ?_).trans
-    ((cursorSum_pairCharge_le first second ν β r g x 0 0 q₁ q₂ h₁ h₂).trans (le_of_eq ?_))
+    ((cursorSum_pairCharge_le first second ν β r g x 0 0 q₁ q₂ h₁ h₂).trans_eq ?_)
   · cases hb : bad cursor
     · exact hstep cursor hb
     · exact zero_le

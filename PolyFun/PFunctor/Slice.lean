@@ -184,9 +184,7 @@ def sigmaFstEquiv (Y : A → Type u) (Z : (Σ a, Y a) → Type u) (a : A) :
     exact ⟨y, z⟩
   invFun x := ⟨⟨⟨a, x.1⟩, rfl⟩, x.2⟩
   left_inv x := by
-    obtain ⟨⟨⟨a', y⟩, h⟩, z⟩ := x
-    dsimp only at h
-    subst h
+    obtain ⟨⟨⟨a', y⟩, rfl⟩, z⟩ := x
     rfl
   right_inv x := rfl
 
@@ -201,9 +199,7 @@ def piFstEquiv (Y : A → Type u) (Z : (Σ a, Y a) → Type u) (a : A) :
     exact ψ y
   left_inv φ := by
     funext p
-    obtain ⟨⟨a', y⟩, h⟩ := p
-    dsimp only at h
-    subst h
+    obtain ⟨⟨a', y⟩, rfl⟩ := p
     rfl
   right_inv ψ := rfl
 
@@ -212,9 +208,7 @@ theorem sigmaFstEquiv_sigmaMap (Y : A → Type u) {Z Z' : (Σ a, Y a) → Type u
     (a : A) (x : sigmaAlong (Sigma.fst : (Σ a, Y a) → A) Z a) :
     sigmaFstEquiv Y Z' a (sigmaMap Sigma.fst k a x) =
       ⟨(sigmaFstEquiv Y Z a x).1, k _ (sigmaFstEquiv Y Z a x).2⟩ := by
-  obtain ⟨⟨⟨a', y⟩, h⟩, z⟩ := x
-  dsimp only at h
-  subst h
+  obtain ⟨⟨⟨a', y⟩, rfl⟩, z⟩ := x
   rfl
 
 /-- The inverse of `sigmaFstEquiv` commutes with the action on maps of families. -/
@@ -228,10 +222,8 @@ theorem sigmaFstEquiv_symm_sigmaMap (Y : A → Type u) {Z Z' : (Σ a, Y a) → T
 theorem piFstEquiv_symm_piMap (Y : A → Type u) {Z Z' : (Σ a, Y a) → Type u} (k : Hom Z Z')
     (a : A) (ψ : ∀ y : Y a, Z ⟨a, y⟩) :
     piMap Sigma.fst k a ((piFstEquiv Y Z a).symm ψ) =
-      (piFstEquiv Y Z' a).symm (fun y => k _ (ψ y)) := by
-  rw [_root_.Equiv.eq_symm_apply]
-  funext y
-  exact congrArg (k _) (congrFun ((piFstEquiv Y Z a).apply_symm_apply ψ) y)
+      (piFstEquiv Y Z' a).symm (fun y => k _ (ψ y)) :=
+  (_root_.Equiv.eq_symm_apply _).2 rfl
 
 /-! ## The distributive law -/
 

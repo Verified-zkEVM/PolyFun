@@ -107,10 +107,8 @@ def prependSame {target : P.A}
     Located target (FreeM.liftBind target next) ⟨answer, suffix⟩ (n + 1) where
   occurrence := .stepSame answer located.occurrence
   completion := ⟨located.completion.answer, located.completion.suffix⟩
-  path_eq := by
-    change (⟨answer, located.completion.path⟩ :
-      Path (FreeM.liftBind target next)) = ⟨answer, suffix⟩
-    rw [located.path_eq]
+  path_eq := congrArg (fun path => (⟨answer, path⟩ : Path (FreeM.liftBind target next)))
+    located.path_eq
 
 /-- Extend a located path by one earlier non-target event. -/
 def prependOther {target a : P.A}
@@ -120,10 +118,8 @@ def prependOther {target a : P.A}
     Located target (FreeM.liftBind a next) ⟨answer, suffix⟩ n where
   occurrence := .stepOther hne answer located.occurrence
   completion := ⟨located.completion.answer, located.completion.suffix⟩
-  path_eq := by
-    change (⟨answer, located.completion.path⟩ :
-      Path (FreeM.liftBind a next)) = ⟨answer, suffix⟩
-    rw [located.path_eq]
+  path_eq := congrArg (fun path => (⟨answer, path⟩ : Path (FreeM.liftBind a next)))
+    located.path_eq
 
 end Located
 
@@ -184,31 +180,13 @@ theorem locateAt?_completion_path [DecidableEq P.A]
     locateAt? target program completion.path n =
       some (Located.ofCompletion completion) := by
   induction occ with
-  | here next =>
-      rcases completion with ⟨answer, suffix⟩
-      change Path (next answer) at suffix
-      change locateAt? target (FreeM.liftBind target next)
-          ⟨answer, suffix⟩ 0 = _
-      rw [locateAt?_liftBind_same_zero]
-      rfl
+  | here next => exact locateAt?_liftBind_same_zero target next completion.answer completion.suffix
   | stepSame prefixAnswer tail ih =>
-      rcases completion with ⟨answer, suffix⟩
-      change Path (tail.resume answer) at suffix
-      simp only [Occurrence.Completion.path, Occurrence.plug_stepSame]
-      rw [locateAt?_liftBind_same_succ]
-      have htail := ih (⟨answer, suffix⟩ : tail.Completion)
-      simp only [Occurrence.Completion.path] at htail
-      rw [htail]
-      rfl
+      obtain ⟨answer, suffix⟩ := completion
+      exact (locateAt?_liftBind_same_succ ..).trans (congrArg (Option.map _) (ih ⟨answer, suffix⟩))
   | stepOther hne prefixAnswer tail ih =>
-      rcases completion with ⟨answer, suffix⟩
-      change Path (tail.resume answer) at suffix
-      simp only [Occurrence.Completion.path, Occurrence.plug_stepOther]
-      rw [locateAt?_liftBind_other hne]
-      have htail := ih (⟨answer, suffix⟩ : tail.Completion)
-      simp only [Occurrence.Completion.path] at htail
-      rw [htail]
-      rfl
+      obtain ⟨answer, suffix⟩ := completion
+      exact (locateAt?_liftBind_other hne ..).trans (congrArg (Option.map _) (ih ⟨answer, suffix⟩))
 
 /-- A context can be located exactly when the path contains the requested
 target occurrence. -/
@@ -229,8 +207,7 @@ theorem locateAt?_isSome_iff_lt_occurrences [DecidableEq P.A] (target : P.A)
         cases n with
         | zero =>
             rw [locateAt?_liftBind_same_zero]
-            change (true = true) ↔ _
-            simp
+            exact iff_of_true rfl (Nat.succ_pos _)
         | succ n =>
             rw [locateAt?_liftBind_same_succ, Option.isSome_map]
             simpa using ih answer suffix n
@@ -261,11 +238,8 @@ theorem fork_eq_map_complete {target : P.A}
         first := located.completion
         second := second } : ForkView target program n))
         located.occurrence.complete := by
-  unfold fork Occurrence.complete
-  simp only [FreeM.map]
-  apply congrArg (FreeM.bind (FreeM.lift target))
-  funext secondAnswer
-  rw [← FreeM.comp_map]
+  refine congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_)
+  rw [FreeM.map_map]
   rfl
 
 /-- Forking commutes with an earlier target occurrence. -/
@@ -275,14 +249,8 @@ theorem fork_prependSame {target : P.A}
     (located : Located target (next answer) suffix n) :
     (prependSame answer located).fork =
       FreeM.map (ForkView.prependSame answer) located.fork := by
-  unfold fork prependSame ForkView.prependSame
-  simp only [Occurrence.resume, FreeM.map]
-  apply congrArg (FreeM.liftBind target)
-  funext secondAnswer
-  rw [← FreeM.comp_map]
-  apply congrArg (fun f => FreeM.map f
-    (withPath (located.occurrence.resume secondAnswer)))
-  funext secondSuffix
+  refine congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_)
+  rw [FreeM.map_map]
   rfl
 
 /-- Forking commutes with an earlier non-target event. -/
@@ -292,14 +260,8 @@ theorem fork_prependOther {target a : P.A}
     (located : Located target (next answer) suffix n) :
     (prependOther hne answer located).fork =
       FreeM.map (ForkView.prependOther hne answer) located.fork := by
-  unfold fork prependOther ForkView.prependOther
-  simp only [Occurrence.resume, FreeM.map]
-  apply congrArg (FreeM.liftBind target)
-  funext secondAnswer
-  rw [← FreeM.comp_map]
-  apply congrArg (fun f => FreeM.map f
-    (withPath (located.occurrence.resume secondAnswer)))
-  funext secondSuffix
+  refine congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_)
+  rw [FreeM.map_map]
   rfl
 
 end Located
@@ -443,16 +405,14 @@ theorem map_locateAndForkBy [DecidableEq P.A] {κ β γ : Type*}
             | none => pure (f none)
             | some located =>
                 FreeM.map (f ∘ some ∘ observe k) located.fork := by
-  unfold locateAndForkBy
-  rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-  apply congrArg (FreeM.bind (withPath program))
-  funext path
-  rcases hselect : select (output program path) with _ | k
+  rw [locateAndForkBy, map_bind]
+  refine congrArg (FreeM.bind _) (funext fun path => ?_)
+  rcases select (output program path) with _ | k
   · rfl
-  · rcases hlocate : locateAt? target program path (index k) with _ | located
-    · simp_all
-    · simp only [hlocate]
-      rw [FreeM.bind_pure_comp, ← FreeM.comp_map]
+  · dsimp only
+    rcases locateAt? target program path (index k) with _ | located
+    · rfl
+    · exact FreeM.map_map _ _ _
 
 /-- The selected-filter presentation is the dynamic observer presentation
 with the selector label and typed view packaged before classification. -/
@@ -464,20 +424,9 @@ theorem filterMapLocateAndForkSelected_eq_filterMapLocateAndForkBy
     filterMapLocateAndForkSelected target program select index observe =
       filterMapLocateAndForkBy target program select index
         (fun label view => observe ⟨label, view⟩) := by
-  unfold filterMapLocateAndForkSelected locateAndForkSelected
-  rw [map_locateAndForkBy]
-  unfold filterMapLocateAndForkBy
-  rw [map_locateAndForkBy]
-  apply congrArg (FreeM.bind (withPath program))
-  funext path
-  rcases select (output program path) with _ | label
-  · simp
-  · rcases hlocate : locateAt? target program path (index label) with _ | located
-    · simp_all
-    · simp only [hlocate]
-      apply congrArg (fun f => FreeM.map f located.fork)
-      funext view
-      rfl
+  rw [filterMapLocateAndForkSelected, locateAndForkSelected, filterMapLocateAndForkBy,
+    map_locateAndForkBy, map_locateAndForkBy]
+  rfl
 
 /-- Unfold a dynamically selected fork into the first run and a second run of the completion
 of the located occurrence. -/
@@ -497,17 +446,9 @@ theorem filterMapLocateAndForkBy_eq_bind_complete [DecidableEq P.A]
                   occurrence := located.occurrence
                   first := located.completion
                   second := second }) located.occurrence.complete := by
-  unfold filterMapLocateAndForkBy
-  rw [map_locateAndForkBy]
-  apply congrArg (FreeM.bind (withPath program))
-  funext path
-  rcases hselect : select (output program path) with _ | k
-  · rfl
-  · rcases hlocate : locateAt? target program path (index k) with _ | located
-    · simp [hlocate]
-    · simp only [hlocate]
-      rw [Located.fork_eq_map_complete, ← FreeM.comp_map]
-      rfl
+  rw [filterMapLocateAndForkBy, map_locateAndForkBy]
+  simp only [Located.fork_eq_map_complete, FreeM.map_map]
+  rfl
 
 /-- Mapping an observation over a path-first fork can be pushed into each
 located continuation. A proof uses it to reason about an observation of a `ForkView` without
@@ -520,13 +461,11 @@ theorem map_locateAndForkAt [DecidableEq P.A] {β : Type*} (target : P.A)
         match locateAt? target program path n with
         | none => pure (observe none)
         | some located => FreeM.map (observe ∘ some) located.fork := by
-  unfold locateAndForkAt
-  rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-  apply congrArg (FreeM.bind (withPath program))
-  funext path
+  rw [locateAndForkAt, map_bind]
+  refine congrArg (FreeM.bind _) (funext fun path => ?_)
   rcases locateAt? target program path n with _ | located
   · rfl
-  · rw [FreeM.bind_pure_comp, ← FreeM.comp_map]
+  · exact FreeM.map_map _ _ _
 
 /-- Unfold a fork at a fixed occurrence into the first run and a second run of the completion of
 the located occurrence. -/
@@ -542,14 +481,9 @@ theorem filterMapLocateAndForkAt_eq_bind_complete [DecidableEq P.A]
               occurrence := located.occurrence
               first := located.completion
               second := second }) located.occurrence.complete := by
-  unfold filterMapLocateAndForkAt locateAndForkAt
-  rw [map_bind]
-  apply congrArg (FreeM.bind (withPath program))
-  funext path
-  rcases hlocate : locateAt? target program path n with _ | located
-  · rfl
-  · rw [← FreeM.comp_map, Located.fork_eq_map_complete, ← FreeM.comp_map]
-    rfl
+  rw [filterMapLocateAndForkAt, map_locateAndForkAt]
+  simp only [Located.fork_eq_map_complete, FreeM.map_map]
+  rfl
 
 @[simp] theorem locateAndForkAt_pure [DecidableEq P.A] (target : P.A)
     (value : α) (n : Nat) :
@@ -559,18 +493,11 @@ theorem locateAndForkAt_liftBind_same_zero [DecidableEq P.A] (target : P.A)
     (next : P.B target → FreeM P α) :
     locateAndForkAt target (FreeM.liftBind target next) 0 =
       Split.completeFork (.found (.here next)) := by
-  unfold locateAndForkAt
-  rw [withPath_liftBind_bind]
-  apply congrArg (FreeM.liftBind target)
-  funext firstAnswer
-  apply congrArg (FreeM.bind (withPath (next firstAnswer)))
-  funext firstSuffix
+  rw [locateAndForkAt, withPath_liftBind_bind]
+  refine congrArg (FreeM.liftBind target) (funext fun firstAnswer =>
+    congrArg (FreeM.bind _) (funext fun firstSuffix => ?_))
   rw [locateAt?_liftBind_same_zero]
-  simp only [Located.fork, Occurrence.resume, FreeM.map]
-  apply congrArg (FreeM.liftBind target)
-  funext secondAnswer
-  rw [← FreeM.comp_map]
-  rfl
+  exact congrArg (FreeM.liftBind target) (funext fun secondAnswer => FreeM.map_map _ _ _)
 
 theorem locateAndForkAt_liftBind_same_succ [DecidableEq P.A] (target : P.A)
     (next : P.B target → FreeM P α) (n : Nat) :
@@ -578,18 +505,14 @@ theorem locateAndForkAt_liftBind_same_succ [DecidableEq P.A] (target : P.A)
       FreeM.liftBind target fun answer =>
         FreeM.map (Option.map (ForkView.prependSame answer))
           (locateAndForkAt target (next answer) n) := by
-  unfold locateAndForkAt
-  rw [withPath_liftBind_bind]
-  apply congrArg (FreeM.liftBind target)
-  funext answer
-  rw [map_bind]
-  apply congrArg (FreeM.bind (withPath (next answer)))
-  funext suffix
+  rw [locateAndForkAt, withPath_liftBind_bind]
+  refine congrArg (FreeM.liftBind target) (funext fun answer => ?_)
+  rw [locateAndForkAt, map_bind]
+  refine congrArg (FreeM.bind _) (funext fun suffix => ?_)
   rw [locateAt?_liftBind_same_succ]
-  rcases hlocated : locateAt? target (next answer) suffix n with _ | located
+  rcases locateAt? target (next answer) suffix n with _ | located
   · rfl
-  · simp only [Option.map_some]
-    rw [Located.fork_prependSame, ← FreeM.comp_map, ← FreeM.comp_map]
+  · simp only [Option.map_some, Located.fork_prependSame, FreeM.map_map]
     rfl
 
 theorem locateAndForkAt_liftBind_other [DecidableEq P.A] {target a : P.A}
@@ -598,18 +521,14 @@ theorem locateAndForkAt_liftBind_other [DecidableEq P.A] {target a : P.A}
       FreeM.liftBind a fun answer =>
         FreeM.map (Option.map (ForkView.prependOther hne answer))
           (locateAndForkAt target (next answer) n) := by
-  unfold locateAndForkAt
-  rw [withPath_liftBind_bind]
-  apply congrArg (FreeM.liftBind a)
-  funext answer
-  rw [map_bind]
-  apply congrArg (FreeM.bind (withPath (next answer)))
-  funext suffix
+  rw [locateAndForkAt, withPath_liftBind_bind]
+  refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
+  rw [locateAndForkAt, map_bind]
+  refine congrArg (FreeM.bind _) (funext fun suffix => ?_)
   rw [locateAt?_liftBind_other hne]
-  rcases hlocated : locateAt? target (next answer) suffix n with _ | located
+  rcases locateAt? target (next answer) suffix n with _ | located
   · rfl
-  · simp only [Option.map_some]
-    rw [Located.fork_prependOther, ← FreeM.comp_map, ← FreeM.comp_map]
+  · simp only [Option.map_some, Located.fork_prependOther, FreeM.map_map]
     rfl
 
 /-- Splitting before execution and locating the same occurrence after one
@@ -617,21 +536,16 @@ execution define the same resampling program. -/
 theorem forkAt_eq_locateAndForkAt [DecidableEq P.A] (target : P.A) :
     (program : FreeM P α) → (n : Nat) →
       forkAt target program n = locateAndForkAt target program n := by
-  intro program
-  induction program using FreeM.rec with
-  | pure value => simp_all
+  intro program n
+  induction program using FreeM.rec generalizing n with
+  | pure value => rfl
   | liftBind a next ih =>
-      intro n
       by_cases h : a = target
       · subst a
         cases n with
-        | zero =>
-            rw [forkAt_liftBind_same_zero, locateAndForkAt_liftBind_same_zero]
+        | zero => rw [forkAt_liftBind_same_zero, locateAndForkAt_liftBind_same_zero]
         | succ n =>
-            rw [forkAt_liftBind_same_succ,
-              locateAndForkAt_liftBind_same_succ]
-            grind
-      · rw [forkAt_liftBind_other h, locateAndForkAt_liftBind_other h]
-        grind
+            simp only [forkAt_liftBind_same_succ, locateAndForkAt_liftBind_same_succ, ih]
+      · simp only [forkAt_liftBind_other h, locateAndForkAt_liftBind_other h, ih]
 
 end PFunctor.FreeM.Cursor

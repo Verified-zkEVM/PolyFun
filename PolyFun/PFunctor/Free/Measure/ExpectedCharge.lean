@@ -152,15 +152,14 @@ theorem wpFold_lintegral_withPathCharge [∀ a, IsProbabilityMeasure (ν a)] {ω
     [AddZeroClass ω] (φ : ω →+ ℝ≥0∞) (c : P.A → ω) (x : FreeM P α) :
     wpFold (OpSpec.lintegral ν) (withPathCharge c x) φ =
       wpFold (OpSpec.expectedCharge ν (φ ∘ c)) x fun _ => 0 := by
-  induction x with
+  induction x using FreeM.rec with
   | pure _ => exact map_zero φ
-  | lift_bind a cont ih =>
-      change wpFold (OpSpec.lintegral ν) (withPathCharge c (FreeM.liftBind a cont)) φ =
-        φ (c a) + ∫⁻ b, wpFold (OpSpec.expectedCharge ν (φ ∘ c)) (cont b) (fun _ => 0) ∂ν a
-      rw [withPathCharge_liftBind]
-      change ∫⁻ b, wpFold (OpSpec.lintegral ν) ((c a + ·) <$> withPathCharge c (cont b)) φ ∂ν a = _
-      simp only [wpFold_map, map_add, wpFold_lintegral_const_add, ih]
-      rw [lintegral_add_left measurable_const, lintegral_const, measure_univ, mul_one]
+  | liftBind a cont ih =>
+      simp only [withPathCharge_liftBind, wpFold_liftBind, wpFold_map', map_add,
+        wpFold_lintegral_const_add, ih]
+      rw [OpSpec.lintegral_apply, lintegral_add_left measurable_const, lintegral_const,
+        measure_univ, mul_one]
+      rfl
 
 /-- **Expected charge.** Under probability answers over discrete answer types, the expected charge
 of a program is the integral of the charge of its completed path under the measure fold of
@@ -188,13 +187,10 @@ theorem expectedQueryCount_eq_wpFold [P.AnswerMeasure] [∀ a, DiscreteMeasurabl
     (x : FreeM P α) :
     expectedQueryCount x =
       wpFold (OpSpec.expectedCharge AnswerMeasure.toMeasure fun _ => 1) x fun _ => 0 := by
-  have h := wpFold_lintegral_withPathCharge AnswerMeasure.toMeasure (Nat.castAddMonoidHom ℝ≥0∞)
-    (fun _ => 1) x
-  rw [show ((Nat.castAddMonoidHom ℝ≥0∞) ∘ fun _ : P.A => (1 : ℕ)) = fun _ => 1 from
-    funext fun _ => Nat.cast_one] at h
   rw [expectedQueryCount, queryCountMeasure, denote, withPathLength_eq_withPathCharge,
     lintegral_measureFold_eq_wpFold _ _ Measurable.of_discrete]
-  exact h
+  simpa [Function.comp_def] using wpFold_lintegral_withPathCharge AnswerMeasure.toMeasure
+    (Nat.castAddMonoidHom ℝ≥0∞) (fun _ => 1) x
 
 end PathCharge
 

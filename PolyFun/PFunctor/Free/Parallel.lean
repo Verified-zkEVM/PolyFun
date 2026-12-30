@@ -253,122 +253,80 @@ theorem parallelSumComm_natural
   ext operation answer <;> cases operation <;> rfl
 
 /-- Naturality of the right unitor. -/
-theorem parallelSumZero_natural
-    {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}}
-    (map : Lens P R) :
-    (parallelSumZero R :
-        Lens (R ∥ (0 : PFunctor.{uA₄, uB})) R) ∘ₗ
+theorem parallelSumZero_natural {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}} (map : Lens P R) :
+    (parallelSumZero R : Lens (R ∥ (0 : PFunctor.{uA₄, uB})) R) ∘ₗ
         parallelSumMap map (Lens.id (0 : PFunctor.{uA₄, uB})) =
-      map ∘ₗ
-        (parallelSumZero P :
-          Lens (P ∥ (0 : PFunctor.{uA₄, uB})) P) := by
+      map ∘ₗ (parallelSumZero P : Lens (P ∥ (0 : PFunctor.{uA₄, uB})) P) := by
   ext operation answer
   all_goals
     cases operation with
-    | left operation => rfl
-    | right operation => exact PEmpty.elim operation
-    | both leftOperation rightOperation => exact PEmpty.elim rightOperation
+    | left _ => rfl
+    | right zero | both _ zero => exact PEmpty.elim zero
 
 /-- Naturality of the left unitor. -/
-theorem zeroParallelSum_natural
-    {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}}
-    (map : Lens P R) :
-    (zeroParallelSum R :
-        Lens ((0 : PFunctor.{uA₄, uB}) ∥ R) R) ∘ₗ
+theorem zeroParallelSum_natural {P : PFunctor.{uA₁, uB}} {R : PFunctor.{uA₂, uB}} (map : Lens P R) :
+    (zeroParallelSum R : Lens ((0 : PFunctor.{uA₄, uB}) ∥ R) R) ∘ₗ
         parallelSumMap (Lens.id (0 : PFunctor.{uA₄, uB})) map =
-      map ∘ₗ
-        (zeroParallelSum P :
-          Lens ((0 : PFunctor.{uA₄, uB}) ∥ P) P) := by
+      map ∘ₗ (zeroParallelSum P : Lens ((0 : PFunctor.{uA₄, uB}) ∥ P) P) := by
   ext operation answer
   all_goals
     cases operation with
-    | left operation => exact PEmpty.elim operation
-    | right operation => rfl
-    | both leftOperation rightOperation => exact PEmpty.elim leftOperation
+    | right _ => rfl
+    | left zero | both zero _ => exact PEmpty.elim zero
 
 theorem parallelSumAssoc_natural
-    {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
-    {R : PFunctor.{uA₃, uB}}
-    {P' : PFunctor.{uA₄, uB}} {Q' : PFunctor.{uA₅, uB}}
-    {R' : PFunctor.{uA₆, uB}}
+    {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} {R : PFunctor.{uA₃, uB}}
+    {P' : PFunctor.{uA₄, uB}} {Q' : PFunctor.{uA₅, uB}} {R' : PFunctor.{uA₆, uB}}
     (left : Lens P P') (middle : Lens Q Q') (right : Lens R R') :
-    parallelSumAssoc P' Q' R' ∘ₗ
-        parallelSumMap (parallelSumMap left middle) right =
-      parallelSumMap left (parallelSumMap middle right) ∘ₗ
-        parallelSumAssoc P Q R := by
+    parallelSumAssoc P' Q' R' ∘ₗ parallelSumMap (parallelSumMap left middle) right =
+      parallelSumMap left (parallelSumMap middle right) ∘ₗ parallelSumAssoc P Q R := by
   ext operation answer
   all_goals
     cases operation with
-    | left operation => cases operation <;> rfl
-    | right operation => rfl
-    | both operation rightOperation => cases operation <;> rfl
+    | right _ => rfl
+    | left pq | both pq _ => cases pq <;> rfl
 
 /-- Mac Lane's pentagon for the explicit parallel-sum associator. -/
-theorem parallelSumAssoc_pentagon
-    (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB})
+theorem parallelSumAssoc_pentagon (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB})
     (R : PFunctor.{uA₃, uB}) (V : PFunctor.{uA₄, uB}) :
     parallelSumMap (Lens.id P) (parallelSumAssoc Q R V) ∘ₗ
-        (parallelSumAssoc P (Q ∥ R) V ∘ₗ
-          parallelSumMap (parallelSumAssoc P Q R) (Lens.id V)) =
-      parallelSumAssoc P Q (R ∥ V) ∘ₗ
-        parallelSumAssoc (P ∥ Q) R V := by
+        (parallelSumAssoc P (Q ∥ R) V ∘ₗ parallelSumMap (parallelSumAssoc P Q R) (Lens.id V)) =
+      parallelSumAssoc P Q (R ∥ V) ∘ₗ parallelSumAssoc (P ∥ Q) R V := by
   ext operation answer
   all_goals
     cases operation with
-    | left pqr =>
-        cases pqr with
-        | left pq => cases pq <;> rfl
-        | right r => rfl
-        | both pq r => cases pq <;> rfl
-    | right v => rfl
-    | both pqr v =>
-        cases pqr with
-        | left pq => cases pq <;> rfl
-        | right r => rfl
-        | both pq r => cases pq <;> rfl
+    | right _ => rfl
+    | left pqr | both pqr _ =>
+      cases pqr with
+      | right _ => rfl
+      | left pq | both pq _ => cases pq <;> rfl
 
 /-- The braiding and associator satisfy the symmetric-monoidal hexagon.  The
 opposite hexagon follows from this equation and braiding involutivity. -/
-theorem parallelSumComm_hexagon_forward
-    (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB})
+theorem parallelSumComm_hexagon_forward (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB})
     (R : PFunctor.{uA₃, uB}) :
-    parallelSumAssoc Q R P ∘ₗ
-        (parallelSumComm P (Q ∥ R) ∘ₗ parallelSumAssoc P Q R) =
+    parallelSumAssoc Q R P ∘ₗ (parallelSumComm P (Q ∥ R) ∘ₗ parallelSumAssoc P Q R) =
       parallelSumMap (Lens.id Q) (parallelSumComm P R) ∘ₗ
-        (parallelSumAssoc Q P R ∘ₗ
-          parallelSumMap (parallelSumComm P Q) (Lens.id R)) := by
+        (parallelSumAssoc Q P R ∘ₗ parallelSumMap (parallelSumComm P Q) (Lens.id R)) := by
   ext operation answer
   all_goals
     cases operation with
-    | left operation => cases operation <;> rfl
-    | right operation => rfl
-    | both operation rightOperation => cases operation <;> rfl
+    | right _ => rfl
+    | left pq | both pq _ => cases pq <;> rfl
 
 /-- Triangle coherence for the explicit unitors and associator. -/
-theorem parallelSum_triangle
-    (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
-    parallelSumMap
-        (parallelSumZero P :
-          Lens (P ∥ (0 : PFunctor.{uA₄, uB})) P)
-        (Lens.id Q) =
-      parallelSumMap (Lens.id P)
-          (zeroParallelSum Q :
-            Lens ((0 : PFunctor.{uA₄, uB}) ∥ Q) Q) ∘ₗ
+theorem parallelSum_triangle (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
+    parallelSumMap (parallelSumZero P : Lens (P ∥ (0 : PFunctor.{uA₄, uB})) P) (Lens.id Q) =
+      parallelSumMap (Lens.id P) (zeroParallelSum Q : Lens ((0 : PFunctor.{uA₄, uB}) ∥ Q) Q) ∘ₗ
         parallelSumAssoc P (0 : PFunctor.{uA₄, uB}) Q := by
   ext operation answer
   all_goals
     cases operation with
-    | left pz =>
-        cases pz with
-        | left p => rfl
-        | right z => exact PEmpty.elim z
-        | both p z => exact PEmpty.elim z
-    | right q => rfl
-    | both pz q =>
-        cases pz with
-        | left p => rfl
-        | right z => exact PEmpty.elim z
-        | both p z => exact PEmpty.elim z
+    | right _ => rfl
+    | left pz | both pz _ =>
+      cases pz with
+      | left _ => rfl
+      | right zero | both _ zero => exact PEmpty.elim zero
 
 end Lens
 
@@ -457,31 +415,17 @@ theorem parallel_liftBind_liftBind
 
 /-- Swapping the interface and result components commutes with lockstep
 parallel execution. -/
-theorem parallel_comm
-    (leftProgram : FreeM P E) (rightProgram : FreeM Q F) :
+theorem parallel_comm (leftProgram : FreeM P E) (rightProgram : FreeM Q F) :
     FreeM.map (fun result => (result.2, result.1))
-        ((FreeM.parallel leftProgram rightProgram).mapLens
-          (Lens.parallelSumComm P Q)) =
+        ((FreeM.parallel leftProgram rightProgram).mapLens (Lens.parallelSumComm P Q)) =
       FreeM.parallel rightProgram leftProgram := by
   induction leftProgram generalizing rightProgram with
-  | pure leftValue =>
-      induction rightProgram with
-      | pure rightValue => rfl
-      | lift_bind operation next ih =>
-          exact congrArg
-            (@FreeM.liftBind (Q ∥ P) (F × E) (.left operation)) (funext ih)
-  | lift_bind operation next ih =>
-      cases rightProgram with
-      | pure rightValue =>
-          exact congrArg
-            (@FreeM.liftBind (Q ∥ P) (F × E) (.right operation))
-            (funext fun answer => ih answer (.pure rightValue))
-      | liftBind rightOperation rightNext =>
-          exact congrArg
-            (@FreeM.liftBind (Q ∥ P) (F × E)
-              (.both rightOperation operation))
-            (funext fun answer =>
-              ih answer.2 (rightNext answer.1))
+  | pure _ =>
+    induction rightProgram with
+    | pure _ => rfl
+    | lift_bind _ _ ih => exact congrArg (FreeM.liftBind _) (funext ih)
+  | lift_bind _ _ ih =>
+    cases rightProgram <;> exact congrArg (FreeM.liftBind _) (funext fun _ => ih _ _)
 
 /-- The zero interface with its unique pure program is the right unit for
 parallel execution. -/
@@ -511,69 +455,24 @@ theorem parallel_pureUnit_left (program : FreeM P E) :
 
 /-- Reassociating the interface and result products commutes with lockstep
 parallel execution. -/
-theorem parallel_assoc
-    {R : PFunctor.{uA₃, uB}} {G : Type uG}
-    (leftProgram : FreeM P E) (middleProgram : FreeM Q F)
-    (rightProgram : FreeM R G) :
+theorem parallel_assoc {R : PFunctor.{uA₃, uB}} {G : Type uG} (leftProgram : FreeM P E)
+    (middleProgram : FreeM Q F) (rightProgram : FreeM R G) :
     FreeM.map (fun result => (result.1.1, (result.1.2, result.2)))
-        ((FreeM.parallel (FreeM.parallel leftProgram middleProgram)
-            rightProgram).mapLens (Lens.parallelSumAssoc P Q R)) =
-      FreeM.parallel leftProgram
-        (FreeM.parallel middleProgram rightProgram) := by
+        ((FreeM.parallel (FreeM.parallel leftProgram middleProgram) rightProgram).mapLens
+          (Lens.parallelSumAssoc P Q R)) =
+      FreeM.parallel leftProgram (FreeM.parallel middleProgram rightProgram) := by
   induction leftProgram generalizing middleProgram rightProgram with
-  | pure leftValue =>
-      induction middleProgram generalizing rightProgram with
-      | pure middleValue =>
-          induction rightProgram with
-          | pure rightValue => rfl
-          | lift_bind operation next ih =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.right (.right operation))) (funext ih)
-      | lift_bind operation next ih =>
-          cases rightProgram with
-          | pure rightValue =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.right (.left operation)))
-                (funext fun answer => ih answer (.pure rightValue))
-          | liftBind rightOperation rightNext =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.right (.both operation rightOperation)))
-                (funext fun answer =>
-                  ih answer.1 (rightNext answer.2))
-  | lift_bind operation next ih =>
-      cases middleProgram with
-      | pure middleValue =>
-          cases rightProgram with
-          | pure rightValue =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.left operation))
-                (funext fun answer =>
-                  ih answer (.pure middleValue) (.pure rightValue))
-          | liftBind rightOperation rightNext =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.both operation (.right rightOperation)))
-                (funext fun answer =>
-                  ih answer.1 (.pure middleValue) (rightNext answer.2))
-      | liftBind middleOperation middleNext =>
-          cases rightProgram with
-          | pure rightValue =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.both operation (.left middleOperation)))
-                (funext fun answer =>
-                  ih answer.1 (middleNext answer.2) (.pure rightValue))
-          | liftBind rightOperation rightNext =>
-              exact congrArg
-                (@FreeM.liftBind (P ∥ (Q ∥ R)) (E × (F × G))
-                  (.both operation (.both middleOperation rightOperation)))
-                (funext fun answer =>
-                  ih answer.1 (middleNext answer.2.1)
-                    (rightNext answer.2.2))
+  | pure _ =>
+    induction middleProgram generalizing rightProgram with
+    | pure _ =>
+      induction rightProgram with
+      | pure _ => rfl
+      | lift_bind _ _ ih => exact congrArg (FreeM.liftBind _) (funext ih)
+    | lift_bind _ _ ih =>
+      cases rightProgram <;> exact congrArg (FreeM.liftBind _) (funext fun _ => ih _ _)
+  | lift_bind _ _ ih =>
+    cases middleProgram <;> cases rightProgram <;>
+      exact congrArg (FreeM.liftBind _) (funext fun _ => ih _ _ _)
 
 end FreeM
 
@@ -662,51 +561,19 @@ variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
 
 /-! ## Naturality under free-handler interpretation -/
 
-theorem left_liftM
-    {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
-    (program : FreeM P E) (leftHandler : Handler (FreeM R) P)
-    (rightHandler : Handler (FreeM V) Q) :
-    (FreeM.left (Q := Q) program).liftM
-        (Handler.parallel leftHandler rightHandler) =
+theorem left_liftM {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}} (program : FreeM P E)
+    (leftHandler : Handler (FreeM R) P) (rightHandler : Handler (FreeM V) Q) :
+    (FreeM.left (Q := Q) program).liftM (Handler.parallel leftHandler rightHandler) =
       FreeM.left (Q := V) (program.liftM leftHandler) := by
-  induction program with
-  | pure _ => rfl
-  | lift_bind operation next ih =>
-      change
-        FreeM.bind (FreeM.left (Q := V) (leftHandler operation))
-            (fun answer =>
-              (FreeM.left (Q := Q) (next answer)).liftM
-                (Handler.parallel leftHandler rightHandler)) =
-          FreeM.left (Q := V)
-            (FreeM.bind (leftHandler operation)
-              (fun answer => (next answer).liftM leftHandler))
-      simp only [left, FreeM.mapLens_bind]
-      congr
-      funext answer
-      exact ih answer
+  rw [left, left, FreeM.liftM_mapLens, ← FreeM.mapLensHom_apply, FreeM.liftM_natural]
+  exact congrArg (FreeM.liftM · program) (funext fun _ => id_map _)
 
-theorem right_liftM
-    {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}}
-    (program : FreeM Q E) (leftHandler : Handler (FreeM R) P)
-    (rightHandler : Handler (FreeM V) Q) :
-    (FreeM.right (P := P) program).liftM
-        (Handler.parallel leftHandler rightHandler) =
+theorem right_liftM {R : PFunctor.{uA₃, uB}} {V : PFunctor.{uA₄, uB}} (program : FreeM Q E)
+    (leftHandler : Handler (FreeM R) P) (rightHandler : Handler (FreeM V) Q) :
+    (FreeM.right (P := P) program).liftM (Handler.parallel leftHandler rightHandler) =
       FreeM.right (P := R) (program.liftM rightHandler) := by
-  induction program with
-  | pure _ => rfl
-  | lift_bind operation next ih =>
-      change
-        FreeM.bind (FreeM.right (P := R) (rightHandler operation))
-            (fun answer =>
-              (FreeM.right (P := P) (next answer)).liftM
-                (Handler.parallel leftHandler rightHandler)) =
-          FreeM.right (P := R)
-            (FreeM.bind (rightHandler operation)
-              (fun answer => (next answer).liftM rightHandler))
-      simp only [right, FreeM.mapLens_bind]
-      congr
-      funext answer
-      exact ih answer
+  rw [right, right, FreeM.liftM_mapLens, ← FreeM.mapLensHom_apply, FreeM.liftM_natural]
+  exact congrArg (FreeM.liftM · program) (funext fun _ => id_map _)
 
 end FreeM
 

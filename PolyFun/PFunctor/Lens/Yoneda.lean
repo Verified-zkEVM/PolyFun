@@ -177,13 +177,8 @@ moves `x` to the generic element at `x.fst`. -/
 theorem mapObj_ofNatural {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     (η : ∀ X : Type uB₁, P.Obj X → Q.Obj X)
     (hη : ∀ {X Y : Type uB₁} (h : X → Y) (x : P.Obj X), η Y (P.map h x) = Q.map h (η X x))
-    {X : Type uB₁} (x : P.Obj X) : (ofNatural η).mapObj x = η X x := by
-  induction x using Obj.rec with
-  | mk a f =>
-    have h := hη f (Obj.mk a id)
-    simp only [PFunctor.map_eq, Function.comp_id] at h
-    rw [h]
-    rfl
+    {X : Type uB₁} (x : P.Obj X) : (ofNatural η).mapObj x = η X x :=
+  (hη x.snd (Obj.mk x.fst id)).symm
 
 /-- **Lenses are natural transformations** (Niu–Spivak Prop 3.44, Cor 3.47): every natural family
 of maps `P.Obj X → Q.Obj X` is the action of exactly one lens `P ⇆ Q`. -/

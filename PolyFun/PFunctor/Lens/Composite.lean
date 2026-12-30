@@ -91,15 +91,15 @@ def compNthMap (l : Lens p q) : (n : ℕ) → Lens (compNth p n) (compNth q n)
     compNthMap (Lens.id P) n = Lens.id (compNth P n) := by
   induction n with
   | zero => rfl
-  | succ n ih => simp [compNthMap, ih, compMap_id]
+  | succ n ih => simp [ih]
 
 /-- Composition powers preserve lens composition: taking `n` copies of a
 composite is the composite of the two `n`-fold maps. -/
 @[simp] theorem compNthMap_comp (l₁ : Lens q r) (l₂ : Lens p q) (n : ℕ) :
     compNthMap (l₁ ∘ₗ l₂) n = compNthMap l₁ n ∘ₗ compNthMap l₂ n := by
   induction n with
-  | zero => simp [compNthMap]
-  | succ n ih => simp [compNthMap_succ, ih, compMap_comp]
+  | zero => rfl
+  | succ n ih => simp [ih, compMap_comp]
 
 end Lens
 

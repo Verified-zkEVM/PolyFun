@@ -679,8 +679,8 @@ theorem append_split {β : Type t} :
       let splitPath := split s₁ s₂ path
       append s₁ s₂ splitPath.1 splitPath.2 = path
   | .pure _, _, _ => rfl
-  | .liftBind _ rest, s₂, ⟨b, path⟩ => by
-      simp only [split, append, append_split]
+  | .liftBind _ rest, s₂, ⟨b, path⟩ =>
+      congrArg (Sigma.mk b) (append_split (rest b) (fun path₁ => s₂ ⟨b, path₁⟩) path)
 
 /-- Transport a value of `F path₁ path₂` to the `LiftAppend` family at the appended canonical path,
 following the recursion of `LiftAppend` so that no explicit equality transport is needed; the leaf
@@ -1091,8 +1091,9 @@ theorem append_split {β : Type t} (l : Lens P Q) :
       let splitPath := split l s₁ s₂ path
       append l s₁ s₂ splitPath.1 splitPath.2 = path
   | .pure _, _, _ => rfl
-  | .liftBind a rest, s₂, ⟨d, path⟩ => by
-      simp only [split, append, append_split]
+  | .liftBind a rest, s₂, ⟨d, path⟩ =>
+      congrArg (Sigma.mk d)
+        (append_split l (rest (l.toFunB a d)) (fun path₁ => s₂ ⟨l.toFunB a d, path₁⟩) path)
 
 /-- Transport a value of `F path₁ path₂` to the `LiftAppend` family at the appended runtime path,
 following the recursion of `LiftAppend` so that no explicit equality transport is needed.

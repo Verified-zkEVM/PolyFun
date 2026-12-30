@@ -259,11 +259,9 @@ theorem verticalCartesianDiagonal_pos_comm
     {R : PFunctor.{uA₃, uB₃}} {S : PFunctor.{uA₄, uB₄}}
     (v : Lens P Q) (f : Lens P R) (c : Lens R S) (g : Lens Q S)
     (hv : v.IsVertical) (comm : c ∘ₗ f = g ∘ₗ v) (q : Q.A) :
-    c.toFunA (f.toFunA ((verticalPositionEquiv v hv).symm q)) = g.toFunA q := by
-  have h := congrFun (congrArg Lens.toFunA comm) ((verticalPositionEquiv v hv).symm q)
-  change c.toFunA (f.toFunA ((verticalPositionEquiv v hv).symm q)) =
-    g.toFunA (verticalPositionEquiv v hv ((verticalPositionEquiv v hv).symm q)) at h
-  simpa using h
+    c.toFunA (f.toFunA ((verticalPositionEquiv v hv).symm q)) = g.toFunA q :=
+  (congrFun (congrArg Lens.toFunA comm) _).trans
+    (congrArg g.toFunA ((verticalPositionEquiv v hv).apply_symm_apply q))
 
 private theorem transport_inverse_comp {I : Type u} (B : I → Type v) {x y : I}
     (h : x = y) {A : Type w} {C : Type z} (e : B x ≃ A) (k : B y → C) :
@@ -273,9 +271,8 @@ private theorem transport_inverse_comp {I : Type u} (B : I → Type v) {x y : I}
 
 private theorem toFunB_heq_of_eq {P : PFunctor.{uA₁, uB₁}}
     {Q : PFunctor.{uA₂, uB₂}} {l₁ l₂ : Lens P Q} (h : l₁ = l₂) (p : P.A) :
-    l₁.toFunB p ≍ l₂.toFunB p := by
-  cases h
-  rfl
+    l₁.toFunB p ≍ l₂.toFunB p :=
+  congr_arg_heq (fun l => l.toFunB p) h
 
 /-- The canonical diagonal in a vertical-left/cartesian-right square.
 
@@ -300,43 +297,18 @@ noncomputable def verticalCartesianDiagonal
     (v : Lens P Q) (f : Lens P R) (c : Lens R S) (g : Lens Q S)
     (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v) :
     verticalCartesianDiagonal v f c g hv hc comm ∘ₗ v = f := by
-  let hA : ∀ p, (verticalCartesianDiagonal v f c g hv hc comm ∘ₗ v).toFunA p =
-      f.toFunA p := fun p => by
-    change f.toFunA ((verticalPositionEquiv v hv).symm (v.toFunA p)) = f.toFunA p
-    rw [verticalPositionEquiv_symm_toFunA]
-  apply Lens.ext _ _ hA
-  intro p
-  apply eq_of_heq
-  have hp : c.toFunA (f.toFunA p) = g.toFunA (v.toFunA p) :=
-    congrFun (congrArg Lens.toFunA comm) p
-  let e := cartesianDirectionEquiv c hc (f.toFunA p)
-  have hnorm : (verticalCartesianDiagonal v f c g hv hc comm ∘ₗ v).toFunB p ≍
-      v.toFunB p ∘ fun rb => g.toFunB (v.toFunA p) (hp ▸ e.symm rb) := by
-    let p' := (verticalPositionEquiv v hv).symm (v.toFunA p)
-    have hpp : p' = p := verticalPositionEquiv_symm_toFunA v hv p
-    change (v.toFunB p ∘ fun rb => g.toFunB (v.toFunA p)
-      (verticalCartesianDiagonal_pos_comm v f c g hv comm (v.toFunA p) ▸
-        (cartesianDirectionEquiv c hc (f.toFunA p')).symm rb)) ≍ _
-    apply Function.hfunext (congrArg R.B (congrArg f.toFunA hpp))
-    intro rb' rb hrb
-    apply heq_of_eq
-    apply congrArg (v.toFunB p)
-    apply congrArg (g.toFunB (v.toFunA p))
-    let invPacked : (Σ x, R.B (f.toFunA x)) → (Σ x, S.B (c.toFunA (f.toFunA x))) :=
-      fun x => ⟨x.1, (cartesianDirectionEquiv c hc (f.toFunA x.1)).symm x.2⟩
-    have hz : (⟨p', rb'⟩ : Σ x, R.B (f.toFunA x)) = ⟨p, rb⟩ := Sigma.ext hpp hrb
-    have hout := congrArg invPacked hz
-    have hs : (cartesianDirectionEquiv c hc (f.toFunA p')).symm rb' ≍
-        e.symm rb := congr_arg_heq Sigma.snd hout
-    exact eq_of_heq ((eqRec_heq _ _).trans (hs.trans (eqRec_heq _ _).symm))
-  have hnormEq : (v.toFunB p ∘ fun rb =>
-      g.toFunB (v.toFunA p) (hp ▸ e.symm rb)) = f.toFunB p := by
-    funext rb
-    have hfun := toFunB_heq_of_eq comm p
-    have harg : e.symm rb ≍ hp ▸ e.symm rb := (eqRec_heq _ _).symm
-    have hsquare := congr_heq hfun harg
-    simpa [comp, Function.comp_apply, e] using hsquare.symm
-  grind
+  refine Lens.ext_mapObj _ _ fun p => ?_
+  -- The position chosen over `v.toFunA p` equals `p` only propositionally, so generalize it.
+  have key (p' : P.A) (hp : p' = p) (hpos : c.toFunA (f.toFunA p') = g.toFunA (v.toFunA p)) :
+      Obj.mk (f.toFunA p') (fun rb => v.toFunB p (g.toFunB (v.toFunA p)
+        (hpos ▸ (cartesianDirectionEquiv c hc (f.toFunA p')).symm rb))) =
+      Obj.mk (f.toFunA p) (f.toFunB p) := by
+    subst hp
+    refine congrArg (Obj.mk _) (funext fun rb => ?_)
+    obtain ⟨sb, rfl⟩ := (hc.bijective _).surjective rb
+    rw [cartesianDirectionEquiv_symm_toFunB]
+    exact (congr_heq (toFunB_heq_of_eq comm _) (eqRec_heq _ _).symm).symm
+  exact key _ (verticalPositionEquiv_symm_toFunA v hv p) _
 
 /-- The canonical diagonal fills the right triangle. -/
 @[simp] theorem verticalCartesianDiagonal_comp_right
@@ -345,8 +317,7 @@ noncomputable def verticalCartesianDiagonal
     (v : Lens P Q) (f : Lens P R) (c : Lens R S) (g : Lens Q S)
     (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v) :
     c ∘ₗ verticalCartesianDiagonal v f c g hv hc comm = g := by
-  refine Lens.ext _ _ (verticalCartesianDiagonal_pos_comm v f c g hv comm) ?_
-  intro q
+  refine Lens.ext _ _ (verticalCartesianDiagonal_pos_comm v f c g hv comm) fun q => ?_
   exact transport_inverse_comp S.B
     (verticalCartesianDiagonal_pos_comm v f c g hv comm q)
     (cartesianDirectionEquiv c hc _) (g.toFunB q)
@@ -381,37 +352,20 @@ theorem diagonalFiller_toFunA_unique
     (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v)
     (d : DiagonalFiller v f c g) (q : Q.A) :
     d.diagonal.toFunA q =
-      (verticalCartesianDiagonal v f c g hv hc comm).toFunA q := by
-  have h := congrFun (congrArg Lens.toFunA d.comp_left) ((verticalPositionEquiv v hv).symm q)
-  change d.diagonal.toFunA
-      (verticalPositionEquiv v hv ((verticalPositionEquiv v hv).symm q)) =
-    f.toFunA ((verticalPositionEquiv v hv).symm q) at h
-  rw [_root_.Equiv.apply_symm_apply] at h
-  exact h
+      (verticalCartesianDiagonal v f c g hv hc comm).toFunA q :=
+  (congrArg d.diagonal.toFunA ((verticalPositionEquiv v hv).apply_symm_apply q)).symm.trans
+    (congrFun (congrArg Lens.toFunA d.comp_left) _)
 
 private theorem eq_of_comp_cartesian_eq_of_toFunA_eq
     {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     {R : PFunctor.{uA₃, uB₃}} (l₁ l₂ : Lens P Q) (c : Lens Q R)
     (hc : c.IsCartesian) (hA : ∀ p, l₁.toFunA p = l₂.toFunA p)
     (hcomp : c ∘ₗ l₁ = c ∘ₗ l₂) : l₁ = l₂ := by
-  apply Lens.ext _ _ hA
-  intro p
-  apply eq_of_heq
-  have hfun := toFunB_heq_of_eq hcomp p
-  have hcancel : l₁.toFunB p ≍ l₂.toFunB p := by
-    apply Function.hfunext (congrArg Q.B (hA p))
-    intro r₁ r₂ hr
-    let invPacked : (Σ q, Q.B q) → (Σ q, R.B (c.toFunA q)) :=
-      fun x => ⟨x.1, (cartesianDirectionEquiv c hc x.1).symm x.2⟩
-    have hz : (⟨l₁.toFunA p, r₁⟩ : Σ q, Q.B q) = ⟨l₂.toFunA p, r₂⟩ :=
-      Sigma.ext (hA p) hr
-    have hout := congrArg invPacked hz
-    have hs : (cartesianDirectionEquiv c hc (l₁.toFunA p)).symm r₁ ≍
-        (cartesianDirectionEquiv c hc (l₂.toFunA p)).symm r₂ :=
-      congr_arg_heq Sigma.snd hout
-    have happ := congr_heq hfun hs
-    simpa [comp, Function.comp_apply] using happ
-  grind
+  obtain ⟨toFunA, toFunB₁⟩ := l₁
+  obtain ⟨_, toFunB₂⟩ := l₂
+  obtain rfl : toFunA = _ := funext hA
+  exact congrArg (Lens.mk toFunA) (funext fun p =>
+    (hc.bijective _).surjective.injective_comp_right (eq_of_heq (toFunB_heq_of_eq hcomp p)))
 
 /-- The vertical/cartesian diagonal is unique. Consequently the bundled type
 of fillers of such a square is a subsingleton. -/
@@ -421,10 +375,10 @@ theorem verticalCartesianDiagonal_unique
     (v : Lens P Q) (f : Lens P R) (c : Lens R S) (g : Lens Q S)
     (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v)
     (d : DiagonalFiller v f c g) :
-    d.diagonal = verticalCartesianDiagonal v f c g hv hc comm := by
-  apply eq_of_comp_cartesian_eq_of_toFunA_eq _ _ c hc
+    d.diagonal = verticalCartesianDiagonal v f c g hv hc comm :=
+  eq_of_comp_cartesian_eq_of_toFunA_eq _ _ c hc
     (diagonalFiller_toFunA_unique v f c g hv hc comm d)
-  rw [d.comp_right, verticalCartesianDiagonal_comp_right v f c g hv hc comm]
+    (d.comp_right.trans (verticalCartesianDiagonal_comp_right v f c g hv hc comm).symm)
 
 /-- Orthogonality in bundled form: a vertical/cartesian square has exactly one
 diagonal filler. -/
@@ -435,15 +389,13 @@ theorem subsingleton_diagonalFiller
     (hv : v.IsVertical) (hc : c.IsCartesian) (comm : c ∘ₗ f = g ∘ₗ v) :
     Subsingleton (DiagonalFiller v f c g) where
   allEq d₁ d₂ := by
-    cases d₁ with
-    | mk diagonal₁ left₁ right₁ =>
-      cases d₂ with
-      | mk diagonal₂ left₂ right₂ =>
-        have h₁ := verticalCartesianDiagonal_unique v f c g hv hc comm
-          ⟨diagonal₁, left₁, right₁⟩
-        have h₂ := verticalCartesianDiagonal_unique v f c g hv hc comm
-          ⟨diagonal₂, left₂, right₂⟩
-        grind
+    have h : d₁.diagonal = d₂.diagonal :=
+      (verticalCartesianDiagonal_unique v f c g hv hc comm d₁).trans
+        (verticalCartesianDiagonal_unique v f c g hv hc comm d₂).symm
+    cases d₁
+    cases d₂
+    cases h
+    rfl
 
 /-! ## Closure of cartesian lenses under the polynomial operations
 
@@ -461,11 +413,7 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
 /-- Cartesianness is closed under the categorical product `×ₗ`: the fiber of
 `l₁ ×ₗ l₂` at `pq` is `Sum.map (l₁.toFunB pq.1) (l₂.toFunB pq.2)`. -/
 theorem prodMap (h₁ : l₁.IsCartesian) (h₂ : l₂.IsCartesian) : (l₁ ×ₗ l₂).IsCartesian where
-  bijective pq := by
-    have hfib : (l₁ ×ₗ l₂).toFunB pq = Sum.map (l₁.toFunB pq.1) (l₂.toFunB pq.2) := by
-      funext d; cases d <;> rfl
-    rw [hfib]
-    exact Function.Bijective.sumMap (h₁.bijective pq.1) (h₂.bijective pq.2)
+  bijective pq := Function.Bijective.sumMap (h₁.bijective pq.1) (h₂.bijective pq.2)
 
 instance [h₁ : l₁.IsCartesian] [h₂ : l₂.IsCartesian] : (l₁ ×ₗ l₂).IsCartesian :=
   prodMap h₁ h₂
@@ -500,30 +448,20 @@ namespace Equiv
 /-- The forward lens of a lens equivalence is vertical: its inverse lens
 supplies the inverse of its position map. -/
 @[simp] instance toLens_isVertical (e : P ≃ₗ Q) : e.toLens.IsVertical where
-  bijective := by
-    apply Function.bijective_iff_has_inverse.mpr
-    exact ⟨e.invLens.toFunA,
-      fun a => congrFun (congrArg Lens.toFunA e.left_inv) a,
-      fun b => congrFun (congrArg Lens.toFunA e.right_inv) b⟩
+  bijective := Function.bijective_iff_has_inverse.mpr ⟨e.invLens.toFunA,
+    congrFun (congrArg Lens.toFunA e.left_inv), congrFun (congrArg Lens.toFunA e.right_inv)⟩
 
 /-- The forward lens of a lens equivalence is cartesian. The two inverse lens
 laws make each backward fiber map bijective. -/
 @[simp] instance toLens_isCartesian (e : P ≃ₗ Q) : e.toLens.IsCartesian where
   bijective a := by
-    have hleft : (e.invLens ∘ₗ e.toLens).IsCartesian := by
-      rw [e.left_inv]
-      exact IsCartesian.id P
-    have hright : (e.toLens ∘ₗ e.invLens).IsCartesian := by
-      rw [e.right_inv]
-      exact IsCartesian.id Q
-    constructor
-    · have hinj : Function.Injective
-          (e.toLens.toFunB (e.invLens.toFunA (e.toLens.toFunA a))) :=
-        Function.Injective.of_comp (hright.bijective (e.toLens.toFunA a)).1
-      have hA : e.invLens.toFunA (e.toLens.toFunA a) = a :=
-        congrFun (congrArg Lens.toFunA e.left_inv) a
-      exact hA ▸ hinj
-    · exact Function.Surjective.of_comp (hleft.bijective a).2
+    have hleft : (e.invLens ∘ₗ e.toLens).IsCartesian := e.left_inv ▸ IsCartesian.id P
+    have hright : (e.toLens ∘ₗ e.invLens).IsCartesian := e.right_inv ▸ IsCartesian.id Q
+    have hA : e.invLens.toFunA (e.toLens.toFunA a) = a :=
+      congrFun (congrArg Lens.toFunA e.left_inv) a
+    have hinj : Function.Injective (e.toLens.toFunB (e.invLens.toFunA (e.toLens.toFunA a))) :=
+      .of_comp (hright.bijective (e.toLens.toFunA a)).injective
+    exact ⟨hA ▸ hinj, .of_comp (hleft.bijective a).surjective⟩
 
 /-- The inverse lens of a lens equivalence is vertical. -/
 @[simp] instance invLens_isVertical (e : P ≃ₗ Q) : e.invLens.IsVertical :=
@@ -549,18 +487,14 @@ noncomputable def equivOfVerticalCartesian (l : Lens P Q)
 /-- The forward lens of `equivOfVerticalCartesian l hv hc` is `l`. -/
 @[simp] theorem equivOfVerticalCartesian_toLens (l : Lens P Q)
     (hv : l.IsVertical) (hc : l.IsCartesian) :
-    (equivOfVerticalCartesian l hv hc).toLens = l := by
-  ext <;> rfl
+    (equivOfVerticalCartesian l hv hc).toLens = l := rfl
 
 /-- A lens is the forward map of a lens equivalence exactly when it is both
 vertical and cartesian. -/
 theorem exists_equiv_toLens_iff (l : Lens P Q) :
-    (∃ e : P ≃ₗ Q, e.toLens = l) ↔ l.IsVertical ∧ l.IsCartesian := by
-  constructor
-  · rintro ⟨e, rfl⟩
-    exact ⟨e.toLens_isVertical, e.toLens_isCartesian⟩
-  · rintro ⟨hv, hc⟩
-    exact ⟨equivOfVerticalCartesian l hv hc, equivOfVerticalCartesian_toLens l hv hc⟩
+    (∃ e : P ≃ₗ Q, e.toLens = l) ↔ l.IsVertical ∧ l.IsCartesian :=
+  ⟨fun ⟨e, he⟩ => he ▸ ⟨e.toLens_isVertical, e.toLens_isCartesian⟩,
+    fun ⟨hv, hc⟩ => ⟨equivOfVerticalCartesian l hv hc, equivOfVerticalCartesian_toLens l hv hc⟩⟩
 
 end Lens
 

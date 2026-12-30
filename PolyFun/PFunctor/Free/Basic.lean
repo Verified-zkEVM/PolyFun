@@ -120,8 +120,7 @@ def equivWWithReturn : FreeM P α ≃ (P + C.{v, uB} α).W where
         | inl position =>
             exact congrArg (WType.mk (Sum.inl position)) (funext ih)
         | inr value =>
-            exact congrArg (WType.mk (Sum.inr value))
-              (funext fun direction => direction.elim)
+            exact congrArg (WType.mk (Sum.inr value)) (funext nofun)
 
 /-- Test only the root of a free polynomial tree.
 
@@ -291,7 +290,7 @@ naturality square of the universal fold, stated on values. -/
 a monad morphism `φ` is the fold of the post-composed handler. -/
 theorem liftMHom_comp (φ : m →ᵐ n) :
     φ ∘ᵐ FreeM.liftMHom s = FreeM.liftMHom (fun a => φ (s a)) :=
-  MonadHom.ext' fun β x => by simp
+  MonadHom.ext' fun _ x => liftM_natural s φ x
 
 /-- Interpreting a relabelled program pulls the handler back along the lens: the handler
 answers at the relabelled position and the lens's backward map translates the direction. At a
@@ -301,11 +300,7 @@ theorem liftM_mapLens {Q : PFunctor.{uA₂, uB}} (l : Lens P Q) (h : (a : Q.A) �
       (x.mapLens l).liftM h = x.liftM fun a => l.toFunB a <$> h (l.toFunA a)
   | .pure _ => rfl
   | .liftBind a rest => by
-    rw [FreeM.mapLens_liftBind]
-    change (h (l.toFunA a) >>= fun d => ((rest (l.toFunB a d)).mapLens l).liftM h) =
-      (l.toFunB a <$> h (l.toFunA a)) >>= fun d =>
-        (rest d).liftM fun a => l.toFunB a <$> h (l.toFunA a)
-    rw [bind_map_left]
+    refine Eq.trans ?_ (bind_map_left (l.toFunB a) (h (l.toFunA a)) _).symm
     exact bind_congr fun d => liftM_mapLens l h (rest (l.toFunB a d))
 
 /-- Bundled form of `liftM_mapLens`: folding after relabelling along a lens is folding with the
@@ -342,7 +337,7 @@ variable {α : Type uB}
 
 theorem liftMHom_lift_eq_id :
     FreeM.liftMHom (P := P) (m := FreeM P) FreeM.lift = MonadHom.id (FreeM P) :=
-  MonadHom.ext' fun _ x => by simp
+  MonadHom.ext' fun _ x => liftM_lift_eq_self x
 
 end idFold
 

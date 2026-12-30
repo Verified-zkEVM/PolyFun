@@ -203,9 +203,8 @@ theorem CostAtMost.comp [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightM
     {outer : MeasuredProgram Mid Result ω} {inner : MeasuredProgram Input Mid ω}
     {outerBudget innerBudget : ω} (ho : outer.CostAtMost outerBudget)
     (hi : inner.CostAtMost innerBudget) :
-    (outer.comp inner).CostAtMost (innerBudget + outerBudget) := by
-  intro v
-  exact Path.charge_bind_mapLens_le _ _ _ _ (fun _ => rfl) (fun _ _ => rfl) (hi v)
+    (outer.comp inner).CostAtMost (innerBudget + outerBudget) :=
+  fun v => Path.charge_bind_mapLens_le _ _ _ _ (fun _ => rfl) (fun _ _ => rfl) (hi v)
     fun m => ho (outer.view m)
 
 /-- Precompose with an uncharged map on inputs. -/

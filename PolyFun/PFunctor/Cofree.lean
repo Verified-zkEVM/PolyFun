@@ -87,34 +87,26 @@ def mapLens (lens : Lens F G) (tree : CofreeC F α) : CofreeC G α :=
   M.mapLens (constProdLens lens) tree
 
 @[simp] theorem head_mapLens (lens : Lens F G) (tree : CofreeC F α) :
-    head (mapLens lens tree) = head tree := by
-  unfold head mapLens
-  rw [M.dest_mapLens]
-  rfl
+    head (mapLens lens tree) = head tree :=
+  congrArg Prod.fst (M.head_mapLens (constProdLens lens) tree)
 
 /-- The tail of a transported cofree tree is obtained by transporting the
 root operation and recursively transporting its children. -/
 theorem tail_mapLens (lens : Lens F G) (tree : CofreeC F α) :
     tail (mapLens lens tree) =
       G.map (mapLens lens) (lens.mapObj (tail tree)) := by
-  unfold tail mapLens
-  rw [M.dest_mapLens]
+  rw [tail, mapLens, M.dest_mapLens]
   rfl
 
 @[simp] theorem mapLens_id (tree : CofreeC F α) :
-    mapLens (Lens.id F) tree = tree := by
-  change M.mapLens (Lens.id (constProd F α)) tree = tree
-  exact M.mapLens_id tree
+    mapLens (Lens.id F) tree = tree :=
+  M.mapLens_id tree
 
 @[simp] theorem mapLens_mapLens (second : Lens G H) (first : Lens F G)
     (tree : CofreeC F α) :
     mapLens second (mapLens first tree) =
-      mapLens (second ∘ₗ first) tree := by
-  change M.mapLens (constProdLens second)
-      (M.mapLens (constProdLens first) tree) =
-    M.mapLens (constProdLens (second ∘ₗ first)) tree
-  rw [← M.mapLens_comp]
-  rfl
+      mapLens (second ∘ₗ first) tree :=
+  (M.mapLens_comp (constProdLens second) (constProdLens first) tree).symm
 
 /-- Comonad counit: extract the label at the root of a cofree tree, i.e. its `head`. -/
 def extract (t : CofreeC F α) : α :=
@@ -132,11 +124,7 @@ def extendF {β : Type u} (f : CofreeC F α → β) (t : CofreeC F α) :
 def extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) : CofreeC F β :=
   M.corec (extendF f) t
 
-@[simp] theorem extendF_extract (t : CofreeC F α) : extendF extract t = M.dest t := by
-  induction t using PFunctor.M.casesOn' with
-  | _ a g =>
-      cases a
-      rfl
+@[simp] theorem extendF_extract (t : CofreeC F α) : extendF extract t = M.dest t := rfl
 
 @[simp] theorem dest_extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) :
     M.dest (extend t f) = (constProd F β).map (fun x => extend x f) (extendF f t) :=
@@ -144,20 +132,16 @@ def extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) : CofreeC 
 
 theorem dest_extend_eq {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) :
     M.dest (extend t f) =
-      .mk (f t, (M.dest t).fst.2) ((fun x => extend x f) ∘ (M.dest t).snd) := by
-  simp only [dest_extend, extendF]
-  rfl
+      .mk (f t, (M.dest t).fst.2) ((fun x => extend x f) ∘ (M.dest t).snd) :=
+  dest_extend t f
 
 @[simp] theorem head_extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) :
     head (extend t f) = f t := by
-  unfold head
-  rw [dest_extend_eq, Obj.fst_mk]
+  rw [head, dest_extend_eq, Obj.fst_mk]
 
 @[simp] theorem tail_extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) :
     tail (extend t f) = F.map (fun x => extend x f) (tail t) := by
-  unfold tail
-  rw [dest_extend]
-  simp only [extendF]
+  rw [tail, dest_extend]
   rfl
 
 /-- The comonad structure on `CofreeC F`: `extract` reads the root label and `extend` relabels
@@ -167,87 +151,41 @@ instance : Comonad (CofreeC F) where
   extend := extend
 
 @[simp] theorem extend_extract (t : CofreeC F α) : extend t extract = t := by
-  let h : CofreeC F α → CofreeC F α := fun x => extend x extract
-  have h_corec : h = M.corec (F := constProd F α) M.dest := by
-    apply M.corec_unique (P := constProd F α) (g := M.dest) (f := h)
-    intro x
-    simp only [dest_extend, extendF_extract, h]
-  have hid_corec : (id : CofreeC F α → CofreeC F α) = M.corec (F := constProd F α) M.dest := by
-    apply M.corec_unique (P := constProd F α) (g := M.dest) (f := id)
-    simp_all
-  have h_eq_id : h = id := by rw [h_corec, hid_corec]
-  simpa [h] using congrArg (fun k => k t) h_eq_id
+  rw [extend, funext extendF_extract, M.corec_dest]
 
 @[simp] theorem extract_extend {β : Type u} (t : CofreeC F α) (f : CofreeC F α → β) :
-    extract (extend t f) = f t := by
-  simp [extract]
+    extract (extend t f) = f t :=
+  head_extend t f
 
 @[simp] theorem extend_assoc {β γ : Type u} (t : CofreeC F α) (f : CofreeC F α → β)
     (g : CofreeC F β → γ) :
     extend (extend t f) g = extend t (fun x => g (extend x f)) := by
-  let l : CofreeC F α → CofreeC F γ := fun x => extend (extend x f) g
-  let r : CofreeC F α → CofreeC F γ := fun x => extend x (fun y => g (extend y f))
-  have hr_corec : r = M.corec (F := constProd F γ) (extendF (fun y => g (extend y f))) := rfl
-  have hl_corec : l = M.corec (F := constProd F γ) (extendF (fun y => g (extend y f))) := by
-    apply M.corec_unique (P := constProd F γ)
-      (g := extendF (fun y => g (extend y f))) (f := l)
-    intro x
-    change M.dest (extend (extend x f) g) =
-      (constProd F γ).map l (extendF (fun y => g (extend y f)) x)
-    rw [dest_extend_eq]
-    have hdest : M.dest (extend x f) =
-        .mk (f x, (M.dest x).fst.2) ((fun y => extend y f) ∘ (M.dest x).snd) := dest_extend_eq x f
-    rw [hdest]
-    have hfun :
-        (fun x => extend x g) ∘ (fun y => extend y f) ∘ (M.dest x).snd =
-          (fun x => extend (extend x f) g) ∘ (M.dest x).snd := rfl
-    cases hfun
+  have h : (fun x => extend (extend x f) g) = M.corec (extendF fun x => g (extend x f)) := by
+    refine M.corec_unique (P := constProd F γ) _ _ fun x => ?_
+    rw [dest_extend_eq, dest_extend_eq]
     rfl
-  have hl_eq_r : l = r := by rw [hl_corec, hr_corec]
-  simpa [l, r] using congrArg (fun k => k t) hl_eq_r
+  exact congrFun h t
 
 /-- The comonad laws for `CofreeC F`, from `CofreeC.extend_extract`, `CofreeC.extract_extend`
 and `CofreeC.extend_assoc`. -/
 instance : LawfulComonad (CofreeC F) where
   map_const := rfl
-  id_map := by
-    intro α t
-    simp [Functor.map]
-  comp_map := by
-    intro α β γ f g t
-    change extend t ((g ∘ f) ∘ extract) = extend (extend t (f ∘ extract)) (g ∘ extract)
-    rw [extend_assoc]
-    congr 1
-  map_eq_extend_extract := by
-    intro α β f t
-    rfl
-  extend_extract := by
-    intro α t
-    exact CofreeC.extend_extract t
-  extract_extend := by
-    intro α β t f
-    exact CofreeC.extract_extend t f
-  extend_assoc := by
-    intro α β γ t f g
-    exact CofreeC.extend_assoc t f g
+  id_map := CofreeC.extend_extract
+  comp_map f g t := (CofreeC.extend_assoc t (f ∘ extract) (g ∘ extract)).symm
+  map_eq_extend_extract _ _ := rfl
+  extend_extract := CofreeC.extend_extract
+  extract_extend := CofreeC.extract_extend
+  extend_assoc := CofreeC.extend_assoc
 
 /-- Pair cofree values by retaining the left tree and the right root value. -/
 instance : Coapplicative (CofreeC F) where
   coseq wa wb := extend wa (fun wa' => (extract wa', extract wb))
 
 instance : LawfulCoapplicative (CofreeC F) where
-  coseqLeft_eq := by
-    intro α β wa wb
-    rfl
-  coseqRight_eq := by
-    intro α β wa wb
-    rfl
-  coseq_assoc := by
-    intro α β γ wa wb wc
-    simp [coseq, Functor.map, Function.comp, extend_assoc]
-  map_coseq := by
-    intro α β α' β' f g wa wb
-    simp [coseq, Functor.map, Function.comp, extend_assoc]
+  coseqLeft_eq _ _ := rfl
+  coseqRight_eq _ _ := rfl
+  coseq_assoc _ _ _ := by simp [coseq, Functor.map, Function.comp_def]
+  map_coseq _ _ _ _ := by simp [coseq, Functor.map, Function.comp_def]
 
 end CofreeC
 

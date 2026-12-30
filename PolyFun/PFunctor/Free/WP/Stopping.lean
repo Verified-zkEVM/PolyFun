@@ -87,10 +87,7 @@ theorem wpFold_forkUntil (Φ : OpSpec P l) (program : FreeM P α) (stop : Cursor
       wpFold Φ (takeUntil program stop) fun cursor =>
         wpFold Φ (withPath cursor.residual) fun first =>
           wpFold Φ (withPath cursor.residual) fun second => post ⟨cursor, first, second⟩ := by
-  rw [forkUntil, wpFold_bind']
-  refine congrArg (wpFold Φ _) (funext fun cursor => ?_)
-  rw [wpFold_bind']
-  exact congrArg (wpFold Φ _) (funext fun first => wpFold_map' Φ _ _ post)
+  simp only [forkUntil, wpFold_bind', wpFold_map']
 
 /-- The fold of a fork at a rule chosen from the output: the fold over the paths of the program
 of the fold of the second run. -/
@@ -123,23 +120,17 @@ theorem mem_support_takeUntil_iff : {x : FreeM P α} → {stop : Cursor x → Bo
   | .liftBind a next, stop, c => by
     revert c
     cases hs : stop (Cursor.root (FreeM.liftBind a next))
-    · rw [takeUntil_liftBind_of_not_stop hs]
-      refine Cursor.forall_liftBind_iff.2 ⟨iff_of_false (fun h => ?_) fun h => ?_, fun b c => ?_⟩
-      · obtain ⟨b, hb⟩ := mem_support_liftBind.1 h
-        obtain ⟨d, -, hd⟩ := (MonadAttach.canReturn_map_iff (m := FreeM P)
-          (g := Cursor.down (next := next) b)).1 hb
-        exact absurd (congrArg Cursor.length hd) (Nat.succ_ne_zero _)
+    · simp only [takeUntil_liftBind_of_not_stop hs, mem_support_liftBind, support_map,
+        Set.mem_image]
+      refine Cursor.forall_liftBind_iff.2 ⟨iff_of_false ?_ fun h => ?_, fun b c => ?_⟩
+      · exact fun ⟨b, d, _, hd⟩ => absurd (congrArg Cursor.length hd) (Nat.succ_ne_zero _)
       · exact h.1.elim (fun h => Bool.false_ne_true (hs.symm.trans h)) (Option.some_ne_none _)
-      · have hmem : Cursor.down b c ∈ MonadAttach.support (FreeM.liftBind a fun b =>
-              FreeM.map (Cursor.down b) (takeUntil (next b) fun c => stop (Cursor.down b c))) ↔
+      · have hmem : (∃ b', ∃ d ∈ MonadAttach.support (takeUntil (next b') fun c =>
+              stop (Cursor.down b' c)), Cursor.down b' d = Cursor.down b c) ↔
             c ∈ MonadAttach.support (takeUntil (next b) fun c => stop (Cursor.down b c)) := by
-          refine mem_support_liftBind.trans ⟨fun ⟨b', hb'⟩ => ?_, fun h => ⟨b, ?_⟩⟩
-          · obtain ⟨d, hd, hdc⟩ := (MonadAttach.canReturn_map_iff (m := FreeM P)
-              (g := Cursor.down (next := next) b')).1 hb'
-            obtain rfl : b' = b := not_not.1 fun h => Cursor.down_ne_down h d c hdc
-            exact Cursor.down_injective b' hdc ▸ hd
-          · exact (MonadAttach.canReturn_map_iff (m := FreeM P)
-              (g := Cursor.down (next := next) b)).2 ⟨c, h, rfl⟩
+          refine ⟨fun ⟨b', d, hd, hdc⟩ => ?_, fun h => ⟨b, c, h, rfl⟩⟩
+          obtain rfl : b' = b := not_not.1 fun h => Cursor.down_ne_down h d c hdc
+          exact Cursor.down_injective b' hdc ▸ hd
         rw [hmem, mem_support_takeUntil_iff]
         refine and_congr Iff.rfl ⟨fun h => Cursor.forall_liftBind_iff.2 ⟨fun _ _ hd =>
           absurd (hs.symm.trans hd) Bool.false_ne_true, fun b' d e hde hd => ?_⟩,
@@ -176,18 +167,15 @@ theorem some_mem_support_forkBy_iff {ι : Type w} (program : FreeM P α) (choose
   constructor
   · rintro ⟨path, hpath⟩
     cases hc : choose (output program path) with
-    | none =>
-      simp only [hc] at hpath
-      cases hpath
+    | none => simp [hc] at hpath
     | some j =>
       simp only [hc, support_map, Path.Pointed.rerun, Set.mem_image, support_withPath,
         Set.mem_univ, true_and, exists_exists_eq_and] at hpath
       obtain ⟨second, hEq⟩ := hpath
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hEq)
-      have hfst : Path.Forked.fst (⟨(Path.cut program (stop j) path).1,
-          (Path.cut program (stop j) path).2, second⟩ : Path.Forked program) = path :=
-        Path.toPath_cut program (stop j) path
-      rw [hfst]
+      change choose (output program (Path.cut program (stop j) path).toPath) = some j ∧
+        Path.cut program (stop j) (Path.cut program (stop j) path).toPath = _
+      rw [Path.toPath_cut]
       exact ⟨hc, rfl⟩
   · rintro ⟨hc, hcut⟩
     refine ⟨forked.fst, ?_⟩

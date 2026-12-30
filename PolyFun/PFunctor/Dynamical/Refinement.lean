@@ -269,12 +269,10 @@ protected theorem comp {r : PFunctor.{uA₃, uB₃}} {middle : SafetySpec.{u₂}
     obtain ⟨stMiddle, hMiddleInit, hFirst⟩ := first.init stImpl hinit
     obtain ⟨stTarget, hTargetInit, hSecond⟩ := second.init stMiddle hMiddleInit
     exact ⟨stTarget, hTargetInit, stMiddle, hFirst, hSecond⟩
-  assumptions := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hAssumptions
-    exact second.assumptions hSecond (first.assumptions hFirst hAssumptions)
-  safe := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hSafe
-    exact first.safe hFirst (second.safe hSecond hSafe)
+  assumptions
+    | ⟨_, hFirst, hSecond⟩, h => second.assumptions hSecond (first.assumptions hFirst h)
+  safe
+    | ⟨_, hFirst, hSecond⟩, h => first.safe hFirst (second.safe hSecond h)
 
 end IsSafetyRefinement
 
@@ -398,15 +396,12 @@ noncomputable def matchedState (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) :
     (n : ℕ) → {tSpec : SSpec // sim.StateRel (run.state n) tSpec}
-  | 0 => ⟨stSpec, by simpa [Run.initial] using hrel⟩
+  | 0 => ⟨stSpec, hrel⟩
   | n + 1 =>
       let prev := sim.matchedState run hrel n
       let dSpec := sim.matchDir prev.property (run.dir n)
       let hspec := sim.matchDir_spec prev.property (run.dir n)
-      ⟨spec.update prev.val dSpec, by
-        dsimp [dSpec]
-        rw [run.next_state n]
-        exact hspec.2⟩
+      ⟨spec.update prev.val dSpec, run.next_state n ▸ hspec.2⟩
 
 /-- Before any steps are matched, the chosen specification state is the
 initial state supplied by the caller. -/

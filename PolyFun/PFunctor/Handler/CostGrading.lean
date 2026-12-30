@@ -78,14 +78,12 @@ def gradingHom (f : Handler.Costed P Q c d) :
   map_costed h a := by have := f.transfer (h a); rwa [map_zero] at this
 
 /-- The change of model of a costed handler is lax. -/
-theorem lax_gradingHom (f : Handler.Costed P Q c d) : f.gradingHom.Lax :=
-  ⟨by simp [gradingHom, FreeM.chargeGrading], fun g g' => by
-    simp [gradingHom, FreeM.chargeGrading]⟩
+theorem lax_gradingHom (f : Handler.Costed P Q c d) : f.gradingHom.Lax := by
+  constructor <;> simp [gradingHom, FreeM.chargeGrading]
 
 /-- The change of model of a costed handler is oplax. -/
-theorem oplax_gradingHom (f : Handler.Costed P Q c d) : f.gradingHom.Oplax :=
-  ⟨by simp [gradingHom, FreeM.chargeGrading], fun g g' => by
-    simp [gradingHom, FreeM.chargeGrading]⟩
+theorem oplax_gradingHom (f : Handler.Costed P Q c d) : f.gradingHom.Oplax := by
+  constructor <;> simp [gradingHom, FreeM.chargeGrading]
 
 end Handler.Costed
 

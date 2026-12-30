@@ -110,65 +110,42 @@ theorem isMonomial_monomial (I : Type uA) (A : Type uB) :
 
 /-- A polynomial is a pure power exactly when it has a unique position (Niu–Spivak
 Ex 2.13). -/
-theorem isPurePower_iff : IsPurePower P ↔ Nonempty (Unique P.A) := by
-  constructor
-  · intro h
-    obtain ⟨A, ⟨e⟩⟩ := h.exists_equiv
-    exact ⟨e.equivA.unique⟩
-  · rintro ⟨h⟩
-    constructor
-    exact ⟨P.B default, ⟨
-      { equivA := _root_.Equiv.equivPUnit P.A
-        equivB := fun a => _root_.Equiv.cast (congrArg P.B (Subsingleton.elim a default)) }⟩⟩
+theorem isPurePower_iff : IsPurePower P ↔ Nonempty (Unique P.A) :=
+  ⟨fun ⟨_, ⟨e⟩⟩ => ⟨e.equivA.unique⟩, fun ⟨_⟩ => ⟨P.B default,
+    ⟨⟨.equivPUnit P.A, fun a => .cast (congrArg P.B (Unique.eq_default a))⟩⟩⟩⟩
 
 /-- A polynomial is constant exactly when none of its positions has a direction (Niu–Spivak
 Ex 2.13). -/
-theorem isConstant_iff : IsConstant P ↔ ∀ a, IsEmpty (P.B a) := by
-  constructor
-  · rintro ⟨I, ⟨e⟩⟩ a
-    exact (e.equivB a).isEmpty
-  · intro h
-    exact ⟨P.A, ⟨
-      { equivA := _root_.Equiv.refl _
-        equivB := fun a => @_root_.Equiv.equivPEmpty _ (h a) }⟩⟩
+theorem isConstant_iff : IsConstant P ↔ ∀ a, IsEmpty (P.B a) :=
+  ⟨fun ⟨_, ⟨e⟩⟩ a => (e.equivB a).isEmpty,
+    fun h => ⟨P.A, ⟨⟨.refl _, fun a => @_root_.Equiv.equivPEmpty _ (h a)⟩⟩⟩⟩
 
 /-- A polynomial is linear exactly when every position has a unique direction (Niu–Spivak
 Ex 2.17). -/
-theorem isLinear_iff : IsLinear P ↔ ∀ a, Nonempty (Unique (P.B a)) := by
-  constructor
-  · rintro ⟨I, ⟨e⟩⟩ a
-    exact ⟨(e.equivB a).unique⟩
-  · intro h
-    exact ⟨P.A, ⟨
-      { equivA := _root_.Equiv.refl _
-        equivB := fun a => @_root_.Equiv.equivPUnit _ (h a).some }⟩⟩
+theorem isLinear_iff : IsLinear P ↔ ∀ a, Nonempty (Unique (P.B a)) :=
+  ⟨fun ⟨_, ⟨e⟩⟩ a => ⟨(e.equivB a).unique⟩,
+    fun h => ⟨P.A, ⟨⟨.refl _, fun a => @_root_.Equiv.equivPUnit _ (h a).some⟩⟩⟩⟩
 
 /-- A polynomial is a monomial exactly when its direction sets are all equivalent to a single
 set (Niu–Spivak Ex 2.17). -/
-theorem isMonomial_iff : IsMonomial P ↔ ∃ A : Type uB, ∀ a, Nonempty (P.B a ≃ A) := by
-  constructor
-  · rintro ⟨I, A, ⟨e⟩⟩
-    exact ⟨A, fun a => ⟨e.equivB a⟩⟩
-  · rintro ⟨A, h⟩
-    exact ⟨P.A, A, ⟨
-      { equivA := _root_.Equiv.refl _
-        equivB := fun a => (h a).some }⟩⟩
+theorem isMonomial_iff : IsMonomial P ↔ ∃ A : Type uB, ∀ a, Nonempty (P.B a ≃ A) :=
+  ⟨fun ⟨_, A, ⟨e⟩⟩ => ⟨A, fun a => ⟨e.equivB a⟩⟩,
+    fun ⟨A, h⟩ => ⟨P.A, A, ⟨⟨.refl _, fun a => (h a).some⟩⟩⟩⟩
 
 /-- Constant polynomials are monomials with empty exponent (Niu–Spivak Example 2.16). -/
 theorem IsConstant.isMonomial (h : IsConstant P) : IsMonomial P :=
-  isMonomial_iff.mpr ⟨PEmpty, fun a =>
-    ⟨@_root_.Equiv.equivPEmpty _ (isConstant_iff.mp h a)⟩⟩
+  let ⟨I, e⟩ := h
+  ⟨I, PEmpty, e⟩
 
 /-- Linear polynomials are monomials with singleton exponent (Niu–Spivak Example 2.16). -/
 theorem IsLinear.isMonomial (h : IsLinear P) : IsMonomial P :=
-  isMonomial_iff.mpr ⟨PUnit, fun a =>
-    ⟨@_root_.Equiv.equivPUnit _ (isLinear_iff.mp h a).some⟩⟩
+  let ⟨I, e⟩ := h
+  ⟨I, PUnit, e⟩
 
 /-- Pure powers are monomials with a single position (Niu–Spivak
 Example 2.16). -/
-theorem IsPurePower.isMonomial (h : IsPurePower P) : IsMonomial P := by
-  obtain ⟨u⟩ := isPurePower_iff.mp h
-  exact isMonomial_iff.mpr ⟨P.B default, fun a =>
-    ⟨_root_.Equiv.cast (congrArg P.B (Subsingleton.elim a default))⟩⟩
+theorem IsPurePower.isMonomial (h : IsPurePower P) : IsMonomial P :=
+  let ⟨A, e⟩ := h.exists_equiv
+  ⟨PUnit, A, e⟩
 
 end PFunctor

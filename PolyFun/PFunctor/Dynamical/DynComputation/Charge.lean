@@ -94,8 +94,8 @@ theorem isChargeBound_iff_behavior (M : DynComputation.{u} p α β) (state : M.S
 
 /-- From an initial state, the bound of a machine is the resumption bound of its denotation. -/
 theorem isChargeBound_init_iff_denote (M : DynComputation.{u} p α β) (input : α) :
-    M.IsChargeBound c B (M.init input) s ↔ (M.denote input).IsChargeBound c B s := by
-  simp only [IsChargeBound, Resumption.IsChargeBound, ← run_eq_truncate, run]
+    M.IsChargeBound c B (M.init input) s ↔ (M.denote input).IsChargeBound c B s :=
+  M.isChargeBound_iff_behavior (M.init input)
 
 /-- A machine implementing a program family is within budget from each initial state exactly
 when the program is. -/

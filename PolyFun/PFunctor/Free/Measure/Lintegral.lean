@@ -183,7 +183,7 @@ theorem wpFold_lintegral_finset_sum [∀ a, DiscreteMeasurableSpace (P.B a)] {ι
   induction s using Finset.induction_on with
   | empty =>
     simp only [Finset.sum_empty]
-    exact wpFold_const (fun a => by rw [OpSpec.lintegral_apply, lintegral_zero]) x
+    exact wpFold_const (fun _ => lintegral_zero) x
   | insert i s hi ih =>
     simp only [Finset.sum_insert hi]
     rw [wpFold_lintegral_add, ih]
@@ -212,12 +212,8 @@ theorem wpFold_lintegral_const_le [∀ a, IsSubprobabilityMeasure (ν a)] (x : F
 /-- The zero postcondition folds to zero, for all answer measures. -/
 @[simp]
 theorem wpFold_lintegral_zero (x : FreeM P α) :
-    wpFold (OpSpec.lintegral ν) x (fun _ => 0) = 0 := by
-  induction x with
-  | pure x => rfl
-  | lift_bind a cont ih =>
-    change ∫⁻ b, wpFold (OpSpec.lintegral ν) (cont b) (fun _ => 0) ∂ν a = 0
-    simp [ih]
+    wpFold (OpSpec.lintegral ν) x (fun _ => 0) = 0 :=
+  wpFold_const (fun _ => lintegral_zero) x
 
 /-- A result that is not a possible output has probability zero, for all answer measures. The
 probability is the fold of the indicator of the result, so the statement needs no measurable

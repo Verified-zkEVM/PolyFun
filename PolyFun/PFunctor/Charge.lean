@@ -125,8 +125,7 @@ theorem freshCharge_le_charge (K : Finset P.A) (t : TraceList P) :
   rw [hcharge, Finset.sum_list_map_count]
   refine (Finset.sum_le_sum_of_subset Finset.sdiff_subset).trans
     (Finset.sum_le_sum fun a ha => ?_)
-  exact (one_nsmul (w a)).symm.le.trans
-    (nsmul_le_nsmul_left zero_le (List.one_le_count_iff.2 (List.mem_toFinset.1 ha)))
+  exact le_self_nsmul zero_le (List.count_pos_iff.2 (List.mem_toFinset.1 ha)).ne'
 
 /-- Knowing more positions in advance leaves fewer new ones to charge. -/
 theorem freshCharge_antitone {K K' : Finset P.A} (hK : K ⊆ K') (t : TraceList P) :

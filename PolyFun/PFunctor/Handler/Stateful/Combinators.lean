@@ -127,11 +127,8 @@ interprets the resulting free program through the outer handler. -/
 handler is running it through the composite. -/
 theorem run_mapBase [Monad m] [LawfulMonad m] (outer : Handler m Q)
     (inner : Stateful (FreeM Q) S P) {α : Type u} :
-    ∀ (x : FreeM P α) (s : S), (inner.run x s).liftM outer = (mapBase outer inner).run x s
-  | .pure a, s => by simp
-  | .liftBind a k, s => by
-    rw [run_liftBind, run_liftBind, FreeM.liftM_bind, mapBase_apply_run]
-    exact bind_congr fun r => run_mapBase outer inner (k r.1) r.2
+    ∀ (x : FreeM P α) (s : S), (inner.run x s).liftM outer = (mapBase outer inner).run x s :=
+  fun x s => (FreeM.run_liftM_mapHom (FreeM.liftMHom outer) inner x s).symm
 
 /-! ### Product states -/
 
@@ -192,7 +189,7 @@ theorem flatten_lift_apply_run [Monad m] [LawfulMonad m] (h : Stateful m T P) (a
     (st : S × T) :
     (flatten (Stateful.lift (S := S) h) a).run st =
       (fun r : P.B a × T => (r.1, (st.1, r.2))) <$> (h a).run st.2 := by
-  simp [Stateful.lift, StateT.run_lift, Functor.map_map]
+  simp
 
 /-- Running a program through a flattened handler is running it through the nested handler
 and reassociating the final states. -/
@@ -241,15 +238,13 @@ component and updates the auxiliary first component with `aux`. -/
 theorem run_extend_map_fst [Monad m] [LawfulMonad m] (h : Stateful m S P)
     (aux : (a : P.A) → S → P.B a → S → T → T) {α : Type u} (x : FreeM P α) (s : S) (t : T) :
     Prod.map _root_.id Prod.fst <$> (extend h aux).run x (s, t) = h.run x s :=
-  run_map_eq_of_apply_map_eq (extend h aux) h Prod.fst
-    (fun a st => by simp [Functor.map_map]) x (s, t)
+  run_map_eq_of_apply_map_eq (extend h aux) h Prod.fst (fun a st => by simp) x (s, t)
 
 /-- The left auxiliary component is passive: forgetting it after a run gives the base run. -/
 theorem run_extendLeft_map_snd [Monad m] [LawfulMonad m] (h : Stateful m S P)
     (aux : (a : P.A) → S → P.B a → S → T → T) {α : Type u} (x : FreeM P α) (s : S) (t : T) :
     Prod.map _root_.id Prod.snd <$> (extendLeft h aux).run x (t, s) = h.run x s :=
-  run_map_eq_of_apply_map_eq (extendLeft h aux) h Prod.snd
-    (fun a ts => by simp [Functor.map_map]) x (t, s)
+  run_map_eq_of_apply_map_eq (extendLeft h aux) h Prod.snd (fun a ts => by simp) x (t, s)
 
 /-- Answer every request from `(s, t₀)` and retain its answer and next `S`. Each later request
 receives `t₀` again. To recover the full run when the second component stays fixed, see
@@ -268,9 +263,8 @@ The auxiliary update may change that value on every request. -/
 @[simp] theorem fixSnd_extend [Monad m] [LawfulMonad m] (h : Stateful m S P)
     (aux : (a : P.A) → S → P.B a → S → T → T) (t₀ : T) :
     fixSnd (extend h aux) t₀ = h := by
-  ext a : 1
-  refine StateT.ext fun s => ?_
-  simp [Functor.map_map]
+  ext a s
+  simp
 
 end Stateful
 

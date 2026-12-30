@@ -200,8 +200,8 @@ theorem isChargeBound_of_forall_charge_le [CanonicallyOrderedAdd ω]
   | liftBind a r ih =>
     obtain ⟨⟨b₀⟩, hr⟩ := hx
     obtain ⟨p₀⟩ := (hr b₀).nonempty_path
-    have hpath : ∀ b (p : Path (r b)), (s + c a) + charge c (r b) p ≤ B := fun b p => by
-      rw [add_assoc]; exact h ⟨b, p⟩
+    have hpath b (p : Path (r b)) : s + c a + charge c (r b) p ≤ B :=
+      (add_assoc ..).trans_le (h ⟨b, p⟩)
     exact ⟨le_self_add.trans (hpath b₀ p₀), fun b => ih b (hr b) (hpath b)⟩
 
 end Ordered
@@ -213,32 +213,28 @@ theorem charge_le_cost [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω]
   | pure a => exact le_rfl
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
-    rw [charge_liftBind, cost_liftBind]
-    exact add_le_add_right ((ih b p).trans (le_iSup (fun b => cost c (r b)) b)) _
+    exact add_le_add_right (le_iSup_of_le b (ih b p)) (c a)
 
 /-- When every reachable call has an answer, the worst-case cost is the supremum of the charges of
 the completed paths. Without that hypothesis it fails: a call whose answer type is empty is charged
 by the cost, but ends no completed path. -/
-theorem cost_eq_iSup_charge [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] [AddRightMono ω]
-    [AddSupDistrib ω] {x : FreeM P α} (hx : x.ProgramProgress) :
+theorem cost_eq_iSup_charge [AddMonoid ω] [CompleteLattice ω] [AddLeftMono ω] [AddSupDistrib ω]
+    {x : FreeM P α} (hx : x.ProgramProgress) :
     cost c x = ⨆ p : Path x, charge c x p := by
   refine le_antisymm ?_ (iSup_le (charge_le_cost x))
   induction x using FreeM.rec with
-  | pure a => exact le_iSup (fun p : Path (FreeM.pure a : FreeM P α) => charge c _ p) PUnit.unit
+  | pure a => exact le_iSup (charge c (.pure a : FreeM P α)) ⟨⟩
   | liftBind a r ih =>
-    obtain ⟨⟨b₀⟩, hr⟩ := hx
-    have : Nonempty (P.B a) := ⟨b₀⟩
-    rw [cost_liftBind]
+    obtain ⟨hne, hr⟩ := hx
     calc c a + ⨆ b, cost c (r b)
         ≤ c a + ⨆ b, ⨆ p : Path (r b), charge c (r b) p :=
-          add_le_add le_rfl (iSup_mono fun b => ih b (hr b))
+          add_le_add_right (iSup_mono fun b => ih b (hr b)) _
       _ ≤ ⨆ b, (c a + ⨆ p : Path (r b), charge c (r b) p) := add_iSup_le_iSup_add _ _
-      _ ≤ ⨆ b, ⨆ p : Path (r b), (c a + charge c (r b) p) := iSup_mono fun b => by
+      _ ≤ ⨆ b, ⨆ p : Path (r b), (c a + charge c (r b) p) := iSup_mono fun b =>
           have := (hr b).nonempty_path
-          exact add_iSup_le_iSup_add _ _
+          add_iSup_le_iSup_add _ _
       _ ≤ ⨆ q : Path (FreeM.liftBind a r), charge c (FreeM.liftBind a r) q :=
-          iSup_le fun b => iSup_le fun p =>
-            le_iSup (fun q : Path (FreeM.liftBind a r) => charge c (FreeM.liftBind a r) q) ⟨b, p⟩
+          iSup_le fun b => iSup_le fun p => le_iSup (charge c (FreeM.liftBind a r)) ⟨b, p⟩
 
 /-! ## The completed-path calculus -/
 
@@ -268,9 +264,7 @@ theorem charge_splitBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α 
   | pure a => exact (zero_add _).symm
   | liftBind a r ih =>
     rcases q with ⟨b, q⟩
-    change c a + charge c _ q = (c a + charge c (r b) (splitBind (r b) f q).1) + _
-    rw [ih b q, add_assoc]
-    rfl
+    exact (congrArg (c a + ·) (ih b q)).trans (add_assoc _ _ _).symm
 
 /-- Join a completed path through `x` with a completed path through the continuation at its
 output: the inverse of `splitBind`. -/
@@ -295,9 +289,7 @@ theorem charge_joinBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α �
   | pure a => exact (zero_add _).symm
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
-    change c a + charge c _ (joinBind (r b) f p q) = (c a + charge c (r b) p) + _
-    rw [ih b p q, add_assoc]
-    rfl
+    exact (congrArg (c a + ·) (ih b p q)).trans (add_assoc _ _ _).symm
 
 /-- The event trace of a joined path is the trace of its first part followed by the trace of its
 second. -/
@@ -315,8 +307,7 @@ theorem trace_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (
 theorem positions_joinBind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) (p : Path x)
     (q : Path (f (output x p))) :
     positions (FreeM.bind x f) (joinBind x f p q) = positions x p ++ positions _ q := by
-  rw [positions, trace_joinBind, TraceList.positions_mul]
-  rfl
+  simp only [positions, trace_joinBind, TraceList.positions_mul]
 
 /-- The path a fixed selector picks through a bind joins the paths it picks through the first
 program and through the continuation at that path's output. -/
@@ -326,9 +317,7 @@ theorem ofHandler_bind {β : Type v'} (choose : (a : P.A) → P.B a) (x : FreeM 
       joinBind x f (ofHandler choose x) (ofHandler choose (f (output x (ofHandler choose x)))) := by
   induction x using FreeM.rec with
   | pure a => rfl
-  | liftBind a r ih =>
-    exact congrArg (fun p ↦ (⟨choose a, p⟩ : Path (FreeM.liftBind a fun b ↦ (r b).bind f)))
-      (ih (choose a))
+  | liftBind a r ih => exact congrArg (Sigma.mk (choose a)) (ih (choose a))
 
 @[simp]
 theorem splitBind_joinBind {β : Type v'} : (x : FreeM P α) → (f : α → FreeM P β) → (p : Path x) →
@@ -336,17 +325,13 @@ theorem splitBind_joinBind {β : Type v'} : (x : FreeM P α) → (f : α → Fre
   | .pure _, _, ⟨⟩, _ => rfl
   | .liftBind _ r, f, ⟨b, p⟩, q => by
       simp only [joinBind, splitBind]
-      generalize hs : splitBind (r b) f (joinBind (r b) f p q) = t
-      obtain rfl : t = ⟨p, q⟩ := hs.symm.trans (splitBind_joinBind (r b) f p q)
-      rfl
+      rw [splitBind_joinBind (r b) f p q]
 
 @[simp]
 theorem joinBind_splitBind {β : Type v'} : (x : FreeM P α) → (f : α → FreeM P β) →
     (q : Path (FreeM.bind x f)) → joinBind x f (splitBind x f q).1 (splitBind x f q).2 = q
   | .pure _, _, _ => rfl
-  | .liftBind _ r, f, ⟨b, q⟩ => by
-      simp only [splitBind, joinBind, joinBind_splitBind]
-      rfl
+  | .liftBind _ r, f, ⟨b, q⟩ => congrArg (Sigma.mk b) (joinBind_splitBind (r b) f q)
 
 /-- The completed paths through a bind are the pairs of a completed path through the first program
 and one through the continuation at its output. -/
@@ -385,8 +370,7 @@ theorem pullMapLens_ofHandler {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
       ofHandler (fun a => l.toFunB a (choose (l.toFunA a))) x := by
   induction x using FreeM.rec with
   | pure a => rfl
-  | liftBind a r ih =>
-    exact congrArg (Sigma.mk (β := fun b => Path (r b)) (l.toFunB a (choose (l.toFunA a)))) (ih _)
+  | liftBind a r ih => exact congrArg (Sigma.mk _) (ih _)
 
 theorem charge_pullMapLens [Add ω] [Zero ω] {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     {d : Q.A → ω} (x : FreeM P α) (q : Path (x.mapLens l)) :
@@ -412,8 +396,7 @@ theorem charge_map_addMonoidHom {ω' : Type w'} [AddMonoid ω] [AddMonoid ω'] (
   | pure a => exact φ.map_zero.symm
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
-    change φ (c a) + charge (φ ∘ c) (r b) p = φ (c a + charge c (r b) p)
-    rw [ih b p, map_add]
+    exact (congrArg (φ (c a) + ·) (ih b p)).trans (φ.map_add _ _).symm
 
 /-- Relabelling along a lens whose target charge agrees with the source charge up to an additive
 map `φ` charges every path by `φ` of the charge of its pullback. -/
@@ -432,19 +415,13 @@ theorem charge_finsetSum [AddCommMonoid ω] {ι : Type*} (s : Finset ι) (c : ι
   | pure a => exact Finset.sum_const_zero.symm
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
-    change (∑ i ∈ s, c i a) + charge _ (r b) p = ∑ i ∈ s, (c i a + charge (c i) (r b) p)
-    rw [ih b p, Finset.sum_add_distrib]
+    exact (congrArg (_ + ·) (ih b p)).trans Finset.sum_add_distrib.symm
 
 /-- A coordinate of a vector-valued path charge is the charge of that coordinate. -/
 theorem charge_apply {ι : Type*} {ν : ι → Type w} [∀ i, AddMonoid (ν i)] (c : P.A → ∀ i, ν i)
     (x : FreeM P α) (p : Path x) (i : ι) :
-    charge c x p i = charge (fun a => c a i) x p := by
-  induction x using FreeM.rec with
-  | pure a => rfl
-  | liftBind a r ih =>
-    rcases p with ⟨b, p⟩
-    change (c a + charge c (r b) p) i = c a i + charge _ (r b) p
-    rw [Pi.add_apply, ih b p]
+    charge c x p i = charge (fun a => c a i) x p :=
+  (charge_map_addMonoidHom (Pi.evalAddMonoidHom ν i) x p).symm
 
 /-- Every completed path through the relabelled program followed by the relabelled continuations
 has the output of a completed path through the continuation at the output of some completed path
@@ -454,14 +431,11 @@ theorem exists_output_bind_mapLens {R : PFunctor.{uA₂, uB₂}} {β : Type v'}
     (l' : (a : α) → Lens (Q a) R)
     (q : Path (FreeM.bind (x.mapLens l) fun m => (y m).mapLens (l' m))) :
     ∃ (p : Path x) (r : Path (y (output x p))), output _ q = output (y _) r := by
-  have key : ∀ m, m = output x (pullMapLens l x (splitBind (x.mapLens l) _ q).1) →
-      ∀ r : Path ((y m).mapLens (l' m)),
-        ∃ r' : Path (y (output x (pullMapLens l x (splitBind (x.mapLens l) _ q).1))),
-          output _ r = output _ r' := by
-    rintro m rfl r
-    exact ⟨pullMapLens (l' _) (y _) r, (output_pullMapLens _ _ r).symm⟩
-  obtain ⟨r, hr⟩ := key _ (output_pullMapLens l x _).symm (splitBind (x.mapLens l) _ q).2
-  exact ⟨_, r, (output_splitBind _ _ q).trans hr⟩
+  rw [output_splitBind]
+  obtain ⟨p, r⟩ := splitBind (x.mapLens l) _ q
+  refine ⟨pullMapLens l x p, ?_⟩
+  rw [output_pullMapLens]
+  exact ⟨pullMapLens (l' _) _ r, (output_pullMapLens _ _ r).symm⟩
 
 /-- **Splitting relabelled sequencing.** A completed path through a program relabelled into a
 common interface, followed by relabelled continuations, is a completed path through the program
@@ -474,16 +448,14 @@ theorem exists_charge_bind_mapLens [AddMonoid ω] {R : PFunctor.{uA₂, uB₂}} 
     (q : Path (FreeM.bind (x.mapLens l) fun m => (y m).mapLens (l' m))) :
     ∃ (p : Path x) (r : Path (y (output x p))),
       charge e _ q = charge c x p + charge (d _) (y _) r ∧ output _ q = output (y _) r := by
-  have key : ∀ m, m = output x (pullMapLens l x (splitBind (x.mapLens l) _ q).1) →
-      ∀ r : Path ((y m).mapLens (l' m)),
-        ∃ r' : Path (y (output x (pullMapLens l x (splitBind (x.mapLens l) _ q).1))),
-          charge e _ r = charge (d _) (y _) r' ∧ output _ r = output _ r' := by
-    rintro m rfl r
-    refine ⟨pullMapLens (l' _) (y _) r, ?_, (output_pullMapLens _ _ r).symm⟩
-    rw [charge_pullMapLens, show e ∘ (l' _).toFunA = d _ from funext (hd _)]
-  obtain ⟨r, hr, ho⟩ := key _ (output_pullMapLens l x _).symm (splitBind (x.mapLens l) _ q).2
-  refine ⟨_, r, ?_, (output_splitBind _ _ q).trans ho⟩
-  rw [charge_splitBind, charge_pullMapLens, show e ∘ l.toFunA = c from funext hc, hr]
+  obtain rfl : e ∘ l.toFunA = c := funext hc
+  obtain rfl : (fun m => e ∘ (l' m).toFunA) = d := funext fun m => funext (hd m)
+  rw [output_splitBind, charge_splitBind]
+  obtain ⟨p, r⟩ := splitBind (x.mapLens l) _ q
+  refine ⟨pullMapLens l x p, ?_⟩
+  rw [output_pullMapLens]
+  exact ⟨pullMapLens (l' _) _ r, by rw [charge_pullMapLens, charge_pullMapLens],
+    (output_pullMapLens _ _ r).symm⟩
 
 /-- **Sequencing relabelled programs, at reachable results.** A program relabelled into a common
 interface, followed by relabelled continuations, has every completed path within the sum of the
@@ -530,12 +502,10 @@ theorem exists_path_liftM (h : (a : P.A) → FreeM Q (P.B a)) {d : Q.A → ω}
   induction x using FreeM.rec with
   | pure a => exact ⟨⟨⟩, rfl, le_rfl⟩
   | liftBind a r ih =>
-    let s := splitBind (h a) (fun b => (r b).liftM h) q
-    obtain ⟨p, hout, hle⟩ := ih (output (h a) s.1) s.2
-    refine ⟨⟨output (h a) s.1, p⟩, ?_, ?_⟩
-    · exact hout.trans (output_splitBind (h a) (fun b => (r b).liftM h) q).symm
-    · exact (charge_splitBind (c := d) (h a) (fun b => (r b).liftM h) q).trans_le
-        (add_le_add (hstep a s.1) hle)
+    let k := fun b => (r b).liftM h
+    obtain ⟨p, hout, hle⟩ := ih _ (splitBind (h a) k q).2
+    exact ⟨⟨_, p⟩, hout.trans (output_splitBind (h a) k q).symm,
+      (charge_splitBind (h a) k q).trans_le (add_le_add (hstep a _) hle)⟩
 
 /-- Completed-path bounds transfer through a free handler. -/
 theorem charge_liftM_le_of_forall (h : (a : P.A) → FreeM Q (P.B a)) {d : Q.A → ω} {B : ω}
@@ -552,7 +522,7 @@ theorem charge_liftM_le_of_forall_output (h : (a : P.A) → FreeM Q (P.B a)) {d 
     (hx : ∀ p : Path x, S (output x p) → charge c x p ≤ B) (q : Path (x.liftM h))
     (hq : S (output (x.liftM h) q)) : charge d (x.liftM h) q ≤ B := by
   obtain ⟨p, hout, hle⟩ := exists_path_liftM h hstep x q
-  exact hle.trans (hx p (by rw [hout]; exact hq))
+  exact hle.trans (hx p (by rwa [hout]))
 
 end Refinement
 
@@ -578,18 +548,16 @@ theorem exists_path_liftM_iff (h : (a : P.A) → FreeM Q (P.B a)) (d : Q.A → �
   induction x using FreeM.rec generalizing e with
   | pure a => exact ⟨fun ⟨_, hv, he⟩ => ⟨⟨⟩, hv, he.symm⟩, fun ⟨_, hv, he⟩ => ⟨⟨⟩, hv, he.symm⟩⟩
   | liftBind a r ih =>
+    let k := fun b => (r b).liftM h
     constructor
     · rintro ⟨q, hv, rfl⟩
-      let s := splitBind (h a) (fun b => (r b).liftM h) q
-      obtain ⟨p, hp, hd⟩ := (ih (output (h a) s.1) _).1
-        ⟨s.2, (output_splitBind (h a) (fun b => (r b).liftM h) q).symm.trans hv, rfl⟩
-      exact ⟨⟨output (h a) s.1, p⟩, hp, s.1, rfl, _, hd,
-        charge_splitBind (c := d) (h a) (fun b => (r b).liftM h) q⟩
-    · rintro ⟨⟨b, p⟩, hv, q₁, rfl, e', hd, rfl⟩
-      obtain ⟨q₂, hq₂, rfl⟩ := (ih (output (h a) q₁) e').2 ⟨p, hv, hd⟩
-      exact ⟨joinBind (h a) (fun b => (r b).liftM h) q₁ q₂,
-        (output_joinBind (h a) (fun b => (r b).liftM h) q₁ q₂).trans hq₂,
-        charge_joinBind (c := d) (h a) (fun b => (r b).liftM h) q₁ q₂⟩
+      let s := splitBind (h a) k q
+      obtain ⟨p, hp, hd⟩ := (ih _ _).1 ⟨s.2, (output_splitBind (h a) k q).symm.trans hv, rfl⟩
+      exact ⟨⟨_, p⟩, hp, s.1, rfl, _, hd, charge_splitBind (h a) k q⟩
+    · rintro ⟨⟨_, p⟩, hv, q₁, rfl, e', hd, rfl⟩
+      obtain ⟨q₂, hq₂, rfl⟩ := (ih _ e').2 ⟨p, hv, hd⟩
+      exact ⟨joinBind (h a) k q₁ q₂, (output_joinBind (h a) k q₁ q₂).trans hq₂,
+        charge_joinBind (h a) k q₁ q₂⟩
 
 end Exact
 
@@ -658,9 +626,7 @@ theorem chargeDec_le_length_nsmul [AddMonoid ω] [Preorder ω] [AddLeftMono ω] 
   | liftBind a r ih =>
     rcases d with ⟨w, ds⟩
     rcases p with ⟨b, p⟩
-    change w + chargeDec (r b) (ds b) p ≤ (length (r b) p + 1) • bound
-    rw [succ_nsmul']
-    exact add_le_add hd.1 (ih b (ds b) (hd.2 b) p)
+    exact (add_le_add hd.1 (ih b (ds b) (hd.2 b) p)).trans_eq (succ_nsmul' ..).symm
 
 end Path
 
@@ -672,18 +638,12 @@ theorem withPath_bind {β : Type v'} (x : FreeM P α) (f : α → FreeM P β) :
     withPath (FreeM.bind x f) = FreeM.bind (withPath x) fun p =>
       FreeM.map (Path.joinBind x f p) (withPath (f (output x p))) := by
   induction x using FreeM.rec with
-  | pure a =>
-    change withPath (f a) = FreeM.map id (withPath (f a))
-    simp
+  | pure a => exact (FreeM.id_map (withPath (f a))).symm
   | liftBind a r ih =>
     rw [withPath_liftBind_bind]
-    change withPath (FreeM.liftBind a fun b => FreeM.bind (r b) f) = _
-    rw [withPath_liftBind]
     refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
     rw [ih, FreeM.map_bind]
-    refine congrArg (FreeM.bind (withPath (r b))) (funext fun p => ?_)
-    rw [← FreeM.comp_map]
-    rfl
+    exact congrArg (FreeM.bind (withPath (r b))) (funext fun p => FreeM.map_map ..)
 
 /-! ## Running with the charge of the path taken -/
 
@@ -700,26 +660,13 @@ theorem withPathCharge_pure [Add ω] [Zero ω] (c : P.A → ω) (x : α) :
 theorem withPathCharge_liftBind [Add ω] [Zero ω] (c : P.A → ω) (a : P.A)
     (next : P.B a → FreeM P α) :
     withPathCharge c (FreeM.liftBind a next) =
-      FreeM.liftBind a fun answer => FreeM.map (c a + ·) (withPathCharge c (next answer)) := by
-  unfold withPathCharge
-  change FreeM.liftBind a (fun answer =>
-      FreeM.map (Path.charge c (FreeM.liftBind a next))
-        (FreeM.map (fun path : Path (next answer) =>
-          (⟨answer, path⟩ : Path (FreeM.liftBind a next)))
-          (withPath (next answer)))) =
-    FreeM.liftBind a (fun answer =>
-      FreeM.map (c a + ·) (FreeM.map (Path.charge c (next answer)) (withPath (next answer))))
-  apply congrArg (FreeM.liftBind a)
-  funext answer
-  rw [← FreeM.comp_map, ← FreeM.comp_map]
-  apply congrArg (fun f => FreeM.map f (withPath (next answer)))
-  funext tail
-  rfl
+      FreeM.liftBind a fun answer => FreeM.map (c a + ·) (withPathCharge c (next answer)) :=
+  congrArg (FreeM.liftBind a) (funext fun answer =>
+    (FreeM.map_map ..).trans (FreeM.comp_map (c a + ·) (Path.charge c (next answer)) _))
 
 /-- The length of the path taken is its unit charge. -/
 theorem withPathLength_eq_withPathCharge (program : FreeM P α) :
-    withPathLength program = withPathCharge (fun _ => 1) program := by
-  unfold withPathLength withPathCharge
-  exact congrArg (fun f => FreeM.map f (withPath program)) (funext (Path.length_eq_charge_one _))
+    withPathLength program = withPathCharge (fun _ => 1) program :=
+  congrArg (FreeM.map · (withPath program)) (funext (Path.length_eq_charge_one program))
 
 end PFunctor.FreeM

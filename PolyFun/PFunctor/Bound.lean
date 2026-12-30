@@ -106,12 +106,8 @@ private lemma isRollBound_map_aux (oa : FreeM P α) {γ : Type w} (f : α → γ
     ∀ {b : B}, (FreeM.map f oa).IsRollBound b canRoll cost ↔
       oa.IsRollBound b canRoll cost := by
   induction oa with
-  | pure x => intro b; exact ⟨fun _ => trivial, fun _ => trivial⟩
-  | lift_bind a r ih =>
-    intro b
-    change (canRoll a b ∧ ∀ y, IsRollBound (FreeM.map f (r y)) (cost a b) canRoll cost) ↔
-      (canRoll a b ∧ ∀ y, IsRollBound (r y) (cost a b) canRoll cost)
-    exact and_congr_right fun _ => forall_congr' fun y => ih y
+  | pure _ => exact Iff.rfl
+  | lift_bind a r ih => exact and_congr_right fun _ => forall_congr' fun y => ih y
 
 @[simp, grind =]
 lemma isRollBound_map_iff (oa : FreeM P α) {γ : Type w} (f : α → γ) (b : B)
@@ -126,8 +122,8 @@ lemma isRollBound_iff_of_map_eq
     {oa : FreeM P α} {ob : FreeM P β} {f : α → β} {b : B}
     (h : f <$> oa = ob)
     (canRoll : P.A → B → Prop) (cost : P.A → B → B) :
-    IsRollBound oa b canRoll cost ↔ IsRollBound ob b canRoll cost := by
-  rw [← h]; exact (isRollBound_map_iff oa f b canRoll cost).symm
+    IsRollBound oa b canRoll cost ↔ IsRollBound ob b canRoll cost :=
+  h ▸ (isRollBound_map_iff oa f b canRoll cost).symm
 
 private lemma isRollBound_congr_aux
     (oa : FreeM P α)
@@ -163,13 +159,8 @@ lemma IsRollBound.proj
     (h : IsRollBound oa b canRoll cost) :
     IsRollBound oa (proj b) canRoll' cost' := by
   induction oa using FreeM.induction generalizing b with
-  | pure x => simp
-  | lift_bind a r ih =>
-      rw [isRollBound_lift_bind_iff] at h ⊢
-      refine ⟨h_can a b h.1, fun y => ?_⟩
-      have hy : IsRollBound (r y) (proj (cost a b)) canRoll' cost' :=
-        ih y (h.2 y)
-      rwa [h_cost a b h.1] at hy
+  | pure _ => trivial
+  | lift_bind a r ih => exact ⟨h_can a b h.1, fun y => h_cost a b h.1 ▸ ih y (h.2 y)⟩
 
 /-- Enlarge a budget along any relation respected by validity and cost updates. -/
 lemma IsRollBound.mono_of_rel (R : B → B → Prop) {oa : FreeM P α} {b b' : B}
@@ -227,18 +218,12 @@ lemma isRollBound_bind {γ : Type w} {oa : FreeM P α} {ob : α → FreeM P γ}
     IsRollBound (FreeM.bind oa ob) (combine b₁ b₂) canRoll cost := by
   induction oa using FreeM.induction generalizing b₁ with
   | pure x =>
-      change IsRollBound (ob x) (combine b₁ b₂) canRoll cost
-      exact IsRollBound.proj (combine b₁)
+      exact (h₂ x).proj (combine b₁)
         (fun a b hcan => (h_can a b₁ b₂ b hcan).1)
         (fun a b hcan => (h_cost a b₁ b₂ b hcan).1)
-        (h₂ x)
   | lift_bind a r ih =>
-      rw [isRollBound_lift_bind_iff] at h₁
-      rw [FreeM.liftBind_bind, isRollBound_lift_bind_iff]
-      refine ⟨(h_can a b₁ b₂ b₁ h₁.1).2, fun y => ?_⟩
-      have hrec := ih y (h₁.2 y)
-      rw [(h_cost a b₁ b₂ b₁ h₁.1).2]
-      exact hrec
+      exact ⟨(h_can a b₁ b₂ b₁ h₁.1).2,
+        fun y => (h_cost a b₁ b₂ b₁ h₁.1).2 ▸ ih y (h₁.2 y)⟩
 
 /-- Roll bounds compose under `<*>`: if `og` satisfies the bound at `b₁` and `oa` satisfies it
 at `b₂`, then `og <*> oa` satisfies it at `combine b₁ b₂`, under the side conditions of
@@ -298,13 +283,9 @@ lemma isTotalRollBound_liftBind_iff (a : P.A) (r : P.B a → FreeM P α) (n : �
 /-- A total roll bound remains valid when its budget is increased. -/
 lemma IsTotalRollBound.mono {oa : FreeM P α} {n₁ n₂ : ℕ}
     (h : IsTotalRollBound oa n₁) (hle : n₁ ≤ n₂) :
-    IsTotalRollBound oa n₂ := by
-  induction oa using FreeM.induction generalizing n₁ n₂ with
-  | pure _ => simp
-  | lift_bind a r ih =>
-      rw [isTotalRollBound_lift_bind_iff] at h ⊢
-      exact ⟨Nat.lt_of_lt_of_le h.1 hle,
-        fun y => ih y (h.2 y) (Nat.sub_le_sub_right hle 1)⟩
+    IsTotalRollBound oa n₂ :=
+  IsRollBound.mono_of_rel (· ≤ ·) (fun _ _ _ hle hpos => hpos.trans_le hle)
+    (fun _ _ _ hle _ => Nat.sub_le_sub_right hle 1) h hle
 
 /-- Total roll bounds add under monadic sequencing. The statement uses `FreeM.bind`, whose
 result may live in another universe. When the universes agree, `FreeM.bind` is definitionally
@@ -329,11 +310,8 @@ lemma IsRollBound.mapLens {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q) {oa : Fre
     (h : oa.IsRollBound b (fun a => canRoll (l.toFunA a)) (fun a => cost (l.toFunA a))) :
     (oa.mapLens l).IsRollBound b canRoll cost := by
   induction oa using FreeM.rec generalizing b with
-  | pure x => trivial
-  | liftBind a r ih =>
-      rw [isRollBound_liftBind_iff] at h
-      rw [FreeM.mapLens_liftBind, isRollBound_liftBind_iff]
-      exact ⟨h.1, fun d => ih _ (h.2 _)⟩
+  | pure _ => trivial
+  | liftBind a r ih => exact ⟨h.1, fun d => ih _ (h.2 _)⟩
 
 /-- If each source answer at `a` is the image of a target answer under `l.toFunB a`, the
 relabelled program checks every source continuation. Its bound is then equivalent to the
@@ -344,12 +322,11 @@ theorem isRollBound_mapLens_iff {Q : PFunctor.{uA₂, uB₂}} (l : Lens P Q)
     (oa.mapLens l).IsRollBound b canRoll cost ↔
       oa.IsRollBound b (fun a => canRoll (l.toFunA a)) (fun a => cost (l.toFunA a)) := by
   induction oa using FreeM.rec generalizing b with
-  | pure x => exact Iff.rfl
+  | pure _ => exact Iff.rfl
   | liftBind a r ih =>
-      rw [FreeM.mapLens_liftBind, isRollBound_liftBind_iff, isRollBound_liftBind_iff]
-      refine and_congr_right fun _ => ⟨fun h y => ?_, fun h d => (ih _).2 (h _)⟩
-      obtain ⟨d, rfl⟩ := hl a y
-      exact (ih _).1 (h d)
+      rw [FreeM.mapLens_liftBind, isRollBound_liftBind_iff, isRollBound_liftBind_iff,
+        (hl a).forall]
+      exact and_congr_right fun _ => forall_congr' fun _ => ih _
 
 /-- A total roll bound also holds after relabelling. Each target call takes one source step,
 and its answer selects a source branch. A lens can omit branches, so the relabelled program
@@ -382,12 +359,10 @@ lemma isRollBound_exceptT_bind {x : ExceptT ε (FreeM P) α} {f : α → ExceptT
       cost a (combine b b₂') = combine (cost a b) b₂')
     (hx : x.run.IsRollBound b₁ canRoll cost)
     (hf : ∀ value, (f value).run.IsRollBound b₂ canRoll cost) :
-    (x >>= f).run.IsRollBound (combine b₁ b₂) canRoll cost := by
-  rw [ExceptT.run_bind]
-  refine isRollBound_bind combine h_can h_cost hx fun result => ?_
-  cases result with
-  | error _ => exact isRollBound_pure _ _ _ _
-  | ok value => exact hf value
+    (x >>= f).run.IsRollBound (combine b₁ b₂) canRoll cost :=
+  isRollBound_bind combine h_can h_cost hx fun
+    | .error _ => trivial
+    | .ok value => hf value
 
 /-- Roll bounds compose through an `OptionT` bind, under the side conditions of
 `isRollBound_bind`. A failure exits with no further rolls. -/
@@ -401,14 +376,10 @@ lemma isRollBound_optionT_bind {x : OptionT (FreeM P) α} {f : α → OptionT (F
       cost a (combine b b₂') = combine (cost a b) b₂')
     (hx : x.run.IsRollBound b₁ canRoll cost)
     (hf : ∀ value, (f value).run.IsRollBound b₂ canRoll cost) :
-    (x >>= f).run.IsRollBound (combine b₁ b₂) canRoll cost := by
-  change IsRollBound (FreeM.bind x.run fun result => match result with
-    | some value => (f value).run
-    | none => pure none) (combine b₁ b₂) canRoll cost
-  refine isRollBound_bind combine h_can h_cost hx fun result => ?_
-  cases result with
-  | none => exact isRollBound_pure _ _ _ _
-  | some value => exact hf value
+    (x >>= f).run.IsRollBound (combine b₁ b₂) canRoll cost :=
+  isRollBound_bind combine h_can h_cost hx fun
+    | none => trivial
+    | some value => hf value
 
 /-- Total roll bounds add under an `ExceptT` bind: an error exits with no further rolls. -/
 lemma isTotalRollBound_exceptT_bind {x : ExceptT ε (FreeM P) α}
@@ -479,8 +450,8 @@ lemma programProgress_liftBind_iff (a : P.A) (r : P.B a → FreeM P α) :
 theorem programProgress_of_nonempty [∀ a, Nonempty (P.B a)] (x : FreeM P α) :
     x.ProgramProgress := by
   induction x using FreeM.rec with
-  | pure a => exact programProgress_pure a
-  | liftBind a r ih => exact (programProgress_liftBind_iff a r).2 ⟨inferInstance, ih⟩
+  | pure _ => trivial
+  | liftBind a r ih => exact ⟨inferInstance, ih⟩
 
 /-- Mapping returned values preserves the reachable query tree and hence
 program progress. -/

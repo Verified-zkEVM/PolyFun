@@ -117,15 +117,14 @@ theorem map_apply (f : (e : E) → F e → G e) (x : P.Obj E)
   rfl
 
 @[simp]
-theorem map_id (x : P.Obj E) (d : S.Obj F x) :
-    map (fun _ y => y) x d = d := by
-  cases d; rfl
+theorem map_id (x : P.Obj E) (d : S.Obj F x) : map (fun _ y => y) x d = d :=
+  rfl
 
 theorem map_comp {H : E → Type uI}
     (g : (e : E) → G e → H e) (f : (e : E) → F e → G e)
     (x : P.Obj E) (d : S.Obj F x) :
-    map g x (map f x d) = map (fun e y => g e (f e y)) x d := by
-  cases d; rfl
+    map g x (map f x d) = map (fun e y => g e (f e y)) x d :=
+  rfl
 
 end Obj
 

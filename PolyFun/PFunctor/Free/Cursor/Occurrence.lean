@@ -138,33 +138,19 @@ def plug (occ : Occurrence target program n) (answer : P.B target)
     occurrences target occ.before = n := by
   induction occ with
   | here => rfl
-  | stepSame answer tail ih =>
-      change occurrences target
-        (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * tail.before) = _
-      rw [occurrences_cons_self, ih]
-  | stepOther hne answer tail ih =>
-      change occurrences target
-        (FreeMonoid.of (α := P.Idx) ⟨_, answer⟩ * tail.before) = _
-      rwa [occurrences_cons_of_ne hne]
+  | stepSame answer tail ih => exact (occurrences_cons_self ..).trans (congrArg (· + 1) ih)
+  | stepOther hne answer tail ih => exact (occurrences_cons_of_ne hne ..).trans ih
 
 @[simp] theorem trace_plug (occ : Occurrence target program n)
     (answer : P.B target) (suffix : Path (occ.resume answer)) :
     Path.trace program (occ.plug answer suffix) = occ.before *
-      (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * Path.trace (occ.resume answer) suffix) := by
-  change Path.trace program
-      (occ.toCursor.plug
-        (⟨answer, suffix⟩ : Path (FreeM.liftBind target occ.resume))) = _
-  rw [Cursor.trace_plug]
-  rfl
+      (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * Path.trace (occ.resume answer) suffix) :=
+  occ.toCursor.trace_plug (⟨answer, suffix⟩ : Path (FreeM.liftBind target occ.resume))
 
 @[simp] theorem output_plug (occ : Occurrence target program n)
     (answer : P.B target) (suffix : Path (occ.resume answer)) :
-    output program (occ.plug answer suffix) = output (occ.resume answer) suffix := by
-  change output program
-      (occ.toCursor.plug
-        (⟨answer, suffix⟩ : Path (FreeM.liftBind target occ.resume))) = _
-  rw [Cursor.output_plug]
-  rfl
+    output program (occ.plug answer suffix) = output (occ.resume answer) suffix :=
+  occ.toCursor.output_plug (⟨answer, suffix⟩ : Path (FreeM.liftBind target occ.resume))
 
 /-- An answer at the focused event and a path through the resulting residual. -/
 structure Completion (occ : Occurrence target program n) where
@@ -340,16 +326,11 @@ theorem completeFork_found (occurrence : Occurrence target program n) :
           occurrence := occurrence
           first := first
           second := second }) occurrence.complete := by
-  unfold completeFork Occurrence.complete
-  simp only [FreeM.bind, FreeM.map]
-  apply congrArg (FreeM.liftBind target)
-  funext firstAnswer
-  conv_rhs => rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-  apply congrArg (FreeM.bind (withPath (occurrence.resume firstAnswer)))
-  funext firstSuffix
-  apply congrArg (FreeM.liftBind target)
-  funext secondAnswer
-  rw [← FreeM.comp_map]
+  refine congrArg (FreeM.liftBind target) (funext fun firstAnswer => ?_)
+  rw [FreeM.bind_map]
+  refine congrArg (FreeM.bind _) (funext fun firstSuffix =>
+    congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_))
+  rw [FreeM.map_map]
   rfl
 
 /-- Observing a found fork is the corresponding observation of its two
@@ -362,12 +343,8 @@ theorem map_completeFork_found (occurrence : Occurrence target program n)
           occurrence := occurrence
           first := first
           second := second })) occurrence.complete := by
-  rw [completeFork_found]
-  rw [map_bind]
-  apply congrArg (FreeM.bind occurrence.complete)
-  funext first
-  rw [← FreeM.comp_map]
-  rfl
+  rw [completeFork_found, map_bind]
+  exact congrArg (FreeM.bind _) (funext fun first => FreeM.map_map _ _ _)
 
 /-- Extend a split result by one earlier occurrence of the target. -/
 def prependSame {next : P.B target → FreeM P α} (answer : P.B target) {n : Nat} :
@@ -386,11 +363,7 @@ theorem valid_prependSame [DecidableEq P.A] {next : P.B target → FreeM P α}
     (answer : P.B target) {n : Nat} (result : Split target (next answer) n)
     (hresult : result.Valid) : (prependSame answer result).Valid := by
   cases result with
-  | missing path =>
-      change occurrences target
-        (FreeMonoid.of (α := P.Idx) ⟨target, answer⟩ * Path.trace (next answer) path) ≤ n + 1
-      rw [occurrences_cons_self]
-      exact Nat.succ_le_succ hresult
+  | missing path => exact (occurrences_cons_self ..).trans_le (Nat.succ_le_succ hresult)
   | found occurrence => trivial
 
 theorem valid_prependOther [DecidableEq P.A] {a : P.A} {next : P.B a → FreeM P α}
@@ -398,11 +371,7 @@ theorem valid_prependOther [DecidableEq P.A] {a : P.A} {next : P.B a → FreeM P
     (result : Split target (next answer) n) (hresult : result.Valid) :
     (prependOther hne answer result).Valid := by
   cases result with
-  | missing path =>
-      change occurrences target (Path.trace (next answer) path) ≤ n at hresult
-      change occurrences target
-        (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * Path.trace (next answer) path) ≤ n
-      rwa [occurrences_cons_of_ne hne]
+  | missing path => exact (occurrences_cons_of_ne hne ..).trans_le hresult
   | found occurrence => trivial
 
 theorem completeFork_prependSame {next : P.B target → FreeM P α} (answer : P.B target) {n : Nat}
@@ -412,18 +381,11 @@ theorem completeFork_prependSame {next : P.B target → FreeM P α} (answer : P.
   cases result with
   | missing => rfl
   | found occurrence =>
-      simp only [prependSame, completeFork]
-      simp only [Occurrence.resume, FreeM.map]
-      apply congrArg (FreeM.liftBind target)
-      funext firstAnswer
+      refine congrArg (FreeM.liftBind target) (funext fun firstAnswer => ?_)
       rw [map_bind]
-      apply congrArg (FreeM.bind (withPath (occurrence.resume firstAnswer)))
-      funext firstSuffix
-      apply congrArg (FreeM.liftBind target)
-      funext secondAnswer
-      rw [← FreeM.comp_map]
-      apply congrArg (fun f => FreeM.map f (withPath (occurrence.resume secondAnswer)))
-      funext secondSuffix
+      refine congrArg (FreeM.bind _) (funext fun firstSuffix =>
+        congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_))
+      rw [FreeM.map_map]
       rfl
 
 theorem completeFork_prependOther {a : P.A} {next : P.B a → FreeM P α} (hne : a ≠ target)
@@ -433,18 +395,11 @@ theorem completeFork_prependOther {a : P.A} {next : P.B a → FreeM P α} (hne :
   cases result with
   | missing => rfl
   | found occurrence =>
-      simp only [prependOther, completeFork]
-      simp only [Occurrence.resume, FreeM.map]
-      apply congrArg (FreeM.liftBind target)
-      funext firstAnswer
+      refine congrArg (FreeM.liftBind target) (funext fun firstAnswer => ?_)
       rw [map_bind]
-      apply congrArg (FreeM.bind (withPath (occurrence.resume firstAnswer)))
-      funext firstSuffix
-      apply congrArg (FreeM.liftBind target)
-      funext secondAnswer
-      rw [← FreeM.comp_map]
-      apply congrArg (fun f => FreeM.map f (withPath (occurrence.resume secondAnswer)))
-      funext secondSuffix
+      refine congrArg (FreeM.bind _) (funext fun firstSuffix =>
+        congrArg (FreeM.liftBind target) (funext fun secondAnswer => ?_))
+      rw [FreeM.map_map]
       rfl
 
 theorem complete_prependSame {next : P.B target → FreeM P α} (answer : P.B target)
@@ -455,15 +410,8 @@ theorem complete_prependSame {next : P.B target → FreeM P α} (answer : P.B ta
   cases result with
   | missing => rfl
   | found occurrence =>
-      unfold complete Occurrence.completePath Occurrence.complete
-      simp only [FreeM.map]
-      apply congrArg (FreeM.liftBind target)
-      funext focusedAnswer
-      simp only [Occurrence.resume]
-      rw [← FreeM.comp_map]
-      conv_rhs => rw [← FreeM.comp_map, ← FreeM.comp_map]
-      apply congrArg (fun f => FreeM.map f (withPath (occurrence.resume focusedAnswer)))
-      funext suffix
+      refine congrArg (FreeM.liftBind target) (funext fun focusedAnswer => ?_)
+      rw [FreeM.map_map, FreeM.map_map, FreeM.map_map]
       rfl
 
 theorem complete_prependOther {a : P.A} {next : P.B a → FreeM P α}
@@ -475,15 +423,8 @@ theorem complete_prependOther {a : P.A} {next : P.B a → FreeM P α}
   cases result with
   | missing => rfl
   | found occurrence =>
-      unfold complete Occurrence.completePath Occurrence.complete
-      simp only [FreeM.map]
-      apply congrArg (FreeM.liftBind target)
-      funext focusedAnswer
-      simp only [Occurrence.resume]
-      rw [← FreeM.comp_map]
-      conv_rhs => rw [← FreeM.comp_map, ← FreeM.comp_map]
-      apply congrArg (fun f => FreeM.map f (withPath (occurrence.resume focusedAnswer)))
-      funext suffix
+      refine congrArg (FreeM.liftBind target) (funext fun focusedAnswer => ?_)
+      rw [FreeM.map_map, FreeM.map_map, FreeM.map_map]
       rfl
 
 end Split
@@ -565,8 +506,7 @@ theorem splitAtValid_liftBind_other [DecidableEq P.A] {target a : P.A}
           ⟨Split.prependOther hne answer result.val,
             Split.valid_prependOther hne answer result.val result.property⟩)
           (splitAtValid target (next answer) n) := by
-  rw (occs := .pos [1]) [splitAtValid.eq_def]
-  simp only [dite_eq_right hne]
+  simp only [splitAtValid, dite_eq_right hne]
 
 @[simp] theorem splitAt_pure [DecidableEq P.A] (target : P.A) (value : α) (n : Nat) :
     splitAt target (pure value : FreeM P α) n = pure (.missing ⟨⟩) := rfl
@@ -575,68 +515,35 @@ theorem splitAtValid_liftBind_other [DecidableEq P.A] {target a : P.A}
 path-producing execution exactly. -/
 theorem splitAt_bind_complete [DecidableEq P.A] (target : P.A) : (program : FreeM P α) → (n : Nat) →
     FreeM.bind (splitAt target program n) Split.complete = withPath program := by
-  intro program
+  intro program n
   -- The structural recursor presents the constructor `liftBind`, which is what `splitAt`
   -- and `withPath` unfold on.
-  induction program using FreeM.rec with
-  | pure value =>
-      intro n
-      rfl
+  induction program using FreeM.rec generalizing n with
+  | pure value => rfl
   | liftBind a next ih =>
-      intro n
       by_cases h : a = target
       · subst target
         cases n with
         | zero =>
             simp only [splitAt, withPath]
-            apply congrArg (FreeM.liftBind a)
-            funext answer
-            rw [← FreeM.comp_map]
-            rfl
+            exact congrArg (FreeM.liftBind a) (funext fun answer => FreeM.map_map _ _ _)
         | succ n =>
             simp only [splitAt, withPath]
-            apply congrArg (FreeM.liftBind a)
-            funext answer
-            rw [show FreeM.bind (FreeM.map (Split.prependSame answer)
-                (splitAt a (next answer) n)) Split.complete =
-              FreeM.bind (splitAt a (next answer) n)
-                (fun result => Split.complete (Split.prependSame answer result)) by
-              rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-              rfl]
-            simp_rw [Split.complete_prependSame]
-            let addPrefix : Path (next answer) → Path (FreeM.liftBind a next) :=
-              fun path => ⟨answer, path⟩
-            change FreeM.bind (splitAt a (next answer) n)
-                (fun result => FreeM.map addPrefix (Split.complete result)) =
-              FreeM.map addPrefix (withPath (next answer))
-            rw [← map_bind, ih answer n]
+            refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
+            rw [← ih answer n, map_bind, FreeM.bind_map]
+            exact congrArg (FreeM.bind _) (funext (Split.complete_prependSame answer))
       · simp only [splitAt, dite_eq_right h, withPath]
-        apply congrArg (FreeM.liftBind a)
-        funext answer
-        rw [show FreeM.bind (FreeM.map (Split.prependOther h answer)
-              (splitAt target (next answer) n)) Split.complete =
-            FreeM.bind (splitAt target (next answer) n)
-              (fun result => Split.complete (Split.prependOther h answer result)) by
-            rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-            rfl]
-        simp_rw [Split.complete_prependOther]
-        let addPrefix : Path (next answer) → Path (FreeM.liftBind a next) :=
-          fun path => ⟨answer, path⟩
-        change FreeM.bind (splitAt target (next answer) n)
-            (fun result => FreeM.map addPrefix (Split.complete result)) =
-          FreeM.map addPrefix (withPath (next answer))
-        rw [← map_bind, ih answer n]
+        refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
+        rw [← ih answer n, map_bind, FreeM.bind_map]
+        exact congrArg (FreeM.bind _) (funext (Split.complete_prependOther h answer))
 
 /-- Erasing validity certificates from `splitAtValid` recovers `splitAt`. -/
 theorem map_val_splitAtValid [DecidableEq P.A] (target : P.A) : (program : FreeM P α) → (n : Nat) →
     FreeM.map Subtype.val (splitAtValid target program n) = splitAt target program n := by
-  intro program
-  induction program using FreeM.rec with
-  | pure value =>
-      intro n
-      rfl
+  intro program n
+  induction program using FreeM.rec generalizing n with
+  | pure value => rfl
   | liftBind a next ih =>
-      intro n
       by_cases h : a = target
       · subst target
         cases n with
@@ -645,24 +552,11 @@ theorem map_val_splitAtValid [DecidableEq P.A] (target : P.A) : (program : FreeM
             simp [splitAt]
         | succ n =>
             rw [splitAtValid_liftBind_same_succ]
-            simp only [splitAt, FreeM.map]
-            apply congrArg (FreeM.liftBind a)
-            funext answer
-            rw [← FreeM.comp_map]
-            change FreeM.map (Split.prependSame answer ∘ Subtype.val)
-                (splitAtValid a (next answer) n) =
-              FreeM.map (Split.prependSame answer) (splitAt a (next answer) n)
-            rw [FreeM.comp_map, ih answer n]
+            simp only [splitAt, FreeM.map_liftBind, ← ih, FreeM.map_map]
+            rfl
       · rw [splitAtValid_liftBind_other h]
-        simp only [splitAt, dite_eq_right h, FreeM.map]
-        apply congrArg (FreeM.liftBind a)
-        funext answer
-        rw [← FreeM.comp_map]
-        change FreeM.map (Split.prependOther h answer ∘ Subtype.val)
-            (splitAtValid target (next answer) n) =
-          FreeM.map (Split.prependOther h answer)
-            (splitAt target (next answer) n)
-        rw [FreeM.comp_map, ih answer n]
+        simp only [splitAt, dite_eq_right h, FreeM.map_liftBind, ← ih, FreeM.map_map]
+        rfl
 
 /-- Completing a certified split recovers the original path-producing
 execution. This is the certified analogue of `splitAt_bind_complete`. -/
@@ -670,9 +564,7 @@ theorem splitAtValid_bind_complete [DecidableEq P.A] (target : P.A)
     (program : FreeM P α) (n : Nat) :
     FreeM.bind (splitAtValid target program n)
         (fun result => Split.complete result.val) = withPath program := by
-  rw [← splitAt_bind_complete target program n,
-    ← map_val_splitAtValid target program n]
-  rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
+  rw [← splitAt_bind_complete target program n, ← map_val_splitAtValid, FreeM.bind_map]
   rfl
 
 /-- Execute to occurrence `n`, retain its typed prefix, and complete the call twice in sequence.
@@ -714,9 +606,7 @@ theorem splitAtValid_bind_completeFork [DecidableEq P.A] (target : P.A)
     (program : FreeM P α) (n : Nat) :
     FreeM.bind (splitAtValid target program n)
         (fun result => Split.completeFork result.val) = forkAt target program n := by
-  unfold forkAt
-  rw [← map_val_splitAtValid target program n]
-  rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
+  rw [forkAt, ← map_val_splitAtValid, FreeM.bind_map]
   rfl
 
 @[simp] theorem forkAt_pure [DecidableEq P.A] (target : P.A) (value : α) (n : Nat) :
@@ -733,18 +623,10 @@ theorem forkAt_liftBind_same_succ [DecidableEq P.A] (target : P.A)
       FreeM.liftBind target fun answer =>
         FreeM.map (Option.map (ForkView.prependSame answer))
           (forkAt target (next answer) n) := by
-  unfold forkAt
-  simp only [splitAt]
-  apply congrArg (FreeM.liftBind target)
-  funext answer
-  rw [show FreeM.bind (FreeM.map (Split.prependSame answer)
-        (splitAt target (next answer) n)) Split.completeFork =
-      FreeM.bind (splitAt target (next answer) n)
-        (fun result => Split.completeFork (Split.prependSame answer result)) by
-      rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-      rfl]
-  simp_rw [Split.completeFork_prependSame]
-  rw [← map_bind]
+  simp only [forkAt, splitAt]
+  refine congrArg (FreeM.liftBind target) (funext fun answer => ?_)
+  rw [FreeM.bind_map, map_bind]
+  exact congrArg (FreeM.bind _) (funext (Split.completeFork_prependSame answer))
 
 theorem forkAt_liftBind_other [DecidableEq P.A] {target a : P.A}
     (hne : a ≠ target) (next : P.B a → FreeM P α) (n : Nat) :
@@ -752,18 +634,10 @@ theorem forkAt_liftBind_other [DecidableEq P.A] {target a : P.A}
       FreeM.liftBind a fun answer =>
         FreeM.map (Option.map (ForkView.prependOther hne answer))
           (forkAt target (next answer) n) := by
-  unfold forkAt
-  simp only [splitAt, dite_eq_right hne]
-  apply congrArg (FreeM.liftBind a)
-  funext answer
-  rw [show FreeM.bind (FreeM.map (Split.prependOther hne answer)
-        (splitAt target (next answer) n)) Split.completeFork =
-      FreeM.bind (splitAt target (next answer) n)
-        (fun result => Split.completeFork (Split.prependOther hne answer result)) by
-      rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-      rfl]
-  simp_rw [Split.completeFork_prependOther]
-  rw [← map_bind]
+  simp only [forkAt, splitAt, dite_eq_right hne]
+  refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
+  rw [FreeM.bind_map, map_bind]
+  exact congrArg (FreeM.bind _) (funext (Split.completeFork_prependOther hne answer))
 
 
 end PFunctor.FreeM.Cursor

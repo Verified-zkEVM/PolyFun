@@ -144,18 +144,8 @@ def Hom.comp {C D E : Comonoid.{uA, uB}} (f : Hom C D) (g : Hom D E) : Hom C E w
   map_counit := by
     rw [← Lens.comp_assoc, g.map_counit, f.map_counit]
   map_comul := by
-    calc
-      E.comul ∘ₗ (g.toLens ∘ₗ f.toLens) =
-          (E.comul ∘ₗ g.toLens) ∘ₗ f.toLens := rfl
-      _ = ((g.toLens ◃ₗ g.toLens) ∘ₗ D.comul) ∘ₗ f.toLens := by
-        rw [g.map_comul]
-      _ = (g.toLens ◃ₗ g.toLens) ∘ₗ (D.comul ∘ₗ f.toLens) := rfl
-      _ = (g.toLens ◃ₗ g.toLens) ∘ₗ
-          ((f.toLens ◃ₗ f.toLens) ∘ₗ C.comul) := by
-        rw [f.map_comul]
-      _ = ((g.toLens ∘ₗ f.toLens) ◃ₗ (g.toLens ∘ₗ f.toLens)) ∘ₗ
-          C.comul := by
-        rw [Lens.compMap_comp, Lens.comp_assoc]
+    rw [← Lens.comp_assoc, g.map_comul, Lens.comp_assoc, f.map_comul, Lens.compMap_comp,
+      Lens.comp_assoc]
 
 @[simp] theorem Hom.id_toLens (C : Comonoid.{uA, uB}) :
     (Hom.id C).toLens = Lens.id C.carrier := rfl
@@ -224,42 +214,9 @@ theorem Hom.map_comulN {C D : Comonoid.{uA, uB}} (f : Hom C D) (n : ℕ) :
   induction n with
   | zero => simpa using f.map_counit
   | succ n ih =>
-      have hleft :
-          (Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ (f.toLens ◃ₗ f.toLens) =
-            f.toLens ◃ₗ (f.toLens.compNthMap n ∘ₗ C.comulN n) := by
-        calc
-          _ = (Lens.id D.carrier ∘ₗ f.toLens) ◃ₗ
-                (D.comulN n ∘ₗ f.toLens) :=
-              (Lens.compMap_comp f.toLens f.toLens
-                (Lens.id D.carrier) (D.comulN n)).symm
-          _ = _ := by rw [Lens.id_comp, ih]
-      have hright :
-          (f.toLens ◃ₗ f.toLens.compNthMap n) ∘ₗ
-              (Lens.id C.carrier ◃ₗ C.comulN n) =
-            f.toLens ◃ₗ (f.toLens.compNthMap n ∘ₗ C.comulN n) := by
-        calc
-          _ = (f.toLens ∘ₗ Lens.id C.carrier) ◃ₗ
-                (f.toLens.compNthMap n ∘ₗ C.comulN n) :=
-              (Lens.compMap_comp (Lens.id C.carrier) (C.comulN n)
-                f.toLens (f.toLens.compNthMap n)).symm
-          _ = _ := by rw [Lens.comp_id]
-      change ((Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ D.comul) ∘ₗ f.toLens =
-        (f.toLens ◃ₗ f.toLens.compNthMap n) ∘ₗ
-          ((Lens.id C.carrier ◃ₗ C.comulN n) ∘ₗ C.comul)
-      calc
-        ((Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ D.comul) ∘ₗ f.toLens =
-            (Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ
-              (D.comul ∘ₗ f.toLens) := rfl
-        _ = (Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ
-              ((f.toLens ◃ₗ f.toLens) ∘ₗ C.comul) := by rw [f.map_comul]
-        _ = ((Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ
-              (f.toLens ◃ₗ f.toLens)) ∘ₗ C.comul := rfl
-        _ = ((f.toLens ◃ₗ f.toLens.compNthMap n) ∘ₗ
-              (Lens.id C.carrier ◃ₗ C.comulN n)) ∘ₗ C.comul := by
-                exact congrArg (fun l => l ∘ₗ C.comul) (hleft.trans hright.symm)
-        _ = (f.toLens ◃ₗ f.toLens.compNthMap n) ∘ₗ
-              ((Lens.id C.carrier ◃ₗ C.comulN n) ∘ₗ C.comul) :=
-                Lens.comp_assoc _ _ _
+      change (Lens.id D.carrier ◃ₗ D.comulN n) ∘ₗ (D.comul ∘ₗ f.toLens) = _
+      rw [f.map_comul]
+      exact congrArg (fun l => (f.toLens ◃ₗ l) ∘ₗ C.comul) ih
 
 /-! ## State systems (Niu–Spivak Ex 7.22) -/
 
@@ -309,27 +266,11 @@ The argument is a get/put `Lens.State`. -/
 def ofStateLens (L : Lens.State S T) [L.IsVeryWellBehaved] :
     Comonoid.Hom (stateComonoid S) (stateComonoid T) where
   toLens := L
-  map_counit := by
-    refine Lens.ext _ _ (fun _ => rfl) (fun s => ?_)
-    funext _
-    exact Lens.State.put_get (L := L) s
+  map_counit := Lens.ext _ _ (fun _ => rfl) fun s => funext fun _ => Lens.State.put_get (L := L) s
   map_comul := by
-    have hA : ∀ s, ((stateComonoid T).comul ∘ₗ L).toFunA s =
-        ((L ◃ₗ L) ∘ₗ (stateComonoid S).comul).toFunA s := fun s => by
-      apply Sigma.ext
-      · rfl
-      · exact heq_of_eq (funext fun t => (Lens.State.get_put (L := L) s t).symm)
-    apply Lens.ext _ _ hA
-    intro s
-    apply eq_of_heq
-    have hraw : ((stateComonoid T).comul ∘ₗ L).toFunB s =
-        ((L ◃ₗ L) ∘ₗ (stateComonoid S).comul).toFunB s := by
-      funext d
-      exact (Lens.State.put_put (L := L) s d.1 d.2).symm
-    have hcast : (hA s ▸ ((L ◃ₗ L) ∘ₗ (stateComonoid S).comul).toFunB s) ≍
-        ((L ◃ₗ L) ∘ₗ (stateComonoid S).comul).toFunB s :=
-      eqRec_heq_self _ _
-    exact (heq_of_eq hraw).trans hcast.symm
+    refine Lens.ext_heq _ _ (funext fun s => ?_) (heq_of_eq (funext₂ fun s d => ?_))
+    · exact congrArg (Sigma.mk _) (funext fun t => (Lens.State.get_put (L := L) s t).symm)
+    · exact (Lens.State.put_put (L := L) s d.1 d.2).symm
 
 @[simp] theorem ofStateLens_toLens (L : Lens.State S T) [L.IsVeryWellBehaved] :
     (ofStateLens L).toLens = L := rfl

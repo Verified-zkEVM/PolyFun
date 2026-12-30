@@ -66,31 +66,18 @@ leaf payload. This recovers the original program exactly. -/
 @[simp] theorem map_output_withPath : (program : FreeM P α) →
     FreeM.map (output program) (withPath program) = program
   | .pure _ => rfl
-  | .liftBind a next => by
-      simp only [withPath, FreeM.map]
-      apply congrArg (FreeM.liftBind a)
-      funext answer
-      rw [← FreeM.comp_map]
-      exact map_output_withPath (next answer)
+  | .liftBind a next => congrArg (FreeM.liftBind a) (funext fun answer =>
+      (FreeM.map_map ..).trans (map_output_withPath (next answer)))
 
 /-- Binding after path execution exposes the root answer and tail path
 without leaving a dependent `map` in the term. -/
-theorem withPath_liftBind_bind {γ : Type w} (a : P.A)
-    (next : P.B a → FreeM P α)
+theorem withPath_liftBind_bind {γ : Type w} (a : P.A) (next : P.B a → FreeM P α)
     (k : Path (FreeM.liftBind a next) → FreeM P γ) :
     FreeM.bind (withPath (FreeM.liftBind a next)) k =
       FreeM.liftBind a fun answer =>
         FreeM.bind (withPath (next answer)) fun suffix =>
-          k (⟨answer, suffix⟩ : Path (FreeM.liftBind a next)) := by
-  change FreeM.liftBind a (fun answer =>
-      FreeM.bind
-        (FreeM.map (fun path : Path (next answer) =>
-          (⟨answer, path⟩ : Path (FreeM.liftBind a next)))
-          (withPath (next answer))) k) = _
-  apply congrArg (FreeM.liftBind a)
-  funext answer
-  rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
-  rfl
+          k (⟨answer, suffix⟩ : Path (FreeM.liftBind a next)) :=
+  congrArg (FreeM.liftBind a) (funext fun _ => FreeM.bind_map ..)
 
 namespace Path
 
@@ -123,21 +110,16 @@ theorem positions_liftBind (a : P.A) (next : P.B a → FreeM P α)
 
 /-- Two handlers that agree at the positions visited by `ofHandler choose` select the same path.
 The hypothesis uses `positions`, which hides how the event trace is represented. -/
-theorem ofHandler_eq_of_agree_positions (choose choose' : (a : P.A) → P.B a)
-    (program : FreeM P α)
+theorem ofHandler_eq_of_agree_positions (choose choose' : (a : P.A) → P.B a) (program : FreeM P α)
     (h : ∀ a ∈ positions program (ofHandler choose program), choose' a = choose a) :
     ofHandler choose' program = ofHandler choose program := by
   induction program with
   | pure _ => rfl
   | lift_bind a next ih =>
-      change ∀ a' ∈ a :: positions (next (choose a)) (ofHandler choose (next (choose a))),
-        choose' a' = choose a' at h
-      have ha := h a (List.mem_cons_self ..)
       change (⟨choose' a, ofHandler choose' (next (choose' a))⟩ : Path (FreeM.liftBind a next)) =
         ⟨choose a, ofHandler choose (next (choose a))⟩
-      rw [ha]
-      exact congrArg (fun path => (⟨choose a, path⟩ : Path (FreeM.liftBind a next)))
-        (ih (choose a) fun a' ha' => h a' (List.mem_cons_of_mem a ha'))
+      rw [h a List.mem_cons_self]
+      exact congrArg (Sigma.mk (choose a)) (ih _ fun a' ha' => h a' (List.mem_cons_of_mem a ha'))
 
 /-- Number of operation-answer steps in a completed typed path. -/
 def length : (program : FreeM P α) → Path program → Nat
@@ -159,10 +141,7 @@ path pulled back to the source program. -/
       length program (Path.pullMap f program path) =
         length (FreeM.map f program) path
   | .pure _, _ => rfl
-  | .liftBind _ next, ⟨answer, tail⟩ => by
-      change length (next answer) (Path.pullMap f (next answer) tail) + 1 =
-        length (FreeM.map f (next answer)) tail + 1
-      exact congrArg (fun n => n + 1) (length_pullMap f (next answer) tail)
+  | .liftBind _ next, ⟨answer, tail⟩ => congrArg (· + 1) (length_pullMap f (next answer) tail)
 
 /-- The typed path length agrees with the length of its erased event trace. -/
 theorem length_eq_length_trace (program : FreeM P α) (path : Path program) :
@@ -171,9 +150,7 @@ theorem length_eq_length_trace (program : FreeM P α) (path : Path program) :
   | pure x => rfl
   | lift_bind a next ih =>
       rcases path with ⟨answer, tail⟩
-      change length (next answer) tail + 1 =
-        (trace (next answer) tail).toList.length + 1
-      exact congrArg (fun n => n + 1) (ih answer tail)
+      exact congrArg (· + 1) (ih answer tail)
 
 /-- Agreement on the operations visited by one deterministic execution preserves its entire
 typed path. The alternative handler may differ arbitrarily on unvisited operations. -/
@@ -181,10 +158,8 @@ theorem ofHandler_eq_of_agree_trace (choose choose' : (a : P.A) → P.B a)
     (program : FreeM P α)
     (h : ∀ a ∈ (trace program (ofHandler choose program)).toList.map Sigma.fst,
       choose' a = choose a) :
-    ofHandler choose' program = ofHandler choose program := by
-  apply ofHandler_eq_of_agree_positions
-  intro a ha
-  exact h a ha
+    ofHandler choose' program = ofHandler choose program :=
+  ofHandler_eq_of_agree_positions choose choose' program h
 
 end Path
 
@@ -194,8 +169,7 @@ theorem output_ofHandler {α : Type uB} (choose : (a : P.A) → P.B a) (program 
       FreeM.liftM (m := Id) choose program := by
   induction program with
   | pure _ => rfl
-  | lift_bind a next ih =>
-      exact ih (choose a)
+  | lift_bind a next ih => exact ih (choose a)
 
 /-- Execute a free program while retaining only the number of steps in its
 completed typed path. This is the nondependent length projection of
@@ -206,25 +180,11 @@ def withPathLength (program : FreeM P α) : FreeM P Nat :=
 @[simp] theorem withPathLength_pure (x : α) :
     withPathLength (pure x : FreeM P α) = pure 0 := rfl
 
-theorem withPathLength_liftBind (a : P.A)
-    (next : P.B a → FreeM P α) :
+theorem withPathLength_liftBind (a : P.A) (next : P.B a → FreeM P α) :
     withPathLength (FreeM.liftBind a next) =
       FreeM.liftBind a fun answer =>
-        FreeM.map (fun length => length + 1) (withPathLength (next answer)) := by
-  unfold withPathLength
-  change FreeM.liftBind a (fun answer =>
-      FreeM.map (Path.length (FreeM.liftBind a next))
-        (FreeM.map (fun path : Path (next answer) =>
-          (⟨answer, path⟩ : Path (FreeM.liftBind a next)))
-          (withPath (next answer)))) =
-    FreeM.liftBind a (fun answer =>
-      FreeM.map (fun length => length + 1)
-        (FreeM.map (Path.length (next answer)) (withPath (next answer))))
-  apply congrArg (FreeM.liftBind a)
-  funext answer
-  rw [← FreeM.comp_map, ← FreeM.comp_map]
-  apply congrArg (fun f => FreeM.map f (withPath (next answer)))
-  funext tail
-  rfl
+        FreeM.map (fun length => length + 1) (withPathLength (next answer)) :=
+  congrArg (FreeM.liftBind a) (funext fun answer =>
+    (FreeM.map_map ..).trans (FreeM.comp_map (· + 1) (Path.length (next answer)) _))
 
 end PFunctor.FreeM

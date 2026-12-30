@@ -61,20 +61,17 @@ private def step : Bool → Unit ⊕ Trial.Obj Bool
 /-- Repeatedly request a trial. The first true answer ends the computation. -/
 def tree : Resumption Trial Unit := corec step false
 
-private theorem corec_true : corec step true = pure () := by
-  apply eq_of_dest_eq
-  simp [step]
+private theorem corec_true : corec step true = pure () :=
+  eq_of_dest_eq (by simp [step])
 
 /-- One unfolding of `tree`: a trial, followed by `pure ()` on success and `tree` again
 otherwise. -/
 theorem tree_eq_query : tree = query () (fun b : Bool => if b then pure () else tree) := by
-  apply eq_of_dest_eq
-  simp only [tree, dest_corec, dest_query, step, Sum.map_inr, Sum.inr.injEq]
-  change PFunctor.Obj.mk (P := Trial) () (fun b : Bool => corec step b) =
-    PFunctor.Obj.mk (P := Trial) () _
-  congr 1
-  funext b
-  cases b <;> simp [corec_true]
+  have h : corec step = fun b => if b then pure () else tree :=
+    funext fun | true => corec_true | false => rfl
+  refine eq_of_dest_eq ((dest_corec step false).trans ?_)
+  rw [h]
+  rfl
 
 variable {S : Type*} [MeasurableSpace S]
 
@@ -99,9 +96,8 @@ theorem measurable_observe (K : Kernel S (Bool × S)) {c : S → ℝ≥0∞} (hc
   induction n with
   | zero => exact measurable_const
   | succ n ih =>
-    refine hc.add (Measurable.lintegral_kernel ?_)
-    exact Measurable.ite (measurable_fst (measurableSet_singleton true))
-      measurable_const (ih.comp measurable_snd)
+    exact hc.add (Measurable.ite (measurable_fst (measurableSet_singleton true))
+      measurable_const (ih.comp measurable_snd)).lintegral_kernel
 
 /-- The finite observation is the expected-charge fold of the actual truncated retry program. -/
 theorem wpFold_truncate_tree (K : Kernel S (Bool × S)) (c : S → ℝ≥0∞) (done cut : ℝ≥0∞)
@@ -111,14 +107,12 @@ theorem wpFold_truncate_tree (K : Kernel S (Bool × S)) (c : S → ℝ≥0∞) (
         observe K c done cut n s := by
   induction n generalizing s with
   | zero =>
-    rw [tree_eq_query, truncate_query_zero]
+    rw [tree_eq_query]
     rfl
   | succ n ih =>
     rw [tree_eq_query, truncate_query_succ, FreeM.wpFold_liftBind,
       OpSpec.statefulExpectedCharge_apply, observe]
-    congr 1
-    apply lintegral_congr
-    rintro ⟨b, t⟩
+    refine congrArg (c s + ·) (lintegral_congr fun ⟨b, t⟩ => ?_)
     cases b <;> simp [ih]
 
 /-- The cost and terminal observation of unbounded retries is the limit of finite observations. -/
@@ -177,11 +171,10 @@ theorem expectedCharge_tree_le_div_of_retry_mass_le (hI : Preserves K I) {p : �
     expectedCharge (fun _ => K) (fun _ => c) tree (fun _ _ => 0) s ≤ C / p := by
   rw [expectedCharge_tree]
   refine iSup_le fun n => (observe_cost_le_geom_sum hI hq hc n s hs).trans ?_
-  have h := sum_le_tsum (f := fun i : ℕ => (1 - p) ^ i) (Finset.range n)
-  have hfin : 1 - p ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self
-  have hsub := (ENNReal.cancel_of_ne hfin).tsub_tsub_cancel_of_le hp
-  simpa [ENNReal.tsum_geometric, hsub, div_eq_mul_inv]
-    using mul_le_mul_right h C
+  calc C * ∑ i ∈ Finset.range n, (1 - p) ^ i
+    _ ≤ C * ∑' i, (1 - p) ^ i := mul_le_mul_right (sum_le_tsum _) C
+    _ = C / p := by
+      rw [ENNReal.tsum_geometric, ENNReal.sub_sub_cancel ENNReal.one_ne_top hp, div_eq_mul_inv]
 
 /-- Each finite lossless execution has either succeeded or exhausted its trial limit. -/
 private theorem success_add_tail (K : Kernel S (Bool × S)) [IsMarkovKernel K] (n : ℕ) (s : S) :
@@ -191,11 +184,8 @@ private theorem success_add_tail (K : Kernel S (Bool × S)) [IsMarkovKernel K] (
   | succ n ih =>
     simp only [observe, Pi.zero_apply, zero_add]
     rw [← lintegral_add_left]
-    · have hsum : ∀ z : Bool × S, (if z.1 then (1 : ℝ≥0∞) else observe K 0 1 0 n z.2) +
-          (if z.1 then 0 else observe K 0 0 1 n z.2) = 1 := by
-        rintro ⟨b,t⟩
-        cases b <;> simp [ih]
-      simp [hsum]
+    · calc _ = ∫⁻ _, 1 ∂K s := lintegral_congr fun ⟨b, t⟩ => by cases b <;> simp [ih]
+           _ = 1 := by simp
     · exact Measurable.ite (measurable_fst (measurableSet_singleton true)) measurable_const
         ((measurable_observe K measurable_const 1 0 n).comp measurable_snd)
 
@@ -204,20 +194,17 @@ private theorem success_add_tail (K : Kernel S (Bool × S)) [IsMarkovKernel K] (
 private theorem iSup_success_eq_one [IsMarkovKernel K] (hI : Preserves K I)
     (hq : ∀ s, I s → K s {z | z.1 = false} ≤ q) (hq' : q < 1) (s : S) (hs : I s) :
     (⨆ n, observe K 0 1 0 n s) = 1 := by
-  apply le_antisymm
-  · exact iSup_le fun n => (le_self_add ..).trans_eq (success_add_tail K n s)
-  · have hb (n : ℕ) : 1 ≤ (⨆ j, observe K 0 1 0 j s) + q ^ n := by
-      calc 1 = _ := (success_add_tail K n s).symm
-           _ ≤ _ := add_le_add (le_iSup (fun j => observe K 0 1 0 j s) n) (tail_le_pow hI hq n s hs)
-    have hlim := (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq').const_add
-      (⨆ j, observe K 0 1 0 j s)
-    simpa using ge_of_tendsto hlim (Eventually.of_forall hb)
+  refine le_antisymm (iSup_le fun n => le_self_add.trans_eq (success_add_tail K n s)) ?_
+  have hb (n : ℕ) : 1 ≤ (⨆ j, observe K 0 1 0 j s) + q ^ n :=
+    calc 1 = _ := (success_add_tail K n s).symm
+         _ ≤ _ := add_le_add (le_iSup (fun j => observe K 0 1 0 j s) n) (tail_le_pow hI hq n s hs)
+  have hlim := (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq').const_add
+    (⨆ j, observe K 0 1 0 j s)
+  simpa using ge_of_tendsto' hlim hb
 
 private theorem retryMass_le_one_sub (K : Kernel S (Bool × S)) [IsSubprobabilityKernel K] (s : S) :
     K s {z | z.1 = false} ≤ 1 - K s {z | z.1 = true} := by
-  have heq : {z : Bool × S | z.1 = false} = {z : Bool × S | z.1 = true}ᶜ := by
-    ext ⟨b,t⟩
-    cases b <;> simp
+  have heq : {z : Bool × S | z.1 = false} = {z : Bool × S | z.1 = true}ᶜ := by ext; simp
   have hm : MeasurableSet {z : Bool × S | z.1 = true} :=
     measurable_fst (measurableSet_singleton true)
   rw [heq, measure_compl hm (measure_ne_top _ _)]
@@ -228,10 +215,8 @@ the unbounded resumption, from each invariant state. -/
 theorem expectedCharge_tree_le_div [IsSubprobabilityKernel K] (hI : Preserves K I) {p : ℝ≥0∞}
     (hsucc : ∀ s, I s → p ≤ K s {z | z.1 = true})
     (hc : ∀ s, I s → c s ≤ C) (s : S) (hs : I s) :
-    expectedCharge (fun _ => K) (fun _ => c) tree (fun _ _ => 0) s ≤ C / p := by
-  have hp : p ≤ 1 :=
-    (hsucc s hs).trans ((measure_mono (Set.subset_univ _)).trans (K.measure_univ_le s))
-  exact expectedCharge_tree_le_div_of_retry_mass_le hI hp
+    expectedCharge (fun _ => K) (fun _ => c) tree (fun _ _ => 0) s ≤ C / p :=
+  expectedCharge_tree_le_div_of_retry_mass_le hI ((hsucc s hs).trans (K.measure_le_one s _))
     (fun t ht => (retryMass_le_one_sub K t).trans (tsub_le_tsub_left (hsucc t ht) _)) hc s hs
 
 /-- Eventual success has mass one when every reached state has a positive uniform chance of
@@ -241,9 +226,8 @@ theorem expectedCharge_tree_success [IsMarkovKernel K] {p : ℝ≥0∞} (hp : 0 
     (s : S) (hs : I s) :
     expectedCharge (fun _ => K) (fun _ _ => 0) tree (fun _ _ => 1) s = 1 := by
   rw [expectedCharge_tree]
-  apply iSup_success_eq_one hI (q := 1 - p) _ _ s hs
-  · intro t ht
-    exact (retryMass_le_one_sub K t).trans (tsub_le_tsub_left (hsucc t ht) _)
-  · exact ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hp.ne'
+  exact iSup_success_eq_one hI
+    (fun t ht => (retryMass_le_one_sub K t).trans (tsub_le_tsub_left (hsucc t ht) _))
+    (ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hp.ne') s hs
 
 end PFunctor.Resumption.Retry

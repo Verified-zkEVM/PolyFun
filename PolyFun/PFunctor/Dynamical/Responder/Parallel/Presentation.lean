@@ -88,122 +88,43 @@ def parallel
   toWitness _ witness :=
     (f.toWitness _ witness.1, g.toWitness _ witness.2)
   map_step := by
-    intro state witness
-    have hf := f.map_step state.1 witness.1
-    have hg := g.map_step state.2 witness.2
+    rintro state ⟨leftWitness, rightWitness⟩
+    have hf := f.map_step state.1 leftWitness
+    have hg := g.map_step state.2 rightWitness
+    have hBase : (Responder.parallel target₁ target₂).behavior
+        (f.toState state.1, g.toState state.2) =
+          (Responder.parallel source₁ source₂).behavior state := by
+      rw [parallel_behavior, parallel_behavior, f.behavior_eq _ leftWitness,
+        g.behavior_eq _ rightWitness]
     dsimp [displayedTotalStep, totalMap] at hf hg ⊢
-    apply Sigma.ext_iff.mpr
-    constructor
-    · apply Sigma.ext_iff.mpr
-      constructor
-      · calc
-          _ = parallelBehavior
-              (target₁.behavior (f.toState state.1))
-              (target₂.behavior (g.toState state.2)) :=
-            parallel_behavior _ _ _
-          _ = parallelBehavior
-              (source₁.behavior state.1) (source₂.behavior state.2) := by
-            rw [f.behavior_eq state.1 witness.1,
-              g.behavior_eq state.2 witness.2]
-          _ = _ := (parallel_behavior _ _ _).symm
-      · apply Function.hfunext rfl
-        intro operation operation' hOperation
-        cases hOperation
-        apply Function.hfunext rfl
-        intro contract contract' hContract
-        cases hContract
-        cases operation with
-        | left operation =>
-            apply ulift_heq
-            exact congr_arg_heq
-              (fun step => step.1.2 operation contract.down) hf
-        | right operation =>
-            apply ulift_heq
-            exact congr_arg_heq
-              (fun step => step.1.2 operation contract.down) hg
-        | both leftOperation rightOperation =>
-            apply prod_heq
-            · exact congr_arg_heq
-                (fun step => step.1.2 leftOperation contract.1) hf
-            · exact congr_arg_heq
-                (fun step => step.1.2 rightOperation contract.2) hg
-    · apply Function.hfunext
-      · apply congrArg
-          (Display.mStep (Display.responder
-            (Display.parallelSum S T))).sigmaPFunctor.B
-        apply Sigma.ext_iff.mpr
-        constructor
-        · calc
-            _ = parallelBehavior
-                (target₁.behavior (f.toState state.1))
-                (target₂.behavior (g.toState state.2)) :=
-              parallel_behavior _ _ _
-            _ = parallelBehavior
-                (source₁.behavior state.1) (source₂.behavior state.2) := by
-              rw [f.behavior_eq state.1 witness.1,
-                g.behavior_eq state.2 witness.2]
-            _ = _ := (parallel_behavior _ _ _).symm
-        · apply Function.hfunext rfl
-          intro operation operation' hOperation
-          cases hOperation
-          apply Function.hfunext rfl
-          intro contract contract' hContract
-          cases hContract
-          cases operation with
-          | left operation =>
-              apply ulift_heq
-              exact congr_arg_heq
-                (fun step => step.1.2 operation contract.down) hf
-          | right operation =>
-              apply ulift_heq
-              exact congr_arg_heq
-                (fun step => step.1.2 operation contract.down) hg
-          | both leftOperation rightOperation =>
-              apply prod_heq
-              · exact congr_arg_heq
-                  (fun step => step.1.2 leftOperation contract.1) hf
-              · exact congr_arg_heq
-                  (fun step => step.1.2 rightOperation contract.2) hg
-      · intro direction direction' hDirection
-        cases hDirection
-        rcases direction with ⟨⟨operation, trivialDirection⟩, contract⟩
-        cases trivialDirection
-        cases operation with
-        | left operation =>
-            have hLeft := congr_arg_heq
-              (fun step => step.2
-                ⟨⟨operation, PUnit.unit⟩, contract.down⟩) hf
-            exact heq_of_eq (congrArg
-              (fun child : Σ next, TargetWitness₁ next =>
-                (⟨(child.1, g.toState state.2),
-                  (child.2, g.toWitness state.2 witness.2)⟩ :
-                  Σ next, TargetWitness₁ next.1 ×
-                    TargetWitness₂ next.2)) (eq_of_heq hLeft))
-        | right operation =>
-            have hRight := congr_arg_heq
-              (fun step => step.2
-                ⟨⟨operation, PUnit.unit⟩, contract.down⟩) hg
-            exact heq_of_eq (congrArg
-              (fun child : Σ next, TargetWitness₂ next =>
-                (⟨(f.toState state.1, child.1),
-                  (f.toWitness state.1 witness.1, child.2)⟩ :
-                  Σ next, TargetWitness₁ next.1 ×
-                    TargetWitness₂ next.2)) (eq_of_heq hRight))
-        | both leftOperation rightOperation =>
-            have hLeft := congr_arg_heq
-              (fun step => step.2
-                ⟨⟨leftOperation, PUnit.unit⟩, contract.1⟩) hf
-            have hRight := congr_arg_heq
-              (fun step => step.2
-                ⟨⟨rightOperation, PUnit.unit⟩, contract.2⟩) hg
-            exact heq_of_eq (congrArg₂
-              (fun (leftChild : Σ next, TargetWitness₁ next)
-                  (rightChild : Σ next, TargetWitness₂ next) =>
-                (⟨(leftChild.1, rightChild.1),
-                  (leftChild.2, rightChild.2)⟩ :
-                  Σ next, TargetWitness₁ next.1 ×
-                    TargetWitness₂ next.2))
-              (eq_of_heq hLeft) (eq_of_heq hRight))
+    refine displayedTotalStepObj_ext _ _ _ hBase ?_ (heq_of_eq (funext ?_))
+    · refine Function.hfunext rfl fun operation _ hOperation => ?_
+      cases hOperation
+      refine Function.hfunext rfl fun contract _ hContract => ?_
+      cases hContract
+      cases operation with
+      | left operation =>
+          exact ulift_heq (congr_arg_heq (fun step => step.1.2 operation contract.down) hf)
+      | right operation =>
+          exact ulift_heq (congr_arg_heq (fun step => step.1.2 operation contract.down) hg)
+      | both leftOperation rightOperation =>
+          exact prod_heq (congr_arg_heq (fun step => step.1.2 leftOperation contract.1) hf)
+            (congr_arg_heq (fun step => step.1.2 rightOperation contract.2) hg)
+    · have hLeft operation contract :=
+        congrArg (fun step => step.2 ⟨⟨operation, ⟨⟩⟩, contract⟩) hf
+      have hRight operation contract :=
+        congrArg (fun step => step.2 ⟨⟨operation, ⟨⟩⟩, contract⟩) hg
+      let pair (child₁ : Σ next, TargetWitness₁ next) (child₂ : Σ next, TargetWitness₂ next) :
+          Σ next : TargetState₁ × TargetState₂, TargetWitness₁ next.1 × TargetWitness₂ next.2 :=
+        ⟨(child₁.1, child₂.1), (child₁.2, child₂.2)⟩
+      rintro ⟨⟨operation, ⟨⟩⟩, contract⟩
+      cases operation with
+      | left operation =>
+          exact congrArg (pair · ⟨_, g.toWitness _ rightWitness⟩) (hLeft operation contract.down)
+      | right operation =>
+          exact congrArg (pair ⟨_, f.toWitness _ leftWitness⟩) (hRight operation contract.down)
+      | both leftOperation rightOperation =>
+          exact congrArg₂ pair (hLeft leftOperation contract.1) (hRight rightOperation contract.2)
 
 @[simp] theorem parallel_toState
     {S : Display.{uA₁, uB, uC₁, uD₁} P}
@@ -263,10 +184,8 @@ def parallel
       (SourceWitness := Witness₁) (displayedSource := displayed₁)).parallel
       (PresentationHom.id (S := T) (source := source₂)
         (SourceWitness := Witness₂) (displayedSource := displayed₂)) =
-      PresentationHom.id := by
-  apply PresentationHom.ext
-  · rfl
-  · rfl
+      PresentationHom.id :=
+  rfl
 
 /-- Interchange for componentwise parallel and presentation composition.
 This is the bifunctoriality law for lockstep parallel. -/
@@ -309,10 +228,8 @@ theorem parallel_comp
     (second₂ : PresentationHom T middle₂ MiddleWitness₂
       displayedMiddle₂ final₂ FinalWitness₂ displayedFinal₂) :
     (second₁.parallel second₂).comp (first₁.parallel first₂) =
-      (second₁.comp first₁).parallel (second₂.comp first₂) := by
-  apply PresentationHom.ext
-  · rfl
-  · rfl
+      (second₁.comp first₁).parallel (second₂.comp first₂) :=
+  rfl
 
 end PresentationHom
 

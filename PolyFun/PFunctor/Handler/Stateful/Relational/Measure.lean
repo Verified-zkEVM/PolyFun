@@ -90,20 +90,16 @@ theorem relWP_run_until_bad_of_lossless
     let _ : MeasurableSpace PUnit := ⊤
     change ExpectationWP.CouplingPost (evalDist ((h₁ q).run t))
       (evalDist (pure PUnit.unit : m₂ PUnit)) (fun z _ => bad z.2)
-    have hl : evalDist ((h₁ q).run t) Set.univ = 1 :=
-      le_antisymm (evalDist_apply_univ_le_one _) (tsub_eq_zero_iff_le.1
-        ((prFail_eq_one_sub_evalDist_univ _).symm.trans (lossless₁ q t ht)))
-    rw [evalDist_pure]
-    exact (ExpectationWP.couplingPost_dirac_right_iff MeasurableSet.of_discrete).2
-      ⟨hl, absorb₁ q t ht⟩
+    rw [evalDist_pure, ExpectationWP.couplingPost_dirac_right_iff .of_discrete,
+      ← prEvent_true_eq_evalDist_apply_univ, ← prFail_eq_zero_iff]
+    exact ⟨lossless₁ q t ht, absorb₁ q t ht⟩
   · intro q t
     let _ : MeasurableSpace (P.B q × S₂) := ⊤
     let _ : MeasurableSpace PUnit := ⊤
     change ExpectationWP.RelWP (pure PUnit.unit : m₁ PUnit) ((h₂ q).run t) (fun _ _ => True)
-    have hl : evalDist ((h₂ q).run t) Set.univ = 1 :=
-      le_antisymm (evalDist_apply_univ_le_one _) (tsub_eq_zero_iff_le.1
-        ((prFail_eq_one_sub_evalDist_univ _).symm.trans (lossless₂ q t)))
-    rw [ExpectationWP.relWP_true_iff, evalDist_pure, measure_univ, hl]
+    rw [ExpectationWP.relWP_true_iff, evalDist_pure, measure_univ, eq_comm,
+      ← prEvent_true_eq_evalDist_apply_univ, ← prFail_eq_zero_iff]
+    exact lossless₂ q t
 
 /-- This is `relWP_run_until_bad_of_lossless` for lossless semantics. The per-query coupling from
 related states that are not bad and almost sure absorption of the left handler in bad states

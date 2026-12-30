@@ -101,9 +101,8 @@ theorem dirMonadCounit_natural (l : Lens P Q) :
 /-- The comultiplication of `dirMonad M` is natural. -/
 theorem dirMonadComult_natural (l : Lens P Q) :
     dirMonadComult M Q ∘ₗ dirMonadMap l = dirMonadMap (dirMonadMap l) ∘ₗ dirMonadComult M P :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (mm : M (M (Q.B (l.toFunA a)))) => by
-    change l.toFunB a <$> (mm >>= id) = (Functor.map (l.toFunB a) <$> mm) >>= id
-    simp [map_bind, bind_map_left]
+  Lens.ext _ _ (fun _ => rfl) fun a => funext fun mm =>
+    (map_bind (l.toFunB a) mm id).trans (bind_map_left _ mm id).symm
 
 /-- Left counit law of `dirMonad M`. -/
 theorem dirMonadCounit_comult (P : PFunctor.{uA, uB}) :
@@ -113,17 +112,15 @@ theorem dirMonadCounit_comult (P : PFunctor.{uA, uB}) :
 /-- Right counit law of `dirMonad M`. -/
 theorem dirMonadMap_counit_comult (P : PFunctor.{uA, uB}) :
     dirMonadMap (dirMonadCounit M P) ∘ₗ dirMonadComult M P = Lens.id (dirMonad M P) :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (m : M (P.B a)) => by
-    change (pure <$> m) >>= id = m
-    simp [bind_map_left]
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun m =>
+    (bind_map_left pure m id).trans (bind_pure m)
 
 /-- Coassociativity of the comultiplication of `dirMonad M`. -/
 theorem dirMonadComult_coassoc (P : PFunctor.{uA, uB}) :
     dirMonadComult M (dirMonad M P) ∘ₗ dirMonadComult M P =
       dirMonadMap (dirMonadComult M P) ∘ₗ dirMonadComult M P :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (mmm : M (M (M (P.B a)))) => by
-    change (mmm >>= id) >>= id = ((fun mm => mm >>= id) <$> mmm) >>= id
-    simp [bind_assoc, bind_map_left]
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun mmm =>
+    (bind_assoc mmm id id).trans (bind_map_left _ mmm id).symm
 
 /-- The co-Kleisli composite of `dirMonad M` binds the backward maps: its backward map sends a
 direction to the computation of the second backward map bound to the first. -/
@@ -131,17 +128,15 @@ theorem dirMonad_cokleisli_comp (g : Lens (dirMonad M Q) R) (f : Lens (dirMonad 
     g ∘ₗ dirMonadMap f ∘ₗ dirMonadComult M P =
       ((fun a => g.toFunA (f.toFunA a)) ⇆
         fun a d => g.toFunB (f.toFunA a) d >>= f.toFunB a) :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (d : R.B (g.toFunA (f.toFunA a))) => by
-    change (f.toFunB a <$> g.toFunB (f.toFunA a) d) >>= id = g.toFunB (f.toFunA a) d >>= f.toFunB a
-    simp [bind_map_left]
+  Lens.ext _ _ (fun _ => rfl) fun a => funext fun d =>
+    bind_map_left (f.toFunB a) (g.toFunB (f.toFunA a) d) id
 
 /-- At the multiset monad, the comultiplication of `dirMonad` is the comultiplication of the
 multiset exponential: the join of a multiset of multisets is its sum. -/
 theorem dirMonadComult_multiset (P : PFunctor.{uA, uB}) :
     dirMonadComult Multiset P = bangComult P :=
-  Lens.ext _ _ (fun _ => rfl) fun a => funext fun (mm : Multiset (Multiset (P.B a))) => by
-    change (mm.map id).join = mm.join
-    rw [Multiset.map_id]
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun mm =>
+    congrArg Multiset.join (Multiset.map_id mm)
 
 end Lens
 

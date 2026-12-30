@@ -57,10 +57,7 @@ theorem countQueries_toQueryProgram {α : Type v} (oracle : {β : Type v} → P.
   induction program with
   | pure => rfl
   | lift_bind a next ih =>
-    change 1 + (next (oracle (PFunctor.Obj.mk a id))).toQueryProgram.countQueries oracle =
-      Path.length _ _ + 1
-    rw [ih, Nat.add_comm]
-    simp
+    exact (congrArg (1 + ·) (ih (oracle (PFunctor.Obj.mk a id)))).trans (Nat.add_comm _ _)
 
 /-- A monotone bound on the number of rolls at each input size bounds the number of queries
 for every fixed oracle and every input up to that size. -/
@@ -68,8 +65,8 @@ theorem queryUpperBound_of_isTotalRollBound {α : Type v} {X : Type*} (family : 
     {size : X → ℕ} {bound : ℕ → ℕ} (hmono : Monotone bound)
     (hbound : ∀ x, (family x).IsTotalRollBound (bound (size x))) :
     Cslib.Query.UpperBound (fun x => (family x).toQueryProgram) size bound :=
-  Cslib.Query.UpperBound.of_pointwise hmono fun oracle x => by
-    rw [countQueries_toQueryProgram]
-    exact Path.length_le_of_isTotalRollBound _ (hbound x) _
+  Cslib.Query.UpperBound.of_pointwise hmono fun oracle x =>
+    (countQueries_toQueryProgram oracle _).trans_le
+      (Path.length_le_of_isTotalRollBound _ (hbound x) _)
 
 end PFunctor.FreeM

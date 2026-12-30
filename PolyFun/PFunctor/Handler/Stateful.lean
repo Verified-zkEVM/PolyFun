@@ -91,8 +91,7 @@ theorem run_pure (h : Stateful m S P) {α : Type u}
 theorem run_lift [LawfulMonad m] (h : Stateful m S P)
     (query : P.A) (state : S) :
     h.run (α := no_index (P.B query)) (FreeM.lift query) state = (h query).run state := by
-  change (FreeM.liftM h (FreeM.lift query)).run state = _
-  rw [FreeM.liftM_lift]
+  rw [run, FreeM.liftM_lift]
 
 /-- Running a call followed by a continuation runs the handler at the call, then runs the
 continuation at the answer from the next state. -/
@@ -100,11 +99,8 @@ theorem run_liftBind (h : Stateful m S P)
     {α : Type u} (query : P.A) (next : P.B query → FreeM P α)
     (state : S) :
     h.run (FreeM.liftBind query next) state =
-      (h query).run state >>= fun result => h.run (next result.1) result.2 := by
-  change (FreeM.liftM h (FreeM.lift query >>= next)).run state =
-    (h query).run state >>= fun result =>
-      (FreeM.liftM h (next result.1)).run result.2
-  rw [FreeM.liftM_lift_bind, StateT.run_bind]
+      (h query).run state >>= fun result => h.run (next result.1) result.2 :=
+  rfl
 
 /-- Executing a bind first executes the prefix, then continues from its value
 and final state. -/
@@ -112,9 +108,8 @@ theorem run_bind [LawfulMonad m] (h : Stateful m S P)
     {α β : Type u} (program : FreeM P α) (next : α → FreeM P β)
     (state : S) :
     h.run (program >>= next) state =
-      h.run program state >>= fun result => h.run (next result.1) result.2 := by
-  rw [run, FreeM.liftM_bind, StateT.run_bind]
-  rfl
+      h.run program state >>= fun result => h.run (next result.1) result.2 :=
+  congrArg (fun computation => computation.run state) (FreeM.liftM_bind h program next)
 
 /-- Reindex an effectful stateful handler contravariantly along a free handler.
 Each source query runs its target program against `h`. -/
@@ -144,7 +139,6 @@ theorem run_reindex [LawfulMonad m]
 theorem reindex_id [LawfulMonad m] (h : Stateful m S P) :
     h.reindex (Handler.id P) = h := by
   ext query state
-  change h.run (FreeM.lift query) state = (h query).run state
   exact run_lift h query state
 
 /-- Reindexing is contravariantly functorial: reindexing along `first` after `second` is

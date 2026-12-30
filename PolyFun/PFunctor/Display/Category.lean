@@ -86,15 +86,9 @@ def equivFreeLens {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}} :
     Handler (FreeM Q) P ≃ Lens P (FreeP Q) where
   toFun := toFreeLens
   invFun := ofFreeLens
-  left_inv f := by
-    ext operation : 1
-    exact FreeP.decode_encode (f operation)
-  right_inv lens := by
-    apply Lens.ext_mapObj
-    intro operation
-    exact FreeP.encode_decode
-      (.mk (lens.toFunA operation) (lens.toFunB operation) :
-        (FreeP Q).Obj (P.B operation))
+  left_inv f := Handler.ext fun operation => FreeP.decode_encode (f operation)
+  right_inv lens := Lens.ext_mapObj _ _ fun operation =>
+    FreeP.encode_decode (.mk (lens.toFunA operation) (lens.toFunB operation))
 
 @[simp]
 theorem equivFreeLens_apply {P : PFunctor.{uA, u}} {Q : PFunctor.{uA', u'}}
@@ -120,22 +114,12 @@ private theorem decode_extension_bind {R : PFunctor.{u, u}} {E F : Type u}
   let source : (FreeP R ◃ FreeP R).Obj F :=
     .mk ⟨x.fst, fun path => (f (x.snd path)).fst⟩
       (fun direction => (f (x.snd direction.1)).snd direction.2)
-  change FreeP.decode (Lens.mapObj (FreeP.mul (P := R)) source) = _
-  rw [FreeP.decode_mul]
-  have hnest : FreeP.nest source =
-      FreeP.relabel (fun value => FreeP.decode (f value)) x := rfl
-  rw [hnest, FreeP.decode_relabel]
   let g := fun value => FreeP.decode (f value)
   calc
-    FreeM.bind (FreeM.map g (FreeP.decode x)) _root_.id =
-        FreeM.bind
-          (FreeM.bind (FreeP.decode x) (FreeM.pure ∘ g)) _root_.id :=
-      congrArg (fun tree => FreeM.bind tree _root_.id)
-        (FreeM.bind_pure_comp g (FreeP.decode x)).symm
-    _ = FreeM.bind (FreeP.decode x)
-          (fun value => FreeM.bind (FreeM.pure (g value)) _root_.id) :=
-      FreeM.bind_assoc _ _ _
-    _ = FreeM.bind (FreeP.decode x) g := rfl
+    _ = (FreeP.decode (FreeP.relabel g x)).bind _root_.id := FreeP.decode_mul source
+    _ = ((FreeP.decode x).map g).bind _root_.id :=
+      congrArg (FreeM.bind · _root_.id) (FreeP.decode_relabel g x)
+    _ = _ := FreeM.bind_map g (FreeP.decode x) _root_.id
 
 private theorem liftM_encode {Q R : PFunctor.{u, u}} (second : Handler (FreeM R) Q) {E : Type u}
     (program : FreeM Q E) :
@@ -146,41 +130,22 @@ private theorem liftM_encode {Q R : PFunctor.{u, u}} (second : Handler (FreeM R)
             SubstMonoid.Extension (FreeP.substMonoid R) (Q.B query)))
         program =
       FreeP.encode (program.liftM second) := by
-  induction program with
-  | pure value => rfl
-  | lift_bind query next ih =>
-      apply (FreeP.objEquiv (P := R) (α := E)).injective
-      let extHandler : (q : Q.A) →
-          SubstMonoid.Extension (FreeP.substMonoid R) (Q.B q) :=
-        fun q => FreeP.encode (second q)
-      have hleft : FreeM.liftM extHandler ((FreeM.lift query).bind next) =
-          SubstMonoid.Extension.bind (FreeP.substMonoid R)
-            (FreeP.encode (second query)) (fun direction =>
-              FreeM.liftM extHandler (next direction)) := rfl
-      have hright : FreeM.liftM second ((FreeM.lift query).bind next) =
-          FreeM.bind (second query)
-            (fun direction => FreeM.liftM second (next direction)) := rfl
-      change FreeP.decode (FreeM.liftM
-          (m := SubstMonoid.Extension (FreeP.substMonoid R)) extHandler
-          ((FreeM.lift query).bind next)) =
-        FreeP.decode (FreeP.encode
-          (FreeM.liftM second ((FreeM.lift query).bind next)))
-      rw [hleft, hright]
-      rw [decode_extension_bind, FreeP.decode_encode]
-      rw [FreeP.decode_encode]
-      apply congrArg (FreeM.bind (second query))
-      funext direction
-      rw [ih direction, FreeP.decode_encode]
+  -- `encode` is a monad homomorphism, so the fold commutes with it.
+  let encodeHom : FreeM R →ᵐ SubstMonoid.Extension (FreeP.substMonoid R) :=
+    { toFun := fun _ => FreeP.encode
+      toFun_pure' := fun _ => rfl
+      toFun_bind' := fun x f => FreeP.objEquiv.symm_apply_eq.mpr <| by
+        have h := decode_extension_bind (FreeP.encode x) fun y => FreeP.encode (f y)
+        simp only [FreeP.decode_encode] at h
+        exact h.symm }
+  exact (FreeM.liftM_natural second encodeHom program).symm
 
 private theorem foldObjAt_encode {Q R : PFunctor.{u, u}} (second : Handler (FreeM R) Q) {E : Type u}
     (program : FreeM Q E) :
     FreeP.foldObjAt (FreeP.substMonoid R) (toFreeLens second)
         (FreeP.encode program).fst (FreeP.encode program).snd =
-      FreeP.encode (program.liftM second) := by
-  unfold FreeP.foldObjAt
-  rw [show FreeP.decodeAt (FreeP.encode program).fst
-      (FreeP.encode program).snd = program from FreeP.decode_encode _]
-  exact liftM_encode second program
+      FreeP.encode (program.liftM second) :=
+  (congrArg (FreeM.liftM _) (FreeP.decode_encode program)).trans (liftM_encode second program)
 
 /-- The lens of a composite free handler first applies the lens of the first handler, then
 the universal fold of the second handler. All three polynomials in this law have positions
@@ -190,19 +155,9 @@ theorem toFreeLens_comp {P Q R : PFunctor.{u, u}}
     (second : Handler (FreeM R) Q) (first : Handler (FreeM Q) P) :
     toFreeLens (second.comp first) =
       FreeP.foldLens (FreeP.substMonoid R) (toFreeLens second) ∘ₗ
-        toFreeLens first := by
-  apply Lens.ext_mapObj
-  intro operation
-  change FreeP.encode ((first operation).liftM second) =
-    Lens.mapObj
-      (FreeP.foldLens (FreeP.substMonoid R) (toFreeLens second))
-      (FreeP.encode (first operation))
-  calc
-    _ = FreeP.foldObjAt (FreeP.substMonoid R) (toFreeLens second)
-        (FreeP.encode (first operation)).fst
-        (FreeP.encode (first operation)).snd :=
-      (foldObjAt_encode second (first operation)).symm
-    _ = _ := FreeP.foldObjAt_eq _ _ _ _
+        toFreeLens first :=
+  Lens.ext_mapObj _ _ fun operation =>
+    (foldObjAt_encode second (first operation)).symm.trans (FreeP.foldObjAt_eq _ _ _ _)
 
 end Handler
 end PFunctor

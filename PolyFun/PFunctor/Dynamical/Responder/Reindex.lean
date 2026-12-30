@@ -226,25 +226,16 @@ the program by the reindexing handler. -/
 theorem runFree_reindex (f : Handler (FreeM Q) P)
     (R : Responder State Q) {E : Type uB}
     (program : FreeM P E) (state : State) :
-    (reindex f R).runFree program state =
-      R.runFree (program.liftM f) state := by
+    (reindex f R).runFree program state = R.runFree (program.liftM f) state := by
   induction program generalizing state with
   | pure value => rfl
   | lift_bind query next ih =>
-      change
-        (reindex f R).runFree
-            (next (R.runFree (f query) state).1)
-            (R.runFree (f query) state).2 =
-          R.runFree
-            ((f query).bind fun answer => (next answer).liftM f) state
-      rw [runFree_bind]
-      exact ih (R.runFree (f query) state).1
-        (R.runFree (f query) state).2
+      exact (ih (R.runFree (f query) state).1 (R.runFree (f query) state).2).trans
+        (runFree_bind R (f query) (fun answer => (next answer).liftM f) state).symm
 
 @[simp]
-theorem reindex_id (R : Responder State P) :
-    reindex (Handler.id P) R = R := by
-  apply Responder.ext <;> intro state query <;> rfl
+theorem reindex_id (R : Responder State P) : reindex (Handler.id P) R = R :=
+  rfl
 
 /-- Responder reindexing is contravariantly functorial in categorical
 free-handler composition order. -/
@@ -346,36 +337,12 @@ theorem runFreeDisplayed_bind
       runFreeDisplayed T R displayedR
         (displayedNext result.1 evidence.1) result.2 evidence.2 := by
   induction program generalizing state with
-  | pure value =>
-      cases displayedProgram
-      rfl
+  | pure value => rfl
   | lift_bind query rest ih =>
-      rcases displayedProgram with ⟨contract, displayedChildren⟩
-      simp only [FreeM.pure_bind] at displayedChildren
+      obtain ⟨contract, displayedRest⟩ := displayedProgram
       let stepEvidence :=
-        (Display.responderCoalgebraEquiv T R I) displayedR
-          state witness query contract
-      change transportRunEvidence G I
-          (runFree_bind R (FreeM.liftBind query rest) next state)
-          (runFreeDisplayed T R displayedR
-            (F := G) (program := (FreeM.liftBind query rest).bind next)
-            ⟨contract, fun answer evidence =>
-              T.bind (rest answer) (displayedChildren answer evidence)
-                next displayedNext⟩ state witness) =
-        let result :=
-          R.runFree (rest (R.answer state query)) (R.next state query)
-        let evidence :=
-          runFreeDisplayed T R displayedR
-            (displayedChildren (R.answer state query) stepEvidence.1)
-            (R.next state query) stepEvidence.2
-        runFreeDisplayed T R displayedR
-          (displayedNext result.1 evidence.1) result.2 evidence.2
-      rw [transportRunEvidence_proof_irrel G I
-        (runFree_bind R (FreeM.liftBind query rest) next state)
-        (runFree_bind R (rest (R.answer state query)) next
-          (R.next state query))]
-      exact ih (R.answer state query)
-        (displayedChildren (R.answer state query) stepEvidence.1)
+        Display.responderCoalgebraEquiv T R I displayedR state witness query contract
+      exact ih (R.answer state query) (displayedRest (R.answer state query) stepEvidence.1)
         (R.next state query) stepEvidence.2
 
 /-- Reindex a proof-relevant responder coalgebra along a displayed free
@@ -448,50 +415,20 @@ theorem runFreeDisplayed_reindex
       runFreeDisplayed T R displayedR
         (S.liftM T program displayedProgram f df) state witness := by
   induction program generalizing state with
-  | pure value =>
-      cases displayedProgram
-      rw [transportRunEvidence_proof_irrel F I
-        (runFree_reindex f R (FreeM.pure value) state) rfl]
-      rfl
+  | pure value => rfl
   | lift_bind query next ih =>
-      rcases displayedProgram with ⟨contract, displayedNext⟩
-      simp only [FreeM.pure_bind] at displayedNext
+      obtain ⟨contract, displayedNext⟩ := displayedProgram
       let result := R.runFree (f query) state
-      let stepEvidence :=
-        runFreeDisplayed T R displayedR (df query contract) state witness
-      let reindexEq :
-          (reindex f R).runFree (next result.1) result.2 =
-            R.runFree ((FreeM.liftBind query next).liftM f) state :=
-        runFree_reindex f R (FreeM.liftBind query next) state
-      let bindEq :
-          R.runFree ((FreeM.liftBind query next).liftM f) state =
-            R.runFree ((next result.1).liftM f) result.2 :=
-        runFree_bind R (f query) (fun answer => (next answer).liftM f) state
-      change transportRunEvidence F I
-          reindexEq
-          (runFreeDisplayed S (reindex f R)
-            (reindexCoalgebra S T f df R displayedR)
-            (displayedNext result.1 stepEvidence.1)
-            result.2 stepEvidence.2) =
-        runFreeDisplayed T R displayedR
-          (T.bind (f query) (df query contract)
-            (fun answer => (next answer).liftM f)
-            (fun answer evidence =>
-              S.liftM T (next answer) (displayedNext answer evidence) f df))
-          state witness
+      let stepEvidence := runFreeDisplayed T R displayedR (df query contract) state witness
+      let bindEq := runFree_bind R (f query) (fun answer => (next answer).liftM f) state
       apply transportRunEvidence_injective F I bindEq
-      rw [transportRunEvidence_trans]
-      rw [transportRunEvidence_proof_irrel F I
-        (reindexEq.trans bindEq)
-        (runFree_reindex f R (next result.1) result.2)]
-      rw [ih result.1 (displayedNext result.1 stepEvidence.1)
-        result.2 stepEvidence.2]
-      exact (runFreeDisplayed_bind T R displayedR
-        (f query) (df query contract)
-        (fun answer => (next answer).liftM f)
-        (fun answer evidence =>
-          S.liftM T (next answer) (displayedNext answer evidence) f df)
-        state witness).symm
+      calc
+        _ = _ := transportRunEvidence_trans F I _ bindEq _
+        _ = _ := ih result.1 (displayedNext result.1 stepEvidence.1) result.2 stepEvidence.2
+        _ = _ := (runFreeDisplayed_bind T R displayedR (f query) (df query contract)
+          (fun answer => (next answer).liftM f)
+          (fun answer evidence => S.liftM T (next answer) (displayedNext answer evidence) f df)
+          state witness).symm
 
 /-- Reindexing a displayed responder coalgebra by the identity handler
 recovers its local obligation definitionally. -/

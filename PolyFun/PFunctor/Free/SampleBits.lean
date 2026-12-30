@@ -64,7 +64,6 @@ private theorem iterateM_append_eq_map_sampleBits {P : PFunctor} (coin : P.FreeM
 and appends it. -/
 theorem sampleBits_eq_iterateM {P : PFunctor} (coin : P.FreeM Bool) (n : Nat) :
     sampleBits coin n = Nat.iterateM n (fun word => (fun bit => word ++ [bit]) <$> coin) [] := by
-  rw [iterateM_append_eq_map_sampleBits]
-  exact (id_map _).symm
+  simp [iterateM_append_eq_map_sampleBits]
 
 end PFunctor.FreeM

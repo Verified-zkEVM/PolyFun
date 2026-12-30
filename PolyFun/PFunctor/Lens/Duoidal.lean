@@ -111,8 +111,7 @@ def orderingLens (p : PFunctor.{uA₁, uB₁}) (q : PFunctor.{uA₂, uB₂}) :
 packaged. -/
 instance orderingLens_isCartesian (p : PFunctor.{uA₁, uB₁}) (q : PFunctor.{uA₂, uB₂}) :
     (orderingLens p q).IsCartesian where
-  bijective _ := Function.bijective_iff_has_inverse.mpr
-      ⟨fun uv => ⟨uv.1, uv.2⟩, fun _ => rfl, fun _ => rfl⟩
+  bijective a := (_root_.Equiv.sigmaEquivProd (p.B a.1) (q.B a.2)).bijective
 
 /-- Naturality of the ordering lens in both polynomial arguments. -/
 @[simp]

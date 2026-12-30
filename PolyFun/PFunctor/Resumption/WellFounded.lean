@@ -52,26 +52,15 @@ abbrev WellFounded (computation : Resumption P α) : Prop :=
   M.WellFounded computation
 
 /-- An immediate return is well-founded. -/
-theorem wellFounded_pure (value : α) :
-    WellFounded (pure (p := P) value) := by
-  have hdest : M.dest (pure (p := P) value) =
-      ⟨Sum.inr value, PEmpty.elim⟩ := by
-    rw [← pack_dest, dest_pure, pack_inl]
-    rfl
-  exact (M.wellFounded_iff_of_dest
-    (pure (p := P) value) (Sum.inr value) PEmpty.elim hdest).2
-      fun direction => direction.elim
+theorem wellFounded_pure (value : α) : WellFounded (pure (p := P) value) :=
+  (M.wellFounded_iff_of_dest (pure value) (Sum.inr value) PEmpty.elim (M.dest_mk _)).2
+    fun direction => direction.elim
 
 /-- A query resumption is well-founded exactly when all its continuations are
 well-founded. -/
-theorem wellFounded_query_iff (position : P.A)
-    (next : P.B position → Resumption P α) :
-    WellFounded (query position next) ↔
-      ∀ direction, WellFounded (next direction) := by
-  apply M.wellFounded_iff_of_dest
-    (query position next) (Sum.inl position) next
-  rw [← pack_dest, dest_query, pack_inr]
-  rfl
+theorem wellFounded_query_iff (position : P.A) (next : P.B position → Resumption P α) :
+    WellFounded (query position next) ↔ ∀ direction, WellFounded (next direction) :=
+  M.wellFounded_iff_of_dest (query position next) (Sum.inl position) next (M.dest_mk _)
 
 end Resumption
 
@@ -85,26 +74,8 @@ theorem toResumption_eq_toM_toWWithReturn (program : FreeM P α) :
     toResumption program = W.toM (toWWithReturn program) := by
   induction program with
   | pure value =>
-      apply M.eq_of_dest_eq
-      rw [← Resumption.pack_dest, dest_toResumption_pure, W.dest_toM,
-        toWWithReturn_pure]
-      unfold Resumption.pack W.head W.children
-      apply Sigma.ext
-      · rfl
-      · apply heq_of_eq
-        funext direction
-        exact direction.elim
-  | lift_bind position next ih =>
-      apply M.eq_of_dest_eq
-      change M.dest (toResumption (FreeM.liftBind position next)) =
-        M.dest (W.toM (toWWithReturn (FreeM.liftBind position next)))
-      rw [← Resumption.pack_dest, dest_toResumption_liftBind,
-        W.dest_toM, toWWithReturn_liftBind]
-      apply Sigma.ext
-      · rfl
-      · apply heq_of_eq
-        funext direction
-        exact ih direction
+      exact congrArg M.mk (PFunctor.Obj.ext rfl (heq_of_eq (funext fun d => d.elim)))
+  | lift_bind position next ih => exact congrArg (Resumption.query position) (funext ih)
 
 /-- Every free program embeds as a well-founded resumption. -/
 theorem wellFounded_toResumption (program : FreeM P α) :
@@ -123,27 +94,17 @@ def equivWellFoundedResumption :
     (equivWellFoundedResumption program).val = toResumption program :=
   (toResumption_eq_toM_toWWithReturn program).symm
 
-@[simp] theorem equivWellFoundedResumption_symm_apply
-    (computation : Resumption P α)
+@[simp] theorem equivWellFoundedResumption_symm_apply (computation : Resumption P α)
     (wellFounded : Resumption.WellFounded computation) :
-    toResumption
-        (equivWellFoundedResumption.symm ⟨computation, wellFounded⟩) =
-      computation := by
-  have h := equivWellFoundedResumption.apply_symm_apply
-    ⟨computation, wellFounded⟩
-  rw [← equivWellFoundedResumption_coe]
-  exact congrArg Subtype.val h
+    toResumption (equivWellFoundedResumption.symm ⟨computation, wellFounded⟩) = computation := by
+  rw [← equivWellFoundedResumption_coe, Equiv.apply_symm_apply]
 
 /-- A resumption is the image of a free program exactly when it is well-founded. -/
 theorem exists_toResumption_iff (computation : Resumption P α) :
     (∃ program : FreeM P α, toResumption program = computation) ↔
-      Resumption.WellFounded computation := by
-  constructor
-  · rintro ⟨program, rfl⟩
-    exact wellFounded_toResumption program
-  · intro wellFounded
-    exact ⟨equivWellFoundedResumption.symm ⟨computation, wellFounded⟩,
-      equivWellFoundedResumption_symm_apply computation wellFounded⟩
+      Resumption.WellFounded computation :=
+  ⟨fun ⟨program, h⟩ => h ▸ wellFounded_toResumption program,
+    fun wellFounded => ⟨_, equivWellFoundedResumption_symm_apply computation wellFounded⟩⟩
 
 end FreeM
 end PFunctor

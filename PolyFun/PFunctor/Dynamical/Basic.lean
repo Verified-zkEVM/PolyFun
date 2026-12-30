@@ -197,9 +197,8 @@ def reverse (rel : StepRel s₁ s₂) : StepRel s₂ s₁ := flip rel
 
 @[simp] theorem reverse_reverse (rel : StepRel s₁ s₂) : reverse (reverse rel) = rel := rfl
 
-@[simp] theorem reverse_id (s : DynSystem S p) : reverse (id s) = id s := by
-  funext step₁ step₂
-  exact propext eq_comm
+@[simp] theorem reverse_id (s : DynSystem S p) : reverse (id s) = id s :=
+  Std.Symm.flip_eq (r := Eq)
 
 @[simp] theorem reverse_top :
     reverse (⊤ : StepRel s₁ s₂) = (⊤ : StepRel s₂ s₁) := rfl

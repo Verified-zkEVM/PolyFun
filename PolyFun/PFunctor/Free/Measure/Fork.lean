@@ -66,11 +66,8 @@ variable {P : PFunctor.{uA, uB}} {α : Type v} [∀ a, MeasurableSpace (P.B a)]
 /-- Scaling on the left passes into the integral, for all answer measures. Over discrete answers
 `wpFold_lintegral_const_mul` gives equality. -/
 theorem mul_wpFold_lintegral_le (c : ℝ≥0∞) (x : FreeM P α) (f : α → ℝ≥0∞) :
-    c * wpFold (OpSpec.lintegral ν) x f ≤ wpFold (OpSpec.lintegral ν) x fun y => c * f y := by
-  induction x with
-  | pure y => exact le_rfl
-  | lift_bind a next ih =>
-    exact (lintegral_const_mul_le c _).trans (lintegral_mono ih)
+    c * wpFold (OpSpec.lintegral ν) x f ≤ wpFold (OpSpec.lintegral ν) x fun y => c * f y :=
+  apply_wpFold_le_wpFold (c * ·) (OpSpec.lintegral_mono ν) (fun _ => lintegral_const_mul_le c) x f
 
 /-- Scaling on the right passes into the integral, for all answer measures. -/
 theorem wpFold_lintegral_mul_le (c : ℝ≥0∞) (x : FreeM P α) (f : α → ℝ≥0∞) :
@@ -122,10 +119,8 @@ theorem sq_wpFold_lintegral_le_completions [∀ a, IsSubprobabilityMeasure (ν a
           wpFold (OpSpec.lintegral ν) (second t) fun y₂ => g₁ t y₁ * g₂ t y₂ :=
   (sq_wpFold_lintegral_le ν shared V).trans
     (wpFold_mono (OpSpec.lintegral_mono ν) shared fun t => by
-      rw [sq]
-      nth_rewrite 1 [← hfirst t]
-      rw [← hsecond t]
-      exact wpFold_lintegral_mul_wpFold_lintegral_le ν _ _ _ _)
+      simpa only [hfirst, hsecond, sq] using
+        wpFold_lintegral_mul_wpFold_lintegral_le ν (first t) (second t) (g₁ t) (g₂ t))
 
 /-! ## Two runs from one stopping point -/
 
@@ -143,11 +138,7 @@ theorem sq_wpFold_lintegral_le_forkUntil [∀ a, IsSubprobabilityMeasure (ν a)]
         wpFold (OpSpec.lintegral ν) cursor.residual S := fun cursor => by
     simp only [Cursor.output_plug, wpFold_withPath_output]
   rw [wpFold_forkUntil, ← wpFold_takeUntil_residual (OpSpec.lintegral ν) program stop S]
-  let run (cursor : Cursor program) (rest : Path cursor.residual) :=
-    S (output program (cursor.plug rest))
-  exact sq_wpFold_lintegral_le_completions ν (takeUntil program stop)
-    (fun cursor => withPath cursor.residual) (fun cursor => withPath cursor.residual) run run
-    (fun cursor => wpFold (OpSpec.lintegral ν) cursor.residual S) hrun hrun
+  exact (sq_wpFold_lintegral_le_completions ν (takeUntil program stop) _ _ _ _ _ hrun hrun :)
 
 /-! ## A rule chosen from the output -/
 
@@ -198,18 +189,10 @@ theorem wpFold_lintegral_eq_wpFold_takeUntil_stepThen (program : FreeM P α)
     intro path
     simp only [F, Path.toPath_cut]
     split_ifs with h
-    · by_contra hne
-      exact hreach path hne h
+    · exact not_not.1 fun hne => hreach path hne h
     · rfl
-  calc wpFold (OpSpec.lintegral ν) program S
-      = wpFold (OpSpec.lintegral ν) (withPath program) fun path => S (output program path) :=
-        (wpFold_withPath_output _ program S).symm
-    _ = wpFold (OpSpec.lintegral ν) (withPath program) fun path =>
-          F (Path.cut program stop path) := congrArg _ (funext hF)
-    _ = wpFold (OpSpec.lintegral ν) (takeUntil program stop) fun cursor =>
-          wpFold (OpSpec.lintegral ν) (withPath cursor.residual) fun rest => F ⟨cursor, rest⟩ :=
-        wpFold_withPath_cut _ program stop F
-    _ = _ := congrArg _ (funext fun cursor => ?_)
+  rw [← wpFold_withPath_output, funext hF, wpFold_withPath_cut _ program stop F]
+  refine congrArg _ (funext fun cursor => ?_)
   obtain ⟨residual, spine⟩ := cursor
   match residual, spine with
   | .pure x, spine => simp [F]

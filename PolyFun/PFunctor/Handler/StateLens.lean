@@ -106,11 +106,9 @@ theorem toResumption_mapFreeM (L : StatefulLens p r σ) {β : Type u} (program :
       change FreeM.toResumption (L.mapFreeM (FreeM.liftBind position next) state) =
         L.mapResumption (FreeM.toResumption (FreeM.liftBind position next)) state
       apply Resumption.eq_of_dest_eq
-      rw [mapResumption, Resumption.dest_corec, mapFreeM, FreeM.dest_toResumption_liftBind]
-      simp only [mapStep, FreeM.dest_toResumption_liftBind, Sum.elim_inr, Sum.map_inr]
-      congr 1
-      refine Sigma.ext rfl (heq_of_eq (funext fun answer ↦ ?_))
-      exact ih _ _
+      rw [mapResumption, Resumption.dest_corec, mapFreeM, FreeM.dest_toResumption_liftBind,
+        funext fun answer ↦ ih _ _, mapStep, FreeM.dest_toResumption_liftBind]
+      rfl
 
 /-- A stateful lens as a stateful handler into free programs: one inner query per outer query. -/
 @[simps]
@@ -125,14 +123,7 @@ theorem mapFreeM_eq_run (L : StatefulLens p r σ) {β : Type u} (program : FreeM
   induction program generalizing state with
   | pure value => rfl
   | lift_bind position next ih =>
-      change L.mapFreeM (FreeM.liftBind position next) state =
-        L.toStateful.run (FreeM.liftBind position next) state
-      rw [Handler.Stateful.run_liftBind]
-      change _ = FreeM.bind (FreeM.liftBind _ _) _
-      simp only [mapFreeM, FreeM.bind]
-      congr 1
-      funext answer
-      exact ih _ _
+      exact congrArg (FreeM.liftBind (L.pos (position, state))) (funext fun answer ↦ ih _ _)
 
 /-- **Program-side substitution cost.** Under any per-position charge `c` on the inner interface,
 substituting a program along a stateful lens costs at most the source program with each call at
@@ -145,17 +136,8 @@ theorem wpFold_charge_mapFreeM_le (L : StatefulLens p r σ) (c : r.A → ℕ∞)
   induction x generalizing state with
   | pure value => exact le_rfl
   | lift_bind position next ih =>
-    change c (L.pos (position, state)) +
-        (⨆ answer, FreeM.wpFold (OpSpec.charge c)
-          (L.mapFreeM (next (L.answer (position, state) answer))
-            (L.update (position, state) answer)) fun _ => 0) ≤
-      (⨆ st, c (L.pos (position, st))) +
-        ⨆ b, FreeM.wpFold (OpSpec.charge fun a => ⨆ st, c (L.pos (a, st))) (next b) fun _ => 0
-    gcongr
-    · exact le_iSup (fun st => c (L.pos (position, st))) state
-    · exact iSup_le fun answer => (ih _ _).trans
-        (le_iSup (fun b => FreeM.wpFold (OpSpec.charge fun a => ⨆ st, c (L.pos (a, st)))
-          (next b) fun _ => 0) _)
+    exact add_le_add (le_iSup (fun st => c (L.pos (position, st))) state)
+      (iSup_le fun answer => le_iSup_of_le _ (ih _ _))
 
 /-- The partial pullback of an inner answer. The input is the status of the outer program (a
 returned value `inl` or a pending outer query `inr position`), the handler state, and a tagged

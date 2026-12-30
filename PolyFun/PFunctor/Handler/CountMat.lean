@@ -88,15 +88,8 @@ theorem countMat_ofCountMat [Fintype ι'] [DecidableEq ι'] (d : ι → ι' → 
 theorem ofCountMat_countMat [Fintype ι'] [DecidableEq ι']
     (g : Lens (bang (y^ι' : PFunctor.{0, u'})) (y^ι : PFunctor.{0, u})) :
     ofCountMat (fun i j => g.countMat PUnit.unit i j) = g := by
-  obtain ⟨fA, fB⟩ := g
-  have hA : fA = fun _ => PUnit.unit := funext fun _ => rfl
-  subst hA
-  simp only [ofCountMat]
-  congr 1
-  funext a i
-  cases a
-  ext j
-  simp [countMat, Multiset.count_sum', Multiset.count_replicate]
+  refine Lens.ext _ _ (fun _ => rfl) fun _ => funext fun i => Multiset.ext' fun j => ?_
+  simp [ofCountMat, countMat, Multiset.count_sum', Multiset.count_replicate]
 
 /-- The demand matrix of a one-shape Diller–Nahm morphism: its count matrix, cast to `ω`. -/
 def demand (ω : Type w) [NatCast ω] [DecidableEq ι']
@@ -113,9 +106,8 @@ theorem demand_nonneg [DecidableEq ι']
 /-- The demand map of a demand matrix is the vector–matrix product. -/
 theorem demandHom_demand [Fintype ι] [DecidableEq ι']
     (g : Lens (bang (y^ι' : PFunctor.{0, u'})) (y^ι : PFunctor.{0, u})) (u : ι → ω) :
-    demandHom (g.demand ω) g.demand_nonneg u = Matrix.vecMul u (Matrix.of (g.demand ω)) := by
-  funext j
-  simp [Matrix.vecMul, dotProduct, Finset.sum_apply]
+    demandHom (g.demand ω) g.demand_nonneg u = Matrix.vecMul u (Matrix.of (g.demand ω)) :=
+  (Matrix.vecMul_eq_sum u _).symm
 
 omit [PartialOrder ω] [IsOrderedRing ω] in
 /-- The demand matrix of the counit is the identity matrix. -/
@@ -140,11 +132,9 @@ theorem demand_bangComp [Fintype ι'] [DecidableEq ι'] [DecidableEq ι'']
     (g : Lens (bang (y^ι' : PFunctor.{0, u'})) (y^ι : PFunctor.{0, u}))
     (f : Lens (bang (y^ι'' : PFunctor.{0, u''})) (y^ι' : PFunctor.{0, u'})) :
     (bangComp g f).demand ω = fun i => demandHom (f.demand ω) f.demand_nonneg (g.demand ω i) := by
-  funext i k
-  have h := congrFun (congrFun (demand_bangComp_eq_mul (ω := ω) g f) i) k
-  simp only [Matrix.of_apply] at h
-  rw [h]
-  simp [Matrix.mul_apply, Finset.sum_apply]
+  funext i
+  rw [demandHom_demand]
+  exact congrFun (demand_bangComp_eq_mul g f) i
 
 end Lens
 
@@ -220,9 +210,7 @@ def id [DecidableEq ι] (P : PFunctor.{uA, uB}) (c : P.A → ι → ω) : Counte
   lens := Lens.bangCounit _
   certificate a := by
     have h : ∑ i, c a i • (Lens.bangCounit (y^ι : PFunctor.{0, u})).demand ω i = c a := by
-      rw [Lens.demand_bangCounit]
-      funext j
-      simp [Finset.sum_apply, Pi.single_apply]
+      simp [Lens.demand_bangCounit, ← Pi.single_smul, Finset.univ_sum_single]
     rw [h]
     exact withinCharge_id c a
 
@@ -232,9 +220,7 @@ theorem toCosted_id [DecidableEq ι] (P : PFunctor.{uA, uB}) (c : P.A → ι →
   simp only [toCosted, id, Costed.ofDemand, Costed.id]
   congr 1
   refine OrderAddMonoidHom.ext fun u => ?_
-  rw [demandHom_apply, Lens.demand_bangCounit]
-  funext j
-  simp [Finset.sum_apply, Pi.single_apply]
+  simp [Lens.demand_bangCounit, ← Pi.single_smul, Finset.univ_sum_single]
 
 variable [Fintype ι'] {f : R.A → ι'' → ω}
 
@@ -245,14 +231,8 @@ def comp [DecidableEq ι''] {Q : PFunctor.{uA₂, uB}} {e : Q.A → ι' → ω}
   handler := D₂.handler.comp D₁.handler
   lens := Lens.bangComp D₁.lens D₂.lens
   certificate a := by
-    have h := (D₂.toCosted.comp D₁.toCosted).certificate a
-    have hx : (D₂.toCosted.comp D₁.toCosted).exchange (c a) =
-        ∑ i, c a i • (Lens.bangComp D₁.lens D₂.lens).demand ω i := by
-      rw [Costed.comp_exchange, OrderAddMonoidHom.comp_apply]
-      simp only [toCosted, Costed.ofDemand]
-      rw [demandHom_demandHom, Lens.demand_bangComp]
-    rw [← hx]
-    exact h
+    rw [Lens.demand_bangComp, ← demandHom_demandHom _ D₁.lens.demand_nonneg]
+    exact (D₂.toCosted.comp D₁.toCosted).certificate a
 
 /-- **Composition agrees.** The costed handler of a composite is the composite of the costed
 handlers: composing exchanges of demand maps is the product of count matrices. -/

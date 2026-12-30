@@ -97,8 +97,7 @@ next state along `e`. -/
 theorem run_stateCongr [Monad m] [LawfulMonad m] (e : S ≃ T) (h : Stateful m S E)
     {α : Type u} (x : FreeM E α) (t : T) :
     (stateCongr e h).run x t = Prod.map _root_.id e <$> h.run x (e.symm t) := by
-  simpa using (run_map_eq_of_apply_map_eq h (stateCongr e h) e
-    (fun a s => by simp) x (e.symm t)).symm
+  rw [run_map_eq_of_apply_map_eq h (stateCongr e h) e (fun a s => by simp), e.apply_symm_apply]
 
 /-- Running a program whose results are mapped runs the program and maps the result. -/
 theorem run_map [Monad m] [LawfulMonad m] (h : Stateful m S E) {α β : Type u} (f : α → β)
@@ -108,13 +107,11 @@ theorem run_map [Monad m] [LawfulMonad m] (h : Stateful m S E) {α β : Type u} 
 
 /-- Running a program through a lifted stateless handler leaves the state unchanged. -/
 private theorem run_lift_handler [Monad m] [LawfulMonad m] (h : Handler m E) {α : Type u} :
-    ∀ (x : FreeM E α) (s : S), (lift h : Stateful m S E).run x s = (·, s) <$> x.liftM h
-  | .pure a, s => by simp
-  | .liftBind a k, s => by
-    rw [run_liftBind]
-    change _ = (·, s) <$> (h a >>= fun d => (k d).liftM h)
-    simp only [lift, StateT.run_lift, bind_assoc, pure_bind, map_bind]
-    exact bind_congr fun d => run_lift_handler h (k d) s
+    ∀ (x : FreeM E α) (s : S), (lift h : Stateful m S E).run x s = (·, s) <$> x.liftM h := by
+  intro x s
+  change (x.liftM fun a => MonadHom.ofLift m (StateT S m) (h a)).run s = _
+  rw [← FreeM.liftM_natural, MonadHom.ofLift_apply]
+  simp
 
 /-! ### Sequential composition -/
 
@@ -138,9 +135,7 @@ theorem run_link [Monad m] [LawfulMonad m] (outer : Stateful (FreeM M) S E)
     (inner : Stateful m T M) {α : Type u} (x : FreeM E α) (s : S) (t : T) :
     (outer.link inner).run x (s, t) =
       (fun r : (α × S) × T => (r.1.1, (r.1.2, r.2))) <$> inner.run (outer.run x s) t := by
-  rw [link, run_flatten]
-  simp only
-  rw [← run_mapBase]
+  simp only [link, run_flatten, ← run_mapBase]
   rfl
 
 /-- Both associations interpret the same three packages in order. Their states are
@@ -148,37 +143,24 @@ theorem run_link [Monad m] [LawfulMonad m] (outer : Stateful (FreeM M) S E)
 theorem link_assoc [Monad m] [LawfulMonad m] (a : Stateful (FreeM M) S E)
     (b : Stateful (FreeM I) T M) (c : Stateful m U I) :
     (a.link b).link c = stateCongr (_root_.Equiv.prodAssoc S T U).symm (a.link (b.link c)) := by
-  ext q : 1
-  refine StateT.ext fun ⟨⟨s, t⟩, u⟩ => ?_
-  simp only [link_apply_run, stateCongr_apply_run, _root_.Equiv.symm_symm,
-    _root_.Equiv.prodAssoc_apply, run_link, run_map, Functor.map_map]
-  rfl
+  ext q ⟨⟨s, t⟩, u⟩
+  simp [run_link, run_map]
 
 /-- Linking with the identity package on the imports changes nothing but the state, which
 gains a trivial component. -/
 theorem link_lift_id (a : Stateful (FreeM M) S E) :
     a.link (lift (S := PUnit.{u + 1}) (Handler.id M)) =
       stateCongr (_root_.Equiv.prodPUnit S).symm a := by
-  ext q : 1
-  refine StateT.ext fun ⟨s, ⟨⟩⟩ => ?_
-  simp only [link_apply_run, stateCongr_apply_run, run_lift_handler, FreeM.liftM_id,
-    Functor.map_map,
-    _root_.Equiv.symm_symm, _root_.Equiv.prodPUnit_apply]
-  rfl
+  ext q ⟨s, ⟨⟩⟩
+  simp [run_lift_handler, Prod.map_def]
 
 /-- Linking the identity package on the exports in front changes nothing but the state, which
 gains a trivial component. -/
 theorem lift_id_link [Monad m] [LawfulMonad m] (a : Stateful m S E) :
     (lift (S := PUnit.{u + 1}) (Handler.id E)).link a =
       stateCongr (_root_.Equiv.punitProd S).symm a := by
-  ext q : 1
-  refine StateT.ext fun ⟨⟨⟩, s⟩ => ?_
-  change (fun r : (E.B q × PUnit) × S => (r.1.1, (r.1.2, r.2))) <$>
-      a.run (FreeM.lift q >>= fun d => pure (d, PUnit.unit)) s = _
-  rw [run_bind, run_lift]
-  simp only [run_pure, stateCongr_apply_run, _root_.Equiv.symm_symm,
-    _root_.Equiv.punitProd_apply, bind_pure_comp, Functor.map_map]
-  rfl
+  ext q ⟨⟨⟩, s⟩
+  simp [run_map, Prod.map_def]
 
 /-- Reindexing a handler along a free handler is linking the stateless package of that free
 handler in front of it, up to the trivial state component. -/
@@ -186,23 +168,16 @@ theorem reindex_eq_link [Monad m] [LawfulMonad m] (impl : Handler (FreeM M) E)
     (h : Stateful m S M) :
     h.reindex impl =
       stateCongr (_root_.Equiv.punitProd S) ((lift (S := PUnit.{u + 1}) impl).link h) := by
-  ext q : 1
-  refine StateT.ext fun s => ?_
-  simp only [stateCongr_apply_run, _root_.Equiv.punitProd_symm_apply, link_apply_run, lift_apply,
-    StateT.run_lift, reindex_apply, bind_pure_comp, run_map, Functor.map_map]
-  exact (id_map _).symm
+  ext q s
+  simp [run_map]
 
 /-- Transporting the outer state along an equivalence commutes with linking. -/
 theorem stateCongr_link [Monad m] [LawfulMonad m] (e : S ≃ T) (outer : Stateful (FreeM M) S E)
     (inner : Stateful m U M) :
     (stateCongr e outer).link inner =
       stateCongr (e.prodCongr (_root_.Equiv.refl U)) (outer.link inner) := by
-  ext q : 1
-  refine StateT.ext fun ⟨s, u⟩ => ?_
-  simp only [link_apply_run, stateCongr_apply_run, run_map, Functor.map_map,
-    _root_.Equiv.prodCongr_symm, _root_.Equiv.prodCongr_apply, Prod.map_apply,
-    _root_.Equiv.refl_symm, _root_.Equiv.refl_apply]
-  rfl
+  ext q ⟨s, u⟩
+  simp [run_map]
 
 /-! ### Relabelling imports -/
 
@@ -224,18 +199,14 @@ theorem mapLens_eq_mapTarget (l : Lens I J) (h : Stateful (FreeM I) S E) :
 
 /-- Running a program through a relabelled package relabels the resulting program. -/
 theorem run_mapLens (l : Lens I J) (h : Stateful (FreeM I) S E) {α : Type u} :
-    ∀ (x : FreeM E α) (s : S), (h.mapLens l).run x s = (h.run x s).mapLens l
-  | .pure _, _ => rfl
-  | .liftBind a k, s => by
-    rw [run_liftBind, run_liftBind, FreeM.mapLens_bind']
-    exact bind_congr fun r => run_mapLens l h (k r.1) r.2
+    ∀ (x : FreeM E α) (s : S), (h.mapLens l).run x s = (h.run x s).mapLens l :=
+  FreeM.run_liftM_mapHom (FreeM.mapLensHom l) h
 
 /-- Relabelling the imports of a linked package relabels the imports of its inner package. -/
 theorem mapLens_link (l : Lens I J) (outer : Stateful (FreeM M) S E)
     (inner : Stateful (FreeM I) T M) :
     (outer.link inner).mapLens l = outer.link (inner.mapLens l) := by
-  ext q : 1
-  refine StateT.ext fun ⟨s, t⟩ => ?_
+  ext q ⟨s, t⟩
   simp only [mapLens_apply_run, link_apply_run, run_mapLens, FreeM.mapLens_map]
 
 /-- Linking into a handler reindexed along a lens is linking the package whose imports are
@@ -243,8 +214,7 @@ relabelled along that lens. -/
 theorem link_reindex_ofLens [Monad m] [LawfulMonad m] (l : Lens I J)
     (outer : Stateful (FreeM I) S E) (inner : Stateful m U J) :
     outer.link (inner.reindex (Handler.ofLens l)) = (outer.mapLens l).link inner := by
-  ext q : 1
-  refine StateT.ext fun ⟨s, u⟩ => ?_
+  ext q ⟨s, u⟩
   rw [link_apply_run, link_apply_run, mapLens_apply_run, run_reindex, Handler.liftM_ofLens]
 
 /-! ### Parallel composition -/
@@ -277,8 +247,7 @@ theorem run_sum_mapLens_inl [Monad m] [LawfulMonad m] (f : Stateful m T₁ M₁)
   rw [run, Handler.liftM_mapLens]
   refine (run_map_eq_of_apply_map_eq f _ (·, t₂) (fun a s => ?_) x t₁).symm
   rw [comapLens_apply, StateT.run_map]
-  change _ = (fun p => (p.1, p.2)) <$> (Prod.map _root_.id (·, t₂) <$> (f a).run s)
-  simp
+  exact (id_map _).symm
 
 /-- Running a program relabelled into the right summand through a sum handler runs the right
 handler on the second state component and keeps the first. -/
@@ -288,8 +257,7 @@ theorem run_sum_mapLens_inr [Monad m] [LawfulMonad m] (f : Stateful m T₁ M₁)
   rw [run, Handler.liftM_mapLens]
   refine (run_map_eq_of_apply_map_eq g _ (t₁, ·) (fun a s => ?_) x t₂).symm
   rw [comapLens_apply, StateT.run_map]
-  change _ = (fun p => (p.1, p.2)) <$> (Prod.map _root_.id (t₁, ·) <$> (g a).run s)
-  simp
+  exact (id_map _).symm
 
 /-- **Interchange.** Linking a parallel package into a sum of inner handlers is the sum of the
 two linked packages, up to the exchange of the middle state components. -/
@@ -298,15 +266,10 @@ theorem sumMap_link_sum [Monad m] [LawfulMonad m]
     (i₁ : Stateful m T₁ M₁) (i₂ : Stateful m T₂ M₂) :
     (sumMap o₁ o₂).link (sum i₁ i₂) =
       stateCongr (_root_.Equiv.prodProdProdComm S₁ T₁ S₂ T₂) (sum (o₁.link i₁) (o₂.link i₂)) := by
-  ext q : 1
-  rcases q with q | q <;> refine StateT.ext fun ⟨⟨s₁, s₂⟩, ⟨t₁, t₂⟩⟩ => ?_
-  · simp only [link_apply_run, sumMap_inl_run, sum_inl_run, stateCongr_apply_run, run_map,
-      run_sum_mapLens_inl, Functor.map_map, _root_.Equiv.prodProdProdComm_symm,
-      _root_.Equiv.prodProdProdComm_apply]
-    rfl
-  · simp only [link_apply_run, sumMap_inr_run, sum_inr_run, stateCongr_apply_run, run_map,
-      run_sum_mapLens_inr, Functor.map_map, _root_.Equiv.prodProdProdComm_symm,
-      _root_.Equiv.prodProdProdComm_apply]
+  ext (q | q) ⟨⟨s₁, s₂⟩, ⟨t₁, t₂⟩⟩ <;>
+    simp only [link_apply_run, sumMap_inl_run, sumMap_inr_run, sum_inl_run, sum_inr_run,
+      stateCongr_apply_run, run_map, run_sum_mapLens_inl, run_sum_mapLens_inr, Functor.map_map,
+      _root_.Equiv.prodProdProdComm_symm, _root_.Equiv.prodProdProdComm_apply] <;>
     rfl
 
 /-- **Interchange for packages.** Linking two parallel packages is the parallel composite of
@@ -316,10 +279,8 @@ theorem sumMap_link_sumMap
     (i₁ : Stateful (FreeM I₁) T₁ M₁) (i₂ : Stateful (FreeM I₂) T₂ M₂) :
     (sumMap o₁ o₂).link (sumMap i₁ i₂) =
       stateCongr (_root_.Equiv.prodProdProdComm S₁ T₁ S₂ T₂)
-        (sumMap (o₁.link i₁) (o₂.link i₂)) := by
-  rw [show sumMap i₁ i₂ = sum (i₁.mapLens Lens.inl) (i₂.mapLens Lens.inr) from rfl,
-    sumMap_link_sum, ← mapLens_link, ← mapLens_link]
-  rfl
+        (sumMap (o₁.link i₁) (o₂.link i₂)) :=
+  (sumMap_link_sum o₁ o₂ _ _).trans (by simp only [sumMap, mapLens_link])
 
 end Stateful
 end Handler

@@ -352,17 +352,8 @@ def piCompDistrib {I : Type v} (F : I → PFunctor.{uA₁, uB₁})
     { toFun := fun ⟨f, k⟩ i => ⟨f i, fun d => k ⟨i, d⟩⟩
       invFun := fun g =>
         ⟨fun i => (g i).1, fun ⟨i, d⟩ => (g i).2 d⟩
-      left_inv := by
-        rintro ⟨f, k⟩
-        apply Sigma.ext
-        · rfl
-        exact heq_of_eq <| by
-          funext ⟨i, d⟩
-          rfl
-      right_inv := by
-        intro g
-        funext i
-        rfl }
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
   equivB := fun x => by
     rcases x with ⟨f, k⟩
     exact
@@ -536,12 +527,8 @@ def compAssoc : (P ◃ Q) ◃ R ≃ₚ P ◃ (Q ◃ R) where
   equivA := {
     toFun := fun ⟨⟨pa, qf⟩, rf⟩ => ⟨pa, fun pb => ⟨qf pb, fun qb => rf ⟨pb, qb⟩⟩⟩
     invFun := fun ⟨pa, g⟩ => ⟨⟨pa, fun pb => (g pb).1⟩, fun ⟨pb, qb⟩ => (g pb).2 qb⟩
-    left_inv := by
-      rintro ⟨⟨pa, qf⟩, rf⟩
-      simp [comp]
-    right_inv := by
-      rintro ⟨pa, g⟩
-      simp_all
+    left_inv := by rintro ⟨_, _⟩; rfl
+    right_inv := by rintro ⟨_, _⟩; rfl
   }
   equivB := fun ⟨⟨pa, qf⟩, rf⟩ =>
     _root_.Equiv.sigmaAssoc (fun pb qb => R.B (rf ⟨pb, qb⟩))
@@ -568,12 +555,8 @@ def sumCompDistrib (Q : PFunctor.{uA₂, uB₁}) :
     invFun := fun
       | Sum.inl ⟨pa, pf⟩ => ⟨Sum.inl pa, pf⟩
       | Sum.inr ⟨qa, pf⟩ => ⟨Sum.inr qa, pf⟩
-    left_inv := by
-      rintro ⟨a, pf⟩
-      cases a <;> rfl
-    right_inv := by
-      intro a
-      cases a <;> rfl
+    left_inv := fun | ⟨.inl _, _⟩ | ⟨.inr _, _⟩ => rfl
+    right_inv := fun | .inl _ | .inr _ => rfl
   }
   equivB := fun a => by
     rcases a with ⟨a, pf⟩
@@ -588,16 +571,8 @@ def prodCompDistrib :
       (⟨pa, fun pb => f (Sum.inl pb)⟩, ⟨qa, fun qb => f (Sum.inr qb)⟩)
     invFun := fun ⟨⟨pa, fp⟩, ⟨qa, fq⟩⟩ =>
       ⟨⟨pa, qa⟩, Sum.elim fp fq⟩
-    left_inv := by
-      rintro ⟨⟨pa, qa⟩, f⟩
-      apply Sigma.ext
-      · rfl
-      exact heq_of_eq <| by
-        funext b
-        cases b <;> rfl
-    right_inv := by
-      rintro ⟨⟨pa, fp⟩, ⟨qa, fq⟩⟩
-      rfl
+    left_inv := fun ⟨a, f⟩ => congrArg (Sigma.mk a) (Sum.elim_comp_inl_inr f)
+    right_inv := by intro; rfl
   }
   equivB := fun a => by
     rcases a with ⟨⟨pa, qa⟩, f⟩
@@ -608,13 +583,8 @@ def prodCompDistrib :
       invFun := fun s => match s with
         | Sum.inl ⟨pb, rb⟩ => ⟨Sum.inl pb, rb⟩
         | Sum.inr ⟨qb, rb⟩ => ⟨Sum.inr qb, rb⟩
-      left_inv := by
-        intro s
-        rcases s with ⟨b, rb⟩
-        cases b <;> rfl
-      right_inv := by
-        intro s
-        cases s <;> rfl
+      left_inv := by rintro ⟨_ | _, _⟩ <;> rfl
+      right_inv := by rintro (_ | _) <;> rfl
     }
 
 end Comp

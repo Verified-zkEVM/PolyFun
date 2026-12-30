@@ -158,8 +158,8 @@ def tensor (C : Comonoid.{uA₁, uB₁}) (D : Comonoid.{uA₂, uB₂}) :
     rw [tensor_comul_counit_factor, C.comul_counit, D.comul_counit,
       Lens.tensorMap_id]
   comul_assoc := by
-    rw [tensorComul_assoc_left_factor, C.comul_assoc, D.comul_assoc]
-    exact (tensorComul_assoc_right_factor C D).symm
+    rw [tensorComul_assoc_left_factor, C.comul_assoc, D.comul_assoc,
+      tensorComul_assoc_right_factor]
 
 @[simp] theorem tensor_carrier (C : Comonoid.{uA₁, uB₁}) (D : Comonoid.{uA₂, uB₂}) :
     (tensor C D).carrier = C.carrier ⊗ D.carrier := rfl
@@ -264,16 +264,10 @@ namespace Hom
 def tensor {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂, uB₂}} (f : Hom C₁ D₁)
     (g : Hom C₂ D₂) : Hom (Comonoid.tensor C₁ C₂) (Comonoid.tensor D₁ D₂) where
   toLens := f.toLens ⊗ₗ g.toLens
-  map_counit := by
-    change Lens.tensorUnitMap ∘ₗ
-        ((D₁.counit ⊗ₗ D₂.counit) ∘ₗ (f.toLens ⊗ₗ g.toLens)) = _
-    rw [← Lens.tensorMap_comp, f.map_counit, g.map_counit]
-    rfl
-  map_comul := by
-    change Lens.duoidalLens D₁.carrier D₁.carrier D₂.carrier D₂.carrier ∘ₗ
-        ((D₁.comul ⊗ₗ D₂.comul) ∘ₗ (f.toLens ⊗ₗ g.toLens)) = _
-    rw [← Lens.tensorMap_comp, f.map_comul, g.map_comul]
-    rfl
+  map_counit := congrArg (Lens.tensorUnitMap ∘ₗ ·)
+    (congrArg₂ Lens.tensorMap f.map_counit g.map_counit)
+  map_comul := congrArg (Lens.duoidalLens _ _ _ _ ∘ₗ ·)
+    (congrArg₂ Lens.tensorMap f.map_comul g.map_comul)
 
 @[simp] theorem tensor_toLens {C₁ D₁ : Comonoid.{uA₁, uB₁}} {C₂ D₂ : Comonoid.{uA₂, uB₂}}
     (f : Hom C₁ D₁) (g : Hom C₂ D₂) : (tensor f g).toLens = f.toLens ⊗ₗ g.toLens := rfl

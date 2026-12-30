@@ -55,9 +55,8 @@ behaviour from the state it leaves. -/
 theorem mk_plug_frame [∀ a, DecidableEq (p.B a)] (s : DynSystem S p) (st : S)
     (d : p.B (s.expose st)) :
     M.mk (Obj.plug (s.frame st d) (s.behavior (s.update st d))) = s.behavior st := by
-  rw [frame, show s.behavior (s.update st d) =
-    (Obj.mk (s.expose st) fun b => s.behavior (s.update st b) : p.Obj (M p)).snd d from rfl,
-    Obj.plug_unplug, ← dest_behavior, M.mk_dest]
+  rw [← M.mk_dest (s.behavior st), dest_behavior]
+  exact congrArg M.mk (Obj.plug_unplug (Obj.mk (s.expose st) _) d)
 
 namespace Prefix
 
@@ -104,10 +103,9 @@ theorem toContext_injective {st : S} {n : ℕ} :
   | step d pre ih =>
     cases pre' with
     | step d' pre' =>
-      rw [toContext_step, toContext_step, List.cons_eq_cons] at h
-      obtain rfl : d = d' :=
-        eq_of_heq (Sigma.mk.inj_iff.1 (congrArg (fun fr => fr.fst) h.1)).2
-      rw [ih h.2]
+      obtain ⟨hframe, hcontext⟩ := List.cons.inj h
+      obtain rfl : d = d' := eq_of_heq (Sigma.mk.inj (congrArg Obj.fst hframe)).2
+      rw [ih hcontext]
 
 end Prefix
 
