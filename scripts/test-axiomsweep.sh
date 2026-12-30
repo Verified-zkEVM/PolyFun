@@ -45,7 +45,7 @@ expect_warnings() {
   if (($#)); then
     expected="$(printf 'warning: %s\n' "$@" | LC_ALL=C sort)"
   fi
-  actual="$(grep '^warning: ' "$log" | LC_ALL=C sort || true)"
+  actual="$(LC_ALL=C sed -n '/^warning: /p' "$log" | LC_ALL=C sort)" || return 1
   if [[ "$actual" != "$expected" ]]; then
     echo "ERROR: the warnings in $(basename "$log") differ from the expected ones" >&2
     diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") >&2 || true
@@ -60,8 +60,8 @@ UNIMPORTED_REPORT="$FIXTURE_TMP/unimported.json"
 
 expect_status 0 fixture-build lake build PolyFunAxiomSweepTestFixtures
 expect_warnings fixture-build \
-  'scripts/PolyFunAxiomSweepTestFixtures/Tainted/DirectSorry.lean:14:7: declaration uses `sorry`' \
-  'scripts/PolyFunAxiomSweepTestFixtures/Unimported.lean:14:7: declaration uses `sorry`'
+  "scripts/PolyFunAxiomSweepTestFixtures/Tainted/DirectSorry.lean:14:7: declaration uses \`sorry\`" \
+  "scripts/PolyFunAxiomSweepTestFixtures/Unimported.lean:14:7: declaration uses \`sorry\`"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --out "$CLEAN_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT_2"
@@ -187,7 +187,7 @@ expect_log stale-import-check 'build output of the roots is out of date'
 expect_log stale-import-check -x -- '- Stale'
 expect_log stale-import-check -x '  sorryAx-tainted: 0'
 expect_status 0 stale-build-sorry in_stale_package lake build
-expect_warnings stale-build-sorry 'Stale.lean:7:8: declaration uses `sorry`'
+expect_warnings stale-build-sorry "Stale.lean:7:8: declaration uses \`sorry\`"
 expect_status 1 stale-import-rebuilt-check sweep_stale --check
 expect_log stale-import-rebuilt-check -x '  StaleFixture.viaTactic'
 
