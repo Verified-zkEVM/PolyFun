@@ -5,7 +5,7 @@ Authors: Bas Spitters
 -/
 module
 
-public import PolyFun.PFunctor.Handler.CountMat
+public import PolyFun.PFunctor.Handler.Stateful.CountMat
 
 /-!
 # Examples for handlers certified by count matrices
@@ -48,5 +48,46 @@ example {P Q R : PFunctor.{0, 0}} {c : P.A → Bool → ℕ} {e : Q.A → Bool �
     (D₁ : Handler.Counted P Q c e) :
     (D₂.comp D₁).toCosted = D₂.toCosted.comp D₁.toCosted :=
   Handler.Counted.toCosted_comp D₂ D₁
+
+/-- One Boolean-valued request. -/
+abbrev Read : PFunctor.{0, 0} := ⟨Unit, fun _ => Bool⟩
+
+/-- A miss asks the underlying request and remembers the answer. Hits are free. -/
+def cached : Handler.Stateful (FreeM Read) (Option Bool) Read where
+  toFun _ := StateT.mk fun state => match state with
+    | some b => pure (b, state)
+    | none => FreeM.liftBind () fun b => pure (b, some b)
+
+/-- Count only underlying reads. -/
+def reads : Read.A → Unit → ℕ := fun _ _ => 1
+
+/-- One read costs at most one underlying read, even on a miss. -/
+def cachedBudget : Handler.Stateful.Counted Read Read (Option Bool) reads reads :=
+  .ofNatDemand cached (fun _ _ => 1) (by
+    intro a s
+    cases s <;> simp only [Finset.univ_unique, PUnit.default_eq_unit, Nat.cast_one, nsmul_eq_mul,
+      Finset.sum_singleton]
+    · exact ⟨by rw [zero_add]; exact le_rfl, fun _ => by rw [zero_add]; exact le_rfl⟩
+    · exact zero_le)
+
+private theorem cachedMatrix : Matrix.of (cachedBudget.lens.demand ℕ) =
+    (1 : Matrix Unit Unit ℕ) := by
+  ext i j
+  cases i
+  cases j
+  simp [cachedBudget, Handler.Stateful.Counted.ofNatDemand, Lens.demand]
+
+example (p : FreeM Read Bool) (s : Option Bool) (n : ℕ)
+    (h : p.IsChargeBound reads (fun _ => n)) :
+    (cached.run p s).IsChargeBound reads (fun _ => n) := by
+  change (cachedBudget.handler.run p s).IsChargeBound reads (fun _ => n)
+  simpa only [cachedMatrix, Matrix.vecMul_one] using cachedBudget.isChargeBound_run h s
+
+example (p : FreeM Read Bool) (s : Option Bool × Option Bool) (n : ℕ)
+    (h : p.IsChargeBound reads (fun _ => n)) :
+    ((cached.link cached).run p s).IsChargeBound reads (fun _ => n) := by
+  change ((cachedBudget.handler.link cachedBudget.handler).run p s).IsChargeBound reads (fun _ => n)
+  simpa only [cachedMatrix, one_mul, Matrix.vecMul_one] using
+    cachedBudget.isChargeBound_run_link cachedBudget h s
 
 end PFunctor.CountMatTest

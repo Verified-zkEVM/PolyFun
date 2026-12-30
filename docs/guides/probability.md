@@ -43,12 +43,12 @@ the measure modules supply measure-valued instances of those parameters.
 The measure interpretation of a construction lives in a `Measure` companion beside it, in the
 measure home of its area. An area is a directory that holds one kind of construction, together with
 its subdirectories. In `PolyFun/`, the areas with measure modules are `PFunctor/` (polynomial
-interfaces), `PFunctor/Free/` (free programs), `PFunctor/Wiring/` (polynomial wiring),
-`Control/Monad/` (monads), `Control/Domain/` (partial results), `Control/Semantics/` (correspondences),
-`Interaction/Multiparty/` (observations) and `IPFunctor/Scoped/` (scoped syntax). A measure
-interpretation of another kind of construction starts a new area. Each such area has one measure
-home: `<area>/Measure.lean` holds the area's main measure module, and `<area>/Measure/` holds the
-others.
+interfaces), `PFunctor/Free/` (free programs), `PFunctor/Resumption/` (resumptions),
+`PFunctor/Wiring/` (polynomial wiring), `Control/Monad/` (monads), `Control/Domain/` (partial
+results), `Control/Semantics/` (correspondences), `Interaction/Multiparty/` (observations) and
+`IPFunctor/Scoped/` (scoped syntax). A measure interpretation of another kind of construction starts
+a new area. Each such area has one measure home: `<area>/Measure.lean` holds the area's main measure
+module, and `<area>/Measure/` holds the others.
 
 A subdirectory of an area uses the area's home, unless it is an area itself. Free programs
 therefore have one home: a measure reading of their paths, weakest preconditions or costs
@@ -190,6 +190,9 @@ relates kernel comparison to function factorization for deterministic experiment
   map out of a discrete result type (`denote_bind_of_discrete`, `denote_map_of_discrete`), and two
   independent runs, the first with a discrete result type, denote the product measure
   (`denote_bind_bind_prod_mk_eq_prod`).
+  A lens transports an answer law by pushing each target answer through its reply map.
+  `FreeM.measureFold_mapLens` gives this law for a whole program. When the pushed
+  measures agree with the source measures, use `FreeM.denote_mapLens`.
 - **Expectations through the fold**
   ([`Free/Measure/Lintegral`](../../PolyFun/PFunctor/Free/Measure/Lintegral.lean)).
   `OpSpec.lintegral ν` specifies a call at `a` by the integral of its continuation under `ν a`. Its
@@ -344,7 +347,12 @@ relates kernel comparison to function factorization for deterministic experiment
   bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
   before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
   this bound over a finite family of rules, for the fork whose rule is chosen from the output of
-  the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
+  the first run (`forkBy`).
+  For a finite selector, `FreeM.forking_bound_mul` collects the selector masses into
+  a product bound by finite Cauchy–Schwarz. The loss term uses the same atom cap as
+  `FreeM.forking_bound`. The numerical lemma `ENNReal.le_mul_add_rpow_of_mul_tsub_le`
+  solves that inequality when the number of indices is positive.
+  Restricted to one rule, that fork is the fork at the rule
   (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
   specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
   the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging

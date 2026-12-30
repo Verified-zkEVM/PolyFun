@@ -117,6 +117,11 @@ private noncomputable def biased := coin (3 / 4) (1 / 4)
 
 private def oneFlip : FreeM Coin Bool := .liftBind ⟨⟩ fun b => .pure b
 
+-- At a leaf, the two completions return the same value without answering any request.
+example : replyAgreement biased (.pure true) (fun _ => true) (fun _ => 1) = 0 := by
+  simp [replyAgreement]
+  rfl
+
 example : replyAgreement biased oneFlip (fun _ => true) (fun _ => 1) = 5 / 8 := by
   unfold replyAgreement oneFlip
   rw [takeUntil_liftBind_of_stop (by rfl)]

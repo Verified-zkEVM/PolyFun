@@ -460,6 +460,33 @@ theorem forking_bound {ι : Type w} [Fintype ι] [DecidableEq ι]
   exact Finset.sum_le_sum fun i _ =>
     replyAgreement_le ν program (stop i) (fun x => by split <;> simp) (hc i)
 
+/-- The product form of the stopping bound. The selector mass is the sum of its
+disjoint fibres. No uniformity of the replies is required. -/
+theorem forking_bound_mul {ι : Type w} [Fintype ι] [DecidableEq ι]
+    [∀ a, IsSubprobabilityMeasure (ν a)] (program : FreeM P α) (choose : α → Option ι)
+    (stop : ι → Cursor program → Bool) {c : ℝ≥0∞}
+    (hc : ∀ i (cursor : Cursor program), stop i cursor = true →
+      ∀ a ∈ head? cursor.residual, ∀ b, ν a {b} ≤ c)
+    (hreach : ∀ i path, choose (output program path) = some i →
+      head? (Path.cut program (stop i) path).1.residual ≠ none) :
+    let acc := ∑ i, wpFold (OpSpec.lintegral ν) program
+      (fun x => if choose x = some i then 1 else 0)
+    acc * (acc / Fintype.card ι - c) ≤
+      wpFold (OpSpec.lintegral ν) (forkBy program choose stop)
+          (fun result => result.elim 0 fun r =>
+            Set.indicator {forked : Path.Forked program |
+              forked.Diverges ∧ choose (output program forked.snd) = some r.1} 1 r.2) := by
+  let f := fun i => wpFold (OpSpec.lintegral ν) program
+    (fun x => if choose x = some i then 1 else 0)
+  have hf : ∑ i, f i ≠ ⊤ := ENNReal.sum_ne_top.mpr fun i _ =>
+    ne_top_of_le_ne_top ENNReal.one_ne_top
+      (wpFold_lintegral_le_one ν program (fun x => by split <;> simp))
+  have h := ENNReal.sq_sum_div_card_le Finset.univ f
+  rw [Finset.card_univ] at h
+  dsimp only
+  rw [ENNReal.mul_sub (fun _ _ => hf), ← mul_div_assoc, ← sq, tsub_le_iff_right, mul_comm _ c]
+  exact h.trans (forking_bound ν program choose stop hc hreach)
+
 end Diverges
 
 end PFunctor.FreeM
