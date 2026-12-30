@@ -126,7 +126,8 @@ the source and its result proofs.
 
 - [CI](../../.github/workflows/ci.yml): three parallel jobs, including
   merge-queue candidates:
-  - `build` runs the wrapper with `--axioms`.
+  - `build` runs the wrapper with `--axioms`. Pull requests also get a
+    [declaration report](#declaration-changes-on-pull-requests).
   - `Lint (environment linters)` builds the production and example libraries
     with `--wfail` and runs Batteries' `runLinter` once per `lintDriverArgs` root. It also
     fails on any [unused import](linting.md#commands-and-coverage).
@@ -178,6 +179,47 @@ job builds the same consumer with its original pins for comparison.
 All required jobs must pass on the revision under review. Retargeted or
 restacked PRs need fresh checks, including intermediate base branches. A
 style-only result does not cover compilation or proof validation.
+
+## Declaration changes on pull requests
+
+The [CI build](../../.github/workflows/ci.yml) compares compiled declarations in `PolyFun`
+and `ToCslib` against the first parent of the test merge. In a stack this is the PR's own
+base. The build summary links to the source at both revisions. Download the
+`declarations-<attempt>` artifact for the full lists in `report.md`.
+
+The report starts with public signatures, additions, removals, attributes and moves.
+It also tracks changes to reflexivity, definition bodies and axiom dependencies, including
+`Classical.choice`. The attribute comparison covers declaration kind, instance priority,
+simp membership, reducibility and noncomputability. Counts can overlap. Only declarations
+with source locations enter the comparison. Added and removed private helpers have their
+own section. A proof edit alone usually has no entry.
+
+The report compares printed signatures and fingerprints of elaborated types. A change
+in pretty printing can flag an unchanged type. A proof field can change a definition's
+fingerprint even when both bodies are definitionally equal. Use the links to check the
+declarations. These comparisons are advisory and do not decide compatibility.
+
+The [report script](../../scripts/report-declarations.sh) reuses an inventory from the
+build cache only for the exact base tree. On a cache miss it builds the two roots in a
+temporary worktree at the base with the same pinned packages. It skips the comparison
+when the toolchain or manifest changes. A missing baseline is reported as unavailable.
+Merge queue builds skip the report.
+
+After a successful CI run, the [publisher](../../.github/workflows/declaration-comment.yml)
+runs from the default branch. It verifies the live PR and revisions, reads the JSON
+artifact as data and renders a single comment that it updates on new runs. It never
+checks out the PR. See GitHub's [secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+
+For a local comparison, build each revision with the same pins and save a separate
+inventory from each checkout. Use the same version of the sweep executable for both.
+
+```bash
+lake build PolyFun ToCslib polyfun-axiomsweep
+lake exe polyfun-axiomsweep --root PolyFun --root ToCslib --declarations /tmp/inventory.json
+```
+
+The inventory requires up-to-date build output. Run the comparison and publisher
+fixtures with `uv run --no-project --python 3.12 python scripts/test-declarations.py`.
 
 ## Toolchain updates
 
