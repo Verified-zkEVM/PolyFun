@@ -24,6 +24,7 @@ public import ToCslib.Data.BitVec
 public import ToCslib.Data.ByteArray
 public import ToCslib.Data.ENNReal.AddSupDistrib
 public import ToCslib.Data.ENNReal.OneSub
+public import ToCslib.Data.ENNReal.TsumSup
 public import ToCslib.Data.Fin.Cases
 public import ToCslib.Data.Fin.Lattice
 public import ToCslib.Data.Fin.MOfFn
@@ -34,6 +35,7 @@ public import ToCslib.Data.PFunctor.Free.Loops
 public import ToCslib.Logic.Equiv.PLiftEq
 public import ToCslib.Logic.Equiv.SubtypeNe
 public import ToCslib.MeasureTheory.Function.AEMeasurable
+public import ToCslib.MeasureTheory.Integral.Lebesgue.Countable
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Pow
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Singleton
 public import ToCslib.MeasureTheory.Integral.Lebesgue.Square
@@ -48,6 +50,7 @@ public import ToCslib.MeasureTheory.Measure.Coupling.Bind
 public import ToCslib.MeasureTheory.Measure.Except
 public import ToCslib.MeasureTheory.Measure.Option
 public import ToCslib.MeasureTheory.Measure.Prop
+public import ToCslib.MeasureTheory.Measure.SubCoupling
 public import ToCslib.MeasureTheory.Measure.Subprobability
 public import ToCslib.Order.AddSupDistrib
 public import ToCslib.Order.Admissible
