@@ -39,7 +39,21 @@ foundational result that polynomial functors / containers represent
 strictly-positive datatypes.
 
 Used in: `PolyFun/PFunctor/Free/Path.lean`,
-`PolyFun/Interaction/Basic/TypeTree.lean`.
+`PolyFun/Interaction/Basic/TypeTree.lean`, `PolyFun/IPFunctor/Nested.lean`.
+
+### AAG05 — Abbott, Altenkirch, Ghani, *Containers: constructing strictly positive types*
+
+Michael Abbott, Thorsten Altenkirch, and Neil Ghani.
+*Containers: Constructing Strictly Positive Types*.
+*Theoretical Computer Science* 342(1), pp. 3–27, 2005.
+DOI: <https://doi.org/10.1016/j.tcs.2005.06.002>
+
+Containers (shapes and positions) and the closure of container functors under initial
+algebras: the least fixed point of a container in one of its parameters is again a container,
+whose shapes are the W-trees of the shape polynomial and whose positions are paths to the
+elements.
+
+Used in: `PolyFun/IPFunctor/Nested.lean`.
 
 ### Atk09 — Atkey, *Parameterised notions of computation*
 
@@ -90,6 +104,7 @@ the lens category and its structure (`PolyFun/PFunctor/Category.lean`,
 `PolyFun/PFunctor/Lens/Yoneda.lean`, `PolyFun/PFunctor/Lens/Universal.lean`,
 `PolyFun/PFunctor/Lens/Coherence.lean`, `PolyFun/PFunctor/Category/Monoidal.lean`, `PolyFun/PFunctor/Lens/MonoEpi.lean`,
 `PolyFun/PFunctor/Category/MonoEpi.lean`,
+`PolyFun/PFunctor/Lens/Coclosure.lean`, `PolyFun/PFunctor/Category/Coclosure.lean`,
 `PolyFun/PFunctor/Equiv/Special.lean`,
 `PolyFun/PFunctor/Lens/Basic.lean`, `PolyFun/PFunctor/Lens/Composite.lean`,
 `PolyFun/PFunctor/Lens/Distributivity.lean`, `PolyFun/PFunctor/Lens/Duoidal.lean`,

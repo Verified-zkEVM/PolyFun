@@ -388,14 +388,23 @@ monotone, the folds satisfy the same inequality (`apply_wpFold_le_wpFold`,
 carriers, such as a carrier and its lift to another universe, a bounded carrier and the carrier it
 embeds into, or a `Prop`-valued reading and a quantitative one. -/
 
+/-- Two readings of a program are related if their leaves are related and each request
+preserves the relation on continuations. Neither carrier needs an order. -/
+theorem wpFold_rel {l' : Type w'} (R : l → l' → Prop) {Φ : OpSpec P l} {Ψ : OpSpec P l'}
+    (H : ∀ a (k : P.B a → l) (k' : P.B a → l'), (∀ b, R (k b) (k' b)) → R (Φ a k) (Ψ a k'))
+    (x : FreeM P α) {post : α → l} {post' : α → l'} (h : ∀ y, R (post y) (post' y)) :
+    R (wpFold Φ x post) (wpFold Ψ x post') := by
+  induction x with
+  | pure y => exact h y
+  | lift_bind a r ih => exact H a _ _ ih
+
 /-- **Fold fusion.** A map between carriers that commutes with two specs at every call commutes
 with their folds. -/
 theorem wpFold_fusion {l' : Type w'} (h : l → l') {Φ : OpSpec P l} {Ψ : OpSpec P l'}
     (H : ∀ a k, h (Φ a k) = Ψ a fun b => h (k b)) (x : FreeM P α) (post : α → l) :
     h (wpFold Φ x post) = wpFold Ψ x fun a => h (post a) := by
-  induction x with
-  | pure x => rfl
-  | lift_bind a r ih => exact (H a _).trans (congrArg (Ψ a) (funext ih))
+  exact wpFold_rel (fun u v => h u = v)
+    (fun a k _ hk => (H a k).trans (congrArg (Ψ a) (funext hk))) x (fun _ => rfl)
 
 /-- **Fold fusion, lower bound.** If the image of each call of `Φ` lies below the call of the
 monotone spec `Ψ` on the image of the continuation, the image of the fold of `Φ` lies below the
