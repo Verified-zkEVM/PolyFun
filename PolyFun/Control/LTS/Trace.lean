@@ -165,7 +165,7 @@ theorem traces_eq
     (bisimulation : IsWeakBisimulation L₁ L₂ rel)
     {s₁ : L₁.State} {s₂ : L₂.State} (hrel : rel s₁ s₂) :
     L₁.traces s₁ = L₂.traces s₂ :=
-  subset_antisymm (IsWeakSimulation.traces_subset bisimulation.forward hrel)
+  Set.Subset.antisymm (IsWeakSimulation.traces_subset bisimulation.forward hrel)
     (IsWeakSimulation.traces_subset bisimulation.backward hrel)
 
 end IsWeakBisimulation
