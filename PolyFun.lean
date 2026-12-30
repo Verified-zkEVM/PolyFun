@@ -101,6 +101,7 @@ public import PolyFun.IPFunctor.Free.Traversal
 public import PolyFun.IPFunctor.Free.Tuple
 public import PolyFun.IPFunctor.Lens.Basic
 public import PolyFun.IPFunctor.M
+public import PolyFun.IPFunctor.Nested
 public import PolyFun.IPFunctor.Notation
 public import PolyFun.IPFunctor.Notation.Common
 public import PolyFun.IPFunctor.Notation.Deterministic
@@ -334,6 +335,7 @@ public import PolyFun.PFunctor.Basic
 public import PolyFun.PFunctor.Bound
 public import PolyFun.PFunctor.CartesianClosed
 public import PolyFun.PFunctor.Category
+public import PolyFun.PFunctor.Category.Coclosure
 public import PolyFun.PFunctor.Category.Factorization
 public import PolyFun.PFunctor.Category.MonoEpi
 public import PolyFun.PFunctor.Category.Monoidal
@@ -523,6 +525,7 @@ public import PolyFun.PFunctor.Handler.StateLens
 public import PolyFun.PFunctor.Handler.Stateful
 public import PolyFun.PFunctor.Handler.Stateful.Charge
 public import PolyFun.PFunctor.Handler.Stateful.Combinators
+public import PolyFun.PFunctor.Handler.Stateful.CountMat
 public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
 public import PolyFun.PFunctor.Handler.Stateful.Relational
@@ -539,6 +542,7 @@ public import PolyFun.PFunctor.Lens.BangW.Euclidean
 public import PolyFun.PFunctor.Lens.BangWSeely
 public import PolyFun.PFunctor.Lens.Basic
 public import PolyFun.PFunctor.Lens.Cartesian
+public import PolyFun.PFunctor.Lens.Coclosure
 public import PolyFun.PFunctor.Lens.Coherence
 public import PolyFun.PFunctor.Lens.Composite
 public import PolyFun.PFunctor.Lens.DillerNahm
@@ -573,6 +577,7 @@ public import PolyFun.PFunctor.Resumption.Domain
 public import PolyFun.PFunctor.Resumption.DomainLaws
 public import PolyFun.PFunctor.Resumption.DomainTruncate
 public import PolyFun.PFunctor.Resumption.Empty
+public import PolyFun.PFunctor.Resumption.Measure
 public import PolyFun.PFunctor.Resumption.Measure.ExpectedCharge
 public import PolyFun.PFunctor.Resumption.Measure.Retry
 public import PolyFun.PFunctor.Resumption.Truncate
@@ -582,6 +587,7 @@ public import PolyFun.PFunctor.SubstMonoid
 public import PolyFun.PFunctor.SubstMonoid.Convolution
 public import PolyFun.PFunctor.SubstMonoid.Extension
 public import PolyFun.PFunctor.Supply
+public import PolyFun.PFunctor.Supply.Replay
 public import PolyFun.PFunctor.Supply.Sample
 public import PolyFun.PFunctor.Supply.Trace
 public import PolyFun.PFunctor.Trace

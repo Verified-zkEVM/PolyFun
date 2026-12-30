@@ -20,7 +20,7 @@ moves upstream by changing its import prefix. PolyFunFrontier does the same one 
   `PolyFunFrontier/PFunctor/Free/DecisionTree.lean` is the future
   `PolyFun/PFunctor/Free/DecisionTree.lean`.
 - Each module records the cslib-frontier modules it waits on, in a comment after `module`:
-  `-- frontier: CslibFrontier.Computability.DecisionTree.Parity`.
+  `-- frontier: CslibFrontier.Computability.DecisionTree.FreeM`.
 - When those modules reach CSLib, the module moves into `PolyFun/`: rename the file, replace
   `PolyFunFrontier.` by `PolyFun.` and `CslibFrontier.` by `Cslib.`, and leave a deprecated module
   in its place.
@@ -35,7 +35,7 @@ moves upstream by changing its import prefix. PolyFunFrontier does the same one 
 
 | Module | Content |
 |---|---|
-| `PFunctor/Free/DecisionTree` | Boolean decision trees are the free programs of `monomial ι Bool`; evaluation is the fold that answers queries from the input, and depth is the total roll bound |
+| `PFunctor/Free/DecisionTree` | PolyFun’s total roll bound is equivalent to a depth bound under cslib-frontier’s correspondence between Boolean decision trees and free programs |
 | `PFunctor/Free/DecisionTree/LowerBound` | cslib-frontier's decision-tree lower bounds for free programs: a program computing the parity of `n` bits has no total roll bound below `n`, and the sensitivity and restricted-parity bounds |
 | `PFunctor/Free/Cost/QueryCount` | cslib-frontier's query budget `OracleComp.IsCostBounded` is PolyFun's natural-number charge bound on the same free programs (`OracleComp.isCostBounded_iff_isChargeBound`). A unit-cost budget is a total roll bound, a family of budgets is one vector charge bound, and `QueriesSatisfy` is `CallsIn`. An oracle PPT certificate bounds the external calls of its program as a charge bound, with polynomially long requests (`IsOraclePPTOn.exists_isChargeBound_and_callsIn`). [A regression](PolyFunFrontierTest/QueryCount.lean) proves cslib-frontier's demand laws from `Handler.isChargeBound_liftM_demand` and `_comp`. |
 | `Realizability/MultiTape` | The `StepClass.multiTapePolyTime` representations are injective binary encodings. Frontier's deterministic polynomial-time functions supply its admissible maps, including pairing and both projections, sum injections and case analysis, case analysis that keeps a paired context (`IsDistributive`), and mapping, sequencing and wrapping of optional values. Sizes are encoding lengths, polynomial along admissible maps, in the components of a pair, and for the payload of a sum or optional value in the whole value (`StepClass.IsPolySize`). The identity lens is admissible once the position of an index can be read off in polynomial time (`Lens.isAdmissible_id_multiTapePolyTime`), which is the tag test of `PolyRun.call`. The same condition makes a represented interface tagged, an object of `RepresentedInterface multiTapePolyTime` (`InterfaceBoundary.isTagged_multiTapePolyTime`). |

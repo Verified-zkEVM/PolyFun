@@ -45,9 +45,12 @@ variable (charged : P.A → Prop) [DecidablePred charged]
 theorem occurrencesOf_eq_charge (events : TraceList P) :
     occurrencesOf charged events =
       charge (fun event : P.Idx => if charged event.1 then 1 else 0) events := by
-  induction events using FreeMonoid.inductionOn' with
-  | one => rfl
-  | of_mul event tail ih => rw [occurrencesOf_of_mul, charge_cons, ih, add_comm]
+  change (FreeMonoid.toList events).countP _ = ((FreeMonoid.toList events).map _).sum
+  induction FreeMonoid.toList events with
+  | nil => rfl
+  | cons event tail ih =>
+    rw [List.countP_cons, List.map_cons, List.sum_cons, ih, add_comm]
+    by_cases h : charged event.1 <;> simp [h]
 
 end TraceList
 

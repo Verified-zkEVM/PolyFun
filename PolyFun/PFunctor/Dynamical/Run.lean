@@ -66,6 +66,13 @@ universe u u₁ u₂ uA uB uA₂ uB₂ uO uI w
 
 namespace PFunctor
 
+private theorem forall_lt_succ_cons {n : ℕ} {p : ℕ → Prop} :
+    (∀ k < n + 1, p k) ↔ p 0 ∧ ∀ k < n, p (k + 1) :=
+  ⟨fun h => ⟨h 0 (Nat.succ_pos _), fun k hk => h (k + 1) (Nat.succ_lt_succ hk)⟩,
+    fun h k => match k with
+      | 0 => fun _ => h.1
+      | k + 1 => fun hk => h.2 k (Nat.lt_of_succ_lt_succ hk)⟩
+
 namespace DynSystem
 
 variable {S : Type u} {p : PFunctor.{uA, uB}} {q : PFunctor.{uA₂, uB₂}}
@@ -332,7 +339,7 @@ theorem relUpTo_iff_pointwise (rel : StepRel s₁ s₂) (r₁ : Run s₁) (r₂ 
   induction n generalizing r₁ r₂ with
   | zero => simp
   | succ n ih =>
-      rw [relUpTo_succ, ih, Nat.forall_lt_succ_left]
+      rw [relUpTo_succ, ih, forall_lt_succ_cons]
       rfl
 
 /-- Pointwise step matching implies full run matching. -/
@@ -502,7 +509,7 @@ theorem accepts_toHalting_iff (m : MooreMachine S Bool A) (s : S) (w : List A) :
   | cons a w ih =>
     -- Split off the head letter on both sides.
     rw [HaltingAutomaton.Accepts, acceptsFrom_toHalting_cons, Bool.and_eq_true, Bool.not_eq_true',
-      List.length_cons, Nat.forall_lt_succ_left]
+      List.length_cons, forall_lt_succ_cons]
     exact (and_congr_right fun _ => ih (m.transition s a)).trans and_left_comm
 
 end MooreMachine

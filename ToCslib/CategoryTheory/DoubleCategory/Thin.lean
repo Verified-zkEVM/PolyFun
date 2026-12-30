@@ -234,7 +234,9 @@ abbrev relCategory : Category.{max u' 0} C where
   comp r s := Relation.Comp r s
   id_comp _ := Relation.eq_comp
   comp_id _ := Relation.comp_eq
-  assoc _ _ _ := Relation.comp_assoc
+  assoc _ _ _ := funext fun _ => funext fun _ => propext
+    ⟨fun ⟨m, ⟨n, hr, hs⟩, ht⟩ => ⟨n, hr, m, hs, ht⟩,
+      fun ⟨n, hr, m, hs, ht⟩ => ⟨m, ⟨n, hr, hs⟩, ht⟩⟩
 
 variable [Category.{w} (Hor C)]
 
