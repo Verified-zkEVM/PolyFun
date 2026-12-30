@@ -117,8 +117,8 @@ theorem _root_.PFunctor.FreeM.callsIn_restrict_allowsLeft
   | pure value => exact FreeM.callsIn_pure value
   | liftBind position next ih =>
       cases position with
-      | inl position => exact ⟨hx.1, fun direction ↦ ih direction.1 (hx.2 direction)⟩
-      | inr position => exact ⟨trivial, fun direction ↦ ih direction.1 hx⟩
+      | inl position => exact ⟨hx.1, fun direction ↦ ih direction.val (hx.2 direction)⟩
+      | inr position => exact ⟨trivial, fun direction ↦ ih direction.val hx⟩
 
 variable (C : StepClass.{u, v}) [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.HasSize]
   [DecidableEq p.A]

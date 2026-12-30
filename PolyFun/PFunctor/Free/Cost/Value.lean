@@ -446,7 +446,7 @@ theorem costUnder_eq_cost_restrict (x : FreeM P α) :
   | liftBind a r ih =>
     rw [costUnder_liftBind, iSup_subtype']
     change _ = c a + ⨆ b : {b // allows a b},
-      cost (P := P.restrict allows) c ((r b.1).restrict allows)
+      cost (P := P.restrict allows) c ((r b.val).restrict allows)
     simp only [ih]
 
 /-- **Merging a tick over allowed answers.** A call whose answer is ignored adds its charge to what
@@ -469,7 +469,7 @@ theorem costUnder_le_of_isChargeBoundUnder [CanonicallyOrderedAdd ω] [AddSupDis
     rcases isEmpty_or_nonempty {b // allows a b} with hb | hb
     · rw [iSup_of_empty, bot_eq_zero, add_zero]
       exact h.1
-    · exact (add_iSup_le_iSup_add _ _).trans (iSup_le fun b => ih b.1 (h.2 b.1 b.2))
+    · exact (add_iSup_le_iSup_add _ _).trans (iSup_le fun b => ih b.val (h.2 b.val b.property))
 
 /-- The continuation of a sequence costs at most the sequence, at every result that the program can
 return along allowed answers. -/

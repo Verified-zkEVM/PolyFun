@@ -105,7 +105,7 @@ theorem clockIndex_injective : Function.Injective (clockIndex (Operation := Oper
 /-- The encoding of a position with its answer, given an encoding of the operations. -/
 abbrev clockIndexWordEncoding (operation : Operation ↪ List Bool) :
     Bool ⊕ (((Operation × List Bool) × ℕ) × List Bool) ↪ List Bool :=
-  encSum encBool (encPair (encPair (encPair operation encBits) encUnary) encBits)
+  encSum encBool (encProd (encProd (encProd operation encBits) encUnary) encBits)
 
 /-- The encoding of the indices of the clocked interface. -/
 def clockIndexEncoding (operation : Operation ↪ List Bool) :
@@ -116,7 +116,7 @@ def clockIndexEncoding (operation : Operation ↪ List Bool) :
 /-- The encoding of the positions of the clocked interface, with each budget in unary. -/
 abbrev clockPosEncoding (operation : Operation ↪ List Bool) :
     (clockedOracle Operation).A ↪ List Bool :=
-  encSum encUnit (encPair (encPair operation encBits) encUnary)
+  encSum encUnit (encProd (encProd operation encBits) encUnary)
 
 /-- The standard boundary of the clocked interface: budgets in unary, and indices through
 `clockIndex`. -/
@@ -409,14 +409,14 @@ theorem clockLens_isAdmissible (operation : Operation ↪ List Bool) (input : α
   onPos := by
     change ComputableInPolyTime
       (Sum.elim (fun _ => Sum.inl (Fintype.card Bool - 1)) fun call => Sum.inr call.1)
-      (clockPosEncoding operation) (encSum encUnary (encPair operation encBits))
+      (clockPosEncoding operation) (encSum encUnary (encProd operation encBits))
     polytime
   onPull := by
     have hcoin : ComputableInPolyTime coinOfVal encUnary encBool := by
       unfold coinOfVal
       polytime
     have hflat : ComputableInPolyTime (clockPullFlat (β := β) (Operation := Operation))
-        (encPair (encSum out (clockPosEncoding operation)) (wordIndexWordEncoding operation))
+        (encProd (encSum out (clockPosEncoding operation)) (wordIndexWordEncoding operation))
         (encOption (clockIndexWordEncoding operation)) := by
       unfold clockPullFlat
       polytime
@@ -496,13 +496,13 @@ theorem coinCallLens_isAdmissible (operation : Operation ↪ List Bool) (input :
     change ComputableInPolyTime
       (Sum.elim (fun _ => (Sum.inr (none, []) : ℕ ⊕ (Option Operation × List Bool)))
         fun call => Sum.inr (some call.1.1, call.1.2))
-      (clockPosEncoding operation) (encSum encUnary (encPair (encOption operation) encBits))
+      (clockPosEncoding operation) (encSum encUnary (encProd (encOption operation) encBits))
     polytime
   onPull := by
     have hcoin : ComputableInPolyTime coinOfReply encBits encBool :=
       ComputableInPolyTime.headD false
     have hflat : ComputableInPolyTime (coinCallPullFlat (β := β) (Operation := Operation))
-        (encPair (encSum out (clockPosEncoding operation))
+        (encProd (encSum out (clockPosEncoding operation))
           (wordIndexWordEncoding (encOption operation)))
         (encOption (clockIndexWordEncoding operation)) := by
       unfold coinCallPullFlat

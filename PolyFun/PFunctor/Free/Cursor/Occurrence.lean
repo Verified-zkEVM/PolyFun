@@ -527,14 +527,14 @@ def splitAtValid [DecidableEq P.A] (target : P.A) :
             subst target
             exact FreeM.liftBind a fun answer =>
               FreeM.map (fun result =>
-                ⟨Split.prependSame answer result.1,
-                  Split.valid_prependSame answer result.1 result.2⟩)
+                ⟨Split.prependSame answer result.val,
+                  Split.valid_prependSame answer result.val result.property⟩)
                 (splitAtValid a (next answer) n)
       else
         FreeM.liftBind a fun answer =>
           FreeM.map (fun result =>
-            ⟨Split.prependOther h answer result.1,
-              Split.valid_prependOther h answer result.1 result.2⟩)
+            ⟨Split.prependOther h answer result.val,
+              Split.valid_prependOther h answer result.val result.property⟩)
             (splitAtValid target (next answer) n)
 
 @[simp] theorem splitAtValid_pure [DecidableEq P.A] (target : P.A) (value : α) (n : Nat) :
@@ -552,8 +552,8 @@ theorem splitAtValid_liftBind_same_succ [DecidableEq P.A] (target : P.A)
     splitAtValid target (FreeM.liftBind target next) (n + 1) =
       FreeM.liftBind target fun answer =>
         FreeM.map (fun result =>
-          ⟨Split.prependSame answer result.1,
-            Split.valid_prependSame answer result.1 result.2⟩)
+          ⟨Split.prependSame answer result.val,
+            Split.valid_prependSame answer result.val result.property⟩)
           (splitAtValid target (next answer) n) := by
   simp [splitAtValid]
 
@@ -562,8 +562,8 @@ theorem splitAtValid_liftBind_other [DecidableEq P.A] {target a : P.A}
     splitAtValid target (FreeM.liftBind a next) n =
       FreeM.liftBind a fun answer =>
         FreeM.map (fun result =>
-          ⟨Split.prependOther hne answer result.1,
-            Split.valid_prependOther hne answer result.1 result.2⟩)
+          ⟨Split.prependOther hne answer result.val,
+            Split.valid_prependOther hne answer result.val result.property⟩)
           (splitAtValid target (next answer) n) := by
   rw (occs := .pos [1]) [splitAtValid.eq_def]
   simp only [dite_eq_right hne]
@@ -669,7 +669,7 @@ execution. This is the certified analogue of `splitAt_bind_complete`. -/
 theorem splitAtValid_bind_complete [DecidableEq P.A] (target : P.A)
     (program : FreeM P α) (n : Nat) :
     FreeM.bind (splitAtValid target program n)
-        (fun result => Split.complete result.1) = withPath program := by
+        (fun result => Split.complete result.val) = withPath program := by
   rw [← splitAt_bind_complete target program n,
     ← map_val_splitAtValid target program n]
   rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]
@@ -713,7 +713,7 @@ ordinary `forkAt` computation after forgetting the validity certificate. -/
 theorem splitAtValid_bind_completeFork [DecidableEq P.A] (target : P.A)
     (program : FreeM P α) (n : Nat) :
     FreeM.bind (splitAtValid target program n)
-        (fun result => Split.completeFork result.1) = forkAt target program n := by
+        (fun result => Split.completeFork result.val) = forkAt target program n := by
   unfold forkAt
   rw [← map_val_splitAtValid target program n]
   rw [← FreeM.bind_pure_comp, FreeM.bind_assoc]

@@ -218,7 +218,7 @@ noncomputable def loop (hbody : R.machine.Implements body)
       hbody.post_of_reachableUnder (step input hinput state h) hreach hview
   ofReachableBound ((R.toRealization.loop htick ⟨htag.onPos, htag.onPull⟩).precomp hstart)
     (fun input ↦ (⨆ _ : input ∈ s, measure (start input) + 1) *
-      ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1))
+      ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.val) + 1))
     (fun input hinput ↦ by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨roundsBound, -, hrounds⟩ := R.rounds_poly.exists_le_of_size_le hboundPoly
@@ -228,10 +228,11 @@ noncomputable def loop (hbody : R.machine.Implements body)
           (hstep input hinput) (invariant_start input hinput))
       exact (R.resolves state (invariant_mem input hinput state h)).mono
         (le_ciSup (f := fun state : {state // input ∈ s ∧ invariant input state} ↦
-            R.rounds state.1)
+            R.rounds state.val)
           ⟨roundsBound input, by
             rintro _ ⟨state, rfl⟩
-            exact hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)⟩
+            exact hrounds input state.val
+              (hbound input state.property.1 state.val state.property.2)⟩
           ⟨state, hinput, h⟩))
     (by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
@@ -241,11 +242,12 @@ noncomputable def loop (hbody : R.machine.Implements body)
       refine ((hmeasurePoly.add hroundsPoly).mul_succ_pow 1 2).mono fun input ↦ ?_
       have hm : (⨆ _ : input ∈ s, measure (start input) + 1) ≤ measureBound input + 1 :=
         ciSup_le' fun hinput ↦ Nat.succ_le_succ (hmeasure input hinput)
-      have hle : (⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) ≤
+      have hle : (⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.val) ≤
           roundsBound input :=
-        ciSup_le' fun state ↦ hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)
+        ciSup_le' fun state ↦
+          hrounds input state.val (hbound input state.property.1 state.val state.property.2)
       calc (⨆ _ : input ∈ s, measure (start input) + 1) *
-            ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1)
+            ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.val) + 1)
           ≤ (measureBound input + roundsBound input + 1) *
               (measureBound input + roundsBound input + 1) :=
             Nat.mul_le_mul (by omega) (by omega)

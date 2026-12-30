@@ -65,7 +65,7 @@ theorem subtypeNeInl_inr (a : α) (y : β) (h : (.inr y : α ⊕ β) ≠ .inl a)
 
 @[simp]
 theorem subtypeNeInl_symm_inl (a : α) (x : {x : α // x ≠ a}) :
-    ((subtypeNeInl (β := β) a).symm (.inl x) : α ⊕ β) = .inl x.1 :=
+    ((subtypeNeInl (β := β) a).symm (.inl x) : α ⊕ β) = .inl x.val :=
   rfl
 
 @[simp]
@@ -90,7 +90,7 @@ theorem subtypeNeInr_symm_inl (b : β) (x : α) :
 
 @[simp]
 theorem subtypeNeInr_symm_inr (b : β) (y : {y : β // y ≠ b}) :
-    ((subtypeNeInr (α := α) b).symm (.inr y) : α ⊕ β) = .inr y.1 :=
+    ((subtypeNeInr (α := α) b).symm (.inr y) : α ⊕ β) = .inr y.val :=
   rfl
 
 end Equiv
@@ -103,18 +103,18 @@ variable {α : Type u} {β : α → Type v}
 over `a` and differ from `b`. This map takes no decidability hypothesis.
 `Equiv.subtypeNeSigmaMk` is the equivalence whose inverse it is. -/
 def Sigma.subtypeNeMkOfSum (a : α) (b : β a) :
-    (Σ x : {x : α // x ≠ a}, β x.1) ⊕ {y : β a // y ≠ b} → {d : Σ x, β x // d ≠ ⟨a, b⟩}
-  | .inl d => ⟨⟨d.1.1, d.2⟩, fun e => d.1.2 (congrArg Sigma.fst e)⟩
-  | .inr y => ⟨⟨a, y.1⟩, fun e => y.2 (sigma_mk_injective e)⟩
+    (Σ x : {x : α // x ≠ a}, β x.val) ⊕ {y : β a // y ≠ b} → {d : Σ x, β x // d ≠ ⟨a, b⟩}
+  | .inl d => ⟨⟨d.1.val, d.2⟩, fun e => d.1.property (congrArg Sigma.fst e)⟩
+  | .inr y => ⟨⟨a, y.val⟩, fun e => y.property (sigma_mk_injective e)⟩
 
 @[simp]
-theorem Sigma.subtypeNeMkOfSum_inl (a : α) (b : β a) (d : Σ x : {x : α // x ≠ a}, β x.1) :
-    (Sigma.subtypeNeMkOfSum a b (.inl d) : Σ x, β x) = ⟨d.1.1, d.2⟩ :=
+theorem Sigma.subtypeNeMkOfSum_inl (a : α) (b : β a) (d : Σ x : {x : α // x ≠ a}, β x.val) :
+    (Sigma.subtypeNeMkOfSum a b (.inl d) : Σ x, β x) = ⟨d.1.val, d.2⟩ :=
   rfl
 
 @[simp]
 theorem Sigma.subtypeNeMkOfSum_inr (a : α) (b : β a) (y : {y : β a // y ≠ b}) :
-    (Sigma.subtypeNeMkOfSum a b (.inr y) : Σ x, β x) = ⟨a, y.1⟩ :=
+    (Sigma.subtypeNeMkOfSum a b (.inr y) : Σ x, β x) = ⟨a, y.val⟩ :=
   rfl
 
 /-- The map into the complement of a point in a sigma type is a bijection. This is a
@@ -142,10 +142,10 @@ theorem Sigma.subtypeNeMkOfSum_bijective (a : α) (b : β a) :
 or the complement of `b` in the fibre over `a`. The forward map compares base points with `a`.
 The inverse is `Sigma.subtypeNeMkOfSum`. -/
 def Equiv.subtypeNeSigmaMk [DecidableEq α] (a : α) (b : β a) :
-    {d : Σ x, β x // d ≠ ⟨a, b⟩} ≃ (Σ x : {x : α // x ≠ a}, β x.1) ⊕ {y : β a // y ≠ b} where
+    {d : Σ x, β x // d ≠ ⟨a, b⟩} ≃ (Σ x : {x : α // x ≠ a}, β x.val) ⊕ {y : β a // y ≠ b} where
   toFun d :=
-    if h : d.1.1 = a then .inr ⟨h ▸ d.1.2, fun e => d.2 (Sigma.eq h e)⟩
-    else .inl ⟨⟨d.1.1, h⟩, d.1.2⟩
+    if h : d.val.1 = a then .inr ⟨h ▸ d.val.2, fun e => d.property (Sigma.eq h e)⟩
+    else .inl ⟨⟨d.val.1, h⟩, d.val.2⟩
   invFun := Sigma.subtypeNeMkOfSum a b
   left_inv := by
     rintro ⟨⟨x, y⟩, hd⟩

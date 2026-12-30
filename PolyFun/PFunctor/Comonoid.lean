@@ -353,18 +353,18 @@ def stateLensEquiv :
       { L : Lens.State S T // L.IsVeryWellBehaved } where
   toFun F := ⟨show Lens.State S T from F.toLens, stateLens_isVeryWellBehaved F⟩
   invFun L :=
-    have : L.1.IsVeryWellBehaved := L.2
-    ofStateLens L.1
+    have : L.val.IsVeryWellBehaved := L.property
+    ofStateLens L.val
   left_inv _ := Hom.ext _ _ rfl
   right_inv _ := Subtype.ext rfl
 
 @[simp] theorem stateLensEquiv_apply_val
     (F : Comonoid.Hom (stateComonoid S) (stateComonoid T)) :
-    (stateLensEquiv F).1 = F.toLens := rfl
+    (stateLensEquiv F).val = F.toLens := rfl
 
 @[simp] theorem stateLensEquiv_symm_toLens
     (L : { L : Lens.State S T // L.IsVeryWellBehaved }) :
-    ((stateLensEquiv (S := S) (T := T)).symm L).toLens = L.1 := rfl
+    ((stateLensEquiv (S := S) (T := T)).symm L).toLens = L.val := rfl
 
 end Comonoid.Hom
 

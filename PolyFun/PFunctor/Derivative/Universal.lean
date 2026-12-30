@@ -68,13 +68,13 @@ theorem eq_holeOf_of_toFunB_eq_inr (q : Q.A) {b : P.B (l.toFunA (q, PUnit.unit))
 hole to. -/
 noncomputable def restOf (q : Q.A) (b : {b : P.B (l.toFunA (q, PUnit.unit)) // b ≠ holeOf l hl q}) :
     Q.B q :=
-  (l.toFunB (q, PUnit.unit) b.1).getLeft (by
-    cases h : l.toFunB (q, PUnit.unit) b.1 with
+  (l.toFunB (q, PUnit.unit) b.val).getLeft (by
+    cases h : l.toFunB (q, PUnit.unit) b.val with
     | inl => rfl
-    | inr u => exact absurd (eq_holeOf_of_toFunB_eq_inr l hl q h) b.2)
+    | inr u => exact absurd (eq_holeOf_of_toFunB_eq_inr l hl q h) b.property)
 
 theorem inl_restOf (q : Q.A) (b : {b : P.B (l.toFunA (q, PUnit.unit)) // b ≠ holeOf l hl q}) :
-    Sum.inl (restOf l hl q b) = l.toFunB (q, PUnit.unit) b.1 :=
+    Sum.inl (restOf l hl q b) = l.toFunB (q, PUnit.unit) b.val :=
   Sum.inl_getLeft _ _
 
 /-- The lens to the derivative that a cartesian lens out of `Q * y` gives: the position of `P`
@@ -147,10 +147,10 @@ theorem holeOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartesia
 theorem factorOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartesian) :
     factorOf (plugOf P g) hpl = g := by
   have key : ∀ q (x : {b : P.B (g.toFunA q).1 // b ≠ holeOf (plugOf P g) hpl q})
-      (hx : x.1 ≠ (g.toFunA q).2),
-      restOf (plugOf P g) hpl q x = g.toFunB q ⟨x.1, hx⟩ := fun q x hx =>
+      (hx : x.val ≠ (g.toFunA q).2),
+      restOf (plugOf P g) hpl q x = g.toFunB q ⟨x.val, hx⟩ := fun q x hx =>
     Sum.inl_injective ((inl_restOf _ hpl q x).trans
-      ((toFunB_plugOf g q _ x.1).trans (dite_eq_right hx)))
+      ((toFunB_plugOf g q _ x.val).trans (dite_eq_right hx)))
   obtain ⟨gA, gB⟩ := g
   have hA : (fun q => (⟨(gA q).1, holeOf (plugOf P ⟨gA, gB⟩) hpl q⟩ : P.Idx)) = gA :=
     funext fun q => Sigma.ext rfl (heq_of_eq (holeOf_plugOf _ hpl q))
@@ -158,15 +158,15 @@ theorem factorOf_plugOf (g : Lens Q (derivative P)) (hpl : (plugOf P g).IsCartes
   cases hq
   refine Function.hfunext (congrArg (fun x : P.Idx => {b : P.B x.1 // b ≠ x.2}) (congrFun hA q))
     fun x x' hx => heq_of_eq ?_
-  have hval : x.1 = x'.1 := by
+  have hval : x.val = x'.val := by
     have h := congrFun hA q
     revert x x'
     change ∀ (x : {b : P.B (gA q).1 // b ≠ holeOf (plugOf P ⟨gA, gB⟩) hpl q})
-      (x' : {b : P.B (gA q).1 // b ≠ (gA q).2}), x ≍ x' → x.1 = x'.1
+      (x' : {b : P.B (gA q).1 // b ≠ (gA q).2}), x ≍ x' → x.val = x'.val
     rw [holeOf_plugOf _ hpl q]
     intro x x' hx
     exact congrArg Subtype.val (eq_of_heq hx)
-  refine (key q x (hval ▸ x'.2)).trans (congrArg (gB q) (Subtype.ext hval))
+  refine (key q x (hval ▸ x'.property)).trans (congrArg (gB q) (Subtype.ext hval))
 
 end Plug
 
@@ -181,9 +181,9 @@ plugging the hole inverts it. -/
 noncomputable def cartesianDerivativeEquiv :
     {l : Lens (Q * y.{uA₂, uB₂}) P // l.IsCartesian} ≃
       {g : Lens Q (derivative P) // g.IsCartesian} where
-  toFun l := ⟨factorOf l.1 l.2, factorOf_isCartesian l.1 l.2⟩
-  invFun g := ⟨plugOf P g.1, plugOf_isCartesian g.2⟩
-  left_inv l := Subtype.ext (plugOf_factorOf l.1 l.2)
-  right_inv g := Subtype.ext (factorOf_plugOf g.1 _)
+  toFun l := ⟨factorOf l.val l.property, factorOf_isCartesian l.val l.property⟩
+  invFun g := ⟨plugOf P g.val, plugOf_isCartesian g.property⟩
+  left_inv l := Subtype.ext (plugOf_factorOf l.val l.property)
+  right_inv g := Subtype.ext (factorOf_plugOf g.val _)
 
 end PFunctor.Lens

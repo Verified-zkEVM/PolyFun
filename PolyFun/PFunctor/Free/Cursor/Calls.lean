@@ -26,6 +26,7 @@ them.
 ## Main definitions
 
 * `PFunctor.FreeM.Cursor.atCallOf`: the rule that stops before call `n` of a set of operations.
+* `PFunctor.FreeM.Path.cutAtCallOf` finds that call in a complete path in one traversal.
 * `PFunctor.FreeM.CallsExactly`: every run of a program makes a given number of calls of a set of
   operations.
 * `PFunctor.FreeM.wpFoldHead`: the value of a program whose first request is read by one
@@ -37,6 +38,10 @@ them.
 
 ## Main statements
 
+* `PFunctor.TraceList.occurrences_eq_occurrencesOf`: the calls of one operation are the calls of
+  the set that holds only it.
+* `PFunctor.FreeM.Cursor.atCall_eq_atCallOf`: the rule that stops before a call of one operation
+  is the rule for that set.
 * `PFunctor.FreeM.Cursor.mem_support_takeUntil_atCallOf`: a run to call `n` can stop at every cursor
   that stands at such a call.
 * `PFunctor.FreeM.wpFoldCut_liftBind_zero`, `PFunctor.FreeM.wpFoldCut_liftBind_succ`,
@@ -77,6 +82,11 @@ variable (charged : P.A → Prop) [DecidablePred charged]
 /-- Number of events of an erased execution trace at the operations in `charged`. -/
 @[expose] def occurrencesOf (events : TraceList P) : ℕ :=
   events.toList.countP fun (event : P.Idx) => decide (charged event.1)
+
+/-- The calls of one operation are the calls of the set that holds only it. -/
+theorem occurrences_eq_occurrencesOf [DecidableEq P.A] (target : P.A) (events : TraceList P) :
+    occurrences target events = occurrencesOf (· = target) events :=
+  rfl
 
 @[simp]
 theorem occurrencesOf_one : occurrencesOf charged (1 : TraceList P) = 0 :=
@@ -200,6 +210,55 @@ theorem mem_support_takeUntil_atCallOf {x : FreeM P α} {n : ℕ} {c : Cursor x}
     omega
 
 end Cursor
+
+/-- The rule that stops before call `n` of one operation is the rule for the set that holds only
+it. -/
+theorem Cursor.atCall_eq_atCallOf [DecidableEq P.A] (target : P.A) (n : ℕ) {x : FreeM P α} :
+    Cursor.atCall target n (program := x) = Cursor.atCallOf (· = target) n := by
+  funext cursor
+  rw [Cursor.atCall, Cursor.atCallOf, TraceList.occurrences_eq_occurrencesOf, Bool.decide_and]
+  cases head? cursor.residual <;> simp
+
+namespace Path
+
+variable (charged : P.A → Prop) [DecidablePred charged]
+
+/-- Cut a path just before the zero-based `n`th charged call, or at the end if there are
+too few such calls. Carrying the remaining count avoids rescanning the prefix. -/
+@[expose] def cutAtCallOf : (program : FreeM P α) → ℕ → Path program → Pointed program
+  | .pure x, _, p => ⟨Cursor.root (FreeM.pure x), p⟩
+  | .liftBind a next, n, ⟨b, p⟩ =>
+    if charged a then
+      match n with
+      | 0 => ⟨Cursor.root (FreeM.liftBind a next), (⟨b, p⟩ : Path (FreeM.liftBind a next))⟩
+      | k + 1 => (cutAtCallOf (next b) k p).down b
+    else (cutAtCallOf (next b) n p).down b
+
+/-- The single traversal returns the same cursor and suffix as the stopping rule. -/
+theorem cutAtCallOf_eq_cut (program : FreeM P α) (n : ℕ) (p : Path program) :
+    cutAtCallOf charged program n p = cut program (Cursor.atCallOf charged n) p := by
+  induction program using FreeM.rec generalizing n with
+  | pure => rfl
+  | liftBind a next ih =>
+    obtain ⟨b, p⟩ := p
+    by_cases h : charged a
+    · cases n with
+      | zero =>
+        rw [cutAtCallOf, ite_eq_left h, cut_of_stop (Cursor.atCallOf_root_zero charged h next)]
+      | succ n =>
+        rw [cutAtCallOf, ite_eq_left h,
+          cut_of_not_stop (Cursor.atCallOf_root_succ charged n a next)]
+        simp only [ih, Cursor.atCallOf_down_succ charged h]
+    · rw [cut_of_not_stop (Cursor.atCallOf_root_of_not charged h n next)]
+      cases n <;> simp only [cutAtCallOf, ite_eq_right h, ih, Cursor.atCallOf_down_of_not charged h]
+
+/-- Counting only one operation implements the stopping rule for that operation. -/
+theorem cutAtCallOf_eq_cut_atCall [DecidableEq P.A] (target : P.A) (program : FreeM P α)
+    (n : ℕ) (p : Path program) :
+    cutAtCallOf (· = target) program n p = cut program (Cursor.atCall target n) p := by
+  rw [Cursor.atCall_eq_atCallOf, cutAtCallOf_eq_cut]
+
+end Path
 
 /-! ## Programs that make a fixed number of calls -/
 

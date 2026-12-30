@@ -240,7 +240,7 @@ together with an equivalence of directions. The inverse is `ofDirectionEquiv`, w
 computable. -/
 noncomputable def cartesianEquiv :
     {l : Lens P Q // l.IsCartesian} ≃ ((a : P.A) → Σ b : Q.A, Q.B b ≃ P.B a) where
-  toFun l a := ⟨l.1.toFunA a, cartesianDirectionEquiv l.1 l.2 a⟩
+  toFun l a := ⟨l.val.toFunA a, cartesianDirectionEquiv l.val l.property a⟩
   invFun r := ⟨ofDirectionEquiv r, ofDirectionEquiv_isCartesian r⟩
   left_inv _ := rfl
   right_inv _ := funext fun _ => Sigma.ext rfl (heq_of_eq (_root_.Equiv.ext fun _ => rfl))

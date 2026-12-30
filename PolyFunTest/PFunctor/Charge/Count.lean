@@ -97,7 +97,8 @@ section NeOne
 local instance : Zero {n : ℕ // n ≠ 1} := ⟨⟨0, zero_ne_one⟩⟩
 
 /-- A sum of two natural numbers other than `1` is not `1`. -/
-local instance : Add {n : ℕ // n ≠ 1} := ⟨fun a b => ⟨a + b, by have := a.2; have := b.2; omega⟩⟩
+local instance : Add {n : ℕ // n ≠ 1} := ⟨fun a b =>
+  ⟨a + b, by have := a.property; have := b.property; omega⟩⟩
 
 local instance : AddZeroClass {n : ℕ // n ≠ 1} :=
   Subtype.val_injective.addZeroClass _ rfl fun _ _ => rfl
@@ -112,8 +113,8 @@ noncomputable local instance : CountCost {n : ℕ // n ≠ 1} where
 example : ¬ CanonicallyOrderedAdd {n : ℕ // n ≠ 1} := fun _ => by
   obtain ⟨c, hc⟩ := exists_add_of_le (show (⟨2, by decide⟩ : {n : ℕ // n ≠ 1}) ≤ ⟨3, by decide⟩
     from by decide)
-  have h : 3 = 2 + c.1 := congrArg Subtype.val hc
-  exact c.2 (by omega)
+  have h : 3 = 2 + c.val := congrArg Subtype.val hc
+  exact c.property (by omega)
 
 end NeOne
 

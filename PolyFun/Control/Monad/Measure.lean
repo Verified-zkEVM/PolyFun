@@ -431,7 +431,7 @@ theorem lintegral_id_evalDist_map_add {m : Type → Type v} [Monad m] [LawfulMon
 theorem lintegral_id_evalDist_map_zero {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} (mx : m α) :
     ∫⁻ r, r ∂evalDist ((fun _ ↦ (0 : ENNReal)) <$> mx) = 0 :=
-  le_zero_iff.mp (lintegral_id_evalDist_map_le_of_le mx fun _ ↦ le_rfl)
+  nonpos_iff_eq_zero.mp (lintegral_id_evalDist_map_le_of_le mx fun _ ↦ le_rfl)
 
 /-- The expectation of a scalar observation of a bind is the expectation, under the head's
 measure, of the observation's expectation under the continuation. -/

@@ -65,7 +65,6 @@ def mAlgOrderedTotal : MAlgOrdered (ITree F) l where
   μ t := wpTotal Φ t id
   μ_pure x := wpTotal_pure hΦ x
   μ_bind_mono f g h x := by
-    change wpTotal Φ (x >>= f) id ≤ wpTotal Φ (x >>= g) id
     rw [wpTotal_bind hΦ, wpTotal_bind hΦ]
     exact wpTotal_mono hΦ h x
 
@@ -75,7 +74,6 @@ def mAlgOrderedPartial : MAlgOrdered (ITree F) l where
   μ t := wpPartial Φ t id
   μ_pure x := wpPartial_pure hΦ x
   μ_bind_mono f g h x := by
-    change wpPartial Φ (x >>= f) id ≤ wpPartial Φ (x >>= g) id
     rw [wpPartial_bind hΦ, wpPartial_bind hΦ]
     exact wpPartial_mono hΦ h x
 

@@ -30,8 +30,8 @@ through `Std.WP.Spec.forIn_pure`, nested loops take one invariant each, and the 
 `| inv2 pref cur suff h a b hinv => …` names the outer loop's variables in the inner invariant.
 `Std.WP.Invariant.withEarlyReturnNewDo` handles `return` inside a loop, and `simp_all` reduces its
 lattice connectives to `∧`, `∨` and `∃`. A `while` loop takes a `Std.WP.WhileInvariant` and a
-`Std.WP.Variant`, the latter with its universe fixed by hand. An intrinsic `invariant` clause
-whose `exit` binder is named elaborates to a `have`, and `vcgen` then fails.
+`Std.WP.Variant`, the latter with its universe fixed by hand. With intrinsic `decreasing` and
+`invariant` clauses, `vcgen` needs neither from the tactic.
 -/
 
 @[expose] public section
@@ -213,7 +213,7 @@ theorem decodeBounded_self_of_vcgen (bound : Nat) (xs : Array Nat) (h : ∀ x �
   vcgen invariants
     · Invariant.withEarlyReturnNewDo Prop (fun pref _ out => out.toList = pref.map (xs.getD · 0))
         (fun r _ => r = some xs)
-  case vc1 => simp_all; rfl
+  case vc1 => simp_all
   case vc2 => simp_all
   case vc3 => simp_all [map_dite_range']
   case vc4 pref cur suff hsplit _ _ _ hge =>
@@ -242,8 +242,7 @@ theorem decodeBounded_eq_none_of_vcgen (bound k : Nat) (bytes : Array Nat)
     obtain ⟨i, hi, hle⟩ := h
     simp_all
     grind
-  case vc4 => simp_all
-  case vc5 =>
+  case vc4 =>
     simp_all [or_imp, v]
     split <;> simp_all
 
@@ -320,23 +319,11 @@ def drainInvariant (n : Nat) : Nat × Nat := Id.run do
     i := i - 1
   return (i, s)
 
-/-- The elaborated invariant binds `exit` with a `have`, which `vcgen`'s structural matcher
-rejects; the loop lemmas still apply once the annotation is unfolded. -/
-theorem drainInvariant_eq (n : Nat) : drainInvariant n = (0, n) := by
+/-- `vcgen` reads the invariant and the measure from the program. -/
+theorem drainInvariant_eq_of_vcgen (n : Nat) : drainInvariant n = (0, n) := by
   unfold drainInvariant
   refine Id.of_run_eq_wp (P := fun r : Nat × Nat => r = (0, n)) rfl ?_
-  fail_if_success vcgen
-  simp only [Gadget.forInLoopWithInvariantAndVariant, wp, Prod.eta]
-  apply Lean.Loop.idRun_forIn_of_measure (fun s : Nat × Nat => s.2 + s.1 = n)
-    (fun s : Nat × Nat => s = (0, n)) (fun s : Nat × Nat => s.1) ?_ ?_
-  · simp
-  intro ⟨i, s⟩ (hinv : s + i = n)
-  by_cases hi : 0 < i
-  · simp only [gt_iff_lt, hi, ↓reduceIte, Id.run_pure]
-    exact ⟨show s + 1 + (i - 1) = n by omega, show i - 1 < i by omega⟩
-  · simp only [gt_iff_lt, hi, ↓reduceIte, Id.run_pure]
-    show (i, s) = (0, n)
-    rw [Prod.mk.injEq]
-    omega
+  vcgen
+  all_goals grind
 
 end PolyFunTest.LoopBridge

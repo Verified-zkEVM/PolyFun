@@ -473,4 +473,48 @@ theorem Path.head?_residual_cut_atCall_ne_none_iff [DecidableEq P.A] (target : P
           funext fun c => Cursor.atCall_down_of_ne h n answer c]
       exact Path.head?_residual_cut_atCall_ne_none_iff target n (next answer) path
 
+variable {program : FreeM P α}
+
+/-- Once the path ends, a test requiring different answers always rejects the rerun. -/
+theorem Path.Pointed.map_rerun_of_terminal {β : Type*} (p : Path.Pointed program)
+    (h : head? p.1.residual = none) (f : Path.Forked program → β) (b : β)
+    (hf : ∀ r, ¬ r.Diverges → f r = b) :
+    FreeM.map f p.rerun = FreeM.pure b := by
+  rcases p with ⟨⟨r, spine⟩, path⟩
+  cases r using FreeM.rec with
+  | pure x =>
+    exact congrArg FreeM.pure (hf ⟨⟨.pure x, spine⟩, path, path⟩ id)
+  | liftBind a next => contradiction
+
+/-- Relabelling outputs leaves every cursor's trace and next request unchanged. Both
+completions of a fork pull back to the same cursor in the original program. -/
+theorem Path.Forked.exists_of_map {β : Type*} (f : α → β) (x : FreeM P α)
+    (r : Path.Forked (x.map f)) :
+    ∃ s : Path.Forked x, s.1.trace = r.1.trace ∧ head? s.1.residual = head? r.1.residual ∧
+      f (output x s.fst) = output (x.map f) r.fst ∧
+      f (output x s.snd) = output (x.map f) r.snd := by
+  have ho : ∀ (t : FreeM P α) (p : Path (t.map f)),
+      f (output t (Path.pullMap f t p)) = output (t.map f) p := by
+    intro t
+    induction t using FreeM.rec with
+    | pure => exact fun _ => rfl
+    | liftBind a next ih => exact fun ⟨b, p⟩ => ih b p
+  induction x using FreeM.rec with
+  | pure a => exact ⟨⟨Cursor.root _, PUnit.unit, PUnit.unit⟩, by
+      rcases r with ⟨c, p, q⟩
+      revert c p q
+      refine Cursor.forall_pure_iff.mpr ?_
+      exact fun _ _ => ⟨rfl, rfl, rfl, rfl⟩⟩
+  | liftBind a next ih =>
+    rcases r with ⟨c, p, q⟩
+    revert c p q
+    refine Cursor.forall_liftBind_iff.mpr ⟨?_, ?_⟩
+    · intro p q
+      exact ⟨⟨Cursor.root _, Path.pullMap f _ p, Path.pullMap f _ q⟩, rfl, rfl,
+        ho (.liftBind a next) p, ho (.liftBind a next) q⟩
+    · intro b d p q
+      obtain ⟨⟨c, i, j⟩, ht, hh, hi, hj⟩ := ih b ⟨d, p, q⟩
+      exact ⟨⟨Cursor.down b c, i, j⟩, congrArg (FreeMonoid.of (α := P.Idx) ⟨a, b⟩ * ·) ht,
+        hh, hi, hj⟩
+
 end PFunctor.FreeM

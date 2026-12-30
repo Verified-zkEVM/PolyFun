@@ -180,7 +180,7 @@ the other answers. It takes no hypothesis. -/
 @[expose] def toContext : {program residual : FreeM P α} → Spine program residual → Context P α
   | _, _, .root _ => []
   | _, _, .down (a := a) (next := next) answer tail =>
-    (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.1) :: tail.toContext
+    (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.val) :: tail.toContext
 
 @[simp]
 theorem toContext_root (program : FreeM P α) : (root program).toContext = [] :=
@@ -190,7 +190,7 @@ theorem toContext_root (program : FreeM P α) : (root program).toContext = [] :=
 theorem toContext_down {a : P.A} {next : P.B a → FreeM P α} (answer : P.B a)
     (tail : Spine (next answer) residual) :
     (down answer tail).toContext =
-      (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.1) :: tail.toContext :=
+      (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.val) :: tail.toContext :=
   rfl
 
 /-- Composing cursors appends their contexts. -/
@@ -296,10 +296,10 @@ theorem toContext_toSpine (ctx : Context P α) (r : FreeM P α) :
   | nil => rfl
   | cons fr ctx ih =>
     change (Obj.mk (P := derivative P) ⟨fr.fst.1, fr.fst.2⟩ fun b =>
-        if h : b.1 = fr.fst.2 then plug ctx r else fr.snd ⟨b.1, h⟩) ::
+        if h : b.val = fr.fst.2 then plug ctx r else fr.snd ⟨b.val, h⟩) ::
       ((toSpine ctx r).cast _).toContext = fr :: ctx
     rw [Cursor.Spine.toContext_cast, ih]
-    exact congrArg (· :: ctx) (Obj.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.2)))
+    exact congrArg (· :: ctx) (Obj.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.property)))
 
 end Context
 
@@ -313,11 +313,11 @@ variable {program program' residual : FreeM P α} [∀ a, DecidableEq (P.B a)]
 def equivContext (program residual : FreeM P α) :
     Spine program residual ≃ {ctx : Context P α // Context.plug ctx residual = program} where
   toFun spine := ⟨spine.toContext, spine.plug_toContext⟩
-  invFun ctx := (Context.toSpine ctx.1 residual).cast ctx.2
+  invFun ctx := (Context.toSpine ctx.val residual).cast ctx.property
   left_inv spine := toContext_injective <|
     (toContext_cast _ _).trans (Context.toContext_toSpine spine.toContext residual)
   right_inv ctx := Subtype.ext <|
-    (toContext_cast ctx.2 _).trans (Context.toContext_toSpine ctx.1 residual)
+    (toContext_cast ctx.property _).trans (Context.toContext_toSpine ctx.val residual)
 
 @[simp]
 theorem equivContext_apply (spine : Spine program residual) :
@@ -327,7 +327,8 @@ theorem equivContext_apply (spine : Spine program residual) :
 @[simp]
 theorem equivContext_symm_apply
     (ctx : {ctx : Context P α // Context.plug ctx residual = program}) :
-    (equivContext program residual).symm ctx = (Context.toSpine ctx.1 residual).cast ctx.2 := by
+    (equivContext program residual).symm ctx =
+      (Context.toSpine ctx.val residual).cast ctx.property := by
   rfl
 
 end Cursor.Spine

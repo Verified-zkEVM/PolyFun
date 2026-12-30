@@ -318,7 +318,7 @@ noncomputable def seqComp (R₁ : PolyRun C bd allows s) {t : Set β}
   ofReachableBound (R₁.toRealization.seqComp R₂.toRealization)
     (fun input => R₁.rounds input + ⨆ value : {value // input ∈ s ∧ ∃ reached,
         R₁.machine.ReachableUnder allows (R₁.machine.init input) reached ∧
-          R₁.machine.view reached = Sum.inl value}, R₂.rounds value.1)
+          R₁.machine.view reached = Sum.inl value}, R₂.rounds value.val)
     (fun input hinput => by
       obtain ⟨bound, -, hle⟩ := R₁.exists_result_le R₂.rounds_poly
       refine ResolvesInUnder.seqComp_inl (R₁.resolves input hinput)
@@ -326,7 +326,7 @@ noncomputable def seqComp (R₁ : PolyRun C bd allows s) {t : Set β}
           (R₂.resolves value (hret input hinput reached value hreach hview)).mono ?_
       refine le_ciSup (f := fun value : {value // input ∈ s ∧ ∃ reached,
           R₁.machine.ReachableUnder allows (R₁.machine.init input) reached ∧
-            R₁.machine.view reached = Sum.inl value} => R₂.rounds value.1)
+            R₁.machine.view reached = Sum.inl value} => R₂.rounds value.val)
         ⟨bound input, ?_⟩ ⟨value, hinput, reached, hreach, hview⟩
       rintro _ ⟨⟨value, hinput, reached, hreach, hview⟩, rfl⟩
       exact hle input hinput reached value hreach hview)

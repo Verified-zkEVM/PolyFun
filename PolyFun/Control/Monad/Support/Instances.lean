@@ -153,7 +153,7 @@ instance instLawfulMonadAttachSetM : LawfulMonadAttach SetM where
     simp [SetM.run]
   canReturn_map_imp {_ _ _ _} h := by
     obtain ⟨z, -, hz⟩ := h
-    exact hz ▸ z.2
+    exact hz ▸ z.property
 
 /-- `Id` has exact support: its only possible output is its value. -/
 instance instExactMonadAttachId : ExactMonadAttach Id where
@@ -306,7 +306,7 @@ variable {ω : Type u}
 instance instMonadAttachWriterT : MonadAttach (WriterT ω m) where
   CanReturn x a := ∃ w, CanReturn x.run (a, w)
   attach x := WriterT.mk <|
-    (fun p => (⟨p.1.1, ⟨p.1.2, p.2⟩⟩, p.1.2)) <$> MonadAttach.attach x.run
+    (fun p => (⟨p.val.1, ⟨p.val.2, p.property⟩⟩, p.val.2)) <$> MonadAttach.attach x.run
 
 theorem mem_support_writerT_iff {x : WriterT ω m α} {a : α} :
     a ∈ support x ↔ ∃ w, (a, w) ∈ support x.run :=
@@ -327,7 +327,7 @@ instance instWeaklyLawfulMonadAttachWriterT [WeaklyLawfulMonadAttach m] :
     rw [WriterT.run_map]
     have hrun : (MonadAttach.attach x : WriterT ω m (Subtype (CanReturn x))).run
         = (fun p : Subtype (CanReturn x.run) =>
-            ((⟨p.1.1, ⟨p.1.2, p.2⟩⟩ : Subtype (CanReturn x)), p.1.2))
+            ((⟨p.val.1, ⟨p.val.2, p.property⟩⟩ : Subtype (CanReturn x)), p.val.2))
           <$> MonadAttach.attach x.run := rfl
     rw [hrun, Functor.map_map]
     simpa [Function.comp_def] using WeaklyLawfulMonadAttach.map_attach (m := m) (x := x.run)

@@ -727,7 +727,7 @@ theorem isRollBoundUnder_iff_restrict {σ : Type w} (x : FreeM P α) (b : σ)
   | pure a => exact Iff.rfl
   | liftBind a r ih =>
     exact and_congr_right fun _ =>
-      ⟨fun h y => (ih y.1 _).1 (h y.1 y.2), fun h y hy => (ih y _).2 (h ⟨y, hy⟩)⟩
+      ⟨fun h y => (ih y.val _).1 (h y.val y.property), fun h y hy => (ih y _).2 (h ⟨y, hy⟩)⟩
 
 variable [Add ω] [LE ω] [Zero ω] {c : P.A → ω} {B s : ω}
 
@@ -767,7 +767,7 @@ theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
   | pure a => exact Iff.rfl
   | liftBind a r ih =>
     exact and_congr_right fun _ =>
-      ⟨fun h b => (ih b.1).1 (h b.1 b.2), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
+      ⟨fun h b => (ih b.val).1 (h b.val b.property), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
 
 /-- Restricted charge bounds push forward along monotone additive maps. -/
 theorem IsChargeBoundUnder.map {ω : Type w} {ω' : Type w'} [AddZeroClass ω] [Preorder ω]

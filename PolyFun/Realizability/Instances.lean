@@ -380,7 +380,7 @@ representation complexity-invariant. -/
 def ofWordClass (W : Type u) (Q : (W → W) → Prop) (hid : Q id)
     (hcomp : ∀ {f g : W → W}, Q f → Q g → Q (g ∘ f)) : StepClass.{u, u} where
   Str A := { encode : A → W // Function.Injective encode }
-  Hom eA eB f := ∃ q : W → W, Q q ∧ ∀ x, q (eA.1 x) = eB.1 (f x)
+  Hom eA eB f := ∃ q : W → W, Q q ∧ ∀ x, q (eA.val x) = eB.val (f x)
   id_mem _ := ⟨id, hid, fun _ => rfl⟩
   comp_mem := by
     rintro A B D a b d f g ⟨qf, hqf, hfEq⟩ ⟨qg, hqg, hgEq⟩
@@ -418,10 +418,10 @@ abbrev ofWordClass.hasProd {W : Type u} {Q : (W → W) → Prop} {hid : Q id}
     {hcomp : ∀ {f g : W → W}, Q f → Q g → Q (g ∘ f)}
     (P : WordPairing Q) : (ofWordClass W Q hid hcomp).HasProd where
   prod a b :=
-    ⟨fun x => P.pair (a.1 x.1) (b.1 x.2), by
+    ⟨fun x => P.pair (a.val x.1) (b.val x.2), by
       rintro ⟨x₁, x₂⟩ ⟨y₁, y₂⟩ h
       obtain ⟨h₁, h₂⟩ := P.pair_inj _ _ _ _ h
-      exact Prod.ext (a.2 h₁) (b.2 h₂)⟩
+      exact Prod.ext (a.property h₁) (b.property h₂)⟩
   fst_mem _ _ := ⟨P.fst, P.fst_mem, fun _ => P.fst_pair _ _⟩
   snd_mem _ _ := ⟨P.snd, P.snd_mem, fun _ => P.snd_pair _ _⟩
   pair_mem := by
@@ -434,12 +434,12 @@ abbrev ofWordClass.hasSum {W : Type u} {Q : (W → W) → Prop} {hid : Q id}
     {hcomp : ∀ {f g : W → W}, Q f → Q g → Q (g ∘ f)}
     (T : WordTagging Q) : (ofWordClass W Q hid hcomp).HasSum where
   sum a b :=
-    ⟨Sum.elim (fun x => T.inl (a.1 x)) fun y => T.inr (b.1 y), by
+    ⟨Sum.elim (fun x => T.inl (a.val x)) fun y => T.inr (b.val y), by
       rintro (x | x) (y | y) h
-      · exact congrArg Sum.inl (a.2 (T.inl_inj h))
+      · exact congrArg Sum.inl (a.property (T.inl_inj h))
       · exact absurd h (T.inl_ne_inr _ _)
       · exact absurd h.symm (T.inl_ne_inr _ _)
-      · exact congrArg Sum.inr (b.2 (T.inr_inj h))⟩
+      · exact congrArg Sum.inr (b.property (T.inr_inj h))⟩
   inl_mem _ _ := ⟨T.inl, T.inl_mem, fun _ => rfl⟩
   inr_mem _ _ := ⟨T.inr, T.inr_mem, fun _ => rfl⟩
   elim_mem := by
@@ -447,10 +447,10 @@ abbrev ofWordClass.hasSum {W : Type u} {Q : (W → W) → Prop} {hid : Q id}
     refine ⟨T.elim qf qg, T.elim_mem hqf hqg, fun x => ?_⟩
     cases x with
     | inl x =>
-        change T.elim qf qg (T.inl (a.1 x)) = d.1 (f x)
+        change T.elim qf qg (T.inl (a.val x)) = d.val (f x)
         rw [T.elim_inl, hfEq]
     | inr y =>
-        change T.elim qf qg (T.inr (b.1 y)) = d.1 (g y)
+        change T.elim qf qg (T.inr (b.val y)) = d.val (g y)
         rw [T.elim_inr, hgEq]
 
 section WordClassInstances
@@ -470,12 +470,12 @@ the distinguished word.
 inspect the tag of the first component while retaining the second. -/
 instance WordClass.instHasOption : V.toStepClass.HasOption where
   option a :=
-    ⟨fun o => o.elim (V.tagging.inr V.tagging.pt) fun x => V.tagging.inl (a.1 x), by
+    ⟨fun o => o.elim (V.tagging.inr V.tagging.pt) fun x => V.tagging.inl (a.val x), by
       rintro (_ | x) (_ | y) h
       · rfl
       · exact absurd h.symm (V.tagging.inl_ne_inr _ _)
       · exact absurd h (V.tagging.inl_ne_inr _ _)
-      · exact congrArg some (a.2 (V.tagging.inl_inj h))⟩
+      · exact congrArg some (a.property (V.tagging.inl_inj h))⟩
   omap_mem := by
     rintro A B a b f ⟨qf, hqf, hfEq⟩
     refine ⟨V.tagging.elim (fun w => V.tagging.inl (qf w)) V.tagging.inr,
@@ -485,7 +485,7 @@ instance WordClass.instHasOption : V.toStepClass.HasOption where
         change V.tagging.elim _ _ (V.tagging.inr V.tagging.pt) = V.tagging.inr V.tagging.pt
         rw [V.tagging.elim_inr]
     | some x =>
-        change V.tagging.elim _ _ (V.tagging.inl (a.1 x)) = V.tagging.inl (b.1 (f x))
+        change V.tagging.elim _ _ (V.tagging.inl (a.val x)) = V.tagging.inl (b.val (f x))
         rw [V.tagging.elim_inl, hfEq]
   none_mem a b :=
     ⟨fun _ => V.tagging.inr V.tagging.pt,
@@ -503,12 +503,12 @@ instance WordClass.instHasOption : V.toStepClass.HasOption where
     | none =>
         change V.tagging.elim _ _
           (V.distributor.distrib (V.pairing.pair (V.tagging.inr V.tagging.pt)
-            (e.1 v))) = V.tagging.inr V.tagging.pt
+            (e.val v))) = V.tagging.inr V.tagging.pt
         rw [V.distributor.distrib_inr, V.tagging.elim_inr]
     | some j =>
         change V.tagging.elim _ _
-          (V.distributor.distrib (V.pairing.pair (V.tagging.inl (a.1 j))
-            (e.1 v))) = _
+          (V.distributor.distrib (V.pairing.pair (V.tagging.inl (a.val j))
+            (e.val v))) = _
         rw [V.distributor.distrib_inl, V.tagging.elim_inl]
         exact hkEq (j, v)
 
@@ -521,13 +521,13 @@ instance WordClass.instIsDistributive : V.toStepClass.IsDistributive where
     cases s with
     | inl l =>
         change V.distributor.distrib
-            (V.pairing.pair (V.tagging.inl (a.1 l)) (i.1 v)) =
-          V.tagging.inl (V.pairing.pair (a.1 l) (i.1 v))
+            (V.pairing.pair (V.tagging.inl (a.val l)) (i.val v)) =
+          V.tagging.inl (V.pairing.pair (a.val l) (i.val v))
         rw [V.distributor.distrib_inl]
     | inr r =>
         change V.distributor.distrib
-            (V.pairing.pair (V.tagging.inr (b.1 r)) (i.1 v)) =
-          V.tagging.inr (V.pairing.pair (b.1 r) (i.1 v))
+            (V.pairing.pair (V.tagging.inr (b.val r)) (i.val v)) =
+          V.tagging.inr (V.pairing.pair (b.val r) (i.val v))
         rw [V.distributor.distrib_inr]
 
 end WordClassInstances

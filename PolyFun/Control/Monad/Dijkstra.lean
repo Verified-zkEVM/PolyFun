@@ -167,7 +167,7 @@ computations at `na` are the `m`-computations related to `na`. -/
 instance instOfMonadRelation {m n} [Monad m] [Monad n] [MonadRelation m n]
     [LawfulMonadRelation m n] : DijkstraMonad n (fun na => { ma : m _ // monadRel ma na}) where
   dPure x := ⟨pure x, monadRel_pure x⟩
-  dBind x f := ⟨x.1 >>= (fun a => (f a).1), monadRel_bind x.2 (fun a => (f a).2)⟩
+  dBind x f := ⟨x.val >>= (fun a => (f a).val), monadRel_bind x.property (fun a => (f a).property)⟩
 
 /-- A lawful monad lift presents a Dijkstra monad over its target: its computations at `na` are
 the computations whose lift is `na`. -/

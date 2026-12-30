@@ -155,7 +155,7 @@ theorem costUnder_eval_loop
 /-- Copying, priced by length and with steps at no cost, meets every hypothesis of
 `isPPTOn_den_of_costUnder_le` with a unary counter, whose counts are at most their lengths. -/
 theorem copy_satisfies :
-    IsPPTOn (encPair encUnary encBits) encBits
+    IsPPTOn (encProd encUnary encBits) encBits
       fun p : ℕ × List Bool =>
         ((loop id).den (counterEnv p.1 p.2)).liftM (noHandler (words id)) :=
   isPPTOn_den_of_costUnder_le (fun _ => encBits) isNatRep_encUnary (noHandler (words id))
@@ -197,7 +197,7 @@ theorem costUnder_eval_doubling
   ring
 
 theorem doubling_polyBounded :
-    PolyBounded (fun p => (encPair encUnary encBits p).length)
+    PolyBounded (fun p => (encProd encUnary encBits p).length)
       fun p : ℕ × List Bool => 2 * p.1 :=
   PolyBounded.self.mono fun p => by simp; omega
 
@@ -211,20 +211,20 @@ theorem not_doubling_hprimOut :
           c := by
   rintro ⟨c, h⟩
   have := h (List.replicate (c + 1) true)
-  simp only [priceOf, Price.ofBase, Ground.BasePrim.elim_base, Ground.baseApply, encBits,
-    Function.Embedding.coe_refl, id, List.length_append, List.length_replicate] at this
+  simp only [priceOf, Price.ofBase, Ground.BasePrim.elim_base, Ground.baseApply, coe_encBits,
+    id, List.length_append, List.length_replicate] at this
   norm_cast at this
   omega
 
 theorem not_isPPTOn_doubling :
-    ¬ IsPPTOn (encPair encUnary encBits) encBits fun p : ℕ × List Bool =>
+    ¬ IsPPTOn (encProd encUnary encBits) encBits fun p : ℕ × List Bool =>
       ((loop fun y => y ++ y).den (counterEnv p.1 p.2)).liftM (noHandler _) := by
   intro h
   obtain ⟨c, d, hlen⟩ := h.length_le
   obtain ⟨n, hn⟩ := exists_mul_pow_lt_two_pow c d
   have hmem := hlen (n, [true]) ((fun y : List Bool => y ++ y)^[n] [true]) (by
     simp [den_loop, PFunctor.FreeM.liftM_pure])
-  simp only [encBits, Function.Embedding.coe_refl, id, length_iterate_double, length_encPair,
+  simp only [coe_encBits, id, length_iterate_double, length_encProd,
     encUnary_apply, List.length_replicate, List.length_singleton] at hmem
   omega
 
@@ -273,11 +273,11 @@ def indexEquiv : oneCall.toPFunctor.Idx ≃ List Bool × List Bool where
 /-- The encodings of the calls and the answer indices of `oneCall`, with the silent summand. -/
 def interface : InterfaceBoundary multiTapePolyTime.{0} (oneCall.toPFunctor + PFunctor.y) :=
   ⟨encSilentPos (encOfEquiv callEquiv encBits),
-    encSilentIdx (encOfEquiv indexEquiv (encPair encBits encBits))⟩
+    encSilentIdx (encOfEquiv indexEquiv (encProd encBits encBits))⟩
 
 /-- The position of an answer index of `oneCall` is read in polynomial time. -/
 theorem hfst : ComputableInPolyTime (fun index : oneCall.toPFunctor.Idx => index.1)
-    (encOfEquiv indexEquiv (encPair encBits encBits)) (encOfEquiv callEquiv encBits) :=
+    (encOfEquiv indexEquiv (encProd encBits encBits)) (encOfEquiv callEquiv encBits) :=
   ((ComputableInPolyTime.fst encBits encBits).comp
     (ComputableInPolyTime.of_eq (f := indexEquiv) fun _ => rfl)).of_enc_eq fun _ => rfl
 
@@ -287,15 +287,15 @@ def answer : List Bool × (oneCall.toPFunctor + PFunctor.y).Idx → List Bool
   | (_, ⟨.inl _, d⟩) => d
   | (_, ⟨.inr _, _⟩) => []
 
-theorem answer_polyTime : ComputableInPolyTime answer (encPair encBits interface.idx) encBits := by
+theorem answer_polyTime : ComputableInPolyTime answer (encProd encBits interface.idx) encBits := by
   have hleft : ComputableInPolyTime (fun index : oneCall.toPFunctor.Idx => index.2)
-      (encOfEquiv indexEquiv (encPair encBits encBits)) encBits :=
+      (encOfEquiv indexEquiv (encProd encBits encBits)) encBits :=
     ((ComputableInPolyTime.snd encBits encBits).comp
       (ComputableInPolyTime.of_eq (f := indexEquiv) fun _ => rfl)).of_enc_eq fun _ => rfl
   have hsum := ((ComputableInPolyTime.sumElim hleft
       (ComputableInPolyTime.const (encIn := encUnit) ([] : List Bool))).comp
     (ComputableInPolyTime.of_eq (f := silentIdxEquiv)
-      (encIn := encSilentIdx (encOfEquiv indexEquiv (encPair encBits encBits))) fun _ => rfl)).comp
+      (encIn := encSilentIdx (encOfEquiv indexEquiv (encProd encBits encBits))) fun _ => rfl)).comp
     (ComputableInPolyTime.snd encBits interface.idx)
   refine hsum.of_enc_eq ?_
   rintro ⟨_, _ | _, _⟩ <;> rfl
@@ -366,10 +366,10 @@ theorem costUnder_eval_callLoop_le (p : ℕ × List Bool) :
   rw [eval_callLoop]
   simpa using costUnder_iterT_le _ p.2.length 0 pure (fun _ _ => by simp) p.1 p.2 le_rfl
 
-theorem isPolyBounded_bound : IsPolyBounded (C := multiTapePolyTime.{0}) (encPair encUnary encBits)
+theorem isPolyBounded_bound : IsPolyBounded (C := multiTapePolyTime.{0}) (encProd encUnary encBits)
     fun p : ℕ × List Bool => p.1 * (1 + 2 * p.2.length) := ⟨1, 2, fun p => by
-  change _ ≤ 1 * ((encPair encUnary encBits p).length + 1) ^ 2
-  rw [length_encPair]
+  change _ ≤ 1 * ((encProd encUnary encBits p).length + 1) ^ 2
+  rw [length_encProd]
   simp only [encUnary_apply, List.length_replicate, encBits_apply]
   nlinarith⟩
 
@@ -381,7 +381,7 @@ theorem reverse_polyTime :
 /-! ## Every hypothesis at once -/
 
 example : IsPolyRealizableWithSilentOn multiTapePolyTime.{0}
-    (⟨encPair encUnary encBits, encBits, interface.pos, interface.idx⟩ :
+    (⟨encProd encUnary encBits, encBits, interface.pos, interface.idx⟩ :
       Boundary multiTapePolyTime.{0} (oneCall.toPFunctor + PFunctor.y) (ℕ × List Bool)
         (List Bool))
     shorter Set.univ fun p => callLoop.den (counterEnv p.1 p.2) :=
@@ -411,7 +411,7 @@ noncomputable def coinAnswer : Handler ProbComp oneCall.toPFunctor where
 theorem coinAnswer_isPPTOn (e : oneCall.E) :
     IsPPTOn encBits encBits fun x => coinAnswer ⟨e, x⟩ := by
   have hselect : ComputableInPolyTime (fun pair : List Bool × Bool => if pair.2 then pair.1 else [])
-      (encPair encBits encBool) encBits := by
+      (encProd encBits encBool) encBits := by
     polytime
   exact (isPPTOn_uniform_bool encBits).map_with
     (f := fun (x : List Bool) (bit : Bool) => if bit then x else []) hselect
@@ -444,7 +444,7 @@ theorem costUnder_handled_le (p : ℕ × List Bool) :
   · exact shorter_of_mem_support x d hd
   · trivial
 
-example : IsPPTOn (encPair encUnary encBits) encBits
+example : IsPPTOn (encProd encUnary encBits) encBits
     fun p : ℕ × List Bool => (callLoop.den (counterEnv p.1 p.2)).liftM coinAnswer :=
   isPPTOn_den_of_costUnder_le (B := words) (E := oneCall) (fun _ => encBits) isNatRep_encUnary
     coinAnswer callLoop callLoop_firstOrder (fun e _ => coinAnswer_isPPTOn e)
@@ -485,7 +485,7 @@ theorem costUnder_eval_snocLoop_le
         push_cast
         ring
 
-example : IsPPTOn (encPair encUnary encBits) encBits
+example : IsPPTOn (encProd encUnary encBits) encBits
     fun p : ℕ × List Bool =>
       ((Examples.loop snoc).den (counterEnv p.1 p.2)).liftM (noHandler (Examples.words snoc)) :=
   isPPTOn_den_of_costUnder_le (fun _ => encBits) isNatRep_encUnary
@@ -498,7 +498,7 @@ example : IsPPTOn (encPair encUnary encBits) encBits
         simp⟩) p)
     (fun e => e.elim)
     (PolyBounded.of_forall_le 1 2 fun p => by
-      rw [length_encPair]
+      rw [length_encProd]
       simp only [encUnary_apply, List.length_replicate, encBits_apply]
       nlinarith)
     costUnder_eval_snocLoop_le
@@ -522,7 +522,7 @@ theorem costUnder_eval_revTerm
     FreeM.costUnder_pure, add_zero]
   rfl
 
-example : IsPPTOn (encPair encNat encBits) encBits
+example : IsPPTOn (encProd encNat encBits) encBits
     fun p : ℕ × List Bool => (revTerm.den (counterEnv p.1 p.2)).liftM coinAnswer :=
   isPPTOn_den_of_costUnder_le (B := words) (E := oneCall) (fun _ => encBits) isNatRep_encNat
     coinAnswer revTerm revTerm_firstOrder (fun e _ => coinAnswer_isPPTOn e)

@@ -22,10 +22,6 @@ equations between these readings.
 ## Main statements
 
 * `PFunctor.TraceList.occurrencesOf_eq_charge`: the calls in a trace are its charge.
-* `PFunctor.TraceList.occurrences_eq_occurrencesOf`: the calls of one operation are the calls of
-  the set that holds only it.
-* `PFunctor.FreeM.Cursor.atCall_eq_atCallOf`: the rule that stops before a call of one operation
-  is the rule for that set.
 * `PFunctor.FreeM.isChargeBound_ite_iff_isRollBound`: the charge bound is the subtractive roll
   bound that `PFunctor.FreeM.wpFold_add_sum_wpFoldCut` and the sums over cursors take.
 * `PFunctor.FreeM.callsExactly_iff_forall_charge_eq`: a program makes exactly `n` calls when
@@ -56,22 +52,9 @@ theorem occurrencesOf_eq_charge (events : TraceList P) :
     rw [List.countP_cons, List.map_cons, List.sum_cons, ih, add_comm]
     by_cases h : charged event.1 <;> simp [h]
 
-/-- The calls of one operation are the calls of the set that holds only it. -/
-theorem occurrences_eq_occurrencesOf [DecidableEq P.A] (target : P.A) (events : TraceList P) :
-    occurrences target events = occurrencesOf (· = target) events :=
-  rfl
-
 end TraceList
 
 namespace FreeM
-
-/-- The rule that stops before call `n` of one operation is the rule for the set that holds only
-it. -/
-theorem Cursor.atCall_eq_atCallOf [DecidableEq P.A] (target : P.A) (n : ℕ) {x : FreeM P α} :
-    Cursor.atCall target n (program := x) = Cursor.atCallOf (· = target) n := by
-  funext cursor
-  rw [Cursor.atCall, Cursor.atCallOf, TraceList.occurrences_eq_occurrencesOf, Bool.decide_and]
-  cases head? cursor.residual <;> simp
 
 variable (charged : P.A → Prop) [DecidablePred charged]
 

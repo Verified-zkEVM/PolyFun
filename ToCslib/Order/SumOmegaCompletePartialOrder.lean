@@ -90,7 +90,7 @@ theorem exists_isLUB_chain (c : Chain (α ⊕ β)) : ∃ x, IsLUB (Set.range c) 
   | inl a => exact ⟨_, isLUB_inlChain c h⟩
   | inr b =>
       let swapOrder := OrderIso.sumComm α β
-      let swapped := c.map (swapOrder : (α ⊕ β) →o (β ⊕ α))
+      let swapped := c.map (OrderHom.ofClass swapOrder)
       have hs : swapped 0 = inl b := by simp [swapped, h, swapOrder]
       have hsup := isLUB_inlChain swapped hs
       refine ⟨swapOrder.symm (inl (ωSup (inlChain swapped hs))), ?_, ?_⟩

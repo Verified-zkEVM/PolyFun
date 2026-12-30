@@ -236,9 +236,9 @@ variable {P : PFunctor.{uA, uB}}
 /-- W-types are exactly the well-founded fragment of M-types. -/
 def equivWellFoundedM : P.W ≃ {tree : M P // M.WellFounded tree} where
   toFun tree := ⟨toM tree, wellFounded_toM tree⟩
-  invFun tree := M.toW tree.1 tree.2
+  invFun tree := M.toW tree.val tree.property
   left_inv := M.toW_toM
-  right_inv tree := Subtype.ext (M.toM_toW tree.1 tree.2)
+  right_inv tree := Subtype.ext (M.toM_toW tree.val tree.property)
 
 /-- The embedding of W-type trees into M-type trees is injective. -/
 theorem toM_injective : Function.Injective (toM : P.W → M P) :=

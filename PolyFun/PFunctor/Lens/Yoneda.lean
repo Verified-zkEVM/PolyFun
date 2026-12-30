@@ -81,7 +81,7 @@ def punitEquiv : P.Obj PUnit.{v + 1} ≃ P.A where
 `p(0) ≅ {a // p.B a = ∅}`. -/
 def pemptyEquiv : P.Obj PEmpty.{v + 1} ≃ {a : P.A // IsEmpty (P.B a)} where
   toFun x := ⟨x.fst, ⟨fun b => (x.snd b).elim⟩⟩
-  invFun a := Obj.mk a.1 fun b => (a.2.false b).elim
+  invFun a := Obj.mk a.val fun b => (a.property.false b).elim
   left_inv x := Obj.ext rfl (heq_of_eq (funext fun b => (x.snd b).elim))
   right_inv _ := rfl
 

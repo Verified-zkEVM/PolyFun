@@ -290,7 +290,8 @@ variable [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω] [Canoni
 instance Budgeted.instGradedMonad (c : P.A → ω) :
     GradedMonad (Multiplicative ω) (Budgeted c) where
   gpure a := ⟨pure a, isChargeBound_pure a⟩
-  gbind x f := ⟨FreeM.bind x.1 fun a => (f a).1, IsChargeBound.bind x.2 fun a => (f a).2⟩
+  gbind x f :=
+    ⟨FreeM.bind x.val fun a => (f a).val, IsChargeBound.bind x.property fun a => (f a).property⟩
 
 end Graded
 

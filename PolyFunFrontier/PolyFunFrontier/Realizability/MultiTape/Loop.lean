@@ -85,7 +85,7 @@ theorem size_encUnary (count : ℕ) : HasSize.size (C := multiTapePolyTime) encU
 equality and subtraction of unary numbers, and each step adds one bit. -/
 theorem isNatRep_encUnary : IsNatRep (C := multiTapePolyTime) encUnary where
   cases_mem :=
-    (ComputableInPolyTime.ite (ComputableInPolyTime.unary_eq' .id' (.const 0))
+    (ComputableInPolyTime.ite (ComputableInPolyTime.unary_decide_eq .id' (.const 0))
       ((ComputableInPolyTime.sumInl _ _).comp .id')
       ((ComputableInPolyTime.sumInr _ _).comp
         (ComputableInPolyTime.unary_sub' .id' (.const 1)))).of_enc_eq fun count ↦

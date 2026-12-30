@@ -9,7 +9,7 @@ module
 public meta import PolyFun.IPFunctor.Scoped.Import.Quote
 public meta import PolyFun.IPFunctor.Scoped.Import.Submit
 public meta import Lean.Data.Json.Parser
-public meta import Batteries.Tactic.Lint.Basic
+public meta import Batteries.Linter.Basic
 
 /-!
 # Importing declarations with acceptance by erasure
@@ -253,7 +253,7 @@ def BundleDecl.step (d : BundleDecl) (name : Name) : MetaM Step :=
 /-- Mark the declaration `name` with `@[nolint linters]`, so that the environment linters
 `linters` skip it. -/
 def markNolint (name : Name) (linters : Array Name) : CoreM Unit := do
-  match Batteries.Tactic.Lint.nolintAttr.setParam (← getEnv) name linters with
+  match Batteries.Linter.nolintAttr.setParam (← getEnv) name linters with
   | .ok env => setEnv env
   | .error err => throwError err
 

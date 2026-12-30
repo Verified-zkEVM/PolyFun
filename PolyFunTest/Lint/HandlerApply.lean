@@ -22,7 +22,7 @@ checks a library, and one of them gets its `simp` lemma from this module.
 
 @[expose] public section
 
-open Lean Batteries.Tactic.Lint
+open Lean Batteries.Linter
 
 namespace PFunctor.HandlerApplyTest
 

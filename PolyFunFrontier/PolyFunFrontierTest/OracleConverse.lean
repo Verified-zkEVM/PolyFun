@@ -34,7 +34,7 @@ open PFunctor PFunctor.DynSystem PFunctor.DynSystem.DynComputation Turing.MultiT
 open Cslib Cslib.Probability
 
 variable {Operation α β : Type} [DecidableEq Operation] {input : α ↪ List Bool}
-  {output : β ↪ List Bool} {program : α → WordOracleComp Operation β}
+  {output : β ↪ List Bool} {program : α → FunctionOracleComp Operation β}
 
 /-- The derivation the converse builds meets the premises of forward adequacy along `clockLens`:
 relabelled, it is oracle PPT, with the law of the program. -/
@@ -45,7 +45,7 @@ theorem clockedDerivation_isOraclePPTOn (operation : Operation ↪ List Bool)
         ∀ a (State : Type) (oracle : Operation × List Bool → StateT State PMF (List Bool)) s,
           ProbOracleComp.runWith oracle ((derived a).mapLens clockLens) s =
             ProbOracleComp.runWith oracle (output <$> program a) s := by
-  have : Finite Operation := h.1
+  have : Finite Operation := h.finite_operations
   obtain ⟨derived, hderived, hlaw⟩ := exists_clockedDerivation_of_isOraclePPTOn operation h
   have hcap : ComputableInPolyTime
       (fun position : (clockedOracle Operation).A => position.elim (fun _ => 0) Prod.snd)
@@ -59,8 +59,8 @@ open PolyFunFrontierTest.OracleDerivation in
 /-- The hash chain has an oracle PPT representative that draws no coins of its own and runs as the
 chain once its requests to `none` are answered with fair bits. -/
 theorem chain_coinRequests :
-    ∃ program' : ℕ × List Bool → WordOracleComp (Option Unit) (List Bool),
-      IsOraclePPTOn (encPair encUnary encBits) encBits program' ∧
+    ∃ program' : ℕ × List Bool → FunctionOracleComp (Option Unit) (List Bool),
+      IsOraclePPTOn (encProd encUnary encBits) encBits program' ∧
         (∀ a, (program' a).CallsIn (Set.range Sum.inr)) ∧
         ∀ a (State : Type) (oracle : Unit × List Bool → StateT State PMF (List Bool)) s,
           ProbOracleComp.runWith (coinOracle oracle) (program' a) s =

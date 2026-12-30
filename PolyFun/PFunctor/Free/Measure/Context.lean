@@ -108,7 +108,7 @@ theorem reach_le_one [∀ a, IsSubprobabilityMeasure (ν a)] (ctx : Context P α
   | nil => simp
   | cons fr ctx ih =>
     rw [reach_cons]
-    exact mul_le_one' (measure_le_one (ν fr.fst.1) _) ih
+    exact mul_le_one (measure_le_one (ν fr.fst.1) _) ih
 
 /-! ## The reading of a context is affine -/
 

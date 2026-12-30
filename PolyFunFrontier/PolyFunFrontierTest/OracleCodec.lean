@@ -73,11 +73,11 @@ def chain (input : ℕ × List Bool) : ProbOracleComp Reply (List Bool) :=
 
 /-- The typed boundary, with the count in unary and the start word as input. -/
 abbrev boundary : Boundary StepClass.multiTapePolyTime Typed (ℕ × List Bool) (List Bool) :=
-  typedBoundary codec encBits (encPair encUnary encBits) encBits
+  typedBoundary codec encBits (encProd encUnary encBits) encBits
 
 theorem hfst : ComputableInPolyTime (fun index : Typed.Idx => index.1) boundary.idx
     boundary.pos :=
-  typedBoundary.computableInPolyTime_fst codec encBits (encPair encUnary encBits) encBits
+  typedBoundary.computableInPolyTime_fst codec encBits (encProd encUnary encBits) encBits
 
 /-- The answer of a link, read from its index: the encoded reply to a call. -/
 def linkAnswer (pair : List Bool × Typed.Idx) : List Bool :=
@@ -88,11 +88,11 @@ theorem link_isPolyRealizableOn :
     IsPolyRealizableOn StepClass.multiTapePolyTime (boundary.withInput encBits)
       (fun _ _ => True) Set.univ link := by
   have hanswer : ComputableInPolyTime linkAnswer
-      (encPair encBits (typedIndexEncoding codec encBits)) encBits := by
+      (encProd encBits (typedIndexEncoding codec encBits)) encBits := by
     have hflat : ComputableInPolyTime
         (fun pair : List Bool × ((ℕ × ℕ) ⊕ (List Bool × List Bool)) =>
           pair.2.elim (fun _ => []) fun reply => reply.2)
-        (encPair encBits (typedIndexWordEncoding encBits)) encBits := by
+        (encProd encBits (typedIndexWordEncoding encBits)) encBits := by
       polytime
     exact hflat.comp ((ComputableInPolyTime.fst _ _).prod
       ((ComputableInPolyTime.of_eq (f := typedIndex codec) fun _ => rfl).comp
@@ -104,7 +104,7 @@ theorem link_isPolyRealizableOn :
     (s := Set.univ) (query := fun word => Sum.inr word) (answer := linkAnswer)
     hquery hanswer (Lens.isAdmissible_id_multiTapePolyTime _ hfst)
     ⟨fun word => word.length, (StepClass.isPolyBounded_size (C := StepClass.multiTapePolyTime)
-      encBits), fun word _ reply _ => reply.2⟩
+      encBits), fun word _ reply _ => reply.property⟩
 
 /-- The chain, derived by the counted loop rule over the link. The invariant keeps the current
 word no longer than the start word, which holds for every typed answer. -/
@@ -114,7 +114,7 @@ theorem chain_isPolyRealizableWithSilentOn :
   refine IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime hfst
     (step := fun _ word => link word)
     ((link_isPolyRealizableOn.withSilent hfst).precomp
-      (StepClass.HasProd.snd_mem (C := StepClass.multiTapePolyTime) (encPair encUnary encBits)
+      (StepClass.HasProd.snd_mem (C := StepClass.multiTapePolyTime) (encProd encUnary encBits)
         encBits))
     (ComputableInPolyTime.fst _ _) (ComputableInPolyTime.snd _ _)
     (fun input word _ => word.length ≤ input.2.length) (fun _ _ => le_rfl)
@@ -124,7 +124,7 @@ theorem chain_isPolyRealizableWithSilentOn :
       fun _ _ _ _ _ hword => hword⟩
   intro input _ word _ _ hword
   simp only [link, FreeM.wpFold_bind, FreeM.wpFold_lift, FreeM.wpFold_pure]
-  exact fun reply _ => reply.2.trans hword
+  exact fun reply _ => reply.property.trans hword
 
 /-- The chain makes no draws. -/
 theorem chain_callsIn (input : ℕ × List Bool) : (chain input).CallsIn fairPositions := by
@@ -138,21 +138,21 @@ theorem chain_callsIn (input : ℕ × List Bool) : (chain input).CallsIn fairPos
 
 /-- The re-encoded decoded reply is computed in polynomial time. -/
 theorem reencode_computableInPolyTime :
-    ComputableInPolyTime (reencode codec cap dec) (encPair encBits encBits) encBits := by
+    ComputableInPolyTime (reencode codec cap dec) (encProd encBits encBits) encBits := by
   have hflat : ComputableInPolyTime
       (fun x : List Bool × List Bool => (x.2.take x.1.length).take x.1.length)
-      (encPair encBits encBits) encBits := by
+      (encProd encBits encBits) encBits := by
     polytime
   exact hflat.of_enc_eq fun _ => rfl
 
 /-- The chain, lowered along the codec, is strict oracle PPT, from its derivation over the typed
 interface. -/
 theorem chain_isOraclePPTOn :
-    IsOraclePPTOn (encPair encUnary encBits) encBits fun input =>
+    IsOraclePPTOn (encProd encUnary encBits) encBits fun input =>
       (chain input).mapLens (Lens.ofCodec codec cap dec) :=
   chain_isPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec (operation := encUnit)
     ((by polytime : ComputableInPolyTime (fun word : List Bool => ((), word)) encBits
-      (encPair encUnit encBits)).of_enc_eq fun _ => rfl)
+      (encProd encUnit encBits)).of_enc_eq fun _ => rfl)
     ComputableInPolyTime.length_bits reencode_computableInPolyTime (fun _ _ => trivial)
     chain_callsIn
 
@@ -179,11 +179,11 @@ the typed chain. -/
 theorem runWith_wordOracle_chain {State : Type}
     (oracle : (word : List Bool) → StateT State PMF (Reply word)) (input : ℕ × List Bool)
     (s : State) :
-    ProbOracleComp.runWith (codec.wordOracle oracle)
+    ProbOracleComp.runWith (codec.functionOracle oracle)
         (((chain input).mapLens (Lens.ofCodec codec cap dec) :
-          WordOracleComp Unit (List Bool))) s =
+          FunctionOracleComp Unit (List Bool))) s =
       ProbOracleComp.runWith oracle (chain input) s :=
-  runWith_wordOracle_mapLens_ofCodec oracle (fun _ answer => answer.2)
-    (fun _ answer => Subtype.ext (List.take_of_length_le answer.2)) (chain input) s
+  runWith_wordOracle_mapLens_ofCodec oracle (fun _ answer => answer.property)
+    (fun _ answer => Subtype.ext (List.take_of_length_le answer.property)) (chain input) s
 
 end PolyFunFrontierTest.OracleCodec

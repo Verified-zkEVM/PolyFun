@@ -497,20 +497,20 @@ noncomputable def PolyRun.ofReachableBound (realization : Realization C bd) (rou
   rounds_poly := rounds_poly
   space input := ⨆ reached : {reached // input ∈ dom ∧
       realization.machine.ReachableUnder allows (realization.machine.init input) reached},
-    StepClass.HasSize.size realization.state reached.1
+    StepClass.HasSize.size realization.state reached.val
   space_le input hinput reached hreach := by
     obtain ⟨bound, -, hbound⟩ := reachable_le
     exact le_ciSup (f := fun reached : {reached // input ∈ dom ∧
         realization.machine.ReachableUnder allows (realization.machine.init input) reached} =>
-          StepClass.HasSize.size realization.state reached.1)
+          StepClass.HasSize.size realization.state reached.val)
       ⟨bound input, by
         rintro _ ⟨reached, rfl⟩
-        exact hbound input reached.2.1 reached.1 reached.2.2⟩
+        exact hbound input reached.property.1 reached.val reached.property.2⟩
       ⟨reached, hinput, hreach⟩
   space_poly := by
     obtain ⟨bound, hpoly, hbound⟩ := reachable_le
     exact hpoly.mono fun input => ciSup_le' fun reached =>
-      hbound input reached.2.1 reached.1 reached.2.2
+      hbound input reached.property.1 reached.val reached.property.2
 
 /-- A function polynomially bounded in the size of a result is polynomially bounded in the input
 at every value that a polynomial run returns at a state reachable from an input in its domain. The

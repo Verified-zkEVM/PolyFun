@@ -29,8 +29,8 @@ noncomputable local instance instIdRel : MAlgRelOrdered Id Id Prop where
   rwp_bind_le _ _ _ _ _ := le_rfl
 
 local instance instAnchoredId : Anchored Id Id Prop where
-  rwp_pure_left _ _ _ := rfl
-  rwp_pure_right _ _ _ := rfl
+  rwp_pure_left _ _ _ := by rw [Std.WP.Id.wp_apply_eq]; rfl
+  rwp_pure_right _ _ _ := by rw [Std.WP.Id.wp_apply_eq]; rfl
 
 /-!
 ## Lossy side lifts

@@ -76,13 +76,13 @@ def restrict (P : PFunctor.{uA, uB}) (allows : (a : P.A) → P.B a → Prop) : P
 fixed and an allowed answer is sent to itself. -/
 def Lens.restrict (P : PFunctor.{uA, uB}) (allows : (a : P.A) → P.B a → Prop) :
     Lens P (P.restrict allows) :=
-  id ⇆ fun _ b => b.1
+  id ⇆ fun _ b => b.val
 
 /-- The inclusion of the answers admitted by `allows'` among those admitted by `allows`, as a lens
 between the two restrictions of `P`. -/
 def Lens.restrictInclusion (P : PFunctor.{uA, uB}) {allows allows' : (a : P.A) → P.B a → Prop}
     (h : ∀ a b, allows' a b → allows a b) : Lens (P.restrict allows) (P.restrict allows') :=
-  id ⇆ fun a b => ⟨b.1, h a b.1 b.2⟩
+  id ⇆ fun a b => ⟨b.val, h a b.val b.property⟩
 
 /-- When `allows` admits every answer, the lens from its restriction back to `P`. -/
 def Lens.unrestrict (P : PFunctor.{uA, uB}) {allows : (a : P.A) → P.B a → Prop}
@@ -122,7 +122,7 @@ theorem wpFold_demonic_restrict_iff (allows : (a : P.A) → P.B a → Prop) (x :
   induction x with
   | pure a => exact Iff.rfl
   | lift_bind a r ih =>
-    exact ⟨fun h b hb => (ih b).1 (h ⟨b, hb⟩), fun h b => (ih b.1).2 (h b.1 b.2)⟩
+    exact ⟨fun h b hb => (ih b).1 (h ⟨b, hb⟩), fun h b => (ih b.val).2 (h b.val b.property)⟩
 
 @[simp]
 theorem restrict_pure (allows : (a : P.A) → P.B a → Prop) (a : α) :
@@ -142,7 +142,7 @@ theorem support_restrict (allows : (a : P.A) → P.B a → Prop) (x : FreeM P α
   rw [← reachable_eq_support, reachable, FreeM.restrict, reachableUnder_mapLens]
   congr 1
   funext a b
-  exact propext ⟨fun ⟨d, _, hd⟩ => hd ▸ d.2, fun h => ⟨⟨b, h⟩, trivial, rfl⟩⟩
+  exact propext ⟨fun ⟨d, _, hd⟩ => hd ▸ d.property, fun h => ⟨⟨b, h⟩, trivial, rfl⟩⟩
 
 /-- The restricted program can return a value exactly when the program can return it along
 allowed answers. -/

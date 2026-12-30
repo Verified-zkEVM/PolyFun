@@ -233,7 +233,7 @@ theorem slack_le_one [∀ a, Nonempty (P.B a)] (obs : P.A → ℝ≥0∞) :
   | .pure _ => le_rfl
   | .liftBind a r => by
     rw [slack_liftBind]
-    exact mul_le_one' tsub_le_self
+    exact mul_le_one tsub_le_self
       (iInf_le_of_le (Classical.arbitrary (P.B a)) (slack_le_one obs (r _)))
 
 /-! ## The finder inequality -/

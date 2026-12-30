@@ -67,16 +67,16 @@ theorem PolyRun.polyCostUnder [DecidableEq p.A] (R : PolyRun C bd allows dom)
     (hR : R.machine.Implements program) (answer : α → (a : p.A) → p.B a) :
     ((MeasuredProgram.ofFamily program answer fun _ => 1).contramap
       (Subtype.val : dom → α)).PolyCostUnder (fun _ => allows)
-        fun input => HasSize.size bd.input input.1 := by
+        fun input => HasSize.size bd.input input.val := by
   obtain ⟨c, d, hrounds⟩ := R.rounds_poly
   refine ⟨Polynomial.C c * (Polynomial.X + 1) ^ d, fun input path => ?_⟩
-  have hcharge : (program input.1).IsChargeBoundUnder (fun _ => 1) allows (R.rounds input.1) :=
+  have hcharge : (program input.val).IsChargeBoundUnder (fun _ => 1) allows (R.rounds input.val) :=
     isChargeBoundUnder_iff_costUnder_natCast_le.2 <| by
-      simpa only [Nat.cast_one] using R.costUnder_le_rounds hR input.2
+      simpa only [Nat.cast_one] using R.costUnder_le_rounds hR input.property
   have hpath := Path.charge_le_of_isChargeBound
     ((FreeM.isChargeBoundUnder_iff_restrict _).1 hcharge) path
   rw [zero_add] at hpath
-  exact hpath.trans ((hrounds input.1).trans_eq (by simp))
+  exact hpath.trans ((hrounds input.val).trans_eq (by simp))
 
 /-- **Sized contracts give runs, with progress.** Suppose an admissible realization implements
 `program`, every state it reaches along allowed answers from an input in `dom` has size at most a
@@ -88,7 +88,7 @@ theorem isPolyRealizableOn_of_polyCostUnder [DecidableEq p.A] (realization : Rea
     (hR : realization.machine.Implements program) (answer : α → (a : p.A) → p.B a)
     (hcost : ((MeasuredProgram.ofFamily program answer fun _ => 1).contramap
       (Subtype.val : dom → α)).PolyCostUnder (fun _ => allows)
-        fun input => HasSize.size bd.input input.1)
+        fun input => HasSize.size bd.input input.val)
     (hprogress : ∀ input ∈ dom, ((program input).restrict allows).ProgramProgress)
     (hspace : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧ ∀ input ∈ dom, ∀ reached,
       realization.machine.ReachableUnder allows (realization.machine.init input) reached →

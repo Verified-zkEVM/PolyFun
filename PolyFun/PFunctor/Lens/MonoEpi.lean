@@ -53,8 +53,8 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
 /-- The joint fibre map of a lens at a target position `b` (Niu–Spivak Prop 5.21, p. 150): a
 direction at `b` is sent to its image at every source position over `b`. -/
 def fiberJoint (l : Lens P Q) (b : Q.A) (d : Q.B b) :
-    (a : {a : P.A // l.toFunA a = b}) → P.B a.1 :=
-  fun a => l.toFunB a.1 (cast (congrArg Q.B a.2.symm) d)
+    (a : {a : P.A // l.toFunA a = b}) → P.B a.val :=
+  fun a => l.toFunB a.val (cast (congrArg Q.B a.property.symm) d)
 
 @[simp] theorem fiberJoint_apply_self (l : Lens P Q) (a : P.A) (d : Q.B (l.toFunA a)) :
     l.fiberJoint (l.toFunA a) d ⟨a, rfl⟩ = l.toFunB a d := rfl

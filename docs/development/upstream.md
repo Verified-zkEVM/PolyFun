@@ -128,6 +128,11 @@ The implementation and its cardinality theorem use only Mathlib.
   `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` two bounds on the square of a lower
   integral, the first its case of the square. Both are candidates for Mathlib's
   `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/MeasureTheory/Measure/Monotone.lean` stages the monotonicity of a Giry bind in its
+  continuation and the value of the supremum of an increasing sequence of measures on a measurable
+  set, which `PolyFun/PFunctor/Resumption/Measure.lean` uses. They are candidates for Mathlib's
+  `Mathlib/MeasureTheory/Measure/GiryMonad.lean` (the bind) and
+  `Mathlib/MeasureTheory/Measure/CompleteLattice.lean` (the supremum).
   `ToCslib/Probability/Distributions/SetBernoulli.lean`
   stages finite sums for independent trials with one probability for each element, which
   `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
@@ -164,7 +169,7 @@ behavior match the consumer.
 
 `ToCslib/Data/Fin/Cases.lean` proves compiler simplifications for core's
 `Fin.cases` and Mathlib's `Fin.cons`/`Matrix.vecCons` wrappers. At the pinned
-v4.36.0, strict evaluation of the induction-based definition computes
+v4.37.0, strict evaluation of the induction-based definition computes
 discarded recursive results; nested vector lookup compounds that work, so
 compiled code reads entry `i` of a chain of `Fin.cons` in time exponential in
 `i`. The replacement selects the underlying natural-number case directly,

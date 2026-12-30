@@ -55,7 +55,7 @@ continuations. This is the algebra fold into the target free trees. -/
 @[expose] def substitute (h : CommandSubstitution P Q) {s : I} (x : IFreeM P X s) :
     IFreeM Q X s :=
   x.fold (fun _ value => .pure value)
-    (fun s a next => (h s a).bind (fun _ answer => answer.2 ▸ next answer.1))
+    (fun s a next => (h s a).bind (fun _ answer => answer.property ▸ next answer.val))
 
 @[simp] theorem substitute_pure (h : CommandSubstitution P Q) {s : I} (x : X s) :
     (IFreeM.pure (P := P) x).substitute h = .pure x := rfl
@@ -63,7 +63,7 @@ continuations. This is the algebra fold into the target free trees. -/
 @[simp] theorem substitute_liftBind (h : CommandSubstitution P Q) {s : I} (a : P.A s)
     (next : (b : P.B s a) → IFreeM P X (P.src s a b)) :
     (IFreeM.liftBind a next).substitute h =
-      (h s a).bind (fun _ answer => answer.2 ▸ (next answer.1).substitute h) := rfl
+      (h s a).bind (fun _ answer => answer.property ▸ (next answer.val).substitute h) := rfl
 
 /-- Command substitution preserves sequencing, even across different leaf universes. -/
 theorem substitute_bind (h : CommandSubstitution P Q) {s : I} (x : IFreeM P X s)

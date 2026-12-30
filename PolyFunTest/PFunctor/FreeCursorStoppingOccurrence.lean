@@ -61,7 +61,7 @@ theorem atCall_toCursor [DecidableEq P.A] {target : P.A} {program : FreeM P α} 
 /-- `Cursor.splitAtValid` is `takeUntil` at the rule `Cursor.atCall`. -/
 theorem map_splitCursor_splitAtValid [DecidableEq P.A] (target : P.A) :
     (program : FreeM P α) → (n : ℕ) →
-      FreeM.map (fun split => splitCursor split.1) (Cursor.splitAtValid target program n) =
+      FreeM.map (fun split => splitCursor split.val) (Cursor.splitAtValid target program n) =
         takeUntil program (Cursor.atCall target n) := by
   intro program
   induction program using FreeM.rec with
@@ -83,7 +83,7 @@ theorem map_splitCursor_splitAtValid [DecidableEq P.A] (target : P.A) :
             Cursor.atCall a n from funext fun c => Cursor.atCall_down_self a n answer c,
           ← ih answer n, FreeM.map_map, FreeM.map_map]
         exact congrArg (fun f => FreeM.map f (Cursor.splitAtValid a (next answer) n))
-          (funext fun split => splitCursor_prependSame answer split.1)
+          (funext fun split => splitCursor_prependSame answer split.val)
     · rw [Cursor.splitAtValid_liftBind_other h,
         takeUntil_liftBind_of_not_stop (Cursor.atCall_root_of_ne h next n)]
       refine congrArg (FreeM.liftBind a) (funext fun answer => ?_)
@@ -91,7 +91,7 @@ theorem map_splitCursor_splitAtValid [DecidableEq P.A] (target : P.A) :
           Cursor.atCall target n from funext fun c => Cursor.atCall_down_of_ne h n answer c,
         ← ih answer n, FreeM.map_map, FreeM.map_map]
       exact congrArg (fun f => FreeM.map f (Cursor.splitAtValid target (next answer) n))
-        (funext fun split => splitCursor_prependOther h answer split.1)
+        (funext fun split => splitCursor_prependOther h answer split.val)
 
 /-! ## Completions and located paths are cut paths -/
 

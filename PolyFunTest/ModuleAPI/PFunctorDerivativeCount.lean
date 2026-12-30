@@ -47,12 +47,12 @@ example (sort : (a : P.A) → P.B a → σ) (i : σ) :
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A) :
-    (partialDerivative P sort i).B x = {b : P.B x.1.1 // b ≠ x.1.2} :=
+    (partialDerivative P sort i).B x = {b : P.B x.val.1 // b ≠ x.val.2} :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A)
     (b : (partialDerivative P sort i).B x) :
-    partialDerivativeSort sort i x b = sort x.1.1 b.1 :=
+    partialDerivativeSort sort i x b = sort x.val.1 b.val :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (a : P.A) :
@@ -121,7 +121,7 @@ example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
     (w : P.A → S) (i : σ) :
     MvPolynomial.pderiv i (mvCountWith P sort w) =
       mvCountWith (partialDerivative P sort i) (partialDerivativeSort sort i)
-        (fun x => w x.1.1) :=
+        (fun x => w x.val.1) :=
   pderiv_mvCountWith sort w i
 
 example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
@@ -131,5 +131,15 @@ example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
   mvCountWith_diagonal sort w
 
 end Consumer
+
+-- Only the request of weight three offers both sorts. Its two answers give just one
+-- pair, even though the other request contributes two more answers of the first sort.
+example :
+    MvPolynomial.eval (fun _ => 1)
+      (MvPolynomial.pderiv true (MvPolynomial.pderiv false
+        (mvCountWith (⟨Bool, fun _ => Bool⟩ : PFunctor.{0, 0})
+          (fun a b => a && b) (fun a => if a then (3 : ℕ) else 5)))) = 3 := by
+  rw [eval_pderiv_pderiv_mvCountWith _ _ (by decide)]
+  simp [degree, finsum_eq_sum_of_fintype, Finsupp.single_apply]
 
 end PolyFunTest.ModuleAPI.PFunctorDerivativeCount

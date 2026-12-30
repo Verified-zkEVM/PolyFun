@@ -152,10 +152,10 @@ theorem canReturn_bind_iff {t : ITree F α} {k : α → ITree F β} {b : β} :
 `t`; its leaves become refined leaves, and its children become seeds. -/
 def attachStep (t : ITree F α) (u : {u : ITree F α // ∀ r, CanReturn u r → CanReturn t r}) :
     (ViewPoly F {r // CanReturn t r}).Obj {u : ITree F α // ∀ r, CanReturn u r → CanReturn t r} :=
-  match h : shape' u.1 with
-  | ⟨.pure r, _⟩ => ⟨.pure ⟨r, u.2 r (.pure h)⟩, PEmpty.elim⟩
-  | ⟨.step, c⟩ => ⟨.step, fun _ => ⟨c PUnit.unit, fun r hr => u.2 r (.step h hr)⟩⟩
-  | ⟨.query a, c⟩ => ⟨.query a, fun b => ⟨c b, fun r hr => u.2 r (.query h b hr)⟩⟩
+  match h : shape' u.val with
+  | ⟨.pure r, _⟩ => ⟨.pure ⟨r, u.property r (.pure h)⟩, PEmpty.elim⟩
+  | ⟨.step, c⟩ => ⟨.step, fun _ => ⟨c PUnit.unit, fun r hr => u.property r (.step h hr)⟩⟩
+  | ⟨.query a, c⟩ => ⟨.query a, fun b => ⟨c b, fun r hr => u.property r (.query h b hr)⟩⟩
 
 /-- Refine every leaf of `t` with the proof that it is a possible output of `t`. -/
 def attach (t : ITree F α) : ITree F {r // CanReturn t r} :=
@@ -200,11 +200,11 @@ end AttachStep
 theorem map_attach (t : ITree F α) : Subtype.val <$> attach t = t := by
   rw [← bind_pure_comp]
   change bind (attach t) (fun s => pure s.val) = t
-  suffices h : ∀ u, bind (corec (attachStep t) u) (fun s => pure s.val) = u.1 from
+  suffices h : ∀ u, bind (corec (attachStep t) u) (fun s => pure s.val) = u.val from
     h ⟨t, fun _ h => h⟩
   intro u
   refine bisim (fun x y => x = y ∨
-      ∃ u, x = bind (corec (attachStep t) u) (fun s => pure s.val) ∧ y = u.1) ?_ _ _
+      ∃ u, x = bind (corec (attachStep t) u) (fun s => pure s.val) ∧ y = u.val) ?_ _ _
     (.inr ⟨u, rfl, rfl⟩)
   rintro x y (rfl | ⟨u, rfl, rfl⟩)
   · exact ⟨_, _, _, rfl, rfl, fun _ => .inl rfl⟩
@@ -234,7 +234,7 @@ instance instExactMonadAttach : ExactMonadAttach (ITree F) where
     rw [← bind_pure_comp] at h
     obtain ⟨s, _, hs⟩ := canReturn_bind_iff.mp h
     rw [canReturn_pure_iff.mp hs]
-    exact s.2
+    exact s.property
   canReturn_pure a := CanReturn.of_pure a
   canReturn_bind ha hb := canReturn_bind_iff.mpr ⟨_, ha, hb⟩
 

@@ -227,7 +227,7 @@ theorem askFive_isPolyRealizableOn :
 theorem askFive_callsIn (input : ℕ) :
     ((askFive input).restrict (twoStep.answersUnder allows)).CallsIn (Set.Iic 5 : Set ℕ) :=
   (FreeM.callsIn_liftBind_iff _ _).2 ⟨le_refl 5, fun first => (FreeM.callsIn_liftBind_iff _ _).2
-    ⟨answersUnder_twoStep 5 first.1 first.2, fun _ => FreeM.callsIn_pure _⟩⟩
+    ⟨answersUnder_twoStep 5 first.val first.property, fun _ => FreeM.callsIn_pure _⟩⟩
 
 /-- The implementation family of `twoStep`, on the requests up to `5`. -/
 theorem himplIic : IsPolyRealizableOn polySize (bd.implementation bd.pos bd.idx) allows

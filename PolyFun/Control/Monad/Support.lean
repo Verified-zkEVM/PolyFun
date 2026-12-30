@@ -162,7 +162,7 @@ theorem bind_congr_of_canReturn [Monad m] [LawfulMonad m] [MonadAttach m]
     (h : ∀ a, CanReturn x a → f a = g a) : x >>= f = x >>= g := by
   rw [← WeaklyLawfulMonadAttach.attach_bind_val (x := x) (f := f),
     ← WeaklyLawfulMonadAttach.attach_bind_val (x := x) (f := g)]
-  exact bind_congr fun a ↦ h a.1 a.2
+  exact bind_congr fun a ↦ h a.val a.property
 
 /-- Continuations agreeing on the support produce the same computation. -/
 theorem bind_congr_of_forall_mem_support [Monad m] [LawfulMonad m] [MonadAttach m]

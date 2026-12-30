@@ -113,6 +113,20 @@ theorem countWith_ofArity {ι : Type uA} [Fintype ι] (size : ι → ℕ) (weigh
   change ∑ᶠ i, Polynomial.monomial (Nat.card (Fin (size i))) (weight i) = _
   simp only [finsum_eq_sum_of_fintype, Nat.card_fin]
 
+/-- A family of independent choices has product weight and additive arity.
+Its generating polynomial factors even when each coordinate has its own type of choices. -/
+theorem countWith_ofArity_pi {S : Type*} [CommSemiring S] {ι : Type*} [Fintype ι]
+    {β : ι → Type*} [∀ i, Finite (β i)] (size : ∀ i, β i → ℕ) (w : ∀ i, β i → S) :
+    (ofArity (fun v : ∀ i, β i => ∑ i, size i (v i))).countWith (fun v => ∏ i, w i (v i)) =
+      ∏ i, (ofArity (size i)).countWith (w i) := by
+  classical
+  let _ (i : ι) := Fintype.ofFinite (β i)
+  simp only [countWith_ofArity, Fintype.prod_sum]
+  apply Finset.sum_congr rfl
+  intro v _
+  simp only [← Polynomial.C_mul_X_pow_eq_monomial, Finset.prod_mul_distrib,
+    Finset.prod_pow_eq_pow_sum, map_prod]
+
 /-- The coefficient at degree `n` is the total weight of the requests with `n` answers. -/
 theorem coeff_countWith [Fintype P.A] (weight : P.A → R) (n : ℕ) :
     (P.countWith weight).coeff n =
@@ -244,7 +258,7 @@ theorem countWith_unmarked_subsetsOfCard [Finite P.A] [∀ a, Finite (P.B a)]
   have := fun a => Fintype.ofFinite (P.B a)
   rw [subsetsOfCard, countWith_unmarked_ofMarks, countWith_eq_sum, map_sum]
   refine Finset.sum_congr rfl fun a _ => ?_
-  rw [Finset.sum_congr rfl fun s _ => by rw [natCard_subtype_not_mem_finset, s.2]]
+  rw [Finset.sum_congr rfl fun s _ => by rw [natCard_subtype_not_mem_finset, s.property]]
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_finset_len,
     Polynomial.hasseDeriv_monomial, Nat.card_eq_fintype_card, Polynomial.smul_monomial,
     nsmul_eq_mul]
@@ -276,7 +290,7 @@ variable {σ : Type uσ}
 with one marked answer of sort `i`, whose answers are the other answers. -/
 @[expose] def partialDerivative (P : PFunctor.{uA, uB}) (sort : (a : P.A) → P.B a → σ) (i : σ) :
     PFunctor.{max uA uB, uB} :=
-  ⟨{x : P.Idx // sort x.1 x.2 = i}, fun x => {b : P.B x.1.1 // b ≠ x.1.2}⟩
+  ⟨{x : P.Idx // sort x.1 x.2 = i}, fun x => {b : P.B x.val.1 // b ≠ x.val.2}⟩
 
 /-- **The derivative is the sum of the partial derivatives.** A marked answer has one sort. -/
 def derivativeEquivSigma (P : PFunctor.{uA, uB}) (sort : (a : P.A) → P.B a → σ) :
@@ -304,7 +318,7 @@ def partialDerivativeSumInlEquiv (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂
 /-- The sorts of the answers of a partial derivative: those of the original answers. -/
 @[expose] def partialDerivativeSort (sort : (a : P.A) → P.B a → σ) (i : σ) :
     (x : (partialDerivative P sort i).A) → (partialDerivative P sort i).B x → σ :=
-  fun x b => sort x.1.1 b.1
+  fun x b => sort x.val.1 b.val
 
 /-- The degree of a request with sorted answers: the number of its answers of each sort. -/
 @[expose] noncomputable def degree (sort : (a : P.A) → P.B a → σ) (a : P.A) : σ →₀ ℕ :=
@@ -325,19 +339,19 @@ theorem degree_apply (sort : (a : P.A) → P.B a → σ) (a : P.A) [Finite (P.B 
     degree sort a i = Nat.card {b // sort a b = i} := by
   classical
   have := Fintype.ofFinite (P.B a)
-  rw [degree_eq_sum, Finsupp.finsetSum_apply]
-  simp only [Finsupp.single_apply]
+  rw [degree_eq_sum, sum_apply]
+  simp only [Finsupp.single_apply, eq_comm (a := i)]
   rw [Finset.sum_boole, Nat.cast_id, Nat.card_eq_fintype_card, Fintype.card_subtype]
 
 /-- Marking an answer of sort `i` removes one from the degree in `i`. -/
 theorem degree_partialDerivativeSort (sort : (a : P.A) → P.B a → σ) (i : σ) [∀ a, Finite (P.B a)]
     (x : (partialDerivative P sort i).A) :
-    degree (partialDerivativeSort sort i) x = degree sort x.1.1 - Finsupp.single i 1 := by
+    degree (partialDerivativeSort sort i) x = degree sort x.val.1 - Finsupp.single i 1 := by
   classical
   have := fun a => Fintype.ofFinite (P.B a)
-  change ∑ᶠ b : {b // b ≠ x.1.2}, Finsupp.single (sort x.1.1 b.1) 1 = _
-  rw [finsum_eq_sum_of_fintype, degree_eq_sum, Fintype.sum_eq_add_sum_subtype_ne _ x.1.2, x.2,
-    add_tsub_cancel_left]
+  change ∑ᶠ b : {b // b ≠ x.val.2}, Finsupp.single (sort x.val.1 b.val) 1 = _
+  rw [finsum_eq_sum_of_fintype, degree_eq_sum, Fintype.sum_eq_add_sum_subtype_ne _ x.val.2,
+    x.property, add_tsub_cancel_left]
 
 variable {S : Type*} [CommSemiring S]
 
@@ -354,7 +368,7 @@ theorem coeff_mvCountWith [Fintype P.A] [DecidableEq σ] (sort : (a : P.A) → P
     (w : P.A → S) (d : σ →₀ ℕ) :
     (mvCountWith P sort w).coeff d = ∑ a ∈ Finset.univ.filter (degree sort · = d), w a := by
   simp only [mvCountWith, finsum_eq_sum_of_fintype, MvPolynomial.coeff_sum,
-    MvPolynomial.coeff_monomial, Finset.sum_filter]
+    MvPolynomial.coeff_monomial, Finset.sum_filter, eq_comm]
 
 /-- Setting every variable to one forgets all counts. -/
 theorem eval_mvCountWith_one [Fintype P.A] (sort : (a : P.A) → P.B a → σ) (w : P.A → S) :
@@ -390,14 +404,14 @@ theorem pderiv_mvCountWith [Finite P.A] [∀ a, Finite (P.B a)]
     (sort : (a : P.A) → P.B a → σ) (w : P.A → S) (i : σ) :
     MvPolynomial.pderiv i (mvCountWith P sort w) =
       mvCountWith (partialDerivative P sort i) (partialDerivativeSort sort i)
-        (fun x => w x.1.1) := by
+        (fun x => w x.val.1) := by
   classical
   have := Fintype.ofFinite P.A
   have := fun a => Fintype.ofFinite (P.B a)
   rw [mvCountWith, finsum_eq_sum_of_fintype, map_sum, mvCountWith]
   simp only [degree_partialDerivativeSort]
   change _ = ∑ᶠ x : {x : Σ a, P.B a // sort x.1 x.2 = i},
-    MvPolynomial.monomial (degree sort x.1.1 - Finsupp.single i 1) (w x.1.1)
+    MvPolynomial.monomial (degree sort x.val.1 - Finsupp.single i 1) (w x.val.1)
   rw [finsum_eq_sum_of_fintype,
     ← Finset.sum_subtype (Finset.univ.filter fun x : Σ a, P.B a => sort x.1 x.2 = i) (by simp)
       (fun x => MvPolynomial.monomial (degree sort x.1 - Finsupp.single i 1) (w x.1)),

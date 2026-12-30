@@ -129,21 +129,21 @@ theorem _root_.PFunctor.Handler.isPPTOn_sigma [Finite Kind] (encKind : Kind ↪ 
     have hnonempty : Nonempty (Payload position.1) := ⟨position.2⟩
     simp only [kindTag, hnonempty, ↓reduceDIte]
   let payload (s : Tag)
-      (position : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A) : Payload s.1 :=
-    (untag s.1 position).getD (Classical.choice s.2)
+      (position : (PFunctor.sigma fun t => monomial (Payload t) (Answer t)).A) : Payload s.val :=
+    (untag s.val position).getD (Classical.choice s.property)
   have hpayload (s : Tag) :
-      ComputableInPolyTime (payload s) (encSigma encKind encPayload) (encPayload s.1) :=
-    (ComputableInPolyTime.untag encKind encPayload s.1).optionGetDWithInput (.const _)
+      ComputableInPolyTime (payload s) (encSigma encKind encPayload) (encPayload s.val) :=
+    (ComputableInPolyTime.untag encKind encPayload s.val).optionGetDWithInput (.const _)
   refine (Handler.sigma procedure).isPPTOn_of_finite_cases (tagEncoding := encFinite Tag)
-    (payloadEncoding := fun s => encPayload s.1) (answerEncoding := fun s => encAnswer s.1)
+    (payloadEncoding := fun s => encPayload s.val) (answerEncoding := fun s => encAnswer s.val)
     (tag := fun position => ⟨sigma.fst position, ⟨sigma.snd position⟩⟩) (payload := payload)
-    (procedure := fun s => procedure s.1)
-    (reply := fun s position answer => ⟨sigma.mk s.1 (payload s position), answer⟩)
+    (procedure := fun s => procedure s.val)
+    (reply := fun s position answer => ⟨sigma.mk s.val (payload s position), answer⟩)
     (((ComputableInPolyTime.of_finite kindTag).comp
       (ComputableInPolyTime.sigmaFst encKind encPayload)).of_enc_eq
         fun position => congrArg _ (hkindTag position).symm)
-    hpayload (fun s => hprocedure s.1) (fun s => ?_) ?_
-  · exact (((ComputableInPolyTime.sigmaMk encKind encPayload s.1).comp
+    hpayload (fun s => hprocedure s.val) (fun s => ?_) ?_
+  · exact (((ComputableInPolyTime.sigmaMk encKind encPayload s.val).comp
       ((hpayload s).comp (ComputableInPolyTime.fst _ _))).prod
         (ComputableInPolyTime.snd _ _)).of_enc_eq fun _ => rfl
   · rintro ⟨t, x⟩
@@ -282,8 +282,8 @@ every input, so it is a constant. -/
 private theorem computableInPolyTime_callAnswer
     (access : SigmaAccess e encPayload encAnswer handler bd.pos bd.idx) (t : Kind)
     (payload : α → Payload t) {g : α × Answer t → β}
-    (hg : ComputableInPolyTime g (encPair bd.input (encAnswer t)) bd.out) :
-    ComputableInPolyTime (callAnswer e handler t payload g) (encPair bd.input bd.idx) bd.out := by
+    (hg : ComputableInPolyTime g (encProd bd.input (encAnswer t)) bd.out) :
+    ComputableInPolyTime (callAnswer e handler t payload g) (encProd bd.input bd.idx) bd.out := by
   rcases isEmpty_or_nonempty α with hα | hα
   · exact ComputableInPolyTime.of_finite _
   · obtain ⟨input₀⟩ := hα
@@ -294,7 +294,7 @@ private theorem computableInPolyTime_callAnswer
 variable [DecidableEq P.A] (access : SigmaAccess e encPayload encAnswer handler bd.pos bd.idx)
   (t : Kind) {payload : α → Payload t} {g : α × Answer t → β} {s : Set α}
   (hpayload : ComputableInPolyTime payload bd.input (encPayload t))
-  (hg : ComputableInPolyTime g (encPair bd.input (encAnswer t)) bd.out)
+  (hg : ComputableInPolyTime g (encProd bd.input (encAnswer t)) bd.out)
 
 /-- The polynomial run on `s` of one request of kind `t` against the handler of `access`: the
 request built from the payload `payload input`, then the value `g (input, answer)` at its typed
@@ -373,7 +373,7 @@ kind `t` at `x`, it returns the answer of that index, read as an answer of kind 
 theorem SigmaAccess.exists_answer_silent
     (access : SigmaAccess e encPayload encAnswer handler pos idx) (t : Kind) :
     ∃ answer : Payload t × (P + y.{0, 0}).Idx → Answer t,
-      ComputableInPolyTime answer (encPair (encPayload t) (encSilentIdx idx)) (encAnswer t) ∧
+      ComputableInPolyTime answer (encProd (encPayload t) (encSilentIdx idx)) (encAnswer t) ∧
         ∀ x d, answer (x, ⟨.inl (e.equivA (sigma.mk t x)), d⟩) =
           (e.equivB (sigma.mk t x)).symm d := by
   -- A kind without a payload needs no answer. Otherwise the handler answers a request of the kind,

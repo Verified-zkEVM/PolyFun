@@ -41,7 +41,7 @@ theorem call_polyCostUnder :
     ((FreeM.MeasuredProgram.ofFamily (fun n => (FreeM.lift (P := counter) n).bind
       fun direction => FreeM.pure (n + direction)) (fun _ _ => 0) fun _ => 1).contramap
         (Subtype.val : ↥(Set.univ : Set ℕ) → ℕ)).PolyCostUnder (fun _ => allows)
-          fun input => HasSize.size bd.input input.1 :=
+          fun input => HasSize.size bd.input input.val :=
   callRun.polyCostUnder (PolyRun.implements_call hquery hanswer htag _) _
 
 /-- The contract, with progress, the run's realization and its space, gives a polynomial run. -/
@@ -72,7 +72,7 @@ def bdZero : Boundary zeroSizes deadEnd ℕ Unit :=
 /-- Along allowed answers, `chain n` has no completed path. -/
 theorem isEmpty_path_chain (n : ℕ) : IsEmpty (FreeM.Path ((chain n).restrict allowsTrue)) := by
   induction n with
-  | zero => exact ⟨fun path => Bool.false_ne_true path.1.2⟩
+  | zero => exact ⟨fun path => Bool.false_ne_true path.1.property⟩
   | succ n ih => exact ⟨fun path => ih.false path.2⟩
 
 /-- The unit-charge cost of `chain n` along allowed answers is `n + 1`: the dead end counts. -/
@@ -92,11 +92,11 @@ run. -/
 example :
     ((FreeM.MeasuredProgram.ofFamily chain (fun _ _ => ()) fun _ => 1).contramap
         (Subtype.val : ↥(Set.univ : Set ℕ) → ℕ)).PolyCostUnder (fun _ => allowsTrue)
-          (fun input => HasSize.size bdZero.input input.1) ∧
+          (fun input => HasSize.size bdZero.input input.val) ∧
       (ofFreeM chain).Implements chain ∧
       ¬ ((chain 0).restrict allowsTrue).ProgramProgress ∧
       ¬ IsPolyRealizableOn zeroSizes bdZero allowsTrue Set.univ chain := by
-  refine ⟨⟨0, fun input path => ((isEmpty_path_chain input.1).false path).elim⟩,
+  refine ⟨⟨0, fun input path => ((isEmpty_path_chain input.val).false path).elim⟩,
     implements_ofFreeM chain,
     fun h => (isEmpty_path_chain 0).false h.nonempty_path.some, ?_⟩
   rintro ⟨R, hR⟩

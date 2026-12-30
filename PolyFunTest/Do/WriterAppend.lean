@@ -49,7 +49,7 @@ example (a b : Nat) :
   apply Triple.intro
   intro log hlog
   subst log
-  rw [WriterT.AppendWP.wp_apply_eq]
+  rw [WriterT.AppendWP.wp_apply_eq, Id.wp_apply_eq]
   exact ⟨rfl, rfl⟩
 
 example (a b : Nat) :

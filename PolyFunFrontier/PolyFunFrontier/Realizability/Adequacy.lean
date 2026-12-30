@@ -105,7 +105,7 @@ variable [DecidableEq p.A] {bd : Boundary multiTapePolyTime p α β}
 /-- The total transition of a realization runs in polynomial time on the state paired with the
 index. An index that is not a step leaves the state where it is. -/
 theorem Realization.computableInPolyTime_updateFlat (R : Realization multiTapePolyTime bd) :
-    ComputableInPolyTime R.machine.updateFlat (encPair R.state bd.idx) R.state :=
+    ComputableInPolyTime R.machine.updateFlat (encProd R.state bd.idx) R.state :=
   ComputableInPolyTime.optionGetDWithInput R.update_mem (ComputableInPolyTime.fst _ _)
 
 /-- A realization reads the value of a returned state in polynomial time, with `value` at a state
@@ -278,7 +278,7 @@ theorem PolyRun.isPPTOn_subtype {bd : Boundary multiTapePolyTime p α β} {dom :
       ((Function.Embedding.subtype (· ∈ dom)).trans bd.input) bd.input :=
     .of_eq fun _ => rfl
   PolyRun.isPPTOn (bd := bd.withInput ((Function.Embedding.subtype (· ∈ dom)).trans bd.input))
-    handler hhandler ((run.precomp hval).mono fun input _ => input.2)
+    handler hhandler ((run.precomp hval).mono fun input _ => input.property)
     (run.implements_precomp hval himplements)
 
 end Run
@@ -297,7 +297,7 @@ theorem PolyRun.exists_size_answer_le_of_isPPTOn (bd : Boundary multiTapePolyTim
       (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position)
     {query : α → p.A} {answer : α × p.Idx → β}
     (hquery : ComputableInPolyTime query bd.input bd.pos)
-    (hanswer : ComputableInPolyTime answer (encPair bd.input bd.idx) bd.out) :
+    (hanswer : ComputableInPolyTime answer (encProd bd.input bd.idx) bd.out) :
     ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input ∈ s, ∀ direction, direction ∈ (ProbComp.eval (handler (query input))).support →
         HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
@@ -333,7 +333,7 @@ theorem _root_.PFunctor.Handler.isPPTOn_of_finite_cases {Tag : Type} [Finite Tag
     (hpayload : ∀ t, ComputableInPolyTime (payload t) positionEncoding (payloadEncoding t))
     (hprocedure : ∀ t, IsPPTOn (payloadEncoding t) (answerEncoding t) (procedure t))
     (hreply : ∀ t, ComputableInPolyTime (fun pair : p.A × Answer t => reply t pair.1 pair.2)
-      (encPair positionEncoding (answerEncoding t)) indexEncoding)
+      (encProd positionEncoding (answerEncoding t)) indexEncoding)
     (hlaw : ∀ position,
       ProbComp.eval ((fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position) =
         ProbComp.eval (reply (tag position) position <$>

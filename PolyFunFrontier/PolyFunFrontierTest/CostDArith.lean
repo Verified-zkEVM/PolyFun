@@ -18,7 +18,7 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.NatPower
 
 The ground `arith` has two codes. A number is a natural number, in binary (`encNat`). A pair code
 holds a pair of numbers as one ground value, encoded as the framed first number followed by the
-second (`encPair encNat encNat`), which is also the encoding of the arity `num × num` (`numPair`).
+second (`encProd encNat encNat`), which is also the encoding of the arity `num × num` (`numPair`).
 The input and the result of a term that `isPPTOn_den_of_costUnder_le` takes have ground codes, so
 the input pair has the pair code. So does the state of the Fibonacci loop: its last value is the
 result of the term, and the loop is `CostDLoop.loop`, whose state has a ground code. The primitives
@@ -141,7 +141,7 @@ abbrev arith : Ground.{0} where
 /-- Numbers in binary, and pairs as the framed first number followed by the second. -/
 @[expose] def enc : (g : Code) → g.den ↪ List Bool
   | .num => encNat
-  | .pair => encPair encNat encNat
+  | .pair => encProd encNat encNat
 
 /-- The binary lengths of the two numbers of a pair, added. -/
 abbrev pairLength (x : ℕ × ℕ) : ℕ := (encNat x.1).length + (encNat x.2).length
@@ -150,7 +150,7 @@ abbrev pairLength (x : ℕ × ℕ) : ℕ := (encNat x.1).length + (encNat x.2).l
 the test for zero the binary length of its argument, and the Fibonacci step `k` times
 `pairLength`. -/
 @[expose] def Op.price (k : ℕ) : {a b : FOTy Code} → Op a b → a.den Code.den → ℕ
-  | _, _, .split, x => (encPair encNat encNat x).length
+  | _, _, .split, x => (encProd encNat encNat x).length
   | _, _, .add, x => pairLength x
   | _, _, .sub, x => pairLength x
   | _, _, .mul, x => pairLength x
@@ -207,7 +207,7 @@ theorem length_enc_apply_le : ∀ {a b : FOTy Code} (p : Op a b), ∃ c : ℕ, �
       split <;> simp⟩
   | _, _, .fibStep => ⟨2, fun x => by
       have := length_encNat_add_le_add x.1 x.2
-      simp only [encData, enc, Op.apply, fibStep, Op.price, pairLength, length_encPair]
+      simp only [encData, enc, Op.apply, fibStep, Op.price, pairLength, length_encProd]
       omega⟩
 
 /-- `length_enc_apply_le` in the form of the price hypothesis of `isPPTOn_den_of_costUnder_le`. -/
@@ -224,7 +224,7 @@ theorem not_fibStep_hprimOut {k : ℕ} (hk : k ≤ 2) :
   rintro ⟨c, h⟩
   have := h (0, 2 ^ c)
   have h0 : (encNat 0).length = 0 := by rw [length_encNat_eq_size, Nat.size_zero]
-  simp only [price, Op.price, enc, Op.apply, fibStep, length_encPair, zero_add, pairLength,
+  simp only [price, Op.price, enc, Op.apply, fibStep, length_encProd, zero_add, pairLength,
     length_encNat_two_pow, h0] at this
   norm_cast at this
   have := Nat.mul_le_mul_right (c + 1) hk
@@ -233,12 +233,12 @@ theorem not_fibStep_hprimOut {k : ℕ} (hk : k ≤ 2) :
 /-- A bound linear in the length of the encoded input pair is polynomial in the length of the
 encoded input, counter included: the encoded pair is at most as long as the encoded input. -/
 theorem polyBounded_input {f : ℕ × ℕ × ℕ → ℕ} {c : ℕ}
-    (hf : ∀ p, f p ≤ c * (encPair encNat encNat p.2).length + c) :
-    PolyBounded (fun p => (encPair encNat (enc .pair) p).length) f :=
+    (hf : ∀ p, f p ≤ c * (encProd encNat encNat p.2).length + c) :
+    PolyBounded (fun p => (encProd encNat (enc .pair) p).length) f :=
   (((PolyBounded.const c).mul PolyBounded.self).add (PolyBounded.const c)).mono fun p =>
     (hf p).trans (by
-      have : (encPair encNat encNat p.2).length ≤ (encPair encNat (enc .pair) p).length := by
-        rw [length_encPair (p := p)]
+      have : (encProd encNat encNat p.2).length ≤ (encProd encNat (enc .pair) p).length := by
+        rw [length_encProd (p := p)]
         simp only [enc]
         omega
       exact Nat.add_le_add_right (Nat.mul_le_mul_left c this) c)
@@ -266,15 +266,15 @@ theorem costUnder_eval_binTerm
 `pairLength`, meet every hypothesis of `isPPTOn_den_of_costUnder_le` at binary counts, with a step
 price of one. -/
 theorem binTerm_isPPTOn (op : Op numPair (.base .num)) :
-    IsPPTOn (encPair encNat (encPair encNat encNat)) encNat
+    IsPPTOn (encProd encNat (encProd encNat encNat)) encNat
       fun p : ℕ × ℕ × ℕ => ((binTerm op).den (counterEnv p.1 p.2)).liftM (noHandler arith) :=
   isPPTOn_den_of_costUnder_le (B := arith) (E := noCalls arith) enc isNatRep_encNat
     (noHandler arith) (binTerm op) (.prim _ (.prim _ (.var _))) (fun e => e.elim)
     (fun p _ => op_polyTime p) (price 3) (fun _ => 0) (.inl le_rfl) (fun p _ => price_covers p)
     (fun e => e.elim)
-    (bound := fun p => (encPair encNat encNat p.2).length + pairLength p.2)
+    (bound := fun p => (encProd encNat encNat p.2).length + pairLength p.2)
     (polyBounded_input (c := 2) fun p => by
-      simp only [length_encPair, pairLength]
+      simp only [length_encProd, pairLength]
       omega)
     fun p => by
       rw [costUnder_eval_binTerm]
@@ -315,13 +315,13 @@ theorem costUnder_eval_mulAddSub_le
     (p : ℕ × ℕ × ℕ) :
     FreeM.costUnder (Sum.elim (fun _ => 0) id) (allowsLeft allows)
       (mulAddSub.eval (price 3) (counterEnv p.1 p.2)) ≤
-        ((4 * (encPair encNat encNat p.2).length + 1 : ℕ) : ℕ∞) := by
+        ((4 * (encProd encNat encNat p.2).length + 1 : ℕ) : ℕ∞) := by
   rw [eval_mulAddSub, costUnder_tick_bind, costUnder_tick_bind, costUnder_tick_bind,
     costUnder_tick_bind, costUnder_tick_bind, FreeM.costUnder_pure, add_zero]
   have hmul := length_encNat_mul_le p.2.1 p.2.2
   have hsub := length_encNat_mono (Nat.sub_le p.2.1 p.2.2)
-  have hlen := length_encPair (enc₁ := encNat) (enc₂ := encNat) p.2
-  change ((((encPair encNat encNat p.2).length : ℕ) : ℕ∞) + (1 + ((pairLength p.2 : ℕ) +
+  have hlen := length_encProd (enc₁ := encNat) (enc₂ := encNat) p.2
+  change ((((encProd encNat encNat p.2).length : ℕ) : ℕ∞) + (1 + ((pairLength p.2 : ℕ) +
     ((pairLength p.2 : ℕ) + ((pairLength (p.2.1 * p.2.2, p.2.1 - p.2.2) : ℕ) : ℕ∞))))) ≤ _
   norm_cast
   simp only [pairLength] at hmul hsub ⊢
@@ -330,12 +330,12 @@ theorem costUnder_eval_mulAddSub_le
 /-- Adding two computed numbers meets every hypothesis of `isPPTOn_den_of_costUnder_le` at binary
 counts. -/
 theorem mulAddSub_isPPTOn :
-    IsPPTOn (encPair encNat (encPair encNat encNat)) encNat
+    IsPPTOn (encProd encNat (encProd encNat encNat)) encNat
       fun p : ℕ × ℕ × ℕ => (mulAddSub.den (counterEnv p.1 p.2)).liftM (noHandler arith) :=
   isPPTOn_den_of_costUnder_le (B := arith) (E := noCalls arith) enc isNatRep_encNat
     (noHandler arith) mulAddSub mulAddSub_firstOrder (fun e => e.elim)
     (fun p _ => op_polyTime p) (price 3) (fun _ => 0) (.inl le_rfl) (fun p _ => price_covers p)
-    (fun e => e.elim) (bound := fun p => 4 * (encPair encNat encNat p.2).length + 1)
+    (fun e => e.elim) (bound := fun p => 4 * (encProd encNat encNat p.2).length + 1)
     (polyBounded_input (c := 4) fun p => by omega) costUnder_eval_mulAddSub_le
 
 /-! ## A branch on a test for zero -/
@@ -388,17 +388,17 @@ theorem costUnder_eval_maxTerm
 /-- Branching on a test for zero meets every hypothesis of `isPPTOn_den_of_costUnder_le` at binary
 counts. -/
 theorem maxTerm_isPPTOn :
-    IsPPTOn (encPair encNat (encPair encNat encNat)) encNat
+    IsPPTOn (encProd encNat (encProd encNat encNat)) encNat
       fun p : ℕ × ℕ × ℕ => (maxTerm.den (counterEnv p.1 p.2)).liftM (noHandler arith) :=
   isPPTOn_den_of_costUnder_le (B := arith) (E := noCalls arith) enc isNatRep_encNat
     (noHandler arith) maxTerm maxTerm_firstOrder (fun e => e.elim)
     (fun p _ => op_polyTime p) (price 3) (fun _ => 0) (.inl le_rfl) (fun p _ => price_covers p)
-    (fun e => e.elim) (bound := fun p => 3 * (encPair encNat encNat p.2).length + 2)
+    (fun e => e.elim) (bound := fun p => 3 * (encProd encNat encNat p.2).length + 2)
     (polyBounded_input (c := 3) fun p => by omega) fun p => by
       rw [costUnder_eval_maxTerm]
       have hsub := length_encNat_mono (Nat.sub_le p.2.1 p.2.2)
-      have hlen := length_encPair (enc₁ := encNat) (enc₂ := encNat) p.2
-      change ((((encPair encNat encNat p.2).length : ℕ) : ℕ∞) + (1 + ((pairLength p.2 : ℕ) +
+      have hlen := length_encProd (enc₁ := encNat) (enc₂ := encNat) p.2
+      change ((((encProd encNat encNat p.2).length : ℕ) : ℕ∞) + (1 + ((pairLength p.2 : ℕ) +
         (((encNat (p.2.1 - p.2.2)).length : ℕ) + 1)))) ≤ _
       norm_cast
       simp only [pairLength]
@@ -437,7 +437,7 @@ abbrev powGround : Ground.{0} where
 /-- Numbers in binary, and a base in binary framed before an exponent in unary. -/
 @[expose] def powEnc : (g : PowCode) → g.den ↪ List Bool
   | .num => encNat
-  | .powArg => encPair encNat encUnary
+  | .powArg => encProd encNat encUnary
 
 /-- Exponentiation costs the binary length of the base and the exponent, which is the length of the
 exponent in unary. -/
@@ -465,10 +465,10 @@ theorem costUnder_eval_powTerm
 
 /-- The cost of exponentiation of the input is at most the length of the input. -/
 theorem powTerm_polyBounded :
-    PolyBounded (fun p => (encPair encNat (powEnc .powArg) p).length)
+    PolyBounded (fun p => (encProd encNat (powEnc .powArg) p).length)
       fun p : ℕ × ℕ × ℕ => (encNat p.2.1).length + p.2.2 :=
   PolyBounded.self.mono fun p => by
-    simp only [powEnc, length_encPair, encUnary_apply, List.length_replicate]
+    simp only [powEnc, length_encProd, encUnary_apply, List.length_replicate]
     omega
 
 /-- The price hypothesis fails for exponentiation at `powPrice`: no constant covers the length of
@@ -485,7 +485,7 @@ theorem not_pow_hprimOut :
 
 example (hout : ∃ c : ℕ, ∀ x : ℕ × ℕ, ((powEnc .num (powGround.apply PowOp.pow x)).length : ℕ∞) ≤
       powPrice.prim PowOp.pow x + c) :
-    IsPPTOn (encPair encNat (encPair encNat encUnary)) encNat
+    IsPPTOn (encProd encNat (encProd encNat encUnary)) encNat
       fun p : ℕ × ℕ × ℕ => (powTerm.den (counterEnv p.1 p.2)).liftM (noHandler powGround) :=
   isPPTOn_den_of_costUnder_le (B := powGround) (E := noCalls powGround) powEnc isNatRep_encNat
     (noHandler powGround) powTerm (.prim _ (.var _)) (fun e => e.elim)
@@ -539,17 +539,17 @@ theorem costUnder_eval_fibLoop_le
 /-- The Fibonacci loop at unary counts, with the step priced at three times `pairLength`, meets
 every hypothesis of `isPPTOn_den_of_costUnder_le`. -/
 theorem fibLoop_isPPTOn :
-    IsPPTOn (encPair encUnary (encPair encNat encNat)) (encPair encNat encNat)
+    IsPPTOn (encProd encUnary (encProd encNat encNat)) (encProd encNat encNat)
       fun p : ℕ × ℕ × ℕ => (fibLoop.den (counterEnv p.1 p.2)).liftM (noHandler arith) :=
   isPPTOn_den_of_costUnder_le (B := arith) (E := noCalls arith) enc isNatRep_encUnary
     (noHandler arith) fibLoop (loop_firstOrder _) (fun e => e.elim) (fun p _ => op_polyTime p)
     (price 3) (fun _ => 0) (.inr fun n => (size_encUnary n).ge) (fun p _ => price_covers p)
     (fun e => e.elim) (bound := fun p => p.1 * (1 + 6 * (pairLength p.2 + p.1)))
     ((PolyBounded.self.mono fun p => by
-        simp only [enc, length_encPair, encUnary_apply, List.length_replicate]
+        simp only [enc, length_encProd, encUnary_apply, List.length_replicate]
         omega).mul
       ((PolyBounded.const 1).add ((PolyBounded.const 6).mul (PolyBounded.self.mono fun p => by
-        simp only [enc, length_encPair, encUnary_apply, List.length_replicate, pairLength]
+        simp only [enc, length_encProd, encUnary_apply, List.length_replicate, pairLength]
         omega))))
     costUnder_eval_fibLoop_le
 

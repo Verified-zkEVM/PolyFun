@@ -245,13 +245,13 @@ def tensorGlueEquiv : Lens (p ⊗ q) r ≃
       { views : Lens (p ⊗ linear q.A) r × Lens (linear p.A ⊗ q) r //
         views.1.toFunA = views.2.toFunA } where
   toFun l := ⟨(tensorLeftView l, tensorRightView l), rfl⟩
-  invFun views := tensorGlue views.1.1 views.1.2 views.2
+  invFun views := tensorGlue views.val.1 views.val.2 views.property
   left_inv := tensorGlue_tensorLeftView_tensorRightView
   right_inv views := by
     apply Subtype.ext
     apply Prod.ext
-    · exact tensorLeftView_tensorGlue views.1.1 views.1.2 views.2
-    · exact tensorRightView_tensorGlue views.1.1 views.1.2 views.2
+    · exact tensorLeftView_tensorGlue views.val.1 views.val.2 views.property
+    · exact tensorRightView_tensorGlue views.val.1 views.val.2 views.property
 
 end Lens
 

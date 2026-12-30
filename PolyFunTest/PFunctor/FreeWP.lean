@@ -252,7 +252,7 @@ def chooseTrueHandler : Handler Id coinP where
 quantifying over every syntactic response. -/
 example : Std.WP.wp (flipTwo.liftM chooseTrueHandler) (fun out => out = true)
     estack⟨⟩ := by
-  change true && true = true
+  rw [Std.WP.Id.wp_apply_eq]
   rfl
 
 /-- The deterministic operation spec agrees exactly with the handler WP. -/
@@ -261,6 +261,7 @@ example : wpFold chooseTrueSpec flipTwo (fun out => out = true) =
       estack⟨⟩ := by
   apply wpFold_eq_wp_liftM
   intro _ continuation
+  rw [Std.WP.Id.wp_apply_eq]
   rfl
 
 /-- Demonic syntax safely under-approximates the deterministic handler even
@@ -270,6 +271,7 @@ example : wpFold (OpSpec.demonic coinP) flipTwo (fun out => out = true) ≤
       estack⟨⟩ := by
   apply wpFold_le_wp_liftM
   intro _ continuation hall
+  rw [Std.WP.Id.wp_apply_eq]
   exact hall true
 
 /-! ## Coherence with support -/

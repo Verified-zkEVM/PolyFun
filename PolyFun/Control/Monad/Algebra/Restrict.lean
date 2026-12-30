@@ -56,7 +56,7 @@ theorem μ_map_val_le {c : l}
     (x : m (Set.Iic c)) : MAlgOrdered.μ (Subtype.val <$> x) ≤ c := by
   refine le_trans ?_ (hc x)
   rw [map_eq_pure_bind]
-  exact MAlgOrdered.μ_bind_mono _ _ (fun a => by simp only [μ_pure]; exact a.2) x
+  exact MAlgOrdered.μ_bind_mono _ _ (fun a => by simp only [μ_pure]; exact a.property) x
 
 /-- Restrict an ordered monad algebra to the lower set of a bound `c` that every program
 respects. -/
