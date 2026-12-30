@@ -79,16 +79,12 @@ supplying every predicate-indexed supremum. -/
 instance (priority := low) instCompleteLatticeOfMathlib [_root_.CompleteLattice α] :
     Lean.Order.CompleteLattice α where
   toPartialOrder := instPartialOrderOfMathlib
-  has_sup c := ⟨sSup {x | c x}, fun _ =>
-    ⟨fun h y hy => le_trans (le_sSup (show y ∈ {x | c x} from hy)) h,
-      fun h => sSup_le fun y hy => h y hy⟩⟩
+  has_sup c := ⟨sSup {x | c x}, fun _ => sSup_le_iff⟩
 
 /-- Core's predicate-indexed supremum is Mathlib's `sSup` of the carved-out set. -/
 theorem sup_eq_sSup [_root_.CompleteLattice α] (c : α → Prop) :
     Lean.Order.CompleteLattice.sup c = sSup {x | c x} :=
-  is_sup_unique (CompleteLattice.sup_spec c) fun _ =>
-    ⟨fun h y hy => le_trans (le_sSup (show y ∈ {x | c x} from hy)) h,
-      fun h => sSup_le fun y hy => h y hy⟩
+  is_sup_unique (CompleteLattice.sup_spec c) fun _ => sSup_le_iff
 
 /-- Core's order read backwards on the order dual. -/
 instance instPartialOrderOrderDual [PartialOrder α] : PartialOrder αᵒᵈ where
@@ -171,12 +167,7 @@ theorem iSup_eq_iSup {ι : Sort v} (f : ι → α) : Lean.Order.iSup f = ⨆ i, 
 and `⊥` otherwise. It is not a `simp` lemma, since its right-hand side needs `p` decidable. -/
 theorem ofProp_eq_ite (p : Prop) [Decidable p] :
     (Lean.Order.CompleteLattice.ofProp p : α) = if p then ⊤ else ⊥ := by
-  by_cases hp : p
-  · rw [Lean.Order.CompleteLattice.ofProp_eq_top hp, top_eq_top]
-    simp only [hp, ↓reduceIte]
-  · rw [Lean.Order.CompleteLattice.ofProp_congr (iff_false_intro hp),
-      Lean.Order.CompleteLattice.ofProp_false, bot_eq_bot]
-    simp only [hp, ↓reduceIte]
+  simp [Lean.Order.CompleteLattice.ofProp]
 
 end CompleteLattice
 
@@ -184,11 +175,8 @@ end CompleteLattice
 implication is Mathlib's `⇨`. -/
 @[simp]
 theorem himp_eq_himp {α : Type u} [Order.Frame α] (x y : α) : Lean.Order.himp x y = x ⇨ y := by
-  refine le_antisymm ?_ ?_
-  · change Lean.Order.CompleteLattice.sup _ ≤ _
-    rw [Lean.Order.sup_eq_sSup]
-    exact sSup_le fun z hz => le_himp_iff.2 (by rw [inf_comm, ← meet_eq_inf]; exact hz)
-  · exact Lean.Order.le_himp_of_meet_le_left (a := x) (b := y) (x := x ⇨ y)
-      (show Lean.Order.meet x (x ⇨ y) ≤ y by rw [meet_eq_inf]; exact inf_himp_le)
+  refine Lean.Order.is_sup_unique (Lean.Order.PreservesSup.upperAdjoint_spec _ _) fun w => ?_
+  simp only [Lean.Order.rel_eq_le, meet_eq_inf, ← le_himp_iff']
+  exact ⟨fun h z hz => le_trans hz h, fun h => h _ le_rfl⟩
 
 end LeanOrder

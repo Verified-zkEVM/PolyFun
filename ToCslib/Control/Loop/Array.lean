@@ -82,9 +82,9 @@ theorem getElem?_foldl_set!_of_mem {l : List ι} {p : ι → Nat} {x : ι} (v : 
     rw [List.foldl_cons]
     rcases List.mem_cons.1 hx with rfl | hx
     · rw [getElem?_foldl_set!_of_forall_ne v _ fun z hz hzx =>
-          hnd.1 (by rw [← hzx]; exact List.mem_map_of_mem hz), set!_eq_setIfInBounds,
+          hnd.1 (List.mem_map.2 ⟨z, hz, hzx⟩), set!_eq_setIfInBounds,
         getElem?_setIfInBounds_self_of_lt hlt]
-    · exact ih _ hnd.2 hx (by rw [size_set!]; exact hlt)
+    · exact ih _ hnd.2 hx (by rwa [size_set!])
 
 /-- Writing `f i` at every position `i < n` of an array of size `n` gives `Array.ofFn`. -/
 theorem foldl_set!_range_eq_ofFn {n : Nat} (f : Nat → α) {a : Array α} (ha : a.size = n) :
@@ -107,9 +107,7 @@ private theorem flatMap_range_map_mul_add (k n : Nat) :
       List.range (k * n) := by
   induction k with
   | zero => simp
-  | succ k ih =>
-    rw [List.range_succ, List.flatMap_append, ih, Nat.succ_mul, List.range_add]
-    simp
+  | succ k ih => simp [List.range_succ, ih, Nat.succ_mul, List.range_add]
 
 /-- Writing `f i j` at position `i * n + j` for every `i < k` and `j < n`, in two nested loops,
 of an array of size `k * n` gives `Array.ofFn`. -/
@@ -117,32 +115,14 @@ theorem foldl_foldl_set!_range_eq_ofFn {k n : Nat} (f : Nat → Nat → α) {a :
     (ha : a.size = k * n) :
     (List.range k).foldl (fun a i => (List.range n).foldl (fun a j => a.set! (i * n + j) (f i j)) a)
       a = Array.ofFn fun t : Fin (k * n) => f (t / n) (t % n) := by
-  let l := (List.range k).flatMap fun i => (List.range n).map fun j => (i, j)
-  have hl : (List.range k).foldl
-      (fun a i => (List.range n).foldl (fun a j => a.set! (i * n + j) (f i j)) a) a =
-      l.foldl (fun a x => a.set! (x.1 * n + x.2) (f x.1 x.2)) a := by
-    simp only [l, List.foldl_flatMap, List.foldl_map]
-  have hmap : l.map (fun x => x.1 * n + x.2) = List.range (k * n) := by
-    simp only [l, List.map_flatMap, List.map_map, Function.comp_def]
-    exact flatMap_range_map_mul_add k n
-  rw [hl]
-  refine ext_getElem? fun t => ?_
-  rw [getElem?_ofFn]
-  by_cases ht : t < k * n
-  · rw [dite_eq_left ht]
-    have hn : 0 < n := Nat.pos_of_ne_zero fun h => by simp [h] at ht
-    have hx : (t / n, t % n) ∈ l := by
-      simp only [l, List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq]
-      exact ⟨t / n, (Nat.div_lt_iff_lt_mul hn).2 ht, t % n, Nat.mod_lt t hn, rfl, rfl⟩
-    have hp : t / n * n + t % n = t := by rw [Nat.mul_comm]; exact Nat.div_add_mod t n
-    have := getElem?_foldl_set!_of_mem (p := fun x => x.1 * n + x.2) (fun x => f x.1 x.2) a
-      (hmap ▸ List.nodup_range) hx (by simp only [hp, ha]; exact ht)
-    simpa only [hp] using this
-  · rw [dite_eq_right ht, getElem?_foldl_set!_of_forall_ne (p := fun x : Nat × Nat => x.1 * n + x.2)
-      _ a fun x hx hxt => ht (by
-        rw [← hxt, ← List.mem_range, ← hmap]
-        exact List.mem_map_of_mem hx),
-      getElem?_eq_none (by omega)]
+  rw [← foldl_set!_range_eq_ofFn (fun t => f (t / n) (t % n)) ha, ← flatMap_range_map_mul_add,
+    List.foldl_flatMap]
+  refine List.foldl_rel rfl fun i _ a _ h => ?_
+  rw [h, List.foldl_map]
+  refine List.foldl_rel rfl fun j hj a _ h => ?_
+  rw [List.mem_range] at hj
+  rw [h, Nat.mul_add_mod_of_lt hj, Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hj,
+    Nat.add_zero]
 
 end Array
 
@@ -163,7 +143,7 @@ theorem foldl_foldl_push_eq_append (l : List ι) (g : ι → List κ) (f : ι �
     l.foldl (fun acc i => (g i).foldl (fun acc j => acc.push (f i j)) acc) acc =
       acc ++ (l.flatMap fun i => (g i).map (f i)).toArray := by
   simp only [foldl_push_eq_append]
-  exact foldl_append_toArray_eq_append l (fun i => (g i).map (f i)) acc
+  exact foldl_append_toArray_eq_append l _ acc
 
 end List
 
@@ -174,20 +154,15 @@ theorem foldl_push_eq_append (l : List ι) (f : ι → UInt8) (acc : ByteArray) 
     l.foldl (fun acc x => acc.push (f x)) acc = acc ++ (l.map f).toByteArray := by
   refine ByteArray.ext ?_
   rw [data_append, List.data_toByteArray, ← List.foldl_push_eq_append]
-  induction l generalizing acc with
-  | nil => rfl
-  | cons x l ih => exact ih (acc.push (f x))
+  exact (List.foldl_hom data fun _ _ => rfl).symm
 
 /-- Appending `g x` for each element `x` of a list appends the concatenation of the `g x`. -/
 theorem foldl_append_eq_append (l : List ι) (g : ι → ByteArray) (acc : ByteArray) :
     l.foldl (fun acc x => acc ++ g x) acc =
       acc ++ (l.flatMap fun x => (g x).toList).toByteArray := by
   refine ByteArray.ext ?_
-  rw [data_append, List.data_toByteArray]
-  induction l generalizing acc with
-  | nil => simp
-  | cons x l ih =>
-    rw [List.foldl_cons, ih, data_append, List.flatMap_cons, ← List.append_toArray,
-      toList_eq_data_toList, Array.toArray_toList, Array.append_assoc]
+  rw [data_append, List.data_toByteArray, ← List.foldl_append_toArray_eq_append]
+  refine (List.foldl_hom data fun acc x => ?_).symm
+  rw [data_append, toList_eq_data_toList, Array.toArray_toList]
 
 end ByteArray

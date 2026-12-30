@@ -54,7 +54,6 @@ theorem not_polynomiallyBounded_two_pow : ¬ PolynomiallyBounded (2 ^ ·) := fun
   obtain ⟨c, d, hcd⟩ := polynomiallyBounded_iff_le.1 h
   obtain ⟨n, hn⟩ := (Nat.eventually_const_mul_pow_le_two_pow (c + 1) d).exists
   have hle := hn.trans (hcd n)
-  rw [add_one_mul] at hle
-  exact (Nat.lt_add_of_pos_right (by positivity)).not_ge hle
+  exact (Nat.mul_lt_mul_of_pos_right c.lt_succ_self (by positivity)).not_ge hle
 
 end Cslib

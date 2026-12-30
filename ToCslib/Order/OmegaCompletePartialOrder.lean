@@ -65,11 +65,10 @@ open OmegaCompletePartialOrder
 namespace OmegaCompletePartialOrder.ωScottContinuous
 
 /-- A fixed choice between continuous functions is continuous. -/
-@[fun_prop] theorem ite {α β : Type*} [OmegaCompletePartialOrder α]
-    [OmegaCompletePartialOrder β] (p : Prop) [Decidable p] {f g : α → β}
-    (hf : ωScottContinuous f) (hg : ωScottContinuous g) :
+@[fun_prop] theorem ite {α β : Type*} [OmegaCompletePartialOrder α] [OmegaCompletePartialOrder β]
+    (p : Prop) [Decidable p] {f g : α → β} (hf : ωScottContinuous f) (hg : ωScottContinuous g) :
     ωScottContinuous (fun x => if p then f x else g x) := by
-  by_cases h : p <;> simp only [h, ↓reduceIte] <;> assumption
+  split_ifs <;> assumption
 
 end OmegaCompletePartialOrder.ωScottContinuous
 
@@ -80,29 +79,18 @@ variable {α β γ : Type*} [OmegaCompletePartialOrder α]
 
 /-- Continuity into a space of continuous maps is pointwise continuity. -/
 @[fun_prop] theorem ωScottContinuous_of_apply {f : α → (β →𝒄 γ)}
-    (h : ∀ b, ωScottContinuous (fun a => f a b)) : ωScottContinuous f := by
-  refine ωScottContinuous.of_monotone_map_ωSup (f := f) ⟨?_, ?_⟩
-  · intro a a' haa
-    exact fun b => (h b).monotone haa
-  · intro c
-    ext b
-    exact (h b).map_ωSup c
+    (h : ∀ b, ωScottContinuous (fun a => f a b)) : ωScottContinuous f :=
+  .of_monotone_map_ωSup
+    ⟨fun _ _ hle b => (h b).monotone hle, fun c => by ext b; exact (h b).map_ωSup c⟩
 
 /-- Packaging pointwise continuous functions preserves continuity in their parameter. -/
-@[fun_prop] theorem ωScottContinuous_ofFun {f : α → β → γ}
-    (h : ∀ a, ωScottContinuous (f a)) (hf : ωScottContinuous f) :
-    ωScottContinuous (fun a => ContinuousHom.ofFun (f a) (h a)) := by
-  apply ωScottContinuous_of_apply
-  intro b
-  exact (ωScottContinuous.apply b).comp hf
+@[fun_prop] theorem ωScottContinuous_ofFun {f : α → β → γ} (h : ∀ a, ωScottContinuous (f a))
+    (hf : ωScottContinuous f) : ωScottContinuous (fun a => ContinuousHom.ofFun (f a) (h a)) :=
+  ωScottContinuous_of_apply hf.apply₂
 
 /-- Curry a continuous map on a product. -/
 @[expose] def curry (f : (α × β) →𝒄 γ) : α →𝒄 (β →𝒄 γ) :=
-  .ofFun (fun a => .ofFun (fun b => f (a, b))) (by
-    apply ωScottContinuous_of_apply
-    intro b
-    exact f.ωScottContinuous.comp
-      (Prod.ωScottContinuous.prodMk ωScottContinuous.id ωScottContinuous.const))
+  .ofFun (fun a => .ofFun (fun b => f (a, b)))
 
 /-- Uncurry a continuous map into a space of continuous maps. -/
 @[expose] def uncurry (f : α →𝒄 (β →𝒄 γ)) : (α × β) →𝒄 γ :=
@@ -128,21 +116,17 @@ theorem ofEq_apply {i j : ι} (h : i = j) (x : D i) :
 @[simp] theorem ofEq_self {i : ι} (h : i = i) (x : D i) : ofEq D h x = x := rfl
 
 /-- Transport keeps the value, across the equal members of the family. -/
-theorem ofEq_heq {i j : ι} (h : i = j) (x : D i) : HEq (ofEq D h x) x := by
-  subst h
-  rfl
+theorem ofEq_heq {i j : ι} (h : i = j) (x : D i) : HEq (ofEq D h x) x :=
+  cast_heq _ _
 
 /-- Equality after transport is heterogeneous equality before it. -/
-theorem ofEq_eq_iff {i j : ι} (h : i = j) (x : D i) (y : D j) :
-    ofEq D h x = y ↔ HEq x y := by
-  subst h
-  exact ⟨heq_of_eq, eq_of_heq⟩
+theorem ofEq_eq_iff {i j : ι} (h : i = j) (x : D i) (y : D j) : ofEq D h x = y ↔ HEq x y :=
+  cast_eq_iff_heq
 
 /-- Successive transports compose. -/
 theorem ofEq_ofEq {i j k : ι} (h : i = j) (h' : j = k) (x : D i) :
-    ofEq D h' (ofEq D h x) = ofEq D (h.trans h') x := by
-  subst h h'
-  rfl
+    ofEq D h' (ofEq D h x) = ofEq D (h.trans h') x :=
+  cast_cast ..
 
 /-- Transport keeps the least element. -/
 @[simp] theorem ofEq_bot [∀ i, OrderBot (D i)] {i j : ι} (h : i = j) : ofEq D h ⊥ = ⊥ := by
@@ -227,9 +211,7 @@ theorem fix_fusion (f : α →𝒄 α) (g : β →𝒄 β) (h : α →𝒄 β)
     ωScottContinuous (fun f : α →𝒄 α => f.approximants n) := by
   induction n with
   | zero => exact ωScottContinuous.const
-  | succ n ih =>
-      simp only [approximants_succ]
-      exact ωScottContinuous_apply (f := fun x : α →𝒄 α => x) ωScottContinuous.id ih
+  | succ n ih => simp only [approximants_succ]; fun_prop
 
 /-- Taking the least fixed point depends continuously on the recursive body. -/
 @[fun_prop] theorem ωScottContinuous_fix : ωScottContinuous (fix : (α →𝒄 α) → α) := by

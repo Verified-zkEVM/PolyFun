@@ -69,9 +69,7 @@ instance : OmegaCompletePartialOrder (DiscreteOrder α) where
 
 /-- Constructing a continuous map from a discrete domain is itself continuous. -/
 @[fun_prop] theorem ωScottContinuous_continuousMap [OmegaCompletePartialOrder β] :
-    ωScottContinuous (continuousMap (α := α) (β := β)) := by
-  apply ContinuousHom.ωScottContinuous_of_apply
-  intro x
-  exact ωScottContinuous.apply x.value
+    ωScottContinuous (continuousMap (α := α) (β := β)) :=
+  ContinuousHom.ωScottContinuous_of_apply fun x => ωScottContinuous.apply x.value
 
 end DiscreteOrder

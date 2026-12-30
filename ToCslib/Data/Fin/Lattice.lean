@@ -27,10 +27,7 @@ universe u
 /-- A supremum over `Fin (n + 1)` is the term at `0` joined with the supremum of the terms at the
 successors. -/
 theorem iSup_succ {L : Type u} [CompleteLattice L] {n : ℕ} (f : Fin (n + 1) → L) :
-    ⨆ i, f i = f 0 ⊔ ⨆ i : Fin n, f i.succ := by
-  refine le_antisymm (iSup_le fun i => ?_) (sup_le (le_iSup f 0) (iSup_le fun j => le_iSup f _))
-  induction i using Fin.cases with
-  | zero => exact le_sup_left
-  | succ j => exact le_sup_of_le_right (le_iSup (fun j : Fin n => f j.succ) j)
+    ⨆ i, f i = f 0 ⊔ ⨆ i : Fin n, f i.succ :=
+  eq_of_forall_ge_iff fun _ => by simp only [iSup_le_iff, sup_le_iff, forall_fin_succ]
 
 end Fin

@@ -39,18 +39,8 @@ variable {b : ByteArray} {i j : Nat} {v : UInt8}
 /-! ## Reads after writes -/
 
 theorem getElem?_set! :
-    (b.set! i v)[j]? = if i = j then if i < b.size then some v else none else b[j]? := by
-  by_cases hj : j < b.size
-  · rw [getElem?_pos (b.set! i v) j (by rw [size_set!]; exact hj), getElem?_pos b j hj]
-    by_cases hij : i = j
-    · subst hij
-      rw [ite_eq_left rfl, ite_eq_left hj, getElem_set!_self b i v hj]
-    · rw [ite_eq_right hij, getElem_set!_ne b i j v hij hj]
-  · rw [getElem?_neg (b.set! i v) j (by rw [size_set!]; exact hj), getElem?_neg b j hj]
-    by_cases hij : i = j
-    · subst hij
-      rw [ite_eq_left rfl, ite_eq_right hj]
-    · rw [ite_eq_right hij]
+    (b.set! i v)[j]? = if i = j then if i < b.size then some v else none else b[j]? :=
+  Array.getElem?_setIfInBounds
 
 theorem getElem?_set!_self_of_lt (h : i < b.size) : (b.set! i v)[i]? = some v := by
   rw [getElem?_set!, ite_eq_left rfl, ite_eq_left h]
@@ -59,18 +49,8 @@ theorem getElem?_set!_self_of_lt (h : i < b.size) : (b.set! i v)[i]? = some v :=
 theorem getElem?_set!_ne (h : i ≠ j) : (b.set! i v)[j]? = b[j]? := by
   rw [getElem?_set!, ite_eq_right h]
 
-theorem getElem?_push : (b.push v)[j]? = if j = b.size then some v else b[j]? := by
-  by_cases hj : j < b.size
-  · rw [getElem?_pos (b.push v) j (by rw [size_push]; omega), getElem?_pos b j hj,
-      ite_eq_right (Nat.ne_of_lt hj), Option.some_inj]
-    exact Array.getElem_push_lt hj
-  · by_cases hje : j = b.size
-    · subst hje
-      rw [getElem?_pos (b.push v) b.size (by rw [size_push]; omega), ite_eq_left rfl,
-        Option.some_inj]
-      exact Array.getElem_push_eq
-    · rw [getElem?_neg (b.push v) j (by rw [size_push]; omega), ite_eq_right hje,
-        getElem?_neg b j hj]
+theorem getElem?_push : (b.push v)[j]? = if j = b.size then some v else b[j]? :=
+  Array.getElem?_push
 
 theorem getElem?_push_size : (b.push v)[b.size]? = some v := by
   rw [getElem?_push, ite_eq_left rfl]

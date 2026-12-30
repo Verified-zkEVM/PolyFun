@@ -123,14 +123,11 @@ theorem Sigma.subtypeNeMkOfSum_bijective (a : α) (b : β a) :
     Function.Bijective (Sigma.subtypeNeMkOfSum a b) := by
   constructor
   · rintro (⟨⟨x, hx⟩, y⟩ | ⟨y, hy⟩) (⟨⟨x', hx'⟩, y'⟩ | ⟨y', hy'⟩) h
-    all_goals have h' := congrArg Subtype.val h
-    all_goals simp only [Sigma.subtypeNeMkOfSum] at h'
-    · obtain ⟨rfl, h''⟩ := Sigma.mk.inj_iff.mp h'
-      obtain rfl := eq_of_heq h''
+    · cases h
       rfl
-    · exact absurd (Sigma.mk.inj_iff.mp h').1 hx
-    · exact absurd (Sigma.mk.inj_iff.mp h').1.symm hx'
-    · obtain rfl := sigma_mk_injective h'
+    · exact absurd (congrArg (·.val.1) h) hx
+    · exact absurd (congrArg (·.val.1) h).symm hx'
+    · cases h
       rfl
   · rintro ⟨⟨x, y⟩, h⟩
     by_cases hx : x = a

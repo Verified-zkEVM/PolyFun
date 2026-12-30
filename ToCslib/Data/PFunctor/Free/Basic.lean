@@ -31,17 +31,13 @@ variable {P : PFunctor.{uA, uB}} {α β : Type*}
 
 /-- Mapping twice composes the leaf functions, including across independent universes. -/
 theorem map_map {γ : Type*} (f : β → γ) (g : α → β) (program : P.FreeM α) :
-    map f (map g program) = map (f ∘ g) program := by
-  induction program with
-  | pure _ => rfl
-  | lift_bind a next ih => exact congrArg (FreeM.liftBind a) (funext ih)
+    map f (map g program) = map (f ∘ g) program :=
+  (comp_map f g program).symm
 
 /-- A heterogeneous leaf map can be absorbed by the subsequent continuation. -/
 theorem bind_map {γ : Type*} (f : α → β) (program : P.FreeM α) (next : β → P.FreeM γ) :
     (map f program).bind next = program.bind (next ∘ f) := by
-  induction program with
-  | pure _ => rfl
-  | lift_bind a rest ih => exact congrArg (FreeM.liftBind a) (funext ih)
+  rw [← bind_pure_comp, FreeM.bind_assoc]; rfl
 
 /-! ## Constructor-spelled node equations -/
 

@@ -97,53 +97,33 @@ theorem ae_mem_prod (h : IsCoupling c μ ν) {s : Set α} {t : Set β}
     (hs : MeasurableSet s) (ht : MeasurableSet t)
     (hμ : ∀ᵐ a ∂μ, a ∈ s) (hν : ∀ᵐ b ∂ν, b ∈ t) :
     ∀ᵐ z ∂c, z ∈ s ×ˢ t := by
-  have ha : ∀ᵐ z ∂c, z.1 ∈ s := by
-    apply (ae_map_iff measurable_fst.aemeasurable hs).1
-    rw [show c.map Prod.fst = μ from h.fst_eq]
-    exact hμ
-  have hb : ∀ᵐ z ∂c, z.2 ∈ t := by
-    apply (ae_map_iff measurable_snd.aemeasurable ht).1
-    rw [show c.map Prod.snd = ν from h.snd_eq]
-    exact hν
-  exact ha.and hb
+  rw [← h.fst_eq] at hμ
+  rw [← h.snd_eq] at hν
+  exact ((ae_map_iff measurable_fst.aemeasurable hs).1 hμ).and
+    ((ae_map_iff measurable_snd.aemeasurable ht).1 hν)
 
 /-- Dirac marginals force the joint output pair almost everywhere. -/
 theorem ae_eq_pair_of_dirac [MeasurableSingletonClass α] [MeasurableSingletonClass β]
     (a : α) (b : β) (h : IsCoupling c (Measure.dirac a) (Measure.dirac b)) :
     ∀ᵐ z ∂c, z = (a, b) := by
-  have ha : ∀ᵐ z ∂c, z.1 = a := by
-    have hmeas : MeasurableSet {x : α | x = a} := measurableSet_singleton a
-    apply (ae_map_iff measurable_fst.aemeasurable hmeas).1
-    rw [show c.map Prod.fst = Measure.dirac a from h.fst_eq]
-    exact (ae_dirac_iff hmeas).2 rfl
-  have hb : ∀ᵐ z ∂c, z.2 = b := by
-    have hmeas : MeasurableSet {x : β | x = b} := measurableSet_singleton b
-    apply (ae_map_iff measurable_snd.aemeasurable hmeas).1
-    rw [show c.map Prod.snd = Measure.dirac b from h.snd_eq]
-    exact (ae_dirac_iff hmeas).2 rfl
-  filter_upwards [ha, hb] with z hz₀ hz₁
+  have hmem := h.ae_mem_prod (measurableSet_singleton a) (measurableSet_singleton b)
+    (by simp [ae_dirac_eq]) (by simp [ae_dirac_eq])
+  filter_upwards [hmem] with z ⟨hz₀, hz₁⟩
   exact Prod.ext hz₀ hz₁
 
 /-- The diagonal pushforward is a self-coupling of any measure. -/
 theorem refl (μ : Measure α) :
     IsCoupling (μ.map fun a => (a, a)) μ μ := by
-  have hdiag : Measurable (fun a : α => (a, a)) :=
-    measurable_id.prodMk measurable_id
   constructor
-  · rw [Measure.fst, Measure.map_map measurable_fst hdiag]
-    simp [Function.comp_def]
-  · rw [Measure.snd, Measure.map_map measurable_snd hdiag]
-    simp [Function.comp_def]
+  · exact (Measure.fst_map_prodMk measurable_id measurable_id).trans Measure.map_id
+  · exact (Measure.snd_map_prodMk measurable_id measurable_id).trans Measure.map_id
 
 /-- The graph of a measurable map couples a measure with its pushforward. -/
 theorem graph (μ : Measure α) {f : α → β} (hf : Measurable f) :
     IsCoupling (μ.map fun a => (a, f a)) μ (μ.map f) := by
-  have hgraph : Measurable fun a : α => (a, f a) := measurable_id.prodMk hf
   constructor
-  · rw [Measure.fst, Measure.map_map measurable_fst hgraph]
-    exact Measure.map_id
-  · rw [Measure.snd, Measure.map_map measurable_snd hgraph]
-    rfl
+  · exact (Measure.fst_map_prodMk measurable_id hf).trans Measure.map_id
+  · exact Measure.snd_map_prodMk measurable_id hf
 
 /-- The product of two probability measures is an independent coupling. -/
 theorem prod (μ : Measure α) (ν : Measure β)
@@ -164,46 +144,34 @@ theorem smul_prod (μ : Measure α) (ν : Measure β) [IsFiniteMeasure μ] [IsFi
   have hcancel : (μ Set.univ)⁻¹ * μ Set.univ = 1 :=
     ENNReal.inv_mul_cancel hμ (measure_ne_top μ Set.univ)
   constructor
-  · ext s hs
-    rw [Measure.fst_apply hs, smul_apply, smul_eq_mul,
-      show Prod.fst ⁻¹' s = s ×ˢ (Set.univ : Set β) by ext; simp, Measure.prod_prod, ← h,
-      mul_comm (μ s), ← mul_assoc, hcancel, one_mul]
-  · ext t ht
-    rw [Measure.snd_apply ht, smul_apply, smul_eq_mul,
-      show Prod.snd ⁻¹' t = (Set.univ : Set α) ×ˢ t by ext; simp, Measure.prod_prod,
-      ← mul_assoc, hcancel, one_mul]
+  · rw [Measure.fst, Measure.map_smul _ measurable_fst.aemeasurable, Measure.map_fst_prod,
+      smul_smul, ← h, hcancel, one_smul]
+  · rw [Measure.snd, Measure.map_smul _ measurable_snd.aemeasurable, Measure.map_snd_prod,
+      smul_smul, hcancel, one_smul]
 
 /-- A Dirac measure at a pair couples the corresponding Dirac marginals. -/
 theorem dirac (a : α) (b : β) :
-    IsCoupling (Measure.dirac (a, b)) (Measure.dirac a) (Measure.dirac b) := by
-  constructor
-  · simpa [Measure.fst] using Measure.map_dirac' measurable_fst (a, b)
-  · simpa [Measure.snd] using Measure.map_dirac' measurable_snd (a, b)
+    IsCoupling (Measure.dirac (a, b)) (Measure.dirac a) (Measure.dirac b) :=
+  ⟨Measure.map_dirac' measurable_fst (a, b), Measure.map_dirac' measurable_snd (a, b)⟩
 
 /-- Swapping the coordinates of a coupling swaps its marginals. -/
 theorem swap (h : IsCoupling c μ ν) :
     IsCoupling (c.map Prod.swap) ν μ := by
   constructor
-  · rw [Measure.fst, Measure.map_map measurable_fst measurable_swap]
-    simpa [Function.comp_def, Measure.snd] using h.snd_eq
-  · rw [Measure.snd, Measure.map_map measurable_snd measurable_swap]
-    simpa [Function.comp_def, Measure.fst] using h.fst_eq
+  · rw [Measure.fst_map_swap, h.snd_eq]
+  · rw [Measure.snd_map_swap, h.fst_eq]
 
 /-- Measurable maps of both coordinates transport a coupling to the pushed-forward marginals. -/
 theorem map (h : IsCoupling c μ ν) (f : α → γ) (g : β → δ)
     (hf : Measurable f) (hg : Measurable g) :
     IsCoupling (c.map fun z => (f z.1, g z.2)) (μ.map f) (ν.map g) := by
-  have hpair : Measurable (fun z : α × β => (f z.1, g z.2)) :=
-    (hf.comp measurable_fst).prodMk (hg.comp measurable_snd)
-  have hfst : c.map Prod.fst = μ := h.fst_eq
-  have hsnd : c.map Prod.snd = ν := h.snd_eq
+  have hf' : Measurable fun z : α × β => f z.1 := hf.comp measurable_fst
+  have hg' : Measurable fun z : α × β => g z.2 := hg.comp measurable_snd
   constructor
-  · rw [Measure.fst, Measure.map_map measurable_fst hpair]
-    rw [show Prod.fst ∘ (fun z : α × β => (f z.1, g z.2)) = f ∘ Prod.fst by rfl,
-      ← Measure.map_map hf measurable_fst, hfst]
-  · rw [Measure.snd, Measure.map_map measurable_snd hpair]
-    rw [show Prod.snd ∘ (fun z : α × β => (f z.1, g z.2)) = g ∘ Prod.snd by rfl,
-      ← Measure.map_map hg measurable_snd, hsnd]
+  · rw [Measure.fst_map_prodMk hf' hg', ← h.fst_eq]
+    exact (Measure.map_map hf measurable_fst).symm
+  · rw [Measure.snd_map_prodMk hf' hg', ← h.snd_eq]
+    exact (Measure.map_map hg measurable_snd).symm
 
 /-- A measurable map of the second coordinate composes a coupling with the graph coupling of
 that map. -/

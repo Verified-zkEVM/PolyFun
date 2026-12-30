@@ -49,22 +49,13 @@ theorem comap_ok_eq_bind (μ : Measure (Except ε α)) :
   intro value
   cases value with
   | error error => simp [Set.indicator]
-  | ok x =>
-      rw [Measure.dirac_apply' x hs]
-      by_cases hx : x ∈ s <;> simp [Set.indicator, hx]
+  | ok x => simp [hs, Set.indicator_image Except.measurableEmbedding_ok.injective]
 
 /-- Pullback along `Except.ok` varies measurably with the exception-valued measure. -/
 @[fun_prop]
 theorem measurable_comap_ok :
     Measurable (fun μ : Measure (Except ε α) => μ.comap Except.ok) := by
-  have hfun : (fun μ : Measure (Except ε α) => μ.comap Except.ok) =
-      fun μ => μ.bind fun value =>
-        match value with
-        | .error _ => 0
-        | .ok x => Measure.dirac x := by
-    funext μ
-    exact comap_ok_eq_bind μ
-  rw [hfun]
+  simp only [comap_ok_eq_bind]
   exact Measure.measurable_bind' measurable_comap_ok_kernel
 
 @[simp]
@@ -105,18 +96,13 @@ theorem comap_ok_bind {β : Type*} [MeasurableSpace β]
       (Measure.measurable_dirac.comp Except.measurable_error) hf
   have hComapF : Measurable fun x => (f x).comap Except.ok :=
     measurable_comap_ok.comp hf
-  rw [comap_ok_eq_bind]
   simp only [comap_ok_eq_bind] at hComapF ⊢
   rw [Measure.bind_bind hExcept.aemeasurable measurable_comap_ok_kernel.aemeasurable,
     Measure.bind_bind measurable_comap_ok_kernel.aemeasurable hComapF.aemeasurable]
   apply Measure.bind_congr_right
   filter_upwards with value
   cases value with
-  | error error =>
-      simp only
-      rw [Measure.dirac_bind measurable_comap_ok_kernel, Measure.bind_zero_left]
-  | ok x =>
-      simp only
-      rw [Measure.dirac_bind hComapF]
+  | error error => rw [Measure.dirac_bind measurable_comap_ok_kernel, Measure.bind_zero_left]
+  | ok x => rw [Measure.dirac_bind hComapF]
 
 end MeasureTheory.Measure

@@ -37,8 +37,8 @@ private theorem succ_mul_mul_pow_le_real {x c : ℝ} (hx : 0 ≤ x) (hc : 0 ≤ 
     have h : 0 ≤ (x ^ (n + 1) - c ^ (n + 1)) * (x - c) := by
       rcases le_total x c with h | h
       · exact mul_nonneg_of_nonpos_of_nonpos
-          (by linarith [pow_le_pow_left₀ hx h (n + 1)]) (by linarith)
-      · exact mul_nonneg (by linarith [pow_le_pow_left₀ hc h (n + 1)]) (by linarith)
+          (sub_nonpos.2 (pow_le_pow_left₀ hx h _)) (sub_nonpos.2 h)
+      · exact mul_nonneg (sub_nonneg.2 (pow_le_pow_left₀ hc h _)) (sub_nonneg.2 h)
     push_cast
     linear_combination ih + h
 
@@ -48,17 +48,11 @@ private theorem succ_mul_mul_pow_le (x c : ℝ≥0∞) (n : ℕ) :
   rcases eq_or_ne x ∞ with rfl | hx
   · simp
   rcases eq_or_ne c ∞ with rfl | hc
-  · rcases n with _ | n
-    · simp
-    · have : (((n + 1 : ℕ) : ℝ≥0∞)) * ∞ ^ (n + 1 + 1) = ∞ := by simp
-      rw [this]
-      exact le_top.trans le_add_self
+  · rcases n with _ | n <;> simp
   lift x to NNReal using hx
   lift c to NNReal using hc
-  have h : ((n : NNReal) + 1) * x * c ^ n ≤ x ^ (n + 1) + n * c ^ (n + 1) := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    exact succ_mul_mul_pow_le_real x.coe_nonneg c.coe_nonneg n
+  have h : ((n : NNReal) + 1) * x * c ^ n ≤ x ^ (n + 1) + n * c ^ (n + 1) :=
+    mod_cast succ_mul_mul_pow_le_real x.coe_nonneg c.coe_nonneg n
   exact_mod_cast h
 
 /-- Under a measure of total mass at most one, a power of a lower integral is at most the lower
@@ -80,15 +74,13 @@ theorem pow_lintegral_le_lintegral_pow (μ : Measure β) [IsSubprobabilityMeasur
         _ ≤ ∫⁻ b, (f b ^ (n + 1) + 1) ∂μ := lintegral_mono h1
         _ = ∫⁻ b, f b ^ (n + 1) ∂μ + ∫⁻ _, 1 ∂μ := lintegral_add_right _ measurable_const
         _ ≤ ∫⁻ b, f b ^ (n + 1) ∂μ + 1 := add_le_add le_rfl (hconst 1)
-    have h3 : ∫⁻ b, f b ^ (n + 1) ∂μ = ∞ := by
-      by_contra h
-      exact (ENNReal.add_lt_top.mpr ⟨lt_top_iff_ne_top.mpr h, ENNReal.one_lt_top⟩).not_ge h2
+    have h3 : ∫⁻ b, f b ^ (n + 1) ∂μ = ∞ := by simpa using h2
     rw [h3]
     exact le_top
   · have hk : (n + 1 : ℝ≥0∞) * c ^ n ≠ ∞ :=
       ENNReal.mul_ne_top (by simp) (ENNReal.pow_ne_top hfin)
-    have h1 : (n + 1) * c ^ n * c ≤ ∫⁻ b, f b ^ (n + 1) ∂μ + n * c ^ (n + 1) :=
-      calc (n + 1) * c ^ n * c = (n + 1) * c ^ n * ∫⁻ b, f b ∂μ := by rw [hc]
+    have h1 : c ^ (n + 1) + n * c ^ (n + 1) ≤ ∫⁻ b, f b ^ (n + 1) ∂μ + n * c ^ (n + 1) :=
+      calc c ^ (n + 1) + n * c ^ (n + 1) = (n + 1) * c ^ n * ∫⁻ b, f b ∂μ := by rw [hc]; ring
         _ = ∫⁻ b, (n + 1) * c ^ n * f b ∂μ := (lintegral_const_mul' _ _ hk).symm
         _ ≤ ∫⁻ b, (f b ^ (n + 1) + n * c ^ (n + 1)) ∂μ := lintegral_mono fun b => by
           rw [mul_assoc, mul_comm (c ^ n), ← mul_assoc]
@@ -96,10 +88,7 @@ theorem pow_lintegral_le_lintegral_pow (μ : Measure β) [IsSubprobabilityMeasur
         _ = ∫⁻ b, f b ^ (n + 1) ∂μ + ∫⁻ _, n * c ^ (n + 1) ∂μ :=
           lintegral_add_right _ measurable_const
         _ ≤ ∫⁻ b, f b ^ (n + 1) ∂μ + n * c ^ (n + 1) := add_le_add le_rfl (hconst _)
-    have h2 : n * c ^ (n + 1) + c ^ (n + 1) ≤ n * c ^ (n + 1) + ∫⁻ b, f b ^ (n + 1) ∂μ := by
-      calc n * c ^ (n + 1) + c ^ (n + 1) = (n + 1) * c ^ n * c := by ring
-        _ ≤ _ := h1.trans_eq (add_comm _ _)
-    exact (ENNReal.add_le_add_iff_left
-      (ENNReal.mul_ne_top (by simp) (ENNReal.pow_ne_top hfin))).1 h2
+    exact (ENNReal.add_le_add_iff_right
+      (ENNReal.mul_ne_top (by simp) (ENNReal.pow_ne_top hfin))).1 h1
 
 end MeasureTheory
