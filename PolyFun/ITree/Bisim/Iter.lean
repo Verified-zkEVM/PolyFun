@@ -42,33 +42,21 @@ private theorem bindGuarded_closure {F : PFunctor.{uFA, uFB}}
       (∃ x y, k b = step x ∧ l b = step y ∧ R x y) ∨
       (∃ r, k b = pure r ∧ l b = pure r))
     (u : ITree F β) : WeakBisimF R (bind u k) (bind u l) := by
-  rcases hu : ITree.shape' u with ⟨sh, c⟩
-  cases sh with
+  refine ⟨bind u k, bind u l, .refl _, .refl _, ?_⟩
+  induction u using shape_cases with
   | pure b =>
-      have hu_eq : u = pure b := by
-        apply eq_of_shape'_eq
-        rw [hu, shape'_pure]
-        congr 1
-        funext z
-        exact z.elim
-      subst hu_eq
       rw [bind_pure_left, bind_pure_left]
       rcases hleaf b with ⟨x, y, hk, hl, hxy⟩ | ⟨r, hk, hl⟩
       · rw [hk, hl]
-        exact ⟨step x, step y, .refl _, .refl _,
-          Match.tau _ _ (shape'_step _) (shape'_step _) hxy⟩
+        exact .tau _ _ (shape'_step x) (shape'_step y) hxy
       · rw [hk, hl]
-        exact ⟨pure r, pure r, .refl _, .refl _,
-          Match.pure r (shape'_pure r) (shape'_pure r)⟩
-  | step =>
-      exact ⟨bind u k, bind u l, .refl _, .refl _,
-        Match.tau _ _ (dest_bind_step k u c hu) (dest_bind_step l u c hu)
-          (hbind (c PUnit.unit))⟩
-  | query a =>
-      refine ⟨bind u k, bind u l, .refl _, .refl _,
-        Match.query a _ _ (dest_bind_query k u a c hu)
-          (dest_bind_query l u a c hu) ?_⟩
-      exact fun b => hbind (c b)
+        exact .pure r (shape'_pure r) (shape'_pure r)
+  | step t =>
+      rw [bind_step, bind_step]
+      exact .tau _ _ (shape'_step _) (shape'_step _) (hbind t)
+  | query a c =>
+      rw [bind_query, bind_query]
+      exact .query a _ _ (shape'_query a _) (shape'_query a _) fun b => hbind (c b)
 
 private theorem bindIterRel_closure {F : PFunctor.{uFA, uFB}}
     {α : Type uα} {β : Type uβ} {γ : Type uγ} {δ : Type uδ}
@@ -86,55 +74,18 @@ private theorem bindIterRel_closure {F : PFunctor.{uFA, uFB}}
       (bind u (fun | .inl i => step (iter body₁ i) | .inr r => pure r))
       (bind v (fun | .inl j => step (iter body₂ j) | .inr s => pure s)) := by
   obtain ⟨u', v', hu, hv, M⟩ := huv.dest
+  refine ⟨_, _, hu.bind _, hv.bind _, ?_⟩
   cases M with
   | pure x y hxy hu' hv' =>
+      rw [eq_pure_of_dest hu', eq_pure_of_dest hv', bind_pure_left, bind_pure_left]
       cases hxy with
-      | @inl i j hij =>
-          have hu_eq : u' = pure (Sum.inl i) := by
-            apply eq_of_shape'_eq
-            change shape' u' = shape' (pure (Sum.inl i))
-            exact hu'.trans (shape'_pure (Sum.inl i)).symm
-          have hv_eq : v' = pure (Sum.inl j) := by
-            apply eq_of_shape'_eq
-            change shape' v' = shape' (pure (Sum.inl j))
-            exact hv'.trans (shape'_pure (Sum.inl j)).symm
-          subst hu_eq hv_eq
-          refine ⟨step (iter body₁ i), step (iter body₂ j), ?_, ?_, ?_⟩
-          · simpa only [bind_pure_left] using hu.bind
-              (fun | .inl i => step (iter body₁ i) | .inr r => pure r)
-          · simpa only [bind_pure_left] using hv.bind
-              (fun | .inl j => step (iter body₂ j) | .inr s => pure s)
-          · exact MatchRel.tau _ _ (shape'_step _) (shape'_step _)
-              (hiter i j hij)
-      | @inr r s hrs =>
-          have hu_eq : u' = pure (Sum.inr r) := by
-            apply eq_of_shape'_eq
-            change shape' u' = shape' (pure (Sum.inr r))
-            exact hu'.trans (shape'_pure (Sum.inr r)).symm
-          have hv_eq : v' = pure (Sum.inr s) := by
-            apply eq_of_shape'_eq
-            change shape' v' = shape' (pure (Sum.inr s))
-            exact hv'.trans (shape'_pure (Sum.inr s)).symm
-          subst hu_eq hv_eq
-          refine ⟨pure r, pure s, ?_, ?_,
-            MatchRel.pure r s hrs (shape'_pure r) (shape'_pure s)⟩
-          · simpa only [bind_pure_left] using hu.bind
-              (fun | .inl i => step (iter body₁ i) | .inr r => pure r)
-          · simpa only [bind_pure_left] using hv.bind
-              (fun | .inl j => step (iter body₂ j) | .inr s => pure s)
+      | @inl i j hij => exact .tau _ _ (shape'_step _) (shape'_step _) (hiter i j hij)
+      | @inr r s hrs => exact .pure r s hrs (shape'_pure r) (shape'_pure s)
   | query a c c' hu' hv' hcc =>
-      refine ⟨bind u' (fun | .inl i => step (iter body₁ i) | .inr r => pure r),
-        bind v' (fun | .inl j => step (iter body₂ j) | .inr s => pure s),
-        hu.bind _, hv.bind _, ?_⟩
-      refine MatchRel.query a _ _
-        (dest_bind_query _ u' a c hu') (dest_bind_query _ v' a c' hv') ?_
-      exact fun b => hbind (c b) (c' b) (hcc b)
+      exact .query a _ _ (dest_bind_query _ u' a c hu') (dest_bind_query _ v' a c' hv')
+        fun b => hbind (c b) (c' b) (hcc b)
   | tau cu cv hu' hv' hcc =>
-      refine ⟨bind u' (fun | .inl i => step (iter body₁ i) | .inr r => pure r),
-        bind v' (fun | .inl j => step (iter body₂ j) | .inr s => pure s),
-        hu.bind _, hv.bind _, ?_⟩
-      exact MatchRel.tau _ _
-        (dest_bind_step _ u' cu hu') (dest_bind_step _ v' cv hv')
+      exact .tau _ _ (dest_bind_step _ u' cu hu') (dest_bind_step _ v' cv hv')
         (hbind (cu PUnit.unit) (cv PUnit.unit) hcc)
 
 /-- Relational congruence of iteration. Loop states and returned values may
@@ -155,19 +106,12 @@ theorem iter_weakBisimRel {F : PFunctor.{uFA, uFB}}
     | .inl j => step (iter body₂ j)
     | .inr s => pure s
   let R : ITree F α → ITree F γ → Prop := fun x y =>
-    (∃ i j, RI i j ∧ x = iter body₁ i ∧ y = iter body₂ j) ∨
-    (∃ u v, WeakBisimRel (Sum.LiftRel RI RR) u v ∧
-      x = bind u K₁ ∧ y = bind v K₂)
-  have hiter : ∀ i j, RI i j → R (iter body₁ i) (iter body₂ j) :=
-    fun i j hij => Or.inl ⟨i, j, hij, rfl, rfl⟩
-  have hbind : ∀ u v, WeakBisimRel (Sum.LiftRel RI RR) u v →
-      R (bind u K₁) (bind v K₂) :=
-    fun u v huv => Or.inr ⟨u, v, huv, rfl, rfl⟩
+    ∃ u v, WeakBisimRel (Sum.LiftRel RI RR) u v ∧ x = bind u K₁ ∧ y = bind v K₂
+  have hiter : ∀ i j, RI i j → R (iter body₁ i) (iter body₂ j) := fun i j hij =>
+    ⟨body₁ i, body₂ j, hbody i j hij, iter_unfold body₁ i, iter_unfold body₂ j⟩
   refine WeakBisimRel.coinduct RR R ?_ (hiter init₁ init₂ hinit)
-  rintro x y (⟨i, j, hij, rfl, rfl⟩ | ⟨u, v, huv, rfl, rfl⟩)
-  · rw [iter_unfold, iter_unfold]
-    exact bindIterRel_closure body₁ body₂ R hiter hbind (hbody i j hij)
-  · exact bindIterRel_closure body₁ body₂ R hiter hbind huv
+  rintro _ _ ⟨u, v, huv, rfl, rfl⟩
+  exact bindIterRel_closure body₁ body₂ R hiter (fun u v huv => ⟨u, v, huv, rfl, rfl⟩) huv
 
 /-- Pointwise weakly bisimilar loop bodies have weakly bisimilar
 iterations. -/
@@ -205,9 +149,8 @@ theorem iter_natural_weak {F : PFunctor.{uFA, uFB}} {α : Type uα}
     WeakBisim (bind (iter body init) k)
       (iter (fun b => bind (body b) (fun
         | .inl next => pure (.inl next)
-        | .inr result => bind (k result) (fun value => pure (.inr value)))) init) := by
-  rw [iter_bind]
-  exact WeakBisim.refl _
+        | .inr result => bind (k result) (fun value => pure (.inr value)))) init) :=
+  Bisim.toWeakBisim (iter_bind body k init)
 
 /-- Dinaturality in the loop state / composition identity. -/
 theorem iter_dinatural_weak {F : PFunctor.{uFA, uFB}}
@@ -222,112 +165,62 @@ theorem iter_dinatural_weak {F : PFunctor.{uFA, uFB}}
             | .inl a => f a
             | .inr result => pure (.inr result))) b
         | .inr result => pure result)) := by
-  let H₀ : α → ITree F (α ⊕ γ) := fun a => bind (f a) (fun
-    | .inl b => g b
-    | .inr result => pure (.inr result))
-  let K₀ : β → ITree F (β ⊕ γ) := fun b => bind (g b) (fun
-    | .inl a => f a
-    | .inr result => pure (.inr result))
+  -- A silent step between the two bodies makes both loops take the same guarded steps.
   let H : α → ITree F (α ⊕ γ) := fun a => bind (f a) (fun
     | .inl b => step (g b)
     | .inr result => pure (.inr result))
   let K : β → ITree F (β ⊕ γ) := fun b => bind (g b) (fun
     | .inl a => step (f a)
     | .inr result => pure (.inr result))
+  let N : β ⊕ γ → ITree F γ := fun
+    | .inl b => step (iter K b)
+    | .inr result => pure result
+  -- `iter H a` and `bind (f a) N` both run `H a` and restart after a silent step.
   let L : α ⊕ γ → ITree F γ := fun
     | .inl a => step (iter H a)
     | .inr result => pure result
-  let RF : β ⊕ γ → ITree F γ := fun
-    | .inl b => step (iter K b)
+  let M : α ⊕ γ → ITree F γ := fun
+    | .inl a => step (bind (f a) N)
     | .inr result => pure result
-  let CF : β ⊕ γ → ITree F γ := fun
-    | .inl b => step (bind (g b) L)
-    | .inr result => pure result
-  let RD : α ⊕ γ → ITree F γ := fun
-    | .inl a => step (bind (f a) RF)
-    | .inr result => pure result
-  let R : ITree F γ → ITree F γ → Prop := fun x y =>
-    (∃ a, x = iter H a ∧ y = bind (f a) RF) ∨
-    (∃ b, x = bind (g b) L ∧ y = iter K b) ∨
-    (∃ u : ITree F (β ⊕ γ), x = bind u CF ∧ y = bind u RF) ∨
-    (∃ u : ITree F (α ⊕ γ), x = bind u L ∧ y = bind u RD)
-  have hA : ∀ a, R (iter H a) (bind (f a) RF) :=
-    fun a => Or.inl ⟨a, rfl, rfl⟩
-  have hB : ∀ b, R (bind (g b) L) (iter K b) :=
-    fun b => Or.inr (Or.inl ⟨b, rfl, rfl⟩)
-  have hC : ∀ u, R (bind u CF) (bind u RF) :=
-    fun u => Or.inr (Or.inr (Or.inl ⟨u, rfl, rfl⟩))
-  have hD : ∀ u, R (bind u L) (bind u RD) :=
-    fun u => Or.inr (Or.inr (Or.inr ⟨u, rfl, rfl⟩))
-  have hcore : WeakBisim (iter H init) (bind (f init) RF) := by
-    refine WeakBisim.coinduct R ?_ (hA init)
-    rintro x y (⟨a, rfl, rfl⟩ | ⟨b, rfl, rfl⟩ |
-      ⟨u, rfl, rfl⟩ | ⟨u, rfl, rfl⟩)
-    · rw [iter_unfold, bind_assoc]
-      convert (bindGuarded_closure R CF RF hC (fun value => by
-          cases value with
-          | inl b => exact Or.inl ⟨bind (g b) L, iter K b, rfl, rfl, hB b⟩
-          | inr result => exact Or.inr ⟨result, rfl, rfl⟩) (f a)) using 1
-      apply congrArg (bind (f a))
-      funext value
-      cases value with
-      | inl b =>
-          rw [bind_step]
-          apply congrArg step
-          apply congrArg (bind (g b))
-          funext loopValue
-          cases loopValue <;> rfl
-      | inr result => simp only [CF, bind_pure_left, L]
-    · rw [iter_unfold, bind_assoc]
-      convert (bindGuarded_closure R L RD hD (fun value => by
-          cases value with
-          | inl a => exact Or.inl ⟨iter H a, bind (f a) RF, rfl, rfl, hA a⟩
-          | inr result => exact Or.inr ⟨result, rfl, rfl⟩) (g b)) using 1
-      apply congrArg (bind (g b))
-      funext value
-      cases value with
-      | inl a =>
-          rw [bind_step]
-          apply congrArg step
-          apply congrArg (bind (f a))
-          funext loopValue
-          cases loopValue <;> rfl
-      | inr result => simp only [RD, bind_pure_left, RF]
-    · exact bindGuarded_closure R CF RF hC (fun value => by
-        cases value with
-        | inl b => exact Or.inl ⟨bind (g b) L, iter K b, rfl, rfl, hB b⟩
-        | inr result => exact Or.inr ⟨result, rfl, rfl⟩) u
-    · exact bindGuarded_closure R L RD hD (fun value => by
-        cases value with
-        | inl a => exact Or.inl ⟨iter H a, bind (f a) RF, rfl, rfl, hA a⟩
-        | inr result => exact Or.inr ⟨result, rfl, rfl⟩) u
-  have hH : ∀ a, WeakBisim (H₀ a) (H a) := by
-    intro a
-    apply bind_weakBisim_cont
-    intro value
+  have hL (a : α) : iter H a = bind (H a) L := by
+    rw [iter_unfold]
+    congr! with (_ | _)
+  have hK (b : β) : iter K b = bind (g b) M := by
+    rw [iter_unfold, bind_assoc]
+    congr! with (a | result)
+    · rw [bind_step]
+      congr! with (_ | _)
+    · rw [bind_pure_left]
+  have hM (a : α) : bind (f a) N = bind (H a) M := by
+    rw [bind_assoc]
+    congr! with (b | result)
+    · rw [bind_step, ← hK]
+    · rw [bind_pure_left]
+  have hcore : WeakBisim (iter H init) (bind (f init) N) := by
+    refine .coinduct (fun x y => ∃ u, x = bind u L ∧ y = bind u M) ?_ ⟨H init, hL init, hM init⟩
+    rintro _ _ ⟨u, rfl, rfl⟩
+    refine bindGuarded_closure _ L M (fun u => ⟨u, rfl, rfl⟩) (fun value => ?_) u
+    cases value with
+    | inl a => exact .inl ⟨_, _, rfl, rfl, H a, hL a, hM a⟩
+    | inr result => exact .inr ⟨result, rfl, rfl⟩
+  have hleft (a : α) : WeakBisim (bind (f a) (fun
+      | .inl b => g b
+      | .inr result => pure (.inr result))) (H a) := by
+    refine bind_weakBisim_cont fun value => ?_
     cases value with
     | inl b => exact (step_weakBisim (g b)).symm
-    | inr result => exact WeakBisim.refl _
-  have hK : ∀ b, WeakBisim (K₀ b) (K b) := by
-    intro b
-    apply bind_weakBisim_cont
-    intro value
+    | inr result => exact .refl _
+  have hright (b : β) : WeakBisim (K b) (bind (g b) (fun
+      | .inl a => f a
+      | .inr result => pure (.inr result))) := by
+    refine bind_weakBisim_cont fun value => ?_
     cases value with
-    | inl a => exact (step_weakBisim (f a)).symm
-    | inr result => exact WeakBisim.refl _
-  have hleft : WeakBisim (iter H₀ init) (iter H init) :=
-    iter_weakBisim hH init
-  have hright : WeakBisim (bind (f init) RF)
-      (bind (f init) (fun
-        | .inl b => iter K₀ b
-        | .inr result => pure result)) := by
-    apply bind_weakBisim_cont
-    intro value
-    cases value with
-    | inl b =>
-        exact (step_weakBisim (iter K b)).trans (iter_weakBisim hK b).symm
-    | inr result => exact WeakBisim.refl _
-  exact hleft.trans (hcore.trans hright)
+    | inl a => exact step_weakBisim (f a)
+    | inr result => exact .refl _
+  refine ((iter_weakBisim hleft init).trans hcore).trans (bind_weakBisim_cont fun value => ?_)
+  cases value with
+  | inl b => exact (step_weakBisim (iter K b)).trans (iter_weakBisim hright b)
+  | inr result => exact .refl _
 
 /-- Codiagonal / double-dagger law: nested iteration flattens to one loop. -/
 theorem iter_codiagonal_weak {F : PFunctor.{uFA, uFB}}
@@ -338,82 +231,33 @@ theorem iter_codiagonal_weak {F : PFunctor.{uFA, uFB}}
         | .inl next => pure (.inl next)
         | .inr (.inl next) => pure (.inl next)
         | .inr (.inr result) => pure (.inr result))) init) := by
-  let Nested : α → ITree F β := fun a => iter (iter body) a
-  let FlatBody : α → ITree F (α ⊕ β) := fun a => bind (body a) (fun
+  let flat : α → ITree F (α ⊕ β) := fun a => bind (body a) (fun
     | .inl next => pure (.inl next)
     | .inr (.inl next) => pure (.inl next)
     | .inr (.inr result) => pure (.inr result))
-  let Flat : α → ITree F β := fun a => iter FlatBody a
-  let KN : α ⊕ (α ⊕ β) → ITree F β := fun
-    | .inl next => step (Nested next)
-    | .inr (.inl next) => step (Nested next)
-    | .inr (.inr result) => pure result
-  let KF : α ⊕ (α ⊕ β) → ITree F β := fun
-    | .inl next => step (Flat next)
-    | .inr (.inl next) => step (Flat next)
-    | .inr (.inr result) => pure result
-  have hnested_unfold (a : α) : Nested a = bind (body a) KN := by
-    dsimp only [Nested]
-    rw [iter_unfold, iter_unfold, bind_assoc]
-    apply congrArg (bind (body a))
+  -- Both loops run `flat` and restart after a silent step.
+  let L : α ⊕ β → ITree F β := fun
+    | .inl next => step (iter (iter body) next)
+    | .inr result => pure result
+  let M : α ⊕ β → ITree F β := fun
+    | .inl next => step (iter flat next)
+    | .inr result => pure result
+  have hL (a : α) : iter (iter body) a = bind (flat a) L := by
+    rw [iter_unfold, iter_unfold, bind_assoc, bind_assoc]
+    congr 1
     funext value
-    cases value with
-    | inl next =>
-        rw [bind_step]
-        apply congrArg step
-        exact (iter_unfold (iter body) next).symm
-    | inr result =>
-        cases result with
-        | inl next =>
-            simp only [bind_pure_left, KN]
-            dsimp only [Nested]
-        | inr result => simp only [bind_pure_left, KN]
-  have hflat_unfold (a : α) : Flat a = bind (body a) KF := by
-    dsimp only [Flat]
+    rcases value with next | next | result
+    · rw [bind_step, bind_pure_left, ← iter_unfold]
+    all_goals rw [bind_pure_left, bind_pure_left]
+  have hM (a : α) : iter flat a = bind (flat a) M := by
     rw [iter_unfold]
-    dsimp only [FlatBody]
-    rw [bind_assoc]
-    apply congrArg (bind (body a))
-    funext value
-    cases value with
-    | inl next =>
-        simp only [bind_pure_left, KF]
-        dsimp only [Flat, FlatBody]
-    | inr result =>
-        cases result with
-        | inl next =>
-            simp only [bind_pure_left, KF]
-            dsimp only [Flat, FlatBody]
-        | inr result => simp only [bind_pure_left, KF]
-  let R : ITree F β → ITree F β → Prop := fun x y =>
-    (∃ a, x = Nested a ∧ y = Flat a) ∨
-    (∃ u : ITree F (α ⊕ (α ⊕ β)), x = bind u KN ∧ y = bind u KF)
-  have hA : ∀ a, R (Nested a) (Flat a) :=
-    fun a => Or.inl ⟨a, rfl, rfl⟩
-  have hC : ∀ u, R (bind u KN) (bind u KF) :=
-    fun u => Or.inr ⟨u, rfl, rfl⟩
-  change WeakBisim (Nested init) (Flat init)
-  refine WeakBisim.coinduct R ?_ (hA init)
-  rintro x y (⟨a, rfl, rfl⟩ | ⟨u, rfl, rfl⟩)
-  · rw [hnested_unfold, hflat_unfold]
-    exact bindGuarded_closure R KN KF hC (fun value => by
-      cases value with
-      | inl next =>
-          exact Or.inl ⟨Nested next, Flat next, rfl, rfl, hA next⟩
-      | inr result =>
-          cases result with
-          | inl next =>
-              exact Or.inl ⟨Nested next, Flat next, rfl, rfl, hA next⟩
-          | inr result => exact Or.inr ⟨result, rfl, rfl⟩) (body a)
-  · exact bindGuarded_closure R KN KF hC (fun value => by
-      cases value with
-      | inl next =>
-          exact Or.inl ⟨Nested next, Flat next, rfl, rfl, hA next⟩
-      | inr result =>
-          cases result with
-          | inl next =>
-              exact Or.inl ⟨Nested next, Flat next, rfl, rfl, hA next⟩
-          | inr result => exact Or.inr ⟨result, rfl, rfl⟩) u
+    congr! with (_ | _)
+  refine .coinduct (fun x y => ∃ u, x = bind u L ∧ y = bind u M) ?_ ⟨flat init, hL init, hM init⟩
+  rintro _ _ ⟨u, rfl, rfl⟩
+  refine bindGuarded_closure _ L M (fun u => ⟨u, rfl, rfl⟩) (fun value => ?_) u
+  cases value with
+  | inl next => exact .inl ⟨_, _, rfl, rfl, flat next, hL next, hM next⟩
+  | inr result => exact .inr ⟨result, rfl, rfl⟩
 
 /-- Uniformity: relabelling the loop state along `φ` is invisible up to weak
 bisimulation, provided the second body agrees, up to weak bisimulation, with the

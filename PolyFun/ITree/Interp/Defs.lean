@@ -59,16 +59,13 @@ def interpStep (h : PFunctor.Handler m E) (t : ITree E α) : m (ITree E α ⊕ �
   | .mk (.query a) c => (fun b => .inl (c b)) <$> h a
 
 @[simp] theorem interpStep_pure (h : PFunctor.Handler m E) (r : α) :
-    interpStep h (pure r) = Pure.pure (.inr r) := by
-  simp [interpStep]
+    interpStep h (pure r) = Pure.pure (.inr r) := rfl
 
 @[simp] theorem interpStep_step (h : PFunctor.Handler m E) (t : ITree E α) :
-    interpStep h (step t) = Pure.pure (.inl t) := by
-  simp [interpStep]
+    interpStep h (step t) = Pure.pure (.inl t) := rfl
 
 @[simp] theorem interpStep_query (h : PFunctor.Handler m E) (a : E.A) (k : E.B a → ITree E α) :
-    interpStep h (query a k) = (fun b => .inl (k b)) <$> h a := by
-  simp [interpStep]
+    interpStep h (query a k) = (fun b => .inl (k b)) <$> h a := rfl
 
 section Interp
 

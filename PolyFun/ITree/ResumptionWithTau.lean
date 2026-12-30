@@ -56,13 +56,7 @@ theorem dest_toResumptionWithTau (tree : _root_.ITree P α) :
       | .mk (.query position) next => Sum.inr
           (.mk (Sum.inl position) fun direction =>
             toResumptionWithTau (next direction)) := by
-  unfold toResumptionWithTau PFunctor.Resumption.dest
-  rw [← ITree.pack_shape' tree]
-  rcases hshape : ITree.shape' tree with ⟨shape, next⟩
-  cases shape with
-  | pure value => rfl
-  | step => rfl
-  | query position => rfl
+  induction tree using shape_cases <;> rfl
 
 @[simp] theorem toResumptionWithTau_pure (value : α) :
     toResumptionWithTau (ITree.pure (F := P) value) =
@@ -98,28 +92,12 @@ theorem toResumptionWithTau_toITree
       PFunctor.Resumption.mapLens
         (PFunctor.Lens.inl (P := P) (Q := PFunctor.y.{uA, uB}))
         computation := by
-  apply PFunctor.Resumption.bisim
-    (fun left right => ∃ source : PFunctor.Resumption P α,
-      left = toResumptionWithTau (PFunctor.Resumption.toITree source) ∧
-      right = PFunctor.Resumption.mapLens
-        (PFunctor.Lens.inl (P := P) (Q := PFunctor.y.{uA, uB})) source)
-  · rintro left right ⟨source, rfl, rfl⟩
-    rcases hsource : PFunctor.Resumption.dest source with value | ⟨position, next⟩
-    · exact .pure value
-        (by rw [dest_toResumptionWithTau,
-          PFunctor.Resumption.shape'_toITree, hsource])
-        (by rw [PFunctor.Resumption.dest_mapLens, hsource])
-    · exact .query (Sum.inl position)
-        (fun direction => toResumptionWithTau
-          (PFunctor.Resumption.toITree (next direction)))
-        (fun direction => PFunctor.Resumption.mapLens
-          (PFunctor.Lens.inl (P := P) (Q := PFunctor.y.{uA, uB}))
-          (next direction))
-        (by rw [dest_toResumptionWithTau,
-          PFunctor.Resumption.shape'_toITree, hsource])
-        (by rw [PFunctor.Resumption.dest_mapLens, hsource]; rfl)
-        (fun direction => ⟨next direction, rfl, rfl⟩)
-  · exact ⟨computation, rfl, rfl⟩
+  refine congrFun (PFunctor.Resumption.corec_unique (PFunctor.Resumption.mapLensStep _)
+    (fun source => toResumptionWithTau (PFunctor.Resumption.toITree source)) fun source => ?_)
+    computation
+  simp only [dest_toResumptionWithTau, PFunctor.Resumption.shape'_toITree,
+    PFunctor.Resumption.mapLensStep]
+  rcases PFunctor.Resumption.dest source with value | ⟨position, next⟩ <;> rfl
 
 /-- Decode a resumption over `P + y`, interpreting the `y` event as a silent
 ITree step. -/
@@ -150,23 +128,17 @@ theorem toResumptionWithTau_injective :
   toM_injective
 
 @[simp] theorem ofResumptionWithTau_pure (a : α) :
-    ofResumptionWithTau (Resumption.pure a : Resumption (P + y.{uA, uB}) α) = pure a := by
-  apply toResumptionWithTau_injective
-  simp
+    ofResumptionWithTau (Resumption.pure a : Resumption (P + y.{uA, uB}) α) = pure a := rfl
 
 /-- Decoding a visible query preserves its dependent continuation. -/
 theorem ofResumptionWithTau_query (p : P.A) (k : P.B p → Resumption (P + y.{uA, uB}) α) :
     ofResumptionWithTau (Resumption.query (p := P + y.{uA, uB}) (.inl p) k) =
-      query p (fun b => ofResumptionWithTau (k b)) := by
-  apply toResumptionWithTau_injective
-  simp
+      query p (fun b => ofResumptionWithTau (k b)) := rfl
 
 /-- Decoding a unary administrative event produces one silent step. -/
 theorem ofResumptionWithTau_step (k : PUnit.{uB + 1} → Resumption (P + y.{uA, uB}) α) :
     ofResumptionWithTau (Resumption.query (p := P + y.{uA, uB}) (.inr PUnit.unit) k) =
-      step (ofResumptionWithTau (k PUnit.unit)) := by
-  apply toResumptionWithTau_injective
-  simp
+      step (ofResumptionWithTau (k PUnit.unit)) := rfl
 
 /-- The computational view of an explicitly encoded silent-step resumption. -/
 theorem shape'_ofResumptionWithTau (t : Resumption (P + y.{uA, uB}) α) :
@@ -174,15 +146,10 @@ theorem shape'_ofResumptionWithTau (t : Resumption (P + y.{uA, uB}) α) :
     | .inl a => .mk (.pure a) PEmpty.elim
     | .inr ⟨.inl p, k⟩ => .mk (.query p) (fun b => ofResumptionWithTau (k b))
     | .inr ⟨.inr _, k⟩ => .mk .step (fun b => ofResumptionWithTau (k b)) := by
-  rcases ht : Resumption.dest t with a | ⟨p, k⟩
-  · have he : t = Resumption.pure a :=
-      Resumption.eq_of_dest_eq (ht.trans (Resumption.dest_pure a).symm)
-    simp [he, ofResumptionWithTau_pure]
-  · have he : t = Resumption.query p k :=
-      Resumption.eq_of_dest_eq (ht.trans (Resumption.dest_query p k).symm)
-    rcases p with p | tick
-    · rw [he, ofResumptionWithTau_query, shape'_query]
-    · cases tick
-      rw [he, ofResumptionWithTau_step, shape'_step]
+  obtain ⟨tree, rfl⟩ := equivResumptionWithTau.surjective t
+  induction tree using shape_cases with
+  | pure a => exact shape'_pure a
+  | step tree => exact shape'_step tree
+  | query p k => exact shape'_query p k
 
 end ITree

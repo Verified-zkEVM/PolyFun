@@ -60,11 +60,8 @@ def toDynSystem : DynSystem (ITree F α) (ITree.Poly F α) where
 
 /-- The behavior of `toDynSystem` is the raw M-type representation. -/
 theorem behavior_toDynSystem :
-    (toDynSystem (F := F) (α := α)).behavior = ITree.toM := by
-  symm
-  apply DynSystem.behavior_unique
-  intro t
-  rfl
+    (toDynSystem (F := F) (α := α)).behavior = ITree.toM :=
+  (DynSystem.behavior_unique _ _ fun _ => rfl).symm
 
 /-- An interaction tree as a returning computation over `F + y`: silent steps become visible unit
 queries. -/
