@@ -42,15 +42,10 @@ theorem IsChargeBound.substitute (h : CommandSubstitution P Q)
     {s : I} {x : IFreeM P X s} {n : ℕ} (hx : x.IsChargeBound c n) :
     (x.substitute h).IsChargeBound c' n := by
   induction x using IFreeM.inductionOn generalizing n with
-  | pure _ _ => simp only [substitute_pure, isChargeBound_pure]
+  | pure _ _ => trivial
   | liftBind s a next ih =>
-      rw [substitute_liftBind]
-      have hn := hx.1
-      rw [← Nat.add_sub_of_le hn]
-      apply isChargeBound_bind (hh s a)
-      intro t ⟨b, e⟩
-      cases e
-      exact ih b (hx.2 b)
+      rw [substitute_liftBind, ← Nat.add_sub_of_le hx.1]
+      exact isChargeBound_bind (hh s a) fun | _, ⟨b, rfl⟩ => ih b (hx.2 b)
 
 /-- A local factor `k` in replacement costs gives the same factor in the total budget. -/
 theorem IsChargeBound.substitute_mul (h : CommandSubstitution P Q) (k : ℕ)
@@ -65,13 +60,10 @@ variable {s : I}
 lemma isChargeBound_sum {ι : Type*} [Fintype ι]
     (c : ι → (s : I) → P.A s → ℕ) (b : ι → ℕ) {x : IFreeM P X s}
     (h : ∀ i, x.IsChargeBound (c i) (b i)) :
-    x.IsChargeBound (fun s a => ∑ i, c i s a) (∑ i, b i) := by
-  induction x using IFreeM.inductionOn generalizing b with
-  | pure _ _ => exact isChargeBound_pure _ _
-  | liftBind s a next ih =>
-      rw [isChargeBound_liftBind_iff]
-      refine ⟨Finset.sum_le_sum (fun i _ => (h i).1), fun answer => ?_⟩
-      have hb := ih answer (fun i => b i - c i s a) (fun i => (h i).2 answer)
-      rwa [Finset.sum_tsub_distrib _ (fun i _ => (h i).1)] at hb
+    x.IsChargeBound (fun s a => ∑ i, c i s a) (∑ i, b i) :=
+  IsRollBound.proj (B := ι → ℕ) (canRoll := fun s a b => ∀ i, c i s a ≤ b i)
+    (cost := fun s a b i => b i - c i s a) (fun b => ∑ i, b i)
+    (fun _ _ _ hle => Finset.sum_le_sum fun i _ => hle i)
+    (fun _ _ _ hle => Finset.sum_tsub_distrib _ fun i _ => hle i) (PFunctor.FreeM.IsRollBound.pi h)
 
 end IPFunctor.IFreeM

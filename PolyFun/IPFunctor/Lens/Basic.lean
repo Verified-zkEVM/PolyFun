@@ -70,12 +70,10 @@ theorem ext {P : IPFunctor.{uI, uJ, uA₁, uB₁} I J}
     {Q : IPFunctor.{uI, uJ, uA₂, uB₂} I J} (l₁ l₂ : Lens P Q)
     (hA : ∀ j a, l₁.toFunA j a = l₂.toFunA j a)
     (hB : ∀ j a, l₁.toFunB j a = (hA j a) ▸ l₂.toFunB j a) : l₁ = l₂ := by
-  rcases l₁ with ⟨toFunA₁, toFunB₁, src_eq₁⟩
-  rcases l₂ with ⟨toFunA₂, toFunB₂, src_eq₂⟩
-  have h : toFunA₁ = toFunA₂ := funext fun j => funext (hA j)
-  subst h
-  have h' : toFunB₁ = toFunB₂ := funext₂ hB
-  subst h'
+  rcases l₁ with ⟨toFunA₁, toFunB₁, _⟩
+  rcases l₂ with ⟨toFunA₂, toFunB₂, _⟩
+  obtain rfl : toFunA₁ = toFunA₂ := funext₂ hA
+  obtain rfl : toFunB₁ = toFunB₂ := funext₂ hB
   rfl
 
 /-- The identity lens. -/
@@ -90,8 +88,7 @@ def comp {P : IPFunctor.{uI, uJ, uA₁, uB₁} I J} {Q : IPFunctor.{uI, uJ, uA�
     {R : IPFunctor.{uI, uJ, uA₃, uB₃} I J} (l : Lens Q R) (l' : Lens P Q) : Lens P R where
   toFunA j := l.toFunA j ∘ l'.toFunA j
   toFunB j a := l'.toFunB j a ∘ l.toFunB j (l'.toFunA j a)
-  src_eq j a d := by
-    simp [l'.src_eq, l.src_eq]
+  src_eq j a d := (l'.src_eq j a _).trans (l.src_eq j _ d)
 
 @[inherit_doc] scoped infixl:75 " ∘ₗ " => IPFunctor.Lens.comp
 
@@ -201,14 +198,8 @@ def symm (e : P ≃ₗ Q) : Q ≃ₗ P where
 def trans (e₁ : P ≃ₗ Q) (e₂ : Q ≃ₗ R) : P ≃ₗ R where
   toLens := e₂.toLens ∘ₗ e₁.toLens
   invLens := e₁.invLens ∘ₗ e₂.invLens
-  left_inv := by
-    rw [comp_assoc]
-    rw (occs := [2]) [← comp_assoc]
-    simp [e₁.left_inv, e₂.left_inv]
-  right_inv := by
-    rw [comp_assoc]
-    rw (occs := [2]) [← comp_assoc]
-    simp [e₁.right_inv, e₂.right_inv]
+  left_inv := by rw [comp_assoc, ← comp_assoc e₂.invLens, e₂.left_inv, id_comp, e₁.left_inv]
+  right_inv := by rw [comp_assoc, ← comp_assoc e₁.toLens, e₁.right_inv, id_comp, e₂.right_inv]
 
 end Equiv
 

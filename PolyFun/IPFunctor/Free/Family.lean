@@ -192,36 +192,26 @@ lemma imap_eq_bind {Y : I → Type w} (f : ∀ s, X s → Y s) {s : I} (x : IFre
   | liftBind _ a _ ih => exact congrArg (IFreeM.liftBind a) (funext ih)
 
 @[simp]
-lemma imap_id {s : I} (x : IFreeM P X s) : x.imap (fun _ => id) = x := by
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => rfl
-  | liftBind _ a _ ih => exact congrArg (IFreeM.liftBind a) (funext ih)
+lemma imap_id {s : I} (x : IFreeM P X s) : x.imap (fun _ => id) = x :=
+  (imap_eq_bind _ x).trans (bind_pure_right x)
 
 @[simp]
 lemma imap_imap {Y : I → Type w} {Z : I → Type w'} (f : ∀ s, X s → Y s)
     (g : ∀ s, Y s → Z s) {s : I} (x : IFreeM P X s) :
     (x.imap f).imap g = x.imap (fun s' => g s' ∘ f s') := by
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => rfl
-  | liftBind _ a _ ih => exact congrArg (IFreeM.liftBind a) (funext ih)
+  simp only [imap_eq_bind, bind_assoc, pure_bind, Function.comp_apply]
 
 /-- Binding after mapping the leaves feeds the mapped payloads to the continuation. -/
 lemma bind_imap {Y : I → Type w} {Z : I → Type w'} (f : ∀ s, X s → Y s)
-    (g : ∀ s', Y s' → IFreeM P Z s')
-    {s : I} (x : IFreeM P X s) :
+    (g : ∀ s', Y s' → IFreeM P Z s') {s : I} (x : IFreeM P X s) :
     (x.imap f).bind g = x.bind (fun s' y => g s' (f s' y)) := by
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => rfl
-  | liftBind _ a _ ih => exact congrArg (IFreeM.liftBind a) (funext ih)
+  simp only [imap_eq_bind, bind_assoc, pure_bind]
 
 /-- Mapping the leaves of a bind maps the leaves of each continuation. -/
 lemma imap_bind {Y : I → Type w} {Z : I → Type w'} (g : ∀ s', X s' → IFreeM P Y s')
-    (f : ∀ s, Y s → Z s)
-    {s : I} (x : IFreeM P X s) :
+    (f : ∀ s, Y s → Z s) {s : I} (x : IFreeM P X s) :
     (x.bind g).imap f = x.bind (fun s' y => (g s' y).imap f) := by
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => rfl
-  | liftBind _ a _ ih => exact congrArg (IFreeM.liftBind a) (funext ih)
+  simp only [imap_eq_bind, bind_assoc]
 
 /-! ## `mapM`: interpreting `IFreeM` into a monad
 
@@ -291,11 +281,7 @@ lemma toSigmaFreeM_bind {Y : I → Type w} {s : I} (x : IFreeM P X s)
       PFunctor.FreeM.bind (toSigmaFreeM P x) (fun value => toSigmaFreeM P (g value.1 value.2)) := by
   induction x using IFreeM.inductionOn with
   | pure _ _ => rfl
-  | liftBind _ _ _ ih =>
-      simp only [bind_liftBind, toSigmaFreeM_liftBind]
-      congr 1
-      funext answer
-      exact ih answer
+  | liftBind _ _ _ ih => exact congrArg (PFunctor.FreeM.liftBind _) (funext ih)
 
 /-- Erasure maps the payload while retaining its terminal state. -/
 @[simp]
@@ -306,11 +292,7 @@ lemma toSigmaFreeM_imap {Y : I → Type w} {s : I} (f : ∀ s, X s → Y s)
         (toSigmaFreeM P x) := by
   induction x using IFreeM.inductionOn with
   | pure _ _ => rfl
-  | liftBind _ _ _ ih =>
-      simp only [imap_liftBind, toSigmaFreeM_liftBind, PFunctor.FreeM.map_liftBind]
-      congr 1
-      funext answer
-      exact ih answer
+  | liftBind _ _ _ ih => exact congrArg (PFunctor.FreeM.liftBind _) (funext ih)
 
 end toSigmaFreeM
 

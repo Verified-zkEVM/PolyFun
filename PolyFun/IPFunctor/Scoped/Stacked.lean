@@ -99,10 +99,7 @@ theorem Ann.subst_subst {h : H.Shape} {Θ Θ' Θ'' : List K} (θ : τ.Substituti
     (θ' : τ.Substitution Θ' Θ'') (a : H.Ann τ h Θ) :
     Ann.subst θ' (Ann.subst θ a) = Ann.subst (fun c x => (θ c x).subst θ') a := by
   funext j x
-  simp only [Ann.subst, Term.subst_subst]
-  congr 1
-  funext c y
-  exact (Substitution.liftMany_comp θ θ' j.1 y).symm
+  simp only [Ann.subst, Term.subst_subst, ← Substitution.liftMany_comp]
 
 end Heads
 
@@ -233,8 +230,7 @@ theorem map_map_heq {Θ Θ' Θ'' : List K} (θ : τ.Substitution Θ Θ') (θ' : 
   apply (heq_of_eq (ScopedFamily.Term.map_map S.paramHom S.paramHom θ θ' t)).trans
   apply ScopedFamily.Term.map_congr (S.paramHom.comp S.paramHom) S.paramHom
     (fun {_ b c} μ ν => b = c ∧ HEq (μ.2.2.comp μ.2.1) ν) ?_ ?_ ?_ ?_ ?_ ⟨rfl, HEq.rfl⟩ t
-  · intro _ _ _ _ _ hr
-    exact hr.1
+  · exact fun hr => hr.1
   · rintro _ _ _ μ _ ⟨rfl, hμ⟩
     cases eq_of_heq hμ
     exact heq_of_eq (funext fun s => Term.subst_subst s μ.2.1 μ.2.2)
@@ -242,14 +238,12 @@ theorem map_map_heq {Θ Θ' Θ'' : List K} (θ : τ.Substitution Θ Θ') (θ' : 
     cases eq_of_heq hμ
     exact op_heq S (Term.subst_subst _ _ _)
       (Sigma.ext rfl (heq_of_eq (Heads.Ann.subst_subst _ _ _)))
-  · intro _ _ _ _ _ _ _ _ _ _ he
-    exact eq_of_heq he
+  · exact fun _ _ _ _ _ he => eq_of_heq he
   · rintro _ _ _ μ _ ⟨rfl, hμ⟩ _ o p q he
     cases eq_of_heq hμ
     cases eq_of_heq he
-    refine ⟨rfl, heq_of_eq ?_⟩
-    funext c x
-    exact (Substitution.liftMany_comp μ.2.1 μ.2.2 _ x).symm
+    exact ⟨rfl, heq_of_eq
+      (funext₂ fun _ x => (Substitution.liftMany_comp μ.2.1 μ.2.2 _ x).symm)⟩
 
 theorem enterTerm_var {Θ : List K} {Γ : List (τ.Term Θ k₀)} {b : τ.Term Θ k₀} (Ξ : List K)
     (x : ScopedVar Γ b) :
@@ -273,16 +267,10 @@ theorem enterTerm_map_heq {Θ Θ' : List K} {Γ : List (τ.Term Θ k₀)} {b : �
   cases Ξ with
   | nil => rfl
   | cons k Ξ =>
-    change HEq ((t.map S.paramHom (Substitution.weakenMany (k :: Ξ))).map S.paramHom
-        (Substitution.liftMany θ (k :: Ξ)))
-      ((t.map S.paramHom θ).map S.paramHom (Substitution.weakenMany (k :: Ξ)))
-    apply (map_map_heq S _ _ t).trans
-    apply HEq.trans ?_ (map_map_heq S _ _ t).symm
     have h : (Substitution.liftMany θ (k :: Ξ)).comp (Substitution.weakenMany (σ := τ) (k :: Ξ)) =
-        (Substitution.weakenMany (k :: Ξ)).comp θ := by
-      funext c x
-      exact Substitution.liftMany_weakenMany θ _ x
-    rw [h]
+        (Substitution.weakenMany (k :: Ξ)).comp θ :=
+      funext₂ fun _ x => Substitution.liftMany_weakenMany θ _ x
+    exact (S.map_map_heq _ _ t).trans (h ▸ (S.map_map_heq _ _ t).symm)
 
 /-- Entering a child commutes with type-parameter substitution. -/
 theorem paramHom_preservesReindex :

@@ -89,7 +89,7 @@ theorem fixGroup_forall₂ [∀ a, OmegaCompletePartialOrder (V a)] [∀ a, Orde
     Forall₂ R (fixGroup rhs η) (fixGroup rhs' ζ) := by
   have hadm : Admissible fun q : Env V Ξ × Env W (Ξ.map f) => Forall₂ R q.1 q.2 := by
     simp only [forall₂_iff_map]
-    refine Admissible.forall fun a => Admissible.forall fun x => (hsup a).comp
+    exact .forall fun a => .forall fun x => (hsup a).comp
       (.ofFun fun q : Env V Ξ × Env W (Ξ.map f) => (q.1 a x, q.2 (f a) (x.map f)))
   exact hadm.fix_induction₂ (p := Forall₂ R) _ _
     (forall₂_iff_map.mpr fun a _ => hbot a)

@@ -126,11 +126,8 @@ lemma map_liftBind (f : α → β) (a : P.A s) (r : (b : P.B s a) → FreeM₂ P
 /-! ## Injectivity -/
 
 lemma pure_inj (s : I) (x y : α) :
-    FreeM₂.pure (P := P) (s := s) x = FreeM₂.pure (s := s) y ↔ x = y := by
-  refine (IFreeM.pure_inj (P := P) (X := fun u => PSigma (fun _ : u = s => α))
-    (s := s) ⟨rfl, x⟩ ⟨rfl, y⟩).trans ?_
-  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
-  injection h
+    FreeM₂.pure (P := P) (s := s) x = FreeM₂.pure (s := s) y ↔ x = y :=
+  ⟨fun h => by cases h; rfl, fun h => h ▸ rfl⟩
 
 @[simp]
 lemma liftBind_inj (a a' : P.A s)
@@ -148,18 +145,11 @@ protected theorem inductionOn {C : ∀ s t, FreeM₂ P s t α → Prop}
     (pure : ∀ s (x : α), C s s (FreeM₂.pure x))
     (liftBind : ∀ s t (a : P.A s) (r : (b : P.B s a) → FreeM₂ P (P.src s a b) t α),
       (∀ b, C (P.src s a b) t (r b)) → C s t (FreeM₂.liftBind a r))
-    {s t : I} (x : FreeM₂ P s t α) : C s t x := by
+    {s t : I} (x : FreeM₂ P s t α) : C s t x :=
   -- Reduce to induction on the underlying IFreeM. The leaf payload `⟨h, a⟩` carries the
-  -- equality witness `h : s' = t`, which lets us identify the leaf state with `t`.
-  refine IFreeM.inductionOn
-    (P := P) (X := fun u => PSigma (fun _ : u = t => α))
-    (C := fun s' (x : IFreeM P (fun u => PSigma (fun _ : u = t => α)) s') => C s' t x)
-    ?_ ?_ x
-  · rintro s' ⟨h, a⟩
-    subst h
-    exact pure _ a
-  · intro s' a r ih
-    exact liftBind s' t a r ih
+  -- equality witness `h : s' = t`. Matching on it identifies the leaf state with `t`.
+  IFreeM.inductionOn (C := fun s' => C s' t) (fun | _, ⟨rfl, a⟩ => pure _ a)
+    (fun s' => liftBind s' t) x
 
 /-! ## Bind and map laws -/
 
@@ -189,7 +179,7 @@ lemma map_eq_bind_pure (x : FreeM₂ P s t α) (f : α → β) :
 
 `FreeM₂` is a functor in the value type at fixed pre/post-states. State is unchanged by
 mapping (it only rewrites leaves), so the instance is well-defined despite `FreeM₂` not
-being a plain `Monad`. Proofs use `IFreeM.inductionOn` on the underlying primitive. -/
+being a plain `Monad`. Both laws follow from `map_eq_bind_pure` and the laws of `bind`. -/
 
 instance (s t : I) : Functor (FreeM₂ P s t) where
   map f x := FreeM₂.map f x
@@ -197,21 +187,10 @@ instance (s t : I) : Functor (FreeM₂ P s t) where
 
 instance (s t : I) : LawfulFunctor (FreeM₂ P s t) where
   map_const := rfl
-  id_map x := by
-    change FreeM₂.map id x = x
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ a r ih =>
-      change FreeM₂.map id (FreeM₂.liftBind a r) = FreeM₂.liftBind a r
-      exact congrArg _ (funext ih)
+  id_map x := (map_eq_bind_pure x id).trans (bind_pure_right x)
   comp_map f g x := by
-    change FreeM₂.map (g ∘ f) x = FreeM₂.map g (FreeM₂.map f x)
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ a r ih =>
-      change FreeM₂.map (g ∘ f) (FreeM₂.liftBind a r) =
-        FreeM₂.map g (FreeM₂.map f (FreeM₂.liftBind a r))
-      exact congrArg _ (funext ih)
+    change x.map (g ∘ f) = (x.map f).map g
+    simp only [map_eq_bind_pure, bind_assoc, pure_bind, Function.comp_apply]
 
 /-! ## `Pure` instance and `IndexedMonad` / `LawfulIndexedMonad` instances -/
 

@@ -90,8 +90,7 @@ lemma isRollBound_liftBind_iff (a : P.A s) (r : (y : P.B s a) → IFreeM P X (P.
 @[simp, grind =]
 lemma isRollBound_imap_iff {Y : I → Type w} (f : ∀ s, X s → Y s) (x : IFreeM P X s) (b : B) :
     IsRollBound (x.imap f) b canRoll cost ↔ IsRollBound x b canRoll cost := by
-  unfold IsRollBound
-  rw [toSigmaFreeM_imap, PFunctor.FreeM.isRollBound_map_iff]
+  simp [IsRollBound]
 
 /-- Transport along an equality of states, such as the source-index law of a lens, does not
 change the bound. -/
@@ -152,8 +151,7 @@ lemma isRollBound_bind {Y : I → Type w} {x : IFreeM P X s} {g : ∀ s', X s' �
     (h₁ : IsRollBound x b₁ canRoll cost)
     (h₂ : ∀ s' y, IsRollBound (g s' y) b₂ canRoll cost) :
     IsRollBound (x.bind g) (combine b₁ b₂) canRoll cost := by
-  unfold IsRollBound
-  rw [toSigmaFreeM_bind]
+  rw [IsRollBound, toSigmaFreeM_bind]
   exact PFunctor.FreeM.isRollBound_bind combine (fun a => h_can a.1 a.2)
     (fun a => h_cost a.1 a.2) h₁ (fun value => h₂ value.1 value.2)
 
@@ -194,8 +192,8 @@ lemma isChargeBound_liftBind_iff (a : P.A s) (r : (y : P.B s a) → IFreeM P X (
 /-- A charge bound remains valid when its budget is increased. -/
 lemma IsChargeBound.mono {x : IFreeM P X s} {n₁ n₂ : ℕ} (h : IsChargeBound x c n₁)
     (hle : n₁ ≤ n₂) : IsChargeBound x c n₂ :=
-  IsRollBound.mono_of_rel (· ≤ ·) (fun _ _ _ _ => le_trans') (fun _ _ _ _ _ _ => by grind)
-    h hle
+  IsRollBound.mono_of_rel (· ≤ ·) (fun _ _ _ _ => le_trans')
+    (fun _ _ _ _ hle _ => Nat.sub_le_sub_right hle _) h hle
 
 /-- Charge bounds add under sequencing, also when the continuation changes the universe of the
 leaf family. -/
@@ -206,13 +204,9 @@ lemma isChargeBound_bind {Y : I → Type w} {x : IFreeM P X s} {g : ∀ s', X s'
 
 /-- Multiplying both the charge and the budget by a natural number preserves a bound. -/
 lemma IsChargeBound.mul {x : IFreeM P X s} {n : ℕ} (h : x.IsChargeBound c n) (k : ℕ) :
-    x.IsChargeBound (fun s a => k * c s a) (k * n) := by
-  induction x using IFreeM.inductionOn generalizing n with
-  | pure _ _ => exact isChargeBound_pure _ _
-  | liftBind s a next ih =>
-      rw [isChargeBound_liftBind_iff]
-      refine ⟨Nat.mul_le_mul_left k h.1, fun b => ?_⟩
-      simpa only [Nat.mul_sub_left_distrib] using ih b (h.2 b)
+    x.IsChargeBound (fun s a => k * c s a) (k * n) :=
+  IsRollBound.proj (k * ·) (fun _ _ _ => Nat.mul_le_mul_left k)
+    (fun s a b _ => Nat.mul_sub k b (c s a)) h
 
 /-! ## Total roll bounds -/
 
@@ -374,13 +368,13 @@ lemma isRollBound_bind {x : FreeM₂ P s t α} {g : α → FreeM₂ P t u β}
       cost s a (combine b b₂') = combine (cost s a b) b₂')
     (h₁ : x.IsRollBound b₁ canRoll cost) (h₂ : ∀ y, (g y).IsRollBound b₂ canRoll cost) :
     (x.bind g).IsRollBound (combine b₁ b₂) canRoll cost :=
-  IFreeM.isRollBound_bind combine h_can h_cost h₁ fun _ ⟨h, a⟩ => by subst h; exact h₂ a
+  IFreeM.isRollBound_bind combine h_can h_cost h₁ fun | _, ⟨rfl, a⟩ => h₂ a
 
 lemma isChargeBound_bind {c : (s : I) → P.A s → ℕ} {x : FreeM₂ P s t α}
     {g : α → FreeM₂ P t u β} {n₁ n₂ : ℕ} (h₁ : x.IsChargeBound c n₁)
     (h₂ : ∀ y, (g y).IsChargeBound c n₂) :
     (x.bind g).IsChargeBound c (n₁ + n₂) :=
-  IFreeM.isChargeBound_bind h₁ fun _ ⟨h, a⟩ => by subst h; exact h₂ a
+  IFreeM.isChargeBound_bind h₁ fun | _, ⟨rfl, a⟩ => h₂ a
 
 lemma isTotalRollBound_bind {x : FreeM₂ P s t α} {g : α → FreeM₂ P t u β} {n₁ n₂ : ℕ}
     (h₁ : x.IsTotalRollBound n₁) (h₂ : ∀ y, (g y).IsTotalRollBound n₂) :

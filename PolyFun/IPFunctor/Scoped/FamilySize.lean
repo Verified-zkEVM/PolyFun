@@ -56,9 +56,6 @@ theorem nodeCount_rename {w : W} {Γ Δ : List (S w)} {a : S w}
     (t.rename ρ).nodeCount = t.nodeCount := by
   induction t using Term.inductionOn with
   | hvar => rfl
-  | hnode w Γ a op args ih =>
-      simp only [rename_node, nodeCount_node]
-      congr 1
-      exact Finset.sum_congr rfl (fun p _ => ih p _)
+  | hnode w Γ a op args ih => simp only [rename_node, nodeCount_node, ih]
 
 end IPFunctor.ScopedFamily.Term

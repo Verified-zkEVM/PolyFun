@@ -151,8 +151,7 @@ theorem isRollBound_dfoldlM (hm : IsDiagonalMonad inst) (combine : B → B → B
   | succ n ih =>
       rw [Fin.dfoldlM_succ, hm.bind_eq, Fin.foldr_succ]
       exact isRollBound_bind combine h_can h_cost (hf 0 init)
-        fun y => ih (α := α ∘ Fin.succ) (f := fun i x => f i.succ x) (fun i => budget i.succ)
-          (fun i x => hf i.succ x) y
+        (ih (α := α ∘ Fin.succ) (fun i => budget i.succ) fun i => hf i.succ)
 
 variable {c : (s : I) → P.A s → ℕ} {n : ℕ} {α : Fin (n + 1) → Type v}
   {f : (i : Fin n) → α i.castSucc → FreeM₂ P s s (α i.succ)}

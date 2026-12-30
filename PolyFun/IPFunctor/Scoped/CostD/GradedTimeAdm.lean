@@ -136,9 +136,7 @@ namespace Complexity.SizeGrade
 So no grade is a unit for the composite `g₁ + step k + g₂`, which at `g₁ = e` and `g₂ = 0` would
 need `e + step k = 0`. -/
 theorem add_step_ne_zero {k : ℕ} (hk : k ≠ 0) (e : SizeGrade ℕ) : e + step k ≠ 0 := fun h => by
-  have := congrArg (fun g : SizeGrade ℕ => g.time 0) h
-  simp only [add_time, step_time, zero_time] at this
-  omega
+  simpa [hk] using congrArg (·.time 0) h
 
 /-- The grade of a `case` on a sum, with a step of price at most `k`, of two arrows at `g₁` and
 `g₂`: the larger time plus `k`, and the larger size plus one, the size of a tag. -/
@@ -157,9 +155,7 @@ theorem add_step_ne_zero {k : ℕ} (hk : k ≠ 0) (e : SizeGrade ℕ) : e + step
 
 /-- A step commutes with every grade: its time is constant and it keeps the size. -/
 theorem add_step_comm (g : SizeGrade ℕ) (k : ℕ) : g + step k = step k + g := by
-  ext n
-  · simp [Nat.add_comm]
-  · simp
+  ext n <;> simp [Nat.add_comm]
 
 end Complexity.SizeGrade
 
@@ -205,11 +201,8 @@ private theorem map_toData_erase_eval (t : Tm E Γ b.toTy)
     {η : Env (Val B (Ticked E.toPFunctor ℕ∞)) Γ} {ζ : Env (Val B E.toPFunctor) Γ}
     (hη : Env.LiftRel (VRel E ℕ∞) η ζ) :
     Val.toData b <$> erase (t.eval π η) = Val.toData b <$> t.den ζ := by
-  have h := ((Tm.eval_erase_rel π t hη).mono fun _ _ h => vRel_toTy_iff.mp h).bind
-    (S := fun v d => Val.toData b v = d) (f := Pure.pure)
-    (g := fun w => Pure.pure (Val.toData b w)) fun _ _ h => .pure h
-  rw [freeRel_graph_iff, PFunctor.FreeM.bind_pure] at h
-  exact h.trans (PFunctor.FreeM.bind_pure_comp _ _)
+  rw [← t.erase_eval_of_firstOrder π b.firstOrder_toTy hη, Functor.map_map]
+  exact congrArg (· <$> _) (funext fun v => vRel_toTy_iff.1 ((vRel_iff_of_firstOrder _).2 rfl))
 
 /-- A demonic postcondition on the data of the results of the evaluator, along the answers of
 `allowsLeft allows`, is one on the denotation read back as data, along the answers of `allows`. -/
@@ -352,38 +345,28 @@ into a sum adds at most one. -/
     refine add_le_add (by exact_mod_cast hk) ?_
     rcases x with y | y
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inl _) (Env.cons (Val.ofData a y) _)) ≤ _
-      rw [Tm.eval_inl]
-      refine (FreeM.costUnder_bind_le_of_wpFold
-        (FreeM.wpFold_demonicUnder_of_forall _ (post := fun _ => True) (fun _ => trivial) _)).trans
-        ?_
-      rw [Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
-      refine (add_le_add (r₁.cost_le y) (iSup₂_le (a := 0) fun _ _ => by simp)).trans
-        ?_
-      rw [add_zero, Nat.cast_le]
-      exact (g₁.time_mono (hsz.le_inl a c y)).trans (le_max_left _ _)
+      rw [Tm.eval_inl, bind_pure_comp, FreeM.costUnder_map', Tm.eval_rename,
+        rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (r₁.cost_le y).trans
+        (Nat.cast_le.2 ((g₁.time_mono (hsz.le_inl a c y)).trans (le_max_left _ _)))
     · change FreeM.costUnder _ _ (Tm.eval π (Tm.inr _) (Env.cons (Val.ofData c y) _)) ≤ _
-      rw [Tm.eval_inr]
-      refine (FreeM.costUnder_bind_le_of_wpFold
-        (FreeM.wpFold_demonicUnder_of_forall _ (post := fun _ => True) (fun _ => trivial) _)).trans
-        ?_
-      rw [Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
-      refine (add_le_add (r₂.cost_le y) (iSup₂_le (a := 0) fun _ _ => by simp)).trans
-        ?_
-      rw [add_zero, Nat.cast_le]
-      exact (g₂.time_mono (hsz.le_inr a c y)).trans (le_max_right _ _)
+      rw [Tm.eval_inr, bind_pure_comp, FreeM.costUnder_map', Tm.eval_rename,
+        rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (r₂.cost_le y).trans
+        (Nat.cast_le.2 ((g₂.time_mono (hsz.le_inr a c y)).trans (le_max_right _ _)))
   den_eq x := by
     rw [Tm.den_case, Tm.den_var, pure_bind]
     rcases x with y | y
     · change Val.toData (.sum b d) <$> Tm.den (Tm.inl _) (Env.cons (Val.ofData a y) _) =
         Sum.inl <$> f₁ y
-      rw [Tm.den_inl, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
-        ← r₁.den_eq y, map_bind, Functor.map_map]
-      exact (bind_pure_comp _ _).trans rfl
+      rw [Tm.den_inl, bind_pure_comp, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv,
+        Val.toData_ofData, ← r₁.den_eq y, Functor.map_map, Functor.map_map]
+      rfl
     · change Val.toData (.sum b d) <$> Tm.den (Tm.inr _) (Env.cons (Val.ofData c y) _) =
         Sum.inr <$> f₂ y
-      rw [Tm.den_inr, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData,
-        ← r₂.den_eq y, map_bind, Functor.map_map]
-      exact (bind_pure_comp _ _).trans rfl
+      rw [Tm.den_inr, bind_pure_comp, Tm.den_rename, rename_appendLeft_cons_eq_inputEnv,
+        Val.toData_ofData, ← r₂.den_eq y, Functor.map_map, Functor.map_map]
+      rfl
   size_le x z hz := by
     rcases x with y | y
     · change z ∈ (Sum.inl <$> f₁ y).reachableUnder allows at hz
@@ -408,21 +391,27 @@ variable {sz : (a : FOTy B.G) → a.den B.den → ℕ} {π : Price B ℕ∞} {q 
   {g g' g₁ g₂ : SizeGrade ℕ} {k : ℕ}
   {f₁ : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
 
+/-- An arrow admissible at a grade is admissible at every larger grade. -/
 theorem GradedTimeAdm.mono (h : GradedTimeAdm sz π q allows g f₁) (hg : g ≤ g') :
     GradedTimeAdm sz π q allows g' f₁ :=
   h.elim fun r => ⟨r.relax hg⟩
 
 variable (sz π q allows) in
+/-- `pure` is admissible at the grade `0`. -/
 theorem gradedTimeAdm_pure (a : FOTy B.G) :
     GradedTimeAdm sz π q allows (a := a) 0 fun x => (pure x : PFunctor.FreeM _ _) :=
   ⟨GradedRealizer.pure sz π q allows a⟩
 
+/-- The Kleisli composite of arrows admissible at `g₁` and `g₂` is admissible at
+`g₁ + step k + g₂`, for a bound `k` on the step price. -/
 theorem gradedTimeAdm_bind {f₂ : b.den B.den → PFunctor.FreeM E.toPFunctor (c.den B.den)}
     (h₁ : GradedTimeAdm sz π q allows g₁ f₁) (h₂ : GradedTimeAdm sz π q allows g₂ f₂)
     (hk : π.step ≤ k) :
     GradedTimeAdm sz π q allows (g₁ + SizeGrade.step k + g₂) fun x => f₁ x >>= f₂ :=
   h₁.elim fun r₁ => h₂.elim fun r₂ => ⟨r₁.bind r₂ hk⟩
 
+/-- The coproduct of arrows admissible at `g₁` and `g₂` is admissible at `SizeGrade.case k g₁ g₂`,
+for a sizing with `IsSumSize` and a bound `k` on the step price. -/
 theorem gradedTimeAdm_mapSum (hsz : IsSumSize sz)
     {f₂ : c.den B.den → PFunctor.FreeM E.toPFunctor (d.den B.den)}
     (h₁ : GradedTimeAdm sz π q allows g₁ f₁) (h₂ : GradedTimeAdm sz π q allows g₂ f₂)

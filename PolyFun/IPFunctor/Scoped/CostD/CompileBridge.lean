@@ -129,11 +129,7 @@ theorem wpFold_demonicUnder_eval_iff (allows : (x : E.toPFunctor.A) → E.toPFun
         (fun v => post (toFO a h v)) ↔
       FreeM.wpFold (OpSpec.demonicUnder allows) (t.den (toEnv Γ η))
         (fun v => post (toFO a h v)) := by
-  rw [wpFold_demonicUnder_erase]
-  have heq := congrArg (fun x => FreeM.wpFold (OpSpec.demonicUnder allows) x post)
-    (map_toFO_erase_eval π t h η)
-  simp only [FreeM.wpFold_map] at heq
-  exact Iff.of_eq heq
+  rw [wpFold_demonicUnder_erase, ← FreeM.wpFold_map, map_toFO_erase_eval, FreeM.wpFold_map]
 
 /-- Every first-order result that the denotation can return along the answers of `allows` is the
 first-order value of a result that the evaluator can return along the answers of
@@ -143,12 +139,9 @@ theorem exists_toFO_eq_of_mem_reachableUnder
     (η : FOEnv B Γ) {v : FOVal B a}
     (hv : v ∈ (toFO a h <$> t.den (toEnv Γ η)).reachableUnder allows) :
     ∃ w ∈ (t.eval π (toEnv Γ η)).reachableUnder (allowsLeft allows), toFO a h w = v := by
-  rw [FreeM.reachableUnder_functorMap] at hv
-  obtain ⟨w, hw, rfl⟩ := hv
-  have hall := (t.wpFold_demonicUnder_eval_iff π allows h η fun x =>
-    ∃ w' ∈ (t.eval π (toEnv Γ η)).reachableUnder (allowsLeft allows), toFO a h w' = x).1
-      ((FreeM.leavesSatisfyUnder_iff_forall_reachable _ _ _).2 fun w' hw' => ⟨w', hw', rfl⟩)
-  exact (FreeM.leavesSatisfyUnder_iff_forall_reachable _ _ _).1 hall w hw
+  have herase := FreeM.reachableUnder_allowsLeft eraseHandler (fun _ => rfl)
+    (fun _ => ⟨PUnit.unit, rfl, fun _ => rfl⟩) allows (t.eval π (toEnv Γ η))
+  rwa [← map_toFO_erase_eval π, FreeM.reachableUnder_functorMap, erase, ← herase] at hv
 
 /-- A budget along the answers of `allowsLeft allows` on the evaluation of `t` followed by `f`
 bounds `f` at the embedding of every first-order result that the denotation of `t` can return along
@@ -237,10 +230,9 @@ every answer of a tick is allowed. -/
 theorem costUnder_tick_bind {P : PFunctor.{u, u}} {α : Type u} (q : P.A → ω)
     (allows : (x : P.A) → P.B x → Prop) (w : ω) (f : PUnit → PFunctor.FreeM (Ticked P ω) α) :
     FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (tick w >>= f) =
-      w + FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (f PUnit.unit) := by
-  change FreeM.costUnder _ _ (PFunctor.FreeM.liftBind (P := Ticked P ω) (Sum.inr w)
-    fun _ => f PUnit.unit) = _
-  exact FreeM.costUnder_liftBind_const ⟨PUnit.unit, trivial⟩ _
+      w + FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (f PUnit.unit) :=
+  FreeM.costUnder_liftBind_const (P := Ticked P ω) (c := Sum.elim q id) (a := .inr w)
+    ⟨PUnit.unit, trivial⟩ (f PUnit.unit)
 
 variable [CanonicallyOrderedAdd ω] [AddLeftMono ω]
 

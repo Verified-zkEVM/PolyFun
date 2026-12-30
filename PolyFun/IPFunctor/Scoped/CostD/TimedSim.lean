@@ -205,67 +205,58 @@ theorem trans {U : PFunctor.{u, u}} {l' : Lens Q U} {q'' : U.A → ω} {S : β �
   induction h generalizing z m with
   | tickSrc _ ih =>
     refine .tickSrc ?_
-    rw [mul_comm J K, mul_nsmul, mul_comm K J, add_assoc, ← nsmul_add]
+    rw [mul_nsmul', add_assoc, ← nsmul_add]
     exact ih g
-  | pure hr =>
-    induction z generalizing m with
-    | pure => cases g with | pure hs => exact .pure ⟨_, hr, hs⟩
-    | lift_bind a k ih =>
-      cases g with
-      | tickTgt hg he =>
-        exact .tickTgt (ih _ hg) (by rw [add_right_comm]; exact add_le_add he le_rfl)
-  | @tickTgt n r w _ _ _ hw ih =>
-    induction z generalizing m with
-    | pure =>
-      cases g with
-      | tickSrc hg =>
-        apply (ih hg).mono le_rfl
-        rw [add_assoc, add_comm (J • w), ← nsmul_add]
-        exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
-    | lift_bind a k iz =>
-      cases g with
-      | tickTgt hg he =>
-        exact .tickTgt (iz _ hg) (by rw [add_right_comm]; exact add_le_add he le_rfl)
-      | tickSrc hg =>
-        apply (ih hg).mono le_rfl
-        rw [add_assoc, add_comm (J • w), ← nsmul_add]
-        exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
+  | @pure n a b hr =>
+    generalize ht : PFunctor.FreeM.pure b = t at g
+    induction g with
+    | pure hs => cases ht; exact .pure ⟨_, hr, hs⟩
+    | tickTgt _ he iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+    | tickSrc | call => cases ht
+  | @tickTgt n r w _ k _ hw ih =>
+    generalize ht : PFunctor.FreeM.liftBind (P := Ticked Q ω) (Sum.inr w) k = t at g
+    induction g with
+    | tickSrc hg =>
+      cases ht
+      apply (ih hg).mono le_rfl
+      rw [add_assoc, add_comm (J • w), ← nsmul_add]
+      exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
+    | tickTgt _ he iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+    | pure | call => cases ht
   | @call n a k k' μ _ he ih =>
-    induction z generalizing m with
-    | pure => cases g
-    | lift_bind b f iz =>
-      cases g with
-      | tickTgt hg hw =>
-        exact .tickTgt (iz _ hg) (by rw [add_right_comm]; exact add_le_add hw le_rfl)
-      | call _ ν hg hν =>
-        let back := l'.toFunB (l.toFunA a)
-        refine .call a (fun d => ν d + J • μ (back d)) (fun d => ih _ (hg d)) ?_
-        have hs : ⨆ d, (ν d + J • μ (back d)) ≤ (⨆ d, ν d) + J • ⨆ b, μ b :=
-          iSup_le fun d => add_le_add (le_iSup ν d) (nsmul_le_nsmul_right (le_iSup μ _) J)
-        refine (add_le_add le_rfl hs).trans ?_
-        rw [← add_assoc]
-        refine (add_le_add hν le_rfl).trans ?_
-        rw [add_assoc, ← nsmul_add, mul_comm J K, mul_nsmul, add_assoc, ← nsmul_add]
-        exact add_le_add le_rfl (nsmul_le_nsmul_right he J)
+    generalize ht : PFunctor.FreeM.liftBind (P := Ticked Q ω) (Sum.inl (l.toFunA a)) k' = t at g
+    induction g with
+    | tickTgt _ hw iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add hw le_rfl)
+    | call _ ν hg hν =>
+      cases ht
+      let back := l'.toFunB (l.toFunA a)
+      refine .call a (fun d => ν d + J • μ (back d)) (fun d => ih _ (hg d)) ?_
+      have hs : ⨆ d, (ν d + J • μ (back d)) ≤ (⨆ d, ν d) + J • ⨆ b, μ b :=
+        iSup_le fun d => add_le_add (le_iSup ν d) (nsmul_le_nsmul_right (le_iSup μ _) J)
+      refine (add_le_add le_rfl hs).trans ?_
+      rw [← add_assoc]
+      refine (add_le_add hν le_rfl).trans ?_
+      rw [add_assoc, ← nsmul_add, mul_nsmul', add_assoc, ← nsmul_add]
+      exact add_le_add le_rfl (nsmul_le_nsmul_right he J)
+    | pure | tickSrc => cases ht
 
 /-- The target costs at most the allowance plus `K` times the cost of the source. -/
 theorem cost_le (h : TimedSim l q q' R K n x t) : cost q' t ≤ n + K • cost q x := by
   induction h with
-  | @pure n a b _ =>
-    rw [show cost q' (.pure b : PFunctor.FreeM (Ticked Q ω) β) = 0 from rfl]
-    exact zero_le ..
+  | pure => exact zero_le ..
   | @tickSrc n w k t _ ih =>
-    rw [show cost q (.liftBind (Sum.inr w) k : PFunctor.FreeM (Ticked P ω) α) =
-      w + cost q (k PUnit.unit) from cost_tick_bind q w k, nsmul_add, ← add_assoc]
-    exact ih
+    rw [add_assoc, ← nsmul_add] at ih
+    exact ih.trans_eq (congrArg (n + K • ·) (cost_tick_bind q w k).symm)
   | @tickTgt n m w x k _ hle ih =>
-    rw [show cost q' (.liftBind (Sum.inr w) k : PFunctor.FreeM (Ticked Q ω) β) =
-      w + cost q' (k PUnit.unit) from cost_tick_bind q' w k]
-    calc w + cost q' (k PUnit.unit) ≤ w + (m + K • cost q x) := add_le_add le_rfl ih
+    calc cost q' (.liftBind (Sum.inr w) k)
+        = w + cost q' (k PUnit.unit) := cost_tick_bind q' w k
+      _ ≤ w + (m + K • cost q x) := add_le_add le_rfl ih
       _ = (m + w) + K • cost q x := by rw [← add_assoc, add_comm w m]
       _ ≤ n + K • cost q x := add_le_add hle le_rfl
   | @call n a k k' μ _ hle ih =>
-    change q' (l.toFunA a) + ⨆ d, cost q' (k' d) ≤ n + K • (q a + ⨆ b, cost q (k b))
     have h1 : ⨆ d, cost q' (k' d) ≤ (⨆ d, μ d) + K • ⨆ b, cost q (k b) :=
       iSup_le fun d => (ih d).trans (add_le_add (le_iSup μ d)
         (nsmul_le_nsmul_right (le_iSup (fun b => cost q (k b)) (l.toFunB a d)) K))
@@ -281,11 +272,8 @@ theorem freeRel_erase (h : TimedSim l q q' R K n x t) :
     FreeRel Q R ((erase x).mapLens l) (erase t) := by
   induction h with
   | pure hR => exact .pure hR
-  | tickSrc _ ih => exact ih
-  | tickTgt _ _ ih => exact ih
-  | call a μ _ _ ih =>
-    rw [erase_liftBind_inl, erase_liftBind_inl, FreeM.mapLens_liftBind]
-    exact .liftBind _ ih
+  | tickSrc _ ih | tickTgt _ _ ih => exact ih
+  | call _ _ _ _ ih => exact .liftBind _ ih
 
 omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
 /-- For the graph of `f`, the erased target is `f` mapped over the erased source relabelled
@@ -301,8 +289,7 @@ theorem liftM_erase {m : Type u → Type v} [Monad m] [LawfulMonad m] {f : α �
     (h : TimedSim l q q' (fun a b => f a = b) K n x t) (hd : (b : Q.A) → m (Q.B b)) :
     (erase t).liftM hd = f <$> (erase x).liftM fun a => l.toFunB a <$> hd (l.toFunA a) := by
   rw [← h.map_erase, ← FreeM.liftM_mapLens]
-  change FreeM.liftM hd (f <$> _) = _
-  simp only [← bind_pure_comp, FreeM.liftM_bind, FreeM.liftM_pure]
+  exact FreeM.liftM_map f hd _
 
 omit [CanonicallyOrderedAdd ω] in
 /-- Every ticked program simulates itself along the identity lens, at factor one and allowance
@@ -318,8 +305,7 @@ theorem refl (x : PFunctor.FreeM (Ticked P ω) α) :
       calc q a + ⨆ _ : P.B a, (0 : ω) ≤ q a + 0 :=
           add_le_add le_rfl (iSup_le fun _ => le_rfl)
         _ = 0 + 1 • q a := by rw [zero_add, one_nsmul, add_zero]
-    | inr w =>
-      exact .tickSrc (.tickTgt (ih PUnit.unit) (le_of_eq (by rw [zero_add, zero_add, one_nsmul])))
+    | inr w => exact .tickSrc (.tickTgt (ih PUnit.unit) (by rw [zero_add, zero_add, one_nsmul]))
 
 end TimedSim
 

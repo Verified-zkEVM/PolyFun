@@ -135,16 +135,15 @@ theorem restrict_lam (body : Tm E (a :: Γ) b) (h : (Tm.lam body).queries ⊆ K)
 
 theorem restrict_letE (e : Tm E Γ a) (body : Tm E (a :: Γ) b) (h : (Tm.letE e body).queries ⊆ K)
     (he : e.queries ⊆ K) (hbody : body.queries ⊆ K) :
-    (Tm.letE e body).restrict h = Tm.letE (e.restrict he) (body.restrict hbody) := by
-  refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.letE a b)))
-    (funext fun p => ?_)
-  fin_cases p <;> rfl
+    (Tm.letE e body).restrict h = Tm.letE (e.restrict he) (body.restrict hbody) :=
+  congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.letE a b)))
+    (funext fun p => by fin_cases p <;> rfl)
 
 theorem restrict_seq (e : Tm E Γ a) (body : Tm E Γ b) (h : (Tm.seq e body).queries ⊆ K)
     (he : e.queries ⊆ K) (hbody : body.queries ⊆ K) :
-    (Tm.seq e body).restrict h = Tm.seq (e.restrict he) (body.restrict hbody) := by
-  refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.seq a b))) (funext fun p => ?_)
-  fin_cases p <;> rfl
+    (Tm.seq e body).restrict h = Tm.seq (e.restrict he) (body.restrict hbody) :=
+  congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.seq a b)))
+    (funext fun p => by fin_cases p <;> rfl)
 
 theorem restrict_lit (g : B.G) (v : B.den g) (h : (Tm.lit (E := E) (Γ := Γ) g v).queries ⊆ K) :
     (Tm.lit g v).restrict h = Tm.lit g v :=
@@ -165,10 +164,9 @@ theorem restrict_unit (h : (Tm.unit (E := E) (Γ := Γ)).queries ⊆ K) :
 
 theorem restrict_pair (x : Tm E Γ a) (y : Tm E Γ b) (h : (Tm.pair x y).queries ⊆ K)
     (hx : x.queries ⊆ K) (hy : y.queries ⊆ K) :
-    (Tm.pair x y).restrict h = Tm.pair (x.restrict hx) (y.restrict hy) := by
-  refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.pair a b)))
-    (funext fun p => ?_)
-  fin_cases p <;> rfl
+    (Tm.pair x y).restrict h = Tm.pair (x.restrict hx) (y.restrict hy) :=
+  congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.pair a b)))
+    (funext fun p => by fin_cases p <;> rfl)
 
 theorem restrict_fst (p : Tm E Γ (.prod a b)) (h : (Tm.fst p).queries ⊆ K)
     (hp : p.queries ⊆ K) : (Tm.fst p).restrict h = Tm.fst (p.restrict hp) :=
@@ -189,17 +187,16 @@ theorem restrict_inr (y : Tm E Γ b) (h : (Tm.inr (a := a) y).queries ⊆ K) (hy
 theorem restrict_case (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (b :: Γ) c)
     (h : (Tm.case s l r).queries ⊆ K) (hs : s.queries ⊆ K) (hl : l.queries ⊆ K)
     (hr : r.queries ⊆ K) :
-    (Tm.case s l r).restrict h = Tm.case (s.restrict hs) (l.restrict hl) (r.restrict hr) := by
-  refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.case a b c)))
-    (funext fun p => ?_)
-  fin_cases p <;> rfl
+    (Tm.case s l r).restrict h = Tm.case (s.restrict hs) (l.restrict hl) (r.restrict hr) :=
+  congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.case a b c)))
+    (funext fun p => by fin_cases p <;> rfl)
 
 theorem restrict_iter (n : Tm E Γ .nat) (f : Tm E Γ (.arr c c)) (i : Tm E Γ c)
     (h : (Tm.iter n f i).queries ⊆ K) (hn : n.queries ⊆ K) (hf : f.queries ⊆ K)
     (hi : i.queries ⊆ K) :
-    (Tm.iter n f i).restrict h = Tm.iter (n.restrict hn) (f.restrict hf) (i.restrict hi) := by
-  refine congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.iter c))) (funext fun p => ?_)
-  fin_cases p <;> rfl
+    (Tm.iter n f i).restrict h = Tm.iter (n.restrict hn) (f.restrict hf) (i.restrict hi) :=
+  congrArg (Term.node (σ := signature (E.restrict K)) (.inl (.iter c)))
+    (funext fun p => by fin_cases p <;> rfl)
 
 theorem restrict_query (e : E.E) (x : Tm E Γ (E.dom e).toTy) (h : (Tm.query e x).queries ⊆ K)
     (hx : x.queries ⊆ K) :
@@ -218,19 +215,17 @@ theorem prims_restrict_subset (t : Tm E Γ a) (h : t.queries ⊆ K) :
     rintro ⟨a', b', p⟩ hp
     have hargs : ∀ i, Tm.queries (args i) ⊆ K := fun i => (queries_arg_subset op args i).trans h
     rcases op with op | op
-    · change primHead ⟨a', b', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
-        (.inl op) fun i => restrictAux K (args i) (hargs i)) at hp
-      rcases (Term.mem_heads_node _ _ _).1 hp with hp | ⟨i, hi⟩
+    · rcases (Term.mem_heads_node (σ := signature (E.restrict K)) (.inl op)
+        (fun i => Tm.restrict (args i) (hargs i)) _).1 hp with hp | ⟨i, hi⟩
       · cases hp
         exact Term.mem_heads_node_self (σ := signature E) (.inl (.prim p)) args
       · exact prims_arg_subset _ args i (ih i (hargs i) hi)
     · cases op with
       | query e =>
         have he : e ∈ K := h (Term.mem_heads_node_self (σ := signature E) (.inr (.query e)) args)
-        change primHead ⟨a', b', p⟩ ∈ Term.heads (Term.node (σ := signature (E.restrict K))
-          (Γ := Γ) (.inr (QueryOp.query (E := E.restrict K) ⟨e, he⟩))
-          fun i => restrictAux K (args i) (hargs i)) at hp
-        rcases (Term.mem_heads_node _ _ _).1 hp with hp | ⟨i, hi⟩
+        rcases (Term.mem_heads_node (σ := signature (E.restrict K))
+          (.inr (QueryOp.query (E := E.restrict K) ⟨e, he⟩))
+          (fun i => Tm.restrict (args i) (hargs i)) _).1 hp with hp | ⟨i, hi⟩
         · exact (Option.some_ne_none _ (congrArg headQuery hp).symm).elim
         · exact prims_arg_subset _ args i (ih i (hargs i) hi)
 
@@ -249,26 +244,16 @@ theorem FirstOrder.restrict {t : Tm E Γ a} (ht : t.FirstOrder) (h : t.queries �
     exact .seq ha (ihe _) (ihb _)
   | lit g v => rw [restrict_lit]; exact .lit g v
   | natLit n => rw [restrict_natLit]; exact .natLit n
-  | prim p _ ih =>
-    rw [restrict_prim _ _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .prim p (ih _)
+  | prim p _ ih => exact .prim p (ih ((queries_arg_subset _ _ 0).trans h))
   | unit => rw [restrict_unit]; exact .unit
   | pair _ _ ihx ihy =>
     rw [restrict_pair _ _ h ((queries_arg_subset _ _ 0).trans h)
       ((queries_arg_subset _ _ 1).trans h)]
     exact .pair (ihx _) (ihy _)
-  | fst _ ih =>
-    rw [restrict_fst _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .fst (ih _)
-  | snd _ ih =>
-    rw [restrict_snd _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .snd (ih _)
-  | inl hb _ ih =>
-    rw [restrict_inl _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .inl hb (ih _)
-  | inr ha _ ih =>
-    rw [restrict_inr _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .inr ha (ih _)
+  | fst _ ih => exact .fst (ih ((queries_arg_subset _ _ 0).trans h))
+  | snd _ ih => exact .snd (ih ((queries_arg_subset _ _ 0).trans h))
+  | inl hb _ ih => exact .inl hb (ih ((queries_arg_subset _ _ 0).trans h))
+  | inr ha _ ih => exact .inr ha (ih ((queries_arg_subset _ _ 0).trans h))
   | case ha hb _ _ _ ihs ihl ihr =>
     rw [restrict_case _ _ _ h ((queries_arg_subset _ _ 0).trans h)
       ((queries_arg_subset _ _ 1).trans h) ((queries_arg_subset _ _ 2).trans h)]
@@ -279,8 +264,7 @@ theorem FirstOrder.restrict {t : Tm E Γ a} (ht : t.FirstOrder) (h : t.queries �
       ((queries_arg_subset _ _ 2).trans h), restrict_lam _ hf ((queries_arg_subset _ _ 0).trans hf)]
     exact .iterLam hc (ihn _) (ihb _) (ihi _)
   | query e _ ih =>
-    rw [restrict_query _ _ h ((queries_arg_subset _ _ 0).trans h)]
-    exact .query _ (ih _)
+    exact .query (E := E.restrict K) ⟨e, _⟩ (ih ((queries_arg_subset _ _ 0).trans h))
 
 end Tm
 
@@ -309,16 +293,14 @@ theorem lRel_toTy_iff {a : FOTy B.G} {v : Val B Q' a.toTy} {w : Val B Q a.toTy} 
   induction a with
   | base g => exact Iff.rfl
   | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
-  | prod a b iha ihb =>
-    change LRel l a.toTy v.1 w.1 ∧ LRel l b.toTy v.2 w.2 ↔ (_, _) = (_, _)
-    rw [iha, ihb, Prod.mk.injEq]
+  | prod a b iha ihb => exact (and_congr iha ihb).trans Prod.mk_inj.symm
   | sum a b iha ihb =>
     cases v <;> cases w <;> simp [LRel, Val.toData, iha, ihb]
 
 /-- The values of the same data are related along a lens. -/
 theorem lRel_ofData (a : FOTy B.G) (d : a.den B.den) :
     LRel l a.toTy (Val.ofData (Q := Q') a d) (Val.ofData (Q := Q) a d) :=
-  (lRel_toTy_iff l).mpr (by rw [Val.toData_ofData, Val.toData_ofData])
+  (lRel_toTy_iff l).mpr (by simp)
 
 variable {l} {α β γ δ : Type u} {R : α → β → Prop} {R' : γ → δ → Prop}
 
@@ -467,12 +449,10 @@ theorem costUnder_eval_restrict [AddMonoid ω] [CompleteLattice ω] {Γ : List (
       FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π ζ) := by
   rw [← eval_restrict π t h hη, FreeM.costUnder_mapLens]
   congr 1
-  · funext x
-    rcases x with x | w <;> rfl
-  · funext x d
-    rcases x with x | w
-    · exact propext ⟨fun hd => ⟨d, hd, rfl⟩, fun ⟨_, hd, he⟩ => he ▸ hd⟩
-    · exact propext ⟨fun _ => ⟨d, trivial, rfl⟩, fun _ => trivial⟩
+  · ext (x | w) <;> rfl
+  · ext (x | w) d
+    · exact ⟨fun hd => ⟨d, hd, rfl⟩, fun ⟨_, hd, he⟩ => he ▸ hd⟩
+    · exact ⟨fun _ => ⟨d, trivial, rfl⟩, fun _ => trivial⟩
 
 end Tm
 

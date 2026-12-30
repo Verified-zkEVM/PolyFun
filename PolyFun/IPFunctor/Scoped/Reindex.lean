@@ -75,11 +75,7 @@ variable {σ : ScopedSignature.{u, v, w} S} {τ : ScopedSignature.{u', v', w'} T
     Reindexing σ.polynomial τ.polynomial (mapJudgment f) where
   op _ o := h.op o
   arg _ o p := h.arg o p
-  source j o p := by
-    apply Prod.ext
-    · change (σ.binders o (h.arg o p) ++ j.1).map f = _
-      rw [List.map_append, h.binders]
-    · exact h.sort o p
+  source _ o p := Prod.ext (by simp only [List.map_append, h.binders]) (h.sort o p)
 
 /-- Translate a term along `h`, applying the sort map to its context and result sort and
 preserving variable positions. Each target argument translates the source argument that
@@ -106,11 +102,8 @@ namespace Term
 theorem map_node (h : Hom σ τ f) {Γ : List S} {a : S} (op : σ.Op a)
     (args : (p : σ.Arg op) → σ.Term (σ.binders op p ++ Γ) (σ.sort op p)) :
     (node op args).map h = node (h.op op) (fun p =>
-      ((args (h.arg op p)).map h).cast (h.context op p) (h.sort op p)) := by
-  change IFreeM.liftBind _ _ = IFreeM.liftBind _ _
-  congr 1
-  funext p
-  exact transport _ _ _ _
+      ((args (h.arg op p)).map h).cast (h.context op p) (h.sort op p)) :=
+  congrArg (node (h.op op)) (funext fun p => transport _ _ _ _)
 where
   transport {Γ Δ : List T} {a b : T} (hc : Γ = Δ) (hs : a = b) (t : τ.Term Γ a)
       (e : (Γ, a) = (Δ, b)) :
@@ -142,7 +135,7 @@ theorem map_rename (h : Hom σ τ f) {Γ Δ : List S} {a : S} (ρ : Renaming Γ 
     apply eq_of_heq
     apply (Renaming.cast_heq _ _ _).trans
     apply (Renaming.cast_heq List.map_append List.map_append _).symm.trans
-    apply (heq_of_eq (Renaming.map_liftMany _ _ _)).trans
+    rw [Renaming.map_liftMany]
     exact Renaming.liftMany_heq rfl rfl HEq.rfl (h.binders op p)
 
 end Term
@@ -210,12 +203,8 @@ theorem map_liftMany (h : Hom σ τ f)
   induction Ξ with
   | nil => rfl
   | cons a Ξ ih =>
-      change cast (congrArg (f a :: ·) List.map_append)
-        (congrArg (f a :: ·) List.map_append) (map h (lift (liftMany θ Ξ) a)) = _
-      rw [map_lift, cast_lift
-        (show (Ξ ++ Γ).map f = Ξ.map f ++ Γ.map f from List.map_append)
-        (show (Ξ ++ Δ).map f = Ξ.map f ++ Δ.map f from List.map_append), ih]
-      rfl
+      have hc := cast_lift List.map_append List.map_append (map h (liftMany θ Ξ)) (f a)
+      rwa [ih, ← map_lift] at hc
 
 /-- Lifting respects equal contexts, images and fresh binding blocks. -/
 theorem liftMany_heq {Γ Δ Γ' Δ' Ξ Ξ' : List S}
@@ -257,7 +246,7 @@ theorem Term.map_subst (h : Hom σ τ f) {Γ Δ : List S} {a : S}
     apply eq_of_heq
     apply (Substitution.cast_heq _ _ _).trans
     apply (Substitution.cast_heq List.map_append List.map_append _).symm.trans
-    apply (heq_of_eq (Substitution.map_liftMany _ _ _)).trans
+    rw [Substitution.map_liftMany]
     exact Substitution.liftMany_heq rfl rfl HEq.rfl (h.binders op p)
 
 end IPFunctor.ScopedSignature

@@ -84,13 +84,12 @@ theorem ScopedVar.sigma_eq_of_index_eq {S : Type u} {Γ : List S} {a b : S}
   | zero =>
     cases y with
     | zero => rfl
-    | succ y => simp only [index] at h; omega
+    | succ y => cases h
   | succ x ih =>
     cases y with
-    | zero => simp only [index] at h; omega
+    | zero => cases h
     | succ y =>
-      have he := ih y (Nat.add_right_cancel h)
-      cases he
+      cases ih y (Nat.add_right_cancel h)
       rfl
 
 /-- Move a variable past a block of fresh bindings. -/
@@ -103,9 +102,7 @@ theorem ScopedVar.sigma_eq_of_index_eq {S : Type u} {Γ : List S} {a b : S}
     (x : ScopedVar Γ a) : (x.weakenMany Ξ).index = x.index + Ξ.length := by
   induction Ξ with
   | nil => rfl
-  | cons b Ξ ih =>
-    change (x.weakenMany Ξ).index + 1 = _
-    rw [ih, List.length_cons, Nat.add_assoc]
+  | cons b Ξ ih => exact congrArg (· + 1) ih
 
 /-- Keep a variable of a block at its position in front of an ambient context. This is the
 counterpart of `weakenMany`, as `List.mem_append_left` is of `List.mem_append_right`. -/
@@ -145,10 +142,7 @@ instance ScopedVar.decidableForall {S : Type u} :
   | _ :: _, p, _ =>
     haveI := decidableForall (p := fun a x => p a (.succ x))
     decidable_of_iff (p _ .zero ∧ ∀ a x, p a (.succ x))
-      ⟨fun h a x => by
-        cases x with
-        | zero => exact h.1
-        | succ x => exact h.2 a x,
+      ⟨fun h _ => fun | .zero => h.1 | .succ x => h.2 _ x,
         fun h => ⟨h _ .zero, fun a x => h a x.succ⟩⟩
 
 /-- Constructor shapes with explicit binding information for every argument. -/
@@ -195,9 +189,7 @@ variable {V : S → Type z} {Γ : List S}
 @[expose] def empty : Env V [] := fun _ x => nomatch x
 
 /-- Every environment of the empty context is `empty`. -/
-theorem eq_empty (η : Env V []) : η = empty := by
-  funext a x
-  nomatch x
+theorem eq_empty (η : Env V []) : η = empty := funext₂ fun _ x => nomatch x
 
 /-- Add a value at the nearest binding position. -/
 @[expose] def cons {a : S} (x : V a) (η : Env V Γ) : Env V (a :: Γ)

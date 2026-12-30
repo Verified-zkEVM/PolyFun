@@ -192,14 +192,8 @@ instance (s : I) : Functor (P.FreeM s) where
 
 instance (s : I) : LawfulFunctor (P.FreeM s) where
   map_const := rfl
-  id_map x := by
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ _ _ ih => exact congrArg _ (funext ih)
-  comp_map f g x := by
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ _ _ ih => exact congrArg _ (funext ih)
+  id_map x := IFreeM.imap_id x
+  comp_map f g x := (IFreeM.imap_imap (fun _ => f) (fun _ => g) x).symm
 
 /-! ## Induction principles -/
 
@@ -281,19 +275,14 @@ lemma mapM_liftObj [LawfulMonad m] (s : I) (x : P.Obj (fun _ => α) s) :
 
 variable [LawfulMonad m]
 
-lemma mapM_lift (s : I) (a : P.A s) : (FreeM.lift s a).mapM h = h s a := by
-  simp [FreeM.mapM, IFreeM.mapM]
+lemma mapM_lift (s : I) (a : P.A s) : (FreeM.lift s a).mapM h = h s a :=
+  bind_pure _
 
 @[simp]
 lemma mapM_map (s : I) (x : FreeM P s α) (f : α → β) : (f <$> x).mapM h = f <$> x.mapM h := by
-  change (FreeM.map s f x).mapM h = f <$> x.mapM h
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => simp [FreeM.map, FreeM.mapM, IFreeM.imap, IFreeM.mapM]
-  | liftBind _ _ _ ih =>
-    simp only [FreeM.map, IFreeM.imap, FreeM.mapM, IFreeM.mapM, map_bind]
-    congr 1
-    funext b
-    exact ih b
+  induction x using FreeM.inductionOn with
+  | pure _ x => exact (LawfulApplicative.map_pure f x).symm
+  | liftBind s a _ ih => exact (bind_congr ih).trans (map_bind f (h s a) _).symm
 
 end mapM
 

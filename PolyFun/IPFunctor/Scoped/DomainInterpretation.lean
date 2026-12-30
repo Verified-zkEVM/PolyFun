@@ -102,8 +102,7 @@ theorem denoteDomain_rename (alg : DomainInterpretation σ V) {a : S} (t : σ.Te
   | hnode Γ a op args ih =>
     simp only [rename_node, denoteDomain_node]
     congr 1
-    funext p
-    ext ξ
+    ext p ξ
     simp only [under_apply, ih p, Env.rename_append]
 
 /-- Interpret every substitution image in the same environment. -/
@@ -122,10 +121,8 @@ theorem substitutionEnvDomain_liftMany (alg : DomainInterpretation σ V)
     cases x with
     | zero => rfl
     | succ x =>
-      change ((Substitution.liftMany θ Ξ a x).rename fun _ => ScopedVar.succ).denoteDomain alg _ =
-        _
-      rw [denoteDomain_rename]
-      exact congrFun (congrFun (ih (fun b v => ξ b (.succ v))) a) x
+      exact (denoteDomain_rename ..).trans
+        (congrFun (congrFun (ih (fun b v => ξ b (.succ v))) a) x)
 
 /-- Substitution composes meanings; each language supplies only its constructor algebra. -/
 theorem denoteDomain_subst (alg : DomainInterpretation σ V) {a : S} (t : σ.Term Γ a)
@@ -136,8 +133,7 @@ theorem denoteDomain_subst (alg : DomainInterpretation σ V) {a : S} (t : σ.Ter
   | hnode Γ a op args ih =>
     simp only [subst_node, denoteDomain_node]
     congr 1
-    funext p
-    ext ξ
+    ext p ξ
     simp only [under_apply, ih p, substitutionEnvDomain_liftMany]
 
 /-- Entering a binder extends the environment with the argument's meaning. -/

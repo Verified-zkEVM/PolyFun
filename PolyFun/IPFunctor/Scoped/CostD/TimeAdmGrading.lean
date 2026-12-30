@@ -103,8 +103,7 @@ def sizedTimeAdmGrading : CostGrading (DKleisli B E) (ℕ × ℕ) where
   overhead := (k, 1)
   mono h hle := h.mono hle.1 hle.2
   id_mem a := sizedTimeAdm_pure π q allows a
-  comp_mem hf hg := (sizedTimeAdm_bind hf hg hk).mono (by simp only [Prod.fst_add]; omega)
-    (by simp only [Prod.snd_add]; omega)
+  comp_mem hf hg := (sizedTimeAdm_bind hf hg hk).mono (add_right_comm _ _ _).le le_rfl
 
 variable {π q allows hk}
 
@@ -173,8 +172,8 @@ def gradedTimeAdmGrading : CostGrading (DKleisli B E) (SizeGrade ℕ) where
   overhead := SizeGrade.step k
   mono h hle := h.mono hle
   id_mem a := gradedTimeAdm_pure sz π q allows a
-  comp_mem hf hg := (gradedTimeAdm_bind hf hg hk).mono (le_of_eq (by
-    rw [add_assoc, ← SizeGrade.add_step_comm, ← add_assoc]))
+  comp_mem hf hg := (gradedTimeAdm_bind hf hg hk).mono (by
+    rw [add_assoc, ← SizeGrade.add_step_comm, ← add_assoc])
 
 variable {sz π q allows hk}
 
