@@ -54,6 +54,7 @@ indexed-monad shape that `IPFunctor.FreeM₂` instantiates.
 |------|---------|
 | [`PolyFun/IPFunctor/Basic.lean`](../../PolyFun/IPFunctor/Basic.lean) | `IPFunctor I J` structure (fields `A`, `B`, `src`), `Endo I := IPFunctor I I` abbrev, `Obj`, fiberwise `map` and functor laws, `CoeFun`, `Zero`, `One`, `toPFunctor`, `sigmaPFunctor`, coproducts `sum` / `sumULift`, composition `Q ◃ P`, `DeterministicTransitions`. |
 | [`PolyFun/IPFunctor/M.lean`](../../PolyFun/IPFunctor/M.lean) | `IPFunctor.IM P i`, the indexed final coalgebra for `P : Endo I`: audit-visible sigma-erased representation with root/all-edge coherence, constructor/destructor equivalence, corecursor equations, uniqueness, and a cast-free indexed bisimulation principle. |
+| [`PolyFun/IPFunctor/Nested.lean`](../../PolyFun/IPFunctor/Nested.lean) | Nested inductive types as indexed W-types: the indexed W-type `IPFunctor.W P i`, container families `ContainerFamily J` with `Tree R α j` and its container presentation `treeEquiv` [AAG05], nested signatures `NestSig J` with the nested type `T`, `equivW : S.T ≃ S.compPFunctor.W`, the mutual translation `mutualPoly : Endo (Option J)` with `equivMutual`/`equivMutualAux`, the recursor correspondence `rec_toW`/`rec_toWAux`, good algebras (`IPFunctor.W.IsGood`, `equivOfGood`, `rec_corr`, `rec_unique`, `NestSig.equivOfGood`, `rec_fold_toW`), and iterated nesting `ContainerFamily.comp`/`compTreeEquiv`. |
 | [`PolyFun/IPFunctor/Free/Family.lean`](../../PolyFun/IPFunctor/Free/Family.lean) | **Primitive `IPFunctor.IFreeM P X : I → Type`** for `P : Endo I` and `X : I → Type` (state-indexed return family). Family-polymorphic `bind` and `imap` with independent leaf universes, the bind and map laws, `inductionOn`, `construct`, `mapM`, `toSigmaFreeM`, injectivity / equation lemmas. |
 | [`PolyFun/IPFunctor/Free/Basic.lean`](../../PolyFun/IPFunctor/Free/Basic.lean) | `IPFunctor.FreeM P s α := IFreeM P (fun _ => α) s` — the constant-family specialization. Constructors `pure` / `liftBind` (as `@[match_pattern]` aliases over `IFreeM`), `lift` (shape) / `liftObj` (object), `bind` (state-polymorphic), `Functor` / `LawfulFunctor`, `inductionOn`, `construct`, `mapM`, `erase` (forgetful to `PFunctor.FreeM` under `[Unique I]`), `toSigmaFreeM`. |
 | [`PolyFun/IPFunctor/Free/Indexed.lean`](../../PolyFun/IPFunctor/Free/Indexed.lean) | `IPFunctor.FreeM₂ P s t α := IFreeM P (fun u => PSigma (fun _ : u = t => α)) s` — the terminal-state-marker specialization. `bind` chains indices positionally; carries `IndexedMonad` / `LawfulIndexedMonad` instances. Forgetful coercion `toFreeM`. |
@@ -145,6 +146,10 @@ which corresponds exactly to `IFreeM.bind` at the constant family.
 The induction principle (`IPFunctor.FreeM.inductionOn`) takes a state-indexed
 motive `C : ∀ s, IPFunctor.FreeM P s α → Prop` — necessary because `liftBind`'s
 continuation lands at a different state from its parent.
+
+On an interface with a unique index, `IPFunctor.FreeM.eraseEquiv` identifies
+indexed programs with ordinary trees. The equation `IPFunctor.FreeM.erase_bind`
+transports sequencing. It uses uniqueness at each leaf to choose the continuation.
 
 ### `IPFunctor.FreeM₂ P s t α` (terminal-state marker)
 

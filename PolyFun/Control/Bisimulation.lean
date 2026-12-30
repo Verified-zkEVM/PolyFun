@@ -748,10 +748,8 @@ section Cslib
 theorem isStrongBisimulation_iff {L₁ : LTS.{uObs, uState₁, uMove₁} Obs}
     {L₂ : LTS.{uObs, uState₂, uMove₂} Obs} {rel : L₁.State → L₂.State → Prop} :
     IsStrongBisimulation L₁ L₂ rel ↔ Cslib.LTS.IsBisimulation L₁.toLts L₂.toLts rel :=
-  ⟨fun h => Cslib.LTS.IsBisimulation.isSimulation_iff.mpr
-      ⟨isStrongSimulation_iff.mp h.forward, isStrongSimulation_iff.mp h.backward⟩,
-    fun h => ⟨isStrongSimulation_iff.mpr h.isSimulation,
-      isStrongSimulation_iff.mpr h.flip_isSimulation⟩⟩
+  ⟨fun h _ _ hr _ => ⟨fun _ hs => h.forward hr hs, fun _ hs => h.backward hr hs⟩,
+    fun h => ⟨fun {_ _} hr {l t} hs => (h hr l).1 t hs, fun {_ _} hr {l t} hs => (h hr l).2 t hs⟩⟩
 
 /-- Two states are strongly bisimilar exactly when they are cslib-bisimilar in the
 projections. -/
