@@ -20,10 +20,11 @@ interface `Examples.IO.AppendLog`. A program can append one entry or read every 
 order of recording. An append answers with an explicit failure, so a program acknowledges an
 entry only after the log accepted it.
 
-The same program runs against a list held in `StateM` and against a file. The file holds one JSON
-value per line. The file handler checks, before it writes a line, that the line decodes to an
-entry with the same encoding. It flushes each line, which does not prove durability after a
-loss of power. If a write fails, the handler cuts the file back to its earlier length.
+The same program runs against a list held in `StateM` and against a file. Each JSON record
+ends in a newline. The file handler checks, before it writes a line, that the line decodes
+to an entry with the same encoding. It flushes each line, which does not prove durability
+after a loss of power. If a write fails, the handler tries to cut the file back to its
+earlier length.
 
 ## Main definitions
 
@@ -132,14 +133,17 @@ def encodeLine [Lean.ToJson ε] (entry : ε) : String :=
 def decodeLine [Lean.FromJson ε] (line : String) : Except String ε :=
   Lean.Json.parse line >>= Lean.fromJson?
 
-/-- Read every entry of a log file, oldest first. A missing file is an empty log. A line that
-does not decode is an error that names the line, so a damaged file is never read as a shorter
-log. -/
+/-- Read the entries in order. A missing file is an empty log. Each record must end with
+a newline. Even a valid JSON value can be the prefix of a longer one, and a later append
+would join the two records. -/
 def load [Lean.FromJson ε] (path : FilePath) : IO (List ε) := do
   unless ← path.pathExists do return []
-  let lines := (← IO.FS.lines path).toList
+  let contents ← IO.FS.readFile path
+  let lines := contents.lines.toList
+  unless contents.isEmpty || contents.back == '\n' do
+    throw (IO.userError s!"{path}:{lines.length}: missing newline at end of record")
   lines.zipIdx.mapM fun (line, index) ↦
-    match decodeLine line with
+    match decodeLine line.copy with
     | .ok entry => pure entry
     | .error error => throw (IO.userError s!"{path}:{index + 1}: {error}")
 
@@ -149,10 +153,10 @@ def cutBack (path : FilePath) (size : Nat) : IO Unit :=
     let _ ← handle.read size.toUSize
     handle.truncate
 
-/-- Write the line of `entry` at the end of the file and flush it. The write happens only if
-the line decodes to an entry with the same line. A write can stop partway, for example on a full
-disk. The file is then cut back to its earlier length, so the next line does not join a partial
-one. If that fails too, the partial line stays and `load` reports it. -/
+/-- Append one record and flush it. The caller must start with an empty file or a log that
+ends in a newline. The write happens only if the record decodes to an entry with the same
+encoding. A write can stop partway, for example on a full disk. The handler then cuts the file
+back to its earlier length. If that also fails, `load` rejects an unterminated line. -/
 def writeLine [Lean.ToJson ε] [Lean.FromJson ε] (path : FilePath) (entry : ε) : IO Unit := do
   let line := encodeLine entry
   match decodeLine (ε := ε) line with

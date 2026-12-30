@@ -231,10 +231,11 @@ terminal, clock or file.
 
 A program that keeps its state as a log of entries asks `AppendLog` to append and to read.
 An append answers `Except String Unit`, so the program can acknowledge an entry only after the
-log accepted it. `AppendLog.openFile` records one JSON value per line and holds a mutex for the
-whole of each request. It flushes each line, which does not prove durability after a loss of
-power. `logMemoryHandler` keeps the entries in a `LogMemory`. Its `refusing` flag makes every
-append fail, so a test can check what a program does when the log fails.
+log accepted it. `AppendLog.openFile` rejects a nonempty file without a final newline.
+Otherwise, appending `2` after a bare `1` would turn two records into `12`. The handler holds
+a mutex for the whole of each request. It flushes each JSON line, which does not prove
+durability after a loss of power. `logMemoryHandler` keeps the entries in a `LogMemory`. Its
+`refusing` flag makes every append fail, so a test can check what a program does when the log fails.
 [Log and clock regressions](../../PolyFunTest/IO/AppendLog.lean)
 
 `Web` is the interface of a web server: a position is a request and its direction is the

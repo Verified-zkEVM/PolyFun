@@ -89,6 +89,16 @@ def fileChecks : IO Unit := IO.FS.withTempDir fun dir ↦ do
   let answer : List Visit ← reopened .read
   unless answer == visits do
     throw (IO.userError "the file was not cut back to its whole lines")
+  -- A bare number parses as JSON even when a partial write lost its final newline.
+  let counts := dir / "counts.jsonl"
+  IO.FS.writeFile counts "1"
+  if (← (AppendLog.openFile (ε := Nat) counts).toBaseIO).isOk then
+    throw (IO.userError "opening an unterminated record would join it to the next append")
+  IO.FS.writeFile counts "1\r\n"
+  let counter ← AppendLog.openFile (ε := Nat) counts
+  let status : Except String Unit ← counter (.append 2)
+  unless status.isOk && (← AppendLog.load (ε := Nat) counts) == [1, 2] do
+    throw (IO.userError "the two numbers did not remain separate")
   IO.println "append log file: ok"
 
 /-- info: append log file: ok -/
