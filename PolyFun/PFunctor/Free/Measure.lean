@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Free.Basic
 public import PolyFun.PFunctor.Measure
+import PolyFun.PFunctor.Handler.Free
 public import ToCslib.MeasureTheory.Measure.Subprobability
 
 /-!
@@ -186,6 +187,19 @@ theorem measureFold_liftM {Q : PFunctor.{uQ, u}} [∀ b, MeasurableSpace (Q.B b)
       simp only [← ih]
       exact measureFold_bind ν (handler a) _ Measurable.of_discrete
 
+/-- Relabelling a program pushes each target answer measure back through the reply map.
+Different requests may have the same image. -/
+theorem measureFold_mapLens {Q : PFunctor.{uQ, u}} [∀ b, MeasurableSpace (Q.B b)]
+    [∀ b, DiscreteMeasurableSpace (Q.B b)] (ν : (b : Q.A) → Measure (Q.B b))
+    (l : Lens P Q) {γ : Type u} [MeasurableSpace γ] (program : FreeM P γ) :
+    measureFold ν (program.mapLens l) =
+      measureFold (fun a => (ν (l.toFunA a)).map (l.toFunB a)) program := by
+  rw [← Handler.liftM_ofLens, measureFold_liftM]
+  congr 1
+  funext a
+  change measureFold ν (FreeM.map (l.toFunB a) (FreeM.lift (P := Q) (l.toFunA a))) = _
+  rw [measureFold_map_of_measurable _ _ _ Measurable.of_discrete, measureFold_lift]
+
 end MeasureFold
 
 /-! ## The denotation under answer measures -/
@@ -246,6 +260,16 @@ instance isSubprobabilityMeasure_denote [MeasurableSpace α] (program : FreeM P 
 /-! ## Giry composition laws -/
 
 variable [∀ a, DiscreteMeasurableSpace (P.B a)]
+
+/-- If each reply map preserves its answer law, relabelling preserves the law of every program. -/
+theorem denote_mapLens {Q : PFunctor.{uQ, u}} [∀ b, MeasurableSpace (Q.B b)]
+    [∀ b, DiscreteMeasurableSpace (Q.B b)] [Q.AnswerMeasure] (l : Lens P Q)
+    (h : ∀ a, (AnswerMeasure.toMeasure (P := Q) (l.toFunA a)).map (l.toFunB a) =
+      AnswerMeasure.toMeasure (P := P) a) {γ : Type u} [MeasurableSpace γ]
+    (program : FreeM P γ) : denote (program.mapLens l) = denote program := by
+  unfold denote
+  rw [measureFold_mapLens, funext h]
+
 
 /-- Every program over discrete answer types denotes a probability measure, independently of
 the measurable space on its output. -/

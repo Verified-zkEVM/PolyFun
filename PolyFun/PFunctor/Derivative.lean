@@ -186,8 +186,11 @@ theorem plug_snd_eq_funSplitAt_symm (d : (derivative P).Obj α) (v : α) :
 /-- Putting back the value that was taken out gives the layer back. -/
 @[simp]
 theorem plug_unplug (x : P.Obj α) (b : P.B x.fst) : (x.unplug b).1.plug (x.snd b) = x :=
-  Obj.ext rfl <| heq_of_eq <| (plug_snd_eq_funSplitAt_symm (x.unplug b).1 (x.snd b)).trans <|
-    (Equiv.funSplitAt b α).symm_apply_apply x.snd
+  Obj.ext rfl <| heq_of_eq <| funext fun (b' : P.B x.fst) => by
+    change (if h : b' = b then x.snd b else x.snd b') = x.snd b'
+    split
+    · next h => rw [h]
+    · rfl
 
 /-- Taking out the value that was put at the hole gives the context and the value back. -/
 @[simp]
@@ -240,7 +243,10 @@ than the hole, together with the hole. -/
 instance derivativePlug.instIsCartesian (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
     (derivativePlug.{uA, uB, uA₁, uB₁} P).IsCartesian where
   bijective x := by
-    refine Function.bijective_iff_has_inverse.mpr ⟨Sum.elim Subtype.val fun _ => x.1.2, ?_, ?_⟩
+    let fill : {b : P.B x.1.1 // b ≠ x.1.2} ⊕ PUnit.{uB₁ + 1} → P.B x.1.1 :=
+      Sum.elim Subtype.val fun _ => x.1.2
+    refine ⟨Function.LeftInverse.injective (g := fill) ?_,
+      Function.RightInverse.surjective (g := fill) ?_⟩
     · intro (b : P.B x.1.1)
       by_cases h : b = x.1.2
       · exact (congrArg _ (dite_eq_left h)).trans h.symm

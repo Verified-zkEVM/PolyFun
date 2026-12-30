@@ -436,7 +436,12 @@ output `a` of `x` has a continuation `f a` with some output satisfying `p`. -/
 @[simp]
 theorem someOutput_bind (p : β → Prop) (x : m α) (f : α → m β) :
     SomeOutput p (x >>= f) ↔ ∃ a ∈ support x, SomeOutput p (f a) := by
-  simp only [someOutput_iff_exists_support, support_bind, Set.exists_mem_iUnion, exists_prop]
+  constructor
+  · rintro ⟨b, hb, hp⟩
+    obtain ⟨a, ha, hb⟩ := mem_support_bind.mp hb
+    exact ⟨a, ha, b, hb, hp⟩
+  · rintro ⟨a, ha, b, hb, hp⟩
+    exact ⟨b, mem_support_bind.mpr ⟨a, ha, hb⟩, hp⟩
 
 /-- Under exact composition, no output of `pure a` satisfies `p` exactly when `p a` fails. -/
 @[simp]

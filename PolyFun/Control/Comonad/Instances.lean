@@ -214,7 +214,12 @@ instance : LawfulComonad Stream' where
 
 end Stream'
 
--- Define instances for NonEmptyList
+private theorem map_prodAssoc_zip {α β γ : Type u} (as : List α) (bs : List β) (cs : List γ) :
+    ((as.zip bs).zip cs).map (Equiv.prodAssoc α β γ) = as.zip (bs.zip cs) := by
+  induction as generalizing bs cs with
+  | nil => rfl
+  | cons a as ih => cases bs <;> cases cs <;> simp [ih]
+
 namespace NonEmptyList
 variable {α β γ : Type u}
 
@@ -254,8 +259,7 @@ instance : LawfulCoapplicative NonEmptyList where
   coseq_assoc := by
     intro _ _ _ ⟨ha, la⟩ ⟨hb, lb⟩ ⟨hc, lc⟩
     simp only [Functor.map, coseq, zip, NonEmptyList.map, Equiv.prodAssoc_apply]
-    congr 1
-    apply List.ext_getElem <;> simp [Nat.min_assoc]
+    exact congrArg (mk _) (map_prodAssoc_zip la lb lc)
   map_coseq f g wa wb := congrArg (mk (f wa.head, g wb.head)) List.zip_map.symm
 
 theorem filterMap_fromList?_tails_map (f : α → β) (l : List α) :
@@ -463,7 +467,7 @@ instance : LawfulCoapplicative Zipper where
   coseq_assoc := by
     intro _ _ _ ⟨la, fa, ra⟩ ⟨lb, fb, rb⟩ ⟨lc, fc, rc⟩
     simp only [Functor.map, Coseq.coseq, coseq, map, Equiv.prodAssoc_apply]
-    congr 1 <;> apply List.ext_getElem <;> simp [Nat.min_assoc]
+    congr 1 <;> apply map_prodAssoc_zip
   map_coseq := by
     intro _ _ _ _ f g ⟨la, fa, ra⟩ ⟨lb, fb, rb⟩
     simp only [Functor.map, Coseq.coseq, coseq, map, List.zip_map]
