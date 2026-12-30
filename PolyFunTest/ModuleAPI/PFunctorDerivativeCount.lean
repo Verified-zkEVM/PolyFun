@@ -117,6 +117,29 @@ example (P Q : PFunctor.{0, 0}) [∀ a, DecidableEq (P.B a)] (l : Lens (Q * y.{0
     (hl : l.IsCartesian) : Lens.plugOf P (Lens.factorOf l hl) = l :=
   Lens.plugOf_factorOf l hl
 
+example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) (i : σ) :
+    MvPolynomial.pderiv i (mvCountWith P sort w) =
+      mvCountWith (partialDerivative P sort i) (partialDerivativeSort sort i)
+        (fun x => w x.val.1) :=
+  pderiv_mvCountWith sort w i
+
+example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) :
+    MvPolynomial.eval₂Hom Polynomial.C (fun _ => Polynomial.X) (mvCountWith P sort w) =
+      countWith P w :=
+  mvCountWith_diagonal sort w
+
 end Consumer
+
+-- Only the request of weight three offers both sorts. Its two answers give just one
+-- pair, even though the other request contributes two more answers of the first sort.
+example :
+    MvPolynomial.eval (fun _ => 1)
+      (MvPolynomial.pderiv true (MvPolynomial.pderiv false
+        (mvCountWith (⟨Bool, fun _ => Bool⟩ : PFunctor.{0, 0})
+          (fun a b => a && b) (fun a => if a then (3 : ℕ) else 5)))) = 3 := by
+  rw [eval_pderiv_pderiv_mvCountWith _ _ (by decide)]
+  simp [degree, finsum_eq_sum_of_fintype, Finsupp.single_apply]
 
 end PolyFunTest.ModuleAPI.PFunctorDerivativeCount
