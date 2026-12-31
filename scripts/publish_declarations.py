@@ -43,7 +43,7 @@ def matches(run, pr, report):
         and pr["head"]["repo"]["id"] == run["head_repository"]["id"]
         and pr["head"]["ref"] == run["head_branch"]
         and pr["head"]["sha"] == run["head_sha"] == report["head"]
-        and pr["base"]["sha"] == report["base"]
+        and pr["merge_commit_sha"] is not None
         and pr["merge_commit_sha"] == report["merge"]
     )
 
@@ -62,7 +62,13 @@ def publish(run, repo):
     number = report["number"]
     if type(number) is not int or number <= 0:
         raise ValueError("Invalid PR number")
-    if not matches(run, api(f"{root}/pulls/{number}"), report):
+    pr = api(f"{root}/pulls/{number}")
+    if not matches(run, pr, report):
+        return
+    # The PR's base SHA can lag behind its test merge. Check the actual parents
+    # using the merge revision from GitHub, independent of the artifact.
+    merge = api(f"{root}/git/commits/{pr['merge_commit_sha']}")
+    if [p["sha"] for p in merge["parents"]] != [report["base"], report["head"]]:
         return
 
     # Only this trusted renderer supplies Markdown structure and link destinations.

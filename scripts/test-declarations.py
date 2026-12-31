@@ -22,6 +22,13 @@ PR = dict(number=770, state="open", head=dict(sha=HEAD, repo=dict(id=2), ref="to
           base=dict(sha=BASE), merge_commit_sha=MERGE)
 
 
+def artifact(report):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        z.writestr("changes.json", json.dumps(report))
+    return [dict(artifacts=[dict(id=9, size_in_bytes=len(data.getvalue()))]), data.getvalue()]
+
+
 class ReportTests(unittest.TestCase):
     def test_statements_and_namespaces(self):
         new = dict(ROW, line=8, type="u", signature="f [Monad m] [Eval m] : P m")
@@ -68,28 +75,41 @@ class ReportTests(unittest.TestCase):
 
     def test_wrong_target(self):
         self.assertTrue(publisher.matches(RUN, PR, META))
-        for change in (dict(state="closed"), dict(base=dict(sha=HEAD)), dict(merge_commit_sha=HEAD),
+        for change in (dict(state="closed"), dict(merge_commit_sha=None), dict(merge_commit_sha=HEAD),
                        dict(head=dict(PR["head"], sha=BASE)), dict(head=dict(PR["head"], repo=dict(id=3)))):
             self.assertFalse(publisher.matches(RUN, dict(PR, **change), META))
         self.assertFalse(publisher.matches(dict(RUN, pull_requests=[dict(number=1)]), PR, META))
 
     @patch("publish_declarations.api")
+    def test_compare_against_test_merge_parents(self, api):
+        # The PR API can still report the old base after GitHub rebuilds the test merge.
+        stale = dict(PR, base=dict(sha="d" * 40))
+        for parents, publish in [([BASE, HEAD], True), ([stale["base"]["sha"], HEAD], False),
+                                 ([BASE, BASE], False), ([BASE], False)]:
+            api.side_effect = [*artifact(META), stale,
+                               dict(parents=[dict(sha=sha) for sha in parents]), [], {}]
+            publisher.publish(RUN, REPO)
+            self.assertEqual(api.call_args_list[3].args, (f"repos/{REPO}/git/commits/{MERGE}",))
+            if publish:
+                self.assertEqual(api.call_args.args[1], "POST")
+            else:
+                self.assertEqual(api.call_count, 4)
+            api.reset_mock()
+
+    @patch("publish_declarations.api")
     def test_publish_once_and_refresh(self, api):
-        data = io.BytesIO()
-        with zipfile.ZipFile(data, "w") as z:
-            z.writestr("changes.json", json.dumps(META))
+        merge = dict(parents=[dict(sha=BASE), dict(sha=HEAD)])
         for actor, old, expected in [
             ("contributor", 41, "POST"), ("github-actions[bot]", 41, "PATCH"),
             ("github-actions[bot]", 42, None), ("github-actions[bot]", 43, None),
         ]:
             comment = dict(id=10, user=dict(login=actor), body=f"{publisher.MARKER}{old} 1 -->")
-            api.side_effect = [dict(artifacts=[dict(id=9, size_in_bytes=200)]),
-                               data.getvalue(), PR, [comment], {}]
+            api.side_effect = [*artifact(META), PR, merge, [comment], {}]
             publisher.publish(RUN, REPO)
             if expected:
                 self.assertEqual(api.call_args.args[1], expected)
             else:
-                self.assertEqual(api.call_count, 4)
+                self.assertEqual(api.call_count, 5)
             api.reset_mock()
 
 

@@ -207,9 +207,10 @@ when the toolchain or manifest changes. A missing baseline is reported as unavai
 Merge queue builds skip the report.
 
 After a successful CI run, the [publisher](../../.github/workflows/declaration-comment.yml)
-runs from the default branch. It verifies the live PR and revisions, reads the JSON
-artifact as data and renders a single comment that it updates on new runs. It never
-checks out the PR. See GitHub's [secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+runs from the default branch. It checks the live PR and verifies the base and head
+against the two parents of its current test merge. The base SHA on the PR itself can
+lag behind the merge. The publisher reads the JSON artifact as data and updates one
+comment on new runs. It never checks out the PR. See GitHub's [secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
 
 For a local comparison, build each revision with the same pins and save a separate
 inventory from each checkout. Use the same version of the sweep executable for both.

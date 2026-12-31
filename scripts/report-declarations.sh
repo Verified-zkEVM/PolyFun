@@ -20,27 +20,29 @@ if [[ $GITHUB_EVENT_NAME != pull_request ]]; then
   exit 0
 fi
 
+# The event can still name an older base after GitHub refreshes the test merge.
 merge=$(git rev-parse HEAD)
+base=$(git rev-parse HEAD^1)
 report() {
   uv run --no-project --python 3.12 python scripts/declarations.py \
     "$1" "$2" "$RUNNER_TEMP/declarations" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
-    "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA" "$merge"
+    "$PR_NUMBER" "$base" "$HEAD_SHA" "$merge"
 }
 # Leave an explicit unavailable report even on a timeout or an incompatible base.
 report - - > "$scratch/unavailable"
-[[ $(git rev-parse HEAD^1) == "$BASE_SHA" && $(git rev-parse HEAD^2) == "$HEAD_SHA" ]] || exit 1
-if ! git diff --quiet "$BASE_SHA" HEAD -- lean-toolchain lake-manifest.json; then
+[[ $(git rev-parse HEAD^2) == "$HEAD_SHA" ]] || exit 1
+if ! git diff --quiet "$base" HEAD -- lean-toolchain lake-manifest.json; then
   echo "The toolchain or manifest changed. Skipping the declaration comparison."
   cat "$scratch/unavailable" >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
 
 before="$cache/inventory.json"
-if [[ ! -s $before || ! -f $cache/tree || $(cat "$cache/tree") != "$(git rev-parse "$BASE_SHA^{tree}")" ]]; then
+if [[ ! -s $before || ! -f $cache/tree || $(cat "$cache/tree") != "$(git rev-parse "$base^{tree}")" ]]; then
   # A stacked PR often targets a branch other than main. Build that exact base, sharing the
   # pinned packages and copying the compiled modules so Lake can reuse unchanged work.
-  echo "Building the base inventory for $BASE_SHA"
-  git worktree add --quiet --detach "$scratch/base" "$BASE_SHA"
+  echo "Building the base inventory for $base"
+  git worktree add --quiet --detach "$scratch/base" "$base"
   trap 'git worktree remove "$scratch/base"; rm -rf "$scratch"' EXIT
   before="$scratch/base.json"
   mkdir -p "$scratch/base/.lake"
