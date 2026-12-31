@@ -46,6 +46,8 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 
 ## Main statements
 
+- `PFunctor.FreeM.Path.le_charge_of_mem_positions` bounds the price of each request on the path
+  by its total charge in a canonical order.
 - `PFunctor.FreeM.Path.charge_le_of_isChargeBound`: starting spend plus any completed path's
   charge stays within the structural bound.
 - `PFunctor.FreeM.Path.isChargeBound_of_forall_charge_le`: the converse holds with a canonical
@@ -57,6 +59,8 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 - `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
 - `PFunctor.FreeM.withPath_bind`: a bind run with its path runs the two parts with theirs.
 - `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
+- `PFunctor.FreeM.Path.charge_ofFnM`: when each entry has a fixed charge, building a vector
+  adds those charges in index order.
 - `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
 - `PFunctor.FreeM.Path.positions_joinBind`: a joined path visits the positions of its first part,
   then those of its second.
@@ -139,6 +143,12 @@ theorem charge_liftBind [Add ω] [Zero ω] (a : P.A) (next : P.B a → FreeM P �
     charge c (FreeM.liftBind a next) ⟨answer, tail⟩ = c a + charge c (next answer) tail :=
   rfl
 
+/-- A single request costs its declared price on every reply. -/
+theorem charge_lift [AddZeroClass ω] (a : P.A) (p : Path (FreeM.lift (P := P) a)) :
+    charge c (FreeM.lift a) p = c a := by
+  rcases p with ⟨_, _⟩
+  exact add_zero _
+
 /-- A zero charge costs nothing along a path. -/
 @[simp]
 theorem charge_const_zero [AddZeroClass ω] (x : FreeM P α) (p : Path x) :
@@ -157,6 +167,14 @@ theorem charge_eq_traceList_charge [AddMonoid ω] (x : FreeM P α) (p : Path x) 
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
     exact congrArg (c a + ·) (ih b p)
+
+/-- In a canonical order, every request on a path costs at most the total path charge. -/
+theorem le_charge_of_mem_positions [AddMonoid ω] [Preorder ω] [CanonicallyOrderedAdd ω]
+    (c : P.A → ω) {p : FreeM P α} {r : Path p} {a : P.A}
+    (ha : a ∈ positions p r) : c a ≤ charge c p r := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp ha
+  rw [charge_eq_traceList_charge, TraceList.charge]
+  exact List.le_sum_of_mem (List.mem_map.mpr ⟨i, hi, rfl⟩)
 
 /-- The number of calls along a path is its unit charge. -/
 theorem length_eq_charge_one (x : FreeM P α) (p : Path x) :
@@ -265,6 +283,20 @@ theorem charge_splitBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α 
   | liftBind a r ih =>
     rcases q with ⟨b, q⟩
     exact (congrArg (c a + ·) (ih b q)).trans (add_assoc _ _ _).symm
+
+/-- If each entry has the same charge on all its paths, every completed path through
+`Vector.ofFnM f` pays the sum of the entry charges in index order. -/
+theorem charge_ofFnM [AddMonoid ω] {n : ℕ} (f : Fin n → FreeM P α) (B : Fin n → ω)
+    (hf : ∀ i (p : Path (f i)), charge c (f i) p = B i) :
+    ∀ p : Path (Vector.ofFnM f), charge c (Vector.ofFnM f) p = (List.ofFn B).sum := by
+  induction n with
+  | zero =>
+    rw [Vector.ofFnM_zero]
+    simp [charge_pure]
+  | succ n ih =>
+    rw [Vector.ofFnM_succ', List.ofFn_succ, List.sum_cons]
+    intro p
+    erw [charge_splitBind, hf, charge_splitBind, ih _ _ (fun i => hf i.succ), charge_pure, add_zero]
 
 /-- Join a completed path through `x` with a completed path through the continuation at its
 output: the inverse of `splitBind`. -/
@@ -561,7 +593,7 @@ theorem exists_path_liftM_iff (h : (a : P.A) → FreeM Q (P.B a)) (d : Q.A → �
 
 end Exact
 
-/-- With subsingleton answers a program has exactly one completed path. -/
+/-- With subsingleton answers a program has at most one completed path. -/
 instance subsingleton [∀ a, Subsingleton (P.B a)] (x : FreeM P α) : Subsingleton (Path x) := by
   induction x using FreeM.rec with
   | pure a => exact inferInstanceAs (Subsingleton PUnit)

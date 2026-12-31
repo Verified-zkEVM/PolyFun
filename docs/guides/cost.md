@@ -160,6 +160,30 @@ monotone total roll bound for an input family into a CSLib query upper bound. Th
 fail. A program that asks the same Boolean question twice and asks a third time if the answers
 differ takes exactly two steps for every fixed oracle. Its tree admits a three-step path.
 
+In a canonical order, each visited request costs at most the path charge
+(`Path.le_charge_of_mem_positions`). If a run under a section `f` costs at most `b`, a second
+section that agrees with `f` on every request priced at most `b` selects the same path
+(`Path.ofHandler_eq_of_agree_of_charge_le`). For a lower bound, find requests where changing
+just that answer changes the output. With commutative addition the run under `f` pays at least
+the sum of their prices, counting each request once (`Path.sum_le_charge_of_sensitive`).
+The [flag and number example](../../PolyFunTest/PFunctor/Free/Sections.lean) returns a number
+when a flag is set and zero otherwise. If the flag is set and the number is nonzero, any correct
+program must read both. Some run returning zero must also read both. Of the two first visits,
+take the later one. Change only that reply, clearing the flag or setting the number to zero.
+The program must still reach that request. This works for any nonempty set of visited requests
+(`Path.exists_mem_preserving_visits`). `Path.sum_le_charge_of_subset_positions` adds the
+prices of the requests that the second run must visit.
+
+An odd count can force all the visits even when no single input is sensitive to every bit.
+Assign each input bit a request. Changing that bit may change the answer to its request
+alone. If acceptance depends only on the path and an odd number of bit strings are accepted,
+some accepting run visits every assigned request
+(`Path.exists_forall_mem_positions_of_odd_card`). Otherwise one could choose an unread bit
+from each path and flip it to pair up the accepted strings. The path, hence the choice of bit,
+would stay the same. For example, `x && (y || z)` accepts three inputs. Every program computing
+it must read all three bits on some accepting run. See
+[the three-bit example](../../PolyFunTest/PFunctor/Free/Parity.lean).
+
 The calculus:
 
 - `Path.splitBind` splits a path through `x >>= f` into a path through `x` and one through the
@@ -167,6 +191,10 @@ The calculus:
   `joinBind_splitBind`). The charge adds (`charge_splitBind`, `charge_joinBind`).
   The path a fixed answer selector picks through `x >>= f` joins the paths it picks through `x`
   and through the continuation at that path's output (`Path.ofHandler_bind`).
+- If every path through entry `i` costs `B i`, every path through `Vector.ofFnM f` costs
+  `(List.ofFn B).sum` (`Path.charge_ofFnM`). This counts repeated requests in index order,
+  even for noncommutative costs. For a vector of single reads, `Path.charge_lift` supplies
+  the premise.
 - Paths pull back along lenses and leaf maps (`charge_pullMapLens`, `charge_pullMap`); along a
   lens whose charges agree up to an additive map, the charge is that map applied
   (`charge_mapLens_eq_map`).
@@ -176,7 +204,8 @@ The calculus:
   output satisfies a predicate such as success (`charge_liftM_le_of_forall_output`). Exactly, the
   paths through a simulated program are the source paths together with a path through each call's
   implementation returning the answer taken (`exists_path_liftM_iff`, with `Demand`).
-- With subsingleton answers there is exactly one path (`forall_charge_le_iff_ofHandler`).
+- With subsingleton answers there is at most one completed path. An answer selector supplies
+  one, so it suffices to bound its charge (`forall_charge_le_iff_ofHandler`).
 - A program relabelled into a common interface, followed by relabelled continuations, has every
   path within the sum of the two path budgets (`charge_bind_mapLens_le`), over any presentation of
   the common interface. Each of its paths splits into a path through the program and one through
@@ -194,8 +223,8 @@ at most `bound` (`Decoration.AllLE`) bound it by `length • bound` (`chargeDec_
 
 **Non-additive valuations.** Some costs are not additive under sequencing.
 `TraceList.freshCharge w K t` (`PolyFun/PFunctor/Charge.lean`) charges each position of `t`
-outside `K` once, however often it is called: the weighted count of distinct new queries. It is
-subadditive under concatenation (`freshCharge_mul_le`), at most the additive charge
+outside `K` once, however often it is called. With commutative addition and a canonical preorder,
+this charge is subadditive under concatenation (`freshCharge_mul_le`), at most the additive charge
 (`freshCharge_le_charge`), and antitone in the set of known positions (`freshCharge_antitone`).
 
 ### Observing a budget

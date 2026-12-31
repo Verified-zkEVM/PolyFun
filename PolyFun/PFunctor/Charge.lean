@@ -106,7 +106,7 @@ however often it is called. -/
 def freshCharge (w : P.A → ω') (K : Finset P.A) (t : TraceList P) : ω' :=
   ∑ a ∈ t.positions.toFinset \ K, w a
 
-variable [PartialOrder ω'] [CanonicallyOrderedAdd ω'] (w : P.A → ω')
+variable [Preorder ω'] [CanonicallyOrderedAdd ω'] (w : P.A → ω')
 
 /-- A fresh charge is subadditive under concatenation: a position new to both halves is charged
 once. -/
