@@ -149,7 +149,7 @@ theorem _root_.PFunctor.Lens.IsInterfaceAdmissible.comp [DecidableEq q.A] [Decid
     {src : InterfaceBoundary C p} {mid : InterfaceBoundary C q} {tgt : InterfaceBoundary C r}
     {l : Lens q r} {l' : Lens p q} (h : l.IsInterfaceAdmissible C mid tgt)
     (h' : l'.IsInterfaceAdmissible C src mid) : (l ∘ₗ l').IsInterfaceAdmissible C src tgt where
-  onPos := show C.Hom _ _ (l.toFunA ∘ l'.toFunA) from C.comp_mem h'.onPos h.onPos
+  onPos := (C.comp_mem h'.onPos h.onPos :)
   onPull :=
     (C.comp_mem
       (P.pair_mem (C.comp_mem (P.pairRight_mem h'.onPos) h.onPull) (P.fst_mem src.pos tgt.idx))
@@ -165,7 +165,7 @@ theorem _root_.PFunctor.Lens.IsAdmissible.isInterfaceAdmissible [DecidableEq q.A
     (h : lens.IsAdmissible C bd posRep idxRep) :
     lens.IsInterfaceAdmissible C bd.interface ⟨posRep, idxRep⟩ where
   onPos := h.onPos
-  onPull := (C.comp_mem (P.pairRight_mem (S.inr_mem bd.out bd.pos)) h.onPull).congr fun _ => rfl
+  onPull := C.comp_mem (P.pairRight_mem (S.inr_mem bd.out bd.pos)) h.onPull
 
 /-- In a distributive class, a lens admissible between represented interfaces is admissible at
 every realizability boundary over the source: the pullback of a returned value is the constant
@@ -194,7 +194,7 @@ theorem _root_.PFunctor.Lens.IsAdmissible.comp [DecidableEq q.A] [DecidableEq r.
     {idxR : C.Str r.Idx} {l : Lens q r} {l' : Lens p q}
     (h : l.IsAdmissible C (bd.withInterface posQ idxQ) posR idxR)
     (h' : l'.IsAdmissible C bd posQ idxQ) : (l ∘ₗ l').IsAdmissible C bd posR idxR where
-  onPos := show C.Hom _ _ (l.toFunA ∘ l'.toFunA) from C.comp_mem h'.onPos h.onPos
+  onPos := (C.comp_mem h'.onPos h.onPos :)
   onPull := by
     refine (C.comp_mem
       (P.pair_mem

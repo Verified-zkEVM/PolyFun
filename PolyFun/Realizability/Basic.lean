@@ -238,11 +238,8 @@ structure Composable {γ : Type u} (bd₁ : Boundary C p α β)
 theorem eq_mid_of_composable {γ : Type u} {bd₁ : Boundary C p α β}
     {bd₂ : Boundary C p β γ} (h : bd₁.Composable bd₂) :
     bd₂ = bd₁.mid bd₂.out := by
-  obtain ⟨input, out, pos, idx⟩ := bd₂
-  obtain ⟨hinput, hpos, hidx⟩ := h
-  subst hinput
-  subst hpos
-  subst hidx
+  obtain ⟨_, _, _, _⟩ := bd₂
+  obtain ⟨rfl, rfl, rfl⟩ := h
   rfl
 
 /-- Replace the interface representations of a boundary, keeping the input and
@@ -334,40 +331,40 @@ variable {C : StepClass.{u, v}} [C.HasProd] [C.HasSum] [C.HasOption]
 
 /-- A bounded realization is in particular a realization. -/
 theorem IsRealizableWithin.isRealizableBy {k : ℕ}
-    (h : IsRealizableWithin C bd program k) : IsRealizableBy C bd program := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R, ((implementsWithin_iff_implements_and_bound R.machine program k).mp hR).1⟩
+    (h : IsRealizableWithin C bd program k) : IsRealizableBy C bd program :=
+  let ⟨R, hR⟩ := h
+  ⟨R, ((implementsWithin_iff_implements_and_bound R.machine program k).mp hR).1⟩
 
 /-- A bounded realization certifies that the program itself fits the budget: the
 resource bound is a property of the syntax, extracted from the machine. -/
 theorem IsRealizableWithin.isTotalRollBound {k : ℕ}
     (h : IsRealizableWithin C bd program k) (input : α) :
-    (program input).IsTotalRollBound k := by
-  obtain ⟨R, hR⟩ := h
-  exact ((implementsWithin_iff_implements_and_bound R.machine program k).mp hR).2 input
+    (program input).IsTotalRollBound k :=
+  let ⟨R, hR⟩ := h
+  ((implementsWithin_iff_implements_and_bound R.machine program k).mp hR).2 input
 
 /-- Bounded realizability is monotone in the query budget. -/
 theorem IsRealizableWithin.mono {j k : ℕ}
     (h : IsRealizableWithin C bd program j) (hjk : j ≤ k) :
-    IsRealizableWithin C bd program k := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R, hR.mono hjk⟩
+    IsRealizableWithin C bd program k :=
+  let ⟨R, hR⟩ := h
+  ⟨R, hR.mono hjk⟩
 
 /-- Realizability only depends on the program family through its values. -/
 theorem IsRealizableBy.congr {program' : α → FreeM p β}
     (h : IsRealizableBy C bd program) (hprog : ∀ input, program input = program' input) :
-    IsRealizableBy C bd program' := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R, fun input => (hprog input) ▸ hR input⟩
+    IsRealizableBy C bd program' :=
+  let ⟨R, hR⟩ := h
+  ⟨R, fun input => hprog input ▸ hR input⟩
 
 /-- Bounded realizability only depends on the program family through its
 values. -/
 theorem IsRealizableWithin.congr {program' : α → FreeM p β} {k : ℕ}
     (h : IsRealizableWithin C bd program k)
     (hprog : ∀ input, program input = program' input) :
-    IsRealizableWithin C bd program' k := by
-  obtain ⟨R, hR⟩ := h
-  exact ⟨R, fun input => (hprog input) ▸ hR input⟩
+    IsRealizableWithin C bd program' k :=
+  let ⟨R, hR⟩ := h
+  ⟨R, fun input => hprog input ▸ hR input⟩
 
 end Basic
 

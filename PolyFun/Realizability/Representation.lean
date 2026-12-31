@@ -103,14 +103,10 @@ theorem trans {A : Type u} {a b d : C.Str A} (hab : PolyTranslatable a b)
 
 /-- Admissibility is invariant under polynomially translatable source and target
 representations. -/
-theorem hom_iff {A B : Type u} {a a' : C.Str A} {b b' : C.Str B}
-    (ha : PolyTranslatable a a') (hb : PolyTranslatable b b') (f : A → B) :
-    C.Hom a b f ↔ C.Hom a' b' f := by
-  constructor
-  · intro hf
-    exact (hf.precomp_id ha.backward).postcomp_id hb.forward
-  · intro hf
-    exact (hf.precomp_id ha.forward).postcomp_id hb.backward
+theorem hom_iff {A B : Type u} {a a' : C.Str A} {b b' : C.Str B} (ha : PolyTranslatable a a')
+    (hb : PolyTranslatable b b') (f : A → B) : C.Hom a b f ↔ C.Hom a' b' f :=
+  ⟨fun hf => (hf.precomp_id ha.backward).postcomp_id hb.forward,
+    fun hf => (hf.precomp_id ha.forward).postcomp_id hb.backward⟩
 
 /-- Product representations translate componentwise. -/
 theorem prod [P : C.HasProd] {A B : Type u} {a a' : C.Str A} {b b' : C.Str B}
@@ -210,7 +206,6 @@ def prod {W A B : Type u} (pairing : CodePairing W)
   decode word := (left.decode (pairing.fst word)).bind fun leftValue =>
     (right.decode (pairing.snd word)).map fun rightValue => (leftValue, rightValue)
   decode_encode value := by
-    rcases value with ⟨leftValue, rightValue⟩
     rw [pairing.fst_pair, pairing.snd_pair, left.decode_encode,
       Option.bind_some, right.decode_encode, Option.map_some]
 
@@ -251,19 +246,12 @@ def sigma {W I : Type u} {A : I → Type u} (pairing : CodePairing W)
   decode word := (index.decode (pairing.fst word)).bind fun i =>
     ((value i).decode (pairing.snd word)).map (Sigma.mk i)
   decode_encode entry := by
-    rcases entry with ⟨i, entry⟩
-    simp [pairing.fst_pair, pairing.snd_pair, index.decode_encode,
-      (value i).decode_encode]
+    simp [pairing.fst_pair, pairing.snd_pair, index.decode_encode, (value entry.1).decode_encode]
 
 /-- A semantic coding retraction has an injective encoder. -/
 theorem encode_injective {W A : Type u} (coding : CodeRetract W A) :
-    Function.Injective coding.encode := by
-  intro left right hencode
-  apply Option.some.inj
-  calc
-    some left = coding.decode (coding.encode left) := (coding.decode_encode left).symm
-    _ = coding.decode (coding.encode right) := congrArg coding.decode hencode
-    _ = some right := coding.decode_encode right
+    Function.Injective coding.encode := fun left right hencode =>
+  Option.some.inj <| by rw [← coding.decode_encode left, hencode, coding.decode_encode right]
 
 end CodeRetract
 
@@ -399,35 +387,21 @@ def Realization.translateBoundary (h : left.PolyTranslatable right)
     (R : Realization C left) : Realization C right where
   machine := R.machine
   state := R.state
-  init_mem := (h.input.hom_iff (StepClass.PolyTranslatable.refl R.state)
-    R.machine.init).mp R.init_mem
-  head_mem := ((StepClass.PolyTranslatable.refl R.state).hom_iff h.head
-    R.machine.head).mp R.head_mem
-  update_mem := ((h.stateIdx R.state).hom_iff
-    (StepClass.PolyTranslatable.refl (O.option R.state))
-    R.machine.update?).mp R.update_mem
+  init_mem := R.init_mem.precomp_id h.input.backward
+  head_mem := R.head_mem.postcomp_id h.head.forward
+  update_mem := R.update_mem.precomp_id (h.stateIdx R.state).backward
 
 /-- Unbounded realizability is invariant under componentwise polynomial
 translation of every pinned boundary representation. -/
-theorem isRealizableBy_iff_of_boundary_polyTranslatable
-    (h : left.PolyTranslatable right) :
-    IsRealizableBy C left program ↔ IsRealizableBy C right program := by
-  constructor
-  · rintro ⟨R, hR⟩
-    exact ⟨R.translateBoundary h, hR⟩
-  · rintro ⟨R, hR⟩
-    exact ⟨R.translateBoundary h.symm, hR⟩
+theorem isRealizableBy_iff_of_boundary_polyTranslatable (h : left.PolyTranslatable right) :
+    IsRealizableBy C left program ↔ IsRealizableBy C right program :=
+  ⟨fun ⟨R, hR⟩ => ⟨R.translateBoundary h, hR⟩, fun ⟨R, hR⟩ => ⟨R.translateBoundary h.symm, hR⟩⟩
 
 /-- Bounded realizability is invariant under componentwise polynomial
 translation of every pinned boundary representation, at the same query budget. -/
-theorem isRealizableWithin_iff_of_boundary_polyTranslatable
-    (h : left.PolyTranslatable right) (k : ℕ) :
-    IsRealizableWithin C left program k ↔ IsRealizableWithin C right program k := by
-  constructor
-  · rintro ⟨R, hR⟩
-    exact ⟨R.translateBoundary h, hR⟩
-  · rintro ⟨R, hR⟩
-    exact ⟨R.translateBoundary h.symm, hR⟩
+theorem isRealizableWithin_iff_of_boundary_polyTranslatable (h : left.PolyTranslatable right)
+    (k : ℕ) : IsRealizableWithin C left program k ↔ IsRealizableWithin C right program k :=
+  ⟨fun ⟨R, hR⟩ => ⟨R.translateBoundary h, hR⟩, fun ⟨R, hR⟩ => ⟨R.translateBoundary h.symm, hR⟩⟩
 
 end DynSystem.DynComputation
 
@@ -492,25 +466,17 @@ system, partial update, or private-state layout. -/
 def Realization.translateBoundary (h : left.PolyTranslatable right)
     (R : Realization C left system) : Realization C right system where
   state := R.state
-  expose_mem := ((StepClass.PolyTranslatable.refl R.state).hom_iff h.pos
-    system.expose).mp R.expose_mem
+  expose_mem := R.expose_mem.postcomp_id h.pos.forward
   update? := R.update?
-  update_mem := ((h.stateIdx R.state).hom_iff
-    (StepClass.PolyTranslatable.refl (O.option R.state))
-    R.update?).mp R.update_mem
+  update_mem := R.update_mem.precomp_id (h.stateIdx R.state).backward
   update?_enabled := R.update?_enabled
 
 /-- Structural realizability of a fixed dynamical system is invariant under
 componentwise polynomial translation of its pinned interface
 representations. -/
-theorem isRealizableBy_iff_of_boundary_polyTranslatable
-    (h : left.PolyTranslatable right) :
-    IsRealizableBy C left system ↔ IsRealizableBy C right system := by
-  constructor
-  · rintro ⟨R⟩
-    exact ⟨R.translateBoundary h⟩
-  · rintro ⟨R⟩
-    exact ⟨R.translateBoundary h.symm⟩
+theorem isRealizableBy_iff_of_boundary_polyTranslatable (h : left.PolyTranslatable right) :
+    IsRealizableBy C left system ↔ IsRealizableBy C right system :=
+  ⟨fun ⟨R⟩ => ⟨R.translateBoundary h⟩, fun ⟨R⟩ => ⟨R.translateBoundary h.symm⟩⟩
 
 end DynSystem
 end PFunctor

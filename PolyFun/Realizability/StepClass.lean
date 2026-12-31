@@ -127,7 +127,7 @@ clients transporting a morphism do not depend on the reducibility of function
 composition. -/
 theorem Hom.precomp_id {A B : Type u} {a a' : C.Str A} {b : C.Str B}
     {f : A → B} (hf : C.Hom a b f) (hid : C.Hom a' a id) : C.Hom a' b f :=
-  (C.comp_mem hid hf).congr (fun _ ↦ rfl)
+  C.comp_mem hid hf
 
 /-- Change the target representation along an admissible identity map.
 
@@ -136,7 +136,7 @@ clients transporting a morphism do not depend on the reducibility of function
 composition. -/
 theorem Hom.postcomp_id {A B : Type u} {a : C.Str A} {b b' : C.Str B}
     {f : A → B} (hf : C.Hom a b f) (hid : C.Hom b b' id) : C.Hom a b' f :=
-  (C.comp_mem hf hid).congr (fun _ ↦ rfl)
+  C.comp_mem (g := id) hf hid
 
 /-! ## Products -/
 
@@ -158,25 +158,16 @@ class HasProd (C : StepClass.{u, v}) where
       C.Hom a (prod b d) fun x => (f x, g x)
 
 /-- Admissible functions act on products componentwise. -/
-theorem HasProd.map_mem [P : C.HasProd] {A B A' B' : Type u} {a : C.Str A}
-    {b : C.Str B} {a' : C.Str A'} {b' : C.Str B'} {f : A → A'} {g : B → B'}
-    (hf : C.Hom a a' f) (hg : C.Hom b b' g) :
-    C.Hom (P.prod a b) (P.prod a' b') (Prod.map f g) := by
-  refine (P.pair_mem (C.comp_mem (P.fst_mem a b) hf)
-    (C.comp_mem (P.snd_mem a b) hg)).congr ?_
-  intro x
-  cases x
-  rfl
+theorem HasProd.map_mem [P : C.HasProd] {A B A' B' : Type u} {a : C.Str A} {b : C.Str B}
+    {a' : C.Str A'} {b' : C.Str B'} {f : A → A'} {g : B → B'} (hf : C.Hom a a' f)
+    (hg : C.Hom b b' g) : C.Hom (P.prod a b) (P.prod a' b') (Prod.map f g) :=
+  P.pair_mem (C.comp_mem (P.fst_mem a b) hf) (C.comp_mem (P.snd_mem a b) hg)
 
 /-- Admissible identity maps act componentwise on a product while denoting the
 identity on the underlying product type. -/
-theorem HasProd.map_id_mem [P : C.HasProd] {A B : Type u} {a a' : C.Str A}
-    {b b' : C.Str B} (ha : C.Hom a a' id) (hb : C.Hom b b' id) :
-    C.Hom (P.prod a b) (P.prod a' b') id :=
-  (P.map_mem ha hb).congr (by
-    intro value
-    cases value
-    rfl)
+theorem HasProd.map_id_mem [P : C.HasProd] {A B : Type u} {a a' : C.Str A} {b b' : C.Str B}
+    (ha : C.Hom a a' id) (hb : C.Hom b b' id) : C.Hom (P.prod a b) (P.prod a' b') id :=
+  P.map_mem ha hb
 
 /-- Pairing an admissible function with a fixed second component. -/
 theorem HasProd.pairRight_mem [P : C.HasProd] {A B D : Type u} {a : C.Str A}
@@ -203,12 +194,9 @@ theorem HasProd.withInput_mem [P : C.HasProd] {A B : Type u} {a : C.Str A}
   P.pair_mem hf (C.id_mem a)
 
 /-- Swapping the components of a product is admissible. -/
-theorem HasProd.swap_mem [P : C.HasProd] {A B : Type u} (a : C.Str A)
-    (b : C.Str B) : C.Hom (P.prod a b) (P.prod b a) Prod.swap := by
-  refine (P.pair_mem (P.snd_mem a b) (P.fst_mem a b)).congr ?_
-  intro x
-  cases x
-  rfl
+theorem HasProd.swap_mem [P : C.HasProd] {A B : Type u} (a : C.Str A) (b : C.Str B) :
+    C.Hom (P.prod a b) (P.prod b a) Prod.swap :=
+  P.pair_mem (P.snd_mem a b) (P.fst_mem a b)
 
 /-- Reassociating a product is admissible. -/
 theorem HasProd.assoc_mem [P : C.HasProd] {A B D : Type u} (a : C.Str A)
@@ -239,23 +227,16 @@ class HasSum (C : StepClass.{u, v}) where
       C.Hom (sum a b) d (Sum.elim f g)
 
 /-- Admissible functions act on sums summandwise. -/
-theorem HasSum.map_mem [S : C.HasSum] {A B A' B' : Type u} {a : C.Str A}
-    {b : C.Str B} {a' : C.Str A'} {b' : C.Str B'} {f : A → A'} {g : B → B'}
-    (hf : C.Hom a a' f) (hg : C.Hom b b' g) :
-    C.Hom (S.sum a b) (S.sum a' b') (Sum.map f g) := by
-  refine (S.elim_mem (C.comp_mem hf (S.inl_mem a' b'))
-    (C.comp_mem hg (S.inr_mem a' b'))).congr ?_
-  intro x
-  cases x <;> rfl
+theorem HasSum.map_mem [S : C.HasSum] {A B A' B' : Type u} {a : C.Str A} {b : C.Str B}
+    {a' : C.Str A'} {b' : C.Str B'} {f : A → A'} {g : B → B'} (hf : C.Hom a a' f)
+    (hg : C.Hom b b' g) : C.Hom (S.sum a b) (S.sum a' b') (Sum.map f g) :=
+  S.elim_mem (C.comp_mem hf (S.inl_mem a' b')) (C.comp_mem hg (S.inr_mem a' b'))
 
 /-- Admissible identity maps act componentwise on a sum while denoting the
 identity on the underlying sum type. -/
-theorem HasSum.map_id_mem [S : C.HasSum] {A B : Type u} {a a' : C.Str A}
-    {b b' : C.Str B} (ha : C.Hom a a' id) (hb : C.Hom b b' id) :
-    C.Hom (S.sum a b) (S.sum a' b') id :=
-  (S.map_mem ha hb).congr (by
-    intro value
-    cases value <;> rfl)
+theorem HasSum.map_id_mem [S : C.HasSum] {A B : Type u} {a a' : C.Str A} {b b' : C.Str B}
+    (ha : C.Hom a a' id) (hb : C.Hom b b' id) : C.Hom (S.sum a b) (S.sum a' b') id :=
+  Sum.map_id_id ▸ S.map_mem ha hb
 
 /-! ## Optional values -/
 
@@ -298,12 +279,9 @@ class HasOption (C : StepClass.{u, v}) [P : C.HasProd] where
 
 /-- An admissible identity map acts on optional values while denoting the
 identity on the underlying optional-value type. -/
-theorem HasOption.map_id_mem [C.HasProd] [O : C.HasOption] {A : Type u}
-    {a a' : C.Str A} (ha : C.Hom a a' id) :
-    C.Hom (O.option a) (O.option a') id :=
-  (O.omap_mem ha).congr (by
-    intro value
-    cases value <;> rfl)
+theorem HasOption.map_id_mem [C.HasProd] [O : C.HasOption] {A : Type u} {a a' : C.Str A}
+    (ha : C.Hom a a' id) : C.Hom (O.option a) (O.option a') id :=
+  Option.map_id ▸ O.omap_mem ha
 
 /-- Admissible maps act on the present branch of an optional value while
 retaining a context: the strength of `Option` relative to the class.
@@ -316,8 +294,7 @@ theorem HasOption.omapCtx_mem [P : C.HasProd] [O : C.HasOption]
     (hf : C.Hom (P.prod a e) b f) :
     C.Hom (P.prod (O.option a) e) (O.option b)
       fun y => y.1.map fun j => f (j, y.2) :=
-  (O.obindCtx_mem (C.comp_mem hf (O.some_mem b))).congr fun y => by
-    cases y.1 <;> rfl
+  (O.obindCtx_mem (C.comp_mem hf (O.some_mem b))).congr fun _ => Option.map_eq_bind.symm
 
 /-- A step class in which reading an optional value, with a retained fallback for the absent value,
 is admissible. A machine's total transition reads its partial transition this way, with the state
@@ -374,11 +351,10 @@ theorem IsDistributive.elimCtx_mem [P : C.HasProd] [S : C.HasSum]
     {e : C.Str E} {z : C.Str Z} {f : A × E → Z} {g : B × E → Z}
     (hf : C.Hom (P.prod a e) z f) (hg : C.Hom (P.prod b e) z g) :
     C.Hom (P.prod (S.sum a b) e) z
-      fun x => Sum.elim (fun l => f (l, x.2)) (fun r => g (r, x.2)) x.1 := by
-  refine (C.comp_mem (D.distrib_mem a b e) (S.elim_mem hf hg)).congr ?_
-  intro x
-  cases x with
-  | mk s v => cases s <;> rfl
+      fun x => Sum.elim (fun l => f (l, x.2)) (fun r => g (r, x.2)) x.1 :=
+  (C.comp_mem (D.distrib_mem a b e) (S.elim_mem hf hg)).congr fun
+    | (.inl _, _) => rfl
+    | (.inr _, _) => rfl
 
 /-- Retaining an input alongside the payload of an admissible sum-valued readout of it. This is the
 sum counterpart of `HasProd.withInput_mem`: a case analysis whose branches also read the input
@@ -387,9 +363,7 @@ theorem IsDistributive.withInput_mem [P : C.HasProd] [S : C.HasSum] [D : C.IsDis
     {A B E : Type u} {a : C.Str A} {b : C.Str B} {e : C.Str E} {f : E → A ⊕ B}
     (hf : C.Hom e (S.sum a b) f) :
     C.Hom e (S.sum (P.prod a e) (P.prod b e)) fun x => Sum.map (·, x) (·, x) (f x) :=
-  (C.comp_mem (P.withInput_mem hf) (D.distrib_mem a b e)).congr fun x => by
-    change Sum.elim _ _ (f x) = _
-    cases f x <;> rfl
+  C.comp_mem (P.withInput_mem hf) (D.distrib_mem a b e)
 
 /-- A step class with admissible binary products, sums, their distributivity
 isomorphism, and optional values. Terminal and initial representations are not required.

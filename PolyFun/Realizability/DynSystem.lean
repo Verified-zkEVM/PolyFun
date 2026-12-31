@@ -132,15 +132,13 @@ def update? [DecidableEq p.A] (system : DynSystem State p) :
 theorem update?_of_eq [DecidableEq p.A] (system : DynSystem State p)
     (state : State) (direction : p.B (system.expose state)) :
     system.update? (state, ⟨system.expose state, direction⟩) =
-      some (system.update state direction) := by
-  unfold update?
-  rw [dite_eq_left rfl]
+      some (system.update state direction) :=
+  dite_eq_left rfl
 
 theorem update?_of_ne [DecidableEq p.A] (system : DynSystem State p)
     (state : State) (index : p.Idx) (hne : index.1 ≠ system.expose state) :
-    system.update? (state, index) = none := by
-  unfold update?
-  rw [dite_eq_right hne]
+    system.update? (state, index) = none :=
+  dite_eq_right hne
 
 /-! ## Realizability boundaries and witnesses -/
 
@@ -228,30 +226,18 @@ theorem IsRealizableBy.wrap {C : StepClass.{u, v}} [P : C.HasProd]
     (h : IsRealizableBy C source system) :
     IsRealizableBy C target (system.wrap lens) := by
   obtain ⟨R⟩ := h
-  refine ⟨⟨R.state, ?_,
-    (fun input => (hlens.pull? (system.expose input.1, input.2)).bind
-      fun sourceIndex => R.update? (input.1, sourceIndex)), ?_, ?_⟩⟩
-  · exact (C.comp_mem R.expose_mem hlens.onPos).congr fun _ => rfl
-  · have hpull : C.Hom (P.prod R.state target.idx) (O.option source.idx)
-        fun input => hlens.pull? (system.expose input.1, input.2) := by
-      exact (C.comp_mem (P.map_mem R.expose_mem (C.id_mem target.idx))
-        hlens.onPull).congr fun _ => rfl
-    have hpullState : C.Hom (P.prod R.state target.idx)
-        (P.prod (O.option source.idx) R.state)
-        fun input => (hlens.pull? (system.expose input.1, input.2), input.1) :=
-      P.pair_mem hpull (P.fst_mem R.state target.idx)
-    have hupdate : C.Hom (P.prod source.idx R.state) (O.option R.state)
-        fun input => R.update? (input.2, input.1) := by
-      exact (C.comp_mem (P.swap_mem source.idx R.state) R.update_mem).congr fun _ => rfl
-    exact C.comp_mem hpullState (O.obindCtx_mem hupdate)
-  · intro state direction
-    change q.B (lens.toFunA (system.expose state)) at direction
-    change (hlens.pull? (system.expose state,
-      ⟨lens.toFunA (system.expose state), direction⟩)).bind
-        (fun sourceIndex => R.update? (state, sourceIndex)) =
-      some ((system.wrap lens).update state direction)
-    rw [hlens.pull?_enabled, Option.bind_some, R.update?_enabled]
-    exact congrArg some (wrap_update lens system state direction).symm
+  exact ⟨{
+    state := R.state
+    expose_mem := (C.comp_mem R.expose_mem hlens.onPos :)
+    update? := fun input => (hlens.pull? (system.expose input.1, input.2)).bind
+      fun sourceIndex => R.update? (input.1, sourceIndex)
+    update_mem := C.comp_mem
+      (P.pair_mem (C.comp_mem (P.pairRight_mem R.expose_mem) hlens.onPull)
+        (P.fst_mem R.state target.idx))
+      (O.obindCtx_mem (C.comp_mem (P.swap_mem source.idx R.state) R.update_mem))
+    update?_enabled := fun state direction =>
+      (congrArg (Option.bind · _) (hlens.pull?_enabled (system.expose state) direction)).trans
+        (R.update?_enabled state (lens.toFunB (system.expose state) direction)) }⟩
 
 end DynSystem
 
