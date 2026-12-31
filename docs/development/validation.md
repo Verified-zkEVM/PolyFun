@@ -191,8 +191,9 @@ The report starts with public signatures, additions, removals, attributes and mo
 It also tracks changes to reflexivity, definition bodies and axiom dependencies, including
 `Classical.choice`. The attribute comparison covers declaration kind, instance priority,
 simp membership, reducibility and noncomputability. Counts can overlap. Only declarations
-with source locations enter the comparison. Added and removed private helpers have their
-own section. A proof edit alone usually has no entry.
+with source locations enter the comparison. The private helpers section lists additions,
+removals and changes in dependence on `Classical.choice`. The summary counts only public
+declarations. A proof edit alone usually has no entry.
 
 The report compares printed signatures and fingerprints of elaborated types. A change
 in pretty printing can flag an unchanged type. A proof field can change a definition's

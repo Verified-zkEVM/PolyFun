@@ -50,6 +50,9 @@ def compare(before, after):
         if (a or b)["private"]:
             if not a or not b:
                 add("Private helpers", "Added" if b else "Removed")
+            elif (CHOICE in a["axioms"]) != (CHOICE in b["axioms"]):
+                change = "Gained" if CHOICE in b["axioms"] else "Lost"
+                add("Private helpers", f"{change} {CHOICE}")
             continue
         if not a or not b:
             row = a or b

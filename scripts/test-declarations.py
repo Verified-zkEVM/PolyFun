@@ -43,6 +43,18 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(len(g[field]), 1)
         self.assertEqual(len(compare({"f": b}, {"f": a})["Lost choice"]), 1)
 
+    def test_private_choice_changes_stay_out_of_public_counts(self):
+        name = "_private.PolyFun.Loop.0.wpFold_iterateMBody"
+        original = dict(ROW, private=True, axioms=[CHOICE, "propext"])
+        revised = dict(original, line=12, axioms=["propext"])
+        for a, b, change in [(original, revised, "Lost"), (revised, original, "Gained")]:
+            groups = compare({name: a}, {name: b})
+            self.assertEqual(groups["Private helpers"], [
+                ["wpFold_iterateMBody", f"{change} {CHOICE}",
+                 [a["module"], a["line"]], [b["module"], b["line"]]]])
+            self.assertFalse(groups["Lost choice"] or groups["Gained choice"])
+        self.assertFalse(any(compare({name: revised}, {name: dict(revised, line=15)}).values()))
+
     def test_summary(self):
         self.assertIn("unavailable", render(META, REPO, 42))
         bad = "x" + chr(96) + "\n@user [link](bad)"
