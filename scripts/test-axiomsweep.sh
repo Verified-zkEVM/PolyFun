@@ -69,8 +69,12 @@ lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Unimported --ou
 
 cmp "$TAINTED_REPORT" "$TAINTED_REPORT_2"
 
+lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
+  --declarations "$FIXTURE_TMP/declarations.json"
+
 uv run --no-project --python 3.12 python - "$CLEAN_REPORT" "$TAINTED_REPORT" "$UNIMPORTED_REPORT" <<'PY'
 import json
+from pathlib import Path
 import sys
 
 clean_path, tainted_path, unimported_path = sys.argv[1:]
@@ -81,6 +85,12 @@ with open(tainted_path, encoding="utf-8") as stream:
     tainted = json.load(stream)
 with open(unimported_path, encoding="utf-8") as stream:
     unimported = json.load(stream)
+
+with open(Path(clean_path).with_name("declarations.json"), encoding="utf-8") as stream:
+    inventory = json.load(stream)
+base = inventory["PolyFunAxiomSweepTestFixtures.Clean.base"]
+assert base["signature"].endswith("base : Nat") and base["kind"] == "def"
+assert base["body"] is not None and not base["private"] and not base["axioms"]
 
 clean_entries = {entry["name"]: entry for entry in clean["declarations"]}
 tainted_entries = {entry["name"]: entry for entry in tainted["declarations"]}
@@ -221,6 +231,8 @@ expect_log stale-build 'Stale/Broken.lean'
 expect_status 0 stale-summary sweep_stale --out "$FIXTURE_TMP/stale-summary.json"
 expect_log stale-summary -x -- '- Stale.Broken'
 expect_log stale-summary -x '  sorryAx-tainted: 0'
+expect_status 3 stale-inventory sweep_stale --declarations "$FIXTURE_TMP/stale-declarations.json"
+test ! -e "$FIXTURE_TMP/stale-declarations.json"
 expect_status 3 stale-check sweep_stale --check
 expect_log stale-check -x -- '- Stale.Broken'
 uv run --no-project --python 3.12 python - \

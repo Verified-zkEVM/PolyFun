@@ -136,6 +136,26 @@ jobs:
             !.lake/packages/**/*.setup.json
           key: ${{ steps.deps-outputs.outputs.key }}
 
+      # Save main's inventory with its compiled modules. A PR can restore a cache from
+      # another commit, so the reporter checks the base tree before using an inventory.
+      - name: Report declaration changes
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/report-declarations.sh
+
+      - name: Upload declaration report
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: declarations-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/declarations
+          retention-days: 14
+
       # Keyed by run as well as commit, so a rerun on `main` still saves; restores take the newest
       # match for the same pins.
       - name: Save build cache
@@ -343,6 +363,9 @@ jobs:
 
       - name: Fetch dependency cache
         run: lake exe cache get
+
+      - name: Test declaration reports and comment targeting
+        run: uv run --no-project --python 3.12 python scripts/test-declarations.py
 
       - name: Run test library
         run: |

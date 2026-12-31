@@ -33,6 +33,7 @@ Modes (run after `lake build`):
 ```
 lake exe polyfun-axiomsweep                     # summary only
 lake exe polyfun-axiomsweep --out report.json   # also write the full per-declaration report
+lake exe polyfun-axiomsweep --declarations FILE # write a review inventory from current output
 lake exe polyfun-axiomsweep --check             # fail on taint or out-of-date build output
 ```
 
@@ -202,9 +203,34 @@ lemmas with symbolic names (`.eq_def`, `.congr_simp`) are reported. -/
 def isReportable (n : Name) : Bool :=
   !n.hasMacroScopes && !((privateToUserName? n).getD n).isInternalDetail
 
+/-- Review metadata for declarations that have a source location. The axiom check uses
+all entries, including generated constants. Only the optional inventory needs this view. -/
+private def writeDeclarations (path : String) (targets : Array (Name × Name))
+    (memo : Std.HashMap Name (Array Name)) : CoreM Unit := do
+  let env ← getEnv
+  let simpSet ← Meta.getSimpTheorems
+  let mut rows := #[]
+  for (c, mod) in targets do
+    let some ci := env.find? c | continue
+    let some loc ← findDeclarationRanges? c | continue
+    let signature ← Core.withCurrHeartbeats <| Meta.MetaM.run' (PrettyPrinter.ppSignature c)
+    let rflLemma ← if ci.isTheorem then Meta.isRflTheorem c else pure false
+    let body := if ci.isTheorem then none else (ci.value? true).map (toString ·.hash)
+    rows := rows.push (c.toString, Json.mkObj [
+      ("module", toJson mod.toString), ("line", toJson loc.selectionRange.pos.line),
+      ("private", toJson (isPrivateName c)), ("kind", toJson (kindOf ci)),
+      ("signature", toJson (signature.fmt.pretty 1000)), ("type", toJson (toString ci.type.hash)),
+      ("body", toJson body), ("rfl", toJson rflLemma),
+      ("instance", toJson (← Meta.getInstancePriority? c)), ("simp", toJson (simpSet.isLemma (.decl c))),
+      ("reducibility", toJson (reprStr (← getReducibilityStatus c))),
+      ("noncomputable", toJson (isNoncomputable env c)),
+      ("axioms", toJson (dedupSort ((memo[c]?.getD #[]).map (·.toString))))])
+  IO.FS.writeFile path (Json.mkObj rows.toList).compress
+
 /-- Enumerate the reportable declarations of every module under one of `roots` and
 compute their axiom closures. -/
-def buildEntries (roots : Array Name) (includeGraph : Bool) : CoreM (Array Entry × Nat × Array SorryDependency) := do
+def buildEntries (roots : Array Name) (includeGraph : Bool)
+    (inventory : Option String) : CoreM (Array Entry × Nat × Array SorryDependency) := do
   let env ← getEnv
   let mut targets : Array (Name × Name) := #[]
   let mut seen : Std.HashSet Name := {}
@@ -222,6 +248,7 @@ def buildEntries (roots : Array Name) (includeGraph : Bool) : CoreM (Array Entry
     targets.foldl (init := (({} : Std.HashMap Name (Array Name)), (#[] : Array Name)))
       fun (memo, order) (c, _) => collect env [c] {} memo order
   let memo := repair env order memo0
+  if let some path := inventory then writeDeclarations path targets memo
   let mut entries : Array Entry := #[]
   for (c, mname) in targets do
     let some ci := env.find? c | continue
@@ -320,16 +347,18 @@ def runCheck (cur : Taint) (current : Bool) : IO UInt32 := do
 structure Config where
   roots : Array Name := #[]
   out? : Option String := none
+  inventory : Option String := none
   check : Bool := false
 
 def parseArgs : List String → Config → Except String Config
   | [], cfg => .ok cfg
   | "--check" :: rest, cfg => parseArgs rest { cfg with check := true }
+  | "--declarations" :: path :: rest, cfg => parseArgs rest { cfg with inventory := some path }
   | "--out" :: path :: rest, cfg => parseArgs rest { cfg with out? := some path }
   | "--root" :: mod :: rest, cfg =>
     parseArgs rest { cfg with roots := cfg.roots.push mod.toName }
   | arg :: _, _ => .error s!"axiomsweep: unknown or incomplete argument: {arg}\n\
-      usage: lake exe polyfun-axiomsweep [--out FILE] [--check] [--root MOD]*"
+      usage: lake exe polyfun-axiomsweep [--out FILE] [--declarations FILE] [--check] [--root MOD]*"
 
 end AxiomSweep
 
@@ -340,6 +369,7 @@ private unsafe def runSweep (args : List String) : IO UInt32 := do
     | .error e => IO.eprintln e; return 2
   let roots := if cfg.roots.isEmpty then defaultRoots else cfg.roots
   let current ← lakeBuildCurrent roots
+  if cfg.inventory.isSome && !current then return staleStatus
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← try
@@ -350,7 +380,7 @@ private unsafe def runSweep (args : List String) : IO UInt32 := do
         (roots must be importable modules — glob-based libs without an umbrella \
         module cannot be swept by library name)"
       return (2 : UInt32)
-  let ((entries, moduleCount, sorryGraph), _) ← (buildEntries roots cfg.out?.isSome).toIO
+  let ((entries, moduleCount, sorryGraph), _) ← (buildEntries roots cfg.out?.isSome cfg.inventory).toIO
     { fileName := "<axiomsweep>", fileMap := default } { env }
   let cur := taintOf entries
   let distinctNonstd := cur.nonstandard.foldl (init := (#[] : Array String)) fun acc e =>
