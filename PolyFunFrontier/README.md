@@ -88,7 +88,19 @@ cd PolyFunFrontier
 lake exe cache get                          # Mathlib's cache; CSLib and cslib-frontier build from source
 python3 scripts/check-pins.py               # Python 3.11 or newer
 lake build PolyFunFrontier PolyFunFrontierTest
-lake exe polyfun-axiomsweep --root PolyFunFrontier --check   # PolyFun's zero-debt gate
+
+# The test library is a glob. The sweep imports each test module by name.
+tests=$(find PolyFunFrontierTest -name '*.lean') || exit 1
+if [[ -z "$tests" ]]; then
+  echo 'No Frontier test modules found' >&2
+  exit 1
+fi
+roots=(--root PolyFunFrontier)
+while IFS= read -r file; do
+  module=${file%.lean}
+  roots+=(--root "${module//\//.}")
+done <<< "$tests"
+lake exe polyfun-axiomsweep "${roots[@]}" --check
 ```
 
 Work on this package in its own git worktree. Its path dependency on `..` builds PolyFun into the

@@ -218,3 +218,7 @@ validation. The checker imports the built library and replays its declarations a
 in a fresh kernel environment. The Actions summary records the result and elapsed seconds.
 The composite action in [kernel-replay](../../.github/actions/kernel-replay/action.yml) accepts
 one built module name per line in its `roots` input.
+
+For the machine library, dispatch the Frontier workflow with `replay_frontier` enabled.
+The job runs `lake env leanchecker --fresh PolyFunFrontier` from the nested package.
+The Actions summary records elapsed seconds, peak resident memory in KiB and the exit status.
