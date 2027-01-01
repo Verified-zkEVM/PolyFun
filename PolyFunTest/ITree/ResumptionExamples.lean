@@ -77,7 +77,7 @@ example :
   simp [ofTauFreeITree_toITree]
 
 example (state : {tree : ITree dependentSpec Nat // ITree.TauFree tree}) :
-    toITree (ofTauFreeITree state) = state.1 :=
+    toITree (ofTauFreeITree state) = state.val :=
   toITree_ofTauFreeITree state
 
 example (left right : Resumption dependentSpec Nat)

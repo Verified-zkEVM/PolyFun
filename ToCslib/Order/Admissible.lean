@@ -95,27 +95,19 @@ theorem Admissible.sum {p : α → Prop} {q : β → Prop} (hp : Admissible p) (
   cases h : c 0 with
   | inl a =>
       rw [Sum.ωSup_eq_inl c h]
-      apply hp
-      intro n
+      refine hp _ fun n => ?_
       have hn := hc n
-      rw [← Sum.inl_inlChain c h n] at hn
-      exact hn
+      rwa [← Sum.inl_inlChain c h n] at hn
   | inr b =>
       let swapped := c.map ⟨Sum.swap, Sum.swap_monotone⟩
       have hs : swapped 0 = Sum.inl b := by simp [swapped, h]
-      have supc : ωSup c = (ωSup swapped).swap := by
-        have hh := Sum.ωScottContinuous_swap.map_ωSup c
-        simpa only [Sum.swap_swap] using congrArg Sum.swap hh
-      rw [supc, Sum.ωSup_eq_inl swapped hs]
-      apply hq
-      intro n
-      have heq := congrArg Sum.swap (Sum.inl_inlChain swapped hs n)
+      have supc : (ωSup c).swap = ωSup swapped := Sum.ωScottContinuous_swap.map_ωSup c
+      rw [← Sum.swap_swap (ωSup c), supc, Sum.ωSup_eq_inl swapped hs]
+      refine hq _ fun n => ?_
       have hn := hc n
-      have heq' : Sum.inr (Sum.inlChain swapped hs n) = c n := by
-        simpa only [Sum.swap_inl, swapped, Chain.coe_map, Function.comp_apply,
-          OrderHom.coe_mk, Sum.swap_swap] using heq
-      rw [← heq'] at hn
-      exact hn
+      have hswap : (c n).swap = Sum.inl (Sum.inlChain swapped hs n) :=
+        (Sum.inl_inlChain swapped hs n).symm
+      rwa [← Sum.swap_swap (c n), hswap] at hn
 
 /-- An admissible predicate on values remains admissible when bottom is
 accepted in the lifted domain. -/
@@ -126,11 +118,9 @@ theorem Admissible.withBot {p : α → Prop} (hp : Admissible p) :
   by_cases h : ∃ k, c k ≠ ⊥
   · obtain ⟨k, hk⟩ := h
     rw [WithBot.ωSup_eq_coe_unbotChain c k hk]
-    apply hp
-    intro n
+    refine hp _ fun n => ?_
     have hn := hc (k + n)
-    rw [← WithBot.coe_unbot (c (k + n)) (WithBot.tail_ne_bot c k hk n)] at hn
-    exact hn
+    rwa [← WithBot.coe_unbot (c (k + n)) (WithBot.tail_ne_bot c k hk n)] at hn
   · rw [(WithBot.ωSup_eq_bot_iff c).mpr (by simpa using h)]
     trivial
 

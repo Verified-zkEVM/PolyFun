@@ -43,12 +43,12 @@ the measure modules supply measure-valued instances of those parameters.
 The measure interpretation of a construction lives in a `Measure` companion beside it, in the
 measure home of its area. An area is a directory that holds one kind of construction, together with
 its subdirectories. In `PolyFun/`, the areas with measure modules are `PFunctor/` (polynomial
-interfaces), `PFunctor/Free/` (free programs), `PFunctor/Wiring/` (polynomial wiring),
-`Control/Monad/` (monads), `Control/Domain/` (partial results), `Control/Semantics/` (correspondences),
-`Interaction/Multiparty/` (observations) and `IPFunctor/Scoped/` (scoped syntax). A measure
-interpretation of another kind of construction starts a new area. Each such area has one measure
-home: `<area>/Measure.lean` holds the area's main measure module, and `<area>/Measure/` holds the
-others.
+interfaces), `PFunctor/Free/` (free programs), `PFunctor/Resumption/` (resumptions),
+`PFunctor/Wiring/` (polynomial wiring), `Control/Monad/` (monads), `Control/Domain/` (partial
+results), `Control/Semantics/` (correspondences), `Interaction/Multiparty/` (observations) and
+`IPFunctor/Scoped/` (scoped syntax). A measure interpretation of another kind of construction starts
+a new area. Each such area has one measure home: `<area>/Measure.lean` holds the area's main measure
+module, and `<area>/Measure/` holds the others.
 
 A subdirectory of an area uses the area's home, unless it is an area itself. Free programs
 therefore have one home: a measure reading of their paths, weakest preconditions or costs
@@ -190,6 +190,9 @@ relates kernel comparison to function factorization for deterministic experiment
   map out of a discrete result type (`denote_bind_of_discrete`, `denote_map_of_discrete`), and two
   independent runs, the first with a discrete result type, denote the product measure
   (`denote_bind_bind_prod_mk_eq_prod`).
+  A lens transports an answer law by pushing each target answer through its reply map.
+  `FreeM.measureFold_mapLens` gives this law for a whole program. When the pushed
+  measures agree with the source measures, use `FreeM.denote_mapLens`.
 - **Expectations through the fold**
   ([`Free/Measure/Lintegral`](../../PolyFun/PFunctor/Free/Measure/Lintegral.lean)).
   `OpSpec.lintegral ν` specifies a call at `a` by the integral of its continuation under `ν a`. Its
@@ -227,6 +230,19 @@ relates kernel comparison to function factorization for deterministic experiment
   `Context.measureFold_withHole_singleton_none`), and it is at most one under subprobability
   answers (`Context.reach_le_one`). The answer spaces have measurable singletons, and nothing
   else is assumed of them. The statement at one layer is `PFunctor.Obj.lintegral_snd_plug`.
+- **Where a run stops**
+  ([`Free/Measure/Stopping`](../../PolyFun/PFunctor/Free/Measure/Stopping.lean)).
+  `takeUntil x stop` runs a program to the first cursor at which a rule holds, or to its end. The
+  probability that it ends at a given cursor is the reach of the cursor
+  (`wpFold_lintegral_takeUntil_indicator`, `measureFold_takeUntil_singleton`). The cursor must be
+  one at which the run can end: the rule holds there or the program has finished, and the rule
+  holds nowhere earlier on the way (`mem_support_takeUntil_iff`). At any other cursor the
+  probability is zero (`wpFold_lintegral_indicator_of_notMem_support`). Under the rule
+  `Cursor.atCallOf charged n`, a run can end at every cursor that stands at call `n`
+  (`Cursor.mem_support_takeUntil_atCallOf`). Over countable answers, the value of a program is
+  the sum over these cursors of the reach times the value of what is left
+  (`wpFold_lintegral_eq_tsum_support_takeUntil`), and under probability measures their reaches
+  sum to one (`tsum_reach_support_takeUntil`).
 - **Expected sums over the positions of a run**
   ([`Free/Measure/Positions`](../../PolyFun/PFunctor/Free/Measure/Positions.lean),
   [`Free/Measure/Leaves`](../../PolyFun/PFunctor/Free/Measure/Leaves.lean)).
@@ -287,6 +303,13 @@ relates kernel comparison to function factorization for deterministic experiment
   of sets of `k a` answers under uniform answers, the expected number of runs is at most the fold
   of the answer measures scaled by `k` (`wpFold_find_count_le`), the product of the thresholds
   over a fixed list of requests (`wpFold_find_sample_count_le`).
+
+  For an executable program use `FreeM.findWith S sel leaf t`. A `Display.Selector S` decides
+  when the successful answers support a configuration and picks one when they do.
+  `Display.Selector.subsetsOfCard` tests the cardinality and picks the first successful answers
+  in a supplied enumeration without duplicates. The success and count theorems
+  (`wpFold_findWith_success`, `wpFold_findWith_count_le`) work for every selector.
+  `find` uses classical choice for arbitrary displays. Both programs leave draws to the handler.
 - **The expectation algebras**
   ([`Free/Measure/Expectation`](../../PolyFun/PFunctor/Free/Measure/Expectation.lean),
   [`Monad/Measure/Expectation`](../../PolyFun/Control/Monad/Measure/Expectation.lean)).
@@ -312,13 +335,39 @@ relates kernel comparison to function factorization for deterministic experiment
   measures of total mass at most one, and for every rule, the square of the expectation of `S`
   is at most the expectation over the fork of the product of `S` at the two outputs
   (`sq_wpFold_lintegral_le_forkUntil`). Over discrete answers the two runs can be asked to take
-  different answers at the stopping point (`Path.Forked.Diverges`). The square is then at most
+  different answers at the stopping point (`Path.Forked.Diverges`). At that request the
+  one-hole context isolates the weight of the matching reply. Its contribution is the atom
+  mass times the squared continuation value, averaged over first replies and stopping points
+  (`replyAgreement`). Equivalently, run the fork and keep just the pairs that answer a
+  request with the same reply (`replyAgreement_eq_wpFold_forkUntil`). A pair of leaves
+  contributes zero. The second moment splits exactly into this term and the diverging forks
+  (`wpFold_takeUntil_sq_eq_forkUntil_add_agreement`). For an output-selected rule,
+  `forking_bound_with_agreement` keeps the sum of these terms. The square is then at most
   the expectation over the diverging forks plus `c` times the expectation of `S`, where `c`
   bounds the mass of one answer at the stopping points and `S` vanishes on the runs that end
   before the rule holds (`sq_wpFold_lintegral_le_forkUntil_diverges_add`). `forking_bound` sums
   this bound over a finite family of rules, for the fork whose rule is chosen from the output of
-  the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
-  (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
+  the first run (`forkBy`).
+  For a finite selector, `FreeM.forking_bound_mul` collects the selector masses into
+  a product bound by finite Cauchy–Schwarz. The loss term uses the same atom cap as
+  `FreeM.forking_bound`. The numerical lemma `ENNReal.le_mul_add_rpow_of_mul_tsub_le`
+  solves that inequality when the number of indices is positive.
+  Restricted to one rule, that fork is the fork at the rule
+  (`wpFold_lintegral_forkBy_eq_forkUntil`). For discrete answers,
+  `wpFold_lintegral_forkBy_diverges` computes the mass of divergent pairs selecting the
+  same index. It sums `replyDivergence` over the stops. Each summand integrates the
+  product of continuation values at distinct replies to a single stopped request.
+  This identity needs neither a reachability hypothesis nor a bound on the measure.
+
+  For a numbered call, [trace replay](../../PolyFun/PFunctor/Supply/Replay.lean)
+  implements that fork from a log. `TraceList.beforeAt?` keeps every earlier
+  request and reply, including those at other positions. `forkByTrace` reruns the
+  program from its root with that supply, issuing live requests from the selected
+  call onward. It checks both replies and the second selection after the run.
+  An absent occurrence yields no pair. `forkByTrace_eq_forkBy` identifies the
+  resulting program with the path fork followed by classification.
+  `forkByTrace_map` allows a projection of the returned values whenever the
+  selection can be computed from them. The folds of the fork programs for every
   specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
   the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
   fork share the trace of the prefix and continue with two different answers to one request
@@ -411,7 +460,10 @@ relates kernel comparison to function factorization for deterministic experiment
   Over discrete answers and a result type with measurable singletons, every result of positive
   mass is in PolyFun's `MonadAttach` support of the program, and under answer measures of full
   support the two sets agree (`support_eq_setOf_measureFold_ne_zero`). Without full support, the
-  two sets can differ. Take countable discrete answers and measurable singletons in the result
+  two sets can differ. For all answer measures, a result that is not a possible output has
+  probability zero (`wpFold_lintegral_indicator_of_notMem_support`). Over countable answers, an
+  expectation is the sum over the possible outputs of the probability of each times the value
+  there (`wpFold_lintegral_eq_tsum_support`). Take countable discrete answers and measurable singletons in the result
   type. Then a coupling judgment with a free program on the left may also require its left
   result to be a possible output (`FreeM.relWP_and_mem_support_left`).
 - **Path measures**
@@ -424,7 +476,9 @@ relates kernel comparison to function factorization for deterministic experiment
   To measure events on completed paths, choose a measurable space on paths and use `pathMeasure`.
   Over discrete answer spaces, both measures have mass one. A measurable length map recovers
   the query-count measure (`map_length_pathMeasure_of_measurable`), and a measurable output
-  map recovers the program denotation (`map_output_pathMeasure_of_measurable`).
+  map recovers the program denotation (`map_output_pathMeasure_of_measurable`). For the
+  distribution of a cost of the path, see
+  [generating polynomials of finite runs](pfunctor.md#generating-polynomials-of-finite-runs).
 - **Measure semantics of monads**
   ([`Monad/Measure`](../../PolyFun/Control/Monad/Measure.lean),
   [`Monad/Measure/Failure`](../../PolyFun/Control/Monad/Measure/Failure.lean),
@@ -450,7 +504,10 @@ relates kernel comparison to function factorization for deterministic experiment
   event is the weakest precondition of its indicator in the expectation reading,
   `MAlgOrdered.toWPMonad` over `ExpectationWP.algebra m` (`ExpectationWP.evalDist_apply_eq_wp`), and
   `prEvent mx` is the weakest precondition of the indicator of `{True}`
-  (`ExpectationWP.prEvent_eq_wp`). No `vcgen` rules are registered for that reading. For free
+  (`ExpectationWP.prEvent_eq_wp`). The scope `ExpectationWP.Lower` installs that reading, with its
+  laws and the rules that turn event bounds into triples
+  ([event bounds](program-logic.md#event-bounds-through-core)). No `vcgen` rules are registered for
+  it. For free
   programs over discrete answers, `PFunctor.FreeM.Expectation.prEvent_eq_wp` states the same
   equation in the scoped reading of `PFunctor.FreeM.Expectation`, which `vcgen` steps with the
   rules of the scope.
@@ -574,7 +631,8 @@ relates kernel comparison to function factorization for deterministic experiment
   If every related pair `(a, b)` with `a ∈ s` has `b ∈ t` or `a ∈ u`, then
   `CouplingPost.apply_le_add` gives `μ s ≤ ν t + μ u`. If every related pair with `b ∈ t` has
   `a ∈ s` or `a ∈ u`, then `CouplingPost.apply_right_le_add` gives `ν t ≤ μ s + μ u`. In both
-  bounds the error term `u` is on the left. Consider a predicate `p` on the left that defines a
+  bounds the error term `u` is on the left. For related computations, `RelWP.prEvent_le_add` and
+  `RelWP.prEvent_right_le_add` state the two bounds with `prEvent`. Consider a predicate `p` on the left that defines a
   measurable set. A measure is coupled with a Dirac measure under `p` exactly when it has mass
   one and satisfies `p` almost everywhere (`couplingPost_dirac_right_iff`).
 - **Countable support and the coupling algebra**

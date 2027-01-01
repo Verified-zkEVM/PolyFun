@@ -171,7 +171,7 @@ open IPFunctor IPFunctor.ScopedSignature Examples.ScopedVectors
 @[expose] def erase {Θ : List Kind} {Γ : List (TySig.Term Θ .scheme)} {s : TySig.Term Θ .scheme}
     (t : Tm Θ Γ s) : Src.Expr :=
   IFreeM.fold (P := lang.toFamily.polynomial) (D := fun _ => Src.Expr) (fun _ x => .var x.index)
-    (fun _ o c => eraseOp o.1.1 o.1.2 c) t
+    (fun _ o c => eraseOp o.val.1 o.val.2 c) t
 
 /-- The identity on terms, `noncomputable`, so that the code generator cannot compile a
 declaration written through it. -/

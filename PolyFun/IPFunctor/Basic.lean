@@ -162,12 +162,8 @@ theorem eta (x : P.Obj X j) : Obj.mk x.fst x.snd = x := rfl
 
 /-- Indexed polynomial objects are equal when their shapes and child families agree. -/
 @[ext]
-theorem ext {x y : P.Obj X j} (h : x.fst = y.fst) (h' : HEq x.snd y.snd) : x = y := by
-  cases x using Obj.rec with | mk a f =>
-    cases y using Obj.rec with | mk b g =>
-      cases h
-      cases h'
-      rfl
+theorem ext {x y : P.Obj X j} (h : x.fst = y.fst) (h' : HEq x.snd y.snd) : x = y :=
+  Sigma.ext h h'
 
 end Obj
 
@@ -245,23 +241,11 @@ def toPFunctor [Unique J] (P : IPFunctor I J) : PFunctor := P.fiberPFunctor
 the source-index map is then determined by its codomain. -/
 theorem toPFunctor_injective [Unique I] [Unique J] :
     Function.Injective (fun P : IPFunctor.{uI, uJ, uA, uB} I J => P.toPFunctor) := by
-  intro P Q h
-  cases P with
-  | mk A B src =>
-    cases Q with
-    | mk A' B' src' =>
-      have hA : A = A' := funext fun j => by
-        simpa only [Subsingleton.elim j default] using congrArg PFunctor.A h
-      cases hA
-      have hB : B = B' := funext fun j => by
-        have hj : j = default := Subsingleton.elim _ _
-        subst j
-        exact eq_of_heq (PFunctor.mk.inj h).2
-      cases hB
-      have hs : src = src' := funext fun j => funext fun a => funext fun b =>
-        Subsingleton.elim _ _
-      cases hs
-      rfl
+  rintro ⟨A, B, src⟩ ⟨A', B', src'⟩ h
+  obtain rfl : A = A' := funext (Unique.forall_iff.mpr (congrArg PFunctor.A h))
+  obtain rfl : B = B' := funext (Unique.forall_iff.mpr (eq_of_heq (PFunctor.mk.inj h).2))
+  obtain rfl : src = src' := Subsingleton.elim _ _
+  rfl
 
 @[simp] lemma toPFunctor_zero [Unique J] :
     (0 : IPFunctor.{uI, uJ, uA, uB} I J).toPFunctor = 0 := rfl

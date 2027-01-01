@@ -157,25 +157,18 @@ theorem map_liftBind {Γ : P.A → Type w₂} {Δ : P.A → Type w₃}
 
 @[simp]
 theorem map_id {Γ : P.A → Type w₂} :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    map (fun _ γ => γ) s d = d
+    (s : FreeM P α) → (d : Decoration Γ s) → map (fun _ γ => γ) s d = d
   | .pure _, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩ => by
-      simp only [map_liftBind]
-      congr 1
-      funext b
-      exact map_id (rest b) (dRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => map_id (rest b) (dRest b))
 
 theorem map_comp {Γ : P.A → Type w₂} {Δ : P.A → Type w₃} {Λ : P.A → Type w₄}
     (g : ∀ a, Δ a → Λ a) (f : ∀ a, Γ a → Δ a) :
     (s : FreeM P α) → (d : Decoration Γ s) →
     map g s (map f s d) = map (fun a => g a ∘ f a) s d
   | .pure _, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩ => by
-      simp only [map_liftBind]
-      congr 1
-      funext b
-      exact map_comp g f (rest b) (dRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => map_comp g f (rest b) (dRest b))
 
 namespace Over
 
@@ -202,33 +195,20 @@ def map {Γ : P.A → Type w₂}
 
 @[simp]
 theorem map_id {Γ : P.A → Type w₂} {F : (a : P.A) → Γ a → Type w₃} :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ F s d) →
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ F s d) →
     map (fun _ _ x => x) s d r = r
   | .pure _, ⟨⟩, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨fd, rRest⟩ => by
-      simp only [map, fiberLocalMap,
-        Displayed.Over.FiberLocalMap.toHom_liftBind]
-      congr 1
-      funext b
-      exact map_id (rest b) (dRest b) (rRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩, ⟨_, rRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => map_id (rest b) (dRest b) (rRest b))
 
-theorem map_comp {Γ : P.A → Type w₂}
-    {F : (a : P.A) → Γ a → Type w₃}
-    {G : (a : P.A) → Γ a → Type w₄}
-    {H : (a : P.A) → Γ a → Type w₅}
+theorem map_comp {Γ : P.A → Type w₂} {F : (a : P.A) → Γ a → Type w₃}
+    {G : (a : P.A) → Γ a → Type w₄} {H : (a : P.A) → Γ a → Type w₅}
     (g : ∀ a γ, G a γ → H a γ) (f : ∀ a γ, F a γ → G a γ) :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ F s d) →
-    map g s d (map f s d r) =
-      map (fun a γ => g a γ ∘ f a γ) s d r
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ F s d) →
+    map g s d (map f s d r) = map (fun a γ => g a γ ∘ f a γ) s d r
   | .pure _, ⟨⟩, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨fd, rRest⟩ => by
-      simp only [map, fiberLocalMap,
-        Displayed.Over.FiberLocalMap.toHom_liftBind]
-      congr 1
-      funext b
-      exact map_comp g f (rest b) (dRest b) (rRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩, ⟨_, rRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => map_comp g f (rest b) (dRest b) (rRest b))
 
 /--
 Constructor-local displayed-over map induced by a map of base metadata and
@@ -261,43 +241,26 @@ def mapBase {Γ : P.A → Type w₂} {Δ : P.A → Type w₃}
   (baseLocalMap f g).toHom
 
 theorem mapBase_id {Γ : P.A → Type w₂} {A : (a : P.A) → Γ a → Type w₃} :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ A s d) →
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ A s d) →
     HEq (mapBase (fun _ γ => γ) (fun _ _ x => x) s d r) r
   | .pure _, ⟨⟩, ⟨⟩ => HEq.rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨a, rRest⟩ => by
-      simp only [mapBase, baseLocalMap,
-        Displayed.Over.LocalMap.toHom_liftBind]
-      refine Prod.mk_heq ?_
-      refine Function.hfunext rfl ?_
-      intro b y hby
-      cases hby
-      exact mapBase_id (rest b) (dRest b) (rRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩, ⟨_, rRest⟩ =>
+      Prod.mk_heq <| Function.hfunext rfl fun b _ hb => by
+        cases hb
+        exact mapBase_id (rest b) (dRest b) (rRest b)
 
 theorem mapBase_comp {Γ : P.A → Type w₂} {Δ : P.A → Type w₃} {Λ : P.A → Type w₄}
-    {A : (a : P.A) → Γ a → Type w₅}
-    {B : (a : P.A) → Δ a → Type w₅}
-    {C : (a : P.A) → Λ a → Type w₅}
-    (f : ∀ a, Γ a → Δ a)
-    (g : ∀ a, Δ a → Λ a)
-    (fOver : ∀ a γ, A a γ → B a (f a γ))
-    (gOver : ∀ a δ, B a δ → C a (g a δ)) :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ A s d) →
-    HEq
-      (mapBase g gOver s (Decoration.map f s d)
-        (mapBase f fOver s d r))
-      (mapBase (fun a => g a ∘ f a)
-        (fun a γ => gOver a (f a γ) ∘ fOver a γ) s d r)
+    {A : (a : P.A) → Γ a → Type w₅} {B : (a : P.A) → Δ a → Type w₅}
+    {C : (a : P.A) → Λ a → Type w₅} (f : ∀ a, Γ a → Δ a) (g : ∀ a, Δ a → Λ a)
+    (fOver : ∀ a γ, A a γ → B a (f a γ)) (gOver : ∀ a δ, B a δ → C a (g a δ)) :
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ A s d) →
+    HEq (mapBase g gOver s (Decoration.map f s d) (mapBase f fOver s d r))
+      (mapBase (fun a => g a ∘ f a) (fun a γ => gOver a (f a γ) ∘ fOver a γ) s d r)
   | .pure _, ⟨⟩, ⟨⟩ => HEq.rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨a, rRest⟩ => by
-      simp only [mapBase, baseLocalMap,
-        Displayed.Over.LocalMap.toHom_liftBind]
-      refine Prod.mk_heq ?_
-      refine Function.hfunext rfl ?_
-      intro b y hby
-      cases hby
-      exact mapBase_comp f g fOver gOver (rest b) (dRest b) (rRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩, ⟨_, rRest⟩ =>
+      Prod.mk_heq <| Function.hfunext rfl fun b _ hb => by
+        cases hb
+        exact mapBase_comp f g fOver gOver (rest b) (dRest b) (rRest b)
 
 end Over
 
@@ -313,26 +276,14 @@ def ofOver {Γ : P.A → Type w₂} {A : (a : P.A) → Γ a → Type w₃} :
       ⟨⟨γ, a⟩, fun b => ofOver (rest b) (dRest b) (rRest b)⟩
 
 theorem map_ofOver {Γ : P.A → Type w₂} {Δ : P.A → Type w₃}
-    {A : (a : P.A) → Γ a → Type w₄}
-    {B : (a : P.A) → Δ a → Type w₅}
-    (f : ∀ a, Γ a → Δ a)
-    (g : ∀ a γ, A a γ → B a (f a γ)) :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ A s d) →
+    {A : (a : P.A) → Γ a → Type w₄} {B : (a : P.A) → Δ a → Type w₅}
+    (f : ∀ a, Γ a → Δ a) (g : ∀ a γ, A a γ → B a (f a γ)) :
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ A s d) →
     Decoration.map (Context.extendMap f g) s (ofOver s d r) =
       ofOver s (Decoration.map f s d) (Over.mapBase f g s d r)
   | .pure _, ⟨⟩, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨a, rRest⟩ => by
-      change
-        ((⟨f _ γ, g _ γ a⟩ : Context.extend Δ B _),
-            fun b => Decoration.map (Context.extendMap f g) (rest b)
-              (ofOver (rest b) (dRest b) (rRest b))) =
-          ((⟨f _ γ, g _ γ a⟩ : Context.extend Δ B _),
-            fun b => ofOver (rest b) (Decoration.map f (rest b) (dRest b))
-              (Over.mapBase f g (rest b) (dRest b) (rRest b)))
-      congr 1
-      funext b
-      exact map_ofOver f g (rest b) (dRest b) (rRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩, ⟨_, rRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => map_ofOver f g (rest b) (dRest b) (rRest b))
 
 /--
 Unpack a decoration of an extended metadata family into its base decoration and
@@ -348,37 +299,23 @@ def toOver {Γ : P.A → Type w₂} {A : (a : P.A) → Γ a → Type w₃} :
 
 @[simp]
 theorem toOver_ofOver {Γ : P.A → Type w₂} {A : (a : P.A) → Γ a → Type w₃} :
-    (s : FreeM P α) → (d : Decoration Γ s) →
-    (r : Decoration.Over Γ A s d) →
+    (s : FreeM P α) → (d : Decoration Γ s) → (r : Decoration.Over Γ A s d) →
     toOver s (ofOver s d r) = ⟨d, r⟩
   | .pure _, ⟨⟩, ⟨⟩ => rfl
-  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨a, rRest⟩ => by
-      rw [Sigma.ext_iff]
-      let baseTail :=
-        fun b => (toOver (rest b) (ofOver (rest b) (dRest b) (rRest b))).1
-      let overTail :=
-        fun b => (toOver (rest b) (ofOver (rest b) (dRest b) (rRest b))).2
-      have hbaseTail : baseTail = dRest := by
-        funext b
-        exact (Sigma.ext_iff.mp (toOver_ofOver (rest b) (dRest b) (rRest b))).1
-      have hoverTail : HEq overTail rRest := by
-        refine Function.hfunext rfl ?_
-        intro b y hby
-        cases hby
-        exact (Sigma.ext_iff.mp (toOver_ofOver (rest b) (dRest b) (rRest b))).2
-      have hpair : HEq (a, overTail) (a, rRest) := Prod.mk_heq hoverTail
-      exact ⟨Prod.ext rfl hbaseTail, hpair⟩
+  | .liftBind _ rest, ⟨γ, dRest⟩, ⟨a, rRest⟩ =>
+      congrArg
+        (fun tail : (b : _) → Σ d : Decoration Γ (rest b), Decoration.Over Γ A (rest b) d =>
+          (⟨⟨γ, fun b => (tail b).1⟩, ⟨a, fun b => (tail b).2⟩⟩ :
+            Σ d : Decoration Γ (.liftBind _ rest), Decoration.Over Γ A (.liftBind _ rest) d))
+        (funext fun b => toOver_ofOver (rest b) (dRest b) (rRest b))
 
 @[simp]
 theorem ofOver_toOver {Γ : P.A → Type w₂} {A : (a : P.A) → Γ a → Type w₃} :
     (s : FreeM P α) → (d : Decoration (Context.extend Γ A) s) →
     ofOver s (toOver s d).1 (toOver s d).2 = d
   | .pure _, _ => rfl
-  | .liftBind _ rest, ⟨⟨γ, a⟩, dRest⟩ => by
-      simp only [toOver, ofOver]
-      congr 1
-      funext b
-      exact ofOver_toOver (rest b) (dRest b)
+  | .liftBind _ rest, ⟨_, dRest⟩ =>
+      congrArg (Prod.mk _) (funext fun b => ofOver_toOver (rest b) (dRest b))
 
 /--
 Equivalence between decorating by an extended metadata family and pairing a base
@@ -387,15 +324,11 @@ decoration with one dependent over-layer.
 def equivOver {Γ : P.A → Type w₂} (A : (a : P.A) → Γ a → Type w₃)
     (s : FreeM P α) :
     Equiv (Decoration (Context.extend Γ A) s)
-      (Sigma fun d : Decoration Γ s => Decoration.Over Γ A s d) := by
-  refine
-    { toFun := toOver s
-      invFun := fun ⟨d, r⟩ => ofOver s d r
-      left_inv := ofOver_toOver s
-      right_inv := ?_ }
-  intro x
-  cases x with
-  | mk d r => exact toOver_ofOver s d r
+      (Sigma fun d : Decoration Γ s => Decoration.Over Γ A s d) where
+  toFun := toOver s
+  invFun := fun ⟨d, r⟩ => ofOver s d r
+  left_inv := ofOver_toOver s
+  right_inv := fun ⟨d, r⟩ => toOver_ofOver s d r
 
 end Decoration
 

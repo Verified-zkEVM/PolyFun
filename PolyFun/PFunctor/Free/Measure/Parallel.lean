@@ -48,7 +48,7 @@ answers of the joint calls.
   `ExpectationWP.eRelWP`.
 -/
 
-@[expose] public section
+public section
 
 open MeasureTheory
 open scoped ENNReal
@@ -79,6 +79,7 @@ instance instDiscreteMeasurableSpaceParallelSumB [∀ a, DiscreteMeasurableSpace
 
 /-- Answer measures of `P ∥ Q`: a left call draws from `ν`, a right call from `μ`, and a joint call
 from the joint measure `κ`. -/
+@[expose]
 noncomputable def parallelAnswerMeasure (ν : (a : P.A) → Measure (P.B a))
     (μ : (b : Q.A) → Measure (Q.B b)) (κ : (a : P.A) → (b : Q.A) → Measure (P.B a × Q.B b)) :
     (c : (P ∥ Q).A) → Measure ((P ∥ Q).B c)

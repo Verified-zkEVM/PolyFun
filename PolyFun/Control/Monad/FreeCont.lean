@@ -81,13 +81,11 @@ theorem ext {x y : FreeContT f m α}
     (h : ∀ (r : Type u) (handleEff : {x : Type z} → f x → ContT r m x)
       (handlePure : α → m r), x.run handleEff handlePure = y.run handleEff handlePure) :
     x = y := by
-  cases x with
-  | mk x =>
-    cases y with
-    | mk y =>
-      congr
-      funext r handleEff handlePure
-      exact h r handleEff handlePure
+  obtain ⟨x⟩ := x
+  obtain ⟨y⟩ := y
+  congr
+  funext r handleEff handlePure
+  exact h r handleEff handlePure
 
 /-- Feed a pure value directly to the final continuation. -/
 @[inline]
@@ -128,9 +126,9 @@ instance instMonad : Monad (FreeContT f m) where
 
 /-- `FreeContT f m` is a lawful monad for arbitrary `f` and `m`. -/
 instance instLawfulMonad : LawfulMonad (FreeContT f m) := LawfulMonad.mk'
-  (id_map := by intros; apply ext; intros; rfl)
-  (pure_bind := by intros; rfl)
-  (bind_assoc := by intros; rfl)
+  (id_map := fun _ => rfl)
+  (pure_bind := fun _ _ => rfl)
+  (bind_assoc := fun _ _ _ => rfl)
 
 /-- Lift computations from the base monad into the Church-encoded
 transformer. -/
@@ -139,18 +137,8 @@ instance instMonadLift [Bind m] : MonadLift m (FreeContT f m) where
 
 /-- Base-monad lifting preserves `pure` and `bind`. -/
 instance [Monad m] [LawfulMonad m] : LawfulMonadLift m (FreeContT f m) where
-  monadLift_pure := by
-    intro α a
-    apply ext
-    intro r handleEff handlePure
-    change ((Pure.pure a : m α) >>= handlePure) = handlePure a
-    simp
-  monadLift_bind := by
-    intro α β ma g
-    apply ext
-    intro r handleEff handlePure
-    change (ma >>= g) >>= handlePure = ma >>= fun x => g x >>= handlePure
-    exact LawfulMonad.bind_assoc (m := m) (x := ma) (f := g) (g := handlePure)
+  monadLift_pure a := ext fun _ _ handlePure => pure_bind a handlePure
+  monadLift_bind x g := ext fun _ _ handlePure => bind_assoc x g handlePure
 
 /-- In a common result universe, `liftBind` is effect injection followed by
 monadic bind. -/
@@ -240,8 +228,4 @@ theorem Cslib.FreeM.toFreeM_toFreeContM (x : Cslib.FreeM f α) :
     FreeContM.toFreeM (Cslib.FreeM.toFreeContM x) = x := by
   induction x with
   | pure a => rfl
-  | lift_bind op next ih =>
-      rw [← Cslib.FreeM.liftBind_eq]
-      dsimp only [Cslib.FreeM.toFreeContM, FreeContM.toFreeM, FreeContT.liftBind]
-      congr
-      exact funext ih
+  | lift_bind op next ih => exact congrArg (Cslib.FreeM.liftBind op) (funext ih)

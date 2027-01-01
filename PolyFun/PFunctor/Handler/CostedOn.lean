@@ -16,8 +16,6 @@ implementations. This file bounds it only on the branches selected by answer rel
 the source interface and `allowsQ` on the target interface, through the restricted charge bound
 `FreeM.IsChargeBoundUnder`.
 
-* A restricted budget pushes forward along a monotone additive map
-  (`FreeM.IsChargeBoundUnder.map`).
 * A `Handler.CostedOn` has an exchange, a bound of each implementation over `allowsQ` by the
   exchanged price, and the side condition that each implementation returns, along `allowsQ`,
   only answers that `allowsP` allows.
@@ -78,18 +76,6 @@ theorem wpFold_demonicUnder_liftM {γ : Type uB} {allows : (a : P.A) → P.B a �
     exact wpFold_mono (OpSpec.demonicUnder_mono allowsQ) (handler a)
       (fun b hb => ih b (hx b hb)) (hout a)
 
-section Transport
-
-variable {ω : Type w} {ω' : Type w'} [AddZeroClass ω] [Preorder ω] [AddZeroClass ω'] [Preorder ω']
-
-/-- Restricted charge bounds push forward along monotone additive maps. -/
-theorem IsChargeBoundUnder.map {c : P.A → ω} {allows : (a : P.A) → P.B a → Prop} {B s : ω}
-    {x : FreeM P α} (φ : ω →+o ω') (h : IsChargeBoundUnder x c allows B s) :
-    IsChargeBoundUnder x (φ ∘ c) allows (φ B) (φ s) :=
-  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).map φ)
-
-end Transport
-
 end FreeM
 
 namespace Handler
@@ -133,7 +119,7 @@ def id (P : PFunctor.{uA, uB}) (c : P.A → ω) (allows : (a : P.A) → P.B a �
     CostedOn P P c allows c allows where
   handler := Handler.id P
   exchange := OrderAddMonoidHom.id ω
-  certificate a := (FreeM.isChargeBoundUnder_lift_iff a).2 (by rw [zero_add]; exact le_rfl)
+  certificate a := (FreeM.isChargeBoundUnder_lift_iff a).2 (zero_add _).le
   allowed _ := fun _ hb => hb
 
 /-- Costed handlers over allowed answers compose: implement by `f`, then implement `f`'s target
@@ -146,9 +132,8 @@ def comp [AddLeftMono ω''] [AddRightMono ω''] {Q : PFunctor.{uA₂, uB}} {c : 
   handler := g.handler.comp f.handler
   exchange := g.exchange.comp f.exchange
   certificate a := by
-    have h := (f.certificate a).map g.exchange
-    rw [map_zero] at h
-    exact h.liftM g.handler g.certificate g.allowed
+    have h := ((f.certificate a).map g.exchange).liftM g.handler g.certificate g.allowed
+    rwa [map_zero] at h
   allowed a := FreeM.wpFold_demonicUnder_liftM g.handler g.allowed (f.allowed a)
 
 /-- **Transfer over allowed answers.** A program within budget `B` along `allowsP`, simulated

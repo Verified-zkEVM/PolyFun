@@ -89,10 +89,7 @@ theorem vRel_iff_of_firstOrder {a : Ty B.G} (h : a.FirstOrder)
   | base g => exact Iff.rfl
   | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
   | nat => exact Iff.rfl
-  | prod a b iha ihb =>
-    change VRel E ω a v.1 w.1 ∧ VRel E ω b v.2 w.2 ↔ (_, _) = w
-    rw [iha h.1, ihb h.2]
-    grind
+  | prod a b iha ihb => exact (and_congr (iha h.1) (ihb h.2)).trans Prod.mk_inj.symm
   | sum a b iha ihb =>
     cases v <;> cases w <;> simp [VRel, Val.ofFirstOrder, iha h.1, ihb h.2]
   | arr a b => exact h.elim
@@ -104,16 +101,14 @@ theorem vRel_toTy_iff {a : FOTy B.G} {v : Val B (Ticked E.toPFunctor ω) a.toTy}
   induction a with
   | base g => exact Iff.rfl
   | unit => exact ⟨fun _ => rfl, fun _ => trivial⟩
-  | prod a b iha ihb =>
-    change VRel E ω a.toTy v.1 w.1 ∧ VRel E ω b.toTy v.2 w.2 ↔ (_, _) = (_, _)
-    rw [iha, ihb, Prod.mk.injEq]
+  | prod a b iha ihb => exact (and_congr iha ihb).trans Prod.mk_inj.symm
   | sum a b iha ihb =>
     cases v <;> cases w <;> simp [VRel, Val.toData, iha, ihb]
 
 /-- The values of the same data are related. -/
 theorem vRel_ofData (a : FOTy B.G) (d : a.den B.den) :
     VRel E ω a.toTy (Val.ofData a d) (Val.ofData a d) :=
-  vRel_toTy_iff.mpr (by rw [Val.toData_ofData, Val.toData_ofData])
+  vRel_toTy_iff.mpr (by simp)
 
 section Rel
 
@@ -180,10 +175,8 @@ theorem liftRel_rv_empty :
 theorem liftRel_rv_cons {a : Ty B.G} {x : Val B (Ticked E.toPFunctor ω) a}
     {y : Val B E.toPFunctor a} (h : VRel E ω a x y) :
     Env.LiftRel (RV E ω) (Env.cons x Env.empty)
-      (Env.pureEach (m := PFunctor.FreeM E.toPFunctor) (Env.cons y Env.empty)) := by
-  rintro _ (_ | x)
-  · exact .pure h
-  · nomatch x
+      (Env.pureEach (m := PFunctor.FreeM E.toPFunctor) (Env.cons y Env.empty)) :=
+  fun | _, .zero => .pure h
 
 /-- The constructors of D without effects are related at every head. -/
 theorem coreCBV_relatedOn :
@@ -269,7 +262,7 @@ theorem erase_eval_of_firstOrder {a : Ty B.G} (ha : a.FirstOrder) (t : Tm E Γ a
     (hη : Env.LiftRel (VRel E ω) η ζ) :
     Val.ofFirstOrder a ha <$> erase (t.eval π η) = t.den ζ :=
   freeRel_graph_iff.mp
-    ((eval_erase_rel π t hη).mono fun _ _ h => (vRel_iff_of_firstOrder ha).mp h)
+    ((eval_erase_rel π t hη).mono fun _ _ => (vRel_iff_of_firstOrder ha).mp)
 
 /-- At a ground type, the evaluator with its ticks erased is the denotation. -/
 theorem erase_eval {g : B.G} (t : Tm E Γ (.base g)) {η : Env (Val B (Ticked E.toPFunctor ω)) Γ}

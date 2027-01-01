@@ -212,8 +212,7 @@ theorem iterateWith_lift [LawfulMonad m] (h₀ : Handler m q) (A : DynSystem S q
   induction n generalizing p with
   | zero => simp
   | succ n ih =>
-    rw [iterateWith_succ, kleisliIterate_succ, stepWith_lift]
-    simp only [bind_map_left, map_bind]
+    rw [iterateWith_succ, kleisliIterate_succ, stepWith_lift, bind_map_left, map_bind]
     exact bind_congr fun s' => ih (p.1, s')
 
 /-- Running a system against a responder's stateful handler is stepping the
@@ -227,10 +226,7 @@ theorem iterateWith_toStateful (R : Responder σ q) (A : DynSystem S q) (n : ℕ
     iterateWith (m := Id) R.toStateful A n p = pure ((closedGame R A).iterate p n) := by
   induction n generalizing p with
   | zero => rfl
-  | succ n ih =>
-    change iterateWith (m := Id) R.toStateful A n (stepWith (m := Id) R.toStateful A p) = _
-    rw [stepWith_toStateful, ih]
-    rfl
+  | succ n ih => exact ih _
 
 end Kleisli
 

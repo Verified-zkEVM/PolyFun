@@ -57,8 +57,8 @@ theorem mmap_forIn {ι : Type x} {β : Type u} (l : List ι) (init : β)
 /-- Stated with the class method `forM`, the simp normal form of `List.forM`. -/
 @[simp, grind =]
 theorem mmap_forM {ι : Type x} (l : List ι) (f : ι → m PUnit) :
-    F (forM l f) = forM l fun a => F (f a) := by
-  simpa only [List.forM_eq_forM, Function.comp_def] using F.isMonadHom.map_listForM l f
+    F (forM l f) = forM l fun a => F (f a) :=
+  F.isMonadHom.map_listForM l f
 
 @[simp, grind =]
 theorem mmap_foldlM {σ : Type u} {ι : Type x} (f : σ → ι → m σ) (init : σ) (l : List ι) :

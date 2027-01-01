@@ -61,18 +61,15 @@ variable {P : PFunctor.{uA, uB}} {ε : Type uε} {α : Type uα} {β : Type uβ}
       | .ok answer => next answer) program
 
 @[simp] theorem withExcept_pure (value : α) :
-    withExcept (ε := ε) (pure value : FreeM P α) = pure (.ok value) := by
-  unfold withExcept
-  rw [foldFreeM_pure]
+    withExcept (ε := ε) (pure value : FreeM P α) = pure (.ok value) :=
   rfl
 
 /-- An error answer returns immediately; only an ordinary answer enters the continuation. -/
 @[freeM_unfold] theorem withExcept_liftBind (a : P.A) (next : P.B a → FreeM P α) :
     withExcept (ε := ε) (.liftBind a next) = .liftBind a (fun
       | .error error => .pure (.error error)
-      | .ok answer => withExcept (next answer)) := by
-  unfold withExcept
-  rw [foldFreeM_liftBind]
+      | .ok answer => withExcept (next answer)) :=
+  rfl
 
 /-- Adapting a dependent bind uses the ordinary exception-transformer continuation. -/
 theorem withExcept_bind (program : FreeM P α) (next : α → FreeM P β) :
@@ -81,17 +78,9 @@ theorem withExcept_bind (program : FreeM P α) (next : α → FreeM P β) :
         | .error error => .pure (.error error)
         | .ok value => withExcept (next value)) := by
   induction program with
-  | pure value =>
-    change withExcept (next value) = _
-    rw [withExcept_pure]
-    rfl
+  | pure value => rfl
   | lift_bind a rest ih =>
-    rw [← liftBind_eq]
-    change withExcept (.liftBind a (fun answer => (rest answer).bind next)) = _
-    rw [withExcept_liftBind, withExcept_liftBind]
-    simp only [FreeM.bind]
-    apply congrArg (FreeM.liftBind (P := P.withExcept ε) a)
-    funext answer
+    refine congrArg (FreeM.liftBind (P := P.withExcept ε) a) (funext fun answer => ?_)
     cases answer with
     | error error => rfl
     | ok answer => exact ih answer
@@ -119,17 +108,9 @@ variable {P : PFunctor.{uA, u}} {ε α : Type u} {m : Type u → Type v} [Monad 
 theorem liftM_withExcept (handler : Handler (ExceptT ε m) P) (program : FreeM P α) :
     (withExcept program).liftM handler.exceptAnswers = (program.liftM handler).run := by
   induction program with
-  | pure value => rw [withExcept_pure]; rfl
+  | pure value => rfl
   | lift_bind a next ih =>
-    rw [← liftBind_eq, withExcept_liftBind]
-    change (handler.exceptAnswers a >>= fun answer => (match answer with
-      | .error error => FreeM.pure (Except.error error)
-      | .ok value => withExcept (next value) : FreeM (P.withExcept ε) (Except ε α)).liftM
-        handler.exceptAnswers) =
-        ((handler a >>= fun value => (next value).liftM handler).run)
-    rw [ExceptT.run_bind]
-    apply congrArg (Bind.bind (handler a).run)
-    funext answer
+    refine congrArg (Bind.bind (handler a).run) (funext fun answer => ?_)
     cases answer with
     | error error => rfl
     | ok value => exact ih value

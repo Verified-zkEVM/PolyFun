@@ -203,9 +203,8 @@ theorem CostAtMost.comp [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightM
     {outer : MeasuredProgram Mid Result ω} {inner : MeasuredProgram Input Mid ω}
     {outerBudget innerBudget : ω} (ho : outer.CostAtMost outerBudget)
     (hi : inner.CostAtMost innerBudget) :
-    (outer.comp inner).CostAtMost (innerBudget + outerBudget) := by
-  intro v
-  exact Path.charge_bind_mapLens_le _ _ _ _ (fun _ => rfl) (fun _ _ => rfl) (hi v)
+    (outer.comp inner).CostAtMost (innerBudget + outerBudget) :=
+  fun v => Path.charge_bind_mapLens_le _ _ _ _ (fun _ => rfl) (fun _ _ => rfl) (hi v)
     fun m => ho (outer.view m)
 
 /-- Precompose with an uncharged map on inputs. -/
@@ -290,7 +289,8 @@ variable [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω] [Canoni
 instance Budgeted.instGradedMonad (c : P.A → ω) :
     GradedMonad (Multiplicative ω) (Budgeted c) where
   gpure a := ⟨pure a, isChargeBound_pure a⟩
-  gbind x f := ⟨FreeM.bind x.1 fun a => (f a).1, IsChargeBound.bind x.2 fun a => (f a).2⟩
+  gbind x f :=
+    ⟨FreeM.bind x.val fun a => (f a).val, IsChargeBound.bind x.property fun a => (f a).property⟩
 
 end Graded
 

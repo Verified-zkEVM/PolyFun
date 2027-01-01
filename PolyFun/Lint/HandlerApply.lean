@@ -5,7 +5,7 @@ Authors: Devon Tuma
 -/
 
 module
-public meta import Batteries.Tactic.Lint.Basic
+public meta import Batteries.Linter.Basic
 public meta import Lean.Meta.AppBuilder
 public meta import Lean.Meta.Instances
 public meta import Lean.Meta.Tactic.Simp.Attr
@@ -38,7 +38,7 @@ making the check available to linted roots that import the handler API.
 
 public meta section
 
-open Lean Meta Batteries.Tactic.Lint
+open Lean Meta Batteries Batteries.Linter
 
 namespace PolyFun.Lint
 

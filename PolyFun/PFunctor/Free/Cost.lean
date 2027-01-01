@@ -67,6 +67,7 @@ admits, for example the answers that a handler can return.
 - `PFunctor.FreeM.IsChargeBound.mono`: increasing the budget preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_charge`: decreasing the charge preserves the bound.
 - `PFunctor.FreeM.IsChargeBound.mono_spent`: decreasing the initial spend preserves the bound.
+- `PFunctor.FreeM.isChargeBound_inf_iff`: two budgets for one charge are the same as their infimum.
 - `PFunctor.FreeM.IsChargeBound.map`: bounds push forward along monotone additive maps.
 - `PFunctor.FreeM.isChargeBound_comp_iff`: bounds transfer both ways along additive maps that
   preserve and reflect order, such as `ℕ ↪ ℕ∞`.
@@ -193,10 +194,8 @@ theorem isRollBound_iff_wpFold (x : FreeM P α) (b : σ) (canRoll : P.A → σ �
     (cost : P.A → σ → σ) :
     IsRollBound x b canRoll cost ↔ wpFold (OpSpec.roll canRoll cost) x (fun _ _ => True) b := by
   induction x using FreeM.rec generalizing b with
-  | pure a => exact iff_of_true trivial trivial
-  | liftBind a r ih =>
-    rw [isRollBound_liftBind_iff, wpFold_liftBind, OpSpec.roll_apply]
-    exact and_congr_right fun _ => forall_congr' fun y => ih y _
+  | pure a => exact Iff.rfl
+  | liftBind a r ih => exact and_congr_right fun _ => forall_congr' fun y => ih y _
 
 end Roll
 
@@ -272,9 +271,8 @@ theorem isChargeBound_liftObj_iff (x : P.Obj α) :
 spent. -/
 theorem isChargeBound_bind_iff {γ : Type v'} (x : FreeM P α) (f : α → FreeM P γ) :
     IsChargeBound (FreeM.bind x f) c B s ↔
-      wpFold (OpSpec.budget c B) x (fun a s' => IsChargeBound (f a) c B s') s := by
-  unfold IsChargeBound
-  rw [wpFold_bind']
+      wpFold (OpSpec.budget c B) x (fun a s' => IsChargeBound (f a) c B s') s :=
+  iff_of_eq (congrFun (wpFold_bind' _ x f _) s)
 
 @[simp]
 theorem isChargeBound_bind_iff' (x : FreeM P α) (f : α → FreeM P β) :
@@ -284,10 +282,8 @@ theorem isChargeBound_bind_iff' (x : FreeM P α) (f : α → FreeM P β) :
 
 @[simp]
 theorem isChargeBound_map_iff {γ : Type v'} (f : α → γ) (x : FreeM P α) :
-    IsChargeBound (FreeM.map f x) c B s ↔ IsChargeBound x c B s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact Iff.rfl
-  | liftBind a r ih => exact and_congr_right fun _ => forall_congr' fun b => ih b
+    IsChargeBound (FreeM.map f x) c B s ↔ IsChargeBound x c B s :=
+  iff_of_eq (congrFun (wpFold_map' _ f x _) s)
 
 @[simp]
 theorem isChargeBound_map_iff' (f : α → β) (x : FreeM P α) :
@@ -351,6 +347,21 @@ theorem IsChargeBound.bind_of_le {γ : Type v'} {x : FreeM P α} {f : α → Fre
 
 end OrderedBound
 
+/-- Two budgets for the same charge combine to their infimum. For a family of charges this is the
+infimum in each coordinate. -/
+theorem IsChargeBound.inf [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} (h : IsChargeBound x c B s) (h' : IsChargeBound x c B' s) :
+    IsChargeBound x c (B ⊓ B') s := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact le_inf h h'
+  | liftBind a r ih => exact ⟨le_inf h.1 h'.1, fun b => ih b (h.2 b) (h'.2 b)⟩
+
+/-- A program stays within the infimum of two budgets exactly when it stays within both. -/
+theorem isChargeBound_inf_iff [Add ω] [Zero ω] [SemilatticeInf ω] {c : P.A → ω} {B B' s : ω}
+    {x : FreeM P α} :
+    IsChargeBound x c (B ⊓ B') s ↔ IsChargeBound x c B s ∧ IsChargeBound x c B' s :=
+  ⟨fun h => ⟨h.mono inf_le_left, h.mono inf_le_right⟩, fun h => h.1.inf h.2⟩
+
 section ShiftBound
 
 variable [AddSemigroup ω] [Zero ω] [Preorder ω] [AddLeftMono ω] {c : P.A → ω} {B s : ω}
@@ -359,11 +370,10 @@ variable [AddSemigroup ω] [Zero ω] [Preorder ω] [AddLeftMono ω] {c : P.A →
 theorem IsChargeBound.add_left {x : FreeM P α} (h : IsChargeBound x c B s) (t : ω) :
     IsChargeBound x c (t + B) (t + s) := by
   induction x using FreeM.rec generalizing s with
-  | pure a => change t + s ≤ t + B; gcongr; exact h
+  | pure a => exact add_le_add_right h t
   | liftBind a r ih =>
-    refine ⟨?_, fun b => ?_⟩
-    · rw [add_assoc]; gcongr; exact h.1
-    · rw [add_assoc]; exact ih b (h.2 b)
+    rw [isChargeBound_liftBind_iff, add_assoc]
+    exact ⟨add_le_add_right h.1 t, fun b => ih b (h.2 b)⟩
 
 end ShiftBound
 
@@ -390,8 +400,7 @@ theorem isChargeBound_iff_isRollBound (x : FreeM P α) (c : P.A → ω) (B s : �
   induction x using FreeM.rec generalizing s with
   | pure a => simp
   | liftBind a r ih =>
-    rw [isChargeBound_liftBind_iff, isRollBound_liftBind_iff]
-    simp only [ih]
+    simp only [isChargeBound_liftBind_iff, isRollBound_liftBind_iff, ih]
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b => (h.2 b).2⟩,
       fun h => ⟨h.2.1, fun b => ⟨h.2.1, h.2.2 b⟩⟩⟩
 
@@ -420,12 +429,11 @@ theorem isChargeBound_iff_isRollBound_orderedSub {ω : Type w} [AddCommMonoid ω
   induction x using FreeM.rec generalizing s with
   | pure a => simp
   | liftBind a r ih =>
-    rw [isChargeBound_liftBind_iff, isRollBound_liftBind_iff]
-    simp only [ih, tsub_tsub]
+    simp only [isChargeBound_liftBind_iff, isRollBound_liftBind_iff, ih, tsub_tsub]
     constructor
     · rintro ⟨h₁, h₂⟩
-      exact ⟨le_self_add.trans h₁, (le_tsub_iff_left (le_self_add.trans h₁)).2 h₁,
-        fun b => (h₂ b).2⟩
+      have hs : s ≤ B := le_self_add.trans h₁
+      exact ⟨hs, (le_tsub_iff_left hs).2 h₁, fun b => (h₂ b).2⟩
     · rintro ⟨hs, hc, h₂⟩
       have h₁ : s + c a ≤ B := (le_tsub_iff_left hs).1 hc
       exact ⟨h₁, fun b => ⟨h₁, h₂ b⟩⟩
@@ -437,10 +445,8 @@ theorem isChargeBound_iff_isRollBound_nat (x : FreeM P α) (c : P.A → ℕ) (n 
 
 /-- A unit-charge budget is a total roll bound. -/
 theorem isChargeBound_one_iff_isTotalRollBound (x : FreeM P α) (n : ℕ) :
-    IsChargeBound x (fun _ => (1 : ℕ)) n ↔ IsTotalRollBound x n := by
-  rw [isChargeBound_iff_isRollBound_nat, isTotalRollBound_iff_isRollBound]
-  exact isRollBound_congr (fun _ _ => Nat.one_le_iff_ne_zero.trans Nat.pos_iff_ne_zero.symm)
-    fun _ _ => rfl
+    IsChargeBound x (fun _ => (1 : ℕ)) n ↔ IsTotalRollBound x n :=
+  isChargeBound_iff_isRollBound_nat x _ n
 
 /-! ### Changing the cost type -/
 
@@ -456,9 +462,8 @@ theorem IsChargeBound.map {x : FreeM P α} (φ : ω →+o ω') (h : IsChargeBoun
   induction x using FreeM.rec generalizing s with
   | pure a => exact φ.monotone' h
   | liftBind a r ih =>
-    refine ⟨?_, fun b => ?_⟩
-    · rw [Function.comp_apply, ← map_add]; exact φ.monotone' h.1
-    · rw [Function.comp_apply, ← map_add]; exact ih b (h.2 b)
+    rw [isChargeBound_liftBind_iff, Function.comp_apply, ← map_add]
+    exact ⟨φ.monotone' h.1, fun b => ih b (h.2 b)⟩
 
 /-- Charge bounds transfer both ways along additive order embeddings, such as `ℕ ↪ ℕ∞`. -/
 theorem isChargeBound_comp_iff {x : FreeM P α} (φ : ω →+ ω') (hφ : ∀ a b, φ a ≤ φ b ↔ a ≤ b) :
@@ -493,8 +498,8 @@ theorem isChargeBound_prod_iff {x : FreeM P α} {c₁ : P.A → ω₁} {c₂ : P
   induction x using FreeM.rec generalizing s₁ s₂ with
   | pure a => exact Prod.mk_le_mk
   | liftBind a r ih =>
-    simp only [isChargeBound_liftBind_iff, Prod.mk_add_mk, Prod.mk_le_mk, ih]
-    grind
+    simp only [isChargeBound_liftBind_iff, Prod.mk_add_mk, Prod.mk_le_mk, ih, forall_and,
+      and_and_and_comm]
 
 /-- A bound with a family of charges is a family of bounds. Per-index query budgets are the
 instance with charges `Pi.single i 1`. -/
@@ -504,8 +509,8 @@ theorem isChargeBound_pi_iff {ι : Type*} {ω : ι → Type w} [∀ i, Add (ω i
   induction x using FreeM.rec generalizing s with
   | pure a => exact Pi.le_def
   | liftBind a r ih =>
-    simp only [isChargeBound_liftBind_iff, Pi.le_def, Pi.add_apply, ih]
-    exact ⟨fun h i => ⟨h.1 i, fun b => h.2 b i⟩, fun h => ⟨fun i => (h i).1, fun b i => (h i).2 b⟩⟩
+    simp only [isChargeBound_liftBind_iff, Pi.le_def, Pi.add_apply, ih, forall_and]
+    exact and_congr_right fun _ => forall_comm
 
 /-- A bound holds in every coordinate of a constant family. -/
 theorem IsChargeBound.const (ι : Type*) {x : FreeM P α} {c : P.A → ω₁} {B s : ω₁}
@@ -524,35 +529,25 @@ total budget. -/
 theorem IsChargeBound.sum {x : FreeM P α} {c : P.A → ι → ω} {B s : ι → ω}
     (h : IsChargeBound x c B s) :
     IsChargeBound x (fun a => ∑ i, c a i) (∑ i, B i) (∑ i, s i) := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact Finset.sum_le_sum fun i _ => h i
-  | liftBind a r ih =>
-    have hsum : ∑ i, s i + ∑ i, c a i = ∑ i, (s + c a) i := by
-      rw [← Finset.sum_add_distrib]; rfl
-    refine ⟨?_, fun b => ?_⟩
-    · rw [hsum]; exact Finset.sum_le_sum fun i _ => h.1 i
-    · rw [hsum]; exact ih b (h.2 b)
+  let total : (ι → ω) →+o ω :=
+    { toFun := fun v => ∑ i, v i
+      map_zero' := Finset.sum_const_zero
+      map_add' := fun _ _ => Finset.sum_add_distrib
+      monotone' := fun _ _ h => Finset.sum_le_sum fun i _ => h i }
+  exact h.map total
 
 /-- Bounds on two charges add to a bound on their sum. -/
 theorem IsChargeBound.add {x : FreeM P α} {c₁ c₂ : P.A → ω} {B₁ B₂ s₁ s₂ : ω}
     (h₁ : IsChargeBound x c₁ B₁ s₁) (h₂ : IsChargeBound x c₂ B₂ s₂) :
     IsChargeBound x (fun a => c₁ a + c₂ a) (B₁ + B₂) (s₁ + s₂) := by
   let plus : ω × ω →+o ω :=
-    { toFun := fun p => p.1 + p.2
-      map_zero' := add_zero 0
-      map_add' := fun p q => add_add_add_comm p.1 q.1 p.2 q.2
-      monotone' := fun _ _ h => add_le_add (Prod.le_def.1 h).1 (Prod.le_def.1 h).2 }
+    { AddMonoidHom.coprod (.id ω) (.id ω) with monotone' := fun _ _ ⟨h, h'⟩ => add_le_add h h' }
   exact (isChargeBound_prod_iff.2 ⟨h₁, h₂⟩).map plus
 
 /-- A bound on a charge scales to a bound on a multiple of the charge. -/
 theorem IsChargeBound.nsmul {x : FreeM P α} {c : P.A → ω} {B s : ω} (h : IsChargeBound x c B s)
-    (n : ℕ) : IsChargeBound x (fun a => n • c a) (n • B) (n • s) := by
-  let scale : ω →+o ω :=
-    { toFun := fun m => n • m
-      map_zero' := nsmul_zero n
-      map_add' := fun a b => nsmul_add a b n
-      monotone' := fun _ _ h => nsmul_le_nsmul_right h n }
-  exact h.map scale
+    (n : ℕ) : IsChargeBound x (fun a => n • c a) (n • B) (n • s) :=
+  h.map { nsmulAddMonoidHom n with monotone' := fun _ _ h => nsmul_le_nsmul_right h n }
 
 end Sum
 
@@ -561,17 +556,10 @@ needs a positive budget at `a` and spends one unit there. -/
 theorem isChargeBound_single_iff_isRollBound [DecidableEq P.A] (x : FreeM P α) (qb : P.A → ℕ) :
     x.IsChargeBound (fun a => Pi.single a 1) qb ↔
       x.IsRollBound qb (fun a b => 0 < b a) (fun a b => Function.update b a (b a - 1)) := by
-  rw [isChargeBound_iff_isRollBound_orderedSub, tsub_zero]
-  simp only [zero_le, true_and]
-  refine isRollBound_congr (fun a b => ⟨fun h => ?_, fun h j => ?_⟩) fun a b => ?_
-  · simpa [Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using h a
-  · by_cases hj : j = a
-    · subst hj; simpa [Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using h
-    · simp [hj]
-  · funext j
-    by_cases hj : j = a
-    · subst hj; simp
-    · simp [hj]
+  rw [isChargeBound_iff_isRollBound_orderedSub, tsub_zero, and_iff_right zero_le]
+  exact isRollBound_congr
+    (fun _ _ => update_le_iff.trans (and_iff_left fun _ _ => Nat.zero_le _))
+    fun _ _ => Function.eq_update_iff.2 ⟨by simp, fun j hj => by simp [hj]⟩
 
 /-! ### Lenses and free handlers -/
 
@@ -584,9 +572,7 @@ theorem IsChargeBound.mapLens (l : Lens P Q) {x : FreeM P α} {c : Q.A → ω}
     (h : IsChargeBound x (c ∘ l.toFunA) B s) : IsChargeBound (x.mapLens l) c B s := by
   induction x using FreeM.rec generalizing s with
   | pure a => exact h
-  | liftBind a r ih =>
-    rw [FreeM.mapLens_liftBind, isChargeBound_liftBind_iff]
-    exact ⟨h.1, fun d => ih _ (h.2 _)⟩
+  | liftBind a r ih => exact ⟨h.1, fun d => ih _ (h.2 _)⟩
 
 /-- The charge bounds agree if, at each source call, every source answer comes from a target
 answer under `l.toFunB`. -/
@@ -596,10 +582,9 @@ theorem isChargeBound_mapLens_iff (l : Lens P Q) (hl : ∀ a, Function.Surjectiv
   induction x using FreeM.rec generalizing s with
   | pure a => exact Iff.rfl
   | liftBind a r ih =>
-    rw [FreeM.mapLens_liftBind, isChargeBound_liftBind_iff, isChargeBound_liftBind_iff]
-    refine and_congr_right fun _ => ⟨fun h b => ?_, fun h d => (ih _).2 (h _)⟩
-    obtain ⟨d, rfl⟩ := hl a b
-    exact (ih _).1 (h d)
+    rw [FreeM.mapLens_liftBind, isChargeBound_liftBind_iff, isChargeBound_liftBind_iff,
+      (hl a).forall]
+    exact and_congr_right fun _ => forall_congr' fun _ => ih _
 
 /-- Lifting an interface to larger universes keeps bounds, with the charge read through
 `ULift.down`. A tick interface lifted this way can be priced alongside an interface whose answers
@@ -636,15 +621,10 @@ theorem IsChargeBound.liftM (handler : (a : P.A) → FreeM Q (P.B a)) {c : P.A �
 theorem IsChargeBound.liftM_nsmul [CanonicallyOrderedAdd ω] (handler : (a : P.A) → FreeM Q (P.B a))
     {d : Q.A → ω} {k : ω} (hstep : ∀ a, (handler a).IsChargeBound d k) {x : FreeM P α} {n : ℕ}
     (hx : x.IsChargeBound (fun _ => (1 : ℕ)) n) : (x.liftM handler).IsChargeBound d (n • k) := by
-  let scale : ℕ →+o ω :=
-    { toFun := fun m => m • k, map_zero' := zero_nsmul k, map_add' := fun a b => add_nsmul k a b,
-      monotone' := fun _ _ h => nsmul_le_nsmul_left zero_le h }
-  have h := hx.map scale
-  rw [map_zero] at h
-  refine h.liftM handler fun a => ?_
-  change (handler a).IsChargeBound d ((1 : ℕ) • k)
-  rw [one_nsmul]
-  exact hstep a
+  have h : x.IsChargeBound (fun _ => 1 • k) (n • k) (0 • k) := hx.map
+    { multiplesHom ω k with monotone' := fun _ _ h => nsmul_le_nsmul_left zero_le h }
+  rw [one_nsmul, zero_nsmul] at h
+  exact h.liftM handler hstep
 
 end Handler
 
@@ -711,7 +691,7 @@ theorem isRollBoundUnder_iff_restrict {σ : Type w} (x : FreeM P α) (b : σ)
   | pure a => exact Iff.rfl
   | liftBind a r ih =>
     exact and_congr_right fun _ =>
-      ⟨fun h y => (ih y.1 _).1 (h y.1 y.2), fun h y hy => (ih y _).2 (h ⟨y, hy⟩)⟩
+      ⟨fun h y => (ih y.val _).1 (h y.val y.property), fun h y hy => (ih y _).2 (h ⟨y, hy⟩)⟩
 
 variable [Add ω] [LE ω] [Zero ω] {c : P.A → ω} {B s : ω}
 
@@ -741,8 +721,7 @@ theorem isChargeBoundUnder_lift_bind_iff (a : P.A) (r : P.B a → FreeM P α) :
 /-- With every answer allowed, the restricted charge bound is the charge bound. -/
 theorem isChargeBoundUnder_true_iff (x : FreeM P α) :
     IsChargeBoundUnder x c (fun _ _ => True) B s ↔ IsChargeBound x c B s := by
-  rw [IsChargeBoundUnder, OpSpec.budgetUnder_true]
-  rfl
+  rw [IsChargeBoundUnder, OpSpec.budgetUnder_true, IsChargeBound]
 
 /-- The budget along allowed answers is the budget of the restricted program. -/
 theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
@@ -751,7 +730,14 @@ theorem isChargeBoundUnder_iff_restrict (x : FreeM P α) :
   | pure a => exact Iff.rfl
   | liftBind a r ih =>
     exact and_congr_right fun _ =>
-      ⟨fun h b => (ih b.1).1 (h b.1 b.2), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
+      ⟨fun h b => (ih b.val).1 (h b.val b.property), fun h b hb => (ih b).2 (h ⟨b, hb⟩)⟩
+
+/-- Restricted charge bounds push forward along monotone additive maps. -/
+theorem IsChargeBoundUnder.map {ω : Type w} {ω' : Type w'} [AddZeroClass ω] [Preorder ω]
+    [AddZeroClass ω'] [Preorder ω'] {c : P.A → ω} {B s : ω} {x : FreeM P α} (φ : ω →+o ω')
+    (h : IsChargeBoundUnder x c allows B s) :
+    IsChargeBoundUnder x (φ ∘ c) allows (φ B) (φ s) :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).map φ)
 
 /-- Natural-number budgets along allowed answers as budgets in any ordered semiring of
 characteristic zero, such as `ℕ∞`: the restricted form of `isChargeBound_natCast_iff`. -/
@@ -763,10 +749,8 @@ theorem isChargeBoundUnder_natCast_iff {R : Type w'} [AddMonoidWithOne R] [Parti
 
 /-- A charge bound holds under every restriction of the answers. -/
 theorem IsChargeBound.under {x : FreeM P α} (h : IsChargeBound x c B s)
-    (allows : (a : P.A) → P.B a → Prop) : IsChargeBoundUnder x c allows B s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact h
-  | liftBind a r ih => exact ⟨h.1, fun b _ => ih b (h.2 b)⟩
+    (allows : (a : P.A) → P.B a → Prop) : IsChargeBoundUnder x c allows B s :=
+  (isChargeBoundUnder_iff_restrict x).2 (h.mapLens (Lens.restrict P allows))
 
 /-- Allowing fewer answers keeps a program within budget. -/
 theorem IsChargeBoundUnder.mono_allows {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s)
@@ -791,9 +775,8 @@ has spent. -/
 theorem isChargeBoundUnder_bind_iff {γ : Type v'} (x : FreeM P α) (f : α → FreeM P γ) :
     IsChargeBoundUnder (FreeM.bind x f) c allows B s ↔
       wpFold (OpSpec.budgetUnder c allows B) x
-        (fun a s' => IsChargeBoundUnder (f a) c allows B s') s := by
-  unfold IsChargeBoundUnder
-  rw [wpFold_bind']
+        (fun a s' => IsChargeBoundUnder (f a) c allows B s') s :=
+  iff_of_eq (congrFun (wpFold_bind' _ x f _) s)
 
 @[simp]
 theorem isChargeBoundUnder_bind_iff' (x : FreeM P α) (f : α → FreeM P β) :
@@ -810,11 +793,8 @@ theorem isChargeBoundUnder_ite (p : Prop) [Decidable p] (x y : FreeM P α) :
 
 @[simp]
 theorem isChargeBoundUnder_map_iff {γ : Type v'} (f : α → γ) (x : FreeM P α) :
-    IsChargeBoundUnder (FreeM.map f x) c allows B s ↔ IsChargeBoundUnder x c allows B s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact Iff.rfl
-  | liftBind a r ih =>
-    exact and_congr_right fun _ => forall_congr' fun b => imp_congr_right fun _ => ih b
+    IsChargeBoundUnder (FreeM.map f x) c allows B s ↔ IsChargeBoundUnder x c allows B s :=
+  iff_of_eq (congrFun (wpFold_map' _ f x _) s)
 
 @[simp]
 theorem isChargeBoundUnder_map_iff' (f : α → β) (x : FreeM P α) :
@@ -830,10 +810,8 @@ variable [Add ω] [Zero ω] [Preorder ω] {c : P.A → ω} {B B' s s' : ω}
 
 /-- A larger budget keeps a program within budget. -/
 theorem IsChargeBoundUnder.mono {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s)
-    (hB : B ≤ B') : IsChargeBoundUnder x c allows B' s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact h.trans hB
-  | liftBind a r ih => exact ⟨h.1.trans hB, fun b hb => ih b (h.2 b hb)⟩
+    (hB : B ≤ B') : IsChargeBoundUnder x c allows B' s :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).mono hB)
 
 /-- **Sequencing along a demonic postcondition.** If `x` stays within `L ≤ B`, every result `x` can
 return along allowed answers satisfies `post`, and from any amount at most `L` each continuation at
@@ -849,23 +827,15 @@ theorem IsChargeBoundUnder.bind_of_le {γ : Type v'} {x : FreeM P α} {f : α �
 
 /-- Starting from less spent keeps a program within budget. -/
 theorem IsChargeBoundUnder.mono_spent [AddRightMono ω] {x : FreeM P α}
-    (h : IsChargeBoundUnder x c allows B s) (hs : s' ≤ s) : IsChargeBoundUnder x c allows B s' := by
-  induction x using FreeM.rec generalizing s s' with
-  | pure a => exact hs.trans h
-  | liftBind a r ih =>
-    have hs' : s' + c a ≤ s + c a := by gcongr
-    exact ⟨hs'.trans h.1, fun b hb => ih b (h.2 b hb) hs'⟩
+    (h : IsChargeBoundUnder x c allows B s) (hs : s' ≤ s) : IsChargeBoundUnder x c allows B s' :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).mono_spent hs)
 
 /-- Cheaper calls keep a program within budget along allowed answers: the restricted form of
 `IsChargeBound.mono_charge`. -/
 theorem IsChargeBoundUnder.mono_charge [AddLeftMono ω] [AddRightMono ω] {c' : P.A → ω}
     {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s) (hc : ∀ a, c' a ≤ c a) :
-    IsChargeBoundUnder x c' allows B s := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => exact h
-  | liftBind a r ih =>
-    have hs : s + c' a ≤ s + c a := by gcongr; exact hc a
-    exact ⟨hs.trans h.1, fun b hb => (ih b (h.2 b hb)).mono_spent hs⟩
+    IsChargeBoundUnder x c' allows B s :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).mono_charge hc)
 
 end OrderedUnder
 
@@ -876,15 +846,23 @@ variable [AddSemigroup ω] [Zero ω] [Preorder ω] [AddLeftMono ω] {c : P.A →
 
 /-- Shifting the spent amount shifts the budget. -/
 theorem IsChargeBoundUnder.add_left {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s)
-    (t : ω) : IsChargeBoundUnder x c allows (t + B) (t + s) := by
-  induction x using FreeM.rec generalizing s with
-  | pure a => change t + s ≤ t + B; gcongr; exact h
-  | liftBind a r ih =>
-    refine ⟨?_, fun b hb => ?_⟩
-    · rw [add_assoc]; gcongr; exact h.1
-    · rw [add_assoc]; exact ih b (h.2 b hb)
+    (t : ω) : IsChargeBoundUnder x c allows (t + B) (t + s) :=
+  (isChargeBoundUnder_iff_restrict x).2 (((isChargeBoundUnder_iff_restrict x).1 h).add_left t)
 
 end ShiftUnder
+
+/-- **Budgets add under sequencing, along allowed answers.** Every result `x` can return along them
+satisfies `post`, and each continuation at such a result has its own budget. -/
+theorem IsChargeBoundUnder.bind_of_wpFold [AddMonoid ω] [Preorder ω] [CanonicallyOrderedAdd ω]
+    [AddLeftMono ω] [AddRightMono ω] {c : P.A → ω} {B₁ B₂ s : ω} {allows : (a : P.A) → P.B a → Prop}
+    {γ : Type v'} {x : FreeM P α} {f : α → FreeM P γ} {post : α → Prop}
+    (hx : IsChargeBoundUnder x c allows B₁ s) (hpost : wpFold (OpSpec.demonicUnder allows) x post)
+    (hf : ∀ a, post a → IsChargeBoundUnder (f a) c allows B₂) :
+    IsChargeBoundUnder (FreeM.bind x f) c allows (B₁ + B₂) s := by
+  refine hx.bind_of_le hpost le_self_add fun a ha s' hs' => ?_
+  have := (hf a ha).add_left s'
+  rw [add_zero] at this
+  exact this.mono (by gcongr)
 
 section HandlerUnder
 
@@ -924,16 +902,21 @@ theorem isChargeBoundUnder_iff_isRollBoundUnder (x : FreeM P α) :
   induction x using FreeM.rec generalizing s with
   | pure a => exact ⟨fun h => ⟨h, trivial⟩, fun h => h.1⟩
   | liftBind a r ih =>
-    rw [isChargeBoundUnder_liftBind_iff, isRollBoundUnder_liftBind_iff]
-    simp only [ih]
+    simp only [isChargeBoundUnder_liftBind_iff, isRollBoundUnder_liftBind_iff, ih]
     exact ⟨fun h => ⟨le_self_add.trans h.1, h.1, fun b hb => (h.2 b hb).2⟩,
       fun h => ⟨h.2.1, fun b hb => ⟨h.2.1, h.2.2 b hb⟩⟩⟩
+
+/-- In a canonically ordered cost type, a program within budget along allowed answers has spent at
+most its budget. -/
+theorem IsChargeBoundUnder.spent_le {x : FreeM P α} (h : IsChargeBoundUnder x c allows B s) :
+    s ≤ B :=
+  ((isChargeBoundUnder_iff_isRollBoundUnder x).1 h).1
 
 /-- **A bound along allowed answers on a sequence bounds its first part.** -/
 theorem IsChargeBoundUnder.of_bind_left {β : Type v'} {x : FreeM P α} {f : α → FreeM P β}
     (h : IsChargeBoundUnder (FreeM.bind x f) c allows B s) : IsChargeBoundUnder x c allows B s := by
   induction x using FreeM.rec generalizing s with
-  | pure a => exact ((isChargeBoundUnder_iff_isRollBoundUnder (f a)).1 h).1
+  | pure a => exact IsChargeBoundUnder.spent_le (x := f a) h
   | liftBind a r ih => exact ⟨h.1, fun b hb => ih b (h.2 b hb)⟩
 
 end CanonicalUnder

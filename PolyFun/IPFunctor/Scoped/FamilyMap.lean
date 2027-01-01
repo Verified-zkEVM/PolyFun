@@ -106,13 +106,10 @@ variable {σ τ : ScopedFamily.{u, v, w, z} W S}
     k.next μ.2.2 (h.op μ.2.1 op) p⟩
   binders := fun {_ _} μ {_} op p => by
     rw [← List.map_map, h.binders, k.binders]
-  reindex := fun {_ _} μ {_} op p b => by
-    change g _ (f _ _) = _
-    rw [h.reindex, k.reindex]
-    rfl
-  sort := fun {_ _} μ {_} op p => by
-    change g _ (f _ _) = _
-    rw [h.sort, k.sort]
+  reindex := fun {_ _} μ {_} op p b =>
+    (congrArg (g _) (h.reindex μ.2.1 op _ b)).trans (k.reindex μ.2.2 _ p _)
+  sort := fun {_ _} μ {_} op p =>
+    (congrArg (g _) (h.sort μ.2.1 op _)).trans (k.sort μ.2.2 _ p)
 
 /-- The child's complete context, including both fresh and ambient bindings. -/
 theorem context (h : Hom σ τ M f) {w z : W} (μ : M w z)
@@ -120,8 +117,7 @@ theorem context (h : Hom σ τ M f) {w z : W} (μ : M w z)
     (σ.binders o (h.arg μ o p) ++ (σ.ambient o (h.arg μ o p)).context Γ).map
         (f (h.next μ o p)) =
       τ.binders (h.op μ o) p ++ (τ.ambient (h.op μ o) p).context (Γ.map (f μ)) := by
-  rw [List.map_append, h.binders]
-  exact congrArg _ (Ambient.map_context _ _ (h.reindex μ o p) Γ)
+  rw [List.map_append, h.binders, Ambient.map_context _ _ (h.reindex μ o p)]
 
 /-- The complete child-context square also commutes on value renamings. -/
 theorem context_renaming (h : Hom σ τ M f) {w z : W} (μ : M w z)
@@ -138,7 +134,7 @@ theorem context_renaming (h : Hom σ τ M f) {w z : W} (μ : M w z)
   apply eq_of_heq
   apply (ScopedSignature.Renaming.cast_heq _ _ _).trans
   apply (ScopedSignature.Renaming.cast_heq List.map_append List.map_append _).symm.trans
-  apply (heq_of_eq (ScopedSignature.Renaming.map_liftMany _ _ _)).trans
+  rw [ScopedSignature.Renaming.map_liftMany]
   exact ScopedSignature.Renaming.liftMany_heq (Ambient.map_context _ _ hs Γ)
     (Ambient.map_context _ _ hs Δ) (Ambient.map_mapRenaming_heq _ _ hs ρ) (h.binders μ o p)
 
@@ -155,8 +151,8 @@ theorem context_renaming (h : Hom σ τ M f) {w z : W} (μ : M w z)
         have he : (⟨τ.world (h.op μ o) p,
             (σ.binders o (h.arg μ o p) ++ (σ.ambient o (h.arg μ o p)).context Γ).map
               (f (h.next μ o p)), f (h.next μ o p) (σ.sort o (h.arg μ o p))⟩ : Judgment S) =
-            τ.polynomial.src ⟨z, Γ.map (f μ), f μ a⟩ (h.op μ o) p := by
-          exact congrArg (fun q => (⟨τ.world (h.op μ o) p, q⟩ : Judgment S))
+            τ.polynomial.src ⟨z, Γ.map (f μ), f μ a⟩ (h.op μ o) p :=
+          congrArg (fun q => (⟨τ.world (h.op μ o) p, q⟩ : Judgment S))
             (Prod.ext (h.context μ o p) (h.sort μ o p))
         exact he ▸ MapState.mk (h.next μ o p) _ _
 
@@ -254,11 +250,8 @@ theorem map_node (h : Hom σ τ M f) {w z : W} (μ : M w z)
       (σ.binders op p ++ (σ.ambient op p).context Γ) (σ.sort op p)) :
     (node op args).map h μ = node (h.op μ op) (fun p =>
       ((args (h.arg μ op p)).map h (h.next μ op p)).cast
-        (h.context μ op p) (h.sort μ op p)) := by
-  change IFreeM.liftBind _ _ = IFreeM.liftBind _ _
-  congr 1
-  funext p
-  exact transport h _ _ _ _ _
+        (h.context μ op p) (h.sort μ op p)) :=
+  congrArg (node _) (funext fun _ => transport h _ _ _ _ _)
 where
   transport (h : Hom σ τ M f) {w z : W} (μ : M w z)
       {Γ : List (S w)} {a : S w} {Δ : List (S z)} {b : S z}
@@ -290,30 +283,19 @@ theorem map_rename (h : Hom σ τ M f) {w z : W} (μ : M w z)
     (t.map (Hom.identity σ) e).cast hΓ ha = t := by
   induction t using Term.inductionOn with
   | hvar w Γ a x =>
-      simp only [map_var, cast_var]
-      change var (List.map_id Γ ▸ x.map id) = var x
-      rw [ScopedVar.map_id]
-      exact congrArg var (eq_of_heq
-        ((eqRec_heq (φ := fun Δ => ScopedVar Δ a) (List.map_id Γ) _).trans
-          (eqRec_heq (φ := fun Δ => ScopedVar Δ a) (List.map_id Γ).symm x)))
+      have hx : hΓ ▸ x.map id = x := by
+        simp only [ScopedVar.map_id, eqRec_eq_cast, _root_.cast_cast, cast_eq]
+      exact (cast_var _ _ _).trans (congrArg var hx)
   | hnode w Γ a op args ih =>
       simp only [map_node, cast_node]
-      change node op _ = node op _
-      congr 1
-      funext p
-      apply eq_of_heq
-      apply (cast_heq _ _ _).trans
-      apply (cast_heq _ _ _).trans
-      exact (cast_heq _ _ _).symm.trans (heq_of_eq (ih p ⟨rfl⟩ (List.map_id _) rfl))
+      exact congrArg (node op) (funext fun p => (cast_cast _ _ _ _ _).trans (ih p ⟨rfl⟩ _ rfl))
 
 /-- Identity family maps retain the tree across possibly different equal parameter contexts. -/
 @[simp] theorem map_identity_heq {w z : W} (e : PLift (w = z))
     {Γ : List (S w)} {a : S w} (t : σ.Term w Γ a) :
     HEq (t.map (Hom.identity σ) e) t := by
-  rcases e with ⟨h⟩
-  cases h
-  exact (cast_heq _ _ _).symm.trans (heq_of_eq
-    (map_identity ⟨rfl⟩ t (List.map_id Γ) rfl))
+  obtain ⟨rfl⟩ := e
+  exact (cast_heq _ _ _).symm.trans (heq_of_eq (map_identity ⟨rfl⟩ t (List.map_id Γ) rfl))
 
 /-- Successive family maps compose after normalizing the mapped ambient context. -/
 theorem map_map {υ : ScopedFamily.{u, v, w, z} W S} {N : W → W → Type n}
@@ -323,17 +305,10 @@ theorem map_map {υ : ScopedFamily.{u, v, w, z} W S} {N : W → W → Type n}
     ((t.map h μ).map k ν).cast List.map_map rfl = t.map (h.comp k) ⟨z, μ, ν⟩ := by
   induction t using Term.inductionOn generalizing z y with
   | hvar w Γ a x =>
-      simp only [map_var, cast_var]
-      exact congrArg var (ScopedVar.map_map (f μ) (g ν) x)
+      exact (cast_var _ _ _).trans (congrArg var (ScopedVar.map_map (f μ) (g ν) x))
   | hnode w Γ a op args ih =>
-      simp only [map_node, cast_node, map_cast, cast_cast]
-      change node _ _ = node _ _
-      congr 1
-      funext p
-      have hp := ih (h.arg μ op (k.arg ν (h.op μ op) p))
-        (h.next μ op (k.arg ν (h.op μ op) p)) (k.next ν (h.op μ op) p)
-      exact eq_of_heq ((cast_heq _ _ _).trans
-        (((cast_heq _ _ _).symm.trans (heq_of_eq hp)).trans (cast_heq _ _ _).symm))
+      simp only [map_node, cast_node, map_cast, cast_cast, ← ih]
+      rfl
 
 /-- Constructor-local compatibility transports interpretations through a family map.
 The relation may compare different domains at different parameter assignments. -/
@@ -351,12 +326,9 @@ theorem fold_map_rel (h : Hom σ τ M f)
       (∀ p, Rel (h.toTraversal.next s op p) (ds (h.toTraversal.arg s op p)) (es p)) →
       Rel s (sourceAlg i op ds) (targetAlg j (h.toTraversal.op s op) es))
     {w z : W} (μ : M w z) {Γ : List (S w)} {a : S w} (t : σ.Term w Γ a) :
-    Rel (.mk μ Γ a) (t.fold sourceVars sourceAlg) ((t.map h μ).fold targetVars targetAlg) := by
-  apply IFreeM.fold_traverse_rel h.toTraversal Hom.leaf
-    sourceVars sourceAlg targetVars targetAlg Rel ?_ hnode (.mk μ Γ a) t
-  intro i j s x
-  cases s
-  exact hvar _ _ _ x
+    Rel (.mk μ Γ a) (t.fold sourceVars sourceAlg) ((t.map h μ).fold targetVars targetAlg) :=
+  IFreeM.fold_traverse_rel h.toTraversal Hom.leaf sourceVars sourceAlg targetVars targetAlg Rel
+    (fun | .mk μ Γ a, x => hvar μ Γ a x) hnode (.mk μ Γ a) t
 
 end Term
 

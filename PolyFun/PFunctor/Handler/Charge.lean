@@ -32,10 +32,12 @@ and sum handlers and the bound `handlerCost_comp_le` for composites.
 ## Stateful handlers
 
 For a handler into `StateT σ (FreeM Q)` whose step bound holds from every state, the same transfer
-holds (`FreeM.IsChargeBound.run_liftM`). When the step's target charge depends on the state, a
-potential pays for it: `Path.exists_run_liftM_amortized` bounds the target charge of every
-completed path by the source charge plus the growth of the potential. Every step condition in this
-module is required from every handler state.
+holds (`FreeM.IsChargeBound.run_liftM`). `FreeM.IsChargeBoundUnder.run_liftM` asks for the step
+bound only from the states of an invariant and along allowed answers, and
+`FreeM.wpFold_demonicUnder_run_liftM` carries the invariant to the final state. When the step's
+target charge depends on the state, a potential pays for it: `Path.exists_run_liftM_amortized`
+bounds the target charge of every completed path by the source charge plus the growth of the
+potential. The other step conditions in this module are required from every handler state.
 
 ## Pausing runs
 
@@ -53,6 +55,8 @@ every possible result of a run of a program within budget `B`, the amount spent 
 (`FreeM.IsChargeBound.le_of_canReturn_run_liftM_withCharge`). This is an instance of resource
 growth (`FreeM.IsChargeBound.le_of_canReturn_run_liftM`): if each call at `a` raises a measure `f`
 of the handler state by at most `c a`, then a program within budget `B` raises it by at most `B`.
+Both need the budget only along the answers the handler can give
+(`FreeM.IsChargeBoundUnder.le_of_canReturn_run_liftM_withCharge`).
 `h.withChargeW c` logs the charges in a writer instead; it is writer tracing of the charge
 (`withChargeW_eq_withTraceBefore`).
 
@@ -63,6 +67,18 @@ and the charge of the one path that handler picks.
 answers it with a fallback instead. On a program within budget neither intervenes
 (`run_liftM_withBudget_of_isChargeBound`, `run_liftM_withBudgetOr_of_isChargeBound`).
 
+## Observing a budget
+
+Split the calls of a program into private calls over `I` and public calls over `E`.
+`draw.scripted fallback` draws the private answers and reads each public answer from the next row of
+a script, so a repeated call can be answered differently. Once the script is empty, `fallback`
+answers. If every private call the program reaches has an answer that `draw` can give, the meter of
+`withCharge` on these runs determines the budget of the program along those answers
+(`FreeM.isChargeBoundUnder_iff_scripted`). If `draw` can give every answer, it determines the full
+budget (`FreeM.isChargeBound_iff_scripted`). Under the same conditions a program stays within every
+budget of a program whose scripted results include its own, whatever their private calls
+(`FreeM.IsChargeBoundUnder.of_scripted`, `FreeM.IsChargeBound.of_scripted`).
+
 ## Main definitions
 
 * `PFunctor.Handler.WithinCharge`: the implementation of each call of a free handler is within
@@ -71,6 +87,8 @@ answers it with a fallback instead. On a program within budget neither intervene
 * `PFunctor.Handler.withChargeW`: run a handler while logging the charges in a writer.
 * `PFunctor.Handler.withBudget`, `PFunctor.Handler.withBudgetOr`: run a handler that refuses, or
   answers with a fallback, any call that would exceed a budget.
+* `PFunctor.Handler.replay`: answer each call from the next row of a script.
+* `PFunctor.Handler.scripted`: draw the private calls and replay the public ones.
 * `PFunctor.FreeM.runUntil`: run a program through a handler that may pause at a call.
 
 ## Main statements
@@ -80,10 +98,19 @@ answers it with a fallback instead. On a program within budget neither intervene
   its first stage under the cost of the second.
 * `PFunctor.FreeM.IsChargeBound.run_liftM`: charge bounds transfer through a stateful handler
   implemented by free programs.
+* `PFunctor.FreeM.IsChargeBoundUnder.run_liftM` and `PFunctor.FreeM.wpFold_demonicUnder_run_liftM`:
+  charge bounds and postconditions along allowed answers transfer through a stateful handler that
+  keeps an invariant of its states.
 * `PFunctor.FreeM.Path.exists_run_liftM_amortized`: amortized transfer with a potential on the
   handler state.
 * `PFunctor.FreeM.IsChargeBound.runUntil`: a target budget for a pausing run, paid by a potential.
-* `PFunctor.FreeM.IsChargeBound.le_of_canReturn_run_liftM`: resource growth in any monad.
+* `PFunctor.FreeM.IsChargeBound.le_of_canReturn_run_liftM`: resource growth in any monad, with
+  `PFunctor.FreeM.IsChargeBoundUnder.le_of_canReturn_run_liftM` along the answers of the handler.
+* `PFunctor.FreeM.Path.exists_canReturn_scripted`: every completed path whose private answers can be
+  drawn is a possible run on some script.
+* `PFunctor.FreeM.isChargeBoundUnder_iff_scripted`: the final meters of scripted runs determine the
+  budget along the answers the private draws can give.
+* `PFunctor.FreeM.IsChargeBoundUnder.of_scripted`: budgets pass along inclusion of observations.
 * `PFunctor.Handler.run_liftM_withBudget_of_isChargeBound`: the budget gate never refuses a
   program within budget.
 -/
@@ -113,19 +140,18 @@ def WithinCharge {ω : Type w} [Add ω] [LE ω] [Zero ω] (h : Handler (FreeM Q)
 theorem WithinCharge.sum {ω : Type w} [Add ω] [LE ω] [Zero ω] {Q : PFunctor.{uA₂, uB}}
     {f : Handler (FreeM R) P} {g : Handler (FreeM R) Q} {d : R.A → ω} {c₁ : P.A → ω} {c₂ : Q.A → ω}
     (hf : f.WithinCharge d c₁) (hg : g.WithinCharge d c₂) :
-    (sum f g).WithinCharge d (Sum.elim c₁ c₂) := by
-  rintro (a | a)
-  · exact hf a
-  · exact hg a
+    (sum f g).WithinCharge d (Sum.elim c₁ c₂)
+  | .inl a => hf a
+  | .inr a => hg a
 
 variable {ω : Type w} [AddZeroClass ω] [Preorder ω]
 
 theorem withinCharge_id (d : Q.A → ω) : (Handler.id Q).WithinCharge d d :=
-  fun a => (FreeM.isChargeBound_lift_iff a).2 (by rw [zero_add])
+  fun a => (FreeM.isChargeBound_lift_iff a).2 (zero_add _).le
 
 theorem withinCharge_ofLens (l : Lens P Q) (d : Q.A → ω) :
     (ofLens l).WithinCharge d (d ∘ l.toFunA) :=
-  fun a => ⟨by rw [zero_add]; rfl, fun _ => by rw [zero_add]; exact le_rfl⟩
+  fun _ => ⟨(zero_add _).le, fun _ => (zero_add _).le⟩
 
 end Certificate
 
@@ -139,7 +165,7 @@ theorem WithinCharge.comp {Q : PFunctor.{uA₂, uB}} {second : Handler (FreeM R)
     {first : Handler (FreeM Q) P} {e : R.A → ω} {d : Q.A → ω} {c : P.A → ω}
     (hs : second.WithinCharge e d) (hf : first.WithinCharge d c) :
     (second.comp first).WithinCharge e c :=
-  fun a => (hf a).liftM second fun b => hs b
+  fun a => (hf a).liftM second hs
 
 end CertificateComp
 
@@ -156,19 +182,26 @@ def withCharge [Functor m] [Add ω] (h : Handler m P) (c : P.A → ω) : Handler
 
 @[simp]
 theorem run_withCharge [Functor m] [Add ω] (h : Handler m P) (c : P.A → ω) (a : P.A) (s : ω) :
-    (h.withCharge c a).run s = (fun b => (b, s + c a)) <$> h a :=
+    StateT.run (α := no_index (P.B a)) (h.withCharge c a) s = (fun b => (b, s + c a)) <$> h a :=
   rfl
+
+/-- One step of an instrumented run: a call adds its charge to the meter and the handler answers
+it. -/
+theorem run_liftM_withCharge_liftBind [Monad m] [LawfulMonad m] [Add ω] (h : Handler m P)
+    (c : P.A → ω) {α : Type uB} (a : P.A) (r : P.B a → FreeM P α) (s : ω) :
+    ((FreeM.liftBind a r).liftM (h.withCharge c)).run s =
+      h a >>= fun b => ((r b).liftM (h.withCharge c)).run (s + c a) :=
+  bind_map_left ..
 
 /-- Forgetting the amount spent recovers the uninstrumented run. -/
 theorem fst_map_run_liftM_withCharge [Monad m] [LawfulMonad m] [Add ω] (h : Handler m P)
     (c : P.A → ω) {α : Type uB} (x : FreeM P α) (s : ω) :
     Prod.fst <$> (x.liftM (h.withCharge c)).run s = x.liftM h := by
   induction x using FreeM.rec generalizing s with
-  | pure a => simp [FreeM.liftM]
+  | pure a => exact map_pure ..
   | liftBind a r ih =>
-    change Prod.fst <$> (h.withCharge c a >>= fun b => (r b).liftM (h.withCharge c)).run s =
-      h a >>= fun b => (r b).liftM h
-    simp [StateT.run_bind, bind_map_left, map_bind, ih]
+    rw [run_liftM_withCharge_liftBind, map_bind]
+    exact bind_congr fun b => ih b (s + c a)
 
 /-- **Deterministic runs.** Running a program through a handler into `Id` instrumented with a
 charge returns the output of the one path the handler picks, and adds that path's charge to the
@@ -180,11 +213,9 @@ theorem run_liftM_withCharge_id [AddMonoid ω] (h : Handler Id P) (c : P.A → �
       (FreeM.output x (FreeM.Path.ofHandler (fun a => (h a).run) x),
         s + FreeM.Path.charge c x (FreeM.Path.ofHandler (fun a => (h a).run) x)) := by
   induction x using FreeM.rec generalizing s with
-  | pure a => exact (congrArg (Prod.mk a) (add_zero s)).symm
+  | pure a => exact congrArg (Prod.mk a) (add_zero s).symm
   | liftBind a r ih =>
-    change (((r (h a).run).liftM (h.withCharge c)).run (s + c a)).run = _
-    rw [ih, add_assoc]
-    rfl
+    exact (ih (h a).run (s + c a)).trans (congrArg (Prod.mk _) (add_assoc ..))
 
 /-- **Instrumenting the program itself.** Run through the identity handler instrumented with a
 charge, a program returns, on each completed path, its output together with the amount spent along
@@ -195,21 +226,13 @@ theorem support_run_liftM_id_withCharge [AddMonoid ω] (c : P.A → ω) {α : Ty
       Set.range fun p : FreeM.Path x => (FreeM.output x p, s + FreeM.Path.charge c x p) := by
   induction x using FreeM.rec generalizing s with
   | pure a =>
-    ext z
-    change FreeM.CanReturn (FreeM.pure (a, s)) z ↔ _
-    rw [FreeM.canReturn_pure_iff]
-    exact ⟨fun h => ⟨⟨⟩, by rw [h]; exact congrArg (Prod.mk a) (add_zero s)⟩,
-      fun ⟨_, h⟩ => h.symm.trans (congrArg (Prod.mk a) (add_zero s))⟩
+    change _ = Set.range fun _ : PUnit => (a, s + 0)
+    rw [add_zero, Set.range_const]
+    exact FreeM.support_pure (a, s)
   | liftBind a r ih =>
-    change MonadAttach.support (FreeM.liftBind a fun b =>
-      ((r b).liftM ((Handler.id P).withCharge c)).run (s + c a)) = _
-    ext z
-    simp only [FreeM.mem_support_liftBind, ih, Set.mem_range]
-    constructor
-    · rintro ⟨b, p, rfl⟩
-      exact ⟨⟨b, p⟩, by rw [add_assoc]; rfl⟩
-    · rintro ⟨⟨b, p⟩, rfl⟩
-      exact ⟨b, p, by rw [add_assoc]; rfl⟩
+    rw [Set.range_sigma_eq_iUnion_range]
+    refine (FreeM.support_liftBind ..).trans (Set.iUnion_congr fun b => ?_)
+    exact (ih b (s + c a)).trans (by simp only [add_assoc]; rfl)
 
 /-! ### Writer instrumentation -/
 
@@ -243,10 +266,8 @@ theorem run_liftM_withChargeW_id [AddMonoid ω] (h : Handler Id P) (c : P.A → 
   induction x using FreeM.rec with
   | pure a => rfl
   | liftBind a r ih =>
-    change ((fun q : _ × Multiplicative ω => (q.1, Multiplicative.ofAdd (c a) * q.2)) <$>
-      ((r (h a).run).liftM (h.withChargeW c)).run).run = _
-    rw [Id.run_map, ih]
-    rfl
+    exact congrArg (fun q : _ × Multiplicative ω => (q.1, Multiplicative.ofAdd (c a) * q.2))
+      (ih (h a).run)
 
 /-- **The program's own log.** Run through the identity handler instrumented with a charge in a
 writer, a program returns, on each completed path, its output together with that path's charge. -/
@@ -256,23 +277,13 @@ theorem support_run_liftM_id_withChargeW [AddMonoid ω] (c : P.A → ω) {α : T
       Set.range fun p : FreeM.Path x =>
         (FreeM.output x p, Multiplicative.ofAdd (FreeM.Path.charge c x p)) := by
   induction x using FreeM.rec with
-  | pure a =>
-    ext z
-    change FreeM.CanReturn (FreeM.pure (a, 1)) z ↔ _
-    rw [FreeM.canReturn_pure_iff]
-    exact ⟨fun h => ⟨⟨⟩, h.symm⟩, fun ⟨_, h⟩ => h.symm⟩
+  | pure a => exact (FreeM.support_pure (a, 1)).trans (Set.range_const (ι := PUnit)).symm
   | liftBind a r ih =>
-    change MonadAttach.support (FreeM.liftBind a fun b =>
-      FreeM.map (fun q : _ × Multiplicative ω => (q.1, Multiplicative.ofAdd (c a) * q.2))
-        ((r b).liftM ((Handler.id P).withChargeW c)).run) = _
-    ext z
-    simp only [FreeM.support_liftBind, Set.mem_iUnion, FreeM.support_map, ih, Set.mem_image,
-      Set.mem_range]
-    constructor
-    · rintro ⟨b, _, ⟨p, rfl⟩, rfl⟩
-      exact ⟨⟨b, p⟩, rfl⟩
-    · rintro ⟨⟨b, p⟩, rfl⟩
-      exact ⟨b, _, ⟨p, rfl⟩, rfl⟩
+    rw [Set.range_sigma_eq_iUnion_range]
+    refine (FreeM.support_liftBind ..).trans (Set.iUnion_congr fun b => ?_)
+    refine (FreeM.support_map ..).trans ?_
+    rw [ih, ← Set.range_comp]
+    rfl
 
 /-- Run a handler under a budget: a call at `a` that would bring the amount spent above `B`
 fails; any other call is charged and run. -/
@@ -295,13 +306,7 @@ theorem run_liftM_withBudget_of_isChargeBound [Monad m] [LawfulMonad m] [Add ω]
     ((x.liftM (h.withBudget c B)).run s).run = some <$> (x.liftM (h.withCharge c)).run s := by
   induction x using FreeM.rec generalizing s with
   | pure a => simp [FreeM.liftM]
-  | liftBind a r ih =>
-    change ((h.withBudget c B a >>= fun b => (r b).liftM (h.withBudget c B)).run s).run =
-      some <$> (h.withCharge c a >>= fun b => (r b).liftM (h.withCharge c)).run s
-    have hs : s + c a ≤ B := hx.1
-    simp only [StateT.run_bind, run_withCharge, bind_map_left, map_bind]
-    simp only [run_withBudget, hs, ite_true, OptionT.run_bind_lift, bind_map_left]
-    exact bind_congr fun b => ih b (hx.2 b)
+  | liftBind a r ih => simp_all
 
 /-- Run a handler under a budget with a fallback: a call at `a` that would bring the amount spent
 above `B` is answered by `fallback a` without being charged or run; any other call is charged and
@@ -326,17 +331,86 @@ theorem run_liftM_withBudgetOr_of_isChargeBound [Monad m] [LawfulMonad m] [Add �
     (x.liftM (h.withBudgetOr c B fallback)).run s = (x.liftM (h.withCharge c)).run s := by
   induction x using FreeM.rec generalizing s with
   | pure a => rfl
-  | liftBind a r ih =>
-    change ((h.withBudgetOr c B fallback a >>= fun b =>
-        (r b).liftM (h.withBudgetOr c B fallback)).run s) =
-      (h.withCharge c a >>= fun b => (r b).liftM (h.withCharge c)).run s
-    have hs : s + c a ≤ B := hx.1
-    simp only [StateT.run_bind, run_withCharge]
-    simp only [run_withBudgetOr, hs, ite_true]
-    simp only [bind_map_left]
-    exact bind_congr fun b => ih b (hx.2 b)
+  | liftBind a r ih => simp_all
 
 end Instrumentation
+
+/-! ## Scripted replies -/
+
+section Script
+
+variable {I : PFunctor.{uA, uB}} {E : PFunctor.{uB, uB}} {n : Type uB → Type v} [Monad n]
+
+/-- Answer each call from the next row of a script, or from `fallback` once the script is empty. A
+row answers every position, and each call uses up one row, so a repeated call can receive a
+different answer. The state is the unread part of the script. -/
+def replay (fallback : (a : E.A) → E.B a) : Handler (StateT (List ((a : E.A) → E.B a)) n) E where
+  toFun a := fun rows => pure (rows.headD fallback a, rows.tail)
+
+@[simp]
+theorem run_replay (fallback : (a : E.A) → E.B a) (a : E.A) (rows : List ((a : E.A) → E.B a)) :
+    (replay (n := n) fallback a).run rows = pure (rows.headD fallback a, rows.tail) :=
+  rfl
+
+/-- Draw the private calls of `I + E` with `draw` and answer its public calls from a script. The
+state is the unread part of the script, which private calls leave unchanged. -/
+def scripted (draw : Handler n I) (fallback : (a : E.A) → E.B a) :
+    Handler (StateT (List ((a : E.A) → E.B a)) n) (I + E : PFunctor.{max uA uB, uB}) :=
+  sum (draw.mapTarget StateT.lift) (replay fallback)
+
+/-! The left sides below leave out of the simp index what depends on the interfaces, so that `simp`
+also applies the laws at concrete interfaces, where `E.A` and `E.B a` may already be unfolded. -/
+
+@[simp]
+theorem run_scripted_inr (draw : Handler n I) (fallback : (a : E.A) → E.B a) (a : E.A)
+    (rows : List ((a : E.A) → E.B a)) :
+    StateT.run (σ := no_index _) (α := no_index (E.B a))
+        (scripted draw fallback (no_index (.inr a))) rows =
+      pure (rows.headD fallback a, rows.tail) :=
+  rfl
+
+variable [LawfulMonad n]
+
+@[simp]
+theorem run_scripted_inl (draw : Handler n I) (fallback : (a : E.A) → E.B a) (a : I.A)
+    (rows : List ((a : E.A) → E.B a)) :
+    StateT.run (σ := no_index _) (α := no_index (I.B a))
+        (scripted draw fallback (no_index (.inl a))) rows =
+      (·, rows) <$> draw a :=
+  bind_pure_comp ..
+
+variable [MonadAttach n] [ExactMonadAttach n]
+
+/-- A scripted private call can give exactly the answers of its draw. -/
+@[simp]
+theorem canReturn_scripted_inl (draw : Handler n I) (fallback : (a : E.A) → E.B a) (a : I.A)
+    (b : I.B a) :
+    MonadAttach.CanReturn (α := no_index (I.B a)) (scripted draw fallback (no_index (.inl a))) b ↔
+      MonadAttach.CanReturn (draw a) b := by
+  change (∃ _ _, _) ↔ _
+  simp
+
+/-- A scripted public call can give every answer, each on some script. -/
+@[simp]
+theorem canReturn_scripted_inr (draw : Handler n I) (fallback : (a : E.A) → E.B a) (a : E.A)
+    (b : E.B a) :
+    MonadAttach.CanReturn (α := no_index (E.B a)) (scripted draw fallback (no_index (.inr a)))
+      b := by
+  classical exact ⟨[Function.update fallback a b], [], by simp⟩
+
+/-- If a call can give the answer `b`, then on some rows it gives `b` and leaves whatever follows
+them unread. -/
+theorem exists_canReturn_run_scripted {draw : Handler n I} {fallback : (a : E.A) → E.B a}
+    {a : (I + E : PFunctor.{max uA uB, uB}).A} {b : (I + E : PFunctor.{max uA uB, uB}).B a}
+    (h : MonadAttach.CanReturn (draw.scripted fallback a) b) :
+    ∃ rows, ∀ rest,
+      MonadAttach.CanReturn ((draw.scripted fallback a).run (rows ++ rest)) (b, rest) := by
+  classical
+  rcases a with a | a
+  · exact ⟨[], fun rest => by simpa using h⟩
+  · exact ⟨[Function.update fallback a b], fun rest => by simp⟩
+
+end Script
 
 /-! ## Value form -/
 
@@ -352,9 +426,7 @@ theorem handlerCost_id [CanonicallyOrderedAdd ω] (d : Q.A → ω) :
 @[simp]
 theorem handlerCost_ofLens [CanonicallyOrderedAdd ω] (l : Lens P Q) (d : Q.A → ω) :
     FreeM.handlerCost d (ofLens l) = d ∘ l.toFunA :=
-  funext fun a => by
-    change d (l.toFunA a) + ⨆ _ : Q.B (l.toFunA a), (0 : ω) = d (l.toFunA a)
-    rw [iSup_zero_eq_zero, add_zero]
+  funext fun a => FreeM.cost_liftObj ⟨l.toFunA a, l.toFunB a⟩
 
 @[simp]
 theorem handlerCost_sum {Q : PFunctor.{uA₂, uB}} (f : Handler (FreeM R) P)
@@ -382,7 +454,47 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {α : Type uB}
 
 section Stateful
 
+/-- **A demonic postcondition through a stateful handler.** Suppose an invariant of the handler
+states is kept: from a state in `inv`, along the answers `allowsQ`, the implementation of each call
+returns only an answer allowed by `allows` and a state in `inv`. Then a postcondition of `x` along
+`allows` holds of the output of its simulation from a state in `inv`, which ends in `inv`. -/
+theorem wpFold_demonicUnder_run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
+    {allows : (a : P.A) → P.B a → Prop} {allowsQ : (q : Q.A) → Q.B q → Prop} {inv : σ → Prop}
+    (hout : ∀ a t, inv t → wpFold (OpSpec.demonicUnder allowsQ) ((h a).run t)
+      fun r => allows a r.1 ∧ inv r.2)
+    {x : FreeM P α} {post : α → Prop} (hx : wpFold (OpSpec.demonicUnder allows) x post)
+    {t : σ} (ht : inv t) :
+    wpFold (OpSpec.demonicUnder allowsQ) ((x.liftM h).run t) fun r => post r.1 ∧ inv r.2 := by
+  induction x using FreeM.rec generalizing t with
+  | pure a => exact ⟨hx, ht⟩
+  | liftBind a r ih =>
+    change wpFold _ ((h a >>= fun b => (r b).liftM h).run t) _
+    rw [StateT.run_bind, wpFold_bind]
+    exact wpFold_mono (OpSpec.demonicUnder_mono allowsQ) _
+      (fun p hp => ih p.1 (hx p.1 hp.1) hp.2) (hout a t ht)
+
 variable {ω : Type w} [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω] {B s : ω}
+
+/-- **Stateful-handler transfer along an invariant.** Suppose that from each state in `inv`, along
+the answers `allowsQ`, the implementation of each call at `a` stays within `c a` under the target
+charge `d`, and returns only an answer allowed by `allows` and a state in `inv`. Then from a state
+in `inv`, the simulation of a program within budget `B` along `allows` stays within `B` along
+`allowsQ`. -/
+theorem IsChargeBoundUnder.run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
+    {c : P.A → ω} {d : Q.A → ω} {allows : (a : P.A) → P.B a → Prop}
+    {allowsQ : (q : Q.A) → Q.B q → Prop} {inv : σ → Prop}
+    (hstep : ∀ a t, inv t → ((h a).run t).IsChargeBoundUnder d allowsQ (c a))
+    (hout : ∀ a t, inv t → wpFold (OpSpec.demonicUnder allowsQ) ((h a).run t)
+      fun r => allows a r.1 ∧ inv r.2)
+    {x : FreeM P α} (hx : x.IsChargeBoundUnder c allows B s) {t : σ} (ht : inv t) :
+    ((x.liftM h).run t).IsChargeBoundUnder d allowsQ B s := by
+  induction x using FreeM.rec generalizing s t with
+  | pure a => exact hx
+  | liftBind a r ih =>
+    have hh := (hstep a t ht).add_left s
+    rw [add_zero] at hh
+    exact hh.bind_of_le (hout a t ht) hx.1 fun p hp s' hs' =>
+      (ih p.1 (hx.2 p.1 hp.1) hp.2).mono_spent hs'
 
 /-- **Stateful-handler transfer.** If, from every state, the implementation of each call at `a`
 stays within `c a` under the target charge `d`, then from every state the simulation of a
@@ -390,15 +502,11 @@ program within budget `B` under `c` stays within `B` under `d`. -/
 theorem IsChargeBound.run_liftM {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
     {c : P.A → ω} {d : Q.A → ω} (hstep : ∀ a σ₁, ((h a).run σ₁).IsChargeBound d (c a))
     {x : FreeM P α} (hx : x.IsChargeBound c B s) (σ₀ : σ) :
-    ((x.liftM h).run σ₀).IsChargeBound d B s := by
-  induction x using FreeM.rec generalizing s σ₀ with
-  | pure a => exact hx
-  | liftBind a r ih =>
-    change ((h a >>= fun b => (r b).liftM h).run σ₀).IsChargeBound d B s
-    rw [StateT.run_bind]
-    have hh := (hstep a σ₀).add_left s
-    rw [add_zero] at hh
-    exact hh.bind_of_le hx.1 fun p s' hs' => (ih p.1 (hx.2 p.1) p.2).mono_spent hs'
+    ((x.liftM h).run σ₀).IsChargeBound d B s :=
+  (isChargeBoundUnder_true_iff _).1 <|
+    ((isChargeBoundUnder_true_iff _).2 hx).run_liftM h (inv := fun _ => True)
+      (fun a t _ => (isChargeBoundUnder_true_iff _).2 (hstep a t))
+      (fun _ _ _ => wpFold_demonicUnder_of_forall _ (fun _ => ⟨trivial, trivial⟩) _) trivial
 
 end Stateful
 
@@ -426,24 +534,18 @@ theorem Path.exists_run_liftM_amortized {σ : Type uB} (h : Handler (StateT σ (
   | pure a => exact ⟨⟨⟩, rfl, le_of_eq ((zero_add (Φ σ₀)).trans (add_zero (Φ σ₀)).symm)⟩
   | liftBind a r ih =>
     change Path (FreeM.bind ((h a).run σ₀) fun p => ((r p.1).liftM h).run p.2) at q
-    let sp := Path.splitBind ((h a).run σ₀) (fun p => ((r p.1).liftM h).run p.2) q
-    obtain ⟨p, hout, hle⟩ := ih (output _ sp.1).1 (output _ sp.1).2 sp.2
-    refine ⟨⟨(output _ sp.1).1, p⟩, ?_, ?_⟩
-    · exact (congrArg Prod.fst (Path.output_splitBind ((h a).run σ₀)
-        (fun p => ((r p.1).liftM h).run p.2) q)).trans hout
-    · have hq := Path.charge_splitBind (c := d) ((h a).run σ₀)
-        (fun p => ((r p.1).liftM h).run p.2) q
-      have hs := hstep a σ₀ sp.1
-      have hout' : output _ q = output _ sp.2 :=
-        Path.output_splitBind ((h a).run σ₀) (fun p => ((r p.1).liftM h).run p.2) q
-      change Path.charge d _ q + Φ σ₀ ≤ Φ (output _ q).2 + (c a + Path.charge c (r _) p)
-      rw [hq, hout']
-      calc Path.charge d _ sp.1 + Path.charge d _ sp.2 + Φ σ₀
-          = (Path.charge d _ sp.1 + Φ σ₀) + Path.charge d _ sp.2 := by ac_rfl
-        _ ≤ (Φ (output _ sp.1).2 + c a) + Path.charge d _ sp.2 := add_le_add hs le_rfl
-        _ = (Path.charge d _ sp.2 + Φ (output _ sp.1).2) + c a := by ac_rfl
-        _ ≤ (Φ (output _ sp.2).2 + Path.charge c (r _) p) + c a := add_le_add hle le_rfl
-        _ = Φ (output _ sp.2).2 + (c a + Path.charge c (r _) p) := by ac_rfl
+    change ∃ p : Path (.liftBind a r), (output (FreeM.bind _ _) q).1 = _ ∧
+      Path.charge d (FreeM.bind _ _) q + _ ≤ Φ (output (FreeM.bind _ _) q).2 + _
+    rw [Path.output_splitBind, Path.charge_splitBind]
+    obtain ⟨q₁, q₂⟩ := Path.splitBind _ _ q
+    obtain ⟨p, hout, hle⟩ := ih _ _ q₂
+    refine ⟨⟨_, p⟩, hout, ?_⟩
+    calc Path.charge d _ q₁ + Path.charge d _ q₂ + Φ σ₀
+        = (Path.charge d _ q₁ + Φ σ₀) + Path.charge d _ q₂ := by ac_rfl
+      _ ≤ (Φ (output _ q₁).2 + c a) + Path.charge d _ q₂ := add_le_add (hstep a σ₀ q₁) le_rfl
+      _ = (Path.charge d _ q₂ + Φ (output _ q₁).2) + c a := by ac_rfl
+      _ ≤ (Φ (output _ q₂).2 + Path.charge c (r _) p) + c a := add_le_add hle le_rfl
+      _ = Φ (output _ q₂).2 + (c a + Path.charge c (r _) p) := by ac_rfl
 
 end Amortized
 
@@ -482,21 +584,11 @@ theorem IsChargeBound.exists_runUntil_paused {ω : Type w} [Add ω] [Zero ω] [P
     (hz : (Sum.inr ⟨a, k⟩, state') ∈ MonadAttach.support (FreeM.runUntil h x state)) :
     ∃ s', s ≤ s' ∧ (FreeM.liftBind a k).IsChargeBound c B s' := by
   induction x using FreeM.rec generalizing s state with
-  | pure v =>
-    have hz' : ((Sum.inr ⟨a, k⟩, state') : (α ⊕ (Σ a : P.A, (P.B a → FreeM P α))) × σ) =
-      (Sum.inl v, state) := FreeM.canReturn_pure_iff.mp hz
-    simp at hz'
+  | pure v => cases FreeM.canReturn_pure_iff.1 hz
   | liftBind a' r ih =>
-    change _ ∈ MonadAttach.support (FreeM.bind (h a' state) _) at hz
-    rw [FreeM.support_bind] at hz
-    simp only [Set.mem_iUnion] at hz
-    obtain ⟨o, -, hz⟩ := hz
-    rcases o with _ | ⟨b, state''⟩
-    · have hz' : ((Sum.inr ⟨a, k⟩, state') : (α ⊕ (Σ a : P.A, (P.B a → FreeM P α))) × σ) =
-          (Sum.inr ⟨a', r⟩, state) := FreeM.canReturn_pure_iff.mp hz
-      simp only [Prod.mk.injEq, Sum.inr.injEq, Sigma.mk.inj_iff] at hz'
-      obtain ⟨⟨rfl, hk⟩, -⟩ := hz'
-      obtain rfl := eq_of_heq hk
+    rw [FreeM.runUntil_liftBind, FreeM.support_bind] at hz
+    obtain ⟨_ | ⟨b, state''⟩, -, hz⟩ := Set.mem_iUnion₂.1 hz
+    · cases FreeM.canReturn_pure_iff.1 hz
       exact ⟨s, le_rfl, hx⟩
     · obtain ⟨s', hs', h'⟩ := ih b (hx.2 b) hz
       exact ⟨s', le_self_add.trans hs', h'⟩
@@ -529,25 +621,20 @@ theorem IsChargeBound.runUntil {h : (a : P.A) → σ → FreeM Q (Option (P.B a 
     (hT : e + Φ state + B ≤ T + s) : (FreeM.runUntil h x state).IsChargeBound d T e := by
   induction x using FreeM.rec generalizing s e state with
   | pure a =>
-    have hs : s ≤ B := hx
-    have h₁ : e + Φ state + s ≤ T + s := (add_le_add le_rfl hs).trans hT
-    exact (le_add_of_nonneg_right (hΦ state)).trans (le_of_add_le_add_right h₁)
+    have hs : e + Φ state + s ≤ T + s := (add_le_add le_rfl hx).trans hT
+    exact (le_add_of_nonneg_right (hΦ state)).trans (le_of_add_le_add_right hs)
   | liftBind a r ih =>
-    have hs : s + c a ≤ B := hx.1
     have hpre : e + Φ state + c a ≤ T := by
       refine le_of_add_le_add_right (a := s) ?_
       calc e + Φ state + c a + s = e + Φ state + (s + c a) := by ac_rfl
-        _ ≤ e + Φ state + B := add_le_add le_rfl hs
+        _ ≤ e + Φ state + B := add_le_add le_rfl hx.1
         _ ≤ T + s := hT
-    change wpFold (OpSpec.budget d T) (FreeM.bind (h a state) _) (fun _ s' => s' ≤ T) e
-    rw [wpFold_bind']
+    rw [runUntil_liftBind, isChargeBound_bind_iff]
     refine wpFold_mono (OpSpec.budget_mono d T) (h a state) (fun r e' hr => ?_) e
       (hstep a state e hpre)
     rcases r with _ | ⟨b, state'⟩
-    · change e' + Φ state ≤ e + Φ state + c a at hr
-      exact (le_add_of_nonneg_right (hΦ state)).trans (hr.trans hpre)
-    · change e' + Φ state' ≤ e + Φ state + c a at hr
-      refine ih b (hx.2 b) ?_
+    · exact (le_add_of_nonneg_right (hΦ state)).trans (hr.trans hpre)
+    · refine ih b (hx.2 b) ?_
       calc e' + Φ state' + B ≤ e + Φ state + c a + B := add_le_add hr le_rfl
         _ = e + Φ state + B + c a := by ac_rfl
         _ ≤ T + s + c a := add_le_add hT le_rfl
@@ -562,6 +649,22 @@ section Growth
 variable {m : Type uB → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
   {ω : Type w} [Add ω] [Zero ω] [Preorder ω] [AddRightMono ω] {B s : ω}
 
+/-- **Resource growth along possible answers.** Suppose every answer the handler can give at `a` is
+allowed, and each call at `a` raises a measure `f` of the handler state by at most `c a`. Then on
+every possible result of running a program within budget `B` along allowed answers, from a state
+whose measure is at most the amount already spent, the measure is at most `B`. -/
+theorem IsChargeBoundUnder.le_of_canReturn_run_liftM {σ : Type uB} (h : Handler (StateT σ m) P)
+    (f : σ → ω) {c : P.A → ω} {allows : (a : P.A) → P.B a → Prop}
+    (hstep : ∀ a σ₁ z, MonadAttach.CanReturn ((h a).run σ₁) z → allows a z.1 ∧ f z.2 ≤ f σ₁ + c a)
+    {x : FreeM P α} (hx : x.IsChargeBoundUnder c allows B s) {σ₀ : σ} (hσ : f σ₀ ≤ s) {z : α × σ}
+    (hz : MonadAttach.CanReturn ((x.liftM h).run σ₀) z) : f z.2 ≤ B := by
+  induction x using FreeM.rec generalizing s σ₀ with
+  | pure a => exact LawfulMonadAttach.eq_of_canReturn_pure (m := m) hz ▸ hσ.trans hx
+  | liftBind a r ih =>
+    obtain ⟨p, hp, hz⟩ := LawfulMonadAttach.canReturn_bind_imp' (m := m) hz
+    obtain ⟨hb, hf⟩ := hstep a σ₀ p hp
+    exact ih p.1 (hx.2 p.1 hb) (hf.trans (by gcongr)) hz
+
 /-- **Resource growth.** If each call at `a` raises a measure `f` of the handler state by at most
 `c a`, then on every possible result of running a program within budget `B` from a state whose
 measure is at most the amount already spent, the measure is at most `B`. -/
@@ -569,29 +672,139 @@ theorem IsChargeBound.le_of_canReturn_run_liftM {σ : Type uB} (h : Handler (Sta
     (f : σ → ω) {c : P.A → ω}
     (hstep : ∀ a σ₁ z, MonadAttach.CanReturn ((h a).run σ₁) z → f z.2 ≤ f σ₁ + c a)
     {x : FreeM P α} (hx : x.IsChargeBound c B s) {σ₀ : σ} (hσ : f σ₀ ≤ s) {z : α × σ}
-    (hz : MonadAttach.CanReturn ((x.liftM h).run σ₀) z) : f z.2 ≤ B := by
-  induction x using FreeM.rec generalizing s σ₀ with
-  | pure a =>
-    have := LawfulMonadAttach.eq_of_canReturn_pure (m := m) hz
-    subst this
-    exact hσ.trans hx
+    (hz : MonadAttach.CanReturn ((x.liftM h).run σ₀) z) : f z.2 ≤ B :=
+  (hx.under fun _ _ => True).le_of_canReturn_run_liftM h f
+    (fun a σ₁ z hz => ⟨trivial, hstep a σ₁ z hz⟩) hσ hz
+
+/-- On every possible result of an instrumented run, the amount spent is at most `B` as soon as the
+program stays within `B` along the answers the handler can give. -/
+theorem IsChargeBoundUnder.le_of_canReturn_run_liftM_withCharge {ω : Type uB} [Add ω] [Zero ω]
+    [LE ω] {B s : ω} (h : Handler m P) {c : P.A → ω} {x : FreeM P α}
+    (hx : x.IsChargeBoundUnder c (fun a => MonadAttach.CanReturn (h a)) B s) {z : α × ω}
+    (hz : MonadAttach.CanReturn ((x.liftM (h.withCharge c)).run s) z) : z.2 ≤ B := by
+  induction x using FreeM.rec generalizing s with
+  | pure a => exact LawfulMonadAttach.eq_of_canReturn_pure (m := m) hz ▸ hx
   | liftBind a r ih =>
-    change MonadAttach.CanReturn ((h a >>= fun b => (r b).liftM h).run σ₀) z at hz
-    rw [StateT.run_bind] at hz
-    obtain ⟨p, hp, hz⟩ := LawfulMonadAttach.canReturn_bind_imp' hz
-    exact ih p.1 (hx.2 p.1) ((hstep a σ₀ p hp).trans (by gcongr)) hz
+    rw [Handler.run_liftM_withCharge_liftBind] at hz
+    obtain ⟨b, hb, hz⟩ := LawfulMonadAttach.canReturn_bind_imp' hz
+    exact ih b (hx.2 b hb) hz
 
 /-- On every possible result of an instrumented run of a program within budget `B`, the amount
 spent is at most `B`. -/
 theorem IsChargeBound.le_of_canReturn_run_liftM_withCharge {ω : Type uB} [Add ω] [Zero ω]
-    [Preorder ω] [AddRightMono ω] {B s : ω} (h : Handler m P) {c : P.A → ω}
+    [LE ω] {B s : ω} (h : Handler m P) {c : P.A → ω}
     {x : FreeM P α} (hx : x.IsChargeBound c B s) {z : α × ω}
-    (hz : MonadAttach.CanReturn ((x.liftM (h.withCharge c)).run s) z) : z.2 ≤ B := by
-  refine hx.le_of_canReturn_run_liftM (h.withCharge c) id (fun a σ₁ z hz => ?_) le_rfl hz
-  obtain ⟨b, -, rfl⟩ := LawfulMonadAttach.canReturn_map_imp' hz
-  exact le_rfl
+    (hz : MonadAttach.CanReturn ((x.liftM (h.withCharge c)).run s) z) : z.2 ≤ B :=
+  (hx.under _).le_of_canReturn_run_liftM_withCharge h hz
 
 end Growth
+
+/-! ## Observing a budget through scripted replies -/
+
+section Scripted
+
+variable {I : PFunctor.{uA, uB}} {E : PFunctor.{uB, uB}} {T : Type uB} {C : Type uB}
+  {n : Type uB → Type v} [Monad n] [LawfulMonad n] [MonadAttach n] [ExactMonadAttach n]
+
+/-- For every completed path whose private answers can be drawn, some finite script makes that path
+a possible run. Whatever the meter starts at and whatever follows the script, the run returns the
+output of the path, adds its charge to the meter and leaves the rest of the script unread. -/
+theorem Path.exists_canReturn_scripted [AddMonoid C] (draw : Handler n I)
+    (fallback : (a : E.A) → E.B a) (c : (I + E : PFunctor.{max uA uB, uB}).A → C)
+    (x : FreeM (I + E : PFunctor.{max uA uB, uB}) T) (p : Path x)
+    (hp : ∀ i ∈ (trace x p).toList, MonadAttach.CanReturn (draw.scripted fallback i.1) i.2) :
+    ∃ rows, ∀ (s : C) (rest : List ((a : E.A) → E.B a)), MonadAttach.CanReturn
+      (((x.liftM ((draw.scripted fallback).withCharge c)).run s).run (rows ++ rest))
+      ((output x p, s + charge c x p), rest) := by
+  induction x using FreeM.rec with
+  | pure t => exact ⟨[], by simp⟩
+  | liftBind a r ih =>
+    obtain ⟨b, p⟩ := p
+    obtain ⟨pre, h⟩ := Handler.exists_canReturn_run_scripted (hp ⟨a, b⟩ List.mem_cons_self)
+    obtain ⟨rows, h'⟩ := ih b p fun i hi => hp i (List.mem_cons_of_mem _ hi)
+    refine ⟨pre ++ rows, fun s rest => ?_⟩
+    rw [charge_liftBind, ← add_assoc, List.append_assoc, Handler.run_liftM_withCharge_liftBind]
+    exact ExactMonadAttach.canReturn_bind (h _) (h' _ rest)
+
+section Bound
+
+variable [Add C] [Zero C] [Preorder C] [CanonicallyOrderedAdd C] {B s : C}
+
+/-- **The meter of scripted runs determines the budget.** A program stays within `B` along the
+answers its private draws can give exactly when every possible run, on every script, ends with at
+most `B` spent. Every private call reached along those answers must have an answer its draw can
+give, since a run that gets stuck returns no meter. -/
+theorem isChargeBoundUnder_iff_scripted (draw : Handler n I) (fallback : (a : E.A) → E.B a)
+    {c : (I + E : PFunctor.{max uA uB, uB}).A → C} {x : FreeM (I + E : PFunctor.{max uA uB, uB}) T}
+    (hx : (x.restrict fun a => MonadAttach.CanReturn (draw.scripted fallback a)).ProgramProgress) :
+    x.IsChargeBoundUnder c (fun a => MonadAttach.CanReturn (draw.scripted fallback a)) B s ↔
+      ∀ rows z, MonadAttach.CanReturn
+        (((x.liftM ((draw.scripted fallback).withCharge c)).run s).run rows) z → z.1.2 ≤ B := by
+  refine ⟨fun h rows z hz => h.le_of_canReturn_run_liftM_withCharge _ ⟨rows, z.2, hz⟩, fun h => ?_⟩
+  induction x using FreeM.rec generalizing s with
+  | pure t => exact h [] ((t, s), []) (by simp)
+  | liftBind a r ih =>
+    have key b hb := ih b (hx.2 ⟨b, hb⟩) (s := s + c a) fun rows z hz => by
+      obtain ⟨pre, h'⟩ := Handler.exists_canReturn_run_scripted hb
+      refine h (pre ++ rows) z ?_
+      rw [Handler.run_liftM_withCharge_liftBind]
+      exact ExactMonadAttach.canReturn_bind (h' rows) hz
+    obtain ⟨⟨b, hb⟩⟩ := hx.1
+    exact ⟨(key b hb).spent_le, key⟩
+
+/-- When the private draws can give every answer, scripted runs determine the full charge bound.
+Every reached call must have an answer. -/
+theorem isChargeBound_iff_scripted (draw : Handler n I) (fallback : (a : E.A) → E.B a)
+    (full : ∀ a b, MonadAttach.CanReturn (draw a) b)
+    {c : (I + E : PFunctor.{max uA uB, uB}).A → C} {x : FreeM (I + E : PFunctor.{max uA uB, uB}) T}
+    (hx : x.ProgramProgress) :
+    x.IsChargeBound c B s ↔
+      ∀ rows z, MonadAttach.CanReturn
+        (((x.liftM ((draw.scripted fallback).withCharge c)).run s).run rows) z → z.1.2 ≤ B := by
+  have hall a b : MonadAttach.CanReturn (draw.scripted fallback a) b := by cases a <;> simp [full]
+  rw [← isChargeBoundUnder_iff_scripted draw fallback (hx.restrict_of_forall hall)]
+  exact ⟨fun h => h.under _,
+    fun h => (isChargeBoundUnder_true_iff x).1 (h.mono_allows fun a b _ => hall a b)⟩
+
+variable {J : PFunctor.{uA₂, uB}} {n' : Type uB → Type w} [Monad n'] [LawfulMonad n']
+  [MonadAttach n'] [LawfulMonadAttach n'] {c : (I + E : PFunctor.{max uA uB, uB}).A → C}
+  {d : (J + E : PFunctor.{max uA₂ uB, uB}).A → C} {x : FreeM (I + E : PFunctor.{max uA uB, uB}) T}
+  {y : FreeM (J + E : PFunctor.{max uA₂ uB, uB}) T} {draw : Handler n I} {other : Handler n' J}
+  {fallback : (a : E.A) → E.B a}
+
+/-- **Budgets pass along observations.** Suppose that on every script each possible result of `x`,
+meter included, is a possible result of `y`, and that every private call `x` reaches has an answer
+its draw can give. Then `x` stays within every budget of `y`, along the answers that each program's
+own private draws can give. The private interfaces, their monads and their charges need not be
+related. -/
+theorem IsChargeBoundUnder.of_scripted
+    (hy : y.IsChargeBoundUnder d (fun a => MonadAttach.CanReturn (other.scripted fallback a)) B s)
+    (hx : (x.restrict fun a => MonadAttach.CanReturn (draw.scripted fallback a)).ProgramProgress)
+    (obs : ∀ rows z,
+      MonadAttach.CanReturn
+        (((x.liftM ((draw.scripted fallback).withCharge c)).run s).run rows) z →
+      MonadAttach.CanReturn
+        (((y.liftM ((other.scripted fallback).withCharge d)).run s).run rows) z) :
+    x.IsChargeBoundUnder c (fun a => MonadAttach.CanReturn (draw.scripted fallback a)) B s :=
+  (isChargeBoundUnder_iff_scripted draw fallback hx).2 fun rows z hz =>
+    hy.le_of_canReturn_run_liftM_withCharge _ ⟨rows, z.2, obs rows z hz⟩
+
+/-- `IsChargeBoundUnder.of_scripted` for full charge bounds: the draws of `x` can give every answer
+and every call it reaches has one. Nothing is asked of the draws of `y`. -/
+theorem IsChargeBound.of_scripted (hy : y.IsChargeBound d B s)
+    (full : ∀ a b, MonadAttach.CanReturn (draw a) b) (hx : x.ProgramProgress)
+    (obs : ∀ rows z,
+      MonadAttach.CanReturn
+        (((x.liftM ((draw.scripted fallback).withCharge c)).run s).run rows) z →
+      MonadAttach.CanReturn
+        (((y.liftM ((other.scripted fallback).withCharge d)).run s).run rows) z) :
+    x.IsChargeBound c B s :=
+  (isChargeBound_iff_scripted draw fallback full hx).2 fun rows z hz =>
+    hy.le_of_canReturn_run_liftM_withCharge (other.scripted fallback) ⟨rows, z.2, obs rows z hz⟩
+
+end Bound
+
+end Scripted
 
 end FreeM
 

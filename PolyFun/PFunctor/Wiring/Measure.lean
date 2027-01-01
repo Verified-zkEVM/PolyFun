@@ -83,9 +83,7 @@ theorem runKernel_box
       FreeM.runKernel
         (fun q : (PFunctor.sigma (Dom b)).A =>
           FreeM.runKernel services (eval implementation (children q.1) q.2))
-        (implementation b a) state := by
-  unfold runKernel
-  rw [eval_box, FreeM.runKernel_liftM]
-  rfl
+        (implementation b a) state :=
+  FreeM.runKernel_liftM services _ (implementation b a) state
 
 end PFunctor.Wiring

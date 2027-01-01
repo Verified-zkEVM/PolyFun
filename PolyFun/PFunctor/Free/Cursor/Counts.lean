@@ -22,8 +22,6 @@ equations between these readings.
 ## Main statements
 
 * `PFunctor.TraceList.occurrencesOf_eq_charge`: the calls in a trace are its charge.
-* `PFunctor.TraceList.occurrences_eq_occurrencesOf`: the calls of one operation are the calls of
-  the set that holds only it.
 * `PFunctor.FreeM.isChargeBound_ite_iff_isRollBound`: the charge bound is the subtractive roll
   bound that `PFunctor.FreeM.wpFold_add_sum_wpFoldCut` and the sums over cursors take.
 * `PFunctor.FreeM.callsExactly_iff_forall_charge_eq`: a program makes exactly `n` calls when
@@ -53,11 +51,6 @@ theorem occurrencesOf_eq_charge (events : TraceList P) :
   | cons event tail ih =>
     rw [List.countP_cons, List.map_cons, List.sum_cons, ih, add_comm]
     by_cases h : charged event.1 <;> simp [h]
-
-/-- The calls of one operation are the calls of the set that holds only it. -/
-theorem occurrences_eq_occurrencesOf [DecidableEq P.A] (target : P.A) (events : TraceList P) :
-    occurrences target events = occurrencesOf (· = target) events :=
-  rfl
 
 end TraceList
 
@@ -102,21 +95,18 @@ theorem callsExactly_iff_forall_charge_eq [∀ a, Nonempty (P.B a)] {x : FreeM P
     obtain rfl : 0 = n := h PUnit.unit
     exact .pure r
   | liftBind a next ih =>
-    obtain ⟨b₀⟩ := (inferInstance : Nonempty (P.B a))
-    obtain ⟨tail₀⟩ := (programProgress_of_nonempty (next b₀)).nonempty_path
-    have h₀ := h ⟨b₀, tail₀⟩
-    rw [Path.charge_liftBind] at h₀
     by_cases hc : charged a
-    · rw [ite_eq_left hc] at h₀
+    · obtain ⟨b₀⟩ := (inferInstance : Nonempty (P.B a))
+      obtain ⟨tail₀⟩ := (programProgress_of_nonempty (next b₀)).nonempty_path
+      have h₀ := h ⟨b₀, tail₀⟩
+      rw [Path.charge_liftBind, ite_eq_left hc] at h₀
       obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
       refine .charged hc fun b => ih b fun tail => ?_
       have hb := h ⟨b, tail⟩
       rw [Path.charge_liftBind, ite_eq_left hc] at hb
       omega
-    · refine .other hc fun b => ih b fun tail => ?_
-      have hb := h ⟨b, tail⟩
-      rw [Path.charge_liftBind, ite_eq_right hc, zero_add] at hb
-      exact hb
+    · exact .other hc fun b => ih b fun tail => by
+        simpa only [Path.charge_liftBind, ite_eq_right hc, zero_add] using h ⟨b, tail⟩
 
 /-- An exact count of the calls of `charged` is a roll bound with that budget. -/
 theorem CallsExactly.isRollBound {x : FreeM P α} {n : ℕ} (h : CallsExactly charged x n) :

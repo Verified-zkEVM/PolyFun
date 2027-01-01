@@ -141,9 +141,9 @@ theorem countMetered_le (x : FreeM Metered Bool) (k : ℕ) (hx : MeteredBound x 
     _ (fun a b hb => ?_) (fun b s hs => by omega) x k hx
   cases a
   · vcgen [countMetered]
-    all_goals simp_all
+    simp_all
   · vcgen [countMetered]
-    all_goals simp_all
+    simp_all
     omega
 
 /- Started at `0`, the counter ends at most the budget. -/
@@ -160,9 +160,9 @@ example (x : FreeM Metered Bool) (k n : ℕ) (hx : MeteredBound x k)
     (fun s => s ≤ k) _ (fun a p hp => ?_) (fun p s hs => by omega) x (k, n) (hx.prod hn)
   cases a
   · vcgen [countMetered]
-    all_goals simp_all
+    simp_all
   · vcgen [countMetered]
-    all_goals simp_all
+    simp_all
     omega
 
 /-- The metered calls as a charge. -/
@@ -176,9 +176,9 @@ theorem countMetered_le_of_isChargeBound (x : FreeM Metered Bool) (k : ℕ)
     _ (fun a t _ => ?_) (fun t ht s hs => by omega) x 0 hx
   cases a
   · vcgen [countMetered]
-    all_goals simp_all [meteredCharge]
+    simp_all [meteredCharge]
   · vcgen [countMetered]
-    all_goals simp_all [meteredCharge]
+    simp_all [meteredCharge]
 
 example (x : FreeM Metered Bool) (k : ℕ) (hx : x.IsChargeBound meteredCharge k) :
     ⦃ fun s => s = 0 ⦄ (x.liftM countMetered) ⦃ fun _ s => s ≤ k ⦄ :=

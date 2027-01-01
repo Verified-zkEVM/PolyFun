@@ -114,11 +114,10 @@ theorem IsRollBound.of_traverse (f : Traversal P Q S)
       ∀ y, R (f.next s a y) (cost' j (f.op s a) b') (cost i a b))
     {i j} {s : S i j} {x : IFreeM P X i} {b' : B'} {b : B}
     (hx : (x.traverse f leaf s).IsRollBound b' canRoll' cost') (hR : R s b' b) :
-    x.IsRollBound b canRoll cost := by
-  apply IsRollBound.of_traverse_of_exists f leaf R h_can ?_ hx hR
-  intro i j s a b' b hR hcan answer
-  obtain ⟨y, hy⟩ := hargs s a answer
-  exact ⟨y, hy, h_cost s a b' b hR hcan y⟩
+    x.IsRollBound b canRoll cost :=
+  IsRollBound.of_traverse_of_exists f leaf R h_can (fun s a b' b hR hcan answer =>
+    let ⟨y, hy⟩ := hargs s a answer
+    ⟨y, hy, h_cost s a b' b hR hcan y⟩) hx hR
 
 /-! ## Charge bounds -/
 

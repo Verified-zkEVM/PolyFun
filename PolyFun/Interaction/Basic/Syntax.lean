@@ -8,7 +8,7 @@ module
 
 public import PolyFun.Interaction.Basic.TypeTree
 public import PolyFun.Interaction.Basic.Node
-public import Batteries.Tactic.Lint
+public import Batteries.Linter
 
 /-!
 # Generic local syntax over interaction trees

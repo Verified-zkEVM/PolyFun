@@ -32,8 +32,7 @@ theorem ae_bind_of_ae {μ : Measure α} {k : α → Measure β} {p : β → Prop
     (h : ∀ᵐ a ∂μ, ∀ᵐ b ∂k a, p b) : ∀ᵐ b ∂μ.bind k, p b := by
   change (μ.bind k) {b | p b}ᶜ = 0
   rw [bind_apply hp.compl hk.aemeasurable]
-  exact (lintegral_eq_zero_iff (measurable_coe hp.compl |>.comp hk)).2
-    (h.mono fun _ ha => ha)
+  exact (lintegral_eq_zero_iff ((measurable_coe hp.compl).comp hk)).2 h
 
 /-- An almost-everywhere measurable bind preserves measurable almost-everywhere postconditions. -/
 theorem ae_bind_of_ae_of_aemeasurable {μ : Measure α} {k : α → Measure β} {p : β → Prop}
@@ -42,7 +41,6 @@ theorem ae_bind_of_ae_of_aemeasurable {μ : Measure α} {k : α → Measure β} 
   rw [bind_congr_right hk.ae_eq_mk]
   apply ae_bind_of_ae hk.measurable_mk hp
   filter_upwards [h, hk.ae_eq_mk] with a ha heq
-  rw [← heq]
-  exact ha
+  rwa [← heq]
 
 end MeasureTheory.Measure

@@ -178,9 +178,7 @@ theorem mono_eventRel {source target : EventSignatureRel E F}
   cases h with
   | pure x y hxy ht hs => exact .pure x y hxy ht hs
   | query a b hab ct cs ht hs hcont =>
-      refine .query a b (map.event hab) ct cs ht hs ?_
-      intro x y hxy
-      exact hcont x y (map.reply hab hxy)
+      exact .query a b (map.event hab) ct cs ht hs fun x y hxy => hcont x y (map.reply hab hxy)
   | tau ct cs ht hs hcont => exact .tau ct cs ht hs hcont
 
 /-- Swap both trees and all component relations. -/
@@ -263,8 +261,7 @@ theorem unfold {eventRel : EventSignatureRel E F} {resultRel : α → β → Pro
     CrossSignatureWeakBisim.Layer eventRel resultRel
       (CrossSignatureWeakBisim eventRel resultRel) t s := by
   obtain ⟨treeRel, hcl, hts⟩ := h
-  obtain ⟨t', s', ht, hs, hm⟩ := hcl t s hts
-  exact ⟨t', s', ht, hs, hm.mono (fun x y hxy => ⟨treeRel, hcl, hxy⟩)⟩
+  exact (hcl t s hts).mono fun _ _ hxy => ⟨treeRel, hcl, hxy⟩
 
 /-- Extract the stripped observable heads. -/
 theorem dest {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
@@ -280,22 +277,14 @@ theorem fold {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
     {t : ITree E α} {s : ITree F β}
     (h : CrossSignatureWeakBisim.Layer eventRel resultRel
       (CrossSignatureWeakBisim eventRel resultRel) t s) :
-    CrossSignatureWeakBisim eventRel resultRel t s := by
-  obtain ⟨t', s', ht, hs, hm⟩ := h
-  refine coinduct eventRel resultRel
-    (fun x y => CrossSignatureWeakBisim eventRel resultRel x y ∨ (x = t ∧ y = s)) ?_
-    (Or.inr ⟨rfl, rfl⟩)
-  rintro x y (hxy | ⟨rfl, rfl⟩)
-  · exact (unfold hxy).mono (fun a b hab => Or.inl hab)
-  · exact ⟨t', s', ht, hs, hm.mono (fun a b hab => Or.inl hab)⟩
+    CrossSignatureWeakBisim eventRel resultRel t s :=
+  coinduct eventRel resultRel _ (fun _ _ hxy => hxy.mono fun _ _ => unfold) h
 
 /-- Pure trees are related when their return values are. -/
 theorem pure {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
     {x : α} {y : β} (hxy : resultRel x y) :
-    CrossSignatureWeakBisim eventRel resultRel (ITree.pure x) (ITree.pure y) := by
-  apply fold
-  exact ⟨_, _, .refl _, .refl _,
-    CrossSignatureWeakBisim.HeadMatch.pure x y hxy (shape'_pure x) (shape'_pure y)⟩
+    CrossSignatureWeakBisim eventRel resultRel (ITree.pure x) (ITree.pure y) :=
+  fold ⟨_, _, .refl _, .refl _, .pure x y hxy (shape'_pure x) (shape'_pure y)⟩
 
 /-- Related visible events produce related queries when all related replies
 lead to related continuations. -/
@@ -304,27 +293,22 @@ theorem query {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop
     (ct : E.B a → ITree E α) (cs : F.B b → ITree F β)
     (h : ∀ x y, eventRel.reply a b hab x y →
       CrossSignatureWeakBisim eventRel resultRel (ct x) (cs y)) :
-    CrossSignatureWeakBisim eventRel resultRel (ITree.query a ct) (ITree.query b cs) := by
-  apply fold
-  exact ⟨_, _, .refl _, .refl _,
-    CrossSignatureWeakBisim.HeadMatch.query a b hab ct cs
-      (shape'_query a ct) (shape'_query b cs) h⟩
+    CrossSignatureWeakBisim eventRel resultRel (ITree.query a ct) (ITree.query b cs) :=
+  fold ⟨_, _, .refl _, .refl _, .query a b hab ct cs (shape'_query a ct) (shape'_query b cs) h⟩
 
 /-- Add a silent step on the left. -/
 theorem step_left {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
     {t : ITree E α} {s : ITree F β} (h : CrossSignatureWeakBisim eventRel resultRel t s) :
-    CrossSignatureWeakBisim eventRel resultRel (ITree.step t) s := by
-  obtain ⟨t', s', ht, hs, hm⟩ := h.dest
-  apply fold
-  exact ⟨t', s', (TauSteps.one _ (shape'_step t)).trans ht, hs, hm⟩
+    CrossSignatureWeakBisim eventRel resultRel (ITree.step t) s :=
+  let ⟨t', s', ht, hs, hm⟩ := h.dest
+  fold ⟨t', s', .step _ (shape'_step t) ht, hs, hm⟩
 
 /-- Add a silent step on the right. -/
 theorem step_right {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
     {t : ITree E α} {s : ITree F β} (h : CrossSignatureWeakBisim eventRel resultRel t s) :
-    CrossSignatureWeakBisim eventRel resultRel t (ITree.step s) := by
-  obtain ⟨t', s', ht, hs, hm⟩ := h.dest
-  apply fold
-  exact ⟨t', s', ht, (TauSteps.one _ (shape'_step s)).trans hs, hm⟩
+    CrossSignatureWeakBisim eventRel resultRel t (ITree.step s) :=
+  let ⟨t', s', ht, hs, hm⟩ := h.dest
+  fold ⟨t', s', ht, .step _ (shape'_step s) hs, hm⟩
 
 /-- Add silent steps to both sides. -/
 theorem step {eventRel : EventSignatureRel E F} {resultRel : α → β → Prop}
@@ -338,80 +322,16 @@ theorem step_absorb_right {eventRel : EventSignatureRel E F} {resultRel : α →
     (c : PUnit.{uFB + 1} → ITree F β) (h : CrossSignatureWeakBisim eventRel resultRel t s)
     (hstep : shape' s = .mk .step c) :
     CrossSignatureWeakBisim eventRel resultRel t (c PUnit.unit) := by
-  refine coinduct eventRel resultRel
-    (fun x z => CrossSignatureWeakBisim eventRel resultRel x z ∨
-      ∃ (s' : ITree F β) (c' : PUnit.{uFB + 1} → ITree F β),
-        CrossSignatureWeakBisim eventRel resultRel x s' ∧
-          shape' s' = .mk .step (c') ∧ z = c' PUnit.unit)
-    ?_ (Or.inr ⟨s, c, h, hstep, rfl⟩)
-  intro a b hab
-  rcases hab with hab | ⟨s', c', hab, hstep', rfl⟩
-  · obtain ⟨a', b', ha, hb, M⟩ := hab.dest
-    exact ⟨a', b', ha, hb, M.mono (fun _ _ hxy => Or.inl hxy)⟩
-  · obtain ⟨a', s₁, ha, hs, M⟩ := hab.dest
-    rcases TauSteps.step_cases c' hstep' hs with hs_eq | hs_strict
-    · subst hs_eq
-      cases M with
-      | pure _ _ _ _ hs_bad => simp_all
-      | query _ _ _ _ _ _ hs_bad _ => simp_all
-      | tau ct cs ht_a hs_a hr =>
-          have hcc : cs = c' := TauSteps.cont_eq hs_a hstep'
-          subst hcc
-          rcases hsh : shape' (cs PUnit.unit) with ⟨sh, cc⟩
-          cases sh with
-          | pure r =>
-              have hsh' : shape' (cs PUnit.unit) =
-                  .mk (Shape.pure r) PEmpty.elim := by
-                rw [hsh]
-                congr 1
-                funext z
-                exact z.elim
-              obtain ⟨X, Y, hX, hY, MXY⟩ := hr.dest
-              have hYeq : Y = cs PUnit.unit :=
-                TauSteps.rigid_of_pure r hsh' hY
-              subst hYeq
-              cases MXY with
-              | pure x y hxy hX' hY' =>
-                  have heq : ((.mk (Shape.pure y) PEmpty.elim) :
-                      (ViewPoly F β).Obj (ITree F β)) =
-                      .mk (Shape.pure r) PEmpty.elim := hY'.symm.trans hsh'
-                  have hyr : y = r := Shape.pure.inj (PFunctor.Obj.mk.inj heq).1
-                  subst y
-                  refine ⟨X, cs PUnit.unit,
-                    ha.trans ((TauSteps.one ct ht_a).trans hX), .refl _, ?_⟩
-                  exact CrossSignatureWeakBisim.HeadMatch.pure x r hxy hX' hsh'
-              | query _ _ _ _ _ _ hY' _ =>
-                  rw [hY'] at hsh'; cases hsh'
-              | tau _ _ _ hY' _ =>
-                  rw [hY'] at hsh'; cases hsh'
-          | step =>
-              refine ⟨a', cs PUnit.unit, ha, .refl _, ?_⟩
-              refine CrossSignatureWeakBisim.HeadMatch.tau ct cc ht_a hsh ?_
-              exact Or.inr ⟨cs PUnit.unit, cc, hr, hsh, rfl⟩
-          | query eventF =>
-              obtain ⟨X, Y, hX, hY, MXY⟩ := hr.dest
-              have hYeq : Y = cs PUnit.unit :=
-                TauSteps.rigid_of_query eventF cc hsh hY
-              subst hYeq
-              cases MXY with
-              | pure _ _ _ _ hY' => rw [hY'] at hsh; cases hsh
-              | query eventE eventF' hevents cX cY hX' hY' hcont =>
-                  have heq : ((.mk (Shape.query eventF') (cY)) :
-                      (ViewPoly F β).Obj (ITree F β)) =
-                      .mk (Shape.query eventF) (cc) := hY'.symm.trans hsh
-                  have hevent : eventF' = eventF :=
-                    Shape.query.inj (PFunctor.Obj.mk.inj heq).1
-                  subst eventF'
-                  have hc : cY = cc := eq_of_heq (PFunctor.Obj.mk.inj heq).2
-                  subst cY
-                  refine ⟨X, cs PUnit.unit,
-                    ha.trans ((TauSteps.one ct ht_a).trans hX), .refl _, ?_⟩
-                  exact CrossSignatureWeakBisim.HeadMatch.query
-                    eventE eventF hevents cX cc hX' hsh
-                    (fun x y hxy => Or.inl (hcont x y hxy))
-              | tau _ _ _ hY' _ => rw [hY'] at hsh; cases hsh
-    · exact ⟨a', s₁, ha, hs_strict,
-        M.mono (fun _ _ hxy => Or.inl hxy)⟩
+  obtain ⟨t', s', ht, hs, hm⟩ := h.dest
+  rcases TauSteps.step_cases c hstep hs with rfl | hs
+  · cases hm with
+    | pure _ _ _ _ hs' => cases hstep.symm.trans hs'
+    | query _ _ _ _ _ _ hs' _ => cases hstep.symm.trans hs'
+    | tau ct cs ht' hs' hr =>
+        obtain rfl := TauSteps.cont_eq hs' hstep
+        obtain ⟨t₁, s₁, ht₁, hs₁, hm₁⟩ := hr.dest
+        exact fold ⟨t₁, s₁, ht.trans (.step ct ht' ht₁), hs₁, hm₁⟩
+  · exact fold ⟨t', s', ht, hs, hm⟩
 
 /-- Strip finitely many silent steps from the right endpoint. -/
 theorem absorb_tauSteps_right
@@ -440,10 +360,8 @@ theorem tauSteps_left
     {t t' : ITree E α} {s : ITree F β}
     (h : CrossSignatureWeakBisim eventRel resultRel t s)
     (hstrip : TauSteps t t') :
-    CrossSignatureWeakBisim eventRel resultRel t' s := by
-  have hs := absorb_tauSteps_right (eventRel := eventRel.flip)
-    (resultRel := fun y x => resultRel x y) h.symm hstrip
-  exact hs.symm
+    CrossSignatureWeakBisim eventRel resultRel t' s :=
+  (absorb_tauSteps_right h.symm hstrip).symm
 
 /-- Monotonicity in the relation on return values. -/
 theorem mono_result {eventRel : EventSignatureRel E F} {resultRel outputRel : α → β → Prop}
@@ -459,17 +377,14 @@ theorem mono_eventRel {source target : EventSignatureRel E F}
     {t : ITree E α} {s : ITree F β} (h : CrossSignatureWeakBisim source resultRel t s) :
     CrossSignatureWeakBisim target resultRel t s := by
   obtain ⟨treeRel, hcl, hts⟩ := h
-  exact ⟨treeRel, fun x y hxy => by
-    obtain ⟨x', y', hx, hy, hm⟩ := hcl x y hxy
-    exact ⟨x', y', hx, hy, hm.mono_eventRel map⟩, hts⟩
+  refine ⟨treeRel, fun x y hxy => ?_, hts⟩
+  obtain ⟨x', y', hx, hy, hm⟩ := hcl x y hxy
+  exact ⟨x', y', hx, hy, hm.mono_eventRel map⟩
 
 /-- Related events yield relationally related single-event trees. -/
 theorem lift (a : E.A) (b : F.A) (hab : eventRel.event a b) :
-    CrossSignatureWeakBisim eventRel (eventRel.reply a b hab) (ITree.lift a) (ITree.lift b) := by
-  unfold ITree.lift
-  apply query a b hab ITree.pure ITree.pure
-  intro x y hxy
-  exact pure hxy
+    CrossSignatureWeakBisim eventRel (eventRel.reply a b hab) (ITree.lift a) (ITree.lift b) :=
+  query a b hab _ _ fun _ _ hxy => pure hxy
 
 /-! ### Compatibility with same-signature weak bisimulation -/
 
@@ -483,8 +398,7 @@ theorem identity_headMatch_to_matchRel
   cases h with
   | pure x y hxy ht hs => exact .pure x y hxy ht hs
   | query a b hab ct cs ht hs hcont =>
-      change a = b at hab
-      subst b
+      obtain rfl : a = b := hab
       exact .query a ct cs ht hs (fun x => hcont x x HEq.rfl)
   | tau ct cs ht hs hcont => exact .tau ct cs ht hs hcont
 
@@ -497,10 +411,7 @@ theorem matchRel_to_identity_headMatch
   cases h with
   | pure x y hxy ht hs => exact .pure x y hxy ht hs
   | query a ct cs ht hs hcont =>
-      refine .query a a rfl ct cs ht hs ?_
-      intro x y hxy
-      change HEq x y at hxy
-      grind
+      exact .query a a rfl ct cs ht hs fun x _ hxy => eq_of_heq hxy ▸ hcont x
   | tau ct cs ht hs hcont => exact .tau ct cs ht hs hcont
 
 /-- `CrossSignatureWeakBisim` specializes exactly to `WeakBisimRel` for the
@@ -508,19 +419,11 @@ identity event-signature relation. -/
 theorem eq_iff_weakBisimRel {t : ITree E α} {s : ITree E β} :
     CrossSignatureWeakBisim (EventSignatureRel.eq E) resultRel t s ↔
       WeakBisimRel resultRel t s := by
-  constructor
-  · intro h
-    obtain ⟨treeRel, hcl, hts⟩ := h
-    refine WeakBisimRel.coinduct resultRel treeRel ?_ hts
-    intro x y hxy
-    obtain ⟨x', y', hx, hy, hm⟩ := hcl x y hxy
-    exact ⟨x', y', hx, hy, identity_headMatch_to_matchRel hm⟩
-  · intro h
-    obtain ⟨treeRel, hcl, hts⟩ := h
-    refine coinduct (EventSignatureRel.eq E) resultRel treeRel ?_ hts
-    intro x y hxy
-    obtain ⟨x', y', hx, hy, hm⟩ := hcl x y hxy
-    exact ⟨x', y', hx, hy, matchRel_to_identity_headMatch hm⟩
+  have hlayer (treeRel : ITree E α → ITree E β → Prop) (x : ITree E α) (y : ITree E β) :
+      Layer (EventSignatureRel.eq E) resultRel treeRel x y ↔ WeakBisimRelF resultRel treeRel x y :=
+    exists₂_congr fun _ _ => and_congr_right' <| and_congr_right'
+      ⟨identity_headMatch_to_matchRel, matchRel_to_identity_headMatch⟩
+  simp only [CrossSignatureWeakBisim, WeakBisimRel, hlayer]
 
 /-- Reflexivity for the identity relations on events, replies, and return
 values. -/
@@ -546,46 +449,30 @@ theorem bind {resultRel : α → β → Prop} {outputRel : γ → δ → Prop}
     (Or.inl ⟨u, v, trees_related, rfl, rfl⟩)
   rintro x y (⟨u, v, trees_related, rfl, rfl⟩ | hxy)
   · obtain ⟨u', v', hu, hv, hm⟩ := trees_related.dest
+    replace hu := hu.bind f
+    replace hv := hv.bind g
     cases hm with
     | pure x y hxy hu' hv' =>
-        have hut : u' = ITree.pure x := by
-          apply eq_of_shape'_eq
-          exact hu'.trans (shape'_pure x).symm
-        have hvt : v' = ITree.pure y := by
-          apply eq_of_shape'_eq
-          exact hv'.trans (shape'_pure y).symm
-        subst hut hvt
+        rw [eq_pure_of_dest hu', bind_pure_left] at hu
+        rw [eq_pure_of_dest hv', bind_pure_left] at hv
         obtain ⟨x', y', hx, hy, hm⟩ := (continuations_related x y hxy).dest
-        refine ⟨x', y', ?_, ?_, hm.mono (fun _ _ h => Or.inr h)⟩
-        · have huf : TauSteps (ITree.bind u f) (f x) := by
-            simpa only [bind_pure_left] using hu.bind f
-          exact huf.trans hx
-        · have hvg : TauSteps (ITree.bind v g) (g y) := by
-            simpa only [bind_pure_left] using hv.bind g
-          exact hvg.trans hy
+        exact ⟨x', y', hu.trans hx, hv.trans hy, hm.mono fun _ _ => Or.inr⟩
     | query a b hab cu cv hu' hv' hcont =>
-        refine ⟨ITree.bind u' f, ITree.bind v' g, hu.bind f, hv.bind g, ?_⟩
-        refine CrossSignatureWeakBisim.HeadMatch.query a b hab (fun x => ITree.bind (cu x) f)
-          (fun y => ITree.bind (cv y) g)
-          (dest_bind_query f u' a cu hu') (dest_bind_query g v' b cv hv') ?_
-        exact fun x y hxy => Or.inl ⟨cu x, cv y, hcont x y hxy, rfl, rfl⟩
+        exact ⟨_, _, hu, hv, .query a b hab _ _ (dest_bind_query f u' a cu hu')
+          (dest_bind_query g v' b cv hv')
+          fun x y hxy => Or.inl ⟨cu x, cv y, hcont x y hxy, rfl, rfl⟩⟩
     | tau cu cv hu' hv' hcont =>
-        refine ⟨ITree.bind u' f, ITree.bind v' g, hu.bind f, hv.bind g, ?_⟩
-        refine CrossSignatureWeakBisim.HeadMatch.tau (fun _ => ITree.bind (cu PUnit.unit) f)
-          (fun _ => ITree.bind (cv PUnit.unit) g)
-          (dest_bind_step f u' cu hu') (dest_bind_step g v' cv hv') ?_
-        exact Or.inl ⟨cu PUnit.unit, cv PUnit.unit, hcont, rfl, rfl⟩
-  · obtain ⟨x', y', hx, hy, hm⟩ := hxy.dest
-    exact ⟨x', y', hx, hy, hm.mono (fun _ _ h => Or.inr h)⟩
+        exact ⟨_, _, hu, hv, .tau _ _ (dest_bind_step f u' cu hu') (dest_bind_step g v' cv hv')
+          (Or.inl ⟨cu PUnit.unit, cv PUnit.unit, hcont, rfl, rfl⟩)⟩
+  · exact hxy.unfold.mono fun _ _ => Or.inr
 
 /-- Relational congruence for `ITree.map` across event signatures. -/
 theorem map {outputRel : γ → δ → Prop} (f : α → γ) (g : β → δ)
     {u : ITree E α} {v : ITree F β}
     (trees_related : CrossSignatureWeakBisim eventRel resultRel u v)
     (continuations_related : ∀ x y, resultRel x y → outputRel (f x) (g y)) :
-    CrossSignatureWeakBisim eventRel outputRel (ITree.map f u) (ITree.map g v) := by
-  unfold ITree.map
-  exact trees_related.bind (fun x y hxy => pure (continuations_related x y hxy))
+    CrossSignatureWeakBisim eventRel outputRel (ITree.map f u) (ITree.map g v) :=
+  trees_related.bind fun x y hxy => pure (continuations_related x y hxy)
 
 end CrossSignatureWeakBisim
 

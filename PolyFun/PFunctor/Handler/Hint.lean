@@ -54,12 +54,9 @@ abbrev Valid (R : T → (a : A) → C a → Prop) (hint : T → H)
 /-- A total decoder exists precisely when each hint and request has a common admissible answer.
 This formulation includes unused hints and allows empty answer types. -/
 theorem exists_valid_iff (R : T → (a : A) → C a → Prop) (hint : T → H) :
-    (∃ decode, Valid R hint decode) ↔ ∀ s a, ∃ c, ∀ t, hint t = s → R t a c := by
-  constructor
-  · rintro ⟨d, hd⟩ s a
-    exact ⟨d s a, fun t ht => ht ▸ hd t a⟩
-  · intro cells
-    exact ⟨fun s a => (cells s a).choose, fun t a => (cells (hint t) a).choose_spec t rfl⟩
+    (∃ decode, Valid R hint decode) ↔ ∀ s a, ∃ c, ∀ t, hint t = s → R t a c :=
+  ⟨fun ⟨d, hd⟩ s a => ⟨d s a, fun t ht => ht ▸ hd t a⟩, fun cells =>
+    ⟨fun s a => (cells s a).choose, fun t a => (cells (hint t) a).choose_spec t rfl⟩⟩
 
 variable {P : PFunctor.{w, z}}
 
@@ -74,25 +71,18 @@ theorem preservesSettled_iff_liftM (source : T → Handler Option P) (hint : T �
     (decode : H → Handler Option P) :
     PreservesSettled source hint decode ↔
       ∀ t {α : Type z} (x : FreeM P α) (v : α),
-        x.liftM (source t) = some v → x.liftM (decode (hint t)) = some v := by
-  constructor
-  · intro h t α x v
-    exact FreeM.liftM_eq_some_of_le _ _ (h t)
-  · intro h t a b hb
-    simpa only [FreeM.liftM_lift] using
-      h t (FreeM.lift a) b (by simpa only [FreeM.liftM_lift] using hb)
+        x.liftM (source t) = some v → x.liftM (decode (hint t)) = some v :=
+  ⟨fun h t _ _ _ => FreeM.liftM_eq_some_of_le _ _ (h t),
+    fun h t a b => by simpa only [FreeM.liftM_lift] using h t (FreeM.lift a) b⟩
 
 /-- Exact agreement on requests is equivalent to agreement on every adaptive program,
 including programs whose evaluation fails. -/
 theorem exact_iff_liftM (source : T → Handler Option P) (hint : T → H)
     (decode : H → Handler Option P) :
     Valid (fun t a c => source t a = c) hint (fun h => decode h) ↔
-      ∀ t {α : Type z} (x : FreeM P α), x.liftM (source t) = x.liftM (decode (hint t)) := by
-  constructor
-  · intro h t α x
-    rw [show source t = decode (hint t) from Handler.ext (h t)]
-  · intro h t a
-    simpa only [FreeM.liftM_lift] using h t (FreeM.lift a)
+      ∀ t {α : Type z} (x : FreeM P α), x.liftM (source t) = x.liftM (decode (hint t)) :=
+  ⟨fun h t _ x => by rw [show source t = decode (hint t) from Handler.ext (h t)],
+    fun h t a => by simpa only [FreeM.liftM_lift] using h t (FreeM.lift a)⟩
 
 /-- A family admits a common settled decoder on each hint fiber exactly when the answers
 present in that fiber are consistent. The decoder can leave a request unanswered when no
@@ -103,19 +93,15 @@ theorem exists_preservesSettled_iff (source : T → Handler Option P) (hint : T 
         b = b' := by
   constructor
   · rintro ⟨decode, hd⟩ t t' he a b b' hb hb'
-    have hs := hd t a b hb
-    rw [he] at hs
-    exact Option.some.inj (hs.symm.trans (hd t' a b' hb'))
+    exact Option.some.inj ((hd t a b hb).symm.trans (he ▸ hd t' a b' hb'))
   · intro consistent
-    obtain ⟨d, hd⟩ : ∃ decode,
-        Valid (fun t a c => ∀ b, source t a = some b → c = some b) hint decode := by
-      apply (exists_valid_iff _ _).2
-      intro s a
-      by_cases available : ∃ b, ∃ t, hint t = s ∧ source t a = some b
+    have cells s a : ∃ c, ∀ t, hint t = s → ∀ b, source t a = some b → c = some b := by
+      by_cases available : ∃ b t, hint t = s ∧ source t a = some b
       · obtain ⟨b, t, ht, hb⟩ := available
         exact ⟨some b, fun t' ht' b' hb' => congrArg some
           (consistent t t' (ht.trans ht'.symm) a b b' hb hb')⟩
       · exact ⟨none, fun t ht b hb => (available ⟨b, t, ht, hb⟩).elim⟩
+    obtain ⟨d, hd⟩ := (exists_valid_iff _ hint).2 cells
     exact ⟨fun h => ⟨d h⟩, hd⟩
 
 end PFunctor.Handler.Hint

@@ -53,8 +53,8 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
 /-- The joint fibre map of a lens at a target position `b` (Niu–Spivak Prop 5.21, p. 150): a
 direction at `b` is sent to its image at every source position over `b`. -/
 def fiberJoint (l : Lens P Q) (b : Q.A) (d : Q.B b) :
-    (a : {a : P.A // l.toFunA a = b}) → P.B a.1 :=
-  fun a => l.toFunB a.1 (cast (congrArg Q.B a.2.symm) d)
+    (a : {a : P.A // l.toFunA a = b}) → P.B a.val :=
+  fun a => l.toFunB a.val (cast (congrArg Q.B a.property.symm) d)
 
 @[simp] theorem fiberJoint_apply_self (l : Lens P Q) (a : P.A) (d : Q.B (l.toFunA a)) :
     l.fiberJoint (l.toFunA a) d ⟨a, rfl⟩ = l.toFunB a d := rfl
@@ -69,9 +69,7 @@ theorem mapObj_injective (l : Lens P Q) (hA : Function.Injective l.toFunA)
   cases y using Obj.rec with | mk a' k' =>
   obtain ⟨ha, hk⟩ := Obj.mk.inj hxy
   obtain rfl := hA ha
-  have : k ∘ l.toFunB a = k' ∘ l.toFunB a := eq_of_heq hk
-  rw [(hB a).injective_comp_right this]
-  rfl
+  exact congrArg (Obj.mk a) ((hB a).injective_comp_right (eq_of_heq hk))
 
 /-- A lens with injective positions and surjective direction maps cancels on the left
 (the sufficient half of Niu–Spivak Prop 5.18). -/
@@ -92,14 +90,10 @@ theorem eq_of_map_fiberJoint {R : PFunctor.{uA₃, uB₃}} (l : Lens P Q) (b : Q
   cases x using Obj.rec with | mk r k =>
   cases y using Obj.rec with | mk r' k' =>
   obtain ⟨a₀⟩ := hne
-  obtain ⟨hr, -⟩ := Obj.mk.inj (H a₀)
-  change r = r' at hr
-  subst hr
-  have hk : ∀ a, (fun e => l.fiberJoint b (k e) a) = fun e => l.fiberJoint b (k' e) a :=
-    fun a => eq_of_heq (Obj.mk.inj (H a)).2
-  congr 1
-  funext e
-  exact hinj (funext fun a => congrFun (hk a) e)
+  obtain rfl : r = r' := (Obj.mk.inj (H a₀)).1
+  have hk (a) : (fun e => l.fiberJoint b (k e) a) = fun e => l.fiberJoint b (k' e) a :=
+    eq_of_heq (Obj.mk.inj (H a)).2
+  exact congrArg (Obj.mk r) (funext fun e => hinj (funext fun a => congrFun (hk a) e))
 
 /-- A lens with surjective positions and injective joint fibre maps cancels on the right
 (the sufficient half of Niu–Spivak Prop 5.21). -/

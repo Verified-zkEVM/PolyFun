@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import Mathlib.Order.DiscreteOrder
 public import ToCslib.Order.OmegaCompletePartialOrder
 
 /-!
@@ -43,13 +44,10 @@ namespace DiscreteOrder
 
 variable {α β : Type*}
 
-instance : PartialOrder (DiscreteOrder α) where
-  le := Eq
-  le_refl := Eq.refl
-  le_trans _ _ _ := Eq.trans
-  le_antisymm _ _ h _ := h
+/-- The order is Mathlib's discrete order `⊥`, in which `a ≤ b` means `a = b`. -/
+instance : PartialOrder (DiscreteOrder α) := ⊥
 
-@[simp] theorem le_iff_eq (a b : DiscreteOrder α) : a ≤ b ↔ a = b := Iff.rfl
+instance : IsDiscreteOrder (DiscreteOrder α) := isDiscreteOrder_bot
 
 instance : OmegaCompletePartialOrder (DiscreteOrder α) where
   ωSup c := c 0
@@ -71,9 +69,7 @@ instance : OmegaCompletePartialOrder (DiscreteOrder α) where
 
 /-- Constructing a continuous map from a discrete domain is itself continuous. -/
 @[fun_prop] theorem ωScottContinuous_continuousMap [OmegaCompletePartialOrder β] :
-    ωScottContinuous (continuousMap (α := α) (β := β)) := by
-  apply ContinuousHom.ωScottContinuous_of_apply
-  intro x
-  exact ωScottContinuous.apply x.value
+    ωScottContinuous (continuousMap (α := α) (β := β)) :=
+  ContinuousHom.ωScottContinuous_of_apply fun x => ωScottContinuous.apply x.value
 
 end DiscreteOrder

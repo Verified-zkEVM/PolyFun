@@ -112,36 +112,25 @@ theorem mapLens_inl_injective :
     Function.Injective (mapLens (X := X) (Lens.inl (P := P) (Q := Q)) (s := s)) := by
   intro x y hxy
   induction x using IFreeM.inductionOn with
-  | pure t x =>
-      cases y with
-      | pure y => cases hxy; rfl
-      | liftBind _ _ => cases hxy
+  | pure t x => cases y <;> cases hxy; rfl
   | liftBind t a r ih =>
       cases y with
       | pure _ => cases hxy
       | liftBind a' r' =>
-          rw [mapLens_inl_liftBind, mapLens_inl_liftBind] at hxy
           obtain ⟨ha, hr⟩ := (liftBind_inj _ _ _ _).1 hxy
-          cases Sum.inl_injective ha
+          cases ha
           exact congrArg (IFreeM.liftBind a) (funext fun b => ih b (congrFun hr b))
 
 /-- Programs over `Q` embed injectively into programs over `P.sum Q`. -/
 theorem mapLens_inr_injective :
     Function.Injective (mapLens (X := X) (Lens.inr (P := P) (Q := Q)) (s := s)) := by
   intro x y hxy
-  induction x using IFreeM.inductionOn with
-  | pure t x =>
-      cases y with
-      | pure y => cases hxy; rfl
-      | liftBind _ _ => cases hxy
-  | liftBind t a r ih =>
-      cases y with
-      | pure _ => cases hxy
-      | liftBind a' r' =>
-          rw [mapLens_inr_liftBind, mapLens_inr_liftBind] at hxy
-          obtain ⟨ha, hr⟩ := (liftBind_inj _ _ _ _).1 hxy
-          cases Sum.inr_injective ha
-          exact congrArg (IFreeM.liftBind a) (funext fun b => ih b (congrFun hr b))
+  -- Swapping the summands turns the right injection into the left one.
+  have swap (t : IFreeM Q X s) :
+      (t.mapLens (Lens.inr (P := P))).mapLens (Lens.sumPair Lens.inr Lens.inl) =
+        t.mapLens (Lens.inl (Q := P)) :=
+    reindex_toReindexing_comp _ _ _ _ t
+  exact mapLens_inl_injective (by rw [← swap x, hxy, swap y])
 
 /-- A roll bound on a program embedded by the left injection is a roll bound on the program,
 with the checks and costs of the left summand. -/

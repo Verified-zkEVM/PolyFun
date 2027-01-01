@@ -79,9 +79,7 @@ theorem ext {D D' : Counted P Q c e} (hh : D.handler = D'.handler)
     (hl : D.lens = D'.lens) : D = D' := by
   cases D
   cases D'
-  cases hh
-  cases hl
-  rfl
+  congr
 
 end Counted
 

@@ -376,22 +376,12 @@ providing constructors in each direction. -/
     (S : Display.{max uA₁ uA₂, uB, uC, uD} (P ∥ Q)) :
     parallelSumComponents (leftComponent S) (rightComponent S)
       (jointComponent S) = S := by
-  cases S with
-  | mk position direction =>
-      apply Display.ext
-      · funext operation
-        cases operation <;> rfl
-      · apply Function.hfunext rfl
-        intro operation operation' hOperation
-        cases hOperation
-        cases operation <;>
-          apply Function.hfunext rfl <;>
-          intro contract contract' hContract <;>
-          cases hContract <;>
-          apply Function.hfunext rfl <;>
-          intro answer answer' hAnswer <;>
-          cases hAnswer <;>
-          exact HEq.rfl
+  apply Display.ext
+  · funext operation
+    cases operation <;> rfl
+  · refine Function.hfunext rfl fun operation _ hOperation => ?_
+    cases hOperation
+    cases operation <;> rfl
 
 /-- Separable one-or-both parallel sum of displays, corresponding to the concrete
 `r ∥Dep s` of Aberlé [Abe26].  The joint branch is the product display

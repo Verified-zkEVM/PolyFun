@@ -111,23 +111,15 @@ original lens. -/
 @[simp, grind =]
 theorem uncurry_curry {p q r : PFunctor.{uA, uB}} (l : Lens (p * q) r) :
     uncurry (curry l) = l := by
-  apply Lens.ext
-  case h₁ => intro a; rfl
-  case h₂ =>
-    intro a
-    obtain ⟨pa, qa⟩ := a
-    funext d
-    dsimp only [uncurry, eval, curry, Lens.comp, Lens.prodMap, Lens.piForall, Lens.id,
-      Function.comp, Function.comp_apply, id_eq] at d ⊢
-    split <;> rename_i heq
-    · simp only [Sum.elim_inl, Function.comp]
-      split <;> rename_i heq2
-      · exact heq2.symm
-      · rw [heq2] at heq; simp at heq
-    · simp only [Sum.elim_inr, Function.comp]
-      cases hs : l.toFunB (pa, qa) d with
-      | inl pb => rw [hs] at heq; simp at heq
-      | inr qb' => rw [hs] at heq; simp_all
+  refine Lens.ext _ _ (fun _ => rfl) fun ⟨pa, qa⟩ => funext fun d => ?_
+  dsimp only [uncurry, eval, curry, Lens.comp, Lens.prodMap, Lens.piForall, Lens.id,
+    Function.comp, id_eq] at d ⊢
+  split <;> rename_i heq
+  · dsimp only [Sum.elim_inl, Function.comp]
+    split <;> rename_i heq'
+    · exact heq'.symm
+    · simp [heq'] at heq
+  · cases hs : l.toFunB (pa, qa) d <;> simp_all
 
 /-- Position-level reverse round-trip: `curry (uncurry g)` and `g` agree on
 positions. This is the position component of the adjunction unit-counit identity
@@ -135,12 +127,10 @@ positions. This is the position component of the adjunction unit-counit identity
 theorem curry_uncurry_toFunA {p q r : PFunctor.{uA, uB}} (g : Lens p (exp r q)) :
     (curry (uncurry g)).toFunA = g.toFunA := by
   funext pa a
+  refine Sigma.ext rfl (heq_of_eq (funext fun d => ?_))
   dsimp only [curry, uncurry, eval, Lens.comp, Lens.prodMap, Lens.piForall, Lens.id,
-    Function.comp, Function.comp_apply, id_eq]
-  refine Sigma.ext rfl (heq_of_eq ?_)
-  funext d
-  dsimp only
-  split <;> rename_i heq <;> (conv_rhs => rw [heq]) <;> rfl
+    Function.comp, id_eq]
+  split <;> simp [*]
 
 /-! The reverse round-trip needs two small transport facts. Keeping them
 private makes the proof explicit without exposing implementation-specific casts
@@ -181,66 +171,34 @@ uncurried lens recovers the original lens. -/
 @[simp, grind =]
 theorem curry_uncurry {p q r : PFunctor.{uA, uB}} (g : Lens p (exp r q)) :
     curry (uncurry g) = g := by
-  -- Transport through `transported_dependent_apply` leaves a final goal that is
-  -- not type-correct at implicit transparency, which defeats `grind`, so the
-  -- round trip is established componentwise through heterogeneous
-  -- extensionality.
-  apply Lens.ext_heq
-  · exact curry_uncurry_toFunA g
-  · apply Function.hfunext rfl
-    intro pa pa' hpa
-    cases hpa
-    apply Function.hfunext (congrArg (exp r q).B (congrFun (curry_uncurry_toFunA g) pa))
-    intro yNew yOld hy
-    obtain ⟨iNew, dNew, bdNew⟩ := yNew
-    obtain ⟨iOld, dOld, bdOld⟩ := yOld
-    have hcomponents := exp_direction_components
-      (congrFun (curry_uncurry_toFunA g) pa) hy
-    have hi : iNew = iOld := hcomponents.1
-    subst iOld
-    have hd : dNew ≍ dOld := hcomponents.2
-    have hpos := congrFun (congrFun (curry_uncurry_toFunA g) pa) iNew
-    have hbranches := congr_arg_heq Sigma.snd hpos
-    have hbranch : ((curry (uncurry g)).toFunA pa iNew).2 dNew =
-        (g.toFunA pa iNew).2 dOld := congr_heq hbranches hd
-    have hdEq : dNew = dOld := eq_of_heq hd
-    subst dNew
-    cases hs : (uncurry g).toFunB (pa, iNew) dOld with
-    | inl pb =>
-      simp only [curry, Lens.piForall]
-      split <;> rename_i value hh
-      · have hpb : value = pb := Sum.inl.inj (hh.symm.trans hs)
-        dsimp only [uncurry, eval, Lens.comp, Lens.prodMap, Lens.id,
-          Function.comp, Function.comp_apply, id_eq] at hs
-        split at hs <;> rename_i heval
-        · simp only [Sum.elim_inl] at hs
-          have hp := Sum.inl.inj hs
-          apply heq_of_eq
-          rw [hpb, ← hp]
-          apply congrArg (g.toFunB pa)
-          let xRoute : (exp r q).B (g.toFunA pa) :=
-            ⟨iNew, dOld, heval ▸ PUnit.unit⟩
-          let xOld : (exp r q).B (g.toFunA pa) := ⟨iNew, dOld, bdOld⟩
-          change xRoute = xOld
-          dsimp only [xRoute, xOld]
-          refine Sigma.ext rfl ?_
-          apply heq_of_eq
-          refine Sigma.ext rfl ?_
-          let e : (y + C (q.B iNew)).B ((g.toFunA pa iNew).2 dOld) ≃ PUnit :=
-            _root_.Equiv.cast (congrArg (y + C (q.B iNew)).B heval)
-          exact heq_of_eq (e.injective (Subsingleton.elim _ _))
-        · simp only [Sum.elim_inr] at hs
-          contradiction
-      · cases hh.symm.trans hs
-    | inr qi =>
-      have hnew : ((curry (uncurry g)).toFunA pa iNew).2 dOld = Sum.inr qi := by
-        change Sum.map (fun _ => PUnit.unit) id
-          ((uncurry g).toFunB (pa, iNew) dOld) = Sum.inr qi
-        rw [hs]
-        rfl
-      have hempty : PEmpty := cast
-        (congrArg (y + C (q.B iNew)).B hnew) bdNew
-      exact hempty.elim
+  -- Both sides are `Lens.piForall` of their components at the positions `i` of `q`.
+  change Lens.piForall _ = Lens.piForall (F := fun i => r ◃ (y + C (q.B i))) fun i =>
+    (fun pa => g.toFunA pa i) ⇆ fun pa d => g.toFunB pa ⟨i, d⟩
+  refine congrArg Lens.piForall (funext fun i => Lens.ext_mapObj _ _ fun pa => ?_)
+  -- The branch data `s'` and `s` of the two components agree only propositionally. `key` compares
+  -- the direction maps at every pair of branch directions `b` and `b'`, so no transport appears.
+  have key {a : r.A} {s s' : r.B a → (y + C (q.B i)).A} (hs : s' = s)
+      (k' : (r ◃ (y + C (q.B i))).B ⟨a, s'⟩ → p.B pa)
+      (k : (r ◃ (y + C (q.B i))).B ⟨a, s⟩ → p.B pa)
+      (h : ∀ d b b', k' ⟨d, b⟩ = k ⟨d, b'⟩) :
+      Obj.mk (P := r ◃ (y + C (q.B i))) (Sigma.mk a s') k' = Obj.mk (Sigma.mk a s) k := by
+    subst hs
+    exact congrArg (Obj.mk _) (funext fun ⟨d, b⟩ => h d b b)
+  have hbranch : ∀ (x) (b b' : (y.{uB, max uA uB} + C (q.B i)).B x), b = b'
+    | .inl _, _, _ => rfl
+    | .inr _, b, _ => PEmpty.elim b
+  refine key (eq_of_heq (congr_arg_heq Sigma.snd (congrFun₂ (curry_uncurry_toFunA g) pa i)))
+    _ _ fun d b b' => ?_
+  dsimp only [curry, Function.comp, id_eq]
+  split <;> rename_i hh
+  · dsimp only [uncurry, eval, Lens.comp, Lens.prodMap, Lens.id, Function.comp, id_eq] at hh
+    split at hh
+    · exact (Sum.inl.inj hh).symm.trans
+        (congrArg (fun z => g.toFunB pa ⟨i, d, z⟩) (hbranch _ _ _))
+    · cases hh
+  · -- `uncurry g` sends `d` to the `q` factor, so `b` lies in an empty type.
+    exact (cast (congrArg (fun s => (y + C (q.B i)).B (Sum.map (fun _ => PUnit.unit) id s)) hh) b :
+      PEmpty).elim
 
 /-- The cartesian exponential adjunction as an equivalence of lens types. -/
 def curryEquiv {p q r : PFunctor.{uA, uB}} : Lens (p * q) r ≃ Lens p (exp r q) where

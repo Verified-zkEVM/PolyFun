@@ -98,10 +98,8 @@ theorem displayedTotalStepObj_ext
     (hBehavior : left.1.1 = right.1.1)
     (hPostcondition : HEq left.1.2 right.1.2)
     (hContinuation : HEq left.2 right.2) :
-    left = right := by
-  rcases left with ⟨⟨leftBehavior, leftPostcondition⟩, leftContinuation⟩
-  rcases right with ⟨⟨rightBehavior, rightPostcondition⟩, rightContinuation⟩
-  grind
+    left = right :=
+  Sigma.ext (Sigma.ext hBehavior hPostcondition) hContinuation
 
 /-- Sigma-erasing a displayed behavior is the ordinary behavior of its total
 state-and-witness presentation. -/
@@ -113,33 +111,11 @@ theorem toM_toDisplayedBehavior_eq_corec
     (displayedR : Display.Coalgebra (Display.responder S) R.out I)
     (state : State) (witness : I state) :
     (toDisplayedBehavior S R I displayedR state witness).toM =
-      PFunctor.M.corec (displayedTotalStep S R I displayedR)
-        ⟨state, witness⟩ := by
-  simp only [toDisplayedBehavior, Display.Coalgebra.toM, Display.M.corec]
-  let presentedTotalStep := IPFunctor.IM.totalStep
-    (fun tree state =>
-      (Display.M.stepEquiv (Display.Coalgebra.Presented R I) tree).symm
-        (Display.Coalgebra.presentedStep R I displayedR tree state))
-  let relation := fun
-      (presented : Σ tree, Display.Coalgebra.Presented R I tree)
-      (direct : Σ state, I state) =>
-    presented.2.1 = direct.1 ∧ HEq presented.2.2.2 direct.2
-  apply PFunctor.M.corec_eq_corec presentedTotalStep
-    (displayedTotalStep S R I displayedR) relation
-  · exact ⟨rfl, heq_of_eq rfl⟩
-  · rintro ⟨tree, ⟨current, ⟨⟨hCurrent⟩, currentWitness⟩⟩⟩
-      ⟨direct, directWitness⟩ ⟨hState, hWitness⟩
-    cases hState
-    cases hWitness
-    cases hCurrent
-    dsimp [presentedTotalStep, displayedTotalStep,
-      IPFunctor.IM.totalStep, Display.Coalgebra.presentedStep,
-      Display.M.stepEquiv]
-    refine ⟨_, _, _, rfl, rfl, ?_⟩
-    intro direction
-    rcases direction with ⟨⟨query, trivialDirection⟩, precondition⟩
-    cases trivialDirection
-    exact ⟨rfl, heq_of_eq rfl⟩
+      PFunctor.M.corec (displayedTotalStep S R I displayedR) ⟨state, witness⟩ :=
+  congrFun (PFunctor.M.corec_unique _
+    (fun current : Σ state, I state =>
+      (toDisplayedBehavior S R I displayedR current.1 current.2).toM)
+    fun _ => rfl) ⟨state, witness⟩
 
 /-- A homomorphism between witness-preserving responder presentations. The state
 and witness maps remain split so the latter visibly respects its dependent
@@ -215,15 +191,11 @@ witness maps; preservation proofs are propositionally irrelevant. -/
     (hState : f.toState = g.toState)
     (hWitness : transportToWitness hState f.toWitness = g.toWitness) :
     f = g := by
-  cases f with
-  | mk fState fWitness fStep =>
-      cases g with
-      | mk gState gWitness gStep =>
-          dsimp at hState hWitness
-          subst gState
-          simp only [transportToWitness] at hWitness
-          subst gWitness
-          rfl
+  cases f
+  cases g
+  cases hState
+  cases hWitness
+  rfl
 
 /-- Identity homomorphism of a displayed responder presentation. -/
 def id : PresentationHom S source SourceWitness displayedSource
@@ -251,8 +223,7 @@ def comp
   toState state := second.toState (first.toState state)
   toWitness state witness :=
     second.toWitness (first.toState state) (first.toWitness state witness)
-  map_step := by
-    intro state witness
+  map_step state witness := by
     rw [second.map_step, first.map_step]
     rfl
 
@@ -306,14 +277,14 @@ def comp
 @[simp] theorem id_comp
     (f : PresentationHom S source SourceWitness displayedSource
       target TargetWitness displayedTarget) :
-    id.comp f = f := by
-  apply ext <;> rfl
+    id.comp f = f :=
+  rfl
 
 @[simp] theorem comp_id
     (f : PresentationHom S source SourceWitness displayedSource
       target TargetWitness displayedTarget) :
-    f.comp id = f := by
-  apply ext <;> rfl
+    f.comp id = f :=
+  rfl
 
 theorem comp_assoc
     {MiddleState : Type uC₂} {middle : Responder MiddleState RPoly}
@@ -334,8 +305,8 @@ theorem comp_assoc
       displayedMiddle next NextWitness displayedNext)
     (first : PresentationHom S source SourceWitness displayedSource
       middle MiddleWitness displayedMiddle) :
-    (third.comp second).comp first = third.comp (second.comp first) := by
-  apply ext <;> rfl
+    (third.comp second).comp first = third.comp (second.comp first) :=
+  rfl
 
 /-- Map any displayed responder presentation to its terminal state-free
 semantics. This is the reusable boundary between state-presented and
@@ -352,155 +323,7 @@ def toTerminal
   toState state := R.behavior state
   toWitness state witness :=
     toDisplayedBehavior S R I displayedR state witness
-  map_step := by
-    intro state witness
-    have hBase :
-        (Responder.terminal (P := P)).behavior (R.behavior state) =
-          R.behavior state := by simp
-    dsimp [displayedTotalStep, PresentationHom.totalMap]
-    apply displayedTotalStepObj_ext _ _ _ hBase
-    · apply Function.hfunext rfl
-      intro query query' hQuery
-      cases hQuery
-      apply Function.hfunext rfl
-      intro precondition precondition' hPrecondition
-      cases hPrecondition
-      let targetResult := (Responder.terminal (P := P)).runFree
-        ((Handler.id P) query) (R.behavior state)
-      let sourceResult := R.runFree ((Handler.id P) query) state
-      let presentedResult : P.B query × PFunctor.M (P ⊸ y.{uA₁, uB}) :=
-        ⟨sourceResult.1, R.behavior sourceResult.2⟩
-      let targetEvidence := runFreeDisplayed S
-        (Responder.terminal (P := P))
-        (Display.Coalgebra.terminal (Display.responder S))
-        ((Display.Handler.id S) query precondition) (R.behavior state)
-        (toDisplayedBehavior S R I displayedR state witness)
-      let sourceEvidence := runFreeDisplayed S R displayedR
-        ((Display.Handler.id S) query precondition) state witness
-      let mappedEvidence : S.direction query precondition
-            presentedResult.1 ×
-          Display.M (Display.responder S) presentedResult.2 :=
-        ⟨sourceEvidence.1,
-          toDisplayedBehavior S R I displayedR sourceResult.2
-            sourceEvidence.2⟩
-      let presentationEq :=
-        runFree_terminal R ((Handler.id P) query) state
-      let Evidence := fun result : P.B query ×
-          PFunctor.M (P ⊸ y.{uA₁, uB}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder S) result.2
-      have hEvidence :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder S)) presentationEq
-              targetEvidence = mappedEvidence := by
-        exact runFreeDisplayed_toDisplayedBehavior S R I displayedR
-          ((Handler.id P) query) ((Display.Handler.id S) query precondition)
-          state witness
-      have hSigma :
-          (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-            ⟨presentedResult, mappedEvidence⟩ := by
-        apply Sigma.ext presentationEq
-        exact (transportRunEvidence_heq _ _ presentationEq
-          targetEvidence).symm.trans (heq_of_eq hEvidence)
-      exact congr_arg_heq
-        (fun result : Σ result, Evidence result => result.2.1) hSigma
-    · apply Function.hfunext
-      · apply congrArg
-          (Display.mStep (Display.responder S)).sigmaPFunctor.B
-        apply Sigma.ext_iff.mpr
-        constructor
-        · exact hBase
-        · apply Function.hfunext rfl
-          intro query query' hQuery
-          cases hQuery
-          apply Function.hfunext rfl
-          intro precondition precondition' hPrecondition
-          cases hPrecondition
-          let targetResult := (Responder.terminal (P := P)).runFree
-            ((Handler.id P) query) (R.behavior state)
-          let sourceResult := R.runFree ((Handler.id P) query) state
-          let presentedResult : P.B query ×
-              PFunctor.M (P ⊸ y.{uA₁, uB}) :=
-            ⟨sourceResult.1, R.behavior sourceResult.2⟩
-          let targetEvidence := runFreeDisplayed S
-            (Responder.terminal (P := P))
-            (Display.Coalgebra.terminal (Display.responder S))
-            ((Display.Handler.id S) query precondition) (R.behavior state)
-            (toDisplayedBehavior S R I displayedR state witness)
-          let sourceEvidence := runFreeDisplayed S R displayedR
-            ((Display.Handler.id S) query precondition) state witness
-          let mappedEvidence : S.direction query precondition
-                presentedResult.1 ×
-              Display.M (Display.responder S) presentedResult.2 :=
-            ⟨sourceEvidence.1,
-              toDisplayedBehavior S R I displayedR sourceResult.2
-                sourceEvidence.2⟩
-          let presentationEq :=
-            runFree_terminal R ((Handler.id P) query) state
-          let Evidence := fun result : P.B query ×
-              PFunctor.M (P ⊸ y.{uA₁, uB}) =>
-            S.direction query precondition result.1 ×
-              Display.M (Display.responder S) result.2
-          have hEvidence :
-              transportRunEvidence (S.direction query precondition)
-                  (Display.M (Display.responder S)) presentationEq
-                  targetEvidence = mappedEvidence := by
-            exact runFreeDisplayed_toDisplayedBehavior S R I displayedR
-              ((Handler.id P) query) ((Display.Handler.id S) query precondition)
-              state witness
-          have hSigma :
-              (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-                ⟨presentedResult, mappedEvidence⟩ := by
-            apply Sigma.ext presentationEq
-            exact (transportRunEvidence_heq _ _ presentationEq
-              targetEvidence).symm.trans (heq_of_eq hEvidence)
-          exact congr_arg_heq
-            (fun result : Σ result, Evidence result => result.2.1) hSigma
-      · intro direction direction' hDirection
-        cases hDirection
-        rcases direction with ⟨⟨query, trivialDirection⟩, precondition⟩
-        cases trivialDirection
-        let targetResult := (Responder.terminal (P := P)).runFree
-          ((Handler.id P) query) (R.behavior state)
-        let sourceResult := R.runFree ((Handler.id P) query) state
-        let presentedResult : P.B query × PFunctor.M (P ⊸ y.{uA₁, uB}) :=
-          ⟨sourceResult.1, R.behavior sourceResult.2⟩
-        let targetEvidence := runFreeDisplayed S
-          (Responder.terminal (P := P))
-          (Display.Coalgebra.terminal (Display.responder S))
-          ((Display.Handler.id S) query precondition) (R.behavior state)
-          (toDisplayedBehavior S R I displayedR state witness)
-        let sourceEvidence := runFreeDisplayed S R displayedR
-          ((Display.Handler.id S) query precondition) state witness
-        let mappedEvidence : S.direction query precondition
-              presentedResult.1 ×
-            Display.M (Display.responder S) presentedResult.2 :=
-          ⟨sourceEvidence.1,
-            toDisplayedBehavior S R I displayedR sourceResult.2
-              sourceEvidence.2⟩
-        let presentationEq :=
-          runFree_terminal R ((Handler.id P) query) state
-        let Evidence := fun result : P.B query ×
-            PFunctor.M (P ⊸ y.{uA₁, uB}) =>
-          S.direction query precondition result.1 ×
-            Display.M (Display.responder S) result.2
-        have hEvidence :
-            transportRunEvidence (S.direction query precondition)
-                (Display.M (Display.responder S)) presentationEq
-                targetEvidence = mappedEvidence := by
-          exact runFreeDisplayed_toDisplayedBehavior S R I displayedR
-            ((Handler.id P) query) ((Display.Handler.id S) query precondition)
-            state witness
-        have hSigma :
-            (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-              ⟨presentedResult, mappedEvidence⟩ := by
-          apply Sigma.ext presentationEq
-          exact (transportRunEvidence_heq _ _ presentationEq
-            targetEvidence).symm.trans (heq_of_eq hEvidence)
-        exact congr_arg_heq
-          (fun result : Σ result, Evidence result =>
-            (⟨result.1.2, result.2.2⟩ :
-              Σ behavior, Display.M (Display.responder S) behavior)) hSigma
+  map_step _ _ := displayedTotalStepObj_ext S _ _ (terminal_behavior _) .rfl .rfl
 
 /-- The base behavior equality carried by a displayed presentation
 homomorphism. -/
@@ -523,29 +346,12 @@ theorem toDisplayedBehavior_naturality
       toDisplayedBehavior S source SourceWitness displayedSource
         state witness := by
   apply IPFunctor.IM.ext
-  rw [Display.M.toM_transport]
-  rw [toM_toDisplayedBehavior_eq_corec,
-    toM_toDisplayedBehavior_eq_corec]
-  let relation := fun
-      (targetState : Σ state, TargetWitness state)
-      (sourceState : Σ state, SourceWitness state) =>
-    targetState = f.totalMap sourceState
-  apply PFunctor.M.corec_eq_corec
-    (displayedTotalStep S target TargetWitness displayedTarget)
-    (displayedTotalStep S source SourceWitness displayedSource)
-    relation
-  · rfl
-  · intro targetState sourceState hState
-    subst targetState
-    rcases sourceState with ⟨current, currentWitness⟩
-    dsimp [totalMap]
-    rw [f.map_step]
-    rcases hStep : displayedTotalStep S source SourceWitness
-      displayedSource ⟨current, currentWitness⟩ with
-      ⟨shape, children⟩
-    refine ⟨shape, _, children, rfl, rfl, ?_⟩
-    intro direction
-    rfl
+  rw [Display.M.toM_transport, toM_toDisplayedBehavior_eq_corec, toM_toDisplayedBehavior_eq_corec]
+  refine congrFun (PFunctor.M.corec_unique _ (fun current =>
+    PFunctor.M.corec (displayedTotalStep S target TargetWitness displayedTarget)
+      (f.totalMap current)) fun current => ?_) ⟨state, witness⟩
+  rw [PFunctor.M.dest_corec, totalMap, f.map_step]
+  rfl
 
 end PresentationHom
 
@@ -569,157 +375,25 @@ def reindexPresentationHom
         (Display.Coalgebra.terminal (Display.responder T))) where
   toState state := R.behavior state
   toWitness state witness := toDisplayedBehavior T R I displayedR state witness
-  map_step := by
-    intro state witness
-    have hBase :
-        (Responder.reindex f (Responder.terminal (P := Q))).behavior
-            (R.behavior state) =
-          (Responder.reindex f R).behavior state := by
-      calc
-        _ = reindexBehavior f (R.behavior state) := by
-          rw [← reindexBehavior_behavior]
-          simp
-        _ = _ := reindexBehavior_behavior f R state
-    dsimp [displayedTotalStep, PresentationHom.totalMap]
-    apply displayedTotalStepObj_ext _ _ _ hBase
-    · apply Function.hfunext rfl
-      intro query query' hQuery
+  map_step state witness := by
+    -- The two runs of `f query` return equal results, with matching displayed evidence.
+    have hRun query precondition :
+        (⟨_, _⟩ : Σ result : P.B query × PFunctor.M (Q ⊸ y.{uA₂, uB'}),
+          S.direction query precondition result.1 × Display.M (Display.responder T) result.2) =
+        ⟨_, _⟩ :=
+      Sigma.ext (runFree_terminal R (f query) state)
+        ((transportRunEvidence_heq _ _ _ _).symm.trans (heq_of_eq
+          (runFreeDisplayed_toDisplayedBehavior T R I displayedR (f query)
+            (df query precondition) state witness)))
+    refine displayedTotalStepObj_ext S _ _ (reindexBehavior_behavior f R state) ?_
+      (heq_of_eq (funext fun ⟨⟨query, _⟩, precondition⟩ => ?_))
+    · refine Function.hfunext rfl fun query _ hQuery => ?_
       cases hQuery
-      apply Function.hfunext rfl
-      intro precondition precondition' hPrecondition
+      refine Function.hfunext rfl fun precondition _ hPrecondition => ?_
       cases hPrecondition
-      let targetResult := (Responder.terminal (P := Q)).runFree
-        (f query) (R.behavior state)
-      let sourceResult := R.runFree (f query) state
-      let presentedResult : P.B query ×
-          PFunctor.M (Q ⊸ y.{uA₂, uB'}) :=
-        ⟨sourceResult.1, R.behavior sourceResult.2⟩
-      let targetEvidence := runFreeDisplayed T
-        (Responder.terminal (P := Q))
-        (Display.Coalgebra.terminal (Display.responder T))
-        (df query precondition) (R.behavior state)
-        (toDisplayedBehavior T R I displayedR state witness)
-      let sourceEvidence := runFreeDisplayed T R displayedR
-        (df query precondition) state witness
-      let mappedEvidence :
-          S.direction query precondition presentedResult.1 ×
-            Display.M (Display.responder T) presentedResult.2 :=
-        ⟨sourceEvidence.1,
-          toDisplayedBehavior T R I displayedR sourceResult.2
-            sourceEvidence.2⟩
-      let presentationEq := runFree_terminal R (f query) state
-      let Evidence := fun result : P.B query ×
-          PFunctor.M (Q ⊸ y.{uA₂, uB'}) =>
-        S.direction query precondition result.1 ×
-          Display.M (Display.responder T) result.2
-      have hEvidence :
-          transportRunEvidence (S.direction query precondition)
-              (Display.M (Display.responder T)) presentationEq
-              targetEvidence = mappedEvidence := by
-        exact runFreeDisplayed_toDisplayedBehavior T R I displayedR
-          (f query) (df query precondition) state witness
-      have hSigma :
-          (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-            ⟨presentedResult, mappedEvidence⟩ := by
-        apply Sigma.ext presentationEq
-        exact (transportRunEvidence_heq _ _ presentationEq
-          targetEvidence).symm.trans (heq_of_eq hEvidence)
-      exact congr_arg_heq
-        (fun result : Σ result, Evidence result => result.2.1) hSigma
-    · apply Function.hfunext
-      · apply congrArg
-          (Display.mStep (Display.responder S)).sigmaPFunctor.B
-        apply Sigma.ext_iff.mpr
-        constructor
-        · exact hBase
-        · apply Function.hfunext rfl
-          intro query query' hQuery
-          cases hQuery
-          apply Function.hfunext rfl
-          intro precondition precondition' hPrecondition
-          cases hPrecondition
-          let targetResult := (Responder.terminal (P := Q)).runFree
-            (f query) (R.behavior state)
-          let sourceResult := R.runFree (f query) state
-          let presentedResult : P.B query ×
-              PFunctor.M (Q ⊸ y.{uA₂, uB'}) :=
-            ⟨sourceResult.1, R.behavior sourceResult.2⟩
-          let targetEvidence := runFreeDisplayed T
-            (Responder.terminal (P := Q))
-            (Display.Coalgebra.terminal (Display.responder T))
-            (df query precondition) (R.behavior state)
-            (toDisplayedBehavior T R I displayedR state witness)
-          let sourceEvidence := runFreeDisplayed T R displayedR
-            (df query precondition) state witness
-          let mappedEvidence :
-              S.direction query precondition presentedResult.1 ×
-                Display.M (Display.responder T) presentedResult.2 :=
-            ⟨sourceEvidence.1,
-              toDisplayedBehavior T R I displayedR sourceResult.2
-                sourceEvidence.2⟩
-          let presentationEq := runFree_terminal R (f query) state
-          let Evidence := fun result : P.B query ×
-              PFunctor.M (Q ⊸ y.{uA₂, uB'}) =>
-            S.direction query precondition result.1 ×
-              Display.M (Display.responder T) result.2
-          have hEvidence :
-              transportRunEvidence (S.direction query precondition)
-                  (Display.M (Display.responder T)) presentationEq
-                  targetEvidence = mappedEvidence := by
-            exact runFreeDisplayed_toDisplayedBehavior T R I displayedR
-              (f query) (df query precondition) state witness
-          have hSigma :
-              (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-                ⟨presentedResult, mappedEvidence⟩ := by
-            apply Sigma.ext presentationEq
-            exact (transportRunEvidence_heq _ _ presentationEq
-              targetEvidence).symm.trans (heq_of_eq hEvidence)
-          exact congr_arg_heq
-            (fun result : Σ result, Evidence result => result.2.1) hSigma
-      · intro direction direction' hDirection
-        cases hDirection
-        rcases direction with ⟨⟨query, trivialDirection⟩, precondition⟩
-        cases trivialDirection
-        let targetResult := (Responder.terminal (P := Q)).runFree
-          (f query) (R.behavior state)
-        let sourceResult := R.runFree (f query) state
-        let presentedResult : P.B query ×
-            PFunctor.M (Q ⊸ y.{uA₂, uB'}) :=
-          ⟨sourceResult.1, R.behavior sourceResult.2⟩
-        let targetEvidence := runFreeDisplayed T
-          (Responder.terminal (P := Q))
-          (Display.Coalgebra.terminal (Display.responder T))
-          (df query precondition) (R.behavior state)
-          (toDisplayedBehavior T R I displayedR state witness)
-        let sourceEvidence := runFreeDisplayed T R displayedR
-          (df query precondition) state witness
-        let mappedEvidence :
-            S.direction query precondition presentedResult.1 ×
-              Display.M (Display.responder T) presentedResult.2 :=
-          ⟨sourceEvidence.1,
-            toDisplayedBehavior T R I displayedR sourceResult.2
-              sourceEvidence.2⟩
-        let presentationEq := runFree_terminal R (f query) state
-        let Evidence := fun result : P.B query ×
-            PFunctor.M (Q ⊸ y.{uA₂, uB'}) =>
-          S.direction query precondition result.1 ×
-            Display.M (Display.responder T) result.2
-        have hEvidence :
-            transportRunEvidence (S.direction query precondition)
-                (Display.M (Display.responder T)) presentationEq
-                targetEvidence = mappedEvidence := by
-          exact runFreeDisplayed_toDisplayedBehavior T R I displayedR
-            (f query) (df query precondition) state witness
-        have hSigma :
-            (⟨targetResult, targetEvidence⟩ : Σ result, Evidence result) =
-              ⟨presentedResult, mappedEvidence⟩ := by
-          apply Sigma.ext presentationEq
-          exact (transportRunEvidence_heq _ _ presentationEq
-            targetEvidence).symm.trans (heq_of_eq hEvidence)
-        exact congr_arg_heq
-          (fun result : Σ result, Evidence result =>
-            (⟨result.1.2, result.2.2⟩ :
-              Σ behavior, Display.M (Display.responder T) behavior)) hSigma
+      exact congr_arg_heq (fun result => result.2.1) (hRun query precondition)
+    · exact congrArg (fun result => (⟨result.1.2, result.2.2⟩ :
+        Σ behavior, Display.M (Display.responder T) behavior)) (hRun query precondition)
 
 /-- State-free displayed reindexing agrees with reindexing the presenting
 displayed responder, after the ordinary presentation equality. -/
@@ -737,17 +411,8 @@ theorem reindexDisplayedBehavior_toDisplayedBehavior
           (toDisplayedBehavior T R I displayedR state witness)) =
       toDisplayedBehavior S (Responder.reindex f R) I
         (Responder.reindexCoalgebra S T f df R displayedR)
-        state witness := by
-  have h := (reindexPresentationHom f df R I displayedR).toDisplayedBehavior_naturality
-    state witness
-  change Display.M.transport _
-      (reindexDisplayedBehavior S T f df (R.behavior state)
-        (toDisplayedBehavior T R I displayedR state witness)) = _ at h
-  exact (Display.M.transport_proof_irrel
-    ((reindexPresentationHom f df R I displayedR).behavior_eq state witness)
-    (reindexBehavior_behavior f R state)
-    (reindexDisplayedBehavior S T f df (R.behavior state)
-      (toDisplayedBehavior T R I displayedR state witness))).symm.trans h
+        state witness :=
+  (reindexPresentationHom f df R I displayedR).toDisplayedBehavior_naturality state witness
 
 end Responder
 end PFunctor

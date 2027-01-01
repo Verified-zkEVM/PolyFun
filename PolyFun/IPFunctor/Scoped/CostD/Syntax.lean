@@ -162,20 +162,10 @@ theorem FOTy.firstOrder_toTy {G : Type u} : (a : FOTy G) → a.toTy.FirstOrder
 theorem FOTy.toTy_injective {G : Type u} : Function.Injective (FOTy.toTy (G := G)) := by
   intro a b h
   induction a generalizing b with
-  | base g => cases b <;> cases h; rfl
-  | unit => cases b <;> cases h; rfl
-  | prod a₁ a₂ ih₁ ih₂ =>
-    cases b with
-    | prod b₁ b₂ =>
-      injection h with h₁ h₂
-      rw [ih₁ h₁, ih₂ h₂]
-    | _ => cases h
-  | sum a₁ a₂ ih₁ ih₂ =>
-    cases b with
-    | sum b₁ b₂ =>
-      injection h with h₁ h₂
-      rw [ih₁ h₁, ih₂ h₂]
-    | _ => cases h
+  | base | unit => cases b <;> cases h; rfl
+  | prod _ _ ih₁ ih₂ | sum _ _ ih₁ ih₂ =>
+    cases b <;> injection h
+    next h₁ h₂ => rw [ih₁ h₁, ih₂ h₂]
 
 namespace Ground
 

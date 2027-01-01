@@ -6,7 +6,6 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Lens.Cartesian
-import PolyFun.PFunctor.Obj
 public import ToCslib.Logic.Equiv.SubtypeNe
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
@@ -132,7 +131,7 @@ variable {P : PFunctor.{uA, uB}} {α : Type v} {β : Type w}
 /-- Take the value at direction `b` out of a layer: the one-hole context with its hole at `b`,
 and the value that was there. -/
 @[expose] def unplug (x : P.Obj α) (b : P.B x.fst) : (derivative P).Obj α × α :=
-  (.mk ⟨x.fst, b⟩ fun b' => x.snd b'.1, x.snd b)
+  (.mk ⟨x.fst, b⟩ fun b' => x.snd b'.val, x.snd b)
 
 @[simp]
 theorem unplug_snd (x : P.Obj α) (b : P.B x.fst) : (x.unplug b).2 = x.snd b :=
@@ -144,7 +143,7 @@ theorem unplug_fst_fst (x : P.Obj α) (b : P.B x.fst) : (x.unplug b).1.fst = ⟨
 
 @[simp]
 theorem unplug_fst_snd (x : P.Obj α) (b : P.B x.fst) (b' : {b' : P.B x.fst // b' ≠ b}) :
-    (x.unplug b).1.snd b' = x.snd b'.1 :=
+    (x.unplug b).1.snd b' = x.snd b'.val :=
   rfl
 
 /-- Taking a value out commutes with mapping a function over the layer. -/
@@ -186,18 +185,18 @@ theorem plug_snd_eq_funSplitAt_symm (d : (derivative P).Obj α) (v : α) :
 
 /-- Putting back the value that was taken out gives the layer back. -/
 @[simp]
-theorem plug_unplug (x : P.Obj α) (b : P.B x.fst) : (x.unplug b).1.plug (x.snd b) = x := by
-  refine Obj.ext rfl (heq_of_eq (funext fun b' => ?_))
-  by_cases h : b' = b
-  · rw [h]
-    exact plug_snd_hole (x.unplug b).1 (x.snd b)
-  · exact plug_snd_of_ne (x.unplug b).1 (x.snd b) h
+theorem plug_unplug (x : P.Obj α) (b : P.B x.fst) : (x.unplug b).1.plug (x.snd b) = x :=
+  Obj.ext rfl <| heq_of_eq <| funext fun (b' : P.B x.fst) => by
+    change (if h : b' = b then x.snd b else x.snd b') = x.snd b'
+    split
+    · next h => rw [h]
+    · rfl
 
 /-- Taking out the value that was put at the hole gives the context and the value back. -/
 @[simp]
 theorem unplug_plug (d : (derivative P).Obj α) (v : α) :
     (d.plug v).unplug d.fst.2 = (d, v) :=
-  Prod.ext (Obj.ext rfl (heq_of_eq (funext fun b' => plug_snd_of_ne d v b'.2)))
+  Prod.ext (Obj.ext rfl (heq_of_eq (funext fun b' => plug_snd_of_ne d v b'.property)))
     (plug_snd_hole d v)
 
 /-- Putting a value back commutes with mapping a function over the layer. -/
@@ -244,21 +243,17 @@ than the hole, together with the hole. -/
 instance derivativePlug.instIsCartesian (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
     (derivativePlug.{uA, uB, uA₁, uB₁} P).IsCartesian where
   bijective x := by
-    refine ⟨fun (b b' : P.B x.1.1) h => ?_, ?_⟩
-    · replace h : (if h : b = x.1.2 then Sum.inr PUnit.unit else Sum.inl ⟨b, h⟩ :
-          {b : P.B x.1.1 // b ≠ x.1.2} ⊕ PUnit.{uB₁ + 1}) =
-        if h : b' = x.1.2 then Sum.inr PUnit.unit else Sum.inl ⟨b', h⟩ := h
-      by_cases hb : b = x.1.2 <;> by_cases hb' : b' = x.1.2
-      · rw [hb, hb']
-      · rw [dite_eq_left hb, dite_eq_right hb'] at h
-        exact absurd h Sum.inr_ne_inl
-      · rw [dite_eq_right hb, dite_eq_left hb'] at h
-        exact absurd h Sum.inl_ne_inr
-      · rw [dite_eq_right hb, dite_eq_right hb'] at h
-        exact congrArg Subtype.val (Sum.inl.inj h)
-    · rintro (b | u)
-      · exact ⟨b.1, dite_eq_right b.2⟩
-      · exact ⟨x.1.2, dite_eq_left rfl⟩
+    let fill : {b : P.B x.1.1 // b ≠ x.1.2} ⊕ PUnit.{uB₁ + 1} → P.B x.1.1 :=
+      Sum.elim Subtype.val fun _ => x.1.2
+    refine ⟨Function.LeftInverse.injective (g := fill) ?_,
+      Function.RightInverse.surjective (g := fill) ?_⟩
+    · intro (b : P.B x.1.1)
+      by_cases h : b = x.1.2
+      · exact (congrArg _ (dite_eq_left h)).trans h.symm
+      · exact congrArg _ (dite_eq_right h)
+    · rintro (b | _)
+      · exact dite_eq_right b.property
+      · exact dite_eq_left rfl
 
 /-- The plug lens acts on objects as `PFunctor.Obj.plug`: it sends a one-hole context paired
 with a value to the layer with the value at the hole. -/
@@ -291,7 +286,7 @@ theorem derivativeCongr_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA�
 
 theorem coe_derivativeCongr_equivB {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     (e : P ≃ₚ Q) (i : P.Idx) (b : (derivative P).B i) :
-    ((derivativeCongr e).equivB i b).1 = e.equivB i.1 b.1 :=
+    ((derivativeCongr e).equivB i b).val = e.equivB i.1 b.val :=
   rfl
 
 /-- **The sum rule.** A hole in a layer of `P + Q` is a hole in a layer of `P` or a hole in a
@@ -350,8 +345,8 @@ theorem derivativeProdEquiv_equivA_inr (P : PFunctor.{uA₁, uB₁}) (Q : PFunct
 /-- The derivative of `y` is `1`: the one direction is the hole, and no direction is left. -/
 @[expose] def derivativeYEquiv : derivative y.{uA, uB} ≃ₚ (1 : PFunctor.{u, v}) where
   equivA := ⟨fun _ => PUnit.unit, fun _ => ⟨PUnit.unit, PUnit.unit⟩, fun _ => rfl, fun _ => rfl⟩
-  equivB := fun _ => ⟨fun b => (b.2 rfl).elim, fun e => e.elim, fun b => (b.2 rfl).elim,
-    fun e => e.elim⟩
+  equivB := fun _ => ⟨fun b => (b.property rfl).elim, fun e => e.elim,
+    fun b => (b.property rfl).elim, fun e => e.elim⟩
 
 /-- **The power rule** at a finite arity: the derivative of `A y^(n+1)` is `(A × (n+1)) y^n`.
 The hole is one of the `n + 1` directions, and `n` directions are left. -/
@@ -374,7 +369,7 @@ the same forward map on positions. -/
 @[expose] def derivativeComp (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Lens (derivative (P ◃ Q))
       ((derivative P ◃ Q) * derivative Q : PFunctor.{max uA₁ uA₂ uB₁ uB₂, max uB₁ uB₂}) where
-  toFunA := fun x => (⟨⟨x.1.1, x.2.1⟩, fun b => x.1.2 b.1⟩, ⟨x.1.2 x.2.1, x.2.2⟩)
+  toFunA := fun x => (⟨⟨x.1.1, x.2.1⟩, fun b => x.1.2 b.val⟩, ⟨x.1.2 x.2.1, x.2.2⟩)
   toFunB := fun x => Sigma.subtypeNeMkOfSum (β := fun u => Q.B (x.1.2 u)) x.2.1 x.2.2
 
 /-- The chain rule lens is a bijection on the directions of each position. -/
@@ -388,20 +383,16 @@ other outer directions and the inner hole determine the position of `P ◃ Q` an
 theorem derivativeComp_toFunA_injective (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Function.Injective (derivativeComp P Q).toFunA := by
   rintro ⟨⟨a, f⟩, ⟨u, c⟩⟩ ⟨⟨a', f'⟩, ⟨u', c'⟩⟩ h
-  dsimp only [derivativeComp] at h
   obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
-  obtain ⟨h₁₁, h₁₂⟩ := Sigma.mk.inj_iff.mp h₁
-  obtain ⟨rfl, hu⟩ := Sigma.mk.inj_iff.mp h₁₁
+  obtain ⟨h₁₁, hrest⟩ := Sigma.mk.inj h₁
+  obtain ⟨rfl, hu⟩ := Sigma.mk.inj h₁₁
   obtain rfl := eq_of_heq hu
-  have hrest : ∀ b : {b // b ≠ u}, f b.1 = f' b.1 := fun b => congrFun (eq_of_heq h₁₂) b
-  obtain ⟨hfu, hc⟩ := Sigma.mk.inj_iff.mp h₂
-  have hf : f = f' := by
+  obtain ⟨hfu, hc⟩ := Sigma.mk.inj h₂
+  obtain rfl : f = f' := by
     funext b
     by_cases hb : b = u
-    · rw [hb]
-      exact hfu
-    · exact hrest ⟨b, hb⟩
-  subst hf
+    · rwa [hb]
+    · exact congrFun (eq_of_heq hrest) ⟨b, hb⟩
   obtain rfl := eq_of_heq hc
   rfl
 
@@ -424,10 +415,10 @@ direction with the hole. -/
         ⟨⟨y.1.1.1, fun b => if h : b = y.1.1.2 then y.2.1 else y.1.2 ⟨b, h⟩⟩,
           ⟨y.1.1.2, _root_.cast (congrArg Q.B (dite_eq_left rfl).symm) y.2.2⟩⟩
       left_inv := fun _ => Lens.derivativeComp_toFunA_injective P Q <|
-        Prod.ext (Sigma.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.2)))
+        Prod.ext (Sigma.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.property)))
           (Sigma.ext (dite_eq_left rfl) (cast_heq _ _))
       right_inv := fun _ =>
-        Prod.ext (Sigma.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.2)))
+        Prod.ext (Sigma.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.property)))
           (Sigma.ext (dite_eq_left rfl) (cast_heq _ _)) }
   equivB := fun x =>
     _root_.Equiv.subtypeNeSigmaMk (β := fun u => Q.B (x.1.2 u)) x.2.1 x.2.2

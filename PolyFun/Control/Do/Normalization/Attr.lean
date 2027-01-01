@@ -9,11 +9,12 @@ public import Lean.Meta.Tactic.Simp.RegisterCommand
 public meta import Lean.Meta.Tactic.Simp.Attr
 
 /-!
-# The `wp_norm` attribute
+# Simp sets for program logic
 
-This module declares the `wp_norm` simp attribute. `PolyFun.Control.Do.Normalization` registers
-its lemmas: the rewrites that turn the assertion vocabulary of core's `Std.WP` in the verification
-conditions of `vcgen` into the vocabulary of the assertion carrier.
+Use `wp_goal` to turn a judgment into a core triple before running `vcgen`. Use `wp_norm`
+on the resulting verification conditions. For an exact calculation, `wp_eval` rewrites
+weakest preconditions directly. Import `PolyFun.Control.Do.Normalization` for the generic
+equations and `PolyFun.Control.Do.Expectation` for the event rules.
 -/
 
 @[expose] public section
@@ -21,3 +22,9 @@ conditions of `vcgen` into the vocabulary of the assertion carrier.
 /-- Simp set that rewrites the assertion vocabulary of core's `Std.WP` in the verification
 conditions of `vcgen` into the vocabulary of the assertion carrier. -/
 register_simp_attr wp_norm
+
+/-- Equivalences from external judgments to core triples, for use before `vcgen`. -/
+register_simp_attr wp_goal
+
+/-- Equations evaluating exact weakest preconditions, independent of VC generation. -/
+register_simp_attr wp_eval

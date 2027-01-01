@@ -34,11 +34,8 @@ theorem node_heq {a b : W} {Γ : List (S a)} {Δ : List (S b)}
       (σ.binders op' p ++ (σ.ambient op' p).context Δ) (σ.sort op' p))
     (hargs : ∀ p q, HEq p q → HEq (args p) (args' q)) :
     HEq (node op args) (node op' args') := by
-  cases hw
-  cases eq_of_heq hc
-  cases eq_of_heq hs
-  cases eq_of_heq ho
-  exact heq_of_eq (congrArg (node op) (funext (fun p => eq_of_heq (hargs p p HEq.rfl))))
+  subst hw hc hs ho
+  exact heq_of_eq (congrArg (node op) (funext fun p => eq_of_heq (hargs p p .rfl)))
 end IPFunctor.ScopedFamily.Term
 
 namespace IPFunctor.ScopedFamily.Term
@@ -70,30 +67,21 @@ theorem map_congr (h : Hom σ τ M f) (k : Hom σ τ N g)
   induction t using Term.inductionOn generalizing b c with
   | hvar a Γ s x =>
     cases hw hr
-    have hh := eq_of_heq (hf hr)
-    simp only [map_var]
-    exact leaf_congr x hh
+    exact leaf_congr x (eq_of_heq (hf hr))
   | hnode a Γ s op args ih =>
+    cases hw hr
+    have hfg := eq_of_heq (hf hr)
     simp only [map_node]
-    have hctx : HEq (Γ.map (f μ)) (Γ.map (g ν)) := by
-      cases hw hr
-      exact heq_of_eq (congrArg (List.map · Γ) (eq_of_heq (hf hr)))
-    have hsort : HEq (f μ s) (g ν s) := by
-      cases hw hr
-      exact heq_of_eq (congrFun (eq_of_heq (hf hr)) s)
-    apply node_heq (hw hr) hctx hsort (ho hr op)
+    apply node_heq rfl (by rw [hfg]) (by rw [hfg]) (ho hr op)
     intro p q he
-    apply (cast_heq _ _ _).trans
-    apply HEq.trans ?_ (cast_heq _ _ _).symm
-    have hr' := hn hr op p q he
-    have he' := hp hr op p q he
+    refine (cast_heq _ _ _).trans (.trans ?_ (cast_heq _ _ _).symm)
     have step (p' q' : σ.Arg op) (e : p' = q') {b c : W}
         (μ' : M (σ.world op p') b) (ν' : N (σ.world op q') c)
         (hr' : R μ' ((congrArg (σ.world op) e).symm ▸ ν')) :
         HEq ((args p').map h μ') ((args q').map k ν') := by
       cases e
       exact ih p' hr'
-    exact step _ _ he' _ _ hr'
+    exact step _ _ (hp hr op p q he) _ _ (hn hr op p q he)
 where
   leaf_congr {a b : W} {Γ : List (S a)} {s : S a} (x : ScopedVar Γ s)
       {F G : S a → S b} (he : F = G) :

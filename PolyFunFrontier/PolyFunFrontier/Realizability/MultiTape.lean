@@ -58,7 +58,7 @@ abbrev multiTapePolyTime : StepClass.{u, u} where
 
 /-- Product representations use Frontier's framed concatenation of the two encoded values. -/
 instance : multiTapePolyTime.{u}.HasProd where
-  prod := encPair
+  prod := encProd
   fst_mem := ComputableInPolyTime.fst
   snd_mem := ComputableInPolyTime.snd
   pair_mem := ComputableInPolyTime.prod
@@ -87,7 +87,7 @@ instance multiTapePolyTime.instHasOption : multiTapePolyTime.{0}.HasOption where
   obindCtx_mem {_ _ _ a _ e k} hk := by
     have h := ComputableInPolyTime.optionElimWithInput (body := fun y j => k (j, y.2))
       (ComputableInPolyTime.fst (encOption a) e) (.const none)
-      (ComputableInPolyTime.comp hk ((ComputableInPolyTime.snd (encPair (encOption a) e) a).prod
+      (ComputableInPolyTime.comp hk ((ComputableInPolyTime.snd (encProd (encOption a) e) a).prod
         (ComputableInPolyTime.fst _ _).snd'))
     refine h.of_enc_eq ?_
     rintro ⟨_ | _, _⟩ <;> rfl
@@ -109,8 +109,8 @@ optional value, which is one bit shorter than its encoding. -/
 instance multiTapePolyTime.instIsPolySize : multiTapePolyTime.{0}.IsPolySize where
   size_hom hf := hf.polyBounded_length.exists_le
   size_prod_le a b := ⟨2, 1, fun x y => by
-    change (encPair a b (x, y)).length ≤ 2 * ((a x).length + (b y).length + 1) ^ 1
-    rw [length_encPair, pow_one]
+    change (encProd a b (x, y)).length ≤ 2 * ((a x).length + (b y).length + 1) ^ 1
+    rw [length_encProd, pow_one]
     dsimp only
     omega⟩
   size_sum_payload a b := ⟨1, 1, fun value => by
@@ -139,7 +139,7 @@ theorem _root_.PFunctor.Lens.isAdmissible_id_multiTapePolyTime {p : PFunctor.{0,
   onPos := ComputableInPolyTime.id'
   onPull := by
     have hindex : ComputableInPolyTime (fun x : ((β ⊕ p.A) × p.Idx) × p.A => x.1.2)
-        (encPair (encPair (encSum bd.out bd.pos) bd.idx) bd.pos) bd.idx :=
+        (encProd (encProd (encSum bd.out bd.pos) bd.idx) bd.pos) bd.idx :=
       (ComputableInPolyTime.snd _ _).comp (ComputableInPolyTime.fst _ _)
     refine (ComputableInPolyTime.sumElimWithInput (value := fun x : (β ⊕ p.A) × p.Idx => x.1)
       (left := fun _ _ => none)

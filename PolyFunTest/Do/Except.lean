@@ -50,4 +50,3 @@ example (a b : Nat) :
 per branch of the caught program. -/
 example (a b : Nat) : ⦃ True ⦄ divOrDefault a b ⦃ fun r => r = a / b ∨ r = 0 ⦄ := by
   vcgen [divOrDefault, safeDiv]
-  all_goals simp

@@ -37,10 +37,8 @@ example : Triple ((twoTicks.mapLens (Lens.inl (Q := flag))).liftM (sum tick take
   apply triple_sum_inl_frame tick take (x := twoTicks)
     (A := fun n => n = 3) (B := fun a n => a = 4 ∧ n = 5) (fun b => b = true)
   constructor
-  intro n hn
-  change n + 1 = 4 ∧ n + 1 + 1 = 5
-  subst n
-  exact ⟨rfl, rfl⟩
+  rintro n rfl
+  simp [twoTicks, tick, Id.wp_apply_eq]
 
 example : Triple (((FreeM.lift (P := flag) ()).mapLens (Lens.inr (P := counter))).liftM
     (sum tick take)) (fun st => st.1 = 7 ∧ st.2 = true)
@@ -49,8 +47,7 @@ example : Triple (((FreeM.lift (P := flag) ()).mapLens (Lens.inr (P := counter))
     (A := fun b => b = true) (B := fun a b => a = true ∧ b = false) (fun n => n = 7)
   constructor
   intro b hb
-  change b = true ∧ false = false
-  exact ⟨hb, rfl⟩
+  simpa [take, Id.wp_apply_eq] using hb
 
 example (post : Nat → Nat × Bool → Prop) (E : EStack⟨⟩) (F : Bool → Prop) :
     frameFst F (wp ((twoTicks.mapLens Lens.inl).liftM (sum tick take)) post E) ⊑
@@ -73,7 +70,8 @@ example (e : String) (F : Bool → Prop) (guard : Nat × Bool → Prop) :
       (throwThe String e : ExceptT String (StateM (Nat × Bool)) Nat) F guard := by
   constructor
   intro post E st h
-  exact meet_le_right guard _ st h
+  simpa [frameFst, MonadExceptOf.throw, ExceptT.wp_apply_eq, StateT.wp_apply_eq,
+    Id.wp_apply_eq] using meet_le_right guard _ st h
 
 example (post : Nat → Nat × Bool → Prop) (E : EStack⟨⟩) :
     wp ((twoTicks.mapLens Lens.inl).liftM (sum tick take)) post E ⊑

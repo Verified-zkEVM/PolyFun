@@ -54,10 +54,10 @@ The checks serve different purposes:
   - `--keep-implied` keeps an import that another import already implies.
   - `--keep-prefix` prefers a parent module to a more specific submodule.
 
-  CI runs it after the build, for at most two minutes, and never fails on it. The job summary
-  lists up to 100 unused imports and says when there are more. A pull request gets a warning on
-  each one in a file it changes, up to the 10 warnings that GitHub shows from one step. If shake
-  fails, the summary says so and reports no imports. To keep an import, write
+  CI runs it after the build, for at most two minutes, and fails on any unused import. The job
+  summary lists up to 100 of them and says when there are more. Each gets an error annotation, up
+  to the 10 that GitHub shows from one step, wherever the change that left it unused was. If
+  shake itself fails, the step fails and the summary says so. To keep an import, write
   `import X -- shake: keep`. With `--fix`, shake removes the listed imports and adds the imports
   it proposes in their place.
 

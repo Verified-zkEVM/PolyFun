@@ -78,6 +78,13 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
       FreeM.IsChargeBoundUnder (t.eval π (toEnv Γ η)) (Sum.elim q id) (allowsLeft allows) b →
       FreeM.wpFold (OpSpec.demonicUnder (allowsLeft allows)) (t.eval π (toEnv Γ η)) fun v =>
         (ρ.leafMax a (toFO a ha v) : ℕ∞) ≤ max (ρ.leafMaxEnv Γ η : ℕ∞) ((L : ℕ∞) + b) := by
+  -- Binding a value within the final bound keeps the bound of the body within the final bound.
+  have hcons {Γ : List (Ty B.G)} {a : Ty B.G} {η : FOEnv B Γ} {v : FOVal B a} {L L' : ℕ}
+      {w m : ℕ∞} (hv : (ρ.leafMax a v : ℕ∞) ≤ max (ρ.leafMaxEnv Γ η : ℕ∞) (L' + m)) (hL : L ≤ L')
+      (hw : w ≤ max (ρ.leafMaxEnv (a :: Γ) (v, η) : ℕ∞) (L + m)) :
+      w ≤ max (ρ.leafMaxEnv Γ η : ℕ∞) (L' + m) :=
+    (le_bound_of_le hw hL).trans
+      (max_le ((cast_max _ _).trans_le (max_le hv (le_max_left _ _))) (le_max_right _ _))
   induction ht with
   | var x =>
     refine ⟨0, fun η m _ => ?_⟩
@@ -89,46 +96,37 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
   | natLit n =>
     exact ⟨StepClass.HasSize.size ρ.nat n, fun η m _ => le_max_of_le_right le_self_add⟩
   | unit =>
-    refine ⟨0, fun η m _ => ?_⟩
-    change ((0 : ℕ) : ℕ∞) ≤ _
-    simp
+    exact ⟨0, fun η m _ => le_max_of_le_left (Nat.cast_le.2 (Nat.zero_le _))⟩
   | @prim Γ a' b' p x _ _ =>
     obtain ⟨c, hc⟩ := hprimOut p (hK (Tm.mem_prims_prim p x))
     refine ⟨c, fun η m hb => ?_⟩
     rw [Tm.eval_prim] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (inv := fun _ => True) (fun _ => ?_) fun v _ hv => ?_
-    · exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun _ _ => trivial)
-        hb.wpFold_demonicUnder_bind
-    · intro _ _
-      change (ρ.leafMax b'.toTy (toFO b'.toTy ha _) : ℕ∞) ≤ _
-      rw [toFO_ofData, LeafRepr.leafMax_ofData]
-      exact le_max_add_of_le (hc _) (isChargeBoundUnder_of_tick_bind hv).1
+    rw [FreeM.wpFold_bind]
+    refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun v hv _ _ => ?_)
+      hb.wpFold_demonicUnder_bind
+    change (ρ.leafMax b'.toTy (toFO b'.toTy ha _) : ℕ∞) ≤ _
+    rw [toFO_ofData, LeafRepr.leafMax_ofData]
+    exact le_max_add_of_le (hc _) (isChargeBoundUnder_of_tick_bind hv).1
   | @pair Γ a b x y hx hy ihx ihy =>
     obtain ⟨Lx, hLx⟩ := ihx ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ ha.1
     obtain ⟨Ly, hLy⟩ := ihy ((Tm.prims_arg_subset _ _ 1).trans hK) hΓ ha.2
     refine ⟨max Lx Ly, fun η m hb => ?_⟩
     rw [Tm.eval_pair] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (hLx η m) fun v hv hbv =>
-      hbv.wpFold_demonicUnder_bind_of (hLy η m) fun w hw _ => ?_
-    change ((max (ρ.leafMax a (toFO a ha.1 v)) (ρ.leafMax b (toFO b ha.2 w)) : ℕ) : ℕ∞) ≤ _
-    rw [cast_max]
-    exact max_le (le_bound_of_le hv (le_max_left _ _)) (le_bound_of_le hw (le_max_right _ _))
+    exact hb.wpFold_demonicUnder_bind_of (hLx η m) fun v hv hbv =>
+      hbv.wpFold_demonicUnder_bind_of (hLy η m) fun w hw _ => (cast_max _ _).trans_le
+        (max_le (le_bound_of_le hv (le_max_left _ _)) (le_bound_of_le hw (le_max_right _ _)))
   | @fst Γ a b p hp ihp =>
     obtain ⟨L, hL⟩ := ihp ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ (hp.type_firstOrder hΓ)
     refine ⟨L, fun η m hb => ?_⟩
     rw [Tm.eval_fst] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (hL η m) fun v hv _ => ?_
-    refine le_trans ?_ hv
-    change (ρ.leafMax a _ : ℕ∞) ≤ ((max (ρ.leafMax a _) (ρ.leafMax b _) : ℕ) : ℕ∞)
-    exact Nat.cast_le.2 (le_max_left _ _)
+    exact hb.wpFold_demonicUnder_bind_of (hL η m) fun _ hv _ =>
+      (Nat.cast_le.2 (le_max_left _ (ρ.leafMax b _))).trans hv
   | @snd Γ a b p hp ihp =>
     obtain ⟨L, hL⟩ := ihp ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ (hp.type_firstOrder hΓ)
     refine ⟨L, fun η m hb => ?_⟩
     rw [Tm.eval_snd] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (hL η m) fun v hv _ => ?_
-    refine le_trans ?_ hv
-    change (ρ.leafMax b _ : ℕ∞) ≤ ((max (ρ.leafMax a _) (ρ.leafMax b _) : ℕ) : ℕ∞)
-    exact Nat.cast_le.2 (le_max_right _ _)
+    exact hb.wpFold_demonicUnder_bind_of (hL η m) fun _ hv _ =>
+      (Nat.cast_le.2 (le_max_right (ρ.leafMax a _) _)).trans hv
   | inl _ _ ih =>
     obtain ⟨L, hL⟩ := ih ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ ha.1
     refine ⟨L, fun η m hb => ?_⟩
@@ -148,20 +146,15 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
     obtain ⟨-, hbody⟩ := isChargeBoundUnder_of_tick_bind hbv
     intro _ _
     rw [cons_toEnv ha'] at hbody ⊢
-    refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun w hw => ?_) (hLb _ m hbody)
-    refine hw.trans (max_le ?_ (le_max_of_le_right (add_le_add_left ?_ _)))
-    · change ((max (ρ.leafMax a' _) (ρ.leafMaxEnv Γ η) : ℕ) : ℕ∞) ≤ _
-      rw [cast_max]
-      exact max_le (le_bound_of_le hv (le_max_left _ _)) (le_max_left _ _)
-    · exact Nat.cast_le.2 (le_max_right _ _)
+    exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _
+      (fun _ => hcons (le_bound_of_le hv (le_max_left _ _)) (le_max_right _ _)) (hLb _ m hbody)
   | @seq Γ a' b' e body ha' _ _ ihe ihb =>
     obtain ⟨Le, hLe⟩ := ihe ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ ha'
     obtain ⟨Lb, hLb⟩ := ihb ((Tm.prims_arg_subset _ _ 1).trans hK) hΓ ha
     refine ⟨Lb, fun η m hb => ?_⟩
     rw [Tm.eval_seq] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (hLe η m) fun v _ hbv => ?_
-    obtain ⟨-, hbody⟩ := isChargeBoundUnder_of_tick_bind hbv
-    exact fun _ _ => hLb η m hbody
+    exact hb.wpFold_demonicUnder_bind_of (hLe η m) fun _ _ hbv _ _ =>
+      hLb η m (isChargeBoundUnder_of_tick_bind hbv).2
   | @case Γ a' b' c s l r ha' hb' _ _ _ ihs ihl ihr =>
     obtain ⟨Ls, hLs⟩ := ihs ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ ⟨ha', hb'⟩
     obtain ⟨Ll, hLl⟩ := ihl ((Tm.prims_arg_subset _ _ 1).trans hK) ⟨ha', hΓ⟩ ha
@@ -173,25 +166,15 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
     intro _ _
     cases v with
     | inl x =>
-      change FreeM.IsChargeBoundUnder (l.eval π (Env.cons x (toEnv Γ η))) _ _ _ at hbranch
-      change FreeM.wpFold _ (l.eval π (Env.cons x (toEnv Γ η))) _
-      rw [cons_toEnv ha'] at hbranch ⊢
-      refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun w hw => ?_) (hLl _ m hbranch)
-      refine hw.trans (max_le ?_ (le_max_of_le_right (add_le_add_left ?_ _)))
-      · change ((max (ρ.leafMax a' _) (ρ.leafMaxEnv Γ η) : ℕ) : ℕ∞) ≤ _
-        rw [cast_max]
-        exact max_le (le_bound_of_le hv (le_max_left _ _)) (le_max_left _ _)
-      · exact Nat.cast_le.2 (le_max_of_le_right (le_max_left _ _))
+      simp only [Sum.elim_inl, cons_toEnv ha'] at hbranch ⊢
+      exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _
+        (fun _ => hcons (le_bound_of_le hv (le_max_left _ _))
+          (le_max_of_le_right (le_max_left _ _))) (hLl _ m hbranch)
     | inr y =>
-      change FreeM.IsChargeBoundUnder (r.eval π (Env.cons y (toEnv Γ η))) _ _ _ at hbranch
-      change FreeM.wpFold _ (r.eval π (Env.cons y (toEnv Γ η))) _
-      rw [cons_toEnv hb'] at hbranch ⊢
-      refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun w hw => ?_) (hLr _ m hbranch)
-      refine hw.trans (max_le ?_ (le_max_of_le_right (add_le_add_left ?_ _)))
-      · change ((max (ρ.leafMax b' _) (ρ.leafMaxEnv Γ η) : ℕ) : ℕ∞) ≤ _
-        rw [cast_max]
-        exact max_le (le_bound_of_le hv (le_max_left _ _)) (le_max_left _ _)
-      · exact Nat.cast_le.2 (le_max_of_le_right (le_max_right _ _))
+      simp only [Sum.elim_inr, cons_toEnv hb'] at hbranch ⊢
+      exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _
+        (fun _ => hcons (le_bound_of_le hv (le_max_left _ _))
+          (le_max_of_le_right (le_max_right _ _))) (hLr _ m hbranch)
   | @iterLam Γ c n body i hc _ _ _ ihn ihb ihi =>
     obtain ⟨Ln, hLn⟩ := ihn ((Tm.prims_arg_subset _ _ 0).trans hK) hΓ trivial
     obtain ⟨Lb, hLb⟩ := ihb ((Tm.prims_arg_subset _ _ 0).trans
@@ -213,32 +196,25 @@ private theorem Tm.FirstOrder.exists_leafMax_le_of_subset
       induction k with
       | zero => exact fun _ => hs
       | succ k ih =>
-        intro hk
-        refine hk.wpFold_demonicUnder_bind_of ih fun v hv hbv => ?_
+        refine fun hk => hk.wpFold_demonicUnder_bind_of ih fun v hv hbv => ?_
         obtain ⟨-, hbody⟩ := isChargeBoundUnder_of_tick_bind hbv
         intro _ _
-        dsimp only at hbody ⊢
-        rw [cons_toEnv hc] at hbody ⊢
-        refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun w hw => ?_) (hLb _ m hbody)
-        refine hw.trans (max_le ?_ (le_max_of_le_right (add_le_add_left ?_ _)))
-        · change ((max (ρ.leafMax c _) (ρ.leafMaxEnv Γ η) : ℕ) : ℕ∞) ≤ _
-          rw [cast_max]
-          exact max_le hv (le_max_left _ _)
-        · exact Nat.cast_le.2 (le_max_right _ _)
-    refine hb.wpFold_demonicUnder_bind_of (hLn η m) fun k _ hbk =>
-      hbk.wpFold_demonicUnder_bind_of (hLi η m) fun s hs hbs => hloop _ s ?_ hbs
-    exact le_bound_of_le hs (le_max_left _ _)
+        simp only [cons_toEnv hc] at hbody ⊢
+        exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _
+          (fun _ => hcons hv (le_max_right _ _)) (hLb _ m hbody)
+    exact hb.wpFold_demonicUnder_bind_of (hLn η m) fun k _ hbk =>
+      hbk.wpFold_demonicUnder_bind_of (hLi η m) fun s hs hbs =>
+        hloop _ s (le_bound_of_le hs (le_max_left _ _)) hbs
   | @query Γ e x _ _ =>
     obtain ⟨c, hc⟩ := hcallOut e
     refine ⟨c, fun η m hb => ?_⟩
     rw [Tm.eval_query] at hb ⊢
-    refine hb.wpFold_demonicUnder_bind_of (inv := fun _ => True) (fun _ => ?_) fun v _ hv => ?_
-    · exact FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun _ _ => trivial)
-        hb.wpFold_demonicUnder_bind
-    · intro d hd
-      change (ρ.leafMax (E.cod e).toTy (toFO (E.cod e).toTy ha _) : ℕ∞) ≤ _
-      rw [toFO_ofData, LeafRepr.leafMax_ofData]
-      exact le_max_add_of_le (hc _ d hd) (by simpa using hv.1)
+    rw [FreeM.wpFold_bind]
+    refine FreeM.wpFold_mono (OpSpec.demonicUnder_mono _) _ (fun v hv d hd => ?_)
+      hb.wpFold_demonicUnder_bind
+    change (ρ.leafMax (E.cod e).toTy (toFO (E.cod e).toTy ha _) : ℕ∞) ≤ _
+    rw [toFO_ofData, LeafRepr.leafMax_ofData]
+    exact le_max_add_of_le (hc _ d hd) (by simpa using hv.1)
 
 /-- **The leaf bound.** Let each leaf of the result of each primitive that a first-order term
 applies exceed its price in size by at most a constant of the primitive, and each leaf of each

@@ -45,6 +45,8 @@ form for `simp`.
   exactly when it is also sound, as the same interpretation, over the order duals.
 * `Std.WP.wp_ite`, `Std.WP.wp_dite`, `Std.WP.wp_option_elim`, `Std.WP.wp_sum_elim`: `wp`
   commutes with control flow, for every `WP` interpretation.
+* `Std.WP.Triple.option_elim`, `Std.WP.Triple.sum_elim`: triples for the branches give a triple for
+  `Option.elim` or `Sum.elim`, for every `WP` interpretation.
 
 ## Implementation notes
 
@@ -122,32 +124,28 @@ composed with `f`. -/
 @[simp]
 theorem wp_map (f : α → β) (x : m α) (post : β → Pred) (epost : EPred) :
     wp (f <$> x) post epost = wp x (fun a => post (f a)) epost := by
-  rw [← bind_pure_comp, wp_bind]
-  simp only [wp_pure]
+  simp only [← bind_pure_comp, wp_bind, wp_pure]
 
 /-- The interpretation of `f <*> x` is the interpretation of `f` against, for each function `g`
 that `f` returns, the interpretation of `x` against the postcondition composed with `g`. -/
 @[simp]
 theorem wp_seq (f : m (α → β)) (x : m α) (post : β → Pred) (epost : EPred) :
     wp (f <*> x) post epost = wp f (fun g => wp x (fun a => post (g a)) epost) epost := by
-  rw [← bind_map, wp_bind]
-  simp only [wp_map]
+  simp only [← bind_map, wp_bind, wp_map]
 
 /-- The interpretation of `x <* y` is the interpretation of `x` against, for each value `a` that
 `x` returns, the interpretation of `y` against the postcondition at `a`. -/
 @[simp]
 theorem wp_seqLeft (x : m α) (y : m β) (post : α → Pred) (epost : EPred) :
     wp (x <* y) post epost = wp x (fun a => wp y (fun _ => post a) epost) epost := by
-  rw [seqLeft_eq, wp_seq, wp_map]
-  rfl
+  simp [seqLeft_eq]
 
 /-- The interpretation of `x *> y` is the interpretation of `x` against the interpretation of
 `y`, whatever value `x` returns. -/
 @[simp]
 theorem wp_seqRight (x : m α) (y : m β) (post : β → Pred) (epost : EPred) :
     wp (x *> y) post epost = wp x (fun _ => wp y post epost) epost := by
-  rw [seqRight_eq, wp_seq, wp_map]
-  rfl
+  simp [seqRight_eq]
 
 /-- Exactness is exactly the statement that the interpretation is a monad morphism into
 core's predicate-transformer monad. -/
@@ -157,8 +155,7 @@ theorem isMonadHom :
     (fun a => PredTrans.ext fun post epost => by
       rw [WP.trans_apply_eq, wp_pure, PredTrans.apply_Pure_pure])
     (fun x f => PredTrans.ext fun post epost => by
-      rw [WP.trans_apply_eq, wp_bind, PredTrans.apply_Bind_bind]
-      simp only [WP.trans_apply_eq])
+      simp only [WP.trans_apply_eq, wp_bind, PredTrans.apply_Bind_bind])
 
 end Laws
 
@@ -169,11 +166,9 @@ theorem of_isMonadHom {m : Type u → Type v} {Pred : Type w} {EPred : Type w'} 
     ExactWPMonad m Pred EPred :=
   of_eq
     (fun a post epost => by
-      simpa only [WP.trans_apply_eq, PredTrans.apply_Pure_pure] using
-        congrArg (fun t => PredTrans.apply t post epost) (h.map_pure a))
+      rw [← WP.trans_apply_eq, h.map_pure, PredTrans.apply_Pure_pure])
     (fun x f post epost => by
-      simpa only [WP.trans_apply_eq, PredTrans.apply_Bind_bind] using
-        congrArg (fun t => PredTrans.apply t post epost) (h.map_bind x f))
+      simp only [← WP.trans_apply_eq, h.map_bind, PredTrans.apply_Bind_bind])
 
 /-! ## Exactness as soundness on the dual -/
 
@@ -253,8 +248,7 @@ theorem of_dual (inst : WPMonad m Pred EPred) (d : WPMonad m Predᵒᵈ EPredᵒ
   @ExactWPMonad.mk m Pred EPred _ _ _ inst
     (fun a post epost => by
       have hd := d.pure_le_wp_pure a (fun a => toDual (post a)) (toDual epost)
-      rw [h] at hd
-      exact hd)
+      rwa [h] at hd)
     (fun x f post epost => by
       have hd := d.bind_le_wp_bind x f (fun a => toDual (post a)) (toDual epost)
       simp only [h] at hd
@@ -312,6 +306,18 @@ theorem wp_option_elim {γ : Type z} (o : Option γ) (x : Prog) (f : γ → Prog
     wp (o.elim x f) post epost = o.elim (wp x post epost) (fun c => wp (f c) post epost) := by
   cases o <;> rfl
 
+-- upstream candidate: core's `Std.WP.Triple.Basic`.
+/-- Triples for the two branches of `Option.elim` give a triple for `o.elim x f`, whose
+precondition selects the precondition of the branch that runs. `vcgen` splits a `match` but has no
+rule for `Option.elim`, so supply `hx.option_elim hf` to it. -/
+theorem Triple.option_elim {γ : Type z} {x : Prog} {f : γ → Prog}
+    {pre : Pred} {preSome : γ → Pred} {post : Value → Pred} {epost : EPred}
+    (hx : Triple x pre post epost) (hf : ∀ a, Triple (f a) (preSome a) post epost)
+    (o : Option γ) : Triple (o.elim x f) (o.elim pre preSome) post epost := by
+  cases o with
+  | none => exact hx
+  | some a => exact hf a
+
 -- upstream candidate: core's `Std.WP.Basic`, beside `wp_le_wp_of_eq`.
 /-- The interpretation of `s.elim f g` eliminates `s` into the interpretations of the programs
 `f c` and `g d`. -/
@@ -321,6 +327,19 @@ theorem wp_sum_elim {γ : Type z} {δ : Type z'} (s : γ ⊕ δ) (f : γ → Pro
     wp (s.elim f g) post epost =
       s.elim (fun c => wp (f c) post epost) (fun d => wp (g d) post epost) := by
   cases s <;> rfl
+
+-- upstream candidate: core's `Std.WP.Triple.Basic`.
+/-- Triples for the two families of branches of `Sum.elim` give a triple for `s.elim f g`, whose
+precondition selects the precondition of the branch that runs. Like `Triple.option_elim`, it is
+supplied to `vcgen` applied to the triples of the branches. -/
+theorem Triple.sum_elim {γ : Type z} {δ : Type z'} {f : γ → Prog} {g : δ → Prog}
+    {preLeft : γ → Pred} {preRight : δ → Pred} {post : Value → Pred} {epost : EPred}
+    (hf : ∀ c, Triple (f c) (preLeft c) post epost)
+    (hg : ∀ d, Triple (g d) (preRight d) post epost) (s : γ ⊕ δ) :
+    Triple (s.elim f g) (s.elim preLeft preRight) post epost := by
+  cases s with
+  | inl c => exact hf c
+  | inr d => exact hg d
 
 end Std.WP
 
@@ -347,49 +366,24 @@ end ExactWPMonad
 
 /-! ## Core's concrete interpretations -/
 
-/-! The value lemmas below are the only statements here that read core's concrete
-interpretations by unfolding them. -/
-
-/-- The value of core's interpretation of `Id`. -/
-private theorem id_wp_eq {α : Type u} (x : Id α) (post : α → Prop) (epost : EStack⟨⟩) :
-    wp x post epost = post x.run :=
-  rfl
-
-/-- The value of core's interpretation of `Option`. -/
-private theorem option_wp_eq {α : Type u} (x : Option α) (post : α → Prop)
-    (epost : Unit → Prop) : wp x post epost = pushOption post epost x :=
-  rfl
-
-/-- The value of core's interpretation of `Except ε`. -/
-private theorem except_wp_eq {ε : Type u} {α : Type v} (x : Except ε α) (post : α → Prop)
-    (epost : ε → Prop) : wp x post epost = pushExcept post epost x :=
-  rfl
-
-/-- The value of core's interpretation of `EStateM ε σ`. -/
-private theorem eStateM_wp_eq {ε σ α : Type} (x : EStateM ε σ α) (post : α → σ → Prop)
-    (epost : ε → σ → Prop) (s : σ) :
-    wp x post epost s = match x s with
-      | .ok a s' => post a s'
-      | .error e s' => epost e s' :=
-  rfl
-
 instance ExactWPMonad.instId : ExactWPMonad Id.{u} Prop EStack⟨⟩ :=
-  of_eq (fun _ _ _ => by rw [id_wp_eq]; rfl) (fun _ _ _ _ => by simp only [id_wp_eq]; rfl)
+  of_eq (fun _ _ _ => by rw [Id.wp_apply_eq]; rfl)
+    (fun _ _ _ _ => by simp only [Id.wp_apply_eq]; rfl)
 
 instance ExactWPMonad.instOption : ExactWPMonad Option.{u} Prop (Unit → Prop) :=
-  of_eq (fun _ _ _ => by rw [option_wp_eq]; rfl)
-    (fun x _ _ _ => by simp only [option_wp_eq]; cases x <;> rfl)
+  of_eq (fun _ _ _ => by rw [Option.wp_apply_eq]; rfl)
+    (fun x _ _ _ => by simp only [Option.wp_apply_eq]; cases x <;> rfl)
 
 instance ExactWPMonad.instExcept {ε : Type u} : ExactWPMonad (Except ε) Prop (ε → Prop) :=
-  of_eq (fun _ _ _ => by rw [except_wp_eq]; rfl)
-    (fun x _ _ _ => by simp only [except_wp_eq]; cases x <;> rfl)
+  of_eq (fun _ _ _ => by rw [Except.wp_apply_eq]; rfl)
+    (fun x _ _ _ => by simp only [Except.wp_apply_eq]; cases x <;> rfl)
 
 instance ExactWPMonad.instEStateM {ε σ : Type} :
     ExactWPMonad (EStateM ε σ) (σ → Prop) (ε → σ → Prop) :=
-  of_eq (fun _ _ _ => by funext s; rw [eStateM_wp_eq]; rfl)
+  of_eq (fun _ _ _ => by funext s; rw [EStateM.wp_apply_eq]; rfl)
     (fun x f post epost => by
       funext s
-      simp only [eStateM_wp_eq, bind, EStateM.bind]
+      simp only [EStateM.wp_apply_eq, bind, EStateM.bind]
       cases x s <;> rfl)
 
 /-! ## Core's transformer lifts preserve exactness -/
@@ -399,31 +393,22 @@ section Transformers
 variable {m : Type u → Type v} {Pred : Type w} {EPred : Type w'} [Monad m] [Assertion Pred]
   [Assertion EPred] [WPMonad m Pred EPred] [ExactWPMonad m Pred EPred]
 
-instance ExactWPMonad.instStateT {σ : Type u} : ExactWPMonad (StateT σ m) (σ → Pred) EPred where
-  pure_wp_le a post epost := PartialOrder.rel_of_eq <| by
-    funext s
-    simp [StateT.wp_apply_eq, StateT.run_pure]
-  wp_bind_le x f post epost := PartialOrder.rel_of_eq <| by
-    funext s
-    simp [StateT.wp_apply_eq, StateT.run_bind]
+instance ExactWPMonad.instStateT {σ : Type u} : ExactWPMonad (StateT σ m) (σ → Pred) EPred :=
+  of_eq (fun _ _ _ => by funext s; simp [StateT.wp_apply_eq])
+    (fun _ _ _ _ => by funext s; simp [StateT.wp_apply_eq])
 
-instance ExactWPMonad.instReaderT {ρ : Type u} : ExactWPMonad (ReaderT ρ m) (ρ → Pred) EPred where
-  pure_wp_le a post epost := PartialOrder.rel_of_eq <| by
-    funext r
-    simp [ReaderT.wp_apply_eq, ReaderT.run_pure]
-  wp_bind_le x f post epost := PartialOrder.rel_of_eq <| by
-    funext r
-    simp [ReaderT.wp_apply_eq, ReaderT.run_bind]
+instance ExactWPMonad.instReaderT {ρ : Type u} : ExactWPMonad (ReaderT ρ m) (ρ → Pred) EPred :=
+  of_eq (fun _ _ _ => by funext r; simp [ReaderT.wp_apply_eq])
+    (fun _ _ _ _ => by funext r; simp [ReaderT.wp_apply_eq])
 
 instance ExactWPMonad.instExceptT {ε : Type u} :
-    ExactWPMonad (ExceptT ε m) Pred ((ε → Pred) × EPred) where
-  pure_wp_le a post epost := PartialOrder.rel_of_eq <| by
-    simp [ExceptT.wp_apply_eq, ExceptT.run_pure]
-  wp_bind_le x f post epost := PartialOrder.rel_of_eq <| by
-    simp only [ExceptT.wp_apply_eq, ExceptT.run_bind, wp_bind]
-    congr 1
-    funext r
-    cases r <;> simp
+    ExactWPMonad (ExceptT ε m) Pred ((ε → Pred) × EPred) :=
+  of_eq (fun _ _ _ => by simp [ExceptT.wp_apply_eq])
+    (fun _ _ _ _ => by
+      simp only [ExceptT.wp_apply_eq, ExceptT.run_bind, wp_bind]
+      congr 1
+      funext r
+      cases r <;> simp)
 
 end Transformers
 
@@ -433,13 +418,12 @@ variable {m : Type u → Type v} {Pred : Type u} {EPred : Type w'} [Monad m] [As
   [Assertion EPred] [WPMonad m Pred EPred] [ExactWPMonad m Pred EPred]
 
 instance ExactWPMonad.instOptionT :
-    ExactWPMonad (OptionT m) Pred ((Unit → Pred) × EPred) where
-  pure_wp_le a post epost := PartialOrder.rel_of_eq <| by
-    simp [OptionT.wp_apply_eq, OptionT.run_pure]
-  wp_bind_le x f post epost := PartialOrder.rel_of_eq <| by
-    simp only [OptionT.wp_apply_eq, OptionT.run_bind, Option.elimM, wp_bind]
-    congr 1
-    funext o
-    cases o <;> simp
+    ExactWPMonad (OptionT m) Pred ((Unit → Pred) × EPred) :=
+  of_eq (fun _ _ _ => by simp [OptionT.wp_apply_eq])
+    (fun _ _ _ _ => by
+      simp only [OptionT.wp_apply_eq, OptionT.run_bind, Option.elimM, wp_bind]
+      congr 1
+      funext o
+      cases o <;> simp)
 
 end OptionTransformer

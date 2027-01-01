@@ -105,72 +105,24 @@ theorem runObj_eq_mapObj_xi (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB
           (FreeP P ⊗ CofreeP Q).Obj
             (FreeM.Path pattern × M.Vertex matter)) := by
   induction pattern generalizing matter with
-  | pure value =>
-      cases value
-      rfl
+  | pure _ => rfl
   | liftBind a rest ih =>
-      let prepend (direction : P.B a × Q.B (M.head matter)) :
-          FreeM.Path (rest direction.1) ×
-              M.Vertex (M.children matter direction.2) →
-            FreeM.Path (FreeM.liftBind a rest) × M.Vertex matter :=
-        fun pulled =>
-          ⟨FreeM.Path.cons a rest direction.1 pulled.1,
-            M.Vertex.child direction.2 pulled.2⟩
-      let middle : (FreeP (P ⊗ Q)).Obj
-          (FreeM.Path (FreeM.liftBind a rest) × M.Vertex matter) :=
-        FreeP.node (P := P ⊗ Q) (a, M.head matter) fun direction =>
-          FreeP.relabel (prepend direction)
-            (Lens.mapObj (xi P Q)
-              (⟨(rest direction.1,
-                  M.children matter direction.2), id⟩ :
-                (FreeP P ⊗ CofreeP Q).Obj
-                  (FreeM.Path (rest direction.1) ×
-                    M.Vertex (M.children matter direction.2))))
-      have hfirst : runObj (FreeM.liftBind a rest) matter = middle := by
-        change FreeP.node (P := P ⊗ Q) (a, M.head matter) _ =
-          FreeP.node (P := P ⊗ Q) (a, M.head matter) _
-        congr 1
-        funext direction
-        exact congrArg
-          (FreeP.relabel (prepend direction))
-          (ih direction.1 (M.children matter direction.2))
-      have hsecond : middle =
-          Lens.mapObj (xi P Q)
-            (⟨(FreeM.liftBind a rest, matter), id⟩ :
-              (FreeP P ⊗ CofreeP Q).Obj
-                (FreeM.Path (FreeM.liftBind a rest) ×
-                  M.Vertex matter)) := rfl
-      exact hfirst.trans hsecond
+      rw [runObj_liftBind]
+      simp only [ih]
+      rfl
 
 /-- The executable synchronized traversal is exactly the paper's
 internal-hom/convolution construction. -/
 theorem runOn_eq_xi (P : PFunctor.{pA, max qA qB}) (Q : PFunctor.{qA, qB}) :
-    runOn P Q = xi P Q := by
-  let hA : ∀ input,
-      (runOn P Q).toFunA input = (xi P Q).toFunA input :=
-    fun input =>
-      congrArg Sigma.fst (runObj_eq_mapObj_xi P Q input.1 input.2)
-  refine Lens.ext _ _ hA ?_
-  intro input
-  rcases input with ⟨pattern, matter⟩
-  apply eq_of_heq
-  have hraw : (runOn P Q).toFunB (pattern, matter) ≍
-      (xi P Q).toFunB (pattern, matter) :=
-    (Sigma.ext_iff.mp (runObj_eq_mapObj_xi P Q pattern matter)).2
-  have hcast : (hA (pattern, matter) ▸
-      (xi P Q).toFunB (pattern, matter)) ≍
-      (xi P Q).toFunB (pattern, matter) :=
-    eqRec_heq_self _ _
-  exact hraw.trans hcast.symm
+    runOn P Q = xi P Q :=
+  Lens.ext_mapObj _ _ fun ⟨pattern, matter⟩ => runObj_eq_mapObj_xi P Q pattern matter
 
 /-- The universal interaction is natural in both generators at the minimal
 direction-universe ceilings required by its convolution construction. -/
 theorem xi_natural {P : PFunctor.{pA, max qA qB}} {P' : PFunctor.{pA', max qA' qB'}}
     {Q : PFunctor.{qA, qB}} {Q' : PFunctor.{qA', qB'}} (f : Lens P P') (g : Lens Q Q') :
-    xi P' Q' ∘ₗ (FreeP.map f ⊗ₗ CofreeP.map g) =
-      FreeP.map (f ⊗ₗ g) ∘ₗ xi P Q := by
-  rw [← runOn_eq_xi P' Q', ← runOn_eq_xi P Q]
-  exact runOn_natural f g
+    xi P' Q' ∘ₗ (FreeP.map f ⊗ₗ CofreeP.map g) = FreeP.map (f ⊗ₗ g) ∘ₗ xi P Q := by
+  simpa only [runOn_eq_xi] using runOn_natural f g
 
 end FreeP
 end PFunctor

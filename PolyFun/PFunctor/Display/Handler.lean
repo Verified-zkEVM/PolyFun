@@ -143,11 +143,8 @@ theorem liftM_congr
     T.transport F (congrArg (fun k : PFunctor.Handler (FreeM Q) P => t.liftM k) h)
         (S.liftM T t d f df) =
       S.liftM T t d g dg := by
-  subst g
-  have hdf : df = dg := by
-    funext a c
-    simpa using hd a c
-  subst dg
+  subst h
+  obtain rfl : df = dg := funext₂ hd
   rfl
 
 namespace Handler
@@ -206,45 +203,12 @@ theorem liftM_id
     (t : FreeM P E)
     (d : FreeM.Displayed (S.toDisplayedAlgebra F) t) :
     S.transport F (FreeM.liftM_lift_eq_self t)
-        (S.liftM S t d (PFunctor.Handler.id P) (Handler.id S)) = d := by
-  induction t with
-  | pure x =>
-      cases d
-      rfl
-  | lift_bind a rest ih =>
-      rcases d with ⟨c, children⟩
-      simp only [FreeM.pure_bind] at children
-      rw [S.transport_proof_irrel F
-        (FreeM.liftM_lift_eq_self ((FreeM.lift a).bind rest))
-        (liftM_id_eq ((FreeM.lift a).bind rest))]
-      change S.transport F (liftM_id_eq (FreeM.liftBind a rest))
-          ⟨c, fun b e =>
-            S.liftM S (rest b) (children b e) (PFunctor.Handler.id P)
-              (Handler.id S)⟩ = ⟨c, children⟩
-      have htransport :
-          S.transport F (liftM_id_eq (FreeM.liftBind a rest))
-              ⟨c, fun b e =>
-                S.liftM S (rest b) (children b e) (PFunctor.Handler.id P)
-                  (Handler.id S)⟩ =
-            ⟨c, fun b e =>
-              S.transport F (liftM_id_eq (rest b))
-                (S.liftM S (rest b) (children b e) (PFunctor.Handler.id P)
-                  (Handler.id S))⟩ := by
-        convert S.transport_liftBind F a
-          (funext fun b => liftM_id_eq (rest b)) c
-          (fun b e =>
-            S.liftM S (rest b) (children b e) (PFunctor.Handler.id P)
-              (Handler.id S)) using 1
-        -- The transported node goal simplifies to a reflexive `Iff`, which
-        -- `congr` does not close.
-        simp only [FreeM.liftBind_eq, FreeM.bind_eq_bind, FreeM.pure_bind]
-        exact Iff.rfl
-      rw [htransport]
-      congr
-      funext b e
-      rw [S.transport_proof_irrel F (liftM_id_eq (rest b))
-        (FreeM.liftM_lift_eq_self (rest b))]
-      exact ih b (children b e)
+        (S.liftM S t d (PFunctor.Handler.id P) (Handler.id S)) = d :=
+  match t, d with
+  | .pure _, _ => rfl
+  | .liftBind a rest, ⟨c, children⟩ =>
+      (S.transport_liftBind F a (funext fun b => FreeM.liftM_lift_eq_self (rest b)) c _).trans <|
+        congrArg (Sigma.mk c) (funext₂ fun b e => S.liftM_id (rest b) (children b e))
 
 private theorem liftM_bind_eq
     {Q : PFunctor.{uA', uB'}}
@@ -276,73 +240,25 @@ theorem liftM_bind
         (S.liftM T (t.bind g) (S.bind t d g dg) f df) =
       T.bind (t.liftM f) (S.liftM T t d f df)
         (fun x => (g x).liftM f)
-        (fun x dx => S.liftM T (g x) (dg x dx) f df) := by
-  induction t with
-  | pure x =>
-      cases d
-      rfl
-  | lift_bind a rest ih =>
-      rcases d with ⟨c, children⟩
-      simp only [FreeM.pure_bind] at children
-      rw [T.transport_proof_irrel G
-        (FreeM.liftM_bind f ((FreeM.lift a).bind rest) g)
-        (liftM_bind_eq f g ((FreeM.lift a).bind rest))]
+        (fun x dx => S.liftM T (g x) (dg x dx) f df) :=
+  match t, d with
+  | .pure _, _ => rfl
+  | .liftBind a rest, ⟨c, children⟩ =>
       let k : P.B a → FreeM Q E := fun b => (rest b).liftM f
       let h : E → FreeM Q E' := fun x => (g x).liftM f
-      let childEq : (fun b => ((rest b).bind g).liftM f) =
-          (fun b => (k b).bind h) :=
-        funext fun b => liftM_bind_eq f g (rest b)
-      change T.transport G
-          ((congrArg (FreeM.bind (f a)) childEq).trans
-            (FreeM.bind_assoc (f a) k h).symm)
-          (T.bind (f a) (df a c)
-            (fun b => ((rest b).bind g).liftM f)
-            (fun b e => S.liftM T ((rest b).bind g)
-              (S.bind (rest b) (children b e) g dg) f df)) =
-        T.bind ((f a).bind k)
-          (T.bind (f a) (df a c) k
-            (fun b e => S.liftM T (rest b) (children b e) f df)) h
-          (fun x dx => S.liftM T (g x) (dg x dx) f df)
-      have childTransport (b : P.B a) (e : S.direction a c b) :
-          T.transport G (congrFun childEq b)
-              (S.liftM T ((rest b).bind g)
-                (S.bind (rest b) (children b e) g dg) f df) =
-            T.bind (k b) (S.liftM T (rest b) (children b e) f df) h
-              (fun x dx => S.liftM T (g x) (dg x dx) f df) := by
-        rw [T.transport_proof_irrel G (congrFun childEq b)
-          (FreeM.liftM_bind f (rest b) g)]
-        exact ih b (children b e)
+      have childEq : (fun b => ((rest b).bind g).liftM f) = fun b => (k b).bind h :=
+        funext fun b => FreeM.liftM_bind f (rest b) g
+      have assocEq := (FreeM.bind_assoc (f a) k h).symm
       calc
-        _ = T.transport G (FreeM.bind_assoc (f a) k h).symm
-              (T.transport G (congrArg (FreeM.bind (f a)) childEq)
-                (T.bind (f a) (df a c)
-                  (fun b => ((rest b).bind g).liftM f)
-                  (fun b e => S.liftM T ((rest b).bind g)
-                    (S.bind (rest b) (children b e) g dg) f df))) :=
-          (T.transport_trans G (congrArg (FreeM.bind (f a)) childEq)
-            (FreeM.bind_assoc (f a) k h).symm _).symm
-        _ = T.transport G (FreeM.bind_assoc (f a) k h).symm
-              (T.bind (f a) (df a c) (fun b => (k b).bind h)
-                (fun b e => T.bind (k b)
-                  (S.liftM T (rest b) (children b e) f df) h
-                  (fun x dx => S.liftM T (g x) (dg x dx) f df))) := by
-          apply congrArg (T.transport G (FreeM.bind_assoc (f a) k h).symm)
-          rw [T.transport_bind]
-          · change T.bind (f a) (df a c) (fun b => (k b).bind h)
-                (fun b e => T.transport G (congrFun childEq b)
-                  (S.liftM T ((rest b).bind g)
-                    (S.bind (rest b) (children b e) g dg) f df)) =
-              T.bind (f a) (df a c) (fun b => (k b).bind h)
-                (fun b e => T.bind (k b)
-                  (S.liftM T (rest b) (children b e) f df) h
-                  (fun x dx => S.liftM T (g x) (dg x dx) f df))
-            congr
-            funext b e
-            exact childTransport b e
-          · exact childEq
-        _ = _ := T.bind_assoc_symm (f a) (df a c) k
-          (fun b e => S.liftM T (rest b) (children b e) f df) h
-          (fun x dx => S.liftM T (g x) (dg x dx) f df)
+        _ = T.transport G assocEq (T.transport G (congrArg (FreeM.bind (f a)) childEq) _) :=
+          (T.transport_trans G _ assocEq _).symm
+        _ = T.transport G assocEq
+              (T.bind (f a) (df a c) (fun b => (k b).bind h) fun b e =>
+                T.bind (k b) (S.liftM T (rest b) (children b e) f df) h
+                  fun x dx => S.liftM T (g x) (dg x dx) f df) :=
+          congrArg _ <| (T.transport_bind _ _ childEq _).trans <| congrArg (T.bind _ _ _) <|
+            funext₂ fun b e => S.liftM_bind T (rest b) (children b e) g dg f df
+        _ = _ := T.bind_assoc_symm (f a) (df a c) k _ h _
 
 private theorem liftM_comp_eq
     {Q : PFunctor.{uA', uB}} {R : PFunctor.{uA'', uB'}}
@@ -377,80 +293,25 @@ theorem liftM_comp
         (T.liftM U (t.liftM first) (S.liftM T t d first dfirst)
           second dsecond) =
       S.liftM U t d (PFunctor.Handler.comp second first)
-        (dsecond.comp dfirst) := by
-  induction t with
-  | pure x =>
-      cases d
-      rfl
-  | lift_bind a rest ih =>
-      rcases d with ⟨c, children⟩
-      simp only [FreeM.pure_bind] at children
-      rw [U.transport_proof_irrel F
-        (FreeM.liftM_comp ((FreeM.lift a).bind rest) first second)
-        (liftM_comp_eq first second ((FreeM.lift a).bind rest))]
+        (dsecond.comp dfirst) :=
+  match t, d with
+  | .pure _, _ => rfl
+  | .liftBind a rest, ⟨c, children⟩ =>
       let k : P.B a → FreeM Q E := fun b => (rest b).liftM first
-      let childEq : (fun b => (k b).liftM second) =
-          (fun b => (rest b).liftM fun a => (first a).liftM second) :=
-        funext fun b => liftM_comp_eq first second (rest b)
-      change U.transport F
-          ((FreeM.liftM_bind second (first a) k).trans
-            (congrArg (FreeM.bind ((first a).liftM second)) childEq))
-          (T.liftM U ((first a).bind k)
-            (T.bind (first a) (dfirst a c) k
-              (fun b e => S.liftM T (rest b) (children b e) first dfirst))
-            second dsecond) =
-        U.bind ((first a).liftM second)
-          (T.liftM U (first a) (dfirst a c) second dsecond)
-          (fun b => (rest b).liftM fun a => (first a).liftM second)
-          (fun b e => S.liftM U (rest b) (children b e)
-            (PFunctor.Handler.comp second first) (dsecond.comp dfirst))
-      have firstStep :
-          U.transport F (FreeM.liftM_bind second (first a) k)
-              (T.liftM U ((first a).bind k)
-                (T.bind (first a) (dfirst a c) k
-                  (fun b e => S.liftM T (rest b) (children b e) first dfirst))
-                second dsecond) =
-            U.bind ((first a).liftM second)
-              (T.liftM U (first a) (dfirst a c) second dsecond)
-              (fun b => (k b).liftM second)
-              (fun b e => T.liftM U (k b)
-                (S.liftM T (rest b) (children b e) first dfirst)
-                second dsecond) :=
-        T.liftM_bind U (first a) (dfirst a c) k
-          (fun b e => S.liftM T (rest b) (children b e) first dfirst)
-          second dsecond
-      have childTransport (b : P.B a) (e : S.direction a c b) :
-          U.transport F (congrFun childEq b)
-              (T.liftM U (k b)
-                (S.liftM T (rest b) (children b e) first dfirst)
-                second dsecond) =
-            S.liftM U (rest b) (children b e)
-              (PFunctor.Handler.comp second first) (dsecond.comp dfirst) := by
-        rw [U.transport_proof_irrel F (congrFun childEq b)
-          (FreeM.liftM_comp (rest b) first second)]
-        exact ih b (children b e)
+      have childEq : (fun b => (k b).liftM second) =
+          fun b => (rest b).liftM (PFunctor.Handler.comp second first) :=
+        funext fun b => FreeM.liftM_comp (rest b) first second
+      have nodeEq := congrArg (FreeM.bind ((first a).liftM second)) childEq
+      have bindEq := FreeM.liftM_bind second (first a) k
       calc
-        _ = U.transport F (congrArg (FreeM.bind ((first a).liftM second)) childEq)
-              (U.transport F (FreeM.liftM_bind second (first a) k)
-                (T.liftM U ((first a).bind k)
-                  (T.bind (first a) (dfirst a c) k
-                    (fun b e => S.liftM T (rest b) (children b e) first dfirst))
-                  second dsecond)) :=
-          (U.transport_trans F (FreeM.liftM_bind second (first a) k)
-            (congrArg (FreeM.bind ((first a).liftM second)) childEq) _).symm
-        _ = U.transport F (congrArg (FreeM.bind ((first a).liftM second)) childEq)
-              (U.bind ((first a).liftM second)
-                (T.liftM U (first a) (dfirst a c) second dsecond)
-                (fun b => (k b).liftM second)
-                (fun b e => T.liftM U (k b)
-                  (S.liftM T (rest b) (children b e) first dfirst)
-                  second dsecond)) := congrArg _ firstStep
-        _ = _ := by
-          rw [U.transport_bind]
-          · congr
-            funext b e
-            exact childTransport b e
-          · exact childEq
+        _ = U.transport F nodeEq (U.transport F bindEq _) := (U.transport_trans F bindEq _ _).symm
+        _ = U.transport F nodeEq
+              (U.bind ((first a).liftM second) (dsecond.comp dfirst a c)
+                (fun b => (k b).liftM second) fun b e => T.liftM U (k b)
+                  (S.liftM T (rest b) (children b e) first dfirst) second dsecond) :=
+          congrArg _ (T.liftM_bind U (first a) (dfirst a c) k _ second dsecond)
+        _ = _ := (U.transport_bind _ _ childEq _).trans <| congrArg (U.bind _ _ _) <|
+          funext₂ fun b e => S.liftM_comp T U (rest b) (children b e) first dfirst second dsecond
 
 namespace Handler
 
@@ -476,10 +337,8 @@ theorem comp_id_apply
     {f : PFunctor.Handler (FreeM Q) P}
     (first : Handler S T f) (a : P.A) (c : S.position a) :
     T.transport (S.direction a c) (FreeM.liftM_lift f a)
-        (first.comp (Handler.id S) a c) = first a c := by
-  rw [T.transport_proof_irrel (S.direction a c) (FreeM.liftM_lift f a)
-    (FreeM.bind_pure (f a))]
-  exact T.bind_leaf (f a) (first a c)
+        (first.comp (Handler.id S) a c) = first a c :=
+  T.bind_leaf (f a) (first a c)
 
 /-- Associativity for displayed handler composition, stated pointwise with
 the base free-monad composition equality made explicit. -/
@@ -563,12 +422,8 @@ theorem id_comp
     {f : PFunctor.Handler (FreeM Q) P}
     (first : Display.Handler S T f) :
     transport (PFunctor.Handler.id_comp f)
-        ((Display.Handler.id T).comp first) = first := by
-  funext operation displayedPosition
-  rw [transport_apply, T.transport_proof_irrel (S.direction operation displayedPosition)
-    (PFunctor.Handler.congr_fun (PFunctor.Handler.id_comp f) operation)
-    (FreeM.liftM_lift_eq_self (f operation))]
-  exact id_comp_apply first operation displayedPosition
+        ((Display.Handler.id T).comp first) = first :=
+  funext₂ fun a c => (transport_apply _ _ a c).trans (id_comp_apply first a c)
 
 /-- Displayed right identity: `first.comp (Handler.id S)` is `first`, after transport along
 the base law `PFunctor.Handler.comp_id`. -/
@@ -579,12 +434,8 @@ theorem comp_id
     {f : PFunctor.Handler (FreeM Q) P}
     (first : Display.Handler S T f) :
     transport (PFunctor.Handler.comp_id f)
-        (first.comp (Display.Handler.id S)) = first := by
-  funext operation displayedPosition
-  rw [transport_apply, T.transport_proof_irrel (S.direction operation displayedPosition)
-    (PFunctor.Handler.congr_fun (PFunctor.Handler.comp_id f) operation)
-    (FreeM.liftM_lift f operation)]
-  exact comp_id_apply first operation displayedPosition
+        (first.comp (Display.Handler.id S)) = first :=
+  funext₂ fun a c => (transport_apply _ _ a c).trans (comp_id_apply first a c)
 
 /-- Displayed associativity: the two bracketings of a triple composite agree, after
 transport along the base law `PFunctor.Handler.comp_assoc`. -/
@@ -602,15 +453,9 @@ theorem comp_assoc
     transport (PFunctor.Handler.comp_assoc h g f)
         ((third.comp second).comp first) =
       third.comp (second.comp first) := by
-  funext operation displayedPosition
-  rw [transport_apply]
-  let hpoint := FreeM.liftM_comp (f operation) g h
-  rw [W.transport_proof_irrel (S.direction operation displayedPosition)
-    (PFunctor.Handler.congr_fun (PFunctor.Handler.comp_assoc h g f) operation) hpoint.symm]
-  have hforward := comp_assoc_apply first second third operation displayedPosition
-  rw [← hforward]
-  exact W.transport_symm_transport (S.direction operation displayedPosition) hpoint
-    (third.comp (second.comp first) operation displayedPosition)
+  funext a c
+  rw [transport_apply, ← comp_assoc_apply first second third]
+  exact W.transport_symm_transport _ _ _
 
 end Handler
 

@@ -107,9 +107,7 @@ variable {C : Type u₁} [Category.{v₁} C] {D : Type u₂} [Category.{v₂} D]
 def inducedFunctor (M : RelativeMonad C D J) : C ⥤ D where
   obj X := M.T X
   map f := M.μ (J.map f ≫ M.η)
-  map_comp f g := by
-    simp only [Functor.map_comp, Category.assoc]
-    rw [← assoc, Category.assoc, right_unit]
+  map_comp f g := by simp [← M.assoc]
 
 /-- The natural transformation from the underlying functor of the relative monad, to the functor
 induced by the relative monad. -/
@@ -124,46 +122,26 @@ def monadOfId (M : RelativeMonad C _ (𝟭 _)) : Monad C where
   toFunctor := M.inducedFunctor
   η :=
     { app := fun X => M.η
-      naturality := fun X Y f => by
-        simp only [Functor.id_map, inducedFunctor_map]
-        exact (M.right_unit (f := f ≫ M.η)).symm }
+      naturality := fun _ _ f => (M.right_unit (f ≫ M.η)).symm }
   μ := NatTrans.mk (fun X => M.μ (𝟙 (M.T X)))
     (fun X Y f => by
-      simp only [Functor.comp_map, inducedFunctor_map,
-        Functor.id_obj, Functor.id_map]
-      calc
-        M.μ (M.μ (f ≫ M.η) ≫ M.η) ≫ M.μ (𝟙 (M.T Y))
-            = M.μ ((M.μ (f ≫ M.η) ≫ M.η) ≫ M.μ (𝟙 (M.T Y))) :=
-                (M.assoc (f := M.μ (f ≫ M.η) ≫ M.η) (g := 𝟙 (M.T Y))).symm
-        _ = M.μ (M.μ (f ≫ M.η)) := by simp
-        _ = M.μ (𝟙 (M.T X) ≫ M.μ (f ≫ M.η)) := by simp
-        _ = M.μ (𝟙 (M.T X)) ≫ M.μ (f ≫ M.η) :=
-              M.assoc (f := 𝟙 (M.T X)) (g := f ≫ M.η))
+      change M.μ (M.μ (f ≫ M.η) ≫ M.η) ≫ M.μ (𝟙 (M.T Y)) = M.μ (𝟙 (M.T X)) ≫ M.μ (f ≫ M.η)
+      simp [← M.assoc])
   left_unit X := M.right_unit (f := 𝟙 (M.T X))
   right_unit X := by
-    simp only
-    calc
-      M.μ (M.η ≫ M.η) ≫ M.μ (𝟙 (M.T X))
-          = M.μ ((M.η ≫ M.η) ≫ M.μ (𝟙 (M.T X))) :=
-              (M.assoc (f := M.η ≫ M.η) (g := 𝟙 (M.T X))).symm
-      _ = M.μ M.η := by simp
-      _ = 𝟙 (M.T X) := by simp
+    change M.μ (M.η ≫ M.η) ≫ M.μ (𝟙 (M.T X)) = 𝟙 (M.T X)
+    simp [← M.assoc]
   assoc X := by
-    calc
-      M.μ (M.μ (𝟙 (M.T X)) ≫ M.η) ≫ M.μ (𝟙 (M.T X))
-          = M.μ ((M.μ (𝟙 (M.T X)) ≫ M.η) ≫ M.μ (𝟙 (M.T X))) :=
-              (M.assoc (f := M.μ (𝟙 (M.T X)) ≫ M.η) (g := 𝟙 (M.T X))).symm
-      _ = M.μ (M.μ (𝟙 (M.T X))) := by simp
-      _ = M.μ (𝟙 (M.T (M.T X)) ≫ M.μ (𝟙 (M.T X))) := by simp
-      _ = M.μ (𝟙 (M.T (M.T X))) ≫ M.μ (𝟙 (M.T X)) :=
-            M.assoc (f := 𝟙 (M.T (M.T X))) (g := 𝟙 (M.T X))
+    change M.μ (M.μ (𝟙 (M.T X)) ≫ M.η) ≫ M.μ (𝟙 (M.T X)) =
+      M.μ (𝟙 (M.T (M.T X))) ≫ M.μ (𝟙 (M.T X))
+    simp [← M.assoc]
 
 /-- Transport a relative monad along a natural isomorphism of the underlying functor. -/
 def ofNatIso {J₁ J₂ : C ⥤ D} (φ : J₁ ≅ J₂) (M : RelativeMonad C D J₁) : RelativeMonad C D J₂ where
   T := M.T
   η := φ.inv.app _ ≫ M.η
   μ := fun f => M.μ (φ.hom.app _ ≫ f)
-  assoc f g := by rw [← assoc]; simp
+  assoc f g := by simp [← M.assoc]
 
 /-- Precompose a relative monad `M : RelativeMonad C D J` along a functor `J' : C' ⥤ C`. -/
 def precompose {C' : Type u₃} [Category.{v₃} C'] (J' : C' ⥤ C) (M : RelativeMonad C D J) :
@@ -340,21 +318,20 @@ export LawfulRelativeMonad (pure_bindᵣ bind_pure_compᵣ bind_assocᵣ)
 attribute [simp] pure_bindᵣ bind_pure_compᵣ bind_assocᵣ
 
 @[simp] theorem bind_pureᵣ [RelativeMonad j m] [LawfulRelativeMonad j m] (x : m α) :
-    x >>=ᵣ pureᵣ (j := j) = x := by
-  change x >>=ᵣ (fun a => pureᵣ (id a)) = x
-  rw [bind_pure_compᵣ, id_mapᵣ]
+    x >>=ᵣ pureᵣ (j := j) = x :=
+  (bind_pure_compᵣ id x).trans (id_mapᵣ x)
 
 theorem map_eq_pure_bindᵣ [RelativeMonad j m] [LawfulRelativeMonad j m]
-    (f : j α → j β) (x : m α) : f <$>ᵣ x = x >>=ᵣ fun a => pureᵣ (f a) := by
-  rw [← bind_pure_compᵣ]
+    (f : j α → j β) (x : m α) : f <$>ᵣ x = x >>=ᵣ fun a => pureᵣ (f a) :=
+  (bind_pure_compᵣ f x).symm
 
 theorem bind_congrᵣ [RelativeBind j m] {x : m α} {f g : j α → m β} (h : ∀ a, f a = g a) :
     x >>=ᵣ f = x >>=ᵣ g := by
   simp [funext h]
 
 theorem bind_pure_unitᵣ [RelativeMonad j m] [LawfulRelativeMonad j m] {x : m PUnit} :
-    (x >>=ᵣ fun y : j PUnit => pureᵣ y) = x := by
-  rw [bind_pure_compᵣ]; exact id_mapᵣ x
+    (x >>=ᵣ fun y : j PUnit => pureᵣ y) = x :=
+  bind_pureᵣ x
 
 theorem map_congrᵣ [RelativeFunctor j m] {x : m α} {f g : j α → j β} (h : ∀ a, f a = g a) :
     (f <$>ᵣ x : m β) = g <$>ᵣ x := by
@@ -363,14 +340,12 @@ theorem map_congrᵣ [RelativeFunctor j m] {x : m α} {f g : j α → j β} (h :
 @[simp] theorem map_bindᵣ [RelativeMonad j m] [LawfulRelativeMonad j m]
     (f : j β → j γ) (x : m α) (g : j α → m β) :
       f <$>ᵣ (x >>=ᵣ g) = x >>=ᵣ fun a : j α => f <$>ᵣ g a := by
-  rw [← bind_pure_compᵣ, bind_assocᵣ]
-  simp only [bind_pure_compᵣ]
+  simp only [← bind_pure_compᵣ, bind_assocᵣ]
 
 @[simp] theorem bind_map_leftᵣ [RelativeMonad j m] [LawfulRelativeMonad j m]
     (f : j α → j β) (x : m α) (g : j β → m γ) :
       ((f <$>ᵣ x) >>=ᵣ fun b => g b) = (x >>=ᵣ fun a : j α => g (f a)) := by
-  rw [← bind_pure_compᵣ, bind_assocᵣ]
-  simp only [pure_bindᵣ]
+  simp only [← bind_pure_compᵣ, bind_assocᵣ, pure_bindᵣ]
 
 theorem RelativeFunctor.map_unitᵣ [RelativeMonad j m] [LawfulRelativeMonad j m] {a : m PUnit} :
     (fun y : j PUnit => y) <$>ᵣ a = a := by

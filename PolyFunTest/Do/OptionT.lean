@@ -39,7 +39,6 @@ example (a b : Nat) :
 example (a : Nat) :
     ⦃ True ⦄ checkedDiv a 0 ⦃ fun _ => False; estack⟨fun _ => True⟩ ⦄ := by
   vcgen [checkedDiv]
-  simp_all
 
 /- `failure` establishes exactly the failure postcondition. -/
 example : ⦃ True ⦄ (failure : OptionT Id Nat) ⦃ fun _ => False; estack⟨fun _ => True⟩ ⦄ := by

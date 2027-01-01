@@ -63,7 +63,6 @@ variable {m : Type u → Type v} {n : Type u → Type w}
 def transportWPOf (F : ∀ {α : Type u}, m α → n α) (α : Type u) [WP (n α) α Pred EPred] :
     WP (m α) α Pred EPred where
   trans x := WP.trans (F x)
-  trans_monotone x := WP.trans_monotone (F x)
 
 /-- The transported `wp` is the target's `wp` of the image. Not `@[simp]`: core's `wp` is the
 normal form. -/
@@ -99,8 +98,7 @@ def transportWPMonadOf {F : ∀ {α : Type u}, m α → n α} (hf : Cslib.IsMona
     rw [transportWPOf_wp, hf.map_pure]
     exact WPMonad.le_wp_pure a post epost
   bind_le_wp_bind x f post epost := by
-    simp only [transportWPOf_wp]
-    rw [hf.map_bind]
+    simp only [transportWPOf_wp, hf.map_bind]
     exact WPMonad.wp_wp_le_wp_bind (F x) (fun a => F (f a)) post epost
 
 /-- The bundled form of `transportWPMonadOf`. -/
@@ -119,8 +117,7 @@ instance instExactWPMonadTransportWPMonadOf {F : ∀ {α : Type u}, m α → n �
     (fun a post epost => by
       rw [transportWPOf_wp, hf.map_pure, ExactWPMonad.wp_pure])
     (fun x f post epost => by
-      simp only [transportWPOf_wp]
-      rw [hf.map_bind, ExactWPMonad.wp_bind])
+      simp only [transportWPOf_wp, hf.map_bind, ExactWPMonad.wp_bind])
 
 /-- An exact interpretation pulled back along a bundled monad morphism is exact. -/
 instance instExactWPMonadTransportWPMonad (F : m →ᵐ n) [LawfulMonad m] [WPMonad n Pred EPred]

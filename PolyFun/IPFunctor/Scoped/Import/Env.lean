@@ -7,7 +7,7 @@ Authors: Devon Tuma
 module
 
 public meta import PolyFun.IPFunctor.Scoped.Import.Quote
-import PolyFun.IPFunctor.Scoped.StackedInterpretation
+import PolyFun.IPFunctor.Scoped.StackedInterpretation  -- shake: keep (quoted constant names)
 
 /-!
 # Environments of imported declarations

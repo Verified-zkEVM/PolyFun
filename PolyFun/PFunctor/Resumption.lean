@@ -86,16 +86,13 @@ API (`M.bisim`, `M.dest_mk`, …) states its equations with. -/
 
 @[simp] theorem unpack_pack {X : Type uX} (step : β ⊕ p.Obj X) :
     unpack (pack step) = step := by
-  cases step with
-  | inl _ => rfl
-  | inr step => rcases step with ⟨_, _⟩; rfl
+  rcases step with _ | ⟨_, _⟩ <;> rfl
 
 @[simp] theorem pack_unpack {X : Type uX} (step : (p + C.{uβ, uB} β).Obj X) :
     pack (unpack step) = step := by
-  rcases step with ⟨shape, next⟩
-  cases shape with
-  | inl position => rfl
-  | inr value => exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun d => d.elim))
+  rcases step with ⟨position | value, next⟩
+  · rfl
+  · exact PFunctor.Obj.ext rfl (heq_of_eq (funext fun d => d.elim))
 
 /-- The extension of `p + C β` is equivalent to the computational
 return-or-query view. -/
@@ -109,8 +106,7 @@ def viewEquiv {X : Type uX} : (p + C.{uβ, uB} β).Obj X ≃ β ⊕ p.Obj X wher
     (step : (p + C.{uβ, uB} β).Obj X) :
     unpack ((p + C.{uβ, uB} β).map f step) =
       Sum.map (fun value : β => value) (p.map f) (unpack step) := by
-  rcases step with ⟨shape, next⟩
-  cases shape <;> rfl
+  rcases step with ⟨_ | _, _⟩ <;> rfl
 
 theorem pack_sum_map {X : Type uX} {Y : Type uY} (f : X → Y)
     (step : β ⊕ p.Obj X) :
@@ -142,9 +138,8 @@ def dest (computation : Resumption p β) : β ⊕ p.Obj (Resumption p β) :=
 /-- The computational destructor is injective, just as the underlying
 M-type destructor is. -/
 theorem eq_of_dest_eq {left right : Resumption p β} (h : dest left = dest right) :
-    left = right := by
-  apply M.eq_of_dest_eq
-  rw [← pack_dest left, ← pack_dest right, h]
+    left = right :=
+  M.eq_of_dest_eq (viewEquiv.injective h)
 
 @[simp] theorem dest_inj {left right : Resumption p β} :
     dest left = dest right ↔ left = right :=
@@ -154,12 +149,10 @@ theorem eq_of_dest_eq {left right : Resumption p β} (h : dest left = dest right
 def corec {X : Type uX} (step : X → β ⊕ p.Obj X) (seed : X) : Resumption p β :=
   M.corec (fun state => pack (step state)) seed
 
-@[simp] theorem dest_pure (value : β) : dest (pure (p := p) value) = Sum.inl value := by
-  simp only [dest, pure, M.dest_mk, unpack_pack]
+@[simp] theorem dest_pure (value : β) : dest (pure (p := p) value) = Sum.inl value := rfl
 
 @[simp] theorem dest_query (position : p.A) (next : p.B position → Resumption p β) :
-    dest (query position next) = Sum.inr (.mk position next) := by
-  simp only [dest, query, M.dest_mk, unpack_pack]
+    dest (query position next) = Sum.inr (.mk position next) := rfl
 
 @[simp] theorem dest_corec {X : Type uX} (step : X → β ⊕ p.Obj X) (seed : X) :
     dest (corec step seed) =
@@ -170,10 +163,7 @@ def corec {X : Type uX} (step : X → β ⊕ p.Obj X) (seed : X) : Resumption p 
 /-- Corecursing from the destructor reconstructs the original resumption. -/
 @[simp] theorem corec_dest (computation : Resumption p β) :
     corec dest computation = computation := by
-  unfold corec
-  have hstep : (fun state : Resumption p β => pack (dest state)) = M.dest := funext pack_dest
-  rw [hstep]
-  exact M.corec_dest computation
+  rw [corec, funext pack_dest, M.corec_dest]
 
 /-! ## Coinduction and finality -/
 
@@ -192,6 +182,13 @@ inductive HeadMatch (R : Resumption p β → Resumption p β → Prop) :
       (right_dest : dest right = Sum.inr (.mk position right_next))
       (next_rel : ∀ direction, R (left_next direction) (right_next direction)) :
       HeadMatch R left right
+
+/-- Every resumption matches itself when the relation below the heads is reflexive. -/
+private theorem HeadMatch.refl {R : Resumption p β → Resumption p β → Prop} (hR : ∀ t, R t t)
+    (t : Resumption p β) : HeadMatch R t t := by
+  rcases h : dest t with value | ⟨position, next⟩
+  · exact .pure value h h
+  · exact .query position next next h h fun _ => hR _
 
 /-- Strengthen the relation used below a matching pair of resumption heads. -/
 theorem HeadMatch.mono {R S : Resumption p β → Resumption p β → Prop}
@@ -214,10 +211,9 @@ theorem bisim (R : Resumption p β → Resumption p β → Prop)
   intro currentLeft currentRight hrel
   cases step currentLeft currentRight hrel with
   | pure value left_dest right_dest =>
-      refine ⟨Sum.inr value, PEmpty.elim, PEmpty.elim, ?_, ?_, fun direction => ?_⟩
+      refine ⟨Sum.inr value, PEmpty.elim, PEmpty.elim, ?_, ?_, fun direction => direction.elim⟩
       · rw [← pack_dest, left_dest, pack_inl]
       · rw [← pack_dest, right_dest, pack_inl]
-      · exact direction.elim
   | query position left_next right_next left_dest right_dest next_rel =>
       refine ⟨Sum.inl position, left_next, right_next, ?_, ?_, next_rel⟩
       · rw [← pack_dest, left_dest, pack_inr]
@@ -225,16 +221,12 @@ theorem bisim (R : Resumption p β → Resumption p β → Prop)
 
 /-- Finality of `Resumption`: a function satisfying the computational
 coalgebra equation is the computational corecursor. -/
-theorem corec_unique {X : Type uX} (step : X → β ⊕ p.Obj X)
-    (f : X → Resumption p β)
+theorem corec_unique {X : Type uX} (step : X → β ⊕ p.Obj X) (f : X → Resumption p β)
     (hf : ∀ state, dest (f state) =
       Sum.map (fun value : β => value) (p.map f) (step state)) :
-    f = corec step := by
-  unfold corec
-  apply M.corec_unique (fun state => pack (step state)) f
-  intro state
-  rw [← pack_dest, hf]
-  exact pack_sum_map f (step state)
+    f = corec step :=
+  M.corec_unique (fun state => pack (step state)) f fun state => by
+    rw [← pack_dest, hf, pack_sum_map]
 
 /-! ## Functorial and monadic structure -/
 
@@ -243,8 +235,7 @@ def lift (position : p.A) : Resumption p (p.B position) :=
   query position pure
 
 @[simp] theorem dest_lift (position : p.A) :
-    dest (β := no_index (p.B position)) (lift position) = Sum.inr (.mk position pure) := by
-  simp [lift]
+    dest (β := no_index (p.B position)) (lift position) = Sum.inr (.mk position pure) := rfl
 
 /-- Step coalgebra for `bind`. The right summand records that execution has
 entered the continuation selected by a returned source value. -/
@@ -279,26 +270,11 @@ def map (f : α → β) (computation : Resumption p α) : Resumption p β :=
 private theorem corec_bindStep_inr (k : α → Resumption p β)
     (computation : Resumption p β) :
     corec (bindStep k) (Sum.inr computation) = computation := by
-  refine M.bisim
-    (fun left right => left = corec (bindStep k) (Sum.inr right)) ?_ _ _ rfl
-  rintro left right rfl
-  rcases h : dest right with result | ⟨position, next⟩
-  · refine ⟨Sum.inr result, PEmpty.elim, PEmpty.elim, ?_, ?_, fun direction => ?_⟩
-    · rw [← pack_dest, ← pack_inl]
-      apply congrArg pack
-      simp only [dest_corec, bindStep, h, Sum.map_inl]
-    · rw [← pack_dest, ← pack_inl]
-      exact congrArg pack h
-    · exact direction.elim
-  · refine ⟨Sum.inl position,
-      (fun direction : p.B position => corec (bindStep k) (Sum.inr (next direction))),
-      next, ?_, ?_, fun direction => rfl⟩
-    · rw [← pack_dest, ← pack_inr]
-      apply congrArg pack
-      simp only [dest_corec, bindStep, h]
-      rfl
-    · rw [← pack_dest, ← pack_inr]
-      exact congrArg pack h
+  refine bisim (fun left right => left = corec (bindStep k) (Sum.inr right)) ?_ rfl
+  rintro _ source rfl
+  rcases h : dest source with result | ⟨position, next⟩
+  · exact .pure result (by simp [bindStep, h]) h
+  · exact .query position _ next (by rw [dest_corec, bindStep, h]; rfl) h fun _ => rfl
 
 @[simp] theorem dest_bind (computation : Resumption p α) (k : α → Resumption p β) :
     dest (bind computation k) =
@@ -306,85 +282,45 @@ private theorem corec_bindStep_inr (k : α → Resumption p β)
       | Sum.inl value => dest (k value)
       | Sum.inr (.mk position next) =>
           Sum.inr (.mk position (fun direction => bind (next direction) k)) := by
-  unfold bind
-  rw [dest_corec]
-  rcases h : dest computation with value | ⟨position, next⟩
-  · rcases hk : dest (k value) with result | ⟨position, next⟩
-    · simp [bindStep, h, hk]
-    · simp only [bindStep, h, hk]
-      apply congrArg Sum.inr
-      apply PFunctor.Obj.ext
-      · rfl
-      · apply heq_of_eq
-        funext direction
-        exact corec_bindStep_inr k (next direction)
-  · simp only [bindStep, h]
+  rcases h : dest computation with value | _
+  · refine .trans ?_ (congrArg dest (corec_bindStep_inr k (k value)))
+    simp only [bind, dest_corec, bindStep, h]
+  · simp only [bind, dest_corec, bindStep, h]
     rfl
 
 @[simp] theorem pure_bind (value : α) (k : α → Resumption p β) :
-    bind (pure value) k = k value := by
-  apply eq_of_dest_eq
-  simp
+    bind (pure value) k = k value :=
+  eq_of_dest_eq (by simp)
 
 @[simp] theorem bind_query (position : p.A) (next : p.B position → Resumption p α)
     (k : α → Resumption p β) :
-    bind (query position next) k = query position (fun direction => bind (next direction) k) := by
-  apply eq_of_dest_eq
-  simp
+    bind (query position next) k = query position (fun direction => bind (next direction) k) :=
+  eq_of_dest_eq (by simp)
 
 @[simp] theorem bind_pure (computation : Resumption p α) :
     bind computation pure = computation := by
-  refine M.bisim
-    (fun (left right : Resumption p α) =>
-      ∃ source : Resumption p α, left = bind source pure ∧ right = source) ?_
-    _ _ ⟨computation, rfl, rfl⟩
-  rintro left right ⟨source, hleft, hright⟩
-  rw [hleft, hright]
+  refine bisim (fun left right => left = bind right pure) ?_ rfl
+  rintro _ source rfl
   rcases h : dest source with value | ⟨position, next⟩
-  · refine ⟨Sum.inr value, PEmpty.elim, PEmpty.elim, ?_, ?_, fun direction => ?_⟩
-    · rw [← pack_dest, ← pack_inl]
-      simp_all
-    · rw [← pack_dest, ← pack_inl]
-      exact congrArg pack h
-    · exact direction.elim
-  · refine ⟨Sum.inl position, (fun direction : p.B position => bind (next direction) pure), next,
-      ?_, ?_, fun direction => ⟨next direction, rfl, rfl⟩⟩
-    · rw [← pack_dest, ← pack_inr]
-      simp_all
-    · rw [← pack_dest, ← pack_inr]
-      exact congrArg pack h
+  · exact .pure value (by simp [h]) h
+  · exact .query position _ next (by simp [h]) h fun _ => rfl
 
 /-- Associativity of `bind`: binding `k` and then `k'` is binding the composite continuation
 `fun value => bind (k value) k'`. -/
 theorem bind_assoc (computation : Resumption p α) (k : α → Resumption p β)
     (k' : β → Resumption p γ) :
     bind (bind computation k) k' = bind computation (fun value => bind (k value) k') := by
-  refine M.bisim
-    (fun (left right : Resumption p γ) => left = right ∨ ∃ source : Resumption p α,
-      left = bind (bind source k) k' ∧
-      right = bind source (fun value => bind (k value) k')) ?_
-    _ _ (Or.inr ⟨computation, rfl, rfl⟩)
-  rintro left right hrel
-  rcases hrel with hEq | ⟨source, hleft, hright⟩
-  · subst left
-    rcases h : M.dest right with ⟨shape, next⟩
-    exact ⟨shape, next, next, rfl, rfl, fun _ => Or.inl rfl⟩
-  · rw [hleft, hright]
-    rcases h : dest source with value | ⟨position, next⟩
-    · rw [show source = pure value by
-        apply eq_of_dest_eq
-        simpa using h]
+  refine bisim (fun left right => left = right ∨ ∃ source : Resumption p α,
+      left = bind (bind source k) k' ∧ right = bind source fun value => bind (k value) k')
+    ?_ (.inr ⟨computation, rfl, rfl⟩)
+  rintro left _ (rfl | ⟨source, rfl, rfl⟩)
+  · exact .refl (fun _ => .inl rfl) left
+  · rcases h : dest source with value | ⟨position, next⟩
+    · obtain rfl : source = pure value := eq_of_dest_eq h
       simp only [pure_bind]
-      rcases hk : M.dest (bind (k value) k') with ⟨shape, next⟩
-      exact ⟨shape, next, next, rfl, rfl, fun _ => Or.inl rfl⟩
-    · refine ⟨Sum.inl position,
-        (fun direction : p.B position => bind (bind (next direction) k) k'),
-        (fun direction : p.B position => bind (next direction) (fun value => bind (k value) k')),
-        ?_, ?_, fun direction => Or.inr ⟨next direction, rfl, rfl⟩⟩
-      · rw [← pack_dest, ← pack_inr]
-        simp_all
-      · rw [← pack_dest, ← pack_inr]
-        simp_all
+      exact .refl (fun _ => .inl rfl) _
+    · exact .query position _ _ (by simp [h]) (by simp [h]) fun direction =>
+        .inr ⟨next direction, rfl, rfl⟩
 
 @[simp] theorem map_pure (f : α → β) (value : α) :
     map f (pure (p := p) value) = pure (f value) := by
@@ -396,14 +332,12 @@ theorem bind_assoc (computation : Resumption p α) (k : α → Resumption p β)
   simp [map]
 
 @[simp] theorem map_id (computation : Resumption p α) :
-    map id computation = computation := by
-  change bind computation pure = computation
-  exact bind_pure computation
+    map id computation = computation :=
+  bind_pure computation
 
 theorem map_comp (g : β → γ) (f : α → β) (computation : Resumption p α) :
     map (g ∘ f) computation = map g (map f computation) := by
-  rw [map, map, map, bind_assoc]
-  simp
+  simp [map, bind_assoc]
 
 /-! ## Interface transport -/
 
@@ -430,101 +364,62 @@ def mapLens (lens : Lens p q) (computation : Resumption p β) : Resumption q β 
       | Sum.inr (.mk position next) =>
           Sum.inr (.mk (lens.toFunA position) fun direction =>
             mapLens lens (next (lens.toFunB position direction))) := by
-  unfold mapLens
-  rw [dest_corec]
-  rcases h : dest computation with value | ⟨position, next⟩
-  · simp [mapLensStep, h]
-  · simp only [mapLensStep, h]
-    rfl
+  simp only [mapLens, dest_corec, mapLensStep]
+  rcases dest computation with _ | _ <;> rfl
 
 @[simp] theorem mapLens_pure (lens : Lens p q) (value : β) :
-    mapLens lens (pure value) = pure value := by
-  apply eq_of_dest_eq
-  simp
+    mapLens lens (pure value) = pure value :=
+  eq_of_dest_eq (by simp)
 
 @[simp] theorem mapLens_query (lens : Lens p q) (position : p.A)
     (next : p.B position → Resumption p β) :
     mapLens lens (query position next) =
       query (lens.toFunA position)
-        (fun direction => mapLens lens (next (lens.toFunB position direction))) := by
-  apply eq_of_dest_eq
-  simp
+        (fun direction => mapLens lens (next (lens.toFunB position direction))) :=
+  eq_of_dest_eq (by simp)
 
 @[simp] theorem mapLens_id (computation : Resumption p β) :
     mapLens (Lens.id p) computation = computation := by
-  apply bisim
-    (fun left right => ∃ source,
-      left = mapLens (Lens.id p) source ∧ right = source)
-  · rintro left right ⟨source, hleft, hright⟩
-    subst left right
-    rcases h : dest source with value | ⟨position, next⟩
-    · exact .pure value (by rw [dest_mapLens, h]) h
-    · exact .query position
-        (fun direction => mapLens (Lens.id p) (next direction)) next
-        (by rw [dest_mapLens, h]) h
-        (fun direction => ⟨next direction, rfl, rfl⟩)
-  · exact ⟨computation, rfl, rfl⟩
+  refine bisim (fun left right => left = mapLens (Lens.id p) right) ?_ rfl
+  rintro _ source rfl
+  rcases h : dest source with value | ⟨position, next⟩
+  · exact .pure value (by rw [dest_mapLens, h]) h
+  · exact .query position _ next (by rw [dest_mapLens, h]) h fun _ => rfl
 
 @[simp] theorem mapLens_mapLens (lens₂ : Lens q r) (lens₁ : Lens p q)
     (computation : Resumption p β) :
     mapLens lens₂ (mapLens lens₁ computation) =
       mapLens (lens₂ ∘ₗ lens₁) computation := by
-  apply bisim
-    (fun left right => ∃ source,
-      left = mapLens lens₂ (mapLens lens₁ source) ∧
-      right = mapLens (lens₂ ∘ₗ lens₁) source)
-  · rintro left right ⟨source, rfl, rfl⟩
-    rcases h : dest source with value | ⟨position, next⟩
-    · exact .pure value (by simp [h]) (by simp [h])
-    · exact .query (lens₂.toFunA (lens₁.toFunA position))
-        (fun direction => mapLens lens₂
-          (mapLens lens₁ (next (lens₁.toFunB position
-            (lens₂.toFunB (lens₁.toFunA position) direction)))))
-        (fun direction => mapLens (lens₂ ∘ₗ lens₁)
-          (next (lens₁.toFunB position
-            (lens₂.toFunB (lens₁.toFunA position) direction))))
-        (by rw [dest_mapLens, dest_mapLens, h])
-        (by rw [dest_mapLens, h]; rfl)
-        (fun direction => ⟨_, rfl, rfl⟩)
-  · exact ⟨computation, rfl, rfl⟩
+  refine bisim (fun left right => ∃ source, left = mapLens lens₂ (mapLens lens₁ source) ∧
+    right = mapLens (lens₂ ∘ₗ lens₁) source) ?_ ⟨computation, rfl, rfl⟩
+  rintro _ _ ⟨source, rfl, rfl⟩
+  rcases h : dest source with value | ⟨position, next⟩
+  · exact .pure value (by simp [h]) (by simp [h])
+  · exact .query (lens₂.toFunA (lens₁.toFunA position)) _ _
+      (by rw [dest_mapLens, dest_mapLens, h]) (by rw [dest_mapLens, h]; rfl)
+      fun _ => ⟨_, rfl, rfl⟩
 
 theorem mapLens_bind (lens : Lens p q) (computation : Resumption p α)
     (k : α → Resumption p β) :
     mapLens lens (bind computation k) =
       bind (mapLens lens computation) (fun value => mapLens lens (k value)) := by
-  apply bisim
-    (fun left right => left = right ∨ ∃ source : Resumption p α,
+  refine bisim (fun left right => left = right ∨ ∃ source : Resumption p α,
       left = mapLens lens (bind source k) ∧
-      right = bind (mapLens lens source) (fun value => mapLens lens (k value)))
-  · intro left right hrel
-    rcases hrel with hEq | ⟨source, hleft, hright⟩
-    · subst left
-      rcases h : dest right with value | ⟨position, next⟩
-      · exact .pure value h h
-      · exact .query position next next h h (fun _ => Or.inl rfl)
-    · subst left right
-      rcases h : dest source with value | ⟨position, next⟩
-      · rw [show source = pure value by apply eq_of_dest_eq; simpa using h]
-        simp only [pure_bind, mapLens_pure]
-        rcases hk : dest (mapLens lens (k value)) with result | ⟨position, next⟩
-        · exact .pure result hk hk
-        · exact .query position next next hk hk (fun _ => Or.inl rfl)
-      · exact .query (lens.toFunA position)
-          (fun direction => mapLens lens
-            (bind (next (lens.toFunB position direction)) k))
-          (fun direction => bind
-            (mapLens lens (next (lens.toFunB position direction)))
-            (fun value => mapLens lens (k value)))
-          (by simp [h]) (by simp [h])
-          (fun direction => Or.inr ⟨next (lens.toFunB position direction), rfl, rfl⟩)
-  · exact Or.inr ⟨computation, rfl, rfl⟩
+      right = bind (mapLens lens source) fun value => mapLens lens (k value))
+    ?_ (.inr ⟨computation, rfl, rfl⟩)
+  rintro left _ (rfl | ⟨source, rfl, rfl⟩)
+  · exact .refl (fun _ => .inl rfl) left
+  · rcases h : dest source with value | ⟨position, next⟩
+    · obtain rfl : source = pure value := eq_of_dest_eq h
+      simp only [pure_bind, mapLens_pure]
+      exact .refl (fun _ => .inl rfl) _
+    · exact .query (lens.toFunA position) _ _ (by simp [h]) (by simp [h]) fun direction =>
+        .inr ⟨next (lens.toFunB position direction), rfl, rfl⟩
 
 theorem mapLens_map (lens : Lens p q) (f : α → β)
     (computation : Resumption p α) :
     mapLens lens (map f computation) = map f (mapLens lens computation) := by
-  unfold map
-  rw [mapLens_bind]
-  simp
+  simp [map, mapLens_bind]
 
 end MapLens
 
@@ -552,7 +447,7 @@ theorem bind_eq_bind (tree : Resumption p α) (next : α → Resumption p β) :
 
 /-- Resumptions over `p` form a lawful monad. -/
 instance instLawfulMonad : LawfulMonad (Resumption p) := LawfulMonad.mk'
-  (bind_pure_comp := by intros; rfl)
+  (bind_pure_comp := fun _ _ => rfl)
   (id_map := map_id)
   (pure_bind := pure_bind)
   (bind_assoc := bind_assoc)

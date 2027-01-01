@@ -139,21 +139,19 @@ protected noncomputable def optionT (m : Type u → Type v) [Monad m]
   instMonadSem := inferInstance
   interpret := MonadHom.id (OptionT m)
   observe := fun mx ↦ (_root_.evalDist mx.run).comap some
-  observe_apply_univ_le_one := fun mx ↦
-    by simpa only [OptionT.evalDist_eq_comap_some] using
-      _root_.evalDist_apply_univ_le_one mx
+  observe_apply_univ_le_one mx := by
+    simpa only [OptionT.evalDist_eq_comap_some] using _root_.evalDist_apply_univ_le_one mx
 
 @[simp]
-theorem optionT_evalDist (mx : OptionT m α) [EvalDistSemantics m]
-    [MeasurableSpace α] :
-    (SemanticsVia.optionT m).evalDist mx = (_root_.evalDist mx.run).dropNone := by
-  exact (Measure.dropNone_eq_comap_some _).symm
+theorem optionT_evalDist (mx : OptionT m α) [EvalDistSemantics m] [MeasurableSpace α] :
+    (SemanticsVia.optionT m).evalDist mx = (_root_.evalDist mx.run).dropNone :=
+  (Measure.dropNone_eq_comap_some _).symm
 
 /-- Optional bundling preserves a known successful-output probability certificate. -/
 instance optionT.instIsProbabilityMeasure [EvalDistSemantics m]
     [MeasurableSpace α] (mx : OptionT m α) [IsProbabilityMeasure (_root_.evalDist mx)] :
     IsProbabilityMeasure ((SemanticsVia.optionT m).evalDist mx) := by
-  rw [optionT_evalDist, Measure.dropNone_eq_comap_some, ← OptionT.evalDist_eq_comap_some]
+  rw [optionT_evalDist, ← OptionT.evalDist_eq_dropNone]
   infer_instance
 
 /-- Bundle the successful-output semantics of `ExceptT`. Errors remain observable
@@ -166,9 +164,8 @@ protected noncomputable def exceptT (ε : Type u) [MeasurableSpace ε]
   instMonadSem := inferInstance
   interpret := MonadHom.id (ExceptT ε m)
   observe := fun mx ↦ (_root_.evalDist mx.run).comap Except.ok
-  observe_apply_univ_le_one := fun mx ↦
-    by simpa only [ExceptT.evalDist_eq_comap_ok] using
-      _root_.evalDist_apply_univ_le_one mx
+  observe_apply_univ_le_one mx := by
+    simpa only [ExceptT.evalDist_eq_comap_ok] using _root_.evalDist_apply_univ_le_one mx
 
 @[simp]
 theorem exceptT_evalDist (ε : Type u) [MeasurableSpace ε]

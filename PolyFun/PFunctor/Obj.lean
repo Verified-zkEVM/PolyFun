@@ -26,12 +26,8 @@ variable {P : PFunctor.{uA, uB}} {α : Type u}
 -- Upstream candidate: Mathlib.Data.PFunctor.Univariate.Basic, alongside Obj.rec.
 /-- Polynomial objects are equal when their shapes and child families agree. -/
 @[ext]
-theorem ext {x y : P α} (h : x.fst = y.fst) (h' : HEq x.snd y.snd) : x = y := by
-  cases x using Obj.rec with | mk a f =>
-    cases y using Obj.rec with | mk b g =>
-      cases h
-      cases h'
-      rfl
+theorem ext {x y : P α} (h : x.fst = y.fst) (h' : HEq x.snd y.snd) : x = y :=
+  Sigma.ext h h'
 
 /-- Equal constructed polynomial objects have equal shapes and child families. -/
 theorem mk.inj {a b : P.A} {f : P.B a → α} {g : P.B b → α}

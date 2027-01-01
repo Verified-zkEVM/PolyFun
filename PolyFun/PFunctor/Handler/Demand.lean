@@ -216,13 +216,10 @@ theorem isChargeBound_liftM_demand_comp [Fintype ι'] {Q : PFunctor.{uA₂, uB}}
     (hh₂ : ∀ b, (h₂ b).IsChargeBound f (∑ j, e b j • d₂ j)) {x : FreeM P α} {u : ι → ω}
     (hx : x.IsChargeBound c u) :
     (x.liftM (h₂.comp h₁)).IsChargeBound f (∑ i, u i • ∑ j, d₁ i j • d₂ j) := by
-  let g := (Costed.ofDemand h₂ d₂ hd₂ hh₂).comp (Costed.ofDemand h₁ d₁ hd₁ hh₁)
-  have h := g.transfer hx
-  rw [map_zero] at h
-  have hu : g.exchange u = ∑ i, u i • ∑ j, d₁ i j • d₂ j :=
+  have hu : ∑ j, (∑ i, u i • d₁ i) j • d₂ j = ∑ i, u i • ∑ j, d₁ i j • d₂ j :=
     demandHom_demandHom d₁ hd₁ d₂ hd₂ u
-  rw [hu] at h
-  exact h
+  rw [liftM_comp, ← hu]
+  exact isChargeBound_liftM_demand hd₂ hh₂ (isChargeBound_liftM_demand hd₁ hh₁ hx)
 
 end Handler
 

@@ -52,23 +52,10 @@ theorem M.toITree_eq_toITree_toEmptyResumption
     M.toITree tree =
       PFunctor.Resumption.toITree
         (M.toEmptyResumption tree : Resumption p PEmpty.{uR + 1}) := by
-  refine ITree.bisim
-    (fun left right => ∃ source : M p,
-      left = M.toITree source ∧
-      right = PFunctor.Resumption.toITree
-        (M.toEmptyResumption source : Resumption p PEmpty.{uR + 1})) ?_
-      _ _ ⟨tree, rfl, rfl⟩
-  rintro left right ⟨source, rfl, rfl⟩
-  refine ⟨.query (M.head source),
-    (fun direction => M.toITree (M.children source direction)),
-    (fun direction => PFunctor.Resumption.toITree
-      (M.toEmptyResumption (M.children source direction) :
-        Resumption p PEmpty.{uR + 1})), ?_, ?_, fun direction => ?_⟩
-  · unfold M.toITree
-    rw [ITree.shape'_corec_apply]
-    rfl
-  · rw [PFunctor.Resumption.shape'_toITree, M.dest_toEmptyResumption]
-  · exact ⟨M.children source direction, rfl, rfl⟩
+  refine congrFun (ITree.corec_unique _
+    (fun tree : M p => Resumption.toITree tree.toEmptyResumption) fun tree => ?_).symm tree
+  rw [Resumption.shape'_toITree, M.dest_toEmptyResumption]
+  rfl
 
 namespace DynSystem
 
@@ -81,17 +68,15 @@ def toITree {S : Type uS} {p : PFunctor.{uA, uB}} (s : DynSystem S p) :
 @[simp] theorem shape'_toITree {S : Type uS} {p : PFunctor.{uA, uB}}
     (s : DynSystem S p) (st : S) :
     ITree.shape' (s.toITree st)
-      = .mk (.query (s.expose st)) (fun d => s.toITree (s.update st d)) := by
-  simp only [toITree, ITree.shape'_corec_apply, Obj.fst_mk, Obj.snd_mk]
+      = .mk (.query (s.expose st)) (fun d => s.toITree (s.update st d)) :=
+  ITree.shape'_corec_apply _ st
 
 /-- Unfolding a system into an ITree is the query-embedding of its behavior
 tree: the two coinductive semantics agree. -/
 theorem toITree_eq_toITree_behavior {S : Type uS} {p : PFunctor.{uA, uB}}
     (s : DynSystem S p) (st : S) : s.toITree st = M.toITree (s.behavior st) := by
-  refine congrFun (ITree.corec_unique _ (fun st => M.toITree (s.behavior st)) ?_).symm st
-  intro st
-  simp only [M.toITree, ITree.shape'_corec_apply]
-  rfl
+  refine congrFun (ITree.corec_unique _ (fun st => M.toITree (s.behavior st)) fun st => ?_).symm st
+  exact ITree.shape'_corec_apply _ _
 
 end DynSystem
 

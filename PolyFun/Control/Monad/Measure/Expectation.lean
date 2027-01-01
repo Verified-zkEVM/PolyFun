@@ -70,10 +70,7 @@ noncomputable def algebra : MAlgOrdered m ℝ≥0∞ where
   μ_pure x := by simp
   μ_bind_mono {α} f g hfg mx := by
     let _ : MeasurableSpace α := ⊤
-    change ∫⁻ y, y ∂evalDist (mx >>= f) ≤ ∫⁻ y, y ∂evalDist (mx >>= g)
-    rw [lintegral_evalDist_bind_of_discrete mx f (g := fun y => y) measurable_id,
-      lintegral_evalDist_bind_of_discrete mx g (g := fun y => y) measurable_id]
-    exact lintegral_mono hfg
+    simpa only [lintegral_evalDist_bind_of_discrete mx _ measurable_id'] using lintegral_mono hfg
 
 variable {m}
 
@@ -88,7 +85,7 @@ theorem algebra_μ_bind_pure {α : Type} [MeasurableSpace α] (mx : m α) {post 
     (algebra m).μ (mx >>= fun a => pure (post a)) = ∫⁻ a, post a ∂evalDist mx := by
   have hf : Measurable fun a => evalDist (pure (post a) : m ℝ≥0∞) := by
     simpa only [evalDist_pure, Function.comp_def] using Measure.measurable_dirac.comp hpost
-  rw [algebra_μ, lintegral_evalDist_bind mx _ hf (g := fun y => y) measurable_id]
+  rw [algebra_μ, lintegral_evalDist_bind mx _ hf measurable_id']
   simp
 
 /-- In the expectation reading of a lawful measure semantics, the weakest precondition of a
@@ -120,8 +117,7 @@ theorem prEvent_eq_wp [LawfulMonad m] (mx : m Prop) (epost : EStack⟨⟩) :
       letI := algebra m
       letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
       wp mx (Set.indicator {True} 1) epost := by
-  rw [prEvent_def]
-  exact evalDist_apply_eq_wp mx (measurableSet_singleton True) epost
+  rw [prEvent_def, evalDist_apply_eq_wp mx (measurableSet_singleton True) epost]
 
 end Algebra
 
@@ -137,14 +133,11 @@ on any universe: the expectation lifted to `ULift ℝ≥0∞`. -/
 noncomputable def algebraULift : MAlgOrdered m (ULift.{u} ℝ≥0∞) where
   μ mx := ⟨∫⁻ x, x.down ∂evalDist mx⟩
   μ_pure x := by
-    change (⟨∫⁻ y, y.down ∂evalDist (pure x : m (ULift ℝ≥0∞))⟩ : ULift ℝ≥0∞) = x
     rw [evalDist_pure, lintegral_dirac' x measurable_down]
   μ_bind_mono {α} f g hfg mx := by
     let _ : MeasurableSpace α := ⊤
-    change ∫⁻ y, y.down ∂evalDist (mx >>= f) ≤ ∫⁻ y, y.down ∂evalDist (mx >>= g)
-    rw [lintegral_evalDist_bind_of_discrete mx f measurable_down,
-      lintegral_evalDist_bind_of_discrete mx g measurable_down]
-    exact lintegral_mono hfg
+    simpa only [lintegral_evalDist_bind_of_discrete mx _ measurable_down, ULift.up_le] using
+      lintegral_mono hfg
 
 variable {m}
 
@@ -163,9 +156,7 @@ theorem algebraULift_μ_bind_pure {α : Type u} [MeasurableSpace α] (mx : m α)
     simpa only [evalDist_pure, Function.comp_def] using
       Measure.measurable_dirac.comp (measurable_up.comp hpost)
   rw [algebraULift_μ, lintegral_evalDist_bind mx _ hf measurable_down]
-  congr 1
-  refine lintegral_congr fun a => ?_
-  rw [evalDist_pure, lintegral_dirac' _ measurable_down]
+  simp only [evalDist_pure, lintegral_dirac' _ measurable_down]
 
 end AlgebraULift
 

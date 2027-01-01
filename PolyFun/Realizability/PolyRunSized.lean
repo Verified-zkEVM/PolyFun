@@ -31,7 +31,7 @@ it and every call before it on the same branch. A run counts these calls as roun
 reachable call of the restricted program has an allowed answer (`FreeM.ProgramProgress`), the
 completed paths bound the unit-charge cost (`FreeM.Path.isChargeBound_of_forall_charge_le`). With
 an admissible realization that implements the program and a polynomial bound on its reachable
-states, `isPolyRealizableOn_iff_exists_realization` then gives a polynomial run. A sufficient
+states, `PolyRun.ofChargeBound` then gives a polynomial run. A sufficient
 condition for progress is that `allows` admits the answers of the measured program,
 `allows a (answer input a)`. Without progress the converse fails: a chain of `n` calls ending in a
 call with no allowed answer has no completed path, so it meets the contract with envelope `0`, and
@@ -67,16 +67,15 @@ theorem PolyRun.polyCostUnder [DecidableEq p.A] (R : PolyRun C bd allows dom)
     (hR : R.machine.Implements program) (answer : α → (a : p.A) → p.B a) :
     ((MeasuredProgram.ofFamily program answer fun _ => 1).contramap
       (Subtype.val : dom → α)).PolyCostUnder (fun _ => allows)
-        fun input => HasSize.size bd.input input.1 := by
+        fun input => HasSize.size bd.input input.val := by
   obtain ⟨c, d, hrounds⟩ := R.rounds_poly
   refine ⟨Polynomial.C c * (Polynomial.X + 1) ^ d, fun input path => ?_⟩
-  have hcharge : (program input.1).IsChargeBoundUnder (fun _ => 1) allows (R.rounds input.1) :=
+  have hcharge : (program input.val).IsChargeBoundUnder (fun _ => 1) allows (R.rounds input.val) :=
     isChargeBoundUnder_iff_costUnder_natCast_le.2 <| by
-      simpa only [Nat.cast_one] using R.costUnder_le_rounds hR input.2
-  have hpath := Path.charge_le_of_isChargeBound
-    ((FreeM.isChargeBoundUnder_iff_restrict _).1 hcharge) path
+      simpa only [Nat.cast_one] using R.costUnder_le_rounds hR input.property
+  have hpath := Path.charge_le_of_isChargeBound ((isChargeBoundUnder_iff_restrict _).1 hcharge) path
   rw [zero_add] at hpath
-  exact hpath.trans ((hrounds input.1).trans_eq (by simp))
+  exact hpath.trans ((hrounds input.val).trans_eq (by simp))
 
 /-- **Sized contracts give runs, with progress.** Suppose an admissible realization implements
 `program`, every state it reaches along allowed answers from an input in `dom` has size at most a
@@ -88,7 +87,7 @@ theorem isPolyRealizableOn_of_polyCostUnder [DecidableEq p.A] (realization : Rea
     (hR : realization.machine.Implements program) (answer : α → (a : p.A) → p.B a)
     (hcost : ((MeasuredProgram.ofFamily program answer fun _ => 1).contramap
       (Subtype.val : dom → α)).PolyCostUnder (fun _ => allows)
-        fun input => HasSize.size bd.input input.1)
+        fun input => HasSize.size bd.input input.val)
     (hprogress : ∀ input ∈ dom, ((program input).restrict allows).ProgramProgress)
     (hspace : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧ ∀ input ∈ dom, ∀ reached,
       realization.machine.ReachableUnder allows (realization.machine.init input) reached →
@@ -96,15 +95,12 @@ theorem isPolyRealizableOn_of_polyCostUnder [DecidableEq p.A] (realization : Rea
     IsPolyRealizableOn C bd allows dom program := by
   obtain ⟨q, hq⟩ := hcost
   obtain ⟨c, k, hck⟩ := q.exists_eval_le_mul_add_one_pow
-  refine isPolyRealizableOn_iff_exists_realization.2 ⟨realization, hR,
-    ⟨fun input => q.eval (HasSize.size bd.input input), ⟨c, k, fun _ => hck _⟩,
-      fun input hinput => ?_⟩, hspace⟩
-  have hcharge : (program input).IsChargeBoundUnder (fun _ => 1) allows
-      (q.eval (HasSize.size bd.input input)) :=
-    (FreeM.isChargeBoundUnder_iff_restrict _).2 <|
-      Path.isChargeBound_of_forall_charge_le (hprogress input hinput) fun path => by
-        rw [zero_add]
-        exact hq ⟨input, hinput⟩ path
-  simpa only [Nat.cast_one] using isChargeBoundUnder_iff_costUnder_natCast_le.1 hcharge
+  obtain ⟨bound, hbound, hle⟩ := hspace
+  have hcharge : ∀ input ∈ dom, (program input).IsChargeBoundUnder (fun _ => 1) allows
+      (q.eval (HasSize.size bd.input input)) := fun input hinput =>
+    (isChargeBoundUnder_iff_restrict _).2 <|
+      Path.isChargeBound_of_forall_charge_le (hprogress input hinput) fun path =>
+        (zero_add _).trans_le (hq ⟨input, hinput⟩ path)
+  exact ⟨PolyRun.ofChargeBound realization hR _ ⟨c, k, fun _ => hck _⟩ hcharge bound hle hbound, hR⟩
 
 end PFunctor.DynSystem.DynComputation

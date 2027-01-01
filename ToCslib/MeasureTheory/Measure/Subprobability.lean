@@ -85,7 +85,7 @@ end
 
 instance (priority := 100) IsProbabilityMeasure.toIsSubprobabilityMeasure (μ : Measure α)
     [IsProbabilityMeasure μ] : IsSubprobabilityMeasure μ :=
-  ⟨le_of_eq (measure_univ (μ := μ))⟩
+  ⟨measure_univ.le⟩
 
 instance : IsSubprobabilityMeasure (0 : Measure α) := ⟨by simp⟩
 
@@ -115,8 +115,8 @@ instance Measure.isSubprobabilityMeasure_map (μ : Measure α) [IsSubprobability
     rw [Measure.map_apply_of_aemeasurable hf MeasurableSet.univ, Set.preimage_univ]
     exact measure_univ_le μ
   · by_cases hμ : μ = 0
-    · subst μ
-      simpa only [Measure.map_zero] using (inferInstance : IsSubprobabilityMeasure (0 : Measure β))
+    · rw [hμ, Measure.map_zero]
+      infer_instance
     · rw [Measure.map_of_not_aemeasurable_of_ne_zero hf hμ]
       infer_instance
 

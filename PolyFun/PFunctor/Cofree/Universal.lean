@@ -98,28 +98,17 @@ lens, across independent source and target generator universes. -/
 theorem cogenerator_comp_map {Q : PFunctor.{uA₂, uB₂}}
     (lens : Lens P Q) :
     cogenerator Q ∘ₗ map lens = lens ∘ₗ cogenerator P := by
-  let hA : ∀ tree,
-      (cogenerator Q ∘ₗ map lens).toFunA tree =
-        (lens ∘ₗ cogenerator P).toFunA tree :=
-    M.head_mapLens lens
-  refine Lens.ext _ _ hA ?_
+  apply Lens.ext_mapObj
   intro tree
   have hhead := M.head_mapLens lens tree
-  cases hhead
-  have hproof : hA tree = rfl := Subsingleton.elim _ _
-  rw [hproof]
-  funext direction
-  dsimp only [Lens.comp, cogenerator, map]
+  refine Obj.ext hhead (Function.hfunext (congrArg Q.B hhead) ?_)
+  intro (direction : Q.B (M.head (M.mapLens lens tree))) _ hdirection
+  obtain rfl := (cast_eq_iff_heq (e := congrArg Q.B hhead)).2 hdirection
+  apply heq_of_eq
   change M.Vertex.pullMapLens lens tree
-      (.child direction
-        (.root (M.children (M.mapLens lens tree) direction))) =
-    .child (lens.toFunB (M.head tree) direction)
-      (.root (M.children tree
-        (lens.toFunB (M.head tree) direction)))
-  rw [M.Vertex.pullMapLens_child,
-    M.Vertex.castEquiv_root (M.children_mapLens lens tree direction),
-    M.Vertex.pullMapLens_root]
-  rfl
+      (.child direction (.root (M.children (M.mapLens lens tree) direction))) =
+    .child (M.pullDirection lens tree direction) (.root _)
+  rw [M.Vertex.pullMapLens_child, M.Vertex.castEquiv_root, M.Vertex.pullMapLens_root]
 
 /-! ## The outgoing category of the cofree comonoid -/
 
@@ -163,13 +152,8 @@ theorem dest_unfoldShape (lens : Lens C.carrier P)
       .mk (lens.toFunA object) (fun direction =>
         unfoldShape C lens
           (Comonoid.target C object
-            (lens.toFunB object direction))) := by
-  simpa only [unfoldShape, Obj.fst_mk, Obj.snd_mk] using
-    M.dest_corec_apply
-      (fun current =>
-        .mk (lens.toFunA current) (fun direction =>
-          Comonoid.target C current (lens.toFunB current direction)))
-      object
+            (lens.toFunB object direction))) :=
+  M.dest_corec_apply _ object
 
 /-- The root position of a coiterated tree is the position exposed by the
 generator lens. -/
@@ -195,17 +179,8 @@ theorem children_unfoldShape (lens : Lens C.carrier P)
     M.children (unfoldShape C lens object) direction =
       unfoldShape C lens
         (Comonoid.target C object
-          (unfoldRootDirection C lens object direction)) := by
-  have h := M.dest_corec_apply
-    (fun current =>
-      ⟨lens.toFunA current, fun currentDirection =>
-        Comonoid.target C current
-          (lens.toFunB current currentDirection)⟩)
-    object
-  have hA := congrArg Sigma.fst h
-  have hB := (Sigma.ext_iff.mp h).2
-  cases hA
-  exact congrFun (eq_of_heq hB) direction
+          (unfoldRootDirection C lens object direction)) :=
+  congr_heq (Obj.ext_iff.mp (dest_unfoldShape C lens object)).2 (cast_heq _ direction).symm
 
 /-- Pull a finite vertex of a coiterated tree back to the composite outgoing
 arrow of `C` represented by that path. -/
@@ -281,37 +256,17 @@ theorem subtree_unfoldShape (lens : Lens C.carrier P) :
         unfoldShape C lens
           (Comonoid.target C object
             (unfoldDirection C lens object vertex))
-  | object, .root _ => by simp_all
+  | object, .root _ => by simp
   | object, .child direction next => by
       let first := unfoldRootDirection C lens object direction
       let childEq := children_unfoldShape C lens object direction
-      let next' := M.Vertex.castEquiv childEq next
-      let rest := unfoldDirection C lens
-        (Comonoid.target C object first) next'
-      have ih := subtree_unfoldShape lens
-        (Comonoid.target C object first) next'
-      have hsub : M.Vertex.subtree next' = M.Vertex.subtree next :=
-        M.Vertex.subtree_castEquiv childEq next
-      rw [unfoldDirection_child]
-      change M.Vertex.subtree next =
-        unfoldShape C lens
-          (Comonoid.target C object
-            (Comonoid.compose C object first rest))
-      calc
-        M.Vertex.subtree next = M.Vertex.subtree next' := hsub.symm
-        _ = unfoldShape C lens
-            (Comonoid.target C
-              (Comonoid.target C object first) rest) := ih
-        _ = unfoldShape C lens
-            (Comonoid.target C object
-              (Comonoid.compose C object first rest)) := by
-          rw [Comonoid.target_compose]
+      have ih := subtree_unfoldShape lens (Comonoid.target C object first)
+        (M.Vertex.castEquiv childEq next)
+      rw [M.Vertex.subtree_child, unfoldDirection_child, Comonoid.target_compose, ← ih,
+        M.Vertex.subtree_castEquiv]
 termination_by _ vertex => M.Vertex.depth vertex
 decreasing_by
-  calc
-    M.Vertex.depth next' = M.Vertex.depth next :=
-      M.Vertex.depth_castEquiv childEq next
-    _ < M.Vertex.depth (.child direction next) := Nat.lt_succ_self _
+  exact (M.Vertex.depth_castEquiv childEq next).trans_lt (Nat.lt_succ_self _)
 
 private theorem vertex_cast_append {tree tree' : M P} (h : tree = tree')
     (initial : M.Vertex tree)
@@ -349,154 +304,54 @@ theorem unfoldDirection_append (lens : Lens C.carrier P) :
             (M.Vertex.castEquiv
               (subtree_unfoldShape C lens object initial) suffix))
   | object, .root _, suffix => by
-      let actualDirection := unfoldDirection C lens object
-        (.root (unfoldShape C lens object))
-      let actualTarget := Comonoid.target C object actualDirection
-      let actualVertex := M.Vertex.castEquiv
-        (subtree_unfoldShape C lens object
-          (.root (unfoldShape C lens object))) suffix
-      let identityTarget :=
-        Comonoid.target C object (Comonoid.identity C object)
-      let canonicalVertex := M.Vertex.castEquiv
-        (congrArg (unfoldShape C lens)
-          (Comonoid.target_identity C object).symm) suffix
-      have hdirection : actualDirection = Comonoid.identity C object :=
-        unfoldDirection_root C lens object
-      have htarget : actualTarget = identityTarget :=
-        congrArg (Comonoid.target C object) hdirection
-      have hvertex : actualVertex ≍ canonicalVertex :=
-        (cast_heq _ suffix).trans (cast_heq _ suffix).symm
-      have htail :
-          unfoldDirection C lens actualTarget actualVertex ≍
-            unfoldDirection C lens identityTarget canonicalVertex :=
-        unfoldDirection_heq C lens htarget hvertex
-      have hcanonical :
-          unfoldDirection C lens identityTarget canonicalVertex =
-            cast (congrArg C.carrier.B
-              (Comonoid.target_identity C object).symm)
-              (unfoldDirection C lens object suffix) :=
-        unfoldDirection_cast_object C lens
-          (Comonoid.target_identity C object).symm suffix
-      have hcompose :
-          Comonoid.compose C object actualDirection
-              (unfoldDirection C lens actualTarget actualVertex) =
-            Comonoid.compose C object (Comonoid.identity C object)
-              (unfoldDirection C lens identityTarget canonicalVertex) :=
-        compose_heq C object (heq_of_eq hdirection) htail
-      simp only [M.Vertex.root_append]
-      exact (hcompose.trans (by simp_all)).symm
+      have hroot (first : C.carrier.B object) (hfirst : first = Comonoid.identity C object)
+          (h : unfoldShape C lens object = unfoldShape C lens (Comonoid.target C object first)) :
+          unfoldDirection C lens object suffix =
+            Comonoid.compose C object first
+              (unfoldDirection C lens _ (M.Vertex.castEquiv h suffix)) := by
+        subst hfirst
+        rw [unfoldDirection_cast_object C lens (Comonoid.target_identity C object).symm,
+          Comonoid.identity_compose]
+      exact hroot _ (unfoldDirection_root C lens object) _
   | object, .child direction next, suffix => by
       let first := unfoldRootDirection C lens object direction
-      let childEq :
-          M.children (unfoldShape C lens object) direction =
-            unfoldShape C lens (Comonoid.target C object first) := by
-        simpa only [first] using
-          children_unfoldShape C lens object direction
+      let childEq := children_unfoldShape C lens object direction
       let next' := M.Vertex.castEquiv childEq next
-      let subtreeEq := M.Vertex.subtree_castEquiv childEq next
-      let suffix' := M.Vertex.castEquiv subtreeEq.symm suffix
-      let rest := unfoldDirection C lens
-        (Comonoid.target C object first) next'
-      let final := Comonoid.target C
-        (Comonoid.target C object first) rest
+      let suffix' := M.Vertex.castEquiv (M.Vertex.subtree_castEquiv childEq next).symm suffix
+      let rest := unfoldDirection C lens (Comonoid.target C object first) next'
       let finalVertex := M.Vertex.castEquiv
-        (subtree_unfoldShape C lens
-          (Comonoid.target C object first) next') suffix'
-      have ih := unfoldDirection_append lens
-        (Comonoid.target C object first) next' suffix'
-      let compositeTarget :=
-        Comonoid.target C object (Comonoid.compose C object first rest)
-      let compositeSubtreeEq :
-          M.Vertex.subtree (.child direction next) =
-            unfoldShape C lens compositeTarget := by
-        simpa only [unfoldDirection_child] using
-          subtree_unfoldShape C lens object (.child direction next)
-      let compositeVertex := M.Vertex.castEquiv compositeSubtreeEq suffix
-      have htarget : compositeTarget = final :=
-        Comonoid.target_compose C object first rest
-      have hvertices : compositeVertex ≍ finalVertex := by
-        have hcomposite : compositeVertex ≍ suffix :=
-          M.Vertex.castEquiv_heq compositeSubtreeEq suffix
-        have hfinal : finalVertex ≍ suffix' :=
-          M.Vertex.castEquiv_heq
-            (subtree_unfoldShape C lens (Comonoid.target C object first) next')
-            suffix'
-        have hsuffix : suffix' ≍ suffix :=
-          M.Vertex.castEquiv_heq subtreeEq.symm suffix
-        exact hcomposite.trans (hfinal.trans hsuffix).symm
-      have harrows :
-          unfoldDirection C lens compositeTarget compositeVertex ≍
-            unfoldDirection C lens final finalVertex :=
-        unfoldDirection_heq C lens htarget hvertices
-      have htail :
-          unfoldDirection C lens compositeTarget compositeVertex =
-            cast (congrArg C.carrier.B htarget.symm)
-              (unfoldDirection C lens final finalVertex) := by
-        exact eq_of_heq (harrows.trans
-          (cast_heq (congrArg C.carrier.B htarget.symm)
-            (unfoldDirection C lens final finalVertex)).symm)
-      have hnormalized :
-          unfoldDirection C lens object
-              (M.Vertex.append (.child direction next) suffix) =
-            Comonoid.compose C object
-              (Comonoid.compose C object first rest)
-              (unfoldDirection C lens compositeTarget compositeVertex) := by
-        calc
-          unfoldDirection C lens object
-              (M.Vertex.append (.child direction next) suffix) =
-              Comonoid.compose C object first
-                (unfoldDirection C lens
-                  (Comonoid.target C object first)
-                  (M.Vertex.castEquiv childEq
-                    (M.Vertex.append next suffix))) := by
-            rw [M.Vertex.child_append, unfoldDirection_child]
-          _ = Comonoid.compose C object first
-                (Comonoid.compose C (Comonoid.target C object first) rest
-                  (unfoldDirection C lens final finalVertex)) := by
-            rw [vertex_cast_append childEq next suffix, ih]
-          _ = Comonoid.compose C object
-                (Comonoid.compose C object first rest)
-                (cast (congrArg C.carrier.B htarget.symm)
-                  (unfoldDirection C lens final finalVertex)) :=
-            (Comonoid.compose_assoc C object first rest
-              (unfoldDirection C lens final finalVertex)).symm
-          _ = Comonoid.compose C object
-                (Comonoid.compose C object first rest)
-                (unfoldDirection C lens compositeTarget compositeVertex) := by
-            rw [htail]
-      let actualDirection :=
-        unfoldDirection C lens object (.child direction next)
-      let actualTarget := Comonoid.target C object actualDirection
-      let actualVertex := M.Vertex.castEquiv
-        (subtree_unfoldShape C lens object (.child direction next)) suffix
-      have hdirection :
-          actualDirection = Comonoid.compose C object first rest := by
-        simpa only [actualDirection, first, rest, next', childEq] using
-          unfoldDirection_child C lens object direction next
-      have hactualTarget : actualTarget = compositeTarget :=
-        congrArg (Comonoid.target C object) hdirection
-      have hactualVertex : actualVertex ≍ compositeVertex := by
-        exact (cast_heq _ suffix).trans (cast_heq _ suffix).symm
-      have hactualTail :
-          unfoldDirection C lens actualTarget actualVertex ≍
-            unfoldDirection C lens compositeTarget compositeVertex :=
-        unfoldDirection_heq C lens hactualTarget hactualVertex
+        (subtree_unfoldShape C lens (Comonoid.target C object first) next') suffix'
+      have ih := unfoldDirection_append lens (Comonoid.target C object first) next' suffix'
+      have hdirection : unfoldDirection C lens object (.child direction next) =
+          Comonoid.compose C object first rest :=
+        unfoldDirection_child C lens object direction next
+      have htarget : Comonoid.target C (Comonoid.target C object first) rest =
+          Comonoid.target C object (unfoldDirection C lens object (.child direction next)) := by
+        rw [hdirection, Comonoid.target_compose]
+      have hvertex : finalVertex ≍ M.Vertex.castEquiv
+          (subtree_unfoldShape C lens object (.child direction next)) suffix :=
+        ((M.Vertex.castEquiv_heq _ _).trans (M.Vertex.castEquiv_heq _ suffix)).trans
+          (M.Vertex.castEquiv_heq _ suffix).symm
       calc
-        unfoldDirection C lens object
-            (M.Vertex.append (.child direction next) suffix) =
-            Comonoid.compose C object
-              (Comonoid.compose C object first rest)
-              (unfoldDirection C lens compositeTarget compositeVertex) :=
-          hnormalized
-        _ = Comonoid.compose C object actualDirection
-              (unfoldDirection C lens actualTarget actualVertex) :=
-          compose_heq C object (heq_of_eq hdirection.symm) hactualTail.symm
+        unfoldDirection C lens object (M.Vertex.append (.child direction next) suffix) =
+            Comonoid.compose C object first
+              (unfoldDirection C lens (Comonoid.target C object first)
+                (M.Vertex.castEquiv childEq (M.Vertex.append next suffix))) := by
+          rw [M.Vertex.child_append, unfoldDirection_child]
+        _ = Comonoid.compose C object first
+              (Comonoid.compose C (Comonoid.target C object first) rest
+                (unfoldDirection C lens _ finalVertex)) := by
+          rw [vertex_cast_append childEq next suffix, ih]
+        _ = Comonoid.compose C object (Comonoid.compose C object first rest)
+              (cast (congrArg C.carrier.B (Comonoid.target_compose C object first rest).symm)
+                (unfoldDirection C lens _ finalVertex)) :=
+          (Comonoid.compose_assoc C object first rest _).symm
+        _ = _ :=
+          compose_heq C object (heq_of_eq hdirection.symm)
+            ((cast_heq _ _).trans (unfoldDirection_heq C lens htarget hvertex))
   termination_by _ initial _ => M.Vertex.depth initial
   decreasing_by
-    calc
-      M.Vertex.depth next' = M.Vertex.depth next :=
-        M.Vertex.depth_castEquiv childEq next
-      _ < M.Vertex.depth (.child direction next) := Nat.lt_succ_self _
+    exact (M.Vertex.depth_castEquiv childEq next).trans_lt (Nat.lt_succ_self _)
 
 /-- The carrier lens obtained by coiteration. -/
 @[implicit_reducible]
@@ -534,24 +389,9 @@ def extend
     (C : Comonoid.{max uA uB, max uA uB})
     (lens : Lens C.carrier P) : Comonoid.Hom C (comonoid P) :=
   Comonoid.Hom.ofCategoryLaws (unfoldLens C lens)
-    (fun object => by simp_all)
-    (fun object vertex => by
-      change unfoldShape C lens
-          (Comonoid.target C object
-            (unfoldDirection C lens object vertex)) =
-        M.Vertex.subtree vertex
-      exact (subtree_unfoldShape C lens object vertex).symm)
-    (fun object initial suffix => by
-      change unfoldDirection C lens object
-          (M.Vertex.append initial suffix) =
-        Comonoid.compose C object
-          (unfoldDirection C lens object initial)
-          (unfoldDirection C lens
-            (Comonoid.target C object
-              (unfoldDirection C lens object initial))
-            (M.Vertex.castEquiv
-              (subtree_unfoldShape C lens object initial) suffix))
-      exact unfoldDirection_append C lens object initial suffix)
+    (unfoldDirection_root C lens)
+    (fun object vertex => (subtree_unfoldShape C lens object vertex).symm)
+    (unfoldDirection_append C lens)
 
 @[simp]
 theorem extend_toLens
@@ -564,27 +404,18 @@ theorem extend_toLens
 @[simp]
 theorem cogenerator_comp_unfoldLens (lens : Lens C.carrier P) :
     cogenerator P ∘ₗ unfoldLens C lens = lens := by
-  let hA : ∀ object,
-      (cogenerator P ∘ₗ unfoldLens C lens).toFunA object =
-        lens.toFunA object :=
-    head_unfoldShape C lens
-  refine Lens.ext _ _ hA ?_
+  apply Lens.ext_mapObj
   intro object
   have hhead := head_unfoldShape C lens object
-  cases hhead
-  have hproof : hA object = rfl := Subsingleton.elim _ _
-  rw [hproof]
-  funext direction
-  dsimp only [Lens.comp, unfoldLens, cogenerator]
+  refine Obj.ext hhead (Function.hfunext (congrArg P.B hhead) ?_)
+  intro (direction : P.B (M.head (unfoldShape C lens object))) _ hdirection
+  obtain rfl := (cast_eq_iff_heq (e := congrArg P.B hhead)).2 hdirection
+  apply heq_of_eq
   change unfoldDirection C lens object
-      (.child direction
-        (.root (M.children (unfoldShape C lens object) direction))) =
-    lens.toFunB object direction
-  rw [unfoldDirection_child,
-    M.Vertex.castEquiv_root (children_unfoldShape C lens object direction),
-    unfoldDirection_root,
+      (.child direction (.root (M.children (unfoldShape C lens object) direction))) =
+    unfoldRootDirection C lens object direction
+  rw [unfoldDirection_child, M.Vertex.castEquiv_root, unfoldDirection_root,
     Comonoid.compose_identity]
-  rfl
 
 /-- Restricting a cofree extension recovers its generator lens. -/
 @[simp]
@@ -605,12 +436,8 @@ private theorem hom_target_oneLayer
             (.child direction
               (.root (M.children
                 (hom.toLens.toFunA object) direction))))) =
-      M.children (hom.toLens.toFunA object) direction := by
-  simpa only [comonoid_target, M.Vertex.subtree_child,
-    M.Vertex.subtree_root] using
-    hom.map_target object
-      (.child direction
-        (.root (M.children (hom.toLens.toFunA object) direction)))
+      M.children (hom.toLens.toFunA object) direction :=
+  hom.map_target object (.child direction (.root _))
 
 /-- The object map of a retrofunctor into the cofree comonoid is the
 coiteration of its restriction to one-layer generators. -/
@@ -629,16 +456,9 @@ theorem unfoldShape_restrict
     (fun source tree => hom.toLens.toFunA source = tree)
     object (hom.toLens.toFunA object) rfl ?_
   rintro source _ rfl
-  let tree := hom.toLens.toFunA source
-  refine ⟨M.head tree,
-    fun direction =>
-      Comonoid.target C source
-        ((restrict C hom).toFunB source direction),
-    fun direction => M.children tree direction, ?_, ?_, ?_⟩
-  · rfl
-  · rfl
-  · intro direction
-    exact hom_target_oneLayer C hom source direction
+  exact ⟨M.head (hom.toLens.toFunA source),
+    fun direction => Comonoid.target C source ((restrict C hom).toFunB source direction),
+    M.children (hom.toLens.toFunA source), rfl, rfl, hom_target_oneLayer C hom source⟩
 
 private theorem homDirection_heq
     (C : Comonoid.{max uA uB, max uA uB})
@@ -663,115 +483,44 @@ private theorem unfoldDirection_restrict
           (M.Vertex.castEquiv
             (unfoldShape_restrict C hom object) vertex)
   | object, .root _ => by
-      have hcast :
-          M.Vertex.castEquiv
-            (unfoldShape_restrict C hom object)
-              (.root (unfoldShape C (restrict C hom) object)) =
-            .root (hom.toLens.toFunA object) :=
-        M.Vertex.castEquiv_root (unfoldShape_restrict C hom object)
-      calc
-        unfoldDirection C (restrict C hom) object
-            (.root (unfoldShape C (restrict C hom) object)) =
-            Comonoid.identity C object :=
-          unfoldDirection_root C (restrict C hom) object
-        _ = hom.toLens.toFunB object
-              (.root (hom.toLens.toFunA object)) := by
-          simpa only [comonoid_identity] using
-            (hom.map_identity object).symm
-        _ = hom.toLens.toFunB object
-              (M.Vertex.castEquiv
-                (unfoldShape_restrict C hom object)
-                (.root (unfoldShape C (restrict C hom) object))) :=
-          congrArg (hom.toLens.toFunB object) hcast.symm
+      rw [unfoldDirection_root, M.Vertex.castEquiv_root]
+      exact (hom.map_identity object).symm
   | object, .child direction next => by
       let shapeEq := unfoldShape_restrict C hom object
       let mappedDirection := M.castDirection shapeEq direction
-      let mappedNext := M.Vertex.castEquiv
-        (M.children_castDirection shapeEq direction) next
+      let mappedNext := M.Vertex.castEquiv (M.children_castDirection shapeEq direction) next
       let firstVertex : M.Vertex (hom.toLens.toFunA object) :=
-        .child mappedDirection
-          (.root (M.children (hom.toLens.toFunA object) mappedDirection))
-      let rootDirection :=
-        unfoldRootDirection C (restrict C hom) object direction
+        .child mappedDirection (.root (M.children (hom.toLens.toFunA object) mappedDirection))
       let first := hom.toLens.toFunB object firstVertex
-      have hfirst : rootDirection = first := rfl
-      let childEq := children_unfoldShape C (restrict C hom) object direction
-      let nativeNext := M.Vertex.castEquiv childEq next
-      let nextObject := Comonoid.target C object rootDirection
-      let rest := unfoldDirection C (restrict C hom) nextObject nativeNext
-      have ih := unfoldDirection_restrict
-        (C := C) hom nextObject nativeNext
-      let ihVertex := M.Vertex.castEquiv
-        (unfoldShape_restrict C hom nextObject) nativeNext
-      let homNext := M.Vertex.castEquiv
-        (hom.map_target object firstVertex).symm mappedNext
-      let homNextObject := Comonoid.target C object first
-      have hnextObject : nextObject = homNextObject :=
-        congrArg (Comonoid.target C object) hfirst
-      have hvertices : ihVertex ≍ homNext := by
-        have hih : ihVertex ≍ nativeNext :=
-          M.Vertex.castEquiv_heq (unfoldShape_restrict C hom nextObject) nativeNext
-        have hnative : nativeNext ≍ next := M.Vertex.castEquiv_heq childEq next
-        have hmapped : mappedNext ≍ next :=
-          M.Vertex.castEquiv_heq (M.children_castDirection shapeEq direction) next
-        have hhom : homNext ≍ mappedNext :=
-          M.Vertex.castEquiv_heq (hom.map_target object firstVertex).symm mappedNext
-        exact (hih.trans hnative).trans (hhom.trans hmapped).symm
-      have hhomDirections :
-          hom.toLens.toFunB nextObject ihVertex ≍
-            hom.toLens.toFunB homNextObject homNext :=
-        homDirection_heq C hom hnextObject hvertices
-      have hrest : rest ≍ hom.toLens.toFunB homNextObject homNext :=
-        (heq_of_eq ih).trans hhomDirections
-      have hcompose :
-          Comonoid.compose C object rootDirection rest =
-            Comonoid.compose C object first
-              (hom.toLens.toFunB homNextObject homNext) :=
-        compose_heq C object (heq_of_eq hfirst) hrest
-      have hmap :
-          hom.toLens.toFunB object
-              (M.Vertex.append firstVertex mappedNext) =
-            Comonoid.compose C object first
-              (hom.toLens.toFunB homNextObject homNext) := by
-        let rawNext := cast (congrArg (comonoid P).carrier.B
-          (hom.map_target object firstVertex).symm) mappedNext
-        have hraw :
-            hom.toLens.toFunB object
-                (M.Vertex.append firstVertex mappedNext) =
-              Comonoid.compose C object
-                (hom.toLens.toFunB object firstVertex)
-                (hom.toLens.toFunB
-                  (Comonoid.target C object
-                    (hom.toLens.toFunB object firstVertex)) rawNext) := by
-          simpa only [comonoid_compose, rawNext] using
-            hom.map_compose object firstVertex mappedNext
-        have hrawVertices : rawNext ≍ homNext :=
-          (cast_heq _ mappedNext).trans (cast_heq _ mappedNext).symm
-        exact hraw.trans
-          (compose_heq C object (heq_of_eq rfl) (homDirection_heq C hom rfl hrawVertices))
-      have hmappedVertex :
-          M.Vertex.castEquiv shapeEq (.child direction next) =
-            M.Vertex.append firstVertex mappedNext := by
-        rw [M.Vertex.castEquiv_child]
-        rfl
+      let nativeNext := M.Vertex.castEquiv
+        (children_unfoldShape C (restrict C hom) object direction) next
+      have ih := unfoldDirection_restrict (C := C) hom (Comonoid.target C object first) nativeNext
+      have hvertices :
+          M.Vertex.castEquiv (unfoldShape_restrict C hom _) nativeNext ≍
+            cast (congrArg (comonoid P).carrier.B (hom.map_target object firstVertex).symm)
+              mappedNext :=
+        ((M.Vertex.castEquiv_heq _ _).trans (M.Vertex.castEquiv_heq _ next)).trans
+          ((cast_heq _ _).trans (M.Vertex.castEquiv_heq _ next)).symm
       calc
-        unfoldDirection C (restrict C hom) object
-            (.child direction next) =
-            Comonoid.compose C object rootDirection rest := by
-          rw [unfoldDirection_child]
+        unfoldDirection C (restrict C hom) object (.child direction next) =
+            Comonoid.compose C object first
+              (unfoldDirection C (restrict C hom) (Comonoid.target C object first) nativeNext) :=
+          unfoldDirection_child C (restrict C hom) object direction next
         _ = Comonoid.compose C object first
-              (hom.toLens.toFunB homNextObject homNext) := hcompose
+              (hom.toLens.toFunB (Comonoid.target C object first)
+                (cast (congrArg (comonoid P).carrier.B
+                  (hom.map_target object firstVertex).symm) mappedNext)) :=
+          compose_heq C object HEq.rfl
+            ((heq_of_eq ih).trans (homDirection_heq C hom rfl hvertices))
+        _ = hom.toLens.toFunB object (M.Vertex.append firstVertex mappedNext) :=
+          (hom.map_compose object firstVertex mappedNext).symm
         _ = hom.toLens.toFunB object
-              (M.Vertex.append firstVertex mappedNext) := hmap.symm
-        _ = hom.toLens.toFunB object
-              (M.Vertex.castEquiv shapeEq (.child direction next)) := by
-          exact congrArg (hom.toLens.toFunB object) hmappedVertex.symm
+              (M.Vertex.castEquiv shapeEq (.child direction next)) :=
+          congrArg (hom.toLens.toFunB object)
+            (M.Vertex.castEquiv_child shapeEq direction next).symm
   termination_by _ vertex => M.Vertex.depth vertex
   decreasing_by
-    calc
-      M.Vertex.depth nativeNext = M.Vertex.depth next :=
-        M.Vertex.depth_castEquiv childEq next
-      _ < M.Vertex.depth (.child direction next) := Nat.lt_succ_self _
+    exact (M.Vertex.depth_castEquiv _ next).trans_lt (Nat.lt_succ_self _)
 
 /-- Extending the restriction of a retrofunctor into the cofree polynomial
 comonoid recovers the original retrofunctor. -/
@@ -781,24 +530,13 @@ theorem extend_restrict
     (hom : Comonoid.Hom C (comonoid P)) :
     extend C (restrict C hom) = hom := by
   apply Comonoid.Hom.ext
-  let hA : ∀ object,
-      (extend C (restrict C hom)).toLens.toFunA object =
-        hom.toLens.toFunA object :=
-    unfoldShape_restrict C hom
-  refine Lens.ext _ _ hA ?_
+  apply Lens.ext_mapObj
   intro object
-  apply eq_of_heq
-  have hraw :
-      (extend C (restrict C hom)).toLens.toFunB object ≍
-        hom.toLens.toFunB object := by
-    apply Function.hfunext (congrArg M.Vertex (hA object))
-    intro vertex vertex' hvertex
-    have hcast :
-        M.Vertex.castEquiv (hA object) vertex = vertex' :=
-      (cast_eq_iff_heq).2 hvertex
-    subst vertex'
-    exact heq_of_eq (unfoldDirection_restrict C hom object vertex)
-  grind
+  have hshape := unfoldShape_restrict C hom object
+  refine Obj.ext hshape (Function.hfunext (congrArg M.Vertex hshape) ?_)
+  intro vertex _ hvertex
+  obtain rfl := (cast_eq_iff_heq (e := congrArg M.Vertex hshape)).2 hvertex
+  exact heq_of_eq (unfoldDirection_restrict C hom object vertex)
 
 /-- The cofree polynomial comonoid's universal property as an equivalence
 between retrofunctors into it and lenses into its generator polynomial. -/
@@ -825,10 +563,8 @@ theorem homEquiv_naturality_left
     (pre : Comonoid.Hom C₁ C₂)
     (hom : Comonoid.Hom C₂ (comonoid P)) :
     homEquiv (P := P) C₁ (pre.comp hom) =
-      homEquiv (P := P) C₂ hom ∘ₗ pre.toLens := by
-  change cogenerator P ∘ₗ (hom.toLens ∘ₗ pre.toLens) =
-    (cogenerator P ∘ₗ hom.toLens) ∘ₗ pre.toLens
-  exact (Lens.comp_assoc (cogenerator P) hom.toLens pre.toLens).symm
+      homEquiv (P := P) C₂ hom ∘ₗ pre.toLens :=
+  rfl
 
 /-- The cofree hom-set equivalence is natural in its generator polynomial. -/
 theorem homEquiv_naturality_right
@@ -837,10 +573,8 @@ theorem homEquiv_naturality_right
     (lens : Lens P Q)
     (hom : Comonoid.Hom C (comonoid P)) :
     homEquiv (P := Q) C (hom.comp (mapHom lens)) =
-      lens ∘ₗ homEquiv (P := P) C hom := by
-  change cogenerator Q ∘ₗ (map lens ∘ₗ hom.toLens) =
-    lens ∘ₗ (cogenerator P ∘ₗ hom.toLens)
-  rw [← Lens.comp_assoc, cogenerator_comp_map, Lens.comp_assoc]
+      lens ∘ₗ homEquiv (P := P) C hom :=
+  congrArg (· ∘ₗ hom.toLens) (cogenerator_comp_map lens)
 
 end CofreeP
 end PFunctor

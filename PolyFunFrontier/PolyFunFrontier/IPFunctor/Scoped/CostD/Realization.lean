@@ -34,7 +34,7 @@ polynomial (`hcost`), each count is at most the length of its encoding or a step
 charges cover the length of each answer the handler can give (`hcallOut`), up to constants.
 
 Primitives and calls take and return the data of first-order arities. Their encodings come from the
-encodings `enc` of the ground codes: a pair by `encPair`, a value of a sum by `encSum` and the unit
+encodings `enc` of the ground codes: a pair by `encProd`, a value of a sum by `encSum` and the unit
 by `encUnit` (`encData`). The first two are the product and sum of `StepClass.multiTapePolyTime`,
 and `encUnit` is the unit of the leaf representation, so `encData` is the structural representation
 of data that `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` takes (`LeafRepr.data`), and a
@@ -167,22 +167,22 @@ variable {B : Ground.{0}} {E : Effect B}
 /-! ## Encodings of first-order data -/
 
 /-- The encoding of the data of a first-order arity, from the encodings `enc` of the ground codes:
-a pair by `encPair`, a value of a sum by `encSum`, and the unit by `encUnit`. -/
+a pair by `encProd`, a value of a sum by `encSum`, and the unit by `encUnit`. -/
 @[expose] def encData (enc : ∀ g, B.den g ↪ List Bool) : (a : FOTy B.G) → a.den B.den ↪ List Bool
   | .base g => enc g
   | .unit => encUnit
-  | .prod a b => encPair (encData enc a) (encData enc b)
+  | .prod a b => encProd (encData enc a) (encData enc b)
   | .sum a b => encSum (encData enc a) (encData enc b)
 
 /-- `encData` is the structural representation of data (`LeafRepr.data`) in
-`StepClass.multiTapePolyTime`, whose products and sums are `encPair` and `encSum`, at the leaf
+`StepClass.multiTapePolyTime`, whose products and sums are `encProd` and `encSum`, at the leaf
 representation whose unit is `encUnit`. -/
 private theorem data_eq_encData (enc : ∀ g, B.den g ↪ List Bool) (encCount : ℕ ↪ List Bool) :
     (a : FOTy B.G) →
       (⟨enc, encCount, encUnit⟩ : LeafRepr StepClass.multiTapePolyTime.{0} B).data a = encData enc a
   | .base _ | .unit => rfl
   | .prod a b =>
-    congrArg₂ encPair (data_eq_encData enc encCount a) (data_eq_encData enc encCount b)
+    congrArg₂ encProd (data_eq_encData enc encCount a) (data_eq_encData enc encCount b)
   | .sum a b =>
     congrArg₂ encSum (data_eq_encData enc encCount a) (data_eq_encData enc encCount b)
 
@@ -196,8 +196,8 @@ private theorem leafMaxData_le_length (enc : ∀ g, B.den g ↪ List Bool)
   | .prod a b, d => by
     have ha := leafMaxData_le_length enc encCount a d.1
     have hb := leafMaxData_le_length enc encCount b d.2
-    change max _ _ ≤ (encPair (encData enc a) (encData enc b) d).length
-    rw [length_encPair]
+    change max _ _ ≤ (encProd (encData enc a) (encData enc b) d).length
+    rw [length_encProd]
     omega
   | .sum a _, .inl d => by
     have ha := leafMaxData_le_length enc encCount a d
@@ -244,26 +244,27 @@ theorem isPPTOn_den_of_costUnder_le
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c)
     {bound : ℕ × B.den gIn → ℕ}
-    (hpoly : PolyBounded (fun p => (encPair encCount (enc gIn) p).length) bound)
+    (hpoly : PolyBounded (fun p => (encProd encCount (enc gIn) p).length) bound)
     (hcost : ∀ p : ℕ × B.den gIn,
       FreeM.costUnder (Sum.elim q id)
         (allowsLeft fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
         (t.eval π (counterEnv p.1 p.2)) ≤ (bound p : ℕ∞)) :
-    IsPPTOn (encPair encCount (enc gIn)) (enc gOut)
+    IsPPTOn (encProd encCount (enc gIn)) (enc gOut)
       fun p => (t.den (counterEnv p.1 p.2)).liftM H := by
   classical
   have : Finite t.queries := t.queries_finite.to_subtype
   -- The operations the term calls are the kinds of request; each is answered as `H` answers it.
   let procedure (k : t.queries) :
-      Handler Cslib.ProbComp (monomial ((E.dom k.1).den B.den) ((E.cod k.1).den B.den)) :=
-    ⟨fun x => H ⟨k.1, x⟩⟩
+      Handler Cslib.ProbComp (monomial ((E.dom k.val).den B.den) ((E.cod k.val).den B.den)) :=
+    ⟨fun x => H ⟨k.val, x⟩⟩
   have access := SigmaAccess.of_isPPTOn (encFinite t.queries)
-    (encPayload := fun k => encData enc (E.dom k.1))
-    (encAnswer := fun k => encData enc (E.cod k.1)) (procedure := procedure) fun k => hH k.1 k.2
-  let pos := encSigma (encFinite t.queries) fun k => encData enc (E.dom k.1)
+    (encPayload := fun k => encData enc (E.dom k.val))
+    (encAnswer := fun k => encData enc (E.cod k.val)) (procedure := procedure)
+    fun k => hH k.val k.property
+  let pos := encSigma (encFinite t.queries) fun k => encData enc (E.dom k.val)
   let bd : Boundary multiTapePolyTime (E.restrict t.queries).toPFunctor (ℕ × B.den gIn)
       (B.den gOut) :=
-    ⟨encPair encCount (enc gIn), enc gOut, pos, encSigmaIdx pos fun k => encData enc (E.cod k.1)⟩
+    ⟨encProd encCount (enc gIn), enc gOut, pos, encSigmaIdx pos fun k => encData enc (E.cod k.val)⟩
   have hdata := data_eq_encData enc encCount
   -- The restricted term costs what the term costs, over the answers `H` can give.
   have hcost' : ∀ p : ℕ × B.den gIn,
@@ -285,7 +286,7 @@ theorem isPPTOn_den_of_costUnder_le
     (fun k => by
       simp only [hdata]
       exact access.exists_answer_silent k) π _ _ hrounds
-    (fun e => (hcallOut e.1 e.2).imp fun _ hc x d hd =>
+    (fun e => (hcallOut e.val e.property).imp fun _ hc x d hd =>
       (Nat.cast_le.2 (leafMaxData_le_length enc encCount _ d)).trans (hc x d hd))
     (t.restrict subset_rfl) (ht.restrict subset_rfl)
     (fun p hp => by
@@ -347,7 +348,7 @@ private theorem isPPTOn_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
   have hppt := isPPTOn_den_of_costUnder_le enc isNatRep_encUnary H t' (ht.rename _)
     (hq ▸ hH) (fun p h => hprim p (hp ▸ h)) π q (.inr fun k => (size_encUnary k).ge)
     (fun p h => hprimOut p (hp ▸ h)) (hq ▸ hcallOut) (bound := fun p => u p.2)
-    (hu.comp (PolyBounded.self.mono fun p => length_le_encPair_right _ _ p)) fun p => by
+    (hu.comp (PolyBounded.self.mono fun p => length_le_encProd_right _ _ p)) fun p => by
       rw [Tm.eval_rename, henv]
       exact hcost p.2
   refine (hppt.preprocess ((ComputableInPolyTime.const 0).prod ComputableInPolyTime.id')).congr

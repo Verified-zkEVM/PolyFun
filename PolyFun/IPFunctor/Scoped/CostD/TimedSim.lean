@@ -43,11 +43,14 @@ trees and the evaluation trees of a cost language in CatCrypt-core
 
 * `IPFunctor.CostD.erase_liftBind_inl`, `IPFunctor.CostD.erase_liftBind_inr`: `erase` at a call
   node and at a tick node.
-* `IPFunctor.CostD.TimedSim.mono`: weakening in the allowance and in the factor.
+* `IPFunctor.CostD.TimedSim.mono`, `IPFunctor.CostD.TimedSim.imp`: weakening in the allowance and
+  the factor, and in the relation on the leaves.
 * `IPFunctor.CostD.TimedSim.tick_left`, `IPFunctor.CostD.TimedSim.delay`,
   `IPFunctor.CostD.TimedSim.tick_right`, `IPFunctor.CostD.TimedSim.delay_tick`,
   `IPFunctor.CostD.TimedSim.call_bind`: the rules in the form of `tick` and `call`.
 * `IPFunctor.CostD.TimedSim.bind`: the relation is closed under bind, the allowances adding.
+* `IPFunctor.CostD.TimedSim.trans`: two simulations chain through a common intermediate program,
+  composing the lenses, the result relations and the affine allowances.
 * `IPFunctor.CostD.TimedSim.cost_le`: the target costs at most `n` plus `K` times the source cost.
 * `IPFunctor.CostD.TimedSim.freeRel_erase`, `IPFunctor.CostD.TimedSim.map_erase`,
   `IPFunctor.CostD.TimedSim.liftM_erase`: agreement of the erased programs and of their
@@ -57,10 +60,10 @@ trees and the evaluation trees of a cost language in CatCrypt-core
 
 ## Provenance
 
-The declarations of this module are taken from CatCrypt-core
-(https://github.com/spitters/CatCrypt-core), `CatCryptCore/Complexity/D/Link.lean` at commit
-`22ab2b629de6d6e479e87ef73557f3ee53aea289`, Copyright (c) 2026 CatCrypt Contributors, released
-under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
+The declarations of this module other than `TimedSim.imp` and `TimedSim.trans` are taken from
+CatCrypt-core (https://github.com/spitters/CatCrypt-core), `CatCryptCore/Complexity/D/Link.lean`
+at commit `22ab2b629de6d6e479e87ef73557f3ee53aea289`, Copyright (c) 2026 CatCrypt Contributors,
+released under the MIT license; the notice is reproduced in `LICENSES/CatCrypt-MIT.txt`.
 -/
 
 public section
@@ -129,6 +132,16 @@ theorem mono {K' : ℕ} {n' : ω} (h : TimedSim l q q' R K n x t) (hK : K ≤ K'
       (hle.trans (add_le_add hn (nsmul_le_nsmul_left (zero_le ..) hK)))
 
 omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
+/-- Weakening: a larger relation on the leaves keeps the relation. -/
+theorem imp {R' : α → β → Prop} (h : TimedSim l q q' R K n x t) (hR : ∀ a b, R a b → R' a b) :
+    TimedSim l q q' R' K n x t := by
+  induction h with
+  | pure h => exact .pure (hR _ _ h)
+  | tickSrc _ ih => exact .tickSrc ih
+  | tickTgt _ hle ih => exact .tickTgt ih hle
+  | call a μ _ hle ih => exact .call a μ ih hle
+
+omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
 /-- A source tick of amount `w` in front, paid into the allowance. -/
 theorem tick_left {w : ω} (h : TimedSim l q q' R K (n + K • w) x t) :
     TimedSim l q q' R K n (tick w >>= fun _ => x) t :=
@@ -181,24 +194,69 @@ theorem bind {S : γ → δ → Prop} {f : α → PFunctor.FreeM (Ticked P ω) �
       _ ≤ (n + K • q a) + m := add_le_add hle le_rfl
       _ = n + m + K • q a := add_right_comm _ _ _
 
+/-- **Simulations compose.** Chain two simulations through the same intermediate program and prices.
+The second factor scales both the first allowance and the first factor. At a call, the final answer
+`d` continues the intermediate program at the image of `d` under the second lens, so the allowance
+of that continuation counts `J` times the first simulation's allowance at the image. -/
+theorem trans {U : PFunctor.{u, u}} {l' : Lens Q U} {q'' : U.A → ω} {S : β → γ → Prop}
+    {J : ℕ} {m : ω} {z : PFunctor.FreeM (Ticked U ω) γ}
+    (h : TimedSim l q q' R K n x t) (g : TimedSim l' q' q'' S J m t z) :
+    TimedSim (l' ∘ₗ l) q q'' (Relation.Comp R S) (J * K) (m + J • n) x z := by
+  induction h generalizing z m with
+  | tickSrc _ ih =>
+    refine .tickSrc ?_
+    rw [mul_nsmul', add_assoc, ← nsmul_add]
+    exact ih g
+  | @pure n a b hr =>
+    generalize ht : PFunctor.FreeM.pure b = t at g
+    induction g with
+    | pure hs => cases ht; exact .pure ⟨_, hr, hs⟩
+    | tickTgt _ he iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+    | tickSrc | call => cases ht
+  | @tickTgt n r w _ k _ hw ih =>
+    generalize ht : PFunctor.FreeM.liftBind (P := Ticked Q ω) (Sum.inr w) k = t at g
+    induction g with
+    | tickSrc hg =>
+      cases ht
+      apply (ih hg).mono le_rfl
+      rw [add_assoc, add_comm (J • w), ← nsmul_add]
+      exact add_le_add le_rfl (nsmul_le_nsmul_right hw J)
+    | tickTgt _ he iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add he le_rfl)
+    | pure | call => cases ht
+  | @call n a k k' μ _ he ih =>
+    generalize ht : PFunctor.FreeM.liftBind (P := Ticked Q ω) (Sum.inl (l.toFunA a)) k' = t at g
+    induction g with
+    | tickTgt _ hw iz =>
+      exact .tickTgt (iz ht) (by rw [add_right_comm]; exact add_le_add hw le_rfl)
+    | call _ ν hg hν =>
+      cases ht
+      let back := l'.toFunB (l.toFunA a)
+      refine .call a (fun d => ν d + J • μ (back d)) (fun d => ih _ (hg d)) ?_
+      have hs : ⨆ d, (ν d + J • μ (back d)) ≤ (⨆ d, ν d) + J • ⨆ b, μ b :=
+        iSup_le fun d => add_le_add (le_iSup ν d) (nsmul_le_nsmul_right (le_iSup μ _) J)
+      refine (add_le_add le_rfl hs).trans ?_
+      rw [← add_assoc]
+      refine (add_le_add hν le_rfl).trans ?_
+      rw [add_assoc, ← nsmul_add, mul_nsmul', add_assoc, ← nsmul_add]
+      exact add_le_add le_rfl (nsmul_le_nsmul_right he J)
+    | pure | tickSrc => cases ht
+
 /-- The target costs at most the allowance plus `K` times the cost of the source. -/
 theorem cost_le (h : TimedSim l q q' R K n x t) : cost q' t ≤ n + K • cost q x := by
   induction h with
-  | @pure n a b _ =>
-    rw [show cost q' (.pure b : PFunctor.FreeM (Ticked Q ω) β) = 0 from rfl]
-    exact zero_le ..
+  | pure => exact zero_le ..
   | @tickSrc n w k t _ ih =>
-    rw [show cost q (.liftBind (Sum.inr w) k : PFunctor.FreeM (Ticked P ω) α) =
-      w + cost q (k PUnit.unit) from cost_tick_bind q w k, nsmul_add, ← add_assoc]
-    exact ih
+    rw [add_assoc, ← nsmul_add] at ih
+    exact ih.trans_eq (congrArg (n + K • ·) (cost_tick_bind q w k).symm)
   | @tickTgt n m w x k _ hle ih =>
-    rw [show cost q' (.liftBind (Sum.inr w) k : PFunctor.FreeM (Ticked Q ω) β) =
-      w + cost q' (k PUnit.unit) from cost_tick_bind q' w k]
-    calc w + cost q' (k PUnit.unit) ≤ w + (m + K • cost q x) := add_le_add le_rfl ih
+    calc cost q' (.liftBind (Sum.inr w) k)
+        = w + cost q' (k PUnit.unit) := cost_tick_bind q' w k
+      _ ≤ w + (m + K • cost q x) := add_le_add le_rfl ih
       _ = (m + w) + K • cost q x := by rw [← add_assoc, add_comm w m]
       _ ≤ n + K • cost q x := add_le_add hle le_rfl
   | @call n a k k' μ _ hle ih =>
-    change q' (l.toFunA a) + ⨆ d, cost q' (k' d) ≤ n + K • (q a + ⨆ b, cost q (k b))
     have h1 : ⨆ d, cost q' (k' d) ≤ (⨆ d, μ d) + K • ⨆ b, cost q (k b) :=
       iSup_le fun d => (ih d).trans (add_le_add (le_iSup μ d)
         (nsmul_le_nsmul_right (le_iSup (fun b => cost q (k b)) (l.toFunB a d)) K))
@@ -214,11 +272,8 @@ theorem freeRel_erase (h : TimedSim l q q' R K n x t) :
     FreeRel Q R ((erase x).mapLens l) (erase t) := by
   induction h with
   | pure hR => exact .pure hR
-  | tickSrc _ ih => exact ih
-  | tickTgt _ _ ih => exact ih
-  | call a μ _ _ ih =>
-    rw [erase_liftBind_inl, erase_liftBind_inl, FreeM.mapLens_liftBind]
-    exact .liftBind _ ih
+  | tickSrc _ ih | tickTgt _ _ ih => exact ih
+  | call _ _ _ _ ih => exact .liftBind _ ih
 
 omit [CanonicallyOrderedAdd ω] [AddLeftMono ω] in
 /-- For the graph of `f`, the erased target is `f` mapped over the erased source relabelled
@@ -234,8 +289,7 @@ theorem liftM_erase {m : Type u → Type v} [Monad m] [LawfulMonad m] {f : α �
     (h : TimedSim l q q' (fun a b => f a = b) K n x t) (hd : (b : Q.A) → m (Q.B b)) :
     (erase t).liftM hd = f <$> (erase x).liftM fun a => l.toFunB a <$> hd (l.toFunA a) := by
   rw [← h.map_erase, ← FreeM.liftM_mapLens]
-  change FreeM.liftM hd (f <$> _) = _
-  simp only [← bind_pure_comp, FreeM.liftM_bind, FreeM.liftM_pure]
+  exact FreeM.liftM_map f hd _
 
 omit [CanonicallyOrderedAdd ω] in
 /-- Every ticked program simulates itself along the identity lens, at factor one and allowance
@@ -251,8 +305,7 @@ theorem refl (x : PFunctor.FreeM (Ticked P ω) α) :
       calc q a + ⨆ _ : P.B a, (0 : ω) ≤ q a + 0 :=
           add_le_add le_rfl (iSup_le fun _ => le_rfl)
         _ = 0 + 1 • q a := by rw [zero_add, one_nsmul, add_zero]
-    | inr w =>
-      exact .tickSrc (.tickTgt (ih PUnit.unit) (le_of_eq (by rw [zero_add, zero_add, one_nsmul])))
+    | inr w => exact .tickSrc (.tickTgt (ih PUnit.unit) (by rw [zero_add, zero_add, one_nsmul]))
 
 end TimedSim
 

@@ -192,14 +192,8 @@ instance (s : I) : Functor (P.FreeM s) where
 
 instance (s : I) : LawfulFunctor (P.FreeM s) where
   map_const := rfl
-  id_map x := by
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ _ _ ih => exact congrArg _ (funext ih)
-  comp_map f g x := by
-    induction x using IFreeM.inductionOn with
-    | pure _ _ => rfl
-    | liftBind _ _ _ ih => exact congrArg _ (funext ih)
+  id_map x := IFreeM.imap_id x
+  comp_map f g x := (IFreeM.imap_imap (fun _ => f) (fun _ => g) x).symm
 
 /-! ## Induction principles -/
 
@@ -281,19 +275,14 @@ lemma mapM_liftObj [LawfulMonad m] (s : I) (x : P.Obj (fun _ => α) s) :
 
 variable [LawfulMonad m]
 
-lemma mapM_lift (s : I) (a : P.A s) : (FreeM.lift s a).mapM h = h s a := by
-  simp [FreeM.mapM, IFreeM.mapM]
+lemma mapM_lift (s : I) (a : P.A s) : (FreeM.lift s a).mapM h = h s a :=
+  bind_pure _
 
 @[simp]
 lemma mapM_map (s : I) (x : FreeM P s α) (f : α → β) : (f <$> x).mapM h = f <$> x.mapM h := by
-  change (FreeM.map s f x).mapM h = f <$> x.mapM h
-  induction x using IFreeM.inductionOn with
-  | pure _ _ => simp [FreeM.map, FreeM.mapM, IFreeM.imap, IFreeM.mapM]
-  | liftBind _ _ _ ih =>
-    simp only [FreeM.map, IFreeM.imap, FreeM.mapM, IFreeM.mapM, map_bind]
-    congr 1
-    funext b
-    exact ih b
+  induction x using FreeM.inductionOn with
+  | pure _ x => exact (LawfulApplicative.map_pure f x).symm
+  | liftBind s a _ ih => exact (bind_congr ih).trans (map_bind f (h s a) _).symm
 
 end mapM
 
@@ -330,6 +319,57 @@ def erase (P : Endo I) (s : I) {α : Type v} (x : P.FreeM s α) :
 @[simp]
 lemma erase_pure (P : Endo I) (s : I) (x : α) :
     erase P s (FreeM.pure s x) = PFunctor.FreeM.pure x := rfl
+
+/-- At the unique state, erasure preserves a request and erases its continuations. -/
+lemma erase_liftBind_default (a : P.A default)
+    (k : (b : P.B default a) → P.FreeM (P.src default a b) α) :
+    erase P default (FreeM.liftBind default a k) =
+      PFunctor.FreeM.liftBind a (fun b => erase P _ (k b)) := rfl
+
+/-- Restore the unique index at each node of an ordinary program. -/
+def restore (P : Endo I) {α : Type v} (s : I) (x : P.toPFunctor.FreeM α) : P.FreeM s α :=
+  match x with
+  | .pure a => FreeM.pure s a
+  | .liftBind a k => (Unique.eq_default s).symm ▸
+      (FreeM.liftBind (P := P) default a fun b => restore P _ (k b))
+
+@[simp] theorem erase_restore (s : I) (x : P.toPFunctor.FreeM α) :
+    erase P s (restore P s x) = x := by
+  induction x using PFunctor.FreeM.rec generalizing s with
+  | pure a => rfl
+  | liftBind a k ih =>
+    obtain rfl := Unique.eq_default s
+    rw [restore]
+    exact congrArg (PFunctor.FreeM.liftBind a) (funext fun b => ih b _)
+
+@[simp] theorem restore_erase {s : I} (x : P.FreeM s α) :
+    restore P s (erase P s x) = x := by
+  induction x using FreeM.inductionOn with
+  | pure s a => rfl
+  | liftBind s a k ih =>
+    obtain rfl := Unique.eq_default s
+    rw [erase_liftBind_default, restore]
+    exact congrArg (FreeM.liftBind default a) (funext ih)
+
+/-- Indexing by a singleton adds no programs and identifies no distinct programs. -/
+def eraseEquiv (P : Endo I) (s : I) {α : Type v} : P.FreeM s α ≃ P.toPFunctor.FreeM α where
+  toFun := erase P s
+  invFun := restore P s
+  left_inv := restore_erase
+  right_inv := erase_restore s
+
+/-- Erasure preserves sequencing. The continuation sees the unique final state. -/
+theorem erase_bind {s : I} (x : P.FreeM s α) (g : (t : I) → α → P.FreeM t β) :
+    erase P s (x.bind g) =
+      PFunctor.FreeM.bind (erase P s x) (fun a => erase P default (g default a)) := by
+  induction x using FreeM.inductionOn with
+  | pure s a =>
+    obtain rfl := Unique.eq_default s
+    rfl
+  | liftBind s a k ih =>
+    obtain rfl := Unique.eq_default s
+    rw [bind_liftBind, erase_liftBind_default, erase_liftBind_default]
+    exact congrArg (PFunctor.FreeM.liftBind (P := P.toPFunctor) a) (funext ih)
 
 end erase
 

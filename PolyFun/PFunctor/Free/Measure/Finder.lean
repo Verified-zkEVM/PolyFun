@@ -39,8 +39,10 @@ this is the product of the thresholds of the requests.
 * `PFunctor.OpSpec.finderRun`: the program's requests answered by `ν`, draws uniform.
 * `PFunctor.FreeM.search`: the search of the answers not yet tried.
 * `PFunctor.FreeM.findBelow`: the finder at one request.
-* `PFunctor.FreeM.find`: the finder of a program, returning a selected tree and the number of
-  runs.
+* `PFunctor.Display.Selector` decides when the successful answers support a configuration and
+  picks one. For sets of a prescribed size, `Display.Selector.subsetsOfCard` uses a list of answers.
+* `PFunctor.FreeM.findWith` returns a selected tree and the number of runs using a supplied
+  selector. `PFunctor.FreeM.find` supplies a classical selector for any display.
 
 ## Main statements
 
@@ -72,7 +74,7 @@ variable {P : PFunctor.{uA, uB}}
 /-- Requests for a uniform draw from a nonempty finite set of answers to a request of `P`. -/
 @[expose]
 def Draw (P : PFunctor.{uA, uB}) : PFunctor.{max uA uB, uB} :=
-  ⟨Σ a : P.A, {U : Finset (P.B a) // U.Nonempty}, fun q => q.2.1⟩
+  ⟨Σ a : P.A, {U : Finset (P.B a) // U.Nonempty}, fun q => q.2.val⟩
 
 /-- The interface of the finder's runs: the requests of `P`, and uniform draws from its sets of
 answers. -/
@@ -88,7 +90,7 @@ draw is uniform on its set. -/
 @[expose]
 noncomputable def finderRun (ν : (a : P.A) → Measure (P.B a)) : OpSpec P.withDraw ℝ≥0∞
   | .inl a => fun k => ∑ b : P.B a, ν a {b} * k b
-  | .inr q => fun k => ∑ b : q.2.1, ((q.2.1.card : ℝ≥0∞)⁻¹ * k b)
+  | .inr q => fun k => ∑ b : q.2.val, ((q.2.val.card : ℝ≥0∞)⁻¹ * k b)
 
 variable (ν : (a : P.A) → Measure (P.B a))
 
@@ -96,8 +98,8 @@ theorem finderRun_inl (a : P.A) (k : P.B a → ℝ≥0∞) :
     finderRun ν (.inl a) k = ∑ b, ν a {b} * k b :=
   rfl
 
-theorem finderRun_inr (q : (Draw P).A) (k : q.2.1 → ℝ≥0∞) :
-    finderRun ν (.inr q) k = ∑ b : q.2.1, ((q.2.1.card : ℝ≥0∞)⁻¹ * k b) :=
+theorem finderRun_inr (q : (Draw P).A) (k : q.2.val → ℝ≥0∞) :
+    finderRun ν (.inr q) k = ∑ b : q.2.val, ((q.2.val.card : ℝ≥0∞)⁻¹ * k b) :=
   rfl
 
 theorem finderRun_mono : (finderRun ν).Monotone
@@ -106,17 +108,11 @@ theorem finderRun_mono : (finderRun ν).Monotone
 
 theorem finderRun_add (q : P.withDraw.A) (f g : P.withDraw.B q → ℝ≥0∞) :
     (finderRun ν q fun b => f b + g b) = finderRun ν q f + finderRun ν q g := by
-  rcases q with a | q
-  · simp only [finderRun, mul_add, Finset.sum_add_distrib]
-  · simp only [finderRun, mul_add, Finset.sum_add_distrib]
+  rcases q with a | q <;> simp only [finderRun, mul_add, Finset.sum_add_distrib]
 
 theorem finderRun_const_mul (c : ℝ≥0∞) (q : P.withDraw.A) (f : P.withDraw.B q → ℝ≥0∞) :
     (finderRun ν q fun b => c * f b) = c * finderRun ν q f := by
-  rcases q with a | q
-  · simp only [finderRun, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun _ _ => mul_left_comm _ _ _
-  · simp only [finderRun, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun _ _ => mul_left_comm _ _ _
+  rcases q with a | q <;> simp only [finderRun, Finset.mul_sum, mul_left_comm c]
 
 theorem finderRun_commutative : (finderRun ν).Commutative := by
   intro q q' k
@@ -142,13 +138,46 @@ end OpSpec
 exactly when the set has at least `k a` answers. -/
 theorem Display.containsMarked_subsetsOfCard_coe_iff (k : P.A → ℕ) (a : P.A) (R : Finset (P.B a)) :
     (Display.subsetsOfCard k).ContainsMarked a ↑R ↔ k a ≤ R.card := by
-  rw [Display.containsMarked_subsetsOfCard_iff]
-  constructor
-  · rintro ⟨s, hs, hsR⟩
-    exact hs ▸ Finset.card_le_card (by exact_mod_cast hsR)
-  · intro h
-    obtain ⟨s, hsR, hs⟩ := Finset.exists_subset_card_eq h
-    exact ⟨s, hs, by exact_mod_cast hsR⟩
+  simp only [Display.containsMarked_subsetsOfCard_iff, Finset.le_card_iff_exists_subset_card,
+    Finset.coe_subset, and_comm]
+
+/-- Data for finding a configuration whose marks all belong to a given finite set of
+answers. Search tests the set after each successful draw and selects a witness only at the end. -/
+structure Display.Selector (S : Display.{uA, uB, uC, uD} P) where
+  /-- Can the search stop? -/
+  test : ∀ a, DecidablePred fun R : Finset (P.B a) => S.ContainsMarked a ↑R
+  /-- Select one configuration supported by the successful answers. -/
+  pick : ∀ a (R : Finset (P.B a)), S.ContainsMarked a ↑R →
+    {c : S.position a // ∀ b, Nonempty (S.direction a c b) → b ∈ R}
+
+/-- Classical selection for an arbitrary display. -/
+@[expose]
+noncomputable def Display.Selector.classical (S : Display.{uA, uB, uC, uD} P) : S.Selector where
+  test _ := Classical.decPred _
+  pick _ _ h := ⟨h.choose, h.choose_spec⟩
+
+/-- Select the first `k a` successful answers in a fixed enumeration. The stopping test
+uses only the cardinality of the set. The enumeration can come from the answer sampler. -/
+@[expose]
+def Display.Selector.subsetsOfCard [∀ a, DecidableEq (P.B a)] (k : P.A → ℕ)
+    (pool : ∀ a, List (P.B a)) (nodup : ∀ a, (pool a).Nodup) (complete : ∀ a b, b ∈ pool a) :
+    (Display.subsetsOfCard k).Selector where
+  test a R := decidable_of_iff (k a ≤ R.card)
+    (Display.containsMarked_subsetsOfCard_coe_iff k a R).symm
+  pick a R h := by
+    -- The search stops at exactly the threshold for positive k, so it needs no enumeration.
+    by_cases heq : R.card = k a
+    · exact ⟨⟨R, heq⟩, fun _ ⟨⟨hb⟩⟩ => hb⟩
+    let l := (pool a).filter fun b => decide (b ∈ R)
+    have hl : l.Nodup := (nodup a).filter _
+    have he : l.toFinset = R := by ext b; simp [l, complete]
+    have hk := (Display.containsMarked_subsetsOfCard_coe_iff k a R).mp h
+    have hn : k a ≤ l.length := by rwa [← List.toFinset_card_of_nodup hl, he]
+    refine ⟨⟨(l.take (k a)).toFinset, ?_⟩, ?_⟩
+    · rw [List.toFinset_card_of_nodup hl.take, List.length_take, min_eq_left hn]
+    · rintro b ⟨⟨hb⟩⟩
+      have hm : b ∈ l := List.mem_of_mem_take (List.mem_toFinset.mp hb)
+      exact he ▸ List.mem_toFinset.mpr hm
 
 /-! ## Counting the runs of a search -/
 
@@ -160,13 +189,7 @@ private theorem card_filter_erase_erase {β : Type*} [DecidableEq β] (V : Finse
     [DecidablePred t] {j b : β} (hb : b ∈ V.erase j) :
     (((V.erase b).erase j).filter t).card + (if t b then 1 else 0) =
       ((V.erase j).filter t).card := by
-  rw [Finset.erase_right_comm, Finset.filter_erase]
-  by_cases htb : t b
-  · rw [ite_eq_left htb, Finset.card_erase_of_mem (Finset.mem_filter.2 ⟨hb, htb⟩)]
-    have : 0 < ((V.erase j).filter t).card := Finset.card_pos.2 ⟨b, Finset.mem_filter.2 ⟨hb, htb⟩⟩
-    omega
-  · rw [ite_eq_right htb, Finset.erase_eq_of_notMem (fun h => htb (Finset.mem_filter.1 h).2),
-      add_zero]
+  rw [Finset.erase_right_comm, Finset.card_filter, Finset.card_filter, Finset.sum_erase_add _ _ hb]
 
 /-- The scalar step of the search bound: with `n` answers left, `m` of them other than a fixed
 one found something, and `r ≥ 1` still to find, drawing one answer and continuing keeps the
@@ -176,16 +199,14 @@ private theorem inv_mul_le_div (n m r : ℕ) (hr : 1 ≤ r) (hmn : m + 1 ≤ n) 
       ((n - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)))) ≤ (r : ℝ≥0∞) / (m + 1 : ℕ) := by
   have hm1 : ((m + 1 : ℕ) : ℝ≥0∞) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero m
   have hn0 : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
-  have hfirst : (m : ℝ≥0∞) * (((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ)) ≤ ((r - 1 : ℕ) : ℝ≥0∞) :=
-    ENNReal.mul_div_le
   have hr' : (1 : ℝ≥0∞) + ((r - 1 : ℕ) : ℝ≥0∞) =
       ((m + 1 : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)) := by
     rw [ENNReal.mul_div_cancel hm1 (ENNReal.natCast_ne_top _)]
     exact_mod_cast (show 1 + (r - 1) = r by omega)
-  calc (n : ℝ≥0∞)⁻¹ * (1 + ((m : ℝ≥0∞) * (((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ)) +
-        ((n - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ))))
-      ≤ (n : ℝ≥0∞)⁻¹ * (1 + (((r - 1 : ℕ) : ℝ≥0∞) +
-        ((n - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)))) := by gcongr
+  calc _ ≤ (n : ℝ≥0∞)⁻¹ * (1 + (((r - 1 : ℕ) : ℝ≥0∞) +
+        ((n - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)))) := by
+        gcongr
+        exact ENNReal.mul_div_le
     _ = (n : ℝ≥0∞)⁻¹ * ((((m + 1 : ℕ) : ℝ≥0∞) + ((n - 1 - m : ℕ) : ℝ≥0∞)) *
         ((r : ℝ≥0∞) / (m + 1 : ℕ))) := by rw [← add_assoc, hr', add_mul]
     _ = (r : ℝ≥0∞) / (m + 1 : ℕ) := by
@@ -219,11 +240,7 @@ private theorem sum_search_step_le {β : Type*} [DecidableEq β] (U : Finset β)
       if t b then ((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ) else (r : ℝ≥0∞) / (m + 1 : ℕ) := by
     intro b hb
     have h := card_filter_erase_erase U t hb
-    by_cases htb : t b
-    · rw [ite_eq_left htb] at h ⊢
-      rw [h, ite_eq_left htb]
-    · rw [ite_eq_right htb, add_zero] at h
-      rw [ite_eq_right htb, ite_eq_right htb, Nat.sub_zero, h]
+    split_ifs at h ⊢ <;> rw [← hm] at h <;> simp only [← h, add_zero, Nat.sub_zero]
   have hsum : ∑ b ∈ U.erase j, (U.card : ℝ≥0∞)⁻¹ * (c j * (((r - if t b then 1 else 0 : ℕ) :
       ℝ≥0∞) / ((((U.erase b).erase j).filter t).card + 1 : ℕ))) =
       c j * ((U.card : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) * (((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ)) +
@@ -237,36 +254,23 @@ private theorem sum_search_step_le {β : Type*} [DecidableEq β] (U : Finset β)
     rw [Finset.card_erase_of_mem hj] at hcard
     rw [show ((U.erase j).filter fun b => ¬ t b).card = U.card - 1 - m by omega]
     ring
-  rw [hsum, ← mul_assoc, mul_comm _ (c j), mul_assoc, ← mul_add]
-  gcongr
-  have hmn : m + 1 ≤ U.card := by
-    have := Finset.card_filter_le (U.erase j) t
-    rw [Finset.card_erase_of_mem hj] at this
-    have := Finset.card_pos.2 ⟨j, hj⟩
-    omega
-  calc (U.card : ℝ≥0∞)⁻¹ + (U.card : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) * (((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ)) +
-        ((U.card - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)))
-      = (U.card : ℝ≥0∞)⁻¹ * (1 + ((m : ℝ≥0∞) * (((r - 1 : ℕ) : ℝ≥0∞) / (m : ℕ)) +
-        ((U.card - 1 - m : ℕ) : ℝ≥0∞) * ((r : ℝ≥0∞) / (m + 1 : ℕ)))) := by ring
-    _ ≤ _ := inv_mul_le_div U.card m r hr hmn
+  have hmn : m + 1 ≤ U.card :=
+    (Nat.succ_le_succ (Finset.card_filter_le _ t)).trans_eq (Finset.card_erase_add_one hj)
+  rw [hsum, mul_comm _ (c j), ← mul_add, ← mul_one_add]
+  exact mul_le_mul_right (inv_mul_le_div U.card m r hr hmn) _
 
 /-- **The bound at the first draw.** A uniform first draw, followed, when the drawn answer
 satisfies `t`, by the search weights for `k - 1` more, weights each answer by at most
 `k` over the number of answers. -/
 private theorem sum_first_le {β : Type*} [Fintype β] [DecidableEq β] (t : β → Prop)
-    [DecidablePred t]
-    (c : β → ℝ≥0∞) {k : ℕ} (hk : 1 ≤ k) :
+    [DecidablePred t] (c : β → ℝ≥0∞) {k : ℕ} (hk : 1 ≤ k) :
     ∑ b, (Fintype.card β : ℝ≥0∞)⁻¹ * (c b + if t b then ∑ j ∈ Finset.univ.erase b, c j *
         (((k - 1 : ℕ) : ℝ≥0∞) / ((((Finset.univ.erase b).erase j).filter t).card + 1 : ℕ))
         else 0) ≤
       ∑ j, c j * ((k : ℝ≥0∞) / Fintype.card β) := by
-  simp only [mul_add, Finset.sum_add_distrib, mul_ite, mul_zero, Finset.mul_sum]
-  rw [show (∑ b, if t b then ∑ j ∈ Finset.univ.erase b, (Fintype.card β : ℝ≥0∞)⁻¹ * (c j *
-      (((k - 1 : ℕ) : ℝ≥0∞) / ((((Finset.univ.erase b).erase j).filter t).card + 1 : ℕ)))
-      else 0) = ∑ b, ∑ j ∈ Finset.univ.erase b, if t b then (Fintype.card β : ℝ≥0∞)⁻¹ * (c j *
-      (((k - 1 : ℕ) : ℝ≥0∞) / ((((Finset.univ.erase b).erase j).filter t).card + 1 : ℕ)))
-      else 0 from Finset.sum_congr rfl fun b _ => by split_ifs <;> simp,
-    sum_erase_comm, ← Finset.sum_add_distrib]
+  simp only [mul_add, Finset.sum_add_distrib, mul_ite, mul_zero, Finset.mul_sum,
+    Finset.ite_sum_zero]
+  rw [sum_erase_comm, ← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun j _ => ?_
   set M := ((Finset.univ.erase j).filter t).card with hM
   have hsum : (∑ b ∈ Finset.univ.erase j, if t b then (Fintype.card β : ℝ≥0∞)⁻¹ * (c j *
@@ -276,19 +280,16 @@ private theorem sum_first_le {β : Type*} [Fintype β] [DecidableEq β] (t : β 
     rw [← Finset.sum_filter, Finset.sum_congr rfl fun b hb => by
       rw [show (((Finset.univ.erase b).erase j).filter t).card + 1 = M by
         have h := card_filter_erase_erase Finset.univ t (Finset.mem_filter.1 hb).1
-        rw [ite_eq_left (Finset.mem_filter.1 hb).2] at h
-        exact h], Finset.sum_const, nsmul_eq_mul, ← hM]
+        rwa [ite_eq_left (Finset.mem_filter.1 hb).2] at h], Finset.sum_const, nsmul_eq_mul, ← hM]
     ring
   rw [hsum]
-  calc (Fintype.card β : ℝ≥0∞)⁻¹ * c j + (Fintype.card β : ℝ≥0∞)⁻¹ * (c j * ((M : ℝ≥0∞) *
-        (((k - 1 : ℕ) : ℝ≥0∞) / (M : ℕ))))
-      ≤ (Fintype.card β : ℝ≥0∞)⁻¹ * c j + (Fintype.card β : ℝ≥0∞)⁻¹ * (c j *
-        ((k - 1 : ℕ) : ℝ≥0∞)) := by gcongr; exact ENNReal.mul_div_le
+  calc _ ≤ (Fintype.card β : ℝ≥0∞)⁻¹ * c j +
+        (Fintype.card β : ℝ≥0∞)⁻¹ * (c j * ((k - 1 : ℕ) : ℝ≥0∞)) := by
+        gcongr
+        exact ENNReal.mul_div_le
     _ = c j * ((k : ℝ≥0∞) / Fintype.card β) := by
-      rw [ENNReal.div_eq_inv_mul, ← mul_add, ← mul_one (c j), mul_assoc, ← mul_add, one_mul,
-        show (1 : ℝ≥0∞) + ((k - 1 : ℕ) : ℝ≥0∞) = k by
-          exact_mod_cast (show 1 + (k - 1) = k by omega)]
-      ring
+      rw [← mul_add, ← mul_one_add, show (1 : ℝ≥0∞) + ((k - 1 : ℕ) : ℝ≥0∞) = k by
+        exact_mod_cast (show 1 + (k - 1) = k by omega), ENNReal.div_eq_inv_mul, mul_left_comm]
 
 end Counting
 
@@ -311,16 +312,15 @@ theorem wpFold_finset_sum
   | empty => simpa using wpFold_const hzero x
   | insert i s hi ih =>
       simp only [Finset.sum_insert hi]
-      exact (wpFold_add hadd x _ _).trans (by rw [ih])
+      rw [wpFold_add hadd, ih]
 
 /-- A specification that commutes with scaling folds a scaled postcondition to the scaled
 fold. -/
 theorem wpFold_const_mul_of
     (hmul : ∀ (c : ℝ≥0∞) q (f : Q.B q → ℝ≥0∞), (Ψ q fun b => c * f b) = c * Ψ q f)
     (c : ℝ≥0∞) (x : FreeM Q β) (f : β → ℝ≥0∞) :
-    wpFold Ψ x (fun z => c * f z) = c * wpFold Ψ x f := by
-  simpa only [smul_eq_mul] using wpFold_smul (M := ℝ≥0∞) (c := c)
-    (fun q k => by simpa only [smul_eq_mul] using hmul c q k) x f
+    wpFold Ψ x (fun z => c * f z) = c * wpFold Ψ x f :=
+  wpFold_smul (M := ℝ≥0∞) (hmul c) x f
 
 /-- Under a linear affine specification, a postcondition that takes `u` where `c` holds and `v`
 elsewhere folds to `p * u + (1 - p) * v`, with `p` the fold of the indicator of `c`. -/
@@ -339,11 +339,9 @@ theorem wpFold_ite_eq_mul_add
     rw [← wpFold_add hadd]
     refine (congrArg (wpFold Ψ x) (funext fun z => ?_)).trans (wpFold_const (fun q => haff q 1) x)
     by_cases hz : c z <;> simp [hz]
-  have hle : wpFold Ψ x (fun z => if c z then (1 : ℝ≥0∞) else 0) ≠ ⊤ :=
-    ne_top_of_le_ne_top ENNReal.one_ne_top (le_self_add.trans_eq hone)
   have hrest : wpFold Ψ x (fun z => if c z then (0 : ℝ≥0∞) else 1) =
       1 - wpFold Ψ x (fun z => if c z then 1 else 0) :=
-    ENNReal.eq_sub_of_add_eq hle (by rwa [add_comm] at hone)
+    ENNReal.eq_sub_of_add_eq' ENNReal.one_ne_top ((add_comm _ _).trans hone)
   rw [hsplit, wpFold_add hadd, wpFold_const_mul_of hmul, wpFold_const_mul_of hmul, hrest,
     mul_comm u, mul_comm v]
 
@@ -357,10 +355,7 @@ theorem wpFold_lintegral_smul_sample [DecidableEq P.A] [∀ a, MeasurableSpace (
       (fun _ => 1) = (l.map fun a => (k a : ℝ≥0∞)).prod
   | [] => rfl
   | a :: l => by
-      rw [Supply.wpFold_sample_cons]
-      simp only [wpFold_lintegral_smul_sample ν k l]
-      rw [OpSpec.lintegral_apply, lintegral_const, smul_apply, measure_univ, smul_eq_mul,
-        mul_one, List.map_cons, List.prod_cons, mul_comm]
+      simp [Supply.wpFold_sample_cons, wpFold_lintegral_smul_sample ν k l, mul_comm]
 
 /-! ## The finder's specification and the results below a request -/
 
@@ -457,24 +452,24 @@ tried, with what was found below each (`found`), and the answers `U` not yet tri
 answers that found something satisfy `done`, an answer is drawn uniformly from `U` and run by
 `child`. The output is the final state and the number of runs. -/
 @[expose]
-noncomputable def search {a : P.A} {G : P.B a → Type w}
+def search {a : P.A} {G : P.B a → Type w}
     (child : (b : P.B a) → FreeM P.withDraw (Option (G b) × ℕ))
     (done : Finset (P.B a) → Prop) [DecidablePred done]
     (found : (b : P.B a) → Option (G b)) (U : Finset (P.B a)) :
     FreeM P.withDraw (((b : P.B a) → Option (G b)) × ℕ) :=
   if h : done (foundSet found) ∨ ¬ U.Nonempty then FreeM.pure (found, 0)
   else FreeM.liftBind (Sum.inr ⟨a, U, not_not.1 (not_or.1 h).2⟩) fun (b : U) =>
-    (child b.1).bind fun r =>
+    (child b.val).bind fun r =>
       FreeM.map (fun z => (z.1, r.2 + z.2))
-        (search child done (Function.update found b.1 r.1) (U.erase b.1))
+        (search child done (Function.update found b.val r.1) (U.erase b.val))
 termination_by U.card
-decreasing_by exact Finset.card_erase_lt_of_mem b.2
+decreasing_by exact Finset.card_erase_lt_of_mem b.property
 
 /-- **The finder at one request.** It draws an answer by the request and runs below it. If that
 run finds nothing it stops; otherwise it searches the other answers. It returns what was found
 below each answer when the first run found something, and the number of runs. -/
 @[expose]
-noncomputable def findBelow (a : P.A) {G : P.B a → Type w}
+def findBelow (a : P.A) {G : P.B a → Type w}
     (child : (b : P.B a) → FreeM P.withDraw (Option (G b) × ℕ))
     (done : Finset (P.B a) → Prop) [DecidablePred done] :
     FreeM P.withDraw (Option ((b : P.B a) → Option (G b)) × ℕ) :=
@@ -486,29 +481,40 @@ noncomputable def findBelow (a : P.A) {G : P.B a → Type w}
 
 variable (S : Display.{uA, uB, uC, uD} P) {α : Type v} {F : α → Type uF}
 
-/-- The selected node from what was found below a request, when the answers that found
-something contain a marked set. -/
+/-- Assemble the selected node from the successful children of one request. -/
+@[expose]
+def assembleWith (sel : S.Selector) (a : P.A) (rest : P.B a → FreeM P α)
+    (found : (b : P.B a) → Option (Display.Selected S F (rest b))) :
+    Option (Display.Selected S F (FreeM.liftBind a rest)) :=
+  letI := sel.test a (foundSet found)
+  if h : S.ContainsMarked a ↑(foundSet found) then
+    let c := sel.pick a (foundSet found) h
+    some ⟨c.val, fun b d => (found b).get (by simpa [foundSet] using c.property b ⟨d⟩)⟩
+  else none
+
+/-- Assemble a node of an arbitrary display using classical selection. -/
 @[expose]
 noncomputable def assemble (a : P.A) (rest : P.B a → FreeM P α)
     (found : (b : P.B a) → Option (Display.Selected S F (rest b))) :
     Option (Display.Selected S F (FreeM.liftBind a rest)) :=
-  haveI := Classical.dec (S.ContainsMarked a ↑(foundSet found))
-  if h : S.ContainsMarked a ↑(foundSet found) then
-    some ⟨h.choose, fun b d => (found b).get (by
-      simpa [foundSet] using h.choose_spec b ⟨d⟩)⟩
-  else none
+  assembleWith S (.classical S) a rest found
 
-/-- **The finder.** At a leaf it keeps the value `leaf` gives, and counts one run. At a request
-it is `findBelow`, stopping once the answers that found something contain a marked set, and it
-assembles the selected node. -/
+/-- Search for a selected tree, counting leaf visits. The selector determines which successful
+children to keep. Drawing an answer from a finite set is a request in `P.withDraw`. -/
 @[expose]
-noncomputable def find (leaf : (x : α) → Option (F x)) :
+def findWith (sel : S.Selector) (leaf : (x : α) → Option (F x)) :
     (t : FreeM P α) → FreeM P.withDraw (Option (Display.Selected S F t) × ℕ)
   | .pure x => FreeM.pure ((leaf x).map ULift.up, 1)
   | .liftBind a rest =>
-      haveI := Classical.decPred fun R : Finset (P.B a) => S.ContainsMarked a ↑R
-      FreeM.map (fun z => (z.1.bind (assemble S a rest), z.2))
-        (findBelow a (fun b => find leaf (rest b)) fun R => S.ContainsMarked a ↑R)
+      letI := sel.test a
+      FreeM.map (fun z => (z.1.bind (assembleWith S sel a rest), z.2))
+        (findBelow a (fun b => findWith sel leaf (rest b)) fun R => S.ContainsMarked a ↑R)
+
+/-- Search with classical choice of a supported configuration at each request. -/
+@[expose]
+noncomputable def find (leaf : (x : α) → Option (F x)) (t : FreeM P α) :
+    FreeM P.withDraw (Option (Display.Selected S F t) × ℕ) :=
+  findWith S (.classical S) leaf t
 
 /-! ## Results below the answers as a sampled supply -/
 
@@ -550,32 +556,27 @@ theorem foundSet_union_foundIn_cons {a : P.A} {G : P.B a → Type w}
 
 /-- A run that found something at an answer not tried before adds it to the answers that found
 something. -/
-theorem card_foundSet_update {a : P.A} {G : P.B a → Type w}
-    (found : (b : P.B a) → Option (G b))
+theorem card_foundSet_update {a : P.A} {G : P.B a → Type w} (found : (b : P.B a) → Option (G b))
     {b : P.B a} (hb : found b = none) (o : Option (G b)) :
     (foundSet (Function.update found b o)).card =
       (foundSet found).card + if o.isSome then 1 else 0 := by
-  by_cases ho : o.isSome = true
-  · have h : foundSet (Function.update found b o) = insert b (foundSet found) := by
-      ext j
-      by_cases hj : j = b
-      · subst hj; simp [foundSet, ho]
-      · simp [foundSet, hj]
-    rw [h, Finset.card_insert_of_notMem (by simp [foundSet, hb]), ite_eq_left ho]
-  · have h : foundSet (Function.update found b o) = foundSet found := by
-      ext j
-      by_cases hj : j = b
-      · subst hj; simp [foundSet, hb, ho]
-      · simp [foundSet, hj]
-    rw [h, ite_eq_right ho, add_zero]
+  have h : foundSet (Function.update found b o) =
+      if o.isSome then insert b (foundSet found) else foundSet found := by
+    ext j
+    by_cases hj : j = b
+    · subst hj; cases o <;> simp [foundSet, hb]
+    · split_ifs <;> simp [foundSet, hj]
+  rw [h]
+  split_ifs
+  · exact Finset.card_insert_of_notMem (by simp [foundSet, hb])
+  · rfl
 
 /-- The list of a finset without one element is its list with that element erased, up to
 order. -/
 theorem toList_erase_perm {β : Type*} [DecidableEq β] (U : Finset β) (b : β) :
     (U.erase b).toList.Perm (U.toList.erase b) := by
-  refine (List.perm_ext_iff_of_nodup (U.erase b).nodup_toList
-    (U.nodup_toList.erase b)).2 fun j => ?_
-  rw [(U.nodup_toList).mem_erase_iff, Finset.mem_toList, Finset.mem_toList, Finset.mem_erase]
+  rw [← Multiset.coe_eq_coe, ← Multiset.coe_erase, Finset.coe_toList, Finset.coe_toList,
+    Finset.erase_val]
 
 section Success
 
@@ -607,13 +608,11 @@ theorem wpFold_search_success (done : Finset (P.B a) → Prop) [DecidablePred do
       rw [search]
       by_cases hd : done (foundSet found)
       · rw [dite_eq_left (Or.inl hd)]
-        refine (ite_eq_left hd).trans (Eq.symm ?_)
-        refine (congrArg (wpFold _ _) (funext fun s => ite_eq_left
-          (hdone Finset.subset_union_left hd))).trans ?_
-        exact wpFold_const (fun b => pullback_finderRun_affine ν child b 1) _
+        simp only [hdone Finset.subset_union_left hd, ite_true]
+        exact (ite_eq_left hd).trans
+          (wpFold_const (fun b => pullback_finderRun_affine ν child b 1) _).symm
       have hne : U.Nonempty := Finset.card_pos.1 (by omega)
       rw [dite_eq_right (by simp [hd, hne])]
-      erw [wpFold_liftBind]
       have hstep : ∀ b ∈ U, wpFold (OpSpec.finderRun ν) ((child b).bind fun r =>
           FreeM.map (fun z => (z.1, r.2 + z.2))
             (search child done (Function.update found b r.1) (U.erase b)))
@@ -625,17 +624,15 @@ theorem wpFold_search_success (done : Finset (P.B a) → Prop) [DecidablePred do
           (Finset.mem_toList.2 hb)]
         refine congrArg (wpFold (OpSpec.finderRun ν) (child b)) (funext fun r => ?_)
         rw [wpFold_map', ih (U.erase b) (by rw [Finset.card_erase_of_mem hb, hU]; rfl) _
-          (fun j hj => by rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
-                          exact hfound j (Finset.mem_of_mem_erase hj)),
+          (fun j hj => (Function.update_of_ne (Finset.ne_of_mem_erase hj) _ _).trans
+            (hfound j (Finset.mem_of_mem_erase hj))),
           Supply.wpFold_sample_perm (pullback_finderRun_commutative ν child)
             (toList_erase_perm U b)]
         refine congrArg _ (funext fun s => ?_)
         rw [foundSet_union_foundIn_cons found hb (hfound b hb) s r]
-      erw [OpSpec.finderRun_inr]
-      simp only [hstep _ (Subtype.prop _)]
-      rw [Finset.sum_const, Finset.card_univ, Fintype.card_coe, nsmul_eq_mul, ← mul_assoc,
-        ENNReal.mul_inv_cancel (by exact_mod_cast hne.card_ne_zero) (ENNReal.natCast_ne_top _),
-        one_mul]
+      -- A uniform draw whose continuations agree has their common value.
+      exact (congrArg (OpSpec.finderRun ν (.inr ⟨a, U, hne⟩))
+        (funext fun b => hstep b.val b.property)).trans (OpSpec.finderRun_affine ν _ _)
 
 /-- The probability that the run below `b` finds something. -/
 @[expose]
@@ -658,12 +655,9 @@ theorem wpFold_sample_foundIn :
           foundIn (s.cons b r) (b :: l).toFinset =
             if r.1.isSome then insert b (foundIn s l.toFinset) else foundIn s l.toFinset := by
         intro s r
-        rw [List.toFinset_cons, foundIn, Finset.filter_insert, resultAt_cons_self]
-        have : (l.toFinset.filter fun j => (resultAt (s.cons b r) j).1.isSome) =
-            foundIn s l.toFinset :=
-          Finset.filter_congr fun j hj => by
-            rw [resultAt_cons_of_ne s r (fun h => hb' (h ▸ hj))]
-        rw [this]
+        rw [List.toFinset_cons, foundIn, Finset.filter_insert, resultAt_cons_self,
+          Finset.filter_congr fun j hj => by rw [resultAt_cons_of_ne s r fun h => hb' (h ▸ hj)]]
+        rfl
       rw [Supply.wpFold_sample_cons]
       simp only [hcons]
       have hinner : ∀ r : Option (G b) × ℕ,
@@ -676,11 +670,9 @@ theorem wpFold_sample_foundIn :
             else ∑ T ∈ l.toFinset.powerset, (∏ j ∈ T, findProb ν child j) *
                 (∏ j ∈ l.toFinset \ T, (1 - findProb ν child j)) * H T := by
         intro r
-        by_cases hr : r.1.isSome = true
-        · simp only [hr, ite_true]
-          exact wpFold_sample_foundIn l hl fun T => H (insert b T)
-        · simp only [hr]
-          exact wpFold_sample_foundIn l hl H
+        split_ifs
+        · exact wpFold_sample_foundIn l hl fun T => H (insert b T)
+        · exact wpFold_sample_foundIn l hl H
       refine (congrArg (wpFold (OpSpec.finderRun ν) (child b)) (funext hinner)).trans ?_
       rw [wpFold_ite_eq_mul_add (OpSpec.finderRun_add ν) (OpSpec.finderRun_const_mul ν)
         (OpSpec.finderRun_affine ν), List.toFinset_cons, Finset.sum_powerset_insert hb',
@@ -694,12 +686,7 @@ theorem wpFold_sample_foundIn :
         ring
       · refine Finset.sum_congr rfl fun T hT => ?_
         have hbT : b ∉ T := fun h => hb' (Finset.mem_powerset.1 hT h)
-        have hsd : insert b l.toFinset \ insert b T = l.toFinset \ T := by
-          ext j
-          by_cases hj : j = b
-          · subst hj; simp [hb']
-          · simp [hj]
-        rw [hsd, Finset.prod_insert hbT]
+        rw [Finset.insert_sdiff_insert, Finset.sdiff_insert_of_notMem hb', Finset.prod_insert hbT]
         simp only [findProb]
         ring
 
@@ -735,27 +722,20 @@ theorem wpFold_findBelow_success (done : Finset (P.B a) → Prop) [hdec : Decida
           rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]),
         Supply.wpFold_sample_perm hcomm (toList_erase_perm _ b₀)]
       refine congrArg _ (funext fun s => ?_)
-      have h0 : foundSet (fun _ => none : (b : P.B a) → Option (G b)) = ∅ := by
-        ext; simp [foundSet]
+      have h0 : foundSet (fun _ => none : (b : P.B a) → Option (G b)) = ∅ := by simp [foundSet]
       have h := foundSet_union_foundIn_cons (fun _ => none) (Finset.mem_univ b₀) rfl s r
       rw [h0, Finset.empty_union] at h
       simp only [resultAt_cons_self, hr, true_and, h]
     · rw [wpFold_ite, ite_eq_right hr]
       simp only [Option.elim, resultAt_cons_self, hr]
       exact (wpFold_const (fun b => pullback_finderRun_affine ν child b 0) _).symm
-  erw [wpFold_liftBind]
-  erw [OpSpec.finderRun_inl]
-  simp only [hfirst]
-  simp only [← wpFold_resultSpec_const_mul ν child]
+  refine (congrArg (OpSpec.finderRun ν (.inl a)) (funext hfirst)).trans ?_
+  simp only [OpSpec.finderRun_inl, ← wpFold_resultSpec_const_mul ν child]
   rw [← wpFold_resultSpec_finset_sum]
   have hsum : ∀ T : Finset (P.B a), (∑ i, ν a {i} * if i ∈ T ∧ done T then 1 else 0) =
       if done T then ν a T else 0 := by
     intro T
-    by_cases hT : done T
-    · simp only [hT, and_true, ite_true, mul_ite, mul_one, mul_zero]
-      rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
-        sum_measure_singleton]
-    · simp [hT]
+    by_cases hT : done T <;> simp [hT, ← sum_measure_singleton]
   have hlaw := wpFold_sample_foundIn ν child Finset.univ.toList (Finset.nodup_toList _)
     fun T => if done T then ν a T else 0
   rw [Finset.toList_toFinset, Finset.powerset_univ] at hlaw
@@ -769,46 +749,56 @@ omit [∀ a, DecidableEq (P.B a)] [∀ a, MeasurableSpace (P.B a)]
   [∀ a, MeasurableSingletonClass (P.B a)] [∀ a, IsProbabilityMeasure (ν a)] in
 /-- The finder at a request finds the selected node exactly when the answers that found something
 contain a marked set. -/
+theorem isSome_bind_assembleWith (sel : S.Selector) {α : Type v} {F : α → Type uF} (a : P.A)
+    (rest : P.B a → FreeM P α) (o : Option ((b : P.B a) → Option (Display.Selected S F (rest b))))
+    [hdec : DecidablePred fun R : Finset (P.B a) => S.ContainsMarked a ↑R] :
+    (if (o.bind (assembleWith S sel a rest)).isSome then (1 : ℝ≥0∞) else 0) =
+      o.elim 0 fun f => if S.ContainsMarked a ↑(foundSet f) then 1 else 0 := by
+  rcases o with _ | f
+  · rfl
+  · by_cases h : S.ContainsMarked a ↑(foundSet f) <;> simp [Option.bind, assembleWith, h]
+
+omit [∀ a, DecidableEq (P.B a)] [∀ a, MeasurableSpace (P.B a)]
+  [∀ a, MeasurableSingletonClass (P.B a)] [∀ a, IsProbabilityMeasure (ν a)] in
+/-- The finder at a request finds the selected node exactly when the answers that found something
+contain a marked set. -/
 theorem isSome_bind_assemble {α : Type v} {F : α → Type uF} (a : P.A)
     (rest : P.B a → FreeM P α) (o : Option ((b : P.B a) → Option (Display.Selected S F (rest b))))
     [hdec : DecidablePred fun R : Finset (P.B a) => S.ContainsMarked a ↑R] :
     (if (o.bind (assemble S a rest)).isSome then (1 : ℝ≥0∞) else 0) =
-      o.elim 0 fun f => if S.ContainsMarked a ↑(foundSet f) then 1 else 0 := by
-  rcases o with _ | f
-  · rfl
-  · change (if (assemble S a rest f).isSome then (1 : ℝ≥0∞) else 0) =
-      if S.ContainsMarked a ↑(foundSet f) then 1 else 0
-    by_cases h : S.ContainsMarked a ↑(foundSet f)
-    · rw [ite_eq_left h]
-      unfold assemble
-      rw [dite_eq_left h]
-      rfl
-    · rw [ite_eq_right h]
-      unfold assemble
-      rw [dite_eq_right h]
-      rfl
+      o.elim 0 fun f => if S.ContainsMarked a ↑(foundSet f) then 1 else 0 :=
+  isSome_bind_assembleWith S (.classical S) a rest o
 
 /-- **The finder succeeds with the finder's probability.** The finder of a program returns a
 selected tree with the probability given by the fold of `PFunctor.OpSpec.finder S ν`. -/
-theorem wpFold_find_success {α : Type v} {F : α → Type uF} (leaf : (x : α) → Option (F x)) :
+theorem wpFold_findWith_success (sel : S.Selector) {α : Type v} {F : α → Type uF}
+    (leaf : (x : α) → Option (F x)) :
     (t : FreeM P α) →
-      wpFold (OpSpec.finderRun ν) (find S leaf t) (fun z => if z.1.isSome then 1 else 0) =
+      wpFold (OpSpec.finderRun ν) (findWith S sel leaf t) (fun z => if z.1.isSome then 1 else 0) =
         wpFold (OpSpec.finder S ν) t fun x => if (leaf x).isSome then 1 else 0
   | .pure x => by
-      rw [find]
+      rw [findWith]
       simp
   | .liftBind a rest => by
-      rw [find, wpFold_map']
+      rw [findWith, wpFold_map']
       refine (congrArg (wpFold (OpSpec.finderRun ν) _)
         (funext fun z : Option ((b : P.B a) → Option (Display.Selected S F (rest b))) × ℕ =>
-          isSome_bind_assemble S a rest z.1 (hdec := Classical.decPred _))).trans
-        ((wpFold_findBelow_success ν (fun b => find S leaf (rest b))
-          (fun R : Finset (P.B a) => S.ContainsMarked a ↑R) (hdec := Classical.decPred _)
+          isSome_bind_assembleWith S sel a rest z.1 (hdec := sel.test a))).trans
+        ((wpFold_findBelow_success ν (fun b => findWith S sel leaf (rest b))
+          (fun R : Finset (P.B a) => S.ContainsMarked a ↑R) (hdec := sel.test a)
           fun R R' h hR => hR.mono (by exact_mod_cast h)).trans ?_)
       rw [wpFold_liftBind, OpSpec.finder_apply]
       refine Finset.sum_congr rfl fun R _ => ?_
-      simp only [findProb, wpFold_find_success leaf (rest _)]
-      exact congrArg _ (by classical rw [Set.indicator_apply]; exact if_congr Iff.rfl rfl rfl)
+      simp only [findProb, wpFold_findWith_success sel leaf (rest _)]
+      congr 1
+      by_cases h : S.ContainsMarked a ↑R <;> simp [h]
+
+/-- The success bound specialized to classical selection. -/
+theorem wpFold_find_success {α : Type v} {F : α → Type uF} (leaf : (x : α) → Option (F x)) :
+    (t : FreeM P α) →
+      wpFold (OpSpec.finderRun ν) (find S leaf t) (fun z => if z.1.isSome then 1 else 0) =
+        wpFold (OpSpec.finder S ν) t fun x => if (leaf x).isSome then 1 else 0 :=
+  wpFold_findWith_success S ν (.classical S) leaf
 
 /-! ## The expected number of runs -/
 
@@ -850,11 +840,9 @@ theorem wpFold_search_count_le (done : Finset (P.B a) → Prop) [DecidablePred d
       · rw [dite_eq_left (Or.inl hd)]
         exact (Nat.cast_zero (R := ℝ≥0∞)).trans_le zero_le
       have hne : U.Nonempty := Finset.card_pos.1 (by omega)
-      have hr : 1 ≤ k - (foundSet found).card := by
-        have := (hdone _).not.1 hd
-        omega
+      have hr : 1 ≤ k - (foundSet found).card :=
+        Nat.sub_pos_of_lt (not_le.1 ((hdone _).not.1 hd))
       rw [dite_eq_right (by simp [hd, hne])]
-      erw [wpFold_liftBind, OpSpec.finderRun_inr]
       -- One draw: the run below the drawn answer, then the search of the others.
       have hstep : ∀ b ∈ U, wpFold (OpSpec.finderRun ν) ((child b).bind fun r =>
           FreeM.map (fun z => (z.1, r.2 + z.2))
@@ -883,28 +871,14 @@ theorem wpFold_search_count_le (done : Finset (P.B a) → Prop) [DecidablePred d
             rw [resultAt_cons_of_ne s r (Finset.ne_of_mem_erase (Finset.mem_of_mem_erase hi))]
         rw [resultAt_cons_of_ne s r hjb, card_foundSet_update found (hfound b hb), Nat.sub_add_eq,
           hf, Nat.cast_add, Nat.cast_one]
-      calc ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (OpSpec.finderRun ν) ((child b.1).bind fun r =>
-              FreeM.map (fun z => (z.1, r.2 + z.2))
-                (search child done (Function.update found b.1 r.1) (U.erase b.1)))
-              (fun z => (z.2 : ℝ≥0∞))
-          ≤ ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (resultSpec ν child) (Supply.sample U.toList)
-              (fun s => ((resultAt s b.1).2 : ℝ≥0∞) + ∑ j ∈ U.erase b.1,
-                ((resultAt s j).2 : ℝ≥0∞) * (((k - (foundSet found).card -
-                  if (resultAt s b.1).1.isSome then 1 else 0 : ℕ) : ℝ≥0∞) /
-                    ((((U.erase b.1).erase j).filter fun b =>
-                      (resultAt s b).1.isSome).card + 1 : ℕ))) :=
-            Finset.sum_le_sum fun b _ => mul_le_mul_right (hstep b.1 b.2) _
-        _ = wpFold (resultSpec ν child) (Supply.sample U.toList) (fun s => ∑ b ∈ U,
-              (U.card : ℝ≥0∞)⁻¹ * (((resultAt s b).2 : ℝ≥0∞) + ∑ j ∈ U.erase b,
-                ((resultAt s j).2 : ℝ≥0∞) * (((k - (foundSet found).card -
-                  if (resultAt s b).1.isSome then 1 else 0 : ℕ) : ℝ≥0∞) /
-                    ((((U.erase b).erase j).filter fun b =>
-                      (resultAt s b).1.isSome).card + 1 : ℕ)))) := by
-            rw [wpFold_resultSpec_finset_sum, ← Finset.sum_coe_sort U]
-            simp only [wpFold_resultSpec_const_mul]
-        _ ≤ _ := wpFold_mono (pullback_finderRun_mono ν child) _ fun s =>
-            sum_search_step_le U (fun b => (resultAt s b).1.isSome = true)
-              (fun j => ((resultAt s j).2 : ℝ≥0∞)) hr
+      refine (OpSpec.finderRun_mono ν (.inr ⟨a, U, hne⟩) fun b => hstep b.val b.property).trans ?_
+      -- Draw after sampling: the bound then holds in each supply.
+      change ∑ b : U, (U.card : ℝ≥0∞)⁻¹ * wpFold (resultSpec ν child) _ _ ≤ _
+      simp only [← wpFold_resultSpec_const_mul ν child]
+      rw [← wpFold_resultSpec_finset_sum]
+      exact wpFold_mono (pullback_finderRun_mono ν child) _ fun s =>
+        (Finset.sum_coe_sort U _).trans_le (sum_search_step_le U
+          (fun b => (resultAt s b).1.isSome = true) (fun j => ((resultAt s j).2 : ℝ≥0∞)) hr)
 
 /-- **The finder at one request runs at most `k` times the average below an answer.** Under
 uniform answers and a threshold `k ≥ 1` on the number of answers that found something, the
@@ -916,8 +890,7 @@ theorem wpFold_findBelow_count_le (done : Finset (P.B a) → Prop) [hdec : Decid
     wpFold (OpSpec.finderRun ν) (findBelow a child done) (fun z => (z.2 : ℝ≥0∞)) ≤
       k * ∑ j, ν a {j} * wpFold (OpSpec.finderRun ν) (child j) (fun r => (r.2 : ℝ≥0∞)) := by
   have hcomm := pullback_finderRun_commutative ν child
-  have h0 : foundSet (fun _ => none : (b : P.B a) → Option (G b)) = ∅ := by
-    ext; simp [foundSet]
+  have h0 : foundSet (fun _ => none : (b : P.B a) → Option (G b)) = ∅ := by simp [foundSet]
   -- Below the first answer, the runs read the supply sampled for every answer.
   have hfirst : ∀ b₀ : P.B a,
       wpFold (OpSpec.finderRun ν) ((child b₀).bind fun r =>
@@ -957,80 +930,81 @@ theorem wpFold_findBelow_count_le (done : Finset (P.B a) → Prop) [hdec : Decid
         Finset.card_empty, Nat.cast_add, Nat.cast_one, zero_add]
     · rw [wpFold_ite, ite_eq_right hr]
       exact le_self_add
-  erw [wpFold_liftBind, OpSpec.finderRun_inl]
-  calc ∑ b, ν a {b} * wpFold (OpSpec.finderRun ν) ((child b).bind fun r =>
-          if r.1.isSome then
-            FreeM.map (fun z => (some z.1, r.2 + z.2))
-              (search child done (Function.update (fun _ => none) b r.1)
-                (Finset.univ.erase b))
-          else FreeM.pure (none, r.2))
-        (fun z => (z.2 : ℝ≥0∞))
-      ≤ ∑ b, (Fintype.card (P.B a) : ℝ≥0∞)⁻¹ * wpFold (resultSpec ν child)
-          (Supply.sample Finset.univ.toList) (fun s =>
-            ((resultAt s b).2 : ℝ≥0∞) + if (resultAt s b).1.isSome then
-              ∑ j ∈ Finset.univ.erase b, ((resultAt s j).2 : ℝ≥0∞) *
-                (((k - 1 : ℕ) : ℝ≥0∞) / ((((Finset.univ.erase b).erase j).filter fun b =>
-                  (resultAt s b).1.isSome).card + 1 : ℕ))
-            else 0) :=
-        Finset.sum_le_sum fun b _ => by rw [hν b]; exact mul_le_mul_right (hfirst b) _
-    _ = wpFold (resultSpec ν child) (Supply.sample Finset.univ.toList) (fun s =>
-          ∑ b, (Fintype.card (P.B a) : ℝ≥0∞)⁻¹ * (((resultAt s b).2 : ℝ≥0∞) +
-            if (resultAt s b).1.isSome then
-              ∑ j ∈ Finset.univ.erase b, ((resultAt s j).2 : ℝ≥0∞) *
-                (((k - 1 : ℕ) : ℝ≥0∞) / ((((Finset.univ.erase b).erase j).filter fun b =>
-                  (resultAt s b).1.isSome).card + 1 : ℕ))
-            else 0)) := by
-        rw [wpFold_resultSpec_finset_sum]
-        simp only [wpFold_resultSpec_const_mul]
-    _ ≤ wpFold (resultSpec ν child) (Supply.sample Finset.univ.toList) (fun s =>
+  refine (OpSpec.finderRun_mono ν (.inl a) hfirst).trans ?_
+  -- Draw after sampling: the bound then holds in each supply.
+  simp only [OpSpec.finderRun_inl, hν, ← wpFold_resultSpec_const_mul ν child]
+  rw [← wpFold_resultSpec_finset_sum]
+  calc _ ≤ wpFold (resultSpec ν child) (Supply.sample Finset.univ.toList) (fun s =>
           ∑ j, ((k : ℝ≥0∞) / Fintype.card (P.B a)) * ((resultAt s j).2 : ℝ≥0∞)) :=
         wpFold_mono (pullback_finderRun_mono ν child) _ fun s =>
           (sum_first_le (fun b => (resultAt s b).1.isSome = true)
             (fun j => ((resultAt s j).2 : ℝ≥0∞)) hk).trans_eq
             (Finset.sum_congr rfl fun _ _ => mul_comm _ _)
-    _ = k * ∑ j, ν a {j} * wpFold (OpSpec.finderRun ν) (child j) (fun r => (r.2 : ℝ≥0∞)) := by
+    _ = _ := by
         rw [wpFold_resultSpec_finset_sum, Finset.mul_sum]
         refine Finset.sum_congr rfl fun j _ => ?_
         rw [wpFold_resultSpec_const_mul, wpFold_sample_resultAt ν child
-          (Finset.mem_toList.2 (Finset.mem_univ j)) (fun r => (r.2 : ℝ≥0∞)), hν j,
+          (Finset.mem_toList.2 (Finset.mem_univ j)) (fun r => (r.2 : ℝ≥0∞)),
           ENNReal.div_eq_inv_mul, mul_assoc, mul_left_comm]
 
 /-- **The expected number of runs of the finder.** For the display of sets of `k a` answers,
 with `k a ≥ 1`, under uniform answers, the expected number of runs of the finder of a program is
 at most the fold of the answer measures scaled by the thresholds: the expected product of the
 thresholds along a path. -/
+theorem wpFold_findWith_count_le (k : P.A → ℕ)
+    (sel : (Display.subsetsOfCard k).Selector) (hk : ∀ a, 1 ≤ k a)
+    (hν : ∀ a b, ν a {b} = (Fintype.card (P.B a) : ℝ≥0∞)⁻¹)
+    {α : Type v} {F : α → Type uF} (leaf : (x : α) → Option (F x)) :
+    (t : FreeM P α) →
+      wpFold (OpSpec.finderRun ν) (findWith (Display.subsetsOfCard k) sel leaf t)
+          (fun z => (z.2 : ℝ≥0∞)) ≤
+        wpFold (OpSpec.lintegral fun a => (k a : ℝ≥0∞) • ν a) t fun _ => 1
+  | .pure x => by
+      rw [findWith]
+      exact (Nat.cast_one (R := ℝ≥0∞)).le
+  | .liftBind a rest => by
+      rw [findWith, wpFold_map']
+      refine (wpFold_findBelow_count_le ν
+        (fun b => findWith (Display.subsetsOfCard k) sel leaf (rest b))
+        (fun R : Finset (P.B a) => (Display.subsetsOfCard k).ContainsMarked a ↑R)
+        (hdec := sel.test a) (hk a) (Display.containsMarked_subsetsOfCard_coe_iff k a)
+        (hν a)).trans ?_
+      rw [wpFold_liftBind, OpSpec.lintegral_apply, lintegral_smul_measure, lintegral_fintype,
+        smul_eq_mul]
+      refine mul_le_mul_right (Finset.sum_le_sum fun j _ => ?_) _
+      rw [mul_comm]
+      exact mul_le_mul_left (wpFold_findWith_count_le k sel hk hν leaf (rest j)) _
+
+/-- The expected leaf bound specialized to classical selection. -/
 theorem wpFold_find_count_le (k : P.A → ℕ) (hk : ∀ a, 1 ≤ k a)
     (hν : ∀ a b, ν a {b} = (Fintype.card (P.B a) : ℝ≥0∞)⁻¹)
     {α : Type v} {F : α → Type uF} (leaf : (x : α) → Option (F x)) :
     (t : FreeM P α) →
       wpFold (OpSpec.finderRun ν) (find (Display.subsetsOfCard k) leaf t)
           (fun z => (z.2 : ℝ≥0∞)) ≤
-        wpFold (OpSpec.lintegral fun a => (k a : ℝ≥0∞) • ν a) t fun _ => 1
-  | .pure x => by
-      rw [find]
-      exact (Nat.cast_one (R := ℝ≥0∞)).le
-  | .liftBind a rest => by
-      rw [find, wpFold_map']
-      refine (wpFold_findBelow_count_le ν (fun b => find (Display.subsetsOfCard k) leaf (rest b))
-        (fun R : Finset (P.B a) => (Display.subsetsOfCard k).ContainsMarked a ↑R)
-        (hdec := Classical.decPred _) (hk a) (Display.containsMarked_subsetsOfCard_coe_iff k a)
-        (hν a)).trans ?_
-      rw [wpFold_liftBind, OpSpec.lintegral_apply, lintegral_smul_measure, lintegral_fintype,
-        smul_eq_mul]
-      refine mul_le_mul_right (Finset.sum_le_sum fun j _ => ?_) _
-      rw [mul_comm]
-      exact mul_le_mul_left (wpFold_find_count_le k hk hν leaf (rest j)) _
+        wpFold (OpSpec.lintegral fun a => (k a : ℝ≥0∞) • ν a) t fun _ => 1 :=
+  wpFold_findWith_count_le ν k (.classical _) hk hν leaf
 
 /-- **Over rounds, the finder runs at most the product of the thresholds.** For the program that
 asks each request of `l` in turn, the display of sets of `k a` answers with `k a ≥ 1`, and
 uniform answers, the expected number of runs of the finder is at most the product of the
 thresholds of the rounds. -/
+theorem wpFold_findWith_sample_count_le [DecidableEq P.A] (k : P.A → ℕ)
+    (sel : (Display.subsetsOfCard k).Selector) (hk : ∀ a, 1 ≤ k a)
+    (hν : ∀ a b, ν a {b} = (Fintype.card (P.B a) : ℝ≥0∞)⁻¹) (l : List P.A)
+    {F : Supply P → Type uF} (leaf : (s : Supply P) → Option (F s)) :
+    wpFold (OpSpec.finderRun ν) (findWith (Display.subsetsOfCard k) sel leaf (Supply.sample l))
+        (fun z => (z.2 : ℝ≥0∞)) ≤ (l.map fun a => (k a : ℝ≥0∞)).prod :=
+  (wpFold_findWith_count_le ν k sel hk hν leaf _).trans_eq
+    (wpFold_lintegral_smul_sample ν k l)
+
+/-- The bound over a fixed list of requests with classical selection. -/
 theorem wpFold_find_sample_count_le [DecidableEq P.A] (k : P.A → ℕ) (hk : ∀ a, 1 ≤ k a)
     (hν : ∀ a b, ν a {b} = (Fintype.card (P.B a) : ℝ≥0∞)⁻¹) (l : List P.A)
     {F : Supply P → Type uF} (leaf : (s : Supply P) → Option (F s)) :
     wpFold (OpSpec.finderRun ν) (find (Display.subsetsOfCard k) leaf (Supply.sample l))
         (fun z => (z.2 : ℝ≥0∞)) ≤ (l.map fun a => (k a : ℝ≥0∞)).prod :=
-  (wpFold_find_count_le ν k hk hν leaf _).trans_eq (wpFold_lintegral_smul_sample ν k l)
+  wpFold_findWith_sample_count_le ν k (.classical _) hk hν l leaf
 
 end Success
 

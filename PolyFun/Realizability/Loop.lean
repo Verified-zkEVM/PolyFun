@@ -141,10 +141,7 @@ def Realization.loop [C.IsDistributive] (R : Realization C (bd.withOut (S.sum bd
       (C.comp_mem
         (P.pair_mem
           (C.comp_mem
-            (P.pair_mem (C.comp_mem (P.fst_mem bd.input (P.prod R.state bd.idx))
-                (C.comp_mem htick (S.inr_mem bd.out bd.pos)))
-              (C.comp_mem (P.snd_mem bd.input (P.prod R.state bd.idx))
-                (P.snd_mem R.state bd.idx)))
+            (P.map_mem (C.comp_mem htick (S.inr_mem bd.out bd.pos)) (P.snd_mem R.state bd.idx))
             htag.onPull)
           (P.fst_mem bd.input (P.prod R.state bd.idx)))
         (HasOption.omapCtx_mem (C.comp_mem (P.snd_mem bd.idx bd.input) R.init_mem))).congr
@@ -160,11 +157,10 @@ def Realization.loop [C.IsDistributive] (R : Realization C (bd.withOut (S.sum bd
     have hquery : C.Hom (P.prod bd.pos (P.prod R.state bd.idx)) (O.option R.state)
         fun y ↦ R.machine.update? y.2 :=
       C.comp_mem (P.snd_mem bd.pos (P.prod R.state bd.idx)) R.update_mem
-    refine (C.comp_mem
+    exact (C.comp_mem
       (P.withInput_mem (C.comp_mem (P.fst_mem R.state bd.idx) R.head_mem))
-      (IsDistributive.elimCtx_mem hreturned hquery)).congr ?_
-    rintro ⟨state, index⟩
-    exact (update?_loop tick R.machine state index).symm
+      (IsDistributive.elimCtx_mem hreturned hquery)).congr
+        fun ⟨state, index⟩ ↦ (update?_loop tick R.machine state index).symm
 
 /-! ## The polynomial run of a loop -/
 
@@ -218,7 +214,7 @@ noncomputable def loop (hbody : R.machine.Implements body)
       hbody.post_of_reachableUnder (step input hinput state h) hreach hview
   ofReachableBound ((R.toRealization.loop htick ⟨htag.onPos, htag.onPull⟩).precomp hstart)
     (fun input ↦ (⨆ _ : input ∈ s, measure (start input) + 1) *
-      ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1))
+      ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.val) + 1))
     (fun input hinput ↦ by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨roundsBound, -, hrounds⟩ := R.rounds_poly.exists_le_of_size_le hboundPoly
@@ -228,10 +224,11 @@ noncomputable def loop (hbody : R.machine.Implements body)
           (hstep input hinput) (invariant_start input hinput))
       exact (R.resolves state (invariant_mem input hinput state h)).mono
         (le_ciSup (f := fun state : {state // input ∈ s ∧ invariant input state} ↦
-            R.rounds state.1)
+            R.rounds state.val)
           ⟨roundsBound input, by
             rintro _ ⟨state, rfl⟩
-            exact hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)⟩
+            exact hrounds input state.val
+              (hbound input state.property.1 state.val state.property.2)⟩
           ⟨state, hinput, h⟩))
     (by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
@@ -241,15 +238,12 @@ noncomputable def loop (hbody : R.machine.Implements body)
       refine ((hmeasurePoly.add hroundsPoly).mul_succ_pow 1 2).mono fun input ↦ ?_
       have hm : (⨆ _ : input ∈ s, measure (start input) + 1) ≤ measureBound input + 1 :=
         ciSup_le' fun hinput ↦ Nat.succ_le_succ (hmeasure input hinput)
-      have hle : (⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) ≤
+      have hle : (⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.val) ≤
           roundsBound input :=
-        ciSup_le' fun state ↦ hrounds input state.1 (hbound input state.2.1 state.1 state.2.2)
-      calc (⨆ _ : input ∈ s, measure (start input) + 1) *
-            ((⨆ state : {state // input ∈ s ∧ invariant input state}, R.rounds state.1) + 1)
-          ≤ (measureBound input + roundsBound input + 1) *
-              (measureBound input + roundsBound input + 1) :=
-            Nat.mul_le_mul (by omega) (by omega)
-        _ = 1 * (measureBound input + roundsBound input + 1) ^ 2 := by rw [one_mul, sq])
+        ciSup_le' fun state ↦
+          hrounds input state.val (hbound input state.property.1 state.val state.property.2)
+      rw [one_mul, sq]
+      exact Nat.mul_le_mul (by omega) (by omega))
     (by
       obtain ⟨bound, hboundPoly, hbound⟩ := invariant_le
       obtain ⟨spaceBound, hspacePoly, hspace⟩ := R.space_poly.exists_le_of_size_le hboundPoly

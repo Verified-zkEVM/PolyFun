@@ -157,14 +157,14 @@ abbrev search (accept : ℕ → ℕ → Bool) : MeasuredProgram ℕ (Option ℕ)
 /-- The search over sizes at most `N`. -/
 abbrev cappedSearch (N : ℕ) (accept : ℕ → ℕ → Bool) :
     MeasuredProgram {n : ℕ // n ≤ N} (Option ℕ) ℕ :=
-  searchOn {n : ℕ // n ≤ N} Subtype.val fun v => accept v.1
+  searchOn {n : ℕ // n ≤ N} Subtype.val fun v => accept v.val
 
 /-- **Capped sizes make a fixed budget available.** -/
 theorem cappedSearch_costAtMost (N : ℕ) (accept : ℕ → ℕ → Bool) :
     (cappedSearch N accept).CostAtMost (2 ^ N) := fun v p =>
   (charge_firstAccepted_le _ p).trans <| by
     rw [List.length_range]
-    exact Nat.pow_le_pow_right (by norm_num) v.2
+    exact Nat.pow_le_pow_right (by norm_num) v.property
 
 /-- So the polynomial contract holds too, with a constant polynomial. -/
 example (N : ℕ) (accept : ℕ → ℕ → Bool) :
@@ -204,7 +204,7 @@ example (N : ℕ) (accept : ℕ → ℕ → Bool) :
       fun _ => 2 ^ N := fun i p =>
   (charge_firstAccepted_le _ p).trans <| by
     rw [List.length_range]
-    exact Nat.pow_le_pow_right (by norm_num) i.2
+    exact Nat.pow_le_pow_right (by norm_num) i.property
 
 /-! ## Families -/
 

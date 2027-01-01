@@ -104,9 +104,7 @@ variable {α : Type u}
 
 /-- Continuations with equal images under `μ` give binds with equal images. -/
 theorem μ_bind (x : m α) (f g : α → m l) (h : ∀ a, MAlgOrdered.μ (f a) = MAlgOrdered.μ (g a)) :
-    MAlgOrdered.μ (x >>= f) = MAlgOrdered.μ (x >>= g) := by
-  apply le_antisymm
-  · exact MAlgOrdered.μ_bind_mono f g (fun a => by simp [h a]) x
-  · exact MAlgOrdered.μ_bind_mono g f (fun a => by simp [h a]) x
+    MAlgOrdered.μ (x >>= f) = MAlgOrdered.μ (x >>= g) :=
+  le_antisymm (μ_bind_mono f g (fun a => (h a).le) x) (μ_bind_mono g f (fun a => (h a).ge) x)
 
 end MAlgOrdered

@@ -186,27 +186,17 @@ theorem extract_duplicate_eq_id : extract (duplicate wa) = wa :=
   extract_extend wa id
 
 theorem map_extract_duplicate_eq_id : Functor.map extract (duplicate wa) = wa := by
-  rw [duplicate, map_eq_extend_extract, extend_assoc]
-  simp only [Function.comp_apply, extract_extend, id_def]
-  rw [extend_extract]
+  simp [map_eq_extend_extract, extend_assoc, extract_extend, extend_extract]
 
 /-- Extending by `f` is mapping `f` over the duplicated context. -/
 theorem extend_eq_map_duplicate {β : Type u} (f : w α → β) :
     extend wa f = Functor.map f (duplicate wa) := by
-  rw [duplicate, map_eq_extend_extract, extend_assoc]
-  simp only [Function.comp_apply, extract_extend, id_def]
+  simp [map_eq_extend_extract, extend_assoc, extract_extend]
 
 /-- Coassociativity of `duplicate`: duplicating twice equals mapping `duplicate` over the
 duplicated context. -/
 theorem duplicate_duplicate_eq_map_duplicate :
-    duplicate (duplicate wa) = Functor.map duplicate (duplicate wa) := by
-  have h_lhs : duplicate (duplicate wa) = extend wa duplicate := by
-    rw [duplicate, duplicate, extend_assoc]
-    simp only [id_def]
-    rfl
-  have h_rhs : Functor.map duplicate (duplicate wa) = extend wa duplicate := by
-    rw [duplicate, map_eq_extend_extract, extend_assoc]
-    simp only [Function.comp_apply, extract_extend, id_def]
-  rw [h_lhs, h_rhs]
+    duplicate (duplicate wa) = Functor.map duplicate (duplicate wa) :=
+  (extend_assoc wa id id).trans (extend_eq_map_duplicate wa duplicate)
 
 end Duplicate

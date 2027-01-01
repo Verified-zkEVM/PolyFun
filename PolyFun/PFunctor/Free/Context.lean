@@ -7,7 +7,6 @@ module
 
 public import PolyFun.PFunctor.Derivative
 public import PolyFun.PFunctor.Free.Cursor
-import PolyFun.PFunctor.Obj
 
 /-!
 # One-hole contexts of free programs
@@ -145,14 +144,9 @@ theorem apply_plug (g : FreeM P α → FreeM P β)
   induction ctx with
   | nil => rfl
   | cons fr ctx ih =>
-    change g (FreeM.liftBind fr.fst.1 fun b =>
-        if h : b = fr.fst.2 then plug ctx r else fr.snd ⟨b, h⟩) =
-      FreeM.liftBind fr.fst.1 fun b =>
-        if h : b = fr.fst.2 then plug (ctx.map ((derivative P).map g)) (g r)
-        else g (fr.snd ⟨b, h⟩)
-    rw [hg, ← ih]
-    exact congrArg (FreeM.liftBind fr.fst.1) (funext fun b =>
-      apply_dite g (b = fr.fst.2) (fun _ => plug ctx r) fun h => fr.snd ⟨b, h⟩)
+    rw [plug_cons_eq_liftBind_plug, hg, List.map_cons, plug_cons_eq_liftBind_plug, ← ih,
+      ← Obj.map_plug]
+    rfl
 
 /-- `bind` commutes with plugging: a hole of `t` is a hole of `t.bind f`, with `f` bound into
 the programs of each frame and into the program at the hole. -/
@@ -181,7 +175,7 @@ the other answers. It takes no hypothesis. -/
 @[expose] def toContext : {program residual : FreeM P α} → Spine program residual → Context P α
   | _, _, .root _ => []
   | _, _, .down (a := a) (next := next) answer tail =>
-    (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.1) :: tail.toContext
+    (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.val) :: tail.toContext
 
 @[simp]
 theorem toContext_root (program : FreeM P α) : (root program).toContext = [] :=
@@ -191,7 +185,7 @@ theorem toContext_root (program : FreeM P α) : (root program).toContext = [] :=
 theorem toContext_down {a : P.A} {next : P.B a → FreeM P α} (answer : P.B a)
     (tail : Spine (next answer) residual) :
     (down answer tail).toContext =
-      (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.1) :: tail.toContext :=
+      (Obj.mk (P := derivative P) ⟨a, answer⟩ fun b => next b.val) :: tail.toContext :=
   rfl
 
 /-- Composing cursors appends their contexts. -/
@@ -216,7 +210,7 @@ theorem map_fst_toContext (spine : Spine program residual) :
   induction spine with
   | root _ => rfl
   | down answer tail ih =>
-    exact (congrArg (List.cons _) ih).trans (FreeMonoid.toList_of_mul _ _).symm
+    exact congrArg (List.cons _) ih
 
 /-- Its context determines a cursor. -/
 theorem toContext_injective :
@@ -226,14 +220,13 @@ theorem toContext_injective :
   | root _ =>
     cases spine' with
     | root => rfl
-    | down answer tail => exact absurd h.symm (List.cons_ne_nil _ _)
+    | down => nomatch h
   | down answer tail ih =>
     cases spine' with
-    | root => exact absurd h (List.cons_ne_nil _ _)
+    | root => nomatch h
     | down answer' tail' =>
-      rw [toContext_down, toContext_down, List.cons.injEq] at h
-      obtain ⟨h₁, h₂⟩ := h
-      obtain rfl : answer = answer' := eq_of_heq (Sigma.mk.inj_iff.mp (Obj.mk.inj h₁).1).2
+      obtain ⟨h₁, h₂⟩ := List.cons.inj h
+      obtain rfl : answer = answer' := eq_of_heq (Sigma.mk.inj (Obj.mk.inj h₁).1).2
       rw [ih h₂]
 
 /-- Transport a cursor along an equality of its program. -/
@@ -264,14 +257,10 @@ theorem plug_toContext [∀ a, DecidableEq (P.B a)] (spine : Spine program resid
     Context.plug spine.toContext residual = program := by
   induction spine with
   | root _ => rfl
-  | down answer tail ih =>
-    rename_i a next _
-    rw [toContext_down, Context.plug_cons, ih]
-    refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
-    change (if h : b = answer then next answer else next b) = next b
-    split
-    · next h => rw [h]
-    · rfl
+  | @down a next _ answer tail ih =>
+    rw [toContext_down, Context.plug_cons_eq_liftBind_plug, ih]
+    exact congrArg (fun x : P.Obj (FreeM P α) => FreeM.liftBind x.fst x.snd)
+      (Obj.plug_unplug (.mk a next) answer)
 
 end Cursor.Spine
 
@@ -296,11 +285,9 @@ theorem toContext_toSpine (ctx : Context P α) (r : FreeM P α) :
   induction ctx with
   | nil => rfl
   | cons fr ctx ih =>
-    change (Obj.mk (P := derivative P) ⟨fr.fst.1, fr.fst.2⟩ fun b =>
-        if h : b.1 = fr.fst.2 then plug ctx r else fr.snd ⟨b.1, h⟩) ::
+    change ((Obj.plug fr (plug ctx r)).unplug fr.fst.2).1 ::
       ((toSpine ctx r).cast _).toContext = fr :: ctx
-    rw [Cursor.Spine.toContext_cast, ih]
-    exact congrArg (· :: ctx) (Obj.ext rfl (heq_of_eq (funext fun b => dite_eq_right b.2)))
+    rw [Cursor.Spine.toContext_cast, ih, Obj.unplug_plug]
 
 end Context
 
@@ -314,11 +301,11 @@ variable {program program' residual : FreeM P α} [∀ a, DecidableEq (P.B a)]
 def equivContext (program residual : FreeM P α) :
     Spine program residual ≃ {ctx : Context P α // Context.plug ctx residual = program} where
   toFun spine := ⟨spine.toContext, spine.plug_toContext⟩
-  invFun ctx := (Context.toSpine ctx.1 residual).cast ctx.2
+  invFun ctx := (Context.toSpine ctx.val residual).cast ctx.property
   left_inv spine := toContext_injective <|
     (toContext_cast _ _).trans (Context.toContext_toSpine spine.toContext residual)
   right_inv ctx := Subtype.ext <|
-    (toContext_cast ctx.2 _).trans (Context.toContext_toSpine ctx.1 residual)
+    (toContext_cast ctx.property _).trans (Context.toContext_toSpine ctx.val residual)
 
 @[simp]
 theorem equivContext_apply (spine : Spine program residual) :
@@ -328,7 +315,8 @@ theorem equivContext_apply (spine : Spine program residual) :
 @[simp]
 theorem equivContext_symm_apply
     (ctx : {ctx : Context P α // Context.plug ctx residual = program}) :
-    (equivContext program residual).symm ctx = (Context.toSpine ctx.1 residual).cast ctx.2 := by
+    (equivContext program residual).symm ctx =
+      (Context.toSpine ctx.val residual).cast ctx.property := by
   rfl
 
 end Cursor.Spine

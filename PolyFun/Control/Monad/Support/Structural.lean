@@ -143,8 +143,7 @@ variable [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
 @[simp]
 theorem someOutput_map (p : β → Prop) (f : α → β) (x : m α) :
     SomeOutput p (f <$> x) ↔ SomeOutput (p ∘ f) x := by
-  change (∃ a ∈ support (f <$> x), p a) ↔ ∃ a ∈ support x, p (f a)
-  simp only [support_map, Set.exists_mem_image]
+  simp [SomeOutput]
 
 @[simp]
 theorem noOutput_map (p : β → Prop) (f : α → β) (x : m α) :
@@ -154,15 +153,13 @@ theorem noOutput_map (p : β → Prop) (f : α → β) (x : m α) :
 @[simp]
 theorem allOutputs_seq (p : β → Prop) (f : m (α → β)) (x : m α) :
     AllOutputs p (f <*> x) ↔ AllOutputs (fun g => AllOutputs (p ∘ g) x) f := by
-  rw [seq_eq_bind_map, allOutputs_bind]
-  simp only [allOutputs_map]
+  simp only [seq_eq_bind_map, allOutputs_bind, allOutputs_map]
   exact Iff.rfl
 
 @[simp]
 theorem someOutput_seq (p : β → Prop) (f : m (α → β)) (x : m α) :
     SomeOutput p (f <*> x) ↔ SomeOutput (fun g => SomeOutput (p ∘ g) x) f := by
-  rw [seq_eq_bind_map, someOutput_bind]
-  simp only [someOutput_map]
+  simp only [seq_eq_bind_map, someOutput_bind, someOutput_map]
   exact Iff.rfl
 
 @[simp]
@@ -204,14 +201,12 @@ theorem allOutputs_seqRight (p : β → Prop) (x : m α) (y : m β) :
 @[simp]
 theorem someOutput_seqLeft (p : α → Prop) (x : m α) (y : m β) :
     SomeOutput p (x <* y) ↔ SomeOutput p x ∧ ∃ b, CanReturn y b := by
-  simp only [SomeOutput, canReturn_seqLeft_iff]
-  exact ⟨fun ⟨a, ⟨ha, hy⟩, hp⟩ => ⟨⟨a, ha, hp⟩, hy⟩, fun ⟨⟨a, ha, hp⟩, hy⟩ => ⟨a, ⟨ha, hy⟩, hp⟩⟩
+  simp [SomeOutput, and_right_comm]
 
 @[simp]
 theorem someOutput_seqRight (p : β → Prop) (x : m α) (y : m β) :
     SomeOutput p (x *> y) ↔ (∃ a, CanReturn x a) ∧ SomeOutput p y := by
-  simp only [SomeOutput, canReturn_seqRight_iff]
-  exact ⟨fun ⟨b, ⟨hx, hb⟩, hp⟩ => ⟨hx, b, hb, hp⟩, fun ⟨hx, b, hb, hp⟩ => ⟨b, ⟨hx, hb⟩, hp⟩⟩
+  simp [SomeOutput, and_assoc]
 
 end Applicative
 

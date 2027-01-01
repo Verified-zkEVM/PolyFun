@@ -269,12 +269,10 @@ protected theorem comp {r : PFunctor.{uA₃, uB₃}} {middle : SafetySpec.{u₂}
     obtain ⟨stMiddle, hMiddleInit, hFirst⟩ := first.init stImpl hinit
     obtain ⟨stTarget, hTargetInit, hSecond⟩ := second.init stMiddle hMiddleInit
     exact ⟨stTarget, hTargetInit, stMiddle, hFirst, hSecond⟩
-  assumptions := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hAssumptions
-    exact second.assumptions hSecond (first.assumptions hFirst hAssumptions)
-  safe := by
-    rintro stImpl stTarget ⟨stMiddle, hFirst, hSecond⟩ hSafe
-    exact first.safe hFirst (second.safe hSecond hSafe)
+  assumptions
+    | ⟨_, hFirst, hSecond⟩, h => second.assumptions hSecond (first.assumptions hFirst h)
+  safe
+    | ⟨_, hFirst, hSecond⟩, h => first.safe hFirst (second.safe hSecond h)
 
 end IsSafetyRefinement
 
@@ -398,22 +396,19 @@ noncomputable def matchedState (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) :
     (n : ℕ) → {tSpec : SSpec // sim.StateRel (run.state n) tSpec}
-  | 0 => ⟨stSpec, by simpa [Run.initial] using hrel⟩
+  | 0 => ⟨stSpec, hrel⟩
   | n + 1 =>
       let prev := sim.matchedState run hrel n
-      let dSpec := sim.matchDir prev.2 (run.dir n)
-      let hspec := sim.matchDir_spec prev.2 (run.dir n)
-      ⟨spec.update prev.1 dSpec, by
-        dsimp [dSpec]
-        rw [run.next_state n]
-        exact hspec.2⟩
+      let dSpec := sim.matchDir prev.property (run.dir n)
+      let hspec := sim.matchDir_spec prev.property (run.dir n)
+      ⟨spec.update prev.val dSpec, run.next_state n ▸ hspec.2⟩
 
 /-- Before any steps are matched, the chosen specification state is the
 initial state supplied by the caller. -/
 @[simp] theorem matchedState_zero (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) :
-    (sim.matchedState run hrel 0).1 = stSpec :=
+    (sim.matchedState run hrel 0).val = stSpec :=
   rfl
 
 /-- The specification direction chosen to match the `n`th implementation step
@@ -423,16 +418,16 @@ matched specification run. -/
 noncomputable def matchedDir (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) (n : ℕ) :
-    q.B (spec.expose (sim.matchedState run hrel n).1) :=
-  sim.matchDir (sim.matchedState run hrel n).2 (run.dir n)
+    q.B (spec.expose (sim.matchedState run hrel n).val) :=
+  sim.matchDir (sim.matchedState run hrel n).property (run.dir n)
 
 /-- The chosen specification state after one more matched step is obtained by
 updating the previous chosen state along its matched direction. -/
 @[simp] theorem matchedState_succ (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) (n : ℕ) :
-    (sim.matchedState run hrel (n + 1)).1 =
-      spec.update (sim.matchedState run hrel n).1 (sim.matchedDir run hrel n) :=
+    (sim.matchedState run hrel (n + 1)).val =
+      spec.update (sim.matchedState run hrel n).val (sim.matchedDir run hrel n) :=
   rfl
 
 /-- `mapRun sim run hrel` is the specification run obtained by recursively
@@ -444,7 +439,7 @@ from implementation runs to matching specification runs. -/
 noncomputable def mapRun (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) : Run spec where
-  state n := (sim.matchedState run hrel n).1
+  state n := (sim.matchedState run hrel n).val
   dir n := sim.matchedDir run hrel n
   next_state _ := rfl
 
@@ -453,7 +448,7 @@ simulation. -/
 @[simp] theorem mapRun_state (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) (n : ℕ) :
-    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).1 :=
+    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).val :=
   rfl
 
 /-- The direction of a mapped run is the direction recursively chosen by the
@@ -477,7 +472,7 @@ theorem stateRel_mapRun (sim : ForwardSimulation impl spec matchStep)
     (run : Run impl) {stSpec : SSpec}
     (hrel : sim.StateRel run.initial stSpec) :
     ∀ n, sim.StateRel (run.state n) ((sim.mapRun run hrel).state n)
-  | n => (sim.matchedState run hrel n).2
+  | n => (sim.matchedState run hrel n).property
 
 /-- At every step index `n`, the mapped specification direction matches the
 implementation direction by `matchStep`. This is the run-level form of the
@@ -487,7 +482,7 @@ theorem match_mapRun (sim : ForwardSimulation impl spec matchStep)
     (hrel : sim.StateRel run.initial stSpec) :
     ∀ n, matchStep ⟨run.state n, run.dir n⟩
       ⟨(sim.mapRun run hrel).state n, (sim.mapRun run hrel).dir n⟩
-  | n => (sim.matchDir_spec (sim.matchedState run hrel n).2 (run.dir n)).1
+  | n => (sim.matchDir_spec (sim.matchedState run hrel n).property (run.dir n)).1
 
 /-- The first `n` steps of the mapped specification run match the first `n`
 implementation steps according to `matchStep`. -/
@@ -586,7 +581,7 @@ specification state supplied by the caller. -/
 @[simp] theorem matchedState_zero (sim : SafetyRefinement impl spec matchStep)
     (run : Run impl.toDynSystem) {stSpec : spec.State}
     (hrel : sim.StateRel run.initial stSpec) :
-    (sim.matchedState run hrel 0).1 = stSpec :=
+    (sim.matchedState run hrel 0).val = stSpec :=
   sim.toForwardSimulation.matchedState_zero run hrel
 
 /-- The direction selected by the underlying forward simulation for the `n`th
@@ -601,8 +596,8 @@ updating the previous chosen state along its matched direction. -/
 theorem matchedState_succ (sim : SafetyRefinement impl spec matchStep)
     (run : Run impl.toDynSystem) {stSpec : spec.State}
     (hrel : sim.StateRel run.initial stSpec) (n : ℕ) :
-    (sim.matchedState run hrel (n + 1)).1 =
-      spec.toDynSystem.update (sim.matchedState run hrel n).1
+    (sim.matchedState run hrel (n + 1)).val =
+      spec.toDynSystem.update (sim.matchedState run hrel n).val
         (sim.matchedDir run hrel n) :=
   sim.toForwardSimulation.matchedState_succ run hrel n
 
@@ -619,7 +614,7 @@ by its underlying forward simulation. -/
 @[simp] theorem mapRun_state (sim : SafetyRefinement impl spec matchStep)
     (run : Run impl.toDynSystem) {stSpec : spec.State}
     (hrel : sim.StateRel run.initial stSpec) (n : ℕ) :
-    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).1 :=
+    (sim.mapRun run hrel).state n = (sim.matchedState run hrel n).val :=
   sim.toForwardSimulation.mapRun_state run hrel n
 
 /-- The direction of a run mapped through a safety refinement is the direction

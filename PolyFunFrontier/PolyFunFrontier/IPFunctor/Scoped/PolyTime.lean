@@ -30,17 +30,17 @@ open PFunctor Turing.MultiTapeTM
 theorem wordTerm_polyTime (t : (Binary.signature (Bool → Bool → Bool)).Term [(), ()] ()) :
     ComputableInPolyTime (fun p : List Bool × List Bool =>
       t.denote (Binary.algebra (fun op x y => List.zipWith op x y)) (Binary.pairEnv p))
-      (encPair encBits encBits) encBits :=
+      (encProd encBits encBits) encBits :=
   Binary.denote_admissible (C := StepClass.multiTapePolyTime) (repr := encBits)
     (applyOp := fun op x y => List.zipWith op x y) (fun op => by
       change ComputableInPolyTime (fun p : List Bool × List Bool => p.1.zipWith op p.2)
-        (encPair encBits encBits) encBits
+        (encProd encBits encBits) encBits
       polytime) t
 
 /-- Pointwise XOR applies a single truth table to the two variables. -/
 theorem wordXor_polyTime :
     ComputableInPolyTime (fun p : List Bool × List Bool => p.1.zipWith Bool.xor p.2)
-      (encPair encBits encBits) encBits :=
+      (encProd encBits encBits) encBits :=
   wordTerm_polyTime (Binary.term Bool.xor)
 
 end IPFunctor.ScopedSignature

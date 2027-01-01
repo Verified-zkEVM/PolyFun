@@ -191,15 +191,11 @@ theorem IsPolyBounded.add {f g : A → ℕ} (hf : IsPolyBounded a f) (hg : IsPol
     IsPolyBounded a fun x => f x + g x := by
   obtain ⟨c₁, d₁, h₁⟩ := hf
   obtain ⟨c₂, d₂, h₂⟩ := hg
-  refine ⟨c₁ + c₂, max d₁ d₂, fun x => ?_⟩
-  have hpow : ∀ d ≤ max d₁ d₂, (HasSize.size a x + 1) ^ d ≤ (HasSize.size a x + 1) ^ max d₁ d₂ :=
-    fun d hd => Nat.pow_le_pow_right (Nat.succ_pos _) hd
-  calc f x + g x ≤ c₁ * (HasSize.size a x + 1) ^ d₁ + c₂ * (HasSize.size a x + 1) ^ d₂ :=
-        Nat.add_le_add (h₁ x) (h₂ x)
-    _ ≤ c₁ * (HasSize.size a x + 1) ^ max d₁ d₂ + c₂ * (HasSize.size a x + 1) ^ max d₁ d₂ :=
-        Nat.add_le_add (Nat.mul_le_mul_left _ (hpow _ (le_max_left _ _)))
-          (Nat.mul_le_mul_left _ (hpow _ (le_max_right _ _)))
-    _ = (c₁ + c₂) * (HasSize.size a x + 1) ^ max d₁ d₂ := by rw [add_mul]
+  refine ⟨c₁ + c₂, max d₁ d₂, fun x => (Nat.add_le_add (h₁ x) (h₂ x)).trans ?_⟩
+  rw [add_mul]
+  exact Nat.add_le_add
+    (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_left _ _)))
+    (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos _) (le_max_right _ _)))
 
 /-- A polynomial in a polynomially bounded function is polynomially bounded. -/
 theorem IsPolyBounded.mul_succ_pow {g : A → ℕ} (hg : IsPolyBounded a g) (c d : ℕ) :
@@ -454,10 +450,8 @@ def PolyRun.ofChargeBound (realization : Realization C bd) {program : α → Fre
         StepClass.HasSize.size realization.state reached ≤ space input)
     (space_poly : StepClass.IsPolyBounded bd.input space) : PolyRun C bd allows dom :=
   PolyRun.ofImplements realization himplements rounds rounds_poly
-    (fun input hinput => by
-      have h := (FreeM.isChargeBoundUnder_natCast_iff (R := ℕ∞)).mpr (charge_le input hinput)
-      simp only [Nat.cast_one, Nat.cast_zero] at h
-      exact FreeM.isChargeBoundUnder_iff_costUnder_le.mp h)
+    (fun input hinput =>
+      FreeM.isChargeBoundUnder_iff_costUnder_natCast_le.mp (charge_le input hinput))
     space space_le space_poly
 
 /-- The polynomial run `R` of an implemented program with its rounds replaced by another polynomial
@@ -497,20 +491,20 @@ noncomputable def PolyRun.ofReachableBound (realization : Realization C bd) (rou
   rounds_poly := rounds_poly
   space input := ⨆ reached : {reached // input ∈ dom ∧
       realization.machine.ReachableUnder allows (realization.machine.init input) reached},
-    StepClass.HasSize.size realization.state reached.1
+    StepClass.HasSize.size realization.state reached.val
   space_le input hinput reached hreach := by
     obtain ⟨bound, -, hbound⟩ := reachable_le
     exact le_ciSup (f := fun reached : {reached // input ∈ dom ∧
         realization.machine.ReachableUnder allows (realization.machine.init input) reached} =>
-          StepClass.HasSize.size realization.state reached.1)
+          StepClass.HasSize.size realization.state reached.val)
       ⟨bound input, by
         rintro _ ⟨reached, rfl⟩
-        exact hbound input reached.2.1 reached.1 reached.2.2⟩
+        exact hbound input reached.property.1 reached.val reached.property.2⟩
       ⟨reached, hinput, hreach⟩
   space_poly := by
     obtain ⟨bound, hpoly, hbound⟩ := reachable_le
     exact hpoly.mono fun input => ciSup_le' fun reached =>
-      hbound input reached.2.1 reached.1 reached.2.2
+      hbound input reached.property.1 reached.val reached.property.2
 
 /-- A function polynomially bounded in the size of a result is polynomially bounded in the input
 at every value that a polynomial run returns at a state reachable from an input in its domain. The

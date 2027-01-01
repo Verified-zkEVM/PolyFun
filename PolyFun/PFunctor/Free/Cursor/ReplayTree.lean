@@ -92,7 +92,7 @@ theorem Leaf.output_path {program : FreeM P α} {tree : ReplayTree program}
     (leaf : Leaf tree) : output program leaf.path = leaf.result := by
   induction leaf with
   | leaf => rfl
-  | branch i tail ih => simpa only [Leaf.path, Occurrence.output_plug, Leaf.result] using ih
+  | branch i tail ih => exact (Occurrence.output_plug ..).trans ih
 
 /-- Every branch keeps precisely the prefix preceding its selected occurrence. -/
 theorem Leaf.trace_path_branch {program : FreeM P α} {target : P.A} {ordinal : Nat}

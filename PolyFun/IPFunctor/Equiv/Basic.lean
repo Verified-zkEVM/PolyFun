@@ -84,16 +84,8 @@ def symm (e : P ≃ₚ Q) : Q ≃ₚ P where
         (congrArg (Q.B j) ((_root_.Equiv.symm_apply_eq (e.equivA j)).mp rfl))).trans
       (e.equivB j ((e.equivA j).symm a)).symm
   src_eq j a d := by
-    apply Eq.symm
-    simp only [_root_.Equiv.trans_apply]
-    rw [e.src_eq j ((e.equivA j).symm a)
-      ((e.equivB j ((e.equivA j).symm a)).symm
-        (_root_.Equiv.cast
-          (congrArg (Q.B j) ((_root_.Equiv.symm_apply_eq (e.equivA j)).mp rfl)) d))]
-    simp only [_root_.Equiv.apply_symm_apply]
-    congr 1
-    · exact (e.equivA j).apply_symm_apply a
-    · exact cast_heq _ d
+    rw [e.src_eq]
+    congr 1 <;> simp
 
 /-- Composition of structural equivalences. Both `equivA` and `equivB` compose
 diagrammatically; the `src_eq` chains by transitivity. Mirrors
@@ -112,9 +104,7 @@ def trans (e₁ : P ≃ₚ Q) (e₂ : Q ≃ₚ R) : P ≃ₚ R where
 def toLens (e : P ≃ₚ Q) : Lens P Q where
   toFunA j := e.equivA j
   toFunB j a := (e.equivB j a).symm
-  src_eq j a d := by
-    simpa only [_root_.Equiv.apply_symm_apply] using
-      e.src_eq j a ((e.equivB j a).symm d)
+  src_eq j a d := by rw [e.src_eq, _root_.Equiv.apply_symm_apply]
 
 @[simp]
 theorem toLens_toFunA (e : P ≃ₚ Q) (j : J) (a : P.A j) :
@@ -137,79 +127,47 @@ private theorem equivB_symm_apply_of_eq (e : P ≃ₚ Q) (j : J)
     {a a' : P.A j} (ha : e.equivA j a = e.equivA j a') (b : P.B j a') :
     (e.equivB j a).symm
         ((_root_.Equiv.cast (congrArg (Q.B j) ha)).symm ((e.equivB j a') b)) =
-      _root_.cast (congrArg (P.B j) ((e.equivA j).injective ha).symm) b := by
-  have ha' : a = a' := (e.equivA j).injective ha
-  cases ha'
-  simp
+      _root_.cast (congrArg (P.B j) ((e.equivA j).injective ha).symm) b :=
+  PFunctor.Equiv.equivB_symm_apply_of_eq (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
+    ⟨e.equivA j, e.equivB j⟩ ha b
 
 private theorem equivB_symm_apply (e : P ≃ₚ Q) (j : J) (a : P.A j)
     (b : P.B j ((e.equivA j).symm (e.equivA j a))) :
     (e.equivB j a).symm ((e.symm.equivB j (e.equivA j a)).symm b) =
-      _root_.cast (congrArg (P.B j) ((e.equivA j).symm_apply_apply a)) b := by
-  have hEqA :
-      e.equivA j a = e.equivA j ((e.equivA j).symm (e.equivA j a)) := by
-    simp
-  simp only [IPFunctor.Equiv.symm]
-  exact equivB_symm_apply_of_eq (e := e) (j := j)
-    (a := a) (a' := (e.equivA j).symm (e.equivA j a))
-    (ha := hEqA) (b := b)
+      _root_.cast (congrArg (P.B j) ((e.equivA j).symm_apply_apply a)) b :=
+  PFunctor.Equiv.equivB_symm_apply (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
+    ⟨e.equivA j, e.equivB j⟩ a b
 
 private theorem symm_equivB_symm_apply (e : P ≃ₚ Q) (j : J) (a : Q.A j)
     (b : Q.B j (e.equivA j ((e.equivA j).symm a))) :
     (e.symm.equivB j a).symm ((e.equivB j ((e.equivA j).symm a)).symm b) =
-      _root_.cast (congrArg (Q.B j) ((e.equivA j).apply_symm_apply a)) b := by
-  change
-    ((_root_.Equiv.cast
-      (congrArg (Q.B j) ((_root_.Equiv.symm_apply_eq (e.equivA j)).mp rfl))).symm
-      ((e.equivB j ((e.equivA j).symm a))
-        ((e.equivB j ((e.equivA j).symm a)).symm b))) = _
-  rw [_root_.Equiv.apply_symm_apply (e.equivB j ((e.equivA j).symm a)) b]
-  change
-    _root_.cast
-        (congrArg (Q.B j) ((_root_.Equiv.symm_apply_eq (e.equivA j)).mp rfl)).symm b =
-      _root_.cast (congrArg (Q.B j) ((e.equivA j).apply_symm_apply a)) b
-  simp
+      _root_.cast (congrArg (Q.B j) ((e.equivA j).apply_symm_apply a)) b :=
+  PFunctor.Equiv.symm_equivB_symm_apply (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
+    ⟨e.equivA j, e.equivB j⟩ a b
 
 private theorem eqRec_id_apply {A : Sort*} {B : A → Sort*}
     {a₁ a₀ : A} (h : a₁ = a₀) (x : B a₀) :
     Eq.rec (motive := fun a _ => B a → B a₁) id h x =
-      _root_.cast (congrArg B h).symm x := by
-  cases h
-  rfl
+      _root_.cast (congrArg B h).symm x :=
+  PFunctor.Equiv.eqRec_id_apply h x
 
 /-- Pulling responses back through a structural equivalence and its inverse
 is the identity indexed lens. -/
 @[simp]
 theorem symm_toLens_comp_toLens (e : P ≃ₚ Q) :
-    Lens.comp e.symm.toLens e.toLens = Lens.id P := by
-  refine Lens.ext _ _ (fun j a => by
-    change (e.symm.equivA j) (e.equivA j a) = a
-    exact (e.equivA j).symm_apply_apply a) ?_
-  intro j a
-  funext b
-  simp only [Lens.comp, Lens.id, toLens, Function.comp_apply, id_eq]
-  have hb := equivB_symm_apply (e := e) (j := j) (a := a) (b := b)
-  have h₀ : a = (e.equivA j).symm (e.equivA j a) :=
-    ((e.equivA j).symm_apply_apply a).symm
-  have hr := eqRec_id_apply (B := P.B j) (h := h₀) (x := b)
-  exact hb.trans hr.symm
+    Lens.comp e.symm.toLens e.toLens = Lens.id P :=
+  Lens.ext _ _ (fun j => (e.equivA j).symm_apply_apply) fun j a => funext fun b =>
+    (equivB_symm_apply e j a b).trans
+      (eqRec_id_apply ((e.equivA j).symm_apply_apply a).symm b).symm
 
 /-- Pulling responses back through the inverse and then the original structural
 equivalence is the identity indexed lens. -/
 @[simp]
 theorem toLens_comp_symm_toLens (e : P ≃ₚ Q) :
-    Lens.comp e.toLens e.symm.toLens = Lens.id Q := by
-  refine Lens.ext _ _ (fun j a => by
-    change (e.equivA j) (e.symm.equivA j a) = a
-    exact (e.equivA j).apply_symm_apply a) ?_
-  intro j a
-  funext b
-  simp only [Lens.comp, Lens.id, toLens, Function.comp_apply, id_eq]
-  have hb := symm_equivB_symm_apply (e := e) (j := j) (a := a) (b := b)
-  have h₀ : a = e.equivA j ((e.equivA j).symm a) :=
-    ((_root_.Equiv.symm_apply_eq (e.equivA j)).mp rfl)
-  have hr := eqRec_id_apply (B := Q.B j) (h := h₀) (x := b)
-  exact hb.trans hr.symm
+    Lens.comp e.toLens e.symm.toLens = Lens.id Q :=
+  Lens.ext _ _ (fun j => (e.equivA j).apply_symm_apply) fun j a => funext fun b =>
+    (symm_equivB_symm_apply e j a b).trans
+      (eqRec_id_apply ((e.equivA j).apply_symm_apply a).symm b).symm
 
 /-- Convert a structural equivalence to an isomorphism in the indexed lens
 category. -/
@@ -252,25 +210,17 @@ private theorem symm_equivB_equivB (e : P ≃ₚ Q) (j : J) (a : P.A j)
     (b : P.B j a) :
     e.symm.equivB j (e.equivA j a) (e.equivB j a b) =
       _root_.cast
-        (congrArg (P.B j) ((e.equivA j).symm_apply_apply a).symm) b := by
-  change
-    (((_root_.Equiv.cast _).trans
-      (e.equivB j ((e.equivA j).symm (e.equivA j a))).symm) (e.equivB j a b)) = _
-  simp only [_root_.Equiv.trans_apply]
-  exact equivB_symm_apply_of_eq e j
-    (a := (e.equivA j).symm (e.equivA j a)) (a' := a)
-    (ha := (e.equivA j).apply_symm_apply _) (b := b)
+        (congrArg (P.B j) ((e.equivA j).symm_apply_apply a).symm) b :=
+  PFunctor.Equiv.symm_equivB_equivB (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
+    ⟨e.equivA j, e.equivB j⟩ a b
 
 private theorem equivB_symm_equivB (e : P ≃ₚ Q) (j : J) (a : Q.A j)
     (b : Q.B j a) :
     e.equivB j ((e.equivA j).symm a) (e.symm.equivB j a b) =
       _root_.cast
-        (congrArg (Q.B j) ((e.equivA j).apply_symm_apply a).symm) b := by
-  change
-    (e.equivB j ((e.equivA j).symm a))
-      (((_root_.Equiv.cast _).trans
-        (e.equivB j ((e.equivA j).symm a)).symm) b) = _
-  simp [_root_.Equiv.trans_apply]
+        (congrArg (Q.B j) ((e.equivA j).apply_symm_apply a).symm) b :=
+  PFunctor.Equiv.equivB_symm_equivB (P := ⟨P.A j, P.B j⟩) (Q := ⟨Q.A j, Q.B j⟩)
+    ⟨e.equivA j, e.equivB j⟩ a b
 
 private theorem eqRec_id_apply_codomain
     {A : Sort*} {B : A → Sort*} {a₀ a₁ : A}
@@ -284,30 +234,19 @@ private theorem eqRec_id_apply_codomain
 is the identity indexed chart. -/
 @[simp]
 theorem symm_toChart_comp_toChart (e : P ≃ₚ Q) :
-    Chart.comp e.symm.toChart e.toChart = Chart.id P := by
-  refine Chart.ext _ _ (fun j a => by
-    change (e.symm.equivA j) (e.equivA j a) = a
-    exact (e.equivA j).symm_apply_apply a) ?_
-  intro j a
-  funext b
-  simp only [Chart.comp, Chart.id, toChart, Function.comp_apply]
-  rw [symm_equivB_equivB]
-  exact (eqRec_id_apply_codomain ((e.equivA j).symm_apply_apply a).symm b).symm
+    Chart.comp e.symm.toChart e.toChart = Chart.id P :=
+  Chart.ext _ _ (fun j => (e.equivA j).symm_apply_apply) fun j a => funext fun b =>
+    (symm_equivB_equivB e j a b).trans
+      (eqRec_id_apply_codomain ((e.equivA j).symm_apply_apply a).symm b).symm
 
 /-- Pushing responses forward through the inverse and then the original
 structural equivalence is the identity indexed chart. -/
 @[simp]
 theorem toChart_comp_symm_toChart (e : P ≃ₚ Q) :
-    Chart.comp e.toChart e.symm.toChart = Chart.id Q := by
-  refine Chart.ext _ _ (fun j a => by
-    change (e.equivA j) (e.symm.equivA j a) = a
-    exact (e.equivA j).apply_symm_apply a) ?_
-  intro j a
-  funext b
-  simp only [Chart.comp, Chart.id, toChart, Function.comp_apply]
-  change e.equivB j ((e.equivA j).symm a) (e.symm.equivB j a b) = _
-  rw [equivB_symm_equivB]
-  exact (eqRec_id_apply_codomain ((e.equivA j).apply_symm_apply a).symm b).symm
+    Chart.comp e.toChart e.symm.toChart = Chart.id Q :=
+  Chart.ext _ _ (fun j => (e.equivA j).apply_symm_apply) fun j a => funext fun b =>
+    (equivB_symm_equivB e j a b).trans
+      (eqRec_id_apply_codomain ((e.equivA j).apply_symm_apply a).symm b).symm
 
 /-- Convert a structural equivalence to an isomorphism in the indexed chart
 category. -/
@@ -371,8 +310,8 @@ def compAssoc : (P ◃ Q) ◃ R ≃ₚ P ◃ (Q ◃ R) where
   equivA _ := {
     toFun := fun ⟨⟨pa, qf⟩, rf⟩ => ⟨pa, fun pb => ⟨qf pb, fun qb => rf ⟨pb, qb⟩⟩⟩
     invFun := fun ⟨pa, g⟩ => ⟨⟨pa, fun pb => (g pb).1⟩, fun ⟨pb, qb⟩ => (g pb).2 qb⟩
-    left_inv := by rintro ⟨⟨pa, qf⟩, rf⟩; rfl
-    right_inv := by rintro ⟨pa, g⟩; rfl
+    left_inv := fun ⟨⟨_, _⟩, _⟩ => rfl
+    right_inv := fun ⟨_, _⟩ => rfl
   }
   equivB l := fun ⟨⟨pa, qf⟩, rf⟩ =>
     _root_.Equiv.sigmaAssoc

@@ -6,12 +6,12 @@ Authors: Devon Tuma
 
 module
 
+public import Mathlib.Data.List.MinMax
 public import PolyFun.Interaction.Basic.Sampler
 public import PolyFun.Interaction.Basic.TypeTreeFintype
 public import PolyFun.Interaction.Multiparty.BroadcastExecution
 public import PolyFun.PFunctor.Free.Displayed.Cursor
 import Mathlib.Data.Fintype.Lattice
-import Mathlib.Data.List.MinMax
 
 /-!
 # Sequential games on interaction trees

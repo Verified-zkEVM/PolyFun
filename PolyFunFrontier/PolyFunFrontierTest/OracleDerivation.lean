@@ -43,7 +43,7 @@ abbrev Word := wordOracle Unit
   return reply.take word.length
 
 /-- `count` links from the start word. -/
-@[expose] def chain (input : ℕ × List Bool) : WordOracleComp Unit (List Bool) :=
+@[expose] def chain (input : ℕ × List Bool) : FunctionOracleComp Unit (List Bool) :=
   Nat.iterateM input.1 link input.2
 
 /-- A reply is bounded by the length of the word of its call. -/
@@ -51,10 +51,10 @@ def bound (call : Unit × List Bool) : ℕ := call.2.length
 
 /-- The standard boundary, with the count in unary and the start word as input. -/
 abbrev boundary : Boundary StepClass.multiTapePolyTime Word (ℕ × List Bool) (List Bool) :=
-  wordBoundary encUnit (encPair encUnary encBits) encBits
+  wordBoundary encUnit (encProd encUnary encBits) encBits
 
 theorem hfst : ComputableInPolyTime (fun index : Word.Idx => index.1) boundary.idx boundary.pos :=
-  wordBoundary.computableInPolyTime_fst encUnit (encPair encUnary encBits) encBits
+  wordBoundary.computableInPolyTime_fst encUnit (encProd encUnary encBits) encBits
 
 /-- The answer of a link, read from its index: the reply to a call, cut to the length of the
 word. -/
@@ -65,18 +65,18 @@ def linkAnswer (pair : List Bool × Word.Idx) : List Bool :=
 theorem link_isPolyRealizableOn :
     IsPolyRealizableOn StepClass.multiTapePolyTime (boundary.withInput encBits)
       (replyBounded bound) Set.univ link := by
-  have hanswer : ComputableInPolyTime linkAnswer (encPair encBits (wordIndexEncoding encUnit))
+  have hanswer : ComputableInPolyTime linkAnswer (encProd encBits (wordIndexEncoding encUnit))
       encBits := by
     have hflat : ComputableInPolyTime
         (fun pair : List Bool × ((ℕ × ℕ) ⊕ ((Unit × List Bool) × List Bool)) =>
           pair.2.elim (fun _ => []) fun reply => reply.2.take pair.1.length)
-        (encPair encBits (wordIndexWordEncoding encUnit)) encBits := by
+        (encProd encBits (wordIndexWordEncoding encUnit)) encBits := by
       polytime
     exact hflat.comp ((ComputableInPolyTime.fst _ _).prod
       ((ComputableInPolyTime.of_eq (f := wordIndex) fun _ => rfl).comp
         (ComputableInPolyTime.snd _ _)))
   have hquery : ComputableInPolyTime (fun word : List Bool => (Sum.inr ((), word) : Word.A))
-      encBits (encSum encUnary (encPair encUnit encBits)) := by
+      encBits (encSum encUnary (encProd encUnit encBits)) := by
     polytime
   exact isPolyRealizableOn_call (bd := boundary.withInput encBits) (allows := replyBounded bound)
     (s := Set.univ) (query := fun word => Sum.inr ((), word)) (answer := linkAnswer)
@@ -92,7 +92,7 @@ theorem chain_isPolyRealizableWithSilentOn :
   refine IsPolyRealizableWithSilentOn.iterateM_multiTapePolyTime hfst
     (step := fun _ word => link word)
     ((link_isPolyRealizableOn.withSilent hfst).precomp
-      (StepClass.HasProd.snd_mem (C := StepClass.multiTapePolyTime) (encPair encUnary encBits)
+      (StepClass.HasProd.snd_mem (C := StepClass.multiTapePolyTime) (encProd encUnary encBits)
         encBits))
     (ComputableInPolyTime.fst _ _) (ComputableInPolyTime.snd _ _)
     (fun input word _ => word.length ≤ input.2.length) (fun _ _ => le_rfl)
@@ -132,7 +132,7 @@ theorem chain_mapLens_truncLens (input : ℕ × List Bool) :
       exact congrArg _ (funext fun reply => ih _)
 
 /-- The chain is strict oracle PPT, from its derivation. -/
-theorem chain_isOraclePPTOn : IsOraclePPTOn (encPair encUnary encBits) encBits chain := by
+theorem chain_isOraclePPTOn : IsOraclePPTOn (encProd encUnary encBits) encBits chain := by
   have h := chain_isPolyRealizableWithSilentOn.isOraclePPTOn_of_replyBounded
     (ComputableInPolyTime.length_bits.comp (ComputableInPolyTime.snd _ _)) chain_callsIn
   simpa only [chain_mapLens_truncLens] using h

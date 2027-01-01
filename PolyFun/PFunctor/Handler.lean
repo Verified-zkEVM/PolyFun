@@ -79,10 +79,8 @@ run_meta Lean.Meta.registerCoercion ``toFun (some { numArgs := 3, coercee := 2, 
 initialize_simps_projections Handler (toFun → apply)
 
 /-- Handlers with equal answers at every position are equal. -/
-@[ext] protected theorem ext {f g : Handler m q} (h : ∀ a, f a = g a) : f = g := by
-  cases f
-  cases g
-  exact congrArg mk (funext h)
+@[ext] protected theorem ext {f g : Handler m q} (h : ∀ a, f a = g a) : f = g :=
+  congrArg mk (funext h)
 
 @[simp] theorem mk_apply (f : (a : q.A) → m (q.B a)) (a : q.A) :
     (mk f : Handler m q) a = f a := rfl
@@ -153,17 +151,14 @@ def comapLens (handler : PFunctor.Handler m Q) (l : Lens P Q) : PFunctor.Handler
 
 /-- Pulling a handler back along the identity lens returns the handler. -/
 @[simp] theorem comapLens_id [LawfulFunctor m] (handler : PFunctor.Handler m P) :
-    comapLens handler (Lens.id P) = handler := by
-  ext a
-  exact id_map (handler a)
+    comapLens handler (Lens.id P) = handler :=
+  Handler.ext fun a => id_map (handler a)
 
 /-- Pulling a handler back along a composite lens pulls it back along each lens in turn. -/
 theorem comapLens_comp [LawfulFunctor m] {R : PFunctor.{uA', u}}
     (handler : PFunctor.Handler m R) (l₂ : Lens Q R) (l₁ : Lens P Q) :
-    comapLens handler (l₂ ∘ₗ l₁) = comapLens (comapLens handler l₂) l₁ := by
-  ext a
-  exact comp_map (l₂.toFunB (l₁.toFunA a)) (l₁.toFunB a)
-    (handler (l₂.toFunA (l₁.toFunA a)))
+    comapLens handler (l₂ ∘ₗ l₁) = comapLens (comapLens handler l₂) l₁ :=
+  Handler.ext fun a => comp_map _ (l₁.toFunB a) (handler (l₂.toFunA (l₁.toFunA a)))
 
 /-- Changing the target by a map that commutes with `Functor.map` commutes with pulling back
 along a lens. -/
@@ -172,9 +167,8 @@ theorem mapTarget_comapLens {n : Type u → Type w} [Functor n]
     (htransform : ∀ {α β : Type u} (f : α → β) (x : m α),
       transform (f <$> x) = f <$> transform x)
     (handler : PFunctor.Handler m Q) (l : Lens P Q) :
-    mapTarget transform (comapLens handler l) = comapLens (mapTarget transform handler) l := by
-  ext a
-  exact htransform _ _
+    mapTarget transform (comapLens handler l) = comapLens (mapTarget transform handler) l :=
+  Handler.ext fun _ => htransform _ _
 
 end comapLens
 

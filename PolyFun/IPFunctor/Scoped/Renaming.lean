@@ -69,9 +69,7 @@ theorem rename_append (ρ : Renaming Γ Δ) {Ξ : List S} (ξ : Env V Ξ) (η : 
   induction Ξ with
   | nil => rfl
   | cons a Ξ ih =>
-      change rename (Renaming.lift (ρ.liftMany Ξ) a) (cons _ _) = _
-      rw [rename_cons, ih]
-      rfl
+      exact (rename_cons _ _ _).trans (congrArg (cons (ξ a .zero)) (ih _))
 
 /-! ## Blocks of positions -/
 
@@ -94,7 +92,7 @@ theorem rename_append_renaming {Ξ : List S} (ρ₁ : Renaming Ξ Δ) (ρ₂ : R
     funext b x
     cases x with
     | zero => rfl
-    | succ x => exact congrFun (congrFun (ih fun _ y => ρ₁ _ y.succ) b) x
+    | succ x => exact congrFun₂ (ih fun _ y => ρ₁ _ y.succ) b x
 
 /-- Reading through the exchange of two blocks exchanges their values. -/
 @[simp] theorem rename_swapBlocks {Ξ Δ₁ Δ₂ : List S} (ξ : Env V Ξ) (η₁ : Env V Δ₁)
@@ -156,11 +154,9 @@ variable {σ : ScopedSignature.{u, v, w} S}
     congr 1
     funext p
     have h : (Renaming.liftMany (fun _ x => x) (σ.binders op p) :
-        Renaming (σ.binders op p ++ Γ) _) = fun _ x => x := by
-      funext a x
-      exact Renaming.liftMany_id _ x
-    rw [h]
-    exact ih p
+        Renaming (σ.binders op p ++ Γ) _) = fun _ x => x :=
+      funext₂ fun _ x => Renaming.liftMany_id _ x
+    rw [h, ih p]
 
 /-- Successive renamings compose, including under arbitrary binder lists. -/
 theorem rename_rename {Γ Δ Θ : List S} {a : S} (t : σ.Term Γ a)
@@ -169,13 +165,11 @@ theorem rename_rename {Γ Δ Θ : List S} {a : S} (t : σ.Term Γ a)
   induction t using Term.inductionOn generalizing Δ Θ with
   | hvar Γ a x => rfl
   | hnode Γ a op args ih =>
-    simp only [rename_node]
+    simp only [rename_node, ih]
     congr 1
     funext p
-    rw [ih p]
-    congr 1
-    funext a x
-    exact (Renaming.liftMany_comp ρ τ _ x).symm
+    exact congrArg (rename · (args p))
+      (funext₂ fun _ x => (Renaming.liftMany_comp ρ τ _ x).symm)
 
 end Term
 end IPFunctor.ScopedSignature

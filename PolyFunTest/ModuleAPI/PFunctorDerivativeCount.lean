@@ -12,14 +12,14 @@ import PolyFun.PFunctor.Derivative.Universal
 /-!
 # Counts, partial derivatives and the universal property through ordinary imports
 
-The bodies of `PFunctor.count`, `PFunctor.partialDerivative`, `PFunctor.partialDerivativeSort`,
-`PFunctor.degree`, `PFunctor.mvCount`, `PFunctor.Display.embeddingsOfCard`,
-`PFunctor.Lens.factorOf` and `PFunctor.Lens.plugOf` are public, and the first examples evaluate
-them by `rfl`.
+The bodies of `PFunctor.count`, `PFunctor.countWith`, `PFunctor.partialDerivative`,
+`PFunctor.partialDerivativeSort`, `PFunctor.degree`, `PFunctor.mvCount`,
+`PFunctor.Display.embeddingsOfCard`, `PFunctor.Lens.factorOf` and `PFunctor.Lens.plugOf` are public,
+and the first examples evaluate them by `rfl`.
 
 The last examples are the uses of a consumer whose interfaces live in `Type`: the count of the
-derivative, of ordered and unordered marks, of a partial derivative, and the correspondence
-between cartesian lenses out of `Q * y` and cartesian lenses to the derivative.
+derivative, of ordered and unordered marks, with weights too, of a partial derivative, and the
+correspondence between cartesian lenses out of `Q * y` and cartesian lenses to the derivative.
 -/
 
 universe uA uB uA₂ uB₂ uσ
@@ -38,17 +38,21 @@ variable {P : PFunctor.{uA, uB}} {σ : Type uσ}
 example : count P = ∑ᶠ a, Polynomial.X ^ Nat.card (P.B a) :=
   rfl
 
+example {R : Type*} [Semiring R] (weight : P.A → R) :
+    countWith P weight = ∑ᶠ a, Polynomial.monomial (Nat.card (P.B a)) (weight a) :=
+  rfl
+
 example (sort : (a : P.A) → P.B a → σ) (i : σ) :
     (partialDerivative P sort i).A = {x : P.Idx // sort x.1 x.2 = i} :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A) :
-    (partialDerivative P sort i).B x = {b : P.B x.1.1 // b ≠ x.1.2} :=
+    (partialDerivative P sort i).B x = {b : P.B x.val.1 // b ≠ x.val.2} :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (i : σ) (x : (partialDerivative P sort i).A)
     (b : (partialDerivative P sort i).B x) :
-    partialDerivativeSort sort i x b = sort x.1.1 b.1 :=
+    partialDerivativeSort sort i x b = sort x.val.1 b.val :=
   rfl
 
 example (sort : (a : P.A) → P.B a → σ) (a : P.A) :
@@ -95,6 +99,11 @@ example (k : ℕ) :
       Polynomial.hasseDeriv k (count P) :=
   count_unmarked_subsetsOfCard k
 
+example {R : Type} [Semiring R] (weight : P.A → R) (k : ℕ) :
+    countWith (Display.subsetsOfCard (P := P) fun _ => k).unmarked (fun s => weight s.1) =
+      Polynomial.hasseDeriv k (countWith P weight) :=
+  countWith_unmarked_subsetsOfCard weight k
+
 example {σ : Type} (sort : (a : P.A) → P.B a → σ) (i : σ) :
     MvPolynomial.pderiv i (mvCount P sort) =
       mvCount (partialDerivative P sort i) (partialDerivativeSort sort i) :=
@@ -108,6 +117,29 @@ example (P Q : PFunctor.{0, 0}) [∀ a, DecidableEq (P.B a)] (l : Lens (Q * y.{0
     (hl : l.IsCartesian) : Lens.plugOf P (Lens.factorOf l hl) = l :=
   Lens.plugOf_factorOf l hl
 
+example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) (i : σ) :
+    MvPolynomial.pderiv i (mvCountWith P sort w) =
+      mvCountWith (partialDerivative P sort i) (partialDerivativeSort sort i)
+        (fun x => w x.val.1) :=
+  pderiv_mvCountWith sort w i
+
+example {σ S : Type} [CommSemiring S] (sort : (a : P.A) → P.B a → σ)
+    (w : P.A → S) :
+    MvPolynomial.eval₂Hom Polynomial.C (fun _ => Polynomial.X) (mvCountWith P sort w) =
+      countWith P w :=
+  mvCountWith_diagonal sort w
+
 end Consumer
+
+-- Only the request of weight three offers both sorts. Its two answers give just one
+-- pair, even though the other request contributes two more answers of the first sort.
+example :
+    MvPolynomial.eval (fun _ => 1)
+      (MvPolynomial.pderiv true (MvPolynomial.pderiv false
+        (mvCountWith (⟨Bool, fun _ => Bool⟩ : PFunctor.{0, 0})
+          (fun a b => a && b) (fun a => if a then (3 : ℕ) else 5)))) = 3 := by
+  rw [eval_pderiv_pderiv_mvCountWith _ _ (by decide)]
+  simp [degree, finsum_eq_sum_of_fintype, Finsupp.single_apply]
 
 end PolyFunTest.ModuleAPI.PFunctorDerivativeCount

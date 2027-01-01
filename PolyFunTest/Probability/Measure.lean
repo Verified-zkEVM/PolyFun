@@ -94,6 +94,12 @@ example (program : FreeM Coin Bool) :
         (FreeM.bind (FreeM.lift (P := Coin) ()) fun _ => FreeM.lift (P := Coin) ())) program :=
   measureFold_liftM _ _ program
 
+/-- A lens can read a biased coin with reversed polarity. -/
+example (program : FreeM Coin Bool) :
+    measureFold biased (program.mapLens (⟨id, fun _ => Bool.not⟩ : Lens Coin Coin)) =
+      measureFold (fun a => (biased a).map Bool.not) program :=
+  measureFold_mapLens biased _ program
+
 /-- Every result of positive mass is a possible output, even when the answer measure has gaps. -/
 example (program : FreeM Coin Bool) (v : Bool) (h : measureFold biased program {v} ≠ 0) :
     v ∈ MonadAttach.support program :=

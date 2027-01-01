@@ -26,6 +26,7 @@ them.
 ## Main definitions
 
 * `PFunctor.FreeM.Cursor.atCallOf`: the rule that stops before call `n` of a set of operations.
+* `PFunctor.FreeM.Path.cutAtCallOf` finds that call in a complete path in one traversal.
 * `PFunctor.FreeM.CallsExactly`: every run of a program makes a given number of calls of a set of
   operations.
 * `PFunctor.FreeM.wpFoldHead`: the value of a program whose first request is read by one
@@ -37,6 +38,12 @@ them.
 
 ## Main statements
 
+* `PFunctor.TraceList.occurrences_eq_occurrencesOf`: the calls of one operation are the calls of
+  the set that holds only it.
+* `PFunctor.FreeM.Cursor.atCall_eq_atCallOf`: the rule that stops before a call of one operation
+  is the rule for that set.
+* `PFunctor.FreeM.Cursor.mem_support_takeUntil_atCallOf`: a run to call `n` can stop at every cursor
+  that stands at such a call.
 * `PFunctor.FreeM.wpFoldCut_liftBind_zero`, `PFunctor.FreeM.wpFoldCut_liftBind_succ`,
   `PFunctor.FreeM.wpFoldCut_liftBind_of_not`: the value of a cut, one request at a time.
 * `PFunctor.FreeM.cutAt_liftBind_zero`, `PFunctor.FreeM.cutAt_liftBind_succ`,
@@ -76,9 +83,21 @@ variable (charged : P.A → Prop) [DecidablePred charged]
 @[expose] def occurrencesOf (events : TraceList P) : ℕ :=
   events.toList.countP fun (event : P.Idx) => decide (charged event.1)
 
+/-- The calls of one operation are the calls of the set that holds only it. -/
+theorem occurrences_eq_occurrencesOf [DecidableEq P.A] (target : P.A) (events : TraceList P) :
+    occurrences target events = occurrencesOf (· = target) events :=
+  rfl
+
 @[simp]
 theorem occurrencesOf_one : occurrencesOf charged (1 : TraceList P) = 0 :=
   rfl
+
+/-- Counts add under concatenation of traces. -/
+@[simp]
+theorem occurrencesOf_mul (first second : TraceList P) :
+    occurrencesOf charged (first * second) =
+      occurrencesOf charged first + occurrencesOf charged second := by
+  simp only [occurrencesOf, FreeMonoid.toList_mul, List.countP_append]
 
 /-- Counting after prepending an event tests only its operation. -/
 theorem occurrencesOf_of_mul (event : P.Idx) (tail : TraceList P) :
@@ -140,21 +159,14 @@ subtree. -/
 theorem atCallOf_down_succ {a : P.A} (h : charged a) {next : P.B a → FreeM P α} (n : ℕ)
     (answer : P.B a) (cursor : Cursor (next answer)) :
     atCallOf charged (n + 1) (Cursor.down answer cursor) = atCallOf charged n cursor := by
-  change ((head? cursor.residual).any (fun a => decide (charged a)) &&
-    decide (TraceList.occurrencesOf charged
-      (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * cursor.trace) = n + 1)) = _
-  rw [TraceList.occurrencesOf_cons_of_pos charged h]
-  exact congrArg (_ && ·) (decide_eq_decide.2 Nat.succ_inj)
+  simp only [atCallOf, residual_down, trace_down, TraceList.occurrencesOf_cons_of_pos charged h,
+    Nat.add_right_cancel_iff]
 
 /-- Below an answer to an operation outside `charged`, the calls keep their indices. -/
 theorem atCallOf_down_of_not {a : P.A} (h : ¬ charged a) {next : P.B a → FreeM P α} (n : ℕ)
     (answer : P.B a) (cursor : Cursor (next answer)) :
     atCallOf charged n (Cursor.down answer cursor) = atCallOf charged n cursor := by
-  change ((head? cursor.residual).any (fun a => decide (charged a)) &&
-    decide (TraceList.occurrencesOf charged
-      (FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * cursor.trace) = n)) = _
-  rw [TraceList.occurrencesOf_cons_of_neg charged h]
-  rfl
+  rw [atCallOf, atCallOf, residual_down, trace_down, TraceList.occurrencesOf_cons_of_neg charged h]
 
 /-- Below an answer to an operation in `charged`, the trace holds one more call. -/
 theorem occurrencesOf_trace_down_of_pos {a : P.A} (h : charged a) {next : P.B a → FreeM P α}
@@ -170,7 +182,76 @@ theorem occurrencesOf_trace_down_of_not {a : P.A} (h : ¬ charged a) {next : P.B
       TraceList.occurrencesOf charged cursor.trace :=
   TraceList.occurrencesOf_cons_of_neg charged h answer cursor.trace
 
+/-- A run to call `n` of the operations in `charged` can stop at every cursor that stands at such
+a call: no earlier cursor on the way stands at call `n`. -/
+theorem mem_support_takeUntil_atCallOf {x : FreeM P α} {n : ℕ} {c : Cursor x}
+    (hc : atCallOf charged n c = true) :
+    c ∈ MonadAttach.support (takeUntil x (atCallOf charged n)) := by
+  refine mem_support_takeUntil_iff.2 ⟨Or.inl hc, ?_⟩
+  rintro ⟨r, s⟩ e rfl hd
+  simp only [atCallOf, Bool.and_eq_true, decide_eq_true_eq] at hc hd
+  obtain ⟨hhead, hd⟩ := hd
+  cases r with
+  | pure _ => cases hhead
+  | liftBind a next =>
+    have ha : charged a := of_decide_eq_true hhead
+    revert e
+    refine forall_liftBind_iff.2 ⟨fun _ => (comp_root _).symm, fun b e he => ?_⟩
+    have hlt := occurrencesOf_trace_down_of_pos charged ha b e
+    have hc := he.2
+    rw [trace_comp, TraceList.occurrencesOf_mul, hd, hlt] at hc
+    omega
+
 end Cursor
+
+/-- The rule that stops before call `n` of one operation is the rule for the set that holds only
+it. -/
+theorem Cursor.atCall_eq_atCallOf [DecidableEq P.A] (target : P.A) (n : ℕ) {x : FreeM P α} :
+    Cursor.atCall target n (program := x) = Cursor.atCallOf (· = target) n := by
+  funext cursor
+  rw [Cursor.atCall, Cursor.atCallOf, TraceList.occurrences_eq_occurrencesOf, Bool.decide_and]
+  cases head? cursor.residual <;> simp
+
+namespace Path
+
+variable (charged : P.A → Prop) [DecidablePred charged]
+
+/-- Cut a path just before the zero-based `n`th charged call, or at the end if there are
+too few such calls. Carrying the remaining count avoids rescanning the prefix. -/
+@[expose] def cutAtCallOf : (program : FreeM P α) → ℕ → Path program → Pointed program
+  | .pure x, _, p => ⟨Cursor.root (FreeM.pure x), p⟩
+  | .liftBind a next, n, ⟨b, p⟩ =>
+    if charged a then
+      match n with
+      | 0 => ⟨Cursor.root (FreeM.liftBind a next), (⟨b, p⟩ : Path (FreeM.liftBind a next))⟩
+      | k + 1 => (cutAtCallOf (next b) k p).down b
+    else (cutAtCallOf (next b) n p).down b
+
+/-- The single traversal returns the same cursor and suffix as the stopping rule. -/
+theorem cutAtCallOf_eq_cut (program : FreeM P α) (n : ℕ) (p : Path program) :
+    cutAtCallOf charged program n p = cut program (Cursor.atCallOf charged n) p := by
+  induction program using FreeM.rec generalizing n with
+  | pure => rfl
+  | liftBind a next ih =>
+    obtain ⟨b, p⟩ := p
+    by_cases h : charged a
+    · cases n with
+      | zero =>
+        rw [cutAtCallOf, ite_eq_left h, cut_of_stop (Cursor.atCallOf_root_zero charged h next)]
+      | succ n =>
+        rw [cutAtCallOf, ite_eq_left h,
+          cut_of_not_stop (Cursor.atCallOf_root_succ charged n a next)]
+        simp only [ih, Cursor.atCallOf_down_succ charged h]
+    · rw [cut_of_not_stop (Cursor.atCallOf_root_of_not charged h n next)]
+      cases n <;> simp only [cutAtCallOf, ite_eq_right h, ih, Cursor.atCallOf_down_of_not charged h]
+
+/-- Counting only one operation implements the stopping rule for that operation. -/
+theorem cutAtCallOf_eq_cut_atCall [DecidableEq P.A] (target : P.A) (program : FreeM P α)
+    (n : ℕ) (p : Path program) :
+    cutAtCallOf (· = target) program n p = cut program (Cursor.atCall target n) p := by
+  rw [Cursor.atCall_eq_atCallOf, cutAtCallOf_eq_cut]
+
+end Path
 
 /-! ## Programs that make a fixed number of calls -/
 
@@ -312,17 +393,12 @@ theorem wpFoldCut_map {β : Type*} (f : α → β) (k : ℕ) (x : FreeM P α) (p
   induction x using FreeM.rec generalizing k with
   | pure r => rfl
   | liftBind a next ih =>
-    change wpFoldCut Φ₀ Ψ Φ₁ charged k (FreeM.liftBind a fun b => FreeM.map f (next b)) post = _
+    rw [FreeM.map_liftBind]
     by_cases hc : charged a
     · cases k with
-      | zero =>
-        rw [wpFoldCut_liftBind_zero _ _ _ hc, wpFoldCut_liftBind_zero _ _ _ hc]
-        exact congrArg (Ψ a) (funext fun b => wpFold_map' Φ₁ f (next b) post)
-      | succ k =>
-        rw [wpFoldCut_liftBind_succ _ _ _ hc, wpFoldCut_liftBind_succ _ _ _ hc]
-        exact congrArg (Φ₀ a) (funext fun b => ih b k)
-    · rw [wpFoldCut_liftBind_of_not _ _ _ hc, wpFoldCut_liftBind_of_not _ _ _ hc]
-      exact congrArg (Φ₀ a) (funext fun b => ih b k)
+      | zero => simp only [wpFoldCut_liftBind_zero _ _ _ hc, wpFold_map']
+      | succ k => simp only [wpFoldCut_liftBind_succ _ _ _ hc, ih]
+    · simp only [wpFoldCut_liftBind_of_not _ _ _ hc, ih]
 
 end Cut
 
@@ -360,22 +436,16 @@ call `k` of each continuation. -/
 theorem cutAt_liftBind_succ {a : P.A} (h : charged a) (k : ℕ) (next : P.B a → FreeM P α) :
     cutAt charged (k + 1) (FreeM.liftBind a next) =
       FreeM.liftBind a fun b => cutAt charged k (next b) := by
-  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_succ charged k a next),
-    FreeM.map_liftBind]
-  refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
-  rw [FreeM.map_map]
-  simp only [Function.comp_def, Cursor.atCallOf_down_succ charged h, Cursor.residual_down]
+  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_succ charged k a next)]
+  simp only [FreeM.map_liftBind, FreeM.map_map, Cursor.atCallOf_down_succ charged h]
   rfl
 
 /-- A program cut passes a call of an operation outside `charged` and keeps its index. -/
 theorem cutAt_liftBind_of_not {a : P.A} (h : ¬ charged a) (k : ℕ) (next : P.B a → FreeM P α) :
     cutAt charged k (FreeM.liftBind a next) =
       FreeM.liftBind a fun b => cutAt charged k (next b) := by
-  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_of_not charged h k next),
-    FreeM.map_liftBind]
-  refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
-  rw [FreeM.map_map]
-  simp only [Function.comp_def, Cursor.atCallOf_down_of_not charged h, Cursor.residual_down]
+  rw [cutAt, takeUntil_liftBind_of_not_stop (Cursor.atCallOf_root_of_not charged h k next)]
+  simp only [FreeM.map_liftBind, FreeM.map_map, Cursor.atCallOf_down_of_not charged h]
   rfl
 
 variable (charged) in
@@ -394,10 +464,8 @@ theorem wpFoldCut_eq_wpFold_cutAt (Φ₀ Ψ Φ₁ : OpSpec P l) (k : ℕ) (x : F
         rw [cutAt_liftBind_zero hc]
         rfl
       | succ k =>
-        rw [wpFoldCut_liftBind_succ _ _ _ hc, cutAt_liftBind_succ hc, wpFold_liftBind]
-        exact congrArg (Φ₀ a) (funext fun b => ih b k)
-    · rw [wpFoldCut_liftBind_of_not _ _ _ hc, cutAt_liftBind_of_not hc, wpFold_liftBind]
-      exact congrArg (Φ₀ a) (funext fun b => ih b k)
+        simp only [wpFoldCut_liftBind_succ _ _ _ hc, cutAt_liftBind_succ hc, wpFold_liftBind, ih]
+    · simp only [wpFoldCut_liftBind_of_not _ _ _ hc, cutAt_liftBind_of_not hc, wpFold_liftBind, ih]
 
 end CutAt
 

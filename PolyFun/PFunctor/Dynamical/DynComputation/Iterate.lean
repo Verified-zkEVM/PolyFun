@@ -108,14 +108,8 @@ handler that gives the only answer. -/
 theorem closedStutterStep_eq_stutterStep {α : Type uα} {β : Type uβ}
     (M : DynComputation.{uB} y.{uA, uB} α β) (state : M.State) :
     M.closedStutterStep state = M.stutterStep (m := Id) ⟨fun _ => PUnit.unit⟩ state := by
-  cases hview : M.view state with
-  | inl value =>
-      rw [M.closedStutterStep_return state value hview, M.stutterStep_return _ hview]
-      rfl
-  | inr query =>
-      rcases query with ⟨position, next⟩
-      rw [M.closedStutterStep_query state position next hview, M.stutterStep_query _ hview]
-      rfl
+  rw [closedStutterStep, stutterStep]
+  cases M.view state <;> rfl
 
 /-! ## Reachability along the iteration -/
 

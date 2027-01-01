@@ -332,9 +332,8 @@ side. -/
 theorem eval_case (s : Tm E Γ (.sum a b)) (l : Tm E (a :: Γ) c) (r : Tm E (b :: Γ) c) :
     (Tm.case s l r).eval π η =
       s.eval π η >>= fun v => tick π.step >>= fun _ =>
-        Sum.elim (fun x => l.eval π (Env.cons x η)) (fun y => r.eval π (Env.cons y η)) v := by
-  refine congrArg (s.eval π η >>= ·) (funext fun v => ?_)
-  cases v <;> rfl
+        Sum.elim (fun x => l.eval π (Env.cons x η)) (fun y => r.eval π (Env.cons y η)) v :=
+  congrArg (s.eval π η >>= ·) (funext fun v => by cases v <;> rfl)
 
 /-- Unfolding lemma of `Tm.eval` at an `iter`: the counter, the function and the seed, then the
 iteration `iterT`. -/

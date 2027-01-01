@@ -81,27 +81,18 @@ theorem queryChild_of_view (M : DynComputation.{u} p α β)
 
 @[simp] theorem terminatesFrom_return (M : DynComputation.{u} p α β)
     (state : M.State) (value : β) (hview : M.view state = Sum.inl value) :
-    M.TerminatesFrom state := by
-  constructor
-  rintro child ⟨position, next, direction, hquery, rfl⟩
-  rw [hview] at hquery
-  cases hquery
+    M.TerminatesFrom state :=
+  ⟨_, fun _ ⟨_, _, _, hquery, _⟩ => nomatch hview.symm.trans hquery⟩
 
 theorem terminatesFrom_query_iff (M : DynComputation.{u} p α β)
     (state : M.State) (position : p.A) (next : p.B position → M.State)
     (hview : M.view state = Sum.inr ⟨position, next⟩) :
     M.TerminatesFrom state ↔ ∀ direction, M.TerminatesFrom (next direction) := by
-  constructor
-  · intro h direction
-    exact h.inv ⟨position, next, direction, hview, rfl⟩
-  · intro h
-    constructor
-    rintro child ⟨position', next', direction, hquery, rfl⟩
-    have hquery' :
-        (⟨position', next'⟩ : p.Obj M.State) = ⟨position, next⟩ :=
-      Sum.inr_injective (hquery.symm.trans hview)
-    cases hquery'
-    exact h direction
+  refine ⟨fun h direction => h.inv (M.queryChild_of_view state position next direction hview),
+    fun h => ⟨_, ?_⟩⟩
+  rintro _ ⟨position', next', direction, hquery, rfl⟩
+  cases hview.symm.trans hquery
+  exact h direction
 
 /-! ## Well-founded-program extraction -/
 
@@ -139,13 +130,8 @@ def toFreeM (M : DynComputation.{u} p α β)
   rw [← Acc.rec_eq_recC]
   cases termination
   dsimp
-  split
-  · rename_i value' hcase
-    cases Sum.inl.inj (hcase.symm.trans hview)
-    rfl
-  · rename_i position' next' hcase
-    rw [hview] at hcase
-    contradiction
+  split <;> rename_i hcase <;> cases hview.symm.trans hcase
+  rfl
 
 theorem toFreeMFrom_query (M : DynComputation.{u} p α β)
     (state : M.State) (termination : M.TerminatesFrom state)
@@ -161,21 +147,8 @@ theorem toFreeMFrom_query (M : DynComputation.{u} p α β)
   rw [← Acc.rec_eq_recC]
   cases termination
   dsimp
-  split
-  · rename_i value hcase
-    rw [hview] at hcase
-    contradiction
-  · rename_i position' next' hcase
-    have hsigma :
-        (⟨position', next'⟩ : p.Obj M.State) = ⟨position, next⟩ :=
-      Sum.inr.inj (hcase.symm.trans hview)
-    have hp := (Sigma.mk.inj hsigma).1
-    subst position
-    have hn : next' = next := eq_of_heq (Sigma.mk.inj hsigma).2
-    subst next
-    apply congrArg (FreeM.liftBind position')
-    funext direction
-    congr
+  split <;> rename_i hcase <;> cases hview.symm.trans hcase
+  rfl
 
 /-- Extracted programs do not depend on the particular accessibility proof. -/
 theorem toFreeMFrom_proof_irrel (M : DynComputation.{u} p α β)
@@ -210,15 +183,9 @@ theorem behavior_eq_toResumption_toFreeMFrom
           rcases query with ⟨position, next⟩
           apply Resumption.eq_of_dest_eq
           rw [M.dest_behavior_view, hview,
-            M.toFreeMFrom_query state _ position next hview]
-          simp only [FreeM.dest_toResumption_liftBind]
-          apply congrArg Sum.inr
-          apply Sigma.ext
-          · rfl
-          · apply heq_of_eq
-            funext direction
-            exact ih (next direction)
-              (M.queryChild_of_view state position next direction hview)
+            M.toFreeMFrom_query state _ position next hview, FreeM.dest_toResumption_liftBind]
+          exact congrArg (Sum.inr ∘ Obj.mk position) (funext fun direction =>
+            ih (next direction) (M.queryChild_of_view state position next direction hview))
 
 /-- Input-level specialization of exact extraction. -/
 theorem denote_eq_toResumption_toFreeM (M : DynComputation.{u} p α β)
@@ -239,23 +206,17 @@ theorem ResolvesIn.terminatesFrom {M : DynComputation.{u} p α β}
       | inl value => exact M.terminatesFrom_return state value hview
       | inr query =>
           rcases query with ⟨position, next⟩
-          apply (M.terminatesFrom_query_iff state position next hview).mpr
-          intro direction
-          exact ih ((M.resolvesIn_query_succ_iff k state position next hview).mp h direction)
+          exact (M.terminatesFrom_query_iff state position next hview).mpr fun direction =>
+            ih ((M.resolvesIn_query_succ_iff k state position next hview).mp h direction)
 
 /-- A state with the same one-step view as a terminating state terminates.
 This is useful when a stateful construction changes only the hidden owner of
 an otherwise identical residual query. -/
 theorem TerminatesFrom.of_view_eq {M : DynComputation.{u} p α β}
     {source target : M.State} (h : M.TerminatesFrom target)
-    (hview : M.view source = M.view target) : M.TerminatesFrom source := by
-  cases htarget : M.view target with
-  | inl value =>
-      exact M.terminatesFrom_return source value (hview.trans htarget)
-  | inr query =>
-      rcases query with ⟨position, next⟩
-      apply (M.terminatesFrom_query_iff source position next (hview.trans htarget)).mpr
-      exact (M.terminatesFrom_query_iff target position next htarget).mp h
+    (hview : M.view source = M.view target) : M.TerminatesFrom source :=
+  ⟨_, fun _ ⟨position, next, direction, hquery, hchild⟩ =>
+    h.inv ⟨position, next, direction, hview.symm.trans hquery, hchild⟩⟩
 
 /-- A well-founded `FreeM` presentation proves accessibility of the state that
 realizes it. This direction is structural in the supplied `FreeM`; it does
@@ -280,14 +241,9 @@ presentation of the state's coinductive behavior. -/
 theorem terminatesFrom_iff_exists_behavior_eq_toResumption
     (M : DynComputation.{u} p α β) (state : M.State) :
     M.TerminatesFrom state ↔
-      ∃ program : FreeM p β,
-        M.toDynSystem.behavior state = FreeM.toResumption program := by
-  constructor
-  · intro h
-    exact ⟨M.toFreeMFrom state h,
-      M.behavior_eq_toResumption_toFreeMFrom state h⟩
-  · rintro ⟨program, hsem⟩
-    exact M.terminatesFrom_of_behavior_eq_toResumption program state hsem
+      ∃ program : FreeM p β, M.toDynSystem.behavior state = FreeM.toResumption program :=
+  ⟨fun h => ⟨M.toFreeMFrom state h, M.behavior_eq_toResumption_toFreeMFrom state h⟩,
+    fun ⟨program, hsem⟩ => M.terminatesFrom_of_behavior_eq_toResumption program state hsem⟩
 
 /-- The hidden-state accessibility predicate is exactly well-foundedness of
 the state-free resumption semantics. This removes the presentation witness
@@ -298,21 +254,15 @@ theorem terminatesFrom_iff_wellFounded_behavior
       Resumption.WellFounded (M.toDynSystem.behavior state) := by
   rw [M.terminatesFrom_iff_exists_behavior_eq_toResumption state,
     ← FreeM.exists_toResumption_iff]
-  constructor <;> rintro ⟨program, equality⟩
-  · exact ⟨program, equality.symm⟩
-  · exact ⟨program, equality.symm⟩
+  exact exists_congr fun _ => eq_comm
 
 /-- Initial-state specialization of
 `terminatesFrom_iff_wellFounded_behavior`. -/
 theorem terminatesFrom_init_iff_wellFounded_denote
     (M : DynComputation.{u} p α β) :
     (∀ input, M.TerminatesFrom (M.init input)) ↔
-      ∀ input, Resumption.WellFounded (M.denote input) := by
-  constructor <;> intro hypothesis input
-  · exact (M.terminatesFrom_iff_wellFounded_behavior (M.init input)).mp
-      (hypothesis input)
-  · exact (M.terminatesFrom_iff_wellFounded_behavior (M.init input)).mpr
-      (hypothesis input)
+      ∀ input, Resumption.WellFounded (M.denote input) :=
+  forall_congr' fun input => M.terminatesFrom_iff_wellFounded_behavior (M.init input)
 
 /-- Exact quantitative characterization of an extracted qualitative
 program. A qualitative proof alone need not supply any such `k`. -/
@@ -336,13 +286,9 @@ qualitatively implements some well-founded free-program family. -/
 theorem terminatesFrom_init_iff_exists_implements
     (M : DynComputation.{u} p α β) :
     (∀ input, M.TerminatesFrom (M.init input)) ↔
-      ∃ program : α → FreeM p β, M.Implements program := by
-  constructor
-  · intro h
-    exact ⟨M.toFreeM h, M.implements_toFreeM h⟩
-  · rintro ⟨program, h⟩ input
-    exact M.terminatesFrom_of_behavior_eq_toResumption
-      (program input) (M.init input) (h input)
+      ∃ program : α → FreeM p β, M.Implements program :=
+  ⟨fun h => ⟨M.toFreeM h, M.implements_toFreeM h⟩, fun ⟨program, h⟩ input =>
+    M.terminatesFrom_of_behavior_eq_toResumption (program input) (M.init input) (h input)⟩
 
 /-! ## Qualitative sequential composition -/
 
@@ -361,17 +307,13 @@ theorem TerminatesFrom.seqComp_inr {M₁ : DynComputation.{u} p α β}
           rfl
       | inr query =>
           rcases query with ⟨position, next⟩
-          have hcomposite :
-              (M₁.seqComp M₂).view (Sum.inr state) =
-                Sum.inr ⟨position, fun direction => Sum.inr (next direction)⟩ := by
+          have hcomposite : (M₁.seqComp M₂).view (Sum.inr state) =
+              Sum.inr ⟨position, fun direction => Sum.inr (next direction)⟩ := by
             rw [seqComp_view_inr, hview]
             rfl
-          apply ((M₁.seqComp M₂).terminatesFrom_query_iff
-            (Sum.inr state) position (fun direction => Sum.inr (next direction))
-            hcomposite).mpr
-          intro direction
-          exact ih (next direction)
-            (M₂.queryChild_of_view state position next direction hview)
+          exact ((M₁.seqComp M₂).terminatesFrom_query_iff _ position _ hcomposite).mpr
+            fun direction => ih (next direction)
+              (M₂.queryChild_of_view state position next direction hview)
 
 /-- Sequential composition terminates in phase one when phase one terminates
 and the second computation terminates from every possible handoff value. -/
@@ -384,22 +326,13 @@ theorem TerminatesFrom.seqComp_inl {M₁ : DynComputation.{u} p α β}
   | intro state below ih =>
       cases hview : M₁.view state with
       | inl value =>
-          apply (h₂ value).seqComp_inr.of_view_eq
-          simp only [seqComp_view_inl, hview, seqComp_view_inr]
-          rfl
+          exact (h₂ value).seqComp_inr.of_view_eq
+            ((seqComp_view_inl_of_return M₁ M₂ hview).trans (seqComp_view_inr M₁ M₂ _).symm)
       | inr query =>
           rcases query with ⟨position, next⟩
-          have hcomposite :
-              (M₁.seqComp M₂).view (Sum.inl state) =
-                Sum.inr ⟨position, fun direction => Sum.inl (next direction)⟩ := by
-            rw [seqComp_view_inl, hview]
-            rfl
-          apply ((M₁.seqComp M₂).terminatesFrom_query_iff
-            (Sum.inl state) position (fun direction => Sum.inl (next direction))
-            hcomposite).mpr
-          intro direction
-          exact ih (next direction)
-            (M₁.queryChild_of_view state position next direction hview)
+          exact ((M₁.seqComp M₂).terminatesFrom_query_iff _ position _
+            (seqComp_view_inl_of_query M₁ M₂ hview)).mpr fun direction =>
+              ih (next direction) (M₁.queryChild_of_view state position next direction hview)
 
 /-- Input-level qualitative termination composes through sequential
 handoff. -/
@@ -408,9 +341,8 @@ theorem TerminatesFrom.seqComp_init {M₁ : DynComputation.{u} p α β}
     (h₁ : ∀ input, M₁.TerminatesFrom (M₁.init input))
     (h₂ : ∀ value, M₂.TerminatesFrom (M₂.init value))
     (input : α) :
-    (M₁.seqComp M₂).TerminatesFrom ((M₁.seqComp M₂).init input) := by
-  change (M₁.seqComp M₂).TerminatesFrom (Sum.inl (M₁.init input))
-  exact (h₁ input).seqComp_inl h₂
+    (M₁.seqComp M₂).TerminatesFrom ((M₁.seqComp M₂).init input) :=
+  (h₁ input).seqComp_inl h₂
 
 /-- Extraction from a right-phase state is exactly extraction from the
 second computation. -/
@@ -421,14 +353,10 @@ theorem toFreeMFrom_seqComp_inr
       M₂.toFreeMFrom state₂ h₂ := by
   apply FreeM.toResumption_injective
   calc
-    FreeM.toResumption
-        ((M₁.seqComp M₂).toFreeMFrom (Sum.inr state₂) h₂.seqComp_inr) =
-        (M₁.seqComp M₂).toDynSystem.behavior (Sum.inr state₂) :=
-      ((M₁.seqComp M₂).behavior_eq_toResumption_toFreeMFrom
-        (Sum.inr state₂) h₂.seqComp_inr).symm
+    _ = (M₁.seqComp M₂).toDynSystem.behavior (Sum.inr state₂) :=
+      ((M₁.seqComp M₂).behavior_eq_toResumption_toFreeMFrom _ h₂.seqComp_inr).symm
     _ = M₂.toDynSystem.behavior state₂ := behavior_seqComp_inr M₁ M₂ state₂
-    _ = FreeM.toResumption (M₂.toFreeMFrom state₂ h₂) :=
-      M₂.behavior_eq_toResumption_toFreeMFrom state₂ h₂
+    _ = _ := M₂.behavior_eq_toResumption_toFreeMFrom state₂ h₂
 
 /-- Extraction from a terminating phase-one state is literal free-monad
 bind of the two extracted phases. -/
@@ -442,24 +370,12 @@ theorem toFreeMFrom_seqComp_inl
   apply FreeM.toResumption_injective
   rw [FreeM.toResumption_bind]
   calc
-    FreeM.toResumption
-        ((M₁.seqComp M₂).toFreeMFrom (Sum.inl state₁)
-          (h₁.seqComp_inl h₂)) =
-        (M₁.seqComp M₂).toDynSystem.behavior (Sum.inl state₁) :=
-      ((M₁.seqComp M₂).behavior_eq_toResumption_toFreeMFrom
-        (Sum.inl state₁) (h₁.seqComp_inl h₂)).symm
+    _ = (M₁.seqComp M₂).toDynSystem.behavior (Sum.inl state₁) :=
+      ((M₁.seqComp M₂).behavior_eq_toResumption_toFreeMFrom _ (h₁.seqComp_inl h₂)).symm
     _ = Resumption.bind (M₁.toDynSystem.behavior state₁) M₂.denote :=
       behavior_seqComp_inl M₁ M₂ state₁
-    _ = Resumption.bind
-        (FreeM.toResumption (M₁.toFreeMFrom state₁ h₁))
-        (fun value =>
-          FreeM.toResumption
-            (M₂.toFreeMFrom (M₂.init value) (h₂ value))) := by
-      apply congrArg₂ Resumption.bind
-      · exact M₁.behavior_eq_toResumption_toFreeMFrom state₁ h₁
-      · funext value
-        exact M₂.behavior_eq_toResumption_toFreeMFrom
-          (M₂.init value) (h₂ value)
+    _ = _ := congrArg₂ Resumption.bind (M₁.behavior_eq_toResumption_toFreeMFrom state₁ h₁)
+      (funext (M₂.denote_eq_toResumption_toFreeM h₂))
 
 /-- Program-family extraction commutes exactly with sequential composition. -/
 theorem toFreeM_seqComp
@@ -467,9 +383,8 @@ theorem toFreeM_seqComp
     (h₁ : ∀ input, M₁.TerminatesFrom (M₁.init input))
     (h₂ : ∀ value, M₂.TerminatesFrom (M₂.init value)) :
     (M₁.seqComp M₂).toFreeM (fun input => (h₁ input).seqComp_inl h₂) =
-      fun input => FreeM.bind (M₁.toFreeM h₁ input) (M₂.toFreeM h₂) := by
-  funext input
-  exact toFreeMFrom_seqComp_inl M₁ M₂ (M₁.init input) (h₁ input) h₂
+      fun input => FreeM.bind (M₁.toFreeM h₁ input) (M₂.toFreeM h₂) :=
+  funext fun input => toFreeMFrom_seqComp_inl M₁ M₂ (M₁.init input) (h₁ input) h₂
 
 end DynSystem.DynComputation
 

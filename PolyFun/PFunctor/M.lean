@@ -43,8 +43,8 @@ variable {P : PFunctor.{uA, uB}} {α : Type v}
 
 /-- `M.dest` is injective: equal destructions imply equal `M`-values, since
 `M.mk` is a left inverse of `M.dest` (see `M.mk_dest`). -/
-theorem eq_of_dest_eq {u v : M P} (h : M.dest u = M.dest v) : u = v := by
-  rw [← M.mk_dest u, ← M.mk_dest v, h]
+theorem eq_of_dest_eq {u v : M P} (h : M.dest u = M.dest v) : u = v :=
+  Function.LeftInverse.injective M.mk_dest h
 
 /-- Two trees are equal exactly when their destructions are equal. -/
 @[simp] theorem dest_inj {u v : M P} : M.dest u = M.dest v ↔ u = v :=
@@ -54,17 +54,15 @@ theorem eq_of_dest_eq {u v : M P} (h : M.dest u = M.dest v) : u = v := by
 
 /-- The shape and children of a corecursive polynomial tree. -/
 theorem dest_corec_apply (g : α → P α) (x : α) :
-    M.dest (M.corec g x) = .mk ((g x).fst) (fun b => M.corec g ((g x).snd b)) := by
-  rw [M.dest_corec]
-  rfl
+    M.dest (M.corec g x) = .mk ((g x).fst) (fun b => M.corec g ((g x).snd b)) :=
+  M.dest_corec g x
 
 /-- Pointwise version of `dest_corec_apply` with an explicit shape and child family,
 convenient when the right-hand side of a `corec` step is already known
 explicitly. -/
 theorem dest_corec_eq {a : P.A} {h : P.B a → α} (g : α → P α) (x : α) (heq : g x = .mk a h) :
-    M.dest (M.corec g x) = .mk a (fun b => M.corec g (h b)) := by
-  rw [dest_corec_apply, heq]
-  rfl
+    M.dest (M.corec g x) = .mk a (fun b => M.corec g (h b)) :=
+  (M.dest_corec g x).trans (congrArg (P.map (M.corec g)) heq)
 
 /-- Bisimulation principle specialized to two `corec`s. If the two seed transitions agree on
 shapes at every pair of related seeds and yield related children, the two `corec`s are
@@ -75,27 +73,18 @@ theorem corec_eq_corec {α : Type v} {β : Type w} (g : α → P α) (h : β →
     (step : ∀ x y, R x y → ∃ a f f',
       g x = .mk a f ∧ h y = .mk a (f') ∧ ∀ i, R (f i) (f' i)) :
     M.corec g x₀ = M.corec h y₀ := by
-  let S : M P → M P → Prop :=
-    fun u v => ∃ x y, R x y ∧ u = M.corec g x ∧ v = M.corec h y
-  refine M.bisim S ?_ _ _ ⟨x₀, y₀, hR, rfl, rfl⟩
-  rintro u v ⟨x, y, hxy, rfl, rfl⟩
+  refine M.bisim (fun u v => ∃ x y, R x y ∧ u = M.corec g x ∧ v = M.corec h y) ?_ _ _
+    ⟨x₀, y₀, hR, rfl, rfl⟩
+  rintro _ _ ⟨x, y, hxy, rfl, rfl⟩
   obtain ⟨a, f, f', hf, hf', hR'⟩ := step x y hxy
-  refine ⟨a, M.corec g ∘ f, M.corec h ∘ f', ?_, ?_, ?_⟩
-  · rw [dest_corec, hf]; rfl
-  · rw [dest_corec, hf']; rfl
-  · intro i; exact ⟨f i, f' i, hR' i, rfl, rfl⟩
+  exact ⟨a, _, _, dest_corec_eq g x hf, dest_corec_eq h y hf',
+    fun i => ⟨f i, f' i, hR' i, rfl, rfl⟩⟩
 
 /-- `M.corec dest = id`. The corecursive identity. Together with
 `M.corec_unique` it characterises `corec` as the unique solution to
 `dest ∘ f = map f ∘ g`. -/
-theorem corec_dest (u : M P) : M.corec M.dest u = u := by
-  refine M.bisim (fun a b => a = M.corec M.dest b) ?_ _ _ rfl
-  rintro a b rfl
-  refine ⟨(M.dest b).fst, (fun i => M.corec M.dest ((M.dest b).snd i)),
-    (M.dest b).snd, ?_, ?_, ?_⟩
-  · rw [dest_corec_apply]
-  · rfl
-  · intro i; rfl
+theorem corec_dest (u : M P) : M.corec M.dest u = u :=
+  (congrFun (M.corec_unique M.dest id fun _ => rfl) u).symm
 
 end M
 

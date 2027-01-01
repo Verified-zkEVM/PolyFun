@@ -35,12 +35,33 @@ expect_log() {
   fi
 }
 
+# expect_warnings LABEL WARNING...: the log of `expect_status` run LABEL holds exactly these
+# warnings, once each. The fixtures' deliberate `sorry` warnings are checked here rather than
+# printed, so a warning in the output of this script is always a regression.
+expect_warnings() {
+  local log="$FIXTURE_TMP/${1}.log"
+  shift
+  local expected="" actual
+  if (($#)); then
+    expected="$(printf 'warning: %s\n' "$@" | LC_ALL=C sort)"
+  fi
+  actual="$(LC_ALL=C sed -n '/^warning: /p' "$log" | LC_ALL=C sort)" || return 1
+  if [[ "$actual" != "$expected" ]]; then
+    echo "ERROR: the warnings in $(basename "$log") differ from the expected ones" >&2
+    diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") >&2 || true
+    return 1
+  fi
+}
+
 CLEAN_REPORT="$FIXTURE_TMP/clean.json"
 TAINTED_REPORT="$FIXTURE_TMP/tainted.json"
 TAINTED_REPORT_2="$FIXTURE_TMP/tainted-2.json"
 UNIMPORTED_REPORT="$FIXTURE_TMP/unimported.json"
 
-lake build PolyFunAxiomSweepTestFixtures
+expect_status 0 fixture-build lake build PolyFunAxiomSweepTestFixtures
+expect_warnings fixture-build \
+  "scripts/PolyFunAxiomSweepTestFixtures/Tainted/DirectSorry.lean:14:7: declaration uses \`sorry\`" \
+  "scripts/PolyFunAxiomSweepTestFixtures/Unimported.lean:14:7: declaration uses \`sorry\`"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean --out "$CLEAN_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT"
 lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Tainted --out "$TAINTED_REPORT_2"
@@ -48,8 +69,12 @@ lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Unimported --ou
 
 cmp "$TAINTED_REPORT" "$TAINTED_REPORT_2"
 
+lake exe polyfun-axiomsweep --root PolyFunAxiomSweepTestFixtures.Clean \
+  --declarations "$FIXTURE_TMP/declarations.json"
+
 uv run --no-project --python 3.12 python - "$CLEAN_REPORT" "$TAINTED_REPORT" "$UNIMPORTED_REPORT" <<'PY'
 import json
+from pathlib import Path
 import sys
 
 clean_path, tainted_path, unimported_path = sys.argv[1:]
@@ -60,6 +85,12 @@ with open(tainted_path, encoding="utf-8") as stream:
     tainted = json.load(stream)
 with open(unimported_path, encoding="utf-8") as stream:
     unimported = json.load(stream)
+
+with open(Path(clean_path).with_name("declarations.json"), encoding="utf-8") as stream:
+    inventory = json.load(stream)
+base = inventory["PolyFunAxiomSweepTestFixtures.Clean.base"]
+assert base["signature"].endswith("base : Nat") and base["kind"] == "def"
+assert base["body"] is not None and not base["private"] and not base["axioms"]
 
 clean_entries = {entry["name"]: entry for entry in clean["declarations"]}
 tainted_entries = {entry["name"]: entry for entry in tainted["declarations"]}
@@ -153,7 +184,8 @@ write_root() {
 }
 write_tactic rfl
 write_root ""
-in_stale_package lake build
+expect_status 0 stale-build-fresh in_stale_package lake build
+expect_warnings stale-build-fresh
 expect_status 0 stale-fresh-check sweep_stale --check
 
 # The root's source is unchanged while an import is rebuilt: the tactic it uses now expands to
@@ -164,7 +196,8 @@ expect_status 3 stale-import-check sweep_stale --check --out "$FIXTURE_TMP/stale
 expect_log stale-import-check 'build output of the roots is out of date'
 expect_log stale-import-check -x -- '- Stale'
 expect_log stale-import-check -x '  sorryAx-tainted: 0'
-in_stale_package lake build
+expect_status 0 stale-build-sorry in_stale_package lake build
+expect_warnings stale-build-sorry "Stale.lean:7:8: declaration uses \`sorry\`"
 expect_status 1 stale-import-rebuilt-check sweep_stale --check
 expect_log stale-import-rebuilt-check -x '  StaleFixture.viaTactic'
 
@@ -177,7 +210,8 @@ expect_log stale-tainted-check -x '  StaleFixture.viaTactic'
 # A failed build keeps the last successful `.olean` of every module it skips. The root comes to
 # import a module with a `sorry` whose build fails, and its old `.olean` lacks that import, so
 # the stale run counts no taint. Lake names the new import as the module it would build.
-in_stale_package lake build
+expect_status 0 stale-build-restored in_stale_package lake build
+expect_warnings stale-build-restored
 expect_status 0 stale-rebuilt-fresh-check sweep_stale --check
 cat >"$STALE_PKG/Stale/Broken.lean" <<'EOF'
 module
@@ -197,6 +231,8 @@ expect_log stale-build 'Stale/Broken.lean'
 expect_status 0 stale-summary sweep_stale --out "$FIXTURE_TMP/stale-summary.json"
 expect_log stale-summary -x -- '- Stale.Broken'
 expect_log stale-summary -x '  sorryAx-tainted: 0'
+expect_status 3 stale-inventory sweep_stale --declarations "$FIXTURE_TMP/stale-declarations.json"
+test ! -e "$FIXTURE_TMP/stale-declarations.json"
 expect_status 3 stale-check sweep_stale --check
 expect_log stale-check -x -- '- Stale.Broken'
 uv run --no-project --python 3.12 python - \

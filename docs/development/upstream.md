@@ -112,8 +112,8 @@ The implementation and its cardinality theorem use only Mathlib.
   `upstream candidate` comment: the `@[spec]` rules of
   `PolyFun/Control/Do/Spec.lean` with the registration of
   `Spec.tryCatch_MonadExcept`, and the control-flow equations `Std.WP.wp_ite`,
-  `wp_dite`, `wp_option_elim`, and `wp_sum_elim` of
-  `PolyFun/Control/Monad/ExactWP.lean`. The order bridge
+  `wp_dite`, `wp_option_elim`, and `wp_sum_elim` with the triples `Triple.option_elim` and
+  `Triple.sum_elim` of `PolyFun/Control/Monad/ExactWP.lean`. The order bridge
   `ToCslib/Order/LeanOrder.lean`, with its transfer lemmas in the namespace
   `LeanOrder`, is a candidate for Mathlib.
 - **Measure staging:** the Mathlib lemmas that PolyFun's `Measure` companions need are staged
@@ -128,6 +128,11 @@ The implementation and its cardinality theorem use only Mathlib.
   `ToCslib/MeasureTheory/Integral/Lebesgue/Square.lean` two bounds on the square of a lower
   integral, the first its case of the square. Both are candidates for Mathlib's
   `Mathlib/MeasureTheory/Integral/Lebesgue/Countable.lean`.
+  `ToCslib/MeasureTheory/Measure/Monotone.lean` stages the monotonicity of a Giry bind in its
+  continuation and the value of the supremum of an increasing sequence of measures on a measurable
+  set, which `PolyFun/PFunctor/Resumption/Measure.lean` uses. They are candidates for Mathlib's
+  `Mathlib/MeasureTheory/Measure/GiryMonad.lean` (the bind) and
+  `Mathlib/MeasureTheory/Measure/CompleteLattice.lean` (the supremum).
   `ToCslib/Probability/Distributions/SetBernoulli.lean`
   stages finite sums for independent trials with one probability for each element, which
   `PolyFun/PFunctor/Free/Measure/Selected.lean` uses. Mathlib's `setBernoulli` has one
@@ -164,7 +169,7 @@ behavior match the consumer.
 
 `ToCslib/Data/Fin/Cases.lean` proves compiler simplifications for core's
 `Fin.cases` and Mathlib's `Fin.cons`/`Matrix.vecCons` wrappers. At the pinned
-v4.36.0, strict evaluation of the induction-based definition computes
+v4.37.0, strict evaluation of the induction-based definition computes
 discarded recursive results; nested vector lookup compounds that work, so
 compiled code reads entry `i` of a chain of `Fin.cons` in time exponential in
 `i`. The replacement selects the underlying natural-number case directly,

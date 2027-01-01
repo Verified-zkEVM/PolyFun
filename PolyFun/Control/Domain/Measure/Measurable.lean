@@ -177,9 +177,8 @@ theorem measurableSet_iff {s : Set (DomainResult ε α)} :
 
 /-- A function out of results is measurable exactly when its value branch is. -/
 theorem measurable_iff_comp_value [MeasurableSpace β] {f : DomainResult ε α → β} :
-    Measurable f ↔ Measurable (f ∘ value) := by
-  refine ⟨fun hf => hf.comp ?_, fun hf s hs => measurableSet_iff.2 (hf hs)⟩
-  exact fun s hs => measurableSet_iff.1 hs
+    Measurable f ↔ Measurable (f ∘ value) :=
+  ⟨fun hf _ hs => measurableSet_iff.1 (hf hs), fun hf _ hs => measurableSet_iff.2 (hf hs)⟩
 
 /-- A function out of results is measurable when its value branch is. -/
 theorem measurable_of_comp_value [MeasurableSpace β] {f : DomainResult ε α → β}
@@ -218,11 +217,8 @@ theorem measurableSet_singleton_error (e : ε) :
     MeasurableSet ({error e} : Set (DomainResult ε α)) :=
   measurableSet_iff.2 <| by simp [Set.preimage]
 
-theorem measurableSet_range_error : MeasurableSet (Set.range (error : ε → DomainResult ε α)) := by
-  have hempty : value ⁻¹' Set.range (error : ε → DomainResult ε α) = ∅ :=
-    Set.eq_empty_of_forall_notMem fun x ⟨e, he⟩ => value_ne_error x e he.symm
-  rw [measurableSet_iff, hempty]
-  exact .empty
+theorem measurableSet_range_error : MeasurableSet (Set.range (error : ε → DomainResult ε α)) :=
+  measurableSet_iff.2 <| by simp [Set.preimage, (value_ne_error _ _).symm]
 
 /-- Reporting an error is measurable from a discrete error type. -/
 @[fun_prop]

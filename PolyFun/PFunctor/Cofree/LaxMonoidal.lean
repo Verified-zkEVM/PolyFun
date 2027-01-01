@@ -139,9 +139,8 @@ theorem laxUnit_head :
 
 theorem laxUnit_children :
     M.children ((laxUnit.{uA, uB}).toFunA PUnit.unit) PUnit.unit =
-      (laxUnit.{uA, uB}).toFunA PUnit.unit := by
-  change M.children (unfoldShape _ _ _) _ = unfoldShape _ _ _
-  rw [children_unfoldShape]
+      (laxUnit.{uA, uB}).toFunA PUnit.unit :=
+  children_unfoldShape _ _ PUnit.unit PUnit.unit
 
 @[simp]
 theorem laxUnit_toFunB
@@ -164,11 +163,11 @@ theorem laxTensor_children (P : PFunctor.{uA₁, uB₁})
     (direction : P.B (M.head left) × Q.B (M.head right)) :
     M.children ((laxTensor P Q).toFunA (left, right)) direction =
       (laxTensor P Q).toFunA
-        (M.children left direction.1, M.children right direction.2) := by
+        (M.children left direction.1, M.children right direction.2) :=
   -- Lean 4.33: the direction transported across `head_unfoldShape` fails the
   -- implicit-transparency check of a `rw`, so the recurrence is applied as an
   -- explicit term instead.
-  exact children_unfoldShape
+  children_unfoldShape
     (Comonoid.tensor (comonoid P) (comonoid Q))
     (cogenerator P ⊗ₗ cogenerator Q) (left, right) direction
 
@@ -178,9 +177,9 @@ theorem laxTensor_toFunB_root (P : PFunctor.{uA₁, uB₁})
     (left : (CofreeP P).A) (right : (CofreeP Q).A) :
     (laxTensor P Q).toFunB (left, right)
         (.root ((laxTensor P Q).toFunA (left, right))) =
-      (.root left, .root right) := by
+      (.root left, .root right) :=
   -- Lean 4.33: as above, the root direction is produced by an explicit term.
-  exact unfoldDirection_root
+  unfoldDirection_root
     (Comonoid.tensor (comonoid P) (comonoid Q))
     (cogenerator P ⊗ₗ cogenerator Q) (left, right)
 
@@ -228,25 +227,13 @@ theorem laxTensor_childObj (P : PFunctor.{uA₁, uB₁})
     ⟨mappedChild.1, fun next =>
       let pulled := mappedChild.2 next
       (.child direction.1 pulled.1, .child direction.2 pulled.2)⟩ := by
-  dsimp only
-  let childEq := laxTensor_children P Q left right direction
-  apply Sigma.ext childEq
-  apply Function.hfunext (congrArg M.Vertex childEq)
+  dsimp only [Lens.mapObj, Obj.fst_mk, Obj.snd_mk, Function.id_comp]
+  have childEq := laxTensor_children P Q left right direction
+  refine Sigma.ext childEq (Function.hfunext (congrArg M.Vertex childEq) ?_)
   intro leftVertex rightVertex hVertex
-  have hcast : cast (congrArg M.Vertex childEq) leftVertex = rightVertex :=
-    (cast_eq_iff_heq).2 hVertex
-  subst rightVertex
-  apply heq_of_eq
-  change (laxTensor P Q).toFunB
-      ((left, right) : (CofreeP P ⊗ CofreeP Q).A)
-      (.child direction leftVertex) =
-    let pulled := (laxTensor P Q).toFunB
-      ((M.children left direction.1,
-        M.children right direction.2) :
-        (CofreeP P ⊗ CofreeP Q).A)
-      (cast (congrArg M.Vertex childEq) leftVertex)
-    (.child direction.1 pulled.1, .child direction.2 pulled.2)
-  exact laxTensor_toFunB_child P Q left right direction leftVertex
+  obtain rfl : cast (congrArg M.Vertex childEq) leftVertex = rightVertex :=
+    cast_eq_iff_heq.2 hVertex
+  exact heq_of_eq (laxTensor_toFunB_child P Q left right direction leftVertex)
 
 /-! ## Naturality -/
 
@@ -262,32 +249,10 @@ theorem laxTensorHom_natural
   apply hom_ext_cogenerator
   simp only [Comonoid.Hom.comp_toLens, Comonoid.Hom.tensor_toLens,
     mapHom_toLens, laxTensorHom_toLens]
-  calc
-    cogenerator (P' ⊗ Q') ∘ₗ
-          (laxTensor P' Q' ∘ₗ (map f ⊗ₗ map g)) =
-        (cogenerator (P' ⊗ Q') ∘ₗ laxTensor P' Q') ∘ₗ
-          (map f ⊗ₗ map g) :=
-      (Lens.comp_assoc _ _ _).symm
-    _ = (cogenerator P' ⊗ₗ cogenerator Q') ∘ₗ
-          (map f ⊗ₗ map g) := by rw [cogenerator_comp_laxTensor]
-    _ = (cogenerator P' ∘ₗ map f) ⊗ₗ
-          (cogenerator Q' ∘ₗ map g) :=
-      (Lens.tensorMap_comp _ _ _ _).symm
-    _ = (f ∘ₗ cogenerator P) ⊗ₗ
-          (g ∘ₗ cogenerator Q) := by
-      rw [cogenerator_comp_map, cogenerator_comp_map]
-    _ = (f ⊗ₗ g) ∘ₗ (cogenerator P ⊗ₗ cogenerator Q) :=
-      Lens.tensorMap_comp _ _ _ _
-    _ = (f ⊗ₗ g) ∘ₗ
-          (cogenerator (P ⊗ Q) ∘ₗ laxTensor P Q) := by
-      rw [cogenerator_comp_laxTensor]
-    _ = ((f ⊗ₗ g) ∘ₗ cogenerator (P ⊗ Q)) ∘ₗ laxTensor P Q :=
-      (Lens.comp_assoc _ _ _).symm
-    _ = (cogenerator (P' ⊗ Q') ∘ₗ map (f ⊗ₗ g)) ∘ₗ
-          laxTensor P Q := by rw [cogenerator_comp_map]
-    _ = cogenerator (P' ⊗ Q') ∘ₗ
-          (map (f ⊗ₗ g) ∘ₗ laxTensor P Q) :=
-      Lens.comp_assoc _ _ _
+  -- Both sides reduce to `(f ∘ₗ cogenerator P) ⊗ₗ (g ∘ₗ cogenerator Q)`.
+  rw [← Lens.comp_assoc, cogenerator_comp_laxTensor, ← Lens.tensorMap_comp, cogenerator_comp_map,
+    cogenerator_comp_map, ← Lens.comp_assoc, cogenerator_comp_map, Lens.comp_assoc,
+    cogenerator_comp_laxTensor, ← Lens.tensorMap_comp]
 
 /-- Lens-level naturality of the binary lax-monoidal comparison inside each
 fixed-universe polynomial category. The lenses `f` and `g` stay within one universe pair each,
@@ -313,37 +278,9 @@ theorem laxTensorHom_unit_left (P : PFunctor.{uA, uB}) :
   simp only [Comonoid.Hom.comp_toLens, Comonoid.Hom.tensor_toLens,
     Comonoid.Hom.id_toLens, mapHom_toLens, laxTensorHom_toLens,
     laxUnitHom_toLens, Comonoid.tensorLeftUnitor_hom_toLens]
-  calc
-    cogenerator P ∘ₗ
-          (map ((Lens.Equiv.yTensor (P := P)).toLens) ∘ₗ
-            (laxTensor y.{uA, uB} P ∘ₗ
-              (laxUnit.{uA, uB} ⊗ₗ Lens.id (CofreeP P)))) =
-        ((Lens.Equiv.yTensor (P := P)).toLens ∘ₗ
-          cogenerator (y.{uA, uB} ⊗ P)) ∘ₗ
-            (laxTensor y.{uA, uB} P ∘ₗ
-              (laxUnit.{uA, uB} ⊗ₗ Lens.id (CofreeP P))) := by
-      rw [← Lens.comp_assoc, cogenerator_comp_map]
-    _ = (Lens.Equiv.yTensor (P := P)).toLens ∘ₗ
-          ((cogenerator (y.{uA, uB} ⊗ P) ∘ₗ
-              laxTensor y.{uA, uB} P) ∘ₗ
-            (laxUnit.{uA, uB} ⊗ₗ Lens.id (CofreeP P))) := by
-      simp only [Lens.comp_assoc]
-    _ = (Lens.Equiv.yTensor (P := P)).toLens ∘ₗ
-          ((cogenerator y.{uA, uB} ⊗ₗ cogenerator P) ∘ₗ
-            (laxUnit.{uA, uB} ⊗ₗ Lens.id (CofreeP P))) := by
-      rw [cogenerator_comp_laxTensor]
-    _ = (Lens.Equiv.yTensor (P := P)).toLens ∘ₗ
-          ((cogenerator y.{uA, uB} ∘ₗ laxUnit.{uA, uB}) ⊗ₗ
-            (cogenerator P ∘ₗ Lens.id (CofreeP P))) := by
-      rw [Lens.tensorMap_comp]
-    _ = (Lens.Equiv.yTensor (P := P)).toLens ∘ₗ
-          ((Lens.unitComparison :
-              Lens y.{max uA uB, max uA uB} y.{uA, uB}) ⊗ₗ
-            cogenerator P) := by
-      simp only [cogenerator_comp_laxUnit, Lens.comp_id]
-    _ = cogenerator P ∘ₗ
-          (Lens.Equiv.yTensor (P := CofreeP P)).toLens :=
-      (Lens.yTensor_natural (cogenerator P)).symm
+  rw [← Lens.comp_assoc, cogenerator_comp_map, Lens.comp_assoc, ← Lens.comp_assoc (cogenerator _),
+    cogenerator_comp_laxTensor, ← Lens.tensorMap_comp, cogenerator_comp_laxUnit, Lens.comp_id]
+  exact (Lens.yTensor_natural (cogenerator P)).symm
 
 /-- Right-unit coherence for the lax-monoidal comparison, at the level of
 retrofunctors. -/
@@ -357,37 +294,9 @@ theorem laxTensorHom_unit_right (P : PFunctor.{uA, uB}) :
   simp only [Comonoid.Hom.comp_toLens, Comonoid.Hom.tensor_toLens,
     Comonoid.Hom.id_toLens, mapHom_toLens, laxTensorHom_toLens,
     laxUnitHom_toLens, Comonoid.tensorRightUnitor_hom_toLens]
-  calc
-    cogenerator P ∘ₗ
-          (map ((Lens.Equiv.tensorY (P := P)).toLens) ∘ₗ
-            (laxTensor P y.{uA, uB} ∘ₗ
-              (Lens.id (CofreeP P) ⊗ₗ laxUnit.{uA, uB}))) =
-        ((Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-          cogenerator (P ⊗ y.{uA, uB})) ∘ₗ
-            (laxTensor P y.{uA, uB} ∘ₗ
-              (Lens.id (CofreeP P) ⊗ₗ laxUnit.{uA, uB})) := by
-      rw [← Lens.comp_assoc, cogenerator_comp_map]
-    _ = (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-          ((cogenerator (P ⊗ y.{uA, uB}) ∘ₗ
-              laxTensor P y.{uA, uB}) ∘ₗ
-            (Lens.id (CofreeP P) ⊗ₗ laxUnit.{uA, uB})) := by
-      simp only [Lens.comp_assoc]
-    _ = (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-          ((cogenerator P ⊗ₗ cogenerator y.{uA, uB}) ∘ₗ
-            (Lens.id (CofreeP P) ⊗ₗ laxUnit.{uA, uB})) := by
-      rw [cogenerator_comp_laxTensor]
-    _ = (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-          ((cogenerator P ∘ₗ Lens.id (CofreeP P)) ⊗ₗ
-            (cogenerator y.{uA, uB} ∘ₗ laxUnit.{uA, uB})) := by
-      rw [Lens.tensorMap_comp]
-    _ = (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-          (cogenerator P ⊗ₗ
-            (Lens.unitComparison :
-              Lens y.{max uA uB, max uA uB} y.{uA, uB})) := by
-      simp only [cogenerator_comp_laxUnit, Lens.comp_id]
-    _ = cogenerator P ∘ₗ
-          (Lens.Equiv.tensorY (P := CofreeP P)).toLens :=
-      (Lens.tensorY_natural (cogenerator P)).symm
+  rw [← Lens.comp_assoc, cogenerator_comp_map, Lens.comp_assoc, ← Lens.comp_assoc (cogenerator _),
+    cogenerator_comp_laxTensor, ← Lens.tensorMap_comp, cogenerator_comp_laxUnit, Lens.comp_id]
+  exact (Lens.tensorY_natural (cogenerator P)).symm
 
 /-- Associativity coherence for the lax-monoidal comparison, at the level of
 retrofunctors. -/
@@ -408,61 +317,18 @@ theorem laxTensorHom_assoc
     Comonoid.Hom.id_toLens, mapHom_toLens, laxTensorHom_toLens,
     Comonoid.tensorAssociator_hom_toLens]
   calc
-    cogenerator (P ⊗ (Q ⊗ R)) ∘ₗ
-          (laxTensor P (Q ⊗ R) ∘ₗ
-            ((Lens.id (CofreeP P) ⊗ₗ laxTensor Q R) ∘ₗ
-              (Lens.Equiv.tensorAssoc
-                (P := CofreeP P) (Q := CofreeP Q)
-                (R := CofreeP R)).toLens)) =
-        (cogenerator P ⊗ₗ (cogenerator Q ⊗ₗ cogenerator R)) ∘ₗ
+    _ = (cogenerator P ⊗ₗ (cogenerator Q ⊗ₗ cogenerator R)) ∘ₗ
           (Lens.Equiv.tensorAssoc
-            (P := CofreeP P) (Q := CofreeP Q)
-            (R := CofreeP R)).toLens := by
-      rw [← Lens.comp_assoc, cogenerator_comp_laxTensor,
-        ← Lens.comp_assoc, ← Lens.tensorMap_comp]
-      simp only [cogenerator_comp_laxTensor, Lens.comp_id]
+            (P := CofreeP P) (Q := CofreeP Q) (R := CofreeP R)).toLens := by
+      rw [← Lens.comp_assoc, cogenerator_comp_laxTensor, ← Lens.comp_assoc,
+        ← Lens.tensorMap_comp, cogenerator_comp_laxTensor, Lens.comp_id]
     _ = (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens ∘ₗ
           ((cogenerator P ⊗ₗ cogenerator Q) ⊗ₗ cogenerator R) :=
       Lens.tensorAssoc_natural (cogenerator P) (cogenerator Q) (cogenerator R)
-    _ = (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens ∘ₗ
-          (cogenerator ((P ⊗ Q) ⊗ R) ∘ₗ
-            (laxTensor (P ⊗ Q) R ∘ₗ
-              (laxTensor P Q ⊗ₗ Lens.id (CofreeP R)))) := by
-      apply congrArg (fun lens =>
-        (Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens ∘ₗ lens)
-      calc
-        (cogenerator P ⊗ₗ cogenerator Q) ⊗ₗ cogenerator R =
-            (cogenerator (P ⊗ Q) ∘ₗ laxTensor P Q) ⊗ₗ
-              (cogenerator R ∘ₗ Lens.id (CofreeP R)) := by simp
-        _ = (cogenerator (P ⊗ Q) ⊗ₗ cogenerator R) ∘ₗ
-              (laxTensor P Q ⊗ₗ Lens.id (CofreeP R)) :=
-          Lens.tensorMap_comp _ _ _ _
-        _ = (cogenerator ((P ⊗ Q) ⊗ R) ∘ₗ
-              laxTensor (P ⊗ Q) R) ∘ₗ
-              (laxTensor P Q ⊗ₗ Lens.id (CofreeP R)) := by
-          rw [cogenerator_comp_laxTensor]
-        _ = cogenerator ((P ⊗ Q) ⊗ R) ∘ₗ
-              (laxTensor (P ⊗ Q) R ∘ₗ
-                (laxTensor P Q ⊗ₗ Lens.id (CofreeP R))) :=
-          Lens.comp_assoc _ _ _
-    _ = cogenerator (P ⊗ (Q ⊗ R)) ∘ₗ
-          (map ((Lens.Equiv.tensorAssoc
-              (P := P) (Q := Q) (R := R)).toLens) ∘ₗ
-            (laxTensor (P ⊗ Q) R ∘ₗ
-              (laxTensor P Q ⊗ₗ Lens.id (CofreeP R)))) := by
-      calc
-        _ = ((Lens.Equiv.tensorAssoc (P := P) (Q := Q) (R := R)).toLens ∘ₗ
-              cogenerator ((P ⊗ Q) ⊗ R)) ∘ₗ
-              (laxTensor (P ⊗ Q) R ∘ₗ
-                (laxTensor P Q ⊗ₗ Lens.id (CofreeP R))) :=
-          (Lens.comp_assoc _ _ _).symm
-        _ = (cogenerator (P ⊗ (Q ⊗ R)) ∘ₗ
-              map ((Lens.Equiv.tensorAssoc
-                (P := P) (Q := Q) (R := R)).toLens)) ∘ₗ
-              (laxTensor (P ⊗ Q) R ∘ₗ
-                (laxTensor P Q ⊗ₗ Lens.id (CofreeP R))) := by
-          rw [cogenerator_comp_map]
-        _ = _ := Lens.comp_assoc _ _ _
+    _ = _ := by
+      rw [← Lens.comp_assoc (cogenerator _), cogenerator_comp_map, Lens.comp_assoc,
+        ← Lens.comp_assoc (cogenerator _), cogenerator_comp_laxTensor, ← Lens.tensorMap_comp,
+        cogenerator_comp_laxTensor, Lens.comp_id]
 
 /-! ### Consumer-facing lens equations -/
 

@@ -87,10 +87,7 @@ theorem renameContinuous_append (ρ : Renaming Γ Δ) {Ξ : List S} (ξ : Env V 
 /-- Assembling environments is continuous in all their components. -/
 @[expose] noncomputable def ofFinContinuous {Ξ : List S} :
     ((i : Fin Ξ.length) → V Ξ[i]) →𝒄 Env V Ξ := .ofFun ofFin (by
-  apply ωScottContinuous.of_apply₂
-  intro a
-  apply ωScottContinuous.of_apply₂
-  intro x
+  refine ωScottContinuous.of_apply₂ fun a => ωScottContinuous.of_apply₂ fun x => ?_
   induction x with
   | zero => exact ωScottContinuous.apply 0
   | succ x ih => exact ih.comp (by fun_prop))
@@ -98,10 +95,7 @@ theorem renameContinuous_append (ρ : Renaming Γ Δ) {Ξ : List S} (ξ : Env V 
 /-- Adding one binding is jointly continuous. -/
 @[expose] noncomputable def consContinuous {a : S} :
     (V a × Env V Γ) →𝒄 Env V (a :: Γ) := .ofFun (fun p => cons p.1 p.2) (by
-  apply ωScottContinuous.of_apply₂
-  intro b
-  apply ωScottContinuous.of_apply₂
-  intro x
+  refine ωScottContinuous.of_apply₂ fun b => ωScottContinuous.of_apply₂ fun x => ?_
   cases x <;> simp only [cons] <;> fun_prop)
 
 @[simp] theorem consContinuous_apply {a : S} (p : V a × Env V Γ) :
@@ -169,14 +163,9 @@ theorem abstraction_eq_bindOne {a : S} {E : Type w} [OmegaCompletePartialOrder E
   induction Ξ with
   | nil => exact Prod.ωScottContinuous_snd
   | cons a Ξ ih =>
-      change ωScottContinuous (fun p : Env V (a :: Ξ) × Env V Γ => consContinuous
-        (p.1 a .zero, append (fun b v => p.1 b (.succ v)) p.2))
-      apply consContinuous.ωScottContinuous.comp
-      apply Prod.ωScottContinuous.prodMk
-      · fun_prop
-      · have h : ωScottContinuous (fun p : Env V (a :: Ξ) × Env V Γ =>
-            (((fun b v => p.1 b (.succ v)) : Env V Ξ), p.2)) := by fun_prop
-        exact ih.comp h)
+    have h : ωScottContinuous fun p : Env V (a :: Ξ) × Env V Γ =>
+        ((fun b v => p.1 b (.succ v) : Env V Ξ), p.2) := by fun_prop
+    exact ωScottContinuous_cons (by fun_prop) (ih.comp h))
 
 /-- Appending two blocks of bindings is continuous in both. -/
 @[fun_prop] theorem ωScottContinuous_append {α : Type w} [OmegaCompletePartialOrder α]
@@ -201,10 +190,7 @@ not be injective, and the two families of values may lie in different universes.
 @[expose] noncomputable def map (f : S → T) (t : ∀ a, V a →𝒄 W (f a)) :
     Env V Γ →𝒄 Env W (Γ.map f) :=
   .ofFun (fun η => reindex f fun a x => t a (η a x)) (by
-      apply ωScottContinuous.of_apply₂
-      intro b
-      apply ωScottContinuous.of_apply₂
-      intro x
+      refine ωScottContinuous.of_apply₂ fun b => ωScottContinuous.of_apply₂ fun x => ?_
       induction x using ScopedVar.map_inductionOn with
       | h a x =>
           simp only [reindex_map]
@@ -298,22 +284,16 @@ theorem fixGroup_congr {Θ Ξ : List S}
     (rhs' : (i : Fin Ξ.length) → Env V (Ξ ++ Θ) →𝒄 V Ξ[i])
     (η : Env V Γ) (η' : Env V Θ)
     (h : ∀ ξ i, rhs i (append ξ η) = rhs' i (append ξ η')) :
-    fixGroup rhs η = fixGroup rhs' η' := by
-  change ContinuousHom.fix _ = ContinuousHom.fix _
-  congr 1
-  apply ContinuousHom.ext
-  intro ξ
-  exact congrArg ofFin (funext (h ξ))
+    fixGroup rhs η = fixGroup rhs' η' :=
+  congrArg ContinuousHom.fix (ContinuousHom.ext _ _ fun ξ => congrArg ofFin (funext (h ξ)))
 
 /-- Renaming the ambient variables commutes with tying a recursive group. -/
 theorem fixGroup_rename {Ξ : List S}
     (rhs : (i : Fin Ξ.length) → Env V (Ξ ++ Γ) →𝒄 V Ξ[i])
     (ρ : Renaming Γ Δ) (η : Env V Δ) :
     fixGroup rhs (rename ρ η) =
-      fixGroup (fun i => (rhs i).comp (renameContinuous (ρ.liftMany Ξ))) η := by
-  apply fixGroup_congr
-  intro ξ i
-  simp only [ContinuousHom.comp_apply, renameContinuous_apply, rename_append]
+      fixGroup (fun i => (rhs i).comp (renameContinuous (ρ.liftMany Ξ))) η :=
+  fixGroup_congr _ _ _ _ fun ξ i => congrArg (rhs i) (rename_append ρ ξ η).symm
 
 /-- Continuously renaming the ambient variables commutes with tying a recursive group. -/
 theorem fixGroup_renameContinuous {Ξ : List S}

@@ -9,7 +9,6 @@ module
 public import PolyFun.Control.Monad.Measure.Lossless
 public import ToCslib.MeasureTheory.Measure.Prop
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
-import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
 /-!
 # Event probabilities and failure probabilities of computations
@@ -94,10 +93,9 @@ scoped[EvalDistSemantics] notation:100 f:101 " <$>ₘ " x:100 =>
 /-! ## Events -/
 
 /-- An event is the true mass of its propositional selector. -/
-theorem prEvent_eq_evalDist_map
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {α : Type} (mx : m α) (p : α → Prop) :
-    prEvent (p <$> mx) = evalDist (p <$> mx) {True} := by rw [prEvent]
+theorem prEvent_eq_evalDist_map {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
+    (mx : m α) (p : α → Prop) : prEvent (p <$> mx) = evalDist (p <$> mx) {True} :=
+  prEvent_def _
 
 /-- A measurable predicate returned by a computation has the probability of its event. -/
 theorem prEvent_eq_evalDist {m : Type → Type v} [Monad m] [LawfulMonad m]
@@ -128,46 +126,27 @@ theorem prEvent_eq_evalDist_singleton
 
 /-- A final decidable event has the same success mass whether it is returned as a proposition
 or decided to a Boolean; no measurable structure on intermediate values is needed. -/
-theorem prEvent_eq_evalDist_decide
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α : Type} (mx : m α) (p : α → Prop) [DecidablePred p] :
+theorem prEvent_eq_evalDist_decide {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} (mx : m α) (p : α → Prop)
+    [DecidablePred p] :
     prEvent (p <$> mx) = evalDist (do let x ← mx; return decide (p x)) {true} := by
-  classical
-  calc
-    _ = evalDist (p <$> mx) {True} := prEvent_eq_evalDist_map mx p
-    _ = evalDist ((fun b : Prop ↦ decide b) <$> (p <$> mx)) {true} := by
-      rw [evalDist_map_apply (p <$> mx)
-        (Measurable.of_discrete : Measurable fun b : Prop ↦ decide b)
-        (measurableSet_singleton true)]
-      congr 1
-      ext b
-      simp
-    _ = _ := by
-      congr 1
-      congr 1
-      simp only [map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind]
-      apply bind_congr
-      intro x
-      by_cases hx : p x <;> simp [hx]
+  let : MeasurableSpace α := ⊤
+  rw [bind_pure_comp, prEvent_eq_evalDist_of_discrete,
+    evalDist_map_apply_of_discrete mx _ (measurableSet_singleton true)]
+  simp [Set.preimage]
 
 /-- Pointwise equivalent predicates have the same probability after a common computation. -/
-theorem prEvent_congr
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {α : Type} (mx : m α) (p q : α → Prop) (h : ∀ x, p x ↔ q x) :
-    prEvent (p <$> mx) = prEvent (q <$> mx) := by
-  have hpq : p = q := funext fun x ↦ propext (h x)
-  rw [hpq]
+theorem prEvent_congr {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type} (mx : m α)
+    (p q : α → Prop) (h : ∀ x, p x ↔ q x) : prEvent (p <$> mx) = prEvent (q <$> mx) := by
+  rw [show p = q from funext fun x ↦ propext (h x)]
 
 /-- Measurable predicates agreeing almost everywhere have equal event probabilities. -/
-theorem prEvent_congr_ae
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α : Type} [MeasurableSpace α] (mx : m α) (p q : α → Prop)
+theorem prEvent_congr_ae {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α : Type} [MeasurableSpace α] (mx : m α) (p q : α → Prop)
     (hp : Measurable p) (hq : Measurable q) (h : ∀ᵐ x ∂evalDist mx, p x ↔ q x) :
     prEvent (p <$> mx) = prEvent (q <$> mx) := by
   rw [prEvent_eq_evalDist mx p hp, prEvent_eq_evalDist mx q hq]
-  exact measure_congr (h.mono fun _ hx ↦ hx)
+  exact measure_congr h
 
 /-- An event that never occurs has probability zero. -/
 theorem prEvent_eq_zero_of_forall_not
@@ -198,28 +177,18 @@ theorem prEvent_mono_ae
   exact measure_mono_ae hpq
 
 /-- Implication between events bounds their probabilities on a discrete output space. -/
-theorem prEvent_mono_of_discrete
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α : Type} [MeasurableSpace α] [DiscreteMeasurableSpace α]
-    (mx : m α) (p q : α → Prop) (hpq : ∀ x, p x → q x) :
-    prEvent (p <$> mx) ≤ prEvent (q <$> mx) := by
-  rw [prEvent_eq_evalDist_of_discrete,
-    prEvent_eq_evalDist_of_discrete]
-  exact measure_mono (Set.ofPred_subset_ofPred.mpr hpq)
+theorem prEvent_mono_of_discrete {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α : Type} [MeasurableSpace α] [DiscreteMeasurableSpace α]
+    (mx : m α) (p q : α → Prop) (hpq : ∀ x, p x → q x) : prEvent (p <$> mx) ≤ prEvent (q <$> mx) :=
+  prEvent_mono_ae mx p q .of_discrete .of_discrete (.of_forall hpq)
 
 /-- Implication between final events bounds their probabilities without a measurable-space
 argument on the intermediate values. -/
-theorem prEvent_mono
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α : Type} (mx : m α) (p q : α → Prop) (hpq : ∀ x, p x → q x) :
+theorem prEvent_mono {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α : Type} (mx : m α) (p q : α → Prop) (hpq : ∀ x, p x → q x) :
     prEvent (p <$> mx) ≤ prEvent (q <$> mx) := by
-  let obs : α → Prop × Prop := fun x ↦ (p x, q x)
-  let : MeasurableSpace α := MeasurableSpace.comap obs inferInstance
-  have hobs : Measurable obs := comap_measurable obs
-  exact prEvent_mono_ae mx p q (measurable_fst.comp hobs) (measurable_snd.comp hobs)
-    (Filter.Eventually.of_forall hpq)
+  let : MeasurableSpace α := ⊤
+  exact prEvent_mono_of_discrete mx p q hpq
 
 /-- An observed bind integrates the event probability of each measurable continuation.
 Only the common draw needs a selected measurable space; the continuation is observed in `Prop`.
@@ -275,31 +244,20 @@ theorem prEvent_bind_congr_ae
 
 /-- Pointwise equality of observed continuation probabilities gives equality after a common
 draw. Neither the draw nor the continuation outputs need a measurable-space argument. -/
-theorem prEvent_bind_congr
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α β γ : Type} (mx : m α) (f : α → m β) (g : α → m γ)
-    (p : β → Prop) (q : γ → Prop)
-    (h : ∀ x, prEvent (p <$> f x) = prEvent (q <$> g x)) :
+theorem prEvent_bind_congr {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α β γ : Type} (mx : m α) (f : α → m β) (g : α → m γ) (p : β → Prop)
+    (q : γ → Prop) (h : ∀ x, prEvent (p <$> f x) = prEvent (q <$> g x)) :
     prEvent (p <$> (mx >>= f)) = prEvent (q <$> (mx >>= g)) := by
-  let obs : α → Measure Prop × Measure Prop :=
-    fun x ↦ (evalDist (p <$> f x), evalDist (q <$> g x))
-  let : MeasurableSpace α := MeasurableSpace.comap obs inferInstance
-  have hobs : Measurable obs := comap_measurable obs
-  exact prEvent_bind_congr_ae mx f g p q (measurable_fst.comp hobs)
-    (measurable_snd.comp hobs) (Filter.Eventually.of_forall h)
+  let : MeasurableSpace α := ⊤
+  exact prEvent_bind_congr_ae mx f g p q .of_discrete .of_discrete (.of_forall h)
 
 /-- An event of two successive draws, which may read both outputs, integrates the event of the
 second draw over a discrete first draw. -/
-theorem prEvent_bind_bind_eq_lintegral_of_discrete
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α β : Type} [MeasurableSpace α] [DiscreteMeasurableSpace α]
-    (mx : m α) (f : α → m β) (p : α → β → Prop) :
-    prEvent (mx >>= fun x ↦ p x <$> f x) = ∫⁻ x, prEvent (p x <$> f x) ∂evalDist mx := by
-  have key := prEvent_bind_eq_lintegral_of_discrete mx (fun x ↦ (fun y ↦ p x y) <$> f x) id
-  simp only [id_map, Functor.map_map, id_eq] at key
-  exact key
+theorem prEvent_bind_bind_eq_lintegral_of_discrete {m : Type → Type v} [Monad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α β : Type} [MeasurableSpace α]
+    [DiscreteMeasurableSpace α] (mx : m α) (f : α → m β) (p : α → β → Prop) :
+    prEvent (mx >>= fun x ↦ p x <$> f x) = ∫⁻ x, prEvent (p x <$> f x) ∂evalDist mx :=
+  prEvent_bind_of_discrete mx fun x ↦ p x <$> f x
 
 /-- An output map composes the final event with that map. -/
 @[grind norm]
@@ -310,23 +268,21 @@ theorem prEvent_map
   rw [Functor.map_map]
 
 /-- An injective map preserves the mass of each output. -/
-theorem prEvent_map_injective
-    {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+theorem prEvent_map_injective {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     {α β : Type} (mx : m α) {f : α → β} (hf : Function.Injective f) (x : α) :
     prEvent ((fun y ↦ y = f x) <$> (f <$> mx)) = prEvent ((fun y ↦ y = x) <$> mx) := by
-  rw [prEvent_map]
-  exact prEvent_congr mx _ _ fun _ ↦ hf.eq_iff
+  simp only [prEvent_map, hf.eq_iff]
 
 /-- An event of a conditional computation is the conditional event. -/
 theorem prEvent_ite {m : Type → Type v} [EvalDistSemantics m] (c : Prop) [Decidable c]
-    (mx my : m Prop) : prEvent (if c then mx else my) = if c then prEvent mx else prEvent my := by
-  split_ifs <;> rfl
+    (mx my : m Prop) : prEvent (if c then mx else my) = if c then prEvent mx else prEvent my :=
+  apply_ite prEvent c mx my
 
 /-- An event of a dependent conditional computation is the dependent conditional event. -/
 theorem prEvent_dite {m : Type → Type v} [EvalDistSemantics m] (c : Prop) [Decidable c]
     (mx : c → m Prop) (my : ¬c → m Prop) :
-    prEvent (if h : c then mx h else my h) = if h : c then prEvent (mx h) else prEvent (my h) := by
-  split_ifs <;> rfl
+    prEvent (if h : c then mx h else my h) = if h : c then prEvent (mx h) else prEvent (my h) :=
+  apply_dite prEvent c mx my
 
 /-- A returned proposition has probability one exactly when it holds. -/
 @[simp, grind =]
@@ -395,20 +351,15 @@ theorem prEvent_map_le_map
 
 /-- An event of a pure computation is at most an event of another pure computation when the
 first event implies the second. -/
-theorem prEvent_pure_le_pure
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α β : Type} (a : α) (b : β) (p : α → Prop) (q : β → Prop) (h : p a → q b) :
-    prEvent (p <$> (pure a : m α)) ≤ prEvent (q <$> (pure b : m β)) := by
-  simpa only [map_pure] using
-    prEvent_map_le_map (pure () : m Unit) (fun _ ↦ a) (fun _ ↦ b) p q fun _ ↦ h
+theorem prEvent_pure_le_pure {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α β : Type} (a : α) (b : β) (p : α → Prop) (q : β → Prop)
+    (h : p a → q b) : prEvent (p <$> (pure a : m α)) ≤ prEvent (q <$> (pure b : m β)) := by
+  simpa only [map_pure] using prEvent_pure_mono h
 
 /-- Events of independent draws have the product of their probabilities. -/
 @[simp↓ high, grind norm↓]
-theorem prEvent_bind_bind_and
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {α β : Type} (mx : m α) (my : m β) (p : α → Prop) (q : β → Prop) :
+theorem prEvent_bind_bind_and {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α β : Type} (mx : m α) (my : m β) (p : α → Prop) (q : β → Prop) :
     prEvent (mx >>= fun x ↦ (fun y ↦ p x ∧ q y) <$> my) =
       prEvent (p <$> mx) * prEvent (q <$> my) := by
   calc
@@ -422,9 +373,7 @@ theorem prEvent_bind_bind_and
       congr 1
       ext z
       simp [Prod.ext_iff, eq_iff_iff]
-    _ = _ := by
-      rw [Measure.prod_prod]
-      rfl
+    _ = _ := by simp only [Measure.prod_prod, prEvent_def]
 
 /-- Every event probability is at most one. -/
 @[simp]
@@ -446,32 +395,24 @@ theorem prEvent_lt_top {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop)
 
 /-- The event `True` has the successful mass of the computation, in any measurable structure on
 its outputs. -/
-theorem prEvent_true_eq_evalDist_apply_univ
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} [MeasurableSpace α]
-    (mx : m α) : prEvent ((fun _ ↦ True) <$> mx) = evalDist mx Set.univ := by
-  rw [prEvent_eq_evalDist_map,
-    evalDist_map_apply mx measurable_const (measurableSet_singleton True)]
-  simp
+theorem prEvent_true_eq_evalDist_apply_univ {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} [MeasurableSpace α] (mx : m α) :
+    prEvent ((fun _ ↦ True) <$> mx) = evalDist mx Set.univ := by
+  rw [prEvent_eq_evalDist mx _ measurable_const, Set.ofPred_true]
 
 /-- A prefix whose result is unused scales the event by its successful mass. -/
 @[simp]
-theorem prEvent_bind_const
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type} (mx : m α) (my : m Prop) :
+theorem prEvent_bind_const {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] {α : Type} (mx : m α) (my : m Prop) :
     prEvent (mx >>= fun _ ↦ my) = prEvent ((fun _ ↦ True) <$> mx) * prEvent my := by
   let : MeasurableSpace α := ⊤
-  rw [prEvent_true_eq_evalDist_apply_univ]
-  change evalDist (mx >>= fun _ ↦ my) {True} = evalDist mx Set.univ * evalDist my {True}
-  rw [evalDist_bind_const, smul_apply, smul_eq_mul]
+  rw [prEvent_bind_of_discrete, lintegral_const, prEvent_true_eq_evalDist_apply_univ, mul_comm]
 
 /-- A true constant event after a lossless draw has probability one. -/
-theorem prEvent_const_of_lossless
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
+theorem prEvent_const_of_lossless {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
     (mx : m α) (hmx : prEvent ((fun _ ↦ True) <$> mx) = 1) {c : Prop} (hc : c) :
     prEvent ((fun _ ↦ c) <$> mx) = 1 := by
-  rw [← hmx]
-  exact prEvent_congr mx _ _ fun _ ↦ by simp [hc]
+  simpa only [hc] using hmx
 
 /-- A false constant event has probability zero. -/
 theorem prEvent_const_of_not
@@ -508,8 +449,8 @@ theorem prFail_pure [LawfulMonad m] [LawfulPureEvalDistSemantics m] (a : α) :
 /-- The failure probability of a branch is that of the branch taken. -/
 @[simp]
 theorem prFail_ite (c : Prop) [Decidable c] (mx my : m α) :
-    prFail (if c then mx else my) = if c then prFail mx else prFail my := by
-  split_ifs <;> rfl
+    prFail (if c then mx else my) = if c then prFail mx else prFail my :=
+  apply_ite prFail c mx my
 
 /-- Mapping the outputs does not change the failure probability. -/
 @[simp, grind =]
@@ -562,35 +503,22 @@ theorem prFail_add_prEvent_true (mx : m α) : prFail mx + prEvent ((fun _ ↦ Tr
 
 /-- A computation never fails exactly when it succeeds with probability one. -/
 theorem prFail_eq_zero_iff (mx : m α) : prFail mx = 0 ↔ prEvent ((fun _ ↦ True) <$> mx) = 1 := by
-  rw [prFail_def, tsub_eq_zero_iff_le]
-  exact ⟨fun h ↦ le_antisymm (prEvent_le_one _) h, fun h ↦ h.ge⟩
+  rw [prFail_def, tsub_eq_zero_iff_le, (prEvent_le_one _).ge_iff_eq]
 
 /-- A computation always fails exactly when it succeeds with probability zero. -/
-theorem prFail_eq_one_iff (mx : m α) : prFail mx = 1 ↔ prEvent ((fun _ ↦ True) <$> mx) = 0 := by
-  refine ⟨fun h ↦ ?_, fun h ↦ by rw [prFail_def, h, tsub_zero]⟩
-  rw [prFail_def] at h
-  by_contra hne
-  exact (ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hne).ne h
+theorem prFail_eq_one_iff (mx : m α) : prFail mx = 1 ↔ prEvent ((fun _ ↦ True) <$> mx) = 0 :=
+  ⟨fun h ↦ by simpa [h] using prFail_add_prEvent_true mx,
+    fun h ↦ by simpa [h] using prFail_add_prEvent_true mx⟩
 
 /-- A bind fails when its prefix fails, or when the continuation fails after a successful prefix
 output. -/
 theorem prFail_bind_eq_add_lintegral_of_discrete {β : Type} [MeasurableSpace α]
     [DiscreteMeasurableSpace α] (mx : m α) (f : α → m β) :
     prFail (mx >>= f) = prFail mx + ∫⁻ x, prFail (f x) ∂evalDist mx := by
-  have hbind : prEvent ((fun _ ↦ True) <$> (mx >>= f)) =
-      ∫⁻ x, prEvent ((fun _ ↦ True) <$> f x) ∂evalDist mx :=
-    prEvent_bind_eq_lintegral_of_discrete mx f (fun _ ↦ True)
-  have hle : ∫⁻ x, prEvent ((fun _ ↦ True) <$> f x) ∂evalDist mx ≤ evalDist mx Set.univ :=
-    calc ∫⁻ x, prEvent ((fun _ ↦ True) <$> f x) ∂evalDist mx ≤ ∫⁻ _, 1 ∂evalDist mx :=
-          lintegral_mono fun x ↦ prEvent_le_one _
-      _ = evalDist mx Set.univ := by simp
-  have hsub : ∫⁻ x, prFail (f x) ∂evalDist mx =
-      evalDist mx Set.univ - ∫⁻ x, prEvent ((fun _ ↦ True) <$> f x) ∂evalDist mx := by
-    simp only [prFail_def]
-    rw [lintegral_sub Measurable.of_discrete (ne_top_of_le_ne_top (measure_ne_top _ _) hle)
-      (Filter.Eventually.of_forall fun x ↦ prEvent_le_one _)]
-    simp
-  rw [prFail_def, prFail_eq_one_sub_evalDist_univ, hsub, hbind]
-  exact (tsub_add_tsub_cancel (evalDist_apply_univ_le_one mx) hle).symm
+  -- Each side and the success probability of the bind, which is finite, add up to one.
+  refine (ENNReal.add_left_inj (prEvent_ne_top ((fun _ ↦ True) <$> (mx >>= f)))).mp ?_
+  rw [prFail_add_prEvent_true, prEvent_bind_eq_lintegral_of_discrete, add_assoc,
+    ← lintegral_add_left .of_discrete]
+  simp [← prEvent_true_eq_evalDist_apply_univ]
 
 end prFailEvent

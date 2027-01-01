@@ -99,10 +99,7 @@ theorem Ann.subst_subst {h : H.Shape} {Θ Θ' Θ'' : List K} (θ : τ.Substituti
     (θ' : τ.Substitution Θ' Θ'') (a : H.Ann τ h Θ) :
     Ann.subst θ' (Ann.subst θ a) = Ann.subst (fun c x => (θ c x).subst θ') a := by
   funext j x
-  simp only [Ann.subst, Term.subst_subst]
-  congr 1
-  funext c y
-  exact (Substitution.liftMany_comp θ θ' j.1 y).symm
+  simp only [Ann.subst, Term.subst_subst, ← Substitution.liftMany_comp]
 
 end Heads
 
@@ -175,11 +172,11 @@ abbrev Op (Θ : List K) (s : τ.Term Θ k₀) :=
 binders weakens the ambient sorts, and every other child keeps them. -/
 @[expose] def toFamily : ScopedFamily (List K) (fun Θ => τ.Term Θ k₀) where
   Op Θ s := S.Op Θ s
-  Arg o := H.Arg o.1.1
-  world {Θ} {_} o p := H.tbind o.1.1 p ++ Θ
-  ambient o p := enter (H.tbind o.1.1 p)
-  binders o p := S.binders o.1.1 o.1.2 p
-  sort o p := S.sort o.1.1 o.1.2 p
+  Arg o := H.Arg o.val.1
+  world {Θ} {_} o p := H.tbind o.val.1 p ++ Θ
+  ambient o p := enter (H.tbind o.val.1 p)
+  binders o p := S.binders o.val.1 o.val.2 p
+  sort o p := S.sort o.val.1 o.val.2 p
 
 /-- A node whose result sort is computed from its head, so the check is definitional. -/
 @[expose] def node {Θ : List K} {Γ : List (τ.Term Θ k₀)} (h : H.Shape) (a : H.Ann τ h Θ)
@@ -193,17 +190,18 @@ binders weakens the ambient sorts, and every other child keeps them. -/
 /-- Substitute type parameters in a checked head. -/
 @[expose] def Op.subst {Θ Θ' : List K} {s : τ.Term Θ k₀} (θ : τ.Substitution Θ Θ')
     (o : S.Op Θ s) : S.Op Θ' (s.subst θ) :=
-  ⟨⟨o.1.1, Heads.Ann.subst θ o.1.2⟩, by rw [← S.result_subst, o.2.1], S.wf_subst θ _ _ o.2.2⟩
+  ⟨⟨o.val.1, Heads.Ann.subst θ o.val.2⟩, by rw [← S.result_subst, o.property.1],
+    S.wf_subst θ _ _ o.property.2⟩
 
 /-- Type-parameter substitution as a family homomorphism, from the per-shape equations. -/
 @[expose] def paramHom : S.toFamily.Hom S.toFamily (fun Θ Θ' => τ.Substitution Θ Θ')
     (fun θ s => s.subst θ) where
   op := fun {_ _} θ {_} o => Op.subst S θ o
   arg := fun {_ _} _ {_} _ p => p
-  next := fun {_ _} θ {_} o p => Substitution.liftMany θ (H.tbind o.1.1 p)
-  binders := fun {_ _} θ {_} o p => S.binders_subst θ o.1.1 o.1.2 p
-  reindex := fun {_ _} θ {_} o p b => enter_sort_subst θ (H.tbind o.1.1 p) b
-  sort := fun {_ _} θ {_} o p => S.sort_subst θ o.1.1 o.1.2 p
+  next := fun {_ _} θ {_} o p => Substitution.liftMany θ (H.tbind o.val.1 p)
+  binders := fun {_ _} θ {_} o p => S.binders_subst θ o.val.1 o.val.2 p
+  reindex := fun {_ _} θ {_} o p b => enter_sort_subst θ (H.tbind o.val.1 p) b
+  sort := fun {_ _} θ {_} o p => S.sort_subst θ o.val.1 o.val.2 p
 
 /-! ## The reindexing action -/
 
@@ -217,10 +215,10 @@ weakened by `paramHom` otherwise. -/
 
 /-- Entering a child: keep the syntax, or weaken it below the child's type binders. -/
 @[expose] def reindexAction : S.toFamily.ReindexAction :=
-  fun {_ _} o p {_ _} t => S.enterTerm (H.tbind o.1.1 p) t
+  fun {_ _} o p {_ _} t => S.enterTerm (H.tbind o.val.1 p) t
 
 theorem op_heq {Θ : List K} {s₁ s₂ : τ.Term Θ k₀} (hs : s₁ = s₂) {o₁ : S.Op Θ s₁}
-    {o₂ : S.Op Θ s₂} (hc : o₁.1 = o₂.1) : HEq o₁ o₂ := by
+    {o₂ : S.Op Θ s₂} (hc : o₁.val = o₂.val) : HEq o₁ o₂ := by
   subst hs
   exact heq_of_eq (Subtype.ext hc)
 
@@ -232,8 +230,7 @@ theorem map_map_heq {Θ Θ' Θ'' : List K} (θ : τ.Substitution Θ Θ') (θ' : 
   apply (heq_of_eq (ScopedFamily.Term.map_map S.paramHom S.paramHom θ θ' t)).trans
   apply ScopedFamily.Term.map_congr (S.paramHom.comp S.paramHom) S.paramHom
     (fun {_ b c} μ ν => b = c ∧ HEq (μ.2.2.comp μ.2.1) ν) ?_ ?_ ?_ ?_ ?_ ⟨rfl, HEq.rfl⟩ t
-  · intro _ _ _ _ _ hr
-    exact hr.1
+  · exact fun hr => hr.1
   · rintro _ _ _ μ _ ⟨rfl, hμ⟩
     cases eq_of_heq hμ
     exact heq_of_eq (funext fun s => Term.subst_subst s μ.2.1 μ.2.2)
@@ -241,14 +238,12 @@ theorem map_map_heq {Θ Θ' Θ'' : List K} (θ : τ.Substitution Θ Θ') (θ' : 
     cases eq_of_heq hμ
     exact op_heq S (Term.subst_subst _ _ _)
       (Sigma.ext rfl (heq_of_eq (Heads.Ann.subst_subst _ _ _)))
-  · intro _ _ _ _ _ _ _ _ _ _ he
-    exact eq_of_heq he
+  · exact fun _ _ _ _ _ he => eq_of_heq he
   · rintro _ _ _ μ _ ⟨rfl, hμ⟩ _ o p q he
     cases eq_of_heq hμ
     cases eq_of_heq he
-    refine ⟨rfl, heq_of_eq ?_⟩
-    funext c x
-    exact (Substitution.liftMany_comp μ.2.1 μ.2.2 _ x).symm
+    exact ⟨rfl, heq_of_eq
+      (funext₂ fun _ x => (Substitution.liftMany_comp μ.2.1 μ.2.2 _ x).symm)⟩
 
 theorem enterTerm_var {Θ : List K} {Γ : List (τ.Term Θ k₀)} {b : τ.Term Θ k₀} (Ξ : List K)
     (x : ScopedVar Γ b) :
@@ -272,21 +267,15 @@ theorem enterTerm_map_heq {Θ Θ' : List K} {Γ : List (τ.Term Θ k₀)} {b : �
   cases Ξ with
   | nil => rfl
   | cons k Ξ =>
-    change HEq ((t.map S.paramHom (Substitution.weakenMany (k :: Ξ))).map S.paramHom
-        (Substitution.liftMany θ (k :: Ξ)))
-      ((t.map S.paramHom θ).map S.paramHom (Substitution.weakenMany (k :: Ξ)))
-    apply (map_map_heq S _ _ t).trans
-    apply HEq.trans ?_ (map_map_heq S _ _ t).symm
     have h : (Substitution.liftMany θ (k :: Ξ)).comp (Substitution.weakenMany (σ := τ) (k :: Ξ)) =
-        (Substitution.weakenMany (k :: Ξ)).comp θ := by
-      funext c x
-      exact Substitution.liftMany_weakenMany θ _ x
-    rw [h]
+        (Substitution.weakenMany (k :: Ξ)).comp θ :=
+      funext₂ fun _ x => Substitution.liftMany_weakenMany θ _ x
+    exact (S.map_map_heq _ _ t).trans (h ▸ (S.map_map_heq _ _ t).symm)
 
 /-- Entering a child commutes with type-parameter substitution. -/
 theorem paramHom_preservesReindex :
     S.paramHom.PreservesReindex S.reindexAction S.reindexAction :=
-  fun {_ _} θ {_} o p {_ _} t => S.enterTerm_map_heq (H.tbind o.1.1 p) θ t
+  fun {_ _} θ {_} o p {_ _} t => S.enterTerm_map_heq (H.tbind o.val.1 p) θ t
 
 theorem paramHom_preservesSubstitution :
     S.paramHom.PreservesSubstitution S.reindexAction S.reindexAction :=
@@ -306,9 +295,9 @@ theorem enterTerm_subst {Θ : List K} {Γ Δ : List (τ.Term Θ k₀)} {b : τ.T
 
 /-- The derived action satisfies the whole value-substitution algebra. -/
 theorem reindexAction_lawful : ScopedFamily.ReindexAction.Lawful S.toFamily S.reindexAction where
-  vars o p _ _ x := S.enterTerm_var (H.tbind o.1.1 p) x
-  rename o p _ _ _ ρ t := S.enterTerm_rename (H.tbind o.1.1 p) ρ t
-  subst o p _ _ _ θ t := S.enterTerm_subst (H.tbind o.1.1 p) θ t
+  vars o p _ _ x := S.enterTerm_var (H.tbind o.val.1 p) x
+  rename o p _ _ _ ρ t := S.enterTerm_rename (H.tbind o.val.1 p) ρ t
+  subst o p _ _ _ θ t := S.enterTerm_subst (H.tbind o.val.1 p) θ t
 
 /-- Value substitutions compose in every stacked family. -/
 theorem subst_subst {Θ : List K} {Γ Δ Λ : List (τ.Term Θ k₀)} {s : τ.Term Θ k₀}

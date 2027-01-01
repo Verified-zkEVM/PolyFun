@@ -45,9 +45,8 @@ theorem bind_add_right (μ : Measure α) {k l : α → Measure β}
     (hk : Measurable k) (hl : Measurable l) :
     μ.bind (fun a => k a + l a) = μ.bind k + μ.bind l := by
   ext s hs
-  rw [bind_apply hs (show Measurable (fun a => k a + l a) from hk.add hl).aemeasurable,
-    add_apply, bind_apply hs hk.aemeasurable, bind_apply hs hl.aemeasurable]
-  simp only [add_apply]
+  simp only [bind_apply hs (hk.fun_add hl).aemeasurable, bind_apply hs hk.aemeasurable,
+    bind_apply hs hl.aemeasurable, add_apply]
   exact lintegral_add_left ((measurable_coe hs).comp hk) _
 
 /-- Bind is monotone in its initial measure. -/
@@ -67,14 +66,12 @@ theorem IsCoupling.bind {c : Measure (α × β)} {μ : Measure α} {ν : Measure
   constructor
   · rw [Measure.fst, map_bind hj.aemeasurable measurable_fst.aemeasurable]
     change c.bind (fun z => (j z).fst) = _
-    rw [bind_congr_right (h.mono fun _ hz => hz.fst_eq)]
-    rw [← bind_map measurable_fst.aemeasurable hk.aemeasurable]
-    exact congrArg (fun μ => μ.bind k) hc.fst_eq
+    rw [bind_congr_right (h.mono fun _ hz => hz.fst_eq),
+      ← bind_map measurable_fst.aemeasurable hk.aemeasurable, ← Measure.fst, hc.fst_eq]
   · rw [Measure.snd, map_bind hj.aemeasurable measurable_snd.aemeasurable]
     change c.bind (fun z => (j z).snd) = _
-    rw [bind_congr_right (h.mono fun _ hz => hz.snd_eq)]
-    rw [← bind_map measurable_snd.aemeasurable hl.aemeasurable]
-    exact congrArg (fun ν => ν.bind l) hc.snd_eq
+    rw [bind_congr_right (h.mono fun _ hz => hz.snd_eq),
+      ← bind_map measurable_snd.aemeasurable hl.aemeasurable, ← Measure.snd, hc.snd_eq]
 
 /-- Conditional joint families need only be measurable under the initial joint law. -/
 theorem IsCoupling.bind_of_aemeasurable {c : Measure (α × β)} {μ : Measure α} {ν : Measure β}
@@ -85,8 +82,7 @@ theorem IsCoupling.bind_of_aemeasurable {c : Measure (α × β)} {μ : Measure �
   rw [bind_congr_right hj.ae_eq_mk]
   apply hc.bind hk hl hj.measurable_mk
   filter_upwards [h, hj.ae_eq_mk] with z hz heq
-  rw [← heq]
-  exact hz
+  rwa [← heq]
 
 /-- Bind a coupling with a measurable conditional coupling family. -/
 noncomputable def Coupling.bind {μ : Measure α} {ν : Measure β}

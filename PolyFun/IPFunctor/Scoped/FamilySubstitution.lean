@@ -97,10 +97,7 @@ theorem rename_succ_lift (θ : σ.Substitution Γ Δ) (b : S w) :
   | cons b Ξ ih =>
       cases x with
       | zero => rfl
-      | succ x =>
-          change (liftMany (fun _ x => Term.var x) Ξ a x).rename (fun _ => ScopedVar.succ) = _
-          rw [ih]
-          rfl
+      | succ x => exact congrArg (Term.rename fun _ => ScopedVar.succ) (ih x)
 
 /-- Precomposing substitution images with a renaming commutes with binder lifting. -/
 theorem liftMany_rename {Θ : List (S w)} (ρ : ScopedSignature.Renaming Γ Δ)
@@ -111,10 +108,7 @@ theorem liftMany_rename {Θ : List (S w)} (ρ : ScopedSignature.Renaming Γ Δ)
   | cons b Ξ ih =>
       cases x with
       | zero => rfl
-      | succ x =>
-          change (liftMany θ Ξ a (ρ.liftMany Ξ a x)).rename (fun _ => ScopedVar.succ) =
-            (liftMany (ScopedSignature.Env.rename ρ θ) Ξ a x).rename fun _ => ScopedVar.succ
-          rw [ih]
+      | succ x => exact congrArg (Term.rename fun _ => ScopedVar.succ) (ih x)
 
 /-- Reindexing substitution images retains the composition of binding positions. -/
 theorem reindex_rename (A : σ.ReindexAction) {Θ : List (S w)}
@@ -162,13 +156,10 @@ theorem liftMany_postrename (θ : σ.Substitution Γ Δ)
   induction Ξ generalizing a with
   | nil => rfl
   | cons b Ξ ih =>
-      change lift (liftMany (fun a x => (θ a x).rename ρ) Ξ) b a x = _
-      have h : (liftMany (fun a x => (θ a x).rename ρ) Ξ : σ.Substitution (Ξ ++ Γ) _) =
-          fun a x => (liftMany θ Ξ a x).rename (ScopedSignature.Renaming.liftMany ρ Ξ) := by
-        funext a x
-        exact ih x
-      rw [h, lift_postrename]
-      rfl
+      have h : liftMany (fun a x => (θ a x).rename ρ) Ξ =
+          fun a x => (liftMany θ Ξ a x).rename (ρ.liftMany Ξ) :=
+        funext fun _ => funext fun x => ih x
+      exact (congrArg (lift · b a x) h).trans (lift_postrename _ _ b x)
 
 /-- Reindexing and renaming substitution images commute under a compatible action. -/
 theorem reindex_postrename (A : σ.ReindexAction) (hA : A.PreservesRenaming σ)
@@ -212,21 +203,16 @@ variables. -/
   induction t using Term.inductionOn with
   | hvar w Γ a x => rfl
   | hnode w Γ a op args ih =>
-      rw [subst_node]
-      congr 1
-      funext p
-      have hr : Substitution.reindex A
+      have hr (p : σ.Arg op) : Substitution.reindex A
           ((fun _ x => Term.var x) : σ.Substitution Γ Γ) op p = fun _ x => Term.var x := by
         funext b x
         induction x using Ambient.var_inductionOn (σ.ambient op p) with
         | h b x => rw [Substitution.reindex_var, hA]
-      have hl : (Substitution.liftMany (σ := σ)
+      have hl (p : σ.Arg op) : (Substitution.liftMany (σ := σ)
           (Γ := (σ.ambient op p).context Γ) (fun _ x => Term.var x) (σ.binders op p) :
-          σ.Substitution _ _) = fun _ x => Term.var x := by
-        funext b x
-        exact Substitution.liftMany_var _ x
-      rw [hr, hl]
-      exact ih p
+          σ.Substitution _ _) = fun _ x => Term.var x :=
+        funext fun _ => funext fun x => Substitution.liftMany_var _ x
+      simp only [subst_node, hr, hl, ih]
 
 /-- Substitution after value renaming equals precomposition of its images.
 The law holds for every parameter action, including noninjective sort changes. -/
@@ -239,9 +225,8 @@ theorem subst_rename (A : σ.ReindexAction) {w : W} {Γ Δ Θ : List (S w)} {a :
       simp only [rename_node, subst_node]
       congr 1
       funext p
-      rw [ih p]
+      rw [ih p, Substitution.reindex_rename]
       congr 1
-      rw [Substitution.reindex_rename A ρ θ op p]
       funext b x
       exact Substitution.liftMany_rename _ _ _ x
 
@@ -299,13 +284,10 @@ theorem liftMany_comp (A : σ.ReindexAction) (hA : A.PreservesRenaming σ)
   induction Ξ generalizing a with
   | nil => rfl
   | cons b Ξ ih =>
-      change lift (liftMany (fun a x => (θ a x).subst A τ) Ξ) b a x = _
-      have h : (liftMany (fun a x => (θ a x).subst A τ) Ξ : σ.Substitution (Ξ ++ Γ) _) =
-          fun a x => (liftMany θ Ξ a x).subst A (liftMany τ Ξ) := by
-        funext a x
-        exact ih x
-      rw [h, lift_comp A hA]
-      rfl
+      have h : liftMany (fun a x => (θ a x).subst A τ) Ξ =
+          fun a x => (liftMany θ Ξ a x).subst A (liftMany τ Ξ) :=
+        funext fun _ => funext fun x => ih x
+      exact (congrArg (lift · b a x) h).trans (lift_comp A hA _ _ b x)
 
 theorem reindex_comp (A : σ.ReindexAction) (hA : A.PreservesSubstitution σ)
     (θ : σ.Substitution Γ Δ) (τ : σ.Substitution Δ Θ)
@@ -354,9 +336,7 @@ theorem substOne_subst_lift (A : σ.ReindexAction) (hA : A.Lawful σ)
   funext b x
   cases x with
   | zero => rfl
-  | succ x =>
-      simp only [Substitution.lift, subst_rename]
-      exact subst_id A hA.vars (θ _ x)
+  | succ x => exact (subst_rename A _ _ _).trans (subst_id A hA.vars (θ _ x))
 
 end Term
 end IPFunctor.ScopedFamily

@@ -5,6 +5,8 @@ Authors: Quang Dao
 -/
 module
 
+public import Mathlib.Basic.Finite.Sigma
+public import Mathlib.Data.Fintype.Sigma
 public import PolyFun.PFunctor.Free.Displayed
 
 /-!
@@ -112,6 +114,19 @@ abbrev Path {α : Type v} : FreeM P α → Type uB :=
   Displayed (Path.algebra P α)
 
 namespace Path
+
+/-- A program has finitely many completed paths when every request has finitely many answers. -/
+instance instFinite [∀ a, Finite (P.B a)] (s : FreeM P α) : Finite (Path s) := by
+  induction s using FreeM.rec with
+  | pure x => exact inferInstanceAs (Finite PUnit)
+  | liftBind a rest ih => exact inferInstanceAs (Finite ((b : P.B a) × Path (rest b)))
+
+/-- Enumerate the completed paths of a program by enumerating the answers to each request. -/
+instance instFintype [∀ a, Fintype (P.B a)] : (s : FreeM P α) → Fintype (Path s)
+  | .pure _ => inferInstanceAs (Fintype PUnit)
+  | .liftBind a rest =>
+      letI := fun b => instFintype (rest b)
+      inferInstanceAs (Fintype ((b : P.B a) × Path (rest b)))
 
 /-! ### The node interface
 
@@ -664,8 +679,8 @@ theorem append_split {β : Type t} :
       let splitPath := split s₁ s₂ path
       append s₁ s₂ splitPath.1 splitPath.2 = path
   | .pure _, _, _ => rfl
-  | .liftBind _ rest, s₂, ⟨b, path⟩ => by
-      simp only [split, append, append_split]
+  | .liftBind _ rest, s₂, ⟨b, path⟩ =>
+      congrArg (Sigma.mk b) (append_split (rest b) (fun path₁ => s₂ ⟨b, path₁⟩) path)
 
 /-- Transport a value of `F path₁ path₂` to the `LiftAppend` family at the appended canonical path,
 following the recursion of `LiftAppend` so that no explicit equality transport is needed; the leaf
@@ -1076,8 +1091,9 @@ theorem append_split {β : Type t} (l : Lens P Q) :
       let splitPath := split l s₁ s₂ path
       append l s₁ s₂ splitPath.1 splitPath.2 = path
   | .pure _, _, _ => rfl
-  | .liftBind a rest, s₂, ⟨d, path⟩ => by
-      simp only [split, append, append_split]
+  | .liftBind a rest, s₂, ⟨d, path⟩ =>
+      congrArg (Sigma.mk d)
+        (append_split l (rest (l.toFunB a d)) (fun path₁ => s₂ ⟨l.toFunB a d, path₁⟩) path)
 
 /-- Transport a value of `F path₁ path₂` to the `LiftAppend` family at the appended runtime path,
 following the recursion of `LiftAppend` so that no explicit equality transport is needed.

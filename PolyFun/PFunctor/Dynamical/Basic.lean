@@ -197,9 +197,8 @@ def reverse (rel : StepRel s₁ s₂) : StepRel s₂ s₁ := flip rel
 
 @[simp] theorem reverse_reverse (rel : StepRel s₁ s₂) : reverse (reverse rel) = rel := rfl
 
-@[simp] theorem reverse_id (s : DynSystem S p) : reverse (id s) = id s := by
-  funext step₁ step₂
-  exact propext eq_comm
+@[simp] theorem reverse_id (s : DynSystem S p) : reverse (id s) = id s :=
+  Std.Symm.flip_eq (r := Eq)
 
 @[simp] theorem reverse_top :
     reverse (⊤ : StepRel s₁ s₂) = (⊤ : StepRel s₂ s₁) := rfl
@@ -355,7 +354,7 @@ def ofGraph (src tgt : E → V) : DynSystem V (emanation src) :=
 @[simp] theorem expose_ofGraph (src tgt : E → V) (v : V) : (ofGraph src tgt).expose v = v := rfl
 
 @[simp] theorem update_ofGraph (src tgt : E → V) (v : V) (e : {e : E // src e = v}) :
-    (ofGraph src tgt).update v e = tgt e.1 := rfl
+    (ofGraph src tgt).update v e = tgt e.val := rfl
 
 end DynSystem
 

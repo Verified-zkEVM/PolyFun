@@ -216,7 +216,7 @@ def parityBoundary : Boundary StepClass.multiTapePolyTime Coin (List Bool) Bool 
 unread bits for emptiness, read their head and drop it. -/
 def parityRealization : Realization StepClass.multiTapePolyTime parityBoundary where
   machine := parityMachine
-  state := encPair encBits encBool
+  state := encProd encBits encBool
   init_mem := ComputableInPolyTime.id'.prod (.const false)
   head_mem := by
     refine (?_ : ComputableInPolyTime (fun state : List Bool × Bool =>
@@ -229,7 +229,7 @@ def parityRealization : Realization StepClass.multiTapePolyTime parityBoundary w
     refine (?_ : ComputableInPolyTime (fun step : (List Bool × Bool) × Coin.Idx =>
       bif step.1.1.isEmpty then none
       else some (step.1.1.tail, xor step.1.2 (xor (step.1.1.headD false) step.2.2)))
-      (encPair (encPair encBits encBool) coinIndex) (encOption (encPair encBits encBool))).of_enc_eq
+      (encProd (encProd encBits encBool) coinIndex) (encOption (encProd encBits encBool))).of_enc_eq
       fun step => congrArg _ (parityMachine_update? step.1 step.2)
     polytime
 
@@ -255,8 +255,8 @@ def parityRun : PolyRun StepClass.multiTapePolyTime parityBoundary
   space_le word _ state hreach := by
     have hsuffix : (state : List Bool × Bool).1.length ≤ word.length :=
       (parityMachine_suffix hreach).length_le
-    have hlength := length_encPair (enc₁ := encBits) (enc₂ := encBool) (state : List Bool × Bool)
-    change (encPair encBits encBool state).length ≤ 2 * word.length + 2
+    have hlength := length_encProd (enc₁ := encBits) (enc₂ := encBool) (state : List Bool × Bool)
+    change (encProd encBits encBool state).length ≤ 2 * word.length + 2
     rw [hlength]
     change 2 * (state : List Bool × Bool).1.length + 1 + 1 ≤ 2 * word.length + 2
     omega
@@ -367,7 +367,7 @@ theorem gameProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
     (ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.snd _ _)
   have hg₃ : ComputableInPolyTime
       (fun pair : (Bool × List Bool × List Bool) × Bool => pair.1.1 == pair.2)
-      (encPair bd₃.input encBool) encBool :=
+      (encProd bd₃.input encBool) encBool :=
     ((ComputableInPolyTime.fst _ _).comp (ComputableInPolyTime.fst _ _)).beq
       (ComputableInPolyTime.snd _ _)
   let R₁ := PolyRun.handledCall (bd := bd₁) (s := Set.univ) access .choose (payload := id) .id'
@@ -389,7 +389,7 @@ abbrev Ask := monomial (List Bool) (List Bool)
 
 /-- An index is encoded as the pair of its request and its answer. -/
 def askIndex : Ask.Idx ↪ List Bool :=
-  (Equiv.sigmaEquivProd (List Bool) (List Bool)).toEmbedding.trans (encPair encBits encBits)
+  (Equiv.sigmaEquivProd (List Bool) (List Bool)).toEmbedding.trans (encProd encBits encBits)
 
 /-- The input, the result and each request are words, and an index is a pair of words. -/
 def askBoundary : Boundary StepClass.multiTapePolyTime Ask (List Bool) (List Bool) :=
@@ -402,7 +402,7 @@ def askHandler : Handler ProbComp Ask where
 /-- An index and the pair of its request and answer have the same encoding. -/
 theorem computableInPolyTime_askIndex_pair :
     ComputableInPolyTime (fun index : Ask.Idx => (index.1, index.2)) askIndex
-      (encPair encBits encBits) :=
+      (encProd encBits encBits) :=
   ComputableInPolyTime.of_eq fun _ => rfl
 
 /-- The handler is strict PPT once the chooser is. -/
@@ -419,7 +419,7 @@ theorem askProgram_isPPTOn (hchooser : IsPPTOn encBits encBits chooser) :
       ((FreeM.lift word : Ask.FreeM (List Bool)).bind FreeM.pure).liftM (askHandler chooser) := by
   have hquery : ComputableInPolyTime (id : List Bool → List Bool) encBits encBits := .id'
   have hanswer : ComputableInPolyTime (fun x : List Bool × Ask.Idx => x.2.2)
-      (encPair encBits askIndex) encBits :=
+      (encProd encBits askIndex) encBits :=
     ((ComputableInPolyTime.snd _ _).comp computableInPolyTime_askIndex_pair).comp
       (ComputableInPolyTime.snd _ _)
   have hhandler := askHandler_isPPTOn chooser hchooser

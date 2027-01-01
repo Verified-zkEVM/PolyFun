@@ -154,11 +154,8 @@ def runPattern (system : DynSystem S Q) (pattern : FreeM P α)
     (FreeP.runObjects (FreeP.encode pattern) (system.mateObj state id))
 
 private theorem mateObj_root_id (system : DynSystem S Q) (state : S) :
-    (system.mateObj state id).2 (.root (system.mateObj state id).1) = state := by
-  change CofreeP.unfoldDirection (stateComonoid S) system state
-      (.root (CofreeP.unfoldShape (stateComonoid S) system state)) = state
-  rw [CofreeP.unfoldDirection_root]
-  rfl
+    (system.mateObj state id).2 (.root (system.mateObj state id).1) = state :=
+  CofreeP.unfoldDirection_root (stateComonoid S) system state
 
 private theorem runObjectsTree_mateObj
     (system : DynSystem S Q) (pattern : FreeM P α) (state : S) :
@@ -166,20 +163,13 @@ private theorem runObjectsTree_mateObj
       runPatternTree system pattern state := by
   induction pattern generalizing state with
   | pure value =>
-      change FreeM.pure
-          (value, (system.mateObj state id).2
-            (.root (system.mateObj state id).1)) =
-        FreeM.pure (value, state)
-      rw [mateObj_root_id]
+      exact congrArg (fun reached => FreeM.pure (value, reached)) (mateObj_root_id system state)
   | lift_bind operation next ih =>
-      have hhead := CofreeP.head_unfoldShape
-        (stateComonoid S) system state
-      cases hhead
-      change FreeM.liftBind _ _ = FreeM.liftBind _ _
-      congr 1
-      funext direction
-      rw [DynSystem.mateObj_child]
-      exact ih direction.1 (system.update state direction.2)
+      exact congrArg (FreeM.liftBind (P := P ⊗ Q) (operation, system.expose state))
+        (funext fun direction =>
+          (congrArg (FreeP.runObjectsTree (next direction.1))
+            (system.mateObj_child state id direction.2)).trans
+            (ih direction.1 (system.update state direction.2)))
 
 private theorem runPattern_eq_runPatternTree
     (system : DynSystem S Q) (pattern : FreeM P α) (state : S) :
@@ -189,9 +179,8 @@ private theorem runPattern_eq_runPatternTree
 
 @[simp]
 theorem runPattern_pure (system : DynSystem S Q) (value : α) (state : S) :
-    system.runPattern (P := P) (pure value) state = pure (value, state) := by
-  rw [runPattern_eq_runPatternTree]
-  rfl
+    system.runPattern (P := P) (pure value) state = pure (value, state) :=
+  congrArg (fun reached => FreeM.pure (value, reached)) (mateObj_root_id system state)
 
 /-- A nonempty pattern synchronizes its root with the system's exposed
 position, then advances the two continuations along their respective
@@ -202,11 +191,9 @@ theorem runPattern_liftBind (system : DynSystem S Q) (operation : P.A)
       .liftBind (operation, system.expose state) fun direction =>
         system.runPattern (next direction.1)
           (system.update state direction.2) := by
-  rw [runPattern_eq_runPatternTree]
-  change FreeM.liftBind _ _ = FreeM.liftBind _ _
-  congr 1
-  funext direction
-  rw [runPattern_eq_runPatternTree]
+  simp only [runPattern, FreeP.decode_runObjects_encode]
+  exact congrArg (FreeM.liftBind _) (funext fun direction =>
+    congrArg (FreeP.runObjectsTree (next direction.1)) (system.mateObj_child state id direction.2))
 
 /-- `runPattern_liftBind` on the simp normal form `(FreeM.lift operation).bind next` of the
 root node; the result is again stated in normal form. -/
@@ -251,24 +238,11 @@ theorem runPattern_game
         (challengerState, adversaryState) := by
   induction n generalizing challengerState adversaryState with
   | zero =>
-      rw [patternN_zero, patternN_zero]
-      change FreeM.mapLens (Lens.eval q r)
-          (adversary.runPattern (pure challengerState) adversaryState) = _
-      rw [runPattern_pure]
-      rfl
+      exact congrArg (FreeM.mapLens (Lens.eval q r))
+        (runPattern_pure adversary challengerState adversaryState)
   | succ n ih =>
       rw [patternN_succ, runPattern_liftBind, patternN_succ]
-      unfold FreeM.mapLens
-      apply congrArg (FreeM.liftBind
-        ((challenger.expose challengerState).toFunA
-          (adversary.expose adversaryState)))
-      funext direction
-      exact ih
-        (challenger.update challengerState
-          ⟨adversary.expose adversaryState, direction⟩)
-        (adversary.update adversaryState
-          ((challenger.expose challengerState).toFunB
-            (adversary.expose adversaryState) direction))
+      exact congrArg (FreeM.liftBind _) (funext fun direction => ih _ _)
 
 end DynSystem
 end PFunctor

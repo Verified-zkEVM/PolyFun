@@ -92,9 +92,7 @@ theorem allOutputs_forIn_list_of_const_inv {xs : List ι} {init : β} {f : ι �
       AllOutputs (fun r => match r with | .yield b' => inv b' | .done b' => inv b') (f cur b))
     (hinit : inv init) : AllOutputs inv (forIn xs init f) :=
   allOutputs_forIn_list_of_inv (fun _ _ b => inv b)
-    (fun _ cur _ h b hb =>
-      step cur (by rw [h]; exact List.mem_append_right _ (List.Mem.head _)) b hb)
-    hinit
+    (fun _ cur _ h b hb => step cur (by simp [h]) b hb) hinit
 
 /-- The demonic invariant rule for `List.foldlM`: every possible result of each step
 re-establishes the invariant one element further on. -/

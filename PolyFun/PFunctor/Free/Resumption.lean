@@ -62,9 +62,8 @@ theorem dest_toResumption_pure (value : α) :
 theorem dest_toResumption_lift_bind (position : p.A)
     (next : p.B position → FreeM p α) :
     Resumption.dest (toResumption ((FreeM.lift position).bind next)) =
-      Sum.inr (.mk position (fun direction => toResumption (next direction))) := by
-  change Resumption.dest (Resumption.query position (fun d => toResumption (next d))) = _
-  rw [Resumption.dest_query]
+      Sum.inr (.mk position (fun direction => toResumption (next direction))) :=
+  Resumption.dest_query position _
 
 theorem dest_toResumption_liftBind (position : p.A)
     (next : p.B position → FreeM p α) :
@@ -76,36 +75,18 @@ theorem dest_toResumption_liftBind (position : p.A)
     toResumption (FreeM.bind program k) =
       Resumption.bind (toResumption program) (fun value => toResumption (k value)) := by
   induction program with
-  | pure value =>
-      change toResumption (k value) =
-        Resumption.bind (Resumption.pure value) (fun result => toResumption (k result))
-      rw [Resumption.pure_bind]
+  | pure value => exact (Resumption.pure_bind value fun result => toResumption (k result)).symm
   | lift_bind position next ih =>
-      change toResumption
-          (FreeM.liftBind position (fun direction => FreeM.bind (next direction) k)) =
-        Resumption.bind
-          (Resumption.query position fun direction => toResumption (next direction))
-          (fun value => toResumption (k value))
-      rw [toResumption_liftBind, Resumption.bind_query]
-      congr 1
-      funext direction
-      exact ih direction
+      exact (congrArg (Resumption.query position) (funext ih)).trans
+        (Resumption.bind_query position _ _).symm
 
 @[simp] theorem toResumption_map (f : α → β) (program : FreeM p α) :
     toResumption (FreeM.map f program) = Resumption.map f (toResumption program) := by
   induction program with
-  | pure value =>
-      change Resumption.pure (f value) = Resumption.map f (Resumption.pure value)
-      rw [Resumption.map_pure]
+  | pure value => exact (Resumption.map_pure f value).symm
   | lift_bind position next ih =>
-      change toResumption
-          (FreeM.liftBind position (fun direction => FreeM.map f (next direction))) =
-        Resumption.map f
-          (Resumption.query position fun direction => toResumption (next direction))
-      rw [toResumption_liftBind, Resumption.map_query]
-      congr 1
-      funext direction
-      exact ih direction
+      exact (congrArg (Resumption.query position) (funext ih)).trans
+        (Resumption.map_query f position _).symm
 
 @[simp] theorem toResumption_mapLens {q : PFunctor.{uA₂, uB₂}}
     (lens : Lens p q) (program : FreeM p α) :
@@ -114,13 +95,9 @@ theorem dest_toResumption_liftBind (position : p.A)
   induction program with
   | pure value => simp
   | lift_bind position next ih =>
-      change Resumption.query (lens.toFunA position)
-        (fun d => toResumption ((next (lens.toFunB position d)).mapLens lens)) =
-        Resumption.mapLens lens (Resumption.query position (fun d => toResumption (next d)))
-      rw [Resumption.mapLens_query]
-      congr 1
-      funext direction
-      exact ih (lens.toFunB position direction)
+      refine .trans ?_ (Resumption.mapLens_query lens position _).symm
+      exact congrArg (Resumption.query (lens.toFunA position))
+        (funext fun direction => ih (lens.toFunB position direction))
 
 /-- Two free programs with equal resumption images are equal. -/
 theorem toResumption_injective : Function.Injective (toResumption (p := p) (α := α)) := by
@@ -128,38 +105,19 @@ theorem toResumption_injective : Function.Injective (toResumption (p := p) (α :
   induction left with
   | pure value =>
       intro right h
+      have hdest := congrArg Resumption.dest h
       cases right with
-      | pure value' =>
-          have hdest := congrArg Resumption.dest h
-          simp only [dest_toResumption_pure] at hdest
-          cases hdest
-          rfl
-      | liftBind position next =>
-          have hdest := congrArg Resumption.dest h
-          change Sum.inl value = Sum.inr
-            (Sigma.mk position (fun direction => toResumption (next direction)) :
-              p.Obj (Resumption p α)) at hdest
-          exact (Sum.inl_ne_inr hdest).elim
+      | pure value' => exact congrArg FreeM.pure (Sum.inl.inj hdest)
+      | liftBind position next => exact (Sum.inl_ne_inr hdest).elim
   | lift_bind position next ih =>
       intro right h
+      have hdest := congrArg Resumption.dest h
       cases right with
-      | pure value =>
-          have hdest := congrArg Resumption.dest h
-          change (Sum.inr
-            (Sigma.mk position (fun direction => toResumption (next direction)) :
-              p.Obj (Resumption p α))) =
-            Sum.inl value at hdest
-          exact (Sum.inr_ne_inl hdest).elim
+      | pure value => exact (Sum.inr_ne_inl hdest).elim
       | liftBind position' next' =>
-          have hdest := Sum.inr.inj (congrArg Resumption.dest h)
-          have hposition : position = position' := (PFunctor.Obj.mk.inj hdest).1
-          cases hposition
-          have hnext : (fun direction => toResumption (next direction)) =
-              fun direction => toResumption (next' direction) :=
-            eq_of_heq (PFunctor.Obj.mk.inj hdest).2
-          apply congrArg (FreeM.liftBind position)
-          funext direction
-          exact ih direction (congrFun hnext direction)
+          obtain ⟨rfl, hnext⟩ := PFunctor.Obj.mk.inj (Sum.inr.inj hdest)
+          exact congrArg (FreeM.liftBind position)
+            (funext fun direction => ih direction (congrFun (eq_of_heq hnext) direction))
 
 section MonadHom
 

@@ -113,18 +113,9 @@ theorem add_size [Add ω] [AddLeftMono ω] [AddRightMono ω] (a b : SizeGrade ω
 
 /-- The size-relative grades under sequencing. -/
 instance [AddMonoid ω] [AddLeftMono ω] [AddRightMono ω] : AddMonoid (SizeGrade ω) where
-  add_assoc a b c := by
-    ext n
-    · simp [add_assoc]
-    · simp
-  zero_add a := by
-    ext n
-    · simp
-    · simp
-  add_zero a := by
-    ext n
-    · simp
-    · simp
+  add_assoc a b c := by ext n <;> simp [add_assoc]
+  zero_add a := by ext n <;> simp
+  add_zero a := by ext n <;> simp
   nsmul := nsmulRec
 
 end Add
@@ -196,16 +187,11 @@ def sizeGrading : CostGrading SizedTy (SizeGrade ℕ) where
   unit := 0
   overhead := 0
   mono h hle x := ⟨(h x).1.trans (hle.1 _), (h x).2.trans (hle.2 _)⟩
-  id_mem X x := ⟨Nat.zero_le _, le_rfl⟩
-  comp_mem {X Y Z f f' g g'} hf hg x := by
-    obtain ⟨h1, h2⟩ := hf x
-    obtain ⟨h3, h4⟩ := hg (f x).2
-    have h5 := g'.time_mono h2
-    have h6 := g'.size_mono h2
-    constructor
-    · change (f x).1 + (f' (f x).2).1 ≤ g.time (X.size x) + g'.time (g.size (X.size x)) + 0
-      omega
-    · exact h4.trans h6
+  id_mem _ _ := ⟨Nat.zero_le _, le_rfl⟩
+  comp_mem {_ _ _ f _ _ g'} hf hg x :=
+    have ⟨hft, hfs⟩ := hf x
+    have ⟨hgt, hgs⟩ := hg (f x).2
+    ⟨(Nat.add_le_add hft (hgt.trans (g'.time_mono hfs)) :), hgs.trans (g'.size_mono hfs)⟩
 
 /-- The constant grading: an arrow has the grade `n` when its step count is at most `n` at
 every input. -/
@@ -215,11 +201,7 @@ def constGrading : CostGrading SizedTy ℕ where
   overhead := 0
   mono h hle x := (h x).trans hle
   id_mem _ _ := le_rfl
-  comp_mem {X Y Z f f' g g'} hf hg x := by
-    have h1 := hf x
-    have h2 := hg (f x).2
-    change (f x).1 + (f' (f x).2).1 ≤ g + g' + 0
-    omega
+  comp_mem {_ _ _ f _ _ _} hf hg x := (Nat.add_le_add (hf x) (hg (f x).2) :)
 
 namespace SizedTy
 
@@ -236,18 +218,14 @@ theorem scan_sized : sizeGrading.Costed scan ⟨_root_.id, _root_.id, monotone_i
 /-- Reading a bit string has no constant grade. -/
 theorem scan_not_const : ¬ constGrading.wide scan := by
   rintro ⟨n, h⟩
-  have := h (List.replicate (n + 1) true)
-  simp [scan] at this
+  simpa [scan] using h (List.replicate (n + 1) true)
 
 end SizedTy
 
 /-- No change of model over the identity functor goes from the size-relative grading to the
 constant grading. -/
-theorem no_sizeToConst (Φ : GradingHom sizeGrading constGrading) : Φ.F ≠ 𝟭 SizedTy := by
-  intro h
-  have h1 := Φ.map_costed SizedTy.scan_sized
-  rw [h] at h1
-  exact SizedTy.scan_not_const ⟨_, h1⟩
+theorem no_sizeToConst (Φ : GradingHom sizeGrading constGrading) : Φ.F ≠ 𝟭 SizedTy :=
+  fun h => SizedTy.scan_not_const (h ▸ Φ.map_wide ⟨_, SizedTy.scan_sized⟩ :)
 
 /-- The types whose elements have size at most `B`. -/
 def SizedTy.bdd (B : ℕ) : ObjectProperty SizedTy := fun X => ∀ x, X.size x ≤ B
@@ -264,6 +242,6 @@ def evalAt (B : ℕ) : GradingHom (sizeGrading.comap (SizedTy.bdd B).ι) constGr
   F := (SizedTy.bdd B).ι
   φ g := g.time B
   mono _ _ h := h.1 B
-  map_costed {X _ _ g} h x := ((h x).1).trans (g.time_mono (X.property x))
+  map_costed {X _ _ g} h x := (h x).1.trans (g.time_mono (X.property x))
 
 end Complexity

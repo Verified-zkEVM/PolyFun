@@ -40,16 +40,9 @@ theorem pi_setOf_eq_apply_le (μ : ∀ j, Measure (X j)) [∀ j, IsProbabilityMe
         rw [lmarginal_singleton, lmarginal_singleton]
         intro x
         have hx (y : X i) : {x | f x = x i}.indicator (1 : (∀ j, X j) → ℝ≥0∞)
-            (Function.update x i y) = ({f x} : Set (X i)).indicator 1 y := by
-          by_cases h : f x = y
-          · rw [Set.indicator_of_mem (by simp [hfi, h]),
-              Set.indicator_of_mem (Set.mem_singleton_iff.2 h.symm)]
-            rfl
-          · rw [Set.indicator_of_notMem (by simpa [hfi] using h),
-              Set.indicator_of_notMem (mt Set.mem_singleton_iff.1 (Ne.symm h))]
-        simp only [hx, lintegral_indicator_one (measurableSet_singleton _), lintegral_const,
-          measure_univ, mul_one]
-        exact hp (f x)
+            (Function.update x i y) = ({f x} : Set (X i)).indicator 1 y :=
+          Set.indicator_eq_indicator (by simp [hfi, eq_comm]) rfl
+        simpa [hx, lintegral_indicator_one (measurableSet_singleton _)] using hp (f x)
     _ = p := by simp
 
 end MeasureTheory.Measure

@@ -64,28 +64,18 @@ theorem sum_behavior
     (left : Responder State₁ P) (right : Responder State₂ Q)
     (state : State₁ × State₂) :
     (Responder.sum left right).behavior state =
-      sumBehavior (left.behavior state.1) (right.behavior state.2) := by
-  let terminalSum := Responder.sum
-    (Responder.terminal (P := P)) (Responder.terminal (P := Q))
-  change (Responder.sum left right).behavior state =
-    terminalSum.behavior (left.behavior state.1, right.behavior state.2)
-  symm
-  apply behavior_eq_of_responderMap terminalSum (Responder.sum left right)
-    (fun current => (left.behavior current.1, right.behavior current.2)) <;>
-    · intro current operation
-      cases operation <;> simp [terminalSum]
+      sumBehavior (left.behavior state.1) (right.behavior state.2) :=
+  .symm <| behavior_eq_of_responderMap
+    (Responder.sum Responder.terminal Responder.terminal) (Responder.sum left right)
+    (fun current => (left.behavior current.1, right.behavior current.2))
+    (by rintro _ (_ | _) <;> rfl) (by rintro _ (_ | _) <;> rfl) state
 
 @[simp]
 theorem sumBehavior_answer_inl
     (left : PFunctor.M (P ⊸ y.{uA₁, uB})) (right : PFunctor.M (Q ⊸ y.{uA₂, uB})) (a : P.A) :
     (Responder.terminal (P := PFunctor.add P Q)).answer
         (sumBehavior left right) (.inl a) =
-      (Responder.terminal (P := P)).answer left a := by
-  change
-    (Responder.terminal (P := PFunctor.add P Q)).answer
-      ((Responder.sum (Responder.terminal (P := P))
-        (Responder.terminal (P := Q))).behavior (left, right)) (.inl a) = _
-  rw [terminal_answer_behavior]
+      (Responder.terminal (P := P)).answer left a :=
   rfl
 
 @[simp]
@@ -93,12 +83,7 @@ theorem sumBehavior_answer_inr
     (left : PFunctor.M (P ⊸ y.{uA₁, uB})) (right : PFunctor.M (Q ⊸ y.{uA₂, uB})) (b : Q.A) :
     (Responder.terminal (P := PFunctor.add P Q)).answer
         (sumBehavior left right) (.inr b) =
-      (Responder.terminal (P := Q)).answer right b := by
-  change
-    (Responder.terminal (P := PFunctor.add P Q)).answer
-      ((Responder.sum (Responder.terminal (P := P))
-        (Responder.terminal (P := Q))).behavior (left, right)) (.inr b) = _
-  rw [terminal_answer_behavior]
+      (Responder.terminal (P := Q)).answer right b :=
   rfl
 
 @[simp]
@@ -106,12 +91,7 @@ theorem sumBehavior_child_inl
     (left : PFunctor.M (P ⊸ y.{uA₁, uB})) (right : PFunctor.M (Q ⊸ y.{uA₂, uB})) (a : P.A) :
     (sumBehavior left right).children
         ⟨(Sum.inl a : (PFunctor.add P Q).A), PUnit.unit⟩ =
-      sumBehavior (left.children ⟨a, PUnit.unit⟩) right := by
-  change
-    ((Responder.sum (Responder.terminal (P := P))
-      (Responder.terminal (P := Q))).behavior (left, right)).children
-        ⟨(Sum.inl a : (PFunctor.add P Q).A), PUnit.unit⟩ = _
-  rw [behavior_child]
+      sumBehavior (left.children ⟨a, PUnit.unit⟩) right :=
   rfl
 
 @[simp]
@@ -119,12 +99,7 @@ theorem sumBehavior_child_inr
     (left : PFunctor.M (P ⊸ y.{uA₁, uB})) (right : PFunctor.M (Q ⊸ y.{uA₂, uB})) (b : Q.A) :
     (sumBehavior left right).children
         ⟨(Sum.inr b : (PFunctor.add P Q).A), PUnit.unit⟩ =
-      sumBehavior left (right.children ⟨b, PUnit.unit⟩) := by
-  change
-    ((Responder.sum (Responder.terminal (P := P))
-      (Responder.terminal (P := Q))).behavior (left, right)).children
-        ⟨(Sum.inr b : (PFunctor.add P Q).A), PUnit.unit⟩ = _
-  rw [behavior_child]
+      sumBehavior left (right.children ⟨b, PUnit.unit⟩) :=
   rfl
 
 /-- Parallel composition of state-free responder behaviors. -/
@@ -141,18 +116,11 @@ theorem parallel_behavior
     (left : Responder State₁ P) (right : Responder State₂ Q)
     (state : State₁ × State₂) :
     (Responder.parallel left right).behavior state =
-      parallelBehavior (left.behavior state.1) (right.behavior state.2) := by
-  let terminalParallel := Responder.parallel
-    (Responder.terminal (P := P)) (Responder.terminal (P := Q))
-  change (Responder.parallel left right).behavior state =
-    terminalParallel.behavior
-      (left.behavior state.1, right.behavior state.2)
-  symm
-  apply behavior_eq_of_responderMap terminalParallel
-    (Responder.parallel left right)
-    (fun current => (left.behavior current.1, right.behavior current.2)) <;>
-    · intro current operation
-      cases operation <;> simp [terminalParallel]
+      parallelBehavior (left.behavior state.1) (right.behavior state.2) :=
+  .symm <| behavior_eq_of_responderMap
+    (Responder.parallel Responder.terminal Responder.terminal) (Responder.parallel left right)
+    (fun current => (left.behavior current.1, right.behavior current.2))
+    (by rintro _ (_ | _ | _) <;> rfl) (by rintro _ (_ | _ | _) <;> rfl) state
 
 @[simp]
 theorem parallelBehavior_answer_left
@@ -160,13 +128,7 @@ theorem parallelBehavior_answer_left
     (Responder.terminal (P := P ∥ Q)).answer
         (parallelBehavior left right)
         (ParallelChoice.left a : (P ∥ Q).A) =
-      (Responder.terminal (P := P)).answer left a := by
-  change
-    (Responder.terminal (P := P ∥ Q)).answer
-      ((Responder.parallel (Responder.terminal (P := P))
-        (Responder.terminal (P := Q))).behavior (left, right))
-      (ParallelChoice.left a : (P ∥ Q).A) = _
-  rw [terminal_answer_behavior]
+      (Responder.terminal (P := P)).answer left a :=
   rfl
 
 @[simp]
@@ -175,13 +137,7 @@ theorem parallelBehavior_answer_right
     (Responder.terminal (P := P ∥ Q)).answer
         (parallelBehavior left right)
         (ParallelChoice.right b : (P ∥ Q).A) =
-      (Responder.terminal (P := Q)).answer right b := by
-  change
-    (Responder.terminal (P := P ∥ Q)).answer
-      ((Responder.parallel (Responder.terminal (P := P))
-        (Responder.terminal (P := Q))).behavior (left, right))
-      (ParallelChoice.right b : (P ∥ Q).A) = _
-  rw [terminal_answer_behavior]
+      (Responder.terminal (P := Q)).answer right b :=
   rfl
 
 @[simp]
@@ -192,13 +148,7 @@ theorem parallelBehavior_answer_both
         (parallelBehavior left right)
         (ParallelChoice.both a b : (P ∥ Q).A) =
       ((Responder.terminal (P := P)).answer left a,
-        (Responder.terminal (P := Q)).answer right b) := by
-  change
-    (Responder.terminal (P := P ∥ Q)).answer
-      ((Responder.parallel (Responder.terminal (P := P))
-        (Responder.terminal (P := Q))).behavior (left, right))
-      (ParallelChoice.both a b : (P ∥ Q).A) = _
-  rw [terminal_answer_behavior]
+        (Responder.terminal (P := Q)).answer right b) :=
   rfl
 
 @[simp]
@@ -207,12 +157,7 @@ theorem parallelBehavior_child_left
     (parallelBehavior left right).children
         ⟨(ParallelChoice.left a : (P ∥ Q).A), PUnit.unit⟩ =
       parallelBehavior
-        (left.children ⟨a, PUnit.unit⟩) right := by
-  change
-    ((Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q))).behavior (left, right)).children
-        ⟨(ParallelChoice.left a : (P ∥ Q).A), PUnit.unit⟩ = _
-  rw [behavior_child]
+        (left.children ⟨a, PUnit.unit⟩) right :=
   rfl
 
 @[simp]
@@ -221,12 +166,7 @@ theorem parallelBehavior_child_right
     (parallelBehavior left right).children
         ⟨(ParallelChoice.right b : (P ∥ Q).A), PUnit.unit⟩ =
       parallelBehavior left
-        (right.children ⟨b, PUnit.unit⟩) := by
-  change
-    ((Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q))).behavior (left, right)).children
-        ⟨(ParallelChoice.right b : (P ∥ Q).A), PUnit.unit⟩ = _
-  rw [behavior_child]
+        (right.children ⟨b, PUnit.unit⟩) :=
   rfl
 
 @[simp]
@@ -237,12 +177,7 @@ theorem parallelBehavior_child_both
         ⟨(ParallelChoice.both a b : (P ∥ Q).A), PUnit.unit⟩ =
       parallelBehavior
         (left.children ⟨a, PUnit.unit⟩)
-        (right.children ⟨b, PUnit.unit⟩) := by
-  change
-    ((Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q))).behavior (left, right)).children
-        ⟨(ParallelChoice.both a b : (P ∥ Q).A), PUnit.unit⟩ = _
-  rw [behavior_child]
+        (right.children ⟨b, PUnit.unit⟩) :=
   rfl
 
 /-! ## Canonical proof-relevant terminal presentations -/
@@ -301,14 +236,7 @@ def sumDisplayedBehavior
     (sumDisplayedBehavior S T left displayedLeft right displayedRight).head
         (.inl a) (ULift.up contract) =
       ULift.up (displayedLeft.head a contract) :=
-  (respondDisplayed_toDisplayedBehavior_post (Display.sum S T)
-    (Responder.sum (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalSumCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (Sum.inl a : (PFunctor.add P Q).A) (ULift.up contract)).trans rfl
+  rfl
 
 @[simp] theorem respondDisplayed_sumDisplayedBehavior_post_inr
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -321,14 +249,7 @@ def sumDisplayedBehavior
     (sumDisplayedBehavior S T left displayedLeft right displayedRight).head
         (.inr b) (ULift.up contract) =
       ULift.up (displayedRight.head b contract) :=
-  (respondDisplayed_toDisplayedBehavior_post (Display.sum S T)
-    (Responder.sum (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalSumCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (Sum.inr b : (PFunctor.add P Q).A) (ULift.up contract)).trans rfl
+  rfl
 
 /-- Exact continuation observation for displayed coproduct behavior.  The two
 `sumCoalgebra_obligation_*` equations specialize its witness to the selected
@@ -364,13 +285,7 @@ theorem respondDisplayed_sumDisplayedBehavior_next
             Display.M (Display.responder T) state.2))
           (terminalSumCoalgebra S T)
           (left, right) (displayedLeft, displayedRight) query contract).2) :=
-  respondDisplayed_toDisplayedBehavior_next (Display.sum S T)
-    (Responder.sum (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalSumCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight) query contract
+  rfl
 
 /-- Parallel composition of state-free displayed responder behaviors. -/
 def parallelDisplayedBehavior
@@ -401,14 +316,7 @@ def parallelDisplayedBehavior
     (parallelDisplayedBehavior S T left displayedLeft right displayedRight).head
         (.left a) (ULift.up contract) =
       ULift.up (displayedLeft.head a contract) :=
-  (respondDisplayed_toDisplayedBehavior_post (Display.parallelSum S T)
-    (Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalParallelCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (ParallelChoice.left a : (P ∥ Q).A) (ULift.up contract)).trans rfl
+  rfl
 
 @[simp] theorem respondDisplayed_parallelDisplayedBehavior_post_right
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -421,14 +329,7 @@ def parallelDisplayedBehavior
     (parallelDisplayedBehavior S T left displayedLeft right displayedRight).head
         (.right b) (ULift.up contract) =
       ULift.up (displayedRight.head b contract) :=
-  (respondDisplayed_toDisplayedBehavior_post (Display.parallelSum S T)
-    (Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalParallelCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (ParallelChoice.right b : (P ∥ Q).A) (ULift.up contract)).trans rfl
+  rfl
 
 @[simp] theorem respondDisplayed_parallelDisplayedBehavior_post_both
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -443,15 +344,7 @@ def parallelDisplayedBehavior
         (.both a b) (leftContract, rightContract) =
       (displayedLeft.head a leftContract,
         displayedRight.head b rightContract) :=
-  (respondDisplayed_toDisplayedBehavior_post (Display.parallelSum S T)
-    (Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalParallelCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (ParallelChoice.both a b : (P ∥ Q).A)
-    (leftContract, rightContract)).trans rfl
+  rfl
 
 theorem respondDisplayed_parallelDisplayedBehavior_next_left
     (S : Display.{uA₁, uB, uC₁, uD₁} P)
@@ -485,14 +378,7 @@ theorem respondDisplayed_parallelDisplayedBehavior_next_left
           (terminalParallelCoalgebra S T)
           (left, right) (displayedLeft, displayedRight)
           (ParallelChoice.left a : (P ∥ Q).A) (ULift.up contract)).2) :=
-  respondDisplayed_toDisplayedBehavior_next (Display.parallelSum S T)
-    (Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalParallelCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight)
-    (ParallelChoice.left a : (P ∥ Q).A) (ULift.up contract)
+  rfl
 
 /-- Generic continuation observation for displayed parallel behavior.  Together
 with the three `parallelCoalgebra_obligation_*` equations, this covers the
@@ -529,13 +415,7 @@ theorem respondDisplayed_parallelDisplayedBehavior_next
           (terminalParallelCoalgebra S T)
           (left, right) (displayedLeft, displayedRight)
           query contract).2) :=
-  respondDisplayed_toDisplayedBehavior_next (Display.parallelSum S T)
-    (Responder.parallel (Responder.terminal (P := P))
-      (Responder.terminal (P := Q)))
-    (fun state => Display.M (Display.responder S) state.1 ×
-      Display.M (Display.responder T) state.2)
-    (terminalParallelCoalgebra S T)
-    (left, right) (displayedLeft, displayedRight) query contract
+  rfl
 
 /-- Forget proof-relevant evidence while retaining the intrinsically indexed
 ordinary behavior. -/

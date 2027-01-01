@@ -149,10 +149,8 @@ an order, so `map` also reads a result into a type of native values. -/
 theorem map_eq_value_iff {f : α → β} {d : DomainResult ε α} {y : β} :
     map f d = value y ↔ ∃ x, d = value x ∧ f x = y := by
   induction d using inductionOn with
-  | bot => exact ⟨fun h => absurd h.symm (value_ne_bot _), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_bot _)⟩
-  | error e => exact ⟨fun h => absurd h.symm (value_ne_error _ _), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_error _ _)⟩
+  | bot => simp [(value_ne_bot _).symm]
+  | error e => simp [(value_ne_error _ _).symm]
   | value x => simp
 
 /-- Changing returned values by an injective function is injective on results. -/
@@ -189,11 +187,9 @@ theorem toOption_comp_value : toOption ∘ (value : α → DomainResult ε α) =
 theorem toOption_eq_some_iff {d : DomainResult ε α} {y : α} :
     toOption d = some y ↔ d = value y := by
   induction d using inductionOn with
-  | bot => exact ⟨fun h => absurd h (Option.some_ne_none y).symm, fun h => absurd h.symm
-      (value_ne_bot y)⟩
-  | error e => exact ⟨fun h => absurd h (Option.some_ne_none y).symm, fun h => absurd h.symm
-      (value_ne_error y e)⟩
-  | value x => rw [toOption_value, Option.some_inj, value_inj]
+  | bot => simp [(value_ne_bot y).symm]
+  | error e => simp [(value_ne_error y e).symm]
+  | value x => simp
 
 /-! ## Sequencing without an order -/
 
@@ -217,10 +213,8 @@ no order on either type, so it sequences results over native values. -/
 theorem bindPlain_eq_value_iff {d : DomainResult ε α} {f : α → DomainResult ε β} {y : β} :
     bindPlain d f = value y ↔ ∃ x, d = value x ∧ f x = value y := by
   induction d using inductionOn with
-  | bot => exact ⟨fun h => absurd h.symm (value_ne_bot _), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_bot _)⟩
-  | error e => exact ⟨fun h => absurd h.symm (value_ne_error _ _), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_error _ _)⟩
+  | bot => simp [(value_ne_bot _).symm]
+  | error e => simp [(value_ne_error _ _).symm]
   | value x => simp
 
 /-- Changing a returned value is continuing with the changed value. -/
@@ -279,30 +273,14 @@ theorem lawfulMonad : @LawfulMonad (DomainResult.{_, u} ε) monad := by
 /-- Collecting returns `g` exactly when every result is the matching value of `g`. -/
 theorem mOfFn_eq_value_iff {n : ℕ} {f : Fin n → DomainResult ε α} {g : Fin n → α} :
     @Fin.mOfFn (DomainResult ε) monad α n f = value g ↔ ∀ i, f i = value (g i) := by
-  refine ⟨fun h => ?_, fun h => by rw [show f = fun i => value (g i) from funext h,
-    mOfFn_value]⟩
+  refine ⟨fun h => ?_, fun h => by rw [funext h, mOfFn_value]⟩
   induction n with
   | zero => exact fun i => i.elim0
   | succ n ih =>
-    change bindPlain (f 0) (fun x => bindPlain (@Fin.mOfFn _ monad α n fun i => f i.succ)
-      fun rest => value (Fin.cons x rest)) = value g at h
-    generalize hf0 : f 0 = r at h
-    induction r using inductionOn with
-    | bot => exact absurd h.symm (value_ne_bot _)
-    | error e => exact absurd h.symm (value_ne_error _ _)
-    | value x =>
-      rw [bindPlain_value] at h
-      generalize ht : @Fin.mOfFn _ monad α n (fun i => f i.succ) = t at h
-      induction t using inductionOn with
-      | bot => exact absurd h.symm (value_ne_bot _)
-      | error e => exact absurd h.symm (value_ne_error _ _)
-      | value rest =>
-        rw [bindPlain_value, value_inj] at h
-        subst h
-        intro i
-        induction i using Fin.cases with
-        | zero => exact hf0
-        | succ i => exact ih ht i
+    obtain ⟨x, hx, h⟩ := bindPlain_eq_value_iff.mp h
+    obtain ⟨rest, hrest, h⟩ := bindPlain_eq_value_iff.mp h
+    obtain rfl := value_inj.mp h
+    exact Fin.cases hx (ih hrest)
 
 /-! ## What lies above a value, and decoders whose fibres are up-sets -/
 
@@ -312,21 +290,14 @@ variable [Preorder α]
 
 /-- What lies above a returned value is a returned value above it. -/
 theorem value_le_iff {x : α} {r : DomainResult ε α} : value x ≤ r ↔ ∃ y, r = value y ∧ x ≤ y := by
-  induction r using inductionOn with
-  | bot => exact ⟨fun h => absurd h (WithBot.not_coe_le_bot _), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_bot _)⟩
-  | error e => exact ⟨fun h => absurd h (by simp [error, value]), fun ⟨_, h, _⟩ => absurd h.symm
-      (value_ne_error _ _)⟩
-  | value y => simp [value]
+  induction r using inductionOn <;> simp [value, error]
 
 /-- An error has only itself above it. -/
 theorem error_le_iff {e : ε} {r : DomainResult ε α} : error e ≤ r ↔ r = error e := by
   induction r using inductionOn with
-  | bot => exact ⟨fun h => absurd h (WithBot.not_coe_le_bot _), fun h => absurd h.symm
-      (error_ne_bot _)⟩
+  | bot => simp [error]
   | error e' => simp [error, DiscreteOrder.mk.injEq, eq_comm]
-  | value y => exact ⟨fun h => absurd h (by simp [error, value]), fun h => absurd h
-      (value_ne_error _ _)⟩
+  | value y => simp [error, value]
 
 @[simp] theorem value_le_value_iff (x y : α) :
     value (ε := ε) x ≤ value y ↔ x ≤ y := by
@@ -421,14 +392,8 @@ theorem prod {D' N' : Type*} [Preorder D'] {enc' : N' → D'} {dec' : D' → Dom
     (h : DecodesAbove enc dec) (h' : DecodesAbove enc' dec') :
     DecodesAbove (Prod.map enc enc') (decodeProd dec dec') := by
   intro p x
-  constructor
-  · intro hp
-    obtain ⟨y, hy, hrest⟩ := bindPlain_eq_value_iff.mp hp
-    obtain ⟨z, hz, rfl⟩ := map_eq_value_iff.mp hrest
-    exact Prod.le_def.mpr ⟨(h _ _).mp hy, (h' _ _).mp hz⟩
-  · intro hle
-    obtain ⟨h₁, h₂⟩ := Prod.le_def.mp hle
-    exact bindPlain_eq_value_iff.mpr ⟨x.1, (h _ _).mpr h₁, by rw [(h' _ _).mpr h₂, map_value]⟩
+  rw [Prod.le_def, Prod.map_fst, Prod.map_snd, ← h, ← h', decodeProd, bindPlain_eq_value_iff]
+  simp [map_eq_value_iff, Prod.ext_iff]
 
 end DecodesAbove
 

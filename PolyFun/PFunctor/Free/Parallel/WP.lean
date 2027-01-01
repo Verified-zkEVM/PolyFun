@@ -37,7 +37,7 @@ two measure folds (`PolyFun/PFunctor/Free/Measure/Parallel.lean`).
 * `PFunctor.FreeM.wpFold_parallel_fst`, `PFunctor.FreeM.wpFold_parallel_snd`: the marginal laws.
 -/
 
-@[expose] public section
+public section
 
 universe uA₁ uA₂ uB uE uF w
 
@@ -47,6 +47,7 @@ variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} {l : Type w}
 
 /-- The spec of the parallel sum `P ∥ Q` that specifies a left call by `Φ`, a right call by `Ψ`
 and a joint call by `J`. -/
+@[expose]
 def OpSpec.parallel (Φ : OpSpec P l) (Ψ : OpSpec Q l)
     (J : (a : P.A) → (b : Q.A) → (P.B a × Q.B b → l) → l) : OpSpec (P ∥ Q) l
   | .left a => Φ a

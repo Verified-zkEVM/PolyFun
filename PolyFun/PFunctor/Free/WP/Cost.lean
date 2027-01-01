@@ -63,13 +63,9 @@ program is the invariant on returns of the program. -/
 theorem wpFold_demonic_mapLens_iff (l : Lens P Q) (hl : ∀ a, Function.Surjective (l.toFunB a))
     (x : P.FreeM α) (I : α → Prop) :
     wpFold (OpSpec.demonic Q) (x.mapLens l) I ↔ wpFold (OpSpec.demonic P) x I := by
-  induction x with
-  | pure a => exact Iff.rfl
-  | lift_bind a k ih =>
-    change (∀ d, wpFold (OpSpec.demonic Q) ((k (l.toFunB a d)).mapLens l) I) ↔
-      ∀ b, wpFold (OpSpec.demonic P) (k b) I
-    simp only [ih]
-    exact ((hl a).forall (p := fun b => wpFold (OpSpec.demonic P) (k b) I)).symm
+  have h : (fun a k => OpSpec.demonic Q (l.toFunA a) (k ∘ l.toFunB a)) = OpSpec.demonic P :=
+    funext₂ fun a _ => propext (hl a).forall.symm
+  rw [wpFold_mapLens, h]
 
 /-- The cost along an equivalence of polynomial functors is the cost at the charge pulled back
 along the equivalence of positions. -/

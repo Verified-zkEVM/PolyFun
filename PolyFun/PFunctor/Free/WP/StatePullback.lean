@@ -57,13 +57,8 @@ theorem wpFold_run_liftM {α : Type uB} (handler : (a : P.A) → StateT σ (Free
   induction program generalizing state with
   | pure result => rfl
   | lift_bind a next ih =>
-    change wpFold Ψ ((handler a >>= fun b => (next b).liftM handler).run state)
-      (fun z => post z.1 z.2) = _
-    rw [StateT.run_bind]
-    change wpFold Ψ (FreeM.bind ((handler a).run state)
-      fun p : P.B a × σ => ((next p.1).liftM handler).run p.2) (fun z => post z.1 z.2) = _
-    rw [wpFold_bind']
-    exact congrArg (wpFold Ψ ((handler a).run state)) (funext fun p => ih p.1 p.2)
+    exact (wpFold_bind' Ψ ((handler a).run state) _ _).trans
+      (congrArg (wpFold Ψ _) (funext fun z => ih z.1 z.2))
 
 end FreeM
 

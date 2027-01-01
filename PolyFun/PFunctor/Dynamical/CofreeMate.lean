@@ -87,10 +87,8 @@ def labeledTrajectory (system : DynSystem S P) (label : S → α) (state : S) : 
 theorem dest_labeledTrajectory (system : DynSystem S P) (label : S → α) (state : S) :
     M.dest (labeledTrajectory system label state) =
       .mk (label state, system.expose state) (fun direction =>
-        labeledTrajectory system label (system.update state direction)) := by
-  unfold labeledTrajectory
-  rw [M.dest_corec]
-  rfl
+        labeledTrajectory system label (system.update state direction)) :=
+  M.dest_corec_apply _ state
 
 @[simp]
 theorem head_labeledTrajectory (system : DynSystem S P) (label : S → α) (state : S) :
@@ -102,8 +100,7 @@ theorem tail_labeledTrajectory (system : DynSystem S P) (label : S → α) (stat
     CofreeC.tail (labeledTrajectory system label state) =
       .mk (system.expose state) (fun direction =>
         labeledTrajectory system label (system.update state direction)) := by
-  simp only [CofreeC.tail]
-  rw [dest_labeledTrajectory]
+  rw [CofreeC.tail, dest_labeledTrajectory]
   rfl
 
 /-- Apply the generic coiterated mate lens to an initial state carrying an
@@ -135,9 +132,8 @@ private theorem unfoldDirection_stateComonoid_child (system : DynSystem S P) (st
           (stateComonoid S) system state direction)
         (cast (congrArg M.Vertex
           (CofreeP.children_unfoldShape
-            (stateComonoid S) system state direction)) next) := by
-  rw [CofreeP.unfoldDirection.eq_def]
-  rfl
+            (stateComonoid S) system state direction)) next) :=
+  CofreeP.unfoldDirection_child (stateComonoid S) system state direction next
 
 /-- Taking one child of the object-level dynamical mate advances the system
 state by exactly the selected direction, while preserving the state labeling.
@@ -150,63 +146,23 @@ theorem mateObj_child (system : DynSystem S P) (state : S) (label : S → α)
         (cast (congrArg P.B
           (CofreeP.head_unfoldShape (stateComonoid S) system state))
           direction)) label := by
-  have childEq := CofreeP.children_unfoldShape
-    (stateComonoid S) system state direction
-  apply Sigma.ext childEq
-  apply Function.hfunext (congrArg M.Vertex childEq)
-  intro leftVertex rightVertex hVertex
-  have hcast : cast (congrArg M.Vertex childEq) leftVertex = rightVertex :=
-    (cast_eq_iff_heq).2 hVertex
-  subst rightVertex
-  apply heq_of_eq
-  change label
-      (CofreeP.unfoldDirection (stateComonoid S) system state
-        (.child direction leftVertex)) =
-    label
-      (CofreeP.unfoldDirection (stateComonoid S) system
-        (CofreeP.unfoldRootDirection
-          (stateComonoid S) system state direction)
-        (cast (congrArg M.Vertex childEq) leftVertex))
-  rw [unfoldDirection_stateComonoid_child]
+  have hchild := CofreeP.children_unfoldShape (stateComonoid S) system state direction
+  refine Obj.ext hchild (Function.hfunext (congrArg M.Vertex hchild) ?_)
+  intro vertex _ hvertex
+  obtain rfl := (cast_eq_iff_heq (e := congrArg M.Vertex hchild)).2 hvertex
+  exact heq_of_eq (congrArg label
+    (unfoldDirection_stateComonoid_child system state direction vertex))
 
 private theorem decodeStep_mateObj (system : DynSystem S P) (state : S) (label : S → α) :
     CofreeP.decodeStep (mateObj system state label) =
       ⟨(label state, system.expose state), fun direction =>
         mateObj system (system.update state direction) label⟩ := by
-  have hPosition :
-      (CofreeP.decodeStep (mateObj system state label)).1 =
-        (label state, system.expose state) := by
-    apply Prod.ext
-    · change label
-          (CofreeP.unfoldDirection (stateComonoid S) system state
-            (.root (CofreeP.unfoldShape
-              (stateComonoid S) system state))) = label state
-      rw [CofreeP.unfoldDirection_root]
-      rfl
-    · exact CofreeP.head_unfoldShape
-        (stateComonoid S) system state
-  apply Sigma.ext hPosition
-  apply Function.hfunext
-    (congrArg (constProd P α).B hPosition)
-  intro leftDirection rightDirection hDirection
-  apply heq_of_eq
-  have hSource :
-      cast (congrArg P.B
-        (CofreeP.head_unfoldShape
-          (stateComonoid S) system state)) leftDirection =
-        rightDirection := by
-    apply eq_of_heq
-    exact (cast_heq _ leftDirection).trans hDirection
-  calc
-    (CofreeP.decodeStep (mateObj system state label)).2 leftDirection =
-        mateObj system (system.update state
-          (cast (congrArg P.B
-            (CofreeP.head_unfoldShape
-              (stateComonoid S) system state)) leftDirection)) label :=
-      mateObj_child system state label leftDirection
-    _ = mateObj system (system.update state rightDirection) label := by
-      cases hSource
-      rfl
+  have hroot := congrArg label (CofreeP.unfoldDirection_root (stateComonoid S) system state)
+  have hhead := CofreeP.head_unfoldShape (stateComonoid S) system state
+  refine Obj.ext (Prod.ext hroot hhead) (Function.hfunext (congrArg P.B hhead) ?_)
+  intro direction _ hdirection
+  obtain rfl := (cast_eq_iff_heq (e := congrArg P.B hhead)).2 hdirection
+  exact heq_of_eq (mateObj_child system state label direction)
 
 /-- Decoding the vertex-labeled object produced by the generic mate lens gives
 the trajectory labeled by `label` applied to the states reached at its finite
@@ -215,20 +171,9 @@ vertices. -/
 theorem decode_mateObj (system : DynSystem S P) (state : S) (label : S → α) :
     CofreeP.decode (mateObj system state label) =
       labeledTrajectory system label state := by
-  change M.corec CofreeP.decodeStep (mateObj system state label) =
-    M.corec
-      (fun current =>
-        ⟨(label current, system.expose current),
-          fun direction => system.update current direction⟩)
-      state
-  refine M.corec_eq_corec _ _
-    (fun object current => object = mateObj system current label)
-    _ _ rfl ?_
-  rintro _ current rfl
-  refine ⟨(label current, system.expose current),
-    (fun direction => mateObj system (system.update current direction) label),
-    system.update current, decodeStep_mateObj system current label, rfl, ?_⟩
-  intro direction
+  refine congrFun (M.corec_unique _ (fun current => CofreeP.decode (mateObj system current label))
+    fun current => ?_) state
+  rw [CofreeP.decode, M.dest_corec, decodeStep_mateObj]
   rfl
 
 /-- Labeling states by their exposed positions recovers
@@ -287,20 +232,14 @@ theorem cofreeMate_unique (system : DynSystem S P)
     (hom : Comonoid.Hom (stateComonoid S) (CofreeP.comonoid P))
     (h : CofreeP.restrict (stateComonoid S) hom = system) :
     hom = system.cofreeMate := by
-  calc
-    hom = CofreeP.extend (stateComonoid S)
-        (CofreeP.restrict (stateComonoid S) hom) :=
-      (CofreeP.extend_restrict _ hom).symm
-    _ = CofreeP.extend (stateComonoid S) system := congrArg _ h
-    _ = system.cofreeMate := rfl
+  rw [cofreeMate, ← h, CofreeP.extend_restrict]
 
 /-- The cofree trajectory `DynSystem.trajectory` is the mate's behavior shape labeled by
 the position exposed at every state. -/
 theorem trajectory_eq_selfLabel_cofreeMate (system : DynSystem S P) (state : S) :
     system.trajectory state =
-      M.selfLabel (system.cofreeMate.toLens.toFunA state) := by
-  rw [cofreeMate_toFunA]
-  exact system.trajectory_eq_selfLabel_behavior state
+      M.selfLabel (system.cofreeMate.toLens.toFunA state) :=
+  system.trajectory_eq_selfLabel_behavior state
 
 end Mate
 

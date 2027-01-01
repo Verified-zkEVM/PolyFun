@@ -88,16 +88,8 @@ theorem denote_bind (ret : β → D) (alg : ContinuousAlgebra P D)
 /-- Silent divergence has the least denotation, independently of the visible algebra. -/
 @[simp] theorem denote_diverge (ret : α → D) (alg : ContinuousAlgebra P D) :
     denote ret alg (diverge : ITree P α) = ⊥ := by
-  apply le_antisymm _ bot_le
-  apply denote_le_of_approximants_le
-  intro n
-  have h : (domainStep ret alg).approximants n (diverge : ITree P α) = ⊥ := by
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-        rw [ContinuousHom.approximants_succ]
-        simpa only [domainStep, ContinuousHom.ofFun_apply, shape'_diverge] using ih
-  exact h.le
+  rw [diverge, denote_corec]
+  exact congrFun (le_bot_iff.mp (ContinuousHom.fix_le _ le_rfl)) PUnit.unit
 
 variable {S : Type uS}
 
@@ -125,13 +117,9 @@ theorem denote_iter_le (ret : α → D) (alg : ContinuousAlgebra P D)
   intro tree
   rw [denote_eq]
   simp only [corecDomainStep, ContinuousHom.ofFun_apply, iterStep]
-  rcases shape' tree with ⟨head, children⟩
-  cases head with
-  | pure result => cases result with
-    | inl state => exact h state
-    | inr value => exact le_rfl
-  | step => exact le_rfl
-  | query a => exact le_rfl
+  rcases shape' tree with ⟨(state | value) | _ | a, children⟩
+  · exact h state
+  all_goals exact le_rfl
 
 /-- A continuous interpretation of the loop body gives exactly its least fixed
 point. The supplied body equation makes continuity an explicit reusable obligation. -/
@@ -139,13 +127,8 @@ theorem denote_iter_eq_fix (ret : α → D) (alg : ContinuousAlgebra P D)
     (body : S → ITree P (S ⊕ α)) (step : (S → D) →𝒄 (S → D))
     (hstep : ∀ meaning s, step meaning s = denote (Sum.elim meaning ret) alg (body s)) :
     (fun s => denote ret alg (iter body s)) = step.fix := by
-  apply le_antisymm
-  · intro s
-    apply denote_iter_le ret alg body step.fix _ s
-    intro s
-    rw [← hstep, step.map_fix]
-  · apply step.fix_le
-    intro s
-    rw [hstep, ← denote_iter_eq]
+  refine le_antisymm (denote_iter_le ret alg body step.fix fun s => ?_) (step.fix_le fun s => ?_)
+  · rw [← hstep, step.map_fix]
+  · rw [hstep, ← denote_iter_eq]
 
 end ITree

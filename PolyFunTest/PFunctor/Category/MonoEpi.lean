@@ -87,9 +87,9 @@ def route : (a : twoBool.A) →
   | false => .inr ⟨false, ⟨(! ·), (! ·), Bool.not_not, Bool.not_not⟩⟩
 
 /-- The routed lens is computed by `ofDirectionEquiv`. -/
-example : (Lens.cartesianSumEquiv.symm route).1.toFunA false = Sum.inr false := rfl
+example : (Lens.cartesianSumEquiv.symm route).val.toFunA false = Sum.inr false := rfl
 
-example : (Lens.cartesianSumEquiv.symm route).1.toFunB false true = false := rfl
+example : (Lens.cartesianSumEquiv.symm route).val.toFunB false true = false := rfl
 
 /-- Routing a cartesian lens recovers it. -/
 example : Lens.cartesianSumEquiv (Lens.cartesianSumEquiv.symm route) = route :=

@@ -78,10 +78,9 @@ theorem exists_view_eq_query_of_wrapState (M : DynComputation.{u} p α β)
           ⟨L.pos (source, state.2), fun answer ↦ (sourceNext (L.answer (source, state.2) answer),
             L.update (source, state.2) answer)⟩ := by
   rcases hview : M.view state.1 with value | ⟨source, sourceNext⟩
-  · rw [view_wrapState_of_return M L hview] at h
-    exact nomatch h
-  · rw [view_wrapState_of_query M L hview] at h
-    exact ⟨source, sourceNext, rfl, (Sum.inr.inj h).symm⟩
+  · exact nomatch h.symm.trans (view_wrapState_of_return M L hview)
+  · exact ⟨source, sourceNext, rfl,
+      Sum.inr.inj (h.symm.trans (view_wrapState_of_query M L hview))⟩
 
 /-- The product machine returns exactly when `M` does, with the current handler state. -/
 theorem view_eq_return_of_wrapState (M : DynComputation.{u} p α β) (L : StatefulLens p r σ)
@@ -89,11 +88,9 @@ theorem view_eq_return_of_wrapState (M : DynComputation.{u} p α β) (L : Statef
     (h : (M.wrapState L).view state = Sum.inl result) :
     M.view state.1 = Sum.inl result.1 ∧ result.2 = state.2 := by
   rcases hview : M.view state.1 with value | ⟨source, sourceNext⟩
-  · rw [view_wrapState_of_return M L hview] at h
-    cases Sum.inl.inj h
+  · cases h.symm.trans (view_wrapState_of_return M L hview)
     exact ⟨rfl, rfl⟩
-  · rw [view_wrapState_of_query M L hview] at h
-    exact nomatch h
+  · exact nomatch h.symm.trans (view_wrapState_of_query M L hview)
 
 /-- State-level semantics: the product machine performs stateful substitution of `M`'s
 behavior. -/
@@ -132,11 +129,7 @@ theorem Implements.wrapState {M : DynComputation.{u} p α β} {program : α → 
 theorem Implements.wrapState_run {M : DynComputation.{u} p α β} {program : α → FreeM p β}
     (h : M.Implements program) (L : StatefulLens p r σ) :
     (M.wrapState L).Implements fun input ↦ L.toStateful.run (program input.1) input.2 := by
-  intro input
-  change (M.wrapState L).denote input =
-    FreeM.toResumption (L.toStateful.run (program input.1) input.2)
-  rw [← StatefulLens.mapFreeM_eq_run]
-  exact h.wrapState L input
+  simpa only [StatefulLens.mapFreeM_eq_run] using h.wrapState L
 
 /-! ## Resolution -/
 

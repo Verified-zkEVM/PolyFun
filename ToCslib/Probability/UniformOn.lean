@@ -78,63 +78,41 @@ namespace ProbabilityTheory
 /-! ## Finite types -/
 
 /-- A measurable space on a finite type with measurable singletons is discrete. -/
-theorem MeasurableSpace.eq_top_of_finite {α : Type*} [Finite α]
-    [MeasurableSpace α] [MeasurableSingletonClass α] :
-    (inferInstance : MeasurableSpace α) = ⊤ := by
-  apply le_antisymm le_top
-  rw [MeasurableSpace.le_def]
-  intro s _
-  exact MeasurableSet.of_discrete
+theorem MeasurableSpace.eq_top_of_finite {α : Type*} [Finite α] [MeasurableSpace α]
+    [MeasurableSingletonClass α] : (inferInstance : MeasurableSpace α) = ⊤ :=
+  top_le_iff.mp fun _ _ => .of_discrete
 
 /-- Every point in a finite space has mass `1 / |α|` under its uniform measure. -/
-@[simp] theorem uniformOn_univ_apply_singleton
-    {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α] [Fintype α] (a : α) :
+@[simp] theorem uniformOn_univ_apply_singleton {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] [Fintype α] (a : α) :
     uniformOn (Set.univ : Set α) {a} = (Fintype.card α : ℝ≥0∞)⁻¹ := by
-  rw [uniformOn_univ, Measure.count_singleton]
-  simp [div_eq_mul_inv]
+  simp [uniformOn_univ]
 
 /-- The uniform measure of a predicate on a finite type is its normalized cardinality. -/
-theorem uniformOn_univ_apply_setOf {α : Type*} [MeasurableSpace α]
-    [MeasurableSingletonClass α] [Fintype α] (p : α → Prop) [DecidablePred p] :
+theorem uniformOn_univ_apply_setOf {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
+    [Fintype α] (p : α → Prop) [DecidablePred p] :
     (uniformOn Set.univ : Measure α) {x | p x} =
       ((Finset.univ.filter p).card : ℝ≥0∞) / Fintype.card α := by
-  rw [uniformOn_univ]
-  have hset : {x | p x} = (↑(Finset.univ.filter p) : Set α) := by ext; simp
-  rw [hset, Measure.count_apply_finset]
+  rw [uniformOn_univ, ← Finset.coe_filter_univ, Measure.count_apply_finset]
 
 /-- Integrating over a finite uniform space averages the values of the integrand.
 The formula also holds for the empty space. -/
-theorem lintegral_uniformOn_univ {α : Type*} [MeasurableSpace α]
-    [MeasurableSingletonClass α] [Fintype α] (f : α → ℝ≥0∞) :
-    ∫⁻ a, f a ∂uniformOn Set.univ = (∑ a, f a) / Fintype.card α := by
-  rw [lintegral_fintype]
-  simp_rw [uniformOn_univ, Measure.count_singleton, one_div]
-  rw [div_eq_mul_inv, Finset.sum_mul]
+theorem lintegral_uniformOn_univ {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
+    [Fintype α] (f : α → ℝ≥0∞) : ∫⁻ a, f a ∂uniformOn Set.univ = (∑ a, f a) / Fintype.card α := by
+  simp only [lintegral_fintype, uniformOn_univ_apply_singleton, div_eq_mul_inv, Finset.sum_mul]
 
 /-- The uniform measure on a product of finite spaces is the product of their uniform measures.
 Thus the two coordinates are independent uniform draws. -/
-theorem uniformOn_univ_prod
-    {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+theorem uniformOn_univ_prod {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
     [MeasurableSingletonClass α] [MeasurableSingletonClass β] [Finite α] [Finite β] :
     uniformOn (Set.univ : Set (α × β)) =
       (uniformOn (Set.univ : Set α)).prod (uniformOn (Set.univ : Set β)) := by
   let _ := Fintype.ofFinite α
   let _ := Fintype.ofFinite β
-  apply Measure.ext_of_singleton
-  rintro ⟨a, b⟩
-  calc
-    uniformOn (Set.univ : Set (α × β)) {(a, b)} =
-        (Fintype.card (α × β) : ℝ≥0∞)⁻¹ := uniformOn_univ_apply_singleton (a, b)
-    _ = (Fintype.card α : ℝ≥0∞)⁻¹ * (Fintype.card β : ℝ≥0∞)⁻¹ := by
-      simp only [Fintype.card_prod, Nat.cast_mul]
-      exact ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
-        (Or.inl (ENNReal.natCast_ne_top _))
-    _ = ((uniformOn (Set.univ : Set α)).prod
-        (uniformOn (Set.univ : Set β))) {(a, b)} := by
-      rw [show ({(a, b)} : Set (α × β)) = {a} ×ˢ {b} by
-        ext point
-        simp]
-      simp only [Measure.prod_prod, uniformOn_univ_apply_singleton]
+  refine Measure.ext_of_singleton fun ⟨a, b⟩ => ?_
+  rw [← singleton_prod_singleton, Measure.prod_prod, singleton_prod_singleton]
+  simp only [uniformOn_univ_apply_singleton, Fintype.card_prod, Nat.cast_mul]
+  exact ENNReal.mul_inv (.inr (ENNReal.natCast_ne_top _)) (.inl (ENNReal.natCast_ne_top _))
 
 /-! ## Finite sets -/
 
@@ -146,9 +124,7 @@ outside it has mass zero. -/
 theorem uniformOn_finset_apply_singleton [DecidableEq α] (s : Finset α) (a : α) :
     uniformOn (s : Set α) {a} = if a ∈ s then (s.card : ℝ≥0∞)⁻¹ else 0 := by
   rw [← Finset.coe_singleton, uniformOn_apply_finset]
-  split_ifs with ha
-  · simp [Finset.inter_singleton_of_mem ha]
-  · simp [Finset.inter_singleton_of_notMem ha]
+  split_ifs with ha <;> simp [ha]
 
 /-- The uniform measure on a finite set gives a predicate the fraction of the set that satisfies
 it. -/

@@ -28,8 +28,8 @@ open PFunctor
 
 /-! ## Public bodies -/
 
-example {P : PFunctor.{uA, uB}} (i : (derivative P).A) (b : (derivative P).B i) : b.1 ≠ i.2 :=
-  b.2
+example {P : PFunctor.{uA, uB}} (i : (derivative P).A) (b : (derivative P).B i) : b.val ≠ i.2 :=
+  b.property
 
 example {P : PFunctor.{uA, uB}} [∀ a, DecidableEq (P.B a)] {α : Type v}
     (d : (derivative P).Obj α) (v : α) {b : P.B d.fst.1} (h : b ≠ d.fst.2) :
@@ -38,7 +38,7 @@ example {P : PFunctor.{uA, uB}} [∀ a, DecidableEq (P.B a)] {α : Type v}
 
 example {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} (a : P.A) (b : P.B a)
     (b' : {b' : P.B a // b' ≠ b}) :
-    ((Equiv.derivativeSumEquiv P Q).equivB ⟨.inl a, b⟩ b').1 = b'.1 :=
+    ((Equiv.derivativeSumEquiv P Q).equivB ⟨.inl a, b⟩ b').val = b'.val :=
   rfl
 
 example {P : PFunctor.{uA, uB}} [∀ a, DecidableEq (P.B a)] (i : (derivative P).A)

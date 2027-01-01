@@ -84,17 +84,14 @@ theorem isTotalRollBound_truncate (k : ℕ) (computation : Resumption p β) :
     (truncate k computation).IsTotalRollBound k := by
   induction k generalizing computation with
   | zero =>
-      rcases h : dest computation with result | query
-      <;> simp [truncate, h]
+      rw [truncate_zero]
+      cases dest computation <;> simp
   | succ k ih =>
-      rcases h : dest computation with result | ⟨position, next⟩
-      · simp [truncate, h]
-      · rw [truncate_succ, h]
-        change (FreeM.liftBind position fun direction =>
-          truncate k (next direction)).IsTotalRollBound (k + 1)
-        rw [FreeM.isTotalRollBound_liftBind_iff]
-        refine ⟨by omega, fun direction => ?_⟩
-        simpa using ih (next direction)
+      rw [truncate_succ]
+      rcases dest computation with result | ⟨position, next⟩
+      · simp
+      · exact (FreeM.isTotalRollBound_liftBind_iff ..).2
+          ⟨k.succ_pos, fun direction => ih (next direction)⟩
 
 /-- Truncation succeeds with exactly the option-lift of `program` iff the
 resumption is that well-founded program's embedding and every branch of the program
@@ -105,106 +102,46 @@ theorem truncate_eq_map_some_iff (k : ℕ) (computation : Resumption p β) (prog
         program.IsTotalRollBound k := by
   induction program using FreeM.induction generalizing k computation with
   | pure value =>
-      constructor
-      · intro h
-        cases k with
-        | zero =>
-            rcases hdest : dest computation with result | ⟨position, next⟩
-            · have hvalue : result = value := by
-                simpa [truncate, hdest] using h
-              subst result
-              refine ⟨Resumption.eq_of_dest_eq ?_, by simp⟩
-              simpa using hdest
-            · simp [truncate, hdest] at h
-        | succ k =>
-            rcases hdest : dest computation with result | ⟨position, next⟩
-            · have hvalue : result = value := by
-                simpa [truncate, hdest] using h
-              subst result
-              refine ⟨Resumption.eq_of_dest_eq ?_, by simp⟩
-              simpa using hdest
-            · rw [truncate_succ, hdest] at h
-              cases h
-      · rintro ⟨rfl, _⟩
-        exact truncate_pure k value
+      refine ⟨fun h => ?_, fun ⟨h, _⟩ => h ▸ truncate_pure k value⟩
+      rcases hdest : dest computation with result | ⟨position, next⟩
+      · obtain rfl : result = value := by cases k <;> simpa [truncate, hdest] using h
+        exact ⟨eq_of_dest_eq hdest, by simp⟩
+      · cases k <;> simp [truncate, hdest] at h
   | lift_bind position next ih =>
+      rw [FreeM.isTotalRollBound_lift_bind_iff]
       constructor
       · intro h
-        cases k with
-        | zero =>
-            rcases hdest : dest computation with result | ⟨position', next'⟩
-            · rw [truncate_zero, hdest] at h
-              change FreeM.pure (some result) = FreeM.liftBind position
-                (fun direction => FreeM.map some (next direction)) at h
-              cases h
-            · rw [truncate_zero, hdest] at h
-              change FreeM.pure none = FreeM.liftBind position
-                (fun direction => FreeM.map some (next direction)) at h
-              cases h
-        | succ k =>
-            rcases hdest : dest computation with result | ⟨position', next'⟩
-            · rw [truncate_succ, hdest] at h
-              cases h
-            · rw [truncate_succ, hdest] at h
-              change FreeM.liftBind position'
-                  (fun direction => truncate k (next' direction)) =
-                FreeM.liftBind position
-                  (fun direction => FreeM.map some (next direction)) at h
+        rcases hdest : dest computation with result | ⟨position', next'⟩
+        · cases k <;> rw [truncate, hdest] at h <;> cases h
+        · obtain rfl : computation = query position' next' := eq_of_dest_eq hdest
+          cases k with
+          | zero => cases h
+          | succ k =>
               injection h with hposition hnext
               subst position'
-              have hnext' :
-                  (fun direction => truncate k (next' direction)) =
-                    (fun direction => FreeM.map some (next direction)) :=
-                eq_of_heq hnext
               have hbranch (direction : p.B position) :=
-                (ih direction k (next' direction)).mp (congrFun hnext' direction)
-              constructor
-              · apply Resumption.eq_of_dest_eq
-                rw [hdest, FreeM.dest_toResumption_lift_bind]
-                apply congrArg Sum.inr
-                apply Sigma.ext
-                · rfl
-                · apply heq_of_eq
-                  funext direction
-                  exact (hbranch direction).1
-              · rw [FreeM.isTotalRollBound_lift_bind_iff]
-                refine ⟨by omega, fun direction => ?_⟩
-                simpa using (hbranch direction).2
-      · rintro ⟨rfl, hbound⟩
-        cases k with
-        | zero =>
-            rw [FreeM.isTotalRollBound_lift_bind_iff] at hbound
-            omega
-        | succ k =>
-            rw [truncate_succ, FreeM.dest_toResumption_lift_bind]
-            change FreeM.liftBind position
-                (fun direction => truncate k (FreeM.toResumption (next direction))) =
-              FreeM.liftBind position
-                (fun direction => FreeM.map some (next direction))
-            apply congrArg (FreeM.liftBind position)
-            funext direction
-            apply (ih direction k (FreeM.toResumption (next direction))).mpr
-            refine ⟨rfl, ?_⟩
-            rw [FreeM.isTotalRollBound_lift_bind_iff] at hbound
-            simpa using hbound.2 direction
+                (ih direction k (next' direction)).1 (congrFun (eq_of_heq hnext) direction)
+              exact ⟨congrArg (query position) (funext fun direction => (hbranch direction).1),
+                k.succ_pos, fun direction => (hbranch direction).2⟩
+      · rintro ⟨rfl, hpos, hbound⟩
+        obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hpos.ne'
+        exact congrArg (FreeM.liftBind position) (funext fun direction =>
+          (ih direction k _).2 ⟨rfl, hbound direction⟩)
 
 /-- A well-founded program fitting within `k` is recovered exactly by truncating its
 resumption embedding. -/
 theorem truncate_toResumption_eq_map_some {program : FreeM p β} {k : ℕ}
     (hbound : program.IsTotalRollBound k) :
     truncate k (FreeM.toResumption program) = FreeM.map some program :=
-  (truncate_eq_map_some_iff k (FreeM.toResumption program) program).2
-    ⟨rfl, hbound⟩
+  (truncate_eq_map_some_iff k _ program).2 ⟨rfl, hbound⟩
 
 /-- Once truncation has recovered a well-founded program, any larger fuel budget
 recovers the same program. This is the valid monotonicity law; raw truncations
 need not be equal before all cutoff leaves disappear. -/
 theorem truncate_eq_map_some_of_le {j k : ℕ} {computation : Resumption p β} {program : FreeM p β}
     (htruncate : truncate j computation = FreeM.map some program) (hjk : j ≤ k) :
-    truncate k computation = FreeM.map some program := by
-  have hcharacterized :=
-    (truncate_eq_map_some_iff j computation program).1 htruncate
-  exact (truncate_eq_map_some_iff k computation program).2
-    ⟨hcharacterized.1, hcharacterized.2.mono hjk⟩
+    truncate k computation = FreeM.map some program :=
+  let ⟨h, hbound⟩ := (truncate_eq_map_some_iff j computation program).1 htruncate
+  (truncate_eq_map_some_iff k computation program).2 ⟨h, hbound.mono hjk⟩
 
 end PFunctor.Resumption

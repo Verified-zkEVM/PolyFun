@@ -80,11 +80,7 @@ theorem denote_rename (alg : Interpretation σ V) {a : S} (t : σ.Term Γ a)
     (t.rename ρ).denote alg η = t.denote alg (Env.rename ρ η) := by
   induction t using Term.inductionOn generalizing Δ with
   | hvar Γ a x => rfl
-  | hnode Γ a op args ih =>
-    simp only [rename_node, denote_node]
-    congr 1
-    funext p ξ
-    rw [ih p, Env.rename_append]
+  | hnode Γ a op args ih => simp only [rename_node, denote_node, ih, Env.rename_append]
 
 /-- A term renamed by the exchange of two blocks, read in an environment whose blocks are
 exchanged, means what the original term means. -/
@@ -109,9 +105,7 @@ theorem substitutionEnv_liftMany (alg : Interpretation σ V) (θ : σ.Substituti
     cases x with
     | zero => rfl
     | succ x =>
-      change ((Substitution.liftMany θ Ξ a x).rename fun _ => ScopedVar.succ).denote alg _ = _
-      rw [denote_rename]
-      exact congrFun (congrFun (ih (fun b x => ξ b (.succ x))) a) x
+      exact (denote_rename ..).trans (congrFun₂ (ih fun b x => ξ b (.succ x)) a x)
 
 /-- Substitution composes meanings; each language supplies only its constructor algebra. -/
 theorem denote_subst (alg : Interpretation σ V) {a : S} (t : σ.Term Γ a)
@@ -119,11 +113,7 @@ theorem denote_subst (alg : Interpretation σ V) {a : S} (t : σ.Term Γ a)
     (t.subst θ).denote alg η = t.denote alg (substitutionEnv alg θ η) := by
   induction t using Term.inductionOn generalizing Δ with
   | hvar Γ a x => rfl
-  | hnode Γ a op args ih =>
-    simp only [subst_node, denote_node]
-    congr 1
-    funext p ξ
-    rw [ih p, substitutionEnv_liftMany]
+  | hnode Γ a op args ih => simp only [subst_node, denote_node, ih, substitutionEnv_liftMany]
 
 /-- Entering a binder extends the semantic environment with the argument's meaning. -/
 theorem denote_substOne (alg : Interpretation σ V) {a b : S}
@@ -140,9 +130,7 @@ theorem denote_weakenMany (alg : Interpretation σ V) {a : S} (t : σ.Term Γ a)
     (ξ : Env V Ξ) (η : Env V Γ) :
     (t.subst (Substitution.weakenMany Ξ)).denote alg (Env.append ξ η) = t.denote alg η := by
   rw [denote_subst]
-  congr 1
-  funext b x
-  exact Env.append_weakenMany ξ η x
+  exact congrArg (t.denote alg) (Env.rename_weakenMany_append ξ η)
 
 end Term
 

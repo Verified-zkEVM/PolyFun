@@ -78,15 +78,9 @@ namespace Multiset
 multisets it binds. -/
 theorem card_bind_le_mul {α : Type u} {β : Type v} {s : Multiset α} {k : α → Multiset β}
     {n : ℕ∞} (h : ∀ x ∈ s, ((k x).card : ℕ∞) ≤ n) : ((s.bind k).card : ℕ∞) ≤ s.card * n := by
-  induction s using Multiset.induction_on with
-  | empty => simp
-  | cons x s ih =>
-    have hx := h x (Multiset.mem_cons_self x s)
-    have hs := ih fun y hy => h y (Multiset.mem_cons_of_mem hy)
-    simp only [Multiset.cons_bind, Multiset.card_add, Multiset.card_cons, Nat.cast_add,
-      Nat.cast_one, add_mul, one_mul]
-    rw [add_comm ((s.card : ℕ∞) * n)]
-    exact add_le_add hx hs
+  rw [Multiset.card_bind, Nat.cast_multiset_sum, Multiset.map_map, ← nsmul_eq_mul]
+  refine (Multiset.sum_le_card_nsmul _ n (Multiset.forall_mem_map_iff.2 h)).trans_eq ?_
+  rw [Multiset.card_map]
 
 /-- The sum of a function over a multiset of elements of a finite type is the sum over the type
 weighted by the multiplicities. -/
@@ -94,16 +88,14 @@ theorem sum_map_eq_sum_count {β : Type v} {M : Type u} [Fintype β] [DecidableE
     [AddCommMonoid M] (s : Multiset β) (f : β → M) :
     (s.map f).sum = ∑ y, s.count y • f y := by
   rw [Finset.sum_multiset_map_count]
-  exact Finset.sum_subset (Finset.subset_univ _) fun y _ hy => by
-    simp [Multiset.count_eq_zero.2 (by simpa using hy)]
+  exact Finset.sum_subset (Finset.subset_univ _) fun y _ hy => by simp_all
 
 /-- The multiplicity of `x` in a bind is the sum over the elements `y` of their multiplicity
 times the multiplicity of `x` in the multiset bound to `y`. -/
 theorem count_bind_eq_sum {α : Type u} {β : Type v} [Fintype β] [DecidableEq β] [DecidableEq α]
     (s : Multiset β) (k : β → Multiset α) (x : α) :
     (s.bind k).count x = ∑ y, s.count y * (k y).count x := by
-  rw [Multiset.count_bind, sum_map_eq_sum_count]
-  simp [smul_eq_mul]
+  simp [Multiset.count_bind, sum_map_eq_sum_count]
 
 end Multiset
 
@@ -123,16 +115,16 @@ variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunct
 /-- The action of the graded exponential on a lens: the backward map acts on each element of a
 multiset. -/
 def bangLEMap (n : ℕ∞) (l : Lens P Q) : Lens (bangLE n P) (bangLE n Q) :=
-  l.toFunA ⇆ fun a m => ⟨m.1.map (l.toFunB a), by simpa using m.2⟩
+  l.toFunA ⇆ fun a m => ⟨m.val.map (l.toFunB a), by simpa using m.property⟩
 
 /-- The inclusion of grades: a multiset of at most `n` directions has at most `m ≥ n`. -/
 def bangLESub {m n : ℕ∞} (h : n ≤ m) (P : PFunctor.{uA, uB}) : Lens (bangLE m P) (bangLE n P) :=
-  id ⇆ fun _ s => ⟨s.1, s.2.trans h⟩
+  id ⇆ fun _ s => ⟨s.val, s.property.trans h⟩
 
 /-- The inclusion of the graded exponential into the exponential: a bounded multiset is a
 multiset. -/
 def bangLEIncl (n : ℕ∞) (P : PFunctor.{uA, uB}) : Lens (bang P) (bangLE n P) :=
-  id ⇆ fun _ s => s.1
+  id ⇆ fun _ s => s.val
 
 /-- The counit at grade `1` (dereliction): a direction demands itself once. -/
 def bangLECounit (P : PFunctor.{uA, uB}) : Lens (bangLE 1 P) P :=
@@ -142,18 +134,18 @@ def bangLECounit (P : PFunctor.{uA, uB}) : Lens (bangLE 1 P) P :=
 directions demand their sum. -/
 def bangLEComult (m n : ℕ∞) (P : PFunctor.{uA, uB}) :
     Lens (bangLE (m * n) P) (bangLE m (bangLE n P)) :=
-  id ⇆ fun _ M => ⟨M.1.bind Subtype.val,
-    (Multiset.card_bind_le_mul fun x _ => x.2).trans (mul_le_mul' M.2 le_rfl)⟩
+  id ⇆ fun _ M => ⟨M.val.bind Subtype.val,
+    (Multiset.card_bind_le_mul fun x _ => x.property).trans (mul_le_mul' M.property le_rfl)⟩
 
 /-- The graded exponential preserves identities. -/
 theorem bangLEMap_id (n : ℕ∞) : bangLEMap n (Lens.id P) = Lens.id (bangLE n P) :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (Multiset.map_id s.1)
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (Multiset.map_id s.val)
 
 /-- The graded exponential preserves composition. -/
 theorem bangLEMap_comp (n : ℕ∞) (m : Lens Q R) (l : Lens P Q) :
     bangLEMap n (m ∘ₗ l) = bangLEMap n m ∘ₗ bangLEMap n l :=
   Lens.ext _ _ (fun _ => rfl) fun a => funext fun s => Subtype.ext
-    (Multiset.map_map (l.toFunB a) (m.toFunB (l.toFunA a)) s.1).symm
+    (Multiset.map_map (l.toFunB a) (m.toFunB (l.toFunA a)) s.val).symm
 
 /-- The inclusion of a grade in itself is the identity. -/
 theorem bangLESub_refl (n : ℕ∞) (P : PFunctor.{uA, uB}) :
@@ -189,9 +181,9 @@ theorem bangLECounit_natural (l : Lens P Q) :
 theorem bangLEComult_natural (m n : ℕ∞) (l : Lens P Q) :
     bangLEComult m n Q ∘ₗ bangLEMap (m * n) l =
       bangLEMap m (bangLEMap n l) ∘ₗ bangLEComult m n P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Subtype.ext (by
-    dsimp only [Lens.comp, bangLEComult, bangLEMap, Function.comp]
-    simp [Multiset.map_bind, Multiset.bind_map])
+  Lens.ext _ _ (fun _ => rfl) fun a => funext fun M => Subtype.ext <|
+    (Multiset.map_bind M.val _ _).trans
+      (Multiset.bind_map M.val Subtype.val ((bangLEMap n l).toFunB a)).symm
 
 /-- Left counit law: the counit after the comultiplication at grades `1` and `n` is the inclusion
 of `1 * n` in `n`. -/
@@ -204,10 +196,8 @@ theorem bangLECounit_comult (n : ℕ∞) (P : PFunctor.{uA, uB}) :
 `n` and `1` is the inclusion of `n * 1` in `n`. -/
 theorem bangLEMap_counit_comult (n : ℕ∞) (P : PFunctor.{uA, uB}) :
     bangLEMap n (bangLECounit P) ∘ₗ bangLEComult n 1 P = bangLESub (mul_one n).ge P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Subtype.ext (by
-    dsimp only [Lens.comp, bangLEMap, bangLEComult, bangLECounit, bangLESub, Function.comp]
-    simp only [Multiset.bind_map]
-    exact (Multiset.bind_singleton _ fun y => y).trans (Multiset.map_id' _))
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Subtype.ext <|
+    (Multiset.bind_map ..).trans <| (Multiset.bind_singleton _ id).trans (Multiset.map_id _)
 
 /-- Coassociativity of the comultiplication, up to the inclusion of `m * n * k` in
 `m * (n * k)`. -/
@@ -215,9 +205,9 @@ theorem bangLEComult_coassoc (m n k : ℕ∞) (P : PFunctor.{uA, uB}) :
     bangLEComult m n (bangLE k P) ∘ₗ bangLEComult (m * n) k P =
       (bangLEMap m (bangLEComult n k P) ∘ₗ bangLEComult m (n * k) P) ∘ₗ
         bangLESub (mul_assoc m n k).ge P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Subtype.ext (by
-    dsimp only [Lens.comp, bangLEMap, bangLEComult, bangLESub, Function.comp]
-    simp [Multiset.bind_assoc, Multiset.bind_map])
+  Lens.ext _ _ (fun _ => rfl) fun a => funext fun M => Subtype.ext <|
+    Multiset.bind_assoc.trans
+      (Multiset.bind_map M.val Subtype.val ((bangLEComult n k P).toFunB a)).symm
 
 /-- The graded counit is the counit of the exponential. -/
 theorem bangLECounit_incl (P : PFunctor.{uA, uB}) :
@@ -228,9 +218,7 @@ theorem bangLECounit_incl (P : PFunctor.{uA, uB}) :
 theorem bangLEComult_incl (m n : ℕ∞) (P : PFunctor.{uA, uB}) :
     bangLEComult m n P ∘ₗ bangLEIncl (m * n) P =
       (bangLEMap m (bangLEIncl n P) ∘ₗ bangLEIncl m (bang P)) ∘ₗ bangComult P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => by
-    dsimp only [Lens.comp, bangLEComult, bangLEIncl, bangLEMap, bangComult, Function.comp]
-    simp [Multiset.bind]
+  rfl
 
 /-! ## Weakening and contraction -/
 
@@ -242,7 +230,8 @@ def bangLEWeak (P : PFunctor.{uA, uB}) : Lens (bangLE 0 P) y.{uA, uB} :=
 sum. -/
 def bangLEContr (m n : ℕ∞) (P : PFunctor.{uA, uB}) :
     Lens (bangLE (m + n) P) (bangLE m P ⊗ bangLE n P) :=
-  (fun a => (a, a)) ⇆ fun _ s => ⟨s.1.1 + s.2.1, by simpa using add_le_add s.1.2 s.2.2⟩
+  (fun a => (a, a)) ⇆ fun _ s =>
+    ⟨s.1.val + s.2.val, by simpa using add_le_add s.1.property s.2.property⟩
 
 /-- Contraction is natural. -/
 theorem bangLEContr_natural (m n : ℕ∞) (l : Lens P Q) :
@@ -255,14 +244,14 @@ inclusion of `0 + n` in `n`. -/
 theorem bangLEContr_weak_left (n : ℕ∞) (P : PFunctor.{uA, uB}) :
     (bangLEWeak P ⊗ₗ Lens.id (bangLE n P)) ∘ₗ bangLEContr 0 n P =
       Lens.Equiv.yTensor.invLens ∘ₗ bangLESub (zero_add n).ge P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (zero_add s.2.1)
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (zero_add s.2.val)
 
 /-- Weakening on the right after contraction is the inverse of the right unitor, up to the
 inclusion of `n + 0` in `n`. -/
 theorem bangLEContr_weak_right (n : ℕ∞) (P : PFunctor.{uA, uB}) :
     (Lens.id (bangLE n P) ⊗ₗ bangLEWeak P) ∘ₗ bangLEContr n 0 P =
       Lens.Equiv.tensorY.invLens ∘ₗ bangLESub (add_zero n).ge P :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (add_zero s.1.1)
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun s => Subtype.ext (add_zero s.1.val)
 
 /-- Contraction is cocommutative, up to the inclusion of `m + n` in `n + m`. -/
 theorem bangLEContr_comm (m n : ℕ∞) (P : PFunctor.{uA, uB}) :
@@ -334,7 +323,7 @@ theorem IsGraded.mono {n n' : P.A → ℕ∞} {g : Lens (bang P) Q} (hg : g.IsGr
 
 /-- The counit of the exponential has grade `1`. -/
 theorem isGraded_bangCounit (P : PFunctor.{uA, uB}) : (bangCounit P).IsGraded fun _ => 1 :=
-  fun _ d => (congrArg (Nat.cast : ℕ → ℕ∞) (Multiset.card_singleton d)).le.trans (by simp)
+  fun _ _ => Nat.cast_one.le
 
 /-- Grades multiply along co-Kleisli composition. -/
 theorem IsGraded.bangComp {g : Lens (bang Q) R} {f : Lens (bang P) Q} {m : Q.A → ℕ∞}
@@ -346,11 +335,9 @@ theorem IsGraded.bangComp {g : Lens (bang Q) R} {f : Lens (bang P) Q} {m : Q.A �
 inclusion of the graded exponential `bangLE n`. -/
 theorem isGraded_const_iff (n : ℕ∞) (g : Lens (bang P) Q) :
     g.IsGraded (fun _ => n) ↔ ∃ l : Lens (bangLE n P) Q, l ∘ₗ bangLEIncl n P = g := by
-  constructor
-  · intro h
-    exact ⟨g.toFunA ⇆ fun a y => ⟨g.toFunB a y, h a y⟩, rfl⟩
-  · rintro ⟨l, rfl⟩ a y
-    exact (l.toFunB a y).2
+  refine ⟨fun h => ⟨g.toFunA ⇆ fun a y => ⟨g.toFunB a y, h a y⟩, rfl⟩, ?_⟩
+  rintro ⟨l, rfl⟩ a y
+  exact (l.toFunB a y).property
 
 /-- The lens between graded exponentials induced by a lens of grade `n`: at most `m` directions
 of `Q` demand the sum of their demands, at most `m * n` directions of `P`. -/
@@ -363,10 +350,7 @@ exponential, along the inclusions. -/
 theorem bangLEPromote_incl {m n : ℕ∞} (g : Lens (bangLE m Q) R) (f : Lens (bangLE n P) Q) :
     (g ∘ₗ bangLEPromote m f) ∘ₗ bangLEIncl (m * n) P =
       bangComp (g ∘ₗ bangLEIncl m Q) (f ∘ₗ bangLEIncl n P) :=
-  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => by
-    dsimp only [Lens.comp, bangLEPromote, bangComp, bangLEMap, bangLEComult, bangLEIncl, bangMap,
-      bangComult, Function.comp]
-    simp [Multiset.bind]
+  Lens.ext _ _ (fun _ => rfl) fun _ => funext fun _ => Multiset.bind_map _ _ _
 
 /-! ## Count matrices -/
 
@@ -379,10 +363,8 @@ def countMat [∀ a, DecidableEq (P.B a)] (g : Lens (bang P) Q) (a : P.A) :
 /-- Co-Kleisli composition is the product of count matrices. -/
 theorem countMat_bangComp [∀ b, Fintype (Q.B b)] [∀ a, DecidableEq (P.B a)]
     [∀ b, DecidableEq (Q.B b)] (g : Lens (bang Q) R) (f : Lens (bang P) Q) (a : P.A) :
-    (bangComp g f).countMat a = g.countMat (f.toFunA a) * f.countMat a := by
-  ext z x
-  simp only [countMat, Matrix.of_apply]
-  exact Multiset.count_bind_eq_sum _ _ _
+    (bangComp g f).countMat a = g.countMat (f.toFunA a) * f.countMat a :=
+  Matrix.ext fun _ _ => Multiset.count_bind_eq_sum _ _ _
 
 /-- The count matrix of the counit of the exponential is the identity matrix. -/
 theorem countMat_bangCounit [∀ a, DecidableEq (P.B a)] (a : P.A) :
@@ -402,12 +384,12 @@ product with the count matrix. -/
 theorem count_bangLEPromote [∀ b, Fintype (Q.B b)] [∀ a, DecidableEq (P.B a)]
     [∀ b, DecidableEq (Q.B b)] (m : ℕ∞) {n : ℕ∞} (l : Lens (bangLE n P) Q) (a : P.A)
     (s : (bangLE m Q).B (l.toFunA a)) (x : P.B a) :
-    ((bangLEPromote m l).toFunB a s).1.count x =
-      Matrix.vecMul (fun y : Q.B (l.toFunA a) => s.1.count y)
+    ((bangLEPromote m l).toFunB a s).val.count x =
+      Matrix.vecMul (fun y : Q.B (l.toFunA a) => s.val.count y)
         ((l ∘ₗ bangLEIncl n P).countMat a) x := by
-  change Multiset.count x ((s.1.map (l.toFunB a)).bind Subtype.val) = _
+  change Multiset.count x ((s.val.map (l.toFunB a)).bind Subtype.val) = _
   rw [Multiset.bind_map]
-  exact Multiset.count_bind_eq_sum s.1 _ x
+  exact Multiset.count_bind_eq_sum s.val _ x
 
 end Lens
 

@@ -38,34 +38,17 @@ section Option
 variable {α : Type u₁}
 
 @[simp]
-theorem ForIn.toList_option (o : Option α) : ForIn.toList o = o.toList := by
-  apply ForIn.toList_eq_of_forIn_eq
-  intro init f
-  cases o with
-  | none => rfl
-  | some a =>
-    simp only [Option.toList, List.forIn_cons, List.forIn_nil]
-    exact bind_congr fun r => by cases r <;> rfl
+theorem ForIn.toList_option (o : Option α) : ForIn.toList o = o.toList :=
+  ForIn.toList_eq_of_forIn_eq fun init f => (Option.forIn_toList o init f).symm
 
 instance : LawfulMemForInId (Option α) α where
-  mem_toList_iff {a o} := by cases o <;> simp [Option.toList, eq_comm]
+  mem_toList_iff {a o} := by simp
 
 instance {m : Type u → Type v} [Monad m] : PureForIn' m (Option α) α where
-  forIn'_eq o init f := by
-    cases o with
-    | none => rfl
-    | some a =>
-      rw [forIn'_cast (ForIn.toList_option (some a)).symm]
-      simp only [Option.toList, List.forIn'_cons, List.forIn'_nil]
-      exact bind_congr fun r => by cases r <;> rfl
+  forIn'_eq o init f := by rw [forIn'_cast (ForIn.toList_option o).symm, Option.forIn'_toList]
 
 instance {m : Type u → Type v} [Monad m] : PureForIn m (Option α) α where
-  forIn_eq o init f := by
-    cases o with
-    | none => rfl
-    | some a =>
-      simp only [ForIn.toList_option, Option.toList, List.forIn_cons, List.forIn_nil]
-      exact bind_congr fun r => by cases r <;> rfl
+  forIn_eq o init f := by rw [ForIn.toList_option, Option.forIn_toList]
 
 end Option
 
@@ -76,11 +59,8 @@ section Vector
 variable {α : Type u₁} {n : Nat}
 
 @[simp]
-theorem ForIn.toList_vector (xs : Vector α n) : ForIn.toList xs = xs.toList := by
-  apply ForIn.toList_eq_of_forIn_eq
-  intro init f
-  cases xs with
-  | mk xs h => rw [Vector.forIn_mk, ← Array.forIn_toList]; rfl
+theorem ForIn.toList_vector (xs : Vector α n) : ForIn.toList xs = xs.toList :=
+  ForIn.toList_eq_of_forIn_eq fun _ _ => Array.forIn_toList.symm
 
 instance : LawfulMemForInId (Vector α n) α where
   mem_toList_iff {a xs} := by rw [ForIn.toList_vector, Vector.mem_toList_iff]
@@ -93,9 +73,7 @@ instance {m : Type u → Type v} [Monad m] : PureForIn' m (Vector α n) α where
         Array.forIn'_toList]
 
 instance {m : Type u → Type v} [Monad m] : PureForIn m (Vector α n) α where
-  forIn_eq xs init f := by
-    cases xs with
-    | mk xs h => rw [Vector.forIn_mk, ← Array.forIn_toList, ForIn.toList_vector]; rfl
+  forIn_eq xs init f := by rw [ForIn.toList_vector]; exact Array.forIn_toList.symm
 
 end Vector
 

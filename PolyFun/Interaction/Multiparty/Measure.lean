@@ -8,7 +8,6 @@ module
 
 public import PolyFun.Interaction.Multiparty.Observation
 public import PolyFun.PFunctor.Free.Measure.Kernel
-import Mathlib.Probability.Kernel.Composition.CompMap
 
 /-!
 # Terminal decisions on deterministic observations
