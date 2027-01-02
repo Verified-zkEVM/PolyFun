@@ -59,6 +59,8 @@ public import PolyFun.Control.Monad.Measure.Lossless
 public import PolyFun.Control.Monad.Measure.OptionT
 public import PolyFun.Control.Monad.Measure.Relational
 public import PolyFun.Control.Monad.Measure.Relational.Algebra
+public import PolyFun.Control.Monad.Measure.Relational.Quantitative
+public import PolyFun.Control.Monad.Measure.Relational.SubCoupling
 public import PolyFun.Control.Monad.Measure.Relational.Bind
 public import PolyFun.Control.Monad.Measure.Relational.Deterministic
 public import PolyFun.Control.Monad.Measure.SemanticsVia
