@@ -94,21 +94,12 @@ open Classical in
 @[expose] noncomputable def discrete (X : Type*) : ObsDist X where
   dist x y := if x = y then 0 else ⊤
   dist_self x := by simp
-  dist_comm x y := by
-    by_cases h : x = y
-    · simp [h]
-    · simp [h, Ne.symm h]
-  dist_triangle x y z := by
-    by_cases hxy : x = y
-    · subst hxy; simp
-    · simp [hxy]
+  dist_comm x y := by simp [eq_comm]
+  dist_triangle x y z := by obtain rfl | hxy := eq_or_ne x y <;> simp [*]
 
 /-- Two observations are at discrete distance at most `0` exactly when they are equal. -/
 theorem discrete_le_zero {X : Type*} {x y : X} : (discrete X).dist x y ≤ 0 ↔ x = y := by
-  classical
-  by_cases h : x = y
-  · simp [discrete, h]
-  · simp [discrete, h]
+  simp [discrete]
 
 end ObsDist
 
@@ -126,21 +117,16 @@ context `C` along `Δ`, on the boundary `Δ'`. The run of `W` against a test on 
 /-- Putting the unit beside an object of `empty ⊗ Δ`, read on `Δ`, gives the object back. -/
 theorem par_unit_map_tensorEmptyLeft [IsMonoidal T] {Δ : PortBoundary}
     (Y : T.Obj (PortBoundary.empty.tensor Δ)) :
-    T.par (HasUnit.unit (T := T)) (T.map (PortBoundary.Equiv.tensorEmptyLeft Δ).toHom Y) = Y := by
-  have h := par_leftUnit (T := T) (T.map (PortBoundary.Equiv.tensorEmptyLeft Δ).toHom Y)
-  calc _ = T.mapEquiv (PortBoundary.Equiv.tensorEmptyLeft Δ).symm
-        (T.mapEquiv (PortBoundary.Equiv.tensorEmptyLeft Δ)
-          (T.par (HasUnit.unit (T := T)) (T.map (PortBoundary.Equiv.tensorEmptyLeft Δ).toHom Y))) :=
-        (mapEquiv_symm_cancel _ _).symm
-    _ = Y := by rw [h]; exact mapEquiv_symm_cancel _ _
+    T.par (HasUnit.unit (T := T)) (T.map (PortBoundary.Equiv.tensorEmptyLeft Δ).toHom Y) = Y :=
+  Function.LeftInverse.injective (mapEquiv_symm_cancel (PortBoundary.Equiv.tensorEmptyLeft Δ))
+    (par_leftUnit _)
 
 /-- Sequential composition is associative: running `T.seq W C` against `K` is running `W`
 against the wiring of `C` with `K`. -/
 theorem seq_seq [IsTraced T] {Δ Δ' Δ'' : PortBoundary} (W : T.Obj Δ)
     (C : T.Obj (Δ.swap.tensor Δ')) (K : T.Obj (Δ'.swap.tensor Δ'')) :
     T.seq (T.seq W C) K = T.seq W (T.wire C K) := by
-  simp only [seq]
-  rw [par_unit_map_tensorEmptyLeft, wire_assoc]
+  simp only [seq, par_unit_map_tensorEmptyLeft, wire_assoc]
 
 /-- Tests of a `map`, `par` or `wire` composite factor through tests of the component: for a
 fixed context and test there is a test of the component with the same run, whatever the
@@ -179,14 +165,11 @@ section Unit
 variable [OpenTheory.HasUnit T] {obs : T.Obj Ω → X}
 
 /-- Every open system emulates itself up to `0`. -/
-theorem refl (W : T.Obj Δ) : EmulatesObs D obs 0 W W := fun K => by
-  rw [D.dist_self]
+theorem refl (W : T.Obj Δ) : EmulatesObs D obs 0 W W := fun _ => (D.dist_self _).le
 
 /-- Emulation up to `ε` is symmetric. -/
 theorem symm {ε : ℝ≥0∞} {W₁ W₂ : T.Obj Δ} (h : EmulatesObs D obs ε W₁ W₂) :
-    EmulatesObs D obs ε W₂ W₁ := fun K => by
-  rw [D.dist_comm]
-  exact h K
+    EmulatesObs D obs ε W₂ W₁ := fun K => (D.dist_comm _ _).trans_le (h K)
 
 /-- Emulation up to `ε` is monotone in `ε`. -/
 theorem mono {ε ε' : ℝ≥0∞} {W₁ W₂ : T.Obj Δ} (h : EmulatesObs D obs ε W₁ W₂) (hε : ε ≤ ε') :
@@ -250,12 +233,10 @@ section Traced
 variable [OpenTheory.IsTraced T] {obs : T.Obj Ω → X}
 
 /-- Sequential composition with a context on the right preserves emulation up to `ε`. -/
-theorem seq_left {Δ' : PortBoundary} {ε : ℝ≥0∞}
-    {real ideal : T.Obj Δ} (h : EmulatesObs D obs ε real ideal)
-    (C : T.Obj (Δ.swap.tensor Δ')) : EmulatesObs D obs ε (T.seq real C) (T.seq ideal C) :=
-  fun K => by
-    rw [OpenTheory.seq_seq, OpenTheory.seq_seq]
-    exact h _
+theorem seq_left {Δ' : PortBoundary} {ε : ℝ≥0∞} {real ideal : T.Obj Δ}
+    (h : EmulatesObs D obs ε real ideal) (C : T.Obj (Δ.swap.tensor Δ')) :
+    EmulatesObs D obs ε (T.seq real C) (T.seq ideal C) :=
+  fun K => by simpa only [OpenTheory.seq_seq] using h (T.wire C K)
 
 variable [OpenTheory.TestFactorization T Ω]
 

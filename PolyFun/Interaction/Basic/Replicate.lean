@@ -88,25 +88,23 @@ theorem Path.replicateSplit_replicateJoin (spec : TypeTree) :
     (n : Nat) → (trs : Fin n → Path spec) → (i : Fin n) →
     Path.replicateSplit spec n (Path.replicateJoin spec n trs) i = trs i
   | 0, _, i => i.elim0
-  | n + 1, trs, ⟨0, _⟩ => by
-      simp [replicateSplit, replicateJoin, PFunctor.FreeM.Path.split_append]
+  | n + 1, trs, ⟨0, _⟩ => by simp [replicateSplit, replicateJoin]
   | n + 1, trs, ⟨i + 1, h⟩ => by
-      simp only [replicateSplit, replicateJoin, PFunctor.FreeM.Path.split_append]
-      exact replicateSplit_replicateJoin spec n (fun i => trs i.succ) ⟨i, Nat.lt_of_succ_lt_succ h⟩
+      simp [replicateSplit, replicateJoin, replicateSplit_replicateJoin spec n]
 
 theorem Path.replicateSplit_join_zero (spec : TypeTree) (n : Nat)
     (hd : Path spec) (tl : Path (spec.replicate n)) :
     Path.replicateSplit spec (n + 1)
         (PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl) ⟨0, n.succ_pos⟩ =
       hd := by
-  simp [replicateSplit, PFunctor.FreeM.Path.split_append]
+  simp [replicateSplit]
 
 theorem Path.replicateSplit_join_succ (spec : TypeTree) (n : Nat)
     (hd : Path spec) (tl : Path (spec.replicate n)) (i : Fin n) :
     Path.replicateSplit spec (n + 1)
         (PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl) i.succ =
       Path.replicateSplit spec n tl i := by
-  simp [replicateSplit, PFunctor.FreeM.Path.split_append, Fin.succ]
+  simp [replicateSplit, Fin.succ]
 
 /-- Joining the rounds of a split path gives back the path. -/
 @[simp, grind =]
@@ -114,23 +112,10 @@ theorem Path.replicateJoin_replicateSplit (spec : TypeTree) (n : Nat)
     (tr : Path (spec.replicate n)) :
     Path.replicateJoin spec n (Path.replicateSplit spec n tr) = tr := by
   induction n with
-  | zero => cases tr; rfl
+  | zero => rfl
   | succ n ih =>
-    let hd := (PFunctor.FreeM.Path.split spec (fun _ => spec.replicate n) tr).1
-    let tl := (PFunctor.FreeM.Path.split spec (fun _ => spec.replicate n) tr).2
-    have htr :
-        tr = PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl :=
-      (PFunctor.FreeM.Path.append_split spec (fun _ => spec.replicate n) tr).symm
-    rw [htr, replicateJoin]
-    congr 1
-    · simpa using replicateSplit_join_zero spec n hd tl
-    · have hfns :
-          (fun i => Path.replicateSplit spec (n + 1)
-              (PFunctor.FreeM.Path.append spec (fun _ => spec.replicate n) hd tl) i.succ) =
-            Path.replicateSplit spec n tl := by
-        funext i
-        exact replicateSplit_join_succ spec n hd tl i
-      rw [hfns, ih]
+    exact (congrArg (PFunctor.FreeM.Path.append spec _ _) (ih _)).trans
+      (PFunctor.FreeM.Path.append_split spec _ tr)
 
 variable {S : Type u → Type v}
 

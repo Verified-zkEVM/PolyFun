@@ -81,8 +81,7 @@ theorem elapsed_activate
     | send packet =>
       cases discipline <;> cases hr : network.route node packet <;>
         simp [activate, hv, hr, dispatch] at h <;> subst next <;> rfl
-    | tick => simp [activate, hv] at h; subst next; rfl
-    | yield => simp [activate, hv] at h; subst next; rfl
+    | tick | yield => simp [activate, hv] at h; subst next; rfl
 
 /-- In each returned token prefix, `elapsed` increases by exactly the supplied fuel. -/
 theorem elapsed_runToken
@@ -91,7 +90,7 @@ theorem elapsed_runToken
     (h : CanReturn (runToken impl fuel state) next) :
     next.elapsed = state.elapsed + fuel := by
   induction fuel generalizing state with
-  | zero => simpa [runToken] using congrArg State.elapsed (canReturn_pure_iff.mp h)
+  | zero => exact congrArg State.elapsed (canReturn_pure_iff.mp h)
   | succ fuel ih =>
     obtain ⟨mid, hstep, hrest⟩ := canReturn_bind_iff.mp h
     rw [ih mid hrest, elapsed_activate impl .token state.focus state mid hstep]
@@ -106,11 +105,8 @@ theorem elapsed_fifoStep
   cases activation with
   | node node => exact elapsed_activate impl .fifo node state next h
   | deliver =>
-    have heq : next = deliver state := canReturn_pure_iff.mp h
-    subst next
-    cases hp : state.pending with
-    | nil => simp [deliver, hp]
-    | cons packet rest => cases packet <;> simp [deliver, hp, dispatch]
+    obtain rfl : next = deliver state := canReturn_pure_iff.mp h
+    rcases hp : state.pending with _ | ⟨_ | _, rest⟩ <;> simp [deliver, hp, dispatch]
 
 /-- In each returned FIFO prefix, `elapsed` increases by the schedule length, including
 empty deliveries. -/
@@ -120,11 +116,10 @@ theorem elapsed_runFIFO
     (h : CanReturn (runFIFO impl schedule state) next) :
     next.elapsed = state.elapsed + schedule.length := by
   induction schedule generalizing state with
-  | nil => simpa [runFIFO] using congrArg State.elapsed (canReturn_pure_iff.mp h)
+  | nil => exact congrArg State.elapsed (canReturn_pure_iff.mp h)
   | cons activation rest ih =>
     obtain ⟨mid, hstep, hrest⟩ := canReturn_bind_iff.mp h
-    rw [ih mid hrest, elapsed_fifoStep impl activation state mid hstep]
-    simp only [List.length_cons]
+    rw [ih mid hrest, elapsed_fifoStep impl activation state mid hstep, List.length_cons]
     omega
 
 /-- A terminal component stays terminal under every successful network activation. -/
@@ -134,39 +129,30 @@ theorem outcome_activate_of_some
     (value : Outcome result) (hout : outcome observer state = some value)
     (h : CanReturn (activate impl discipline node state) next) :
     outcome observer next = some value := by
-  by_cases hn : node = observer
-  · subst node
-    unfold outcome at hout
-    cases hv : (network.component observer).view (state.localState observer) with
-    | inl result =>
+  rcases hv : (network.component node).view (state.localState node) with final | ⟨action, cont⟩
+  · simp only [activate, hv, canReturn_pure_iff] at h
+    subst next
+    exact hout
+  · have hn : observer ≠ node := by
+      rintro rfl
+      simp [outcome, hv] at hout
+    suffices hlocal : next.localState observer = state.localState observer by rwa [outcome, hlocal]
+    cases action with
+    | effect operation =>
+      simp only [activate, hv, canReturn_bind_iff, canReturn_pure_iff] at h
+      obtain ⟨answer, _, rfl⟩ := h
+      exact Function.update_of_ne hn _ _
+    | receive =>
+      cases hi : state.inbox node <;>
+        simp only [activate, hv, hi, canReturn_pure_iff] at h <;> subst next <;> simp [hn]
+    | send packet =>
+      cases discipline <;> cases hr : network.route node packet <;>
+        simp only [activate, hv, hr, dispatch, canReturn_pure_iff] at h <;> subst next <;>
+        exact Function.update_of_ne hn _ _
+    | tick | yield =>
       simp only [activate, hv, canReturn_pure_iff] at h
       subst next
-      exact hout
-    | inr action => simp [hv] at hout
-  · rcases hv : (network.component node).view (state.localState node) with result | ⟨action, cont⟩
-    · simp only [activate, hv, canReturn_pure_iff] at h
-      subst next
-      exact hout
-    · cases action with
-      | effect operation =>
-        simp only [activate, hv, canReturn_bind_iff, canReturn_pure_iff] at h
-        obtain ⟨answer, _, rfl⟩ := h
-        simpa [outcome, Function.update, hn, Ne.symm hn] using hout
-      | receive =>
-        cases hi : state.inbox node <;> simp [activate, hv, hi] at h <;> subst next <;>
-          simpa [outcome, Function.update, hn, Ne.symm hn] using hout
-      | send packet =>
-        cases discipline <;> cases hr : network.route node packet <;>
-          simp [activate, hv, hr, dispatch] at h <;> subst next <;>
-          simpa [outcome, Function.update, hn, Ne.symm hn] using hout
-      | tick =>
-        simp [activate, hv] at h
-        subst next
-        simpa [outcome, Function.update, hn, Ne.symm hn] using hout
-      | yield =>
-        simp [activate, hv] at h
-        subst next
-        simpa [outcome, Function.update, hn, Ne.symm hn] using hout
+      exact Function.update_of_ne hn _ _
 
 /-- Every successful token continuation preserves a component's terminal outcome. -/
 theorem outcome_runToken_of_some
@@ -176,9 +162,7 @@ theorem outcome_runToken_of_some
     (h : CanReturn (runToken impl fuel state) next) :
     outcome observer next = some value := by
   induction fuel generalizing state with
-  | zero =>
-    have heq : next = state := canReturn_pure_iff.mp h
-    exact heq ▸ hout
+  | zero => rwa [canReturn_pure_iff.mp h]
   | succ fuel ih =>
     obtain ⟨mid, hstep, hrest⟩ := canReturn_bind_iff.mp h
     exact ih mid (outcome_activate_of_some impl .token state.focus observer
@@ -219,20 +203,16 @@ theorem runToken_terminal (certificate : TokenBudgetCertificate impl invariant)
     ∃ value, outcome network.environment next = some value := by
   induction fuel generalizing state with
   | zero =>
-    have heq : next = state := canReturn_pure_iff.mp h
-    subst next
-    exact certificate.zero state hinv (by omega)
+    obtain rfl : next = state := canReturn_pure_iff.mp h
+    exact certificate.zero next hinv (by omega)
   | succ fuel ih =>
-    obtain ⟨mid, hstep, hrest⟩ := canReturn_bind_iff.mp h
-    have hmid := certificate.preserves state mid hinv hstep
     cases hout : outcome network.environment state with
     | none =>
-      exact ih mid hmid (by have := certificate.decreases state mid hinv hout hstep; omega) hrest
+      obtain ⟨mid, hstep, hrest⟩ := canReturn_bind_iff.mp h
+      have hrank := certificate.decreases state mid hinv hout hstep
+      exact ih mid (certificate.preserves state mid hinv hstep) (by omega) hrest
     | some value =>
-      have hterminal := outcome_activate_of_some impl .token state.focus network.environment
-        state mid value hout hstep
-      exact ⟨value, outcome_runToken_of_some impl fuel network.environment
-        mid next value hterminal hrest⟩
+      exact ⟨value, outcome_runToken_of_some impl _ _ state next value hout h⟩
 
 omit [LawfulMonad m] in
 /-- Progress is preserved through every finite token prefix. -/

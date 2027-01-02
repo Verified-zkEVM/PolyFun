@@ -128,8 +128,7 @@ variable [DecidableEq Client]
 /-- A returned client emits nothing. -/
 theorem emit_ready_pure {id : Client} {state : State Client p α S} {value : α}
     (h : state.clients id = .ready (pure value)) : emit id state = state := by
-  unfold emit
-  rw [h]
+  rw [emit, h]
   rfl
 
 /-- A ready client at an operation node emits that request. Stated on the simp normal form
@@ -141,8 +140,7 @@ theorem emit_ready_lift_bind {id : Client} {state : State Client p α S} {a : p.
         clients := Function.update state.clients id (.waiting state.nextTicket a next)
         queue := state.queue ++ [.request id state.nextTicket a]
         nextTicket := state.nextTicket + 1 } := by
-  unfold emit
-  rw [h]
+  rw [emit, h]
   rfl
 
 /-- A suspended client cannot enqueue a second request. -/
@@ -206,9 +204,7 @@ theorem run_append (impl : Handler (StateT S m) p)
   | nil => simp [run]
   | cons action rest ih =>
       simp only [List.cons_append, run, bind_assoc]
-      congr 1
-      funext next
-      exact ih next
+      exact bind_congr ih
 
 /-- A stale ticket cannot resume a waiting client or enter its delivered transcript. -/
 theorem accept_wrong_ticket (ticket expected : ℕ)

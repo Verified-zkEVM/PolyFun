@@ -78,11 +78,11 @@ every other party observes it. -/
 
 theorem view_of_eq {owner me : Party} (h : me = owner) {X : Type u} :
     view owner me (X := X) = .pick :=
-  ite_eq_left_iff.2 fun h' => absurd h h'
+  ite_eq_left h
 
 theorem view_of_ne {owner me : Party} (h : me ≠ owner) {X : Type u} :
     view owner me (X := X) = .observe :=
-  ite_eq_right_iff.2 fun h' => absurd h' h
+  ite_eq_right h
 
 /-- Each party's local node is its broadcast action at the node's owner. -/
 @[expose] def syntaxOver (m : Type u → Type u) :
@@ -156,9 +156,7 @@ theorem deterministic_interact {X : Type u} {owner : Party} {Cont : Party → X 
       | ⟨x, next⟩ =>
         k x fun p =>
           if h : p = owner then cast (congrArg (fun q => Cont q x) h.symm) next
-          else observeOf h (profile p) x := by
-  simp only [deterministic]
-  rfl
+          else observeOf h (profile p) x := by rfl
 
 /-- A party's share of a deterministic sampler: the sampler's move and the continuation below
 it at each node the party owns, and the sampler's continuation after every move elsewhere. -/
@@ -174,14 +172,14 @@ private theorem pickOf_project (owner : Party) {X : Type u} (rest : X → TypeTr
     (sampler : ∀ x, TypeTree.Sampler Id (rest x)) :
     pickOf (project owner (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) =
       ⟨x, project owner (rest x) (owners x) (sampler x)⟩ := by
-  rw [project, dite_eq_left_of_eq_true (eq_self owner), pickOf_ofPick]
+  rw [project, dite_eq_left rfl, pickOf_ofPick]
 
 private theorem observeOf_project {owner me : Party} (h : me ≠ owner) {X : Type u}
     (rest : X → TypeTree.{u}) (owners : ∀ x, PartyDecoration Party (rest x)) (x : X)
     (sampler : ∀ x, TypeTree.Sampler Id (rest x)) :
     observeOf h (project me (.node X rest) ⟨owner, owners⟩ ⟨x, sampler⟩) =
       fun y => project me (rest y) (owners y) (sampler y) := by
-  rw [project, dite_eq_right_of_eq_false (eq_false h), observeOf_ofObserve]
+  rw [project, dite_eq_right h, observeOf_ofObserve]
 
 /-- One step of `deterministic` on the parties' shares plays the sampler's move, and every
 party continues with its share of the subtree below that move. -/
@@ -198,7 +196,7 @@ theorem deterministic_interact_project {X : Type u} (owner : Party) (rest : X �
   by_cases h : p = owner
   · subst h
     simp
-  · simp only [h, ↓reduceDIte, observeOf_project h]
+  · rw [dite_eq_right h, observeOf_project h]
 
 /-- Running every party's share of a deterministic sampler reproduces the sampler's path. -/
 theorem run_project : (spec : TypeTree.{u}) → (owners : PartyDecoration Party spec) →

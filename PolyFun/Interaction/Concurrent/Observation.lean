@@ -173,7 +173,8 @@ theorem rel_cast {Party : Type u}
     (rightPrefix : Process.Prefix right pR n) :
     Rel rel (hL ▸ leftPrefix) (hR ▸ rightPrefix) ↔
       Rel rel leftPrefix rightPrefix := by
-  grind
+  subst hL hR
+  rfl
 
 end Prefix
 
@@ -255,30 +256,11 @@ theorem currentControllers_eq_of_relByController {Party : Type u}
     {rightPrefix : Process.Prefix right pR n}
     (hrel : Rel StepRel.byController leftPrefix rightPrefix) :
     Process.Prefix.currentControllers leftPrefix =
-      Process.Prefix.currentControllers rightPrefix := by
-  revert pR rightPrefix
-  induction leftPrefix with
-  | nil =>
-      intro pR rightPrefix
-      cases rightPrefix
-      intro _
-      rfl
-  | step trL tailL ih =>
-      intro pR rightPrefix
-      cases rightPrefix with
-      | step trR tailR =>
-          intro hrel
-          rcases hrel with ⟨hHead, hTail⟩
-          have hTail' : Rel StepRel.byController tailL tailR := by
-            simpa using hTail
-          have hHead' :
-              (left.step _).currentController? trL = (right.step _).currentController? trR := by
-            simpa [StepRel.byController] using hHead
-          change (left.step _).currentController? trL ::
-              Process.Prefix.currentControllers tailL =
-            (right.step _).currentController? trR ::
-              Process.Prefix.currentControllers tailR
-          simp [hHead', ih hTail']
+      Process.Prefix.currentControllers rightPrefix :=
+  match leftPrefix, rightPrefix, hrel with
+  | .nil, .nil, _ => rfl
+  | .step _ _, .step _ _, hrel =>
+      congrArg₂ List.cons hrel.1 (currentControllers_eq_of_relByController hrel.2)
 
 /-- Matching by controller-path equality preserves the extracted controller
 path sequence of finite prefixes. -/
@@ -289,30 +271,11 @@ theorem controllerPaths_eq_of_relByPath {Party : Type u}
     {rightPrefix : Process.Prefix right pR n}
     (hrel : Rel StepRel.byPath leftPrefix rightPrefix) :
     Process.Prefix.controllerPaths leftPrefix =
-      Process.Prefix.controllerPaths rightPrefix := by
-  revert pR rightPrefix
-  induction leftPrefix with
-  | nil =>
-      intro pR rightPrefix
-      cases rightPrefix
-      intro _
-      rfl
-  | step trL tailL ih =>
-      intro pR rightPrefix
-      cases rightPrefix with
-      | step trR tailR =>
-          intro hrel
-          rcases hrel with ⟨hHead, hTail⟩
-          have hTail' : Rel StepRel.byPath tailL tailR := by
-            simpa using hTail
-          have hHead' :
-              (left.step _).controllerPath trL = (right.step _).controllerPath trR := by
-            simpa [StepRel.byPath] using hHead
-          change (left.step _).controllerPath trL ::
-              Process.Prefix.controllerPaths tailL =
-            (right.step _).controllerPath trR ::
-              Process.Prefix.controllerPaths tailR
-          simp [hHead', ih hTail']
+      Process.Prefix.controllerPaths rightPrefix :=
+  match leftPrefix, rightPrefix, hrel with
+  | .nil, .nil, _ => rfl
+  | .step _ _, .step _ _, hrel =>
+      congrArg₂ List.cons hrel.1 (controllerPaths_eq_of_relByPath hrel.2)
 
 /-- Matching by stable event equality preserves the extracted event sequence of
 finite prefixes. -/
@@ -324,27 +287,11 @@ theorem events_eq_of_relByEvent {Party : Type u}
     {rightPrefix : Process.Prefix right pR n}
     (hrel : Rel (StepRel.byEvent eventL eventR) leftPrefix rightPrefix) :
     Process.Prefix.events eventL leftPrefix =
-      Process.Prefix.events eventR rightPrefix := by
-  revert pR rightPrefix
-  induction leftPrefix with
-  | nil =>
-      intro pR rightPrefix
-      cases rightPrefix
-      intro _
-      rfl
-  | step trL tailL ih =>
-      intro pR rightPrefix
-      cases rightPrefix with
-      | step trR tailR =>
-          intro hrel
-          rcases hrel with ⟨hHead, hTail⟩
-          have hTail' : Rel (StepRel.byEvent eventL eventR) tailL tailR := by
-            simpa using hTail
-          have hHead' : eventL _ trL = eventR _ trR := by
-            simpa [StepRel.byEvent] using hHead
-          change eventL _ trL :: Process.Prefix.events eventL tailL =
-            eventR _ trR :: Process.Prefix.events eventR tailR
-          simp [hHead', ih hTail']
+      Process.Prefix.events eventR rightPrefix :=
+  match leftPrefix, rightPrefix, hrel with
+  | .nil, .nil, _ => rfl
+  | .step _ _, .step _ _, hrel =>
+      congrArg₂ List.cons hrel.1 (events_eq_of_relByEvent eventL eventR hrel.2)
 
 /-- Matching by stable ticket equality preserves the extracted ticket sequence
 of finite prefixes. -/
@@ -356,27 +303,11 @@ theorem tickets_eq_of_relByTicket {Party : Type u}
     {rightPrefix : Process.Prefix right pR n}
     (hrel : Rel (StepRel.byTicket ticketL ticketR) leftPrefix rightPrefix) :
     Process.Prefix.tickets ticketL leftPrefix =
-      Process.Prefix.tickets ticketR rightPrefix := by
-  revert pR rightPrefix
-  induction leftPrefix with
-  | nil =>
-      intro pR rightPrefix
-      cases rightPrefix
-      intro _
-      rfl
-  | step trL tailL ih =>
-      intro pR rightPrefix
-      cases rightPrefix with
-      | step trR tailR =>
-          intro hrel
-          rcases hrel with ⟨hHead, hTail⟩
-          have hTail' : Rel (StepRel.byTicket ticketL ticketR) tailL tailR := by
-            simpa using hTail
-          have hHead' : ticketL _ trL = ticketR _ trR := by
-            simpa [StepRel.byTicket] using hHead
-          change ticketL _ trL :: Process.Prefix.tickets ticketL tailL =
-            ticketR _ trR :: Process.Prefix.tickets ticketR tailR
-          simp [hHead', ih hTail']
+      Process.Prefix.tickets ticketR rightPrefix :=
+  match leftPrefix, rightPrefix, hrel with
+  | .nil, .nil, _ => rfl
+  | .step _ _, .step _ _, hrel =>
+      congrArg₂ List.cons hrel.1 (tickets_eq_of_relByTicket ticketL ticketR hrel.2)
 
 /-- Matching by local observation equality preserves the packed observation
 sequence of finite prefixes for the chosen party. -/
@@ -387,28 +318,11 @@ theorem observations_eq_of_relByObservation {Party : Type u} [DecidableEq Party]
     {leftPrefix : Process.Prefix left pL n}
     {rightPrefix : Process.Prefix right pR n}
     (hrel : Rel (StepRel.byObservation me) leftPrefix rightPrefix) :
-    observations me leftPrefix = observations me rightPrefix := by
-  revert pR rightPrefix
-  induction leftPrefix with
-  | nil =>
-      intro pR rightPrefix
-      cases rightPrefix
-      intro _
-      rfl
-  | step trL tailL ih =>
-      intro pR rightPrefix
-      cases rightPrefix with
-      | step trR tailR =>
-          intro hrel
-          rcases hrel with ⟨hHead, hTail⟩
-          have hTail' : Rel (StepRel.byObservation me) tailL tailR := by
-            simpa using hTail
-          have hHead' :
-              Step.obsList me (left.step _) trL = Step.obsList me (right.step _) trR := by
-            simpa [StepRel.byObservation] using hHead
-          change Step.obsList me (left.step _) trL :: observations me tailL =
-            Step.obsList me (right.step _) trR :: observations me tailR
-          simp [hHead', ih hTail']
+    observations me leftPrefix = observations me rightPrefix :=
+  match leftPrefix, rightPrefix, hrel with
+  | .nil, .nil, _ => rfl
+  | .step _ _, .step _ _, hrel =>
+      congrArg₂ List.cons hrel.1 (observations_eq_of_relByObservation me hrel.2)
 
 end Prefix
 
@@ -466,13 +380,9 @@ theorem relUpTo_of_pointwise {Party : Type u}
     (leftRun : Process.Run left) (rightRun : Process.Run right)
     (hrel : ∀ n, rel ⟨leftRun.state n, leftRun.path n⟩
       ⟨rightRun.state n, rightRun.path n⟩) :
-    ∀ n, RelUpTo rel leftRun rightRun n := by
-  intro n
-  induction n generalizing leftRun rightRun with
-  | zero =>
-      trivial
-  | succ n ih =>
-      exact ⟨hrel 0, ih leftRun.tail rightRun.tail fun k => hrel k.succ⟩
+    ∀ n, RelUpTo rel leftRun rightRun n
+  | 0 => trivial
+  | n + 1 => ⟨hrel 0, relUpTo_of_pointwise rel leftRun.tail rightRun.tail (hrel ·.succ) n⟩
 
 /-- Pointwise path matching implies full run matching. -/
 theorem rel_of_pointwise {Party : Type u}
@@ -493,11 +403,7 @@ theorem currentControllersUpTo_eq_of_relUpTo_byController {Party : Type u}
     leftRun.currentControllersUpTo n = rightRun.currentControllersUpTo n := by
   induction n generalizing leftRun rightRun with
   | zero => rfl
-  | succ n ih =>
-      rcases hrel with ⟨hHead, hTail⟩
-      have hHead' : leftRun.currentController? 0 = rightRun.currentController? 0 := by
-        simpa [StepRel.byController, Process.Run.currentController?] using hHead
-      grind
+  | succ n ih => exact congrArg₂ List.cons hrel.1 (ih leftRun.tail rightRun.tail hrel.2)
 
 /-- Matching by controller-path equality preserves the extracted controller-path
 sequence of the first `n` run steps. -/
@@ -508,11 +414,7 @@ theorem controllerPathsUpTo_eq_of_relUpTo_byPath {Party : Type u}
     leftRun.controllerPathsUpTo n = rightRun.controllerPathsUpTo n := by
   induction n generalizing leftRun rightRun with
   | zero => rfl
-  | succ n ih =>
-      rcases hrel with ⟨hHead, hTail⟩
-      have hHead' : leftRun.controllerPath 0 = rightRun.controllerPath 0 := by
-        simpa [StepRel.byPath, Process.Run.controllerPath] using hHead
-      grind
+  | succ n ih => exact congrArg₂ List.cons hrel.1 (ih leftRun.tail rightRun.tail hrel.2)
 
 /-- Matching by stable event equality preserves the extracted event sequence of
 the first `n` run steps. -/
@@ -524,11 +426,7 @@ theorem eventsUpTo_eq_of_relUpTo_byEvent {Party : Type u}
     leftRun.eventsUpTo eventL n = rightRun.eventsUpTo eventR n := by
   induction n generalizing leftRun rightRun with
   | zero => rfl
-  | succ n ih =>
-      rcases hrel with ⟨hHead, hTail⟩
-      have hHead' : leftRun.event eventL 0 = rightRun.event eventR 0 := by
-        simp only [Process.Run.event]; exact hHead
-      grind
+  | succ n ih => exact congrArg₂ List.cons hrel.1 (ih leftRun.tail rightRun.tail hrel.2)
 
 /-- Matching by stable ticket equality preserves the extracted ticket sequence
 of the first `n` run steps. -/
@@ -540,11 +438,7 @@ theorem ticketsUpTo_eq_of_relUpTo_byTicket {Party : Type u}
     leftRun.ticketsUpTo ticketL n = rightRun.ticketsUpTo ticketR n := by
   induction n generalizing leftRun rightRun with
   | zero => rfl
-  | succ n ih =>
-      rcases hrel with ⟨hHead, hTail⟩
-      have hHead' : leftRun.ticket ticketL 0 = rightRun.ticket ticketR 0 := by
-        simp only [Process.Run.ticket]; exact hHead
-      grind
+  | succ n ih => exact congrArg₂ List.cons hrel.1 (ih leftRun.tail rightRun.tail hrel.2)
 
 /-- Matching by local observation equality preserves the packed observation
 sequence of the first `n` run steps for the chosen party. -/
@@ -556,18 +450,7 @@ theorem observationsUpTo_eq_of_relUpTo_byObservation {Party : Type u}
     observationsUpTo me leftRun n = observationsUpTo me rightRun n := by
   induction n generalizing leftRun rightRun with
   | zero => rfl
-  | succ n ih =>
-      rcases hrel with ⟨hHead, hTail⟩
-      have hHead' :
-          Step.obsList me (left.step (leftRun.state 0)) (leftRun.path 0) =
-            Step.obsList me (right.step (rightRun.state 0)) (rightRun.path 0) := by
-        simpa [StepRel.byObservation] using hHead
-      change
-        Step.obsList me (left.step (leftRun.state 0)) (leftRun.path 0) ::
-            observationsUpTo me leftRun.tail n =
-          Step.obsList me (right.step (rightRun.state 0)) (rightRun.path 0) ::
-            observationsUpTo me rightRun.tail n
-      rw [hHead', ih leftRun.tail rightRun.tail hTail]
+  | succ n ih => exact congrArg₂ List.cons hrel.1 (ih leftRun.tail rightRun.tail hrel.2)
 
 end Run
 

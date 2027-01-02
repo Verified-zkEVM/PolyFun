@@ -131,12 +131,10 @@ then the transported `event₂` yields the same residual spec as performing
 theorem diamond :
     {S : Spec} → {event₁ event₂ : Front S} → (h : Independent event₁ event₂) →
       residual (afterLeft h) = residual (afterRight h)
-  | .par _ _, .left _, .right _, .left_right _ _ => rfl
-  | .par _ _, .right _, .left _, .right_left _ _ => rfl
-  | .par _ rightSpec, .left _event₁, .left _event₂, .left h =>
-      congrArg (fun s => Spec.par s rightSpec) (diamond h)
-  | .par leftSpec _, .right _event₁, .right _event₂, .right h =>
-      congrArg (fun s => Spec.par leftSpec s) (diamond h)
+  | _, _, _, .left_right _ _ => rfl
+  | _, _, _, .right_left _ _ => rfl
+  | .par _ rightSpec, _, _, .left h => congrArg (Spec.par · rightSpec) (diamond h)
+  | .par leftSpec _, _, _, .right h => congrArg (Spec.par leftSpec) (diamond h)
 
 end Independent
 end Concurrent

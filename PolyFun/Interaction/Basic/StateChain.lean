@@ -83,9 +83,7 @@ theorem replicate_eq_stateChain (spec : TypeTree) (n : Nat) (i : Nat) :
       (fun _ _ _ => ⟨⟩) n i ⟨⟩ := by
   induction n generalizing i with
   | zero => rfl
-  | succ n ih =>
-    simp only [replicate_succ]
-    congr 1; funext _; exact ih (i + 1)
+  | succ n ih => exact congrArg spec.append (funext fun _ => ih (i + 1))
 
 /-- Decompose a `(n+1)`-stage state chain path into the first-stage path and
 the remainder. Specialization of `PFunctor.FreeM.Path.split` to the state chain structure. -/
@@ -179,9 +177,9 @@ theorem Path.stateChainUnjoin_join
       (Path.stateChainJoin Stage spec advance n i s trs) = trs
   | 0, _, _, ⟨⟩ => rfl
   | n + 1, i, s, ⟨tr₁, rest⟩ => by
-      dsimp only [Path.stateChainJoin, Path.stateChainUnjoin]
-      rw [stateChainSplit_stateChainAppend]; dsimp only []
-      rw [stateChainUnjoin_join]
+      dsimp only [stateChainJoin, stateChainUnjoin]
+      rw [stateChainSplit_stateChainAppend]
+      exact congrArg (Sigma.mk tr₁) (stateChainUnjoin_join n _ _ rest)
 
 /-- `stateChainJoin` after `stateChainUnjoin` is the identity on combined state chain
 paths. -/

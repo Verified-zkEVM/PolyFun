@@ -212,8 +212,8 @@ theorem isLive_iff {Party : Type u} :
     {S : Spec} → (control : Control Party S) → (control.IsLive ↔ S.IsLive)
   | .done, .done => Iff.rfl
   | .node _ _, .node _ _ => Iff.rfl
-  | .par _ _, .par _ leftControl rightControl => by
-      rw [isLive_par, Spec.isLive_par, isLive_iff leftControl, isLive_iff rightControl]
+  | .par _ _, .par _ leftControl rightControl =>
+      or_congr (isLive_iff leftControl) (isLive_iff rightControl)
 
 @[simp, grind =]
 theorem scheduler?_node {Party : Type u} {Moves : Type u} {rest : Moves → Spec}

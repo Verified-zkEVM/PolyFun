@@ -155,7 +155,7 @@ theorem respects_top
     respects StepPolicy.top trace = true := by
   induction trace with
   | done _ => rfl
-  | step tr tail ih => simp [Trace.respects, StepPolicy.top, ih]
+  | step _ _ ih => exact ih
 
 end Trace
 

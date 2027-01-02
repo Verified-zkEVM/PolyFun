@@ -109,8 +109,7 @@ theorem rel_close_fill [IsLawfulPlug T] {Obs : Observation T} [Obs.RespectsFacto
     (fr : Frame T Δ Δ') → (W : T.Obj Δ) → (K : T.Plug Δ') →
     Obs.rel (T.close (fr.fill W) K) (T.close W (fr.residual K))
   | .map f, W, K => by
-    change Obs.rel (T.plug (T.map f W) K) (T.plug W (T.map (PortBoundary.Hom.swap f) K))
-    rw [map_plug]
+    rw [fill, close, map_plug]
     exact Obs.equiv.refl _
   | .parLeft W₂, W, K => Observation.RespectsFactorization.close_par_left W W₂ K
   | .parRight W₁, W, K => Observation.RespectsFactorization.close_par_right W₁ W K

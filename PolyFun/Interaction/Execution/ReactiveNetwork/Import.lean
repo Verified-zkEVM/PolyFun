@@ -121,8 +121,7 @@ variable {impl : (id : Node) → Handler (StateT S m) (network.effect id)}
 theorem imported_input (c : ImportBounded impl discipline charge credit invariant T)
     (packet : Interface.Packet boundary.In) (state : State network S) :
     c.imported (input packet state) = c.imported state + credit.ingress packet := by
-  have hloc : (input packet state).localState = state.localState := by
-    simp only [input, dispatch]
+  have hloc : (input packet state).localState = state.localState := rfl
   simp only [imported, hloc, credit.held_input]
   omega
 
@@ -140,14 +139,10 @@ theorem stepsTotal_le (c : ImportBounded impl discipline charge credit invariant
 the total step count is at most `Fintype.card Node` times that bound. -/
 theorem stepsTotal_le_card (c : ImportBounded impl discipline charge credit invariant T)
     (hmono : Monotone T) (state : State network S) :
-    c.stepsTotal state ≤ Fintype.card Node * T (c.imported state) := by
-  calc c.stepsTotal state ≤ ∑ id, T (c.net id (state.localState id)) :=
-        Finset.sum_le_sum fun id _ => c.bounded id _
-    _ ≤ ∑ _id : Node, T (c.imported state) :=
-        Finset.sum_le_sum fun id _ => hmono <|
-          (Finset.single_le_sum (fun i _ => Nat.zero_le (c.net i (state.localState i)))
-            (Finset.mem_univ id)).trans (Nat.le_add_right _ _)
-    _ = Fintype.card Node * T (c.imported state) := by simp
+    c.stepsTotal state ≤ Fintype.card Node * T (c.imported state) :=
+  Finset.sum_le_card_nsmul _ _ _ fun id _ => (c.bounded id _).trans <| hmono <|
+    (Finset.single_le_sum_of_canonicallyOrdered (f := fun i => c.net i (state.localState i))
+      (Finset.mem_univ id)).trans (Nat.le_add_right _ _)
 
 variable [LawfulMonad m] [ExactMonadAttach m]
 
@@ -190,38 +185,23 @@ theorem runTokenOpen_ledger (c : ImportBounded impl .token charge credit invaria
     (fun event s s' hs hstep => by
       cases event with
       | input packet =>
-        have heq : s' = input packet s := canReturn_pure_iff.mp hstep
-        subst heq
-        refine ⟨preserves_input packet s hs, ?_⟩
-        have hloc : (input packet s).localState = s.localState := by
-          simp only [input, dispatch]
-        simp [tokenEventCharge, stepsTotal, hloc]
+        obtain rfl : s' = input packet s := canReturn_pure_iff.mp hstep
+        exact ⟨preserves_input packet s hs, Nat.le_refl _⟩
       | step =>
         exact ⟨preserves s s' hs hstep, c.stepsTotal_activate hs rfl hstep⟩)
     _ state next work hinv h).2
-  have hgrowth : ∀ event s s', invariant s → CanReturn (tokenEventStep impl event s) s' →
-      invariant s' ∧ c.imported s' ≤ c.imported s + credit.funded event := by
-    intro event s s' hs hstep
-    cases event with
-    | input packet =>
-      have heq : s' = input packet s := canReturn_pure_iff.mp hstep
-      subst heq
-      exact ⟨preserves_input packet s hs, by simp [CreditModel.funded, c.imported_input]⟩
-    | step =>
-      exact ⟨preserves s s' hs hstep, by
-        simpa [CreditModel.funded] using c.imported_activate hs rfl hstep⟩
-  have himport := (chargedFoldlM_induction
-    (motive := fun events s s' _ => invariant s →
-      invariant s' ∧ c.imported s' ≤ c.imported s + (events.map credit.funded).sum)
-    (fun _ hs => by simpa using hs)
-    (fun event _ s mid _ _ hstep ih hs => by
-      obtain ⟨hmid, hgrow⟩ := hgrowth event s mid hs hstep
-      obtain ⟨hfin, hrec⟩ := ih hmid
-      refine ⟨hfin, ?_⟩
-      simp only [List.map_cons, List.sum_cons]
-      omega)
-    _ state next work h hinv).2
-  exact ⟨hwork, himport⟩
+  -- The import bound does not mention work, so apply the potential method with zero charge.
+  obtain ⟨_, hfree⟩ := (canReturn_foldlM_iff_chargedFoldlM _ (fun _ _ => 0) _ _ _).1
+    ((canReturn_foldlM_iff_chargedFoldlM _ _ _ _ _).2 ⟨work, h⟩)
+  have himport := (chargedFoldlM_le invariant c.imported credit.funded
+    (fun event s s' hs hstep => by
+      cases event with
+      | input packet =>
+        obtain rfl : s' = input packet s := canReturn_pure_iff.mp hstep
+        exact ⟨preserves_input packet s hs, (c.imported_input packet s).le⟩
+      | step => exact ⟨preserves s s' hs hstep, c.imported_activate hs rfl hstep⟩)
+    _ state next _ hinv hfree).2
+  exact ⟨hwork, Nat.le_of_add_left_le himport⟩
 
 /-- **Composition of import-bounded nodes.** With a monotone superadditive `T`, the work of any
 open token execution plus the ledgers' initial steps is at most `T` of the initial import plus
@@ -263,9 +243,8 @@ with potential `net - steps`. -/
   pot id s := c.net id s - c.steps id s
   step id state next hinv hsched h := by
     obtain ⟨hnet, hsteps⟩ := c.ledger id state next hinv hsched h
-    have hb := c.bounded id (state.localState id)
-    have hb' := c.bounded id (next.localState id)
-    simp only [_root_.id] at hb hb'
+    have hb : c.steps id (state.localState id) ≤ c.net id (state.localState id) := c.bounded id _
+    have hb' : c.steps id (next.localState id) ≤ c.net id (next.localState id) := c.bounded id _
     omega
 
 end ImportBounded

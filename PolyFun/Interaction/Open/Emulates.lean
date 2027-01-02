@@ -164,10 +164,7 @@ which is the `map_plug` naturality law.
 theorem map_invariance [OpenTheory.IsLawfulPlug T] {Δ₁ Δ₂ : PortBoundary} {Obs : Observation T}
     (f : PortBoundary.Hom Δ₁ Δ₂) {real ideal : T.Obj Δ₁} (h : Emulates real ideal Obs) :
     Emulates (T.map f real) (T.map f ideal) Obs :=
-  ⟨fun K => by
-    simp only [OpenTheory.close,
-      OpenTheory.map_plug f real K, OpenTheory.map_plug f ideal K]
-    exact h.compare _⟩
+  ⟨fun K => by simpa only [OpenTheory.close, OpenTheory.map_plug] using h.compare _⟩
 
 /--
 Plugging both sides of an emulation with the same additional context

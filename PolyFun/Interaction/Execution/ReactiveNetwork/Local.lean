@@ -80,9 +80,8 @@ with their port credits, form a conserving certificate for every discipline and 
       | effect operation =>
         simp only [activate, hv, canReturn_bind_iff, canReturn_pure_iff] at h
         obtain ⟨⟨answer, service'⟩, hans, rfl⟩ := h
-        have := (certs id).onEffect _ operation cont _ answer service' hv hans
-        simp [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
-        omega
+        simpa [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
+          using (certs id).onEffect _ operation cont _ answer service' hv hans
       | receive =>
         cases hq : state.inbox id with
         | nil =>
@@ -92,29 +91,24 @@ with their port credits, form a conserving certificate for every discipline and 
         | cons packet rest =>
           simp only [activate, hv, hq, canReturn_pure_iff] at h
           subst next
-          have := (certs id).onReceive _ cont packet hv
-          simp [Charge.ofLocal, isProductive, hv, hq, CreditModel.emitted, CreditModel.consumed]
-          omega
+          simpa [Charge.ofLocal, isProductive, hv, hq, CreditModel.emitted, CreditModel.consumed]
+            using (certs id).onReceive _ cont packet hv
       | send packet =>
-        have := (certs id).onSend _ packet cont hv
         have hloc : next.localState id = cont () := by
           cases discipline <;> cases hr : network.route id packet <;>
             simp only [activate, hv, hr, dispatch, canReturn_pure_iff] at h <;> subst next <;>
             simp
-        rw [hloc]
-        simp [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
-        omega
+        simpa [hloc, Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
+          using (certs id).onSend _ packet cont hv
       | tick =>
         simp only [activate, hv, canReturn_pure_iff] at h
         subst next
-        have := (certs id).onTick _ cont hv
-        simp [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
-        omega
+        simpa [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
+          using (certs id).onTick _ cont hv
       | yield =>
         simp only [activate, hv, canReturn_pure_iff] at h
         subst next
-        have := (certs id).onYield _ cont hv
-        simp [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
-        omega
+        simpa [Charge.ofLocal, isProductive, hv, CreditModel.emitted, CreditModel.consumed]
+          using (certs id).onYield _ cont hv
 
 end Interaction.Execution.ReactiveNetwork

@@ -83,11 +83,8 @@ theorem isSilentStep_interleaveRouted_left_iff {Δ₁ Δ₂ Δ : PortBoundary}
     (r₁ : Route p₁ p₂.Proc) (r₂ : Route p₂ p₁.Proc)
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₁.step s₁).tree.Path) :
     IsSilentStep (p₁.interleaveRouted p₂ f₁ f₂ c σ r₁ r₂) (s₁, s₂) ⟨⟨true⟩, tr⟩ ↔
-      IsSilentStep p₁ s₁ tr := by
-  simp only [IsSilentStep, interleaveRouted, ProcessOver.interleaveRouted, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', IsSilentDecoration]
-  rw [isSilentDecoration_iff_map f₁ hf₁, hc]
-  simp
+      IsSilentStep p₁ s₁ tr :=
+  (and_iff_right hc).trans (isSilentDecoration_iff_map f₁ hf₁ _ tr)
 
 /-- A composite step scheduled to the right component is silent exactly when
 the component's step is. -/
@@ -103,11 +100,8 @@ theorem isSilentStep_interleaveRouted_right_iff {Δ₁ Δ₂ Δ : PortBoundary}
     (r₁ : Route p₁ p₂.Proc) (r₂ : Route p₂ p₁.Proc)
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₂.step s₂).tree.Path) :
     IsSilentStep (p₁.interleaveRouted p₂ f₁ f₂ c σ r₁ r₂) (s₁, s₂) ⟨⟨false⟩, tr⟩ ↔
-      IsSilentStep p₂ s₂ tr := by
-  simp only [IsSilentStep, interleaveRouted, ProcessOver.interleaveRouted, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', IsSilentDecoration]
-  rw [isSilentDecoration_iff_map f₂ hf₂, hc]
-  simp
+      IsSilentStep p₂ s₂ tr :=
+  (and_iff_right hc).trans (isSilentDecoration_iff_map f₂ hf₂ _ tr)
 
 /-- Silence of a left-scheduled step of a plain interleaving. -/
 theorem isSilentStep_interleave_left_iff {Δ₁ Δ₂ Δ : PortBoundary}
@@ -163,18 +157,16 @@ the re-decorated component step is. -/
 theorem isSilentStep_interleave_left_iff_decoration (tr : (p₁.step s₁).tree.Path) :
     IsSilentStep (p₁.interleave p₂ f₁ f₂ c σ) (s₁, s₂) ⟨⟨true⟩, tr⟩ ↔
       c.boundary.isActivated = false ∧
-        IsSilentDecoration (Decoration.map f₁ _ (p₁.step s₁).semantics) tr := by
-  simp only [IsSilentStep, OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', IsSilentDecoration]
+        IsSilentDecoration (Decoration.map f₁ _ (p₁.step s₁).semantics) tr :=
+  Iff.rfl
 
 /-- A right-scheduled composite step is silent when the scheduler node is and
 the re-decorated component step is. -/
 theorem isSilentStep_interleave_right_iff_decoration (tr : (p₂.step s₂).tree.Path) :
     IsSilentStep (p₁.interleave p₂ f₁ f₂ c σ) (s₁, s₂) ⟨⟨false⟩, tr⟩ ↔
       c.boundary.isActivated = false ∧
-        IsSilentDecoration (Decoration.map f₂ _ (p₂.step s₂).semantics) tr := by
-  simp only [IsSilentStep, OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', IsSilentDecoration]
+        IsSilentDecoration (Decoration.map f₂ _ (p₂.step s₂).semantics) tr :=
+  Iff.rfl
 
 /-- Silence of the left branch of a re-decorated composite step. -/
 theorem isSilentDecoration_map_interleave_left (tr : (p₁.step s₁).tree.Path) :
@@ -182,10 +174,8 @@ theorem isSilentDecoration_map_interleave_left (tr : (p₁.step s₁).tree.Path)
         (Decoration.map g _ ((p₁.interleave p₂ f₁ f₂ c σ).step (s₁, s₂)).semantics)
         ⟨⟨true⟩, tr⟩ ↔
       (g _ c).boundary.isActivated = false ∧
-        IsSilentDecoration (Decoration.map g _ (Decoration.map f₁ _ (p₁.step s₁).semantics))
-          tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', OpenNodeContext.decoration_map_node, IsSilentDecoration]
+        IsSilentDecoration (Decoration.map g _ (Decoration.map f₁ _ (p₁.step s₁).semantics)) tr :=
+  Iff.rfl
 
 /-- Silence of the right branch of a re-decorated composite step. -/
 theorem isSilentDecoration_map_interleave_right (tr : (p₂.step s₂).tree.Path) :
@@ -193,30 +183,22 @@ theorem isSilentDecoration_map_interleave_right (tr : (p₂.step s₂).tree.Path
         (Decoration.map g _ ((p₁.interleave p₂ f₁ f₂ c σ).step (s₁, s₂)).semantics)
         ⟨⟨false⟩, tr⟩ ↔
       (g _ c).boundary.isActivated = false ∧
-        IsSilentDecoration (Decoration.map g _ (Decoration.map f₂ _ (p₂.step s₂).semantics))
-          tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', OpenNodeContext.decoration_map_node, IsSilentDecoration]
+        IsSilentDecoration (Decoration.map g _ (Decoration.map f₂ _ (p₂.step s₂).semantics)) tr :=
+  Iff.rfl
 
 /-- The boundary trace of a left-scheduled composite step. -/
 theorem boundaryTrace_interleave_left (tr : (p₁.step s₁).tree.Path) :
     OpenNodeContext.boundaryTrace _ ((p₁.interleave p₂ f₁ f₂ c σ).step (s₁, s₂)).semantics
         ⟨⟨true⟩, tr⟩ =
       c.boundary.emit ⟨true⟩ *
-        OpenNodeContext.boundaryTrace _ (Decoration.map f₁ _ (p₁.step s₁).semantics) tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk']
-  exact OpenNodeContext.boundaryTrace_node _ _ _ _
+        OpenNodeContext.boundaryTrace _ (Decoration.map f₁ _ (p₁.step s₁).semantics) tr := by rfl
 
 /-- The boundary trace of a right-scheduled composite step. -/
 theorem boundaryTrace_interleave_right (tr : (p₂.step s₂).tree.Path) :
     OpenNodeContext.boundaryTrace _ ((p₁.interleave p₂ f₁ f₂ c σ).step (s₁, s₂)).semantics
         ⟨⟨false⟩, tr⟩ =
       c.boundary.emit ⟨false⟩ *
-        OpenNodeContext.boundaryTrace _ (Decoration.map f₂ _ (p₂.step s₂).semantics) tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk']
-  exact OpenNodeContext.boundaryTrace_node _ _ _ _
+        OpenNodeContext.boundaryTrace _ (Decoration.map f₂ _ (p₂.step s₂).semantics) tr := by rfl
 
 /-- The boundary trace of the left branch of a re-decorated composite step. -/
 theorem boundaryTrace_map_interleave_left (tr : (p₁.step s₁).tree.Path) :
@@ -225,10 +207,7 @@ theorem boundaryTrace_map_interleave_left (tr : (p₁.step s₁).tree.Path) :
         ⟨⟨true⟩, tr⟩ =
       (g _ c).boundary.emit ⟨true⟩ *
         OpenNodeContext.boundaryTrace _
-          (Decoration.map g _ (Decoration.map f₁ _ (p₁.step s₁).semantics)) tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', OpenNodeContext.decoration_map_node]
-  exact OpenNodeContext.boundaryTrace_node _ _ _ _
+          (Decoration.map g _ (Decoration.map f₁ _ (p₁.step s₁).semantics)) tr := by rfl
 
 /-- The boundary trace of the right branch of a re-decorated composite step. -/
 theorem boundaryTrace_map_interleave_right (tr : (p₂.step s₂).tree.Path) :
@@ -237,10 +216,7 @@ theorem boundaryTrace_map_interleave_right (tr : (p₂.step s₂).tree.Path) :
         ⟨⟨false⟩, tr⟩ =
       (g _ c).boundary.emit ⟨false⟩ *
         OpenNodeContext.boundaryTrace _
-          (Decoration.map g _ (Decoration.map f₂ _ (p₂.step s₂).semantics)) tr := by
-  simp only [OpenProcess.interleave, ProcessOver.interleave, ProcessOver.ofStep,
-    PFunctor.DynSystem.expose_mk', OpenNodeContext.decoration_map_node]
-  exact OpenNodeContext.boundaryTrace_node _ _ _ _
+          (Decoration.map g _ (Decoration.map f₂ _ (p₂.step s₂).semantics)) tr := by rfl
 
 end OpenProcess
 
@@ -292,99 +268,52 @@ theorem interleave_assoc_activationEquiv
     OpenProcessActivationEquiv
       ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
       (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut) := by
-  -- silence of each leaf, seen from either nesting
-  have L₁ : ∀ s₁ s₂ s₃ (tr : (p₁.step s₁).tree.Path),
+  -- silence of each leaf agrees between the two nestings
+  have first : ∀ s₁ s₂ s₃ (tr : (p₁.step s₁).tree.Path),
       IsSilentStep ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
-        ((s₁, s₂), s₃) ⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩ ↔ IsSilentStep p₁ s₁ tr := fun s₁ s₂ s₃ tr =>
-    (isSilentStep_interleave_left_iff _ p₃ g₂ hg₁ hcOut σOut _ s₃ _).trans
-      (isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hcIn σIn s₁ s₂ tr)
-  have L₂ : ∀ s₁ s₂ s₃ (tr : (p₂.step s₂).tree.Path),
+          ((s₁, s₂), s₃) ⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩ ↔
+        IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
+          (s₁, (s₂, s₃)) ⟨⟨true⟩, tr⟩ := fun s₁ s₂ s₃ tr => by
+    rw [isSilentStep_interleave_left_iff _ _ _ hg₁ hcOut,
+      isSilentStep_interleave_left_iff _ _ _ hf₁ hcIn,
+      isSilentStep_interleave_left_iff _ _ _ hg₁' hdOut]
+  have second : ∀ s₁ s₂ s₃ (tr : (p₂.step s₂).tree.Path),
       IsSilentStep ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
-        ((s₁, s₂), s₃) ⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩ ↔ IsSilentStep p₂ s₂ tr := fun s₁ s₂ s₃ tr =>
-    (isSilentStep_interleave_left_iff _ p₃ g₂ hg₁ hcOut σOut _ s₃ _).trans
-      (isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hcIn σIn s₁ s₂ tr)
-  have L₃ : ∀ s₁ s₂ s₃ (tr : (p₃.step s₃).tree.Path),
+          ((s₁, s₂), s₃) ⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩ ↔
+        IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
+          (s₁, (s₂, s₃)) ⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩ := fun s₁ s₂ s₃ tr => by
+    rw [isSilentStep_interleave_left_iff _ _ _ hg₁ hcOut,
+      isSilentStep_interleave_right_iff _ _ _ hf₂ hcIn,
+      isSilentStep_interleave_right_iff _ _ _ hg₂' hdOut,
+      isSilentStep_interleave_left_iff _ _ _ hf₁' hdIn]
+  have third : ∀ s₁ s₂ s₃ (tr : (p₃.step s₃).tree.Path),
       IsSilentStep ((p₁.interleave p₂ f₁ f₂ cIn σIn).interleave p₃ g₁ g₂ cOut σOut)
-        ((s₁, s₂), s₃) ⟨⟨false⟩, tr⟩ ↔ IsSilentStep p₃ s₃ tr := fun s₁ s₂ s₃ tr =>
-    isSilentStep_interleave_right_iff (p₁.interleave p₂ f₁ f₂ cIn σIn) p₃ g₁ hg₂ hcOut σOut
-      (s₁, s₂) s₃ tr
-  have R₁ : ∀ s₁ s₂ s₃ (tr : (p₁.step s₁).tree.Path),
-      IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
-        (s₁, (s₂, s₃)) ⟨⟨true⟩, tr⟩ ↔ IsSilentStep p₁ s₁ tr := fun s₁ s₂ s₃ tr =>
-    isSilentStep_interleave_left_iff p₁ (p₂.interleave p₃ f₁' f₂' dIn τIn) g₂' hg₁' hdOut τOut
-      s₁ (s₂, s₃) tr
-  have R₂ : ∀ s₁ s₂ s₃ (tr : (p₂.step s₂).tree.Path),
-      IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
-        (s₁, (s₂, s₃)) ⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩ ↔ IsSilentStep p₂ s₂ tr := fun s₁ s₂ s₃ tr =>
-    (isSilentStep_interleave_right_iff p₁ (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' hg₂' hdOut τOut
-      s₁ (s₂, s₃) _).trans
-      (isSilentStep_interleave_left_iff p₂ p₃ f₂' hf₁' hdIn τIn s₂ s₃ tr)
-  have R₃ : ∀ s₁ s₂ s₃ (tr : (p₃.step s₃).tree.Path),
-      IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
-        (s₁, (s₂, s₃)) ⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩ ↔ IsSilentStep p₃ s₃ tr := fun s₁ s₂ s₃ tr =>
-    (isSilentStep_interleave_right_iff p₁ (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' hg₂' hdOut τOut
-      s₁ (s₂, s₃) _).trans
-      (isSilentStep_interleave_right_iff p₂ p₃ f₁' hf₂' hdIn τIn s₂ s₃ tr)
-  refine OpenProcessActivationEquiv.of_step_match
-    (fun ⟨⟨s₁, s₂⟩, s₃⟩ ⟨s₁', ⟨s₂', s₃'⟩⟩ => s₁ = s₁' ∧ s₂ = s₂' ∧ s₃ = s₃')
-    (fun ⟨⟨s₁, s₂⟩, s₃⟩ => ⟨⟨s₁, ⟨s₂, s₃⟩⟩, rfl, rfl, rfl⟩)
-    (fun ⟨s₁, ⟨s₂, s₃⟩⟩ => ⟨⟨⟨s₁, s₂⟩, s₃⟩, rfl, rfl, rfl⟩) ?_ ?_ ?_ ?_
-  all_goals intro ⟨⟨s₁, s₂⟩, s₃⟩ ⟨s₁', ⟨s₂', s₃'⟩⟩ ⟨h1, h2, h3⟩
-  all_goals subst h1; subst h2; subst h3
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true =>
-      obtain ⟨⟨b'⟩, rest'⟩ := rest
-      match b' with
-      | true =>
-        exact .inl ⟨⟨⟨true⟩, rest'⟩, (R₁ _ _ _ _).mpr ((L₁ _ _ _ _).mp hsilent), rfl, rfl, rfl⟩
-      | false =>
-        exact .inl ⟨⟨⟨false⟩, ⟨⟨true⟩, rest'⟩⟩, (R₂ _ _ _ _).mpr ((L₂ _ _ _ _).mp hsilent),
-          rfl, rfl, rfl⟩
-    | false =>
-      exact .inl ⟨⟨⟨false⟩, ⟨⟨false⟩, rest⟩⟩, (R₃ _ _ _ _).mpr ((L₃ _ _ _ _).mp hsilent),
-        rfl, rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      obtain ⟨⟨b'⟩, rest'⟩ := rest
-      match b' with
-      | true =>
-        exact ⟨⟨⟨true⟩, rest'⟩, fun hs => hvisible ((L₁ _ _ _ _).mpr ((R₁ _ _ _ _).mp hs)),
-          rfl, rfl, rfl⟩
-      | false =>
-        exact ⟨⟨⟨false⟩, ⟨⟨true⟩, rest'⟩⟩,
-          fun hs => hvisible ((L₂ _ _ _ _).mpr ((R₂ _ _ _ _).mp hs)), rfl, rfl, rfl⟩
-    | false =>
-      exact ⟨⟨⟨false⟩, ⟨⟨false⟩, rest⟩⟩,
-        fun hs => hvisible ((L₃ _ _ _ _).mpr ((R₃ _ _ _ _).mp hs)), rfl, rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true =>
-      exact .inl ⟨⟨⟨true⟩, ⟨⟨true⟩, rest⟩⟩, (L₁ _ _ _ _).mpr ((R₁ _ _ _ _).mp hsilent),
-        rfl, rfl, rfl⟩
-    | false =>
-      obtain ⟨⟨b'⟩, rest'⟩ := rest
-      match b' with
-      | true =>
-        exact .inl ⟨⟨⟨true⟩, ⟨⟨false⟩, rest'⟩⟩, (L₂ _ _ _ _).mpr ((R₂ _ _ _ _).mp hsilent),
-          rfl, rfl, rfl⟩
-      | false =>
-        exact .inl ⟨⟨⟨false⟩, rest'⟩, (L₃ _ _ _ _).mpr ((R₃ _ _ _ _).mp hsilent), rfl, rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      exact ⟨⟨⟨true⟩, ⟨⟨true⟩, rest⟩⟩, fun hs => hvisible ((R₁ _ _ _ _).mpr ((L₁ _ _ _ _).mp hs)),
-        rfl, rfl, rfl⟩
-    | false =>
-      obtain ⟨⟨b'⟩, rest'⟩ := rest
-      match b' with
-      | true =>
-        exact ⟨⟨⟨true⟩, ⟨⟨false⟩, rest'⟩⟩,
-          fun hs => hvisible ((R₂ _ _ _ _).mpr ((L₂ _ _ _ _).mp hs)), rfl, rfl, rfl⟩
-      | false =>
-        exact ⟨⟨⟨false⟩, rest'⟩, fun hs => hvisible ((R₃ _ _ _ _).mpr ((L₃ _ _ _ _).mp hs)),
-          rfl, rfl, rfl⟩
+          ((s₁, s₂), s₃) ⟨⟨false⟩, tr⟩ ↔
+        IsSilentStep (p₁.interleave (p₂.interleave p₃ f₁' f₂' dIn τIn) g₁' g₂' dOut τOut)
+          (s₁, (s₂, s₃)) ⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩ := fun s₁ s₂ s₃ tr => by
+    rw [isSilentStep_interleave_right_iff _ _ _ hg₂ hcOut,
+      isSilentStep_interleave_right_iff _ _ _ hg₂' hdOut,
+      isSilentStep_interleave_right_iff _ _ _ hf₂' hdIn]
+  refine OpenProcessActivationEquiv.of_step_match (fun s t => (s.1.1, (s.1.2, s.2)) = t)
+    (fun ⟨⟨s₁, s₂⟩, s₃⟩ => ⟨(s₁, (s₂, s₃)), rfl⟩) (fun ⟨s₁, ⟨s₂, s₃⟩⟩ => ⟨((s₁, s₂), s₃), rfl⟩)
+    ?_ ?_ ?_ ?_
+  all_goals rintro ⟨⟨s₁, s₂⟩, s₃⟩ _ rfl ⟨⟨_ | _⟩, tr⟩ h
+  · exact .inl ⟨⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩, (third s₁ s₂ s₃ tr).mp h, rfl⟩
+  · obtain ⟨⟨_ | _⟩, tr⟩ := tr
+    · exact .inl ⟨⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩, (second s₁ s₂ s₃ tr).mp h, rfl⟩
+    · exact .inl ⟨⟨⟨true⟩, tr⟩, (first s₁ s₂ s₃ tr).mp h, rfl⟩
+  · exact ⟨⟨⟨false⟩, ⟨⟨false⟩, tr⟩⟩, (third s₁ s₂ s₃ tr).not.mp h, rfl⟩
+  · obtain ⟨⟨_ | _⟩, tr⟩ := tr
+    · exact ⟨⟨⟨false⟩, ⟨⟨true⟩, tr⟩⟩, (second s₁ s₂ s₃ tr).not.mp h, rfl⟩
+    · exact ⟨⟨⟨true⟩, tr⟩, (first s₁ s₂ s₃ tr).not.mp h, rfl⟩
+  · obtain ⟨⟨_ | _⟩, tr⟩ := tr
+    · exact .inl ⟨⟨⟨false⟩, tr⟩, (third s₁ s₂ s₃ tr).mpr h, rfl⟩
+    · exact .inl ⟨⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩, (second s₁ s₂ s₃ tr).mpr h, rfl⟩
+  · exact .inl ⟨⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩, (first s₁ s₂ s₃ tr).mpr h, rfl⟩
+  · obtain ⟨⟨_ | _⟩, tr⟩ := tr
+    · exact ⟨⟨⟨false⟩, tr⟩, (third s₁ s₂ s₃ tr).not.mpr h, rfl⟩
+    · exact ⟨⟨⟨true⟩, ⟨⟨false⟩, tr⟩⟩, (second s₁ s₂ s₃ tr).not.mpr h, rfl⟩
+  · exact ⟨⟨⟨true⟩, ⟨⟨true⟩, tr⟩⟩, (first s₁ s₂ s₃ tr).not.mpr h, rfl⟩
 
 /-- **Commutation.** Interleaving two processes in either order gives
 activation-equivalent composites, for any activation-preserving injections
@@ -404,52 +333,28 @@ theorem interleave_comm_activationEquiv
     (hg₁ : OpenNodeContext.PreservesActivation g₁) (hg₂ : OpenNodeContext.PreservesActivation g₂)
     (hc : c.boundary.isActivated = false) (hd : d.boundary.isActivated = false) :
     OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₂.interleave p₁ g₁ g₂ d τ) := by
-  refine OpenProcessActivationEquiv.of_step_match
-    (fun ⟨s₁, s₂⟩ ⟨s₂', s₁'⟩ => s₁ = s₁' ∧ s₂ = s₂')
-    (fun ⟨s₁, s₂⟩ => ⟨⟨s₂, s₁⟩, rfl, rfl⟩)
-    (fun ⟨s₂, s₁⟩ => ⟨⟨s₁, s₂⟩, rfl, rfl⟩) ?_ ?_ ?_ ?_
-  all_goals intro ⟨s₁, s₂⟩ ⟨s₂', s₁'⟩ ⟨h1, h2⟩
-  all_goals subst h1; subst h2
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true =>
-      exact .inl ⟨⟨⟨false⟩, rest⟩,
-        (isSilentStep_interleave_right_iff p₂ p₁ g₁ hg₂ hd τ _ _ _).mpr
-          ((isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ _ _ _).mp hsilent), rfl, rfl⟩
-    | false =>
-      exact .inl ⟨⟨⟨true⟩, rest⟩,
-        (isSilentStep_interleave_left_iff p₂ p₁ g₂ hg₁ hd τ _ _ _).mpr
-          ((isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ _ _ _).mp hsilent), rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      exact ⟨⟨⟨false⟩, rest⟩, fun hs => hvisible
-        ((isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ _ _ _).mpr
-          ((isSilentStep_interleave_right_iff p₂ p₁ g₁ hg₂ hd τ _ _ _).mp hs)), rfl, rfl⟩
-    | false =>
-      exact ⟨⟨⟨true⟩, rest⟩, fun hs => hvisible
-        ((isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ _ _ _).mpr
-          ((isSilentStep_interleave_left_iff p₂ p₁ g₂ hg₁ hd τ _ _ _).mp hs)), rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true =>
-      exact .inl ⟨⟨⟨false⟩, rest⟩,
-        (isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ _ _ _).mpr
-          ((isSilentStep_interleave_left_iff p₂ p₁ g₂ hg₁ hd τ _ _ _).mp hsilent), rfl, rfl⟩
-    | false =>
-      exact .inl ⟨⟨⟨true⟩, rest⟩,
-        (isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ _ _ _).mpr
-          ((isSilentStep_interleave_right_iff p₂ p₁ g₁ hg₂ hd τ _ _ _).mp hsilent), rfl, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      exact ⟨⟨⟨false⟩, rest⟩, fun hs => hvisible
-        ((isSilentStep_interleave_left_iff p₂ p₁ g₂ hg₁ hd τ _ _ _).mpr
-          ((isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ _ _ _).mp hs)), rfl, rfl⟩
-    | false =>
-      exact ⟨⟨⟨true⟩, rest⟩, fun hs => hvisible
-        ((isSilentStep_interleave_right_iff p₂ p₁ g₁ hg₂ hd τ _ _ _).mpr
-          ((isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ _ _ _).mp hs)), rfl, rfl⟩
+  -- silence of each component's step agrees between the two orders
+  have first : ∀ s₁ s₂ (tr : (p₁.step s₁).tree.Path),
+      IsSilentStep (p₁.interleave p₂ f₁ f₂ c σ) (s₁, s₂) ⟨⟨true⟩, tr⟩ ↔
+        IsSilentStep (p₂.interleave p₁ g₁ g₂ d τ) (s₂, s₁) ⟨⟨false⟩, tr⟩ := fun s₁ s₂ tr => by
+    rw [isSilentStep_interleave_left_iff _ _ _ hf₁ hc,
+      isSilentStep_interleave_right_iff _ _ _ hg₂ hd]
+  have second : ∀ s₁ s₂ (tr : (p₂.step s₂).tree.Path),
+      IsSilentStep (p₁.interleave p₂ f₁ f₂ c σ) (s₁, s₂) ⟨⟨false⟩, tr⟩ ↔
+        IsSilentStep (p₂.interleave p₁ g₁ g₂ d τ) (s₂, s₁) ⟨⟨true⟩, tr⟩ := fun s₁ s₂ tr => by
+    rw [isSilentStep_interleave_right_iff _ _ _ hf₂ hc,
+      isSilentStep_interleave_left_iff _ _ _ hg₁ hd]
+  refine OpenProcessActivationEquiv.of_step_match (fun s t => (s.2, s.1) = t)
+    (fun ⟨s₁, s₂⟩ => ⟨(s₂, s₁), rfl⟩) (fun ⟨s₂, s₁⟩ => ⟨(s₁, s₂), rfl⟩) ?_ ?_ ?_ ?_
+  all_goals rintro ⟨s₁, s₂⟩ _ rfl ⟨⟨_ | _⟩, tr⟩ h
+  · exact .inl ⟨⟨⟨true⟩, tr⟩, (second s₁ s₂ tr).mp h, rfl⟩
+  · exact .inl ⟨⟨⟨false⟩, tr⟩, (first s₁ s₂ tr).mp h, rfl⟩
+  · exact ⟨⟨⟨true⟩, tr⟩, (second s₁ s₂ tr).not.mp h, rfl⟩
+  · exact ⟨⟨⟨false⟩, tr⟩, (first s₁ s₂ tr).not.mp h, rfl⟩
+  · exact .inl ⟨⟨⟨true⟩, tr⟩, (first s₁ s₂ tr).mpr h, rfl⟩
+  · exact .inl ⟨⟨⟨false⟩, tr⟩, (second s₁ s₂ tr).mpr h, rfl⟩
+  · exact ⟨⟨⟨true⟩, tr⟩, (first s₁ s₂ tr).not.mpr h, rfl⟩
+  · exact ⟨⟨⟨false⟩, tr⟩, (second s₁ s₂ tr).not.mpr h, rfl⟩
 
 /-- **Re-homing.** Changing the injections, scheduler node, and scheduler
 sampler of an interleaving preserves activation equivalence. -/
@@ -467,28 +372,9 @@ theorem interleave_rehome_activationEquiv
     (hf₁ : OpenNodeContext.PreservesActivation f₁) (hf₂ : OpenNodeContext.PreservesActivation f₂)
     (hg₁ : OpenNodeContext.PreservesActivation g₁) (hg₂ : OpenNodeContext.PreservesActivation g₂)
     (hc : c.boundary.isActivated = false) (hd : d.boundary.isActivated = false) :
-    OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave p₂ g₁ g₂ d τ) := by
-  have key : ∀ (s₁ : p₁.Proc) (s₂ : p₂.Proc)
-      (tr : ((p₁.interleave p₂ f₁ f₂ c σ).step (s₁, s₂)).tree.Path),
-      IsSilentStep (p₁.interleave p₂ f₁ f₂ c σ) (s₁, s₂) tr ↔
-        IsSilentStep (p₁.interleave p₂ g₁ g₂ d τ) (s₁, s₂) tr := by
-    rintro s₁ s₂ ⟨⟨b⟩, rest⟩
-    cases b
-    · exact (isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ _ _ _).trans
-        (isSilentStep_interleave_right_iff p₁ p₂ g₁ hg₂ hd τ _ _ _).symm
-    · exact (isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ _ _ _).trans
-        (isSilentStep_interleave_left_iff p₁ p₂ g₂ hg₁ hd τ _ _ _).symm
-  refine OpenProcessActivationEquiv.of_step_match Eq (fun s => ⟨s, rfl⟩) (fun s => ⟨s, rfl⟩)
-    ?_ ?_ ?_ ?_
-  all_goals rintro ⟨s₁, s₂⟩ _ rfl
-  · intro tr hsilent
-    exact .inl ⟨tr, (key s₁ s₂ tr).mp hsilent, rfl⟩
-  · intro tr hvisible
-    exact ⟨tr, fun hs => hvisible ((key s₁ s₂ tr).mpr hs), rfl⟩
-  · intro tr hsilent
-    exact .inl ⟨tr, (key s₁ s₂ tr).mpr hsilent, rfl⟩
-  · intro tr hvisible
-    exact ⟨tr, fun hs => hvisible ((key s₁ s₂ tr).mp hs), rfl⟩
+    OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave p₂ g₁ g₂ d τ) :=
+  (interleave_comm_activationEquiv p₁ p₂ σ τ hf₁ hf₂ hg₂ hg₁ hc hd).trans
+    (interleave_comm_activationEquiv p₂ p₁ τ τ hg₂ hg₁ hg₁ hg₂ hd hd)
 
 end Shapes
 
@@ -512,32 +398,19 @@ theorem interleave_unit_left_activationEquiv
     {c : OpenNodeContext.{u, w} Party Δ (ULift.{w, 0} Bool)}
     (hc : c.boundary.isActivated = false) (σ : m (ULift.{w, 0} Bool)) :
     OpenProcessActivationEquiv (u.interleave p f₁ f₂ c σ) p := by
+  have right_iff := isSilentStep_interleave_right_iff u p f₁ hf₂ hc σ
   refine OpenProcessActivationEquiv.of_step_match (fun s₁ s₂ => s₁.2 = s₂)
     (fun ⟨_, s⟩ => ⟨s, rfl⟩) (fun s => ⟨⟨default, s⟩, rfl⟩) ?_ ?_ ?_ ?_
-  all_goals intro ⟨t, s⟩ s₂ heq
-  all_goals subst heq
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true => exact .inr rfl
-    | false =>
-      exact .inl ⟨rest, (isSilentStep_interleave_right_iff u p f₁ hf₂ hc σ _ _ _).mp hsilent, rfl⟩
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      exact absurd ((isSilentStep_interleave_left_iff u p f₂ hf₁ hc σ _ _ _).mpr (hu t rest))
+  all_goals rintro ⟨t, s⟩ _ rfl
+  · rintro ⟨⟨_ | _⟩, tr⟩ hsilent
+    · exact .inl ⟨tr, (right_iff t s tr).mp hsilent, rfl⟩
+    · exact .inr rfl
+  · rintro ⟨⟨_ | _⟩, tr⟩ hvisible
+    · exact ⟨tr, (right_iff t s tr).not.mp hvisible, rfl⟩
+    · exact absurd ((isSilentStep_interleave_left_iff u p f₂ hf₁ hc σ t s tr).mpr (hu t tr))
         hvisible
-    | false =>
-      exact ⟨rest,
-        fun hs => hvisible ((isSilentStep_interleave_right_iff u p f₁ hf₂ hc σ _ _ _).mpr hs),
-        rfl⟩
-  · intro tr hsilent
-    exact .inl ⟨⟨⟨false⟩, tr⟩,
-      (isSilentStep_interleave_right_iff u p f₁ hf₂ hc σ _ _ _).mpr hsilent,
-      rfl⟩
-  · intro tr hvisible
-    exact ⟨⟨⟨false⟩, tr⟩,
-      fun hs => hvisible ((isSilentStep_interleave_right_iff u p f₁ hf₂ hc σ _ _ _).mp hs),
-      rfl⟩
+  · exact fun tr hsilent => .inl ⟨⟨⟨false⟩, tr⟩, (right_iff t s tr).mpr hsilent, rfl⟩
+  · exact fun tr hvisible => ⟨⟨⟨false⟩, tr⟩, (right_iff t s tr).not.mpr hvisible, rfl⟩
 
 /-- **Right absorption.** Interleaving a process all of whose steps are silent
 on the right is invisible to activation equivalence. -/
@@ -552,32 +425,9 @@ theorem interleave_unit_right_activationEquiv
     (hf₁ : OpenNodeContext.PreservesActivation f₁) (hf₂ : OpenNodeContext.PreservesActivation f₂)
     {c : OpenNodeContext.{u, w} Party Δ (ULift.{w, 0} Bool)}
     (hc : c.boundary.isActivated = false) (σ : m (ULift.{w, 0} Bool)) :
-    OpenProcessActivationEquiv (p.interleave u f₁ f₂ c σ) p := by
-  refine OpenProcessActivationEquiv.of_step_match (fun s₁ s₂ => s₁.1 = s₂)
-    (fun ⟨s, _⟩ => ⟨s, rfl⟩) (fun s => ⟨⟨s, default⟩, rfl⟩) ?_ ?_ ?_ ?_
-  all_goals intro ⟨s, t⟩ s₂ heq
-  all_goals subst heq
-  · rintro ⟨⟨b⟩, rest⟩ hsilent
-    match b with
-    | true =>
-      exact .inl ⟨rest, (isSilentStep_interleave_left_iff p u f₂ hf₁ hc σ _ _ _).mp hsilent, rfl⟩
-    | false => exact .inr rfl
-  · rintro ⟨⟨b⟩, rest⟩ hvisible
-    match b with
-    | true =>
-      exact ⟨rest,
-        fun hs => hvisible ((isSilentStep_interleave_left_iff p u f₂ hf₁ hc σ _ _ _).mpr hs),
-        rfl⟩
-    | false =>
-      exact absurd ((isSilentStep_interleave_right_iff p u f₁ hf₂ hc σ _ _ _).mpr (hu t rest))
-        hvisible
-  · intro tr hsilent
-    exact .inl ⟨⟨⟨true⟩, tr⟩,
-      (isSilentStep_interleave_left_iff p u f₂ hf₁ hc σ _ _ _).mpr hsilent, rfl⟩
-  · intro tr hvisible
-    exact ⟨⟨⟨true⟩, tr⟩,
-      fun hs => hvisible ((isSilentStep_interleave_left_iff p u f₂ hf₁ hc σ _ _ _).mp hs),
-      rfl⟩
+    OpenProcessActivationEquiv (p.interleave u f₁ f₂ c σ) p :=
+  (interleave_comm_activationEquiv p u σ σ hf₁ hf₂ hf₂ hf₁ hc hc).trans
+    (interleave_unit_left_activationEquiv u p hu hf₂ hf₁ hc σ)
 
 end Units
 
@@ -602,11 +452,7 @@ theorem OpenProcess.activationLTS_label_interleave_left
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₁.step s₁).tree.Path) :
     (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.label (s₁, s₂) ⟨⟨true⟩, tr⟩ =
       p₁.activationLTS.label s₁ tr := by
-  by_cases h : IsSilentStep p₁ s₁ tr
-  · rw [activationLTS_label_of_silent _ _ _ h, activationLTS_label_of_silent]
-    exact (isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ s₁ s₂ tr).mpr h
-  · rw [activationLTS_label_of_not_silent _ _ _ h, activationLTS_label_of_not_silent]
-    exact fun h' => h ((isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ s₁ s₂ tr).mp h')
+  classical exact if_congr (isSilentStep_interleave_left_iff p₁ p₂ f₂ hf₁ hc σ s₁ s₂ tr) rfl rfl
 
 /-- The activation label of a right-scheduled composite step is the component's label. -/
 theorem OpenProcess.activationLTS_label_interleave_right
@@ -621,11 +467,7 @@ theorem OpenProcess.activationLTS_label_interleave_right
     (s₁ : p₁.Proc) (s₂ : p₂.Proc) (tr : (p₂.step s₂).tree.Path) :
     (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.label (s₁, s₂) ⟨⟨false⟩, tr⟩ =
       p₂.activationLTS.label s₂ tr := by
-  by_cases h : IsSilentStep p₂ s₂ tr
-  · rw [activationLTS_label_of_silent _ _ _ h, activationLTS_label_of_silent]
-    exact (isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ s₁ s₂ tr).mpr h
-  · rw [activationLTS_label_of_not_silent _ _ _ h, activationLTS_label_of_not_silent]
-    exact fun h' => h ((isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ s₁ s₂ tr).mp h')
+  classical exact if_congr (isSilentStep_interleave_right_iff p₁ p₂ f₁ hf₂ hc σ s₁ s₂ tr) rfl rfl
 
 
 /-! ### Lifting component steps to the composite -/
@@ -661,22 +503,18 @@ theorem OpenProcess.activationLTS_silentSteps_interleave_left
     (hf₁ : OpenNodeContext.PreservesActivation f₁) (hc : c.boundary.isActivated = false)
     (σ : m (ULift.{w, 0} Bool)) {s₁ s₁' : p₁.Proc} (s₂ : p₂.Proc)
     (h : p₁.activationLTS.SilentSteps s₁ s₁') :
-    (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.SilentSteps (s₁, s₂) (s₁', s₂) := by
-  induction h with
-  | refl => exact Relation.ReflTransGen.refl
-  | tail _ hstep ih =>
-    exact ih.tail (activationLTS_step_interleave_left p₁ p₂ hf₁ hc σ s₂ hstep)
+    (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.SilentSteps (s₁, s₂) (s₁', s₂) :=
+  Relation.ReflTransGen.lift (·, s₂)
+    (fun _ _ hstep => activationLTS_step_interleave_left p₁ p₂ hf₁ hc σ s₂ hstep) _ _ h
 
 /-- Silent runs of the right component lift to the composite. -/
 theorem OpenProcess.activationLTS_silentSteps_interleave_right
     (hf₂ : OpenNodeContext.PreservesActivation f₂) (hc : c.boundary.isActivated = false)
     (σ : m (ULift.{w, 0} Bool)) (s₁ : p₁.Proc) {s₂ s₂' : p₂.Proc}
     (h : p₂.activationLTS.SilentSteps s₂ s₂') :
-    (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.SilentSteps (s₁, s₂) (s₁, s₂') := by
-  induction h with
-  | refl => exact Relation.ReflTransGen.refl
-  | tail _ hstep ih =>
-    exact ih.tail (activationLTS_step_interleave_right p₁ p₂ hf₂ hc σ s₁ hstep)
+    (p₁.interleave p₂ f₁ f₂ c σ).activationLTS.SilentSteps (s₁, s₂) (s₁, s₂') :=
+  Relation.ReflTransGen.lift (s₁, ·)
+    (fun _ _ hstep => activationLTS_step_interleave_right p₁ p₂ hf₂ hc σ s₁ hstep) _ _ h
 
 /-- Delay steps of the left component lift to the composite. -/
 theorem OpenProcess.activationLTS_delayStep_interleave_left
@@ -737,18 +575,14 @@ theorem OpenProcess.interleave_congr_left
     OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (q₁.interleave p₂ f₁ f₂ c τ) := by
   obtain ⟨rel, ⟨hfwd, hbwd⟩, htot₁, htot₂⟩ := h
   refine ⟨fun a b => rel a.1 b.1 ∧ a.2 = b.2, ⟨?_, ?_⟩, ?_, ?_⟩
-  · rintro ⟨s₁, s₂⟩ ⟨t₁, t₂⟩ ⟨hrel, hst⟩ lab u hstep
-    dsimp only at hrel hst
-    subst hst
+  · rintro ⟨s₁, s₂⟩ ⟨t₁, _⟩ ⟨hrel, rfl⟩ lab u hstep
     rcases activationLTS_step_interleave_cases p₁ p₂ hf₁ hf₂ hc σ hstep with
       ⟨s₁', hs, rfl⟩ | ⟨s₂', hs, rfl⟩
     · obtain ⟨t₁', hd, hrel'⟩ := hfwd hrel hs
       exact ⟨(t₁', s₂), activationLTS_delayStep_interleave_left q₁ p₂ hf₁ hc τ s₂ hd, hrel', rfl⟩
     · exact ⟨(t₁, s₂'), (activationLTS_step_interleave_right q₁ p₂ hf₂ hc τ t₁ hs).delay, hrel,
         rfl⟩
-  · rintro ⟨t₁, t₂⟩ ⟨s₁, s₂⟩ ⟨hrel, hst⟩ lab u hstep
-    dsimp only at hrel hst
-    subst hst
+  · rintro ⟨t₁, _⟩ ⟨s₁, s₂⟩ ⟨hrel, rfl⟩ lab u hstep
     rcases activationLTS_step_interleave_cases q₁ p₂ hf₁ hf₂ hc τ hstep with
       ⟨t₁', hs, rfl⟩ | ⟨t₂', hs, rfl⟩
     · obtain ⟨s₁', hd, hrel'⟩ := hbwd hrel hs
@@ -770,33 +604,10 @@ theorem OpenProcess.interleave_congr_right
     (hc : c.boundary.isActivated = false) (σ : m (ULift.{w, 0} Bool))
     {q₂ : OpenProcess.{u, v, w, w'} m Party Δ₂}
     (h : OpenProcessActivationEquiv p₂ q₂) (τ : m (ULift.{w, 0} Bool)) :
-    OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave q₂ f₁ f₂ c τ) := by
-  obtain ⟨rel, ⟨hfwd, hbwd⟩, htot₁, htot₂⟩ := h
-  refine ⟨fun a b => a.1 = b.1 ∧ rel a.2 b.2, ⟨?_, ?_⟩, ?_, ?_⟩
-  · rintro ⟨s₁, s₂⟩ ⟨t₁, t₂⟩ ⟨hst, hrel⟩ lab u hstep
-    dsimp only at hrel hst
-    subst hst
-    rcases activationLTS_step_interleave_cases p₁ p₂ hf₁ hf₂ hc σ hstep with
-      ⟨s₁', hs, rfl⟩ | ⟨s₂', hs, rfl⟩
-    · exact ⟨(s₁', t₂), (activationLTS_step_interleave_left p₁ q₂ hf₁ hc τ t₂ hs).delay, rfl,
-        hrel⟩
-    · obtain ⟨t₂', hd, hrel'⟩ := hfwd hrel hs
-      exact ⟨(s₁, t₂'), activationLTS_delayStep_interleave_right p₁ q₂ hf₂ hc τ s₁ hd, rfl, hrel'⟩
-  · rintro ⟨t₁, t₂⟩ ⟨s₁, s₂⟩ ⟨hst, hrel⟩ lab u hstep
-    dsimp only at hrel hst
-    subst hst
-    rcases activationLTS_step_interleave_cases p₁ q₂ hf₁ hf₂ hc τ hstep with
-      ⟨t₁', hs, rfl⟩ | ⟨t₂', hs, rfl⟩
-    · exact ⟨(t₁', s₂), (activationLTS_step_interleave_left p₁ p₂ hf₁ hc σ s₂ hs).delay, rfl,
-        hrel⟩
-    · obtain ⟨s₂', hd, hrel'⟩ := hbwd hrel hs
-      exact ⟨(s₁, s₂'), activationLTS_delayStep_interleave_right p₁ p₂ hf₂ hc σ s₁ hd, rfl, hrel'⟩
-  · rintro ⟨s₁, s₂⟩
-    obtain ⟨t₂, ht⟩ := htot₁ s₂
-    exact ⟨(s₁, t₂), rfl, ht⟩
-  · rintro ⟨t₁, t₂⟩
-    obtain ⟨s₂, hs⟩ := htot₂ t₂
-    exact ⟨(t₁, s₂), rfl, hs⟩
+    OpenProcessActivationEquiv (p₁.interleave p₂ f₁ f₂ c σ) (p₁.interleave q₂ f₁ f₂ c τ) :=
+  ((interleave_comm_activationEquiv p₁ p₂ σ σ hf₁ hf₂ hf₂ hf₁ hc hc).trans
+    (interleave_congr_left p₂ p₁ hf₂ hf₁ hc σ h τ)).trans
+    (interleave_comm_activationEquiv q₂ p₁ τ τ hf₂ hf₁ hf₁ hf₂ hc hc)
 
 /-! ### Re-decoration is a congruence -/
 
@@ -807,12 +618,7 @@ theorem OpenProcess.activationLTS_label_mapHom {Δ' : PortBoundary}
     (hh : OpenNodeContext.PreservesActivation h) (op : OpenProcess.{u, v, w, w'} m Party Δ)
     (s : op.Proc) (tr : (op.step s).tree.Path) :
     (op.mapHom h).activationLTS.label s tr = op.activationLTS.label s tr := by
-  by_cases hs : IsSilentStep op s tr
-  · rw [activationLTS_label_of_silent _ _ _ hs,
-      activationLTS_label_of_silent _ _ _ ((isSilentStep_mapHom_iff hh op s tr).mpr hs)]
-  · rw [activationLTS_label_of_not_silent _ _ _ hs,
-      activationLTS_label_of_not_silent _ _ _
-        (fun h' => hs ((isSilentStep_mapHom_iff hh op s tr).mp h'))]
+  classical exact if_congr (isSilentStep_mapHom_iff hh op s tr) rfl rfl
 
 /-- Re-decoration along an activation-preserving hom has the same activation steps. -/
 theorem OpenProcess.activationLTS_step_mapHom_iff {Δ' : PortBoundary}
@@ -820,12 +626,8 @@ theorem OpenProcess.activationLTS_step_mapHom_iff {Δ' : PortBoundary}
       (OpenNodeContext.{u, w} Party Δ')}
     (hh : OpenNodeContext.PreservesActivation h) (op : OpenProcess.{u, v, w, w'} m Party Δ)
     {s t : op.Proc} {lab : Option Unit} :
-    (op.mapHom h).activationLTS.Step s lab t ↔ op.activationLTS.Step s lab t := by
-  constructor
-  · rintro ⟨tr, hlab, hnext⟩
-    exact ⟨tr, (activationLTS_label_mapHom hh op s tr).symm.trans hlab, hnext⟩
-  · rintro ⟨tr, hlab, hnext⟩
-    exact ⟨tr, (activationLTS_label_mapHom hh op s tr).trans hlab, hnext⟩
+    (op.mapHom h).activationLTS.Step s lab t ↔ op.activationLTS.Step s lab t :=
+  exists_congr fun tr => and_congr_left' (by rw [activationLTS_label_mapHom hh op s tr])
 
 /-- Re-decoration along an activation-preserving hom has the same silent runs. -/
 theorem OpenProcess.activationLTS_silentSteps_mapHom_iff {Δ' : PortBoundary}
@@ -833,16 +635,9 @@ theorem OpenProcess.activationLTS_silentSteps_mapHom_iff {Δ' : PortBoundary}
       (OpenNodeContext.{u, w} Party Δ')}
     (hh : OpenNodeContext.PreservesActivation h) (op : OpenProcess.{u, v, w, w'} m Party Δ)
     {s t : op.Proc} :
-    (op.mapHom h).activationLTS.SilentSteps s t ↔ op.activationLTS.SilentSteps s t := by
-  constructor
-  · intro hst
-    induction hst with
-    | refl => exact Relation.ReflTransGen.refl
-    | tail _ hstep ih => exact ih.tail ((activationLTS_step_mapHom_iff hh op).mp hstep)
-  · intro hst
-    induction hst with
-    | refl => exact Relation.ReflTransGen.refl
-    | tail _ hstep ih => exact ih.tail ((activationLTS_step_mapHom_iff hh op).mpr hstep)
+    (op.mapHom h).activationLTS.SilentSteps s t ↔ op.activationLTS.SilentSteps s t :=
+  ⟨Relation.ReflTransGen.mono (fun _ _ => (activationLTS_step_mapHom_iff hh op).mp) s t,
+    Relation.ReflTransGen.mono (fun _ _ => (activationLTS_step_mapHom_iff hh op).mpr) s t⟩
 
 /-- Re-decoration along an activation-preserving hom has the same delay steps. -/
 theorem OpenProcess.activationLTS_delayStep_mapHom_iff {Δ' : PortBoundary}
@@ -854,13 +649,8 @@ theorem OpenProcess.activationLTS_delayStep_mapHom_iff {Δ' : PortBoundary}
   cases lab with
   | none => exact activationLTS_silentSteps_mapHom_iff hh op
   | some o =>
-    constructor
-    · rintro ⟨mid, hs, hv⟩
-      exact ⟨mid, (activationLTS_silentSteps_mapHom_iff hh op).mp hs,
-        (activationLTS_step_mapHom_iff hh op).mp hv⟩
-    · rintro ⟨mid, hs, hv⟩
-      exact ⟨mid, (activationLTS_silentSteps_mapHom_iff hh op).mpr hs,
-        (activationLTS_step_mapHom_iff hh op).mpr hv⟩
+    exact exists_congr fun mid => and_congr (activationLTS_silentSteps_mapHom_iff hh op)
+      (activationLTS_step_mapHom_iff hh op)
 
 /-- Activation equivalence is preserved by re-decoration along an
 activation-preserving hom. -/

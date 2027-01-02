@@ -142,8 +142,7 @@ theorem _root_.Interaction.SyntaxOver.TwoParty.pairedTypeTree_eq_ownerBased
             other := fun Cont => (x : X) → m (Cont x) }) := by
   apply congrArg Interaction.SyntaxOver.mk
   funext agent X role Cont
-  cases agent <;> cases role <;>
-        simp [PFunctor.Lens.id, TypeTree.Ownership.LocalView.node, perspective, typeTreePerspective]
+  cases agent <;> cases role <;> rfl
 
 /-- Functorial shape for the ordinary paired two-party syntax over plain type trees. -/
 @[expose, implicit_reducible]
@@ -255,12 +254,8 @@ theorem _root_.Interaction.SyntaxOver.TwoParty.pairedMonadicTypeTree_eq_ownerBas
           | .focal, ⟨_, ⟨bmP, _⟩⟩ => TypeTree.Ownership.LocalView.monadic bmP X
           | .counterpart, ⟨_, ⟨_, bmC⟩⟩ => TypeTree.Ownership.LocalView.monadic bmC X) := by
   apply congrArg Interaction.SyntaxOver.mk
-  funext agent X γ Cont
-  cases agent <;> cases γ with
-      | mk role bms =>
-          cases role <;>
-            simp [PFunctor.Lens.id, TypeTree.Ownership.LocalView.node, perspective,
-              typeTreePerspective, TypeTree.Ownership.LocalView.monadic]
+  funext agent X ⟨role, _⟩ Cont
+  cases agent <;> cases role <;> rfl
 
 /-- Functorial output map for role-dependent strategies. -/
 @[implicit_reducible]
@@ -284,51 +279,18 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Focal.mapOutput_id
     {m : Type u → Type u} [Functor m] [LawfulFunctor m]
     {spec : TypeTree} {roles : RoleDecoration spec} {A : PFunctor.FreeM.Path spec → Type u}
     (σ : StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal spec roles A) :
-    StrategyOver.TwoParty.Focal.mapOutput (fun _ x => x) σ = σ := by
+    StrategyOver.TwoParty.Focal.mapOutput (fun _ x => x) σ = σ :=
   match spec, roles with
-  | .done, roles =>
-      cases roles
-      rfl
-  | .node X rest, ⟨.sender, rRest⟩ =>
-      let F :
-          ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩)) →
-          ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩)) :=
-        fun xc => ⟨xc.1,
-          StrategyOver.TwoParty.Focal.mapOutput
-            (fun (p : PFunctor.FreeM.Path (rest xc.1)) (y : A ⟨xc.1, p⟩) => y) xc.2⟩
-      have hpair : F = id := by
-        funext xc
-        cases xc with
-        | mk x σ' =>
-            simp only [F]
-            have h :
-                StrategyOver.TwoParty.Focal.mapOutput
-                  (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y) σ' = σ' := by
-              simpa using
-                (@StrategyOver.TwoParty.Focal.mapOutput_id m _ _
-                  (rest x) (rRest x) (fun p => A ⟨x, p⟩) σ')
-            exact Sigma.ext rfl (heq_of_eq h)
-      simp only [StrategyOver.TwoParty.Focal.mapOutput, ShapeOver.mapOutput,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired, PFunctor.Lens.id]
-      change F <$> σ = σ
-      simp_all
-  | .node _ rest, ⟨.receiver, rRest⟩ =>
-      funext x
-      have hid : ∀ s : StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩),
-          StrategyOver.TwoParty.Focal.mapOutput
-            (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y) s = s :=
-        fun s =>
-          @StrategyOver.TwoParty.Focal.mapOutput_id m _ _
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩) s
-      simp only [StrategyOver.TwoParty.Focal.mapOutput, ShapeOver.mapOutput,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired, PFunctor.Lens.id]
-      calc (StrategyOver.TwoParty.Focal.mapOutput
-              (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y) ·) <$> σ x
-          = id <$> σ x := by congr 1; funext s; exact hid s
-        _ = σ x := LawfulFunctor.id_map (σ x)
+  | .done, _ => rfl
+  | .node _ _, ⟨.sender, _⟩ =>
+      calc
+        _ = id <$> σ := congrArg (· <$> σ) <| funext fun xc =>
+          congrArg (Sigma.mk xc.1) (StrategyOver.TwoParty.Focal.mapOutput_id xc.2)
+        _ = σ := id_map σ
+  | .node _ _, ⟨.receiver, _⟩ => funext fun x =>
+      calc
+        _ = id <$> σ x := congrArg (· <$> σ x) (funext StrategyOver.TwoParty.Focal.mapOutput_id)
+        _ = σ x := id_map (σ x)
 
 /-- Functorial output map for counterparts. -/
 @[implicit_reducible]
@@ -431,55 +393,19 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.mapOutput_id
     {m : Type u → Type u} [Functor m] [LawfulFunctor m]
     {spec : TypeTree} {roles : RoleDecoration spec} {A : PFunctor.FreeM.Path spec → Type u}
     (c : StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart spec roles A) :
-    StrategyOver.TwoParty.Counterpart.mapOutput (fun _ x => x) c = c := by
+    StrategyOver.TwoParty.Counterpart.mapOutput (fun _ x => x) c = c :=
   match spec, roles with
-  | .done, roles =>
-      cases roles
-      simp [StrategyOver.TwoParty.Counterpart.mapOutput, ShapeOver.mapOutput]
-  | .node _ rest, ⟨.sender, rRest⟩ =>
-      funext x
-      have hid : ∀ c' : StrategyOver
-            (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩),
-          StrategyOver.TwoParty.Counterpart.mapOutput
-            (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y) c' = c' :=
-        fun c' =>
-          @StrategyOver.TwoParty.Counterpart.mapOutput_id m _ _
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩) c'
-      simp only [StrategyOver.TwoParty.Counterpart.mapOutput, ShapeOver.mapOutput,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired, PFunctor.Lens.id]
-      change
-        (StrategyOver.TwoParty.Counterpart.mapOutput
-          (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y)) <$> c x = c x
-      calc (StrategyOver.TwoParty.Counterpart.mapOutput (fun p y => y) ·) <$> c x
-          = id <$> c x := by congr 1; funext c'; exact hid c'
-        _ = c x := LawfulFunctor.id_map (c x)
-  | .node X rest, ⟨.receiver, rRest⟩ =>
-      let F :
-          ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩)) →
-          ((x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-            (rest x) (rRest x) (fun p => A ⟨x, p⟩)) :=
-        fun xc => ⟨xc.1,
-          StrategyOver.TwoParty.Counterpart.mapOutput
-            (fun (p : PFunctor.FreeM.Path (rest xc.1)) (y : A ⟨xc.1, p⟩) => y) xc.2⟩
-      have hpair :
-          F = id := by
-        funext xc
-        cases xc with
-        | mk x c' =>
-            simp only [F]
-            have h :
-                StrategyOver.TwoParty.Counterpart.mapOutput
-                  (fun (p : PFunctor.FreeM.Path (rest x)) (y : A ⟨x, p⟩) => y) c' = c' := by
-              simpa using
-                (@StrategyOver.TwoParty.Counterpart.mapOutput_id m _ _
-                  (rest x) (rRest x) (fun p => A ⟨x, p⟩) c')
-            exact Sigma.ext rfl (heq_of_eq h)
-      simp only [StrategyOver.TwoParty.Counterpart.mapOutput, ShapeOver.mapOutput,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired, PFunctor.Lens.id]
-      change F <$> c = c
-      simp_all
+  | .done, _ => rfl
+  | .node _ _, ⟨.sender, _⟩ => funext fun x =>
+      calc
+        _ = id <$> c x :=
+          congrArg (· <$> c x) (funext StrategyOver.TwoParty.Counterpart.mapOutput_id)
+        _ = c x := id_map (c x)
+  | .node _ _, ⟨.receiver, _⟩ =>
+      calc
+        _ = id <$> c := congrArg (· <$> c) <| funext fun xc =>
+          congrArg (Sigma.mk xc.1) (StrategyOver.TwoParty.Counterpart.mapOutput_id xc.2)
+        _ = c := id_map c
 
 /-- Lift a deterministic counterpart into any monad.
 
@@ -505,7 +431,7 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.liftId_done
     {Output : PFunctor.FreeM.Path TypeTree.done → Type u} (out : Output PUnit.unit) :
     StrategyOver.TwoParty.Counterpart.liftId (m := m) (spec := TypeTree.done)
       (roles := PUnit.unit) out = out := by
-  simp only [StrategyOver.TwoParty.Counterpart.liftId]
+  rfl
 
 @[simp]
 theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.liftId_sender
@@ -517,7 +443,7 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.liftId_sender
     StrategyOver.TwoParty.Counterpart.liftId (m := m) (spec := TypeTree.node X rest)
       (roles := ⟨.sender, rRest⟩) observe =
         fun x => pure (StrategyOver.TwoParty.Counterpart.liftId (observe x)) := by
-  simp only [StrategyOver.TwoParty.Counterpart.liftId]
+  rfl
 
 @[simp]
 theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.liftId_receiver
@@ -529,7 +455,7 @@ theorem _root_.Interaction.StrategyOver.TwoParty.Counterpart.liftId_receiver
     StrategyOver.TwoParty.Counterpart.liftId (m := m) (spec := TypeTree.node X rest)
       (roles := ⟨.receiver, rRest⟩) choice =
         pure ⟨choice.1, StrategyOver.TwoParty.Counterpart.liftId choice.2⟩ := by
-  simp only [StrategyOver.TwoParty.Counterpart.liftId]
+  rfl
 
 /-- The participant-indexed output family for a two-party run.
 
@@ -629,14 +555,7 @@ theorem _root_.Interaction.InteractionOver.TwoParty.run_paired_sender
         (I := InteractionOver.TwoParty.pairedTypeTree m) (spec := rest xc.1)
         (ctxs := rRest xc.1)
         (participantProfile xc.2 dualNext) collectParticipantOutputs
-      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) := by
-  simp only [InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
-    SyntaxOver.TwoParty.pairedTypeTree, participantOutputFamily, participantProfile,
-    collectParticipantOutputs]
-  apply congrArg (fun k => send >>= k)
-  funext xc
-  apply congrArg (fun k => dualFn xc.1 >>= k)
-  funext dualNext
+      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) :=
   rfl
 
 @[simp]
@@ -664,14 +583,7 @@ theorem _root_.Interaction.InteractionOver.TwoParty.run_paired_receiver
         (I := InteractionOver.TwoParty.pairedTypeTree m) (spec := rest xc.1)
         (ctxs := rRest xc.1)
         (participantProfile next xc.2) collectParticipantOutputs
-      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) := by
-  simp only [InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
-    SyntaxOver.TwoParty.pairedTypeTree, participantOutputFamily, participantProfile,
-    collectParticipantOutputs]
-  apply congrArg (fun k => dualSample >>= k)
-  funext xc
-  apply congrArg (fun k => respond xc.1 >>= k)
-  funext next
+      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) :=
   rfl
 
 /-- Running a paired profile after mapping both participant outputs is the same
@@ -696,95 +608,28 @@ theorem _root_.Interaction.InteractionOver.TwoParty.run_paired_mapOutput_mapOutp
         InteractionOver.runTypeTree
           (I := InteractionOver.TwoParty.pairedTypeTree m) (spec := spec) (ctxs := roles)
           (participantProfile strat cpt) collectParticipantOutputs := by
-  let rec go
-      (spec : TypeTree) (roles : RoleDecoration spec)
-      {OutputP OutputP' OutputC OutputC' : PFunctor.FreeM.Path spec → Type u}
-      (fP : ∀ tr, OutputP tr → OutputP' tr)
-      (fC : ∀ tr, OutputC tr → OutputC' tr)
-      (strat : StrategyOver
-        (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal spec roles OutputP)
-      (cpt : StrategyOver
-        (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart spec roles OutputC) :
-      InteractionOver.runTypeTree
-        (I := InteractionOver.TwoParty.pairedTypeTree m) (spec := spec) (ctxs := roles)
-        (participantProfile
-        (StrategyOver.TwoParty.Focal.mapOutput fP strat)
-        (StrategyOver.TwoParty.Counterpart.mapOutput fC cpt))
-        collectParticipantOutputs =
-        (fun z => ⟨z.1, fP z.1 z.2.1, fC z.1 z.2.2⟩) <$>
-          InteractionOver.runTypeTree
-            (I := InteractionOver.TwoParty.pairedTypeTree m) (spec := spec) (ctxs := roles)
-            (participantProfile strat cpt) collectParticipantOutputs := by
-    match spec, roles with
-    | .done, roles =>
-        cases roles
-        simp [StrategyOver.TwoParty.Focal.mapOutput,
-          StrategyOver.TwoParty.Counterpart.mapOutput, ShapeOver.mapOutput,
-          InteractionOver.runTypeTree,
-          participantProfile, collectParticipantOutputs]
-    | .node X rest, ⟨.sender, rRest⟩ =>
-        simp only [StrategyOver.TwoParty.Focal.mapOutput,
-          StrategyOver.TwoParty.Counterpart.mapOutput]
-        simp only [InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
-          InteractionOver.TwoParty.paired, SyntaxOver.TwoParty.pairedTypeTree,
-          participantOutputFamily, participantProfile, collectParticipantOutputs, bind_pure_comp]
-        refine (bind_map_left
-          (fun xc =>
-            (⟨xc.1, StrategyOver.TwoParty.Focal.mapOutput (fun p => fP ⟨xc.1, p⟩) xc.2⟩ :
-              (x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.focal
-                (rest x) (rRest x) (fun tr => OutputP' ⟨x, tr⟩)))
-          strat _).trans ?_
-        simp only [map_bind, Functor.map_map]
-        refine congrArg (fun k => strat >>= k) ?_
-        funext xc
-        refine (bind_map_left
-          (fun cNext =>
-            StrategyOver.TwoParty.Counterpart.mapOutput (fun p => fC ⟨xc.1, p⟩) cNext)
-          (cpt xc.1) _).trans ?_
-        refine congrArg (fun k => cpt xc.1 >>= k) ?_
-        funext cNext
-        let addPrefix :
-            ((tr : PFunctor.FreeM.Path (rest xc.1)) × (fun tr => OutputP' ⟨xc.1, tr⟩) tr ×
-              (fun tr => OutputC' ⟨xc.1, tr⟩) tr) →
-            ((tr : PFunctor.FreeM.Path (TypeTree.node _ rest)) × OutputP' tr × OutputC' tr) :=
-          fun a => ⟨⟨xc.1, a.1⟩, a.2.1, a.2.2⟩
-        have h := congrArg (fun z => addPrefix <$> z)
-          (go (rest xc.1) (rRest xc.1) (fun tr => fP ⟨xc.1, tr⟩) (fun tr => fC ⟨xc.1, tr⟩)
-            xc.2 cNext)
-        rw [Functor.map_map] at h
-        exact h
-    | .node X rest, ⟨.receiver, rRest⟩ =>
-        simp only [StrategyOver.TwoParty.Focal.mapOutput,
-          StrategyOver.TwoParty.Counterpart.mapOutput]
-        simp only [InteractionOver.runTypeTree, InteractionOver.TwoParty.pairedTypeTree,
-          InteractionOver.TwoParty.paired, SyntaxOver.TwoParty.pairedTypeTree,
-          participantOutputFamily, participantProfile, collectParticipantOutputs, bind_pure_comp]
-        refine (bind_map_left
-          (fun xc =>
-            (⟨xc.1, StrategyOver.TwoParty.Counterpart.mapOutput
-              (fun p => fC ⟨xc.1, p⟩) xc.2⟩ :
-              (x : X) × StrategyOver (SyntaxOver.TwoParty.pairedTypeTree m) Participant.counterpart
-                (rest x) (rRest x) (fun tr => OutputC' ⟨x, tr⟩)))
-          cpt _).trans ?_
-        simp only [map_bind, Functor.map_map]
-        refine congrArg (fun k => cpt >>= k) ?_
-        funext xc
-        refine (bind_map_left
-          (fun next => StrategyOver.TwoParty.Focal.mapOutput (fun p => fP ⟨xc.1, p⟩) next)
-          (strat xc.1) _).trans ?_
-        refine congrArg (fun k => strat xc.1 >>= k) ?_
-        funext next
-        let addPrefix :
-            ((tr : PFunctor.FreeM.Path (rest xc.1)) × (fun tr => OutputP' ⟨xc.1, tr⟩) tr ×
-              (fun tr => OutputC' ⟨xc.1, tr⟩) tr) →
-            ((tr : PFunctor.FreeM.Path (TypeTree.node _ rest)) × OutputP' tr × OutputC' tr) :=
-          fun a => ⟨⟨xc.1, a.1⟩, a.2.1, a.2.2⟩
-        have h := congrArg (fun z => addPrefix <$> z)
-          (go (rest xc.1) (rRest xc.1) (fun tr => fP ⟨xc.1, tr⟩) (fun tr => fC ⟨xc.1, tr⟩)
-            next xc.2)
-        rw [Functor.map_map] at h
-        exact h
-  exact go spec roles fP fC strat cpt
+  match spec, roles with
+  | .done, _ => exact .symm (map_pure _ _)
+  | .node _ _, ⟨.sender, _⟩ =>
+      rw [InteractionOver.TwoParty.run_paired_sender strat cpt]
+      refine (InteractionOver.TwoParty.run_paired_sender
+        ((fun xc => ⟨xc.1, StrategyOver.TwoParty.Focal.mapOutput
+          (fun tr => fP ⟨xc.1, tr⟩) xc.2⟩) <$> strat)
+        (fun x => StrategyOver.TwoParty.Counterpart.mapOutput
+          (fun tr => fC ⟨x, tr⟩) <$> cpt x)).trans ?_
+      simp only [bind_map_left, map_bind, map_pure,
+        InteractionOver.TwoParty.run_paired_mapOutput_mapOutput]
+      rfl
+  | .node _ _, ⟨.receiver, _⟩ =>
+      rw [InteractionOver.TwoParty.run_paired_receiver strat cpt]
+      refine (InteractionOver.TwoParty.run_paired_receiver
+        (fun x => StrategyOver.TwoParty.Focal.mapOutput
+          (fun tr => fP ⟨x, tr⟩) <$> strat x)
+        ((fun xc => ⟨xc.1, StrategyOver.TwoParty.Counterpart.mapOutput
+          (fun tr => fC ⟨xc.1, tr⟩) xc.2⟩) <$> cpt)).trans ?_
+      simp only [bind_map_left, map_bind, map_pure,
+        InteractionOver.TwoParty.run_paired_mapOutput_mapOutput]
+      rfl
 
 @[simp]
 theorem run_done {m : Type u → Type u} [Monad m]
@@ -812,8 +657,8 @@ theorem run_sender {m : Type u → Type u} [Monad m]
       let xc ← send
       let dualNext ← dualFn xc.1
       let tailOut ← run (rest xc.1) (rRest xc.1) xc.2 dualNext
-      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) := by
-  simpa [run] using InteractionOver.TwoParty.run_paired_sender send dualFn
+      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) :=
+  InteractionOver.TwoParty.run_paired_sender send dualFn
 
 @[simp]
 theorem run_receiver {m : Type u → Type u} [Monad m]
@@ -830,8 +675,8 @@ theorem run_receiver {m : Type u → Type u} [Monad m]
       let xc ← dualSample
       let next ← respond xc.1
       let tailOut ← run (rest xc.1) (rRest xc.1) next xc.2
-      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) := by
-  simpa [run] using InteractionOver.TwoParty.run_paired_receiver respond dualSample
+      pure ⟨⟨xc.1, tailOut.1⟩, tailOut.2⟩) :=
+  InteractionOver.TwoParty.run_paired_receiver respond dualSample
 
 /-- Running after mapping the focal and counterpart outputs is the same as running first and
 mapping the two outputs in the result. -/
@@ -848,10 +693,8 @@ theorem run_mapOutput_mapOutput
     run spec roles (StrategyOver.TwoParty.Focal.mapOutput fP strat)
       (StrategyOver.TwoParty.Counterpart.mapOutput fC cpt) =
       (fun z => ⟨z.1, fP z.1 z.2.1, fC z.1 z.2.2⟩) <$>
-        run spec roles strat cpt := by
-  simpa [run] using
-    (InteractionOver.TwoParty.run_paired_mapOutput_mapOutput (m := m)
-      fP fC strat cpt)
+        run spec roles strat cpt :=
+  InteractionOver.TwoParty.run_paired_mapOutput_mapOutput fP fC strat cpt
 
 /--
 View a strategy over a constant monad decoration as an ordinary single-monad
@@ -909,31 +752,11 @@ def _root_.Interaction.StrategyOver.TwoParty.Focal.toConstantMonadsHom
   mapNode_map := by
     intro X role A B C D f₁ f₂ g₁ g₂ comm node
     cases role
-    · have hfun :
-          (fun dx : (d : (PFunctor.Lens.id TypeTree.basePFunctor).toFunA X) × A d =>
-            Sigma.mk dx.1 (g₁ dx.1 (f₁ dx.1 dx.2))) =
-          (fun dx : (d : (PFunctor.Lens.id TypeTree.basePFunctor).toFunA X) × A d =>
-            Sigma.mk dx.1 (g₂ dx.1 (f₂ dx.1 dx.2))) := by grind
-      simpa [ShapeOver.TwoParty.Focal.monadicTypeTree, SyntaxOver.TwoParty.Focal.monadicTypeTree,
-        ShapeOver.comap, SyntaxOver.comap, ShapeOver.forAgent, SyntaxOver.forAgent,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired,
-        SyntaxOver.TwoParty.pairedTypeTree, SyntaxOver.TwoParty.paired,
-        RoleMonadContext.diagonal, TypeTree.Node.Context.extendMap, TypeTree.Node.ContextHom.id,
-        ShapeOver.TwoParty.pairedMonadicTypeTree, ShapeOver.TwoParty.pairedMonadic,
-        SyntaxOver.TwoParty.pairedMonadicTypeTree, SyntaxOver.TwoParty.pairedMonadic,
-        Functor.map_map]
-        using congrArg (fun h => h <$> node) hfun
+    · change (_ <$> _ <$> node : m _) = _ <$> _ <$> node
+      simp only [Functor.map_map, comm]
     · funext x
-      have hfun : (fun y : A x => g₁ x (f₁ x y)) = (fun y : A x => g₂ x (f₂ x y)) := by grind
-      simpa [ShapeOver.TwoParty.Focal.monadicTypeTree, SyntaxOver.TwoParty.Focal.monadicTypeTree,
-        ShapeOver.comap, SyntaxOver.comap, ShapeOver.forAgent, SyntaxOver.forAgent,
-        ShapeOver.TwoParty.pairedTypeTree, ShapeOver.TwoParty.paired,
-        SyntaxOver.TwoParty.pairedTypeTree, SyntaxOver.TwoParty.paired,
-        RoleMonadContext.diagonal, TypeTree.Node.Context.extendMap, TypeTree.Node.ContextHom.id,
-        ShapeOver.TwoParty.pairedMonadicTypeTree, ShapeOver.TwoParty.pairedMonadic,
-        SyntaxOver.TwoParty.pairedMonadicTypeTree, SyntaxOver.TwoParty.pairedMonadic,
-        Functor.map_map]
-        using congrArg (fun h => h <$> node x) hfun
+      change (_ <$> _ <$> node x : m _) = _ <$> _ <$> node x
+      simp only [Functor.map_map, comm]
 
 /--
 View an ordinary single-monad role strategy as a monadic focal strategy by

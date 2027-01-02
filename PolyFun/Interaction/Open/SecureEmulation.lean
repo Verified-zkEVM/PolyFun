@@ -126,17 +126,15 @@ theorem trans {W₁ W₂ W₃ : T.Obj Δ} (h₁₂ : SecurelyEmulates W₁ W₂ 
 preserves secure emulation. -/
 theorem congr_left {real' real ideal : T.Obj Δ} (h : Emulates real' real Obs)
     (hsec : SecurelyEmulates real ideal Obs) :
-    SecurelyEmulates real' ideal Obs := by
-  obtain ⟨f, hf⟩ := hsec
-  exact ⟨f, fun K => Obs.equiv.trans (h.compare K) (hf K)⟩
+    SecurelyEmulates real' ideal Obs :=
+  trans ⟨id, h.compare⟩ hsec
 
 /-- Replacing the ideal system by one that unconditionally emulates it
 preserves secure emulation. -/
 theorem congr_right {real ideal ideal' : T.Obj Δ} (h : Emulates ideal ideal' Obs)
     (hsec : SecurelyEmulates real ideal Obs) :
-    SecurelyEmulates real ideal' Obs := by
-  obtain ⟨f, hf⟩ := hsec
-  exact ⟨f, fun K => Obs.equiv.trans (hf K) (h.compare (f K))⟩
+    SecurelyEmulates real ideal' Obs :=
+  hsec.trans ⟨id, h.compare⟩
 
 /-- If every closed system is `Obs`-related to some closure of `ideal`, then every open
 system securely emulates `ideal`. The simulator replaces each context `K` by a context whose

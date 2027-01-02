@@ -111,9 +111,8 @@ theorem alwaysState_mono
     {P : Type v} {process : ProcessOver P Γ}
     {P Q : StatePred process}
     (himp : ∀ p, P p → Q p) :
-    ∀ {run : ProcessOver.Run process}, AlwaysState P run → AlwaysState Q run := by
-  intro run hP n
-  exact himp _ (hP n)
+    ∀ {run : ProcessOver.Run process}, AlwaysState P run → AlwaysState Q run :=
+  fun hP n => himp _ (hP n)
 
 /-- Monotonicity of `EventuallyState`. -/
 theorem eventuallyState_mono
@@ -121,9 +120,8 @@ theorem eventuallyState_mono
     {P : Type v} {process : ProcessOver P Γ}
     {P Q : StatePred process}
     (himp : ∀ p, P p → Q p) :
-    ∀ {run : ProcessOver.Run process}, EventuallyState P run → EventuallyState Q run := by
-  rintro run ⟨n, hP⟩
-  exact ⟨n, himp _ hP⟩
+    ∀ {run : ProcessOver.Run process}, EventuallyState P run → EventuallyState Q run :=
+  fun ⟨n, hP⟩ => ⟨n, himp _ hP⟩
 
 /-- Monotonicity of `InfinitelyOftenState`. -/
 theorem infinitelyOftenState_mono
@@ -188,9 +186,8 @@ theorem alwaysState_of_safe
     {P : ProcessOver.Run.StatePred system.toProcess}
     (himp : ∀ p, PFunctor.DynSystem.SafetySpec.Safe system p → P p) :
     ∀ {run : ProcessOver.Run system.toProcess},
-      Safe system run → ProcessOver.Run.AlwaysState P run := by
-  intro run hsafe n
-  exact himp _ (hsafe n)
+      Safe system run → ProcessOver.Run.AlwaysState P run :=
+  ProcessOver.Run.alwaysState_mono himp
 
 end SafetySpec
 

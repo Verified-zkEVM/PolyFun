@@ -90,12 +90,9 @@ concurrent spec still exposes enabled frontier events.
 -/
 theorem isEmpty_of_not_live : {S : Spec} → ¬ S.IsLive → Front S → False
   | .done, _, event => nomatch event
-  | .node _ _, h, _ => (h trivial).elim
-  | .par left right, h, event => by
-      simp only [Spec.isLive_par, not_or] at h
-      exact match event with
-        | .left event => isEmpty_of_not_live h.1 event
-        | .right event => isEmpty_of_not_live h.2 event
+  | .node _ _, h, _ => h trivial
+  | .par _ _, h, .left event => isEmpty_of_not_live (fun hleft => h (.inl hleft)) event
+  | .par _ _, h, .right event => isEmpty_of_not_live (fun hright => h (.inr hright)) event
 
 @[simp, grind =]
 theorem residual_move {Moves : Type u} {rest : Moves → Spec} (x : Moves) :

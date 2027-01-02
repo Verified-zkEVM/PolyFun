@@ -143,9 +143,7 @@ theorem runTokenOpen_replicate_step
       runTokenCharged impl charge fuel state := by
   induction fuel generalizing state with
   | zero => rfl
-  | succ fuel ih =>
-    simp only [runTokenOpen, runTokenCharged, List.replicate_succ, chargedFoldlM] at ih ⊢
-    exact bind_congr fun s => by rw [ih]; rfl
+  | succ fuel ih => exact bind_congr fun s => congrArg (Functor.map _) (ih s)
 
 /-- The token runner is the fold of `tokenStep` over its fuel. -/
 theorem runToken_eq_foldlM (impl : (id : Node) → Handler (StateT S m) (network.effect id))
@@ -154,9 +152,7 @@ theorem runToken_eq_foldlM (impl : (id : Node) → Handler (StateT S m) (network
       (List.replicate fuel ()).foldlM (fun s e => tokenStep impl e s) state := by
   induction fuel generalizing state with
   | zero => rfl
-  | succ fuel ih =>
-    rw [List.replicate_succ, List.foldlM_cons, runToken]
-    exact bind_congr fun s => ih s
+  | succ fuel ih => exact bind_congr ih
 
 /-- The FIFO runner is the fold of `fifoStep` over its schedule. -/
 theorem runFIFO_eq_foldlM (impl : (id : Node) → Handler (StateT S m) (network.effect id))
@@ -164,9 +160,7 @@ theorem runFIFO_eq_foldlM (impl : (id : Node) → Handler (StateT S m) (network.
     runFIFO impl schedule state = schedule.foldlM (fun s a => fifoStep impl a s) state := by
   induction schedule generalizing state with
   | nil => rfl
-  | cons a rest ih =>
-    rw [List.foldlM_cons, runFIFO]
-    exact bind_congr fun s => ih s
+  | cons a rest ih => exact bind_congr ih
 
 variable [LawfulMonad m]
 
@@ -212,12 +206,10 @@ theorem runTokenCharged_one (impl : (id : Node) → Handler (StateT S m) (networ
     (fuel : ℕ) (state next : State network S) (work : ℕ)
     (h : CanReturn (runTokenCharged impl Charge.one fuel state) (next, work)) :
     work = fuel ∧ next.elapsed = state.elapsed + work := by
-  have hw : work = fuel := by
+  obtain rfl : work = fuel := by
     simpa using chargedFoldlM_const (step := tokenStep impl) 1 _ state next work h
-  refine ⟨hw, ?_⟩
-  have hrun : CanReturn (runToken impl fuel state) next :=
-    (canReturn_runToken_iff_runTokenCharged impl Charge.one fuel state next).2 ⟨work, h⟩
-  rw [elapsed_runToken impl fuel state next hrun, hw]
+  exact ⟨rfl, elapsed_runToken impl work state next
+    ((canReturn_runToken_iff_runTokenCharged impl Charge.one work state next).2 ⟨work, h⟩)⟩
 
 /-- Under the unit charge, the work of a FIFO result is its schedule length, deliveries included,
 which is also its `elapsed` increment. -/
@@ -225,12 +217,10 @@ theorem runFIFOCharged_one (impl : (id : Node) → Handler (StateT S m) (network
     (schedule : List (Activation Node)) (state next : State network S) (work : ℕ)
     (h : CanReturn (runFIFOCharged impl Charge.one schedule state) (next, work)) :
     work = schedule.length ∧ next.elapsed = state.elapsed + work := by
-  have hw : work = schedule.length := by
+  obtain rfl : work = schedule.length := by
     simpa using chargedFoldlM_const (step := fifoStep impl) 1 _ state next work h
-  refine ⟨hw, ?_⟩
-  have hrun : CanReturn (runFIFO impl schedule state) next :=
-    (canReturn_runFIFO_iff_runFIFOCharged impl Charge.one schedule state next).2 ⟨work, h⟩
-  rw [elapsed_runFIFO impl schedule state next hrun, hw]
+  exact ⟨rfl, elapsed_runFIFO impl schedule state next
+    ((canReturn_runFIFO_iff_runFIFOCharged impl Charge.one schedule state next).2 ⟨_, h⟩)⟩
 
 end Exact
 

@@ -322,33 +322,24 @@ def mk : (spec : TypeTree.{u}) → Decoration Γ spec → Decorated Γ
 theorem shape_mk : (spec : TypeTree.{u}) → (d : Decoration Γ spec) →
     Decorated.shape (Decorated.mk spec d) = spec
   | .done, _ => rfl
-  | .node X rest, ⟨_, dRest⟩ => by
-    change TypeTree.node X (fun x => Decorated.shape (Decorated.mk (rest x) (dRest x))) =
-      TypeTree.node X rest
-    exact congr_arg (TypeTree.node X) (funext fun x => shape_mk (rest x) (dRest x))
+  | .node X rest, ⟨_, dRest⟩ =>
+    congr_arg (TypeTree.node X) (funext fun x => shape_mk (rest x) (dRest x))
 
 theorem decoration_mk : (spec : TypeTree.{u}) → (d : Decoration Γ spec) →
     Decorated.decoration (Decorated.mk spec d) ≍ d
   | .done, ⟨⟩ => HEq.rfl
-  | .node X rest, ⟨γ, dRest⟩ => by
-    change ((γ, fun x => Decorated.decoration (Decorated.mk (rest x) (dRest x))) :
-        Γ X × (∀ x, Decoration Γ
-          (Decorated.shape (Decorated.mk (rest x) (dRest x))))) ≍
-      ((γ, dRest) : Γ X × (∀ x, Decoration Γ (rest x)))
-    refine Prod.mk_heq ?_
-    refine Function.hfunext rfl ?_
-    intro x y hxy
-    cases hxy
-    exact decoration_mk (rest x) (dRest x)
+  | .node _ rest, ⟨_, dRest⟩ =>
+    Prod.mk_heq <| Function.hfunext rfl fun x _ hx => by
+      cases hx
+      exact decoration_mk (rest x) (dRest x)
 
 @[simp]
 theorem mk_shape_decoration : (ds : Decorated Γ) →
     Decorated.mk (Decorated.shape ds) (Decorated.decoration ds) = ds
   | .pure _ => rfl
-  | .liftBind ⟨X, γ⟩ rest => by
-    refine congr_arg (PFunctor.FreeM.liftBind (P := Γ.toPFunctor) ⟨X, γ⟩) ?_
-    funext x
-    exact mk_shape_decoration (rest x)
+  | .liftBind ⟨X, γ⟩ rest =>
+    congr_arg (PFunctor.FreeM.liftBind (P := Γ.toPFunctor) ⟨X, γ⟩)
+      (funext fun x => mk_shape_decoration (rest x))
 
 end Decorated
 
@@ -413,10 +404,9 @@ theorem map_ofOver
         (α := PUnit.{u+1}) (A := B) spec
         (Decoration.Schema.map f spec d)
         (PFunctor.FreeM.Displayed.Decoration.Over.mapBase (P := TypeTree.basePFunctor)
-          (α := PUnit.{u+1}) f g spec d r)
-  | spec, d, r =>
-      PFunctor.FreeM.Displayed.Decoration.map_ofOver (P := TypeTree.basePFunctor)
-        (α := PUnit.{u+1}) f g spec d r
+          (α := PUnit.{u+1}) f g spec d r) :=
+  PFunctor.FreeM.Displayed.Decoration.map_ofOver (P := TypeTree.basePFunctor)
+    (α := PUnit.{u+1}) f g
 
 /--
 `Decoration.Schema.telescope S spec` packages the staged telescope view of
@@ -503,7 +493,6 @@ theorem mapView_id
     {Γ : Node.Context.{u, v}} {S : Node.Schema Γ} :
     (spec : TypeTree) → (d : View S spec) →
     mapView (Node.Schema.SchemaMap.id S) spec d = d := by
-  intro spec d
   simp [mapView]
 
 theorem mapView_comp
@@ -513,7 +502,6 @@ theorem mapView_comp
     (spec : TypeTree) → (d : View S spec) →
     mapView g spec (mapView f spec d) =
       mapView (Node.Schema.SchemaMap.comp g f) spec d := by
-  intro spec d
   simp [mapView, Decoration.Schema.map_comp]
 
 namespace Prefix
