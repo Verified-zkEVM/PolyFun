@@ -278,6 +278,12 @@ Polynomial-specific dependent lookup remains in PolyFun. The
 [module API guide](module-api.md#monoid-traces-and-dependent-events) explains
 these laws and the dependent-event elaboration boundary.
 
+The [path bounds](../guides/cost.md) apply to CSLib's `PFunctor.FreeM` with dependent
+replies. Keep the visit lemmas in PolyFun while they use `Path.ofHandler` and `Path.positions`.
+The odd-count argument finds an accepting path through all designated requests. A lower bound
+on the depth of a Boolean decision tree alone does not supply that witness. Results about
+the trees themselves belong in the [Frontier package](../../PolyFunFrontier/README.md).
+
 The ordinary-import regressions for
 [objects](../../PolyFunTest/ModuleAPI/FreePolynomial.lean),
 [paths](../../PolyFunTest/ModuleAPI/DependentPaths.lean), and

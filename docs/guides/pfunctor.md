@@ -55,6 +55,9 @@ For example, a section `f : (a : P.A) → P.B a` fixes a reply at each request.
 A run of a program under `f` follows one path, and
 `FreeM.Path.ofHandler_eq_iff_agree_positions` says which other sections follow the same one:
 those that agree with `f` at every request the run made. Their replies to other requests are free.
+If two outputs differ, `FreeM.Path.exists_mem_positions_of_output_ne` finds a request on
+the first run where the replies differ. This also holds when the replies determine which
+requests come next.
 See [the sections that select a path](../../PolyFun/PFunctor/Free/Path/Observation.lean).
 
 The list of visited requests, in order and with repeats, concatenates under bind
