@@ -28,19 +28,19 @@ path = ".."
 [[require]]
 name = "cslib-frontier"
 git = "https://github.com/cslib-community/cslib-frontier"
-rev = "893a69d8cdc05fcec624b9c42eed0331ecb6175b"
+rev = "99409442a349630ed854b4ff20ec0ab6e2d4e219"
 
 # Declared last, so these pins win over PolyFun's `v4.37.0` tags: Lake resolves the root's
 # requirements first, in reverse declaration order.
 [[require]]
 name = "cslib"
 git = "https://github.com/leanprover/cslib"
-rev = "25276c4f91decbefca686493af028a1319b293a0"
+rev = "563b555c8d96cd552e9943adf7bf560801c12603"
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
-rev = "0c200c9b54fe785fbaeea52be8f47c60245788bc"
+rev = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a"
 
 # Warnings are errors in this package's own modules only. PolyFun's modules compile here on
 # cslib-frontier's pinned toolchain, where a deprecation in them is not this package's failure.
