@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build project
-        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           # CI runs the tests and the environment linters (one process per lint root); a single
           # `lake lint` over every root needs about 7 GB and shuts the hosted runner down.
