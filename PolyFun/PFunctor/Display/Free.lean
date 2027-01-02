@@ -165,13 +165,6 @@ theorem transport_rfl (S : Display.{uA, uB, uC, uD} P) {E : Type uE} (F : E → 
     S.transport F rfl d = d :=
   rfl
 
-/-- Transport is independent of the proof chosen for a fixed base-tree
-equality.  This is the normalization lemma for replacing an opaque library
-proof by a structurally recursive proof of the same equality. -/
-theorem transport_proof_irrel (S : Display.{uA, uB, uC, uD} P) {E : Type uE} (F : E → Type uF)
-    {t t' : FreeM P E} (h h' : t = t') (d : FreeM.Displayed (S.toDisplayedAlgebra F) t) :
-    S.transport F h d = S.transport F h' d := rfl
-
 /-- Successive transports compose.  This is the public normalization lemma
 for proofs whose base-tree indices are changed by more than one free-monad
 law. -/
@@ -219,19 +212,6 @@ theorem transport_liftBind (S : Display.{uA, uB, uC, uD} P)
   rfl
 
 /-! ## Displayed monad laws -/
-
-private theorem bind_pure_eq {E : Type uE} :
-    (t : FreeM P E) → t.bind FreeM.pure = t
-  | .pure _ => rfl
-  | .liftBind a rest =>
-      congrArg (FreeM.liftBind a) (funext fun b => bind_pure_eq (rest b))
-
-private theorem bind_assoc_eq {E : Type uE} {E' : Type uE'} {E'' : Type uE''}
-    (g : E → FreeM P E') (h : E' → FreeM P E'') :
-    (t : FreeM P E) → (t.bind g).bind h = t.bind (fun x => (g x).bind h)
-  | .pure _ => rfl
-  | .liftBind a rest =>
-      congrArg (FreeM.liftBind a) (funext fun b => bind_assoc_eq g h (rest b))
 
 /-- Binding every leaf to the displayed leaf constructor is the right unit,
 after transporting along the corresponding base-tree right-unit equality. -/

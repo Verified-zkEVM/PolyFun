@@ -59,12 +59,6 @@ universe u v uS uA uB vA vB
 
 namespace PFunctor
 
-/- Lean compares the sigma presentations of polynomial objects and indices at
-implicit transparency in the flattened maps below. -/
-attribute [local implicit_reducible] PFunctor.Idx PFunctor.ulift PFunctor.Lens.comp
-  PFunctor.Lens.uliftMap DynSystem.wrap DynSystem.expose DynSystem.update DynSystem.choiceProd
-  DynSystem.ulift
-
 /-! ## The regrouping lens -/
 
 /-- Regroup a product of lifted polynomials into the lift of the product:
@@ -78,8 +72,6 @@ def Lens.uliftProd (p q : PFunctor.{uA, uB}) :
   toFunA x := ULift.up (x.1.down, x.2.down)
   toFunB _ d :=
     d.down.elim (fun d₁ => Sum.inl (ULift.up d₁)) (fun d₂ => Sum.inr (ULift.up d₂))
-
-attribute [local implicit_reducible] Lens.uliftProd
 
 namespace DynSystem
 

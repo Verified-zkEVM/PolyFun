@@ -67,31 +67,13 @@ private theorem runObj_unit (P : PFunctor.{u, u})
           (FreeM.Path.cons a rest direction pulled.1, pulled.2))
         (ih direction))
 
-private def unitLhs (P : PFunctor.{u, u}) :
-    Lens (FreeP P ⊗ y.{u, u}) (FreeP P) :=
-  (FreeP.map (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
-      runOn P y.{u, u}) ∘ₗ
-    (Lens.id (FreeP P) ⊗ₗ CofreeP.laxUnit.{u, u})
-
-private theorem unitObj (P : PFunctor.{u, u})
-    (pattern : (FreeP P).A) :
-    Lens.mapObj (unitLhs P)
-        (⟨(pattern, (PUnit.unit : y.{u, u}.A)), id⟩ :
-          (FreeP P ⊗ y.{u, u}).Obj
-            (FreeM.Path pattern × PUnit.{u + 1})) =
-      Lens.mapObj (Lens.Equiv.tensorY (P := FreeP P)).toLens
-        (⟨(pattern, (PUnit.unit : y.{u, u}.A)), id⟩ :
-          (FreeP P ⊗ y.{u, u}).Obj
-            (FreeM.Path pattern × PUnit.{u + 1})) :=
-  runObj_unit P pattern
-
 /-- Right-unit coherence for the executable pattern action. -/
 theorem runOn_unit (P : PFunctor.{u, u}) :
     (FreeP.map (Lens.Equiv.tensorY (P := P)).toLens ∘ₗ
         runOn P y.{u, u}) ∘ₗ
         (Lens.id (FreeP P) ⊗ₗ CofreeP.laxUnit.{u, u}) =
       (Lens.Equiv.tensorY (P := FreeP P)).toLens :=
-  Lens.ext_mapObj _ _ fun (pattern, _) => unitObj P pattern
+  Lens.ext_mapObj _ _ fun (pattern, _) => runObj_unit P pattern
 
 /-- Right-unit coherence for the universal interaction. -/
 theorem xi_unit (P : PFunctor.{u, u}) :

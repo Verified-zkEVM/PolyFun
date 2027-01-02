@@ -114,33 +114,6 @@ theorem simulate_step {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
   rw [simulate_step_eq]
   exact step_weakBisim _
 
-/-- Auxiliary strong equation: feeding a "pure-`.inl`"-wrapped `bind u` into
-the `simulate` iteration collapses to `bind u` over the step-guarded
-`simulate` of the continuations.
-
-The statement is generalised over `u` so that the coinduction is closed under
-continuation subtrees. -/
-private theorem corec_iter_simulateStep_bind_pureInl
-    {E : PFunctor.{uEA, uEB}} {F : PFunctor.{uFA, uFB}}
-    {α : Type uα} {γ : Type uγ}
-    (h : Handler E F) (k : γ → ITree E α) (u : ITree F γ) :
-    ITree.corec (iterStep (simulateStep h))
-        (bind u (fun b : γ => (pure (.inl (k b)) : ITree F (ITree E α ⊕ α)))) =
-      bind u (fun b => step (simulate h (k b))) := by
-  refine bisim_of_step
-    (fun u => corec (iterStep (simulateStep h)) (bind u fun b => pure (.inl (k b))))
-    (fun u => bind u fun b => step (simulate h (k b))) (fun u => ?_) u
-  induction u using shape_cases with
-  | pure r =>
-      rw [bind_pure_left, bind_pure_left, ← simulate_step_eq]
-      exact .refl _
-  | step u =>
-      rw [bind_step, bind_step, eq_step_of_dest (shape'_corec_eq _ (step _) rfl)]
-      exact .step u
-  | query a c =>
-      rw [bind_query, bind_query, eq_query_of_dest (shape'_corec_eq _ (query a _) rfl)]
-      exact .query a c
-
 /-- One-step strong unfolding of `simulate` on a query: running `simulate h`
 through a `query a k` is the same as binding over `h a` and then resuming
 `simulate h (k b)` after a productivity-forced silent step.

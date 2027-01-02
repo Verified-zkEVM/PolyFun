@@ -55,8 +55,7 @@ variable {Node result S : Type} {boundary : PortBoundary}
   { state with
     localState := fun id => (network.component id).toDynSystem.behavior (state.localState id) }
 
-attribute [local implicit_reducible] signature Response Network.behavior State.behavior
-  DynComputation.ofResumption
+attribute [local implicit_reducible] signature Response Network.behavior
 
 variable {network : Network Node boundary result}
 

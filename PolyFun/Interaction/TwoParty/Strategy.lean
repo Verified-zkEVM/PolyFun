@@ -10,8 +10,6 @@ module
 import all PolyFun.Interaction.Basic.Ownership
 -- import all: unfolds `StrategyOver`, `mapOutput`, `map`, `mapContext`
 import all PolyFun.Interaction.Basic.StrategyOver
--- import all: unfolds `withMonads`
-import all PolyFun.Interaction.TwoParty.Decoration
 -- import all: unfolds `counterpart`, `paired`, `pairedMonadic`, `toCounterpartHom`
 import all PolyFun.Interaction.TwoParty.Syntax
 public import PolyFun.Interaction.Basic.Decoration
@@ -86,15 +84,6 @@ universe u
 namespace Interaction
 open PFunctor.FreeM.Displayed (Decoration)
 namespace TwoParty
-
-variable {m : Type u → Type u}
-open TwoParty
-
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the runner lemmas below rewrite through the strategy family and the generic
-runner there. `implicit_reducible` (unlike `reducible`) stays invisible to
-simp validation and instance search. -/
-attribute [local implicit_reducible] InteractionOver.runTypeTree
 
 /-- The ordinary paired two-party local syntax specialized to plain type trees,
 using the identity lens on `TypeTree.basePFunctor` and roles as node metadata. -/

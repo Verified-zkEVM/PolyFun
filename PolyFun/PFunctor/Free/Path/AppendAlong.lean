@@ -6,8 +6,6 @@ Authors: Quang Dao
 
 module
 
--- The product maps recurse through the append families of `PolyFun.PFunctor.Free.Path`.
-import all PolyFun.PFunctor.Free.Path
 public import PolyFun.PFunctor.Free.Path
 
 /-!
@@ -49,10 +47,6 @@ variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {α : Type v}
   | .pure _, ⟨⟩ => rfl
   | .liftBind _ rest, ⟨x, tr⟩ =>
     congrArg (Sigma.mk x) (projectPathAlong_id (rest x) tr)
-
--- Projection indices must reduce when descending to a source branch.
-attribute [local implicit_reducible] Displayed.LocalMap.toHom
-  Displayed.LocalMap.toHomFun projectPathAlongLocalMap projectPathAlong
 
 namespace PathAlong
 /-- Split a lifted product into separately lifted output payloads. -/

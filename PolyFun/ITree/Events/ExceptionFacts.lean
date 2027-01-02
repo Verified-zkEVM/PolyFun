@@ -30,13 +30,6 @@ namespace ITree
 
 variable {ε : Type uε} {E : PFunctor.{uEA, uB}} {α : Type uα}
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the proofs below need `(ExceptE ε + E).B (.inl e)` to unfold to `PEmpty`
-there, which goes through the sum functor's `Sum.elim` child family.
-`implicit_reducible` restores that without touching simp or typeclass
-resolution. -/
-attribute [local implicit_reducible] Sum.elim
-
 /-- Interpreting a return gives its value as `Except.ok`. -/
 @[simp] theorem interpExcept_pure (r : α) :
     interpExcept (ε := ε) (E := E)

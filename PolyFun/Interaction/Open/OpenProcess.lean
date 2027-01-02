@@ -744,13 +744,6 @@ structure OpenProcess (m : Type w → Type w') (Party : Type u) (Δ : PortBounda
 
 namespace OpenProcess
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the boundary-remapping lemmas below rewrite through nodewise decoration maps
-there. `implicit_reducible` (unlike `reducible`) stays invisible to simp
-validation and instance search. -/
-attribute [local implicit_reducible] PFunctor.FreeM.Displayed.Decoration.localMap
-  PFunctor.FreeM.Displayed.LocalMap.toHom PFunctor.FreeM.Displayed.LocalMap.toHomFun
-
 /-- Structural projection onto the underlying `ProcessOver`, dropping
 the per-state sampler. The closed-world `ProcessOver` lemmas from
 `Concurrent/Process.lean` apply through this projection. -/
@@ -903,7 +896,7 @@ def IsSilentStep {m : Type w → Type w'} {Party : Type u} {Δ : PortBoundary}
 `isActivated`. All morphisms in the open-process framework (including
 `mapBoundary`, `embedInlTensor`, `embedInrTensor`, `wireLeft`, `wireRight`,
 and `closed`) preserve `isActivated`. -/
-theorem isSilentDecoration_iff_map {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
+theorem isSilentDecoration_map_iff {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
     (f : TypeTree.Node.ContextHom (OpenNodeContext.{u, w} Party Δ₁)
       (OpenNodeContext.{u, w} Party Δ₂))
     (hAct : ∀ (X : Type w) (ons : OpenNodeContext Party Δ₁ X),
@@ -913,7 +906,9 @@ theorem isSilentDecoration_iff_map {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
     IsSilentDecoration (Decoration.map f spec d) tr ↔ IsSilentDecoration d tr
   | .done, _, _ => Iff.rfl
   | .node _ _, ⟨ons, drest⟩, ⟨x, tr⟩ =>
-    and_congr (by rw [hAct]) (isSilentDecoration_iff_map f hAct (drest x) tr)
+    and_congr (by rw [hAct]) (isSilentDecoration_map_iff f hAct (drest x) tr)
+
+@[deprecated (since := "2026-12-23")] alias isSilentDecoration_iff_map := isSilentDecoration_map_iff
 
 /-- `IsSilentStep` is invariant under `OpenProcess.mapBoundary`: remapping
 the boundary does not change which paths are silent, because all
@@ -921,7 +916,7 @@ boundary maps preserve `isActivated`. -/
 theorem isSilentStep_mapBoundary_iff {m : Type w → Type w'} {Party : Type u} {Δ₁ Δ₂ : PortBoundary}
     (φ : PortBoundary.Hom Δ₁ Δ₂) (p : OpenProcess.{u, v, w, w'} m Party Δ₁) (s : p.Proc)
     (tr : (p.step s).tree.Path) : IsSilentStep (p.mapBoundary φ) s tr ↔ IsSilentStep p s tr :=
-  isSilentDecoration_iff_map (OpenNodeContext.map Party φ) (fun _ _ => rfl) _ tr
+  isSilentDecoration_map_iff (OpenNodeContext.map Party φ) (fun _ _ => rfl) _ tr
 
 /-! ## Activation-labelled transition systems -/
 

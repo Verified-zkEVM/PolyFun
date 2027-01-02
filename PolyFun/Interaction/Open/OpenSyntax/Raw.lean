@@ -329,7 +329,7 @@ inductive Equiv {Atom : PortBoundary → Type u} :
       Equiv (.wire e₁ e₂) (.wire e₁' e₂')
 
 /--
-Equivalent raw expressions interpret the same way in any lawful `OpenTheory`.
+Equivalent raw expressions interpret the same way in any `HasPlugWireFactor` theory.
 -/
 theorem Equiv.interpret_eq {Atom : PortBoundary → Type u} {Δ : PortBoundary} {e₁ e₂ : Raw Atom Δ}
     (h : Equiv e₁ e₂) (T : OpenTheory) [OpenTheory.HasPlugWireFactor T]

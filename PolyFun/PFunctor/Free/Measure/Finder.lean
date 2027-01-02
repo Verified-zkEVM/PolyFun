@@ -408,6 +408,13 @@ theorem wpFold_resultSpec_const_mul {β : Type*} (c : ℝ≥0∞) (x : FreeM (Re
     wpFold (resultSpec ν child) x (fun z => c * f z) = c * wpFold (resultSpec ν child) x f :=
   wpFold_const_mul_of (Q := Results a G) (pullback_finderRun_const_mul ν child) c x f
 
+theorem wpFold_resultSpec_finset_sum {β : Type*} {ι : Type*} (s : Finset ι)
+    (x : FreeM (Results a G) β) (f : ι → β → ℝ≥0∞) :
+    wpFold (resultSpec ν child) x (fun z => ∑ i ∈ s, f i z) =
+      ∑ i ∈ s, wpFold (resultSpec ν child) x (f i) :=
+  wpFold_finset_sum (Q := Results a G) (pullback_finderRun_add ν child)
+    (fun b => by simpa using pullback_finderRun_const_mul ν child 0 b 0) s x f
+
 variable [∀ a, MeasurableSingletonClass (P.B a)] [∀ a, IsProbabilityMeasure (ν a)]
 
 theorem wpFold_finderRun_const {β : Type v} (x : FreeM P.withDraw β) (t : ℝ≥0∞) :
@@ -421,13 +428,6 @@ theorem wpFold_finderRun_const_add {β : Type v} (x : FreeM P.withDraw β) (t : 
 
 theorem pullback_finderRun_affine : (resultSpec ν child).Affine :=
   fun b t => wpFold_finderRun_const ν (child b) t
-
-theorem wpFold_resultSpec_finset_sum {β : Type*} {ι : Type*} (s : Finset ι)
-    (x : FreeM (Results a G) β) (f : ι → β → ℝ≥0∞) :
-    wpFold (resultSpec ν child) x (fun z => ∑ i ∈ s, f i z) =
-      ∑ i ∈ s, wpFold (resultSpec ν child) x (f i) :=
-  wpFold_finset_sum (Q := Results a G) (pullback_finderRun_add ν child)
-    (fun b => pullback_finderRun_affine ν child b 0) s x f
 
 theorem wpFold_resultSpec_const_add {β : Type*} (x : FreeM (Results a G) β) (t : ℝ≥0∞)
     (f : β → ℝ≥0∞) :

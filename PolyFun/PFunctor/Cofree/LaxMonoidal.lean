@@ -59,11 +59,10 @@ namespace CofreeP
 
 /- Lean 4.33 compares assigned metavariable types at implicit transparency;
 the lax-monoidal structure equations below rewrite through the tensor
-substrate and the cofree unfolding pipeline there. `implicit_reducible`
+product and the cofree comonoid there. `implicit_reducible`
 (unlike `reducible`) leaves the `rfl` simp lemmas on these constants valid,
 and needs no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.tensor Comonoid.Hom.ofCategoryLaws comonoid
-  cogenerator extend
+attribute [local implicit_reducible] PFunctor.tensor comonoid
 
 /-! ## Structure maps and generator equations -/
 
@@ -110,10 +109,6 @@ def laxTensorHom (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
 def laxTensor (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) :
     Lens (CofreeP P ⊗ CofreeP Q) (CofreeP (P ⊗ Q)) :=
   (laxTensorHom P Q).toLens
-
-/- Lean 4.33: the comparison retrofunctors themselves must likewise unfold
-during implicit-transparency defeq checks below. -/
-attribute [local implicit_reducible] laxUnitHom laxUnit laxTensorHom laxTensor
 
 @[simp]
 theorem laxTensorHom_toLens

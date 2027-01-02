@@ -39,11 +39,6 @@ universe uA uB uA₂ uB₂ uA₃ uB₃
 
 namespace PFunctor
 
-/- Lean 4.33 compares dependent W/M indices at implicit transparency in the
-proofs below. These local attributes expose only the thin type aliases and
-recursive bridge applications needed by those checks. -/
-attribute [local implicit_reducible] PFunctor.W
-
 namespace M
 
 variable {P : PFunctor.{uA, uB}}
@@ -119,8 +114,6 @@ def toM : P.W → P.M
   | ⟨position, next⟩ =>
       M.mk ⟨position, fun direction => toM (next direction)⟩
 
-attribute [local implicit_reducible] toM mapLens
-
 @[simp] theorem dest_toM (tree : P.W) :
     M.dest (toM tree) =
       ⟨W.head tree, fun direction => toM (W.children tree direction)⟩ := by
@@ -157,8 +150,6 @@ def toW : (tree : M P) → WellFounded tree → P.W :=
               direction rfl))
       accessibility
 
-attribute [local implicit_reducible] toW
-
 /-- One-step unfolding of `M.toW`: the root position comes from `M.dest`, and the children are
 extracted recursively. -/
 theorem toW_eq (tree : M P) (accessibility : WellFounded tree) :
@@ -171,10 +162,6 @@ theorem toW_eq (tree : M P) (accessibility : WellFounded tree) :
   rw [← Acc.rec_eq_recC]
   cases accessibility
   rfl
-
-/-- Extraction is independent of the accessibility witness. -/
-theorem toW_proof_irrel (tree : M P) (first second : WellFounded tree) :
-    toW tree first = toW tree second := rfl
 
 /-- Extracting the W-type tree of an embedded W-type tree gives it back. -/
 @[simp] theorem toW_toM (tree : P.W) :

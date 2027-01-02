@@ -88,7 +88,7 @@ theorem freshCharge_cons_of_mem {ω : Type w} [AddCommMonoid ω] (e : P.A → ω
   rw [TraceList.positions_cons, List.toFinset_cons, Finset.insert_sdiff_of_mem _ ha]
 
 /-- A call outside the keys is charged once, and is known for the rest of the trace. -/
-theorem freshCharge_cons_of_not_mem {ω : Type w} [AddCommMonoid ω] (e : P.A → ω)
+theorem freshCharge_cons_of_notMem {ω : Type w} [AddCommMonoid ω] (e : P.A → ω)
     {K : Finset P.A} (i : P.Idx) (ha : i.1 ∉ K) (t : TraceList P) :
     TraceList.freshCharge e K (FreeMonoid.of i * t) =
       e i.1 + TraceList.freshCharge e (insert i.1 K) t := by
@@ -96,6 +96,9 @@ theorem freshCharge_cons_of_not_mem {ω : Type w} [AddCommMonoid ω] (e : P.A �
   rw [TraceList.positions_cons, List.toFinset_cons, Finset.insert_sdiff_of_notMem _ ha,
     Finset.sdiff_insert, ← Finset.erase_insert_eq_erase,
     Finset.add_sum_erase _ _ (Finset.mem_insert_self _ _)]
+
+@[deprecated (since := "2026-12-23")]
+alias freshCharge_cons_of_not_mem := freshCharge_cons_of_notMem
 
 variable {α : Type u}
 
@@ -136,7 +139,7 @@ theorem exists_path_run {ω : Type w} [AddCommMonoid ω] (e : P.A → ω) (x : F
       have ha : a ∉ c.keys.toFinset := mt List.mem_toFinset.1 (List.dlookup_eq_none.1 hc)
       rw [List.keys_cons, List.toFinset_cons] at h2 h3
       refine ⟨⟨b, p⟩, h1, (congrArg (e a + ·) h2).trans
-        (freshCharge_cons_of_not_mem e ⟨a, b⟩ ha _).symm, h3.trans ?_⟩
+        (freshCharge_cons_of_notMem e ⟨a, b⟩ ha _).symm, h3.trans ?_⟩
       rw [FreeM.Path.positions_liftBind, List.toFinset_cons, Finset.insert_union,
         Finset.union_insert]
 
@@ -197,7 +200,7 @@ theorem exists_path_run_withCharge {ω₁ : Type u} [AddMonoid ω₁] {ω : Type
       have ha : a ∉ c.keys.toFinset := mt List.mem_toFinset.1 (List.dlookup_eq_none.1 hc)
       rw [List.keys_cons, List.toFinset_cons] at h3
       exact ⟨⟨b, p⟩, h1, h2.trans (add_assoc ..), (congrArg (e a + ·) h3).trans
-        (freshCharge_cons_of_not_mem e ⟨a, b⟩ ha _).symm⟩
+        (freshCharge_cons_of_notMem e ⟨a, b⟩ ha _).symm⟩
 
 end cache
 

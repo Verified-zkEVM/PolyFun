@@ -147,15 +147,16 @@ theorem forall₂_reindex_left_iff {U : Type w} {X : U → Type z''} {f : S → 
   exact ⟨Forall₂.flip, Forall₂.flip⟩
 
 /-- Related finite components assemble into related environments. -/
-theorem forall₂_ofFin {Ξ : List S} {Ψ : List T} (hl : Ξ.length = Ψ.length)
-    (xs : (i : Fin Ξ.length) → V Ξ[i]) (ys : (j : Fin Ψ.length) → W Ψ[j])
+theorem forall₂_ofFin {Ξ : List S} {Ψ : List T} (xs : (i : Fin Ξ.length) → V Ξ[i])
+    (ys : (j : Fin Ψ.length) → W Ψ[j])
     (h : ∀ i j, i.val = j.val → R _ _ (xs i) (ys j)) :
     Forall₂ R (ofFin xs) (ofFin ys) := by
   match Ξ, Ψ with
-  | [], [] => exact fun _ _ x => nomatch x
+  | [], _ => exact fun _ _ x => nomatch x
+  | _ :: _, [] => exact fun _ _ _ y => nomatch y
   | _ :: _, _ :: _ =>
     rw [ofFin_cons, ofFin_cons]
-    exact (forall₂_ofFin (Nat.add_right_cancel hl) _ _ fun i j he =>
+    exact (forall₂_ofFin _ _ fun i j he =>
       h i.succ j.succ (congrArg (· + 1) he)).cons (h 0 0 rfl)
 
 /-! ## Relations over one context -/

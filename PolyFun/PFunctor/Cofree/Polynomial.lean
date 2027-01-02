@@ -484,12 +484,6 @@ private theorem cast_composite_direction {Q : PFunctor.{uA, uB}}
   subst h
   rfl
 
-/- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the naturality equations below rewrite vertices indexed through `comonoid`
-comultiplication and lens composition, which must unfold there for the
-rewrites to type-check. -/
-attribute [local implicit_reducible] comonoid comul counit Lens.comp
-
 /-- Mapping cofree trees along a generating lens preserves the root counit.
 This theorem uses the common-generator-universe specialization chosen for
 `mapHom`; the underlying `CofreeP.map` remains heterogeneous. -/

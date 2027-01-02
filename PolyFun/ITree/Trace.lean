@@ -247,25 +247,15 @@ private theorem visibleStep_from_pure (result : α)
       cases head
       exact ⟨(Option.some.inj hlabel).symm, hnext.symm⟩
 
-private theorem weakTrace_from_none_aux
-    {source : Option (ITree F α)}
-    {observations : List (Observation F α)}
-    {target : Option (ITree F α)}
-    (hsource : source = none)
-    (trace : (toLTS F α).WeakTrace source observations target) :
-    observations = [] ∧ target = none := by
-  rcases trace with _ | ⟨⟨before, after, hpre, ⟨move, _, _⟩, _⟩, _⟩
-  · exact ⟨rfl, hsource⟩
-  · subst hsource
-    obtain rfl := silentSteps_from_none hpre
-    cases move
-
 private theorem weakTrace_from_none
     {observations : List (Observation F α)}
     {target : Option (ITree F α)}
     (trace : (toLTS F α).WeakTrace none observations target) :
-    observations = [] ∧ target = none :=
-  weakTrace_from_none_aux rfl trace
+    observations = [] ∧ target = none := by
+  rcases trace with _ | ⟨⟨before, after, hpre, ⟨move, _, _⟩, _⟩, _⟩
+  · exact ⟨rfl, rfl⟩
+  · obtain rfl := silentSteps_from_none hpre
+    cases move
 
 private theorem weakTrace_from_pure_aux (result : α)
     {source : Option (ITree F α)}

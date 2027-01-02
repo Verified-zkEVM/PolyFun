@@ -147,23 +147,6 @@ private theorem context_route_right (right : Diagram N₂ Δ₂ result)
   all_goals simp only [parContextLeft, map, wire, hr, Sum.map_inl]
   all_goals rfl
 
-private theorem context_ingress (right : Diagram N₂ Δ₂ result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Δ₁.Out.A) (message : Δ₁.Out.B port) :
-    (right.parContextLeft context).ingress ⟨port, message⟩ =
-      ⟨.inl (context.ingress ⟨.inl port, message⟩).1,
-        (context.ingress ⟨.inl port, message⟩).2⟩ := rfl
-
-private theorem par_ingress_left (left : Diagram N₁ Δ₁ result)
-    (right : Diagram N₂ Δ₂ result) (port : Δ₁.In.A) (message : Δ₁.In.B port) :
-    (left.par right).ingress ⟨.inl port, message⟩ =
-      ⟨.inl (left.ingress ⟨port, message⟩).1, (left.ingress ⟨port, message⟩).2⟩ := rfl
-
-private theorem par_ingress_right (left : Diagram N₁ Δ₁ result)
-    (right : Diagram N₂ Δ₂ result) (port : Δ₂.In.A) (message : Δ₂.In.B port) :
-    (left.par right).ingress ⟨.inr port, message⟩ =
-      ⟨.inr (right.ingress ⟨port, message⟩).1, (right.ingress ⟨port, message⟩).2⟩ := rfl
-
 private theorem packet_left {β : ((N₁ ⊕ N₂) ⊕ K) → Type}
     (node : N₁) (packet : β (.inl (.inl node))) :
     (Equiv.sigmaCongrLeft (β := β) (parContextLeftEquiv N₁ N₂ K)).symm
@@ -193,8 +176,7 @@ private theorem routed_packet_heq {α δ : Type} {β γ : α → Type} (hfamily 
   cases hpacket
   rfl
 
-attribute [local implicit_reducible] plug map wire par reindex parContextLeft parContextLeftEquiv
-  Equiv.sumComm
+attribute [local implicit_reducible] plug map wire par parContextLeft
 
 /-- Parallel closure and its residual context have the same component interfaces and routes
 under the explicit identity correspondence. -/
@@ -328,22 +310,6 @@ private theorem wire_context_route_right
             (context.ingress ⟨.inr port, message⟩).2⟩ := by
   rcases hr : right.route node packet with ⟨target, response⟩ | ⟨port | port, message⟩ <;>
     simp only [wireContextLeft, wire, map, hr, Sum.map_inl] <;> rfl
-
-private theorem wire_context_ingress_left
-    (right : Diagram N₂ (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Δ₁.Out.A) (message : Δ₁.Out.B port) :
-    (right.wireContextLeft context).ingress ⟨.inl port, message⟩ =
-      ⟨.inl (context.ingress ⟨.inl port, message⟩).1,
-        (context.ingress ⟨.inl port, message⟩).2⟩ := rfl
-
-private theorem wire_context_ingress_right
-    (right : Diagram N₂ (PortBoundary.tensor (PortBoundary.swap Γ) Δ₂) result)
-    (context : Diagram K (PortBoundary.swap (PortBoundary.tensor Δ₁ Δ₂)) result)
-    (port : Γ.Out.A) (message : Γ.Out.B port) :
-    (right.wireContextLeft context).ingress ⟨.inr port, message⟩ =
-      ⟨.inr (right.ingress ⟨.inl port, message⟩).1,
-        (right.ingress ⟨.inl port, message⟩).2⟩ := rfl
 
 attribute [local implicit_reducible] wireContextLeft
 

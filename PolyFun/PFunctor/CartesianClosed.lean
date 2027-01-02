@@ -52,18 +52,18 @@ Niu and Spivak [NS24]; see `REFERENCES.md`.
 
 @[expose] public section
 
-universe u v w uA uB
+universe uA uB
 
 namespace PFunctor
 
 namespace CartesianClosed
 
 /- Lean 4.33 compares assigned metavariable types at implicit transparency;
-the exponential-adjunction equations below rewrite through the cartesian
+the exponential-adjunction equations below rewrite through the indexed
 product and exponential constructions there. `implicit_reducible` (unlike
 `reducible`) keeps them opaque to simp and typeclass resolution, and needs
 no `allowUnsafeReducibility`. -/
-attribute [local implicit_reducible] PFunctor.instHMulPFunctor PFunctor.pi PFunctor.exp
+attribute [local implicit_reducible] PFunctor.pi PFunctor.exp
 
 /-- The evaluation lens `exp r q * q ⇆ r`, the counit of the cartesian
 exponential adjunction (Niu–Spivak Exercise 5.32).
@@ -131,40 +131,6 @@ theorem curry_uncurry_toFunA {p q r : PFunctor.{uA, uB}} (g : Lens p (exp r q)) 
   dsimp only [curry, uncurry, eval, Lens.comp, Lens.prodMap, Lens.piForall, Lens.id,
     Function.comp, id_eq]
   split <;> simp [*]
-
-/-! The reverse round-trip needs two small transport facts. Keeping them
-private makes the proof explicit without exposing implementation-specific casts
-as part of the cartesian-closed API. -/
-
-private lemma transported_dependent_apply {ι : Type u} {γ : Type v} (F : ι → Type w) {a b : ι}
-    (h : a = b) (f : F a → γ) (x : F a) (y : F b) (hy : cast (congrArg F h) x = y) :
-    Eq.rec (motive := fun b (_ : a = b) => F b → γ) f h y = f x := by
-  have hyx : y ≍ x := (heq_of_eq hy.symm).trans (cast_heq (congrArg F h) x)
-  apply congr_heq ?_ hyx
-  convert eqRec_heq (φ := fun b => F b → γ) h f using 1
-
-private lemma cast_exp_direction_of_inl {q r : PFunctor.{uA, uB}} {f f' : (exp r q).A} (h : f = f')
-    {i : q.A} {d : r.B (f i).1} {d' : r.B (f' i).1} {bd : (y + C (q.B i)).B ((f i).2 d)}
-    {bd' : (y + C (q.B i)).B ((f' i).2 d')} (hd : d ≍ d') (hb : (f i).2 d = Sum.inl PUnit.unit) :
-    cast (congrArg (exp r q).B h) ⟨i, d, bd⟩ = ⟨i, d', bd'⟩ := by
-  apply eq_of_heq
-  refine (cast_heq (congrArg (exp r q).B h) ⟨i, d, bd⟩).trans ?_
-  cases h
-  have hdd : d = d' := eq_of_heq hd
-  subst d'
-  apply heq_of_eq
-  let e : (y + C (q.B i)).B ((f i).2 d) ≃ PUnit :=
-    _root_.Equiv.cast (congrArg (y + C (q.B i)).B hb)
-  have hbd : bd = bd' := e.injective (Subsingleton.elim _ _)
-  exact congrArg (fun z => (⟨i, ⟨d, z⟩⟩ : (exp r q).B f)) hbd
-
-private lemma exp_direction_components {q r : PFunctor} {f f' : (exp r q).A}
-    (h : f = f') {x : (exp r q).B f} {y : (exp r q).B f'} (hy : x ≍ y) :
-    x.1 = y.1 ∧ x.2.1 ≍ y.2.1 := by
-  cases h
-  have hxy : x = y := eq_of_heq hy
-  subst y
-  exact ⟨rfl, HEq.rfl⟩
 
 /-- Reverse round-trip of the cartesian exponential transpose: currying an
 uncurried lens recovers the original lens. -/
