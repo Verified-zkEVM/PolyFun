@@ -21,7 +21,7 @@ variable {D : MotionDomain}
 
 /-- Last session of ordinary availability under quarter and membership constraints. -/
 def expiry (s : AssemblyState D) : Nat :=
-  if s.calendar.termsContinue && s.calendar.today.withinQuarter s.calendar.nextRegular then
+  if s.calendar.termsContinue && s.now.date.withinQuarter s.calendar.nextRegular then
     s.calendar.session + 1
   else s.calendar.session
 
@@ -36,7 +36,7 @@ def suspend (s : AssemblyState D) (disposition : Disposition) : RuleProgram (Res
     | _ => s.pending
   let bundle : BusinessBundle D :=
     { id := main.id, questions, disposition, session := s.calendar.session,
-      date := s.calendar.today, expiresAfterSession := expires, businessClass := s.businessClass }
+      date := s.now.date, expiresAfterSession := expires, businessClass := s.businessClass }
   pure ({ s with
     pending := [], floor := none, requests := [],
     suspended := s.suspended ++ [bundle] }, [.suspended main.id disposition])
@@ -45,7 +45,7 @@ def suspend (s : AssemblyState D) (disposition : Disposition) : RuleProgram (Res
 def restoredQuestions (s : AssemblyState D) (b : BusinessBundle D) : List (Question D) :=
   let questions := b.questions.filter fun q =>
     match q.motion with
-    | .postpone dueDate => s.calendar.today.ordinal < dueDate.ordinal
+    | .postpone dueDate => s.now.date.ordinal < dueDate.ordinal
     | _ => true
   if b.session < s.calendar.session then questions.map (fun q => { q with closed := false })
   else questions
@@ -100,7 +100,7 @@ def dispose (s : AssemblyState D) (adopted : Bool) : RuleProgram (Result D) := d
   let base := { s with
     pending := s.pending.tail, phase := .business, poll := none,
     floor := none, requests := [], consentObjector := none,
-    history := ⟨q, adopted, s.calendar.today, s.calendar.session⟩ :: s.history }
+    history := ⟨q, adopted, s.now.date, s.calendar.session⟩ :: s.history }
   match q.motion with
   | .appeal rulingId =>
     let r ← need s.ruling .staleJudgment
@@ -121,10 +121,11 @@ def dispose (s : AssemblyState D) (adopted : Bool) : RuleProgram (Result D) := d
     | .takeFromTable target =>
       let b ← need (s.suspended.find? (fun b => b.id == target)) .noBusiness
       pure (restoreBundle base b, [.resumed target])
-    | .recess endSecond =>
-      pure ({ base with phase := .recessed, recessUntil := endSecond }, [.recessed endSecond])
+    | .recess ends =>
+      pure ({ base with phase := .recessed, recessUntil := some ends }, [.recessed ends])
     | .adjourn =>
-      pure ({ base with phase := .adjourned }, [.adjourned s.calendar.meeting])
+      pure ({ base with phase := .adjourned, adjournedOn := some s.now.date },
+        [.adjourned s.calendar.meeting])
     | .withdrawal target =>
       let remaining := base.pending.dropWhile (fun q => q.id != target)
       ensure (!remaining.isEmpty) .wrongTarget

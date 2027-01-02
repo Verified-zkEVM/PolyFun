@@ -93,7 +93,7 @@ umbrella_docstring() {
 /-!
 # Executable parliamentary procedure and certified draft minutes
 
-A bounded RONR case study of indexed interaction, legal histories, dynamical execution,
+A bounded RONR case study of indexed interaction, recorded histories, dynamical execution,
 and interchangeable IO handlers. See `Examples/Parliament/README.md` for the runnable
 walkthrough and the explicit specification and physical-IO proof boundary.
 -/

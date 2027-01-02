@@ -1,4 +1,4 @@
-# From legal inputs to executable effects
+# From recorded inputs to executable effects
 
 Start with the [runnable meeting](../README.md#run-the-example), then read these layers
 in order. The full application remains the common example throughout: these semantic
@@ -9,7 +9,7 @@ views and instrumented handlers reuse its existing definitions.
 `JudgmentSig` is a `PFunctor`: a position is a request, and its direction type is a
 reply indexed by that exact request. `MeetingP` is an `IPFunctor.Endo` over assembly
 states. Its response is an `EnabledInput`, containing a command, successor, events,
-and a derivation that the transition is legal. Its source map selects that successor.
+and a proof that the engine records the transition. Its source map selects that successor.
 
 `Script` is an indexed free program over this interface. `Script.interpret` uses
 `IFreeM.mapM`, retaining a result whose type can depend on the final state. This is
@@ -20,10 +20,10 @@ The ordinary `meetingSystem` uses the same source map as its update operation.
 
 [Execution](../Walkthrough/Execution.lean) defines `toPrefix`, translating a
 `MeetingPath` into PolyFun's generic `DynSystem.Prefix`. It retains every direction
-and has exactly as many steps as the command journal. The proved equations are:
+and has exactly as many steps as the journal has inputs. The proved equations are:
 
 - `toPrefix_last`: the same final assembly state.
-- `toPrefix_commands`: the same command sequence, recovered through `commandLabel`.
+- `toPrefix_inputs`: the same sequence of timed commands, recovered through `inputLabel`.
 - `toPrefix_events`: the same events after flattening the labeled receipt batches.
 
 The domain-specific path remains useful for replay and minutes; the generic prefix
@@ -39,9 +39,11 @@ correctness of a human ruling.
 
 ## 3. A returning machine and its infinite behavior
 
-The application adds read, judge, persist, publish, and tell effects around the
-meeting model. Its `DynComputation.ofStep` representation can either expose one of
-those effects or return an exit value. The committed journal stays unchanged while
+The application adds effects around the meeting model.
+[Effects](../App/Effects.lean) gives them as the sum of three interfaces: `ConsoleSig`
+(read, judge, tell), `ClockSig` (the time) and `StoreSig` (persist, publish). The
+`DynComputation.ofStep` representation of the application can either expose one of those
+effects or return an exit value. The committed journal stays unchanged while
 a candidate is awaiting persistence; successful acknowledgment installs the successor.
 
 [Behavior](../Walkthrough/Behavior.lean) uses the existing machine behavior as a
@@ -58,9 +60,32 @@ The production runtime continues from the retained state through `runIO`.
 
 ## 4. Change the handler, keep the machine
 
-[Handlers](../Walkthrough/Handlers.lean) interprets the same application through
-`WriterT (List EffectTag) (StateM Memory)`. `loggedHandler` uses `Handler.withTraceAppend` to delegate every answer to
-the existing memory backend and record only the kind of requested effect.
+A backend is a handler for each of the three interfaces, joined with `Handler.sum`:
+
+```lean
+def memoryHandler (config : Configuration) : Handler (StateM Memory) (Effects config) :=
+  consoleMemory + clockMemory config + storeMemory config
+
+def ioHandler (config : Configuration) (directory : FilePath) (session : Terminal.Session) :
+    Handler IO (Effects config) :=
+  consoleIO config.directory session + clockIO session.clock + storeIO config directory
+```
+
+[Handlers](../Walkthrough/Handlers.lean) changes the backend in two ways and leaves the
+machine as it is.
+
+**Replace the handler of one interface.** `memoryHandlerAt config time` is the memory
+backend with `fixedClock time` in place of `clockMemory config`. The library's
+`Handler.sum_comapLens_inl` and `Handler.sum_comapLens_inr` say what did not change.
+Restricted to the console or to the storage, the new backend is the handler of that
+interface (`memoryHandlerAt_console`, `memoryHandlerAt_store`). So it agrees there with
+`memoryHandler` (`memoryHandlerAt_agrees`). The regression suite runs the same
+scripted session through both backends. The recorded input takes the time of the clock
+that answered, and the messages and the published minutes have the same count.
+
+**Record each request.** `loggedHandler` interprets the same application through
+`WriterT (List EffectTag) (StateM Memory)`. It uses `Handler.withTraceAppend` to delegate
+every answer to the existing memory backend and record only the kind of requested effect.
 
 `forgetLog` uses the existing `WriterT.eraseHom` monad homomorphism to discard
 this additional log while retaining
@@ -72,10 +97,10 @@ state, including residual phases and failures.
 For one accepted attendance command followed by `quit`, the log is:
 
 ```text
-read → persist → tell → read → publish → tell
+read → clock → persist → tell → read → publish → tell
 ```
 
-For a failed persistence attempt it is `read → persist → tell`, followed by a failure
+For a failed persistence attempt it is `read → clock → persist → tell`, followed by a failure
 exit with unchanged acknowledged history. Persistence errors are response values
 inside `StateM`, so the trace added after the response also records a failed
 persistence attempt. Both cases run in the regression suite.

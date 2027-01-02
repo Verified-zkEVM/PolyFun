@@ -57,7 +57,7 @@ theorem behaviorTree_tauFree (config : Configuration) (state : State config) :
 
 /-- Every application's visible query is preserved, with the same dependent response type. -/
 theorem behaviorTree_query (config : Configuration) (state : State config)
-    (effect : Effect config) (next : effect.Response → State config)
+    (effect : (Effects config).A) (next : (Effects config).B effect → State config)
     (query : machineStep config state = .inr ⟨effect, next⟩) :
     ITree.shape' (behaviorTree config state) =
       .mk (.query effect) (fun answer => behaviorTree config (next answer)) := by

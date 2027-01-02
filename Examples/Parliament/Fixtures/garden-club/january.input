@@ -1,0 +1,42 @@
+time 2026-01-08T19:02
+here ana bo chen dee eli fay
+open
+note The minutes of the December meeting were approved as read.
+next
+time 2026-01-08T19:06
+note The treasurer reported a balance of $1,204.17.
+next
+time 2026-01-08T19:10
+move bo buy a wheelbarrow for at most $120
+second chen
+speak bo
+time 2026-01-08T19:14
+strike dee $120 insert $150
+second eli
+speak dee
+carried
+time 2026-01-08T19:21
+count 4 1
+time 2026-01-08T19:24
+move fay hold the plant sale on May 9
+second bo
+refer chen grounds
+second dee
+carried
+time 2026-01-08T19:31
+move eli thank the libary for the room
+undo
+move eli thank the library for the room
+carried
+!
+time 2026-01-08T19:35
+gone eli dee
+gone chen
+move bo buy seeds
+?
+time 2026-01-08T19:40
+adjourn fay
+second bo
+carried
+audit
+quit

@@ -6,25 +6,20 @@ Authors: Devon Tuma
 
 module
 
+public import Examples.Parliament.Codes
+public import Examples.Parliament.Ids
 public import Mathlib.Data.List.Basic
 
 /-!
 # Membership, calendar dates, and exact voting arithmetic
 
-Dates are supplied by the environment. A quarterly interval uses calendar months,
+Dates and times are supplied by the environment. A quarterly interval uses calendar months,
 not a fixed number of days. Abstention is represented separately from a cast vote.
 -/
 
 @[expose] public section
 
 namespace Parliament
-
-/-- Stable identity of a roster member, supplied by the host. -/
-abbrev MemberId := Nat
-/-- Stable identity allocated to a proposed question. -/
-abbrev QuestionId := Nat
-/-- Stable identity of a registered committee. -/
-abbrev CommitteeId := Nat
 
 /-- A civil date. `Date.Valid` is checked at the input boundary. -/
 structure Date where
@@ -70,7 +65,70 @@ theorem withinQuarter_month_bound (earlier later : Date)
       later.monthIndex ≤ earlier.monthIndex + 3 := by simpa [withinQuarter] using h
   exact h'.2
 
+/-- Write a number with at least two digits. -/
+def twoDigits (n : Nat) : String := if n < 10 then s!"0{n}" else toString n
+
+/-- The date as `YYYY-MM-DD`. -/
+def iso (date : Date) : String := s!"{date.year}-{twoDigits date.month}-{twoDigits date.day}"
+
+/-- Read a date written as `YYYY-MM-DD`. The result is not checked for validity. -/
+def ofIso? (text : String) : Option Date :=
+  match text.splitOn "-" with
+  | [year, month, day] => do pure ⟨← year.toNat?, ← month.toNat?, ← day.toNat?⟩
+  | _ => none
+
 end Date
+
+/-- A civil date and a time of day. The environment supplies one with every input. -/
+structure Instant where
+  /-- The civil date. -/
+  date : Date
+  /-- Seconds since midnight, fewer than 86400 when valid. -/
+  second : Nat := 0
+  deriving DecidableEq, Repr, Inhabited
+
+namespace Instant
+
+/-- The date is valid and the time of day lies within the day. -/
+def Valid (instant : Instant) : Prop := instant.date.Valid ∧ instant.second < 86400
+
+instance (instant : Instant) : Decidable instant.Valid := inferInstanceAs (Decidable (_ ∧ _))
+
+/-- Order-preserving key on valid instants; differences are not elapsed seconds. -/
+def ordinal (instant : Instant) : Nat := instant.date.ordinal * 86400 + instant.second
+
+instance : LE Instant := ⟨fun a b => a.ordinal ≤ b.ordinal⟩
+instance : LT Instant := ⟨fun a b => a.ordinal < b.ordinal⟩
+instance (a b : Instant) : Decidable (a ≤ b) := inferInstanceAs (Decidable (a.ordinal ≤ b.ordinal))
+instance (a b : Instant) : Decidable (a < b) := inferInstanceAs (Decidable (a.ordinal < b.ordinal))
+
+/-- The time of day as `HH:MM`, or as `HH:MM:SS` when the seconds are not zero. -/
+def clock (instant : Instant) : String :=
+  let minutes := s!"{Date.twoDigits (instant.second / 3600)}:" ++
+    Date.twoDigits (instant.second % 3600 / 60)
+  if instant.second % 60 == 0 then minutes else s!"{minutes}:{Date.twoDigits (instant.second % 60)}"
+
+/-- The instant as `YYYY-MM-DDTHH:MM:SS`. -/
+def iso (instant : Instant) : String :=
+  s!"{instant.date.iso}T{Date.twoDigits (instant.second / 3600)}:" ++
+    s!"{Date.twoDigits (instant.second % 3600 / 60)}:{Date.twoDigits (instant.second % 60)}"
+
+/-- Read an instant written as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`. The date is not
+checked for validity. -/
+def ofIso? (text : String) : Option Instant :=
+  match text.splitOn "T" with
+  | [date, time] => do
+    let date ← Date.ofIso? date
+    let (hour, minute, second) ← match time.splitOn ":" with
+      | [hour, minute] => pure (← hour.toNat?, ← minute.toNat?, 0)
+      | [hour, minute, second] => pure (← hour.toNat?, ← minute.toNat?, ← second.toNat?)
+      | _ => none
+    if hour < 24 && minute < 60 && second < 60 then
+      pure ⟨date, hour * 3600 + minute * 60 + second⟩
+    else none
+  | _ => none
+
+end Instant
 
 /-- An individual choice; abstention contributes to neither side of a tally. -/
 inductive Vote where
@@ -143,24 +201,73 @@ structure Rules where
   speechesPerQuestion : Nat := 2
   /-- Maximum duration of an uninterrupted speech. -/
   speechSeconds : Nat := 600
+  /-- Rules of order that this assembly does not apply. Only a rule that is
+  `RuleCode.optional` can be listed. -/
+  notInForce : List RuleCode := []
   /-- Human-readable source of this assembly's configured rules. -/
   provenance : String := "RONR 12th edition; quorum supplied by governing rules"
   deriving DecidableEq, Repr
+
+/-- Whether the assembly applies a rule of order. A rule that is not optional always applies. -/
+def Rules.applies (rules : Rules) (code : RuleCode) : Bool :=
+  !(code.optional && rules.notInForce.contains code)
+
+/-- A rule that is not optional applies in every assembly. -/
+theorem Rules.applies_of_optional_eq_false (rules : Rules) {code : RuleCode}
+    (required : code.optional = false) : rules.applies code = true := by
+  simp [Rules.applies, required]
+
+/-- An assembly that lists no rule applies every rule. -/
+theorem Rules.applies_of_notInForce_eq_nil {rules : Rules} (none : rules.notInForce = [])
+    (code : RuleCode) : rules.applies code = true := by
+  simp [Rules.applies, none]
 
 /-- Roster entries distinguish the right to vote from counting toward a quorum. -/
 structure Member where
   /-- Stable roster identity. -/
   id : MemberId
+  /-- The member's name as the minutes print it. No rule reads it. -/
+  name : String
   /-- Whether this member has the right to vote. -/
   votes : Bool := true
   /-- Whether this member's presence contributes to quorum. -/
   countsForQuorum : Bool := true
   deriving DecidableEq, Repr
 
-/-- The session calendar is an explicit environment input. -/
+/-- A committee to which business can be referred. -/
+structure Committee where
+  /-- Stable identity of the committee. -/
+  id : CommitteeId
+  /-- The committee's name as the minutes print it. No rule reads it. -/
+  name : String
+  deriving DecidableEq, Repr
+
+/-- The names that a document prints for the members and committees of an assembly. -/
+structure Directory where
+  /-- The roster, which names each member. -/
+  members : List Member := []
+  /-- The registered committees, which name themselves. -/
+  committees : List Committee := []
+  deriving DecidableEq, Repr
+
+namespace Directory
+
+/-- The name of a member. A number with no roster entry is printed as a number. -/
+def memberName (directory : Directory) (id : MemberId) : String :=
+  match directory.members.find? (fun m => m.id == id) with
+  | some m => m.name
+  | none => s!"member {id}"
+
+/-- The name of a committee. A number with no registered committee is printed as a number. -/
+def committeeName (directory : Directory) (id : CommitteeId) : String :=
+  match directory.committees.find? (fun c => c.id == id) with
+  | some c => c.name
+  | none => s!"committee {id}"
+
+end Directory
+
+/-- The numbering and schedule of sessions. The clock supplies the date. -/
 structure Calendar where
-  /-- Current civil date supplied by the host clock. -/
-  today : Date
   /-- Monotone identifier of the current parliamentary session. -/
   session : Nat := 0
   /-- Monotone identifier of the current meeting. -/
@@ -171,10 +278,9 @@ structure Calendar where
   termsContinue : Bool := true
   deriving DecidableEq, Repr
 
-/-- Both dates are valid and the next regular date is not in the past. -/
-def Calendar.Valid (c : Calendar) : Prop :=
-  c.today.Valid ∧ c.nextRegular.Valid ∧ c.today.ordinal ≤ c.nextRegular.ordinal
+/-- The date of the next regular session is a valid date. -/
+def Calendar.Valid (c : Calendar) : Prop := c.nextRegular.Valid
 
-instance (c : Calendar) : Decidable c.Valid := inferInstanceAs (Decidable (_ ∧ _))
+instance (c : Calendar) : Decidable c.Valid := inferInstanceAs (Decidable c.nextRegular.Valid)
 
 end Parliament

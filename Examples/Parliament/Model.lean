@@ -19,17 +19,6 @@ question series. Judgment requests are versioned and remain explicit in meeting 
 
 namespace Parliament
 
-/-- Explicit rejection reasons; unsupported procedures never fall through silently. -/
-inductive RuleError where
-  | unsupported | invalidConfiguration | invalidState | notMember | notChair
-  | noQuorum | wrongPhase | floorOccupied | lacksFloor | noQuestion | wrongTarget
-  | needsSecond | alreadySeconded | invalidAmendment | wrongPrecedence
-  | judgmentRequired | staleJudgment | notAppealable | tooLate | debateClosed
-  | speechLimit | speechTime | pendingSpeakers | duplicate | ineligibleVoter
-  | chairVoteIrrelevant | consentObjected | invalidDate | expired | notDue
-  | unknownCommittee | businessPending | noBusiness | terminal
-  deriving DecidableEq, Repr
-
 /-- The motion families implemented by this bounded procedure model. -/
 inductive MotionKind where
   | main | primary | secondary | refer | postpone | previousQuestion | table
@@ -46,10 +35,10 @@ inductive Motion (D : MotionDomain) where
   | previousQuestion (through : QuestionId)
   | table
   | takeFromTable (target : QuestionId)
-  | recess (untilSecond : Nat)
+  | recess (ends : Instant)
   | adjourn
   | withdrawal (target : QuestionId)
-  | appeal (ruling : Nat)
+  | appeal (ruling : RequestId)
   deriving DecidableEq
 
 /-- Forget a motion's parameters to obtain its procedural family. -/
@@ -104,8 +93,6 @@ structure Question (D : MotionDomain) where
   seconder : Option MemberId := none
   /-- Whether an adopted Previous Question currently closes debate. -/
   closed : Bool := false
-  /-- Whether required interpretive review has been resolved favorably. -/
-  approved : Bool := false
   deriving DecidableEq
 
 /-- The question version and outcome recorded at a decision boundary. -/
@@ -133,7 +120,7 @@ inductive Remedy where
 /-- A judgment concerns the exact proposal and meeting revision in its context. -/
 structure JudgmentRequest (D : MotionDomain) where
   /-- Unique request identity from the assembly's allocator. -/
-  id : Nat
+  id : RequestId
   /-- Revision at issuance, echoed by every valid reply. -/
   revision : Nat
   /-- The interpretive issue being submitted. -/
@@ -209,10 +196,13 @@ inductive Phase where
   | dormant | business | voting | consent | recessed | adjourned
   deriving DecidableEq, Repr, Inhabited
 
-/-- A speech occurrence retained for per-question daily limits. -/
+/-- A speech occurrence, retained for the daily limit on speeches and for the rule that a member
+who has debated a question does not preside over it. -/
 structure Speech where
   /-- Identity of the question addressed. -/
   question : QuestionId
+  /-- The main question that was pending, if any. -/
+  main : Option QuestionId
   /-- Identity of the speaker. -/
   member : MemberId
   /-- Civil date on which the speech began. -/
@@ -223,8 +213,8 @@ structure Speech where
 structure Floor where
   /-- Recognized member holding the floor. -/
   member : MemberId
-  /-- Clock reading at recognition or speech start. -/
-  sinceSecond : Nat
+  /-- The time of recognition, or of the start of the speech. -/
+  since : Instant
   /-- Whether the recognized member has begun a counted speech. -/
   speaking : Bool := false
   deriving DecidableEq, Repr
@@ -265,18 +255,22 @@ end Poll
 /-- Observable effects emitted only by an accepted transaction. -/
 inductive Event where
   | opened (meeting session : Nat)
+  | chairTaken (member : MemberId)
   | attendance (member : MemberId) (present : Bool)
   | recognized (member : MemberId)
   | spoke (question : QuestionId) (member : MemberId)
   | proposed (question : QuestionId) (kind : MotionKind) (maker : MemberId)
   | seconded (question : QuestionId) (member : MemberId)
   | stated (question : QuestionId)
-  | judgmentRequested (request : Nat) (issue : IssueKind)
-  | ruled (request : Nat) (answer : Ruling)
-  | appealResolved (request : Nat) (sustained : Bool)
+  | judgmentRequested (request : RequestId) (issue : IssueKind)
+  | ruled (request : RequestId) (answer : Ruling)
+  | appealResolved (request : RequestId) (sustained : Bool)
   | voteOpened (question : QuestionId)
   | voteCast (question : QuestionId) (member : MemberId) (vote : Vote)
   | decided (question : QuestionId) (adopted : Bool) (tally : Tally)
+  /-- The chair announced the result of a vote in which the votes of members were not
+  recorded. The count is absent for a voice vote. -/
+  | declared (question : QuestionId) (adopted : Bool) (count : Option Tally)
   | consentOpened (question : QuestionId)
   | objection (question : QuestionId) (member : MemberId)
   | consentGranted (question : QuestionId)
@@ -284,10 +278,13 @@ inductive Event where
   | suspended (question : QuestionId) (disposition : Disposition)
   | resumed (question : QuestionId)
   | expired (question : QuestionId)
-  | recessed (untilSecond : Nat)
+  | recessed (ends : Instant)
   | adjourned (meeting : Nat)
-  | timeAdvanced (date : Date) (second : Nat)
   | businessAdvanced (businessClass : BusinessClass)
+  /-- The secretary entered a note for the minutes. -/
+  | noted (text : String)
+  /-- The minutes of a meeting were approved, as read when `correction` is empty. -/
+  | minutesApproved (meeting : Nat) (correction : String)
   deriving DecidableEq, Repr
 
 /-- Input commands carry identities supplied by the host application. -/
@@ -295,6 +292,7 @@ inductive Command (D : MotionDomain) where
   | openMeeting (actor : MemberId)
   | advanceBusiness (actor : MemberId)
   | attendance (actor member : MemberId) (present : Bool)
+  | preside (actor member : MemberId)
   | requestFloor (actor : MemberId)
   | recognize (actor member : MemberId)
   | speak (actor : MemberId)
@@ -305,20 +303,42 @@ inductive Command (D : MotionDomain) where
   | lackSecond (actor : MemberId)
   | withdraw (actor : MemberId)
   | pointOfOrder (actor : MemberId) (reason : String) (remedy : Remedy)
-  | answerJudgment (actor request revision : Nat) (answer : Ruling)
+  | answerJudgment (actor : MemberId) (request : RequestId) (revision : Nat) (answer : Ruling)
   | continueAfterRuling (actor : MemberId)
   | openVote (actor : MemberId)
   | vote (actor : MemberId) (choice : Vote)
   | announce (actor : MemberId)
+  /-- The chair announces the result of a vote that was not counted. -/
+  | declare (actor : MemberId) (adopted : Bool)
+  /-- The chair announces a counted vote by the number on each side. -/
+  | count (actor : MemberId) (tally : Tally)
   | seekConsent (actor : MemberId)
   | object (actor : MemberId)
   | closeConsent (actor : MemberId)
   | report (actor : MemberId) (committee : CommitteeId) (question : QuestionId)
   | resumeDue (actor : MemberId) (question : QuestionId)
-  | advanceTime (actor : MemberId) (date : Date) (second : Nat)
   | resumeRecess (actor : MemberId)
+  /-- The chair declares the meeting adjourned without a motion. -/
+  | declareAdjourned (actor : MemberId)
   | nextMeeting (actor : MemberId) (calendar : Calendar) (newSession : Bool)
+  /-- The chair declares the minutes of an earlier meeting approved. `correction` is the
+  correction that the assembly made, and it is empty when the minutes are approved as read. -/
+  | approveMinutes (actor : MemberId) (meeting : Nat) (correction : String)
+  /-- A note that the secretary enters for the minutes, such as the fact that a report was
+  given. It is no act of the assembly and it changes nothing in the meeting. -/
+  | note (text : String)
   | unsupported (name : String)
+  deriving DecidableEq
+
+/-- A command together with the time at which it is given. The environment supplies the time. -/
+structure Input (D : MotionDomain) where
+  /-- The time of the input. -/
+  time : Instant
+  /-- The command given at that time. -/
+  command : Command D
+  /-- Record the command although it breaches rules of order. The breaches are kept as the
+  flags of the step. An input that does not override the rules is rejected at the first breach. -/
+  override : Bool := false
   deriving DecidableEq
 
 /-- Execution context saved while a point of order interrupts proceedings. -/
@@ -337,12 +357,16 @@ structure ReviewContext (D : MotionDomain) where
 structure AssemblyState (D : MotionDomain) where
   /-- Fixed roster and membership rights. -/
   members : List Member
-  /-- Identity authorized to perform chair commands. -/
-  chair : MemberId
-  /-- Registered committee identities available for referral. -/
-  committees : List CommitteeId := []
+  /-- The regular presiding officer, to whom the chair returns at each new meeting. -/
+  officer : MemberId
+  /-- The member who occupies the chair. -/
+  chair : MemberId := officer
+  /-- Registered committees available for referral. -/
+  committees : List Committee := []
   /-- Current meeting, session, and carryover calendar. -/
   calendar : Calendar
+  /-- The time of the latest input, or of the start of the record. -/
+  now : Instant
   /-- Current control phase. -/
   phase : Phase := .dormant
   /-- Current portion of the modeled order of business. -/
@@ -375,11 +399,13 @@ structure AssemblyState (D : MotionDomain) where
   poll : Option Poll := none
   /-- Recorded objection to the most recent consent request. -/
   consentObjector : Option MemberId := none
-  /-- Monotone seconds supplied by the host within a civil date. -/
-  nowSecond : Nat := 0
-  /-- Clock deadline of the current recess. -/
-  recessUntil : Nat := 0
-  /-- Fresh identifier above every live question identity. -/
+  /-- The time at which the current recess ends. -/
+  recessUntil : Option Instant := none
+  /-- The date on which the assembly last adjourned. The next meeting clears it. -/
+  adjournedOn : Option Date := none
+  /-- The meetings whose minutes the assembly has approved, in the order of approval. -/
+  approvedMinutes : List Nat := []
+  /-- A number above that of every live question and request. -/
   nextId : Nat := 0
   /-- Number of accepted transactions since initialization. -/
   revision : Nat := 0
@@ -391,9 +417,23 @@ namespace AssemblyState
 def isMember {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
   s.members.any (fun m => m.id == member)
 
+/-- The names of the assembly's members and committees. -/
+def directory {D : MotionDomain} (s : AssemblyState D) : Directory := ⟨s.members, s.committees⟩
+
+/-- Test whether an identity names a registered committee. -/
+def hasCommittee {D : MotionDomain} (s : AssemblyState D) (committee : CommitteeId) : Bool :=
+  s.committees.any (fun c => c.id == committee)
+
 /-- Test roster membership and recorded presence together. -/
 def isPresent {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
   s.isMember member && s.present.contains member
+
+/-- The member occupies the chair and is present. -/
+def presides {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
+  member == s.chair && s.isPresent member
+
+/-- The occupant of the chair is not present. -/
+def chairEmpty {D : MotionDomain} (s : AssemblyState D) : Bool := !s.isPresent s.chair
 
 /-- Test present membership and the right to vote. -/
 def canVote {D : MotionDomain} (s : AssemblyState D) (member : MemberId) : Bool :=
@@ -448,12 +488,13 @@ def WellFormed {D : MotionDomain} (s : AssemblyState D) : Prop :=
   (s.members.map (·.id)).Nodup ∧ s.present.Nodup ∧
   (∀ m ∈ s.present, s.isMember m = true) ∧
   (s.allQuestions.map (·.id)).Nodup ∧
-  (∀ q ∈ s.allQuestions, q.id < s.nextId) ∧
+  (∀ q ∈ s.allQuestions, q.id.number < s.nextId) ∧
   (∀ p ∈ s.poll.toList, (p.ballots.map (·.member)).Nodup) ∧
-  s.calendar.Valid ∧ s.requests.Nodup ∧
+  (s.calendar.Valid ∧ s.now.Valid) ∧ s.requests.Nodup ∧
   (∀ m ∈ s.requests, s.isPresent m = true) ∧
   (∀ f ∈ s.floor.toList, s.isPresent f.member = true) ∧
-  ValidTargets s.pending ∧ (∀ b ∈ s.suspended, ValidTargets b.questions)
+  ValidTargets s.pending ∧ (∀ b ∈ s.suspended, ValidTargets b.questions) ∧
+  s.isMember s.officer = true ∧ s.isMember s.chair = true
 
 instance {D : MotionDomain} (s : AssemblyState D) : Decidable s.WellFormed :=
   inferInstanceAs (Decidable (_ ∧ _))

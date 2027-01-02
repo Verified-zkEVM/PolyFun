@@ -16,42 +16,42 @@ namespace Parliament
 
 variable {D : MotionDomain}
 
-/-- No choice of proof or reconstruction path changes the document for a fixed command history. -/
+/-- No choice of proof or reconstruction path changes the document for a fixed history of inputs. -/
 theorem History.entries_determined {rules : Rules} {initial a b : AssemblyState D}
     (first : History rules initial a) (second : History rules initial b)
-    (same : first.commands = second.commands) : first.entries = second.entries := by
+    (same : first.inputs = second.inputs) : first.entries = second.entries := by
   induction first generalizing b with
   | nil =>
     cases second with
     | nil => rfl
-    | snoc past input => simp [History.commands] at same
+    | snoc past input => simp [History.inputs] at same
   | @snoc source past input ih =>
     cases second with
-    | nil => simp [History.commands] at same
+    | nil => simp [History.inputs] at same
     | @snoc otherSource otherPast otherInput =>
-      have parts : past.commands = otherPast.commands ∧ input.command = otherInput.command :=
+      have parts : past.inputs = otherPast.inputs ∧ input.input = otherInput.input :=
         List.append_singleton_inj.mp same
       have states : source = otherSource :=
         (replay_deterministic past.replays (by rw [parts.1]; exact otherPast.replays)).1
       subst otherSource
       have entries := ih otherPast parts.1
-      rcases input with ⟨command, next, events, legal⟩
-      rcases otherInput with ⟨otherCommand, otherNext, otherEvents, otherLegal⟩
-      dsimp at parts
-      obtain ⟨_, rfl⟩ := parts
-      obtain ⟨rfl, rfl⟩ := legal.deterministic otherLegal
+      rcases input with ⟨input, next, events, recorded⟩
+      rcases otherInput with ⟨otherInput, otherNext, otherEvents, otherRecorded⟩
+      have same : input = otherInput := parts.2
+      subst same
+      obtain ⟨rfl, rfl⟩ := recorded.deterministic otherRecorded
       simp only [History.entries, entries]
 
 /-- Reconstructing a journal leaves every per-meeting draft unchanged. -/
 theorem draftMinutes_reconstruction {rules : Rules} (first second : Journal D rules)
     (initial : first.initial = second.initial)
-    (commands : first.history.commands = second.history.commands) (meeting : Nat) :
+    (inputs : first.history.inputs = second.history.inputs) (meeting : Nat) :
     (draftMinutes first meeting).entries = (draftMinutes second meeting).entries := by
   rcases first with ⟨initial₁, valid₁, state₁, history₁⟩
   rcases second with ⟨initial₂, valid₂, state₂, history₂⟩
-  dsimp at initial commands ⊢
+  dsimp at initial inputs ⊢
   subst initial₂
   simp only [draftMinutes, DraftMinutes.entries,
-    History.entries_determined history₁ history₂ commands]
+    History.entries_determined history₁ history₂ inputs]
 
 end Parliament
