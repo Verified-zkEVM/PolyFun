@@ -116,6 +116,10 @@ state describes external interaction or a test backend. These are distinct layer
 
 ## Proved walkthroughs
 
+[PolyFun for functional programmers](../../docs/guides/functional-programming.md) maps
+effect signatures, interpreters and sums of effects to the definitions that this example
+uses.
+
 Follow [From recorded inputs to executable effects](Docs/walkthrough.md) for four focused
 bridges: execution prefixes and labels, safety specifications, resumptions and tau-free
 interaction trees, and a change of handler. The last replaces the handler of one

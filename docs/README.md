@@ -11,6 +11,7 @@ The Lean source is authoritative for definitions and theorem assumptions.
 | New to Lean | [Install and build](getting-started.md), then [write a first program](tutorials/first-program.md) |
 | Familiar with Lean libraries | [Repository map](reference/repo-map.md), then [choose a computation model](guides/computation-models.md) |
 | Modeling interaction | [Interfaces and protocol shapes](guides/interaction.md), [execution](guides/execution.md), [open composition](guides/open-systems.md) |
+| Coming from effect systems in Haskell | [PolyFun for functional programmers](guides/functional-programming.md), then the [Parliament case study](../Examples/Parliament/README.md) |
 | Coming from VCVio | [Ownership and API correspondence](guides/polyfun-and-vcvio.md) |
 | Contributing | [Contribution guide](../CONTRIBUTING.md), [validation](development/validation.md), [module APIs](development/module-api.md), [writing standard](development/writing.md) |
 
@@ -27,6 +28,7 @@ The Lean source is authoritative for definitions and theorem assumptions.
 - [Polynomial functors](guides/pfunctor.md): positions, directions, lenses, charts, free and cofree structures.
 - [Indexed polynomial functors](guides/ipfunctor.md): state-dependent interfaces and their free programs.
 - [Computation models](guides/computation-models.md): which model to use and what their connections preserve.
+- [PolyFun for functional programmers](guides/functional-programming.md): effect signatures, interpreters and sums of effects, with the Parliament case study as the worked example.
 - [Language interoperability](guides/interop.md): scoped frontends, semantic correspondence and execution adapters.
 - [Interaction trees](guides/itree.md): silent steps, recursion, handlers, and observations.
 - [Interaction](guides/interaction.md): type trees, decorations, strategies, and concurrency.
