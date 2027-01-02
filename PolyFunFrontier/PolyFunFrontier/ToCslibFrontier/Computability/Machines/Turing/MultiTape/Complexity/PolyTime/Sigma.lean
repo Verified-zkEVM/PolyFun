@@ -46,8 +46,9 @@ namespace Turing.MultiTapeTM
 variable {κ : Type} {Z : κ → Type}
 
 -- frontier: `untag` and `untag_mk` are Christian Reitwiessner's, stated as in cslib-frontier's
--- `Complexity/InSpace/FiniteSigma` (main `734eb9cd`), which the pin `860fbef2` lacks. Delete both
--- here at a pin that contains that module.
+-- `Complexity/InSpace/FiniteSigma`. That module does not expose the body of `untag`, and
+-- `untag_mk` is its only equation for it, while `ComputableInPolyTime.untag` below also needs the
+-- value at another index. Delete both here at a pin where that module states that value.
 open Classical in
 /-- The value of a tagged value, if it has the type `k`. -/
 noncomputable def untag (k : κ) (x : Σ k, Z k) : Option (Z k) :=
